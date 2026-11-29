@@ -8,6 +8,7 @@
 
 #import "EZCommunityQueueViewController.h"
 #import "EZMusicService.h"
+#import "EZMediaPlayerManager.h"
 #import "EZTheme.h"
 
 @interface EZCommunityQueueViewController () <UITableViewDataSource, UITableViewDelegate>
@@ -57,6 +58,13 @@
     [refresh addTarget:self action:@selector(loadQueue) forControlEvents:UIControlEventValueChanged];
     self.tableView.refreshControl = refresh;
 
+    // Preview glyphs follow the shared player; the queue is a small
+    // admin list, so a full reload per player update is cheap.
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(playerDidUpdate)
+                                                 name:EZMediaPlayerDidUpdateNotification
+                                               object:nil];
+
     [NSLayoutConstraint activateConstraints:@[
         [self.tableView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
         [self.tableView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
@@ -65,6 +73,23 @@
     ]];
 
     [self loadQueue];
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    // A preview belongs to the review session: closing the queue stops
+    // it instead of leaving an unlisted song playing with no surface
+    // that can show or stop it.
+    EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
+    if ([player.currentItem.identifier hasPrefix:@"community-preview:"]) [player stop];
+}
+
+- (void)playerDidUpdate {
+    [self.tableView reloadData];
 }
 
 - (void)loadQueue {
@@ -101,6 +126,23 @@
     NSDictionary *submission = self.submissions[(NSUInteger)indexPath.row];
     NSString *title = [submission[@"title"] isKindOfClass:[NSString class]] ? submission[@"title"] : @"Untitled song";
     NSString *artist = [submission[@"artist_credit"] isKindOfClass:[NSString class]] ? submission[@"artist_credit"] : @"";
+    NSString *songID = [submission[@"id"] isKindOfClass:[NSString class]] ? submission[@"id"] : @"";
+
+    // Preview: stream the pending song before deciding on it. The
+    // identifier is kept apart from the live playlist's "community:"
+    // items so a preview never surfaces as a published song anywhere.
+    EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
+    NSString *previewID = [@"community-preview:" stringByAppendingString:songID];
+    BOOL previewPlaying = [player isCurrentItemWithIdentifier:previewID] && player.state == EZMediaPlayerStatePlaying;
+    UIButton *playButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [playButton setImage:[UIImage systemImageNamed:previewPlaying ? @"pause.circle.fill" : @"play.circle.fill"
+                                  withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:30]]
+                forState:UIControlStateNormal];
+    playButton.tintColor = [EZTheme goldColor];
+    playButton.accessibilityLabel = previewPlaying ? @"Pause preview" : @"Play preview";
+    playButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [playButton addTarget:self action:@selector(playTapped:) forControlEvents:UIControlEventTouchUpInside];
+    [cell.contentView addSubview:playButton];
 
     UILabel *titleLabel = [UILabel new];
     titleLabel.text = title;
@@ -133,8 +175,12 @@
     [cell.contentView addSubview:rejectButton];
 
     [NSLayoutConstraint activateConstraints:@[
+        [playButton.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:12],
+        [playButton.centerYAnchor constraintEqualToAnchor:cell.contentView.centerYAnchor],
+        [playButton.widthAnchor constraintEqualToConstant:44],
+        [playButton.heightAnchor constraintEqualToConstant:44],
         [titleLabel.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:12],
-        [titleLabel.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:16],
+        [titleLabel.leadingAnchor constraintEqualToAnchor:playButton.trailingAnchor constant:8],
         [titleLabel.trailingAnchor constraintLessThanOrEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
         [artistLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:2],
         [artistLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
@@ -158,6 +204,48 @@
     if (!indexPath || indexPath.row >= (NSInteger)self.submissions.count) return nil;
     id value = self.submissions[(NSUInteger)indexPath.row][@"id"];
     return [value isKindOfClass:[NSString class]] ? value : nil;
+}
+
+- (NSDictionary *)submissionForButton:(UIButton *)button {
+    UIView *view = button.superview;
+    while (view && ![view isKindOfClass:[UITableViewCell class]]) view = view.superview;
+    NSIndexPath *indexPath = view ? [self.tableView indexPathForCell:(UITableViewCell *)view] : nil;
+    if (!indexPath || indexPath.row >= (NSInteger)self.submissions.count) return nil;
+    return self.submissions[(NSUInteger)indexPath.row];
+}
+
+// Streams the pending song from its signed preview URL. Previewing is
+// not a play: nothing is counted, and the song stays private unless it
+// is approved.
+- (void)playTapped:(UIButton *)sender {
+    NSDictionary *submission = [self submissionForButton:sender];
+    NSString *songID = [submission[@"id"] isKindOfClass:[NSString class]] ? submission[@"id"] : @"";
+    if (!songID.length) return;
+    EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
+    NSString *previewID = [@"community-preview:" stringByAppendingString:songID];
+    if ([player isCurrentItemWithIdentifier:previewID] && player.state != EZMediaPlayerStateFailed) {
+        [player togglePlayPause];
+        return;
+    }
+    NSString *previewURL = [submission[@"preview_url"] isKindOfClass:[NSString class]] ? submission[@"preview_url"] : @"";
+    if (!previewURL.length) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"No Preview"
+                                                                         message:@"This submission has no preview. Pull to refresh the queue and try again."
+                                                                  preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+        return;
+    }
+    NSString *title = [submission[@"title"] isKindOfClass:[NSString class]] ? submission[@"title"] : @"Untitled song";
+    NSString *artist = [submission[@"artist_credit"] isKindOfClass:[NSString class]] ? submission[@"artist_credit"] : @"";
+    NSTimeInterval duration = [submission[@"duration_ms"] isKindOfClass:[NSNumber class]] ? [submission[@"duration_ms"] doubleValue] / 1000.0 : 0;
+    EZMediaPlayerItem *item = [EZMediaPlayerItem itemWithIdentifier:previewID
+                                                              title:title
+                                                           subtitle:artist
+                                                            fileURL:[NSURL URLWithString:previewURL]
+                                                       durationHint:duration];
+    [player playItem:item];
+    [player replaceUpNext:@[]];
 }
 
 - (void)approveTapped:(UIButton *)sender {
