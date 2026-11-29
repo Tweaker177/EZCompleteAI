@@ -90,6 +90,8 @@ static const NSInteger kSectionThreads  = 3;
 
     [self setupSearchBar];
     self.tableView.tableHeaderView = self.searchBar;
+    // The pull-down reveal has to work even when the list is short.
+    self.tableView.alwaysBounceVertical = YES;
     [self setupBottomBar];
     [self reload];
 }
@@ -98,6 +100,15 @@ static const NSInteger kSectionThreads  = 3;
     [super viewWillAppear:animated];
     [self refreshCoinBar];
     [self reload];
+    // The search bar sits above the top of the list: hidden when the
+    // drawer opens, revealed by pulling the list down — unless a
+    // search is already in progress.
+    if (![self isSearching]) {
+        CGFloat searchHeight = CGRectGetHeight(self.searchBar.frame);
+        if (searchHeight > 0) {
+            self.tableView.contentOffset = CGPointMake(0, searchHeight);
+        }
+    }
 }
 
 - (void)reload {
