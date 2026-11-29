@@ -242,6 +242,7 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
 // profile. Nil on surfaces that cannot like (button and packs stay away).
 @property (nonatomic, copy) void (^likesRequest)(NSDictionary *params, void (^completion)(NSDictionary *json, NSString *error));
 @property (nonatomic, strong) UIButton *likeButton;
+@property (nonatomic, strong) NSTimer *likeTimer;
 @property (nonatomic, strong) UIView *likeContainer;
 @property (nonatomic, strong) UILabel *likeCaption;
 @property (nonatomic, strong) UILabel *likesReceivedValue;
@@ -458,32 +459,15 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     chargeRow.alignment = UIStackViewAlignmentCenter;
     chargeRow.spacing = 8;
     chargeRow.translatesAutoresizingMaskIntoConstraints = NO;
-    // On another player's profile each side is tappable and gifts that
-    // flavor of pack to them; on your own profile the taps do nothing
-    // (self-purchase lives in the POWER PACKS card).
-    UIStackView *givingSide = [[UIStackView alloc] init];
-    givingSide.axis = UILayoutConstraintAxisHorizontal;
-    givingSide.alignment = UIStackViewAlignmentCenter;
-    givingSide.spacing = 8;
-    [givingSide addArrangedSubview:[self chargeIconViewForArt:@"like_thumb" symbol:@"hand.thumbsup.fill" tint:[UIColor colorWithRed:.25 green:.55 blue:1 alpha:1]]];
+    [chargeRow addArrangedSubview:[self chargeIconViewForArt:@"like_thumb" symbol:@"hand.thumbsup.fill" tint:[UIColor colorWithRed:.25 green:.55 blue:1 alpha:1]]];
     self.givingChargeCount = [self chargeCountLabelWithValue:self.stats[@"packs_giving"]];
-    [givingSide addArrangedSubview:self.givingChargeCount];
-    givingSide.accessibilityIdentifier = @"giving";
-    [givingSide addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(giftPackTapped:)]];
-    [chargeRow addArrangedSubview:givingSide];
+    [chargeRow addArrangedSubview:self.givingChargeCount];
     UIView *chargeSpacer = [UIView new];
     [chargeSpacer setContentHuggingPriority:1 forAxis:UILayoutConstraintAxisHorizontal];
     [chargeRow addArrangedSubview:chargeSpacer];
-    UIStackView *receivingSide = [[UIStackView alloc] init];
-    receivingSide.axis = UILayoutConstraintAxisHorizontal;
-    receivingSide.alignment = UIStackViewAlignmentCenter;
-    receivingSide.spacing = 8;
-    [receivingSide addArrangedSubview:[self chargeIconViewForArt:@"like_heart" symbol:@"heart.fill" tint:[UIColor colorWithRed:1 green:.3 blue:.45 alpha:1]]];
+    [chargeRow addArrangedSubview:[self chargeIconViewForArt:@"like_heart" symbol:@"heart.fill" tint:[UIColor colorWithRed:1 green:.3 blue:.45 alpha:1]]];
     self.receivingChargeCount = [self chargeCountLabelWithValue:self.stats[@"packs_receiving"]];
-    [receivingSide addArrangedSubview:self.receivingChargeCount];
-    receivingSide.accessibilityIdentifier = @"receiving";
-    [receivingSide addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(giftPackTapped:)]];
-    [chargeRow addArrangedSubview:receivingSide];
+    [chargeRow addArrangedSubview:self.receivingChargeCount];
     [likesStack addArrangedSubview:chargeRow];
     [stack addArrangedSubview:likesCard];
     // Like log card: the most recent likes this player received, newest
@@ -684,13 +668,8 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     label.translatesAutoresizingMaskIntoConstraints = NO;
     label.font = [UIFont systemFontOfSize:14];
     label.textColor = [UIColor colorWithWhite:1 alpha:.88];
-    if ([BRChatString(entry[@"kind"]) isEqualToString:@"gift"]) {
-        BOOL giving = [BRChatString(entry[@"flavor"]) isEqualToString:@"giving"];
-        label.text = [NSString stringWithFormat:NSLocalizedString(giving ? @"BRSlot.Lounge.GiftLogGiving" : @"BRSlot.Lounge.GiftLogReceiving", nil), name];
-    } else {
-        label.text = weight > 1 ? [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Lounge.LikeLogLeftMany", nil), name, [self formattedNumber:@(weight)]]
-                                : [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Lounge.LikeLogLeftOne", nil), name];
-    }
+    label.text = weight > 1 ? [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Lounge.LikeLogLeftMany", nil), name, [self formattedNumber:@(weight)]]
+                            : [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Lounge.LikeLogLeftOne", nil), name];
     [row addSubview:label];
     UILabel *time = [UILabel new];
     time.translatesAutoresizingMaskIntoConstraints = NO;
@@ -714,8 +693,7 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     self.likesGivenValue.text = [self formattedNumber:json[@"likes_given"]];
     self.chipsValue.text = [self formattedNumber:json[@"coins_balance"]];
     [self updateChargeCounts:json];
-    if ([json[@"recent_events"] isKindOfClass:NSArray.class]) [self renderLikeLog:json[@"recent_events"]];
-    else if ([json[@"recent_likes"] isKindOfClass:NSArray.class]) [self renderLikeLog:json[@"recent_likes"]];
+    if ([json[@"recent_likes"] isKindOfClass:NSArray.class]) [self renderLikeLog:json[@"recent_likes"]];
     [self updatePackDetail:self.givingPackDetail count:BRChatInteger(json[@"packs_giving"]) nextExpiry:json[@"giving_next_expiry"]];
     [self updatePackDetail:self.receivingPackDetail count:BRChatInteger(json[@"packs_receiving"]) nextExpiry:json[@"receiving_next_expiry"]];
 }
@@ -728,11 +706,22 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     BOOL cooling = next && [next timeIntervalSinceNow] > 0;
     button.enabled = !cooling;
     if (cooling) {
+        // Tick while cooling so the countdown text stays live and the
+        // button re-enables when the hour expires, without reopening
+        // the profile. The timer stops itself once cooling ends.
+        if (!self.likeTimer) {
+            __weak typeof(self) weakSelf = self;
+            self.likeTimer = [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) {
+                [weakSelf refreshLikeButton];
+            }];
+        }
         button.backgroundColor = [UIColor colorWithWhite:1 alpha:.12];
         button.tintColor = [UIColor colorWithWhite:1 alpha:.45];
         self.likeCaption.textColor = [UIColor colorWithWhite:1 alpha:.55];
         self.likeCaption.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Lounge.LikeCooldown", nil), BRChatDurationText([next timeIntervalSinceNow])];
     } else {
+        [self.likeTimer invalidate];
+        self.likeTimer = nil;
         button.backgroundColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
         button.tintColor = [UIColor colorWithRed:.16 green:.08 blue:.02 alpha:1];
         self.likeCaption.textColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
@@ -791,40 +780,8 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
         [self refreshLikeStatus];
     });
 }
-- (void)giftPackTapped:(UITapGestureRecognizer *)tap {
-    if (self.isSelfProfile || !self.likesRequest || !self.playerID.length) return;
-    NSString *flavor = tap.view.accessibilityIdentifier;
-    if (![flavor isEqualToString:@"giving"] && ![flavor isEqualToString:@"receiving"]) return;
-    NSString *format = [flavor isEqualToString:@"giving"] ? NSLocalizedString(@"BRSlot.Lounge.GiftGivingConfirm", nil) : NSLocalizedString(@"BRSlot.Lounge.GiftReceivingConfirm", nil);
-    NSString *name = self.playerName.length ? self.playerName : NSLocalizedString(@"BRSlot.Lounge.PlayerFallback", nil);
-    NSString *message = [NSString stringWithFormat:format, name, [self formattedNumber:@(BRChatLikePackPriceCoins)]];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:nil message:message preferredStyle:UIAlertControllerStyleAlert];
-    __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRSlot.Lounge.GiftYes", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        __strong typeof(weakSelf) self = weakSelf;
-        if (!self) return;
-        [self sendGiftPack:flavor];
-    }]];
-    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRSlot.Lounge.GiftNo", nil) style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:alert animated:YES completion:nil];
-}
-- (void)sendGiftPack:(NSString *)flavor {
-    if (!self.likesRequest || !self.playerID.length) return;
-    __weak typeof(self) weakSelf = self;
-    self.likesRequest(@{ @"action": @"gift_like_pack", @"target_id": self.playerID, @"flavor": flavor }, ^(NSDictionary *json, NSString *error) {
-        __strong typeof(weakSelf) self = weakSelf;
-        if (!self) return;
-        if (error) {
-            UIAlertController *failed = [UIAlertController alertControllerWithTitle:nil message:error preferredStyle:UIAlertControllerStyleAlert];
-            [failed addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRSlot.OK", nil) style:UIAlertActionStyleDefault handler:nil]];
-            [self presentViewController:failed animated:YES completion:nil];
-            return;
-        }
-        if (!json) return;
-        // Counts, expiries, and the like log (which now includes the
-        // gift) all re-read from the status.
-        [self refreshLikeStatus];
-    });
+- (void)dealloc {
+    [self.likeTimer invalidate];
 }
 @end
 
