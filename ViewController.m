@@ -5444,7 +5444,18 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 // the next chat turn.
                 [self ez_stampReactionEntriesShared:pendingReactionEntries];
                 [self saveActiveThread];
-                [self performChatImageRequest:imageRequest sourcePath:capturedImageSource];
+                // Ladder of edit sources: a path the model supplied
+                // for this specific image wins when it resolves
+                // against the app's file roots; otherwise the
+                // availability scan's source stands, and the request
+                // itself fails gracefully if neither resolves.
+                NSString *editSource = capturedImageSource;
+                NSString *modelPath = [imageRequest[@"source_path"] isKindOfClass:[NSString class]] ? imageRequest[@"source_path"] : nil;
+                if (modelPath.length) {
+                    NSString *resolvedModelPath = EZAttachmentPath(modelPath);
+                    if (resolvedModelPath.length) editSource = resolvedModelPath;
+                }
+                [self performChatImageRequest:imageRequest sourcePath:editSource];
             });
             return;
         }
