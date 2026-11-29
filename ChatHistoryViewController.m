@@ -37,6 +37,54 @@ static const NSInteger kSectionThreads  = 3;
 @property (nonatomic, assign) CGFloat bottomBarHeight;
 @end
 
+// The game picker's color grading, shared with the drawer cards so a
+// game wears the same colors in both places.
+static UIColor *EZDrawerLighten(UIColor *color, CGFloat amount) {
+    CGFloat r, g, b, a;
+    if (![color getRed:&r green:&g blue:&b alpha:&a]) return color;
+    return [UIColor colorWithRed:r + (1 - r) * amount green:g + (1 - g) * amount blue:b + (1 - b) * amount alpha:a];
+}
+
+static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
+    CGFloat r, g, b, a;
+    if (![color getRed:&r green:&g blue:&b alpha:&a]) return color;
+    CGFloat scale = 1 - amount;
+    return [UIColor colorWithRed:r * scale green:g * scale blue:b * scale alpha:a];
+}
+
+// A card whose background is a vertical gradient — the game's color
+// lightened at the top, darkened at the bottom, like the game
+// picker's cards.
+@interface EZGradientCardView : UIView
+- (void)setGradientTopColor:(UIColor *)topColor bottomColor:(UIColor *)bottomColor;
+@end
+
+@implementation EZGradientCardView {
+    CAGradientLayer *_gradientLayer;
+}
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        _gradientLayer = [CAGradientLayer layer];
+        _gradientLayer.startPoint = CGPointMake(0.5, 0);
+        _gradientLayer.endPoint = CGPointMake(0.5, 1);
+        [self.layer insertSublayer:_gradientLayer atIndex:0];
+    }
+    return self;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    _gradientLayer.frame = self.bounds;
+}
+
+- (void)setGradientTopColor:(UIColor *)topColor bottomColor:(UIColor *)bottomColor {
+    _gradientLayer.colors = @[(id)topColor.CGColor, (id)bottomColor.CGColor];
+}
+
+@end
+
 @implementation ChatHistoryViewController
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -90,8 +138,6 @@ static const NSInteger kSectionThreads  = 3;
 
     [self setupSearchBar];
     self.tableView.tableHeaderView = self.searchBar;
-    // The pull-down reveal has to work even when the list is short.
-    self.tableView.alwaysBounceVertical = YES;
     [self setupBottomBar];
     [self reload];
 }
@@ -100,15 +146,6 @@ static const NSInteger kSectionThreads  = 3;
     [super viewWillAppear:animated];
     [self refreshCoinBar];
     [self reload];
-    // The search bar sits above the top of the list: hidden when the
-    // drawer opens, revealed by pulling the list down — unless a
-    // search is already in progress.
-    if (![self isSearching]) {
-        CGFloat searchHeight = CGRectGetHeight(self.searchBar.frame);
-        if (searchHeight > 0) {
-            self.tableView.contentOffset = CGPointMake(0, searchHeight);
-        }
-    }
 }
 
 - (void)reload {
@@ -223,12 +260,16 @@ static const NSInteger kSectionThreads  = 3;
     return @[
         @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Slots", nil, [NSBundle mainBundle], @"Slots", nil),
            @"icon": @"gamecontroller.fill", @"action": @"brainRot" },
+        // The table games carry their game-picker colors (deep green
+        // felt, deep red) and the picker's wheel icon for Roulette.
         @{ @"title": NSLocalizedStringWithDefaultValue(@"BRSlot.Picker.Blackjack.Title", nil, [NSBundle mainBundle], @"Blackjack", nil),
            @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Blackjack.Sub", nil, [NSBundle mainBundle], @"Pays 3:2", nil),
-           @"icon": @"suit.spade.fill", @"action": @"gameBlackjack" },
+           @"icon": @"suit.spade.fill", @"action": @"gameBlackjack",
+           @"color": [UIColor colorWithRed:0.03 green:0.30 blue:0.17 alpha:1] },
         @{ @"title": NSLocalizedStringWithDefaultValue(@"BRSlot.Picker.Roulette.Title", nil, [NSBundle mainBundle], @"Roulette", nil),
            @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Roulette.Sub", nil, [NSBundle mainBundle], @"Pays 35:1", nil),
-           @"icon": @"target", @"action": @"gameRoulette" },
+           @"icon": @"lifepreserver.fill", @"action": @"gameRoulette",
+           @"color": [UIColor colorWithRed:0.45 green:0.06 blue:0.10 alpha:1] },
     ];
 }
 
@@ -281,10 +322,21 @@ static const NSInteger kSectionThreads  = 3;
                    title:(NSString *)title
                 subtitle:(NSString *)subtitle
                   action:(NSString *)action
-                vertical:(BOOL)vertical {
-    UIView *card = [[UIView alloc] init];
-    card.backgroundColor = [EZTheme cardColor];
-    card.layer.cornerRadius = 14;
+                vertical:(BOOL)vertical
+                   color:(UIColor *)color {
+    UIView *card = color ? [[EZGradientCardView alloc] init] : [[UIView alloc] init];
+    if (color) {
+        // Game-picker treatment: the game's gradient, its wider
+        // corners, and the picker's hairline border.
+        [(EZGradientCardView *)card setGradientTopColor:EZDrawerLighten(color, 0.30)
+                                            bottomColor:EZDrawerDarken(color, 0.45)];
+        card.layer.cornerRadius = 18;
+        card.layer.borderWidth = 1;
+        card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.16].CGColor;
+    } else {
+        card.backgroundColor = [EZTheme cardColor];
+        card.layer.cornerRadius = 14;
+    }
     card.layer.masksToBounds = YES;
     card.accessibilityIdentifier = action;
     card.userInteractionEnabled = YES;
@@ -306,7 +358,9 @@ static const NSInteger kSectionThreads  = 3;
     [card addSubview:titleLabel];
     if (vertical) {
         titleLabel.text = title;
-        titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+        // Colored game cards take the picker's title weight too.
+        titleLabel.font = color ? [UIFont systemFontOfSize:16 weight:UIFontWeightBlack]
+                                : [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
         titleLabel.numberOfLines = 1;
     } else {
         // A multi-word title goes on two lines — split at the space
@@ -328,7 +382,10 @@ static const NSInteger kSectionThreads  = 3;
         subtitleLabel = [[UILabel alloc] init];
         subtitleLabel.text = subtitle;
         subtitleLabel.font = [UIFont systemFontOfSize:12];
-        subtitleLabel.textColor = [EZTheme secondaryTextColor];
+        // On a colored card the second line is the picker's premise
+        // gray; on a plain card it is the theme's secondary text.
+        subtitleLabel.textColor = color ? [UIColor colorWithWhite:0.72 alpha:1]
+                                        : [EZTheme secondaryTextColor];
         subtitleLabel.numberOfLines = 2;
         subtitleLabel.lineBreakMode = NSLineBreakByWordWrapping;
         subtitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
@@ -690,14 +747,16 @@ static const NSInteger kSectionThreads  = 3;
                                                  title:first[@"title"]
                                               subtitle:first[@"subtitle"]
                                                 action:first[@"action"]
-                                              vertical:NO]];
+                                              vertical:NO
+                                                 color:first[@"color"]]];
             if (i + 1 < items.count) {
                 NSDictionary *second = items[i + 1];
                 [row addArrangedSubview:[self cardWithIcon:second[@"icon"]
                                                      title:second[@"title"]
                                                   subtitle:second[@"subtitle"]
                                                     action:second[@"action"]
-                                                  vertical:NO]];
+                                                  vertical:NO
+                                                     color:second[@"color"]]];
             } else {
                 [row addArrangedSubview:[[UIView alloc] init]];
             }
@@ -736,7 +795,8 @@ static const NSInteger kSectionThreads  = 3;
                                                  title:item[@"title"]
                                               subtitle:item[@"subtitle"]
                                                 action:item[@"action"]
-                                              vertical:YES]];
+                                              vertical:YES
+                                                 color:item[@"color"]]];
         }
         return cell;
     }
