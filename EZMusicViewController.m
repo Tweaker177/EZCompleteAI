@@ -3169,32 +3169,23 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     NSDictionary *entry = self.entries[(NSUInteger)indexPath.row];
     NSString *status = EZMusicString(entry[@"status"]);
     NSString *entryID = EZMusicString(entry[@"id"]);
-    if ([status isEqualToString:@"pending"]) return nil;   // the server refuses to delete songs still composing
+    // No Delete action here: a big red destructive button one swipe
+    // away is an accident waiting to happen. Songs can be removed
+    // through the app's Files instead.
+    if (![status isEqualToString:@"complete"]) return nil;
 
     __weak typeof(self) weakSelf = self;
-    UIContextualAction *deleteAction = [UIContextualAction
-        contextualActionWithStyle:UIContextualActionStyleDestructive
-                            title:EZMusicText(@"EZMusic.Action.Delete", @"Delete")
+    UIContextualAction *shareAction = [UIContextualAction
+        contextualActionWithStyle:UIContextualActionStyleNormal
+                            title:EZMusicText(@"EZMusic.Action.Share", @"Share")
                           handler:^(UIContextualAction *action, UIView *sourceView, void (^completionHandler)(BOOL)) {
-        completionHandler(NO);   // keep the row until the user confirms
-        [weakSelf confirmDeleteEntryID:entryID];
+        completionHandler(YES);
+        [weakSelf shareEntryID:entryID];
     }];
-    NSMutableArray<UIContextualAction *> *actions = [NSMutableArray arrayWithObject:deleteAction];
-
-    if ([status isEqualToString:@"complete"]) {
-        UIContextualAction *shareAction = [UIContextualAction
-            contextualActionWithStyle:UIContextualActionStyleNormal
-                                title:EZMusicText(@"EZMusic.Action.Share", @"Share")
-                              handler:^(UIContextualAction *action, UIView *sourceView, void (^completionHandler)(BOOL)) {
-            completionHandler(YES);
-            [weakSelf shareEntryID:entryID];
-        }];
-        // UIKit controls the swipe action's title color; use a dark themed
-        // background to keep its white text legible.
-        shareAction.backgroundColor = [EZTheme cardColor];
-        [actions addObject:shareAction];
-    }
-    UISwipeActionsConfiguration *configuration = [UISwipeActionsConfiguration configurationWithActions:actions];
+    // UIKit controls the swipe action's title color; use a dark themed
+    // background to keep its white text legible.
+    shareAction.backgroundColor = [EZTheme cardColor];
+    UISwipeActionsConfiguration *configuration = [UISwipeActionsConfiguration configurationWithActions:@[shareAction]];
     configuration.performsFirstActionWithFullSwipe = NO;
     return configuration;
 }
@@ -3301,40 +3292,6 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
         }
         [[EZMusicLibraryManager sharedManager] updateSongMetadataForEntry:original];
         [strongSelf showToast:EZMusicText(@"EZMusic.Toast.RenameFailed", @"Couldn't rename. Try again.")];
-    }];
-}
-
-- (void)confirmDeleteEntryID:(NSString *)entryID {
-    __weak typeof(self) weakSelf = self;
-    [self presentMusicDialogWithTitle:EZMusicText(@"EZMusic.Delete.Title", @"Delete This Song?")
-                              message:EZMusicText(@"EZMusic.Delete.Message", @"This permanently removes the song and its audio. It can't be undone, and coins aren't refunded.")
-                         primaryTitle:EZMusicText(@"EZMusic.Action.Delete", @"Delete")
-                      primaryHandler:^{ [weakSelf deleteEntryID:entryID]; }];
-}
-
-- (void)deleteEntryID:(NSString *)entryID {
-    [self showBusyOverlayWithText:EZMusicText(@"EZMusic.Busy.Deleting", @"Deleting...")];
-    __weak typeof(self) weakSelf = self;
-    [[EZMusicService sharedService] deleteEntryID:entryID completion:^(NSError *error) {
-        __strong typeof(weakSelf) strongSelf = weakSelf;
-        if (!strongSelf) return;
-        [strongSelf hideBusyOverlay];
-        if (error) {
-            [strongSelf presentAlertWithTitle:EZMusicText(@"EZMusic.Delete.FailedTitle", @"Couldn't Delete")
-                                      message:error.localizedDescription];
-            return;
-        }
-        if ([entryID isEqualToString:strongSelf.loadingEntryID]) strongSelf.loadingEntryID = nil;
-        // If it is playing, the player moves on to the next song (or stops).
-        [[EZMediaPlayerManager sharedManager] removeItemWithIdentifier:entryID];
-        [[EZMusicArtworkService sharedService] removeArtworkForEntryID:entryID];
-        NSInteger row = [strongSelf rowForEntryID:entryID];
-        if (row != NSNotFound) {
-            [strongSelf.entries removeObjectAtIndex:(NSUInteger)row];
-            [strongSelf.libraryTable deleteRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:row inSection:0]]
-                                           withRowAnimation:UITableViewRowAnimationAutomatic];
-        }
-        [strongSelf updateEmptyState];
     }];
 }
 
