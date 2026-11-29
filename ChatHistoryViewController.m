@@ -45,12 +45,37 @@ static const NSInteger kSectionThreads  = 3;
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = NSLocalizedString(@"EZNav.AppTitle", nil);
 
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
-        initWithBarButtonSystemItem:UIBarButtonSystemItemClose
-                             target:self
-                             action:@selector(dismissSelf)];
+    // Wordmark in place of the centered nav title, styled like the
+    // design mockup: "EZ" in gold, the rest in white, at the leading
+    // edge of the bar — and a plain X to close, no circle behind it.
+    UILabel *wordmark = [[UILabel alloc] init];
+    NSString *appName = NSLocalizedString(@"EZNav.AppTitle", nil);
+    NSMutableAttributedString *wordmarkText = [[NSMutableAttributedString alloc] initWithString:appName];
+    [wordmarkText addAttribute:NSFontAttributeName
+                         value:[UIFont systemFontOfSize:20 weight:UIFontWeightBold]
+                         range:NSMakeRange(0, appName.length)];
+    [wordmarkText addAttribute:NSForegroundColorAttributeName
+                         value:[EZTheme primaryTextColor]
+                         range:NSMakeRange(0, appName.length)];
+    if ([appName hasPrefix:@"EZ"]) {
+        [wordmarkText addAttribute:NSForegroundColorAttributeName
+                             value:[EZTheme goldColor]
+                             range:NSMakeRange(0, 2)];
+    }
+    wordmark.attributedText = wordmarkText;
+    [wordmark sizeToFit];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:wordmark];
+
+    UIButton *closeButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [closeButton setImage:[UIImage systemImageNamed:@"xmark"
+                                  withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightBold]]
+                 forState:UIControlStateNormal];
+    closeButton.tintColor = [EZTheme primaryTextColor];
+    closeButton.accessibilityLabel = NSLocalizedStringWithDefaultValue(@"EZNav.Close", nil, [NSBundle mainBundle], @"Close", nil);
+    [closeButton addTarget:self action:@selector(dismissSelf) forControlEvents:UIControlEventTouchUpInside];
+    [closeButton sizeToFit];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:closeButton];
 
     [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:kCellID];
     [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:kNewChatCellID];
