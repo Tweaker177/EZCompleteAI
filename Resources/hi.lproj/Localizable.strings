@@ -1069,6 +1069,12 @@
 "BRSlot.Lounge.LikeLogSection" = "लाइक लॉग";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ ने एक लाइक दिया";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ ने %@ लाइक दिए";
+"BRSlot.Lounge.GiftGivingConfirm" = "%@ को 1 देने का पैक उपहार में दें? (%@ सिक्के)";
+"BRSlot.Lounge.GiftReceivingConfirm" = "%@ को 1 पाने का पैक उपहार में दें? (%@ सिक्के)";
+"BRSlot.Lounge.GiftLogGiving" = "%@ ने देने का पैक उपहार में दिया";
+"BRSlot.Lounge.GiftLogReceiving" = "%@ ने पाने का पैक उपहार में दिया";
+"BRSlot.Lounge.GiftYes" = "हाँ";
+"BRSlot.Lounge.GiftNo" = "नहीं";
 "BRSlot.Lounge.LikeLogEmpty" = "अभी तक कोई लाइक नहीं";
 "BRSlot.Lounge.LikesChips" = "चिप्स";
 "BRSlot.Lounge.LikesGivingCharge" = "देने का चार्ज";

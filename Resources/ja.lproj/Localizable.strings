@@ -1069,6 +1069,12 @@
 "BRSlot.Lounge.LikeLogSection" = "いいね履歴";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ がいいねを残しました";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ が %@ 件のいいねを残しました";
+"BRSlot.Lounge.GiftGivingConfirm" = "%@に送るパックを1つ贈りますか？（%@コイン）";
+"BRSlot.Lounge.GiftReceivingConfirm" = "%@に受け取るパックを1つ贈りますか？（%@コイン）";
+"BRSlot.Lounge.GiftLogGiving" = "%@が送るパックを贈りました";
+"BRSlot.Lounge.GiftLogReceiving" = "%@が受け取るパックを贈りました";
+"BRSlot.Lounge.GiftYes" = "はい";
+"BRSlot.Lounge.GiftNo" = "いいえ";
 "BRSlot.Lounge.LikeLogEmpty" = "まだいいねがありません";
 "BRSlot.Lounge.LikesChips" = "チップ";
 "BRSlot.Lounge.LikesGivingCharge" = "送るチャージ";

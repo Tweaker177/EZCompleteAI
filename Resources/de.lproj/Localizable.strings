@@ -1069,6 +1069,12 @@
 "BRSlot.Lounge.LikeLogSection" = "LIKE-VERLAUF";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ hat ein Like hinterlassen";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ hat %@ Likes hinterlassen";
+"BRSlot.Lounge.GiftGivingConfirm" = "1 Gebe-Pack an %@ verschenken? (%@ Münzen)";
+"BRSlot.Lounge.GiftReceivingConfirm" = "1 Empfangs-Pack an %@ verschenken? (%@ Münzen)";
+"BRSlot.Lounge.GiftLogGiving" = "%@ hat einen Gebe-Pack geschenkt";
+"BRSlot.Lounge.GiftLogReceiving" = "%@ hat einen Empfangs-Pack geschenkt";
+"BRSlot.Lounge.GiftYes" = "Ja";
+"BRSlot.Lounge.GiftNo" = "Nein";
 "BRSlot.Lounge.LikeLogEmpty" = "Noch keine Likes";
 "BRSlot.Lounge.LikesChips" = "Chips";
 "BRSlot.Lounge.LikesGivingCharge" = "Gebe-Ladung";

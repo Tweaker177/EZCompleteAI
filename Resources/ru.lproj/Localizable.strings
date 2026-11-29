@@ -1109,6 +1109,12 @@
 "BRSlot.Lounge.LikeLogSection" = "ЖУРНАЛ ЛАЙКОВ";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ поставил лайк";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ поставил лайков: %@";
+"BRSlot.Lounge.GiftGivingConfirm" = "Подарить 1 пак для отдачи игроку %@? (%@ монет)";
+"BRSlot.Lounge.GiftReceivingConfirm" = "Подарить 1 пак для приёма игроку %@? (%@ монет)";
+"BRSlot.Lounge.GiftLogGiving" = "%@ отправил в подарок пак для отдачи";
+"BRSlot.Lounge.GiftLogReceiving" = "%@ отправил в подарок пак для приёма";
+"BRSlot.Lounge.GiftYes" = "Да";
+"BRSlot.Lounge.GiftNo" = "Нет";
 "BRSlot.Lounge.LikeLogEmpty" = "Лайков пока нет";
 "BRSlot.Lounge.LikesChips" = "Фишки";
 "BRSlot.Lounge.LikesGivingCharge" = "Заряд отдачи";

@@ -1091,6 +1091,12 @@
 "BRSlot.Lounge.LikeLogSection" = "REGISTRO DE ME GUSTA";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ dejó un me gusta";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ dejó %@ me gusta";
+"BRSlot.Lounge.GiftGivingConfirm" = "¿Regalar 1 paquete para dar a %@? (%@ monedas)";
+"BRSlot.Lounge.GiftReceivingConfirm" = "¿Regalar 1 paquete para recibir a %@? (%@ monedas)";
+"BRSlot.Lounge.GiftLogGiving" = "%@ regaló un paquete para dar";
+"BRSlot.Lounge.GiftLogReceiving" = "%@ regaló un paquete para recibir";
+"BRSlot.Lounge.GiftYes" = "Sí";
+"BRSlot.Lounge.GiftNo" = "No";
 "BRSlot.Lounge.LikeLogEmpty" = "Aún no hay me gusta";
 "BRSlot.Lounge.LikesChips" = "Fichas";
 "BRSlot.Lounge.LikesGivingCharge" = "Carga al dar";

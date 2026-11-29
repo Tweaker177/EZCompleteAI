@@ -1091,6 +1091,12 @@
 "BRSlot.Lounge.LikeLogSection" = "JOURNAL DES J'AIME";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ a laissé un j'aime";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ a laissé %@ j'aime";
+"BRSlot.Lounge.GiftGivingConfirm" = "Offrir 1 pack d'envoi à %@ ? (%@ pièces)";
+"BRSlot.Lounge.GiftReceivingConfirm" = "Offrir 1 pack de réception à %@ ? (%@ pièces)";
+"BRSlot.Lounge.GiftLogGiving" = "%@ a offert un pack d'envoi";
+"BRSlot.Lounge.GiftLogReceiving" = "%@ a offert un pack de réception";
+"BRSlot.Lounge.GiftYes" = "Oui";
+"BRSlot.Lounge.GiftNo" = "Non";
 "BRSlot.Lounge.LikeLogEmpty" = "Pas encore de j'aime";
 "BRSlot.Lounge.LikesChips" = "Jetons";
 "BRSlot.Lounge.LikesGivingCharge" = "Charge d'envoi";

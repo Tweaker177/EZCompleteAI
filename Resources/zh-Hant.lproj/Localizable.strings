@@ -1110,6 +1110,12 @@
 "BRSlot.Lounge.LikeLogSection" = "讚記錄";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ 送出了一個讚";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ 送出了 %@ 個讚";
+"BRSlot.Lounge.GiftGivingConfirm" = "向 %@ 贈送 1 個送出包？(%@ 金幣)";
+"BRSlot.Lounge.GiftReceivingConfirm" = "向 %@ 贈送 1 個接收包？(%@ 金幣)";
+"BRSlot.Lounge.GiftLogGiving" = "%@ 贈送了一個送出包";
+"BRSlot.Lounge.GiftLogReceiving" = "%@ 贈送了一個接收包";
+"BRSlot.Lounge.GiftYes" = "是";
+"BRSlot.Lounge.GiftNo" = "否";
 "BRSlot.Lounge.LikeLogEmpty" = "暫無讚";
 "BRSlot.Lounge.LikesChips" = "籌碼";
 "BRSlot.Lounge.LikesGivingCharge" = "送出充能";

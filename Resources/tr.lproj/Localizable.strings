@@ -1110,6 +1110,12 @@
 "BRSlot.Lounge.LikeLogSection" = "BEĞENİ KAYDI";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ bir beğeni bıraktı";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ %@ beğeni bıraktı";
+"BRSlot.Lounge.GiftGivingConfirm" = "%@ adlı oyuncuya 1 verme paketi hediye edilsin mi? (%@ jeton)";
+"BRSlot.Lounge.GiftReceivingConfirm" = "%@ adlı oyuncuya 1 alma paketi hediye edilsin mi? (%@ jeton)";
+"BRSlot.Lounge.GiftLogGiving" = "%@ bir verme paketi hediye etti";
+"BRSlot.Lounge.GiftLogReceiving" = "%@ bir alma paketi hediye etti";
+"BRSlot.Lounge.GiftYes" = "Evet";
+"BRSlot.Lounge.GiftNo" = "Hayır";
 "BRSlot.Lounge.LikeLogEmpty" = "Henüz beğeni yok";
 "BRSlot.Lounge.LikesChips" = "Fişler";
 "BRSlot.Lounge.LikesGivingCharge" = "Verme şarjı";

@@ -1069,6 +1069,12 @@
 "BRSlot.Lounge.LikeLogSection" = "سجل الإعجاب";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ ترك إعجابًا";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ ترك %@ إعجاب";
+"BRSlot.Lounge.GiftGivingConfirm" = "إهداء حزمة إعطاء واحدة إلى %@؟ (%@ عملة)";
+"BRSlot.Lounge.GiftReceivingConfirm" = "إهداء حزمة استلام واحدة إلى %@؟ (%@ عملة)";
+"BRSlot.Lounge.GiftLogGiving" = "%@ أهدى حزمة إعطاء";
+"BRSlot.Lounge.GiftLogReceiving" = "%@ أهدى حزمة استلام";
+"BRSlot.Lounge.GiftYes" = "نعم";
+"BRSlot.Lounge.GiftNo" = "لا";
 "BRSlot.Lounge.LikeLogEmpty" = "لا إعجاب بعد";
 "BRSlot.Lounge.LikesChips" = "رقائق";
 "BRSlot.Lounge.LikesGivingCharge" = "شحنة الإعطاء";

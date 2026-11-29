@@ -1146,6 +1146,12 @@
 "BRSlot.Lounge.LikeLogSection" = "LIKE LOG";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ left a like";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ left %@ likes";
+"BRSlot.Lounge.GiftGivingConfirm" = "Gift 1 giving power pack to %@? (%@ coins)";
+"BRSlot.Lounge.GiftReceivingConfirm" = "Gift 1 receiving power pack to %@? (%@ coins)";
+"BRSlot.Lounge.GiftLogGiving" = "%@ gifted a giving pack";
+"BRSlot.Lounge.GiftLogReceiving" = "%@ gifted a receiving pack";
+"BRSlot.Lounge.GiftYes" = "Yes";
+"BRSlot.Lounge.GiftNo" = "No";
 "BRSlot.Lounge.LikeLogEmpty" = "No likes yet";
 "BRSlot.Lounge.LikesChips" = "Chips";
 "BRSlot.Lounge.LikesGivingCharge" = "Giving charge";
