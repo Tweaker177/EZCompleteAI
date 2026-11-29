@@ -5029,27 +5029,38 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     if (self.pendingImagePaths.count > 0) [capturedAttachments addObjectsFromArray:self.pendingImagePaths];
     if (retryCount == 0) {
         // Never borrow a persisted image from a different conversation.
-        NSString *candidate = self.pendingImagePaths.lastObject;
-        if (!candidate.length) {
-            // A follow-up can edit an earlier upload even if the preceding
-            // turn merely analyzed it. Prefer the newest image event in this
-            // thread, not an older generated image or another thread's cache.
-            for (NSDictionary *message in self.chatContext.reverseObjectEnumerator) {
-                if ([message[@"role"] isEqualToString:@"_ui_imagegrid"] && ![message[@"isError"] boolValue]) {
-                    NSArray *paths = [message[@"imagePaths"] isKindOfClass:[NSArray class]] ? message[@"imagePaths"] : nil;
-                    candidate = paths.firstObject;
-                    if (candidate.length) break;
-                }
-                if ([message[@"_isVisionAttachment"] boolValue] && [message[@"content"] isKindOfClass:[NSArray class]]) {
-                    candidate = [self ez_recoverImagePathsFromVisionContent:message[@"content"]].lastObject;
-                    if (candidate.length) break;
-                }
+        // Gather the candidate sources newest-first and use the first
+        // one that resolves to a file on disk. A single stale entry (a
+        // pending path whose file is gone, a grid path that no longer
+        // resolves) must not poison the lookup for the whole thread:
+        // edits kept reporting "no image available" while a usable
+        // image sat further down the list.
+        NSMutableArray<NSString *> *candidates = [NSMutableArray array];
+        if (self.pendingImagePaths.lastObject.length) [candidates addObject:self.pendingImagePaths.lastObject];
+        // A follow-up can edit an earlier upload even if the preceding
+        // turn merely analyzed it. Prefer the newest image events in
+        // this thread, not an older generated image or another
+        // thread's cache.
+        for (NSDictionary *message in self.chatContext.reverseObjectEnumerator) {
+            if ([message[@"role"] isEqualToString:@"_ui_imagegrid"] && ![message[@"isError"] boolValue]) {
+                NSArray *paths = [message[@"imagePaths"] isKindOfClass:[NSArray class]] ? message[@"imagePaths"] : nil;
+                if (paths.firstObject) [candidates addObject:paths.firstObject];
+            }
+            if ([message[@"_isVisionAttachment"] boolValue] && [message[@"content"] isKindOfClass:[NSArray class]]) {
+                NSString *recovered = [self ez_recoverImagePathsFromVisionContent:message[@"content"]].lastObject;
+                if (recovered.length) [candidates addObject:recovered];
+            }
+            if (candidates.count >= 4) break;
+        }
+        if (self.activeThread.lastImageLocalPath.length) [candidates addObject:self.activeThread.lastImageLocalPath];
+        self.chatImageSourcePath = nil;
+        for (NSString *candidate in candidates) {
+            NSString *resolved = EZAttachmentPath(candidate);
+            if (resolved.length && [[NSFileManager defaultManager] fileExistsAtPath:resolved]) {
+                self.chatImageSourcePath = resolved;
+                break;
             }
         }
-        if (!candidate.length) candidate = self.activeThread.lastImageLocalPath;
-        NSString *resolved = candidate.length ? EZAttachmentPath(candidate) : nil;
-        self.chatImageSourcePath = resolved.length && [[NSFileManager defaultManager] fileExistsAtPath:resolved]
-            ? resolved : nil;
     }
     NSString *capturedImageSource = self.chatImageSourcePath;
     [self.pendingImagePaths removeAllObjects];
@@ -5433,7 +5444,18 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 // the next chat turn.
                 [self ez_stampReactionEntriesShared:pendingReactionEntries];
                 [self saveActiveThread];
-                [self performChatImageRequest:imageRequest sourcePath:capturedImageSource];
+                // Ladder of edit sources: a path the model supplied
+                // for this specific image wins when it resolves
+                // against the app's file roots; otherwise the
+                // availability scan's source stands, and the request
+                // itself fails gracefully if neither resolves.
+                NSString *editSource = capturedImageSource;
+                NSString *modelPath = [imageRequest[@"source_path"] isKindOfClass:[NSString class]] ? imageRequest[@"source_path"] : nil;
+                if (modelPath.length) {
+                    NSString *resolvedModelPath = EZAttachmentPath(modelPath);
+                    if (resolvedModelPath.length) editSource = resolvedModelPath;
+                }
+                [self performChatImageRequest:imageRequest sourcePath:editSource];
             });
             return;
         }
