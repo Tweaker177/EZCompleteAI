@@ -5050,7 +5050,6 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 NSString *recovered = [self ez_recoverImagePathsFromVisionContent:message[@"content"]].lastObject;
                 if (recovered.length) [candidates addObject:recovered];
             }
-            if (candidates.count >= 4) break;
         }
         if (self.activeThread.lastImageLocalPath.length) [candidates addObject:self.activeThread.lastImageLocalPath];
         self.chatImageSourcePath = nil;
