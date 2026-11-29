@@ -238,19 +238,27 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
 - (NSArray<NSDictionary *> *)featureItems {
     // No subtitles on these cards: every one of them only restated
     // what the title already says, and the title gets the room instead.
+    // Every card wears a color now, drawn from the game picker's
+    // palette so the drawer and the casino grade the same way.
     return @[
         @{ @"title": NSLocalizedString(@"EZNav.PhotoGallery", nil),
-           @"icon": @"photo.on.rectangle.angled", @"action": @"gallery" },
+           @"icon": @"photo.on.rectangle.angled", @"action": @"gallery",
+           @"color": [UIColor colorWithRed:0.36 green:0.10 blue:0.42 alpha:1] },
         @{ @"title": NSLocalizedString(@"EZNav.TextToSpeech", nil),
-           @"icon": @"mic.fill", @"action": @"tts" },
+           @"icon": @"mic.fill", @"action": @"tts",
+           @"color": [UIColor colorWithRed:0.05 green:0.34 blue:0.38 alpha:1] },
         @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Music", nil, [NSBundle mainBundle], @"AI Music", nil),
-           @"icon": @"music.note", @"action": @"music" },
+           @"icon": @"music.note", @"action": @"music",
+           @"color": [UIColor colorWithRed:0.23 green:0.10 blue:0.42 alpha:1] },
         @{ @"title": NSLocalizedString(@"EZNav.Files", nil),
-           @"icon": @"folder.fill", @"action": @"files" },
+           @"icon": @"folder.fill", @"action": @"files",
+           @"color": [UIColor colorWithRed:0.04 green:0.09 blue:0.22 alpha:1] },
         @{ @"title": NSLocalizedString(@"EZNav.Sounds", nil),
-           @"icon": @"waveform", @"action": @"sounds" },
+           @"icon": @"waveform", @"action": @"sounds",
+           @"color": [UIColor colorWithRed:0.05 green:0.26 blue:0.45 alpha:1] },
         @{ @"title": NSLocalizedString(@"EZNav.VoiceCloning", nil),
-           @"icon": @"person.2.fill", @"action": @"cloning" },
+           @"icon": @"person.2.fill", @"action": @"cloning",
+           @"color": [UIColor colorWithRed:0.04 green:0.23 blue:0.27 alpha:1] },
     ];
 }
 
@@ -259,7 +267,8 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
 - (NSArray<NSDictionary *> *)gameItems {
     return @[
         @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Slots", nil, [NSBundle mainBundle], @"Slots", nil),
-           @"icon": @"gamecontroller.fill", @"action": @"brainRot" },
+           @"icon": @"gamecontroller.fill", @"action": @"brainRot",
+           @"color": [UIColor colorWithRed:0.17 green:0.12 blue:0.03 alpha:1] },
         // The table games carry their game-picker colors (deep green
         // felt, deep red) and the picker's wheel icon for Roulette.
         @{ @"title": NSLocalizedStringWithDefaultValue(@"BRSlot.Picker.Blackjack.Title", nil, [NSBundle mainBundle], @"Blackjack", nil),
@@ -368,7 +377,8 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         // balanced in any language — and the font steps up a size
         // with the extra room. Single-word titles stay on one line.
         titleLabel.text = [self twoLineTitle:title];
-        titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
+        titleLabel.font = color ? [UIFont systemFontOfSize:17 weight:UIFontWeightBlack]
+                                : [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
         titleLabel.numberOfLines = 2;
         titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
     }
