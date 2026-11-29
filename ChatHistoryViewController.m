@@ -107,6 +107,11 @@ static const NSInteger kSectionThreads  = 3;
     self.searchBar.showsCancelButton   = NO;
     self.searchBar.barStyle            = UIBarStyleBlack;
     self.searchBar.tintColor           = [EZTheme goldColor];
+    // No bar of its own: without this the search bar paints its default
+    // bar background as a band across the drawer (visible in the first
+    // build's screenshot) instead of blending into the drawer.
+    self.searchBar.backgroundColor     = [EZTheme chatBackgroundColor];
+    self.searchBar.backgroundImage     = [[UIImage alloc] init];
     if (@available(iOS 13.0, *)) {
         self.searchBar.searchTextField.backgroundColor = [EZTheme cardColor];
         self.searchBar.searchTextField.textColor       = [EZTheme primaryTextColor];
@@ -243,7 +248,7 @@ static const NSInteger kSectionThreads  = 3;
     titleLabel.textColor = [EZTheme primaryTextColor];
     titleLabel.numberOfLines = 1;
     titleLabel.adjustsFontSizeToFitWidth = YES;
-    titleLabel.minimumScaleFactor = 0.8;
+    titleLabel.minimumScaleFactor = 0.7;
     titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
     [card addSubview:titleLabel];
 
@@ -251,9 +256,11 @@ static const NSInteger kSectionThreads  = 3;
     subtitleLabel.text = subtitle;
     subtitleLabel.font = [UIFont systemFontOfSize:12];
     subtitleLabel.textColor = [EZTheme secondaryTextColor];
-    subtitleLabel.numberOfLines = 1;
-    subtitleLabel.adjustsFontSizeToFitWidth = YES;
-    subtitleLabel.minimumScaleFactor = 0.8;
+    // Subtitles wrap to a second line rather than truncating — the
+    // card grows to fit (both layouts pin the subtitle to the card's
+    // bottom edge for exactly this).
+    subtitleLabel.numberOfLines = 2;
+    subtitleLabel.lineBreakMode = NSLineBreakByWordWrapping;
     subtitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
     [card addSubview:subtitleLabel];
 
@@ -269,6 +276,7 @@ static const NSInteger kSectionThreads  = 3;
             [subtitleLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:2],
             [subtitleLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
             [subtitleLabel.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
+            [subtitleLabel.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12],
         ]];
     } else {
         [NSLayoutConstraint activateConstraints:@[
@@ -282,6 +290,7 @@ static const NSInteger kSectionThreads  = 3;
             [subtitleLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
             [subtitleLabel.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
             [subtitleLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:2],
+            [subtitleLabel.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-16],
         ]];
     }
     return card;
@@ -326,6 +335,9 @@ static const NSInteger kSectionThreads  = 3;
     self.coinBarLabel = [[UILabel alloc] init];
     self.coinBarLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
     self.coinBarLabel.textColor = [EZTheme primaryTextColor];
+    self.coinBarLabel.numberOfLines = 1;
+    self.coinBarLabel.adjustsFontSizeToFitWidth = YES;
+    self.coinBarLabel.minimumScaleFactor = 0.8;
     self.coinBarLabel.translatesAutoresizingMaskIntoConstraints = NO;
     [bar addSubview:self.coinBarLabel];
 
@@ -360,6 +372,9 @@ static const NSInteger kSectionThreads  = 3;
         [plusButton.heightAnchor constraintEqualToConstant:28],
         [self.coinBarLabel.trailingAnchor constraintEqualToAnchor:plusButton.leadingAnchor constant:-8],
         [self.coinBarLabel.centerYAnchor constraintEqualToAnchor:bar.centerYAnchor],
+        // A big balance shrinks to fit its side instead of sliding
+        // under the Settings button.
+        [self.coinBarLabel.leadingAnchor constraintGreaterThanOrEqualToAnchor:chevron.trailingAnchor constant:12],
     ]];
 
     self.bottomBar = bar;
@@ -470,11 +485,15 @@ static const NSInteger kSectionThreads  = 3;
     label.text = title;
     label.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
     label.textColor = [EZTheme secondaryTextColor];
+    label.numberOfLines = 1;
+    label.adjustsFontSizeToFitWidth = YES;
+    label.minimumScaleFactor = 0.85;
     label.translatesAutoresizingMaskIntoConstraints = NO;
     [header addSubview:label];
     [NSLayoutConstraint activateConstraints:@[
         [label.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:16],
         [label.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+        [label.trailingAnchor constraintLessThanOrEqualToAnchor:header.trailingAnchor constant:-16],
     ]];
     if (section == kSectionThreads && ![self isSearching] && self.threads.count > 2) {
         UIButton *seeAll = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -491,6 +510,8 @@ static const NSInteger kSectionThreads  = 3;
         [NSLayoutConstraint activateConstraints:@[
             [seeAll.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-16],
             [seeAll.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+            // The section title never slides under the button.
+            [label.trailingAnchor constraintLessThanOrEqualToAnchor:seeAll.leadingAnchor constant:-8],
         ]];
     }
     return header;
@@ -529,6 +550,9 @@ static const NSInteger kSectionThreads  = 3;
             label.text = NSLocalizedString(@"EZNav.NewChat", nil);
             label.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
             label.textColor = [UIColor blackColor];
+            label.numberOfLines = 1;
+            label.adjustsFontSizeToFitWidth = YES;
+            label.minimumScaleFactor = 0.8;
             label.translatesAutoresizingMaskIntoConstraints = NO;
             [banner addSubview:label];
 
@@ -542,6 +566,7 @@ static const NSInteger kSectionThreads  = 3;
                 [icon.heightAnchor constraintEqualToConstant:22],
                 [label.centerYAnchor constraintEqualToAnchor:banner.centerYAnchor],
                 [label.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:8],
+                [label.trailingAnchor constraintLessThanOrEqualToAnchor:banner.trailingAnchor constant:-12],
             ]];
             // Center the icon + label pair as one group.
             [NSLayoutConstraint activateConstraints:@[
@@ -593,7 +618,9 @@ static const NSInteger kSectionThreads  = 3;
             }
             [column addArrangedSubview:row];
             [NSLayoutConstraint activateConstraints:@[
-                [row.heightAnchor constraintEqualToConstant:76],
+                // A floor, not a fixed height: a subtitle that wraps to
+                // two lines grows its row instead of clipping.
+                [row.heightAnchor constraintGreaterThanOrEqualToConstant:76],
             ]];
         }
         return cell;
