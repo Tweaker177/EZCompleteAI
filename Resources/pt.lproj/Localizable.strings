@@ -1091,6 +1091,12 @@
 "BRSlot.Lounge.LikeLogSection" = "REGISTRO DE CURTIDAS";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ deixou uma curtida";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ deixou %@ curtidas";
+"BRSlot.Lounge.GiftGivingConfirm" = "Presentear %@ com 1 pacote para dar? (%@ moedas)";
+"BRSlot.Lounge.GiftReceivingConfirm" = "Presentear %@ com 1 pacote para receber? (%@ moedas)";
+"BRSlot.Lounge.GiftLogGiving" = "%@ presenteou um pacote para dar";
+"BRSlot.Lounge.GiftLogReceiving" = "%@ presenteou um pacote para receber";
+"BRSlot.Lounge.GiftYes" = "Sim";
+"BRSlot.Lounge.GiftNo" = "Não";
 "BRSlot.Lounge.LikeLogEmpty" = "Ainda sem curtidas";
 "BRSlot.Lounge.LikesChips" = "Fichas";
 "BRSlot.Lounge.LikesGivingCharge" = "Carga ao dar";

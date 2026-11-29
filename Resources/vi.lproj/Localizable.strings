@@ -1069,6 +1069,12 @@
 "BRSlot.Lounge.LikeLogSection" = "NHẬT KÝ LƯỢT THÍCH";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ đã để lại một lượt thích";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ đã để lại %@ lượt thích";
+"BRSlot.Lounge.GiftGivingConfirm" = "Tặng 1 gói tặng cho %@? (%@ xu)";
+"BRSlot.Lounge.GiftReceivingConfirm" = "Tặng 1 gói nhận cho %@? (%@ xu)";
+"BRSlot.Lounge.GiftLogGiving" = "%@ đã tặng một gói tặng";
+"BRSlot.Lounge.GiftLogReceiving" = "%@ đã tặng một gói nhận";
+"BRSlot.Lounge.GiftYes" = "Có";
+"BRSlot.Lounge.GiftNo" = "Không";
 "BRSlot.Lounge.LikeLogEmpty" = "Chưa có lượt thích";
 "BRSlot.Lounge.LikesChips" = "Chip";
 "BRSlot.Lounge.LikesGivingCharge" = "Sạc tặng";

@@ -1069,6 +1069,12 @@
 "BRSlot.Lounge.LikeLogSection" = "点赞记录";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ 送出了一个赞";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ 送出了 %@ 个赞";
+"BRSlot.Lounge.GiftGivingConfirm" = "向 %@ 赠送 1 个送出包？(%@ 金币)";
+"BRSlot.Lounge.GiftReceivingConfirm" = "向 %@ 赠送 1 个接收包？(%@ 金币)";
+"BRSlot.Lounge.GiftLogGiving" = "%@ 赠送了一个送出包";
+"BRSlot.Lounge.GiftLogReceiving" = "%@ 赠送了一个接收包";
+"BRSlot.Lounge.GiftYes" = "是";
+"BRSlot.Lounge.GiftNo" = "否";
 "BRSlot.Lounge.LikeLogEmpty" = "暂无点赞";
 "BRSlot.Lounge.LikesChips" = "筹码";
 "BRSlot.Lounge.LikesGivingCharge" = "送出充能";

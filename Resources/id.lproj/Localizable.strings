@@ -1110,6 +1110,12 @@
 "BRSlot.Lounge.LikeLogSection" = "LOG SUKA";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ memberikan suka";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ memberikan %@ suka";
+"BRSlot.Lounge.GiftGivingConfirm" = "Hadiahkan 1 paket memberi ke %@? (%@ koin)";
+"BRSlot.Lounge.GiftReceivingConfirm" = "Hadiahkan 1 paket menerima ke %@? (%@ koin)";
+"BRSlot.Lounge.GiftLogGiving" = "%@ menghadiahkan paket memberi";
+"BRSlot.Lounge.GiftLogReceiving" = "%@ menghadiahkan paket menerima";
+"BRSlot.Lounge.GiftYes" = "Ya";
+"BRSlot.Lounge.GiftNo" = "Tidak";
 "BRSlot.Lounge.LikeLogEmpty" = "Belum ada suka";
 "BRSlot.Lounge.LikesChips" = "Chip";
 "BRSlot.Lounge.LikesGivingCharge" = "Muatan memberi";

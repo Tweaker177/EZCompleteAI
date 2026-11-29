@@ -1069,6 +1069,12 @@
 "BRSlot.Lounge.LikeLogSection" = "บันทึกไลค์";
 "BRSlot.Lounge.LikeLogLeftOne" = "%@ ให้ไลค์";
 "BRSlot.Lounge.LikeLogLeftMany" = "%@ ให้ %@ ไลค์";
+"BRSlot.Lounge.GiftGivingConfirm" = "มอบแพ็กสำหรับให้ 1 แพ็กให้ %@? (%@ เหรียญ)";
+"BRSlot.Lounge.GiftReceivingConfirm" = "มอบแพ็กสำหรับรับ 1 แพ็กให้ %@? (%@ เหรียญ)";
+"BRSlot.Lounge.GiftLogGiving" = "%@ มอบแพ็กสำหรับให้เป็นของขวัญ";
+"BRSlot.Lounge.GiftLogReceiving" = "%@ มอบแพ็กสำหรับรับเป็นของขวัญ";
+"BRSlot.Lounge.GiftYes" = "ใช่";
+"BRSlot.Lounge.GiftNo" = "ไม่";
 "BRSlot.Lounge.LikeLogEmpty" = "ยังไม่มีไลค์";
 "BRSlot.Lounge.LikesChips" = "ชิป";
 "BRSlot.Lounge.LikesGivingCharge" = "ชาร์จการให้";
