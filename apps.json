@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.39",
+          "buildVersion": "7.2.39",
+          "date": "2026-11-29",
+          "localizedDescription": "## What's Changed\n* Gift power packs from player profiles by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/387\n* Like button: tick the cooldown so it re-enables on time by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/388\n* Restore gift power packs from profiles (reverted by #388) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/389\n* Chat: fall through image source candidates when resolving an edit source by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/390\n* Music library: remove the swipe Delete button by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/391\n* Whisper: fix function slug, silently convert unsupported formats, surface HTTP failures by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/393\n* Chat: restore the image-source fall-through that #393 reverted by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/394\n* Nav drawer redesign: card grid, picker colors, wordmark, brain button by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/395\n\n\n**Full Changelog**: https://github.com/Tweaker177/EZCompleteAI/compare/7.2.38...7.2.40",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.40/EZCompleteUI-7.2.39-release.ipa",
+          "size": 10958529,
+          "sha256": "c83dfc4138f54efdf1a304dbc97fa2e7d58982b7fd00534ecdaaf8abdf234e9a",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.38",
           "buildVersion": "7.2.38",
           "date": "2026-11-28",
