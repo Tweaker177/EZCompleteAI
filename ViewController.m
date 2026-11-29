@@ -10916,7 +10916,11 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 }
 
 - (void)scrollChatToBottom {
-    NSInteger rows = (NSInteger)self.displayMessages.count + (self.thinkingRowVisible ? 1 : 0);
+    // Ask the table for its row count, not the model: the two can
+    // disagree for a beat while rows are being inserted or the
+    // thinking row is coming and going, and scrollToRow throws when
+    // the row it is handed is past the table's own count.
+    NSInteger rows = [self.chatTableView numberOfRowsInSection:0];
     if (rows == 0) return;
     NSIndexPath *last = [NSIndexPath indexPathForRow:rows - 1 inSection:0];
     [self.chatTableView scrollToRowAtIndexPath:last
