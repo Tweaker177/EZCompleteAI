@@ -636,6 +636,8 @@
 #import "BRGameModePickerViewController.h"
 #import "BRSlotMachineViewController.h"
 #import "BRSlotGamePickerViewController.h"
+#import "BRBlackjackLobbyViewController.h"
+#import "BRRouletteLobbyViewController.h"
 #import "EZBubbleCell.h"
 #import "EZSystemCell.h"
 #import "EZCodeBlockCell.h"
@@ -3021,6 +3023,8 @@ static NSString * _Nullable EZSeahorseReferenceHashForPath(NSString *path) {
                 else if ([action isEqualToString:@"sounds"]) [weakSelf openSounds];
                 else if ([action isEqualToString:@"cloning"]) [weakSelf openCloning];
                 else if ([action isEqualToString:@"brainRot"]) [weakSelf openBrainRot];
+                else if ([action isEqualToString:@"gameBlackjack"]) [weakSelf openBlackjackLobby];
+                else if ([action isEqualToString:@"gameRoulette"]) [weakSelf openRouletteLobby];
                 else if ([action isEqualToString:@"memories"]) [weakSelf openMemories];
                 else if ([action isEqualToString:@"coinStore"]) [weakSelf presentCoinStoreForFeature:nil];
                 else if ([action isEqualToString:@"settings"]) [weakSelf openSettings];
@@ -11482,6 +11486,16 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     // dismisses on its own when no return block is set.
     BRSlotGamePickerViewController *slots = [BRSlotGamePickerViewController new];
     [self presentGameController:slots];
+}
+
+// Drawer Have Fun cards: the two table games open their lobbies directly,
+// in the same game sheet the slot picker uses.
+- (void)openBlackjackLobby {
+    [self presentGameController:[BRBlackjackLobbyViewController new]];
+}
+
+- (void)openRouletteLobby {
+    [self presentGameController:[BRRouletteLobbyViewController new]];
 }
 
 - (void)presentGameController:(UIViewController *)gameController {

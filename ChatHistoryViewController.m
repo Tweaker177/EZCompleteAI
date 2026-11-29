@@ -2,20 +2,28 @@
 // EZCompleteUI
 //
 // Purpose:
-//   The slide-out drawer: a short list of feature shortcuts (new chat, gallery,
-//   text to speech, music, ...) above the recent chat threads.
+//   The slide-out drawer: search, a New Chat button, the Create & Library
+//   feature cards, a Have Fun row (Slots opens the slot picker, Blackjack
+//   and Roulette open their lobbies), the recent chat threads, and a bottom
+//   bar with Settings and the coin balance.
 //
-// Changes:
-//   - Added the "AI Music" shortcut after Text to Speech. The titles, icons and
-//     action names below are parallel arrays - keep them in the same order, and
-//     keep numberOfRowsInSection: equal to their length.
+//   Feature and game cards fire the same navigation actions the old list
+//   rows did, plus gameBlackjack / gameRoulette for the two lobbies.
 
 #import "ChatHistoryViewController.h"
 #import "helpers.h"
 #import "EZTheme.h"
+#import "EZEntitlementManager.h"
 
-static NSString * const kCellID = @"EZThreadCell";
-static NSString * const kNavigationCellID = @"EZNavigationCell";
+static NSString * const kCellID        = @"EZThreadCell";
+static NSString * const kNewChatCellID = @"EZDrawerNewChatCell";
+static NSString * const kGridCellID    = @"EZDrawerGridCell";
+static NSString * const kGamesCellID   = @"EZDrawerGamesCell";
+
+static const NSInteger kSectionNewChat  = 0;
+static const NSInteger kSectionFeatures = 1;
+static const NSInteger kSectionGames    = 2;
+static const NSInteger kSectionThreads  = 3;
 
 @interface ChatHistoryViewController () <UISearchBarDelegate>
 @property (nonatomic, strong) NSArray<EZChatThread *> *allThreads;
@@ -23,6 +31,10 @@ static NSString * const kNavigationCellID = @"EZNavigationCell";
 @property (nonatomic, strong) UISearchBar *searchBar;
 @property (nonatomic, assign) NSUInteger reloadGeneration;
 @property (nonatomic, assign) BOOL loadingThreads;
+@property (nonatomic, assign) BOOL recentExpanded;
+@property (nonatomic, strong) UIView *bottomBar;
+@property (nonatomic, strong) UILabel *coinBarLabel;
+@property (nonatomic, assign) CGFloat bottomBarHeight;
 @end
 
 @implementation ChatHistoryViewController
@@ -35,19 +47,15 @@ static NSString * const kNavigationCellID = @"EZNavigationCell";
     [super viewDidLoad];
     self.title = NSLocalizedString(@"EZNav.AppTitle", nil);
 
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
-        initWithImage:[UIImage systemImageNamed:@"magnifyingglass"]
-                style:UIBarButtonItemStylePlain
-               target:self
-               action:@selector(focusSearch)];
-
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
         initWithBarButtonSystemItem:UIBarButtonSystemItemClose
                              target:self
                              action:@selector(dismissSelf)];
 
     [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:kCellID];
-    [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:kNavigationCellID];
+    [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:kNewChatCellID];
+    [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:kGridCellID];
+    [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:kGamesCellID];
     self.tableView.rowHeight          = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = 70;
     self.view.backgroundColor      = [EZTheme chatBackgroundColor];
@@ -56,11 +64,14 @@ static NSString * const kNavigationCellID = @"EZNavigationCell";
     self.tableView.tintColor       = [EZTheme goldColor];
 
     [self setupSearchBar];
+    self.tableView.tableHeaderView = self.searchBar;
+    [self setupBottomBar];
     [self reload];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
+    [self refreshCoinBar];
     [self reload];
 }
 
@@ -84,11 +95,14 @@ static NSString * const kNavigationCellID = @"EZNavigationCell";
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// MARK: - Search
+// ─────────────────────────────────────────────────────────────────────────────
+
 - (void)setupSearchBar {
     if (self.searchBar) return;
-    self.searchBar                     = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 44)];
+    self.searchBar                     = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 52)];
     self.searchBar.autoresizingMask    = UIViewAutoresizingFlexibleWidth;
-    self.searchBar.placeholder         = @"Search titles";
+    self.searchBar.placeholder         = NSLocalizedStringWithDefaultValue(@"EZNav.SearchPlaceholder", nil, [NSBundle mainBundle], @"Search chats & features", nil);
     self.searchBar.delegate            = self;
     self.searchBar.showsCancelButton   = NO;
     self.searchBar.barStyle            = UIBarStyleBlack;
@@ -99,9 +113,17 @@ static NSString * const kNavigationCellID = @"EZNavigationCell";
     }
 }
 
+- (NSString *)searchText {
+    return [self.searchBar.text stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]] ?: @"";
+}
+
+- (BOOL)isSearching {
+    return [self searchText].length > 0;
+}
+
 - (void)applySearchFilter {
-    NSString *text = [self.searchBar.text stringByTrimmingCharactersInSet:
-                      [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString *text = [self searchText];
     if (text.length == 0) {
         self.threads = self.allThreads;
     } else {
@@ -122,15 +144,6 @@ static NSString * const kNavigationCellID = @"EZNavigationCell";
     }
 }
 
-- (void)focusSearch {
-    if (self.tableView.tableHeaderView != self.searchBar) {
-        self.tableView.tableHeaderView = self.searchBar;
-        [self.tableView beginUpdates];
-        [self.tableView endUpdates];
-    }
-    [self.searchBar becomeFirstResponder];
-}
-
 - (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText {
     [self applySearchFilter];
 }
@@ -140,72 +153,479 @@ static NSString * const kNavigationCellID = @"EZNavigationCell";
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// MARK: - Drawer content (features & games)
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Each entry: title, subtitle, SF Symbol icon, navigation action.
+- (NSArray<NSDictionary *> *)featureItems {
+    return @[
+        @{ @"title": NSLocalizedString(@"EZNav.PhotoGallery", nil),
+           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.PhotoGallery.Sub", nil, [NSBundle mainBundle], @"Images & photos", nil),
+           @"icon": @"photo.on.rectangle.angled", @"action": @"gallery" },
+        @{ @"title": NSLocalizedString(@"EZNav.TextToSpeech", nil),
+           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.TextToSpeech.Sub", nil, [NSBundle mainBundle], @"Turn text into audio", nil),
+           @"icon": @"mic.fill", @"action": @"tts" },
+        @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Music", nil, [NSBundle mainBundle], @"AI Music", nil),
+           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Music.Sub", nil, [NSBundle mainBundle], @"Create & explore music", nil),
+           @"icon": @"music.note", @"action": @"music" },
+        @{ @"title": NSLocalizedString(@"EZNav.Files", nil),
+           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Files.Sub", nil, [NSBundle mainBundle], @"Documents & more", nil),
+           @"icon": @"folder.fill", @"action": @"files" },
+        @{ @"title": NSLocalizedString(@"EZNav.Sounds", nil),
+           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Sounds.Sub", nil, [NSBundle mainBundle], @"Ambient & effects", nil),
+           @"icon": @"waveform", @"action": @"sounds" },
+        @{ @"title": NSLocalizedString(@"EZNav.VoiceCloning", nil),
+           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.VoiceCloning.Sub", nil, [NSBundle mainBundle], @"Clone your voice", nil),
+           @"icon": @"person.2.fill", @"action": @"cloning" },
+    ];
+}
+
+// Slots opens the existing slot game picker; Blackjack and Roulette open
+// their lobbies directly.
+- (NSArray<NSDictionary *> *)gameItems {
+    return @[
+        @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Slots", nil, [NSBundle mainBundle], @"Slots", nil),
+           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Slots.Sub", nil, [NSBundle mainBundle], @"Every machine", nil),
+           @"icon": @"gamecontroller.fill", @"action": @"brainRot" },
+        @{ @"title": NSLocalizedStringWithDefaultValue(@"BRSlot.Picker.Blackjack.Title", nil, [NSBundle mainBundle], @"Blackjack", nil),
+           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Blackjack.Sub", nil, [NSBundle mainBundle], @"Pays 3:2", nil),
+           @"icon": @"suit.spade.fill", @"action": @"gameBlackjack" },
+        @{ @"title": NSLocalizedStringWithDefaultValue(@"BRSlot.Picker.Roulette.Title", nil, [NSBundle mainBundle], @"Roulette", nil),
+           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Roulette.Sub", nil, [NSBundle mainBundle], @"Pays 35:1", nil),
+           @"icon": @"target", @"action": @"gameRoulette" },
+    ];
+}
+
+- (NSArray<NSDictionary *> *)filteredItems:(NSArray<NSDictionary *> *)items {
+    NSString *text = [self searchText];
+    if (text.length == 0) return items;
+    NSMutableArray<NSDictionary *> *matches = [NSMutableArray array];
+    for (NSDictionary *item in items) {
+        NSString *title = item[@"title"] ?: @"";
+        if ([title rangeOfString:text options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            [matches addObject:item];
+        }
+    }
+    return matches;
+}
+
+- (void)drawerCardTapped:(UITapGestureRecognizer *)gesture {
+    NSString *action = gesture.view.accessibilityIdentifier;
+    if (action.length > 0 && self.navigationActionHandler) {
+        self.navigationActionHandler(action);
+    }
+}
+
+- (UIView *)cardWithIcon:(NSString *)icon
+                   title:(NSString *)title
+                subtitle:(NSString *)subtitle
+                  action:(NSString *)action
+                vertical:(BOOL)vertical {
+    UIView *card = [[UIView alloc] init];
+    card.backgroundColor = [EZTheme cardColor];
+    card.layer.cornerRadius = 14;
+    card.layer.masksToBounds = YES;
+    card.accessibilityIdentifier = action;
+    card.userInteractionEnabled = YES;
+    [card addGestureRecognizer:[[UITapGestureRecognizer alloc]
+        initWithTarget:self action:@selector(drawerCardTapped:)]];
+
+    UIImageView *iconView = [[UIImageView alloc] initWithImage:
+        [UIImage systemImageNamed:icon]];
+    iconView.tintColor = [EZTheme goldColor];
+    iconView.contentMode = UIViewContentModeScaleAspectFit;
+    iconView.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:iconView];
+
+    UILabel *titleLabel = [[UILabel alloc] init];
+    titleLabel.text = title;
+    titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    titleLabel.textColor = [EZTheme primaryTextColor];
+    titleLabel.numberOfLines = 1;
+    titleLabel.adjustsFontSizeToFitWidth = YES;
+    titleLabel.minimumScaleFactor = 0.8;
+    titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:titleLabel];
+
+    UILabel *subtitleLabel = [[UILabel alloc] init];
+    subtitleLabel.text = subtitle;
+    subtitleLabel.font = [UIFont systemFontOfSize:12];
+    subtitleLabel.textColor = [EZTheme secondaryTextColor];
+    subtitleLabel.numberOfLines = 1;
+    subtitleLabel.adjustsFontSizeToFitWidth = YES;
+    subtitleLabel.minimumScaleFactor = 0.8;
+    subtitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:subtitleLabel];
+
+    if (vertical) {
+        [NSLayoutConstraint activateConstraints:@[
+            [iconView.topAnchor constraintEqualToAnchor:card.topAnchor constant:14],
+            [iconView.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
+            [iconView.widthAnchor constraintEqualToConstant:26],
+            [iconView.heightAnchor constraintEqualToConstant:26],
+            [titleLabel.topAnchor constraintEqualToAnchor:iconView.bottomAnchor constant:8],
+            [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
+            [titleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-8],
+            [subtitleLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:2],
+            [subtitleLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
+            [subtitleLabel.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
+        ]];
+    } else {
+        [NSLayoutConstraint activateConstraints:@[
+            [iconView.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
+            [iconView.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
+            [iconView.widthAnchor constraintEqualToConstant:24],
+            [iconView.heightAnchor constraintEqualToConstant:24],
+            [titleLabel.leadingAnchor constraintEqualToAnchor:iconView.trailingAnchor constant:10],
+            [titleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-8],
+            [titleLabel.topAnchor constraintEqualToAnchor:card.topAnchor constant:16],
+            [subtitleLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
+            [subtitleLabel.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
+            [subtitleLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:2],
+        ]];
+    }
+    return card;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MARK: - Bottom bar (Settings + coins)
+// ─────────────────────────────────────────────────────────────────────────────
+
+- (void)setupBottomBar {
+    if (self.bottomBar) return;
+    UIView *bar = [[UIView alloc] init];
+    bar.backgroundColor = [EZTheme chatBackgroundColor];
+    bar.layer.zPosition = 10;
+
+    UIView *hairline = [[UIView alloc] init];
+    hairline.backgroundColor = [EZTheme hairlineColor];
+    hairline.translatesAutoresizingMaskIntoConstraints = NO;
+    [bar addSubview:hairline];
+
+    UIButton *settingsButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [settingsButton setImage:[UIImage systemImageNamed:@"gearshape.fill"]
+                    forState:UIControlStateNormal];
+    [settingsButton setTitle:[NSString stringWithFormat:@" %@ ",
+        NSLocalizedString(@"EZNav.Settings", nil)] forState:UIControlStateNormal];
+    [settingsButton setTitleColor:[EZTheme primaryTextColor] forState:UIControlStateNormal];
+    settingsButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    settingsButton.tintColor = [EZTheme goldColor];
+    settingsButton.accessibilityIdentifier = @"settings";
+    [settingsButton addTarget:self action:@selector(bottomBarButtonTapped:)
+             forControlEvents:UIControlEventTouchUpInside];
+    settingsButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [bar addSubview:settingsButton];
+
+    UIImageView *chevron = [[UIImageView alloc] initWithImage:
+        [UIImage systemImageNamed:@"chevron.right"]];
+    chevron.tintColor = [EZTheme secondaryTextColor];
+    chevron.contentMode = UIViewContentModeScaleAspectFit;
+    chevron.translatesAutoresizingMaskIntoConstraints = NO;
+    [bar addSubview:chevron];
+
+    self.coinBarLabel = [[UILabel alloc] init];
+    self.coinBarLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    self.coinBarLabel.textColor = [EZTheme primaryTextColor];
+    self.coinBarLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [bar addSubview:self.coinBarLabel];
+
+    UIButton *plusButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [plusButton setTitle:@"+" forState:UIControlStateNormal];
+    [plusButton setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    plusButton.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
+    plusButton.backgroundColor = [EZTheme goldColor];
+    plusButton.layer.cornerRadius = 14;
+    plusButton.layer.masksToBounds = YES;
+    plusButton.accessibilityIdentifier = @"coinStore";
+    plusButton.accessibilityLabel = NSLocalizedString(@"EZNav.CoinStore", nil);
+    [plusButton addTarget:self action:@selector(bottomBarButtonTapped:)
+         forControlEvents:UIControlEventTouchUpInside];
+    plusButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [bar addSubview:plusButton];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [hairline.topAnchor constraintEqualToAnchor:bar.topAnchor],
+        [hairline.leadingAnchor constraintEqualToAnchor:bar.leadingAnchor],
+        [hairline.trailingAnchor constraintEqualToAnchor:bar.trailingAnchor],
+        [hairline.heightAnchor constraintEqualToConstant:0.5],
+        [settingsButton.leadingAnchor constraintEqualToAnchor:bar.leadingAnchor constant:16],
+        [settingsButton.centerYAnchor constraintEqualToAnchor:bar.centerYAnchor],
+        [chevron.leadingAnchor constraintEqualToAnchor:settingsButton.trailingAnchor constant:2],
+        [chevron.centerYAnchor constraintEqualToAnchor:bar.centerYAnchor],
+        [chevron.widthAnchor constraintEqualToConstant:10],
+        [chevron.heightAnchor constraintEqualToConstant:14],
+        [plusButton.trailingAnchor constraintEqualToAnchor:bar.trailingAnchor constant:-16],
+        [plusButton.centerYAnchor constraintEqualToAnchor:bar.centerYAnchor],
+        [plusButton.widthAnchor constraintEqualToConstant:28],
+        [plusButton.heightAnchor constraintEqualToConstant:28],
+        [self.coinBarLabel.trailingAnchor constraintEqualToAnchor:plusButton.leadingAnchor constant:-8],
+        [self.coinBarLabel.centerYAnchor constraintEqualToAnchor:bar.centerYAnchor],
+    ]];
+
+    self.bottomBar = bar;
+    [self.tableView addSubview:bar];
+    [self refreshCoinBar];
+}
+
+- (void)bottomBarButtonTapped:(UIButton *)sender {
+    NSString *action = sender.accessibilityIdentifier;
+    if (action.length > 0 && self.navigationActionHandler) {
+        self.navigationActionHandler(action);
+    }
+}
+
+- (void)refreshCoinBar {
+    NSNumber *balance = [EZEntitlementManager shared].coinBalance;
+    NSNumberFormatter *formatter = [[NSNumberFormatter alloc] init];
+    formatter.numberStyle = NSNumberFormatterDecimalStyle;
+    NSString *text = [formatter stringFromNumber:balance ?: @0] ?: @"0";
+    self.coinBarLabel.text = [NSString stringWithFormat:@"🪙 %@", text];
+}
+
+// The bar rides as a table subview pinned to the visible bottom edge, so it
+// stays put while the sections scroll under it.
+- (void)layoutBottomBar {
+    if (!self.bottomBar) return;
+    CGFloat barHeight = 56 + self.view.safeAreaInsets.bottom;
+    if (fabs(barHeight - self.bottomBarHeight) > 0.5) {
+        self.bottomBarHeight = barHeight;
+        UIEdgeInsets insets = self.tableView.contentInset;
+        insets.bottom = barHeight;
+        self.tableView.contentInset = insets;
+        self.tableView.scrollIndicatorInsets = insets;
+    }
+    CGRect bounds = self.tableView.bounds;
+    self.bottomBar.frame = CGRectMake(0,
+        self.tableView.contentOffset.y + bounds.size.height - barHeight,
+        bounds.size.width, barHeight);
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    [self layoutBottomBar];
+}
+
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+    [self layoutBottomBar];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // MARK: - Table view data source
 // ─────────────────────────────────────────────────────────────────────────────
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-    return 2;
+    return 4;
+}
+
+- (NSUInteger)visibleThreadCount {
+    if ([self isSearching] || self.recentExpanded) return self.threads.count;
+    return MIN((NSUInteger)2, self.threads.count);
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    if (section == 0) return 11;
-    return self.threads.count == 0 ? 1 : (NSInteger)self.threads.count;
+    if (section == kSectionThreads) {
+        return self.threads.count == 0 ? 1 : (NSInteger)[self visibleThreadCount];
+    }
+    return 1;
 }
 
-- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
-    return section == 1 ? NSLocalizedString(@"EZNav.RecentChats", nil) : nil;
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (indexPath.section == kSectionNewChat) return 76;
+    if (indexPath.section == kSectionFeatures) {
+        NSUInteger count = [self filteredItems:[self featureItems]].count;
+        if (count == 0) return 0;
+        NSUInteger rows = (count + 1) / 2;
+        return rows * 76 + (rows - 1) * 10 + 20;
+    }
+    if (indexPath.section == kSectionGames) {
+        return [self filteredItems:[self gameItems]].count == 0 ? 0 : 118;
+    }
+    return UITableViewAutomaticDimension;
 }
 
-- (void)tableView:(UITableView *)tableView willDisplayHeaderView:(UIView *)view forSection:(NSInteger)section {
-    UITableViewHeaderFooterView *header = (UITableViewHeaderFooterView *)view;
-    header.textLabel.textColor = [EZTheme secondaryTextColor];
-    header.contentView.backgroundColor = [UIColor clearColor];
+- (CGFloat)tableView:(UITableView *)tableView heightForHeaderInSection:(NSInteger)section {
+    if (section == kSectionNewChat) return 0;
+    if (section == kSectionFeatures) {
+        return [self filteredItems:[self featureItems]].count == 0 ? 0 : 30;
+    }
+    if (section == kSectionGames) {
+        return [self filteredItems:[self gameItems]].count == 0 ? 0 : 30;
+    }
+    return 36;
+}
+
+- (UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section {
+    if (section == kSectionNewChat) return nil;
+    NSString *title = nil;
+    if (section == kSectionFeatures) {
+        title = NSLocalizedStringWithDefaultValue(@"EZNav.CreateLibrary", nil, [NSBundle mainBundle], @"CREATE & LIBRARY", nil);
+    } else if (section == kSectionGames) {
+        title = NSLocalizedStringWithDefaultValue(@"EZNav.HaveFun", nil, [NSBundle mainBundle], @"HAVE FUN", nil);
+    } else {
+        title = NSLocalizedString(@"EZNav.RecentChats", nil);
+    }
+    UIView *header = [[UIView alloc] init];
+    header.backgroundColor = [EZTheme chatBackgroundColor];
+    UILabel *label = [[UILabel alloc] init];
+    label.text = title;
+    label.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    label.textColor = [EZTheme secondaryTextColor];
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    [header addSubview:label];
+    [NSLayoutConstraint activateConstraints:@[
+        [label.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:16],
+        [label.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+    ]];
+    if (section == kSectionThreads && ![self isSearching] && self.threads.count > 2) {
+        UIButton *seeAll = [UIButton buttonWithType:UIButtonTypeSystem];
+        NSString *text = self.recentExpanded
+            ? NSLocalizedStringWithDefaultValue(@"EZNav.ShowLess", nil, [NSBundle mainBundle], @"Show less", nil)
+            : NSLocalizedStringWithDefaultValue(@"EZNav.SeeAll", nil, [NSBundle mainBundle], @"See all", nil);
+        [seeAll setTitle:[text stringByAppendingString:@" ›"] forState:UIControlStateNormal];
+        [seeAll setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
+        seeAll.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+        [seeAll addTarget:self action:@selector(toggleRecentExpanded)
+         forControlEvents:UIControlEventTouchUpInside];
+        seeAll.translatesAutoresizingMaskIntoConstraints = NO;
+        [header addSubview:seeAll];
+        [NSLayoutConstraint activateConstraints:@[
+            [seeAll.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-16],
+            [seeAll.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+        ]];
+    }
+    return header;
+}
+
+- (void)toggleRecentExpanded {
+    self.recentExpanded = !self.recentExpanded;
+    [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:kSectionThreads]
+                    withRowAnimation:UITableViewRowAnimationAutomatic];
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView
          cellForRowAtIndexPath:(NSIndexPath *)indexPath {
 
-    if (indexPath.section == 0) {
-        static NSArray<NSString *> *titles;
-        static NSArray<NSString *> *icons;
-        static dispatch_once_t onceToken;
-        dispatch_once(&onceToken, ^{
-            titles = @[
-                NSLocalizedString(@"EZNav.NewChat", nil),
-                NSLocalizedString(@"EZNav.PhotoGallery", nil),
-                NSLocalizedString(@"EZNav.TextToSpeech", nil),
-                NSLocalizedStringWithDefaultValue(@"EZNav.Music", nil, [NSBundle mainBundle], @"AI Music", nil),
-                NSLocalizedString(@"EZNav.Files", nil),
-                NSLocalizedString(@"EZNav.Sounds", nil),
-                NSLocalizedString(@"EZNav.VoiceCloning", nil),
-                NSLocalizedString(@"EZNav.BrainRot", nil),
-                NSLocalizedString(@"EZNav.Memories", nil),
-                NSLocalizedString(@"EZNav.CoinStore", nil),
-                NSLocalizedString(@"EZNav.Settings", nil)
-            ];
-            icons = @[@"square.and.pencil", @"photo.on.rectangle.angled", @"play.circle.fill", @"music.note", @"folder.fill", @"waveform.circle.fill", @"waveform", @"gamecontroller.fill", @"brain.head.profile", @"circle.hexagongrid.fill", @"gearshape.fill"];
-        });
-        UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:kNavigationCellID
+    if (indexPath.section == kSectionNewChat) {
+        UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:kNewChatCellID
                                                                  forIndexPath:indexPath];
-        if (@available(iOS 14.0, *)) {
-            UIListContentConfiguration *cfg = cell.defaultContentConfiguration;
-            cfg.text = titles[(NSUInteger)indexPath.row];
-            cfg.textProperties.color = [EZTheme primaryTextColor];
-            cfg.image = [UIImage systemImageNamed:icons[(NSUInteger)indexPath.row]];
-            cfg.imageProperties.tintColor = [EZTheme goldColor];
-            cell.contentConfiguration = cfg;
-        } else {
-            cell.textLabel.text = titles[(NSUInteger)indexPath.row];
-            cell.textLabel.textColor = [EZTheme primaryTextColor];
-            cell.imageView.image = [UIImage systemImageNamed:icons[(NSUInteger)indexPath.row]];
-        }
-        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-        cell.userInteractionEnabled = YES;
-        cell.selectionStyle = UITableViewCellSelectionStyleDefault;
         cell.backgroundColor = [UIColor clearColor];
-        UIView *navSelBG = [[UIView alloc] init];
-        navSelBG.backgroundColor = [EZTheme cardColor];
-        cell.selectedBackgroundView = navSelBG;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        if (cell.contentView.subviews.count == 0) {
+            UIView *banner = [[UIView alloc] init];
+            banner.backgroundColor = [EZTheme goldColor];
+            banner.layer.cornerRadius = 14;
+            banner.layer.masksToBounds = YES;
+            banner.translatesAutoresizingMaskIntoConstraints = NO;
+            [cell.contentView addSubview:banner];
+
+            UIImageView *icon = [[UIImageView alloc] initWithImage:
+                [UIImage systemImageNamed:@"ellipsis.bubble.fill"]];
+            icon.tintColor = [UIColor blackColor];
+            icon.contentMode = UIViewContentModeScaleAspectFit;
+            icon.translatesAutoresizingMaskIntoConstraints = NO;
+            [banner addSubview:icon];
+
+            UILabel *label = [[UILabel alloc] init];
+            label.text = NSLocalizedString(@"EZNav.NewChat", nil);
+            label.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+            label.textColor = [UIColor blackColor];
+            label.translatesAutoresizingMaskIntoConstraints = NO;
+            [banner addSubview:label];
+
+            [NSLayoutConstraint activateConstraints:@[
+                [banner.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:16],
+                [banner.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
+                [banner.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:10],
+                [banner.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-10],
+                [icon.centerYAnchor constraintEqualToAnchor:banner.centerYAnchor],
+                [icon.widthAnchor constraintEqualToConstant:22],
+                [icon.heightAnchor constraintEqualToConstant:22],
+                [label.centerYAnchor constraintEqualToAnchor:banner.centerYAnchor],
+                [label.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:8],
+            ]];
+            // Center the icon + label pair as one group.
+            [NSLayoutConstraint activateConstraints:@[
+                [icon.leadingAnchor constraintEqualToAnchor:banner.centerXAnchor constant:-56],
+            ]];
+        }
+        return cell;
+    }
+
+    if (indexPath.section == kSectionFeatures) {
+        UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:kGridCellID
+                                                                 forIndexPath:indexPath];
+        cell.backgroundColor = [UIColor clearColor];
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        for (UIView *sub in [cell.contentView.subviews copy]) [sub removeFromSuperview];
+
+        NSArray<NSDictionary *> *items = [self filteredItems:[self featureItems]];
+        UIStackView *column = [[UIStackView alloc] init];
+        column.axis = UILayoutConstraintAxisVertical;
+        column.spacing = 10;
+        column.translatesAutoresizingMaskIntoConstraints = NO;
+        [cell.contentView addSubview:column];
+        [NSLayoutConstraint activateConstraints:@[
+            [column.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:16],
+            [column.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
+            [column.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:10],
+            [column.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-10],
+        ]];
+        for (NSUInteger i = 0; i < items.count; i += 2) {
+            UIStackView *row = [[UIStackView alloc] init];
+            row.axis = UILayoutConstraintAxisHorizontal;
+            row.spacing = 10;
+            row.distribution = UIStackViewDistributionFillEqually;
+            NSDictionary *first = items[i];
+            [row addArrangedSubview:[self cardWithIcon:first[@"icon"]
+                                                 title:first[@"title"]
+                                              subtitle:first[@"subtitle"]
+                                                action:first[@"action"]
+                                              vertical:NO]];
+            if (i + 1 < items.count) {
+                NSDictionary *second = items[i + 1];
+                [row addArrangedSubview:[self cardWithIcon:second[@"icon"]
+                                                     title:second[@"title"]
+                                                  subtitle:second[@"subtitle"]
+                                                    action:second[@"action"]
+                                                  vertical:NO]];
+            } else {
+                [row addArrangedSubview:[[UIView alloc] init]];
+            }
+            [column addArrangedSubview:row];
+            [NSLayoutConstraint activateConstraints:@[
+                [row.heightAnchor constraintEqualToConstant:76],
+            ]];
+        }
+        return cell;
+    }
+
+    if (indexPath.section == kSectionGames) {
+        UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:kGamesCellID
+                                                                 forIndexPath:indexPath];
+        cell.backgroundColor = [UIColor clearColor];
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        for (UIView *sub in [cell.contentView.subviews copy]) [sub removeFromSuperview];
+
+        NSArray<NSDictionary *> *items = [self filteredItems:[self gameItems]];
+        UIStackView *row = [[UIStackView alloc] init];
+        row.axis = UILayoutConstraintAxisHorizontal;
+        row.spacing = 10;
+        row.distribution = UIStackViewDistributionFillEqually;
+        row.translatesAutoresizingMaskIntoConstraints = NO;
+        [cell.contentView addSubview:row];
+        [NSLayoutConstraint activateConstraints:@[
+            [row.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:16],
+            [row.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
+            [row.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:8],
+            [row.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-8],
+        ]];
+        for (NSDictionary *item in items) {
+            [row addArrangedSubview:[self cardWithIcon:item[@"icon"]
+                                                 title:item[@"title"]
+                                              subtitle:item[@"subtitle"]
+                                                action:item[@"action"]
+                                              vertical:YES]];
+        }
         return cell;
     }
 
@@ -277,17 +697,11 @@ static NSString * const kNavigationCellID = @"EZNavigationCell";
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    if (indexPath.section == 0) {
-        static NSArray<NSString *> *actions;
-        static dispatch_once_t onceToken;
-        dispatch_once(&onceToken, ^{
-            actions = @[@"newChat", @"gallery", @"tts", @"music", @"files", @"sounds", @"cloning", @"brainRot", @"memories", @"coinStore", @"settings"];
-        });
-        if (self.navigationActionHandler) {
-            self.navigationActionHandler(actions[(NSUInteger)indexPath.row]);
-        }
+    if (indexPath.section == kSectionNewChat) {
+        if (self.navigationActionHandler) self.navigationActionHandler(@"newChat");
         return;
     }
+    if (indexPath.section != kSectionThreads) return;
     if (self.threads.count == 0) return;
 
     EZChatThread *stub = self.threads[(NSUInteger)indexPath.row];
@@ -325,13 +739,13 @@ static NSString * const kNavigationCellID = @"EZNavigationCell";
 // Swipe-to-delete individual thread
 - (BOOL)tableView:(UITableView *)tableView
 canEditRowAtIndexPath:(NSIndexPath *)indexPath {
-    return indexPath.section == 1 && self.threads.count > 0;
+    return indexPath.section == kSectionThreads && self.threads.count > 0;
 }
 
 - (void)tableView:(UITableView *)tableView
 commitEditingStyle:(UITableViewCellEditingStyle)editingStyle
 forRowAtIndexPath:(NSIndexPath *)indexPath {
-    if (indexPath.section == 1 && editingStyle == UITableViewCellEditingStyleDelete && self.threads.count > 0) {
+    if (indexPath.section == kSectionThreads && editingStyle == UITableViewCellEditingStyleDelete && self.threads.count > 0) {
         EZChatThread *thread = self.threads[(NSUInteger)indexPath.row];
         EZLogf(EZLogLevelInfo, @"HISTORY", @"Deleting thread: %@", thread.threadID);
         EZThreadDelete(thread.threadID);
@@ -355,14 +769,15 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
                   preferredStyle:UIAlertControllerStyleAlert];
 
     [alert addAction:[UIAlertAction actionWithTitle:@"Delete All"
-                                             style:UIAlertActionStyleDestructive
-                                           handler:^(UIAlertAction *a) {
+                                               style:UIAlertActionStyleDestructive
+                                             handler:^(UIAlertAction *a) {
         for (EZChatThread *t in self.threads) EZThreadDelete(t.threadID);
         EZLog(EZLogLevelInfo, @"HISTORY", @"All threads deleted by user");
         [self reload];
     }]];
+
     [alert addAction:[UIAlertAction actionWithTitle:@"Cancel"
-                                             style:UIAlertActionStyleCancel handler:nil]];
+                                               style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
 
