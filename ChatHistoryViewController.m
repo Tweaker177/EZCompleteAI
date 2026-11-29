@@ -163,24 +163,20 @@ static const NSInteger kSectionThreads  = 3;
 
 // Each entry: title, subtitle, SF Symbol icon, navigation action.
 - (NSArray<NSDictionary *> *)featureItems {
+    // No subtitles on these cards: every one of them only restated
+    // what the title already says, and the title gets the room instead.
     return @[
         @{ @"title": NSLocalizedString(@"EZNav.PhotoGallery", nil),
-           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.PhotoGallery.Sub", nil, [NSBundle mainBundle], @"Images & photos", nil),
            @"icon": @"photo.on.rectangle.angled", @"action": @"gallery" },
         @{ @"title": NSLocalizedString(@"EZNav.TextToSpeech", nil),
-           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.TextToSpeech.Sub", nil, [NSBundle mainBundle], @"Turn text into audio", nil),
            @"icon": @"mic.fill", @"action": @"tts" },
         @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Music", nil, [NSBundle mainBundle], @"AI Music", nil),
-           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Music.Sub", nil, [NSBundle mainBundle], @"Create & explore music", nil),
            @"icon": @"music.note", @"action": @"music" },
         @{ @"title": NSLocalizedString(@"EZNav.Files", nil),
-           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Files.Sub", nil, [NSBundle mainBundle], @"Documents & more", nil),
            @"icon": @"folder.fill", @"action": @"files" },
         @{ @"title": NSLocalizedString(@"EZNav.Sounds", nil),
-           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Sounds.Sub", nil, [NSBundle mainBundle], @"Ambient & effects", nil),
            @"icon": @"waveform", @"action": @"sounds" },
         @{ @"title": NSLocalizedString(@"EZNav.VoiceCloning", nil),
-           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.VoiceCloning.Sub", nil, [NSBundle mainBundle], @"Clone your voice", nil),
            @"icon": @"person.2.fill", @"action": @"cloning" },
     ];
 }
@@ -190,7 +186,6 @@ static const NSInteger kSectionThreads  = 3;
 - (NSArray<NSDictionary *> *)gameItems {
     return @[
         @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Slots", nil, [NSBundle mainBundle], @"Slots", nil),
-           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Slots.Sub", nil, [NSBundle mainBundle], @"Every machine", nil),
            @"icon": @"gamecontroller.fill", @"action": @"brainRot" },
         @{ @"title": NSLocalizedStringWithDefaultValue(@"BRSlot.Picker.Blackjack.Title", nil, [NSBundle mainBundle], @"Blackjack", nil),
            @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Blackjack.Sub", nil, [NSBundle mainBundle], @"Pays 3:2", nil),
@@ -252,20 +247,24 @@ static const NSInteger kSectionThreads  = 3;
     titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
     [card addSubview:titleLabel];
 
-    UILabel *subtitleLabel = [[UILabel alloc] init];
-    subtitleLabel.text = subtitle;
-    subtitleLabel.font = [UIFont systemFontOfSize:12];
-    subtitleLabel.textColor = [EZTheme secondaryTextColor];
-    // Subtitles wrap to a second line rather than truncating — the
-    // card grows to fit (both layouts pin the subtitle to the card's
-    // bottom edge for exactly this).
-    subtitleLabel.numberOfLines = 2;
-    subtitleLabel.lineBreakMode = NSLineBreakByWordWrapping;
-    subtitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    [card addSubview:subtitleLabel];
+    // The subtitle is optional: most cards have none, and the title
+    // takes the full card. When one is present it wraps to a second
+    // line rather than truncating, and the card grows to fit (both
+    // layouts pin the last label to the card's bottom edge).
+    UILabel *subtitleLabel = nil;
+    if (subtitle.length) {
+        subtitleLabel = [[UILabel alloc] init];
+        subtitleLabel.text = subtitle;
+        subtitleLabel.font = [UIFont systemFontOfSize:12];
+        subtitleLabel.textColor = [EZTheme secondaryTextColor];
+        subtitleLabel.numberOfLines = 2;
+        subtitleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+        subtitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        [card addSubview:subtitleLabel];
+    }
 
     if (vertical) {
-        [NSLayoutConstraint activateConstraints:@[
+        NSMutableArray<NSLayoutConstraint *> *constraints = [@[
             [iconView.topAnchor constraintEqualToAnchor:card.topAnchor constant:14],
             [iconView.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
             [iconView.widthAnchor constraintEqualToConstant:26],
@@ -273,25 +272,39 @@ static const NSInteger kSectionThreads  = 3;
             [titleLabel.topAnchor constraintEqualToAnchor:iconView.bottomAnchor constant:8],
             [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
             [titleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-8],
-            [subtitleLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:2],
-            [subtitleLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
-            [subtitleLabel.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
-            [subtitleLabel.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12],
-        ]];
+        ] mutableCopy];
+        if (subtitleLabel) {
+            [constraints addObjectsFromArray:@[
+                [subtitleLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:2],
+                [subtitleLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
+                [subtitleLabel.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
+                [subtitleLabel.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12],
+            ]];
+        } else {
+            [constraints addObject:[titleLabel.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12]];
+        }
+        [NSLayoutConstraint activateConstraints:constraints];
     } else {
-        [NSLayoutConstraint activateConstraints:@[
+        NSMutableArray<NSLayoutConstraint *> *constraints = [@[
             [iconView.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
             [iconView.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
             [iconView.widthAnchor constraintEqualToConstant:24],
             [iconView.heightAnchor constraintEqualToConstant:24],
             [titleLabel.leadingAnchor constraintEqualToAnchor:iconView.trailingAnchor constant:10],
             [titleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-8],
-            [titleLabel.topAnchor constraintEqualToAnchor:card.topAnchor constant:16],
-            [subtitleLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
-            [subtitleLabel.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
-            [subtitleLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:2],
-            [subtitleLabel.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-16],
-        ]];
+        ] mutableCopy];
+        if (subtitleLabel) {
+            [constraints addObjectsFromArray:@[
+                [titleLabel.topAnchor constraintEqualToAnchor:card.topAnchor constant:16],
+                [subtitleLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
+                [subtitleLabel.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
+                [subtitleLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:2],
+                [subtitleLabel.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-16],
+            ]];
+        } else {
+            [constraints addObject:[titleLabel.centerYAnchor constraintEqualToAnchor:card.centerYAnchor]];
+        }
+        [NSLayoutConstraint activateConstraints:constraints];
     }
     return card;
 }
