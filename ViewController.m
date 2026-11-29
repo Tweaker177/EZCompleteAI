@@ -2963,7 +2963,7 @@ static NSString * _Nullable EZSeahorseReferenceHashForPath(NSString *path) {
 
     // ── Lazy build — only on first open ──────────────────────────────────────
     if (!self.drawerContainerView) {
-        CGFloat drawerWidth = self.view.bounds.size.width * 0.90;
+        CGFloat drawerWidth = self.view.bounds.size.width * 0.95;
 
         // Dim overlay — full screen, tap anywhere right of drawer to close
         self.drawerDimView = [[UIView alloc] init];

@@ -241,6 +241,31 @@ static const NSInteger kSectionThreads  = 3;
     }
 }
 
+// Splits a multi-word title into two lines at the space nearest the
+// middle of the string. One-word titles (and titles already carrying
+// a line break) pass through unchanged. Works on the localized
+// string as-is, so no per-language layout is needed.
+- (NSString *)twoLineTitle:(NSString *)title {
+    if (!title || [title containsString:@"\n"]) return title;
+    NSRange spaceRange = [title rangeOfString:@" "];
+    if (spaceRange.location == NSNotFound) return title;
+    NSUInteger middle = title.length / 2;
+    NSUInteger best = spaceRange.location;
+    NSUInteger searchFrom = spaceRange.location + 1;
+    while (searchFrom < title.length) {
+        NSRange next = [title rangeOfString:@" "
+                                    options:0
+                                      range:NSMakeRange(searchFrom, title.length - searchFrom)];
+        if (next.location == NSNotFound) break;
+        if (labs((NSInteger)next.location - (NSInteger)middle) < labs((NSInteger)best - (NSInteger)middle)) {
+            best = next.location;
+        }
+        searchFrom = next.location + 1;
+    }
+    return [[[title substringToIndex:best] stringByAppendingString:@"\n"]
+        stringByAppendingString:[title substringFromIndex:best + 1]];
+}
+
 - (UIView *)cardWithIcon:(NSString *)icon
                    title:(NSString *)title
                 subtitle:(NSString *)subtitle
@@ -263,14 +288,25 @@ static const NSInteger kSectionThreads  = 3;
     [card addSubview:iconView];
 
     UILabel *titleLabel = [[UILabel alloc] init];
-    titleLabel.text = title;
-    titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
     titleLabel.textColor = [EZTheme primaryTextColor];
-    titleLabel.numberOfLines = 1;
     titleLabel.adjustsFontSizeToFitWidth = YES;
     titleLabel.minimumScaleFactor = 0.7;
     titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
     [card addSubview:titleLabel];
+    if (vertical) {
+        titleLabel.text = title;
+        titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+        titleLabel.numberOfLines = 1;
+    } else {
+        // A multi-word title goes on two lines — split at the space
+        // nearest the middle of the string, so the lines come out
+        // balanced in any language — and the font steps up a size
+        // with the extra room. Single-word titles stay on one line.
+        titleLabel.text = [self twoLineTitle:title];
+        titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
+        titleLabel.numberOfLines = 2;
+        titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    }
 
     // The subtitle is optional: most cards have none, and the title
     // takes the full card. When one is present it wraps to a second
