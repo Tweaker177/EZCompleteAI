@@ -7152,6 +7152,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     export.outputFileType = AVFileTypeAppleM4A;
     [export exportAsynchronouslyWithCompletionHandler:^{
         if (export.status == AVAssetExportSessionStatusCompleted) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self appendToChat:@"[System: Converted audio to M4A for transcription]"];
+            });
             [self uploadAudioForTranscription:outURL filename:outName token:token];
         } else {
             [self uploadAudioForTranscription:fileURL
