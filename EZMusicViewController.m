@@ -1195,16 +1195,20 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
             [weakSelf presentViewController:navigation animated:YES completion:nil];
         }]];
     }
-    [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Menu.Rename", @"Rename")
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
-        if (weakSelf.onRename) weakSelf.onRename(entryID);
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Share", @"Share")
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
-        if (weakSelf.onShare) weakSelf.onShare(entryID);
-    }]];
+    // Rename and Share act on the local library file, so they are not
+    // offered for a streamed community song.
+    if (![entry[@"community"] boolValue]) {
+        [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Menu.Rename", @"Rename")
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(UIAlertAction *action) {
+            if (weakSelf.onRename) weakSelf.onRename(entryID);
+        }]];
+        [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Share", @"Share")
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(UIAlertAction *action) {
+            if (weakSelf.onShare) weakSelf.onShare(entryID);
+        }]];
+    }
     [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Cancel", @"Cancel")
                                               style:UIAlertActionStyleCancel
                                             handler:nil]];
@@ -3423,6 +3427,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
                                                            durationHint:EZMusicInteger(song[@"duration_ms"]) / 1000.0];
         [[EZMediaPlayerManager sharedManager] playItem:item];
         [[EZMediaPlayerManager sharedManager] replaceUpNext:@[]];
+        [strongSelf updatePlaylistHeader];
     }];
 }
 
@@ -3791,18 +3796,22 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 }
 
 - (void)playlistPreviousTapped {
+    if ([self currentCommunitySong]) { [self stepCommunityBy:-1]; return; }
     NSString *current = self.playingEntryID ?: self.loadingEntryID;
     NSString *previous = [self playlistEntryIDFromCurrent:current direction:-1 wrap:YES];
     if (previous) [self togglePlaybackForEntryID:previous];
 }
 
 - (void)playlistNextTapped {
+    if ([self currentCommunitySong]) { [self stepCommunityBy:1]; return; }
     NSString *current = self.playingEntryID ?: self.loadingEntryID;
     NSString *next = [self playlistEntryIDFromCurrent:current direction:1 wrap:YES];
     if (next) [self togglePlaybackForEntryID:next];
 }
 
 - (void)playlistPlayTapped {
+    NSDictionary *communitySong = [self currentCommunitySong];
+    if (communitySong) { [self toggleCommunityPlaybackForSong:communitySong]; return; }
     NSString *entryID = self.playingEntryID ?: self.loadingEntryID ?: [self playlistEntryIDs].firstObject;
     if (entryID) [self togglePlaybackForEntryID:entryID];
 }
@@ -3814,7 +3823,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 /// entry and playlist order live, and every action routes back through
 /// the existing playlist, favorite, rename and share handlers.
 - (void)presentNowPlaying {
-    if (![self playlistEntryIDs].count) return;
+    if (![self playlistEntryIDs].count && ![self currentCommunitySong]) return;
     EZMusicNowPlayingViewController *player = [[EZMusicNowPlayingViewController alloc] init];
     player.modalPresentationStyle = UIModalPresentationFullScreen;
     __weak typeof(self) weakSelf = self;
@@ -3823,12 +3832,16 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     player.currentEntryProvider = ^NSDictionary *(void) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return nil;
+        NSDictionary *communitySong = [strongSelf currentCommunitySong];
+        if (communitySong) return [strongSelf nowPlayingEntryForCommunitySong:communitySong];
         NSString *current = strongSelf.playingEntryID ?: strongSelf.loadingEntryID ?: [strongSelf playlistEntryIDs].firstObject;
         return current.length ? [strongSelf entryForID:current] : nil;
     };
     player.subtitleProvider = ^NSString *(void) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return nil;
+        NSDictionary *communitySong = [strongSelf currentCommunitySong];
+        if (communitySong) return [strongSelf communityDetailForSong:communitySong];
         NSArray<NSString *> *playlist = [strongSelf playlistEntryIDs];
         NSString *current = strongSelf.playingEntryID ?: strongSelf.loadingEntryID;
         NSInteger currentIndex = current.length ? (NSInteger)[playlist indexOfObject:current] + 1 : 0;
@@ -3839,6 +3852,16 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     player.queueProvider = ^NSArray<NSDictionary *> *(void) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return nil;
+        NSDictionary *communitySong = [strongSelf currentCommunitySong];
+        if (communitySong) {
+            NSUInteger start = [strongSelf.communitySongs indexOfObject:communitySong];
+            if (start == NSNotFound) return nil;
+            NSMutableArray<NSDictionary *> *queue = [NSMutableArray array];
+            for (NSUInteger index = start + 1; index < strongSelf.communitySongs.count && queue.count < 8; index++) {
+                [queue addObject:[strongSelf nowPlayingEntryForCommunitySong:strongSelf.communitySongs[index]]];
+            }
+            return queue;
+        }
         NSArray<NSString *> *playlist = [strongSelf playlistEntryIDs];
         NSString *current = strongSelf.playingEntryID ?: strongSelf.loadingEntryID ?: playlist.firstObject;
         NSUInteger start = current.length ? [playlist indexOfObject:current] : NSNotFound;
@@ -3853,22 +3876,40 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     player.onPrevious = ^void(void) { [weakSelf playlistPreviousTapped]; };
     player.onPlayPause = ^void(void) { [weakSelf playlistPlayTapped]; };
     player.onNext = ^void(void) { [weakSelf playlistNextTapped]; };
-    player.onPlayEntry = ^void(NSString *entryID) { [weakSelf togglePlaybackForEntryID:entryID]; };
+    player.onPlayEntry = ^void(NSString *entryID) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if ([entryID hasPrefix:@"community:"]) {
+            NSDictionary *song = [strongSelf communitySongForID:[entryID substringFromIndex:@"community:".length]];
+            if (song) [strongSelf toggleCommunityPlaybackForSong:song];
+            return;
+        }
+        [strongSelf togglePlaybackForEntryID:entryID];
+    };
     player.onToggleFavorite = ^void(NSString *entryID) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
+        if ([entryID hasPrefix:@"community:"]) {
+            // The star is the song's like here; likes are one-way.
+            [strongSelf likeCommunitySongID:[entryID substringFromIndex:@"community:".length]];
+            [weakPlayer refresh];
+            return;
+        }
         BOOL favorite = [[strongSelf entryForID:entryID][@"is_favorite"] boolValue];
         [strongSelf setFavorite:!favorite forEntryID:entryID];
         [weakPlayer refresh];
     };
     // Rename and share present their own screens from this controller, so
     // the player steps aside first and the action runs once it's gone.
+    // Neither applies to a community song — it isn't in the local library.
     player.onRename = ^void(NSString *entryID) {
+        if ([entryID hasPrefix:@"community:"]) return;
         [weakPlayer dismissViewControllerAnimated:YES completion:^{
             [weakSelf renameEntryID:entryID];
         }];
     };
     player.onShare = ^void(NSString *entryID) {
+        if ([entryID hasPrefix:@"community:"]) return;
         [weakPlayer dismissViewControllerAnimated:YES completion:^{
             [weakSelf shareEntryID:entryID];
         }];
@@ -3878,6 +3919,35 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 
 - (void)updatePlaylistHeader {
     if (!self.playlistTitleLabel) return;
+    // A community song in the player owns the bar while it is current:
+    // its title and credit, transport stepping through the community
+    // list, and the placeholder waveform (the view only decodes local
+    // files, but the progress line still tracks the stream).
+    NSDictionary *communitySong = [self currentCommunitySong];
+    if (communitySong) {
+        NSString *title = EZMusicString(communitySong[@"title"]);
+        self.playlistTitleLabel.text = title.length ? title : EZMusicText(@"EZMusic.Row.Untitled", @"Untitled song");
+        self.playlistDetailLabel.text = [self communityDetailForSong:communitySong];
+        NSString *symbol = self.isPlaybackActive ? @"pause.fill" : @"play.fill";
+        [self.playlistPlayButton setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
+        BOOL hasSongs = self.communitySongs.count > 0;
+        self.playlistPlayButton.enabled = hasSongs;
+        self.playlistPreviousButton.enabled = hasSongs;
+        self.playlistNextButton.enabled = hasSongs;
+        self.playerBarNowPlayingButton.enabled = hasSongs;
+        self.playerArtworkView.contentMode = UIViewContentModeCenter;
+        self.playerArtworkView.image = [UIImage systemImageNamed:@"music.note"
+                                                 withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:22]];
+        self.playerArtworkView.alpha = 1.0;
+        [self.playerArtworkSpinner stopAnimating];
+        EZMediaPlayerItem *currentItem = [EZMediaPlayerManager sharedManager].currentItem;
+        if (currentItem.fileURL) {
+            [self.playerWaveformView showWaveformForURL:currentItem.fileURL
+                                             identifier:currentItem.identifier];
+        }
+        self.playerWaveformView.animating = self.isPlaybackActive;
+        return;
+    }
     NSArray<NSString *> *playlist = [self playlistEntryIDs];
     NSString *current = self.playingEntryID ?: self.loadingEntryID;
     NSDictionary *entry = current.length ? [self entryForID:current] : nil;
@@ -3928,8 +3998,68 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     return currentItem.identifier;
 }
 
+/// Community songs stream under a "community:<song id>" player identifier
+/// and never resolve through the local library, so every player surface
+/// keyed to entryForID: used to ignore them — the bar kept showing the
+/// local playlist and Now Playing could not present them at all.
+- (nullable NSDictionary *)communitySongForID:(NSString *)songID {
+    if (!songID.length) return nil;
+    for (NSDictionary *song in self.communitySongs) {
+        if ([EZMusicString(song[@"id"]) isEqualToString:songID]) return song;
+    }
+    return nil;
+}
+
+- (nullable NSDictionary *)currentCommunitySong {
+    NSString *identifier = [EZMediaPlayerManager sharedManager].currentItem.identifier;
+    if (![identifier hasPrefix:@"community:"]) return nil;
+    return [self communitySongForID:[identifier substringFromIndex:@"community:".length]];
+}
+
+- (nullable NSString *)currentCommunityItemIdentifier {
+    NSDictionary *song = [self currentCommunitySong];
+    return song ? [@"community:" stringByAppendingString:EZMusicString(song[@"id"])] : nil;
+}
+
+/// The Now Playing screen consumes entry-shaped dictionaries; a community
+/// song adapts to that shape with its player identifier as the id, so the
+/// screen's play-state checks work unchanged. The star reads as the song's
+/// like state — community likes are one-way, like the list's heart.
+- (NSDictionary *)nowPlayingEntryForCommunitySong:(NSDictionary *)song {
+    return @{ @"id": [@"community:" stringByAppendingString:EZMusicString(song[@"id"])],
+              @"title": EZMusicString(song[@"title"]),
+              @"community": @YES,
+              @"is_favorite": @([song[@"liked_by_me"] boolValue]) };
+}
+
+/// "Artist · 3 of 12" for the bar and the player screen; just the position
+/// when the song carries no artist credit.
+- (NSString *)communityDetailForSong:(NSDictionary *)song {
+    NSUInteger index = [self.communitySongs indexOfObject:song];
+    NSString *position = (index != NSNotFound && self.communitySongs.count)
+        ? [NSString stringWithFormat:@"%ld of %ld", (long)index + 1, (long)self.communitySongs.count]
+        : EZMusicText(@"EZMusic.Community.Title", @"Community playlist");
+    NSString *artist = EZMusicString(song[@"artist_credit"]);
+    return artist.length ? [NSString stringWithFormat:@"%@ · %@", artist, position] : position;
+}
+
+/// Prev/next inside the community list, wrapping like the local playlist.
+/// Each step is a fresh play, so the server counts it the same way it
+/// counts a row tap.
+- (void)stepCommunityBy:(NSInteger)direction {
+    NSDictionary *current = [self currentCommunitySong];
+    if (!current || !self.communitySongs.count) return;
+    NSUInteger index = [self.communitySongs indexOfObject:current];
+    if (index == NSNotFound) return;
+    NSInteger target = (NSInteger)index + direction;
+    if (target < 0) target = (NSInteger)self.communitySongs.count - 1;
+    if (target >= (NSInteger)self.communitySongs.count) target = 0;
+    [self toggleCommunityPlaybackForSong:self.communitySongs[(NSUInteger)target]];
+}
+
 - (BOOL)isPlaybackActive {
-    return self.playingEntryID != nil && [EZMediaPlayerManager sharedManager].state == EZMediaPlayerStatePlaying;
+    if (self.playingEntryID != nil) return [EZMediaPlayerManager sharedManager].state == EZMediaPlayerStatePlaying;
+    return [self currentCommunitySong] != nil && [EZMediaPlayerManager sharedManager].state == EZMediaPlayerStatePlaying;
 }
 
 /// Spinner state for a row: fetching its link, or the shared player is buffering it.
@@ -4055,7 +4185,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 /// the per-tick work is just moving the progress line.
 - (void)sharedPlayerDidUpdate:(NSNotification *)notification {
     EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
-    NSString *currentID = self.playingEntryID;
+    NSString *currentID = self.playingEntryID ?: [self currentCommunityItemIdentifier];
     EZMediaPlayerState state = currentID ? player.state : EZMediaPlayerStateIdle;
     NSString *previousID = self.lastObservedEntryID;
     BOOL songChanged = (previousID != currentID) && ![previousID isEqualToString:currentID];
@@ -4087,7 +4217,15 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 
 - (void)updatePlaybackProgress {
     NSString *currentID = self.playingEntryID;
-    if (!currentID) return;
+    if (!currentID) {
+        // A community stream has no library row to fill; the bar's
+        // waveform progress line is the surface that tracks it.
+        if (![self currentCommunityItemIdentifier]) return;
+        EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
+        double duration = player.duration;
+        self.playerWaveformView.playbackProgress = duration > 0 ? (float)(player.currentTime / duration) : 0.0f;
+        return;
+    }
     EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
     double duration = player.duration;
     float progress = duration > 0 ? (float)(player.currentTime / duration) : 0.0f;
