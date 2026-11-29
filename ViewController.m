@@ -4741,6 +4741,23 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             return;
         }
 
+        // ── HTTP failure with no error payload: surface it ──────────────────
+        // A 404/500 whose body parses as JSON but carries no "error" key
+        // used to reach callers as an empty success (a wrong function
+        // slug silently "worked" for six weeks that way). Bodies WITH
+        // an "error" key keep flowing through untouched — callers
+        // handle those themselves.
+        if (http.statusCode >= 400 && !errStr) {
+            NSString *msg = [json[@"message"] isKindOfClass:[NSString class]]
+                ? json[@"message"]
+                : [NSString stringWithFormat:@"Request failed (HTTP %ld)", (long)http.statusCode];
+            NSError *httpErr = [NSError errorWithDomain:@"EZFunction"
+                                                   code:http.statusCode
+                                               userInfo:@{NSLocalizedDescriptionKey: msg}];
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, httpErr); });
+            return;
+        }
+
         dispatch_async(dispatch_get_main_queue(), ^{
             completion(json, jsonErr);
         });
@@ -5029,38 +5046,27 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     if (self.pendingImagePaths.count > 0) [capturedAttachments addObjectsFromArray:self.pendingImagePaths];
     if (retryCount == 0) {
         // Never borrow a persisted image from a different conversation.
-        // Gather the candidate sources newest-first and use the first
-        // one that resolves to a file on disk. A single stale entry (a
-        // pending path whose file is gone, a grid path that no longer
-        // resolves) must not poison the lookup for the whole thread:
-        // edits kept reporting "no image available" while a usable
-        // image sat further down the list.
-        NSMutableArray<NSString *> *candidates = [NSMutableArray array];
-        if (self.pendingImagePaths.lastObject.length) [candidates addObject:self.pendingImagePaths.lastObject];
-        // A follow-up can edit an earlier upload even if the preceding
-        // turn merely analyzed it. Prefer the newest image events in
-        // this thread, not an older generated image or another
-        // thread's cache.
-        for (NSDictionary *message in self.chatContext.reverseObjectEnumerator) {
-            if ([message[@"role"] isEqualToString:@"_ui_imagegrid"] && ![message[@"isError"] boolValue]) {
-                NSArray *paths = [message[@"imagePaths"] isKindOfClass:[NSArray class]] ? message[@"imagePaths"] : nil;
-                if (paths.firstObject) [candidates addObject:paths.firstObject];
-            }
-            if ([message[@"_isVisionAttachment"] boolValue] && [message[@"content"] isKindOfClass:[NSArray class]]) {
-                NSString *recovered = [self ez_recoverImagePathsFromVisionContent:message[@"content"]].lastObject;
-                if (recovered.length) [candidates addObject:recovered];
-            }
-            if (candidates.count >= 4) break;
-        }
-        if (self.activeThread.lastImageLocalPath.length) [candidates addObject:self.activeThread.lastImageLocalPath];
-        self.chatImageSourcePath = nil;
-        for (NSString *candidate in candidates) {
-            NSString *resolved = EZAttachmentPath(candidate);
-            if (resolved.length && [[NSFileManager defaultManager] fileExistsAtPath:resolved]) {
-                self.chatImageSourcePath = resolved;
-                break;
+        NSString *candidate = self.pendingImagePaths.lastObject;
+        if (!candidate.length) {
+            // A follow-up can edit an earlier upload even if the preceding
+            // turn merely analyzed it. Prefer the newest image event in this
+            // thread, not an older generated image or another thread's cache.
+            for (NSDictionary *message in self.chatContext.reverseObjectEnumerator) {
+                if ([message[@"role"] isEqualToString:@"_ui_imagegrid"] && ![message[@"isError"] boolValue]) {
+                    NSArray *paths = [message[@"imagePaths"] isKindOfClass:[NSArray class]] ? message[@"imagePaths"] : nil;
+                    candidate = paths.firstObject;
+                    if (candidate.length) break;
+                }
+                if ([message[@"_isVisionAttachment"] boolValue] && [message[@"content"] isKindOfClass:[NSArray class]]) {
+                    candidate = [self ez_recoverImagePathsFromVisionContent:message[@"content"]].lastObject;
+                    if (candidate.length) break;
+                }
             }
         }
+        if (!candidate.length) candidate = self.activeThread.lastImageLocalPath;
+        NSString *resolved = candidate.length ? EZAttachmentPath(candidate) : nil;
+        self.chatImageSourcePath = resolved.length && [[NSFileManager defaultManager] fileExistsAtPath:resolved]
+            ? resolved : nil;
     }
     NSString *capturedImageSource = self.chatImageSourcePath;
     [self.pendingImagePaths removeAllObjects];
@@ -7111,6 +7117,53 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     NSString *token = [EZAuthManager shared].accessToken;
     if (!token) { [self appendToChat:@"[Error: Not signed in]"]; return; }
 
+    // Whisper accepts only a fixed set of formats. Anything else
+    // (caf, aiff, mov, opus...) is converted to m4a first, silently —
+    // the user is never shown a format error the app can fix itself.
+    // If the conversion fails, the original file goes up as before.
+    static NSSet<NSString *> *whisperFormats;
+    static dispatch_once_t whisperFormatsOnce;
+    dispatch_once(&whisperFormatsOnce, ^{
+        whisperFormats = [NSSet setWithObjects:
+            @"flac", @"m4a", @"mp3", @"mp4", @"mpeg",
+            @"mpga", @"oga", @"ogg", @"wav", @"webm", nil];
+    });
+    if ([whisperFormats containsObject:fileURL.pathExtension.lowercaseString]) {
+        [self uploadAudioForTranscription:fileURL
+                                  filename:fileURL.lastPathComponent ?: @"recording.m4a"
+                                     token:token];
+        return;
+    }
+    AVAssetExportSession *export = [[AVAssetExportSession alloc]
+        initWithAsset:[AVAsset assetWithURL:fileURL]
+           presetName:AVAssetExportPresetAppleM4A];
+    if (!export) {
+        [self uploadAudioForTranscription:fileURL
+                                  filename:fileURL.lastPathComponent ?: @"recording.m4a"
+                                     token:token];
+        return;
+    }
+    NSString *outName = [NSString stringWithFormat:@"%@.m4a",
+        fileURL.lastPathComponent.stringByDeletingPathExtension ?: @"recording"];
+    NSURL *outURL = [NSURL fileURLWithPath:
+        [NSTemporaryDirectory() stringByAppendingPathComponent:outName]];
+    [[NSFileManager defaultManager] removeItemAtURL:outURL error:nil];
+    export.outputURL = outURL;
+    export.outputFileType = AVFileTypeAppleM4A;
+    [export exportAsynchronouslyWithCompletionHandler:^{
+        if (export.status == AVAssetExportSessionStatusCompleted) {
+            [self uploadAudioForTranscription:outURL filename:outName token:token];
+        } else {
+            [self uploadAudioForTranscription:fileURL
+                                      filename:fileURL.lastPathComponent ?: @"recording.m4a"
+                                         token:token];
+        }
+    }];
+}
+
+- (void)uploadAudioForTranscription:(NSURL *)fileURL
+                            filename:(NSString *)filename
+                               token:(NSString *)token {
     NSData *audioData = [NSData dataWithContentsOfURL:fileURL];
     if (!audioData) {
         EZLog(EZLogLevelError, @"WHISPER", @"Could not read audio file");
@@ -7118,10 +7171,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     }
 
     NSString *b64Audio   = [audioData base64EncodedStringWithOptions:0];
-    NSString *filename   = fileURL.lastPathComponent ?: @"recording.m4a";
     NSDictionary *body   = @{ @"audio_b64": b64Audio, @"filename": filename };
 
-    [self postToEZFunction:@"whisper-1" token:token body:body
+    [self postToEZFunction:@"ez-whisper" token:token body:body
                 completion:^(NSDictionary *json, NSError *error) {
         if (error) {
             EZLogf(EZLogLevelError, @"WHISPER", @"Failed: %@", error.localizedDescription); return;
