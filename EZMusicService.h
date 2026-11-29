@@ -122,6 +122,49 @@ typedef NS_ENUM(NSInteger, EZMusicServiceErrorCode) {
                 completion:(void (^)(NSArray<NSDictionary *> * _Nullable entries,
                                      NSError * _Nullable error))completion;
 
+#pragma mark - Community playlist (ez-community-music)
+
+/// Submits one of the signed-in user's own finished songs to the
+/// community curation queue. Nothing goes public on submit: the song
+/// appears on the Community playlist only after the admin approves it.
+/// `artistCredit` may be empty, in which case the server falls back to
+/// the player's display name. There is no unshare.
+- (void)submitSongToCommunity:(NSString *)entryID
+                 artistCredit:(nullable NSString *)artistCredit
+                   completion:(void (^)(NSError * _Nullable error))completion;
+
+/// Approved community songs, newest first. Each dictionary carries id,
+/// title, artist_credit, duration_ms, play_count, like_count,
+/// liked_by_me and stream_url (a public streaming URL; nothing is
+/// downloaded until the song is played).
+- (void)fetchCommunitySongsWithCompletion:(void (^)(NSArray<NSDictionary *> * _Nullable songs,
+                                                    NSError * _Nullable error))completion;
+
+/// One like per user per song; liking again is a no-op that still
+/// succeeds. There is no unlike.
+- (void)likeCommunitySong:(NSString *)songID
+               completion:(void (^)(NSInteger likeCount, NSError * _Nullable error))completion;
+
+/// Counts a play (call when playback starts) and returns the stream URL
+/// plus the new play count.
+- (void)registerCommunityPlayForSong:(NSString *)songID
+                          completion:(void (^)(NSURL * _Nullable streamURL,
+                                               NSInteger playCount,
+                                               NSError * _Nullable error))completion;
+
+/// Admin only: the pending curation queue. Requires the admin secret
+/// saved by the admin tools (sent as x-admin-secret next to the JWT).
+- (void)fetchCommunityQueueWithAdminSecret:(NSString *)secret
+                                completion:(void (^)(NSArray<NSDictionary *> * _Nullable submissions,
+                                                     NSError * _Nullable error))completion;
+
+/// Admin only: approve (copies the audio into the public bucket and the
+/// song goes live) or reject (it never appears) a queued submission.
+- (void)moderateCommunitySong:(NSString *)songID
+                      approve:(BOOL)approve
+                 adminSecret:(NSString *)secret
+                   completion:(void (^)(NSError * _Nullable error))completion;
+
 /// Short-lived signed URL for playback, or for saving the file when `forDownload` is YES.
 - (void)fetchPlaybackURLForEntryID:(NSString *)entryID
                        forDownload:(BOOL)forDownload
