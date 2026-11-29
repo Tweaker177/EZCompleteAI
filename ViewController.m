@@ -636,6 +636,8 @@
 #import "BRGameModePickerViewController.h"
 #import "BRSlotMachineViewController.h"
 #import "BRSlotGamePickerViewController.h"
+#import "BRBlackjackLobbyViewController.h"
+#import "BRRouletteLobbyViewController.h"
 #import "EZBubbleCell.h"
 #import "EZSystemCell.h"
 #import "EZCodeBlockCell.h"
@@ -923,6 +925,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, strong) UIButton      *dictateButton;
 /// Lightning bolt: permits helper models to answer directly when enabled.
 @property (nonatomic, strong) UIButton      *historyButton;
+/// Brain icon at the right end of the top bar row — opens the memories drawer.
+@property (nonatomic, strong) UIButton      *memoriesHeaderButton;
 @property (nonatomic, strong) UIButton      *addChatButton;
 @property (nonatomic, assign) BOOL          threadSelectionActive;
 @property (nonatomic, strong) NSMutableIndexSet *selectedThreadMessageIndexes;
@@ -2278,7 +2282,12 @@ static NSString * _Nullable EZSeahorseReferenceHashForPath(NSString *path) {
                                       action:@selector(openHistory)];
     self.historyButton.accessibilityLabel = @"Navigation and recent chats";
 
-    
+    // Memories — brain icon at the far right of the same row, wired to the
+    // same memories drawer the nav list used to open.
+    self.memoriesHeaderButton = [self _iconButton:@"brain.head.profile" tint:nil
+                                            action:@selector(openMemories)];
+    self.memoriesHeaderButton.accessibilityLabel = @"Memories";
+
     self.cloningButton = [self _iconButton:@"doc.richtext" tint:nil action:@selector(openCloning)];
     
     self.galleryButton = [self _iconButton:@"photo.on.rectangle.angled" tint:nil action:@selector(openGallery)];
@@ -2287,8 +2296,8 @@ static NSString * _Nullable EZSeahorseReferenceHashForPath(NSString *path) {
 
     self.textToSpeechButton = [self _iconButton:@"play.circle.fill" tint:nil action:@selector(openTTS)];
 
-    // Memories lives in the nav drawer, and thread multi-select starts
-    // from a message's long-press menu, so neither needs a button here.
+    // Thread multi-select starts from a message's long-press menu, so it
+    // needs no button here.
     // Web search is set in Settings; ez-chat's per-prompt gate decides
     // when it actually runs, so it needs no toggle here either.
     // Helper direct answers is a Settings toggle as well.
@@ -2302,18 +2311,21 @@ static NSString * _Nullable EZSeahorseReferenceHashForPath(NSString *path) {
     self.renameButton  = [self _iconButton:@"pencil.line" tint:nil
                                     action:@selector(renameThread)];
 
-    // Navigation and response actions on the left; the right side stays
-    // empty. The coin balance sits in its own row above this one, in the
+    // Navigation on the left, Memories on the right, even with each other.
+    // The coin balance sits in its own row above this one, in the
     // top-right corner.
     UIView *topStack = [[UIView alloc] init];
     topStack.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:topStack];
     [topStack addSubview:self.historyButton];
+    [topStack addSubview:self.memoriesHeaderButton];
 
     [NSLayoutConstraint activateConstraints:@[
-        [topStack.heightAnchor constraintEqualToConstant:52],
+        [topStack.heightAnchor constraintEqualToConstant:36],
         [self.historyButton.leadingAnchor constraintEqualToAnchor:topStack.leadingAnchor],
         [self.historyButton.centerYAnchor constraintEqualToAnchor:topStack.centerYAnchor],
+        [self.memoriesHeaderButton.trailingAnchor constraintEqualToAnchor:topStack.trailingAnchor],
+        [self.memoriesHeaderButton.centerYAnchor constraintEqualToAnchor:topStack.centerYAnchor],
     ]];
 
     // Coin balance — a plain label in the top-right corner above the top
@@ -2569,7 +2581,7 @@ static NSString * _Nullable EZSeahorseReferenceHashForPath(NSString *path) {
         [self.threadTitleLabel.topAnchor    constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:5],
         [self.threadTitleLabel.leadingAnchor  constraintEqualToAnchor:self.view.leadingAnchor constant:12],
         [self.threadTitleLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.coinBalanceLabel.leadingAnchor constant:-12],
-        [self.chatTableView.topAnchor constraintEqualToAnchor:topStack.bottomAnchor constant:8],
+        [self.chatTableView.topAnchor constraintEqualToAnchor:topStack.bottomAnchor constant:0],
         [self.chatTableView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [self.chatTableView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
         [self.chatTableView.bottomAnchor constraintEqualToAnchor:self.inputContainer.topAnchor],
@@ -2961,7 +2973,7 @@ static NSString * _Nullable EZSeahorseReferenceHashForPath(NSString *path) {
 
     // ── Lazy build — only on first open ──────────────────────────────────────
     if (!self.drawerContainerView) {
-        CGFloat drawerWidth = self.view.bounds.size.width * 0.75;
+        CGFloat drawerWidth = self.view.bounds.size.width * 0.95;
 
         // Dim overlay — full screen, tap anywhere right of drawer to close
         self.drawerDimView = [[UIView alloc] init];
@@ -3021,6 +3033,8 @@ static NSString * _Nullable EZSeahorseReferenceHashForPath(NSString *path) {
                 else if ([action isEqualToString:@"sounds"]) [weakSelf openSounds];
                 else if ([action isEqualToString:@"cloning"]) [weakSelf openCloning];
                 else if ([action isEqualToString:@"brainRot"]) [weakSelf openBrainRot];
+                else if ([action isEqualToString:@"gameBlackjack"]) [weakSelf openBlackjackLobby];
+                else if ([action isEqualToString:@"gameRoulette"]) [weakSelf openRouletteLobby];
                 else if ([action isEqualToString:@"memories"]) [weakSelf openMemories];
                 else if ([action isEqualToString:@"coinStore"]) [weakSelf presentCoinStoreForFeature:nil];
                 else if ([action isEqualToString:@"settings"]) [weakSelf openSettings];
@@ -11482,6 +11496,16 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     // dismisses on its own when no return block is set.
     BRSlotGamePickerViewController *slots = [BRSlotGamePickerViewController new];
     [self presentGameController:slots];
+}
+
+// Drawer Have Fun cards: the two table games open their lobbies directly,
+// in the same game sheet the slot picker uses.
+- (void)openBlackjackLobby {
+    [self presentGameController:[BRBlackjackLobbyViewController new]];
+}
+
+- (void)openRouletteLobby {
+    [self presentGameController:[BRRouletteLobbyViewController new]];
 }
 
 - (void)presentGameController:(UIViewController *)gameController {
