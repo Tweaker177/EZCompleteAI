@@ -2441,8 +2441,10 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 
 // The toolbar action buttons share the drawer's card treatment: a
 // deep tint of the button's own hue as a vertical gradient, a hairline
-// border, and the bright hue reserved for the icon and label — instead
-// of the old flat candy fills.
+// border, and light content — gold on the Ask card, white on the
+// others. The light buttons keep a deep fill too: their content used
+// to be a lightened version of the same accent on a lightened fill,
+// which barely read.
 static UIColor *EZDetailLighten(UIColor *color, CGFloat amount) {
     CGFloat h, s, b, a;
     if (![color getHue:&h saturation:&s brightness:&b alpha:&a])
@@ -2469,14 +2471,16 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 
     CAGradientLayer *gradient = [CAGradientLayer layer];
     gradient.name = @"ezBtnGradient";
-    gradient.colors = @[(id)EZDetailLighten(color, 0.30).CGColor,
-                        (id)EZDetailDarken(color, 0.45).CGColor];
+    gradient.colors = dark ? @[(id)EZDetailLighten(color, 0.30).CGColor,
+                               (id)EZDetailDarken(color, 0.45).CGColor]
+                           : @[(id)EZDetailDarken(color, 0.30).CGColor,
+                               (id)EZDetailDarken(color, 0.55).CGColor];
     gradient.startPoint = CGPointMake(0.5, 0.0);
     gradient.endPoint   = CGPointMake(0.5, 1.0);
     [btn.layer insertSublayer:gradient atIndex:0];
 
     UIColor *contentColor = dark ? [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0]
-                                 : EZDetailLighten(color, 0.22);
+                                 : [UIColor whiteColor];
     btn.tintColor = contentColor;
     [btn setTitleColor:contentColor forState:UIControlStateNormal];
     [btn setTitle:title forState:UIControlStateNormal];
