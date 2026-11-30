@@ -3258,7 +3258,11 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     CGImageSourceRef source = CGImageSourceCreateWithURL(
         (__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
     if (!source) return NO;
-    BOOL animated = CGImageSourceGetCount(source) > 1;
+    // Frame count alone also matches multipage TIFFs, so the GIF type
+    // has to match too — a TIFF must never take the GIF paths.
+    CFStringRef type = CGImageSourceGetType(source);
+    BOOL animated = CGImageSourceGetCount(source) > 1
+        && type && CFStringCompare(type, CFSTR("com.compuserve.gif"), 0) == kCFCompareEqualTo;
     CFRelease(source);
     return animated;
 }
