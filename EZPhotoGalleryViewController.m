@@ -2976,8 +2976,14 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
         NSForegroundColorAttributeName: [UIColor whiteColor],
         NSKernAttributeName: @(0.8)
     };
-    [@"EZCompleteAI" drawAtPoint:CGPointMake(border * 2.0, border + (headerHeight - 28.0) / 2.0)
-                    withAttributes:brandAttributes];
+    // The brand treatment: "EZ" in gold, the rest white — the same
+    // wordmark as the drawer and login screens.
+    NSMutableAttributedString *brandText = [[NSMutableAttributedString alloc]
+        initWithString:@"EZCompleteAI" attributes:brandAttributes];
+    [brandText addAttribute:NSForegroundColorAttributeName
+                      value:[EZTheme goldColor]
+                      range:NSMakeRange(0, 2)];
+    [brandText drawAtPoint:CGPointMake(border * 2.0, border + (headerHeight - 28.0) / 2.0)];
 
     CGRect imageArea = CGRectMake(border, border + headerHeight, width - border * 2.0, source.size.height);
     [source drawInRect:imageArea];
