@@ -4,7 +4,10 @@
 // Implementation of the Community Playlist curation queue. See the
 // header. Rows are built in code (this is a small admin tool, like
 // BRCommunityAdminViewController); approving or rejecting removes the
-// row on success and explains itself on failure.
+// row on success and explains itself on failure. Below the queue, an
+// "On playlist" section lists the live songs with a Remove action, and
+// a "Removed" section keeps the taken-down songs — data intact, plays
+// and likes included — with a Restore action.
 //
 // Previewing: one play button in the bar at the top plays whichever
 // submission is selected — tapping a row selects it and starts its
@@ -22,6 +25,8 @@
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, strong) UILabel *emptyLabel;
 @property (nonatomic, strong) NSArray<NSDictionary *> *submissions;
+@property (nonatomic, strong) NSArray<NSDictionary *> *approvedSongs;
+@property (nonatomic, strong) NSArray<NSDictionary *> *removedSongs;
 @property (nonatomic, strong) UIButton *previewButton;
 @property (nonatomic, strong) UILabel *previewTitleLabel;
 @property (nonatomic, copy) NSString *selectedSongID;
@@ -34,13 +39,15 @@
     if (self) {
         _adminSecret = [secret copy];
         _submissions = @[];
+        _approvedSongs = @[];
+        _removedSongs = @[];
     }
     return self;
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Community Queue";
+    self.title = @"Featured Queue";
     self.view.backgroundColor = [EZTheme chatBackgroundColor];
 
     // The one preview control: a slim bar above the list showing the
@@ -149,8 +156,8 @@
 
 - (void)loadQueue {
     __weak typeof(self) weakSelf = self;
-    [[EZMusicService sharedService] fetchCommunityQueueWithAdminSecret:self.adminSecret
-        completion:^(NSArray<NSDictionary *> *submissions, NSError *error) {
+    [[EZMusicService sharedService] fetchCommunityAdminListsWithAdminSecret:self.adminSecret
+        completion:^(NSArray<NSDictionary *> *submissions, NSArray<NSDictionary *> *approved, NSArray<NSDictionary *> *removed, NSError *error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
         [strongSelf.tableView.refreshControl endRefreshing];
@@ -163,6 +170,8 @@
             return;
         }
         strongSelf.submissions = submissions ?: @[];
+        strongSelf.approvedSongs = approved ?: @[];
+        strongSelf.removedSongs = removed ?: @[];
         // Keep the selection if it is still waiting; otherwise fall
         // back to the first submission so the one button always has a
         // song once the queue is non-empty.
@@ -170,7 +179,7 @@
             id firstID = strongSelf.submissions.firstObject[@"id"];
             strongSelf.selectedSongID = [firstID isKindOfClass:[NSString class]] ? firstID : nil;
         }
-        strongSelf.emptyLabel.hidden = (strongSelf.submissions.count > 0);
+        strongSelf.emptyLabel.hidden = (strongSelf.submissions.count + strongSelf.approvedSongs.count + strongSelf.removedSongs.count) > 0;
         [strongSelf.tableView reloadData];
         [strongSelf refreshPreviewBar];
     }];
@@ -245,11 +254,32 @@
 
 #pragma mark - Table
 
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
+    return 3;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
+    if (section == 0) return self.submissions.count ? @"Waiting for review" : nil;
+    if (section == 1) return self.approvedSongs.count ? @"On playlist" : nil;
+    return self.removedSongs.count ? @"Removed" : nil;
+}
+
+- (void)tableView:(UITableView *)tableView willDisplayHeaderView:(UIView *)view forSection:(NSInteger)section {
+    UITableViewHeaderFooterView *header = (UITableViewHeaderFooterView *)view;
+    header.textLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    header.textLabel.textColor = [EZTheme secondaryTextColor];
+    header.contentView.backgroundColor = [EZTheme chatBackgroundColor];
+}
+
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return (NSInteger)self.submissions.count;
+    if (section == 0) return (NSInteger)self.submissions.count;
+    if (section == 1) return (NSInteger)self.approvedSongs.count;
+    return (NSInteger)self.removedSongs.count;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (indexPath.section == 1) return [self approvedCellForRow:(NSUInteger)indexPath.row];
+    if (indexPath.section == 2) return [self removedCellForRow:(NSUInteger)indexPath.row];
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
     cell.backgroundColor = [UIColor clearColor];
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
@@ -305,8 +335,78 @@
     return cell;
 }
 
+// A song row for the two list sections below the queue: title, artist
+// with its play and like counts, and one action button — Remove on the
+// playlist (behind a confirmation), Restore in Removed.
+- (UITableViewCell *)songCellForSong:(NSDictionary *)song
+                         buttonTitle:(NSString *)buttonTitle
+                         buttonColor:(UIColor *)buttonColor
+                              action:(SEL)action {
+    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    cell.backgroundColor = [UIColor clearColor];
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    NSString *title = [song[@"title"] isKindOfClass:[NSString class]] ? song[@"title"] : @"Untitled song";
+    NSString *artist = [song[@"artist_credit"] isKindOfClass:[NSString class]] ? song[@"artist_credit"] : @"";
+    NSNumber *plays = [song[@"play_count"] isKindOfClass:[NSNumber class]] ? song[@"play_count"] : nil;
+    NSNumber *likes = [song[@"like_count"] isKindOfClass:[NSNumber class]] ? song[@"like_count"] : nil;
+    NSString *counts = (plays || likes)
+        ? [NSString stringWithFormat:@"%@ plays · %@ likes", plays ?: @0, likes ?: @0] : @"";
+    NSString *secondLine = counts.length
+        ? (artist.length ? [NSString stringWithFormat:@"%@ · %@", artist, counts] : counts)
+        : artist;
+
+    UILabel *titleLabel = [UILabel new];
+    titleLabel.text = title;
+    titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    titleLabel.textColor = [EZTheme primaryTextColor];
+    titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [cell.contentView addSubview:titleLabel];
+
+    UILabel *detailLabel = [UILabel new];
+    detailLabel.text = secondLine;
+    detailLabel.font = [UIFont systemFontOfSize:13];
+    detailLabel.textColor = [EZTheme secondaryTextColor];
+    detailLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [cell.contentView addSubview:detailLabel];
+
+    UIButton *actionButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [actionButton setTitle:buttonTitle forState:UIControlStateNormal];
+    [actionButton setTitleColor:buttonColor forState:UIControlStateNormal];
+    actionButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    actionButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [actionButton addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    [cell.contentView addSubview:actionButton];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [titleLabel.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:12],
+        [titleLabel.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:16],
+        [titleLabel.trailingAnchor constraintLessThanOrEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
+        [detailLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:2],
+        [detailLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
+        [detailLabel.trailingAnchor constraintLessThanOrEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
+        [actionButton.topAnchor constraintEqualToAnchor:detailLabel.bottomAnchor constant:4],
+        [actionButton.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
+    ]];
+    return cell;
+}
+
+- (UITableViewCell *)approvedCellForRow:(NSUInteger)row {
+    return [self songCellForSong:self.approvedSongs[row]
+                     buttonTitle:@"Remove"
+                     buttonColor:[UIColor systemRedColor]
+                          action:@selector(removeTapped:)];
+}
+
+- (UITableViewCell *)removedCellForRow:(NSUInteger)row {
+    return [self songCellForSong:self.removedSongs[row]
+                     buttonTitle:@"Restore"
+                     buttonColor:[UIColor systemGreenColor]
+                          action:@selector(restoreTapped:)];
+}
+
 // Tapping a row selects that submission and starts its preview.
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (indexPath.section != 0) return;
     if (indexPath.row >= (NSInteger)self.submissions.count) return;
     NSDictionary *submission = self.submissions[(NSUInteger)indexPath.row];
     NSString *songID = [submission[@"id"] isKindOfClass:[NSString class]] ? submission[@"id"] : @"";
@@ -321,12 +421,17 @@
 
 // Rows are resolved from the tapped button's cell at tap time, never
 // from a stored row number — deleting a row shifts every row below it.
+// The section picks which list the row belongs to.
 - (NSString *)songIDForButton:(UIButton *)button {
     UIView *view = button.superview;
     while (view && ![view isKindOfClass:[UITableViewCell class]]) view = view.superview;
     NSIndexPath *indexPath = view ? [self.tableView indexPathForCell:(UITableViewCell *)view] : nil;
-    if (!indexPath || indexPath.row >= (NSInteger)self.submissions.count) return nil;
-    id value = self.submissions[(NSUInteger)indexPath.row][@"id"];
+    if (!indexPath) return nil;
+    NSArray<NSDictionary *> *rows = indexPath.section == 0 ? self.submissions
+                                : indexPath.section == 1 ? self.approvedSongs
+                                                         : self.removedSongs;
+    if (indexPath.row >= (NSInteger)rows.count) return nil;
+    id value = rows[(NSUInteger)indexPath.row][@"id"];
     return [value isKindOfClass:[NSString class]] ? value : nil;
 }
 
@@ -371,7 +476,102 @@
             strongSelf.selectedSongID = [firstID isKindOfClass:[NSString class]] ? firstID : nil;
             [strongSelf refreshPreviewBar];
         }
-        strongSelf.emptyLabel.hidden = (strongSelf.submissions.count > 0);
+        strongSelf.emptyLabel.hidden = (strongSelf.submissions.count + strongSelf.approvedSongs.count + strongSelf.removedSongs.count) > 0;
+    }];
+}
+
+#pragma mark - Removal
+
+- (void)removeTapped:(UIButton *)sender {
+    NSString *songID = [self songIDForButton:sender];
+    if (!songID.length) return;
+    NSString *title = @"this song";
+    for (NSDictionary *song in self.approvedSongs) {
+        if ([song[@"id"] isEqualToString:songID]) {
+            if ([song[@"title"] isKindOfClass:[NSString class]] && [song[@"title"] length]) title = song[@"title"];
+            break;
+        }
+    }
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Remove from playlist?"
+        message:[NSString stringWithFormat:@"\"%@\" will come off the playlist. Nothing is deleted — its plays and likes are kept, and you can restore it from the Removed list.", title]
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    __weak typeof(self) weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:@"Remove" style:UIAlertActionStyleDestructive
+                                            handler:^(UIAlertAction *action) {
+        [weakSelf removeSongID:songID];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)removeSongID:(NSString *)songID {
+    if (!songID.length) return;
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] removeCommunitySong:songID adminSecret:self.adminSecret
+        completion:^(NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (error) {
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't Remove"
+                                                                             message:error.localizedDescription
+                                                                      preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+            [strongSelf presentViewController:alert animated:YES completion:nil];
+            return;
+        }
+        // The song moves to the Removed list, data and all.
+        NSMutableArray<NSDictionary *> *live = [strongSelf.approvedSongs mutableCopy];
+        NSMutableArray<NSDictionary *> *gone = [strongSelf.removedSongs mutableCopy];
+        for (NSUInteger i = 0; i < live.count; i++) {
+            NSString *otherID = [live[i][@"id"] isKindOfClass:[NSString class]] ? live[i][@"id"] : @"";
+            if ([otherID isEqualToString:songID]) {
+                [gone insertObject:live[i] atIndex:0];
+                [live removeObjectAtIndex:i];
+                break;
+            }
+        }
+        strongSelf.approvedSongs = live;
+        strongSelf.removedSongs = gone;
+        [strongSelf.tableView reloadData];
+        strongSelf.emptyLabel.hidden = (strongSelf.submissions.count + strongSelf.approvedSongs.count + strongSelf.removedSongs.count) > 0;
+    }];
+}
+
+- (void)restoreTapped:(UIButton *)sender {
+    [self restoreSongID:[self songIDForButton:sender]];
+}
+
+// Restoring is an approve: the server flips a removed song back to
+// approved, and its public copy never left the bucket.
+- (void)restoreSongID:(NSString *)songID {
+    if (!songID.length) return;
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] moderateCommunitySong:songID approve:YES adminSecret:self.adminSecret
+        completion:^(NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (error) {
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't Restore"
+                                                                             message:error.localizedDescription
+                                                                      preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+            [strongSelf presentViewController:alert animated:YES completion:nil];
+            return;
+        }
+        NSMutableArray<NSDictionary *> *live = [strongSelf.approvedSongs mutableCopy];
+        NSMutableArray<NSDictionary *> *gone = [strongSelf.removedSongs mutableCopy];
+        for (NSUInteger i = 0; i < gone.count; i++) {
+            NSString *otherID = [gone[i][@"id"] isKindOfClass:[NSString class]] ? gone[i][@"id"] : @"";
+            if ([otherID isEqualToString:songID]) {
+                [live insertObject:gone[i] atIndex:0];
+                [gone removeObjectAtIndex:i];
+                break;
+            }
+        }
+        strongSelf.approvedSongs = live;
+        strongSelf.removedSongs = gone;
+        [strongSelf.tableView reloadData];
+        strongSelf.emptyLabel.hidden = (strongSelf.submissions.count + strongSelf.approvedSongs.count + strongSelf.removedSongs.count) > 0;
     }];
 }
 

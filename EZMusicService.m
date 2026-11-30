@@ -12,6 +12,7 @@
 
 #import "EZMusicService.h"
 #import "EZAuthManager.h"
+#import "EZMusicArtworkService.h"
 #import "EZEntitlementManager.h"
 #import "EZStoreKitManager.h"
 #import "EZSupabaseConfig.h"
@@ -680,7 +681,7 @@ consecutiveFailures:(NSInteger)consecutiveFailures
     [[EZAuthManager shared] getValidAccessToken:^(NSString * _Nullable token, NSError * _Nullable authError) {
         if (token.length == 0) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                completion(nil, EZMusicError(EZMusicServiceErrorNotSignedIn, @"Please sign in to use the community playlist.", nil));
+                completion(nil, EZMusicError(EZMusicServiceErrorNotSignedIn, @"Please sign in to use the Featured playlist.", nil));
             });
             return;
         }
@@ -738,7 +739,7 @@ consecutiveFailures:(NSInteger)consecutiveFailures
             } else if (statusCode < 200 || statusCode > 299) {
                 NSString *serverCode = [json[@"error"] isKindOfClass:[NSString class]] ? json[@"error"] : @"";
                 NSString *message = [json[@"message"] isKindOfClass:[NSString class]]
-                    ? json[@"message"] : @"The community service had a problem. Please try again.";
+                    ? json[@"message"] : @"The Featured playlist service had a problem. Please try again.";
                 resultError = EZMusicError(EZMusicServiceErrorServer, message,
                     @{EZMusicServiceServerCodeKey: serverCode});
             } else if (!json) {
@@ -754,6 +755,13 @@ consecutiveFailures:(NSInteger)consecutiveFailures
                    completion:(void (^)(NSError *))completion {
     NSMutableDictionary *payload = [NSMutableDictionary dictionaryWithObject:entryID forKey:@"entry_id"];
     if (artistCredit.length) payload[@"artist_credit"] = artistCredit;
+    // Covers live only on this device, so the share is the one moment
+    // the server can receive the cover; it stays private until the
+    // song is approved. No cover on device, no field — the song lists
+    // with the placeholder tile instead.
+    UIImage *cover = [[EZMusicArtworkService sharedService] cachedArtworkForEntryID:entryID];
+    NSData *coverData = cover ? UIImageJPEGRepresentation(cover, 0.85) : nil;
+    if (coverData.length) payload[@"image_base64"] = [coverData base64EncodedStringWithOptions:0];
     [self performCommunityAction:@"submit" payload:payload adminSecret:nil
                       completion:^(NSDictionary *json, NSError *error) { completion(error); }];
 }
@@ -803,6 +811,25 @@ consecutiveFailures:(NSInteger)consecutiveFailures
                  adminSecret:(NSString *)secret
                    completion:(void (^)(NSError *))completion {
     [self performCommunityAction:(approve ? @"admin_approve" : @"admin_reject")
+                         payload:@{@"song_id": songID} adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+- (void)fetchCommunityAdminListsWithAdminSecret:(NSString *)secret
+                                     completion:(void (^)(NSArray<NSDictionary *> *, NSArray<NSDictionary *> *, NSArray<NSDictionary *> *, NSError *))completion {
+    [self performCommunityAction:@"admin_queue" payload:@{} adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSArray *subs = [json[@"submissions"] isKindOfClass:[NSArray class]] ? json[@"submissions"] : nil;
+        NSArray *live = [json[@"approved"] isKindOfClass:[NSArray class]] ? json[@"approved"] : nil;
+        NSArray *gone = [json[@"removed"] isKindOfClass:[NSArray class]] ? json[@"removed"] : nil;
+        completion(error ? nil : (subs ?: @[]), error ? nil : (live ?: @[]), error ? nil : (gone ?: @[]), error);
+    }];
+}
+
+- (void)removeCommunitySong:(NSString *)songID
+               adminSecret:(NSString *)secret
+                 completion:(void (^)(NSError *))completion {
+    [self performCommunityAction:@"admin_remove"
                          payload:@{@"song_id": songID} adminSecret:secret
                       completion:^(NSDictionary *json, NSError *error) { completion(error); }];
 }
