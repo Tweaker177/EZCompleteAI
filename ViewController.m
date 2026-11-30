@@ -636,6 +636,8 @@
 #import "BRGameModePickerViewController.h"
 #import "BRSlotMachineViewController.h"
 #import "BRSlotGamePickerViewController.h"
+#import "BRBlackjackLobbyViewController.h"
+#import "BRRouletteLobbyViewController.h"
 #import "EZBubbleCell.h"
 #import "EZSystemCell.h"
 #import "EZCodeBlockCell.h"
@@ -2278,7 +2280,6 @@ static NSString * _Nullable EZSeahorseReferenceHashForPath(NSString *path) {
                                       action:@selector(openHistory)];
     self.historyButton.accessibilityLabel = @"Navigation and recent chats";
 
-    
     self.cloningButton = [self _iconButton:@"doc.richtext" tint:nil action:@selector(openCloning)];
     
     self.galleryButton = [self _iconButton:@"photo.on.rectangle.angled" tint:nil action:@selector(openGallery)];
@@ -2287,7 +2288,7 @@ static NSString * _Nullable EZSeahorseReferenceHashForPath(NSString *path) {
 
     self.textToSpeechButton = [self _iconButton:@"play.circle.fill" tint:nil action:@selector(openTTS)];
 
-    // Memories lives in the nav drawer, and thread multi-select starts
+    // Memories is reached from Settings, and thread multi-select starts
     // from a message's long-press menu, so neither needs a button here.
     // Web search is set in Settings; ez-chat's per-prompt gate decides
     // when it actually runs, so it needs no toggle here either.
@@ -2961,7 +2962,7 @@ static NSString * _Nullable EZSeahorseReferenceHashForPath(NSString *path) {
 
     // ── Lazy build — only on first open ──────────────────────────────────────
     if (!self.drawerContainerView) {
-        CGFloat drawerWidth = self.view.bounds.size.width * 0.75;
+        CGFloat drawerWidth = self.view.bounds.size.width * 0.95;
 
         // Dim overlay — full screen, tap anywhere right of drawer to close
         self.drawerDimView = [[UIView alloc] init];
@@ -3021,6 +3022,8 @@ static NSString * _Nullable EZSeahorseReferenceHashForPath(NSString *path) {
                 else if ([action isEqualToString:@"sounds"]) [weakSelf openSounds];
                 else if ([action isEqualToString:@"cloning"]) [weakSelf openCloning];
                 else if ([action isEqualToString:@"brainRot"]) [weakSelf openBrainRot];
+                else if ([action isEqualToString:@"gameBlackjack"]) [weakSelf openBlackjackLobby];
+                else if ([action isEqualToString:@"gameRoulette"]) [weakSelf openRouletteLobby];
                 else if ([action isEqualToString:@"memories"]) [weakSelf openMemories];
                 else if ([action isEqualToString:@"coinStore"]) [weakSelf presentCoinStoreForFeature:nil];
                 else if ([action isEqualToString:@"settings"]) [weakSelf openSettings];
@@ -5046,27 +5049,40 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     if (self.pendingImagePaths.count > 0) [capturedAttachments addObjectsFromArray:self.pendingImagePaths];
     if (retryCount == 0) {
         // Never borrow a persisted image from a different conversation.
-        NSString *candidate = self.pendingImagePaths.lastObject;
-        if (!candidate.length) {
-            // A follow-up can edit an earlier upload even if the preceding
-            // turn merely analyzed it. Prefer the newest image event in this
-            // thread, not an older generated image or another thread's cache.
-            for (NSDictionary *message in self.chatContext.reverseObjectEnumerator) {
-                if ([message[@"role"] isEqualToString:@"_ui_imagegrid"] && ![message[@"isError"] boolValue]) {
-                    NSArray *paths = [message[@"imagePaths"] isKindOfClass:[NSArray class]] ? message[@"imagePaths"] : nil;
-                    candidate = paths.firstObject;
-                    if (candidate.length) break;
-                }
-                if ([message[@"_isVisionAttachment"] boolValue] && [message[@"content"] isKindOfClass:[NSArray class]]) {
-                    candidate = [self ez_recoverImagePathsFromVisionContent:message[@"content"]].lastObject;
-                    if (candidate.length) break;
-                }
+        // Gather candidates newest-first and use the first one that
+        // resolves to a file on disk. A single stale entry (a pending
+        // path whose file is gone, a grid path that no longer resolves)
+        // must not poison the lookup for the whole thread: edits kept
+        // reporting "no image available" while a usable image sat
+        // further down the list. (PR #393's commit 00e645e rewrote this
+        // as a single pick, silently reverting PR #390's fall-through;
+        // this restores the loop.)
+        NSMutableArray<NSString *> *candidates = [NSMutableArray array];
+        if (self.pendingImagePaths.lastObject.length) [candidates addObject:self.pendingImagePaths.lastObject];
+        // A follow-up can edit an earlier upload even if the preceding
+        // turn merely analyzed it. Prefer the newest image events in
+        // this thread, not an older generated image or another
+        // thread's cache.
+        for (NSDictionary *message in self.chatContext.reverseObjectEnumerator) {
+            if ([message[@"role"] isEqualToString:@"_ui_imagegrid"] && ![message[@"isError"] boolValue]) {
+                NSArray *paths = [message[@"imagePaths"] isKindOfClass:[NSArray class]] ? message[@"imagePaths"] : nil;
+                if (paths.firstObject) [candidates addObject:paths.firstObject];
+            }
+            if ([message[@"_isVisionAttachment"] boolValue] && [message[@"content"] isKindOfClass:[NSArray class]]) {
+                NSString *recovered = [self ez_recoverImagePathsFromVisionContent:message[@"content"]].lastObject;
+                if (recovered.length) [candidates addObject:recovered];
+            }
+            if (candidates.count >= 4) break;
+        }
+        if (self.activeThread.lastImageLocalPath.length) [candidates addObject:self.activeThread.lastImageLocalPath];
+        self.chatImageSourcePath = nil;
+        for (NSString *candidate in candidates) {
+            NSString *resolved = EZAttachmentPath(candidate);
+            if (resolved.length && [[NSFileManager defaultManager] fileExistsAtPath:resolved]) {
+                self.chatImageSourcePath = resolved;
+                break;
             }
         }
-        if (!candidate.length) candidate = self.activeThread.lastImageLocalPath;
-        NSString *resolved = candidate.length ? EZAttachmentPath(candidate) : nil;
-        self.chatImageSourcePath = resolved.length && [[NSFileManager defaultManager] fileExistsAtPath:resolved]
-            ? resolved : nil;
     }
     NSString *capturedImageSource = self.chatImageSourcePath;
     [self.pendingImagePaths removeAllObjects];
@@ -10889,7 +10905,11 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 }
 
 - (void)scrollChatToBottom {
-    NSInteger rows = (NSInteger)self.displayMessages.count + (self.thinkingRowVisible ? 1 : 0);
+    // Ask the table for its row count, not the model: the two can
+    // disagree for a beat while rows are being inserted or the
+    // thinking row is coming and going, and scrollToRow throws when
+    // the row it is handed is past the table's own count.
+    NSInteger rows = [self.chatTableView numberOfRowsInSection:0];
     if (rows == 0) return;
     NSIndexPath *last = [NSIndexPath indexPathForRow:rows - 1 inSection:0];
     [self.chatTableView scrollToRowAtIndexPath:last
@@ -11469,6 +11489,16 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     // dismisses on its own when no return block is set.
     BRSlotGamePickerViewController *slots = [BRSlotGamePickerViewController new];
     [self presentGameController:slots];
+}
+
+// Drawer Have Fun cards: the two table games open their lobbies directly,
+// in the same game sheet the slot picker uses.
+- (void)openBlackjackLobby {
+    [self presentGameController:[BRBlackjackLobbyViewController new]];
+}
+
+- (void)openRouletteLobby {
+    [self presentGameController:[BRRouletteLobbyViewController new]];
 }
 
 - (void)presentGameController:(UIViewController *)gameController {
