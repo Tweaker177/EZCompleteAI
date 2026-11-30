@@ -165,6 +165,24 @@ typedef NS_ENUM(NSInteger, EZMusicServiceErrorCode) {
                  adminSecret:(NSString *)secret
                    completion:(void (^)(NSError * _Nullable error))completion;
 
+/// Admin only: one call returns the curation screen's three lists —
+/// the pending queue, the songs live on the playlist, and the removed
+/// songs (off the playlist, data kept, restorable).
+- (void)fetchCommunityAdminListsWithAdminSecret:(NSString *)secret
+                                     completion:(void (^)(NSArray<NSDictionary *> * _Nullable submissions,
+                                                          NSArray<NSDictionary *> * _Nullable approved,
+                                                          NSArray<NSDictionary *> * _Nullable removed,
+                                                          NSError * _Nullable error))completion;
+
+/// Admin only: take a song off the playlist. Nothing is deleted — the
+/// listing, its plays and its likes are all kept; the song just stops
+/// appearing and streaming, and it can be restored from the admin
+/// screen (restoring is an approve). There is still no unshare for
+/// submitters; this is a curation tool.
+- (void)removeCommunitySong:(NSString *)songID
+               adminSecret:(NSString *)secret
+                 completion:(void (^)(NSError * _Nullable error))completion;
+
 /// Short-lived signed URL for playback, or for saving the file when `forDownload` is YES.
 - (void)fetchPlaybackURLForEntryID:(NSString *)entryID
                        forDownload:(BOOL)forDownload
