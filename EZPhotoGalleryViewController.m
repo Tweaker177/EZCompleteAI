@@ -1280,10 +1280,11 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
     line.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [_toolbar.contentView addSubview:line];
 
-    // Ask button — gold, prominent
+    // Ask button — gold, prominent: a deep bronze gradient (the Slots
+    // card's treatment in the drawer) with bright gold content.
     _askButton = [self makeButtonTitle:NSLocalizedString(@"EZGallery.AskQuestion", nil)
                                   icon:@"bubble.left.and.bubble.right.fill"
-                           accentColor:[UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0]
+                           accentColor:[UIColor colorWithRed:0.38 green:0.28 blue:0.05 alpha:1.0]
                                   dark:YES];
     [_askButton addTarget:self action:@selector(askTapped) forControlEvents:UIControlEventTouchUpInside];
     [_toolbar.contentView addSubview:_askButton];
@@ -1324,6 +1325,9 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
     _askButton.frame       = CGRectMake(pad, y, buttonW, btnH);
     _surpriseButton.frame  = CGRectMake(pad + buttonW + 8, y, buttonW, btnH);
     _useInGameButton.frame = CGRectMake(pad + (buttonW + 8) * 2, y, buttonW, btnH);
+    [self ez_alignGradientOfButton:_askButton];
+    [self ez_alignGradientOfButton:_surpriseButton];
+    [self ez_alignGradientOfButton:_useInGameButton];
 }
 
 #pragma mark - AI Image Editing
@@ -2449,41 +2453,69 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
+// The toolbar action buttons share the drawer's card treatment: a
+// deep tint of the button's own hue as a vertical gradient, a hairline
+// border, and the bright hue reserved for the icon and label — instead
+// of the old flat candy fills.
+static UIColor *EZDetailLighten(UIColor *color, CGFloat amount) {
+    CGFloat h, s, b, a;
+    if (![color getHue:&h saturation:&s brightness:&b alpha:&a])
+        return color;
+    return [UIColor colorWithHue:h saturation:MAX(0.0, s - amount * 0.35)
+                       brightness:MIN(1.0, b + amount) alpha:a];
+}
+
+static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
+    CGFloat h, s, b, a;
+    if (![color getHue:&h saturation:&s brightness:&b alpha:&a])
+        return color;
+    return [UIColor colorWithHue:h saturation:MIN(1.0, s + amount * 0.2)
+                       brightness:MAX(0.0, b * (1.0 - amount)) alpha:a];
+}
+
 - (UIButton *)makeButtonTitle:(NSString *)title icon:(NSString *)iconName
                    accentColor:(UIColor *)color dark:(BOOL)dark {
     UIButton *btn = [UIButton buttonWithType:UIButtonTypeSystem];
-    btn.backgroundColor    = dark ? color : [color colorWithAlphaComponent:0.18];
-    btn.layer.cornerRadius = 14;
+    btn.layer.cornerRadius  = 16;
     btn.layer.masksToBounds = YES;
-    btn.tintColor          = dark ? [UIColor colorWithRed:0.05 green:0.05 blue:0.12 alpha:1] : color;
+    btn.layer.borderWidth   = 1.0;
+    btn.layer.borderColor   = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
 
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:14
+    CAGradientLayer *gradient = [CAGradientLayer layer];
+    gradient.name = @"ezBtnGradient";
+    gradient.colors = @[(id)EZDetailLighten(color, 0.30).CGColor,
+                        (id)EZDetailDarken(color, 0.45).CGColor];
+    gradient.startPoint = CGPointMake(0.5, 0.0);
+    gradient.endPoint   = CGPointMake(0.5, 1.0);
+    [btn.layer insertSublayer:gradient atIndex:0];
+
+    UIColor *contentColor = dark ? [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0]
+                                 : EZDetailLighten(color, 0.22);
+    btn.tintColor = contentColor;
+    [btn setTitleColor:contentColor forState:UIControlStateNormal];
+    [btn setTitle:title forState:UIControlStateNormal];
+    btn.titleLabel.font            = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
+    btn.titleLabel.textAlignment   = NSTextAlignmentCenter;
+    btn.titleLabel.numberOfLines   = 2;
+    btn.titleLabel.lineBreakMode   = NSLineBreakByWordWrapping;
+
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:15
                                                                                          weight:UIImageSymbolWeightSemibold];
     UIImage *icon = [UIImage systemImageNamed:iconName withConfiguration:config];
-
-    if (@available(iOS 15, *)) {
-        UIButtonConfiguration *bc = [UIButtonConfiguration filledButtonConfiguration];
-        bc.title             = title;
-        bc.image             = icon;
-        bc.imagePadding      = 6;
-        bc.imagePlacement    = NSDirectionalRectEdgeLeading;
-        bc.contentInsets     = NSDirectionalEdgeInsetsMake(0, 14, 0, 14);
-        bc.titleTextAttributesTransformer =
-            ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *attrs) {
-                NSMutableDictionary *m = [attrs mutableCopy];
-                m[NSFontAttributeName] = [UIFont boldSystemFontOfSize:13];
-                return m;
-            };
-        bc.background.backgroundColor = btn.backgroundColor;
-        btn.configuration = bc;
-        btn.tintColor = dark ? [UIColor colorWithRed:0.05 green:0.05 blue:0.12 alpha:1] : color;
-    } else {
-        [btn setTitle:[@"  " stringByAppendingString:title] forState:UIControlStateNormal];
-        btn.titleLabel.font = [UIFont boldSystemFontOfSize:13];
-        [btn setTitleColor:dark ? [UIColor colorWithRed:0.05 green:0.05 blue:0.12 alpha:1] : color
-                  forState:UIControlStateNormal];
-    }
+    [btn setImage:icon forState:UIControlStateNormal];
+    btn.imageEdgeInsets = UIEdgeInsetsMake(0, -3, 0, 3);
+    btn.titleEdgeInsets = UIEdgeInsetsMake(0, 3, 0, -3);
+    btn.contentEdgeInsets = UIEdgeInsetsMake(0, 10, 0, 10);
     return btn;
+}
+
+- (void)ez_alignGradientOfButton:(UIButton *)btn {
+    for (CALayer *layer in btn.layer.sublayers) {
+        if ([layer.name isEqualToString:@"ezBtnGradient"]) {
+            layer.frame = btn.bounds;
+            return;
+        }
+    }
 }
 
 - (UIButton *)makeIconButton:(NSString *)iconName color:(UIColor *)color {
