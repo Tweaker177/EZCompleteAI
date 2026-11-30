@@ -22,6 +22,7 @@
 #import <SafariServices/SafariServices.h>
 #import <QuartzCore/QuartzCore.h>
 #import <PhotosUI/PhotosUI.h>
+#import <Photos/Photos.h>
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <CommonCrypto/CommonDigest.h>
@@ -919,6 +920,19 @@ static BOOL EZGalleryErrorIsSafetyRejection(NSString *message) {
            [lowerMsg containsString:@"moderation"];
 }
 #endif
+
+// YES when the file at path is a GIF with more than one frame. The
+// save and share paths check this so an animated GIF leaves the app
+// as its original file instead of being flattened to a still.
+static BOOL EZFileIsAnimatedGIF(NSString *path) {
+    if (!path.length) return NO;
+    CGImageSourceRef source = CGImageSourceCreateWithURL(
+        (__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+    if (!source) return NO;
+    BOOL animated = CGImageSourceGetCount(source) > 1;
+    CFRelease(source);
+    return animated;
+}
 
 @implementation EZPhotoDetailViewController {
     UIScrollView      *_scrollView;
@@ -2624,6 +2638,16 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 }
 
 - (void)shareBrandedImageWithOriginalCard:(BOOL)showOriginalCard {
+    if (!_hasEditedImage && EZFileIsAnimatedGIF(self.filePath)) {
+        // Branding re-renders the image as a still, which would flatten
+        // the animation. Share the original file so the GIF stays a GIF.
+        UIActivityViewController *share = [[UIActivityViewController alloc]
+            initWithActivityItems:@[[NSURL fileURLWithPath:self.filePath]]
+          applicationActivities:nil];
+        share.popoverPresentationController.sourceView = _shareButton;
+        [self presentViewController:share animated:YES completion:nil];
+        return;
+    }
     UIImage *brandedImage = [self shareImageWithBrandingForImage:self.image
                                                   showOriginalCard:showOriginalCard];
     id exportItem = brandedImage ?: self.image;
@@ -2793,6 +2817,25 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 - (void)downloadTapped {
     if (!self.image) return;
     _downloadButton.enabled = NO;
+    if (EZFileIsAnimatedGIF(self.filePath)) {
+        // Write the original file: saving the decoded UIImage would
+        // keep only the first frame.
+        NSString *path = self.filePath;
+        [[PHPhotoLibrary sharedPhotoLibrary] performChanges:^{
+            PHAssetCreationRequest *request =
+                [PHAssetCreationRequest creationRequestForAsset];
+            [request addResourceWithType:PHAssetResourceTypePhoto
+                                 fileURL:[NSURL fileURLWithPath:path]
+                                 options:nil];
+        } completionHandler:^(BOOL success, NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self image:nil
+                    didFinishSavingWithError:success ? nil : error
+                                 contextInfo:NULL];
+            });
+        }];
+        return;
+    }
     UIImageWriteToSavedPhotosAlbum(self.image, self,
         @selector(image:didFinishSavingWithError:contextInfo:), NULL);
 }

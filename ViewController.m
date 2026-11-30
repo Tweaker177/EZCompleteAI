@@ -604,6 +604,7 @@
 #import <CoreText/CoreText.h>
 #import <Photos/Photos.h>
 #import <PhotosUI/PhotosUI.h>
+#import <ImageIO/ImageIO.h>
 #import <Vision/Vision.h>
 #import <QuartzCore/QuartzCore.h>
 #import "EZModelPickerViewController.h"
@@ -3252,6 +3253,15 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         }
     }
 }
+- (BOOL)ez_fileIsAnimatedGIF:(NSString *)path {
+    if (!path.length) return NO;
+    CGImageSourceRef source = CGImageSourceCreateWithURL(
+        (__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+    if (!source) return NO;
+    BOOL animated = CGImageSourceGetCount(source) > 1;
+    CFRelease(source);
+    return animated;
+}
 - (void)offerSaveToPhotos:(NSString *)path {
     if (!path.length) return;
     UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Save to Photos?"
@@ -3264,6 +3274,28 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 - (void)saveImageToPhotos:(NSString *)localPath {
     if (![[NSFileManager defaultManager] fileExistsAtPath:localPath]) {
         [self appendToChat:@"[Error: Image not found]"]; return;
+    }
+    if ([self ez_fileIsAnimatedGIF:localPath]) {
+        // Save the original file so every frame survives. Decoding to a
+        // UIImage first keeps only the first frame.
+        [[PHPhotoLibrary sharedPhotoLibrary] performChanges:^{
+            PHAssetCreationRequest *request =
+                [PHAssetCreationRequest creationRequestForAsset];
+            [request addResourceWithType:PHAssetResourceTypePhoto
+                                 fileURL:[NSURL fileURLWithPath:localPath]
+                                 options:nil];
+        } completionHandler:^(BOOL success, NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (success) {
+                    [self appendToChat:@"[System: Image saved to Photo Library ✓]"];
+                } else {
+                    [self appendToChat:[NSString stringWithFormat:
+                        @"[Error: Save failed — %@]",
+                        error.localizedDescription ?: @"?"]];
+                }
+            });
+        }];
+        return;
     }
     UIImage *img = [UIImage imageWithContentsOfFile:localPath];
     if (!img) { [self appendToChat:@"[Error: Cannot decode image]"]; return; }
