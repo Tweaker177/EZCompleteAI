@@ -192,7 +192,7 @@ static NSString * const kSummaryCellID = @"EZMemorySummaryCell";
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Memory Summary";
+    self.title = @"Memory Highlights";
     self.view.backgroundColor = [EZTheme chatBackgroundColor];
     self.navigationController.navigationBar.standardAppearance   = [EZTheme navigationBarAppearance];
     self.navigationController.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
@@ -353,7 +353,7 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
 
     UIAlertController *confirm = [UIAlertController
         alertControllerWithTitle:@"Delete Fact?"
-                         message:@"This fact will be permanently removed from the Memory Summary."
+                         message:@"This fact will be permanently removed from the Memory Highlights."
                   preferredStyle:UIAlertControllerStyleAlert];
     [confirm addAction:[UIAlertAction actionWithTitle:@"Delete"
                                                style:UIAlertActionStyleDestructive

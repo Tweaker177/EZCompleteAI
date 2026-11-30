@@ -555,7 +555,7 @@
                   color:[UIColor systemGreenColor]
                  action:@selector(openMemoriesViewer)
                       y:&y w:w];
-        [self addButton:@"⭐ Memory Summary"
+        [self addButton:@"⭐ Memory Highlights"
                   color:[UIColor systemBlueColor]
                  action:@selector(openMemorySummary)
                       y:&y w:w];
