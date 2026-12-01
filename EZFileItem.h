@@ -33,6 +33,12 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic, assign, readonly) BOOL isDirectory;
 
+/// YES when this item is the EZMusic or EZSounds library folder or
+/// anything inside one. Sharing those out of the app is the export the
+/// purchase gate guards (the same content the Music screen's Share
+/// paywalls); everything else in the explorer shares freely.
+@property (nonatomic, assign, readonly) BOOL isPurchaseGatedContent;
+
 /// File size in bytes. Meaningless for directories (0).
 @property (nonatomic, assign, readonly) unsigned long long fileSize;
 

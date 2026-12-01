@@ -511,6 +511,9 @@
 "EZFileExplorer.Duplicate" = "प्रतिलिपि बनाएँ";
 "EZFileExplorer.Empty" = "यह फ़ोल्डर खाली है";
 "EZFileExplorer.Error" = "त्रुटि";
+"EZFileExplorer.ExportPaywallMessage" = "गाने और आवाज़ें निर्यात करना एक सशुल्क सुविधा है। कोई भी खरीद इसे अनलॉक करती है।";
+"EZFileExplorer.ExportPaywallTitle" = "खरीद आवश्यक है";
+"EZFileExplorer.ExportPaywallViewStore" = "स्टोर देखें";
 "EZFileExplorer.Folder" = "फ़ोल्डर";
 "EZFileExplorer.GetInfo" = "जानकारी";
 "EZFileExplorer.Info.Bytes" = "%@ बाइट";

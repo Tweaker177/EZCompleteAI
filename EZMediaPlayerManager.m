@@ -68,6 +68,8 @@
 #import <AVFoundation/AVFoundation.h>
 #import <MediaPlayer/MediaPlayer.h>
 #import "EZMusicArtworkService.h"
+#import "EZMusicService.h"
+#import "BRRemoteImageLoader.h"
 #import "EZAppErrorReporter.h"
 #import "helpers.h"
 
@@ -135,6 +137,14 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
 // step with `history`: going back to an item restores ITS rule for what
 // happens when it ends, not the rule of whatever replaced it.
 @property (nonatomic, strong) NSMutableArray<NSNumber *> *historyAdvancesQueue;
+// The Featured (community) list the Music screen handed over, in play
+// order — the raw song dictionaries the list endpoint returned. Kept so
+// a community song that finishes can roll into the next one with no
+// screen alive (see -continueCommunityPlaylist).
+@property (nonatomic, copy, nullable) NSArray<NSDictionary *> *communitySongs;
+// The song id whose continuation stream is being minted right now, or
+// nil. While set, an empty-queue -playNext waits instead of stopping.
+@property (nonatomic, copy, nullable) NSString *communityContinuationID;
 @property (nonatomic, strong) id timeObserver;
 @property (nonatomic, assign) BOOL commandsConfigured;
 // YES once the user (or the lock screen) paused on purpose. An interruption
@@ -311,12 +321,82 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
 
 - (void)playNext {
     if (self.queue.count == 0) {
+        // A community song at the end of its stream rolls into the next
+        // song on its list instead of stopping (see -continueCommunityPlaylist).
+        if ([self continueCommunityPlaylist]) return;
         [self clearCurrentItemDeactivatingSession:YES];
         return;
     }
     EZMediaPlayerItem *next = self.queue.firstObject;
     [self.queue removeObjectAtIndex:0];
     [self startItem:next recordingHistory:YES advancesQueue:YES];
+}
+
+- (void)updateCommunityPlaylistSongs:(NSArray<NSDictionary *> *)songs {
+    self.communitySongs = [songs isKindOfClass:[NSArray class]] ? songs : nil;
+}
+
+/// Rolls a finished (or skipped-past) community song into the next song
+/// on the list the Music screen handed over, wrapping at the end of the
+/// list like the screen's own steppers. The next song's stream is minted
+/// by the server as the song starts — the play is registered in that
+/// call, exactly like a row tap — so counts only ever reflect songs
+/// actually started. Returns YES when a continuation is under way,
+/// including one already in flight (the caller then leaves the finished
+/// item loaded instead of unloading it); NO when the current item is
+/// not a community song or the list gives no next song, and the caller
+/// stops as usual.
+- (BOOL)continueCommunityPlaylist {
+    NSString *identifier = self.currentItem.identifier;
+    if (![identifier hasPrefix:@"community:"]) return NO;
+    if (self.communityContinuationID) return YES;   // A stream is already being minted; don't stop underneath it.
+    NSString *songID = [identifier substringFromIndex:@"community:".length];
+    NSUInteger index = NSNotFound;
+    for (NSUInteger i = 0; i < self.communitySongs.count; i++) {
+        id candidate = self.communitySongs[i][@"id"];
+        if ([candidate isKindOfClass:[NSString class]] && [candidate isEqualToString:songID]) { index = i; break; }
+    }
+    if (index == NSNotFound || self.communitySongs.count < 2) return NO;
+    NSDictionary *nextSong = self.communitySongs[(index + 1) % self.communitySongs.count];
+    id nextRawID = nextSong[@"id"];
+    if (![nextRawID isKindOfClass:[NSString class]] || [nextRawID length] == 0) return NO;
+    NSString *nextID = nextRawID;
+    self.communityContinuationID = nextID;
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] registerCommunityPlayForSong:nextID
+        completion:^(NSURL *streamURL, NSInteger playCount, NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if ([strongSelf.communityContinuationID isEqualToString:nextID]) strongSelf.communityContinuationID = nil;
+        // Whatever the user started while the stream was minted wins.
+        if (![strongSelf.currentItem.identifier isEqualToString:identifier]) return;
+        if (error || !streamURL) {
+            [strongSelf clearCurrentItemDeactivatingSession:YES];
+            return;
+        }
+        NSString *title = [nextSong[@"title"] isKindOfClass:[NSString class]] ? nextSong[@"title"] : @"";
+        if (title.length == 0) title = @"Untitled song";
+        NSString *artist = [nextSong[@"artist_credit"] isKindOfClass:[NSString class]] ? nextSong[@"artist_credit"] : @"";
+        NSNumber *durationMs = [nextSong[@"duration_ms"] isKindOfClass:[NSNumber class]] ? nextSong[@"duration_ms"] : nil;
+        EZMediaPlayerItem *item = [EZMediaPlayerItem itemWithIdentifier:[@"community:" stringByAppendingString:nextID]
+                                                                  title:title
+                                                               subtitle:artist
+                                                                fileURL:streamURL
+                                                           durationHint:durationMs.doubleValue / 1000.0];
+        [strongSelf startItem:item recordingHistory:YES advancesQueue:YES];
+        NSString *coverURL = [nextSong[@"image_url"] isKindOfClass:[NSString class]] ? nextSong[@"image_url"] : @"";
+        if (coverURL.length) {
+            [[BRRemoteImageLoader shared] loadImageFromURLString:coverURL
+                completion:^(UIImage *image) {
+                EZMediaPlayerItem *live = strongSelf.currentItem;
+                if (image && [live.identifier isEqualToString:item.identifier] && !live.artwork) {
+                    live.artwork = image;
+                    [strongSelf publishChange];
+                }
+            }];
+        }
+    }];
+    return YES;
 }
 
 - (void)replaceUpNext:(NSArray<EZMediaPlayerItem *> *)items {

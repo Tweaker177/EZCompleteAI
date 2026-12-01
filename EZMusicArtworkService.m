@@ -50,9 +50,10 @@
 NSNotificationName const EZMusicArtworkDidUpdateNotification = @"EZMusicArtworkDidUpdateNotification";
 NSString * const EZMusicArtworkEntryIDKey = @"entryID";
 
-// Flare at its lowest quality: visibly better covers than the mini model
-// for a small step up in cost and time (quality stays "low" below).
-static NSString * const kEZMusicArtworkModel = @"gpt-image-2.5-flare";
+// 2.6-flare at its lowest quality: the newer model emits several times
+// more image tokens than 2.5 at low, so covers come out visibly richer
+// for 8 coins a song (quality stays "low" below).
+static NSString * const kEZMusicArtworkModel = @"gpt-image-2.6-flare";
 // Low quality at the smallest square size is plenty for a cover thumbnail.
 static NSString * const kEZMusicArtworkQuality = @"low";
 static NSString * const kEZMusicArtworkSize = @"1024x1024";
@@ -189,6 +190,53 @@ static NSString * const kEZMusicArtworkDisabledDefaultsKey = @"musicAutoArtworkD
     });
 }
 
+- (void)generateArtworkForEntry:(NSDictionary *)entry
+                   customPrompt:(NSString *)customPrompt
+                     completion:(void (^)(BOOL, NSString *))completion {
+    NSDictionary *entrySnapshot = [entry isKindOfClass:[NSDictionary class]] ? [entry copy] : @{};
+    void (^finalCompletion)(BOOL, NSString *) = [completion copy];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSString *entryID = [entrySnapshot[@"id"] isKindOfClass:[NSString class]] ? entrySnapshot[@"id"] : @"";
+        NSString *idea = [customPrompt stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (idea.length > 600) idea = [idea substringToIndex:600];
+        if ([self artworkFileURLForEntryID:entryID] == nil || idea.length == 0) {
+            if (finalCompletion) finalCompletion(NO, @"Describe the cover you want first.");
+            return;
+        }
+        if (!EZAuthManager.shared.isLoggedIn) {
+            if (finalCompletion) finalCompletion(NO, @"Sign in to make new cover art.");
+            return;
+        }
+        if ([self.inFlightEntryIDs containsObject:entryID]) {
+            if (finalCompletion) finalCompletion(NO, @"A cover is already being made for this song.");
+            return;
+        }
+        // The user's words are the whole subject; only the album-cover
+        // framing (square, no text) comes from the house style.
+        NSString *prompt = [NSString stringWithFormat:
+            @"Square album cover artwork. %@. One striking, cohesive composition "
+             "like a streaming-app album cover. No text, no letters, no words, "
+             "no logos, no watermark.", idea];
+        [self.inFlightEntryIDs addObject:entryID];
+        [self.attemptedEntryIDs addObject:entryID];
+        if (finalCompletion) self.requestCompletions[entryID] = finalCompletion;
+        EZLogf(EZLogLevelInfo, @"MusicArt", @"Generating custom-prompt cover art for %@", entryID);
+        [self requestImageForEntryID:entryID prompt:prompt attempt:0];
+    });
+}
+
+- (void)setCustomArtworkImage:(UIImage *)image forEntryID:(NSString *)entryID {
+    if (!image || entryID.length == 0) return;
+    if ([self artworkFileURLForEntryID:entryID] == nil) return;
+    // A picked cover settles the song's art, so any earlier failure
+    // marker goes away; the automatic path stays off this song anyway
+    // because a cover file now exists.
+    NSURL *markerURL = [self skipMarkerURLForEntryID:entryID];
+    if (markerURL) [[NSFileManager defaultManager] removeItemAtURL:markerURL error:nil];
+    NSData *data = UIImagePNGRepresentation(image);
+    if (data.length) [self storeImageData:data entryID:entryID];
+}
+
 /// Tells whoever asked for this song's cover how it went. Main queue.
 - (void)reportOutcomeForEntryID:(NSString *)entryID success:(BOOL)success reason:(nullable NSString *)reason {
     void (^completion)(BOOL, NSString *) = self.requestCompletions[entryID];
@@ -198,7 +246,7 @@ static NSString * const kEZMusicArtworkDisabledDefaultsKey = @"musicAutoArtworkD
     if (!success) {
         NSString *lowercasedReason = reason.lowercaseString;
         if ([lowercasedReason containsString:@"coins"]) message = @"You don't have enough coins for new cover art.";
-        else if ([lowercasedReason containsString:@"refused"]) message = @"The image couldn't be made from this song's lyrics. Try again for a different result.";
+        else if ([lowercasedReason containsString:@"refused"]) message = @"The image maker refused that one — it happens with some lyrics and descriptions. Try again with different words, or use a Custom Cover.";
         else if ([lowercasedReason containsString:@"timed out"]) message = @"Making the cover took too long. Check your coins before trying again.";
         else message = @"Couldn't make new cover art right now. Please try again.";
     }

@@ -533,6 +533,9 @@
 "EZFileExplorer.Duplicate" = "Duplicar";
 "EZFileExplorer.Empty" = "Esta pasta está vazia";
 "EZFileExplorer.Error" = "Erro";
+"EZFileExplorer.ExportPaywallMessage" = "Exportar músicas e sons é um recurso pago. Qualquer compra o desbloqueia.";
+"EZFileExplorer.ExportPaywallTitle" = "Compra necessária";
+"EZFileExplorer.ExportPaywallViewStore" = "Ver loja";
 "EZFileExplorer.Folder" = "Pasta";
 "EZFileExplorer.GetInfo" = "Informações";
 "EZFileExplorer.Info.Bytes" = "%@ bytes";

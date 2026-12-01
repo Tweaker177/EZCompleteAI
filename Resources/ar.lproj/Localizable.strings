@@ -511,6 +511,9 @@
 "EZFileExplorer.Duplicate" = "تكرار";
 "EZFileExplorer.Empty" = "هذا المجلد فارغ";
 "EZFileExplorer.Error" = "خطأ";
+"EZFileExplorer.ExportPaywallMessage" = "تصدير الأغاني والأصوات ميزة مدفوعة. أي عملية شراء تفتحها.";
+"EZFileExplorer.ExportPaywallTitle" = "يلزم الشراء";
+"EZFileExplorer.ExportPaywallViewStore" = "عرض المتجر";
 "EZFileExplorer.Folder" = "مجلد";
 "EZFileExplorer.GetInfo" = "معلومات";
 "EZFileExplorer.Info.Bytes" = "%@ بايت";

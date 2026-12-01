@@ -19,6 +19,8 @@
 #import <QuickLook/QuickLook.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "EZTheme.h"
+#import "EZEntitlementManager.h"
+#import "EZCoinStoreViewController.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -990,7 +992,63 @@ handler:^(__kindof UIAction *a) {
 
 #pragma mark - File actions
 
+/// Sharing the EZMusic / EZSounds libraries out of the app is the
+/// export the purchase gate guards — the same content the Music
+/// screen's Share paywalls — so it takes the same purchase check.
+/// Everything else in the explorer shares freely. Returns YES when the
+/// caller may share at once; when it returns NO, the check continues in
+/// the background and either runs `proceed` (a just-finished purchase
+/// the cached flag hadn't caught up with) or shows the paywall.
+- (BOOL)ez_passExportGateForItems:(NSArray<EZFileItem *> *)items proceed:(void (^)(void))proceed {
+    BOOL gated = NO;
+    for (EZFileItem *item in items) {
+        if (item.isPurchaseGatedContent) { gated = YES; break; }
+    }
+    if (!gated) return YES;
+    if ([EZEntitlementManager shared].hasEverPurchased) return YES;
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared] refreshSubscriptionStatusWithCompletion:^(__unused BOOL refreshed, __unused NSInteger balance) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            if ([EZEntitlementManager shared].hasEverPurchased) {
+                if (proceed) proceed();
+                return;
+            }
+            [strongSelf ez_presentExportPaywall];
+        });
+    }];
+    return NO;
+}
+
+- (void)ez_presentExportPaywall {
+    UIAlertController *alert = [UIAlertController
+        alertControllerWithTitle:NSLocalizedString(@"EZFileExplorer.ExportPaywallTitle", @"Purchase Required")
+                         message:NSLocalizedString(@"EZFileExplorer.ExportPaywallMessage", @"Exporting songs and sounds is a paid feature. Any purchase unlocks it.")
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZFileExplorer.ExportPaywallViewStore", @"View Store")
+                                              style:UIAlertActionStyleDefault
+                                            handler:^(__unused UIAlertAction *action) {
+        EZCoinStoreViewController *store = [[EZCoinStoreViewController alloc] init];
+        store.showLowCoinsWarning = YES;
+        store.triggeringFeatureName = @"Song and sound export";
+        UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:store];
+        navigation.modalPresentationStyle = UIModalPresentationFormSheet;
+        [self presentViewController:navigation animated:YES completion:nil];
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", @"Cancel")
+                                              style:UIAlertActionStyleCancel
+                                            handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
 - (void)ez_shareItem:(EZFileItem *)item fromRect:(CGRect)rect {
+    __weak typeof(self) weakSelf = self;
+    if (![self ez_passExportGateForItems:@[item] proceed:^{ [weakSelf ez_shareItemNow:item fromRect:rect]; }]) return;
+    [self ez_shareItemNow:item fromRect:rect];
+}
+
+- (void)ez_shareItemNow:(EZFileItem *)item fromRect:(CGRect)rect {
     UIActivityViewController *avc = [[UIActivityViewController alloc]
         initWithActivityItems:@[item.url] applicationActivities:nil];
     if (avc.popoverPresentationController) {
@@ -1506,6 +1564,12 @@ handler:^(__kindof UIAction *a) {
 - (void)ez_createZIPTapped {
     NSArray<EZFileItem *> *selected = [self ez_selectedItems];
     if (!selected.count) return;
+    // A ZIP of the EZMusic / EZSounds folder is the same export Share
+    // gates: the archive lands in the browsed folder, so zipping from
+    // the parent folder would put the whole library in Documents and
+    // share it straight past the paywall. Gate the selection first.
+    __weak typeof(self) weakSelf = self;
+    if (![self ez_passExportGateForItems:selected proceed:^{ [weakSelf ez_createZIPTapped]; }]) return;
     [self ez_promptForNameWithTitle:NSLocalizedString(@"EZFileExplorer.CreateZIP",
                                                       @"Create ZIP")
                       suggestedName:NSLocalizedString(@"EZFileExplorer.ArchiveName",
@@ -1730,6 +1794,13 @@ handler:^(__kindof UIAction *a) {
 }
 
 - (void)ez_shareSelectionTapped {
+    NSArray<EZFileItem *> *selected = [self ez_selectedItems];
+    __weak typeof(self) weakSelf = self;
+    if (![self ez_passExportGateForItems:selected proceed:^{ [weakSelf ez_shareSelectionNow]; }]) return;
+    [self ez_shareSelectionNow];
+}
+
+- (void)ez_shareSelectionNow {
     NSMutableArray<NSURL *> *urls = [NSMutableArray array];
     for (EZFileItem *item in [self ez_selectedItems]) [urls addObject:item.url];
     if (!urls.count) return;

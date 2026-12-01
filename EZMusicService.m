@@ -12,6 +12,7 @@
 
 #import "EZMusicService.h"
 #import "EZAuthManager.h"
+#import "EZMusicArtworkService.h"
 #import "EZEntitlementManager.h"
 #import "EZStoreKitManager.h"
 #import "EZSupabaseConfig.h"
@@ -644,6 +645,193 @@ consecutiveFailures:(NSInteger)consecutiveFailures
 - (void)deleteEntryID:(NSString *)entryID completion:(void (^)(NSError *))completion {
     [self performAction:@"delete" payload:@{@"entry_id": entryID}
              completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+#pragma mark - Community playlist
+
+// The community playlist lives in its own Edge Function
+// (ez-community-music) so the generation path above is untouched. This
+// sender mirrors -sendBodyData:...'s behavior — refreshed token, one
+// re-auth retry, transient retries, and the same error shape (server
+// code in EZMusicServiceServerCodeKey) — against the community slug,
+// with an optional x-admin-secret for the curation actions.
+- (void)performCommunityAction:(NSString *)action
+                       payload:(NSDictionary *)payload
+                  adminSecret:(NSString *)adminSecret
+                    completion:(void (^)(NSDictionary * _Nullable json, NSError * _Nullable error))completion {
+    NSMutableDictionary *body = [payload mutableCopy] ?: [NSMutableDictionary dictionary];
+    body[@"action"] = action;
+    NSData *bodyData = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
+    if (!bodyData) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            completion(nil, EZMusicError(EZMusicServiceErrorInvalidInput, @"That request couldn't be prepared.", nil));
+        });
+        return;
+    }
+    [self sendCommunityBodyData:bodyData action:action adminSecret:adminSecret
+                    retriesLeft:kMaxNetworkRetries didReauthenticate:NO completion:completion];
+}
+
+- (void)sendCommunityBodyData:(NSData *)bodyData
+                       action:(NSString *)action
+                 adminSecret:(NSString *)adminSecret
+                 retriesLeft:(NSInteger)retriesLeft
+           didReauthenticate:(BOOL)didReauthenticate
+                  completion:(void (^)(NSDictionary * _Nullable, NSError * _Nullable))completion {
+    [[EZAuthManager shared] getValidAccessToken:^(NSString * _Nullable token, NSError * _Nullable authError) {
+        if (token.length == 0) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                completion(nil, EZMusicError(EZMusicServiceErrorNotSignedIn, @"Please sign in to use the Featured playlist.", nil));
+            });
+            return;
+        }
+        NSURL *url = [NSURL URLWithString:[EZSupabaseURL stringByAppendingString:@"/functions/v1/ez-community-music"]];
+        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url
+                                                               cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                           timeoutInterval:kRequestTimeoutSeconds];
+        request.HTTPMethod = @"POST";
+        request.HTTPBody = bodyData;
+        [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+        [request setValue:[NSString stringWithFormat:@"Bearer %@", token] forHTTPHeaderField:@"Authorization"];
+        [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+        if (adminSecret.length) [request setValue:adminSecret forHTTPHeaderField:@"x-admin-secret"];
+
+        [[[NSURLSession sharedSession] dataTaskWithRequest:request
+                                         completionHandler:^(NSData *data, NSURLResponse *response, NSError *networkError) {
+            NSInteger statusCode = [response isKindOfClass:[NSHTTPURLResponse class]]
+                ? ((NSHTTPURLResponse *)response).statusCode : 0;
+            if (networkError) {
+                if (EZMusicIsTransientNetworkError(networkError) && retriesLeft > 0) {
+                    NSInteger attemptNumber = kMaxNetworkRetries - retriesLeft + 1;
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kRetryBaseDelaySeconds * attemptNumber * NSEC_PER_SEC)),
+                                   dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                        [self sendCommunityBodyData:bodyData action:action adminSecret:adminSecret
+                                        retriesLeft:retriesLeft - 1 didReauthenticate:didReauthenticate completion:completion];
+                    });
+                    return;
+                }
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    completion(nil, EZMusicError(EZMusicServiceErrorNetwork,
+                        @"Couldn't reach the server. Check your connection and try again.",
+                        @{NSUnderlyingErrorKey: networkError}));
+                });
+                return;
+            }
+            if (statusCode == 401 && !didReauthenticate) {
+                [self sendCommunityBodyData:bodyData action:action adminSecret:adminSecret
+                                retriesLeft:retriesLeft didReauthenticate:YES completion:completion];
+                return;
+            }
+            if ((statusCode == 502 || statusCode == 503 || statusCode == 504) && retriesLeft > 0) {
+                NSInteger attemptNumber = kMaxNetworkRetries - retriesLeft + 1;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kRetryBaseDelaySeconds * attemptNumber * NSEC_PER_SEC)),
+                               dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                    [self sendCommunityBodyData:bodyData action:action adminSecret:adminSecret
+                                    retriesLeft:retriesLeft - 1 didReauthenticate:didReauthenticate completion:completion];
+                });
+                return;
+            }
+            id parsed = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+            NSDictionary *json = [parsed isKindOfClass:[NSDictionary class]] ? parsed : nil;
+            NSError *resultError = nil;
+            if (statusCode == 401) {
+                resultError = EZMusicError(EZMusicServiceErrorNotSignedIn, @"Your session expired. Please sign in again.", nil);
+            } else if (statusCode < 200 || statusCode > 299) {
+                NSString *serverCode = [json[@"error"] isKindOfClass:[NSString class]] ? json[@"error"] : @"";
+                NSString *message = [json[@"message"] isKindOfClass:[NSString class]]
+                    ? json[@"message"] : @"The Featured playlist service had a problem. Please try again.";
+                resultError = EZMusicError(EZMusicServiceErrorServer, message,
+                    @{EZMusicServiceServerCodeKey: serverCode});
+            } else if (!json) {
+                resultError = EZMusicError(EZMusicServiceErrorBadResponse, @"The server sent an unexpected reply.", nil);
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(resultError ? nil : json, resultError); });
+        }] resume];
+    }];
+}
+
+- (void)submitSongToCommunity:(NSString *)entryID
+                 artistCredit:(NSString *)artistCredit
+                   completion:(void (^)(NSError *))completion {
+    NSMutableDictionary *payload = [NSMutableDictionary dictionaryWithObject:entryID forKey:@"entry_id"];
+    if (artistCredit.length) payload[@"artist_credit"] = artistCredit;
+    // Covers live only on this device, so the share is the one moment
+    // the server can receive the cover; it stays private until the
+    // song is approved. No cover on device, no field — the song lists
+    // with the placeholder tile instead.
+    UIImage *cover = [[EZMusicArtworkService sharedService] cachedArtworkForEntryID:entryID];
+    NSData *coverData = cover ? UIImageJPEGRepresentation(cover, 0.85) : nil;
+    if (coverData.length) payload[@"image_base64"] = [coverData base64EncodedStringWithOptions:0];
+    [self performCommunityAction:@"submit" payload:payload adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+- (void)fetchCommunitySongsWithCompletion:(void (^)(NSArray<NSDictionary *> *, NSError *))completion {
+    [self performCommunityAction:@"list" payload:@{} adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSArray *songs = [json[@"songs"] isKindOfClass:[NSArray class]] ? json[@"songs"] : nil;
+        completion(error ? nil : (songs ?: @[]), error);
+    }];
+}
+
+- (void)likeCommunitySong:(NSString *)songID
+               completion:(void (^)(NSInteger, NSError *))completion {
+    [self performCommunityAction:@"like" payload:@{@"song_id": songID} adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSInteger count = [json[@"like_count"] respondsToSelector:@selector(integerValue)]
+            ? [json[@"like_count"] integerValue] : 0;
+        completion(count, error);
+    }];
+}
+
+- (void)registerCommunityPlayForSong:(NSString *)songID
+                          completion:(void (^)(NSURL *, NSInteger, NSError *))completion {
+    [self performCommunityAction:@"play" payload:@{@"song_id": songID} adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSString *urlString = [json[@"stream_url"] isKindOfClass:[NSString class]] ? json[@"stream_url"] : nil;
+        NSURL *url = urlString ? [NSURL URLWithString:urlString] : nil;
+        if (!error && !url) error = EZMusicError(EZMusicServiceErrorBadResponse, @"The server sent an unexpected reply.", nil);
+        NSInteger count = [json[@"play_count"] respondsToSelector:@selector(integerValue)]
+            ? [json[@"play_count"] integerValue] : 0;
+        completion(error ? nil : url, count, error);
+    }];
+}
+
+- (void)fetchCommunityQueueWithAdminSecret:(NSString *)secret
+                                completion:(void (^)(NSArray<NSDictionary *> *, NSError *))completion {
+    [self performCommunityAction:@"admin_queue" payload:@{} adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSArray *subs = [json[@"submissions"] isKindOfClass:[NSArray class]] ? json[@"submissions"] : nil;
+        completion(error ? nil : (subs ?: @[]), error);
+    }];
+}
+
+- (void)moderateCommunitySong:(NSString *)songID
+                      approve:(BOOL)approve
+                 adminSecret:(NSString *)secret
+                   completion:(void (^)(NSError *))completion {
+    [self performCommunityAction:(approve ? @"admin_approve" : @"admin_reject")
+                         payload:@{@"song_id": songID} adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+- (void)fetchCommunityAdminListsWithAdminSecret:(NSString *)secret
+                                     completion:(void (^)(NSArray<NSDictionary *> *, NSArray<NSDictionary *> *, NSArray<NSDictionary *> *, NSError *))completion {
+    [self performCommunityAction:@"admin_queue" payload:@{} adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSArray *subs = [json[@"submissions"] isKindOfClass:[NSArray class]] ? json[@"submissions"] : nil;
+        NSArray *live = [json[@"approved"] isKindOfClass:[NSArray class]] ? json[@"approved"] : nil;
+        NSArray *gone = [json[@"removed"] isKindOfClass:[NSArray class]] ? json[@"removed"] : nil;
+        completion(error ? nil : (subs ?: @[]), error ? nil : (live ?: @[]), error ? nil : (gone ?: @[]), error);
+    }];
+}
+
+- (void)removeCommunitySong:(NSString *)songID
+               adminSecret:(NSString *)secret
+                 completion:(void (^)(NSError *))completion {
+    [self performCommunityAction:@"admin_remove"
+                         payload:@{@"song_id": songID} adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
 }
 
 @end

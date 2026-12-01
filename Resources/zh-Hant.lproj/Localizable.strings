@@ -552,6 +552,9 @@
 "EZFileExplorer.Duplicate" = "複製";
 "EZFileExplorer.Empty" = "此檔案夾是空的";
 "EZFileExplorer.Error" = "錯誤";
+"EZFileExplorer.ExportPaywallMessage" = "匯出歌曲和聲音是付費功能。任何購買即可解鎖。";
+"EZFileExplorer.ExportPaywallTitle" = "需要購買";
+"EZFileExplorer.ExportPaywallViewStore" = "查看商店";
 "EZFileExplorer.Folder" = "檔案夾";
 "EZFileExplorer.GetInfo" = "取得資訊";
 "EZFileExplorer.Info.Bytes" = "%@ 位元組";

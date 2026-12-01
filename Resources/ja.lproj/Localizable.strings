@@ -511,6 +511,9 @@
 "EZFileExplorer.Duplicate" = "複製";
 "EZFileExplorer.Empty" = "このフォルダは空です";
 "EZFileExplorer.Error" = "エラー";
+"EZFileExplorer.ExportPaywallMessage" = "曲やサウンドのエクスポートは有料機能です。いずれかの購入で解放されます。";
+"EZFileExplorer.ExportPaywallTitle" = "購入が必要です";
+"EZFileExplorer.ExportPaywallViewStore" = "ストアを見る";
 "EZFileExplorer.Folder" = "フォルダ";
 "EZFileExplorer.GetInfo" = "情報を見る";
 "EZFileExplorer.Info.Bytes" = "%@バイト";

@@ -511,6 +511,9 @@
 "EZFileExplorer.Duplicate" = "Duplizieren";
 "EZFileExplorer.Empty" = "Dieser Ordner ist leer";
 "EZFileExplorer.Error" = "Fehler";
+"EZFileExplorer.ExportPaywallMessage" = "Songs und Sounds zu exportieren ist eine kostenpflichtige Funktion. Mit jedem Kauf wird sie freigeschaltet.";
+"EZFileExplorer.ExportPaywallTitle" = "Kauf erforderlich";
+"EZFileExplorer.ExportPaywallViewStore" = "Shop ansehen";
 "EZFileExplorer.Folder" = "Ordner";
 "EZFileExplorer.GetInfo" = "Info";
 "EZFileExplorer.Info.Bytes" = "%@ Byte";

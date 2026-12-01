@@ -533,6 +533,9 @@
 "EZFileExplorer.Duplicate" = "Dupliquer";
 "EZFileExplorer.Empty" = "Ce dossier est vide";
 "EZFileExplorer.Error" = "Erreur";
+"EZFileExplorer.ExportPaywallMessage" = "L'export de chansons et de sons est une fonction payante. Tout achat la débloque.";
+"EZFileExplorer.ExportPaywallTitle" = "Achat requis";
+"EZFileExplorer.ExportPaywallViewStore" = "Voir la boutique";
 "EZFileExplorer.Folder" = "Dossier";
 "EZFileExplorer.GetInfo" = "Informations";
 "EZFileExplorer.Info.Bytes" = "%@ octets";

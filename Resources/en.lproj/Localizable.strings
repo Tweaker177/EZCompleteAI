@@ -570,6 +570,9 @@
 "EZFileExplorer.Duplicate" = "Duplicate";
 "EZFileExplorer.Empty" = "This folder is empty";
 "EZFileExplorer.Error" = "Error";
+"EZFileExplorer.ExportPaywallMessage" = "Exporting songs and sounds is a paid feature. Any purchase unlocks it.";
+"EZFileExplorer.ExportPaywallTitle" = "Purchase Required";
+"EZFileExplorer.ExportPaywallViewStore" = "View Store";
 "EZFileExplorer.Folder" = "Folder";
 "EZFileExplorer.GetInfo" = "Get Info";
 "EZFileExplorer.Info.Bytes" = "%@ bytes";
