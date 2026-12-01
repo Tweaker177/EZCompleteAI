@@ -1880,6 +1880,10 @@ static const int kNRPays[8][3] = {
 /// with the paid spin, this is presentation only.
 - (void)raceRevealThen:(dispatch_block_t)completion {
     [self stopReelLoops];
+    // Each free spin starts with a clean cabinet: the previous spin's flag
+    // blocks come off, or an early wild reel would stay covered for the
+    // whole race and hide that reel's real symbols on every later spin.
+    [self removeWildBlocksAnimated:YES];
     NSUInteger epoch = _epoch;
     BOOL rm = UIAccessibilityIsReduceMotionEnabled();
     CGFloat s = _cellSize;
