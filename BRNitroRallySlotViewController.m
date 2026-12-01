@@ -1997,7 +1997,7 @@ static const int kNRPays[8][3] = {
             [self.audio playNitroNoteAtIndex:3];
             [self haptic:UIImpactFeedbackStyleHeavy];
         }
-        NSTimeInterval hold = (added > 0 || newMult > oldMult) ? 1.3 : (payout > 0 ? 1.05 : 0.55);
+        NSTimeInterval hold = (added > 0 || newMult > oldMult) ? 1.8 : (payout > 0 ? 2.0 : 0.55);
         [self after:hold do:then];
     }];
 }
@@ -2155,7 +2155,7 @@ static const int kNRPays[8][3] = {
     } completion:nil];
 
     // Stage one: the winnings on their own, no multiplier yet.
-    [self countLabel:winsValue from:0 to:lineWins duration:(rm ? 0.3 : 0.9) formatter:^NSString *(NSInteger v) { return NRNum(v); }];
+    [self countLabel:winsValue from:0 to:lineWins duration:(rm ? 0.3 : 1.4) formatter:^NSString *(NSInteger v) { return NRNum(v); }];
     [self after:(rm ? 0.6 : 1.5) do:^{
         if (bonus <= 0) {
             totalCaption.alpha = 1;
@@ -2172,10 +2172,10 @@ static const int kNRPays[8][3] = {
         // Stage three: the winnings count up into the multiplied total.
         [self after:0.8 do:^{
             winsValue.textColor = NRGold();
-            [self countLabel:winsValue from:lineWins to:bonus duration:(rm ? 0.4 : 1.5) formatter:^NSString *(NSInteger v) { return NRNum(v); }];
+            [self countLabel:winsValue from:lineWins to:bonus duration:(rm ? 0.4 : 3.0) formatter:^NSString *(NSInteger v) { return NRNum(v); }];
             [self.audio playWinForPayoutRatio:(double)bonus / (double)MAX(1, self->_spinWager)];
             if (!rm) [self startConfettiIn:card duration:1.4 intensity:0.9];
-            [self after:(rm ? 0.8 : 2.3) do:^{
+            [self after:(rm ? 0.8 : 3.6) do:^{
                 [self raceDismissRecap:card basePayout:basePayout bonus:bonus finalBalance:finalBalance completion:completion];
             }];
         }];
@@ -2204,7 +2204,15 @@ static const int kNRPays[8][3] = {
         _balanceChecked = YES;
         [self refreshLabels];
     }
-    [self after:0.9 do:completion];
+    [self after:0.9 do:^{
+        if (bonus > 0 && [BRSlotCelebration celebrateBigWinInView:self.view payout:bonus totalBet:MAX(1, self->_spinWager)]) {
+            [self.audio playFlagFanfare];
+            [self captureCelebrationGIF];
+            [self after:5.6 do:completion];
+        } else {
+            completion();
+        }
+    }];
 }
 
 #pragma mark - Win GIF
@@ -2774,13 +2782,16 @@ static NSArray<UIColor *> *NRLineColors(void) {
         [self after:0.2 do:completion];
         return;
     }
+    BOOL celebrated = NO;
     if (NRBool(res[@"is_jackpot"])) {
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
         [self.audio playJackpotCelebration];
         [self captureCelebrationGIF];
+        celebrated = YES;
     } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
         [self.audio playFlagFanfare];
         [self captureCelebrationGIF];
+        celebrated = YES;
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return NRNum(v); }];
@@ -2816,6 +2827,7 @@ static NSArray<UIColor *> *NRLineColors(void) {
         if (oneByOne) [self after:i * per do:show]; else show();
     }
     NSTimeInterval total = oneByOne ? MAX(2.0, winners.count * per + 0.3) : 2.6;
+    if (celebrated) total = MAX(total, 5.6);
     [self after:total do:^{
         [self clearHighlights];
         completion();
