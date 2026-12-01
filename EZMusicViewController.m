@@ -666,6 +666,101 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 
 @end
 
+#pragma mark - Options sheet
+
+/// A styled replacement for the stock action sheet, presented the same
+/// way as the text sheets above (page sheet, grabber, Done button, theme
+/// colors) so the player's menus look like the rest of the app: one row
+/// per option with an SF Symbol icon and a hairline between rows. Each
+/// option is a dictionary with "title", "icon" (an SF Symbol name) and
+/// "handler" (a block run after the sheet dismisses).
+@interface EZMusicOptionsSheetViewController : UIViewController
+@property (nonatomic, copy) NSString *heading;
+@property (nonatomic, copy) NSArray<NSDictionary *> *options;
+@end
+
+@implementation EZMusicOptionsSheetViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = self.heading;
+    self.view.backgroundColor = [EZTheme chatBackgroundColor];
+    self.navigationItem.rightBarButtonItem =
+        [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+                                                      target:self
+                                                      action:@selector(doneTapped)];
+
+    UIScrollView *scrollView = [[UIScrollView alloc] init];
+    scrollView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:scrollView];
+    UIStackView *stack = [[UIStackView alloc] init];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [scrollView addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [scrollView.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+        [scrollView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [scrollView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [scrollView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [stack.topAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.topAnchor],
+        [stack.leadingAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.leadingAnchor],
+        [stack.trailingAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.trailingAnchor],
+        [stack.bottomAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.bottomAnchor],
+        [stack.widthAnchor constraintEqualToAnchor:scrollView.frameLayoutGuide.widthAnchor],
+    ]];
+
+    NSInteger index = 0;
+    for (NSDictionary *option in self.options) {
+        if (index > 0) {
+            UIView *hairline = [[UIView alloc] init];
+            hairline.backgroundColor = [EZTheme hairlineColor];
+            [hairline.heightAnchor constraintEqualToConstant:1.0 / UIScreen.mainScreen.scale].active = YES;
+            [stack addArrangedSubview:hairline];
+        }
+        UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
+        row.tag = index;
+        [row addTarget:self action:@selector(optionTapped:) forControlEvents:UIControlEventTouchUpInside];
+        UIImageView *iconView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:option[@"icon"]]];
+        iconView.tintColor = [EZTheme primaryTextColor];
+        iconView.contentMode = UIViewContentModeScaleAspectFit;
+        iconView.translatesAutoresizingMaskIntoConstraints = NO;
+        [row addSubview:iconView];
+        UILabel *titleLabel = [[UILabel alloc] init];
+        titleLabel.text = option[@"title"];
+        titleLabel.font = [UIFont systemFontOfSize:17];
+        titleLabel.textColor = [EZTheme primaryTextColor];
+        titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        [row addSubview:titleLabel];
+        [NSLayoutConstraint activateConstraints:@[
+            [row.heightAnchor constraintEqualToConstant:54],
+            [iconView.leadingAnchor constraintEqualToAnchor:row.leadingAnchor constant:20],
+            [iconView.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
+            [iconView.widthAnchor constraintEqualToConstant:24],
+            [iconView.heightAnchor constraintEqualToConstant:24],
+            [titleLabel.leadingAnchor constraintEqualToAnchor:iconView.trailingAnchor constant:14],
+            [titleLabel.trailingAnchor constraintLessThanOrEqualToAnchor:row.trailingAnchor constant:-20],
+            [titleLabel.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
+        ]];
+        row.accessibilityLabel = option[@"title"];
+        [stack addArrangedSubview:row];
+        index += 1;
+    }
+}
+
+- (void)optionTapped:(UIButton *)sender {
+    NSDictionary *option = self.options[(NSUInteger)sender.tag];
+    void (^handler)(void) = option[@"handler"];
+    [self dismissViewControllerAnimated:YES completion:^{
+        if (handler) handler();
+    }];
+}
+
+- (void)doneTapped {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+@end
+
 #pragma mark - Full-screen player
 
 /// The full-screen player, modelled on the system music player's layout:
@@ -1175,29 +1270,48 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     [self presentViewController:navigation animated:YES completion:nil];
 }
 
+/// Presents the styled options sheet sized to its rows (capped, with
+/// scrolling, when the list is long), matching how the text sheets are
+/// presented from this screen.
+- (void)presentOptionsSheetWithHeading:(NSString *)heading options:(NSArray<NSDictionary *> *)options {
+    if (!options.count) return;
+    EZMusicOptionsSheetViewController *sheet = [[EZMusicOptionsSheetViewController alloc] init];
+    sheet.heading = heading;
+    sheet.options = options;
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:sheet];
+    navigation.modalPresentationStyle = UIModalPresentationPageSheet;
+    if (@available(iOS 15.0, *)) {
+        NSMutableArray<UISheetPresentationControllerDetent *> *detents = [NSMutableArray array];
+        if (@available(iOS 16.0, *)) {
+            CGFloat height = 116 + options.count * 54.0;
+            [detents addObject:[UISheetPresentationControllerDetent customDetentWithIdentifier:@"options"
+                                                                                        resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> context) {
+                return MIN(height, context.maximumDetentValue * 0.85);
+            }]];
+        }
+        [detents addObject:UISheetPresentationControllerDetent.largeDetent];
+        navigation.sheetPresentationController.detents = detents;
+        navigation.sheetPresentationController.prefersGrabberVisible = YES;
+    }
+    [self presentViewController:navigation animated:YES completion:nil];
+}
+
 - (void)queueTapped {
     NSArray<NSDictionary *> *queue = self.queueProvider ? self.queueProvider() : nil;
     if (!queue.count) return;
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:EZMusicText(@"EZMusic.NowPlaying.Queue", @"Up next")
-                                                                   message:nil
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
     __weak typeof(self) weakSelf = self;
+    NSMutableArray<NSDictionary *> *options = [NSMutableArray array];
     for (NSDictionary *entry in queue) {
         NSString *entryID = EZMusicString(entry[@"id"]);
         NSString *title = EZMusicString(entry[@"title"]);
         if (!entryID.length || !title.length) continue;
-        [sheet addAction:[UIAlertAction actionWithTitle:title
-                                                  style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction *action) {
-            if (weakSelf.onPlayEntry) weakSelf.onPlayEntry(entryID);
-        }]];
+        [options addObject:@{
+            @"title": title,
+            @"icon": @"music.note",
+            @"handler": ^{ if (weakSelf.onPlayEntry) weakSelf.onPlayEntry(entryID); },
+        }];
     }
-    [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Cancel", @"Cancel")
-                                              style:UIAlertActionStyleCancel
-                                            handler:nil]];
-    sheet.popoverPresentationController.sourceView = self.view;
-    sheet.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMaxY(self.view.bounds) - 60, 1, 1);
-    [self presentViewController:sheet animated:YES completion:nil];
+    [self presentOptionsSheetWithHeading:EZMusicText(@"EZMusic.NowPlaying.Queue", @"Up next") options:options];
 }
 
 - (void)menuTapped {
@@ -1206,55 +1320,52 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     if (!entryID.length) return;
     NSString *lyrics = [[EZMusicLibraryManager sharedManager] lyricsForEntry:entry];
     NSString *prompt = EZMusicString(entry[@"prompt"]);
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:EZMusicString(entry[@"title"])
-                                                                   message:nil
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
     __weak typeof(self) weakSelf = self;
+    NSMutableArray<NSDictionary *> *options = [NSMutableArray array];
     if (lyrics.length) {
-        [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Menu.Lyrics", @"Lyrics")
-                                                  style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction *action) { [weakSelf lyricsTapped]; }]];
+        [options addObject:@{
+            @"title": EZMusicText(@"EZMusic.Menu.Lyrics", @"Lyrics"),
+            @"icon": @"text.alignleft",
+            @"handler": ^{ [weakSelf lyricsTapped]; },
+        }];
     }
     if (prompt.length) {
-        [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Menu.Prompt", @"Prompt")
-                                                  style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction *action) {
-            EZMusicTextSheetViewController *textSheet = [[EZMusicTextSheetViewController alloc] init];
-            textSheet.heading = EZMusicText(@"EZMusic.Prompt.Title", @"Prompt");
-            textSheet.bodyText = prompt;
-            textSheet.accessibilityName = EZMusicText(@"EZMusic.A11y.Prompt", @"Song prompt");
-            UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:textSheet];
-            navigation.modalPresentationStyle = UIModalPresentationPageSheet;
-            if (@available(iOS 15.0, *)) {
-                navigation.sheetPresentationController.detents = @[
-                    UISheetPresentationControllerDetent.mediumDetent,
-                    UISheetPresentationControllerDetent.largeDetent,
-                ];
-                navigation.sheetPresentationController.prefersGrabberVisible = YES;
-            }
-            [weakSelf presentViewController:navigation animated:YES completion:nil];
-        }]];
+        [options addObject:@{
+            @"title": EZMusicText(@"EZMusic.Menu.Prompt", @"Prompt"),
+            @"icon": @"text.bubble",
+            @"handler": ^{
+                EZMusicTextSheetViewController *textSheet = [[EZMusicTextSheetViewController alloc] init];
+                textSheet.heading = EZMusicText(@"EZMusic.Prompt.Title", @"Prompt");
+                textSheet.bodyText = prompt;
+                textSheet.accessibilityName = EZMusicText(@"EZMusic.A11y.Prompt", @"Song prompt");
+                UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:textSheet];
+                navigation.modalPresentationStyle = UIModalPresentationPageSheet;
+                if (@available(iOS 15.0, *)) {
+                    navigation.sheetPresentationController.detents = @[
+                        UISheetPresentationControllerDetent.mediumDetent,
+                        UISheetPresentationControllerDetent.largeDetent,
+                    ];
+                    navigation.sheetPresentationController.prefersGrabberVisible = YES;
+                }
+                [weakSelf presentViewController:navigation animated:YES completion:nil];
+            },
+        }];
     }
     // Rename and Share act on the local library file, so they are not
     // offered for a streamed community song.
     if (![entry[@"community"] boolValue]) {
-        [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Menu.Rename", @"Rename")
-                                                  style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction *action) {
-            if (weakSelf.onRename) weakSelf.onRename(entryID);
-        }]];
-        [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Share", @"Share")
-                                                  style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction *action) {
-            if (weakSelf.onShare) weakSelf.onShare(entryID);
-        }]];
+        [options addObject:@{
+            @"title": EZMusicText(@"EZMusic.Menu.Rename", @"Rename"),
+            @"icon": @"pencil",
+            @"handler": ^{ if (weakSelf.onRename) weakSelf.onRename(entryID); },
+        }];
+        [options addObject:@{
+            @"title": EZMusicText(@"EZMusic.Action.Share", @"Share"),
+            @"icon": @"square.and.arrow.up",
+            @"handler": ^{ if (weakSelf.onShare) weakSelf.onShare(entryID); },
+        }];
     }
-    [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Cancel", @"Cancel")
-                                              style:UIAlertActionStyleCancel
-                                            handler:nil]];
-    sheet.popoverPresentationController.sourceView = self.view;
-    sheet.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), 80, 1, 1);
-    [self presentViewController:sheet animated:YES completion:nil];
+    [self presentOptionsSheetWithHeading:EZMusicString(entry[@"title"]) options:options];
 }
 
 @end
