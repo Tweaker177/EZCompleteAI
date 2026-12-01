@@ -405,9 +405,9 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     _detailLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     [self.contentView addSubview:_detailLabel];
 
-    _favoriteView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"star.fill"]];
+    _favoriteView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"heart.fill"]];
     _favoriteView.translatesAutoresizingMaskIntoConstraints = NO;
-    _favoriteView.tintColor = [UIColor systemYellowColor];
+    _favoriteView.tintColor = [UIColor systemRedColor];
     _favoriteView.hidden = YES;
     [self.contentView addSubview:_favoriteView];
 
@@ -657,7 +657,7 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 
 /// The full-screen player, modelled on the system music player's layout:
 /// the song's cover at full width over a blurred, navy-tinted take on the
-/// cover itself, the title with its star and menu, a scrub bar with the
+/// cover itself, the title with its heart and menu, a scrub bar with the
 /// elapsed and remaining times, large transport controls, the system
 /// volume slider, and a bottom row with Lyrics, the output route and the
 /// rest of the playlist.
@@ -678,7 +678,7 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 @property (nonatomic, copy, nullable) void (^onRename)(NSString *entryID);
 @property (nonatomic, copy, nullable) void (^onShare)(NSString *entryID);
 /// Re-reads the current song and playback state. The owner calls this
-/// after changing state the screen shows (for example the favorite star).
+/// after changing state the screen shows (for example the favorite heart).
 - (void)refresh;
 @end
 
@@ -1055,12 +1055,12 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     self.detailLabel.text = self.subtitleProvider ? self.subtitleProvider() : nil;
 
     BOOL favorite = [entry[@"is_favorite"] boolValue];
-    [self.favoriteButton setImage:[UIImage systemImageNamed:favorite ? @"star.fill" : @"star"
+    [self.favoriteButton setImage:[UIImage systemImageNamed:favorite ? @"heart.fill" : @"heart"
                                             withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:21]]
                          forState:UIControlStateNormal];
-    self.favoriteButton.tintColor = favorite ? [EZTheme goldColor] : [EZTheme primaryTextColor];
-    self.favoriteButton.accessibilityLabel = favorite ? EZMusicText(@"EZMusic.Action.Unfavorite", @"Unstar")
-                                                      : EZMusicText(@"EZMusic.Action.Favorite", @"Star");
+    self.favoriteButton.tintColor = favorite ? [UIColor systemRedColor] : [EZTheme primaryTextColor];
+    self.favoriteButton.accessibilityLabel = favorite ? EZMusicText(@"EZMusic.Action.Unfavorite", @"Unfavorite")
+                                                      : EZMusicText(@"EZMusic.Action.Favorite", @"Favorite");
 
     BOOL playing = entryID.length && [player isCurrentItemWithIdentifier:entryID] &&
                    player.state == EZMediaPlayerStatePlaying;
@@ -3200,20 +3200,20 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     __weak typeof(self) weakSelf = self;
     UIContextualAction *favoriteAction = [UIContextualAction
         contextualActionWithStyle:UIContextualActionStyleNormal
-                            title:isFavorite ? EZMusicText(@"EZMusic.Action.Unfavorite", @"Unstar")
-                                             : EZMusicText(@"EZMusic.Action.Favorite", @"Star")
+                            title:isFavorite ? EZMusicText(@"EZMusic.Action.Unfavorite", @"Unfavorite")
+                                             : EZMusicText(@"EZMusic.Action.Favorite", @"Favorite")
                           handler:^(UIContextualAction *action, UIView *sourceView, void (^completionHandler)(BOOL)) {
         completionHandler(YES);
         [weakSelf setFavorite:!isFavorite forEntryID:entryID];
     }];
-    favoriteAction.backgroundColor = [UIColor systemYellowColor];
-    favoriteAction.image = [UIImage systemImageNamed:isFavorite ? @"star.slash" : @"star"];
+    favoriteAction.backgroundColor = [UIColor systemRedColor];
+    favoriteAction.image = [UIImage systemImageNamed:isFavorite ? @"heart.slash" : @"heart"];
     return [UISwipeActionsConfiguration configurationWithActions:@[favoriteAction]];
 }
 
 #pragma mark - Favorite, delete, share
 
-// Optimistic: the star changes immediately and is rolled back if the server says no.
+// Optimistic: the heart changes immediately and is rolled back if the server says no.
 - (void)setFavorite:(BOOL)isFavorite forEntryID:(NSString *)entryID {
     NSInteger row = [self rowForEntryID:entryID];
     if (row == NSNotFound) return;
@@ -3232,12 +3232,12 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
             strongSelf.entries[(NSUInteger)currentRow] = original;
             [strongSelf reloadRowForEntryID:entryID];
         }
-        [strongSelf showToast:EZMusicText(@"EZMusic.Toast.FavoriteFailed", @"Couldn't update the star. Try again.")];
+        [strongSelf showToast:EZMusicText(@"EZMusic.Toast.FavoriteFailed", @"Couldn't update the favorite. Try again.")];
     }];
 }
 
 /// Rename prompt for a finished song. The new name is applied optimistically
-/// (like the favorite star) and reverted with a toast if ez-music refuses it.
+/// (like the favorite heart) and reverted with a toast if ez-music refuses it.
 - (void)renameEntryID:(NSString *)entryID {
     NSDictionary *entry = [self entryForID:entryID];
     if (!entry) return;
