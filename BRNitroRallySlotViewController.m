@@ -1,0 +1,1925 @@
+// BRNitroRallySlotViewController.m
+// EZCompleteUI — Nitro Rally
+//
+// Client half of the `ez-nitro-rally-spin` edge function. The server owns the
+// reels, every payout, the nitro meter and all EZ Coins; this screen renders
+// what it is told and stages the drama:
+//   - reels blur while the request is in flight, then land left to right
+//   - each nitro canister that lands rings a bell one pentatonic step higher;
+//     from the second one an engine revs up and the remaining reels slow down
+//   - flag wilds fall in after the reels stop; neighbouring wild reels merge
+//     into one big waving flag that covers all three rows
+//   - after the wins, every nitro canister flies into the track meter and the
+//     car moves toward the finish; a full meter launches the car across the
+//     line and pays out
+// All art and sound are generated in code (BRNitroRallyArt / Audio).
+
+#import "BRNitroRallySlotViewController.h"
+#import "BRSlotChatBar.h"
+#import "BRNitroRallyArt.h"
+#import "BRNitroRallyAudio.h"
+#import "EZAuthManager.h"
+#import "EZEntitlementManager.h"
+#import "EZSupabaseConfig.h"
+#import "EZAppErrorReporter.h"
+#import "EZCoinStoreViewController.h"
+
+#define NRLoc(key, en) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, en, nil)
+
+#define NR_REELS 5
+#define NR_ROWS 3
+#define NR_MAX_LINES 9
+#define NR_MAX_NITRO 5
+
+static NSString *const kNRMutedKey = @"BRNitroRallyMuted";
+static NSString *const kNRLinesKey = @"BRNitroRallyLines";
+static NSString *const kNRBetKey = @"BRNitroRallyBetIndex";
+static NSString *const kNRMeterKey = @"BRNitroRallyMeterNitro";   // display cache only; the server owns the real count
+static const NSInteger kNRLoopPeriod = 8;        // cells in the seamless blur loop
+static const CGFloat kNRLoopSpeed = 22.0;        // cells per second while blurring
+static const CGFloat kNRCarW = 54, kNRCarH = 27;
+
+static NSArray<NSNumber *> *NRBets(void) { return @[@1, @5, @10, @15, @25]; }
+
+static UIColor *NRC(uint32_t hex) {
+    return [UIColor colorWithRed:((hex >> 16) & 0xFF) / 255.0 green:((hex >> 8) & 0xFF) / 255.0 blue:(hex & 0xFF) / 255.0 alpha:1];
+}
+static UIColor *NRGold(void) { return NRC(0xFFC93C); }
+
+static NSString *NRNum(NSInteger n) {
+    static NSNumberFormatter *formatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ formatter = [NSNumberFormatter new]; formatter.numberStyle = NSNumberFormatterDecimalStyle; });
+    return [formatter stringFromNumber:@(n)] ?: [NSString stringWithFormat:@"%ld", (long)n];
+}
+
+/// NSNull-safe JSON readers: a null or mistyped value must fail closed.
+static NSInteger NRInteger(id value) { return [value respondsToSelector:@selector(integerValue)] ? [value integerValue] : 0; }
+static BOOL NRBool(id value) { return [value respondsToSelector:@selector(boolValue)] ? [value boolValue] : NO; }
+static NSString *NRString(id value) { return [value isKindOfClass:NSString.class] && ((NSString *)value).length ? value : nil; }
+
+/// Random symbol for the blur. Nitro only appears when `allowNitro`, and the
+/// flag never does, so a stopped reel never shows a stray scatter or wild
+/// next to the real result.
+static int NRFiller(BOOL allowNitro) {
+    if (allowNitro && arc4random_uniform(18) == 0) return NRSymbolNitro;
+    return (int)arc4random_uniform(NRSymbolFlag);
+}
+
+/// Confetti and burst pieces: 0 a gold coin, 1 a cyan diamond, 2 a red diamond.
+static UIImage *NRParticleImage(int kind) {
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 2;
+    CGSize size = CGSizeMake(18, 18);
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:size format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        if (kind == 0) {
+            UIBezierPath *path = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(1, 1, 16, 16)];
+            [path appendPath:[UIBezierPath bezierPathWithRect:CGRectMake(6.5, 6.5, 5, 5)]];
+            path.usesEvenOddFillRule = YES;
+            [NRGold() setFill]; [path fill];
+            [NRC(0x9A6A08) setStroke]; path.lineWidth = 1; [path stroke];
+        } else {
+            UIBezierPath *path = [UIBezierPath bezierPath];
+            [path moveToPoint:CGPointMake(9, 1)]; [path addLineToPoint:CGPointMake(15, 9)];
+            [path addLineToPoint:CGPointMake(9, 17)]; [path addLineToPoint:CGPointMake(3, 9)]; [path closePath];
+            [(kind == 1 ? NRC(0x4FD8FF) : NRC(0xE8262E)) setFill]; [path fill];
+            [UIColor.whiteColor setStroke]; path.lineWidth = 1.2; [path stroke];
+        }
+    }];
+}
+
+/// Heavy italic system font (UIFont has no italic-with-weight initialiser).
+static UIFont *NRItalic(CGFloat size, UIFontWeight weight) {
+    UIFont *base = [UIFont systemFontOfSize:size weight:weight];
+    UIFontDescriptor *descriptor = [base.fontDescriptor fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitItalic];
+    return descriptor ? [UIFont fontWithDescriptor:descriptor size:size] : base;
+}
+
+/// A tiling black-and-white chequer pattern colour (16 x 16 pt tile).
+static UIColor *NRChequerColor(void) {
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 2;
+    UIImage *tile = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(16, 16) format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        [UIColor.whiteColor setFill]; UIRectFill(CGRectMake(0, 0, 16, 16));
+        [NRC(0x14161C) setFill];
+        UIRectFill(CGRectMake(0, 0, 8, 8)); UIRectFill(CGRectMake(8, 8, 8, 8));
+    }];
+    return [UIColor colorWithPatternImage:tile];
+}
+
+#pragma mark - Gradient view
+
+@interface NRGradientView : UIView
+@property (nonatomic, readonly) CAGradientLayer *gradientLayer;
+@end
+@implementation NRGradientView
++ (Class)layerClass { return [CAGradientLayer class]; }
+- (CAGradientLayer *)gradientLayer { return (CAGradientLayer *)self.layer; }
+@end
+
+#pragma mark - Gradient button
+
+/// A button filled with a vertical gradient, with an optional glossy sheen
+/// across its top half and a small press-down scale while it is held.
+@interface NRControlButton : UIButton
+@property (nonatomic, strong) CAGradientLayer *fillGradient;
+@property (nonatomic, strong) CAGradientLayer *glossGradient;
+@end
+
+@implementation NRControlButton
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        _fillGradient = [CAGradientLayer layer];
+        _fillGradient.startPoint = CGPointMake(.5, 0);
+        _fillGradient.endPoint = CGPointMake(.5, 1);
+        [self.layer insertSublayer:_fillGradient atIndex:0];
+        _glossGradient = [CAGradientLayer layer];
+        _glossGradient.colors = @[(id)[UIColor colorWithWhite:1 alpha:.38].CGColor, (id)[UIColor colorWithWhite:1 alpha:0].CGColor];
+        _glossGradient.startPoint = CGPointMake(.5, 0);
+        _glossGradient.endPoint = CGPointMake(.5, 1);
+        _glossGradient.hidden = YES;
+        [self.layer insertSublayer:_glossGradient atIndex:1];
+    }
+    return self;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    self.fillGradient.frame = self.bounds;
+    self.fillGradient.cornerRadius = self.layer.cornerRadius;
+    self.glossGradient.frame = CGRectMake(0, 0, self.bounds.size.width, self.bounds.size.height * .55);
+    self.glossGradient.cornerRadius = self.layer.cornerRadius;
+}
+
+- (void)setHighlighted:(BOOL)highlighted {
+    [super setHighlighted:highlighted];
+    [UIView animateWithDuration:.14 animations:^{
+        self.transform = highlighted ? CGAffineTransformMakeScale(.965, .965) : CGAffineTransformIdentity;
+    }];
+}
+
+@end
+
+#pragma mark - Pay table sheet
+
+// Display only: the server decides every payout. Keep in step with PAYS in
+// the edge function if the table is ever retuned.
+static const int kNRPays[8][3] = {
+    {9, 26, 83}, {13, 35, 106}, {17, 47, 136}, {22, 64, 181},
+    {35, 105, 287}, {59, 182, 544}, {110, 344, 1097}, {219, 726, 2720}
+};
+
+@interface NRPaytableViewController : UIViewController <UITableViewDataSource, UITableViewDelegate>
+@property (nonatomic, strong) UITableView *table;
+@end
+
+@implementation NRPaytableViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = NRC(0x10131F);
+    UISheetPresentationController *sheet = self.sheetPresentationController;
+    if (sheet) {
+        sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
+        sheet.prefersGrabberVisible = YES;
+    }
+    UILabel *title = [UILabel new];
+    title.translatesAutoresizingMaskIntoConstraints = NO;
+    title.text = NRLoc(@"BRSlot.NR.Pays.Title", @"Nitro Rally Pays");
+    title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightHeavy];
+    title.textColor = NRGold();
+    title.textAlignment = NSTextAlignmentCenter;
+    [self.view addSubview:title];
+
+    self.table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    self.table.translatesAutoresizingMaskIntoConstraints = NO;
+    self.table.backgroundColor = UIColor.clearColor;
+    self.table.separatorColor = [NRGold() colorWithAlphaComponent:.25];
+    self.table.dataSource = self;
+    self.table.delegate = self;
+    self.table.allowsSelection = NO;
+    self.table.rowHeight = 62;
+    UILabel *footer = [UILabel new];
+    footer.numberOfLines = 0;
+    footer.textColor = [UIColor colorWithWhite:1 alpha:.82];
+    footer.font = [UIFont systemFontOfSize:13];
+    footer.text = NRLoc(@"BRSlot.NR.Pays.Rules",
+        @"HOW TO PLAY\n\n• 9 paylines. Matching symbols pay left to right from reel 1: 3, 4 or 5 in a row. Prizes multiply your bet per line.\n• FLAG WILDS substitute for every symbol except nitro. Sometimes whole reels turn into flags and drop in; neighbouring wild reels join into one big flag. A line that starts with 3 or more flags pays as the race car.\n• NITRO canisters pay nothing on their own, but every one that lands (on any spin) flies into the meter above the reels and pushes your car toward the finish line.\n• When the car crosses the line the meter pays 4 to 5 times your total bet, then starts over. It remembers its level between visits.\n• Spins and payouts are decided on the server.");
+    CGSize fit = [footer sizeThatFits:CGSizeMake(UIScreen.mainScreen.bounds.size.width - 40, CGFLOAT_MAX)];
+    UIView *wrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, fit.height + 40)];
+    footer.frame = CGRectMake(20, 12, UIScreen.mainScreen.bounds.size.width - 40, fit.height);
+    [wrap addSubview:footer];
+    self.table.tableFooterView = wrap;
+    [self.view addSubview:self.table];
+
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [title.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:18],
+        [title.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
+        [title.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
+        [self.table.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:10],
+        [self.table.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.table.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.table.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor],
+    ]];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return NRSymbolCount; }
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"pay"];
+    if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"pay"];
+    NRSymbol symbol = (NRSymbol)(NRSymbolCount - 1 - path.row);   // nitro, flag, then car down to cone
+    cell.backgroundColor = UIColor.clearColor;
+    cell.imageView.image = [BRNitroRallyArt imageForSymbol:symbol size:CGSizeMake(46, 46)];
+    cell.textLabel.textColor = NRGold();
+    cell.textLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+    cell.detailTextLabel.textColor = [UIColor colorWithWhite:1 alpha:.85];
+    cell.detailTextLabel.font = [UIFont monospacedDigitSystemFontOfSize:13 weight:UIFontWeightRegular];
+    cell.detailTextLabel.numberOfLines = 2;
+    cell.textLabel.text = [BRNitroRallyArt nameForSymbol:symbol];
+    if (symbol == NRSymbolNitro) {
+        cell.detailTextLabel.text = NRLoc(@"BRSlot.NR.Pays.Nitro", @"Scatter · fills the meter · a full meter pays 4–5× your bet");
+    } else if (symbol == NRSymbolFlag) {
+        cell.detailTextLabel.text = NRLoc(@"BRSlot.NR.Pays.Flag", @"Wild · replaces everything but nitro · 3+ flags from reel 1 pay as the car");
+    } else {
+        cell.detailTextLabel.text = [NSString stringWithFormat:NRLoc(@"BRSlot.NR.Pays.Row", @"3×  %d    4×  %d    5×  %d   (× bet per line)"),
+                                     kNRPays[symbol][0], kNRPays[symbol][1], kNRPays[symbol][2]];
+    }
+    return cell;
+}
+
+@end
+
+#pragma mark - Main screen
+
+@interface BRNitroRallySlotViewController ()
+@property (nonatomic, strong) BRNitroRallyAudio *audio;
+@property (nonatomic, strong) BRSlotChatBar *chatBar;
+@property (nonatomic, strong) NRGradientView *background;
+@property (nonatomic, strong) UIImageView *sceneryView;          // code-drawn circuit backdrop behind the header
+@property (nonatomic, strong) UIImageView *headerCarView;        // a car driving back and forth across the top
+@property (nonatomic, strong) NSLayoutConstraint *headerCarLeading;
+@property (nonatomic, assign) BOOL carDriveActive;
+@property (nonatomic, assign) CGFloat backdropWidth;
+@property (nonatomic, strong) UIScrollView *scroll;
+@property (nonatomic, strong) UILabel *balanceLabel, *winLabel, *bannerLabel, *messageLabel, *totalBetLabel;
+@property (nonatomic, strong) NRGradientView *infoCard;
+@property (nonatomic, strong) UIView *machine;
+@property (nonatomic, strong) UIView *meterView;                 // caption + track
+@property (nonatomic, strong) UIImageView *trackView;            // the road the car drives along
+@property (nonatomic, strong) UIView *meterFill;                 // glowing nitro trail behind the car
+@property (nonatomic, strong) CAGradientLayer *meterGradient;
+@property (nonatomic, strong) UIImageView *meterCar;
+@property (nonatomic, strong) NSMutableArray<UIView *> *reelViews;
+@property (nonatomic, strong) NSMutableArray<UIView *> *strips;
+@property (nonatomic, strong) NSMutableArray<NSMutableArray<UIImageView *> *> *stripCells;
+@property (nonatomic, strong) NSMutableArray<NSMutableArray<UIView *> *> *highlights;
+@property (nonatomic, strong) NSMutableArray<UIView *> *wildMarks;     // win marks drawn above the flag blocks
+@property (nonatomic, strong) NSMutableArray<UIImageView *> *wildBlocks;
+@property (nonatomic, strong) UIButton *linesButton, *betButton, *maxButton, *spinButton;
+@property (nonatomic, strong) CAGradientLayer *spinMidShadow;
+@property (nonatomic, strong) UIView *celebrationOverlay;
+@property (nonatomic, strong) NSDictionary *result;
+@end
+
+@implementation BRNitroRallySlotViewController {
+    int _grid[NR_REELS][NR_ROWS];       // the result being revealed
+    int _board[NR_REELS][NR_ROWS];      // what the reels currently show
+    int _nitroOnReel[NR_REELS];
+    int _nitroTotal;
+    BOOL _wildReel[NR_REELS];           // reels that turn to flags this spin
+    BOOL _wildCovered[NR_REELS];        // reels currently hidden under a flag block
+    NSInteger _lines, _betIndex;
+    NSInteger _meterNitro, _meterSize;  // meter as displayed (server-authoritative)
+    NSInteger _balance;                 // what the label shows
+    BOOL _balanceChecked;               // _balance verified by the server (entry, settle, or bet change)
+    NSInteger _spinWager;
+    BOOL _busy, _leaving, _stripsBuilt, _reelsMoving, _meterBusy;
+    NSUInteger _epoch;
+    CGFloat _cellSize;
+}
+
+#pragma mark Lifecycle
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    _lines = [defaults objectForKey:kNRLinesKey] ? MAX(1, MIN(NR_MAX_LINES, [defaults integerForKey:kNRLinesKey])) : NR_MAX_LINES;
+    _betIndex = [defaults objectForKey:kNRBetKey] ? MAX(0, MIN((NSInteger)NRBets().count - 1, [defaults integerForKey:kNRBetKey])) : 0;
+    _meterSize = 50;
+    _meterNitro = MAX(0, MIN(_meterSize, [defaults integerForKey:kNRMeterKey]));
+    self.reelViews = [NSMutableArray array];
+    self.strips = [NSMutableArray array];
+    self.stripCells = [NSMutableArray array];
+    self.highlights = [NSMutableArray array];
+    self.wildMarks = [NSMutableArray array];
+    self.wildBlocks = [NSMutableArray array];
+    for (int r = 0; r < NR_REELS; r++) for (int row = 0; row < NR_ROWS; row++) _board[r][row] = NRFiller(NO);
+
+    [self buildUI];
+    self.audio = [BRNitroRallyAudio new];
+    self.audio.muted = [defaults boolForKey:kNRMutedKey];
+    [self.audio prepare];
+    [self refreshLabels];
+    [self updateControls];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(appDidBecomeActive) name:UIApplicationDidBecomeActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(reduceMotionChanged) name:UIAccessibilityReduceMotionStatusDidChangeNotification object:nil];
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [self.audio shutdown];
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    self.background.frame = self.view.bounds;
+    self.spinMidShadow.frame = self.spinButton.bounds;
+    self.spinMidShadow.cornerRadius = self.spinButton.layer.cornerRadius;
+    CGFloat width = self.view.bounds.size.width;
+    if (width > 10 && fabs(width - self.backdropWidth) > 1) {
+        self.backdropWidth = width;
+        // The scenery view bleeds 10pt past each edge so its parallax drift never uncovers a gap.
+        self.sceneryView.image = [BRNitroRallyArt circuitBackdropWithSize:CGSizeMake(width + 20, 250)];
+    }
+    [self layoutReelsIfNeeded];
+    [self updateMeterAnimated:NO];
+}
+
+// The header car drives back and forth across the top of the scenery,
+// flipping at each end. Reduce Motion keeps it parked.
+- (void)startCarDrive {
+    if (!self.headerCarView || !self.headerCarLeading) return;
+    if (self.carDriveActive || UIAccessibilityIsReduceMotionEnabled()) return;
+    self.carDriveActive = YES;
+    [self stepCarDriveToRight:YES];
+}
+
+- (void)stepCarDriveToRight:(BOOL)right {
+    if (!self.carDriveActive || !self.headerCarView) return;
+    CGFloat home = 18, far = MAX(home + 40, self.view.bounds.size.width - 18 - 56);
+    __weak typeof(self) weakSelf = self;
+    self.headerCarView.transform = right ? CGAffineTransformIdentity : CGAffineTransformMakeScale(-1, 1);
+    [UIView animateWithDuration:3.4 delay:0.5 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseInOut animations:^{
+        __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+        self.headerCarLeading.constant = right ? far : home;
+        [self.headerCarView.superview layoutIfNeeded];
+    } completion:^(BOOL finished) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!finished || !self || !self.carDriveActive) return;
+        [self stepCarDriveToRight:!right];
+    }];
+}
+
+- (void)stopCarDrive {
+    self.carDriveActive = NO;
+    if (!self.headerCarView) return;
+    [self.headerCarView.layer removeAllAnimations];
+    self.headerCarView.transform = CGAffineTransformIdentity;
+    self.headerCarLeading.constant = 18;
+    [self.headerCarView.superview layoutIfNeeded];
+}
+
+- (void)reduceMotionChanged {
+    if (UIAccessibilityIsReduceMotionEnabled()) [self stopCarDrive];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    _leaving = NO;
+    [self.audio startThemeTurbo:NO];
+    [self refreshState];
+    if (!self.chatBar) { self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:@"nitro-rally"]; self.chatBar.hostViewController = self; [self.chatBar attachToView:self.view]; }
+    [self.chatBar start];
+    [self startCarDrive];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    if (self.isMovingFromParentViewController || self.isBeingDismissed) {
+        _leaving = YES;
+        _epoch++;
+        [self stopCarDrive];
+        [self.audio shutdown];
+        [self.chatBar stop];
+        [self.machine.layer removeAllAnimations];
+        if (self.celebrationOverlay) [self.celebrationOverlay removeFromSuperview];
+    }
+}
+
+- (void)didReceiveMemoryWarning {
+    [super didReceiveMemoryWarning];
+    [BRNitroRallyArt purgeCache];
+}
+
+- (void)appDidBecomeActive {
+    if (self.view.window && !_leaving) [self.audio resume];
+}
+
+- (void)backTapped {
+    if (self.navigationController) [self.navigationController popViewControllerAnimated:YES];
+    else [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+/// Runs `block` after `delay` unless the screen has been left in the meantime.
+- (void)after:(NSTimeInterval)delay do:(dispatch_block_t)block {
+    NSUInteger epoch = _epoch;
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(MAX(0, delay) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || strongSelf->_epoch != epoch || strongSelf->_leaving) return;
+        block();
+    });
+}
+
+- (void)haptic:(UIImpactFeedbackStyle)style {
+    UIImpactFeedbackGenerator *generator = [[UIImpactFeedbackGenerator alloc] initWithStyle:style];
+    [generator impactOccurred];
+}
+
+#pragma mark UI construction
+
+- (UIButton *)navButton:(NSString *)title action:(SEL)action {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:title forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBlack];
+    button.tintColor = NRGold();
+    button.backgroundColor = [NRC(0xFFFFFF) colorWithAlphaComponent:.10];
+    button.layer.cornerRadius = 9;
+    button.layer.borderWidth = 1;
+    button.layer.borderColor = [NRGold() colorWithAlphaComponent:.55].CGColor;
+    button.contentEdgeInsets = UIEdgeInsetsMake(7, 10, 7, 10);
+    [button sizeToFit];
+    button.clipsToBounds = YES;
+    UIVisualEffectView *frost = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark]];
+    frost.frame = button.bounds;
+    frost.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    frost.userInteractionEnabled = NO;
+    [button insertSubview:frost atIndex:0];
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    return button;
+}
+
+- (UIButton *)controlButton:(NSString *)title color:(UIColor *)color action:(SEL)action {
+    NRControlButton *button = [NRControlButton buttonWithType:UIButtonTypeSystem];
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    button.titleLabel.numberOfLines = 2;
+    button.titleLabel.textAlignment = NSTextAlignmentCenter;
+    button.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightHeavy];
+    [button setTitle:title forState:UIControlStateNormal];
+    [button setTitleColor:NRGold() forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor colorWithWhite:1 alpha:.4] forState:UIControlStateDisabled];
+    CGFloat hue = 0, saturation = 0, brightness = 0, alpha = 1;
+    [color getHue:&hue saturation:&saturation brightness:&brightness alpha:&alpha];
+    UIColor *top = [UIColor colorWithHue:hue saturation:MAX(0, saturation - .08) brightness:MIN(1, brightness + .22) alpha:1];
+    UIColor *bottom = [UIColor colorWithHue:hue saturation:saturation brightness:MAX(0, brightness - .12) alpha:1];
+    button.fillGradient.colors = @[(id)top.CGColor, (id)color.CGColor, (id)bottom.CGColor];
+    button.backgroundColor = UIColor.clearColor;
+    button.layer.cornerRadius = 14;
+    button.layer.borderWidth = 1.5;
+    button.layer.borderColor = [NRGold() colorWithAlphaComponent:.8].CGColor;
+    button.layer.shadowColor = UIColor.blackColor.CGColor;
+    button.layer.shadowOpacity = .35;
+    button.layer.shadowRadius = 6;
+    button.layer.shadowOffset = CGSizeMake(0, 3);
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    return button;
+}
+
+- (UIView *)statBlockCaption:(NSString *)caption value:(UILabel *)value alignment:(NSTextAlignment)alignment icon:(UIImage *)icon {
+    UILabel *cap = [UILabel new];
+    cap.text = caption;
+    cap.font = [UIFont systemFontOfSize:10 weight:UIFontWeightHeavy];
+    cap.textColor = [NRGold() colorWithAlphaComponent:.8];
+    cap.textAlignment = alignment;
+    UIImageView *iconView = [[UIImageView alloc] initWithImage:icon];
+    iconView.contentMode = UIViewContentModeScaleAspectFit;
+    iconView.tintColor = NRGold();
+    iconView.translatesAutoresizingMaskIntoConstraints = NO;
+    [iconView.widthAnchor constraintEqualToConstant:15].active = YES;
+    [iconView.heightAnchor constraintEqualToConstant:15].active = YES;
+    UIStackView *capRow = [[UIStackView alloc] initWithArrangedSubviews:@[iconView, cap]];
+    capRow.axis = UILayoutConstraintAxisHorizontal;
+    capRow.spacing = 4;
+    capRow.alignment = UIStackViewAlignmentCenter;
+    value.font = [UIFont monospacedDigitSystemFontOfSize:19 weight:UIFontWeightHeavy];
+    value.textColor = UIColor.whiteColor;
+    value.textAlignment = alignment;
+    value.adjustsFontSizeToFitWidth = YES;
+    value.minimumScaleFactor = .6;
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[capRow, value]];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 1;
+    stack.alignment = alignment == NSTextAlignmentRight ? UIStackViewAlignmentTrailing : UIStackViewAlignmentLeading;
+    return stack;
+}
+
+- (void)buildUI {
+    self.view.backgroundColor = NRC(0x07080F);
+    self.background = [[NRGradientView alloc] initWithFrame:self.view.bounds];
+    self.background.userInteractionEnabled = NO;
+    self.background.gradientLayer.colors = @[(id)NRC(0x262A4A).CGColor, (id)NRC(0x07080F).CGColor];
+    [self.view insertSubview:self.background atIndex:0];
+
+    self.navigationItem.hidesBackButton = YES;
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:NRLoc(@"BRSlot.Picker.Back", @"‹  BRAINROT") action:@selector(backTapped)]];
+    UIButton *pays = [self navButton:NRLoc(@"BRSlot.NR.Pays", @"PAYS") action:@selector(showPays)];
+    self.navigationItem.rightBarButtonItems = @[[[UIBarButtonItem alloc] initWithCustomView:pays]];
+
+    self.scroll = [UIScrollView new];
+    // Reserve room for the chat bar pinned over the bottom of this screen.
+    self.scroll.contentInset = UIEdgeInsetsMake(0, 0, 50, 0); self.scroll.scrollIndicatorInsets = self.scroll.contentInset;
+    self.scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    self.scroll.alwaysBounceVertical = NO;
+    [self.view addSubview:self.scroll];
+    UIView *content = [UIView new];
+    content.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.scroll addSubview:content];
+
+    self.sceneryView = [UIImageView new];
+    self.sceneryView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.sceneryView.contentMode = UIViewContentModeScaleToFill;
+    self.sceneryView.userInteractionEnabled = NO;
+    UIInterpolatingMotionEffect *driftX = [[UIInterpolatingMotionEffect alloc] initWithKeyPath:@"center.x" type:UIInterpolatingMotionEffectTypeTiltAlongHorizontalAxis];
+    driftX.minimumRelativeValue = @(-6); driftX.maximumRelativeValue = @(6);
+    UIInterpolatingMotionEffect *driftY = [[UIInterpolatingMotionEffect alloc] initWithKeyPath:@"center.y" type:UIInterpolatingMotionEffectTypeTiltAlongVerticalAxis];
+    driftY.minimumRelativeValue = @(-4); driftY.maximumRelativeValue = @(4);
+    [self.sceneryView addMotionEffect:driftX];
+    [self.sceneryView addMotionEffect:driftY];
+
+    // A hard offset copy of the title behind the real one, so the lettering reads as extruded 3D type.
+    UILabel *titleExtrusion = [UILabel new];
+    titleExtrusion.translatesAutoresizingMaskIntoConstraints = NO;
+    titleExtrusion.textAlignment = NSTextAlignmentCenter;
+    titleExtrusion.numberOfLines = 1;
+    titleExtrusion.attributedText = [[NSAttributedString alloc] initWithString:@"NITRO RALLY" attributes:@{
+        NSFontAttributeName: NRItalic(38, UIFontWeightBlack),
+        NSForegroundColorAttributeName: NRC(0x5A0A10), NSStrokeColorAttributeName: NRC(0x5A0A10), NSStrokeWidthAttributeName: @-4}];
+    titleExtrusion.adjustsFontSizeToFitWidth = YES; titleExtrusion.minimumScaleFactor = .6;
+    titleExtrusion.userInteractionEnabled = NO;
+
+    UILabel *title = [UILabel new];
+    title.translatesAutoresizingMaskIntoConstraints = NO;
+    title.textAlignment = NSTextAlignmentCenter;
+    title.numberOfLines = 1;
+    title.attributedText = [[NSAttributedString alloc] initWithString:@"NITRO RALLY" attributes:@{
+        NSFontAttributeName: NRItalic(38, UIFontWeightBlack),
+        NSForegroundColorAttributeName: NRC(0xFFFFFF), NSStrokeColorAttributeName: NRC(0xE8262E), NSStrokeWidthAttributeName: @-3}];
+    title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .6;
+    title.layer.shadowColor = NRC(0xFF6A3C).CGColor;
+    title.layer.shadowOpacity = .75; title.layer.shadowRadius = 10; title.layer.shadowOffset = CGSizeZero;
+    UIImageView *headerCar = [[UIImageView alloc] initWithImage:[BRNitroRallyArt meterCarWithSize:CGSizeMake(56, 28)]];
+    self.headerCarView = headerCar;
+    headerCar.translatesAutoresizingMaskIntoConstraints = NO;
+    headerCar.contentMode = UIViewContentModeScaleAspectFit;
+    headerCar.userInteractionEnabled = NO;
+    headerCar.isAccessibilityElement = NO;
+    UILabel *subtitle = [UILabel new];
+    subtitle.translatesAutoresizingMaskIntoConstraints = NO;
+    subtitle.textAlignment = NSTextAlignmentCenter;
+    subtitle.attributedText = [[NSAttributedString alloc] initWithString:@"9 LINES · FLAG WILDS · NITRO METER" attributes:@{
+        NSFontAttributeName: [UIFont systemFontOfSize:12 weight:UIFontWeightHeavy],
+        NSForegroundColorAttributeName: [UIColor colorWithRed:1 green:.96 blue:.86 alpha:.95], NSKernAttributeName: @1}];
+    subtitle.adjustsFontSizeToFitWidth = YES;
+    subtitle.minimumScaleFactor = .7;
+
+    self.balanceLabel = [UILabel new];
+    self.winLabel = [UILabel new];
+    UIView *balanceBlock = [self statBlockCaption:NRLoc(@"BRSlot.NR.Balance", @"BALANCE") value:self.balanceLabel alignment:NSTextAlignmentLeft icon:NRParticleImage(0)];
+    UIView *winBlock = [self statBlockCaption:NRLoc(@"BRSlot.NR.Win", @"WIN") value:self.winLabel alignment:NSTextAlignmentRight icon:[UIImage systemImageNamed:@"flag.checkered"]];
+    UIStackView *info = [[UIStackView alloc] initWithArrangedSubviews:@[balanceBlock, winBlock]];
+    info.translatesAutoresizingMaskIntoConstraints = NO;
+    info.distribution = UIStackViewDistributionFillEqually;
+    self.infoCard = [[NRGradientView alloc] init];
+    self.infoCard.translatesAutoresizingMaskIntoConstraints = NO;
+    self.infoCard.gradientLayer.colors = @[(id)NRC(0x2A2F52).CGColor, (id)NRC(0x12142A).CGColor];
+    self.infoCard.gradientLayer.startPoint = CGPointMake(.5, 0);
+    self.infoCard.gradientLayer.endPoint = CGPointMake(.5, 1);
+    self.infoCard.layer.cornerRadius = 16;
+    self.infoCard.layer.borderWidth = 1.5;
+    self.infoCard.layer.borderColor = [NRGold() colorWithAlphaComponent:.55].CGColor;
+    self.infoCard.layer.shadowColor = NRC(0xE8262E).CGColor;
+    self.infoCard.layer.shadowOpacity = .35;
+    self.infoCard.layer.shadowRadius = 12;
+    self.infoCard.layer.shadowOffset = CGSizeMake(0, 4);
+    [self.infoCard addSubview:info];
+
+    // The nitro meter: a caption over a short stretch of road. The car sits on the road and
+    // creeps toward the chequered finish as canisters arrive.
+    self.meterView = [UIView new];
+    self.meterView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.bannerLabel = [UILabel new];
+    self.bannerLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.bannerLabel.adjustsFontSizeToFitWidth = YES; self.bannerLabel.minimumScaleFactor = .75;
+    self.bannerLabel.textAlignment = NSTextAlignmentCenter;
+    self.bannerLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightHeavy];
+    self.bannerLabel.textColor = NRGold();
+    self.bannerLabel.shadowColor = [UIColor colorWithWhite:0 alpha:.75];
+    self.bannerLabel.shadowOffset = CGSizeMake(0, 1);
+    self.trackView = [UIImageView new];
+    self.trackView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.trackView.contentMode = UIViewContentModeScaleToFill;
+    self.trackView.clipsToBounds = YES;
+    self.trackView.layer.cornerRadius = 10;
+    self.trackView.layer.borderWidth = 1.5;
+    self.trackView.layer.borderColor = [NRGold() colorWithAlphaComponent:.65].CGColor;
+    self.meterFill = [UIView new];
+    self.meterFill.clipsToBounds = YES;
+    self.meterFill.layer.cornerRadius = 9;
+    self.meterGradient = [CAGradientLayer layer];
+    self.meterGradient.colors = @[(id)[NRC(0x1E7AE0) colorWithAlphaComponent:.0].CGColor, (id)[NRC(0x4FD8FF) colorWithAlphaComponent:.75].CGColor, (id)[NRC(0xFFFFFF) colorWithAlphaComponent:.95].CGColor];
+    self.meterGradient.startPoint = CGPointMake(0, .5); self.meterGradient.endPoint = CGPointMake(1, .5);
+    [self.meterFill.layer addSublayer:self.meterGradient];
+    [self.trackView addSubview:self.meterFill];
+    self.meterCar = [[UIImageView alloc] initWithImage:[BRNitroRallyArt meterCarWithSize:CGSizeMake(kNRCarW, kNRCarH)]];
+    self.meterCar.contentMode = UIViewContentModeScaleAspectFit;
+    self.meterCar.frame = CGRectMake(6, 6, kNRCarW, kNRCarH);
+    [self.trackView addSubview:self.meterCar];
+    [self.meterView addSubview:self.bannerLabel];
+    [self.meterView addSubview:self.trackView];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.bannerLabel.topAnchor constraintEqualToAnchor:self.meterView.topAnchor],
+        [self.bannerLabel.leadingAnchor constraintEqualToAnchor:self.meterView.leadingAnchor],
+        [self.bannerLabel.trailingAnchor constraintEqualToAnchor:self.meterView.trailingAnchor],
+        [self.bannerLabel.heightAnchor constraintEqualToConstant:18],
+        [self.trackView.topAnchor constraintEqualToAnchor:self.bannerLabel.bottomAnchor constant:3],
+        [self.trackView.leadingAnchor constraintEqualToAnchor:self.meterView.leadingAnchor],
+        [self.trackView.trailingAnchor constraintEqualToAnchor:self.meterView.trailingAnchor],
+        [self.trackView.heightAnchor constraintEqualToConstant:40],
+        [self.trackView.bottomAnchor constraintEqualToAnchor:self.meterView.bottomAnchor],
+    ]];
+
+    // Cabinet
+    self.machine = [UIView new];
+    self.machine.translatesAutoresizingMaskIntoConstraints = NO;
+    self.machine.backgroundColor = NRC(0x1A1D36);
+    self.machine.layer.cornerRadius = 22;
+    self.machine.layer.borderWidth = 4;
+    self.machine.layer.borderColor = NRC(0xE8262E).CGColor;
+    self.machine.layer.shadowColor = NRC(0xFF6A3C).CGColor;
+    self.machine.layer.shadowRadius = 18;
+    self.machine.layer.shadowOffset = CGSizeZero;
+    self.machine.layer.shadowOpacity = 0;
+    UIStackView *reelStack = [UIStackView new];
+    reelStack.translatesAutoresizingMaskIntoConstraints = NO;
+    reelStack.axis = UILayoutConstraintAxisHorizontal;
+    reelStack.distribution = UIStackViewDistributionFillEqually;
+    reelStack.spacing = 4;
+    [self.machine addSubview:reelStack];
+    for (int r = 0; r < NR_REELS; r++) {
+        UIView *reel = [UIView new];
+        reel.clipsToBounds = YES;
+        reel.layer.cornerRadius = 8;
+        reel.layer.borderWidth = 1.5;
+        reel.layer.borderColor = [NRGold() colorWithAlphaComponent:.85].CGColor;
+        NRGradientView *paper = [[NRGradientView alloc] initWithFrame:CGRectZero];
+        paper.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        paper.gradientLayer.colors = @[(id)NRC(0xF6F7FB).CGColor, (id)NRC(0xD3D7E6).CGColor];
+        [reel addSubview:paper];
+        UIView *strip = [UIView new];
+        [reel addSubview:strip];
+        NSMutableArray<UIView *> *marks = [NSMutableArray array];
+        for (int row = 0; row < NR_ROWS; row++) {
+            UIView *mark = [UIView new];
+            mark.hidden = YES;
+            mark.userInteractionEnabled = NO;
+            mark.layer.borderWidth = 3;
+            mark.layer.cornerRadius = 8;
+            [reel addSubview:mark];
+            [marks addObject:mark];
+        }
+        NRGradientView *shade = [[NRGradientView alloc] initWithFrame:CGRectZero];
+        shade.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        shade.userInteractionEnabled = NO;
+        shade.gradientLayer.colors = @[(id)[NRC(0x3A4A8A) colorWithAlphaComponent:.14].CGColor, (id)[UIColor clearColor].CGColor,
+                                       (id)[UIColor clearColor].CGColor, (id)[NRC(0x3A4A8A) colorWithAlphaComponent:.10].CGColor];
+        shade.gradientLayer.locations = @[@0, @.22, @.78, @1];
+        [reel addSubview:shade];
+        [reelStack addArrangedSubview:reel];
+        [reel.heightAnchor constraintEqualToAnchor:reel.widthAnchor multiplier:3.0].active = YES;
+        [self.reelViews addObject:reel];
+        [self.strips addObject:strip];
+        [self.stripCells addObject:[NSMutableArray array]];
+        [self.highlights addObject:marks];
+    }
+
+    self.messageLabel = [UILabel new];
+    self.messageLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.messageLabel.numberOfLines = 2;
+    self.messageLabel.textAlignment = NSTextAlignmentCenter;
+    self.messageLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    self.messageLabel.textColor = [UIColor colorWithWhite:.85 alpha:1];
+    self.totalBetLabel = [UILabel new];
+    self.totalBetLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.totalBetLabel.textAlignment = NSTextAlignmentCenter;
+    self.totalBetLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightHeavy];
+    self.totalBetLabel.textColor = [NRGold() colorWithAlphaComponent:.85];
+
+    UIView *messagePanel = [UIView new];
+    messagePanel.translatesAutoresizingMaskIntoConstraints = NO;
+    messagePanel.layer.cornerRadius = 14;
+    messagePanel.layer.borderWidth = 1;
+    messagePanel.layer.borderColor = [NRGold() colorWithAlphaComponent:.6].CGColor;
+    messagePanel.backgroundColor = [NRC(0x242850) colorWithAlphaComponent:.85];
+    messagePanel.clipsToBounds = YES;
+    UIVisualEffectView *panelFrost = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark]];
+    panelFrost.translatesAutoresizingMaskIntoConstraints = NO;
+    panelFrost.contentView.backgroundColor = [NRC(0x12142A) colorWithAlphaComponent:.35];
+    [messagePanel addSubview:panelFrost];
+    for (NSInteger side = 0; side < 2; side++) {
+        UIView *chequer = [UIView new];
+        chequer.translatesAutoresizingMaskIntoConstraints = NO;
+        chequer.backgroundColor = NRChequerColor();
+        chequer.layer.cornerRadius = 3;
+        chequer.clipsToBounds = YES;
+        chequer.userInteractionEnabled = NO;
+        chequer.alpha = .9;
+        [messagePanel addSubview:chequer];
+        [NSLayoutConstraint activateConstraints:@[
+            [chequer.widthAnchor constraintEqualToConstant:14],
+            [chequer.heightAnchor constraintEqualToConstant:14],
+            [chequer.centerYAnchor constraintEqualToAnchor:messagePanel.centerYAnchor],
+            side == 0 ? [chequer.leadingAnchor constraintEqualToAnchor:messagePanel.leadingAnchor constant:8] : [chequer.trailingAnchor constraintEqualToAnchor:messagePanel.trailingAnchor constant:-8]
+        ]];
+    }
+    [messagePanel addSubview:self.messageLabel];
+    [messagePanel addSubview:self.totalBetLabel];
+    [NSLayoutConstraint activateConstraints:@[
+        [panelFrost.leadingAnchor constraintEqualToAnchor:messagePanel.leadingAnchor],
+        [panelFrost.trailingAnchor constraintEqualToAnchor:messagePanel.trailingAnchor],
+        [panelFrost.topAnchor constraintEqualToAnchor:messagePanel.topAnchor],
+        [panelFrost.bottomAnchor constraintEqualToAnchor:messagePanel.bottomAnchor],
+        [self.messageLabel.topAnchor constraintEqualToAnchor:messagePanel.topAnchor constant:8],
+        [self.messageLabel.leadingAnchor constraintEqualToAnchor:messagePanel.leadingAnchor constant:26],
+        [self.messageLabel.trailingAnchor constraintEqualToAnchor:messagePanel.trailingAnchor constant:-26],
+        [self.totalBetLabel.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:2],
+        [self.totalBetLabel.leadingAnchor constraintEqualToAnchor:messagePanel.leadingAnchor constant:14],
+        [self.totalBetLabel.trailingAnchor constraintEqualToAnchor:messagePanel.trailingAnchor constant:-14],
+        [self.totalBetLabel.bottomAnchor constraintEqualToAnchor:messagePanel.bottomAnchor constant:-8],
+    ]];
+
+    UIColor *steel = NRC(0x34385E);
+    self.linesButton = [self controlButton:@"" color:steel action:@selector(cycleLines)];
+    self.betButton = [self controlButton:@"" color:steel action:@selector(cycleBet)];
+    self.maxButton = [self controlButton:@"" color:NRC(0xDF9900) action:@selector(maxBet)];
+    NSArray<NSString *> *controlIcons = @[@"list.bullet", @"circle.grid.2x2.fill", @"bolt.fill"];
+    NSArray<UIButton *> *betButtons = @[self.linesButton, self.betButton, self.maxButton];
+    for (NSUInteger i = 0; i < betButtons.count; i++) {
+        UIButton *button = betButtons[i];
+        UIImage *icon = [[UIImage systemImageNamed:controlIcons[i]] imageWithConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightBold]];
+        [button setImage:icon forState:UIControlStateNormal];
+        button.tintColor = UIColor.whiteColor;
+        [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+        button.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightHeavy];
+        button.titleLabel.adjustsFontSizeToFitWidth = YES;
+        button.titleLabel.minimumScaleFactor = .7;
+        button.contentEdgeInsets = UIEdgeInsetsMake(2, 5, 2, 5);
+        button.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 4);
+    }
+    [self.maxButton setTitleColor:NRC(0x342000) forState:UIControlStateNormal];
+    self.maxButton.tintColor = NRC(0x342000);
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.linesButton, self.betButton, self.maxButton]];
+    controls.translatesAutoresizingMaskIntoConstraints = NO;
+    controls.axis = UILayoutConstraintAxisHorizontal;
+    controls.distribution = UIStackViewDistributionFillEqually;
+    controls.spacing = 10;
+    self.spinButton = [self controlButton:NRLoc(@"BRSlot.NR.Spin", @"SPIN") color:NRC(0xC4161C) action:@selector(spinTapped)];
+    [self.spinButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    self.spinButton.layer.borderColor = NRC(0xFFE08A).CGColor;
+    self.spinButton.titleLabel.font = NRItalic(22, UIFontWeightBlack);
+    self.spinButton.layer.borderWidth = 2.5;
+    ((NRControlButton *)self.spinButton).glossGradient.hidden = NO;
+    self.spinButton.layer.shadowColor = NRC(0xFF4A3C).CGColor;
+    self.spinButton.layer.shadowOpacity = .55;
+    self.spinButton.layer.shadowRadius = 16;
+    self.spinButton.layer.shadowOffset = CGSizeMake(0, 4);
+    self.spinMidShadow = [CAGradientLayer layer];
+    self.spinMidShadow.colors = @[(id)UIColor.clearColor.CGColor, (id)[UIColor colorWithWhite:0 alpha:.22].CGColor, (id)UIColor.clearColor.CGColor];
+    self.spinMidShadow.locations = @[@0.2, @0.5, @0.8];
+    self.spinMidShadow.startPoint = CGPointMake(.5, 0);
+    self.spinMidShadow.endPoint = CGPointMake(.5, 1);
+    [self.spinButton.layer addSublayer:self.spinMidShadow];
+    for (NSInteger side = 0; side < 2; side++) {
+        UIView *chequer = [UIView new];
+        chequer.translatesAutoresizingMaskIntoConstraints = NO;
+        chequer.backgroundColor = NRChequerColor();
+        chequer.layer.cornerRadius = 3;
+        chequer.clipsToBounds = YES;
+        chequer.userInteractionEnabled = NO;
+        [self.spinButton addSubview:chequer];
+        [NSLayoutConstraint activateConstraints:@[
+            [chequer.widthAnchor constraintEqualToConstant:16],
+            [chequer.heightAnchor constraintEqualToConstant:16],
+            [chequer.centerYAnchor constraintEqualToAnchor:self.spinButton.titleLabel.centerYAnchor],
+            side == 0 ? [chequer.trailingAnchor constraintEqualToAnchor:self.spinButton.titleLabel.leadingAnchor constant:-10] : [chequer.leadingAnchor constraintEqualToAnchor:self.spinButton.titleLabel.trailingAnchor constant:10]
+        ]];
+    }
+
+    // A chequered kerb along the top and bottom of the cabinet.
+    UIView *kerbTop = [UIView new], *kerbBottom = [UIView new];
+    for (UIView *kerb in @[kerbTop, kerbBottom]) {
+        kerb.translatesAutoresizingMaskIntoConstraints = NO;
+        kerb.backgroundColor = NRChequerColor();
+        kerb.layer.cornerRadius = 3;
+        kerb.clipsToBounds = YES;
+        kerb.userInteractionEnabled = NO;
+    }
+
+    [content addSubview:self.sceneryView]; [content addSubview:titleExtrusion]; [content addSubview:title]; [content addSubview:subtitle]; [content addSubview:headerCar];
+    self.headerCarLeading = [headerCar.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18];
+    [content addSubview:self.infoCard]; [content addSubview:self.meterView];
+    [content addSubview:self.machine]; [content addSubview:kerbTop]; [content addSubview:kerbBottom];
+    [content addSubview:messagePanel];
+    [content addSubview:controls]; [content addSubview:self.spinButton];
+
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    NSLayoutConstraint *machineWidthFull = [self.machine.widthAnchor constraintEqualToAnchor:content.widthAnchor constant:-28];
+    machineWidthFull.priority = 999;
+    [NSLayoutConstraint activateConstraints:@[
+        [self.scroll.topAnchor constraintEqualToAnchor:safe.topAnchor],
+        [self.scroll.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor],
+        [self.scroll.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.scroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [content.topAnchor constraintEqualToAnchor:self.scroll.contentLayoutGuide.topAnchor],
+        [content.bottomAnchor constraintEqualToAnchor:self.scroll.contentLayoutGuide.bottomAnchor],
+        [content.leadingAnchor constraintEqualToAnchor:self.scroll.contentLayoutGuide.leadingAnchor],
+        [content.trailingAnchor constraintEqualToAnchor:self.scroll.contentLayoutGuide.trailingAnchor],
+        [content.widthAnchor constraintEqualToAnchor:self.scroll.frameLayoutGuide.widthAnchor],
+
+        [self.sceneryView.topAnchor constraintEqualToAnchor:content.topAnchor],
+        [self.sceneryView.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:-10],
+        [self.sceneryView.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:10],
+        [self.sceneryView.heightAnchor constraintEqualToConstant:250],
+        self.headerCarLeading,
+        [headerCar.topAnchor constraintEqualToAnchor:content.topAnchor constant:6],
+        [headerCar.widthAnchor constraintEqualToConstant:56],
+        [headerCar.heightAnchor constraintEqualToConstant:28],
+        [titleExtrusion.topAnchor constraintEqualToAnchor:title.topAnchor constant:3],
+        [titleExtrusion.leadingAnchor constraintEqualToAnchor:title.leadingAnchor],
+        [titleExtrusion.trailingAnchor constraintEqualToAnchor:title.trailingAnchor],
+        [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:36],
+        [title.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18],
+        [title.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-18],
+        [subtitle.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:0],
+        [subtitle.leadingAnchor constraintEqualToAnchor:title.leadingAnchor],
+        [subtitle.trailingAnchor constraintEqualToAnchor:title.trailingAnchor],
+        [self.infoCard.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:10],
+        [self.infoCard.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
+        [self.infoCard.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
+        [info.topAnchor constraintEqualToAnchor:self.infoCard.topAnchor constant:10],
+        [info.bottomAnchor constraintEqualToAnchor:self.infoCard.bottomAnchor constant:-10],
+        [info.leadingAnchor constraintEqualToAnchor:self.infoCard.leadingAnchor constant:14],
+        [info.trailingAnchor constraintEqualToAnchor:self.infoCard.trailingAnchor constant:-14],
+        [self.meterView.topAnchor constraintEqualToAnchor:self.infoCard.bottomAnchor constant:10],
+        [self.meterView.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
+        [self.meterView.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
+        [self.meterView.heightAnchor constraintEqualToConstant:61],
+        [self.machine.topAnchor constraintEqualToAnchor:self.meterView.bottomAnchor constant:14],
+        [self.machine.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
+        [self.machine.widthAnchor constraintLessThanOrEqualToConstant:432],
+        machineWidthFull,
+        [reelStack.topAnchor constraintEqualToAnchor:self.machine.topAnchor constant:12],
+        [reelStack.bottomAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:-12],
+        [reelStack.leadingAnchor constraintEqualToAnchor:self.machine.leadingAnchor constant:12],
+        [reelStack.trailingAnchor constraintEqualToAnchor:self.machine.trailingAnchor constant:-12],
+        [kerbTop.leadingAnchor constraintEqualToAnchor:self.machine.leadingAnchor constant:18],
+        [kerbTop.trailingAnchor constraintEqualToAnchor:self.machine.trailingAnchor constant:-18],
+        [kerbTop.bottomAnchor constraintEqualToAnchor:self.machine.topAnchor constant:3],
+        [kerbTop.heightAnchor constraintEqualToConstant:8],
+        [kerbBottom.leadingAnchor constraintEqualToAnchor:self.machine.leadingAnchor constant:18],
+        [kerbBottom.trailingAnchor constraintEqualToAnchor:self.machine.trailingAnchor constant:-18],
+        [kerbBottom.topAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:-3],
+        [kerbBottom.heightAnchor constraintEqualToConstant:8],
+        [messagePanel.topAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:14],
+        [messagePanel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
+        [messagePanel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
+        [self.messageLabel.heightAnchor constraintGreaterThanOrEqualToConstant:36],
+        [controls.topAnchor constraintEqualToAnchor:messagePanel.bottomAnchor constant:8],
+        [controls.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
+        [controls.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
+        [controls.heightAnchor constraintEqualToConstant:52],
+        [self.spinButton.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:10],
+        [self.spinButton.widthAnchor constraintEqualToConstant:280],
+        [self.spinButton.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
+        [self.spinButton.heightAnchor constraintEqualToConstant:56],
+        [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-18],
+    ]];
+    [self refreshBanner];
+}
+
+#pragma mark Reel layout
+
+- (void)layoutReelsIfNeeded {
+    if (self.reelViews.count != NR_REELS) return;
+    CGFloat width = self.reelViews[0].bounds.size.width;
+    if (width < 10 || _reelsMoving) return;
+    if (_stripsBuilt && fabs(width - _cellSize) < 0.5) return;
+    _cellSize = width;
+    _stripsBuilt = YES;
+    for (NSInteger r = 0; r < NR_REELS; r++) {
+        [self configureStripForReel:r final:_board[r] old:_board[r] fillers:0];
+        for (NSInteger row = 0; row < NR_ROWS; row++) {
+            self.highlights[r][row].frame = CGRectInset(CGRectMake(0, row * width, width, width), 2, 2);
+        }
+    }
+    [self relayoutWildBlocks];
+}
+
+/// Strip layout, top to bottom: [buffer][final 3][K fillers][old 3]. At rest the
+/// strip sits one cell up, showing the final three. A spin starts with the old
+/// three showing and slides down to the final three.
+- (void)configureStripForReel:(NSInteger)reel final:(const int *)fin old:(const int *)old fillers:(NSInteger)K {
+    UIView *strip = self.strips[reel];
+    NSMutableArray<UIImageView *> *cells = self.stripCells[reel];
+    CGFloat s = _cellSize, inset = s * 0.05;
+    CGSize imageSize = CGSizeMake(s - 2 * inset, s - 2 * inset);
+    NSInteger total = 4 + K + 3;
+    while ((NSInteger)cells.count < total) {
+        UIImageView *view = [UIImageView new];
+        view.contentMode = UIViewContentModeScaleAspectFit;
+        [strip addSubview:view];
+        [cells addObject:view];
+    }
+    for (NSInteger i = 0; i < (NSInteger)cells.count; i++) {
+        UIImageView *cell = cells[i];
+        if (i >= total) { cell.hidden = YES; continue; }
+        cell.hidden = NO;
+        cell.transform = CGAffineTransformIdentity;
+        cell.frame = CGRectMake(inset, i * s + inset, imageSize.width, imageSize.height);
+        int symbol;
+        if (i == 0) symbol = NRFiller(NO);
+        else if (i <= 3) symbol = fin[i - 1];
+        else if (i < 4 + K) symbol = NRFiller(YES);
+        else symbol = old[i - (4 + K)];
+        cell.image = [BRNitroRallyArt imageForSymbol:(NRSymbol)symbol size:imageSize];
+    }
+    strip.frame = CGRectMake(0, -s, s, total * s);
+}
+
+/// Seamless blur: a repeating pattern slid by exactly one period, forever, until
+/// the result arrives.
+- (void)startReelLoops {
+    _reelsMoving = YES;
+    CGFloat s = _cellSize, inset = s * 0.05;
+    CGSize imageSize = CGSizeMake(s - 2 * inset, s - 2 * inset);
+    NSInteger P = kNRLoopPeriod, total = P + 3;
+    for (NSInteger r = 0; r < NR_REELS; r++) {
+        UIView *strip = self.strips[r];
+        NSMutableArray<UIImageView *> *cells = self.stripCells[r];
+        int pattern[kNRLoopPeriod];
+        for (NSInteger i = 0; i < P; i++) pattern[i] = NRFiller(NO);
+        while ((NSInteger)cells.count < total) {
+            UIImageView *view = [UIImageView new];
+            view.contentMode = UIViewContentModeScaleAspectFit;
+            [strip addSubview:view];
+            [cells addObject:view];
+        }
+        for (NSInteger i = 0; i < (NSInteger)cells.count; i++) {
+            UIImageView *cell = cells[i];
+            if (i >= total) { cell.hidden = YES; continue; }
+            cell.hidden = NO;
+            cell.transform = CGAffineTransformIdentity;
+            cell.frame = CGRectMake(inset, i * s + inset, imageSize.width, imageSize.height);
+            cell.image = [BRNitroRallyArt imageForSymbol:(NRSymbol)pattern[i % P] size:imageSize];
+        }
+        strip.frame = CGRectMake(0, -(CGFloat)P * s, s, total * s);
+        CABasicAnimation *loop = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"];
+        loop.fromValue = @0;
+        loop.toValue = @((CGFloat)P * s);
+        loop.duration = P / kNRLoopSpeed;
+        loop.repeatCount = HUGE_VALF;
+        loop.timeOffset = r * 0.06;
+        loop.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+        [strip.layer addAnimation:loop forKey:@"nrLoop"];
+    }
+}
+
+- (void)stopReelLoops {
+    for (UIView *strip in self.strips) [strip.layer removeAnimationForKey:@"nrLoop"];
+}
+
+#pragma mark State and labels
+
+- (NSArray<NSNumber *> *)activeBets { return NRBets(); }
+- (NSInteger)betPerLine { return [self activeBets][_betIndex].integerValue; }
+
+- (void)refreshLabels {
+    self.balanceLabel.text = [NSString stringWithFormat:NRLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)_balance];
+    NSInteger lines = _lines, bet = [self betPerLine];
+    [self.linesButton setTitle:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.Lines", @"LINES\n%ld"), (long)lines] forState:UIControlStateNormal];
+    [self.betButton setTitle:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.Bet", @"BET / LINE\n%ld"), (long)bet] forState:UIControlStateNormal];
+    [self.maxButton setTitle:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.MaxBet", @"MAX BET\n%ld + SPIN"), (long)(NR_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
+    self.totalBetLabel.text = [NSString stringWithFormat:NRLoc(@"BRSlot.NR.TotalBet", @"TOTAL BET  %ld COINS"), (long)(lines * bet)];
+}
+
+- (void)refreshBanner {
+    self.bannerLabel.text = [NSString stringWithFormat:NRLoc(@"BRSlot.NR.Hint", @"NITRO  %ld / %ld  ·  FULL TANK PAYS 4–5× YOUR BET"), (long)_meterNitro, (long)_meterSize];
+    self.bannerLabel.textColor = NRGold();
+}
+
+/// A springy pop on the win figure and a flash of the card's glow whenever a win lands.
+- (void)pulseWin {
+    self.winLabel.transform = CGAffineTransformMakeScale(1.25, 1.25);
+    [UIView animateWithDuration:.45 delay:0 usingSpringWithDamping:.4 initialSpringVelocity:.6 options:0 animations:^{
+        self.winLabel.transform = CGAffineTransformIdentity;
+    } completion:nil];
+    CABasicAnimation *glow = [CABasicAnimation animationWithKeyPath:@"shadowOpacity"];
+    glow.fromValue = @.35; glow.toValue = @.95;
+    glow.duration = .22; glow.autoreverses = YES; glow.repeatCount = 1;
+    [self.infoCard.layer addAnimation:glow forKey:@"nrWinGlow"];
+}
+
+- (void)setMessage:(NSString *)text highlight:(BOOL)highlight {
+    self.messageLabel.text = text;
+    self.messageLabel.textColor = highlight ? NRC(0xFFD86B) : [UIColor colorWithWhite:.85 alpha:1];
+}
+
+- (void)updateControls {
+    BOOL idle = !_busy;
+    for (UIButton *button in @[self.linesButton, self.betButton, self.maxButton, self.spinButton]) {
+        button.enabled = idle;
+        button.alpha = idle ? 1 : 0.5;
+    }
+}
+
+- (void)cycleLines {
+    if (_busy) return;
+    _lines = _lines % NR_MAX_LINES + 1;
+    [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:kNRLinesKey];
+    [self refreshLabels];
+    [self checkBalanceSilently];
+}
+
+- (void)cycleBet {
+    if (_busy) return;
+    _betIndex = (_betIndex + 1) % (NSInteger)[self activeBets].count;
+    [NSUserDefaults.standardUserDefaults setInteger:_betIndex forKey:kNRBetKey];
+    [self refreshLabels];
+    [self checkBalanceSilently];
+}
+
+- (void)maxBet {
+    if (_busy) return;
+    _lines = NR_MAX_LINES;
+    _betIndex = (NSInteger)[self activeBets].count - 1;
+    [self refreshLabels];
+    [self checkBalanceSilently];
+    [self spinTapped];
+}
+
+// Silent balance verification: refreshes the cached balance the spin path
+// trusts. Runs on screen entry and whenever the bet changes; never blocks a
+// spin and never puts a "checking" message on screen.
+- (void)checkBalanceSilently {
+    [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
+        if (self->_busy || self->_leaving) return;
+        self->_balance = balance;
+        self->_balanceChecked = YES;
+        [self refreshLabels];
+    }];
+}
+
+- (void)showPays {
+    NRPaytableViewController *pays = [NRPaytableViewController new];
+    pays.modalPresentationStyle = UIModalPresentationPageSheet;
+    [self presentViewController:pays animated:YES completion:nil];
+}
+
+- (void)showCoinStore {
+    if (self.presentedViewController) return;
+    EZCoinStoreViewController *store = [EZCoinStoreViewController new];
+    store.showLowCoinsWarning = YES;
+    store.triggeringFeatureName = NRLoc(@"BRSlot.NR.StoreFeature", @"Nitro Rally");
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:store];
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
+#pragma mark Server
+
+- (void)request:(NSDictionary *)payload completion:(void (^)(NSDictionary *result, NSString *error, NSInteger status))completion {
+    [[EZAuthManager shared] getValidAccessToken:^(NSString *token, NSError *authError) {
+        if (!token) {
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, NRLoc(@"BRSlot.NR.SignIn", @"Please sign in to play Nitro Rally."), 401); });
+            return;
+        }
+        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[EZSupabaseURL stringByAppendingString:@"/functions/v1/ez-nitro-rally-spin"]]];
+        request.HTTPMethod = @"POST";
+        request.timeoutInterval = 25;
+        [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+        [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+        [request setValue:[NSString stringWithFormat:@"Bearer %@", token] forHTTPHeaderField:@"Authorization"];
+        request.HTTPBody = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
+        [[[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *networkError) {
+            NSDictionary *result = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+            if (![result isKindOfClass:NSDictionary.class]) result = nil;
+            NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+            NSString *error = nil;
+            if (networkError) error = networkError.localizedDescription;
+            else if (status < 200 || status >= 300) error = NRString(result[@"reason"]) ?: NRString(result[@"error"]) ?: NRLoc(@"BRSlot.NR.RequestFailed", @"The request failed. Your balance is unchanged.");
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(result, error, status); });
+        }] resume];
+    }];
+}
+
+/// Syncs the balance and the nitro meter (the meter lives on the server).
+- (void)refreshState {
+    [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
+        if (self->_busy) return;
+        self->_balance = balance;
+        self->_balanceChecked = YES;
+        [self refreshLabels];
+    }];
+    [self request:@{@"action": @"status"} completion:^(NSDictionary *result, NSString *error, NSInteger status) {
+        if (self->_leaving || self->_busy || !result || error) return;
+        if (result[@"meter_nitro"]) {
+            if (NRInteger(result[@"meter_size"]) > 0) self->_meterSize = NRInteger(result[@"meter_size"]);
+            self->_meterNitro = MAX(0, MIN(self->_meterSize, NRInteger(result[@"meter_nitro"])));
+            [self updateMeterAnimated:YES];
+        }
+    }];
+}
+
+#pragma mark Spinning
+
+- (void)spinTapped {
+    if (_busy) return;
+    NSInteger wager = _lines * [self betPerLine];
+    if (_balanceChecked) {
+        // Balance was verified on entry, after the last settled spin, or on
+        // the last bet change — trust the cache and fire immediately.
+        if (_balance < wager) {
+            [self setMessage:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+            [self showCoinStore];
+            return;
+        }
+        [self beginSpin];
+        return;
+    }
+    _busy = YES;
+    [self updateControls];
+    [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
+        if (self->_leaving) return;
+        self->_balance = balance;
+        self->_balanceChecked = YES;
+        [self refreshLabels];
+        if (balance < wager) {
+            self->_busy = NO;
+            [self updateControls];
+            [self setMessage:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+            [self showCoinStore];
+            return;
+        }
+        [self beginSpin];
+    }];
+}
+
+- (void)beginSpin {
+    _busy = YES;
+    [self updateControls];
+    [self clearHighlights];
+    [self removeWildBlocksAnimated:YES];
+    NSInteger lines = _lines;
+    NSInteger bet = [self betPerLine];
+    _spinWager = lines * bet;
+    _balance -= _spinWager;
+    self.winLabel.text = @"0";
+    [self refreshLabels];
+    [self setMessage:NRLoc(@"BRSlot.Spinning", @"Spinning…") highlight:NO];
+    [self startReelLoops];
+    [self.audio playSpinStart];
+    [self haptic:UIImpactFeedbackStyleMedium];
+
+    NSUInteger epoch = _epoch;
+    [self request:@{@"lines": @(lines), @"bet_per_line": @(bet)} completion:^(NSDictionary *result, NSString *error, NSInteger status) {
+        if (self->_epoch != epoch || self->_leaving) return;
+        if (error || ![self parseResult:result]) {
+            [self failSpin:error ?: NRLoc(@"BRSlot.NR.BadResponse", @"Unexpected response. Your balance is unchanged.") status:status];
+            return;
+        }
+        [self revealResult:result];
+    }];
+}
+
+- (void)failSpin:(NSString *)message status:(NSInteger)status {
+    [EZAppErrorReporter reportSource:@"nitro_rally" code:@"spin_failed" message:message];
+    _balanceChecked = NO;
+    [self stopReelLoops];
+    _reelsMoving = NO;
+    [self.audio stopRev];
+    _stripsBuilt = NO;
+    [self layoutReelsIfNeeded];                 // puts the previous board back
+    _busy = NO;
+    [self updateControls];
+    [self setMessage:message highlight:NO];
+    self.messageLabel.textColor = UIColor.systemOrangeColor;
+    [self refreshState];                        // the server may have settled; re-sync
+    if (status == 402) [self showCoinStore];
+}
+
+- (BOOL)parseResult:(NSDictionary *)result {
+    NSArray *reels = result[@"reels"];
+    if (![reels isKindOfClass:NSArray.class] || reels.count != NR_REELS) return NO;
+    int grid[NR_REELS][NR_ROWS], perReel[NR_REELS] = {0}, nitros = 0;
+    for (NSInteger c = 0; c < NR_REELS; c++) {
+        NSArray *column = reels[c];
+        if (![column isKindOfClass:NSArray.class] || column.count != NR_ROWS) return NO;
+        for (NSInteger row = 0; row < NR_ROWS; row++) {
+            if (![column[row] isKindOfClass:NSString.class]) return NO;
+            NSInteger index = [BRNitroRallyArt symbolForServerName:column[row]];
+            if (index < 0) return NO;
+            grid[c][row] = (int)index;
+            if (index == NRSymbolNitro) { perReel[c]++; nitros++; }
+        }
+    }
+    // A reel is a flag reel only if the server says so AND all three cells really are flags.
+    BOOL wild[NR_REELS] = {NO};
+    NSArray *wildList = [result[@"wild_reels"] isKindOfClass:NSArray.class] ? result[@"wild_reels"] : @[];
+    for (id entry in wildList) {
+        NSInteger r = NRInteger(entry);
+        if (r < 0 || r >= NR_REELS) continue;
+        BOOL all = YES;
+        for (int row = 0; row < NR_ROWS; row++) if (grid[r][row] != NRSymbolFlag) all = NO;
+        wild[r] = all;
+    }
+    memcpy(_grid, grid, sizeof(grid));
+    memcpy(_nitroOnReel, perReel, sizeof(perReel));
+    memcpy(_wildReel, wild, sizeof(wild));
+    _nitroTotal = nitros;
+    return YES;
+}
+
+/// Lands the reels left to right. Once two nitro canisters are showing, every
+/// remaining reel takes longer so the engine has time to build. Flag reels land
+/// on throwaway symbols; the flags fall in over them once the reels are down.
+- (void)revealResult:(NSDictionary *)result {
+    self.result = result;
+    [self stopReelLoops];
+    CGFloat s = _cellSize;
+    double stopAt[NR_REELS];
+    double t = 0.7;
+    int before = 0;
+    for (int r = 0; r < NR_REELS; r++) {
+        if (r > 0) {
+            t += 0.30;
+            if (before >= 2 && before < NR_MAX_NITRO) t += 0.65;
+        }
+        stopAt[r] = t;
+        before += _nitroOnReel[r];
+    }
+    NSUInteger epoch = _epoch;
+    for (NSInteger r = 0; r < NR_REELS; r++) {
+        NSInteger K = MAX(6, lround(stopAt[r] * 11.0));
+        int shown[NR_ROWS];
+        for (int row = 0; row < NR_ROWS; row++) shown[row] = _wildReel[r] ? NRFiller(NO) : _grid[r][row];
+        [self configureStripForReel:r final:shown old:_board[r] fillers:K];
+        UIView *strip = self.strips[r];
+        CGRect start = CGRectMake(0, -(CGFloat)(4 + K) * s, s, strip.frame.size.height);
+        CGRect end = CGRectMake(0, -s, s, start.size.height);
+        CGRect over = CGRectOffset(end, 0, s * 0.12);
+        strip.frame = start;
+        [UIView animateWithDuration:stopAt[r] delay:r * 0.035 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{
+            strip.frame = over;
+        } completion:^(BOOL finished) {
+            [UIView animateWithDuration:0.12 delay:0 options:UIViewAnimationOptionCurveEaseInOut animations:^{ strip.frame = end; } completion:nil];
+            if (self->_epoch != epoch || self->_leaving) return;
+            [self reelDidStop:r];
+        }];
+    }
+}
+
+- (void)reelDidStop:(NSInteger)reel {
+    for (int row = 0; row < NR_ROWS; row++) _board[reel][row] = _grid[reel][row];
+    int before = 0;
+    for (int r = 0; r < reel; r++) before += _nitroOnReel[r];
+    int here = _nitroOnReel[reel];
+    int total = before + here;
+    [self.audio playReelStop:reel];
+    [self haptic:here ? UIImpactFeedbackStyleHeavy : UIImpactFeedbackStyleLight];
+
+    // Same zing for every canister, one pentatonic step higher each time.
+    int k = 0;
+    for (int row = 0; row < NR_ROWS; row++) {
+        if (_grid[reel][row] != NRSymbolNitro) continue;
+        NSInteger noteIndex = before + k;
+        NSInteger rowCopy = row;
+        [self after:0.05 + k * 0.17 do:^{
+            [self.audio playNitroNoteAtIndex:noteIndex];
+            [self pulseNitroAtReel:reel row:rowCopy];
+        }];
+        k++;
+    }
+    // The engine starts with the second canister and revs harder with each one after.
+    if (total >= 2 && total < NR_MAX_NITRO && reel < NR_REELS - 1) {
+        NSInteger level = MIN(3, total - 1);
+        [self after:(here ? 0.3 + here * 0.1 : 0) do:^{ [self.audio startRevLevel:level]; }];
+    }
+    if (total == NR_MAX_NITRO && here > 0) [self.audio stopRev];
+    if (reel == NR_REELS - 1) {
+        [self after:(here ? 0.45 + here * 0.17 : 0.3) do:^{ [self finishSpin]; }];
+    }
+}
+
+- (void)finishSpin {
+    [self.audio stopRev];
+    _reelsMoving = NO;
+    NSInteger balance = NRInteger(self.result[@"balance"]);
+    [EZEntitlementManager.shared applyKnownBalance:balance];
+    [self dropWildsThen:^{
+        [self presentWinsThen:^{ [self feedMeterThen:^{ [self afterSpin]; }]; }];
+    }];
+}
+
+- (void)afterSpin {
+    _busy = NO;
+    [self updateControls];
+    if (_balance <= 0) [self after:0.5 do:^{ [self showCoinStore]; }];
+}
+
+#pragma mark Flag wilds
+
+/// Contiguous runs of wild reels, as {first, count} pairs.
+- (NSArray<NSArray<NSNumber *> *> *)wildGroups {
+    NSMutableArray *groups = [NSMutableArray array];
+    int r = 0;
+    while (r < NR_REELS) {
+        if (!_wildReel[r]) { r++; continue; }
+        int start = r;
+        while (r < NR_REELS && _wildReel[r]) r++;
+        [groups addObject:@[@(start), @(r - start)]];
+    }
+    return groups;
+}
+
+- (CGRect)blockFrameForGroupStart:(NSInteger)start count:(NSInteger)count {
+    CGRect first = [self.reelViews[start] convertRect:self.reelViews[start].bounds toView:self.machine];
+    CGRect last = [self.reelViews[start + count - 1] convertRect:self.reelViews[start + count - 1].bounds toView:self.machine];
+    return CGRectUnion(first, last);
+}
+
+/// After the reels stop, each run of wild reels falls in as ONE flag: a run of
+/// two reels is one flag stretched across two reels and all three rows.
+- (void)dropWildsThen:(dispatch_block_t)completion {
+    NSArray<NSArray<NSNumber *> *> *groups = [self wildGroups];
+    if (groups.count == 0) { completion(); return; }
+    NSUInteger epoch = _epoch;
+    BOOL jackpot = NRBool(self.result[@"is_jackpot"]);
+    [self setMessage:NRLoc(@"BRSlot.NR.WildsIncoming", @"🏁 FLAGS ARE FALLING!") highlight:YES];
+    NSTimeInterval at = 0.15;
+    for (NSUInteger g = 0; g < groups.count; g++) {
+        NSInteger start = groups[g][0].integerValue, count = groups[g][1].integerValue;
+        BOOL last = (g == groups.count - 1);
+        [self after:at do:^{
+            CGRect target = [self blockFrameForGroupStart:start count:count];
+            UIImageView *block = [[UIImageView alloc] initWithImage:[BRNitroRallyArt flagBlockWithReels:count size:target.size]];
+            block.contentMode = UIViewContentModeScaleToFill;
+            block.userInteractionEnabled = NO;
+            block.layer.shadowColor = NRC(0xFFFFFF).CGColor;
+            block.layer.shadowOpacity = .5; block.layer.shadowRadius = 8; block.layer.shadowOffset = CGSizeZero;
+            block.frame = CGRectOffset(target, 0, -(target.size.height + 40));
+            block.alpha = 0;
+            block.tag = (start << 8) | count;                 // remembered so a relayout can re-place it
+            [self.machine addSubview:block];
+            [self.wildBlocks addObject:block];
+            for (NSInteger r = start; r < start + count; r++) self->_wildCovered[r] = YES;
+            [self.audio playWildDrop];
+            [self haptic:UIImpactFeedbackStyleHeavy];
+            [UIView animateWithDuration:0.18 animations:^{ block.alpha = 1; }];
+            [UIView animateWithDuration:0.62 delay:0 usingSpringWithDamping:0.58 initialSpringVelocity:0.4 options:UIViewAnimationOptionAllowUserInteraction animations:^{
+                block.frame = target;
+            } completion:nil];
+            [self after:0.38 do:^{                          // the landing: ring + cabinet knock
+                [self haptic:UIImpactFeedbackStyleHeavy];
+                UIView *ring = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
+                ring.center = CGPointMake(CGRectGetMidX(target), CGRectGetMaxY(target) - 10);
+                ring.layer.cornerRadius = 20; ring.layer.borderWidth = 3;
+                ring.layer.borderColor = NRGold().CGColor;
+                ring.userInteractionEnabled = NO;
+                [self.machine addSubview:ring];
+                [UIView animateWithDuration:0.55 animations:^{ ring.transform = CGAffineTransformMakeScale(MAX(4, target.size.width / 24.0), 1.6); ring.alpha = 0; } completion:^(BOOL f) { [ring removeFromSuperview]; }];
+                CAKeyframeAnimation *knock = [CAKeyframeAnimation animationWithKeyPath:@"transform.translation.y"];
+                knock.values = @[@0, @6, @-3, @2, @0]; knock.duration = 0.3;
+                [self.machine.layer addAnimation:knock forKey:@"nrKnock"];
+            }];
+        }];
+        at += 0.55;
+        if (last) {
+            [self after:at + 0.35 do:^{
+                if (self->_epoch != epoch) return;
+                [self.audio playFlagFanfare];
+                if (jackpot) {
+                    CABasicAnimation *shake = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
+                    shake.fromValue = @-5; shake.toValue = @5; shake.duration = 0.05; shake.autoreverses = YES; shake.repeatCount = 40;
+                    [self.machine.layer addAnimation:shake forKey:@"nrShake"];
+                }
+            }];
+            [self after:at + 0.95 do:completion];
+        }
+    }
+}
+
+- (void)relayoutWildBlocks {
+    for (UIImageView *block in self.wildBlocks) {
+        NSInteger start = block.tag >> 8, count = block.tag & 0xFF;
+        if (start < 0 || count < 1 || start + count > NR_REELS) continue;
+        block.frame = [self blockFrameForGroupStart:start count:count];
+    }
+}
+
+- (void)removeWildBlocksAnimated:(BOOL)animated {
+    for (int r = 0; r < NR_REELS; r++) _wildCovered[r] = NO;
+    NSArray<UIImageView *> *blocks = [self.wildBlocks copy];
+    [self.wildBlocks removeAllObjects];
+    for (UIImageView *block in blocks) {
+        if (animated) {
+            [UIView animateWithDuration:0.18 animations:^{ block.alpha = 0; block.transform = CGAffineTransformMakeScale(1.04, 1.04); } completion:^(BOOL f) { [block removeFromSuperview]; }];
+        } else {
+            [block removeFromSuperview];
+        }
+    }
+}
+
+#pragma mark Nitro meter
+
+- (CGFloat)carMinX { return 6; }
+- (CGFloat)carMaxX {
+    CGFloat w = self.trackView.bounds.size.width;
+    return MAX([self carMinX], w * 0.945 - kNRCarW * 0.9);       // nose reaches the chequered strip
+}
+- (CGFloat)carXForNitro:(NSInteger)n {
+    if (_meterSize <= 0) return [self carMinX];
+    CGFloat p = MAX(0, MIN(1.0, (CGFloat)n / _meterSize));
+    return [self carMinX] + ([self carMaxX] - [self carMinX]) * p;
+}
+
+- (void)updateMeterAnimated:(BOOL)animated {
+    CGFloat w = self.trackView.bounds.size.width, h = self.trackView.bounds.size.height;
+    if (w < 1) return;
+    if (!self.trackView.image || fabs(self.trackView.image.size.width - w) > 1) {
+        self.trackView.image = [BRNitroRallyArt trackWithSize:CGSizeMake(w, h)];
+    }
+    if (_meterBusy) return;                       // the finish-line sequence owns the car
+    [NSUserDefaults.standardUserDefaults setInteger:_meterNitro forKey:kNRMeterKey];
+    CGFloat x = [self carXForNitro:_meterNitro];
+    CGRect carFrame = CGRectMake(x, (h - kNRCarH) / 2, kNRCarW, kNRCarH);
+    CGRect fillFrame = CGRectMake(0, (h - 18) / 2, x + kNRCarW * 0.5, 18);
+    self.meterGradient.frame = CGRectMake(0, 0, fillFrame.size.width, 18);
+    [self refreshBanner];
+    void (^apply)(void) = ^{
+        self.meterCar.frame = carFrame;
+        self.meterFill.frame = fillFrame;
+    };
+    if (animated) {
+        [UIView animateWithDuration:0.45 delay:0 usingSpringWithDamping:0.7 initialSpringVelocity:0.5 options:UIViewAnimationOptionBeginFromCurrentState animations:apply completion:nil];
+    } else {
+        apply();
+    }
+    BOOL near = _meterSize > 0 && (CGFloat)_meterNitro / _meterSize >= 0.85;
+    if (near && ![self.trackView.layer animationForKey:@"nrNear"]) {
+        CABasicAnimation *pulse = [CABasicAnimation animationWithKeyPath:@"borderColor"];
+        pulse.fromValue = (id)[NRGold() colorWithAlphaComponent:.65].CGColor;
+        pulse.toValue = (id)UIColor.whiteColor.CGColor;
+        pulse.duration = 0.5; pulse.autoreverses = YES; pulse.repeatCount = HUGE_VALF;
+        [self.trackView.layer addAnimation:pulse forKey:@"nrNear"];
+    } else if (!near) {
+        [self.trackView.layer removeAnimationForKey:@"nrNear"];
+    }
+}
+
+/// A small flourish on the car each time a canister arrives.
+- (void)bumpMeter {
+    [UIView animateWithDuration:0.09 animations:^{ self.meterCar.transform = CGAffineTransformMakeScale(1.2, 1.2); }
+                     completion:^(BOOL f) { [UIView animateWithDuration:0.18 delay:0 usingSpringWithDamping:0.5 initialSpringVelocity:0 options:0 animations:^{ self.meterCar.transform = CGAffineTransformIdentity; } completion:nil]; }];
+}
+
+/// After the wins: every nitro canister on the board flies off its reel into
+/// the meter with a whoosh and the car creeps forward. If that fills the
+/// meter, the car crosses the line and the meter pays out.
+- (void)feedMeterThen:(dispatch_block_t)completion {
+    NSDictionary *res = self.result;
+    if (NRInteger(res[@"meter_size"]) > 0) _meterSize = NRInteger(res[@"meter_size"]);
+    BOOL hasMeter = res[@"meter_nitro"] != nil;
+    BOOL filled = NRBool(res[@"meter_filled"]);
+    NSInteger payout = NRInteger(res[@"meter_payout"]);
+    NSInteger after = MAX(0, MIN(_meterSize, NRInteger(res[@"meter_nitro"])));
+    NSInteger finalBalance = NRInteger(res[@"balance"]);
+    if (!hasMeter || _nitroTotal <= 0) {
+        if (hasMeter) { _meterNitro = after; [self updateMeterAnimated:YES]; }
+        completion();
+        return;
+    }
+    NSMutableArray<NSValue *> *starts = [NSMutableArray array];
+    CGFloat s = _cellSize;
+    for (int r = 0; r < NR_REELS; r++) for (int row = 0; row < NR_ROWS; row++) {
+        if (_grid[r][row] != NRSymbolNitro) continue;
+        CGRect cell = [self.reelViews[r] convertRect:CGRectMake(0, row * s, s, s) toView:self.view];
+        [starts addObject:[NSValue valueWithCGRect:CGRectInset(cell, s * 0.05, s * 0.05)]];
+    }
+    NSInteger count = starts.count;
+    NSInteger before = _meterNitro;
+    __block NSInteger arrived = 0;
+    NSUInteger epoch = _epoch;
+    for (NSInteger k = 0; k < count; k++) {
+        CGRect start = starts[k].CGRectValue;
+        NSTimeInterval delay = k * 0.15;
+        [self after:delay do:^{
+            if (self->_leaving || self->_epoch != epoch) return;
+            UIImageView *can = [[UIImageView alloc] initWithImage:[BRNitroRallyArt imageForSymbol:NRSymbolNitro size:start.size]];
+            can.frame = start;
+            can.layer.shadowColor = NRC(0x4FD8FF).CGColor;
+            can.layer.shadowOpacity = 1; can.layer.shadowRadius = 12; can.layer.shadowOffset = CGSizeZero;
+            [self.view addSubview:can];
+            [self.audio playNitroWhooshAtIndex:k];
+
+            NSInteger expected = MIN(self->_meterSize, before + k + 1);
+            CGPoint target = [self.trackView convertPoint:CGPointMake([self carXForNitro:expected] + kNRCarW * 0.5, self.trackView.bounds.size.height / 2) toView:self.view];
+            CGPoint from = can.center;
+            CGPoint control = CGPointMake((from.x + target.x) / 2 + (k % 2 ? 60 : -60), MIN(from.y, target.y) - 70);
+            UIBezierPath *path = [UIBezierPath bezierPath];
+            [path moveToPoint:from];
+            [path addQuadCurveToPoint:target controlPoint:control];
+
+            for (int t = 1; t <= 6; t++) {             // exhaust trail
+                [self after:0.07 * t do:^{
+                    CGPoint here = can.layer.presentationLayer ? can.layer.presentationLayer.position : can.center;
+                    UIView *spark = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 8, 8)];
+                    spark.center = here;
+                    spark.layer.cornerRadius = 4;
+                    spark.backgroundColor = (t % 2) ? NRC(0x7FE0FF) : NRC(0xFFD86B);
+                    spark.layer.shadowColor = spark.backgroundColor.CGColor; spark.layer.shadowOpacity = 1; spark.layer.shadowRadius = 5; spark.layer.shadowOffset = CGSizeZero;
+                    [self.view insertSubview:spark belowSubview:can];
+                    [UIView animateWithDuration:0.35 animations:^{ spark.alpha = 0; spark.transform = CGAffineTransformMakeScale(0.2, 0.2); } completion:^(BOOL f) { [spark removeFromSuperview]; }];
+                }];
+            }
+            CAKeyframeAnimation *fly = [CAKeyframeAnimation animationWithKeyPath:@"position"];
+            fly.path = path.CGPath;
+            fly.duration = 0.5;
+            fly.timingFunction = [CAMediaTimingFunction functionWithControlPoints:0.55 :0.0 :0.8 :0.6];
+            fly.fillMode = kCAFillModeForwards; fly.removedOnCompletion = NO;
+            CABasicAnimation *shrink = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+            shrink.fromValue = @1.0; shrink.toValue = @0.3; shrink.duration = 0.5;
+            shrink.fillMode = kCAFillModeForwards; shrink.removedOnCompletion = NO;
+            CABasicAnimation *spin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+            spin.fromValue = @0; spin.toValue = @(M_PI * (k % 2 ? 2 : -2)); spin.duration = 0.5;
+            spin.fillMode = kCAFillModeForwards; spin.removedOnCompletion = NO;
+            [CATransaction begin];
+            [CATransaction setCompletionBlock:^{
+                [can removeFromSuperview];
+                if (self->_leaving || self->_epoch != epoch) return;
+                self->_meterNitro = expected;
+                [self updateMeterAnimated:YES];
+                [self bumpMeter];
+                [self haptic:UIImpactFeedbackStyleLight];
+                arrived++;
+                if (arrived == count) {
+                    [self after:0.25 do:^{
+                        if (self->_leaving || self->_epoch != epoch) return;
+                        if (filled) {
+                            self->_meterNitro = self->_meterSize;
+                            [self updateMeterAnimated:YES];
+                            [self launchCarWithPayout:payout newBalance:finalBalance remainder:after completion:completion];
+                        } else {
+                            self->_meterNitro = after;
+                            [self updateMeterAnimated:YES];
+                            completion();
+                        }
+                    }];
+                }
+            }];
+            [can.layer addAnimation:fly forKey:@"fly"];
+            [can.layer addAnimation:shrink forKey:@"shrink"];
+            [can.layer addAnimation:spin forKey:@"spin"];
+            [CATransaction commit];
+        }];
+    }
+}
+
+/// Meter full: the car revs and shakes, then launches across the finish line in
+/// a burst of coins and sparks, the prize counts up and the car starts over.
+- (void)launchCarWithPayout:(NSInteger)payout newBalance:(NSInteger)newBalance remainder:(NSInteger)remainder completion:(dispatch_block_t)completion {
+    UIView *host = self.view;
+    NSUInteger epoch = _epoch;
+    CGFloat trackW = self.trackView.bounds.size.width, trackH = self.trackView.bounds.size.height;
+    CGPoint finish = [self.trackView convertPoint:CGPointMake(trackW * 0.96, trackH / 2) toView:host];
+    _meterBusy = YES;
+    self.bannerLabel.text = NRLoc(@"BRSlot.NR.MeterFull", @"NITRO TANK FULL!");
+    self.bannerLabel.textColor = UIColor.whiteColor;
+    [self.audio playMeterCharge];
+    [self haptic:UIImpactFeedbackStyleMedium];
+
+    // 1. Charge: the car trembles harder and the track glows.
+    CAKeyframeAnimation *shake = [CAKeyframeAnimation animationWithKeyPath:@"transform.translation.y"];
+    NSMutableArray *ys = [NSMutableArray array];
+    for (int i = 0; i < 36; i++) [ys addObject:@((i % 2 ? 1 : -1) * (0.5 + 2.5 * i / 36.0))];
+    [ys addObject:@0];
+    shake.values = ys; shake.duration = 1.3;
+    [self.meterCar.layer addAnimation:shake forKey:@"nrCarShake"];
+    self.trackView.layer.borderColor = UIColor.whiteColor.CGColor;
+    for (int i = 0; i < 4; i++) {
+        [self after:0.2 + i * 0.3 do:^{
+            [UIView animateWithDuration:0.12 animations:^{ self.meterFill.alpha = 0.4; } completion:^(BOOL f) { [UIView animateWithDuration:0.12 animations:^{ self.meterFill.alpha = 1; }]; }];
+            [self haptic:UIImpactFeedbackStyleLight];
+        }];
+    }
+
+    // 2. Launch and boom.
+    [self after:1.4 do:^{
+        if (self->_leaving || self->_epoch != epoch) { self->_meterBusy = NO; completion(); return; }
+        [UIView animateWithDuration:0.4 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
+            self.meterCar.frame = CGRectMake(trackW + 10, self.meterCar.frame.origin.y, kNRCarW, kNRCarH);
+            self.meterFill.frame = CGRectMake(0, self.meterFill.frame.origin.y, trackW + 10 + kNRCarW, 18);
+        } completion:nil];
+        [self after:0.32 do:^{
+            [self.audio playMeterBoom];
+            [self haptic:UIImpactFeedbackStyleHeavy];
+            [self after:0.12 do:^{ [self haptic:UIImpactFeedbackStyleHeavy]; }];
+
+            UIView *flash = [[UIView alloc] initWithFrame:host.bounds];
+            flash.backgroundColor = UIColor.whiteColor; flash.userInteractionEnabled = NO; flash.alpha = 0.9;
+            [host addSubview:flash];
+            [UIView animateWithDuration:0.55 animations:^{ flash.alpha = 0; } completion:^(BOOL f) { [flash removeFromSuperview]; }];
+
+            for (int i = 0; i < 3; i++) {
+                UIView *ring = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 60, 60)];
+                ring.center = finish; ring.userInteractionEnabled = NO;
+                ring.layer.cornerRadius = 30;
+                ring.layer.borderWidth = 5 - i;
+                ring.layer.borderColor = (i == 1 ? NRC(0x4FD8FF) : NRC(0xFFE48F)).CGColor;
+                ring.alpha = 0.95;
+                [host addSubview:ring];
+                [UIView animateWithDuration:0.9 delay:0.1 * i options:UIViewAnimationOptionCurveEaseOut animations:^{
+                    ring.transform = CGAffineTransformMakeScale(12 + i * 3, 12 + i * 3);
+                    ring.alpha = 0;
+                } completion:^(BOOL f) { [ring removeFromSuperview]; }];
+            }
+
+            CAEmitterLayer *burst = [CAEmitterLayer layer];
+            burst.frame = host.bounds;
+            burst.emitterPosition = finish;
+            burst.emitterShape = kCAEmitterLayerPoint;
+            burst.renderMode = kCAEmitterLayerAdditive;
+            NSMutableArray *cells = [NSMutableArray array];
+            UIImage *canImage = [BRNitroRallyArt imageForSymbol:NRSymbolNitro size:CGSizeMake(34, 34)];
+            for (NSNumber *kind in @[@0, @1, @2, @3]) {
+                CAEmitterCell *cell = [CAEmitterCell emitterCell];
+                cell.contents = (id)(kind.intValue == 3 ? canImage : NRParticleImage(kind.intValue)).CGImage;
+                cell.birthRate = 80; cell.lifetime = 2.6;
+                cell.velocity = 380; cell.velocityRange = 170;
+                cell.emissionRange = 2 * M_PI;
+                cell.yAcceleration = 420;
+                cell.spin = 3; cell.spinRange = 6;
+                cell.scale = kind.intValue == 3 ? 0.7 : 0.55; cell.scaleRange = 0.3;
+                cell.alphaSpeed = -0.3;
+                [cells addObject:cell];
+            }
+            burst.emitterCells = cells;
+            [host.layer addSublayer:burst];
+            [self after:0.14 do:^{ burst.birthRate = 0; }];
+            [self after:3.0 do:^{ [burst removeFromSuperlayer]; }];
+            [self startConfettiIn:host duration:3.2 intensity:1.8];
+
+            UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, MIN(host.bounds.size.width - 40, 320), 130)];
+            card.center = CGPointMake(host.bounds.size.width / 2, CGRectGetMidY([self.machine convertRect:self.machine.bounds toView:host]));
+            card.backgroundColor = [NRC(0x12142A) colorWithAlphaComponent:.94];
+            card.layer.cornerRadius = 26; card.layer.borderWidth = 3; card.layer.borderColor = NRGold().CGColor;
+            card.layer.shadowColor = NRC(0xFF6A3C).CGColor; card.layer.shadowOpacity = 1; card.layer.shadowRadius = 24; card.layer.shadowOffset = CGSizeZero;
+            card.userInteractionEnabled = NO;
+            UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(8, 12, card.bounds.size.width - 16, 34)];
+            title.text = NRLoc(@"BRSlot.NR.MeterBoom", @"CHEQUERED FLAG!");
+            title.font = NRItalic(28, UIFontWeightBlack);
+            title.textColor = NRC(0xFFFFFF); title.textAlignment = NSTextAlignmentCenter;
+            title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .6;
+            UILabel *prize = [[UILabel alloc] initWithFrame:CGRectMake(8, 52, card.bounds.size.width - 16, 56)];
+            prize.font = [UIFont monospacedDigitSystemFontOfSize:44 weight:UIFontWeightBlack];
+            prize.textColor = NRC(0xFFE48F); prize.textAlignment = NSTextAlignmentCenter;
+            prize.adjustsFontSizeToFitWidth = YES; prize.minimumScaleFactor = 0.5;
+            prize.text = @"+0";
+            [card addSubview:title]; [card addSubview:prize];
+            [host addSubview:card];
+            card.transform = CGAffineTransformMakeScale(0.2, 0.2); card.alpha = 0;
+            [UIView animateWithDuration:0.55 delay:0.15 usingSpringWithDamping:0.5 initialSpringVelocity:0.6 options:0 animations:^{
+                card.transform = CGAffineTransformIdentity; card.alpha = 1;
+            } completion:nil];
+            [self after:0.3 do:^{
+                [self.audio playWinForPayoutRatio:20];
+                [self countLabel:prize from:0 to:payout duration:1.4 formatter:^NSString *(NSInteger v) { return [NSString stringWithFormat:@"+%@", NRNum(v)]; }];
+                NSInteger fromBalance = self->_balance;
+                [self countLabel:self.balanceLabel from:fromBalance to:newBalance duration:1.4 formatter:^NSString *(NSInteger v) {
+                    return [NSString stringWithFormat:NRLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+                }];
+                self->_balance = newBalance;
+                self->_balanceChecked = YES;
+            }];
+            [self setMessage:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.MeterWon", @"Nitro meter bonus: %ld coins!"), (long)payout] highlight:YES];
+
+            // 3. Reset: the card leaves and a fresh car rolls onto the start line.
+            [self after:3.6 do:^{
+                [UIView animateWithDuration:0.35 animations:^{ card.alpha = 0; card.transform = CGAffineTransformMakeScale(1.15, 1.15); } completion:^(BOOL f) { [card removeFromSuperview]; }];
+                [self.meterCar.layer removeAnimationForKey:@"nrCarShake"];
+                self.trackView.layer.borderColor = [NRGold() colorWithAlphaComponent:.65].CGColor;
+                self->_meterNitro = remainder;
+                self->_meterBusy = NO;
+                CGFloat startX = -kNRCarW - 8;
+                self.meterCar.frame = CGRectMake(startX, self.meterCar.frame.origin.y, kNRCarW, kNRCarH);
+                self.meterFill.frame = CGRectMake(0, self.meterFill.frame.origin.y, 0, 18);
+                [self updateMeterAnimated:YES];
+                [self after:1.0 do:completion];
+            }];
+        }];
+    }];
+}
+
+#pragma mark Wins and highlights
+
+static NSArray<UIColor *> *NRLineColors(void) {
+    return @[NRC(0xFFD60A), NRC(0x30D158), NRC(0x64D2FF), NRC(0xFF453A), NRC(0xBF5AF2), NRC(0xFF9F0A), NRC(0x5E5CE6), NRC(0xFF375F), NRC(0xA7F432)];
+}
+
+- (void)clearHighlights {
+    for (NSInteger r = 0; r < NR_REELS; r++) {
+        for (UIView *mark in self.highlights[r]) { mark.hidden = YES; [mark.layer removeAllAnimations]; }
+        for (UIImageView *cell in self.stripCells[r]) { [cell.layer removeAllAnimations]; cell.transform = CGAffineTransformIdentity; }
+    }
+    for (UIView *mark in self.wildMarks) [mark removeFromSuperview];
+    [self.wildMarks removeAllObjects];
+}
+
+- (void)lightCellAtReel:(NSInteger)reel row:(NSInteger)row color:(UIColor *)color pulse:(BOOL)pulse {
+    if (_wildCovered[reel]) {
+        // The cell is under a flag block: draw the mark above the block, on the cabinet.
+        CGRect cell = [self.reelViews[reel] convertRect:CGRectMake(0, row * _cellSize, _cellSize, _cellSize) toView:self.machine];
+        UIView *mark = [[UIView alloc] initWithFrame:CGRectInset(cell, 2, 2)];
+        mark.userInteractionEnabled = NO;
+        mark.layer.borderWidth = 3; mark.layer.cornerRadius = 8;
+        mark.layer.borderColor = color.CGColor;
+        mark.backgroundColor = [color colorWithAlphaComponent:.22];
+        [self.machine addSubview:mark];
+        [self.wildMarks addObject:mark];
+        if (pulse) {
+            CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+            fade.fromValue = @1; fade.toValue = @0.45; fade.duration = 0.55; fade.autoreverses = YES; fade.repeatCount = HUGE_VALF;
+            [mark.layer addAnimation:fade forKey:@"nrPulse"];
+        }
+        return;
+    }
+    UIView *mark = self.highlights[reel][row];
+    mark.hidden = NO;
+    mark.layer.borderColor = color.CGColor;
+    mark.backgroundColor = [color colorWithAlphaComponent:.22];
+    if (pulse) {
+        CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+        fade.fromValue = @1; fade.toValue = @0.45; fade.duration = 0.55; fade.autoreverses = YES; fade.repeatCount = HUGE_VALF;
+        [mark.layer addAnimation:fade forKey:@"nrPulse"];
+        UIImageView *cell = self.stripCells[reel][1 + row];
+        if (UIAccessibilityIsReduceMotionEnabled()) {
+            [UIView animateWithDuration:0.18 animations:^{ cell.transform = CGAffineTransformMakeScale(1.1, 1.1); }];
+        } else {
+            CATransform3D perspective = CATransform3DIdentity;
+            perspective.m34 = -1.0 / 420.0;
+            cell.superview.layer.sublayerTransform = perspective;
+            CABasicAnimation *size = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+            size.fromValue = @1; size.toValue = @1.18; size.duration = 0.48;
+            size.autoreverses = YES; size.repeatCount = HUGE_VALF;
+            size.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            size.beginTime = CACurrentMediaTime() + reel * 0.09;
+            [cell.layer addAnimation:size forKey:@"winSizePulse"];
+            CAKeyframeAnimation *rock = [CAKeyframeAnimation animationWithKeyPath:@"transform.rotation.y"];
+            rock.values = @[@0, @0.38, @0, @-0.38, @0];
+            rock.duration = 1.44; rock.repeatCount = HUGE_VALF;
+            rock.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            rock.beginTime = CACurrentMediaTime() + reel * 0.09;
+            [cell.layer addAnimation:rock forKey:@"winYRock"];
+        }
+    }
+}
+
+- (void)presentWinsThen:(dispatch_block_t)completion {
+    NSDictionary *res = self.result;
+    NSInteger payout = NRInteger(res[@"payout"]);
+    NSInteger balance = NRInteger(res[@"balance"]) - NRInteger(res[@"meter_payout"]);   // meter prize lands with the finish-line burst
+    NSInteger bet = NRInteger(res[@"bet_per_line"]) ?: 1;
+    NSInteger lines = NRInteger(res[@"lines"]) ?: 1;
+    NSInteger fromBalance = _balance;
+    _balance = balance;
+    _balanceChecked = YES;
+    NSArray *winners = [res[@"winning_lines"] isKindOfClass:NSArray.class] ? res[@"winning_lines"] : @[];
+    if (payout <= 0) {
+        [self refreshLabels];
+        [self setMessage:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.NoWin", @"No win · −%ld coins"), (long)_spinWager] highlight:NO];
+        [self after:0.2 do:completion];
+        return;
+    }
+    if (NRBool(res[@"is_jackpot"])) {
+        [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
+        [self.audio playJackpotCelebration];
+    } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
+        [self.audio playFlagFanfare];
+    }
+    [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
+    [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return NRNum(v); }];
+    [self pulseWin];
+    [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
+        return [NSString stringWithFormat:NRLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+    }];
+    [self setMessage:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.WonCoins", @"Won %ld coins!"), (long)payout] highlight:YES];
+
+    NSArray<UIColor *> *palette = NRLineColors();
+    NSTimeInterval per = 1.5;
+    BOOL oneByOne = winners.count <= 3;
+    for (NSUInteger i = 0; i < winners.count; i++) {
+        NSDictionary *line = winners[i];
+        if (![line isKindOfClass:NSDictionary.class]) continue;
+        NSArray *rows = [line[@"rows"] isKindOfClass:NSArray.class] ? line[@"rows"] : @[];
+        NSInteger matches = MIN(5, MAX(0, NRInteger(line[@"matches"])));
+        NSInteger lineIndex = MAX(0, NRInteger(line[@"index"]));
+        UIColor *color = palette[lineIndex % (NSInteger)palette.count];
+        NSInteger symbolIndex = [BRNitroRallyArt symbolForServerName:NRString(line[@"symbol"]) ?: @""];
+        NSString *detail = [NSString stringWithFormat:NRLoc(@"BRSlot.NR.WinLine", @"Line %ld · %ld× %@ · +%@"),
+                            (long)(lineIndex + 1), (long)matches,
+                            symbolIndex >= 0 ? [BRNitroRallyArt nameForSymbol:(NRSymbol)symbolIndex] : @"",
+                            NRNum(NRInteger(line[@"coins"]))];
+        void (^show)(void) = ^{
+            if (oneByOne) [self clearHighlights];
+            for (NSInteger col = 0; col < matches && col < (NSInteger)rows.count; col++) {
+                NSInteger row = NRInteger(rows[col]);
+                if (row >= 0 && row < NR_ROWS) [self lightCellAtReel:col row:row color:color pulse:oneByOne];
+            }
+            if (oneByOne) [self setMessage:detail highlight:YES];
+        };
+        if (oneByOne) [self after:i * per do:show]; else show();
+    }
+    NSTimeInterval total = oneByOne ? MAX(2.0, winners.count * per + 0.3) : 2.6;
+    [self after:total do:^{
+        [self clearHighlights];
+        completion();
+    }];
+}
+
+- (void)countLabel:(UILabel *)label from:(NSInteger)from to:(NSInteger)to duration:(NSTimeInterval)duration formatter:(NSString *(^)(NSInteger))formatter {
+    NSInteger steps = MAX(1, (NSInteger)(duration * 30));
+    for (NSInteger i = 1; i <= steps; i++) {
+        double p = (double)i / steps, eased = 1 - (1 - p) * (1 - p);
+        NSInteger value = from + (NSInteger)llround((to - from) * eased);
+        [self after:duration * p do:^{ label.text = formatter(value); }];
+    }
+}
+
+#pragma mark Nitro effects
+
+- (void)pulseNitroAtReel:(NSInteger)reel row:(NSInteger)row {
+    CGFloat s = _cellSize;
+    UIView *reelView = self.reelViews[reel];
+    CGRect slot = [reelView convertRect:CGRectMake(0, row * s, s, s) toView:self.machine];
+    CGRect frame = CGRectInset(slot, s * 0.05, s * 0.05);
+    UIImageView *copy = [[UIImageView alloc] initWithImage:[BRNitroRallyArt imageForSymbol:NRSymbolNitro size:frame.size]];
+    copy.frame = frame;
+    copy.layer.shadowColor = NRC(0x4FD8FF).CGColor;
+    copy.layer.shadowOpacity = 1; copy.layer.shadowRadius = 14; copy.layer.shadowOffset = CGSizeZero;
+    UIView *ring = [[UIView alloc] initWithFrame:CGRectMake(0, 0, slot.size.width, slot.size.width)];
+    ring.center = CGPointMake(CGRectGetMidX(slot), CGRectGetMidY(slot));
+    ring.layer.cornerRadius = slot.size.width / 2;
+    ring.layer.borderWidth = 3;
+    ring.layer.borderColor = NRC(0x4FD8FF).CGColor;
+    [self.machine addSubview:ring];
+    [self.machine addSubview:copy];
+    [UIView animateWithDuration:0.16 animations:^{ copy.transform = CGAffineTransformMakeScale(1.4, 1.4); } completion:^(BOOL f) {
+        [UIView animateWithDuration:0.28 delay:0 usingSpringWithDamping:0.5 initialSpringVelocity:0 options:0 animations:^{ copy.transform = CGAffineTransformIdentity; } completion:^(BOOL f2) {
+            [UIView animateWithDuration:0.2 animations:^{ copy.alpha = 0; } completion:^(BOOL f3) { [copy removeFromSuperview]; }];
+        }];
+    }];
+    [UIView animateWithDuration:0.6 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+        ring.transform = CGAffineTransformMakeScale(2.6, 2.6);
+        ring.alpha = 0;
+    } completion:^(BOOL f) { [ring removeFromSuperview]; }];
+}
+
+- (void)startConfettiIn:(UIView *)host duration:(NSTimeInterval)duration intensity:(CGFloat)intensity {
+    CAEmitterLayer *emitter = [CAEmitterLayer layer];
+    emitter.frame = host.bounds;
+    emitter.emitterPosition = CGPointMake(host.bounds.size.width / 2, -12);
+    emitter.emitterSize = CGSizeMake(host.bounds.size.width, 2);
+    emitter.emitterShape = kCAEmitterLayerLine;
+    emitter.renderMode = kCAEmitterLayerUnordered;
+    NSMutableArray *cells = [NSMutableArray array];
+    for (NSNumber *kind in @[@0, @2]) {
+        CAEmitterCell *cell = [CAEmitterCell emitterCell];
+        cell.contents = (id)NRParticleImage(kind.intValue).CGImage;
+        cell.birthRate = 12 * intensity;
+        cell.lifetime = 5.5;
+        cell.velocity = 170; cell.velocityRange = 70;
+        cell.emissionLongitude = M_PI_2; cell.emissionRange = M_PI / 5;
+        cell.yAcceleration = 260;
+        cell.spin = 2.5; cell.spinRange = 4;
+        cell.scale = 0.55; cell.scaleRange = 0.25;
+        [cells addObject:cell];
+    }
+    emitter.emitterCells = cells;
+    [host.layer addSublayer:emitter];
+    [self after:duration do:^{ emitter.birthRate = 0; }];
+    [self after:duration + 5.6 do:^{ [emitter removeFromSuperlayer]; }];
+}
+
+@end
