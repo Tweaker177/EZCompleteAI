@@ -22,6 +22,7 @@
 #import <SafariServices/SafariServices.h>
 #import <QuartzCore/QuartzCore.h>
 #import <PhotosUI/PhotosUI.h>
+#import <Photos/Photos.h>
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <CommonCrypto/CommonDigest.h>
@@ -920,6 +921,19 @@ static BOOL EZGalleryErrorIsSafetyRejection(NSString *message) {
 }
 #endif
 
+// YES when the file at path is a GIF with more than one frame. The
+// save and share paths check this so an animated GIF leaves the app
+// as its original file instead of being flattened to a still.
+static BOOL EZFileIsAnimatedGIF(NSString *path) {
+    if (!path.length) return NO;
+    CGImageSourceRef source = CGImageSourceCreateWithURL(
+        (__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+    if (!source) return NO;
+    BOOL animated = CGImageSourceGetCount(source) > 1;
+    CFRelease(source);
+    return animated;
+}
+
 @implementation EZPhotoDetailViewController {
     UIScrollView      *_scrollView;
     UIView             *_imageCanvas;
@@ -1266,10 +1280,11 @@ static BOOL EZGalleryErrorIsSafetyRejection(NSString *message) {
     line.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [_toolbar.contentView addSubview:line];
 
-    // Ask button — gold, prominent
+    // Ask button — gold, prominent: a deep bronze gradient (the Slots
+    // card's treatment in the drawer) with bright gold content.
     _askButton = [self makeButtonTitle:NSLocalizedString(@"EZGallery.AskQuestion", nil)
                                   icon:@"bubble.left.and.bubble.right.fill"
-                           accentColor:[UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0]
+                           accentColor:[UIColor colorWithRed:0.38 green:0.28 blue:0.05 alpha:1.0]
                                   dark:YES];
     [_askButton addTarget:self action:@selector(askTapped) forControlEvents:UIControlEventTouchUpInside];
     [_toolbar.contentView addSubview:_askButton];
@@ -1310,6 +1325,9 @@ static BOOL EZGalleryErrorIsSafetyRejection(NSString *message) {
     _askButton.frame       = CGRectMake(pad, y, buttonW, btnH);
     _surpriseButton.frame  = CGRectMake(pad + buttonW + 8, y, buttonW, btnH);
     _useInGameButton.frame = CGRectMake(pad + (buttonW + 8) * 2, y, buttonW, btnH);
+    [self ez_alignGradientOfButton:_askButton];
+    [self ez_alignGradientOfButton:_surpriseButton];
+    [self ez_alignGradientOfButton:_useInGameButton];
 }
 
 #pragma mark - AI Image Editing
@@ -2435,41 +2453,69 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
+// The toolbar action buttons share the drawer's card treatment: a
+// deep tint of the button's own hue as a vertical gradient, a hairline
+// border, and the bright hue reserved for the icon and label — instead
+// of the old flat candy fills.
+static UIColor *EZDetailLighten(UIColor *color, CGFloat amount) {
+    CGFloat h, s, b, a;
+    if (![color getHue:&h saturation:&s brightness:&b alpha:&a])
+        return color;
+    return [UIColor colorWithHue:h saturation:MAX(0.0, s - amount * 0.35)
+                       brightness:MIN(1.0, b + amount) alpha:a];
+}
+
+static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
+    CGFloat h, s, b, a;
+    if (![color getHue:&h saturation:&s brightness:&b alpha:&a])
+        return color;
+    return [UIColor colorWithHue:h saturation:MIN(1.0, s + amount * 0.2)
+                       brightness:MAX(0.0, b * (1.0 - amount)) alpha:a];
+}
+
 - (UIButton *)makeButtonTitle:(NSString *)title icon:(NSString *)iconName
                    accentColor:(UIColor *)color dark:(BOOL)dark {
     UIButton *btn = [UIButton buttonWithType:UIButtonTypeSystem];
-    btn.backgroundColor    = dark ? color : [color colorWithAlphaComponent:0.18];
-    btn.layer.cornerRadius = 14;
+    btn.layer.cornerRadius  = 16;
     btn.layer.masksToBounds = YES;
-    btn.tintColor          = dark ? [UIColor colorWithRed:0.05 green:0.05 blue:0.12 alpha:1] : color;
+    btn.layer.borderWidth   = 1.0;
+    btn.layer.borderColor   = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
 
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:14
+    CAGradientLayer *gradient = [CAGradientLayer layer];
+    gradient.name = @"ezBtnGradient";
+    gradient.colors = @[(id)EZDetailLighten(color, 0.30).CGColor,
+                        (id)EZDetailDarken(color, 0.45).CGColor];
+    gradient.startPoint = CGPointMake(0.5, 0.0);
+    gradient.endPoint   = CGPointMake(0.5, 1.0);
+    [btn.layer insertSublayer:gradient atIndex:0];
+
+    UIColor *contentColor = dark ? [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0]
+                                 : EZDetailLighten(color, 0.22);
+    btn.tintColor = contentColor;
+    [btn setTitleColor:contentColor forState:UIControlStateNormal];
+    [btn setTitle:title forState:UIControlStateNormal];
+    btn.titleLabel.font            = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
+    btn.titleLabel.textAlignment   = NSTextAlignmentCenter;
+    btn.titleLabel.numberOfLines   = 2;
+    btn.titleLabel.lineBreakMode   = NSLineBreakByWordWrapping;
+
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:15
                                                                                          weight:UIImageSymbolWeightSemibold];
     UIImage *icon = [UIImage systemImageNamed:iconName withConfiguration:config];
-
-    if (@available(iOS 15, *)) {
-        UIButtonConfiguration *bc = [UIButtonConfiguration filledButtonConfiguration];
-        bc.title             = title;
-        bc.image             = icon;
-        bc.imagePadding      = 6;
-        bc.imagePlacement    = NSDirectionalRectEdgeLeading;
-        bc.contentInsets     = NSDirectionalEdgeInsetsMake(0, 14, 0, 14);
-        bc.titleTextAttributesTransformer =
-            ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *attrs) {
-                NSMutableDictionary *m = [attrs mutableCopy];
-                m[NSFontAttributeName] = [UIFont boldSystemFontOfSize:13];
-                return m;
-            };
-        bc.background.backgroundColor = btn.backgroundColor;
-        btn.configuration = bc;
-        btn.tintColor = dark ? [UIColor colorWithRed:0.05 green:0.05 blue:0.12 alpha:1] : color;
-    } else {
-        [btn setTitle:[@"  " stringByAppendingString:title] forState:UIControlStateNormal];
-        btn.titleLabel.font = [UIFont boldSystemFontOfSize:13];
-        [btn setTitleColor:dark ? [UIColor colorWithRed:0.05 green:0.05 blue:0.12 alpha:1] : color
-                  forState:UIControlStateNormal];
-    }
+    [btn setImage:icon forState:UIControlStateNormal];
+    btn.imageEdgeInsets = UIEdgeInsetsMake(0, -3, 0, 3);
+    btn.titleEdgeInsets = UIEdgeInsetsMake(0, 3, 0, -3);
+    btn.contentEdgeInsets = UIEdgeInsetsMake(0, 10, 0, 10);
     return btn;
+}
+
+- (void)ez_alignGradientOfButton:(UIButton *)btn {
+    for (CALayer *layer in btn.layer.sublayers) {
+        if ([layer.name isEqualToString:@"ezBtnGradient"]) {
+            layer.frame = btn.bounds;
+            return;
+        }
+    }
 }
 
 - (UIButton *)makeIconButton:(NSString *)iconName color:(UIColor *)color {
@@ -2624,6 +2670,16 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 }
 
 - (void)shareBrandedImageWithOriginalCard:(BOOL)showOriginalCard {
+    if (!_hasEditedImage && EZFileIsAnimatedGIF(self.filePath)) {
+        // Branding re-renders the image as a still, which would flatten
+        // the animation. Share the original file so the GIF stays a GIF.
+        UIActivityViewController *share = [[UIActivityViewController alloc]
+            initWithActivityItems:@[[NSURL fileURLWithPath:self.filePath]]
+          applicationActivities:nil];
+        share.popoverPresentationController.sourceView = _shareButton;
+        [self presentViewController:share animated:YES completion:nil];
+        return;
+    }
     UIImage *brandedImage = [self shareImageWithBrandingForImage:self.image
                                                   showOriginalCard:showOriginalCard];
     id exportItem = brandedImage ?: self.image;
@@ -2793,6 +2849,25 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 - (void)downloadTapped {
     if (!self.image) return;
     _downloadButton.enabled = NO;
+    if (EZFileIsAnimatedGIF(self.filePath)) {
+        // Write the original file: saving the decoded UIImage would
+        // keep only the first frame.
+        NSString *path = self.filePath;
+        [[PHPhotoLibrary sharedPhotoLibrary] performChanges:^{
+            PHAssetCreationRequest *request =
+                [PHAssetCreationRequest creationRequestForAsset];
+            [request addResourceWithType:PHAssetResourceTypePhoto
+                                 fileURL:[NSURL fileURLWithPath:path]
+                                 options:nil];
+        } completionHandler:^(BOOL success, NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self image:nil
+                    didFinishSavingWithError:success ? nil : error
+                                 contextInfo:NULL];
+            });
+        }];
+        return;
+    }
     UIImageWriteToSavedPhotosAlbum(self.image, self,
         @selector(image:didFinishSavingWithError:contextInfo:), NULL);
 }
@@ -2901,8 +2976,14 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         NSForegroundColorAttributeName: [UIColor whiteColor],
         NSKernAttributeName: @(0.8)
     };
-    [@"EZCompleteAI" drawAtPoint:CGPointMake(border * 2.0, border + (headerHeight - 28.0) / 2.0)
-                    withAttributes:brandAttributes];
+    // The brand treatment: "EZ" in gold, the rest white — the same
+    // wordmark as the drawer and login screens.
+    NSMutableAttributedString *brandText = [[NSMutableAttributedString alloc]
+        initWithString:@"EZCompleteAI" attributes:brandAttributes];
+    [brandText addAttribute:NSForegroundColorAttributeName
+                      value:[EZTheme goldColor]
+                      range:NSMakeRange(0, 2)];
+    [brandText drawAtPoint:CGPointMake(border * 2.0, border + (headerHeight - 28.0) / 2.0)];
 
     CGRect imageArea = CGRectMake(border, border + headerHeight, width - border * 2.0, source.size.height);
     [source drawInRect:imageArea];
