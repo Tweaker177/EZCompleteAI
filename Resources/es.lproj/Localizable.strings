@@ -533,6 +533,9 @@
 "EZFileExplorer.Duplicate" = "Duplicar";
 "EZFileExplorer.Empty" = "Esta carpeta está vacía";
 "EZFileExplorer.Error" = "Error";
+"EZFileExplorer.ExportPaywallMessage" = "Exportar canciones y sonidos es una función de pago. Cualquier compra la desbloquea.";
+"EZFileExplorer.ExportPaywallTitle" = "Compra requerida";
+"EZFileExplorer.ExportPaywallViewStore" = "Ver tienda";
 "EZFileExplorer.Folder" = "Carpeta";
 "EZFileExplorer.GetInfo" = "Información";
 "EZFileExplorer.Info.Bytes" = "%@ bytes";

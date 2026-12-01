@@ -551,6 +551,9 @@
 "EZFileExplorer.Duplicate" = "Дублировать";
 "EZFileExplorer.Empty" = "Эта папка пуста";
 "EZFileExplorer.Error" = "Ошибка";
+"EZFileExplorer.ExportPaywallMessage" = "Экспорт песен и звуков — платная функция. Любая покупка её открывает.";
+"EZFileExplorer.ExportPaywallTitle" = "Требуется покупка";
+"EZFileExplorer.ExportPaywallViewStore" = "Открыть магазин";
 "EZFileExplorer.Folder" = "Папка";
 "EZFileExplorer.GetInfo" = "Свойства";
 "EZFileExplorer.Info.Bytes" = "Байт: %@";

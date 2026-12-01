@@ -552,6 +552,9 @@
 "EZFileExplorer.Duplicate" = "Duplikat";
 "EZFileExplorer.Empty" = "Folder ini kosong";
 "EZFileExplorer.Error" = "Kesalahan";
+"EZFileExplorer.ExportPaywallMessage" = "Mengekspor lagu dan suara adalah fitur berbayar. Pembelian apa pun membukanya.";
+"EZFileExplorer.ExportPaywallTitle" = "Pembelian Diperlukan";
+"EZFileExplorer.ExportPaywallViewStore" = "Lihat Toko";
 "EZFileExplorer.Folder" = "Folder";
 "EZFileExplorer.GetInfo" = "Info";
 "EZFileExplorer.Info.Bytes" = "%@ byte";

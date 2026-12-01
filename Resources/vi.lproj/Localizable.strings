@@ -511,6 +511,9 @@
 "EZFileExplorer.Duplicate" = "Nhân bản";
 "EZFileExplorer.Empty" = "Thư mục này trống";
 "EZFileExplorer.Error" = "Lỗi";
+"EZFileExplorer.ExportPaywallMessage" = "Xuất bài hát và âm thanh là tính năng trả phí. Bất kỳ giao dịch mua nào cũng mở khóa.";
+"EZFileExplorer.ExportPaywallTitle" = "Cần mua";
+"EZFileExplorer.ExportPaywallViewStore" = "Xem cửa hàng";
 "EZFileExplorer.Folder" = "Thư mục";
 "EZFileExplorer.GetInfo" = "Thông tin";
 "EZFileExplorer.Info.Bytes" = "%@ byte";

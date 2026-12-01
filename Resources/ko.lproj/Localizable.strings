@@ -552,6 +552,9 @@
 "EZFileExplorer.Duplicate" = "복제";
 "EZFileExplorer.Empty" = "이 폴더가 비어 있습니다";
 "EZFileExplorer.Error" = "오류";
+"EZFileExplorer.ExportPaywallMessage" = "노래와 사운드 내보내기는 유료 기능입니다. 어떤 구매든 하면 잠금 해제됩니다.";
+"EZFileExplorer.ExportPaywallTitle" = "구매 필요";
+"EZFileExplorer.ExportPaywallViewStore" = "스토어 보기";
 "EZFileExplorer.Folder" = "폴더";
 "EZFileExplorer.GetInfo" = "정보 보기";
 "EZFileExplorer.Info.Bytes" = "%@바이트";

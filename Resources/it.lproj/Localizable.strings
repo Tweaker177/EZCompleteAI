@@ -511,6 +511,9 @@
 "EZFileExplorer.Duplicate" = "Duplica";
 "EZFileExplorer.Empty" = "Questa cartella è vuota";
 "EZFileExplorer.Error" = "Errore";
+"EZFileExplorer.ExportPaywallMessage" = "Esportare brani e suoni è una funzione a pagamento. Qualsiasi acquisto la sblocca.";
+"EZFileExplorer.ExportPaywallTitle" = "Acquisto richiesto";
+"EZFileExplorer.ExportPaywallViewStore" = "Vai allo store";
 "EZFileExplorer.Folder" = "Cartella";
 "EZFileExplorer.GetInfo" = "Informazioni";
 "EZFileExplorer.Info.Bytes" = "%@ byte";
