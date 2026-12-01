@@ -12,6 +12,13 @@
 //   - after the wins, every nitro canister flies into the track meter and the
 //     car moves toward the finish; a full meter launches the car across the
 //     line and pays out
+//   - 3+ nitros on a paid spin start the free-spins race: a grid of cars, a
+//     waved flag, then the free spins auto-play on the reels while the car
+//     races through the x2-x5 checkpoints; the final multiplier lands on
+//     everything the free spins won
+//   - hold SPIN for a second to auto-spin; the big celebrations (BIG / HUGE /
+//     MEGA WIN, JACKPOT) are quietly snapshotted into a GIF the player can
+//     download when the celebration ends
 // All art and sound are generated in code (BRNitroRallyArt / Audio).
 
 #import "BRNitroRallySlotViewController.h"
@@ -23,6 +30,8 @@
 #import "EZSupabaseConfig.h"
 #import "EZAppErrorReporter.h"
 #import "EZCoinStoreViewController.h"
+#import <ImageIO/ImageIO.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #define NRLoc(key, en) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, en, nil)
 
@@ -45,6 +54,8 @@ static UIColor *NRC(uint32_t hex) {
     return [UIColor colorWithRed:((hex >> 16) & 0xFF) / 255.0 green:((hex >> 8) & 0xFF) / 255.0 blue:(hex & 0xFF) / 255.0 alpha:1];
 }
 static UIColor *NRGold(void) { return NRC(0xFFC93C); }
+
+static NSArray<UIColor *> *NRLineColors(void);
 
 static NSString *NRNum(NSInteger n) {
     static NSNumberFormatter *formatter;
@@ -167,8 +178,8 @@ static UIColor *NRChequerColor(void) {
 // Display only: the server decides every payout. Keep in step with PAYS in
 // the edge function if the table is ever retuned.
 static const int kNRPays[8][3] = {
-    {9, 26, 83}, {13, 35, 106}, {17, 47, 136}, {22, 64, 181},
-    {35, 105, 287}, {59, 182, 544}, {110, 344, 1097}, {219, 726, 2720}
+    {5, 15, 48}, {8, 20, 61}, {10, 27, 79}, {13, 37, 105},
+    {20, 61, 166}, {34, 106, 316}, {64, 200, 636}, {127, 421, 1578}
 };
 
 @interface NRPaytableViewController : UIViewController <UITableViewDataSource, UITableViewDelegate>
@@ -206,7 +217,7 @@ static const int kNRPays[8][3] = {
     footer.textColor = [UIColor colorWithWhite:1 alpha:.82];
     footer.font = [UIFont systemFontOfSize:13];
     footer.text = NRLoc(@"BRSlot.NR.Pays.Rules",
-        @"HOW TO PLAY\n\n• 9 paylines. Matching symbols pay left to right from reel 1: 3, 4 or 5 in a row. Prizes multiply your bet per line.\n• FLAG WILDS substitute for every symbol except nitro. Sometimes whole reels turn into flags and drop in; neighbouring wild reels join into one big flag. A line that starts with 3 or more flags pays as the race car.\n• NITRO canisters pay nothing on their own, but every one that lands (on any spin) flies into the meter above the reels and pushes your car toward the finish line.\n• When the car crosses the line the meter pays 4 to 5 times your total bet, then starts over. It remembers its level between visits.\n• Spins and payouts are decided on the server.");
+        @"HOW TO PLAY\n\n• 9 paylines. Matching symbols pay left to right from reel 1: 3, 4 or 5 in a row. Prizes multiply your bet per line.\n• FLAG WILDS substitute for every symbol except nitro. Sometimes whole reels turn into flags and drop in; neighbouring wild reels join into one big flag. A line that starts with 3 or more flags pays as the race car.\n• NITRO canisters pay nothing on their own, but every one that lands (on any spin) flies into the meter above the reels and pushes your car toward the finish line.\n• When the car crosses the line the meter pays 4 to 5 times your total bet, then starts over. It remembers its level between visits.\n• FREE SPINS RACE: land 3, 4 or 5 nitros on one paid spin to win 10, 15 or 25 free spins. Free spins can land more nitros and retrigger.\n• Flag wilds fall far more often in free spins, and every free spin is a race: flag reels and nitros move your car forward, and every 5 spaces raises the multiplier — ×2, ×3, ×4, up to ×5. The multiplier applies to everything the free spins win.\n• Hold SPIN for a second to start auto-spin. Tap SPIN again to stop.\n• Spins and payouts are decided on the server.");
     CGSize fit = [footer sizeThatFits:CGSizeMake(UIScreen.mainScreen.bounds.size.width - 40, CGFLOAT_MAX)];
     UIView *wrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, fit.height + 40)];
     footer.frame = CGRectMake(20, 12, UIScreen.mainScreen.bounds.size.width - 40, fit.height);
@@ -283,6 +294,18 @@ static const int kNRPays[8][3] = {
 @property (nonatomic, strong) CAGradientLayer *spinMidShadow;
 @property (nonatomic, strong) UIView *celebrationOverlay;
 @property (nonatomic, strong) NSDictionary *result;
+@property (nonatomic, strong) UIView *racePanel;
+@property (nonatomic, strong) UIImageView *raceCarView;
+@property (nonatomic, strong) NSMutableArray<UIImageView *> *raceRivalCars;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *raceRivalProgress;
+@property (nonatomic, strong) NSMutableArray<UILabel *> *raceCheckpointLabels;
+@property (nonatomic, strong) UILabel *raceMultiplierLabel, *raceStatusLabel;
+@property (nonatomic, strong) UIImageView *raceFlagView;
+@property (nonatomic, assign) BOOL raceSkipRequested;
+@property (nonatomic, assign) CGFloat raceTrackMax, raceRoadWidth;
+@property (nonatomic, strong) NSMutableArray<UIImage *> *gifFrames;
+@property (nonatomic, strong) UIButton *gifButton;
+@property (nonatomic, strong) NSURL *gifURL;
 @end
 
 @implementation BRNitroRallySlotViewController {
@@ -298,6 +321,7 @@ static const int kNRPays[8][3] = {
     BOOL _balanceChecked;               // _balance verified by the server (entry, settle, or bet change)
     NSInteger _spinWager;
     BOOL _busy, _leaving, _stripsBuilt, _reelsMoving, _meterBusy;
+    BOOL _autoSpin, _spinHoldConsumed;
     NSUInteger _epoch;
     CGFloat _cellSize;
 }
@@ -407,6 +431,10 @@ static const int kNRPays[8][3] = {
         [self.chatBar stop];
         [self.machine.layer removeAllAnimations];
         if (self.celebrationOverlay) [self.celebrationOverlay removeFromSuperview];
+        if (self.racePanel) [self.racePanel removeFromSuperview];
+        _autoSpin = NO;
+        [self refreshSpinButtonTitle];
+        if (self.gifButton) [self.gifButton removeFromSuperview];
     }
 }
 
@@ -790,6 +818,9 @@ static const int kNRPays[8][3] = {
     [self.spinButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     self.spinButton.layer.borderColor = NRC(0xFFE08A).CGColor;
     self.spinButton.titleLabel.font = NRItalic(22, UIFontWeightBlack);
+    UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)];
+    spinHold.minimumPressDuration = 1.0;
+    [self.spinButton addGestureRecognizer:spinHold];
     self.spinButton.layer.borderWidth = 2.5;
     ((NRControlButton *)self.spinButton).glossGradient.hidden = NO;
     self.spinButton.layer.shadowColor = NRC(0xFF4A3C).CGColor;
@@ -1039,10 +1070,13 @@ static const int kNRPays[8][3] = {
 
 - (void)updateControls {
     BOOL idle = !_busy;
-    for (UIButton *button in @[self.linesButton, self.betButton, self.maxButton, self.spinButton]) {
+    for (UIButton *button in @[self.linesButton, self.betButton, self.maxButton]) {
         button.enabled = idle;
         button.alpha = idle ? 1 : 0.5;
     }
+    // During auto-spin the spin button stays live so a tap can stop it.
+    self.spinButton.enabled = idle || _autoSpin;
+    self.spinButton.alpha = (idle || _autoSpin) ? 1 : 0.5;
 }
 
 - (void)cycleLines {
@@ -1146,7 +1180,49 @@ static const int kNRPays[8][3] = {
 #pragma mark Spinning
 
 - (void)spinTapped {
+    if (_spinHoldConsumed) { _spinHoldConsumed = NO; return; }   // the release of the hold that started auto-spin
+    if (_autoSpin) { [self stopAutoSpin]; return; }              // any tap while auto-spinning stops it; the spin in flight finishes
     if (_busy) return;
+    [self fireSpin];
+}
+
+/// Holding SPIN for a second starts auto-spin; tapping SPIN again stops it.
+- (void)spinHeld:(UILongPressGestureRecognizer *)press {
+    if (press.state != UIGestureRecognizerStateBegan) return;
+    if (_busy || _autoSpin) return;
+    _spinHoldConsumed = YES;
+    _autoSpin = YES;
+    [self refreshSpinButtonTitle];
+    [self haptic:UIImpactFeedbackStyleMedium];
+    [self setMessage:NRLoc(@"BRSlot.NR.AutoSpin.On", @"Auto-spin on — tap SPIN to stop") highlight:YES];
+    [self autoSpinNext];
+}
+
+- (void)refreshSpinButtonTitle {
+    [self.spinButton setTitle:_autoSpin ? NRLoc(@"BRSlot.NR.AutoSpin.Stop", @"STOP") : NRLoc(@"BRSlot.NR.Spin", @"SPIN") forState:UIControlStateNormal];
+}
+
+- (void)stopAutoSpin {
+    if (!_autoSpin) return;
+    _autoSpin = NO;
+    [self refreshSpinButtonTitle];
+    [self updateControls];
+    [self setMessage:NRLoc(@"BRSlot.NR.AutoSpin.Off", @"Auto-spin off") highlight:NO];
+}
+
+- (void)autoSpinNext {
+    if (!_autoSpin || _leaving || _busy) return;
+    NSInteger wager = _lines * [self betPerLine];
+    if (_balanceChecked && _balance < wager) {
+        [self stopAutoSpin];
+        [self setMessage:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+        [self showCoinStore];
+        return;
+    }
+    [self fireSpin];
+}
+
+- (void)fireSpin {
     NSInteger wager = _lines * [self betPerLine];
     if (_balanceChecked) {
         // Balance was verified on entry, after the last settled spin, or on
@@ -1179,6 +1255,8 @@ static const int kNRPays[8][3] = {
 
 - (void)beginSpin {
     _busy = YES;
+    [self.gifButton removeFromSuperview];
+    self.gifButton = nil;
     [self updateControls];
     [self clearHighlights];
     [self removeWildBlocksAnimated:YES];
@@ -1206,6 +1284,8 @@ static const int kNRPays[8][3] = {
 
 - (void)failSpin:(NSString *)message status:(NSInteger)status {
     [EZAppErrorReporter reportSource:@"nitro_rally" code:@"spin_failed" message:message];
+    _autoSpin = NO;
+    [self refreshSpinButtonTitle];
     _balanceChecked = NO;
     [self stopReelLoops];
     _reelsMoving = NO;
@@ -1329,14 +1409,468 @@ static const int kNRPays[8][3] = {
     NSInteger balance = NRInteger(self.result[@"balance"]);
     [EZEntitlementManager.shared applyKnownBalance:balance];
     [self dropWildsThen:^{
-        [self presentWinsThen:^{ [self feedMeterThen:^{ [self afterSpin]; }]; }];
+        [self presentWinsThen:^{ [self feedMeterThen:^{ [self playFreeSpinsRaceThen:^{ [self afterSpin]; }]; }]; }];
     }];
 }
 
 - (void)afterSpin {
     _busy = NO;
     [self updateControls];
+    if (_autoSpin) {
+        [self after:0.45 do:^{ [self autoSpinNext]; }];
+        return;
+    }
     if (_balance <= 0) [self after:0.5 do:^{ [self showCoinStore]; }];
+}
+
+#pragma mark - Free spins race
+
+/// The paid spin's free_spins block, when the server ran a race.
+- (NSDictionary *)freeSpinsBlock {
+    return [self.result[@"free_spins"] isKindOfClass:NSDictionary.class] ? self.result[@"free_spins"] : nil;
+}
+
+- (BOOL)hasFreeSpinsRace {
+    NSArray *spins = [self.freeSpinsBlock[@"spins"] isKindOfClass:NSArray.class] ? self.freeSpinsBlock[@"spins"] : nil;
+    return spins.count > 0;
+}
+
+/// Left edge of a car whose front has covered `progress` spaces.
+- (CGFloat)raceCarLeftForProgress:(NSInteger)progress {
+    CGFloat span = MAX(10, self.raceRoadWidth - 34 - 16 - 46);
+    CGFloat fraction = self.raceTrackMax > 0 ? (CGFloat)progress / self.raceTrackMax : 0;
+    return 34 + span * MIN(1, MAX(0, fraction));
+}
+
+- (void)buildRacePanel {
+    CGFloat width = self.view.bounds.size.width - 20;
+    CGFloat top = self.view.safeAreaInsets.top + 4;
+    UIView *panel = [[UIView alloc] initWithFrame:CGRectMake(10, top, width, 176)];
+    panel.backgroundColor = [NRC(0x10131F) colorWithAlphaComponent:0.97];
+    panel.layer.cornerRadius = 16;
+    panel.layer.borderWidth = 1;
+    panel.layer.borderColor = [NRGold() colorWithAlphaComponent:0.55].CGColor;
+    panel.layer.shadowColor = UIColor.blackColor.CGColor;
+    panel.layer.shadowOpacity = 0.5; panel.layer.shadowRadius = 14; panel.layer.shadowOffset = CGSizeMake(0, 6);
+    [self.view addSubview:panel];
+    self.racePanel = panel;
+
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(14, 9, width - 120, 24)];
+    title.text = NRLoc(@"BRSlot.NR.Race.Title", @"🏁 FREE SPINS RACE");
+    title.font = [UIFont systemFontOfSize:16 weight:UIFontWeightHeavy];
+    title.textColor = NRGold();
+    title.adjustsFontSizeToFitWidth = YES;
+    title.minimumScaleFactor = 0.7;
+    [panel addSubview:title];
+
+    self.raceMultiplierLabel = [[UILabel alloc] initWithFrame:CGRectMake(width - 108, 4, 60, 32)];
+    self.raceMultiplierLabel.text = @"×1";
+    self.raceMultiplierLabel.font = [UIFont systemFontOfSize:24 weight:UIFontWeightBlack];
+    self.raceMultiplierLabel.textColor = NRGold();
+    self.raceMultiplierLabel.textAlignment = NSTextAlignmentRight;
+    [panel addSubview:self.raceMultiplierLabel];
+
+    UIButton *skip = [UIButton buttonWithType:UIButtonTypeSystem];
+    skip.frame = CGRectMake(width - 44, 8, 36, 24);
+    [skip setTitle:NRLoc(@"BRSlot.NR.Race.Skip", @"Skip") forState:UIControlStateNormal];
+    [skip setTitleColor:[UIColor colorWithWhite:1 alpha:0.75] forState:UIControlStateNormal];
+    skip.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    [skip addTarget:self action:@selector(raceSkipTapped) forControlEvents:UIControlEventTouchUpInside];
+    [panel addSubview:skip];
+
+    UIView *road = [[UIView alloc] initWithFrame:CGRectMake(10, 40, width - 20, 96)];
+    road.backgroundColor = NRC(0x1A1D29);
+    road.layer.cornerRadius = 10;
+    road.clipsToBounds = YES;
+    [panel addSubview:road];
+    self.raceRoadWidth = road.frame.size.width;
+
+    // Lane dashes.
+    for (NSInteger lane = 1; lane < 4; lane++) {
+        UIView *dash = [[UIView alloc] initWithFrame:CGRectMake(30, lane * 24 - 1, road.frame.size.width - 44, 1)];
+        dash.backgroundColor = [UIColor colorWithWhite:1 alpha:0.14];
+        [road addSubview:dash];
+    }
+    // Start line and chequered finish.
+    UIView *start = [[UIView alloc] initWithFrame:CGRectMake(30, 0, 2, 96)];
+    start.backgroundColor = [UIColor colorWithWhite:1 alpha:0.65];
+    [road addSubview:start];
+    UIView *finish = [[UIView alloc] initWithFrame:CGRectMake(road.frame.size.width - 12, 0, 10, 96)];
+    finish.backgroundColor = NRChequerColor();
+    [road addSubview:finish];
+
+    // Checkpoints: a flag and its multiplier at 5 / 10 / 15 / 20 spaces.
+    self.raceCheckpointLabels = [NSMutableArray array];
+    NSArray<NSNumber *> *checkpoints = @[@5, @10, @15, @20];
+    for (NSUInteger i = 0; i < checkpoints.count; i++) {
+        NSInteger at = checkpoints[i].integerValue;
+        CGFloat centerX = [self raceCarLeftForProgress:at] + 23;
+        UIImageView *flag = [[UIImageView alloc] initWithImage:[BRNitroRallyArt imageForSymbol:NRSymbolFlag size:CGSizeMake(15, 15)]];
+        flag.frame = CGRectMake(centerX - 7.5, 2, 15, 15);
+        flag.alpha = 0.55;
+        [road addSubview:flag];
+        UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(centerX - 13, 17, 26, 12)];
+        label.text = [NSString stringWithFormat:@"×%ld", (long)(i + 2)];
+        label.font = [UIFont systemFontOfSize:10 weight:UIFontWeightBold];
+        label.textColor = [UIColor colorWithWhite:1 alpha:0.55];
+        label.textAlignment = NSTextAlignmentCenter;
+        [road addSubview:label];
+        [self.raceCheckpointLabels addObject:label];
+    }
+
+    // Rival cars: decoration only — their pace is random and decides nothing.
+    self.raceRivalCars = [NSMutableArray array];
+    self.raceRivalProgress = [NSMutableArray array];
+    NSArray<UIColor *> *glows = @[NRC(0xE8262E), NRC(0x4FD8FF), NRC(0xB46BFF)];
+    for (NSInteger i = 0; i < 3; i++) {
+        UIImageView *car = [[UIImageView alloc] initWithImage:[BRNitroRallyArt meterCarWithSize:CGSizeMake(40, 20)]];
+        car.frame = CGRectMake([self raceCarLeftForProgress:0] + 3, 5 + i * 24, 40, 20);
+        car.alpha = 0.88;
+        car.layer.shadowColor = glows[i].CGColor;
+        car.layer.shadowOpacity = 0.9; car.layer.shadowRadius = 5; car.layer.shadowOffset = CGSizeZero;
+        [road addSubview:car];
+        [self.raceRivalCars addObject:car];
+        [self.raceRivalProgress addObject:@0];
+    }
+
+    // The player's car, bottom lane, gold glow and a YOU tag.
+    UILabel *you = [[UILabel alloc] initWithFrame:CGRectMake([self raceCarLeftForProgress:0], 55, 46, 11)];
+    you.text = NRLoc(@"BRSlot.NR.Race.You", @"YOU");
+    you.font = [UIFont systemFontOfSize:9 weight:UIFontWeightBlack];
+    you.textColor = NRGold();
+    you.textAlignment = NSTextAlignmentCenter;
+    you.tag = 771;   // found again when the car moves
+    [road addSubview:you];
+    self.raceCarView = [[UIImageView alloc] initWithImage:[BRNitroRallyArt meterCarWithSize:CGSizeMake(46, 23)]];
+    self.raceCarView.frame = CGRectMake([self raceCarLeftForProgress:0], 68, 46, 23);
+    self.raceCarView.layer.shadowColor = NRGold().CGColor;
+    self.raceCarView.layer.shadowOpacity = 1; self.raceCarView.layer.shadowRadius = 7; self.raceCarView.layer.shadowOffset = CGSizeZero;
+    [road addSubview:self.raceCarView];
+
+    // The start flag, waved by the panel's intro.
+    self.raceFlagView = [[UIImageView alloc] initWithImage:[BRNitroRallyArt imageForSymbol:NRSymbolFlag size:CGSizeMake(40, 40)]];
+    self.raceFlagView.frame = CGRectMake(16, 30, 40, 40);
+    [panel addSubview:self.raceFlagView];
+
+    self.raceStatusLabel = [[UILabel alloc] initWithFrame:CGRectMake(14, 144, width - 28, 22)];
+    self.raceStatusLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    self.raceStatusLabel.textColor = [UIColor colorWithWhite:1 alpha:0.92];
+    self.raceStatusLabel.textAlignment = NSTextAlignmentCenter;
+    self.raceStatusLabel.adjustsFontSizeToFitWidth = YES;
+    self.raceStatusLabel.minimumScaleFactor = 0.75;
+    [panel addSubview:self.raceStatusLabel];
+
+    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(raceSkipTapped)];
+    [panel addGestureRecognizer:tap];
+}
+
+- (void)raceSkipTapped {
+    self.raceSkipRequested = YES;
+}
+
+- (void)markRaceCheckpointsThroughProgress:(NSInteger)progress {
+    NSArray<NSNumber *> *checkpoints = @[@5, @10, @15, @20];
+    for (NSUInteger i = 0; i < checkpoints.count && i < self.raceCheckpointLabels.count; i++) {
+        UILabel *label = self.raceCheckpointLabels[i];
+        BOOL crossed = progress >= checkpoints[i].integerValue;
+        label.textColor = crossed ? NRGold() : [UIColor colorWithWhite:1 alpha:0.55];
+        label.font = [UIFont systemFontOfSize:crossed ? 12 : 10 weight:UIFontWeightBlack];
+    }
+}
+
+- (void)raceAdvanceCarToProgress:(NSInteger)progress duration:(NSTimeInterval)duration {
+    CGFloat x = [self raceCarLeftForProgress:progress];
+    UIView *road = self.raceCarView.superview;
+    UILabel *you = [road viewWithTag:771];
+    [UIView animateWithDuration:duration delay:0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
+        CGRect f = self.raceCarView.frame; f.origin.x = x; self.raceCarView.frame = f;
+        CGRect yf = you.frame; yf.origin.x = x; you.frame = yf;
+        for (NSUInteger i = 0; i < self.raceRivalCars.count; i++) {
+            NSInteger p = self.raceRivalProgress[i].integerValue + (NSInteger)arc4random_uniform(3);
+            p = MIN(p, progress + 3);
+            self.raceRivalProgress[i] = @(p);
+            CGRect rf = self.raceRivalCars[i].frame;
+            rf.origin.x = [self raceCarLeftForProgress:p] + 3;
+            self.raceRivalCars[i].frame = rf;
+        }
+    } completion:nil];
+}
+
+- (void)playFreeSpinsRaceThen:(dispatch_block_t)completion {
+    if (![self hasFreeSpinsRace]) { completion(); return; }
+    NSDictionary *fs = self.freeSpinsBlock;
+    NSArray *spins = fs[@"spins"];
+    self.raceSkipRequested = NO;
+    self.raceTrackMax = MAX(25, NRInteger(fs[@"race_progress"]) + 2);
+    [self buildRacePanel];
+    [self.audio playFlagFanfare];
+    BOOL rm = UIAccessibilityIsReduceMotionEnabled();
+    self.raceStatusLabel.text = NRLoc(@"BRSlot.NR.Race.Ready", @"Ready…");
+    if (!rm) {
+        CABasicAnimation *wave = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+        wave.fromValue = @(-0.22); wave.toValue = @(0.22);
+        wave.duration = 0.16; wave.autoreverses = YES; wave.repeatCount = 5;
+        [self.raceFlagView.layer addAnimation:wave forKey:@"nrFlagWave"];
+    }
+    [self after:(rm ? 0.3 : 1.05) do:^{
+        self.raceStatusLabel.text = NRLoc(@"BRSlot.NR.Race.Go", @"GO!");
+        [self.audio startRevLevel:2];
+        [self racePlaySpinAtIndex:0 previousProgress:0 spins:spins completion:completion];
+    }];
+}
+
+/// Lands one free spin's reels, faster than a paid spin and with no
+/// meter or balance side effects: the round was settled by the server
+/// with the paid spin, this is presentation only.
+- (void)raceRevealThen:(dispatch_block_t)completion {
+    [self stopReelLoops];
+    NSUInteger epoch = _epoch;
+    BOOL rm = UIAccessibilityIsReduceMotionEnabled();
+    CGFloat s = _cellSize;
+    if (rm || s < 10) {
+        for (int r = 0; r < NR_REELS; r++) {
+            int shown[NR_ROWS];
+            for (int row = 0; row < NR_ROWS; row++) shown[row] = _wildReel[r] ? NRFiller(NO) : _grid[r][row];
+            [self configureStripForReel:r final:shown old:_board[r] fillers:0];
+            for (int row = 0; row < NR_ROWS; row++) _board[r][row] = _grid[r][row];
+        }
+        completion();
+        return;
+    }
+    __block NSInteger stopped = 0;
+    for (NSInteger r = 0; r < NR_REELS; r++) {
+        NSInteger K = 5;
+        int shown[NR_ROWS];
+        for (int row = 0; row < NR_ROWS; row++) shown[row] = _wildReel[r] ? NRFiller(NO) : _grid[r][row];
+        [self configureStripForReel:r final:shown old:_board[r] fillers:K];
+        UIView *strip = self.strips[r];
+        CGRect start = CGRectMake(0, -(CGFloat)(4 + K) * s, s, strip.frame.size.height);
+        CGRect end = CGRectMake(0, -s, s, start.size.height);
+        CGRect over = CGRectOffset(end, 0, s * 0.12);
+        strip.frame = start;
+        [UIView animateWithDuration:0.5 + r * 0.1 delay:0 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{
+            strip.frame = over;
+        } completion:^(BOOL finished) {
+            [UIView animateWithDuration:0.1 animations:^{ strip.frame = end; } completion:nil];
+            if (self->_epoch != epoch || self->_leaving) return;
+            [self.audio playReelStop:r];
+            for (int row = 0; row < NR_ROWS; row++) self->_board[r][row] = self->_grid[r][row];
+            stopped++;
+            if (stopped == NR_REELS) completion();
+        }];
+    }
+}
+
+- (void)racePlaySpinAtIndex:(NSInteger)index previousProgress:(NSInteger)previousProgress spins:(NSArray *)spins completion:(dispatch_block_t)completion {
+    if (self.raceSkipRequested) { [self raceSkipToFinishWithSpins:spins completion:completion]; return; }
+    if (index >= (NSInteger)spins.count) { [self raceFinishWithCompletion:completion]; return; }
+    NSDictionary *entry = [spins[index] isKindOfClass:NSDictionary.class] ? spins[index] : nil;
+    if (!entry || ![self parseResult:entry]) {
+        [self racePlaySpinAtIndex:index + 1 previousProgress:previousProgress spins:spins completion:completion];
+        return;
+    }
+    self.raceStatusLabel.text = [NSString stringWithFormat:NRLoc(@"BRSlot.NR.Race.Spin", @"Spin %ld of %ld"), (long)(index + 1), (long)spins.count];
+    [self.audio playSpinStart];
+    [self raceRevealThen:^{
+        if (self.raceSkipRequested) { [self raceSkipToFinishWithSpins:spins completion:completion]; return; }
+        [self dropWildsThen:^{
+            if (self.raceSkipRequested) { [self raceSkipToFinishWithSpins:spins completion:completion]; return; }
+            [self racePresentEntry:entry previousProgress:previousProgress then:^{
+                [self racePlaySpinAtIndex:index + 1 previousProgress:NRInteger(entry[@"race_progress"]) spins:spins completion:completion];
+            }];
+        }];
+    }];
+}
+
+- (void)racePresentEntry:(NSDictionary *)entry previousProgress:(NSInteger)previousProgress then:(dispatch_block_t)then {
+    NSInteger payout = NRInteger(entry[@"payout"]);
+    NSInteger progress = NRInteger(entry[@"race_progress"]);
+    NSArray *winners = [entry[@"winning_lines"] isKindOfClass:NSArray.class] ? entry[@"winning_lines"] : @[];
+    NSArray<UIColor *> *palette = NRLineColors();
+    for (NSDictionary *line in winners) {
+        if (![line isKindOfClass:NSDictionary.class]) continue;
+        NSArray *rows = [line[@"rows"] isKindOfClass:NSArray.class] ? line[@"rows"] : @[];
+        NSInteger matches = MIN(5, MAX(0, NRInteger(line[@"matches"])));
+        UIColor *color = palette[MAX(0, NRInteger(line[@"index"])) % (NSInteger)palette.count];
+        for (NSInteger col = 0; col < matches && col < (NSInteger)rows.count; col++) {
+            NSInteger row = NRInteger(rows[col]);
+            if (row >= 0 && row < NR_ROWS) [self lightCellAtReel:col row:row color:color pulse:NO];
+        }
+    }
+    if (payout > 0) {
+        [self setMessage:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.Race.SpinWin", @"Free spin +%ld"), (long)payout] highlight:YES];
+        [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, _spinWager)];
+    }
+    BOOL rm = UIAccessibilityIsReduceMotionEnabled();
+    [self raceAdvanceCarToProgress:progress duration:(rm ? 0.05 : 0.6)];
+    NSInteger oldMult = MIN(5, 1 + previousProgress / 5);
+    NSInteger newMult = MIN(5, 1 + progress / 5);
+    NSInteger added = NRInteger(entry[@"spins_added"]);
+    [self after:(rm ? 0.1 : 0.65) do:^{
+        [self clearHighlights];
+        if (newMult > oldMult) {
+            self.raceMultiplierLabel.text = [NSString stringWithFormat:@"×%ld", (long)newMult];
+            [self markRaceCheckpointsThroughProgress:progress];
+            [UIView animateWithDuration:0.18 animations:^{ self.raceMultiplierLabel.transform = CGAffineTransformMakeScale(1.35, 1.35); } completion:^(BOOL f) {
+                [UIView animateWithDuration:0.22 delay:0 usingSpringWithDamping:0.5 initialSpringVelocity:0 options:0 animations:^{ self.raceMultiplierLabel.transform = CGAffineTransformIdentity; } completion:nil];
+            }];
+            [self.audio playFlagFanfare];
+            [self haptic:UIImpactFeedbackStyleMedium];
+            self.raceStatusLabel.text = [NSString stringWithFormat:NRLoc(@"BRSlot.NR.Race.MultiplierUp", @"Multiplier ×%ld!"), (long)newMult];
+        }
+        if (added > 0) {
+            self.raceStatusLabel.text = [NSString stringWithFormat:NRLoc(@"BRSlot.NR.Race.Added", @"+%ld FREE SPINS!"), (long)added];
+            [self.audio playNitroNoteAtIndex:3];
+            [self haptic:UIImpactFeedbackStyleHeavy];
+        }
+        [self after:(added > 0 || newMult > oldMult ? 0.7 : 0.15) do:then];
+    }];
+}
+
+- (void)raceSkipToFinishWithSpins:(NSArray *)spins completion:(dispatch_block_t)completion {
+    NSDictionary *last = spins.lastObject;
+    if ([last isKindOfClass:NSDictionary.class] && [self parseResult:last]) {
+        for (int r = 0; r < NR_REELS; r++) for (int row = 0; row < NR_ROWS; row++) _board[r][row] = _grid[r][row];
+        _stripsBuilt = NO;
+        [self layoutReelsIfNeeded];
+    }
+    [self removeWildBlocksAnimated:NO];
+    [self clearHighlights];
+    NSDictionary *fs = self.freeSpinsBlock;
+    NSInteger progress = NRInteger(fs[@"race_progress"]);
+    [self raceAdvanceCarToProgress:progress duration:0.2];
+    self.raceMultiplierLabel.text = [NSString stringWithFormat:@"×%ld", (long)MAX(1, NRInteger(fs[@"race_multiplier"]))];
+    [self markRaceCheckpointsThroughProgress:progress];
+    self.raceStatusLabel.text = NRLoc(@"BRSlot.NR.Race.Finish", @"🏁 Finish!");
+    [self after:0.3 do:^{ [self raceFinishWithCompletion:completion]; }];
+}
+
+- (void)raceFinishWithCompletion:(dispatch_block_t)completion {
+    [self.audio stopRev];
+    NSDictionary *res = self.result;
+    NSDictionary *fs = self.freeSpinsBlock;
+    NSInteger lineWins = NRInteger(fs[@"line_wins"]);
+    NSInteger mult = MAX(1, NRInteger(fs[@"race_multiplier"]));
+    NSInteger bonus = NRInteger(fs[@"bonus_payout"]);
+    NSInteger finalBalance = NRInteger(res[@"balance"]);
+    NSInteger basePayout = NRInteger(res[@"payout"]) - bonus;
+    self.raceStatusLabel.text = NRLoc(@"BRSlot.NR.Race.Finish", @"🏁 Finish!");
+    if (!UIAccessibilityIsReduceMotionEnabled()) [self startConfettiIn:self.racePanel duration:1.2 intensity:1.0];
+    [self.audio playFlagFanfare];
+    [self after:1.0 do:^{
+        [UIView animateWithDuration:0.3 animations:^{ self.racePanel.alpha = 0; } completion:^(BOOL f) {
+            [self.racePanel removeFromSuperview];
+            self.racePanel = nil;
+        }];
+        if (bonus > 0) {
+            [self setMessage:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.Race.Bonus", @"🏁 Race bonus · %ld × %ld = %ld coins!"), (long)lineWins, (long)mult, (long)bonus] highlight:YES];
+            [self.audio playWinForPayoutRatio:(double)bonus / (double)MAX(1, self->_spinWager)];
+            [self countLabel:self.winLabel from:basePayout to:NRInteger(res[@"payout"]) duration:0.8 formatter:^NSString *(NSInteger v) { return NRNum(v); }];
+            NSInteger from = self->_balance;
+            self->_balance = finalBalance;
+            self->_balanceChecked = YES;
+            [self countLabel:self.balanceLabel from:from to:finalBalance duration:0.8 formatter:^NSString *(NSInteger v) {
+                return [NSString stringWithFormat:NRLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+            }];
+            [self pulseWin];
+        } else {
+            [self setMessage:NRLoc(@"BRSlot.NR.Race.NoBonus", @"🏁 Race finished — no line wins to multiply.") highlight:NO];
+            self->_balance = finalBalance;
+            self->_balanceChecked = YES;
+            [self refreshLabels];
+        }
+        [self after:0.9 do:completion];
+    }];
+}
+
+#pragma mark - Win GIF
+
+/// Big celebrations (BIG / HUGE / MEGA WIN and JACKPOT) quietly take five
+/// snapshots while they play — the winning board, the coin volcano, the
+/// banner — and stitch them into an animated GIF. When it is ready a
+/// Download GIF button appears; the share sheet is how iOS saves it.
+- (void)captureCelebrationGIF {
+    [self.gifButton removeFromSuperview];
+    self.gifButton = nil;
+    self.gifURL = nil;
+    NSMutableArray<UIImage *> *frames = [NSMutableArray array];
+    self.gifFrames = frames;
+    NSArray<NSNumber *> *times = @[@0.05, @0.9, @1.8, @2.7, @3.6];
+    for (NSUInteger i = 0; i < times.count; i++) {
+        BOOL last = (i == times.count - 1);
+        [self after:times[i].doubleValue do:^{
+            UIImage *frame = [self celebrationSnapshot];
+            if (frame) [frames addObject:frame];
+            if (last && frames.count >= 2) [self buildCelebrationGIFWithFrames:frames];
+        }];
+    }
+}
+
+- (UIImage *)celebrationSnapshot {
+    CGSize full = self.view.bounds.size;
+    if (full.width < 10 || full.height < 10) return nil;
+    CGFloat targetWidth = 480;
+    CGFloat scale = targetWidth / full.width;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(targetWidth, full.height * scale)];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull ctx) {
+        CGContextScaleCTM(ctx.CGContext, scale, scale);
+        [self.view drawViewHierarchyInRect:self.view.bounds afterScreenUpdates:NO];
+    }];
+}
+
+- (void)buildCelebrationGIFWithFrames:(NSArray<UIImage *> *)frames {
+    NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"nitro-rally-big-win.gif"]];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        CGImageDestinationRef dest = CGImageDestinationCreateWithURL((__bridge CFURLRef)url, (__bridge CFStringRef)UTTypeGIF.identifier, frames.count, NULL);
+        if (!dest) return;
+        NSDictionary *gifProps = @{(__bridge NSString *)kCGImagePropertyGIFDictionary: @{(__bridge NSString *)kCGImagePropertyGIFLoopCount: @0}};
+        CGImageDestinationSetProperties(dest, (__bridge CFDictionaryRef)gifProps);
+        NSDictionary *frameProps = @{(__bridge NSString *)kCGImagePropertyGIFDictionary: @{(__bridge NSString *)kCGImagePropertyGIFDelayTime: @0.55}};
+        for (UIImage *frame in frames) {
+            CGImageDestinationAddImage(dest, frame.CGImage, (__bridge CFDictionaryRef)frameProps);
+        }
+        BOOL ok = CGImageDestinationFinalize(dest);
+        CFRelease(dest);
+        if (!ok) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self->_leaving) return;
+            self.gifURL = url;
+            [self showGIFDownloadButton];
+        });
+    });
+}
+
+- (void)showGIFDownloadButton {
+    [self.gifButton removeFromSuperview];
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setImage:[UIImage systemImageNamed:@"square.and.arrow.down"] forState:UIControlStateNormal];
+    [button setTitle:[@" " stringByAppendingString:NRLoc(@"BRSlot.NR.GIF.Download", @"Download GIF")] forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+    [button setTitleColor:NRGold() forState:UIControlStateNormal];
+    button.tintColor = NRGold();
+    button.backgroundColor = [NRC(0x10131F) colorWithAlphaComponent:0.92];
+    button.layer.cornerRadius = 22;
+    button.layer.borderWidth = 1;
+    button.layer.borderColor = [NRGold() colorWithAlphaComponent:0.6].CGColor;
+    button.frame = CGRectMake((self.view.bounds.size.width - 210) / 2, self.view.bounds.size.height - 170, 210, 44);
+    button.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin;
+    [button addTarget:self action:@selector(gifDownloadTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:button];
+    self.gifButton = button;
+    button.alpha = 0;
+    button.transform = CGAffineTransformMakeScale(0.85, 0.85);
+    [UIView animateWithDuration:0.3 delay:0 usingSpringWithDamping:0.6 initialSpringVelocity:0 options:0 animations:^{
+        button.alpha = 1;
+        button.transform = CGAffineTransformIdentity;
+    } completion:nil];
+}
+
+- (void)gifDownloadTapped {
+    if (!self.gifURL) return;
+    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[self.gifURL] applicationActivities:nil];
+    share.popoverPresentationController.sourceView = self.gifButton;
+    share.popoverPresentationController.sourceRect = self.gifButton.bounds;
+    [self presentViewController:share animated:YES completion:nil];
 }
 
 #pragma mark Flag wilds
@@ -1505,7 +2039,7 @@ static const int kNRPays[8][3] = {
     BOOL filled = NRBool(res[@"meter_filled"]);
     NSInteger payout = NRInteger(res[@"meter_payout"]);
     NSInteger after = MAX(0, MIN(_meterSize, NRInteger(res[@"meter_nitro"])));
-    NSInteger finalBalance = NRInteger(res[@"balance"]);
+    NSInteger finalBalance = NRInteger(res[@"balance"]) - NRInteger(res[@"bonus_payout"]);   // the race bonus lands later, at the end of the race
     if (!hasMeter || _nitroTotal <= 0) {
         if (hasMeter) { _meterNitro = after; [self updateMeterAnimated:YES]; }
         completion();
@@ -1798,8 +2332,8 @@ static NSArray<UIColor *> *NRLineColors(void) {
 
 - (void)presentWinsThen:(dispatch_block_t)completion {
     NSDictionary *res = self.result;
-    NSInteger payout = NRInteger(res[@"payout"]);
-    NSInteger balance = NRInteger(res[@"balance"]) - NRInteger(res[@"meter_payout"]);   // meter prize lands with the finish-line burst
+    NSInteger payout = NRInteger(res[@"payout"]) - NRInteger(res[@"bonus_payout"]);   // the race bonus lands at the end of the free-spins race
+    NSInteger balance = NRInteger(res[@"balance"]) - NRInteger(res[@"meter_payout"]) - NRInteger(res[@"bonus_payout"]);   // meter prize lands with the finish-line burst
     NSInteger bet = NRInteger(res[@"bet_per_line"]) ?: 1;
     NSInteger lines = NRInteger(res[@"lines"]) ?: 1;
     NSInteger fromBalance = _balance;
@@ -1808,15 +2342,21 @@ static NSArray<UIColor *> *NRLineColors(void) {
     NSArray *winners = [res[@"winning_lines"] isKindOfClass:NSArray.class] ? res[@"winning_lines"] : @[];
     if (payout <= 0) {
         [self refreshLabels];
-        [self setMessage:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.NoWin", @"No win · −%ld coins"), (long)_spinWager] highlight:NO];
+        if ([self hasFreeSpinsRace]) {
+            [self setMessage:NRLoc(@"BRSlot.NR.Race.Starting", @"🏁 Free spins race!") highlight:YES];
+        } else {
+            [self setMessage:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.NoWin", @"No win · −%ld coins"), (long)_spinWager] highlight:NO];
+        }
         [self after:0.2 do:completion];
         return;
     }
     if (NRBool(res[@"is_jackpot"])) {
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
         [self.audio playJackpotCelebration];
+        [self captureCelebrationGIF];
     } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
         [self.audio playFlagFanfare];
+        [self captureCelebrationGIF];
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return NRNum(v); }];
