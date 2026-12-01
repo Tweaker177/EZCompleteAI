@@ -1907,9 +1907,23 @@ static const int kNRPays[8][3] = {
         completion();
         return;
     }
+    // The race reels take their time, like the paid spin: a long cascade,
+    // left to right, with the same nitro tension - once two canisters are
+    // showing, the remaining reels run even longer before they decide.
+    double stopAt[NR_REELS];
+    double t = 1.6;
+    int before = 0;
+    for (int r = 0; r < NR_REELS; r++) {
+        if (r > 0) {
+            t += 0.5;
+            if (before >= 2 && before < NR_MAX_NITRO) t += 0.65;
+        }
+        stopAt[r] = t;
+        before += _nitroOnReel[r];
+    }
     __block NSInteger stopped = 0;
     for (NSInteger r = 0; r < NR_REELS; r++) {
-        NSInteger K = 5;
+        NSInteger K = MAX(6, lround(stopAt[r] * 11.0));
         int shown[NR_ROWS];
         for (int row = 0; row < NR_ROWS; row++) shown[row] = _wildReel[r] ? NRFiller(NO) : _grid[r][row];
         [self configureStripForReel:r final:shown old:_board[r] fillers:K];
@@ -1918,10 +1932,10 @@ static const int kNRPays[8][3] = {
         CGRect end = CGRectMake(0, -s, s, start.size.height);
         CGRect over = CGRectOffset(end, 0, s * 0.12);
         strip.frame = start;
-        [UIView animateWithDuration:0.65 + r * 0.13 delay:0 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{
+        [UIView animateWithDuration:stopAt[r] delay:r * 0.035 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{
             strip.frame = over;
         } completion:^(BOOL finished) {
-            [UIView animateWithDuration:0.1 animations:^{ strip.frame = end; } completion:nil];
+            [UIView animateWithDuration:0.12 animations:^{ strip.frame = end; } completion:nil];
             if (self->_epoch != epoch || self->_leaving) return;
             [self.audio playReelStop:r];
             for (int row = 0; row < NR_ROWS; row++) self->_board[r][row] = self->_grid[r][row];
