@@ -1663,7 +1663,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
                                forState:UIControlStateSelected
                              barMetrics:UIBarMetricsDefault];
     [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme secondaryTextColor]} forState:UIControlStateNormal];
-    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme userBubbleTextColor]} forState:UIControlStateSelected];
+    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme primaryTextColor]} forState:UIControlStateSelected];
     // The picker gets its own full-width row under the nav bar: as the
     // title view it was squeezed between the close and Queue buttons
     // until segment titles truncated. The bar itself now holds only
@@ -1858,7 +1858,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     self.referenceModeControl.backgroundColor = [EZTheme cardColor];
     self.referenceModeControl.selectedSegmentTintColor = [EZTheme goldColor];
     [self.referenceModeControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme secondaryTextColor]} forState:UIControlStateNormal];
-    [self.referenceModeControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme userBubbleTextColor]} forState:UIControlStateSelected];
+    [self.referenceModeControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme primaryTextColor]} forState:UIControlStateSelected];
     self.referenceModeControl.selectedSegmentIndex = self.referenceMode;
     self.referenceModeControl.accessibilityLabel = @"How to use the audio reference";
     self.referenceModeControl.enabled = self.referenceURL.isFileURL && !self.referenceModeLocked;
@@ -1940,7 +1940,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     self.variantControl.backgroundColor = [EZTheme cardColor];
     self.variantControl.selectedSegmentTintColor = [EZTheme goldColor];
     [self.variantControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme secondaryTextColor]} forState:UIControlStateNormal];
-    [self.variantControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme userBubbleTextColor]} forState:UIControlStateSelected];
+    [self.variantControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme primaryTextColor]} forState:UIControlStateSelected];
     self.variantControl.selectedSegmentIndex = 0;
     [self.variantControl addTarget:self action:@selector(variantsChanged:) forControlEvents:UIControlEventValueChanged];
     [stack addArrangedSubview:self.variantControl];
