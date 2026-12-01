@@ -53,6 +53,8 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 @property (nonatomic, strong) UILabel *emptyStateLabel;
 
 @property (nonatomic, copy) NSArray<EZTTSManifestEntry *> *clips;
+/// UUIDs of rows whose prompt title is expanded past the two-line wrap.
+@property (nonatomic, strong) NSMutableSet<NSString *> *expandedClipUUIDs;
 
 // Combine feature: UUIDs of clips picked in the History screen's multi-select mode,
 // in the order the user tapped them — that tap order becomes the concatenation order.
@@ -215,6 +217,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     NSURL *audioURL = [[EZTTSLibraryManager sharedManager] absoluteURLForEntry:entry];
 
     [cell configureWithEntry:entry audioURL:audioURL];
+    cell.titleExpanded = [self.expandedClipUUIDs containsObject:entry.uuid];
     [cell setPlaying:[self isClipUUIDActivelyPlaying:entry.uuid]];
     if ([self isClipUUIDLoaded:entry.uuid]) [cell setPlaybackProgress:[self currentPlaybackProgress] animated:NO];
 
@@ -222,8 +225,40 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     cell.onPlayTapped = ^{ [weakSelf togglePlaybackForEntry:entry]; };
     cell.onFavoriteTapped = ^{ [weakSelf toggleFavoriteForEntry:entry]; };
     cell.onShareTapped = ^{ [weakSelf presentClipActionsForEntry:entry sourceView:cell]; };
+    cell.onTitleTapped = ^{
+        if (weakSelf.tableView.isEditing) return;
+        if (!weakSelf.expandedClipUUIDs) weakSelf.expandedClipUUIDs = [NSMutableSet set];
+        if ([weakSelf.expandedClipUUIDs containsObject:entry.uuid]) {
+            [weakSelf.expandedClipUUIDs removeObject:entry.uuid];
+        } else {
+            [weakSelf.expandedClipUUIDs addObject:entry.uuid];
+        }
+        [weakSelf.tableView reloadRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationAutomatic];
+    };
 
     return cell;
+}
+
+/// Base row is 84 with a one-line title slot; each extra title line the
+/// row shows (up to two wrapped, or every line when expanded) adds one
+/// line height, and the cell's waveform keeps its size.
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
+    EZTTSManifestEntry *entry = self.clips[indexPath.row];
+    NSString *title = entry.metadata[@"title"];
+    if (![title isKindOfClass:[NSString class]] || title.length == 0) {
+        title = entry.preview.length > 0 ? entry.preview : entry.prompt;
+    }
+    UIFont *font = [UIFont boldSystemFontOfSize:18];
+    CGFloat lineHeight = ceil(font.lineHeight);
+    CGFloat textWidth = tableView.bounds.size.width - 114;
+    CGRect measured = [title boundingRectWithSize:CGSizeMake(textWidth, CGFLOAT_MAX)
+                                          options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
+                                       attributes:@{NSFontAttributeName: font}
+                                          context:nil];
+    CGFloat fullHeight = MAX(lineHeight, ceil(measured.size.height));
+    BOOL expanded = [self.expandedClipUUIDs containsObject:entry.uuid];
+    CGFloat shownHeight = expanded ? fullHeight : MIN(fullHeight, lineHeight * 2);
+    return 84 + (shownHeight - lineHeight);
 }
 
 - (nullable UISwipeActionsConfiguration *)tableView:(UITableView *)tableView

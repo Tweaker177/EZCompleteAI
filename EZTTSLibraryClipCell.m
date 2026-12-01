@@ -67,7 +67,10 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         _titleLabel = [[UILabel alloc] init];
         _titleLabel.font = [UIFont boldSystemFontOfSize:18];
         _titleLabel.textColor = EZTTSNeonText();
-        _titleLabel.numberOfLines = 1;
+        _titleLabel.numberOfLines = 2;
+        _titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+        _titleLabel.userInteractionEnabled = YES;
+        [_titleLabel addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTitleTapped)]];
         [self.contentView addSubview:_titleLabel];
 
         _subtitleLabel = [[UILabel alloc] init];
@@ -116,7 +119,11 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
     // Title first, then the voice/duration/date subtitle, then the waveform
     // filling the rest of the row; the share button sits at the bottom-right.
-    self.titleLabel.frame = CGRectMake(textX, 8, textWidth, 22);
+    // The title wraps to two lines (or every line when expanded); the rows
+    // below chain off its real height, and the controller grows the row to
+    // match, so the waveform keeps its height in every state.
+    CGFloat titleHeight = [self.titleLabel sizeThatFits:CGSizeMake(textWidth, CGFLOAT_MAX)].height;
+    self.titleLabel.frame = CGRectMake(textX, 8, textWidth, titleHeight);
     self.subtitleLabel.frame = CGRectMake(textX, CGRectGetMaxY(self.titleLabel.frame) + 2, textWidth, 14);
 
     CGFloat waveY = CGRectGetMaxY(self.subtitleLabel.frame) + 6;
@@ -129,6 +136,9 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.onPlayTapped = nil;
     self.onFavoriteTapped = nil;
     self.onShareTapped = nil;
+    self.onTitleTapped = nil;
+    _titleExpanded = NO;
+    _titleLabel.numberOfLines = 2;
     self.currentAudioPath = nil;
     [self.waveformView clear];
     [self setPlaying:NO];
@@ -197,6 +207,16 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
 - (void)handleShareTapped {
     if (self.onShareTapped) self.onShareTapped();
+}
+
+- (void)handleTitleTapped {
+    if (self.onTitleTapped) self.onTitleTapped();
+}
+
+- (void)setTitleExpanded:(BOOL)titleExpanded {
+    _titleExpanded = titleExpanded;
+    _titleLabel.numberOfLines = titleExpanded ? 0 : 2;
+    [self setNeedsLayout];
 }
 
 #pragma mark - Formatting
