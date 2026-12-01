@@ -73,6 +73,7 @@
 #import "EZMusicViewController.h"
 #import "EZTheme.h"
 #import "EZMusicArtworkService.h"
+#import "BRRemoteImageLoader.h"
 #import <AVFoundation/AVFoundation.h>
 #import <MediaPlayer/MediaPlayer.h>
 #import <MobileCoreServices/MobileCoreServices.h>
@@ -83,6 +84,7 @@
 #import "EZMediaPlayerManager.h"
 #import "EZPhotoGalleryViewController.h"
 #import "EZMusicService.h"
+#import "EZCommunityQueueViewController.h"
 #import "EZAuthManager.h"
 #import "EZEntitlementManager.h"
 #import "EZCoinStoreViewController.h"
@@ -111,9 +113,10 @@ static const NSUInteger kEZMusicUpNextLimit = 50;
 typedef NS_ENUM(NSInteger, EZMusicTab) {
     EZMusicTabLibrary   = 0,
     EZMusicTabCreate    = 1,
+    EZMusicTabCommunity = 2,
     // Not a tab: tapping this segment opens the gallery to pick photos and
     // videos for a music video, then control returns to the current tab.
-    EZMusicTabMakeVideo = 2,
+    EZMusicTabMakeVideo = 3,
 };
 
 #pragma mark - Safe value helpers
@@ -336,6 +339,7 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 @property (nonatomic, copy, nullable) void (^artworkLyricsHandler)(void);
 @property (nonatomic, copy, nullable) void (^artworkPromptHandler)(void);
 @property (nonatomic, copy, nullable) void (^artworkRemixHandler)(void);
+@property (nonatomic, copy, nullable) void (^artworkCustomHandler)(void);
 /// Set for finished songs only; also drives the edit button's visibility.
 @property (nonatomic, copy, nullable) void (^renameHandler)(void);
 @property (nonatomic, copy, nullable) void (^playHandler)(void);
@@ -405,9 +409,9 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     _detailLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     [self.contentView addSubview:_detailLabel];
 
-    _favoriteView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"heart.fill"]];
+    _favoriteView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"star.fill"]];
     _favoriteView.translatesAutoresizingMaskIntoConstraints = NO;
-    _favoriteView.tintColor = [UIColor systemRedColor];
+    _favoriteView.tintColor = [UIColor systemYellowColor];
     _favoriteView.hidden = YES;
     [self.contentView addSubview:_favoriteView];
 
@@ -484,7 +488,7 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
                         configurationForMenuAtLocation:(CGPoint)location {
     if (!self.artworkGenerateHandler && !self.artworkLyricsHandler &&
         !self.artworkPromptHandler && !self.artworkRemixHandler &&
-        !self.renameHandler) return nil;
+        !self.artworkCustomHandler && !self.renameHandler) return nil;
     __weak typeof(self) weakSelf = self;
     return [UIContextMenuConfiguration configurationWithIdentifier:nil
                                                    previewProvider:nil
@@ -530,6 +534,14 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
                 if (weakSelf.artworkGenerateHandler) weakSelf.artworkGenerateHandler();
             }]];
         }
+        if (weakSelf.artworkCustomHandler) {
+            [actions addObject:[UIAction actionWithTitle:EZMusicText(@"EZMusic.Menu.CustomCover", @"Custom Cover")
+                                                     image:[UIImage systemImageNamed:@"photo.on.rectangle"]
+                                                identifier:nil
+                                                   handler:^(__kindof UIAction *action) {
+                if (weakSelf.artworkCustomHandler) weakSelf.artworkCustomHandler();
+            }]];
+        }
         return [UIMenu menuWithTitle:@"" children:actions];
     }];
 }
@@ -541,6 +553,7 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     self.artworkLyricsHandler = nil;
     self.artworkPromptHandler = nil;
     self.artworkRemixHandler = nil;
+    self.artworkCustomHandler = nil;
     self.renameHandler = nil;
     self.accessibilityCustomActions = nil;
     [self setGenerating:NO];
@@ -653,11 +666,106 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 
 @end
 
+#pragma mark - Options sheet
+
+/// A styled replacement for the stock action sheet, presented the same
+/// way as the text sheets above (page sheet, grabber, Done button, theme
+/// colors) so the player's menus look like the rest of the app: one row
+/// per option with an SF Symbol icon and a hairline between rows. Each
+/// option is a dictionary with "title", "icon" (an SF Symbol name) and
+/// "handler" (a block run after the sheet dismisses).
+@interface EZMusicOptionsSheetViewController : UIViewController
+@property (nonatomic, copy) NSString *heading;
+@property (nonatomic, copy) NSArray<NSDictionary *> *options;
+@end
+
+@implementation EZMusicOptionsSheetViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = self.heading;
+    self.view.backgroundColor = [EZTheme chatBackgroundColor];
+    self.navigationItem.rightBarButtonItem =
+        [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+                                                      target:self
+                                                      action:@selector(doneTapped)];
+
+    UIScrollView *scrollView = [[UIScrollView alloc] init];
+    scrollView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:scrollView];
+    UIStackView *stack = [[UIStackView alloc] init];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [scrollView addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [scrollView.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+        [scrollView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [scrollView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [scrollView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [stack.topAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.topAnchor],
+        [stack.leadingAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.leadingAnchor],
+        [stack.trailingAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.trailingAnchor],
+        [stack.bottomAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.bottomAnchor],
+        [stack.widthAnchor constraintEqualToAnchor:scrollView.frameLayoutGuide.widthAnchor],
+    ]];
+
+    NSInteger index = 0;
+    for (NSDictionary *option in self.options) {
+        if (index > 0) {
+            UIView *hairline = [[UIView alloc] init];
+            hairline.backgroundColor = [EZTheme hairlineColor];
+            [hairline.heightAnchor constraintEqualToConstant:1.0 / UIScreen.mainScreen.scale].active = YES;
+            [stack addArrangedSubview:hairline];
+        }
+        UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
+        row.tag = index;
+        [row addTarget:self action:@selector(optionTapped:) forControlEvents:UIControlEventTouchUpInside];
+        UIImageView *iconView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:option[@"icon"]]];
+        iconView.tintColor = [EZTheme primaryTextColor];
+        iconView.contentMode = UIViewContentModeScaleAspectFit;
+        iconView.translatesAutoresizingMaskIntoConstraints = NO;
+        [row addSubview:iconView];
+        UILabel *titleLabel = [[UILabel alloc] init];
+        titleLabel.text = option[@"title"];
+        titleLabel.font = [UIFont systemFontOfSize:17];
+        titleLabel.textColor = [EZTheme primaryTextColor];
+        titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        [row addSubview:titleLabel];
+        [NSLayoutConstraint activateConstraints:@[
+            [row.heightAnchor constraintEqualToConstant:54],
+            [iconView.leadingAnchor constraintEqualToAnchor:row.leadingAnchor constant:20],
+            [iconView.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
+            [iconView.widthAnchor constraintEqualToConstant:24],
+            [iconView.heightAnchor constraintEqualToConstant:24],
+            [titleLabel.leadingAnchor constraintEqualToAnchor:iconView.trailingAnchor constant:14],
+            [titleLabel.trailingAnchor constraintLessThanOrEqualToAnchor:row.trailingAnchor constant:-20],
+            [titleLabel.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
+        ]];
+        row.accessibilityLabel = option[@"title"];
+        [stack addArrangedSubview:row];
+        index += 1;
+    }
+}
+
+- (void)optionTapped:(UIButton *)sender {
+    NSDictionary *option = self.options[(NSUInteger)sender.tag];
+    void (^handler)(void) = option[@"handler"];
+    [self dismissViewControllerAnimated:YES completion:^{
+        if (handler) handler();
+    }];
+}
+
+- (void)doneTapped {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+@end
+
 #pragma mark - Full-screen player
 
 /// The full-screen player, modelled on the system music player's layout:
 /// the song's cover at full width over a blurred, navy-tinted take on the
-/// cover itself, the title with its heart and menu, a scrub bar with the
+/// cover itself, the title with its star and menu, a scrub bar with the
 /// elapsed and remaining times, large transport controls, the system
 /// volume slider, and a bottom row with Lyrics, the output route and the
 /// rest of the playlist.
@@ -678,7 +786,7 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 @property (nonatomic, copy, nullable) void (^onRename)(NSString *entryID);
 @property (nonatomic, copy, nullable) void (^onShare)(NSString *entryID);
 /// Re-reads the current song and playback state. The owner calls this
-/// after changing state the screen shows (for example the favorite heart).
+/// after changing state the screen shows (for example the favorite star).
 - (void)refresh;
 @end
 
@@ -694,6 +802,7 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 @property (nonatomic, strong) UIButton *playButton;
 @property (nonatomic, strong) UIButton *lyricsButton;
 @property (nonatomic, copy) NSString *shownEntryID;
+@property (nonatomic, copy) NSString *remoteArtworkRequestedFor;
 @property (nonatomic) BOOL scrubbing;
 @end
 
@@ -1018,6 +1127,24 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 
 #pragma mark - Refresh
 
+/// Fetches a streamed song's cover through the shared loader and shows
+/// it (artwork + backdrop) if this screen is still on that song when
+/// it lands. One request per song per showing — refresh ticks don't
+/// re-ask, they read the loader's cache through this same call.
+- (void)loadRemoteArtworkFromURLString:(NSString *)urlString forEntryID:(NSString *)entryID {
+    self.remoteArtworkRequestedFor = entryID;
+    __weak typeof(self) weakSelf = self;
+    [[BRRemoteImageLoader shared] loadImageFromURLString:urlString completion:^(UIImage *image) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || !image) return;
+        if (![strongSelf.shownEntryID isEqualToString:entryID]) return;
+        strongSelf.artworkView.contentMode = UIViewContentModeScaleAspectFill;
+        strongSelf.artworkView.image = image;
+        strongSelf.backdropView.image = image;
+        strongSelf.backdropView.hidden = NO;
+    }];
+}
+
 - (void)refresh {
     NSDictionary *entry = self.currentEntryProvider ? self.currentEntryProvider() : nil;
     NSString *entryID = EZMusicString(entry[@"id"]);
@@ -1025,6 +1152,7 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 
     if (![entryID isEqualToString:self.shownEntryID]) {
         self.shownEntryID = entryID;
+        self.remoteArtworkRequestedFor = nil;
         self.titleLabel.text = EZMusicString(entry[@"title"]);
         UIImage *artwork = entryID.length ? [[EZMusicArtworkService sharedService] cachedArtworkForEntryID:entryID] : nil;
         if (artwork) {
@@ -1037,6 +1165,11 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
             self.artworkView.image = [UIImage systemImageNamed:@"music.note"
                                              withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:64]];
             self.backdropView.hidden = YES;
+            // A streamed song has no local cover; its fetched one comes
+            // through the shared loader instead (community entries carry
+            // image_url in their adapted entry shape).
+            NSString *remoteURL = EZMusicString(entry[@"image_url"]);
+            if (remoteURL.length) [self loadRemoteArtworkFromURLString:remoteURL forEntryID:entryID];
         }
         NSString *lyrics = entry ? [[EZMusicLibraryManager sharedManager] lyricsForEntry:entry] : @"";
         self.lyricsButton.enabled = lyrics.length > 0;
@@ -1049,18 +1182,22 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
             self.artworkView.image = artwork;
             self.backdropView.image = artwork;
             self.backdropView.hidden = NO;
+        } else if (!artwork && self.artworkView.contentMode != UIViewContentModeScaleAspectFill &&
+                   ![self.remoteArtworkRequestedFor isEqualToString:entryID]) {
+            NSString *remoteURL = EZMusicString(entry[@"image_url"]);
+            if (remoteURL.length) [self loadRemoteArtworkFromURLString:remoteURL forEntryID:entryID];
         }
     }
 
     self.detailLabel.text = self.subtitleProvider ? self.subtitleProvider() : nil;
 
     BOOL favorite = [entry[@"is_favorite"] boolValue];
-    [self.favoriteButton setImage:[UIImage systemImageNamed:favorite ? @"heart.fill" : @"heart"
+    [self.favoriteButton setImage:[UIImage systemImageNamed:favorite ? @"star.fill" : @"star"
                                             withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:21]]
                          forState:UIControlStateNormal];
-    self.favoriteButton.tintColor = favorite ? [UIColor systemRedColor] : [EZTheme primaryTextColor];
-    self.favoriteButton.accessibilityLabel = favorite ? EZMusicText(@"EZMusic.Action.Unfavorite", @"Unfavorite")
-                                                      : EZMusicText(@"EZMusic.Action.Favorite", @"Favorite");
+    self.favoriteButton.tintColor = favorite ? [EZTheme goldColor] : [EZTheme primaryTextColor];
+    self.favoriteButton.accessibilityLabel = favorite ? EZMusicText(@"EZMusic.Action.Unfavorite", @"Unstar")
+                                                      : EZMusicText(@"EZMusic.Action.Favorite", @"Star");
 
     BOOL playing = entryID.length && [player isCurrentItemWithIdentifier:entryID] &&
                    player.state == EZMediaPlayerStatePlaying;
@@ -1133,29 +1270,48 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     [self presentViewController:navigation animated:YES completion:nil];
 }
 
+/// Presents the styled options sheet sized to its rows (capped, with
+/// scrolling, when the list is long), matching how the text sheets are
+/// presented from this screen.
+- (void)presentOptionsSheetWithHeading:(NSString *)heading options:(NSArray<NSDictionary *> *)options {
+    if (!options.count) return;
+    EZMusicOptionsSheetViewController *sheet = [[EZMusicOptionsSheetViewController alloc] init];
+    sheet.heading = heading;
+    sheet.options = options;
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:sheet];
+    navigation.modalPresentationStyle = UIModalPresentationPageSheet;
+    if (@available(iOS 15.0, *)) {
+        NSMutableArray<UISheetPresentationControllerDetent *> *detents = [NSMutableArray array];
+        if (@available(iOS 16.0, *)) {
+            CGFloat height = 116 + options.count * 54.0;
+            [detents addObject:[UISheetPresentationControllerDetent customDetentWithIdentifier:@"options"
+                                                                                        resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> context) {
+                return MIN(height, context.maximumDetentValue * 0.85);
+            }]];
+        }
+        [detents addObject:UISheetPresentationControllerDetent.largeDetent];
+        navigation.sheetPresentationController.detents = detents;
+        navigation.sheetPresentationController.prefersGrabberVisible = YES;
+    }
+    [self presentViewController:navigation animated:YES completion:nil];
+}
+
 - (void)queueTapped {
     NSArray<NSDictionary *> *queue = self.queueProvider ? self.queueProvider() : nil;
     if (!queue.count) return;
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:EZMusicText(@"EZMusic.NowPlaying.Queue", @"Up next")
-                                                                   message:nil
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
     __weak typeof(self) weakSelf = self;
+    NSMutableArray<NSDictionary *> *options = [NSMutableArray array];
     for (NSDictionary *entry in queue) {
         NSString *entryID = EZMusicString(entry[@"id"]);
         NSString *title = EZMusicString(entry[@"title"]);
         if (!entryID.length || !title.length) continue;
-        [sheet addAction:[UIAlertAction actionWithTitle:title
-                                                  style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction *action) {
-            if (weakSelf.onPlayEntry) weakSelf.onPlayEntry(entryID);
-        }]];
+        [options addObject:@{
+            @"title": title,
+            @"icon": @"music.note",
+            @"handler": ^{ if (weakSelf.onPlayEntry) weakSelf.onPlayEntry(entryID); },
+        }];
     }
-    [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Cancel", @"Cancel")
-                                              style:UIAlertActionStyleCancel
-                                            handler:nil]];
-    sheet.popoverPresentationController.sourceView = self.view;
-    sheet.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMaxY(self.view.bounds) - 60, 1, 1);
-    [self presentViewController:sheet animated:YES completion:nil];
+    [self presentOptionsSheetWithHeading:EZMusicText(@"EZMusic.NowPlaying.Queue", @"Up next") options:options];
 }
 
 - (void)menuTapped {
@@ -1164,51 +1320,52 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     if (!entryID.length) return;
     NSString *lyrics = [[EZMusicLibraryManager sharedManager] lyricsForEntry:entry];
     NSString *prompt = EZMusicString(entry[@"prompt"]);
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:EZMusicString(entry[@"title"])
-                                                                   message:nil
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
     __weak typeof(self) weakSelf = self;
+    NSMutableArray<NSDictionary *> *options = [NSMutableArray array];
     if (lyrics.length) {
-        [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Menu.Lyrics", @"Lyrics")
-                                                  style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction *action) { [weakSelf lyricsTapped]; }]];
+        [options addObject:@{
+            @"title": EZMusicText(@"EZMusic.Menu.Lyrics", @"Lyrics"),
+            @"icon": @"text.alignleft",
+            @"handler": ^{ [weakSelf lyricsTapped]; },
+        }];
     }
     if (prompt.length) {
-        [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Menu.Prompt", @"Prompt")
-                                                  style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction *action) {
-            EZMusicTextSheetViewController *textSheet = [[EZMusicTextSheetViewController alloc] init];
-            textSheet.heading = EZMusicText(@"EZMusic.Prompt.Title", @"Prompt");
-            textSheet.bodyText = prompt;
-            textSheet.accessibilityName = EZMusicText(@"EZMusic.A11y.Prompt", @"Song prompt");
-            UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:textSheet];
-            navigation.modalPresentationStyle = UIModalPresentationPageSheet;
-            if (@available(iOS 15.0, *)) {
-                navigation.sheetPresentationController.detents = @[
-                    UISheetPresentationControllerDetent.mediumDetent,
-                    UISheetPresentationControllerDetent.largeDetent,
-                ];
-                navigation.sheetPresentationController.prefersGrabberVisible = YES;
-            }
-            [weakSelf presentViewController:navigation animated:YES completion:nil];
-        }]];
+        [options addObject:@{
+            @"title": EZMusicText(@"EZMusic.Menu.Prompt", @"Prompt"),
+            @"icon": @"text.bubble",
+            @"handler": ^{
+                EZMusicTextSheetViewController *textSheet = [[EZMusicTextSheetViewController alloc] init];
+                textSheet.heading = EZMusicText(@"EZMusic.Prompt.Title", @"Prompt");
+                textSheet.bodyText = prompt;
+                textSheet.accessibilityName = EZMusicText(@"EZMusic.A11y.Prompt", @"Song prompt");
+                UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:textSheet];
+                navigation.modalPresentationStyle = UIModalPresentationPageSheet;
+                if (@available(iOS 15.0, *)) {
+                    navigation.sheetPresentationController.detents = @[
+                        UISheetPresentationControllerDetent.mediumDetent,
+                        UISheetPresentationControllerDetent.largeDetent,
+                    ];
+                    navigation.sheetPresentationController.prefersGrabberVisible = YES;
+                }
+                [weakSelf presentViewController:navigation animated:YES completion:nil];
+            },
+        }];
     }
-    [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Menu.Rename", @"Rename")
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
-        if (weakSelf.onRename) weakSelf.onRename(entryID);
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Share", @"Share")
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
-        if (weakSelf.onShare) weakSelf.onShare(entryID);
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Cancel", @"Cancel")
-                                              style:UIAlertActionStyleCancel
-                                            handler:nil]];
-    sheet.popoverPresentationController.sourceView = self.view;
-    sheet.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), 80, 1, 1);
-    [self presentViewController:sheet animated:YES completion:nil];
+    // Rename and Share act on the local library file, so they are not
+    // offered for a streamed community song.
+    if (![entry[@"community"] boolValue]) {
+        [options addObject:@{
+            @"title": EZMusicText(@"EZMusic.Menu.Rename", @"Rename"),
+            @"icon": @"pencil",
+            @"handler": ^{ if (weakSelf.onRename) weakSelf.onRename(entryID); },
+        }];
+        [options addObject:@{
+            @"title": EZMusicText(@"EZMusic.Action.Share", @"Share"),
+            @"icon": @"square.and.arrow.up",
+            @"handler": ^{ if (weakSelf.onShare) weakSelf.onShare(entryID); },
+        }];
+    }
+    [self presentOptionsSheetWithHeading:EZMusicString(entry[@"title"]) options:options];
 }
 
 @end
@@ -1218,6 +1375,151 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 
 static const NSTimeInterval kEZMusicMaximumReferenceSeconds = 120.0;
 static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL * 1024ULL;
+
+/// One row of the Community playlist: title, artist credit, play and
+/// like counts, and a like button. Built in code like the rest of this
+/// screen; the library's track cell doesn't fit (no local file —
+/// community songs stream). The cover is the one the submitter's
+/// device sent at share time, fetched through the shared remote
+/// image loader; songs without one keep the note placeholder.
+@interface EZMusicCommunityCell : UITableViewCell
+@property (nonatomic, copy, nullable) void (^likeHandler)(void);
+@property (nonatomic, weak, nullable) NSURLSessionDataTask *imageTask;
+- (void)configureWithTitle:(NSString *)title
+                    artist:(NSString *)artist
+                     plays:(NSInteger)plays
+                     likes:(NSInteger)likes
+                     liked:(BOOL)liked
+                 isCurrent:(BOOL)isCurrent
+                 isPlaying:(BOOL)isPlaying
+                  imageURL:(nullable NSString *)imageURL;
+@end
+
+@implementation EZMusicCommunityCell {
+    UILabel *_titleLabel;
+    UILabel *_artistLabel;
+    UILabel *_countsLabel;
+    UIButton *_likeButton;
+    UIImageView *_artworkView;
+    NSString *_imageURLString;
+    NSInteger _likeCount;
+    BOOL _liked;
+}
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
+    self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
+    if (!self) return nil;
+    self.backgroundColor = [UIColor clearColor];
+    _titleLabel = [UILabel new];
+    _titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    _titleLabel.textColor = [EZTheme primaryTextColor];
+    _titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.contentView addSubview:_titleLabel];
+    _artistLabel = [UILabel new];
+    _artistLabel.font = [UIFont systemFontOfSize:13];
+    _artistLabel.textColor = [EZTheme secondaryTextColor];
+    _artistLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.contentView addSubview:_artistLabel];
+    _countsLabel = [UILabel new];
+    _countsLabel.font = [UIFont systemFontOfSize:12];
+    _countsLabel.textColor = [EZTheme secondaryTextColor];
+    _countsLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.contentView addSubview:_countsLabel];
+    _likeButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    _likeButton.translatesAutoresizingMaskIntoConstraints = NO;
+    _likeButton.titleLabel.font = [UIFont systemFontOfSize:15];
+    [_likeButton addTarget:self action:@selector(likeTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.contentView addSubview:_likeButton];
+    _artworkView = [UIImageView new];
+    _artworkView.translatesAutoresizingMaskIntoConstraints = NO;
+    _artworkView.backgroundColor = [EZTheme backgroundColor];
+    _artworkView.tintColor = [EZTheme secondaryTextColor];
+    _artworkView.layer.cornerRadius = 8;
+    _artworkView.clipsToBounds = YES;
+    [self.contentView addSubview:_artworkView];
+    [self showArtworkPlaceholder];
+    [NSLayoutConstraint activateConstraints:@[
+        [_artworkView.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor constant:12],
+        [_artworkView.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor],
+        [_artworkView.widthAnchor constraintEqualToConstant:48],
+        [_artworkView.heightAnchor constraintEqualToConstant:48],
+        [_titleLabel.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:8],
+        [_titleLabel.leadingAnchor constraintEqualToAnchor:_artworkView.trailingAnchor constant:12],
+        [_titleLabel.trailingAnchor constraintLessThanOrEqualToAnchor:_likeButton.leadingAnchor constant:-8],
+        [_artistLabel.topAnchor constraintEqualToAnchor:_titleLabel.bottomAnchor constant:1],
+        [_artistLabel.leadingAnchor constraintEqualToAnchor:_titleLabel.leadingAnchor],
+        [_artistLabel.trailingAnchor constraintLessThanOrEqualToAnchor:_likeButton.leadingAnchor constant:-8],
+        [_countsLabel.topAnchor constraintEqualToAnchor:_artistLabel.bottomAnchor constant:1],
+        [_countsLabel.leadingAnchor constraintEqualToAnchor:_titleLabel.leadingAnchor],
+        [_countsLabel.bottomAnchor constraintLessThanOrEqualToAnchor:self.contentView.bottomAnchor constant:-8],
+        [_likeButton.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor],
+        [_likeButton.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor constant:-12],
+        [_likeButton.widthAnchor constraintGreaterThanOrEqualToConstant:44],
+    ]];
+    return self;
+}
+
+- (void)configureWithTitle:(NSString *)title
+                    artist:(NSString *)artist
+                     plays:(NSInteger)plays
+                     likes:(NSInteger)likes
+                     liked:(BOOL)liked
+                 isCurrent:(BOOL)isCurrent
+                 isPlaying:(BOOL)isPlaying
+                  imageURL:(NSString *)imageURL {
+    _likeCount = likes;
+    _liked = liked;
+    _titleLabel.text = title;
+    _artistLabel.text = artist;
+    _countsLabel.text = [NSString stringWithFormat:@"%@ %ld",
+        isCurrent && isPlaying ? @"⏸" : @"▶", (long)plays];
+    [self refreshLikeButton];
+    [self.imageTask cancel];
+    self.imageTask = nil;
+    _imageURLString = [imageURL copy];
+    [self showArtworkPlaceholder];
+    if (_imageURLString.length) {
+        __weak typeof(self) weakSelf = self;
+        NSString *requested = _imageURLString;
+        self.imageTask = [[BRRemoteImageLoader shared] loadImageFromURLString:requested
+            completion:^(UIImage *image) {
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf || !image) return;
+            if (![strongSelf->_imageURLString isEqualToString:requested]) return;
+            strongSelf->_artworkView.contentMode = UIViewContentModeScaleAspectFill;
+            strongSelf->_artworkView.image = image;
+        }];
+    }
+}
+
+- (void)showArtworkPlaceholder {
+    _artworkView.contentMode = UIViewContentModeCenter;
+    _artworkView.image = [UIImage systemImageNamed:@"music.note"
+                               withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:18]];
+}
+
+- (void)prepareForReuse {
+    [super prepareForReuse];
+    [self.imageTask cancel];
+    self.imageTask = nil;
+    _imageURLString = nil;
+    [self showArtworkPlaceholder];
+}
+
+- (void)refreshLikeButton {
+    NSString *heart = _liked ? @"♥" : @"♡";
+    [_likeButton setTitle:[NSString stringWithFormat:@"%@ %ld", heart, (long)_likeCount]
+                 forState:UIControlStateNormal];
+    [_likeButton setTitleColor:_liked ? [UIColor systemRedColor] : [EZTheme secondaryTextColor]
+                      forState:UIControlStateNormal];
+    _likeButton.enabled = !_liked;   // one like per player; no unlike
+}
+
+- (void)likeTapped {
+    if (self.likeHandler) self.likeHandler();
+}
+
+@end
 
 @interface EZMusicViewController () <UITableViewDataSource, UITableViewDelegate,
                                      UITextViewDelegate, UITextFieldDelegate, UIDocumentPickerDelegate,
@@ -1238,6 +1540,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 @property (nonatomic, strong) UISegmentedControl *referenceModeControl;
 @property (nonatomic, strong) UIButton *videoSoundtrackButton;
 @property (nonatomic, assign) BOOL pickingVideoSoundtrack;
+@property (nonatomic, copy, nullable) NSString *coverPickerEntryID;
 @property (nonatomic, strong) UITextField *titleField;
 @property (nonatomic, strong) UISwitch *instrumentalSwitch;
 @property (nonatomic, strong) UISlider *durationSlider;
@@ -1264,6 +1567,15 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 @property (nonatomic, strong) UIImageView *playerArtworkView;
 @property (nonatomic, strong) UIActivityIndicatorView *playerArtworkSpinner;
 @property (nonatomic, strong) EZMusicWaveformView *playerWaveformView;
+
+// Community tab
+@property (nonatomic, strong) UITableView *communityTable;
+@property (nonatomic, strong) UILabel *communityEmptyLabel;
+@property (nonatomic, strong) UIRefreshControl *communityRefreshControl;
+@property (nonatomic, strong) NSArray<NSDictionary *> *communitySongs;
+@property (nonatomic, assign) BOOL communityLoadedOnce;
+@property (nonatomic, assign) BOOL isLoadingCommunity;
+@property (nonatomic, assign) EZMusicTab currentTab;
 
 // Overlays
 @property (nonatomic, strong, nullable) UIView *busyOverlay;
@@ -1340,6 +1652,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     self.tabControl = [[UISegmentedControl alloc] initWithItems:@[
         EZMusicText(@"EZMusic.Tab.Library", @"Library"),
         EZMusicText(@"EZMusic.Tab.Create", @"Create"),
+        EZMusicText(@"EZMusic.Tab.Community", @"Featured"),
         [UIImage systemImageNamed:@"video.fill"] ?: [[UIImage alloc] init],
     ]];
     self.tabControl.selectedSegmentIndex = EZMusicTabLibrary;
@@ -1351,7 +1664,19 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
                              barMetrics:UIBarMetricsDefault];
     [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme secondaryTextColor]} forState:UIControlStateNormal];
     [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme userBubbleTextColor]} forState:UIControlStateSelected];
-    self.navigationItem.titleView = self.tabControl;
+    // The picker gets its own full-width row under the nav bar: as the
+    // title view it was squeezed between the close and Queue buttons
+    // until segment titles truncated. The bar itself now holds only
+    // the X on the left and Queue on the right; everything below the
+    // picker anchors to its bottom edge instead of the safe area.
+    self.tabControl.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.tabControl];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.tabControl.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:8],
+        [self.tabControl.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
+        [self.tabControl.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
+        [self.tabControl.heightAnchor constraintEqualToConstant:32],
+    ]];
 
     if (self.navigationController.viewControllers.firstObject == self) {
         self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
@@ -1361,6 +1686,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     }
 
     [self buildLibraryView];
+    [self buildCommunityView];
     [self buildCreateView];
     if (self.referenceURL.isFileURL && self.referenceModeLocked) {
         [[EZMusicLibraryManager sharedManager] archiveReferenceAtURL:self.referenceURL
@@ -1702,7 +2028,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     UILayoutGuide *contentGuide = self.createScrollView.contentLayoutGuide;
     UILayoutGuide *frameGuide = self.createScrollView.frameLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [self.createScrollView.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+        [self.createScrollView.topAnchor constraintEqualToAnchor:self.tabControl.bottomAnchor constant:8],
         [self.createScrollView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [self.createScrollView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
         [self.createScrollView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
@@ -1757,6 +2083,44 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
         [self.libraryTable.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
     ]];
     [self updateEmptyState];
+}
+
+#pragma mark - Building the Community tab
+
+- (void)buildCommunityView {
+    self.communityTable = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    self.communityTable.translatesAutoresizingMaskIntoConstraints = NO;
+    self.communityTable.dataSource = self;
+    self.communityTable.delegate = self;
+    self.communityTable.rowHeight = 64;
+    self.communityTable.estimatedRowHeight = 64;
+    self.communityTable.separatorInset = UIEdgeInsetsMake(0, 16, 0, 0);
+    self.communityTable.backgroundColor = [EZTheme chatBackgroundColor];
+    self.communityTable.separatorColor = [EZTheme hairlineColor];
+    self.communityTable.tableFooterView = [[UIView alloc] init];
+    [self.communityTable registerClass:[EZMusicCommunityCell class] forCellReuseIdentifier:@"EZMusicCommunityCell"];
+    self.communityTable.hidden = YES;
+
+    self.communityRefreshControl = [[UIRefreshControl alloc] init];
+    [self.communityRefreshControl addTarget:self action:@selector(loadCommunity) forControlEvents:UIControlEventValueChanged];
+    self.communityTable.refreshControl = self.communityRefreshControl;
+
+    self.communityEmptyLabel = [[UILabel alloc] init];
+    self.communityEmptyLabel.text = EZMusicText(@"EZMusic.Community.Empty", @"No featured songs yet. Share one of yours from the Library.");
+    self.communityEmptyLabel.font = [UIFont systemFontOfSize:15];
+    self.communityEmptyLabel.textColor = [EZTheme secondaryTextColor];
+    self.communityEmptyLabel.textAlignment = NSTextAlignmentCenter;
+    self.communityEmptyLabel.numberOfLines = 0;
+    self.communityTable.backgroundView = self.communityEmptyLabel;
+    self.communityEmptyLabel.hidden = YES;
+
+    [self.view addSubview:self.communityTable];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.communityTable.topAnchor constraintEqualToAnchor:self.playerBar.bottomAnchor],
+        [self.communityTable.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.communityTable.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.communityTable.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+    ]];
 }
 
 - (void)buildPlaylistHeader {
@@ -1830,7 +2194,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     self.playlistPlayButton = buttons[1];
     self.playlistNextButton = buttons[2];
     [NSLayoutConstraint activateConstraints:@[
-        [header.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+        [header.topAnchor constraintEqualToAnchor:self.tabControl.bottomAnchor constant:8],
         [header.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [header.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
         [header.heightAnchor constraintEqualToConstant:76],
@@ -1885,7 +2249,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     if (sender.selectedSegmentIndex == EZMusicTabMakeVideo) {
         // Make Video is an action, not a tab: stay on the current tab and
         // open the gallery in multi-select, where Done starts the video.
-        [self showTab:(self.libraryTable.hidden ? EZMusicTabCreate : EZMusicTabLibrary)];
+        [self showTab:self.currentTab];
         EZPhotoGalleryViewController *gallery = [EZPhotoGalleryViewController new];
         gallery.musicVideoPickMode = YES;
         [self presentViewController:[[UINavigationController alloc] initWithRootViewController:gallery]
@@ -1897,12 +2261,29 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 
 - (void)showTab:(EZMusicTab)tab {
     [self.view endEditing:YES];
+    self.currentTab = tab;
     self.createScrollView.hidden = (tab != EZMusicTabCreate);
     self.libraryTable.hidden = (tab != EZMusicTabLibrary);
-    self.playerBar.hidden = (tab != EZMusicTabLibrary);
+    self.communityTable.hidden = (tab != EZMusicTabCommunity);
+    self.playerBar.hidden = !(tab == EZMusicTabLibrary || tab == EZMusicTabCommunity);
     if (self.tabControl.selectedSegmentIndex != tab) self.tabControl.selectedSegmentIndex = tab;
     if (tab == EZMusicTabLibrary && !self.libraryLoadedOnce && !self.isLoadingPage) {
         [self loadLibraryResetting:YES];
+    }
+    if (tab == EZMusicTabCommunity && !self.communityLoadedOnce && !self.isLoadingCommunity) {
+        [self loadCommunity];
+    }
+    // The curation queue rides the admin tools: the button exists only
+    // on the Community tab and only when an admin secret is saved.
+    NSString *adminSecret = [[NSUserDefaults standardUserDefaults] stringForKey:@"EZAdminSecret"];
+    if (tab == EZMusicTabCommunity && adminSecret.length) {
+        self.navigationItem.rightBarButtonItem =
+            [[UIBarButtonItem alloc] initWithTitle:EZMusicText(@"EZMusic.Community.Queue", @"Queue")
+                                             style:UIBarButtonItemStylePlain
+                                            target:self
+                                            action:@selector(showCommunityQueue)];
+    } else if (tab != EZMusicTabCommunity) {
+        self.navigationItem.rightBarButtonItem = nil;
     }
 }
 
@@ -2181,6 +2562,28 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 
 - (void)picker:(PHPickerViewController *)picker didFinishPicking:(NSArray<PHPickerResult *> *)results {
     [picker dismissViewControllerAnimated:YES completion:nil];
+    if (self.coverPickerEntryID.length) {
+        // The cover picker: the chosen photo becomes the song's cover.
+        NSString *entryID = self.coverPickerEntryID;
+        self.coverPickerEntryID = nil;
+        NSItemProvider *provider = results.firstObject.itemProvider;
+        if (!provider) return;
+        __weak typeof(self) weakSelf = self;
+        [provider loadObjectOfClass:[UIImage class] completionHandler:^(__kindof id<NSItemProviderReading> object, NSError *error) {
+            UIImage *image = [object isKindOfClass:[UIImage class]] ? (UIImage *)object : nil;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) return;
+                if (!image) {
+                    [strongSelf presentAlertWithTitle:EZMusicText(@"EZMusic.CustomCover.PhotoFailedTitle", @"Couldn't Load Photo")
+                                              message:EZMusicText(@"EZMusic.CustomCover.PhotoFailedMessage", @"That photo couldn't be read. Try a different one.")];
+                    return;
+                }
+                [[EZMusicArtworkService sharedService] setCustomArtworkImage:image forEntryID:entryID];
+            });
+        }];
+        return;
+    }
     NSItemProvider *provider = results.firstObject.itemProvider;
     if (!provider || ![provider hasItemConformingToTypeIdentifier:@"public.movie"]) return;
     __weak typeof(self) weakSelf = self;
@@ -2850,8 +3253,92 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     }];
 }
 
+/// Custom Cover in a cover's long-press menu: the escape hatch for
+/// songs whose automatic cover the image model refused (some lyrics
+/// trip its moderation) — and for anyone who simply has their own
+/// picture in mind. Generate from the user's own words, or pick a
+/// photo; either way the result becomes the cover everywhere covers
+/// show, Featured shares included.
+- (void)presentCustomCoverOptionsForEntryID:(NSString *)entryID {
+    if (![self entryForID:entryID]) return;
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:EZMusicText(@"EZMusic.CustomCover.Title", @"Custom Cover")
+                                                                   message:nil
+                                                            preferredStyle:UIAlertControllerStyleActionSheet];
+    __weak typeof(self) weakSelf = self;
+    [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.CustomCover.Prompt", @"Generate with My Prompt")
+                                               style:UIAlertActionStyleDefault
+                                             handler:^(UIAlertAction *action) {
+        [weakSelf presentCustomCoverPromptForEntryID:entryID];
+    }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.CustomCover.Photos", @"Choose from Photos")
+                                               style:UIAlertActionStyleDefault
+                                             handler:^(UIAlertAction *action) {
+        [weakSelf presentCoverPhotoPickerForEntryID:entryID];
+    }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Cancel", @"Cancel")
+                                               style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)presentCustomCoverPromptForEntryID:(NSString *)entryID {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:EZMusicText(@"EZMusic.CustomCover.PromptTitle", @"Your Cover Idea")
+                                                                   message:EZMusicText(@"EZMusic.CustomCover.PromptMessage", @"Describe the cover you want. Your words are used as-is, so you can steer around anything the automatic cover got wrong.")
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        textField.placeholder = EZMusicText(@"EZMusic.CustomCover.Placeholder", @"A lighthouse in a storm, painterly, deep blues");
+    }];
+    __weak typeof(self) weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.CustomCover.Generate", @"Generate")
+                                               style:UIAlertActionStyleDefault
+                                             handler:^(UIAlertAction *action) {
+        NSString *prompt = [alert.textFields.firstObject.text
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (prompt.length) [weakSelf generateCustomCoverForEntryID:entryID prompt:prompt];
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Cancel", @"Cancel")
+                                               style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)generateCustomCoverForEntryID:(NSString *)entryID prompt:(NSString *)prompt {
+    NSDictionary *entry = [self entryForID:entryID];
+    if (!entry || [self.regeneratingArtworkEntryIDs containsObject:entryID]) return;
+    if (![EZMusicString(entry[@"status"]) isEqualToString:@"complete"]) return;
+    [self.regeneratingArtworkEntryIDs addObject:entryID];
+    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium] impactOccurred];
+    [self reloadRowForEntryID:entryID];
+    [self updatePlaylistHeader];
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicArtworkService sharedService] generateArtworkForEntry:entry
+                                                      customPrompt:prompt
+                                                        completion:^(BOOL success, NSString *errorMessage) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        [strongSelf.regeneratingArtworkEntryIDs removeObject:entryID];
+        [strongSelf reloadRowForEntryID:entryID];
+        [strongSelf updatePlaylistHeader];
+        if (success) {
+            [[[UINotificationFeedbackGenerator alloc] init] notificationOccurred:UINotificationFeedbackTypeSuccess];
+        } else {
+            [strongSelf presentAlertWithTitle:EZMusicText(@"EZMusic.NewCover.FailedTitle", @"No New Cover")
+                                      message:errorMessage ?: @"Please try again."];
+        }
+    }];
+}
+
+- (void)presentCoverPhotoPickerForEntryID:(NSString *)entryID {
+    self.coverPickerEntryID = entryID;
+    PHPickerConfiguration *config = [[PHPickerConfiguration alloc] initWithPhotoLibrary:[PHPhotoLibrary sharedPhotoLibrary]];
+    config.selectionLimit = 1;
+    config.filter = [PHPickerFilter imagesFilter];
+    PHPickerViewController *picker = [[PHPickerViewController alloc] initWithConfiguration:config];
+    picker.delegate = self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
 - (void)artworkDidUpdate:(NSNotification *)notification {
     [self reloadRowForEntryID:notification.userInfo[EZMusicArtworkEntryIDKey]];
+    [self updatePlaylistHeader];
 }
 
 - (void)reloadRowForEntryID:(nullable NSString *)entryID {
@@ -2998,6 +3485,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 #pragma mark - Table data source
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    if (tableView == self.communityTable) return (NSInteger)self.communitySongs.count;
     return (NSInteger)self.entries.count;
 }
 
@@ -3055,6 +3543,27 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (tableView == self.communityTable) {
+        EZMusicCommunityCell *cell = [tableView dequeueReusableCellWithIdentifier:@"EZMusicCommunityCell" forIndexPath:indexPath];
+        NSDictionary *song = self.communitySongs[(NSUInteger)indexPath.row];
+        NSString *songID = EZMusicString(song[@"id"]);
+        NSString *title = EZMusicString(song[@"title"]);
+        if (title.length == 0) title = EZMusicText(@"EZMusic.Row.Untitled", @"Untitled song");
+        NSString *itemID = [@"community:" stringByAppendingString:songID];
+        EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
+        BOOL isCurrent = [player isCurrentItemWithIdentifier:itemID];
+        __weak typeof(self) weakSelf = self;
+        [cell configureWithTitle:title
+                          artist:EZMusicString(song[@"artist_credit"])
+                           plays:EZMusicInteger(song[@"play_count"])
+                           likes:EZMusicInteger(song[@"like_count"])
+                           liked:[song[@"liked_by_me"] boolValue]
+                       isCurrent:isCurrent
+                       isPlaying:(isCurrent && player.state == EZMediaPlayerStatePlaying)
+                        imageURL:EZMusicString(song[@"image_url"])];
+        cell.likeHandler = ^{ [weakSelf likeCommunitySongID:songID]; };
+        return cell;
+    }
     EZMusicTrackCell *cell = [tableView dequeueReusableCellWithIdentifier:@"EZMusicTrackCell" forIndexPath:indexPath];
     NSDictionary *entry = self.entries[(NSUInteger)indexPath.row];
     NSString *entryID = EZMusicString(entry[@"id"]);
@@ -3085,6 +3594,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     // Only finished songs can get a new cover.
     if ([EZMusicString(entry[@"status"]) isEqualToString:@"complete"]) {
         cell.artworkGenerateHandler = ^{ [weakSelf regenerateArtworkForEntryID:entryID]; };
+        cell.artworkCustomHandler = ^{ [weakSelf presentCustomCoverOptionsForEntryID:entryID]; };
         cell.artworkRemixHandler = ^{ [weakSelf remixSongWithPrompt:songPrompt lyrics:songLyrics]; };
         cell.renameHandler = ^{ [weakSelf renameEntryID:entryID]; };
         // Same action for VoiceOver users, who can't use the long-press menu.
@@ -3144,6 +3654,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 }
 
 - (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (tableView != self.libraryTable) return;
     if (self.hasMoreEntries && !self.isLoadingPage && indexPath.row >= (NSInteger)self.entries.count - 3) {
         [self loadLibraryResetting:NO];
     }
@@ -3151,6 +3662,11 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (tableView == self.communityTable) {
+        NSDictionary *song = self.communitySongs[(NSUInteger)indexPath.row];
+        [self toggleCommunityPlaybackForSong:song];
+        return;
+    }
     NSDictionary *entry = self.entries[(NSUInteger)indexPath.row];
     NSString *status = EZMusicString(entry[@"status"]);
     if ([status isEqualToString:@"complete"]) {
@@ -3162,10 +3678,181 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     }
 }
 
+#pragma mark - Community playlist
+
+- (void)loadCommunity {
+    if (self.isLoadingCommunity) return;
+    self.isLoadingCommunity = YES;
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] fetchCommunitySongsWithCompletion:^(NSArray<NSDictionary *> *songs, NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        strongSelf.isLoadingCommunity = NO;
+        strongSelf.communityLoadedOnce = YES;
+        [strongSelf.communityRefreshControl endRefreshing];
+        if (error) {
+            [strongSelf showToast:EZMusicText(@"EZMusic.Community.LoadFailed", @"Couldn't load the featured playlist.")];
+            return;
+        }
+        strongSelf.communitySongs = songs ?: @[];
+        strongSelf.communityEmptyLabel.hidden = (strongSelf.communitySongs.count > 0);
+        [strongSelf.communityTable reloadData];
+    }];
+}
+
+- (void)replaceCommunitySong:(NSDictionary *)updated {
+    NSString *songID = EZMusicString(updated[@"id"]);
+    NSMutableArray<NSDictionary *> *songs = [self.communitySongs mutableCopy];
+    for (NSUInteger i = 0; i < songs.count; i++) {
+        if ([EZMusicString(songs[i][@"id"]) isEqualToString:songID]) {
+            songs[i] = updated;
+            self.communitySongs = songs;
+            [self.communityTable reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:(NSInteger)i inSection:0]]
+                                        withRowAnimation:UITableViewRowAnimationNone];
+            return;
+        }
+    }
+}
+
+// Tapping a community row plays or pauses it. A fresh play is counted
+// by the server when it starts (registerCommunityPlay), and the audio
+// streams from the public bucket — nothing is downloaded or added to
+// the player's own library.
+- (void)toggleCommunityPlaybackForSong:(NSDictionary *)song {
+    NSString *songID = EZMusicString(song[@"id"]);
+    NSString *itemID = [@"community:" stringByAppendingString:songID];
+    EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
+    if ([player isCurrentItemWithIdentifier:itemID] && player.state != EZMediaPlayerStateFailed) {
+        [player togglePlayPause];
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] registerCommunityPlayForSong:songID
+        completion:^(NSURL *streamURL, NSInteger playCount, NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (error || !streamURL) {
+            [strongSelf presentAlertWithTitle:EZMusicText(@"EZMusic.Play.FailedTitle", @"Couldn't Play Song")
+                                      message:error.localizedDescription];
+            return;
+        }
+        NSMutableDictionary *updated = [song mutableCopy];
+        updated[@"play_count"] = @(playCount);
+        [strongSelf replaceCommunitySong:updated];
+        NSString *title = EZMusicString(song[@"title"]);
+        if (title.length == 0) title = EZMusicText(@"EZMusic.Row.Untitled", @"Untitled song");
+        EZMediaPlayerItem *item = [EZMediaPlayerItem itemWithIdentifier:itemID
+                                                                  title:title
+                                                               subtitle:EZMusicString(song[@"artist_credit"])
+                                                                fileURL:streamURL
+                                                           durationHint:EZMusicInteger(song[@"duration_ms"]) / 1000.0];
+        NSString *coverURL = EZMusicString(song[@"image_url"]);
+        if (coverURL.length) {
+            // Rows the player has scrolled past already cached the cover
+            // with the shared loader, so this usually resolves before
+            // playItem and the lock screen gets its art from the start.
+            // A late cover is hung on the live item instead of dropped.
+            __block UIImage *cover = nil;
+            __block BOOL coverReady = NO;
+            [[BRRemoteImageLoader shared] loadImageFromURLString:coverURL
+                completion:^(UIImage *image) {
+                cover = image;
+                coverReady = YES;
+                EZMediaPlayerItem *live = [EZMediaPlayerManager sharedManager].currentItem;
+                if (image && [live.identifier isEqualToString:itemID] && !live.artwork) {
+                    live.artwork = image;
+                    [strongSelf updatePlaylistHeader];
+                }
+            }];
+            if (coverReady) item.artwork = cover;
+        }
+        [[EZMediaPlayerManager sharedManager] playItem:item];
+        [[EZMediaPlayerManager sharedManager] replaceUpNext:@[]];
+        // The player keeps the list so a song that finishes rolls into
+        // the next one on its own — in the background, with this screen
+        // gone. The stream is minted per play, so the songs themselves
+        // can never wait in the player's queue.
+        [[EZMediaPlayerManager sharedManager] updateCommunityPlaylistSongs:strongSelf.communitySongs];
+        [strongSelf updatePlaylistHeader];
+    }];
+}
+
+- (void)likeCommunitySongID:(NSString *)songID {
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] likeCommunitySong:songID
+        completion:^(NSInteger likeCount, NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (error) {
+            [strongSelf showToast:EZMusicText(@"EZMusic.Community.LikeFailed", @"Couldn't save your like.")];
+            return;
+        }
+        for (NSDictionary *song in strongSelf.communitySongs) {
+            if ([EZMusicString(song[@"id"]) isEqualToString:songID]) {
+                NSMutableDictionary *updated = [song mutableCopy];
+                updated[@"like_count"] = @(likeCount);
+                updated[@"liked_by_me"] = @YES;
+                [strongSelf replaceCommunitySong:updated];
+                return;
+            }
+        }
+    }];
+}
+
+// Submitting is not publishing: the song joins the curation queue and
+// appears on the playlist only if the admin approves it. The credit
+// field starts empty — left blank, the server credits the player's
+// display name; anything typed here is stored as the credit instead.
+- (void)promptShareToCommunityForEntryID:(NSString *)entryID {
+    UIAlertController *alert = [UIAlertController
+        alertControllerWithTitle:EZMusicText(@"EZMusic.Community.ShareTitle", @"Share to Featured")
+                         message:EZMusicText(@"EZMusic.Community.ShareMessage", @"Your song goes to the review queue first — it appears on the Featured playlist only if it's approved. Credit it to an artist name, or leave it blank to use your display name.")
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        textField.placeholder = EZMusicText(@"EZMusic.Community.ArtistPlaceholder", @"Artist / generated by");
+        textField.autocapitalizationType = UITextAutocapitalizationTypeWords;
+        textField.returnKeyType = UIReturnKeySend;
+    }];
+    __weak typeof(self) weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Cancel", @"Cancel")
+                                               style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Community.Submit", @"Submit")
+                                               style:UIAlertActionStyleDefault
+                                             handler:^(UIAlertAction *action) {
+        NSString *credit = [alert.textFields.firstObject.text
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        [[EZMusicService sharedService] submitSongToCommunity:entryID artistCredit:credit
+            completion:^(NSError *error) {
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            if (!error) {
+                [strongSelf showToast:EZMusicText(@"EZMusic.Community.Submitted", @"Submitted — thanks! It will appear if it's approved.")];
+                return;
+            }
+            NSString *code = error.userInfo[EZMusicServiceServerCodeKey];
+            if ([code isEqualToString:@"already_submitted"]) {
+                [strongSelf showToast:EZMusicText(@"EZMusic.Community.AlreadySubmitted", @"That song is already in the review queue.")];
+            } else {
+                [strongSelf presentAlertWithTitle:EZMusicText(@"EZMusic.Community.SubmitFailedTitle", @"Couldn't Submit")
+                                          message:error.localizedDescription];
+            }
+        }];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)showCommunityQueue {
+    NSString *secret = [[NSUserDefaults standardUserDefaults] stringForKey:@"EZAdminSecret"];
+    if (!secret.length) return;
+    EZCommunityQueueViewController *queue = [[EZCommunityQueueViewController alloc] initWithAdminSecret:secret];
+    [self.navigationController pushViewController:queue animated:YES];
+}
+
 #pragma mark - Swipe actions
 
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
     trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (tableView != self.libraryTable) return nil;
     NSDictionary *entry = self.entries[(NSUInteger)indexPath.row];
     NSString *status = EZMusicString(entry[@"status"]);
     NSString *entryID = EZMusicString(entry[@"id"]);
@@ -3185,13 +3872,24 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     // UIKit controls the swipe action's title color; use a dark themed
     // background to keep its white text legible.
     shareAction.backgroundColor = [EZTheme cardColor];
-    UISwipeActionsConfiguration *configuration = [UISwipeActionsConfiguration configurationWithActions:@[shareAction]];
+    // Share to Community submits the song to the curation queue; it
+    // goes public only if the admin approves it.
+    UIContextualAction *communityAction = [UIContextualAction
+        contextualActionWithStyle:UIContextualActionStyleNormal
+                            title:EZMusicText(@"EZMusic.Action.Community", @"Featured")
+                          handler:^(UIContextualAction *action, UIView *sourceView, void (^completionHandler)(BOOL)) {
+        completionHandler(YES);
+        [weakSelf promptShareToCommunityForEntryID:entryID];
+    }];
+    communityAction.backgroundColor = [EZTheme cardColor];
+    UISwipeActionsConfiguration *configuration = [UISwipeActionsConfiguration configurationWithActions:@[shareAction, communityAction]];
     configuration.performsFirstActionWithFullSwipe = NO;
     return configuration;
 }
 
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
     leadingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (tableView != self.libraryTable) return nil;
     NSDictionary *entry = self.entries[(NSUInteger)indexPath.row];
     if (![EZMusicString(entry[@"status"]) isEqualToString:@"complete"]) return nil;
 
@@ -3200,20 +3898,20 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     __weak typeof(self) weakSelf = self;
     UIContextualAction *favoriteAction = [UIContextualAction
         contextualActionWithStyle:UIContextualActionStyleNormal
-                            title:isFavorite ? EZMusicText(@"EZMusic.Action.Unfavorite", @"Unfavorite")
-                                             : EZMusicText(@"EZMusic.Action.Favorite", @"Favorite")
+                            title:isFavorite ? EZMusicText(@"EZMusic.Action.Unfavorite", @"Unstar")
+                                             : EZMusicText(@"EZMusic.Action.Favorite", @"Star")
                           handler:^(UIContextualAction *action, UIView *sourceView, void (^completionHandler)(BOOL)) {
         completionHandler(YES);
         [weakSelf setFavorite:!isFavorite forEntryID:entryID];
     }];
-    favoriteAction.backgroundColor = [UIColor systemRedColor];
-    favoriteAction.image = [UIImage systemImageNamed:isFavorite ? @"heart.slash" : @"heart"];
+    favoriteAction.backgroundColor = [UIColor systemYellowColor];
+    favoriteAction.image = [UIImage systemImageNamed:isFavorite ? @"star.slash" : @"star"];
     return [UISwipeActionsConfiguration configurationWithActions:@[favoriteAction]];
 }
 
 #pragma mark - Favorite, delete, share
 
-// Optimistic: the heart changes immediately and is rolled back if the server says no.
+// Optimistic: the star changes immediately and is rolled back if the server says no.
 - (void)setFavorite:(BOOL)isFavorite forEntryID:(NSString *)entryID {
     NSInteger row = [self rowForEntryID:entryID];
     if (row == NSNotFound) return;
@@ -3232,12 +3930,12 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
             strongSelf.entries[(NSUInteger)currentRow] = original;
             [strongSelf reloadRowForEntryID:entryID];
         }
-        [strongSelf showToast:EZMusicText(@"EZMusic.Toast.FavoriteFailed", @"Couldn't update the favorite. Try again.")];
+        [strongSelf showToast:EZMusicText(@"EZMusic.Toast.FavoriteFailed", @"Couldn't update the star. Try again.")];
     }];
 }
 
 /// Rename prompt for a finished song. The new name is applied optimistically
-/// (like the favorite heart) and reverted with a toast if ez-music refuses it.
+/// (like the favorite star) and reverted with a toast if ez-music refuses it.
 - (void)renameEntryID:(NSString *)entryID {
     NSDictionary *entry = [self entryForID:entryID];
     if (!entry) return;
@@ -3444,18 +4142,22 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 }
 
 - (void)playlistPreviousTapped {
+    if ([self currentCommunitySong]) { [self stepCommunityBy:-1]; return; }
     NSString *current = self.playingEntryID ?: self.loadingEntryID;
     NSString *previous = [self playlistEntryIDFromCurrent:current direction:-1 wrap:YES];
     if (previous) [self togglePlaybackForEntryID:previous];
 }
 
 - (void)playlistNextTapped {
+    if ([self currentCommunitySong]) { [self stepCommunityBy:1]; return; }
     NSString *current = self.playingEntryID ?: self.loadingEntryID;
     NSString *next = [self playlistEntryIDFromCurrent:current direction:1 wrap:YES];
     if (next) [self togglePlaybackForEntryID:next];
 }
 
 - (void)playlistPlayTapped {
+    NSDictionary *communitySong = [self currentCommunitySong];
+    if (communitySong) { [self toggleCommunityPlaybackForSong:communitySong]; return; }
     NSString *entryID = self.playingEntryID ?: self.loadingEntryID ?: [self playlistEntryIDs].firstObject;
     if (entryID) [self togglePlaybackForEntryID:entryID];
 }
@@ -3467,7 +4169,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 /// entry and playlist order live, and every action routes back through
 /// the existing playlist, favorite, rename and share handlers.
 - (void)presentNowPlaying {
-    if (![self playlistEntryIDs].count) return;
+    if (![self playlistEntryIDs].count && ![self currentCommunitySong]) return;
     EZMusicNowPlayingViewController *player = [[EZMusicNowPlayingViewController alloc] init];
     player.modalPresentationStyle = UIModalPresentationFullScreen;
     __weak typeof(self) weakSelf = self;
@@ -3476,12 +4178,16 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     player.currentEntryProvider = ^NSDictionary *(void) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return nil;
+        NSDictionary *communitySong = [strongSelf currentCommunitySong];
+        if (communitySong) return [strongSelf nowPlayingEntryForCommunitySong:communitySong];
         NSString *current = strongSelf.playingEntryID ?: strongSelf.loadingEntryID ?: [strongSelf playlistEntryIDs].firstObject;
         return current.length ? [strongSelf entryForID:current] : nil;
     };
     player.subtitleProvider = ^NSString *(void) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return nil;
+        NSDictionary *communitySong = [strongSelf currentCommunitySong];
+        if (communitySong) return [strongSelf communityDetailForSong:communitySong];
         NSArray<NSString *> *playlist = [strongSelf playlistEntryIDs];
         NSString *current = strongSelf.playingEntryID ?: strongSelf.loadingEntryID;
         NSInteger currentIndex = current.length ? (NSInteger)[playlist indexOfObject:current] + 1 : 0;
@@ -3492,6 +4198,16 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     player.queueProvider = ^NSArray<NSDictionary *> *(void) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return nil;
+        NSDictionary *communitySong = [strongSelf currentCommunitySong];
+        if (communitySong) {
+            NSUInteger start = [strongSelf.communitySongs indexOfObject:communitySong];
+            if (start == NSNotFound) return nil;
+            NSMutableArray<NSDictionary *> *queue = [NSMutableArray array];
+            for (NSUInteger index = start + 1; index < strongSelf.communitySongs.count && queue.count < 8; index++) {
+                [queue addObject:[strongSelf nowPlayingEntryForCommunitySong:strongSelf.communitySongs[index]]];
+            }
+            return queue;
+        }
         NSArray<NSString *> *playlist = [strongSelf playlistEntryIDs];
         NSString *current = strongSelf.playingEntryID ?: strongSelf.loadingEntryID ?: playlist.firstObject;
         NSUInteger start = current.length ? [playlist indexOfObject:current] : NSNotFound;
@@ -3506,22 +4222,40 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     player.onPrevious = ^void(void) { [weakSelf playlistPreviousTapped]; };
     player.onPlayPause = ^void(void) { [weakSelf playlistPlayTapped]; };
     player.onNext = ^void(void) { [weakSelf playlistNextTapped]; };
-    player.onPlayEntry = ^void(NSString *entryID) { [weakSelf togglePlaybackForEntryID:entryID]; };
+    player.onPlayEntry = ^void(NSString *entryID) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if ([entryID hasPrefix:@"community:"]) {
+            NSDictionary *song = [strongSelf communitySongForID:[entryID substringFromIndex:@"community:".length]];
+            if (song) [strongSelf toggleCommunityPlaybackForSong:song];
+            return;
+        }
+        [strongSelf togglePlaybackForEntryID:entryID];
+    };
     player.onToggleFavorite = ^void(NSString *entryID) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
+        if ([entryID hasPrefix:@"community:"]) {
+            // The star is the song's like here; likes are one-way.
+            [strongSelf likeCommunitySongID:[entryID substringFromIndex:@"community:".length]];
+            [weakPlayer refresh];
+            return;
+        }
         BOOL favorite = [[strongSelf entryForID:entryID][@"is_favorite"] boolValue];
         [strongSelf setFavorite:!favorite forEntryID:entryID];
         [weakPlayer refresh];
     };
     // Rename and share present their own screens from this controller, so
     // the player steps aside first and the action runs once it's gone.
+    // Neither applies to a community song — it isn't in the local library.
     player.onRename = ^void(NSString *entryID) {
+        if ([entryID hasPrefix:@"community:"]) return;
         [weakPlayer dismissViewControllerAnimated:YES completion:^{
             [weakSelf renameEntryID:entryID];
         }];
     };
     player.onShare = ^void(NSString *entryID) {
+        if ([entryID hasPrefix:@"community:"]) return;
         [weakPlayer dismissViewControllerAnimated:YES completion:^{
             [weakSelf shareEntryID:entryID];
         }];
@@ -3531,6 +4265,52 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 
 - (void)updatePlaylistHeader {
     if (!self.playlistTitleLabel) return;
+    // A community song in the player owns the bar while it is current:
+    // its title and credit, transport stepping through the community
+    // list, and the placeholder waveform (the view only decodes local
+    // files, but the progress line still tracks the stream).
+    NSDictionary *communitySong = [self currentCommunitySong];
+    if (communitySong) {
+        NSString *title = EZMusicString(communitySong[@"title"]);
+        self.playlistTitleLabel.text = title.length ? title : EZMusicText(@"EZMusic.Row.Untitled", @"Untitled song");
+        self.playlistDetailLabel.text = [self communityDetailForSong:communitySong];
+        NSString *symbol = self.isPlaybackActive ? @"pause.fill" : @"play.fill";
+        [self.playlistPlayButton setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
+        BOOL hasSongs = self.communitySongs.count > 0;
+        self.playlistPlayButton.enabled = hasSongs;
+        self.playlistPreviousButton.enabled = hasSongs;
+        self.playlistNextButton.enabled = hasSongs;
+        self.playerBarNowPlayingButton.enabled = hasSongs;
+        self.playerArtworkView.contentMode = UIViewContentModeCenter;
+        self.playerArtworkView.image = [UIImage systemImageNamed:@"music.note"
+                                                 withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:22]];
+        NSString *coverURL = EZMusicString(communitySong[@"image_url"]);
+        if (coverURL.length) {
+            // The song's cover replaces the placeholder once it lands;
+            // a load that finishes after another song took over the bar
+            // is dropped by the id check.
+            NSString *coverSongID = EZMusicString(communitySong[@"id"]);
+            __weak typeof(self) weakSelf = self;
+            [[BRRemoteImageLoader shared] loadImageFromURLString:coverURL
+                completion:^(UIImage *image) {
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf || !image) return;
+                NSDictionary *now = [strongSelf currentCommunitySong];
+                if (![EZMusicString(now[@"id"]) isEqualToString:coverSongID]) return;
+                strongSelf.playerArtworkView.contentMode = UIViewContentModeScaleAspectFill;
+                strongSelf.playerArtworkView.image = image;
+            }];
+        }
+        self.playerArtworkView.alpha = 1.0;
+        [self.playerArtworkSpinner stopAnimating];
+        EZMediaPlayerItem *currentItem = [EZMediaPlayerManager sharedManager].currentItem;
+        if (currentItem.fileURL) {
+            [self.playerWaveformView showWaveformForURL:currentItem.fileURL
+                                             identifier:currentItem.identifier];
+        }
+        self.playerWaveformView.animating = self.isPlaybackActive;
+        return;
+    }
     NSArray<NSString *> *playlist = [self playlistEntryIDs];
     NSString *current = self.playingEntryID ?: self.loadingEntryID;
     NSDictionary *entry = current.length ? [self entryForID:current] : nil;
@@ -3581,8 +4361,69 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     return currentItem.identifier;
 }
 
+/// Community songs stream under a "community:<song id>" player identifier
+/// and never resolve through the local library, so every player surface
+/// keyed to entryForID: used to ignore them — the bar kept showing the
+/// local playlist and Now Playing could not present them at all.
+- (nullable NSDictionary *)communitySongForID:(NSString *)songID {
+    if (!songID.length) return nil;
+    for (NSDictionary *song in self.communitySongs) {
+        if ([EZMusicString(song[@"id"]) isEqualToString:songID]) return song;
+    }
+    return nil;
+}
+
+- (nullable NSDictionary *)currentCommunitySong {
+    NSString *identifier = [EZMediaPlayerManager sharedManager].currentItem.identifier;
+    if (![identifier hasPrefix:@"community:"]) return nil;
+    return [self communitySongForID:[identifier substringFromIndex:@"community:".length]];
+}
+
+- (nullable NSString *)currentCommunityItemIdentifier {
+    NSDictionary *song = [self currentCommunitySong];
+    return song ? [@"community:" stringByAppendingString:EZMusicString(song[@"id"])] : nil;
+}
+
+/// The Now Playing screen consumes entry-shaped dictionaries; a community
+/// song adapts to that shape with its player identifier as the id, so the
+/// screen's play-state checks work unchanged. The star reads as the song's
+/// like state — community likes are one-way, like the list's heart.
+- (NSDictionary *)nowPlayingEntryForCommunitySong:(NSDictionary *)song {
+    return @{ @"id": [@"community:" stringByAppendingString:EZMusicString(song[@"id"])],
+              @"title": EZMusicString(song[@"title"]),
+              @"community": @YES,
+              @"image_url": EZMusicString(song[@"image_url"]),
+              @"is_favorite": @([song[@"liked_by_me"] boolValue]) };
+}
+
+/// "Artist · 3 of 12" for the bar and the player screen; just the position
+/// when the song carries no artist credit.
+- (NSString *)communityDetailForSong:(NSDictionary *)song {
+    NSUInteger index = [self.communitySongs indexOfObject:song];
+    NSString *position = (index != NSNotFound && self.communitySongs.count)
+        ? [NSString stringWithFormat:@"%ld of %ld", (long)index + 1, (long)self.communitySongs.count]
+        : EZMusicText(@"EZMusic.Community.Title", @"Featured playlist");
+    NSString *artist = EZMusicString(song[@"artist_credit"]);
+    return artist.length ? [NSString stringWithFormat:@"%@ · %@", artist, position] : position;
+}
+
+/// Prev/next inside the community list, wrapping like the local playlist.
+/// Each step is a fresh play, so the server counts it the same way it
+/// counts a row tap.
+- (void)stepCommunityBy:(NSInteger)direction {
+    NSDictionary *current = [self currentCommunitySong];
+    if (!current || !self.communitySongs.count) return;
+    NSUInteger index = [self.communitySongs indexOfObject:current];
+    if (index == NSNotFound) return;
+    NSInteger target = (NSInteger)index + direction;
+    if (target < 0) target = (NSInteger)self.communitySongs.count - 1;
+    if (target >= (NSInteger)self.communitySongs.count) target = 0;
+    [self toggleCommunityPlaybackForSong:self.communitySongs[(NSUInteger)target]];
+}
+
 - (BOOL)isPlaybackActive {
-    return self.playingEntryID != nil && [EZMediaPlayerManager sharedManager].state == EZMediaPlayerStatePlaying;
+    if (self.playingEntryID != nil) return [EZMediaPlayerManager sharedManager].state == EZMediaPlayerStatePlaying;
+    return [self currentCommunitySong] != nil && [EZMediaPlayerManager sharedManager].state == EZMediaPlayerStatePlaying;
 }
 
 /// Spinner state for a row: fetching its link, or the shared player is buffering it.
@@ -3708,7 +4549,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 /// the per-tick work is just moving the progress line.
 - (void)sharedPlayerDidUpdate:(NSNotification *)notification {
     EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
-    NSString *currentID = self.playingEntryID;
+    NSString *currentID = self.playingEntryID ?: [self currentCommunityItemIdentifier];
     EZMediaPlayerState state = currentID ? player.state : EZMediaPlayerStateIdle;
     NSString *previousID = self.lastObservedEntryID;
     BOOL songChanged = (previousID != currentID) && ![previousID isEqualToString:currentID];
@@ -3721,6 +4562,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
         [self updatePlaylistHeader];
         if (state == EZMediaPlayerStateFailed) [self reportFailureOfCurrentSong];
     }
+    if (!self.communityTable.hidden) [self.communityTable reloadData];
     [self updatePlaybackProgress];
 }
 
@@ -3739,7 +4581,15 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
 
 - (void)updatePlaybackProgress {
     NSString *currentID = self.playingEntryID;
-    if (!currentID) return;
+    if (!currentID) {
+        // A community stream has no library row to fill; the bar's
+        // waveform progress line is the surface that tracks it.
+        if (![self currentCommunityItemIdentifier]) return;
+        EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
+        double duration = player.duration;
+        self.playerWaveformView.playbackProgress = duration > 0 ? (float)(player.currentTime / duration) : 0.0f;
+        return;
+    }
     EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
     double duration = player.duration;
     float progress = duration > 0 ? (float)(player.currentTime / duration) : 0.0f;
