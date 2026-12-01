@@ -44,6 +44,14 @@ static UIColor *EZEditElectricBlue(void) {
 @property (nonatomic, strong, nullable) NSURL *libraryRootURL;
 
 @property (nonatomic, strong) UIScrollView *scrollView;
+// Transport bar at the very top of the editor: seek back 10s, play/pause,
+// seek forward 10s, over the same preview player the speed preview uses.
+@property (nonatomic, strong) UIView *transportBar;
+@property (nonatomic, strong) UIButton *transportSeekBackButton;
+@property (nonatomic, strong) UIButton *transportPlayPauseButton;
+@property (nonatomic, strong) UIButton *transportSeekForwardButton;
+@property (nonatomic, strong) UILabel *transportTimeLabel;
+@property (nonatomic, strong, nullable) NSTimer *transportTimer;
 @property (nonatomic, strong) UIView *promptContainer;
 @property (nonatomic, strong) UILabel *promptLabel;
 @property (nonatomic, strong) UIImageView *promptDisclosureImage;
@@ -325,6 +333,8 @@ static UIColor *EZEditElectricBlue(void) {
     self.scrollView = [[UIScrollView alloc] init];
     [self.view addSubview:self.scrollView];
 
+    [self setupTransportBar];
+
     self.promptContainer = [[UIView alloc] init];
     self.promptContainer.backgroundColor = [EZTheme cardColor];
     self.promptContainer.layer.cornerRadius = 12;
@@ -385,8 +395,15 @@ static UIColor *EZEditElectricBlue(void) {
     [self loadWaveform];
 }
 
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self startTransportTimer];
+    [self refreshTransportBar];
+}
+
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    [self stopTransportTimer];
     [self.previewPlayer stop];
     self.previewPlayer = nil;
 }
@@ -691,7 +708,7 @@ static UIColor *EZEditElectricBlue(void) {
     return [NSString stringWithFormat:@"%ld:%02ld", (long)(total / 60), (long)(total % 60)];
 }
 
-#pragma mark - Insert Silence (reuses the selection's start as the insertion point and its
+#pragma mark - Insert Silence (reuses the selection start as the insertion point and its
 #pragma mark   width as the silence duration — the same underlying composition-splice logic
 #pragma mark   as before, just driven by the range selector instead of a separate duration picker)
 
@@ -1044,6 +1061,100 @@ static UIColor *EZEditElectricBlue(void) {
         }
         [self endExportUIWithEntry:newEntry error:error];
     }];
+}
+
+#pragma mark - Transport bar
+
+- (void)setupTransportBar {
+    self.transportBar = [[UIView alloc] init];
+    [self.scrollView addSubview:self.transportBar];
+
+    UIImageSymbolConfiguration *seekConfig = [UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightSemibold];
+
+    self.transportSeekBackButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.transportSeekBackButton setImage:[UIImage systemImageNamed:@"gobackward.10" withConfiguration:seekConfig] forState:UIControlStateNormal];
+    self.transportSeekBackButton.tintColor = [EZTheme goldColor];
+    self.transportSeekBackButton.accessibilityLabel = @"Back 10 seconds";
+    [self.transportSeekBackButton addTarget:self action:@selector(transportSeekBackTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.transportBar addSubview:self.transportSeekBackButton];
+
+    self.transportPlayPauseButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.transportPlayPauseButton.tintColor = [EZTheme goldColor];
+    self.transportPlayPauseButton.accessibilityLabel = @"Play or pause";
+    [self.transportPlayPauseButton addTarget:self action:@selector(transportPlayPauseTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.transportBar addSubview:self.transportPlayPauseButton];
+
+    self.transportSeekForwardButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.transportSeekForwardButton setImage:[UIImage systemImageNamed:@"goforward.10" withConfiguration:seekConfig] forState:UIControlStateNormal];
+    self.transportSeekForwardButton.tintColor = [EZTheme goldColor];
+    self.transportSeekForwardButton.accessibilityLabel = @"Forward 10 seconds";
+    [self.transportSeekForwardButton addTarget:self action:@selector(transportSeekForwardTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.transportBar addSubview:self.transportSeekForwardButton];
+
+    self.transportTimeLabel = [[UILabel alloc] init];
+    self.transportTimeLabel.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightRegular];
+    self.transportTimeLabel.textColor = [EZTheme secondaryTextColor];
+    self.transportTimeLabel.textAlignment = NSTextAlignmentCenter;
+    [self.transportBar addSubview:self.transportTimeLabel];
+
+    [self refreshTransportBar];
+}
+
+- (void)startTransportTimer {
+    [self stopTransportTimer];
+    self.transportTimer = [NSTimer scheduledTimerWithTimeInterval:0.25
+                                                           target:self
+                                                         selector:@selector(refreshTransportBar)
+                                                         userInfo:nil
+                                                          repeats:YES];
+}
+
+- (void)stopTransportTimer {
+    [self.transportTimer invalidate];
+    self.transportTimer = nil;
+}
+
+- (void)refreshTransportBar {
+    AVAudioPlayer *player = self.previewPlayer;
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:30 weight:UIImageSymbolWeightSemibold];
+    [self.transportPlayPauseButton setImage:[UIImage systemImageNamed:(player.isPlaying ? @"pause.fill" : @"play.fill") withConfiguration:config]
+                                   forState:UIControlStateNormal];
+    NSTimeInterval current = player ? player.currentTime : 0;
+    self.transportTimeLabel.text = [NSString stringWithFormat:@"%@ / %@",
+        [self formattedTime:current], [self formattedTime:self.entry.duration]];
+}
+
+- (void)transportPlayPauseTapped {
+    AVAudioPlayer *player = self.previewPlayer;
+    if (!player) {
+        [self startScrubPreviewFromFraction:0.0];
+    } else if (player.isPlaying) {
+        [player pause];
+        [self stopLoopTimer];
+    } else {
+        [player play];
+        if (self.loopSelectionEnabled) [self startLoopTimer];
+    }
+    [self refreshTransportBar];
+}
+
+- (void)transportSeekBackTapped { [self seekTransportBy:-10.0]; }
+- (void)transportSeekForwardTapped { [self seekTransportBy:10.0]; }
+
+- (void)seekTransportBy:(NSTimeInterval)delta {
+    AVAudioPlayer *player = self.previewPlayer;
+    if (player) {
+        NSTimeInterval target = player.currentTime + delta;
+        target = MAX(0, MIN(target, MAX(0, self.entry.duration - 0.05)));
+        player.currentTime = target;
+        [self refreshTransportBar];
+        return;
+    }
+    // Nothing loaded yet: start a preview at the seek point.
+    CGFloat fraction = 0;
+    if (delta > 0 && self.entry.duration > 0) fraction = (CGFloat)(delta / self.entry.duration);
+    [self startScrubPreviewFromFraction:fraction];
+    [self refreshTransportBar];
 }
 
 - (void)handleSpeedPreviewTapped {
@@ -1470,6 +1581,14 @@ static UIColor *EZEditElectricBlue(void) {
     CGFloat y = self.view.safeAreaInsets.top + 16;
 
     self.scrollView.frame = self.view.bounds;
+
+    self.transportBar.frame = CGRectMake(margin, y, width, 66);
+    CGFloat transportCenterX = width / 2.0;
+    self.transportPlayPauseButton.frame = CGRectMake(transportCenterX - 22, 0, 44, 44);
+    self.transportSeekBackButton.frame = CGRectMake(transportCenterX - 106, 0, 44, 44);
+    self.transportSeekForwardButton.frame = CGRectMake(transportCenterX + 62, 0, 44, 44);
+    self.transportTimeLabel.frame = CGRectMake(0, 46, width, 14);
+    y = CGRectGetMaxY(self.transportBar.frame) + 14;
 
     CGFloat promptTextWidth = width - 48;
     CGFloat promptTextHeight = [self.promptLabel sizeThatFits:CGSizeMake(promptTextWidth, CGFLOAT_MAX)].height;
