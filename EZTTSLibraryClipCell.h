@@ -20,6 +20,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// The row's one action button: a share glyph that opens the clip's
 /// action menu (Share / Edit / Regenerate / Rename) in the controller.
 @property (nonatomic, copy, nullable) void (^onShareTapped)(void);
+/// Tapping the title toggles the row between the two-line wrap and the
+/// full prompt; the controller owns the state (see titleExpanded).
+@property (nonatomic, copy, nullable) void (^onTitleTapped)(void);
+/// YES: the title shows every line of the prompt. NO: it wraps to at
+/// most two lines. Set by the controller on every configure.
+@property (nonatomic, assign) BOOL titleExpanded;
 
 /// Populates labels and kicks off an async waveform render from `audioURL`.
 /// `audioURL` is the absolute file URL (from EZTTSLibraryManager -absoluteURLForEntry:).
