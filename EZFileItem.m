@@ -101,6 +101,20 @@
     return self.name.pathExtension.lowercaseString;
 }
 
+- (BOOL)isPurchaseGatedContent {
+    NSString *path = self.url.standardizedURL.path;
+    if (!path.length) return NO;
+    NSURL *documents = [[NSFileManager defaultManager] URLsForDirectory:NSDocumentDirectory
+                                                              inDomains:NSUserDomainMask].firstObject;
+    for (NSString *folder in @[@"EZMusic", @"EZSounds"]) {
+        NSString *root = [documents URLByAppendingPathComponent:folder isDirectory:YES].standardizedURL.path;
+        if (root.length && ([path isEqualToString:root] || [path hasPrefix:[root stringByAppendingString:@"/"]])) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
 - (BOOL)isMediaFile {
     if (self.isDirectory) return NO;
     UTType *type = self.contentType;
