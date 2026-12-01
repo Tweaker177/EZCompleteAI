@@ -1564,6 +1564,12 @@ handler:^(__kindof UIAction *a) {
 - (void)ez_createZIPTapped {
     NSArray<EZFileItem *> *selected = [self ez_selectedItems];
     if (!selected.count) return;
+    // A ZIP of the EZMusic / EZSounds folder is the same export Share
+    // gates: the archive lands in the browsed folder, so zipping from
+    // the parent folder would put the whole library in Documents and
+    // share it straight past the paywall. Gate the selection first.
+    __weak typeof(self) weakSelf = self;
+    if (![self ez_passExportGateForItems:selected proceed:^{ [weakSelf ez_createZIPTapped]; }]) return;
     [self ez_promptForNameWithTitle:NSLocalizedString(@"EZFileExplorer.CreateZIP",
                                                       @"Create ZIP")
                       suggestedName:NSLocalizedString(@"EZFileExplorer.ArchiveName",
