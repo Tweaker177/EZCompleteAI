@@ -1036,7 +1036,7 @@ handler:^(__kindof UIAction *a) {
         navigation.modalPresentationStyle = UIModalPresentationFormSheet;
         [self presentViewController:navigation animated:YES completion:nil];
     }]];
-    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"Common.Cancel", @"Cancel")
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", @"Cancel")
                                               style:UIAlertActionStyleCancel
                                             handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];

@@ -511,6 +511,9 @@
 "EZFileExplorer.Duplicate" = "复制";
 "EZFileExplorer.Empty" = "此文件夹为空";
 "EZFileExplorer.Error" = "错误";
+"EZFileExplorer.ExportPaywallMessage" = "导出歌曲和声音是付费功能。任意购买即可解锁。";
+"EZFileExplorer.ExportPaywallTitle" = "需要购买";
+"EZFileExplorer.ExportPaywallViewStore" = "查看商店";
 "EZFileExplorer.Folder" = "文件夹";
 "EZFileExplorer.GetInfo" = "显示简介";
 "EZFileExplorer.Info.Bytes" = "%@ 字节";

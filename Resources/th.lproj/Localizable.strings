@@ -511,6 +511,9 @@
 "EZFileExplorer.Duplicate" = "ทำสำเนา";
 "EZFileExplorer.Empty" = "โฟลเดอร์นี้ว่างเปล่า";
 "EZFileExplorer.Error" = "ข้อผิดพลาด";
+"EZFileExplorer.ExportPaywallMessage" = "การส่งออกเพลงและเสียงเป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ จะปลดล็อกให้";
+"EZFileExplorer.ExportPaywallTitle" = "ต้องซื้อก่อน";
+"EZFileExplorer.ExportPaywallViewStore" = "ดูร้านค้า";
 "EZFileExplorer.Folder" = "โฟลเดอร์";
 "EZFileExplorer.GetInfo" = "ข้อมูล";
 "EZFileExplorer.Info.Bytes" = "%@ ไบต์";

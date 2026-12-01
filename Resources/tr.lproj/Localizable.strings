@@ -552,6 +552,9 @@
 "EZFileExplorer.Duplicate" = "Çoğalt";
 "EZFileExplorer.Empty" = "Bu klasör boş";
 "EZFileExplorer.Error" = "Hata";
+"EZFileExplorer.ExportPaywallMessage" = "Şarkıları ve sesleri dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma, kilidini açar.";
+"EZFileExplorer.ExportPaywallTitle" = "Satın Alma Gerekli";
+"EZFileExplorer.ExportPaywallViewStore" = "Mağazayı Görüntüle";
 "EZFileExplorer.Folder" = "Klasör";
 "EZFileExplorer.GetInfo" = "Bilgi";
 "EZFileExplorer.Info.Bytes" = "%@ bayt";
