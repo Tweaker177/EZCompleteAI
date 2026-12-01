@@ -1768,11 +1768,15 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
             }
             if (!mixError) {
                 AVMutableAudioMix *audioMix = [AVMutableAudioMix audioMix];
+                // Default mix = the editor slider's middle (stored level
+                // 0.5): constant-power crossfade gains, about 0.71 each.
+                AVMutableAudioMixInputParameters *voiceMix = [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:voice];
+                [voiceMix setVolume:0.7071f atTime:kCMTimeZero];
                 AVMutableAudioMixInputParameters *bedMix = [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:bedOut];
-                [bedMix setVolume:0.5f atTime:kCMTimeZero];
-                [bedMix setVolumeRampFromStartVolume:0.5f toEndVolume:0.0f
+                [bedMix setVolume:0.7071f atTime:kCMTimeZero];
+                [bedMix setVolumeRampFromStartVolume:0.7071f toEndVolume:0.0f
                                            timeRange:CMTimeRangeMake(narrationDuration, tail)];
-                audioMix.inputParameters = @[bedMix];
+                audioMix.inputParameters = @[voiceMix, bedMix];
 
                 NSURL *outURL = [NSURL fileURLWithPath:[NSTemporaryDirectory()
                     stringByAppendingPathComponent:[NSString stringWithFormat:@"sound_scene_%@.m4a", layerToken]]];

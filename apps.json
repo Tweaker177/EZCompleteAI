@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.41",
+          "buildVersion": "7.2.41",
+          "date": "2026-12-01",
+          "localizedDescription": "## What's Changed\n* Remove the brain button from the top bar by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/397\n* Keep animated GIFs animated when saving to Photos or sharing by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/398\n* Restyle the photo detail action buttons as deep tinted gradient cards by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/399\n* Rename Memory Summary to Memory Highlights by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/401\n* Gold EZ wordmark: login screen and branded share images by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/402\n* Featured playlist: admin removal, rename, header layout, covers, custom covers by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/400\n* Files tab: gate EZMusic/EZSounds sharing behind the export purchase by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/404\n* Store sale fetch: strip JSON nulls before caching (launch crash fix) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/403\n* Drawer: split the two purple cards (Gallery magenta, Music indigo) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/406\n* Admin ledger: activity snapshot (claims and logins, 24h / 7d) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/405\n* Files export paywall: add the missing locale strings by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/407\n* Music: favorites wear a heart instead of a star by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/408\n* Music covers: generate with gpt-image-2.6-flare by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/409\n* Nitro Rally: free spins race presentation and trimmed paytable by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/412\n* Player: styled options sheet replaces the stock action sheets by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/411\n* Free spins…",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.41/EZCompleteUI-7.2.41-release.ipa",
+          "size": 11241502,
+          "sha256": "e7d9f935ca181518cb9b4c3ad5e2f273f584ba85d78117884de3c891e6ab349d",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.39",
           "buildVersion": "7.2.39",
           "date": "2026-11-29",
