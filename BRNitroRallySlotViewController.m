@@ -212,7 +212,7 @@ static const int kNRPays[8][3] = {
     footer.textColor = [UIColor colorWithWhite:1 alpha:.82];
     footer.font = [UIFont systemFontOfSize:13];
     footer.text = NRLoc(@"BRSlot.NR.Pays.Rules",
-        @"HOW TO PLAY\n\n• 9 paylines. Matching symbols pay left to right from reel 1: 3, 4 or 5 in a row. Prizes multiply your bet per line.\n• FLAG WILDS substitute for every symbol except nitro. Sometimes whole reels turn into flags and drop in; neighbouring wild reels join into one big flag. A line that starts with 3 or more flags pays as the race car.\n• NITRO canisters pay nothing on their own, but every one that lands (on any spin) flies into the meter above the reels and pushes your car toward the finish line.\n• When the car crosses the line the meter pays 4 to 5 times your total bet, then starts over. It remembers its level between visits.\n• FREE SPINS RACE: land 3, 4 or 5 nitros on one paid spin to win 10, 15 or 25 free spins. Free spins can land more nitros and retrigger.\n• Flag wilds fall far more often in free spins, and every free spin is a race: flag reels and nitros move your car forward, and every 5 spaces raises the multiplier — ×2, ×3, ×4, up to ×5. The multiplier applies to everything the free spins win.\n• Spins and payouts are decided on the server.");
+        @"HOW TO PLAY\n\n• 9 paylines. Matching symbols pay left to right from reel 1: 3, 4 or 5 in a row. Prizes multiply your bet per line.\n• FLAG WILDS substitute for every symbol except nitro. Sometimes whole reels turn into flags and drop in; neighbouring wild reels join into one big flag. A line that starts with 3 or more flags pays as the race car.\n• NITRO canisters pay nothing on their own, but every one that lands (on any spin) flies into the meter above the reels and pushes your car toward the finish line.\n• When the car crosses the line the meter pays 4 to 5 times your total bet, then starts over. It remembers its level between visits.\n• FREE SPINS RACE: land 3, 4 or 5 nitros on one paid spin to win 10, 15 or 25 free spins. Free spins can land more nitros and retrigger.\n• Flag wilds fall far more often in free spins, and every free spin is a race: flag reels and nitros move your car forward, and every 5 spaces raises the multiplier — ×2, ×3, ×4, up to ×5. The multiplier applies to everything the free spins win.\n• Hold SPIN for a second to start auto-spin. Tap SPIN again to stop.\n• Spins and payouts are decided on the server.");
     CGSize fit = [footer sizeThatFits:CGSizeMake(UIScreen.mainScreen.bounds.size.width - 40, CGFLOAT_MAX)];
     UIView *wrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, fit.height + 40)];
     footer.frame = CGRectMake(20, 12, UIScreen.mainScreen.bounds.size.width - 40, fit.height);
@@ -313,6 +313,7 @@ static const int kNRPays[8][3] = {
     BOOL _balanceChecked;               // _balance verified by the server (entry, settle, or bet change)
     NSInteger _spinWager;
     BOOL _busy, _leaving, _stripsBuilt, _reelsMoving, _meterBusy;
+    BOOL _autoSpin, _spinHoldConsumed;
     NSUInteger _epoch;
     CGFloat _cellSize;
 }
@@ -423,6 +424,8 @@ static const int kNRPays[8][3] = {
         [self.machine.layer removeAllAnimations];
         if (self.celebrationOverlay) [self.celebrationOverlay removeFromSuperview];
         if (self.racePanel) [self.racePanel removeFromSuperview];
+        _autoSpin = NO;
+        [self refreshSpinButtonTitle];
     }
 }
 
@@ -806,6 +809,9 @@ static const int kNRPays[8][3] = {
     [self.spinButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     self.spinButton.layer.borderColor = NRC(0xFFE08A).CGColor;
     self.spinButton.titleLabel.font = NRItalic(22, UIFontWeightBlack);
+    UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)];
+    spinHold.minimumPressDuration = 1.0;
+    [self.spinButton addGestureRecognizer:spinHold];
     self.spinButton.layer.borderWidth = 2.5;
     ((NRControlButton *)self.spinButton).glossGradient.hidden = NO;
     self.spinButton.layer.shadowColor = NRC(0xFF4A3C).CGColor;
@@ -1055,10 +1061,13 @@ static const int kNRPays[8][3] = {
 
 - (void)updateControls {
     BOOL idle = !_busy;
-    for (UIButton *button in @[self.linesButton, self.betButton, self.maxButton, self.spinButton]) {
+    for (UIButton *button in @[self.linesButton, self.betButton, self.maxButton]) {
         button.enabled = idle;
         button.alpha = idle ? 1 : 0.5;
     }
+    // During auto-spin the spin button stays live so a tap can stop it.
+    self.spinButton.enabled = idle || _autoSpin;
+    self.spinButton.alpha = (idle || _autoSpin) ? 1 : 0.5;
 }
 
 - (void)cycleLines {
@@ -1162,7 +1171,49 @@ static const int kNRPays[8][3] = {
 #pragma mark Spinning
 
 - (void)spinTapped {
+    if (_spinHoldConsumed) { _spinHoldConsumed = NO; return; }   // the release of the hold that started auto-spin
+    if (_autoSpin) { [self stopAutoSpin]; return; }              // any tap while auto-spinning stops it; the spin in flight finishes
     if (_busy) return;
+    [self fireSpin];
+}
+
+/// Holding SPIN for a second starts auto-spin; tapping SPIN again stops it.
+- (void)spinHeld:(UILongPressGestureRecognizer *)press {
+    if (press.state != UIGestureRecognizerStateBegan) return;
+    if (_busy || _autoSpin) return;
+    _spinHoldConsumed = YES;
+    _autoSpin = YES;
+    [self refreshSpinButtonTitle];
+    [self haptic:UIImpactFeedbackStyleMedium];
+    [self setMessage:NRLoc(@"BRSlot.NR.AutoSpin.On", @"Auto-spin on — tap SPIN to stop") highlight:YES];
+    [self autoSpinNext];
+}
+
+- (void)refreshSpinButtonTitle {
+    [self.spinButton setTitle:_autoSpin ? NRLoc(@"BRSlot.NR.AutoSpin.Stop", @"STOP") : NRLoc(@"BRSlot.NR.Spin", @"SPIN") forState:UIControlStateNormal];
+}
+
+- (void)stopAutoSpin {
+    if (!_autoSpin) return;
+    _autoSpin = NO;
+    [self refreshSpinButtonTitle];
+    [self updateControls];
+    [self setMessage:NRLoc(@"BRSlot.NR.AutoSpin.Off", @"Auto-spin off") highlight:NO];
+}
+
+- (void)autoSpinNext {
+    if (!_autoSpin || _leaving || _busy) return;
+    NSInteger wager = _lines * [self betPerLine];
+    if (_balanceChecked && _balance < wager) {
+        [self stopAutoSpin];
+        [self setMessage:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+        [self showCoinStore];
+        return;
+    }
+    [self fireSpin];
+}
+
+- (void)fireSpin {
     NSInteger wager = _lines * [self betPerLine];
     if (_balanceChecked) {
         // Balance was verified on entry, after the last settled spin, or on
@@ -1222,6 +1273,8 @@ static const int kNRPays[8][3] = {
 
 - (void)failSpin:(NSString *)message status:(NSInteger)status {
     [EZAppErrorReporter reportSource:@"nitro_rally" code:@"spin_failed" message:message];
+    _autoSpin = NO;
+    [self refreshSpinButtonTitle];
     _balanceChecked = NO;
     [self stopReelLoops];
     _reelsMoving = NO;
@@ -1352,6 +1405,10 @@ static const int kNRPays[8][3] = {
 - (void)afterSpin {
     _busy = NO;
     [self updateControls];
+    if (_autoSpin) {
+        [self after:0.45 do:^{ [self autoSpinNext]; }];
+        return;
+    }
     if (_balance <= 0) [self after:0.5 do:^{ [self showCoinStore]; }];
 }
 
