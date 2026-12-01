@@ -811,6 +811,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     UILabel *_totalImagesLabel;
     UILabel *_totalTokensLabel;
     UILabel *_totalUsersLabel;       // registered accounts (global, unfiltered)
+    UILabel *_activityLabel;         // claims + unique logins, 24h / 7d (global, unfiltered)
     UILabel *_purchasesTitleLabel;
     UILabel *_recentPurchasesLabel;  // five most recent purchases (global, unfiltered)
     NSInteger _lastTotalCalls;    // preserved so setFilterDescription:nil can restore the default subtitle
@@ -847,6 +848,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     _totalTokensLabel= makeLabel(12, UIFontWeightMedium,  [UIColor colorWithWhite:0.75 alpha:1], NSTextAlignmentCenter);
 
     _totalUsersLabel     = makeLabel(15, UIFontWeightSemibold, [UIColor whiteColor],                 NSTextAlignmentCenter);
+    _activityLabel       = makeLabel(13, UIFontWeightMedium,  [UIColor colorWithWhite:0.85 alpha:1], NSTextAlignmentCenter);
     _purchasesTitleLabel = makeLabel(12, UIFontWeightSemibold, EZMuted(),                            NSTextAlignmentCenter);
     _purchasesTitleLabel.text = @"Recent purchases";
     _recentPurchasesLabel = makeLabel(12, UIFontWeightRegular, [UIColor colorWithWhite:0.85 alpha:1], NSTextAlignmentLeft);
@@ -956,6 +958,20 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
         _totalUsersLabel.hidden = YES;
     }
 
+    // Activity snapshot — claims redeemed and unique sign-ins over the
+    // last 24 hours and 7 days (global and unfiltered, like the totals
+    // above; the server counts them in get-admin-ledger's aggregate).
+    if (aggregate[@"claims_24h"]) {
+        _activityLabel.text = [NSString stringWithFormat:
+            @"🎁 Claims 24h %@ · 7d %@      🔑 Logins 24h %@ · 7d %@",
+            formattedCoinCount([aggregate[@"claims_24h"] integerValue]),
+            formattedCoinCount([aggregate[@"claims_7d"]  integerValue]),
+            formattedCoinCount([aggregate[@"logins_24h"] integerValue]),
+            formattedCoinCount([aggregate[@"logins_7d"]  integerValue])];
+    } else {
+        _activityLabel.text = @"";
+    }
+
     // The five most recent purchases (top-ups and subscription grants),
     // newest first, from the server's recent_purchases block.
     NSArray *purchases = [aggregate[@"recent_purchases"] isKindOfClass:NSArray.class]
@@ -1024,23 +1040,24 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     _driftLabel.frame       = CGRectMake(padding, 172, viewWidth - padding * 2, 14);
 
     _totalUsersLabel.frame = CGRectMake(0, 190, viewWidth, 22);
+    _activityLabel.frame   = CGRectMake(0, 216, viewWidth, 20);
 
     CGFloat columnWidth = viewWidth / 5;
     NSArray *statLabels = @[_totalCoinsLabel, _totalCostLabel, _totalCallsLabel,
                             _totalImagesLabel, _totalTokensLabel];
     for (NSInteger i = 0; i < (NSInteger)statLabels.count; i++) {
         ((UILabel *)statLabels[(NSUInteger)i]).frame =
-            CGRectMake(columnWidth * i, 218, columnWidth, 36);
+            CGRectMake(columnWidth * i, 242, columnWidth, 36);
     }
 
     UIView *purchasesDivider = [self viewWithTag:101];
-    purchasesDivider.frame = CGRectMake(padding * 2, 262, viewWidth - padding * 4, 0.5);
+    purchasesDivider.frame = CGRectMake(padding * 2, 286, viewWidth - padding * 4, 0.5);
 
-    _purchasesTitleLabel.frame  = CGRectMake(0, 268, viewWidth, 16);
-    _recentPurchasesLabel.frame = CGRectMake(padding, 288, viewWidth - padding * 2, 92);
+    _purchasesTitleLabel.frame  = CGRectMake(0, 292, viewWidth, 16);
+    _recentPurchasesLabel.frame = CGRectMake(padding, 312, viewWidth - padding * 2, 92);
 }
 
-+ (CGFloat)height { return 388; }
++ (CGFloat)height { return 412; }
 
 @end
 
