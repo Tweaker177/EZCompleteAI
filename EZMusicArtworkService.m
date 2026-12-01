@@ -50,12 +50,14 @@
 NSNotificationName const EZMusicArtworkDidUpdateNotification = @"EZMusicArtworkDidUpdateNotification";
 NSString * const EZMusicArtworkEntryIDKey = @"entryID";
 
-// 2.6-flare at its lowest quality: the newer model emits several times
-// more image tokens than 2.5 at low, so covers come out visibly richer
-// for 8 coins a song (quality stays "low" below).
+// 2.6-flare at medium quality and high complexity. Quality is only the
+// render fidelity; complexity is how much the 2.6 model plans before
+// rendering, and low planning is what made covers come out flat and
+// generic. The server charges from the render's real cost, so a cover
+// costs the medium tier plus whatever the extra planning emits.
 static NSString * const kEZMusicArtworkModel = @"gpt-image-2.6-flare";
-// Low quality at the smallest square size is plenty for a cover thumbnail.
-static NSString * const kEZMusicArtworkQuality = @"low";
+static NSString * const kEZMusicArtworkQuality = @"medium";
+static NSString * const kEZMusicArtworkComplexity = @"high";
 static NSString * const kEZMusicArtworkSize = @"1024x1024";
 // Covers are shown at most ~56pt on screen (and on the lock screen at a
 // larger size), so 512px keeps files small without looking soft.
@@ -310,16 +312,19 @@ static NSString * const kEZMusicArtworkDisabledDefaultsKey = @"musicAutoArtworkD
     // Nothing to base a picture on.
     if (lyrics.length == 0 && style.length == 0 && title.length == 0) return @"";
 
-    NSMutableString *prompt = [NSMutableString stringWithString:@"Square album cover artwork for a song"];
+    NSMutableString *prompt = [NSMutableString stringWithString:@"Album cover artwork for a song"];
     if (title.length > 0) [prompt appendFormat:@" titled \"%@\"", title];
     [prompt appendString:@". "];
+    if (style.length > 0) [prompt appendFormat:@"Genre and style of the music: %@. ", style];
     if (lyrics.length > 0) {
-        [prompt appendFormat:@"Illustrate the mood, setting and imagery of these lyrics: %@. ", lyrics];
-        if (style.length > 0) [prompt appendFormat:@"Musical style: %@. ", style];
+        [prompt appendFormat:@"Here is a sample of the lyrics — illustrate their mood, setting and "
+                              @"imagery: \"%@\". ", lyrics];
     } else if (style.length > 0) {
-        [prompt appendFormat:@"This is an instrumental piece described as: %@. Show the feeling of that music. ", style];
+        [prompt appendString:@"This is an instrumental piece — show the feeling of that music. "];
     }
-    [prompt appendString:@"One striking, cohesive composition like a streaming-app album cover. "
+    [prompt appendString:@"Create one striking, cohesive composition with a clear focal subject, "
+                          @"dramatic lighting, a deliberate color palette and rich, detailed "
+                          @"artwork, like a professional streaming-app album cover. "
                           @"No text, no letters, no words, no logos, no watermark."];
     return prompt;
 }
@@ -355,6 +360,7 @@ static NSString * const kEZMusicArtworkDisabledDefaultsKey = @"musicAutoArtworkD
         @"n": @1,
         @"size": kEZMusicArtworkSize,
         @"quality": kEZMusicArtworkQuality,
+        @"complexity": kEZMusicArtworkComplexity,
         @"output_format": @"jpeg",
         @"background": @"opaque",
         @"moderation": @"low",
