@@ -317,9 +317,9 @@ static NSString *timestampString(void) {
     self.title = NSLocalizedString(@"EZTTS.Title", nil);
     self.view.backgroundColor = EZTTSNeonBackground();
 
-    // History / Create tabs in the nav bar, mirroring Music's tab control —
-    // History is the left segment and the default view (see showTTSTab:).
-    self.tabControl = [[UISegmentedControl alloc] initWithItems:@[@"History", @"Create"]];
+    // Create / History tabs in the nav bar — Create is the left segment
+    // and the default view (see showTTSTab:).
+    self.tabControl = [[UISegmentedControl alloc] initWithItems:@[@"Create", @"History"]];
     self.tabControl.selectedSegmentIndex = 0;
     [self.tabControl addTarget:self action:@selector(ttsTabChanged:) forControlEvents:UIControlEventValueChanged];
     self.tabControl.backgroundColor = [EZTheme cardColor];
@@ -328,7 +328,7 @@ static NSString *timestampString(void) {
                    forState:UIControlStateSelected
                          barMetrics:UIBarMetricsDefault];
     [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme secondaryTextColor]} forState:UIControlStateNormal];
-    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme userBubbleTextColor]} forState:UIControlStateSelected];
+    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme primaryTextColor]} forState:UIControlStateSelected];
     self.navigationItem.titleView = self.tabControl;
     self.historyContainer = [[UIView alloc] initWithFrame:self.view.bounds];
     self.historyContainer.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -503,9 +503,9 @@ static NSString *timestampString(void) {
 
     EZLog(EZLogLevelInfo, @"TTS_UI", @"TextToSpeechViewController loaded");
 
-    // A prefill (Regenerate / Change Voice from a clip) is compose intent —
-    // open on Create for it; every other arrival opens on History.
-    NSInteger initialTab = (self.pendingPrefillText != nil || self.hasPendingVoicePrefill) ? 1 : 0;
+    // Create is the default tab; a prefill (Regenerate / Change Voice
+    // from a clip) is compose intent anyway, so every arrival opens there.
+    NSInteger initialTab = 0;
     [self applyPendingPrefillIfNeeded];
     [self recoverPendingTTSRequestsIfNeeded];
     [self showTTSTab:initialTab];
@@ -1102,7 +1102,7 @@ static NSString *timestampString(void) {
     }] resume];
 }
 
-#pragma mark - Prefill (called from History's Regenerate / Change Voice)
+#pragma mark - Prefill (called from the History Regenerate / Change Voice actions)
 
 /// Populates the prompt and voice, e.g. when the user taps Regenerate on an archived
 /// clip. Does NOT auto-submit — this only gets them one tap away from generating,
@@ -1123,7 +1123,7 @@ static NSString *timestampString(void) {
     }
     if (self.isViewLoaded) {
         [self applyPendingPrefillIfNeeded];
-        [self showTTSTab:1];
+        [self showTTSTab:0];
     }
 }
 
@@ -1160,11 +1160,11 @@ static NSString *timestampString(void) {
 - (void)ttsTabChanged:(UISegmentedControl *)sender {
     [self showTTSTab:sender.selectedSegmentIndex];
 }
-/// Tab 0 = History (the clip library, embedded as a child view controller),
-/// tab 1 = Create (this screen's compose panel). History is the default.
+/// Tab 0 = Create (this screen's compose panel), tab 1 = History (the
+/// clip library, embedded as a child view controller). Create is the default.
 - (void)showTTSTab:(NSInteger)tab {
     [self.view endEditing:YES];
-    BOOL history = (tab == 0);
+    BOOL history = (tab == 1);
     if (self.tabControl.selectedSegmentIndex != tab) self.tabControl.selectedSegmentIndex = tab;
     self.container.hidden = history;
     self.historyContainer.hidden = !history;
