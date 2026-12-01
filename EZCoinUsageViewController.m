@@ -97,6 +97,7 @@ static NSString *friendlyFeatureName(NSString *feature) {
         @"brainrot_phoenix_pavilion_slots": @"Phoenix Pavilion Slots",
         @"brainrot_starlight_odyssey_slots": @"Starlight Odyssey Slots",
         @"brainrot_penguin_parade_slots": @"Penguin Parade Slots",
+        @"brainrot_nitro_rally_slots": @"Nitro Rally Slots",
         @"brainrot_blackjack": @"Blackjack",
     };
     return map[feature] ?: feature;

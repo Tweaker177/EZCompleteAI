@@ -70,6 +70,23 @@ extern NSString * const EZMusicArtworkEntryIDKey;
 - (void)regenerateArtworkForEntry:(NSDictionary *)entry
                        completion:(void (^)(BOOL success, NSString * _Nullable errorMessage))completion;
 
+/// Makes a cover from the user's own words instead of the song's
+/// lyrics — the way around an automatic cover the image model refused
+/// (some lyrics trip its moderation even though the song itself was
+/// fine). The words are used as the picture's whole subject, inside
+/// the same album-cover framing as the automatic path. Same charging
+/// and completion contract as -regenerateArtworkForEntry:completion:.
+- (void)generateArtworkForEntry:(NSDictionary *)entry
+                   customPrompt:(NSString *)customPrompt
+                     completion:(void (^)(BOOL success, NSString * _Nullable errorMessage))completion;
+
+/// Uses a picture the user picked (Photos, a file, anywhere a UIImage
+/// came from) as the song's cover: squared, shrunk and saved through
+/// the same path generated covers take, so every surface that shows
+/// covers picks it up and it can be shared to the Featured playlist
+/// like any other cover. Free — no generation happens.
+- (void)setCustomArtworkImage:(UIImage *)image forEntryID:(NSString *)entryID;
+
 /// YES while a cover is being generated for this song (automatic or requested).
 - (BOOL)isGeneratingArtworkForEntryID:(NSString *)entryID;
 

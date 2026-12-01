@@ -140,6 +140,15 @@ typedef NS_ENUM(NSInteger, EZMediaPlayerState) {
 /// An item that is already the current one or already queued is ignored.
 - (void)enqueueItem:(EZMediaPlayerItem *)item;
 
+/// Hands the player the Featured (community) list the current community
+/// song belongs to. A community song's stream URL is minted by the server
+/// at the moment it starts, so these songs can never wait in Up Next the
+/// way library songs do; with the list on file, a community song that
+/// finishes (or is skipped past with an empty queue) rolls into the next
+/// song on the list — in the background, with no screen alive. The Music
+/// screen refreshes the list every time it starts a community song.
+- (void)updateCommunityPlaylistSongs:(NSArray<NSDictionary *> *)songs;
+
 /// Pause if playing or loading, otherwise resume. No effect when idle or failed.
 - (void)togglePlayPause;
 - (void)pause;
