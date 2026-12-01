@@ -50,12 +50,14 @@
 NSNotificationName const EZMusicArtworkDidUpdateNotification = @"EZMusicArtworkDidUpdateNotification";
 NSString * const EZMusicArtworkEntryIDKey = @"entryID";
 
-// 2.6-flare at high quality: low came out flat and generic, so covers
-// render at "high" for 16 coins a song (quality stays "high" below).
+// 2.6-flare at medium quality and high complexity. Quality is only the
+// render fidelity; complexity is how much the 2.6 model plans before
+// rendering, and low planning is what made covers come out flat and
+// generic. The server charges from the render's real cost, so a cover
+// costs the medium tier plus whatever the extra planning emits.
 static NSString * const kEZMusicArtworkModel = @"gpt-image-2.6-flare";
-// High quality at the smallest square size; the stored copy is still
-// downscaled for the small on-screen tiles.
-static NSString * const kEZMusicArtworkQuality = @"high";
+static NSString * const kEZMusicArtworkQuality = @"medium";
+static NSString * const kEZMusicArtworkComplexity = @"high";
 static NSString * const kEZMusicArtworkSize = @"1024x1024";
 // Covers are shown at most ~56pt on screen (and on the lock screen at a
 // larger size), so 512px keeps files small without looking soft.
@@ -358,6 +360,7 @@ static NSString * const kEZMusicArtworkDisabledDefaultsKey = @"musicAutoArtworkD
         @"n": @1,
         @"size": kEZMusicArtworkSize,
         @"quality": kEZMusicArtworkQuality,
+        @"complexity": kEZMusicArtworkComplexity,
         @"output_format": @"jpeg",
         @"background": @"opaque",
         @"moderation": @"low",
