@@ -849,7 +849,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
 
     _totalUsersLabel     = makeLabel(15, UIFontWeightSemibold, [UIColor whiteColor],                 NSTextAlignmentCenter);
     _activityLabel       = makeLabel(14.5, UIFontWeightMedium, [UIColor colorWithWhite:0.85 alpha:1], NSTextAlignmentCenter);
-    _activityLabel.numberOfLines = 4;
+    _activityLabel.numberOfLines = 5;
     _purchasesTitleLabel = makeLabel(12, UIFontWeightSemibold, EZMuted(),                            NSTextAlignmentCenter);
     _purchasesTitleLabel.text = @"Recent purchases";
     _recentPurchasesLabel = makeLabel(12, UIFontWeightRegular, [UIColor colorWithWhite:0.85 alpha:1], NSTextAlignmentLeft);
@@ -964,7 +964,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     // above; the server counts them in get-admin-ledger's aggregate).
     if (aggregate[@"claims_24h"]) {
         _activityLabel.text = [NSString stringWithFormat:
-            @"🎁 Claims 24h: %@\nClaims 7d: %@\n🔑 Logins 24h: %@\nLogins 7d: %@",
+            @"🎁 Claims 24h: %@\nClaims 7d: %@\n\n🔑 Logins 24h: %@\nLogins 7d: %@",
             formattedCoinCount([aggregate[@"claims_24h"] integerValue]),
             formattedCoinCount([aggregate[@"claims_7d"]  integerValue]),
             formattedCoinCount([aggregate[@"logins_24h"] integerValue]),
@@ -1041,24 +1041,24 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     _driftLabel.frame       = CGRectMake(padding, 172, viewWidth - padding * 2, 14);
 
     _totalUsersLabel.frame = CGRectMake(0, 190, viewWidth, 22);
-    _activityLabel.frame   = CGRectMake(0, 214, viewWidth, 72);
+    _activityLabel.frame   = CGRectMake(0, 214, viewWidth, 90);
 
     CGFloat columnWidth = viewWidth / 5;
     NSArray *statLabels = @[_totalCoinsLabel, _totalCostLabel, _totalCallsLabel,
                             _totalImagesLabel, _totalTokensLabel];
     for (NSInteger i = 0; i < (NSInteger)statLabels.count; i++) {
         ((UILabel *)statLabels[(NSUInteger)i]).frame =
-            CGRectMake(columnWidth * i, 294, columnWidth, 36);
+            CGRectMake(columnWidth * i, 312, columnWidth, 36);
     }
 
     UIView *purchasesDivider = [self viewWithTag:101];
-    purchasesDivider.frame = CGRectMake(padding * 2, 338, viewWidth - padding * 4, 0.5);
+    purchasesDivider.frame = CGRectMake(padding * 2, 356, viewWidth - padding * 4, 0.5);
 
-    _purchasesTitleLabel.frame  = CGRectMake(0, 344, viewWidth, 16);
-    _recentPurchasesLabel.frame = CGRectMake(padding, 364, viewWidth - padding * 2, 92);
+    _purchasesTitleLabel.frame  = CGRectMake(0, 362, viewWidth, 16);
+    _recentPurchasesLabel.frame = CGRectMake(padding, 382, viewWidth - padding * 2, 92);
 }
 
-+ (CGFloat)height { return 464; }
++ (CGFloat)height { return 482; }
 
 @end
 
