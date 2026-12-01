@@ -1633,7 +1633,7 @@ static const int kNRPays[8][3] = {
         splash.transform = CGAffineTransformMakeScale(1.12, 1.12);
     } completion:^(BOOL f) {
         [UIView animateWithDuration:0.25 animations:^{ splash.transform = CGAffineTransformIdentity; } completion:^(BOOL f2) {
-            [UIView animateWithDuration:0.35 delay:0.5 animations:^{ splash.alpha = 0; }];
+            [UIView animateWithDuration:0.35 delay:0.5 options:0 animations:^{ splash.alpha = 0; } completion:nil];
         }];
     }];
 }
