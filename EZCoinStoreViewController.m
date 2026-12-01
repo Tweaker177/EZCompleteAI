@@ -4471,7 +4471,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     }
 
-    UILabel *amountLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, 158, 248, 30)];
+    UILabel *amountLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, 152, 248, 62)];
 
     amountLabel.text          = [self freeSpinsAmountTextForCount:0];
 
@@ -4480,6 +4480,10 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     amountLabel.textColor     = [UIColor whiteColor];
 
     amountLabel.textAlignment = NSTextAlignmentCenter;
+
+    amountLabel.numberOfLines = 2;
+
+    amountLabel.lineBreakMode = NSLineBreakByWordWrapping;
 
     amountLabel.adjustsFontSizeToFitWidth = YES;
 
