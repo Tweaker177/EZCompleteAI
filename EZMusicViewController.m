@@ -3657,6 +3657,11 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
         }
         [[EZMediaPlayerManager sharedManager] playItem:item];
         [[EZMediaPlayerManager sharedManager] replaceUpNext:@[]];
+        // The player keeps the list so a song that finishes rolls into
+        // the next one on its own — in the background, with this screen
+        // gone. The stream is minted per play, so the songs themselves
+        // can never wait in the player's queue.
+        [[EZMediaPlayerManager sharedManager] updateCommunityPlaylistSongs:strongSelf.communitySongs];
         [strongSelf updatePlaylistHeader];
     }];
 }
@@ -4445,23 +4450,6 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
         [self reloadRowForEntryID:currentID];
         [self updatePlaylistHeader];
         if (state == EZMediaPlayerStateFailed) [self reportFailureOfCurrentSong];
-    }
-    // A community song that plays to the end unloads with nothing taking
-    // its place: its stream URL is minted per play by the server, so it
-    // cannot wait in the player's queue like a library song, and the
-    // playlist used to stop after one song. Roll into the next song on
-    // the list, wrapping like the prev/next steppers — a fresh play, so
-    // the server counts it exactly like a step or a row tap. Any other
-    // unload leaves a new current item in place (another song or a clip
-    // took over) or a non-idle state (a failure), and does not roll.
-    if (songChanged && currentID == nil && [previousID hasPrefix:@"community:"] &&
-        player.currentItem == nil && player.state == EZMediaPlayerStateIdle) {
-        NSDictionary *finished = [self communitySongForID:[previousID substringFromIndex:@"community:".length]];
-        NSUInteger finishedIndex = finished ? [self.communitySongs indexOfObject:finished] : NSNotFound;
-        if (finishedIndex != NSNotFound && self.communitySongs.count > 1) {
-            NSUInteger target = (finishedIndex + 1) % self.communitySongs.count;
-            [self toggleCommunityPlaybackForSong:self.communitySongs[target]];
-        }
     }
     if (!self.communityTable.hidden) [self.communityTable reloadData];
     [self updatePlaybackProgress];
