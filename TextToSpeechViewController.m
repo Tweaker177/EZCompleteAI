@@ -859,10 +859,15 @@ static NSString *timestampString(void) {
     }
     if (insertError) { completion(nil, insertError); return; }
     AVMutableAudioMix *audioMix = [AVMutableAudioMix audioMix];
+    // Default mix = the editor slider's middle (stored level 0.5):
+    // constant-power crossfade gains, about 0.71 on each layer, so a
+    // fresh scene sounds the way its slider position reads.
+    AVMutableAudioMixInputParameters *voiceMix = [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:voice];
+    [voiceMix setVolume:0.7071f atTime:kCMTimeZero];
     AVMutableAudioMixInputParameters *bedMix = [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:bed];
-    [bedMix setVolume:0.5 atTime:kCMTimeZero];
-    [bedMix setVolumeRampFromStartVolume:0.5 toEndVolume:0.0 timeRange:CMTimeRangeMake(narrationDuration, tailDuration)];
-    audioMix.inputParameters = @[bedMix];
+    [bedMix setVolume:0.7071f atTime:kCMTimeZero];
+    [bedMix setVolumeRampFromStartVolume:0.7071f toEndVolume:0.0 timeRange:CMTimeRangeMake(narrationDuration, tailDuration)];
+    audioMix.inputParameters = @[voiceMix, bedMix];
     NSURL *output = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"tts_scene_%@.m4a", timestampString()]]];
     [[NSFileManager defaultManager] removeItemAtURL:output error:nil];
     AVAssetExportSession *exporter = [[AVAssetExportSession alloc] initWithAsset:composition presetName:AVAssetExportPresetAppleM4A];
@@ -1102,7 +1107,7 @@ static NSString *timestampString(void) {
     }] resume];
 }
 
-#pragma mark - Prefill (called from History's Regenerate / Change Voice)
+#pragma mark - Prefill (called from the History Regenerate / Change Voice actions)
 
 /// Populates the prompt and voice, e.g. when the user taps Regenerate on an archived
 /// clip. Does NOT auto-submit — this only gets them one tap away from generating,

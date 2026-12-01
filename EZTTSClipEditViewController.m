@@ -690,10 +690,21 @@ static UIColor *EZEditElectricBlue(void) {
             [bed insertTimeRange:CMTimeRangeMake(kCMTimeZero, part) ofTrack:backgroundTrack atTime:cursor error:&insertError]; cursor = CMTimeAdd(cursor, part);
         }
         if (insertError) { dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, insertError); }); return; }
+        // The level is a crossfade position, not a bed-only gain (the
+        // voice used to stay at full volume wherever the slider sat).
+        // Constant-power curve: the middle is both layers at equal
+        // volume (about 0.71 each), the far left is voice only, the far
+        // right is bed only. The bed still fades out over the tail.
+        float clampedLevel = MAX(0.0f, MIN(1.0f, level));
+        float crossfadeAngle = clampedLevel * (float)M_PI_2;
+        float voiceGain = cosf(crossfadeAngle);
+        float bedGain = sinf(crossfadeAngle);
+        AVMutableAudioMixInputParameters *voiceMix = [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:voice];
+        [voiceMix setVolume:voiceGain atTime:kCMTimeZero];
         AVMutableAudioMixInputParameters *bedMix = [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:bed];
-        [bedMix setVolume:level atTime:kCMTimeZero];
-        [bedMix setVolumeRampFromStartVolume:level toEndVolume:0.0 timeRange:CMTimeRangeMake(narrationDuration, tailDuration)];
-        AVMutableAudioMix *mix = [AVMutableAudioMix audioMix]; mix.inputParameters = @[bedMix];
+        [bedMix setVolume:bedGain atTime:kCMTimeZero];
+        [bedMix setVolumeRampFromStartVolume:bedGain toEndVolume:0.0 timeRange:CMTimeRangeMake(narrationDuration, tailDuration)];
+        AVMutableAudioMix *mix = [AVMutableAudioMix audioMix]; mix.inputParameters = @[voiceMix, bedMix];
         NSURL *output = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"scene_remix_%@.m4a", NSUUID.UUID.UUIDString]]];
         AVAssetExportSession *exporter = [[AVAssetExportSession alloc] initWithAsset:composition presetName:AVAssetExportPresetAppleM4A]; exporter.outputURL = output; exporter.outputFileType = AVFileTypeAppleM4A; exporter.audioMix = mix;
         [exporter exportAsynchronouslyWithCompletionHandler:^{
