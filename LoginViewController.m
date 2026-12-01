@@ -95,6 +95,23 @@ static NSString *const kLastEmailKey = @"EZLastSignedInEmail";
 // MARK: - Implementation
 // ─────────────────────────────────────────────────────────────────────────────
 
+// The brand wordmark: "EZ" in gold, the rest in the primary text
+// color — the same treatment as the drawer's wordmark, so the brand
+// reads identically everywhere it appears at display size.
+static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
+    NSMutableAttributedString *wordmark = [[NSMutableAttributedString alloc] initWithString:text];
+    [wordmark addAttribute:NSFontAttributeName value:font range:NSMakeRange(0, text.length)];
+    [wordmark addAttribute:NSForegroundColorAttributeName
+                     value:[EZTheme primaryTextColor]
+                     range:NSMakeRange(0, text.length)];
+    if ([text hasPrefix:@"EZ"]) {
+        [wordmark addAttribute:NSForegroundColorAttributeName
+                         value:[EZTheme goldColor]
+                         range:NSMakeRange(0, 2)];
+    }
+    return wordmark;
+}
+
 @implementation LoginViewController
 
 #pragma mark - Lifecycle
@@ -160,9 +177,9 @@ static NSString *const kLastEmailKey = @"EZLastSignedInEmail";
     self.titleLabel = [[UILabel alloc] init];
     self.titleLabel.adjustsFontSizeToFitWidth = YES;
     self.titleLabel.minimumScaleFactor = 0.5;
-    self.titleLabel.text = @"EZCompleteAI";
     self.titleLabel.font = [UIFont systemFontOfSize:32 weight:UIFontWeightBold];
     self.titleLabel.textColor = [EZTheme primaryTextColor];
+    self.titleLabel.attributedText = EZGoldWordmark(@"EZCompleteAI", self.titleLabel.font);
     self.titleLabel.textAlignment = NSTextAlignmentCenter;
     self.titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
 
@@ -398,9 +415,9 @@ static NSString *const kLastEmailKey = @"EZLastSignedInEmail";
     UILabel *resetTitle = [[UILabel alloc] init];
     resetTitle.adjustsFontSizeToFitWidth = YES;
     resetTitle.minimumScaleFactor = 0.5;
-    resetTitle.text = @"EZCompleteAI";
     resetTitle.font = [UIFont systemFontOfSize:32 weight:UIFontWeightBold];
     resetTitle.textColor = [EZTheme primaryTextColor];
+    resetTitle.attributedText = EZGoldWordmark(@"EZCompleteAI", resetTitle.font);
     resetTitle.textAlignment = NSTextAlignmentCenter;
     resetTitle.translatesAutoresizingMaskIntoConstraints = NO;
 
