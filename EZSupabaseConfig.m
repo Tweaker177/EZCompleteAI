@@ -24,6 +24,35 @@ static NSDate *EZStoreSaleDate(NSString *string) {
     return [withFractional dateFromString:string] ?: [plain dateFromString:string];
 }
 
+/// Returns a plist-safe copy of a parsed JSON value: dictionaries and
+/// arrays are rebuilt with every NSNull dropped. JSON null is not a
+/// valid NSUserDefaults value — a store_sales row with a NULL field
+/// (a multiplier-only sale has no annual_prices, so the column is NULL)
+/// put NSNull into the cached sale dictionary and
+/// -[NSUserDefaults setObject:forKey:] threw on every launch while
+/// the sale was live. Sanitizing at parse time keeps the cache write
+/// and every reader of the sale safe from any future null field.
+static id EZStoreSaleSanitized(id value) {
+    if ([value isKindOfClass:[NSDictionary class]]) {
+        NSMutableDictionary *clean = [NSMutableDictionary dictionaryWithCapacity:[value count]];
+        for (id key in (NSDictionary *)value) {
+            id sanitized = EZStoreSaleSanitized(value[key]);
+            if (sanitized) clean[key] = sanitized;
+        }
+        return clean;
+    }
+    if ([value isKindOfClass:[NSArray class]]) {
+        NSMutableArray *clean = [NSMutableArray arrayWithCapacity:[value count]];
+        for (id element in (NSArray *)value) {
+            id sanitized = EZStoreSaleSanitized(element);
+            if (sanitized) [clean addObject:sanitized];
+        }
+        return clean;
+    }
+    if ([value isKindOfClass:[NSNull class]]) return nil;
+    return value;
+}
+
 static BOOL EZStoreSaleIsLive(NSDictionary *sale, NSDate *now) {
     if (![sale isKindOfClass:[NSDictionary class]]) return NO;
     NSDate *starts = EZStoreSaleDate(sale[@"starts_at"]);
@@ -53,7 +82,8 @@ void EZFetchActiveStoreSale(void (^completion)(NSDictionary *sale)) {
             if ([parsed isKindOfClass:[NSArray class]]) {
                 NSDate *now = [NSDate date];
                 for (id row in (NSArray *)parsed) {
-                    if (EZStoreSaleIsLive(row, now)) { liveSale = row; break; }
+                    NSDictionary *cleanRow = EZStoreSaleSanitized(row);
+                    if (EZStoreSaleIsLive(cleanRow, now)) { liveSale = cleanRow; break; }
                 }
             }
         }
