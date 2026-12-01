@@ -46,6 +46,98 @@ static UIColor *EZTTSNeonText(void) { return [EZTheme primaryTextColor]; }
 static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
 
+// Styled options sheet for a clip's actions, matching the music
+// player's options sheet: EZTheme background, one icon row per action,
+// hairline separators, a Done button and a grabber. Replaces the stock
+// UIAlertController action sheet, which ignored the app theme.
+@interface EZTTSOptionsSheetViewController : UIViewController
+@property (nonatomic, copy) NSString *heading;
+@property (nonatomic, copy) NSArray<NSDictionary *> *options;
+@end
+
+@implementation EZTTSOptionsSheetViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = self.heading;
+    self.view.backgroundColor = [EZTheme chatBackgroundColor];
+    self.navigationItem.rightBarButtonItem =
+        [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+                                                      target:self
+                                                      action:@selector(doneTapped)];
+
+    UIScrollView *scrollView = [[UIScrollView alloc] init];
+    scrollView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:scrollView];
+    UIStackView *stack = [[UIStackView alloc] init];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [scrollView addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [scrollView.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+        [scrollView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [scrollView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [scrollView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [stack.topAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.topAnchor],
+        [stack.leadingAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.leadingAnchor],
+        [stack.trailingAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.trailingAnchor],
+        [stack.bottomAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.bottomAnchor],
+        [stack.widthAnchor constraintEqualToAnchor:scrollView.frameLayoutGuide.widthAnchor],
+    ]];
+
+    NSInteger index = 0;
+    for (NSDictionary *option in self.options) {
+        if (index > 0) {
+            UIView *hairline = [[UIView alloc] init];
+            hairline.backgroundColor = [EZTheme hairlineColor];
+            [hairline.heightAnchor constraintEqualToConstant:1.0 / UIScreen.mainScreen.scale].active = YES;
+            [stack addArrangedSubview:hairline];
+        }
+        UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
+        row.tag = index;
+        [row addTarget:self action:@selector(optionTapped:) forControlEvents:UIControlEventTouchUpInside];
+        UIImageView *iconView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:option[@"icon"]]];
+        iconView.tintColor = [EZTheme primaryTextColor];
+        iconView.contentMode = UIViewContentModeScaleAspectFit;
+        iconView.translatesAutoresizingMaskIntoConstraints = NO;
+        [row addSubview:iconView];
+        UILabel *titleLabel = [[UILabel alloc] init];
+        titleLabel.text = option[@"title"];
+        titleLabel.font = [UIFont systemFontOfSize:17];
+        titleLabel.textColor = [EZTheme primaryTextColor];
+        titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        [row addSubview:titleLabel];
+        [NSLayoutConstraint activateConstraints:@[
+            [row.heightAnchor constraintEqualToConstant:54],
+            [iconView.leadingAnchor constraintEqualToAnchor:row.leadingAnchor constant:20],
+            [iconView.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
+            [iconView.widthAnchor constraintEqualToConstant:24],
+            [iconView.heightAnchor constraintEqualToConstant:24],
+            [titleLabel.leadingAnchor constraintEqualToAnchor:iconView.trailingAnchor constant:14],
+            [titleLabel.trailingAnchor constraintLessThanOrEqualToAnchor:row.trailingAnchor constant:-20],
+            [titleLabel.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
+        ]];
+        row.accessibilityLabel = option[@"title"];
+        [stack addArrangedSubview:row];
+        index += 1;
+    }
+}
+
+- (void)optionTapped:(UIButton *)sender {
+    NSDictionary *option = self.options[(NSUInteger)sender.tag];
+    void (^handler)(void) = option[@"handler"];
+    [self dismissViewControllerAnimated:YES completion:^{
+        if (handler) handler();
+    }];
+}
+
+- (void)doneTapped {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+@end
+
+
 @interface EZTTSLibraryViewController () <UITableViewDataSource, UITableViewDelegate, UISearchResultsUpdating>
 
 @property (nonatomic, strong) UITableView *tableView;
@@ -698,28 +790,40 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 /// the actions that used to be their own row buttons (Edit, Regenerate)
 /// and Rename.
 - (void)presentClipActionsForEntry:(EZTTSManifestEntry *)entry sourceView:(UIView *)sourceView {
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:nil
-                                                                   message:nil
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
     __weak typeof(self) weakSelf = self;
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Share" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
-        [weakSelf presentShareSheetForEntry:entry sourceView:sourceView];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Edit" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
-        [weakSelf editEntry:entry];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Regenerate" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
-        [weakSelf regenerateEntry:entry];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Rename" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
-        [weakSelf presentRenameAlertForEntry:entry];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    if (sheet.popoverPresentationController) {
-        sheet.popoverPresentationController.sourceView = sourceView;
-        sheet.popoverPresentationController.sourceRect = sourceView.bounds;
+    NSArray<NSDictionary *> *options = @[
+        @{ @"title": @"Share", @"icon": @"square.and.arrow.up",
+           @"handler": ^{ [weakSelf presentShareSheetForEntry:entry sourceView:sourceView]; } },
+        @{ @"title": @"Edit", @"icon": @"pencil",
+           @"handler": ^{ [weakSelf editEntry:entry]; } },
+        @{ @"title": @"Regenerate", @"icon": @"arrow.clockwise",
+           @"handler": ^{ [weakSelf regenerateEntry:entry]; } },
+        @{ @"title": @"Rename", @"icon": @"tag",
+           @"handler": ^{ [weakSelf presentRenameAlertForEntry:entry]; } },
+    ];
+    NSString *heading = entry.metadata[@"title"];
+    if (![heading isKindOfClass:[NSString class]] || heading.length == 0) {
+        heading = entry.preview.length > 0 ? entry.preview : entry.prompt;
     }
-    [self presentViewController:sheet animated:YES completion:nil];
+    EZTTSOptionsSheetViewController *sheet = [[EZTTSOptionsSheetViewController alloc] init];
+    sheet.heading = heading;
+    sheet.options = options;
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:sheet];
+    navigation.modalPresentationStyle = UIModalPresentationPageSheet;
+    if (@available(iOS 15.0, *)) {
+        NSMutableArray<UISheetPresentationControllerDetent *> *detents = [NSMutableArray array];
+        if (@available(iOS 16.0, *)) {
+            CGFloat height = 116 + options.count * 54.0;
+            [detents addObject:[UISheetPresentationControllerDetent customDetentWithIdentifier:@"options"
+                                                                                        resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> context) {
+                return MIN(height, context.maximumDetentValue * 0.85);
+            }]];
+        }
+        [detents addObject:UISheetPresentationControllerDetent.largeDetent];
+        navigation.sheetPresentationController.detents = detents;
+        navigation.sheetPresentationController.prefersGrabberVisible = YES;
+    }
+    [self presentViewController:navigation animated:YES completion:nil];
 }
 
 - (void)presentRenameAlertForEntry:(EZTTSManifestEntry *)entry {
