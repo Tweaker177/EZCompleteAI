@@ -303,6 +303,7 @@ static const int kNRPays[8][3] = {
 @property (nonatomic, strong) UIImageView *raceFlagView;
 @property (nonatomic, strong) UIView *raceIntroView, *raceStakesCard;
 @property (nonatomic, strong) UILabel *raceSplashLabel;
+@property (nonatomic, strong) UILabel *raceWinLabel, *raceWinSplash;
 @property (nonatomic, copy) dispatch_block_t raceStakesThen;
 @property (nonatomic, assign) BOOL raceSkipRequested;
 @property (nonatomic, assign) CGFloat raceTrackMax, raceRoadWidth;
@@ -1569,13 +1570,21 @@ static const int kNRPays[8][3] = {
     self.raceSplashLabel.userInteractionEnabled = NO;
     [panel addSubview:self.raceSplashLabel];
 
-    self.raceStatusLabel = [[UILabel alloc] initWithFrame:CGRectMake(14, 144, width - 28, 22)];
+    self.raceStatusLabel = [[UILabel alloc] initWithFrame:CGRectMake(14, 144, width - 140, 22)];
     self.raceStatusLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     self.raceStatusLabel.textColor = [UIColor colorWithWhite:1 alpha:0.92];
-    self.raceStatusLabel.textAlignment = NSTextAlignmentCenter;
+    self.raceStatusLabel.textAlignment = NSTextAlignmentLeft;
     self.raceStatusLabel.adjustsFontSizeToFitWidth = YES;
     self.raceStatusLabel.minimumScaleFactor = 0.75;
     [panel addSubview:self.raceStatusLabel];
+
+    // The last free spin's win, pinned beside the status line so it stays
+    // readable after the moment passes — not buried in the bottom bar.
+    self.raceWinLabel = [[UILabel alloc] initWithFrame:CGRectMake(width - 122, 144, 108, 22)];
+    self.raceWinLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBlack];
+    self.raceWinLabel.textColor = NRGold();
+    self.raceWinLabel.textAlignment = NSTextAlignmentRight;
+    [panel addSubview:self.raceWinLabel];
 
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(raceSkipTapped)];
     [panel addGestureRecognizer:tap];
@@ -1884,6 +1893,7 @@ static const int kNRPays[8][3] = {
     // blocks come off, or an early wild reel would stay covered for the
     // whole race and hide that reel's real symbols on every later spin.
     [self removeWildBlocksAnimated:YES];
+    [self raceHideWinSplash];
     NSUInteger epoch = _epoch;
     BOOL rm = UIAccessibilityIsReduceMotionEnabled();
     CGFloat s = _cellSize;
@@ -1957,9 +1967,12 @@ static const int kNRPays[8][3] = {
             if (row >= 0 && row < NR_ROWS) [self lightCellAtReel:col row:row color:color pulse:NO];
         }
     }
+    self.raceWinLabel.text = [NSString stringWithFormat:NRLoc(@"BRSlot.NR.Race.WinReadout", @"WIN +%ld"), (long)payout];
+    self.raceWinLabel.textColor = payout > 0 ? NRGold() : [UIColor colorWithWhite:1 alpha:0.45];
     if (payout > 0) {
         [self setMessage:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.Race.SpinWin", @"Free spin +%ld"), (long)payout] highlight:YES];
         [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, _spinWager)];
+        [self raceShowWinSplash:payout];
     }
     BOOL rm = UIAccessibilityIsReduceMotionEnabled();
     [self raceAdvanceCarToProgress:progress duration:(rm ? 0.05 : 0.9)];
@@ -1984,8 +1997,40 @@ static const int kNRPays[8][3] = {
             [self.audio playNitroNoteAtIndex:3];
             [self haptic:UIImpactFeedbackStyleHeavy];
         }
-        [self after:(added > 0 || newMult > oldMult ? 1.3 : 0.55) do:then];
+        NSTimeInterval hold = (added > 0 || newMult > oldMult) ? 1.3 : (payout > 0 ? 1.05 : 0.55);
+        [self after:hold do:then];
     }];
+}
+
+/// The spin's win, big over the middle of the reels while its winning
+/// lines are lit — impossible to miss, unlike the bottom bar.
+- (void)raceShowWinSplash:(NSInteger)payout {
+    if (!self.raceWinSplash) {
+        UILabel *splash = [[UILabel alloc] initWithFrame:self.machine.bounds];
+        splash.font = [UIFont systemFontOfSize:44 weight:UIFontWeightBlack];
+        splash.textColor = NRGold();
+        splash.textAlignment = NSTextAlignmentCenter;
+        splash.layer.shadowColor = UIColor.blackColor.CGColor;
+        splash.layer.shadowOpacity = 0.65; splash.layer.shadowRadius = 9; splash.layer.shadowOffset = CGSizeMake(0, 3);
+        splash.userInteractionEnabled = NO;
+        splash.adjustsFontSizeToFitWidth = YES;
+        splash.minimumScaleFactor = 0.6;
+        [self.machine addSubview:splash];
+        self.raceWinSplash = splash;
+    }
+    UILabel *splash = self.raceWinSplash;
+    splash.frame = self.machine.bounds;
+    splash.text = [NSString stringWithFormat:NRLoc(@"BRSlot.NR.Race.WinSplash", @"WIN +%ld"), (long)payout];
+    [self.machine bringSubviewToFront:splash];
+    splash.alpha = 0;
+    splash.transform = CGAffineTransformMakeScale(0.6, 0.6);
+    [UIView animateWithDuration:0.35 delay:0 usingSpringWithDamping:0.55 initialSpringVelocity:0 options:0 animations:^{
+        splash.alpha = 1; splash.transform = CGAffineTransformIdentity;
+    } completion:nil];
+}
+
+- (void)raceHideWinSplash {
+    [UIView animateWithDuration:0.2 animations:^{ self.raceWinSplash.alpha = 0; }];
 }
 
 - (void)raceSkipToFinishWithSpins:(NSArray *)spins completion:(dispatch_block_t)completion {
@@ -2014,6 +2059,7 @@ static const int kNRPays[8][3] = {
 /// winnings counting up into the multiplied total.
 - (void)raceFinishWithCompletion:(dispatch_block_t)completion {
     [self.audio stopRev];
+    [self raceHideWinSplash];
     NSDictionary *fs = self.freeSpinsBlock;
     NSInteger progress = NRInteger(fs[@"race_progress"]);
     [self markRaceCheckpointsThroughProgress:progress];
