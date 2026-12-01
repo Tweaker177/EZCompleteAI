@@ -50,9 +50,10 @@
 NSNotificationName const EZMusicArtworkDidUpdateNotification = @"EZMusicArtworkDidUpdateNotification";
 NSString * const EZMusicArtworkEntryIDKey = @"entryID";
 
-// Flare at its lowest quality: visibly better covers than the mini model
-// for a small step up in cost and time (quality stays "low" below).
-static NSString * const kEZMusicArtworkModel = @"gpt-image-2.5-flare";
+// 2.6-flare at its lowest quality: the newer model emits several times
+// more image tokens than 2.5 at low, so covers come out visibly richer
+// for 8 coins a song (quality stays "low" below).
+static NSString * const kEZMusicArtworkModel = @"gpt-image-2.6-flare";
 // Low quality at the smallest square size is plenty for a cover thumbnail.
 static NSString * const kEZMusicArtworkQuality = @"low";
 static NSString * const kEZMusicArtworkSize = @"1024x1024";
