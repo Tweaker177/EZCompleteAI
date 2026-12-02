@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.43",
+          "buildVersion": "7.2.43",
+          "date": "2026-12-02",
+          "localizedDescription": "## What's Changed\n* fix(slots): auto-spin stops when the app resigns active or backgrounds by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/442\n* fix(nitro): render the snapshot layer for win-GIF frames by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/440\n* fix(featured-queue): Approve/Remove respond on first tap, one action per song by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/441\n* fix(tts): speed slider changes bake only when Apply is pressed by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/434\n* fix(roulette): a dropped or failed Clear can no longer strand the table by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/443\n* Feat/midnight foundry by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/444\n* fix(foundry): use the Foundry audio initializer on Midnight Foundry by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/445\n\n\n**Full Changelog**: https://github.com/Tweaker177/EZCompleteAI/compare/7.2.42...7.2.43",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.43/EZCompleteUI-7.2.43-release.ipa",
+          "size": 12040592,
+          "sha256": "0f18fdf333d3ea1b4ca3101e502bf78be5faebe99dd59b014a9a55f093ffc8b0",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.42",
           "buildVersion": "7.2.42",
           "date": "2026-12-02",
