@@ -111,8 +111,8 @@ static const NSInteger  kMaxVariantChoices      = 2;
 static const NSUInteger kEZMusicUpNextLimit = 50;
 
 typedef NS_ENUM(NSInteger, EZMusicTab) {
-    EZMusicTabLibrary   = 0,
-    EZMusicTabCreate    = 1,
+    EZMusicTabCreate    = 0,
+    EZMusicTabLibrary   = 1,
     EZMusicTabCommunity = 2,
     // Not a tab: tapping this segment opens the gallery to pick photos and
     // videos for a music video, then control returns to the current tab.
@@ -1650,12 +1650,12 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
                                                  name:EZMusicArtworkDidUpdateNotification object:nil];
 
     self.tabControl = [[UISegmentedControl alloc] initWithItems:@[
-        EZMusicText(@"EZMusic.Tab.Library", @"Library"),
         EZMusicText(@"EZMusic.Tab.Create", @"Create"),
+        EZMusicText(@"EZMusic.Tab.Library", @"Library"),
         EZMusicText(@"EZMusic.Tab.Community", @"Featured"),
         [UIImage systemImageNamed:@"video.fill"] ?: [[UIImage alloc] init],
     ]];
-    self.tabControl.selectedSegmentIndex = EZMusicTabLibrary;
+    self.tabControl.selectedSegmentIndex = EZMusicTabCreate;
     [self.tabControl addTarget:self action:@selector(tabChanged:) forControlEvents:UIControlEventValueChanged];
     self.tabControl.backgroundColor = [EZTheme cardColor];
     self.tabControl.selectedSegmentTintColor = [UIColor clearColor];
@@ -1697,7 +1697,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     // 2026-11-13) — unless this screen was opened with an audio reference to
     // create from (e.g. TTS "Add Music"), which is an in-flow action like
     // Remix and still lands on Create with the reference loaded.
-    [self showTab:(self.referenceURL.isFileURL ? EZMusicTabCreate : EZMusicTabLibrary)];
+    [self showTab:EZMusicTabCreate];
 
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
     [center addObserver:self selector:@selector(keyboardWillChangeFrame:)

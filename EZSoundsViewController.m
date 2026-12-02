@@ -363,8 +363,8 @@ static NSInteger EZSoundsEstimatedCost(NSInteger seconds) {
 // ── Sounds view controller ──────────────────────────────────────────────────
 
 typedef NS_ENUM(NSInteger, EZSoundsTab) {
-    EZSoundsTabLibrary = 0,
-    EZSoundsTabCreate  = 1,
+    EZSoundsTabCreate  = 0,
+    EZSoundsTabLibrary = 1,
 };
 
 @interface EZSoundsViewController () <UITableViewDataSource, UITableViewDelegate,
@@ -489,12 +489,12 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
 #pragma mark - UI construction
 
 - (void)buildUI {
-    // Segmented tabs — Library on the left, Create on the right, and the
-    // screen opens on Library - segmented pages default to the left segment (user rule, 2026-11-13).
+    // Segmented tabs — Create on the left and the screen opens on it
+    // (user rule, 2026-12-01: creation screens lead with Create).
     self.tabControl = [[UISegmentedControl alloc] initWithItems:@[
-        NSLocalizedString(@"EZSounds.LibraryTab", nil),
-        NSLocalizedString(@"EZSounds.CreateTab", nil)]];
-    self.tabControl.selectedSegmentIndex = EZSoundsTabLibrary;
+        NSLocalizedString(@"EZSounds.CreateTab", nil),
+        NSLocalizedString(@"EZSounds.LibraryTab", nil)]];
+    self.tabControl.selectedSegmentIndex = EZSoundsTabCreate;
     self.tabControl.translatesAutoresizingMaskIntoConstraints = NO;
     self.tabControl.backgroundColor = EZSoundsNeonPanel();
     self.tabControl.selectedSegmentTintColor = [UIColor clearColor];
@@ -503,7 +503,7 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
                              barMetrics:UIBarMetricsDefault];
     [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: EZSoundsNeonText()}
                                    forState:UIControlStateNormal];
-    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme userBubbleTextColor]}
+    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: EZSoundsNeonText()}
                                    forState:UIControlStateSelected];
     [self.tabControl addTarget:self action:@selector(tabChanged) forControlEvents:UIControlEventValueChanged];
     [self.view addSubview:self.tabControl];
