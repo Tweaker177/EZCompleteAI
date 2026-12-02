@@ -82,7 +82,7 @@ static UIColor *EZEditElectricBlue(void) {
 @property (nonatomic, strong) UIBarButtonItem *undoButtonItem;
 @property (nonatomic, strong) UISlider *speedSlider;
 @property (nonatomic, strong) UILabel *speedValueLabel;
-@property (nonatomic, strong) UIButton *speedPreviewButton;
+@property (nonatomic, strong) UIButton *speedApplyButton;
 
 // Change voice
 @property (nonatomic, strong) UILabel *voiceSectionLabel;
@@ -295,7 +295,7 @@ static UIColor *EZEditElectricBlue(void) {
 }
 
 /// Persists the legacy playback-rate metadata ("playbackRate"). The editor
-/// now bakes speed into the audio itself (see handleSpeedSliderReleased:)
+/// now bakes speed into the audio itself (see handleSpeedApplyTapped)
 /// and keeps this cleared to 1.0 so list playback never applies a rate
 /// twice; the managers still honor it for clips saved before the bake.
 - (void)persistPlaybackRate:(float)rate {
@@ -545,7 +545,6 @@ static UIColor *EZEditElectricBlue(void) {
     // selection while the user is still dragging to a new one.
     [self.previewPlayer stop];
     self.previewPlayer = nil;
-    [self.speedPreviewButton setImage:[UIImage systemImageNamed:@"play.circle"] forState:UIControlStateNormal];
 }
 
 - (void)handleRangeDragEnded:(EZWaveformRangeSelector *)selector {
@@ -1014,7 +1013,6 @@ static UIColor *EZEditElectricBlue(void) {
     id storedRate = self.entry.metadata[@"playbackRate"];
     self.speedSlider.value = [storedRate isKindOfClass:[NSNumber class]] ? [storedRate floatValue] : 1.0f;
     [self.speedSlider addTarget:self action:@selector(handleSpeedSliderChanged:) forControlEvents:UIControlEventValueChanged];
-    [self.speedSlider addTarget:self action:@selector(handleSpeedSliderReleased:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside];
     [self.scrollView addSubview:self.speedSlider];
 
     self.speedValueLabel = [[UILabel alloc] init];
@@ -1025,9 +1023,9 @@ static UIColor *EZEditElectricBlue(void) {
     [self updateSpeedValueLabel];
     [self.scrollView addSubview:self.speedValueLabel];
 
-    self.speedPreviewButton = [self actionButtonWithTitle:@"  Preview at this speed" systemImage:@"play.circle"];
-    [self.speedPreviewButton addTarget:self action:@selector(handleSpeedPreviewTapped) forControlEvents:UIControlEventTouchUpInside];
-    [self.scrollView addSubview:self.speedPreviewButton];
+    self.speedApplyButton = [self actionButtonWithTitle:@"  Apply" systemImage:@"checkmark.circle"];
+    [self.speedApplyButton addTarget:self action:@selector(handleSpeedApplyTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.scrollView addSubview:self.speedApplyButton];
 }
 
 - (void)updateSpeedValueLabel {
@@ -1041,27 +1039,29 @@ static UIColor *EZEditElectricBlue(void) {
     }
 }
 
-- (void)handleSpeedSliderReleased:(UISlider *)slider {
-    float rate = slider.value;
+/// The slider alone changes nothing but its own readout (and the rate
+/// of a preview already playing, so the speed can be auditioned first).
+/// Only Apply bakes the staged rate into the clip's audio — in place,
+/// undoable — instead of storing a playback-only flag that other
+/// players ignore. The render scales its frame count by 1/rate so
+/// nothing is padded or cut off.
+- (void)handleSpeedApplyTapped {
+    float rate = self.speedSlider.value;
     if (fabsf(rate - 1.0f) < 0.005f) {
         [self persistPlaybackRate:1.0f];
         return;
     }
-    // Bake the rate into the clip's audio (in place, undoable) instead of
-    // storing a playback-only flag that other players ignore. The render
-    // scales its frame count by 1/rate so nothing is padded or cut off.
     if (self.previewPlayer) {
         [self.previewPlayer stop];
         self.previewPlayer = nil;
-        [self.speedPreviewButton setImage:[UIImage systemImageNamed:@"play.circle"] forState:UIControlStateNormal];
     }
     AVAudioUnitTimePitch *rateUnit = [[AVAudioUnitTimePitch alloc] init];
     rateUnit.rate = rate;
-    slider.enabled = NO;
+    self.speedSlider.enabled = NO;
     [self beginExportUI];
     [self applyEffectNodes:@[rateUnit] tailSeconds:0 frameScale:(1.0 / rate)
                 completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
-        slider.enabled = YES;
+        self.speedSlider.enabled = YES;
         if (!error) {
             // The rate now lives in the audio itself: clear the legacy
             // playback-only flag so list playback doesn't apply it twice,
@@ -1168,16 +1168,6 @@ static UIColor *EZEditElectricBlue(void) {
     [self refreshTransportBar];
 }
 
-- (void)handleSpeedPreviewTapped {
-    if (self.previewPlayer) {
-        [self.previewPlayer stop];
-        self.previewPlayer = nil;
-        [self.speedPreviewButton setImage:[UIImage systemImageNamed:@"play.circle"] forState:UIControlStateNormal];
-        return;
-    }
-    [self startScrubPreviewFromFraction:0.0];
-}
-
 - (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
     if (player == self.previewPlayer) {
         if (self.loopSelectionEnabled) {
@@ -1189,7 +1179,6 @@ static UIColor *EZEditElectricBlue(void) {
             return;
         }
         self.previewPlayer = nil;
-        [self.speedPreviewButton setImage:[UIImage systemImageNamed:@"play.circle"] forState:UIControlStateNormal];
     }
 }
 
@@ -1227,7 +1216,6 @@ static UIColor *EZEditElectricBlue(void) {
     }
     self.previewPlayer = player;
     if (self.loopSelectionEnabled) [self startLoopTimer]; else [self stopLoopTimer];
-    [self.speedPreviewButton setImage:[UIImage systemImageNamed:@"stop.circle"] forState:UIControlStateNormal];
 }
 
 #pragma mark - Change voice section
@@ -1643,8 +1631,8 @@ static UIColor *EZEditElectricBlue(void) {
     self.speedValueLabel.frame = CGRectMake(margin, y, 60, 24);
     self.speedSlider.frame = CGRectMake(margin + 68, y, width - 68, 24);
     y = CGRectGetMaxY(self.speedSlider.frame) + 10;
-    self.speedPreviewButton.frame = CGRectMake(margin, y, width, 32);
-    y = CGRectGetMaxY(self.speedPreviewButton.frame) + 28;
+    self.speedApplyButton.frame = CGRectMake(margin, y, width, 32);
+    y = CGRectGetMaxY(self.speedApplyButton.frame) + 28;
 
     // Voice section (TTS clips only — absent entirely for sounds)
     if (self.voiceSectionLabel) {
