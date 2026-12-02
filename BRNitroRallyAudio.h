@@ -35,7 +35,7 @@ NS_ASSUME_NONNULL_BEGIN
 // Nitro build-up
 /// 0...4. One pentatonic step higher per canister.
 - (void)playNitroNoteAtIndex:(NSInteger)index;
-/// level 1...3. Plays Resources/sounds/engine-rev.mp3 (louder/higher per level); silent if the file is absent.
+/// level 1...3. Plays Resources/sounds/engine-rev.caf (louder/higher per level); silent if the file is absent.
 - (void)startRevLevel:(NSInteger)level;
 - (void)stopRev;
 - (void)playCrash;

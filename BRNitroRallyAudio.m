@@ -633,7 +633,7 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
 @property (nonatomic, strong) AVAudioFormat *format;
 @property (nonatomic, strong) NSArray<AVAudioPlayerNode *> *voices;
 @property (nonatomic, strong) AVAudioPlayerNode *themeNode;
-@property (nonatomic, strong) AVAudioPlayer *revPlayer;   // optional real sample: sounds/engine-rev.mp3
+@property (nonatomic, strong) AVAudioPlayer *revPlayer;   // optional real sample: sounds/engine-rev.caf
 @property (nonatomic) BOOL inBackground;
 @property (nonatomic, strong) NSDictionary<NSString *, AVAudioPCMBuffer *> *buffers;
 @property (nonatomic) NSInteger voiceCursor;
@@ -814,12 +814,12 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
 - (void)playNitroNoteAtIndex:(NSInteger)index { [self playName:[NSString stringWithFormat:@"nitro%ld", (long)MAX(0, MIN(4, index))] volume:1.0]; }
 
 /// Engine rev. There is no synthesized fallback (it buzzed): if
-/// Resources/sounds/engine-rev.mp3 isn't in the bundle this is silent.
+/// Resources/sounds/engine-rev.caf isn't in the bundle this is silent.
 /// Level 1-3 raises volume and pitch a little.
 - (AVAudioPlayer *)loadRevPlayer {
     NSBundle *bundle = [NSBundle mainBundle];
-    NSURL *url = [bundle URLForResource:@"engine-rev" withExtension:@"mp3" subdirectory:@"sounds"]
-              ?: [bundle URLForResource:@"engine-rev" withExtension:@"mp3"];
+    NSURL *url = [bundle URLForResource:@"engine-rev" withExtension:@"caf" subdirectory:@"sounds"]
+              ?: [bundle URLForResource:@"engine-rev" withExtension:@"caf"];
     if (!url) return nil;
     AVAudioPlayer *p = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil];
     p.enableRate = YES;
