@@ -335,6 +335,13 @@ static const int kNRPays[8][3] = {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+
+    // Auto-spin is foreground-only: if the app resigns active (device
+    // lock, app switch, an incoming call) or enters the background, the
+    // run stops and never resumes on its own — nobody should keep
+    // wagering while they are not looking at the machine.
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     _lines = [defaults objectForKey:kNRLinesKey] ? MAX(1, MIN(NR_MAX_LINES, [defaults integerForKey:kNRLinesKey])) : NR_MAX_LINES;
     _betIndex = [defaults objectForKey:kNRBetKey] ? MAX(0, MIN((NSInteger)NRBets().count - 1, [defaults integerForKey:kNRBetKey])) : 0;
@@ -1207,6 +1214,10 @@ static const int kNRPays[8][3] = {
 
 - (void)refreshSpinButtonTitle {
     [self.spinButton setTitle:_autoSpin ? NRLoc(@"BRSlot.NR.AutoSpin.Stop", @"STOP") : NRLoc(@"BRSlot.NR.Spin", @"SPIN") forState:UIControlStateNormal];
+}
+
+- (void)ez_stopAutoSpinOnBackground {
+    [self stopAutoSpin];
 }
 
 - (void)stopAutoSpin {

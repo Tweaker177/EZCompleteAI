@@ -153,6 +153,13 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+
+    // Auto-spin is foreground-only: if the app resigns active (device
+    // lock, app switch, an incoming call) or enters the background, the
+    // run stops and never resumes on its own — nobody should keep
+    // wagering while they are not looking at the machine.
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_slotSoundSettingChanged) name:BRSlotSoundSettingChangedNotification object:nil];
     // One title per page: the big in-view heading is this screen's only title; no nav-bar duplicate.
     self.view.backgroundColor = [UIColor colorWithRed:0.045 green:0.025 blue:0.09 alpha:1];
@@ -280,6 +287,10 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     self.messageLabel.text = NSLocalizedStringWithDefaultValue(@"BRSlot.Classic.AutoSpin.On", nil, NSBundle.mainBundle, @"Auto-spin on — tap SPIN to stop", nil);
     self.messageLabel.textColor = [UIColor colorWithRed:.45 green:1 blue:.6 alpha:1];
     [self autoSpinNext];
+}
+
+- (void)ez_stopAutoSpinOnBackground {
+    [self stopAutoSpin];
 }
 
 - (void)stopAutoSpin {
