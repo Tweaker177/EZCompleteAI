@@ -30,6 +30,7 @@
 @property (nonatomic, strong) UIButton *previewButton;
 @property (nonatomic, strong) UILabel *previewTitleLabel;
 @property (nonatomic, copy) NSString *selectedSongID;
+@property (nonatomic, strong) NSMutableSet<NSString *> *actionsInFlight;
 @end
 
 @implementation EZCommunityQueueViewController
@@ -41,6 +42,7 @@
         _submissions = @[];
         _approvedSongs = @[];
         _removedSongs = @[];
+        _actionsInFlight = [NSMutableSet set];
     }
     return self;
 }
@@ -103,9 +105,11 @@
     [refresh addTarget:self action:@selector(loadQueue) forControlEvents:UIControlEventValueChanged];
     self.tableView.refreshControl = refresh;
 
-    // The preview button's glyph follows the shared player; the queue
-    // is a small admin list, so a full reload per player update is
-    // cheap.
+    // The preview button's glyph follows the shared player. Only the
+    // preview bar refreshes on player updates — reloading the table
+    // here (the notification fires ~4x/sec during playback) rebuilds
+    // cells mid-touch, which swallows Approve/Remove taps and then
+    // lets a burst of them land on the wrong rows.
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(playerDidUpdate)
                                                  name:EZMediaPlayerDidUpdateNotification
@@ -151,7 +155,6 @@
 
 - (void)playerDidUpdate {
     [self refreshPreviewBar];
-    [self.tableView reloadData];
 }
 
 - (void)loadQueue {
@@ -319,6 +322,7 @@
     rejectButton.translatesAutoresizingMaskIntoConstraints = NO;
     [rejectButton addTarget:self action:@selector(rejectTapped:) forControlEvents:UIControlEventTouchUpInside];
     [cell.contentView addSubview:rejectButton];
+    if ([self.actionsInFlight containsObject:songID]) { approveButton.enabled = NO; rejectButton.enabled = NO; }
 
     [NSLayoutConstraint activateConstraints:@[
         [titleLabel.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:12],
@@ -376,6 +380,8 @@
     actionButton.translatesAutoresizingMaskIntoConstraints = NO;
     [actionButton addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
     [cell.contentView addSubview:actionButton];
+    id cellSongID = song[@"id"];
+    if ([cellSongID isKindOfClass:[NSString class]] && [self.actionsInFlight containsObject:cellSongID]) actionButton.enabled = NO;
 
     [NSLayoutConstraint activateConstraints:@[
         [titleLabel.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:12],
@@ -435,22 +441,40 @@
     return [value isKindOfClass:[NSString class]] ? value : nil;
 }
 
+// One moderation action per song at a time: while a song's action is
+// in flight, further taps for that song are ignored, so a burst of
+// taps can never dispatch a second action — or land on a shifted row.
+- (BOOL)beginActionForSongID:(NSString *)songID {
+    if (!songID.length) return NO;
+    if ([self.actionsInFlight containsObject:songID]) return NO;
+    [self.actionsInFlight addObject:songID];
+    return YES;
+}
+
+- (void)endActionForSongID:(NSString *)songID {
+    if (songID.length) [self.actionsInFlight removeObject:songID];
+}
+
 - (void)approveTapped:(UIButton *)sender {
+    sender.enabled = NO;
     [self moderateSongID:[self songIDForButton:sender] approve:YES];
 }
 
 - (void)rejectTapped:(UIButton *)sender {
+    sender.enabled = NO;
     [self moderateSongID:[self songIDForButton:sender] approve:NO];
 }
 
 - (void)moderateSongID:(NSString *)songID approve:(BOOL)approve {
-    if (!songID.length) return;
+    if (![self beginActionForSongID:songID]) return;
     __weak typeof(self) weakSelf = self;
     [[EZMusicService sharedService] moderateCommunitySong:songID approve:approve adminSecret:self.adminSecret
         completion:^(NSError *error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
+        [strongSelf endActionForSongID:songID];
         if (error) {
+            [strongSelf.tableView reloadData];
             UIAlertController *alert = [UIAlertController alertControllerWithTitle:approve ? @"Couldn't Approve" : @"Couldn't Reject"
                                                                              message:error.localizedDescription
                                                                       preferredStyle:UIAlertControllerStyleAlert];
@@ -485,6 +509,7 @@
 - (void)removeTapped:(UIButton *)sender {
     NSString *songID = [self songIDForButton:sender];
     if (!songID.length) return;
+    sender.enabled = NO;
     NSString *title = @"this song";
     for (NSDictionary *song in self.approvedSongs) {
         if ([song[@"id"] isEqualToString:songID]) {
@@ -495,7 +520,9 @@
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Remove from playlist?"
         message:[NSString stringWithFormat:@"\"%@\" will come off the playlist. Nothing is deleted — its plays and likes are kept, and you can restore it from the Removed list.", title]
         preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    __weak UIButton *weakButton = sender;
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel
+                                            handler:^(UIAlertAction *action) { weakButton.enabled = YES; }]];
     __weak typeof(self) weakSelf = self;
     [alert addAction:[UIAlertAction actionWithTitle:@"Remove" style:UIAlertActionStyleDestructive
                                             handler:^(UIAlertAction *action) {
@@ -505,13 +532,15 @@
 }
 
 - (void)removeSongID:(NSString *)songID {
-    if (!songID.length) return;
+    if (![self beginActionForSongID:songID]) return;
     __weak typeof(self) weakSelf = self;
     [[EZMusicService sharedService] removeCommunitySong:songID adminSecret:self.adminSecret
         completion:^(NSError *error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
+        [strongSelf endActionForSongID:songID];
         if (error) {
+            [strongSelf.tableView reloadData];
             UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't Remove"
                                                                              message:error.localizedDescription
                                                                       preferredStyle:UIAlertControllerStyleAlert];
@@ -538,19 +567,22 @@
 }
 
 - (void)restoreTapped:(UIButton *)sender {
+    sender.enabled = NO;
     [self restoreSongID:[self songIDForButton:sender]];
 }
 
 // Restoring is an approve: the server flips a removed song back to
 // approved, and its public copy never left the bucket.
 - (void)restoreSongID:(NSString *)songID {
-    if (!songID.length) return;
+    if (![self beginActionForSongID:songID]) return;
     __weak typeof(self) weakSelf = self;
     [[EZMusicService sharedService] moderateCommunitySong:songID approve:YES adminSecret:self.adminSecret
         completion:^(NSError *error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
+        [strongSelf endActionForSongID:songID];
         if (error) {
+            [strongSelf.tableView reloadData];
             UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't Restore"
                                                                              message:error.localizedDescription
                                                                       preferredStyle:UIAlertControllerStyleAlert];
