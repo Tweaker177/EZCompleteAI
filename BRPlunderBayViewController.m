@@ -53,6 +53,7 @@ static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(b
 @property (nonatomic, strong) UIButton *autoButton;
 @property (nonatomic) NSInteger autoSpinChoice, autoSpinsRemaining, knownBalance;
 @property (nonatomic) BOOL balanceChecked, autoSpinActive, autoSpinFromDriver;
+@property (nonatomic) BOOL spinHoldConsumed;
 @property (nonatomic) NSUInteger autoSpinPaidToken;
 @property (nonatomic) NSUInteger animationID, lineCelebrationID;
 @end
@@ -158,6 +159,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     [self.autoButton addGestureRecognizer:autoHold];
     UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.maxButton, self.autoButton]]; controls.axis = UILayoutConstraintAxisHorizontal; controls.distribution = UIStackViewDistributionFillEqually; controls.spacing = 8;
     self.spinButton = [self control:NSLocalizedString(@"BRSlot.Control.Spin", nil) color:[UIColor colorWithRed:.72 green:.10 blue:.16 alpha:1] action:@selector(spin)]; self.spinButton.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBlack];
+    UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)]; spinHold.minimumPressDuration = 1.0; [self.spinButton addGestureRecognizer:spinHold];
     for (UIView *view in @[title, self.balanceLabel, self.bonusLabel, self.machineView, self.messageLabel, controls, self.spinButton]) { view.translatesAutoresizingMaskIntoConstraints = NO; [content addSubview:view]; }
     [NSLayoutConstraint activateConstraints:@[
       [scroll.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor], [scroll.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor], [scroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor], [scroll.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor],
@@ -208,6 +210,17 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     NSInteger idx = 0; for (NSInteger i = 0; i < 4; i++) if (choices[i] == self.autoSpinChoice) idx = i;
     self.autoSpinChoice = choices[(idx + 1) % 4];
     [self updateAutoButton];
+}
+/// Holding SPIN for a second starts the same auto-spin run as holding
+/// the AUTO button: the chosen count of paid spins, pausing while free
+/// spins play out. The release of the hold also taps the button, so the
+/// spin action swallows that one tap instead of stopping the new run.
+- (void)spinHeld:(UILongPressGestureRecognizer *)gesture {
+    if (gesture.state != UIGestureRecognizerStateBegan) return;
+    if (self.autoSpinActive || self.spinning || self.jackpotActive || self.freeSpinsRemaining > 0) return;
+    self.spinHoldConsumed = YES;
+    self.autoSpinActive = YES; self.autoSpinsRemaining = self.autoSpinChoice; [self updateAutoButton];
+    [self fireAutoSpin];
 }
 - (void)autoButtonHeld:(UILongPressGestureRecognizer *)gesture {
     if (gesture.state != UIGestureRecognizerStateBegan) return;
@@ -337,6 +350,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     }];
 }
 - (void)spin {
+    if (self.spinHoldConsumed) { self.spinHoldConsumed = NO; return; }
     if (self.jackpotActive) { if (self.autoSpinActive) [self stopAutoSpin]; return; }
     if (self.spinning) { [self slamStop]; return; }
     if (self.autoSpinActive && !self.autoSpinFromDriver && self.freeSpinsRemaining == 0) { [self stopAutoSpin]; return; }
