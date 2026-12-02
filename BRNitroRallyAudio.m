@@ -244,11 +244,12 @@ static inline double SawLike(double phase, int h) {
     return s;
 }
 
-#pragma mark - Drum and bass theme
+#pragma mark - Synthwave theme
 
-// Hard drum & bass: a two-step breakbeat, a wobbling reese bass, distorted
-// power-chord chugs and a screaming saw lead, in E minor / phrygian. Nothing
-// here is plucked or bell-like, so it sounds nothing like the other slots.
+// Night-drive electro/synthwave: four-on-the-floor kick, claps, off-beat open
+// hats, a pulsing octave-bounce saw bass, a pumping supersaw pad, a 16th-note
+// arpeggio and a singing synth lead, in F minor (Fm | Db | Bbm | C). No
+// guitars, nothing plucked-and-bell-like, so it sounds nothing like the other slots.
 
 static inline double Clip(double x) { return tanh(x); }
 
@@ -295,61 +296,82 @@ static void AddHat(BRTrack *t, double start, double amp, double dur) {
     }
 }
 
-/// Reese bass: two detuned saws through a wobbling low-pass, plus a sub sine,
-/// pushed through soft clipping so it still reads on a phone speaker.
-static void AddReese(BRTrack *t, double start, double dur, double freq, double wobbleHz, double amp) {
+/// Octave-bounce bass: a saw through a snappy low-pass, pushed through soft
+/// clipping so it still reads on a phone speaker.
+static void AddSynthBass(BRTrack *t, double start, double dur, double freq, double amp) {
     NSInteger s0 = (NSInteger)(start * kSR), n = (NSInteger)(dur * kSR);
     if (s0 < 0 || s0 >= t->frames) return;
     if (s0 + n > t->frames) n = t->frames - s0;
-    double p1 = 0, p2 = 0, ps = 0, lp = 0;
+    double p1 = 0, p2 = 0, lp = 0;
     for (NSInteger i = 0; i < n; i++) {
         double time = (double)i / kSR;
-        p1 += 2.0 * M_PI * freq * 0.996 / kSR;
-        p2 += 2.0 * M_PI * freq * 1.004 / kSR;
-        ps += 2.0 * M_PI * freq * 0.5 / kSR;
+        p1 += 2.0 * M_PI * freq / kSR;
+        p2 += 2.0 * M_PI * freq * 1.006 / kSR;
         double saw = (fmod(p1 / (2 * M_PI), 1.0) * 2.0 - 1.0) + (fmod(p2 / (2 * M_PI), 1.0) * 2.0 - 1.0);
-        double wob = 0.5 + 0.5 * sin(2.0 * M_PI * wobbleHz * time);
-        lp += (0.012 + 0.16 * wob * wob) * (saw * 0.5 - lp);
-        double env = (i < 80 ? (double)i / 80.0 : 1.0) * (i > n - 200 ? (double)(n - i) / 200.0 : 1.0);
-        t->data[s0 + i] += (float)(Clip((lp * 2.4 + sin(ps) * 0.9) * 1.6) * amp * env);
+        lp += (0.05 + 0.22 * exp(-time / 0.07)) * (saw * 0.5 - lp);
+        double env = (i < 60 ? (double)i / 60.0 : 1.0) * exp(-time / (dur * 1.6)) * (i > n - 150 ? (double)(n - i) / 150.0 : 1.0);
+        t->data[s0 + i] += (float)(Clip((lp * 2.2 + sin(p1) * 0.5) * 1.5) * amp * env);
     }
 }
 
-/// Distorted power chord (root, fifth, octave) -- the guitar chug.
-static void AddPowerChord(BRTrack *t, double start, double dur, double rootHz, double amp) {
+/// Supersaw pad (a chord of detuned saws) that ducks on every kick.
+static void AddPad(BRTrack *t, double start, double dur, const int *midi, int count, double beatSec, double amp) {
     NSInteger s0 = (NSInteger)(start * kSR), n = (NSInteger)(dur * kSR);
     if (s0 < 0 || s0 >= t->frames) return;
     if (s0 + n > t->frames) n = t->frames - s0;
-    double ph[3] = {0, 0, 0};
-    const double mult[3] = {1.0, 1.4983, 2.0};
+    static const double det[3] = { 0.994, 1.0, 1.007 };
+    double ph[8][3];
+    memset(ph, 0, sizeof ph);
     double lp = 0;
     for (NSInteger i = 0; i < n; i++) {
         double time = (double)i / kSR, x = 0;
-        for (int k = 0; k < 3; k++) {
-            ph[k] += 2.0 * M_PI * rootHz * mult[k] / kSR;
-            x += fmod(ph[k] / (2 * M_PI), 1.0) * 2.0 - 1.0;
+        for (int c = 0; c < count && c < 8; c++) {
+            double f = MidiHz(midi[c]);
+            for (int d = 0; d < 3; d++) {
+                ph[c][d] += 2.0 * M_PI * f * det[d] / kSR;
+                x += fmod(ph[c][d] / (2 * M_PI), 1.0) * 2.0 - 1.0;
+            }
         }
-        lp += 0.28 * (x / 3.0 - lp);                                          // take the fizz off the top
-        double env = exp(-time / (dur * 0.55)) * (i < 40 ? (double)i / 40.0 : 1.0);
-        t->data[s0 + i] += (float)(Clip(lp * 6.0) * amp * env);
+        x /= (double)(count * 3);
+        lp += 0.12 * (x - lp);
+        double inBeat = fmod(start + time, beatSec);
+        double pump = 1.0 - 0.75 * exp(-inBeat / 0.11);
+        double env = MIN(1.0, time / 0.12) * (i > n - 2000 ? (double)(n - i) / 2000.0 : 1.0);
+        t->data[s0 + i] += (float)(lp * amp * env * pump);
     }
 }
 
-/// Screaming saw lead with a slide in from the previous pitch and late vibrato.
-static void AddScreamLead(BRTrack *t, double start, double dur, double fromHz, double toHz, double amp) {
+/// Short bright arpeggio note: a saw with a closing filter.
+static void AddArpNote(BRTrack *t, double start, double freq, double amp, double decay) {
+    NSInteger s0 = (NSInteger)(start * kSR), n = (NSInteger)(decay * 4.0 * kSR);
+    if (s0 < 0 || s0 >= t->frames) return;
+    if (s0 + n > t->frames) n = t->frames - s0;
+    double ph = 0, lp = 0;
+    for (NSInteger i = 0; i < n; i++) {
+        double time = (double)i / kSR;
+        ph += 2.0 * M_PI * freq / kSR;
+        double x = fmod(ph / (2 * M_PI), 1.0) * 2.0 - 1.0;
+        lp += (0.04 + 0.4 * exp(-time / (decay * 0.8))) * (x - lp);
+        double env = exp(-time / decay) * (i < 30 ? (double)i / 30.0 : 1.0);
+        t->data[s0 + i] += (float)(lp * amp * env);
+    }
+}
+
+/// Singing synth lead: two detuned saws, slow vibrato, a gentle low-pass.
+static void AddSynthLead(BRTrack *t, double start, double dur, double freq, double amp) {
     NSInteger s0 = (NSInteger)(start * kSR), n = (NSInteger)(dur * kSR);
     if (s0 < 0 || s0 >= t->frames) return;
     if (s0 + n > t->frames) n = t->frames - s0;
-    double phase = 0, lp = 0;
+    double p1 = 0, p2 = 0, lp = 0;
     for (NSInteger i = 0; i < n; i++) {
         double time = (double)i / kSR;
-        double glide = 1.0 - exp(-time / 0.05);
-        double f = (fromHz + (toHz - fromHz) * glide) * (1.0 + 0.012 * sin(2.0 * M_PI * 5.5 * time) * MIN(1.0, time / 0.25));
-        phase += 2.0 * M_PI * f / kSR;
-        double x = fmod(phase / (2 * M_PI), 1.0) * 2.0 - 1.0;
-        lp += 0.35 * (x - lp);
-        double env = (i < 120 ? (double)i / 120.0 : 1.0) * (i > n - 600 ? (double)(n - i) / 600.0 : 1.0);
-        t->data[s0 + i] += (float)(Clip(lp * 4.5) * amp * env);
+        double vib = 1.0 + 0.006 * sin(2.0 * M_PI * 5.0 * time) * MIN(1.0, time / 0.2);
+        p1 += 2.0 * M_PI * freq * vib * 0.998 / kSR;
+        p2 += 2.0 * M_PI * freq * vib * 1.003 / kSR;
+        double x = (fmod(p1 / (2 * M_PI), 1.0) * 2.0 - 1.0) + (fmod(p2 / (2 * M_PI), 1.0) * 2.0 - 1.0);
+        lp += 0.2 * (x * 0.5 - lp);
+        double env = (i < 200 ? (double)i / 200.0 : 1.0) * (i > n - 1200 ? (double)(n - i) / 1200.0 : 1.0);
+        t->data[s0 + i] += (float)(lp * amp * env);
     }
 }
 
@@ -366,41 +388,58 @@ static void AddCrash(BRTrack *t, double start, double amp) {
 }
 
 static AVAudioPCMBuffer *RenderTheme(AVAudioFormat *fmt, BOOL turbo) {
-    double bpm = turbo ? 184.0 : 174.0;
-    double step = 60.0 / bpm / 4.0;                       // one sixteenth
+    double bpm = turbo ? 134.0 : 124.0;
+    double beat = 60.0 / bpm;
+    double step = beat / 4.0;                              // one sixteenth
     const int bars = 8, stepsPerBar = 16;
     NSInteger loopFrames = (NSInteger)(bars * stepsPerBar * step * kSR);
     BRTrack t = TrackMake(bars * stepsPerBar * step + 2.0);
-    // E phrygian roots, one per bar (E F E G | E F D E): midi for bass and guitar.
-    static const int root[8] = { 28, 29, 28, 31, 28, 29, 26, 28 };
-    static const int leadNotes[8][2] = { {0,0}, {0,0}, {0,0}, {0,0}, {76,79}, {77,76}, {79,83}, {81,79} };
+    // F minor: Fm | Db | Bbm | C, played twice.
+    static const int bassRoot[4] = { 41, 37, 34, 36 };
+    static const int chordA[4][3] = { {65, 68, 72}, {61, 65, 68}, {58, 65, 70}, {60, 64, 67} };
+    static const int arpSet[4][4] = { {65, 68, 72, 77}, {61, 65, 68, 73}, {65, 70, 73, 77}, {60, 64, 67, 72} };
+    static const int arpPat[16] = { 0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 1, 3, 2 };
+    // Lead hook for the second half: {step, midi, length in steps}.
+    static const int hook[4][6][3] = {
+        { {0,77,3}, {3,80,3}, {6,84,2}, {8,82,4}, {12,80,4}, {0,0,0} },
+        { {0,80,3}, {3,77,3}, {6,73,2}, {8,75,4}, {12,77,4}, {0,0,0} },
+        { {0,82,3}, {3,80,3}, {6,77,2}, {8,80,3}, {11,82,2}, {13,85,3} },
+        { {0,84,4}, {4,79,2}, {6,76,2}, {8,79,4}, {12,84,4}, {0,0,0} } };
     for (int bar = 0; bar < bars; bar++) {
         double b0 = bar * stepsPerBar * step;
-        double rootHz = MidiHz(root[bar]);
-        // Breakbeat: kicks on 1 and the "and" of 3, snares on 2 and 4, ghost notes between.
-        AddKick(&t, b0, 1.0);
-        AddKick(&t, b0 + 10 * step, 0.9);
-        if (bar % 2 == 1) AddKick(&t, b0 + 2 * step, 0.7);
-        AddSnare(&t, b0 + 4 * step, 0.9, NO);
-        AddSnare(&t, b0 + 12 * step, 0.95, NO);
-        AddSnare(&t, b0 + 7 * step, 0.28, YES);
-        AddSnare(&t, b0 + 15 * step, 0.3, YES);
-        if (bar == 7) for (int k = 0; k < 4; k++) AddSnare(&t, b0 + (12 + k) * step, 0.5 + 0.12 * k, NO);   // fill into the loop
-        for (int k = 0; k < 16; k++) AddHat(&t, b0 + k * step, (k % 4 == 2) ? 0.11 : 0.05, (k % 4 == 2) ? 0.09 : 0.03);
-        // Reese bass: a long note with the wobble, then a stab.
-        AddReese(&t, b0, 10 * step - 0.01, rootHz * 2.0, bpm / 60.0 * 2.0, 0.55);
-        AddReese(&t, b0 + 10 * step, 6 * step - 0.01, bar % 4 == 3 ? rootHz * 3.0 : rootHz * 2.0, bpm / 60.0 * 3.0, 0.55);
-        // Guitar: palm-muted chugs in the first half, ringing chords in the second.
-        double gRoot = MidiHz(root[bar] + 24);
-        static const int chug[6] = { 0, 3, 6, 8, 10, 12 };
-        for (int k = 0; k < 6; k++) AddPowerChord(&t, b0 + chug[k] * step, (k == 5 ? 4 : 1.6) * step, gRoot, bar >= 4 ? 0.2 : 0.26);
-        // Second half: the lead screams over the top.
-        if (bar >= 4) {
-            double a = MidiHz(leadNotes[bar][0]), c = MidiHz(leadNotes[bar][1]);
-            AddScreamLead(&t, b0, 8 * step, a, a, 0.16);
-            AddScreamLead(&t, b0 + 8 * step, 8 * step, a, c, 0.16);
+        int ch = bar % 4;
+        // Four on the floor, claps on 2 and 4, open hats on the off-beats, 16th shakers.
+        for (int k = 0; k < 4; k++) AddKick(&t, b0 + k * 4 * step, 1.0);
+        AddSnare(&t, b0 + 4 * step, 0.7, NO);
+        AddSnare(&t, b0 + 12 * step, 0.75, NO);
+        for (int k = 0; k < 16; k++) {
+            if (k % 4 == 2) AddHat(&t, b0 + k * step, 0.12, 0.11);
+            else AddHat(&t, b0 + k * step, 0.035, 0.025);
         }
-        if (bar % 4 == 0) AddCrash(&t, b0, 0.3);
+        if (bar == 7) for (int k = 0; k < 4; k++) AddSnare(&t, b0 + (12 + k) * step, 0.35 + 0.12 * k, NO);   // fill into the loop
+        // Pulsing bass: root on every off-16th with an octave bounce.
+        for (int k = 0; k < 16; k++) {
+            if (k % 4 == 0) continue;                      // leave room for the kick
+            double f = MidiHz(bassRoot[ch]) * ((k % 4 == 3) ? 2.0 : 1.0);
+            AddSynthBass(&t, b0 + k * step, step * 0.9, f, 0.42);
+        }
+        // Pad holds the chord for the whole bar.
+        AddPad(&t, b0, stepsPerBar * step, chordA[ch], 3, beat, 0.38);
+        // Arpeggio in 16ths, quieter in the first half so the hook stands out.
+        for (int k = 0; k < 16; k++) {
+            AddArpNote(&t, b0 + k * step, MidiHz(arpSet[ch][arpPat[k]]), bar >= 4 ? 0.16 : 0.22, 0.09);
+        }
+        // Second half: the lead, with a quiet dotted-eighth echo.
+        if (bar >= 4) {
+            for (int k = 0; k < 6; k++) {
+                if (hook[ch][k][1] == 0) continue;
+                double st = b0 + hook[ch][k][0] * step, ln = hook[ch][k][2] * step;
+                double f = MidiHz(hook[ch][k][1]);
+                AddSynthLead(&t, st, ln, f, 0.2);
+                AddSynthLead(&t, st + 3 * step, ln, f, 0.06);
+            }
+        }
+        if (bar % 4 == 0) AddCrash(&t, b0, 0.25);
     }
     FoldTail(&t, loopFrames);
     Normalize(&t, 0.88f);
