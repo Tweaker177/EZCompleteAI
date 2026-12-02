@@ -834,4 +834,23 @@ consecutiveFailures:(NSInteger)consecutiveFailures
                       completion:^(NSDictionary *json, NSError *error) { completion(error); }];
 }
 
+- (void)reorderCommunitySongs:(NSArray<NSString *> *)orderedSongIDs
+                  adminSecret:(NSString *)secret
+                   completion:(void (^)(NSError *))completion {
+    [self performCommunityAction:@"admin_reorder"
+                         payload:@{@"song_ids": orderedSongIDs ?: @[]} adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+- (void)publishCommunityArtForSong:(NSString *)songID
+                       adminSecret:(NSString *)secret
+                        completion:(void (^)(NSString *, NSError *))completion {
+    [self performCommunityAction:@"admin_publish_art"
+                         payload:@{@"song_id": songID} adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSString *url = [json[@"image_url"] isKindOfClass:[NSString class]] ? json[@"image_url"] : nil;
+        completion(error ? nil : url, error);
+    }];
+}
+
 @end
