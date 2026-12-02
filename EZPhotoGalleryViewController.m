@@ -2506,14 +2506,12 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     // single-line width, so a long title overflowed the card and the
     // rounded corners clipped it mid-word ("Ask a Questio"). With the
     // icon on top the title gets the card's full width and wraps.
-    UIButtonConfiguration *config = [UIButtonConfiguration plainConfiguration];
+    UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
     config.image = icon;
     config.imagePlacement = NSDirectionalRectEdgeTop;
     config.imagePadding = 4;
     config.title = title;
     config.baseForegroundColor = contentColor;
-    config.titleLineBreakMode = NSLineBreakByWordWrapping;
-    config.titleAlignment = UIButtonConfigurationTitleAlignmentCenter;
     config.contentInsets = NSDirectionalEdgeInsetsMake(6, 6, 6, 6);
     config.titleTextAttributesTransformer =
         ^NSDictionary<NSAttributedStringKey, id> * _Nonnull(NSDictionary<NSAttributedStringKey, id> * _Nonnull incoming) {
