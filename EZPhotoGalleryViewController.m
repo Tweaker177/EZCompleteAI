@@ -1313,7 +1313,7 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
 
 - (void)layoutToolbarButtons {
     CGFloat pad  = 16;
-    CGFloat btnH = 56;
+    CGFloat btnH = 62;   // icon over a two-line title needs the room; at 56 the taller glyphs clipped at the top
     // The prompt field grows as the user writes. Keep the action row below it
     // instead of at a fixed y-position, which previously caused long prompts
     // to paint underneath the buttons while the keyboard was visible.
@@ -2509,14 +2509,14 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
     config.image = icon;
     config.imagePlacement = NSDirectionalRectEdgeTop;
-    config.imagePadding = 4;
+    config.imagePadding = 3;
     config.title = title;
     config.baseForegroundColor = contentColor;
-    config.contentInsets = NSDirectionalEdgeInsetsMake(6, 6, 6, 6);
+    config.contentInsets = NSDirectionalEdgeInsetsMake(4, 6, 4, 6);
     config.titleTextAttributesTransformer =
         ^NSDictionary<NSAttributedStringKey, id> * _Nonnull(NSDictionary<NSAttributedStringKey, id> * _Nonnull incoming) {
             NSMutableDictionary<NSAttributedStringKey, id> *attrs = [incoming mutableCopy];
-            attrs[NSFontAttributeName] = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
+            attrs[NSFontAttributeName] = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
             return attrs;
         };
     btn.configuration = config;
