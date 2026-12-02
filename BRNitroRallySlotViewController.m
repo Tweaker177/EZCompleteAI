@@ -2317,6 +2317,17 @@ static const int kNRPays[8][3] = {
     button.frame = CGRectMake((self.view.bounds.size.width - 210) / 2, self.view.bounds.size.height - 170, 210, 44);
     button.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin;
     [button addTarget:self action:@selector(gifDownloadTapped) forControlEvents:UIControlEventTouchUpInside];
+    // Dismiss affordance: a small x inside the pill's right edge (a
+    // subview, so it comes and goes with the pill — every existing
+    // removal site only has to remove the pill). Before this the only
+    // ways to clear the button were spinning again or leaving.
+    UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
+    UIImageSymbolConfiguration *xcfg = [UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightBold];
+    [close setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:xcfg] forState:UIControlStateNormal];
+    close.tintColor = NRGold();
+    close.frame = CGRectMake(210 - 32, 9, 26, 26);
+    [close addTarget:self action:@selector(gifDismissTapped) forControlEvents:UIControlEventTouchUpInside];
+    [button addSubview:close];
     [self.view addSubview:button];
     self.gifButton = button;
     button.alpha = 0;
@@ -2325,6 +2336,19 @@ static const int kNRPays[8][3] = {
         button.alpha = 1;
         button.transform = CGAffineTransformIdentity;
     } completion:nil];
+    // And it clears itself after 15 seconds if it is still up.
+    __weak UIButton *weakButton = button;
+    [self after:15 do:^{
+        if (self.gifButton && self.gifButton == weakButton) [self gifDismissTapped];
+    }];
+}
+
+- (void)gifDismissTapped {
+    UIButton *button = self.gifButton;
+    if (!button) return;
+    self.gifButton = nil;
+    [UIView animateWithDuration:0.25 animations:^{ button.alpha = 0; }
+                     completion:^(BOOL f) { [button removeFromSuperview]; }];
 }
 
 - (void)gifDownloadTapped {
