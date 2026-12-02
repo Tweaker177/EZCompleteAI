@@ -1820,8 +1820,6 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     basic.coins           = 400;
     basic.accentColor     = [UIColor systemBlueColor];
     basic.isCurrentPlan   = isActive && ([currentTier isEqualToString:@"basic"] || [currentTier isEqualToString:@"basic_weekly"]);
-    if (([currentTier isEqualToString:@"basic"] || [currentTier isEqualToString:@"basic_weekly"]) && !isActive && currentStatus)
-        basic.badgeText   = currentStatus.uppercaseString;
     [self applySubscriptionPromoBadgeToItem:basic];
     [items addObject:basic];
 
@@ -1843,11 +1841,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     standard.isCurrentPlan = isActive && ([currentTier isEqualToString:@"standard"] || [currentTier isEqualToString:@"standard_annual"]);
 
-    if (([currentTier isEqualToString:@"standard"] || [currentTier isEqualToString:@"standard_annual"]) && !isActive && currentStatus)
-
-        standard.badgeText   = currentStatus.uppercaseString;
-
-    else if (!standard.isCurrentPlan)
+    if (!standard.isCurrentPlan)
 
         standard.badgeText   = NSLocalizedString(@"EZCoinStore.Badge.Popular", @"Popular badge");
 
@@ -1873,11 +1867,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     pro.isCurrentPlan = isActive && ([currentTier isEqualToString:@"pro"] || [currentTier isEqualToString:@"pro_annual"]);
 
-    if (([currentTier isEqualToString:@"pro"] || [currentTier isEqualToString:@"pro_annual"]) && !isActive && currentStatus)
-
-        pro.badgeText    = currentStatus.uppercaseString;
-
-    else if (!pro.isCurrentPlan)
+    if (!pro.isCurrentPlan)
 
         pro.badgeText    = NSLocalizedString(@"EZCoinStore.Badge.BestValue", @"Best value badge");
 
@@ -1903,10 +1893,6 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     ultra.isCurrentPlan = isActive && ([currentTier isEqualToString:@"ultra"] || [currentTier isEqualToString:@"ultra_annual"]);
 
-    if (([currentTier isEqualToString:@"ultra"] || [currentTier isEqualToString:@"ultra_annual"]) && !isActive && currentStatus)
-
-        ultra.badgeText   = currentStatus.uppercaseString;
-
     [self applySubscriptionPromoBadgeToItem:ultra]; // now included — takes priority over ULTRA
 
     [items addObject:ultra];
@@ -1926,8 +1912,6 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     power.coins            = 6000;
     power.accentColor     = [UIColor systemIndigoColor];
     power.isCurrentPlan   = isActive && ([currentTier isEqualToString:@"power"] || [currentTier isEqualToString:@"power_annual"]);
-    if (([currentTier isEqualToString:@"power"] || [currentTier isEqualToString:@"power_annual"]) && !isActive && currentStatus)
-        power.badgeText   = currentStatus.uppercaseString;
     [self applySubscriptionPromoBadgeToItem:power];
     [items addObject:power];
 
@@ -1940,8 +1924,6 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     enterprise.coins            = 12500;
     enterprise.accentColor     = [UIColor colorWithRed:0.0 green:0.58 blue:0.42 alpha:1.0]; // deep emerald — top-tier accent
     enterprise.isCurrentPlan   = isActive && ([currentTier isEqualToString:@"enterprise"] || [currentTier isEqualToString:@"enterprise_annual"]);
-    if (([currentTier isEqualToString:@"enterprise"] || [currentTier isEqualToString:@"enterprise_annual"]) && !isActive && currentStatus)
-        enterprise.badgeText   = currentStatus.uppercaseString;
     [self applySubscriptionPromoBadgeToItem:enterprise];
     [items addObject:enterprise];
 

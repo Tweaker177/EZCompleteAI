@@ -44,6 +44,14 @@ static UIColor *EZEditElectricBlue(void) {
 @property (nonatomic, strong, nullable) NSURL *libraryRootURL;
 
 @property (nonatomic, strong) UIScrollView *scrollView;
+// Transport bar at the very top of the editor: seek back 10s, play/pause,
+// seek forward 10s, over the same preview player the speed preview uses.
+@property (nonatomic, strong) UIView *transportBar;
+@property (nonatomic, strong) UIButton *transportSeekBackButton;
+@property (nonatomic, strong) UIButton *transportPlayPauseButton;
+@property (nonatomic, strong) UIButton *transportSeekForwardButton;
+@property (nonatomic, strong) UILabel *transportTimeLabel;
+@property (nonatomic, strong, nullable) NSTimer *transportTimer;
 @property (nonatomic, strong) UIView *promptContainer;
 @property (nonatomic, strong) UILabel *promptLabel;
 @property (nonatomic, strong) UIImageView *promptDisclosureImage;
@@ -325,6 +333,8 @@ static UIColor *EZEditElectricBlue(void) {
     self.scrollView = [[UIScrollView alloc] init];
     [self.view addSubview:self.scrollView];
 
+    [self setupTransportBar];
+
     self.promptContainer = [[UIView alloc] init];
     self.promptContainer.backgroundColor = [EZTheme cardColor];
     self.promptContainer.layer.cornerRadius = 12;
@@ -385,8 +395,15 @@ static UIColor *EZEditElectricBlue(void) {
     [self loadWaveform];
 }
 
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self startTransportTimer];
+    [self refreshTransportBar];
+}
+
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    [self stopTransportTimer];
     [self.previewPlayer stop];
     self.previewPlayer = nil;
 }
@@ -672,10 +689,21 @@ static UIColor *EZEditElectricBlue(void) {
             [bed insertTimeRange:CMTimeRangeMake(kCMTimeZero, part) ofTrack:backgroundTrack atTime:cursor error:&insertError]; cursor = CMTimeAdd(cursor, part);
         }
         if (insertError) { dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, insertError); }); return; }
+        // The level is a crossfade position, not a bed-only gain (the
+        // voice used to stay at full volume wherever the slider sat).
+        // Constant-power curve: the middle is both layers at equal
+        // volume (about 0.71 each), the far left is voice only, the far
+        // right is bed only. The bed still fades out over the tail.
+        float clampedLevel = MAX(0.0f, MIN(1.0f, level));
+        float crossfadeAngle = clampedLevel * (float)M_PI_2;
+        float voiceGain = cosf(crossfadeAngle);
+        float bedGain = sinf(crossfadeAngle);
+        AVMutableAudioMixInputParameters *voiceMix = [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:voice];
+        [voiceMix setVolume:voiceGain atTime:kCMTimeZero];
         AVMutableAudioMixInputParameters *bedMix = [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:bed];
-        [bedMix setVolume:level atTime:kCMTimeZero];
-        [bedMix setVolumeRampFromStartVolume:level toEndVolume:0.0 timeRange:CMTimeRangeMake(narrationDuration, tailDuration)];
-        AVMutableAudioMix *mix = [AVMutableAudioMix audioMix]; mix.inputParameters = @[bedMix];
+        [bedMix setVolume:bedGain atTime:kCMTimeZero];
+        [bedMix setVolumeRampFromStartVolume:bedGain toEndVolume:0.0 timeRange:CMTimeRangeMake(narrationDuration, tailDuration)];
+        AVMutableAudioMix *mix = [AVMutableAudioMix audioMix]; mix.inputParameters = @[voiceMix, bedMix];
         NSURL *output = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"scene_remix_%@.m4a", NSUUID.UUID.UUIDString]]];
         AVAssetExportSession *exporter = [[AVAssetExportSession alloc] initWithAsset:composition presetName:AVAssetExportPresetAppleM4A]; exporter.outputURL = output; exporter.outputFileType = AVFileTypeAppleM4A; exporter.audioMix = mix;
         [exporter exportAsynchronouslyWithCompletionHandler:^{
@@ -1044,6 +1072,100 @@ static UIColor *EZEditElectricBlue(void) {
         }
         [self endExportUIWithEntry:newEntry error:error];
     }];
+}
+
+#pragma mark - Transport bar
+
+- (void)setupTransportBar {
+    self.transportBar = [[UIView alloc] init];
+    [self.scrollView addSubview:self.transportBar];
+
+    UIImageSymbolConfiguration *seekConfig = [UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightSemibold];
+
+    self.transportSeekBackButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.transportSeekBackButton setImage:[UIImage systemImageNamed:@"gobackward.10" withConfiguration:seekConfig] forState:UIControlStateNormal];
+    self.transportSeekBackButton.tintColor = [EZTheme goldColor];
+    self.transportSeekBackButton.accessibilityLabel = @"Back 10 seconds";
+    [self.transportSeekBackButton addTarget:self action:@selector(transportSeekBackTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.transportBar addSubview:self.transportSeekBackButton];
+
+    self.transportPlayPauseButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.transportPlayPauseButton.tintColor = [EZTheme goldColor];
+    self.transportPlayPauseButton.accessibilityLabel = @"Play or pause";
+    [self.transportPlayPauseButton addTarget:self action:@selector(transportPlayPauseTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.transportBar addSubview:self.transportPlayPauseButton];
+
+    self.transportSeekForwardButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.transportSeekForwardButton setImage:[UIImage systemImageNamed:@"goforward.10" withConfiguration:seekConfig] forState:UIControlStateNormal];
+    self.transportSeekForwardButton.tintColor = [EZTheme goldColor];
+    self.transportSeekForwardButton.accessibilityLabel = @"Forward 10 seconds";
+    [self.transportSeekForwardButton addTarget:self action:@selector(transportSeekForwardTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.transportBar addSubview:self.transportSeekForwardButton];
+
+    self.transportTimeLabel = [[UILabel alloc] init];
+    self.transportTimeLabel.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightRegular];
+    self.transportTimeLabel.textColor = [EZTheme secondaryTextColor];
+    self.transportTimeLabel.textAlignment = NSTextAlignmentCenter;
+    [self.transportBar addSubview:self.transportTimeLabel];
+
+    [self refreshTransportBar];
+}
+
+- (void)startTransportTimer {
+    [self stopTransportTimer];
+    self.transportTimer = [NSTimer scheduledTimerWithTimeInterval:0.25
+                                                           target:self
+                                                         selector:@selector(refreshTransportBar)
+                                                         userInfo:nil
+                                                          repeats:YES];
+}
+
+- (void)stopTransportTimer {
+    [self.transportTimer invalidate];
+    self.transportTimer = nil;
+}
+
+- (void)refreshTransportBar {
+    AVAudioPlayer *player = self.previewPlayer;
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:30 weight:UIImageSymbolWeightSemibold];
+    [self.transportPlayPauseButton setImage:[UIImage systemImageNamed:(player.isPlaying ? @"pause.fill" : @"play.fill") withConfiguration:config]
+                                   forState:UIControlStateNormal];
+    NSTimeInterval current = player ? player.currentTime : 0;
+    self.transportTimeLabel.text = [NSString stringWithFormat:@"%@ / %@",
+        [self formattedTime:current], [self formattedTime:self.entry.duration]];
+}
+
+- (void)transportPlayPauseTapped {
+    AVAudioPlayer *player = self.previewPlayer;
+    if (!player) {
+        [self startScrubPreviewFromFraction:0.0];
+    } else if (player.isPlaying) {
+        [player pause];
+        [self stopLoopTimer];
+    } else {
+        [player play];
+        if (self.loopSelectionEnabled) [self startLoopTimer];
+    }
+    [self refreshTransportBar];
+}
+
+- (void)transportSeekBackTapped { [self seekTransportBy:-10.0]; }
+- (void)transportSeekForwardTapped { [self seekTransportBy:10.0]; }
+
+- (void)seekTransportBy:(NSTimeInterval)delta {
+    AVAudioPlayer *player = self.previewPlayer;
+    if (player) {
+        NSTimeInterval target = player.currentTime + delta;
+        target = MAX(0, MIN(target, MAX(0, self.entry.duration - 0.05)));
+        player.currentTime = target;
+        [self refreshTransportBar];
+        return;
+    }
+    // Nothing loaded yet: start a preview at the seek point.
+    CGFloat fraction = 0;
+    if (delta > 0 && self.entry.duration > 0) fraction = (CGFloat)(delta / self.entry.duration);
+    [self startScrubPreviewFromFraction:fraction];
+    [self refreshTransportBar];
 }
 
 - (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
@@ -1458,6 +1580,14 @@ static UIColor *EZEditElectricBlue(void) {
     CGFloat y = self.view.safeAreaInsets.top + 16;
 
     self.scrollView.frame = self.view.bounds;
+
+    self.transportBar.frame = CGRectMake(margin, y, width, 66);
+    CGFloat transportCenterX = width / 2.0;
+    self.transportPlayPauseButton.frame = CGRectMake(transportCenterX - 22, 0, 44, 44);
+    self.transportSeekBackButton.frame = CGRectMake(transportCenterX - 106, 0, 44, 44);
+    self.transportSeekForwardButton.frame = CGRectMake(transportCenterX + 62, 0, 44, 44);
+    self.transportTimeLabel.frame = CGRectMake(0, 46, width, 14);
+    y = CGRectGetMaxY(self.transportBar.frame) + 14;
 
     CGFloat promptTextWidth = width - 48;
     CGFloat promptTextHeight = [self.promptLabel sizeThatFits:CGSizeMake(promptTextWidth, CGFLOAT_MAX)].height;

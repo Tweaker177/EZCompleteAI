@@ -227,7 +227,7 @@ static UIImage *SOParticleImage(BOOL coin) {
     NSInteger _lines, _betIndex;
     NSInteger _balance;                 // what the label shows
     NSInteger _freeRemaining, _bonusMult, _bonusTotal, _bonusLines, _bonusBet, _lastAwarded, _spinWager;
-    BOOL _pickPending, _bonusMode, _busy, _spinFree, _leaving, _pickEnabled, _pickInFlight, _stripsBuilt, _reelsMoving, _statusLoaded, _spinQueued, _statusDropped, _balanceResyncNeeded;
+    BOOL _pickPending, _bonusMode, _busy, _spinFree, _leaving, _pickEnabled, _pickInFlight, _stripsBuilt, _reelsMoving, _statusLoaded, _spinQueued, _statusDropped, _balanceResyncNeeded, _autoSpin, _spinHoldConsumed;
     NSUInteger _epoch;
     NSTimeInterval _celebrationEnd;
     CGFloat _cellSize;
@@ -237,6 +237,13 @@ static UIImage *SOParticleImage(BOOL coin) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+
+    // Auto-spin is foreground-only: if the app resigns active (device
+    // lock, app switch, an incoming call) or enters the background, the
+    // run stops and never resumes on its own — nobody should keep
+    // wagering while they are not looking at the machine.
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     _lines = [defaults objectForKey:kSOLinesKey] ? MAX(1, MIN(SO_MAX_LINES, [defaults integerForKey:kSOLinesKey])) : SO_MAX_LINES;
     _betIndex = [defaults objectForKey:[self betDefaultsKey]] ? MAX(0, MIN((NSInteger)[self activeBets].count - 1, [defaults integerForKey:[self betDefaultsKey]])) : 0;
@@ -396,6 +403,7 @@ static UIImage *SOParticleImage(BOOL coin) {
     [super viewWillDisappear:animated];
     if (self.isMovingFromParentViewController || self.isBeingDismissed) {
         _leaving = YES;
+        _autoSpin = NO;
         _epoch++;
         [self stopSkyAnimations];
         [self.audio shutdown];
@@ -639,6 +647,9 @@ static UIImage *SOParticleImage(BOOL coin) {
     self.spinButton = [self controlButton:SOLoc(@"BRSlot.SO.Spin", @"SPIN") color:SOC(0xC8141E) action:@selector(spinTapped)];
     self.spinButton.titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
     self.spinButton.layer.borderWidth = 2.5;
+    UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)];
+    spinHold.minimumPressDuration = 1.0;
+    [self.spinButton addGestureRecognizer:spinHold];
     // A red glow behind the button, and a soft shadow band across its
     // middle, so the top sheen and the bottom edge read as separate depths.
     self.spinButton.layer.shadowColor = SOC(0xFF453A).CGColor;
@@ -906,7 +917,10 @@ static UIImage *SOParticleImage(BOOL coin) {
         button.enabled = idle;
         button.alpha = idle ? 1 : 0.5;
     }
-    [self.spinButton setTitle:_bonusMode ? SOLoc(@"BRSlot.SO.FreeSpinsButton", @"FREE SPINS") : SOLoc(@"BRSlot.SO.Spin", @"SPIN") forState:UIControlStateNormal];
+    // While auto-spin runs, the spin button stays live so a tap can stop
+    // it, and its title reads STOP.
+    if (_autoSpin) { self.spinButton.enabled = YES; self.spinButton.alpha = 1; }
+    [self.spinButton setTitle:_autoSpin ? SOLoc(@"BRSlot.SO.AutoSpin.Stop", @"STOP") : (_bonusMode ? SOLoc(@"BRSlot.SO.FreeSpinsButton", @"FREE SPINS") : SOLoc(@"BRSlot.SO.Spin", @"SPIN")) forState:UIControlStateNormal];
 }
 
 - (void)cycleLines {
@@ -1002,7 +1016,7 @@ static UIImage *SOParticleImage(BOOL coin) {
     if (!_spinQueued) return;
     _spinQueued = NO;
     if (_leaving) return;
-    [self spinTapped];
+    [self fireSpin];
 }
 
 - (void)refreshState {
@@ -1072,6 +1086,45 @@ static UIImage *SOParticleImage(BOOL coin) {
 }
 
 - (void)spinTapped {
+    if (_spinHoldConsumed) { _spinHoldConsumed = NO; return; }   // the release of the hold that started auto-spin
+    if (_autoSpin) { [self stopAutoSpin]; return; }              // a tap while auto-spinning stops it; the spin in flight finishes
+    [self fireSpin];
+}
+
+/// Holding SPIN for a second starts auto-spin; tapping SPIN again stops
+/// it. Auto-spin fires paid spins back to back, pauses while a bonus
+/// (card pick / free spins) plays out, and resumes when the machine is
+/// idle again. It stops on a tap, on leaving, and on a spin error;
+/// this machine lets the server decide affordability, so a spin the
+/// balance cannot cover fails and ends the run like any other error.
+- (void)spinHeld:(UILongPressGestureRecognizer *)press {
+    if (press.state != UIGestureRecognizerStateBegan) return;
+    if (_busy || _bonusMode || _freeRemaining > 0 || _pickPending || _autoSpin) return;
+    _spinHoldConsumed = YES;
+    _autoSpin = YES;
+    [self updateControls];
+    [self haptic:UIImpactFeedbackStyleMedium];
+    [self setMessage:SOLoc(@"BRSlot.SO.AutoSpin.On", @"Auto-spin on — tap SPIN to stop") highlight:YES];
+    [self autoSpinNext];
+}
+
+- (void)ez_stopAutoSpinOnBackground {
+    [self stopAutoSpin];
+}
+
+- (void)stopAutoSpin {
+    if (!_autoSpin) return;
+    _autoSpin = NO;
+    [self updateControls];
+    [self setMessage:SOLoc(@"BRSlot.SO.AutoSpin.Off", @"Auto-spin off") highlight:NO];
+}
+
+- (void)autoSpinNext {
+    if (!_autoSpin || _leaving || _busy || _bonusMode || _freeRemaining > 0 || _pickPending) return;
+    [self fireSpin];
+}
+
+- (void)fireSpin {
     if (_busy || _bonusMode || _freeRemaining > 0 || _pickPending) return;
     if (!_statusLoaded) {
         // The first status of the visit hasn't landed yet. A spin started
@@ -1118,6 +1171,7 @@ static UIImage *SOParticleImage(BOOL coin) {
 }
 
 - (void)failSpin:(NSString *)message status:(NSInteger)status {
+    _autoSpin = NO;
     [self stopReelLoops];
     _reelsMoving = NO;
     [self.audio stopDrumRoll];
@@ -1287,6 +1341,10 @@ static UIImage *SOParticleImage(BOOL coin) {
     [self updateControls];
     if (_statusDropped) { _statusDropped = NO; [self refreshState]; }
     else if (_balanceResyncNeeded) { _balanceResyncNeeded = NO; [self checkBalanceSilently]; }
+    if (_autoSpin) {
+        [self after:0.45 do:^{ [self autoSpinNext]; }];
+        return;
+    }
     if (_balance <= 0) [self after:0.5 do:^{ [self showCoinStore]; }];
 }
 
@@ -1850,6 +1908,7 @@ static NSArray<UIColor *> *SOLineColors(void) {
     [self updateControls];
     [self setMessage:SOLoc(@"BRSlot.SO.Idle", @"Match 3 or more symbols from the left on a payline.") highlight:NO];
     [self refreshState];
+    if (_autoSpin) [self after:0.45 do:^{ [self autoSpinNext]; }];
 }
 
 @end

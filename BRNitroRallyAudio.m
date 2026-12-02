@@ -237,21 +237,6 @@ static AVAudioPCMBuffer *BufferFromTrack(BRTrack *t, AVAudioFormat *fmt, NSInteg
 
 #pragma mark - Composition
 
-typedef struct { double pos; int midi; double dur; } NoteEv;
-
-// 8-bar driving riff in A minor pentatonic (A C D E G). Positions are eighth notes.
-static const NoteEv kLead[] = {
-    {0,69,1},{1,72,1},{2,76,2},{4,74,1},{5,72,1},{6,69,2},
-    {8,67,1},{9,69,1},{10,72,2},{12,74,2},{14,72,1},{15,69,1},
-    {16,76,1},{17,79,1},{18,81,2},{20,79,1},{21,76,1},{22,74,2},
-    {24,72,1},{25,74,1},{26,72,1},{27,69,1},{28,69,4},
-    {32,69,1},{33,72,1},{34,76,2},{36,79,1},{37,76,1},{38,74,2},
-    {40,72,1},{41,74,1},{42,76,2},{44,79,2},{46,76,1},{47,74,1},
-    {48,81,2},{50,79,1},{51,76,1},{52,74,2},{54,72,1},{55,74,1},
-    {56,72,1},{57,69,1},{58,67,2},{60,69,4}
-};
-static const int kBassRoot[8] = { 45, 45, 43, 43, 41, 41, 43, 40 };
-
 /// Sawtooth-ish engine tone: the first `h` harmonics with 1/k weights.
 static inline double SawLike(double phase, int h) {
     double s = 0;
@@ -259,34 +244,205 @@ static inline double SawLike(double phase, int h) {
     return s;
 }
 
-static AVAudioPCMBuffer *RenderTheme(AVAudioFormat *fmt, BOOL turbo) {
-    double bpm = turbo ? 150.0 : 126.0;
-    double eighth = 60.0 / bpm / 2.0;
-    NSInteger loopFrames = (NSInteger)(64 * eighth * kSR);
-    BRTrack t = TrackMake(64 * eighth + 2.5);
-    for (size_t i = 0; i < sizeof(kLead) / sizeof(kLead[0]); i++) {
-        NoteEv e = kLead[i];
-        double accent = ((int)e.pos % 4 == 0) ? 1.0 : 0.8;
-        double f = MidiHz(e.midi);
-        AddPluck(&t, e.pos * eighth, f, 0.24 * accent, 0.34, 8, 0.6);
-        AddPluck(&t, e.pos * eighth, f * 2.0, 0.07 * accent, 0.2, 3, 0.3);
+#pragma mark - Synthwave theme
+
+// Night-drive electro/synthwave: four-on-the-floor kick, claps, off-beat open
+// hats, a pulsing octave-bounce saw bass, a pumping supersaw pad, a 16th-note
+// arpeggio and a singing synth lead, in F minor (Fm | Db | Bbm | C). No
+// guitars, nothing plucked-and-bell-like, so it sounds nothing like the other slots.
+
+static inline double Clip(double x) { return tanh(x); }
+
+static void AddKick(BRTrack *t, double start, double amp) {
+    NSInteger s0 = (NSInteger)(start * kSR), n = (NSInteger)(0.32 * kSR);
+    if (s0 < 0 || s0 >= t->frames) return;
+    if (s0 + n > t->frames) n = t->frames - s0;
+    double phase = 0;
+    for (NSInteger i = 0; i < n; i++) {
+        double time = (double)i / kSR;
+        double f = 44.0 + 150.0 * exp(-time / 0.028);
+        phase += 2.0 * M_PI * f / kSR;
+        double env = exp(-time / 0.11) * (i < 24 ? (double)i / 24.0 : 1.0);
+        double click = i < 90 ? NoiseNext(&t->noise) * exp(-(double)i / 18.0) * 0.5 : 0.0;
+        t->data[s0 + i] += (float)(Clip(sin(phase) * 1.8) * amp * env + click * amp);
     }
-    for (int bar = 0; bar < 8; bar++) {
-        double b0 = bar * 8;
-        double root = MidiHz(kBassRoot[bar]);
-        for (int k = 0; k < 8; k++) {                                          // pumping 8th-note bass
-            double accent = (k % 2) ? 0.3 : 0.5;
-            AddPluck(&t, (b0 + k) * eighth, (k == 3 || k == 7) ? root * 2.0 : root, accent, 0.16, 4, 0.26);
+}
+
+static void AddSnare(BRTrack *t, double start, double amp, BOOL ghost) {
+    NSInteger s0 = (NSInteger)(start * kSR), n = (NSInteger)((ghost ? 0.09 : 0.22) * kSR);
+    if (s0 < 0 || s0 >= t->frames) return;
+    if (s0 + n > t->frames) n = t->frames - s0;
+    double phase = 0, lp = 0;
+    for (NSInteger i = 0; i < n; i++) {
+        double time = (double)i / kSR;
+        phase += 2.0 * M_PI * (185.0 + 60.0 * exp(-time / 0.02)) / kSR;
+        double x = NoiseNext(&t->noise);
+        lp += 0.35 * (x - lp);
+        double crack = (x - lp) * exp(-time / (ghost ? 0.03 : 0.07));
+        double body = sin(phase) * exp(-time / 0.05);
+        t->data[s0 + i] += (float)((crack * 0.9 + body * 0.6) * amp * (i < 12 ? (double)i / 12.0 : 1.0));
+    }
+}
+
+static void AddHat(BRTrack *t, double start, double amp, double dur) {
+    NSInteger s0 = (NSInteger)(start * kSR), n = (NSInteger)(dur * kSR);
+    if (s0 < 0 || s0 >= t->frames) return;
+    if (s0 + n > t->frames) n = t->frames - s0;
+    double lp = 0;
+    for (NSInteger i = 0; i < n; i++) {
+        double x = NoiseNext(&t->noise);
+        lp += 0.7 * (x - lp);
+        t->data[s0 + i] += (float)((x - lp) * amp * exp(-(double)i / (kSR * dur * 0.3)));
+    }
+}
+
+/// Octave-bounce bass: a saw through a snappy low-pass, pushed through soft
+/// clipping so it still reads on a phone speaker.
+static void AddSynthBass(BRTrack *t, double start, double dur, double freq, double amp) {
+    NSInteger s0 = (NSInteger)(start * kSR), n = (NSInteger)(dur * kSR);
+    if (s0 < 0 || s0 >= t->frames) return;
+    if (s0 + n > t->frames) n = t->frames - s0;
+    double p1 = 0, p2 = 0, lp = 0;
+    for (NSInteger i = 0; i < n; i++) {
+        double time = (double)i / kSR;
+        p1 += 2.0 * M_PI * freq / kSR;
+        p2 += 2.0 * M_PI * freq * 1.006 / kSR;
+        double saw = (fmod(p1 / (2 * M_PI), 1.0) * 2.0 - 1.0) + (fmod(p2 / (2 * M_PI), 1.0) * 2.0 - 1.0);
+        lp += (0.05 + 0.22 * exp(-time / 0.07)) * (saw * 0.5 - lp);
+        double env = (i < 60 ? (double)i / 60.0 : 1.0) * exp(-time / (dur * 1.6)) * (i > n - 150 ? (double)(n - i) / 150.0 : 1.0);
+        t->data[s0 + i] += (float)(Clip((lp * 2.2 + sin(p1) * 0.5) * 1.5) * amp * env);
+    }
+}
+
+/// Supersaw pad (a chord of detuned saws) that ducks on every kick.
+static void AddPad(BRTrack *t, double start, double dur, const int *midi, int count, double beatSec, double amp) {
+    NSInteger s0 = (NSInteger)(start * kSR), n = (NSInteger)(dur * kSR);
+    if (s0 < 0 || s0 >= t->frames) return;
+    if (s0 + n > t->frames) n = t->frames - s0;
+    static const double det[3] = { 0.994, 1.0, 1.007 };
+    double ph[8][3];
+    memset(ph, 0, sizeof ph);
+    double lp = 0;
+    for (NSInteger i = 0; i < n; i++) {
+        double time = (double)i / kSR, x = 0;
+        for (int c = 0; c < count && c < 8; c++) {
+            double f = MidiHz(midi[c]);
+            for (int d = 0; d < 3; d++) {
+                ph[c][d] += 2.0 * M_PI * f * det[d] / kSR;
+                x += fmod(ph[c][d] / (2 * M_PI), 1.0) * 2.0 - 1.0;
+            }
         }
-        for (int k = 0; k < 4; k++) AddTom(&t, (b0 + k * 2) * eighth, 62, 0.6, 0.18);   // four on the floor
-        AddNoise(&t, (b0 + 2) * eighth, 0.12, 0.34, 0.05, 0.22);                // snare on 2
-        AddNoise(&t, (b0 + 6) * eighth, 0.12, 0.34, 0.05, 0.22);                // and 4
-        for (int k = 1; k < 8; k += 2) AddNoise(&t, (b0 + k) * eighth, 0.035, turbo ? 0.12 : 0.08, 0.008, 0.4);  // hats
-        if (bar % 4 == 0) AddBell(&t, b0 * eighth, MidiHz(93), 0.05, 1.0);
+        x /= (double)(count * 3);
+        lp += 0.12 * (x - lp);
+        double inBeat = fmod(start + time, beatSec);
+        double pump = 1.0 - 0.75 * exp(-inBeat / 0.11);
+        double env = MIN(1.0, time / 0.12) * (i > n - 2000 ? (double)(n - i) / 2000.0 : 1.0);
+        t->data[s0 + i] += (float)(lp * amp * env * pump);
     }
-    AddEcho(&t, 0.19, 0.18f);
+}
+
+/// Short bright arpeggio note: a saw with a closing filter.
+static void AddArpNote(BRTrack *t, double start, double freq, double amp, double decay) {
+    NSInteger s0 = (NSInteger)(start * kSR), n = (NSInteger)(decay * 4.0 * kSR);
+    if (s0 < 0 || s0 >= t->frames) return;
+    if (s0 + n > t->frames) n = t->frames - s0;
+    double ph = 0, lp = 0;
+    for (NSInteger i = 0; i < n; i++) {
+        double time = (double)i / kSR;
+        ph += 2.0 * M_PI * freq / kSR;
+        double x = fmod(ph / (2 * M_PI), 1.0) * 2.0 - 1.0;
+        lp += (0.04 + 0.4 * exp(-time / (decay * 0.8))) * (x - lp);
+        double env = exp(-time / decay) * (i < 30 ? (double)i / 30.0 : 1.0);
+        t->data[s0 + i] += (float)(lp * amp * env);
+    }
+}
+
+/// Singing synth lead: two detuned saws, slow vibrato, a gentle low-pass.
+static void AddSynthLead(BRTrack *t, double start, double dur, double freq, double amp) {
+    NSInteger s0 = (NSInteger)(start * kSR), n = (NSInteger)(dur * kSR);
+    if (s0 < 0 || s0 >= t->frames) return;
+    if (s0 + n > t->frames) n = t->frames - s0;
+    double p1 = 0, p2 = 0, lp = 0;
+    for (NSInteger i = 0; i < n; i++) {
+        double time = (double)i / kSR;
+        double vib = 1.0 + 0.006 * sin(2.0 * M_PI * 5.0 * time) * MIN(1.0, time / 0.2);
+        p1 += 2.0 * M_PI * freq * vib * 0.998 / kSR;
+        p2 += 2.0 * M_PI * freq * vib * 1.003 / kSR;
+        double x = (fmod(p1 / (2 * M_PI), 1.0) * 2.0 - 1.0) + (fmod(p2 / (2 * M_PI), 1.0) * 2.0 - 1.0);
+        lp += 0.2 * (x * 0.5 - lp);
+        double env = (i < 200 ? (double)i / 200.0 : 1.0) * (i > n - 1200 ? (double)(n - i) / 1200.0 : 1.0);
+        t->data[s0 + i] += (float)(lp * amp * env);
+    }
+}
+
+static void AddCrash(BRTrack *t, double start, double amp) {
+    NSInteger s0 = (NSInteger)(start * kSR), n = (NSInteger)(1.4 * kSR);
+    if (s0 < 0 || s0 >= t->frames) return;
+    if (s0 + n > t->frames) n = t->frames - s0;
+    double lp = 0;
+    for (NSInteger i = 0; i < n; i++) {
+        double x = NoiseNext(&t->noise);
+        lp += 0.5 * (x - lp);
+        t->data[s0 + i] += (float)((x - lp) * amp * exp(-(double)i / (kSR * 0.45)));
+    }
+}
+
+static AVAudioPCMBuffer *RenderTheme(AVAudioFormat *fmt, BOOL turbo) {
+    double bpm = turbo ? 134.0 : 124.0;
+    double beat = 60.0 / bpm;
+    double step = beat / 4.0;                              // one sixteenth
+    const int bars = 8, stepsPerBar = 16;
+    NSInteger loopFrames = (NSInteger)(bars * stepsPerBar * step * kSR);
+    BRTrack t = TrackMake(bars * stepsPerBar * step + 2.0);
+    // F minor: Fm | Db | Bbm | C, played twice.
+    static const int bassRoot[4] = { 41, 37, 34, 36 };
+    static const int chordA[4][3] = { {65, 68, 72}, {61, 65, 68}, {58, 65, 70}, {60, 64, 67} };
+    static const int arpSet[4][4] = { {65, 68, 72, 77}, {61, 65, 68, 73}, {65, 70, 73, 77}, {60, 64, 67, 72} };
+    static const int arpPat[16] = { 0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 1, 3, 2 };
+    // Lead hook for the second half: {step, midi, length in steps}.
+    static const int hook[4][6][3] = {
+        { {0,77,3}, {3,80,3}, {6,84,2}, {8,82,4}, {12,80,4}, {0,0,0} },
+        { {0,80,3}, {3,77,3}, {6,73,2}, {8,75,4}, {12,77,4}, {0,0,0} },
+        { {0,82,3}, {3,80,3}, {6,77,2}, {8,80,3}, {11,82,2}, {13,85,3} },
+        { {0,84,4}, {4,79,2}, {6,76,2}, {8,79,4}, {12,84,4}, {0,0,0} } };
+    for (int bar = 0; bar < bars; bar++) {
+        double b0 = bar * stepsPerBar * step;
+        int ch = bar % 4;
+        // Four on the floor, claps on 2 and 4, open hats on the off-beats, 16th shakers.
+        for (int k = 0; k < 4; k++) AddKick(&t, b0 + k * 4 * step, 1.0);
+        AddSnare(&t, b0 + 4 * step, 0.7, NO);
+        AddSnare(&t, b0 + 12 * step, 0.75, NO);
+        for (int k = 0; k < 16; k++) {
+            if (k % 4 == 2) AddHat(&t, b0 + k * step, 0.12, 0.11);
+            else AddHat(&t, b0 + k * step, 0.035, 0.025);
+        }
+        if (bar == 7) for (int k = 0; k < 4; k++) AddSnare(&t, b0 + (12 + k) * step, 0.35 + 0.12 * k, NO);   // fill into the loop
+        // Pulsing bass: root on every off-16th with an octave bounce.
+        for (int k = 0; k < 16; k++) {
+            if (k % 4 == 0) continue;                      // leave room for the kick
+            double f = MidiHz(bassRoot[ch]) * ((k % 4 == 3) ? 2.0 : 1.0);
+            AddSynthBass(&t, b0 + k * step, step * 0.9, f, 0.42);
+        }
+        // Pad holds the chord for the whole bar.
+        AddPad(&t, b0, stepsPerBar * step, chordA[ch], 3, beat, 0.38);
+        // Arpeggio in 16ths, quieter in the first half so the hook stands out.
+        for (int k = 0; k < 16; k++) {
+            AddArpNote(&t, b0 + k * step, MidiHz(arpSet[ch][arpPat[k]]), bar >= 4 ? 0.16 : 0.22, 0.09);
+        }
+        // Second half: the lead, with a quiet dotted-eighth echo.
+        if (bar >= 4) {
+            for (int k = 0; k < 6; k++) {
+                if (hook[ch][k][1] == 0) continue;
+                double st = b0 + hook[ch][k][0] * step, ln = hook[ch][k][2] * step;
+                double f = MidiHz(hook[ch][k][1]);
+                AddSynthLead(&t, st, ln, f, 0.2);
+                AddSynthLead(&t, st + 3 * step, ln, f, 0.06);
+            }
+        }
+        if (bar % 4 == 0) AddCrash(&t, b0, 0.25);
+    }
     FoldTail(&t, loopFrames);
-    Normalize(&t, 0.85f);
+    Normalize(&t, 0.88f);
     return BufferFromTrack(&t, fmt, loopFrames);
 }
 
@@ -337,25 +493,6 @@ static AVAudioPCMBuffer *RenderNitroNote(AVAudioFormat *fmt, double freq) {
     AddEcho(&t, 0.13, 0.22f);
     Normalize(&t, 0.9f);
     return BufferFromTrack(&t, fmt, t.frames);
-}
-
-/// Loopable engine idle that gets angrier per level. Frequencies and the
-/// cylinder pulse are whole cycles per 0.5 s so the loop is seamless.
-static AVAudioPCMBuffer *RenderRev(AVAudioFormat *fmt, int level) {
-    static const double freq[3] = { 70.0, 100.0, 146.0 };
-    static const int pulses[3] = { 9, 14, 21 };
-    double loopSec = 0.5;
-    NSInteger n = (NSInteger)(loopSec * kSR);
-    BRTrack t = TrackMake(loopSec + 0.1);
-    double phase = 0;
-    double f = freq[level - 1];
-    for (NSInteger i = 0; i < n; i++) {
-        phase = 2 * M_PI * f * (double)i / kSR;
-        double pulse = 0.55 + 0.45 * sin(2 * M_PI * pulses[level - 1] * (double)i / (loopSec * kSR));
-        t.data[i] += (float)(SawLike(phase, 6 + level * 2) * 0.45 * pulse);
-    }
-    Normalize(&t, 0.8f);
-    return BufferFromTrack(&t, fmt, n);
 }
 
 static AVAudioPCMBuffer *RenderCrash(AVAudioFormat *fmt) {
@@ -534,7 +671,9 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
 @property (nonatomic, strong) AVAudioEngine *engine;
 @property (nonatomic, strong) AVAudioFormat *format;
 @property (nonatomic, strong) NSArray<AVAudioPlayerNode *> *voices;
-@property (nonatomic, strong) AVAudioPlayerNode *themeNode, *rollNode;
+@property (nonatomic, strong) AVAudioPlayerNode *themeNode;
+@property (nonatomic, strong) AVAudioPlayer *revPlayer;   // optional real sample: sounds/engine-rev.caf
+@property (nonatomic) BOOL inBackground;
 @property (nonatomic, strong) NSDictionary<NSString *, AVAudioPCMBuffer *> *buffers;
 @property (nonatomic) NSInteger voiceCursor;
 @property (nonatomic) BOOL ready, preparing, themeWanted, themeTurbo, ducked, themePausedByBackground;
@@ -550,6 +689,7 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_soundSettingChanged:) name:BRSlotSoundSettingChangedNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidEnterBackground:) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidBecomeActive:) name:UIApplicationDidBecomeActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_audioInterrupted:) name:AVAudioSessionInterruptionNotification object:nil];
     self.muted = !BRSlotSoundEnabled();
     self.preparing = YES;
     self.format = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatFloat32 sampleRate:kSR channels:1 interleaved:NO];
@@ -563,7 +703,6 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
         for (int i = 0; i < 5; i++) b[[NSString stringWithFormat:@"stop%d", i]] = RenderReelStop(fmt, i);
         static const int nitroMidi[5] = { 81, 84, 86, 88, 91 };                // A5 C6 D6 E6 G6
         for (int i = 0; i < 5; i++) b[[NSString stringWithFormat:@"nitro%d", i]] = RenderNitroNote(fmt, MidiHz(nitroMidi[i]));
-        for (int i = 0; i < 3; i++) b[[NSString stringWithFormat:@"rev%d", i + 1]] = RenderRev(fmt, i + 1);
         b[@"crash"] = RenderCrash(fmt);
         b[@"wildDrop"] = RenderWildDrop(fmt);
         b[@"flagFanfare"] = RenderFlagFanfare(fmt);
@@ -602,13 +741,9 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
         [voices addObject:node];
     }
     self.themeNode = [AVAudioPlayerNode new];
-    self.rollNode = [AVAudioPlayerNode new];
-    for (AVAudioPlayerNode *node in @[self.themeNode, self.rollNode]) {
-        [engine attachNode:node];
-        [engine connect:node to:engine.mainMixerNode format:self.format];
-    }
+    [engine attachNode:self.themeNode];
+    [engine connect:self.themeNode to:engine.mainMixerNode format:self.format];
     self.themeNode.volume = 0.3;
-    self.rollNode.volume = 0.4;
     engine.mainMixerNode.outputVolume = self.muted ? 0 : 1;
     self.voices = voices;
     self.engine = engine;
@@ -619,40 +754,72 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
 }
 
 - (void)engineConfigurationChanged:(NSNotification *)note {
-    if (!self.engine) return;
+    if (!self.engine || self.inBackground) return;
+    // A route/config change drops everything the nodes had queued. Clear the
+    // sound-effect voices so stale buffers can't replay, then restart the theme.
+    [self silenceEffects];
     NSError *error = nil;
     if (!self.engine.isRunning) [self.engine startAndReturnError:&error];
     if (self.engine.isRunning && self.themeWanted) [self startThemeTurbo:self.themeTurbo];
 }
 
-- (void)resume { [self engineConfigurationChanged:nil]; }
+- (void)resume {
+    if (!self.engine) return;
+    self.inBackground = NO;
+    [self engineConfigurationChanged:nil];
+}
+
+/// Stops every one-shot voice (stop also discards anything scheduled on it)
+/// and the engine-rev sample.
+- (void)silenceEffects {
+    for (AVAudioPlayerNode *node in self.voices) [node stop];
+    [self.revPlayer stop];
+}
 
 - (void)shutdown {
     self.preparing = NO; self.ready = NO; self.themeWanted = NO;
     [[NSNotificationCenter defaultCenter] removeObserver:self];
-    [self.themeNode stop]; [self.rollNode stop];
-    for (AVAudioPlayerNode *node in self.voices) [node stop];
+    [self.themeNode stop];
+    [self silenceEffects];
+    self.revPlayer = nil;
     [self.engine stop];
-    self.engine = nil; self.voices = nil; self.themeNode = nil; self.rollNode = nil;
+    self.engine = nil; self.voices = nil; self.themeNode = nil;
 }
 
 - (void)setMuted:(BOOL)muted { _muted = muted; self.engine.mainMixerNode.outputVolume = muted ? 0 : 1; }
 
 - (void)br_soundSettingChanged:(NSNotification *)note { BOOL enabled = BRSlotSoundEnabled(); self.muted = !enabled; if (!enabled) { [self stopTheme]; [self stopRev]; } }
-// Pause the loops when the app backgrounds; resume the theme on return.
+// Going to the background: silence EVERYTHING and stop the engine, so nothing
+// queued can replay when the session is re-activated. Theme restarts on return.
 - (void)br_appDidEnterBackground:(NSNotification *)note {
-    self.themePausedByBackground = self.themeWanted;
-    [self.themeNode pause];
-    [self.rollNode pause];
+    self.inBackground = YES;
+    [self.themeNode stop];
+    [self silenceEffects];
+    [self.engine pause];
 }
 - (void)br_appDidBecomeActive:(NSNotification *)note {
-    if (self.themePausedByBackground && self.themeWanted && !self.muted) [self.themeNode play];
-    self.themePausedByBackground = NO;
+    if (!self.inBackground) return;
+    self.inBackground = NO;
+    if (!self.engine) return;
+    [[AVAudioSession sharedInstance] setActive:YES error:nil];
+    NSError *error = nil;
+    if (!self.engine.isRunning) [self.engine startAndReturnError:&error];
+    if (self.engine.isRunning && self.themeWanted && !self.muted) [self startThemeTurbo:self.themeTurbo];
+}
+// Calls, Siri, alarms: same treatment as backgrounding.
+- (void)br_audioInterrupted:(NSNotification *)note {
+    NSUInteger type = [note.userInfo[AVAudioSessionInterruptionTypeKey] unsignedIntegerValue];
+    if (type == AVAudioSessionInterruptionTypeBegan) {
+        [self.themeNode stop];
+        [self silenceEffects];
+    } else if (!self.inBackground) {
+        [self engineConfigurationChanged:nil];
+    }
 }
 - (void)playName:(NSString *)name volume:(float)volume {
     if (!BRSlotSoundEnabled()) return;
     AVAudioPCMBuffer *buffer = self.buffers[name];
-    if (!self.ready || !buffer || !self.engine.isRunning || !self.voices.count) return;
+    if (!self.ready || self.inBackground || !buffer || !self.engine.isRunning || !self.voices.count) return;
     AVAudioPlayerNode *node = self.voices[(NSUInteger)(self.voiceCursor++ % (NSInteger)self.voices.count)];
     node.volume = volume;
     [node scheduleBuffer:buffer atTime:nil options:AVAudioPlayerNodeBufferInterrupts completionHandler:nil];
@@ -665,7 +832,7 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
     if (!BRSlotSoundEnabled()) return;
     self.themeWanted = YES; self.themeTurbo = turbo;
     AVAudioPCMBuffer *buffer = self.buffers[turbo ? @"turboTheme" : @"theme"];
-    if (!self.ready || !buffer || !self.engine.isRunning) return;
+    if (!self.ready || self.inBackground || !buffer || !self.engine.isRunning) return;
     [self.themeNode stop];
     self.themeNode.volume = self.ducked ? 0.1 : 0.3;
     [self.themeNode scheduleBuffer:buffer atTime:nil options:AVAudioPlayerNodeBufferLoops completionHandler:nil];
@@ -685,23 +852,39 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
 - (void)playReelStop:(NSInteger)reelIndex { [self playName:[NSString stringWithFormat:@"stop%ld", (long)MAX(0, MIN(4, reelIndex))] volume:0.7]; }
 - (void)playNitroNoteAtIndex:(NSInteger)index { [self playName:[NSString stringWithFormat:@"nitro%ld", (long)MAX(0, MIN(4, index))] volume:1.0]; }
 
+/// Engine rev. There is no synthesized fallback (it buzzed): if
+/// Resources/sounds/engine-rev.caf isn't in the bundle this is silent.
+/// Level 1-3 raises volume and pitch a little.
+- (AVAudioPlayer *)loadRevPlayer {
+    NSBundle *bundle = [NSBundle mainBundle];
+    NSURL *url = [bundle URLForResource:@"engine-rev" withExtension:@"caf" subdirectory:@"sounds"]
+              ?: [bundle URLForResource:@"engine-rev" withExtension:@"caf"];
+    if (!url) return nil;
+    AVAudioPlayer *p = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil];
+    p.enableRate = YES;
+    p.numberOfLoops = 0;   // one rev per call; stopRev cuts it short
+    [p prepareToPlay];
+    return p;
+}
+
 - (void)startRevLevel:(NSInteger)level {
-    if (!BRSlotSoundEnabled()) return;
+    if (!BRSlotSoundEnabled() || self.muted || self.inBackground) return;
     level = MAX(1, MIN(3, level));
-    AVAudioPCMBuffer *buffer = self.buffers[[NSString stringWithFormat:@"rev%ld", (long)level]];
-    if (!self.ready || !buffer || !self.engine.isRunning) return;
+    if (!self.revPlayer) self.revPlayer = [self loadRevPlayer];
+    if (!self.revPlayer) return;
     self.rollLevel = level;
-    [self duckTheme:YES];
-    [self.rollNode stop];
-    self.rollNode.volume = 0.3 + 0.12 * level;
-    [self.rollNode scheduleBuffer:buffer atTime:nil options:AVAudioPlayerNodeBufferLoops completionHandler:nil];
-    [self.rollNode play];
+    [self.revPlayer stop];
+    self.revPlayer.currentTime = 0;
+    self.revPlayer.volume = 0.5f + 0.15f * (float)level;
+    self.revPlayer.rate = 0.9f + 0.1f * (float)level;
+    [self.revPlayer play];
 }
 
 - (void)stopRev {
     self.rollLevel = 0;
-    [self.rollNode stop];
-    [self duckTheme:NO];
+    if (self.revPlayer.isPlaying) [self.revPlayer setVolume:0 fadeDuration:0.15];
+    AVAudioPlayer *p = self.revPlayer;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ if (p.volume == 0) [p stop]; });
 }
 
 - (void)playNitroWhooshAtIndex:(NSInteger)index { [self playName:[NSString stringWithFormat:@"whoosh%d", (int)MAX(0, MIN(4, index))] volume:0.85]; }

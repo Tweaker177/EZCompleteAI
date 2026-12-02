@@ -1313,7 +1313,7 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
 
 - (void)layoutToolbarButtons {
     CGFloat pad  = 16;
-    CGFloat btnH = 56;
+    CGFloat btnH = 62;   // icon over a two-line title needs the room; at 56 the taller glyphs clipped at the top
     // The prompt field grows as the user writes. Keep the action row below it
     // instead of at a fixed y-position, which previously caused long prompts
     // to paint underneath the buttons while the keyboard was visible.
@@ -2489,23 +2489,42 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     gradient.endPoint   = CGPointMake(0.5, 1.0);
     [btn.layer insertSublayer:gradient atIndex:0];
 
+    // Content color: the gold card keeps its bright gold on bronze (that
+    // pairing reads fine); every other card gets white. Deriving the
+    // label color from the card's own accent put blue text on the blue
+    // gradient and pink on the purple — unreadable by construction.
     UIColor *contentColor = dark ? [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0]
-                                 : EZDetailLighten(color, 0.22);
+                                 : [UIColor whiteColor];
     btn.tintColor = contentColor;
-    [btn setTitleColor:contentColor forState:UIControlStateNormal];
-    [btn setTitle:title forState:UIControlStateNormal];
-    btn.titleLabel.font            = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
-    btn.titleLabel.textAlignment   = NSTextAlignmentCenter;
-    btn.titleLabel.numberOfLines   = 2;
-    btn.titleLabel.lineBreakMode   = NSLineBreakByWordWrapping;
 
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:15
-                                                                                         weight:UIImageSymbolWeightSemibold];
-    UIImage *icon = [UIImage systemImageNamed:iconName withConfiguration:config];
-    [btn setImage:icon forState:UIControlStateNormal];
-    btn.imageEdgeInsets = UIEdgeInsetsMake(0, -3, 0, 3);
-    btn.titleEdgeInsets = UIEdgeInsetsMake(0, 3, 0, -3);
-    btn.contentEdgeInsets = UIEdgeInsetsMake(0, 10, 0, 10);
+    UIImageSymbolConfiguration *symbolConfig = [UIImageSymbolConfiguration configurationWithPointSize:15
+                                                                                               weight:UIImageSymbolWeightSemibold];
+    UIImage *icon = [UIImage systemImageNamed:iconName withConfiguration:symbolConfig];
+
+    // Configuration-based content, icon above the title. The old
+    // side-by-side layout centered the icon+title group at its full
+    // single-line width, so a long title overflowed the card and the
+    // rounded corners clipped it mid-word ("Ask a Questio"). With the
+    // icon on top the title gets the card's full width and wraps.
+    UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
+    config.image = icon;
+    config.imagePlacement = NSDirectionalRectEdgeTop;
+    config.imagePadding = 3;
+    config.title = title;
+    config.baseForegroundColor = contentColor;
+    config.contentInsets = NSDirectionalEdgeInsetsMake(4, 6, 4, 6);
+    config.titleTextAttributesTransformer =
+        ^NSDictionary<NSAttributedStringKey, id> * _Nonnull(NSDictionary<NSAttributedStringKey, id> * _Nonnull incoming) {
+            NSMutableDictionary<NSAttributedStringKey, id> *attrs = [incoming mutableCopy];
+            attrs[NSFontAttributeName] = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+            return attrs;
+        };
+    btn.configuration = config;
+    btn.titleLabel.textAlignment = NSTextAlignmentCenter;
+    btn.titleLabel.numberOfLines = 2;
+    btn.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    btn.titleLabel.adjustsFontSizeToFitWidth = YES;
+    btn.titleLabel.minimumScaleFactor = 0.85;
     return btn;
 }
 

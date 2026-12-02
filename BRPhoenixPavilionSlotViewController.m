@@ -214,7 +214,7 @@ static UIImage *PPParticleImage(BOOL coin) {
     NSInteger _balance;                 // what the label shows
     BOOL _balanceChecked;               // _balance verified by the server (entry, settle, or bet change)
     NSInteger _freeRemaining, _freeBonusRemaining, _freeClaimRemaining, _bonusMult, _bonusTotal, _bonusLines, _bonusBet, _lastAwarded, _spinWager;
-    BOOL _pickPending, _bonusMode, _busy, _spinFree, _leaving, _pickEnabled, _pickInFlight, _stripsBuilt, _reelsMoving, _forceBonusArmed;
+    BOOL _pickPending, _bonusMode, _busy, _spinFree, _leaving, _pickEnabled, _pickInFlight, _stripsBuilt, _reelsMoving, _forceBonusArmed, _autoSpin, _spinHoldConsumed;
     NSUInteger _epoch;
     NSTimeInterval _celebrationEnd;
     CGFloat _cellSize;
@@ -224,6 +224,13 @@ static UIImage *PPParticleImage(BOOL coin) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+
+    // Auto-spin is foreground-only: if the app resigns active (device
+    // lock, app switch, an incoming call) or enters the background, the
+    // run stops and never resumes on its own — nobody should keep
+    // wagering while they are not looking at the machine.
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     _lines = [defaults objectForKey:kPPLinesKey] ? MAX(1, MIN(PP_MAX_LINES, [defaults integerForKey:kPPLinesKey])) : PP_MAX_LINES;
     _betIndex = [defaults objectForKey:[self betDefaultsKey]] ? MAX(0, MIN((NSInteger)[self activeBets].count - 1, [defaults integerForKey:[self betDefaultsKey]])) : 0;
@@ -268,6 +275,7 @@ static UIImage *PPParticleImage(BOOL coin) {
     [super viewWillDisappear:animated];
     if (self.isMovingFromParentViewController || self.isBeingDismissed) {
         _leaving = YES;
+        _autoSpin = NO;
         _epoch++;
         [self.audio shutdown];
         [self.chatBar stop];
@@ -514,6 +522,9 @@ static UIImage *PPParticleImage(BOOL coin) {
     forceBonusHold.minimumPressDuration = 10.0;
     forceBonusHold.cancelsTouchesInView = YES;
     [self.spinButton addGestureRecognizer:forceBonusHold];
+    UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)];
+    spinHold.minimumPressDuration = 1.0;
+    [self.spinButton addGestureRecognizer:spinHold];
 
     [content addSubview:title]; [content addSubview:subtitle]; [content addSubview:info]; [content addSubview:self.bannerLabel];
     [content addSubview:self.machine]; [content addSubview:self.messageLabel]; [content addSubview:self.totalBetLabel];
@@ -708,7 +719,10 @@ static UIImage *PPParticleImage(BOOL coin) {
         button.enabled = idle;
         button.alpha = idle ? 1 : 0.5;
     }
-    [self.spinButton setTitle:_bonusMode ? PPLoc(@"BRSlot.PP.FreeSpinsButton", @"FREE SPINS") : PPLoc(@"BRSlot.PP.Spin", @"SPIN") forState:UIControlStateNormal];
+    // While auto-spin runs, the spin button stays live so a tap can stop
+    // it, and its title reads STOP.
+    if (_autoSpin) { self.spinButton.enabled = YES; self.spinButton.alpha = 1; }
+    [self.spinButton setTitle:_autoSpin ? PPLoc(@"BRSlot.PP.AutoSpin.Stop", @"STOP") : (_bonusMode ? PPLoc(@"BRSlot.PP.FreeSpinsButton", @"FREE SPINS") : PPLoc(@"BRSlot.PP.Spin", @"SPIN")) forState:UIControlStateNormal];
 }
 
 - (void)cycleLines {
@@ -845,12 +859,60 @@ static UIImage *PPParticleImage(BOOL coin) {
 // other player the hold does nothing at all.
 - (void)forceBonusHold:(UILongPressGestureRecognizer *)recognizer {
     if (recognizer.state != UIGestureRecognizerStateBegan) return;
-    if (_busy || _pickPending) return;
+    // _busy no longer blocks the arm: a 10-second hold now starts
+    // auto-spin at the 1-second mark, and the arm simply lands on
+    // whichever paid spin comes next.
+    if (_pickPending) return;
     _forceBonusArmed = YES;
     [self haptic:UIImpactFeedbackStyleHeavy];
 }
 
 - (void)spinTapped {
+    if (_spinHoldConsumed) { _spinHoldConsumed = NO; return; }   // the release of the hold that started auto-spin
+    if (_autoSpin) { [self stopAutoSpin]; return; }              // a tap while auto-spinning stops it; the spin in flight finishes
+    [self fireSpin];
+}
+
+/// Holding SPIN for a second starts auto-spin; tapping SPIN again stops
+/// it. Auto-spin fires paid spins back to back, pauses while a bonus
+/// (card pick / free spins) plays out, and resumes when the machine is
+/// idle again. It stops on a tap, on leaving, on a spin error, and
+/// when the balance cannot cover the bet.
+- (void)spinHeld:(UILongPressGestureRecognizer *)press {
+    if (press.state != UIGestureRecognizerStateBegan) return;
+    if (_busy || _bonusMode || _freeRemaining > 0 || _pickPending || _autoSpin) return;
+    _spinHoldConsumed = YES;
+    _autoSpin = YES;
+    [self updateControls];
+    [self haptic:UIImpactFeedbackStyleMedium];
+    [self setMessage:PPLoc(@"BRSlot.PP.AutoSpin.On", @"Auto-spin on — tap SPIN to stop") highlight:YES];
+    [self autoSpinNext];
+}
+
+- (void)ez_stopAutoSpinOnBackground {
+    [self stopAutoSpin];
+}
+
+- (void)stopAutoSpin {
+    if (!_autoSpin) return;
+    _autoSpin = NO;
+    [self updateControls];
+    [self setMessage:PPLoc(@"BRSlot.PP.AutoSpin.Off", @"Auto-spin off") highlight:NO];
+}
+
+- (void)autoSpinNext {
+    if (!_autoSpin || _leaving || _busy || _bonusMode || _freeRemaining > 0 || _pickPending) return;
+    NSInteger wager = _lines * [self betPerLine];
+    if (_balanceChecked && _balance < wager) {
+        [self stopAutoSpin];
+        [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+        [self showCoinStore];
+        return;
+    }
+    [self fireSpin];
+}
+
+- (void)fireSpin {
     if (_busy || _bonusMode || _freeRemaining > 0 || _pickPending) return;
     NSInteger wager = _lines * [self betPerLine];
     if (_balanceChecked) {
@@ -917,6 +979,7 @@ static UIImage *PPParticleImage(BOOL coin) {
 
 - (void)failSpin:(NSString *)message status:(NSInteger)status {
     [EZAppErrorReporter reportSource:@"phoenix_pavilion" code:@"spin_failed" message:message];
+    _autoSpin = NO;
     _balanceChecked = NO;
     [self stopReelLoops];
     _reelsMoving = NO;
@@ -1089,6 +1152,10 @@ static UIImage *PPParticleImage(BOOL coin) {
     }
     _busy = NO;
     [self updateControls];
+    if (_autoSpin) {
+        [self after:0.45 do:^{ [self autoSpinNext]; }];
+        return;
+    }
     if (_balance <= 0) [self after:0.5 do:^{ [self showCoinStore]; }];
 }
 
@@ -1670,6 +1737,7 @@ static NSArray<UIColor *> *PPLineColors(void) {
     [self updateControls];
     [self setMessage:PPLoc(@"BRSlot.PP.Idle", @"Match 3 or more symbols from the left on a payline.") highlight:NO];
     [self refreshState];
+    if (_autoSpin) [self after:0.45 do:^{ [self autoSpinNext]; }];
 }
 
 @end
