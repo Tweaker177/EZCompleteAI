@@ -430,7 +430,7 @@ static UIImage *PGSnowImage(void) {
     for (int r = 0; r < PG_REELS; r++) for (int row = 0; row < PG_ROWS; row++) _board[r][row] = PGFiller(NO);
 
     [self buildUI];
-    self.audio = [BRPenguinParadeAudio new];
+    self.audio = self.midnightFoundry ? [[BRPenguinParadeAudio alloc] initForMidnightFoundry] : [BRPenguinParadeAudio new];
     self.audio.muted = [defaults boolForKey:[self slotDefaultsKey:kPGMutedKey]];
     [self.audio prepare];
     [self refreshLabels];
