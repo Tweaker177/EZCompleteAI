@@ -2259,9 +2259,13 @@ static const int kNRPays[8][3] = {
     // into the image context: the screen's frosted-blur panels
     // (UIVisualEffectView) have no backdrop to sample in an offscreen
     // render, and the old drawViewHierarchyInRect:afterScreenUpdates:NO
-    // path came out as a solid black frame — every frame of the saved
-    // GIF was a blank black screen. A snapshot view carries the current
-    // on-screen frame (emitter particles included) and renders reliably.
+    // path came out as a solid black frame. The snapshot view carries
+    // the current on-screen frame (emitter particles included) — but
+    // its pixels live in its layer, and drawing the snapshot VIEW into
+    // an offscreen context renders nothing at all (the saved GIF came
+    // out as one flat backdrop color, measured at RGB(8,8,16) across
+    // every pixel). Render the snapshot's layer instead: the layer's
+    // contents are the captured frame and draw reliably offscreen.
     UIView *snap = [self.view snapshotViewAfterScreenUpdates:YES];
     if (!snap) return nil;
     snap.frame = CGRectMake(0, 0, full.width, full.height);
@@ -2276,7 +2280,7 @@ static const int kNRPays[8][3] = {
         [bg setFill];
         UIRectFill(CGRectMake(0, 0, targetWidth, full.height * scale));
         CGContextScaleCTM(ctx.CGContext, scale, scale);
-        [snap drawViewHierarchyInRect:CGRectMake(0, 0, full.width, full.height) afterScreenUpdates:YES];
+        [snap.layer renderInContext:ctx.CGContext];
     }];
 }
 
