@@ -2255,12 +2255,28 @@ static const int kNRPays[8][3] = {
 - (UIImage *)celebrationSnapshot {
     CGSize full = self.view.bounds.size;
     if (full.width < 10 || full.height < 10) return nil;
+    // Capture through a snapshot view, not by drawing the live hierarchy
+    // into the image context: the screen's frosted-blur panels
+    // (UIVisualEffectView) have no backdrop to sample in an offscreen
+    // render, and the old drawViewHierarchyInRect:afterScreenUpdates:NO
+    // path came out as a solid black frame — every frame of the saved
+    // GIF was a blank black screen. A snapshot view carries the current
+    // on-screen frame (emitter particles included) and renders reliably.
+    UIView *snap = [self.view snapshotViewAfterScreenUpdates:YES];
+    if (!snap) return nil;
+    snap.frame = CGRectMake(0, 0, full.width, full.height);
     CGFloat targetWidth = 480;
     CGFloat scale = targetWidth / full.width;
-    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(targetWidth, full.height * scale)];
+    UIGraphicsImageRendererFormat *format = [[UIGraphicsImageRendererFormat alloc] init];
+    format.scale = UIScreen.mainScreen.scale;
+    format.opaque = YES;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(targetWidth, full.height * scale) format:format];
+    UIColor *bg = self.view.backgroundColor ?: UIColor.blackColor;
     return [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull ctx) {
+        [bg setFill];
+        UIRectFill(CGRectMake(0, 0, targetWidth, full.height * scale));
         CGContextScaleCTM(ctx.CGContext, scale, scale);
-        [self.view drawViewHierarchyInRect:self.view.bounds afterScreenUpdates:NO];
+        [snap drawViewHierarchyInRect:CGRectMake(0, 0, full.width, full.height) afterScreenUpdates:YES];
     }];
 }
 
@@ -2301,6 +2317,17 @@ static const int kNRPays[8][3] = {
     button.frame = CGRectMake((self.view.bounds.size.width - 210) / 2, self.view.bounds.size.height - 170, 210, 44);
     button.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin;
     [button addTarget:self action:@selector(gifDownloadTapped) forControlEvents:UIControlEventTouchUpInside];
+    // Dismiss affordance: a small x inside the pill's right edge (a
+    // subview, so it comes and goes with the pill — every existing
+    // removal site only has to remove the pill). Before this the only
+    // ways to clear the button were spinning again or leaving.
+    UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
+    UIImageSymbolConfiguration *xcfg = [UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightBold];
+    [close setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:xcfg] forState:UIControlStateNormal];
+    close.tintColor = NRGold();
+    close.frame = CGRectMake(210 - 32, 9, 26, 26);
+    [close addTarget:self action:@selector(gifDismissTapped) forControlEvents:UIControlEventTouchUpInside];
+    [button addSubview:close];
     [self.view addSubview:button];
     self.gifButton = button;
     button.alpha = 0;
@@ -2309,6 +2336,19 @@ static const int kNRPays[8][3] = {
         button.alpha = 1;
         button.transform = CGAffineTransformIdentity;
     } completion:nil];
+    // And it clears itself after 15 seconds if it is still up.
+    __weak UIButton *weakButton = button;
+    [self after:15 do:^{
+        if (self.gifButton && self.gifButton == weakButton) [self gifDismissTapped];
+    }];
+}
+
+- (void)gifDismissTapped {
+    UIButton *button = self.gifButton;
+    if (!button) return;
+    self.gifButton = nil;
+    [UIView animateWithDuration:0.25 animations:^{ button.alpha = 0; }
+                     completion:^(BOOL f) { [button removeFromSuperview]; }];
 }
 
 - (void)gifDownloadTapped {
