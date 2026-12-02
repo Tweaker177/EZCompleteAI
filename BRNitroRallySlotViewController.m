@@ -2255,12 +2255,28 @@ static const int kNRPays[8][3] = {
 - (UIImage *)celebrationSnapshot {
     CGSize full = self.view.bounds.size;
     if (full.width < 10 || full.height < 10) return nil;
+    // Capture through a snapshot view, not by drawing the live hierarchy
+    // into the image context: the screen's frosted-blur panels
+    // (UIVisualEffectView) have no backdrop to sample in an offscreen
+    // render, and the old drawViewHierarchyInRect:afterScreenUpdates:NO
+    // path came out as a solid black frame — every frame of the saved
+    // GIF was a blank black screen. A snapshot view carries the current
+    // on-screen frame (emitter particles included) and renders reliably.
+    UIView *snap = [self.view snapshotViewAfterScreenUpdates:YES];
+    if (!snap) return nil;
+    snap.frame = CGRectMake(0, 0, full.width, full.height);
     CGFloat targetWidth = 480;
     CGFloat scale = targetWidth / full.width;
-    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(targetWidth, full.height * scale)];
+    UIGraphicsImageRendererFormat *format = [[UIGraphicsImageRendererFormat alloc] init];
+    format.scale = UIScreen.mainScreen.scale;
+    format.opaque = YES;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(targetWidth, full.height * scale) format:format];
+    UIColor *bg = self.view.backgroundColor ?: UIColor.blackColor;
     return [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull ctx) {
+        [bg setFill];
+        UIRectFill(CGRectMake(0, 0, targetWidth, full.height * scale));
         CGContextScaleCTM(ctx.CGContext, scale, scale);
-        [self.view drawViewHierarchyInRect:self.view.bounds afterScreenUpdates:NO];
+        [snap drawViewHierarchyInRect:CGRectMake(0, 0, full.width, full.height) afterScreenUpdates:YES];
     }];
 }
 
