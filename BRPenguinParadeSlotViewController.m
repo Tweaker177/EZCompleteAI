@@ -306,6 +306,13 @@ static UIImage *PGSnowImage(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+
+    // Auto-spin is foreground-only: if the app resigns active (device
+    // lock, app switch, an incoming call) or enters the background, the
+    // run stops and never resumes on its own — nobody should keep
+    // wagering while they are not looking at the machine.
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     _lines = [defaults objectForKey:kPGLinesKey] ? MAX(1, MIN(PG_MAX_LINES, [defaults integerForKey:kPGLinesKey])) : PG_MAX_LINES;
     _betIndex = [defaults objectForKey:[self betDefaultsKey]] ? MAX(0, MIN((NSInteger)[self activeBets].count - 1, [defaults integerForKey:[self betDefaultsKey]])) : 0;
@@ -1347,6 +1354,10 @@ static UIImage *PGSnowImage(void) {
     [self haptic:UIImpactFeedbackStyleMedium];
     [self setMessage:PGLoc(@"BRSlot.PG.AutoSpin.On", @"Auto-spin on — tap SPIN to stop") highlight:YES];
     [self autoSpinNext];
+}
+
+- (void)ez_stopAutoSpinOnBackground {
+    [self stopAutoSpin];
 }
 
 - (void)stopAutoSpin {

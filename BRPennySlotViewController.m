@@ -91,6 +91,13 @@ static UIImage *PennyEZCoinSymbolImage(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+
+    // Auto-spin is foreground-only: if the app resigns active (device
+    // lock, app switch, an incoming call) or enters the background, the
+    // run stops and never resumes on its own — nobody should keep
+    // wagering while they are not looking at the machine.
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     // One title per page: the big in-view heading is this screen's only title; no nav-bar duplicate.
     self.view.backgroundColor = [UIColor colorWithRed:.045 green:.02 blue:.10 alpha:1];
     self.lines = 9; self.betIndex = 0;
@@ -278,6 +285,10 @@ static UIImage *PennyEZCoinSymbolImage(void) {
 
 - (void)refreshSpinButtonTitle {
     [self.spinButton setTitle:self.autoSpinActive ? NSLocalizedStringWithDefaultValue(@"BRSlot.Penny.AutoSpin.Stop", nil, NSBundle.mainBundle, @"STOP", nil) : NSLocalizedString(@"BRSlot.Control.Spin", nil) forState:UIControlStateNormal];
+}
+
+- (void)ez_stopAutoSpinOnBackground {
+    [self stopAutoSpin];
 }
 
 - (void)stopAutoSpin {
