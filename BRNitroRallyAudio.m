@@ -456,25 +456,6 @@ static AVAudioPCMBuffer *RenderNitroNote(AVAudioFormat *fmt, double freq) {
     return BufferFromTrack(&t, fmt, t.frames);
 }
 
-/// Loopable engine idle that gets angrier per level. Frequencies and the
-/// cylinder pulse are whole cycles per 0.5 s so the loop is seamless.
-static AVAudioPCMBuffer *RenderRev(AVAudioFormat *fmt, int level) {
-    static const double freq[3] = { 70.0, 100.0, 146.0 };
-    static const int pulses[3] = { 9, 14, 21 };
-    double loopSec = 0.5;
-    NSInteger n = (NSInteger)(loopSec * kSR);
-    BRTrack t = TrackMake(loopSec + 0.1);
-    double phase = 0;
-    double f = freq[level - 1];
-    for (NSInteger i = 0; i < n; i++) {
-        phase = 2 * M_PI * f * (double)i / kSR;
-        double pulse = 0.55 + 0.45 * sin(2 * M_PI * pulses[level - 1] * (double)i / (loopSec * kSR));
-        t.data[i] += (float)(SawLike(phase, 6 + level * 2) * 0.45 * pulse);
-    }
-    Normalize(&t, 0.8f);
-    return BufferFromTrack(&t, fmt, n);
-}
-
 static AVAudioPCMBuffer *RenderCrash(AVAudioFormat *fmt) {
     BRTrack t = TrackMake(3.0);
     AddGong(&t, 0, 196, 0.7, 2.0);
@@ -651,7 +632,9 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
 @property (nonatomic, strong) AVAudioEngine *engine;
 @property (nonatomic, strong) AVAudioFormat *format;
 @property (nonatomic, strong) NSArray<AVAudioPlayerNode *> *voices;
-@property (nonatomic, strong) AVAudioPlayerNode *themeNode, *rollNode;
+@property (nonatomic, strong) AVAudioPlayerNode *themeNode;
+@property (nonatomic, strong) AVAudioPlayer *revPlayer;   // optional real sample: sounds/engine-rev.mp3
+@property (nonatomic) BOOL inBackground;
 @property (nonatomic, strong) NSDictionary<NSString *, AVAudioPCMBuffer *> *buffers;
 @property (nonatomic) NSInteger voiceCursor;
 @property (nonatomic) BOOL ready, preparing, themeWanted, themeTurbo, ducked, themePausedByBackground;
@@ -667,6 +650,7 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_soundSettingChanged:) name:BRSlotSoundSettingChangedNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidEnterBackground:) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidBecomeActive:) name:UIApplicationDidBecomeActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_audioInterrupted:) name:AVAudioSessionInterruptionNotification object:nil];
     self.muted = !BRSlotSoundEnabled();
     self.preparing = YES;
     self.format = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatFloat32 sampleRate:kSR channels:1 interleaved:NO];
@@ -680,7 +664,6 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
         for (int i = 0; i < 5; i++) b[[NSString stringWithFormat:@"stop%d", i]] = RenderReelStop(fmt, i);
         static const int nitroMidi[5] = { 81, 84, 86, 88, 91 };                // A5 C6 D6 E6 G6
         for (int i = 0; i < 5; i++) b[[NSString stringWithFormat:@"nitro%d", i]] = RenderNitroNote(fmt, MidiHz(nitroMidi[i]));
-        for (int i = 0; i < 3; i++) b[[NSString stringWithFormat:@"rev%d", i + 1]] = RenderRev(fmt, i + 1);
         b[@"crash"] = RenderCrash(fmt);
         b[@"wildDrop"] = RenderWildDrop(fmt);
         b[@"flagFanfare"] = RenderFlagFanfare(fmt);
@@ -719,13 +702,9 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
         [voices addObject:node];
     }
     self.themeNode = [AVAudioPlayerNode new];
-    self.rollNode = [AVAudioPlayerNode new];
-    for (AVAudioPlayerNode *node in @[self.themeNode, self.rollNode]) {
-        [engine attachNode:node];
-        [engine connect:node to:engine.mainMixerNode format:self.format];
-    }
+    [engine attachNode:self.themeNode];
+    [engine connect:self.themeNode to:engine.mainMixerNode format:self.format];
     self.themeNode.volume = 0.3;
-    self.rollNode.volume = 0.4;
     engine.mainMixerNode.outputVolume = self.muted ? 0 : 1;
     self.voices = voices;
     self.engine = engine;
@@ -736,40 +715,72 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
 }
 
 - (void)engineConfigurationChanged:(NSNotification *)note {
-    if (!self.engine) return;
+    if (!self.engine || self.inBackground) return;
+    // A route/config change drops everything the nodes had queued. Clear the
+    // sound-effect voices so stale buffers can't replay, then restart the theme.
+    [self silenceEffects];
     NSError *error = nil;
     if (!self.engine.isRunning) [self.engine startAndReturnError:&error];
     if (self.engine.isRunning && self.themeWanted) [self startThemeTurbo:self.themeTurbo];
 }
 
-- (void)resume { [self engineConfigurationChanged:nil]; }
+- (void)resume {
+    if (!self.engine) return;
+    self.inBackground = NO;
+    [self engineConfigurationChanged:nil];
+}
+
+/// Stops every one-shot voice (stop also discards anything scheduled on it)
+/// and the engine-rev sample.
+- (void)silenceEffects {
+    for (AVAudioPlayerNode *node in self.voices) [node stop];
+    [self.revPlayer stop];
+}
 
 - (void)shutdown {
     self.preparing = NO; self.ready = NO; self.themeWanted = NO;
     [[NSNotificationCenter defaultCenter] removeObserver:self];
-    [self.themeNode stop]; [self.rollNode stop];
-    for (AVAudioPlayerNode *node in self.voices) [node stop];
+    [self.themeNode stop];
+    [self silenceEffects];
+    self.revPlayer = nil;
     [self.engine stop];
-    self.engine = nil; self.voices = nil; self.themeNode = nil; self.rollNode = nil;
+    self.engine = nil; self.voices = nil; self.themeNode = nil;
 }
 
 - (void)setMuted:(BOOL)muted { _muted = muted; self.engine.mainMixerNode.outputVolume = muted ? 0 : 1; }
 
 - (void)br_soundSettingChanged:(NSNotification *)note { BOOL enabled = BRSlotSoundEnabled(); self.muted = !enabled; if (!enabled) { [self stopTheme]; [self stopRev]; } }
-// Pause the loops when the app backgrounds; resume the theme on return.
+// Going to the background: silence EVERYTHING and stop the engine, so nothing
+// queued can replay when the session is re-activated. Theme restarts on return.
 - (void)br_appDidEnterBackground:(NSNotification *)note {
-    self.themePausedByBackground = self.themeWanted;
-    [self.themeNode pause];
-    [self.rollNode pause];
+    self.inBackground = YES;
+    [self.themeNode stop];
+    [self silenceEffects];
+    [self.engine pause];
 }
 - (void)br_appDidBecomeActive:(NSNotification *)note {
-    if (self.themePausedByBackground && self.themeWanted && !self.muted) [self.themeNode play];
-    self.themePausedByBackground = NO;
+    if (!self.inBackground) return;
+    self.inBackground = NO;
+    if (!self.engine) return;
+    [[AVAudioSession sharedInstance] setActive:YES error:nil];
+    NSError *error = nil;
+    if (!self.engine.isRunning) [self.engine startAndReturnError:&error];
+    if (self.engine.isRunning && self.themeWanted && !self.muted) [self startThemeTurbo:self.themeTurbo];
+}
+// Calls, Siri, alarms: same treatment as backgrounding.
+- (void)br_audioInterrupted:(NSNotification *)note {
+    NSUInteger type = [note.userInfo[AVAudioSessionInterruptionTypeKey] unsignedIntegerValue];
+    if (type == AVAudioSessionInterruptionTypeBegan) {
+        [self.themeNode stop];
+        [self silenceEffects];
+    } else if (!self.inBackground) {
+        [self engineConfigurationChanged:nil];
+    }
 }
 - (void)playName:(NSString *)name volume:(float)volume {
     if (!BRSlotSoundEnabled()) return;
     AVAudioPCMBuffer *buffer = self.buffers[name];
-    if (!self.ready || !buffer || !self.engine.isRunning || !self.voices.count) return;
+    if (!self.ready || self.inBackground || !buffer || !self.engine.isRunning || !self.voices.count) return;
     AVAudioPlayerNode *node = self.voices[(NSUInteger)(self.voiceCursor++ % (NSInteger)self.voices.count)];
     node.volume = volume;
     [node scheduleBuffer:buffer atTime:nil options:AVAudioPlayerNodeBufferInterrupts completionHandler:nil];
@@ -782,7 +793,7 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
     if (!BRSlotSoundEnabled()) return;
     self.themeWanted = YES; self.themeTurbo = turbo;
     AVAudioPCMBuffer *buffer = self.buffers[turbo ? @"turboTheme" : @"theme"];
-    if (!self.ready || !buffer || !self.engine.isRunning) return;
+    if (!self.ready || self.inBackground || !buffer || !self.engine.isRunning) return;
     [self.themeNode stop];
     self.themeNode.volume = self.ducked ? 0.1 : 0.3;
     [self.themeNode scheduleBuffer:buffer atTime:nil options:AVAudioPlayerNodeBufferLoops completionHandler:nil];
@@ -802,23 +813,39 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
 - (void)playReelStop:(NSInteger)reelIndex { [self playName:[NSString stringWithFormat:@"stop%ld", (long)MAX(0, MIN(4, reelIndex))] volume:0.7]; }
 - (void)playNitroNoteAtIndex:(NSInteger)index { [self playName:[NSString stringWithFormat:@"nitro%ld", (long)MAX(0, MIN(4, index))] volume:1.0]; }
 
+/// Engine rev. There is no synthesized fallback (it buzzed): if
+/// Resources/sounds/engine-rev.mp3 isn't in the bundle this is silent.
+/// Level 1-3 raises volume and pitch a little.
+- (AVAudioPlayer *)loadRevPlayer {
+    NSBundle *bundle = [NSBundle mainBundle];
+    NSURL *url = [bundle URLForResource:@"engine-rev" withExtension:@"mp3" subdirectory:@"sounds"]
+              ?: [bundle URLForResource:@"engine-rev" withExtension:@"mp3"];
+    if (!url) return nil;
+    AVAudioPlayer *p = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil];
+    p.enableRate = YES;
+    p.numberOfLoops = 0;   // one rev per call; stopRev cuts it short
+    [p prepareToPlay];
+    return p;
+}
+
 - (void)startRevLevel:(NSInteger)level {
-    if (!BRSlotSoundEnabled()) return;
+    if (!BRSlotSoundEnabled() || self.muted || self.inBackground) return;
     level = MAX(1, MIN(3, level));
-    AVAudioPCMBuffer *buffer = self.buffers[[NSString stringWithFormat:@"rev%ld", (long)level]];
-    if (!self.ready || !buffer || !self.engine.isRunning) return;
+    if (!self.revPlayer) self.revPlayer = [self loadRevPlayer];
+    if (!self.revPlayer) return;
     self.rollLevel = level;
-    [self duckTheme:YES];
-    [self.rollNode stop];
-    self.rollNode.volume = 0.3 + 0.12 * level;
-    [self.rollNode scheduleBuffer:buffer atTime:nil options:AVAudioPlayerNodeBufferLoops completionHandler:nil];
-    [self.rollNode play];
+    [self.revPlayer stop];
+    self.revPlayer.currentTime = 0;
+    self.revPlayer.volume = 0.5f + 0.15f * (float)level;
+    self.revPlayer.rate = 0.9f + 0.1f * (float)level;
+    [self.revPlayer play];
 }
 
 - (void)stopRev {
     self.rollLevel = 0;
-    [self.rollNode stop];
-    [self duckTheme:NO];
+    if (self.revPlayer.isPlaying) [self.revPlayer setVolume:0 fadeDuration:0.15];
+    AVAudioPlayer *p = self.revPlayer;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ if (p.volume == 0) [p stop]; });
 }
 
 - (void)playNitroWhooshAtIndex:(NSInteger)index { [self playName:[NSString stringWithFormat:@"whoosh%d", (int)MAX(0, MIN(4, index))] volume:0.85]; }
