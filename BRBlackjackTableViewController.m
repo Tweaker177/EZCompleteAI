@@ -545,7 +545,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     // and throw the whole game away into chat. The back button is the
     // way out; viewWillDisappear unpins, so the lobby underneath
     // keeps its normal swipe-to-close.
-    self.navigationController.isModalInPresentation = YES;
+    self.navigationController.modalInPresentation = YES;
     if (!self.chatBar) {
         // Room id matches the server's dealer chat ("bj:<table id>").
         self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:[@"bj:" stringByAppendingString:self.tableID]];
@@ -559,7 +559,7 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
-    self.navigationController.isModalInPresentation = NO;
+    self.navigationController.modalInPresentation = NO;
     // The expanded chat (or any alert) is presented over this screen; the
     // table must keep updating behind it, so only wind down when really leaving.
     if (self.presentedViewController != nil && !self.isMovingFromParentViewController) return;
