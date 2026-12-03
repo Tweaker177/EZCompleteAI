@@ -1021,6 +1021,17 @@ typedef NS_ENUM(NSInteger, EZVideoPickerPurpose) {
             [d setObject:promptMap forKey:@"EZGalleryImagePrompts"];
         }
         dispatch_async(dispatch_get_main_queue(), ^{
+            if (path.length && self.taskID.length) {
+                // Remember this task as downloaded on this device, so
+                // resumeOpenTask never fetches the same video twice.
+                NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+                NSMutableArray *downloaded = [[defaults arrayForKey:@"EZSeahorseDownloadedTasks"] mutableCopy]
+                    ?: [NSMutableArray array];
+                if (![downloaded containsObject:self.taskID]) {
+                    [downloaded addObject:self.taskID];
+                    [defaults setObject:downloaded forKey:@"EZSeahorseDownloadedTasks"];
+                }
+            }
             self.statusLabel.text = path.length
                 ? EZVideoLocalized(@"EZSeahorseVideo.SavedToGallery")
                 : EZVideoLocalized(@"EZSeahorseVideo.SaveFailed");
@@ -1035,13 +1046,39 @@ typedef NS_ENUM(NSInteger, EZVideoPickerPurpose) {
 - (void)resumeOpenTask {
     [self postSeahorse:@{ @"action": @"video_list" } completion:^(NSDictionary *json, NSError *error) {
         NSArray *tasks = [json[@"tasks"] isKindOfClass:NSArray.class] ? json[@"tasks"] : nil;
+        NSArray *downloaded = [[NSUserDefaults standardUserDefaults] arrayForKey:@"EZSeahorseDownloadedTasks"] ?: @[];
         for (NSDictionary *task in tasks) {
             if (![task isKindOfClass:NSDictionary.class]) continue;
             NSString *status = EZVideoString(task[@"status"]);
+            NSString *taskID = EZVideoString(task[@"task_id"]);
+            if (!taskID.length) continue;
+            if ([status isEqualToString:@"succeeded"]) {
+                // A render that finished while the composer was closed
+                // (or the app was killed): the coins were spent and the
+                // video exists server-side, but the only download path
+                // used to be pollTick seeing the success live, so the
+                // MP4 never reached the gallery. Recover it — fetch a
+                // fresh status for the URL, then save. The downloaded
+                // set (written by downloadAndSaveVideo) keeps later
+                // opens from fetching the same video again; a failed
+                // recovery stays unmarked and retries on the next open.
+                if ([downloaded containsObject:taskID]) continue;
+                self.taskID = taskID;
+                [self postSeahorse:@{ @"action": @"video_status", @"task_id": taskID }
+                        completion:^(NSDictionary *statusJSON, NSError *statusError) {
+                    NSString *s = [statusJSON[@"status"] isKindOfClass:NSString.class] ? statusJSON[@"status"] : @"";
+                    NSString *url = [statusJSON[@"video_url"] isKindOfClass:NSString.class] ? statusJSON[@"video_url"] : nil;
+                    if ([s isEqualToString:@"succeeded"] && url.length) {
+                        [self downloadAndSaveVideo:url];
+                    } else {
+                        self.taskID = nil;
+                    }
+                }];
+                return;
+            }
             if (![status isEqualToString:@"planned"] && ![status isEqualToString:@"rendering"]) continue;
-            self.taskID = EZVideoString(task[@"task_id"]);
+            self.taskID = taskID;
             self.taskIsEditMode = [EZVideoString(task[@"mode"]) isEqualToString:@"edit"];
-            if (!self.taskID.length) continue;
             self.statusLabel.text = EZVideoLocalized(@"EZSeahorseVideo.Working");
             [self startPolling];
             return;
