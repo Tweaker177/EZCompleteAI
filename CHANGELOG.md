@@ -148,10 +148,6 @@ setup.
 
 ### Images and onboarding
 
-- Manage Seahorse ID and partner enrollments from Settings, including checking
-  their status, replacing an ID, and removing an enrollment.
-- When an image edit is rejected by the safety filter, the chat and gallery
-  editors can offer to retry with Seahorse.
 - Shortened and reorganized the first-run tutorial, added Music, Sounds, and
   Files cards, and updated all 17 supported languages.
 
