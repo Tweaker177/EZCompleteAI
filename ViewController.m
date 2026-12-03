@@ -4969,26 +4969,21 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         cleanContext = newestFirst.reverseObjectEnumerator.allObjects;
     }
 
-    // Decisions history budget: when the previous response's context
-    // hints stored EZHistoryBudget, keep the newest that many messages
-    // for this send. Image-bearing messages are always kept and do not
-    // count toward the budget — a picture the user sent is never the
-    // thing trimmed away. No stored budget = keep everything (today's
-    // behavior, and the fallback if the router is off).
-    if ([defaults objectForKey:@"EZHistoryBudget"] != nil) {
-        NSInteger historyBudget = [defaults integerForKey:@"EZHistoryBudget"];
-        if (historyBudget > 0 && (NSInteger)cleanContext.count > historyBudget) {
-            NSMutableArray *keptNewestFirst = [NSMutableArray array];
-            NSInteger counted = 0;
-            for (NSDictionary *message in cleanContext.reverseObjectEnumerator) {
-                BOOL imageBearing = [message[@"content"] isKindOfClass:[NSArray class]];
-                if (!imageBearing && counted >= historyBudget) continue;
-                [keptNewestFirst addObject:message];
-                if (!imageBearing) counted++;
-            }
-            cleanContext = keptNewestFirst.reverseObjectEnumerator.allObjects;
-        }
-    }
+    // History is append-only (owner decision, 2026-12-02). A follow-up
+    // send carries the same context as the previous send plus the new
+    // turn — the stored EZHistoryBudget hint is no longer applied here.
+    // Re-windowing to the newest N messages broke a tool turn mid-flight
+    // (the turn's own results pushed the user's prompt out of the window
+    // and the model answered a request it could not see), and a sliding
+    // window defeats prompt caching: the providers cache by exact
+    // prefix, so changing an early message makes every later token a
+    // full-price cache miss on every send. The hints still arrive and
+    // are stored (the memory budget and triage look-back use them);
+    // they just no longer cut the message list. The legacy gpt-4/3.5
+    // character budget above stays: those models cannot fit a full
+    // thread at all. Post-answer compaction of tool results (below,
+    // after the reply lands) remains the one place old results shrink,
+    // once, after they have been used.
 
     // Token estimation: sum content character lengths across all messages,
     // then divide by 4 (standard ~4 chars/token heuristic).
