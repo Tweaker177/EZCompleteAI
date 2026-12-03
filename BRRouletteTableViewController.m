@@ -385,6 +385,12 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
+    // Pin the game sheet while a table is on top: a downward scroll
+    // inside the table used to grab the page sheet's pull-to-dismiss
+    // and throw the whole game away into chat. The back button is the
+    // way out; viewWillDisappear unpins, so the lobby underneath
+    // keeps its normal swipe-to-close.
+    self.navigationController.isModalInPresentation = YES;
     if (!self.chatBar) {
         // Room id for roulette tables is "rl:<table id>".
         self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:[@"rl:" stringByAppendingString:self.tableID]];
@@ -399,6 +405,7 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    self.navigationController.isModalInPresentation = NO;
     // The expanded chat (or an alert) is presented over this screen; the
     // table must keep updating behind it, so only wind down when really leaving.
     if (self.presentedViewController != nil && !self.isMovingFromParentViewController) return;
