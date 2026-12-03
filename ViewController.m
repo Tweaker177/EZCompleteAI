@@ -617,6 +617,7 @@
 #import "EZTheme.h"
 #import "EZFirstRunTutorialViewController.h"
 #import "EZPhotoGalleryViewController.h"
+#import "EZSeahorseVideoViewController.h"
 #import "TextToSpeechViewController.h"
 #import "EZMusicViewController.h"
 #import "EZFileExplorerViewController.h"
@@ -1157,6 +1158,20 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)resolveGitHubApprovalConfirmed:(BOOL)confirmed;
 - (NSString *)ez_chatMusicSummaryForEvent:(NSDictionary *)event;
 - (void)callGptImage1:(NSString *)prompt model:(NSString *)imageModel;
+#if !APPSTORE
+- (void)callSeahorseImage:(NSString *)prompt referencePaths:(NSArray<NSString *> *)referencePaths;
+- (void)ezSeahorseFetchEligibilityWithPrompt:(NSString *)prompt referencePaths:(NSArray<NSString *> *)referencePaths allowIDCheck:(BOOL)allowIDCheck;
+- (void)ezSeahorsePromptForIDWithPrompt:(NSString *)prompt referencePaths:(NSArray<NSString *> *)referencePaths ageAlreadyVerified:(BOOL)ageAlreadyVerified;
+- (void)ezSeahorseProcessIDImage:(UIImage *)image prompt:(NSString *)prompt referencePaths:(NSArray<NSString *> *)referencePaths ageAlreadyVerified:(BOOL)ageAlreadyVerified;
+- (void)ezSeahorsePrepareReferencesWithPrompt:(NSString *)prompt referencePaths:(NSArray<NSString *> *)referencePaths;
+- (void)ezSeahorseVerifyReferenceAtIndex:(NSUInteger)index prompt:(NSString *)prompt referencePaths:(NSArray<NSString *> *)referencePaths assetURLs:(NSMutableArray<NSString *> *)assetURLs;
+- (void)ezSeahorseReferenceRefusedWithPrompt:(NSString *)prompt message:(NSString *)message assetURLs:(NSArray<NSString *> *)assetURLs;
+- (BOOL)ezImageErrorIsSafetyRejection:(NSString *)fullMsg;
+- (void)presentSeahorseRerouteForPrompt:(NSString *)prompt referencePaths:(NSArray<NSString *> *)referencePaths errorText:(NSString *)fullMsg;
+- (void)ezSeahorseUploadReferenceAtPath:(NSString *)path completion:(void (^)(NSString * _Nullable assetURL))completion;
+- (void)ezSeahorseGenerateWithPrompt:(NSString *)prompt referenceAssetURLs:(NSArray<NSString *> *)referenceAssetURLs;
+- (void)ezSeahorseFailWithMessage:(NSString *)message prompt:(NSString *)prompt;
+#endif
 - (void)callImageEdit:(NSString *)prompt imagePath:(NSString *)imagePath
                model:(NSString *)imageModel preserveChatModel:(BOOL)preserveChatModel;
 - (void)callImageEdit:(NSString *)prompt imagePath:(NSString *)imagePath;
@@ -1181,6 +1196,209 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)setupKeyboardObservers;
 - (void)closeDrawer;
 @end
+
+#if !APPSTORE
+// ── Seahorse ID-check helpers ────────────────────────────────────────────
+// The ID photo picker has its own one-shot delegate so it never
+// interferes with the chat attachment pickers; it retains itself (via
+// EZSeahorseActiveIDPicker) until the picker dismisses.
+
+#import <CommonCrypto/CommonDigest.h>
+
+@interface EZSeahorseIDPicker : NSObject <UIImagePickerControllerDelegate, UINavigationControllerDelegate>
+@property (nonatomic, copy) void (^completion)(UIImage * _Nullable image);
++ (void)pickFromViewController:(UIViewController *)presenter
+                    completion:(void (^)(UIImage * _Nullable image))completion;
+@end
+
+static EZSeahorseIDPicker *EZSeahorseActiveIDPicker = nil;
+
+@implementation EZSeahorseIDPicker
+
++ (void)pickFromViewController:(UIViewController *)presenter
+                    completion:(void (^)(UIImage * _Nullable))completion {
+    if (![UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypePhotoLibrary]) {
+        if (completion) completion(nil);
+        return;
+    }
+    EZSeahorseIDPicker *picker = [[EZSeahorseIDPicker alloc] init];
+    picker.completion = completion;
+    EZSeahorseActiveIDPicker = picker;
+    UIImagePickerController *ipc = [[UIImagePickerController alloc] init];
+    ipc.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
+    ipc.delegate = picker;
+    ipc.allowsEditing = NO;
+    [presenter presentViewController:ipc animated:YES completion:nil];
+}
+
+- (void)imagePickerController:(UIImagePickerController *)picker
+        didFinishPickingMediaWithInfo:(NSDictionary<UIImagePickerControllerInfoKey, id> *)info {
+    UIImage *image = info[UIImagePickerControllerOriginalImage];
+    void (^completion)(UIImage *) = self.completion;
+    [picker dismissViewControllerAnimated:YES completion:^{
+        EZSeahorseActiveIDPicker = nil;
+        if (completion) completion(image);
+    }];
+}
+
+- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
+    void (^completion)(UIImage *) = self.completion;
+    [picker dismissViewControllerAnimated:YES completion:^{
+        EZSeahorseActiveIDPicker = nil;
+        if (completion) completion(nil);
+    }];
+}
+
+@end
+
+// Face-crops an image ON DEVICE (Vision framework, no external model):
+// finds the largest face and returns a head-and-shoulders JPEG crop, or
+// nil when no usable face is present. This crop is the only thing that
+// ever leaves the device for the likeness check — the original (possibly
+// NSFW) reference is uploaded only to Nureta, and only after a pass.
+static NSData * _Nullable EZSeahorseFaceCropJPEGData(UIImage *image) {
+    if (!image) return nil;
+    if (image.size.width < 1 || image.size.height < 1) return nil;
+    // Bake orientation into the pixels so crop math is in plain image space.
+    // Cap the working size first: baking a full-resolution camera photo
+    // (a 48MP shot is ~195 MB as a bitmap) before anything is downscaled
+    // can get the app memory-killed mid-upload on smaller devices, which
+    // reads to the user as a crash. The ID payload itself is capped at
+    // 1600px, and face detection plus the likeness crop lose nothing at
+    // that size.
+    CGSize workSize = image.size;
+    CGFloat maxDim = MAX(workSize.width, workSize.height);
+    if (maxDim > 1600) {
+        CGFloat scale = 1600.0 / maxDim;
+        workSize = CGSizeMake(workSize.width * scale, workSize.height * scale);
+    }
+    UIGraphicsImageRendererFormat *format = [[UIGraphicsImageRendererFormat alloc] init];
+    format.scale = 1.0;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:workSize format:format];
+    UIImage *flat = [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull ctx) {
+        [image drawInRect:CGRectMake(0, 0, workSize.width, workSize.height)];
+    }];
+    CGImageRef cg = flat.CGImage;
+    if (!cg) return nil;
+
+    CGFloat W = (CGFloat)CGImageGetWidth(cg);
+    CGFloat H = (CGFloat)CGImageGetHeight(cg);
+
+    // Face detection, largest face wins. The first pass scans the whole
+    // photo; the printed face on an ID is small in the frame and one
+    // full-frame pass can miss it on a clear photo, so a miss retries on
+    // tighter center crops, where the face is larger relative to the
+    // image, before giving up. Hits are mapped back into full-image
+    // normalized coordinates (origin at bottom-left).
+    CGRect bb = CGRectNull;
+    VNDetectFaceRectanglesRequest *request = [[VNDetectFaceRectanglesRequest alloc] init];
+    VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:cg options:@{}];
+    NSError *detectError = nil;
+    if ([handler performRequests:@[request] error:&detectError]) {
+        CGFloat bestArea = 0;
+        for (VNFaceObservation *obs in request.results) {
+            CGFloat area = obs.boundingBox.size.width * obs.boundingBox.size.height;
+            if (area > bestArea) { bestArea = area; bb = obs.boundingBox; }
+        }
+    }
+    if (CGRectIsNull(bb)) {
+        CGFloat zooms[2] = {0.7, 0.45};
+        for (int zi = 0; zi < 2 && CGRectIsNull(bb); zi++) {
+            CGFloat zw = W * zooms[zi];
+            CGFloat zh = H * zooms[zi];
+            CGFloat ox = (W - zw) / 2.0;
+            CGFloat oy = (H - zh) / 2.0;
+            UIGraphicsImageRendererFormat *zformat = [[UIGraphicsImageRendererFormat alloc] init];
+            zformat.scale = 1.0;
+            UIGraphicsImageRenderer *zrenderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(zw, zh) format:zformat];
+            UIImage *zoomed = [zrenderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull ctx) {
+                [flat drawInRect:CGRectMake(-ox, -oy, W, H)];
+            }];
+            CGImageRef zcg = zoomed.CGImage;
+            if (!zcg) continue;
+            VNDetectFaceRectanglesRequest *zrequest = [[VNDetectFaceRectanglesRequest alloc] init];
+            VNImageRequestHandler *zhandler = [[VNImageRequestHandler alloc] initWithCGImage:zcg options:@{}];
+            NSError *zerror = nil;
+            if (![zhandler performRequests:@[zrequest] error:&zerror]) continue;
+            VNFaceObservation *zbest = nil;
+            CGFloat zbestArea = 0;
+            for (VNFaceObservation *obs in zrequest.results) {
+                CGFloat area = obs.boundingBox.size.width * obs.boundingBox.size.height;
+                if (area > zbestArea) { zbestArea = area; zbest = obs; }
+            }
+            if (!zbest) continue;
+            CGRect zb = zbest.boundingBox;
+            CGFloat fxz = ox + zb.origin.x * zw;
+            CGFloat fyzTop = oy + (1.0 - zb.origin.y - zb.size.height) * zh;
+            CGFloat fwz = zb.size.width * zw;
+            CGFloat fhz = zb.size.height * zh;
+            bb = CGRectMake(fxz / W, 1.0 - (fyzTop + fhz) / H, fwz / W, fhz / H);
+        }
+    }
+    if (CGRectIsNull(bb)) return nil;
+    CGFloat fx = bb.origin.x * W;
+    CGFloat fw = bb.size.width * W;
+    CGFloat fh = bb.size.height * H;
+    CGFloat fyTop = (1.0 - bb.origin.y - bb.size.height) * H; // top-left origin
+    CGRect crop = CGRectMake(fx - fw * 0.45, fyTop - fh * 0.75, fw * 1.9, fh * 2.3);
+    crop = CGRectIntersection(crop, CGRectMake(0, 0, W, H));
+    if (CGRectIsNull(crop) || crop.size.width < 40 || crop.size.height < 40) return nil;
+
+    CGImageRef croppedRef = CGImageCreateWithImageInRect(cg, crop);
+    if (!croppedRef) return nil;
+    UIImage *cropImage = [UIImage imageWithCGImage:croppedRef];
+    CGImageRelease(croppedRef);
+    return UIImageJPEGRepresentation(cropImage, 0.7);
+}
+
+// SHA-256 hex of a data blob — for the generated-output provenance
+// check: ez-seahorse records the hash of every image it generates,
+// and a reference whose hash is on that registry passes
+// verify_reference without a likeness call.
+static NSString * _Nullable EZSeahorseSHA256Hex(NSData *data) {
+    if (!data.length) return nil;
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
+    NSMutableString *hex = [NSMutableString stringWithCapacity:CC_SHA256_DIGEST_LENGTH * 2];
+    for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) {
+        [hex appendFormat:@"%02x", digest[i]];
+    }
+    return [hex copy];
+}
+
+// Hashes this device remembers for images ez-seahorse generated and
+// this app saved: local file path -> sha256 hex, taken from the
+// generate response. This is the reliable provenance channel — it
+// does not depend on the picked file's bytes surviving a round trip
+// through the photo library.
+static NSString * const EZSeahorseGeneratedHashesKey = @"EZSeahorseGeneratedHashes";
+
+static NSString * _Nullable EZSeahorseRecordedHashForPath(NSString *path) {
+    NSDictionary *map = [[NSUserDefaults standardUserDefaults]
+                         dictionaryForKey:EZSeahorseGeneratedHashesKey];
+    id hash = path ? map[path] : nil;
+    return [hash isKindOfClass:NSString.class] ? hash : nil;
+}
+
+static void EZSeahorseRecordHashForPath(NSString *path, NSString *hash) {
+    if (!path.length || !hash.length) return;
+    NSMutableDictionary *map = [[[NSUserDefaults standardUserDefaults]
+        dictionaryForKey:EZSeahorseGeneratedHashesKey] mutableCopy] ?: [NSMutableDictionary dictionary];
+    map[path] = hash;
+    [[NSUserDefaults standardUserDefaults] setObject:map forKey:EZSeahorseGeneratedHashesKey];
+}
+
+// The provenance hash for a reference file: the recorded hash when
+// this app saved the file itself; otherwise the SHA-256 of the
+// file's current bytes. The byte hash is an exact match — a
+// re-encoded, cropped, or screenshotted copy misses the registry
+// and falls back to the likeness check, exactly as before.
+static NSString * _Nullable EZSeahorseReferenceHashForPath(NSString *path) {
+    NSString *recorded = EZSeahorseRecordedHashForPath(path);
+    if (recorded) return recorded;
+    return EZSeahorseSHA256Hex([NSData dataWithContentsOfFile:path]);
+}
+#endif
 
 @interface ViewController (EZChatTTSPlayback) <AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate>
 @end
@@ -1212,6 +1430,11 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     [[NSNotificationCenter defaultCenter] addObserver:self
         selector:@selector(handleOpenChatThread:)
         name:@"EZOpenChatThread" object:nil];
+#if !APPSTORE
+    [[NSNotificationCenter defaultCenter] addObserver:self
+        selector:@selector(handleSeahorseRerouteRequest:)
+        name:@"EZSeahorseRerouteRequested" object:nil];
+#endif
     [[NSNotificationCenter defaultCenter] addObserver:self
         selector:@selector(handleSubscriptionUpdated)
         name:@"EZSubscriptionUpdated" object:nil];
@@ -1424,6 +1647,9 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
            @"gpt-image-2.5-flare",    // newest, fastest — low/medium/high/xhigh/max
            @"gpt-image-2",          // low/medium/high only
            @"gpt-image-1-mini",     // faster/cheaper image generation
+#if !APPSTORE
+           @"seahorse-image",       // NSFW generation via Nureta Seahorse (18+, 50 coins, recent purchase required)
+#endif
         // ── Video ─────────────────────────────────────────────────────────
         // SORA — commented out, not deleted. User removed Sora from Settings;
         // OpenAI's Sora API is also scheduled for shutdown 2026-09-24
@@ -1839,6 +2065,26 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 /// extension, using dashes for the time component, e.g. "2026-04-05T14-29-20".
 /// EZChatThread.threadID uses colons internally ("2026-04-05T14:29:20"), so we
 /// normalise before calling EZThreadLoad.
+#if !APPSTORE
+/// Handles the "EZSeahorseRerouteRequested" notification posted by the
+/// gallery editor (EZPhotoDetailViewController) when a safety-refused
+/// edit is rerouted. userInfo carries the edit prompt and the edit's
+/// source files as Seahorse references. The gallery has already
+/// dismissed itself by the time this runs, so the Seahorse flow's
+/// alerts can present here.
+- (void)handleSeahorseRerouteRequest:(NSNotification *)notification {
+    id promptObj = notification.userInfo[@"prompt"];
+    NSString *prompt = [promptObj isKindOfClass:NSString.class] ? promptObj : @"";
+    id refsObj = notification.userInfo[@"referencePaths"];
+    NSArray<NSString *> *referencePaths = [refsObj isKindOfClass:NSArray.class] ? refsObj : @[];
+    EZLogf(EZLogLevelInfo, @"SEAHORSE", @"gallery reroute received: refs=%lu",
+           (unsigned long)referencePaths.count);
+    self.selectedModel = @"seahorse-image";
+    [self.modelButton setTitle:@"Model: seahorse-image" forState:UIControlStateNormal];
+    [[NSUserDefaults standardUserDefaults] setObject:@"seahorse-image" forKey:@"selectedModel"];
+    [self callSeahorseImage:prompt referencePaths:referencePaths];
+}
+#endif
 
 - (void)handleOpenChatThread:(NSNotification *)notification {
     NSString *rawID = notification.userInfo[@"threadID"];
@@ -3149,8 +3395,14 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     // selected model and let the send-time intent router choose chat, edit,
     // or generation from the actual prompt. Only Photo Detail's explicit
     // Edit with AI action enters edit mode immediately.
+    // Seahorse is exempt from the vision reroute: it is not a chat
+    // model, and attached photos are its generation references, taken
+    // from pendingImagePaths by the Seahorse branch at send time.
     if (![self modelSupportsVision:self.selectedModel] &&
         ![self isGptImage1Family:self.selectedModel]
+#if !APPSTORE
+        && ![self.selectedModel isEqualToString:@"seahorse-image"]
+#endif
         ) {
         NSString *prev     = self.selectedModel;
         self.selectedModel = @"gpt-4o";
@@ -4219,6 +4471,18 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         return;
     }
 
+#if !APPSTORE
+    // ── Seahorse generation ────────────────────────────────────────────────
+    // Photos attached to this message are treated as reference images and
+    // go through the selfie check inside the Seahorse flow.
+    if (!ezAutoEnabled && [self.selectedModel isEqualToString:@"seahorse-image"]) {
+        NSArray<NSString *> *referencePaths = [self.pendingImagePaths copy];
+        [self.pendingImagePaths removeAllObjects];
+        [self callSeahorseImage:text referencePaths:referencePaths];
+        return;
+    }
+#endif
+
     // ── Image model intent check ──────────────────────────────────────────────
     BOOL isImageModel = !ezAutoEnabled && [self isGptImage1Family:self.selectedModel];
     // Chat models now choose analysis/generation/editing with an actual tool
@@ -4875,6 +5139,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // stale image pick must not suppress the reaction share-back either.
     BOOL reactionModelIsImage = ![[NSUserDefaults standardUserDefaults] boolForKey:@"EZAutoModelEnabled"] &&
         ([self isGptImage1Family:self.selectedModel]
+#if !APPSTORE
+         || [self.selectedModel isEqualToString:@"seahorse-image"]
+#endif
          );
     if (!reactionModelIsImage) {
         NSMutableArray<NSDictionary *> *pending = [NSMutableArray array];
@@ -5584,6 +5851,48 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 }
 
 // Explicit model argument lets a chat tool render without changing the picker.
+#if !APPSTORE
+// YES when an ez-image error message is a safety/content rejection
+// (already refunded server-side) rather than a real failure — those
+// get the one-tap Seahorse reroute instead of a dead-end error. The
+// underscore variant covers the API's raw error code
+// (content_policy_violation) leaking through unformatted.
+- (BOOL)ezImageErrorIsSafetyRejection:(NSString *)fullMsg {
+    NSString *lowerMsg = [fullMsg lowercaseString];
+    return [lowerMsg containsString:@"safety"] ||
+           [lowerMsg containsString:@"content policy"] ||
+           [lowerMsg containsString:@"content_policy"] ||
+           [lowerMsg containsString:@"moderation"];
+}
+
+// Presents the "Request Refused" alert whose button switches the
+// model to seahorse-image and retries the same prompt through the
+// NSFW path with the given reference files. Callers append their
+// own error grid first; this owns the banner/button/alert state.
+- (void)presentSeahorseRerouteForPrompt:(NSString *)prompt
+                       referencePaths:(NSArray<NSString *> *)referencePaths
+                            errorText:(NSString *)fullMsg {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self hideStatusBanner];
+        self.sendButton.enabled = YES;
+        UIAlertController *alert =
+            [UIAlertController alertControllerWithTitle:@"Request Refused"
+                                                message:fullMsg
+                                         preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZImageNSFW.RerouteButton", nil)
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(UIAlertAction *action) {
+            self.selectedModel = @"seahorse-image";
+            [self.modelButton setTitle:@"Model: seahorse-image" forState:UIControlStateNormal];
+            [[NSUserDefaults standardUserDefaults] setObject:@"seahorse-image" forKey:@"selectedModel"];
+            [self callSeahorseImage:prompt referencePaths:referencePaths];
+        }]];
+        [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZImageNSFW.Cancel", nil)
+                                                  style:UIAlertActionStyleCancel handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+    });
+}
+#endif
 
 - (void)callGptImage1:(NSString *)prompt model:(NSString *)imageModel {
     self.sendButton.enabled = NO;
@@ -5678,6 +5987,27 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             // generation failures until this fix.
             NSString *reason = json[@"reason"];
             NSString *fullMsg = reason.length ? [NSString stringWithFormat:@"%@ %@", errMsg, reason] : errMsg;
+#if !APPSTORE
+            // Safety rejections (already refunded by ez-image) get a
+            // one-tap reroute into the NSFW Seahorse path with the same
+            // prompt. Any other error keeps the normal handling below.
+            if ([self ezImageErrorIsSafetyRejection:fullMsg]) {
+                NSString *reroutePrompt = savedPrompt;
+                // Photos attached to the refused message are the
+                // references for the Seahorse retry — carry them over
+                // instead of dropping them, and clear the pending list
+                // so they don't leak into the next send.
+                NSArray<NSString *> *referencePaths = [self.pendingImagePaths copy];
+                [self.pendingImagePaths removeAllObjects];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [self appendImageGridToChat:@[] prompt:reroutePrompt isError:YES errorText:fullMsg];
+                });
+                [self presentSeahorseRerouteForPrompt:reroutePrompt
+                                     referencePaths:referencePaths
+                                          errorText:fullMsg];
+                return;
+            }
+#endif
             [self handleAPIError:fullMsg];
             dispatch_async(dispatch_get_main_queue(), ^{
                 [self hideStatusBanner];
@@ -5772,6 +6102,558 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         });
     }];
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+#if !APPSTORE
+// MARK: - Seahorse image generation
+// ─────────────────────────────────────────────────────────────────────────────
+// Selecting the "seahorse-image" model routes sends here instead of
+// ez-image. Gates mirror the server (ez-seahorse): a one-time ID
+// check, a purchase within the server's recent-purchase window, and
+// 50 coins flat per generation. The check is a consent checkpoint,
+// not document authentication. Enrollment material is kept
+// server-side (v1.3); the on-device enrollment files from the
+// v1/v2 builds are ignored.
+
+- (void)ezSeahorseFailWithMessage:(NSString *)message prompt:(NSString *)prompt {
+    EZLogf(EZLogLevelError, @"SEAHORSE", @"flow failed: %@", message);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self hideStatusBanner];
+        [self handleAPIError:message];
+        [self appendImageGridToChat:@[] prompt:prompt isError:YES errorText:message];
+        self.sendButton.enabled = YES;
+    });
+}
+
+- (void)callSeahorseImage:(NSString *)prompt referencePaths:(NSArray<NSString *> *)referencePaths {
+    self.sendButton.enabled = NO;
+    EZLogf(EZLogLevelInfo, @"SEAHORSE", @"generate requested: refs=%lu",
+           (unsigned long)referencePaths.count);
+    NSString *token = [EZAuthManager shared].accessToken;
+    if (!token) {
+        [self handleAPIError:@"Not signed in"];
+        self.sendButton.enabled = YES;
+        return;
+    }
+    [self appendToChat:@"[System: Generating NSFW image with Seahorse...]"];
+    [self showImageGenStatusBanner];
+    [self updateImageGenerationProgress:0.14];
+    [self ezSeahorseFetchEligibilityWithPrompt:prompt referencePaths:referencePaths allowIDCheck:YES];
+}
+
+- (void)ezSeahorseFetchEligibilityWithPrompt:(NSString *)prompt
+                            referencePaths:(NSArray<NSString *> *)referencePaths
+                          allowIDCheck:(BOOL)allowIDCheck {
+    NSString *token = [EZAuthManager shared].accessToken;
+    NSMutableDictionary *eligibilityBody = [@{ @"action": @"eligibility" } mutableCopy];
+    // The App Store storefront decides whether the reply may carry
+    // the web store link (US only, decided server-side).
+    NSString *storefront = [EZStoreKitManager storefrontCountryCode];
+    if (storefront.length) eligibilityBody[@"storefront"] = storefront;
+    [self postToEZFunction:@"ez-seahorse" token:token body:eligibilityBody
+                completion:^(NSDictionary *json, NSError *error) {
+        if (error || !json) {
+            [self ezSeahorseFailWithMessage:(error.localizedDescription ?: @"Could not reach the server")
+                                     prompt:prompt];
+            return;
+        }
+        // Guard every read from the parsed JSON: NSNull answers no
+        // selector (boolValue/integerValue/length/isEqualToString:) and
+        // messaging it crashes — the same class previously fixed in the
+        // music config path. A null/missing value fails closed here.
+        id errObj = json[@"error"];
+        NSString *err = [errObj isKindOfClass:NSString.class] ? errObj : nil;
+        if (err.length) {
+            [self ezSeahorseFailWithMessage:err prompt:prompt];
+            return;
+        }
+        BOOL idVerified = [json[@"id_verified"] isKindOfClass:NSNumber.class] &&
+                          [json[@"id_verified"] boolValue];
+        if (!idVerified) {
+            if (!allowIDCheck) {
+                [self ezSeahorseFailWithMessage:NSLocalizedString(@"EZImageNSFW.IDRequired", nil)
+                                         prompt:prompt];
+                return;
+            }
+            EZLogf(EZLogLevelInfo, @"SEAHORSE", @"eligibility: id_verified=0 - ID check required");
+            [self ezSeahorsePromptForIDWithPrompt:prompt referencePaths:referencePaths ageAlreadyVerified:NO];
+            return;
+        }
+        // Likeness half of the one-step enrollment: the server keeps
+        // the face crop from the ID photo with the account. A missing
+        // field means an older server — don't nag; false means run the
+        // same one-step ID prompt once (the age half is already done,
+        // so the ID is not read again; only the crop is saved).
+        BOOL likenessSaved = ![json[@"likeness_saved"] isKindOfClass:NSNumber.class] ||
+                             [json[@"likeness_saved"] boolValue];
+        if (!likenessSaved) {
+            if (!allowIDCheck) {
+                [self ezSeahorseFailWithMessage:NSLocalizedString(@"EZImageNSFW.IDRequired", nil)
+                                         prompt:prompt];
+                return;
+            }
+            EZLogf(EZLogLevelInfo, @"SEAHORSE", @"eligibility: id_verified=1 likeness_saved=0 - crop save required");
+            [self ezSeahorsePromptForIDWithPrompt:prompt referencePaths:referencePaths ageAlreadyVerified:YES];
+            return;
+        }
+        NSInteger windowDays = [json[@"window_days"] isKindOfClass:NSNumber.class]
+            ? [json[@"window_days"] integerValue] : 90;
+        BOOL recentPurchase = [json[@"recent_purchase"] isKindOfClass:NSNumber.class] &&
+                              [json[@"recent_purchase"] boolValue];
+        if (!recentPurchase) {
+            EZLogf(EZLogLevelInfo, @"SEAHORSE", @"eligibility: purchase gate failed (window=%ld days)", (long)windowDays);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self hideStatusBanner];
+                self.sendButton.enabled = YES;
+                NSString *msg = [NSString stringWithFormat:
+                    NSLocalizedString(@"EZImageNSFW.PaywallMessage", nil), (long)windowDays];
+                UIAlertController *alert =
+                    [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZImageNSFW.PaywallTitle", nil)
+                                                        message:msg
+                                                 preferredStyle:UIAlertControllerStyleAlert];
+                [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZImageNSFW.ViewPlans", nil)
+                                                          style:UIAlertActionStyleDefault
+                                                        handler:^(UIAlertAction *action) {
+                    [self presentCoinStoreForFeature:@"NSFW images"];
+                }]];
+                [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZImageNSFW.Cancel", nil)
+                                                          style:UIAlertActionStyleCancel handler:nil]];
+                [self presentViewController:alert animated:YES completion:nil];
+            });
+            return;
+        }
+        NSInteger balance = [json[@"balance"] isKindOfClass:NSNumber.class]
+            ? [json[@"balance"] integerValue] : 0;
+        if (balance < 50) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self hideStatusBanner];
+                self.sendButton.enabled = YES;
+                UIAlertController *alert =
+                    [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZImageNSFW.InsufficientTitle", nil)
+                                                        message:NSLocalizedString(@"EZImageNSFW.InsufficientMessage", nil)
+                                                 preferredStyle:UIAlertControllerStyleAlert];
+                [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZImageNSFW.ViewPlans", nil)
+                                                          style:UIAlertActionStyleDefault
+                                                        handler:^(UIAlertAction *action) {
+                    [self presentCoinStoreForFeature:@"NSFW images"];
+                }]];
+                NSString *webStoreURL = [json[@"web_store_url"] isKindOfClass:NSString.class] ? json[@"web_store_url"] : nil;
+                if (webStoreURL.length) {
+                    [alert addAction:[UIAlertAction actionWithTitle:@"Buy coins on our website"
+                                                              style:UIAlertActionStyleDefault
+                                                            handler:^(UIAlertAction *action) {
+                        NSURL *url = [NSURL URLWithString:webStoreURL];
+                        if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
+                    }]];
+                }
+                [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZImageNSFW.Cancel", nil)
+                                                          style:UIAlertActionStyleCancel handler:nil]];
+                [self presentViewController:alert animated:YES completion:nil];
+            });
+            return;
+        }
+        EZLogf(EZLogLevelInfo, @"SEAHORSE", @"eligibility ok: id_verified=1 likeness_saved=1 purchase=1 balance=%ld", (long)balance);
+        [self ezSeahorsePrepareReferencesWithPrompt:prompt referencePaths:referencePaths];
+    }];
+}
+
+- (void)ezSeahorsePromptForIDWithPrompt:(NSString *)prompt
+                       referencePaths:(NSArray<NSString *> *)referencePaths
+                   ageAlreadyVerified:(BOOL)ageAlreadyVerified {
+    // ONE enrollment step does both halves: the age check (skipped
+    // server-side when already verified — the ID is not read again)
+    // and saving the ID photo's face crop as the likeness reference.
+    // It is saved with the account, so this never has to happen again.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIAlertController *alert =
+            [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZImageNSFW.IDTitle", nil)
+                                                message:NSLocalizedString(@"EZImageNSFW.IDMessage", nil)
+                                         preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZImageNSFW.UploadID", nil)
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(UIAlertAction *action) {
+            [EZSeahorseIDPicker pickFromViewController:self
+                                            completion:^(UIImage *image) {
+                if (!image) {
+                    [self ezSeahorseFailWithMessage:NSLocalizedString(@"EZImageNSFW.IDRequired", nil)
+                                             prompt:prompt];
+                    return;
+                }
+                [self ezSeahorseProcessIDImage:image
+                                        prompt:prompt
+                              referencePaths:referencePaths
+                          ageAlreadyVerified:ageAlreadyVerified];
+            }];
+        }]];
+        [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZImageNSFW.Cancel", nil)
+                                                  style:UIAlertActionStyleCancel
+                                                handler:^(UIAlertAction *action) {
+            [self ezSeahorseFailWithMessage:NSLocalizedString(@"EZImageNSFW.IDRequired", nil)
+                                         prompt:prompt];
+        }]];
+        [self presentViewController:alert animated:YES completion:nil];
+    });
+}
+
+- (void)ezSeahorseProcessIDImage:(UIImage *)image
+                          prompt:(NSString *)prompt
+                referencePaths:(NSArray<NSString *> *)referencePaths
+            ageAlreadyVerified:(BOOL)ageAlreadyVerified {
+    // The likeness reference is cropped on device FIRST. The crop is
+    // sent with the verify call and saved SERVER-side with the
+    // account; the full ID image is sent only when the age check
+    // itself still has to run, lives only in memory and in that one
+    // request, and is never written to disk, never logged, and never
+    // sent to Nureta.
+    NSData *crop = EZSeahorseFaceCropJPEGData(image);
+    if (!crop) {
+        [self ezSeahorseFailWithMessage:NSLocalizedString(@"EZImageNSFW.IDNoFace", nil)
+                                 prompt:prompt];
+        return;
+    }
+    NSMutableDictionary *body = [@{
+        @"action":                 @"verify_id",
+        @"enrollment_crop_base64": [crop base64EncodedStringWithOptions:0],
+    } mutableCopy];
+    if (!ageAlreadyVerified) {
+        // Downscale for the one-time DOB read: legible text, bounded payload.
+        UIImage *idImage = image;
+        CGFloat maxDim = MAX(image.size.width, image.size.height);
+        if (maxDim > 1600) {
+            CGFloat scale = 1600.0 / maxDim;
+            CGSize size = CGSizeMake(image.size.width * scale, image.size.height * scale);
+            UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
+            idImage = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+                [image drawInRect:CGRectMake(0, 0, size.width, size.height)];
+            }];
+        }
+        NSData *idData = UIImageJPEGRepresentation(idImage, 0.7);
+        if (!idData.length) {
+            [self ezSeahorseFailWithMessage:NSLocalizedString(@"EZImageNSFW.IDUnreadable", nil)
+                                         prompt:prompt];
+            return;
+        }
+        body[@"id_image_base64"] = [idData base64EncodedStringWithOptions:0];
+    }
+    [self updateImageGenerationProgress:0.2];
+    NSString *token = [EZAuthManager shared].accessToken;
+    [self postToEZFunction:@"ez-seahorse" token:token body:body
+                completion:^(NSDictionary *json, NSError *error) {
+        id errObj = json[@"error"];
+        NSString *err = [errObj isKindOfClass:NSString.class] ? errObj : nil;
+        if (error || err.length) {
+            [self ezSeahorseFailWithMessage:(err.length ? err
+                                                 : (error.localizedDescription ?: @"The ID check could not be completed"))
+                                     prompt:prompt];
+            return;
+        }
+        BOOL verified = [json[@"verified"] isKindOfClass:NSNumber.class] &&
+                        [json[@"verified"] boolValue];
+        if (!verified) {
+            id reasonObj = json[@"reason"];
+            NSString *reason = [reasonObj isKindOfClass:NSString.class] ? reasonObj : nil;
+            EZLogf(EZLogLevelWarning, @"SEAHORSE", @"verify_id: verified=0 reason=%@", reason ?: @"unknown");
+            [self ezSeahorseFailWithMessage:NSLocalizedString([reason isEqualToString:@"underage"]
+                                                                  ? @"EZImageNSFW.IDUnderage"
+                                                                  : @"EZImageNSFW.IDUnreadable", nil)
+                                     prompt:prompt];
+            return;
+        }
+        EZLogf(EZLogLevelInfo, @"SEAHORSE", @"verify_id: verified=1 likeness_saved=%d slot=%ld",
+               [json[@"likeness_saved"] isKindOfClass:NSNumber.class] && [json[@"likeness_saved"] boolValue],
+               (long)([json[@"slot"] isKindOfClass:NSNumber.class] ? [json[@"slot"] integerValue] : 1));
+        [self ezSeahorseFetchEligibilityWithPrompt:prompt referencePaths:referencePaths allowIDCheck:NO];
+    }];
+}
+
+- (void)ezSeahorsePrepareReferencesWithPrompt:(NSString *)prompt
+                             referencePaths:(NSArray<NSString *> *)referencePaths {
+    NSArray<NSString *> *refs = referencePaths;
+    if (refs.count > 3) refs = [refs subarrayWithRange:NSMakeRange(refs.count - 3, 3)];
+    EZLogf(EZLogLevelInfo, @"SEAHORSE", @"references: %lu attached, checking %lu",
+           (unsigned long)referencePaths.count, (unsigned long)refs.count);
+    if (refs.count == 0) {
+        [self ezSeahorseGenerateWithPrompt:prompt referenceAssetURLs:@[]];
+        return;
+    }
+    // Enrollment is server-side since v1.3 — the eligibility gate has
+    // already confirmed the likeness reference is saved with the
+    // account, so there is nothing device-local left to check here.
+    [self ezSeahorseVerifyReferenceAtIndex:0
+                                    prompt:prompt
+                          referencePaths:refs
+                                 assetURLs:[NSMutableArray array]];
+}
+
+- (void)ezSeahorseVerifyReferenceAtIndex:(NSUInteger)index
+                                  prompt:(NSString *)prompt
+                        referencePaths:(NSArray<NSString *> *)referencePaths
+                               assetURLs:(NSMutableArray<NSString *> *)assetURLs {
+    if (index >= referencePaths.count) {
+        [self ezSeahorseGenerateWithPrompt:prompt referenceAssetURLs:[assetURLs copy]];
+        return;
+    }
+    UIImage *refImage = [UIImage imageWithContentsOfFile:referencePaths[index]];
+    NSData *refCrop = refImage ? EZSeahorseFaceCropJPEGData(refImage) : nil;
+    NSString *refHash = EZSeahorseReferenceHashForPath(referencePaths[index]);
+    EZLogf(EZLogLevelInfo, @"SEAHORSE", @"reference %lu: face_crop=%@ sha256=%@",
+           (unsigned long)(index + 1), refCrop ? @"yes" : @"no",
+           refHash ? [refHash substringToIndex:MIN((NSUInteger)12, refHash.length)] : @"none");
+    if (!refCrop) {
+        // No face in this reference means there is nothing to compare
+        // against the enrollment — per the product rule that is fair
+        // game: upload it without a likeness check.
+        [self ezSeahorseUploadReferenceAtPath:referencePaths[index]
+                                   completion:^(NSString *assetURL) {
+            if (!assetURL) {
+                [self ezSeahorseReferenceRefusedWithPrompt:prompt
+                                                   message:NSLocalizedString(@"EZImageNSFW.UploadFailedMessage", nil)
+                                                 assetURLs:assetURLs];
+                return;
+            }
+            [assetURLs addObject:assetURL];
+            [self ezSeahorseVerifyReferenceAtIndex:index + 1
+                                            prompt:prompt
+                                  referencePaths:referencePaths
+                                         assetURLs:assetURLs];
+        }];
+        return;
+    }
+    [self updateImageGenerationProgress:0.3];
+    NSString *token = [EZAuthManager shared].accessToken;
+    NSMutableDictionary *body = [@{
+        @"action":                 @"verify_reference",
+        @"reference_image_base64": [refCrop base64EncodedStringWithOptions:0],
+    } mutableCopy];
+    if (refHash) body[@"reference_sha256"] = refHash;
+    [self postToEZFunction:@"ez-seahorse" token:token body:body
+                completion:^(NSDictionary *json, NSError *error) {
+        id errObj = json[@"error"];
+        NSString *err = [errObj isKindOfClass:NSString.class] ? errObj : nil;
+        if ([err isEqualToString:@"enrollment_missing"]) {
+            // The server has no likeness reference for this account
+            // (eligibility normally catches this first). Run the
+            // one-step enrollment, which restarts the flow.
+            [self ezSeahorsePromptForIDWithPrompt:prompt
+                                 referencePaths:referencePaths
+                             ageAlreadyVerified:YES];
+            return;
+        }
+        NSString *verdict = (!error && json && [json[@"verdict"] isKindOfClass:NSString.class])
+            ? json[@"verdict"] : nil;
+        EZLogf(EZLogLevelInfo, @"SEAHORSE", @"reference %lu verdict=%@%@",
+               (unsigned long)(index + 1),
+               verdict ?: (error ? @"call_failed" : @"none"),
+               ([json[@"registry_match"] isKindOfClass:NSNumber.class] && [json[@"registry_match"] boolValue])
+                   ? @" (registry match)" : @"");
+        if ([verdict isEqualToString:@"different"]) {
+            // The ONLY blocking verdict: the check is sure this is
+            // someone else. "same", "unsure", a model refusal, and
+            // even a failed check call all resolve in the account
+            // holder's favor — they age-verified and attested the
+            // references are theirs.
+            [self ezSeahorseReferenceRefusedWithPrompt:prompt
+                                               message:NSLocalizedString(@"EZImageNSFW.VerifyFailedMessage", nil)
+                                             assetURLs:assetURLs];
+            return;
+        }
+        // Passed (or inconclusive): presign and upload the ORIGINAL
+        // reference to Nureta.
+        [self ezSeahorseUploadReferenceAtPath:referencePaths[index]
+                                   completion:^(NSString *assetURL) {
+            if (!assetURL) {
+                [self ezSeahorseReferenceRefusedWithPrompt:prompt
+                                                   message:NSLocalizedString(@"EZImageNSFW.UploadFailedMessage", nil)
+                                                 assetURLs:assetURLs];
+                return;
+            }
+            [assetURLs addObject:assetURL];
+            [self ezSeahorseVerifyReferenceAtIndex:index + 1
+                                            prompt:prompt
+                                  referencePaths:referencePaths
+                                         assetURLs:assetURLs];
+        }];
+    }];
+}
+
+- (void)ezSeahorseReferenceRefusedWithPrompt:(NSString *)prompt
+                                     message:(NSString *)message
+                                   assetURLs:(NSArray<NSString *> *)assetURLs {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIAlertController *alert =
+            [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZImageNSFW.ReferenceRefusedTitle", nil)
+                                                message:message
+                                         preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZImageNSFW.ContinueWithoutReference", nil)
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(UIAlertAction *action) {
+            [self ezSeahorseGenerateWithPrompt:prompt referenceAssetURLs:assetURLs];
+        }]];
+        [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZImageNSFW.Cancel", nil)
+                                                  style:UIAlertActionStyleCancel
+                                                handler:^(UIAlertAction *action) {
+            [self ezSeahorseFailWithMessage:NSLocalizedString(@"EZImageNSFW.Cancelled", nil) prompt:prompt];
+        }]];
+        [self presentViewController:alert animated:YES completion:nil];
+    });
+}
+
+- (void)ezSeahorseUploadReferenceAtPath:(NSString *)path
+                             completion:(void (^)(NSString * _Nullable assetURL))completion {
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    UIImage *image = data ? [UIImage imageWithData:data] : nil;
+    NSData *jpeg = image ? UIImageJPEGRepresentation(image, 0.9) : data;
+    if (!jpeg) { completion(nil); return; }
+    NSString *token = [EZAuthManager shared].accessToken;
+    NSDictionary *body = @{
+        @"action":       @"upload_reference",
+        @"content_type": @"image/jpeg",
+        @"file_name":    [NSString stringWithFormat:@"reference-%@.jpg", [NSUUID UUID].UUIDString],
+    };
+    [self postToEZFunction:@"ez-seahorse" token:token body:body
+                completion:^(NSDictionary *json, NSError *error) {
+        NSString *uploadURL = (!error && json && [json[@"upload_url"] isKindOfClass:NSString.class])
+            ? json[@"upload_url"] : nil;
+        NSString *assetURL  = (!error && json && [json[@"asset_url"] isKindOfClass:NSString.class])
+            ? json[@"asset_url"] : nil;
+        if (!uploadURL.length || !assetURL.length) { completion(nil); return; }
+        EZLogf(EZLogLevelInfo, @"SEAHORSE", @"reference upload: presign ok, %lu bytes",
+               (unsigned long)jpeg.length);
+        NSMutableURLRequest *put = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:uploadURL]];
+        put.HTTPMethod = @"PUT";
+        [put setValue:@"image/jpeg" forHTTPHeaderField:@"Content-Type"];
+        [[[NSURLSession sharedSession] uploadTaskWithRequest:put fromData:jpeg
+            completionHandler:^(NSData *d, NSURLResponse *response, NSError *uploadError) {
+            NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
+            BOOL ok = !uploadError && http.statusCode >= 200 && http.statusCode < 300;
+            EZLogf(EZLogLevelInfo, @"SEAHORSE", @"reference upload: PUT status=%ld ok=%d",
+                   (long)http.statusCode, ok);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                completion(ok ? assetURL : nil);
+            });
+        }] resume];
+    }];
+}
+
+- (void)ezSeahorseGenerateWithPrompt:(NSString *)prompt
+                referenceAssetURLs:(NSArray<NSString *> *)referenceAssetURLs {
+    NSString *token = [EZAuthManager shared].accessToken;
+    NSString *imgSize = [[NSUserDefaults standardUserDefaults] stringForKey:@"imgSize"] ?: @"1024x1024";
+    NSString *size = ([imgSize containsString:@"2048"] || [imgSize containsString:@"4096"]) ? @"4K" : @"2K";
+    NSMutableDictionary *body = [@{ @"prompt": prompt, @"size": size, @"nsfw": @YES } mutableCopy];
+    if (referenceAssetURLs.count) body[@"reference_asset_urls"] = referenceAssetURLs;
+    // The App Store storefront decides whether an insufficient-coins
+    // reply may carry the web store link (US only, decided server-side).
+    NSString *storefront = [EZStoreKitManager storefrontCountryCode];
+    if (storefront.length) body[@"storefront"] = storefront;
+    EZLogf(EZLogLevelInfo, @"SEAHORSE", @"generate: size=%@ refs_forwarded=%lu",
+           size, (unsigned long)referenceAssetURLs.count);
+    [self updateImageGenerationProgress:0.45];
+    NSString *savedPrompt = prompt;
+    // Capture the thread that started this generation (same convention as
+    // the chat send path's capturedThreadID): the user can switch chats
+    // while generation is in flight, and the result must never be written
+    // into whichever thread happens to be active when it arrives.
+    EZChatThread *startingThread = self.activeThread;
+    [self postToEZFunction:@"ez-seahorse" token:token body:body
+                completion:^(NSDictionary *json, NSError *error) {
+        if (error || !json) {
+            [self ezSeahorseFailWithMessage:(error.localizedDescription ?: @"Could not reach the server")
+                                     prompt:savedPrompt];
+            return;
+        }
+        id errObj = json[@"error"];
+        NSString *err = [errObj isKindOfClass:NSString.class] ? errObj : nil;
+        if (err.length) {
+            if ([err isEqualToString:@"Insufficient coins"]) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [self hideStatusBanner];
+                    self.sendButton.enabled = YES;
+                    UIAlertController *alert =
+                        [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZImageNSFW.InsufficientTitle", nil)
+                                                            message:NSLocalizedString(@"EZImageNSFW.InsufficientMessage", nil)
+                                                     preferredStyle:UIAlertControllerStyleAlert];
+                    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZImageNSFW.ViewPlans", nil)
+                                                              style:UIAlertActionStyleDefault
+                                                            handler:^(UIAlertAction *action) {
+                        [self presentCoinStoreForFeature:@"NSFW images"];
+                    }]];
+                    NSString *webStoreURL = [json[@"web_store_url"] isKindOfClass:NSString.class] ? json[@"web_store_url"] : nil;
+                    if (webStoreURL.length) {
+                        [alert addAction:[UIAlertAction actionWithTitle:@"Buy coins on our website"
+                                                                  style:UIAlertActionStyleDefault
+                                                                handler:^(UIAlertAction *action) {
+                            NSURL *url = [NSURL URLWithString:webStoreURL];
+                            if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
+                        }]];
+                    }
+                    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZImageNSFW.Cancel", nil)
+                                                              style:UIAlertActionStyleCancel handler:nil]];
+                    [self presentViewController:alert animated:YES completion:nil];
+                });
+                return;
+            }
+            [self ezSeahorseFailWithMessage:err prompt:savedPrompt];
+            return;
+        }
+        id balanceObj = json[@"balance"];
+        if (balanceObj && ![balanceObj isKindOfClass:[NSNull class]])
+            [[EZEntitlementManager shared] applyKnownBalance:[balanceObj integerValue]];
+        NSString *imageURL = [json[@"image_url"] isKindOfClass:NSString.class]
+            ? json[@"image_url"] : nil;
+        if (!imageURL.length) {
+            [self ezSeahorseFailWithMessage:@"No image in response" prompt:savedPrompt];
+            return;
+        }
+        [self updateImageGenerationProgress:0.92];
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSData *imgData = [NSData dataWithContentsOfURL:[NSURL URLWithString:imageURL]];
+            NSString *path = imgData ? EZPhotoGallerySave(imgData, @"seahorse_1.png") : nil;
+            NSString *outputHash = [json[@"output_sha256"] isKindOfClass:NSString.class]
+                ? json[@"output_sha256"] : nil;
+            if (path && outputHash) EZSeahorseRecordHashForPath(path, outputHash);
+            EZLogf(EZLogLevelInfo, @"SEAHORSE", @"generate success: task=%@ output_sha256=%@ saved=%@",
+                   [json[@"task_id"] isKindOfClass:NSString.class] ? json[@"task_id"] : @"?",
+                   outputHash ? [outputHash substringToIndex:MIN((NSUInteger)12, outputHash.length)] : @"none",
+                   path ? @"yes" : @"no");
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (!path) {
+                    [self ezSeahorseFailWithMessage:@"Image generated but could not be saved."
+                                             prompt:savedPrompt];
+                    return;
+                }
+                // Record the image on the thread that started the
+                // generation, never on whichever thread is active now.
+                // If the user switched chats mid-generation, the grid
+                // is not appended to the new thread either — the image
+                // is in the gallery and recorded on the origin thread,
+                // so it shows when the user returns to that thread.
+                if (startingThread) {
+                    startingThread.lastImageLocalPath = path;
+                    NSMutableArray *att = [startingThread.attachmentPaths mutableCopy];
+                    [att addObject:path];
+                    startingThread.attachmentPaths = [att copy];
+                    EZThreadSave(startingThread, nil);
+                }
+                [self persistImagePath:path prompt:savedPrompt];
+                NSMutableDictionary *promptMap = [[[NSUserDefaults standardUserDefaults]
+                    dictionaryForKey:@"EZGalleryImagePrompts"] mutableCopy] ?: [NSMutableDictionary dictionary];
+                promptMap[path] = savedPrompt ?: @"";
+                [[NSUserDefaults standardUserDefaults] setObject:promptMap forKey:@"EZGalleryImagePrompts"];
+                if (self.activeThread == startingThread) {
+                    self.lastImagePrompt = savedPrompt;
+                    self.lastImageLocalPath = path;
+                    [self appendImageGridToChat:@[path] prompt:savedPrompt isError:NO errorText:nil];
+                }
+                [self updateCoinBalanceDisplay];
+                [self updateImageGenerationProgress:1.0];
+                [self hideStatusBanner];
+                self.sendButton.enabled = YES;
+            });
+        });
+    }];
+}
+#endif
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MARK: - Image Edit (gpt-image-1/1.5/mini/2/2.5-flare/2.5-sunburst)
@@ -5881,6 +6763,22 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             // for why this matters.
             NSString *reason = json[@"reason"];
             NSString *fullMsg = reason.length ? [NSString stringWithFormat:@"%@ %@", errMsg, reason] : errMsg;
+#if !APPSTORE
+            // Safety rejections get the same one-tap Seahorse reroute
+            // as generation — this path never had it, so a refused
+            // edit was a dead end. The image being edited is the
+            // reference for the retry.
+            if ([self ezImageErrorIsSafetyRejection:fullMsg]) {
+                NSArray<NSString *> *referencePaths = imagePath ? @[imagePath] : @[];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [self appendImageGridToChat:@[] prompt:prompt isError:YES errorText:fullMsg];
+                });
+                [self presentSeahorseRerouteForPrompt:prompt
+                                     referencePaths:referencePaths
+                                          errorText:fullMsg];
+                return;
+            }
+#endif
             [self handleAPIError:fullMsg];
             dispatch_async(dispatch_get_main_queue(), ^{
                 [self hideStatusBanner];
@@ -6921,6 +7819,20 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         EZLogf(EZLogLevelInfo, @"APP", @"Auto model → %@", enabled ? @"on" : @"off");
     };
     picker.onModelSelected = ^(NSString *model) {
+#if !APPSTORE
+        if ([model isEqualToString:@"seahorse-video"]) {
+            // Not a chat model: it opens the NSFW video composer. The
+            // picker dismisses itself right after this callback, so
+            // present once that dismissal has landed.
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)),
+                           dispatch_get_main_queue(), ^{
+                UINavigationController *videoNav = [[UINavigationController alloc]
+                    initWithRootViewController:[[EZSeahorseVideoViewController alloc] init]];
+                [ws presentViewController:videoNav animated:YES completion:nil];
+            });
+            return;
+        }
+#endif
         ws.selectedModel = model;
         [ws.modelButton setTitle:[NSString stringWithFormat:@"Model: %@", model]
                         forState:UIControlStateNormal];
