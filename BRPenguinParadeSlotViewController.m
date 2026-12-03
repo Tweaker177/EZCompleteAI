@@ -347,6 +347,9 @@ static UIImage *PGSnowImage(void) {
 @property (nonatomic, strong) UIImageView *sceneryView;          // code-drawn arctic backdrop behind the header
 @property (nonatomic, strong) UIImageView *headerPenguinView;   // the header penguin, pacing back and forth
 @property (nonatomic, strong) NSLayoutConstraint *headerPenguinLeading;
+@property (nonatomic, strong) UILabel *headerTitleLabel;        // the two-line machine title, kept so the VIP badge can measure it
+@property (nonatomic, strong) UILabel *vipTitleLabel;           // diagonal gold VIP beside the title (VIP mode only)
+@property (nonatomic, strong) NSLayoutConstraint *vipTitleCenterX;
 @property (nonatomic, assign) BOOL penguinWalkActive;
 @property (nonatomic, assign) CGFloat backdropWidth;            // width the backdrop was last rendered at
 @property (nonatomic, strong) CAEmitterLayer *snowEmitter;      // ambient snowfall over the whole screen
@@ -461,6 +464,20 @@ static UIImage *PGSnowImage(void) {
     self.snowEmitter.emitterSize = CGSizeMake(width, 2);
     [self layoutReelsIfNeeded];
     [self updateMeterAnimated:NO];
+    if (self.vipTitleLabel && self.headerTitleLabel) {
+        // The V starts at the final letter of the title's second line.
+        // Measure that line at the size it actually rendered (the label
+        // shrinks its font to fit its width) and park the badge's center
+        // just past the edge, overlapping the title slightly.
+        UILabel *titleLabel = self.headerTitleLabel;
+        CGSize fullSize = [titleLabel.attributedText size];
+        CGFloat fitScale = (fullSize.width > 0 && titleLabel.bounds.size.width > 0) ? MIN(1, titleLabel.bounds.size.width / fullSize.width) : 1;
+        NSString *secondLine = self.midnightFoundry ? @"FOUNDRY" : @"PARADE";
+        CGSize lineSize = [secondLine sizeWithAttributes:[titleLabel.attributedText attributesAtIndex:0 effectiveRange:nil]];
+        CGFloat textHalf = lineSize.width * fitScale / 2;
+        CGFloat vipHalf = self.vipTitleLabel.intrinsicContentSize.width / 2;
+        self.vipTitleCenterX.constant = textHalf + vipHalf - 8;
+    }
 }
 
 // The header penguin paces back and forth across the top of the scenery,
@@ -704,6 +721,34 @@ static UIImage *PGSnowImage(void) {
     title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .6;
     title.layer.shadowColor = PGC(0x6FC3F0).CGColor;
     title.layer.shadowOpacity = .7; title.layer.shadowRadius = 10; title.layer.shadowOffset = CGSizeZero;
+    self.headerTitleLabel = title;
+    UILabel *vipExtrusion = nil;
+    if (self.vipMode) {
+        // VIP rides beside the title as its own badge: big gold letters on
+        // a rising diagonal out of the title's second line, up into the
+        // empty sky at the header's right — clear of the subtitle and the
+        // balance card. An extrusion twin behind it carries the title's
+        // 3D treatment. Exact placement is measured against the rendered
+        // title text in viewDidLayoutSubviews: the title is centered in a
+        // wide label, so its frame alone can't say where the lettering
+        // ends.
+        vipExtrusion = [UILabel new];
+        vipExtrusion.translatesAutoresizingMaskIntoConstraints = NO;
+        vipExtrusion.attributedText = [[NSAttributedString alloc] initWithString:@"VIP" attributes:@{
+            NSFontAttributeName: [UIFont systemFontOfSize:40 weight:UIFontWeightBlack],
+            NSForegroundColorAttributeName: PGC(0x06366B), NSStrokeColorAttributeName: PGC(0x06366B), NSStrokeWidthAttributeName: @-4}];
+        vipExtrusion.userInteractionEnabled = NO;
+        vipExtrusion.transform = CGAffineTransformMakeRotation(-0.30);
+        self.vipTitleLabel = [UILabel new];
+        self.vipTitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        self.vipTitleLabel.attributedText = [[NSAttributedString alloc] initWithString:@"VIP" attributes:@{
+            NSFontAttributeName: [UIFont systemFontOfSize:40 weight:UIFontWeightBlack],
+            NSForegroundColorAttributeName: PGGold(), NSStrokeColorAttributeName: PGC(0x8A5A00), NSStrokeWidthAttributeName: @-2}];
+        self.vipTitleLabel.layer.shadowColor = PGGold().CGColor;
+        self.vipTitleLabel.layer.shadowOpacity = .8; self.vipTitleLabel.layer.shadowRadius = 10; self.vipTitleLabel.layer.shadowOffset = CGSizeZero;
+        self.vipTitleLabel.userInteractionEnabled = NO;
+        self.vipTitleLabel.transform = CGAffineTransformMakeRotation(-0.30);
+    }
     UIImageView *headerPenguin = [[UIImageView alloc] initWithImage:[[self slotArt] bonusPenguinWithVariant:0 size:CGSizeMake(68, 95)]];
     self.headerPenguinView = headerPenguin;
     headerPenguin.translatesAutoresizingMaskIntoConstraints = NO;
@@ -1015,6 +1060,17 @@ static UIImage *PGSnowImage(void) {
     rightArrow.userInteractionEnabled = NO;
 
     [content addSubview:self.sceneryView]; [content addSubview:headerPenguin]; [content addSubview:titleExtrusion]; [content addSubview:title]; [content addSubview:subtitle];
+    if (vipExtrusion) [content addSubview:vipExtrusion];
+    if (self.vipTitleLabel) [content addSubview:self.vipTitleLabel];
+    if (self.vipTitleLabel) {
+        self.vipTitleCenterX = [self.vipTitleLabel.centerXAnchor constraintEqualToAnchor:title.centerXAnchor];
+        [NSLayoutConstraint activateConstraints:@[
+            self.vipTitleCenterX,
+            [self.vipTitleLabel.centerYAnchor constraintEqualToAnchor:title.centerYAnchor constant:-2],
+            [vipExtrusion.centerXAnchor constraintEqualToAnchor:self.vipTitleLabel.centerXAnchor constant:3],
+            [vipExtrusion.centerYAnchor constraintEqualToAnchor:self.vipTitleLabel.centerYAnchor constant:3],
+        ]];
+    }
     [content bringSubviewToFront:headerPenguin];
     self.headerPenguinLeading = [headerPenguin.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18];
     [content addSubview:self.infoCard]; [content addSubview:self.meterView];
