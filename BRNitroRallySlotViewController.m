@@ -2266,32 +2266,29 @@ static const int kNRPays[8][3] = {
 - (UIImage *)celebrationSnapshot {
     CGSize full = self.view.bounds.size;
     if (full.width < 10 || full.height < 10) return nil;
-    // Capture through a snapshot view, not by drawing the live hierarchy
-    // into the image context: the screen's frosted-blur panels
-    // (UIVisualEffectView) have no backdrop to sample in an offscreen
-    // render, and the old drawViewHierarchyInRect:afterScreenUpdates:NO
-    // path came out as a solid black frame. The snapshot view carries
-    // the current on-screen frame (emitter particles included) — but
-    // its pixels live in its layer, and drawing the snapshot VIEW into
-    // an offscreen context renders nothing at all (the saved GIF came
-    // out as one flat backdrop color, measured at RGB(8,8,16) across
-    // every pixel). Render the snapshot's layer instead: the layer's
-    // contents are the captured frame and draw reliably offscreen.
-    UIView *snap = [self.view snapshotViewAfterScreenUpdates:YES];
-    if (!snap) return nil;
-    snap.frame = CGRectMake(0, 0, full.width, full.height);
+    // Draw the LIVE view hierarchy. Both earlier attempts went through
+    // a snapshot view — first drawing the snapshot view itself, then
+    // rendering its layer — and both produced frames containing only
+    // the background fill: a snapshot view's content is a
+    // render-server surface meant for on-screen compositing and does
+    // not redraw into an offscreen context by either route (the first
+    // attempt's own notes recorded the draw route rendering nothing;
+    // the layer route behaves the same). drawViewHierarchyInRect with
+    // afterScreenUpdates:YES performs a real rendering pass of the
+    // current screen, emitter particles included.
     CGFloat targetWidth = 480;
     CGFloat scale = targetWidth / full.width;
+    CGSize target = CGSizeMake(targetWidth, full.height * scale);
     UIGraphicsImageRendererFormat *format = [[UIGraphicsImageRendererFormat alloc] init];
     format.scale = UIScreen.mainScreen.scale;
     format.opaque = YES;
-    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(targetWidth, full.height * scale) format:format];
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:target format:format];
     UIColor *bg = self.view.backgroundColor ?: UIColor.blackColor;
     return [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull ctx) {
         [bg setFill];
-        UIRectFill(CGRectMake(0, 0, targetWidth, full.height * scale));
-        CGContextScaleCTM(ctx.CGContext, scale, scale);
-        [snap.layer renderInContext:ctx.CGContext];
+        UIRectFill(CGRectMake(0, 0, target.width, target.height));
+        [self.view drawViewHierarchyInRect:CGRectMake(0, 0, target.width, target.height)
+                        afterScreenUpdates:YES];
     }];
 }
 
