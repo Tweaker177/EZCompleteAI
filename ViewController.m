@@ -4975,7 +4975,17 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // count toward the budget — a picture the user sent is never the
     // thing trimmed away. No stored budget = keep everything (today's
     // behavior, and the fallback if the router is off).
-    if ([defaults objectForKey:@"EZHistoryBudget"] != nil) {
+    // Tool follow-up rounds are the SAME turn, not the next one: the
+    // budget counts entries, so a turn's own tool results (a 99K-char file
+    // listing counts the same as the user's two-line prompt) push the
+    // prompt itself out of the newest-N window and the model answers a
+    // request it can no longer see (2026-12-02: after two GitHub rounds
+    // the model asked what the user wanted changed). The hints govern
+    // the next user send; a follow-up round always keeps the full turn.
+    BOOL ezToolFollowUp = (self.githubRoundCount > 0 ||
+                           self.localFileRoundCount > 0 ||
+                           self.convertRoundCount > 0);
+    if (!ezToolFollowUp && [defaults objectForKey:@"EZHistoryBudget"] != nil) {
         NSInteger historyBudget = [defaults integerForKey:@"EZHistoryBudget"];
         if (historyBudget > 0 && (NSInteger)cleanContext.count > historyBudget) {
             NSMutableArray *keptNewestFirst = [NSMutableArray array];
