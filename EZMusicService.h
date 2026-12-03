@@ -183,6 +183,21 @@ typedef NS_ENUM(NSInteger, EZMusicServiceErrorCode) {
                adminSecret:(NSString *)secret
                  completion:(void (^)(NSError * _Nullable error))completion;
 
+/// Admin only: persist the playlist order after a drag — the full
+/// ordered id list of the live songs; each song's position becomes
+/// the order users see.
+- (void)reorderCommunitySongs:(NSArray<NSString *> *)orderedSongIDs
+                  adminSecret:(NSString *)secret
+                   completion:(void (^)(NSError * _Nullable error))completion;
+
+/// Admin only: publish a live song's stored cover — the private cover
+/// is copied into the public bucket so the song shows its art without
+/// another approval round. Fails when the song has no cover on file.
+- (void)publishCommunityArtForSong:(NSString *)songID
+                       adminSecret:(NSString *)secret
+                        completion:(void (^)(NSString * _Nullable imageURL,
+                                             NSError * _Nullable error))completion;
+
 /// Short-lived signed URL for playback, or for saving the file when `forDownload` is YES.
 - (void)fetchPlaybackURLForEntryID:(NSString *)entryID
                        forDownload:(BOOL)forDownload

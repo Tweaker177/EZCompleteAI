@@ -7,7 +7,11 @@
 // row on success and explains itself on failure. Below the queue, an
 // "On playlist" section lists the live songs with a Remove action, and
 // a "Removed" section keeps the taken-down songs — data intact, plays
-// and likes included — with a Restore action.
+// and likes included — with a Restore action. The playlist section is
+// editable: the Reorder button puts it in drag mode and the order is
+// saved to the server as it changes, and every live row shows its
+// artwork state (live, on file but unpublished, or none) with a
+// Publish art action when a stored cover just needs its public copy.
 //
 // Previewing: one play button in the bar at the top plays whichever
 // submission is selected — tapping a row selects it and starts its
@@ -31,6 +35,10 @@
 @property (nonatomic, strong) UILabel *previewTitleLabel;
 @property (nonatomic, copy) NSString *selectedSongID;
 @property (nonatomic, strong) NSMutableSet<NSString *> *actionsInFlight;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, UIImage *> *artCache;
+@property (nonatomic, strong) NSMutableSet<NSString *> *artFetchesInFlight;
+@property (nonatomic) BOOL reorderSaveInFlight;
+@property (nonatomic) BOOL reorderDirty;
 @end
 
 @implementation EZCommunityQueueViewController
@@ -43,6 +51,8 @@
         _approvedSongs = @[];
         _removedSongs = @[];
         _actionsInFlight = [NSMutableSet set];
+        _artCache = [NSMutableDictionary dictionary];
+        _artFetchesInFlight = [NSMutableSet set];
     }
     return self;
 }
@@ -104,6 +114,13 @@
     UIRefreshControl *refresh = [[UIRefreshControl alloc] init];
     [refresh addTarget:self action:@selector(loadQueue) forControlEvents:UIControlEventValueChanged];
     self.tableView.refreshControl = refresh;
+
+    // The playlist section is drag-reorderable; the button toggles the
+    // table's editing mode, where only live rows can move.
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Reorder"
+                                                                              style:UIBarButtonItemStylePlain
+                                                                             target:self
+                                                                             action:@selector(toggleReorder)];
 
     // The preview button's glyph follows the shared player. Only the
     // preview bar refreshes on player updates — reloading the table
@@ -280,6 +297,92 @@
     return (NSInteger)self.removedSongs.count;
 }
 
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
+    // Playlist rows carry a third line (artwork state) and two actions.
+    return indexPath.section == 1 ? 118 : 76;
+}
+
+#pragma mark - Reordering the playlist
+
+- (void)toggleReorder {
+    BOOL editing = !self.tableView.editing;
+    [self.tableView setEditing:editing animated:YES];
+    self.navigationItem.rightBarButtonItem.title = editing ? @"Done" : @"Reorder";
+    // Cells rebuild so the row buttons step aside for the drag handles.
+    [self.tableView reloadData];
+}
+
+- (BOOL)tableView:(UITableView *)tableView canMoveRowAtIndexPath:(NSIndexPath *)indexPath {
+    return indexPath.section == 1;
+}
+
+- (BOOL)tableView:(UITableView *)tableView canEditRowAtIndexPath:(NSIndexPath *)indexPath {
+    return YES;
+}
+
+- (UITableViewCellEditingStyle)tableView:(UITableView *)tableView editingStyleForRowAtIndexPath:(NSIndexPath *)indexPath {
+    return UITableViewCellEditingStyleNone;
+}
+
+- (BOOL)tableView:(UITableView *)tableView shouldIndentWhileEditingRowAtIndexPath:(NSIndexPath *)indexPath {
+    return NO;
+}
+
+// A drag can never carry a live row out of the playlist section.
+- (NSIndexPath *)tableView:(UITableView *)tableView targetIndexPathForMoveFromRowAtIndexPath:(NSIndexPath *)sourceIndexPath toProposedIndexPath:(NSIndexPath *)proposedDestinationIndexPath {
+    if (proposedDestinationIndexPath.section == 1) return proposedDestinationIndexPath;
+    NSInteger row = proposedDestinationIndexPath.section < 1 ? 0 : (NSInteger)self.approvedSongs.count - 1;
+    return [NSIndexPath indexPathForRow:MAX(0, row) inSection:1];
+}
+
+- (void)tableView:(UITableView *)tableView moveRowAtIndexPath:(NSIndexPath *)sourceIndexPath toIndexPath:(NSIndexPath *)destinationIndexPath {
+    if (sourceIndexPath.section != 1 || destinationIndexPath.section != 1) return;
+    if (sourceIndexPath.row == destinationIndexPath.row) return;
+    NSMutableArray<NSDictionary *> *rows = [self.approvedSongs mutableCopy];
+    NSDictionary *song = rows[(NSUInteger)sourceIndexPath.row];
+    [rows removeObjectAtIndex:(NSUInteger)sourceIndexPath.row];
+    [rows insertObject:song atIndex:(NSUInteger)destinationIndexPath.row];
+    self.approvedSongs = rows;
+    [self persistPlaylistOrder];
+}
+
+// Saves the full ordered id list. One save at a time: a drag that
+// lands while a save is in flight marks the order dirty and the
+// completion re-saves, so the last order set is always the one that
+// reaches the server. A failed save resyncs from the server rather
+// than leaving the screen showing an order nobody else has.
+- (void)persistPlaylistOrder {
+    if (self.reorderSaveInFlight) { self.reorderDirty = YES; return; }
+    NSMutableArray<NSString *> *ids = [NSMutableArray array];
+    for (NSDictionary *song in self.approvedSongs) {
+        id value = song[@"id"];
+        if ([value isKindOfClass:[NSString class]]) [ids addObject:value];
+    }
+    if (!ids.count) return;
+    self.reorderSaveInFlight = YES;
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] reorderCommunitySongs:ids adminSecret:self.adminSecret
+        completion:^(NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        strongSelf.reorderSaveInFlight = NO;
+        if (error) {
+            strongSelf.reorderDirty = NO;
+            [strongSelf loadQueue];
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't Save Order"
+                                                                             message:error.localizedDescription
+                                                                      preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+            [strongSelf presentViewController:alert animated:YES completion:nil];
+            return;
+        }
+        if (strongSelf.reorderDirty) {
+            strongSelf.reorderDirty = NO;
+            [strongSelf persistPlaylistOrder];
+        }
+    }];
+}
+
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     if (indexPath.section == 1) return [self approvedCellForRow:(NSUInteger)indexPath.row];
     if (indexPath.section == 2) return [self removedCellForRow:(NSUInteger)indexPath.row];
@@ -396,11 +499,185 @@
     return cell;
 }
 
+// A live playlist row: cover thumbnail (or its absence, stated), the
+// title and counts, the artwork state, and the row's actions — Remove,
+// plus Publish art when a stored cover has no public copy yet. While
+// the table is in reorder mode the buttons step aside for the drag
+// handles.
 - (UITableViewCell *)approvedCellForRow:(NSUInteger)row {
-    return [self songCellForSong:self.approvedSongs[row]
-                     buttonTitle:@"Remove"
-                     buttonColor:[UIColor systemRedColor]
-                          action:@selector(removeTapped:)];
+    NSDictionary *song = self.approvedSongs[row];
+    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    cell.backgroundColor = [UIColor clearColor];
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    NSString *songID = [song[@"id"] isKindOfClass:[NSString class]] ? song[@"id"] : @"";
+    NSString *title = [song[@"title"] isKindOfClass:[NSString class]] ? song[@"title"] : @"Untitled song";
+    NSString *artist = [song[@"artist_credit"] isKindOfClass:[NSString class]] ? song[@"artist_credit"] : @"";
+    NSNumber *plays = [song[@"play_count"] isKindOfClass:[NSNumber class]] ? song[@"play_count"] : nil;
+    NSNumber *likes = [song[@"like_count"] isKindOfClass:[NSNumber class]] ? song[@"like_count"] : nil;
+    NSString *counts = (plays || likes)
+        ? [NSString stringWithFormat:@"%@ plays · %@ likes", plays ?: @0, likes ?: @0] : @"";
+    NSString *secondLine = counts.length
+        ? (artist.length ? [NSString stringWithFormat:@"%@ · %@", artist, counts] : counts)
+        : artist;
+    NSString *imageURL = [song[@"image_url"] isKindOfClass:[NSString class]] ? song[@"image_url"] : nil;
+    BOOL hasCover = [song[@"has_cover"] isKindOfClass:[NSNumber class]] ? [song[@"has_cover"] boolValue] : NO;
+    BOOL inFlight = songID.length && [self.actionsInFlight containsObject:songID];
+
+    UIImageView *thumb = [[UIImageView alloc] init];
+    thumb.translatesAutoresizingMaskIntoConstraints = NO;
+    thumb.contentMode = UIViewContentModeScaleAspectFill;
+    thumb.clipsToBounds = YES;
+    thumb.layer.cornerRadius = 6;
+    UIImage *cached = songID.length ? self.artCache[songID] : nil;
+    if (cached) {
+        thumb.image = cached;
+        thumb.backgroundColor = [UIColor clearColor];
+    } else {
+        thumb.image = [UIImage systemImageNamed:imageURL.length ? @"photo" : @"photo.slash"];
+        thumb.tintColor = [EZTheme secondaryTextColor];
+        thumb.backgroundColor = [[EZTheme secondaryTextColor] colorWithAlphaComponent:0.12];
+        if (imageURL.length) [self loadArtForSongID:songID urlString:imageURL];
+    }
+    [cell.contentView addSubview:thumb];
+
+    UILabel *titleLabel = [UILabel new];
+    titleLabel.text = title;
+    titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    titleLabel.textColor = [EZTheme primaryTextColor];
+    titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [cell.contentView addSubview:titleLabel];
+
+    UILabel *detailLabel = [UILabel new];
+    detailLabel.text = secondLine;
+    detailLabel.font = [UIFont systemFontOfSize:13];
+    detailLabel.textColor = [EZTheme secondaryTextColor];
+    detailLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [cell.contentView addSubview:detailLabel];
+
+    UILabel *artLabel = [UILabel new];
+    artLabel.text = imageURL.length ? @"Art live"
+                  : hasCover ? @"Art on file — not published"
+                             : @"No art on file";
+    artLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    artLabel.textColor = imageURL.length ? [UIColor systemGreenColor] : [UIColor systemOrangeColor];
+    artLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [cell.contentView addSubview:artLabel];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [thumb.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:16],
+        [thumb.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:12],
+        [thumb.widthAnchor constraintEqualToConstant:44],
+        [thumb.heightAnchor constraintEqualToConstant:44],
+        [titleLabel.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:10],
+        [titleLabel.leadingAnchor constraintEqualToAnchor:thumb.trailingAnchor constant:12],
+        [titleLabel.trailingAnchor constraintLessThanOrEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
+        [detailLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:2],
+        [detailLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
+        [detailLabel.trailingAnchor constraintLessThanOrEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
+        [artLabel.topAnchor constraintEqualToAnchor:detailLabel.bottomAnchor constant:2],
+        [artLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
+        [artLabel.trailingAnchor constraintLessThanOrEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
+    ]];
+
+    if (!self.tableView.editing) {
+        UIButton *removeButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        [removeButton setTitle:@"Remove" forState:UIControlStateNormal];
+        [removeButton setTitleColor:[UIColor systemRedColor] forState:UIControlStateNormal];
+        removeButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+        removeButton.translatesAutoresizingMaskIntoConstraints = NO;
+        removeButton.enabled = !inFlight;
+        [removeButton addTarget:self action:@selector(removeTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [cell.contentView addSubview:removeButton];
+        [NSLayoutConstraint activateConstraints:@[
+            [removeButton.topAnchor constraintEqualToAnchor:artLabel.bottomAnchor constant:6],
+            [removeButton.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
+        ]];
+        if (hasCover && !imageURL.length) {
+            UIButton *publishButton = [UIButton buttonWithType:UIButtonTypeSystem];
+            [publishButton setTitle:@"Publish art" forState:UIControlStateNormal];
+            [publishButton setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
+            publishButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+            publishButton.translatesAutoresizingMaskIntoConstraints = NO;
+            publishButton.enabled = !inFlight;
+            [publishButton addTarget:self action:@selector(publishArtTapped:) forControlEvents:UIControlEventTouchUpInside];
+            [cell.contentView addSubview:publishButton];
+            [NSLayoutConstraint activateConstraints:@[
+                [publishButton.topAnchor constraintEqualToAnchor:removeButton.topAnchor],
+                [publishButton.leadingAnchor constraintEqualToAnchor:removeButton.trailingAnchor constant:24],
+            ]];
+        }
+    }
+    return cell;
+}
+
+// Fetches a live song's public cover once and caches it; the row
+// reloads when it lands. Covers are small and the playlist is short,
+// so a plain session fetch is all this needs.
+- (void)loadArtForSongID:(NSString *)songID urlString:(NSString *)urlString {
+    if (!songID.length || !urlString.length) return;
+    if (self.artCache[songID] || [self.artFetchesInFlight containsObject:songID]) return;
+    NSURL *url = [NSURL URLWithString:urlString];
+    if (!url) return;
+    [self.artFetchesInFlight addObject:songID];
+    __weak typeof(self) weakSelf = self;
+    [[[NSURLSession sharedSession] dataTaskWithURL:url
+                                 completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        UIImage *image = data ? [UIImage imageWithData:data] : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            [strongSelf.artFetchesInFlight removeObject:songID];
+            if (!image) return;
+            strongSelf.artCache[songID] = image;
+            for (NSUInteger i = 0; i < strongSelf.approvedSongs.count; i++) {
+                id other = strongSelf.approvedSongs[i][@"id"];
+                if ([other isKindOfClass:[NSString class]] && [other isEqualToString:songID]) {
+                    [strongSelf.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:(NSInteger)i inSection:1]]
+                                                withRowAnimation:UITableViewRowAnimationNone];
+                    break;
+                }
+            }
+        });
+    }] resume];
+}
+
+- (void)publishArtTapped:(UIButton *)sender {
+    sender.enabled = NO;
+    [self publishArtForSongID:[self songIDForButton:sender]];
+}
+
+// Publishes the song's stored cover, under the same one-action-at-a-
+// time lock as every other moderation action.
+- (void)publishArtForSongID:(NSString *)songID {
+    if (![self beginActionForSongID:songID]) return;
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] publishCommunityArtForSong:songID adminSecret:self.adminSecret
+        completion:^(NSString *imageURL, NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        [strongSelf endActionForSongID:songID];
+        if (error) {
+            [strongSelf.tableView reloadData];
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't Publish Art"
+                                                                             message:error.localizedDescription
+                                                                      preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+            [strongSelf presentViewController:alert animated:YES completion:nil];
+            return;
+        }
+        NSMutableArray<NSDictionary *> *rows = [strongSelf.approvedSongs mutableCopy];
+        for (NSUInteger i = 0; i < rows.count; i++) {
+            id other = rows[i][@"id"];
+            if ([other isKindOfClass:[NSString class]] && [other isEqualToString:songID]) {
+                NSMutableDictionary *updated = [rows[i] mutableCopy];
+                if (imageURL.length) updated[@"image_url"] = imageURL;
+                rows[i] = updated;
+                break;
+            }
+        }
+        strongSelf.approvedSongs = rows;
+        [strongSelf.tableView reloadData];
+    }];
 }
 
 - (UITableViewCell *)removedCellForRow:(NSUInteger)row {
@@ -421,6 +698,71 @@
     [self.tableView reloadData];
     [self startPreviewForSubmission:submission];
     [self refreshPreviewBar];
+}
+
+#pragma mark - Swipe actions
+
+// The same actions the row buttons carry, one swipe away. The song id
+// is captured when the swipe begins, so a row shift mid-gesture can
+// never redirect an action onto a different song. A full swipe never
+// fires the first action — removing a song always takes the explicit
+// tap, and its confirmation.
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (tableView.editing) return nil;
+    NSArray<NSDictionary *> *rows = indexPath.section == 0 ? self.submissions
+                                : indexPath.section == 1 ? self.approvedSongs
+                                                         : self.removedSongs;
+    if (indexPath.row >= (NSInteger)rows.count) return nil;
+    NSDictionary *song = rows[(NSUInteger)indexPath.row];
+    id rawID = song[@"id"];
+    NSString *songID = [rawID isKindOfClass:[NSString class]] ? rawID : @"";
+    if (!songID.length) return nil;
+    NSMutableArray<UIContextualAction *> *actions = [NSMutableArray array];
+    __weak typeof(self) weakSelf = self;
+    if (indexPath.section == 0) {
+        UIContextualAction *approve = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal
+            title:@"Approve" handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+                [weakSelf moderateSongID:songID approve:YES];
+                completion(YES);
+            }];
+        approve.backgroundColor = [UIColor systemGreenColor];
+        UIContextualAction *reject = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive
+            title:@"Reject" handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+                [weakSelf moderateSongID:songID approve:NO];
+                completion(YES);
+            }];
+        [actions addObject:reject];
+        [actions addObject:approve];
+    } else if (indexPath.section == 1) {
+        UIContextualAction *remove = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive
+            title:@"Remove" handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+                [weakSelf confirmRemoveSongID:songID fromButton:nil];
+                completion(YES);
+            }];
+        [actions addObject:remove];
+        NSString *imageURL = [song[@"image_url"] isKindOfClass:[NSString class]] ? song[@"image_url"] : nil;
+        BOOL hasCover = [song[@"has_cover"] isKindOfClass:[NSNumber class]] ? [song[@"has_cover"] boolValue] : NO;
+        if (hasCover && !imageURL.length) {
+            UIContextualAction *publish = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal
+                title:@"Publish art" handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+                    [weakSelf publishArtForSongID:songID];
+                    completion(YES);
+                }];
+            publish.backgroundColor = [EZTheme goldColor];
+            [actions addObject:publish];
+        }
+    } else {
+        UIContextualAction *restore = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal
+            title:@"Restore" handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+                [weakSelf restoreSongID:songID];
+                completion(YES);
+            }];
+        restore.backgroundColor = [UIColor systemGreenColor];
+        [actions addObject:restore];
+    }
+    UISwipeActionsConfiguration *config = [UISwipeActionsConfiguration configurationWithActions:actions];
+    config.performsFirstActionWithFullSwipe = NO;
+    return config;
 }
 
 #pragma mark - Moderation
@@ -510,6 +852,13 @@
     NSString *songID = [self songIDForButton:sender];
     if (!songID.length) return;
     sender.enabled = NO;
+    [self confirmRemoveSongID:songID fromButton:sender];
+}
+
+// The removal confirmation, shared by the row button and the swipe
+// action. Cancelling re-enables the button that asked (a swipe passes
+// no button).
+- (void)confirmRemoveSongID:(NSString *)songID fromButton:(UIButton *)button {
     NSString *title = @"this song";
     for (NSDictionary *song in self.approvedSongs) {
         if ([song[@"id"] isEqualToString:songID]) {
@@ -520,7 +869,7 @@
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Remove from playlist?"
         message:[NSString stringWithFormat:@"\"%@\" will come off the playlist. Nothing is deleted — its plays and likes are kept, and you can restore it from the Removed list.", title]
         preferredStyle:UIAlertControllerStyleAlert];
-    __weak UIButton *weakButton = sender;
+    __weak UIButton *weakButton = button;
     [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel
                                             handler:^(UIAlertAction *action) { weakButton.enabled = YES; }]];
     __weak typeof(self) weakSelf = self;
