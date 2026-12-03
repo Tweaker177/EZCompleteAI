@@ -515,7 +515,13 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
             if ([paySymbol isEqualToString:@"cannon"]) { cannonLine = YES; break; }
         }
         if (cannonLine) [self playCannon];
-        NSInteger totalBet = MAX(1, PlunderInteger(result[@"wager"]));
+        // Win tiers measure payout against the spin's real bet. The
+        // server's "wager" is the amount CHARGED — 0 on free spins —
+        // which made a 150 payout on a 100 bet read as a 150x MEGA
+        // WIN during bonus and claim spins. "bet_coins" is the
+        // validated bet for every spin, free ones included (a free
+        // spin must play at its stored bet or the server rejects it).
+        NSInteger totalBet = MAX(1, PlunderInteger(result[@"bet_coins"]));
         BOOL jackpot = payout > 0 && PlunderBool(result[@"is_jackpot"]);
         if (winLines.count) {
             NSInteger linePasses = jackpot ? MAX(1, (NSInteger)ceil(9.0 / (1.55 * winLines.count))) : (winLines.count<=2?4:winLines.count<=4?3:2);
