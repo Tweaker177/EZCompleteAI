@@ -261,7 +261,7 @@ static UIImage *PGSnowImage(void) {
 
 #pragma mark - Main screen
 
-@interface BRPenguinParadeSlotViewController ()
+@interface BRPenguinParadeSlotViewController () <UIGestureRecognizerDelegate>
 @property (nonatomic) BOOL midnightFoundry;
 - (Class)slotArt;
 @property (nonatomic, strong) BRPenguinParadeAudio *audio;
@@ -960,6 +960,8 @@ static UIImage *PGSnowImage(void) {
     UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)];
     spinHold.minimumPressDuration = 1.0;
     [self.spinButton addGestureRecognizer:spinHold];
+    forceBonusHold.delegate = self;
+    spinHold.delegate = self;
 
     // Snow settled along the cabinet's top edge, and a decorative
     // arrow at each side of the reels. Neither takes touches.
@@ -1414,9 +1416,19 @@ static UIImage *PGSnowImage(void) {
     // _busy no longer blocks the arm: a 10-second hold now starts
     // auto-spin at the 1-second mark, and the arm simply lands on
     // whichever paid spin comes next.
-    if (self.midnightFoundry || _pickPending) return;
+    if (_pickPending) return;
     _forceBonusArmed = YES;
     [self haptic:UIImpactFeedbackStyleHeavy];
+}
+
+// Both SPIN-button holds track the same touch. Without simultaneous
+// recognition the 1-second hold recognizer fails the 10-second one
+// on every press (the default exclusivity between recognizers on
+// one view), so the long hold could never land once the shorter
+// hold existed.
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
+    shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
+    return YES;
 }
 
 - (void)spinTapped {
@@ -1517,7 +1529,7 @@ static UIImage *PGSnowImage(void) {
 
     NSUInteger epoch = _epoch;
     NSMutableDictionary *spinBody = [@{@"lines": @(lines), @"bet_per_line": @(bet)} mutableCopy];
-    if (!self.midnightFoundry && _forceBonusArmed && !free) { spinBody[@"force_bonus"] = @YES; _forceBonusArmed = NO; }
+    if (_forceBonusArmed && !free) { spinBody[@"force_bonus"] = @YES; _forceBonusArmed = NO; }
     if (self.vipMode) spinBody[@"vip"] = @YES;
     [self request:spinBody completion:^(NSDictionary *result, NSString *error, NSInteger status) {
         if (self->_epoch != epoch || self->_leaving) return;
