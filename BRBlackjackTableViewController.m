@@ -399,7 +399,16 @@ static const NSInteger kMaxManifestAttempts = 8;
     BRBlackjackActivateAudioSession();
     player.delegate = self;
     [player prepareToPlay];
-    [player play];
+    if (![player play]) {
+        // A clip that cannot start never calls the audio delegate, so
+        // without this the announcer would stay busy forever — and while
+        // it is busy the table holds every new state behind it, so the
+        // screen looks frozen at the last shown state even though bets
+        // keep settling on the server. Skip the word like a missing clip.
+        _currentIndex += 1;
+        [self playCurrentKey];
+        return;
+    }
     _player = player;
     if (!_currentHadAudio && self.speakingHandler) self.speakingHandler(YES);
     _currentHadAudio = YES;
