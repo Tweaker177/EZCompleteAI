@@ -303,13 +303,15 @@
         [self.scrollView addSubview:self.systemMsgView];
         y += minTextViewHeight + 10;
 
-        // ── Sliders ───────────────────────────────────────────────────────────────
+#ifdef DEBUG
+        // ── Sliders (debug builds only — release builds use standard settings) ──
         self.tempLabel  = [self addLabel:@"Temperature: 0.70" y:&y];
         self.tempSlider = [self addSlider:w y:&y min:0 max:2];
         self.helperTempLabel  = [self addLabel:@"Helper Temperature: 0.20" y:&y];
         self.helperTempSlider = [self addSlider:w y:&y min:0 max:0.5f];
         self.freqLabel  = [self addLabel:@"Freq Penalty: 0.00" y:&y];
         self.freqSlider = [self addSlider:w y:&y min:-2 max:2];
+#endif
 
         // ── Speed Mode ────────────────────────────────────────────────────────────
         [self addSection:@"⚡ Speed" y:&y];
@@ -956,12 +958,14 @@
     }
 
     - (void)updateLabels {
+#ifdef DEBUG
         self.tempLabel.text = [NSString stringWithFormat:@"Temperature: %.2f",
                                self.tempSlider.value];
         self.helperTempLabel.text = [NSString stringWithFormat:@"Helper Temperature: %.2f",
                                      self.helperTempSlider.value];
         self.freqLabel.text = [NSString stringWithFormat:@"Freq Penalty: %.2f",
                                self.freqSlider.value];
+#endif
     }
 /*
     - (void)updateVideoLabels {
@@ -1133,12 +1137,14 @@
 
         // ── Non-sensitive settings ────────────────────────────────────────────────
         self.systemMsgView.text       = [defaults stringForKey:@"modelPreferences"] ?: @"";
+#ifdef DEBUG
         self.tempSlider.value         = [defaults floatForKey:@"temperature"] ?: 0.7f;
         id helperTempRaw = [defaults objectForKey:kHelperTemperatureDefaultsKey];
         float helperTemp = [helperTempRaw respondsToSelector:@selector(floatValue)]
             ? [helperTempRaw floatValue] : 0.2f;
         self.helperTempSlider.value   = MIN(0.5f, MAX(0.0f, helperTemp));
         self.freqSlider.value         = [defaults floatForKey:@"frequency"];
+#endif
         self.elVoiceField.text        = [defaults stringForKey:@"elevenVoiceID"];
         self.webSearchSwitch.on       = [defaults boolForKey:@"webSearchEnabled"];
         self.helperDirectAnswersSwitch.on = [defaults boolForKey:@"HelperDirectAnswersEnabled"];
@@ -1161,9 +1167,11 @@
         NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 
         [defaults setObject:self.systemMsgView.text     forKey:@"modelPreferences"];
+#ifdef DEBUG
         [defaults setFloat:self.tempSlider.value        forKey:@"temperature"];
         [defaults setFloat:self.helperTempSlider.value  forKey:kHelperTemperatureDefaultsKey];
         [defaults setFloat:self.freqSlider.value        forKey:@"frequency"];
+#endif
         [defaults setObject:self.elVoiceField.text      forKey:@"elevenVoiceID"];
         [defaults setBool:self.webSearchSwitch.isOn     forKey:@"webSearchEnabled"];
         [defaults setBool:self.helperDirectAnswersSwitch.isOn forKey:@"HelperDirectAnswersEnabled"];
