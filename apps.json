@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.45",
+          "buildVersion": "7.2.45",
+          "date": "2026-12-04",
+          "localizedDescription": "## What's Changed\n* feat(featured): editable playlist — drag reorder, art state, swipe actions by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/446\n* Pin blackjack and roulette tables against pull-to-dismiss by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/447\n* Plunder: win tiers measured against the real bet (free spins no longer read as jackpots) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/448\n* Penguin Parade: diagonal gold VIP badge beside the title (VIP mode) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/450\n* Chat history is append-only: remove the history-budget re-windowing by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/449\n* Fix pin-tables build break: modalInPresentation setter by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/451\n* Seahorse video: recover renders that finished while the composer was closed by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/452\n* Remove the Seahorse NSFW feature from the client by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/453\n* Remove the removed feature's leftover strings and doc mentions by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/455\n* Slot Test Mode switch in Settings (debug builds, owner accounts only) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/456\n* Referral card in Settings: shareable image with your own code in it by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/459\n* Win GIF: capture the live view hierarchy instead of a snapshot view by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/460\n* Temperature, Helper Temperature and Freq Penalty sliders: debug builds only by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/458\n* Fix referral card build break (missing gradient argument) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/461\n* Midnight Foundry: distinct per-…",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.45/EZCompleteUI-7.2.45-release.ipa",
+          "size": 11920006,
+          "sha256": "82a059bd73a333a0be6ae4681d7fb94c6f96c76c0d8fee45d2bc12e92cc43084",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.43",
           "buildVersion": "7.2.43",
           "date": "2026-12-02",
