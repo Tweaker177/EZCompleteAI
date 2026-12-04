@@ -37,7 +37,6 @@ automatically, then open the app and check your balance.
 - Artist-friendly controls: a large, keyboard-aware edit prompt, configurable size, quality, output format, background, moderation, and variation settings — keep refining from the gallery without losing the source material.
 - Resilient gallery generation: transient network failures retry automatically, progress stays visible, and results are saved as sibling images rather than overwriting the original.
 - Presentation-ready export: download the clean result, share a branded image with the prompt and gradient border, or create looping before/after GIF exports. Image models can also generate animated GIFs directly from a prompt.
-- **Adults-only image generation** (`seahorse-image`, 18+): a separate generator gated by a one-time government-ID check — an AI reads the date of birth, the server does the 18+ math, and the ID itself is never stored — plus a likeness check for reference photos against your enrollment. A flat 50 coins per image.
 - File and vision workflows for images, PDFs, ePub, text, HTML, RTF, CSV, and JSON files.
 - **AI Music:** create songs from a text description — instrumental or vocal, chosen duration, variants — and keep them in a dedicated music library. A full-screen player shows the cover art at full width with lyrics, favorites, and a play queue, and playback continues on the lock screen. Chat can also turn a music request into a generated song directly in the conversation, and songs the chat model writes keep their lyrics in the player.
 - **Sounds:** generate any sound you can describe, up to 30 seconds, with an optional seamless loop — rain, ambience, effects, background beds. Sounds live in their own library with a built-in clip editor (trim, insert silence, normalize, speed, pitch/reverb/echo/EQ effects), and any sound can be mixed under a video or used as the background bed for a text-to-speech scene.
@@ -58,7 +57,7 @@ The picker is the source of truth for models exposed by the app.
 | Group | Models |
 | --- | --- |
 | Chat | `gpt-6.2-astra`, `gpt-6-astra`, `gpt-6.2-sol`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`, `gpt-5-mini`, `gpt-4o`, `gpt-4o-mini` |
-| Image generation | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare`, `gpt-image-2`, `gpt-image-1-mini`, `seahorse-image` (NSFW, 18+) |
+| Image generation | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare`, `gpt-image-2`, `gpt-image-1-mini` |
 | Audio transcription | `whisper-1` |
 
 The GPT-6 family: the Astra models for the most demanding reasoning and coding work, the Sol models for a near-Astra intelligence/cost balance, `gpt-6.1-terra` as the everyday balanced choice, and `gpt-6-luna` for fast, high-volume work. Pick **Auto** and the app chooses a model per request; picking a model yourself runs exactly that model. Astra and Sol models require a prior EZCompleteUI purchase; the others do not, although every request uses coins.
@@ -134,7 +133,7 @@ The build script stages the app, applies the required microphone, speech-recogni
 
 ```text
 EZCompleteUI/
-├── ViewController.m                         # Main chat UI, model routing, attachments, Seahorse flow
+├── ViewController.m                         # Main chat UI, model routing, attachments
 ├── helpers.m                                # Threads, memory, attachments, logging, context routing
 ├── EZModelPickerViewController.m            # Current model picker sections and labels
 ├── EZImageGridCell.m                        # Inline generated-image presentation
