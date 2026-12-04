@@ -14,6 +14,7 @@
 
 #import "BRPenguinParadeSlotViewController.h"
 #import "BRSlotChatBar.h"
+#import "BRWinGIFRecorder.h"
 #import "BRPenguinParadeEngine.h"
 #import "BRPenguinParadeArt.h"
 #import "BRMidnightFoundryArt.h"
@@ -262,6 +263,7 @@ static UIImage *PGSnowImage(void) {
 #pragma mark - Main screen
 
 @interface BRPenguinParadeSlotViewController () <UIGestureRecognizerDelegate>
+@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic) BOOL midnightFoundry;
 - (Class)slotArt;
 @property (nonatomic, strong) BRPenguinParadeAudio *audio;
@@ -2066,8 +2068,12 @@ static NSArray<UIColor *> *PGLineColors(void) {
     }
     if (PGBool(res[@"is_jackpot"])) {
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
+        self.winGIF.fileBaseName = self.midnightFoundry ? @"midnight-foundry-big-win" : @"penguin-parade-big-win";
+        [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
     } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
+        self.winGIF.fileBaseName = self.midnightFoundry ? @"midnight-foundry-big-win" : @"penguin-parade-big-win";
+        [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
@@ -2641,6 +2647,11 @@ static NSArray<UIColor *> *PGLineColors(void) {
     [self setMessage:PGLoc(@"BRSlot.PG.Idle", @"Match 3 or more symbols from the left on a payline.") highlight:NO];
     [self refreshState];
     if (_autoSpin) [self after:0.45 do:^{ [self autoSpinNext]; }];
+}
+
+- (BRWinGIFRecorder *)winGIF {
+    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"penguin-parade-big-win"];
+    return _winGIF;
 }
 
 @end

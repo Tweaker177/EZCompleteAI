@@ -23,6 +23,7 @@
 
 #import "BRNitroRallySlotViewController.h"
 #import "BRSlotChatBar.h"
+#import "BRWinGIFRecorder.h"
 #import "BRNitroRallyArt.h"
 #import "BRNitroRallyAudio.h"
 #import "EZAuthManager.h"
@@ -269,6 +270,7 @@ static const int kNRPays[8][3] = {
 #pragma mark - Main screen
 
 @interface BRNitroRallySlotViewController ()
+@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) BRNitroRallyAudio *audio;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
 @property (nonatomic, strong) NRGradientView *background;
@@ -309,10 +311,6 @@ static const int kNRPays[8][3] = {
 @property (nonatomic, copy) dispatch_block_t raceStakesThen;
 @property (nonatomic, assign) BOOL raceSkipRequested;
 @property (nonatomic, assign) CGFloat raceTrackMax, raceRoadWidth;
-@property (nonatomic, strong) NSMutableArray<UIImage *> *gifFrames;
-@property (nonatomic, strong) UIButton *gifButton;
-@property (nonatomic, strong) NSURL *gifURL;
-@property (nonatomic, strong) NSURL *videoURL;
 @end
 
 @implementation BRNitroRallySlotViewController {
@@ -451,7 +449,7 @@ static const int kNRPays[8][3] = {
         if (self.raceStakesCard) [self.raceStakesCard removeFromSuperview];
         _autoSpin = NO;
         [self refreshSpinButtonTitle];
-        if (self.gifButton) [self.gifButton removeFromSuperview];
+        [_winGIF reset];
     }
 }
 
@@ -1276,8 +1274,7 @@ static const int kNRPays[8][3] = {
 
 - (void)beginSpin {
     _busy = YES;
-    [self.gifButton removeFromSuperview];
-    self.gifButton = nil;
+    [_winGIF reset];
     [self updateControls];
     [self clearHighlights];
     [self removeWildBlocksAnimated:YES];
@@ -2235,242 +2232,12 @@ static const int kNRPays[8][3] = {
     [self after:0.9 do:^{
         if (bonus > 0 && [BRSlotCelebration celebrateBigWinInView:self.view payout:bonus totalBet:MAX(1, self->_spinWager)]) {
             [self.audio playFlagFanfare];
-            [self captureCelebrationGIF];
+            [self.winGIF captureCelebration];
             [self after:5.6 do:completion];
         } else {
             completion();
         }
     }];
-}
-
-#pragma mark - Win GIF
-
-/// Big celebrations (BIG / HUGE / MEGA WIN and JACKPOT) quietly take five
-/// snapshots while they play — the winning board, the coin volcano, the
-/// banner — and stitch them into an animated GIF. When it is ready a
-/// Download GIF button appears; the share sheet is how iOS saves it.
-- (void)captureCelebrationGIF {
-    [self.gifButton removeFromSuperview];
-    self.gifButton = nil;
-    self.gifURL = nil;
-    self.videoURL = nil;
-    NSMutableArray<UIImage *> *frames = [NSMutableArray array];
-    self.gifFrames = frames;
-    NSArray<NSNumber *> *times = @[@0.05, @0.9, @1.8, @2.7, @3.6];
-    for (NSUInteger i = 0; i < times.count; i++) {
-        BOOL last = (i == times.count - 1);
-        [self after:times[i].doubleValue do:^{
-            UIImage *frame = [self celebrationSnapshot];
-            if (frame) [frames addObject:frame];
-            if (last && frames.count >= 2) [self buildCelebrationGIFWithFrames:frames];
-        }];
-    }
-}
-
-- (UIImage *)celebrationSnapshot {
-    CGSize full = self.view.bounds.size;
-    if (full.width < 10 || full.height < 10) return nil;
-    // Draw the LIVE view hierarchy. Both earlier attempts went through
-    // a snapshot view — first drawing the snapshot view itself, then
-    // rendering its layer — and both produced frames containing only
-    // the background fill: a snapshot view's content is a
-    // render-server surface meant for on-screen compositing and does
-    // not redraw into an offscreen context by either route (the first
-    // attempt's own notes recorded the draw route rendering nothing;
-    // the layer route behaves the same). drawViewHierarchyInRect with
-    // afterScreenUpdates:YES performs a real rendering pass of the
-    // current screen, emitter particles included.
-    CGFloat targetWidth = 480;
-    CGFloat scale = targetWidth / full.width;
-    CGSize target = CGSizeMake(targetWidth, full.height * scale);
-    UIGraphicsImageRendererFormat *format = [[UIGraphicsImageRendererFormat alloc] init];
-    format.scale = UIScreen.mainScreen.scale;
-    format.opaque = YES;
-    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:target format:format];
-    UIColor *bg = self.view.backgroundColor ?: UIColor.blackColor;
-    return [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull ctx) {
-        [bg setFill];
-        UIRectFill(CGRectMake(0, 0, target.width, target.height));
-        [self.view drawViewHierarchyInRect:CGRectMake(0, 0, target.width, target.height)
-                        afterScreenUpdates:YES];
-    }];
-}
-
-- (void)buildCelebrationGIFWithFrames:(NSArray<UIImage *> *)frames {
-    NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"nitro-rally-big-win.gif"]];
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        CGImageDestinationRef dest = CGImageDestinationCreateWithURL((__bridge CFURLRef)url, (__bridge CFStringRef)UTTypeGIF.identifier, frames.count, NULL);
-        if (!dest) return;
-        NSDictionary *gifProps = @{(__bridge NSString *)kCGImagePropertyGIFDictionary: @{(__bridge NSString *)kCGImagePropertyGIFLoopCount: @0}};
-        CGImageDestinationSetProperties(dest, (__bridge CFDictionaryRef)gifProps);
-        NSDictionary *frameProps = @{(__bridge NSString *)kCGImagePropertyGIFDictionary: @{(__bridge NSString *)kCGImagePropertyGIFDelayTime: @0.55}};
-        for (UIImage *frame in frames) {
-            CGImageDestinationAddImage(dest, frame.CGImage, (__bridge CFDictionaryRef)frameProps);
-        }
-        BOOL ok = CGImageDestinationFinalize(dest);
-        CFRelease(dest);
-        if (!ok) return;
-        // The celebration GIF also lands in the in-app gallery
-        // automatically, so a big win is kept there without the
-        // player having to save it from the share sheet. Identical
-        // bytes are deduplicated by the save helper.
-        NSData *gifData = [NSData dataWithContentsOfURL:url];
-        if (gifData) EZPhotoGallerySave(gifData, @"nitro-rally-big-win.gif");
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (self->_leaving) return;
-            self.gifURL = url;
-            [self showGIFDownloadButton];
-        });
-    });
-}
-
-- (void)showGIFDownloadButton {
-    [self.gifButton removeFromSuperview];
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-    [button setImage:[UIImage systemImageNamed:@"square.and.arrow.down"] forState:UIControlStateNormal];
-    [button setTitle:[@" " stringByAppendingString:NRLoc(@"BRSlot.NR.Win.Save", @"Save Win")] forState:UIControlStateNormal];
-    button.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
-    [button setTitleColor:NRGold() forState:UIControlStateNormal];
-    button.tintColor = NRGold();
-    button.backgroundColor = [NRC(0x10131F) colorWithAlphaComponent:0.92];
-    button.layer.cornerRadius = 22;
-    button.layer.borderWidth = 1;
-    button.layer.borderColor = [NRGold() colorWithAlphaComponent:0.6].CGColor;
-    button.frame = CGRectMake((self.view.bounds.size.width - 210) / 2, self.view.bounds.size.height - 170, 210, 44);
-    button.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin;
-    [button addTarget:self action:@selector(gifDownloadTapped) forControlEvents:UIControlEventTouchUpInside];
-    // Dismiss affordance: a small x inside the pill's right edge (a
-    // subview, so it comes and goes with the pill — every existing
-    // removal site only has to remove the pill). Before this the only
-    // ways to clear the button were spinning again or leaving.
-    UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
-    UIImageSymbolConfiguration *xcfg = [UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightBold];
-    [close setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:xcfg] forState:UIControlStateNormal];
-    close.tintColor = NRGold();
-    close.frame = CGRectMake(210 - 32, 9, 26, 26);
-    [close addTarget:self action:@selector(gifDismissTapped) forControlEvents:UIControlEventTouchUpInside];
-    [button addSubview:close];
-    [self.view addSubview:button];
-    self.gifButton = button;
-    button.alpha = 0;
-    button.transform = CGAffineTransformMakeScale(0.85, 0.85);
-    [UIView animateWithDuration:0.3 delay:0 usingSpringWithDamping:0.6 initialSpringVelocity:0 options:0 animations:^{
-        button.alpha = 1;
-        button.transform = CGAffineTransformIdentity;
-    } completion:nil];
-    // And it clears itself after 15 seconds if it is still up.
-    __weak UIButton *weakButton = button;
-    [self after:15 do:^{
-        if (self.gifButton && self.gifButton == weakButton) [self gifDismissTapped];
-    }];
-}
-
-- (void)gifDismissTapped {
-    UIButton *button = self.gifButton;
-    if (!button) return;
-    self.gifButton = nil;
-    [UIView animateWithDuration:0.25 animations:^{ button.alpha = 0; }
-                     completion:^(BOOL f) { [button removeFromSuperview]; }];
-}
-
-- (void)gifDownloadTapped {
-    if (!self.gifURL) return;
-    // Saving offers both formats: the GIF (already built and already
-    // in the gallery) or a short video rendered from the same frames.
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:NRLoc(@"BRSlot.NR.Win.SaveTitle", @"Save your win")
-                                                                   message:nil
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    [sheet addAction:[UIAlertAction actionWithTitle:NRLoc(@"BRSlot.NR.Win.SaveGIF", @"GIF")
-                                               style:UIAlertActionStyleDefault
-                                             handler:^(UIAlertAction *action) { [self shareWinFile:self.gifURL]; }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:NRLoc(@"BRSlot.NR.Win.SaveVideo", @"Video")
-                                               style:UIAlertActionStyleDefault
-                                             handler:^(UIAlertAction *action) { [self shareWinVideo]; }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:NRLoc(@"BRSlot.NR.Win.Cancel", @"Cancel")
-                                               style:UIAlertActionStyleCancel
-                                             handler:nil]];
-    sheet.popoverPresentationController.sourceView = self.gifButton;
-    sheet.popoverPresentationController.sourceRect = self.gifButton.bounds;
-    [self presentViewController:sheet animated:YES completion:nil];
-}
-
-- (void)shareWinFile:(NSURL *)url {
-    if (!url) return;
-    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[url] applicationActivities:nil];
-    share.popoverPresentationController.sourceView = self.gifButton;
-    share.popoverPresentationController.sourceRect = self.gifButton.bounds;
-    [self presentViewController:share animated:YES completion:nil];
-}
-
-- (void)shareWinVideo {
-    if (self.videoURL) { [self shareWinFile:self.videoURL]; return; }
-    NSArray<UIImage *> *frames = [self.gifFrames copy];
-    if (frames.count < 2) return;
-    [self buildWinVideoWithFrames:frames completion:^(NSURL *url) {
-        if (!url) return;
-        self.videoURL = url;
-        NSData *data = [NSData dataWithContentsOfURL:url];
-        if (data) EZPhotoGallerySave(data, @"nitro-rally-big-win.mp4");
-        [self shareWinFile:url];
-    }];
-}
-
-/// Renders the captured celebration frames as a short H.264 video,
-/// each frame held for the same 0.55s it shows in the GIF.
-- (void)buildWinVideoWithFrames:(NSArray<UIImage *> *)frames
-                     completion:(void (^)(NSURL * _Nullable url))completion {
-    NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"nitro-rally-big-win.mp4"]];
-    [[NSFileManager defaultManager] removeItemAtURL:url error:nil];
-    CGImageRef first = frames.firstObject.CGImage;
-    NSInteger width = (NSInteger)CGImageGetWidth(first) & ~1;
-    NSInteger height = (NSInteger)CGImageGetHeight(first) & ~1;
-    if (!first || width < 2 || height < 2) { if (completion) completion(nil); return; }
-    AVAssetWriter *writer = [[AVAssetWriter alloc] initWithURL:url fileType:AVFileTypeMPEG4 error:nil];
-    if (!writer) { if (completion) completion(nil); return; }
-    AVAssetWriterInput *input = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo
-                                                                    outputSettings:@{ AVVideoCodecKey: AVVideoCodecTypeH264,
-                                                                                      AVVideoWidthKey: @(width),
-                                                                                      AVVideoHeightKey: @(height) }];
-    input.expectsMediaDataInRealTime = NO;
-    AVAssetWriterInputPixelBufferAdaptor *adaptor =
-        [[AVAssetWriterInputPixelBufferAdaptor alloc] initWithAssetWriterInput:input
-            sourcePixelBufferAttributes:@{ (NSString *)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
-                                           (NSString *)kCVPixelBufferWidthKey: @(width),
-                                           (NSString *)kCVPixelBufferHeightKey: @(height) }];
-    if (![writer canAddInput:input]) { if (completion) completion(nil); return; }
-    [writer addInput:input];
-    [writer startWriting];
-    [writer startSessionAtSourceTime:kCMTimeZero];
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        CMTime frameDuration = CMTimeMake(55, 100);
-        CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
-        for (NSUInteger i = 0; i < frames.count; i++) {
-            while (!input.readyForMoreMediaData) [NSThread sleepForTimeInterval:0.01];
-            CVPixelBufferRef buffer = NULL;
-            if (CVPixelBufferPoolCreatePixelBuffer(NULL, adaptor.pixelBufferPool, &buffer) != kCVReturnSuccess || !buffer) break;
-            CVPixelBufferLockBaseAddress(buffer, 0);
-            CGContextRef ctx = CGBitmapContextCreate(CVPixelBufferGetBaseAddress(buffer),
-                                                     (size_t)width, (size_t)height, 8,
-                                                     CVPixelBufferGetBytesPerRow(buffer), rgb,
-                                                     kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst);
-            if (ctx) {
-                CGContextTranslateCTM(ctx, 0, height);
-                CGContextScaleCTM(ctx, 1, -1);
-                CGContextDrawImage(ctx, CGRectMake(0, 0, width, height), frames[i].CGImage);
-                CGContextRelease(ctx);
-            }
-            CVPixelBufferUnlockBaseAddress(buffer, 0);
-            [adaptor appendPixelBuffer:buffer withPresentationTime:CMTimeMultiply(frameDuration, (int32_t)i)];
-            CVPixelBufferRelease(buffer);
-        }
-        CGColorSpaceRelease(rgb);
-        [input markAsFinished];
-        [writer finishWritingWithCompletionHandler:^{
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (completion) completion(writer.status == AVAssetWriterStatusCompleted ? url : nil);
-            });
-        }];
-    });
 }
 
 #pragma mark Flag wilds
@@ -2954,11 +2721,11 @@ static NSArray<UIColor *> *NRLineColors(void) {
     if (NRBool(res[@"is_jackpot"])) {
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
         [self.audio playJackpotCelebration];
-        [self captureCelebrationGIF];
+        [self.winGIF captureCelebration];
         celebrated = YES;
     } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
         [self.audio playFlagFanfare];
-        [self captureCelebrationGIF];
+        [self.winGIF captureCelebration];
         celebrated = YES;
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
@@ -3064,6 +2831,11 @@ static NSArray<UIColor *> *NRLineColors(void) {
     [host.layer addSublayer:emitter];
     [self after:duration do:^{ emitter.birthRate = 0; }];
     [self after:duration + 5.6 do:^{ [emitter removeFromSuperlayer]; }];
+}
+
+- (BRWinGIFRecorder *)winGIF {
+    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"nitro-rally-big-win"];
+    return _winGIF;
 }
 
 @end
