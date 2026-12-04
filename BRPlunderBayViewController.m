@@ -5,6 +5,7 @@
 #import "EZAppErrorReporter.h"
 #import "EZCoinStoreViewController.h"
 #import "BRSlotChatBar.h"
+#import "BRWinGIFRecorder.h"
 #import <AVFoundation/AVFoundation.h>
 #import <objc/message.h>
 
@@ -31,6 +32,7 @@ static NSInteger PlunderInteger(id value) { return [value respondsToSelector:@se
 static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(boolValue)] ? [value boolValue] : NO; }
 
 @interface BRPlunderBayViewController () <AVAudioPlayerDelegate>
+@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) NSMutableArray<NSArray<UIImageView *> *> *reels;
 @property (nonatomic, strong) UILabel *balanceLabel, *bonusLabel, *messageLabel;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
@@ -534,15 +536,16 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
         BOOL showSessionTotal = wasFreeSpin && self.freeSpinsRemaining == 0 && self.freeSpinSessionTotal > 0;
         if (jackpot) {
             [self showJackpot:payout pauseForFreeSpinSummary:showSessionTotal];
+            [self.winGIF captureCelebration];
         } else {
-            if (payout > 0) [BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:totalBet];
+            if (payout > 0 && [BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:totalBet]) [self.winGIF captureCelebration];
             if (payout || awarded) [self showWin:payout awarded:awarded];
         }
         self.pendingSpinResult = nil;
         self.spinning=NO; self.spinButton.enabled=self.maxButton.enabled=YES; [self updateBonusLabel];
         NSTimeInterval presentationDelay = jackpot ? 7.05 : 0;
         if (balance==0 && self.freeSpinsRemaining==0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((presentationDelay + .5)*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ if (self.view.window) [self showCoinStore]; });
-        if (showSessionTotal) { NSInteger total=self.freeSpinSessionTotal; self.freeSpinSessionTotal=0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((presentationDelay + .75)*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ if (self.view.window) [self showFreeSpinsComplete:total]; }); }
+        if (showSessionTotal) { NSInteger total=self.freeSpinSessionTotal; self.freeSpinSessionTotal=0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((presentationDelay + .75)*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ if (self.view.window) { [self showFreeSpinsComplete:total]; if (total >= 20 * totalBet) [self.winGIF captureCelebration]; } }); }
         // A win's line celebration is still running at this point, and
         // it schedules the next spin itself when it finishes — starting
         // one here would cut it off after 0.45s. No win, no wait.
@@ -858,4 +861,9 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     [NSLayoutConstraint activateConstraints:@[[text.topAnchor constraintEqualToAnchor:sheet.view.safeAreaLayoutGuide.topAnchor],[text.leadingAnchor constraintEqualToAnchor:sheet.view.leadingAnchor],[text.trailingAnchor constraintEqualToAnchor:sheet.view.trailingAnchor],[text.bottomAnchor constraintEqualToAnchor:sheet.view.safeAreaLayoutGuide.bottomAnchor]]];
     [self presentViewController:sheet animated:YES completion:nil];
 }
+- (BRWinGIFRecorder *)winGIF {
+    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"plunder-bay-big-win"];
+    return _winGIF;
+}
+
 @end

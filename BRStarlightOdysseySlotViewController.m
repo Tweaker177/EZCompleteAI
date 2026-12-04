@@ -15,6 +15,7 @@
 #import <UIKit/UIKit.h>
 #import "BRStarlightOdysseySlotViewController.h"
 #import "BRSlotChatBar.h"
+#import "BRWinGIFRecorder.h"
 #import "BRStarlightOdysseyEngine.h"
 #import "BRStarlightOdysseyArt.h"
 #import "BRStarlightOdysseyAudio.h"
@@ -189,6 +190,7 @@ static UIImage *SOParticleImage(BOOL coin) {
 #pragma mark - Main screen
 
 @interface BRStarlightOdysseySlotViewController ()
+@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) BRStarlightOdysseyAudio *audio;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
 @property (nonatomic, strong) SOGradientView *background;
@@ -1424,8 +1426,10 @@ static NSArray<UIColor *> *SOLineColors(void) {
     }
     if (SOBool(res[@"is_jackpot"])) {
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
+        [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
     } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
+        [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
@@ -1909,6 +1913,11 @@ static NSArray<UIColor *> *SOLineColors(void) {
     [self setMessage:SOLoc(@"BRSlot.SO.Idle", @"Match 3 or more symbols from the left on a payline.") highlight:NO];
     [self refreshState];
     if (_autoSpin) [self after:0.45 do:^{ [self autoSpinNext]; }];
+}
+
+- (BRWinGIFRecorder *)winGIF {
+    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"starlight-odyssey-big-win"];
+    return _winGIF;
 }
 
 @end
