@@ -24,6 +24,8 @@
 #import "EZTTSClipEditViewController.h"
 #import "TextToSpeechViewController.h"
 #import "EZMediaPlayerManager.h"
+#import "EZCommunityTTSViewController.h"
+#import "EZMusicService.h"
 #import "helpers.h"
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
@@ -213,6 +215,18 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.combineBarButtonItem.enabled = NO;
     self.selectBarButtonItem.tintColor = EZTTSNeonCyan();
     self.combineBarButtonItem.tintColor = EZTTSNeonPink();
+
+    self.navigationItem.leftBarButtonItem =
+        [[UIBarButtonItem alloc] initWithTitle:@"★ Featured"
+                                         style:UIBarButtonItemStylePlain
+                                        target:self
+                                        action:@selector(openFeaturedTTS)];
+    self.navigationItem.leftBarButtonItem.tintColor = EZTTSNeonCyan();
+}
+
+- (void)openFeaturedTTS {
+    EZCommunityTTSViewController *featured = [[EZCommunityTTSViewController alloc] init];
+    [self.navigationController pushViewController:featured animated:YES];
 }
 
 - (void)viewWillLayoutSubviews {
@@ -829,6 +843,8 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     NSArray<NSDictionary *> *options = @[
         @{ @"title": @"Share", @"icon": @"square.and.arrow.up",
            @"handler": ^{ [weakSelf presentShareSheetForEntry:entry sourceView:sourceView]; } },
+        @{ @"title": @"Share to Featured", @"icon": @"star",
+           @"handler": ^{ [weakSelf presentFeaturedShareForEntry:entry]; } },
         @{ @"title": @"Edit", @"icon": @"pencil",
            @"handler": ^{ [weakSelf editEntry:entry]; } },
         @{ @"title": @"Regenerate", @"icon": @"arrow.clockwise",
@@ -897,6 +913,79 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 }
 
 #pragma mark - Sharing
+
+/// Featured TTS share: the clip lives only on this device, so the
+/// audio bytes upload with the submission (the server caps them at
+/// 12 MB). Share = submit, not publish — the clip joins the public
+/// Featured TTS playlist only after the admin approves it.
+- (void)presentFeaturedShareForEntry:(EZTTSManifestEntry *)entry {
+    NSString *defaultTitle = entry.metadata[@"title"];
+    if (![defaultTitle isKindOfClass:[NSString class]] || defaultTitle.length == 0) {
+        defaultTitle = entry.preview.length > 0 ? entry.preview : entry.prompt;
+    }
+    if (defaultTitle.length > 60) defaultTitle = [[defaultTitle substringToIndex:60] stringByAppendingString:@"…"];
+
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Share to Featured TTS"
+                                                                   message:@"Your clip goes to the review queue. It appears on the public Featured TTS playlist once approved."
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        textField.text = defaultTitle;
+        textField.placeholder = @"Title";
+        textField.clearButtonMode = UITextFieldViewModeWhileEditing;
+    }];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        textField.placeholder = @"Artist credit (blank = your display name)";
+        textField.clearButtonMode = UITextFieldViewModeWhileEditing;
+    }];
+    __weak typeof(self) weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Share" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+        NSString *title = [alert.textFields[0].text stringByTrimmingCharactersInSet:
+                           [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSString *credit = [alert.textFields[1].text stringByTrimmingCharactersInSet:
+                            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (title.length == 0) return;
+
+        NSURL *audioURL = [[EZTTSLibraryManager sharedManager] absoluteURLForEntry:entry];
+        NSError *readError = nil;
+        NSData *audioData = audioURL ? [NSData dataWithContentsOfURL:audioURL options:0 error:&readError] : nil;
+        if (!audioData.length) {
+            [weakSelf presentErrorAlert:readError ?: [NSError errorWithDomain:@"EZTTSLibrary" code:-2
+                userInfo:@{NSLocalizedDescriptionKey: @"This clip's audio file is missing."}]
+                                  title:@"Couldn't share clip"];
+            return;
+        }
+        if (audioData.length > 12 * 1024 * 1024) {
+            [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-10
+                userInfo:@{NSLocalizedDescriptionKey: @"That clip is over the 12 MB sharing limit. Shorter clips can be shared."}]
+                                  title:@"Clip too large"];
+            return;
+        }
+        NSString *ext = audioURL.pathExtension.lowercaseString ?: @"mp3";
+        [[EZMusicService sharedService] submitTTSClipWithTitle:title
+                                                  artistCredit:credit.length ? credit : nil
+                                                     voiceName:entry.voiceName
+                                                          text:entry.prompt
+                                                    durationMs:(NSInteger)llround(entry.duration * 1000.0)
+                                                      clipUUID:entry.uuid
+                                                     audioData:audioData
+                                                 fileExtension:ext
+                                                    completion:^(NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (error) {
+                    [weakSelf presentErrorAlert:error title:@"Couldn't share clip"];
+                    return;
+                }
+                UIAlertController *done = [UIAlertController alertControllerWithTitle:@"Sent for review"
+                                                                                message:@"Your clip is in the Featured TTS queue. It will appear on the playlist once it's approved."
+                                                                         preferredStyle:UIAlertControllerStyleAlert];
+                [done addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+                [weakSelf presentViewController:done animated:YES completion:nil];
+            });
+        }];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
 
 - (void)presentShareSheetForEntry:(EZTTSManifestEntry *)entry sourceView:(UIView *)sourceView {
     NSURL *exportURL = [[EZTTSLibraryManager sharedManager] exportURLForClipWithUUID:entry.uuid];
