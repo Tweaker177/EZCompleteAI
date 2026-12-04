@@ -1154,6 +1154,20 @@ static UIImage *PPParticleImage(BOOL coin) {
     }
     _busy = NO;
     [self updateControls];
+    if (_freeRemaining > 0 || _freeClaimRemaining > 0 || _freeBonusRemaining > 0) {
+        // Free spins were already waiting when this paid spin settled
+        // (claim spins sitting in this machine's pool are the usual
+        // case): updateControls has correctly disabled the buttons
+        // for free play, but the paid path is the one place that never
+        // starts the waiting spins — they otherwise resume only from
+        // refreshState on screen entry, so the machine sat
+        // unresponsive until the player left and came back. Re-sync
+        // instead: the status reply carries the waiting spins'
+        // lines/bet and resumes them (and auto-spin, which pauses
+        // for a bonus by design, resumes from the summary after).
+        [self refreshState];
+        return;
+    }
     if (_autoSpin) {
         [self after:0.45 do:^{ [self autoSpinNext]; }];
         return;
