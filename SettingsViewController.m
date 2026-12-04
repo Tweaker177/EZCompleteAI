@@ -20,6 +20,7 @@
     #import "EZGitHubSettingsViewController.h"
     #import "EZTheme.h"
     #import "EZAuthManager.h"
+    #import "EZSupabaseConfig.h"
     #import "EZEntitlementManager.h"
     #import "EZReferralManager.h"
     #import "helpers.h"
@@ -75,6 +76,9 @@
 
     // ── Helper direct answers ─────────────────────────────────────────────────────
     @property (nonatomic, strong) UISwitch     *helperDirectAnswersSwitch;
+#ifdef DEBUG
+    @property (nonatomic, strong) UISwitch     *slotTestModeSwitch;
+#endif
 
     // ── ElevenLabs TTS ────────────────────────────────────────────────────────────
     @property (nonatomic, strong) UITextField  *elVoiceField;
@@ -436,6 +440,28 @@
                  action:@selector(openSupportRequest)
                       y:&y w:w];
 
+#ifdef DEBUG
+        // ── Slot Test Mode (debug builds, owner accounts only) ───────────
+        // While on, this account's slot spins move its balance but write
+        // no ledger or usage rows, so test play never reaches the admin
+        // ledger, the slot leaderboards, or the win stats. The flag lives
+        // server-side (set_ez_test_mode); the server only honors it for
+        // the owner accounts, whatever this switch does.
+        if ([@[ @"a9c287e7-12f7-49d9-9652-f17bc1b05241",
+                @"fa3f4662-28c7-4298-b2e0-fe75877d978d",
+                @"a90bf660-f5b1-42db-b5bb-b1ecc2daac5c",
+                @"c91a9cfc-62b9-41b5-9b43-63a15945b1aa" ]
+                containsObject:[EZAuthManager shared].userId ?: @""]) {
+            [self addSection:@"🎰 Slot Test Mode" y:&y];
+            [self addLabel:@"Test mode (no ledger / leaderboards):" y:&y];
+            self.slotTestModeSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(w - 30, y - 28, 51, 31)];
+            self.slotTestModeSwitch.onTintColor = [EZTheme goldColor];
+            [self.slotTestModeSwitch addTarget:self action:@selector(slotTestModeToggled) forControlEvents:UIControlEventValueChanged];
+            [self.scrollView addSubview:self.slotTestModeSwitch];
+            [self refreshSlotTestMode];
+        }
+#endif
+
         self.scrollView.contentSize = CGSizeMake(self.view.frame.size.width, y + 30);
     }
 
@@ -471,6 +497,50 @@
             });
         }];
     }
+
+#ifdef DEBUG
+    - (void)slotTestModeRPC:(NSString *)name
+                       body:(NSDictionary *)body
+                 completion:(void (^)(NSNumber * _Nullable value))completion {
+        NSString *token = [EZAuthManager shared].accessToken;
+        if (!token.length) { if (completion) completion(nil); return; }
+        NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/rest/v1/rpc/%@", EZSupabaseURL, name]];
+        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+        request.HTTPMethod = @"POST";
+        request.timeoutInterval = 30;
+        [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+        [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+        [request setValue:[NSString stringWithFormat:@"Bearer %@", token]
+       forHTTPHeaderField:@"Authorization"];
+        request.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
+        [[[NSURLSession sharedSession] dataTaskWithRequest:request
+            completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            NSNumber *value = nil;
+            if (data.length) {
+                id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+                if ([json isKindOfClass:NSNumber.class]) value = json;
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(value); });
+        }] resume];
+    }
+
+    - (void)refreshSlotTestMode {
+        [self slotTestModeRPC:@"get_ez_test_mode" body:@{} completion:^(NSNumber *value) {
+            if (value) self.slotTestModeSwitch.on = value.boolValue;
+        }];
+    }
+
+    - (void)slotTestModeToggled {
+        BOOL on = self.slotTestModeSwitch.on;
+        [self slotTestModeRPC:@"set_ez_test_mode"
+                         body:@{ @"p_enabled": @(on) }
+                   completion:^(NSNumber *value) {
+            // The server refuses non-owner accounts with NO; snap back.
+            if (value && value.boolValue != on) self.slotTestModeSwitch.on = value.boolValue;
+            if (!value) [self refreshSlotTestMode];
+        }];
+    }
+#endif
 
 - (void)refreshReferralCodeLabel {
     NSString *cached = [EZReferralManager cachedReferralCode];
