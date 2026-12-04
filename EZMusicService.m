@@ -752,9 +752,15 @@ consecutiveFailures:(NSInteger)consecutiveFailures
 
 - (void)submitSongToCommunity:(NSString *)entryID
                  artistCredit:(NSString *)artistCredit
+                       lyrics:(NSString *)lyrics
                    completion:(void (^)(NSError *))completion {
     NSMutableDictionary *payload = [NSMutableDictionary dictionaryWithObject:entryID forKey:@"entry_id"];
     if (artistCredit.length) payload[@"artist_credit"] = artistCredit;
+    // Lyrics live only on this device (noted at generation time), so
+    // the share is also the one moment the server can receive them —
+    // same reasoning as the cover below. On a re-share they attach to
+    // the existing submission if it still has none.
+    if (lyrics.length) payload[@"lyrics"] = lyrics;
     // Covers live only on this device, so the share is the one moment
     // the server can receive the cover; it stays private until the
     // song is approved. No cover on device, no field — the song lists
@@ -763,6 +769,40 @@ consecutiveFailures:(NSInteger)consecutiveFailures
     NSData *coverData = cover ? UIImageJPEGRepresentation(cover, 0.85) : nil;
     if (coverData.length) payload[@"image_base64"] = [coverData base64EncodedStringWithOptions:0];
     [self performCommunityAction:@"submit" payload:payload adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+- (void)fetchCommentsForSongSource:(NSString *)source
+                            songID:(NSString *)songID
+                        completion:(void (^)(NSArray<NSDictionary *> *, NSError *))completion {
+    [self performCommunityAction:@"list_comments"
+                         payload:@{@"song_source": source ?: @"", @"song_id": songID ?: @""}
+                     adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSArray *comments = [json[@"comments"] isKindOfClass:[NSArray class]] ? json[@"comments"] : nil;
+        completion(error ? nil : (comments ?: @[]), error);
+    }];
+}
+
+- (void)postCommentForSongSource:(NSString *)source
+                          songID:(NSString *)songID
+                            body:(NSString *)body
+                      completion:(void (^)(NSDictionary *, NSError *))completion {
+    [self performCommunityAction:@"add_comment"
+                         payload:@{@"song_source": source ?: @"", @"song_id": songID ?: @"", @"body": body ?: @""}
+                     adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSDictionary *comment = [json[@"comment"] isKindOfClass:[NSDictionary class]] ? json[@"comment"] : nil;
+        if (!error && !comment) {
+            error = EZMusicError(EZMusicServiceErrorBadResponse, @"The server sent an unexpected reply.", nil);
+        }
+        completion(error ? nil : comment, error);
+    }];
+}
+
+- (void)deleteComment:(NSString *)commentID
+           completion:(void (^)(NSError *))completion {
+    [self performCommunityAction:@"delete_comment" payload:@{@"comment_id": commentID ?: @""} adminSecret:nil
                       completion:^(NSDictionary *json, NSError *error) { completion(error); }];
 }
 

@@ -85,6 +85,7 @@
 #import "EZPhotoGalleryViewController.h"
 #import "EZMusicService.h"
 #import "EZCommunityQueueViewController.h"
+#import "EZMusicCommentsViewController.h"
 #import "EZAuthManager.h"
 #import "EZEntitlementManager.h"
 #import "EZCoinStoreViewController.h"
@@ -767,7 +768,7 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 /// the song's cover at full width over a blurred, navy-tinted take on the
 /// cover itself, the title with its heart and menu, a scrub bar with the
 /// elapsed and remaining times, large transport controls, the system
-/// volume slider, and a bottom row with Lyrics, the output route and the
+/// volume slider, and a bottom row with Comments, the output route and the
 /// rest of the playlist.
 ///
 /// The screen owns no playback and no library state. The music view
@@ -800,7 +801,7 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 @property (nonatomic, strong) UILabel *elapsedLabel;
 @property (nonatomic, strong) UILabel *remainingLabel;
 @property (nonatomic, strong) UIButton *playButton;
-@property (nonatomic, strong) UIButton *lyricsButton;
+@property (nonatomic, strong) UIButton *commentsButton;
 @property (nonatomic, copy) NSString *shownEntryID;
 @property (nonatomic, copy) NSString *remoteArtworkRequestedFor;
 @property (nonatomic) BOOL scrubbing;
@@ -954,15 +955,15 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     volumeView.tintColor = [EZTheme secondaryTextColor];
     [self.view addSubview:volumeView];
 
-    self.lyricsButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    self.lyricsButton.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.lyricsButton setImage:[UIImage systemImageNamed:@"quote.bubble"
+    self.commentsButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.commentsButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.commentsButton setImage:[UIImage systemImageNamed:@"text.bubble"
                                           withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:23]]
                        forState:UIControlStateNormal];
-    self.lyricsButton.tintColor = [EZTheme secondaryTextColor];
-    self.lyricsButton.accessibilityLabel = EZMusicText(@"EZMusic.Menu.Lyrics", @"Lyrics");
-    [self.lyricsButton addTarget:self action:@selector(lyricsTapped) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:self.lyricsButton];
+    self.commentsButton.tintColor = [EZTheme primaryTextColor];
+    self.commentsButton.accessibilityLabel = EZMusicText(@"EZMusic.Menu.Comments", @"Comments");
+    [self.commentsButton addTarget:self action:@selector(commentsTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:self.commentsButton];
 
     AVRoutePickerView *routePicker = [[AVRoutePickerView alloc] init];
     routePicker.translatesAutoresizingMaskIntoConstraints = NO;
@@ -1069,16 +1070,16 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
         // view's bounds, and touches land outside it — visible, but dead.
         [volumeView.heightAnchor constraintEqualToConstant:44],
 
-        [self.lyricsButton.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:36],
-        [self.lyricsButton.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-10],
-        [self.lyricsButton.widthAnchor constraintEqualToConstant:48],
-        [self.lyricsButton.heightAnchor constraintEqualToConstant:48],
+        [self.commentsButton.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:36],
+        [self.commentsButton.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-10],
+        [self.commentsButton.widthAnchor constraintEqualToConstant:48],
+        [self.commentsButton.heightAnchor constraintEqualToConstant:48],
         [routePicker.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-        [routePicker.centerYAnchor constraintEqualToAnchor:self.lyricsButton.centerYAnchor],
+        [routePicker.centerYAnchor constraintEqualToAnchor:self.commentsButton.centerYAnchor],
         [routePicker.widthAnchor constraintEqualToConstant:48],
         [routePicker.heightAnchor constraintEqualToConstant:48],
         [queueButton.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-36],
-        [queueButton.centerYAnchor constraintEqualToAnchor:self.lyricsButton.centerYAnchor],
+        [queueButton.centerYAnchor constraintEqualToAnchor:self.commentsButton.centerYAnchor],
         [queueButton.widthAnchor constraintEqualToConstant:48],
         [queueButton.heightAnchor constraintEqualToConstant:48],
     ]];
@@ -1171,9 +1172,11 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
             NSString *remoteURL = EZMusicString(entry[@"image_url"]);
             if (remoteURL.length) [self loadRemoteArtworkFromURLString:remoteURL forEntryID:entryID];
         }
-        NSString *lyrics = entry ? [[EZMusicLibraryManager sharedManager] lyricsForEntry:entry] : @"";
-        self.lyricsButton.enabled = lyrics.length > 0;
-        self.lyricsButton.tintColor = lyrics.length > 0 ? [EZTheme primaryTextColor] : [EZTheme secondaryTextColor];
+        // The bottom-left button opens the track's comments now —
+        // every loaded track has a thread, so it is always live here.
+        // (Lyrics moved to the options menu; see -menuTapped.)
+        self.commentsButton.enabled = YES;
+        self.commentsButton.tintColor = [EZTheme primaryTextColor];
     } else if (entryID.length) {
         // Same song: a cover can still land (or be remade) under it.
         UIImage *artwork = [[EZMusicArtworkService sharedService] cachedArtworkForEntryID:entryID];
@@ -1270,6 +1273,92 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     [self presentViewController:navigation animated:YES completion:nil];
 }
 
+/// The bottom-left button: the current track's comment thread.
+/// Featured songs key on their community id (public thread); library
+/// songs key on their entry id (only the owner can reach those).
+- (void)commentsTapped {
+    NSDictionary *entry = self.currentEntryProvider ? self.currentEntryProvider() : nil;
+    NSString *entryID = EZMusicString(entry[@"id"]);
+    if (!entryID.length) return;
+    NSString *source = @"entry";
+    NSString *songID = entryID;
+    if ([entry[@"community"] boolValue]) {
+        source = @"community";
+        if ([songID hasPrefix:@"community:"]) songID = [songID substringFromIndex:@"community:".length];
+    }
+    EZMusicCommentsViewController *comments = [[EZMusicCommentsViewController alloc] init];
+    comments.songSource = source;
+    comments.songID = songID;
+    comments.trackTitle = EZMusicString(entry[@"title"]);
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:comments];
+    navigation.modalPresentationStyle = UIModalPresentationPageSheet;
+    if (@available(iOS 15.0, *)) {
+        navigation.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.largeDetent];
+        navigation.sheetPresentationController.prefersGrabberVisible = YES;
+    }
+    [self presentViewController:navigation animated:YES completion:nil];
+}
+
+/// Starts a normal song generation seeded from the current track:
+/// its own prompt when the entry carries one (the player's own
+/// songs), otherwise a remix brief built from the title and artist
+/// credit; its lyrics ride along whenever they are known. Priced
+/// exactly like any other generation (the server decides), one
+/// variant at the original's length, and the result lands in the
+/// player's own library titled "<Title> (Remix)".
+- (void)remixTapped {
+    NSDictionary *entry = self.currentEntryProvider ? self.currentEntryProvider() : nil;
+    NSString *title = EZMusicString(entry[@"title"]);
+    if (!title.length) return;
+    NSString *lyrics = [[EZMusicLibraryManager sharedManager] lyricsForEntry:entry];
+    NSString *basePrompt = EZMusicString(entry[@"prompt"]);
+    NSString *artist = EZMusicString(entry[@"artist_credit"]);
+    NSString *seedPrompt = nil;
+    if (basePrompt.length) {
+        seedPrompt = [NSString stringWithFormat:EZMusicText(@"EZMusic.Remix.SeedStyle", @"A fresh remix of this song — new arrangement and energy, built on its style: %@"), basePrompt];
+    } else if (artist.length) {
+        seedPrompt = [NSString stringWithFormat:EZMusicText(@"EZMusic.Remix.SeedArtist", @"A fresh remix of \"%@\" by %@ — new arrangement and energy, same soul."), title, artist];
+    } else {
+        seedPrompt = [NSString stringWithFormat:EZMusicText(@"EZMusic.Remix.SeedTitle", @"A fresh remix of \"%@\" — new arrangement and energy, same soul."), title];
+    }
+    NSInteger seconds = kDefaultDurationSeconds;
+    if ([entry[@"duration_ms"] respondsToSelector:@selector(integerValue)]) {
+        seconds = MIN(300, MAX(10, (NSInteger)lround([entry[@"duration_ms"] doubleValue] / 1000.0)));
+    }
+    NSString *remixTitle = [NSString stringWithFormat:@"%@ (Remix)", title];
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] startGenerationWithPrompt:seedPrompt
+                                                       lyrics:(lyrics.length ? lyrics : nil)
+                                                 referenceURL:nil
+                                                referenceMode:nil
+                                                        title:remixTitle
+                                              durationSeconds:seconds
+                                                 variantCount:1
+                                            forceInstrumental:NO
+                                                   completion:^(NSString *generationID, NSArray<NSDictionary *> *startedEntries, NSInteger balanceAfter, NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (error) {
+            UIAlertController *alert = [UIAlertController
+                alertControllerWithTitle:EZMusicText(@"EZMusic.Remix.FailedTitle", @"Couldn't Start Remix")
+                                 message:error.localizedDescription
+                          preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.OK", @"OK") style:UIAlertActionStyleDefault handler:nil]];
+            [strongSelf presentViewController:alert animated:YES completion:nil];
+            return;
+        }
+        if (lyrics.length && generationID.length) {
+            [[EZMusicLibraryManager sharedManager] noteLyrics:lyrics forGenerationID:generationID];
+        }
+        UIAlertController *alert = [UIAlertController
+            alertControllerWithTitle:EZMusicText(@"EZMusic.Remix.StartedTitle", @"Remix Started")
+                             message:EZMusicText(@"EZMusic.Remix.StartedMessage", @"Your remix is being composed. It will appear in your Library when it's ready.")
+                      preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.OK", @"OK") style:UIAlertActionStyleDefault handler:nil]];
+        [strongSelf presentViewController:alert animated:YES completion:nil];
+    }];
+}
+
 /// Presents the styled options sheet sized to its rows (capped, with
 /// scrolling, when the list is long), matching how the text sheets are
 /// presented from this screen.
@@ -1351,6 +1440,11 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
             },
         }];
     }
+    [options addObject:@{
+        @"title": EZMusicText(@"EZMusic.Menu.Remix", @"Remix"),
+        @"icon": @"arrow.triangle.2.circlepath",
+        @"handler": ^{ [weakSelf remixTapped]; },
+    }];
     // Rename and Share act on the local library file, so they are not
     // offered for a streamed community song.
     if (![entry[@"community"] boolValue]) {
@@ -3821,7 +3915,9 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
                                              handler:^(UIAlertAction *action) {
         NSString *credit = [alert.textFields.firstObject.text
             stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        [[EZMusicService sharedService] submitSongToCommunity:entryID artistCredit:credit
+        NSDictionary *shareEntry = [strongSelf entryForID:entryID];
+        NSString *shareLyrics = shareEntry ? [[EZMusicLibraryManager sharedManager] lyricsForEntry:shareEntry] : @"";
+        [[EZMusicService sharedService] submitSongToCommunity:entryID artistCredit:credit lyrics:shareLyrics
             completion:^(NSError *error) {
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
@@ -4392,6 +4488,9 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
     return @{ @"id": [@"community:" stringByAppendingString:EZMusicString(song[@"id"])],
               @"title": EZMusicString(song[@"title"]),
               @"community": @YES,
+              @"artist_credit": EZMusicString(song[@"artist_credit"]),
+              @"duration_ms": [song[@"duration_ms"] respondsToSelector:@selector(integerValue)] ? song[@"duration_ms"] : @0,
+              @"lyrics": EZMusicString(song[@"lyrics"]),
               @"image_url": EZMusicString(song[@"image_url"]),
               @"is_favorite": @([song[@"liked_by_me"] boolValue]) };
 }
