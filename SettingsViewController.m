@@ -636,9 +636,10 @@
     UIImage *px = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();
     unsigned char rgba[4] = {10, 26, 89, 255};
-    CGContextRef ctx = CGBitmapContextCreate(rgba, 1, 1, 8, 4,
-                                             CGColorSpaceCreateDeviceRGB(),
+    CGColorSpaceRef rgbSpace = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(rgba, 1, 1, 8, 4, rgbSpace,
                                              kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(rgbSpace);
     if (ctx) {
         CGContextDrawImage(ctx, CGRectMake(0, 0, 1, 1), px.CGImage);
         CGContextRelease(ctx);
@@ -665,10 +666,12 @@
     UIColor *below = [self referralTemplateColorAtX:0.49 y:0.176];
     CGContextSaveGState(ctx);
     CGContextClipToRect(ctx, titleZone);
-    CGGradientRef grad = CGGradientCreateWithColors(CGColorSpaceCreateDeviceRGB(),
+    CGColorSpaceRef gradSpace = CGColorSpaceCreateDeviceRGB();
+    CGGradientRef grad = CGGradientCreateWithColors(gradSpace,
         (CFArrayRef)@[(__bridge id)above.CGColor, (__bridge id)below.CGColor],
         (CGFloat[]){0, 1});
-    CGContextDrawLinearGradient(ctx, CGPointMake(0, titleZone.origin.y),
+    CGColorSpaceRelease(gradSpace);
+    CGContextDrawLinearGradient(ctx, grad, CGPointMake(0, titleZone.origin.y),
                                 CGPointMake(0, CGRectGetMaxY(titleZone)), 0);
     CGGradientRelease(grad);
     CGContextRestoreGState(ctx);
@@ -691,13 +694,12 @@
     UIRectFill(codeZone);
     if (code.length) {
         CGFloat fontSize = 0.150 * size.width;
-        UIFont *codeFont = nil;
-        CGSize codeSize = CGSizeZero;
-        while (fontSize > 40) {
+        UIFont *codeFont = [UIFont systemFontOfSize:fontSize weight:UIFontWeightBlack];
+        CGSize codeSize = [code sizeWithAttributes:@{ NSFontAttributeName: codeFont }];
+        while (codeSize.width > codeZone.size.width * 0.94 && fontSize > 40) {
+            fontSize -= 6;
             codeFont = [UIFont systemFontOfSize:fontSize weight:UIFontWeightBlack];
             codeSize = [code sizeWithAttributes:@{ NSFontAttributeName: codeFont }];
-            if (codeSize.width <= codeZone.size.width * 0.94) break;
-            fontSize -= 6;
         }
         NSMutableParagraphStyle *center = [NSMutableParagraphStyle new];
         center.alignment = NSTextAlignmentCenter;
