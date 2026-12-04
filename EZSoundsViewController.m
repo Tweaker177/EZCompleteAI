@@ -415,6 +415,9 @@ typedef NS_ENUM(NSInteger, EZSoundsTab) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    // Pin: a swipe down must not dismiss the Sounds sheet by accident;
+    // the Done button (closeTapped, a programmatic dismiss) is the way out.
+    self.navigationController.modalInPresentation = YES;
     self.title = NSLocalizedString(@"EZSounds.Title", nil);
     self.view.backgroundColor = EZSoundsNeonBackground();
     self.navigationItem.leftBarButtonItem =
