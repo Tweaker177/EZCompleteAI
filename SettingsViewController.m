@@ -18,6 +18,7 @@
     #import "EZCoinStoreViewController.h"
     #import "EZPoliciesViewController.h"
     #import "EZGitHubSettingsViewController.h"
+    #import "EZGitHubService.h"
     #import "EZTheme.h"
     #import "EZAuthManager.h"
     #import "EZSupabaseConfig.h"
@@ -79,6 +80,7 @@
 
     // ── Helper direct answers ─────────────────────────────────────────────────────
     @property (nonatomic, strong) UISwitch     *helperDirectAnswersSwitch;
+    @property (nonatomic, strong) UIButton     *githubButton;
 #ifdef DEBUG
     @property (nonatomic, strong) UISwitch     *slotTestModeSwitch;
 #endif
@@ -149,6 +151,7 @@
     - (void)viewWillAppear:(BOOL)animated {
         [super viewWillAppear:animated];
         [self refreshSubscriptionDisplay];
+        [self refreshGitHubButton];
         [EZReferralManager applyPendingReferralCode];
         [self refreshReferralCodeLabel];
     }
@@ -219,7 +222,7 @@
         // ── GitHub ────────────────────────────────────────────────────────────────
         [self addSection:@"🐙 GitHub" y:&y];
         [self addLabel:@"Let chat models read your repos (and, if you allow it, propose changes)." y:&y];
-        [self addButton:@"Connect / Manage GitHub"
+        self.githubButton = [self addButton:@"Connect GitHub"
                   color:[UIColor systemGrayColor]
                  action:@selector(openGitHubSettings)
                       y:&y w:w];
@@ -917,7 +920,7 @@
         return slider;
     }
 
-    - (void)addButton:(NSString *)title color:(UIColor *)color action:(SEL)action
+    - (UIButton *)addButton:(NSString *)title color:(UIColor *)color action:(SEL)action
                     y:(CGFloat *)y w:(CGFloat)width {
         UIButton *button          = [UIButton buttonWithType:UIButtonTypeSystem];
         button.frame              = CGRectMake(20, *y, width, 44);
@@ -937,6 +940,7 @@
         [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
         [self.scrollView addSubview:button];
         *y += 55;
+        return button;
     }
 
     - (void)refreshELVoiceLabels {
@@ -1117,6 +1121,16 @@
     // ─────────────────────────────────────────────────────────────────────────────
     // MARK: - Legal & Policies
     // ─────────────────────────────────────────────────────────────────────────────
+
+    - (void)refreshGitHubButton {
+        __weak typeof(self) weakSelf = self;
+        [[EZGitHubService sharedService] fetchStatusWithCompletion:^(BOOL connected, NSString *login, BOOL allowWrites, NSError *error) {
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf || error) return;
+            [strongSelf.githubButton setTitle:(connected ? @"Manage GitHub" : @"Connect GitHub")
+                                     forState:UIControlStateNormal];
+        }];
+    }
 
     - (void)openGitHubSettings {
         EZGitHubSettingsViewController *githubVC = [EZGitHubSettingsViewController new];
