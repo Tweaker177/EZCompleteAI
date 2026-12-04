@@ -21,6 +21,7 @@
     #import "EZGitHubService.h"
     #import "EZTheme.h"
     #import "EZAuthManager.h"
+    #import "EZSupabaseConfig.h"
     #import "EZEntitlementManager.h"
     #import "EZReferralManager.h"
     #import "helpers.h"
@@ -28,6 +29,7 @@
     #import <Vision/Vision.h>
 
     static NSString * const kHelperTemperatureDefaultsKey = @"helperTemperature";
+    static NSString * const kEZReferralCardTemplateURL = @"https://ezcompleteai.wordpress.com/wp-content/uploads/2026/12/0b849baf-9e2e-4fca-897e-9a5880c305fb-photo-03a517c0-cfdf-4416-8f82-468f5c85ff46.jpg";
     static NSString * const kSpeedModeDefaultsKey       = @"fastMode";
 
     // Speed modes in segment order. Index 1 (@"standard") is the default and
@@ -54,6 +56,8 @@
     @property (nonatomic, strong) UILabel  *subscriptionStatusLabel;
     @property (nonatomic, strong) UILabel  *coinBalanceLabel;
     @property (nonatomic, strong) UILabel  *referralCodeLabel;
+    @property (nonatomic, strong) UIImageView *referralCardView;
+    @property (nonatomic, strong) UIImage     *referralTemplateImage;
 
     // ── System prompt ─────────────────────────────────────────────────────────────
     @property (nonatomic, strong) UITextView   *systemMsgView;
@@ -77,6 +81,9 @@
     // ── Helper direct answers ─────────────────────────────────────────────────────
     @property (nonatomic, strong) UISwitch     *helperDirectAnswersSwitch;
     @property (nonatomic, strong) UIButton     *githubButton;
+#ifdef DEBUG
+    @property (nonatomic, strong) UISwitch     *slotTestModeSwitch;
+#endif
 
     // ── ElevenLabs TTS ────────────────────────────────────────────────────────────
     @property (nonatomic, strong) UITextField  *elVoiceField;
@@ -259,13 +266,24 @@
         [self addSection:@"🎁 Invite Friends" y:&y];
         self.referralCodeLabel = [self addLabel:@"Your referral code: …" y:&y];
         [self addLabel:@"Friends who sign up with your code get 200 free coins — and so do you." y:&y];
+        self.referralCardView = [[UIImageView alloc] initWithFrame:CGRectMake(20, y, w, w)];
+        self.referralCardView.contentMode = UIViewContentModeScaleAspectFit;
+        self.referralCardView.layer.cornerRadius = 12;
+        self.referralCardView.clipsToBounds = YES;
+        self.referralCardView.userInteractionEnabled = YES;
+        [self.referralCardView addGestureRecognizer:[[UITapGestureRecognizer alloc]
+            initWithTarget:self action:@selector(shareReferralCard)]];
+        [self.scrollView addSubview:self.referralCardView];
+        y += w + 4;
+        [self addLabel:@"Tap the card to share it with your code on it." y:&y];
+        [self loadReferralTemplate];
         [self addButton:@"📋 Copy My Referral Code"
                   color:[UIColor systemTealColor]
                  action:@selector(copyReferralCode)
                       y:&y w:w];
         [self addButton:@"📤 Share EZCompleteAI"
                   color:[UIColor systemIndigoColor]
-                 action:@selector(shareApp)
+                 action:@selector(shareReferralCard)
                       y:&y w:w];
 
         // ── OpenAI ───────────────────────────────────────────────────────────────
@@ -288,13 +306,15 @@
         [self.scrollView addSubview:self.systemMsgView];
         y += minTextViewHeight + 10;
 
-        // ── Sliders ───────────────────────────────────────────────────────────────
+#ifdef DEBUG
+        // ── Sliders (debug builds only — release builds use standard settings) ──
         self.tempLabel  = [self addLabel:@"Temperature: 0.70" y:&y];
         self.tempSlider = [self addSlider:w y:&y min:0 max:2];
         self.helperTempLabel  = [self addLabel:@"Helper Temperature: 0.20" y:&y];
         self.helperTempSlider = [self addSlider:w y:&y min:0 max:0.5f];
         self.freqLabel  = [self addLabel:@"Freq Penalty: 0.00" y:&y];
         self.freqSlider = [self addSlider:w y:&y min:-2 max:2];
+#endif
 
         // ── Speed Mode ────────────────────────────────────────────────────────────
         [self addSection:@"⚡ Speed" y:&y];
@@ -439,6 +459,28 @@
                  action:@selector(openSupportRequest)
                       y:&y w:w];
 
+#ifdef DEBUG
+        // ── Slot Test Mode (debug builds, owner accounts only) ───────────
+        // While on, this account's slot spins move its balance but write
+        // no ledger or usage rows, so test play never reaches the admin
+        // ledger, the slot leaderboards, or the win stats. The flag lives
+        // server-side (set_ez_test_mode); the server only honors it for
+        // the owner accounts, whatever this switch does.
+        if ([@[ @"a9c287e7-12f7-49d9-9652-f17bc1b05241",
+                @"fa3f4662-28c7-4298-b2e0-fe75877d978d",
+                @"a90bf660-f5b1-42db-b5bb-b1ecc2daac5c",
+                @"c91a9cfc-62b9-41b5-9b43-63a15945b1aa" ]
+                containsObject:[EZAuthManager shared].userId ?: @""]) {
+            [self addSection:@"🎰 Slot Test Mode" y:&y];
+            [self addLabel:@"Test mode (no ledger / leaderboards):" y:&y];
+            self.slotTestModeSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(w - 30, y - 28, 51, 31)];
+            self.slotTestModeSwitch.onTintColor = [EZTheme goldColor];
+            [self.slotTestModeSwitch addTarget:self action:@selector(slotTestModeToggled) forControlEvents:UIControlEventValueChanged];
+            [self.scrollView addSubview:self.slotTestModeSwitch];
+            [self refreshSlotTestMode];
+        }
+#endif
+
         self.scrollView.contentSize = CGSizeMake(self.view.frame.size.width, y + 30);
     }
 
@@ -475,6 +517,56 @@
         }];
     }
 
+#ifdef DEBUG
+    - (void)slotTestModeRPC:(NSString *)name
+                       body:(NSDictionary *)body
+                 completion:(void (^)(NSNumber * _Nullable value))completion {
+        NSString *token = [EZAuthManager shared].accessToken;
+        if (!token.length) { if (completion) completion(nil); return; }
+        NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/rest/v1/rpc/%@", EZSupabaseURL, name]];
+        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+        request.HTTPMethod = @"POST";
+        request.timeoutInterval = 30;
+        [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+        [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+        [request setValue:[NSString stringWithFormat:@"Bearer %@", token]
+       forHTTPHeaderField:@"Authorization"];
+        request.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
+        [[[NSURLSession sharedSession] dataTaskWithRequest:request
+            completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            NSNumber *value = nil;
+            if (data.length) {
+                // The RPCs return a bare true/false, and a top-level
+                // JSON fragment only parses with AllowFragments —
+                // without it the value was always nil and the switch
+                // never reflected the server state.
+                id json = [NSJSONSerialization JSONObjectWithData:data
+                                                          options:NSJSONReadingAllowFragments
+                                                            error:nil];
+                if ([json isKindOfClass:NSNumber.class]) value = json;
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(value); });
+        }] resume];
+    }
+
+    - (void)refreshSlotTestMode {
+        [self slotTestModeRPC:@"get_ez_test_mode" body:@{} completion:^(NSNumber *value) {
+            if (value) self.slotTestModeSwitch.on = value.boolValue;
+        }];
+    }
+
+    - (void)slotTestModeToggled {
+        BOOL on = self.slotTestModeSwitch.on;
+        [self slotTestModeRPC:@"set_ez_test_mode"
+                         body:@{ @"p_enabled": @(on) }
+                   completion:^(NSNumber *value) {
+            // The server refuses non-owner accounts with NO; snap back.
+            if (value && value.boolValue != on) self.slotTestModeSwitch.on = value.boolValue;
+            if (!value) [self refreshSlotTestMode];
+        }];
+    }
+#endif
+
 - (void)refreshReferralCodeLabel {
     NSString *cached = [EZReferralManager cachedReferralCode];
     if (cached.length) {
@@ -500,6 +592,147 @@
         NSString *message = [EZReferralManager shareMessageWithReferralCode:code];
         UIActivityViewController *share = [[UIActivityViewController alloc]
             initWithActivityItems:@[message] applicationActivities:nil];
+        share.popoverPresentationController.sourceView = self.view;
+        share.popoverPresentationController.sourceRect =
+            CGRectMake(self.view.bounds.size.width / 2, self.view.bounds.size.height / 2, 1, 1);
+        [self presentViewController:share animated:YES completion:nil];
+    }];
+}
+
+- (void)loadReferralTemplate {
+    NSString *cachePath = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject
+        stringByAppendingPathComponent:@"referral-card-template.jpg"];
+    NSData *cached = [NSData dataWithContentsOfFile:cachePath];
+    if (cached.length) {
+        self.referralTemplateImage = [UIImage imageWithData:cached];
+        [self refreshReferralCardPreview];
+    }
+    NSURL *url = [NSURL URLWithString:kEZReferralCardTemplateURL];
+    if (!url) return;
+    __weak typeof(self) weakSelf = self;
+    [[[NSURLSession sharedSession] dataTaskWithURL:url
+        completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            if (!data.length || error) return;
+            [data writeToFile:cachePath atomically:YES];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) return;
+                strongSelf.referralTemplateImage = [UIImage imageWithData:data];
+                [strongSelf refreshReferralCardPreview];
+            });
+        }] resume];
+}
+
+- (void)refreshReferralCardPreview {
+    if (!self.referralTemplateImage) return;
+    self.referralCardView.image = [self referralCardImageWithCode:nil];
+}
+
+// Average color of a small patch of the template, used to blank the
+// baked-in title and code so both can be redrawn for each user.
+- (UIColor *)referralTemplateColorAtX:(CGFloat)fx y:(CGFloat)fy {
+    UIImage *img = self.referralTemplateImage;
+    if (!img) return [UIColor colorWithRed:0.04 green:0.10 blue:0.35 alpha:1.0];
+    CGSize size = img.size;
+    CGRect patch = CGRectMake((fx - 0.01) * size.width, (fy - 0.01) * size.height,
+                              0.02 * size.width, 0.02 * size.height);
+    UIGraphicsBeginImageContextWithOptions(patch.size, YES, 1.0);
+    [img drawAtPoint:CGPointMake(-patch.origin.x, -patch.origin.y)];
+    UIImage *crop = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(1, 1), YES, 1.0);
+    [crop drawInRect:CGRectMake(0, 0, 1, 1)];
+    UIImage *px = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    unsigned char rgba[4] = {10, 26, 89, 255};
+    CGColorSpaceRef rgbSpace = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(rgba, 1, 1, 8, 4, rgbSpace,
+                                             kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(rgbSpace);
+    if (ctx) {
+        CGContextDrawImage(ctx, CGRectMake(0, 0, 1, 1), px.CGImage);
+        CGContextRelease(ctx);
+    }
+    return [UIColor colorWithRed:rgba[0] / 255.0 green:rgba[1] / 255.0
+                            blue:rgba[2] / 255.0 alpha:1.0];
+}
+
+// The shareable referral card: the template art with the wordmark
+// redrawn the way the app brands it (gold EZ, white CompleteAI) and,
+// when a code is given, that code in gold inside the box. With no
+// code the box stays blank — that version is the Settings preview.
+- (UIImage *)referralCardImageWithCode:(NSString *)code {
+    UIImage *base = self.referralTemplateImage;
+    if (!base) return nil;
+    CGSize size = base.size;
+    UIGraphicsBeginImageContextWithOptions(size, YES, 1.0);
+    CGContextRef ctx = UIGraphicsGetCurrentContext();
+    [base drawInRect:CGRectMake(0, 0, size.width, size.height)];
+
+    CGRect titleZone = CGRectMake(0.205 * size.width, 0.058 * size.height,
+                                  0.570 * size.width, 0.112 * size.height);
+    UIColor *above = [self referralTemplateColorAtX:0.49 y:0.045];
+    UIColor *below = [self referralTemplateColorAtX:0.49 y:0.176];
+    CGContextSaveGState(ctx);
+    CGContextClipToRect(ctx, titleZone);
+    CGColorSpaceRef gradSpace = CGColorSpaceCreateDeviceRGB();
+    CGGradientRef grad = CGGradientCreateWithColors(gradSpace,
+        (CFArrayRef)@[(__bridge id)above.CGColor, (__bridge id)below.CGColor],
+        (CGFloat[]){0, 1});
+    CGColorSpaceRelease(gradSpace);
+    CGContextDrawLinearGradient(ctx, grad, CGPointMake(0, titleZone.origin.y),
+                                CGPointMake(0, CGRectGetMaxY(titleZone)), 0);
+    CGGradientRelease(grad);
+    CGContextRestoreGState(ctx);
+
+    UIFont *titleFont = [UIFont systemFontOfSize:0.082 * size.width weight:UIFontWeightBlack];
+    NSDictionary *ezAttrs = @{ NSFontAttributeName: titleFont,
+                               NSForegroundColorAttributeName: [EZTheme goldColor] };
+    NSDictionary *restAttrs = @{ NSFontAttributeName: titleFont,
+                                 NSForegroundColorAttributeName: [UIColor whiteColor] };
+    CGSize ezSize = [@"EZ" sizeWithAttributes:ezAttrs];
+    CGSize restSize = [@"CompleteAI" sizeWithAttributes:restAttrs];
+    CGFloat titleX = (size.width - ezSize.width - restSize.width) / 2.0;
+    CGFloat titleY = titleZone.origin.y + (titleZone.size.height - ezSize.height) / 2.0;
+    [@"EZ" drawAtPoint:CGPointMake(titleX, titleY) withAttributes:ezAttrs];
+    [@"CompleteAI" drawAtPoint:CGPointMake(titleX + ezSize.width, titleY) withAttributes:restAttrs];
+
+    CGRect codeZone = CGRectMake(0.128 * size.width, 0.452 * size.height,
+                                 0.712 * size.width, 0.170 * size.height);
+    [[self referralTemplateColorAtX:0.135 y:0.54] setFill];
+    UIRectFill(codeZone);
+    if (code.length) {
+        CGFloat fontSize = 0.150 * size.width;
+        UIFont *codeFont = [UIFont systemFontOfSize:fontSize weight:UIFontWeightBlack];
+        CGSize codeSize = [code sizeWithAttributes:@{ NSFontAttributeName: codeFont }];
+        while (codeSize.width > codeZone.size.width * 0.94 && fontSize > 40) {
+            fontSize -= 6;
+            codeFont = [UIFont systemFontOfSize:fontSize weight:UIFontWeightBlack];
+            codeSize = [code sizeWithAttributes:@{ NSFontAttributeName: codeFont }];
+        }
+        NSMutableParagraphStyle *center = [NSMutableParagraphStyle new];
+        center.alignment = NSTextAlignmentCenter;
+        NSDictionary *codeAttrs = @{ NSFontAttributeName: codeFont,
+                                     NSForegroundColorAttributeName: [EZTheme goldColor],
+                                     NSParagraphStyleAttributeName: center };
+        CGRect textRect = CGRectMake(codeZone.origin.x,
+                                     codeZone.origin.y + (codeZone.size.height - codeSize.height) / 2.0,
+                                     codeZone.size.width, codeSize.height);
+        [code drawInRect:textRect withAttributes:codeAttrs];
+    }
+    UIImage *card = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return card;
+}
+
+- (void)shareReferralCard {
+    [EZReferralManager fetchReferralCodeWithCompletion:^(NSString *code) {
+        UIImage *card = code.length ? [self referralCardImageWithCode:code] : nil;
+        if (!card) { [self shareApp]; return; }
+        [UIPasteboard generalPasteboard].image = card;
+        NSString *message = [EZReferralManager shareMessageWithReferralCode:code];
+        UIActivityViewController *share = [[UIActivityViewController alloc]
+            initWithActivityItems:@[card, message] applicationActivities:nil];
         share.popoverPresentationController.sourceView = self.view;
         share.popoverPresentationController.sourceRect =
             CGRectMake(self.view.bounds.size.width / 2, self.view.bounds.size.height / 2, 1, 1);
@@ -737,12 +970,14 @@
     }
 
     - (void)updateLabels {
+#ifdef DEBUG
         self.tempLabel.text = [NSString stringWithFormat:@"Temperature: %.2f",
                                self.tempSlider.value];
         self.helperTempLabel.text = [NSString stringWithFormat:@"Helper Temperature: %.2f",
                                      self.helperTempSlider.value];
         self.freqLabel.text = [NSString stringWithFormat:@"Freq Penalty: %.2f",
                                self.freqSlider.value];
+#endif
     }
 /*
     - (void)updateVideoLabels {
@@ -924,12 +1159,14 @@
 
         // ── Non-sensitive settings ────────────────────────────────────────────────
         self.systemMsgView.text       = [defaults stringForKey:@"modelPreferences"] ?: @"";
+#ifdef DEBUG
         self.tempSlider.value         = [defaults floatForKey:@"temperature"] ?: 0.7f;
         id helperTempRaw = [defaults objectForKey:kHelperTemperatureDefaultsKey];
         float helperTemp = [helperTempRaw respondsToSelector:@selector(floatValue)]
             ? [helperTempRaw floatValue] : 0.2f;
         self.helperTempSlider.value   = MIN(0.5f, MAX(0.0f, helperTemp));
         self.freqSlider.value         = [defaults floatForKey:@"frequency"];
+#endif
         self.elVoiceField.text        = [defaults stringForKey:@"elevenVoiceID"];
         self.webSearchSwitch.on       = [defaults boolForKey:@"webSearchEnabled"];
         self.helperDirectAnswersSwitch.on = [defaults boolForKey:@"HelperDirectAnswersEnabled"];
@@ -952,9 +1189,11 @@
         NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 
         [defaults setObject:self.systemMsgView.text     forKey:@"modelPreferences"];
+#ifdef DEBUG
         [defaults setFloat:self.tempSlider.value        forKey:@"temperature"];
         [defaults setFloat:self.helperTempSlider.value  forKey:kHelperTemperatureDefaultsKey];
         [defaults setFloat:self.freqSlider.value        forKey:@"frequency"];
+#endif
         [defaults setObject:self.elVoiceField.text      forKey:@"elevenVoiceID"];
         [defaults setBool:self.webSearchSwitch.isOn     forKey:@"webSearchEnabled"];
         [defaults setBool:self.helperDirectAnswersSwitch.isOn forKey:@"HelperDirectAnswersEnabled"];
