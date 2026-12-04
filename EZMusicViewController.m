@@ -3915,7 +3915,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
                                              handler:^(UIAlertAction *action) {
         NSString *credit = [alert.textFields.firstObject.text
             stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        NSDictionary *shareEntry = [strongSelf entryForID:entryID];
+        NSDictionary *shareEntry = [self entryForID:entryID];
         NSString *shareLyrics = shareEntry ? [[EZMusicLibraryManager sharedManager] lyricsForEntry:shareEntry] : @"";
         [[EZMusicService sharedService] submitSongToCommunity:entryID artistCredit:credit lyrics:shareLyrics
             completion:^(NSError *error) {
