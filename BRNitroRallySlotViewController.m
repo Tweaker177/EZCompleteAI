@@ -30,6 +30,7 @@
 #import "EZSupabaseConfig.h"
 #import "EZAppErrorReporter.h"
 #import "EZCoinStoreViewController.h"
+#import "helpers.h"
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
@@ -2306,6 +2307,12 @@ static const int kNRPays[8][3] = {
         BOOL ok = CGImageDestinationFinalize(dest);
         CFRelease(dest);
         if (!ok) return;
+        // The celebration GIF also lands in the in-app gallery
+        // automatically, so a big win is kept there without the
+        // player having to save it from the share sheet. Identical
+        // bytes are deduplicated by the save helper.
+        NSData *gifData = [NSData dataWithContentsOfURL:url];
+        if (gifData) EZPhotoGallerySave(gifData, @"nitro-rally-big-win.gif");
         dispatch_async(dispatch_get_main_queue(), ^{
             if (self->_leaving) return;
             self.gifURL = url;
