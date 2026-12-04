@@ -893,4 +893,87 @@ consecutiveFailures:(NSInteger)consecutiveFailures
     }];
 }
 
+#pragma mark - Community TTS (ez-community-music)
+
+- (void)submitTTSClipWithTitle:(NSString *)title
+                  artistCredit:(NSString *)artistCredit
+                     voiceName:(NSString *)voiceName
+                          text:(NSString *)text
+                    durationMs:(NSInteger)durationMs
+                      clipUUID:(NSString *)clipUUID
+                     audioData:(NSData *)audioData
+                 fileExtension:(NSString *)fileExtension
+                    completion:(void (^)(NSError *))completion {
+    NSMutableDictionary *payload = [NSMutableDictionary dictionary];
+    payload[@"title"] = title ?: @"";
+    payload[@"audio_base64"] = audioData ? [audioData base64EncodedStringWithOptions:0] : @"";
+    payload[@"ext"] = fileExtension.length ? fileExtension : @"mp3";
+    if (artistCredit.length) payload[@"artist_credit"] = artistCredit;
+    if (voiceName.length) payload[@"voice_name"] = voiceName;
+    if (text.length) payload[@"text"] = text;
+    if (clipUUID.length) payload[@"clip_uuid"] = clipUUID;
+    if (durationMs > 0) payload[@"duration_ms"] = @(durationMs);
+    [self performCommunityAction:@"submit_tts" payload:payload adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+- (void)fetchCommunityTTSWithCompletion:(void (^)(NSArray<NSDictionary *> *, NSError *))completion {
+    [self performCommunityAction:@"list_tts" payload:@{} adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSArray *clips = [json[@"clips"] isKindOfClass:[NSArray class]] ? json[@"clips"] : nil;
+        completion(error ? nil : (clips ?: @[]), error);
+    }];
+}
+
+- (void)likeCommunityTTS:(NSString *)ttsID
+              completion:(void (^)(NSInteger, NSError *))completion {
+    [self performCommunityAction:@"like_tts" payload:@{@"tts_id": ttsID ?: @""} adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSInteger count = [json[@"like_count"] respondsToSelector:@selector(integerValue)]
+            ? [json[@"like_count"] integerValue] : 0;
+        completion(count, error);
+    }];
+}
+
+- (void)registerCommunityTTSPlay:(NSString *)ttsID
+                      completion:(void (^)(NSURL *, NSInteger, NSError *))completion {
+    [self performCommunityAction:@"play_tts" payload:@{@"tts_id": ttsID ?: @""} adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSString *urlString = [json[@"stream_url"] isKindOfClass:[NSString class]] ? json[@"stream_url"] : nil;
+        NSURL *url = urlString ? [NSURL URLWithString:urlString] : nil;
+        if (!error && !url) error = EZMusicError(EZMusicServiceErrorBadResponse, @"The server sent an unexpected reply.", nil);
+        NSInteger count = [json[@"play_count"] respondsToSelector:@selector(integerValue)]
+            ? [json[@"play_count"] integerValue] : 0;
+        completion(error ? nil : url, count, error);
+    }];
+}
+
+- (void)fetchCommunityTTSAdminListsWithAdminSecret:(NSString *)secret
+                                        completion:(void (^)(NSArray<NSDictionary *> *, NSArray<NSDictionary *> *, NSArray<NSDictionary *> *, NSError *))completion {
+    [self performCommunityAction:@"admin_tts_lists" payload:@{} adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSArray *subs = [json[@"submissions"] isKindOfClass:[NSArray class]] ? json[@"submissions"] : nil;
+        NSArray *live = [json[@"approved"] isKindOfClass:[NSArray class]] ? json[@"approved"] : nil;
+        NSArray *gone = [json[@"removed"] isKindOfClass:[NSArray class]] ? json[@"removed"] : nil;
+        completion(error ? nil : (subs ?: @[]), error ? nil : (live ?: @[]), error ? nil : (gone ?: @[]), error);
+    }];
+}
+
+- (void)moderateCommunityTTS:(NSString *)ttsID
+                     approve:(BOOL)approve
+                 adminSecret:(NSString *)secret
+                  completion:(void (^)(NSError *))completion {
+    [self performCommunityAction:(approve ? @"admin_tts_approve" : @"admin_tts_reject")
+                         payload:@{@"tts_id": ttsID ?: @""} adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+- (void)removeCommunityTTS:(NSString *)ttsID
+               adminSecret:(NSString *)secret
+                completion:(void (^)(NSError *))completion {
+    [self performCommunityAction:@"admin_tts_remove"
+                         payload:@{@"tts_id": ttsID ?: @""} adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
 @end
