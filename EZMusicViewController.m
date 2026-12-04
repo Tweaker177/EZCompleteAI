@@ -667,6 +667,71 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 
 @end
 
+#pragma mark - Lyrics editor sheet
+
+/// The editable sibling of the text sheet above: a full-page text
+/// view prefilled with the song's current lyrics (empty when it has
+/// none). Save hands the text to `onSave` and dismisses; the caller
+/// owns where it lands (the local library record, and the Featured
+/// row on the server for shared songs).
+@interface EZMusicLyricsEditorViewController : UIViewController
+@property (nonatomic, copy) NSString *heading;
+@property (nonatomic, copy) NSString *initialText;
+@property (nonatomic, copy, nullable) void (^onSave)(NSString *lyrics);
+@end
+
+@implementation EZMusicLyricsEditorViewController {
+    UITextView *_textView;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = self.heading;
+    self.view.backgroundColor = [EZTheme chatBackgroundColor];
+    self.navigationItem.leftBarButtonItem =
+        [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
+                                                      target:self
+                                                      action:@selector(cancelTapped)];
+    UIBarButtonItem *saveItem =
+        [[UIBarButtonItem alloc] initWithTitle:EZMusicText(@"EZMusic.Action.Save", @"Save")
+                                         style:UIBarButtonItemStyleDone
+                                        target:self
+                                        action:@selector(saveTapped)];
+    self.navigationItem.rightBarButtonItem = saveItem;
+
+    _textView = [[UITextView alloc] initWithFrame:self.view.bounds];
+    _textView.translatesAutoresizingMaskIntoConstraints = NO;
+    _textView.backgroundColor = [UIColor clearColor];
+    _textView.font = [UIFont systemFontOfSize:16];
+    _textView.textColor = [EZTheme primaryTextColor];
+    _textView.textContainerInset = UIEdgeInsetsMake(16, 16, 24, 16);
+    _textView.text = self.initialText ?: @"";
+    _textView.accessibilityLabel = EZMusicText(@"EZMusic.A11y.LyricsEditor", @"Lyrics editor");
+    [self.view addSubview:_textView];
+    [NSLayoutConstraint activateConstraints:@[
+        [_textView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [_textView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [_textView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [_textView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+    ]];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [_textView becomeFirstResponder];
+}
+
+- (void)cancelTapped {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)saveTapped {
+    if (self.onSave) self.onSave(_textView.text ?: @"");
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+@end
+
 #pragma mark - Options sheet
 
 /// A styled replacement for the stock action sheet, presented the same
@@ -1403,6 +1468,73 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     [self presentOptionsSheetWithHeading:EZMusicText(@"EZMusic.NowPlaying.Queue", @"Up next") options:options];
 }
 
+- (void)editLyricsTapped {
+    NSDictionary *entry = self.currentEntryProvider ? self.currentEntryProvider() : nil;
+    NSString *entryID = EZMusicString(entry[@"id"]);
+    if (!entryID.length) return;
+    NSString *current = [[EZMusicLibraryManager sharedManager] lyricsForEntry:entry];
+    EZMusicLyricsEditorViewController *editor = [[EZMusicLyricsEditorViewController alloc] init];
+    editor.heading = EZMusicString(entry[@"title"]);
+    editor.initialText = current;
+    __weak typeof(self) weakSelf = self;
+    editor.onSave = ^(NSString *newLyrics) {
+        [weakSelf saveLyrics:newLyrics forEntry:entry];
+    };
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:editor];
+    navigation.modalPresentationStyle = UIModalPresentationPageSheet;
+    if (@available(iOS 15.0, *)) {
+        navigation.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.largeDetent];
+        navigation.sheetPresentationController.prefersGrabberVisible = YES;
+    }
+    [self presentViewController:navigation animated:YES completion:nil];
+}
+
+/// Saves edited lyrics everywhere they live: the generation's noted
+/// lyrics and the local library record on this device, and — for a
+/// shared song — community_songs.lyrics on the server, so the web
+/// page and other listeners see the same text. A library song that
+/// was never shared resolves to a quiet no-op on the server.
+- (void)saveLyrics:(NSString *)newLyrics forEntry:(NSDictionary *)entry {
+    NSString *trimmed = [newLyrics stringByTrimmingCharactersInSet:
+                         [NSCharacterSet whitespaceAndNewlineCharacterSet]] ?: @"";
+    EZMusicLibraryManager *library = [EZMusicLibraryManager sharedManager];
+    NSString *generationID = EZMusicString(entry[@"generation_id"]);
+    if (generationID.length && trimmed.length) {
+        [library noteLyrics:trimmed forGenerationID:generationID];
+    }
+    BOOL isCommunity = [entry[@"community"] boolValue];
+    if (!isCommunity) {
+        NSMutableDictionary *updated = [entry mutableCopy];
+        updated[@"lyrics"] = trimmed;
+        [library updateSongMetadataForEntry:updated];
+    }
+    NSString *songID = nil;
+    NSString *entryRef = nil;
+    if (isCommunity) {
+        songID = EZMusicString(entry[@"id"]);
+        if ([songID hasPrefix:@"community:"]) songID = [songID substringFromIndex:@"community:".length];
+    } else {
+        entryRef = EZMusicString(entry[@"id"]);
+    }
+    NSString *secret = [[NSUserDefaults standardUserDefaults] stringForKey:@"EZAdminSecret"];
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] updateLyricsForSongID:songID
+                                                  entryID:entryRef
+                                                   lyrics:trimmed
+                                              adminSecret:(secret.length ? secret : nil)
+                                               completion:^(__unused BOOL updated, NSError *error) {
+        if (!error) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:EZMusicText(@"EZMusic.Lyrics.SaveFailedTitle", @"Couldn't save lyrics")
+                                                                             message:error.localizedDescription
+                                                                      preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.OK", @"OK")
+                                                        style:UIAlertActionStyleDefault handler:nil]];
+            [weakSelf presentViewController:alert animated:YES completion:nil];
+        });
+    }];
+}
+
 - (void)menuTapped {
     NSDictionary *entry = self.currentEntryProvider ? self.currentEntryProvider() : nil;
     NSString *entryID = EZMusicString(entry[@"id"]);
@@ -1416,6 +1548,23 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
             @"title": EZMusicText(@"EZMusic.Menu.Lyrics", @"Lyrics"),
             @"icon": @"text.alignleft",
             @"handler": ^{ [weakSelf lyricsTapped]; },
+        }];
+    }
+    // Lyrics editing belongs to the song's owner: always offered for
+    // a library song (they're the owner's own), and for a Featured
+    // song only when this user submitted it — or when this device
+    // holds the admin secret (the admin curates the playlist). The
+    // server enforces the same rule; this just keeps the row out of
+    // other listeners' menus.
+    BOOL isCommunity = [entry[@"community"] boolValue];
+    BOOL canEditLyrics = !isCommunity || [entry[@"submitted_by_me"] boolValue] ||
+        [[NSUserDefaults standardUserDefaults] stringForKey:@"EZAdminSecret"].length > 0;
+    if (canEditLyrics) {
+        [options addObject:@{
+            @"title": lyrics.length ? EZMusicText(@"EZMusic.Menu.EditLyrics", @"Edit Lyrics")
+                                    : EZMusicText(@"EZMusic.Menu.AddLyrics", @"Add Lyrics"),
+            @"icon": @"square.and.pencil",
+            @"handler": ^{ [weakSelf editLyricsTapped]; },
         }];
     }
     if (prompt.length) {
@@ -4491,6 +4640,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
               @"artist_credit": EZMusicString(song[@"artist_credit"]),
               @"duration_ms": [song[@"duration_ms"] respondsToSelector:@selector(integerValue)] ? song[@"duration_ms"] : @0,
               @"lyrics": EZMusicString(song[@"lyrics"]),
+              @"submitted_by_me": @([song[@"submitted_by_me"] boolValue]),
               @"image_url": EZMusicString(song[@"image_url"]),
               @"is_favorite": @([song[@"liked_by_me"] boolValue]) };
 }

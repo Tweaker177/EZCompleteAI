@@ -976,4 +976,107 @@ consecutiveFailures:(NSInteger)consecutiveFailures
                       completion:^(NSDictionary *json, NSError *error) { completion(error); }];
 }
 
+#pragma mark - Featured Sounds (ez-community-music)
+
+- (void)submitSoundWithTitle:(NSString *)title
+                      prompt:(NSString *)prompt
+                        tags:(NSArray<NSString *> *)tags
+                artistCredit:(NSString *)artistCredit
+                  durationMs:(NSInteger)durationMs
+                    clipUUID:(NSString *)clipUUID
+                   audioData:(NSData *)audioData
+               fileExtension:(NSString *)fileExtension
+                  completion:(void (^)(NSError *))completion {
+    NSMutableDictionary *payload = [NSMutableDictionary dictionary];
+    payload[@"title"] = title ?: @"";
+    payload[@"audio_base64"] = audioData ? [audioData base64EncodedStringWithOptions:0] : @"";
+    payload[@"ext"] = fileExtension.length ? fileExtension : @"mp3";
+    if (prompt.length) payload[@"prompt"] = prompt;
+    if (tags.count) payload[@"tags"] = tags;
+    if (artistCredit.length) payload[@"artist_credit"] = artistCredit;
+    if (clipUUID.length) payload[@"clip_uuid"] = clipUUID;
+    if (durationMs > 0) payload[@"duration_ms"] = @(durationMs);
+    [self performCommunityAction:@"submit_sound" payload:payload adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+- (void)fetchFeaturedSoundsWithCompletion:(void (^)(NSArray<NSDictionary *> *, NSInteger, BOOL, NSError *))completion {
+    [self performCommunityAction:@"list_sounds" payload:@{} adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSArray *sounds = [json[@"sounds"] isKindOfClass:[NSArray class]] ? json[@"sounds"] : nil;
+        NSInteger price = [json[@"price_coins"] respondsToSelector:@selector(integerValue)] ? [json[@"price_coins"] integerValue] : 10;
+        BOOL subscriber = [json[@"subscriber"] respondsToSelector:@selector(boolValue)] && [json[@"subscriber"] boolValue];
+        completion(error ? nil : (sounds ?: @[]), price, subscriber, error);
+    }];
+}
+
+- (void)registerFeaturedSoundPreview:(NSString *)soundID
+                          completion:(void (^)(NSInteger, NSError *))completion {
+    [self performCommunityAction:@"preview_sound" payload:@{@"sound_id": soundID ?: @""} adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSInteger count = [json[@"preview_count"] respondsToSelector:@selector(integerValue)]
+            ? [json[@"preview_count"] integerValue] : 0;
+        completion(count, error);
+    }];
+}
+
+- (void)downloadFeaturedSound:(NSString *)soundID
+                   completion:(void (^)(NSURL *, NSInteger, NSInteger, NSError *))completion {
+    [self performCommunityAction:@"download_sound" payload:@{@"sound_id": soundID ?: @""} adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSString *urlString = [json[@"download_url"] isKindOfClass:[NSString class]] ? json[@"download_url"] : nil;
+        NSURL *url = urlString ? [NSURL URLWithString:urlString] : nil;
+        if (!error && !url) error = EZMusicError(EZMusicServiceErrorBadResponse, @"The server sent an unexpected reply.", nil);
+        NSInteger charged = [json[@"charged_coins"] respondsToSelector:@selector(integerValue)] ? [json[@"charged_coins"] integerValue] : 0;
+        NSInteger balance = [json[@"balance"] respondsToSelector:@selector(integerValue)] ? [json[@"balance"] integerValue] : 0;
+        completion(error ? nil : url, charged, balance, error);
+    }];
+}
+
+- (void)fetchFeaturedSoundAdminListsWithAdminSecret:(NSString *)secret
+                                         completion:(void (^)(NSArray<NSDictionary *> *, NSArray<NSDictionary *> *, NSArray<NSDictionary *> *, NSError *))completion {
+    [self performCommunityAction:@"admin_sounds_lists" payload:@{} adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSArray *subs = [json[@"submissions"] isKindOfClass:[NSArray class]] ? json[@"submissions"] : nil;
+        NSArray *live = [json[@"approved"] isKindOfClass:[NSArray class]] ? json[@"approved"] : nil;
+        NSArray *gone = [json[@"removed"] isKindOfClass:[NSArray class]] ? json[@"removed"] : nil;
+        completion(error ? nil : (subs ?: @[]), error ? nil : (live ?: @[]), error ? nil : (gone ?: @[]), error);
+    }];
+}
+
+- (void)moderateFeaturedSound:(NSString *)soundID
+                      approve:(BOOL)approve
+                  adminSecret:(NSString *)secret
+                   completion:(void (^)(NSError *))completion {
+    [self performCommunityAction:(approve ? @"admin_sounds_approve" : @"admin_sounds_reject")
+                         payload:@{@"sound_id": soundID ?: @""} adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+- (void)removeFeaturedSound:(NSString *)soundID
+                adminSecret:(NSString *)secret
+                 completion:(void (^)(NSError *))completion {
+    [self performCommunityAction:@"admin_sounds_remove"
+                         payload:@{@"sound_id": soundID ?: @""} adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+#pragma mark - Song lyrics (ez-community-music)
+
+- (void)updateLyricsForSongID:(NSString *)songID
+                      entryID:(NSString *)entryID
+                       lyrics:(NSString *)lyrics
+                  adminSecret:(NSString *)secret
+                   completion:(void (^)(BOOL, NSError *))completion {
+    NSMutableDictionary *payload = [NSMutableDictionary dictionary];
+    payload[@"lyrics"] = lyrics ?: @"";
+    if (songID.length) payload[@"song_id"] = songID;
+    if (entryID.length) payload[@"entry_id"] = entryID;
+    [self performCommunityAction:@"update_lyrics" payload:payload adminSecret:secret
+                      completion:^(NSDictionary *json, NSError *error) {
+        BOOL updated = [json[@"updated"] respondsToSelector:@selector(boolValue)] && [json[@"updated"] boolValue];
+        completion(error ? NO : updated, error);
+    }];
+}
+
 @end
