@@ -13,6 +13,8 @@
 #import "EZEntitlementManager.h"
 #import "EZMediaPlayerManager.h"
 #import "EZSoundLibraryManager.h"
+#import "EZFeaturedSoundsViewController.h"
+#import "EZMusicService.h"
 #import "EZSoundManifestEntry.h"
 #import "EZTTSLibraryManager.h"
 #import "EZTTSClipEditViewController.h"
@@ -413,12 +415,20 @@ typedef NS_ENUM(NSInteger, EZSoundsTab) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    // Pin: a swipe down must not dismiss the Sounds sheet by accident;
+    // the Done button (closeTapped, a programmatic dismiss) is the way out.
+    self.navigationController.modalInPresentation = YES;
     self.title = NSLocalizedString(@"EZSounds.Title", nil);
     self.view.backgroundColor = EZSoundsNeonBackground();
     self.navigationItem.leftBarButtonItem =
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
                                                       target:self
                                                       action:@selector(closeTapped)];
+    self.navigationItem.rightBarButtonItem =
+        [[UIBarButtonItem alloc] initWithTitle:@"★ Featured"
+                                         style:UIBarButtonItemStylePlain
+                                        target:self
+                                        action:@selector(openFeaturedSounds)];
     [self buildUI];
     [self reloadEntries];
     [[NSNotificationCenter defaultCenter] addObserver:self
@@ -1297,6 +1307,10 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
                      iconName:@"tray.and.arrow.up"
                   destructive:NO
                       handler:^{ [self presentExportForEntry:entry]; }];
+    [sheet addButtonWithTitle:NSLocalizedStringWithDefaultValue(@"EZSounds.ShareToFeatured", nil, [NSBundle mainBundle], @"Share to Featured", nil)
+                     iconName:@"star"
+                  destructive:NO
+                      handler:^{ [self presentFeaturedShareForEntry:entry]; }];
     [sheet addButtonWithTitle:NSLocalizedStringWithDefaultValue(@"EZSounds.Regenerate", nil, [NSBundle mainBundle], @"Regenerate", nil)
                      iconName:@"arrow.clockwise"
                   destructive:NO
@@ -1341,6 +1355,72 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
     [sheet addButtonWithTitle:NSLocalizedString(@"EZSounds.Cancel", nil)
                      iconName:@"xmark"
                   destructive:NO handler:nil];
+    [sheet present];
+}
+
+- (void)openFeaturedSounds {
+    EZFeaturedSoundsViewController *featured = [[EZFeaturedSoundsViewController alloc] init];
+    [self.navigationController pushViewController:featured animated:YES];
+}
+
+/// Featured Sounds share: the sound lives only on this device, so its
+/// audio bytes upload with the submission (12 MB server cap). Share =
+/// submit, not publish — the sound joins the public library only
+/// after the admin approves it.
+- (void)presentFeaturedShareForEntry:(EZSoundManifestEntry *)entry {
+    EZNeonSheet *sheet = [EZNeonSheet sheetInHostView:[self sheetHostView] centered:YES];
+    [sheet setTitle:NSLocalizedStringWithDefaultValue(@"EZSounds.ShareToFeatured", nil, [NSBundle mainBundle], @"Share to Featured", nil)
+            message:@"Your sound goes to the review queue. It appears in the public Sound Library once approved."];
+    NSString *current = [entry.metadata[@"title"] isKindOfClass:NSString.class] ? entry.metadata[@"title"] : nil;
+    if (current.length == 0) current = [self displayTitleForEntry:entry];
+    [sheet addTextFieldWithText:(current ?: @"")
+                    placeholder:@"Sound title"];
+    __weak EZNeonSheet *weakSheet = sheet;
+    __weak typeof(self) weakSelf = self;
+    [sheet addButtonWithTitle:@"Share"
+                  destructive:NO
+                      handler:^{
+        NSString *title = [weakSheet.textField.text
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (title.length == 0) return;
+        NSURL *audioURL = [[EZSoundLibraryManager sharedManager] absoluteURLForEntry:entry];
+        NSData *audioData = audioURL ? [NSData dataWithContentsOfURL:audioURL] : nil;
+        if (!audioData.length) {
+            [weakSelf presentFeaturedShareResult:@"That sound's audio file is missing." title:@"Couldn't share sound"];
+            return;
+        }
+        if (audioData.length > 12 * 1024 * 1024) {
+            [weakSelf presentFeaturedShareResult:@"That sound is over the 12 MB sharing limit. Shorter sounds can be shared." title:@"Sound too large"];
+            return;
+        }
+        NSString *ext = audioURL.pathExtension.lowercaseString ?: @"mp3";
+        [[EZMusicService sharedService] submitSoundWithTitle:title
+                                                      prompt:entry.prompt
+                                                        tags:entry.tags
+                                                artistCredit:nil
+                                                  durationMs:(NSInteger)llround(entry.duration * 1000.0)
+                                                    clipUUID:entry.uuid
+                                                   audioData:audioData
+                                               fileExtension:ext
+                                                  completion:^(NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (error) {
+                    [weakSelf presentFeaturedShareResult:error.localizedDescription title:@"Couldn't share sound"];
+                } else {
+                    [weakSelf presentFeaturedShareResult:@"Your sound is in the Featured Sounds queue. It will appear in the library once it's approved." title:@"Sent for review"];
+                }
+            });
+        }];
+    }];
+    [sheet addButtonWithTitle:NSLocalizedString(@"EZSounds.Cancel", nil)
+                  destructive:NO handler:nil];
+    [sheet present];
+}
+
+- (void)presentFeaturedShareResult:(NSString *)message title:(NSString *)title {
+    EZNeonSheet *sheet = [EZNeonSheet sheetInHostView:[self sheetHostView] centered:YES];
+    [sheet setTitle:title message:message];
+    [sheet addButtonWithTitle:@"OK" destructive:NO handler:nil];
     [sheet present];
 }
 
