@@ -18,6 +18,11 @@
 // preview. The preview streams from the signed URL the server mints
 // for the queue; it is not a play (nothing is counted) and the song
 // stays private unless it is approved.
+//
+// Below the song sections, the same three states repeat for Featured
+// TTS voice clips (waiting / on playlist / removed), moderated through
+// the same service calls the standalone TTS queue used. A waiting
+// clip's row tap plays its signed preview.
 
 #import "EZCommunityQueueViewController.h"
 #import "EZMusicService.h"
@@ -31,6 +36,9 @@
 @property (nonatomic, strong) NSArray<NSDictionary *> *submissions;
 @property (nonatomic, strong) NSArray<NSDictionary *> *approvedSongs;
 @property (nonatomic, strong) NSArray<NSDictionary *> *removedSongs;
+@property (nonatomic, strong) NSArray<NSDictionary *> *ttsSubmissions;
+@property (nonatomic, strong) NSArray<NSDictionary *> *ttsApprovedClips;
+@property (nonatomic, strong) NSArray<NSDictionary *> *ttsRemovedClips;
 @property (nonatomic, strong) UIButton *previewButton;
 @property (nonatomic, strong) UILabel *previewTitleLabel;
 @property (nonatomic, copy) NSString *selectedSongID;
@@ -50,6 +58,9 @@
         _submissions = @[];
         _approvedSongs = @[];
         _removedSongs = @[];
+        _ttsSubmissions = @[];
+        _ttsApprovedClips = @[];
+        _ttsRemovedClips = @[];
         _actionsInFlight = [NSMutableSet set];
         _artCache = [NSMutableDictionary dictionary];
         _artFetchesInFlight = [NSMutableSet set];
@@ -167,7 +178,8 @@
     // it instead of leaving an unlisted song playing with no surface
     // that can show or stop it.
     EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
-    if ([player.currentItem.identifier hasPrefix:@"community-preview:"]) [player stop];
+    if ([player.currentItem.identifier hasPrefix:@"community-preview:"] ||
+        [player.currentItem.identifier hasPrefix:@"ezttspreview:"]) [player stop];
 }
 
 - (void)playerDidUpdate {
@@ -199,10 +211,26 @@
             id firstID = strongSelf.submissions.firstObject[@"id"];
             strongSelf.selectedSongID = [firstID isKindOfClass:[NSString class]] ? firstID : nil;
         }
-        strongSelf.emptyLabel.hidden = (strongSelf.submissions.count + strongSelf.approvedSongs.count + strongSelf.removedSongs.count) > 0;
+        [strongSelf refreshEmptyLabel];
         [strongSelf.tableView reloadData];
         [strongSelf refreshPreviewBar];
     }];
+
+    [[EZMusicService sharedService] fetchCommunityTTSAdminListsWithAdminSecret:self.adminSecret
+        completion:^(NSArray<NSDictionary *> *submissions, NSArray<NSDictionary *> *approved, NSArray<NSDictionary *> *removed, NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || error) return;
+        strongSelf.ttsSubmissions = submissions ?: @[];
+        strongSelf.ttsApprovedClips = approved ?: @[];
+        strongSelf.ttsRemovedClips = removed ?: @[];
+        [strongSelf refreshEmptyLabel];
+        [strongSelf.tableView reloadData];
+    }];
+}
+
+- (void)refreshEmptyLabel {
+    self.emptyLabel.hidden = (self.submissions.count + self.approvedSongs.count + self.removedSongs.count
+        + self.ttsSubmissions.count + self.ttsApprovedClips.count + self.ttsRemovedClips.count) > 0;
 }
 
 #pragma mark - Preview
@@ -275,13 +303,16 @@
 #pragma mark - Table
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-    return 3;
+    return 6;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
     if (section == 0) return self.submissions.count ? @"Waiting for review" : nil;
     if (section == 1) return self.approvedSongs.count ? @"On playlist" : nil;
-    return self.removedSongs.count ? @"Removed" : nil;
+    if (section == 2) return self.removedSongs.count ? @"Removed" : nil;
+    if (section == 3) return self.ttsSubmissions.count ? @"Voice clips — waiting for review" : nil;
+    if (section == 4) return self.ttsApprovedClips.count ? @"Voice clips — on playlist" : nil;
+    return self.ttsRemovedClips.count ? @"Voice clips — removed" : nil;
 }
 
 - (void)tableView:(UITableView *)tableView willDisplayHeaderView:(UIView *)view forSection:(NSInteger)section {
@@ -294,11 +325,16 @@
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     if (section == 0) return (NSInteger)self.submissions.count;
     if (section == 1) return (NSInteger)self.approvedSongs.count;
-    return (NSInteger)self.removedSongs.count;
+    if (section == 2) return (NSInteger)self.removedSongs.count;
+    if (section == 3) return (NSInteger)self.ttsSubmissions.count;
+    if (section == 4) return (NSInteger)self.ttsApprovedClips.count;
+    return (NSInteger)self.ttsRemovedClips.count;
 }
 
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
     // Playlist rows carry a third line (artwork state) and two actions.
+    // Voice-clip rows add the spoken text under the credit line.
+    if (indexPath.section >= 3) return 100;
     return indexPath.section == 1 ? 118 : 76;
 }
 
@@ -386,6 +422,7 @@
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     if (indexPath.section == 1) return [self approvedCellForRow:(NSUInteger)indexPath.row];
     if (indexPath.section == 2) return [self removedCellForRow:(NSUInteger)indexPath.row];
+    if (indexPath.section >= 3) return [self ttsCellForSection:indexPath.section row:(NSUInteger)indexPath.row];
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
     cell.backgroundColor = [UIColor clearColor];
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
@@ -689,6 +726,12 @@
 
 // Tapping a row selects that submission and starts its preview.
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (indexPath.section >= 3) {
+        // Only a waiting clip previews from its row; live and removed
+        // clips are already public or settled.
+        if (indexPath.section == 3) [self playTTSPreviewAtRow:(NSUInteger)indexPath.row];
+        return;
+    }
     if (indexPath.section != 0) return;
     if (indexPath.row >= (NSInteger)self.submissions.count) return;
     NSDictionary *submission = self.submissions[(NSUInteger)indexPath.row];
@@ -709,6 +752,7 @@
 // tap, and its confirmation.
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
     if (tableView.editing) return nil;
+    if (indexPath.section >= 3) return [self ttsSwipeConfigurationForRowAtIndexPath:indexPath];
     NSArray<NSDictionary *> *rows = indexPath.section == 0 ? self.submissions
                                 : indexPath.section == 1 ? self.approvedSongs
                                                          : self.removedSongs;
@@ -842,7 +886,7 @@
             strongSelf.selectedSongID = [firstID isKindOfClass:[NSString class]] ? firstID : nil;
             [strongSelf refreshPreviewBar];
         }
-        strongSelf.emptyLabel.hidden = (strongSelf.submissions.count + strongSelf.approvedSongs.count + strongSelf.removedSongs.count) > 0;
+        [strongSelf refreshEmptyLabel];
     }];
 }
 
@@ -911,7 +955,7 @@
         strongSelf.approvedSongs = live;
         strongSelf.removedSongs = gone;
         [strongSelf.tableView reloadData];
-        strongSelf.emptyLabel.hidden = (strongSelf.submissions.count + strongSelf.approvedSongs.count + strongSelf.removedSongs.count) > 0;
+        [strongSelf refreshEmptyLabel];
     }];
 }
 
@@ -952,7 +996,270 @@
         strongSelf.approvedSongs = live;
         strongSelf.removedSongs = gone;
         [strongSelf.tableView reloadData];
-        strongSelf.emptyLabel.hidden = (strongSelf.submissions.count + strongSelf.approvedSongs.count + strongSelf.removedSongs.count) > 0;
+        [strongSelf refreshEmptyLabel];
+    }];
+}
+
+#pragma mark - Featured TTS clips
+
+// The clip lists mirror the song lists one for one: sections 3, 4, 5
+// are waiting, on playlist, and removed.
+- (NSDictionary *)ttsClipAtSection:(NSInteger)section row:(NSUInteger)row {
+    NSArray<NSDictionary *> *list = section == 3 ? self.ttsSubmissions
+                                  : section == 4 ? self.ttsApprovedClips
+                                                 : self.ttsRemovedClips;
+    if (row >= list.count) return nil;
+    return list[row];
+}
+
+- (NSString *)ttsDurationTextForMs:(NSInteger)ms {
+    NSInteger s = MAX(0, ms / 1000);
+    return [NSString stringWithFormat:@"%ld:%02ld", (long)(s / 60), (long)(s % 60)];
+}
+
+// Same button-to-row resolution as the song actions.
+- (NSString *)clipIDForButton:(UIButton *)button {
+    UIView *view = button.superview;
+    while (view && ![view isKindOfClass:[UITableViewCell class]]) view = view.superview;
+    NSIndexPath *indexPath = view ? [self.tableView indexPathForCell:(UITableViewCell *)view] : nil;
+    if (!indexPath || indexPath.section < 3) return nil;
+    NSDictionary *clip = [self ttsClipAtSection:indexPath.section row:(NSUInteger)indexPath.row];
+    id value = clip[@"id"];
+    return [value isKindOfClass:[NSString class]] ? value : nil;
+}
+
+// A voice-clip row: title, the credit line (artist, voice, length),
+// the spoken text in quotes when there is any, and the section's
+// actions — Approve and Reject while waiting, Remove on the playlist,
+// Restore in Removed.
+- (UITableViewCell *)ttsCellForSection:(NSInteger)section row:(NSUInteger)row {
+    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    cell.backgroundColor = [UIColor clearColor];
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    NSDictionary *clip = [self ttsClipAtSection:section row:row];
+    NSString *title = [clip[@"title"] isKindOfClass:[NSString class]] ? clip[@"title"] : @"Untitled clip";
+    NSString *artist = [clip[@"artist_credit"] isKindOfClass:[NSString class]] ? clip[@"artist_credit"] : @"";
+    NSString *voice = [clip[@"voice_name"] isKindOfClass:[NSString class]] ? clip[@"voice_name"] : @"";
+    NSString *text = [clip[@"text"] isKindOfClass:[NSString class]] ? clip[@"text"] : @"";
+    NSInteger durationMs = [clip[@"duration_ms"] respondsToSelector:@selector(integerValue)] ? [clip[@"duration_ms"] integerValue] : 0;
+    NSString *clipID = [clip[@"id"] isKindOfClass:[NSString class]] ? clip[@"id"] : @"";
+    BOOL inFlight = clipID.length && [self.actionsInFlight containsObject:clipID];
+
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    if (artist.length) [parts addObject:artist];
+    if (voice.length) [parts addObject:voice];
+    [parts addObject:[self ttsDurationTextForMs:durationMs]];
+    NSString *detail = [parts componentsJoinedByString:@" · "];
+    if (text.length) detail = [NSString stringWithFormat:@"%@\n\u201C%@\u201D", detail, text];
+
+    UILabel *titleLabel = [UILabel new];
+    titleLabel.text = title;
+    titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    titleLabel.textColor = [EZTheme primaryTextColor];
+    titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [cell.contentView addSubview:titleLabel];
+
+    UILabel *detailLabel = [UILabel new];
+    detailLabel.text = detail;
+    detailLabel.font = [UIFont systemFontOfSize:13];
+    detailLabel.textColor = [EZTheme secondaryTextColor];
+    detailLabel.numberOfLines = 2;
+    detailLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [cell.contentView addSubview:detailLabel];
+
+    UIButton *firstButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    firstButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    firstButton.translatesAutoresizingMaskIntoConstraints = NO;
+    firstButton.enabled = !inFlight;
+    [cell.contentView addSubview:firstButton];
+
+    UIButton *secondButton = nil;
+    if (section == 3) {
+        [firstButton setTitle:@"Approve" forState:UIControlStateNormal];
+        [firstButton setTitleColor:[UIColor systemGreenColor] forState:UIControlStateNormal];
+        [firstButton addTarget:self action:@selector(ttsApproveTapped:) forControlEvents:UIControlEventTouchUpInside];
+        secondButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        [secondButton setTitle:@"Reject" forState:UIControlStateNormal];
+        [secondButton setTitleColor:[UIColor systemRedColor] forState:UIControlStateNormal];
+        secondButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+        secondButton.translatesAutoresizingMaskIntoConstraints = NO;
+        secondButton.enabled = !inFlight;
+        [secondButton addTarget:self action:@selector(ttsRejectTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [cell.contentView addSubview:secondButton];
+    } else if (section == 4) {
+        [firstButton setTitle:@"Remove" forState:UIControlStateNormal];
+        [firstButton setTitleColor:[UIColor systemRedColor] forState:UIControlStateNormal];
+        [firstButton addTarget:self action:@selector(ttsRemoveTapped:) forControlEvents:UIControlEventTouchUpInside];
+    } else {
+        [firstButton setTitle:@"Restore" forState:UIControlStateNormal];
+        [firstButton setTitleColor:[UIColor systemGreenColor] forState:UIControlStateNormal];
+        [firstButton addTarget:self action:@selector(ttsRestoreTapped:) forControlEvents:UIControlEventTouchUpInside];
+    }
+
+    NSMutableArray<NSLayoutConstraint *> *constraints = [@[
+        [titleLabel.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:12],
+        [titleLabel.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:16],
+        [titleLabel.trailingAnchor constraintLessThanOrEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
+        [detailLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:2],
+        [detailLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
+        [detailLabel.trailingAnchor constraintLessThanOrEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
+        [firstButton.topAnchor constraintEqualToAnchor:detailLabel.bottomAnchor constant:4],
+        [firstButton.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
+    ] mutableCopy];
+    if (secondButton) {
+        [constraints addObjectsFromArray:@[
+            [secondButton.topAnchor constraintEqualToAnchor:firstButton.topAnchor],
+            [secondButton.leadingAnchor constraintEqualToAnchor:firstButton.trailingAnchor constant:24],
+        ]];
+    }
+    [NSLayoutConstraint activateConstraints:constraints];
+    return cell;
+}
+
+// A waiting clip's preview streams from the signed URL the server
+// mints for the queue; like the song previews it is not a play and
+// nothing is counted.
+- (void)playTTSPreviewAtRow:(NSUInteger)row {
+    NSDictionary *clip = [self ttsClipAtSection:3 row:row];
+    NSString *preview = [clip[@"preview_url"] isKindOfClass:[NSString class]] ? clip[@"preview_url"] : nil;
+    NSString *clipID = [clip[@"id"] isKindOfClass:[NSString class]] ? clip[@"id"] : @"";
+    if (!preview.length || !clipID.length) return;
+    NSString *title = [clip[@"title"] isKindOfClass:[NSString class]] ? clip[@"title"] : @"Untitled clip";
+    NSInteger durationMs = [clip[@"duration_ms"] respondsToSelector:@selector(integerValue)] ? [clip[@"duration_ms"] integerValue] : 0;
+    [[EZMediaPlayerManager sharedManager] playItem:
+        [EZMediaPlayerItem itemWithIdentifier:[@"ezttspreview:" stringByAppendingString:clipID]
+                                        title:title
+                                     subtitle:@"Featured TTS · review preview"
+                                      fileURL:[NSURL URLWithString:preview]
+                                 durationHint:durationMs / 1000.0]];
+}
+
+- (UISwipeActionsConfiguration *)ttsSwipeConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
+    NSDictionary *clip = [self ttsClipAtSection:indexPath.section row:(NSUInteger)indexPath.row];
+    NSString *clipID = [clip[@"id"] isKindOfClass:[NSString class]] ? clip[@"id"] : @"";
+    if (!clipID.length) return nil;
+    NSMutableArray<UIContextualAction *> *actions = [NSMutableArray array];
+    __weak typeof(self) weakSelf = self;
+    if (indexPath.section == 3) {
+        UIContextualAction *approve = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal
+            title:@"Approve" handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+                [weakSelf moderateClipID:clipID approve:YES];
+                completion(YES);
+            }];
+        approve.backgroundColor = [UIColor systemGreenColor];
+        UIContextualAction *reject = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive
+            title:@"Reject" handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+                [weakSelf moderateClipID:clipID approve:NO];
+                completion(YES);
+            }];
+        [actions addObject:reject];
+        [actions addObject:approve];
+    } else if (indexPath.section == 4) {
+        UIContextualAction *remove = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive
+            title:@"Remove" handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+                [weakSelf confirmRemoveClipID:clipID fromButton:nil];
+                completion(YES);
+            }];
+        [actions addObject:remove];
+    } else {
+        UIContextualAction *restore = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal
+            title:@"Restore" handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+                [weakSelf moderateClipID:clipID approve:YES];
+                completion(YES);
+            }];
+        restore.backgroundColor = [UIColor systemGreenColor];
+        [actions addObject:restore];
+    }
+    UISwipeActionsConfiguration *config = [UISwipeActionsConfiguration configurationWithActions:actions];
+    config.performsFirstActionWithFullSwipe = NO;
+    return config;
+}
+
+- (void)ttsApproveTapped:(UIButton *)sender {
+    sender.enabled = NO;
+    [self moderateClipID:[self clipIDForButton:sender] approve:YES];
+}
+
+- (void)ttsRejectTapped:(UIButton *)sender {
+    sender.enabled = NO;
+    [self moderateClipID:[self clipIDForButton:sender] approve:NO];
+}
+
+- (void)ttsRestoreTapped:(UIButton *)sender {
+    sender.enabled = NO;
+    [self moderateClipID:[self clipIDForButton:sender] approve:YES];
+}
+
+// Clip moderation resyncs the whole queue on success — the lists are
+// small, and a fresh fetch can never show a clip in the wrong state.
+- (void)moderateClipID:(NSString *)clipID approve:(BOOL)approve {
+    if (![self beginActionForSongID:clipID]) return;
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] moderateCommunityTTS:clipID approve:approve adminSecret:self.adminSecret
+        completion:^(NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        [strongSelf endActionForSongID:clipID];
+        if (error) {
+            [strongSelf.tableView reloadData];
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:approve ? @"Couldn't Approve" : @"Couldn't Reject"
+                                                                             message:error.localizedDescription
+                                                                      preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+            [strongSelf presentViewController:alert animated:YES completion:nil];
+            return;
+        }
+        [strongSelf loadQueue];
+    }];
+}
+
+- (void)ttsRemoveTapped:(UIButton *)sender {
+    NSString *clipID = [self clipIDForButton:sender];
+    if (!clipID.length) return;
+    sender.enabled = NO;
+    [self confirmRemoveClipID:clipID fromButton:sender];
+}
+
+- (void)confirmRemoveClipID:(NSString *)clipID fromButton:(UIButton *)button {
+    NSString *title = @"this clip";
+    for (NSDictionary *clip in self.ttsApprovedClips) {
+        if ([clip[@"id"] isEqualToString:clipID]) {
+            if ([clip[@"title"] isKindOfClass:[NSString class]] && [clip[@"title"] length]) title = clip[@"title"];
+            break;
+        }
+    }
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Remove from playlist?"
+        message:[NSString stringWithFormat:@"\u201C%@\u201D will come off the Featured TTS playlist. Nothing is deleted — its plays and likes are kept, and you can restore it from the Removed list.", title]
+        preferredStyle:UIAlertControllerStyleAlert];
+    __weak UIButton *weakButton = button;
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel
+                                            handler:^(UIAlertAction *action) { weakButton.enabled = YES; }]];
+    __weak typeof(self) weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:@"Remove" style:UIAlertActionStyleDestructive
+                                            handler:^(UIAlertAction *action) {
+        [weakSelf removeClipID:clipID];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)removeClipID:(NSString *)clipID {
+    if (![self beginActionForSongID:clipID]) return;
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] removeCommunityTTS:clipID adminSecret:self.adminSecret
+        completion:^(NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        [strongSelf endActionForSongID:clipID];
+        if (error) {
+            [strongSelf.tableView reloadData];
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't Remove"
+                                                                             message:error.localizedDescription
+                                                                      preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+            [strongSelf presentViewController:alert animated:YES completion:nil];
+            return;
+        }
+        [strongSelf loadQueue];
     }];
 }
 
