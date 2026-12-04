@@ -533,7 +533,13 @@
             completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
             NSNumber *value = nil;
             if (data.length) {
-                id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+                // The RPCs return a bare true/false, and a top-level
+                // JSON fragment only parses with AllowFragments —
+                // without it the value was always nil and the switch
+                // never reflected the server state.
+                id json = [NSJSONSerialization JSONObjectWithData:data
+                                                          options:NSJSONReadingAllowFragments
+                                                            error:nil];
                 if ([json isKindOfClass:NSNumber.class]) value = json;
             }
             dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(value); });
