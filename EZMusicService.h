@@ -131,7 +131,30 @@ typedef NS_ENUM(NSInteger, EZMusicServiceErrorCode) {
 /// the player's display name. There is no unshare.
 - (void)submitSongToCommunity:(NSString *)entryID
                  artistCredit:(nullable NSString *)artistCredit
+                       lyrics:(nullable NSString *)lyrics
                    completion:(void (^)(NSError * _Nullable error))completion;
+
+/// Comments on one track. `source` is "community" (a Featured song,
+/// songID = community_songs.id; the thread is public) or "entry"
+/// (one of the caller's own library songs, songID = music_entries.id;
+/// only the owner can reach those). Each comment dictionary carries
+/// id, display_name, body, created_at and mine.
+- (void)fetchCommentsForSongSource:(NSString *)source
+                            songID:(NSString *)songID
+                        completion:(void (^)(NSArray<NSDictionary *> * _Nullable comments,
+                                             NSError * _Nullable error))completion;
+
+/// Posts a comment and returns the stored comment (same shape as
+/// fetchComments returns, with the caller's display name resolved).
+- (void)postCommentForSongSource:(NSString *)source
+                          songID:(NSString *)songID
+                            body:(NSString *)body
+                      completion:(void (^)(NSDictionary * _Nullable comment,
+                                           NSError * _Nullable error))completion;
+
+/// Deletes one of the caller's own comments.
+- (void)deleteComment:(NSString *)commentID
+           completion:(void (^)(NSError * _Nullable error))completion;
 
 /// Approved community songs, newest first. Each dictionary carries id,
 /// title, artist_credit, duration_ms, play_count, like_count,

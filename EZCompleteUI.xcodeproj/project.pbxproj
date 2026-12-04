@@ -143,6 +143,7 @@
 		A2000000000000000000004E /* EZMusicService.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004E /* EZMusicService.m */; };
 		A200000000000000000000C1 /* EZCommunityQueueViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000C1 /* EZCommunityQueueViewController.m */; };
 		A2000000000000000000004F /* EZMusicViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004F /* EZMusicViewController.m */; };
+		8C09AD386232EED31578FAE8 /* EZMusicCommentsViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADCB5345110FBED0E2C5 /* EZMusicCommentsViewController.m */; };
 		A20000000000000000000050 /* EZMusicLibraryManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000050 /* EZMusicLibraryManager.m */; };
 		A20000000000000000000051 /* EZMusicBubbleCell.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000051 /* EZMusicBubbleCell.m */; };
 		A20000000000000000000052 /* EZMediaPlayerManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000052 /* EZMediaPlayerManager.m */; };
@@ -328,6 +329,7 @@
 		A100000000000000000000C1 /* EZCommunityQueueViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZCommunityQueueViewController.m; sourceTree = "<group>"; };
 		A100000000000000000000C2 /* EZCommunityQueueViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EZCommunityQueueViewController.h; sourceTree = "<group>"; };
 		A1000000000000000000004F /* EZMusicViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZMusicViewController.m; sourceTree = "<group>"; };
+		8C09ADCB5345110FBED0E2C5 /* EZMusicCommentsViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZMusicCommentsViewController.m; sourceTree = "<group>"; };
 		A10000000000000000000050 /* EZMusicLibraryManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZMusicLibraryManager.m; sourceTree = "<group>"; };
 		A10000000000000000000051 /* EZMusicBubbleCell.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZMusicBubbleCell.m; sourceTree = "<group>"; };
 		A10000000000000000000052 /* EZMediaPlayerManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZMediaPlayerManager.m; sourceTree = "<group>"; };
@@ -532,6 +534,7 @@
 				A1000000000000000000004A /* BRPennySlotViewController.m */,
 				A1000000000000000000004B /* BRPennySlotViewController.h */,
 				A1000000000000000000004F /* EZMusicViewController.m */,
+				8C09ADCB5345110FBED0E2C5 /* EZMusicCommentsViewController.m */,
 				A1000000000000000000004E /* EZMusicService.m */,
 				A100000000000000000000C1 /* EZCommunityQueueViewController.m */,
 				A100000000000000000000C2 /* EZCommunityQueueViewController.h */,
@@ -822,6 +825,7 @@
 				8C09AD0030AF8DF400F964F8 /* EZSoundsViewController.m in Sources */,
 				8C09ACDE30AF8CDD00F964F8 /* EZSoundLibraryManager.m in Sources */,
 				A2000000000000000000004F /* EZMusicViewController.m in Sources */,
+				8C09AD386232EED31578FAE8 /* EZMusicCommentsViewController.m in Sources */,
 				8C09ACE730AF8CDD00F964F8 /* BRStarlightOdysseySlotViewController.m in Sources */,
 				A20000000000000000000050 /* EZMusicLibraryManager.m in Sources */,
 				A20000000000000000000051 /* EZMusicBubbleCell.m in Sources */,
