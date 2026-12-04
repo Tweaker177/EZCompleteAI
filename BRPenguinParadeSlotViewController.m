@@ -44,6 +44,91 @@ static UIColor *PGC(uint32_t hex) {
 }
 static UIColor *PGGold(void) { return PGC(0xF2C14E); }
 
+#define PGT(key, penguin, foundry) (self.midnightFoundry ? (foundry) : PGLoc(key, penguin))
+#define PGTColor(penguin, foundry) PGC(self.midnightFoundry ? (foundry) : (penguin))
+
+// Preserve the wire symbol IDs and paytable while swapping only presentation.
+@interface BRMidnightFoundryArt : BRPenguinParadeArt
+@end
+
+@implementation BRMidnightFoundryArt
++ (NSString *)nameForSymbol:(PGSymbol)symbol {
+    static NSArray<NSString *> *names;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ names = @[@"Rivet", @"Copper Coil", @"Gear", @"Crucible", @"Pressure Gauge", @"Power Cell", @"Forge Bot", @"Master Anvil", @"Molten Core"]; });
+    return symbol >= 0 && symbol < (int)names.count ? names[symbol] : @"";
+}
+
++ (UIImage *)asset:(NSString *)suffix glyph:(NSString *)glyph size:(CGSize)size color:(UIColor *)color {
+    UIImage *asset = [UIImage imageNamed:[@"MidnightFoundry" stringByAppendingString:suffix]];
+    if (asset) return asset;
+    UIImage *icon = [[UIImage systemImageNamed:glyph] imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
+    if (size.width <= 0 || size.height <= 0) return icon;
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:size] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        CGFloat d = MIN(size.width, size.height), x = (size.width - d)/2, y = (size.height - d)/2;
+        CGRect plate = CGRectInset(CGRectMake(x, y, d, d), d*.06, d*.06);
+        UIBezierPath *frame = [UIBezierPath bezierPathWithRoundedRect:plate cornerRadius:d*.19];
+        [PGC(0x20212C) setFill]; [frame fill];
+        [color setStroke]; frame.lineWidth = MAX(1, d*.025); [frame stroke];
+        CGFloat scale = d*.57 / MAX(1, MAX(icon.size.width, icon.size.height));
+        CGSize s = CGSizeMake(icon.size.width*scale, icon.size.height*scale);
+        [icon drawInRect:CGRectMake((size.width-s.width)/2, (size.height-s.height)/2, s.width, s.height)];
+    }];
+}
+
++ (UIImage *)imageForSymbol:(PGSymbol)symbol size:(CGSize)size {
+    static NSCache *cache;
+    static NSArray<NSString *> *assets, *glyphs;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        cache = [NSCache new]; cache.countLimit = 90;
+        assets = @[@"Rivet", @"CopperCoil", @"Gear", @"Crucible", @"PressureGauge", @"PowerCell", @"ForgeBot", @"MasterAnvil", @"MoltenCore"];
+        glyphs = @[@"hexagon.fill", @"waveform.path", @"gearshape.fill", @"flame.fill", @"gauge", @"bolt.fill", @"cpu.fill", @"hammer.fill", @"sparkles"];
+    });
+    NSInteger i = MAX(0, MIN(PGSymbolEgg, (NSInteger)symbol));
+    NSString *key = [NSString stringWithFormat:@"%ld:%@", (long)i, NSStringFromCGSize(size)];
+    UIImage *image = [cache objectForKey:key];
+    if (!image) {
+        image = [self asset:assets[i] glyph:glyphs[i] size:size color:i == PGSymbolEgg ? PGC(0xFFAB45) : (i % 2 ? PGC(0xF5AD79) : PGC(0xA5D9DF))];
+        if (image) [cache setObject:image forKey:key];
+    }
+    return image;
+}
+
++ (UIImage *)bonusPenguinWithVariant:(NSInteger)variant size:(CGSize)size {
+    return [self asset:[NSString stringWithFormat:@"ForgeBot%ld", (long)variant] glyph:@"cpu.fill" size:size color:variant == 1 ? PGC(0xA5D9DF) : PGC(0xF5AD79)];
+}
++ (UIImage *)eggWithStage:(NSInteger)stage size:(CGSize)size {
+    if (stage == 0) return [self imageForSymbol:PGSymbolEgg size:size];
+    return [self asset:[NSString stringWithFormat:@"CoreStage%ld", (long)stage] glyph:stage == 1 ? @"bolt.fill" : @"flame.fill" size:size color:PGC(0xFFAB45)];
+}
++ (UIImage *)shellHalfTop:(BOOL)top size:(CGSize)size { return [self asset:top ? @"CoreTop" : @"CoreBottom" glyph:top ? @"chevron.up" : @"chevron.down" size:size color:PGC(0xD98856)]; }
++ (UIImage *)hatchlingWithSize:(CGSize)size { return [self asset:@"PowerCell" glyph:@"bolt.fill" size:size color:PGC(0xFFE48F)]; }
++ (UIImage *)floeWithSize:(CGSize)size { return [self asset:@"Platform" glyph:@"rectangle.fill" size:size color:PGC(0x9F6E63)]; }
++ (UIImage *)snowCapWithSize:(CGSize)size { return [UIImage imageNamed:@"MidnightFoundryTrim"] ?: [UIImage new]; }
++ (UIImage *)arcticBackdropWithSize:(CGSize)size {
+    UIImage *banner = [UIImage imageNamed:@"MidnightFoundryBackdrop"];
+    if (banner) return banner;
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:size] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        CGContextRef ctx = context.CGContext;
+        CGGradientRef gradient = CGGradientCreateWithColors(NULL, (__bridge CFArrayRef)@[(id)PGC(0x19182E).CGColor, (id)PGC(0x74352E).CGColor, (id)PGC(0x161219).CGColor], NULL);
+        CGContextDrawLinearGradient(ctx, gradient, CGPointZero, CGPointMake(0, size.height), 0);
+        CGGradientRelease(gradient);
+        for (int n = 0; n < 8; n++) {
+            CGFloat x = size.width * n / 8.0;
+            [PGC(0x292231) setFill];
+            UIRectFill(CGRectMake(x, 0, 7, size.height));
+            [PGC(0x99604D) setFill];
+            UIRectFill(CGRectMake(x + 7, 0, 1, size.height));
+        }
+    }];
+}
+@end
+
+static UIImage *PGFoundrySpark(void) {
+    return [[UIImage systemImageNamed:@"sparkle"] imageWithTintColor:PGC(0xFFAA53) renderingMode:UIImageRenderingModeAlwaysOriginal];
+}
+
 static NSString *PGNum(NSInteger n) {
     static NSNumberFormatter *formatter;
     static dispatch_once_t once;
@@ -169,13 +254,16 @@ static UIImage *PGSnowImage(void) {
 
 @interface PGPaytableViewController : UIViewController <UITableViewDataSource, UITableViewDelegate>
 @property (nonatomic, strong) UITableView *table;
+@property (nonatomic) BOOL midnightFoundry;
+- (Class)slotArt;
 @end
 
 @implementation PGPaytableViewController
+- (Class)slotArt { return self.midnightFoundry ? BRMidnightFoundryArt.class : BRPenguinParadeArt.class; }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = PGC(0x061A33);
+    self.view.backgroundColor = PGTColor(0x061A33, 0x201821);
     UISheetPresentationController *sheet = self.sheetPresentationController;
     if (sheet) {
         sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
@@ -183,7 +271,7 @@ static UIImage *PGSnowImage(void) {
     }
     UILabel *title = [UILabel new];
     title.translatesAutoresizingMaskIntoConstraints = NO;
-    title.text = PGLoc(@"BRSlot.PG.Pays.Title", @"Penguin Parade Pays");
+    title.text = PGT(@"BRSlot.PG.Pays.Title", @"Penguin Parade Pays", @"Midnight Foundry Pays");
     title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightHeavy];
     title.textColor = PGGold();
     title.textAlignment = NSTextAlignmentCenter;
@@ -203,6 +291,7 @@ static UIImage *PGSnowImage(void) {
     footer.font = [UIFont systemFontOfSize:13];
     footer.text = PGLoc(@"BRSlot.PG.Pays.Rules",
         @"HOW TO PLAY\n\n• 9 paylines. Matching symbols pay left to right from reel 1: 3, 4 or 5 in a row. Prizes multiply your bet per line.\n• Golden Eggs are scatters and pay anywhere. A spin never shows more than five.\n• 3 eggs = 5–8 free spins, 4 eggs = 14–16, 5 eggs = 25–30.\n• Before free spins begin, pick one of three penguins holding an egg. Every egg hatches a chick wearing ×2, ×3 or ×5, and your pick multiplies every line win in the bonus.\n• Eggs during free spins add more spins (up to 100 banked).\n• EGG METER: every golden egg that lands on any spin flies into the oval meter above the reels. When it is full it explodes and pays bonus coins, then starts over. It remembers its level between visits.\n• Free spins cost nothing. Spins and payouts are decided on the server.");
+    if (self.midnightFoundry) footer.text = @"HOW TO PLAY\n\n• Match 3, 4 or 5 symbols from the left on any of 9 paylines. Wins multiply your bet per line.\n• Molten Cores are scatters: 3 award 5–8 free spins, 4 award 14–16, and 5 award 25–30.\n• Pick one of three cores before free spins to reveal a ×2, ×3 or ×5 multiplier for every bonus line win. More cores can award more free spins, up to 100 banked.\n• Every core fills the Forge Meter. At 100 cores it pays 4× the total bet and starts over.\n• Free spins cost nothing. Spins and payouts are decided on the server.";
     CGSize fit = [footer sizeThatFits:CGSizeMake(UIScreen.mainScreen.bounds.size.width - 40, CGFLOAT_MAX)];
     UIView *wrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, fit.height + 40)];
     footer.frame = CGRectMake(20, 12, UIScreen.mainScreen.bounds.size.width - 40, fit.height);
@@ -229,13 +318,13 @@ static UIImage *PGSnowImage(void) {
     if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"pay"];
     PGSymbol symbol = (PGSymbol)(PGSymbolCount - 1 - path.row);   // egg first, then emperor down to snowflake
     cell.backgroundColor = UIColor.clearColor;
-    cell.imageView.image = [BRPenguinParadeArt imageForSymbol:symbol size:CGSizeMake(46, 46)];
+    cell.imageView.image = [[self slotArt] imageForSymbol:symbol size:CGSizeMake(46, 46)];
     cell.textLabel.textColor = PGGold();
     cell.textLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
     cell.detailTextLabel.textColor = [UIColor colorWithWhite:1 alpha:.85];
     cell.detailTextLabel.font = [UIFont monospacedDigitSystemFontOfSize:13 weight:UIFontWeightRegular];
     cell.detailTextLabel.numberOfLines = 2;
-    cell.textLabel.text = [BRPenguinParadeArt nameForSymbol:symbol];
+    cell.textLabel.text = [[self slotArt] nameForSymbol:symbol];
     if (symbol == PGSymbolEgg) {
         cell.detailTextLabel.text = PGLoc(@"BRSlot.PG.Pays.Egg", @"Scatter · 3 = 5–8 free spins · 4 = 14–16 · 5 = 25–30");
     } else {
@@ -250,12 +339,17 @@ static UIImage *PGSnowImage(void) {
 #pragma mark - Main screen
 
 @interface BRPenguinParadeSlotViewController ()
+@property (nonatomic) BOOL midnightFoundry;
+- (Class)slotArt;
 @property (nonatomic, strong) BRPenguinParadeAudio *audio;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
 @property (nonatomic, strong) PGGradientView *background;
 @property (nonatomic, strong) UIImageView *sceneryView;          // code-drawn arctic backdrop behind the header
 @property (nonatomic, strong) UIImageView *headerPenguinView;   // the header penguin, pacing back and forth
 @property (nonatomic, strong) NSLayoutConstraint *headerPenguinLeading;
+@property (nonatomic, strong) UILabel *headerTitleLabel;        // the two-line machine title, kept so the VIP badge can measure it
+@property (nonatomic, strong) UILabel *vipTitleLabel;           // diagonal gold VIP beside the title (VIP mode only)
+@property (nonatomic, strong) NSLayoutConstraint *vipTitleCenterX;
 @property (nonatomic, assign) BOOL penguinWalkActive;
 @property (nonatomic, assign) CGFloat backdropWidth;            // width the backdrop was last rendered at
 @property (nonatomic, strong) CAEmitterLayer *snowEmitter;      // ambient snowfall over the whole screen
@@ -296,23 +390,42 @@ static UIImage *PGSnowImage(void) {
     NSInteger _balance;                 // what the label shows
     BOOL _balanceChecked;               // _balance verified by the server (entry, settle, or bet change)
     NSInteger _freeRemaining, _bonusMult, _bonusTotal, _bonusLines, _bonusBet, _lastAwarded, _spinWager;
-    BOOL _pickPending, _bonusMode, _busy, _spinFree, _leaving, _pickEnabled, _pickInFlight, _stripsBuilt, _reelsMoving, _forceBonusArmed;
+    BOOL _pickPending, _bonusMode, _busy, _spinFree, _leaving, _pickEnabled, _pickInFlight, _stripsBuilt, _reelsMoving, _forceBonusArmed, _autoSpin, _spinHoldConsumed;
     NSUInteger _epoch;
     NSTimeInterval _celebrationEnd;
     CGFloat _cellSize;
+}
+
+- (instancetype)initForMidnightFoundry {
+    self = [super initWithNibName:nil bundle:nil];
+    if (self) _midnightFoundry = YES;
+    return self;
+}
+
+- (Class)slotArt { return self.midnightFoundry ? BRMidnightFoundryArt.class : BRPenguinParadeArt.class; }
+
+- (NSString *)slotDefaultsKey:(NSString *)key {
+    return self.midnightFoundry ? [key stringByReplacingOccurrencesOfString:@"BRPenguinParade" withString:@"BRMidnightFoundry"] : key;
 }
 
 #pragma mark Lifecycle
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+
+    // Auto-spin is foreground-only: if the app resigns active (device
+    // lock, app switch, an incoming call) or enters the background, the
+    // run stops and never resumes on its own — nobody should keep
+    // wagering while they are not looking at the machine.
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    _lines = [defaults objectForKey:kPGLinesKey] ? MAX(1, MIN(PG_MAX_LINES, [defaults integerForKey:kPGLinesKey])) : PG_MAX_LINES;
+    _lines = [defaults objectForKey:[self slotDefaultsKey:kPGLinesKey]] ? MAX(1, MIN(PG_MAX_LINES, [defaults integerForKey:[self slotDefaultsKey:kPGLinesKey]])) : PG_MAX_LINES;
     _betIndex = [defaults objectForKey:[self betDefaultsKey]] ? MAX(0, MIN((NSInteger)[self activeBets].count - 1, [defaults integerForKey:[self betDefaultsKey]])) : 0;
     _bonusLines = _lines;
     _bonusBet = [self activeBets][_betIndex].integerValue;
     _meterSize = 100;
-    _meterEggs = MAX(0, MIN(_meterSize, [defaults integerForKey:kPGMeterKey]));
+    _meterEggs = MAX(0, MIN(_meterSize, [defaults integerForKey:[self slotDefaultsKey:kPGMeterKey]]));
     self.reelViews = [NSMutableArray array];
     self.strips = [NSMutableArray array];
     self.stripCells = [NSMutableArray array];
@@ -320,8 +433,8 @@ static UIImage *PGSnowImage(void) {
     for (int r = 0; r < PG_REELS; r++) for (int row = 0; row < PG_ROWS; row++) _board[r][row] = PGFiller(NO);
 
     [self buildUI];
-    self.audio = [BRPenguinParadeAudio new];
-    self.audio.muted = [defaults boolForKey:kPGMutedKey];
+    self.audio = self.midnightFoundry ? [[BRPenguinParadeAudio alloc] initForMidnightFoundry] : [BRPenguinParadeAudio new];
+    self.audio.muted = [defaults boolForKey:[self slotDefaultsKey:kPGMutedKey]];
     [self.audio prepare];
     [self refreshLabels];
     [self updateControls];
@@ -344,13 +457,27 @@ static UIImage *PGSnowImage(void) {
         self.backdropWidth = width;
         // The scenery view bleeds 10pt past each edge so its parallax
         // drift never uncovers a gap.
-        self.sceneryView.image = [BRPenguinParadeArt arcticBackdropWithSize:CGSizeMake(width + 20, 250)];
+        self.sceneryView.image = [[self slotArt] arcticBackdropWithSize:CGSizeMake(width + 20, 250)];
     }
     self.snowEmitter.frame = self.view.bounds;
     self.snowEmitter.emitterPosition = CGPointMake(width / 2, -12);
     self.snowEmitter.emitterSize = CGSizeMake(width, 2);
     [self layoutReelsIfNeeded];
     [self updateMeterAnimated:NO];
+    if (self.vipTitleLabel && self.headerTitleLabel) {
+        // The V starts at the final letter of the title's second line.
+        // Measure that line at the size it actually rendered (the label
+        // shrinks its font to fit its width) and park the badge's center
+        // just past the edge, overlapping the title slightly.
+        UILabel *titleLabel = self.headerTitleLabel;
+        CGSize fullSize = [titleLabel.attributedText size];
+        CGFloat fitScale = (fullSize.width > 0 && titleLabel.bounds.size.width > 0) ? MIN(1, titleLabel.bounds.size.width / fullSize.width) : 1;
+        NSString *secondLine = self.midnightFoundry ? @"FOUNDRY" : @"PARADE";
+        CGSize lineSize = [secondLine sizeWithAttributes:[titleLabel.attributedText attributesAtIndex:0 effectiveRange:nil]];
+        CGFloat textHalf = lineSize.width * fitScale / 2;
+        CGFloat vipHalf = self.vipTitleLabel.intrinsicContentSize.width / 2;
+        self.vipTitleCenterX.constant = textHalf + vipHalf - 8;
+    }
 }
 
 // The header penguin paces back and forth across the top of the scenery,
@@ -403,7 +530,7 @@ static UIImage *PGSnowImage(void) {
     _leaving = NO;
     [self.audio startThemeBonus:_bonusMode];
     [self refreshState];
-    if (!self.chatBar) { self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:@"penguin-parade"]; self.chatBar.hostViewController = self; [self.chatBar attachToView:self.view]; }
+    if (!self.chatBar) { self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:(self.midnightFoundry ? @"midnight-foundry" : @"penguin-parade")]; self.chatBar.hostViewController = self; [self.chatBar attachToView:self.view]; }
     [self.chatBar start];
     [self startPenguinWalk];
 }
@@ -412,6 +539,7 @@ static UIImage *PGSnowImage(void) {
     [super viewWillDisappear:animated];
     if (self.isMovingFromParentViewController || self.isBeingDismissed) {
         _leaving = YES;
+        _autoSpin = NO;
         _epoch++;
         [self stopPenguinWalk];
         [self.audio shutdown];
@@ -425,7 +553,7 @@ static UIImage *PGSnowImage(void) {
 
 - (void)didReceiveMemoryWarning {
     [super didReceiveMemoryWarning];
-    [BRPenguinParadeArt purgeCache];
+    [[self slotArt] purgeCache];
 }
 
 - (void)appDidBecomeActive {
@@ -538,7 +666,7 @@ static UIImage *PGSnowImage(void) {
     self.view.backgroundColor = PGC(0x041226);
     self.background = [[PGGradientView alloc] initWithFrame:self.view.bounds];
     self.background.userInteractionEnabled = NO;
-    self.background.gradientLayer.colors = @[(id)PGC(0x12447A).CGColor, (id)PGC(0x041226).CGColor];
+    self.background.gradientLayer.colors = @[(id)PGTColor(0x12447A, 0x42252C).CGColor, (id)PGTColor(0x041226, 0x161219).CGColor];
     [self.view insertSubview:self.background atIndex:0];
 
     self.navigationItem.hidesBackButton = YES;
@@ -577,7 +705,7 @@ static UIImage *PGSnowImage(void) {
     titleExtrusion.translatesAutoresizingMaskIntoConstraints = NO;
     titleExtrusion.textAlignment = NSTextAlignmentCenter;
     titleExtrusion.numberOfLines = 2;
-    titleExtrusion.attributedText = [[NSAttributedString alloc] initWithString:@"PENGUIN\nPARADE" attributes:@{
+    titleExtrusion.attributedText = [[NSAttributedString alloc] initWithString:(self.midnightFoundry ? @"MIDNIGHT\nFOUNDRY" : @"PENGUIN\nPARADE") attributes:@{
         NSFontAttributeName: [UIFont systemFontOfSize:31 weight:UIFontWeightBlack],
         NSForegroundColorAttributeName: PGC(0x06366B), NSStrokeColorAttributeName: PGC(0x06366B), NSStrokeWidthAttributeName: @-4}];
     titleExtrusion.adjustsFontSizeToFitWidth = YES; titleExtrusion.minimumScaleFactor = .6;
@@ -587,13 +715,41 @@ static UIImage *PGSnowImage(void) {
     title.translatesAutoresizingMaskIntoConstraints = NO;
     title.textAlignment = NSTextAlignmentCenter;
     title.numberOfLines = 2;
-    title.attributedText = [[NSAttributedString alloc] initWithString:@"PENGUIN\nPARADE" attributes:@{
+    title.attributedText = [[NSAttributedString alloc] initWithString:(self.midnightFoundry ? @"MIDNIGHT\nFOUNDRY" : @"PENGUIN\nPARADE") attributes:@{
         NSFontAttributeName: [UIFont systemFontOfSize:31 weight:UIFontWeightBlack],
         NSForegroundColorAttributeName: PGC(0xEAFBFF), NSStrokeColorAttributeName: PGC(0x2376BC), NSStrokeWidthAttributeName: @-2}];
     title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .6;
     title.layer.shadowColor = PGC(0x6FC3F0).CGColor;
     title.layer.shadowOpacity = .7; title.layer.shadowRadius = 10; title.layer.shadowOffset = CGSizeZero;
-    UIImageView *headerPenguin = [[UIImageView alloc] initWithImage:[BRPenguinParadeArt bonusPenguinWithVariant:0 size:CGSizeMake(68, 95)]];
+    self.headerTitleLabel = title;
+    UILabel *vipExtrusion = nil;
+    if (self.vipMode) {
+        // VIP rides beside the title as its own badge: big gold letters on
+        // a rising diagonal out of the title's second line, up into the
+        // empty sky at the header's right — clear of the subtitle and the
+        // balance card. An extrusion twin behind it carries the title's
+        // 3D treatment. Exact placement is measured against the rendered
+        // title text in viewDidLayoutSubviews: the title is centered in a
+        // wide label, so its frame alone can't say where the lettering
+        // ends.
+        vipExtrusion = [UILabel new];
+        vipExtrusion.translatesAutoresizingMaskIntoConstraints = NO;
+        vipExtrusion.attributedText = [[NSAttributedString alloc] initWithString:@"VIP" attributes:@{
+            NSFontAttributeName: [UIFont systemFontOfSize:40 weight:UIFontWeightBlack],
+            NSForegroundColorAttributeName: PGC(0x06366B), NSStrokeColorAttributeName: PGC(0x06366B), NSStrokeWidthAttributeName: @-4}];
+        vipExtrusion.userInteractionEnabled = NO;
+        vipExtrusion.transform = CGAffineTransformMakeRotation(-0.30);
+        self.vipTitleLabel = [UILabel new];
+        self.vipTitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        self.vipTitleLabel.attributedText = [[NSAttributedString alloc] initWithString:@"VIP" attributes:@{
+            NSFontAttributeName: [UIFont systemFontOfSize:40 weight:UIFontWeightBlack],
+            NSForegroundColorAttributeName: PGGold(), NSStrokeColorAttributeName: PGC(0x8A5A00), NSStrokeWidthAttributeName: @-2}];
+        self.vipTitleLabel.layer.shadowColor = PGGold().CGColor;
+        self.vipTitleLabel.layer.shadowOpacity = .8; self.vipTitleLabel.layer.shadowRadius = 10; self.vipTitleLabel.layer.shadowOffset = CGSizeZero;
+        self.vipTitleLabel.userInteractionEnabled = NO;
+        self.vipTitleLabel.transform = CGAffineTransformMakeRotation(-0.30);
+    }
+    UIImageView *headerPenguin = [[UIImageView alloc] initWithImage:[[self slotArt] bonusPenguinWithVariant:0 size:CGSizeMake(68, 95)]];
     self.headerPenguinView = headerPenguin;
     headerPenguin.translatesAutoresizingMaskIntoConstraints = NO;
     headerPenguin.contentMode = UIViewContentModeScaleAspectFit;
@@ -602,7 +758,7 @@ static UIImage *PGSnowImage(void) {
     UILabel *subtitle = [UILabel new];
     subtitle.translatesAutoresizingMaskIntoConstraints = NO;
     subtitle.textAlignment = NSTextAlignmentCenter;
-    subtitle.attributedText = [[NSAttributedString alloc] initWithString:@"9 LINES · EGG HATCH BONUS" attributes:@{
+    subtitle.attributedText = [[NSAttributedString alloc] initWithString:(self.midnightFoundry ? @"9 LINES · MOLTEN CORE BONUS" : @"9 LINES · EGG HATCH BONUS") attributes:@{
         NSFontAttributeName: [UIFont systemFontOfSize:12 weight:UIFontWeightHeavy],
         NSForegroundColorAttributeName: [UIColor colorWithRed:1 green:.96 blue:.86 alpha:.95], NSKernAttributeName: @1}];
     subtitle.adjustsFontSizeToFitWidth = YES;
@@ -665,7 +821,7 @@ static UIImage *PGSnowImage(void) {
     self.meterEggViews = [NSMutableArray array];
     NSMutableArray *eggViews = [NSMutableArray array];
     for (int i = 0; i < 3; i++) {
-        UIImageView *egg = [[UIImageView alloc] initWithImage:[BRPenguinParadeArt imageForSymbol:PGSymbolEgg size:CGSizeMake(20, 20)]];
+        UIImageView *egg = [[UIImageView alloc] initWithImage:[[self slotArt] imageForSymbol:PGSymbolEgg size:CGSizeMake(20, 20)]];
         egg.contentMode = UIViewContentModeScaleAspectFit;
         egg.layer.shadowColor = PGC(0xFFD86B).CGColor;
         egg.layer.shadowOpacity = .9;
@@ -705,10 +861,10 @@ static UIImage *PGSnowImage(void) {
     // Cabinet
     self.machine = [UIView new];
     self.machine.translatesAutoresizingMaskIntoConstraints = NO;
-    self.machine.backgroundColor = PGC(0x0F2E55);
+    self.machine.backgroundColor = PGTColor(0x0F2E55, 0x302027);
     self.machine.layer.cornerRadius = 22;
     self.machine.layer.borderWidth = 4;
-    self.machine.layer.borderColor = PGC(0x9FE4FF).CGColor;
+    self.machine.layer.borderColor = PGTColor(0x9FE4FF, 0xC77A4E).CGColor;
     if (self.vipMode) { self.machine.layer.borderWidth = 6; self.machine.layer.shadowOpacity = .55; }
     self.machine.layer.shadowColor = PGC(0x8EDBFF).CGColor;
     self.machine.layer.shadowRadius = 18;
@@ -728,7 +884,7 @@ static UIImage *PGSnowImage(void) {
         reel.layer.borderColor = [PGC(0x9FD8FF) colorWithAlphaComponent:.85].CGColor;
         PGGradientView *paper = [[PGGradientView alloc] initWithFrame:CGRectZero];
         paper.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        paper.gradientLayer.colors = @[(id)PGC(0xF4FAFF).CGColor, (id)PGC(0xD5E8F7).CGColor];
+        paper.gradientLayer.colors = @[(id)PGTColor(0xF4FAFF, 0x624746).CGColor, (id)PGTColor(0xD5E8F7, 0x261E27).CGColor];
         [reel addSubview:paper];
         UIView *strip = [UIView new];
         [reel addSubview:strip];
@@ -783,7 +939,7 @@ static UIImage *PGSnowImage(void) {
     panelFrost.contentView.backgroundColor = [PGC(0x0A2344) colorWithAlphaComponent:.35];
     [messagePanel addSubview:panelFrost];
     for (NSInteger side = 0; side < 2; side++) {
-        UIImageView *flake = [[UIImageView alloc] initWithImage:PGSnowImage()];
+        UIImageView *flake = [[UIImageView alloc] initWithImage:(self.midnightFoundry ? PGFoundrySpark() : PGSnowImage())];
         flake.translatesAutoresizingMaskIntoConstraints = NO;
         flake.contentMode = UIViewContentModeScaleAspectFit;
         flake.userInteractionEnabled = NO;
@@ -860,7 +1016,7 @@ static UIImage *PGSnowImage(void) {
     // Snowflakes flanking the SPIN label, tracking the title as it widens
     // for FREE SPINS.
     for (NSInteger side = 0; side < 2; side++) {
-        UIImageView *flake = [[UIImageView alloc] initWithImage:PGSnowImage()];
+        UIImageView *flake = [[UIImageView alloc] initWithImage:(self.midnightFoundry ? PGFoundrySpark() : PGSnowImage())];
         flake.translatesAutoresizingMaskIntoConstraints = NO;
         flake.contentMode = UIViewContentModeScaleAspectFit;
         flake.userInteractionEnabled = NO;
@@ -876,10 +1032,13 @@ static UIImage *PGSnowImage(void) {
     forceBonusHold.minimumPressDuration = 10.0;
     forceBonusHold.cancelsTouchesInView = YES;
     [self.spinButton addGestureRecognizer:forceBonusHold];
+    UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)];
+    spinHold.minimumPressDuration = 1.0;
+    [self.spinButton addGestureRecognizer:spinHold];
 
     // Snow settled along the cabinet's top edge, and a decorative
     // arrow at each side of the reels. Neither takes touches.
-    UIImageView *snowCap = [[UIImageView alloc] initWithImage:[BRPenguinParadeArt snowCapWithSize:CGSizeMake(400, 36)]];
+    UIImageView *snowCap = [[UIImageView alloc] initWithImage:[[self slotArt] snowCapWithSize:CGSizeMake(400, 36)]];
     snowCap.translatesAutoresizingMaskIntoConstraints = NO;
     snowCap.contentMode = UIViewContentModeScaleToFill;
     snowCap.userInteractionEnabled = NO;
@@ -901,6 +1060,17 @@ static UIImage *PGSnowImage(void) {
     rightArrow.userInteractionEnabled = NO;
 
     [content addSubview:self.sceneryView]; [content addSubview:headerPenguin]; [content addSubview:titleExtrusion]; [content addSubview:title]; [content addSubview:subtitle];
+    if (vipExtrusion) [content addSubview:vipExtrusion];
+    if (self.vipTitleLabel) [content addSubview:self.vipTitleLabel];
+    if (self.vipTitleLabel) {
+        self.vipTitleCenterX = [self.vipTitleLabel.centerXAnchor constraintEqualToAnchor:title.centerXAnchor];
+        [NSLayoutConstraint activateConstraints:@[
+            self.vipTitleCenterX,
+            [self.vipTitleLabel.centerYAnchor constraintEqualToAnchor:title.centerYAnchor constant:-2],
+            [vipExtrusion.centerXAnchor constraintEqualToAnchor:self.vipTitleLabel.centerXAnchor constant:3],
+            [vipExtrusion.centerYAnchor constraintEqualToAnchor:self.vipTitleLabel.centerYAnchor constant:3],
+        ]];
+    }
     [content bringSubviewToFront:headerPenguin];
     self.headerPenguinLeading = [headerPenguin.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18];
     [content addSubview:self.infoCard]; [content addSubview:self.meterView];
@@ -996,7 +1166,7 @@ static UIImage *PGSnowImage(void) {
     self.snowEmitter.emitterShape = kCAEmitterLayerLine;
     self.snowEmitter.renderMode = kCAEmitterLayerUnordered;
     CAEmitterCell *flake = [CAEmitterCell emitterCell];
-    flake.contents = (id)PGSnowImage().CGImage;
+    flake.contents = (id)(self.midnightFoundry ? PGFoundrySpark() : PGSnowImage()).CGImage;
     flake.birthRate = 5;
     flake.lifetime = 16; flake.lifetimeRange = 4;
     flake.velocity = 34; flake.velocityRange = 18;
@@ -1055,7 +1225,7 @@ static UIImage *PGSnowImage(void) {
         else if (i <= 3) symbol = fin[i - 1];
         else if (i < 4 + K) symbol = PGFiller(YES);
         else symbol = old[i - (4 + K)];
-        cell.image = [BRPenguinParadeArt imageForSymbol:(PGSymbol)symbol size:imageSize];
+        cell.image = [[self slotArt] imageForSymbol:(PGSymbol)symbol size:imageSize];
     }
     strip.frame = CGRectMake(0, -s, s, total * s);
 }
@@ -1084,7 +1254,7 @@ static UIImage *PGSnowImage(void) {
             cell.hidden = NO;
             cell.transform = CGAffineTransformIdentity;
             cell.frame = CGRectMake(inset, i * s + inset, imageSize.width, imageSize.height);
-            cell.image = [BRPenguinParadeArt imageForSymbol:(PGSymbol)pattern[i % P] size:imageSize];
+            cell.image = [[self slotArt] imageForSymbol:(PGSymbol)pattern[i % P] size:imageSize];
         }
         strip.frame = CGRectMake(0, -(CGFloat)P * s, s, total * s);
         CABasicAnimation *loop = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"];
@@ -1105,7 +1275,7 @@ static UIImage *PGSnowImage(void) {
 #pragma mark State and labels
 
 - (NSArray<NSNumber *> *)activeBets { return self.vipMode ? PGVIPBets() : PGBets(); }
-- (NSString *)betDefaultsKey { return self.vipMode ? kPGVIPBetKey : kPGBetKey; }
+- (NSString *)betDefaultsKey { return [self slotDefaultsKey:self.vipMode ? kPGVIPBetKey : kPGBetKey]; }
 - (NSInteger)betPerLine { return [self activeBets][_betIndex].integerValue; }
 
 - (void)refreshLabels {
@@ -1131,7 +1301,7 @@ static UIImage *PGSnowImage(void) {
         self.bannerTrailing.constant = -18;
         for (UIImageView *egg in self.meterEggViews) [egg.layer removeAnimationForKey:@"pgEggShine"];
     } else {
-        self.bannerLabel.text = PGLoc(@"BRSlot.PG.Hint", @"3 golden eggs triggers bonus game");
+        self.bannerLabel.text = PGT(@"BRSlot.PG.Hint", @"3 golden eggs triggers bonus game", @"3 molten cores unlock free spins");
         self.bannerLabel.textColor = PGGold();
         self.meterEggStack.hidden = NO;
         self.meterChevron.hidden = NO;
@@ -1174,13 +1344,16 @@ static UIImage *PGSnowImage(void) {
         button.enabled = idle;
         button.alpha = idle ? 1 : 0.5;
     }
-    [self.spinButton setTitle:_bonusMode ? PGLoc(@"BRSlot.PG.FreeSpinsButton", @"FREE SPINS") : PGLoc(@"BRSlot.PG.Spin", @"SPIN") forState:UIControlStateNormal];
+    // While auto-spin runs, the spin button stays live so a tap can stop
+    // it, and its title reads STOP.
+    if (_autoSpin) { self.spinButton.enabled = YES; self.spinButton.alpha = 1; }
+    [self.spinButton setTitle:_autoSpin ? PGLoc(@"BRSlot.PG.AutoSpin.Stop", @"STOP") : (_bonusMode ? PGLoc(@"BRSlot.PG.FreeSpinsButton", @"FREE SPINS") : PGLoc(@"BRSlot.PG.Spin", @"SPIN")) forState:UIControlStateNormal];
 }
 
 - (void)cycleLines {
     if (_busy || _bonusMode) return;
     _lines = _lines % PG_MAX_LINES + 1;
-    [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:kPGLinesKey];
+    [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:[self slotDefaultsKey:kPGLinesKey]];
     [self refreshLabels];
     [self checkBalanceSilently];
 }
@@ -1216,6 +1389,7 @@ static UIImage *PGSnowImage(void) {
 
 - (void)showPays {
     PGPaytableViewController *pays = [PGPaytableViewController new];
+    pays.midnightFoundry = self.midnightFoundry;
     pays.modalPresentationStyle = UIModalPresentationPageSheet;
     [self presentViewController:pays animated:YES completion:nil];
 }
@@ -1224,7 +1398,7 @@ static UIImage *PGSnowImage(void) {
     if (self.presentedViewController) return;
     EZCoinStoreViewController *store = [EZCoinStoreViewController new];
     store.showLowCoinsWarning = YES;
-    store.triggeringFeatureName = PGLoc(@"BRSlot.PG.StoreFeature", @"Penguin Parade");
+    store.triggeringFeatureName = PGT(@"BRSlot.PG.StoreFeature", @"Penguin Parade", @"Midnight Foundry");
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:store];
     nav.modalPresentationStyle = UIModalPresentationPageSheet;
     [self presentViewController:nav animated:YES completion:nil];
@@ -1235,10 +1409,10 @@ static UIImage *PGSnowImage(void) {
 - (void)request:(NSDictionary *)payload completion:(void (^)(NSDictionary *result, NSString *error, NSInteger status))completion {
     [[EZAuthManager shared] getValidAccessToken:^(NSString *token, NSError *authError) {
         if (!token) {
-            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, PGLoc(@"BRSlot.PG.SignIn", @"Please sign in to play Penguin Parade."), 401); });
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, PGT(@"BRSlot.PG.SignIn", @"Please sign in to play Penguin Parade.", @"Please sign in to play Midnight Foundry."), 401); });
             return;
         }
-        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[EZSupabaseURL stringByAppendingString:@"/functions/v1/ez-penguin-parade-spin"]]];
+        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[EZSupabaseURL stringByAppendingString:(self.midnightFoundry ? @"/functions/v1/ez-midnight-foundry-spin" : @"/functions/v1/ez-penguin-parade-spin")]]];
         request.HTTPMethod = @"POST";
         request.timeoutInterval = 25;
         [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
@@ -1312,12 +1486,60 @@ static UIImage *PGSnowImage(void) {
 // other player the hold does nothing at all.
 - (void)forceBonusHold:(UILongPressGestureRecognizer *)recognizer {
     if (recognizer.state != UIGestureRecognizerStateBegan) return;
-    if (_busy || _pickPending) return;
+    // _busy no longer blocks the arm: a 10-second hold now starts
+    // auto-spin at the 1-second mark, and the arm simply lands on
+    // whichever paid spin comes next.
+    if (self.midnightFoundry || _pickPending) return;
     _forceBonusArmed = YES;
     [self haptic:UIImpactFeedbackStyleHeavy];
 }
 
 - (void)spinTapped {
+    if (_spinHoldConsumed) { _spinHoldConsumed = NO; return; }   // the release of the hold that started auto-spin
+    if (_autoSpin) { [self stopAutoSpin]; return; }              // a tap while auto-spinning stops it; the spin in flight finishes
+    [self fireSpin];
+}
+
+/// Holding SPIN for a second starts auto-spin; tapping SPIN again stops
+/// it. Auto-spin fires paid spins back to back, pauses while a bonus
+/// (card pick / free spins) plays out, and resumes when the machine is
+/// idle again. It stops on a tap, on leaving, on a spin error, and
+/// when the balance cannot cover the bet.
+- (void)spinHeld:(UILongPressGestureRecognizer *)press {
+    if (press.state != UIGestureRecognizerStateBegan) return;
+    if (_busy || _bonusMode || _freeRemaining > 0 || _pickPending || _autoSpin) return;
+    _spinHoldConsumed = YES;
+    _autoSpin = YES;
+    [self updateControls];
+    [self haptic:UIImpactFeedbackStyleMedium];
+    [self setMessage:PGLoc(@"BRSlot.PG.AutoSpin.On", @"Auto-spin on — tap SPIN to stop") highlight:YES];
+    [self autoSpinNext];
+}
+
+- (void)ez_stopAutoSpinOnBackground {
+    [self stopAutoSpin];
+}
+
+- (void)stopAutoSpin {
+    if (!_autoSpin) return;
+    _autoSpin = NO;
+    [self updateControls];
+    [self setMessage:PGLoc(@"BRSlot.PG.AutoSpin.Off", @"Auto-spin off") highlight:NO];
+}
+
+- (void)autoSpinNext {
+    if (!_autoSpin || _leaving || _busy || _bonusMode || _freeRemaining > 0 || _pickPending) return;
+    NSInteger wager = _lines * [self betPerLine];
+    if (_balanceChecked && _balance < wager) {
+        [self stopAutoSpin];
+        [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+        [self showCoinStore];
+        return;
+    }
+    [self fireSpin];
+}
+
+- (void)fireSpin {
     if (_busy || _bonusMode || _freeRemaining > 0 || _pickPending) return;
     NSInteger wager = _lines * [self betPerLine];
     if (_balanceChecked) {
@@ -1370,7 +1592,7 @@ static UIImage *PGSnowImage(void) {
 
     NSUInteger epoch = _epoch;
     NSMutableDictionary *spinBody = [@{@"lines": @(lines), @"bet_per_line": @(bet)} mutableCopy];
-    if (_forceBonusArmed && !free) { spinBody[@"force_bonus"] = @YES; _forceBonusArmed = NO; }
+    if (!self.midnightFoundry && _forceBonusArmed && !free) { spinBody[@"force_bonus"] = @YES; _forceBonusArmed = NO; }
     if (self.vipMode) spinBody[@"vip"] = @YES;
     [self request:spinBody completion:^(NSDictionary *result, NSString *error, NSInteger status) {
         if (self->_epoch != epoch || self->_leaving) return;
@@ -1383,7 +1605,8 @@ static UIImage *PGSnowImage(void) {
 }
 
 - (void)failSpin:(NSString *)message status:(NSInteger)status {
-    [EZAppErrorReporter reportSource:@"penguin_parade" code:@"spin_failed" message:message];
+    [EZAppErrorReporter reportSource:(self.midnightFoundry ? @"midnight_foundry" : @"penguin_parade") code:@"spin_failed" message:message];
+    _autoSpin = NO;
     _balanceChecked = NO;
     [self stopReelLoops];
     _reelsMoving = NO;
@@ -1544,6 +1767,10 @@ static UIImage *PGSnowImage(void) {
     }
     _busy = NO;
     [self updateControls];
+    if (_autoSpin) {
+        [self after:0.45 do:^{ [self autoSpinNext]; }];
+        return;
+    }
     if (_balance <= 0) [self after:0.5 do:^{ [self showCoinStore]; }];
 }
 
@@ -1559,7 +1786,7 @@ static UIImage *PGSnowImage(void) {
     CGFloat w = self.meterView.bounds.size.width, h = self.meterView.bounds.size.height;
     if (w < 1) return;
     self.meterGradient.frame = CGRectMake(0, 0, w, h);          // fixed, so colour maps to meter position
-    [NSUserDefaults.standardUserDefaults setInteger:_meterEggs forKey:kPGMeterKey];
+    [NSUserDefaults.standardUserDefaults setInteger:_meterEggs forKey:[self slotDefaultsKey:kPGMeterKey]];
     CGRect target = CGRectMake(0, 0, [self meterFillWidthForEggs:_meterEggs], h);
     if (animated) {
         [UIView animateWithDuration:0.28 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseOut animations:^{ self.meterFill.frame = target; } completion:nil];
@@ -1617,7 +1844,7 @@ static UIImage *PGSnowImage(void) {
         NSTimeInterval delay = k * 0.15;
         [self after:delay do:^{
             if (self->_leaving || self->_epoch != epoch) return;
-            UIImageView *egg = [[UIImageView alloc] initWithImage:[BRPenguinParadeArt imageForSymbol:PGSymbolEgg size:start.size]];
+            UIImageView *egg = [[UIImageView alloc] initWithImage:[[self slotArt] imageForSymbol:PGSymbolEgg size:start.size]];
             egg.frame = start;
             egg.layer.shadowColor = PGC(0xFFD86B).CGColor;
             egg.layer.shadowOpacity = 1; egg.layer.shadowRadius = 12; egg.layer.shadowOffset = CGSizeZero;
@@ -1694,7 +1921,7 @@ static UIImage *PGSnowImage(void) {
     UIView *host = self.view;
     CGPoint center = [self.meterView.superview convertPoint:self.meterView.center toView:host];
     NSUInteger epoch = _epoch;
-    self.bannerLabel.text = PGLoc(@"BRSlot.PG.MeterFull", @"EGG METER FULL!");
+    self.bannerLabel.text = PGT(@"BRSlot.PG.MeterFull", @"EGG METER FULL!", @"FORGE METER FULL!");
     self.bannerLabel.textColor = UIColor.whiteColor;
     [self.audio playMeterCharge];
     [self haptic:UIImpactFeedbackStyleMedium];
@@ -1753,7 +1980,7 @@ static UIImage *PGSnowImage(void) {
         burst.emitterShape = kCAEmitterLayerPoint;
         burst.renderMode = kCAEmitterLayerAdditive;
         NSMutableArray *cells = [NSMutableArray array];
-        UIImage *eggImage = [BRPenguinParadeArt imageForSymbol:PGSymbolEgg size:CGSizeMake(34, 34)];
+        UIImage *eggImage = [[self slotArt] imageForSymbol:PGSymbolEgg size:CGSizeMake(34, 34)];
         for (NSNumber *kind in @[@0, @1, @2]) {
             CAEmitterCell *cell = [CAEmitterCell emitterCell];
             cell.contents = (id)(kind.intValue == 0 ? eggImage : PGParticleImage(kind.intValue == 1)).CGImage;
@@ -1784,7 +2011,7 @@ static UIImage *PGSnowImage(void) {
         card.layer.shadowColor = PGC(0xFFE48F).CGColor; card.layer.shadowOpacity = 1; card.layer.shadowRadius = 24; card.layer.shadowOffset = CGSizeZero;
         card.userInteractionEnabled = NO;
         UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(8, 12, card.bounds.size.width - 16, 34)];
-        title.text = PGLoc(@"BRSlot.PG.MeterBoom", @"EGG-SPLOSION!");
+        title.text = PGT(@"BRSlot.PG.MeterBoom", @"EGG-SPLOSION!", @"FORGE SURGE!");
         title.font = [UIFont systemFontOfSize:30 weight:UIFontWeightBlack];
         title.textColor = PGC(0xBFE6FF); title.textAlignment = NSTextAlignmentCenter;
         UILabel *prize = [[UILabel alloc] initWithFrame:CGRectMake(8, 52, card.bounds.size.width - 16, 56)];
@@ -1808,7 +2035,7 @@ static UIImage *PGSnowImage(void) {
             self->_balance = newBalance;
             self->_balanceChecked = YES;
         }];
-        [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.MeterWon", @"Egg meter bonus: %ld coins!"), (long)payout] highlight:YES];
+        [self setMessage:[NSString stringWithFormat:PGT(@"BRSlot.PG.MeterWon", @"Egg meter bonus: %ld coins!", @"Forge Meter bonus: %ld coins!"), (long)payout] highlight:YES];
 
         // 3. Reset: the card leaves and the meter drains back to the remainder.
         [self after:3.6 do:^{
@@ -1927,7 +2154,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
         NSString *symbolName = [line[@"symbol"] isKindOfClass:NSString.class] ? line[@"symbol"] : @"";
         NSString *detail = [NSString stringWithFormat:PGLoc(@"BRSlot.PG.WinLine", @"Line %ld · %ld× %@ · +%@"),
                             (long)(lineIndex + 1), (long)matches,
-                            [BRPenguinParadeArt nameForSymbol:(PGSymbol)MAX(0, MIN(PGSymbolEgg, (NSInteger)[PGSymbolNames() indexOfObject:symbolName]))],
+                            [[self slotArt] nameForSymbol:(PGSymbol)MAX(0, MIN(PGSymbolEgg, (NSInteger)[PGSymbolNames() indexOfObject:symbolName]))],
                             PGNum(PGInteger(line[@"coins"]))];
         void (^show)(void) = ^{
             if (oneByOne) [self clearHighlights];
@@ -1966,7 +2193,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     UIView *reelView = self.reelViews[reel];
     CGRect slot = [reelView convertRect:CGRectMake(0, row * s, s, s) toView:self.machine];
     CGRect frame = CGRectInset(slot, s * 0.05, s * 0.05);
-    UIImageView *copy = [[UIImageView alloc] initWithImage:[BRPenguinParadeArt imageForSymbol:PGSymbolEgg size:frame.size]];
+    UIImageView *copy = [[UIImageView alloc] initWithImage:[[self slotArt] imageForSymbol:PGSymbolEgg size:frame.size]];
     copy.frame = frame;
     copy.layer.shadowColor = PGC(0xFFD86B).CGColor;
     copy.layer.shadowOpacity = 1; copy.layer.shadowRadius = 14; copy.layer.shadowOffset = CGSizeZero;
@@ -2008,7 +2235,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     CGFloat width = overlay.bounds.size.width;
 
     UILabel *main = [UILabel new];
-    main.text = [NSString stringWithFormat:PGLoc(@"BRSlot.PG.Eggs", @"%ld GOLDEN EGGS!"), (long)eggs];
+    main.text = [NSString stringWithFormat:PGT(@"BRSlot.PG.Eggs", @"%ld GOLDEN EGGS!", @"%ld MOLTEN CORES!"), (long)eggs];
     main.font = [UIFont systemFontOfSize:eggs >= 5 ? 40 : 34 weight:UIFontWeightBlack];
     main.textColor = PGC(0xFFE48F);
     main.textAlignment = NSTextAlignmentCenter;
@@ -2121,11 +2348,11 @@ static NSArray<UIColor *> *PGLineColors(void) {
 - (void)exitBonusMode {
     _bonusMode = NO;
     [UIView animateWithDuration:0.4 animations:^{
-        self.machine.layer.borderColor = PGC(0x9FE4FF).CGColor;
-        self.machine.backgroundColor = PGC(0x0F2E55);
+        self.machine.layer.borderColor = PGTColor(0x9FE4FF, 0xC77A4E).CGColor;
+        self.machine.backgroundColor = PGTColor(0x0F2E55, 0x302027);
     }];
     self.machine.layer.shadowOpacity = 0;
-    self.background.gradientLayer.colors = @[(id)PGC(0x12447A).CGColor, (id)PGC(0x041226).CGColor];
+    self.background.gradientLayer.colors = @[(id)PGTColor(0x12447A, 0x42252C).CGColor, (id)PGTColor(0x041226, 0x161219).CGColor];
     [self.audio startThemeBonus:NO];
     [self refreshLabels];
     [self refreshBanner];
@@ -2143,25 +2370,25 @@ static NSArray<UIColor *> *PGLineColors(void) {
     UIView *unit = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
     unit.tag = identity;
 
-    UIImageView *floe = [[UIImageView alloc] initWithImage:[BRPenguinParadeArt floeWithSize:CGSizeMake(w * 1.1, w * 0.33)]];
+    UIImageView *floe = [[UIImageView alloc] initWithImage:[[self slotArt] floeWithSize:CGSizeMake(w * 1.1, w * 0.33)]];
     floe.frame = CGRectMake(-w * 0.05, h - w * 0.33, w * 1.1, w * 0.33);
     [unit addSubview:floe];
 
     CGFloat penguinH = w * 1.4;
     CGFloat penguinTop = h - penguinH - w * 0.12;
-    UIImageView *penguin = [[UIImageView alloc] initWithImage:[BRPenguinParadeArt bonusPenguinWithVariant:identity size:CGSizeMake(w, penguinH)]];
+    UIImageView *penguin = [[UIImageView alloc] initWithImage:[[self slotArt] bonusPenguinWithVariant:identity size:CGSizeMake(w, penguinH)]];
     penguin.frame = CGRectMake(0, penguinTop, w, penguinH);
     [unit addSubview:penguin];
 
     CGPoint eggCenter = CGPointMake(w / 2, penguinTop + penguinH * 0.64);
     CGFloat e = w * 0.6;
-    UIImageView *egg = [[UIImageView alloc] initWithImage:[BRPenguinParadeArt eggWithStage:0 size:CGSizeMake(e, e)]];
+    UIImageView *egg = [[UIImageView alloc] initWithImage:[[self slotArt] eggWithStage:0 size:CGSizeMake(e, e)]];
     egg.bounds = CGRectMake(0, 0, e, e);
     egg.center = eggCenter;
     [unit addSubview:egg];
 
     CGFloat c = w * 0.84;
-    UIImageView *chick = [[UIImageView alloc] initWithImage:[BRPenguinParadeArt hatchlingWithSize:CGSizeMake(c, c)]];
+    UIImageView *chick = [[UIImageView alloc] initWithImage:[[self slotArt] hatchlingWithSize:CGSizeMake(c, c)]];
     chick.bounds = CGRectMake(0, 0, c, c);
     chick.center = CGPointMake(eggCenter.x, eggCenter.y - w * 0.04);
     chick.hidden = YES;
@@ -2169,11 +2396,11 @@ static NSArray<UIColor *> *PGLineColors(void) {
     [unit addSubview:chick];
 
     CGSize shell = CGSizeMake(e * 0.9, e * 0.54);
-    UIImageView *shellTop = [[UIImageView alloc] initWithImage:[BRPenguinParadeArt shellHalfTop:YES size:shell]];
+    UIImageView *shellTop = [[UIImageView alloc] initWithImage:[[self slotArt] shellHalfTop:YES size:shell]];
     shellTop.bounds = CGRectMake(0, 0, shell.width, shell.height);
     shellTop.center = CGPointMake(eggCenter.x, eggCenter.y - e * 0.2);
     shellTop.hidden = YES;
-    UIImageView *shellBottom = [[UIImageView alloc] initWithImage:[BRPenguinParadeArt shellHalfTop:NO size:shell]];
+    UIImageView *shellBottom = [[UIImageView alloc] initWithImage:[[self slotArt] shellHalfTop:NO size:shell]];
     shellBottom.bounds = CGRectMake(0, 0, shell.width, shell.height);
     shellBottom.center = CGPointMake(eggCenter.x, eggCenter.y + e * 0.24);
     shellBottom.hidden = YES;
@@ -2223,7 +2450,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     self.pickTitle.textColor = PGC(0xBFE6FF);
     self.pickTitle.textAlignment = NSTextAlignmentCenter;
     self.pickSubtitle = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(self.pickTitle.frame), width - 32, 30)];
-    self.pickSubtitle.text = PGLoc(@"BRSlot.PG.Pick.Subtitle", @"PICK AN EGG");
+    self.pickSubtitle.text = PGT(@"BRSlot.PG.Pick.Subtitle", @"PICK AN EGG", @"PICK A CORE");
     self.pickSubtitle.font = [UIFont systemFontOfSize:22 weight:UIFontWeightHeavy];
     self.pickSubtitle.textColor = PGGold();
     self.pickSubtitle.textAlignment = NSTextAlignmentCenter;
@@ -2232,7 +2459,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     self.pickPrompt.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     self.pickPrompt.textColor = [UIColor colorWithWhite:1 alpha:.88];
     self.pickPrompt.textAlignment = NSTextAlignmentCenter;
-    self.pickPrompt.text = PGLoc(@"BRSlot.PG.Pick.Shuffling", @"The penguins are shuffling the eggs…");
+    self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Shuffling", @"The penguins are shuffling the eggs…", @"The forge bots are shuffling the cores…");
     [overlay addSubview:self.pickTitle]; [overlay addSubview:self.pickSubtitle]; [overlay addSubview:self.pickPrompt];
 
     CGFloat unitWidth = MIN(104, (width - 56) / 3), unitHeight = unitWidth * 1.6;
@@ -2265,7 +2492,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     if (!self.pickOverlay) return;
     if (step >= total) {
         _pickEnabled = YES;
-        self.pickPrompt.text = PGLoc(@"BRSlot.PG.Pick.Prompt", @"Pick a penguin. One egg hatches a multiplier for every free spin.");
+        self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Prompt", @"Pick a penguin. One egg hatches a multiplier for every free spin.", @"Pick a core to reveal your free-spin multiplier.");
         return;
     }
     NSInteger a = arc4random_uniform(3);
@@ -2306,7 +2533,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     UIView *unit = tap.view;
     [UIView animateWithDuration:0.15 animations:^{ unit.transform = CGAffineTransformMakeTranslation(0, -12); }
                      completion:^(BOOL f) { [UIView animateWithDuration:0.15 animations:^{ unit.transform = CGAffineTransformIdentity; }]; }];
-    self.pickPrompt.text = PGLoc(@"BRSlot.PG.Pick.Wait", @"Listening to the egg…");
+    self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Wait", @"Listening to the egg…", @"Opening the core…");
     [self request:@{@"action": @"pick", @"card": @(identity)} completion:^(NSDictionary *result, NSString *error, NSInteger status) {
         if (self->_leaving) return;
         NSArray *cards = result[@"cards"];
@@ -2316,7 +2543,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
                 [self closePickOverlayThen:^{ self->_busy = NO; [self refreshState]; }];
                 return;
             }
-            self.pickPrompt.text = PGLoc(@"BRSlot.PG.Pick.Retry", @"Couldn't reach the server. Tap a penguin to try again.");
+            self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Retry", @"Couldn't reach the server. Tap a penguin to try again.", @"Couldn’t reach the server. Tap a core to try again.");
             return;
         }
         self->_pickEnabled = NO;
@@ -2340,8 +2567,8 @@ static NSArray<UIColor *> *PGLineColors(void) {
             [UIView addKeyframeWithRelativeStartTime:k * 0.2 relativeDuration:0.2 animations:^{ egg.transform = CGAffineTransformMakeRotation(angles[k]); }];
     } completion:nil];
     // Cracks.
-    [self after:0.45 do:^{ egg.image = [BRPenguinParadeArt eggWithStage:1 size:CGSizeMake(e, e)]; }];
-    [self after:0.75 do:^{ egg.image = [BRPenguinParadeArt eggWithStage:2 size:CGSizeMake(e, e)]; }];
+    [self after:0.45 do:^{ egg.image = [[self slotArt] eggWithStage:1 size:CGSizeMake(e, e)]; }];
+    [self after:0.75 do:^{ egg.image = [[self slotArt] eggWithStage:2 size:CGSizeMake(e, e)]; }];
     // Burst.
     [self after:1.05 do:^{
         egg.hidden = YES;
@@ -2375,7 +2602,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     _pickPending = NO;
     UIView *picked = self.pickCards[identity];
     [self.pickOverlay bringSubviewToFront:picked];
-    self.pickPrompt.text = PGLoc(@"BRSlot.PG.Pick.Hatching", @"Something's hatching…");
+    self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Hatching", @"Something's hatching…", @"The cores are opening…");
     [self.audio playEggWobble];
 
     // 1. ALL THREE eggs hatch together so the player sees what every egg held.
@@ -2476,6 +2703,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     [self updateControls];
     [self setMessage:PGLoc(@"BRSlot.PG.Idle", @"Match 3 or more symbols from the left on a payline.") highlight:NO];
     [self refreshState];
+    if (_autoSpin) [self after:0.45 do:^{ [self autoSpinNext]; }];
 }
 
 @end

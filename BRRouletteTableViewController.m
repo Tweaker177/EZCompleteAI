@@ -385,6 +385,12 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
+    // Pin the game sheet while a table is on top: a downward scroll
+    // inside the table used to grab the page sheet's pull-to-dismiss
+    // and throw the whole game away into chat. The back button is the
+    // way out; viewWillDisappear unpins, so the lobby underneath
+    // keeps its normal swipe-to-close.
+    self.navigationController.modalInPresentation = YES;
     if (!self.chatBar) {
         // Room id for roulette tables is "rl:<table id>".
         self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:[@"rl:" stringByAppendingString:self.tableID]];
@@ -399,6 +405,7 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    self.navigationController.modalInPresentation = NO;
     // The expanded chat (or an alert) is presented over this screen; the
     // table must keep updating behind it, so only wind down when really leaving.
     if (self.presentedViewController != nil && !self.isMovingFromParentViewController) return;
@@ -1317,8 +1324,40 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
         return;
     }
     // No unsent chips: take back the bets already placed this spin (refunded by the server).
+    [self sendClearBetsAllowRetry:YES];
+}
+
+/// Sends clear_bets with a completion, so a dropped or failed clear can
+/// never strand the player. Before this fix the request was fire-and-
+/// forget, and sendAction silently drops any action while another one
+/// is in flight — the server kept the bets, the next state update
+/// rebuilt confirmedStakes from my_bets, and every chip on that spot
+/// hit the table limit forever. A clear that cannot be sent (or fails)
+/// now says so instead of looking like it worked.
+- (void)sendClearBetsAllowRetry:(BOOL)allowRetry {
     if (![self canBetNow] || [self confirmedTotal] <= 0) return;
-    [self sendAction:@"clear_bets" params:nil completion:nil];
+    if (self.actionInFlight) {
+        if (!allowRetry) {
+            self.statusLabel.text = NSLocalizedStringWithDefaultValue(@"BRRoulette.Message.ClearFailed", nil, NSBundle.mainBundle, @"Couldn't clear your bets — try again.", nil);
+            return;
+        }
+        self.statusLabel.text = NSLocalizedStringWithDefaultValue(@"BRRoulette.Message.ClearWaiting", nil, NSBundle.mainBundle, @"Finishing your last request first — clearing in a moment…", nil);
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [weakSelf sendClearBetsAllowRetry:NO];
+        });
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [self sendAction:@"clear_bets" params:nil completion:^(BOOL success, NSString *error, NSInteger status) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (!success) {
+            strongSelf.statusLabel.text = error.length ? error : NSLocalizedStringWithDefaultValue(@"BRRoulette.Message.ClearFailed", nil, NSBundle.mainBundle, @"Couldn't clear your bets — try again.", nil);
+        }
+        // On success the state update rebuilds confirmedStakes from
+        // my_bets (now empty) and the table unfreezes.
+    }];
 }
 
 - (void)repeatTapped {

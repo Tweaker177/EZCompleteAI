@@ -292,6 +292,45 @@ static AVAudioPCMBuffer *RenderTheme(AVAudioFormat *fmt, BOOL bonus) {
     return BufferFromTrack(&t, fmt, loopFrames);
 }
 
+// A separate minor-key loop with a low motor pulse, hammer strikes, and steam.
+static AVAudioPCMBuffer *RenderFoundryTheme(AVAudioFormat *fmt, BOOL bonus) {
+    double beat = 60.0 / (bonus ? 132.0 : 98.0);
+    double length = 16.0 * beat;
+    NSInteger frames = (NSInteger)(length * kSR);
+    BRTrack t = TrackMake(length + 1.8);
+    static const int roots[] = { 38, 38, 34, 36 };
+    static const int riff[] = { 0, 7, 3, 10, 7, 3, 12, 10 };
+    for (int i = 0; i < 16; i++) {
+        double at = i * beat;
+        int root = roots[i / 4];
+        AddPluck(&t, at, MidiHz(root), 0.44, 0.27, 7, 0.55);
+        AddTom(&t, at, (i % 2) ? 58 : 47, i % 2 ? 0.32 : 0.56, 0.23);
+        AddBell(&t, at + beat * 0.5, MidiHz(root + 24 + riff[i % 8]), 0.17, 0.24);
+        if (i % 2) {
+            AddWood(&t, at, 970, 0.29);
+            AddNoise(&t, at, 0.13, 0.24, 0.036, 0.34);
+        }
+        if (bonus) AddPluck(&t, at + beat * 0.75, MidiHz(root + 12 + riff[i % 8]), 0.25, 0.16, 8, 0.28);
+        if (i % 4 == 3) AddWhoosh(&t, at + beat * 0.55, beat * 0.42, 0.12);
+    }
+    AddEcho(&t, beat * 0.75, 0.17f);
+    FoldTail(&t, frames);
+    Normalize(&t, 0.80f);
+    return BufferFromTrack(&t, fmt, frames);
+}
+
+// Dry iron strikes: clamp, press, spark, and short steam release.
+static AVAudioPCMBuffer *RenderFoundryImpact(AVAudioFormat *fmt, double hz, double body, double steam) {
+    BRTrack t = TrackMake(MAX(0.4, steam + 0.15));
+    AddTom(&t, 0, hz * 0.42, 0.55, 0.16);
+    AddWood(&t, 0, hz * 4.1, 0.37);
+    AddBell(&t, 0.018, hz, 0.55, body);
+    AddNoise(&t, 0, 0.11, 0.32, 0.018, 0.26);
+    if (steam > 0) AddWhoosh(&t, 0.038, steam, 0.28);
+    Normalize(&t, 0.78f);
+    return BufferFromTrack(&t, fmt, t.frames);
+}
+
 #pragma mark - Effects
 
 static AVAudioPCMBuffer *RenderSpinStart(AVAudioFormat *fmt) {
@@ -548,9 +587,16 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 @property (nonatomic) NSInteger voiceCursor;
 @property (nonatomic) BOOL ready, preparing, themeWanted, themeBonus, ducked, themePausedByBackground;
 @property (nonatomic) NSInteger rollLevel;
+@property (nonatomic) BOOL foundrySound;
 @end
 
 @implementation BRPenguinParadeAudio
+
+- (instancetype)initForMidnightFoundry {
+    self = [super init];
+    if (self) _foundrySound = YES;
+    return self;
+}
 
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; [self shutdown]; }
 
@@ -563,15 +609,23 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     self.preparing = YES;
     self.format = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatFloat32 sampleRate:kSR channels:1 interleaved:NO];
     AVAudioFormat *fmt = self.format;
+    BOOL foundry = self.foundrySound;
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSMutableDictionary *b = [NSMutableDictionary dictionary];
-        b[@"theme"] = RenderTheme(fmt, NO);
-        b[@"bonusTheme"] = RenderTheme(fmt, YES);
-        b[@"spin"] = RenderSpinStart(fmt);
-        for (int i = 0; i < 5; i++) b[[NSString stringWithFormat:@"stop%d", i]] = RenderReelStop(fmt, i);
-        static const int scatterMidi[5] = { 84, 86, 88, 91, 93 };              // C6 D6 E6 G6 A6
-        for (int i = 0; i < 5; i++) b[[NSString stringWithFormat:@"scatter%d", i]] = RenderScatterNote(fmt, MidiHz(scatterMidi[i]));
+        b[@"theme"] = foundry ? RenderFoundryTheme(fmt, NO) : RenderTheme(fmt, NO);
+        b[@"bonusTheme"] = foundry ? RenderFoundryTheme(fmt, YES) : RenderTheme(fmt, YES);
+        b[@"spin"] = foundry ? RenderFoundryImpact(fmt, 172, 0.19, 0.46) : RenderSpinStart(fmt);
+        for (int i = 0; i < 5; i++) {
+            b[[NSString stringWithFormat:@"stop%d", i]] = foundry ? RenderFoundryImpact(fmt, 148 + 16 * i, 0.13, 0) : RenderReelStop(fmt, i);
+        }
+        static const int scatterMidi[5] = { 84, 86, 88, 91, 93 };
+        static const int foundryMidi[5] = { 62, 65, 67, 69, 72 };
+        for (int i = 0; i < 5; i++) {
+            b[[NSString stringWithFormat:@"scatter%d", i]] = foundry
+                ? RenderFoundryImpact(fmt, MidiHz(foundryMidi[i]), 0.34, 0.10)
+                : RenderScatterNote(fmt, MidiHz(scatterMidi[i]));
+        }
         static const int rolls[3] = { 14, 20, 28 };
         for (int i = 0; i < 3; i++) b[[NSString stringWithFormat:@"roll%d", i + 1]] = RenderDrumRoll(fmt, rolls[i]);
         b[@"crash"] = RenderCrash(fmt);
@@ -584,10 +638,10 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
         for (int i = 0; i < 5; i++) b[[NSString stringWithFormat:@"whoosh%d", i]] = RenderMeterWhoosh(fmt, i);
         b[@"charge"] = RenderMeterCharge(fmt);
         b[@"boom"] = RenderMeterBoom(fmt);
-        b[@"honk"] = RenderHonk(fmt);
-        b[@"wobble"] = RenderEggWobble(fmt);
-        b[@"crack"] = RenderEggCrack(fmt);
-        b[@"chirp"] = RenderChirp(fmt);
+        b[@"honk"] = foundry ? RenderFoundryImpact(fmt, 230, 0.14, 0.12) : RenderHonk(fmt);
+        b[@"wobble"] = foundry ? RenderFoundryImpact(fmt, 128, 0.24, 0.34) : RenderEggWobble(fmt);
+        b[@"crack"] = foundry ? RenderFoundryImpact(fmt, 510, 0.11, 0.15) : RenderEggCrack(fmt);
+        b[@"chirp"] = foundry ? RenderFoundryImpact(fmt, 680, 0.38, 0.10) : RenderChirp(fmt);
         b[@"reveal2"] = RenderReveal(fmt, 2);
         b[@"reveal3"] = RenderReveal(fmt, 3);
         b[@"reveal5"] = RenderReveal(fmt, 5);

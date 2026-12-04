@@ -1736,7 +1736,7 @@ static CGFloat BRSRayBaseRadius(CGRect rect, CGFloat a) {
         CAEmitterLayer *volcano = [self brs_coinVolcanoAt:CGPointMake(size.width / 2, size.height * 0.97)
                                                     width:MIN(150, size.width * 0.42) mega:mega];
         [overlay.layer addSublayer:volcano];
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((mega ? 2.4 : 1.6) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((mega ? 3.0 : 2.2) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             volcano.birthRate = 0;
         });
         NSArray<NSValue *> *spots = mega
@@ -1798,7 +1798,7 @@ static CGFloat BRSRayBaseRadius(CGRect rect, CGFloat a) {
         banner.alpha = 1;
     } completion:nil];
 
-    NSTimeInterval total = reduceMotion ? 1.8 : (mega ? 5.6 : 4.2);
+    NSTimeInterval total = reduceMotion ? 1.8 : (mega ? 6.5 : 5.2);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(total * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         [UIView animateWithDuration:0.35 animations:^{ overlay.alpha = 0; } completion:^(BOOL finished) {
             [overlay removeFromSuperview];

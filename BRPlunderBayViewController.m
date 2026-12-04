@@ -53,6 +53,7 @@ static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(b
 @property (nonatomic, strong) UIButton *autoButton;
 @property (nonatomic) NSInteger autoSpinChoice, autoSpinsRemaining, knownBalance;
 @property (nonatomic) BOOL balanceChecked, autoSpinActive, autoSpinFromDriver;
+@property (nonatomic) BOOL spinHoldConsumed;
 @property (nonatomic) NSUInteger autoSpinPaidToken;
 @property (nonatomic) NSUInteger animationID, lineCelebrationID;
 @end
@@ -77,6 +78,13 @@ static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(b
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+
+    // Auto-spin is foreground-only: if the app resigns active (device
+    // lock, app switch, an incoming call) or enters the background, the
+    // run stops and never resumes on its own — nobody should keep
+    // wagering while they are not looking at the machine.
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_slotSoundSettingChanged) name:BRSlotSoundSettingChangedNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidEnterBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidBecomeActive) name:UIApplicationDidBecomeActiveNotification object:nil];
@@ -158,6 +166,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     [self.autoButton addGestureRecognizer:autoHold];
     UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.maxButton, self.autoButton]]; controls.axis = UILayoutConstraintAxisHorizontal; controls.distribution = UIStackViewDistributionFillEqually; controls.spacing = 8;
     self.spinButton = [self control:NSLocalizedString(@"BRSlot.Control.Spin", nil) color:[UIColor colorWithRed:.72 green:.10 blue:.16 alpha:1] action:@selector(spin)]; self.spinButton.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBlack];
+    UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)]; spinHold.minimumPressDuration = 1.0; [self.spinButton addGestureRecognizer:spinHold];
     for (UIView *view in @[title, self.balanceLabel, self.bonusLabel, self.machineView, self.messageLabel, controls, self.spinButton]) { view.translatesAutoresizingMaskIntoConstraints = NO; [content addSubview:view]; }
     [NSLayoutConstraint activateConstraints:@[
       [scroll.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor], [scroll.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor], [scroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor], [scroll.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor],
@@ -209,6 +218,17 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     self.autoSpinChoice = choices[(idx + 1) % 4];
     [self updateAutoButton];
 }
+/// Holding SPIN for a second starts the same auto-spin run as holding
+/// the AUTO button: the chosen count of paid spins, pausing while free
+/// spins play out. The release of the hold also taps the button, so the
+/// spin action swallows that one tap instead of stopping the new run.
+- (void)spinHeld:(UILongPressGestureRecognizer *)gesture {
+    if (gesture.state != UIGestureRecognizerStateBegan) return;
+    if (self.autoSpinActive || self.spinning || self.jackpotActive || self.freeSpinsRemaining > 0) return;
+    self.spinHoldConsumed = YES;
+    self.autoSpinActive = YES; self.autoSpinsRemaining = self.autoSpinChoice; [self updateAutoButton];
+    [self fireAutoSpin];
+}
 - (void)autoButtonHeld:(UILongPressGestureRecognizer *)gesture {
     if (gesture.state != UIGestureRecognizerStateBegan) return;
     if (self.autoSpinActive || self.spinning || self.jackpotActive || self.freeSpinsRemaining > 0) return;
@@ -222,6 +242,10 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     self.autoSpinFromDriver = YES;
     [self spin];
 }
+- (void)ez_stopAutoSpinOnBackground {
+    [self stopAutoSpin];
+}
+
 - (void)stopAutoSpin { self.autoSpinActive = NO; self.autoSpinsRemaining = 0; self.autoSpinPaidToken++; [self updateAutoButton]; }
 - (void)schedulePaidAutoSpin {
     if (!self.autoSpinActive || self.spinning || self.jackpotActive || self.freeSpinsRemaining > 0) return;
@@ -337,6 +361,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     }];
 }
 - (void)spin {
+    if (self.spinHoldConsumed) { self.spinHoldConsumed = NO; return; }
     if (self.jackpotActive) { if (self.autoSpinActive) [self stopAutoSpin]; return; }
     if (self.spinning) { [self slamStop]; return; }
     if (self.autoSpinActive && !self.autoSpinFromDriver && self.freeSpinsRemaining == 0) { [self stopAutoSpin]; return; }
@@ -490,7 +515,13 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
             if ([paySymbol isEqualToString:@"cannon"]) { cannonLine = YES; break; }
         }
         if (cannonLine) [self playCannon];
-        NSInteger totalBet = MAX(1, PlunderInteger(result[@"wager"]));
+        // Win tiers measure payout against the spin's real bet. The
+        // server's "wager" is the amount CHARGED — 0 on free spins —
+        // which made a 150 payout on a 100 bet read as a 150x MEGA
+        // WIN during bonus and claim spins. "bet_coins" is the
+        // validated bet for every spin, free ones included (a free
+        // spin must play at its stored bet or the server rejects it).
+        NSInteger totalBet = MAX(1, PlunderInteger(result[@"bet_coins"]));
         BOOL jackpot = payout > 0 && PlunderBool(result[@"is_jackpot"]);
         if (winLines.count) {
             NSInteger linePasses = jackpot ? MAX(1, (NSInteger)ceil(9.0 / (1.55 * winLines.count))) : (winLines.count<=2?4:winLines.count<=4?3:2);

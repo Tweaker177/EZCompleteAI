@@ -44,6 +44,14 @@ static UIColor *EZEditElectricBlue(void) {
 @property (nonatomic, strong, nullable) NSURL *libraryRootURL;
 
 @property (nonatomic, strong) UIScrollView *scrollView;
+// Transport bar at the very top of the editor: seek back 10s, play/pause,
+// seek forward 10s, over the same preview player the speed preview uses.
+@property (nonatomic, strong) UIView *transportBar;
+@property (nonatomic, strong) UIButton *transportSeekBackButton;
+@property (nonatomic, strong) UIButton *transportPlayPauseButton;
+@property (nonatomic, strong) UIButton *transportSeekForwardButton;
+@property (nonatomic, strong) UILabel *transportTimeLabel;
+@property (nonatomic, strong, nullable) NSTimer *transportTimer;
 @property (nonatomic, strong) UIView *promptContainer;
 @property (nonatomic, strong) UILabel *promptLabel;
 @property (nonatomic, strong) UIImageView *promptDisclosureImage;
@@ -74,7 +82,7 @@ static UIColor *EZEditElectricBlue(void) {
 @property (nonatomic, strong) UIBarButtonItem *undoButtonItem;
 @property (nonatomic, strong) UISlider *speedSlider;
 @property (nonatomic, strong) UILabel *speedValueLabel;
-@property (nonatomic, strong) UIButton *speedPreviewButton;
+@property (nonatomic, strong) UIButton *speedApplyButton;
 
 // Change voice
 @property (nonatomic, strong) UILabel *voiceSectionLabel;
@@ -287,7 +295,7 @@ static UIColor *EZEditElectricBlue(void) {
 }
 
 /// Persists the legacy playback-rate metadata ("playbackRate"). The editor
-/// now bakes speed into the audio itself (see handleSpeedSliderReleased:)
+/// now bakes speed into the audio itself (see handleSpeedApplyTapped)
 /// and keeps this cleared to 1.0 so list playback never applies a rate
 /// twice; the managers still honor it for clips saved before the bake.
 - (void)persistPlaybackRate:(float)rate {
@@ -324,6 +332,8 @@ static UIColor *EZEditElectricBlue(void) {
 
     self.scrollView = [[UIScrollView alloc] init];
     [self.view addSubview:self.scrollView];
+
+    [self setupTransportBar];
 
     self.promptContainer = [[UIView alloc] init];
     self.promptContainer.backgroundColor = [EZTheme cardColor];
@@ -385,8 +395,15 @@ static UIColor *EZEditElectricBlue(void) {
     [self loadWaveform];
 }
 
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self startTransportTimer];
+    [self refreshTransportBar];
+}
+
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    [self stopTransportTimer];
     [self.previewPlayer stop];
     self.previewPlayer = nil;
 }
@@ -528,7 +545,6 @@ static UIColor *EZEditElectricBlue(void) {
     // selection while the user is still dragging to a new one.
     [self.previewPlayer stop];
     self.previewPlayer = nil;
-    [self.speedPreviewButton setImage:[UIImage systemImageNamed:@"play.circle"] forState:UIControlStateNormal];
 }
 
 - (void)handleRangeDragEnded:(EZWaveformRangeSelector *)selector {
@@ -673,10 +689,21 @@ static UIColor *EZEditElectricBlue(void) {
             [bed insertTimeRange:CMTimeRangeMake(kCMTimeZero, part) ofTrack:backgroundTrack atTime:cursor error:&insertError]; cursor = CMTimeAdd(cursor, part);
         }
         if (insertError) { dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, insertError); }); return; }
+        // The level is a crossfade position, not a bed-only gain (the
+        // voice used to stay at full volume wherever the slider sat).
+        // Constant-power curve: the middle is both layers at equal
+        // volume (about 0.71 each), the far left is voice only, the far
+        // right is bed only. The bed still fades out over the tail.
+        float clampedLevel = MAX(0.0f, MIN(1.0f, level));
+        float crossfadeAngle = clampedLevel * (float)M_PI_2;
+        float voiceGain = cosf(crossfadeAngle);
+        float bedGain = sinf(crossfadeAngle);
+        AVMutableAudioMixInputParameters *voiceMix = [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:voice];
+        [voiceMix setVolume:voiceGain atTime:kCMTimeZero];
         AVMutableAudioMixInputParameters *bedMix = [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:bed];
-        [bedMix setVolume:level atTime:kCMTimeZero];
-        [bedMix setVolumeRampFromStartVolume:level toEndVolume:0.0 timeRange:CMTimeRangeMake(narrationDuration, tailDuration)];
-        AVMutableAudioMix *mix = [AVMutableAudioMix audioMix]; mix.inputParameters = @[bedMix];
+        [bedMix setVolume:bedGain atTime:kCMTimeZero];
+        [bedMix setVolumeRampFromStartVolume:bedGain toEndVolume:0.0 timeRange:CMTimeRangeMake(narrationDuration, tailDuration)];
+        AVMutableAudioMix *mix = [AVMutableAudioMix audioMix]; mix.inputParameters = @[voiceMix, bedMix];
         NSURL *output = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"scene_remix_%@.m4a", NSUUID.UUID.UUIDString]]];
         AVAssetExportSession *exporter = [[AVAssetExportSession alloc] initWithAsset:composition presetName:AVAssetExportPresetAppleM4A]; exporter.outputURL = output; exporter.outputFileType = AVFileTypeAppleM4A; exporter.audioMix = mix;
         [exporter exportAsynchronouslyWithCompletionHandler:^{
@@ -691,7 +718,7 @@ static UIColor *EZEditElectricBlue(void) {
     return [NSString stringWithFormat:@"%ld:%02ld", (long)(total / 60), (long)(total % 60)];
 }
 
-#pragma mark - Insert Silence (reuses the selection's start as the insertion point and its
+#pragma mark - Insert Silence (reuses the selection start as the insertion point and its
 #pragma mark   width as the silence duration — the same underlying composition-splice logic
 #pragma mark   as before, just driven by the range selector instead of a separate duration picker)
 
@@ -986,7 +1013,6 @@ static UIColor *EZEditElectricBlue(void) {
     id storedRate = self.entry.metadata[@"playbackRate"];
     self.speedSlider.value = [storedRate isKindOfClass:[NSNumber class]] ? [storedRate floatValue] : 1.0f;
     [self.speedSlider addTarget:self action:@selector(handleSpeedSliderChanged:) forControlEvents:UIControlEventValueChanged];
-    [self.speedSlider addTarget:self action:@selector(handleSpeedSliderReleased:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside];
     [self.scrollView addSubview:self.speedSlider];
 
     self.speedValueLabel = [[UILabel alloc] init];
@@ -997,9 +1023,9 @@ static UIColor *EZEditElectricBlue(void) {
     [self updateSpeedValueLabel];
     [self.scrollView addSubview:self.speedValueLabel];
 
-    self.speedPreviewButton = [self actionButtonWithTitle:@"  Preview at this speed" systemImage:@"play.circle"];
-    [self.speedPreviewButton addTarget:self action:@selector(handleSpeedPreviewTapped) forControlEvents:UIControlEventTouchUpInside];
-    [self.scrollView addSubview:self.speedPreviewButton];
+    self.speedApplyButton = [self actionButtonWithTitle:@"  Apply" systemImage:@"checkmark.circle"];
+    [self.speedApplyButton addTarget:self action:@selector(handleSpeedApplyTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.scrollView addSubview:self.speedApplyButton];
 }
 
 - (void)updateSpeedValueLabel {
@@ -1013,27 +1039,29 @@ static UIColor *EZEditElectricBlue(void) {
     }
 }
 
-- (void)handleSpeedSliderReleased:(UISlider *)slider {
-    float rate = slider.value;
+/// The slider alone changes nothing but its own readout (and the rate
+/// of a preview already playing, so the speed can be auditioned first).
+/// Only Apply bakes the staged rate into the clip's audio — in place,
+/// undoable — instead of storing a playback-only flag that other
+/// players ignore. The render scales its frame count by 1/rate so
+/// nothing is padded or cut off.
+- (void)handleSpeedApplyTapped {
+    float rate = self.speedSlider.value;
     if (fabsf(rate - 1.0f) < 0.005f) {
         [self persistPlaybackRate:1.0f];
         return;
     }
-    // Bake the rate into the clip's audio (in place, undoable) instead of
-    // storing a playback-only flag that other players ignore. The render
-    // scales its frame count by 1/rate so nothing is padded or cut off.
     if (self.previewPlayer) {
         [self.previewPlayer stop];
         self.previewPlayer = nil;
-        [self.speedPreviewButton setImage:[UIImage systemImageNamed:@"play.circle"] forState:UIControlStateNormal];
     }
     AVAudioUnitTimePitch *rateUnit = [[AVAudioUnitTimePitch alloc] init];
     rateUnit.rate = rate;
-    slider.enabled = NO;
+    self.speedSlider.enabled = NO;
     [self beginExportUI];
     [self applyEffectNodes:@[rateUnit] tailSeconds:0 frameScale:(1.0 / rate)
                 completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
-        slider.enabled = YES;
+        self.speedSlider.enabled = YES;
         if (!error) {
             // The rate now lives in the audio itself: clear the legacy
             // playback-only flag so list playback doesn't apply it twice,
@@ -1046,14 +1074,98 @@ static UIColor *EZEditElectricBlue(void) {
     }];
 }
 
-- (void)handleSpeedPreviewTapped {
-    if (self.previewPlayer) {
-        [self.previewPlayer stop];
-        self.previewPlayer = nil;
-        [self.speedPreviewButton setImage:[UIImage systemImageNamed:@"play.circle"] forState:UIControlStateNormal];
+#pragma mark - Transport bar
+
+- (void)setupTransportBar {
+    self.transportBar = [[UIView alloc] init];
+    [self.scrollView addSubview:self.transportBar];
+
+    UIImageSymbolConfiguration *seekConfig = [UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightSemibold];
+
+    self.transportSeekBackButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.transportSeekBackButton setImage:[UIImage systemImageNamed:@"gobackward.10" withConfiguration:seekConfig] forState:UIControlStateNormal];
+    self.transportSeekBackButton.tintColor = [EZTheme goldColor];
+    self.transportSeekBackButton.accessibilityLabel = @"Back 10 seconds";
+    [self.transportSeekBackButton addTarget:self action:@selector(transportSeekBackTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.transportBar addSubview:self.transportSeekBackButton];
+
+    self.transportPlayPauseButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.transportPlayPauseButton.tintColor = [EZTheme goldColor];
+    self.transportPlayPauseButton.accessibilityLabel = @"Play or pause";
+    [self.transportPlayPauseButton addTarget:self action:@selector(transportPlayPauseTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.transportBar addSubview:self.transportPlayPauseButton];
+
+    self.transportSeekForwardButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.transportSeekForwardButton setImage:[UIImage systemImageNamed:@"goforward.10" withConfiguration:seekConfig] forState:UIControlStateNormal];
+    self.transportSeekForwardButton.tintColor = [EZTheme goldColor];
+    self.transportSeekForwardButton.accessibilityLabel = @"Forward 10 seconds";
+    [self.transportSeekForwardButton addTarget:self action:@selector(transportSeekForwardTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.transportBar addSubview:self.transportSeekForwardButton];
+
+    self.transportTimeLabel = [[UILabel alloc] init];
+    self.transportTimeLabel.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightRegular];
+    self.transportTimeLabel.textColor = [EZTheme secondaryTextColor];
+    self.transportTimeLabel.textAlignment = NSTextAlignmentCenter;
+    [self.transportBar addSubview:self.transportTimeLabel];
+
+    [self refreshTransportBar];
+}
+
+- (void)startTransportTimer {
+    [self stopTransportTimer];
+    self.transportTimer = [NSTimer scheduledTimerWithTimeInterval:0.25
+                                                           target:self
+                                                         selector:@selector(refreshTransportBar)
+                                                         userInfo:nil
+                                                          repeats:YES];
+}
+
+- (void)stopTransportTimer {
+    [self.transportTimer invalidate];
+    self.transportTimer = nil;
+}
+
+- (void)refreshTransportBar {
+    AVAudioPlayer *player = self.previewPlayer;
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:30 weight:UIImageSymbolWeightSemibold];
+    [self.transportPlayPauseButton setImage:[UIImage systemImageNamed:(player.isPlaying ? @"pause.fill" : @"play.fill") withConfiguration:config]
+                                   forState:UIControlStateNormal];
+    NSTimeInterval current = player ? player.currentTime : 0;
+    self.transportTimeLabel.text = [NSString stringWithFormat:@"%@ / %@",
+        [self formattedTime:current], [self formattedTime:self.entry.duration]];
+}
+
+- (void)transportPlayPauseTapped {
+    AVAudioPlayer *player = self.previewPlayer;
+    if (!player) {
+        [self startScrubPreviewFromFraction:0.0];
+    } else if (player.isPlaying) {
+        [player pause];
+        [self stopLoopTimer];
+    } else {
+        [player play];
+        if (self.loopSelectionEnabled) [self startLoopTimer];
+    }
+    [self refreshTransportBar];
+}
+
+- (void)transportSeekBackTapped { [self seekTransportBy:-10.0]; }
+- (void)transportSeekForwardTapped { [self seekTransportBy:10.0]; }
+
+- (void)seekTransportBy:(NSTimeInterval)delta {
+    AVAudioPlayer *player = self.previewPlayer;
+    if (player) {
+        NSTimeInterval target = player.currentTime + delta;
+        target = MAX(0, MIN(target, MAX(0, self.entry.duration - 0.05)));
+        player.currentTime = target;
+        [self refreshTransportBar];
         return;
     }
-    [self startScrubPreviewFromFraction:0.0];
+    // Nothing loaded yet: start a preview at the seek point.
+    CGFloat fraction = 0;
+    if (delta > 0 && self.entry.duration > 0) fraction = (CGFloat)(delta / self.entry.duration);
+    [self startScrubPreviewFromFraction:fraction];
+    [self refreshTransportBar];
 }
 
 - (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
@@ -1067,7 +1179,6 @@ static UIColor *EZEditElectricBlue(void) {
             return;
         }
         self.previewPlayer = nil;
-        [self.speedPreviewButton setImage:[UIImage systemImageNamed:@"play.circle"] forState:UIControlStateNormal];
     }
 }
 
@@ -1105,7 +1216,6 @@ static UIColor *EZEditElectricBlue(void) {
     }
     self.previewPlayer = player;
     if (self.loopSelectionEnabled) [self startLoopTimer]; else [self stopLoopTimer];
-    [self.speedPreviewButton setImage:[UIImage systemImageNamed:@"stop.circle"] forState:UIControlStateNormal];
 }
 
 #pragma mark - Change voice section
@@ -1471,6 +1581,14 @@ static UIColor *EZEditElectricBlue(void) {
 
     self.scrollView.frame = self.view.bounds;
 
+    self.transportBar.frame = CGRectMake(margin, y, width, 66);
+    CGFloat transportCenterX = width / 2.0;
+    self.transportPlayPauseButton.frame = CGRectMake(transportCenterX - 22, 0, 44, 44);
+    self.transportSeekBackButton.frame = CGRectMake(transportCenterX - 106, 0, 44, 44);
+    self.transportSeekForwardButton.frame = CGRectMake(transportCenterX + 62, 0, 44, 44);
+    self.transportTimeLabel.frame = CGRectMake(0, 46, width, 14);
+    y = CGRectGetMaxY(self.transportBar.frame) + 14;
+
     CGFloat promptTextWidth = width - 48;
     CGFloat promptTextHeight = [self.promptLabel sizeThatFits:CGSizeMake(promptTextWidth, CGFLOAT_MAX)].height;
     CGFloat collapsedHeight = 60;
@@ -1513,8 +1631,8 @@ static UIColor *EZEditElectricBlue(void) {
     self.speedValueLabel.frame = CGRectMake(margin, y, 60, 24);
     self.speedSlider.frame = CGRectMake(margin + 68, y, width - 68, 24);
     y = CGRectGetMaxY(self.speedSlider.frame) + 10;
-    self.speedPreviewButton.frame = CGRectMake(margin, y, width, 32);
-    y = CGRectGetMaxY(self.speedPreviewButton.frame) + 28;
+    self.speedApplyButton.frame = CGRectMake(margin, y, width, 32);
+    y = CGRectGetMaxY(self.speedApplyButton.frame) + 28;
 
     // Voice section (TTS clips only — absent entirely for sounds)
     if (self.voiceSectionLabel) {
