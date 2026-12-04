@@ -16,6 +16,7 @@
 #import "BRSlotChatBar.h"
 #import "BRPenguinParadeEngine.h"
 #import "BRPenguinParadeArt.h"
+#import "BRMidnightFoundryArt.h"
 #import "BRPenguinParadeAudio.h"
 #import "EZAuthManager.h"
 #import "EZEntitlementManager.h"
@@ -46,84 +47,6 @@ static UIColor *PGGold(void) { return PGC(0xF2C14E); }
 
 #define PGT(key, penguin, foundry) (self.midnightFoundry ? (foundry) : PGLoc(key, penguin))
 #define PGTColor(penguin, foundry) PGC(self.midnightFoundry ? (foundry) : (penguin))
-
-// Preserve the wire symbol IDs and paytable while swapping only presentation.
-@interface BRMidnightFoundryArt : BRPenguinParadeArt
-@end
-
-@implementation BRMidnightFoundryArt
-+ (NSString *)nameForSymbol:(PGSymbol)symbol {
-    static NSArray<NSString *> *names;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ names = @[@"Rivet", @"Copper Coil", @"Gear", @"Crucible", @"Pressure Gauge", @"Power Cell", @"Forge Bot", @"Master Anvil", @"Molten Core"]; });
-    return symbol >= 0 && symbol < (int)names.count ? names[symbol] : @"";
-}
-
-+ (UIImage *)asset:(NSString *)suffix glyph:(NSString *)glyph size:(CGSize)size color:(UIColor *)color {
-    UIImage *asset = [UIImage imageNamed:[@"MidnightFoundry" stringByAppendingString:suffix]];
-    if (asset) return asset;
-    UIImage *icon = [[UIImage systemImageNamed:glyph] imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
-    if (size.width <= 0 || size.height <= 0) return icon;
-    return [[[UIGraphicsImageRenderer alloc] initWithSize:size] imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        CGFloat d = MIN(size.width, size.height), x = (size.width - d)/2, y = (size.height - d)/2;
-        CGRect plate = CGRectInset(CGRectMake(x, y, d, d), d*.06, d*.06);
-        UIBezierPath *frame = [UIBezierPath bezierPathWithRoundedRect:plate cornerRadius:d*.19];
-        [PGC(0x20212C) setFill]; [frame fill];
-        [color setStroke]; frame.lineWidth = MAX(1, d*.025); [frame stroke];
-        CGFloat scale = d*.57 / MAX(1, MAX(icon.size.width, icon.size.height));
-        CGSize s = CGSizeMake(icon.size.width*scale, icon.size.height*scale);
-        [icon drawInRect:CGRectMake((size.width-s.width)/2, (size.height-s.height)/2, s.width, s.height)];
-    }];
-}
-
-+ (UIImage *)imageForSymbol:(PGSymbol)symbol size:(CGSize)size {
-    static NSCache *cache;
-    static NSArray<NSString *> *assets, *glyphs;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        cache = [NSCache new]; cache.countLimit = 90;
-        assets = @[@"Rivet", @"CopperCoil", @"Gear", @"Crucible", @"PressureGauge", @"PowerCell", @"ForgeBot", @"MasterAnvil", @"MoltenCore"];
-        glyphs = @[@"hexagon.fill", @"waveform.path", @"gearshape.fill", @"flame.fill", @"gauge", @"bolt.fill", @"cpu.fill", @"hammer.fill", @"sparkles"];
-    });
-    NSInteger i = MAX(0, MIN(PGSymbolEgg, (NSInteger)symbol));
-    NSString *key = [NSString stringWithFormat:@"%ld:%@", (long)i, NSStringFromCGSize(size)];
-    UIImage *image = [cache objectForKey:key];
-    if (!image) {
-        image = [self asset:assets[i] glyph:glyphs[i] size:size color:i == PGSymbolEgg ? PGC(0xFFAB45) : (i % 2 ? PGC(0xF5AD79) : PGC(0xA5D9DF))];
-        if (image) [cache setObject:image forKey:key];
-    }
-    return image;
-}
-
-+ (UIImage *)bonusPenguinWithVariant:(NSInteger)variant size:(CGSize)size {
-    return [self asset:[NSString stringWithFormat:@"ForgeBot%ld", (long)variant] glyph:@"cpu.fill" size:size color:variant == 1 ? PGC(0xA5D9DF) : PGC(0xF5AD79)];
-}
-+ (UIImage *)eggWithStage:(NSInteger)stage size:(CGSize)size {
-    if (stage == 0) return [self imageForSymbol:PGSymbolEgg size:size];
-    return [self asset:[NSString stringWithFormat:@"CoreStage%ld", (long)stage] glyph:stage == 1 ? @"bolt.fill" : @"flame.fill" size:size color:PGC(0xFFAB45)];
-}
-+ (UIImage *)shellHalfTop:(BOOL)top size:(CGSize)size { return [self asset:top ? @"CoreTop" : @"CoreBottom" glyph:top ? @"chevron.up" : @"chevron.down" size:size color:PGC(0xD98856)]; }
-+ (UIImage *)hatchlingWithSize:(CGSize)size { return [self asset:@"PowerCell" glyph:@"bolt.fill" size:size color:PGC(0xFFE48F)]; }
-+ (UIImage *)floeWithSize:(CGSize)size { return [self asset:@"Platform" glyph:@"rectangle.fill" size:size color:PGC(0x9F6E63)]; }
-+ (UIImage *)snowCapWithSize:(CGSize)size { return [UIImage imageNamed:@"MidnightFoundryTrim"] ?: [UIImage new]; }
-+ (UIImage *)arcticBackdropWithSize:(CGSize)size {
-    UIImage *banner = [UIImage imageNamed:@"MidnightFoundryBackdrop"];
-    if (banner) return banner;
-    return [[[UIGraphicsImageRenderer alloc] initWithSize:size] imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        CGContextRef ctx = context.CGContext;
-        CGGradientRef gradient = CGGradientCreateWithColors(NULL, (__bridge CFArrayRef)@[(id)PGC(0x19182E).CGColor, (id)PGC(0x74352E).CGColor, (id)PGC(0x161219).CGColor], NULL);
-        CGContextDrawLinearGradient(ctx, gradient, CGPointZero, CGPointMake(0, size.height), 0);
-        CGGradientRelease(gradient);
-        for (int n = 0; n < 8; n++) {
-            CGFloat x = size.width * n / 8.0;
-            [PGC(0x292231) setFill];
-            UIRectFill(CGRectMake(x, 0, 7, size.height));
-            [PGC(0x99604D) setFill];
-            UIRectFill(CGRectMake(x + 7, 0, 1, size.height));
-        }
-    }];
-}
-@end
 
 static UIImage *PGFoundrySpark(void) {
     return [[UIImage systemImageNamed:@"sparkle"] imageWithTintColor:PGC(0xFFAA53) renderingMode:UIImageRenderingModeAlwaysOriginal];
@@ -588,10 +511,10 @@ static UIImage *PGSnowImage(void) {
     [button setTitle:title forState:UIControlStateNormal];
     button.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBlack];
     button.tintColor = PGGold();
-    button.backgroundColor = [PGC(0x9FD8FF) colorWithAlphaComponent:.16];
+    button.backgroundColor = [PGTColor(0x9FD8FF, 0xFF9A5A) colorWithAlphaComponent:.16];
     button.layer.cornerRadius = 9;
     button.layer.borderWidth = 1;
-    button.layer.borderColor = [PGC(0xBFE6FF) colorWithAlphaComponent:.55].CGColor;
+    button.layer.borderColor = [PGTColor(0xBFE6FF, 0xFFC08A) colorWithAlphaComponent:.55].CGColor;
     button.contentEdgeInsets = UIEdgeInsetsMake(7, 10, 7, 10);
     [button sizeToFit];
     // Frosted glass: a blur plate behind the title, clipped to the
@@ -775,7 +698,7 @@ static UIImage *PGSnowImage(void) {
     // fill, a gold rim and a soft gold glow under it.
     self.infoCard = [[PGGradientView alloc] init];
     self.infoCard.translatesAutoresizingMaskIntoConstraints = NO;
-    self.infoCard.gradientLayer.colors = @[(id)PGC(0x16406E).CGColor, (id)PGC(0x0A2344).CGColor];
+    self.infoCard.gradientLayer.colors = @[(id)PGTColor(0x16406E, 0x4A2420).CGColor, (id)PGTColor(0x0A2344, 0x241210).CGColor];
     self.infoCard.gradientLayer.startPoint = CGPointMake(.5, 0);
     self.infoCard.gradientLayer.endPoint = CGPointMake(.5, 1);
     self.infoCard.layer.cornerRadius = 16;
@@ -802,16 +725,18 @@ static UIImage *PGSnowImage(void) {
     // sits on top of it.
     self.meterView = [UIView new];
     self.meterView.translatesAutoresizingMaskIntoConstraints = NO;
-    self.meterView.backgroundColor = [PGC(0x0A2344) colorWithAlphaComponent:.95];
+    self.meterView.backgroundColor = [PGTColor(0x0A2344, 0x2A1410) colorWithAlphaComponent:.95];
     self.meterView.layer.cornerRadius = 22;
     self.meterView.layer.borderWidth = 1.5;
-    self.meterView.layer.borderColor = [PGGold() colorWithAlphaComponent:.65].CGColor;
+    self.meterView.layer.borderColor = [PGTColor(0xF2C14E, 0xFF8A2E) colorWithAlphaComponent:.7].CGColor;
     self.meterView.clipsToBounds = YES;
     self.meterFill = [UIView new];
     self.meterFill.clipsToBounds = YES;
     self.meterFill.layer.cornerRadius = 22;
     self.meterGradient = [CAGradientLayer layer];
-    self.meterGradient.colors = @[(id)PGC(0x1E8FE0).CGColor, (id)PGC(0x6FD6FF).CGColor, (id)PGC(0xFFE48F).CGColor];
+    self.meterGradient.colors = self.midnightFoundry
+        ? @[(id)PGC(0xC2340A).CGColor, (id)PGC(0xFF7A1E).CGColor, (id)PGC(0xFFE070).CGColor]
+        : @[(id)PGC(0x1E8FE0).CGColor, (id)PGC(0x6FD6FF).CGColor, (id)PGC(0xFFE48F).CGColor];
     self.meterGradient.startPoint = CGPointMake(0, .5); self.meterGradient.endPoint = CGPointMake(1, .5);
     [self.meterFill.layer addSublayer:self.meterGradient];
     [self.meterView addSubview:self.meterFill];
@@ -866,7 +791,7 @@ static UIImage *PGSnowImage(void) {
     self.machine.layer.borderWidth = 4;
     self.machine.layer.borderColor = PGTColor(0x9FE4FF, 0xC77A4E).CGColor;
     if (self.vipMode) { self.machine.layer.borderWidth = 6; self.machine.layer.shadowOpacity = .55; }
-    self.machine.layer.shadowColor = PGC(0x8EDBFF).CGColor;
+    self.machine.layer.shadowColor = PGTColor(0x8EDBFF, 0xFF7A2E).CGColor;
     self.machine.layer.shadowRadius = 18;
     self.machine.layer.shadowOffset = CGSizeZero;
     self.machine.layer.shadowOpacity = 0;
@@ -881,7 +806,7 @@ static UIImage *PGSnowImage(void) {
         reel.clipsToBounds = YES;
         reel.layer.cornerRadius = 8;
         reel.layer.borderWidth = 1.5;
-        reel.layer.borderColor = [PGC(0x9FD8FF) colorWithAlphaComponent:.85].CGColor;
+        reel.layer.borderColor = [PGTColor(0x9FD8FF, 0xC77A4E) colorWithAlphaComponent:.85].CGColor;
         PGGradientView *paper = [[PGGradientView alloc] initWithFrame:CGRectZero];
         paper.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         paper.gradientLayer.colors = @[(id)PGTColor(0xF4FAFF, 0x624746).CGColor, (id)PGTColor(0xD5E8F7, 0x261E27).CGColor];
@@ -901,8 +826,8 @@ static UIImage *PGSnowImage(void) {
         PGGradientView *shade = [[PGGradientView alloc] initWithFrame:CGRectZero];
         shade.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         shade.userInteractionEnabled = NO;
-        shade.gradientLayer.colors = @[(id)[PGC(0x66B9E8) colorWithAlphaComponent:.12].CGColor, (id)[UIColor clearColor].CGColor,
-                                       (id)[UIColor clearColor].CGColor, (id)[PGC(0x66B9E8) colorWithAlphaComponent:.08].CGColor];
+        shade.gradientLayer.colors = @[(id)[PGTColor(0x66B9E8, 0xFF8A3E) colorWithAlphaComponent:.12].CGColor, (id)[UIColor clearColor].CGColor,
+                                       (id)[UIColor clearColor].CGColor, (id)[PGTColor(0x66B9E8, 0xFF8A3E) colorWithAlphaComponent:.08].CGColor];
         shade.gradientLayer.locations = @[@0, @.22, @.78, @1];
         [reel addSubview:shade];
         [reelStack addArrangedSubview:reel];
@@ -931,12 +856,12 @@ static UIImage *PGSnowImage(void) {
     messagePanel.translatesAutoresizingMaskIntoConstraints = NO;
     messagePanel.layer.cornerRadius = 14;
     messagePanel.layer.borderWidth = 1;
-    messagePanel.layer.borderColor = [PGC(0xB8ECFF) colorWithAlphaComponent:.7].CGColor;
-    messagePanel.backgroundColor = [PGC(0x16487C) colorWithAlphaComponent:.85];
+    messagePanel.layer.borderColor = [PGTColor(0xB8ECFF, 0xE09A66) colorWithAlphaComponent:.7].CGColor;
+    messagePanel.backgroundColor = [PGTColor(0x16487C, 0x4A2218) colorWithAlphaComponent:.85];
     messagePanel.clipsToBounds = YES;
     UIVisualEffectView *panelFrost = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark]];
     panelFrost.translatesAutoresizingMaskIntoConstraints = NO;
-    panelFrost.contentView.backgroundColor = [PGC(0x0A2344) colorWithAlphaComponent:.35];
+    panelFrost.contentView.backgroundColor = [PGTColor(0x0A2344, 0x1E0F0C) colorWithAlphaComponent:.35];
     [messagePanel addSubview:panelFrost];
     for (NSInteger side = 0; side < 2; side++) {
         UIImageView *flake = [[UIImageView alloc] initWithImage:(self.midnightFoundry ? PGFoundrySpark() : PGSnowImage())];
@@ -968,7 +893,7 @@ static UIImage *PGSnowImage(void) {
         [self.totalBetLabel.bottomAnchor constraintEqualToAnchor:messagePanel.bottomAnchor constant:-8],
     ]];
 
-    UIColor *deepRed = PGC(0x14487F);
+    UIColor *deepRed = PGTColor(0x14487F, 0x6A2C1A);
     self.linesButton = [self controlButton:@"" color:deepRed action:@selector(cycleLines)];
     self.betButton = [self controlButton:@"" color:deepRed action:@selector(cycleBet)];
     self.maxButton = [self controlButton:@"" color:PGC(0xDF9900) action:@selector(maxBet)];
@@ -1964,7 +1889,7 @@ static UIImage *PGSnowImage(void) {
             ring.center = center; ring.userInteractionEnabled = NO;
             ring.layer.cornerRadius = 30;
             ring.layer.borderWidth = 5 - i;
-            ring.layer.borderColor = (i == 1 ? PGC(0x6FD6FF) : PGC(0xFFE48F)).CGColor;
+            ring.layer.borderColor = (i == 1 ? PGTColor(0x6FD6FF, 0xFF7A1E) : PGC(0xFFE48F)).CGColor;
             ring.alpha = 0.95;
             [host addSubview:ring];
             [UIView animateWithDuration:0.9 delay:0.1 * i options:UIViewAnimationOptionCurveEaseOut animations:^{
@@ -2006,14 +1931,14 @@ static UIImage *PGSnowImage(void) {
         // Prize banner.
         UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, MIN(host.bounds.size.width - 40, 320), 130)];
         card.center = CGPointMake(host.bounds.size.width / 2, CGRectGetMidY([self.machine convertRect:self.machine.bounds toView:host]));
-        card.backgroundColor = [PGC(0x0A2344) colorWithAlphaComponent:.94];
+        card.backgroundColor = [PGTColor(0x0A2344, 0x2A1410) colorWithAlphaComponent:.94];
         card.layer.cornerRadius = 26; card.layer.borderWidth = 3; card.layer.borderColor = PGGold().CGColor;
         card.layer.shadowColor = PGC(0xFFE48F).CGColor; card.layer.shadowOpacity = 1; card.layer.shadowRadius = 24; card.layer.shadowOffset = CGSizeZero;
         card.userInteractionEnabled = NO;
         UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(8, 12, card.bounds.size.width - 16, 34)];
         title.text = PGT(@"BRSlot.PG.MeterBoom", @"EGG-SPLOSION!", @"FORGE SURGE!");
         title.font = [UIFont systemFontOfSize:30 weight:UIFontWeightBlack];
-        title.textColor = PGC(0xBFE6FF); title.textAlignment = NSTextAlignmentCenter;
+        title.textColor = PGTColor(0xBFE6FF, 0xFFD9A0); title.textAlignment = NSTextAlignmentCenter;
         UILabel *prize = [[UILabel alloc] initWithFrame:CGRectMake(8, 52, card.bounds.size.width - 16, 56)];
         prize.font = [UIFont monospacedDigitSystemFontOfSize:44 weight:UIFontWeightBlack];
         prize.textColor = PGC(0xFFE48F); prize.textAlignment = NSTextAlignmentCenter;
@@ -2239,7 +2164,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     main.font = [UIFont systemFontOfSize:eggs >= 5 ? 40 : 34 weight:UIFontWeightBlack];
     main.textColor = PGC(0xFFE48F);
     main.textAlignment = NSTextAlignmentCenter;
-    main.layer.shadowColor = PGC(0x4FB7F0).CGColor;
+    main.layer.shadowColor = PGTColor(0x4FB7F0, 0xFF8A2E).CGColor;
     main.layer.shadowOpacity = 1; main.layer.shadowRadius = 8; main.layer.shadowOffset = CGSizeZero;
     main.frame = CGRectMake(0, 0, width, 50);
     UILabel *sub = [UILabel new];
@@ -2249,7 +2174,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     sub.textAlignment = NSTextAlignmentCenter;
     sub.frame = CGRectMake(0, 48, width, 22);
     UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 76)];
-    banner.backgroundColor = [PGC(0x0F2E55) colorWithAlphaComponent:.9];
+    banner.backgroundColor = [PGTColor(0x0F2E55, 0x3A1C14) colorWithAlphaComponent:.9];
     banner.center = CGPointMake(width / 2, CGRectGetMidY([self.machine convertRect:self.machine.bounds toView:self.view]));
     [banner addSubview:main]; [banner addSubview:sub];
     [overlay addSubview:banner];
@@ -2267,10 +2192,10 @@ static NSArray<UIColor *> *PGLineColors(void) {
         UIView *flash = [[UIView alloc] initWithFrame:overlay.bounds];
         flash.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         flash.alpha = 0.3;
-        flash.backgroundColor = PGC(0x2AA8FF);
+        flash.backgroundColor = PGTColor(0x2AA8FF, 0xFF6A1E);
         [overlay insertSubview:flash atIndex:0];
         CABasicAnimation *strobe = [CABasicAnimation animationWithKeyPath:@"backgroundColor"];
-        strobe.fromValue = (id)PGC(0x2AA8FF).CGColor; strobe.toValue = (id)PGC(0xFFC83A).CGColor;
+        strobe.fromValue = (id)PGTColor(0x2AA8FF, 0xFF6A1E).CGColor; strobe.toValue = (id)PGC(0xFFC83A).CGColor;
         strobe.duration = 0.18; strobe.autoreverses = YES; strobe.repeatCount = HUGE_VALF;
         [flash.layer addAnimation:strobe forKey:@"gmStrobe"];
 
@@ -2338,10 +2263,10 @@ static NSArray<UIColor *> *PGLineColors(void) {
     [self updateControls];
     [UIView animateWithDuration:0.4 animations:^{
         self.machine.layer.borderColor = PGC(0xFFE066).CGColor;
-        self.machine.backgroundColor = PGC(0x1A5A9A);
+        self.machine.backgroundColor = PGTColor(0x1A5A9A, 0x5A2A1E);
     }];
     self.machine.layer.shadowOpacity = 0.85;
-    self.background.gradientLayer.colors = @[(id)PGC(0x1A5A9A).CGColor, (id)PGC(0x2A0508).CGColor];
+    self.background.gradientLayer.colors = @[(id)PGTColor(0x1A5A9A, 0x6A2A1A).CGColor, (id)PGC(0x2A0508).CGColor];
     [self.audio startThemeBonus:YES];
 }
 
@@ -2436,7 +2361,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     [self.pickOverlay removeFromSuperview];
     UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
     overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    overlay.backgroundColor = [UIColor colorWithRed:.02 green:.07 blue:.16 alpha:.92];
+    overlay.backgroundColor = self.midnightFoundry ? [UIColor colorWithRed:.09 green:.035 blue:.03 alpha:.94] : [UIColor colorWithRed:.02 green:.07 blue:.16 alpha:.92];
     overlay.alpha = 0;
     [self.view addSubview:overlay];
     self.pickOverlay = overlay;
@@ -2447,7 +2372,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     self.pickTitle = [[UILabel alloc] initWithFrame:CGRectMake(16, height * 0.12, width - 32, 44)];
     self.pickTitle.text = [NSString stringWithFormat:PGLoc(@"BRSlot.PG.Pick.Title", @"%ld FREE SPINS"), (long)spins];
     self.pickTitle.font = [UIFont systemFontOfSize:34 weight:UIFontWeightBlack];
-    self.pickTitle.textColor = PGC(0xBFE6FF);
+    self.pickTitle.textColor = PGTColor(0xBFE6FF, 0xFFD9A0);
     self.pickTitle.textAlignment = NSTextAlignmentCenter;
     self.pickSubtitle = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(self.pickTitle.frame), width - 32, 30)];
     self.pickSubtitle.text = PGT(@"BRSlot.PG.Pick.Subtitle", @"PICK AN EGG", @"PICK A CORE");
@@ -2459,7 +2384,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     self.pickPrompt.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     self.pickPrompt.textColor = [UIColor colorWithWhite:1 alpha:.88];
     self.pickPrompt.textAlignment = NSTextAlignmentCenter;
-    self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Shuffling", @"The penguins are shuffling the eggs…", @"The forge bots are shuffling the cores…");
+    self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Shuffling", @"The penguins are shuffling the eggs…", @"Watch closely — the forge bots are shuffling three sealed cores…");
     [overlay addSubview:self.pickTitle]; [overlay addSubview:self.pickSubtitle]; [overlay addSubview:self.pickPrompt];
 
     CGFloat unitWidth = MIN(104, (width - 56) / 3), unitHeight = unitWidth * 1.6;
@@ -2492,7 +2417,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     if (!self.pickOverlay) return;
     if (step >= total) {
         _pickEnabled = YES;
-        self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Prompt", @"Pick a penguin. One egg hatches a multiplier for every free spin.", @"Pick a core to reveal your free-spin multiplier.");
+        self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Prompt", @"Pick a penguin. One egg hatches a multiplier for every free spin.", @"Tap a bot to crack open its core. It reveals your multiplier — ×2, ×3 or ×5 — on every free spin.");
         return;
     }
     NSInteger a = arc4random_uniform(3);
@@ -2602,7 +2527,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     _pickPending = NO;
     UIView *picked = self.pickCards[identity];
     [self.pickOverlay bringSubviewToFront:picked];
-    self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Hatching", @"Something's hatching…", @"The cores are opening…");
+    self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Hatching", @"Something's hatching…", @"Cracking the core open…");
     [self.audio playEggWobble];
 
     // 1. ALL THREE eggs hatch together so the player sees what every egg held.
