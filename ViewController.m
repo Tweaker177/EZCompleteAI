@@ -2034,6 +2034,15 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     self.historyButton   = [self _iconButton:@"line.3.horizontal" tint:nil
                                       action:@selector(openHistory)];
     self.historyButton.accessibilityLabel = @"Navigation and recent chats";
+    // Bigger, ringed tap target: the button sits on the screen's leading
+    // edge, where a worn digitizer under-registers touches, so it gets a
+    // full 44pt circular target instead of the bare glyph's ~22pt.
+    self.historyButton.layer.cornerRadius = 22.0;
+    self.historyButton.layer.borderWidth = 1.5;
+    self.historyButton.layer.borderColor = [EZTheme hairlineColor].CGColor;
+    [self.historyButton setPreferredSymbolConfiguration:
+        [UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightSemibold]
+        forImageInState:UIControlStateNormal];
 
     self.cloningButton = [self _iconButton:@"doc.richtext" tint:nil action:@selector(openCloning)];
     
@@ -2070,6 +2079,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         [topStack.heightAnchor constraintEqualToConstant:52],
         [self.historyButton.leadingAnchor constraintEqualToAnchor:topStack.leadingAnchor],
         [self.historyButton.centerYAnchor constraintEqualToAnchor:topStack.centerYAnchor],
+        [self.historyButton.widthAnchor constraintEqualToConstant:44],
+        [self.historyButton.heightAnchor constraintEqualToConstant:44],
     ]];
 
     // Coin balance — a plain label in the top-right corner above the top
