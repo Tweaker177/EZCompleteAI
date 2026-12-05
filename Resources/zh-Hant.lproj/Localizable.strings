@@ -122,13 +122,13 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.Tier.Power" = "進階使用者";
 
 "EZCoinStore.Tier.PowerSubtitle" = "每月 6,000 金幣\n需要時隨時可用。";
 
-"EZCoinStore.Tier.Enterprise" = "企業版";
+"EZCoinStore.Tier.Enterprise" = "Max";
 
 "EZCoinStore.Tier.EnterpriseSubtitle" = "每月 12,500 金幣\n滿足你所有的商務需求";
 "EZCoinStore.Tier.UnlimitedChat" = "無限聊天";
@@ -146,7 +146,7 @@
 
 "EZCoinStore.TopUp.PowerSubtitle" = "6000 金幣，一次性\n永不過期";
 
-"EZCoinStore.TopUp.Enterprise" = "企業加值包";
+"EZCoinStore.TopUp.Enterprise" = "Max加值包";
 
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12500 金幣，一次性\n永不過期";
 

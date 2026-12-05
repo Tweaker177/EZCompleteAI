@@ -122,7 +122,7 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.TopUp.Starter" = "金币入门包";
 
@@ -223,7 +223,7 @@
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "高级用户";
 "EZCoinStore.Tier.PowerSubtitle" = "每月 6,000 枚金币\n需要时随时可用。";
-"EZCoinStore.Tier.Enterprise" = "企业版";
+"EZCoinStore.Tier.Enterprise" = "Max";
 "EZCoinStore.Tier.EnterpriseSubtitle" = "每月 12,500 枚金币\n满足您的所有业务需求";
 "EZCoinStore.Tier.UnlimitedChat" = "无限聊天";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "最新模型无限聊天\nAstra 50/天 · Sol 100/天 · Luna 和 Terra 不限量 · 每月 400 金币";
@@ -231,7 +231,7 @@
 "EZCoinStore.TopUp.UltraSubtitle" = "2,000 枚金币，一次性付款\n永不过期";
 "EZCoinStore.TopUp.Power" = "高级金币包";
 "EZCoinStore.TopUp.PowerSubtitle" = "6,000 枚金币，一次性付款\n永不过期";
-"EZCoinStore.TopUp.Enterprise" = "企业金币包";
+"EZCoinStore.TopUp.Enterprise" = "Max金币包";
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12,500 枚金币，一次性付款\n永不过期";
 
 "ElevenLabsClone.Title" = "声音克隆";

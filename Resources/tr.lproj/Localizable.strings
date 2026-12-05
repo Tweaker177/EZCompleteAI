@@ -122,13 +122,13 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.Tier.Power" = "Yoğun Kullanıcılar";
 
 "EZCoinStore.Tier.PowerSubtitle" = "Ayda 6.000 coin\nİhtiyacınız olduğunda hazır.";
 
-"EZCoinStore.Tier.Enterprise" = "Kurumsal";
+"EZCoinStore.Tier.Enterprise" = "Max";
 
 "EZCoinStore.Tier.EnterpriseSubtitle" = "Ayda 12.500 coin\nTüm iş ihtiyaçlarınız için";
 "EZCoinStore.Tier.UnlimitedChat" = "Sınırsız Sohbet";
@@ -146,7 +146,7 @@
 
 "EZCoinStore.TopUp.PowerSubtitle" = "6000 coin, tek seferlik\nSüresi asla dolmaz";
 
-"EZCoinStore.TopUp.Enterprise" = "Kurumsal Yükleme Paketi";
+"EZCoinStore.TopUp.Enterprise" = "Max Yükleme Paketi";
 
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12500 coin, tek seferlik\nSüresi asla dolmaz";
 

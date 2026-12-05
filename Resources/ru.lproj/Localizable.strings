@@ -122,13 +122,13 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.Tier.Power" = "Опытные пользователи";
 
 "EZCoinStore.Tier.PowerSubtitle" = "6000 монет в месяц\nДоступно, когда они вам понадобятся.";
 
-"EZCoinStore.Tier.Enterprise" = "Enterprise";
+"EZCoinStore.Tier.Enterprise" = "Max";
 
 "EZCoinStore.Tier.EnterpriseSubtitle" = "12 500 монет в месяц\nДля всех нужд вашего бизнеса";
 "EZCoinStore.Tier.UnlimitedChat" = "Безлимитный чат";
@@ -146,7 +146,7 @@
 
 "EZCoinStore.TopUp.PowerSubtitle" = "6000 монет, одноразовый \nБессрочный пакет";
 
-"EZCoinStore.TopUp.Enterprise" = "Пакет пополнения предприятия";
+"EZCoinStore.TopUp.Enterprise" = "Пакет пополнения Max";
 
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12 500 монет, единоразовый \nБессрочный пакет";
 

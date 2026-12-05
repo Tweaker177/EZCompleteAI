@@ -125,13 +125,13 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.Tier.Power" = "Power Users";
 
 "EZCoinStore.Tier.PowerSubtitle" = "6,000 coins / month\nAvailable when you need them.";
 
-"EZCoinStore.Tier.Enterprise" = "Enterprise";
+"EZCoinStore.Tier.Enterprise" = "Max";
 
 "EZCoinStore.Tier.EnterpriseSubtitle" = "12,500 coins / month\nFor all your business needs";
 "EZCoinStore.Tier.UnlimitedChat" = "Unlimited Chat";
@@ -149,7 +149,7 @@
 
 "EZCoinStore.TopUp.PowerSubtitle" = "6000 coins, one-time\nNever expires";
 
-"EZCoinStore.TopUp.Enterprise" = "Enterprise Topup Pack";
+"EZCoinStore.TopUp.Enterprise" = "Max Topup Pack";
 
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12500 coins, one-time\nNever expires";
 

@@ -122,7 +122,7 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.TopUp.Starter" = "Gói xu khởi đầu";
 
@@ -223,7 +223,7 @@
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "Người dùng nâng cao";
 "EZCoinStore.Tier.PowerSubtitle" = "6.000 xu / tháng\nSẵn sàng khi bạn cần.";
-"EZCoinStore.Tier.Enterprise" = "Doanh nghiệp";
+"EZCoinStore.Tier.Enterprise" = "Max";
 "EZCoinStore.Tier.EnterpriseSubtitle" = "12.500 xu / tháng\nCho mọi nhu cầu kinh doanh của bạn";
 "EZCoinStore.Tier.UnlimitedChat" = "Trò chuyện không giới hạn";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "Trò chuyện không giới hạn với các mô hình mới nhất\nAstra 50/ngày · Sol 100/ngày · Luna & Terra không giới hạn · 400 xu / tháng";
@@ -231,7 +231,7 @@
 "EZCoinStore.TopUp.UltraSubtitle" = "2.000 xu, thanh toán một lần\nKhông bao giờ hết hạn";
 "EZCoinStore.TopUp.Power" = "Gói xu Power";
 "EZCoinStore.TopUp.PowerSubtitle" = "6.000 xu, thanh toán một lần\nKhông bao giờ hết hạn";
-"EZCoinStore.TopUp.Enterprise" = "Gói xu Doanh nghiệp";
+"EZCoinStore.TopUp.Enterprise" = "Gói xu Max";
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12.500 xu, thanh toán một lần\nKhông bao giờ hết hạn";
 
 "ElevenLabsClone.Title" = "Trình nhân bản giọng nói";

@@ -122,13 +122,13 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.Tier.Power" = "Pengguna Power";
 
 "EZCoinStore.Tier.PowerSubtitle" = "6,000 koin / bulan\nTersedia saat Anda membutuhkannya.";
 
-"EZCoinStore.Tier.Enterprise" = "Enterprise";
+"EZCoinStore.Tier.Enterprise" = "Max";
 
 "EZCoinStore.Tier.EnterpriseSubtitle" = "12,500 koin / bulan\nUntuk semua kebutuhan bisnis Anda";
 "EZCoinStore.Tier.UnlimitedChat" = "Chat Tanpa Batas";
@@ -146,7 +146,7 @@
 
 "EZCoinStore.TopUp.PowerSubtitle" = "6000 koin, satu kali\nTidak pernah kedaluwarsa";
 
-"EZCoinStore.TopUp.Enterprise" = "Paket Top Up Enterprise";
+"EZCoinStore.TopUp.Enterprise" = "Paket Top Up Max";
 
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12500 koin, satu kali\nTidak pernah kedaluwarsa";
 
