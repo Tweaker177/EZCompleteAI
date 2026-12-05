@@ -894,7 +894,14 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     [alert addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
         NSString *title = [alert.textFields.firstObject.text stringByTrimmingCharactersInSet:
                            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        if (title.length == 0) return;
+        if (title.length == 0) {
+            // The alert dismisses regardless of the early return, so say so
+            // instead of vanishing with nothing renamed.
+            [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-3
+                userInfo:@{NSLocalizedDescriptionKey: @"Give the clip a name first."}]
+                                  title:@"Couldn't rename clip"];
+            return;
+        }
         [[EZTTSLibraryManager sharedManager] renameClipWithUUID:entry.uuid
                                                           title:title
                                                      completion:^(EZTTSManifestEntry * _Nullable updated, NSError * _Nullable error) {
@@ -944,7 +951,14 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
                            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
         NSString *credit = [alert.textFields[1].text stringByTrimmingCharactersInSet:
                             [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        if (title.length == 0) return;
+        if (title.length == 0) {
+            // The alert dismisses regardless of the early return, so say so
+            // instead of vanishing with nothing shared.
+            [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-3
+                userInfo:@{NSLocalizedDescriptionKey: @"Give the clip a title first."}]
+                                  title:@"Couldn't share clip"];
+            return;
+        }
 
         NSURL *audioURL = [[EZTTSLibraryManager sharedManager] absoluteURLForEntry:entry];
         NSError *readError = nil;
