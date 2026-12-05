@@ -21,7 +21,7 @@
 "EZCoinStore.Tier.UltraPrice" = "$20 / mês";
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 "EZCoinStore.TopUp.Starter" = "Pacote Inicial de Moedas";
 "EZCoinStore.TopUp.StarterSubtitle" = "400 moedas, uma vez\nNunca expira";
 "EZCoinStore.TopUp.Value" = "Pacote Econômico de Moedas";

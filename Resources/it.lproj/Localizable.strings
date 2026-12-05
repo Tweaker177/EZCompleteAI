@@ -122,7 +122,7 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.TopUp.Starter" = "Pacchetto iniziale di monete";
 
@@ -223,7 +223,7 @@
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "Utenti avanzati";
 "EZCoinStore.Tier.PowerSubtitle" = "6.000 monete / mese\nDisponibili quando ti servono.";
-"EZCoinStore.Tier.Enterprise" = "Enterprise";
+"EZCoinStore.Tier.Enterprise" = "Max";
 "EZCoinStore.Tier.EnterpriseSubtitle" = "12.500 monete / mese\nPer tutte le esigenze della tua attività";
 "EZCoinStore.Tier.UnlimitedChat" = "Chat illimitata";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "Chat illimitata sui modelli più recenti\nAstra 50/giorno · Sol 100/giorno · Luna e Terra illimitati · 400 monete / mese";
@@ -231,7 +231,7 @@
 "EZCoinStore.TopUp.UltraSubtitle" = "2000 monete, pagamento unico\nNon scade mai";
 "EZCoinStore.TopUp.Power" = "Pacchetto monete Power";
 "EZCoinStore.TopUp.PowerSubtitle" = "6000 monete, pagamento unico\nNon scade mai";
-"EZCoinStore.TopUp.Enterprise" = "Pacchetto monete Enterprise";
+"EZCoinStore.TopUp.Enterprise" = "Pacchetto monete Max";
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12500 monete, pagamento unico\nNon scade mai";
 
 "ElevenLabsClone.Title" = "Clonatore vocale";

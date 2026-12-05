@@ -122,7 +122,7 @@
 
 "EZCoinStore.Badge.Ultra" = "อัลตร้า";
 "EZCoinStore.Badge.Power" = "พาวเวอร์";
-"EZCoinStore.Badge.Enterprise" = "เอนเทอร์ไพรซ์";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.TopUp.Starter" = "แพ็คเริ่มต้นเหรียญ";
 
@@ -223,7 +223,7 @@
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "ผู้ใช้ระดับสูง";
 "EZCoinStore.Tier.PowerSubtitle" = "6,000 เหรียญ / เดือน\nพร้อมใช้เมื่อคุณต้องการ";
-"EZCoinStore.Tier.Enterprise" = "องค์กร";
+"EZCoinStore.Tier.Enterprise" = "Max";
 "EZCoinStore.Tier.EnterpriseSubtitle" = "12,500 เหรียญ / เดือน\nสำหรับทุกความต้องการทางธุรกิจของคุณ";
 "EZCoinStore.Tier.UnlimitedChat" = "แชทไม่จำกัด";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "แชทไม่จำกัดกับโมเดลล่าสุด\nAstra 50/วัน · Sol 100/วัน · Luna และ Terra ไม่จำกัด · 400 เหรียญ / เดือน";
@@ -231,7 +231,7 @@
 "EZCoinStore.TopUp.UltraSubtitle" = "2,000 เหรียญ จ่ายครั้งเดียว\nไม่มีวันหมดอายุ";
 "EZCoinStore.TopUp.Power" = "แพ็กเหรียญพาวเวอร์";
 "EZCoinStore.TopUp.PowerSubtitle" = "6,000 เหรียญ จ่ายครั้งเดียว\nไม่มีวันหมดอายุ";
-"EZCoinStore.TopUp.Enterprise" = "แพ็กเหรียญองค์กร";
+"EZCoinStore.TopUp.Enterprise" = "แพ็กเหรียญ Max";
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12,500 เหรียญ จ่ายครั้งเดียว\nไม่มีวันหมดอายุ";
 
 "ElevenLabsClone.Title" = "โคลนเสียง";

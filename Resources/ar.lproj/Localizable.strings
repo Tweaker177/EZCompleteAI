@@ -122,7 +122,7 @@
 
 "EZCoinStore.Badge.Ultra" = "ألترا";
 "EZCoinStore.Badge.Power" = "باور";
-"EZCoinStore.Badge.Enterprise" = "إنتربرايز";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.TopUp.Starter" = "حزمة بداية العملات";
 
@@ -223,7 +223,7 @@
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "المستخدمون المتقدمون";
 "EZCoinStore.Tier.PowerSubtitle" = "6,000 عملة / شهر\nمتاحة عند الحاجة إليها.";
-"EZCoinStore.Tier.Enterprise" = "المؤسسات";
+"EZCoinStore.Tier.Enterprise" = "Max";
 "EZCoinStore.Tier.EnterpriseSubtitle" = "12,500 عملة / شهر\nلكل احتياجات عملك";
 "EZCoinStore.Tier.UnlimitedChat" = "دردشة غير محدودة";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "دردشة غير محدودة على أحدث النماذج\nAstra 50/يوم · Sol 100/يوم · Luna وTerra غير محدود · 400 عملة / شهر";
@@ -231,7 +231,7 @@
 "EZCoinStore.TopUp.UltraSubtitle" = "2000 عملة، دفعة واحدة\nلا تنتهي صلاحيتها";
 "EZCoinStore.TopUp.Power" = "حزمة شحن باور";
 "EZCoinStore.TopUp.PowerSubtitle" = "6000 عملة، دفعة واحدة\nلا تنتهي صلاحيتها";
-"EZCoinStore.TopUp.Enterprise" = "حزمة شحن المؤسسات";
+"EZCoinStore.TopUp.Enterprise" = "حزمة شحن Max";
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12500 عملة، دفعة واحدة\nلا تنتهي صلاحيتها";
 
 "ElevenLabsClone.Title" = "مستنسخ الصوت";

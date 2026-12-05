@@ -122,7 +122,7 @@
 
 "EZCoinStore.Badge.Ultra" = "अल्ट्रा";
 "EZCoinStore.Badge.Power" = "पावर";
-"EZCoinStore.Badge.Enterprise" = "एंटरप्राइज़";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.TopUp.Starter" = "सिक्का स्टार्टर पैक";
 
@@ -223,7 +223,7 @@
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "पावर उपयोगकर्ता";
 "EZCoinStore.Tier.PowerSubtitle" = "6,000 कॉइन / माह\nजब ज़रूरत हो तब उपलब्ध।";
-"EZCoinStore.Tier.Enterprise" = "एंटरप्राइज़";
+"EZCoinStore.Tier.Enterprise" = "Max";
 "EZCoinStore.Tier.EnterpriseSubtitle" = "12,500 कॉइन / माह\nआपकी सभी व्यावसायिक ज़रूरतों के लिए";
 "EZCoinStore.Tier.UnlimitedChat" = "अनलिमिटेड चैट";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "नवीनतम मॉडल पर अनलिमिटेड चैट\nAstra 50/दिन · Sol 100/दिन · Luna और Terra अनलिमिटेड · 400 कॉइन / माह";
@@ -231,7 +231,7 @@
 "EZCoinStore.TopUp.UltraSubtitle" = "2000 कॉइन, एकमुश्त भुगतान\nकभी समाप्त नहीं होते";
 "EZCoinStore.TopUp.Power" = "पावर कॉइन पैक";
 "EZCoinStore.TopUp.PowerSubtitle" = "6000 कॉइन, एकमुश्त भुगतान\nकभी समाप्त नहीं होते";
-"EZCoinStore.TopUp.Enterprise" = "एंटरप्राइज़ कॉइन पैक";
+"EZCoinStore.TopUp.Enterprise" = "Max कॉइन पैक";
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12500 कॉइन, एकमुश्त भुगतान\nकभी समाप्त नहीं होते";
 
 "ElevenLabsClone.Title" = "आवाज क्लोनर";
