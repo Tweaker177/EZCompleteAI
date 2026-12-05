@@ -19,6 +19,9 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
 @property (nonatomic, assign) NSInteger priceCoins;
 @property (nonatomic, assign) BOOL isSubscriber;
 @property (nonatomic, strong) NSMutableSet<NSString *> *downloadingIDs;
+// Last playing-item identifier seen on a player tick; the tick reload below
+// only rebuilds the table when this changes.
+@property (nonatomic, copy) NSString *lastPlayingIdentifier;
 @end
 
 @implementation EZFeaturedSoundsViewController
@@ -39,6 +42,10 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = 96;
     [self.view addSubview:self.tableView];
+
+    UIRefreshControl *refreshControl = [[UIRefreshControl alloc] init];
+    [refreshControl addTarget:self action:@selector(reloadSounds) forControlEvents:UIControlEventValueChanged];
+    self.tableView.refreshControl = refreshControl;
 
     self.emptyLabel = [[UILabel alloc] init];
     self.emptyLabel.translatesAutoresizingMaskIntoConstraints = NO;
@@ -90,6 +97,15 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
 }
 
 - (void)playerDidUpdate {
+    // The player posts this four times a second while audio plays; rebuilding
+    // the whole table on every tick recreates the Download button mid-tap
+    // and drops the tap. Only the playing state changes on a tick, so reload
+    // only when the playing item actually changed.
+    EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
+    NSString *playing = @"";
+    if (player.state == EZMediaPlayerStatePlaying) playing = player.currentItem.identifier ?: @"";
+    if ([playing isEqualToString:self.lastPlayingIdentifier ?: @""]) return;
+    self.lastPlayingIdentifier = playing;
     [self.tableView reloadData];
 }
 
@@ -100,11 +116,21 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
                                                                           BOOL subscriber,
                                                                           NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (!error) {
-                weakSelf.sounds = sounds ?: @[];
-                weakSelf.priceCoins = priceCoins;
-                weakSelf.isSubscriber = subscriber;
+            [weakSelf.tableView.refreshControl endRefreshing];
+            if (error) {
+                // A failed load is not an empty library: keep the old rows
+                // and say so, instead of showing "No featured sounds yet"
+                // with no way to retry.
+                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't load Featured sounds"
+                                                                                 message:error.localizedDescription
+                                                                          preferredStyle:UIAlertControllerStyleAlert];
+                [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+                [weakSelf presentViewController:alert animated:YES completion:nil];
+                return;
             }
+            weakSelf.sounds = sounds ?: @[];
+            weakSelf.priceCoins = priceCoins;
+            weakSelf.isSubscriber = subscriber;
             weakSelf.emptyLabel.hidden = weakSelf.sounds.count > 0;
             [weakSelf.tableView reloadData];
         });

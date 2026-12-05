@@ -20,6 +20,9 @@ static NSString * const kEZCommunityTTSItemPrefix = @"ezcommunitytts:";
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, strong) UILabel *emptyStateLabel;
 @property (nonatomic, copy) NSArray<NSDictionary *> *clips;
+// Last playing-item identifier seen on a player tick; the tick reload below
+// only rebuilds the table when this changes.
+@property (nonatomic, copy) NSString *lastPlayingIdentifier;
 @end
 
 @implementation EZCommunityTTSViewController
@@ -38,6 +41,10 @@ static NSString * const kEZCommunityTTSItemPrefix = @"ezcommunitytts:";
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
     [self.view addSubview:self.tableView];
+
+    UIRefreshControl *refreshControl = [[UIRefreshControl alloc] init];
+    [refreshControl addTarget:self action:@selector(reloadClips) forControlEvents:UIControlEventValueChanged];
+    self.tableView.refreshControl = refreshControl;
 
     self.emptyStateLabel = [[UILabel alloc] init];
     self.emptyStateLabel.text = @"No Featured clips yet.\nShare one of your clips and it can appear here once approved.";
@@ -88,7 +95,19 @@ static NSString * const kEZCommunityTTSItemPrefix = @"ezcommunitytts:";
     __weak typeof(self) weakSelf = self;
     [[EZMusicService sharedService] fetchCommunityTTSWithCompletion:^(NSArray<NSDictionary *> *clips, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (!error) weakSelf.clips = clips ?: @[];
+            [weakSelf.tableView.refreshControl endRefreshing];
+            if (error) {
+                // A failed load is not an empty library: keep the old rows
+                // and say so, instead of showing "No Featured clips yet"
+                // with no way to retry.
+                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't load Featured clips"
+                                                                                 message:error.localizedDescription
+                                                                          preferredStyle:UIAlertControllerStyleAlert];
+                [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+                [weakSelf presentViewController:alert animated:YES completion:nil];
+                return;
+            }
+            weakSelf.clips = clips ?: @[];
             weakSelf.emptyStateLabel.hidden = weakSelf.clips.count > 0;
             [weakSelf.tableView reloadData];
         });
@@ -96,6 +115,13 @@ static NSString * const kEZCommunityTTSItemPrefix = @"ezcommunitytts:";
 }
 
 - (void)sharedPlayerDidUpdate:(NSNotification *)note {
+    // The player posts this four times a second while audio plays; rebuilding
+    // the whole table on every tick recreates the Like / download buttons
+    // mid-tap and drops the tap. Only the playing glyph changes on a tick,
+    // so reload only when the playing item actually changed.
+    NSString *playing = [EZMediaPlayerManager sharedManager].currentItem.identifier ?: @"";
+    if ([playing isEqualToString:self.lastPlayingIdentifier ?: @""]) return;
+    self.lastPlayingIdentifier = playing;
     [self.tableView reloadData];
 }
 

@@ -1382,7 +1382,12 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
                       handler:^{
         NSString *title = [weakSheet.textField.text
             stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        if (title.length == 0) return;
+        if (title.length == 0) {
+            // The sheet dismisses before this handler runs, so say so
+            // instead of vanishing with nothing shared.
+            [weakSelf presentFeaturedShareResult:@"Give the sound a title first." title:@"Couldn't share sound"];
+            return;
+        }
         NSURL *audioURL = [[EZSoundLibraryManager sharedManager] absoluteURLForEntry:entry];
         NSData *audioData = audioURL ? [NSData dataWithContentsOfURL:audioURL] : nil;
         if (!audioData.length) {

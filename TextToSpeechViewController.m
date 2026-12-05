@@ -1181,6 +1181,9 @@ static NSString *timestampString(void) {
         self.navigationItem.searchController = self.libraryViewController.navigationItem.searchController;
         self.navigationItem.hidesSearchBarWhenScrolling = NO;
         self.navigationItem.rightBarButtonItem = self.libraryViewController.navigationItem.rightBarButtonItem;
+        // The library's ★ Featured button rides on its left item; forward
+        // that too, or the button is set but never appears.
+        self.navigationItem.leftBarButtonItem = self.libraryViewController.navigationItem.leftBarButtonItem;
         self.navigationItem.backBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"History"
                                                                                   style:UIBarButtonItemStylePlain
                                                                                  target:nil
@@ -1195,6 +1198,7 @@ static NSString *timestampString(void) {
     } else {
         self.navigationItem.searchController = nil;
         self.navigationItem.rightBarButtonItem = nil;
+        self.navigationItem.leftBarButtonItem = nil;
         self.navigationItem.backBarButtonItem = nil;
     }
 }
