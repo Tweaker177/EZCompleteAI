@@ -932,6 +932,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, strong) UILabel       *threadSelectionCountLabel;
 @property (nonatomic, strong) NSArray<UIButton *> *threadSelectionActionButtons;
 @property (nonatomic, strong) UIView        *threadActionOverlay;
+@property (nonatomic, strong) UILabel       *threadCardDetailLabel;
 @property (nonatomic, strong) UIButton      *textToSpeechButton;
 @property (nonatomic, strong) UIButton      *cloningButton;
 @property (nonatomic, strong) UIButton      *galleryButton;
@@ -2608,10 +2609,11 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     detailLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightRegular];
     detailLabel.numberOfLines = 0;
     [card addSubview:detailLabel];
+    self.threadCardDetailLabel = detailLabel;
     [NSLayoutConstraint activateConstraints:@[
         [card.leadingAnchor constraintEqualToAnchor:overlay.leadingAnchor constant:20],
         [card.trailingAnchor constraintEqualToAnchor:overlay.trailingAnchor constant:-20],
-        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+        [card.topAnchor constraintEqualToAnchor:overlay.safeAreaLayoutGuide.topAnchor constant:16],
         [titleLabel.topAnchor constraintEqualToAnchor:card.topAnchor constant:22],
         [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:22],
         [titleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-22],
@@ -2619,6 +2621,12 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         [detailLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
         [detailLabel.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
     ]];
+    // The card hangs from the top of the safe area instead of
+    // centering on the full screen: centered put its bottom half
+    // under the keyboard, and shifting it up by the keyboard's
+    // height just traded that for a clipped top. Pinned to the top,
+    // it clears the keyboard below and the status bar above, with
+    // no position math that can overshoot either way.
     [UIView animateWithDuration:0.20 animations:^{ overlay.alpha = 1; }];
     return card;
 }
@@ -2683,7 +2691,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         EZLogf(EZLogLevelInfo, @"THREAD", @"Renamed to: %@", newTitle);
     }] forControlEvents:UIControlEventTouchUpInside];
     [NSLayoutConstraint activateConstraints:@[
-        [field.topAnchor constraintEqualToAnchor:card.topAnchor constant:86],
+        [field.topAnchor constraintEqualToAnchor:self.threadCardDetailLabel.bottomAnchor constant:14],
         [field.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:18],
         [field.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-18],
         [field.heightAnchor constraintEqualToConstant:52],
@@ -8033,7 +8041,7 @@ static NSString *EZThreadExportTimestampNow(void) {
         [weakSelf presentThreadExportFormatMenuWithName:name.length ? name : @"EZCompleteAI Thread"];
     }] forControlEvents:UIControlEventTouchUpInside];
     [NSLayoutConstraint activateConstraints:@[
-        [field.topAnchor constraintEqualToAnchor:card.topAnchor constant:86],
+        [field.topAnchor constraintEqualToAnchor:self.threadCardDetailLabel.bottomAnchor constant:14],
         [field.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:18],
         [field.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-18],
         [field.heightAnchor constraintEqualToConstant:52],
