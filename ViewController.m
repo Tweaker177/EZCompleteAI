@@ -932,9 +932,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, strong) UILabel       *threadSelectionCountLabel;
 @property (nonatomic, strong) NSArray<UIButton *> *threadSelectionActionButtons;
 @property (nonatomic, strong) UIView        *threadActionOverlay;
-@property (nonatomic, strong) NSLayoutConstraint *threadCardCenterYConstraint;
 @property (nonatomic, strong) UILabel       *threadCardDetailLabel;
-@property (nonatomic, strong) id             threadCardKeyboardObserver;
 @property (nonatomic, strong) UIButton      *textToSpeechButton;
 @property (nonatomic, strong) UIButton      *cloningButton;
 @property (nonatomic, strong) UIButton      *galleryButton;
@@ -2576,11 +2574,6 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // ─────────────────────────────────────────────────────────────────────────────
 
 - (void)dismissThreadActionOverlay {
-    if (self.threadCardKeyboardObserver) {
-        [[NSNotificationCenter defaultCenter] removeObserver:self.threadCardKeyboardObserver];
-        self.threadCardKeyboardObserver = nil;
-    }
-    self.threadCardCenterYConstraint = nil;
     UIView *overlay = self.threadActionOverlay;
     self.threadActionOverlay = nil;
     [UIView animateWithDuration:0.18 animations:^{ overlay.alpha = 0; }
@@ -2603,8 +2596,6 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     card.layer.borderWidth = 1;
     card.layer.borderColor = [UIColor colorWithRed:0.15 green:0.78 blue:1.0 alpha:0.70].CGColor;
     [overlay addSubview:card];
-    NSLayoutConstraint *cardCenterY = [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor];
-    self.threadCardCenterYConstraint = cardCenterY;
     UILabel *titleLabel = [UILabel new];
     titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
     titleLabel.text = title;
@@ -2622,7 +2613,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     [NSLayoutConstraint activateConstraints:@[
         [card.leadingAnchor constraintEqualToAnchor:overlay.leadingAnchor constant:20],
         [card.trailingAnchor constraintEqualToAnchor:overlay.trailingAnchor constant:-20],
-        cardCenterY,
+        [card.topAnchor constraintEqualToAnchor:overlay.safeAreaLayoutGuide.topAnchor constant:16],
         [titleLabel.topAnchor constraintEqualToAnchor:card.topAnchor constant:22],
         [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:22],
         [titleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-22],
@@ -2630,28 +2621,12 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         [detailLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
         [detailLabel.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
     ]];
-    // The card is centered on the full screen, so a keyboard would
-    // cover its bottom half — the rename card's buttons live there.
-    // While a card is up, shift it up by half the keyboard's overlap
-    // so it stays centered in the visible area instead.
-    __weak typeof(self) weakSelf = self;
-    self.threadCardKeyboardObserver = [[NSNotificationCenter defaultCenter]
-        addObserverForName:UIKeyboardWillChangeFrameNotification
-                    object:nil
-                     queue:[NSOperationQueue mainQueue]
-                usingBlock:^(NSNotification *note) {
-        __strong typeof(weakSelf) strongSelf = weakSelf;
-        if (!strongSelf || !strongSelf.threadActionOverlay) return;
-        CGRect kbFrame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-        CGRect kbInOverlay = [strongSelf.threadActionOverlay convertRect:kbFrame fromView:nil];
-        CGFloat overlap = MAX(0, CGRectGetHeight(strongSelf.threadActionOverlay.bounds) - CGRectGetMinY(kbInOverlay));
-        strongSelf.threadCardCenterYConstraint.constant = -(overlap / 2.0);
-        NSTimeInterval duration = [note.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
-        NSUInteger curve = [note.userInfo[UIKeyboardAnimationCurveUserInfoKey] unsignedIntegerValue];
-        [UIView animateWithDuration:duration delay:0 options:(curve << 16)
-                         animations:^{ [strongSelf.threadActionOverlay layoutIfNeeded]; }
-                         completion:nil];
-    }];
+    // The card hangs from the top of the safe area instead of
+    // centering on the full screen: centered put its bottom half
+    // under the keyboard, and shifting it up by the keyboard's
+    // height just traded that for a clipped top. Pinned to the top,
+    // it clears the keyboard below and the status bar above, with
+    // no position math that can overshoot either way.
     [UIView animateWithDuration:0.20 animations:^{ overlay.alpha = 1; }];
     return card;
 }
