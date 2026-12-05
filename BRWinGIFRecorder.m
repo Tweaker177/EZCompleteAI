@@ -261,9 +261,15 @@
                                                      CVPixelBufferGetBytesPerRow(buffer), rgb,
                                                      kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst);
             if (ctx) {
-                CGContextTranslateCTM(ctx, 0, height);
-                CGContextScaleCTM(ctx, 1, -1);
-                CGContextDrawImage(ctx, CGRectMake(0, 0, width, height), frames[i].CGImage);
+                // Draw the frame the way the screen showed it. The old
+                // code flipped the context by hand and drew the raw
+                // CGImage, which landed in the buffer rotated 180
+                // degrees (upside down and backwards). UIKit drawing
+                // knows the image's orientation: pushing the context
+                // makes drawInRect match the screen exactly.
+                UIGraphicsPushContext(ctx);
+                [frames[i] drawInRect:CGRectMake(0, 0, width, height)];
+                UIGraphicsPopContext();
                 CGContextRelease(ctx);
             }
             CVPixelBufferUnlockBaseAddress(buffer, 0);
