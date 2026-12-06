@@ -631,8 +631,6 @@
 #import "EZMusicBubbleCell.h"
 #import "MemoriesViewController.h"
 #import "SupportRequestViewController.h"
-#import "BrainRotViewController.h"
-#import "BRRicochetViewController.h"
 #import "BRGameModePickerViewController.h"
 #import "BRSlotMachineViewController.h"
 #import "BRSlotGamePickerViewController.h"

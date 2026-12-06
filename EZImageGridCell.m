@@ -5,7 +5,7 @@
 #import "EZImageGridCell.h"
 #import "EZPhotoGalleryViewController.h"
 #import "helpers.h"
-#import "BrainRotViewController.h"
+#import "BRCustomGameCreatorViewController.h"
 
 // ── Layout constants ──────────────────────────────────────────────────────────
 
@@ -112,7 +112,7 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
     [self.editButton addTarget:self action:@selector(editTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.toolbar.contentView addSubview:self.editButton];
 
-    self.useInGameButton = [self actionButtonWithTitle:@"Use in Video Game"
+    self.useInGameButton = [self actionButtonWithTitle:@"Use in Custom Slots"
                                                    icon:@"gamecontroller.fill"
                                                   color:[UIColor systemPurpleColor]
                                                    dark:NO];
@@ -222,10 +222,10 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
     if (!presenter || !selectedImage) return;
 
     [self dismissViewControllerAnimated:YES completion:^{
-        BrainRotViewController *brainRot = [[BrainRotViewController alloc] init];
-        brainRot.initialWorkshopImage = selectedImage;
+        BRCustomGameCreatorViewController *workshop = [[BRCustomGameCreatorViewController alloc] init];
+        workshop.initialWorkshopImage = selectedImage;
         UINavigationController *gameNavigation =
-            [[UINavigationController alloc] initWithRootViewController:brainRot];
+            [[UINavigationController alloc] initWithRootViewController:workshop];
         gameNavigation.modalPresentationStyle = UIModalPresentationPageSheet;
         [presenter presentViewController:gameNavigation animated:YES completion:nil];
     }];

@@ -102,15 +102,7 @@
 		A20000000000000000000020 /* EZPhotoGalleryViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* EZPhotoGalleryViewController.m */; };
 		A20000000000000000000021 /* EZImageGridCell.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000021 /* EZImageGridCell.m */; };
 		A20000000000000000000022 /* EZCoinUsageViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* EZCoinUsageViewController.m */; };
-		A20000000000000000000023 /* BRGameModel.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000023 /* BRGameModel.m */; };
-		A20000000000000000000024 /* BrainRotViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000024 /* BrainRotViewController.m */; };
-		A20000000000000000000025 /* BRGameView.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000025 /* BRGameView.m */; };
 		A20000000000000000000026 /* BRGameModePickerViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000026 /* BRGameModePickerViewController.m */; };
-		A20000000000000000000027 /* BRRicochetGameModel.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000027 /* BRRicochetGameModel.m */; };
-		A20000000000000000000028 /* BRRicochetGameView.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000028 /* BRRicochetGameView.m */; };
-		A20000000000000000000029 /* BRRicochetViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000029 /* BRRicochetViewController.m */; };
-		A2000000000000000000002A /* BRRicochetHighScoresViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002A /* BRRicochetHighScoresViewController.m */; };
-		A2000000000000000000002B /* BRSynthEngine.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002B /* BRSynthEngine.m */; };
 		A2000000000000000000002C /* EZTermsAcceptanceViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002C /* EZTermsAcceptanceViewController.m */; };
 		A2000000000000000000002D /* EZPoliciesViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002D /* EZPoliciesViewController.m */; };
 		A2000000000000000000002E /* BRGameLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002E /* BRGameLibrary.m */; };
@@ -132,7 +124,6 @@
 		A2000000000000000000003E /* BRCommunityAdminViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003E /* BRCommunityAdminViewController.m */; };
 		A2000000000000000000003F /* EZSupabaseConfig.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003F /* EZSupabaseConfig.m */; };
 		A20000000000000000000040 /* EZCoinLedgerViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000040 /* EZCoinLedgerViewController.m */; };
-		A20000000000000000000041 /* BRSmartKeyboardView.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000041 /* BRSmartKeyboardView.m */; };
 		A20000000000000000000042 /* EZImageAttachmentPreparer.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000042 /* EZImageAttachmentPreparer.m */; };
 		A20000000000000000000043 /* EZPhotoGalleryAnalysisService.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000044 /* EZPhotoGalleryAnalysisService.m */; };
 		A20000000000000000000044 /* BRSlotMachineViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000046 /* BRSlotMachineViewController.m */; };
@@ -279,15 +270,7 @@
 		A10000000000000000000020 /* EZPhotoGalleryViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZPhotoGalleryViewController.m; sourceTree = "<group>"; };
 		A10000000000000000000021 /* EZImageGridCell.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZImageGridCell.m; sourceTree = "<group>"; };
 		A10000000000000000000022 /* EZCoinUsageViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZCoinUsageViewController.m; sourceTree = "<group>"; };
-		A10000000000000000000023 /* BRGameModel.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRGameModel.m; sourceTree = "<group>"; };
-		A10000000000000000000024 /* BrainRotViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BrainRotViewController.m; sourceTree = "<group>"; };
-		A10000000000000000000025 /* BRGameView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRGameView.m; sourceTree = "<group>"; };
 		A10000000000000000000026 /* BRGameModePickerViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRGameModePickerViewController.m; sourceTree = "<group>"; };
-		A10000000000000000000027 /* BRRicochetGameModel.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRicochetGameModel.m; sourceTree = "<group>"; };
-		A10000000000000000000028 /* BRRicochetGameView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRicochetGameView.m; sourceTree = "<group>"; };
-		A10000000000000000000029 /* BRRicochetViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRicochetViewController.m; sourceTree = "<group>"; };
-		A1000000000000000000002A /* BRRicochetHighScoresViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRicochetHighScoresViewController.m; sourceTree = "<group>"; };
-		A1000000000000000000002B /* BRSynthEngine.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRSynthEngine.m; sourceTree = "<group>"; };
 		A1000000000000000000002C /* EZTermsAcceptanceViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZTermsAcceptanceViewController.m; sourceTree = "<group>"; };
 		A1000000000000000000002D /* EZPoliciesViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZPoliciesViewController.m; sourceTree = "<group>"; };
 		A1000000000000000000002E /* BRGameLibrary.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRGameLibrary.m; sourceTree = "<group>"; };
@@ -309,7 +292,6 @@
 		A1000000000000000000003E /* BRCommunityAdminViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRCommunityAdminViewController.m; sourceTree = "<group>"; };
 		A1000000000000000000003F /* EZSupabaseConfig.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZSupabaseConfig.m; sourceTree = "<group>"; };
 		A10000000000000000000040 /* EZCoinLedgerViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZCoinLedgerViewController.m; sourceTree = "<group>"; };
-		A10000000000000000000041 /* BRSmartKeyboardView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRSmartKeyboardView.m; sourceTree = "<group>"; };
 		A10000000000000000000042 /* EZImageAttachmentPreparer.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZImageAttachmentPreparer.m; sourceTree = "<group>"; };
 		A10000000000000000000043 /* EZImageAttachmentPreparer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EZImageAttachmentPreparer.h; sourceTree = "<group>"; };
 		A10000000000000000000044 /* EZPhotoGalleryAnalysisService.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZPhotoGalleryAnalysisService.m; sourceTree = "<group>"; };
@@ -492,15 +474,7 @@
 				A10000000000000000000020 /* EZPhotoGalleryViewController.m */,
 				A10000000000000000000021 /* EZImageGridCell.m */,
 				A10000000000000000000022 /* EZCoinUsageViewController.m */,
-				A10000000000000000000023 /* BRGameModel.m */,
-				A10000000000000000000024 /* BrainRotViewController.m */,
-				A10000000000000000000025 /* BRGameView.m */,
 				A10000000000000000000026 /* BRGameModePickerViewController.m */,
-				A10000000000000000000027 /* BRRicochetGameModel.m */,
-				A10000000000000000000028 /* BRRicochetGameView.m */,
-				A10000000000000000000029 /* BRRicochetViewController.m */,
-				A1000000000000000000002A /* BRRicochetHighScoresViewController.m */,
-				A1000000000000000000002B /* BRSynthEngine.m */,
 				A1000000000000000000002C /* EZTermsAcceptanceViewController.m */,
 				A1000000000000000000002D /* EZPoliciesViewController.m */,
 				A1000000000000000000002E /* BRGameLibrary.m */,
@@ -522,7 +496,6 @@
 				A1000000000000000000003E /* BRCommunityAdminViewController.m */,
 				A1000000000000000000003F /* EZSupabaseConfig.m */,
 				A10000000000000000000040 /* EZCoinLedgerViewController.m */,
-				A10000000000000000000041 /* BRSmartKeyboardView.m */,
 				A10000000000000000000042 /* EZImageAttachmentPreparer.m */,
 				A10000000000000000000043 /* EZImageAttachmentPreparer.h */,
 				A10000000000000000000044 /* EZPhotoGalleryAnalysisService.m */,
@@ -768,21 +741,13 @@
 				A20000000000000000000020 /* EZPhotoGalleryViewController.m in Sources */,
 				A20000000000000000000021 /* EZImageGridCell.m in Sources */,
 				A20000000000000000000022 /* EZCoinUsageViewController.m in Sources */,
-				A20000000000000000000023 /* BRGameModel.m in Sources */,
 				8C09AD1830AF8FFB00F964F8 /* mz_strm_pkcrypt.c in Sources */,
-				A20000000000000000000024 /* BrainRotViewController.m in Sources */,
-				A20000000000000000000025 /* BRGameView.m in Sources */,
 				8C09ACF830AF8CDD00F964F8 /* BRStarlightOdysseyArt.m in Sources */,
 				8C09AD1E30AF8FFB00F964F8 /* mz_compat.c in Sources */,
 				A20000000000000000000026 /* BRGameModePickerViewController.m in Sources */,
 				8C09ACF430AF8CDD00F964F8 /* BRGoldenMandarinEngine.c in Sources */,
-				A20000000000000000000027 /* BRRicochetGameModel.m in Sources */,
 				8C09ACDD30AF8CDD00F964F8 /* EZArchiveService.m in Sources */,
 				8C09ACEE30AF8CDD00F964F8 /* BRPhoenixPavilionSlotViewController.m in Sources */,
-				A20000000000000000000028 /* BRRicochetGameView.m in Sources */,
-				A20000000000000000000029 /* BRRicochetViewController.m in Sources */,
-				A2000000000000000000002A /* BRRicochetHighScoresViewController.m in Sources */,
-				A2000000000000000000002B /* BRSynthEngine.m in Sources */,
 				A2000000000000000000002C /* EZTermsAcceptanceViewController.m in Sources */,
 				A2000000000000000000002D /* EZPoliciesViewController.m in Sources */,
 				A2000000000000000000002E /* BRGameLibrary.m in Sources */,
@@ -817,7 +782,6 @@
 				A2000000000000000000003F /* EZSupabaseConfig.m in Sources */,
 				8C09ACF630AF8CDD00F964F8 /* BRGoldenMandarinArt.m in Sources */,
 				A20000000000000000000040 /* EZCoinLedgerViewController.m in Sources */,
-				A20000000000000000000041 /* BRSmartKeyboardView.m in Sources */,
 				A20000000000000000000042 /* EZImageAttachmentPreparer.m in Sources */,
 				A20000000000000000000043 /* EZPhotoGalleryAnalysisService.m in Sources */,
 				A20000000000000000000044 /* BRSlotMachineViewController.m in Sources */,

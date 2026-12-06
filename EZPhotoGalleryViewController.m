@@ -7,7 +7,7 @@
 //  Tap → full-screen detail sheet with action buttons.
 
 #import "EZPhotoGalleryViewController.h"
-#import "BrainRotViewController.h"
+#import "BRCustomGameCreatorViewController.h"
 #import "EZAuthManager.h"
 #import "EZEntitlementManager.h"
 #import "EZImageSettingsViewController.h"
@@ -2579,10 +2579,10 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 
     UIImage *selectedImage = self.image;
     [presenter dismissViewControllerAnimated:YES completion:^{
-        BrainRotViewController *brainRot = [[BrainRotViewController alloc] init];
-        brainRot.initialWorkshopImage = selectedImage;
+        BRCustomGameCreatorViewController *workshop = [[BRCustomGameCreatorViewController alloc] init];
+        workshop.initialWorkshopImage = selectedImage;
         UINavigationController *gameNavigation =
-            [[UINavigationController alloc] initWithRootViewController:brainRot];
+            [[UINavigationController alloc] initWithRootViewController:workshop];
         gameNavigation.modalPresentationStyle = UIModalPresentationPageSheet;
         [presenter presentViewController:gameNavigation animated:YES completion:nil];
     }];
