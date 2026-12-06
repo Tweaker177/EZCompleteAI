@@ -12,6 +12,10 @@
 
 #import "BRGameLibrary.h"
 
+// Base URL of the br-highscores edge function; the community picker and
+// the custom game creator resolve their endpoints from it (extern there).
+NSString *const kBRHighScoreURL = @"https://spuoimtqofhbdzosrbng.supabase.co/functions/v1/br-highscores";
+
 #pragma mark - BRGameRecord implementation
 
 @interface BRGameRecord ()
