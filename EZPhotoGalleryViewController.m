@@ -2437,33 +2437,49 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     btn.tintColor = contentColor;
 
     UIImageSymbolConfiguration *symbolConfig = [UIImageSymbolConfiguration configurationWithPointSize:15
-                                                                                               weight:UIImageSymbolWeightSemibold];
+                                                                                              weight:UIImageSymbolWeightSemibold];
     UIImage *icon = [UIImage systemImageNamed:iconName withConfiguration:symbolConfig];
 
-    // Configuration-based content, icon above the title. The old
-    // side-by-side layout centered the icon+title group at its full
-    // single-line width, so a long title overflowed the card and the
-    // rounded corners clipped it mid-word ("Ask a Questio"). With the
-    // icon on top the title gets the card's full width and wraps.
-    UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
-    config.image = icon;
-    config.imagePlacement = NSDirectionalRectEdgeTop;
-    config.imagePadding = 3;
-    config.title = title;
-    config.baseForegroundColor = contentColor;
-    config.contentInsets = NSDirectionalEdgeInsetsMake(4, 6, 4, 6);
-    config.titleTextAttributesTransformer =
-        ^NSDictionary<NSAttributedStringKey, id> * _Nonnull(NSDictionary<NSAttributedStringKey, id> * _Nonnull incoming) {
-            NSMutableDictionary<NSAttributedStringKey, id> *attrs = [incoming mutableCopy];
-            attrs[NSFontAttributeName] = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
-            return attrs;
-        };
-    btn.configuration = config;
-    btn.titleLabel.textAlignment = NSTextAlignmentCenter;
-    btn.titleLabel.numberOfLines = 2;
-    btn.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
-    btn.titleLabel.adjustsFontSizeToFitWidth = YES;
-    btn.titleLabel.minimumScaleFactor = 0.85;
+    // Content: icon above a centered, wrapping title — the layout the
+    // configuration version was built for. It is laid out with plain
+    // subviews instead of UIButtonConfiguration: on the current build
+    // the configuration's content stopped rendering entirely (the three
+    // cards showed as empty gradients), and this project's build setup
+    // has bitten the configuration API before (the missing
+    // plainConfiguration factory, ed5a432). A label and an image view
+    // cannot be blanked that way. The stack ignores touches, so the
+    // button still receives every tap.
+    UIImageView *iconView = [[UIImageView alloc] initWithImage:icon];
+    iconView.tintColor = contentColor;
+    iconView.contentMode = UIViewContentModeScaleAspectFit;
+    iconView.userInteractionEnabled = NO;
+
+    UILabel *label = [[UILabel alloc] init];
+    label.text = title;
+    label.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    label.textColor = contentColor;
+    label.textAlignment = NSTextAlignmentCenter;
+    label.numberOfLines = 2;
+    label.lineBreakMode = NSLineBreakByWordWrapping;
+    label.adjustsFontSizeToFitWidth = YES;
+    label.minimumScaleFactor = 0.85;
+    label.userInteractionEnabled = NO;
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[iconView, label]];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.alignment = UIStackViewAlignmentCenter;
+    stack.spacing = 3;
+    stack.userInteractionEnabled = NO;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [btn addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.centerXAnchor constraintEqualToAnchor:btn.centerXAnchor],
+        [stack.centerYAnchor constraintEqualToAnchor:btn.centerYAnchor],
+        [stack.leadingAnchor constraintGreaterThanOrEqualToAnchor:btn.leadingAnchor constant:6],
+        [stack.trailingAnchor constraintLessThanOrEqualToAnchor:btn.trailingAnchor constant:-6],
+        [stack.topAnchor constraintGreaterThanOrEqualToAnchor:btn.topAnchor constant:4],
+        [stack.bottomAnchor constraintLessThanOrEqualToAnchor:btn.bottomAnchor constant:-4],
+    ]];
     return btn;
 }
 
