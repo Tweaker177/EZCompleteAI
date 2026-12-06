@@ -222,6 +222,15 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
                                         target:self
                                         action:@selector(openFeaturedTTS)];
     self.navigationItem.leftBarButtonItem.tintColor = EZTTSNeonCyan();
+
+    // Compact titles on both items: they ride on the TTS screen's nav bar
+    // beside its Create/History segments, and full-size titles crowd the
+    // segments into truncation.
+    NSDictionary *barTitleAttrs = @{ NSFontAttributeName: [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold] };
+    [self.selectBarButtonItem setTitleTextAttributes:barTitleAttrs forState:UIControlStateNormal];
+    [self.selectBarButtonItem setTitleTextAttributes:barTitleAttrs forState:UIControlStateHighlighted];
+    [self.navigationItem.leftBarButtonItem setTitleTextAttributes:barTitleAttrs forState:UIControlStateNormal];
+    [self.navigationItem.leftBarButtonItem setTitleTextAttributes:barTitleAttrs forState:UIControlStateHighlighted];
 }
 
 - (void)openFeaturedTTS {

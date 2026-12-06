@@ -327,8 +327,14 @@ static NSString *timestampString(void) {
     [self.tabControl setBackgroundImage:[EZTheme selectedSegmentGradientImage]
                    forState:UIControlStateSelected
                          barMetrics:UIBarMetricsDefault];
-    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme secondaryTextColor]} forState:UIControlStateNormal];
-    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme primaryTextColor]} forState:UIControlStateSelected];
+    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme secondaryTextColor],
+                                              NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]} forState:UIControlStateNormal];
+    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme primaryTextColor],
+                                              NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]} forState:UIControlStateSelected];
+    // A fixed, sufficient slot: as a bare titleView the control gets only
+    // the width the bar button items leave behind, which truncated both
+    // titles when the library's Featured/Select items ride on this bar.
+    self.tabControl.frame = CGRectMake(0, 0, 200, 32);
     self.navigationItem.titleView = self.tabControl;
     self.historyContainer = [[UIView alloc] initWithFrame:self.view.bounds];
     self.historyContainer.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
