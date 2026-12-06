@@ -358,7 +358,7 @@
 /* Photo gallery */
 "EZGallery.AskQuestion" = "Ask a Question";
 "EZGallery.EditWithAI" = "Edit with AI";
-"EZGallery.UseInVideoGame" = "Use in Video Game";
+"EZGallery.UseInVideoGame" = "Use in Custom Slots";
 "EZGallery.EditPromptPlaceholder" = "Describe your edits…";
 /* Photo gallery export */
 "EZGallery.Export.Title" = "Export Image";
