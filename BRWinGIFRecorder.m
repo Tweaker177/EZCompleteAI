@@ -261,15 +261,19 @@
                                                      CVPixelBufferGetBytesPerRow(buffer), rgb,
                                                      kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst);
             if (ctx) {
-                // Draw the frame the way the screen showed it. The old
-                // code flipped the context by hand and drew the raw
-                // CGImage, which landed in the buffer rotated 180
-                // degrees (upside down and backwards). UIKit drawing
-                // knows the image's orientation: pushing the context
-                // makes drawInRect match the screen exactly.
-                UIGraphicsPushContext(ctx);
-                [frames[i] drawInRect:CGRectMake(0, 0, width, height)];
-                UIGraphicsPopContext();
+                // The pixel buffer's memory is read by the encoder top
+                // row first, while a raw bitmap context's origin is
+                // bottom-left — so the frame has to be flipped into the
+                // buffer or the video comes out upside down. (Drawing
+                // the UIImage with drawInRect in this unflipped context
+                // does NOT fix it: UIKit drawing assumes the context
+                // already carries UIKit's own flip, and without it the
+                // image lands upside down.) The frames' CGImages are in
+                // screen order — the GIF written from the same CGImages
+                // is correct — so draw the raw CGImage with the flip.
+                CGContextTranslateCTM(ctx, 0, height);
+                CGContextScaleCTM(ctx, 1, -1);
+                CGContextDrawImage(ctx, CGRectMake(0, 0, width, height), frames[i].CGImage);
                 CGContextRelease(ctx);
             }
             CVPixelBufferUnlockBaseAddress(buffer, 0);
