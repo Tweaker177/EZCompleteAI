@@ -1465,10 +1465,58 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 - (void)placeBetTapped { [self sendAction:@"bet" params:@{ @"amount": @(self.pendingBet) }]; }
 
-- (void)hitTapped { [self sendAction:@"hit" params:@{ @"expected_version": @(self.lastVersion) }]; }
-- (void)standTapped { [self sendAction:@"stand" params:@{ @"expected_version": @(self.lastVersion) }]; }
-- (void)doubleTapped { [self sendAction:@"double" params:@{ @"expected_version": @(self.lastVersion) }]; }
-- (void)splitTapped { [self sendAction:@"split" params:@{ @"expected_version": @(self.lastVersion) }]; }
+- (void)hitTapped { [self guardedAction:@"hit"]; }
+- (void)standTapped { [self guardedAction:@"stand"]; }
+- (void)doubleTapped { [self guardedAction:@"double"]; }
+- (void)splitTapped { [self guardedAction:@"split"]; }
+
+/// Common-sense check: plays that are textbook blunders (doubling a hard
+/// 12 or more, hitting a hard 17 or more, standing on 11 or less, splitting
+/// 10s or 5s) get one confirmation before they go to the server. Soft hands
+/// are exempt: doubling a soft 20 against a weak dealer is a real play.
+- (void)guardedAction:(NSString *)action {
+    NSString *warning = [self senselessPlayWarningForAction:action];
+    if (!warning) { [self sendAction:action params:@{ @"expected_version": @(self.lastVersion) }]; return; }
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardTitle", nil, NSBundle.mainBundle, @"Are you sure?", nil)
+        message:warning preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardAnyway", nil, NSBundle.mainBundle, @"Do it anyway", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *alertAction) {
+        [self sendAction:action params:@{ @"expected_version": @(self.lastVersion) }];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (NSString *)senselessPlayWarningForAction:(NSString *)action {
+    NSDictionary *mine = [self mySeat];
+    if (!mine) return nil;
+    NSDictionary *hand = mine;
+    NSDictionary *second = BRBlackjackDict(mine[@"hand2"]);
+    if (second.count && BRBlackjackInt(mine[@"active_hand"]) == 1) hand = second;
+    id totalValue = hand[@"total"];
+    if (![totalValue isKindOfClass:[NSNumber class]]) return nil;
+    NSInteger total = [totalValue integerValue];
+    BOOL soft = BRBlackjackBool(hand[@"soft"]);
+    if ([action isEqualToString:@"double"] && !soft && total >= 12) {
+        return total >= 20
+            ? [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardDouble20", nil, NSBundle.mainBundle, @"Double down on hard %ld? Only an ace helps \u2014 every other card busts you.", nil), (long)total]
+            : [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardDouble", nil, NSBundle.mainBundle, @"Double down on hard %ld? That busts with most of the deck.", nil), (long)total];
+    }
+    if ([action isEqualToString:@"hit"] && !soft && total >= 17) {
+        return [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardHit", nil, NSBundle.mainBundle, @"Hit on hard %ld? Almost any card busts you.", nil), (long)total];
+    }
+    if ([action isEqualToString:@"stand"] && !soft && total <= 11) {
+        return [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardStand", nil, NSBundle.mainBundle, @"Stand on %ld? You can't bust by hitting \u2014 the card is free.", nil), (long)total];
+    }
+    if ([action isEqualToString:@"split"]) {
+        NSArray *cards = BRBlackjackArray(hand[@"cards"]);
+        if (cards.count == 2) {
+            NSInteger r0 = BRBlackjackInt(cards[0]) % 13, r1 = BRBlackjackInt(cards[1]) % 13;
+            if (r0 >= 9 && r1 >= 9) return NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardSplit20", nil, NSBundle.mainBundle, @"Split a made 20? That's one of the best hands in the game \u2014 splitting it throws it away.", nil);
+            if (r0 == 4 && r1 == 4) return NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardSplit5s", nil, NSBundle.mainBundle, @"Split 5s? Played as a 10 this is a strong hand \u2014 splitting makes two weak ones.", nil);
+        }
+    }
+    return nil;
+}
 
 - (void)leaveTapped {
     NSDictionary *mine = [self mySeat];
