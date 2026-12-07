@@ -138,6 +138,40 @@ static NSString *const kRenameDisplayNamePath = @"/functions/v1/admin-set-displa
 static NSString *const kAdminSecretUDKey   = @"EZAdminSecret";   // NSUserDefaults key
 static NSString *const kLedgerCellID       = @"EZAdminLedgerCell";
 
+// Export-only masking. The in-app ledger always shows full values; only the
+// CSV/PDF files that leave the device are masked, so an export can be shared
+// (e.g. with an LLM) without handing over every user's email and IP address.
+// Email keeps the first half of the name part (enough for the admin to look
+// the account up by prefix) with the domain whole; an IPv4 address keeps its
+// first and last octets with the middle masked.
+static NSString *EZLedgerMaskEmail(id rawValue) {
+    if (!rawValue || [rawValue isKindOfClass:[NSNull class]]) return @"";
+    NSString *email = [rawValue isKindOfClass:[NSString class]] ? (NSString *)rawValue : [rawValue description];
+    NSRange at = [email rangeOfString:@"@"];
+    if (at.location == NSNotFound) {
+        NSUInteger keep = (email.length + 1) / 2;
+        return [[email substringToIndex:keep] stringByAppendingString:@"•••"];
+    }
+    NSString *local  = [email substringToIndex:at.location];
+    NSString *domain = [email substringFromIndex:at.location];
+    NSUInteger keep = (local.length + 1) / 2;
+    return [NSString stringWithFormat:@"%@•••%@", [local substringToIndex:keep], domain];
+}
+
+static NSString *EZLedgerMaskIP(id rawValue) {
+    if (!rawValue || [rawValue isKindOfClass:[NSNull class]]) return @"";
+    NSString *ip = [rawValue isKindOfClass:[NSString class]] ? (NSString *)rawValue : [rawValue description];
+    if ([ip containsString:@"."]) {
+        NSArray<NSString *> *parts = [ip componentsSeparatedByString:@"."];
+        if (parts.count == 4) return [NSString stringWithFormat:@"%@.•••.•••.%@", parts[0], parts[3]];
+    }
+    if ([ip containsString:@":"]) {
+        NSArray<NSString *> *parts = [ip componentsSeparatedByString:@":"];
+        if (parts.count >= 3) return [NSString stringWithFormat:@"%@:•••:%@", parts.firstObject, parts.lastObject];
+    }
+    return ip;
+}
+
 // Cost breakeven thresholds ($ per 100 coins) — matches edge function constants
 static double const kBreakevenBest  = 0.80;  // Ultra tier
 static double const kBreakevenWorst = 1.25;  // Basic tier
@@ -811,6 +845,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     UILabel *_totalImagesLabel;
     UILabel *_totalTokensLabel;
     UILabel *_totalUsersLabel;       // registered accounts (global, unfiltered)
+    UILabel *_newUsersLabel;         // new accounts: 24h / 7d total / 7d daily average (global, unfiltered)
     UILabel *_activityEmojiLabel;    // activity columns: emoji markers (global, unfiltered)
     UILabel *_activityLabel;         // activity columns: Claims / Logins names
     UILabel *_activityPeriodsLabel;  // activity columns: 24h / 7d, right-aligned so the colons line up
@@ -851,6 +886,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     _totalTokensLabel= makeLabel(12, UIFontWeightMedium,  [UIColor colorWithWhite:0.75 alpha:1], NSTextAlignmentCenter);
 
     _totalUsersLabel     = makeLabel(15, UIFontWeightSemibold, [UIColor whiteColor],                 NSTextAlignmentCenter);
+    _newUsersLabel       = makeLabel(13.5, UIFontWeightMedium, [UIColor colorWithWhite:0.85 alpha:1], NSTextAlignmentCenter);
     _activityEmojiLabel   = makeLabel(14.5, UIFontWeightRegular, [UIColor whiteColor], NSTextAlignmentLeft);
     _activityEmojiLabel.numberOfLines = 5;
     _activityLabel        = makeLabel(14.5, UIFontWeightMedium, [UIColor colorWithWhite:0.85 alpha:1], NSTextAlignmentLeft);
@@ -968,6 +1004,18 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
         _totalUsersLabel.hidden = YES;
     }
 
+    // New accounts over the same windows (server counts them in the
+    // total_users listUsers pass; the 7-day average is per day).
+    if (aggregate[@"new_users_24h"]) {
+        _newUsersLabel.hidden = NO;
+        _newUsersLabel.text = [NSString stringWithFormat:@"🆕 New users: %@ in 24h · %@ in 7d · %.1f/day avg",
+                               formattedCoinCount([aggregate[@"new_users_24h"] integerValue]),
+                               formattedCoinCount([aggregate[@"new_users_7d_total"] integerValue]),
+                               [aggregate[@"new_users_7d_avg"] doubleValue]];
+    } else {
+        _newUsersLabel.hidden = YES;
+    }
+
     // Activity snapshot — claims redeemed and unique sign-ins over the
     // last 24 hours and 7 days (global and unfiltered, like the totals
     // above; the server counts them in get-admin-ledger's aggregate).
@@ -1056,28 +1104,29 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     _driftLabel.frame       = CGRectMake(padding, 172, viewWidth - padding * 2, 14);
 
     _totalUsersLabel.frame = CGRectMake(0, 190, viewWidth, 22);
+    _newUsersLabel.frame   = CGRectMake(0, 214, viewWidth, 20);
     CGFloat activityX = (viewWidth - 188) / 2;
-    _activityEmojiLabel.frame   = CGRectMake(activityX, 214, 24, 90);
-    _activityLabel.frame        = CGRectMake(activityX + 26, 214, 54, 90);
-    _activityPeriodsLabel.frame = CGRectMake(activityX + 88, 214, 34, 90);
-    _activityValuesLabel.frame  = CGRectMake(activityX + 130, 214, 58, 90);
+    _activityEmojiLabel.frame   = CGRectMake(activityX, 238, 24, 90);
+    _activityLabel.frame        = CGRectMake(activityX + 26, 238, 54, 90);
+    _activityPeriodsLabel.frame = CGRectMake(activityX + 88, 238, 34, 90);
+    _activityValuesLabel.frame  = CGRectMake(activityX + 130, 238, 58, 90);
 
     CGFloat columnWidth = viewWidth / 5;
     NSArray *statLabels = @[_totalCoinsLabel, _totalCostLabel, _totalCallsLabel,
                             _totalImagesLabel, _totalTokensLabel];
     for (NSInteger i = 0; i < (NSInteger)statLabels.count; i++) {
         ((UILabel *)statLabels[(NSUInteger)i]).frame =
-            CGRectMake(columnWidth * i, 312, columnWidth, 36);
+            CGRectMake(columnWidth * i, 336, columnWidth, 36);
     }
 
     UIView *purchasesDivider = [self viewWithTag:101];
-    purchasesDivider.frame = CGRectMake(padding * 2, 356, viewWidth - padding * 4, 0.5);
+    purchasesDivider.frame = CGRectMake(padding * 2, 380, viewWidth - padding * 4, 0.5);
 
-    _purchasesTitleLabel.frame  = CGRectMake(0, 362, viewWidth, 16);
-    _recentPurchasesLabel.frame = CGRectMake(padding, 382, viewWidth - padding * 2, 92);
+    _purchasesTitleLabel.frame  = CGRectMake(0, 386, viewWidth, 16);
+    _recentPurchasesLabel.frame = CGRectMake(padding, 406, viewWidth - padding * 2, 92);
 }
 
-+ (CGFloat)height { return 482; }
++ (CGFloat)height { return 506; }
 
 @end
 
@@ -1981,8 +2030,8 @@ static NSInteger const kExportPageSize  = 1000;
     for (NSDictionary *row in rows) {
         NSArray<NSString *> *fields = @[
             [self csvEscape:row[@"created_at"]],
-            [self csvEscape:row[@"user_email"]],
-            [self csvEscape:row[@"ip_address"]],
+            [self csvEscape:EZLedgerMaskEmail(row[@"user_email"])],
+            [self csvEscape:EZLedgerMaskIP(row[@"ip_address"])],
             [self csvEscape:row[@"feature"]],
             [self csvEscapeModel:row[@"model"] feature:row[@"feature"]],
             [self csvEscape:row[@"prompt"]],
@@ -2142,7 +2191,7 @@ static NSInteger const kExportPageSize  = 1000;
          @"<td%@>%@</td>"
          @"</tr>",
          [self htmlEscape:dateStr],
-         [self htmlEscape:row[@"user_email"] ?: @""],
+         [self htmlEscape:EZLedgerMaskEmail(row[@"user_email"])],
          [self htmlEscape:row[@"feature"]    ?: @""],
          [self htmlEscape:row[@"model"]      ?: @""],
          coinClass, coinStr,
