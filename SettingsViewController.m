@@ -29,7 +29,7 @@
     #import <Vision/Vision.h>
 
     static NSString * const kHelperTemperatureDefaultsKey = @"helperTemperature";
-    static NSString * const kEZReferralCardTemplateURL = @"https://ezcompleteai.wordpress.com/wp-content/uploads/2026/12/0b849baf-9e2e-4fca-897e-9a5880c305fb-photo-03a517c0-cfdf-4416-8f82-468f5c85ff46.jpg";
+    static NSString * const kEZReferralCardTemplateURL = @"https://games.ezcompleteai.com/play/assets/referral-card-template.jpg";
     static NSString * const kSpeedModeDefaultsKey       = @"fastMode";
 
     // Speed modes in segment order. Index 1 (@"standard") is the default and
