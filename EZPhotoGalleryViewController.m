@@ -939,7 +939,8 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
     UIButton          *_deleteButton;
     UILabel           *_filenameLabel;
 
-    // Photo analysis, shown at readable size below the photo (tracker #109).
+    // Photo analysis error strip below the photo (tracker #109: the summary
+    // itself is metadata and is only surfaced when the analysis failed).
     // The nav-bar prompt used to carry it, but the prompt is a tiny label
     // and a long summary was barely readable there.
     UITextView        *_analysisTextView;
@@ -1068,23 +1069,22 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
 - (void)updateImageSummary {
     NSDictionary *entry = [[EZPhotoGalleryAnalysisService sharedService]
         manifestEntryForPath:self.filePath];
-    NSString *summary = [entry[@"summary"] isKindOfClass:[NSString class]] ? entry[@"summary"] : nil;
-    // The analysis lives in the readable strip below the photo now, not in
-    // the nav-bar prompt (tracker #109: the prompt was tiny and unreadable).
+    // The analysis is metadata, not user-facing content (tracker #109, the
+    // tester's corrected direction, confirmed 2026-12-07): the strip below
+    // the photo stays hidden unless the analysis failed, in which case it
+    // shows the error. The summary itself is still stored in the manifest
+    // and used by features like Surprise Me — it is just never displayed.
     self.navigationItem.prompt = nil;
-    if (summary.length) {
-        _analysisTextView.text = summary;
-    } else if ([entry[@"status"] isEqualToString:@"queued"] ||
-               [entry[@"status"] isEqualToString:@"analyzing"]) {
-        _analysisTextView.text = @"Analyzing photo…";
-    } else {
-        _analysisTextView.text = nil;
-    }
+    NSString *analysisError = [entry[@"last_error"] isKindOfClass:[NSString class]] ? entry[@"last_error"] : nil;
+    _analysisTextView.text = analysisError.length
+        ? [NSString stringWithFormat:@"⚠️ Photo analysis failed: %@", analysisError]
+        : nil;
+    _analysisTextView.textColor = [UIColor systemRedColor];
     [self.view setNeedsLayout];
 }
 
-// The analysis strip: full-width, 17pt, scrollable, below the photo and
-// above the edit toolbar. Hidden entirely when there is no analysis yet.
+// The error strip: full-width, 17pt, scrollable, below the photo and
+// above the edit toolbar. Hidden entirely unless the analysis failed.
 - (void)setupAnalysisView {
     _analysisTextView = [[UITextView alloc] initWithFrame:CGRectZero];
     _analysisTextView.backgroundColor = [UIColor clearColor];
