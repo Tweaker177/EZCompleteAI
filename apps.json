@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.49",
+          "buildVersion": "7.2.49",
+          "date": "2026-12-07",
+          "localizedDescription": "## What's Changed\n**Many features ported to https://ezcompleteai.com now you can save it as a web app and use it on android or home computers.  So far ported music generation, added new creator profiles to share music, text to speech and sounds generated with the app.  All generated media now will be set to private as default and you can optionally share to your profile, and the featured pages.  There's a games section online also at https://games.ezcompleteai.com where you can play slots, blackjack and roulette with the same account.\n* Settings: Slot Test Mode switch now reflects the server state by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/465\n* Nitro Rally: win GIF auto-saves to the gallery; save offers GIF or Video by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/466\n* Player: track comments, Featured lyrics, and Remix by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/467\n* Bigger ringed tap target for the chat history button by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/468\n* Win-celebration GIF on every slot machine (shared recorder) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/469\n* Blackjack announcer: skip a dealer clip that cannot start playing by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/470\n* Featured TTS: share clips to a curated public playlist by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/471\n* Phoenix: hand off to waiting free spins after a paid spin settles by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/474\n* Featured Sounds UI: library + queue screens, share-to-Featured in Sounds by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/475\n* Add/Edit Lyrics from the player menu by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/473\n* Settings: GitHub button reads Connect or Manage based on connection state by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/4…",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.49/EZCompleteUI-7.2.49-release.ipa",
+          "size": 11738408,
+          "sha256": "db6ba84e37e560ed490096c185aae1f248f0d04acb0cec9d4b816d39c8c600de",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.45",
           "buildVersion": "7.2.45",
           "date": "2026-12-04",
