@@ -1,6 +1,6 @@
 # Dubbing V1 deployment and validation
 
-Dubbing spans this repository and the private `ezcompleteui-functions` repository. The app submits one target language per job. Audio and video inputs are converted to mono 16 kHz PCM; the generated deliverable is a FLAC audio file, not a dubbed video. The current maximum input is 10 minutes.
+Dubbing spans this repository and the private `ezcompleteui-functions` repository. The app submits one target language per job. Audio and video inputs are converted to mono 16 kHz PCM; the server deliverable is a FLAC audio file. When the input was a video, the app retains the source video on-device per job and rebuilds the video under the hood by muxing the dubbed audio into it, so a video in gives a video out; a job whose source video is not on the device plays as audio. Finished dubs play in the app's inline player, not Quick Look. The current maximum input is 10 minutes.
 
 ## Deployment order
 

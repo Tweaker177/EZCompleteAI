@@ -8,6 +8,12 @@ NS_ASSUME_NONNULL_BEGIN
 @interface EZDubbingAudioPreparer : NSObject
 + (void)prepareURL:(NSURL *)sourceURL
         completion:(void (^)(NSURL * _Nullable wavURL, NSTimeInterval duration, NSError * _Nullable error))completion;
+
+/// Rebuilds a video file with a replacement audio track (the dubbed audio),
+/// exporting an MP4 to a temporary file the caller owns and must remove.
++ (void)muxVideoURL:(NSURL *)videoURL
+     withAudioURL:(NSURL *)audioURL
+       completion:(void (^)(NSURL * _Nullable outputURL, NSError * _Nullable error))completion;
 @end
 
 NS_ASSUME_NONNULL_END

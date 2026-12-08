@@ -148,4 +148,51 @@ static NSData *EZDubbingWAVHeader(uint32_t pcmLength) {
         dispatch_async(dispatch_get_main_queue(), ^{ completion(result, resultDuration, resultError); });
     });
 }
+
++ (void)muxVideoURL:(NSURL *)videoURL withAudioURL:(NSURL *)audioURL completion:(void (^)(NSURL *, NSError *))completion {
+    if (!completion) return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        AVURLAsset *videoAsset = [AVURLAsset URLAssetWithURL:videoURL options:nil];
+        AVURLAsset *audioAsset = [AVURLAsset URLAssetWithURL:audioURL options:nil];
+        AVAssetTrack *videoTrack = [videoAsset tracksWithMediaType:AVMediaTypeVideo].firstObject;
+        AVAssetTrack *audioTrack = [audioAsset tracksWithMediaType:AVMediaTypeAudio].firstObject;
+        if (!videoTrack || !audioTrack) {
+            NSError *failure = EZDubbingAudioError(@"The video or dubbed audio track could not be read.", nil);
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, failure); });
+            return;
+        }
+        AVMutableComposition *composition = [AVMutableComposition composition];
+        AVMutableCompositionTrack *compositionVideo = [composition addMutableTrackWithMediaType:AVMediaTypeVideo preferredTrackID:kCMPersistentTrackID_Invalid];
+        AVMutableCompositionTrack *compositionAudio = [composition addMutableTrackWithMediaType:AVMediaTypeAudio preferredTrackID:kCMPersistentTrackID_Invalid];
+        NSError *insertError = nil;
+        CMTime videoDuration = videoAsset.duration;
+        CMTime audioDuration = audioAsset.duration;
+        CMTime audioRange = CMTimeCompare(audioDuration, videoDuration) < 0 ? audioDuration : videoDuration;
+        BOOL ok = compositionVideo && compositionAudio &&
+            [compositionVideo insertTimeRange:CMTimeRangeMake(kCMTimeZero, videoDuration) ofTrack:videoTrack atTime:kCMTimeZero error:&insertError] &&
+            [compositionAudio insertTimeRange:CMTimeRangeMake(kCMTimeZero, audioRange) ofTrack:audioTrack atTime:kCMTimeZero error:&insertError];
+        if (!ok) {
+            NSError *failure = EZDubbingAudioError(@"The dubbed video could not be assembled.", insertError);
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, failure); });
+            return;
+        }
+        compositionVideo.preferredTransform = videoTrack.preferredTransform;
+        NSURL *destination = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
+            [NSString stringWithFormat:@"ez-dubbed-%@.mp4", NSUUID.UUID.UUIDString]]];
+        AVAssetExportSession *export = [[AVAssetExportSession alloc] initWithAsset:composition presetName:AVAssetExportPresetHighestQuality];
+        export.outputURL = destination;
+        export.outputFileType = AVFileTypeMPEG4;
+        export.shouldOptimizeForNetworkUse = YES;
+        [export exportAsynchronouslyWithCompletionHandler:^{
+            NSError *failure = nil;
+            if (export.status != AVAssetExportSessionStatusCompleted) {
+                failure = EZDubbingAudioError(@"The dubbed video export did not finish.", export.error);
+                [[NSFileManager defaultManager] removeItemAtURL:destination error:nil];
+            }
+            NSURL *result = failure ? nil : destination;
+            NSError *resultError = failure;
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(result, resultError); });
+        }];
+    });
+}
 @end
