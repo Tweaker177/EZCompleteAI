@@ -166,5 +166,14 @@ grant execute on function public.ez_dubbing_reserve(uuid,uuid,text,text,integer)
 grant execute on function public.ez_dubbing_claim(uuid,uuid) to service_role;
 grant execute on function public.ez_dubbing_submission_result(uuid,uuid,text,text,text) to service_role;
 grant execute on function public.ez_dubbing_settle(uuid,uuid,text,text,text) to service_role;
+-- Output is accessible only through owner-checked, short-lived signed URLs
+-- issued by the Edge Function. No client storage policies are installed.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('ez-dubbing-assets', 'ez-dubbing-assets', false, 67108864, array['audio/flac'])
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
 notify pgrst, 'reload schema';
 commit;
