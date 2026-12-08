@@ -577,6 +577,7 @@ static UIColor *BRSlotPickerDarken(UIColor *color, CGFloat amount) {
 @property (nonatomic, strong) AVAudioEngine *casinoEngine;
 @property (nonatomic, strong) AVAudioPlayerNode *casinoNode;
 @property (nonatomic, strong) AVAudioPCMBuffer *casinoBuffer;
+@property (nonatomic, assign) BOOL casinoPausedByBackground; // ambience was playing when the app backgrounded
 @property (nonatomic,strong) NSArray<BRGameRecord *> *importableGames;
 @property (nonatomic, strong) BRSlotChatBar *loungeHelper; // never attached or started: owns the winners-board and profile flows for the buttons in the nav bar
 @property (nonatomic, strong) UIButton *profileAvatarButton; // the nav-bar profile button; shows the player's photo once they have one
@@ -585,6 +586,12 @@ static UIColor *BRSlotPickerDarken(UIColor *color, CGFloat amount) {
 
 @implementation BRSlotGamePickerViewController
 - (void)setupCasinoAmbience {
+    // The app's audio background mode (kept for music) would otherwise
+    // keep this loop playing on the lock screen — the same reason every
+    // machine audio engine observes backgrounding. Pause the ambience
+    // when the app backgrounds, and resume it on return if it was playing.
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(casinoAppDidEnterBackground:) name:UIApplicationDidEnterBackgroundNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(casinoAppDidBecomeActive:) name:UIApplicationDidBecomeActiveNotification object:nil];
     // Ambient strips the music player's lock-screen and Control Center
     // presence, so while a song is loaded the session policy stays with
     // the player; the ambience loop plays under it either way.
@@ -639,6 +646,16 @@ static UIColor *BRSlotPickerDarken(UIColor *color, CGFloat amount) {
         } @catch (NSException *e) {
         }
     }
+}
+- (void)casinoAppDidEnterBackground:(NSNotification *)note {
+    self.casinoPausedByBackground = self.casinoNode.isPlaying;
+    [self.casinoNode pause];
+}
+- (void)casinoAppDidBecomeActive:(NSNotification *)note {
+    if (self.casinoPausedByBackground && self.casinoNode && !self.casinoNode.isPlaying && BRSlotSoundEnabled() && self.viewIfLoaded.window) {
+        @try { if (!self.casinoEngine.isRunning) [self.casinoEngine startAndReturnError:nil]; [self.casinoNode play]; } @catch (NSException *e) { }
+    }
+    self.casinoPausedByBackground = NO;
 }
 - (void)viewDidLoad { [super viewDidLoad]; [self setupCasinoAmbience]; self.navigationController.modalInPresentation=YES; /* Pin the slot flow: a swipe down must not dismiss the picker or a game mid-session; the Back button is the way out. */ self.loungeHelper=[[BRSlotChatBar alloc] initWithRoomID:@"brainrot-classic"]; self.loungeHelper.hostViewController=self; [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(profileDidUpdate) name:BRSlotProfileDidUpdateNotification object:nil]; /* One title per page: the SLOT GAMES header below is this screen's only title; no nav-bar duplicate. */ self.view.backgroundColor=[UIColor colorWithRed:.04 green:.02 blue:.09 alpha:1]; CAGradientLayer *bgGradient=[CAGradientLayer layer]; bgGradient.colors=@[(id)[UIColor colorWithRed:.07 green:.03 blue:.16 alpha:1].CGColor,(id)[UIColor colorWithRed:.03 green:.01 blue:.07 alpha:1].CGColor]; [self.view.layer insertSublayer:bgGradient atIndex:0]; self.backgroundGradient=bgGradient; CAGradientLayer *bgGlow=[CAGradientLayer layer]; bgGlow.type=kCAGradientLayerRadial; bgGlow.colors=@[(id)[UIColor colorWithRed:.45 green:.25 blue:.95 alpha:.30].CGColor,(id)[UIColor colorWithRed:.45 green:.25 blue:.95 alpha:0].CGColor]; bgGlow.startPoint=CGPointMake(.5,.5); bgGlow.endPoint=CGPointMake(1,1); [self.view.layer insertSublayer:bgGlow atIndex:1]; self.backgroundGlow=bgGlow; self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc] initWithCustomView:[self navigationButton]]; self.navigationItem.rightBarButtonItems=@[[[UIBarButtonItem alloc] initWithCustomView:(self.profileAvatarButton=[self profileButton])],[[UIBarButtonItem alloc] initWithCustomView:[self winsButton]],[[UIBarButtonItem alloc] initWithCustomView:(self.soundButton=[self soundToggleButton])]]; self.importableGames=BRGameLibrary.shared.allRecords;
     BRSlotPickerHeroView *hero=[[BRSlotPickerHeroView alloc] initWithTitle:NSLocalizedString(@"BRSlot.Picker.Header", nil) tagline:NSLocalizedStringWithDefaultValue(@"BRSlot.Picker.Tagline", nil, NSBundle.mainBundle, @"SPIN \u2022 EXPLORE \u2022 WIN", nil)]; hero.translatesAutoresizingMaskIntoConstraints=NO; [self.view addSubview:hero];
