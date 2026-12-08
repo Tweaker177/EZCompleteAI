@@ -10558,7 +10558,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                 : [dot.leadingAnchor constraintEqualToAnchor:dotsRow.leadingAnchor],
         ]];
         if (i == 2) {
-            [dot.trailingAnchor constraintEqualToAnchor:dotsRow.trailingAnchor];
+            [dot.trailingAnchor constraintEqualToAnchor:dotsRow.trailingAnchor].active = YES;
         }
         CAKeyframeAnimation *pulse = [CAKeyframeAnimation animationWithKeyPath:@"opacity"];
         pulse.values   = @[@0.25, @1.0, @0.25];
