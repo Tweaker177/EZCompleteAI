@@ -199,6 +199,24 @@
     [[EZDubbingService sharedService] startJob:jobID language:language wavURL:wav completion:^(NSDictionary *result, NSError *error) {
         self.busy = NO;
         NSDictionary *job = [result[@"job"] isKindOfClass:NSDictionary.class] ? result[@"job"] : nil;
+        // A 402 is returned by the reservation RPC before any debit or provider
+        // submission. Release the pending record so the user can add coins or
+        // choose another file; retain the prepared WAV for another attempt.
+        if (error && [error.domain isEqualToString:@"EZDubbingService"] && error.code == 402 &&
+            [user isEqualToString:[EZAuthManager shared].userId]) {
+            NSString *key = [@"EZDubbing.pending." stringByAppendingString:user];
+            NSDictionary *saved = [[NSUserDefaults standardUserDefaults] objectForKey:key];
+            if ([saved[@"id"] isEqualToString:jobID]) {
+                [[NSUserDefaults standardUserDefaults] removeObjectForKey:key];
+                if (self.wavURL) [[NSFileManager defaultManager] removeItemAtURL:self.wavURL error:nil];
+                self.wavURL = wav;
+                self.language = language;
+                self.fileLabel.text = @"Prepared audio retained. Add coins and try again.";
+            }
+            self.messageLabel.text = @"Not enough coins. No coins were charged.";
+            [self alert:@"Not enough coins" message:error.localizedDescription];
+            return;
+        }
         if (error || ![job[@"id"] isEqualToString:jobID]) {
             self.messageLabel.text = @"Submission unconfirmed. Retry the same job before starting another.";
             [self alert:@"Submission not confirmed" message:error.localizedDescription ?: @"Retry the same job to check its status safely."];
