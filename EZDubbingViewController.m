@@ -176,7 +176,7 @@
             [self alert:@"Could not save submission" message:error.localizedDescription]; return;
         }
         self.wavURL = nil;
-        NSDictionary *entry = @{@"id":jobID, @"language":self.language, @"file":saved.lastPathComponent, @"user": [EZAuthManager shared].userId};
+        NSDictionary *entry = @{@"id":jobID, @"language":self.language, @"file":saved.lastPathComponent, @"user": [EZAuthManager shared].userId, @"duration": @(self.duration)};
         [[NSUserDefaults standardUserDefaults] setObject:entry forKey:key];
         self.fileLabel.text = @"Submission saved for recovery.";
         [self submitPending:entry];
@@ -211,6 +211,8 @@
                 if (self.wavURL) [[NSFileManager defaultManager] removeItemAtURL:self.wavURL error:nil];
                 self.wavURL = wav;
                 self.language = language;
+                NSNumber *savedDuration = [pending[@"duration"] isKindOfClass:NSNumber.class] ? pending[@"duration"] : nil;
+                if (savedDuration) self.duration = savedDuration.doubleValue;
                 self.fileLabel.text = @"Prepared audio retained. Add coins and try again.";
             }
             self.messageLabel.text = @"Not enough coins. No coins were charged.";
