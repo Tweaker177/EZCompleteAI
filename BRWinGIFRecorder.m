@@ -47,6 +47,48 @@
 /// snapshots while they play — the winning board, the coin volcano, the
 /// banner — and stitch them into an animated GIF. When it is ready a
 /// Save Win button appears; the share sheet is how iOS saves it.
+/// The same brand treatment as the photo gallery's branded share — "EZ" in
+/// gold, the rest white, AvenirNext-DemiBoldItalic — drawn along the bottom
+/// edge of the frame, so the win GIF and video that leave the app (and the
+/// copies auto-saved to the gallery) carry where they came from. Applied
+/// once per captured frame, upstream of both the GIF and video builders.
+- (UIImage *)brandedWinFrame:(UIImage *)frame {
+    if (!frame) return nil;
+    CGSize size = frame.size;
+    if (size.width < 10 || size.height < 10) return frame;
+    UIGraphicsImageRendererFormat *format = [[UIGraphicsImageRendererFormat alloc] init];
+    format.scale = frame.scale;
+    format.opaque = YES;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size format:format];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull ctx) {
+        [frame drawInRect:CGRectMake(0, 0, size.width, size.height)];
+        // A short dark fade along the bottom edge keeps the wordmark
+        // readable over bright coin art without covering the win.
+        CGFloat bandHeight = MAX(30.0, size.height * 0.09);
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGGradientRef gradient = CGGradientCreateWithColors(space, (__bridge CFArrayRef)@[
+            (id)[UIColor colorWithWhite:0 alpha:0].CGColor,
+            (id)[UIColor colorWithWhite:0 alpha:0.55].CGColor], NULL);
+        CGContextDrawLinearGradient(ctx.CGContext, gradient,
+                                    CGPointMake(0, size.height - bandHeight),
+                                    CGPointMake(0, size.height), 0);
+        CGGradientRelease(gradient);
+        CGColorSpaceRelease(space);
+        NSDictionary *attributes = @{
+            NSFontAttributeName: [UIFont fontWithName:@"AvenirNext-DemiBoldItalic"
+                                                  size:MAX(13.0, size.width * 0.040)] ?: [UIFont boldSystemFontOfSize:16],
+            NSForegroundColorAttributeName: [UIColor whiteColor],
+            NSKernAttributeName: @(0.8)
+        };
+        NSMutableAttributedString *brand = [[NSMutableAttributedString alloc] initWithString:@"EZCompleteAI" attributes:attributes];
+        [brand addAttribute:NSForegroundColorAttributeName value:[EZTheme goldColor] range:NSMakeRange(0, 2)];
+        CGSize brandSize = brand.size;
+        CGFloat margin = MAX(10.0, size.width * 0.03);
+        [brand drawAtPoint:CGPointMake(size.width - brandSize.width - margin,
+                                       size.height - brandSize.height - margin * 0.55)];
+    }];
+}
+
 - (void)captureCelebration {
     [self.gifButton removeFromSuperview];
     self.gifButton = nil;
@@ -60,7 +102,8 @@
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(times[i].doubleValue * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             UIImage *frame = [self celebrationSnapshot];
-            if (frame) [frames addObject:frame];
+            UIImage *branded = [self brandedWinFrame:frame];
+            if (branded) [frames addObject:branded];
             if (last && frames.count >= 2) [self buildCelebrationGIFWithFrames:frames];
         });
     }
