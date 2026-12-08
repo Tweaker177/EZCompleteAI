@@ -169,6 +169,8 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
 @property (nonatomic, strong) UIButton *languageButton;
 @property (nonatomic, strong) UIButton *startButton;
 @property (nonatomic, strong) UITableView *table;
+@property (nonatomic, strong) UISegmentedControl *tabControl;
+@property (nonatomic, strong) UIStackView *createStack;
 @property (nonatomic, copy) NSArray<NSDictionary *> *jobs;
 @property (nonatomic, strong) NSURL *wavURL;
 @property (nonatomic, strong) NSURL *sourceCopyURL;
@@ -189,6 +191,23 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(close)];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemRefresh target:self action:@selector(refresh)];
 
+    // Create / History tabs in the nav bar, mirroring Text to Speech and
+    // Sounds: Create is the left segment and the default view.
+    self.tabControl = [[UISegmentedControl alloc] initWithItems:@[@"Create", @"History"]];
+    self.tabControl.selectedSegmentIndex = 0;
+    [self.tabControl addTarget:self action:@selector(dubTabChanged:) forControlEvents:UIControlEventValueChanged];
+    self.tabControl.backgroundColor = [EZTheme cardColor];
+    self.tabControl.selectedSegmentTintColor = [UIColor clearColor];
+    [self.tabControl setBackgroundImage:[EZTheme selectedSegmentGradientImage]
+                   forState:UIControlStateSelected
+                         barMetrics:UIBarMetricsDefault];
+    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme secondaryTextColor],
+                                              NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]} forState:UIControlStateNormal];
+    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme primaryTextColor],
+                                              NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]} forState:UIControlStateSelected];
+    self.tabControl.frame = CGRectMake(0, 0, 200, 32);
+    self.navigationItem.titleView = self.tabControl;
+
     self.fileLabel = [self label:@"Choose an audio or video file (up to 10 minutes)." size:14];
     self.languageLabel = [self label:@"Target language: Spanish" size:14];
     self.messageLabel = [self label:@"125 coins per minute per language, prorated and rounded up." size:13];
@@ -196,6 +215,7 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     self.languageButton = [self button:@"Change language" action:@selector(chooseLanguage)];
     self.startButton = [self button:@"Create dub" action:@selector(startDub)];
     UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.fileLabel, self.chooseButton, self.languageLabel, self.languageButton, self.messageLabel, self.startButton]];
+    self.createStack = controls;
     controls.axis = UILayoutConstraintAxisVertical;
     controls.spacing = 8;
     controls.translatesAutoresizingMaskIntoConstraints = NO;
@@ -205,12 +225,13 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     self.table.dataSource = self;
     self.table.delegate = self;
     self.table.translatesAutoresizingMaskIntoConstraints = NO;
+    self.table.hidden = YES;
     [self.view addSubview:self.table];
     [NSLayoutConstraint activateConstraints:@[
         [controls.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:12],
         [controls.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
         [controls.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
-        [self.table.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:12],
+        [self.table.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:12],
         [self.table.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [self.table.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
         [self.table.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
@@ -233,6 +254,18 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     button.tintColor = [EZTheme goldColor];
     [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
     return button;
+}
+
+- (void)dubTabChanged:(UISegmentedControl *)sender { [self showDubTab:sender.selectedSegmentIndex]; }
+
+// Tab 0 = Create (the compose panel), tab 1 = History (the jobs list).
+// Create is the default; History refreshes each time it is shown.
+- (void)showDubTab:(NSInteger)tab {
+    BOOL history = (tab == 1);
+    if (self.tabControl.selectedSegmentIndex != tab) self.tabControl.selectedSegmentIndex = tab;
+    self.createStack.hidden = history;
+    self.table.hidden = !history;
+    if (history) [self refresh];
 }
 
 - (void)setBusy:(BOOL)busy {
@@ -465,7 +498,6 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.jobs.count; }
-- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section { return @"Dubbing library — tap to refresh or play"; }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"dub"];
     if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"dub"];
