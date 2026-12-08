@@ -235,6 +235,7 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
 @property (nonatomic, copy) NSString *playerName;
 @property (nonatomic, copy) NSString *playerID;
 @property (nonatomic, copy) NSString *avatarURLString;
+@property (nonatomic, strong) UIImage *avatarImage;
 @property (nonatomic, copy) NSString *statusText;
 @property (nonatomic, copy) NSDictionary *stats;
 // Runs a br-slot-social request for the likes actions (like_status,
@@ -328,6 +329,10 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     avatar.translatesAutoresizingMaskIntoConstraints = NO;
     [avatar.heightAnchor constraintEqualToConstant:280].active = YES;
     [stack addArrangedSubview:avatar];
+    // Open with the real photo when the opener already has it preloaded
+    // (the leaderboard does); the full-size load below then only sharpens
+    // it — the placeholder glyph never shows for that player.
+    if (self.avatarImage) { avatar.image = self.avatarImage; avatar.tintColor = nil; }
     if (self.avatarURLString.length) {
         __weak UIImageView *weakAvatar = avatar;
         [BRSlotChatBar loadAvatarThumbnailForURL:self.avatarURLString points:280 completion:^(UIImage *image) { if (image) { weakAvatar.image = image; weakAvatar.tintColor = nil; } }];
@@ -1133,7 +1138,86 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
 - (void)saveProfileName:(NSString *)name status:(NSString *)status music:(BOOL)music { // A too-short name used to return silently, so the setup sheet was re-offered on every 6s poll until the user typed 2+ characters or tapped Not Now. Fall back to "Player" like the edit-profile path already does.
     if (name.length < 2) name = @"Player"; NSMutableDictionary *body = [@{ @"action": @"save_profile", @"display_name": name, @"music_enabled": @(music) } mutableCopy]; if (status) body[@"status"] = status; UIImage *avatar = BRChatScaledAvatar(self.pendingAvatar); NSData *image = avatar ? UIImageJPEGRepresentation(avatar, .78) : nil; if (image.length) body[@"avatar_b64"] = [image base64EncodedStringWithOptions:0]; [self request:body completion:^(NSDictionary *json, NSString *error) { if (!error) { self.pendingAvatar = nil; self.hasProfile = YES; NSDictionary *profile = [json[@"profile"] isKindOfClass:NSDictionary.class] ? json[@"profile"] : nil; if (profile) { self.profileName = BRChatString(profile[@"display_name"]); self.profileStatus = BRChatString(profile[@"status"]); NSString *savedAvatarURL = BRChatString(profile[@"avatar_url"]); if (![BRChatAvatarIdentity(savedAvatarURL) isEqualToString:BRChatAvatarIdentity(self.profileAvatarURL)]) self.profileAvatarURL = savedAvatarURL; [NSNotificationCenter.defaultCenter postNotificationName:BRSlotProfileDidUpdateNotification object:self]; } [self refresh]; } }]; }
 
-- (void)showLeaderboard { [self request:@{ @"action": @"leaderboard" } completion:^(NSDictionary *json, NSString *error) { NSDictionary *board = [json[@"leaderboard"] isKindOfClass:NSDictionary.class] ? json[@"leaderboard"] : nil; if (error || !board) return; [self presentLeaderboard:board]; }]; }
+- (void)showLeaderboard {
+    if (!self.hostViewController) return;
+    // The sheet opens on the tap, not after the server answers: present
+    // the waiting state first, fetch behind it, and reveal the board only
+    // once it and every avatar on it are fully loaded.
+    UIViewController *sheet = [self presentLeaderboardShell];
+    __weak UIViewController *weakSheet = sheet;
+    [self request:@{ @"action": @"leaderboard" } completion:^(NSDictionary *json, NSString *error) {
+        UIViewController *liveSheet = weakSheet;
+        if (!liveSheet || !liveSheet.presentingViewController) return;
+        NSDictionary *board = [json[@"leaderboard"] isKindOfClass:NSDictionary.class] ? json[@"leaderboard"] : nil;
+        if (error || !board) { [self showLeaderboardErrorInSheet:liveSheet]; return; }
+        NSMutableSet<NSString *> *urls = [NSMutableSet set];
+        for (NSString *sectionKey in @[@"daily_winnings", @"biggest_hits", @"all_time_winnings", @"top_chips", @"most_liked", @"top_givers", @"blackjack", @"blackjack_hands", @"blackjack_coins", @"roulette_spins", @"roulette_wins", @"roulette_biggest"]) {
+            NSArray *entries = [board[sectionKey] isKindOfClass:NSArray.class] ? board[sectionKey] : @[];
+            for (NSDictionary *entry in entries) {
+                NSString *avatarURL = BRChatString(BRChatDictionary(entry)[@"avatar_url"]);
+                if (avatarURL.length) [urls addObject:avatarURL];
+            }
+        }
+        if (!urls.count) { [self populateLeaderboardSheet:liveSheet board:board avatars:@{}]; return; }
+        NSMutableDictionary<NSString *, UIImage *> *avatars = [NSMutableDictionary dictionary];
+        __block NSUInteger remaining = urls.count;
+        for (NSString *avatarURL in urls) {
+            [BRSlotChatBar loadAvatarThumbnailForURL:avatarURL points:76 completion:^(UIImage *image) {
+                if (image) avatars[avatarURL] = image;
+                remaining -= 1;
+                if (remaining == 0 && weakSheet.presentingViewController) [self populateLeaderboardSheet:weakSheet board:board avatars:avatars];
+            }];
+        }
+    }];
+}
+
+- (UIViewController *)presentLeaderboardShell {
+    UIViewController *sheet = [UIViewController new];
+    sheet.view.backgroundColor = [UIColor colorWithRed:.055 green:.02 blue:.12 alpha:1];
+    sheet.modalPresentationStyle = UIModalPresentationPageSheet;
+    sheet.sheetPresentationController.detents = @[[UISheetPresentationControllerDetent largeDetent]];
+    sheet.sheetPresentationController.prefersGrabberVisible = YES;
+    UIView *waiting = [UIView new];
+    waiting.translatesAutoresizingMaskIntoConstraints = NO;
+    [sheet.view addSubview:waiting];
+    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    spinner.color = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
+    spinner.translatesAutoresizingMaskIntoConstraints = NO;
+    [spinner startAnimating];
+    [waiting addSubview:spinner];
+    UILabel *label = [UILabel new];
+    label.text = NSLocalizedStringWithDefaultValue(@"BRSlot.Lounge.FetchingLeaderboard", nil, NSBundle.mainBundle, @"Fetching latest leaderboard…", nil);
+    label.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    label.textColor = [UIColor colorWithWhite:.85 alpha:1];
+    label.textAlignment = NSTextAlignmentCenter;
+    label.numberOfLines = 0;
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    [waiting addSubview:label];
+    UILayoutGuide *safe = sheet.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [waiting.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
+        [waiting.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],
+        [waiting.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:32],
+        [waiting.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-32],
+        [spinner.centerXAnchor constraintEqualToAnchor:waiting.centerXAnchor],
+        [spinner.topAnchor constraintEqualToAnchor:waiting.topAnchor],
+        [label.topAnchor constraintEqualToAnchor:spinner.bottomAnchor constant:14],
+        [label.leadingAnchor constraintEqualToAnchor:waiting.leadingAnchor],
+        [label.trailingAnchor constraintEqualToAnchor:waiting.trailingAnchor],
+        [label.bottomAnchor constraintEqualToAnchor:waiting.bottomAnchor]]];
+    objc_setAssociatedObject(sheet, @"br_waitingView", waiting, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(sheet, @"br_waitingLabel", label, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(sheet, @"br_waitingSpinner", spinner, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self.hostViewController presentViewController:sheet animated:YES completion:nil];
+    return sheet;
+}
+
+- (void)showLeaderboardErrorInSheet:(UIViewController *)sheet {
+    UIActivityIndicatorView *spinner = objc_getAssociatedObject(sheet, @"br_waitingSpinner");
+    [spinner stopAnimating];
+    UILabel *label = objc_getAssociatedObject(sheet, @"br_waitingLabel");
+    label.text = NSLocalizedStringWithDefaultValue(@"BRSlot.Lounge.LeaderboardError", nil, NSBundle.mainBundle, @"Couldn't load the leaderboard. Check your connection and try again.", nil);
+}
 
 - (void)showWinnersBoard { [self showLeaderboard]; }
 + (void)loadAvatarThumbnailForURL:(NSString *)urlString points:(CGFloat)points completion:(void (^)(UIImage *))completion {
@@ -1179,6 +1263,11 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     profile.modalPresentationStyle = UIModalPresentationFullScreen;
     profile.playerName = BRChatString(row[@"name"]) ?: NSLocalizedString(@"BRSlot.Lounge.PlayerFallback", nil);
     profile.avatarURLString = BRChatString(row[@"avatar_url"]);
+    NSString *tappedAvatarURL = BRChatString(row[@"avatar_url"]);
+    if (tappedAvatarURL.length) {
+        UIImage *preloaded = [BRChatAvatarCache() objectForKey:[NSString stringWithFormat:@"%@|%.0f", tappedAvatarURL, 76.0]];
+        if (preloaded) profile.avatarImage = preloaded;
+    }
     profile.statusText = BRChatString(row[@"status"]);
     profile.stats = row;
     profile.playerID = BRChatString(row[@"user_id"]);
@@ -1191,13 +1280,9 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     UIViewController *presenter = self.hostViewController.presentedViewController ?: self.hostViewController;
     if (presenter) [presenter presentViewController:profile animated:YES completion:nil];
 }
-- (void)presentLeaderboard:(NSDictionary *)board {
-    if (!self.hostViewController) return;
-    UIViewController *sheet = [UIViewController new];
-    sheet.view.backgroundColor = [UIColor colorWithRed:.055 green:.02 blue:.12 alpha:1];
-    sheet.modalPresentationStyle = UIModalPresentationPageSheet;
-    sheet.sheetPresentationController.detents = @[[UISheetPresentationControllerDetent largeDetent]];
-    sheet.sheetPresentationController.prefersGrabberVisible = YES;
+- (void)populateLeaderboardSheet:(UIViewController *)sheet board:(NSDictionary *)board avatars:(NSDictionary<NSString *, UIImage *> *)avatars {
+    UIView *waiting = objc_getAssociatedObject(sheet, @"br_waitingView");
+    [waiting removeFromSuperview];
     UILabel *title = [UILabel new];
     title.text = NSLocalizedString(@"BRSlot.Lounge.WinningsTitle", nil);
     title.font = [UIFont systemFontOfSize:25 weight:UIFontWeightBlack];
@@ -1278,7 +1363,11 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
         line.userInteractionEnabled = YES;
         objc_setAssociatedObject(line, @"br_profileRow", entry, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [line addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(leaderboardRowTapped:)]];
-        if (avatarURL.length) { __weak UIImageView *weakAvatar = avatar; [BRSlotChatBar loadAvatarThumbnailForURL:avatarURL points:76 completion:^(UIImage *image) { if (image) weakAvatar.image = image; }]; }
+        // Avatars arrive preloaded with the board (see showLeaderboard):
+        // a row shows the player's real photo from the first frame, or the
+        // default glyph as its settled state — nothing swaps in later.
+        UIImage *preloaded = avatarURL.length ? avatars[avatarURL] : nil;
+        if (preloaded) { avatar.image = preloaded; avatar.tintColor = nil; }
     };
     void (^addSection)(NSString *, NSArray *, NSString *, NSString *, NSString *) = ^(NSString *headerKey, NSArray *entries, NSString *amountKey, NSString *emptyKey, NSString *rowKey) {
         if (stack.arrangedSubviews.count) {
@@ -1330,7 +1419,6 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
         [stack.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor constant:-14],
         [stack.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-14],
         [stack.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-28]]];
-    [self.hostViewController presentViewController:sheet animated:YES completion:nil];
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.messages.count + 1; }
