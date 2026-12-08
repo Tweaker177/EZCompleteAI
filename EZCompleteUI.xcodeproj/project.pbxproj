@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		DABB00000000000000000001 /* EZDubbingAudioPreparer.m in Sources */ = {isa = PBXBuildFile; fileRef = DABB00000000000000000011 /* EZDubbingAudioPreparer.m */; };
+		DABB00000000000000000002 /* EZDubbingService.m in Sources */ = {isa = PBXBuildFile; fileRef = DABB00000000000000000012 /* EZDubbingService.m */; };
+		DABB00000000000000000003 /* EZDubbingViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = DABB00000000000000000013 /* EZDubbingViewController.m */; };
 		8C09ACDD30AF8CDD00F964F8 /* EZArchiveService.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACAF30AF880300F964F8 /* EZArchiveService.m */; };
 		8C09ACDE30AF8CDD00F964F8 /* EZSoundLibraryManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACAB30AF880200F964F8 /* EZSoundLibraryManager.m */; };
 		8C09ACDF30AF8CDD00F964F8 /* BRStarlightOdysseyEngine.c in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACBB30AF880500F964F8 /* BRStarlightOdysseyEngine.c */; };
@@ -175,6 +178,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		DABB00000000000000000011 /* EZDubbingAudioPreparer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZDubbingAudioPreparer.m; sourceTree = "<group>"; };
+		DABB00000000000000000012 /* EZDubbingService.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZDubbingService.m; sourceTree = "<group>"; };
+		DABB00000000000000000013 /* EZDubbingViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZDubbingViewController.m; sourceTree = "<group>"; };
 		8C09ACA330AF880100F964F8 /* EZTheme.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZTheme.m; sourceTree = "<group>"; };
 		8C09ACA430AF880100F964F8 /* BRStarlightOdysseySlotViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRStarlightOdysseySlotViewController.m; sourceTree = "<group>"; };
 		8C09ACA530AF880100F964F8 /* BRSlotChatBar.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRSlotChatBar.m; sourceTree = "<group>"; };
@@ -438,6 +444,9 @@
 		A40000000000000000000002 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+				DABB00000000000000000011 /* EZDubbingAudioPreparer.m */,
+				DABB00000000000000000012 /* EZDubbingService.m */,
+				DABB00000000000000000013 /* EZDubbingViewController.m */,
 				A10000000000000000000001 /* main.m */,
 				A10000000000000000000002 /* AppDelegate.m */,
 				A10000000000000000000003 /* helpers.m */,
@@ -679,6 +688,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DABB00000000000000000001 /* EZDubbingAudioPreparer.m in Sources */,
+				DABB00000000000000000002 /* EZDubbingService.m in Sources */,
+				DABB00000000000000000003 /* EZDubbingViewController.m in Sources */,
 				8C09AD1930AF8FFB00F964F8 /* mz_os_posix.c in Sources */,
 				8C09ACE130AF8CDD00F964F8 /* BRPenguinParadeArt.m in Sources */,
 				8C09ACF130AF8CDD00F964F8 /* BRPhoenixPavilionAudio.m in Sources */,
