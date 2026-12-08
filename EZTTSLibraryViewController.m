@@ -39,7 +39,6 @@ static NSString * const kEZClipCellReuseID = @"EZTTSLibraryClipCell";
 // Palette names kept for the existing call sites; every value now
 // comes from EZTheme so this screen matches the rest of the app.
 static UIColor *EZTTSNeonBackground(void) { return [EZTheme chatBackgroundColor]; }
-static UIColor *EZTTSNeonPanel(void) { return [EZTheme cardColor]; }
 static UIColor *EZTTSNeonField(void) { return [EZTheme backgroundColor]; }
 static UIColor *EZTTSNeonViolet(void) { return [EZTheme goldColor]; }
 static UIColor *EZTTSNeonCyan(void) { return [EZTheme goldColor]; }
@@ -339,7 +338,12 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     __weak typeof(self) weakSelf = self;
     cell.onPlayTapped = ^{ [weakSelf togglePlaybackForEntry:entry]; };
     cell.onFavoriteTapped = ^{ [weakSelf toggleFavoriteForEntry:entry]; };
-    cell.onShareTapped = ^{ [weakSelf presentClipActionsForEntry:entry sourceView:cell]; };
+    __weak typeof(cell) weakCell = cell;
+    cell.onShareTapped = ^{
+        __strong typeof(weakCell) strongCell = weakCell;
+        if (!strongCell) return;
+        [weakSelf presentClipActionsForEntry:entry sourceView:strongCell];
+    };
     cell.onTitleTapped = ^{
         if (weakSelf.tableView.isEditing) return;
         if (!weakSelf.expandedClipUUIDs) weakSelf.expandedClipUUIDs = [NSMutableSet set];

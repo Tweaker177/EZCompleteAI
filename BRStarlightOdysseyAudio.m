@@ -170,6 +170,10 @@ static void AddWhoosh(BRTrack *t, double start, double dur, double amp) {
 }
 
 /// Bamboo-flute-like breathy tone with vibrato that blooms after the attack.
+#if 0
+// AddFlute is part of the shared slot-synth toolkit; Starlight's score
+// does not call it (the kFlute table is pad chords, rendered with AddPad).
+// Kept, commented out, for future sound passes.
 static void AddFlute(BRTrack *t, double start, double freq, double amp, double dur) {
     NSInteger s0 = (NSInteger)(start * kSR);
     NSInteger n = (NSInteger)(dur * kSR);
@@ -187,6 +191,7 @@ static void AddFlute(BRTrack *t, double start, double freq, double amp, double d
         t->data[s0 + i] += (float)((tone * 0.6 + breath * 0.5) * amp * env);
     }
 }
+#endif
 
 /// Two-tone electronic alarm, gated like a bank alarm.
 static void AddSiren(BRTrack *t, double start, double dur, double amp) {

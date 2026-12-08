@@ -665,7 +665,7 @@ static NSString *const kLastAuthDateKey = @"EZLastAuthenticatedDate";
 // ── Error mapping ─────────────────────────────────────────────────────────────
 // Converts raw Supabase error codes and descriptions into user-readable strings.
 
-- (NSString *)friendlyErrorFromData:(NSDictionary *)data networkError:(NSError *)networkError {
+- (NSString *)friendlyErrorFromData:(NSDictionary * _Nullable)data networkError:(NSError * _Nullable)networkError {
     if (networkError) return @"Network error. Check your connection and try again.";
     if (!data)        return @"Something went wrong. Please try again.";
 

@@ -874,7 +874,7 @@ static const NSInteger kMaxManifestAttempts = 8;
         if (error) {
             // A dead join (table full, hand live elsewhere...) can't be retried
             // meaningfully: tell the player and go back to the lobby.
-            if (status >= 400 && status < 500 || status == 409) {
+            if (status >= 400 && status < 500) {
                 [self showFatalError:error];
             } else {
                 self.statusLabel.text = error;
