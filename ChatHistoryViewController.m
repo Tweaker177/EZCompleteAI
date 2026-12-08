@@ -14,6 +14,7 @@
 #import "helpers.h"
 #import "EZTheme.h"
 #import "EZEntitlementManager.h"
+#import "EZDubbingViewController.h"
 
 static NSString * const kCellID        = @"EZThreadCell";
 static NSString * const kNewChatCellID = @"EZDrawerNewChatCell";
@@ -250,6 +251,9 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Music", nil, [NSBundle mainBundle], @"AI Music", nil),
            @"icon": @"music.note", @"action": @"music",
            @"color": [UIColor colorWithRed:0.13 green:0.10 blue:0.48 alpha:1] },
+        @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Dubbing", nil, [NSBundle mainBundle], @"Dubbing V1", nil),
+           @"icon": @"captions.bubble.fill", @"action": @"dubbing",
+           @"color": [UIColor colorWithRed:0.25 green:0.15 blue:0.40 alpha:1] },
         @{ @"title": NSLocalizedString(@"EZNav.Files", nil),
            @"icon": @"folder.fill", @"action": @"files",
            @"color": [UIColor colorWithRed:0.04 green:0.09 blue:0.22 alpha:1] },
@@ -297,6 +301,15 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
 
 - (void)drawerCardTapped:(UITapGestureRecognizer *)gesture {
     NSString *action = gesture.view.accessibilityIdentifier;
+    if ([action isEqualToString:@"dubbing"]) {
+        EZDubbingViewController *dubbing = [[EZDubbingViewController alloc] init];
+        UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:dubbing];
+        navigation.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+        navigation.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+        navigation.navigationBar.tintColor = [EZTheme goldColor];
+        [self presentViewController:navigation animated:YES completion:nil];
+        return;
+    }
     if (action.length > 0 && self.navigationActionHandler) {
         self.navigationActionHandler(action);
     }
