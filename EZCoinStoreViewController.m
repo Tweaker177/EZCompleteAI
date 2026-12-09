@@ -234,6 +234,9 @@ static NSString *const kStoreSupabaseURL   = @"https://spuoimtqofhbdzosrbng.supa
 
 static NSString *const kDailyCoinsEndpoint = @"/functions/v1/claim-daily-coins";
 
+// Extra header room for the Earn Free Coins button under the claim button.
+static const CGFloat kEarnCoinsRowHeight = 28.0;
+
 // One non-repeating local reminder is scheduled for the authoritative server
 // claim time. It is replaced after every successful claim, never used as a
 // generic engagement notification, and is only scheduled after the person
@@ -1207,7 +1210,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 // Daily coins UI and state
 
-@property (nonatomic, strong) UIButton  *dailyCoinsButton;       // Floating button top-left
+@property (nonatomic, strong) UIButton  *dailyCoinsButton;
+@property (nonatomic, strong) UIButton  *earnCoinsButton;       // Floating button top-left
 
 @property (nonatomic, strong) UIButton  *usageLogButton;
 
@@ -1238,6 +1242,213 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 @property (nonatomic, strong) NSTimer           *storeClockTimer;      // 1 Hz: ticks the sale countdown and notices a season or sale rollover
 @property (nonatomic, strong) NSDate            *lastSaleRefreshDate;  // Throttles refreshStoreSale when a sale's end time has passed
 
+@end
+
+// ── Earn Free Coins ─────────────────────────────────────────────────────
+// One card per live offer in app_promos. A card's button claims that
+// offer's once-only tap grant (server-verified) and opens its link; the
+// bigger verified tiers are described in each offer's own copy and are
+// claimed through Support, as the login promo card describes.
+@interface EZEarnOfferCell : UITableViewCell
+@property (nonatomic, strong) UILabel *titleLabel;
+@property (nonatomic, strong) UILabel *bodyLabel;
+@property (nonatomic, strong) UILabel *tiersLabel;
+@property (nonatomic, strong) UILabel *statusLabel;
+@property (nonatomic, strong) UIButton *actionButton;
+@property (nonatomic, copy) void (^onAction)(void);
+- (void)configureWithOffer:(NSDictionary *)offer claimed:(BOOL)claimed;
+@end
+
+@implementation EZEarnOfferCell
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
+    self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
+    if (self) {
+        self.selectionStyle = UITableViewCellSelectionStyleNone;
+        self.backgroundColor = [EZTheme cardColor];
+        _titleLabel = [[UILabel alloc] init];
+        _titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+        _titleLabel.textColor = [EZTheme primaryTextColor];
+        _titleLabel.numberOfLines = 0;
+        _bodyLabel = [[UILabel alloc] init];
+        _bodyLabel.font = [UIFont systemFontOfSize:14];
+        _bodyLabel.textColor = [EZTheme secondaryTextColor];
+        _bodyLabel.numberOfLines = 0;
+        _tiersLabel = [[UILabel alloc] init];
+        _tiersLabel.numberOfLines = 0;
+        _statusLabel = [[UILabel alloc] init];
+        _statusLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+        _statusLabel.textColor = [EZTheme goldColor];
+        _statusLabel.numberOfLines = 0;
+        _actionButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        [_actionButton setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
+        _actionButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
+        _actionButton.backgroundColor = [EZTheme goldColor];
+        _actionButton.layer.cornerRadius = 10;
+        [_actionButton addTarget:self action:@selector(actionTapped) forControlEvents:UIControlEventTouchUpInside];
+        UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[_titleLabel, _bodyLabel, _tiersLabel, _statusLabel, _actionButton]];
+        stack.axis = UILayoutConstraintAxisVertical;
+        stack.spacing = 8;
+        stack.translatesAutoresizingMaskIntoConstraints = NO;
+        [self.contentView addSubview:stack];
+        [NSLayoutConstraint activateConstraints:@[
+            [stack.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:14],
+            [stack.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-14],
+            [stack.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor constant:16],
+            [stack.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor constant:-16],
+            [_actionButton.heightAnchor constraintEqualToConstant:44],
+        ]];
+    }
+    return self;
+}
+
+- (void)actionTapped { if (self.onAction) self.onAction(); }
+
+- (void)configureWithOffer:(NSDictionary *)offer claimed:(BOOL)claimed {
+    self.titleLabel.text = [offer[@"title"] isKindOfClass:[NSString class]] ? offer[@"title"] : @"";
+    self.bodyLabel.text = [offer[@"body"] isKindOfClass:[NSString class]] ? offer[@"body"] : @"";
+    NSString *button = [offer[@"button_title"] isKindOfClass:[NSString class]] ? offer[@"button_title"] : @"Open";
+    [self.actionButton setTitle:(button.length ? button : @"Open") forState:UIControlStateNormal];
+    NSArray *tiers = [offer[@"tiers"] isKindOfClass:[NSArray class]] ? offer[@"tiers"] : nil;
+    if (tiers.count) {
+        NSMutableAttributedString *tierText = [[NSMutableAttributedString alloc] init];
+        CGFloat tierSizes[] = {28, 22, 18};
+        for (NSUInteger i = 0; i < tiers.count; i++) {
+            NSDictionary *tier = [tiers[i] isKindOfClass:[NSDictionary class]] ? tiers[i] : nil;
+            NSInteger amount = [tier[@"amount"] respondsToSelector:@selector(integerValue)] ? [tier[@"amount"] integerValue] : 0;
+            NSString *label = [tier[@"label"] isKindOfClass:[NSString class]] ? tier[@"label"] : @"";
+            if (amount <= 0) continue;
+            CGFloat size = tierSizes[MIN(i, 2)];
+            if (tierText.length) [tierText appendAttributedString:[[NSAttributedString alloc] initWithString:@"\n"]];
+            [tierText appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%ld", (long)amount] attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:size weight:UIFontWeightBold], NSForegroundColorAttributeName: [EZTheme goldColor]}]];
+            [tierText appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@" coins — %@", label] attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:MAX(14, size * 0.5) weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [EZTheme secondaryTextColor]}]];
+        }
+        self.tiersLabel.attributedText = tierText;
+        self.tiersLabel.hidden = tierText.length == 0;
+    } else {
+        self.tiersLabel.attributedText = nil;
+        self.tiersLabel.hidden = YES;
+    }
+    NSInteger tapCoins = [offer[@"tap_coins"] respondsToSelector:@selector(integerValue)] ? [offer[@"tap_coins"] integerValue] : 0;
+    if (tapCoins > 0 && claimed) {
+        self.statusLabel.text = [NSString stringWithFormat:@"✓ %ld tap coins claimed", (long)tapCoins];
+    } else if (tapCoins > 0) {
+        self.statusLabel.text = [NSString stringWithFormat:@"Tap the button: %ld coins land in your account instantly", (long)tapCoins];
+    } else {
+        self.statusLabel.text = nil;
+    }
+    self.statusLabel.hidden = self.statusLabel.text.length == 0;
+}
+@end
+
+@interface EZEarnCoinsViewController : UIViewController <UITableViewDataSource, UITableViewDelegate>
+@property (nonatomic, strong) UITableView *tableView;
+@property (nonatomic, strong) UILabel *emptyLabel;
+@property (nonatomic, strong) NSArray<NSDictionary *> *offers;
+@property (nonatomic, strong) NSSet<NSString *> *claimedIDs;
+@end
+
+@implementation EZEarnCoinsViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"Earn Free Coins";
+    self.view.backgroundColor = [EZTheme backgroundColor];
+    self.offers = @[];
+    self.claimedIDs = [NSSet set];
+    self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
+    self.tableView.dataSource = self;
+    self.tableView.delegate = self;
+    self.tableView.rowHeight = UITableViewAutomaticDimension;
+    self.tableView.estimatedRowHeight = 150;
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tableView.backgroundColor = [UIColor clearColor];
+    self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.tableView registerClass:[EZEarnOfferCell class] forCellReuseIdentifier:@"EZEarnOfferCell"];
+    [self.view addSubview:self.tableView];
+    self.emptyLabel = [[UILabel alloc] init];
+    self.emptyLabel.text = @"No offers right now — check back soon.";
+    self.emptyLabel.textColor = [EZTheme secondaryTextColor];
+    self.emptyLabel.font = [UIFont systemFontOfSize:15];
+    self.emptyLabel.textAlignment = NSTextAlignmentCenter;
+    self.emptyLabel.hidden = YES;
+    self.emptyLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.emptyLabel];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.tableView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [self.tableView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [self.tableView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.tableView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.emptyLabel.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
+        [self.emptyLabel.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:24],
+        [self.emptyLabel.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-24],
+    ]];
+    [self reloadOffers];
+}
+
+- (void)reloadOffers {
+    __weak typeof(self) weakSelf = self;
+    EZFetchActivePromos(^(NSArray<NSDictionary *> *promos) {
+        weakSelf.offers = promos ?: @[];
+        weakSelf.emptyLabel.hidden = weakSelf.offers.count > 0;
+        [weakSelf.tableView reloadData];
+        [weakSelf reloadClaimedState];
+    });
+}
+
+// Which offers this account already claimed its tap grant on, so the
+// list can say so. The table only lets a signed-in user read their
+// own claim rows.
+- (void)reloadClaimedState {
+    NSString *token = [EZAuthManager shared].accessToken;
+    NSString *userID = [EZAuthManager shared].userId;
+    if (token.length == 0 || userID.length == 0) return;
+    NSString *urlString = [NSString stringWithFormat:@"%@/rest/v1/promo_tap_claims?select=promo_id&user_id=eq.%@", EZSupabaseURL, userID];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlString]];
+    request.timeoutInterval = 10;
+    [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+    [request setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
+    __weak typeof(self) weakSelf = self;
+    [[[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        if (!data || error) return;
+        id parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        if (![parsed isKindOfClass:[NSArray class]]) return;
+        NSMutableSet<NSString *> *ids = [NSMutableSet set];
+        for (id row in (NSArray *)parsed) {
+            if ([row isKindOfClass:[NSDictionary class]] && [row[@"promo_id"] isKindOfClass:[NSString class]]) [ids addObject:row[@"promo_id"]];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            weakSelf.claimedIDs = ids;
+            [weakSelf.tableView reloadData];
+        });
+    }] resume];
+}
+
+- (void)offerTapped:(NSDictionary *)offer {
+    NSString *promoID = [offer[@"id"] isKindOfClass:[NSString class]] ? offer[@"id"] : nil;
+    NSString *urlString = [offer[@"url"] isKindOfClass:[NSString class]] ? offer[@"url"] : nil;
+    if (promoID.length) EZClaimPromoTap(promoID);
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [weakSelf reloadClaimedState];
+    });
+    NSURL *url = urlString.length ? [NSURL URLWithString:urlString] : nil;
+    if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return (NSInteger)self.offers.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    EZEarnOfferCell *cell = [tableView dequeueReusableCellWithIdentifier:@"EZEarnOfferCell" forIndexPath:indexPath];
+    NSDictionary *offer = self.offers[(NSUInteger)indexPath.row];
+    NSString *promoID = [offer[@"id"] isKindOfClass:[NSString class]] ? offer[@"id"] : @"";
+    [cell configureWithOffer:offer claimed:[self.claimedIDs containsObject:promoID]];
+    __weak typeof(self) weakSelf = self;
+    cell.onAction = ^{ [weakSelf offerTapped:offer]; };
+    return cell;
+}
 @end
 
 @implementation EZCoinStoreViewController
@@ -2249,7 +2460,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     CGFloat promoOffset = self.isPromoActive ? kPromoBannerHeight : 0;
 
     static CGFloat const kStoreControlsHeight = 48.0;
-    CGFloat headerHeight = 62 + promoOffset + kStoreControlsHeight;
+    CGFloat headerHeight = 62 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight;
 
     // Winter gets a decoration strip at the bottom of the header: a snowman
     // between two evergreens, in the empty band above the first section.
@@ -2274,7 +2485,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     }
 
-    self.balanceLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 8 + promoOffset + kStoreControlsHeight, self.view.bounds.size.width, 22)];
+    self.balanceLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 8 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight, self.view.bounds.size.width, 22)];
     
     self.balanceLabel.adjustsFontSizeToFitWidth = YES;
     
@@ -2294,7 +2505,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     // the user ran out mid-session (triggeringFeatureName is set by the caller)
 
-    self.warningLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 34 + promoOffset + kStoreControlsHeight, self.view.bounds.size.width, 28)];
+    self.warningLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 34 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight, self.view.bounds.size.width, 28)];
     
     self.warningLabel.adjustsFontSizeToFitWidth = YES;
     
@@ -2667,6 +2878,32 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         [self.dailyCoinsButton.widthAnchor constraintLessThanOrEqualToAnchor:self.headerView.widthAnchor multiplier:0.52],
     ]];
 
+    [self.earnCoinsButton removeFromSuperview];
+    self.earnCoinsButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.earnCoinsButton setTitle:@"Earn Free Coins" forState:UIControlStateNormal];
+    [self.earnCoinsButton setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
+    self.earnCoinsButton.titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
+    self.earnCoinsButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    [self.earnCoinsButton addTarget:self action:@selector(earnCoinsTapped) forControlEvents:UIControlEventTouchUpInside];
+    self.earnCoinsButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.headerView addSubview:self.earnCoinsButton];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.earnCoinsButton.leadingAnchor constraintEqualToAnchor:self.headerView.leadingAnchor constant:16],
+        [self.earnCoinsButton.topAnchor constraintEqualToAnchor:self.dailyCoinsButton.bottomAnchor constant:2],
+        [self.earnCoinsButton.trailingAnchor constraintLessThanOrEqualToAnchor:self.headerView.trailingAnchor constant:-16],
+    ]];
+
+}
+
+// Opens the Earn Free Coins list (every live app_promos offer).
+- (void)earnCoinsTapped {
+    EZEarnCoinsViewController *earn = [[EZEarnCoinsViewController alloc] init];
+    if (self.navigationController) {
+        [self.navigationController pushViewController:earn animated:YES];
+    } else {
+        UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:earn];
+        [self presentViewController:nav animated:YES completion:nil];
+    }
 }
 
 // Refreshes the button label and enabled state from the current cached values.
