@@ -650,10 +650,19 @@ static UIColor *EZSeasonColor(CGFloat red, CGFloat green, CGFloat blue) {
             [EZCoinStoreSeason cellWithImage:[EZCoinStoreSeason leafImage] color:EZSeasonColor(0.74, 0.20, 0.14) birthRate:0.5 scale:0.52 spin:3.0 velocity:46],
         ];
     } else {
-        emitter.emitterCells = @[
-            [EZCoinStoreSeason cellWithImage:[EZCoinStoreSeason snowflakeImage] color:EZSeasonColor(0.92, 0.97, 1.0) birthRate:3.2 scale:0.42 spin:1.2 velocity:44],
-            [EZCoinStoreSeason cellWithImage:[EZCoinStoreSeason snowDotImage]   color:[UIColor whiteColor]             birthRate:6.4 scale:0.40 spin:0.0 velocity:36],
-        ];
+        // Snow falls almost straight down: a narrow emission cone, no
+        // sideways push, and a gentle downward acceleration for gravity.
+        // The shared cell factory keeps its wide cone and drift because
+        // the Thanksgiving leaves are supposed to flutter.
+        CAEmitterCell *flake = [EZCoinStoreSeason cellWithImage:[EZCoinStoreSeason snowflakeImage] color:EZSeasonColor(0.92, 0.97, 1.0) birthRate:3.2 scale:0.42 spin:1.2 velocity:44];
+        flake.emissionRange = M_PI / 40.0;
+        flake.xAcceleration = 0;
+        flake.yAcceleration = 3.0;
+        CAEmitterCell *dot = [EZCoinStoreSeason cellWithImage:[EZCoinStoreSeason snowDotImage] color:[UIColor whiteColor] birthRate:6.4 scale:0.40 spin:0.0 velocity:36];
+        dot.emissionRange = M_PI / 40.0;
+        dot.xAcceleration = 0;
+        dot.yAcceleration = 3.0;
+        emitter.emitterCells = @[flake, dot];
     }
     return emitter;
 }
@@ -743,6 +752,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 @property (nonatomic, strong) UIButton    *actionButton;
 
 @property (nonatomic, strong) UIButton    *annualButton;
+
+@property (nonatomic, assign) BOOL          subscriptionCard;
 
 @property (nonatomic, copy)   void (^onAction)(void);
 
@@ -980,6 +991,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     [self setNeedsLayout];
 
+    self.subscriptionCard = (item.type == EZStoreItemTypeSubscription && !item.isCurrentPlan);
     BOOL twoButtons = !item.isCurrentPlan && item.type == EZStoreItemTypeSubscription && item.annualPlanOrPackageID.length > 0;
 
     self.annualButton.hidden = !twoButtons;
@@ -1133,6 +1145,16 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         CGFloat yearlyWidth = floor((buttonWidth - buttonGap) * 0.36);
         self.annualButton.frame = CGRectMake(cellPadding, actionTop, yearlyWidth, buttonHeight);
         self.actionButton.frame = CGRectMake(cellPadding + yearlyWidth + buttonGap, actionTop, buttonWidth - yearlyWidth - buttonGap, buttonHeight);
+
+    } else if (self.subscriptionCard) {
+
+        // A subscription with no yearly term (Basic Weekly): its Subscribe
+        // button takes the same frame the monthly button gets on the
+        // two-button cards, not the full card width.
+        CGFloat buttonGap   = 8;
+        CGFloat yearlyWidth = floor((buttonWidth - buttonGap) * 0.36);
+        self.actionButton.frame = CGRectMake(cellPadding + yearlyWidth + buttonGap, actionTop, buttonWidth - yearlyWidth - buttonGap, buttonHeight);
+        self.annualButton.frame = CGRectZero;
 
     } else {
 
