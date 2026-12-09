@@ -1193,6 +1193,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, copy) NSString *promoBody;
 @property (nonatomic, copy) NSString *buttonTitle;
 @property (nonatomic, strong) NSURL *actionURL;
+@property (nonatomic, strong) NSArray *promoTiers;
 @property (nonatomic, copy) NSString *promoID;
 @property (nonatomic, copy) void (^onLinkTapped)(void);
 @end
@@ -1244,7 +1245,13 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     secondary.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
     [secondary addTarget:self action:@selector(dismissCard) forControlEvents:UIControlEventTouchUpInside];
 
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[wordmark, titleLabel, bodyLabel, primary, secondary]];
+    NSMutableArray *cardViews = [NSMutableArray arrayWithObjects:wordmark, titleLabel, nil];
+    for (NSInteger i = 0; i < (NSInteger)self.promoTiers.count; i++) {
+        id tier = self.promoTiers[(NSUInteger)i];
+        if ([tier isKindOfClass:[NSDictionary class]]) [cardViews addObject:[self tierLabelForTier:tier index:i]];
+    }
+    [cardViews addObjectsFromArray:@[bodyLabel, primary, secondary]];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:cardViews];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.spacing = 12;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
@@ -1259,6 +1266,27 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-22],
         [primary.heightAnchor constraintEqualToConstant:50],
     ]];
+}
+
+// One reward tier as a line: the amount very large, its group after it.
+// Sizes step down per tier so the biggest reward reads first.
+- (UILabel *)tierLabelForTier:(NSDictionary *)tier index:(NSInteger)index {
+    NSArray<NSNumber *> *sizes = @[@46, @36, @28, @24];
+    CGFloat size = [sizes[(NSUInteger)MIN(index, (NSInteger)sizes.count - 1)] doubleValue];
+    NSInteger amount = [tier[@"amount"] respondsToSelector:@selector(integerValue)] ? [tier[@"amount"] integerValue] : 0;
+    NSString *label = [tier[@"label"] isKindOfClass:[NSString class]] ? tier[@"label"] : @"";
+    NSMutableAttributedString *text = [[NSMutableAttributedString alloc] initWithString:[NSString stringWithFormat:@"%ld", (long)amount] attributes:@{
+        NSForegroundColorAttributeName: [EZTheme goldColor],
+        NSFontAttributeName: [UIFont systemFontOfSize:size weight:UIFontWeightBold] }];
+    [text appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@" coins \u2014 %@", label] attributes:@{
+        NSForegroundColorAttributeName: [EZTheme secondaryTextColor],
+        NSFontAttributeName: [UIFont systemFontOfSize:MAX(15.0, size * 0.38) weight:UIFontWeightSemibold] }]];
+    UILabel *tierLabel = [[UILabel alloc] init];
+    tierLabel.attributedText = text;
+    tierLabel.numberOfLines = 1;
+    tierLabel.adjustsFontSizeToFitWidth = YES;
+    tierLabel.minimumScaleFactor = 0.7;
+    return tierLabel;
 }
 
 - (void)primaryTapped {
@@ -10091,15 +10119,16 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         NSString *urlString = [promo[@"url"] isKindOfClass:[NSString class]] ? promo[@"url"] : nil;
         NSURL *url = urlString.length ? [NSURL URLWithString:urlString] : nil;
         if (title.length == 0 || !url) return;
-        [self ez_presentPromoCardWithTitle:title body:body buttonTitle:(button.length ? button : @"Open") url:url promoID:promoID attempts:0];
+        NSArray *tiers = [promo[@"tiers"] isKindOfClass:[NSArray class]] ? promo[@"tiers"] : nil;
+        [self ez_presentPromoCardWithTitle:title body:body buttonTitle:(button.length ? button : @"Open") url:url promoID:promoID tiers:tiers attempts:0];
     });
 }
 
-- (void)ez_presentPromoCardWithTitle:(NSString *)title body:(NSString *)body buttonTitle:(NSString *)buttonTitle url:(NSURL *)url promoID:(NSString *)promoID attempts:(NSInteger)attempts {
+- (void)ez_presentPromoCardWithTitle:(NSString *)title body:(NSString *)body buttonTitle:(NSString *)buttonTitle url:(NSURL *)url promoID:(NSString *)promoID tiers:(NSArray *)tiers attempts:(NSInteger)attempts {
     if (self.presentedViewController) {
         if (attempts >= 10) return;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [self ez_presentPromoCardWithTitle:title body:body buttonTitle:buttonTitle url:url promoID:promoID attempts:attempts + 1];
+            [self ez_presentPromoCardWithTitle:title body:body buttonTitle:buttonTitle url:url promoID:promoID tiers:tiers attempts:attempts + 1];
         });
         return;
     }
@@ -10109,6 +10138,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     card.buttonTitle = buttonTitle;
     card.actionURL = url;
     card.promoID = promoID;
+    card.promoTiers = tiers;
     __weak typeof(self) weakSelf = self;
     card.onLinkTapped = ^{ [weakSelf ez_claimPromoTapForPromoID:promoID]; };
     card.modalPresentationStyle = UIModalPresentationOverFullScreen;
