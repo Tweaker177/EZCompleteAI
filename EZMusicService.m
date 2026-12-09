@@ -25,7 +25,7 @@ NSString * const EZMusicServiceServerCodeKey  = @"EZMusicServiceServerCode";
 // Request and retry tuning.
 static const NSTimeInterval kRequestTimeoutSeconds   = 45.0;
 static const NSInteger      kMaxNetworkRetries       = 2;
-static const NSUInteger     kMaximumReferenceBytes   = 12 * 1024 * 1024;
+static const NSUInteger     kMaximumReferenceBytes   = 25 * 1024 * 1024;
 static const NSUInteger     kMaximumVideoBytes       = 200 * 1024 * 1024;
 static const NSTimeInterval kRetryBaseDelaySeconds   = 1.5;
 
@@ -516,7 +516,7 @@ static void EZMusicPrepareVideosForUpload(NSArray<NSURL *> *sourceURLs,
         NSData *data = [NSData dataWithContentsOfURL:referenceURL options:NSDataReadingMappedIfSafe error:&readError];
         if (!data || data.length == 0 || data.length > kMaximumReferenceBytes) {
             NSString *message = data.length > kMaximumReferenceBytes
-                ? @"That reference is over the 12 MB upload limit. Choose a shorter clip or a compressed copy."
+                ? @"That reference is over the 25 MB upload limit. Choose a shorter clip or a compressed copy."
                 : @"Couldn’t read that audio reference.";
             dispatch_async(dispatch_get_main_queue(), ^{
                 completion(nil, nil, 0, EZMusicError(EZMusicServiceErrorInvalidInput, message,

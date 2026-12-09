@@ -1617,7 +1617,7 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 #pragma mark - View controller
 
 static const NSTimeInterval kEZMusicMaximumReferenceSeconds = 120.0;
-static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL * 1024ULL;
+static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL * 1024ULL;
 
 /// One row of the Community playlist: title, artist credit, play and
 /// like counts, and a like button. Built in code like the rest of this
@@ -2866,7 +2866,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 12ULL * 1024ULL 
         NSError *error = exporter.status == AVAssetExportSessionStatusCompleted ? nil : exporter.error;
         NSDictionary *attributes = error ? nil : [[NSFileManager defaultManager] attributesOfItemAtPath:output.path error:nil];
         if (!error && [attributes fileSize] > kEZMusicMaximumReferenceBytes) {
-            error = [NSError errorWithDomain:@"EZMusic" code:21 userInfo:@{NSLocalizedDescriptionKey: @"That reference could not be compressed below 12 MB."}];
+            error = [NSError errorWithDomain:@"EZMusic" code:21 userInfo:@{NSLocalizedDescriptionKey: @"That reference could not be compressed below 25 MB."}];
             [[NSFileManager defaultManager] removeItemAtURL:output error:nil];
         }
         dispatch_async(dispatch_get_main_queue(), ^{ completion(error ? nil : output, error); });
