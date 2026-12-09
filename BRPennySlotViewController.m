@@ -378,10 +378,15 @@ static UIImage *PennyEZCoinSymbolImage(void) {
         self.messageLabel.text = awarded ? [NSString stringWithFormat:@"⚡ %@%@", [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Win.FreeSpinsAward", nil), (long)awarded], payout ? [NSString stringWithFormat:@" %@", [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Win.Coins", nil), (long)payout]] : @""] : payout ? [NSString stringWithFormat:NSLocalizedString([result[@"win_lines"] integerValue] == 1 ? @"BRSlot.Win.LinesResultOne" : @"BRSlot.Win.LinesResult", nil), (long)payout, [result[@"win_lines"] integerValue]] : [result[@"was_free_spin"] boolValue] ? NSLocalizedString(@"BRSlot.Win.FreeSpinNoWin", nil) : [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Win.NoWin", nil), (long)[result[@"wager"] integerValue]];
         self.messageLabel.textColor=(payout || awarded) ? UIColor.systemYellowColor : [UIColor colorWithWhite:.8 alpha:1];
         if (payout || awarded) { [self playTheme:@"brainrot-theme2"]; [self showWin:payout awarded:awarded]; }
-        if (payout >= 20 * MAX(1, [result[@"bet_coins"] integerValue] ?: [result[@"wager"] integerValue])) [self.winGIF captureCelebration]; else { if (BRSlotSoundEnabled()) { [self.lossPlayer stop]; self.lossPlayer.currentTime=0; [self.lossPlayer play]; } [self playTheme:@"brainrot-theme1"]; }
+        // Win tiers measure payout against the spin's real bet. The
+        // server's "wager" is the amount charged \u2014 0 on free spins \u2014
+        // and its response carries no "bet_coins", so the real bet is
+        // the shape the spin played at: lines x bet_per_line.
+        NSInteger spinBet = MAX([result[@"wager"] integerValue], [result[@"lines"] integerValue] * [result[@"bet_per_line"] integerValue]);
+        if (payout >= 20 * MAX(1, spinBet)) [self.winGIF captureCelebration]; else { if (BRSlotSoundEnabled()) { [self.lossPlayer stop]; self.lossPlayer.currentTime=0; [self.lossPlayer play]; } [self playTheme:@"brainrot-theme1"]; }
         self.spinning=NO; self.spinButton.enabled=self.maxButton.enabled=self.customizeButton.enabled=YES; [self updateBonusLabel]; if (self.autoSpinActive) [self scheduleAutoSpinNext];
         if (balance==0 && self.freeSpinsRemaining==0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(.5*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ [self showCoinStore]; });
-        if (wasFreeSpin && self.freeSpinsRemaining==0 && self.freeSpinSessionTotal>0) { NSInteger total=self.freeSpinSessionTotal; self.freeSpinSessionTotal=0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(.75*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ [self showFreeSpinsComplete:total]; if (total >= 20 * MAX(1, [result[@"bet_coins"] integerValue] ?: [result[@"wager"] integerValue])) [self.winGIF captureCelebration]; }); }
+        if (wasFreeSpin && self.freeSpinsRemaining==0 && self.freeSpinSessionTotal>0) { NSInteger total=self.freeSpinSessionTotal; self.freeSpinSessionTotal=0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(.75*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ [self showFreeSpinsComplete:total]; if (total >= 20 * MAX(1, spinBet)) [self.winGIF captureCelebration]; }); }
     });
 }
 - (void)clearLineHighlights { self.lineCelebrationID++; for (NSArray *col in self.reels) for (UIImageView *tile in col) { [tile.layer removeAllAnimations]; tile.transform=CGAffineTransformIdentity; tile.backgroundColor=UIColor.whiteColor; tile.layer.borderWidth=0; tile.layer.borderColor=nil; } }
