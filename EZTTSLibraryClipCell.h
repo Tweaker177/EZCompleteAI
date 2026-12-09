@@ -2,8 +2,9 @@
 //  EZTTSLibraryClipCell.h
 //  EZTTSLibrary
 //
-//  A single row in the archived-clips list: title/prompt preview, voice + duration +
-//  date subtitle, a compact WaveformView, and a play/pause button. Purely presentational
+//  A single row in the archived-clips list, floating as a card: title/prompt
+//  preview, a compact WaveformView, a voice / duration / date meta row, and a
+//  play/pause button. Purely presentational
 //  — it owns no audio playback or file I/O itself, it just renders whatever it's given
 //  and reports taps back via `onPlayTapped`.
 //
@@ -17,8 +18,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic, copy, nullable) void (^onPlayTapped)(void);
 @property (nonatomic, copy, nullable) void (^onFavoriteTapped)(void);
-/// The row's one action button: a share glyph that opens the clip's
-/// action menu (Share / Edit / Regenerate / Rename) in the controller.
+/// The row's one action button: an ellipsis glyph that opens the
+/// clip's action menu (Share / Edit / Regenerate / Rename) in the
+/// controller.
 @property (nonatomic, copy, nullable) void (^onShareTapped)(void);
 /// Tapping the title toggles the row between the two-line wrap and the
 /// full prompt; the controller owns the state (see titleExpanded).

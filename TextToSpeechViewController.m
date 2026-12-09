@@ -324,12 +324,12 @@ static NSString *timestampString(void) {
     [self.tabControl addTarget:self action:@selector(ttsTabChanged:) forControlEvents:UIControlEventValueChanged];
     self.tabControl.backgroundColor = [EZTheme cardColor];
     self.tabControl.selectedSegmentTintColor = [UIColor clearColor];
-    [self.tabControl setBackgroundImage:[EZTheme selectedSegmentGradientImage]
+    [self.tabControl setBackgroundImage:[self goldSegmentImage]
                    forState:UIControlStateSelected
                          barMetrics:UIBarMetricsDefault];
     [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme secondaryTextColor],
                                               NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]} forState:UIControlStateNormal];
-    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme primaryTextColor],
+    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [UIColor blackColor],
                                               NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]} forState:UIControlStateSelected];
     // A fixed, sufficient slot: as a bare titleView the control gets only
     // the width the bar button items leave behind, which truncated both
@@ -1167,6 +1167,16 @@ static NSString *timestampString(void) {
 #pragma mark - Library archiving / History
 
 #pragma mark - History / Create tabs
+
+/// Solid gold fill for the selected Create / History segment.
+- (UIImage *)goldSegmentImage {
+    CGSize size = CGSizeMake(10, 28);
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull context) {
+        [[EZTheme goldColor] setFill];
+        UIRectFill(CGRectMake(0, 0, size.width, size.height));
+    }];
+}
 
 - (void)ttsTabChanged:(UISegmentedControl *)sender {
     [self showTTSTab:sender.selectedSegmentIndex];

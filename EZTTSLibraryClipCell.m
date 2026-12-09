@@ -8,8 +8,8 @@
 #import "WaveformView.h"
 #import "helpers.h"
 
-static NSString * const kEZClipCellPlayGlyph  = @"play.circle.fill";
-static NSString * const kEZClipCellPauseGlyph = @"pause.circle.fill";
+static NSString * const kEZClipCellPlayGlyph  = @"play.fill";
+static NSString * const kEZClipCellPauseGlyph = @"pause.fill";
 static NSString * const kEZClipCellStarGlyph       = @"star";
 static NSString * const kEZClipCellStarFilledGlyph = @"star.fill";
 
@@ -25,11 +25,17 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
 @interface EZTTSLibraryClipCell ()
 
+@property (nonatomic, strong) UIView *cardView;
 @property (nonatomic, strong) UIButton *playButton;
 @property (nonatomic, strong) UIButton *favoriteButton;
 @property (nonatomic, strong) UIButton *shareButton;
 @property (nonatomic, strong) UILabel *titleLabel;
-@property (nonatomic, strong) UILabel *subtitleLabel;
+@property (nonatomic, strong) UIImageView *voiceIcon;
+@property (nonatomic, strong) UILabel *voiceLabel;
+@property (nonatomic, strong) UIImageView *durationIcon;
+@property (nonatomic, strong) UILabel *durationLabel;
+@property (nonatomic, strong) UIImageView *dateIcon;
+@property (nonatomic, strong) UILabel *dateLabel;
 @property (nonatomic, strong) WaveformView *waveformView;
 
 @property (nonatomic, copy) NSString *currentAudioPath; // guards against stale async waveform loads
@@ -45,88 +51,138 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         // multi-select editing mode shows no check circles at all, which
         // made Select mode look broken — no visible way to pick clips.
         self.selectionStyle = UITableViewCellSelectionStyleDefault;
-        self.backgroundColor = EZTTSNeonPanel();
-        self.contentView.backgroundColor = EZTTSNeonPanel();
+        self.backgroundColor = [UIColor clearColor];
+        self.contentView.backgroundColor = [UIColor clearColor];
 
-        _playButton = [UIButton buttonWithType:UIButtonTypeSystem];
-        UIImageSymbolConfiguration *playConfig = [UIImageSymbolConfiguration configurationWithPointSize:30
-                                                                                                 weight:UIImageSymbolWeightRegular];
-        [_playButton setImage:[[UIImage systemImageNamed:kEZClipCellPlayGlyph] imageWithConfiguration:playConfig] forState:UIControlStateNormal];
+        // The row floats as a card on the screen background.
+        _cardView = [[UIView alloc] init];
+        _cardView.backgroundColor = EZTTSNeonPanel();
+        _cardView.layer.cornerRadius = 18;
+        _cardView.clipsToBounds = YES;
+        [self.contentView addSubview:_cardView];
+
+        _playButton = [UIButton buttonWithType:UIButtonTypeCustom];
+        _playButton.backgroundColor = [[UIColor whiteColor] colorWithAlphaComponent:0.08];
+        _playButton.layer.cornerRadius = 24;
         _playButton.tintColor = EZTTSNeonPink();
+        [_playButton setImage:[self playGlyphImagePlaying:NO] forState:UIControlStateNormal];
         [_playButton addTarget:self action:@selector(handlePlayTapped) forControlEvents:UIControlEventTouchUpInside];
-        [self.contentView addSubview:_playButton];
+        [_cardView addSubview:_playButton];
 
         _favoriteButton = [UIButton buttonWithType:UIButtonTypeSystem];
         [_favoriteButton setImage:[UIImage systemImageNamed:kEZClipCellStarGlyph] forState:UIControlStateNormal];
-        _favoriteButton.tintColor = [UIColor systemYellowColor];
+        _favoriteButton.tintColor = EZTTSNeonDimText();
         [_favoriteButton addTarget:self action:@selector(handleFavoriteTapped) forControlEvents:UIControlEventTouchUpInside];
-        [self.contentView addSubview:_favoriteButton];
+        [_cardView addSubview:_favoriteButton];
+
+        _shareButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        UIImageSymbolConfiguration *menuConfig = [UIImageSymbolConfiguration configurationWithPointSize:16
+                                                                                                 weight:UIImageSymbolWeightSemibold];
+        [_shareButton setImage:[[UIImage systemImageNamed:@"ellipsis"] imageWithConfiguration:menuConfig] forState:UIControlStateNormal];
+        _shareButton.tintColor = EZTTSNeonDimText();
+        _shareButton.accessibilityLabel = @"Share and more";
+        [_shareButton addTarget:self action:@selector(handleShareTapped) forControlEvents:UIControlEventTouchUpInside];
+        [_cardView addSubview:_shareButton];
 
         _titleLabel = [[UILabel alloc] init];
-        _titleLabel.font = [UIFont boldSystemFontOfSize:18];
+        _titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
         _titleLabel.textColor = EZTTSNeonText();
         _titleLabel.numberOfLines = 2;
         _titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
         _titleLabel.userInteractionEnabled = YES;
         [_titleLabel addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTitleTapped)]];
-        [self.contentView addSubview:_titleLabel];
-
-        _subtitleLabel = [[UILabel alloc] init];
-        _subtitleLabel.adjustsFontSizeToFitWidth = YES;
-        _subtitleLabel.minimumScaleFactor = 0.5;
-        _subtitleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
-        _subtitleLabel.textColor = EZTTSNeonDimText();
-        _subtitleLabel.numberOfLines = 1;
-        [self.contentView addSubview:_subtitleLabel];
+        [_cardView addSubview:_titleLabel];
 
         _waveformView = [[WaveformView alloc] init];
         _waveformView.symmetric = YES;
         _waveformView.lineWidth = 1.5;
-        _waveformView.waveColor = [EZTTSNeonViolet() colorWithAlphaComponent:0.55];
+        _waveformView.waveColor = [[UIColor whiteColor] colorWithAlphaComponent:0.35];
         _waveformView.progressColor = EZTTSNeonCyan();
-        [self.contentView addSubview:_waveformView];
+        [_cardView addSubview:_waveformView];
 
-        _shareButton = [UIButton buttonWithType:UIButtonTypeSystem];
-        UIImageSymbolConfiguration *shareConfig = [UIImageSymbolConfiguration configurationWithPointSize:18
-                                                                                                  weight:UIImageSymbolWeightMedium];
-        [_shareButton setImage:[[UIImage systemImageNamed:@"square.and.arrow.up"] imageWithConfiguration:shareConfig] forState:UIControlStateNormal];
-        _shareButton.tintColor = EZTTSNeonCyan();
-        _shareButton.accessibilityLabel = @"Share and more";
-        [_shareButton addTarget:self action:@selector(handleShareTapped) forControlEvents:UIControlEventTouchUpInside];
-        [self.contentView addSubview:_shareButton];
+        _voiceIcon = [self metaIconWithSystemName:@"person.fill"];
+        _durationIcon = [self metaIconWithSystemName:@"clock"];
+        _dateIcon = [self metaIconWithSystemName:@"calendar"];
+        [_cardView addSubview:_voiceIcon];
+        [_cardView addSubview:_durationIcon];
+        [_cardView addSubview:_dateIcon];
+
+        _voiceLabel = [self metaLabel];
+        _durationLabel = [self metaLabel];
+        _dateLabel = [self metaLabel];
+        [_cardView addSubview:_voiceLabel];
+        [_cardView addSubview:_durationLabel];
+        [_cardView addSubview:_dateLabel];
     }
     return self;
+}
+
+- (UIImage *)playGlyphImagePlaying:(BOOL)playing {
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:17
+                                                                                         weight:UIImageSymbolWeightSemibold];
+    return [[UIImage systemImageNamed:playing ? kEZClipCellPauseGlyph : kEZClipCellPlayGlyph]
+            imageWithConfiguration:config];
+}
+
+- (UIImageView *)metaIconWithSystemName:(NSString *)name {
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:11
+                                                                                         weight:UIImageSymbolWeightSemibold];
+    UIImageView *icon = [[UIImageView alloc] initWithImage:[[UIImage systemImageNamed:name] imageWithConfiguration:config]];
+    icon.tintColor = EZTTSNeonDimText();
+    icon.contentMode = UIViewContentModeScaleAspectFit;
+    return icon;
+}
+
+- (UILabel *)metaLabel {
+    UILabel *label = [[UILabel alloc] init];
+    label.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
+    label.textColor = EZTTSNeonDimText();
+    label.numberOfLines = 1;
+    return label;
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
 
-    CGFloat width = self.contentView.bounds.size.width;
-    CGFloat height = self.contentView.bounds.size.height;
-    CGFloat margin = 12;
-    CGFloat playSize = 40;
+    // Card floats with side margins and a gap between rows.
+    self.cardView.frame = CGRectInset(self.contentView.bounds, 16, 6);
+    CGFloat width = self.cardView.bounds.size.width;
+    CGFloat height = self.cardView.bounds.size.height;
+
+    self.playButton.frame = CGRectMake(14, (height - 48) / 2.0, 48, 48);
+
+    CGFloat menuSize = 30;
     CGFloat favSize = 28;
-    CGFloat shareSize = 32;
+    self.shareButton.frame = CGRectMake(width - 12 - menuSize, 10, menuSize, menuSize);
+    self.favoriteButton.frame = CGRectMake(CGRectGetMinX(self.shareButton.frame) - favSize - 2, 11, favSize, favSize);
 
-    self.playButton.frame = CGRectMake(margin, (height - playSize) / 2.0, playSize, playSize);
+    CGFloat textX = CGRectGetMaxX(self.playButton.frame) + 12;
+    CGFloat textWidth = CGRectGetMinX(self.favoriteButton.frame) - 6 - textX;
 
-    CGFloat textX = CGRectGetMaxX(self.playButton.frame) + 10;
-    CGFloat textWidth = width - textX - favSize - margin * 2;
-
-    self.favoriteButton.frame = CGRectMake(width - margin - favSize, margin - 4, favSize, favSize);
-
-    // Title first, then the voice/duration/date subtitle, then the waveform
-    // filling the rest of the row; the share button sits at the bottom-right.
-    // The title wraps to two lines (or every line when expanded); the rows
-    // below chain off its real height, and the controller grows the row to
-    // match, so the waveform keeps its height in every state.
+    // Title first, then the waveform, then the voice / duration / date
+    // meta row chaining off the title's real height; the controller
+    // grows the row to match, so the waveform keeps its height in
+    // every state.
     CGFloat titleHeight = [self.titleLabel sizeThatFits:CGSizeMake(textWidth, CGFLOAT_MAX)].height;
-    self.titleLabel.frame = CGRectMake(textX, 8, textWidth, titleHeight);
-    self.subtitleLabel.frame = CGRectMake(textX, CGRectGetMaxY(self.titleLabel.frame) + 2, textWidth, 14);
+    self.titleLabel.frame = CGRectMake(textX, 12, textWidth, titleHeight);
 
-    CGFloat waveY = CGRectGetMaxY(self.subtitleLabel.frame) + 6;
-    self.waveformView.frame = CGRectMake(textX, waveY, textWidth - shareSize - 6, height - waveY - 8);
-    self.shareButton.frame = CGRectMake(width - margin - shareSize, height - shareSize - 6, shareSize, shareSize);
+    CGFloat waveY = CGRectGetMaxY(self.titleLabel.frame) + 6;
+    self.waveformView.frame = CGRectMake(textX, waveY, width - textX - 14, 30);
+
+    CGFloat metaY = CGRectGetMaxY(self.waveformView.frame) + 7;
+    CGFloat x = textX;
+    NSArray<NSArray *> *pairs = @[ @[self.voiceIcon, self.voiceLabel],
+                                   @[self.durationIcon, self.durationLabel],
+                                   @[self.dateIcon, self.dateLabel] ];
+    for (NSArray *pair in pairs) {
+        UIImageView *icon = pair[0];
+        UILabel *label = pair[1];
+        icon.frame = CGRectMake(x, metaY + 1, 12, 12);
+        x += 12 + 4;
+        CGFloat labelWidth = [label sizeThatFits:CGSizeMake(CGFLOAT_MAX, 15)].width;
+        label.frame = CGRectMake(x, metaY, labelWidth, 15);
+        x += labelWidth + 14;
+    }
 }
 
 - (void)prepareForReuse {
@@ -151,12 +207,11 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     }
     self.titleLabel.text = title;
 
-    NSString *voiceLabel = entry.voiceName ?: (entry.voiceID ?: @"Unknown voice");
-    NSString *durationLabel = [self formattedDuration:entry.duration];
-    self.subtitleLabel.text = [NSString stringWithFormat:@"%@ · %@ · %@", voiceLabel, durationLabel, [self formattedRelativeDate:entry.created]];
-
-    UIImage *starImage = [UIImage systemImageNamed:entry.isFavorite ? kEZClipCellStarFilledGlyph : kEZClipCellStarGlyph];
-    [self.favoriteButton setImage:starImage forState:UIControlStateNormal];
+    self.voiceLabel.text = entry.voiceName ?: (entry.voiceID ?: @"Unknown voice");
+    self.durationLabel.text = [self formattedDuration:entry.duration];
+    self.dateLabel.text = [self formattedDate:entry.created];
+    [self setFavorite:entry.isFavorite];
+    [self setNeedsLayout];
 
     [self.waveformView clear];
     self.currentAudioPath = audioURL.path;
@@ -175,10 +230,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 }
 
 - (void)setPlaying:(BOOL)playing {
-    NSString *glyph = playing ? kEZClipCellPauseGlyph : kEZClipCellPlayGlyph;
-    UIImageSymbolConfiguration *playConfig = [UIImageSymbolConfiguration configurationWithPointSize:30
-                                                                                             weight:UIImageSymbolWeightRegular];
-    [self.playButton setImage:[[UIImage systemImageNamed:glyph] imageWithConfiguration:playConfig] forState:UIControlStateNormal];
+    [self.playButton setImage:[self playGlyphImagePlaying:playing] forState:UIControlStateNormal];
     if (!playing) {
         [self.waveformView setProgress:0 animated:NO];
     }
@@ -187,6 +239,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 - (void)setFavorite:(BOOL)favorite {
     UIImage *starImage = [UIImage systemImageNamed:favorite ? kEZClipCellStarFilledGlyph : kEZClipCellStarGlyph];
     [self.favoriteButton setImage:starImage forState:UIControlStateNormal];
+    self.favoriteButton.tintColor = favorite ? EZTTSNeonViolet() : EZTTSNeonDimText();
 }
 
 - (void)setPlaybackProgress:(CGFloat)progress animated:(BOOL)animated {
@@ -225,13 +278,13 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     return [NSString stringWithFormat:@"%ld:%02ld", (long)(total / 60), (long)(total % 60)];
 }
 
-- (NSString *)formattedRelativeDate:(NSDate *)date {
+- (NSString *)formattedDate:(NSDate *)date {
     static NSDateFormatter *formatter;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         formatter = [[NSDateFormatter alloc] init];
-        formatter.dateStyle = NSDateFormatterShortStyle;
-        formatter.timeStyle = NSDateFormatterShortStyle;
+        formatter.dateStyle = NSDateFormatterMediumStyle;
+        formatter.timeStyle = NSDateFormatterNoStyle;
     });
     return [formatter stringFromDate:date];
 }
