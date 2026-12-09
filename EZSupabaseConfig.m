@@ -2,6 +2,7 @@
 // EZCompleteUI
 
 #import "EZSupabaseConfig.h"
+#import "EZAuthManager.h"
 
 NSString *const EZSupabaseURL     = @"https://spuoimtqofhbdzosrbng.supabase.co";
 NSString *const EZSupabaseAnonKey = @"sb_publishable_AzEVhLuIj1nSMwZvIgKw7A__Y3Ghdtl";
@@ -117,4 +118,43 @@ void EZFetchActivePromo(void (^completion)(NSDictionary *promo)) {
         }
         if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(livePromo); });
     }] resume];
+}
+
+void EZFetchActivePromos(void (^completion)(NSArray<NSDictionary *> *promos)) {
+    NSString *urlString = [NSString stringWithFormat:
+        @"%@/rest/v1/app_promos?select=id,title,body,button_title,url,starts_at,ends_at,tap_coins&active=eq.true&order=starts_at.desc&limit=20",
+        EZSupabaseURL];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlString]];
+    request.timeoutInterval = 10;
+    [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+    [request setValue:[@"Bearer " stringByAppendingString:EZSupabaseAnonKey] forHTTPHeaderField:@"Authorization"];
+    [[[NSURLSession sharedSession] dataTaskWithRequest:request
+        completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        NSMutableArray<NSDictionary *> *live = [NSMutableArray array];
+        if (data && !error) {
+            id parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+            if ([parsed isKindOfClass:[NSArray class]]) {
+                NSDate *now = [NSDate date];
+                for (id row in (NSArray *)parsed) {
+                    NSDictionary *cleanRow = EZStoreSaleSanitized(row);
+                    if ([cleanRow isKindOfClass:[NSDictionary class]] && EZStoreSaleIsLive(cleanRow, now)) [live addObject:cleanRow];
+                }
+            }
+        }
+        if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(live); });
+    }] resume];
+}
+
+void EZClaimPromoTap(NSString *promoID) {
+    NSString *token = [EZAuthManager shared].accessToken;
+    if (promoID.length == 0 || token.length == 0) return;
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/rest/v1/rpc/ez_promo_tap_claim", EZSupabaseURL]];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+    request.HTTPMethod = @"POST";
+    request.timeoutInterval = 10;
+    [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+    [request setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
+    [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    request.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"p_promo_id": promoID} options:0 error:nil];
+    [[[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {}] resume];
 }
