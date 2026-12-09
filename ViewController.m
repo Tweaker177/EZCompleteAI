@@ -10122,17 +10122,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 // grants nothing. Fire-and-forget and fail-soft: the link opens
 // either way, and the balance simply does not move if the call fails.
 - (void)ez_claimPromoTapForPromoID:(NSString *)promoID {
-    NSString *token = [EZAuthManager shared].accessToken;
-    if (promoID.length == 0 || token.length == 0) return;
-    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/rest/v1/rpc/ez_promo_tap_claim", EZSupabaseURL]];
-    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
-    request.HTTPMethod = @"POST";
-    request.timeoutInterval = 10;
-    [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
-    [request setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
-    [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    request.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"p_promo_id": promoID} options:0 error:nil];
-    [[[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {}] resume];
+    EZClaimPromoTap(promoID);
 }
 
 - (void)ez_presentStoreSaleAnnouncementIfNeeded {

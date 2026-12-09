@@ -48,4 +48,13 @@ void EZFetchActiveStoreSale(void (^completion)(NSDictionary * _Nullable sale));
 /// promo or nil; any problem reads as no promo.
 void EZFetchActivePromo(void (^completion)(NSDictionary * _Nullable promo));
 
+/// Every currently live promo announcement, newest first (empty when
+/// none). Backs the Earn Free Coins list; same fail-soft contract.
+void EZFetchActivePromos(void (^completion)(NSArray<NSDictionary *> *promos));
+
+/// Claims a promo's once-only tap grant (the ez_promo_tap_claim RPC,
+/// signed-in user). Fire-and-forget: the server records the (user,
+/// promo) pair before crediting, so repeat taps grant nothing.
+void EZClaimPromoTap(NSString *promoID);
+
 NS_ASSUME_NONNULL_END
