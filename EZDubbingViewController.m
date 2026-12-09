@@ -169,7 +169,7 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
 @property (nonatomic, strong) UIButton *startButton;
 @property (nonatomic, strong) UITableView *table;
 @property (nonatomic, strong) UISegmentedControl *tabControl;
-@property (nonatomic, strong) UIStackView *createStack;
+@property (nonatomic, strong) UIView *createStack;
 @property (nonatomic, copy) NSArray<NSDictionary *> *jobs;
 @property (nonatomic, strong) NSURL *wavURL;
 @property (nonatomic, strong) NSURL *sourceCopyURL;
@@ -218,17 +218,27 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     self.chooseButton = [self pillButton:@"Choose File" action:@selector(chooseFile) filled:YES];
     self.languageButton = [self pillButton:@"Spanish" action:@selector(chooseLanguage) filled:NO];
     self.startButton = [self pillButton:@"Create Dub" action:@selector(startDub) filled:YES];
-    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[
-        [self stepLabel:@"Step 1"], self.chooseButton, self.fileLabel,
-        [self stepLabel:@"Step 2 \u00b7 Select Language"], self.languageButton,
-        [self stepLabel:@"Step 3"], self.startButton, self.messageLabel]];
-    self.createStack = controls;
-    controls.axis = UILayoutConstraintAxisVertical;
-    controls.spacing = 10;
-    [controls setCustomSpacing:28 afterView:self.fileLabel];
-    [controls setCustomSpacing:28 afterView:self.languageButton];
-    controls.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:controls];
+    // The three steps spread over the whole screen: step 1 pinned to
+    // the top, step 2 centered, step 3 pinned to the bottom.
+    UIView *container = [[UIView alloc] init];
+    container.translatesAutoresizingMaskIntoConstraints = NO;
+    self.createStack = container;
+    [self.view addSubview:container];
+    UIStackView *step1 = [self stepStack:@[[self stepLabel:@"Step 1"], self.chooseButton, self.fileLabel]];
+    UIStackView *step2 = [self stepStack:@[[self stepLabel:@"Step 2 \u00b7 Select Language"], self.languageButton]];
+    UIStackView *step3 = [self stepStack:@[[self stepLabel:@"Step 3"], self.startButton, self.messageLabel]];
+    for (UIStackView *step in @[step1, step2, step3]) [container addSubview:step];
+    [NSLayoutConstraint activateConstraints:@[
+        [step1.topAnchor constraintEqualToAnchor:container.topAnchor],
+        [step1.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+        [step1.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [step2.centerYAnchor constraintEqualToAnchor:container.centerYAnchor],
+        [step2.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+        [step2.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [step3.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
+        [step3.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+        [step3.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+    ]];
     self.table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     self.table.backgroundColor = UIColor.clearColor;
     self.table.dataSource = self;
@@ -237,9 +247,10 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     self.table.hidden = YES;
     [self.view addSubview:self.table];
     [NSLayoutConstraint activateConstraints:@[
-        [controls.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:12],
-        [controls.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
-        [controls.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
+        [container.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:12],
+        [container.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
+        [container.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
+        [container.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor constant:-12],
         [self.table.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:12],
         [self.table.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [self.table.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
@@ -255,6 +266,14 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     label.textColor = [EZTheme primaryTextColor];
     label.font = [UIFont preferredFontForTextStyle:size < 14 ? UIFontTextStyleFootnote : UIFontTextStyleSubheadline];
     return label;
+}
+
+- (UIStackView *)stepStack:(NSArray<UIView *> *)views {
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:views];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 10;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    return stack;
 }
 
 - (UILabel *)stepLabel:(NSString *)text {
