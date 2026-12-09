@@ -935,9 +935,9 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 #pragma mark - Sharing
 
 /// Featured TTS share: the clip lives only on this device, so the
-/// audio bytes upload with the submission (the server caps them at
-/// 12 MB). Share = submit, not publish — the clip joins the public
-/// Featured TTS playlist only after the admin approves it.
+/// audio bytes upload with the submission. Share = submit, not
+/// publish — the clip joins the public Featured TTS playlist only
+/// after the admin approves it.
 - (void)presentFeaturedShareForEntry:(EZTTSManifestEntry *)entry {
     NSString *defaultTitle = entry.metadata[@"title"];
     if (![defaultTitle isKindOfClass:[NSString class]] || defaultTitle.length == 0) {
@@ -980,12 +980,6 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
             [weakSelf presentErrorAlert:readError ?: [NSError errorWithDomain:@"EZTTSLibrary" code:-2
                 userInfo:@{NSLocalizedDescriptionKey: @"This clip's audio file is missing."}]
                                   title:@"Couldn't share clip"];
-            return;
-        }
-        if (audioData.length > 12 * 1024 * 1024) {
-            [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-10
-                userInfo:@{NSLocalizedDescriptionKey: @"That clip is over the 12 MB sharing limit. Shorter clips can be shared."}]
-                                  title:@"Clip too large"];
             return;
         }
         NSString *ext = audioURL.pathExtension.lowercaseString ?: @"mp3";

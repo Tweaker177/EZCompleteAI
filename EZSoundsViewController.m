@@ -1364,9 +1364,9 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
 }
 
 /// Featured Sounds share: the sound lives only on this device, so its
-/// audio bytes upload with the submission (12 MB server cap). Share =
-/// submit, not publish — the sound joins the public library only
-/// after the admin approves it.
+/// audio bytes upload with the submission. Share = submit, not
+/// publish — the sound joins the public library only after the
+/// admin approves it.
 - (void)presentFeaturedShareForEntry:(EZSoundManifestEntry *)entry {
     EZNeonSheet *sheet = [EZNeonSheet sheetInHostView:[self sheetHostView] centered:YES];
     [sheet setTitle:NSLocalizedStringWithDefaultValue(@"EZSounds.ShareToFeatured", nil, [NSBundle mainBundle], @"Share to Featured", nil)
@@ -1392,10 +1392,6 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
         NSData *audioData = audioURL ? [NSData dataWithContentsOfURL:audioURL] : nil;
         if (!audioData.length) {
             [weakSelf presentFeaturedShareResult:@"That sound's audio file is missing." title:@"Couldn't share sound"];
-            return;
-        }
-        if (audioData.length > 12 * 1024 * 1024) {
-            [weakSelf presentFeaturedShareResult:@"That sound is over the 12 MB sharing limit. Shorter sounds can be shared." title:@"Sound too large"];
             return;
         }
         NSString *ext = audioURL.pathExtension.lowercaseString ?: @"mp3";
