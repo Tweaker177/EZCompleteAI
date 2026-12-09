@@ -900,35 +900,138 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     if (self.threads.count == 0) return;
 
     EZChatThread *stub = self.threads[(NSUInteger)indexPath.row];
+    [self showRestoreConfirmationForThread:stub];
+}
 
-    UIAlertController *confirm = [UIAlertController
-        alertControllerWithTitle:@"Restore Conversation?"
-                         message:@"Your current chat has been saved and can be restored later."
-                  preferredStyle:UIAlertControllerStyleAlert];
+// Custom card in place of the stock "Restore Conversation?" alert: dark
+// panel over a dimmed screen, gold Restore, quiet Cancel. Same behavior —
+// Restore loads the thread and hands it to the delegate, Cancel (or a tap
+// outside the card) does nothing.
+- (void)showRestoreConfirmationForThread:(EZChatThread *)stub {
+    [self.view endEditing:YES];
+    UIView *host = self.view.window ?: self.view;
 
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Restore"
-                                               style:UIAlertActionStyleDefault
-                                             handler:^(UIAlertAction *a) {
-        // Load full thread with messages
-        EZChatThread *full = EZThreadLoad(stub.threadID);
-        if (!full) {
-            UIAlertController *err = [UIAlertController
-                alertControllerWithTitle:@"Error"
-                                 message:@"Could not load this conversation."
-                          preferredStyle:UIAlertControllerStyleAlert];
-            [err addAction:[UIAlertAction actionWithTitle:@"OK"
-                                                   style:UIAlertActionStyleDefault handler:nil]];
-            [self presentViewController:err animated:YES completion:nil];
-            return;
-        }
-        EZLogf(EZLogLevelInfo, @"HISTORY", @"Restoring thread: %@", full.threadID);
-        if (self.closeHandler) self.closeHandler();
-        [self.delegate chatHistoryDidSelectThread:full];
-    }]];
+    UIView *overlay = [[UIView alloc] initWithFrame:host.bounds];
+    overlay.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.55];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.alpha = 0;
+    [host addSubview:overlay];
 
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel"
-                                               style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:confirm animated:YES completion:nil];
+    UIView *card = [[UIView alloc] init];
+    card.backgroundColor = [EZTheme cardColor];
+    card.layer.cornerRadius = 24;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [overlay addSubview:card];
+
+    UILabel *title = [[UILabel alloc] init];
+    title.text = @"Restore Conversation?";
+    title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
+    title.textColor = [EZTheme primaryTextColor];
+    title.textAlignment = NSTextAlignmentCenter;
+    title.numberOfLines = 0;
+    title.translatesAutoresizingMaskIntoConstraints = NO;
+
+    UILabel *message = [[UILabel alloc] init];
+    message.text = @"Your current chat has been saved and can be restored later.";
+    message.font = [UIFont systemFontOfSize:15 weight:UIFontWeightRegular];
+    message.textColor = [EZTheme secondaryTextColor];
+    message.textAlignment = NSTextAlignmentCenter;
+    message.numberOfLines = 0;
+    message.translatesAutoresizingMaskIntoConstraints = NO;
+
+    UIButton *restoreButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [restoreButton setTitle:@"Restore" forState:UIControlStateNormal];
+    [restoreButton setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    restoreButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
+    restoreButton.backgroundColor = [EZTheme goldColor];
+    restoreButton.layer.cornerRadius = 25;
+    restoreButton.translatesAutoresizingMaskIntoConstraints = NO;
+
+    UIButton *cancelButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [cancelButton setTitle:@"Cancel" forState:UIControlStateNormal];
+    [cancelButton setTitleColor:[EZTheme secondaryTextColor] forState:UIControlStateNormal];
+    cancelButton.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    cancelButton.translatesAutoresizingMaskIntoConstraints = NO;
+
+    [card addSubview:title];
+    [card addSubview:message];
+    [card addSubview:restoreButton];
+    [card addSubview:cancelButton];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [card.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+        [card.widthAnchor constraintLessThanOrEqualToConstant:340],
+        [card.leadingAnchor constraintGreaterThanOrEqualToAnchor:overlay.leadingAnchor constant:24],
+        [card.trailingAnchor constraintLessThanOrEqualToAnchor:overlay.trailingAnchor constant:-24],
+
+        [title.topAnchor constraintEqualToAnchor:card.topAnchor constant:24],
+        [title.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [title.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+
+        [message.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8],
+        [message.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [message.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+
+        [restoreButton.topAnchor constraintEqualToAnchor:message.bottomAnchor constant:20],
+        [restoreButton.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [restoreButton.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [restoreButton.heightAnchor constraintEqualToConstant:50],
+
+        [cancelButton.topAnchor constraintEqualToAnchor:restoreButton.bottomAnchor constant:8],
+        [cancelButton.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [cancelButton.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [cancelButton.heightAnchor constraintEqualToConstant:44],
+        [cancelButton.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12],
+    ]];
+
+    __weak typeof(self) weakSelf = self;
+    void (^dismissCard)(void (^)(void)) = ^(void (^completion)(void)) {
+        [UIView animateWithDuration:0.2 animations:^{
+            overlay.alpha = 0;
+            card.transform = CGAffineTransformMakeScale(0.95, 0.95);
+        } completion:^(BOOL finished) {
+            [overlay removeFromSuperview];
+            if (completion) completion();
+        }];
+    };
+
+    [restoreButton addAction:[UIAction actionWithHandler:^(UIAction *action) {
+        dismissCard(^{
+            // Load full thread with messages
+            EZChatThread *full = EZThreadLoad(stub.threadID);
+            if (!full) {
+                UIAlertController *err = [UIAlertController
+                    alertControllerWithTitle:@"Error"
+                                     message:@"Could not load this conversation."
+                              preferredStyle:UIAlertControllerStyleAlert];
+                [err addAction:[UIAlertAction actionWithTitle:@"OK"
+                                                       style:UIAlertActionStyleDefault handler:nil]];
+                [weakSelf presentViewController:err animated:YES completion:nil];
+                return;
+            }
+            EZLogf(EZLogLevelInfo, @"HISTORY", @"Restoring thread: %@", full.threadID);
+            if (weakSelf.closeHandler) weakSelf.closeHandler();
+            [weakSelf.delegate chatHistoryDidSelectThread:full];
+        });
+    }] forControlEvents:UIControlEventPrimaryActionTriggered];
+
+    [cancelButton addAction:[UIAction actionWithHandler:^(UIAction *action) {
+        dismissCard(nil);
+    }] forControlEvents:UIControlEventPrimaryActionTriggered];
+
+    UITapGestureRecognizer *tapOut = [[UITapGestureRecognizer alloc] initWithActionBlock:^(UITapGestureRecognizer *gesture) {
+        CGPoint point = [gesture locationInView:overlay];
+        if (!CGRectContainsPoint(card.frame, point)) dismissCard(nil);
+    }];
+    tapOut.cancelsTouchesInView = NO;
+    [overlay addGestureRecognizer:tapOut];
+
+    card.transform = CGAffineTransformMakeScale(0.92, 0.92);
+    [UIView animateWithDuration:0.32 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0 options:0 animations:^{
+        overlay.alpha = 1;
+        card.transform = CGAffineTransformIdentity;
+    } completion:nil];
 }
 
 // Swipe-to-delete individual thread
