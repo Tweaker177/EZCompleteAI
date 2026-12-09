@@ -1184,6 +1184,93 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @interface ViewController (EZChatTTSPlayback) <AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate>
 @end
 
+// Promo announcement card: a stylized, server-driven announcement
+// (app_promos) with a wordmark header, title, body, one link button and
+// a dismiss. Deliberately not a UIAlertController: short-window offers
+// get the app's own look. Presented by ez_presentPromoAnnouncementIfNeeded.
+@interface EZPromoCardViewController : UIViewController
+@property (nonatomic, copy) NSString *promoTitle;
+@property (nonatomic, copy) NSString *promoBody;
+@property (nonatomic, copy) NSString *buttonTitle;
+@property (nonatomic, strong) NSURL *actionURL;
+@end
+
+@implementation EZPromoCardViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.55];
+
+    UIView *card = [[UIView alloc] init];
+    card.backgroundColor = [EZTheme cardColor];
+    card.layer.cornerRadius = 20;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:card];
+
+    UILabel *wordmark = [[UILabel alloc] init];
+    NSMutableAttributedString *mark = [[NSMutableAttributedString alloc] initWithString:@"EZ" attributes:@{
+        NSForegroundColorAttributeName: [EZTheme goldColor],
+        NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightBold] }];
+    [mark appendAttributedString:[[NSAttributedString alloc] initWithString:@"CompleteAI" attributes:@{
+        NSForegroundColorAttributeName: [EZTheme primaryTextColor],
+        NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightBold] }]];
+    wordmark.attributedText = mark;
+
+    UILabel *titleLabel = [[UILabel alloc] init];
+    titleLabel.text = self.promoTitle;
+    titleLabel.textColor = [EZTheme primaryTextColor];
+    titleLabel.font = [UIFont systemFontOfSize:21 weight:UIFontWeightBold];
+    titleLabel.numberOfLines = 0;
+
+    UILabel *bodyLabel = [[UILabel alloc] init];
+    bodyLabel.text = self.promoBody;
+    bodyLabel.textColor = [EZTheme secondaryTextColor];
+    bodyLabel.font = [UIFont systemFontOfSize:15];
+    bodyLabel.numberOfLines = 0;
+
+    UIButton *primary = [UIButton buttonWithType:UIButtonTypeSystem];
+    [primary setTitle:self.buttonTitle forState:UIControlStateNormal];
+    [primary setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
+    primary.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+    primary.backgroundColor = [EZTheme goldColor];
+    primary.layer.cornerRadius = 12;
+    [primary addTarget:self action:@selector(primaryTapped) forControlEvents:UIControlEventTouchUpInside];
+
+    UIButton *secondary = [UIButton buttonWithType:UIButtonTypeSystem];
+    [secondary setTitle:@"Not Now" forState:UIControlStateNormal];
+    [secondary setTitleColor:[EZTheme secondaryTextColor] forState:UIControlStateNormal];
+    secondary.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    [secondary addTarget:self action:@selector(dismissCard) forControlEvents:UIControlEventTouchUpInside];
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[wordmark, titleLabel, bodyLabel, primary, secondary]];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 12;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [card.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
+        [card.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:28],
+        [card.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-28],
+        [stack.topAnchor constraintEqualToAnchor:card.topAnchor constant:22],
+        [stack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-18],
+        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:22],
+        [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-22],
+        [primary.heightAnchor constraintEqualToConstant:50],
+    ]];
+}
+
+- (void)primaryTapped {
+    NSURL *url = self.actionURL;
+    [self dismissViewControllerAnimated:YES completion:^{
+        if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
+    }];
+}
+
+- (void)dismissCard {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+@end
+
 @implementation ViewController
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -9973,6 +10060,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     if (!self.presentedViewController) {
         [self ez_presentStoreSaleAnnouncementIfNeeded];
     }
+    [self ez_presentPromoAnnouncementIfNeeded];
 }
 
 // Fetches the live store sale and shows its title/body with a path
@@ -9983,6 +10071,44 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 // refreshes the cached sale the coin store reads on open. Older
 // builds never see the popup, but the server grants them the sale
 // coins anyway — the announcement is presentation only.
+// Promo announcement: server-driven (app_promos), shown once per app
+// session at login alongside the sale announcement. If the sale alert
+// (or anything else) is on screen, the card waits and retries briefly
+// rather than stacking on top of it or being dropped.
+- (void)ez_presentPromoAnnouncementIfNeeded {
+    static BOOL promoCheckPerformed = NO;
+    if (promoCheckPerformed) return;
+    promoCheckPerformed = YES;
+    EZFetchActivePromo(^(NSDictionary *promo) {
+        if (!promo) return;
+        NSString *title = [promo[@"title"] isKindOfClass:[NSString class]] ? promo[@"title"] : nil;
+        NSString *body = [promo[@"body"] isKindOfClass:[NSString class]] ? promo[@"body"] : nil;
+        NSString *button = [promo[@"button_title"] isKindOfClass:[NSString class]] ? promo[@"button_title"] : nil;
+        NSString *urlString = [promo[@"url"] isKindOfClass:[NSString class]] ? promo[@"url"] : nil;
+        NSURL *url = urlString.length ? [NSURL URLWithString:urlString] : nil;
+        if (title.length == 0 || !url) return;
+        [self ez_presentPromoCardWithTitle:title body:body buttonTitle:(button.length ? button : @"Open") url:url attempts:0];
+    });
+}
+
+- (void)ez_presentPromoCardWithTitle:(NSString *)title body:(NSString *)body buttonTitle:(NSString *)buttonTitle url:(NSURL *)url attempts:(NSInteger)attempts {
+    if (self.presentedViewController) {
+        if (attempts >= 10) return;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [self ez_presentPromoCardWithTitle:title body:body buttonTitle:buttonTitle url:url attempts:attempts + 1];
+        });
+        return;
+    }
+    EZPromoCardViewController *card = [[EZPromoCardViewController alloc] init];
+    card.promoTitle = title;
+    card.promoBody = body;
+    card.buttonTitle = buttonTitle;
+    card.actionURL = url;
+    card.modalPresentationStyle = UIModalPresentationOverFullScreen;
+    card.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
+    [self presentViewController:card animated:YES completion:nil];
+}
+
 - (void)ez_presentStoreSaleAnnouncementIfNeeded {
     static BOOL saleCheckPerformed = NO;
     if (saleCheckPerformed) return;
