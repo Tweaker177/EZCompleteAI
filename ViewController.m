@@ -1193,6 +1193,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, copy) NSString *promoBody;
 @property (nonatomic, copy) NSString *buttonTitle;
 @property (nonatomic, strong) NSURL *actionURL;
+@property (nonatomic, copy) NSString *promoID;
+@property (nonatomic, copy) void (^onLinkTapped)(void);
 @end
 
 @implementation EZPromoCardViewController
@@ -1261,6 +1263,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 
 - (void)primaryTapped {
     NSURL *url = self.actionURL;
+    if (self.onLinkTapped) self.onLinkTapped();
     [self dismissViewControllerAnimated:YES completion:^{
         if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
     }];
@@ -10081,21 +10084,22 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     promoCheckPerformed = YES;
     EZFetchActivePromo(^(NSDictionary *promo) {
         if (!promo) return;
+        NSString *promoID = [promo[@"id"] isKindOfClass:[NSString class]] ? promo[@"id"] : nil;
         NSString *title = [promo[@"title"] isKindOfClass:[NSString class]] ? promo[@"title"] : nil;
         NSString *body = [promo[@"body"] isKindOfClass:[NSString class]] ? promo[@"body"] : nil;
         NSString *button = [promo[@"button_title"] isKindOfClass:[NSString class]] ? promo[@"button_title"] : nil;
         NSString *urlString = [promo[@"url"] isKindOfClass:[NSString class]] ? promo[@"url"] : nil;
         NSURL *url = urlString.length ? [NSURL URLWithString:urlString] : nil;
         if (title.length == 0 || !url) return;
-        [self ez_presentPromoCardWithTitle:title body:body buttonTitle:(button.length ? button : @"Open") url:url attempts:0];
+        [self ez_presentPromoCardWithTitle:title body:body buttonTitle:(button.length ? button : @"Open") url:url promoID:promoID attempts:0];
     });
 }
 
-- (void)ez_presentPromoCardWithTitle:(NSString *)title body:(NSString *)body buttonTitle:(NSString *)buttonTitle url:(NSURL *)url attempts:(NSInteger)attempts {
+- (void)ez_presentPromoCardWithTitle:(NSString *)title body:(NSString *)body buttonTitle:(NSString *)buttonTitle url:(NSURL *)url promoID:(NSString *)promoID attempts:(NSInteger)attempts {
     if (self.presentedViewController) {
         if (attempts >= 10) return;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [self ez_presentPromoCardWithTitle:title body:body buttonTitle:buttonTitle url:url attempts:attempts + 1];
+            [self ez_presentPromoCardWithTitle:title body:body buttonTitle:buttonTitle url:url promoID:promoID attempts:attempts + 1];
         });
         return;
     }
@@ -10104,9 +10108,31 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     card.promoBody = body;
     card.buttonTitle = buttonTitle;
     card.actionURL = url;
+    card.promoID = promoID;
+    __weak typeof(self) weakSelf = self;
+    card.onLinkTapped = ^{ [weakSelf ez_claimPromoTapForPromoID:promoID]; };
     card.modalPresentationStyle = UIModalPresentationOverFullScreen;
     card.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
     [self presentViewController:card animated:YES completion:nil];
+}
+
+// Server-verified once-only tap grant: the ez_promo_tap_claim RPC
+// records (user, promo) in promo_tap_claims before crediting, so a
+// second tap, or a tap from a second device on the same account,
+// grants nothing. Fire-and-forget and fail-soft: the link opens
+// either way, and the balance simply does not move if the call fails.
+- (void)ez_claimPromoTapForPromoID:(NSString *)promoID {
+    NSString *token = [EZAuthManager shared].accessToken;
+    if (promoID.length == 0 || token.length == 0) return;
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/rest/v1/rpc/ez_promo_tap_claim", EZSupabaseURL]];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+    request.HTTPMethod = @"POST";
+    request.timeoutInterval = 10;
+    [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+    [request setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
+    [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    request.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"p_promo_id": promoID} options:0 error:nil];
+    [[[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {}] resume];
 }
 
 - (void)ez_presentStoreSaleAnnouncementIfNeeded {
