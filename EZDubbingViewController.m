@@ -163,7 +163,6 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
 
 @interface EZDubbingViewController () <UIDocumentPickerDelegate, UITableViewDataSource, UITableViewDelegate>
 @property (nonatomic, strong) UILabel *fileLabel;
-@property (nonatomic, strong) UILabel *languageLabel;
 @property (nonatomic, strong) UILabel *messageLabel;
 @property (nonatomic, strong) UIButton *chooseButton;
 @property (nonatomic, strong) UIButton *languageButton;
@@ -208,16 +207,26 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     self.tabControl.frame = CGRectMake(0, 0, 200, 32);
     self.navigationItem.titleView = self.tabControl;
 
-    self.fileLabel = [self label:@"Choose an audio or video file (up to 10 minutes)." size:14];
-    self.languageLabel = [self label:@"Target language: Spanish" size:14];
-    self.messageLabel = [self label:@"125 coins per minute per language, prorated and rounded up." size:13];
-    self.chooseButton = [self button:@"Choose file" action:@selector(chooseFile)];
-    self.languageButton = [self button:@"Change language" action:@selector(chooseLanguage)];
-    self.startButton = [self button:@"Create dub" action:@selector(startDub)];
-    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.fileLabel, self.chooseButton, self.languageLabel, self.languageButton, self.messageLabel, self.startButton]];
+    // Three giant steps and almost nothing to read: a huge step label,
+    // then one big pill for the step's single action.
+    self.fileLabel = [self label:@"Audio or video \u00b7 up to 10 minutes" size:14];
+    self.fileLabel.textAlignment = NSTextAlignmentCenter;
+    self.fileLabel.textColor = [EZTheme secondaryTextColor];
+    self.messageLabel = [self label:@"125 coins per minute, rounded up." size:13];
+    self.messageLabel.textAlignment = NSTextAlignmentCenter;
+    self.messageLabel.textColor = [EZTheme secondaryTextColor];
+    self.chooseButton = [self pillButton:@"Choose File" action:@selector(chooseFile) filled:YES];
+    self.languageButton = [self pillButton:@"Spanish" action:@selector(chooseLanguage) filled:NO];
+    self.startButton = [self pillButton:@"Create Dub" action:@selector(startDub) filled:YES];
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[
+        [self stepLabel:@"Step 1"], self.chooseButton, self.fileLabel,
+        [self stepLabel:@"Step 2 \u00b7 Select Language"], self.languageButton,
+        [self stepLabel:@"Step 3"], self.startButton, self.messageLabel]];
     self.createStack = controls;
     controls.axis = UILayoutConstraintAxisVertical;
-    controls.spacing = 8;
+    controls.spacing = 10;
+    [controls setCustomSpacing:28 afterView:self.fileLabel];
+    [controls setCustomSpacing:28 afterView:self.languageButton];
     controls.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:controls];
     self.table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
@@ -248,11 +257,37 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     return label;
 }
 
-- (UIButton *)button:(NSString *)title action:(SEL)action {
+- (UILabel *)stepLabel:(NSString *)text {
+    UILabel *label = [[UILabel alloc] init];
+    label.text = text;
+    label.font = [UIFont systemFontOfSize:36 weight:UIFontWeightBlack];
+    label.textColor = [EZTheme primaryTextColor];
+    label.textAlignment = NSTextAlignmentCenter;
+    label.adjustsFontSizeToFitWidth = YES;
+    label.minimumScaleFactor = 0.55;
+    return label;
+}
+
+// A 72pt pill (corner radius = half the height, so the ends are full
+// ovals). Filled pills carry the gold gradient; the unfilled one is the
+// language selector, outlined so it reads as a choice, not an action.
+- (UIButton *)pillButton:(NSString *)title action:(SEL)action filled:(BOOL)filled {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     [button setTitle:title forState:UIControlStateNormal];
-    button.tintColor = [EZTheme goldColor];
+    button.titleLabel.font = [UIFont systemFontOfSize:24 weight:UIFontWeightBold];
+    button.layer.cornerRadius = 36;
+    button.clipsToBounds = YES;
+    if (filled) {
+        [button setBackgroundImage:[EZTheme primaryGradientImage] forState:UIControlStateNormal];
+        [button setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
+    } else {
+        button.backgroundColor = [EZTheme cardColor];
+        button.layer.borderWidth = 2;
+        button.layer.borderColor = [EZTheme goldColor].CGColor;
+        [button setTitleColor:[EZTheme primaryTextColor] forState:UIControlStateNormal];
+    }
     [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    [button.heightAnchor constraintEqualToConstant:72].active = YES;
     return button;
 }
 
@@ -343,7 +378,7 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     for (NSArray *item in languages) {
         [sheet addAction:[UIAlertAction actionWithTitle:item[0] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
             self.language = item[1];
-            self.languageLabel.text = [@"Target language: " stringByAppendingString:item[0]];
+            [self.languageButton setTitle:item[0] forState:UIControlStateNormal];
         }]];
     }
     [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
