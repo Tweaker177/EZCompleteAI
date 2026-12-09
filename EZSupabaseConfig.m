@@ -93,3 +93,28 @@ void EZFetchActiveStoreSale(void (^completion)(NSDictionary *sale)) {
         if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(liveSale); });
     }] resume];
 }
+
+void EZFetchActivePromo(void (^completion)(NSDictionary *promo)) {
+    NSString *urlString = [NSString stringWithFormat:
+        @"%@/rest/v1/app_promos?select=id,title,body,button_title,url,starts_at,ends_at&active=eq.true&order=starts_at.desc&limit=5",
+        EZSupabaseURL];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlString]];
+    request.timeoutInterval = 10;
+    [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+    [request setValue:[@"Bearer " stringByAppendingString:EZSupabaseAnonKey] forHTTPHeaderField:@"Authorization"];
+    [[[NSURLSession sharedSession] dataTaskWithRequest:request
+        completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        NSDictionary *livePromo = nil;
+        if (data && !error) {
+            id parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+            if ([parsed isKindOfClass:[NSArray class]]) {
+                NSDate *now = [NSDate date];
+                for (id row in (NSArray *)parsed) {
+                    NSDictionary *cleanRow = EZStoreSaleSanitized(row);
+                    if (EZStoreSaleIsLive(cleanRow, now)) { livePromo = cleanRow; break; }
+                }
+            }
+        }
+        if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(livePromo); });
+    }] resume];
+}

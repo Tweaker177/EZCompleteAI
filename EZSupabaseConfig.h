@@ -42,4 +42,10 @@ extern NSString *const EZSupabaseAnonKey;
 NSDictionary * _Nullable EZCachedActiveStoreSale(void);
 void EZFetchActiveStoreSale(void (^completion)(NSDictionary * _Nullable sale));
 
+/// Time-boxed promo announcements (the `app_promos` table, public read).
+/// A promo dict has id / title / body / button_title / url / starts_at /
+/// ends_at. EZFetchActivePromo calls back on the main queue with the live
+/// promo or nil; any problem reads as no promo.
+void EZFetchActivePromo(void (^completion)(NSDictionary * _Nullable promo));
+
 NS_ASSUME_NONNULL_END
