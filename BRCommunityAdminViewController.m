@@ -71,11 +71,8 @@
 /// initWithBrCommunityEndpointURL:.
 - (instancetype)initWithNibName:(nullable NSString *)nibNameOrNil
                          bundle:(nullable NSBundle *)nibBundleOrNil {
-    self = [super initWithNibName:nibNameOrNil bundle:nibBundleOrNil];
-    if (self) {
-        NSAssert(NO, @"Use initWithBrCommunityEndpointURL: instead.");
-    }
-    return self;
+    NSAssert(NO, @"Use initWithBrCommunityEndpointURL: instead.");
+    return [self initWithBrCommunityEndpointURL:nil];
 }
 
 - (void)viewDidLoad {
