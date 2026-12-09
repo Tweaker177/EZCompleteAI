@@ -97,7 +97,7 @@ void EZFetchActiveStoreSale(void (^completion)(NSDictionary *sale)) {
 
 void EZFetchActivePromo(void (^completion)(NSDictionary *promo)) {
     NSString *urlString = [NSString stringWithFormat:
-        @"%@/rest/v1/app_promos?select=id,title,body,button_title,url,starts_at,ends_at&active=eq.true&order=starts_at.desc&limit=5",
+        @"%@/rest/v1/app_promos?select=id,title,body,button_title,url,starts_at,ends_at,tiers&active=eq.true&order=starts_at.desc&limit=5",
         EZSupabaseURL];
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlString]];
     request.timeoutInterval = 10;
@@ -122,7 +122,7 @@ void EZFetchActivePromo(void (^completion)(NSDictionary *promo)) {
 
 void EZFetchActivePromos(void (^completion)(NSArray<NSDictionary *> *promos)) {
     NSString *urlString = [NSString stringWithFormat:
-        @"%@/rest/v1/app_promos?select=id,title,body,button_title,url,starts_at,ends_at,tap_coins&active=eq.true&order=starts_at.desc&limit=20",
+        @"%@/rest/v1/app_promos?select=id,title,body,button_title,url,starts_at,ends_at,tap_coins,tiers&active=eq.true&order=starts_at.desc&limit=20",
         EZSupabaseURL];
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlString]];
     request.timeoutInterval = 10;

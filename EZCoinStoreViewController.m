@@ -1230,6 +1230,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 @interface EZEarnOfferCell : UITableViewCell
 @property (nonatomic, strong) UILabel *titleLabel;
 @property (nonatomic, strong) UILabel *bodyLabel;
+@property (nonatomic, strong) UILabel *tiersLabel;
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, strong) UIButton *actionButton;
 @property (nonatomic, copy) void (^onAction)(void);
@@ -1251,6 +1252,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         _bodyLabel.font = [UIFont systemFontOfSize:14];
         _bodyLabel.textColor = [EZTheme secondaryTextColor];
         _bodyLabel.numberOfLines = 0;
+        _tiersLabel = [[UILabel alloc] init];
+        _tiersLabel.numberOfLines = 0;
         _statusLabel = [[UILabel alloc] init];
         _statusLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
         _statusLabel.textColor = [EZTheme goldColor];
@@ -1261,7 +1264,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         _actionButton.backgroundColor = [EZTheme goldColor];
         _actionButton.layer.cornerRadius = 10;
         [_actionButton addTarget:self action:@selector(actionTapped) forControlEvents:UIControlEventTouchUpInside];
-        UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[_titleLabel, _bodyLabel, _statusLabel, _actionButton]];
+        UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[_titleLabel, _bodyLabel, _tiersLabel, _statusLabel, _actionButton]];
         stack.axis = UILayoutConstraintAxisVertical;
         stack.spacing = 8;
         stack.translatesAutoresizingMaskIntoConstraints = NO;
@@ -1284,6 +1287,26 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     self.bodyLabel.text = [offer[@"body"] isKindOfClass:[NSString class]] ? offer[@"body"] : @"";
     NSString *button = [offer[@"button_title"] isKindOfClass:[NSString class]] ? offer[@"button_title"] : @"Open";
     [self.actionButton setTitle:(button.length ? button : @"Open") forState:UIControlStateNormal];
+    NSArray *tiers = [offer[@"tiers"] isKindOfClass:[NSArray class]] ? offer[@"tiers"] : nil;
+    if (tiers.count) {
+        NSMutableAttributedString *tierText = [[NSMutableAttributedString alloc] init];
+        CGFloat tierSizes[] = {28, 22, 18};
+        for (NSUInteger i = 0; i < tiers.count; i++) {
+            NSDictionary *tier = [tiers[i] isKindOfClass:[NSDictionary class]] ? tiers[i] : nil;
+            NSInteger amount = [tier[@"amount"] respondsToSelector:@selector(integerValue)] ? [tier[@"amount"] integerValue] : 0;
+            NSString *label = [tier[@"label"] isKindOfClass:[NSString class]] ? tier[@"label"] : @"";
+            if (amount <= 0) continue;
+            CGFloat size = tierSizes[MIN(i, 2)];
+            if (tierText.length) [tierText appendAttributedString:[[NSAttributedString alloc] initWithString:@"\n"]];
+            [tierText appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%ld", (long)amount] attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:size weight:UIFontWeightBold], NSForegroundColorAttributeName: [EZTheme goldColor]}]];
+            [tierText appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@" coins — %@", label] attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:MAX(14, size * 0.5) weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [EZTheme secondaryTextColor]}]];
+        }
+        self.tiersLabel.attributedText = tierText;
+        self.tiersLabel.hidden = tierText.length == 0;
+    } else {
+        self.tiersLabel.attributedText = nil;
+        self.tiersLabel.hidden = YES;
+    }
     NSInteger tapCoins = [offer[@"tap_coins"] respondsToSelector:@selector(integerValue)] ? [offer[@"tap_coins"] integerValue] : 0;
     if (tapCoins > 0 && claimed) {
         self.statusLabel.text = [NSString stringWithFormat:@"✓ %ld tap coins claimed", (long)tapCoins];
