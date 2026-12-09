@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.50",
+          "buildVersion": "7.2.50",
+          "date": "2026-12-09",
+          "localizedDescription": "## What's Changed\n* Photo detail: show the analysis only when it failed (tracker #109) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/493\n* Admin ledger: mask email/IP in exports; new-user stats in the header by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/492\n* Add ElevenLabs Dubbing V1 workflow by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/495\n* Win GIF/video: EZCompleteAI wordmark along the bottom edge of every frame by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/494\n* Leaderboard: open instantly, preload avatars, reveal complete (no placeholders) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/497\n* Lobby ambience: silence when the app backgrounds (regression) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/496\n* Dubbing V1 by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/498\n* Fix build warnings properly: wire, annotate, delete, or shelve per cause by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/499\n* Promo announcement card at login (app_promos) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/500\n* Promo card: reward tiers as big numbers by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/502\n* Community admin: chain forbidden initializer to the designated one by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/503\n* Store: vertical snowfall and monthly-sized weekly Subscribe button by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/504\n* Dubbing Create: giant three-step layout by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/505\n\n\n**Full Changelog**: https://github.com/Tweaker177/EZCompleteAI/compare/7.2.49...7.2.50",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.50/EZCompleteUI-7.2.50-release.ipa",
+          "size": 11821743,
+          "sha256": "0e44390a0ae08d237eb33d74a542d4260bdd0ee99e2ec111bd6ce8d4678c2871",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.49",
           "buildVersion": "7.2.49",
           "date": "2026-12-07",
