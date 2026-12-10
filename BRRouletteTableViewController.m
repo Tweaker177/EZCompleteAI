@@ -39,6 +39,7 @@
 #import "BRRouletteAudio.h"
 #import "BRRouletteDealer.h"
 #import "BRSlotChatBar.h"
+#import "EZRewardsManager.h"
 #import "EZEntitlementManager.h"
 #import <AVFoundation/AVFoundation.h>
 
@@ -1068,6 +1069,7 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
 - (void)announceResultIfNeededForPhase:(NSString *)phase round:(NSInteger)round table:(NSDictionary *)table view:(NSDictionary *)view {
     if (![phase isEqualToString:@"results"] || self.announcedRound == round) return;
     self.announcedRound = round;
+    [EZRewardsManager.shared syncSoon];   // rewards: count this round and roll its item drop on the server
     [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {}];
     NSInteger totalBet = BRRouletteInt(BRRouletteDict(view[@"me"])[@"total_bet"]);
     if (totalBet <= 0) return;

@@ -1,5 +1,6 @@
 #import "BRPlunderBayViewController.h"
 #import "EZAuthManager.h"
+#import "EZRewardsManager.h"
 #import "EZEntitlementManager.h"
 #import "EZSupabaseConfig.h"
 #import "EZAppErrorReporter.h"
@@ -489,7 +490,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
 // (bells, cannon, coins, win banner) all still run.
 - (void)settleSpin:(NSDictionary *)result {
         [self stopDrumRoll]; [self stopReelsSound];
-        NSInteger payout=PlunderInteger(result[@"payout"]),balance=PlunderInteger(result[@"balance"]),awarded=PlunderInteger(result[@"free_spins_awarded"]),scatters=PlunderInteger(result[@"scatter_count"]);
+        [EZRewardsManager.shared syncSoon]; NSInteger payout=PlunderInteger(result[@"payout"]),balance=PlunderInteger(result[@"balance"]),awarded=PlunderInteger(result[@"free_spins_awarded"]),scatters=PlunderInteger(result[@"scatter_count"]);
         if (scatters >= 3) [self playBells];
         self.freeSpinsRemaining=PlunderInteger(result[@"free_spins_remaining"]); [self updateBonusLabel];
         BOOL wasFreeSpin=PlunderBool(result[@"was_free_spin"]);

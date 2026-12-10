@@ -1,5 +1,6 @@
 #import "BRPennySlotViewController.h"
 #import "EZAuthManager.h"
+#import "EZRewardsManager.h"
 #import "EZEntitlementManager.h"
 #import "EZSupabaseConfig.h"
 #import "EZAppErrorReporter.h"
@@ -366,7 +367,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(col*.10*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ for (NSInteger row=0;row<3;row++) [self setSymbol:symbols[row] onTile:self.reels[col][row]]; });
     }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(.56*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
-        NSInteger payout=[result[@"payout"] integerValue],balance=[result[@"balance"] integerValue],awarded=[result[@"free_spins_awarded"] integerValue];
+        [EZRewardsManager.shared syncSoon]; NSInteger payout=[result[@"payout"] integerValue],balance=[result[@"balance"] integerValue],awarded=[result[@"free_spins_awarded"] integerValue];
         self.freeSpinsRemaining=[result[@"free_spins_remaining"] integerValue]; [self updateBonusLabel];
         BOOL wasFreeSpin=[result[@"was_free_spin"] boolValue];
         if (wasFreeSpin) self.freeSpinSessionTotal+=payout;

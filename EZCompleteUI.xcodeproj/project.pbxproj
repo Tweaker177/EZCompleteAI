@@ -137,6 +137,8 @@
 		A20000000000000000000F0E /* BRRouletteDealer.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000F0B /* BRRouletteDealer.m */; };
 		A20000000000000000000F0F /* BRRouletteAudio.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000F0D /* BRRouletteAudio.m */; };
 		A20000000000000000000F07 /* BRRouletteAPI.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000F02 /* BRRouletteAPI.m */; };
+		A2000000000000000000EE01 /* EZRewardsManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000EE02 /* EZRewardsManager.m */; };
+		A2000000000000000000EE02 /* EZRewardsViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000EE04 /* EZRewardsViewController.m */; };
 		A20000000000000000000F08 /* BRRouletteLobbyViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000F04 /* BRRouletteLobbyViewController.m */; };
 		A20000000000000000000F09 /* BRRouletteTableViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000F06 /* BRRouletteTableViewController.m */; };
 		A20000000000000000000046 /* BRPennySlotViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004A /* BRPennySlotViewController.m */; };
@@ -318,6 +320,10 @@
 		A10000000000000000000F0D /* BRRouletteAudio.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRouletteAudio.m; sourceTree = "<group>"; };
 		A10000000000000000000F01 /* BRRouletteAPI.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BRRouletteAPI.h; sourceTree = "<group>"; };
 		A10000000000000000000F02 /* BRRouletteAPI.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRouletteAPI.m; sourceTree = "<group>"; };
+		A1000000000000000000EE01 /* EZRewardsManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EZRewardsManager.h; sourceTree = "<group>"; };
+		A1000000000000000000EE02 /* EZRewardsManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZRewardsManager.m; sourceTree = "<group>"; };
+		A1000000000000000000EE03 /* EZRewardsViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EZRewardsViewController.h; sourceTree = "<group>"; };
+		A1000000000000000000EE04 /* EZRewardsViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZRewardsViewController.m; sourceTree = "<group>"; };
 		A10000000000000000000F03 /* BRRouletteLobbyViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BRRouletteLobbyViewController.h; sourceTree = "<group>"; };
 		A10000000000000000000F04 /* BRRouletteLobbyViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRouletteLobbyViewController.m; sourceTree = "<group>"; };
 		A10000000000000000000F05 /* BRRouletteTableViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BRRouletteTableViewController.h; sourceTree = "<group>"; };
@@ -525,6 +531,10 @@
 				A10000000000000000000F0D /* BRRouletteAudio.m */,
 				A10000000000000000000F01 /* BRRouletteAPI.h */,
 				A10000000000000000000F02 /* BRRouletteAPI.m */,
+				A1000000000000000000EE01 /* EZRewardsManager.h */,
+				A1000000000000000000EE02 /* EZRewardsManager.m */,
+				A1000000000000000000EE03 /* EZRewardsViewController.h */,
+				A1000000000000000000EE04 /* EZRewardsViewController.m */,
 				A10000000000000000000F03 /* BRRouletteLobbyViewController.h */,
 				A10000000000000000000F04 /* BRRouletteLobbyViewController.m */,
 				A10000000000000000000F05 /* BRRouletteTableViewController.h */,
@@ -812,6 +822,8 @@
 				A20000000000000000000F0E /* BRRouletteDealer.m in Sources */,
 				A20000000000000000000F0F /* BRRouletteAudio.m in Sources */,
 				A20000000000000000000F07 /* BRRouletteAPI.m in Sources */,
+				A2000000000000000000EE01 /* EZRewardsManager.m in Sources */,
+				A2000000000000000000EE02 /* EZRewardsViewController.m in Sources */,
 				A20000000000000000000F08 /* BRRouletteLobbyViewController.m in Sources */,
 				A20000000000000000000F09 /* BRRouletteTableViewController.m in Sources */,
 				A20000000000000000000046 /* BRPennySlotViewController.m in Sources */,

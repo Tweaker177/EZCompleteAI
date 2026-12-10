@@ -72,6 +72,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import "BRBlackjackAPI.h"
 #import "BRSlotChatBar.h"
+#import "EZRewardsManager.h"
 #import "EZEntitlementManager.h"
 #import "EZSupabaseConfig.h"
 
@@ -1553,6 +1554,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     NSInteger round = BRBlackjackInt(BRBlackjackDict(self.tableState[@"table"])[@"round_no"]);
     if (round == self.lastSettledRound) return;
     self.lastSettledRound = round;
+    [EZRewardsManager.shared syncSoon];   // rewards: count this round and roll its item drop on the server
     NSDictionary *mine = [self mySeat];
     NSString *result = BRBlackjackString(mine[@"result"]);
     if (result.length == 0) { [self releaseBalanceHold]; return; }
