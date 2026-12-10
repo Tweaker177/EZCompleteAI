@@ -31,6 +31,15 @@ create table public.ez_reward_game_features (
   game text not null check (game ~ '^[a-z0-9_]{2,30}$')
 );
 
+-- Everyday app features whose ledger rows can complete tasks (chat, voice clone,
+-- text to speech...). They only count toward tasks, never toward item drops.
+-- A prefix row ('image_') matches every feature that starts with it.
+create table public.ez_reward_activity_features (
+  feature text primary key,
+  activity text not null check (activity ~ '^[a-z0-9_]{2,30}$'),
+  is_prefix boolean not null default false
+);
+
 create table public.ez_reward_state (
   user_id uuid not null references auth.users(id) on delete cascade,
   campaign_id text not null references public.ez_reward_campaigns(id) on delete cascade,
@@ -46,9 +55,11 @@ create table public.ez_reward_state (
 
 alter table public.ez_reward_campaigns enable row level security;
 alter table public.ez_reward_game_features enable row level security;
+alter table public.ez_reward_activity_features enable row level security;
 alter table public.ez_reward_state enable row level security;
 revoke all on table public.ez_reward_campaigns from public, anon, authenticated, service_role;
 revoke all on table public.ez_reward_game_features from public, anon, authenticated, service_role;
+revoke all on table public.ez_reward_activity_features from public, anon, authenticated, service_role;
 revoke all on table public.ez_reward_state from public, anon, authenticated, service_role;
 
 insert into public.ez_reward_game_features (feature, game) values
@@ -63,6 +74,18 @@ insert into public.ez_reward_game_features (feature, game) values
   ('brainrot_midnight_foundry_slots', 'slots'),
   ('brainrot_blackjack', 'blackjack'),
   ('brainrot_roulette', 'roulette');
+
+insert into public.ez_reward_activity_features (feature, activity, is_prefix) values
+  ('chat_mini', 'chat', false),
+  ('chat_standard', 'chat', false),
+  ('chat_ultra', 'chat', false),
+  ('voice_clone', 'voice_clone', false),
+  ('tts', 'tts', false),
+  ('sound_generation', 'sfx', false),
+  ('music', 'music', false),
+  ('image_', 'image', true),
+  ('elevenlabs_dubbing_v1', 'dubbing', false),
+  ('whisper_minute', 'transcribe', false);
 
 create function public.ez_reward_inc(p_stats jsonb, p_key text, p_n numeric)
 returns jsonb
@@ -87,6 +110,16 @@ begin
   if p_key = 'minItem' then
     select min(coalesce((p_stats->>('item:' || (e->>'id')))::numeric, 0)) into v
     from jsonb_array_elements(p_cfg->'items') as e;
+    return coalesce(v, 0);
+  elsif p_key = 'activitiesUsed' then
+    select count(*) into v
+    from jsonb_each_text(coalesce(p_stats, '{}'::jsonb)) as s(k, val)
+    where s.k like 'uses:%' and s.val::numeric > 0;
+    return coalesce(v, 0);
+  elsif p_key like 'min:%' then
+    -- 'min:uses:tts,uses:sfx' is the smaller of the listed stats: a goal that needs all of them.
+    select min(coalesce((p_stats->>u.k)::numeric, 0)) into v
+    from unnest(string_to_array(substr(p_key, 5), ',')) as u(k);
     return coalesce(v, 0);
   elsif p_key = 'gamesPlayed' then
     select count(*) into v
@@ -251,20 +284,40 @@ begin
 
     if v_limit > 0 then
       for r in
-        select ct.created_at, ct.direction, ct.amount, g.game, ct.id::text as k
-        from public.coin_transactions ct
-        join public.ez_reward_game_features g on g.feature = ct.feature
-        where ct.user_id = p_user_id
-          and ct.direction in ('debit', 'credit')
-          and ct.amount > 0
-          and ct.created_at >= greatest(v_state.cursor_at - interval '2 minutes', v_camp.starts_at)
-          and ct.created_at < v_camp.ends_at
-          and not (ct.id::text = any (v_state.recent_keys))
-        order by ct.created_at, ct.id
+        select q.* from (
+          select ct.created_at, ct.direction, ct.amount, g.game, null::text as activity, ct.id::text as k
+          from public.coin_transactions ct
+          join public.ez_reward_game_features g on g.feature = ct.feature
+          where ct.user_id = p_user_id
+          union all
+          select ct.created_at, ct.direction, ct.amount, null::text, a.activity, ct.id::text
+          from public.coin_transactions ct
+          join public.ez_reward_activity_features a
+            on ct.feature = a.feature or (a.is_prefix and left(ct.feature, length(a.feature)) = a.feature)
+          where ct.user_id = p_user_id
+        ) q
+        where q.direction in ('debit', 'credit')
+          and q.amount > 0
+          and q.created_at >= greatest(v_state.cursor_at - interval '2 minutes', v_camp.starts_at)
+          and q.created_at < v_camp.ends_at
+          and not (q.k = any (v_state.recent_keys))
+        order by q.created_at, q.k
         limit v_limit
       loop
         v_keys := v_keys || r.k;
         if r.created_at > v_cursor then v_cursor := r.created_at; end if;
+
+        if r.activity is not null then
+          -- A debit is one use. A credit on these features is a refund for a failed
+          -- run, so it takes that use back (never below zero).
+          if r.direction = 'debit' then
+            v_stats := public.ez_reward_inc(v_stats, 'uses:' || r.activity, 1);
+          else
+            v_stats := jsonb_set(v_stats, array['uses:' || r.activity],
+              to_jsonb(greatest(0, coalesce((v_stats->>('uses:' || r.activity))::numeric, 0) - 1)));
+          end if;
+          continue;
+        end if;
 
         if r.direction = 'credit' then
           v_stats := public.ez_reward_inc(v_stats, 'wins:' || r.game, 1);
@@ -422,7 +475,21 @@ insert into public.ez_reward_campaigns (id, name, enabled, starts_at, ends_at, c
       {"id": "star1", "title": "Catch a Golden Star", "stat": "item:star", "target": 1,
        "reward": {"packs": {"giving": 1, "receiving": 1}, "boost": {"double": 300}}},
       {"id": "set10", "title": "Complete the set: 10 of each item", "stat": "minItem", "target": 10,
-       "reward": {"coins": 2000, "packs": {"giving": 2, "receiving": 2}, "boost": {"double": 600, "lucky": 600}}}
+       "reward": {"coins": 2000, "packs": {"giving": 2, "receiving": 2}, "boost": {"double": 600, "lucky": 600}}},
+      {"id": "chat1", "title": "Ask the chatbot a question", "stat": "uses:chat", "target": 1,
+       "reward": {"coins": 50}},
+      {"id": "tts1", "title": "Make a text-to-speech sample", "stat": "uses:tts", "target": 1,
+       "reward": {"coins": 75}},
+      {"id": "sfx1", "title": "Generate a sound effect", "stat": "uses:sfx", "target": 1,
+       "reward": {"coins": 75}},
+      {"id": "ttsfx", "title": "Make a text-to-speech sample with sound effects", "stat": "min:uses:tts,uses:sfx", "target": 1,
+       "reward": {"packs": {"giving": 1}, "boost": {"lucky": 180}}},
+      {"id": "clone1", "title": "Make a voice clone", "stat": "uses:voice_clone", "target": 1,
+       "reward": {"coins": 200, "packs": {"receiving": 1}}},
+      {"id": "music1", "title": "Generate a music track", "stat": "uses:music", "target": 1,
+       "reward": {"coins": 100}},
+      {"id": "explore4", "title": "Try 4 different tools", "stat": "activitiesUsed", "target": 4,
+       "reward": {"boost": {"double": 300}}}
     ]
   }$cfg$::jsonb
 );
