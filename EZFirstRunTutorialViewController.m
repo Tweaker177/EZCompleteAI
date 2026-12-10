@@ -545,10 +545,10 @@ static NSString *const kEZTutorialCompletedPrefix = @"EZFirstRunTutorialComplete
     ]];
 }
 
-// The store in one panel: a balance line, the gold website button, and a plan
-// card — the three shapes that make up the real store's top.
+// The store in one panel: a balance line, the gold website button, a plan
+// card, and the gift box claim — the shapes that make up the real store.
 - (void)buildStoreDemo {
-    UIView *panel = [self demoPanel:264];
+    UIView *panel = [self demoPanel:312];
     self.storeDemoView = panel;
 
     UIView *coin = [UIView new];
@@ -581,6 +581,26 @@ static NSString *const kEZTutorialCompletedPrefix = @"EZFirstRunTutorialComplete
     UIView *cardBar = [self skeletonBar:150 color:[UIColor colorWithWhite:1 alpha:0.45]];
     [card addSubview:cardBar];
 
+    // The 4-hour claim: a gift box and what it pays — coins and spins, both.
+    UIView *giftCircle = [UIView new];
+    giftCircle.backgroundColor = [UIColor colorWithRed:1.0 green:0.78 blue:0.1 alpha:0.16];
+    giftCircle.layer.cornerRadius = 17;
+    giftCircle.translatesAutoresizingMaskIntoConstraints = NO;
+    [panel addSubview:giftCircle];
+    UIImageView *giftIcon = [[UIImageView alloc] initWithImage:
+        [UIImage systemImageNamed:@"gift.fill"]];
+    giftIcon.tintColor = [UIColor colorWithRed:1.0 green:0.78 blue:0.1 alpha:1];
+    giftIcon.contentMode = UIViewContentModeScaleAspectFit;
+    giftIcon.translatesAutoresizingMaskIntoConstraints = NO;
+    [giftCircle addSubview:giftIcon];
+    UILabel *giftLabel = [self demoLabel:
+        NSLocalizedStringWithDefaultValue(@"EZTutorial.CoinStore.FreeClaim", nil, [NSBundle mainBundle],
+                                          @"Free coins + free spins every 4 hours", nil)
+        color:UIColor.whiteColor font:15 weight:UIFontWeightSemibold];
+    giftLabel.adjustsFontSizeToFitWidth = YES;
+    giftLabel.minimumScaleFactor = 0.75;
+    [panel addSubview:giftLabel];
+
     [NSLayoutConstraint activateConstraints:@[
         [coin.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:18],
         [coin.topAnchor constraintEqualToAnchor:panel.topAnchor constant:18],
@@ -604,6 +624,18 @@ static NSString *const kEZTutorialCompletedPrefix = @"EZFirstRunTutorialComplete
         [cardTitle.topAnchor constraintEqualToAnchor:card.topAnchor constant:14],
         [cardBar.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:14],
         [cardBar.topAnchor constraintEqualToAnchor:cardTitle.bottomAnchor constant:12],
+
+        [giftCircle.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:16],
+        [giftCircle.topAnchor constraintEqualToAnchor:card.bottomAnchor constant:14],
+        [giftCircle.widthAnchor constraintEqualToConstant:34],
+        [giftCircle.heightAnchor constraintEqualToConstant:34],
+        [giftIcon.centerXAnchor constraintEqualToAnchor:giftCircle.centerXAnchor],
+        [giftIcon.centerYAnchor constraintEqualToAnchor:giftCircle.centerYAnchor],
+        [giftIcon.widthAnchor constraintEqualToConstant:19],
+        [giftIcon.heightAnchor constraintEqualToConstant:19],
+        [giftLabel.leadingAnchor constraintEqualToAnchor:giftCircle.trailingAnchor constant:10],
+        [giftLabel.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-14],
+        [giftLabel.centerYAnchor constraintEqualToAnchor:giftCircle.centerYAnchor],
     ]];
 }
 
