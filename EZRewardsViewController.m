@@ -201,7 +201,9 @@ static NSDate *RVParseDate(NSString *s) {
     row.axis = UILayoutConstraintAxisHorizontal;
     row.spacing = 10;
     row.distribution = UIStackViewDistributionFillEqually;
-    for (NSDictionary *item in items) {
+    for (id entry in items) {
+        NSDictionary *item = RVDict(entry);
+        if (!item) continue;
         UIImage *symbol = [UIImage systemImageNamed:RVString(item[@"symbol"])] ?: [UIImage systemImageNamed:@"circle.fill"];
         UIImageView *icon = [[UIImageView alloc] initWithImage:[symbol imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
         icon.tintColor = [EZRewardsManager colorFromHex:RVString(item[@"color"]) fallback:EZTheme.goldColor];
@@ -350,11 +352,12 @@ static NSDate *RVParseDate(NSString *s) {
     [self.stack addArrangedSubview:[self sectionTitle:@"BOOSTS"]];
     [self.stack addArrangedSubview:[self boostsForStatus:status]];
     [self.stack addArrangedSubview:[self sectionTitle:@"TASKS"]];
-    NSMutableArray *tasks = [NSMutableArray arrayWithArray:RVArray(status[@"tasks"]) ?: @[]];
+    NSMutableArray *tasks = [NSMutableArray array];
+    for (id entry in RVArray(status[@"tasks"])) if (RVDict(entry)) [tasks addObject:entry];
     // Ready first, open next, claimed last; the server's order breaks ties.
     [tasks sortWithOptions:NSSortStable usingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
-        NSInteger ra = [a[@"ready"] boolValue] ? 0 : ([a[@"claimed"] boolValue] ? 2 : 1);
-        NSInteger rb = [b[@"ready"] boolValue] ? 0 : ([b[@"claimed"] boolValue] ? 2 : 1);
+        NSInteger ra = ([a[@"ready"] respondsToSelector:@selector(boolValue)] && [a[@"ready"] boolValue]) ? 0 : (([a[@"claimed"] respondsToSelector:@selector(boolValue)] && [a[@"claimed"] boolValue]) ? 2 : 1);
+        NSInteger rb = ([b[@"ready"] respondsToSelector:@selector(boolValue)] && [b[@"ready"] boolValue]) ? 0 : (([b[@"claimed"] respondsToSelector:@selector(boolValue)] && [b[@"claimed"] boolValue]) ? 2 : 1);
         return ra < rb ? NSOrderedAscending : (ra > rb ? NSOrderedDescending : NSOrderedSame);
     }];
     for (NSDictionary *task in tasks) [self.stack addArrangedSubview:[self taskCard:task catalog:catalog]];
