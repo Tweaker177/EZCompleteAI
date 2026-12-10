@@ -34,6 +34,8 @@ static const NSInteger kSectionThreads  = 3;
 @property (nonatomic, assign) BOOL loadingThreads;
 @property (nonatomic, assign) BOOL recentExpanded;
 @property (nonatomic, strong) UIView *bottomBar;
+@property (nonatomic, strong) UIView *restoreOverlayView;
+@property (nonatomic, strong) UIView *restoreCardView;
 @property (nonatomic, strong) UILabel *coinBarLabel;
 @property (nonatomic, assign) CGFloat bottomBarHeight;
 @end
@@ -922,6 +924,8 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     card.layer.cornerRadius = 24;
     card.translatesAutoresizingMaskIntoConstraints = NO;
     [overlay addSubview:card];
+    self.restoreOverlayView = overlay;
+    self.restoreCardView = card;
 
     UILabel *title = [[UILabel alloc] init];
     title.text = @"Restore Conversation?";
@@ -986,18 +990,8 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     ]];
 
     __weak typeof(self) weakSelf = self;
-    void (^dismissCard)(void (^)(void)) = ^(void (^completion)(void)) {
-        [UIView animateWithDuration:0.2 animations:^{
-            overlay.alpha = 0;
-            card.transform = CGAffineTransformMakeScale(0.95, 0.95);
-        } completion:^(BOOL finished) {
-            [overlay removeFromSuperview];
-            if (completion) completion();
-        }];
-    };
-
     [restoreButton addAction:[UIAction actionWithHandler:^(UIAction *action) {
-        dismissCard(^{
+        [weakSelf dismissRestoreCardWithCompletion:^{
             // Load full thread with messages
             EZChatThread *full = EZThreadLoad(stub.threadID);
             if (!full) {
@@ -1013,17 +1007,14 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
             EZLogf(EZLogLevelInfo, @"HISTORY", @"Restoring thread: %@", full.threadID);
             if (weakSelf.closeHandler) weakSelf.closeHandler();
             [weakSelf.delegate chatHistoryDidSelectThread:full];
-        });
+        }];
     }] forControlEvents:UIControlEventPrimaryActionTriggered];
 
     [cancelButton addAction:[UIAction actionWithHandler:^(UIAction *action) {
-        dismissCard(nil);
+        [weakSelf dismissRestoreCardWithCompletion:nil];
     }] forControlEvents:UIControlEventPrimaryActionTriggered];
 
-    UITapGestureRecognizer *tapOut = [[UITapGestureRecognizer alloc] initWithActionBlock:^(UITapGestureRecognizer *gesture) {
-        CGPoint point = [gesture locationInView:overlay];
-        if (!CGRectContainsPoint(card.frame, point)) dismissCard(nil);
-    }];
+    UITapGestureRecognizer *tapOut = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(restoreOverlayTapped:)];
     tapOut.cancelsTouchesInView = NO;
     [overlay addGestureRecognizer:tapOut];
 
@@ -1032,6 +1023,31 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         overlay.alpha = 1;
         card.transform = CGAffineTransformIdentity;
     } completion:nil];
+}
+
+- (void)dismissRestoreCardWithCompletion:(void (^)(void))completion {
+    UIView *overlay = self.restoreOverlayView;
+    UIView *card = self.restoreCardView;
+    self.restoreOverlayView = nil;
+    self.restoreCardView = nil;
+    if (!overlay) {
+        if (completion) completion();
+        return;
+    }
+    [UIView animateWithDuration:0.2 animations:^{
+        overlay.alpha = 0;
+        card.transform = CGAffineTransformMakeScale(0.95, 0.95);
+    } completion:^(BOOL finished) {
+        [overlay removeFromSuperview];
+        if (completion) completion();
+    }];
+}
+
+- (void)restoreOverlayTapped:(UITapGestureRecognizer *)gesture {
+    CGPoint point = [gesture locationInView:self.restoreOverlayView];
+    if (!CGRectContainsPoint(self.restoreCardView.frame, point)) {
+        [self dismissRestoreCardWithCompletion:nil];
+    }
 }
 
 // Swipe-to-delete individual thread
