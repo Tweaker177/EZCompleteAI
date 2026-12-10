@@ -3074,6 +3074,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 @property (nonatomic, strong) UIView                *selectionActionOverlay;
 @property (nonatomic, strong) UIView                *musicAudioPromptOverlay;
 @property (nonatomic, assign) BOOL                   selectingPhotos;
+@property (nonatomic, strong) UIButton              *selectionTrashButton;
 @property (nonatomic, copy) NSArray<NSString *>     *musicVideoSourcePaths;
 @property (nonatomic, assign) BOOL                   awaitingElevenVideoMusic;
 @property (nonatomic, strong) UIView                 *musicRenderingOverlay;
@@ -3162,6 +3163,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     [self setupCollectionView];
     [self setupEmptyState];
     [self setupPinchGesture];
+    [self setupSelectionTrashButton];
     if (self.chatAttachmentSelectionMode) {
         self.selectingPhotos = YES;
         if (self.chatAttachmentSelectionLimit == 0) self.chatAttachmentSelectionLimit = 15;
@@ -3735,7 +3737,35 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     [self updateSelectionControls];
 }
 
+- (void)setupSelectionTrashButton {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    button.backgroundColor = [UIColor colorWithRed:0.055 green:0.06 blue:0.13 alpha:0.94];
+    button.layer.cornerRadius = 28.0;
+    button.layer.borderWidth = 1.0;
+    button.layer.borderColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.45].CGColor;
+    button.layer.shadowColor = UIColor.blackColor.CGColor;
+    button.layer.shadowOpacity = 0.35;
+    button.layer.shadowRadius = 8.0;
+    button.layer.shadowOffset = CGSizeMake(0, 3);
+    button.tintColor = [UIColor systemRedColor];
+    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightSemibold];
+    [button setImage:[UIImage systemImageNamed:@"trash" withConfiguration:cfg] forState:UIControlStateNormal];
+    button.accessibilityLabel = NSLocalizedString(@"EZGallery.Delete", nil);
+    [button addTarget:self action:@selector(deleteSelectedTapped) forControlEvents:UIControlEventTouchUpInside];
+    button.hidden = YES;
+    [self.view addSubview:button];
+    [NSLayoutConstraint activateConstraints:@[
+        [button.widthAnchor constraintEqualToConstant:56],
+        [button.heightAnchor constraintEqualToConstant:56],
+        [button.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-16],
+        [button.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor constant:-16],
+    ]];
+    self.selectionTrashButton = button;
+}
+
 - (void)updateSelectionControls {
+    self.selectionTrashButton.hidden = YES;
     if (self.musicVideoPickMode) {
         self.selectingPhotos = YES;
         NSUInteger pickCount = self.selectedPhotoPaths.count;
@@ -3778,6 +3808,9 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
         return;
     }
     NSUInteger count = self.collectionView.indexPathsForSelectedItems.count;
+    self.selectionTrashButton.hidden = NO;
+    self.selectionTrashButton.enabled = count > 0;
+    self.selectionTrashButton.alpha = count > 0 ? 1.0 : 0.45;
     self.selectButton.title = NSLocalizedString(@"EZGallery.Done", nil);
     self.selectionMenuButton = [[UIBarButtonItem alloc]
         initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"]
@@ -4542,19 +4575,93 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
 - (void)deleteSelectedTapped {
     NSArray<NSString *> *paths = [self selectedPhotoPaths];
     if (!paths.count) return;
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZGallery.DeleteTitle", nil)
-        message:[NSString stringWithFormat:NSLocalizedString(@"EZGallery.DeleteMessage", nil), (unsigned long)paths.count]
-        preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZGallery.Delete", nil) style:UIAlertActionStyleDestructive handler:^(__unused UIAlertAction *action) {
-        NSFileManager *fm = [NSFileManager defaultManager];
-        for (NSString *path in paths) [fm removeItemAtPath:path error:nil];
-        [self.thumbnailCache removeAllObjects];
-        self.selectingPhotos = NO;
-        [self loadFilePaths];
-        [self updateSelectionControls];
-    }]];
-    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZGallery.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:alert animated:YES completion:nil];
+    [self presentDeleteConfirmationForPaths:paths];
+}
+
+// The delete confirmation in the gallery's own card style (dimmed
+// overlay + dark card), not the stock system alert.
+- (void)presentDeleteConfirmationForPaths:(NSArray<NSString *> *)paths {
+    UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.72];
+    overlay.alpha = 0;
+    [self.view addSubview:overlay];
+
+    CGFloat cardWidth = MIN(350.0, self.view.bounds.size.width - 36.0);
+    CGFloat cardHeight = 216.0;
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, cardWidth, cardHeight)];
+    card.center = CGPointMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds));
+    card.backgroundColor = [UIColor colorWithRed:0.055 green:0.06 blue:0.13 alpha:1.0];
+    card.layer.cornerRadius = 24.0;
+    card.layer.borderWidth = 1.5;
+    card.layer.borderColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.5].CGColor;
+    card.transform = CGAffineTransformMakeScale(0.82, 0.82);
+    [overlay addSubview:card];
+
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(20, 22, cardWidth - 40, 28)];
+    title.text = NSLocalizedString(@"EZGallery.DeleteTitle", nil);
+    title.textAlignment = NSTextAlignmentCenter;
+    title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
+    title.textColor = [UIColor whiteColor];
+    [card addSubview:title];
+
+    UILabel *message = [[UILabel alloc] initWithFrame:CGRectMake(24, 54, cardWidth - 48, 40)];
+    message.text = paths.count == 1
+        ? NSLocalizedStringWithDefaultValue(@"EZGallery.DeleteMessageOne", nil, [NSBundle mainBundle],
+                                            @"Permanently delete 1 selected photo?", nil)
+        : [NSString stringWithFormat:NSLocalizedString(@"EZGallery.DeleteMessage", nil), (unsigned long)paths.count];
+    message.numberOfLines = 2;
+    message.textAlignment = NSTextAlignmentCenter;
+    message.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
+    message.textColor = [UIColor colorWithWhite:0.72 alpha:1.0];
+    [card addSubview:message];
+
+    void (^dismissThen)(void (^)(void)) = ^(void (^completion)(void)) {
+        [UIView animateWithDuration:0.20 animations:^{
+            overlay.alpha = 0;
+            card.transform = CGAffineTransformMakeScale(0.90, 0.90);
+        } completion:^(BOOL finished) {
+            [overlay removeFromSuperview];
+            if (completion) completion();
+        }];
+    };
+
+    __weak typeof(self) weakSelf = self;
+    UIButton *deleteButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    deleteButton.frame = CGRectMake(20, 108, cardWidth - 40, 50);
+    deleteButton.backgroundColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.16];
+    deleteButton.layer.cornerRadius = 13.0;
+    deleteButton.layer.borderWidth = 1.0;
+    deleteButton.layer.borderColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.45].CGColor;
+    [deleteButton setTitle:NSLocalizedString(@"EZGallery.Delete", nil) forState:UIControlStateNormal];
+    [deleteButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    deleteButton.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+    [deleteButton addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
+        dismissThen(^{
+            NSFileManager *fm = [NSFileManager defaultManager];
+            for (NSString *path in paths) [fm removeItemAtPath:path error:nil];
+            [weakSelf.thumbnailCache removeAllObjects];
+            weakSelf.selectingPhotos = NO;
+            [weakSelf loadFilePaths];
+            [weakSelf updateSelectionControls];
+        });
+    }] forControlEvents:UIControlEventTouchUpInside];
+    [card addSubview:deleteButton];
+
+    UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem];
+    cancel.frame = CGRectMake(40, cardHeight - 48, cardWidth - 80, 34);
+    [cancel setTitle:NSLocalizedString(@"EZGallery.Cancel", nil) forState:UIControlStateNormal];
+    [cancel setTitleColor:[UIColor colorWithWhite:0.75 alpha:1.0] forState:UIControlStateNormal];
+    cancel.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    [cancel addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) { dismissThen(nil); }]
+      forControlEvents:UIControlEventTouchUpInside];
+    [card addSubview:cancel];
+
+    [UIView animateWithDuration:0.36 delay:0 usingSpringWithDamping:0.76 initialSpringVelocity:0.45
+                        options:UIViewAnimationOptionCurveEaseOut animations:^{
+        overlay.alpha = 1;
+        card.transform = CGAffineTransformIdentity;
+    } completion:nil];
 }
 
 // ── Close ─────────────────────────────────────────────────────────────────────
