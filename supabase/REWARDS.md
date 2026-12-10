@@ -1,0 +1,38 @@
+# EZ Rewards deploy
+
+The iOS route is `/functions/v1/ez-rewards` (actions `status`, `sync`, `claim`). The Edge Function lives in the `ezcompleteai-functions` repo (Tweaker177/ezcompleteai-functions, PR #4), where merging to `main` deploys it. Apply the SQL migration first and merge that PR second. Nothing here changes an existing game's table, RPC or Edge Function.
+
+## How it works
+
+- Each game already writes its stakes (debits) and payouts (credits) to `coin_transactions`. `ez_rewards(... 'sync')` reads the new rows for the signed-in player, ignores anything that is not in `ez_reward_game_features`, and for every stake rolls a drop. Credits count as wins.
+- The drop chance is the same at every stake (`drop_chance` in the campaign config). The stake only scales the quantity: `stake / coins_per_item * item.qty_scale`, with the fractional part rounded up at random. At `coins_per_item = 10` a 10-coin stake drops 1 Snowflake and a 100-coin stake drops 10.
+- Free spins have no stake debit, so they do not drop items.
+- Randomness comes from the Edge Function (`crypto.getRandomValues`), never from the app. The app can only ask for a sync, so replaying one is harmless: already counted rows are skipped by a hash kept in `ez_reward_state.recent_keys`.
+- Task coin rewards are paid through `subscriptions.coins_balance` and a `coin_transactions` credit with feature `ez_rewards`.
+- Boosts: `double` (2x item quantity), `lucky` (2x drop chance), `rare` (rare items weighted 3x). They apply to rounds counted while they are active, and they stack in time when claimed again.
+- Likes are a counter on `ez_reward_state.likes`. Nothing else reads it yet.
+
+## Deploy
+
+1. Run the complete `migrations/20261209000000_rewards.sql` once on staging first (SQL Editor, or your usual migration process). It expects `subscriptions`, `coin_transactions` and `auth.users`, and it needs `coin_transactions.created_at`, `.direction`, `.amount`, `.feature` and `.balance_after`.
+2. Merge the `ezcompleteai-functions` PR that adds `supabase/functions/ez-rewards` and its `[functions.ez-rewards] verify_jwt = false` block. The workflow deploys it. The gateway JWT check is off, as for the other game functions, because the function calls Supabase Auth `getUser` itself on every request.
+3. Roulette: find the `feature` string roulette writes to `coin_transactions` and add it, for example `insert into public.ez_reward_game_features values ('<feature>', 'roulette');`.
+4. Start the event: `update public.ez_reward_campaigns set enabled = true where id = 'winter-2026';`. The campaign ships disabled; until it is enabled every action returns `{"campaign": null}` and the app hides the rewards entry.
+
+## New campaign
+
+Insert a row into `ez_reward_campaigns` with its own `id`, dates and `config` (see the `winter-2026` seed). Item art is an SF Symbol name plus a hex color. Task `stat` values: `rounds`, `rounds:<game>`, `wagered`, `winnings`, `wins:<game>`, `drops`, `item:<item id>`, `minItem`, `gamesPlayed`. Games are `slots`, `blackjack` and, once added, `roulette`. Only one enabled campaign is active at a time (the one that started most recently).
+
+## Smoke test on staging
+
+- Signed-out requests get 401; a fresh account's `status` returns zeroed tasks and no items.
+- Play a few paid rounds, call `sync`, and confirm `new_drops` appears and the stats add up to the ledger rows. Call `sync` again immediately and confirm nothing is counted twice.
+- Compare a 10-coin stake with a 100-coin stake over many rounds: the drop rate should match `drop_chance` for both while the quantity per drop is about 10x larger for the 100-coin stake.
+- Claim a finished task and check the wallet change matches the ledger credit; a repeated claim returns 409 and an unfinished task returns 409.
+- Confirm `anon` and `authenticated` cannot execute `ez_rewards` directly.
+
+## Known limits
+
+- A blackjack double or split that writes its own debit row counts as another round.
+- Rounds only count once the app (or anything else) calls `sync`; the iOS client does that after each game and when the rewards screen opens.
+- `coin_transactions.feature` might be constrained by a CHECK in your database. If inserting the `ez_rewards` credit fails, add that value to the constraint.
