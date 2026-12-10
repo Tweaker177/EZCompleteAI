@@ -291,14 +291,11 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.searchController.searchBar.frame = CGRectMake(12, 4, width - 24, 44);
     CGFloat chipX = 16;
     for (UIButton *chip in self.chipButtons) {
-        // Measure every piece at its real size: the title text, the
-        // symbol image (an SF Symbol's image is much wider than its
-        // point size — it carries internal padding), both sets of edge
-        // insets, and the spacing the button puts between image and
-        // title. Under-counting any of these truncates the title.
-        NSString *chipTitle = [chip titleForState:UIControlStateNormal] ?: @"";
-        CGFloat chipWidth = ceil([chipTitle sizeWithAttributes:@{ NSFontAttributeName: chip.titleLabel.font }].width) + 28;
-        if (chip.currentImage) chipWidth += chip.currentImage.size.width + 10 + 8 + 4;
+        // Let the button size itself — it knows its own title, image
+        // and insets. Hand-measured widths kept coming up short and
+        // truncating the titles.
+        [chip sizeToFit];
+        CGFloat chipWidth = chip.bounds.size.width;
         chip.frame = CGRectMake(chipX, 56, chipWidth, 32);
         chipX += chipWidth + 8;
     }
