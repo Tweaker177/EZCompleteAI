@@ -57,11 +57,8 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
 - (instancetype)init {
     if ((self = [super init])) {
         _pendingBanners = [NSMutableArray array];
-<<<<<<< HEAD
         _queuedSyncCompletions = [NSMutableArray array];
-=======
         _knownDoneTasks = [NSMutableSet set];
->>>>>>> f98ddef (Rewards: winter theme, centered drop celebration, in-game task celebration)
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(appBecameActive)
                                                      name:UIApplicationDidBecomeActiveNotification object:nil];
     }
