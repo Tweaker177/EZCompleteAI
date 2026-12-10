@@ -25,6 +25,9 @@
 @property (nonatomic, strong) UIActivityIndicatorView *spinner;
 @property (nonatomic, strong, nullable) AVAudioPlayer *player;
 @property (nonatomic, strong, nullable) NSTimer *previewTimer;
+@property (nonatomic, strong, nullable) AVAssetExportSession *exportSession;
+// YES once a failed passthrough has fallen back to the AppleM4A re-encode.
+@property (nonatomic, assign) BOOL fellBackToReencode;
 @property (nonatomic, assign) CGFloat lastStartFraction;
 @property (nonatomic, assign) CGFloat lastEndFraction;
 @property (nonatomic, assign) BOOL finished;
@@ -266,7 +269,9 @@
     [self stopPreview];
     self.trimButton.enabled = NO;
     self.previewButton.enabled = NO;
-    self.navigationItem.leftBarButtonItem.enabled = NO;
+    // Cancel stays live during the export: a slow re-encode otherwise
+    // leaves the user on a spinner with no way out.
+    self.fellBackToReencode = NO;
     [self.spinner startAnimating];
     [self exportSelectionFrom:[self selectionStart] to:[self selectionEnd] attempt:0];
 }
@@ -285,7 +290,7 @@
     NSString *preset;
     NSString *outExt;
     NSString *outType;
-    if ([presets containsObject:AVAssetExportPresetPassthrough] && passthroughType != nil) {
+    if (!self.fellBackToReencode && [presets containsObject:AVAssetExportPresetPassthrough] && passthroughType != nil) {
         preset = AVAssetExportPresetPassthrough;
         outExt = sourceExt;
         outType = passthroughType;
@@ -297,6 +302,7 @@
 
     AVAssetExportSession *session = [[AVAssetExportSession alloc] initWithAsset:asset presetName:preset];
     if (!session) { [self exportFailed]; return; }
+    self.exportSession = session;
     NSString *name = [NSString stringWithFormat:@"EZTrim-%@.%@", [[NSUUID UUID] UUIDString], outExt];
     NSURL *outURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:name]];
     [[NSFileManager defaultManager] removeItemAtURL:outURL error:nil];
@@ -309,24 +315,41 @@
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
+            // Cancelled mid-export: finishWithURL already ran, so there
+            // is nothing to alert or re-enable here.
+            if (strongSelf.finished) return;
+            strongSelf.exportSession = nil;
             if (session.status != AVAssetExportSessionStatusCompleted) {
+                // A passthrough failure is often just a codec the
+                // passthrough path cannot carry — the re-encode in this
+                // same function very likely succeeds, so try it before
+                // surfacing a failure the app could have recovered from.
+                if (!strongSelf.fellBackToReencode && [preset isEqualToString:AVAssetExportPresetPassthrough]) {
+                    strongSelf.fellBackToReencode = YES;
+                    [strongSelf exportSelectionFrom:start to:end attempt:0];
+                    return;
+                }
                 [strongSelf exportFailed];
                 return;
             }
             NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:outURL.path error:nil];
             unsigned long long size = [attrs[NSFileSize] unsignedLongLongValue];
             if (size > strongSelf.maxBytes) {
-                if (attempt == 0 && size > 0) {
-                    // Estimate missed (re-encode ran hotter than the
-                    // source rate) — shave the end by the overflow and
-                    // export once more rather than failing the share.
+                // The cap math uses the file's average byte rate, so a
+                // dense stretch of a VBR clip can still overshoot — and
+                // shaving the tail once does not converge when the dense
+                // part is at the start. Loop the shave (recomputing the
+                // ratio from the actual exported size each round) and
+                // delete each oversized temp file instead of leaking it.
+                if (attempt < 3 && size > 0) {
                     NSTimeInterval ratio = (NSTimeInterval)strongSelf.maxBytes / (NSTimeInterval)size;
                     NSTimeInterval newEnd = start + (end - start) * ratio * 0.98;
-                    [strongSelf exportSelectionFrom:start to:newEnd attempt:1];
+                    [[NSFileManager defaultManager] removeItemAtURL:outURL error:nil];
+                    [strongSelf exportSelectionFrom:start to:newEnd attempt:attempt + 1];
                     return;
                 }
                 [[NSFileManager defaultManager] removeItemAtURL:outURL error:nil];
-                [strongSelf exportFailed];
+                [strongSelf exportFailedWithMessage:@"That stretch is still too large to share. Try picking a shorter one."];
                 return;
             }
             [strongSelf.spinner stopAnimating];
@@ -336,24 +359,33 @@
 }
 
 - (void)exportFailed {
+    [self exportFailedWithMessage:@"Something went wrong cutting that clip down. The original is untouched."];
+}
+
+- (void)exportFailedWithMessage:(NSString *)message {
+    self.exportSession = nil;
     [self.spinner stopAnimating];
     self.trimButton.enabled = YES;
     self.previewButton.enabled = YES;
     self.navigationItem.leftBarButtonItem.enabled = YES;
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't trim clip"
-                                                                   message:@"Something went wrong cutting that clip down. The original is untouched."
+                                                                   message:message
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
 
 - (void)cancelTapped {
+    // Cancelling mid-export stops the session; the completion handler
+    // sees `finished` and stays quiet instead of alerting.
+    [self.exportSession cancelExport];
     [self finishWithURL:nil duration:0];
 }
 
 - (void)finishWithURL:(NSURL *)url duration:(NSTimeInterval)duration {
     if (self.finished) return;
     self.finished = YES;
+    self.exportSession = nil;
     [self stopPreview];
     void (^completion)(NSURL *, NSTimeInterval) = self.completion;
     [self dismissViewControllerAnimated:YES completion:^{
