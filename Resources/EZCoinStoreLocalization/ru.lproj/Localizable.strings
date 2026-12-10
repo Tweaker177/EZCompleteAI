@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "РАЗОВЫЕ ПОПОЛНЕНИЯ";
 
-"EZCoinStore.DailyCoins" = "🎁 Ежедневные монеты";
+"EZCoinStore.DailyCoins" = "🎁 Монеты + спины бесплатно · 4 ч";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld монет!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld монет + спины!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 Бесплатные монеты!";
+"EZCoinStore.DailyCoins.Free" = "🎁 Монеты + спины бесплатно!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 Далее: %ld ч %ld мин";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "Не выполнен вход в систему";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "Пожалуйста, войдите в систему, чтобы получить свои ежедневные монеты.";
+"EZCoinStore.Alert.SignInDailyCoins" = "Пожалуйста, войдите, чтобы получить бесплатные монеты и спины.";
 
 "EZCoinStore.Alert.NetworkError" = "Сетевая ошибка";
 

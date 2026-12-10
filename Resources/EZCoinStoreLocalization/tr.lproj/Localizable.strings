@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "TEK SEFERLİK YÜKLEMELER";
 
-"EZCoinStore.DailyCoins" = "🎁 Günlük Coinler";
+"EZCoinStore.DailyCoins" = "🎁 Ücretsiz coin + spin · 4 sa";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld Ücretsiz!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld coin + spin!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 Ücretsiz Coinler!";
+"EZCoinStore.DailyCoins.Free" = "🎁 Ücretsiz coin + spin!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 Sonraki: %ld sa %ld dk";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "Oturum Açılmadı";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "Günlük coinlerinizi almak için lütfen oturum açın.";
+"EZCoinStore.Alert.SignInDailyCoins" = "Ücretsiz coin ve spinlerinizi almak için lütfen oturum açın.";
 
 "EZCoinStore.Alert.NetworkError" = "Ağ Hatası";
 

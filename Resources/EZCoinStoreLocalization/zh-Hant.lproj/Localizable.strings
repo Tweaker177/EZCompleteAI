@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "一次性加值";
 
-"EZCoinStore.DailyCoins" = "🎁 每日金幣";
+"EZCoinStore.DailyCoins" = "🎁 免費金幣+旋轉 · 4小時";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld 免費！";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld 金幣+旋轉！";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 免費金幣！";
+"EZCoinStore.DailyCoins.Free" = "🎁 免費金幣+旋轉！";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 下一次：%ld小時 %ld分";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "尚未登入";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "請登入以領取每日金幣。";
+"EZCoinStore.Alert.SignInDailyCoins" = "請登入以領取免費金幣和旋轉。";
 
 "EZCoinStore.Alert.NetworkError" = "網路錯誤";
 

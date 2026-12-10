@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "RECARGAS DE UNA SOLA VEZ";
 
-"EZCoinStore.DailyCoins" = "🎁 Monedas diarias";
+"EZCoinStore.DailyCoins" = "🎁 Monedas + giros · 4 h";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld gratis!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld monedas + giros!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 ¡Monedas gratis!";
+"EZCoinStore.DailyCoins.Free" = "🎁 ¡Monedas + giros gratis!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 Próximo: %ld h %ld min";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "No has iniciado sesión";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "Inicia sesión para reclamar tus monedas diarias.";
+"EZCoinStore.Alert.SignInDailyCoins" = "Inicia sesión para reclamar tus monedas y giros gratis.";
 
 "EZCoinStore.Alert.NetworkError" = "Error de red";
 

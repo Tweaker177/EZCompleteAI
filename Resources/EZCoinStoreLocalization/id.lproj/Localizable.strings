@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "TOP UP SATU KALI";
 
-"EZCoinStore.DailyCoins" = "🎁 Koin Harian";
+"EZCoinStore.DailyCoins" = "🎁 Koin + spin gratis · 4j";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld Gratis!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld koin + spin!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 Koin Gratis!";
+"EZCoinStore.DailyCoins.Free" = "🎁 Koin + spin gratis!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 Berikutnya: %ldh %ldm";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "Belum Masuk";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "Silakan masuk untuk mengklaim koin harian Anda.";
+"EZCoinStore.Alert.SignInDailyCoins" = "Silakan masuk untuk mengklaim koin dan spin gratis Anda.";
 
 "EZCoinStore.Alert.NetworkError" = "Kesalahan Jaringan";
 
