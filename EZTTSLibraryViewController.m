@@ -211,7 +211,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     for (NSUInteger i = 0; i < chipTitles.count; i++) {
         UIButton *chip = [UIButton buttonWithType:UIButtonTypeSystem];
         chip.tag = (NSInteger)i;
-        chip.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+        chip.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
         [chip setTitle:chipTitles[i] forState:UIControlStateNormal];
         if (chipIcons[i].length) {
             UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightSemibold];
@@ -298,7 +298,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         // title. Under-counting any of these truncates the title.
         NSString *chipTitle = [chip titleForState:UIControlStateNormal] ?: @"";
         CGFloat chipWidth = ceil([chipTitle sizeWithAttributes:@{ NSFontAttributeName: chip.titleLabel.font }].width) + 28;
-        if (chip.currentImage) chipWidth += chip.currentImage.size.width + 10 + 8;
+        if (chip.currentImage) chipWidth += chip.currentImage.size.width + 10 + 8 + 4;
         chip.frame = CGRectMake(chipX, 56, chipWidth, 32);
         chipX += chipWidth + 8;
     }
