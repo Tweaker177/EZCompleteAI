@@ -288,7 +288,7 @@ static NSString *const kEZTutorialCompletedPrefix = @"EZFirstRunTutorialComplete
         NSLocalizedString(@"EZNav.NewChat", nil),
         NSLocalizedString(@"EZNav.PhotoGallery", nil),
         NSLocalizedString(@"EZNav.TextToSpeech", nil),
-        NSLocalizedStringWithDefaultValue(@"EZNav.Music", nil, [NSBundle mainBundle], @"AI Music", nil),
+        NSLocalizedStringWithDefaultValue(@"EZNav.Music", nil, [NSBundle mainBundle], @"Music", nil),
         NSLocalizedString(@"EZNav.Files", nil),
         NSLocalizedString(@"EZNav.Sounds", nil),
         NSLocalizedString(@"EZNav.VoiceCloning", nil),
