@@ -267,82 +267,288 @@ static NSString *const kEZTutorialCompletedPrefix = @"EZFirstRunTutorialComplete
     ]];
 }
 
-// The real drawer: the same rows, in the same order, with the same localized
-// labels the menu itself uses. The Coin Store row is highlighted — it is the
-// one new users could not find.
-- (void)buildMenuDemo {
-    UIView *panel = [self demoPanel:392];
-    self.menuDemoView = panel;
+// The real drawer in miniature: wordmark, the gold New Chat banner, the
+// Create & Library card grid, the Have Fun game cards, and the bottom bar
+// — same labels, icons, and colors the drawer itself uses, so the demo
+// cannot drift from what users see. The gold + on the bottom bar gets a
+// ring: it is the coin store entry new users could not find.
+- (UIView *)demoFeatureCard:(NSString *)title icon:(NSString *)icon color:(UIColor *)color {
+    UIView *card = [UIView new];
+    card.backgroundColor = color;
+    card.layer.cornerRadius = 12;
+    card.layer.borderWidth = 1;
+    card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.16].CGColor;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [card.heightAnchor constraintEqualToConstant:38].active = YES;
 
-    UIImageView *burger = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"line.3.horizontal"]];
-    burger.tintColor = UIColor.whiteColor;
-    burger.contentMode = UIViewContentModeScaleAspectFit;
-    burger.translatesAutoresizingMaskIntoConstraints = NO;
-    [panel addSubview:burger];
+    UIImageView *iconView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:icon]];
+    iconView.tintColor = [UIColor colorWithRed:1.0 green:0.78 blue:0.1 alpha:1];
+    iconView.contentMode = UIViewContentModeScaleAspectFit;
+    iconView.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:iconView];
 
-    UILabel *appTitle = [self demoLabel:NSLocalizedString(@"EZNav.AppTitle", nil)
-                                  color:UIColor.whiteColor font:15 weight:UIFontWeightBold];
-    [panel addSubview:appTitle];
+    UILabel *label = [self demoLabel:title color:UIColor.whiteColor font:13 weight:UIFontWeightBold];
+    label.numberOfLines = 2;
+    label.adjustsFontSizeToFitWidth = YES;
+    label.minimumScaleFactor = 0.7;
+    [card addSubview:label];
 
-    NSArray<NSString *> *rowTitles = @[
-        NSLocalizedString(@"EZNav.NewChat", nil),
-        NSLocalizedString(@"EZNav.PhotoGallery", nil),
-        NSLocalizedString(@"EZNav.TextToSpeech", nil),
-        NSLocalizedStringWithDefaultValue(@"EZNav.Music", nil, [NSBundle mainBundle], @"Music", nil),
-        NSLocalizedString(@"EZNav.Files", nil),
-        NSLocalizedString(@"EZNav.Sounds", nil),
-        NSLocalizedString(@"EZNav.VoiceCloning", nil),
-        NSLocalizedString(@"EZNav.BrainRot", nil),
-        NSLocalizedString(@"EZNav.Memories", nil),
-        NSLocalizedString(@"EZNav.CoinStore", nil),
-        NSLocalizedString(@"EZNav.Settings", nil),
-    ];
+    [NSLayoutConstraint activateConstraints:@[
+        [iconView.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:10],
+        [iconView.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
+        [iconView.widthAnchor constraintEqualToConstant:18],
+        [iconView.heightAnchor constraintEqualToConstant:18],
+        [label.leadingAnchor constraintEqualToAnchor:iconView.trailingAnchor constant:8],
+        [label.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-8],
+        [label.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
+    ]];
+    return card;
+}
 
-    UIView *previous = nil;
-    for (NSUInteger i = 0; i < rowTitles.count; i++) {
-        BOOL isStoreRow = (i == 9);
-        UIView *row = [UIView new];
-        row.translatesAutoresizingMaskIntoConstraints = NO;
-        if (isStoreRow) {
-            row.backgroundColor = [UIColor colorWithRed:1.0 green:0.78 blue:0.1 alpha:0.16];
-            row.layer.cornerRadius = 8;
-        }
-        [panel addSubview:row];
-        UILabel *rowLabel = [self demoLabel:rowTitles[i]
-                                      color:isStoreRow ? [UIColor colorWithRed:1.0 green:0.78 blue:0.1 alpha:1] : [UIColor colorWithWhite:0.92 alpha:1]
-                                       font:14 weight:isStoreRow ? UIFontWeightBold : UIFontWeightRegular];
-        [row addSubview:rowLabel];
+- (UIView *)demoGameCard:(NSString *)title subtitle:(NSString *)subtitle icon:(NSString *)icon color:(UIColor *)color {
+    UIView *card = [UIView new];
+    card.backgroundColor = color;
+    card.layer.cornerRadius = 12;
+    card.layer.borderWidth = 1;
+    card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.16].CGColor;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [card.heightAnchor constraintEqualToConstant:58].active = YES;
+
+    UIImageView *iconView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:icon]];
+    iconView.tintColor = [UIColor colorWithRed:1.0 green:0.78 blue:0.1 alpha:1];
+    iconView.contentMode = UIViewContentModeScaleAspectFit;
+    iconView.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:iconView];
+
+    UILabel *label = [self demoLabel:title color:UIColor.whiteColor font:13 weight:UIFontWeightBold];
+    label.adjustsFontSizeToFitWidth = YES;
+    label.minimumScaleFactor = 0.7;
+    [card addSubview:label];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [iconView.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:10],
+        [iconView.topAnchor constraintEqualToAnchor:card.topAnchor constant:8],
+        [iconView.widthAnchor constraintEqualToConstant:20],
+        [iconView.heightAnchor constraintEqualToConstant:20],
+        [label.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:10],
+        [label.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-6],
+    ]];
+    if (subtitle.length) {
+        UILabel *sub = [self demoLabel:subtitle
+                                 color:[UIColor colorWithWhite:0.72 alpha:1] font:10 weight:UIFontWeightRegular];
+        [card addSubview:sub];
         [NSLayoutConstraint activateConstraints:@[
-            [row.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:12],
-            [row.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-12],
-            [row.heightAnchor constraintEqualToConstant:27],
-            previous ? [row.topAnchor constraintEqualToAnchor:previous.bottomAnchor constant:1]
-                     : [row.topAnchor constraintEqualToAnchor:panel.topAnchor constant:46],
-            [rowLabel.leadingAnchor constraintEqualToAnchor:row.leadingAnchor constant:10],
-            [rowLabel.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
+            [sub.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:10],
+            [sub.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-7],
+            [label.bottomAnchor constraintEqualToAnchor:sub.topAnchor constant:-1],
         ]];
-        previous = row;
+    } else {
+        [label.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-9].active = YES;
+    }
+    return card;
+}
+
+- (void)buildMenuDemo {
+    UIView *panel = [self demoPanel:420];
+    self.menuDemoView = panel;
+    UIColor *gold = [UIColor colorWithRed:1.0 green:0.78 blue:0.1 alpha:1];
+
+    // Wordmark row: EZ gold, the rest white, close mark at the right.
+    UILabel *wordmark = [UILabel new];
+    wordmark.translatesAutoresizingMaskIntoConstraints = NO;
+    NSMutableAttributedString *mark = [[NSMutableAttributedString alloc]
+        initWithString:NSLocalizedString(@"EZNav.AppTitle", nil)
+            attributes:@{ NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightBold],
+                          NSForegroundColorAttributeName: UIColor.whiteColor }];
+    [mark addAttribute:NSForegroundColorAttributeName value:gold range:NSMakeRange(0, 2)];
+    wordmark.attributedText = mark;
+    [panel addSubview:wordmark];
+
+    UILabel *closeMark = [self demoLabel:@"✕" color:UIColor.whiteColor font:15 weight:UIFontWeightBold];
+    [panel addSubview:closeMark];
+
+    // The gold New Chat banner.
+    UIView *banner = [UIView new];
+    banner.backgroundColor = gold;
+    banner.layer.cornerRadius = 12;
+    banner.translatesAutoresizingMaskIntoConstraints = NO;
+    [panel addSubview:banner];
+    UIImageView *bannerIcon = [[UIImageView alloc] initWithImage:
+        [UIImage systemImageNamed:@"ellipsis.bubble.fill"]];
+    bannerIcon.tintColor = UIColor.blackColor;
+    bannerIcon.contentMode = UIViewContentModeScaleAspectFit;
+    bannerIcon.translatesAutoresizingMaskIntoConstraints = NO;
+    [banner addSubview:bannerIcon];
+    UILabel *bannerLabel = [self demoLabel:NSLocalizedString(@"EZNav.NewChat", nil)
+                                     color:UIColor.blackColor font:15 weight:UIFontWeightSemibold];
+    [banner addSubview:bannerLabel];
+
+    UILabel *createHeader = [self demoLabel:
+        NSLocalizedStringWithDefaultValue(@"EZNav.CreateLibrary", nil, [NSBundle mainBundle], @"CREATE & LIBRARY", nil)
+        color:[UIColor colorWithWhite:0.6 alpha:1] font:11 weight:UIFontWeightSemibold];
+    [panel addSubview:createHeader];
+
+    // The Create & Library grid: two columns, the drawer's own order.
+    NSArray<NSArray *> *features = @[
+        @[ NSLocalizedString(@"EZNav.PhotoGallery", nil), @"photo.on.rectangle.angled",
+           [UIColor colorWithRed:0.45 green:0.08 blue:0.38 alpha:1] ],
+        @[ NSLocalizedString(@"EZNav.TextToSpeech", nil), @"mic.fill",
+           [UIColor colorWithRed:0.05 green:0.34 blue:0.38 alpha:1] ],
+        @[ NSLocalizedStringWithDefaultValue(@"EZNav.Music", nil, [NSBundle mainBundle], @"Music", nil),
+           @"music.note", [UIColor colorWithRed:0.13 green:0.10 blue:0.48 alpha:1] ],
+        @[ NSLocalizedStringWithDefaultValue(@"EZNav.Dubbing", nil, [NSBundle mainBundle], @"Dubbing", nil),
+           @"captions.bubble.fill", [UIColor colorWithRed:0.25 green:0.15 blue:0.40 alpha:1] ],
+        @[ NSLocalizedString(@"EZNav.Files", nil), @"folder.fill",
+           [UIColor colorWithRed:0.04 green:0.09 blue:0.22 alpha:1] ],
+        @[ NSLocalizedString(@"EZNav.Sounds", nil), @"waveform",
+           [UIColor colorWithRed:0.05 green:0.26 blue:0.45 alpha:1] ],
+        @[ NSLocalizedString(@"EZNav.VoiceCloning", nil), @"person.2.fill",
+           [UIColor colorWithRed:0.04 green:0.23 blue:0.27 alpha:1] ],
+        @[ NSLocalizedString(@"EZNav.Memories", nil), @"brain.head.profile",
+           [UIColor colorWithRed:0.34 green:0.08 blue:0.16 alpha:1] ],
+    ];
+    UIStackView *grid = [[UIStackView alloc] init];
+    grid.axis = UILayoutConstraintAxisVertical;
+    grid.spacing = 8;
+    grid.distribution = UIStackViewDistributionFillEqually;
+    grid.translatesAutoresizingMaskIntoConstraints = NO;
+    [panel addSubview:grid];
+    for (NSUInteger row = 0; row < features.count / 2; row++) {
+        UIStackView *rowStack = [[UIStackView alloc] init];
+        rowStack.axis = UILayoutConstraintAxisHorizontal;
+        rowStack.spacing = 8;
+        rowStack.distribution = UIStackViewDistributionFillEqually;
+        for (NSUInteger col = 0; col < 2; col++) {
+            NSArray *item = features[row * 2 + col];
+            [rowStack addArrangedSubview:[self demoFeatureCard:item[0] icon:item[1] color:item[2]]];
+        }
+        [grid addArrangedSubview:rowStack];
     }
 
-    UILabel *recent = [self demoLabel:NSLocalizedString(@"EZNav.RecentChats", nil)
-                                 color:[UIColor colorWithWhite:0.6 alpha:1] font:12 weight:UIFontWeightSemibold];
-    [panel addSubview:recent];
+    UILabel *funHeader = [self demoLabel:
+        NSLocalizedStringWithDefaultValue(@"EZNav.HaveFun", nil, [NSBundle mainBundle], @"HAVE FUN", nil)
+        color:[UIColor colorWithWhite:0.6 alpha:1] font:11 weight:UIFontWeightSemibold];
+    [panel addSubview:funHeader];
+
+    UIStackView *games = [[UIStackView alloc] init];
+    games.axis = UILayoutConstraintAxisHorizontal;
+    games.spacing = 8;
+    games.distribution = UIStackViewDistributionFillEqually;
+    games.translatesAutoresizingMaskIntoConstraints = NO;
+    [panel addSubview:games];
+    [games addArrangedSubview:[self demoGameCard:
+        NSLocalizedStringWithDefaultValue(@"EZNav.Game.Slots", nil, [NSBundle mainBundle], @"Slots", nil)
+        subtitle:nil icon:@"gamecontroller.fill"
+        color:[UIColor colorWithRed:0.17 green:0.12 blue:0.03 alpha:1]]];
+    [games addArrangedSubview:[self demoGameCard:
+        NSLocalizedStringWithDefaultValue(@"BRSlot.Picker.Blackjack.Title", nil, [NSBundle mainBundle], @"Blackjack", nil)
+        subtitle:NSLocalizedStringWithDefaultValue(@"EZNav.Game.Blackjack.Sub", nil, [NSBundle mainBundle], @"Pays 3:2", nil)
+        icon:@"suit.spade.fill"
+        color:[UIColor colorWithRed:0.03 green:0.30 blue:0.17 alpha:1]]];
+    [games addArrangedSubview:[self demoGameCard:
+        NSLocalizedStringWithDefaultValue(@"BRSlot.Picker.Roulette.Title", nil, [NSBundle mainBundle], @"Roulette", nil)
+        subtitle:NSLocalizedStringWithDefaultValue(@"EZNav.Game.Roulette.Sub", nil, [NSBundle mainBundle], @"Pays 35:1", nil)
+        icon:@"lifepreserver.fill"
+        color:[UIColor colorWithRed:0.45 green:0.06 blue:0.10 alpha:1]]];
+
+    // Bottom bar: Settings at the left, balance and the gold + at the right.
+    UIView *hairline = [UIView new];
+    hairline.backgroundColor = [UIColor colorWithWhite:1 alpha:0.14];
+    hairline.translatesAutoresizingMaskIntoConstraints = NO;
+    [panel addSubview:hairline];
+
+    UIImageView *gear = [[UIImageView alloc] initWithImage:
+        [UIImage systemImageNamed:@"gearshape.fill"]];
+    gear.tintColor = gold;
+    gear.contentMode = UIViewContentModeScaleAspectFit;
+    gear.translatesAutoresizingMaskIntoConstraints = NO;
+    [panel addSubview:gear];
+    UILabel *settings = [self demoLabel:NSLocalizedString(@"EZNav.Settings", nil)
+                                  color:UIColor.whiteColor font:14 weight:UIFontWeightMedium];
+    [panel addSubview:settings];
+    UILabel *chevron = [self demoLabel:@"›" color:[UIColor colorWithWhite:0.6 alpha:1]
+                                  font:15 weight:UIFontWeightRegular];
+    [panel addSubview:chevron];
+
+    UIView *coin = [UIView new];
+    coin.backgroundColor = gold;
+    coin.layer.cornerRadius = 8;
+    coin.translatesAutoresizingMaskIntoConstraints = NO;
+    [panel addSubview:coin];
+    UILabel *balance = [self demoLabel:@"1,000" color:UIColor.whiteColor
+                                  font:14 weight:UIFontWeightSemibold];
+    [panel addSubview:balance];
+    UILabel *plus = [self demoLabel:@"+" color:UIColor.blackColor font:17 weight:UIFontWeightBold];
+    plus.backgroundColor = gold;
+    plus.textAlignment = NSTextAlignmentCenter;
+    plus.layer.cornerRadius = 14;
+    plus.layer.masksToBounds = YES;
+    plus.layer.borderWidth = 2;
+    plus.layer.borderColor = [UIColor colorWithRed:1.0 green:0.78 blue:0.1 alpha:0.55].CGColor;
+    [panel addSubview:plus];
+
     [NSLayoutConstraint activateConstraints:@[
-        [burger.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:16],
-        [burger.topAnchor constraintEqualToAnchor:panel.topAnchor constant:14],
-        [burger.widthAnchor constraintEqualToConstant:20],
-        [burger.heightAnchor constraintEqualToConstant:20],
-        [appTitle.leadingAnchor constraintEqualToAnchor:burger.trailingAnchor constant:10],
-        [appTitle.centerYAnchor constraintEqualToAnchor:burger.centerYAnchor],
-        [recent.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:22],
-        [recent.topAnchor constraintEqualToAnchor:previous.bottomAnchor constant:10],
+        [wordmark.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:16],
+        [wordmark.topAnchor constraintEqualToAnchor:panel.topAnchor constant:12],
+        [closeMark.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-16],
+        [closeMark.centerYAnchor constraintEqualToAnchor:wordmark.centerYAnchor],
+
+        [banner.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:14],
+        [banner.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-14],
+        [banner.topAnchor constraintEqualToAnchor:wordmark.bottomAnchor constant:10],
+        [banner.heightAnchor constraintEqualToConstant:38],
+        [bannerIcon.centerYAnchor constraintEqualToAnchor:banner.centerYAnchor],
+        [bannerIcon.widthAnchor constraintEqualToConstant:20],
+        [bannerIcon.heightAnchor constraintEqualToConstant:20],
+        [bannerIcon.leadingAnchor constraintEqualToAnchor:banner.centerXAnchor constant:-52],
+        [bannerLabel.leadingAnchor constraintEqualToAnchor:bannerIcon.trailingAnchor constant:8],
+        [bannerLabel.centerYAnchor constraintEqualToAnchor:banner.centerYAnchor],
+
+        [createHeader.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:16],
+        [createHeader.topAnchor constraintEqualToAnchor:banner.bottomAnchor constant:12],
+
+        [grid.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:14],
+        [grid.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-14],
+        [grid.topAnchor constraintEqualToAnchor:createHeader.bottomAnchor constant:7],
+
+        [funHeader.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:16],
+        [funHeader.topAnchor constraintEqualToAnchor:grid.bottomAnchor constant:11],
+
+        [games.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:14],
+        [games.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-14],
+        [games.topAnchor constraintEqualToAnchor:funHeader.bottomAnchor constant:7],
+
+        [hairline.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor],
+        [hairline.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor],
+        [hairline.topAnchor constraintEqualToAnchor:games.bottomAnchor constant:11],
+        [hairline.heightAnchor constraintEqualToConstant:0.5],
+
+        [gear.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:16],
+        [gear.topAnchor constraintEqualToAnchor:hairline.bottomAnchor constant:10],
+        [gear.widthAnchor constraintEqualToConstant:18],
+        [gear.heightAnchor constraintEqualToConstant:18],
+        [settings.leadingAnchor constraintEqualToAnchor:gear.trailingAnchor constant:7],
+        [settings.centerYAnchor constraintEqualToAnchor:gear.centerYAnchor],
+        [chevron.leadingAnchor constraintEqualToAnchor:settings.trailingAnchor constant:5],
+        [chevron.centerYAnchor constraintEqualToAnchor:gear.centerYAnchor],
+
+        [plus.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-14],
+        [plus.centerYAnchor constraintEqualToAnchor:gear.centerYAnchor],
+        [plus.widthAnchor constraintEqualToConstant:28],
+        [plus.heightAnchor constraintEqualToConstant:28],
+        [balance.trailingAnchor constraintEqualToAnchor:plus.leadingAnchor constant:-8],
+        [balance.centerYAnchor constraintEqualToAnchor:gear.centerYAnchor],
+        [coin.trailingAnchor constraintEqualToAnchor:balance.leadingAnchor constant:-6],
+        [coin.centerYAnchor constraintEqualToAnchor:gear.centerYAnchor],
+        [coin.widthAnchor constraintEqualToConstant:16],
+        [coin.heightAnchor constraintEqualToConstant:16],
     ]];
 }
 
-// The store in one panel: a balance line, the gold website button, and a plan
-// card — the three shapes that make up the real store's top.
+// The store in one panel: a balance line, the gold website button, a plan
+// card, and the gift box claim — the shapes that make up the real store.
 - (void)buildStoreDemo {
-    UIView *panel = [self demoPanel:264];
+    UIView *panel = [self demoPanel:312];
     self.storeDemoView = panel;
 
     UIView *coin = [UIView new];
@@ -375,6 +581,26 @@ static NSString *const kEZTutorialCompletedPrefix = @"EZFirstRunTutorialComplete
     UIView *cardBar = [self skeletonBar:150 color:[UIColor colorWithWhite:1 alpha:0.45]];
     [card addSubview:cardBar];
 
+    // The 4-hour claim: a gift box and what it pays — coins and spins, both.
+    UIView *giftCircle = [UIView new];
+    giftCircle.backgroundColor = [UIColor colorWithRed:1.0 green:0.78 blue:0.1 alpha:0.16];
+    giftCircle.layer.cornerRadius = 17;
+    giftCircle.translatesAutoresizingMaskIntoConstraints = NO;
+    [panel addSubview:giftCircle];
+    UIImageView *giftIcon = [[UIImageView alloc] initWithImage:
+        [UIImage systemImageNamed:@"gift.fill"]];
+    giftIcon.tintColor = [UIColor colorWithRed:1.0 green:0.78 blue:0.1 alpha:1];
+    giftIcon.contentMode = UIViewContentModeScaleAspectFit;
+    giftIcon.translatesAutoresizingMaskIntoConstraints = NO;
+    [giftCircle addSubview:giftIcon];
+    UILabel *giftLabel = [self demoLabel:
+        NSLocalizedStringWithDefaultValue(@"EZTutorial.CoinStore.FreeClaim", nil, [NSBundle mainBundle],
+                                          @"Free coins + free spins every 4 hours", nil)
+        color:UIColor.whiteColor font:15 weight:UIFontWeightSemibold];
+    giftLabel.adjustsFontSizeToFitWidth = YES;
+    giftLabel.minimumScaleFactor = 0.75;
+    [panel addSubview:giftLabel];
+
     [NSLayoutConstraint activateConstraints:@[
         [coin.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:18],
         [coin.topAnchor constraintEqualToAnchor:panel.topAnchor constant:18],
@@ -398,6 +624,18 @@ static NSString *const kEZTutorialCompletedPrefix = @"EZFirstRunTutorialComplete
         [cardTitle.topAnchor constraintEqualToAnchor:card.topAnchor constant:14],
         [cardBar.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:14],
         [cardBar.topAnchor constraintEqualToAnchor:cardTitle.bottomAnchor constant:12],
+
+        [giftCircle.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:16],
+        [giftCircle.topAnchor constraintEqualToAnchor:card.bottomAnchor constant:14],
+        [giftCircle.widthAnchor constraintEqualToConstant:34],
+        [giftCircle.heightAnchor constraintEqualToConstant:34],
+        [giftIcon.centerXAnchor constraintEqualToAnchor:giftCircle.centerXAnchor],
+        [giftIcon.centerYAnchor constraintEqualToAnchor:giftCircle.centerYAnchor],
+        [giftIcon.widthAnchor constraintEqualToConstant:19],
+        [giftIcon.heightAnchor constraintEqualToConstant:19],
+        [giftLabel.leadingAnchor constraintEqualToAnchor:giftCircle.trailingAnchor constant:10],
+        [giftLabel.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-14],
+        [giftLabel.centerYAnchor constraintEqualToAnchor:giftCircle.centerYAnchor],
     ]];
 }
 
