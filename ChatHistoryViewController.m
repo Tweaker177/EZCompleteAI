@@ -37,6 +37,7 @@ static const NSInteger kSectionThreads  = 3;
 @property (nonatomic, strong) UIView *bottomBar;
 @property (nonatomic, strong) UIView *restoreOverlayView;
 @property (nonatomic, strong) UIView *restoreCardView;
+@property (nonatomic, assign) BOOL restoreDismissing;
 @property (nonatomic, strong) UILabel *coinBarLabel;
 @property (nonatomic, assign) CGFloat bottomBarHeight;
 @end
@@ -144,6 +145,19 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     self.tableView.tableHeaderView = self.searchBar;
     [self setupBottomBar];
     [self reload];
+}
+
+- (void)dealloc {
+    // The restore card is parented to the window, not to this view — if
+    // the drawer goes away while the card is up, nothing else removes it.
+    [self.restoreOverlayView removeFromSuperview];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    if (self.restoreOverlayView) {
+        [self dismissRestoreCardWithCompletion:nil];
+    }
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -923,6 +937,7 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
 // Restore loads the thread and hands it to the delegate, Cancel (or a tap
 // outside the card) does nothing.
 - (void)showRestoreConfirmationForThread:(EZChatThread *)stub {
+    if (self.restoreOverlayView) return;
     [self.view endEditing:YES];
     UIView *host = self.view.window ?: self.view;
 
@@ -1039,6 +1054,10 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
 }
 
 - (void)dismissRestoreCardWithCompletion:(void (^)(void))completion {
+    // A second tap inside the 0.2s fade used to take the nil path below
+    // and run the restore completion a second time, before the first
+    // deferred one — the thread loaded and handed to the delegate twice.
+    if (self.restoreDismissing) return;
     UIView *overlay = self.restoreOverlayView;
     UIView *card = self.restoreCardView;
     self.restoreOverlayView = nil;
@@ -1047,11 +1066,14 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         if (completion) completion();
         return;
     }
+    self.restoreDismissing = YES;
+    __weak typeof(self) weakSelf = self;
     [UIView animateWithDuration:0.2 animations:^{
         overlay.alpha = 0;
         card.transform = CGAffineTransformMakeScale(0.95, 0.95);
     } completion:^(BOOL finished) {
         [overlay removeFromSuperview];
+        weakSelf.restoreDismissing = NO;
         if (completion) completion();
     }];
 }
