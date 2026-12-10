@@ -15,6 +15,7 @@
 #import "EZTheme.h"
 #import "EZEntitlementManager.h"
 #import "EZDubbingViewController.h"
+#import "MemoriesViewController.h"
 
 static NSString * const kCellID        = @"EZThreadCell";
 static NSString * const kNewChatCellID = @"EZDrawerNewChatCell";
@@ -250,10 +251,10 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         @{ @"title": NSLocalizedString(@"EZNav.TextToSpeech", nil),
            @"icon": @"mic.fill", @"action": @"tts",
            @"color": [UIColor colorWithRed:0.05 green:0.34 blue:0.38 alpha:1] },
-        @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Music", nil, [NSBundle mainBundle], @"AI Music", nil),
+        @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Music", nil, [NSBundle mainBundle], @"Music", nil),
            @"icon": @"music.note", @"action": @"music",
            @"color": [UIColor colorWithRed:0.13 green:0.10 blue:0.48 alpha:1] },
-        @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Dubbing", nil, [NSBundle mainBundle], @"Dubbing V1", nil),
+        @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Dubbing", nil, [NSBundle mainBundle], @"Dubbing", nil),
            @"icon": @"captions.bubble.fill", @"action": @"dubbing",
            @"color": [UIColor colorWithRed:0.25 green:0.15 blue:0.40 alpha:1] },
         @{ @"title": NSLocalizedString(@"EZNav.Files", nil),
@@ -265,6 +266,9 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         @{ @"title": NSLocalizedString(@"EZNav.VoiceCloning", nil),
            @"icon": @"person.2.fill", @"action": @"cloning",
            @"color": [UIColor colorWithRed:0.04 green:0.23 blue:0.27 alpha:1] },
+        @{ @"title": NSLocalizedString(@"EZNav.Memories", nil),
+           @"icon": @"brain.head.profile", @"action": @"memories",
+           @"color": [UIColor colorWithRed:0.34 green:0.08 blue:0.16 alpha:1] },
     ];
 }
 
@@ -306,6 +310,15 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     if ([action isEqualToString:@"dubbing"]) {
         EZDubbingViewController *dubbing = [[EZDubbingViewController alloc] init];
         UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:dubbing];
+        navigation.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+        navigation.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+        navigation.navigationBar.tintColor = [EZTheme goldColor];
+        [self presentViewController:navigation animated:YES completion:nil];
+        return;
+    }
+    if ([action isEqualToString:@"memories"]) {
+        MemoriesViewController *memories = [[MemoriesViewController alloc] init];
+        UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:memories];
         navigation.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
         navigation.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
         navigation.navigationBar.tintColor = [EZTheme goldColor];

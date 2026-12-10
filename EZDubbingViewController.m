@@ -183,7 +183,7 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Dubbing V1";
+    self.title = @"Dubbing";
     self.view.backgroundColor = [EZTheme chatBackgroundColor];
     self.jobs = @[];
     self.language = @"es";
