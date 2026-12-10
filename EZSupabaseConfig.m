@@ -130,9 +130,13 @@ void EZFetchActivePromo(void (^completion)(NSDictionary *promo)) {
             if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(livePromo); });
             return;
         }
+        // `URLQueryAllowedCharacterSet` leaves `&`, `=`, and `+` unescaped,
+        // so a hand-typed promo id containing one would break the `eq.`
+        // filter (and fail open, showing an already-claimed card). Slugs
+        // only need the RFC 3986 unreserved set — escape everything else.
         NSString *claimURL = [NSString stringWithFormat:
             @"%@/rest/v1/promo_tap_claims?select=promo_id&promo_id=eq.%@",
-            EZSupabaseURL, [promoID stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]]];
+            EZSupabaseURL, [promoID stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet characterSetWithCharactersInString:@"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"]]];
         NSMutableURLRequest *claimRequest = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:claimURL]];
         claimRequest.timeoutInterval = 10;
         [claimRequest setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
