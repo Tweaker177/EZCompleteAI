@@ -72,6 +72,7 @@ insert into public.ez_reward_game_features (feature, game) values
   ('brainrot_nitro_rally_slots', 'slots'),
   ('brainrot_starlight_odyssey_slots', 'slots'),
   ('brainrot_midnight_foundry_slots', 'slots'),
+  ('brainrot_custom_game', 'slots'),
   ('brainrot_blackjack', 'blackjack'),
   ('brainrot_roulette', 'roulette');
 
