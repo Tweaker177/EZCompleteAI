@@ -163,6 +163,14 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self refreshCoinBar];
+    // coinBalance is only a cache — nil on a fresh launch until some
+    // entitlement response lands — so fetch the real balance every time
+    // the drawer opens instead of showing whatever stale value (or 0)
+    // the cache happens to hold.
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
+        [weakSelf refreshCoinBar];
+    }];
     [self reload];
 }
 
