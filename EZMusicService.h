@@ -225,7 +225,7 @@ typedef NS_ENUM(NSInteger, EZMusicServiceErrorCode) {
 
 /// Submits one of the signed-in user's own TTS clips to the Featured
 /// TTS curation queue. TTS clips live only on this device, so unlike a
-/// song share the audio bytes themselves ride in the payload (12 MB
+/// song share the audio bytes themselves ride in the payload (25 MB
 /// max, enforced server-side). `clipUUID` is the clip's manifest uuid
 /// and dedupes re-shares of the same clip. Nothing goes public on
 /// submit: the clip appears on the Featured TTS playlist only after
@@ -285,7 +285,7 @@ typedef NS_ENUM(NSInteger, EZMusicServiceErrorCode) {
 
 /// Submits one of the signed-in user's own sounds to the Featured
 /// Sounds curation queue. Sounds live only on this device, so the
-/// audio bytes ride in the payload (12 MB max, server-enforced).
+/// audio bytes ride in the payload (25 MB max, server-enforced).
 /// `clipUUID` is the sound's manifest uuid and dedupes re-shares.
 /// Nothing goes public on submit: the sound joins the library only
 /// after the admin approves it.

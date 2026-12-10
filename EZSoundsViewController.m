@@ -1390,33 +1390,45 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
             return;
         }
         NSURL *audioURL = [[EZSoundLibraryManager sharedManager] absoluteURLForEntry:entry];
-        NSData *audioData = audioURL ? [NSData dataWithContentsOfURL:audioURL] : nil;
-        if (!audioData.length) {
+        // Size first: an over-cap sound was fully read into memory before
+        // being rejected, and the read of up to 25 MB froze the sheet.
+        NSDictionary *attrs = audioURL ? [[NSFileManager defaultManager] attributesOfItemAtPath:audioURL.path error:nil] : nil;
+        unsigned long long fileSize = [attrs[NSFileSize] unsignedLongLongValue];
+        if (fileSize == 0) {
             [weakSelf presentFeaturedShareResult:@"That sound's audio file is missing." title:@"Couldn't share sound"];
             return;
         }
-        if (audioData.length > 25 * 1024 * 1024) {
+        if (fileSize > 25 * 1024 * 1024) {
             [weakSelf presentFeaturedShareResult:@"That sound is over the 25 MB sharing limit. Shorter sounds can be shared." title:@"Sound too large"];
             return;
         }
         NSString *ext = audioURL.pathExtension.lowercaseString ?: @"mp3";
-        [[EZMusicService sharedService] submitSoundWithTitle:title
-                                                      prompt:entry.prompt
-                                                        tags:entry.tags
-                                                artistCredit:nil
-                                                  durationMs:(NSInteger)llround(entry.duration * 1000.0)
-                                                    clipUUID:entry.uuid
-                                                   audioData:audioData
-                                               fileExtension:ext
-                                                  completion:^(NSError *error) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (error) {
-                    [weakSelf presentFeaturedShareResult:error.localizedDescription title:@"Couldn't share sound"];
-                } else {
-                    [weakSelf presentFeaturedShareResult:@"Your sound is in the Featured Sounds queue. It will appear in the library once it's approved." title:@"Sent for review"];
-                }
-            });
-        }];
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSData *audioData = [NSData dataWithContentsOfURL:audioURL];
+            if (!audioData.length) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [weakSelf presentFeaturedShareResult:@"That sound's audio file is missing." title:@"Couldn't share sound"];
+                });
+                return;
+            }
+            [[EZMusicService sharedService] submitSoundWithTitle:title
+                                                          prompt:entry.prompt
+                                                            tags:entry.tags
+                                                    artistCredit:nil
+                                                      durationMs:(NSInteger)llround(entry.duration * 1000.0)
+                                                        clipUUID:entry.uuid
+                                                       audioData:audioData
+                                                   fileExtension:ext
+                                                      completion:^(NSError *error) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (error) {
+                        [weakSelf presentFeaturedShareResult:error.localizedDescription title:@"Couldn't share sound"];
+                    } else {
+                        [weakSelf presentFeaturedShareResult:@"Your sound is in the Featured Sounds queue. It will appear in the library once it's approved." title:@"Sent for review"];
+                    }
+                });
+            }];
+        });
     }];
     [sheet addButtonWithTitle:NSLocalizedString(@"EZSounds.Cancel", nil)
                   destructive:NO handler:nil];
