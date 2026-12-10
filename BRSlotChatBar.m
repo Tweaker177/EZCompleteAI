@@ -1177,11 +1177,171 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     sheet.modalPresentationStyle = UIModalPresentationPageSheet;
     sheet.sheetPresentationController.detents = @[[UISheetPresentationControllerDetent largeDetent]];
     sheet.sheetPresentationController.prefersGrabberVisible = YES;
+
+    // The waiting card: a trophy podium over the three game scenes, all
+    // code-drawn (SF Symbols + shapes) so it renders the instant the
+    // sheet opens — no asset loads between the tap and the card.
     UIView *waiting = [UIView new];
     waiting.translatesAutoresizingMaskIntoConstraints = NO;
+    waiting.layer.cornerRadius = 26;
+    waiting.layer.borderWidth = 1;
+    waiting.layer.borderColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:.35].CGColor;
+    waiting.layer.shadowColor = UIColor.blackColor.CGColor;
+    waiting.layer.shadowOpacity = .45;
+    waiting.layer.shadowRadius = 24;
+    waiting.layer.shadowOffset = CGSizeMake(0, 10);
+    waiting.backgroundColor = [UIColor colorWithRed:.11 green:.05 blue:.24 alpha:1];
     [sheet.view addSubview:waiting];
+
+    UIColor *gold = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
+    UIImageView *(^trophy)(CGFloat, UIColor *) = ^UIImageView *(CGFloat points, UIColor *tint) {
+        UIImageSymbolConfiguration *config =
+            [UIImageSymbolConfiguration configurationWithPointSize:points weight:UIImageSymbolWeightSemibold];
+        UIImageView *view = [[UIImageView alloc] initWithImage:
+            [UIImage systemImageNamed:@"trophy.fill" withConfiguration:config]];
+        view.tintColor = tint;
+        view.contentMode = UIViewContentModeScaleAspectFit;
+        view.translatesAutoresizingMaskIntoConstraints = NO;
+        return view;
+    };
+    UIImageView *silverTrophy = trophy(38, [UIColor colorWithRed:.75 green:.79 blue:.86 alpha:1]);
+    UIImageView *goldTrophy = trophy(62, gold);
+    UIImageView *bronzeTrophy = trophy(38, [UIColor colorWithRed:.82 green:.54 blue:.31 alpha:1]);
+    [waiting addSubview:silverTrophy];
+    [waiting addSubview:goldTrophy];
+    [waiting addSubview:bronzeTrophy];
+    // A slow pulse on the gold trophy so the card feels alive while it waits.
+    [UIView animateWithDuration:1.1 delay:0
+                        options:UIViewAnimationOptionAutoreverse | UIViewAnimationOptionRepeat |
+                                UIViewAnimationOptionAllowUserInteraction
+                     animations:^{ goldTrophy.transform = CGAffineTransformMakeScale(1.07, 1.07); }
+                     completion:nil];
+
+    UIView *(^podium)(NSString *, CGFloat) = ^UIView *(NSString *place, CGFloat height) {
+        UIView *block = [UIView new];
+        block.backgroundColor = [UIColor colorWithWhite:1 alpha:.10];
+        block.layer.cornerRadius = 6;
+        block.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
+        block.translatesAutoresizingMaskIntoConstraints = NO;
+        [block.heightAnchor constraintEqualToConstant:height].active = YES;
+        UILabel *number = [UILabel new];
+        number.text = place;
+        number.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack];
+        number.textColor = [UIColor colorWithWhite:1 alpha:.55];
+        number.translatesAutoresizingMaskIntoConstraints = NO;
+        [block addSubview:number];
+        [NSLayoutConstraint activateConstraints:@[
+            [number.centerXAnchor constraintEqualToAnchor:block.centerXAnchor],
+            [number.topAnchor constraintEqualToAnchor:block.topAnchor constant:3]]];
+        return block;
+    };
+    UIView *silverBlock = podium(@"2", 26);
+    UIView *goldBlock = podium(@"1", 40);
+    UIView *bronzeBlock = podium(@"3", 18);
+    [waiting addSubview:silverBlock];
+    [waiting addSubview:goldBlock];
+    [waiting addSubview:bronzeBlock];
+
+    // Three mini scenes: slot machine, card table, roulette wheel.
+    UIView *(^tile)(UIColor *) = ^UIView *(UIColor *fill) {
+        UIView *view = [UIView new];
+        view.backgroundColor = fill;
+        view.layer.cornerRadius = 12;
+        view.layer.borderWidth = 1;
+        view.layer.borderColor = [UIColor colorWithWhite:1 alpha:.16].CGColor;
+        view.translatesAutoresizingMaskIntoConstraints = NO;
+        [view.heightAnchor constraintEqualToConstant:58].active = YES;
+        return view;
+    };
+    UILabel *(^glyph)(NSString *, CGFloat, UIColor *) = ^UILabel *(NSString *text, CGFloat size, UIColor *color) {
+        UILabel *label = [UILabel new];
+        label.text = text;
+        label.font = [UIFont systemFontOfSize:size weight:UIFontWeightBlack];
+        label.textColor = color;
+        label.textAlignment = NSTextAlignmentCenter;
+        label.translatesAutoresizingMaskIntoConstraints = NO;
+        return label;
+    };
+
+    UIView *slotTile = tile([UIColor colorWithRed:.10 green:.06 blue:.24 alpha:1]);
+    NSArray<NSString *> *reelGlyphs = @[@"7", @"★", @"◆"];
+    NSArray<UIColor *> *reelColors = @[UIColor.systemRedColor, gold,
+                                       [UIColor colorWithRed:.62 green:.45 blue:1 alpha:1]];
+    UIView *previousReel = nil;
+    for (NSUInteger i = 0; i < reelGlyphs.count; i++) {
+        UIView *reel = [UIView new];
+        reel.backgroundColor = [UIColor colorWithWhite:1 alpha:.92];
+        reel.layer.cornerRadius = 5;
+        reel.translatesAutoresizingMaskIntoConstraints = NO;
+        [slotTile addSubview:reel];
+        UILabel *mark = glyph(reelGlyphs[i], 15, reelColors[i]);
+        [reel addSubview:mark];
+        [NSLayoutConstraint activateConstraints:@[
+            [reel.widthAnchor constraintEqualToConstant:17],
+            [reel.heightAnchor constraintEqualToConstant:26],
+            [reel.centerYAnchor constraintEqualToAnchor:slotTile.centerYAnchor],
+            previousReel
+                ? [reel.leadingAnchor constraintEqualToAnchor:previousReel.trailingAnchor constant:4]
+                : [reel.leadingAnchor constraintEqualToAnchor:slotTile.leadingAnchor constant:9],
+            [mark.centerXAnchor constraintEqualToAnchor:reel.centerXAnchor],
+            [mark.centerYAnchor constraintEqualToAnchor:reel.centerYAnchor]]];
+        previousReel = reel;
+    }
+    UIView *leverKnob = [UIView new];
+    leverKnob.backgroundColor = UIColor.systemRedColor;
+    leverKnob.layer.cornerRadius = 5;
+    leverKnob.translatesAutoresizingMaskIntoConstraints = NO;
+    [slotTile addSubview:leverKnob];
+    [NSLayoutConstraint activateConstraints:@[
+        [leverKnob.widthAnchor constraintEqualToConstant:10],
+        [leverKnob.heightAnchor constraintEqualToConstant:10],
+        [leverKnob.trailingAnchor constraintEqualToAnchor:slotTile.trailingAnchor constant:-6],
+        [leverKnob.topAnchor constraintEqualToAnchor:slotTile.topAnchor constant:9]]];
+
+    UIView *tableTile = tile([UIColor colorWithRed:.03 green:.30 blue:.17 alpha:1]);
+    UILabel *spade = glyph(@"♠", 24, UIColor.whiteColor);
+    UILabel *heart = glyph(@"♥", 24, [UIColor colorWithRed:1 green:.45 blue:.45 alpha:1]);
+    UIView *chip = [UIView new];
+    chip.backgroundColor = gold;
+    chip.layer.cornerRadius = 8;
+    chip.layer.borderWidth = 2;
+    chip.layer.borderColor = [UIColor colorWithWhite:1 alpha:.75].CGColor;
+    chip.translatesAutoresizingMaskIntoConstraints = NO;
+    [tableTile addSubview:spade];
+    [tableTile addSubview:heart];
+    [tableTile addSubview:chip];
+    [NSLayoutConstraint activateConstraints:@[
+        [spade.leadingAnchor constraintEqualToAnchor:tableTile.leadingAnchor constant:10],
+        [spade.centerYAnchor constraintEqualToAnchor:tableTile.centerYAnchor],
+        [heart.leadingAnchor constraintEqualToAnchor:spade.trailingAnchor constant:2],
+        [heart.centerYAnchor constraintEqualToAnchor:tableTile.centerYAnchor],
+        [chip.widthAnchor constraintEqualToConstant:16],
+        [chip.heightAnchor constraintEqualToConstant:16],
+        [chip.trailingAnchor constraintEqualToAnchor:tableTile.trailingAnchor constant:-9],
+        [chip.centerYAnchor constraintEqualToAnchor:tableTile.centerYAnchor]]];
+
+    UIView *rouletteTile = tile([UIColor colorWithRed:.45 green:.06 blue:.10 alpha:1]);
+    UIImageSymbolConfiguration *wheelConfig =
+        [UIImageSymbolConfiguration configurationWithPointSize:30 weight:UIImageSymbolWeightSemibold];
+    UIImageView *wheel = [[UIImageView alloc] initWithImage:
+        [UIImage systemImageNamed:@"lifepreserver.fill" withConfiguration:wheelConfig]];
+    wheel.tintColor = gold;
+    wheel.contentMode = UIViewContentModeScaleAspectFit;
+    wheel.translatesAutoresizingMaskIntoConstraints = NO;
+    [rouletteTile addSubview:wheel];
+    [NSLayoutConstraint activateConstraints:@[
+        [wheel.centerXAnchor constraintEqualToAnchor:rouletteTile.centerXAnchor],
+        [wheel.centerYAnchor constraintEqualToAnchor:rouletteTile.centerYAnchor]]];
+
+    UIStackView *scenes = [[UIStackView alloc] initWithArrangedSubviews:@[slotTile, tableTile, rouletteTile]];
+    scenes.axis = UILayoutConstraintAxisHorizontal;
+    scenes.spacing = 10;
+    scenes.distribution = UIStackViewDistributionFillEqually;
+    scenes.translatesAutoresizingMaskIntoConstraints = NO;
+    [waiting addSubview:scenes];
+
     UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
-    spinner.color = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
+    spinner.color = gold;
     spinner.translatesAutoresizingMaskIntoConstraints = NO;
     [spinner startAnimating];
     [waiting addSubview:spinner];
@@ -1193,18 +1353,48 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     label.numberOfLines = 0;
     label.translatesAutoresizingMaskIntoConstraints = NO;
     [waiting addSubview:label];
+
     UILayoutGuide *safe = sheet.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
         [waiting.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
         [waiting.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],
-        [waiting.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:32],
-        [waiting.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-32],
+        [waiting.widthAnchor constraintLessThanOrEqualToConstant:340],
+        [waiting.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:24],
+        [waiting.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor constant:-24],
+
+        [goldTrophy.centerXAnchor constraintEqualToAnchor:waiting.centerXAnchor],
+        [goldTrophy.topAnchor constraintEqualToAnchor:waiting.topAnchor constant:26],
+        [goldTrophy.widthAnchor constraintEqualToConstant:72],
+        [goldTrophy.heightAnchor constraintEqualToConstant:62],
+        [silverTrophy.trailingAnchor constraintEqualToAnchor:goldTrophy.leadingAnchor constant:-16],
+        [silverTrophy.bottomAnchor constraintEqualToAnchor:goldTrophy.bottomAnchor constant:14],
+        [silverTrophy.widthAnchor constraintEqualToConstant:46],
+        [silverTrophy.heightAnchor constraintEqualToConstant:40],
+        [bronzeTrophy.leadingAnchor constraintEqualToAnchor:goldTrophy.trailingAnchor constant:16],
+        [bronzeTrophy.bottomAnchor constraintEqualToAnchor:goldTrophy.bottomAnchor constant:22],
+        [bronzeTrophy.widthAnchor constraintEqualToConstant:46],
+        [bronzeTrophy.heightAnchor constraintEqualToConstant:40],
+
+        [goldBlock.centerXAnchor constraintEqualToAnchor:waiting.centerXAnchor],
+        [goldBlock.widthAnchor constraintEqualToConstant:64],
+        [goldBlock.topAnchor constraintEqualToAnchor:goldTrophy.bottomAnchor constant:4],
+        [silverBlock.trailingAnchor constraintEqualToAnchor:goldBlock.leadingAnchor constant:-6],
+        [silverBlock.widthAnchor constraintEqualToConstant:56],
+        [silverBlock.bottomAnchor constraintEqualToAnchor:goldBlock.bottomAnchor],
+        [bronzeBlock.leadingAnchor constraintEqualToAnchor:goldBlock.trailingAnchor constant:6],
+        [bronzeBlock.widthAnchor constraintEqualToConstant:56],
+        [bronzeBlock.bottomAnchor constraintEqualToAnchor:goldBlock.bottomAnchor],
+
+        [scenes.leadingAnchor constraintEqualToAnchor:waiting.leadingAnchor constant:20],
+        [scenes.trailingAnchor constraintEqualToAnchor:waiting.trailingAnchor constant:-20],
+        [scenes.topAnchor constraintEqualToAnchor:goldBlock.bottomAnchor constant:20],
+
         [spinner.centerXAnchor constraintEqualToAnchor:waiting.centerXAnchor],
-        [spinner.topAnchor constraintEqualToAnchor:waiting.topAnchor],
-        [label.topAnchor constraintEqualToAnchor:spinner.bottomAnchor constant:14],
-        [label.leadingAnchor constraintEqualToAnchor:waiting.leadingAnchor],
-        [label.trailingAnchor constraintEqualToAnchor:waiting.trailingAnchor],
-        [label.bottomAnchor constraintEqualToAnchor:waiting.bottomAnchor]]];
+        [spinner.topAnchor constraintEqualToAnchor:scenes.bottomAnchor constant:20],
+        [label.topAnchor constraintEqualToAnchor:spinner.bottomAnchor constant:12],
+        [label.leadingAnchor constraintEqualToAnchor:waiting.leadingAnchor constant:20],
+        [label.trailingAnchor constraintEqualToAnchor:waiting.trailingAnchor constant:-20],
+        [label.bottomAnchor constraintEqualToAnchor:waiting.bottomAnchor constant:-24]]];
     objc_setAssociatedObject(sheet, @"br_waitingView", waiting, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(sheet, @"br_waitingLabel", label, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(sheet, @"br_waitingSpinner", spinner, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
