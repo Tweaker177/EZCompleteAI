@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "NẠP MỘT LẦN";
 
-"EZCoinStore.DailyCoins" = "🎁 Xu hằng ngày";
+"EZCoinStore.DailyCoins" = "🎁 Xu + lượt quay miễn phí · 4g";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld miễn phí!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld xu + lượt quay!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 Xu miễn phí!";
+"EZCoinStore.DailyCoins.Free" = "🎁 Xu + lượt quay miễn phí!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 Tiếp theo: %ldg %ldp";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "Chưa đăng nhập";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "Vui lòng đăng nhập để nhận xu hằng ngày.";
+"EZCoinStore.Alert.SignInDailyCoins" = "Vui lòng đăng nhập để nhận xu và lượt quay miễn phí.";
 
 "EZCoinStore.Alert.NetworkError" = "Lỗi mạng";
 

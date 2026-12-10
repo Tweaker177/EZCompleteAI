@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "RICARICHE UNA TANTUM";
 
-"EZCoinStore.DailyCoins" = "🎁 Monete giornaliere";
+"EZCoinStore.DailyCoins" = "🎁 Monete + spin gratis · 4h";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld gratis!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld monete + spin!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 Monete gratis!";
+"EZCoinStore.DailyCoins.Free" = "🎁 Monete + spin gratis!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 Prossimo: %ldh %ldm";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "Accesso non effettuato";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "Accedi per riscattare le tue monete giornaliere.";
+"EZCoinStore.Alert.SignInDailyCoins" = "Accedi per riscattare le tue monete e i tuoi spin gratuiti.";
 
 "EZCoinStore.Alert.NetworkError" = "Errore di rete";
 

@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "일회성 충전";
 
-"EZCoinStore.DailyCoins" = "🎁 데일리 코인";
+"EZCoinStore.DailyCoins" = "🎁 무료 코인 + 스핀 · 4시간";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld 무료!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld 코인 + 스핀!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 무료 코인!";
+"EZCoinStore.DailyCoins.Free" = "🎁 무료 코인 + 스핀!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 다음: %ld시간 %ld분";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "로그인되어 있지 않음";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "데일리 코인을 받으려면 로그인하세요.";
+"EZCoinStore.Alert.SignInDailyCoins" = "무료 코인과 스핀을 받으려면 로그인하세요.";
 
 "EZCoinStore.Alert.NetworkError" = "네트워크 오류";
 

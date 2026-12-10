@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "عمليات الشحن لمرة واحدة";
 
-"EZCoinStore.DailyCoins" = "🎁 العملات اليومية";
+"EZCoinStore.DailyCoins" = "🎁 عملات + لفات مجانية · 4س";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld مجانًا!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld عملة + لفات!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 عملات مجانية!";
+"EZCoinStore.DailyCoins.Free" = "🎁 عملات + لفات مجانية!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 التالي: %ldس %ldد";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "لم تسجل الدخول";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "يرجى تسجيل الدخول للحصول على عملاتك اليومية.";
+"EZCoinStore.Alert.SignInDailyCoins" = "يرجى تسجيل الدخول للحصول على عملاتك ولفاتك المجانية.";
 
 "EZCoinStore.Alert.NetworkError" = "خطأ في الشبكة";
 
