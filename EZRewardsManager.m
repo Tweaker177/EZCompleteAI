@@ -32,6 +32,7 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
 @property (nonatomic, readwrite, nullable) NSDictionary *latest;
 @property (nonatomic) BOOL syncInFlight;
 @property (nonatomic) BOOL syncQueued;
+@property (nonatomic, strong) NSMutableArray<EZRewardsCompletion> *queuedSyncCompletions;
 @property (nonatomic, strong, nullable) NSTimer *debounce;
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *pendingBanners;
 @property (nonatomic) BOOL showingBanner;
@@ -49,6 +50,7 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
 - (instancetype)init {
     if ((self = [super init])) {
         _pendingBanners = [NSMutableArray array];
+        _queuedSyncCompletions = [NSMutableArray array];
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(appBecameActive)
                                                      name:UIApplicationDidBecomeActiveNotification object:nil];
     }
@@ -158,7 +160,7 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
     }
     if (self.syncInFlight) {
         self.syncQueued = YES;
-        if (completion) completion(self.latest, nil);
+        if (completion) [self.queuedSyncCompletions addObject:completion];
         return;
     }
     self.syncInFlight = YES;
@@ -166,6 +168,9 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
         self.syncInFlight = NO;
         if (json) [self acceptResponse:json];
         if (completion) completion(json, errorMessage);
+        NSArray<EZRewardsCompletion> *queued = [self.queuedSyncCompletions copy];
+        [self.queuedSyncCompletions removeAllObjects];
+        for (EZRewardsCompletion queuedCompletion in queued) queuedCompletion(json, errorMessage);
         if (self.syncQueued) {
             self.syncQueued = NO;
             [self syncNow:nil];
@@ -211,8 +216,9 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
 #pragma mark - Drop banner
 
 - (NSDictionary *)itemNamed:(NSString *)itemId {
-    for (NSDictionary *item in RWArray(self.latest[@"items"])) {
-        if ([RWString(item[@"id"]) isEqualToString:itemId]) return item;
+    for (id entry in RWArray(self.latest[@"items"])) {
+        NSDictionary *item = RWDict(entry);
+        if (item && [RWString(item[@"id"]) isEqualToString:itemId]) return item;
     }
     return nil;
 }
