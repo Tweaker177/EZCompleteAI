@@ -206,19 +206,17 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     [self.headerView addSubview:searchBar];
 
     NSArray<NSString *> *chipTitles = @[ @"All", @"Favorites", @"Recent" ];
-    NSArray<NSString *> *chipIcons = @[ @"", @"star", @"clock" ];
     NSMutableArray<UIButton *> *chips = [NSMutableArray array];
     for (NSUInteger i = 0; i < chipTitles.count; i++) {
         UIButton *chip = [UIButton buttonWithType:UIButtonTypeSystem];
         chip.tag = (NSInteger)i;
         chip.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+        chip.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
         [chip setTitle:chipTitles[i] forState:UIControlStateNormal];
-        if (chipIcons[i].length) {
-            UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightSemibold];
-            [chip setImage:[[UIImage systemImageNamed:chipIcons[i]] imageWithConfiguration:cfg] forState:UIControlStateNormal];
-            chip.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
-            chip.titleEdgeInsets = UIEdgeInsetsMake(0, 5, 0, 0);
-        }
+        // No icons on the chips: a button carrying an image plus edge
+        // insets under-reports its fitting size, which truncated the
+        // Favorites and Recent titles three builds in a row. Text-only
+        // chips size exactly (the All chip never truncated).
         chip.contentEdgeInsets = UIEdgeInsetsMake(0, 14, 0, 14);
         chip.layer.cornerRadius = 16;
         chip.clipsToBounds = YES;
