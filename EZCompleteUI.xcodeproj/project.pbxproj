@@ -124,6 +124,7 @@
 		A2000000000000000000003B /* EZTTSVoiceService.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003B /* EZTTSVoiceService.m */; };
 		A2000000000000000000003C /* EZVoicePickerViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003C /* EZVoicePickerViewController.m */; };
 		A2000000000000000000003D /* EZWaveformRangeSelector.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003D /* EZWaveformRangeSelector.m */; };
+		A2000000000000000000EF02 /* EZShareTrimViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000EF02 /* EZShareTrimViewController.m */; };
 		A2000000000000000000003E /* BRCommunityAdminViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003E /* BRCommunityAdminViewController.m */; };
 		A2000000000000000000003F /* EZSupabaseConfig.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003F /* EZSupabaseConfig.m */; };
 		A20000000000000000000040 /* EZCoinLedgerViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000040 /* EZCoinLedgerViewController.m */; };
@@ -295,6 +296,8 @@
 		A1000000000000000000003B /* EZTTSVoiceService.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZTTSVoiceService.m; sourceTree = "<group>"; };
 		A1000000000000000000003C /* EZVoicePickerViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZVoicePickerViewController.m; sourceTree = "<group>"; };
 		A1000000000000000000003D /* EZWaveformRangeSelector.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZWaveformRangeSelector.m; sourceTree = "<group>"; };
+		A1000000000000000000EF01 /* EZShareTrimViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EZShareTrimViewController.h; sourceTree = "<group>"; };
+		A1000000000000000000EF02 /* EZShareTrimViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZShareTrimViewController.m; sourceTree = "<group>"; };
 		A1000000000000000000003E /* BRCommunityAdminViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRCommunityAdminViewController.m; sourceTree = "<group>"; };
 		A1000000000000000000003F /* EZSupabaseConfig.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZSupabaseConfig.m; sourceTree = "<group>"; };
 		A10000000000000000000040 /* EZCoinLedgerViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZCoinLedgerViewController.m; sourceTree = "<group>"; };
@@ -502,6 +505,8 @@
 				A1000000000000000000003B /* EZTTSVoiceService.m */,
 				A1000000000000000000003C /* EZVoicePickerViewController.m */,
 				A1000000000000000000003D /* EZWaveformRangeSelector.m */,
+				A1000000000000000000EF01 /* EZShareTrimViewController.h */,
+				A1000000000000000000EF02 /* EZShareTrimViewController.m */,
 				A1000000000000000000003E /* BRCommunityAdminViewController.m */,
 				A1000000000000000000003F /* EZSupabaseConfig.m */,
 				A10000000000000000000040 /* EZCoinLedgerViewController.m */,
@@ -787,6 +792,7 @@
 				8C09AD2430AF919200F964F8 /* mz_crypt_apple.c in Sources */,
 				A2000000000000000000003C /* EZVoicePickerViewController.m in Sources */,
 				A2000000000000000000003D /* EZWaveformRangeSelector.m in Sources */,
+				A2000000000000000000EF02 /* EZShareTrimViewController.m in Sources */,
 				A2000000000000000000003E /* BRCommunityAdminViewController.m in Sources */,
 				8C09AD2030AF8FFB00F964F8 /* mz_zip_rw.c in Sources */,
 				8C09AD1D30AF8FFB00F964F8 /* mz_strm_wzaes.c in Sources */,

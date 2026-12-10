@@ -22,6 +22,7 @@
 #import "EZTTSLibraryManager.h"
 #import "EZTTSLibraryClipCell.h"
 #import "EZTTSClipEditViewController.h"
+#import "EZShareTrimViewController.h"
 #import "TextToSpeechViewController.h"
 #import "EZMediaPlayerManager.h"
 #import "EZCommunityTTSViewController.h"
@@ -1121,36 +1122,64 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
                                   title:@"Couldn't share clip"];
             return;
         }
-        if (audioData.length > 25 * 1024 * 1024) {
-            [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-10
-                userInfo:@{NSLocalizedDescriptionKey: @"That clip is over the 25 MB sharing limit. Shorter clips can be shared."}]
-                                  title:@"Clip too large"];
-            return;
-        }
         NSString *ext = audioURL.pathExtension.lowercaseString ?: @"mp3";
-        [[EZMusicService sharedService] submitTTSClipWithTitle:title
-                                                  artistCredit:credit.length ? credit : nil
-                                                     voiceName:entry.voiceName
-                                                          text:entry.prompt
-                                                    durationMs:(NSInteger)llround(entry.duration * 1000.0)
-                                                      clipUUID:entry.uuid
-                                                     audioData:audioData
-                                                 fileExtension:ext
-                                                    completion:^(NSError *error) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (error) {
-                    [weakSelf presentErrorAlert:error title:@"Couldn't share clip"];
+        if (audioData.length > 25 * 1024 * 1024) {
+            // Over the sharing cap: instead of a dead end, open the trim
+            // timeline so the user can pick the stretch that fits.
+            EZShareTrimViewController *trimmer = [[EZShareTrimViewController alloc]
+                initWithAudioURL:audioURL
+                        maxBytes:25 * 1024 * 1024
+                      completion:^(NSURL *trimmedURL, NSTimeInterval trimmedDuration) {
+                if (!trimmedURL) return; // cancelled — nothing shared
+                NSData *trimmedData = [NSData dataWithContentsOfURL:trimmedURL];
+                if (!trimmedData.length || trimmedData.length > 25 * 1024 * 1024) {
+                    [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-11
+                        userInfo:@{NSLocalizedDescriptionKey: @"The trimmed clip is still over the 25 MB sharing limit."}]
+                                          title:@"Clip too large"];
                     return;
                 }
-                UIAlertController *done = [UIAlertController alertControllerWithTitle:@"Sent for review"
-                                                                                message:@"Your clip is in the Featured TTS queue. It will appear on the playlist once it's approved."
-                                                                         preferredStyle:UIAlertControllerStyleAlert];
-                [done addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-                [weakSelf presentViewController:done animated:YES completion:nil];
-            });
-        }];
+                NSString *trimmedExt = trimmedURL.pathExtension.lowercaseString ?: @"m4a";
+                [weakSelf submitFeaturedShareForEntry:entry title:title credit:credit
+                                            audioData:trimmedData ext:trimmedExt duration:trimmedDuration];
+            }];
+            UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:trimmer];
+            [weakSelf presentViewController:nav animated:YES completion:nil];
+            return;
+        }
+        [weakSelf submitFeaturedShareForEntry:entry title:title credit:credit
+                                    audioData:audioData ext:ext duration:entry.duration];
     }]];
     [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)submitFeaturedShareForEntry:(EZTTSManifestEntry *)entry
+                              title:(NSString *)title
+                             credit:(NSString *)credit
+                          audioData:(NSData *)audioData
+                                ext:(NSString *)ext
+                           duration:(NSTimeInterval)duration {
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] submitTTSClipWithTitle:title
+                                              artistCredit:credit.length ? credit : nil
+                                                 voiceName:entry.voiceName
+                                                      text:entry.prompt
+                                                durationMs:(NSInteger)llround(duration * 1000.0)
+                                                  clipUUID:entry.uuid
+                                                 audioData:audioData
+                                             fileExtension:ext
+                                                completion:^(NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (error) {
+                [weakSelf presentErrorAlert:error title:@"Couldn't share clip"];
+                return;
+            }
+            UIAlertController *done = [UIAlertController alertControllerWithTitle:@"Sent for review"
+                                                                            message:@"Your clip is in the Featured TTS queue. It will appear on the playlist once it's approved."
+                                                                     preferredStyle:UIAlertControllerStyleAlert];
+            [done addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+            [weakSelf presentViewController:done animated:YES completion:nil];
+        });
+    }];
 }
 
 - (void)presentShareSheetForEntry:(EZTTSManifestEntry *)entry sourceView:(UIView *)sourceView {
