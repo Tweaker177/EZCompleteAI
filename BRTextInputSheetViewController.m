@@ -113,7 +113,7 @@
     [cancelButton addTarget:self action:@selector(handleCancelTapped) forControlEvents:UIControlEventTouchUpInside];
 
     UIButton *saveButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [saveButton setTitle:@"Save" forState:UIControlStateNormal];
+    [saveButton setTitle:(self.saveButtonTitle.length ? self.saveButtonTitle : @"Save") forState:UIControlStateNormal];
     saveButton.tintColor = [UIColor systemYellowColor];
     saveButton.titleLabel.font = [UIFont boldSystemFontOfSize:17.0];
     [saveButton addTarget:self action:@selector(handleSaveTapped) forControlEvents:UIControlEventTouchUpInside];
