@@ -568,12 +568,25 @@ static void EZPresentPhotoSourcePicker(UIViewController *presenter,
     subtitle.textColor = [UIColor colorWithWhite:0.72 alpha:1.0];
     [card addSubview:subtitle];
 
+    // `dismissThen` is retained by the button actions, which the card
+    // retains — capturing the overlay/card strongly here closed a retain
+    // cycle that leaked the whole card on every presentation. The guard
+    // also stops a second tap inside the 0.2s fade from running the
+    // action twice.
+    __weak UIView *weakOverlay = overlay;
+    __weak UIView *weakCard = card;
+    __block BOOL cardDismissing = NO;
     void (^dismissThen)(void (^)(void)) = ^(void (^completion)(void)) {
+        if (cardDismissing) return;
+        cardDismissing = YES;
+        UIView *strongOverlay = weakOverlay;
+        UIView *strongCard = weakCard;
+        if (!strongOverlay) { if (completion) completion(); return; }
         [UIView animateWithDuration:0.20 animations:^{
-            overlay.alpha = 0;
-            card.transform = CGAffineTransformMakeScale(0.90, 0.90);
+            strongOverlay.alpha = 0;
+            strongCard.transform = CGAffineTransformMakeScale(0.90, 0.90);
         } completion:^(BOOL finished) {
-            [overlay removeFromSuperview];
+            [strongOverlay removeFromSuperview];
             if (completion) completion();
         }];
     };
@@ -683,9 +696,19 @@ static void EZPresentPhotoExportPicker(UIViewController *presenter, BOOL hasEdit
     subtitle.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
     subtitle.textColor = [UIColor colorWithWhite:0.70 alpha:1.0];
     [card addSubview:subtitle];
+    // Same retain-cycle shape as the delete card: `dismissThen` is kept
+    // by the button actions, so the overlay/card must be weak inside it.
+    __weak UIView *weakOverlay = overlay;
+    __weak UIView *weakCard = card;
+    __block BOOL cardDismissing = NO;
     void (^dismissThen)(void (^)(void)) = ^(void (^completion)(void)) {
-        [UIView animateWithDuration:0.20 animations:^{ overlay.alpha = 0; card.transform = CGAffineTransformMakeScale(0.90, 0.90); }
-                         completion:^(BOOL finished) { [overlay removeFromSuperview]; if (completion) completion(); }];
+        if (cardDismissing) return;
+        cardDismissing = YES;
+        UIView *strongOverlay = weakOverlay;
+        UIView *strongCard = weakCard;
+        if (!strongOverlay) { if (completion) completion(); return; }
+        [UIView animateWithDuration:0.20 animations:^{ strongOverlay.alpha = 0; strongCard.transform = CGAffineTransformMakeScale(0.90, 0.90); }
+                         completion:^(BOOL finished) { [strongOverlay removeFromSuperview]; if (completion) completion(); }];
     };
     CGFloat y = 83.0;
     for (NSDictionary *option in options) {
@@ -4595,6 +4618,10 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     card.layer.cornerRadius = 24.0;
     card.layer.borderWidth = 1.5;
     card.layer.borderColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.5].CGColor;
+    // Keep the card centered if the device rotates while it is up — the
+    // sibling cards in this file already do this.
+    card.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
+                            UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
     card.transform = CGAffineTransformMakeScale(0.82, 0.82);
     [overlay addSubview:card];
 
@@ -4616,12 +4643,25 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     message.textColor = [UIColor colorWithWhite:0.72 alpha:1.0];
     [card addSubview:message];
 
+    // `dismissThen` is retained by the button actions, which the card
+    // retains — capturing the overlay/card strongly here closed a retain
+    // cycle that leaked the whole card on every presentation. The guard
+    // also stops a second tap inside the 0.2s fade from running the
+    // action twice.
+    __weak UIView *weakOverlay = overlay;
+    __weak UIView *weakCard = card;
+    __block BOOL cardDismissing = NO;
     void (^dismissThen)(void (^)(void)) = ^(void (^completion)(void)) {
+        if (cardDismissing) return;
+        cardDismissing = YES;
+        UIView *strongOverlay = weakOverlay;
+        UIView *strongCard = weakCard;
+        if (!strongOverlay) { if (completion) completion(); return; }
         [UIView animateWithDuration:0.20 animations:^{
-            overlay.alpha = 0;
-            card.transform = CGAffineTransformMakeScale(0.90, 0.90);
+            strongOverlay.alpha = 0;
+            strongCard.transform = CGAffineTransformMakeScale(0.90, 0.90);
         } completion:^(BOOL finished) {
-            [overlay removeFromSuperview];
+            [strongOverlay removeFromSuperview];
             if (completion) completion();
         }];
     };
@@ -4657,11 +4697,32 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
       forControlEvents:UIControlEventTouchUpInside];
     [card addSubview:cancel];
 
+    // Tap outside the card cancels, like the restore card in ChatHistory.
+    UITapGestureRecognizer *tapOut = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(deleteOverlayTapped:)];
+    tapOut.cancelsTouchesInView = NO;
+    [overlay addGestureRecognizer:tapOut];
+
     [UIView animateWithDuration:0.36 delay:0 usingSpringWithDamping:0.76 initialSpringVelocity:0.45
                         options:UIViewAnimationOptionCurveEaseOut animations:^{
         overlay.alpha = 1;
         card.transform = CGAffineTransformIdentity;
     } completion:nil];
+}
+
+// The delete card is the overlay's only subview, so a tap that lands
+// outside it is a tap on the dimmed background — dismiss with no action.
+// Taps inside the card (including on the buttons) are ignored here.
+- (void)deleteOverlayTapped:(UITapGestureRecognizer *)gesture {
+    UIView *overlay = gesture.view;
+    UIView *card = overlay.subviews.firstObject;
+    if (!overlay || !card) return;
+    if (CGRectContainsPoint(card.frame, [gesture locationInView:overlay])) return;
+    [UIView animateWithDuration:0.20 animations:^{
+        overlay.alpha = 0;
+        card.transform = CGAffineTransformMakeScale(0.90, 0.90);
+    } completion:^(BOOL finished) {
+        [overlay removeFromSuperview];
+    }];
 }
 
 // ── Close ─────────────────────────────────────────────────────────────────────

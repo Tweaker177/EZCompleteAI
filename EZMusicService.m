@@ -501,6 +501,21 @@ static void EZMusicPrepareVideosForUpload(NSArray<NSURL *> *sourceURLs,
     NSString *storefront = [EZStoreKitManager storefrontCountryCode];
     if (storefront.length) payload[@"storefront"] = storefront;
 
+    // The submit below runs twice (with and without a reference) — one
+    // block so the two paths cannot drift apart.
+    void (^submitGeneration)(void) = ^{
+        NSString *generationID = payload[@"generation_id"];
+        [self performAction:@"generate" payload:payload completion:^(NSDictionary *json, NSError *error) {
+            if (error) { completion(nil, nil, 0, error); return; }
+            NSArray<NSDictionary *> *entries = EZMusicEntryDictionaries(json[@"entries"]);
+            if (entries.count == 0) { completion(nil, nil, 0, EZMusicError(EZMusicServiceErrorBadResponse, @"The server sent an unexpected reply.", nil)); return; }
+            NSInteger balance = [json[@"balance"] isKindOfClass:[NSNumber class]] ? [json[@"balance"] integerValue] : -1;
+            if (balance >= 0) [[EZEntitlementManager shared] applyKnownBalance:balance];
+            else [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger refreshedBalance) {}];
+            completion(generationID, entries, MAX(balance, 0), nil);
+        }];
+    };
+
     if (referenceURL.isFileURL) {
         AVURLAsset *asset = [AVURLAsset URLAssetWithURL:referenceURL options:nil];
         CMTime duration = asset.duration;
@@ -512,15 +527,17 @@ static void EZMusicPrepareVideosForUpload(NSArray<NSURL *> *sourceURLs,
             });
             return;
         }
-        NSError *readError = nil;
-        NSData *data = [NSData dataWithContentsOfURL:referenceURL options:NSDataReadingMappedIfSafe error:&readError];
-        if (!data || data.length == 0 || data.length > kMaximumReferenceBytes) {
-            NSString *message = data.length > kMaximumReferenceBytes
+        // Size first: an over-cap file was fully read into memory before
+        // being rejected. The read + base64 of up to 25 MB froze the UI
+        // for seconds on the Generate tap — do them off the main thread.
+        NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:referenceURL.path error:nil];
+        unsigned long long fileSize = [attrs[NSFileSize] unsignedLongLongValue];
+        if (fileSize == 0 || fileSize > kMaximumReferenceBytes) {
+            NSString *message = fileSize > kMaximumReferenceBytes
                 ? @"That reference is over the 25 MB upload limit. Choose a shorter clip or a compressed copy."
                 : @"Couldn’t read that audio reference.";
             dispatch_async(dispatch_get_main_queue(), ^{
-                completion(nil, nil, 0, EZMusicError(EZMusicServiceErrorInvalidInput, message,
-                    readError ? @{ NSUnderlyingErrorKey: readError } : nil));
+                completion(nil, nil, 0, EZMusicError(EZMusicServiceErrorInvalidInput, message, nil));
             });
             return;
         }
@@ -528,25 +545,32 @@ static void EZMusicPrepareVideosForUpload(NSArray<NSURL *> *sourceURLs,
         NSDictionary *mimeTypes = @{ @"mp3": @"audio/mpeg", @"m4a": @"audio/mp4", @"aac": @"audio/aac",
                                       @"wav": @"audio/wav", @"aif": @"audio/aiff", @"aiff": @"audio/aiff",
                                       @"flac": @"audio/flac", @"ogg": @"audio/ogg", @"opus": @"audio/ogg" };
-        payload[@"reference"] = @{
-            @"audio_base64": [data base64EncodedStringWithOptions:0],
-            @"filename": referenceURL.lastPathComponent ?: @"reference.m4a",
-            @"mime_type": mimeTypes[extension] ?: @"application/octet-stream",
-            @"mode": [referenceMode isEqualToString:@"source"] ? @"source" : @"style",
-            @"duration_ms": @(MAX(0, durationMs)),
-        };
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSError *readError = nil;
+            NSData *data = [NSData dataWithContentsOfURL:referenceURL options:NSDataReadingMappedIfSafe error:&readError];
+            if (!data || data.length == 0 || data.length > kMaximumReferenceBytes) {
+                NSString *message = data.length > kMaximumReferenceBytes
+                    ? @"That reference is over the 25 MB upload limit. Choose a shorter clip or a compressed copy."
+                    : @"Couldn’t read that audio reference.";
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    completion(nil, nil, 0, EZMusicError(EZMusicServiceErrorInvalidInput, message,
+                        readError ? @{ NSUnderlyingErrorKey: readError } : nil));
+                });
+                return;
+            }
+            payload[@"reference"] = @{
+                @"audio_base64": [data base64EncodedStringWithOptions:0],
+                @"filename": referenceURL.lastPathComponent ?: @"reference.m4a",
+                @"mime_type": mimeTypes[extension] ?: @"application/octet-stream",
+                @"mode": [referenceMode isEqualToString:@"source"] ? @"source" : @"style",
+                @"duration_ms": @(MAX(0, durationMs)),
+            };
+            submitGeneration();
+        });
+        return;
     }
 
-    NSString *generationID = payload[@"generation_id"];
-    [self performAction:@"generate" payload:payload completion:^(NSDictionary *json, NSError *error) {
-        if (error) { completion(nil, nil, 0, error); return; }
-        NSArray<NSDictionary *> *entries = EZMusicEntryDictionaries(json[@"entries"]);
-        if (entries.count == 0) { completion(nil, nil, 0, EZMusicError(EZMusicServiceErrorBadResponse, @"The server sent an unexpected reply.", nil)); return; }
-        NSInteger balance = [json[@"balance"] isKindOfClass:[NSNumber class]] ? [json[@"balance"] integerValue] : -1;
-        if (balance >= 0) [[EZEntitlementManager shared] applyKnownBalance:balance];
-        else [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger refreshedBalance) {}];
-        completion(generationID, entries, MAX(balance, 0), nil);
-    }];
+    submitGeneration();
 }
 
 - (EZMusicPollToken *)pollGenerationWithID:(NSString *)generationID
@@ -904,17 +928,21 @@ consecutiveFailures:(NSInteger)consecutiveFailures
                      audioData:(NSData *)audioData
                  fileExtension:(NSString *)fileExtension
                     completion:(void (^)(NSError *))completion {
-    NSMutableDictionary *payload = [NSMutableDictionary dictionary];
-    payload[@"title"] = title ?: @"";
-    payload[@"audio_base64"] = audioData ? [audioData base64EncodedStringWithOptions:0] : @"";
-    payload[@"ext"] = fileExtension.length ? fileExtension : @"mp3";
-    if (artistCredit.length) payload[@"artist_credit"] = artistCredit;
-    if (voiceName.length) payload[@"voice_name"] = voiceName;
-    if (text.length) payload[@"text"] = text;
-    if (clipUUID.length) payload[@"clip_uuid"] = clipUUID;
-    if (durationMs > 0) payload[@"duration_ms"] = @(durationMs);
-    [self performCommunityAction:@"submit_tts" payload:payload adminSecret:nil
-                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+    // The base64 of up to 25 MB of audio ran on the share sheet's thread
+    // and froze it — encode off the main thread, then submit from there.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSMutableDictionary *payload = [NSMutableDictionary dictionary];
+        payload[@"title"] = title ?: @"";
+        payload[@"audio_base64"] = audioData ? [audioData base64EncodedStringWithOptions:0] : @"";
+        payload[@"ext"] = fileExtension.length ? fileExtension : @"mp3";
+        if (artistCredit.length) payload[@"artist_credit"] = artistCredit;
+        if (voiceName.length) payload[@"voice_name"] = voiceName;
+        if (text.length) payload[@"text"] = text;
+        if (clipUUID.length) payload[@"clip_uuid"] = clipUUID;
+        if (durationMs > 0) payload[@"duration_ms"] = @(durationMs);
+        [self performCommunityAction:@"submit_tts" payload:payload adminSecret:nil
+                          completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+    });
 }
 
 - (void)fetchCommunityTTSWithCompletion:(void (^)(NSArray<NSDictionary *> *, NSError *))completion {
@@ -987,17 +1015,21 @@ consecutiveFailures:(NSInteger)consecutiveFailures
                    audioData:(NSData *)audioData
                fileExtension:(NSString *)fileExtension
                   completion:(void (^)(NSError *))completion {
-    NSMutableDictionary *payload = [NSMutableDictionary dictionary];
-    payload[@"title"] = title ?: @"";
-    payload[@"audio_base64"] = audioData ? [audioData base64EncodedStringWithOptions:0] : @"";
-    payload[@"ext"] = fileExtension.length ? fileExtension : @"mp3";
-    if (prompt.length) payload[@"prompt"] = prompt;
-    if (tags.count) payload[@"tags"] = tags;
-    if (artistCredit.length) payload[@"artist_credit"] = artistCredit;
-    if (clipUUID.length) payload[@"clip_uuid"] = clipUUID;
-    if (durationMs > 0) payload[@"duration_ms"] = @(durationMs);
-    [self performCommunityAction:@"submit_sound" payload:payload adminSecret:nil
-                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+    // Same as submitTTSClipWithTitle: the base64 of up to 25 MB of audio
+    // ran on the share sheet's thread — encode off the main thread.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSMutableDictionary *payload = [NSMutableDictionary dictionary];
+        payload[@"title"] = title ?: @"";
+        payload[@"audio_base64"] = audioData ? [audioData base64EncodedStringWithOptions:0] : @"";
+        payload[@"ext"] = fileExtension.length ? fileExtension : @"mp3";
+        if (prompt.length) payload[@"prompt"] = prompt;
+        if (tags.count) payload[@"tags"] = tags;
+        if (artistCredit.length) payload[@"artist_credit"] = artistCredit;
+        if (clipUUID.length) payload[@"clip_uuid"] = clipUUID;
+        if (durationMs > 0) payload[@"duration_ms"] = @(durationMs);
+        [self performCommunityAction:@"submit_sound" payload:payload adminSecret:nil
+                          completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+    });
 }
 
 - (void)fetchFeaturedSoundsWithCompletion:(void (^)(NSArray<NSDictionary *> *, NSInteger, BOOL, NSError *))completion {
