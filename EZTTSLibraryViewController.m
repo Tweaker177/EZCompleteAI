@@ -936,7 +936,8 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
 /// Featured TTS share: the clip lives only on this device, so the
 /// audio bytes upload with the submission (the server caps them at
-/// 12 MB). Share = submit, not publish — the clip joins the public
+/// 25 MB, the storage bucket's own per-file ceiling). Share =
+/// submit, not publish — the clip joins the public
 /// Featured TTS playlist only after the admin approves it.
 - (void)presentFeaturedShareForEntry:(EZTTSManifestEntry *)entry {
     NSString *defaultTitle = entry.metadata[@"title"];
@@ -982,9 +983,9 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
                                   title:@"Couldn't share clip"];
             return;
         }
-        if (audioData.length > 12 * 1024 * 1024) {
+        if (audioData.length > 25 * 1024 * 1024) {
             [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-10
-                userInfo:@{NSLocalizedDescriptionKey: @"That clip is over the 12 MB sharing limit. Shorter clips can be shared."}]
+                userInfo:@{NSLocalizedDescriptionKey: @"That clip is over the 25 MB sharing limit. Shorter clips can be shared."}]
                                   title:@"Clip too large"];
             return;
         }

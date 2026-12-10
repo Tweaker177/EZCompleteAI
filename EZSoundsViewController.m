@@ -1364,7 +1364,8 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
 }
 
 /// Featured Sounds share: the sound lives only on this device, so its
-/// audio bytes upload with the submission (12 MB server cap). Share =
+/// audio bytes upload with the submission (25 MB server cap, the
+/// storage bucket's own per-file ceiling). Share =
 /// submit, not publish — the sound joins the public library only
 /// after the admin approves it.
 - (void)presentFeaturedShareForEntry:(EZSoundManifestEntry *)entry {
@@ -1394,8 +1395,8 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
             [weakSelf presentFeaturedShareResult:@"That sound's audio file is missing." title:@"Couldn't share sound"];
             return;
         }
-        if (audioData.length > 12 * 1024 * 1024) {
-            [weakSelf presentFeaturedShareResult:@"That sound is over the 12 MB sharing limit. Shorter sounds can be shared." title:@"Sound too large"];
+        if (audioData.length > 25 * 1024 * 1024) {
+            [weakSelf presentFeaturedShareResult:@"That sound is over the 25 MB sharing limit. Shorter sounds can be shared." title:@"Sound too large"];
             return;
         }
         NSString *ext = audioURL.pathExtension.lowercaseString ?: @"mp3";
