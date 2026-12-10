@@ -1114,16 +1114,18 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         }
 
         NSURL *audioURL = [[EZTTSLibraryManager sharedManager] absoluteURLForEntry:entry];
-        NSError *readError = nil;
-        NSData *audioData = audioURL ? [NSData dataWithContentsOfURL:audioURL options:0 error:&readError] : nil;
-        if (!audioData.length) {
-            [weakSelf presentErrorAlert:readError ?: [NSError errorWithDomain:@"EZTTSLibrary" code:-2
+        // Size first: an over-cap clip was fully read into memory before
+        // being rejected, and the read of up to 25 MB froze the sheet.
+        NSDictionary *attrs = audioURL ? [[NSFileManager defaultManager] attributesOfItemAtPath:audioURL.path error:nil] : nil;
+        unsigned long long fileSize = [attrs[NSFileSize] unsignedLongLongValue];
+        if (fileSize == 0) {
+            [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-2
                 userInfo:@{NSLocalizedDescriptionKey: @"This clip's audio file is missing."}]
                                   title:@"Couldn't share clip"];
             return;
         }
         NSString *ext = audioURL.pathExtension.lowercaseString ?: @"mp3";
-        if (audioData.length > 25 * 1024 * 1024) {
+        if (fileSize > 25 * 1024 * 1024) {
             // Over the sharing cap: instead of a dead end, open the trim
             // timeline so the user can pick the stretch that fits.
             EZShareTrimViewController *trimmer = [[EZShareTrimViewController alloc]
@@ -1146,8 +1148,22 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
             [weakSelf presentViewController:nav animated:YES completion:nil];
             return;
         }
-        [weakSelf submitFeaturedShareForEntry:entry title:title credit:credit
-                                    audioData:audioData ext:ext duration:entry.duration];
+        // The read + base64 of up to 25 MB froze the share sheet — read
+        // off the main thread; the submit encodes off-thread too.
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSError *readError = nil;
+            NSData *audioData = [NSData dataWithContentsOfURL:audioURL options:0 error:&readError];
+            if (!audioData.length) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [weakSelf presentErrorAlert:readError ?: [NSError errorWithDomain:@"EZTTSLibrary" code:-2
+                        userInfo:@{NSLocalizedDescriptionKey: @"This clip's audio file is missing."}]
+                                          title:@"Couldn't share clip"];
+                });
+                return;
+            }
+            [weakSelf submitFeaturedShareForEntry:entry title:title credit:credit
+                                        audioData:audioData ext:ext duration:entry.duration];
+        });
     }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
