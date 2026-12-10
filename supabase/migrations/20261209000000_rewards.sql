@@ -411,7 +411,7 @@ insert into public.ez_reward_campaigns (id, name, enabled, starts_at, ends_at, c
        "reward": {"coins": 300}},
       {"id": "hop", "title": "Play 2 different games", "stat": "gamesPlayed", "target": 2,
        "reward": {"boost": {"rare": 300}}},
-      {"id": "rou3", "title": "Place 3 roulette bets", "stat": "rounds:roulette", "target": 3,
+      {"id": "rou3", "title": "Spin the roulette wheel 3 times", "stat": "rounds:roulette", "target": 3,
        "reward": {"boost": {"double": 180}}},
       {"id": "wager2k", "title": "Wager 2,000 coins in total", "stat": "wagered", "target": 2000,
        "reward": {"packs": {"giving": 1}, "boost": {"lucky": 180}}},
