@@ -145,6 +145,14 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 @property (nonatomic, strong) UISearchController *searchController;
 @property (nonatomic, strong) UILabel *emptyStateLabel;
 
+// Header above the list: the search field, the All / Favorites /
+// Recent filter chips, and the recordings count.
+@property (nonatomic, strong) UIView *headerView;
+@property (nonatomic, strong) NSArray<UIButton *> *chipButtons;
+@property (nonatomic, strong) UILabel *countLabel;
+/// 0 = All, 1 = Favorites, 2 = Recent.
+@property (nonatomic, assign) NSInteger filterMode;
+
 @property (nonatomic, copy) NSArray<EZTTSManifestEntry *> *clips;
 /// UUIDs of rows whose prompt title is expanded past the two-line wrap.
 @property (nonatomic, strong) NSMutableSet<NSString *> *expandedClipUUIDs;
@@ -167,9 +175,9 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
     self.tableView = [[UITableView alloc] initWithFrame:self.view.bounds style:UITableViewStylePlain];
     self.tableView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    self.tableView.rowHeight = 84;
+    self.tableView.rowHeight = 126;
     self.tableView.backgroundColor = EZTTSNeonBackground();
-    self.tableView.separatorColor = [EZTTSNeonViolet() colorWithAlphaComponent:0.35];
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.tintColor = EZTTSNeonCyan();
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
@@ -179,13 +187,50 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.searchController = [[UISearchController alloc] initWithSearchResultsController:nil];
     self.searchController.searchResultsUpdater = self;
     self.searchController.obscuresBackgroundDuringPresentation = NO;
-    self.searchController.searchBar.placeholder = @"Search prompt, voice, or tag";
-    self.searchController.searchBar.tintColor = EZTTSNeonCyan();
-    self.searchController.searchBar.searchTextField.backgroundColor = EZTTSNeonField();
-    self.searchController.searchBar.searchTextField.textColor = EZTTSNeonText();
-    self.searchController.searchBar.searchTextField.keyboardAppearance = UIKeyboardAppearanceDark;
-    self.navigationItem.searchController = self.searchController;
-    self.navigationItem.hidesSearchBarWhenScrolling = NO;
+
+    // The search field lives in this screen's own header (above the
+    // filter chips), not in the navigation bar.
+    self.headerView = [[UIView alloc] init];
+    [self.view addSubview:self.headerView];
+
+    UISearchBar *searchBar = self.searchController.searchBar;
+    searchBar.placeholder = @"Search by prompt, voice or tag\u2026";
+    searchBar.searchBarStyle = UISearchBarStyleMinimal;
+    searchBar.backgroundImage = [[UIImage alloc] init];
+    searchBar.tintColor = EZTTSNeonCyan();
+    searchBar.searchTextField.backgroundColor = EZTTSNeonField();
+    searchBar.searchTextField.textColor = EZTTSNeonText();
+    searchBar.searchTextField.keyboardAppearance = UIKeyboardAppearanceDark;
+    searchBar.searchTextField.layer.cornerRadius = 12;
+    searchBar.searchTextField.clipsToBounds = YES;
+    [self.headerView addSubview:searchBar];
+
+    NSArray<NSString *> *chipTitles = @[ @"All", @"Favorites", @"Recent" ];
+    NSArray<NSString *> *chipIcons = @[ @"", @"star", @"clock" ];
+    NSMutableArray<UIButton *> *chips = [NSMutableArray array];
+    for (NSUInteger i = 0; i < chipTitles.count; i++) {
+        UIButton *chip = [UIButton buttonWithType:UIButtonTypeSystem];
+        chip.tag = (NSInteger)i;
+        chip.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+        [chip setTitle:chipTitles[i] forState:UIControlStateNormal];
+        if (chipIcons[i].length) {
+            UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightSemibold];
+            [chip setImage:[[UIImage systemImageNamed:chipIcons[i]] imageWithConfiguration:cfg] forState:UIControlStateNormal];
+            chip.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
+            chip.titleEdgeInsets = UIEdgeInsetsMake(0, 5, 0, 0);
+        }
+        chip.contentEdgeInsets = UIEdgeInsetsMake(0, 14, 0, 14);
+        chip.layer.cornerRadius = 16;
+        chip.clipsToBounds = YES;
+        [chip addTarget:self action:@selector(chipTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [self.headerView addSubview:chip];
+        [chips addObject:chip];
+    }
+    self.chipButtons = chips;
+    [self updateChipStyles];
+
+    self.countLabel = [[UILabel alloc] init];
+    [self.headerView addSubview:self.countLabel];
 
     self.emptyStateLabel = [[UILabel alloc] init];
     self.emptyStateLabel.adjustsFontSizeToFitWidth = YES;
@@ -239,9 +284,40 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
+    CGFloat width = self.view.bounds.size.width;
+    CGFloat top = self.view.safeAreaInsets.top;
+    CGFloat headerHeight = 128;
+    self.headerView.frame = CGRectMake(0, top, width, headerHeight);
+    self.searchController.searchBar.frame = CGRectMake(12, 4, width - 24, 44);
+    CGFloat chipX = 16;
+    for (UIButton *chip in self.chipButtons) {
+        CGFloat chipWidth = [chip sizeThatFits:CGSizeMake(CGFLOAT_MAX, 32)].width;
+        chip.frame = CGRectMake(chipX, 56, chipWidth, 32);
+        chipX += chipWidth + 8;
+    }
+    self.countLabel.frame = CGRectMake(16, 98, width - 32, 24);
+    self.tableView.frame = CGRectMake(0, top + headerHeight, width,
+                                      self.view.bounds.size.height - top - headerHeight);
     CGFloat margin = 32;
-    self.emptyStateLabel.frame = CGRectMake(margin, self.view.safeAreaInsets.top + 40,
-                                             self.view.bounds.size.width - margin * 2, 80);
+    self.emptyStateLabel.frame = CGRectMake(margin, top + headerHeight + 40,
+                                             width - margin * 2, 80);
+}
+
+#pragma mark - Filter chips
+
+- (void)chipTapped:(UIButton *)sender {
+    self.filterMode = sender.tag;
+    [self updateChipStyles];
+    [self reloadClips];
+}
+
+- (void)updateChipStyles {
+    for (UIButton *chip in self.chipButtons) {
+        BOOL selected = (chip.tag == self.filterMode);
+        chip.backgroundColor = selected ? EZTTSNeonViolet() : EZTTSNeonField();
+        [chip setTitleColor:selected ? [UIColor blackColor] : EZTTSNeonDimText() forState:UIControlStateNormal];
+        chip.tintColor = selected ? [UIColor blackColor] : EZTTSNeonDimText();
+    }
 }
 
 - (void)dealloc {
@@ -274,9 +350,45 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
 - (void)reloadClips {
     NSString *query = self.searchController.searchBar.text;
-    NSArray<EZTTSManifestEntry *> *sorted = [[EZTTSLibraryManager sharedManager] searchClipsWithQuery:query];
-    self.clips = [self partitionedPinnedFirst:sorted];
-    self.emptyStateLabel.hidden = (self.clips.count > 0);
+    NSArray<EZTTSManifestEntry *> *base = [[EZTTSLibraryManager sharedManager] searchClipsWithQuery:query];
+    NSArray<EZTTSManifestEntry *> *shown;
+    if (self.filterMode == 1) {
+        NSMutableArray<EZTTSManifestEntry *> *favorites = [NSMutableArray array];
+        for (EZTTSManifestEntry *entry in base) {
+            if (entry.isFavorite) [favorites addObject:entry];
+        }
+        shown = [self partitionedPinnedFirst:favorites];
+    } else if (self.filterMode == 2) {
+        // Recent: pure newest-first, no pinning.
+        shown = [base sortedArrayUsingComparator:^NSComparisonResult(EZTTSManifestEntry *a, EZTTSManifestEntry *b) {
+            return [b.created compare:a.created];
+        }];
+    } else {
+        shown = [self partitionedPinnedFirst:base];
+    }
+    self.clips = shown;
+
+    NSString *name = self.filterMode == 1 ? @"Favorites" : @"Your recordings";
+    NSMutableAttributedString *countText = [[NSMutableAttributedString alloc]
+        initWithString:[NSString stringWithFormat:@"%@ ", name]
+            attributes:@{ NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightBold],
+                          NSForegroundColorAttributeName: EZTTSNeonText() }];
+    [countText appendAttributedString:[[NSAttributedString alloc]
+        initWithString:[NSString stringWithFormat:@"(%lu)", (unsigned long)shown.count]
+            attributes:@{ NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightRegular],
+                          NSForegroundColorAttributeName: EZTTSNeonDimText() }]];
+    self.countLabel.attributedText = countText;
+
+    if (shown.count == 0) {
+        if (query.length) {
+            self.emptyStateLabel.text = @"No clips match your search.";
+        } else if (self.filterMode == 1) {
+            self.emptyStateLabel.text = @"No favorites yet \u2014 tap a star on a clip to pin it here.";
+        } else {
+            self.emptyStateLabel.text = @"No archived clips yet \u2014 generate something to see it here.";
+        }
+    }
+    self.emptyStateLabel.hidden = (shown.count > 0);
     [self.tableView reloadData];
 }
 
@@ -358,18 +470,18 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     return cell;
 }
 
-/// Base row is 84 with a one-line title slot; each extra title line the
-/// row shows (up to two wrapped, or every line when expanded) adds one
-/// line height, and the cell's waveform keeps its size.
+/// Card rows: the fixed chrome (padding, waveform, meta row, card
+/// gap) plus the title's shown height — up to two wrapped lines, or
+/// every line when expanded. The waveform keeps its size throughout.
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
     EZTTSManifestEntry *entry = self.clips[indexPath.row];
     NSString *title = entry.metadata[@"title"];
     if (![title isKindOfClass:[NSString class]] || title.length == 0) {
         title = entry.preview.length > 0 ? entry.preview : entry.prompt;
     }
-    UIFont *font = [UIFont boldSystemFontOfSize:18];
+    UIFont *font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
     CGFloat lineHeight = ceil(font.lineHeight);
-    CGFloat textWidth = tableView.bounds.size.width - 114;
+    CGFloat textWidth = tableView.bounds.size.width - 186;
     CGRect measured = [title boundingRectWithSize:CGSizeMake(textWidth, CGFLOAT_MAX)
                                           options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
                                        attributes:@{NSFontAttributeName: font}
@@ -377,7 +489,9 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     CGFloat fullHeight = MAX(lineHeight, ceil(measured.size.height));
     BOOL expanded = [self.expandedClipUUIDs containsObject:entry.uuid];
     CGFloat shownHeight = expanded ? fullHeight : MIN(fullHeight, lineHeight * 2);
-    return 84 + (shownHeight - lineHeight);
+    // Card chrome around the title: 12 top + 6 + 30 waveform + 7 + 15
+    // meta row + 12 bottom, plus the 12pt gap between cards.
+    return 106 + shownHeight;
 }
 
 - (nullable UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
