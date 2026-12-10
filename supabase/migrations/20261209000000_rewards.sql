@@ -450,6 +450,7 @@ insert into public.ez_reward_campaigns (id, name, enabled, starts_at, ends_at, c
     "drop_chance": 0.10,
     "coins_per_item": 10,
     "accent": "#d23b4a",
+    "theme": {"bgTop": "#0a1a3a", "bgBottom": "#2a679c", "card": "#10264a", "snow": true},
     "items": [
       {"id": "flake", "name": "Snowflake", "plural": "Snowflakes", "rarity": "Common",
        "weight": 70, "qty_scale": 1.0, "symbol": "snowflake", "color": "#8fd3f4"},

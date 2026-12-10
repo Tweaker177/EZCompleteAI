@@ -6,6 +6,8 @@
 //
 // Changes from v0 (new file):
 //   - Initial version.
+//   - Campaign theme: gradient sky, falling snow and snow drift, translucent cards.
+//     Read from campaign.theme {bgTop, bgBottom, card, snow}; no theme keeps the plain look.
 
 #import "EZRewardsViewController.h"
 #import "EZRewardsManager.h"
@@ -42,6 +44,11 @@ static NSDate *RVParseDate(NSString *s) {
 @property (nonatomic, strong) UIActivityIndicatorView *spinner;
 @property (nonatomic, copy, nullable) NSString *errorMessage;
 @property (nonatomic) BOOL loadedOnce;
+@property (nonatomic, strong) CAGradientLayer *skyLayer;
+@property (nonatomic, strong) CAShapeLayer *driftLayer;
+@property (nonatomic, strong, nullable) CAEmitterLayer *snowLayer;
+@property (nonatomic, strong, nullable) UIColor *themedCardColor;
+@property (nonatomic, copy, nullable) NSString *appliedThemeKey;
 @end
 
 @implementation EZRewardsViewController
@@ -61,7 +68,19 @@ static NSDate *RVParseDate(NSString *s) {
     self.navigationItem.standardAppearance = appearance;
     self.navigationItem.scrollEdgeAppearance = appearance;
 
+    // Themed background layers sit under everything and stay hidden until a campaign supplies a theme.
+    self.skyLayer = [CAGradientLayer layer];
+    self.skyLayer.startPoint = CGPointMake(0.5, 0);
+    self.skyLayer.endPoint = CGPointMake(0.5, 1);
+    self.skyLayer.hidden = YES;
+    [self.view.layer insertSublayer:self.skyLayer atIndex:0];
+    self.driftLayer = [CAShapeLayer layer];
+    self.driftLayer.fillColor = [UIColor colorWithWhite:1 alpha:0.2].CGColor;
+    self.driftLayer.hidden = YES;
+    [self.view.layer insertSublayer:self.driftLayer above:self.skyLayer];
+
     self.scrollView = [[UIScrollView alloc] init];
+    self.scrollView.backgroundColor = UIColor.clearColor;
     self.scrollView.translatesAutoresizingMaskIntoConstraints = NO;
     self.scrollView.alwaysBounceVertical = YES;
     [self.view addSubview:self.scrollView];
@@ -96,6 +115,64 @@ static NSDate *RVParseDate(NSString *s) {
     [self rebuild];
 }
 
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGRect bounds = self.view.bounds;
+    self.skyLayer.frame = bounds;
+    if (self.snowLayer) [EZRewardsManager sizeSnowEmitter:self.snowLayer toBounds:bounds];
+    // A soft rolling snow drift along the bottom edge.
+    CGFloat w = CGRectGetWidth(bounds), h = CGRectGetHeight(bounds);
+    UIBezierPath *drift = [UIBezierPath bezierPath];
+    [drift moveToPoint:CGPointMake(0, h)];
+    [drift addLineToPoint:CGPointMake(0, h - 46)];
+    [drift addCurveToPoint:CGPointMake(w * 0.5, h - 40) controlPoint1:CGPointMake(w * 0.18, h - 74) controlPoint2:CGPointMake(w * 0.34, h - 24)];
+    [drift addCurveToPoint:CGPointMake(w, h - 52) controlPoint1:CGPointMake(w * 0.68, h - 58) controlPoint2:CGPointMake(w * 0.86, h - 78)];
+    [drift addLineToPoint:CGPointMake(w, h)];
+    [drift closePath];
+    self.driftLayer.path = drift.CGPath;
+}
+
+/// Applies campaign.theme once per distinct theme: gradient sky, snowfall and card tint.
+- (void)applyThemeForCampaign:(NSDictionary *)campaign {
+    NSDictionary *theme = RVDict(campaign[@"theme"]);
+    NSString *key = theme ? [NSString stringWithFormat:@"%@|%@|%@|%@", RVString(theme[@"bgTop"]), RVString(theme[@"bgBottom"]),
+                             RVString(theme[@"card"]), [theme[@"snow"] boolValue] ? @"snow" : @""] : @"";
+    if ([key isEqualToString:self.appliedThemeKey ?: @""] && self.appliedThemeKey) return;
+    self.appliedThemeKey = key;
+
+    UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
+    [appearance configureWithOpaqueBackground];
+    appearance.titleTextAttributes = @{NSForegroundColorAttributeName: EZTheme.primaryTextColor};
+    if (!theme) {
+        self.skyLayer.hidden = YES;
+        self.driftLayer.hidden = YES;
+        [self.snowLayer removeFromSuperlayer];
+        self.snowLayer = nil;
+        self.themedCardColor = nil;
+        self.view.backgroundColor = EZTheme.backgroundColor;
+        appearance.backgroundColor = EZTheme.backgroundColor;
+    } else {
+        UIColor *top = [EZRewardsManager colorFromHex:RVString(theme[@"bgTop"]) fallback:EZTheme.backgroundColor];
+        UIColor *bottom = [EZRewardsManager colorFromHex:RVString(theme[@"bgBottom"]) fallback:top];
+        self.view.backgroundColor = top;
+        self.skyLayer.colors = @[(id)top.CGColor, (id)bottom.CGColor];
+        self.skyLayer.hidden = NO;
+        self.driftLayer.hidden = ![theme[@"snow"] boolValue];
+        UIColor *card = [EZRewardsManager colorFromHex:RVString(theme[@"card"]) fallback:EZTheme.cardColor];
+        self.themedCardColor = [card colorWithAlphaComponent:0.78];
+        appearance.backgroundColor = top;
+        [self.snowLayer removeFromSuperlayer];
+        self.snowLayer = nil;
+        if ([theme[@"snow"] boolValue]) {
+            self.snowLayer = [EZRewardsManager snowEmitterLayer];
+            [self.view.layer insertSublayer:self.snowLayer above:self.driftLayer];
+            [EZRewardsManager sizeSnowEmitter:self.snowLayer toBounds:self.view.bounds];
+        }
+    }
+    self.navigationItem.standardAppearance = appearance;
+    self.navigationItem.scrollEdgeAppearance = appearance;
+}
+
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     if (!EZRewardsManager.shared.latest) [self.spinner startAnimating];
@@ -125,10 +202,10 @@ static NSDate *RVParseDate(NSString *s) {
 
 - (UIView *)cardContaining:(UIView *)content {
     UIView *card = [[UIView alloc] init];
-    card.backgroundColor = EZTheme.cardColor;
+    card.backgroundColor = self.themedCardColor ?: EZTheme.cardColor;
     card.layer.cornerRadius = 12;
     card.layer.borderWidth = 1;
-    card.layer.borderColor = EZTheme.hairlineColor.CGColor;
+    card.layer.borderColor = (self.themedCardColor ? [UIColor colorWithRed:0.56 green:0.83 blue:0.96 alpha:0.35] : EZTheme.hairlineColor).CGColor;
     content.translatesAutoresizingMaskIntoConstraints = NO;
     [card addSubview:content];
     [NSLayoutConstraint activateConstraints:@[
@@ -145,18 +222,7 @@ static NSDate *RVParseDate(NSString *s) {
 }
 
 - (NSString *)rewardTextForReward:(NSDictionary *)reward catalog:(NSDictionary *)catalog {
-    NSMutableArray<NSString *> *parts = [NSMutableArray array];
-    if (RVInt(reward[@"coins"]) > 0) [parts addObject:[NSString stringWithFormat:@"%@ coins", RVFormat(RVInt(reward[@"coins"]))]];
-    NSDictionary *packs = RVDict(reward[@"packs"]);
-    if (RVInt(packs[@"giving"]) > 0) [parts addObject:[NSString stringWithFormat:@"%ld giving like pack%@", (long)RVInt(packs[@"giving"]), RVInt(packs[@"giving"]) == 1 ? @"" : @"s"]];
-    if (RVInt(packs[@"receiving"]) > 0) [parts addObject:[NSString stringWithFormat:@"%ld receiving like pack%@", (long)RVInt(packs[@"receiving"]), RVInt(packs[@"receiving"]) == 1 ? @"" : @"s"]];
-    NSDictionary *boosts = RVDict(reward[@"boost"]);
-    for (NSString *key in [boosts.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
-        NSString *name = RVString(RVDict(catalog[key])[@"name"]);
-        NSInteger minutes = MAX(1, RVInt(boosts[key]) / 60);
-        [parts addObject:[NSString stringWithFormat:@"%@ for %ld min", name.length ? name : key, (long)minutes]];
-    }
-    return [parts componentsJoinedByString:@"  ·  "];
+    return [EZRewardsManager rewardTextForReward:reward catalog:catalog];
 }
 
 #pragma mark - Sections
@@ -344,6 +410,7 @@ static NSDate *RVParseDate(NSString *s) {
         if (text.length) [self.stack addArrangedSubview:[self labelWithText:text size:16 weight:UIFontWeightMedium color:EZTheme.secondaryTextColor]];
         return;
     }
+    [self applyThemeForCampaign:campaign];
     NSDictionary *catalog = RVDict(status[@"boost_catalog"]);
     [self.stack addArrangedSubview:[self headerForCampaign:campaign]];
     [self.stack addArrangedSubview:[self walletRowForStatus:status]];
