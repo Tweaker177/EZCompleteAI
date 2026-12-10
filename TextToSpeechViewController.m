@@ -331,11 +331,11 @@ static NSString *timestampString(void) {
                                               NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]} forState:UIControlStateNormal];
     [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [UIColor blackColor],
                                               NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]} forState:UIControlStateSelected];
-    // A fixed, sufficient slot: as a bare titleView the control gets only
-    // the width the bar button items leave behind, which truncated both
-    // titles when the library's Featured/Select items ride on this bar.
-    self.tabControl.frame = CGRectMake(0, 0, 200, 32);
-    self.navigationItem.titleView = self.tabControl;
+    // The control gets its own line below the nav bar (framed in
+    // viewDidLayoutSubviews): the bar itself carries only the library's
+    // Featured and Select items. Squeezing all three onto the bar is
+    // what truncated the segment titles.
+    [self.view addSubview:self.tabControl];
     self.historyContainer = [[UIView alloc] initWithFrame:self.view.bounds];
     self.historyContainer.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self.view addSubview:self.historyContainer];
@@ -542,6 +542,10 @@ static NSString *timestampString(void) {
     [super viewDidLayoutSubviews];
 
     CGFloat topInset = self.view.safeAreaInsets.top + 12;
+    // Create | History on its own line; everything else starts below it.
+    self.tabControl.frame = CGRectMake(16, topInset, self.view.bounds.size.width - 32, 32);
+    [self.view bringSubviewToFront:self.tabControl];
+    topInset += 32 + 12;
     CGFloat side = 16;
     CGFloat containerWidth = self.view.bounds.size.width - side * 2;
 
@@ -583,7 +587,8 @@ static NSString *timestampString(void) {
     // are all gone.
     CGFloat containerHeight = curY;
     self.container.frame = CGRectMake(side, topInset, containerWidth, containerHeight);
-    self.historyContainer.frame = self.view.bounds;
+    self.historyContainer.frame = CGRectMake(0, topInset, self.view.bounds.size.width,
+                                             self.view.bounds.size.height - topInset);
     self.libraryViewController.view.frame = self.historyContainer.bounds;
 
     self.spinner.center = CGPointMake(containerWidth / 2.0, containerHeight - 30);
