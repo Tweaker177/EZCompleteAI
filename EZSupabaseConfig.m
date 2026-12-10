@@ -116,7 +116,36 @@ void EZFetchActivePromo(void (^completion)(NSDictionary *promo)) {
                 }
             }
         }
-        if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(livePromo); });
+        if (!livePromo) { if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(nil); }); return; }
+        // One-time-only: a promo the signed-in user already tapped
+        // through (and claimed) never headlines again. The claim row
+        // in promo_tap_claims is the flag \u2014 the tap-claim RPC writes
+        // it, and this read retires the card for that user. Dismissing
+        // the card writes nothing, so it can show again at a later
+        // login. Signed out, or the check fails: show the card as
+        // before \u2014 hiding it wrongly would cost the claim entirely.
+        NSString *token = [EZAuthManager shared].accessToken;
+        NSString *promoID = [livePromo[@"id"] isKindOfClass:[NSString class]] ? livePromo[@"id"] : nil;
+        if (token.length == 0 || promoID.length == 0) {
+            if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(livePromo); });
+            return;
+        }
+        NSString *claimURL = [NSString stringWithFormat:
+            @"%@/rest/v1/promo_tap_claims?select=promo_id&promo_id=eq.%@",
+            EZSupabaseURL, [promoID stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]]];
+        NSMutableURLRequest *claimRequest = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:claimURL]];
+        claimRequest.timeoutInterval = 10;
+        [claimRequest setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+        [claimRequest setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
+        [[[NSURLSession sharedSession] dataTaskWithRequest:claimRequest
+            completionHandler:^(NSData *claimData, NSURLResponse *claimResponse, NSError *claimError) {
+            BOOL claimed = NO;
+            if (claimData && !claimError) {
+                id parsedClaims = [NSJSONSerialization JSONObjectWithData:claimData options:0 error:nil];
+                claimed = [parsedClaims isKindOfClass:[NSArray class]] && [(NSArray *)parsedClaims count] > 0;
+            }
+            if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(claimed ? nil : livePromo); });
+        }] resume];
     }] resume];
 }
 
