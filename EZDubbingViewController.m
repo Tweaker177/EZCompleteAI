@@ -188,7 +188,6 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     self.jobs = @[];
     self.language = @"es";
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(close)];
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemRefresh target:self action:@selector(refresh)];
 
     // Create / History tabs in the nav bar, mirroring Text to Speech and
     // Sounds: Create is the left segment and the default view.
@@ -308,7 +307,6 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     self.chooseButton.enabled = !busy;
     self.languageButton.enabled = !busy;
     self.startButton.enabled = !busy;
-    self.navigationItem.rightBarButtonItem.enabled = !busy;
 }
 
 - (void)close { [self dismissViewControllerAnimated:YES completion:nil]; }
@@ -484,7 +482,7 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
             [[NSUserDefaults standardUserDefaults] removeObjectForKey:key];
             [[NSFileManager defaultManager] removeItemAtURL:wav error:nil];
         }
-        self.messageLabel.text = @"Submission received. Tap a job below to refresh its status.";
+        self.messageLabel.text = @"Submission received. Check the History tab for its status.";
         [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {}];
         [self refresh];
     }];
