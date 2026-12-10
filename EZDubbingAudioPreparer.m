@@ -180,6 +180,14 @@ static NSData *EZDubbingWAVHeader(uint32_t pcmLength) {
         NSURL *destination = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
             [NSString stringWithFormat:@"ez-dubbed-%@.mp4", NSUUID.UUID.UUIDString]]];
         AVAssetExportSession *export = [[AVAssetExportSession alloc] initWithAsset:composition presetName:AVAssetExportPresetHighestQuality];
+        if (!export) {
+            // initWithAsset:presetName: returns nil when the preset is not
+            // compatible with the composition; messaging nil below would
+            // never call the completion, leaving the caller stuck busy.
+            NSError *failure = EZDubbingAudioError(@"The dubbed video could not be exported.", nil);
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, failure); });
+            return;
+        }
         export.outputURL = destination;
         export.outputFileType = AVFileTypeMPEG4;
         export.shouldOptimizeForNetworkUse = YES;

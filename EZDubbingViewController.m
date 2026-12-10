@@ -372,20 +372,32 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
         if (self.sourceCopyURL) { [[NSFileManager defaultManager] removeItemAtURL:self.sourceCopyURL error:nil]; self.sourceCopyURL = nil; self.sourceIsVideo = NO; }
         AVURLAsset *pickedAsset = [AVURLAsset URLAssetWithURL:source options:nil];
         if ([pickedAsset tracksWithMediaType:AVMediaTypeVideo].count > 0) {
-            NSURL *appSupport = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
-            NSURL *incoming = [appSupport URLByAppendingPathComponent:@"EZDubbingIncoming" isDirectory:YES];
-            [[NSFileManager defaultManager] createDirectoryAtURL:incoming withIntermediateDirectories:YES attributes:nil error:nil];
-            NSString *extension = source.pathExtension.length ? source.pathExtension : @"mov";
-            NSURL *copyURL = [incoming URLByAppendingPathComponent:[@"current" stringByAppendingPathExtension:extension]];
-            [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
-            if ([[NSFileManager defaultManager] copyItemAtURL:source toURL:copyURL error:nil]) {
-                self.sourceCopyURL = copyURL;
-                self.sourceIsVideo = YES;
-            }
+            // The picker completion runs on the main queue, and copying a
+            // video (hundreds of MB for a 10-minute file) froze the UI for
+            // seconds. The track check is cheap metadata; only the copy
+            // moves to a background queue, and it attaches only if this
+            // pick is still the current one when the copy lands.
+            NSURL *picked = source;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                NSURL *appSupport = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+                NSURL *incoming = [appSupport URLByAppendingPathComponent:@"EZDubbingIncoming" isDirectory:YES];
+                [[NSFileManager defaultManager] createDirectoryAtURL:incoming withIntermediateDirectories:YES attributes:nil error:nil];
+                NSString *extension = picked.pathExtension.length ? picked.pathExtension : @"mov";
+                NSURL *copyURL = [incoming URLByAppendingPathComponent:[@"current" stringByAppendingPathExtension:extension]];
+                [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
+                BOOL copied = [[NSFileManager defaultManager] copyItemAtURL:picked toURL:copyURL error:nil];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (copied && self.wavURL == wavURL) {
+                        self.sourceCopyURL = copyURL;
+                        self.sourceIsVideo = YES;
+                        self.messageLabel.text = [self.messageLabel.text stringByAppendingString:@" Video in, video out: the dubbed audio is rebuilt into your video."];
+                    }
+                });
+            });
         }
         self.fileLabel.text = [NSString stringWithFormat:@"%@ · %.1f seconds", source.lastPathComponent, duration];
         NSString *estimate = [NSString stringWithFormat:@"Estimated cost: %ld coins per language.", (long)ceil(duration * 125.0 / 60.0)];
-        self.messageLabel.text = self.sourceIsVideo ? [estimate stringByAppendingString:@" Video in, video out: the dubbed audio is rebuilt into your video."] : estimate;
+        self.messageLabel.text = estimate;
     }];
 }
 
@@ -481,6 +493,12 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
                 [[NSUserDefaults standardUserDefaults] removeObjectForKey:key];
                 if (self.wavURL) [[NSFileManager defaultManager] removeItemAtURL:self.wavURL error:nil];
                 self.wavURL = wav;
+                // A video picked for a superseded selection must not ride
+                // along: the retained job's audio has no video pairing, and
+                // the next Create would otherwise mux it into that stale
+                // video. The pending job's own video pairing already
+                // survives via sourcesMap under its own job id.
+                if (self.sourceCopyURL) { [[NSFileManager defaultManager] removeItemAtURL:self.sourceCopyURL error:nil]; self.sourceCopyURL = nil; self.sourceIsVideo = NO; }
                 self.language = language;
                 NSNumber *savedDuration = [pending[@"duration"] isKindOfClass:NSNumber.class] ? pending[@"duration"] : nil;
                 if (savedDuration) self.duration = savedDuration.doubleValue;
@@ -557,7 +575,9 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     NSString *language = [job[@"target_language"] isKindOfClass:NSString.class] ? job[@"target_language"] : @"?";
     NSString *status = [job[@"status"] isKindOfClass:NSString.class] ? job[@"status"] : @"unknown";
     cell.textLabel.text = [NSString stringWithFormat:@"%@ · %@", language.uppercaseString, status];
-    cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ coins · %@", job[@"coins_reserved"] ?: @0, job[@"created_at"] ?: @""];
+    NSNumber *coins = [job[@"coins_reserved"] isKindOfClass:NSNumber.class] ? job[@"coins_reserved"] : @0;
+    NSString *created = [job[@"created_at"] isKindOfClass:NSString.class] ? job[@"created_at"] : @"";
+    cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ coins · %@", coins, created];
     cell.backgroundColor = UIColor.clearColor;
     cell.textLabel.textColor = [EZTheme primaryTextColor];
     cell.detailTextLabel.textColor = [EZTheme secondaryTextColor];
