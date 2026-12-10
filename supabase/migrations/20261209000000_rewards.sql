@@ -464,19 +464,19 @@ insert into public.ez_reward_campaigns (id, name, enabled, starts_at, ends_at, c
       {"id": "flake25", "title": "Gather 25 Snowflakes", "stat": "item:flake", "target": 25,
        "reward": {"coins": 30}},
       {"id": "hop", "title": "Play 2 different games", "stat": "gamesPlayed", "target": 2,
-       "reward": {"boost": {"rare": 300}}},
+       "reward": {"boost": {"rare": 3600}}},
       {"id": "rou3", "title": "Spin the roulette wheel 3 times", "stat": "rounds:roulette", "target": 3,
-       "reward": {"boost": {"double": 180}}},
+       "reward": {"boost": {"double": 1800}}},
       {"id": "wager2k", "title": "Wager 2,000 coins in total", "stat": "wagered", "target": 2000,
        "reward": {"packs": {"giving": 1}, "boost": {"lucky": 180}}},
       {"id": "bell5", "title": "Hang 5 Bells", "stat": "item:bell", "target": 5,
        "reward": {"coins": 50, "packs": {"receiving": 1}}},
       {"id": "win1k", "title": "Win 1,000 coins in total", "stat": "winnings", "target": 1000,
-       "reward": {"boost": {"double": 180}}},
+       "reward": {"boost": {"double": 1800}}},
       {"id": "star1", "title": "Catch a Golden Star", "stat": "item:star", "target": 1,
-       "reward": {"packs": {"giving": 1, "receiving": 1}, "boost": {"double": 300}}},
+       "reward": {"packs": {"giving": 1, "receiving": 1}, "boost": {"double": 1800}}},
       {"id": "set10", "title": "Complete the set: 10 of each item", "stat": "minItem", "target": 10,
-       "reward": {"coins": 200, "packs": {"giving": 2, "receiving": 2}, "boost": {"double": 600, "lucky": 600}}},
+       "reward": {"coins": 200, "packs": {"giving": 2, "receiving": 2}, "boost": {"double": 1800, "lucky": 600}}},
       {"id": "chat1", "title": "Ask the chatbot a question", "stat": "uses:chat", "target": 1,
        "reward": {"coins": 5}},
       {"id": "tts1", "title": "Make a text-to-speech sample", "stat": "uses:tts", "target": 1,
@@ -490,7 +490,7 @@ insert into public.ez_reward_campaigns (id, name, enabled, starts_at, ends_at, c
       {"id": "music1", "title": "Generate a music track", "stat": "uses:music", "target": 1,
        "reward": {"coins": 10}},
       {"id": "explore4", "title": "Try 4 different tools", "stat": "activitiesUsed", "target": 4,
-       "reward": {"boost": {"double": 300}}}
+       "reward": {"boost": {"double": 1800}}}
     ]
   }$cfg$::jsonb
 );
