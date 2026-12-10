@@ -84,7 +84,10 @@
         [brand addAttribute:NSForegroundColorAttributeName value:[EZTheme goldColor] range:NSMakeRange(0, 2)];
         CGSize brandSize = brand.size;
         CGFloat margin = MAX(10.0, size.width * 0.03);
-        [brand drawAtPoint:CGPointMake(size.width - brandSize.width - margin,
+        // The italic's last glyphs lean past the measured advance, so
+        // the right side needs extra room or the "AI" clips at the edge.
+        CGFloat rightMargin = margin + brandSize.height * 0.35;
+        [brand drawAtPoint:CGPointMake(size.width - brandSize.width - rightMargin,
                                        size.height - brandSize.height - margin * 0.55)];
     }];
 }
