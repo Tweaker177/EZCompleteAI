@@ -291,12 +291,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.searchController.searchBar.frame = CGRectMake(12, 4, width - 24, 44);
     CGFloat chipX = 16;
     for (UIButton *chip in self.chipButtons) {
-        // Measure the title directly: sizeThatFits under-reports a
-        // button that carries both an image and edge insets, which
-        // truncated the Favorites and Recent titles mid-word.
-        NSString *chipTitle = [chip titleForState:UIControlStateNormal] ?: @"";
-        CGFloat chipWidth = ceil([chipTitle sizeWithAttributes:@{ NSFontAttributeName: chip.titleLabel.font }].width) + 28;
-        if (chip.currentImage) chipWidth += 14 + 10;
+        CGFloat chipWidth = [chip sizeThatFits:CGSizeMake(CGFLOAT_MAX, 32)].width;
         chip.frame = CGRectMake(chipX, 56, chipWidth, 32);
         chipX += chipWidth + 8;
     }
@@ -355,24 +350,34 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
 - (void)reloadClips {
     NSString *query = self.searchController.searchBar.text;
+    NSArray<EZTTSManifestEntry *> *shown = [self visibleClipsForQuery:query];
+    self.clips = shown;
+    [self updateHeaderForClips:shown query:query];
+    [self.tableView reloadData];
+}
+
+/// The list the table should show for the current filter mode. Every
+/// code path that recomputes the rows must use this same recipe —
+/// mixing recipes (a filtered list here, the full list there) is what
+/// desynced the row counts and crashed the table on a favorite toggle.
+- (NSArray<EZTTSManifestEntry *> *)visibleClipsForQuery:(NSString *)query {
     NSArray<EZTTSManifestEntry *> *base = [[EZTTSLibraryManager sharedManager] searchClipsWithQuery:query];
-    NSArray<EZTTSManifestEntry *> *shown;
     if (self.filterMode == 1) {
         NSMutableArray<EZTTSManifestEntry *> *favorites = [NSMutableArray array];
         for (EZTTSManifestEntry *entry in base) {
             if (entry.isFavorite) [favorites addObject:entry];
         }
-        shown = [self partitionedPinnedFirst:favorites];
+        return [self partitionedPinnedFirst:favorites];
     } else if (self.filterMode == 2) {
         // Recent: pure newest-first, no pinning.
-        shown = [base sortedArrayUsingComparator:^NSComparisonResult(EZTTSManifestEntry *a, EZTTSManifestEntry *b) {
+        return [base sortedArrayUsingComparator:^NSComparisonResult(EZTTSManifestEntry *a, EZTTSManifestEntry *b) {
             return [b.created compare:a.created];
         }];
-    } else {
-        shown = [self partitionedPinnedFirst:base];
     }
-    self.clips = shown;
+    return [self partitionedPinnedFirst:base];
+}
 
+- (void)updateHeaderForClips:(NSArray<EZTTSManifestEntry *> *)shown query:(NSString *)query {
     NSString *name = self.filterMode == 1 ? @"Favorites" : @"Your recordings";
     NSMutableAttributedString *countText = [[NSMutableAttributedString alloc]
         initWithString:[NSString stringWithFormat:@"%@ ", name]
@@ -394,7 +399,6 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         }
     }
     self.emptyStateLabel.hidden = (shown.count > 0);
-    [self.tableView reloadData];
 }
 
 /// Pins favorites to the top, ordered by when each was pinned (most recent pin first) —
@@ -602,8 +606,8 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 /// scroll position for unrelated rows.
 - (void)applyFavoriteChange:(EZTTSManifestEntry *)updatedEntry fromIndexPath:(nullable NSIndexPath *)oldIndexPath {
     NSString *query = self.searchController.searchBar.text;
-    NSArray<EZTTSManifestEntry *> *sorted = [[EZTTSLibraryManager sharedManager] searchClipsWithQuery:query];
-    NSArray<EZTTSManifestEntry *> *newClips = [self partitionedPinnedFirst:sorted];
+    NSUInteger oldCount = self.clips.count;
+    NSArray<EZTTSManifestEntry *> *newClips = [self visibleClipsForQuery:query];
 
     NSIndexPath *newIndexPath = nil;
     NSUInteger idx = [newClips indexOfObjectPassingTest:^BOOL(EZTTSManifestEntry *e, NSUInteger i, BOOL *stop) {
@@ -612,10 +616,13 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     if (idx != NSNotFound) newIndexPath = [NSIndexPath indexPathForRow:idx inSection:0];
 
     self.clips = newClips;
-    self.emptyStateLabel.hidden = (self.clips.count > 0);
+    [self updateHeaderForClips:newClips query:query];
 
-    if (oldIndexPath && newIndexPath && ![oldIndexPath isEqual:newIndexPath]) {
-        __weak typeof(self) weakSelf = self;
+    __weak typeof(self) weakSelf = self;
+    if (oldIndexPath && newIndexPath && [oldIndexPath isEqual:newIndexPath]) {
+        // Same row, only the star changed — refresh that one cell.
+        [self.tableView reloadRowsAtIndexPaths:@[oldIndexPath] withRowAnimation:UITableViewRowAnimationNone];
+    } else if (oldIndexPath && newIndexPath && newClips.count == oldCount) {
         [self.tableView performBatchUpdates:^{
             [self.tableView moveRowAtIndexPath:oldIndexPath toIndexPath:newIndexPath];
         } completion:^(BOOL finished) {
@@ -624,9 +631,19 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
             EZTTSLibraryClipCell *cell = (EZTTSLibraryClipCell *)[weakSelf.tableView cellForRowAtIndexPath:newIndexPath];
             [cell setFavorite:updatedEntry.isFavorite];
         }];
+    } else if (oldIndexPath && !newIndexPath && newClips.count == oldCount - 1) {
+        // The clip left the filtered list (un-starred on the Favorites
+        // filter) — delete its row.
+        [self.tableView performBatchUpdates:^{
+            [self.tableView deleteRowsAtIndexPaths:@[oldIndexPath] withRowAnimation:UITableViewRowAnimationAutomatic];
+        } completion:nil];
+    } else if (!oldIndexPath && newIndexPath && newClips.count == oldCount + 1) {
+        [self.tableView performBatchUpdates:^{
+            [self.tableView insertRowsAtIndexPaths:@[newIndexPath] withRowAnimation:UITableViewRowAnimationAutomatic];
+        } completion:nil];
     } else {
-        // Nothing to animate (uuid not found, or position genuinely didn't change) —
-        // fall back to a plain reload rather than risk an inconsistent table state.
+        // Anything unexpected — fall back to a plain reload rather than
+        // risk an inconsistent table state.
         [self.tableView reloadData];
     }
 }
