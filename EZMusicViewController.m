@@ -73,6 +73,7 @@
 #import "EZMusicViewController.h"
 #import "EZTheme.h"
 #import "EZMusicArtworkService.h"
+#import "BRTextInputSheetViewController.h"
 #import "BRRemoteImageLoader.h"
 #import <AVFoundation/AVFoundation.h>
 #import <MediaPlayer/MediaPlayer.h>
@@ -3504,43 +3505,130 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
 /// show, Featured shares included.
 - (void)presentCustomCoverOptionsForEntryID:(NSString *)entryID {
     if (![self entryForID:entryID]) return;
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:EZMusicText(@"EZMusic.CustomCover.Title", @"Custom Cover")
-                                                                   message:nil
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
+    // Styled options card, not a system action sheet — nothing in the
+    // app presents default system alerts or sheets.
+    UIViewController *sheet = [UIViewController new];
+    sheet.modalPresentationStyle = UIModalPresentationOverFullScreen;
+    sheet.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
+    sheet.view.backgroundColor = [UIColor colorWithWhite:0 alpha:.55];
+
+    UIView *card = [UIView new];
+    card.backgroundColor = [UIColor colorWithRed:.09 green:.04 blue:.20 alpha:1];
+    card.layer.cornerRadius = 24;
+    card.layer.borderWidth = 1;
+    card.layer.borderColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:.30].CGColor;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [sheet.view addSubview:card];
+
+    UILabel *title = [UILabel new];
+    title.text = EZMusicText(@"EZMusic.CustomCover.Title", @"Custom Cover");
+    title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
+    title.textColor = UIColor.whiteColor;
+    title.textAlignment = NSTextAlignmentCenter;
+    title.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:title];
+
     __weak typeof(self) weakSelf = self;
-    [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.CustomCover.Prompt", @"Generate with My Prompt")
-                                               style:UIAlertActionStyleDefault
-                                             handler:^(UIAlertAction *action) {
-        [weakSelf presentCustomCoverPromptForEntryID:entryID];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.CustomCover.Photos", @"Choose from Photos")
-                                               style:UIAlertActionStyleDefault
-                                             handler:^(UIAlertAction *action) {
-        [weakSelf presentCoverPhotoPickerForEntryID:entryID];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Cancel", @"Cancel")
-                                               style:UIAlertActionStyleCancel handler:nil]];
+    __weak UIViewController *weakSheet = sheet;
+    UIButton *(^optionRow)(NSString *, NSString *, void (^)(void)) =
+        ^UIButton *(NSString *iconName, NSString *text, void (^handler)(void)) {
+        UIButton *row = [UIButton buttonWithType:UIButtonTypeSystem];
+        row.backgroundColor = [UIColor colorWithWhite:1 alpha:.07];
+        row.layer.cornerRadius = 14;
+        row.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+        row.translatesAutoresizingMaskIntoConstraints = NO;
+        UIImageSymbolConfiguration *config =
+            [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightSemibold];
+        [row setImage:[UIImage systemImageNamed:iconName withConfiguration:config]
+             forState:UIControlStateNormal];
+        row.tintColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
+        [row setTitle:text forState:UIControlStateNormal];
+        [row setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+        row.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+        row.contentEdgeInsets = UIEdgeInsetsMake(0, 16, 0, 16);
+        row.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 12);
+        [row.heightAnchor constraintEqualToConstant:54].active = YES;
+        [row addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
+            [weakSheet dismissViewControllerAnimated:YES completion:handler];
+        }] forControlEvents:UIControlEventTouchUpInside];
+        return row;
+    };
+    UIButton *promptRow = optionRow(@"sparkles",
+        EZMusicText(@"EZMusic.CustomCover.Prompt", @"Generate with My Prompt"), ^{
+            [weakSelf presentCustomCoverPromptForEntryID:entryID];
+        });
+    UIButton *photosRow = optionRow(@"photo.on.rectangle",
+        EZMusicText(@"EZMusic.CustomCover.Photos", @"Choose from Photos"), ^{
+            [weakSelf presentCoverPhotoPickerForEntryID:entryID];
+        });
+    UIButton *cancelRow = [UIButton buttonWithType:UIButtonTypeSystem];
+    [cancelRow setTitle:EZMusicText(@"EZMusic.Action.Cancel", @"Cancel")
+               forState:UIControlStateNormal];
+    [cancelRow setTitleColor:[UIColor colorWithWhite:1 alpha:.6] forState:UIControlStateNormal];
+    cancelRow.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    cancelRow.translatesAutoresizingMaskIntoConstraints = NO;
+    [cancelRow.heightAnchor constraintEqualToConstant:48].active = YES;
+    [cancelRow addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
+        [weakSheet dismissViewControllerAnimated:YES completion:nil];
+    }] forControlEvents:UIControlEventTouchUpInside];
+    [card addSubview:promptRow];
+    [card addSubview:photosRow];
+    [card addSubview:cancelRow];
+
+    // Full-screen backdrop button behind the card: taps outside the
+    // card dismiss; the card and its rows sit above it and take their
+    // own touches.
+    UIButton *backdrop = [UIButton buttonWithType:UIButtonTypeCustom];
+    backdrop.translatesAutoresizingMaskIntoConstraints = NO;
+    [backdrop addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
+        [weakSheet dismissViewControllerAnimated:YES completion:nil];
+    }] forControlEvents:UIControlEventTouchUpInside];
+    [sheet.view insertSubview:backdrop atIndex:0];
+    [NSLayoutConstraint activateConstraints:@[
+        [backdrop.topAnchor constraintEqualToAnchor:sheet.view.topAnchor],
+        [backdrop.leadingAnchor constraintEqualToAnchor:sheet.view.leadingAnchor],
+        [backdrop.trailingAnchor constraintEqualToAnchor:sheet.view.trailingAnchor],
+        [backdrop.bottomAnchor constraintEqualToAnchor:sheet.view.bottomAnchor]]];
+
+    UILayoutGuide *safe = sheet.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [card.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
+        [card.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
+        [card.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-16],
+        [title.topAnchor constraintEqualToAnchor:card.topAnchor constant:20],
+        [title.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [title.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [promptRow.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:16],
+        [promptRow.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16],
+        [promptRow.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16],
+        [photosRow.topAnchor constraintEqualToAnchor:promptRow.bottomAnchor constant:10],
+        [photosRow.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16],
+        [photosRow.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16],
+        [cancelRow.topAnchor constraintEqualToAnchor:photosRow.bottomAnchor constant:6],
+        [cancelRow.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16],
+        [cancelRow.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16],
+        [cancelRow.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-10]]];
     [self presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)presentCustomCoverPromptForEntryID:(NSString *)entryID {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:EZMusicText(@"EZMusic.CustomCover.PromptTitle", @"Your Cover Idea")
-                                                                   message:EZMusicText(@"EZMusic.CustomCover.PromptMessage", @"Describe the cover you want. Your words are used as-is, so you can steer around anything the automatic cover got wrong.")
-                                                            preferredStyle:UIAlertControllerStyleAlert];
-    [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-        textField.placeholder = EZMusicText(@"EZMusic.CustomCover.Placeholder", @"A lighthouse in a storm, painterly, deep blues");
-    }];
+    // The styled text sheet, multiline — a cover idea gets a real
+    // multi-line field, not a one-line system alert.
     __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.CustomCover.Generate", @"Generate")
-                                               style:UIAlertActionStyleDefault
-                                             handler:^(UIAlertAction *action) {
-        NSString *prompt = [alert.textFields.firstObject.text
-            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        if (prompt.length) [weakSelf generateCustomCoverForEntryID:entryID prompt:prompt];
-    }]];
-    [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Cancel", @"Cancel")
-                                               style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:alert animated:YES completion:nil];
+    BRTextInputSheetViewController *sheet = [BRTextInputSheetViewController
+        sheetWithTitle:EZMusicText(@"EZMusic.CustomCover.PromptTitle", @"Your Cover Idea")
+              subtitle:EZMusicText(@"EZMusic.CustomCover.PromptMessage", @"Describe the cover you want. Your words are used as-is, so you can steer around anything the automatic cover got wrong.")
+           initialText:nil
+           placeholder:EZMusicText(@"EZMusic.CustomCover.Placeholder", @"A lighthouse in a storm, painterly, deep blues")
+             multiline:YES
+        characterLimit:0
+            completion:^(BRTextInputSheetResult result, NSString *resultText) {
+        if (result == BRTextInputSheetResultSaved && resultText.length) {
+            [weakSelf generateCustomCoverForEntryID:entryID prompt:resultText];
+        }
+    }];
+    sheet.saveButtonTitle = EZMusicText(@"EZMusic.CustomCover.Generate", @"Generate");
+    [self presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)generateCustomCoverForEntryID:(NSString *)entryID prompt:(NSString *)prompt {
