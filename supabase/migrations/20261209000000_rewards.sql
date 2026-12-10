@@ -37,7 +37,6 @@ create table public.ez_reward_state (
   stats jsonb not null default '{}'::jsonb,
   claimed text[] not null default '{}',
   boosts jsonb not null default '{}'::jsonb,
-  likes integer not null default 0 check (likes >= 0),
   cursor_at timestamptz not null,
   recent_keys text[] not null default '{}',
   revision bigint not null default 0,
@@ -62,9 +61,8 @@ insert into public.ez_reward_game_features (feature, game) values
   ('brainrot_nitro_rally_slots', 'slots'),
   ('brainrot_starlight_odyssey_slots', 'slots'),
   ('brainrot_midnight_foundry_slots', 'slots'),
-  ('brainrot_blackjack', 'blackjack');
--- Roulette: add its ledger feature once confirmed against coin_transactions, e.g.
---   insert into public.ez_reward_game_features values ('<roulette feature>', 'roulette');
+  ('brainrot_blackjack', 'blackjack'),
+  ('brainrot_roulette', 'roulette');
 
 create function public.ez_reward_inc(p_stats jsonb, p_key text, p_n numeric)
 returns jsonb
@@ -140,7 +138,6 @@ begin
     'campaign', (p_camp.config - 'items' - 'tasks') ||
       jsonb_build_object('id', p_camp.id, 'name', p_camp.name, 'ends_at', p_camp.ends_at),
     'balance', p_balance,
-    'likes', p_state.likes,
     'items', v_items,
     'tasks', v_tasks,
     'boosts', v_boosts,
@@ -193,7 +190,9 @@ declare
   v_tid text;
   v_reward jsonb;
   v_coins integer;
-  v_likes integer;
+  v_pack_n integer;
+  v_pack_hours integer;
+  f text;
   v_boosts jsonb;
   b record;
   v_ends timestamptz;
@@ -252,9 +251,7 @@ begin
 
     if v_limit > 0 then
       for r in
-        select ct.created_at, ct.direction, ct.amount, g.game,
-               md5(concat_ws('|', ct.created_at::text, ct.feature, ct.direction,
-                 ct.amount::text, coalesce(ct.balance_after::text, ''))) as k
+        select ct.created_at, ct.direction, ct.amount, g.game, ct.id::text as k
         from public.coin_transactions ct
         join public.ez_reward_game_features g on g.feature = ct.feature
         where ct.user_id = p_user_id
@@ -262,9 +259,8 @@ begin
           and ct.amount > 0
           and ct.created_at >= greatest(v_state.cursor_at - interval '2 minutes', v_camp.starts_at)
           and ct.created_at < v_camp.ends_at
-          and not (md5(concat_ws('|', ct.created_at::text, ct.feature, ct.direction,
-                 ct.amount::text, coalesce(ct.balance_after::text, ''))) = any (v_state.recent_keys))
-        order by ct.created_at, ct.amount
+          and not (ct.id::text = any (v_state.recent_keys))
+        order by ct.created_at, ct.id
         limit v_limit
       loop
         v_keys := v_keys || r.k;
@@ -339,7 +335,6 @@ begin
 
   v_reward := coalesce(v_task->'reward', '{}'::jsonb);
   v_coins := coalesce((v_reward->>'coins')::integer, 0);
-  v_likes := coalesce((v_reward->>'likes')::integer, 0);
   v_boosts := v_state.boosts;
   if jsonb_typeof(v_reward->'boost') = 'object' then
     for b in select k, val from jsonb_each_text(v_reward->'boost') as x(k, val) loop
@@ -359,8 +354,23 @@ begin
       format('%s reward: %s', v_camp.name, v_task->>'title'), v_balance, null);
   end if;
 
+  -- Like power packs, the same ones the lounge sells: 'giving' strengthens the
+  -- likes this player gives, 'receiving' the likes they receive. Granted packs
+  -- last pack_hours (default 24, like bought ones) and show up on the profile
+  -- through the existing like_packs counts. No likes are ever granted directly,
+  -- so the Most Liked and Top Givers boards stay earned.
+  v_pack_hours := coalesce((v_cfg->>'pack_hours')::integer, 24);
+  foreach f in array array['giving', 'receiving'] loop
+    v_pack_n := least(greatest(coalesce((v_reward->'packs'->>f)::integer, 0), 0), 10);
+    if v_pack_n > 0 then
+      insert into public.like_packs (user_id, flavor, expires_at)
+      select p_user_id, f, now() + make_interval(hours => v_pack_hours)
+      from generate_series(1, v_pack_n);
+    end if;
+  end loop;
+
   update public.ez_reward_state
-  set claimed = claimed || v_tid, likes = likes + v_likes, boosts = v_boosts,
+  set claimed = claimed || v_tid, boosts = v_boosts,
       revision = revision + 1, updated_at = now()
   where user_id = p_user_id and campaign_id = v_camp.id
   returning * into v_state;
@@ -401,16 +411,18 @@ insert into public.ez_reward_campaigns (id, name, enabled, starts_at, ends_at, c
        "reward": {"coins": 300}},
       {"id": "hop", "title": "Play 2 different games", "stat": "gamesPlayed", "target": 2,
        "reward": {"boost": {"rare": 300}}},
+      {"id": "rou3", "title": "Place 3 roulette bets", "stat": "rounds:roulette", "target": 3,
+       "reward": {"boost": {"double": 180}}},
       {"id": "wager2k", "title": "Wager 2,000 coins in total", "stat": "wagered", "target": 2000,
-       "reward": {"likes": 25, "boost": {"lucky": 180}}},
+       "reward": {"packs": {"giving": 1}, "boost": {"lucky": 180}}},
       {"id": "bell5", "title": "Hang 5 Bells", "stat": "item:bell", "target": 5,
-       "reward": {"coins": 500, "likes": 20}},
+       "reward": {"coins": 500, "packs": {"receiving": 1}}},
       {"id": "win1k", "title": "Win 1,000 coins in total", "stat": "winnings", "target": 1000,
        "reward": {"boost": {"double": 180}}},
       {"id": "star1", "title": "Catch a Golden Star", "stat": "item:star", "target": 1,
-       "reward": {"likes": 50, "boost": {"double": 300}}},
+       "reward": {"packs": {"giving": 1, "receiving": 1}, "boost": {"double": 300}}},
       {"id": "set10", "title": "Complete the set: 10 of each item", "stat": "minItem", "target": 10,
-       "reward": {"coins": 2000, "likes": 100, "boost": {"double": 600, "lucky": 600}}}
+       "reward": {"coins": 2000, "packs": {"giving": 2, "receiving": 2}, "boost": {"double": 600, "lucky": 600}}}
     ]
   }$cfg$::jsonb
 );

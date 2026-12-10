@@ -147,7 +147,9 @@ static NSDate *RVParseDate(NSString *s) {
 - (NSString *)rewardTextForReward:(NSDictionary *)reward catalog:(NSDictionary *)catalog {
     NSMutableArray<NSString *> *parts = [NSMutableArray array];
     if (RVInt(reward[@"coins"]) > 0) [parts addObject:[NSString stringWithFormat:@"%@ coins", RVFormat(RVInt(reward[@"coins"]))]];
-    if (RVInt(reward[@"likes"]) > 0) [parts addObject:[NSString stringWithFormat:@"%@ likes", RVFormat(RVInt(reward[@"likes"]))]];
+    NSDictionary *packs = RVDict(reward[@"packs"]);
+    if (RVInt(packs[@"giving"]) > 0) [parts addObject:[NSString stringWithFormat:@"%ld giving like pack%@", (long)RVInt(packs[@"giving"]), RVInt(packs[@"giving"]) == 1 ? @"" : @"s"]];
+    if (RVInt(packs[@"receiving"]) > 0) [parts addObject:[NSString stringWithFormat:@"%ld receiving like pack%@", (long)RVInt(packs[@"receiving"]), RVInt(packs[@"receiving"]) == 1 ? @"" : @"s"]];
     NSDictionary *boosts = RVDict(reward[@"boost"]);
     for (NSString *key in [boosts.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
         NSString *name = RVString(RVDict(catalog[key])[@"name"]);
@@ -181,8 +183,8 @@ static NSDate *RVParseDate(NSString *s) {
     row.spacing = 12;
     row.distribution = UIStackViewDistributionFillEqually;
     NSArray *pairs = @[@[@"Coins", RVFormat(RVInt(status[@"balance"]))],
-                       @[@"Likes", RVFormat(RVInt(status[@"likes"]))],
-                       @[@"Rounds", RVFormat(RVInt(status[@"rounds"]))]];
+                       @[@"Rounds", RVFormat(RVInt(status[@"rounds"]))],
+                       @[@"Wagered", RVFormat(RVInt(status[@"wagered"]))]];
     for (NSArray *pair in pairs) {
         UIStackView *box = [[UIStackView alloc] init];
         box.axis = UILayoutConstraintAxisVertical;
