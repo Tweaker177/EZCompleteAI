@@ -1154,16 +1154,36 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
                         maxBytes:25 * 1024 * 1024
                       completion:^(NSURL *trimmedURL, NSTimeInterval trimmedDuration) {
                 if (!trimmedURL) return; // cancelled — nothing shared
-                NSData *trimmedData = [NSData dataWithContentsOfURL:trimmedURL];
-                if (!trimmedData.length || trimmedData.length > 25 * 1024 * 1024) {
-                    [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-11
-                        userInfo:@{NSLocalizedDescriptionKey: @"The trimmed clip is still over the 25 MB sharing limit."}]
-                                          title:@"Clip too large"];
-                    return;
-                }
-                NSString *trimmedExt = trimmedURL.pathExtension.lowercaseString ?: @"m4a";
-                [weakSelf submitFeaturedShareForEntry:entry title:title credit:credit
-                                            audioData:trimmedData ext:trimmedExt duration:trimmedDuration];
+                // The read of up to 25 MB ran on the main thread — do it
+                // off-thread, and delete the temp file once it is in
+                // memory: every trim left a ~25 MB file behind in tmp.
+                dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                    NSData *trimmedData = [NSData dataWithContentsOfURL:trimmedURL];
+                    [[NSFileManager defaultManager] removeItemAtURL:trimmedURL error:nil];
+                    if (!trimmedData.length) {
+                        // The trimmer only finishes with a verified
+                        // under-cap file, so an empty export is the only
+                        // reachable failure here — say so, instead of
+                        // blaming the size limit.
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-11
+                                userInfo:@{NSLocalizedDescriptionKey: @"The trimmed clip couldn't be read."}]
+                                                  title:@"Couldn't share clip"];
+                        });
+                        return;
+                    }
+                    if (trimmedData.length > 25 * 1024 * 1024) {
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-11
+                                userInfo:@{NSLocalizedDescriptionKey: @"The trimmed clip is still over the 25 MB sharing limit."}]
+                                                  title:@"Clip too large"];
+                        });
+                        return;
+                    }
+                    NSString *trimmedExt = trimmedURL.pathExtension.lowercaseString ?: @"m4a";
+                    [weakSelf submitFeaturedShareForEntry:entry title:title credit:credit
+                                                audioData:trimmedData ext:trimmedExt duration:trimmedDuration];
+                });
             }];
             UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:trimmer];
             [weakSelf presentViewController:nav animated:YES completion:nil];
