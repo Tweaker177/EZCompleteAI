@@ -309,6 +309,10 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 #pragma mark - Filter chips
 
 - (void)chipTapped:(UIButton *)sender {
+    // A reload during multi-select editing clears the table's checkmarks
+    // while selectedUUIDsInOrder keeps the uuids, so Combine stays enabled
+    // for selections with no visible checkmarks. Chips wait until editing ends.
+    if (self.tableView.isEditing) return;
     self.filterMode = sender.tag;
     [self updateChipStyles];
     [self reloadClips];
@@ -476,7 +480,14 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         } else {
             [weakSelf.expandedClipUUIDs addObject:entry.uuid];
         }
-        [weakSelf.tableView reloadRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationAutomatic];
+        // The row may have moved since this cell was configured — an
+        // animated favorite move/delete relocates the cell without
+        // reconfiguring it, so the captured path is stale. Resolve the
+        // live path instead, or the reload hits the wrong row (or throws
+        // when the stale row is past the end of the list).
+        NSIndexPath *live = [weakSelf indexPathForClipUUID:entry.uuid];
+        if (!live) return;
+        [weakSelf.tableView reloadRowsAtIndexPaths:@[live] withRowAnimation:UITableViewRowAnimationAutomatic];
     };
 
     return cell;
@@ -502,8 +513,9 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     BOOL expanded = [self.expandedClipUUIDs containsObject:entry.uuid];
     CGFloat shownHeight = expanded ? fullHeight : MIN(fullHeight, lineHeight * 2);
     // Card chrome around the title: 12 top + 6 + 30 waveform + 7 + 15
-    // meta row + 12 bottom, plus the 12pt gap between cards.
-    return 106 + shownHeight;
+    // meta row + 12 bottom, plus the 12pt gap between cards. (The sum is
+    // 94, not 106 — every card row was 12pt too tall.)
+    return 94 + shownHeight;
 }
 
 - (nullable UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
@@ -610,6 +622,15 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 - (void)applyFavoriteChange:(EZTTSManifestEntry *)updatedEntry fromIndexPath:(nullable NSIndexPath *)oldIndexPath {
     NSString *query = self.searchController.searchBar.text;
     NSUInteger oldCount = self.clips.count;
+    // `oldIndexPath` was captured when the star was tapped, but the persist
+    // is async — a search edit, a delete, or a chip tap in between can
+    // shrink or reorder the list, leaving the path stale (a move/delete
+    // of row 4 in a list that is now 2 rows long throws). Re-resolve it
+    // against the list on screen now; if the clip is gone from it, fall
+    // through to the plain reload instead of animating a stale row.
+    if (oldIndexPath) {
+        oldIndexPath = [self indexPathForClipUUID:updatedEntry.uuid];
+    }
     NSArray<EZTTSManifestEntry *> *newClips = [self visibleClipsForQuery:query];
 
     NSIndexPath *newIndexPath = nil;
