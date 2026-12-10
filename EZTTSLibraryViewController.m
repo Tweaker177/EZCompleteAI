@@ -211,7 +211,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     for (NSUInteger i = 0; i < chipTitles.count; i++) {
         UIButton *chip = [UIButton buttonWithType:UIButtonTypeSystem];
         chip.tag = (NSInteger)i;
-        chip.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+        chip.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
         [chip setTitle:chipTitles[i] forState:UIControlStateNormal];
         if (chipIcons[i].length) {
             UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightSemibold];
@@ -291,7 +291,11 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.searchController.searchBar.frame = CGRectMake(12, 4, width - 24, 44);
     CGFloat chipX = 16;
     for (UIButton *chip in self.chipButtons) {
-        CGFloat chipWidth = [chip sizeThatFits:CGSizeMake(CGFLOAT_MAX, 32)].width;
+        // Let the button size itself — it knows its own title, image
+        // and insets. Hand-measured widths kept coming up short and
+        // truncating the titles.
+        [chip sizeToFit];
+        CGFloat chipWidth = chip.bounds.size.width;
         chip.frame = CGRectMake(chipX, 56, chipWidth, 32);
         chipX += chipWidth + 8;
     }
