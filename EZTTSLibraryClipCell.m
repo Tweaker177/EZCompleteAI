@@ -108,6 +108,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         [_cardView addSubview:_dateIcon];
 
         _voiceLabel = [self metaLabel];
+        _voiceLabel.lineBreakMode = NSLineBreakByTruncatingTail;
         _durationLabel = [self metaLabel];
         _dateLabel = [self metaLabel];
         [_cardView addSubview:_voiceLabel];
@@ -170,16 +171,24 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.waveformView.frame = CGRectMake(textX, waveY, width - textX - 14, 30);
 
     CGFloat metaY = CGRectGetMaxY(self.waveformView.frame) + 7;
+    // Duration and date always get their full width; the voice label
+    // takes whatever room is left and truncates, so a long voice name
+    // can never push the date off the card.
+    CGFloat durationWidth = [self.durationLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, 15)].width;
+    CGFloat dateWidth = [self.dateLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, 15)].width;
+    CGFloat voiceNatural = [self.voiceLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, 15)].width;
+    CGFloat reserved = (12 + 4 + durationWidth + 14) + (12 + 4 + dateWidth);
+    CGFloat voiceWidth = MIN(voiceNatural, MAX(width - 14 - textX - (12 + 4) - 14 - reserved, 0));
     CGFloat x = textX;
-    NSArray<NSArray *> *pairs = @[ @[self.voiceIcon, self.voiceLabel],
-                                   @[self.durationIcon, self.durationLabel],
-                                   @[self.dateIcon, self.dateLabel] ];
+    NSArray<NSArray *> *pairs = @[ @[self.voiceIcon, self.voiceLabel, @(voiceWidth)],
+                                   @[self.durationIcon, self.durationLabel, @(durationWidth)],
+                                   @[self.dateIcon, self.dateLabel, @(dateWidth)] ];
     for (NSArray *pair in pairs) {
         UIImageView *icon = pair[0];
         UILabel *label = pair[1];
+        CGFloat labelWidth = [pair[2] floatValue];
         icon.frame = CGRectMake(x, metaY + 1, 12, 12);
         x += 12 + 4;
-        CGFloat labelWidth = [label sizeThatFits:CGSizeMake(CGFLOAT_MAX, 15)].width;
         label.frame = CGRectMake(x, metaY, labelWidth, 15);
         x += labelWidth + 14;
     }
@@ -207,7 +216,11 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     }
     self.titleLabel.text = title;
 
-    self.voiceLabel.text = entry.voiceName ?: (entry.voiceID ?: @"Unknown voice");
+    NSString *voiceText = entry.voiceName;
+    if (voiceText.length == 0 || (entry.voiceID.length && [voiceText isEqualToString:entry.voiceID])) {
+        voiceText = @"Unknown voice";
+    }
+    self.voiceLabel.text = voiceText;
     self.durationLabel.text = [self formattedDuration:entry.duration];
     self.dateLabel.text = [self formattedDate:entry.created];
     [self setFavorite:entry.isFavorite];

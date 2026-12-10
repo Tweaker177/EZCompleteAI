@@ -291,7 +291,12 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.searchController.searchBar.frame = CGRectMake(12, 4, width - 24, 44);
     CGFloat chipX = 16;
     for (UIButton *chip in self.chipButtons) {
-        CGFloat chipWidth = [chip sizeThatFits:CGSizeMake(CGFLOAT_MAX, 32)].width;
+        // Measure the title directly: sizeThatFits under-reports a
+        // button that carries both an image and edge insets, which
+        // truncated the Favorites and Recent titles mid-word.
+        NSString *chipTitle = [chip titleForState:UIControlStateNormal] ?: @"";
+        CGFloat chipWidth = ceil([chipTitle sizeWithAttributes:@{ NSFontAttributeName: chip.titleLabel.font }].width) + 28;
+        if (chip.currentImage) chipWidth += 14 + 10;
         chip.frame = CGRectMake(chipX, 56, chipWidth, 32);
         chipX += chipWidth + 8;
     }
