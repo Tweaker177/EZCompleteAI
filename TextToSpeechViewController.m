@@ -323,11 +323,12 @@ static NSString *timestampString(void) {
     self.tabControl.selectedSegmentIndex = 0;
     [self.tabControl addTarget:self action:@selector(ttsTabChanged:) forControlEvents:UIControlEventValueChanged];
     self.tabControl.backgroundColor = [EZTheme cardColor];
-    self.tabControl.selectedSegmentTintColor = [UIColor clearColor];
-    [self.tabControl setBackgroundImage:[self goldSegmentImage]
-                   forState:UIControlStateSelected
-                         barMetrics:UIBarMetricsDefault];
-    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme secondaryTextColor],
+    // The gold selected pill comes from the tint color — the supported
+    // path. A legacy state background image does not survive the
+    // control's own selected-pill rendering, which left black selected
+    // text sitting straight on the dark bar.
+    self.tabControl.selectedSegmentTintColor = [EZTheme goldColor];
+    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: EZTTSNeonText(),
                                               NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]} forState:UIControlStateNormal];
     [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [UIColor blackColor],
                                               NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]} forState:UIControlStateSelected];
@@ -1174,15 +1175,6 @@ static NSString *timestampString(void) {
 #pragma mark - History / Create tabs
 
 /// Solid gold fill for the selected Create / History segment.
-- (UIImage *)goldSegmentImage {
-    CGSize size = CGSizeMake(10, 28);
-    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
-    return [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull context) {
-        [[EZTheme goldColor] setFill];
-        UIRectFill(CGRectMake(0, 0, size.width, size.height));
-    }];
-}
-
 - (void)ttsTabChanged:(UISegmentedControl *)sender {
     [self showTTSTab:sender.selectedSegmentIndex];
 }
