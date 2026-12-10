@@ -31,6 +31,16 @@ Insert a row into `ez_reward_campaigns` with its own `id`, dates and `config` (s
 - Claim a finished task and check the wallet change matches the ledger credit; a repeated claim returns 409 and an unfinished task returns 409.
 - Confirm `anon` and `authenticated` cannot execute `ez_rewards` directly.
 
+## Task tiers and per-game tasks
+
+Migration `20261210000000_rewards_tiers.sql` adds:
+
+- **Tiers.** A task may carry `"tier": 2` (default 1). Tier N+1 appears once every tier N task is claimed, and it counts progress from the moment it unlocked, so earlier play never completes it by surprise. A task with `"gates": false` (the long "complete the set" grind) does not hold the next tier back. The reply carries `tier` and `locked_count`.
+- **Per-slot stats.** `ez_reward_game_features.slot` names a machine (`penguin`, `nitro`). Paid spins add `spins:<slot>`. A ledger credit whose note contains `meter:` (the Penguin Parade egg meter, which is the Egg-sposion, and the Nitro Rally nitro meter) adds `bonus:<slot>`. A Nitro Rally spin whose note says `Nitro this round: 3` or more adds `scatter3:nitro`.
+- **Recounted stats.** `likesGiven` (rows in `profile_likes` the player gave) and `straightWins` (paid straight-up bets in `rl_bets`) are recounted on every sync, so replays cannot double count.
+
+Free spins have no ledger debit, so only paid spins count.
+
 ## Known limits
 
 - The "text-to-speech sample with sound effects" task completes once the player has used both text to speech and sound effects during the campaign. The ledger cannot tell whether they were combined in one sample.
