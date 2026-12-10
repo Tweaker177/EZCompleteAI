@@ -14,6 +14,7 @@
 //
 // Changes from v0 (new file):
 //   - Initial version.
+//   - Centered drop celebration, in-game task celebration with Claim, snow helpers.
 
 #import <UIKit/UIKit.h>
 
@@ -51,6 +52,16 @@ typedef void (^EZRewardsCompletion)(NSDictionary * _Nullable json, NSString * _N
 
 /// A gift-icon bar button that presents the rewards screen from `presenter`.
 - (UIBarButtonItem *)barButtonItemPresentingFrom:(UIViewController *)presenter;
+
+/// Shared winter look: the soft six-arm flake used by the Penguin Parade slot.
++ (UIImage *)snowflakeImage;
+
+/// A gentle snowfall emitter. Add it to a layer and call +sizeSnowEmitter:toBounds: when the size changes.
++ (CAEmitterLayer *)snowEmitterLayer;
++ (void)sizeSnowEmitter:(CAEmitterLayer *)emitter toBounds:(CGRect)bounds;
+
+/// "30 coins  ·  1 giving like pack  ·  Double Drops for 30 min" for a task reward.
++ (NSString *)rewardTextForReward:(nullable NSDictionary *)reward catalog:(nullable NSDictionary *)catalog;
 
 /// "#RRGGBB" to a color, or `fallback` when the string is not valid.
 + (UIColor *)colorFromHex:(nullable NSString *)hex fallback:(UIColor *)fallback;

@@ -8,6 +8,9 @@
 //
 // Changes from v0 (new file):
 //   - Initial version.
+//   - Drops now celebrate in the middle of the screen (merged per item, big text,
+//     confetti). A task that becomes ready mid-game gets a celebration card with a
+//     Claim button. Shared snow helpers for themed campaigns.
 
 #import "EZRewardsManager.h"
 #import "EZRewardsViewController.h"
@@ -20,8 +23,8 @@ NSNotificationName const EZRewardsDidDropNotification = @"EZRewardsDidDropNotifi
 
 static const NSTimeInterval kRewardsRequestTimeout = 12.0;
 static const NSTimeInterval kRewardsDebounce = 1.5;
-static const NSTimeInterval kBannerSeconds = 2.4;
-static const NSInteger kMaxBanners = 3;
+static const NSTimeInterval kCelebrationSeconds = 3.4;
+static const NSInteger kMaxCelebrations = 3;
 
 static NSDictionary *RWDict(id v) { return [v isKindOfClass:NSDictionary.class] ? v : nil; }
 static NSArray *RWArray(id v) { return [v isKindOfClass:NSArray.class] ? v : nil; }
@@ -33,8 +36,12 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
 @property (nonatomic) BOOL syncInFlight;
 @property (nonatomic) BOOL syncQueued;
 @property (nonatomic, strong, nullable) NSTimer *debounce;
-@property (nonatomic, strong) NSMutableArray<NSDictionary *> *pendingBanners;
+@property (nonatomic, strong) NSMutableArray<NSDictionary *> *pendingBanners;   // @{@"kind": @"drop"|@"task", @"data": NSDictionary}
 @property (nonatomic) BOOL showingBanner;
+@property (nonatomic, strong) NSMutableSet<NSString *> *knownDoneTasks;          // task ids already seen ready or claimed
+@property (nonatomic) BOOL haveTaskBaseline;
+- (void)showNextBanner;
+- (BOOL)rewardsScreenIsVisible;
 @end
 
 @implementation EZRewardsManager
@@ -49,6 +56,7 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
 - (instancetype)init {
     if ((self = [super init])) {
         _pendingBanners = [NSMutableArray array];
+        _knownDoneTasks = [NSMutableSet set];
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(appBecameActive)
                                                      name:UIApplicationDidBecomeActiveNotification object:nil];
     }
@@ -130,15 +138,50 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
         self.latest = nil;
     }
     [[NSNotificationCenter defaultCenter] postNotificationName:EZRewardsDidUpdateNotification object:self];
+
+    // One celebration per item per sync: a catch-up sync that found 12 drops says
+    // "12 Snowflakes" once instead of replaying twelve cards.
     NSArray *drops = RWArray(json[@"new_drops"]);
     if (drops.count > 0) {
         [[NSNotificationCenter defaultCenter] postNotificationName:EZRewardsDidDropNotification object:self
                                                           userInfo:@{@"drops": drops}];
-        for (NSDictionary *drop in drops) {
-            if (RWDict(drop)) [self.pendingBanners addObject:drop];
+        NSMutableArray<NSString *> *order = [NSMutableArray array];
+        NSMutableDictionary<NSString *, NSMutableDictionary *> *merged = [NSMutableDictionary dictionary];
+        for (id raw in drops) {
+            NSDictionary *drop = RWDict(raw);
+            if (!drop) continue;
+            NSString *itemId = RWString(drop[@"item_id"]);
+            NSMutableDictionary *entry = merged[itemId];
+            if (!entry) {
+                entry = [NSMutableDictionary dictionaryWithDictionary:@{@"item_id": itemId, @"qty": @0, @"doubled": @NO}];
+                merged[itemId] = entry;
+                [order addObject:itemId];
+            }
+            entry[@"qty"] = @(RWInt(entry[@"qty"]) + RWInt(drop[@"qty"]));
+            if ([drop[@"doubled"] respondsToSelector:@selector(boolValue)] && [drop[@"doubled"] boolValue]) entry[@"doubled"] = @YES;
         }
-        [self showNextBanner];
+        for (NSString *itemId in order) {
+            [self.pendingBanners addObject:@{@"kind": @"drop", @"data": merged[itemId]}];
+        }
     }
+
+    // A task that just reached its target during play gets its own celebration.
+    // The first answer of a session only records what is already done.
+    BOOL screenOpen = [self rewardsScreenIsVisible];
+    for (id raw in RWArray(json[@"tasks"])) {
+        NSDictionary *task = RWDict(raw);
+        NSString *taskId = RWString(task[@"id"]);
+        BOOL ready = [task[@"ready"] respondsToSelector:@selector(boolValue)] && [task[@"ready"] boolValue];
+        BOOL claimed = [task[@"claimed"] respondsToSelector:@selector(boolValue)] && [task[@"claimed"] boolValue];
+        if (taskId.length == 0 || !(ready || claimed) || [self.knownDoneTasks containsObject:taskId]) continue;
+        [self.knownDoneTasks addObject:taskId];
+        if (ready && self.haveTaskBaseline && !screenOpen) {
+            [self.pendingBanners addObject:@{@"kind": @"task", @"data": task}];
+        }
+    }
+    if (RWDict(json[@"campaign"])) self.haveTaskBaseline = YES;
+
+    [self showNextBanner];
 }
 
 #pragma mark - Public
@@ -208,7 +251,127 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
                             blue:(rgb & 0xFF) / 255.0 alpha:1];
 }
 
-#pragma mark - Drop banner
+#pragma mark - Theme helpers
+
+static UILabel *RWLabel(NSString *text, CGFloat size, UIFontWeight weight, UIColor *color) {
+    UILabel *label = [[UILabel alloc] init];
+    label.text = text;
+    label.font = [UIFont systemFontOfSize:size weight:weight];
+    label.textColor = color;
+    label.textAlignment = NSTextAlignmentCenter;
+    label.numberOfLines = 0;
+    return label;
+}
+
+static UIImage *RWDotImage(CGFloat diameter) {
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 2;
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(diameter, diameter) format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        [UIColor.whiteColor setFill];
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, diameter, diameter)] fill];
+    }];
+}
+
+static UIImage *RWConfettiImage(void) {
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 2;
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(9, 14) format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        [UIColor.whiteColor setFill];
+        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, 9, 14) cornerRadius:2] fill];
+    }];
+}
+
+static UIImage *RWSparkImage(void) {
+    UIImage *symbol = [UIImage systemImageNamed:@"sparkle" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightBold]];
+    return [symbol imageWithTintColor:UIColor.whiteColor renderingMode:UIImageRenderingModeAlwaysOriginal];
+}
+
+/// One soft six-arm flake, same look as the Penguin Parade snowfall.
++ (UIImage *)snowflakeImage {
+    static UIImage *image;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+        format.scale = 2;
+        image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(14, 14) format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+            CGContextRef c = ctx.CGContext;
+            CGContextTranslateCTM(c, 7, 7);
+            [[UIColor colorWithWhite:1 alpha:.95] setStroke];
+            for (int k = 0; k < 3; k++) {
+                CGContextSaveGState(c);
+                CGContextRotateCTM(c, k * M_PI / 3);
+                UIBezierPath *arm = [UIBezierPath bezierPath];
+                [arm moveToPoint:CGPointMake(0, -5.5)];
+                [arm addLineToPoint:CGPointMake(0, 5.5)];
+                arm.lineWidth = 1.4;
+                arm.lineCapStyle = kCGLineCapRound;
+                [arm stroke];
+                CGContextRestoreGState(c);
+            }
+            [UIColor.whiteColor setFill];
+            [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(-1.2, -1.2, 2.4, 2.4)] fill];
+        }];
+    });
+    return image;
+}
+
++ (CAEmitterLayer *)snowEmitterLayer {
+    CAEmitterLayer *layer = [CAEmitterLayer layer];
+    layer.emitterShape = kCAEmitterLayerLine;
+    layer.renderMode = kCAEmitterLayerUnordered;
+
+    CAEmitterCell *flake = [CAEmitterCell emitterCell];
+    flake.contents = (id)[self snowflakeImage].CGImage;
+    flake.birthRate = 9;
+    flake.lifetime = 18; flake.lifetimeRange = 5;
+    flake.velocity = 38; flake.velocityRange = 22;
+    flake.emissionLongitude = M_PI_2; flake.emissionRange = .4;
+    flake.yAcceleration = 8; flake.xAcceleration = 3;
+    flake.spin = 1; flake.spinRange = 2;
+    flake.scale = 1.0; flake.scaleRange = .6;
+    flake.alphaRange = .35;
+
+    CAEmitterCell *dust = [CAEmitterCell emitterCell];
+    dust.contents = (id)RWDotImage(6).CGImage;
+    dust.birthRate = 16;
+    dust.lifetime = 16; dust.lifetimeRange = 4;
+    dust.velocity = 30; dust.velocityRange = 18;
+    dust.emissionLongitude = M_PI_2; dust.emissionRange = .5;
+    dust.yAcceleration = 6; dust.xAcceleration = 2;
+    dust.scale = .7; dust.scaleRange = .5;
+    dust.alphaRange = .4; dust.color = [UIColor colorWithWhite:1 alpha:.85].CGColor;
+
+    layer.emitterCells = @[flake, dust];
+    return layer;
+}
+
++ (void)sizeSnowEmitter:(CAEmitterLayer *)emitter toBounds:(CGRect)bounds {
+    emitter.frame = bounds;
+    emitter.emitterPosition = CGPointMake(CGRectGetWidth(bounds) / 2, -12);
+    emitter.emitterSize = CGSizeMake(CGRectGetWidth(bounds), 2);
+}
+
++ (NSString *)rewardTextForReward:(NSDictionary *)reward catalog:(NSDictionary *)catalog {
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    NSNumberFormatter *formatter = [[NSNumberFormatter alloc] init];
+    formatter.numberStyle = NSNumberFormatterDecimalStyle;
+    NSInteger coins = RWInt(reward[@"coins"]);
+    if (coins > 0) [parts addObject:[NSString stringWithFormat:@"%@ coins", [formatter stringFromNumber:@(coins)]]];
+    NSDictionary *packs = RWDict(reward[@"packs"]);
+    NSInteger giving = RWInt(packs[@"giving"]);
+    NSInteger receiving = RWInt(packs[@"receiving"]);
+    if (giving > 0) [parts addObject:[NSString stringWithFormat:@"%ld giving like pack%@", (long)giving, giving == 1 ? @"" : @"s"]];
+    if (receiving > 0) [parts addObject:[NSString stringWithFormat:@"%ld receiving like pack%@", (long)receiving, receiving == 1 ? @"" : @"s"]];
+    NSDictionary *boosts = RWDict(reward[@"boost"]);
+    for (NSString *key in [boosts.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+        NSString *name = RWString(RWDict(RWDict(catalog)[key])[@"name"]);
+        NSInteger minutes = MAX(1, RWInt(boosts[key]) / 60);
+        [parts addObject:[NSString stringWithFormat:@"%@ for %ld min", name.length ? name : key, (long)minutes]];
+    }
+    return [parts componentsJoinedByString:@"  ·  "];
+}
+
+#pragma mark - Celebrations
 
 - (NSDictionary *)itemNamed:(NSString *)itemId {
     for (NSDictionary *item in RWArray(self.latest[@"items"])) {
@@ -228,82 +391,318 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
     return nil;
 }
 
+- (BOOL)rewardsScreenIsVisible {
+    UIViewController *vc = [self activeWindow].rootViewController;
+    while (vc.presentedViewController) vc = vc.presentedViewController;
+    if ([vc isKindOfClass:UINavigationController.class]) vc = ((UINavigationController *)vc).topViewController;
+    return [vc isKindOfClass:EZRewardsViewController.class];
+}
+
+- (UIView *)celebrationCardWithAccent:(UIColor *)accent {
+    UIView *card = [[UIView alloc] init];
+    card.backgroundColor = [UIColor colorWithRed:0.05 green:0.11 blue:0.24 alpha:0.97];
+    card.layer.cornerRadius = 28;
+    card.layer.borderWidth = 2;
+    card.layer.borderColor = accent.CGColor;
+    card.layer.shadowColor = accent.CGColor;
+    card.layer.shadowOpacity = 0.7;
+    card.layer.shadowRadius = 28;
+    card.layer.shadowOffset = CGSizeZero;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    return card;
+}
+
+/// Centres the card in the overlay, about 84% of the screen width but never wider than 380.
+- (void)placeCard:(UIView *)card inOverlay:(UIView *)overlay content:(UIView *)content {
+    content.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:content];
+    [overlay addSubview:card];
+    NSLayoutConstraint *preferred = [card.widthAnchor constraintEqualToAnchor:overlay.widthAnchor multiplier:0.84];
+    preferred.priority = UILayoutPriorityDefaultHigh;
+    [NSLayoutConstraint activateConstraints:@[
+        [content.topAnchor constraintEqualToAnchor:card.topAnchor constant:28],
+        [content.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-26],
+        [content.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:24],
+        [content.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-24],
+        [card.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor constant:-24],
+        [card.widthAnchor constraintLessThanOrEqualToConstant:380],
+        preferred,
+    ]];
+}
+
+- (void)popIn:(UIView *)card {
+    if (UIAccessibilityIsReduceMotionEnabled()) return;
+    card.alpha = 0;
+    card.transform = CGAffineTransformMakeScale(0.35, 0.35);
+    [UIView animateWithDuration:0.6 delay:0 usingSpringWithDamping:0.55 initialSpringVelocity:8
+                        options:UIViewAnimationOptionCurveEaseOut animations:^{
+        card.alpha = 1;
+        card.transform = CGAffineTransformIdentity;
+    } completion:nil];
+}
+
+- (void)pulse:(UIView *)view {
+    if (UIAccessibilityIsReduceMotionEnabled()) return;
+    CABasicAnimation *pulse = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+    pulse.fromValue = @1.0;
+    pulse.toValue = @1.18;
+    pulse.duration = 0.5;
+    pulse.autoreverses = YES;
+    pulse.repeatCount = 8;
+    pulse.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    [view.layer addAnimation:pulse forKey:@"pulse"];
+}
+
+/// A burst of sparkles from the card plus confetti raining from the top edge.
+- (void)celebrateInOverlay:(UIView *)overlay accent:(UIColor *)accent {
+    if (UIAccessibilityIsReduceMotionEnabled()) return;
+    CGRect bounds = overlay.bounds;
+    CGPoint center = CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds) - 24);
+
+    CAEmitterLayer *sparks = [CAEmitterLayer layer];
+    sparks.frame = bounds;
+    sparks.emitterPosition = center;
+    sparks.emitterShape = kCAEmitterLayerPoint;
+    sparks.renderMode = kCAEmitterLayerAdditive;
+    NSArray<UIColor *> *sparkColors = @[accent, UIColor.whiteColor, EZTheme.goldColor];
+    NSMutableArray *sparkCells = [NSMutableArray array];
+    for (UIColor *color in sparkColors) {
+        CAEmitterCell *cell = [CAEmitterCell emitterCell];
+        cell.contents = (id)RWSparkImage().CGImage;
+        cell.color = color.CGColor;
+        cell.birthRate = 45;
+        cell.lifetime = 1.2; cell.lifetimeRange = 0.4;
+        cell.velocity = 240; cell.velocityRange = 90;
+        cell.emissionRange = 2 * M_PI;
+        cell.scale = 0.7; cell.scaleRange = 0.4; cell.scaleSpeed = -0.25;
+        cell.alphaSpeed = -0.8;
+        cell.spin = 2; cell.spinRange = 4;
+        [sparkCells addObject:cell];
+    }
+    sparks.emitterCells = sparkCells;
+    sparks.birthRate = 1;
+    [overlay.layer addSublayer:sparks];
+
+    CAEmitterLayer *confetti = [CAEmitterLayer layer];
+    confetti.frame = bounds;
+    confetti.emitterPosition = CGPointMake(CGRectGetMidX(bounds), -14);
+    confetti.emitterSize = CGSizeMake(CGRectGetWidth(bounds), 2);
+    confetti.emitterShape = kCAEmitterLayerLine;
+    confetti.renderMode = kCAEmitterLayerUnordered;
+    NSArray<UIColor *> *confettiColors = @[EZTheme.goldColor, UIColor.whiteColor, accent,
+                                           [UIColor colorWithRed:0.56 green:0.83 blue:0.96 alpha:1],
+                                           [UIColor colorWithRed:0.82 green:0.23 blue:0.29 alpha:1]];
+    NSMutableArray *confettiCells = [NSMutableArray array];
+    for (UIColor *color in confettiColors) {
+        CAEmitterCell *cell = [CAEmitterCell emitterCell];
+        cell.contents = (id)RWConfettiImage().CGImage;
+        cell.color = color.CGColor;
+        cell.birthRate = 14;
+        cell.lifetime = 4.2; cell.lifetimeRange = 1;
+        cell.velocity = 170; cell.velocityRange = 80;
+        cell.emissionLongitude = M_PI_2; cell.emissionRange = 0.6;
+        cell.yAcceleration = 200;
+        cell.spin = 3; cell.spinRange = 6;
+        cell.scale = 0.7; cell.scaleRange = 0.35;
+        [confettiCells addObject:cell];
+    }
+    confetti.emitterCells = confettiCells;
+    confetti.birthRate = 1;
+    [overlay.layer addSublayer:confetti];
+
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.18 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ sparks.birthRate = 0; });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ confetti.birthRate = 0; });
+}
+
+- (void)fadeOutAndRemove:(UIView *)overlay completion:(dispatch_block_t)completion {
+    BOOL reduceMotion = UIAccessibilityIsReduceMotionEnabled();
+    [UIView animateWithDuration:reduceMotion ? 0 : 0.3 animations:^{
+        overlay.alpha = 0;
+    } completion:^(BOOL finished) {
+        [overlay removeFromSuperview];
+        if (completion) completion();
+    }];
+}
+
+- (void)showDropCelebration:(NSDictionary *)drop window:(UIWindow *)window done:(dispatch_block_t)done {
+    NSDictionary *item = [self itemNamed:RWString(drop[@"item_id"])];
+    NSInteger qty = MAX(1, RWInt(drop[@"qty"]));
+    NSString *name = RWString(qty == 1 ? item[@"name"] : item[@"plural"]);
+    if (name.length == 0) name = @"items";
+    BOOL doubled = [drop[@"doubled"] respondsToSelector:@selector(boolValue)] && [drop[@"doubled"] boolValue];
+    UIColor *accent = [EZRewardsManager colorFromHex:RWString(item[@"color"]) fallback:EZTheme.goldColor];
+
+    // Gameplay stays tappable underneath: the overlay never takes touches.
+    UIView *overlay = [[UIView alloc] initWithFrame:window.bounds];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.userInteractionEnabled = NO;
+    [window addSubview:overlay];
+
+    UIImage *symbol = [UIImage systemImageNamed:RWString(item[@"symbol"])
+                              withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:64 weight:UIImageSymbolWeightBold]]
+                      ?: [UIImage systemImageNamed:@"circle.fill"];
+    UIImageView *icon = [[UIImageView alloc] initWithImage:[symbol imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
+    icon.tintColor = accent;
+    icon.contentMode = UIViewContentModeScaleAspectFit;
+    [icon.heightAnchor constraintEqualToConstant:88].active = YES;
+
+    UILabel *title = RWLabel(@"Congrats!", 40, UIFontWeightHeavy, EZTheme.goldColor);
+    UILabel *subtitle = RWLabel([NSString stringWithFormat:@"You've found %ld %@.", (long)qty, name], 24, UIFontWeightSemibold, UIColor.whiteColor);
+
+    NSMutableArray *rows = [NSMutableArray arrayWithArray:@[icon, title, subtitle]];
+    if (doubled) {
+        UILabel *pill = RWLabel(@"  Double Drops!  ", 15, UIFontWeightBold, [UIColor colorWithRed:0.05 green:0.11 blue:0.24 alpha:1]);
+        pill.backgroundColor = EZTheme.goldColor;
+        pill.layer.cornerRadius = 12;
+        pill.clipsToBounds = YES;
+        [pill.heightAnchor constraintEqualToConstant:24].active = YES;
+        [rows addObject:pill];
+    }
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:rows];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.alignment = UIStackViewAlignmentCenter;
+    stack.spacing = 10;
+
+    UIView *card = [self celebrationCardWithAccent:accent];
+    card.isAccessibilityElement = YES;
+    card.accessibilityLabel = [NSString stringWithFormat:@"Congrats! You've found %ld %@.", (long)qty, name];
+    [self placeCard:card inOverlay:overlay content:stack];
+    [overlay layoutIfNeeded];
+    [self popIn:card];
+    [self pulse:icon];
+    [self celebrateInOverlay:overlay accent:accent];
+    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, card.accessibilityLabel);
+    UINotificationFeedbackGenerator *haptic = [[UINotificationFeedbackGenerator alloc] init];
+    [haptic notificationOccurred:UINotificationFeedbackTypeSuccess];
+
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kCelebrationSeconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [self fadeOutAndRemove:overlay completion:done];
+    });
+}
+
+- (void)showTaskCelebration:(NSDictionary *)task window:(UIWindow *)window done:(dispatch_block_t)done {
+    NSString *taskId = RWString(task[@"id"]);
+    NSString *rewardText = [EZRewardsManager rewardTextForReward:RWDict(task[@"reward"]) catalog:RWDict(self.latest[@"boost_catalog"])];
+    UIColor *accent = EZTheme.goldColor;
+    UIColor *navy = [UIColor colorWithRed:0.05 green:0.11 blue:0.24 alpha:1];
+
+    // This one asks for a decision, so it dims the game and takes touches.
+    UIView *overlay = [[UIView alloc] initWithFrame:window.bounds];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.62];
+    [window addSubview:overlay];
+
+    UIImage *trophy = [UIImage systemImageNamed:@"trophy.fill"
+                              withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:60 weight:UIImageSymbolWeightBold]];
+    UIImageView *icon = [[UIImageView alloc] initWithImage:[trophy imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
+    icon.tintColor = accent;
+    icon.contentMode = UIViewContentModeScaleAspectFit;
+    [icon.heightAnchor constraintEqualToConstant:80].active = YES;
+
+    UILabel *title = RWLabel(@"Task complete!", 34, UIFontWeightHeavy, accent);
+    UILabel *taskLabel = RWLabel(RWString(task[@"title"]), 21, UIFontWeightSemibold, UIColor.whiteColor);
+    UILabel *rewardLabel = RWLabel(rewardText.length ? [@"Reward: " stringByAppendingString:rewardText] : @"", 16, UIFontWeightMedium,
+                                   [UIColor colorWithRed:0.56 green:0.83 blue:0.96 alpha:1]);
+    UILabel *status = RWLabel(@"", 14, UIFontWeightMedium, [UIColor colorWithRed:1 green:0.55 blue:0.5 alpha:1]);
+    status.hidden = YES;
+
+    UIButton *claim = [UIButton buttonWithType:UIButtonTypeSystem];
+    [claim setTitle:@"Claim reward" forState:UIControlStateNormal];
+    claim.titleLabel.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
+    [claim setTitleColor:navy forState:UIControlStateNormal];
+    claim.backgroundColor = accent;
+    claim.layer.cornerRadius = 15;
+    [claim.heightAnchor constraintEqualToConstant:54].active = YES;
+
+    UIButton *later = [UIButton buttonWithType:UIButtonTypeSystem];
+    [later setTitle:@"Later" forState:UIControlStateNormal];
+    later.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
+    [later setTitleColor:[UIColor colorWithWhite:1 alpha:0.7] forState:UIControlStateNormal];
+    [later.heightAnchor constraintEqualToConstant:40].active = YES;
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[icon, title, taskLabel, rewardLabel, status, claim, later]];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 10;
+    stack.alignment = UIStackViewAlignmentFill;
+    [stack setCustomSpacing:18 afterView:rewardLabel];
+    [stack setCustomSpacing:4 afterView:claim];
+
+    UIView *card = [self celebrationCardWithAccent:accent];
+    [self placeCard:card inOverlay:overlay content:stack];
+    [overlay layoutIfNeeded];
+    [self popIn:card];
+    [self pulse:icon];
+    [self celebrateInOverlay:overlay accent:accent];
+    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification,
+                                    [NSString stringWithFormat:@"Task complete. %@", RWString(task[@"title"])]);
+    UINotificationFeedbackGenerator *haptic = [[UINotificationFeedbackGenerator alloc] init];
+    [haptic notificationOccurred:UINotificationFeedbackTypeSuccess];
+
+    __block BOOL finished = NO;
+    dispatch_block_t finish = ^{
+        if (finished) return;
+        finished = YES;
+        [self fadeOutAndRemove:overlay completion:done];
+    };
+    [later addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) { finish(); }] forControlEvents:UIControlEventTouchUpInside];
+
+    __weak UIButton *weakClaim = claim;
+    [claim addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) {
+        UIButton *button = weakClaim;
+        button.enabled = NO;
+        status.hidden = YES;
+        [button setTitle:@"Claiming..." forState:UIControlStateNormal];
+        [self claimTask:taskId completion:^(NSDictionary *json, NSString *errorMessage) {
+            if (errorMessage) {
+                status.text = errorMessage;
+                status.hidden = NO;
+                [button setTitle:@"Try again" forState:UIControlStateNormal];
+                button.enabled = YES;
+                return;
+            }
+            title.text = @"Claimed!";
+            taskLabel.text = rewardText.length ? rewardText : @"Reward added.";
+            rewardLabel.hidden = YES;
+            claim.hidden = YES;
+            later.hidden = YES;
+            [self celebrateInOverlay:overlay accent:accent];
+            UINotificationFeedbackGenerator *claimedHaptic = [[UINotificationFeedbackGenerator alloc] init];
+            [claimedHaptic notificationOccurred:UINotificationFeedbackTypeSuccess];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.9 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ finish(); });
+        }];
+    }] forControlEvents:UIControlEventTouchUpInside];
+}
+
 - (void)showNextBanner {
     if (self.showingBanner || self.pendingBanners.count == 0) return;
-    NSDictionary *drop = self.pendingBanners.firstObject;
-    [self.pendingBanners removeObjectAtIndex:0];
-    // A long catch-up sync should not queue minutes of banners.
-    if (self.pendingBanners.count > kMaxBanners) {
-        [self.pendingBanners removeObjectsInRange:NSMakeRange(kMaxBanners, self.pendingBanners.count - kMaxBanners)];
-    }
     UIWindow *window = [self activeWindow];
     if (!window) { [self.pendingBanners removeAllObjects]; return; }
 
-    NSDictionary *item = [self itemNamed:RWString(drop[@"item_id"])];
-    NSInteger qty = RWInt(drop[@"qty"]);
-    NSString *name = RWString(qty == 1 ? item[@"name"] : item[@"plural"]);
-    if (name.length == 0) name = @"items";
+    // A long catch-up should not queue minutes of drop cards. Task cards always stay.
+    NSInteger dropsKept = 0;
+    for (NSInteger i = 0; i < (NSInteger)self.pendingBanners.count; ) {
+        if ([self.pendingBanners[i][@"kind"] isEqualToString:@"drop"] && ++dropsKept > kMaxCelebrations) {
+            [self.pendingBanners removeObjectAtIndex:i];
+        } else {
+            i++;
+        }
+    }
 
-    UIImage *symbol = [UIImage systemImageNamed:RWString(item[@"symbol"])] ?: [UIImage systemImageNamed:@"circle.fill"];
-    UIImageView *icon = [[UIImageView alloc] initWithImage:[symbol imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
-    icon.tintColor = [EZRewardsManager colorFromHex:RWString(item[@"color"]) fallback:EZTheme.goldColor];
-    icon.contentMode = UIViewContentModeScaleAspectFit;
-    [icon.widthAnchor constraintEqualToConstant:28].active = YES;
-    [icon.heightAnchor constraintEqualToConstant:28].active = YES;
-
-    UILabel *label = [[UILabel alloc] init];
-    label.numberOfLines = 2;
-    label.textColor = EZTheme.primaryTextColor;
-    label.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
-    BOOL doubled = [drop[@"doubled"] respondsToSelector:@selector(boolValue)] && [drop[@"doubled"] boolValue];
-    label.text = [NSString stringWithFormat:@"+%ld %@%@", (long)qty, name, doubled ? @"  (Double Drops)" : @""];
-
-    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[icon, label]];
-    row.axis = UILayoutConstraintAxisHorizontal;
-    row.spacing = 10;
-    row.alignment = UIStackViewAlignmentCenter;
-    row.layoutMarginsRelativeArrangement = YES;
-    row.layoutMargins = UIEdgeInsetsMake(10, 14, 10, 16);
-    row.translatesAutoresizingMaskIntoConstraints = NO;
-
-    UIView *banner = [[UIView alloc] init];
-    banner.backgroundColor = EZTheme.cardColor;
-    banner.layer.cornerRadius = 14;
-    banner.layer.borderWidth = 1;
-    banner.layer.borderColor = EZTheme.goldColor.CGColor;
-    banner.translatesAutoresizingMaskIntoConstraints = NO;
-    banner.isAccessibilityElement = YES;
-    banner.accessibilityLabel = label.text;
-    banner.userInteractionEnabled = NO;
-    [banner addSubview:row];
-    [window addSubview:banner];
-    [NSLayoutConstraint activateConstraints:@[
-        [row.topAnchor constraintEqualToAnchor:banner.topAnchor],
-        [row.bottomAnchor constraintEqualToAnchor:banner.bottomAnchor],
-        [row.leadingAnchor constraintEqualToAnchor:banner.leadingAnchor],
-        [row.trailingAnchor constraintEqualToAnchor:banner.trailingAnchor],
-        [banner.centerXAnchor constraintEqualToAnchor:window.centerXAnchor],
-        [banner.topAnchor constraintEqualToAnchor:window.safeAreaLayoutGuide.topAnchor constant:8],
-        [banner.widthAnchor constraintLessThanOrEqualToAnchor:window.widthAnchor constant:-32],
-    ]];
-    banner.alpha = 0;
-    banner.transform = CGAffineTransformMakeTranslation(0, -16);
+    NSDictionary *next = self.pendingBanners.firstObject;
+    [self.pendingBanners removeObjectAtIndex:0];
     self.showingBanner = YES;
-    BOOL reduceMotion = UIAccessibilityIsReduceMotionEnabled();
-    [UIView animateWithDuration:reduceMotion ? 0 : 0.25 animations:^{
-        banner.alpha = 1;
-        banner.transform = CGAffineTransformIdentity;
-    } completion:^(BOOL finished) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kBannerSeconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [UIView animateWithDuration:reduceMotion ? 0 : 0.25 animations:^{
-                banner.alpha = 0;
-            } completion:^(BOOL done) {
-                [banner removeFromSuperview];
-                self.showingBanner = NO;
-                [self showNextBanner];
-            }];
+    dispatch_block_t done = ^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            self.showingBanner = NO;
+            [self showNextBanner];
         });
-    }];
+    };
+    if ([next[@"kind"] isEqualToString:@"task"]) {
+        [self showTaskCelebration:next[@"data"] window:window done:done];
+    } else {
+        [self showDropCelebration:next[@"data"] window:window done:done];
+    }
 }
 
 @end
