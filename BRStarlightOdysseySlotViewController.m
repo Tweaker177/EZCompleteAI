@@ -20,6 +20,7 @@
 #import "BRStarlightOdysseyArt.h"
 #import "BRStarlightOdysseyAudio.h"
 #import "EZAuthManager.h"
+#import "EZRewardsManager.h"
 #import "EZEntitlementManager.h"
 #import "EZSupabaseConfig.h"
 #import "EZCoinStoreViewController.h"
@@ -1215,6 +1216,7 @@ static UIImage *SOParticleImage(BOOL coin) {
 /// reel takes longer so the drum roll has time to build.
 - (void)revealResult:(NSDictionary *)result {
     self.result = result;
+    [EZRewardsManager.shared syncSoon];   // rewards: count this round and roll its item drop on the server
     [self stopReelLoops];
     CGFloat s = _cellSize;
     double stopAt[SO_REELS];
