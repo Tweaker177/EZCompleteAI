@@ -17,7 +17,7 @@ The iOS route is `/functions/v1/ez-rewards` (actions `status`, `sync`, `claim`).
 1. Run the complete `migrations/20261209000000_rewards.sql` once on staging first (SQL Editor, or your usual migration process). It expects `subscriptions`, `coin_transactions` and `auth.users`, and it needs `coin_transactions.created_at`, `.direction`, `.amount`, `.feature` and `.balance_after`.
 2. Merge the `ezcompleteai-functions` PR that adds `supabase/functions/ez-rewards` and its `[functions.ez-rewards] verify_jwt = false` block. The workflow deploys it. The gateway JWT check is off, as for the other game functions, because the function calls Supabase Auth `getUser` itself on every request.
 3. Roulette: find the `feature` string roulette writes to `coin_transactions` and add it, for example `insert into public.ez_reward_game_features values ('<feature>', 'roulette');`.
-4. Start the event: `update public.ez_reward_campaigns set enabled = true where id = 'winter-2026';`. The campaign ships disabled; until it is enabled every action returns `{"campaign": null}` and the app hides the rewards entry.
+4. Start the event: `update public.ez_reward_campaigns set enabled = true where id = 'winter-2026';`. The campaign ships disabled; until it is enabled every action returns `{"campaign": null}` and the Rewards screen says no event is running.
 
 ## New campaign
 
