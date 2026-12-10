@@ -1,5 +1,6 @@
 #import "BRSlotMachineViewController.h"
 #import "EZAuthManager.h"
+#import "EZRewardsManager.h"
 #import "EZEntitlementManager.h"
 #import "EZSupabaseConfig.h"
 #import "EZAppErrorReporter.h"
@@ -396,7 +397,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 
 - (void)animatePlaceholders { NSUInteger animationID = self.placeholderAnimationID; NSArray *symbols = BRSlotSymbols(); for (NSInteger tick = 0; tick < 5; tick++) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(tick * .12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ if (!self.spinning || self.placeholderAnimationID != animationID) return; for (NSArray *col in self.reels) for (UIImageView *v in col) [self setSymbol:symbols[arc4random_uniform((u_int32_t)symbols.count)] onView:v]; }); }
 - (void)reveal:(NSDictionary *)json { self.placeholderAnimationID += 1; NSArray *matrix = json[@"reels"]; if (matrix.count != 3) { [EZAppErrorReporter reportSource:@"classic" code:@"invalid_spin" message:@"Invalid spin result"]; [self finishWithError:NSLocalizedString(@"BRSlot.Error.InvalidSpin", nil)]; return; } for (NSInteger col = 0; col < 3; col++) { NSArray *column = matrix[col]; if (![column isKindOfClass:NSArray.class] || column.count != 3) { [EZAppErrorReporter reportSource:@"classic" code:@"invalid_spin" message:@"Invalid spin result"]; [self finishWithError:NSLocalizedString(@"BRSlot.Error.InvalidSpin", nil)]; return; } dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((.15 * col) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ for (NSInteger row = 0; row < 3; row++) [self setSymbol:column[row] onView:self.reels[col][row]]; }); }
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.58 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ NSInteger payout = [json[@"payout"] integerValue]; NSInteger balance = [json[@"balance"] integerValue]; NSInteger net = [json[@"net"] integerValue]; BOOL jackpot = [json[@"is_jackpot"] boolValue]; id progressiveAmount = json[@"progressive_jackpot"]; if ([progressiveAmount isKindOfClass:NSNumber.class] && [progressiveAmount integerValue] > 0) [self updateProgressiveBanner:[progressiveAmount integerValue]];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.58 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ NSInteger payout = [json[@"payout"] integerValue]; [EZRewardsManager.shared syncSoon]; NSInteger balance = [json[@"balance"] integerValue]; NSInteger net = [json[@"net"] integerValue]; BOOL jackpot = [json[@"is_jackpot"] boolValue]; id progressiveAmount = json[@"progressive_jackpot"]; if ([progressiveAmount isKindOfClass:NSNumber.class] && [progressiveAmount integerValue] > 0) [self updateProgressiveBanner:[progressiveAmount integerValue]];
         BOOL isFreeSpin = [json[@"is_free_spin"] boolValue];
         if (isFreeSpin) self.freeSpinSessionTotal += payout;
         if (isFreeSpin) { self.freeSpinsRemaining = [json[@"free_spins_remaining"] integerValue]; [self updateFreeSpinsUI]; }

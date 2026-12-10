@@ -99,6 +99,7 @@ static NSString *friendlyFeatureName(NSString *feature) {
         @"brainrot_penguin_parade_slots": @"Penguin Parade Slots",
         @"brainrot_nitro_rally_slots": @"Nitro Rally Slots",
         @"brainrot_blackjack": @"Blackjack",
+        @"ez_rewards": @"Rewards",
     };
     return map[feature] ?: feature;
 }
@@ -113,7 +114,7 @@ static NSString *featureIcon(NSString *feature) {
     if ([feature isEqual:@"voice_clone"]) return @"🎤";
     if ([feature isEqual:@"whisper_minute"]) return @"🎙";
     if ([feature isEqual:@"web_search"]) return @"🔍";
-    if ([feature isEqual:@"daily_reward"]) return @"🎁";
+    if ([feature isEqual:@"daily_reward"] || [feature isEqual:@"ez_rewards"]) return @"🎁";
     if ([feature hasPrefix:@"brainrot_"] && [feature hasSuffix:@"_slots"]) return @"🎰";
     if ([feature isEqual:@"brainrot_blackjack"]) return @"🃏";
     return @"🪙";

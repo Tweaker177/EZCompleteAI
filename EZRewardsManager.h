@@ -1,0 +1,60 @@
+// EZRewardsManager.h
+// EZCompleteUI v1.0
+//
+// Purpose:
+//   Client side of the ez-rewards Edge Function: collectible items that drop
+//   while you play, tasks that pay coins / likes / boosts, and timed boosts.
+//   The server decides everything. It reads the player's own coin ledger to
+//   find new stakes and wins, rolls the drops, and pays task rewards. This
+//   class only asks it to sync, claim and report status, caches the last
+//   answer, and shows a small banner when an item drops.
+//
+//   Call -syncSoon after a game round settles. It is debounced, safe to call
+//   from any game screen and a no-op when signed out or no event is running.
+//
+// Changes from v0 (new file):
+//   - Initial version.
+
+#import <UIKit/UIKit.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// Posted on the main queue whenever `latest` changes.
+extern NSNotificationName const EZRewardsDidUpdateNotification;
+/// Posted when a sync produced item drops. userInfo[@"drops"] is the server's new_drops array.
+extern NSNotificationName const EZRewardsDidDropNotification;
+
+/// Always runs on the main queue. errorMessage is player-facing text, nil on success.
+typedef void (^EZRewardsCompletion)(NSDictionary * _Nullable json, NSString * _Nullable errorMessage);
+
+@interface EZRewardsManager : NSObject
+
++ (instancetype)shared;
+
+/// Last response from status / sync / claim that carried a campaign. nil until the first answer.
+@property (nonatomic, readonly, nullable) NSDictionary *latest;
+
+/// YES when the last answer reported a running campaign.
+@property (nonatomic, readonly) BOOL campaignActive;
+
+/// Debounced sync for use right after a round settles.
+- (void)syncSoon;
+
+/// Syncs immediately (or queues one behind the request already running).
+- (void)syncNow:(nullable EZRewardsCompletion)completion;
+
+/// Claims a finished task. The server validates progress and pays out.
+- (void)claimTask:(NSString *)taskId completion:(EZRewardsCompletion)completion;
+
+/// Presents the rewards screen modally from `presenter`.
+- (void)presentFrom:(UIViewController *)presenter;
+
+/// A gift-icon bar button that presents the rewards screen from `presenter`.
+- (UIBarButtonItem *)barButtonItemPresentingFrom:(UIViewController *)presenter;
+
+/// "#RRGGBB" to a color, or `fallback` when the string is not valid.
++ (UIColor *)colorFromHex:(nullable NSString *)hex fallback:(UIColor *)fallback;
+
+@end
+
+NS_ASSUME_NONNULL_END

@@ -19,6 +19,7 @@
 #import "BRPhoenixPavilionArt.h"
 #import "BRPhoenixPavilionAudio.h"
 #import "EZAuthManager.h"
+#import "EZRewardsManager.h"
 #import "EZEntitlementManager.h"
 #import "EZSupabaseConfig.h"
 #import "EZAppErrorReporter.h"
@@ -1022,6 +1023,7 @@ static UIImage *PPParticleImage(BOOL coin) {
 /// reel takes longer so the drum roll has time to build.
 - (void)revealResult:(NSDictionary *)result {
     self.result = result;
+    [EZRewardsManager.shared syncSoon];   // rewards: count this round and roll its item drop on the server
     [self stopReelLoops];
     CGFloat s = _cellSize;
     double stopAt[PP_REELS];
