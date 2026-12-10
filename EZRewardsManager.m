@@ -23,13 +23,23 @@ NSNotificationName const EZRewardsDidDropNotification = @"EZRewardsDidDropNotifi
 
 static const NSTimeInterval kRewardsRequestTimeout = 12.0;
 static const NSTimeInterval kRewardsDebounce = 1.5;
-static const NSTimeInterval kCelebrationSeconds = 3.4;
+static const NSTimeInterval kCelebrationSeconds = 3.0;
 static const NSInteger kMaxCelebrations = 3;
 
 static NSDictionary *RWDict(id v) { return [v isKindOfClass:NSDictionary.class] ? v : nil; }
 static NSArray *RWArray(id v) { return [v isKindOfClass:NSArray.class] ? v : nil; }
 static NSString *RWString(id v) { return [v isKindOfClass:NSString.class] ? v : @""; }
 static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerValue)] ? [v integerValue] : 0; }
+
+/// Full-window container that lets touches through everywhere except its subviews.
+@interface RWPassthroughView : UIView
+@end
+@implementation RWPassthroughView
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = [super hitTest:point withEvent:event];
+    return hit == self ? nil : hit;
+}
+@end
 
 @interface EZRewardsManager ()
 @property (nonatomic, readwrite, nullable) NSDictionary *latest;
@@ -277,15 +287,6 @@ static UIImage *RWDotImage(CGFloat diameter) {
     }];
 }
 
-static UIImage *RWConfettiImage(void) {
-    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
-    format.scale = 2;
-    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(9, 14) format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
-        [UIColor.whiteColor setFill];
-        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, 9, 14) cornerRadius:2] fill];
-    }];
-}
-
 static UIImage *RWSparkImage(void) {
     UIImage *symbol = [UIImage systemImageNamed:@"sparkle" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightBold]];
     return [symbol imageWithTintColor:UIColor.whiteColor renderingMode:UIImageRenderingModeAlwaysOriginal];
@@ -406,44 +407,44 @@ static UIImage *RWSparkImage(void) {
 
 - (UIView *)celebrationCardWithAccent:(UIColor *)accent {
     UIView *card = [[UIView alloc] init];
-    card.backgroundColor = [UIColor colorWithRed:0.05 green:0.11 blue:0.24 alpha:0.97];
-    card.layer.cornerRadius = 28;
-    card.layer.borderWidth = 2;
+    card.backgroundColor = [UIColor colorWithRed:0.05 green:0.11 blue:0.24 alpha:0.96];
+    card.layer.cornerRadius = 18;
+    card.layer.borderWidth = 1.5;
     card.layer.borderColor = accent.CGColor;
     card.layer.shadowColor = accent.CGColor;
-    card.layer.shadowOpacity = 0.7;
-    card.layer.shadowRadius = 28;
+    card.layer.shadowOpacity = 0.55;
+    card.layer.shadowRadius = 14;
     card.layer.shadowOffset = CGSizeZero;
     card.translatesAutoresizingMaskIntoConstraints = NO;
     return card;
 }
 
-/// Centres the card in the overlay, about 84% of the screen width but never wider than 380.
-- (void)placeCard:(UIView *)card inOverlay:(UIView *)overlay content:(UIView *)content {
+/// Pins a compact card to the top of the screen, under the status bar, so the reels stay visible.
+- (void)placeCard:(UIView *)card inOverlay:(UIView *)overlay content:(UIView *)content window:(UIWindow *)window {
     content.translatesAutoresizingMaskIntoConstraints = NO;
     [card addSubview:content];
     [overlay addSubview:card];
-    NSLayoutConstraint *preferred = [card.widthAnchor constraintEqualToAnchor:overlay.widthAnchor multiplier:0.84];
+    NSLayoutConstraint *preferred = [card.widthAnchor constraintEqualToAnchor:overlay.widthAnchor constant:-24];
     preferred.priority = UILayoutPriorityDefaultHigh;
     [NSLayoutConstraint activateConstraints:@[
-        [content.topAnchor constraintEqualToAnchor:card.topAnchor constant:28],
-        [content.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-26],
-        [content.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:24],
-        [content.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-24],
+        [content.topAnchor constraintEqualToAnchor:card.topAnchor constant:10],
+        [content.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-10],
+        [content.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:14],
+        [content.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14],
         [card.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
-        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor constant:-24],
-        [card.widthAnchor constraintLessThanOrEqualToConstant:380],
+        [card.topAnchor constraintEqualToAnchor:window.safeAreaLayoutGuide.topAnchor constant:8],
+        [card.widthAnchor constraintLessThanOrEqualToConstant:340],
         preferred,
     ]];
 }
 
-- (void)popIn:(UIView *)card {
+/// The card drops in from above the screen and settles with a small bounce.
+- (void)dropIn:(UIView *)card {
     if (UIAccessibilityIsReduceMotionEnabled()) return;
-    card.alpha = 0;
-    card.transform = CGAffineTransformMakeScale(0.35, 0.35);
-    [UIView animateWithDuration:0.6 delay:0 usingSpringWithDamping:0.55 initialSpringVelocity:8
+    CGFloat distance = CGRectGetMaxY(card.frame) + 24;
+    card.transform = CGAffineTransformMakeTranslation(0, -distance);
+    [UIView animateWithDuration:0.65 delay:0 usingSpringWithDamping:0.6 initialSpringVelocity:6
                         options:UIViewAnimationOptionCurveEaseOut animations:^{
-        card.alpha = 1;
         card.transform = CGAffineTransformIdentity;
     } completion:nil];
 }
@@ -452,79 +453,47 @@ static UIImage *RWSparkImage(void) {
     if (UIAccessibilityIsReduceMotionEnabled()) return;
     CABasicAnimation *pulse = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
     pulse.fromValue = @1.0;
-    pulse.toValue = @1.18;
+    pulse.toValue = @1.15;
     pulse.duration = 0.5;
     pulse.autoreverses = YES;
-    pulse.repeatCount = 8;
+    pulse.repeatCount = 6;
     pulse.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
     [view.layer addAnimation:pulse forKey:@"pulse"];
 }
 
-/// A burst of sparkles from the card plus confetti raining from the top edge.
-- (void)celebrateInOverlay:(UIView *)overlay accent:(UIColor *)accent {
+/// A short sparkle burst from the card's icon. Small and brief, nothing falls across the reels.
+- (void)sparkleInOverlay:(UIView *)overlay from:(CGPoint)origin accent:(UIColor *)accent {
     if (UIAccessibilityIsReduceMotionEnabled()) return;
-    CGRect bounds = overlay.bounds;
-    CGPoint center = CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds) - 24);
-
     CAEmitterLayer *sparks = [CAEmitterLayer layer];
-    sparks.frame = bounds;
-    sparks.emitterPosition = center;
+    sparks.frame = overlay.bounds;
+    sparks.emitterPosition = origin;
     sparks.emitterShape = kCAEmitterLayerPoint;
     sparks.renderMode = kCAEmitterLayerAdditive;
-    NSArray<UIColor *> *sparkColors = @[accent, UIColor.whiteColor, EZTheme.goldColor];
-    NSMutableArray *sparkCells = [NSMutableArray array];
-    for (UIColor *color in sparkColors) {
+    NSMutableArray *cells = [NSMutableArray array];
+    for (UIColor *color in @[accent, UIColor.whiteColor, EZTheme.goldColor]) {
         CAEmitterCell *cell = [CAEmitterCell emitterCell];
         cell.contents = (id)RWSparkImage().CGImage;
         cell.color = color.CGColor;
-        cell.birthRate = 45;
-        cell.lifetime = 1.2; cell.lifetimeRange = 0.4;
-        cell.velocity = 240; cell.velocityRange = 90;
+        cell.birthRate = 28;
+        cell.lifetime = 0.9; cell.lifetimeRange = 0.3;
+        cell.velocity = 110; cell.velocityRange = 40;
         cell.emissionRange = 2 * M_PI;
-        cell.scale = 0.7; cell.scaleRange = 0.4; cell.scaleSpeed = -0.25;
-        cell.alphaSpeed = -0.8;
+        cell.scale = 0.45; cell.scaleRange = 0.25; cell.scaleSpeed = -0.2;
+        cell.alphaSpeed = -1.0;
         cell.spin = 2; cell.spinRange = 4;
-        [sparkCells addObject:cell];
+        [cells addObject:cell];
     }
-    sparks.emitterCells = sparkCells;
+    sparks.emitterCells = cells;
     sparks.birthRate = 1;
     [overlay.layer addSublayer:sparks];
-
-    CAEmitterLayer *confetti = [CAEmitterLayer layer];
-    confetti.frame = bounds;
-    confetti.emitterPosition = CGPointMake(CGRectGetMidX(bounds), -14);
-    confetti.emitterSize = CGSizeMake(CGRectGetWidth(bounds), 2);
-    confetti.emitterShape = kCAEmitterLayerLine;
-    confetti.renderMode = kCAEmitterLayerUnordered;
-    NSArray<UIColor *> *confettiColors = @[EZTheme.goldColor, UIColor.whiteColor, accent,
-                                           [UIColor colorWithRed:0.56 green:0.83 blue:0.96 alpha:1],
-                                           [UIColor colorWithRed:0.82 green:0.23 blue:0.29 alpha:1]];
-    NSMutableArray *confettiCells = [NSMutableArray array];
-    for (UIColor *color in confettiColors) {
-        CAEmitterCell *cell = [CAEmitterCell emitterCell];
-        cell.contents = (id)RWConfettiImage().CGImage;
-        cell.color = color.CGColor;
-        cell.birthRate = 14;
-        cell.lifetime = 4.2; cell.lifetimeRange = 1;
-        cell.velocity = 170; cell.velocityRange = 80;
-        cell.emissionLongitude = M_PI_2; cell.emissionRange = 0.6;
-        cell.yAcceleration = 200;
-        cell.spin = 3; cell.spinRange = 6;
-        cell.scale = 0.7; cell.scaleRange = 0.35;
-        [confettiCells addObject:cell];
-    }
-    confetti.emitterCells = confettiCells;
-    confetti.birthRate = 1;
-    [overlay.layer addSublayer:confetti];
-
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.18 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ sparks.birthRate = 0; });
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ confetti.birthRate = 0; });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.7 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ sparks.birthRate = 0; });
 }
 
-- (void)fadeOutAndRemove:(UIView *)overlay completion:(dispatch_block_t)completion {
+- (void)fadeOutAndRemove:(UIView *)overlay slideUp:(UIView *)card completion:(dispatch_block_t)completion {
     BOOL reduceMotion = UIAccessibilityIsReduceMotionEnabled();
     [UIView animateWithDuration:reduceMotion ? 0 : 0.3 animations:^{
         overlay.alpha = 0;
+        if (!reduceMotion) card.transform = CGAffineTransformMakeTranslation(0, -(CGRectGetMaxY(card.frame) + 24));
     } completion:^(BOOL finished) {
         [overlay removeFromSuperview];
         if (completion) completion();
@@ -546,44 +515,42 @@ static UIImage *RWSparkImage(void) {
     [window addSubview:overlay];
 
     UIImage *symbol = [UIImage systemImageNamed:RWString(item[@"symbol"])
-                              withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:64 weight:UIImageSymbolWeightBold]]
+                              withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:30 weight:UIImageSymbolWeightBold]]
                       ?: [UIImage systemImageNamed:@"circle.fill"];
     UIImageView *icon = [[UIImageView alloc] initWithImage:[symbol imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
     icon.tintColor = accent;
     icon.contentMode = UIViewContentModeScaleAspectFit;
-    [icon.heightAnchor constraintEqualToConstant:88].active = YES;
+    [icon.widthAnchor constraintEqualToConstant:44].active = YES;
+    [icon.heightAnchor constraintEqualToConstant:44].active = YES;
 
-    UILabel *title = RWLabel(@"Congrats!", 40, UIFontWeightHeavy, EZTheme.goldColor);
-    UILabel *subtitle = RWLabel([NSString stringWithFormat:@"You've found %ld %@.", (long)qty, name], 24, UIFontWeightSemibold, UIColor.whiteColor);
+    UILabel *title = RWLabel(doubled ? @"Congrats!  Double Drops!" : @"Congrats!", 20, UIFontWeightHeavy, EZTheme.goldColor);
+    UILabel *subtitle = RWLabel([NSString stringWithFormat:@"You've found %ld %@.", (long)qty, name], 16, UIFontWeightSemibold, UIColor.whiteColor);
+    title.textAlignment = NSTextAlignmentLeft;
+    subtitle.textAlignment = NSTextAlignmentLeft;
+    UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[title, subtitle]];
+    text.axis = UILayoutConstraintAxisVertical;
+    text.spacing = 1;
 
-    NSMutableArray *rows = [NSMutableArray arrayWithArray:@[icon, title, subtitle]];
-    if (doubled) {
-        UILabel *pill = RWLabel(@"  Double Drops!  ", 15, UIFontWeightBold, [UIColor colorWithRed:0.05 green:0.11 blue:0.24 alpha:1]);
-        pill.backgroundColor = EZTheme.goldColor;
-        pill.layer.cornerRadius = 12;
-        pill.clipsToBounds = YES;
-        [pill.heightAnchor constraintEqualToConstant:24].active = YES;
-        [rows addObject:pill];
-    }
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:rows];
-    stack.axis = UILayoutConstraintAxisVertical;
-    stack.alignment = UIStackViewAlignmentCenter;
-    stack.spacing = 10;
+    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[icon, text]];
+    row.axis = UILayoutConstraintAxisHorizontal;
+    row.alignment = UIStackViewAlignmentCenter;
+    row.spacing = 12;
 
     UIView *card = [self celebrationCardWithAccent:accent];
     card.isAccessibilityElement = YES;
     card.accessibilityLabel = [NSString stringWithFormat:@"Congrats! You've found %ld %@.", (long)qty, name];
-    [self placeCard:card inOverlay:overlay content:stack];
+    [self placeCard:card inOverlay:overlay content:row window:window];
     [overlay layoutIfNeeded];
-    [self popIn:card];
+    [self dropIn:card];
     [self pulse:icon];
-    [self celebrateInOverlay:overlay accent:accent];
+    CGPoint iconCenter = [overlay convertPoint:CGPointMake(CGRectGetMidX(icon.bounds), CGRectGetMidY(icon.bounds)) fromView:icon];
+    [self sparkleInOverlay:overlay from:iconCenter accent:accent];
     UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, card.accessibilityLabel);
     UINotificationFeedbackGenerator *haptic = [[UINotificationFeedbackGenerator alloc] init];
     [haptic notificationOccurred:UINotificationFeedbackTypeSuccess];
 
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kCelebrationSeconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [self fadeOutAndRemove:overlay completion:done];
+        [self fadeOutAndRemove:overlay slideUp:card completion:done];
     });
 }
 
@@ -593,53 +560,68 @@ static UIImage *RWSparkImage(void) {
     UIColor *accent = EZTheme.goldColor;
     UIColor *navy = [UIColor colorWithRed:0.05 green:0.11 blue:0.24 alpha:1];
 
-    // This one asks for a decision, so it dims the game and takes touches.
-    UIView *overlay = [[UIView alloc] initWithFrame:window.bounds];
+    // Pinned to the top like the drop card, with no dimming. Only the card itself takes touches.
+    RWPassthroughView *overlay = [[RWPassthroughView alloc] initWithFrame:window.bounds];
     overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.62];
     [window addSubview:overlay];
 
     UIImage *trophy = [UIImage systemImageNamed:@"trophy.fill"
-                              withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:60 weight:UIImageSymbolWeightBold]];
+                              withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:28 weight:UIImageSymbolWeightBold]];
     UIImageView *icon = [[UIImageView alloc] initWithImage:[trophy imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
     icon.tintColor = accent;
     icon.contentMode = UIViewContentModeScaleAspectFit;
-    [icon.heightAnchor constraintEqualToConstant:80].active = YES;
+    [icon.widthAnchor constraintEqualToConstant:40].active = YES;
+    [icon.heightAnchor constraintEqualToConstant:40].active = YES;
 
-    UILabel *title = RWLabel(@"Task complete!", 34, UIFontWeightHeavy, accent);
-    UILabel *taskLabel = RWLabel(RWString(task[@"title"]), 21, UIFontWeightSemibold, UIColor.whiteColor);
-    UILabel *rewardLabel = RWLabel(rewardText.length ? [@"Reward: " stringByAppendingString:rewardText] : @"", 16, UIFontWeightMedium,
-                                   [UIColor colorWithRed:0.56 green:0.83 blue:0.96 alpha:1]);
-    UILabel *status = RWLabel(@"", 14, UIFontWeightMedium, [UIColor colorWithRed:1 green:0.55 blue:0.5 alpha:1]);
+    UILabel *title = RWLabel(@"Task complete!", 20, UIFontWeightHeavy, accent);
+    UILabel *taskLabel = RWLabel(RWString(task[@"title"]), 15, UIFontWeightSemibold, UIColor.whiteColor);
+    UILabel *rewardLabel = RWLabel(rewardText, 13, UIFontWeightMedium, [UIColor colorWithRed:0.56 green:0.83 blue:0.96 alpha:1]);
+    UILabel *status = RWLabel(@"", 13, UIFontWeightMedium, [UIColor colorWithRed:1 green:0.55 blue:0.5 alpha:1]);
+    for (UILabel *label in @[title, taskLabel, rewardLabel, status]) label.textAlignment = NSTextAlignmentLeft;
     status.hidden = YES;
+    rewardLabel.hidden = rewardText.length == 0;
+
+    UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[title, taskLabel, rewardLabel, status]];
+    text.axis = UILayoutConstraintAxisVertical;
+    text.spacing = 1;
+
+    UIStackView *top = [[UIStackView alloc] initWithArrangedSubviews:@[icon, text]];
+    top.axis = UILayoutConstraintAxisHorizontal;
+    top.alignment = UIStackViewAlignmentCenter;
+    top.spacing = 12;
 
     UIButton *claim = [UIButton buttonWithType:UIButtonTypeSystem];
     [claim setTitle:@"Claim reward" forState:UIControlStateNormal];
-    claim.titleLabel.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
+    claim.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
     [claim setTitleColor:navy forState:UIControlStateNormal];
     claim.backgroundColor = accent;
-    claim.layer.cornerRadius = 15;
-    [claim.heightAnchor constraintEqualToConstant:54].active = YES;
+    claim.layer.cornerRadius = 11;
+    [claim.heightAnchor constraintEqualToConstant:40].active = YES;
 
     UIButton *later = [UIButton buttonWithType:UIButtonTypeSystem];
     [later setTitle:@"Later" forState:UIControlStateNormal];
-    later.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
-    [later setTitleColor:[UIColor colorWithWhite:1 alpha:0.7] forState:UIControlStateNormal];
+    later.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    [later setTitleColor:[UIColor colorWithWhite:1 alpha:0.75] forState:UIControlStateNormal];
+    later.backgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
+    later.layer.cornerRadius = 11;
     [later.heightAnchor constraintEqualToConstant:40].active = YES;
+    [later.widthAnchor constraintEqualToConstant:84].active = YES;
 
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[icon, title, taskLabel, rewardLabel, status, claim, later]];
+    UIStackView *buttons = [[UIStackView alloc] initWithArrangedSubviews:@[claim, later]];
+    buttons.axis = UILayoutConstraintAxisHorizontal;
+    buttons.spacing = 8;
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[top, buttons]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.spacing = 10;
-    stack.alignment = UIStackViewAlignmentFill;
-    [stack setCustomSpacing:18 afterView:rewardLabel];
-    [stack setCustomSpacing:4 afterView:claim];
 
     UIView *card = [self celebrationCardWithAccent:accent];
-    [self placeCard:card inOverlay:overlay content:stack];
+    [self placeCard:card inOverlay:overlay content:stack window:window];
     [overlay layoutIfNeeded];
-    [self popIn:card];
+    [self dropIn:card];
     [self pulse:icon];
-    [self celebrateInOverlay:overlay accent:accent];
+    CGPoint iconCenter = [overlay convertPoint:CGPointMake(CGRectGetMidX(icon.bounds), CGRectGetMidY(icon.bounds)) fromView:icon];
+    [self sparkleInOverlay:overlay from:iconCenter accent:accent];
     UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification,
                                     [NSString stringWithFormat:@"Task complete. %@", RWString(task[@"title"])]);
     UINotificationFeedbackGenerator *haptic = [[UINotificationFeedbackGenerator alloc] init];
@@ -649,7 +631,7 @@ static UIImage *RWSparkImage(void) {
     dispatch_block_t finish = ^{
         if (finished) return;
         finished = YES;
-        [self fadeOutAndRemove:overlay completion:done];
+        [self fadeOutAndRemove:overlay slideUp:card completion:done];
     };
     [later addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) { finish(); }] forControlEvents:UIControlEventTouchUpInside];
 
@@ -670,12 +652,11 @@ static UIImage *RWSparkImage(void) {
             title.text = @"Claimed!";
             taskLabel.text = rewardText.length ? rewardText : @"Reward added.";
             rewardLabel.hidden = YES;
-            claim.hidden = YES;
-            later.hidden = YES;
-            [self celebrateInOverlay:overlay accent:accent];
+            buttons.hidden = YES;
+            [self sparkleInOverlay:overlay from:iconCenter accent:accent];
             UINotificationFeedbackGenerator *claimedHaptic = [[UINotificationFeedbackGenerator alloc] init];
             [claimedHaptic notificationOccurred:UINotificationFeedbackTypeSuccess];
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.9 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ finish(); });
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ finish(); });
         }];
     }] forControlEvents:UIControlEventTouchUpInside];
 }
