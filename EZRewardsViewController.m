@@ -419,7 +419,8 @@ static NSDate *RVParseDate(NSString *s) {
     [self.stack addArrangedSubview:[self collectionForItems:RVArray(status[@"items"]) ?: @[]]];
     [self.stack addArrangedSubview:[self sectionTitle:@"BOOSTS"]];
     [self.stack addArrangedSubview:[self boostsForStatus:status]];
-    [self.stack addArrangedSubview:[self sectionTitle:@"TASKS"]];
+    NSInteger tier = RVInt(status[@"tier"]);
+    [self.stack addArrangedSubview:[self sectionTitle:tier > 1 ? [NSString stringWithFormat:@"TASKS  ·  TIER %ld", (long)tier] : @"TASKS"]];
     NSMutableArray *tasks = [NSMutableArray array];
     for (id entry in RVArray(status[@"tasks"])) if (RVDict(entry)) [tasks addObject:entry];
     // Ready first, open next, claimed last; the server's order breaks ties.
@@ -429,6 +430,13 @@ static NSDate *RVParseDate(NSString *s) {
         return ra < rb ? NSOrderedAscending : (ra > rb ? NSOrderedDescending : NSOrderedSame);
     }];
     for (NSDictionary *task in tasks) [self.stack addArrangedSubview:[self taskCard:task catalog:catalog]];
+    NSInteger locked = RVInt(status[@"locked_count"]);
+    if (locked > 0) {
+        UILabel *note = [self labelWithText:[NSString stringWithFormat:@"%ld more task%@ unlock when you finish these.", (long)locked, locked == 1 ? @"" : @"s"]
+                                       size:13 weight:UIFontWeightMedium color:EZTheme.goldColor];
+        note.textAlignment = NSTextAlignmentCenter;
+        [self.stack addArrangedSubview:note];
+    }
 }
 
 @end

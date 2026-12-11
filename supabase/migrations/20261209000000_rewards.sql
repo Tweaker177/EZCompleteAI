@@ -28,7 +28,9 @@ create table public.ez_reward_campaigns (
 -- Which ledger features count as games, and what the rewards layer calls them.
 create table public.ez_reward_game_features (
   feature text primary key,
-  game text not null check (game ~ '^[a-z0-9_]{2,30}$')
+  game text not null check (game ~ '^[a-z0-9_]{2,30}$'),
+  -- Optional per-slot name for tasks about one machine ('penguin', 'nitro'): spins:<slot> etc.
+  slot text check (slot ~ '^[a-z0-9_]{2,30}$')
 );
 
 -- Everyday app features whose ledger rows can complete tasks (chat, voice clone,
@@ -48,6 +50,8 @@ create table public.ez_reward_state (
   boosts jsonb not null default '{}'::jsonb,
   cursor_at timestamptz not null,
   recent_keys text[] not null default '{}',
+  -- Stats snapshot taken when each later task tier unlocked; tier 2+ tasks count from it.
+  tier_base jsonb not null default '{}'::jsonb,
   revision bigint not null default 0,
   updated_at timestamptz not null default now(),
   primary key (user_id, campaign_id)
@@ -75,6 +79,9 @@ insert into public.ez_reward_game_features (feature, game) values
   ('brainrot_custom_game', 'slots'),
   ('brainrot_blackjack', 'blackjack'),
   ('brainrot_roulette', 'roulette');
+
+update public.ez_reward_game_features set slot = 'penguin' where feature = 'brainrot_penguin_parade_slots';
+update public.ez_reward_game_features set slot = 'nitro' where feature = 'brainrot_nitro_rally_slots';
 
 insert into public.ez_reward_activity_features (feature, activity, is_prefix) values
   ('chat_mini', 'chat', false),
@@ -132,6 +139,85 @@ begin
 end;
 $$;
 
+-- Task tiers. A task may carry "tier": N (default 1). Tier N+1 tasks appear once every
+-- task of tiers up to N has been claimed, and they count progress from the moment they
+-- unlocked (the stats snapshot in ez_reward_state.tier_base), so earlier play never
+-- completes them by surprise. A task with "gates": false (a long grind such as "complete
+-- the set") does not hold the next tier back.
+create function public.ez_reward_tier(p_task jsonb)
+returns integer
+language sql
+immutable
+set search_path = pg_catalog, pg_temp
+as $$
+  select greatest(1, coalesce((p_task->>'tier')::integer, 1))
+$$;
+
+create function public.ez_reward_unlocked_tier(p_cfg jsonb, p_claimed text[])
+returns integer
+language plpgsql
+stable
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  v_max integer;
+  v_tier integer := 1;
+begin
+  select coalesce(max(public.ez_reward_tier(e.t)), 1) into v_max
+  from jsonb_array_elements(coalesce(p_cfg->'tasks', '[]'::jsonb)) as e(t);
+  while v_tier < v_max and not exists (
+    select 1 from jsonb_array_elements(p_cfg->'tasks') as e(t)
+    where public.ez_reward_tier(e.t) = v_tier and not ((e.t->>'id') = any (p_claimed))
+      and coalesce((e.t->>'gates')::boolean, true)
+  ) loop
+    v_tier := v_tier + 1;
+  end loop;
+  return v_tier;
+end;
+$$;
+
+create function public.ez_reward_tier_bases(p_cfg jsonb, p_claimed text[], p_stats jsonb, p_bases jsonb)
+returns jsonb
+language plpgsql
+stable
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  v_bases jsonb := coalesce(p_bases, '{}'::jsonb);
+  v_unlocked integer := public.ez_reward_unlocked_tier(p_cfg, p_claimed);
+  v_t integer;
+begin
+  for v_t in 2..v_unlocked loop
+    if not jsonb_exists(v_bases, v_t::text) then
+      v_bases := jsonb_set(v_bases, array[v_t::text], coalesce(p_stats, '{}'::jsonb));
+    end if;
+  end loop;
+  return v_bases;
+end;
+$$;
+
+create function public.ez_reward_progress(p_state public.ez_reward_state, p_cfg jsonb, p_task jsonb)
+returns numeric
+language plpgsql
+stable
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  v_tier integer := public.ez_reward_tier(p_task);
+  v_base jsonb;
+begin
+  if v_tier <= 1 then
+    return public.ez_reward_stat(p_state.stats, p_cfg, p_task->>'stat');
+  end if;
+  v_base := p_state.tier_base->(v_tier::text);
+  if v_base is null then
+    return 0;
+  end if;
+  return greatest(0, public.ez_reward_stat(p_state.stats, p_cfg, p_task->>'stat')
+                   - public.ez_reward_stat(v_base, p_cfg, p_task->>'stat'));
+end;
+$$;
+
 create function public.ez_reward_view(
   p_camp public.ez_reward_campaigns,
   p_state public.ez_reward_state,
@@ -145,18 +231,25 @@ declare
   v_tasks jsonb;
   v_items jsonb;
   v_boosts jsonb;
+  v_unlocked integer := public.ez_reward_unlocked_tier(p_camp.config, p_state.claimed);
+  v_locked integer;
 begin
   select coalesce(jsonb_agg(jsonb_build_object(
       'id', x.t->>'id', 'title', x.t->>'title', 'target', (x.t->>'target')::numeric,
       'progress', least(x.p, (x.t->>'target')::numeric),
       'claimed', (x.t->>'id') = any(p_state.claimed),
       'ready', x.p >= (x.t->>'target')::numeric and not ((x.t->>'id') = any(p_state.claimed)),
-      'reward', x.t->'reward') order by x.n), '[]'::jsonb)
+      'reward', x.t->'reward', 'tier', public.ez_reward_tier(x.t)) order by x.n), '[]'::jsonb)
   into v_tasks
   from (
-    select t, n, public.ez_reward_stat(p_state.stats, p_camp.config, t->>'stat') as p
+    select t, n, public.ez_reward_progress(p_state, p_camp.config, t) as p
     from jsonb_array_elements(p_camp.config->'tasks') with ordinality as a(t, n)
+    where public.ez_reward_tier(t) <= v_unlocked
   ) x;
+
+  select count(*) into v_locked
+  from jsonb_array_elements(p_camp.config->'tasks') as e(t)
+  where public.ez_reward_tier(e.t) > v_unlocked;
 
   select coalesce(jsonb_agg((e - 'weight' - 'qty_scale') ||
       jsonb_build_object('count', coalesce((p_state.stats->>('item:' || (e->>'id')))::numeric, 0))
@@ -174,6 +267,8 @@ begin
     'balance', p_balance,
     'items', v_items,
     'tasks', v_tasks,
+    'tier', v_unlocked,
+    'locked_count', v_locked,
     'boosts', v_boosts,
     'boost_catalog', jsonb_build_object(
       'double', jsonb_build_object('name', 'Double Drops', 'desc', '2x items on every drop'),
@@ -230,6 +325,8 @@ declare
   v_boosts jsonb;
   b record;
   v_ends timestamptz;
+  v_bases jsonb;
+  v_n integer;
 begin
   if p_user_id is null or p_action is null or p_action not in ('status', 'sync', 'claim') then
     raise exception using errcode = 'P0400', message = 'Invalid rewards action';
@@ -286,12 +383,12 @@ begin
     if v_limit > 0 then
       for r in
         select q.* from (
-          select ct.created_at, ct.direction, ct.amount, g.game, null::text as activity, ct.id::text as k
+          select ct.created_at, ct.direction, ct.amount, g.game, g.slot, ct.description as descr, null::text as activity, ct.id::text as k
           from public.coin_transactions ct
           join public.ez_reward_game_features g on g.feature = ct.feature
           where ct.user_id = p_user_id
           union all
-          select ct.created_at, ct.direction, ct.amount, null::text, a.activity, ct.id::text
+          select ct.created_at, ct.direction, ct.amount, null::text, null::text, ct.description, a.activity, ct.id::text
           from public.coin_transactions ct
           join public.ez_reward_activity_features a
             on ct.feature = a.feature or (a.is_prefix and left(ct.feature, length(a.feature)) = a.feature)
@@ -323,12 +420,24 @@ begin
         if r.direction = 'credit' then
           v_stats := public.ez_reward_inc(v_stats, 'wins:' || r.game, 1);
           v_stats := public.ez_reward_inc(v_stats, 'winnings', r.amount);
+          -- A meter payout (Penguin Parade egg meter, Nitro Rally nitro meter).
+          if r.slot is not null and r.descr like '%meter:%' then
+            v_stats := public.ez_reward_inc(v_stats, 'bonus:' || r.slot, 1);
+          end if;
           continue;
         end if;
 
         v_stats := public.ez_reward_inc(v_stats, 'rounds:' || r.game, 1);
         v_stats := public.ez_reward_inc(v_stats, 'rounds', 1);
         v_stats := public.ez_reward_inc(v_stats, 'wagered', r.amount);
+        if r.slot is not null then
+          v_stats := public.ez_reward_inc(v_stats, 'spins:' || r.slot, 1);
+          -- Nitro Rally notes how many nitro scatters landed ("Nitro this round: 3").
+          v_n := coalesce(substring(r.descr from 'Nitro this round: ([0-9]+)')::integer, 0);
+          if v_n >= 3 then
+            v_stats := public.ez_reward_inc(v_stats, 'scatter3:' || r.slot, 1);
+          end if;
+        end if;
 
         -- Same drop chance at every stake; the stake only scales the quantity.
         if ((v_ent->>(v_i * 3))::numeric / 1000000) < v_chance then
@@ -363,11 +472,23 @@ begin
       end loop;
     end if;
 
+    -- Counts that live in other tables are recounted on every sync (absolute, so a
+    -- replay cannot double count): likes the player gave and roulette straight-up wins.
+    v_stats := jsonb_set(v_stats, '{likesGiven}', to_jsonb((
+      select count(*) from public.profile_likes pl
+      where pl.liker_id = p_user_id and pl.created_at >= v_camp.starts_at and pl.created_at < v_camp.ends_at)));
+    v_stats := jsonb_set(v_stats, '{straightWins}', to_jsonb((
+      select count(*) from public.rl_bets rb
+      join public.rl_round_history h on h.table_id = rb.table_id and h.round_no = rb.round_no
+      where rb.user_id = p_user_id and rb.bet_type = 'straight' and rb.payout > 0
+        and h.created_at >= v_camp.starts_at and h.created_at < v_camp.ends_at)));
+    v_bases := public.ez_reward_tier_bases(v_cfg, v_state.claimed, v_stats, v_state.tier_base);
+
     if cardinality(v_keys) > 400 then
       v_keys := v_keys[cardinality(v_keys) - 399 : cardinality(v_keys)];
     end if;
     update public.ez_reward_state
-    set stats = v_stats, recent_keys = v_keys, cursor_at = v_cursor,
+    set stats = v_stats, recent_keys = v_keys, cursor_at = v_cursor, tier_base = v_bases,
         revision = revision + 1, updated_at = now()
     where user_id = p_user_id and campaign_id = v_camp.id
     returning * into v_state;
@@ -383,7 +504,10 @@ begin
   if v_tid = any (v_state.claimed) then
     raise exception using errcode = 'P0409', message = 'Reward already claimed';
   end if;
-  if public.ez_reward_stat(v_state.stats, v_cfg, v_task->>'stat') < (v_task->>'target')::numeric then
+  if public.ez_reward_tier(v_task) > public.ez_reward_unlocked_tier(v_cfg, v_state.claimed) then
+    raise exception using errcode = 'P0409', message = 'Task not available yet';
+  end if;
+  if public.ez_reward_progress(v_state, v_cfg, v_task) < (v_task->>'target')::numeric then
     raise exception using errcode = 'P0409', message = 'Task not complete yet';
   end if;
 
@@ -423,8 +547,9 @@ begin
     end if;
   end loop;
 
+  v_bases := public.ez_reward_tier_bases(v_cfg, v_state.claimed || v_tid, v_state.stats, v_state.tier_base);
   update public.ez_reward_state
-  set claimed = claimed || v_tid, boosts = v_boosts,
+  set claimed = claimed || v_tid, boosts = v_boosts, tier_base = v_bases,
       revision = revision + 1, updated_at = now()
   where user_id = p_user_id and campaign_id = v_camp.id
   returning * into v_state;
@@ -438,6 +563,10 @@ revoke all on function public.ez_rewards(uuid,text,jsonb) from public, anon, aut
 grant execute on function public.ez_rewards(uuid,text,jsonb) to service_role;
 revoke all on function public.ez_reward_view(public.ez_reward_campaigns, public.ez_reward_state, integer) from public, anon, authenticated;
 revoke all on function public.ez_reward_stat(jsonb, jsonb, text) from public, anon, authenticated;
+revoke all on function public.ez_reward_tier(jsonb) from public, anon, authenticated;
+revoke all on function public.ez_reward_unlocked_tier(jsonb, text[]) from public, anon, authenticated;
+revoke all on function public.ez_reward_tier_bases(jsonb, text[], jsonb, jsonb) from public, anon, authenticated;
+revoke all on function public.ez_reward_progress(public.ez_reward_state, jsonb, jsonb) from public, anon, authenticated;
 revoke all on function public.ez_reward_inc(jsonb, text, numeric) from public, anon, authenticated;
 
 -- Winter Market 2026, shipped disabled. Switch it on when the iOS build is out:
@@ -476,7 +605,7 @@ insert into public.ez_reward_campaigns (id, name, enabled, starts_at, ends_at, c
        "reward": {"boost": {"double": 1800}}},
       {"id": "star1", "title": "Catch a Golden Star", "stat": "item:star", "target": 1,
        "reward": {"packs": {"giving": 1, "receiving": 1}, "boost": {"double": 1800}}},
-      {"id": "set10", "title": "Complete the set: 10 of each item", "stat": "minItem", "target": 10,
+      {"id": "set10", "gates": false, "title": "Complete the set: 10 of each item", "stat": "minItem", "target": 10,
        "reward": {"coins": 200, "packs": {"giving": 2, "receiving": 2}, "boost": {"double": 1800, "lucky": 900}}},
       {"id": "chat1", "title": "Ask the chatbot a question", "stat": "uses:chat", "target": 1,
        "reward": {"coins": 5}},
@@ -491,7 +620,19 @@ insert into public.ez_reward_campaigns (id, name, enabled, starts_at, ends_at, c
       {"id": "music1", "title": "Generate a music track", "stat": "uses:music", "target": 1,
        "reward": {"coins": 10}},
       {"id": "explore4", "title": "Try 4 different tools", "stat": "activitiesUsed", "target": 4,
-       "reward": {"boost": {"double": 1800}}}
+       "reward": {"boost": {"double": 1800}}},
+      {"id": "pg5", "tier": 2, "title": "Play Penguin Parade 5 spins", "stat": "spins:penguin", "target": 5,
+       "reward": {"coins": 10}},
+      {"id": "nr5", "tier": 2, "title": "Play Nitro Rally 5 spins", "stat": "spins:nitro", "target": 5,
+       "reward": {"coins": 10}},
+      {"id": "pgegg", "tier": 2, "title": "Set off an Egg-sposion in Penguin Parade", "stat": "bonus:penguin", "target": 1,
+       "reward": {"coins": 30, "boost": {"double": 1800}}},
+      {"id": "nr3", "tier": 2, "title": "Land 3 or more nitro scatters in Nitro Rally", "stat": "scatter3:nitro", "target": 1,
+       "reward": {"coins": 30, "boost": {"rare": 3600}}},
+      {"id": "rlnum", "tier": 2, "title": "Pick the winning number in roulette", "stat": "straightWins", "target": 1,
+       "reward": {"coins": 50, "packs": {"giving": 1}}},
+      {"id": "like1", "tier": 2, "title": "Give someone a like on the leaderboard", "stat": "likesGiven", "target": 1,
+       "reward": {"coins": 10, "packs": {"receiving": 1}}}
     ]
   }$cfg$::jsonb
 );
