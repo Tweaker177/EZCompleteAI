@@ -1289,7 +1289,11 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 @property (nonatomic, strong) NSString                *pendingTierName;      // Reserved for subscription retry logic (currently unused)
 
-@property (nonatomic, copy)   NSString                *selectedPlanTier;     // Plan presented as chosen (thick border); Ultra by default, tapping another plan card moves it
+@property (nonatomic, copy)   NSString                *selectedPlanTier;     // Plan presented as chosen (thick border); starts on the recommended plan, tapping another plan card moves it
+
+@property (nonatomic, copy)   NSString                *recommendedPlanTier;  // Plan carrying the "A great plan for you" title while selected; nil when the user already has a plan (nothing is presented)
+
+@property (nonatomic, assign) BOOL                    planSelectionTouched; // YES once the user taps a plan card; entitlement refreshes stop re-preselecting after that
 
 @property (nonatomic, strong) NSString                *pendingOrderID;
 
@@ -1554,7 +1558,10 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     // People like being told what to buy: the $20/month Ultra plan
     // starts out presented as the chosen one, titled "A great plan
-    // for you", until they tap a different plan.
+    // for you", until they tap a different plan. buildItems clears
+    // the recommendation entirely for anyone who already has a plan.
+    self.recommendedPlanTier = kTierUltra;
+
     self.selectedPlanTier = kTierUltra;
 
     self.title = self.season.storeTitle ?: NSLocalizedString(@"EZCoinStore.Title", @"Coin store navigation title");
@@ -2393,6 +2400,26 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     }
     self.visibleSubscriptionCount = subscriptionCount;
 
+    // Someone who already has a plan gets no preselection and no
+    // recommendation title — they already chose. Otherwise the
+    // presented plan follows purchase history: never bought anything
+    // gets the $20 Ultra, anyone who has bought before gets the
+    // $49.99 Power. Until the user taps a plan themselves, the
+    // selection follows the recommendation, so an entitlement refresh
+    // landing after the store opens still sets the presentation
+    // correctly.
+    BOOL hasCurrentPlan = NO;
+    for (EZStoreItem *item in visible) {
+        if (item.isCurrentPlan) { hasCurrentPlan = YES; break; }
+    }
+    if (hasCurrentPlan) {
+        self.recommendedPlanTier = nil;
+    } else {
+        self.recommendedPlanTier =
+            [EZEntitlementManager shared].hasEverPurchased ? kTierPower : kTierUltra;
+    }
+    if (!self.planSelectionTouched) self.selectedPlanTier = self.recommendedPlanTier;
+
 }
 
 // ── UI Setup ──────────────────────────────────────────────────────────────────
@@ -2904,9 +2931,11 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     // Only the recommended plan carries the title, and only while it
     // is the selected one — choosing another plan removes it, tapping
-    // back to Ultra brings it back.
-    return [self itemIsSelectedPlan:item]
-        && [item.planOrPackageID isEqualToString:kTierUltra];
+    // back brings it back. No recommendation at all for someone who
+    // already has a plan.
+    return self.recommendedPlanTier.length > 0
+        && [self itemIsSelectedPlan:item]
+        && [item.planOrPackageID isEqualToString:self.recommendedPlanTier];
 
 }
 
@@ -2921,6 +2950,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     if (item.type != EZStoreItemTypeSubscription || item.isCurrentPlan) return;
 
     if ([item.planOrPackageID isEqualToString:self.selectedPlanTier]) return;
+
+    self.planSelectionTouched = YES;
 
     self.selectedPlanTier = item.planOrPackageID;
 
