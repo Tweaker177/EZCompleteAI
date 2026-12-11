@@ -255,7 +255,7 @@
     UILabel *passwordNote = [[UILabel alloc] init];
     passwordNote.adjustsFontSizeToFitWidth = YES;
     passwordNote.minimumScaleFactor = 0.5;
-    passwordNote.text = NSLocalizedString(@"EZInsurancePolicyDetail.ThisPasswordIsSeparateFromYour", nil)
+    passwordNote.text = @"This password is separate from your account login. "
         @"You'll need it to check in, send now, or cancel this policy — write it down somewhere safe. "
         @"It cannot be recovered if lost.";
     passwordNote.font = [UIFont systemFontOfSize:13];

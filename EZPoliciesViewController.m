@@ -97,7 +97,7 @@ static NSString *EZFullPrivacyText(void) {
 
     @"WHAT WE COLLECT\n"
     @"• Account info: email address, hashed password, account dates\n"
-    NSLocalizedString(@"EZPolicies.UsageDataFeaturesUsedCoinsCharged", nil)
+    @"• Usage data: features used, coins charged, a short prompt excerpt (up to 120 characters), "
     @"timestamp, success/failure status, coin balance after each request, and your IP address\n"
     @"• Coin transactions: full purchase and deduction ledger\n"
     @"• Support info: app version, iOS version, device model, settings — only when you submit "
@@ -114,9 +114,9 @@ static NSString *EZFullPrivacyText(void) {
     @"resolving support requests, and improving the app.\n\n"
 
     @"OpenAI — When you use chat, image generation, transcription, or video features, your "
-    NSLocalizedString(@"EZPolicies.PromptsAreTransmittedToOpenaiS", nil)
+    @"prompts are transmitted to OpenAI's API. OpenAI may retain and use this data per their "
     @"privacy policy (openai.com/policies/privacy-policy). By using these features you "
-    NSLocalizedString(@"EZPolicies.AcknowledgeYourPromptsAreSharedWith", nil)
+    @"acknowledge your prompts are shared with OpenAI.\\n\\n"
 
     @"ElevenLabs — When you use text-to-speech or voice cloning, your text and audio are "
     @"transmitted to ElevenLabs' API. ElevenLabs may retain and use this data per their "
@@ -126,8 +126,8 @@ static NSString *EZFullPrivacyText(void) {
     @"Supabase — Your account data, usage logs, and coin records are stored on Supabase's "
     @"secure hosted database (supabase.com/privacy).\n\n"
 
-    NSLocalizedString(@"EZPolicies.ResendWeUseResendToDeliver", nil)
-    NSLocalizedString(@"EZPolicies.AndPasswordResetEmailsResendProcesses", nil)
+    @"Resend — We use Resend to deliver transactional account emails, including signup confirmation "
+    @"and password-reset emails. Resend processes the recipient email address, message content needed "
     @"to deliver the email, and delivery-related technical data on our behalf (resend.com/legal/privacy-policy).\n\n"
 
     @"Cloudflare — Cloudflare provides domain-resolution and network/security services for EZCompleteAI. "
@@ -139,7 +139,7 @@ static NSString *EZFullPrivacyText(void) {
     @"Namecheap — Namecheap provides domain registration and DNS-related infrastructure for our domain. "
     @"Namecheap may process limited technical DNS or service information needed to operate that infrastructure "
     @"under its privacy policy (namecheap.com/legal/general/privacy-policy). We do not provide Namecheap with "
-    NSLocalizedString(@"EZPolicies.YourEzcompleteaiAccountProfilePromptsOr", nil)
+    @"your EZCompleteAI account profile, prompts, or payment information.\\n\\n"
 
     @"NO OTHER SHARING\n"
     @"Beyond the service providers identified above and disclosures required by law, your data is not sold, rented, or shared with anyone. "
@@ -177,7 +177,7 @@ static NSString *EZFullRefundText(void) {
     @"WHEN YOU ARE ELIGIBLE FOR A REFUND\n"
     @"• A technical error caused coins to be deducted without delivering content\n"
     @"• Coins were deducted multiple times for a single request (duplicate charge bug)\n"
-    NSLocalizedString(@"EZPolicies.AConfirmedBillingErrorCausedThe", nil)
+    @"• A confirmed billing error caused the wrong coin amount to be charged\\n\\n"
 
     @"NOT ELIGIBLE\n"
     @"• Dissatisfaction with AI-generated content quality\n"
@@ -190,7 +190,7 @@ static NSString *EZFullRefundText(void) {
     @"2. Include a description of what happened and attach your coin usage log "
     @"(the toggle in the support form does this automatically).\n"
     @"3. We will review your log against our server records within 5 business days.\n"
-    NSLocalizedString(@"EZPolicies.4IfAnErrorIsConfirmed", nil)
+    @"4. If an error is confirmed, coins will be restored or a payment refund issued.\\n\\n"
 
     @"IMPORTANT: Contact us first before filing a PayPal or Apple dispute. Filing a "
     @"chargeback without contacting us may result in account suspension.\n\n"
@@ -218,7 +218,7 @@ static NSString *EZFullRefundText(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = NSLocalizedString(@"EZPolicies.LegalPolicies", nil);
+    self.title = @"Legal & Policies";
     self.view.backgroundColor = [UIColor systemBackgroundColor];
 
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
@@ -233,7 +233,7 @@ static NSString *EZFullRefundText(void) {
 - (void)setupUI {
     // ── Segmented control ─────────────────────────────────────────────────────
     self.segmentedControl = [[UISegmentedControl alloc]
-        initWithItems:@[NSLocalizedString(@"EZPolicies.Terms", nil), NSLocalizedString(@"EZPolicies.Privacy", nil), NSLocalizedString(@"EZPolicies.Refund", nil)]];
+        initWithItems:@[@"Terms", @"Privacy", @"Refund"]];
     self.segmentedControl.selectedSegmentIndex = self.initialTab;
     self.segmentedControl.translatesAutoresizingMaskIntoConstraints = NO;
     [self.segmentedControl addTarget:self
@@ -243,7 +243,7 @@ static NSString *EZFullRefundText(void) {
 
     // ── "View on Web" button ──────────────────────────────────────────────────
     self.webButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.webButton setTitle:NSLocalizedString(@"EZPolicies.ViewOnWeb", nil) forState:UIControlStateNormal];
+    [self.webButton setTitle:@"View on Web ↗" forState:UIControlStateNormal];
     self.webButton.titleLabel.font = [UIFont systemFontOfSize:13];
     self.webButton.translatesAutoresizingMaskIntoConstraints = NO;
     [self.webButton addTarget:self action:@selector(openWeb)

@@ -3334,7 +3334,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         NSDictionary *visionMsg = @{
             @"role":     @"user",
             @"content":  [blocks copy],
-            NSLocalizedString(@".Isvisionattachment", nil): @YES
+            @"_isVisionAttachment": @YES
         };
         [self.chatContext addObject:visionMsg];
     }
@@ -7133,7 +7133,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     for (NSString *s in editSignals)     if ([lower containsString:s]) editScore++;
     for (NSString *s in textSignals)     if ([lower containsString:s]) textScore++;
 
-    EZLogf(EZLogLevelDebug, NSLocalizedString(@".Image", nil),
+    EZLogf(EZLogLevelDebug, @"IMAGE",
            @"Intent scores — reopen:%ld generate:%ld edit:%ld hasLocal:%d",
            (long)reopenScore, (long)generateScore, (long)editScore, hasLocalImage);
 
@@ -9042,7 +9042,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                 [strongSelf.chatContext addObject:@{
                     @"role": @"user",
                     @"content": [blocks copy],
-                    NSLocalizedString(@".Isvisionattachment", nil): @YES,
+                    @"_isVisionAttachment": @YES,
                     @"_localFileResult": @YES,
                     @"_localFileSummary": shown,
                 }];
@@ -9132,7 +9132,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                     [strongSelf.chatContext addObject:@{
                         @"role": @"user",
                         @"content": [blocks copy],
-                        NSLocalizedString(@".Isvisionattachment", nil): @YES,
+                        @"_isVisionAttachment": @YES,
                         @"_localFileResult": @YES,
                         @"_localFileSummary": shown,
                     }];

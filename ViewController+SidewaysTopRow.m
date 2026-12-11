@@ -60,12 +60,12 @@ static const void *kTableTopConstraint = &kTableTopConstraint;
         @"brainRotButton":       NSLocalizedString(@"ViewController+SidewaysTopRow.BrainRot", nil),
     };
     NSDictionary<NSString *, NSString *> *buttonImageNames = @{
-        @"speakButton":          NSLocalizedString(@"ViewController+SidewaysTopRow.SpeakbuttonPng", nil),
-        @"webSearchButton":      NSLocalizedString(@"ViewController+SidewaysTopRow.WebsearchbuttonPng", nil),
+        @"speakButton":          @"SpeakButton.PNG",
+        @"webSearchButton":      @"WebSearchButton.PNG",
         @"addChatButton":        @"NewChatButton.png",
-        @"memoriesButton":       NSLocalizedString(@"ViewController+SidewaysTopRow.MemoriesbuttonPng", nil),
-        @"textToSpeechButton":   NSLocalizedString(@"ViewController+SidewaysTopRow.TtsbuttonPng", nil),
-        @"cloningButton":        NSLocalizedString(@"ViewController+SidewaysTopRow.VoiceclonebuttonPng", nil),
+        @"memoriesButton":       @"MemoriesButton.PNG",
+        @"textToSpeechButton":   @"TTSButton.PNG",
+        @"cloningButton":        @"VoiceCloneButton.PNG",
         @"galleryButton":        @"galleryButton.png",
         @"settingsButton":       @"SettingsButton.png",
         @"brainRotButton":       @"BrainRotButton.png",
