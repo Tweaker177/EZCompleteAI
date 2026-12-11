@@ -80,7 +80,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
                                                                                                  weight:UIImageSymbolWeightSemibold];
         [_shareButton setImage:[[UIImage systemImageNamed:@"ellipsis"] imageWithConfiguration:menuConfig] forState:UIControlStateNormal];
         _shareButton.tintColor = EZTTSNeonDimText();
-        _shareButton.accessibilityLabel = @"Share and more";
+        _shareButton.accessibilityLabel = NSLocalizedString(@"EZTTSLibraryClipCell.ShareAndMore", nil);
         [_shareButton addTarget:self action:@selector(handleShareTapped) forControlEvents:UIControlEventTouchUpInside];
         [_cardView addSubview:_shareButton];
 

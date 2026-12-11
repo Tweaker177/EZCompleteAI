@@ -108,7 +108,7 @@
     _shareButton = [UIButton buttonWithType:UIButtonTypeSystem];
     [_shareButton setImage:[UIImage systemImageNamed:@"square.and.arrow.up"] forState:UIControlStateNormal];
     _shareButton.tintColor = accentColor;
-    _shareButton.accessibilityLabel = @"Share song";
+    _shareButton.accessibilityLabel = NSLocalizedString(@"EZMusicBubbleCell.ShareSong", nil);
     _shareButton.translatesAutoresizingMaskIntoConstraints = NO;
     [_shareButton addTarget:self action:@selector(shareTapped) forControlEvents:UIControlEventTouchUpInside];
     [container addSubview:_shareButton];
@@ -218,7 +218,7 @@
                    entryID:(NSString *)entryID
       presentingController:(UIViewController *)presentingController {
     _entryID = [entryID copy];
-    _songTitle = title.length > 0 ? [title copy] : @"🔊EZCompleteAI🔊";
+    _songTitle = title.length > 0 ? [title copy] : NSLocalizedString(@"EZMusicBubbleCell.Ezcompleteai", nil);
     _baseSubtitle = [subtitle copy];
     _durationSeconds = MAX(durationSeconds, 0);
     _presentingController = presentingController;
@@ -267,7 +267,7 @@
     [_playButton setImage:(showSpinner ? nil : [UIImage systemImageNamed:symbol
                                                    withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:22]])
                  forState:UIControlStateNormal];
-    _playButton.accessibilityLabel = (state == EZMediaPlayerStatePlaying) ? @"Pause" : @"Play";
+    _playButton.accessibilityLabel = (state == EZMediaPlayerStatePlaying) ? NSLocalizedString(@"EZMusicBubbleCell.Pause", nil) : NSLocalizedString(@"EZMusicBubbleCell.Play", nil);
     // Tapping during a load would pause/resume something not yet playing.
     _playButton.enabled = !_isPreparing;
     if (showSpinner) [_spinner startAnimating]; else [_spinner stopAnimating];
@@ -379,7 +379,7 @@
         if (!strongSelf) return;
         if (!remoteURL) { [strongSelf finishFailedPrepareForEntryID:requestedEntryID error:linkError]; return; }
 
-        NSDictionary *entry = @{ @"id": requestedEntryID, @"title": strongSelf->_songTitle ?: @"🔊EZCompleteAI🔊" };
+        NSDictionary *entry = @{ @"id": requestedEntryID, @"title": strongSelf->_songTitle ?: NSLocalizedString(@"EZMusicBubbleCell.Ezcompleteai", nil) };
         [[EZMusicLibraryManager sharedManager] retainSongFromRemoteURL:remoteURL entry:entry
                                                             completion:^(NSURL *savedURL, NSError *downloadError) {
             __strong typeof(weakSelf) innerSelf = weakSelf;
@@ -399,8 +399,8 @@
     _isPreparing = NO;
     [self syncWithPlayer];
     UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:@"Couldn't Open Song"
-                         message:error.localizedDescription ?: @"The song couldn't be downloaded. Check your connection and try again."
+        alertControllerWithTitle:NSLocalizedString(@"EZMusicBubbleCell.CouldnTOpenSong", nil)
+                         message:error.localizedDescription ?: NSLocalizedString(@"EZMusicBubbleCell.TheSongCouldnTBeDownloaded", nil)
                   preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
     [[self topPresenter] presentViewController:alert animated:YES completion:nil];

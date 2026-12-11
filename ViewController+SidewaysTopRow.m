@@ -48,24 +48,24 @@ static const void *kTableTopConstraint = &kTableTopConstraint;
     NSMutableArray<UIButton *> *protos = [NSMutableArray array];
 
     NSDictionary<NSString *, NSString *> *buttonLabels = @{
-        @"speakButton":          @"Speak",
-        @"webSearchButton":      @"Web Search",
-        @"helperDirectAnswersButton": @"Helper Direct Answers",
-        @"addChatButton":        @"New Chat",
-        @"memoriesButton":       @"Memories",
-        @"textToSpeechButton":   @"TTS",
-        @"cloningButton":        @"Clone Voice",
-        @"galleryButton":        @"Gallery",
-        @"settingsButton":       @"Settings",
-        @"brainRotButton":       @"Brain Rot",
+        @"speakButton":          NSLocalizedString(@"ViewController+SidewaysTopRow.Speak", nil),
+        @"webSearchButton":      NSLocalizedString(@"ViewController+SidewaysTopRow.WebSearch", nil),
+        @"helperDirectAnswersButton": NSLocalizedString(@"ViewController+SidewaysTopRow.HelperDirectAnswers", nil),
+        @"addChatButton":        NSLocalizedString(@"ViewController+SidewaysTopRow.NewChat", nil),
+        @"memoriesButton":       NSLocalizedString(@"ViewController+SidewaysTopRow.Memories", nil),
+        @"textToSpeechButton":   NSLocalizedString(@"ViewController+SidewaysTopRow.Tts", nil),
+        @"cloningButton":        NSLocalizedString(@"ViewController+SidewaysTopRow.CloneVoice", nil),
+        @"galleryButton":        NSLocalizedString(@"ViewController+SidewaysTopRow.Gallery", nil),
+        @"settingsButton":       NSLocalizedString(@"ViewController+SidewaysTopRow.Settings", nil),
+        @"brainRotButton":       NSLocalizedString(@"ViewController+SidewaysTopRow.BrainRot", nil),
     };
     NSDictionary<NSString *, NSString *> *buttonImageNames = @{
-        @"speakButton":          @"SpeakButton.PNG",
-        @"webSearchButton":      @"WebSearchButton.PNG",
+        @"speakButton":          NSLocalizedString(@"ViewController+SidewaysTopRow.SpeakbuttonPng", nil),
+        @"webSearchButton":      NSLocalizedString(@"ViewController+SidewaysTopRow.WebsearchbuttonPng", nil),
         @"addChatButton":        @"NewChatButton.png",
-        @"memoriesButton":       @"MemoriesButton.PNG",
-        @"textToSpeechButton":   @"TTSButton.PNG",
-        @"cloningButton":        @"VoiceCloneButton.PNG",
+        @"memoriesButton":       NSLocalizedString(@"ViewController+SidewaysTopRow.MemoriesbuttonPng", nil),
+        @"textToSpeechButton":   NSLocalizedString(@"ViewController+SidewaysTopRow.TtsbuttonPng", nil),
+        @"cloningButton":        NSLocalizedString(@"ViewController+SidewaysTopRow.VoiceclonebuttonPng", nil),
         @"galleryButton":        @"galleryButton.png",
         @"settingsButton":       @"SettingsButton.png",
         @"brainRotButton":       @"BrainRotButton.png",
@@ -156,7 +156,7 @@ static const void *kTableTopConstraint = &kTableTopConstraint;
         ];
         for (NSInteger i = 0; i < 8; i++) {
             UIButton *p = [UIButton buttonWithType:UIButtonTypeCustom];
-            [p setTitle:[NSString stringWithFormat:@"Action %ld", (long)i+1]
+            [p setTitle:[NSString stringWithFormat:NSLocalizedString(@"ViewController+SidewaysTopRow.ActionLd", nil), (long)i+1]
                forState:UIControlStateNormal];
             p.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
             p.backgroundColor = colors[i];
@@ -230,7 +230,7 @@ static const void *kTableTopConstraint = &kTableTopConstraint;
         BOOL tableIsSecond = (c.secondItem == self.chatTableView &&
                               c.secondAttribute == NSLayoutAttributeTop);
         if (tableIsFirst || tableIsSecond) {
-            EZLogf(EZLogLevelDebug, @"EZSideways", @"Deactivating from threadTitleLabel: %@", c);
+            EZLogf(EZLogLevelDebug, @"EZSideways", NSLocalizedString(@"ViewController+SidewaysTopRow.DeactivatingFromThreadtitlelabel", nil), c);
             c.active = NO;
         }
     }

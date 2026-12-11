@@ -35,7 +35,7 @@ static char kEZVoicePreviewVoiceKey;
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Choose a Voice";
+    self.title = NSLocalizedString(@"EZVoicePicker.ChooseAVoice", nil);
     self.view.backgroundColor = [EZTheme chatBackgroundColor];
     self.view.tintColor = [EZTheme goldColor];
     self.allVoices = @[];
@@ -60,7 +60,7 @@ static char kEZVoicePreviewVoiceKey;
     self.searchController = [[UISearchController alloc] initWithSearchResultsController:nil];
     self.searchController.searchResultsUpdater = self;
     self.searchController.obscuresBackgroundDuringPresentation = NO;
-    self.searchController.searchBar.placeholder = @"Search voices";
+    self.searchController.searchBar.placeholder = NSLocalizedString(@"EZVoicePicker.SearchVoices", nil);
     self.navigationItem.searchController = self.searchController;
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
     self.searchController.searchBar.tintColor = [EZTheme goldColor];
@@ -70,7 +70,7 @@ static char kEZVoicePreviewVoiceKey;
     self.emptyStateLabel = [[UILabel alloc] init];
     self.emptyStateLabel.adjustsFontSizeToFitWidth = YES;
     self.emptyStateLabel.minimumScaleFactor = 0.5;
-    self.emptyStateLabel.text = @"No voices found.";
+    self.emptyStateLabel.text = NSLocalizedString(@"EZVoicePicker.NoVoicesFound", nil);
     self.emptyStateLabel.textColor = [EZTheme secondaryTextColor];
     self.emptyStateLabel.textAlignment = NSTextAlignmentCenter;
     self.emptyStateLabel.hidden = YES;
@@ -102,7 +102,7 @@ static char kEZVoicePreviewVoiceKey;
         strongSelf.tableView.hidden = NO;
 
         if (error) {
-            UIAlertController *alert = [UIAlertController alertControllerWithTitle:error.userInfo[@"EZTTSVoiceServiceAlertTitle"] ?: @"Couldn't load voices"
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:error.userInfo[@"EZTTSVoiceServiceAlertTitle"] ?: NSLocalizedString(@"EZVoicePicker.CouldnTLoadVoices", nil)
                                                                              message:error.localizedDescription
                                                                       preferredStyle:UIAlertControllerStyleAlert];
             [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
@@ -287,8 +287,8 @@ static char kEZVoicePreviewVoiceKey;
     [self.tableView reloadData];
 
     if (self.view.window) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't play voice sample"
-                                                                         message:error.localizedDescription ?: @"Please try again."
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZVoicePicker.CouldnTPlayVoiceSample", nil)
+                                                                         message:error.localizedDescription ?: NSLocalizedString(@"EZVoicePicker.PleaseTryAgain", nil)
                                                                   preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];

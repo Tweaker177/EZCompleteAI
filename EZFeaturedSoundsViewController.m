@@ -28,7 +28,7 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Featured Sounds";
+    self.title = NSLocalizedString(@"EZFeaturedSounds.FeaturedSounds", nil);
     self.view.backgroundColor = [EZTheme backgroundColor];
     self.sounds = @[];
     self.priceCoins = 10;
@@ -49,7 +49,7 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
 
     self.emptyLabel = [[UILabel alloc] init];
     self.emptyLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    self.emptyLabel.text = @"No featured sounds yet.\nSounds appear here once they're shared and approved.";
+    self.emptyLabel.text = NSLocalizedString(@"EZFeaturedSounds.NoFeaturedSoundsYetNsoundsAppear", nil);
     self.emptyLabel.numberOfLines = 0;
     self.emptyLabel.textAlignment = NSTextAlignmentCenter;
     self.emptyLabel.textColor = [EZTheme secondaryTextColor];
@@ -71,7 +71,7 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
     NSString *secret = [[NSUserDefaults standardUserDefaults] stringForKey:@"EZAdminSecret"];
     if (secret.length) {
         self.navigationItem.rightBarButtonItem =
-            [[UIBarButtonItem alloc] initWithTitle:@"Queue"
+            [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZFeaturedSounds.Queue", nil)
                                              style:UIBarButtonItemStylePlain
                                             target:self
                                             action:@selector(openQueue)];
@@ -121,7 +121,7 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
                 // A failed load is not an empty library: keep the old rows
                 // and say so, instead of showing "No featured sounds yet"
                 // with no way to retry.
-                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't load Featured sounds"
+                UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZFeaturedSounds.CouldnTLoadFeaturedSounds", nil)
                                                                                  message:error.localizedDescription
                                                                           preferredStyle:UIAlertControllerStyleAlert];
                 [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
@@ -260,7 +260,7 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
             dispatch_async(dispatch_get_main_queue(), ^{
                 [weakSelf.downloadingIDs removeObject:soundID];
                 [weakSelf.tableView reloadData];
-                [weakSelf showMessage:(error.localizedDescription ?: @"That download didn't go through.")
+                [weakSelf showMessage:(error.localizedDescription ?: NSLocalizedString(@"EZFeaturedSounds.ThatDownloadDidnTGoThrough", nil))
                                 title:@"Couldn't download"];
             });
             return;
@@ -271,7 +271,7 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
                 dispatch_async(dispatch_get_main_queue(), ^{
                     [weakSelf.downloadingIDs removeObject:soundID];
                     [weakSelf.tableView reloadData];
-                    [weakSelf showMessage:@"The file didn't arrive. If coins were charged, the sound is yours — try again and it will be free."
+                    [weakSelf showMessage:NSLocalizedString(@"EZFeaturedSounds.TheFileDidnTArriveIf", nil)
                                     title:@"Download failed"];
                 });
                 return;
@@ -291,13 +291,13 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
                 dispatch_async(dispatch_get_main_queue(), ^{
                     [weakSelf.downloadingIDs removeObject:soundID];
                     if (saveError) {
-                        [weakSelf showMessage:@"The file downloaded but couldn't be saved to your Sounds library."
+                        [weakSelf showMessage:NSLocalizedString(@"EZFeaturedSounds.TheFileDownloadedButCouldnT", nil)
                                         title:@"Save failed"];
                     } else {
                         NSString *message = chargedCoins > 0
                             ? [NSString stringWithFormat:@"Saved to your Sounds library. %ld coins charged — new balance %ld.", (long)chargedCoins, (long)balance]
                             : @"Saved to your Sounds library.";
-                        [weakSelf showMessage:message title:@"Downloaded"];
+                        [weakSelf showMessage:message title:NSLocalizedString(@"EZFeaturedSounds.Downloaded", nil)];
                     }
                     [weakSelf reloadSounds];
                 });

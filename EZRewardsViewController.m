@@ -290,7 +290,7 @@ static NSDate *RVParseDate(NSString *s) {
         rarity.textAlignment = NSTextAlignmentCenter;
         [box addArrangedSubview:rarity];
         box.isAccessibilityElement = YES;
-        box.accessibilityLabel = [NSString stringWithFormat:@"%@, %@, %ld collected", RVString(item[@"name"]), RVString(item[@"rarity"]), (long)RVInt(item[@"count"])];
+        box.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"EZRewards.LdCollected", nil), RVString(item[@"name"]), RVString(item[@"rarity"]), (long)RVInt(item[@"count"])];
         [row addArrangedSubview:box];
     }
     return [self cardContaining:row];
@@ -318,7 +318,7 @@ static NSDate *RVParseDate(NSString *s) {
         shown++;
     }
     if (shown == 0) {
-        [list addArrangedSubview:[self labelWithText:@"No boosts running. Finish tasks to earn them." size:14 weight:UIFontWeightRegular color:EZTheme.secondaryTextColor]];
+        [list addArrangedSubview:[self labelWithText:NSLocalizedString(@"EZRewards.NoBoostsRunningFinishTasksTo", nil) size:14 weight:UIFontWeightRegular color:EZTheme.secondaryTextColor]];
     }
     return [self cardContaining:list];
 }
@@ -384,7 +384,7 @@ static NSDate *RVParseDate(NSString *s) {
         }] forControlEvents:UIControlEventTouchUpInside];
         [box addArrangedSubview:button];
     } else if (claimed) {
-        [box addArrangedSubview:[self labelWithText:@"Claimed" size:13 weight:UIFontWeightSemibold color:EZTheme.secondaryTextColor]];
+        [box addArrangedSubview:[self labelWithText:NSLocalizedString(@"EZRewards.Claimed", nil) size:13 weight:UIFontWeightSemibold color:EZTheme.secondaryTextColor]];
     }
     UIView *card = [self cardContaining:box];
     card.alpha = claimed ? 0.6 : 1.0;
@@ -407,7 +407,7 @@ static NSDate *RVParseDate(NSString *s) {
     NSDictionary *status = EZRewardsManager.shared.latest;
     NSDictionary *campaign = RVDict(status[@"campaign"]);
     if (!campaign) {
-        NSString *text = self.errorMessage ?: (self.loadedOnce ? @"No event is running right now. Check back soon." : @"");
+        NSString *text = self.errorMessage ?: (self.loadedOnce ? NSLocalizedString(@"EZRewards.NoEventIsRunningRightNow", nil) : @"");
         if (text.length) [self.stack addArrangedSubview:[self labelWithText:text size:16 weight:UIFontWeightMedium color:EZTheme.secondaryTextColor]];
         return;
     }
@@ -415,12 +415,12 @@ static NSDate *RVParseDate(NSString *s) {
     NSDictionary *catalog = RVDict(status[@"boost_catalog"]);
     [self.stack addArrangedSubview:[self headerForCampaign:campaign]];
     [self.stack addArrangedSubview:[self walletRowForStatus:status]];
-    [self.stack addArrangedSubview:[self sectionTitle:@"COLLECTION"]];
+    [self.stack addArrangedSubview:[self sectionTitle:NSLocalizedString(@"EZRewards.Collection", nil)]];
     [self.stack addArrangedSubview:[self collectionForItems:RVArray(status[@"items"]) ?: @[]]];
-    [self.stack addArrangedSubview:[self sectionTitle:@"BOOSTS"]];
+    [self.stack addArrangedSubview:[self sectionTitle:NSLocalizedString(@"EZRewards.Boosts", nil)]];
     [self.stack addArrangedSubview:[self boostsForStatus:status]];
     NSInteger tier = RVInt(status[@"tier"]);
-    [self.stack addArrangedSubview:[self sectionTitle:tier > 1 ? [NSString stringWithFormat:@"TASKS  ·  TIER %ld", (long)tier] : @"TASKS"]];
+    [self.stack addArrangedSubview:[self sectionTitle:tier > 1 ? [NSString stringWithFormat:NSLocalizedString(@"EZRewards.TasksTierLd", nil), (long)tier] : NSLocalizedString(@"EZRewards.Tasks", nil)]];
     NSMutableArray *tasks = [NSMutableArray array];
     for (id entry in RVArray(status[@"tasks"])) if (RVDict(entry)) [tasks addObject:entry];
     // Ready first, open next, claimed last; the server's order breaks ties.

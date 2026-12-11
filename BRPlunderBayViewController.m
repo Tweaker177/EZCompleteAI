@@ -411,7 +411,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     [self plunderShuffleTick:animationID];
     NSMutableDictionary *spinBody = [@{ @"bet_coins": @(self.betCoins) } mutableCopy]; if (self.vipMode) spinBody[@"vip"] = @YES;
     [self request:spinBody completion:^(NSDictionary *result, NSString *error) {
-        if (error || ![result[@"reels"] isKindOfClass:NSArray.class]) { [EZAppErrorReporter reportSource:@"plunder_bay" code:@"spin_failed" message:error]; [self finishWithError:error ?: @"Spin failed; balance unchanged."]; [self refreshState]; if ([error.localizedLowercaseString containsString:@"insufficient"]) [self showCoinStore]; return; }
+        if (error || ![result[@"reels"] isKindOfClass:NSArray.class]) { [EZAppErrorReporter reportSource:@"plunder_bay" code:@"spin_failed" message:error]; [self finishWithError:error ?: NSLocalizedString(@"BRPlunderBay.SpinFailedBalanceUnchanged", nil)]; [self refreshState]; if ([error.localizedLowercaseString containsString:@"insufficient"]) [self showCoinStore]; return; }
         [self reveal:result];
     }];
 }
@@ -838,7 +838,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
 
 - (void)showWin:(NSInteger)payout awarded:(NSInteger)awarded {
     UIView *overlay=[[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; overlay.userInteractionEnabled=NO; [self.winOverlay removeFromSuperview]; self.winOverlay=overlay; self.celebrating=YES; [self.view addSubview:overlay];
-    NSString *winTitle = awarded ? [NSString stringWithFormat:@"🧭 %ld FREE SPINS", (long)awarded] : @"WINNER!";
+    NSString *winTitle = awarded ? [NSString stringWithFormat:NSLocalizedString(@"BRPlunderBay.LdFreeSpins", nil), (long)awarded] : NSLocalizedString(@"BRPlunderBay.Winner", nil);
     NSString *winSub = payout ? [NSString stringWithFormat:@"+%ld COINS", (long)payout] : @"";
     UIView *card = [BRSlotChrome winBannerWithTitle:winTitle subtitle:winSub width:self.view.bounds.size.width - 44];
     card.frame = CGRectMake(22, CGRectGetMinY(self.view.safeAreaLayoutGuide.layoutFrame) + 8, self.view.bounds.size.width - 44, [BRSlotChrome winBannerHeight]);
@@ -848,7 +848,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
 }
 - (void)showFreeSpinsComplete:(NSInteger)total {
     UIView *overlay=[[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; overlay.userInteractionEnabled=NO; [self.winOverlay removeFromSuperview]; self.winOverlay=overlay; self.celebrating=YES; [self.view addSubview:overlay];
-    UIView *card = [BRSlotChrome winBannerWithTitle:@"⚓ FREE SPINS COMPLETE!" subtitle:[NSString stringWithFormat:@"TOTAL WON  +%ld COINS", (long)total] width:self.view.bounds.size.width - 44];
+    UIView *card = [BRSlotChrome winBannerWithTitle:NSLocalizedString(@"BRPlunderBay.FreeSpinsComplete", nil) subtitle:[NSString stringWithFormat:NSLocalizedString(@"BRPlunderBay.TotalWonLdCoins", nil), (long)total] width:self.view.bounds.size.width - 44];
     card.frame = CGRectMake(22, CGRectGetMinY(self.view.safeAreaLayoutGuide.layoutFrame) + 8, self.view.bounds.size.width - 44, [BRSlotChrome winBannerHeight]);
     [overlay addSubview:card];
     [self coinWave:overlay];

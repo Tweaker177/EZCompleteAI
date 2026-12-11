@@ -29,7 +29,7 @@ static NSString * const kEZCommunityTTSItemPrefix = @"ezcommunitytts:";
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Featured TTS";
+    self.title = NSLocalizedString(@"EZCommunityTTS.FeaturedTts", nil);
     self.view.backgroundColor = [EZTheme backgroundColor];
     self.clips = @[];
 
@@ -47,7 +47,7 @@ static NSString * const kEZCommunityTTSItemPrefix = @"ezcommunitytts:";
     self.tableView.refreshControl = refreshControl;
 
     self.emptyStateLabel = [[UILabel alloc] init];
-    self.emptyStateLabel.text = @"No Featured clips yet.\nShare one of your clips and it can appear here once approved.";
+    self.emptyStateLabel.text = NSLocalizedString(@"EZCommunityTTS.NoFeaturedClipsYetNshareOne", nil);
     self.emptyStateLabel.numberOfLines = 0;
     self.emptyStateLabel.textAlignment = NSTextAlignmentCenter;
     self.emptyStateLabel.textColor = [EZTheme secondaryTextColor];
@@ -60,7 +60,7 @@ static NSString * const kEZCommunityTTSItemPrefix = @"ezcommunitytts:";
     NSString *secret = [[NSUserDefaults standardUserDefaults] stringForKey:@"EZAdminSecret"];
     if (secret.length) {
         self.navigationItem.rightBarButtonItem =
-            [[UIBarButtonItem alloc] initWithTitle:@"Queue"
+            [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZCommunityTTS.Queue", nil)
                                              style:UIBarButtonItemStylePlain
                                             target:self
                                             action:@selector(openQueue)];
@@ -100,7 +100,7 @@ static NSString * const kEZCommunityTTSItemPrefix = @"ezcommunitytts:";
                 // A failed load is not an empty library: keep the old rows
                 // and say so, instead of showing "No Featured clips yet"
                 // with no way to retry.
-                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't load Featured clips"
+                UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZCommunityTTS.CouldnTLoadFeaturedClips", nil)
                                                                                  message:error.localizedDescription
                                                                           preferredStyle:UIAlertControllerStyleAlert];
                 [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
@@ -144,7 +144,7 @@ static NSString * const kEZCommunityTTSItemPrefix = @"ezcommunitytts:";
     }
     NSDictionary *clip = self.clips[(NSUInteger)indexPath.row];
     NSString *clipID = [clip[@"id"] isKindOfClass:[NSString class]] ? clip[@"id"] : @"";
-    NSString *title = [clip[@"title"] isKindOfClass:[NSString class]] ? clip[@"title"] : @"Untitled clip";
+    NSString *title = [clip[@"title"] isKindOfClass:[NSString class]] ? clip[@"title"] : NSLocalizedString(@"EZCommunityTTS.UntitledClip", nil);
     NSString *artist = [clip[@"artist_credit"] isKindOfClass:[NSString class]] ? clip[@"artist_credit"] : @"";
     NSString *voice = [clip[@"voice_name"] isKindOfClass:[NSString class]] ? clip[@"voice_name"] : @"";
     NSInteger durationMs = [clip[@"duration_ms"] respondsToSelector:@selector(integerValue)] ? [clip[@"duration_ms"] integerValue] : 0;
@@ -203,7 +203,7 @@ static NSString * const kEZCommunityTTSItemPrefix = @"ezcommunitytts:";
         return;
     }
 
-    NSString *title = [clip[@"title"] isKindOfClass:[NSString class]] ? clip[@"title"] : @"Untitled clip";
+    NSString *title = [clip[@"title"] isKindOfClass:[NSString class]] ? clip[@"title"] : NSLocalizedString(@"EZCommunityTTS.UntitledClip", nil);
     NSString *voice = [clip[@"voice_name"] isKindOfClass:[NSString class]] ? clip[@"voice_name"] : @"";
     NSInteger durationMs = [clip[@"duration_ms"] respondsToSelector:@selector(integerValue)] ? [clip[@"duration_ms"] integerValue] : 0;
 
@@ -217,14 +217,14 @@ static NSString * const kEZCommunityTTSItemPrefix = @"ezcommunitytts:";
                 url = fallback ? [NSURL URLWithString:fallback] : nil;
             }
             if (!url) {
-                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't play clip"
-                                                                                 message:error.localizedDescription ?: @"That clip couldn't be loaded."
+                UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZCommunityTTS.CouldnTPlayClip", nil)
+                                                                                 message:error.localizedDescription ?: NSLocalizedString(@"EZCommunityTTS.ThatClipCouldnTBeLoaded", nil)
                                                                           preferredStyle:UIAlertControllerStyleAlert];
                 [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
                 [weakSelf presentViewController:alert animated:YES completion:nil];
                 return;
             }
-            NSString *subtitle = voice.length ? [NSString stringWithFormat:@"Text to Speech · %@", voice] : @"Text to Speech";
+            NSString *subtitle = voice.length ? [NSString stringWithFormat:NSLocalizedString(@"EZCommunityTTS.TextToSpeech", nil), voice] : NSLocalizedString(@"EZCommunityTTS.TextToSpeech7F95", nil);
             [player playItem:[EZMediaPlayerItem itemWithIdentifier:[kEZCommunityTTSItemPrefix stringByAppendingString:clipID]
                                                               title:title
                                                            subtitle:subtitle

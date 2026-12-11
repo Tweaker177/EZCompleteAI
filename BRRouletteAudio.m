@@ -357,7 +357,7 @@ static AVAudioPCMBuffer *BRRouletteBufferFromTrack(RLTrack *track, AVAudioFormat
         NSMutableDictionary<NSString *, AVAudioPCMBuffer *> *rendered = [NSMutableDictionary dictionary];
         for (int variant = 0; variant < 3; variant++) {
             RLTrack place = RLRenderChip(variant, 0);
-            rendered[[NSString stringWithFormat:@"chipPlace%d", variant]] = BRRouletteBufferFromTrack(&place, format);
+            rendered[[NSString stringWithFormat:NSLocalizedString(@"BRRouletteAudio.ChipplaceD", nil), variant]] = BRRouletteBufferFromTrack(&place, format);
         }
         RLTrack remove = RLRenderChip(0, 1);
         rendered[@"chipRemove"] = BRRouletteBufferFromTrack(&remove, format);
@@ -503,7 +503,7 @@ static AVAudioPCMBuffer *BRRouletteBufferFromTrack(RLTrack *track, AVAudioFormat
 - (void)playChipPlace {
     // Rotate through three slightly different clicks so stacking chips doesn't sound mechanical.
     NSInteger variant = self.chipVariantCursor++ % 3;
-    [self playName:[NSString stringWithFormat:@"chipPlace%ld", (long)variant] volume:0.8];
+    [self playName:[NSString stringWithFormat:NSLocalizedString(@"BRRouletteAudio.ChipplaceLd", nil), (long)variant] volume:0.8];
 }
 - (void)playChipRemove { [self playName:@"chipRemove" volume:0.7]; }
 - (void)playBettingOpen { [self playName:@"bettingOpen" volume:0.7]; }

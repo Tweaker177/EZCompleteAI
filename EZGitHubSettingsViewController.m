@@ -35,7 +35,7 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"GitHub";
+    self.title = NSLocalizedString(@"EZGitHubSettings.Github", nil);
     self.view.backgroundColor = [UIColor systemGroupedBackgroundColor];
 
     if (self.navigationController && self.navigationController.viewControllers.firstObject == self) {
@@ -70,7 +70,7 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
     ]];
 
     // Status line.
-    self.statusLabel = [self labelWithText:@"Checking…" font:[UIFont boldSystemFontOfSize:17]
+    self.statusLabel = [self labelWithText:NSLocalizedString(@"EZGitHubSettings.Checking", nil) font:[UIFont boldSystemFontOfSize:17]
                                      color:[UIColor labelColor]];
     [self.stack addArrangedSubview:self.statusLabel];
 
@@ -105,14 +105,14 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
                                                               font:[UIFont systemFontOfSize:13]
                                                              color:[UIColor secondaryLabelColor]]];
 
-    UIButton *create = [self filledButtonWithTitle:@"Create a token on GitHub"
+    UIButton *create = [self filledButtonWithTitle:NSLocalizedString(@"EZGitHubSettings.CreateATokenOnGithub", nil)
                                             color:[UIColor systemGrayColor]
                                            action:@selector(openTokenPage)];
     [self.connectStack addArrangedSubview:create];
 
     self.tokenField = [UITextField new];
     self.tokenField.borderStyle = UITextBorderStyleRoundedRect;
-    self.tokenField.placeholder = @"github_pat_…";
+    self.tokenField.placeholder = NSLocalizedString(@"EZGitHubSettings.GithubPat", nil);
     self.tokenField.secureTextEntry = YES;
     self.tokenField.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.tokenField.autocorrectionType = UITextAutocorrectionTypeNo;
@@ -124,7 +124,7 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
     [self.tokenField.heightAnchor constraintEqualToConstant:44].active = YES;
     [self.connectStack addArrangedSubview:self.tokenField];
 
-    self.connectButton = [self filledButtonWithTitle:@"Connect GitHub"
+    self.connectButton = [self filledButtonWithTitle:NSLocalizedString(@"EZGitHubSettings.ConnectGithub", nil)
                                               color:[UIColor systemBlueColor]
                                              action:@selector(connectTapped)];
     [self.connectStack addArrangedSubview:self.connectButton];
@@ -137,7 +137,7 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
     self.connectedStack.axis = UILayoutConstraintAxisVertical;
     self.connectedStack.spacing = 12;
 
-    UILabel *writesTitle = [self labelWithText:@"Allow changes (branches, commits, pull requests)"
+    UILabel *writesTitle = [self labelWithText:NSLocalizedString(@"EZGitHubSettings.AllowChangesBranchesCommitsPullRequests", nil)
                                           font:[UIFont systemFontOfSize:15]
                                          color:[UIColor labelColor]];
     self.writesSwitch = [UISwitch new];
@@ -155,7 +155,7 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
                                                            font:[UIFont systemFontOfSize:13]
                                                           color:[UIColor secondaryLabelColor]]];
 
-    self.disconnectButton = [self filledButtonWithTitle:@"Disconnect GitHub"
+    self.disconnectButton = [self filledButtonWithTitle:NSLocalizedString(@"EZGitHubSettings.DisconnectGithub", nil)
                                                  color:[UIColor systemRedColor]
                                                 action:@selector(disconnectTapped)];
     [self.connectedStack addArrangedSubview:self.disconnectButton];
@@ -205,7 +205,7 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
         self.statusLabel.text = login.length
             ? [NSString stringWithFormat:@"Connected as @%@", login] : @"Connected to GitHub";
     } else {
-        self.statusLabel.text = @"Not connected";
+        self.statusLabel.text = NSLocalizedString(@"EZGitHubSettings.NotConnected", nil);
     }
 }
 
@@ -217,8 +217,8 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
         if (!strongSelf) return;
         strongSelf.busy = NO;
         if (error) {
-            strongSelf.statusLabel.text = @"Couldn't check GitHub status";
-            [strongSelf showMessage:error.localizedDescription title:@"GitHub"];
+            strongSelf.statusLabel.text = NSLocalizedString(@"EZGitHubSettings.CouldnTCheckGithubStatus", nil);
+            [strongSelf showMessage:error.localizedDescription title:NSLocalizedString(@"EZGitHubSettings.Github", nil)];
             return;
         }
         [strongSelf applyConnected:connected login:login allowWrites:allowWrites];
@@ -243,7 +243,7 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
     NSString *token = [self.tokenField.text stringByTrimmingCharactersInSet:
                        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (token.length == 0) {
-        [self showMessage:@"Paste your GitHub token first." title:@"GitHub"];
+        [self showMessage:NSLocalizedString(@"EZGitHubSettings.PasteYourGithubTokenFirst", nil) title:NSLocalizedString(@"EZGitHubSettings.Github", nil)];
         return;
     }
     self.busy = YES;
@@ -254,13 +254,13 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
         if (!strongSelf) return;
         strongSelf.busy = NO;
         if (error) {
-            [strongSelf showMessage:error.localizedDescription title:@"Couldn't connect"];
+            [strongSelf showMessage:error.localizedDescription title:NSLocalizedString(@"EZGitHubSettings.CouldnTConnect", nil)];
             return;
         }
         strongSelf.tokenField.text = @"";   // the token is never kept on the device
         [strongSelf applyConnected:YES login:login allowWrites:NO];
         if (expiresAt.length > 0) {
-            [strongSelf showMessage:[NSString stringWithFormat:@"This token expires %@. Reconnect with a new one before then.", expiresAt]
+            [strongSelf showMessage:[NSString stringWithFormat:NSLocalizedString(@"EZGitHubSettings.ThisTokenExpiresReconnectWithA", nil), expiresAt]
                               title:@"GitHub connected"];
         }
     }];
@@ -276,7 +276,7 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
         strongSelf.busy = NO;
         if (error) {
             strongSelf.writesSwitch.on = !desired;   // put the switch back to what the server has
-            [strongSelf showMessage:error.localizedDescription title:@"Couldn't update"];
+            [strongSelf showMessage:error.localizedDescription title:NSLocalizedString(@"EZGitHubSettings.CouldnTUpdate", nil)];
             return;
         }
         strongSelf.writesSwitch.on = allowWrites;
@@ -285,12 +285,12 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
 
 - (void)disconnectTapped {
     UIAlertController *confirm = [UIAlertController
-        alertControllerWithTitle:@"Disconnect GitHub?"
-                         message:@"The saved token and any saved repository zips are deleted. You can reconnect any time."
+        alertControllerWithTitle:NSLocalizedString(@"EZGitHubSettings.DisconnectGithubE037", nil)
+                         message:NSLocalizedString(@"EZGitHubSettings.TheSavedTokenAndAnySaved", nil)
                   preferredStyle:UIAlertControllerStyleAlert];
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZGitHubSettings.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
     __weak typeof(self) weakSelf = self;
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Disconnect" style:UIAlertActionStyleDestructive
+    [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZGitHubSettings.Disconnect", nil) style:UIAlertActionStyleDestructive
                                               handler:^(UIAlertAction *action) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
@@ -298,7 +298,7 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
         [[EZGitHubService sharedService] disconnectWithCompletion:^(NSError *error) {
             strongSelf.busy = NO;
             if (error) {
-                [strongSelf showMessage:error.localizedDescription title:@"Couldn't disconnect"];
+                [strongSelf showMessage:error.localizedDescription title:NSLocalizedString(@"EZGitHubSettings.CouldnTDisconnect", nil)];
                 return;
             }
             [strongSelf applyConnected:NO login:nil allowWrites:NO];

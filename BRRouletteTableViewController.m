@@ -1489,7 +1489,7 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
     NSString *phase = [self phase];
     NSDate *deadline = [self dateFromServerString:BRRouletteString(BRRouletteDict(self.tableState[@"table"])[@"phase_deadline"])];
     if (!deadline || [phase isEqualToString:@"idle"] || [phase isEqualToString:@"spinning"]) {
-        if (self.timerLabel.text.length && ![self.timerLabel.text hasPrefix:@"Connection"]) self.timerLabel.text = @"";
+        if (self.timerLabel.text.length && ![self.timerLabel.text hasPrefix:NSLocalizedString(@"BRRouletteTable.Connection", nil)]) self.timerLabel.text = @"";
         // The spin ends on the server clock: nudge a poll once it should be over.
         if ([phase isEqualToString:@"spinning"] && deadline && [deadline timeIntervalSinceNow] - self.serverClockOffset < -0.3 && !self.requestInFlight) [self pollNow];
         return;

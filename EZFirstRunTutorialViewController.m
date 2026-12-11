@@ -217,7 +217,7 @@ static NSString *const kEZTutorialCompletedPrefix = @"EZFirstRunTutorialComplete
     composer.translatesAutoresizingMaskIntoConstraints = NO;
     [panel addSubview:composer];
 
-    UILabel *placeholder = [self demoLabel:@"Type a message..." color:[UIColor colorWithWhite:0.75 alpha:1] font:15 weight:UIFontWeightRegular];
+    UILabel *placeholder = [self demoLabel:NSLocalizedString(@"EZFirstRunTutorial.TypeAMessage", nil) color:[UIColor colorWithWhite:0.75 alpha:1] font:15 weight:UIFontWeightRegular];
     [composer addSubview:placeholder];
 
     UIView *sendCircle = [UIView new];

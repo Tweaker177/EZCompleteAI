@@ -737,7 +737,7 @@ static NSString *EZFriendlyImageTransportMessage(NSError *error) {
     request.HTTPMethod = @"POST";
     request.timeoutInterval = 300;
     [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [request setValue:@"text/event-stream" forHTTPHeaderField:@"Accept"];
+    [request setValue:@"text/event-stream" forHTTPHeaderField:NSLocalizedString(@".Accept", nil)];
     [request setValue:[NSString stringWithFormat:@"Bearer %@", self.token] forHTTPHeaderField:@"Authorization"];
     NSError *jsonError = nil;
     request.HTTPBody = [NSJSONSerialization dataWithJSONObject:self.body options:0 error:&jsonError];
@@ -821,7 +821,7 @@ static NSString *EZFriendlyImageTransportMessage(NSError *error) {
         [event[@"images"] isKindOfClass:[NSArray class]]) {
         self.finalResult = event;
     } else if ([type isEqualToString:@"error"] || [type isEqualToString:@"failed"]) {
-        NSString *message = [event[@"error"] isKindOfClass:[NSString class]] ? event[@"error"] : @"Image generation failed";
+        NSString *message = [event[@"error"] isKindOfClass:[NSString class]] ? event[@"error"] : NSLocalizedString(@".ImageGenerationFailed", nil);
         self.finalResult = @{ @"error": message, @"reason": event[@"reason"] ?: @"" };
     }
     EZImageStreamEventBlock handler = self.eventHandler;
@@ -840,8 +840,8 @@ static NSString *EZFriendlyImageTransportMessage(NSError *error) {
         NSString *message = [json[@"error"] isKindOfClass:[NSString class]] ? json[@"error"] :
             [[NSString alloc] initWithData:self.httpErrorBytes encoding:NSUTF8StringEncoding];
         NSString *reason = [json[@"reason"] isKindOfClass:[NSString class]] ? json[@"reason"] : nil;
-        NSString *description = reason.length ? [NSString stringWithFormat:@"%@ %@", message ?: @"Image request failed", reason]
-                                               : (message.length ? message : @"Image request failed");
+        NSString *description = reason.length ? [NSString stringWithFormat:@"%@ %@", message ?: NSLocalizedString(@".ImageRequestFailed", nil), reason]
+                                               : (message.length ? message : NSLocalizedString(@".ImageRequestFailed", nil));
         if (self.httpStatus == 401) {
             [self finishWithResult:nil error:[NSError errorWithDomain:@"EZImageStreamHTTP" code:401
                 userInfo:@{NSLocalizedDescriptionKey: description, @"HTTPStatus": @(self.httpStatus)}]];
@@ -1240,7 +1240,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     [primary addTarget:self action:@selector(primaryTapped) forControlEvents:UIControlEventTouchUpInside];
 
     UIButton *secondary = [UIButton buttonWithType:UIButtonTypeSystem];
-    [secondary setTitle:@"Not Now" forState:UIControlStateNormal];
+    [secondary setTitle:NSLocalizedString(@".NotNow", nil) forState:UIControlStateNormal];
     [secondary setTitleColor:[EZTheme secondaryTextColor] forState:UIControlStateNormal];
     secondary.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
     [secondary addTarget:self action:@selector(dismissCard) forControlEvents:UIControlEventTouchUpInside];
@@ -1726,7 +1726,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     [self.pendingFiles removeAllObjects];
     [self.pendingImagePaths removeAllObjects];
 
-    [self.modelButton setTitle:([[NSUserDefaults standardUserDefaults] boolForKey:@"EZAutoModelEnabled"] ? @"Model: Auto" : [NSString stringWithFormat:@"Model: %@", self.selectedModel])
+    [self.modelButton setTitle:([[NSUserDefaults standardUserDefaults] boolForKey:@"EZAutoModelEnabled"] ? NSLocalizedString(@".ModelAuto", nil) : [NSString stringWithFormat:NSLocalizedString(@".Model", nil), self.selectedModel])
                       forState:UIControlStateNormal];
 
     // Rebuild display messages from saved context
@@ -1772,7 +1772,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                     @"imagePaths": [validPaths copy],
                     @"prompt": msg[@"prompt"] ?: @"",
                     @"isError": @(isError),
-                    @"timestamp": msg[@"timestamp"] ?: @"time unavailable",
+                    @"timestamp": msg[@"timestamp"] ?: NSLocalizedString(@".TimeUnavailable", nil),
                 } mutableCopy];
                 if (msg[@"errorText"]) entry[@"errorText"] = msg[@"errorText"];
                 [self.displayMessages addObject:[entry copy]];
@@ -1998,7 +1998,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         EZLogf(EZLogLevelWarning, @"THREAD", @"EZThreadLoad returned nil for: %@", threadID);
         dispatch_async(dispatch_get_main_queue(), ^{
             UIAlertController *a = [UIAlertController
-                alertControllerWithTitle:@"Thread Not Found"
+                alertControllerWithTitle:NSLocalizedString(@".ThreadNotFound", nil)
                                  message:[NSString stringWithFormat:
                                     @"Could not load thread %@ \n\nThe file may have been deleted.", threadID]
                           preferredStyle:UIAlertControllerStyleAlert];
@@ -2029,10 +2029,10 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         [self presentViewController:nav animated:YES completion:nil];
         /*
         NSString *stats = EZHelperStats();
-        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"EZHelper Stats"
+        UIAlertController *a = [UIAlertController alertControllerWithTitle:NSLocalizedString(@".EzhelperStats", nil)
                                                                    message:stats
                                                             preferredStyle:UIAlertControllerStyleAlert];
-        [a addAction:[UIAlertAction actionWithTitle:@"Copy" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        [a addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".Copy", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
             [UIPasteboard generalPasteboard].string = stats;
         }]];
         [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
@@ -2161,7 +2161,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     // One compact entry point for app navigation and recent chats.
     self.historyButton   = [self _iconButton:@"line.3.horizontal" tint:nil
                                       action:@selector(openHistory)];
-    self.historyButton.accessibilityLabel = @"Navigation and recent chats";
+    self.historyButton.accessibilityLabel = NSLocalizedString(@".NavigationAndRecentChats", nil);
     // Bigger, ringed tap target: the button sits on the screen's leading
     // edge, where a worn digitizer under-registers touches, so it gets a
     // full 44pt circular target instead of the bare glyph's ~22pt.
@@ -2220,7 +2220,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     self.coinBalanceLabel.adjustsFontSizeToFitWidth = YES;
     self.coinBalanceLabel.minimumScaleFactor = 0.5;
     self.coinBalanceLabel.userInteractionEnabled = YES;
-    self.coinBalanceLabel.accessibilityLabel = @"Coin balance";
+    self.coinBalanceLabel.accessibilityLabel = NSLocalizedString(@".CoinBalance", nil);
     self.coinBalanceLabel.translatesAutoresizingMaskIntoConstraints = NO;
     UITapGestureRecognizer *balanceTap = [[UITapGestureRecognizer alloc]
         initWithTarget:self action:@selector(coinBalanceTapped)];
@@ -2327,7 +2327,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         self.dictateButton = [UIButton buttonWithType:UIButtonTypeSystem];
         [self.dictateButton setImage:[UIImage systemImageNamed:@"mic.fill"] forState:UIControlStateNormal];
         [self.dictateButton setTintColor:[UIColor systemBlueColor]];
-        self.dictateButton.accessibilityLabel = @"Dictate message";
+        self.dictateButton.accessibilityLabel = NSLocalizedString(@".DictateMessage", nil);
         [self.dictateButton addTarget:self action:@selector(toggleDictation)
                      forControlEvents:UIControlEventTouchUpInside];
         self.dictateButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -2335,7 +2335,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 
     // Model picker button
     self.modelButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.modelButton setTitle:([[NSUserDefaults standardUserDefaults] boolForKey:@"EZAutoModelEnabled"] ? @"Model: Auto" : [NSString stringWithFormat:@"Model: %@", self.selectedModel])
+    [self.modelButton setTitle:([[NSUserDefaults standardUserDefaults] boolForKey:@"EZAutoModelEnabled"] ? NSLocalizedString(@".ModelAuto", nil) : [NSString stringWithFormat:NSLocalizedString(@".Model", nil), self.selectedModel])
                       forState:UIControlStateNormal];
     [self.modelButton addTarget:self action:@selector(showModelPicker)
                 forControlEvents:UIControlEventTouchUpInside];
@@ -2350,7 +2350,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     self.attachButton.tintColor = [EZTheme userBubbleTextColor];
     self.attachButton.layer.cornerRadius = 24.0;
     self.attachButton.clipsToBounds = YES;
-    self.attachButton.accessibilityLabel = @"Attach file or image";
+    self.attachButton.accessibilityLabel = NSLocalizedString(@".AttachFileOrImage", nil);
     [self.attachButton addTarget:self action:@selector(showAttachMenu)
                 forControlEvents:UIControlEventTouchUpInside];
     self.attachButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -2385,7 +2385,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 
     // Placeholder label — UITextView has no built-in placeholder
     UILabel *placeholder = [[UILabel alloc] init];
-    placeholder.text      = @"Type a message...";
+    placeholder.text      = NSLocalizedString(@".TypeAMessage", nil);
     placeholder.font      = [UIFont systemFontOfSize:16];
     placeholder.textColor = [UIColor placeholderTextColor];
     placeholder.tag       = 9001;   // retrieved to show/hide as user types
@@ -2413,7 +2413,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 
     // Send button
     self.sendButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.sendButton setTitle:@"Send" forState:UIControlStateNormal];
+    [self.sendButton setTitle:NSLocalizedString(@".Send", nil) forState:UIControlStateNormal];
     [self.sendButton addTarget:self action:@selector(handleSend)
               forControlEvents:UIControlEventTouchUpInside];
     self.sendButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -2654,7 +2654,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     if (answer.length == 0) return;
     if (threadID.length > 0 && ![self.activeThread.threadID isEqualToString:threadID]) {
         self.sendButton.enabled = YES;
-        EZLog(EZLogLevelInfo, @"TRIAGE", @"Discarded helper direct answer after conversation changed");
+        EZLog(EZLogLevelInfo, NSLocalizedString(@".Triage", nil), NSLocalizedString(@".DiscardedHelperDirectAnswerAfterConversation", nil));
         return;
     }
 
@@ -2670,11 +2670,11 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     [self checkReplyForLocalFilePaths:answer];
     [self updateCoinBalanceDisplay];
 
-    EZLogf(EZLogLevelInfo, @"TRIAGE", @"Displayed helper direct answer (%lu chars)",
+    EZLogf(EZLogLevelInfo, NSLocalizedString(@".Triage", nil), @"Displayed helper direct answer (%lu chars)",
            (unsigned long)answer.length);
     createMemoryFromCompletion(prompt ?: @"", answer, token, threadID, @[],
     ^(NSString *entry) {
-        if (entry) EZLogf(EZLogLevelInfo, @"MEMORY", @"Saved helper answer memory (%lu chars)",
+        if (entry) EZLogf(EZLogLevelInfo, NSLocalizedString(@".Memory", nil), @"Saved helper answer memory (%lu chars)",
                           (unsigned long)entry.length);
     });
 }
@@ -2782,12 +2782,12 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)renameThread {
     NSString *current = self.activeThread.title.length > 0
         ? self.activeThread.title : @"";
-    UIView *card = [self presentThreadActionCardWithTitle:@"Rename thread"
+    UIView *card = [self presentThreadActionCardWithTitle:NSLocalizedString(@".RenameThread", nil)
                                                    detail:@"Give this conversation a name you will recognize later."];
     UITextField *field = [UITextField new];
     field.translatesAutoresizingMaskIntoConstraints = NO;
     field.text = current;
-    field.placeholder = @"Thread name";
+    field.placeholder = NSLocalizedString(@".ThreadName", nil);
     field.textColor = UIColor.whiteColor;
     field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:field.placeholder
         attributes:@{ NSForegroundColorAttributeName: [UIColor colorWithWhite:0.48 alpha:1] }];
@@ -2799,9 +2799,9 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     field.returnKeyType = UIReturnKeyDone;
     field.autocapitalizationType = UITextAutocapitalizationTypeSentences;
     [card addSubview:field];
-    UIButton *cancel = [self threadActionButtonWithTitle:@"Cancel" symbol:@"xmark"
+    UIButton *cancel = [self threadActionButtonWithTitle:NSLocalizedString(@".Cancel", nil) symbol:@"xmark"
                                                     color:[UIColor colorWithWhite:0.78 alpha:1]];
-    UIButton *save = [self threadActionButtonWithTitle:@"Save name" symbol:@"checkmark"
+    UIButton *save = [self threadActionButtonWithTitle:NSLocalizedString(@".SaveName", nil) symbol:@"checkmark"
                                                   color:[UIColor colorWithRed:0.12 green:0.82 blue:1.0 alpha:1]];
     [card addSubview:cancel]; [card addSubview:save];
     __weak typeof(self) ws = self;
@@ -3031,7 +3031,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     NSUInteger remaining = currentCount >= kEZMaximumImagesPerChatTurn
         ? 0 : kEZMaximumImagesPerChatTurn - currentCount;
     if (remaining == 0) {
-        [self appendToChat:@"[System: This message already has the maximum of 15 attached images.]" ];
+        [self appendToChat:NSLocalizedString(@".SystemThisMessageAlreadyHasThe", nil) ];
         return;
     }
 
@@ -3164,11 +3164,11 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 }
 - (void)offerSaveToPhotos:(NSString *)path {
     if (!path.length) return;
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Save to Photos?"
-        message:@"Save this image to your Photo Library." preferredStyle:UIAlertControllerStyleAlert];
-    [a addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:NSLocalizedString(@".SaveToPhotos", nil)
+        message:NSLocalizedString(@".SaveThisImageToYourPhoto", nil) preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".Save", nil) style:UIAlertActionStyleDefault
         handler:^(UIAlertAction *_) { [self saveImageToPhotos:path]; }]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Not Now" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".NotNow", nil) style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:a animated:YES completion:nil];
 }
 - (void)saveImageToPhotos:(NSString *)localPath {
@@ -3214,7 +3214,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 
 - (void)attachImage:(NSURL *)fileURL {
     if (self.pendingImagePaths.count >= kEZMaximumImagesPerChatTurn) {
-        [self appendToChat:@"[System: A chat message can include up to 15 images. Send these before attaching more.]"];
+        [self appendToChat:NSLocalizedString(@".SystemAChatMessageCanInclude", nil)];
         return;
     }
     NSData *rawData = [NSData dataWithContentsOfURL:fileURL];
@@ -3300,7 +3300,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         ) {
         NSString *prev     = self.selectedModel;
         self.selectedModel = @"gpt-6-luna";
-        [self.modelButton setTitle:@"Model: gpt-6-luna" forState:UIControlStateNormal];
+        [self.modelButton setTitle:NSLocalizedString(@".ModelGpt6Luna", nil) forState:UIControlStateNormal];
         [self appendToChat:[NSString stringWithFormat:
             @"[System: Image attached — %@ doesn't support vision. "
             @"Switched to gpt-6-luna. Ask a question or describe an edit.]", prev]];
@@ -3325,7 +3325,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     }
     [blocks addObject:@{@"type": @"text", @"text": @"[image attached — await user question]"}];
     NSDictionary *lastMsg = self.chatContext.lastObject;
-    if ([lastMsg[@"_isVisionAttachment"] boolValue]) {
+    if ([lastMsg[NSLocalizedString(@".Isvisionattachment", nil)] boolValue]) {
         NSMutableDictionary *mergedMsg = [lastMsg mutableCopy];
         mergedMsg[@"content"] = [blocks copy];
         [self.chatContext removeLastObject];
@@ -3334,7 +3334,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         NSDictionary *visionMsg = @{
             @"role":     @"user",
             @"content":  [blocks copy],
-            @"_isVisionAttachment": @YES
+            NSLocalizedString(@".Isvisionattachment", nil): @YES
         };
         [self.chatContext addObject:visionMsg];
     }
@@ -3954,15 +3954,15 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     @"Use Apple TTS for free, or top up your coins.",
                     (long)costNeeded, (long)currentCoins];
                 UIAlertController *coinAlert = [UIAlertController
-                    alertControllerWithTitle:@"Not Enough Coins"
+                    alertControllerWithTitle:NSLocalizedString(@".NotEnoughCoins", nil)
                                      message:coinMessage
                               preferredStyle:UIAlertControllerStyleAlert];
                 [coinAlert addAction:[UIAlertAction
-                    actionWithTitle:@"Use Apple TTS (free)"
+                    actionWithTitle:NSLocalizedString(@".UseAppleTtsFree", nil)
                               style:UIAlertActionStyleDefault
                             handler:^(UIAlertAction *a) { [self speakWithApple:text]; }]];
                 [coinAlert addAction:[UIAlertAction
-                    actionWithTitle:@"Get Coins"
+                    actionWithTitle:NSLocalizedString(@".GetCoins", nil)
                               style:UIAlertActionStyleDefault
                             handler:^(UIAlertAction *a) {
                     [self presentCoinStoreForFeature:nil];
@@ -3970,7 +3970,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 NSString *webStoreURL = [json[@"web_store_url"] isKindOfClass:NSString.class] ? json[@"web_store_url"] : nil;
                 if (webStoreURL.length) {
                     [coinAlert addAction:[UIAlertAction
-                        actionWithTitle:@"Buy coins on our website"
+                        actionWithTitle:NSLocalizedString(@".BuyCoinsOnOurWebsite", nil)
                                   style:UIAlertActionStyleDefault
                                 handler:^(UIAlertAction *a) {
                         NSURL *url = [NSURL URLWithString:webStoreURL];
@@ -3978,7 +3978,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     }]];
                 }
                 [coinAlert addAction:[UIAlertAction
-                    actionWithTitle:@"Cancel"
+                    actionWithTitle:NSLocalizedString(@".Cancel", nil)
                               style:UIAlertActionStyleCancel handler:nil]];
                 [self presentViewController:coinAlert animated:YES completion:nil];
             });
@@ -3987,7 +3987,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
         // ── Any other non-200 ─────────────────────────────────────────────────
         if (http.statusCode != 200) {
-            NSString *errorDetail = json[@"error"] ?: @"Unknown error";
+            NSString *errorDetail = json[@"error"] ?: NSLocalizedString(@".UnknownError", nil);
             // ez-elevenlabs sends a human-readable "reason" alongside the
             // error code for the cases users are most likely to hit
             // (text_too_long, tts_timeout, tts_fetch_failed) — show it when
@@ -4326,7 +4326,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             [filesBlock appendFormat:@"[Attached file: %@]\n\n%@\n\n",
                 file[@"name"], file[@"content"]];
         }
-        fullPrompt = [NSString stringWithFormat:@"%@[User question]: %@", filesBlock, text];
+        fullPrompt = [NSString stringWithFormat:NSLocalizedString(@".UserQuestion", nil), filesBlock, text];
         [self.pendingFiles removeAllObjects];
         [self appendToChat:@"[System: File context injected ✓]"];
     }
@@ -4336,7 +4336,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // ── Guard: Whisper is transcription-only, not a chat model ───────────────
     if ([self.selectedModel isEqualToString:@"whisper-1"]) {
         self.selectedModel = @"gpt-6-luna";
-        [self.modelButton setTitle:@"Model: gpt-6-luna" forState:UIControlStateNormal];
+        [self.modelButton setTitle:NSLocalizedString(@".ModelGpt6Luna", nil) forState:UIControlStateNormal];
         [self appendToChat:@"[System: Whisper is for audio transcription only — switched to gpt-6-luna for chat]"];
     }
 
@@ -4399,12 +4399,12 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             self.sendButton.enabled = YES;
             if ([intent isEqualToString:@"reopen"] && hasLocal) {
                 [self exitImageEditModeIfNeeded];
-                EZLogf(EZLogLevelInfo, @"IMAGE", @"Intent=reopen → %@",
+                EZLogf(EZLogLevelInfo, NSLocalizedString(@".Image", nil), @"Intent=reopen → %@",
                        self.lastImageLocalPath.lastPathComponent);
                 [self appendToChat:@"[System: Reopening last image ✓]"];
                 [self offerToOpenLocalFile:self.lastImageLocalPath];
             } else if ([intent isEqualToString:@"edit"] && hasLocal) {
-                EZLogf(EZLogLevelInfo, @"IMAGE", @"Intent=edit → switching to edit mode");
+                EZLogf(EZLogLevelInfo, NSLocalizedString(@".Image", nil), @"Intent=edit → switching to edit mode");
                 [self enterImageEditModeFromCurrentSelection];
                 NSString *editPath = self.pendingImagePaths.lastObject ?: self.lastImageLocalPath;
                 [self.pendingImagePaths removeAllObjects];
@@ -4412,16 +4412,16 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             } else if ([intent isEqualToString:@"chat"]) {
                 if (isImageModel || ![self modelSupportsVision:self.selectedModel]) {
                     self.selectedModel = @"gpt-6-luna";
-                    [self.modelButton setTitle:@"Model: gpt-6-luna" forState:UIControlStateNormal];
+                    [self.modelButton setTitle:NSLocalizedString(@".ModelGpt6Luna", nil) forState:UIControlStateNormal];
                     [self appendToChat:@"[System: Switched to gpt-6-luna to discuss the attached image]"];
                 }
                 [self callChatCompletions];
             } else {
-                EZLogf(EZLogLevelInfo, @"IMAGE", @"Intent=generate");
+                EZLogf(EZLogLevelInfo, NSLocalizedString(@".Image", nil), @"Intent=generate");
                 [self exitImageEditModeIfNeeded];
                 if (![self isGptImage1Family:self.selectedModel]) {
                     self.selectedModel = @"gpt-image-2.5-flare";
-                    [self.modelButton setTitle:@"Model: gpt-image-2.5-flare" forState:UIControlStateNormal];
+                    [self.modelButton setTitle:NSLocalizedString(@".ModelGptImage25Flare", nil) forState:UIControlStateNormal];
                 }
                 // Both branches used to diverge here: gpt-image-family
                 // models went straight to callGptImage1 with no memory
@@ -4441,7 +4441,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                             NSString *finalPrompt = text;
                             if (result.tier >= EZRoutingTierMemory) {
                                 finalPrompt = [NSString stringWithFormat:
-                                    @"Previous image prompt was: \"%@\". Now create: %@",
+                                    NSLocalizedString(@".PreviousImagePromptWasNowCreate", nil),
                                     self.lastImagePrompt, text];
                                 [self appendToChat:@"[System: Previous image context included ✓]"];
                             }
@@ -4513,7 +4513,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 // that will perform the live lookup. Previously it was simply
                 // discarded, which caused the model to claim it had no memory.
                 promptForMainModel = [NSString stringWithFormat:
-                    @"[Validated helper answer — verify or update with web search:]\n%@\n\n[User message]\n%@",
+                    NSLocalizedString(@".ValidatedHelperAnswerVerifyOrUpdate", nil),
                     result.shortCircuitAnswer, fullPrompt];
                 // The analyze wrapper prepended the always-in-context
                 // important-memories block to result.finalPrompt, but this
@@ -4533,7 +4533,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 return;
             }
             if (hasAttachedFileContext && result.tier >= EZRoutingTierMemory &&
-                [result.finalPrompt rangeOfString:@"[Attached file:"].location == NSNotFound) {
+                [result.finalPrompt rangeOfString:NSLocalizedString(@".AttachedFile", nil)].location == NSNotFound) {
                 NSRange typedQuestionRange = [promptForMainModel rangeOfString:text
                                                                        options:NSBackwardsSearch];
                 if (typedQuestionRange.location != NSNotFound &&
@@ -4547,7 +4547,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     // preserve the file context even if its user-message
                     // marker changes, rather than ever dropping it.
                     promptForMainModel = [NSString stringWithFormat:
-                        @"%@\n\n[Attached file context]\n%@", promptForMainModel, fullPrompt];
+                        NSLocalizedString(@".NNAttachedFileContextN", nil), promptForMainModel, fullPrompt];
                 }
             }
 
@@ -4745,15 +4745,15 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         }
 
         if (entryCount >= 5) {
-            EZLogf(EZLogLevelInfo, @"MEMORY", @"Semantic search over %ld entries for: %@",
+            EZLogf(EZLogLevelInfo, NSLocalizedString(@".Memory", nil), @"Semantic search over %ld entries for: %@",
                    (long)entryCount, prompt);
             NSString *searched = EZThreadSearchMemory(prompt, jwtToken);
             memories = searched.length > 0 ? searched : loadMemoryContext(15);
-            EZLogf(EZLogLevelInfo, @"MEMORY", @"Search returned %lu chars",
+            EZLogf(EZLogLevelInfo, NSLocalizedString(@".Memory", nil), @"Search returned %lu chars",
                    (unsigned long)memories.length);
         } else if (entryCount > 0) {
             memories = loadMemoryContext(15);
-            EZLogf(EZLogLevelInfo, @"MEMORY", @"Using recency (%ld entries)", (long)entryCount);
+            EZLogf(EZLogLevelInfo, NSLocalizedString(@".Memory", nil), @"Using recency (%ld entries)", (long)entryCount);
         }
 
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -4782,7 +4782,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // every downstream decision uses the actual model being sent.
     if (self.webSearchEnabled && [self.selectedModel isEqualToString:@"gpt-4-turbo"]) {
         self.selectedModel = @"gpt-6-luna";
-        [self.modelButton setTitle:@"Model: gpt-6-luna" forState:UIControlStateNormal];
+        [self.modelButton setTitle:NSLocalizedString(@".ModelGpt6Luna", nil) forState:UIControlStateNormal];
         [defaults setObject:self.selectedModel forKey:@"selectedModel"];
         [self appendToChat:@"[System: GPT-4 Turbo does not support web search — switched to gpt-6-luna for this request.]"];
         EZLog(EZLogLevelInfo, @"WEBSEARCH", @"GPT-4 Turbo → gpt-6-luna for web search");
@@ -4977,7 +4977,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 NSArray *paths = [message[@"imagePaths"] isKindOfClass:[NSArray class]] ? message[@"imagePaths"] : nil;
                 if (paths.firstObject) [candidates addObject:paths.firstObject];
             }
-            if ([message[@"_isVisionAttachment"] boolValue] && [message[@"content"] isKindOfClass:[NSArray class]]) {
+            if ([message[NSLocalizedString(@".Isvisionattachment", nil)] boolValue] && [message[@"content"] isKindOfClass:[NSArray class]]) {
                 NSString *recovered = [self ez_recoverImagePathsFromVisionContent:message[@"content"]].lastObject;
                 if (recovered.length) [candidates addObject:recovered];
             }
@@ -5268,7 +5268,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     ![fallbackModel isEqualToString:cappedModel]) {
                     dispatch_async(dispatch_get_main_queue(), ^{
                         self.selectedModel = fallbackModel;
-                        [self.modelButton setTitle:[NSString stringWithFormat:@"Model: %@", fallbackModel]
+                        [self.modelButton setTitle:[NSString stringWithFormat:NSLocalizedString(@".Model", nil), fallbackModel]
                                           forState:UIControlStateNormal];
                         [[NSUserDefaults standardUserDefaults] setObject:fallbackModel
                                                                   forKey:@"selectedModel"];
@@ -5548,7 +5548,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             // short local confirmation instead of an empty bubble.
             reply = ([memoryRequest[@"action"] isKindOfClass:[NSString class]] &&
                      [memoryRequest[@"action"] isEqualToString:@"forget"])
-                ? (forgetPromptQueued ? @"Okay — confirm the prompt to forget that."
+                ? (forgetPromptQueued ? NSLocalizedString(@".OkayConfirmThePromptToForget", nil)
                                       : @"Done — I've forgotten that.")
                 : @"Got it — I'll remember that.";
         }
@@ -5653,7 +5653,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         createMemoryFromCompletion(capturedPrompt ?: @"", reply, token, capturedThreadID,
                                    capturedAttachments,
         ^(NSString *entry) {
-            if (entry) EZLogf(EZLogLevelInfo, @"MEMORY", @"Saved %lu chars",
+            if (entry) EZLogf(EZLogLevelInfo, NSLocalizedString(@".Memory", nil), @"Saved %lu chars",
                               (unsigned long)entry.length);
         });
     }] resume];
@@ -5887,11 +5887,11 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     // entries (this and the edit-mode one below) were only ever
                     // wired to DALL-E-3's now-removed download path.
                     NSString *answer = [NSString stringWithFormat:
-                        @"Generated %lu image(s) for: %@", (unsigned long)savedPaths.count, savedPrompt];
+                        NSLocalizedString(@".GeneratedLuImageSFor", nil), (unsigned long)savedPaths.count, savedPrompt];
                     createMemoryFromCompletion(savedPrompt ?: @"", answer, token,
                                                self.activeThread.threadID, [savedPaths copy],
                     ^(NSString *entry) {
-                        if (entry) EZLogf(EZLogLevelInfo, @"MEMORY", @"Saved (image gen): %lu chars",
+                        if (entry) EZLogf(EZLogLevelInfo, NSLocalizedString(@".Memory", nil), @"Saved (image gen): %lu chars",
                                           (unsigned long)entry.length);
                     });
                 }
@@ -5949,9 +5949,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         [self appendToChat:@"[Error: Could not read image for editing]"]; return;
     }
     UIImage *img = [UIImage imageWithData:imageData];
-    if (!img) { self.sendButton.enabled = YES; [self appendToChat:@"[Error: Could not decode image for editing]"]; return; }
+    if (!img) { self.sendButton.enabled = YES; [self appendToChat:NSLocalizedString(@".ErrorCouldNotDecodeImageFor", nil)]; return; }
     NSData *pngData = UIImagePNGRepresentation(img);
-    if (!pngData) { self.sendButton.enabled = YES; [self appendToChat:@"[Error: Could not convert image to PNG]"]; return; }
+    if (!pngData) { self.sendButton.enabled = YES; [self appendToChat:NSLocalizedString(@".ErrorCouldNotConvertImageTo", nil)]; return; }
 
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     NSString *editSize = [d stringForKey:@"imgSize"]        ?: @"1024x1024";
@@ -6072,9 +6072,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 self.lastImagePrompt = prompt;
                 if (!preserveChatModel) {
                     self.selectedModel = @"gpt-image-1-edit";
-                    [self.modelButton setTitle:[NSString stringWithFormat:@"Model: %@ (edit mode)", imageModel]
+                    [self.modelButton setTitle:[NSString stringWithFormat:NSLocalizedString(@".ModelEditMode", nil), imageModel]
                                       forState:UIControlStateNormal];
-                    [self appendToChat:@"[System: Edit complete — still in edit mode. Attach a new image or type another edit prompt.]"];
+                    [self appendToChat:NSLocalizedString(@".SystemEditCompleteStillInEdit", nil)];
                 }
                 if (firstPath) {
                     self.lastImageLocalPath = firstPath;
@@ -6093,11 +6093,11 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     // see the comment above the other createMemoryFromCompletion
                     // call site in this file.
                     NSString *answer = [NSString stringWithFormat:
-                        @"Edited the attached image per: %@", prompt];
+                        NSLocalizedString(@".EditedTheAttachedImagePer", nil), prompt];
                     createMemoryFromCompletion(prompt ?: @"", answer, token,
                                                self.activeThread.threadID, [savedPaths copy],
                     ^(NSString *entry) {
-                        if (entry) EZLogf(EZLogLevelInfo, @"MEMORY", @"Saved (image edit): %lu chars",
+                        if (entry) EZLogf(EZLogLevelInfo, NSLocalizedString(@".Memory", nil), @"Saved (image edit): %lu chars",
                                           (unsigned long)entry.length);
                     });
                 }
@@ -6520,7 +6520,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         self.preEditModeModel = @"gpt-image-2.5-sunburst"; // recommended default for image editing
     }
     self.selectedModel = @"gpt-image-1-edit";
-    [self.modelButton setTitle:[NSString stringWithFormat:@"Model: %@ (edit mode)", self.preEditModeModel]
+    [self.modelButton setTitle:[NSString stringWithFormat:NSLocalizedString(@".ModelEditMode", nil), self.preEditModeModel]
                       forState:UIControlStateNormal];
 }
 
@@ -6532,7 +6532,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
     NSString *model = self.preEditModeModel.length ? self.preEditModeModel : @"gpt-image-2.5-sunburst";
     self.selectedModel = model;
-    [self.modelButton setTitle:[NSString stringWithFormat:@"Model: %@", model]
+    [self.modelButton setTitle:[NSString stringWithFormat:NSLocalizedString(@".Model", nil), model]
                       forState:UIControlStateNormal];
 }
 
@@ -6617,7 +6617,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     for (NSInteger i = (NSInteger)context.count - 1; i >= 0; i--) {
         NSDictionary *msg = context[(NSUInteger)i];
 
-        if ([msg[@"_isVisionAttachment"] boolValue]) {
+        if ([msg[NSLocalizedString(@".Isvisionattachment", nil)] boolValue]) {
             lastVisionIdx = i;
             break;
         }
@@ -6653,7 +6653,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 BOOL failed = [msg[@"isError"] boolValue];
                 NSString *summary = [NSString stringWithFormat:@"Image rendering %@. Request: %@%@",
                     failed ? @"failed" : @"completed; the image is displayed in chat and saved in the gallery",
-                    msg[@"prompt"] ?: @"", failed ? [NSString stringWithFormat:@". Error: %@", msg[@"errorText"] ?: @"Unknown error"] : @""];
+                    msg[@"prompt"] ?: @"", failed ? [NSString stringWithFormat:NSLocalizedString(@".Error", nil), msg[@"errorText"] ?: NSLocalizedString(@".UnknownError", nil)] : @""];
                 [result addObject:@{@"role": @"assistant", @"content": summary}];
             } else if ([msg[@"role"] isEqualToString:@"_ui_music"]) {
                 [result addObject:@{@"role": @"assistant",
@@ -7014,10 +7014,10 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 - (void)deleteCurrentChat {
     if (self.chatContext.count == 0) return;
     UIAlertController *confirm = [UIAlertController
-        alertControllerWithTitle:@"Delete This Chat?"
-                         message:@"This conversation will be permanently deleted."
+        alertControllerWithTitle:NSLocalizedString(@".DeleteThisChat", nil)
+                         message:NSLocalizedString(@".ThisConversationWillBePermanentlyDeleted", nil)
                   preferredStyle:UIAlertControllerStyleAlert];
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Delete"
+    [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".Delete", nil)
                                                style:UIAlertActionStyleDestructive
                                              handler:^(UIAlertAction *a) {
         if (self.activeThread.threadID.length > 0) {
@@ -7027,7 +7027,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         [self appendToChat:@"[System: Chat deleted]"];
         EZLog(EZLogLevelInfo, @"APP", @"Chat deleted by user");
     }]];
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel"
+    [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".Cancel", nil)
                                                style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:confirm animated:YES completion:nil];
 }
@@ -7061,14 +7061,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     picker.autoEnabled = [[NSUserDefaults standardUserDefaults] boolForKey:@"EZAutoModelEnabled"];
     picker.onAutoToggled = ^(BOOL enabled) {
         [[NSUserDefaults standardUserDefaults] setBool:enabled forKey:@"EZAutoModelEnabled"];
-        [ws.modelButton setTitle:enabled ? @"Model: Auto"
-                                         : [NSString stringWithFormat:@"Model: %@", ws.selectedModel]
+        [ws.modelButton setTitle:enabled ? NSLocalizedString(@".ModelAuto", nil)
+                                         : [NSString stringWithFormat:NSLocalizedString(@".Model", nil), ws.selectedModel]
                         forState:UIControlStateNormal];
         EZLogf(EZLogLevelInfo, @"APP", @"Auto model → %@", enabled ? @"on" : @"off");
     };
     picker.onModelSelected = ^(NSString *model) {
         ws.selectedModel = model;
-        [ws.modelButton setTitle:[NSString stringWithFormat:@"Model: %@", model]
+        [ws.modelButton setTitle:[NSString stringWithFormat:NSLocalizedString(@".Model", nil), model]
                         forState:UIControlStateNormal];
         [[NSUserDefaults standardUserDefaults] setObject:model forKey:@"selectedModel"];
         ws.imageSettingsButton.hidden = ![ws isGptImage1Family:model];
@@ -7094,7 +7094,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     promptMap[path] = prompt ?: @"";
     [d setObject:promptMap forKey:@"EZGalleryImagePrompts"];
     [d synchronize];
-    EZLogf(EZLogLevelInfo, @"IMAGE", @"Persisted path: %@", path.lastPathComponent);
+    EZLogf(EZLogLevelInfo, NSLocalizedString(@".Image", nil), @"Persisted path: %@", path.lastPathComponent);
 }
 
 - (void)classifyImageIntent:(NSString *)prompt
@@ -7133,22 +7133,22 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     for (NSString *s in editSignals)     if ([lower containsString:s]) editScore++;
     for (NSString *s in textSignals)     if ([lower containsString:s]) textScore++;
 
-    EZLogf(EZLogLevelDebug, @"IMAGE",
+    EZLogf(EZLogLevelDebug, NSLocalizedString(@".Image", nil),
            @"Intent scores — reopen:%ld generate:%ld edit:%ld hasLocal:%d",
            (long)reopenScore, (long)generateScore, (long)editScore, hasLocalImage);
 
     if (reopenScore >= 2 && reopenScore > generateScore && hasLocalImage) {
-        EZLogf(EZLogLevelInfo, @"IMAGE", @"Tier 1: reopen (score %ld)", (long)reopenScore);
+        EZLogf(EZLogLevelInfo, NSLocalizedString(@".Image", nil), @"Tier 1: reopen (score %ld)", (long)reopenScore);
         dispatch_async(dispatch_get_main_queue(), ^{ completion(@"reopen"); });
         return;
     }
     if (generateScore >= 2 && generateScore > reopenScore) {
-        EZLogf(EZLogLevelInfo, @"IMAGE", @"Tier 1: generate (score %ld)", (long)generateScore);
+        EZLogf(EZLogLevelInfo, NSLocalizedString(@".Image", nil), @"Tier 1: generate (score %ld)", (long)generateScore);
         dispatch_async(dispatch_get_main_queue(), ^{ completion(@"generate"); });
         return;
     }
     if (editScore >= 2 && editScore > reopenScore && hasLocalImage) {
-        EZLogf(EZLogLevelInfo, @"IMAGE", @"Tier 1: edit (score %ld)", (long)editScore);
+        EZLogf(EZLogLevelInfo, NSLocalizedString(@".Image", nil), @"Tier 1: edit (score %ld)", (long)editScore);
         dispatch_async(dispatch_get_main_queue(), ^{ completion(@"edit"); });
         return;
     }
@@ -7156,7 +7156,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // A question about an attached image is a first-class intent. Do not send
     // it to an image generator merely because a local source exists.
     if (hasLocalImage && textScore > 0 && textScore >= generateScore && textScore >= editScore) {
-        EZLogf(EZLogLevelInfo, @"IMAGE", @"Tier 1: chat (score %ld)", (long)textScore);
+        EZLogf(EZLogLevelInfo, NSLocalizedString(@".Image", nil), @"Tier 1: chat (score %ld)", (long)textScore);
         dispatch_async(dispatch_get_main_queue(), ^{ completion(@"chat"); });
         return;
     }
@@ -7183,7 +7183,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
          "  CHAT — answer a question about the attached image\n\n"
          "Reply with exactly one word: REOPEN, GENERATE, EDIT, or CHAT. Nothing else.";
     NSString *msg = [NSString stringWithFormat:
-        @"User prompt: \"%@\"\nContext: User has a previously generated image available.",
+        NSLocalizedString(@".UserPromptNcontextUserHasA", nil),
         prompt];
 
     NSDictionary *body = @{ @"system": sys, @"message": msg, @"max_tokens": @10 };
@@ -7192,7 +7192,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         NSString *raw    = json[@"result"] ?: @"";
         NSString *result = [[raw uppercaseString]
                             stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        EZLogf(EZLogLevelInfo, @"IMAGE", @"Tier 2 classifier: %@ → %@", prompt, result);
+        EZLogf(EZLogLevelInfo, NSLocalizedString(@".Image", nil), NSLocalizedString(@".Tier2Classifier", nil), prompt, result);
 
         NSString *intent = @"generate";
         if ([result isEqualToString:@"REOPEN"]) intent = @"reopen";
@@ -7570,7 +7570,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             NSString *cellLabel = nil;
             if ([langUpper isEqualToString:@"EZPDF"]) {
                 fileData = [self ez_pdfDataFromSimpleMarkdown:code];
-                realExt = @"pdf"; cellLabel = @"PDF";
+                realExt = @"pdf"; cellLabel = NSLocalizedString(@".Pdf", nil);
             } else if ([langUpper isEqualToString:@"EZDOCX"]) {
                 fileData = [self ez_rtfDataFromSimpleMarkdown:code];
                 realExt = @"rtf"; cellLabel = @"RTF";
@@ -7727,7 +7727,7 @@ static NSString *EZThreadExportTimestampNow(void) {
     [bar addSubview:count];
     self.threadSelectionCountLabel = count;
 
-    NSArray<NSString *> *titles = @[ @"All", @"Delete", @"Translate", @"Export", @"Done" ];
+    NSArray<NSString *> *titles = @[ @"All", NSLocalizedString(@".Delete", nil), NSLocalizedString(@".Translate", nil), @"Export", @"Done" ];
     NSArray<NSString *> *symbols = @[ @"checkmark.circle", @"trash", @"character.bubble", @"doc.badge.arrow.up", @"xmark.circle" ];
     NSArray<UIColor *> *colors = @[ UIColor.systemTealColor, UIColor.systemRedColor,
                                     UIColor.systemPurpleColor, UIColor.systemOrangeColor,
@@ -7868,17 +7868,17 @@ static NSString *EZThreadExportTimestampNow(void) {
     NSMutableArray<NSString *> *parts = [NSMutableArray array];
     for (NSDictionary *message in [self selectedThreadMessages]) {
         NSString *role = message[@"role"] ?: @"";
-        NSString *when = message[@"timestamp"] ?: @"time unavailable";
+        NSString *when = message[@"timestamp"] ?: NSLocalizedString(@".TimeUnavailable", nil);
         if ([role isEqualToString:@"code"]) {
-            [parts addObject:[NSString stringWithFormat:@"CODE (%@) — Added %@:\n%@", message[@"language"] ?: @"code", when, message[@"text"] ?: @""]];
+            [parts addObject:[NSString stringWithFormat:NSLocalizedString(@".CodeAddedN", nil), message[@"language"] ?: @"code", when, message[@"text"] ?: @""]];
         } else if ([role isEqualToString:@"attachment"]) {
-            [parts addObject:[NSString stringWithFormat:@"IMAGE — Added %@: %@", when, [message[@"imagePath"] lastPathComponent] ?: @"attachment"]];
+            [parts addObject:[NSString stringWithFormat:NSLocalizedString(@".ImageAdded", nil), when, [message[@"imagePath"] lastPathComponent] ?: @"attachment"]];
         } else if ([role isEqualToString:@"imagegrid"]) {
-            [parts addObject:[NSString stringWithFormat:@"GENERATED IMAGES — Added %@ — %@", when, message[@"prompt"] ?: @""]];
+            [parts addObject:[NSString stringWithFormat:NSLocalizedString(@".GeneratedImagesAdded", nil), when, message[@"prompt"] ?: @""]];
         } else {
             NSString *speaker = [role isEqualToString:@"user"] ? @"YOU" :
                 ([role isEqualToString:@"system"] ? @"SYSTEM" : @"ASSISTANT");
-            [parts addObject:[NSString stringWithFormat:@"%@ — Added %@:\n%@", speaker, when, message[@"text"] ?: @""]];
+            [parts addObject:[NSString stringWithFormat:NSLocalizedString(@".AddedN", nil), speaker, when, message[@"text"] ?: @""]];
         }
     }
     return [parts componentsJoinedByString:@"\n\n"];
@@ -7911,12 +7911,12 @@ static NSString *EZThreadExportTimestampNow(void) {
 }
 
 - (void)translateSelectedThreadItems {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Translate selection"
-        message:@"This sends the selected text to your active chat model." preferredStyle:UIAlertControllerStyleAlert];
-    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) { field.placeholder = @"Language (for example, Spanish)"; }];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Translate" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
-        NSString *language = alert.textFields.firstObject.text.length ? alert.textFields.firstObject.text : @"English";
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@".TranslateSelection", nil)
+        message:NSLocalizedString(@".ThisSendsTheSelectedTextTo", nil) preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) { field.placeholder = NSLocalizedString(@".LanguageForExampleSpanish", nil); }];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".Translate", nil) style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+        NSString *language = alert.textFields.firstObject.text.length ? alert.textFields.firstObject.text : NSLocalizedString(@".English", nil);
         NSString *text = [self selectedThreadText];
         [self toggleThreadSelection];
         [self setInputText:[NSString stringWithFormat:@"Translate the following selected thread excerpts into %@. Preserve code blocks exactly and do not add commentary:\n\n%@", language, text]];
@@ -7926,10 +7926,10 @@ static NSString *EZThreadExportTimestampNow(void) {
 }
 
 - (void)deleteSelectedThreadItems {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Delete selected parts?"
-        message:@"This removes the selected messages and media from this thread view." preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:^(__unused UIAlertAction *action) {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@".DeleteSelectedParts", nil)
+        message:NSLocalizedString(@".ThisRemovesTheSelectedMessagesAnd", nil) preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".Delete", nil) style:UIAlertActionStyleDestructive handler:^(__unused UIAlertAction *action) {
         [self.selectedThreadMessageIndexes enumerateIndexesWithOptions:NSEnumerationReverse usingBlock:^(NSUInteger index, BOOL *stop) {
             if (index < self.displayMessages.count) [self.displayMessages removeObjectAtIndex:index];
         }];
@@ -7942,7 +7942,7 @@ static NSString *EZThreadExportTimestampNow(void) {
 - (NSString *)threadExportFilenameFromName:(NSString *)name extension:(NSString *)extension {
     NSString *base = [[name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
         stringByReplacingOccurrencesOfString:@"/" withString:@"-"];
-    if (!base.length) base = self.activeThread.title.length ? self.activeThread.title : @"EZCompleteAI Thread";
+    if (!base.length) base = self.activeThread.title.length ? self.activeThread.title : NSLocalizedString(@".EzcompleteaiThread", nil);
     return [[base stringByReplacingOccurrencesOfString:@"." withString:@"-"] stringByAppendingPathExtension:extension];
 }
 
@@ -7975,7 +7975,7 @@ static NSString *EZThreadExportTimestampNow(void) {
             BOOL code = [role isEqualToString:@"code"];
             BOOL userSide = [role isEqualToString:@"user"] || attachment;
             NSString *speaker = [role isEqualToString:@"user"] ? @"You" : code ? @"Code" : attachment ? @"Image attached" : grid ? @"Generated images" : @"Assistant";
-            NSString *when = message[@"timestamp"] ?: @"time unavailable";
+            NSString *when = message[@"timestamp"] ?: NSLocalizedString(@".TimeUnavailable", nil);
             NSString *text = grid ? (message[@"prompt"] ?: @"") : (message[@"text"] ?: @"");
             NSArray *paths = grid ? message[@"imagePaths"] : attachment ? @[message[@"imagePath"] ?: @""] : @[];
 
@@ -8078,7 +8078,7 @@ static NSString *EZThreadExportTimestampNow(void) {
     NSData *data = nil;
     if ([format isEqualToString:@"pdf"]) {
         data = [self threadPDFDataWithSelectedMessages:[self selectedThreadMessages]
-                                                 title:name.length ? name : @"EZCompleteAI Thread"];
+                                                 title:name.length ? name : NSLocalizedString(@".EzcompleteaiThread", nil)];
     } else if ([format isEqualToString:@"rtf"]) {
         NSAttributedString *attributed = [[NSAttributedString alloc] initWithString:text
             attributes:@{ NSFontAttributeName: [UIFont systemFontOfSize:12] }];
@@ -8103,10 +8103,10 @@ static NSString *EZThreadExportTimestampNow(void) {
 }
 
 - (void)presentThreadExportFormatMenuWithName:(NSString *)name {
-    UIView *card = [self presentThreadActionCardWithTitle:@"Export selection"
+    UIView *card = [self presentThreadActionCardWithTitle:NSLocalizedString(@".ExportSelection", nil)
                                                    detail:@"Choose how to package the selected conversation."];
     NSArray<NSArray<NSString *> *> *options = @[
-        @[ @"PDF", @"doc.richtext", @"Text, cards, and images in one document", @"pdf" ],
+        @[ NSLocalizedString(@".Pdf", nil), @"doc.richtext", NSLocalizedString(@".TextCardsAndImagesInOne", nil), @"pdf" ],
         @[ @"Rich Text", @"text.document", @"Editable .rtf document", @"rtf" ],
         @[ @"Text + images", @"photo.on.rectangle", @"Plain text plus the original image files", @"txt" ],
     ];
@@ -8126,7 +8126,7 @@ static NSString *EZThreadExportTimestampNow(void) {
         }] forControlEvents:UIControlEventTouchUpInside];
         [stack addArrangedSubview:button];
     }
-    UIButton *cancel = [self threadActionButtonWithTitle:@"Cancel" symbol:@"xmark"
+    UIButton *cancel = [self threadActionButtonWithTitle:NSLocalizedString(@".Cancel", nil) symbol:@"xmark"
                                                     color:[UIColor colorWithWhite:0.78 alpha:1]];
     [cancel addAction:[UIAction actionWithHandler:^(__unused UIAction *action) { [weakSelf dismissThreadActionOverlay]; }]
       forControlEvents:UIControlEventTouchUpInside];
@@ -8143,21 +8143,21 @@ static NSString *EZThreadExportTimestampNow(void) {
 }
 
 - (void)exportSelectedThreadItems {
-    UIView *card = [self presentThreadActionCardWithTitle:@"Export thread"
+    UIView *card = [self presentThreadActionCardWithTitle:NSLocalizedString(@".ExportThread", nil)
                                                    detail:@"Name this selection, then choose its export format."];
     UITextField *field = [UITextField new];
     field.translatesAutoresizingMaskIntoConstraints = NO;
-    field.text = self.activeThread.title ?: @"EZCompleteAI Thread";
-    field.placeholder = @"Export name";
+    field.text = self.activeThread.title ?: NSLocalizedString(@".EzcompleteaiThread", nil);
+    field.placeholder = NSLocalizedString(@".ExportName", nil);
     field.textColor = UIColor.whiteColor;
     field.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
     field.layer.cornerRadius = 13;
     field.leftView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 13, 1)];
     field.leftViewMode = UITextFieldViewModeAlways;
     [card addSubview:field];
-    UIButton *cancel = [self threadActionButtonWithTitle:@"Cancel" symbol:@"xmark"
+    UIButton *cancel = [self threadActionButtonWithTitle:NSLocalizedString(@".Cancel", nil) symbol:@"xmark"
                                                     color:[UIColor colorWithWhite:0.78 alpha:1]];
-    UIButton *continueButton = [self threadActionButtonWithTitle:@"Choose format" symbol:@"arrow.right"
+    UIButton *continueButton = [self threadActionButtonWithTitle:NSLocalizedString(@".ChooseFormat", nil) symbol:@"arrow.right"
                                                             color:[UIColor colorWithRed:0.12 green:0.82 blue:1.0 alpha:1]];
     [card addSubview:cancel]; [card addSubview:continueButton];
     __weak typeof(self) weakSelf = self;
@@ -8165,7 +8165,7 @@ static NSString *EZThreadExportTimestampNow(void) {
       forControlEvents:UIControlEventTouchUpInside];
     [continueButton addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
         NSString *name = [field.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        [weakSelf presentThreadExportFormatMenuWithName:name.length ? name : @"EZCompleteAI Thread"];
+        [weakSelf presentThreadExportFormatMenuWithName:name.length ? name : NSLocalizedString(@".EzcompleteaiThread", nil)];
     }] forControlEvents:UIControlEventTouchUpInside];
     [NSLayoutConstraint activateConstraints:@[
         [field.topAnchor constraintEqualToAnchor:self.threadCardDetailLabel.bottomAnchor constant:14],
@@ -8263,7 +8263,7 @@ static NSString *EZThreadExportTimestampNow(void) {
                 // instead; EZCodeBlockCell's Copy button separately knows
                 // to copy the actual file data for these two extensions
                 // rather than this description string (see its _copyTapped).
-                NSString *kind = [pathExt isEqualToString:@"pdf"] ? @"PDF" : @"Word document (RTF)";
+                NSString *kind = [pathExt isEqualToString:@"pdf"] ? NSLocalizedString(@".Pdf", nil) : @"Word document (RTF)";
                 code = [NSString stringWithFormat:@"📄 %@ generated — use Share to open or send it.", kind];
             } else {
                 code = [NSString stringWithContentsOfFile:savedPath
@@ -8323,7 +8323,7 @@ static NSDictionary *EZChatMusicEvent(NSString *entryID, NSString *title, NSStri
         @"durationSeconds": @(durationSeconds),
         @"isError": @(isError),
         @"errorText": errorText ?: @"",
-        @"timestamp": timestamp ?: @"time unavailable",
+        @"timestamp": timestamp ?: NSLocalizedString(@".TimeUnavailable", nil),
         @"_uiOnly": @YES,
     };
 }
@@ -8335,11 +8335,11 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event) {
     return @{
         @"role": @"music",
         @"entryID": event[@"entryID"] ?: @"",
-        @"title": event[@"title"] ?: @"🔊EZCompleteAI🔊",
-        @"subtitle": @"🔊EZCompleteAI🔊",
+        @"title": event[@"title"] ?: NSLocalizedString(@".Ezcompleteai", nil),
+        @"subtitle": NSLocalizedString(@".Ezcompleteai", nil),
         // The card shows the length (and plays it) itself; see EZMusicBubbleCell.
         @"durationSeconds": @(MAX(seconds, 0)),
-        @"timestamp": event[@"timestamp"] ?: @"time unavailable",
+        @"timestamp": event[@"timestamp"] ?: NSLocalizedString(@".TimeUnavailable", nil),
     };
 }
 
@@ -8357,7 +8357,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event) {
     if (!text.length) return NO;
     if ([action isEqualToString:@"save"]) {
         EZCreateExplicitMemory(text, threadID, ^(BOOL saved) {
-            EZLogf(EZLogLevelInfo, @"MEMORY", @"update_memory save %@: %@",
+            EZLogf(EZLogLevelInfo, NSLocalizedString(@".Memory", nil), @"update_memory save %@: %@",
                    saved ? @"ok" : @"duplicate/empty", text);
         });
     } else if ([action isEqualToString:@"forget"]) {
@@ -8372,7 +8372,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event) {
             // concludes here as confirmed: the registration alone makes
             // the forget stick, and any save it held is discarded.
             EZResolveForgetNeedle(text, YES);
-            EZLogf(EZLogLevelInfo, @"MEMORY", @"update_memory forget: no stored matches for '%@'; needle registered only", text);
+            EZLogf(EZLogLevelInfo, NSLocalizedString(@".Memory", nil), @"update_memory forget: no stored matches for '%@'; needle registered only", text);
             return NO;
         }
         [self enqueueForgetPromptWithText:text entries:matches];
@@ -8432,7 +8432,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event) {
     [card addSubview:stack];
 
     UILabel *title = [UILabel new];
-    title.text = entries.count == 1 ? @"Forget this memory?"
+    title.text = entries.count == 1 ? NSLocalizedString(@".ForgetThisMemory", nil)
         : [NSString stringWithFormat:@"Forget these %lu memories?", (unsigned long)entries.count];
     title.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
     title.textColor = [UIColor colorWithRed:1.0 green:0.78 blue:0.10 alpha:1.0];
@@ -8456,7 +8456,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event) {
     }
     if (entries.count > listed) {
         UILabel *more = [UILabel new];
-        more.text = [NSString stringWithFormat:@"+%lu more", (unsigned long)(entries.count - listed)];
+        more.text = [NSString stringWithFormat:NSLocalizedString(@".LuMore", nil), (unsigned long)(entries.count - listed)];
         more.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
         more.textColor = [UIColor colorWithWhite:0.62 alpha:1.0];
         [stack addArrangedSubview:more];
@@ -8471,7 +8471,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event) {
     keepButton.backgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
     keepButton.layer.cornerRadius = 12;
     keepButton.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
-    [keepButton setTitle:@"Keep" forState:UIControlStateNormal];
+    [keepButton setTitle:NSLocalizedString(@".Keep", nil) forState:UIControlStateNormal];
     [keepButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     [keepButton addTarget:self action:@selector(forgetPromptKeepTapped) forControlEvents:UIControlEventTouchUpInside];
     [buttons addArrangedSubview:keepButton];
@@ -8480,7 +8480,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event) {
     forgetButton.backgroundColor = [UIColor colorWithRed:1.0 green:0.78 blue:0.10 alpha:1.0];
     forgetButton.layer.cornerRadius = 12;
     forgetButton.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
-    [forgetButton setTitle:@"Forget these" forState:UIControlStateNormal];
+    [forgetButton setTitle:NSLocalizedString(@".ForgetThese", nil) forState:UIControlStateNormal];
     [forgetButton setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
     [forgetButton addTarget:self action:@selector(forgetPromptForgetTapped) forControlEvents:UIControlEventTouchUpInside];
     [buttons addArrangedSubview:forgetButton];
@@ -8527,7 +8527,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event) {
         // confirm away, and it survives.
         NSArray<NSDictionary *> *shownEntries = prompt[@"entries"];
         EZForgetMemoryEntries(text, shownEntries, ^(NSUInteger removed) {
-            EZLogf(EZLogLevelInfo, @"MEMORY", @"update_memory forget (confirmed) removed %lu shown entries matching '%@'",
+            EZLogf(EZLogLevelInfo, NSLocalizedString(@".Memory", nil), NSLocalizedString(@".UpdateMemoryForgetConfirmedRemovedLu", nil),
                    (unsigned long)removed, text);
         });
         // Any save this forget held back is discarded with it.
@@ -8539,7 +8539,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event) {
         // A save held by this forget is appended now that the fact
         // stays.
         EZResolveForgetNeedle(text, NO);
-        EZLogf(EZLogLevelInfo, @"MEMORY", @"update_memory forget declined by user for '%@'; registration rolled back", text);
+        EZLogf(EZLogLevelInfo, NSLocalizedString(@".Memory", nil), @"update_memory forget declined by user for '%@'; registration rolled back", text);
     }
     [self presentNextForgetPromptIfPossible];
 }
@@ -8646,11 +8646,11 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
                 NSString *memoryToken = [EZAuthManager shared].accessToken;
                 if (memoryToken.length) {
                     NSString *memoryReply = [NSString stringWithFormat:
-                        @"Created the sound \"%@\" and saved it in Sounds. Sound ID: %@. The sound is available in this chat with a Play button.",
+                        NSLocalizedString(@".CreatedTheSoundAndSavedIt", nil),
                         prompt, entry.uuid.length ? entry.uuid : @"unavailable"];
                     EZCreateSoundMemory(prompt, memoryReply, memoryToken, capturedThreadID, entry.uuid, ^(NSString *memoryEntry) {
                         if (memoryEntry) {
-                            EZLogf(EZLogLevelInfo, @"MEMORY", @"Indexed completed chat sound %@", entry.uuid.length ? entry.uuid : prompt);
+                            EZLogf(EZLogLevelInfo, NSLocalizedString(@".Memory", nil), NSLocalizedString(@".IndexedCompletedChatSound", nil), entry.uuid.length ? entry.uuid : prompt);
                         }
                     });
                 }
@@ -8790,7 +8790,7 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
             // -[EZMusicLibraryManager noteLyrics:forGenerationID:]).
             [[EZMusicLibraryManager sharedManager] noteLyrics:lyrics forGenerationID:generationID];
             [innerSelf updateCoinBalanceDisplay];
-            NSString *shownTitle = title.length > 0 ? title : @"your song";
+            NSString *shownTitle = title.length > 0 ? title : NSLocalizedString(@".YourSong", nil);
             [innerSelf appendToChat:[NSString stringWithFormat:
                 @"[System: Composing \"%@\" (about %ld sec, up to %ld coins). It will appear here when it's ready; unfinished songs are refunded automatically.]",
                 shownTitle, (long)seconds, (long)quotedCoins]];
@@ -8894,7 +8894,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
             why = [why stringByAppendingString:@" The change may not have been applied, so check GitHub before trying again."];
         }
         if (sameThread) [self appendToChat:[NSString stringWithFormat:@"[System: GitHub: %@]", why]];
-        else            [self ez_showGitHubAlertWithTitle:@"GitHub" message:why];
+        else            [self ez_showGitHubAlertWithTitle:NSLocalizedString(@".Github", nil) message:why];
         return;
     }
 
@@ -8928,7 +8928,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
             ? @"[System: GitHub isn't connected, or the saved token no longer works. Open Settings → GitHub to reconnect.]"
             : [NSString stringWithFormat:@"[System: GitHub: %@]", errorText.length > 0 ? errorText : @"that didn't work."];
         if (sameThread) [self appendToChat:line];
-        else            [self ez_showGitHubAlertWithTitle:@"GitHub" message:ok ? summary : (errorText.length > 0 ? errorText : @"That didn't work.")];
+        else            [self ez_showGitHubAlertWithTitle:NSLocalizedString(@".Github", nil) message:ok ? summary : (errorText.length > 0 ? errorText : NSLocalizedString(@".ThatDidnTWork", nil))];
         return;
     }
 
@@ -8942,7 +8942,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
             NSString *url = [link[@"url"] isKindOfClass:[NSString class]] ? link[@"url"] : @"";
             if (url.length > 0) [outcome appendFormat:@"\n%@", url];
         }
-        [self ez_showGitHubAlertWithTitle:ok ? @"GitHub done" : @"GitHub" message:outcome];
+        [self ez_showGitHubAlertWithTitle:ok ? NSLocalizedString(@".GithubDone", nil) : NSLocalizedString(@".Github", nil) message:outcome];
         return;
     }
 
@@ -8997,7 +8997,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     if (self.localFileRoundCount >= kEZChatLocalFileMaxRounds) {
         self.sendButton.enabled = YES;
         [self appendToChat:[NSString stringWithFormat:
-            @"[System: Stopped after %ld local file steps for this message. Ask again to keep going.]",
+            NSLocalizedString(@".SystemStoppedAfterLdLocalFile", nil),
             (long)kEZChatLocalFileMaxRounds]];
         return;
     }
@@ -9037,12 +9037,12 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                                     @"text": [NSString stringWithFormat:
                                         @"[Local file result — read_local_file]\n[Local file: %@ — %@ bytes, %@%@]\nThe image itself is attached as image context.\n[End of local file result]",
                                         result[@"fileName"], result[@"byteSize"],
-                                        [result[@"extension"] isKindOfClass:[NSString class]] ? [result[@"extension"] uppercaseString] : @"IMAGE",
+                                        [result[@"extension"] isKindOfClass:[NSString class]] ? [result[@"extension"] uppercaseString] : NSLocalizedString(@".Image", nil),
                                         [result[@"dimensions"] isKindOfClass:[NSString class]] ? [NSString stringWithFormat:@", %@", result[@"dimensions"]] : @""]}];
                 [strongSelf.chatContext addObject:@{
                     @"role": @"user",
                     @"content": [blocks copy],
-                    @"_isVisionAttachment": @YES,
+                    NSLocalizedString(@".Isvisionattachment", nil): @YES,
                     @"_localFileResult": @YES,
                     @"_localFileSummary": shown,
                 }];
@@ -9087,7 +9087,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     if (self.convertRoundCount >= kEZChatConvertMaxRounds) {
         self.sendButton.enabled = YES;
         [self appendToChat:[NSString stringWithFormat:
-            @"[System: Stopped after %ld file conversion steps for this message. Ask again to keep going.]",
+            NSLocalizedString(@".SystemStoppedAfterLdFileConversion", nil),
             (long)kEZChatConvertMaxRounds]];
         return;
     }
@@ -9132,7 +9132,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                     [strongSelf.chatContext addObject:@{
                         @"role": @"user",
                         @"content": [blocks copy],
-                        @"_isVisionAttachment": @YES,
+                        NSLocalizedString(@".Isvisionattachment", nil): @YES,
                         @"_localFileResult": @YES,
                         @"_localFileSummary": shown,
                     }];
@@ -9204,7 +9204,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     [card addSubview:stack];
 
     UILabel *title = [UILabel new];
-    title.text = @"Approve this GitHub change?";
+    title.text = NSLocalizedString(@".ApproveThisGithubChange", nil);
     title.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
     title.textColor = [UIColor colorWithRed:1.0 green:0.78 blue:0.10 alpha:1.0];
     title.textAlignment = NSTextAlignmentCenter;
@@ -9244,7 +9244,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     declineButton.backgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
     declineButton.layer.cornerRadius = 12;
     declineButton.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
-    [declineButton setTitle:@"Decline" forState:UIControlStateNormal];
+    [declineButton setTitle:NSLocalizedString(@".Decline", nil) forState:UIControlStateNormal];
     [declineButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     [declineButton addTarget:self action:@selector(githubApprovalDeclineTapped) forControlEvents:UIControlEventTouchUpInside];
     [buttons addArrangedSubview:declineButton];
@@ -9253,7 +9253,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     approveButton.backgroundColor = [UIColor colorWithRed:1.0 green:0.78 blue:0.10 alpha:1.0];
     approveButton.layer.cornerRadius = 12;
     approveButton.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
-    [approveButton setTitle:@"Approve" forState:UIControlStateNormal];
+    [approveButton setTitle:NSLocalizedString(@".Approve", nil) forState:UIControlStateNormal];
     [approveButton setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
     [approveButton addTarget:self action:@selector(githubApprovalApproveTapped) forControlEvents:UIControlEventTouchUpInside];
     [buttons addArrangedSubview:approveButton];
@@ -9332,12 +9332,12 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     NSString *sizeText = megabytes > 0 ? [NSString stringWithFormat:@" (%.1f MB)", megabytes] : @"";
 
     UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:@"Repository zip ready"
-                         message:[NSString stringWithFormat:@"%@%@\nThe download link works for about an hour.", safeName, sizeText]
+        alertControllerWithTitle:NSLocalizedString(@".RepositoryZipReady", nil)
+                         message:[NSString stringWithFormat:NSLocalizedString(@".NtheDownloadLinkWorksForAbout", nil), safeName, sizeText]
                   preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Not now" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".NotNow3049", nil) style:UIAlertActionStyleCancel handler:nil]];
     __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:@"Download" style:UIAlertActionStyleDefault
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".Download", nil) style:UIAlertActionStyleDefault
                                             handler:^(UIAlertAction *action) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
@@ -9477,7 +9477,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 
         NSString *entryID = [finishedEntry[@"id"] isKindOfClass:[NSString class]] ? finishedEntry[@"id"] : @"";
         NSString *finalTitle = [finishedEntry[@"title"] isKindOfClass:[NSString class]] && [finishedEntry[@"title"] length] > 0
-            ? finishedEntry[@"title"] : (requestedTitle.length > 0 ? requestedTitle : @"🔊EZCompleteAI🔊");
+            ? finishedEntry[@"title"] : (requestedTitle.length > 0 ? requestedTitle : NSLocalizedString(@".Ezcompleteai", nil));
         NSInteger actualSeconds = [finishedEntry[@"duration_actual_ms"] respondsToSelector:@selector(integerValue)]
             ? (NSInteger)llround([finishedEntry[@"duration_actual_ms"] doubleValue] / 1000.0) : 0;
         NSInteger shownSeconds = actualSeconds > 0 ? actualSeconds : requestedSeconds;
@@ -9551,10 +9551,10 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     if ([event[@"isError"] boolValue]) return;
     NSString *token = [EZAuthManager shared].accessToken;
     NSString *prompt = [event[@"prompt"] isKindOfClass:NSString.class] ? event[@"prompt"] : @"";
-    NSString *title = [event[@"title"] isKindOfClass:NSString.class] ? event[@"title"] : @"🔊EZCompleteAI🔊";
+    NSString *title = [event[@"title"] isKindOfClass:NSString.class] ? event[@"title"] : NSLocalizedString(@".Ezcompleteai", nil);
     NSString *entryID = [event[@"entryID"] isKindOfClass:NSString.class] ? event[@"entryID"] : @"";
     if (!token.length || !prompt.length) {
-        EZLog(EZLogLevelWarning, @"MEMORY", @"Skipped chat music memory: missing session token or song prompt");
+        EZLog(EZLogLevelWarning, NSLocalizedString(@".Memory", nil), NSLocalizedString(@".SkippedChatMusicMemoryMissingSession", nil));
         return;
     }
     NSString *assistantReply = [NSString stringWithFormat:
@@ -9562,7 +9562,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         title, entryID.length ? entryID : @"unavailable"];
     EZCreateSongMemory(prompt, assistantReply, token, threadID, entryID, ^(NSString *entry) {
         if (entry) {
-            EZLogf(EZLogLevelInfo, @"MEMORY", @"Indexed completed chat song %@", entryID.length ? entryID : title);
+            EZLogf(EZLogLevelInfo, NSLocalizedString(@".Memory", nil), @"Indexed completed chat song %@", entryID.length ? entryID : title);
         }
     });
 }
@@ -9572,11 +9572,11 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 - (NSString *)ez_chatMusicSummaryForEvent:(NSDictionary *)event {
     if ([event[@"isError"] boolValue]) {
         return [NSString stringWithFormat:@"Song creation failed. Request: %@. Error: %@",
-                event[@"prompt"] ?: @"", event[@"errorText"] ?: @"Unknown error"];
+                event[@"prompt"] ?: @"", event[@"errorText"] ?: NSLocalizedString(@".UnknownError", nil)];
     }
     return [NSString stringWithFormat:
-        @"Song \"%@\" completed; it is shown in chat with Play and Share buttons and saved in AI Music. Request: %@",
-        event[@"title"] ?: @"🔊EZCompleteAI🔊", event[@"prompt"] ?: @""];
+        NSLocalizedString(@".SongCompletedItIsShownIn", nil),
+        event[@"title"] ?: NSLocalizedString(@".Ezcompleteai", nil), event[@"prompt"] ?: @""];
 }
 
 // ── Inline image grid insertion ───────────────────────────────────────────────
@@ -9752,8 +9752,8 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     if ([role isEqualToString:@"music"]) {
         EZMusicBubbleCell *cell = [tableView dequeueReusableCellWithIdentifier:@"EZMusic"
                                                                   forIndexPath:indexPath];
-        [cell configureWithTitle:msg[@"title"] ?: @"🔊EZCompleteAI🔊"
-                        subtitle:msg[@"subtitle"] ?: @"🔊EZCompleteAI🔊"
+        [cell configureWithTitle:msg[@"title"] ?: NSLocalizedString(@".Ezcompleteai", nil)
+                        subtitle:msg[@"subtitle"] ?: NSLocalizedString(@".Ezcompleteai", nil)
                  durationSeconds:[msg[@"durationSeconds"] integerValue]
                          entryID:msg[@"entryID"] ?: @""
             presentingController:self];
@@ -9861,7 +9861,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     return [UIContextMenuConfiguration configurationWithIdentifier:nil
                                                      previewProvider:nil
                                                       actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {
-        UIAction *copyAction = [UIAction actionWithTitle:@"Copy"
+        UIAction *copyAction = [UIAction actionWithTitle:NSLocalizedString(@".Copy", nil)
                                                     image:[UIImage systemImageNamed:@"doc.on.doc"]
                                                identifier:nil
                                                   handler:^(__kindof UIAction *action) {
@@ -9872,7 +9872,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         // added the same way a tap on its selection dot adds it. Leaving
         // the mode stays with the selection bar's Done button — this
         // action only ever adds, it never turns the mode back off.
-        UIAction *selectAction = [UIAction actionWithTitle:@"Select"
+        UIAction *selectAction = [UIAction actionWithTitle:NSLocalizedString(@".Select", nil)
                                                       image:[UIImage systemImageNamed:@"checkmark.circle"]
                                                  identifier:nil
                                                     handler:^(__kindof UIAction *action) {
@@ -9900,9 +9900,9 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
             [reactionActions addObject:reactAction];
         }
         NSMutableArray<UIMenuElement *> *children = [NSMutableArray array];
-        [children addObject:[UIMenu menuWithTitle:@"React" children:reactionActions]];
+        [children addObject:[UIMenu menuWithTitle:NSLocalizedString(@".React", nil) children:reactionActions]];
         if (currentReaction.length) {
-            [children addObject:[UIAction actionWithTitle:@"Remove Reaction"
+            [children addObject:[UIAction actionWithTitle:NSLocalizedString(@".RemoveReaction", nil)
                                                      image:[UIImage systemImageNamed:@"xmark.circle"]
                                                 identifier:nil
                                                    handler:^(__kindof UIAction *action) {
@@ -10131,7 +10131,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         NSURL *url = urlString.length ? [NSURL URLWithString:urlString] : nil;
         if (title.length == 0 || !url) return;
         NSArray *tiers = [promo[@"tiers"] isKindOfClass:[NSArray class]] ? promo[@"tiers"] : nil;
-        [self ez_presentPromoCardWithTitle:title body:body buttonTitle:(button.length ? button : @"Open") url:url promoID:promoID tiers:tiers attempts:0];
+        [self ez_presentPromoCardWithTitle:title body:body buttonTitle:(button.length ? button : NSLocalizedString(@".Open", nil)) url:url promoID:promoID tiers:tiers attempts:0];
     });
 }
 
@@ -10178,11 +10178,11 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
                                                                        message:body
                                                                 preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:@"Shop Now" style:UIAlertActionStyleDefault
+        [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".ShopNow", nil) style:UIAlertActionStyleDefault
                                                 handler:^(UIAlertAction *action) {
             [self presentCoinStoreForFeature:nil];
         }]];
-        [alert addAction:[UIAlertAction actionWithTitle:@"Not Now" style:UIAlertActionStyleCancel handler:nil]];
+        [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".NotNow", nil) style:UIAlertActionStyleCancel handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];
     });
 }
@@ -10192,7 +10192,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     if (code) {
         [UIPasteboard generalPasteboard].string = code;
         NSString *original = [sender titleForState:UIControlStateNormal];
-        [sender setTitle:@"✓ Copied!" forState:UIControlStateNormal];
+        [sender setTitle:NSLocalizedString(@".Copied", nil) forState:UIControlStateNormal];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             [sender setTitle:original forState:UIControlStateNormal];
@@ -10237,8 +10237,8 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     NSArray<NSString *> *generic = @[
         [NSString stringWithFormat:@"%@ is thinking…", family],
         @"Processing your request…",
-        [NSString stringWithFormat:@"Still working — %@ can take up to 3 min", family],
-        @"Reasoning through your prompt…",
+        [NSString stringWithFormat:NSLocalizedString(@".StillWorkingCanTakeUpTo", nil), family],
+        NSLocalizedString(@".ReasoningThroughYourPrompt", nil),
         @"Almost there — complex requests take longer",
         [NSString stringWithFormat:@"Hang tight, %@ is thorough", family],
         @"Working hard on your answer…",
@@ -10281,7 +10281,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                  @"Polishing the wording…"];
     }
     NSArray<NSString *> *mathWords = @[@"calculate", @"compute", @"how many", @"how much",
-        @"percent", @"budget", @"spreadsheet", @"chart", @"graph", @" data", @"numbers"];
+        @"percent", @"budget", @"spreadsheet", @"chart", @"graph", NSLocalizedString(@".Data", nil), @"numbers"];
     for (NSString *w in mathWords) if ([p containsString:w]) {
         return @[@"Crunching the numbers…",
                  @"Double-checking the math…",
@@ -10360,7 +10360,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                 NSMutableArray<NSString *> *messages = [NSMutableArray arrayWithObject:
                     [NSString stringWithFormat:@"%@ is thinking…", family]];
                 [messages addObjectsFromArray:steps];
-                [messages addObject:[NSString stringWithFormat:@"Still working — %@ can take up to 3 min", family]];
+                [messages addObject:[NSString stringWithFormat:NSLocalizedString(@".StillWorkingCanTakeUpTo", nil), family]];
                 self.statusBannerMessages = messages;
                 self.statusBannerPhase = 0;
                 [self tickStatusBanner];
@@ -10573,11 +10573,11 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     // old reference count unbalanced.
     if (!self.statusBannerTimer) {
         @try { [self ezcui_beginLongOperation:@"Visible long operation"]; } @catch (NSException *e) {
-            EZLogf(EZLogLevelWarning, @"EZKeepAwake", @"begin failed for status banner: %@", e);
+            EZLogf(EZLogLevelWarning, @"EZKeepAwake", NSLocalizedString(@".BeginFailedForStatusBanner", nil), e);
         }
     }
     [self.statusBannerTimer invalidate];
-    self.statusBannerMessages = messages.count ? messages : @[@"Working…"];
+    self.statusBannerMessages = messages.count ? messages : @[NSLocalizedString(@".Working", nil)];
     self.statusBannerPhase = 0; [self.statusBannerSpinner startAnimating]; [self tickStatusBanner];
     self.statusBannerTimer = [NSTimer scheduledTimerWithTimeInterval:4.0 target:self
         selector:@selector(tickStatusBanner) userInfo:nil repeats:YES];
@@ -10617,14 +10617,14 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     // fire after a chat-to-image handoff has already started the next spinner.
     if (wasActive) {
         @try { [self ezcui_endLongOperation]; } @catch (NSException *e) {
-            EZLogf(EZLogLevelWarning, @"EZKeepAwake", @"end failed for status banner: %@", e);
+            EZLogf(EZLogLevelWarning, @"EZKeepAwake", NSLocalizedString(@".EndFailedForStatusBanner", nil), e);
         }
     }
     [UIView animateWithDuration:0.3 delay:0 options:UIViewAnimationOptionBeginFromCurrentState
         animations:^{ self.statusBannerView.alpha = 0.0; } completion:nil];
 }
 - (void)tickStatusBanner {
-    NSArray<NSString *> *m = self.statusBannerMessages.count ? self.statusBannerMessages : @[@"Working…"];
+    NSArray<NSString *> *m = self.statusBannerMessages.count ? self.statusBannerMessages : @[NSLocalizedString(@".Working", nil)];
     NSString *statusText = m[self.statusBannerPhase % m.count];
     if (self.statusBannerIsChatWait) {
         // Keep the current line on the view controller (the thinking
@@ -10700,14 +10700,14 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 
 - (UITableViewCell *)thinkingPlaceholderCell {
     if (self.thinkingCell) {
-        self.thinkingStatusLabel.text = self.thinkingStatusText ?: @"Thinking…";
+        self.thinkingStatusLabel.text = self.thinkingStatusText ?: NSLocalizedString(@".Thinking", nil);
         return self.thinkingCell;
     }
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
                                                    reuseIdentifier:nil];
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
     cell.backgroundColor = [UIColor clearColor];
-    cell.accessibilityLabel = @"Assistant is thinking";
+    cell.accessibilityLabel = NSLocalizedString(@".AssistantIsThinking", nil);
 
     // Same bubble shape and assistant coloring as EZBubbleCell.
     UIView *bubble = [[UIView alloc] init];
@@ -10760,7 +10760,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     status.textColor = [UIColor secondaryLabelColor];
     status.numberOfLines = 0;
     status.lineBreakMode = NSLineBreakByWordWrapping;
-    status.text = self.thinkingStatusText ?: @"Thinking…";
+    status.text = self.thinkingStatusText ?: NSLocalizedString(@".Thinking", nil);
     status.translatesAutoresizingMaskIntoConstraints = NO;
     [bubble addSubview:status];
     self.thinkingStatusLabel = status;
@@ -10859,7 +10859,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                     if (s && s.messageTextField.text.length == 0) {
                         s.messageTextField.text = pendingPrompt;
                         [s appendToChat:
-                            @"[System: Your prompt has been restored — tap Send when ready]"];
+                            NSLocalizedString(@".SystemYourPromptHasBeenRestored", nil)];
                     }
                     return;
                 }
@@ -11096,7 +11096,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     // real logic: remember selectedModel if it's edit-capable, else default.)
     [self enterImageEditModeFromCurrentSelection];
 
-    self.messageTextField.text = @"Edit this image: ";
+    self.messageTextField.text = NSLocalizedString(@".EditThisImage", nil);
     [self.messageTextField becomeFirstResponder];
     // Move cursor to end
     UITextRange *end = [self.messageTextField textRangeFromPosition:self.messageTextField.endOfDocument

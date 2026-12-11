@@ -98,21 +98,21 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
     self.toolbar.clipsToBounds = YES;
     [self.view addSubview:self.toolbar];
 
-    self.askButton = [self actionButtonWithTitle:@"Ask a Question"
+    self.askButton = [self actionButtonWithTitle:NSLocalizedString(@"EZImageGridCell.AskAQuestion", nil)
                                              icon:@"bubble.left.and.bubble.right.fill"
                                             color:[UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0]
                                              dark:YES];
     [self.askButton addTarget:self action:@selector(askTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.toolbar.contentView addSubview:self.askButton];
 
-    self.editButton = [self actionButtonWithTitle:@"Edit with AI"
+    self.editButton = [self actionButtonWithTitle:NSLocalizedString(@"EZImageGridCell.EditWithAi", nil)
                                               icon:@"wand.and.stars"
                                              color:[UIColor systemBlueColor]
                                               dark:NO];
     [self.editButton addTarget:self action:@selector(editTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.toolbar.contentView addSubview:self.editButton];
 
-    self.useInGameButton = [self actionButtonWithTitle:@"Use in Custom Slots"
+    self.useInGameButton = [self actionButtonWithTitle:NSLocalizedString(@"EZImageGridCell.UseInCustomSlots", nil)
                                                    icon:@"gamecontroller.fill"
                                                   color:[UIColor systemPurpleColor]
                                                    dark:NO];
@@ -343,13 +343,13 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
             configurationWithPointSize:13 weight:UIImageSymbolWeightMedium];
         if (@available(iOS 15, *)) {
             UIButtonConfiguration *bc = [UIButtonConfiguration plainButtonConfiguration];
-            bc.title      = @"Save All";
+            bc.title      = NSLocalizedString(@"EZImageGridCell.SaveAll", nil);
             bc.image      = [UIImage systemImageNamed:@"square.and.arrow.up" withConfiguration:shareCfg];
             bc.imagePadding = 6;
             bc.baseForegroundColor = [UIColor colorWithWhite:0.80 alpha:1];
             self.shareAllButton.configuration = bc;
         } else {
-            [self.shareAllButton setTitle:@"  Save All" forState:UIControlStateNormal];
+            [self.shareAllButton setTitle:NSLocalizedString(@"EZImageGridCell.SaveAllE7DF", nil) forState:UIControlStateNormal];
             self.shareAllButton.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
         }
         [self.cardView addSubview:self.shareAllButton];
@@ -380,7 +380,7 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
     if (isError) {
         self.errorIcon.hidden  = NO;
         self.errorLabel.hidden = NO;
-        self.errorLabel.text   = errorText ?: @"Image generation failed.";
+        self.errorLabel.text   = errorText ?: NSLocalizedString(@"EZImageGridCell.ImageGenerationFailed", nil);
         self.shareAllButton.hidden = YES;
         return;
     }
@@ -600,7 +600,7 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
         _label = [[UILabel alloc] init];
         _label.adjustsFontSizeToFitWidth = YES;
         _label.minimumScaleFactor = 0.5;
-        _label.text      = @"📎 Attached";
+        _label.text      = NSLocalizedString(@"EZImageGridCell.Attached", nil);
         _label.font      = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
         _label.textColor = [UIColor colorWithWhite:1.0 alpha:0.85];
         [_bubbleView addSubview:_label];

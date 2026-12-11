@@ -49,7 +49,7 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Trim Clip";
+    self.title = NSLocalizedString(@"EZShareTrim.TrimClip", nil);
     self.view.backgroundColor = [EZTheme backgroundColor];
     self.navigationItem.leftBarButtonItem =
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
@@ -63,8 +63,8 @@
     if (self.fileSize == 0 || !(self.duration > 0)) {
         __weak typeof(self) weakSelf = self;
         dispatch_async(dispatch_get_main_queue(), ^{
-            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't trim clip"
-                                                                           message:@"That clip's audio could not be read."
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZShareTrim.CouldnTTrimClip", nil)
+                                                                           message:NSLocalizedString(@"EZShareTrim.ThatClipSAudioCouldNot", nil)
                                                                     preferredStyle:UIAlertControllerStyleAlert];
             [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *a) {
                 [weakSelf finishWithURL:nil duration:0];
@@ -82,7 +82,7 @@
     self.infoLabel.numberOfLines = 0;
     self.infoLabel.font = [UIFont systemFontOfSize:15];
     self.infoLabel.textColor = [EZTheme secondaryTextColor];
-    self.infoLabel.text = [NSString stringWithFormat:@"This clip is %.1f MB. Drag the handles to pick the part to share — up to %@ fits the %.0f MB limit.",
+    self.infoLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZShareTrim.ThisClipIs1fMbDrag", nil),
         (double)self.fileSize / (1024.0 * 1024.0),
         [self formatTime:self.maxDuration],
         (double)self.maxBytes / (1024.0 * 1024.0)];
@@ -119,14 +119,14 @@
 
     self.previewButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.previewButton.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
-    [self.previewButton setTitle:@"▶︎ Preview" forState:UIControlStateNormal];
+    [self.previewButton setTitle:NSLocalizedString(@"EZShareTrim.Preview", nil) forState:UIControlStateNormal];
     [self.previewButton setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
     [self.previewButton addTarget:self action:@selector(previewTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:self.previewButton];
 
     self.trimButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.trimButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
-    [self.trimButton setTitle:@"Trim & Share" forState:UIControlStateNormal];
+    [self.trimButton setTitle:NSLocalizedString(@"EZShareTrim.TrimShare", nil) forState:UIControlStateNormal];
     [self.trimButton setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
     self.trimButton.backgroundColor = [EZTheme goldColor];
     self.trimButton.layer.cornerRadius = 12;
@@ -229,7 +229,7 @@
     [self stopPreviewTimer];
     self.player.currentTime = [self selectionStart];
     [self.player play];
-    [self.previewButton setTitle:@"⏸ Pause" forState:UIControlStateNormal];
+    [self.previewButton setTitle:NSLocalizedString(@"EZShareTrim.Pause", nil) forState:UIControlStateNormal];
     self.previewTimer = [NSTimer scheduledTimerWithTimeInterval:0.05
                                                          target:self
                                                        selector:@selector(previewTick)
@@ -251,7 +251,7 @@
 - (void)stopPreview {
     [self.player pause];
     [self stopPreviewTimer];
-    [self.previewButton setTitle:@"▶︎ Preview" forState:UIControlStateNormal];
+    [self.previewButton setTitle:NSLocalizedString(@"EZShareTrim.Preview", nil) forState:UIControlStateNormal];
 }
 
 - (void)stopPreviewTimer {
@@ -349,7 +349,7 @@
                     return;
                 }
                 [[NSFileManager defaultManager] removeItemAtURL:outURL error:nil];
-                [strongSelf exportFailedWithMessage:@"That stretch is still too large to share. Try picking a shorter one."];
+                [strongSelf exportFailedWithMessage:NSLocalizedString(@"EZShareTrim.ThatStretchIsStillTooLarge", nil)];
                 return;
             }
             [strongSelf.spinner stopAnimating];
@@ -359,7 +359,7 @@
 }
 
 - (void)exportFailed {
-    [self exportFailedWithMessage:@"Something went wrong cutting that clip down. The original is untouched."];
+    [self exportFailedWithMessage:NSLocalizedString(@"EZShareTrim.SomethingWentWrongCuttingThatClip", nil)];
 }
 
 - (void)exportFailedWithMessage:(NSString *)message {
@@ -368,7 +368,7 @@
     self.trimButton.enabled = YES;
     self.previewButton.enabled = YES;
     self.navigationItem.leftBarButtonItem.enabled = YES;
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't trim clip"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZShareTrim.CouldnTTrimClip", nil)
                                                                    message:message
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];

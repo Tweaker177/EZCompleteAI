@@ -7,11 +7,11 @@
 
 static NSArray<NSDictionary *> *EZAttachRows(void) {
     return @[
-        @{ @"title": @"Transcribe Audio / Video",   @"subtitle": @"Whisper transcription",         @"icon": @"waveform" },
-        @{ @"title": @"Analyze PDF / ePub / Text File",  @"subtitle": @"Extracts and summarizes text",   @"icon": @"doc.text" },
-        @{ @"title": @"Attach Image from Files",    @"subtitle": @"Vision analysis or image edit",  @"icon": @"photo.on.rectangle" },
-        @{ @"title": @"Choose from Photo Library",  @"subtitle": @"Pick a photo from your library", @"icon": @"photo.stack" },
-        @{ @"title": @"Attach from Gallery",        @"subtitle": @"Select images already in EZ Gallery", @"icon": @"square.grid.2x2" },
+        @{ @"title": NSLocalizedString(@"EZAttachMenu.TranscribeAudioVideo", nil),   @"subtitle": NSLocalizedString(@"EZAttachMenu.WhisperTranscription", nil),         @"icon": @"waveform" },
+        @{ @"title": NSLocalizedString(@"EZAttachMenu.AnalyzePdfEpubTextFile", nil),  @"subtitle": NSLocalizedString(@"EZAttachMenu.ExtractsAndSummarizesText", nil),   @"icon": @"doc.text" },
+        @{ @"title": NSLocalizedString(@"EZAttachMenu.AttachImageFromFiles", nil),    @"subtitle": NSLocalizedString(@"EZAttachMenu.VisionAnalysisOrImageEdit", nil),  @"icon": @"photo.on.rectangle" },
+        @{ @"title": NSLocalizedString(@"EZAttachMenu.ChooseFromPhotoLibrary", nil),  @"subtitle": NSLocalizedString(@"EZAttachMenu.PickAPhotoFromYourLibrary", nil), @"icon": @"photo.stack" },
+        @{ @"title": NSLocalizedString(@"EZAttachMenu.AttachFromGallery", nil),        @"subtitle": NSLocalizedString(@"EZAttachMenu.SelectImagesAlreadyInEzGallery", nil), @"icon": @"square.grid.2x2" },
     ];
 }
 
@@ -23,7 +23,7 @@ static NSArray<NSDictionary *> *EZAttachRows(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Attach";
+    self.title = NSLocalizedString(@"EZAttachMenu.Attach", nil);
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
         initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
                              target:self action:@selector(_dismiss)];
@@ -42,9 +42,9 @@ static NSArray<NSDictionary *> *EZAttachRows(void) {
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
-    UITableViewCell *cell = [tv dequeueReusableCellWithIdentifier:@"AttachCell"];
+    UITableViewCell *cell = [tv dequeueReusableCellWithIdentifier:NSLocalizedString(@"EZAttachMenu.Attachcell", nil)];
     if (!cell) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"AttachCell"];
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:NSLocalizedString(@"EZAttachMenu.Attachcell", nil)];
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     }
     NSDictionary *row = EZAttachRows()[(NSUInteger)ip.row];

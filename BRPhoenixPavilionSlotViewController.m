@@ -117,7 +117,7 @@ static UIImage *PPParticleImage(BOOL coin) {
     }
     UILabel *title = [UILabel new];
     title.translatesAutoresizingMaskIntoConstraints = NO;
-    title.text = PPLoc(@"BRSlot.PP.Pays.Title", @"Phoenix Pavilion Pays");
+    title.text = PPLoc(@"BRSlot.PP.Pays.Title", NSLocalizedString(@"BRPhoenixPavilionSlot.PhoenixPavilionPays", nil));
     title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightHeavy];
     title.textColor = PPGold();
     title.textAlignment = NSTextAlignmentCenter;
@@ -171,9 +171,9 @@ static UIImage *PPParticleImage(BOOL coin) {
     cell.detailTextLabel.numberOfLines = 2;
     cell.textLabel.text = [BRPhoenixPavilionArt nameForSymbol:symbol];
     if (symbol == PPSymbolHat) {
-        cell.detailTextLabel.text = PPLoc(@"BRSlot.PP.Pays.Hat", @"Scatter · 3 = 5–8 free spins · 4 = 14–16 · 5 = 25–30");
+        cell.detailTextLabel.text = PPLoc(@"BRSlot.PP.Pays.Hat", NSLocalizedString(@"BRPhoenixPavilionSlot.Scatter358FreeSpins", nil));
     } else {
-        cell.detailTextLabel.text = [NSString stringWithFormat:PPLoc(@"BRSlot.PP.Pays.Row", @"3×  %ld    4×  %ld    5×  %ld   (× bet per line)"),
+        cell.detailTextLabel.text = [NSString stringWithFormat:PPLoc(@"BRSlot.PP.Pays.Row", NSLocalizedString(@"BRPhoenixPavilionSlot.3Ld4Ld5Ld", nil)),
                                      (long)PPPayoutUnits(symbol, 3), (long)PPPayoutUnits(symbol, 4), (long)PPPayoutUnits(symbol, 5)];
     }
     return cell;
@@ -380,8 +380,8 @@ static UIImage *PPParticleImage(BOOL coin) {
     [self.view insertSubview:self.background atIndex:0];
 
     self.navigationItem.hidesBackButton = YES;
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:PPLoc(@"BRSlot.Picker.Back", @"‹  BRAINROT") action:@selector(backTapped)]];
-    UIButton *pays = [self navButton:PPLoc(@"BRSlot.PP.Pays", @"PAYS") action:@selector(showPays)];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:PPLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRPhoenixPavilionSlot.Brainrot", nil)) action:@selector(backTapped)]];
+    UIButton *pays = [self navButton:PPLoc(@"BRSlot.PP.Pays", NSLocalizedString(@"BRPhoenixPavilionSlot.Pays", nil)) action:@selector(showPays)];
     self.navigationItem.rightBarButtonItems = @[[[UIBarButtonItem alloc] initWithCustomView:pays]];
 
     self.scroll = [UIScrollView new];
@@ -417,7 +417,7 @@ static UIImage *PPParticleImage(BOOL coin) {
     UILabel *subtitle = [UILabel new];
     subtitle.translatesAutoresizingMaskIntoConstraints = NO;
     subtitle.textAlignment = NSTextAlignmentCenter;
-    subtitle.attributedText = [[NSAttributedString alloc] initWithString:@"PHOENIX PAVILION" attributes:@{
+    subtitle.attributedText = [[NSAttributedString alloc] initWithString:NSLocalizedString(@"BRPhoenixPavilionSlot.PhoenixPavilion", nil) attributes:@{
         NSFontAttributeName: [UIFont systemFontOfSize:12 weight:UIFontWeightHeavy],
         NSForegroundColorAttributeName: [UIColor colorWithRed:1 green:.96 blue:.86 alpha:.85], NSKernAttributeName: @4}];
 
@@ -518,7 +518,7 @@ static UIImage *PPParticleImage(BOOL coin) {
     controls.axis = UILayoutConstraintAxisHorizontal;
     controls.distribution = UIStackViewDistributionFillEqually;
     controls.spacing = 10;
-    self.spinButton = [self controlButton:PPLoc(@"BRSlot.PP.Spin", @"SPIN") color:PPC(0xC8141E) action:@selector(spinTapped)];
+    self.spinButton = [self controlButton:PPLoc(@"BRSlot.PP.Spin", NSLocalizedString(@"BRPhoenixPavilionSlot.Spin", nil)) color:PPC(0xC8141E) action:@selector(spinTapped)];
     self.spinButton.titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
     self.spinButton.layer.borderWidth = 2.5;
     UILongPressGestureRecognizer *forceBonusHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(forceBonusHold:)];
@@ -683,13 +683,13 @@ static UIImage *PPParticleImage(BOOL coin) {
 - (NSString *)betDefaultsKey { return self.vipMode ? kPPVIPBetKey : kPPBetKey; }
 
 - (void)refreshLabels {
-    self.balanceLabel.text = [NSString stringWithFormat:PPLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)_balance];
+    self.balanceLabel.text = [NSString stringWithFormat:PPLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRPhoenixPavilionSlot.LdEzCoins", nil)), (long)_balance];
     NSInteger lines = _bonusMode ? _bonusLines : _lines, bet = _bonusMode ? _bonusBet : [self betPerLine];
     self.linesButton.titleLabel.text = nil;
-    [self.linesButton setTitle:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.Lines", @"LINES\n%ld"), (long)lines] forState:UIControlStateNormal];
-    [self.betButton setTitle:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.Bet", @"BET / LINE\n%ld"), (long)bet] forState:UIControlStateNormal];
-    [self.maxButton setTitle:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.MaxBet", @"MAX BET\n%ld + SPIN"), (long)(PP_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
-    self.totalBetLabel.text = _bonusMode ? PPLoc(@"BRSlot.PP.FreeNoWager", @"FREE SPINS — NO WAGER TAKEN")
+    [self.linesButton setTitle:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.Lines", NSLocalizedString(@"BRPhoenixPavilionSlot.LinesNLd", nil)), (long)lines] forState:UIControlStateNormal];
+    [self.betButton setTitle:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.Bet", NSLocalizedString(@"BRPhoenixPavilionSlot.BetLineNLd", nil)), (long)bet] forState:UIControlStateNormal];
+    [self.maxButton setTitle:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.MaxBet", NSLocalizedString(@"BRPhoenixPavilionSlot.MaxBetNLdSpin", nil)), (long)(PP_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
+    self.totalBetLabel.text = _bonusMode ? PPLoc(@"BRSlot.PP.FreeNoWager", NSLocalizedString(@"BRPhoenixPavilionSlot.FreeSpinsNoWagerTaken", nil))
         : [NSString stringWithFormat:PPLoc(@"BRSlot.PP.TotalBet", @"TOTAL BET  %ld COINS"), (long)(lines * bet)];
 }
 
@@ -698,15 +698,15 @@ static UIImage *PPParticleImage(BOOL coin) {
         if (_freeClaimRemaining > 0 && _freeBonusRemaining == 0) {
             // Claim spins only: they play at the claim shape (25 lines x 1)
             // with no multiplier, so there is no × badge to show.
-            self.bannerLabel.text = [NSString stringWithFormat:PPLoc(@"BRSlot.PP.FreeSpinsLeftClaim", @"FREE SPINS  %ld LEFT  ·  WON %@"), (long)_freeRemaining, PPNum(_bonusTotal)];
+            self.bannerLabel.text = [NSString stringWithFormat:PPLoc(@"BRSlot.PP.FreeSpinsLeftClaim", NSLocalizedString(@"BRPhoenixPavilionSlot.FreeSpinsLdLeftWon", nil)), (long)_freeRemaining, PPNum(_bonusTotal)];
             self.bannerLabel.textColor = PPC(0xFFE48F);
             return;
         }
         NSString *mult = _bonusMult > 0 ? [NSString stringWithFormat:@"%ld", (long)_bonusMult] : @"?";
-        self.bannerLabel.text = [NSString stringWithFormat:PPLoc(@"BRSlot.PP.FreeSpinsLeft", @"FREE SPINS  %ld LEFT  ·  ×%@  ·  WON %@"), (long)_freeRemaining, mult, PPNum(_bonusTotal)];
+        self.bannerLabel.text = [NSString stringWithFormat:PPLoc(@"BRSlot.PP.FreeSpinsLeft", NSLocalizedString(@"BRPhoenixPavilionSlot.FreeSpinsLdLeftWon865A", nil)), (long)_freeRemaining, mult, PPNum(_bonusTotal)];
         self.bannerLabel.textColor = PPC(0xFFE48F);
     } else {
-        self.bannerLabel.text = self.vipMode ? PPLoc(@"BRSlot.PP.HintVIP", @"PHOENIX PAVILION VIP \u00b7 BETS TO 50 A LINE\nRICHER LINE PAYS \u00b7 3+ GOLDEN HATS = FREE SPINS") : PPLoc(@"BRSlot.PP.Hint", @"3+ GOLDEN HATS = FREE SPINS\nPICK A CARD FOR ×2 / ×3 / ×5");
+        self.bannerLabel.text = self.vipMode ? PPLoc(@"BRSlot.PP.HintVIP", NSLocalizedString(@"BRPhoenixPavilionSlot.PhoenixPavilionVipU00b7BetsTo", nil)) : PPLoc(@"BRSlot.PP.Hint", NSLocalizedString(@"BRPhoenixPavilionSlot.3GoldenHatsFreeSpinsNpick", nil));
         self.bannerLabel.textColor = PPGold();
     }
 }
@@ -725,7 +725,7 @@ static UIImage *PPParticleImage(BOOL coin) {
     // While auto-spin runs, the spin button stays live so a tap can stop
     // it, and its title reads STOP.
     if (_autoSpin) { self.spinButton.enabled = YES; self.spinButton.alpha = 1; }
-    [self.spinButton setTitle:_autoSpin ? PPLoc(@"BRSlot.PP.AutoSpin.Stop", @"STOP") : (_bonusMode ? PPLoc(@"BRSlot.PP.FreeSpinsButton", @"FREE SPINS") : PPLoc(@"BRSlot.PP.Spin", @"SPIN")) forState:UIControlStateNormal];
+    [self.spinButton setTitle:_autoSpin ? PPLoc(@"BRSlot.PP.AutoSpin.Stop", NSLocalizedString(@"BRPhoenixPavilionSlot.Stop", nil)) : (_bonusMode ? PPLoc(@"BRSlot.PP.FreeSpinsButton", NSLocalizedString(@"BRPhoenixPavilionSlot.FreeSpins", nil)) : PPLoc(@"BRSlot.PP.Spin", NSLocalizedString(@"BRPhoenixPavilionSlot.Spin", nil))) forState:UIControlStateNormal];
 }
 
 - (void)cycleLines {
@@ -849,7 +849,7 @@ static UIImage *PPParticleImage(BOOL coin) {
     if (_busy || _freeRemaining <= 0) return;
     _busy = YES;
     [self enterBonusMode];
-    [self setMessage:PPLoc(@"BRSlot.PP.Resuming", @"Resuming your free spins…") highlight:YES];
+    [self setMessage:PPLoc(@"BRSlot.PP.Resuming", NSLocalizedString(@"BRPhoenixPavilionSlot.ResumingYourFreeSpins", nil)) highlight:YES];
     if (_pickPending) [self after:0.8 do:^{ [self presentCardPick]; }];
     else [self after:1.0 do:^{ [self beginSpinFree:YES]; }];
 }
@@ -888,7 +888,7 @@ static UIImage *PPParticleImage(BOOL coin) {
     _autoSpin = YES;
     [self updateControls];
     [self haptic:UIImpactFeedbackStyleMedium];
-    [self setMessage:PPLoc(@"BRSlot.PP.AutoSpin.On", @"Auto-spin on — tap SPIN to stop") highlight:YES];
+    [self setMessage:PPLoc(@"BRSlot.PP.AutoSpin.On", NSLocalizedString(@"BRPhoenixPavilionSlot.AutoSpinOnTapSpinTo", nil)) highlight:YES];
     [self autoSpinNext];
 }
 
@@ -900,7 +900,7 @@ static UIImage *PPParticleImage(BOOL coin) {
     if (!_autoSpin) return;
     _autoSpin = NO;
     [self updateControls];
-    [self setMessage:PPLoc(@"BRSlot.PP.AutoSpin.Off", @"Auto-spin off") highlight:NO];
+    [self setMessage:PPLoc(@"BRSlot.PP.AutoSpin.Off", NSLocalizedString(@"BRPhoenixPavilionSlot.AutoSpinOff", nil)) highlight:NO];
 }
 
 - (void)autoSpinNext {
@@ -908,7 +908,7 @@ static UIImage *PPParticleImage(BOOL coin) {
     NSInteger wager = _lines * [self betPerLine];
     if (_balanceChecked && _balance < wager) {
         [self stopAutoSpin];
-        [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+        [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.NeedCoins", NSLocalizedString(@"BRPhoenixPavilionSlot.YouNeedLdCoinsForThat", nil)), (long)wager] highlight:NO];
         [self showCoinStore];
         return;
     }
@@ -923,7 +923,7 @@ static UIImage *PPParticleImage(BOOL coin) {
         // the last bet change — trust the cache and fire immediately
         // instead of waiting on a round trip.
         if (_balance < wager) {
-            [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+            [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.NeedCoins", NSLocalizedString(@"BRPhoenixPavilionSlot.YouNeedLdCoinsForThat", nil)), (long)wager] highlight:NO];
             [self showCoinStore];
             return;
         }
@@ -940,7 +940,7 @@ static UIImage *PPParticleImage(BOOL coin) {
         if (balance < wager) {
             self->_busy = NO;
             [self updateControls];
-            [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+            [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.NeedCoins", NSLocalizedString(@"BRPhoenixPavilionSlot.YouNeedLdCoinsForThat", nil)), (long)wager] highlight:NO];
             [self showCoinStore];
             return;
         }
@@ -961,7 +961,7 @@ static UIImage *PPParticleImage(BOOL coin) {
     self.winLabel.text = @"0";
     [self refreshLabels];
     [self refreshBanner];
-    [self setMessage:PPLoc(@"BRSlot.Spinning", @"Spinning…") highlight:NO];
+    [self setMessage:PPLoc(@"BRSlot.Spinning", NSLocalizedString(@"BRPhoenixPavilionSlot.Spinning", nil)) highlight:NO];
     [self startReelLoops];
     [self.audio playSpinStart];
     [self haptic:UIImpactFeedbackStyleMedium];
@@ -1132,14 +1132,14 @@ static UIImage *PPParticleImage(BOOL coin) {
             // and they open the card pick exactly like a paid trigger. The
             // pick's completion resumes the free-spin chain.
             _bonusMult = 0;
-            [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.MoreSpins", @"+%ld MORE FREE SPINS!"), (long)_lastAwarded] highlight:YES];
+            [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.MoreSpins", NSLocalizedString(@"BRPhoenixPavilionSlot.LdMoreFreeSpins", nil)), (long)_lastAwarded] highlight:YES];
             [self refreshBanner];
             [self after:0.7 do:^{ [self presentCardPick]; }];
             return;
         }
         if (_freeRemaining > 0) {
             if (triggered) {
-                [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.MoreSpins", @"+%ld MORE FREE SPINS!"), (long)_lastAwarded] highlight:YES];
+                [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.MoreSpins", NSLocalizedString(@"BRPhoenixPavilionSlot.LdMoreFreeSpins", nil)), (long)_lastAwarded] highlight:YES];
             }
             [self refreshBanner];
             [self after:triggered ? 1.7 : 0.9 do:^{ [self beginSpinFree:YES]; }];
@@ -1244,7 +1244,7 @@ static NSArray<UIColor *> *PPLineColors(void) {
     NSArray *winners = [res[@"winning_lines"] isKindOfClass:NSArray.class] ? res[@"winning_lines"] : @[];
     if (payout <= 0) {
         [self refreshLabels];
-        [self setMessage:_spinFree ? PPLoc(@"BRSlot.PP.FreeNoWin", @"Free spin · no win")
+        [self setMessage:_spinFree ? PPLoc(@"BRSlot.PP.FreeNoWin", NSLocalizedString(@"BRPhoenixPavilionSlot.FreeSpinNoWin", nil))
                                    : [NSString stringWithFormat:PPLoc(@"BRSlot.PP.NoWin", @"No win · −%ld coins"), (long)_spinWager] highlight:NO];
         [self after:_spinFree ? 0.5 : 0.2 do:completion];
         return;
@@ -1260,9 +1260,9 @@ static NSArray<UIColor *> *PPLineColors(void) {
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return PPNum(v); }];
     [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
-        return [NSString stringWithFormat:PPLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+        return [NSString stringWithFormat:PPLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRPhoenixPavilionSlot.LdEzCoins", nil)), (long)v];
     }];
-    [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.WonCoins", @"Won %ld coins!"), (long)payout] highlight:YES];
+    [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.WonCoins", NSLocalizedString(@"BRPhoenixPavilionSlot.WonLdCoins", nil)), (long)payout] highlight:YES];
 
     NSArray<UIColor *> *palette = PPLineColors();
     NSTimeInterval per = _spinFree ? 1.15 : 1.5;
@@ -1358,7 +1358,7 @@ static NSArray<UIColor *> *PPLineColors(void) {
     CGFloat width = overlay.bounds.size.width;
 
     UILabel *main = [UILabel new];
-    main.text = [NSString stringWithFormat:PPLoc(@"BRSlot.PP.Hats", @"%ld GOLDEN HATS!"), (long)hats];
+    main.text = [NSString stringWithFormat:PPLoc(@"BRSlot.PP.Hats", NSLocalizedString(@"BRPhoenixPavilionSlot.LdGoldenHats", nil)), (long)hats];
     main.font = [UIFont systemFontOfSize:hats >= 5 ? 40 : 34 weight:UIFontWeightBlack];
     main.textColor = PPC(0xFFE48F);
     main.textAlignment = NSTextAlignmentCenter;
@@ -1366,7 +1366,7 @@ static NSArray<UIColor *> *PPLineColors(void) {
     main.layer.shadowOpacity = 1; main.layer.shadowRadius = 8; main.layer.shadowOffset = CGSizeZero;
     main.frame = CGRectMake(0, 0, width, 50);
     UILabel *sub = [UILabel new];
-    sub.text = PPLoc(@"BRSlot.PP.HatsSub", @"金帽 · FREE SPINS UNLOCKED");
+    sub.text = PPLoc(@"BRSlot.PP.HatsSub", NSLocalizedString(@"BRPhoenixPavilionSlot.FreeSpinsUnlocked", nil));
     sub.font = [UIFont systemFontOfSize:15 weight:UIFontWeightHeavy];
     sub.textColor = UIColor.whiteColor;
     sub.textAlignment = NSTextAlignmentCenter;
@@ -1536,7 +1536,7 @@ static NSArray<UIColor *> *PPLineColors(void) {
 
     NSInteger spins = MAX(1, _freeRemaining);
     self.pickTitle = [[UILabel alloc] initWithFrame:CGRectMake(16, height * 0.16, width - 32, 44)];
-    self.pickTitle.text = [NSString stringWithFormat:PPLoc(@"BRSlot.PP.Pick.Title", @"%ld FREE SPINS"), (long)spins];
+    self.pickTitle.text = [NSString stringWithFormat:PPLoc(@"BRSlot.PP.Pick.Title", NSLocalizedString(@"BRPhoenixPavilionSlot.LdFreeSpins", nil)), (long)spins];
     self.pickTitle.font = [UIFont systemFontOfSize:34 weight:UIFontWeightBlack];
     self.pickTitle.textColor = PPC(0xFFE48F);
     self.pickTitle.textAlignment = NSTextAlignmentCenter;
@@ -1550,7 +1550,7 @@ static NSArray<UIColor *> *PPLineColors(void) {
     self.pickPrompt.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     self.pickPrompt.textColor = [UIColor colorWithWhite:1 alpha:.88];
     self.pickPrompt.textAlignment = NSTextAlignmentCenter;
-    self.pickPrompt.text = PPLoc(@"BRSlot.PP.Pick.Shuffling", @"Shuffling…");
+    self.pickPrompt.text = PPLoc(@"BRSlot.PP.Pick.Shuffling", NSLocalizedString(@"BRPhoenixPavilionSlot.Shuffling", nil));
     [overlay addSubview:self.pickTitle]; [overlay addSubview:self.pickSubtitle]; [overlay addSubview:self.pickPrompt];
 
     CGFloat cardWidth = MIN(104, (width - 72) / 3), cardHeight = cardWidth * 1.4;
@@ -1581,7 +1581,7 @@ static NSArray<UIColor *> *PPLineColors(void) {
     if (!self.pickOverlay) return;
     if (step >= total) {
         _pickEnabled = YES;
-        self.pickPrompt.text = PPLoc(@"BRSlot.PP.Pick.Prompt", @"Pick a card. One hides your multiplier for every free spin.");
+        self.pickPrompt.text = PPLoc(@"BRSlot.PP.Pick.Prompt", NSLocalizedString(@"BRPhoenixPavilionSlot.PickACardOneHidesYour", nil));
         return;
     }
     NSInteger a = arc4random_uniform(3);
@@ -1615,7 +1615,7 @@ static NSArray<UIColor *> *PPLineColors(void) {
     NSInteger identity = tap.view.tag;
     [self.audio playCardPick];
     [self haptic:UIImpactFeedbackStyleMedium];
-    self.pickPrompt.text = PPLoc(@"BRSlot.PP.Pick.Wait", @"Opening…");
+    self.pickPrompt.text = PPLoc(@"BRSlot.PP.Pick.Wait", NSLocalizedString(@"BRPhoenixPavilionSlot.Opening", nil));
     [self request:@{@"action": @"pick", @"card": @(identity)} completion:^(NSDictionary *result, NSString *error, NSInteger status) {
         if (self->_leaving) return;
         NSArray *cards = result[@"cards"];
@@ -1625,7 +1625,7 @@ static NSArray<UIColor *> *PPLineColors(void) {
                 [self closePickOverlayThen:^{ self->_busy = NO; [self refreshState]; }];
                 return;
             }
-            self.pickPrompt.text = PPLoc(@"BRSlot.PP.Pick.Retry", @"Couldn't reach the server. Tap a card to try again.");
+            self.pickPrompt.text = PPLoc(@"BRSlot.PP.Pick.Retry", NSLocalizedString(@"BRPhoenixPavilionSlot.CouldnTReachTheServerTap", nil));
             return;
         }
         self->_pickEnabled = NO;
@@ -1679,14 +1679,14 @@ static NSArray<UIColor *> *PPLineColors(void) {
     [self after:2.15 do:^{
         [self.audio playMultiplierReveal:multiplier];
         [self haptic:UIImpactFeedbackStyleHeavy];
-        self.pickPrompt.text = [NSString stringWithFormat:PPLoc(@"BRSlot.PP.Pick.Result", @"Your multiplier: ×%ld"), (long)multiplier];
+        self.pickPrompt.text = [NSString stringWithFormat:PPLoc(@"BRSlot.PP.Pick.Result", NSLocalizedString(@"BRPhoenixPavilionSlot.YourMultiplierLd", nil)), (long)multiplier];
         self.pickPrompt.textColor = PPC(0xFFE48F);
         self.pickPrompt.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
     }];
     [self after:3.3 do:^{
         [self closePickOverlayThen:^{
             [self refreshBanner];
-            [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.BonusStart", @"×%ld free spins begin!"), (long)multiplier] highlight:YES];
+            [self setMessage:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.BonusStart", NSLocalizedString(@"BRPhoenixPavilionSlot.LdFreeSpinsBegin", nil)), (long)multiplier] highlight:YES];
             [self after:0.9 do:^{ [self beginSpinFree:YES]; }];
         }];
     }];
@@ -1715,12 +1715,12 @@ static NSArray<UIColor *> *PPLineColors(void) {
     CGFloat width = overlay.bounds.size.width, height = overlay.bounds.size.height;
 
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(16, height * 0.30, width - 32, 44)];
-    title.text = PPLoc(@"BRSlot.PP.Summary.Title", @"FREE SPINS COMPLETE");
+    title.text = PPLoc(@"BRSlot.PP.Summary.Title", NSLocalizedString(@"BRPhoenixPavilionSlot.FreeSpinsComplete", nil));
     title.font = [UIFont systemFontOfSize:26 weight:UIFontWeightBlack];
     title.textColor = PPC(0xFFE48F);
     title.textAlignment = NSTextAlignmentCenter;
     UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(title.frame) + 4, width - 32, 24)];
-    sub.text = [NSString stringWithFormat:PPLoc(@"BRSlot.PP.Summary.Sub", @"×%ld  ·  TOTAL WIN"), (long)MAX(1, mult)];
+    sub.text = [NSString stringWithFormat:PPLoc(@"BRSlot.PP.Summary.Sub", NSLocalizedString(@"BRPhoenixPavilionSlot.LdTotalWin", nil)), (long)MAX(1, mult)];
     sub.font = [UIFont systemFontOfSize:15 weight:UIFontWeightHeavy];
     sub.textColor = PPGold();
     sub.textAlignment = NSTextAlignmentCenter;
@@ -1731,7 +1731,7 @@ static NSArray<UIColor *> *PPLineColors(void) {
     amount.textAlignment = NSTextAlignmentCenter;
     amount.adjustsFontSizeToFitWidth = YES;
     UILabel *hint = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(amount.frame) + 12, width - 32, 20)];
-    hint.text = PPLoc(@"BRSlot.PP.Summary.Tap", @"Tap to continue");
+    hint.text = PPLoc(@"BRSlot.PP.Summary.Tap", NSLocalizedString(@"BRPhoenixPavilionSlot.TapToContinue", nil));
     hint.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
     hint.textColor = [UIColor colorWithWhite:1 alpha:.6];
     hint.textAlignment = NSTextAlignmentCenter;
@@ -1755,7 +1755,7 @@ static NSArray<UIColor *> *PPLineColors(void) {
     [self exitBonusMode];
     _busy = NO;
     [self updateControls];
-    [self setMessage:PPLoc(@"BRSlot.PP.Idle", @"Match 3 or more symbols from the left on a payline.") highlight:NO];
+    [self setMessage:PPLoc(@"BRSlot.PP.Idle", NSLocalizedString(@"BRPhoenixPavilionSlot.Match3OrMoreSymbolsFrom", nil)) highlight:NO];
     [self refreshState];
     if (_autoSpin) [self after:0.45 do:^{ [self autoSpinNext]; }];
 }

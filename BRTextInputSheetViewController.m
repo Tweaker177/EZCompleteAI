@@ -107,13 +107,13 @@
 /// view whose bottom edge subsequent content should anchor below.
 - (UIView *)buildHeaderRow {
     UIButton *cancelButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [cancelButton setTitle:@"Cancel" forState:UIControlStateNormal];
+    [cancelButton setTitle:NSLocalizedString(@"BRTextInputSheet.Cancel", nil) forState:UIControlStateNormal];
     cancelButton.tintColor = [UIColor systemGrayColor];
     cancelButton.titleLabel.font = [UIFont systemFontOfSize:17.0];
     [cancelButton addTarget:self action:@selector(handleCancelTapped) forControlEvents:UIControlEventTouchUpInside];
 
     UIButton *saveButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [saveButton setTitle:(self.saveButtonTitle.length ? self.saveButtonTitle : @"Save") forState:UIControlStateNormal];
+    [saveButton setTitle:(self.saveButtonTitle.length ? self.saveButtonTitle : NSLocalizedString(@"BRTextInputSheet.Save", nil)) forState:UIControlStateNormal];
     saveButton.tintColor = [UIColor systemYellowColor];
     saveButton.titleLabel.font = [UIFont boldSystemFontOfSize:17.0];
     [saveButton addTarget:self action:@selector(handleSaveTapped) forControlEvents:UIControlEventTouchUpInside];
