@@ -64,7 +64,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Support & Feedback";
+    self.title = NSLocalizedString(@"EZSupport.SupportFeedback", nil);
     self.view.backgroundColor = [UIColor systemBackgroundColor];
 
     self.navigationItem.leftBarButtonItem =
@@ -72,7 +72,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
                                                       target:self
                                                       action:@selector(cancelTapped)];
     self.navigationItem.rightBarButtonItem =
-        [[UIBarButtonItem alloc] initWithTitle:@"Send"
+        [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZSupport.Send", nil)
                                          style:UIBarButtonItemStyleDone
                                         target:self
                                         action:@selector(sendTapped)];
@@ -119,7 +119,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
     introLabel.adjustsFontSizeToFitWidth = YES;
     introLabel.minimumScaleFactor = 0.5;
     introLabel.text =
-        @"Describe your issue or feedback below. Your current app settings "
+        NSLocalizedString(@"EZSupport.DescribeYourIssueOrFeedbackBelow", nil)
          "(no API keys) will be included automatically to help diagnose problems.";
     introLabel.font          = [UIFont systemFontOfSize:14];
     introLabel.textColor     = [UIColor secondaryLabelColor];
@@ -130,7 +130,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
     y += introLabel.frame.size.height + 14;
 
     // ── Message text view ────────────────────────────────────────────────────
-    UILabel *messageLabel = [self makeSectionLabel:@"Your message:" y:&y];
+    UILabel *messageLabel = [self makeSectionLabel:NSLocalizedString(@"EZSupport.YourMessage", nil) y:&y];
     (void)messageLabel; // used for layout side-effect
 
     self.messageTextView = [[UITextView alloc] initWithFrame:CGRectMake(16, y, contentWidth, 160)];
@@ -142,7 +142,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
     self.messageTextView.textContainerInset   = UIEdgeInsetsMake(10, 8, 10, 8);
     self.messageTextView.delegate             = self;
     // Placeholder text — cleared on first edit via delegate
-    self.messageTextView.text                 = @"Describe your issue or feedback here...";
+    self.messageTextView.text                 = NSLocalizedString(@"EZSupport.DescribeYourIssueOrFeedbackHere", nil);
     self.messageTextView.textColor            = [UIColor placeholderTextColor];
     [self.scrollView addSubview:self.messageTextView];
     y += 170;
@@ -157,7 +157,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
     UILabel *logToggleLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, y, contentWidth - 60, 22)];
     logToggleLabel.adjustsFontSizeToFitWidth = YES;
     logToggleLabel.minimumScaleFactor = 0.5;
-    logToggleLabel.text      = @"Include debug log";
+    logToggleLabel.text      = NSLocalizedString(@"EZSupport.IncludeDebugLog", nil);
     logToggleLabel.font      = [UIFont systemFontOfSize:15];
     logToggleLabel.textColor = [UIColor labelColor];
     [self.scrollView addSubview:logToggleLabel];
@@ -174,7 +174,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
     logHintLabel.adjustsFontSizeToFitWidth = YES;
     logHintLabel.minimumScaleFactor = 0.5;
     logHintLabel.text =
-        @"The debug log records model calls and errors. It does not contain message content.";
+        NSLocalizedString(@"EZSupport.TheDebugLogRecordsModelCalls", nil);
     logHintLabel.font          = [UIFont systemFontOfSize:12];
     logHintLabel.textColor     = [UIColor secondaryLabelColor];
     logHintLabel.numberOfLines = 0;
@@ -193,7 +193,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
     UILabel *usageToggleLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, y, contentWidth - 60, 22)];
     usageToggleLabel.adjustsFontSizeToFitWidth = YES;
     usageToggleLabel.minimumScaleFactor = 0.5;
-    usageToggleLabel.text      = @"Include coin usage";
+    usageToggleLabel.text      = NSLocalizedString(@"EZSupport.IncludeCoinUsage", nil);
     usageToggleLabel.font      = [UIFont systemFontOfSize:15];
     usageToggleLabel.textColor = [UIColor labelColor];
     [self.scrollView addSubview:usageToggleLabel];
@@ -222,7 +222,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
     y += usageHintLabel.frame.size.height + 16;
 
     // ── Settings snapshot preview ─────────────────────────────────────────────
-    [self makeSectionLabel:@"Settings that will be included:" y:&y];
+    [self makeSectionLabel:NSLocalizedString(@"EZSupport.SettingsThatWillBeIncluded", nil) y:&y];
 
     self.settingsPreviewLabel =
         [[UILabel alloc] initWithFrame:CGRectMake(16, y, contentWidth, 0)];
@@ -281,16 +281,16 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
 
     // Collect the keys we actually care about presenting
     NSDictionary<NSString *, NSString *> *knownSettings = @{
-        @"selectedModel"    : @"Selected Model",
-        @"temperature"      : @"Temperature",
-        @"frequency"        : @"Freq Penalty",
-        @"webSearchEnabled" : @"Web Search",
-        @"webSearchLocation": @"Web Search Location",
-        @"soraModel"        : @"Sora Model",
-        @"soraSize"         : @"Sora Resolution",
-        @"soraDuration"     : @"Sora Duration",
-        @"elevenVoiceID"    : @"ElevenLabs Voice ID",
-        @"systemMessage"    : @"System Message",
+        @"selectedModel"    : NSLocalizedString(@"EZSupport.SelectedModel", nil),
+        @"temperature"      : NSLocalizedString(@"EZSupport.Temperature", nil),
+        @"frequency"        : NSLocalizedString(@"EZSupport.FreqPenalty", nil),
+        @"webSearchEnabled" : NSLocalizedString(@"EZSupport.WebSearch", nil),
+        @"webSearchLocation": NSLocalizedString(@"EZSupport.WebSearchLocation", nil),
+        @"soraModel"        : NSLocalizedString(@"EZSupport.SoraModel", nil),
+        @"soraSize"         : NSLocalizedString(@"EZSupport.SoraResolution", nil),
+        @"soraDuration"     : NSLocalizedString(@"EZSupport.SoraDuration", nil),
+        @"elevenVoiceID"    : NSLocalizedString(@"EZSupport.ElevenlabsVoiceId", nil),
+        @"systemMessage"    : NSLocalizedString(@"EZSupport.SystemMessage", nil),
     };
 
     // Ordered display sequence
@@ -322,24 +322,24 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
 
         NSString *displayName = knownSettings[key] ?: key;
         id value = [defaults objectForKey:key];
-        NSString *valueString = @"(not set)";
+        NSString *valueString = NSLocalizedString(@"EZSupport.NotSet", nil);
 
         if ([key isEqualToString:@"systemMessage"]) {
             // Include the full system message — important context when debugging
             NSString *sysMsg = [defaults stringForKey:key] ?: @"";
-            valueString = sysMsg.length > 0 ? sysMsg : @"(not set)";
+            valueString = sysMsg.length > 0 ? sysMsg : NSLocalizedString(@"EZSupport.NotSet", nil);
         } else if ([key isEqualToString:@"webSearchEnabled"]) {
             valueString = [defaults boolForKey:key] ? @"ON" : @"OFF";
         } else if ([key isEqualToString:@"temperature"] ||
                    [key isEqualToString:@"frequency"]) {
             valueString = value ? [NSString stringWithFormat:@"%.2f",
-                                   [defaults floatForKey:key]] : @"(not set)";
+                                   [defaults floatForKey:key]] : NSLocalizedString(@"EZSupport.NotSet", nil);
         } else if ([key isEqualToString:@"soraDuration"]) {
             NSInteger dur = [defaults integerForKey:key];
-            valueString = dur > 0 ? [NSString stringWithFormat:@"%lds", (long)dur] : @"(not set)";
+            valueString = dur > 0 ? [NSString stringWithFormat:@"%lds", (long)dur] : NSLocalizedString(@"EZSupport.NotSet", nil);
         } else {
             valueString = ([value isKindOfClass:[NSString class]] && ((NSString *)value).length > 0)
-                ? (NSString *)value : @"(not set)";
+                ? (NSString *)value : NSLocalizedString(@"EZSupport.NotSet", nil);
         }
 
         // Align the colon column for readability
@@ -378,8 +378,8 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
                       && self.messageTextView.text.length > 0;
     if (!hasMessage) {
         UIAlertController *alert =
-            [UIAlertController alertControllerWithTitle:@"Message Required"
-                                                message:@"Please describe your issue or feedback before sending."
+            [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZSupport.MessageRequired", nil)
+                                                message:NSLocalizedString(@"EZSupport.PleaseDescribeYourIssueOrFeedback", nil)
                                          preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"OK"
                                                   style:UIAlertActionStyleDefault
@@ -392,8 +392,8 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
     NSString *recipientEmail = [EZKeyVault loadKeyForIdentifier:EZVaultKeySupportEmail];
     if (!recipientEmail.length) {
         UIAlertController *alert =
-            [UIAlertController alertControllerWithTitle:@"Support Unavailable"
-                                                message:@"Support contact could not be loaded. "
+            [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZSupport.SupportUnavailable", nil)
+                                                message:NSLocalizedString(@"EZSupport.SupportContactCouldNotBeLoaded", nil)
                                                          "Please update the app and try again."
                                          preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"OK"
@@ -417,7 +417,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 // Restore the Send button regardless of outcome
                 self.navigationItem.rightBarButtonItem =
-                    [[UIBarButtonItem alloc] initWithTitle:@"Send"
+                    [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZSupport.Send", nil)
                                                      style:UIBarButtonItemStyleDone
                                                     target:self
                                                     action:@selector(sendTapped)];
@@ -542,7 +542,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
     // Build app version string for the subject line
     NSDictionary *infoPlist = [NSBundle mainBundle].infoDictionary;
     NSString *appVersion    = infoPlist[@"CFBundleShortVersionString"] ?: @"?";
-    NSString *subject       = [NSString stringWithFormat:@"EZCompleteAI v%@ — Support Request",
+    NSString *subject       = [NSString stringWithFormat:NSLocalizedString(@"EZSupport.EzcompleteaiVSupportRequest", nil),
                                 appVersion];
 
     // Coin balance summary — always inline in the body regardless of CSV toggle
@@ -633,8 +633,8 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
 
     if (!mailtoURL || ![[UIApplication sharedApplication] canOpenURL:mailtoURL]) {
         UIAlertController *noMailAlert =
-            [UIAlertController alertControllerWithTitle:@"No Mail App Found"
-                                                message:@"Could not find a mail app to send with. "
+            [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZSupport.NoMailAppFound", nil)
+                                                message:NSLocalizedString(@"EZSupport.CouldNotFindAMailApp", nil)
                                                          "Please install or configure a mail app and try again."
                                          preferredStyle:UIAlertControllerStyleAlert];
         [noMailAlert addAction:[UIAlertAction actionWithTitle:@"OK"
@@ -655,8 +655,8 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
             EZLog(EZLogLevelError, @"SUPPORT", @"mailto: URL failed to open");
             dispatch_async(dispatch_get_main_queue(), ^{
                 UIAlertController *failAlert =
-                    [UIAlertController alertControllerWithTitle:@"Could Not Open Mail"
-                                                        message:@"The mail app could not be opened. "
+                    [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZSupport.CouldNotOpenMail", nil)
+                                                        message:NSLocalizedString(@"EZSupport.TheMailAppCouldNotBe", nil)
                                                                  "Please try again or send feedback manually."
                                                  preferredStyle:UIAlertControllerStyleAlert];
                 [failAlert addAction:[UIAlertAction actionWithTitle:@"OK"
@@ -692,7 +692,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
                 // User cancelled the mail sheet — stay on the support VC so they can try again
                 break;
             case MFMailComposeResultFailed:
-                EZLogf(EZLogLevelError, @"SUPPORT", @"Mail send failed: %@", error.localizedDescription);
+                EZLogf(EZLogLevelError, @"SUPPORT", NSLocalizedString(@"EZSupport.MailSendFailed", nil), error.localizedDescription);
                 [self showSendError:error];
                 break;
             case MFMailComposeResultSaved:
@@ -704,11 +704,11 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
 }
 
 - (void)showSendError:(nullable NSError *)error {
-    NSString *detail = error.localizedDescription ?: @"Unknown error.";
+    NSString *detail = error.localizedDescription ?: NSLocalizedString(@"EZSupport.UnknownError", nil);
     UIAlertController *alert =
-        [UIAlertController alertControllerWithTitle:@"Send Failed"
+        [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZSupport.SendFailed", nil)
                                             message:[NSString stringWithFormat:
-                                                     @"The email could not be sent. %@", detail]
+                                                     NSLocalizedString(@"EZSupport.TheEmailCouldNotBeSent", nil), detail]
                                      preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK"
                                               style:UIAlertActionStyleDefault
@@ -731,7 +731,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
 
 - (void)textViewDidEndEditing:(UITextView *)textView {
     if (textView == self.messageTextView && textView.text.length == 0) {
-        textView.text      = @"Describe your issue or feedback here...";
+        textView.text      = NSLocalizedString(@"EZSupport.DescribeYourIssueOrFeedbackHere", nil);
         textView.textColor = [UIColor placeholderTextColor];
     }
 }
