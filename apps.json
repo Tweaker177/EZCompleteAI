@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.52",
+          "buildVersion": "7.2.52",
+          "date": "2026-12-11",
+          "localizedDescription": "## What's Changed\n* Penny: win tiers vs the real spin bet; wordmark right padding by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/507\n* Dubbing: no refresh button; status points at History tab by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/508\n* Dubbing Create: spread the three steps across the screen by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/509\n* Win video: draw frames unflipped so exports are upright by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/510\n* Gallery: trash button in select mode; styled delete confirmation by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/511\n* Promo card: one-time per user — claimed promos stop headlining by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/512\n* Dubbing V1: fix 402 video pairing, main-thread video copy, mux stall, history <null> by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/513\n* Drawer: styled Restore Conversation card instead of the stock alert by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/514\n* Featured share limit: 12 MB → 25 MB (TTS clips and sounds) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/515\n* Music reference upload cap: 12 MB → 25 MB by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/516\n* TTS History: Voice Studio look — card rows, filter chips, gold segments by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/517\n* Fix build: restore card gesture uses target-action, not a BlocksKit init by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/519\n* TTS History: filter chips show full titles, card meta row cannot overflow by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/520\n* TTS: Create | History segments move to their own full-width line by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/521\n* TTS History chips: sizeToFit sizing, smaller title font by @Tweaker177 in…",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.52/EZCompleteUI-7.2.52-release.ipa",
+          "size": 11944613,
+          "sha256": "66cdbb8367fd9c93eb358797fa2438ebd1e3db99b59a67196648d339268e5226",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.50",
           "buildVersion": "7.2.50",
           "date": "2026-12-09",
