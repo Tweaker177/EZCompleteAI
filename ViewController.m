@@ -1533,7 +1533,6 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
            @"gpt-6-astra",
            @"gpt-6.2-sol", @"gpt-6.1-sol", @"gpt-6.1-terra", @"gpt-6-luna",
            @"gpt-5-pro", @"gpt-5", @"gpt-5-mini",
-           @"gpt-4o", @"gpt-4o-mini",
            // ── Image Generation & Edit ───────────────────────────────────────
            @"gpt-image-2.6-sunburst", // precision image editing — low/medium/high/xhigh/max + complexity, GIF
            @"gpt-image-2.6-flare",    // newest, fastest — low/medium/high/xhigh/max + complexity, GIF
@@ -1572,10 +1571,14 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                [self.selectedModel isEqualToString:@"chatgpt-image-latest"]) {
         self.selectedModel = @"gpt-image-2";
     } else if ([self.selectedModel isEqualToString:@"gpt-4"] ||
-               [self.selectedModel isEqualToString:@"gpt-4-turbo"]) {
-        self.selectedModel = @"gpt-4o";
-    } else if ([self.selectedModel isEqualToString:@"gpt-3.5-turbo"]) {
-        self.selectedModel = @"gpt-4o-mini";
+               [self.selectedModel isEqualToString:@"gpt-4-turbo"] ||
+               [self.selectedModel isEqualToString:@"gpt-4o"] ||
+               [self.selectedModel isEqualToString:@"gpt-4o-mini"] ||
+               [self.selectedModel isEqualToString:@"gpt-3.5-turbo"]) {
+        // GPT-4 left the picker: it charged standard-tier coins for a
+        // two-generations-old model. Saved picks land on Luna, the
+        // cheapest model served.
+        self.selectedModel = @"gpt-6-luna";
     }
     [[NSUserDefaults standardUserDefaults] setObject:self.selectedModel forKey:@"selectedModel"];
     self.webSearchEnabled  = [[NSUserDefaults standardUserDefaults] boolForKey:@"webSearchEnabled"];
@@ -1709,6 +1712,14 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 
     self.activeThread       = thread;
     self.selectedModel      = thread.modelName ?: self.selectedModel;
+    // Threads saved on GPT-4 migrate the same way the saved default does.
+    if ([self.selectedModel isEqualToString:@"gpt-4o"] ||
+        [self.selectedModel isEqualToString:@"gpt-4o-mini"] ||
+        [self.selectedModel isEqualToString:@"gpt-4"] ||
+        [self.selectedModel isEqualToString:@"gpt-4-turbo"] ||
+        [self.selectedModel isEqualToString:@"gpt-3.5-turbo"]) {
+        self.selectedModel = @"gpt-6-luna";
+    }
     self.lastImageLocalPath = thread.lastImageLocalPath;
     self.lastUserPrompt     = nil;
     self.lastAIResponse     = nil;
@@ -3288,11 +3299,11 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         ![self isGptImage1Family:self.selectedModel]
         ) {
         NSString *prev     = self.selectedModel;
-        self.selectedModel = @"gpt-4o";
-        [self.modelButton setTitle:@"Model: gpt-4o" forState:UIControlStateNormal];
+        self.selectedModel = @"gpt-6-luna";
+        [self.modelButton setTitle:@"Model: gpt-6-luna" forState:UIControlStateNormal];
         [self appendToChat:[NSString stringWithFormat:
             @"[System: Image attached — %@ doesn't support vision. "
-            @"Switched to gpt-4o. Ask a question or describe an edit.]", prev]];
+            @"Switched to gpt-6-luna. Ask a question or describe an edit.]", prev]];
     } else {
         [self appendToChat:[NSString stringWithFormat:
             @"[System: Image %@ attached. Ask a question, describe an edit, or request a new image.]", name]];
@@ -4324,9 +4335,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
     // ── Guard: Whisper is transcription-only, not a chat model ───────────────
     if ([self.selectedModel isEqualToString:@"whisper-1"]) {
-        self.selectedModel = @"gpt-4o";
-        [self.modelButton setTitle:@"Model: gpt-4o" forState:UIControlStateNormal];
-        [self appendToChat:@"[System: Whisper is for audio transcription only — switched to gpt-4o for chat]"];
+        self.selectedModel = @"gpt-6-luna";
+        [self.modelButton setTitle:@"Model: gpt-6-luna" forState:UIControlStateNormal];
+        [self appendToChat:@"[System: Whisper is for audio transcription only — switched to gpt-6-luna for chat]"];
     }
 
     // Auto mode (PR #76): the server picks the chat model, so a stale
@@ -4770,11 +4781,11 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // whole request. This happens before context, token, and billing setup so
     // every downstream decision uses the actual model being sent.
     if (self.webSearchEnabled && [self.selectedModel isEqualToString:@"gpt-4-turbo"]) {
-        self.selectedModel = @"gpt-4o";
-        [self.modelButton setTitle:@"Model: gpt-4o" forState:UIControlStateNormal];
+        self.selectedModel = @"gpt-6-luna";
+        [self.modelButton setTitle:@"Model: gpt-6-luna" forState:UIControlStateNormal];
         [defaults setObject:self.selectedModel forKey:@"selectedModel"];
-        [self appendToChat:@"[System: GPT-4 Turbo does not support web search — switched to GPT-4o for this request.]"];
-        EZLog(EZLogLevelInfo, @"WEBSEARCH", @"GPT-4 Turbo → GPT-4o for web search");
+        [self appendToChat:@"[System: GPT-4 Turbo does not support web search — switched to gpt-6-luna for this request.]"];
+        EZLog(EZLogLevelInfo, @"WEBSEARCH", @"GPT-4 Turbo → gpt-6-luna for web search");
     }
 
     // GPT-5.x models and GPT-6 family models use the Responses API.
