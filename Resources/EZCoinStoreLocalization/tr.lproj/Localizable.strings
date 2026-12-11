@@ -146,3 +146,4 @@
 "EZCoinStore.FreeSpins.Message" = "Brainrot Slots'ta %ld ücretsiz dönüş kazandınız — bir deneyin!";
 "EZCoinStore.FreeSpins.PlayNow" = "Şimdi Oyna";
 "EZCoinStore.FreeSpins.Later" = "Sonra";
+"EZCoinStore.RecommendedPlanTitle" = "Sizin için harika bir plan";

@@ -758,6 +758,18 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 @property (nonatomic, assign) BOOL          subscriptionCard;
 
+@property (nonatomic, strong) UILabel     *recommendedLabel;
+
+@property (nonatomic, strong) UIColor     *accentColor;
+
+// The plan the store currently presents as chosen: thick full-accent
+// border so it reads as selected. Set after configureWithItem:.
+@property (nonatomic, assign) BOOL          planSelected;
+
+// "A great plan for you" title at the top of the card (the recommended
+// plan while it is the selected one). Grows the row; see heightForRow.
+@property (nonatomic, assign) BOOL          showsRecommendation;
+
 @property (nonatomic, copy)   void (^onAction)(void);
 
 @property (nonatomic, copy)   void (^onAnnualAction)(void);
@@ -926,6 +938,20 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         [self.cardView addSubview:self.annualButton];
 
+        self.recommendedLabel = [[UILabel alloc] init];
+
+        self.recommendedLabel.font = [UIFont boldSystemFontOfSize:15];
+
+        self.recommendedLabel.textAlignment = NSTextAlignmentCenter;
+
+        self.recommendedLabel.adjustsFontSizeToFitWidth = YES;
+
+        self.recommendedLabel.minimumScaleFactor = 0.7;
+
+        self.recommendedLabel.hidden = YES;
+
+        [self.cardView addSubview:self.recommendedLabel];
+
     }
 
     return self;
@@ -936,9 +962,25 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     UIColor *accentColor = item.accentColor ?: [UIColor systemBlueColor];
 
+    self.accentColor = accentColor;
+
     self.cardView.backgroundColor   = [accentColor colorWithAlphaComponent:0.12];
 
     self.cardView.layer.borderColor = [accentColor colorWithAlphaComponent:0.3].CGColor;
+
+    self.cardView.layer.borderWidth = 1;
+
+    // Selection is the caller's call, made after configure; a reused
+    // cell never carries the last plan's border or title into this one.
+    _planSelected = NO;
+
+    _showsRecommendation = NO;
+
+    self.recommendedLabel.hidden = YES;
+
+    self.recommendedLabel.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.RecommendedPlanTitle", nil, [NSBundle mainBundle], @"A great plan for you", @"Title at the top of the recommended subscription plan card");
+
+    self.recommendedLabel.textColor = accentColor;
 
     self.coinImageView.image  = coinImage;
 
@@ -1079,6 +1121,50 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 }
 
+- (void)setPlanSelected:(BOOL)planSelected {
+
+    _planSelected = planSelected;
+
+    [self applySelectionStyle];
+
+}
+
+- (void)setShowsRecommendation:(BOOL)showsRecommendation {
+
+    _showsRecommendation = showsRecommendation;
+
+    [self applySelectionStyle];
+
+    [self setNeedsLayout];
+
+}
+
+- (void)applySelectionStyle {
+
+    UIColor *accentColor = self.accentColor ?: [UIColor systemBlueColor];
+
+    if (self.planSelected) {
+
+        self.cardView.layer.borderWidth = 2.5;
+
+        self.cardView.layer.borderColor = accentColor.CGColor;
+
+        self.cardView.backgroundColor = [accentColor colorWithAlphaComponent:0.18];
+
+    } else {
+
+        self.cardView.layer.borderWidth = 1;
+
+        self.cardView.layer.borderColor = [accentColor colorWithAlphaComponent:0.3].CGColor;
+
+        self.cardView.backgroundColor = [accentColor colorWithAlphaComponent:0.12];
+
+    }
+
+    self.recommendedLabel.hidden = !self.showsRecommendation;
+
+}
+
 - (void)actionTapped {
 
     if (self.onAction) self.onAction();
@@ -1108,7 +1194,12 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     // top-up cards do not make the coin appear to sink toward the bottom.
     CGFloat buttonHeight = 40;
     CGFloat actionTop = cardHeight - buttonHeight - cellPadding;
-    CGFloat infoTop = cellPadding;
+    // The recommendation title owns a strip at the top of the card;
+    // everything else slides down under it (the row is taller by the
+    // same amount — see heightForRowAtIndexPath).
+    CGFloat recommendationShift = self.showsRecommendation ? 28 : 0;
+    self.recommendedLabel.frame = CGRectMake(cellPadding, 6, cardWidth - cellPadding * 2, 24);
+    CGFloat infoTop = cellPadding + recommendationShift;
     CGFloat infoBottom = MAX(infoTop, actionTop - 8);
     CGFloat infoHeight = infoBottom - infoTop;
     CGFloat coinSize = MIN(60, MAX(42, infoHeight - 10));
@@ -1123,18 +1214,18 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     CGFloat rightX = cardWidth - rightColumnWidth - cellPadding;
     CGFloat textW = MAX(92, rightX - textX - 8);
 
-    self.titleLabel.frame    = CGRectMake(textX, cellPadding, textW, 40);
+    self.titleLabel.frame    = CGRectMake(textX, cellPadding + recommendationShift, textW, 40);
 
-    self.subtitleLabel.frame = CGRectMake(textX, cellPadding + 42, textW, 54);
+    self.subtitleLabel.frame = CGRectMake(textX, cellPadding + 42 + recommendationShift, textW, 54);
 
-    self.priceLabel.frame = CGRectMake(rightX, cellPadding, rightColumnWidth, 38);
+    self.priceLabel.frame = CGRectMake(rightX, cellPadding + recommendationShift, rightColumnWidth, 38);
 
-    self.badgeLabel.frame = CGRectMake(rightX, cellPadding + 42, rightColumnWidth, 30);
+    self.badgeLabel.frame = CGRectMake(rightX, cellPadding + 42 + recommendationShift, rightColumnWidth, 30);
 
     // The footnote fills whatever room is left above the purchase button, so
     // short top-up cards get a line or two and the taller subscription cards
     // (promo layout) get the full four lines — it never runs under the button.
-    CGFloat footnoteTop    = cellPadding + 74;
+    CGFloat footnoteTop    = cellPadding + 74 + recommendationShift;
     CGFloat footnoteHeight = MAX(0, MIN(48, actionTop - 6 - footnoteTop));
     self.footnoteLabel.frame = CGRectMake(rightX, footnoteTop, rightColumnWidth, footnoteHeight);
 
@@ -1197,6 +1288,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 @property (nonatomic, strong) NSString                *pendingPurchaseType;  // @"subscription" or @"topup"
 
 @property (nonatomic, strong) NSString                *pendingTierName;      // Reserved for subscription retry logic (currently unused)
+
+@property (nonatomic, copy)   NSString                *selectedPlanTier;     // Plan presented as chosen (thick border); Ultra by default, tapping another plan card moves it
 
 @property (nonatomic, strong) NSString                *pendingOrderID;
 
@@ -1458,6 +1551,11 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     [super viewDidLoad];
 
     self.season = [EZCoinStoreSeason seasonForKind:[EZCoinStoreSeason currentKind]];
+
+    // People like being told what to buy: the $20/month Ultra plan
+    // starts out presented as the chosen one, titled "A great plan
+    // for you", until they tap a different plan.
+    self.selectedPlanTier = kTierUltra;
 
     self.title = self.season.storeTitle ?: NSLocalizedString(@"EZCoinStore.Title", @"Coin store navigation title");
 
@@ -2780,13 +2878,69 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     // short "BUY 1 GET 1" badge and never need the taller layout.
 
-    if (indexPath.section == 0 && self.isPromoActive) {
+    CGFloat height = (indexPath.section == 0 && self.isPromoActive) ? 222 : 184;
 
-        return 222;
+    // The recommended plan's card carries its title strip on top.
+    if (indexPath.section == 0 && indexPath.row < (NSInteger)self.items.count) {
+
+        EZStoreItem *item = self.items[indexPath.row];
+
+        if ([self itemShowsRecommendation:item]) height += 28;
 
     }
 
-        return 184;
+    return height;
+
+}
+
+- (BOOL)itemIsSelectedPlan:(EZStoreItem *)item {
+
+    return item.type == EZStoreItemTypeSubscription && !item.isCurrentPlan
+        && [item.planOrPackageID isEqualToString:self.selectedPlanTier];
+
+}
+
+- (BOOL)itemShowsRecommendation:(EZStoreItem *)item {
+
+    // Only the recommended plan carries the title, and only while it
+    // is the selected one — choosing another plan removes it, tapping
+    // back to Ultra brings it back.
+    return [self itemIsSelectedPlan:item]
+        && [item.planOrPackageID isEqualToString:kTierUltra];
+
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+
+    [tableView deselectRowAtIndexPath:indexPath animated:NO];
+
+    if (indexPath.section != 0 || indexPath.row >= (NSInteger)self.items.count) return;
+
+    EZStoreItem *item = self.items[indexPath.row];
+
+    if (item.type != EZStoreItemTypeSubscription || item.isCurrentPlan) return;
+
+    if ([item.planOrPackageID isEqualToString:self.selectedPlanTier]) return;
+
+    self.selectedPlanTier = item.planOrPackageID;
+
+    // Reload the plan section so the border (and the recommendation
+    // title + its row height) move with animation. The purchase
+    // buttons are untouched — selection is presentation, buying is
+    // still the button's job.
+    NSMutableArray<NSIndexPath *> *planRows = [NSMutableArray array];
+
+    for (NSInteger row = 0; row < (NSInteger)self.visibleSubscriptionCount; row++) {
+
+        [planRows addObject:[NSIndexPath indexPathForRow:row inSection:0]];
+
+    }
+
+    [tableView beginUpdates];
+
+    [tableView reloadRowsAtIndexPaths:planRows withRowAnimation:UITableViewRowAnimationFade];
+
+    [tableView endUpdates];
 
 }
 
@@ -2803,6 +2957,10 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         EZStoreItem *item = self.items[itemIndex];
 
         [cell configureWithItem:item coinImage:self.coinImage];
+
+        cell.planSelected = [self itemIsSelectedPlan:item];
+
+        cell.showsRecommendation = [self itemShowsRecommendation:item];
 
         __weak typeof(self) weakSelf = self;
 

@@ -146,3 +146,4 @@
 "EZCoinStore.FreeSpins.Message" = "Brainrot Slots에서 무료 스핀 %ld회를 받았습니다 — 한번 돌려보세요!";
 "EZCoinStore.FreeSpins.PlayNow" = "지금 플레이";
 "EZCoinStore.FreeSpins.Later" = "나중에";
+"EZCoinStore.RecommendedPlanTitle" = "당신에게 딱 맞는 플랜";
