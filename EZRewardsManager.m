@@ -628,21 +628,36 @@ static UIImage *RWSparkImage(void) {
     [haptic notificationOccurred:UINotificationFeedbackTypeSuccess];
 
     __block BOOL finished = NO;
+    __block BOOL claimInFlight = NO;
     dispatch_block_t finish = ^{
         if (finished) return;
         finished = YES;
         [self fadeOutAndRemove:overlay slideUp:card completion:done];
     };
+    // The card no longer dims the game, so ignoring it must not leave it
+    // pinned over the top of the screen forever or stall every later
+    // celebration behind it (showingBanner only clears when done runs).
+    // Dismiss it like Later after a few seconds unless a claim is in flight;
+    // a failed claim re-arms the timer so Try again gets the same window.
+    dispatch_block_t scheduleAutoDismiss = ^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (!finished && !claimInFlight) finish();
+        });
+    };
+    scheduleAutoDismiss();
     [later addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) { finish(); }] forControlEvents:UIControlEventTouchUpInside];
 
     __weak UIButton *weakClaim = claim;
     [claim addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) {
         UIButton *button = weakClaim;
+        claimInFlight = YES;
         button.enabled = NO;
         status.hidden = YES;
         [button setTitle:@"Claiming..." forState:UIControlStateNormal];
         [self claimTask:taskId completion:^(NSDictionary *json, NSString *errorMessage) {
             if (errorMessage) {
+                claimInFlight = NO;
+                scheduleAutoDismiss();
                 status.text = errorMessage;
                 status.hidden = NO;
                 [button setTitle:@"Try again" forState:UIControlStateNormal];
