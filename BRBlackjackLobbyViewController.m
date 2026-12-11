@@ -23,7 +23,6 @@
 #import "BRBlackjackLobbyViewController.h"
 #import "BRBlackjackAPI.h"
 #import "BRBlackjackTableViewController.h"
-#import "BRRouletteLobbyViewController.h"
 #import "EZCoinStoreViewController.h"
 
 static const NSTimeInterval kLobbyRefreshInterval = 5.0;
@@ -179,25 +178,6 @@ typedef NS_ENUM(NSInteger, BRBJLobbyChipStyle) {
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:pill];
     [self updateBalancePill];
 
-    // Entry to the roulette tables, which share the coin balance and
-    // chat of this lobby. It gets a second header line under the nav
-    // bar: squeezed into the nav bar beside the back button and the
-    // balance pill, it truncated the Blackjack title to "Black...".
-    UIView *secondLine = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 52)];
-    secondLine.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    UIButton *roulette = [UIButton buttonWithType:UIButtonTypeSystem];
-    roulette.translatesAutoresizingMaskIntoConstraints = NO;
-    [roulette setTitle:NSLocalizedStringWithDefaultValue(@"BRRoulette.Lobby.Button", nil, NSBundle.mainBundle, @"🎡 Roulette", nil)
-              forState:UIControlStateNormal];
-    roulette.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
-    [roulette setTitleColor:BRBJLobbyGold() forState:UIControlStateNormal];
-    [roulette addTarget:self action:@selector(openRouletteTapped) forControlEvents:UIControlEventTouchUpInside];
-    [secondLine addSubview:roulette];
-    [NSLayoutConstraint activateConstraints:@[
-        [roulette.leadingAnchor constraintEqualToAnchor:secondLine.leadingAnchor constant:16],
-        [roulette.centerYAnchor constraintEqualToAnchor:secondLine.centerYAnchor],
-    ]];
-    self.tableView.tableHeaderView = secondLine;
 }
 
 - (void)updateBalancePill {
@@ -636,9 +616,6 @@ typedef NS_ENUM(NSInteger, BRBJLobbyChipStyle) {
     return [self cardCellForTable:table index:index];
 }
 
-- (void)openRouletteTapped {
-    [self.navigationController pushViewController:[BRRouletteLobbyViewController new] animated:YES];
-}
 
 #pragma mark UITableViewDelegate
 
