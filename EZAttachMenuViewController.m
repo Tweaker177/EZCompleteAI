@@ -42,9 +42,9 @@ static NSArray<NSDictionary *> *EZAttachRows(void) {
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
-    UITableViewCell *cell = [tv dequeueReusableCellWithIdentifier:NSLocalizedString(@"EZAttachMenu.Attachcell", nil)];
+    UITableViewCell *cell = [tv dequeueReusableCellWithIdentifier:@"AttachCell"];
     if (!cell) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:NSLocalizedString(@"EZAttachMenu.Attachcell", nil)];
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"AttachCell"];
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     }
     NSDictionary *row = EZAttachRows()[(NSUInteger)ip.row];
