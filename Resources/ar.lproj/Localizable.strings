@@ -1272,7 +1272,7 @@
 "EZSettings.ManageGithub" = "إدارة GitHub";
 "EZSupport.SupportFeedback" = "الدعم والملاحظات";
 "EZSupport.Send" = "إرسال";
-"EZSupport.DescribeYourIssueOrFeedbackBelow" = "صِف مشكلتك أو ملاحظاتك أدناه. إعدادات التطبيق الحالية ";
+"EZSupport.DescribeYourIssueOrFeedbackBelow" = "صِف مشكلتك أو ملاحظاتك أدناه. إعدادات التطبيق الحالية (بدون مفاتيح API) ستُضمَّن تلقائيًا للمساعدة في تشخيص المشاكل.";
 "EZSupport.YourMessage" = "رسالتك:";
 "EZSupport.DescribeYourIssueOrFeedbackHere" = "صِف مشكلتك أو ملاحظاتك هنا...";
 "EZSupport.IncludeDebugLog" = "تضمين سجل التصحيح";
@@ -1293,12 +1293,12 @@
 "EZSupport.MessageRequired" = "الرسالة مطلوبة";
 "EZSupport.PleaseDescribeYourIssueOrFeedback" = "صِف مشكلتك أو ملاحظاتك قبل الإرسال.";
 "EZSupport.SupportUnavailable" = "الدعم غير متاح";
-"EZSupport.SupportContactCouldNotBeLoaded" = "تعذّر تحميل جهة اتصال الدعم. ";
+"EZSupport.SupportContactCouldNotBeLoaded" = "تعذّر تحميل جهة اتصال الدعم. يرجى تحديث التطبيق والمحاولة مرة أخرى.";
 "EZSupport.EzcompleteaiVSupportRequest" = "EZCompleteAI v%@ — طلب دعم";
 "EZSupport.NoMailAppFound" = "لم يُعثر على تطبيق بريد";
-"EZSupport.CouldNotFindAMailApp" = "تعذّر العثور على تطبيق بريد للإرسال به. ";
+"EZSupport.CouldNotFindAMailApp" = "تعذّر العثور على تطبيق بريد للإرسال به. يرجى تثبيت تطبيق بريد أو إعداده ثم المحاولة مرة أخرى.";
 "EZSupport.CouldNotOpenMail" = "تعذّر فتح البريد";
-"EZSupport.TheMailAppCouldNotBe" = "تعذّر فتح تطبيق البريد. ";
+"EZSupport.TheMailAppCouldNotBe" = "تعذّر فتح تطبيق البريد. يرجى المحاولة مرة أخرى أو إرسال الملاحظات يدويًا.";
 "EZSupport.MailSendFailed" = "فشل إرسال البريد: %@";
 "EZSupport.UnknownError" = "خطأ غير معروف.";
 "EZSupport.SendFailed" = "فشل الإرسال";

@@ -1287,7 +1287,7 @@
 "EZSettings.ManageGithub" = "Управление GitHub";
 "EZSupport.SupportFeedback" = "Поддержка и отзывы";
 "EZSupport.Send" = "Отправить";
-"EZSupport.DescribeYourIssueOrFeedbackBelow" = "Опишите ниже проблему или отзыв. Текущие настройки приложения ";
+"EZSupport.DescribeYourIssueOrFeedbackBelow" = "Опишите ниже проблему или отзыв. Текущие настройки приложения (без ключей API) будут включены автоматически, чтобы помочь в диагностике проблем.";
 "EZSupport.YourMessage" = "Ваше сообщение:";
 "EZSupport.DescribeYourIssueOrFeedbackHere" = "Опишите здесь проблему или отзыв...";
 "EZSupport.IncludeDebugLog" = "Включить журнал отладки";
@@ -1308,12 +1308,12 @@
 "EZSupport.MessageRequired" = "Требуется сообщение";
 "EZSupport.PleaseDescribeYourIssueOrFeedback" = "Опишите проблему или отзыв перед отправкой.";
 "EZSupport.SupportUnavailable" = "Поддержка недоступна";
-"EZSupport.SupportContactCouldNotBeLoaded" = "Не удалось загрузить контакт поддержки. ";
+"EZSupport.SupportContactCouldNotBeLoaded" = "Не удалось загрузить контакт поддержки. Пожалуйста, обновите приложение и попробуйте ещё раз.";
 "EZSupport.EzcompleteaiVSupportRequest" = "EZCompleteAI v%@ — запрос в поддержку";
 "EZSupport.NoMailAppFound" = "Почтовое приложение не найдено";
-"EZSupport.CouldNotFindAMailApp" = "Не удалось найти почтовое приложение для отправки. ";
+"EZSupport.CouldNotFindAMailApp" = "Не удалось найти почтовое приложение для отправки. Пожалуйста, установите или настройте почтовое приложение и попробуйте ещё раз.";
 "EZSupport.CouldNotOpenMail" = "Не удалось открыть почту";
-"EZSupport.TheMailAppCouldNotBe" = "Не удалось открыть почтовое приложение. ";
+"EZSupport.TheMailAppCouldNotBe" = "Не удалось открыть почтовое приложение. Пожалуйста, попробуйте ещё раз или отправьте отзыв вручную.";
 "EZSupport.MailSendFailed" = "Ошибка отправки почты: %@";
 "EZSupport.UnknownError" = "Неизвестная ошибка.";
 "EZSupport.SendFailed" = "Ошибка отправки";

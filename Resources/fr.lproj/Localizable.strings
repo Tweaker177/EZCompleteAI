@@ -1274,7 +1274,7 @@
 "EZSettings.ManageGithub" = "Gérer GitHub";
 "EZSupport.SupportFeedback" = "Support et avis";
 "EZSupport.Send" = "Envoyer";
-"EZSupport.DescribeYourIssueOrFeedbackBelow" = "Décrivez votre problème ou votre avis ci-dessous. Vos réglages actuels de l'app ";
+"EZSupport.DescribeYourIssueOrFeedbackBelow" = "Décrivez votre problème ou votre avis ci-dessous. Vos réglages actuels de l'app (sans clés API) seront inclus automatiquement pour aider à diagnostiquer les problèmes.";
 "EZSupport.YourMessage" = "Votre message :";
 "EZSupport.DescribeYourIssueOrFeedbackHere" = "Décrivez votre problème ou votre avis ici...";
 "EZSupport.IncludeDebugLog" = "Inclure le journal de débogage";
@@ -1295,12 +1295,12 @@
 "EZSupport.MessageRequired" = "Message requis";
 "EZSupport.PleaseDescribeYourIssueOrFeedback" = "Décrivez votre problème ou votre avis avant d'envoyer.";
 "EZSupport.SupportUnavailable" = "Support indisponible";
-"EZSupport.SupportContactCouldNotBeLoaded" = "Impossible de charger le contact du support. ";
+"EZSupport.SupportContactCouldNotBeLoaded" = "Impossible de charger le contact du support. Veuillez mettre à jour l'application et réessayer.";
 "EZSupport.EzcompleteaiVSupportRequest" = "EZCompleteAI v%@ — Demande de support";
 "EZSupport.NoMailAppFound" = "Aucune app de messagerie trouvée";
-"EZSupport.CouldNotFindAMailApp" = "Impossible de trouver une app de messagerie pour envoyer. ";
+"EZSupport.CouldNotFindAMailApp" = "Impossible de trouver une app de messagerie pour envoyer. Veuillez installer ou configurer une application de messagerie et réessayer.";
 "EZSupport.CouldNotOpenMail" = "Impossible d'ouvrir la messagerie";
-"EZSupport.TheMailAppCouldNotBe" = "Impossible d'ouvrir l'app de messagerie. ";
+"EZSupport.TheMailAppCouldNotBe" = "Impossible d'ouvrir l'app de messagerie. Veuillez réessayer ou envoyer vos commentaires manuellement.";
 "EZSupport.MailSendFailed" = "Échec de l'envoi de l'e-mail : %@";
 "EZSupport.UnknownError" = "Erreur inconnue.";
 "EZSupport.SendFailed" = "Échec de l'envoi";

@@ -1272,7 +1272,7 @@
 "EZSettings.ManageGithub" = "GitHubを管理";
 "EZSupport.SupportFeedback" = "サポートとフィードバック";
 "EZSupport.Send" = "送信";
-"EZSupport.DescribeYourIssueOrFeedbackBelow" = "以下に問題やフィードバックをご記入ください。現在のアプリ設定 ";
+"EZSupport.DescribeYourIssueOrFeedbackBelow" = "以下に問題やフィードバックをご記入ください。現在のアプリ設定 （APIキーは含まれません）は、問題の診断に役立てるため自動的に含まれます。";
 "EZSupport.YourMessage" = "あなたのメッセージ：";
 "EZSupport.DescribeYourIssueOrFeedbackHere" = "ここに問題やフィードバックをご記入ください...";
 "EZSupport.IncludeDebugLog" = "デバッグログを含める";
@@ -1293,12 +1293,12 @@
 "EZSupport.MessageRequired" = "メッセージが必要です";
 "EZSupport.PleaseDescribeYourIssueOrFeedback" = "送信前に問題やフィードバックをご記入ください。";
 "EZSupport.SupportUnavailable" = "サポートを利用できません";
-"EZSupport.SupportContactCouldNotBeLoaded" = "サポート連絡先を読み込めませんでした。 ";
+"EZSupport.SupportContactCouldNotBeLoaded" = "サポート連絡先を読み込めませんでした。 アプリをアップデートして、もう一度お試しください。";
 "EZSupport.EzcompleteaiVSupportRequest" = "EZCompleteAI v%@ — サポートリクエスト";
 "EZSupport.NoMailAppFound" = "メールアプリが見つかりません";
-"EZSupport.CouldNotFindAMailApp" = "送信に使えるメールアプリが見つかりませんでした。 ";
+"EZSupport.CouldNotFindAMailApp" = "送信に使えるメールアプリが見つかりませんでした。 メールアプリをインストールまたは設定して、もう一度お試しください。";
 "EZSupport.CouldNotOpenMail" = "メールを開けませんでした";
-"EZSupport.TheMailAppCouldNotBe" = "メールアプリを開けませんでした。 ";
+"EZSupport.TheMailAppCouldNotBe" = "メールアプリを開けませんでした。 もう一度お試しいただくか、フィードバックを手動で送信してください。";
 "EZSupport.MailSendFailed" = "メール送信に失敗しました：%@";
 "EZSupport.UnknownError" = "不明なエラー。";
 "EZSupport.SendFailed" = "送信に失敗しました";

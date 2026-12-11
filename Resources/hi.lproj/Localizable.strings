@@ -1272,7 +1272,7 @@
 "EZSettings.ManageGithub" = "GitHub प्रबंधित करें";
 "EZSupport.SupportFeedback" = "सहायता और प्रतिक्रिया";
 "EZSupport.Send" = "भेजें";
-"EZSupport.DescribeYourIssueOrFeedbackBelow" = "नीचे अपनी समस्या या प्रतिक्रिया बताएं। आपके वर्तमान ऐप सेटिंग्स ";
+"EZSupport.DescribeYourIssueOrFeedbackBelow" = "नीचे अपनी समस्या या प्रतिक्रिया बताएं। आपके वर्तमान ऐप सेटिंग्स (API कुंजियों के बिना) समस्याओं का निदान करने में मदद के लिए स्वचालित रूप से शामिल की जाएंगी।";
 "EZSupport.YourMessage" = "आपका संदेश:";
 "EZSupport.DescribeYourIssueOrFeedbackHere" = "अपनी समस्या या प्रतिक्रिया यहां बताएं...";
 "EZSupport.IncludeDebugLog" = "डीबग लॉग शामिल करें";
@@ -1293,12 +1293,12 @@
 "EZSupport.MessageRequired" = "संदेश आवश्यक है";
 "EZSupport.PleaseDescribeYourIssueOrFeedback" = "भेजने से पहले कृपया अपनी समस्या या प्रतिक्रिया बताएं।";
 "EZSupport.SupportUnavailable" = "सहायता उपलब्ध नहीं है";
-"EZSupport.SupportContactCouldNotBeLoaded" = "सहायता संपर्क लोड नहीं हो सका। ";
+"EZSupport.SupportContactCouldNotBeLoaded" = "सहायता संपर्क लोड नहीं हो सका। कृपया ऐप अपडेट करें और फिर से प्रयास करें।";
 "EZSupport.EzcompleteaiVSupportRequest" = "EZCompleteAI v%@ — सहायता अनुरोध";
 "EZSupport.NoMailAppFound" = "कोई मेल ऐप नहीं मिला";
-"EZSupport.CouldNotFindAMailApp" = "भेजने के लिए कोई मेल ऐप नहीं मिला। ";
+"EZSupport.CouldNotFindAMailApp" = "भेजने के लिए कोई मेल ऐप नहीं मिला। कृपया मेल ऐप इंस्टॉल या कॉन्फ़िगर करें और फिर से प्रयास करें।";
 "EZSupport.CouldNotOpenMail" = "मेल नहीं खुल सका";
-"EZSupport.TheMailAppCouldNotBe" = "मेल ऐप नहीं खुल सका। ";
+"EZSupport.TheMailAppCouldNotBe" = "मेल ऐप नहीं खुल सका। कृपया फिर से प्रयास करें या फ़ीडबैक मैन्युअल रूप से भेजें।";
 "EZSupport.MailSendFailed" = "मेल भेजना विफल रहा: %@";
 "EZSupport.UnknownError" = "अज्ञात त्रुटि।";
 "EZSupport.SendFailed" = "भेजना विफल रहा";

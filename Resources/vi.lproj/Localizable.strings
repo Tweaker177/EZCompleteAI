@@ -1272,7 +1272,7 @@
 "EZSettings.ManageGithub" = "Quản lý GitHub";
 "EZSupport.SupportFeedback" = "Hỗ trợ & Phản hồi";
 "EZSupport.Send" = "Gửi";
-"EZSupport.DescribeYourIssueOrFeedbackBelow" = "Mô tả vấn đề hoặc phản hồi của bạn bên dưới. Cài đặt ứng dụng hiện tại của bạn ";
+"EZSupport.DescribeYourIssueOrFeedbackBelow" = "Mô tả vấn đề hoặc phản hồi của bạn bên dưới. Cài đặt ứng dụng hiện tại của bạn (không có khóa API) sẽ được tự động đính kèm để giúp chẩn đoán sự cố.";
 "EZSupport.YourMessage" = "Tin nhắn của bạn:";
 "EZSupport.DescribeYourIssueOrFeedbackHere" = "Mô tả vấn đề hoặc phản hồi của bạn tại đây...";
 "EZSupport.IncludeDebugLog" = "Bao gồm nhật ký gỡ lỗi";
@@ -1293,12 +1293,12 @@
 "EZSupport.MessageRequired" = "Cần có tin nhắn";
 "EZSupport.PleaseDescribeYourIssueOrFeedback" = "Vui lòng mô tả vấn đề hoặc phản hồi trước khi gửi.";
 "EZSupport.SupportUnavailable" = "Hỗ trợ không khả dụng";
-"EZSupport.SupportContactCouldNotBeLoaded" = "Không thể tải liên hệ hỗ trợ. ";
+"EZSupport.SupportContactCouldNotBeLoaded" = "Không thể tải liên hệ hỗ trợ. Vui lòng cập nhật ứng dụng và thử lại.";
 "EZSupport.EzcompleteaiVSupportRequest" = "EZCompleteAI v%@ — Yêu cầu hỗ trợ";
 "EZSupport.NoMailAppFound" = "Không tìm thấy ứng dụng thư";
-"EZSupport.CouldNotFindAMailApp" = "Không tìm thấy ứng dụng thư để gửi. ";
+"EZSupport.CouldNotFindAMailApp" = "Không tìm thấy ứng dụng thư để gửi. Vui lòng cài đặt hoặc cấu hình ứng dụng email và thử lại.";
 "EZSupport.CouldNotOpenMail" = "Không thể mở thư";
-"EZSupport.TheMailAppCouldNotBe" = "Không thể mở ứng dụng thư. ";
+"EZSupport.TheMailAppCouldNotBe" = "Không thể mở ứng dụng thư. Vui lòng thử lại hoặc gửi phản hồi thủ công.";
 "EZSupport.MailSendFailed" = "Gửi thư thất bại: %@";
 "EZSupport.UnknownError" = "Lỗi không xác định.";
 "EZSupport.SendFailed" = "Gửi thất bại";
