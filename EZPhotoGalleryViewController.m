@@ -3255,8 +3255,13 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
                              action:@selector(closeTapped)];
     closeItem.tintColor = [UIColor colorWithWhite:0.65 alpha:1];
     // Keep dismissal at the leading edge; adding photos follows immediately to
-    // its right, matching the requested gallery navigation order.
-    self.navigationItem.leftBarButtonItems = @[closeItem, addItem];
+    // its right, matching the requested gallery navigation order. Pick modes
+    // drop the import button — with Cancel gone from the right side too, the
+    // "Make Music Video" title gets room to show in full instead of
+    // truncating to "Make...".
+    self.navigationItem.leftBarButtonItems =
+        (self.musicVideoPickMode || self.chatAttachmentSelectionMode)
+            ? @[closeItem] : @[closeItem, addItem];
 
     // Count label plus an explicit multi-select entry point.
     self.countLabel = [[UILabel alloc] init];
