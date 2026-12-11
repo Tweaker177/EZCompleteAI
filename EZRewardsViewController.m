@@ -17,6 +17,7 @@ static NSDictionary *RVDict(id v) { return [v isKindOfClass:NSDictionary.class] 
 static NSArray *RVArray(id v) { return [v isKindOfClass:NSArray.class] ? v : nil; }
 static NSString *RVString(id v) { return [v isKindOfClass:NSString.class] ? v : @""; }
 static NSInteger RVInt(id v) { return [v respondsToSelector:@selector(integerValue)] ? [v integerValue] : 0; }
+static BOOL RVBool(id v) { return [v respondsToSelector:@selector(boolValue)] && [v boolValue]; }
 
 static NSString *RVFormat(NSInteger n) {
     static NSNumberFormatter *formatter;
@@ -136,7 +137,7 @@ static NSDate *RVParseDate(NSString *s) {
 - (void)applyThemeForCampaign:(NSDictionary *)campaign {
     NSDictionary *theme = RVDict(campaign[@"theme"]);
     NSString *key = theme ? [NSString stringWithFormat:@"%@|%@|%@|%@", RVString(theme[@"bgTop"]), RVString(theme[@"bgBottom"]),
-                             RVString(theme[@"card"]), [theme[@"snow"] boolValue] ? @"snow" : @""] : @"";
+                             RVString(theme[@"card"]), RVBool(theme[@"snow"]) ? @"snow" : @""] : @"";
     if ([key isEqualToString:self.appliedThemeKey ?: @""] && self.appliedThemeKey) return;
     self.appliedThemeKey = key;
 
@@ -157,13 +158,13 @@ static NSDate *RVParseDate(NSString *s) {
         self.view.backgroundColor = top;
         self.skyLayer.colors = @[(id)top.CGColor, (id)bottom.CGColor];
         self.skyLayer.hidden = NO;
-        self.driftLayer.hidden = ![theme[@"snow"] boolValue];
+        self.driftLayer.hidden = !RVBool(theme[@"snow"]);
         UIColor *card = [EZRewardsManager colorFromHex:RVString(theme[@"card"]) fallback:EZTheme.cardColor];
         self.themedCardColor = [card colorWithAlphaComponent:0.78];
         appearance.backgroundColor = top;
         [self.snowLayer removeFromSuperlayer];
         self.snowLayer = nil;
-        if ([theme[@"snow"] boolValue]) {
+        if (RVBool(theme[@"snow"])) {
             self.snowLayer = [EZRewardsManager snowEmitterLayer];
             [self.view.layer insertSublayer:self.snowLayer above:self.driftLayer];
             [EZRewardsManager sizeSnowEmitter:self.snowLayer toBounds:self.view.bounds];
