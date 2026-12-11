@@ -117,7 +117,7 @@
 
     - (void)viewDidLoad {
         [super viewDidLoad];
-        self.title = @"Settings";
+        self.title = NSLocalizedString(@"EZSettings.Settings", nil);
         self.view.backgroundColor = [EZTheme chatBackgroundColor];
         self.navigationController.navigationBar.standardAppearance   = [EZTheme navigationBarAppearance];
         self.navigationController.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
@@ -211,7 +211,7 @@
         UILabel *versionLabel    = [[UILabel alloc] initWithFrame:CGRectMake(20, y, w, 20)];
         versionLabel.adjustsFontSizeToFitWidth = YES;
         versionLabel.minimumScaleFactor = 0.5;
-        versionLabel.text        = [NSString stringWithFormat:@"EZCompleteAI  v%@  (build %@)",
+        versionLabel.text        = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.EzcompleteaiVBuild", nil),
                                      appVersion, buildNumber];
         versionLabel.font        = [UIFont systemFontOfSize:12];
         versionLabel.textColor   = [EZTheme secondaryTextColor];
@@ -220,21 +220,21 @@
         y += 30;
 
         // ── GitHub ────────────────────────────────────────────────────────────────
-        [self addSection:@"🐙 GitHub" y:&y];
-        [self addLabel:@"Let chat models read your repos (and, if you allow it, propose changes)." y:&y];
-        self.githubButton = [self addButton:@"Connect GitHub"
+        [self addSection:NSLocalizedString(@"EZSettings.Github", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.LetChatModelsReadYourRepos", nil) y:&y];
+        self.githubButton = [self addButton:NSLocalizedString(@"EZSettings.ConnectGithub", nil)
                   color:[UIColor systemGrayColor]
                  action:@selector(openGitHubSettings)
                       y:&y w:w];
 
         // ── Subscription ─────────────────────────────────────────────────────────
-        [self addSection:@"💎 Subscription" y:&y];
+        [self addSection:NSLocalizedString(@"EZSettings.Subscription", nil) y:&y];
 
         self.subscriptionStatusLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, y, w, 33)];
         self.subscriptionStatusLabel.numberOfLines = 2;
         self.subscriptionStatusLabel.font = [UIFont systemFontOfSize:13];
         self.subscriptionStatusLabel.textColor = [EZTheme secondaryTextColor];
-        self.subscriptionStatusLabel.text = @"Loading...";
+        self.subscriptionStatusLabel.text = NSLocalizedString(@"EZSettings.Loading", nil);
         [self.scrollView addSubview:self.subscriptionStatusLabel];
         y += 39;
 
@@ -247,25 +247,25 @@
         [self.scrollView addSubview:self.coinBalanceLabel];
         y += 30;
 
-        [self addButton:@"💎 Subscribe / Manage Subscription"
+        [self addButton:NSLocalizedString(@"EZSettings.SubscribeManageSubscription", nil)
                   color:[UIColor systemBlueColor]
                  action:@selector(openSubscribePage)
                       y:&y w:w];
 
-        [self addButton:@"🔄 Restore / Refresh Subscription"
+        [self addButton:NSLocalizedString(@"EZSettings.RestoreRefreshSubscription", nil)
                   color:[UIColor systemGreenColor]
                  action:@selector(refreshSubscription)
                       y:&y w:w];
 
-        [self addButton:@"🚪 Sign Out"
+        [self addButton:NSLocalizedString(@"EZSettings.SignOut", nil)
                   color:[UIColor systemGrayColor]
                  action:@selector(signOut)
                       y:&y w:w];
 
         // ── Invite Friends ───────────────────────────────────────────────────────
-        [self addSection:@"🎁 Invite Friends" y:&y];
-        self.referralCodeLabel = [self addLabel:@"Your referral code: …" y:&y];
-        [self addLabel:@"Friends who sign up with your code get 200 free coins — and so do you." y:&y];
+        [self addSection:NSLocalizedString(@"EZSettings.InviteFriends", nil) y:&y];
+        self.referralCodeLabel = [self addLabel:NSLocalizedString(@"EZSettings.YourReferralCode", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.FriendsWhoSignUpWithYour", nil) y:&y];
         self.referralCardView = [[UIImageView alloc] initWithFrame:CGRectMake(20, y, w, w)];
         self.referralCardView.contentMode = UIViewContentModeScaleAspectFit;
         self.referralCardView.layer.cornerRadius = 12;
@@ -275,20 +275,20 @@
             initWithTarget:self action:@selector(shareReferralCard)]];
         [self.scrollView addSubview:self.referralCardView];
         y += w + 4;
-        [self addLabel:@"Tap the card to share it with your code on it." y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.TapTheCardToShareIt", nil) y:&y];
         [self loadReferralTemplate];
-        [self addButton:@"📋 Copy My Referral Code"
+        [self addButton:NSLocalizedString(@"EZSettings.CopyMyReferralCode", nil)
                   color:[UIColor systemTealColor]
                  action:@selector(copyReferralCode)
                       y:&y w:w];
-        [self addButton:@"📤 Share EZCompleteAI"
+        [self addButton:NSLocalizedString(@"EZSettings.ShareEzcompleteai", nil)
                   color:[UIColor systemIndigoColor]
                  action:@selector(shareReferralCard)
                       y:&y w:w];
 
         // ── OpenAI ───────────────────────────────────────────────────────────────
         // ── Model Preferences ─────────────────────────────────────────────────────
-        [self addLabel:@"Model Preferences (Optional):" y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.ModelPreferencesOptional", nil) y:&y];
 
         CGFloat minTextViewHeight = 80.0;
         self.systemMsgView = [[UITextView alloc] initWithFrame:CGRectMake(20, y, w, minTextViewHeight)];
@@ -308,89 +308,89 @@
 
 #ifdef DEBUG
         // ── Sliders (debug builds only — release builds use standard settings) ──
-        self.tempLabel  = [self addLabel:@"Temperature: 0.70" y:&y];
+        self.tempLabel  = [self addLabel:NSLocalizedString(@"EZSettings.Temperature070", nil) y:&y];
         self.tempSlider = [self addSlider:w y:&y min:0 max:2];
-        self.helperTempLabel  = [self addLabel:@"Helper Temperature: 0.20" y:&y];
+        self.helperTempLabel  = [self addLabel:NSLocalizedString(@"EZSettings.HelperTemperature020", nil) y:&y];
         self.helperTempSlider = [self addSlider:w y:&y min:0 max:0.5f];
-        self.freqLabel  = [self addLabel:@"Freq Penalty: 0.00" y:&y];
+        self.freqLabel  = [self addLabel:NSLocalizedString(@"EZSettings.FreqPenalty000", nil) y:&y];
         self.freqSlider = [self addSlider:w y:&y min:-2 max:2];
 #endif
 
         // ── Speed Mode ────────────────────────────────────────────────────────────
-        [self addSection:@"⚡ Speed" y:&y];
-        [self addLabel:@"Response speed:" y:&y];
-        self.speedModeControl = [[UISegmentedControl alloc] initWithItems:@[@"Flex", @"Normal", @"Fast", @"Ultrafast"]];
+        [self addSection:NSLocalizedString(@"EZSettings.Speed", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.ResponseSpeed", nil) y:&y];
+        self.speedModeControl = [[UISegmentedControl alloc] initWithItems:@[NSLocalizedString(@"EZSettings.Flex", nil), NSLocalizedString(@"EZSettings.Normal", nil), NSLocalizedString(@"EZSettings.Fast", nil), NSLocalizedString(@"EZSettings.Ultrafast", nil)]];
         self.speedModeControl.frame = CGRectMake(20, y, w, 32);
         [self.scrollView addSubview:self.speedModeControl];
         y += 42;
-        [self addLabel:@"Flex: slower, half price · Fast: 2× · Ultrafast: 6× (Sol & Astra only)" y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.FlexSlowerHalfPriceFast2", nil) y:&y];
 
         // ── Web Search ────────────────────────────────────────────────────────────
-        [self addSection:@"🌐 Web Search" y:&y];
-        [self addLabel:@"Enable web search by default:" y:&y];
+        [self addSection:NSLocalizedString(@"EZSettings.WebSearch", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.EnableWebSearchByDefault", nil) y:&y];
         self.webSearchSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(w - 30, y - 28, 51, 31)];
         self.webSearchSwitch.onTintColor = [EZTheme goldColor];
         [self.scrollView addSubview:self.webSearchSwitch];
-        [self addLabel:@"Location hint (optional city):" y:&y];
-        self.webLocationField = [self addField:w y:&y placeholder:@"e.g. Miami, FL"];
+        [self addLabel:NSLocalizedString(@"EZSettings.LocationHintOptionalCity", nil) y:&y];
+        self.webLocationField = [self addField:w y:&y placeholder:NSLocalizedString(@"EZSettings.EGMiamiFl", nil)];
 
         // ── Helper Direct Answers ─────────────────────────────────────────────────
-        [self addSection:@"⚡ Helper Direct Answers" y:&y];
-        [self addLabel:@"Enable helper direct answers:" y:&y];
+        [self addSection:NSLocalizedString(@"EZSettings.HelperDirectAnswers", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.EnableHelperDirectAnswers", nil) y:&y];
         self.helperDirectAnswersSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(w - 30, y - 28, 51, 31)];
         self.helperDirectAnswersSwitch.onTintColor = [EZTheme goldColor];
         [self.scrollView addSubview:self.helperDirectAnswersSwitch];
 
         // ── ElevenLabs TTS ────────────────────────────────────────────────────────
-        [self addSection:@"🎙 ElevenLabs TTS" y:&y];
-        [self addLabel:@"Voice ID (preset or cloned):" y:&y];
-        self.elVoiceField = [self addField:w y:&y placeholder:@"Voice ID"];
+        [self addSection:NSLocalizedString(@"EZSettings.ElevenlabsTts", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.VoiceIdPresetOrCloned", nil) y:&y];
+        self.elVoiceField = [self addField:w y:&y placeholder:NSLocalizedString(@"EZSettings.VoiceId", nil)];
 
         // Voice settings for text-to-speak: saved the moment a
         // slider moves, and sent with every TTS request (the text
         // to speak screen and chat speech both use them).
-        self.elStabilityLabel  = [self addLabel:@"Stability: 0.50" y:&y];
+        self.elStabilityLabel  = [self addLabel:NSLocalizedString(@"EZSettings.Stability050", nil) y:&y];
         self.elStabilitySlider = [self addSlider:w y:&y min:0 max:1];
         self.elStabilitySlider.value = [EZTTSVoiceService savedStability];
         [self.elStabilitySlider addTarget:self action:@selector(elVoiceSettingChanged:) forControlEvents:UIControlEventValueChanged];
 
-        self.elStyleLabel  = [self addLabel:@"Style: 0.00" y:&y];
+        self.elStyleLabel  = [self addLabel:NSLocalizedString(@"EZSettings.Style000", nil) y:&y];
         self.elStyleSlider = [self addSlider:w y:&y min:0 max:1];
         self.elStyleSlider.value = [EZTTSVoiceService savedStyle];
         [self.elStyleSlider addTarget:self action:@selector(elVoiceSettingChanged:) forControlEvents:UIControlEventValueChanged];
 
-        self.elSimilarityLabel  = [self addLabel:@"Similarity: 0.75" y:&y];
+        self.elSimilarityLabel  = [self addLabel:NSLocalizedString(@"EZSettings.Similarity075", nil) y:&y];
         self.elSimilaritySlider = [self addSlider:w y:&y min:0 max:1];
         self.elSimilaritySlider.value = [EZTTSVoiceService savedSimilarityBoost];
         [self.elSimilaritySlider addTarget:self action:@selector(elVoiceSettingChanged:) forControlEvents:UIControlEventValueChanged];
 
-        self.elSpeedLabel  = [self addLabel:@"Speed: 1.00" y:&y];
+        self.elSpeedLabel  = [self addLabel:NSLocalizedString(@"EZSettings.Speed100", nil) y:&y];
         self.elSpeedSlider = [self addSlider:w y:&y min:0.7f max:1.2f];
         self.elSpeedSlider.value = [EZTTSVoiceService savedSpeed];
         [self.elSpeedSlider addTarget:self action:@selector(elVoiceSettingChanged:) forControlEvents:UIControlEventValueChanged];
 
-        [self addLabel:@"Speaker boost:" y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.SpeakerBoost", nil) y:&y];
         self.elSpeakerBoostSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(w - 30, y - 28, 51, 31)];
         self.elSpeakerBoostSwitch.onTintColor = [EZTheme goldColor];
         self.elSpeakerBoostSwitch.on = [EZTTSVoiceService savedSpeakerBoost];
         [self.elSpeakerBoostSwitch addTarget:self action:@selector(elVoiceSettingChanged:) forControlEvents:UIControlEventValueChanged];
         [self.scrollView addSubview:self.elSpeakerBoostSwitch];
 
-        [self addButton:@"↩️ Reset Voice Settings"
+        [self addButton:NSLocalizedString(@"EZSettings.ResetVoiceSettings", nil)
                   color:[UIColor systemGrayColor]
                  action:@selector(resetELVoiceSettings)
                       y:&y w:w];
         [self refreshELVoiceLabels];
 
-        [self addButton:@"🔊 Open Text to Speech"
+        [self addButton:NSLocalizedString(@"EZSettings.OpenTextToSpeech", nil)
                   color:[UIColor systemCyanColor]
                  action:@selector(openTextToSpeech)
                       y:&y w:w];
 
         // ── ElevenLabs Voice Cloning ──────────────────────────────────────────────
-        [self addSection:@"🎤 Voice Cloning (ElevenLabs)" y:&y];
-        [self addLabel:@"Upload an audio sample to create a custom voice clone." y:&y];
-        [self addButton:@"🎤 Voice Cloning & Management"
+        [self addSection:NSLocalizedString(@"EZSettings.VoiceCloningElevenlabs", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.UploadAnAudioSampleToCreate", nil) y:&y];
+        [self addButton:NSLocalizedString(@"EZSettings.VoiceCloningManagement", nil)
                   color:[UIColor systemPurpleColor]
                  action:@selector(openElevenLabsCloneVC)
                       y:&y w:w];
@@ -398,63 +398,63 @@
         // The app's voice features run on ElevenLabs; users who want their
         // own account go through the affiliate link (disclosed, as the
         // affiliate program's terms require).
-        [self addButton:@"🎧 Get ElevenLabs"
+        [self addButton:NSLocalizedString(@"EZSettings.GetElevenlabs", nil)
                   color:[UIColor systemOrangeColor]
                  action:@selector(openElevenLabsAffiliate)
                       y:&y w:w];
-        [self addLabel:@"Affiliate link — I may earn a commission at no extra cost to you." y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.AffiliateLinkIMayEarnA", nil) y:&y];
 
         y += 35;
 /*
         // ── Sora Text-to-Video ────────────────────────────────────────────────────
-        [self addSection:@"🎬 Sora Text-to-Video" y:&y];
+        [self addSection:NSLocalizedString(@"EZSettings.SoraTextToVideo", nil) y:&y];
 
-        [self addLabel:@"Model:" y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.Model", nil) y:&y];
         self.soraModelField = [self addField:w y:&y placeholder:@"sora-2"];
         self.soraModelField.userInteractionEnabled = NO;
         UIButton *soraModelBtn = [UIButton buttonWithType:UIButtonTypeSystem];
         soraModelBtn.frame = CGRectMake(w - 74, y - 50, 84, 40);
-        [soraModelBtn setTitle:@"Choose" forState:UIControlStateNormal];
+        [soraModelBtn setTitle:NSLocalizedString(@"EZSettings.Choose", nil) forState:UIControlStateNormal];
         [soraModelBtn addTarget:self action:@selector(pickSoraModel)
               forControlEvents:UIControlEventTouchUpInside];
         [self.scrollView addSubview:soraModelBtn];
 
-        [self addLabel:@"Resolution:" y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.Resolution", nil) y:&y];
         self.soraSizeField = [self addField:w y:&y placeholder:@"1280x720"];
         self.soraSizeField.userInteractionEnabled = NO;
         UIButton *soraResBtn = [UIButton buttonWithType:UIButtonTypeSystem];
         soraResBtn.frame = CGRectMake(w - 74, y - 50, 84, 40);
-        [soraResBtn setTitle:@"Choose" forState:UIControlStateNormal];
+        [soraResBtn setTitle:NSLocalizedString(@"EZSettings.Choose", nil) forState:UIControlStateNormal];
         [soraResBtn addTarget:self action:@selector(pickSoraResolution)
              forControlEvents:UIControlEventTouchUpInside];
         [self.scrollView addSubview:soraResBtn];
 
         self.soraDurationLabel = [self addLabel:
-            @"Duration: 4s  (sora-2: 4/8/12/16s  •  sora-2-pro: 5/10/15/20s)" y:&y];
+            NSLocalizedString(@"EZSettings.Duration4sSora248", nil) y:&y];
         self.soraDurationSlider = [self addSlider:w y:&y min:1 max:20];
         [self.soraDurationSlider addTarget:self action:@selector(updateVideoLabels)
                           forControlEvents:UIControlEventValueChanged];
 */
         // ── AI Memory ─────────────────────────────────────────────────────────────
-        [self addSection:@"🧠 AI Memory" y:&y];
+        [self addSection:NSLocalizedString(@"EZSettings.AiMemory", nil) y:&y];
         y += 8;
-        [self addButton:@"📖 View / Edit Memories"
+        [self addButton:NSLocalizedString(@"EZSettings.ViewEditMemories", nil)
                   color:[UIColor systemGreenColor]
                  action:@selector(openMemoriesViewer)
                       y:&y w:w];
-        [self addButton:@"⭐ Memory Highlights"
+        [self addButton:NSLocalizedString(@"EZSettings.MemoryHighlights", nil)
                   color:[UIColor systemBlueColor]
                  action:@selector(openMemorySummary)
                       y:&y w:w];
-        [self addButton:@"View Helper Stats"
+        [self addButton:NSLocalizedString(@"EZSettings.ViewHelperStats", nil)
                   color:[UIColor systemIndigoColor]
                  action:@selector(showHelperStats)
                       y:&y w:w];
-        [self addButton:@"📄 Legal & Policies"
+        [self addButton:NSLocalizedString(@"EZSettings.LegalPolicies", nil)
                   color:[UIColor systemIndigoColor]
                  action:@selector(openPolicies)
                       y:&y w:w];
-        [self addButton:@"📬 Support & Feedback"
+        [self addButton:NSLocalizedString(@"EZSettings.SupportFeedback", nil)
                   color:[UIColor systemTealColor]
                  action:@selector(openSupportRequest)
                       y:&y w:w];
@@ -471,8 +471,8 @@
                 @"a90bf660-f5b1-42db-b5bb-b1ecc2daac5c",
                 @"c91a9cfc-62b9-41b5-9b43-63a15945b1aa" ]
                 containsObject:[EZAuthManager shared].userId ?: @""]) {
-            [self addSection:@"🎰 Slot Test Mode" y:&y];
-            [self addLabel:@"Test mode (no ledger / leaderboards):" y:&y];
+            [self addSection:NSLocalizedString(@"EZSettings.SlotTestMode", nil) y:&y];
+            [self addLabel:NSLocalizedString(@"EZSettings.TestModeNoLedgerLeaderboards", nil) y:&y];
             self.slotTestModeSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(w - 30, y - 28, 51, 31)];
             self.slotTestModeSwitch.onTintColor = [EZTheme goldColor];
             [self.slotTestModeSwitch addTarget:self action:@selector(slotTestModeToggled) forControlEvents:UIControlEventValueChanged];
@@ -499,20 +499,20 @@
                 BOOL isActive = tier.length > 0 && [status isEqualToString:@"active"];
 
                 if (!refreshed) {
-                    self.subscriptionStatusLabel.text = @"⚠️ Unable to verify subscription";
+                    self.subscriptionStatusLabel.text = NSLocalizedString(@"EZSettings.UnableToVerifySubscription", nil);
                     self.subscriptionStatusLabel.textColor = [UIColor systemOrangeColor];
                 } else if (isActive) {
                     self.subscriptionStatusLabel.text = [NSString stringWithFormat:
-                        @"✅ Active — %@ plan", tier.capitalizedString];
+                        NSLocalizedString(@"EZSettings.ActivePlan", nil), tier.capitalizedString];
                     self.subscriptionStatusLabel.textColor = [UIColor systemGreenColor];
                 } else {
                     self.subscriptionStatusLabel.text = [status isEqualToString:@"coins_only"]
-                        ? @"🪙 Coins only — no active subscription"
-                        : @"❌ No active subscription";
+                        ? NSLocalizedString(@"EZSettings.CoinsOnlyNoActiveSubscription", nil)
+                        : NSLocalizedString(@"EZSettings.NoActiveSubscription", nil);
                     self.subscriptionStatusLabel.textColor = [EZTheme secondaryTextColor];
                 }
                 self.coinBalanceLabel.text = [NSString stringWithFormat:
-                    @"🪙 Coin balance: %ld", (long)balance];
+                    NSLocalizedString(@"EZSettings.CoinBalanceLd", nil), (long)balance];
             });
         }];
     }
@@ -570,11 +570,11 @@
 - (void)refreshReferralCodeLabel {
     NSString *cached = [EZReferralManager cachedReferralCode];
     if (cached.length) {
-        self.referralCodeLabel.text = [NSString stringWithFormat:@"Your referral code: %@", cached];
+        self.referralCodeLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.YourReferralCode5083", nil), cached];
     }
     [EZReferralManager fetchReferralCodeWithCompletion:^(NSString *code) {
         if (code.length) {
-            self.referralCodeLabel.text = [NSString stringWithFormat:@"Your referral code: %@", code];
+            self.referralCodeLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.YourReferralCode5083", nil), code];
         }
     }];
 }
@@ -583,7 +583,7 @@
     [EZReferralManager fetchReferralCodeWithCompletion:^(NSString *code) {
         if (!code.length) return;
         [UIPasteboard generalPasteboard].string = code;
-        self.referralCodeLabel.text = [NSString stringWithFormat:@"Your referral code: %@ (copied)", code];
+        self.referralCodeLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.YourReferralCodeCopied", nil), code];
     }];
 }
 
@@ -754,7 +754,7 @@
 - (void)openCoinStore:(BOOL)showLowCoinsWarning featureName:(NSString * _Nullable)featureName {
     NSString *token = [EZAuthManager shared].accessToken;
     if (!token) {
-        [self showAlert:@"Not logged in" message:@"Please sign in first."];
+        [self showAlert:NSLocalizedString(@"EZSettings.NotLoggedIn", nil) message:NSLocalizedString(@"EZSettings.PleaseSignInFirst", nil)];
         return;
     }
     EZCoinStoreViewController *store = [[EZCoinStoreViewController alloc] init];
@@ -784,17 +784,17 @@
     }
 
     - (void)refreshSubscription {
-        self.subscriptionStatusLabel.text      = @"Checking...";
+        self.subscriptionStatusLabel.text      = NSLocalizedString(@"EZSettings.Checking", nil);
         self.subscriptionStatusLabel.textColor = [EZTheme secondaryTextColor];
         [self refreshSubscriptionDisplay];
     }
 
     - (void)signOut {
         UIAlertController *confirm = [UIAlertController
-            alertControllerWithTitle:@"Sign Out?"
-                             message:@"You will need to sign in again to use EZCompleteAI."
+            alertControllerWithTitle:NSLocalizedString(@"EZSettings.SignOutB1CC", nil)
+                             message:NSLocalizedString(@"EZSettings.YouWillNeedToSignIn", nil)
                       preferredStyle:UIAlertControllerStyleAlert];
-        [confirm addAction:[UIAlertAction actionWithTitle:@"Sign Out"
+        [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZSettings.SignOut375E", nil)
                                                    style:UIAlertActionStyleDestructive
                                                  handler:^(UIAlertAction *a) {
             [[EZAuthManager shared] signOut];
@@ -808,7 +808,7 @@
                                 completion:nil];
             }];
         }]];
-        [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel"
+        [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZSettings.Cancel", nil)
                                                    style:UIAlertActionStyleCancel handler:nil]];
         [self presentViewController:confirm animated:YES completion:nil];
     }
@@ -944,10 +944,10 @@
     }
 
     - (void)refreshELVoiceLabels {
-        self.elStabilityLabel.text  = [NSString stringWithFormat:@"Stability: %.2f", self.elStabilitySlider.value];
-        self.elStyleLabel.text      = [NSString stringWithFormat:@"Style: %.2f", self.elStyleSlider.value];
-        self.elSimilarityLabel.text = [NSString stringWithFormat:@"Similarity: %.2f", self.elSimilaritySlider.value];
-        self.elSpeedLabel.text      = [NSString stringWithFormat:@"Speed: %.2f", self.elSpeedSlider.value];
+        self.elStabilityLabel.text  = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.Stability2f", nil), self.elStabilitySlider.value];
+        self.elStyleLabel.text      = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.Style2f", nil), self.elStyleSlider.value];
+        self.elSimilarityLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.Similarity2f", nil), self.elSimilaritySlider.value];
+        self.elSpeedLabel.text      = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.Speed2f", nil), self.elSpeedSlider.value];
     }
 
     - (void)elVoiceSettingChanged:(id)sender {
@@ -971,11 +971,11 @@
 
     - (void)updateLabels {
 #ifdef DEBUG
-        self.tempLabel.text = [NSString stringWithFormat:@"Temperature: %.2f",
+        self.tempLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.Temperature2f", nil),
                                self.tempSlider.value];
-        self.helperTempLabel.text = [NSString stringWithFormat:@"Helper Temperature: %.2f",
+        self.helperTempLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.HelperTemperature2f", nil),
                                      self.helperTempSlider.value];
-        self.freqLabel.text = [NSString stringWithFormat:@"Freq Penalty: %.2f",
+        self.freqLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.FreqPenalty2f", nil),
                                self.freqSlider.value];
 #endif
     }
@@ -996,7 +996,7 @@
             if (diff < bestDiff) { bestDiff = diff; snapped = v.integerValue; }
         }
         NSString *hint = isPro ? @"(5/10/15/20s)" : @"(4/8/12/16s)";
-        self.soraDurationLabel.text = [NSString stringWithFormat:@"Duration: %lds %@",
+        self.soraDurationLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.DurationLds", nil),
                                        (long)snapped, hint];
     }
 
@@ -1007,12 +1007,12 @@
 
     - (void)pickSoraModel {
         UIAlertController *sheet = [UIAlertController
-            alertControllerWithTitle:@"Sora Model"
+            alertControllerWithTitle:NSLocalizedString(@"EZSettings.SoraModel", nil)
                              message:nil
                       preferredStyle:UIAlertControllerStyleActionSheet];
         NSDictionary *descriptions = @{
-            @"sora-2":     @"Fast, flexible — 4/8/12/16s",
-            @"sora-2-pro": @"High fidelity — 5/10/15/20s"
+            @"sora-2":     NSLocalizedString(@"EZSettings.FastFlexible481216s", nil),
+            @"sora-2-pro": NSLocalizedString(@"EZSettings.HighFidelity5101520s", nil)
         };
         for (NSString *model in @[@"sora-2", @"sora-2-pro"]) {
             NSString *title = [NSString stringWithFormat:@"%@  (%@)", model, descriptions[model]];
@@ -1023,21 +1023,21 @@
                 [self updateVideoLabels];
             }]];
         }
-        [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel"
+        [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZSettings.Cancel", nil)
                                                   style:UIAlertActionStyleCancel handler:nil]];
         [self presentViewController:sheet animated:YES completion:nil];
     }
 
     - (void)pickSoraResolution {
         UIAlertController *sheet = [UIAlertController
-            alertControllerWithTitle:@"Video Size"
+            alertControllerWithTitle:NSLocalizedString(@"EZSettings.VideoSize", nil)
                              message:nil
                       preferredStyle:UIAlertControllerStyleActionSheet];
         NSDictionary *descriptions = @{
-            @"1280x720":  @"Landscape 720p  (recommended)",
-            @"1792x1024": @"Landscape wide  (cinematic)",
-            @"720x1280":  @"Portrait 720p   (social/reels)",
-            @"1024x1792": @"Portrait tall   (stories)"
+            @"1280x720":  NSLocalizedString(@"EZSettings.Landscape720pRecommended", nil),
+            @"1792x1024": NSLocalizedString(@"EZSettings.LandscapeWideCinematic", nil),
+            @"720x1280":  NSLocalizedString(@"EZSettings.Portrait720pSocialReels", nil),
+            @"1024x1792": NSLocalizedString(@"EZSettings.PortraitTallStories", nil)
         };
         for (NSString *res in @[@"1280x720", @"1792x1024", @"720x1280", @"1024x1792"]) {
             NSString *title = [NSString stringWithFormat:@"%@  —  %@", res, descriptions[res]];
@@ -1047,7 +1047,7 @@
                 self.soraSizeField.text = res;
             }]];
         }
-        [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel"
+        [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZSettings.Cancel", nil)
                                                   style:UIAlertActionStyleCancel handler:nil]];
         [self presentViewController:sheet animated:YES completion:nil];
     }
@@ -1104,10 +1104,10 @@
 
     - (void)showHelperStats {
         UIAlertController *alert = [UIAlertController
-            alertControllerWithTitle:@"EZHelper Stats"
+            alertControllerWithTitle:NSLocalizedString(@"EZSettings.EzhelperStats", nil)
                              message:EZHelperStats()
                       preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:@"Copy"
+        [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZSettings.Copy", nil)
                                                  style:UIAlertActionStyleDefault
                                                handler:^(UIAlertAction *a) {
             [UIPasteboard generalPasteboard].string = EZHelperStats();
@@ -1127,7 +1127,7 @@
         [[EZGitHubService sharedService] fetchStatusWithCompletion:^(BOOL connected, NSString *login, BOOL allowWrites, NSError *error) {
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf || error) return;
-            [strongSelf.githubButton setTitle:(connected ? @"Manage GitHub" : @"Connect GitHub")
+            [strongSelf.githubButton setTitle:(connected ? NSLocalizedString(@"EZSettings.ManageGithub", nil) : NSLocalizedString(@"EZSettings.ConnectGithub", nil))
                                      forState:UIControlStateNormal];
         }];
     }
