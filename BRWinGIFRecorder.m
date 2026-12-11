@@ -13,7 +13,6 @@
 @property (nonatomic, strong) UIButton *gifButton;
 @property (nonatomic, strong) NSURL *gifURL;
 @property (nonatomic, strong) NSURL *videoURL;
-@property (nonatomic, copy) NSString *galleryGIFPath;
 @end
 
 @implementation BRWinGIFRecorder
@@ -33,7 +32,6 @@
     self.gifButton = nil;
     self.gifURL = nil;
     self.videoURL = nil;
-    self.galleryGIFPath = nil;
     self.gifFrames = nil;
 }
 
@@ -99,7 +97,6 @@
     self.gifButton = nil;
     self.gifURL = nil;
     self.videoURL = nil;
-    self.galleryGIFPath = nil;
     NSMutableArray<UIImage *> *frames = [NSMutableArray array];
     self.gifFrames = frames;
     NSArray<NSNumber *> *times = @[@0.05, @0.9, @1.8, @2.7, @3.6];
@@ -164,7 +161,7 @@
         // player having to save it from the share sheet. Identical
         // bytes are deduplicated by the save helper.
         NSData *gifData = [NSData dataWithContentsOfURL:url];
-        if (gifData) self.galleryGIFPath = EZPhotoGallerySave(gifData, gifName);
+        if (gifData) EZPhotoGallerySave(gifData, gifName);
         dispatch_async(dispatch_get_main_queue(), ^{
             UIViewController *host = self.host;
             if (!host || !host.viewIfLoaded.window) return;
@@ -266,15 +263,7 @@
         if (!url) return;
         self.videoURL = url;
         NSData *data = [NSData dataWithContentsOfURL:url];
-        if (data && EZPhotoGallerySave(data, videoName)) {
-            // One gallery item per win: the video the player chose
-            // replaces the auto-saved GIF instead of sitting beside
-            // it as a duplicate.
-            if (self.galleryGIFPath) {
-                [[NSFileManager defaultManager] removeItemAtPath:self.galleryGIFPath error:nil];
-                self.galleryGIFPath = nil;
-            }
-        }
+        if (data) EZPhotoGallerySave(data, videoName);
         [self shareWinFile:url];
     }];
 }

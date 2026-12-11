@@ -3238,9 +3238,11 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 }
 
 - (void)styleNavBar {
-    self.title = self.chatAttachmentSelectionMode
-        ? @"Attach from Gallery"
-        : (self.musicVideoPickMode ? @"Make Music Video" : NSLocalizedString(@"EZGallery.Title", nil));
+    // Pick-mode title says what to do here; the action button on the
+    // second header line carries its own name, so the title must not
+    // repeat it.
+    self.title = (self.chatAttachmentSelectionMode || self.musicVideoPickMode)
+        ? @"Select Photos" : NSLocalizedString(@"EZGallery.Title", nil);
 
     self.navigationController.navigationBar.standardAppearance   = [EZTheme navigationBarAppearance];
     self.navigationController.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
@@ -3620,10 +3622,6 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
                 }];
             }];
         }
-    } else if ([path.pathExtension.lowercaseString isEqualToString:@"gif"]) {
-        // Same badge slot videos use for duration, so GIF vs video
-        // is distinguishable at a glance.
-        [cell setDurationText:@"GIF"];
     } else {
         [cell setDurationText:nil];
     }
