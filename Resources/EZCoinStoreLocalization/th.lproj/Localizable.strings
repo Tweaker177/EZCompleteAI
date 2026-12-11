@@ -77,3 +77,13 @@
 "EZCoinStore.FreeSpins.PlayNow" = "เล่นเลย";
 "EZCoinStore.FreeSpins.Later" = "ไว้ทีหลัง";
 "EZCoinStore.RecommendedPlanTitle" = "แพ็กเกจที่เหมาะกับคุณ";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 สุขสันต์วันขอบคุณพระเจ้า!";
+"EZCoinStore.Greeting.Winter" = "🎄 สุขสันต์วันหยุด!";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ สิ้นสุดใน %@";
+"EZCoinStore.Sale.NormallyFormat" = "ปกติ %@ เหรียญ";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "รอบบิลแรกได้รับเหรียญ %ldX";
+"EZCoinStore.WebStore.Title" = "ซื้อเหรียญบนเว็บไซต์ของเรา";
+"EZCoinStore.WebStore.SaleLineFormat" = "เหรียญ %ldX ในทุกแพ็ก + รอบการสมัครสมาชิกแรกของคุณ";
+"EZCoinStore.WebStore.Hint" = "เปิดร้านเหรียญ EZ บนเว็บใน Safari";

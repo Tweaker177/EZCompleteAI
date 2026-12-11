@@ -77,3 +77,13 @@
 "EZCoinStore.FreeSpins.PlayNow" = "今すぐプレイ";
 "EZCoinStore.FreeSpins.Later" = "後で";
 "EZCoinStore.RecommendedPlanTitle" = "あなたにぴったりのプラン";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 感謝祭おめでとう！";
+"EZCoinStore.Greeting.Winter" = "🎄 ハッピーホリデー！";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ %@で終了";
+"EZCoinStore.Sale.NormallyFormat" = "通常%@コイン";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "最初の請求期間で%ldXコイン";
+"EZCoinStore.WebStore.Title" = "ウェブサイトでコインを購入";
+"EZCoinStore.WebStore.SaleLineFormat" = "すべてのパック＋最初のサブスクリプション期間で%ldXコイン";
+"EZCoinStore.WebStore.Hint" = "SafariでEZ Coinウェブストアを開きます";

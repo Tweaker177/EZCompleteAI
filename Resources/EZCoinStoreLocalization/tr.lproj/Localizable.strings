@@ -147,3 +147,13 @@
 "EZCoinStore.FreeSpins.PlayNow" = "Şimdi Oyna";
 "EZCoinStore.FreeSpins.Later" = "Sonra";
 "EZCoinStore.RecommendedPlanTitle" = "Sizin için harika bir plan";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 Şükran Günü'n kutlu olsun!";
+"EZCoinStore.Greeting.Winter" = "🎄 İyi tatiller!";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ %@ içinde bitiyor";
+"EZCoinStore.Sale.NormallyFormat" = "Normalde %@ jeton";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "İlk fatura dönemi %ldX jeton alır";
+"EZCoinStore.WebStore.Title" = "Web sitemizden jeton satın al";
+"EZCoinStore.WebStore.SaleLineFormat" = "Her pakette + ilk abonelik döneminde %ldX JETON";
+"EZCoinStore.WebStore.Hint" = "EZ Coin web mağazasını Safari'de açar";

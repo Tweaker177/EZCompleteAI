@@ -147,3 +147,13 @@
 "EZCoinStore.FreeSpins.PlayNow" = "العب الآن";
 "EZCoinStore.FreeSpins.Later" = "لاحقًا";
 "EZCoinStore.RecommendedPlanTitle" = "خطة رائعة لك";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 عيد شكر سعيد!";
+"EZCoinStore.Greeting.Winter" = "🎄 أعياد سعيدة!";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ ينتهي خلال %@";
+"EZCoinStore.Sale.NormallyFormat" = "عادةً %@ عملة";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "فترة الفوترة الأولى تحصل على عملات %ldX";
+"EZCoinStore.WebStore.Title" = "اشترِ العملات من موقعنا";
+"EZCoinStore.WebStore.SaleLineFormat" = "عملات %ldX على كل حزمة + فترة اشتراكك الأولى";
+"EZCoinStore.WebStore.Hint" = "يفتح متجر عملات EZ على الويب في Safari";

@@ -147,3 +147,13 @@
 "EZCoinStore.FreeSpins.PlayNow" = "Играть";
 "EZCoinStore.FreeSpins.Later" = "Позже";
 "EZCoinStore.RecommendedPlanTitle" = "Отличный план для вас";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 С Днём благодарения!";
+"EZCoinStore.Greeting.Winter" = "🎄 С праздниками!";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ Заканчивается через %@";
+"EZCoinStore.Sale.NormallyFormat" = "Обычно %@ монет";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "Первый расчётный период получает %ldX монет";
+"EZCoinStore.WebStore.Title" = "Покупай монеты на нашем сайте";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX МОНЕТ на каждый пакет + твой первый период подписки";
+"EZCoinStore.WebStore.Hint" = "Открывает веб-магазин EZ Coin в Safari";

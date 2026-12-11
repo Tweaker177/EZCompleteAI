@@ -77,3 +77,13 @@
 "EZCoinStore.FreeSpins.PlayNow" = "अभी खेलें";
 "EZCoinStore.FreeSpins.Later" = "बाद में";
 "EZCoinStore.RecommendedPlanTitle" = "आपके लिए एक बेहतरीन प्लान";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 थैंक्सगिविंग मुबारक हो!";
+"EZCoinStore.Greeting.Winter" = "🎄 छुट्टियों की शुभकामनाएँ!";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ %@ में समाप्त";
+"EZCoinStore.Sale.NormallyFormat" = "आम तौर पर %@ कॉइन्स";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "पहली बिलिंग अवधि में %ldX कॉइन्स मिलते हैं";
+"EZCoinStore.WebStore.Title" = "हमारी वेबसाइट पर कॉइन्स खरीदें";
+"EZCoinStore.WebStore.SaleLineFormat" = "हर पैक पर %ldX कॉइन्स + आपकी पहली सब्सक्रिप्शन अवधि";
+"EZCoinStore.WebStore.Hint" = "Safari में EZ Coin वेब स्टोर खोलता है";
