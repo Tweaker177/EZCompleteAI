@@ -2401,15 +2401,23 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     self.visibleSubscriptionCount = subscriptionCount;
 
     // Someone who already has a plan gets no preselection and no
-    // recommendation title — they already chose. Until the user taps
-    // a plan themselves, the selection follows the recommendation, so
-    // an entitlement refresh landing after the store opens still
-    // clears (or sets) the presentation correctly.
+    // recommendation title — they already chose. Otherwise the
+    // presented plan follows purchase history: never bought anything
+    // gets the $20 Ultra, anyone who has bought before gets the
+    // $49.99 Power. Until the user taps a plan themselves, the
+    // selection follows the recommendation, so an entitlement refresh
+    // landing after the store opens still sets the presentation
+    // correctly.
     BOOL hasCurrentPlan = NO;
     for (EZStoreItem *item in visible) {
         if (item.isCurrentPlan) { hasCurrentPlan = YES; break; }
     }
-    if (hasCurrentPlan) self.recommendedPlanTier = nil;
+    if (hasCurrentPlan) {
+        self.recommendedPlanTier = nil;
+    } else {
+        self.recommendedPlanTier =
+            [EZEntitlementManager shared].hasEverPurchased ? kTierPower : kTierUltra;
+    }
     if (!self.planSelectionTouched) self.selectedPlanTier = self.recommendedPlanTier;
 
 }
