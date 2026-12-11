@@ -3232,9 +3232,12 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 }
 
 - (void)styleNavBar {
-    self.title = self.chatAttachmentSelectionMode
-        ? @"Attach from Gallery"
-        : (self.musicVideoPickMode ? @"Make Music Video" : NSLocalizedString(@"EZGallery.Title", nil));
+    // Pick modes title by what the player is doing, not by the action
+    // button's name — "Make Music Video" next to a Make Video button
+    // duplicated it and truncated to "Make...". The title becomes the
+    // selection count once they start picking (updateSelectionControls).
+    self.title = (self.chatAttachmentSelectionMode || self.musicVideoPickMode)
+        ? @"Select Photos" : NSLocalizedString(@"EZGallery.Title", nil);
 
     self.navigationController.navigationBar.standardAppearance   = [EZTheme navigationBarAppearance];
     self.navigationController.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
@@ -3807,8 +3810,10 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
             initWithTitle:@"Make Video" style:UIBarButtonItemStyleDone
             target:self action:@selector(makeMusicVideoTapped)];
         self.selectionMenuButton.enabled = pickCount > 0;
-        self.countLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZGallery.SelectedCount", nil),
-                                (unsigned long)pickCount];
+        self.title = pickCount > 0
+            ? [NSString stringWithFormat:NSLocalizedString(@"EZGallery.SelectedCount", nil),
+               (unsigned long)pickCount]
+            : @"Select Photos";
         self.navigationItem.rightBarButtonItems = @[self.selectionMenuButton];
         return;
     }
@@ -3821,8 +3826,10 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
             initWithTitle:@"Attach" style:UIBarButtonItemStyleDone
             target:self action:@selector(attachSelectedToChatTapped)];
         self.selectionMenuButton.enabled = selectedCount > 0;
-        self.countLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZGallery.SelectedCount", nil),
-                                (unsigned long)selectedCount];
+        self.title = selectedCount > 0
+            ? [NSString stringWithFormat:NSLocalizedString(@"EZGallery.SelectedCount", nil),
+               (unsigned long)selectedCount]
+            : @"Select Photos";
         self.navigationItem.rightBarButtonItems = @[self.selectionMenuButton];
         return;
     }
