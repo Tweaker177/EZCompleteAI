@@ -76,3 +76,4 @@
 "EZCoinStore.FreeSpins.Message" = "คุณได้รับฟรีสปิน %ld ครั้งใน Brainrot Slots — มาลองเลย!";
 "EZCoinStore.FreeSpins.PlayNow" = "เล่นเลย";
 "EZCoinStore.FreeSpins.Later" = "ไว้ทีหลัง";
+"EZCoinStore.RecommendedPlanTitle" = "แพ็กเกจที่เหมาะกับคุณ";

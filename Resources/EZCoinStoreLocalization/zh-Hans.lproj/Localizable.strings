@@ -146,3 +146,4 @@
 "EZCoinStore.FreeSpins.Message" = "您在 Brainrot Slots 获得了 %ld 次免费旋转 — 快来试试！";
 "EZCoinStore.FreeSpins.PlayNow" = "立即玩";
 "EZCoinStore.FreeSpins.Later" = "稍后";
+"EZCoinStore.RecommendedPlanTitle" = "非常适合您的套餐";

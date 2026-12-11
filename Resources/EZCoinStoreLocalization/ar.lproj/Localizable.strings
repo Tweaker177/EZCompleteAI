@@ -146,3 +146,4 @@
 "EZCoinStore.FreeSpins.Message" = "حصلت على %ld لفة مجانية في Brainrot Slots — جرّب حظك!";
 "EZCoinStore.FreeSpins.PlayNow" = "العب الآن";
 "EZCoinStore.FreeSpins.Later" = "لاحقًا";
+"EZCoinStore.RecommendedPlanTitle" = "خطة رائعة لك";

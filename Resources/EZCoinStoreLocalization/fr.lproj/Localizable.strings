@@ -146,3 +146,4 @@
 "EZCoinStore.FreeSpins.Message" = "Vous avez %ld tours gratuits sur Brainrot Slots — à vous de jouer !";
 "EZCoinStore.FreeSpins.PlayNow" = "Jouer";
 "EZCoinStore.FreeSpins.Later" = "Plus tard";
+"EZCoinStore.RecommendedPlanTitle" = "Un excellent plan pour vous";

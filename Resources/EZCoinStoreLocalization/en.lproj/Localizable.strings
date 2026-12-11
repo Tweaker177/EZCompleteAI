@@ -158,3 +158,4 @@
 "EZCoinStore.WebStore.Title" = "Buy coins on our website";
 "EZCoinStore.WebStore.SaleLineFormat" = "%ldX COINS on every pack + your first subscription period";
 "EZCoinStore.WebStore.Hint" = "Opens the EZ Coin web store in Safari";
+"EZCoinStore.RecommendedPlanTitle" = "A great plan for you";
