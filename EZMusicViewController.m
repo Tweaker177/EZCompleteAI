@@ -867,6 +867,8 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 @property (nonatomic, strong) UILabel *elapsedLabel;
 @property (nonatomic, strong) UILabel *remainingLabel;
 @property (nonatomic, strong) UIButton *playButton;
+@property (nonatomic, strong) UIButton *shuffleButton;
+@property (nonatomic, strong) UIButton *repeatButton;
 @property (nonatomic, strong) UIButton *commentsButton;
 @property (nonatomic, copy) NSString *shownEntryID;
 @property (nonatomic, copy) NSString *remoteArtworkRequestedFor;
@@ -1011,6 +1013,17 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     [self.view addSubview:self.playButton];
     [self.view addSubview:nextButton];
 
+    // Shuffle and repeat flank the transport row, Apple Music style,
+    // so the comments/AirPlay/queue row below stays as it is.
+    self.shuffleButton = [self transportButtonWithSymbol:@"shuffle" pointSize:19
+                                                  action:@selector(shuffleTapped)
+                                                   label:EZMusicText(@"EZMusic.NowPlaying.Shuffle", @"Shuffle")];
+    self.repeatButton = [self transportButtonWithSymbol:@"repeat" pointSize:19
+                                                 action:@selector(repeatTapped)
+                                                  label:EZMusicText(@"EZMusic.NowPlaying.Repeat", @"Repeat")];
+    [self.view addSubview:self.shuffleButton];
+    [self.view addSubview:self.repeatButton];
+
     UIImageView *quietIcon = [self volumeIconWithSymbol:@"speaker.fill"];
     UIImageView *loudIcon = [self volumeIconWithSymbol:@"speaker.wave.3.fill"];
     [self.view addSubview:quietIcon];
@@ -1119,6 +1132,14 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
         [nextButton.centerYAnchor constraintEqualToAnchor:self.playButton.centerYAnchor],
         [nextButton.widthAnchor constraintEqualToConstant:60],
         [nextButton.heightAnchor constraintEqualToConstant:60],
+        [self.shuffleButton.trailingAnchor constraintEqualToAnchor:previousButton.leadingAnchor constant:-8],
+        [self.shuffleButton.centerYAnchor constraintEqualToAnchor:self.playButton.centerYAnchor],
+        [self.shuffleButton.widthAnchor constraintEqualToConstant:48],
+        [self.shuffleButton.heightAnchor constraintEqualToConstant:48],
+        [self.repeatButton.leadingAnchor constraintEqualToAnchor:nextButton.trailingAnchor constant:8],
+        [self.repeatButton.centerYAnchor constraintEqualToAnchor:self.playButton.centerYAnchor],
+        [self.repeatButton.widthAnchor constraintEqualToConstant:48],
+        [self.repeatButton.heightAnchor constraintEqualToConstant:48],
 
         [quietIcon.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:24],
         [quietIcon.centerYAnchor constraintEqualToAnchor:volumeView.centerYAnchor],
@@ -1268,6 +1289,17 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     self.favoriteButton.accessibilityLabel = favorite ? EZMusicText(@"EZMusic.Action.Unfavorite", @"Unfavorite")
                                                       : EZMusicText(@"EZMusic.Action.Favorite", @"Favorite");
 
+    // Shuffle/repeat read at a glance: gold when on, dim when off,
+    // repeat-one gets the badged symbol.
+    self.shuffleButton.tintColor = player.shuffleEnabled
+        ? [EZTheme goldColor] : [UIColor colorWithWhite:0.45 alpha:1];
+    [self.repeatButton setImage:[UIImage systemImageNamed:
+        (player.repeatMode == EZMediaRepeatModeOne ? @"repeat.1" : @"repeat")
+        withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:19]]
+                       forState:UIControlStateNormal];
+    self.repeatButton.tintColor = player.repeatMode != EZMediaRepeatModeOff
+        ? [EZTheme goldColor] : [UIColor colorWithWhite:0.45 alpha:1];
+
     BOOL playing = entryID.length && [player isCurrentItemWithIdentifier:entryID] &&
                    player.state == EZMediaPlayerStatePlaying;
     [self.playButton setImage:[UIImage systemImageNamed:playing ? @"pause.fill" : @"play.fill"
@@ -1289,6 +1321,18 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 
 - (void)dismissTapped {
     [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)shuffleTapped {
+    EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
+    player.shuffleEnabled = !player.shuffleEnabled;
+    [self refresh];
+}
+
+- (void)repeatTapped {
+    EZMediaPlayerManager *player = [EZMediaPlayerManager sharedManager];
+    player.repeatMode = (EZMediaRepeatMode)((player.repeatMode + 1) % 3);
+    [self refresh];
 }
 
 - (void)previousTapped { if (self.onPrevious) self.onPrevious(); }
@@ -4482,10 +4526,31 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
 }
 
 - (void)playlistNextTapped {
+    if ([EZMediaPlayerManager sharedManager].shuffleEnabled) {
+        if ([self currentCommunitySong]) { [self shuffleCommunity]; return; }
+        NSString *current = self.playingEntryID ?: self.loadingEntryID;
+        NSMutableArray<NSString *> *others = [[self playlistEntryIDs] mutableCopy];
+        if (current) [others removeObject:current];
+        if (others.count) {
+            [self togglePlaybackForEntryID:others[arc4random_uniform((uint32_t)others.count)]];
+        }
+        return;
+    }
     if ([self currentCommunitySong]) { [self stepCommunityBy:1]; return; }
     NSString *current = self.playingEntryID ?: self.loadingEntryID;
     NSString *next = [self playlistEntryIDFromCurrent:current direction:1 wrap:YES];
     if (next) [self togglePlaybackForEntryID:next];
+}
+
+/// Shuffle step inside the community list: a random song that isn't
+/// the one playing.
+- (void)shuffleCommunity {
+    NSDictionary *current = [self currentCommunitySong];
+    NSMutableArray<NSDictionary *> *others = [self.communitySongs mutableCopy];
+    if (current) [others removeObject:current];
+    if (others.count) {
+        [self toggleCommunityPlaybackForSong:others[arc4random_uniform((uint32_t)others.count)]];
+    }
 }
 
 - (void)playlistPlayTapped {
