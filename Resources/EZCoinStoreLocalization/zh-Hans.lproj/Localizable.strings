@@ -147,3 +147,13 @@
 "EZCoinStore.FreeSpins.PlayNow" = "立即玩";
 "EZCoinStore.FreeSpins.Later" = "稍后";
 "EZCoinStore.RecommendedPlanTitle" = "非常适合您的套餐";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 感恩节快乐！";
+"EZCoinStore.Greeting.Winter" = "🎄 节日快乐！";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ %@ 后结束";
+"EZCoinStore.Sale.NormallyFormat" = "通常 %@ 金币";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "首个计费周期获得 %ldX 金币";
+"EZCoinStore.WebStore.Title" = "在我们的网站购买金币";
+"EZCoinStore.WebStore.SaleLineFormat" = "所有礼包 + 首个订阅周期享 %ldX 金币";
+"EZCoinStore.WebStore.Hint" = "在 Safari 中打开 EZ Coin 网页商店";

@@ -147,3 +147,13 @@
 "EZCoinStore.FreeSpins.PlayNow" = "Jouer";
 "EZCoinStore.FreeSpins.Later" = "Plus tard";
 "EZCoinStore.RecommendedPlanTitle" = "Un excellent plan pour vous";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 Joyeux Thanksgiving !";
+"EZCoinStore.Greeting.Winter" = "🎄 Joyeuses fêtes !";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ Se termine dans %@";
+"EZCoinStore.Sale.NormallyFormat" = "Normalement %@ pièces";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "La première période de facturation reçoit %ldX pièces";
+"EZCoinStore.WebStore.Title" = "Achetez des pièces sur notre site web";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX PIÈCES sur chaque pack + votre première période d'abonnement";
+"EZCoinStore.WebStore.Hint" = "Ouvre la boutique web EZ Coin dans Safari";

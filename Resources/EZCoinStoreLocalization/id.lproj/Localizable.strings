@@ -147,3 +147,13 @@
 "EZCoinStore.FreeSpins.PlayNow" = "Main Sekarang";
 "EZCoinStore.FreeSpins.Later" = "Nanti";
 "EZCoinStore.RecommendedPlanTitle" = "Paket yang bagus untuk Anda";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 Selamat Hari Thanksgiving!";
+"EZCoinStore.Greeting.Winter" = "🎄 Selamat Liburan!";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ Berakhir dalam %@";
+"EZCoinStore.Sale.NormallyFormat" = "Biasanya %@ koin";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "Periode penagihan pertama mendapat %ldX koin";
+"EZCoinStore.WebStore.Title" = "Beli koin di situs web kami";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX KOIN di setiap paket + periode langganan pertamamu";
+"EZCoinStore.WebStore.Hint" = "Membuka toko web EZ Coin di Safari";

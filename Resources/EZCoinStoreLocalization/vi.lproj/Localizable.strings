@@ -147,3 +147,13 @@
 "EZCoinStore.FreeSpins.PlayNow" = "Chơi ngay";
 "EZCoinStore.FreeSpins.Later" = "Để sau";
 "EZCoinStore.RecommendedPlanTitle" = "Gói tuyệt vời dành cho bạn";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 Chúc mừng Lễ Tạ ơn!";
+"EZCoinStore.Greeting.Winter" = "🎄 Chúc mừng kỳ nghỉ lễ!";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ Kết thúc sau %@";
+"EZCoinStore.Sale.NormallyFormat" = "Thường là %@ xu";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "Kỳ thanh toán đầu tiên nhận %ldX xu";
+"EZCoinStore.WebStore.Title" = "Mua xu trên trang web của chúng tôi";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX XU trên mọi gói + kỳ đăng ký đầu tiên của bạn";
+"EZCoinStore.WebStore.Hint" = "Mở cửa hàng xu EZ trên web trong Safari";
