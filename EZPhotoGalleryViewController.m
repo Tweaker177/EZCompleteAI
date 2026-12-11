@@ -3098,6 +3098,9 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 @property (nonatomic, strong) UIView                *musicAudioPromptOverlay;
 @property (nonatomic, assign) BOOL                   selectingPhotos;
 @property (nonatomic, strong) UIButton              *selectionTrashButton;
+@property (nonatomic, strong) UIView                *pickActionBar;
+@property (nonatomic, strong) UIButton              *pickActionButton;
+@property (nonatomic, strong) UILabel               *pickCountLabel;
 @property (nonatomic, copy) NSArray<NSString *>     *musicVideoSourcePaths;
 @property (nonatomic, assign) BOOL                   awaitingElevenVideoMusic;
 @property (nonatomic, strong) UIView                 *musicRenderingOverlay;
@@ -3184,6 +3187,9 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 
     [self styleNavBar];
     [self setupCollectionView];
+    if (self.musicVideoPickMode || self.chatAttachmentSelectionMode) {
+        [self setupPickActionBar];
+    }
     [self setupEmptyState];
     [self setupPinchGesture];
     [self setupSelectionTrashButton];
@@ -3232,12 +3238,9 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 }
 
 - (void)styleNavBar {
-    // Pick modes title by what the player is doing, not by the action
-    // button's name — "Make Music Video" next to a Make Video button
-    // duplicated it and truncated to "Make...". The title becomes the
-    // selection count once they start picking (updateSelectionControls).
-    self.title = (self.chatAttachmentSelectionMode || self.musicVideoPickMode)
-        ? @"Select Photos" : NSLocalizedString(@"EZGallery.Title", nil);
+    self.title = self.chatAttachmentSelectionMode
+        ? @"Attach from Gallery"
+        : (self.musicVideoPickMode ? @"Make Music Video" : NSLocalizedString(@"EZGallery.Title", nil));
 
     self.navigationController.navigationBar.standardAppearance   = [EZTheme navigationBarAppearance];
     self.navigationController.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
@@ -3258,13 +3261,8 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
                              action:@selector(closeTapped)];
     closeItem.tintColor = [UIColor colorWithWhite:0.65 alpha:1];
     // Keep dismissal at the leading edge; adding photos follows immediately to
-    // its right, matching the requested gallery navigation order. Pick modes
-    // drop the import button — with Cancel gone from the right side too, the
-    // "Make Music Video" title gets room to show in full instead of
-    // truncating to "Make...".
-    self.navigationItem.leftBarButtonItems =
-        (self.musicVideoPickMode || self.chatAttachmentSelectionMode)
-            ? @[closeItem] : @[closeItem, addItem];
+    // its right, matching the requested gallery navigation order.
+    self.navigationItem.leftBarButtonItems = @[closeItem, addItem];
 
     // Count label plus an explicit multi-select entry point.
     self.countLabel = [[UILabel alloc] init];
@@ -3799,38 +3797,97 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     self.selectionTrashButton = button;
 }
 
+// Pick modes get a second header line under the nav bar: Cancel, the
+// selection count, and the action button at full size. Squeezing all
+// of that into the nav bar beside the title truncated the title to
+// "Make..." — two lines fit everything.
+- (void)setupPickActionBar {
+    UIView *bar = [[UIView alloc] init];
+    bar.translatesAutoresizingMaskIntoConstraints = NO;
+    bar.backgroundColor = [EZTheme chatBackgroundColor];
+    [self.view addSubview:bar];
+
+    UIView *hairline = [[UIView alloc] init];
+    hairline.translatesAutoresizingMaskIntoConstraints = NO;
+    hairline.backgroundColor = [EZTheme hairlineColor];
+    [bar addSubview:hairline];
+
+    UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem];
+    cancel.translatesAutoresizingMaskIntoConstraints = NO;
+    [cancel setTitle:@"Cancel" forState:UIControlStateNormal];
+    cancel.titleLabel.font = [UIFont systemFontOfSize:17];
+    [cancel setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
+    [cancel addTarget:self action:@selector(closeTapped) forControlEvents:UIControlEventTouchUpInside];
+    [bar addSubview:cancel];
+
+    self.pickCountLabel = [[UILabel alloc] init];
+    self.pickCountLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.pickCountLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    self.pickCountLabel.textColor = [UIColor colorWithWhite:0.65 alpha:1];
+    self.pickCountLabel.textAlignment = NSTextAlignmentCenter;
+    [bar addSubview:self.pickCountLabel];
+
+    self.pickActionButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.pickActionButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.pickActionButton setTitle:(self.musicVideoPickMode ? @"Make Video" : @"Attach")
+                           forState:UIControlStateNormal];
+    self.pickActionButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    [self.pickActionButton setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
+    [self.pickActionButton setTitleColor:[UIColor colorWithWhite:0.4 alpha:1]
+                                forState:UIControlStateDisabled];
+    [self.pickActionButton addTarget:self
+                              action:(self.musicVideoPickMode
+                                          ? @selector(makeMusicVideoTapped)
+                                          : @selector(attachSelectedToChatTapped))
+                    forControlEvents:UIControlEventTouchUpInside];
+    [bar addSubview:self.pickActionButton];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [bar.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+        [bar.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [bar.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [bar.heightAnchor constraintEqualToConstant:52],
+        [hairline.leadingAnchor constraintEqualToAnchor:bar.leadingAnchor],
+        [hairline.trailingAnchor constraintEqualToAnchor:bar.trailingAnchor],
+        [hairline.bottomAnchor constraintEqualToAnchor:bar.bottomAnchor],
+        [hairline.heightAnchor constraintEqualToConstant:0.5],
+        [cancel.leadingAnchor constraintEqualToAnchor:bar.leadingAnchor constant:16],
+        [cancel.centerYAnchor constraintEqualToAnchor:bar.centerYAnchor],
+        [self.pickActionButton.trailingAnchor constraintEqualToAnchor:bar.trailingAnchor constant:-16],
+        [self.pickActionButton.centerYAnchor constraintEqualToAnchor:bar.centerYAnchor],
+        [self.pickCountLabel.centerXAnchor constraintEqualToAnchor:bar.centerXAnchor],
+        [self.pickCountLabel.centerYAnchor constraintEqualToAnchor:bar.centerYAnchor],
+    ]];
+    self.pickActionBar = bar;
+
+    UIEdgeInsets inset = self.collectionView.contentInset;
+    inset.top += 52;
+    self.collectionView.contentInset = inset;
+}
+
 - (void)updateSelectionControls {
     self.selectionTrashButton.hidden = YES;
     if (self.musicVideoPickMode) {
         self.selectingPhotos = YES;
         NSUInteger pickCount = self.selectedPhotoPaths.count;
-        // No Cancel here: the close button on the left already does
-        // that job.
-        self.selectionMenuButton = [[UIBarButtonItem alloc]
-            initWithTitle:@"Make Video" style:UIBarButtonItemStyleDone
-            target:self action:@selector(makeMusicVideoTapped)];
-        self.selectionMenuButton.enabled = pickCount > 0;
-        self.title = pickCount > 0
-            ? [NSString stringWithFormat:NSLocalizedString(@"EZGallery.SelectedCount", nil),
-               (unsigned long)pickCount]
-            : @"Select Photos";
-        self.navigationItem.rightBarButtonItems = @[self.selectionMenuButton];
+        // Cancel, count, and Make Video live on the second header
+        // line (setupPickActionBar); the nav bar keeps just the title.
+        self.pickActionButton.enabled = pickCount > 0;
+        self.pickCountLabel.text =
+            [NSString stringWithFormat:NSLocalizedString(@"EZGallery.SelectedCount", nil),
+             (unsigned long)pickCount];
+        self.navigationItem.rightBarButtonItems = @[];
         return;
     }
 
     if (self.chatAttachmentSelectionMode) {
         self.selectingPhotos = YES;
         NSUInteger selectedCount = self.selectedAttachableImagePaths.count;
-        // No Cancel here either — same close button on the left.
-        self.selectionMenuButton = [[UIBarButtonItem alloc]
-            initWithTitle:@"Attach" style:UIBarButtonItemStyleDone
-            target:self action:@selector(attachSelectedToChatTapped)];
-        self.selectionMenuButton.enabled = selectedCount > 0;
-        self.title = selectedCount > 0
-            ? [NSString stringWithFormat:NSLocalizedString(@"EZGallery.SelectedCount", nil),
-               (unsigned long)selectedCount]
-            : @"Select Photos";
-        self.navigationItem.rightBarButtonItems = @[self.selectionMenuButton];
+        self.pickActionButton.enabled = selectedCount > 0;
+        self.pickCountLabel.text =
+            [NSString stringWithFormat:NSLocalizedString(@"EZGallery.SelectedCount", nil),
+             (unsigned long)selectedCount];
+        self.navigationItem.rightBarButtonItems = @[];
         return;
     }
 
