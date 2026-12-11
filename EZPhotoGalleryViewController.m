@@ -3614,6 +3614,10 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
                 }];
             }];
         }
+    } else if ([path.pathExtension.lowercaseString isEqualToString:@"gif"]) {
+        // Same badge slot videos use for duration, so GIF vs video
+        // is distinguishable at a glance.
+        [cell setDurationText:@"GIF"];
     } else {
         [cell setDurationText:nil];
     }
@@ -3792,32 +3796,29 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     if (self.musicVideoPickMode) {
         self.selectingPhotos = YES;
         NSUInteger pickCount = self.selectedPhotoPaths.count;
-        self.selectButton = [[UIBarButtonItem alloc]
-            initWithTitle:@"Cancel" style:UIBarButtonItemStylePlain
-            target:self action:@selector(closeTapped)];
+        // No Cancel here: the close button on the left already does
+        // that job.
         self.selectionMenuButton = [[UIBarButtonItem alloc]
             initWithTitle:@"Make Video" style:UIBarButtonItemStyleDone
             target:self action:@selector(makeMusicVideoTapped)];
         self.selectionMenuButton.enabled = pickCount > 0;
         self.countLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZGallery.SelectedCount", nil),
                                 (unsigned long)pickCount];
-        self.navigationItem.rightBarButtonItems = @[self.selectionMenuButton, self.selectButton];
+        self.navigationItem.rightBarButtonItems = @[self.selectionMenuButton];
         return;
     }
 
     if (self.chatAttachmentSelectionMode) {
         self.selectingPhotos = YES;
         NSUInteger selectedCount = self.selectedAttachableImagePaths.count;
-        self.selectButton = [[UIBarButtonItem alloc]
-            initWithTitle:@"Cancel" style:UIBarButtonItemStylePlain
-            target:self action:@selector(closeTapped)];
+        // No Cancel here either — same close button on the left.
         self.selectionMenuButton = [[UIBarButtonItem alloc]
             initWithTitle:@"Attach" style:UIBarButtonItemStyleDone
             target:self action:@selector(attachSelectedToChatTapped)];
         self.selectionMenuButton.enabled = selectedCount > 0;
         self.countLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZGallery.SelectedCount", nil),
                                 (unsigned long)selectedCount];
-        self.navigationItem.rightBarButtonItems = @[self.selectionMenuButton, self.selectButton];
+        self.navigationItem.rightBarButtonItems = @[self.selectionMenuButton];
         return;
     }
 
