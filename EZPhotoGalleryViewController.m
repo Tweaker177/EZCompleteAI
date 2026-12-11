@@ -230,7 +230,7 @@ static NSArray<NSDictionary<NSString *, id> *> *EZGallerySurpriseRecipes(void) {
                 @"primary_tags": @[ @"architecture", @"city", @"street", @"indoor", @"nature", @"landscape", @"forest", @"beach", @"water" ],
                 @"reference_tags": @[ @"nature", @"landscape", @"forest", @"mountain", @"beach", @"water", @"sky", @"city", @"architecture", @"person", @"pet", @"dog", @"cat" ],
                 @"reference_count": @1,
-                @"prompt": @"Edit Image 1 so that a glowing portal appears naturally within it—such as in a doorway, mirror, window, or open field—and reveal the entire setting of Image 2 through the portal.",
+                @"prompt": NSLocalizedString(@"EZGallery.EditImage1SoThatA", nil),
             },
             @{
                 @"title": @"Unexpected Companion",
@@ -552,7 +552,7 @@ static void EZPresentPhotoSourcePicker(UIViewController *presenter,
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(20, 25, cardWidth - 40, 30)];
     title.adjustsFontSizeToFitWidth = YES;
     title.minimumScaleFactor = 0.5;
-    title.text = @"Add to Photo Gallery";
+    title.text = NSLocalizedString(@"EZGallery.AddToPhotoGallery", nil);
     title.textAlignment = NSTextAlignmentCenter;
     title.font = [UIFont systemFontOfSize:21 weight:UIFontWeightBold];
     title.textColor = [UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:1.0];
@@ -561,7 +561,7 @@ static void EZPresentPhotoSourcePicker(UIViewController *presenter,
     UILabel *subtitle = [[UILabel alloc] initWithFrame:CGRectMake(24, 58, cardWidth - 48, 38)];
     subtitle.adjustsFontSizeToFitWidth = YES;
     subtitle.minimumScaleFactor = 0.5;
-    subtitle.text = @"Choose a source for photos and image references.";
+    subtitle.text = NSLocalizedString(@"EZGallery.ChooseASourceForPhotosAnd", nil);
     subtitle.numberOfLines = 2;
     subtitle.textAlignment = NSTextAlignmentCenter;
     subtitle.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
@@ -624,18 +624,18 @@ static void EZPresentPhotoSourcePicker(UIViewController *presenter,
         detail.userInteractionEnabled = NO;
         [button addSubview:detail];
     };
-    addSourceButton(@"Photo Library", @"Photos, albums, and recent captures", @"photo.on.rectangle.angled",
+    addSourceButton(NSLocalizedString(@"EZGallery.PhotoLibrary", nil), NSLocalizedString(@"EZGallery.PhotosAlbumsAndRecentCaptures", nil), @"photo.on.rectangle.angled",
                     [UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:1.0], 112.0, openPhotos);
-    addSourceButton(@"Files & Cloud Providers", @"Files, Dropbox, Google Drive, Box, and more", @"folder.fill",
+    addSourceButton(NSLocalizedString(@"EZGallery.FilesCloudProviders", nil), NSLocalizedString(@"EZGallery.FilesDropboxGoogleDriveBoxAnd", nil), @"folder.fill",
                     [UIColor colorWithRed:0.47 green:0.52 blue:1.0 alpha:1.0], 193.0, openFiles);
     if (openGallery) {
-        addSourceButton(@"Open from Gallery", @"Use a saved image without importing it again", @"photo.stack",
+        addSourceButton(NSLocalizedString(@"EZGallery.OpenFromGallery", nil), NSLocalizedString(@"EZGallery.UseASavedImageWithoutImporting", nil), @"photo.stack",
                         [UIColor systemPurpleColor], 274.0, openGallery);
     }
 
     UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem];
     cancel.frame = CGRectMake(40, openGallery ? 363.0 : 282.0, cardWidth - 80, 42);
-    [cancel setTitle:@"Cancel" forState:UIControlStateNormal];
+    [cancel setTitle:NSLocalizedString(@"EZGallery.Cancel", nil) forState:UIControlStateNormal];
     [cancel setTitleColor:[UIColor colorWithWhite:0.75 alpha:1.0] forState:UIControlStateNormal];
     cancel.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
     [cancel addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
@@ -1060,7 +1060,7 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
     _imageSettingsButton.frame = CGRectMake(0, 0, 36, 36);
     [_imageSettingsButton addTarget:self action:@selector(showImageSettings)
                    forControlEvents:UIControlEventTouchUpInside];
-    _imageSettingsButton.accessibilityLabel = @"Image Settings";
+    _imageSettingsButton.accessibilityLabel = NSLocalizedString(@"EZGallery.ImageSettings", nil);
     self.navigationItem.leftBarButtonItems = @[
         dismissItem,
         [[UIBarButtonItem alloc] initWithCustomView:_downloadButton],
@@ -1297,7 +1297,7 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
 
     // The gallery already opens directly into its edit composer. Surprise Me
     // replaces the old redundant Edit button with a context-aware suggestion.
-    _surpriseButton = [self makeButtonTitle:@"Surprise Me"
+    _surpriseButton = [self makeButtonTitle:NSLocalizedString(@"EZGallery.SurpriseMe", nil)
                                        icon:@"sparkles"
                                 accentColor:[UIColor systemBlueColor]
                                        dark:NO];
@@ -2311,11 +2311,11 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     if (errorMessage.length > 0 || !editedImage) {
         if (_imageEditUsageLogPending) {
             [[EZEntitlementManager shared] completeUsageLogWithImagesReturned:0
-                                                                     errorText:errorMessage ?: @"Image edit returned no image."];
+                                                                     errorText:errorMessage ?: NSLocalizedString(@"EZGallery.ImageEditReturnedNoImage", nil)];
             _imageEditUsageLogPending = NO;
         }
         [self stopProcessingAnimationWithCompletion:nil];
-        [self showImageEditError:errorMessage ?: @"The image edit did not return an image."];
+        [self showImageEditError:errorMessage ?: NSLocalizedString(@"EZGallery.TheImageEditDidNotReturn", nil)];
         return;
     }
 
@@ -2380,7 +2380,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         NSString *token = [EZAuthManager shared].accessToken;
         if (prompt.length > 0 && token.length > 0) {
-            NSString *answer = [NSString stringWithFormat:@"Edited a gallery image per: %@", prompt];
+            NSString *answer = [NSString stringWithFormat:NSLocalizedString(@"EZGallery.EditedAGalleryImagePer", nil), prompt];
             NSArray<NSString *> *attachments = self.filePath.length ? @[self.filePath] : @[];
             createMemoryFromCompletion(prompt, answer, token, nil, attachments,
             ^(NSString *entry) {
@@ -2391,7 +2391,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 }
 
 - (void)showImageEditError:(NSString *)message {
-    _editErrorLabel.text = message.length ? message : @"Image edit could not be completed.";
+    _editErrorLabel.text = message.length ? message : NSLocalizedString(@"EZGallery.ImageEditCouldNotBeCompleted", nil);
     _editErrorLabel.hidden = NO;
     EZLogf(EZLogLevelWarning, @"IMGEDIT", @"Gallery edit failed: %@", _editErrorLabel.text);
 }
@@ -2623,41 +2623,41 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 
 - (UIMenu *)shareMenu {
     __weak typeof(self) weakSelf = self;
-    UIAction *brandedShare = [UIAction actionWithTitle:@"Share Branded Image"
+    UIAction *brandedShare = [UIAction actionWithTitle:NSLocalizedString(@"EZGallery.ShareBrandedImage", nil)
                                                   image:[UIImage systemImageNamed:@"square.and.arrow.up"]
                                              identifier:nil
                                                 handler:^(__kindof UIAction *action) {
         [weakSelf shareBrandedImageWithOriginalCard:NO];
     }];
-    UIAction *download = [UIAction actionWithTitle:@"Download Image"
+    UIAction *download = [UIAction actionWithTitle:NSLocalizedString(@"EZGallery.DownloadImage", nil)
                                               image:[UIImage systemImageNamed:@"arrow.down.to.line"]
                                          identifier:nil
                                             handler:^(__kindof UIAction *action) {
         [weakSelf downloadTapped];
     }];
     if (!_hasEditedImage || !_originalImageForShare) {
-        return [UIMenu menuWithTitle:@"Export" children:@[brandedShare, download]];
+        return [UIMenu menuWithTitle:NSLocalizedString(@"EZGallery.Export", nil) children:@[brandedShare, download]];
     }
     UIAction *brandedShareWithOriginal =
-        [UIAction actionWithTitle:@"Share Branded + Original"
+        [UIAction actionWithTitle:NSLocalizedString(@"EZGallery.ShareBrandedOriginal", nil)
                              image:[UIImage systemImageNamed:@"rectangle.inset.filled"]
                         identifier:nil
                            handler:^(__kindof UIAction *action) {
             [weakSelf shareBrandedImageWithOriginalCard:YES];
         }];
-    UIAction *revealGIF = [UIAction actionWithTitle:@"GIF: Original Reveal"
+    UIAction *revealGIF = [UIAction actionWithTitle:NSLocalizedString(@"EZGallery.GifOriginalReveal", nil)
                                                image:[UIImage systemImageNamed:@"rectangle.inset.filled.and.person.filled"]
                                           identifier:nil
                                              handler:^(__kindof UIAction *action) {
         [weakSelf shareGIFWithStyle:EZShareGIFStyleOriginalReveal];
     }];
-    UIAction *motionGIF = [UIAction actionWithTitle:@"GIF: Motion Transition"
+    UIAction *motionGIF = [UIAction actionWithTitle:NSLocalizedString(@"EZGallery.GifMotionTransition", nil)
                                                image:[UIImage systemImageNamed:@"sparkles.rectangle.stack"]
                                           identifier:nil
                                              handler:^(__kindof UIAction *action) {
         [weakSelf shareGIFWithStyle:EZShareGIFStyleMotionTransition];
     }];
-    return [UIMenu menuWithTitle:@"Export" children:@[
+    return [UIMenu menuWithTitle:NSLocalizedString(@"EZGallery.Export", nil) children:@[
         revealGIF, motionGIF, brandedShareWithOriginal, brandedShare, download
     ]];
 }
@@ -2718,7 +2718,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     return [UIContextMenuConfiguration configurationWithIdentifier:nil
                                                     previewProvider:nil
                                                      actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {
-        UIAction *save = [UIAction actionWithTitle:@"Save to Photos"
+        UIAction *save = [UIAction actionWithTitle:NSLocalizedString(@"EZGallery.SaveToPhotos", nil)
                                               image:[UIImage systemImageNamed:@"arrow.down.to.line"]
                                          identifier:nil
                                             handler:^(__kindof UIAction *action) {
@@ -3030,7 +3030,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
             NSForegroundColorAttributeName: [UIColor whiteColor],
             NSKernAttributeName: @(0.6)
         };
-        [@"ORIGINAL" drawAtPoint:CGPointMake(CGRectGetMinX(cardRect) + 9.0,
+        [NSLocalizedString(@"EZGallery.Original", nil) drawAtPoint:CGPointMake(CGRectGetMinX(cardRect) + 9.0,
                                                CGRectGetMinY(cardRect) + 8.0)
                     withAttributes:originalLabelAttributes];
     }
@@ -3042,10 +3042,10 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 
 - (void)deleteTapped {
     UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:@"Delete Photo"
-                         message:@"This will permanently remove the photo from EZ Attachments."
+        alertControllerWithTitle:NSLocalizedString(@"EZGallery.DeletePhoto", nil)
+                         message:NSLocalizedString(@"EZGallery.ThisWillPermanentlyRemoveThePhoto", nil)
                   preferredStyle:UIAlertControllerStyleActionSheet];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Delete"
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZGallery.Delete", nil)
                                               style:UIAlertActionStyleDestructive
                                             handler:^(UIAlertAction *_) {
         NSError *err;
@@ -3053,7 +3053,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
         if (self.onDeleted) self.onDeleted();
         [self dismiss];
     }]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel"
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZGallery.Cancel", nil)
                                               style:UIAlertActionStyleCancel handler:nil]];
     alert.popoverPresentationController.sourceView = _deleteButton;
     [self presentViewController:alert animated:YES completion:nil];
@@ -3120,7 +3120,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"AI Music Library";
+    self.title = NSLocalizedString(@"EZGallery.AiMusicLibrary", nil);
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
         initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
                              target:self action:@selector(cancelTapped)];
@@ -3293,7 +3293,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     self.emptyLabel = [[UILabel alloc] init];
     self.emptyLabel.adjustsFontSizeToFitWidth = YES;
     self.emptyLabel.minimumScaleFactor = 0.5;
-    self.emptyLabel.text          = @"No media yet.\nImages, GIFs, and videos saved from chats appear here.";
+    self.emptyLabel.text          = NSLocalizedString(@"EZGallery.NoMediaYetNimagesGifsAnd", nil);
     self.emptyLabel.numberOfLines = 2;
     self.emptyLabel.textAlignment = NSTextAlignmentCenter;
     self.emptyLabel.font          = [UIFont systemFontOfSize:15 weight:UIFontWeightRegular];
@@ -3741,8 +3741,8 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     NSUInteger limit = self.chatAttachmentSelectionLimit ?: 15;
     if (collectionView.indexPathsForSelectedItems.count < limit) return YES;
 
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Attachment limit"
-        message:[NSString stringWithFormat:@"You can attach up to %lu images to one message.",
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZGallery.AttachmentLimit", nil)
+        message:[NSString stringWithFormat:NSLocalizedString(@"EZGallery.YouCanAttachUpToLu", nil),
                  (unsigned long)limit]
         preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
@@ -3793,10 +3793,10 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
         self.selectingPhotos = YES;
         NSUInteger pickCount = self.selectedPhotoPaths.count;
         self.selectButton = [[UIBarButtonItem alloc]
-            initWithTitle:@"Cancel" style:UIBarButtonItemStylePlain
+            initWithTitle:NSLocalizedString(@"EZGallery.Cancel", nil) style:UIBarButtonItemStylePlain
             target:self action:@selector(closeTapped)];
         self.selectionMenuButton = [[UIBarButtonItem alloc]
-            initWithTitle:@"Make Video" style:UIBarButtonItemStyleDone
+            initWithTitle:NSLocalizedString(@"EZGallery.MakeVideo", nil) style:UIBarButtonItemStyleDone
             target:self action:@selector(makeMusicVideoTapped)];
         self.selectionMenuButton.enabled = pickCount > 0;
         self.countLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZGallery.SelectedCount", nil),
@@ -3809,10 +3809,10 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
         self.selectingPhotos = YES;
         NSUInteger selectedCount = self.selectedAttachableImagePaths.count;
         self.selectButton = [[UIBarButtonItem alloc]
-            initWithTitle:@"Cancel" style:UIBarButtonItemStylePlain
+            initWithTitle:NSLocalizedString(@"EZGallery.Cancel", nil) style:UIBarButtonItemStylePlain
             target:self action:@selector(closeTapped)];
         self.selectionMenuButton = [[UIBarButtonItem alloc]
-            initWithTitle:@"Attach" style:UIBarButtonItemStyleDone
+            initWithTitle:NSLocalizedString(@"EZGallery.Attach", nil) style:UIBarButtonItemStyleDone
             target:self action:@selector(attachSelectedToChatTapped)];
         self.selectionMenuButton.enabled = selectedCount > 0;
         self.countLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZGallery.SelectedCount", nil),
@@ -3925,7 +3925,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(20, 22, cardWidth - 40, 26)];
     title.adjustsFontSizeToFitWidth = YES;
     title.minimumScaleFactor = 0.5;
-    title.text = @"SELECTED MEDIA";
+    title.text = NSLocalizedString(@"EZGallery.SelectedMedia", nil);
     title.textAlignment = NSTextAlignmentCenter;
     title.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
     title.textColor = [UIColor colorWithRed:0.74 green:0.52 blue:1.0 alpha:1.0];
@@ -3956,7 +3956,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
            @"color": [UIColor colorWithRed:0.74 green:0.52 blue:1.0 alpha:1.0],
            @"enabled": @(hasSelection), @"destructive": @NO,
            @"handler": ^{ [weakSelf dismissSelectionActionSheetWithCompletion:^{ [weakSelf makeMusicVideoTapped]; }]; } },
-        @{ @"title": @"Delete", @"image": @"trash.fill",
+        @{ @"title": NSLocalizedString(@"EZGallery.Delete", nil), @"image": @"trash.fill",
            @"color": [UIColor colorWithRed:1.0 green:0.38 blue:0.42 alpha:1.0],
            @"enabled": @(hasSelection), @"destructive": @YES,
            @"handler": ^{ [weakSelf dismissSelectionActionSheetWithCompletion:^{ [weakSelf deleteSelectedTapped]; }]; } },
@@ -3982,7 +3982,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     cancel.layer.cornerRadius = 13.0;
     cancel.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
     cancel.tintColor = UIColor.whiteColor;
-    [cancel setTitle:@"Cancel" forState:UIControlStateNormal];
+    [cancel setTitle:NSLocalizedString(@"EZGallery.Cancel", nil) forState:UIControlStateNormal];
     [cancel addTarget:self action:@selector(dismissSelectionActionSheet)
       forControlEvents:UIControlEventTouchUpInside];
     [card addSubview:cancel];
@@ -4085,7 +4085,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     label.adjustsFontSizeToFitWidth = YES;
     label.minimumScaleFactor = 0.5;
     label.autoresizingMask = UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin | UIViewAutoresizingFlexibleWidth;
-    label.text = @"MAKING MUSIC VIDEO…\nLooping visuals • syncing audio";
+    label.text = NSLocalizedString(@"EZGallery.MakingMusicVideoNloopingVisualsSyncing", nil);
     label.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold]; label.textColor = UIColor.whiteColor;
     label.textAlignment = NSTextAlignmentCenter; label.numberOfLines = 2;
     [overlay addSubview:label];
@@ -4185,7 +4185,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(20, 60, cardWidth - 40, 25)];
     title.adjustsFontSizeToFitWidth = YES;
     title.minimumScaleFactor = 0.5;
-    title.text = @"MAKE MUSIC VIDEO";
+    title.text = NSLocalizedString(@"EZGallery.MakeMusicVideo", nil);
     title.textAlignment = NSTextAlignmentCenter;
     title.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
     title.textColor = [UIColor colorWithRed:0.74 green:0.52 blue:1.0 alpha:1.0];
@@ -4194,7 +4194,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     UILabel *subtitle = [[UILabel alloc] initWithFrame:CGRectMake(24, 89, cardWidth - 48, 54)];
     subtitle.adjustsFontSizeToFitWidth = YES;
     subtitle.minimumScaleFactor = 0.5;
-    subtitle.text = @"Attach your own track, pick a song from your AI music library, or let ElevenLabs compose music matched to the finished visuals.";
+    subtitle.text = NSLocalizedString(@"EZGallery.AttachYourOwnTrackPickA", nil);
     subtitle.textAlignment = NSTextAlignmentCenter;
     subtitle.numberOfLines = 3;
     subtitle.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
@@ -4202,7 +4202,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     [card addSubview:subtitle];
 
     __weak typeof(self) weakSelf = self;
-    UIButton *attach = [self selectionActionButtonWithTitle:@"Attach Audio"
+    UIButton *attach = [self selectionActionButtonWithTitle:NSLocalizedString(@"EZGallery.AttachAudio", nil)
                                                        image:@"music.note"
                                                        color:[UIColor colorWithRed:0.10 green:0.92 blue:0.76 alpha:1.0]
                                                  destructive:NO
@@ -4218,7 +4218,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     attach.frame = CGRectMake(20, 155, cardWidth - 40, 48);
     [card addSubview:attach];
 
-    UIButton *library = [self selectionActionButtonWithTitle:@"AI Music Library"
+    UIButton *library = [self selectionActionButtonWithTitle:NSLocalizedString(@"EZGallery.AiMusicLibrary", nil)
                                                           image:@"music.note.list"
                                                           color:[UIColor colorWithRed:0.38 green:0.72 blue:1.0 alpha:1.0]
                                                     destructive:NO enabled:YES handler:^{
@@ -4227,7 +4227,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     library.frame = CGRectMake(20, 211, cardWidth - 40, 48);
     [card addSubview:library];
 
-    UIButton *generate = [self selectionActionButtonWithTitle:@"Generate Synced Music"
+    UIButton *generate = [self selectionActionButtonWithTitle:NSLocalizedString(@"EZGallery.GenerateSyncedMusic", nil)
                                                          image:@"sparkles"
                                                          color:[UIColor colorWithRed:0.74 green:0.52 blue:1.0 alpha:1.0]
                                                    destructive:NO enabled:YES handler:^{
@@ -4242,7 +4242,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     cancel.layer.cornerRadius = 13.0;
     cancel.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
     cancel.tintColor = UIColor.whiteColor;
-    [cancel setTitle:@"Cancel" forState:UIControlStateNormal];
+    [cancel setTitle:NSLocalizedString(@"EZGallery.Cancel", nil) forState:UIControlStateNormal];
     [cancel addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
         [weakSelf cancelMusicAudioPrompt];
     }] forControlEvents:UIControlEventTouchUpInside];
@@ -4258,8 +4258,8 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
         if ([manager localSongURLForEntryID:entryID]) { hasSongs = YES; break; }
     }
     if (!hasSongs) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"No AI songs yet"
-                                                                         message:@"Generate a song in AI Music first, or attach an audio file instead."
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZGallery.NoAiSongsYet", nil)
+                                                                         message:NSLocalizedString(@"EZGallery.GenerateASongInAiMusic", nil)
                                                                   preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];
@@ -4298,8 +4298,8 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     dispatch_async(dispatch_get_main_queue(), ^{
         [self stopMusicRenderingOverlay];
         self.musicVideoSourcePaths = nil;
-        UIAlertController *failure = [UIAlertController alertControllerWithTitle:@"Couldn’t make video"
-                                                                          message:message ?: @"Please try a different audio file."
+        UIAlertController *failure = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZGallery.CouldnTMakeVideo", nil)
+                                                                          message:message ?: NSLocalizedString(@"EZGallery.PleaseTryADifferentAudioFile", nil)
                                                                    preferredStyle:UIAlertControllerStyleAlert];
         [failure addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:failure animated:YES completion:nil];
@@ -4314,7 +4314,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
             NSArray<NSString *> *sources = self.musicVideoSourcePaths;
             [[EZMusicService sharedService] generateMusicForVideoURLs:@[finalURL] description:nil completion:^(NSData *audioData, NSError *error) {
                 [[NSFileManager defaultManager] removeItemAtURL:finalURL error:nil];
-                if (!audioData.length) { [self finishMusicVideoWithErrorMessage:error.localizedDescription ?: @"Couldn’t generate music for that video." cleanupURLs:@[]]; return; }
+                if (!audioData.length) { [self finishMusicVideoWithErrorMessage:error.localizedDescription ?: NSLocalizedString(@"EZGallery.CouldnTGenerateMusicForThat", nil) cleanupURLs:@[]]; return; }
                 NSURL *audioURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"eleven-video-music-%@.mp3", NSUUID.UUID.UUIDString]]];
                 [audioData writeToURL:audioURL atomically:YES];
                 [self renderMusicVideoWithAudioURL:audioURL sources:sources];
@@ -4355,7 +4355,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
         AVAssetTrack *audioTrack = [audioAsset tracksWithMediaType:AVMediaTypeAudio].firstObject;
         Float64 seconds = CMTimeGetSeconds(audioAsset.duration);
         if (!audioTrack || !isfinite(seconds) || seconds <= 0) {
-            [weakSelf finishMusicVideoWithErrorMessage:@"The selected file does not contain a usable audio track."
+            [weakSelf finishMusicVideoWithErrorMessage:NSLocalizedString(@"EZGallery.TheSelectedFileDoesNotContain", nil)
                                            cleanupURLs:@[]];
             return;
         }
@@ -4397,7 +4397,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
             AVAssetWriterInputPixelBufferAdaptor *adaptor = [[AVAssetWriterInputPixelBufferAdaptor alloc]
                 initWithAssetWriterInput:input sourcePixelBufferAttributes:pixelAttrs];
             if (![writer canAddInput:input]) {
-                [self finishMusicVideoWithErrorMessage:@"The video encoder is unavailable."
+                [self finishMusicVideoWithErrorMessage:NSLocalizedString(@"EZGallery.TheVideoEncoderIsUnavailable", nil)
                                                cleanupURLs:@[tempURL]];
                 return;
             }
@@ -4513,7 +4513,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
             }
             if (appendFailed || writtenFrames == 0) {
                 [writer cancelWriting];
-                [self finishMusicVideoWithErrorMessage:writer.error.localizedDescription ?: @"Could not render the selected media."
+                [self finishMusicVideoWithErrorMessage:writer.error.localizedDescription ?: NSLocalizedString(@"EZGallery.CouldNotRenderTheSelectedMedia", nil)
                                                cleanupURLs:@[tempURL]];
                 return;
             }
@@ -4544,7 +4544,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
                     CMTime mixDuration = CMTimeCompare(audioDuration, videoDuration) <= 0 ? audioDuration : videoDuration;
                     if (!videoTrack || !CMTIME_IS_VALID(mixDuration) || CMTIME_IS_INDEFINITE(mixDuration) ||
                         CMTimeCompare(mixDuration, kCMTimeZero) <= 0) {
-                        [self finishMusicVideoWithErrorMessage:@"The rendered video or audio track is invalid."
+                        [self finishMusicVideoWithErrorMessage:NSLocalizedString(@"EZGallery.TheRenderedVideoOrAudioTrack", nil)
                                                        cleanupURLs:@[tempURL]];
                         return;
                     }
@@ -4555,7 +4555,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
                                                                                preferredTrackID:kCMPersistentTrackID_Invalid];
                     if (![mixedVideo insertTimeRange:CMTimeRangeMake(kCMTimeZero, mixDuration)
                                                ofTrack:videoTrack atTime:kCMTimeZero error:&mixError]) {
-                        [self finishMusicVideoWithErrorMessage:mixError.localizedDescription ?: @"Could not add the rendered video track."
+                        [self finishMusicVideoWithErrorMessage:mixError.localizedDescription ?: NSLocalizedString(@"EZGallery.CouldNotAddTheRenderedVideo", nil)
                                                        cleanupURLs:@[tempURL]];
                         return;
                     }
@@ -4563,7 +4563,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
                                                                                preferredTrackID:kCMPersistentTrackID_Invalid];
                     if (![mixedAudio insertTimeRange:CMTimeRangeMake(kCMTimeZero, mixDuration)
                                                ofTrack:audioTrack atTime:kCMTimeZero error:&mixError]) {
-                        [self finishMusicVideoWithErrorMessage:mixError.localizedDescription ?: @"Could not add the selected audio track."
+                        [self finishMusicVideoWithErrorMessage:mixError.localizedDescription ?: NSLocalizedString(@"EZGallery.CouldNotAddTheSelectedAudio", nil)
                                                        cleanupURLs:@[tempURL]];
                         return;
                     }
@@ -4574,7 +4574,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
                     AVAssetExportSession *exporter = [[AVAssetExportSession alloc]
                         initWithAsset:mix presetName:AVAssetExportPresetHighestQuality];
                     if (!exporter || ![exporter.supportedFileTypes containsObject:AVFileTypeMPEG4]) {
-                        [self finishMusicVideoWithErrorMessage:@"This device cannot export the selected audio as MP4."
+                        [self finishMusicVideoWithErrorMessage:NSLocalizedString(@"EZGallery.ThisDeviceCannotExportTheSelected", nil)
                                                        cleanupURLs:@[tempURL, finalURL]];
                         return;
                     }

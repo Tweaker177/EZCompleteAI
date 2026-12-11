@@ -149,7 +149,7 @@
     _attachmentBadge.font              = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
     _attachmentBadge.textColor         = [EZTheme userBubbleTextColor];
     _attachmentBadge.backgroundColor   = [EZTheme goldColor];
-    _attachmentBadge.text              = @"  📎  Tap to preview attachment  ";
+    _attachmentBadge.text              = NSLocalizedString(@"EZMemories.TapToPreviewAttachment", nil);
     _attachmentBadge.layer.cornerRadius = 8;
     _attachmentBadge.clipsToBounds     = YES;
     _attachmentBadge.hidden            = YES;
@@ -249,7 +249,7 @@
     _editHintLabel = [[UILabel alloc] init];
     _editHintLabel.adjustsFontSizeToFitWidth = YES;
     _editHintLabel.minimumScaleFactor = 0.5;
-    _editHintLabel.text            = @"✏️ Tap summary to edit";
+    _editHintLabel.text            = NSLocalizedString(@"EZMemories.TapSummaryToEdit", nil);
     _editHintLabel.font            = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
     _editHintLabel.textColor       = [EZTheme goldColor];
     _editHintLabel.alpha           = 0.7;
@@ -351,8 +351,8 @@
     self.memoryDelegate = delegate;
 
     NSString *ts = memory[@"timestamp"] ?: @"";
-    self.timestampLabel.text  = ts.length ? ts : @"No timestamp";
-    self.summaryTextView.text = memory[@"summary"] ?: @"(no summary)";
+    self.timestampLabel.text  = ts.length ? ts : NSLocalizedString(@"EZMemories.NoTimestamp", nil);
+    self.summaryTextView.text = memory[@"summary"] ?: NSLocalizedString(@"EZMemories.NoSummary", nil);
 
     NSArray *attachments = memory[@"attachmentPaths"];
     BOOL hasAttachment = [attachments isKindOfClass:[NSArray class]] && attachments.count > 0;
@@ -607,7 +607,7 @@
     UIView *card = [self.contentView viewWithTag:999];
     card.layer.borderColor = [EZTheme goldColor].CGColor;
     card.layer.borderWidth = 2.0;
-    self.editHintLabel.text  = @"✏️ Editing — Done to save";
+    self.editHintLabel.text  = NSLocalizedString(@"EZMemories.EditingDoneToSave", nil);
     self.editHintLabel.alpha = 1.0;
 }
 
@@ -615,7 +615,7 @@
     UIView *card = [self.contentView viewWithTag:999];
     card.layer.borderColor   = [EZTheme hairlineColor].CGColor;
     card.layer.borderWidth = 1.0;
-    self.editHintLabel.text  = @"✏️ Tap summary to edit";
+    self.editHintLabel.text  = NSLocalizedString(@"EZMemories.TapSummaryToEdit", nil);
     self.editHintLabel.alpha = 0.7;
     [self.memoryDelegate cellDidEndEditingWithText:textView.text atIndex:self.memoryIndex];
 }
@@ -818,7 +818,7 @@ static NSString * const kEmptyCellID = @"EZMemoryEmptyCell";
     BOOL hasResults = self.displayedMemories.count > 0;
     self.emptyLabel.hidden = hasResults;
     if (!hasResults) {
-        self.emptyLabel.text = trimmed.length ? @"No memories match that search." : @"No memories saved yet.";
+        self.emptyLabel.text = trimmed.length ? NSLocalizedString(@"EZMemories.NoMemoriesMatchThatSearch", nil) : NSLocalizedString(@"EZMemories.NoMemoriesSavedYet", nil);
     }
     [self.tableView reloadData];
 }
@@ -1097,10 +1097,10 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
     if (idx == NSNotFound) return;
 
     UIAlertController *confirm = [UIAlertController
-        alertControllerWithTitle:@"Delete Memory?"
-                         message:@"This entry will be permanently removed."
+        alertControllerWithTitle:NSLocalizedString(@"EZMemories.DeleteMemory", nil)
+                         message:NSLocalizedString(@"EZMemories.ThisEntryWillBePermanentlyRemoved", nil)
                   preferredStyle:UIAlertControllerStyleAlert];
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Delete"
+    [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZMemories.Delete", nil)
                                                style:UIAlertActionStyleDestructive
                                              handler:^(UIAlertAction *a) {
         [self.memories removeObjectAtIndex:idx];
@@ -1116,7 +1116,7 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
         [self applyMemorySearch:self.searchTerm ?: @""];
         EZLog(EZLogLevelInfo, @"MEMORIES", @"Memory entry deleted");
     }]];
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel"
+    [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZMemories.Cancel", nil)
                                                style:UIAlertActionStyleCancel
                                              handler:^(UIAlertAction *a) {
         [tableView reloadRowsAtIndexPaths:@[indexPath]
@@ -1140,7 +1140,7 @@ didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     self.memories[index][@"summary"] = trimmed;
     BOOL ok = [self persistMemories];
     [self applyMemorySearch:self.searchTerm ?: @""];
-    [self showToast:ok ? @"✅ Memory updated" : @"⚠️ Save failed"];
+    [self showToast:ok ? NSLocalizedString(@"EZMemories.MemoryUpdated", nil) : NSLocalizedString(@"EZMemories.SaveFailed", nil)];
     if (ok) EZLog(EZLogLevelInfo, @"MEMORIES", @"Memory entry edited inline");
 }
 
@@ -1148,7 +1148,7 @@ didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     if (index >= self.memories.count) return;
     NSArray<NSString *> *paths = [self resolvedAttachmentPathsForMemory:self.memories[index]];
     if (paths.count == 0) {
-        [self showToast:@"⚠️ Attachment file not found"];
+        [self showToast:NSLocalizedString(@"EZMemories.AttachmentFileNotFound", nil)];
         return;
     }
     NSString *filePath = paths.firstObject;
@@ -1240,7 +1240,7 @@ didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
 
     NSString *threadID = [self threadIDFromMemory:memory];
     if (!threadID.length) {
-        [self showToast:@"⚠️ Cannot locate source thread"];
+        [self showToast:NSLocalizedString(@"EZMemories.CannotLocateSourceThread", nil)];
         EZLog(EZLogLevelWarning, @"MEMORIES", [NSString stringWithFormat:@"Timestamp tap — no threadID for index %lu", (unsigned long)index]);
         return;
     }

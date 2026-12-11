@@ -170,7 +170,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"History";
+    self.title = NSLocalizedString(@"EZTTSLib.History", nil);
     self.view.backgroundColor = EZTTSNeonBackground();
     self.clips = @[];
 
@@ -195,7 +195,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     [self.view addSubview:self.headerView];
 
     UISearchBar *searchBar = self.searchController.searchBar;
-    searchBar.placeholder = @"Search by prompt, voice or tag\u2026";
+    searchBar.placeholder = NSLocalizedString(@"EZTTSLib.SearchByPromptVoiceOrTag", nil);
     searchBar.searchBarStyle = UISearchBarStyleMinimal;
     searchBar.backgroundImage = [[UIImage alloc] init];
     searchBar.tintColor = EZTTSNeonCyan();
@@ -206,7 +206,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     searchBar.searchTextField.clipsToBounds = YES;
     [self.headerView addSubview:searchBar];
 
-    NSArray<NSString *> *chipTitles = @[ @"All", @"Favorites", @"Recent" ];
+    NSArray<NSString *> *chipTitles = @[ NSLocalizedString(@"EZTTSLib.All", nil), NSLocalizedString(@"EZTTSLib.Favorites", nil), NSLocalizedString(@"EZTTSLib.Recent", nil) ];
     NSMutableArray<UIButton *> *chips = [NSMutableArray array];
     for (NSUInteger i = 0; i < chipTitles.count; i++) {
         UIButton *chip = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -234,7 +234,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.emptyStateLabel = [[UILabel alloc] init];
     self.emptyStateLabel.adjustsFontSizeToFitWidth = YES;
     self.emptyStateLabel.minimumScaleFactor = 0.5;
-    self.emptyStateLabel.text = @"No archived clips yet — generate something to see it here.";
+    self.emptyStateLabel.text = NSLocalizedString(@"EZTTSLib.NoArchivedClipsYetGenerateSomething", nil);
     self.emptyStateLabel.textColor = EZTTSNeonDimText();
     self.emptyStateLabel.font = [UIFont systemFontOfSize:15];
     self.emptyStateLabel.numberOfLines = 0;
@@ -245,13 +245,13 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.selectedUUIDsInOrder = [NSMutableArray array];
     self.tableView.allowsMultipleSelectionDuringEditing = YES;
 
-    self.selectBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Select"
+    self.selectBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZTTSLib.Select", nil)
                                                                   style:UIBarButtonItemStylePlain
                                                                  target:self
                                                                  action:@selector(selectButtonTapped)];
     self.navigationItem.rightBarButtonItem = self.selectBarButtonItem;
 
-    self.combineBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Combine"
+    self.combineBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZTTSLib.Combine", nil)
                                                                    style:UIBarButtonItemStyleDone
                                                                   target:self
                                                                   action:@selector(combineButtonTapped)];
@@ -260,7 +260,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.combineBarButtonItem.tintColor = EZTTSNeonPink();
 
     self.navigationItem.leftBarButtonItem =
-        [[UIBarButtonItem alloc] initWithTitle:@"★ Featured"
+        [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZTTSLib.Featured", nil)
                                          style:UIBarButtonItemStylePlain
                                         target:self
                                         action:@selector(openFeaturedTTS)];
@@ -385,7 +385,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 }
 
 - (void)updateHeaderForClips:(NSArray<EZTTSManifestEntry *> *)shown query:(NSString *)query {
-    NSString *name = self.filterMode == 1 ? @"Favorites" : @"Your recordings";
+    NSString *name = self.filterMode == 1 ? NSLocalizedString(@"EZTTSLib.Favorites", nil) : @"Your recordings";
     NSMutableAttributedString *countText = [[NSMutableAttributedString alloc]
         initWithString:[NSString stringWithFormat:@"%@ ", name]
             attributes:@{ NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightBold],
@@ -398,11 +398,11 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
     if (shown.count == 0) {
         if (query.length) {
-            self.emptyStateLabel.text = @"No clips match your search.";
+            self.emptyStateLabel.text = NSLocalizedString(@"EZTTSLib.NoClipsMatchYourSearch", nil);
         } else if (self.filterMode == 1) {
-            self.emptyStateLabel.text = @"No favorites yet \u2014 tap a star on a clip to pin it here.";
+            self.emptyStateLabel.text = NSLocalizedString(@"EZTTSLib.NoFavoritesYetU2014TapA", nil);
         } else {
-            self.emptyStateLabel.text = @"No archived clips yet \u2014 generate something to see it here.";
+            self.emptyStateLabel.text = NSLocalizedString(@"EZTTSLib.NoArchivedClipsYetU2014Generate", nil);
         }
     }
     self.emptyStateLabel.hidden = (shown.count > 0);
@@ -525,7 +525,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     __weak typeof(self) weakSelf = self;
 
     UIContextualAction *share = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal
-                                                                           title:@"Share"
+                                                                           title:NSLocalizedString(@"EZTTSLib.Share", nil)
                                                                          handler:^(UIContextualAction *action, UIView *sourceView, void (^completionHandler)(BOOL)) {
         [weakSelf presentShareSheetForEntry:entry sourceView:sourceView];
         completionHandler(YES);
@@ -603,7 +603,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     __weak typeof(self) weakSelf = self;
     void (^completion)(EZTTSManifestEntry *, NSError *) = ^(EZTTSManifestEntry *updated, NSError *error) {
         if (error) {
-            [weakSelf presentErrorAlert:error title:@"Couldn't update favorite"];
+            [weakSelf presentErrorAlert:error title:NSLocalizedString(@"EZTTSLib.CouldnTUpdateFavorite", nil)];
             return;
         }
         [weakSelf applyFavoriteChange:updated fromIndexPath:oldIndexPath];
@@ -678,7 +678,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     }
     [[EZTTSLibraryManager sharedManager] deleteClipWithUUID:entry.uuid completion:^(BOOL success, NSError * _Nullable error) {
         if (!success) {
-            [self presentErrorAlert:error title:@"Couldn't delete clip"];
+            [self presentErrorAlert:error title:NSLocalizedString(@"EZTTSLib.CouldnTDeleteClip", nil)];
             completion(NO);
             return;
         }
@@ -703,7 +703,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         NSError *missingError = [NSError errorWithDomain:@"EZTTSLibrary"
                                                     code:-2
                                                 userInfo:@{ NSLocalizedDescriptionKey: @"This clip's audio file is missing. Try regenerating it." }];
-        [self presentErrorAlert:missingError title:@"Couldn't play clip"];
+        [self presentErrorAlert:missingError title:NSLocalizedString(@"EZTTSLib.CouldnTPlayClip", nil)];
         return;
     }
 
@@ -771,11 +771,11 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     if ([self isCurrentClipFailed:player]) {
         // The shared player has no UI of its own. Show the reason once, then
         // unload the clip so the alert doesn't repeat on every update.
-        NSString *reason = player.errorMessage ?: @"The clip couldn't be played.";
+        NSString *reason = player.errorMessage ?: NSLocalizedString(@"EZTTSLib.TheClipCouldnTBePlayed", nil);
         [player stop];
         NSError *error = [NSError errorWithDomain:@"EZTTSLibrary" code:-3
                                          userInfo:@{ NSLocalizedDescriptionKey: reason }];
-        [self presentErrorAlert:error title:@"Couldn't play clip"];
+        [self presentErrorAlert:error title:NSLocalizedString(@"EZTTSLib.CouldnTPlayClip", nil)];
     }
 }
 
@@ -807,7 +807,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         [self.selectedUUIDsInOrder removeAllObjects];
     }
     [self.tableView setEditing:active animated:YES];
-    self.selectBarButtonItem.title = active ? @"Cancel" : @"Select";
+    self.selectBarButtonItem.title = active ? NSLocalizedString(@"EZTTSLib.Cancel", nil) : NSLocalizedString(@"EZTTSLib.Select", nil);
 
     if (active) {
         UIBarButtonItem *flex = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace
@@ -831,7 +831,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.combineBarButtonItem.enabled = (count >= 2);
     self.combineBarButtonItem.title = count > 0
         ? [NSString stringWithFormat:@"Combine (%lu)", (unsigned long)count]
-        : @"Combine";
+        : NSLocalizedString(@"EZTTSLib.Combine", nil);
 }
 
 #pragma mark - Combine
@@ -857,7 +857,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     }
 
     UIAlertController *progress = [UIAlertController alertControllerWithTitle:nil
-                                                                        message:@"Combining clips…\n\n"
+                                                                        message:NSLocalizedString(@"EZTTSLib.CombiningClipsNN", nil)
                                                                  preferredStyle:UIAlertControllerStyleAlert];
     UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
     spinner.color = EZTTSNeonCyan();
@@ -967,7 +967,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
     if (!audioData || audioData.length == 0) {
         [self presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibraryViewController" code:-7
-            userInfo:@{NSLocalizedDescriptionKey: @"The combined audio came back empty."}]
+            userInfo:@{NSLocalizedDescriptionKey: NSLocalizedString(@"EZTTSLib.TheCombinedAudioCameBackEmpty", nil)}]
                             title:@"Combine failed"];
         return;
     }
@@ -976,7 +976,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     for (EZTTSManifestEntry *entry in entries) {
         [promptFragments addObject:entry.prompt.length > 0 ? entry.prompt : @"…"];
     }
-    NSString *combinedPrompt = [NSString stringWithFormat:@"[Combined %lu clips] %@",
+    NSString *combinedPrompt = [NSString stringWithFormat:NSLocalizedString(@"EZTTSLib.CombinedLuClips", nil),
                                  (unsigned long)entries.count,
                                  [promptFragments componentsJoinedByString:@" | "]];
 
@@ -1014,7 +1014,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 - (void)presentClipActionsForEntry:(EZTTSManifestEntry *)entry sourceView:(UIView *)sourceView {
     __weak typeof(self) weakSelf = self;
     NSArray<NSDictionary *> *options = @[
-        @{ @"title": @"Share", @"icon": @"square.and.arrow.up",
+        @{ @"title": NSLocalizedString(@"EZTTSLib.Share", nil), @"icon": @"square.and.arrow.up",
            @"handler": ^{ [weakSelf presentShareSheetForEntry:entry sourceView:sourceView]; } },
         @{ @"title": @"Share to Featured", @"icon": @"star",
            @"handler": ^{ [weakSelf presentFeaturedShareForEntry:entry]; } },
@@ -1055,7 +1055,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     if (![current isKindOfClass:[NSString class]] || current.length == 0) {
         current = entry.preview.length > 0 ? entry.preview : entry.prompt;
     }
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Rename clip"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZTTSLib.RenameClip", nil)
                                                                    message:nil
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
@@ -1063,8 +1063,8 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         textField.clearButtonMode = UITextFieldViewModeWhileEditing;
     }];
     __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZTTSLib.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZTTSLib.Save", nil) style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
         NSString *title = [alert.textFields.firstObject.text stringByTrimmingCharactersInSet:
                            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if (title.length == 0) {
@@ -1106,21 +1106,21 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     }
     if (defaultTitle.length > 60) defaultTitle = [[defaultTitle substringToIndex:60] stringByAppendingString:@"…"];
 
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Share to Featured TTS"
-                                                                   message:@"Your clip goes to the review queue. It appears on the public Featured TTS playlist once approved."
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZTTSLib.ShareToFeaturedTts", nil)
+                                                                   message:NSLocalizedString(@"EZTTSLib.YourClipGoesToTheReview", nil)
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
         textField.text = defaultTitle;
-        textField.placeholder = @"Title";
+        textField.placeholder = NSLocalizedString(@"EZTTSLib.Title", nil);
         textField.clearButtonMode = UITextFieldViewModeWhileEditing;
     }];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-        textField.placeholder = @"Artist credit (blank = your display name)";
+        textField.placeholder = NSLocalizedString(@"EZTTSLib.ArtistCreditBlankYourDisplayName", nil);
         textField.clearButtonMode = UITextFieldViewModeWhileEditing;
     }];
     __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Share" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZTTSLib.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZTTSLib.Share", nil) style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
         NSString *title = [alert.textFields[0].text stringByTrimmingCharactersInSet:
                            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
         NSString *credit = [alert.textFields[1].text stringByTrimmingCharactersInSet:
@@ -1130,7 +1130,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
             // instead of vanishing with nothing shared.
             [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-3
                 userInfo:@{NSLocalizedDescriptionKey: @"Give the clip a title first."}]
-                                  title:@"Couldn't share clip"];
+                                  title:NSLocalizedString(@"EZTTSLib.CouldnTShareClip", nil)];
             return;
         }
 
@@ -1142,7 +1142,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         if (fileSize == 0) {
             [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-2
                 userInfo:@{NSLocalizedDescriptionKey: @"This clip's audio file is missing."}]
-                                  title:@"Couldn't share clip"];
+                                  title:NSLocalizedString(@"EZTTSLib.CouldnTShareClip", nil)];
             return;
         }
         NSString *ext = audioURL.pathExtension.lowercaseString ?: @"mp3";
@@ -1168,7 +1168,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
                         dispatch_async(dispatch_get_main_queue(), ^{
                             [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-11
                                 userInfo:@{NSLocalizedDescriptionKey: @"The trimmed clip couldn't be read."}]
-                                                  title:@"Couldn't share clip"];
+                                                  title:NSLocalizedString(@"EZTTSLib.CouldnTShareClip", nil)];
                         });
                         return;
                     }
@@ -1198,7 +1198,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
                 dispatch_async(dispatch_get_main_queue(), ^{
                     [weakSelf presentErrorAlert:readError ?: [NSError errorWithDomain:@"EZTTSLibrary" code:-2
                         userInfo:@{NSLocalizedDescriptionKey: @"This clip's audio file is missing."}]
-                                          title:@"Couldn't share clip"];
+                                          title:NSLocalizedString(@"EZTTSLib.CouldnTShareClip", nil)];
                 });
                 return;
             }
@@ -1227,11 +1227,11 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
                                                 completion:^(NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (error) {
-                [weakSelf presentErrorAlert:error title:@"Couldn't share clip"];
+                [weakSelf presentErrorAlert:error title:NSLocalizedString(@"EZTTSLib.CouldnTShareClip", nil)];
                 return;
             }
-            UIAlertController *done = [UIAlertController alertControllerWithTitle:@"Sent for review"
-                                                                            message:@"Your clip is in the Featured TTS queue. It will appear on the playlist once it's approved."
+            UIAlertController *done = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZTTSLib.SentForReview", nil)
+                                                                            message:NSLocalizedString(@"EZTTSLib.YourClipIsInTheFeatured", nil)
                                                                      preferredStyle:UIAlertControllerStyleAlert];
             [done addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
             [weakSelf presentViewController:done animated:YES completion:nil];
@@ -1245,7 +1245,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         NSError *missing = [NSError errorWithDomain:@"EZTTSLibraryViewController"
                                                  code:-1
                                              userInfo:@{NSLocalizedDescriptionKey: @"That clip's audio file could not be found on disk."}];
-        [self presentErrorAlert:missing title:@"Couldn't share clip"];
+        [self presentErrorAlert:missing title:NSLocalizedString(@"EZTTSLib.CouldnTShareClip", nil)];
         return;
     }
 

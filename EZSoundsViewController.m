@@ -425,7 +425,7 @@ typedef NS_ENUM(NSInteger, EZSoundsTab) {
                                                       target:self
                                                       action:@selector(closeTapped)];
     self.navigationItem.rightBarButtonItem =
-        [[UIBarButtonItem alloc] initWithTitle:@"★ Featured"
+        [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZSounds.Featured", nil)
                                          style:UIBarButtonItemStylePlain
                                         target:self
                                         action:@selector(openFeaturedSounds)];
@@ -1371,14 +1371,14 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
 - (void)presentFeaturedShareForEntry:(EZSoundManifestEntry *)entry {
     EZNeonSheet *sheet = [EZNeonSheet sheetInHostView:[self sheetHostView] centered:YES];
     [sheet setTitle:NSLocalizedStringWithDefaultValue(@"EZSounds.ShareToFeatured", nil, [NSBundle mainBundle], @"Share to Featured", nil)
-            message:@"Your sound goes to the review queue. It appears in the public Sound Library once approved."];
+            message:NSLocalizedString(@"EZSounds.YourSoundGoesToTheReview", nil)];
     NSString *current = [entry.metadata[@"title"] isKindOfClass:NSString.class] ? entry.metadata[@"title"] : nil;
     if (current.length == 0) current = [self displayTitleForEntry:entry];
     [sheet addTextFieldWithText:(current ?: @"")
-                    placeholder:@"Sound title"];
+                    placeholder:NSLocalizedString(@"EZSounds.SoundTitle", nil)];
     __weak EZNeonSheet *weakSheet = sheet;
     __weak typeof(self) weakSelf = self;
-    [sheet addButtonWithTitle:@"Share"
+    [sheet addButtonWithTitle:NSLocalizedString(@"EZSounds.Share", nil)
                   destructive:NO
                       handler:^{
         NSString *title = [weakSheet.textField.text
