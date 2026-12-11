@@ -196,7 +196,7 @@ static UIImage *PGSnowImage(void) {
     }
     UILabel *title = [UILabel new];
     title.translatesAutoresizingMaskIntoConstraints = NO;
-    title.text = PGT(@"BRSlot.PG.Pays.Title", @"Penguin Parade Pays", @"Midnight Foundry Pays");
+    title.text = PGT(@"BRSlot.PG.Pays.Title", NSLocalizedString(@"BRPenguinParadeSlot.PenguinParadePays", nil), NSLocalizedString(@"BRPenguinParadeSlot.MidnightFoundryPays", nil));
     title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightHeavy];
     title.textColor = PGGold();
     title.textAlignment = NSTextAlignmentCenter;
@@ -251,9 +251,9 @@ static UIImage *PGSnowImage(void) {
     cell.detailTextLabel.numberOfLines = 2;
     cell.textLabel.text = [[self slotArt] nameForSymbol:symbol];
     if (symbol == PGSymbolEgg) {
-        cell.detailTextLabel.text = PGLoc(@"BRSlot.PG.Pays.Egg", @"Scatter · 3 = 5–8 free spins · 4 = 14–16 · 5 = 25–30");
+        cell.detailTextLabel.text = PGLoc(@"BRSlot.PG.Pays.Egg", NSLocalizedString(@"BRPenguinParadeSlot.Scatter358FreeSpins", nil));
     } else {
-        cell.detailTextLabel.text = [NSString stringWithFormat:PGLoc(@"BRSlot.PG.Pays.Row", @"3×  %ld    4×  %ld    5×  %ld   (× bet per line)"),
+        cell.detailTextLabel.text = [NSString stringWithFormat:PGLoc(@"BRSlot.PG.Pays.Row", NSLocalizedString(@"BRPenguinParadeSlot.3Ld4Ld5Ld", nil)),
                                      (long)PGPayoutUnits(symbol, 3), (long)PGPayoutUnits(symbol, 4), (long)PGPayoutUnits(symbol, 5)];
     }
     return cell;
@@ -596,8 +596,8 @@ static UIImage *PGSnowImage(void) {
     [self.view insertSubview:self.background atIndex:0];
 
     self.navigationItem.hidesBackButton = YES;
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:PGLoc(@"BRSlot.Picker.Back", @"‹  BRAINROT") action:@selector(backTapped)]];
-    UIButton *pays = [self navButton:PGLoc(@"BRSlot.PG.Pays", @"PAYS") action:@selector(showPays)];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:PGLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRPenguinParadeSlot.Brainrot", nil)) action:@selector(backTapped)]];
+    UIButton *pays = [self navButton:PGLoc(@"BRSlot.PG.Pays", NSLocalizedString(@"BRPenguinParadeSlot.Pays", nil)) action:@selector(showPays)];
     self.navigationItem.rightBarButtonItems = @[[[UIBarButtonItem alloc] initWithCustomView:pays]];
 
     self.scroll = [UIScrollView new];
@@ -684,7 +684,7 @@ static UIImage *PGSnowImage(void) {
     UILabel *subtitle = [UILabel new];
     subtitle.translatesAutoresizingMaskIntoConstraints = NO;
     subtitle.textAlignment = NSTextAlignmentCenter;
-    subtitle.attributedText = [[NSAttributedString alloc] initWithString:(self.midnightFoundry ? @"9 LINES · MOLTEN CORE BONUS" : @"9 LINES · EGG HATCH BONUS") attributes:@{
+    subtitle.attributedText = [[NSAttributedString alloc] initWithString:(self.midnightFoundry ? NSLocalizedString(@"BRPenguinParadeSlot.9LinesMoltenCoreBonus", nil) : NSLocalizedString(@"BRPenguinParadeSlot.9LinesEggHatchBonus", nil)) attributes:@{
         NSFontAttributeName: [UIFont systemFontOfSize:12 weight:UIFontWeightHeavy],
         NSForegroundColorAttributeName: [UIColor colorWithRed:1 green:.96 blue:.86 alpha:.95], NSKernAttributeName: @1}];
     subtitle.adjustsFontSizeToFitWidth = YES;
@@ -921,7 +921,7 @@ static UIImage *PGSnowImage(void) {
     controls.axis = UILayoutConstraintAxisHorizontal;
     controls.distribution = UIStackViewDistributionFillEqually;
     controls.spacing = 10;
-    self.spinButton = [self controlButton:PGLoc(@"BRSlot.PG.Spin", @"SPIN") color:PGC(0x087C2D) action:@selector(spinTapped)];
+    self.spinButton = [self controlButton:PGLoc(@"BRSlot.PG.Spin", NSLocalizedString(@"BRPenguinParadeSlot.Spin", nil)) color:PGC(0x087C2D) action:@selector(spinTapped)];
     [self.spinButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     self.spinButton.layer.borderColor = PGC(0xA8F7C0).CGColor;
     self.spinButton.titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
@@ -1209,20 +1209,20 @@ static UIImage *PGSnowImage(void) {
 - (NSInteger)betPerLine { return [self activeBets][_betIndex].integerValue; }
 
 - (void)refreshLabels {
-    self.balanceLabel.text = [NSString stringWithFormat:PGLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)_balance];
+    self.balanceLabel.text = [NSString stringWithFormat:PGLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRPenguinParadeSlot.LdEzCoins", nil)), (long)_balance];
     NSInteger lines = _bonusMode ? _bonusLines : _lines, bet = _bonusMode ? _bonusBet : [self betPerLine];
     self.linesButton.titleLabel.text = nil;
-    [self.linesButton setTitle:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.Lines", @"LINES\n%ld"), (long)lines] forState:UIControlStateNormal];
-    [self.betButton setTitle:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.Bet", @"BET / LINE\n%ld"), (long)bet] forState:UIControlStateNormal];
-    [self.maxButton setTitle:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.MaxBet", @"MAX BET\n%ld + SPIN"), (long)(PG_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
-    self.totalBetLabel.text = _bonusMode ? PGLoc(@"BRSlot.PG.FreeNoWager", @"FREE SPINS — NO WAGER TAKEN")
+    [self.linesButton setTitle:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.Lines", NSLocalizedString(@"BRPenguinParadeSlot.LinesNLd", nil)), (long)lines] forState:UIControlStateNormal];
+    [self.betButton setTitle:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.Bet", NSLocalizedString(@"BRPenguinParadeSlot.BetLineNLd", nil)), (long)bet] forState:UIControlStateNormal];
+    [self.maxButton setTitle:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.MaxBet", NSLocalizedString(@"BRPenguinParadeSlot.MaxBetNLdSpin", nil)), (long)(PG_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
+    self.totalBetLabel.text = _bonusMode ? PGLoc(@"BRSlot.PG.FreeNoWager", NSLocalizedString(@"BRPenguinParadeSlot.FreeSpinsNoWagerTaken", nil))
         : [NSString stringWithFormat:PGLoc(@"BRSlot.PG.TotalBet", @"TOTAL BET  %ld COINS"), (long)(lines * bet)];
 }
 
 - (void)refreshBanner {
     if (_bonusMode) {
         NSString *mult = _bonusMult > 0 ? [NSString stringWithFormat:@"%ld", (long)_bonusMult] : @"?";
-        self.bannerLabel.text = [NSString stringWithFormat:PGLoc(@"BRSlot.PG.FreeSpinsLeft", @"FREE SPINS  %ld LEFT  ·  ×%@  ·  WON %@"), (long)_freeRemaining, mult, PGNum(_bonusTotal)];
+        self.bannerLabel.text = [NSString stringWithFormat:PGLoc(@"BRSlot.PG.FreeSpinsLeft", NSLocalizedString(@"BRPenguinParadeSlot.FreeSpinsLdLeftWon", nil)), (long)_freeRemaining, mult, PGNum(_bonusTotal)];
         self.bannerLabel.textColor = PGC(0xFFE48F);
         // The free-spin readout needs the whole bar.
         self.meterEggStack.hidden = YES;
@@ -1231,7 +1231,7 @@ static UIImage *PGSnowImage(void) {
         self.bannerTrailing.constant = -18;
         for (UIImageView *egg in self.meterEggViews) [egg.layer removeAnimationForKey:@"pgEggShine"];
     } else {
-        self.bannerLabel.text = PGT(@"BRSlot.PG.Hint", @"3 golden eggs triggers bonus game", @"3 molten cores unlock free spins");
+        self.bannerLabel.text = PGT(@"BRSlot.PG.Hint", NSLocalizedString(@"BRPenguinParadeSlot.3GoldenEggsTriggersBonusGame", nil), NSLocalizedString(@"BRPenguinParadeSlot.3MoltenCoresUnlockFreeSpins", nil));
         self.bannerLabel.textColor = PGGold();
         self.meterEggStack.hidden = NO;
         self.meterChevron.hidden = NO;
@@ -1277,7 +1277,7 @@ static UIImage *PGSnowImage(void) {
     // While auto-spin runs, the spin button stays live so a tap can stop
     // it, and its title reads STOP.
     if (_autoSpin) { self.spinButton.enabled = YES; self.spinButton.alpha = 1; }
-    [self.spinButton setTitle:_autoSpin ? PGLoc(@"BRSlot.PG.AutoSpin.Stop", @"STOP") : (_bonusMode ? PGLoc(@"BRSlot.PG.FreeSpinsButton", @"FREE SPINS") : PGLoc(@"BRSlot.PG.Spin", @"SPIN")) forState:UIControlStateNormal];
+    [self.spinButton setTitle:_autoSpin ? PGLoc(@"BRSlot.PG.AutoSpin.Stop", NSLocalizedString(@"BRPenguinParadeSlot.Stop", nil)) : (_bonusMode ? PGLoc(@"BRSlot.PG.FreeSpinsButton", NSLocalizedString(@"BRPenguinParadeSlot.FreeSpins", nil)) : PGLoc(@"BRSlot.PG.Spin", NSLocalizedString(@"BRPenguinParadeSlot.Spin", nil))) forState:UIControlStateNormal];
 }
 
 - (void)cycleLines {
@@ -1403,7 +1403,7 @@ static UIImage *PGSnowImage(void) {
     if (_busy || _freeRemaining <= 0) return;
     _busy = YES;
     [self enterBonusMode];
-    [self setMessage:PGLoc(@"BRSlot.PG.Resuming", @"Resuming your free spins…") highlight:YES];
+    [self setMessage:PGLoc(@"BRSlot.PG.Resuming", NSLocalizedString(@"BRPenguinParadeSlot.ResumingYourFreeSpins", nil)) highlight:YES];
     if (_pickPending) [self after:0.8 do:^{ [self presentCardPick]; }];
     else [self after:1.0 do:^{ [self beginSpinFree:YES]; }];
 }
@@ -1452,7 +1452,7 @@ static UIImage *PGSnowImage(void) {
     _autoSpin = YES;
     [self updateControls];
     [self haptic:UIImpactFeedbackStyleMedium];
-    [self setMessage:PGLoc(@"BRSlot.PG.AutoSpin.On", @"Auto-spin on — tap SPIN to stop") highlight:YES];
+    [self setMessage:PGLoc(@"BRSlot.PG.AutoSpin.On", NSLocalizedString(@"BRPenguinParadeSlot.AutoSpinOnTapSpinTo", nil)) highlight:YES];
     [self autoSpinNext];
 }
 
@@ -1464,7 +1464,7 @@ static UIImage *PGSnowImage(void) {
     if (!_autoSpin) return;
     _autoSpin = NO;
     [self updateControls];
-    [self setMessage:PGLoc(@"BRSlot.PG.AutoSpin.Off", @"Auto-spin off") highlight:NO];
+    [self setMessage:PGLoc(@"BRSlot.PG.AutoSpin.Off", NSLocalizedString(@"BRPenguinParadeSlot.AutoSpinOff", nil)) highlight:NO];
 }
 
 - (void)autoSpinNext {
@@ -1472,7 +1472,7 @@ static UIImage *PGSnowImage(void) {
     NSInteger wager = _lines * [self betPerLine];
     if (_balanceChecked && _balance < wager) {
         [self stopAutoSpin];
-        [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+        [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.NeedCoins", NSLocalizedString(@"BRPenguinParadeSlot.YouNeedLdCoinsForThat", nil)), (long)wager] highlight:NO];
         [self showCoinStore];
         return;
     }
@@ -1487,7 +1487,7 @@ static UIImage *PGSnowImage(void) {
         // the last bet change — trust the cache and fire immediately
         // instead of waiting on a round trip.
         if (_balance < wager) {
-            [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+            [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.NeedCoins", NSLocalizedString(@"BRPenguinParadeSlot.YouNeedLdCoinsForThat", nil)), (long)wager] highlight:NO];
             [self showCoinStore];
             return;
         }
@@ -1504,7 +1504,7 @@ static UIImage *PGSnowImage(void) {
         if (balance < wager) {
             self->_busy = NO;
             [self updateControls];
-            [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+            [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.NeedCoins", NSLocalizedString(@"BRPenguinParadeSlot.YouNeedLdCoinsForThat", nil)), (long)wager] highlight:NO];
             [self showCoinStore];
             return;
         }
@@ -1525,7 +1525,7 @@ static UIImage *PGSnowImage(void) {
     self.winLabel.text = @"0";
     [self refreshLabels];
     [self refreshBanner];
-    [self setMessage:PGLoc(@"BRSlot.Spinning", @"Spinning…") highlight:NO];
+    [self setMessage:PGLoc(@"BRSlot.Spinning", NSLocalizedString(@"BRPenguinParadeSlot.Spinning", nil)) highlight:NO];
     [self startReelLoops];
     [self.audio playSpinStart];
     [self haptic:UIImpactFeedbackStyleMedium];
@@ -1691,7 +1691,7 @@ static UIImage *PGSnowImage(void) {
     if (_spinFree) {
         if (_freeRemaining > 0) {
             if (triggered) {
-                [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.MoreSpins", @"+%ld MORE FREE SPINS!"), (long)_lastAwarded] highlight:YES];
+                [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.MoreSpins", NSLocalizedString(@"BRPenguinParadeSlot.LdMoreFreeSpins", nil)), (long)_lastAwarded] highlight:YES];
             }
             [self refreshBanner];
             [self after:triggered ? 1.7 : 0.9 do:^{ [self beginSpinFree:YES]; }];
@@ -1862,7 +1862,7 @@ static UIImage *PGSnowImage(void) {
     UIView *host = self.view;
     CGPoint center = [self.meterView.superview convertPoint:self.meterView.center toView:host];
     NSUInteger epoch = _epoch;
-    self.bannerLabel.text = PGT(@"BRSlot.PG.MeterFull", @"EGG METER FULL!", @"FORGE METER FULL!");
+    self.bannerLabel.text = PGT(@"BRSlot.PG.MeterFull", NSLocalizedString(@"BRPenguinParadeSlot.EggMeterFull", nil), NSLocalizedString(@"BRPenguinParadeSlot.ForgeMeterFull", nil));
     self.bannerLabel.textColor = UIColor.whiteColor;
     [self.audio playMeterCharge];
     [self haptic:UIImpactFeedbackStyleMedium];
@@ -1952,7 +1952,7 @@ static UIImage *PGSnowImage(void) {
         card.layer.shadowColor = PGC(0xFFE48F).CGColor; card.layer.shadowOpacity = 1; card.layer.shadowRadius = 24; card.layer.shadowOffset = CGSizeZero;
         card.userInteractionEnabled = NO;
         UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(8, 12, card.bounds.size.width - 16, 34)];
-        title.text = PGT(@"BRSlot.PG.MeterBoom", @"EGG-SPLOSION!", @"FORGE SURGE!");
+        title.text = PGT(@"BRSlot.PG.MeterBoom", NSLocalizedString(@"BRPenguinParadeSlot.EggSplosion", nil), NSLocalizedString(@"BRPenguinParadeSlot.ForgeSurge", nil));
         title.font = [UIFont systemFontOfSize:30 weight:UIFontWeightBlack];
         title.textColor = PGTColor(0xBFE6FF, 0xFFD9A0); title.textAlignment = NSTextAlignmentCenter;
         UILabel *prize = [[UILabel alloc] initWithFrame:CGRectMake(8, 52, card.bounds.size.width - 16, 56)];
@@ -1971,12 +1971,12 @@ static UIImage *PGSnowImage(void) {
             [self countLabel:prize from:0 to:payout duration:1.4 formatter:^NSString *(NSInteger v) { return [NSString stringWithFormat:@"+%@", PGNum(v)]; }];
             NSInteger fromBalance = self->_balance;
             [self countLabel:self.balanceLabel from:fromBalance to:newBalance duration:1.4 formatter:^NSString *(NSInteger v) {
-                return [NSString stringWithFormat:PGLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+                return [NSString stringWithFormat:PGLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRPenguinParadeSlot.LdEzCoins", nil)), (long)v];
             }];
             self->_balance = newBalance;
             self->_balanceChecked = YES;
         }];
-        [self setMessage:[NSString stringWithFormat:PGT(@"BRSlot.PG.MeterWon", @"Egg meter bonus: %ld coins!", @"Forge Meter bonus: %ld coins!"), (long)payout] highlight:YES];
+        [self setMessage:[NSString stringWithFormat:PGT(@"BRSlot.PG.MeterWon", NSLocalizedString(@"BRPenguinParadeSlot.EggMeterBonusLdCoins", nil), NSLocalizedString(@"BRPenguinParadeSlot.ForgeMeterBonusLdCoins", nil)), (long)payout] highlight:YES];
 
         // 3. Reset: the card leaves and the meter drains back to the remainder.
         [self after:3.6 do:^{
@@ -2063,7 +2063,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     NSArray *winners = [res[@"winning_lines"] isKindOfClass:NSArray.class] ? res[@"winning_lines"] : @[];
     if (payout <= 0) {
         [self refreshLabels];
-        [self setMessage:_spinFree ? PGLoc(@"BRSlot.PG.FreeNoWin", @"Free spin · no win")
+        [self setMessage:_spinFree ? PGLoc(@"BRSlot.PG.FreeNoWin", NSLocalizedString(@"BRPenguinParadeSlot.FreeSpinNoWin", nil))
                                    : [NSString stringWithFormat:PGLoc(@"BRSlot.PG.NoWin", @"No win · −%ld coins"), (long)_spinWager] highlight:NO];
         [self after:_spinFree ? 0.5 : 0.2 do:completion];
         return;
@@ -2082,9 +2082,9 @@ static NSArray<UIColor *> *PGLineColors(void) {
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return PGNum(v); }];
     [self pulseWin];
     [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
-        return [NSString stringWithFormat:PGLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+        return [NSString stringWithFormat:PGLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRPenguinParadeSlot.LdEzCoins", nil)), (long)v];
     }];
-    [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.WonCoins", @"Won %ld coins!"), (long)payout] highlight:YES];
+    [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.WonCoins", NSLocalizedString(@"BRPenguinParadeSlot.WonLdCoins", nil)), (long)payout] highlight:YES];
 
     NSArray<UIColor *> *palette = PGLineColors();
     NSTimeInterval per = _spinFree ? 1.15 : 1.5;
@@ -2180,7 +2180,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     CGFloat width = overlay.bounds.size.width;
 
     UILabel *main = [UILabel new];
-    main.text = [NSString stringWithFormat:PGT(@"BRSlot.PG.Eggs", @"%ld GOLDEN EGGS!", @"%ld MOLTEN CORES!"), (long)eggs];
+    main.text = [NSString stringWithFormat:PGT(@"BRSlot.PG.Eggs", NSLocalizedString(@"BRPenguinParadeSlot.LdGoldenEggs", nil), NSLocalizedString(@"BRPenguinParadeSlot.LdMoltenCores", nil)), (long)eggs];
     main.font = [UIFont systemFontOfSize:eggs >= 5 ? 40 : 34 weight:UIFontWeightBlack];
     main.textColor = PGC(0xFFE48F);
     main.textAlignment = NSTextAlignmentCenter;
@@ -2188,7 +2188,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     main.layer.shadowOpacity = 1; main.layer.shadowRadius = 8; main.layer.shadowOffset = CGSizeZero;
     main.frame = CGRectMake(0, 0, width, 50);
     UILabel *sub = [UILabel new];
-    sub.text = PGLoc(@"BRSlot.PG.EggsSub", @"FREE SPINS UNLOCKED");
+    sub.text = PGLoc(@"BRSlot.PG.EggsSub", NSLocalizedString(@"BRPenguinParadeSlot.FreeSpinsUnlocked", nil));
     sub.font = [UIFont systemFontOfSize:15 weight:UIFontWeightHeavy];
     sub.textColor = UIColor.whiteColor;
     sub.textAlignment = NSTextAlignmentCenter;
@@ -2390,12 +2390,12 @@ static NSArray<UIColor *> *PGLineColors(void) {
 
     NSInteger spins = MAX(1, _freeRemaining);
     self.pickTitle = [[UILabel alloc] initWithFrame:CGRectMake(16, height * 0.12, width - 32, 44)];
-    self.pickTitle.text = [NSString stringWithFormat:PGLoc(@"BRSlot.PG.Pick.Title", @"%ld FREE SPINS"), (long)spins];
+    self.pickTitle.text = [NSString stringWithFormat:PGLoc(@"BRSlot.PG.Pick.Title", NSLocalizedString(@"BRPenguinParadeSlot.LdFreeSpins", nil)), (long)spins];
     self.pickTitle.font = [UIFont systemFontOfSize:34 weight:UIFontWeightBlack];
     self.pickTitle.textColor = PGTColor(0xBFE6FF, 0xFFD9A0);
     self.pickTitle.textAlignment = NSTextAlignmentCenter;
     self.pickSubtitle = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(self.pickTitle.frame), width - 32, 30)];
-    self.pickSubtitle.text = PGT(@"BRSlot.PG.Pick.Subtitle", @"PICK AN EGG", @"PICK A CORE");
+    self.pickSubtitle.text = PGT(@"BRSlot.PG.Pick.Subtitle", NSLocalizedString(@"BRPenguinParadeSlot.PickAnEgg", nil), NSLocalizedString(@"BRPenguinParadeSlot.PickACore", nil));
     self.pickSubtitle.font = [UIFont systemFontOfSize:22 weight:UIFontWeightHeavy];
     self.pickSubtitle.textColor = PGGold();
     self.pickSubtitle.textAlignment = NSTextAlignmentCenter;
@@ -2404,7 +2404,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     self.pickPrompt.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     self.pickPrompt.textColor = [UIColor colorWithWhite:1 alpha:.88];
     self.pickPrompt.textAlignment = NSTextAlignmentCenter;
-    self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Shuffling", @"The penguins are shuffling the eggs…", @"Watch closely — the forge bots are shuffling three sealed cores…");
+    self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Shuffling", NSLocalizedString(@"BRPenguinParadeSlot.ThePenguinsAreShufflingTheEggs", nil), NSLocalizedString(@"BRPenguinParadeSlot.WatchCloselyTheForgeBotsAre", nil));
     [overlay addSubview:self.pickTitle]; [overlay addSubview:self.pickSubtitle]; [overlay addSubview:self.pickPrompt];
 
     CGFloat unitWidth = MIN(104, (width - 56) / 3), unitHeight = unitWidth * 1.6;
@@ -2437,7 +2437,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     if (!self.pickOverlay) return;
     if (step >= total) {
         _pickEnabled = YES;
-        self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Prompt", @"Pick a penguin. One egg hatches a multiplier for every free spin.", @"Tap a bot to crack open its core. It reveals your multiplier — ×2, ×3 or ×5 — on every free spin.");
+        self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Prompt", NSLocalizedString(@"BRPenguinParadeSlot.PickAPenguinOneEggHatches", nil), NSLocalizedString(@"BRPenguinParadeSlot.TapABotToCrackOpen", nil));
         return;
     }
     NSInteger a = arc4random_uniform(3);
@@ -2478,7 +2478,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     UIView *unit = tap.view;
     [UIView animateWithDuration:0.15 animations:^{ unit.transform = CGAffineTransformMakeTranslation(0, -12); }
                      completion:^(BOOL f) { [UIView animateWithDuration:0.15 animations:^{ unit.transform = CGAffineTransformIdentity; }]; }];
-    self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Wait", @"Listening to the egg…", @"Opening the core…");
+    self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Wait", NSLocalizedString(@"BRPenguinParadeSlot.ListeningToTheEgg", nil), NSLocalizedString(@"BRPenguinParadeSlot.OpeningTheCore", nil));
     [self request:@{@"action": @"pick", @"card": @(identity)} completion:^(NSDictionary *result, NSString *error, NSInteger status) {
         if (self->_leaving) return;
         NSArray *cards = result[@"cards"];
@@ -2488,7 +2488,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
                 [self closePickOverlayThen:^{ self->_busy = NO; [self refreshState]; }];
                 return;
             }
-            self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Retry", @"Couldn't reach the server. Tap a penguin to try again.", @"Couldn’t reach the server. Tap a core to try again.");
+            self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Retry", NSLocalizedString(@"BRPenguinParadeSlot.CouldnTReachTheServerTap", nil), NSLocalizedString(@"BRPenguinParadeSlot.CouldnTReachTheServerTap350D", nil));
             return;
         }
         self->_pickEnabled = NO;
@@ -2547,7 +2547,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     _pickPending = NO;
     UIView *picked = self.pickCards[identity];
     [self.pickOverlay bringSubviewToFront:picked];
-    self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Hatching", @"Something's hatching…", @"Cracking the core open…");
+    self.pickPrompt.text = PGT(@"BRSlot.PG.Pick.Hatching", NSLocalizedString(@"BRPenguinParadeSlot.SomethingSHatching", nil), NSLocalizedString(@"BRPenguinParadeSlot.CrackingTheCoreOpen", nil));
     [self.audio playEggWobble];
 
     // 1. ALL THREE eggs hatch together so the player sees what every egg held.
@@ -2570,14 +2570,14 @@ static NSArray<UIColor *> *PGLineColors(void) {
     [self after:3.9 do:^{
         [self.audio playMultiplierReveal:multiplier];
         [self haptic:UIImpactFeedbackStyleHeavy];
-        self.pickPrompt.text = [NSString stringWithFormat:PGLoc(@"BRSlot.PG.Pick.Result", @"Your multiplier: ×%ld"), (long)multiplier];
+        self.pickPrompt.text = [NSString stringWithFormat:PGLoc(@"BRSlot.PG.Pick.Result", NSLocalizedString(@"BRPenguinParadeSlot.YourMultiplierLd", nil)), (long)multiplier];
         self.pickPrompt.textColor = PGC(0xFFE48F);
         self.pickPrompt.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
     }];
     [self after:5.0 do:^{
         [self closePickOverlayThen:^{
             [self refreshBanner];
-            [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.BonusStart", @"×%ld free spins begin!"), (long)multiplier] highlight:YES];
+            [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.BonusStart", NSLocalizedString(@"BRPenguinParadeSlot.LdFreeSpinsBegin", nil)), (long)multiplier] highlight:YES];
             [self after:0.9 do:^{ [self beginSpinFree:YES]; }];
         }];
     }];
@@ -2606,12 +2606,12 @@ static NSArray<UIColor *> *PGLineColors(void) {
     CGFloat width = overlay.bounds.size.width, height = overlay.bounds.size.height;
 
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(16, height * 0.30, width - 32, 44)];
-    title.text = PGLoc(@"BRSlot.PG.Summary.Title", @"FREE SPINS COMPLETE");
+    title.text = PGLoc(@"BRSlot.PG.Summary.Title", NSLocalizedString(@"BRPenguinParadeSlot.FreeSpinsComplete", nil));
     title.font = [UIFont systemFontOfSize:26 weight:UIFontWeightBlack];
     title.textColor = PGC(0xFFE48F);
     title.textAlignment = NSTextAlignmentCenter;
     UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(title.frame) + 4, width - 32, 24)];
-    sub.text = [NSString stringWithFormat:PGLoc(@"BRSlot.PG.Summary.Sub", @"×%ld  ·  TOTAL WIN"), (long)MAX(1, mult)];
+    sub.text = [NSString stringWithFormat:PGLoc(@"BRSlot.PG.Summary.Sub", NSLocalizedString(@"BRPenguinParadeSlot.LdTotalWin", nil)), (long)MAX(1, mult)];
     sub.font = [UIFont systemFontOfSize:15 weight:UIFontWeightHeavy];
     sub.textColor = PGGold();
     sub.textAlignment = NSTextAlignmentCenter;
@@ -2622,7 +2622,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     amount.textAlignment = NSTextAlignmentCenter;
     amount.adjustsFontSizeToFitWidth = YES;
     UILabel *hint = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(amount.frame) + 12, width - 32, 20)];
-    hint.text = PGLoc(@"BRSlot.PG.Summary.Tap", @"Tap to continue");
+    hint.text = PGLoc(@"BRSlot.PG.Summary.Tap", NSLocalizedString(@"BRPenguinParadeSlot.TapToContinue", nil));
     hint.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
     hint.textColor = [UIColor colorWithWhite:1 alpha:.6];
     hint.textAlignment = NSTextAlignmentCenter;
@@ -2646,7 +2646,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     [self exitBonusMode];
     _busy = NO;
     [self updateControls];
-    [self setMessage:PGLoc(@"BRSlot.PG.Idle", @"Match 3 or more symbols from the left on a payline.") highlight:NO];
+    [self setMessage:PGLoc(@"BRSlot.PG.Idle", NSLocalizedString(@"BRPenguinParadeSlot.Match3OrMoreSymbolsFrom", nil)) highlight:NO];
     [self refreshState];
     if (_autoSpin) [self after:0.45 do:^{ [self autoSpinNext]; }];
 }

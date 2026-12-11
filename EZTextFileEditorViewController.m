@@ -68,7 +68,7 @@ typedef NS_ENUM(NSInteger, EZEditorReadOnlyReason) {
         // Too big to even display responsibly — the size banner plus
         // this line is the whole content.
         return NSLocalizedString(@"EZFileExplorer.Editor.ReadOnlyLarge",
-                                 @"Read-only banner: too large");
+                                 NSLocalizedString(@"EZTextFileEditor.ReadOnlyBannerTooLarge", nil));
     }
     NSData *data = [NSData dataWithContentsOfURL:self.fileURL options:0 error:nil];
     if (!data) {
@@ -109,16 +109,16 @@ typedef NS_ENUM(NSInteger, EZEditorReadOnlyReason) {
     switch (self.readOnlyReason) {
         case EZEditorReadOnlyTooLarge:
             return NSLocalizedString(@"EZFileExplorer.Editor.ReadOnlyLarge",
-                                     @"Read-only banner: too large");
+                                     NSLocalizedString(@"EZTextFileEditor.ReadOnlyBannerTooLarge", nil));
         case EZEditorReadOnlyEncoding:
             return NSLocalizedString(@"EZFileExplorer.Editor.ReadOnlyEncoding",
-                                     @"Read-only banner: not UTF-8");
+                                     NSLocalizedString(@"EZTextFileEditor.ReadOnlyBannerNotUtf8", nil));
         case EZEditorReadOnlyBinary:
             return NSLocalizedString(@"EZFileExplorer.Editor.ReadOnlyBinary",
-                                     @"Read-only banner: binary");
+                                     NSLocalizedString(@"EZTextFileEditor.ReadOnlyBannerBinary", nil));
         case EZEditorReadOnlyLocation:
             return NSLocalizedString(@"EZFileExplorer.Editor.ReadOnlyLocation",
-                                     @"Read-only banner: location");
+                                     NSLocalizedString(@"EZTextFileEditor.ReadOnlyBannerLocation", nil));
         case EZEditorEditable:
             return @"";
     }
@@ -293,17 +293,17 @@ typedef NS_ENUM(NSInteger, EZEditorReadOnlyReason) {
     }
     UIAlertController *alert = [UIAlertController
         alertControllerWithTitle:NSLocalizedString(@"EZFileExplorer.Editor.DiscardTitle",
-                                                   @"Discard changes title")
+                                                   NSLocalizedString(@"EZTextFileEditor.DiscardChangesTitle", nil))
                          message:NSLocalizedString(@"EZFileExplorer.Editor.DiscardMessage",
-                                                   @"Discard changes body")
+                                                   NSLocalizedString(@"EZTextFileEditor.DiscardChangesBody", nil))
                   preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction
         actionWithTitle:NSLocalizedString(@"EZFileExplorer.Editor.KeepEditing",
-                                          @"Keep editing button")
+                                          NSLocalizedString(@"EZTextFileEditor.KeepEditingButton", nil))
                   style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction
         actionWithTitle:NSLocalizedString(@"EZFileExplorer.Editor.Discard",
-                                          @"Discard button")
+                                          NSLocalizedString(@"EZTextFileEditor.DiscardButton", nil))
                   style:UIAlertActionStyleDestructive
                 handler:^(__unused UIAlertAction *a) {
         [self dismissViewControllerAnimated:YES completion:nil];
@@ -347,7 +347,7 @@ typedef NS_ENUM(NSInteger, EZEditorReadOnlyReason) {
                          message:error.localizedDescription.length
                              ? error.localizedDescription
                              : NSLocalizedString(@"EZFileExplorer.ActionFailed",
-                                                 @"Generic failure message")
+                                                 NSLocalizedString(@"EZTextFileEditor.GenericFailureMessage", nil))
                   preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction
         actionWithTitle:NSLocalizedString(@"EZFileExplorer.OK", @"OK button")

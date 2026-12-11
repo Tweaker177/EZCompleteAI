@@ -35,8 +35,8 @@
     close.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:close];
 
-    UIButton *slots = [self cardWithTitle:@"Brainrot Slots"
-                                 subtitle:@"Custom 3-reel, 5-line EZ Coin slots"
+    UIButton *slots = [self cardWithTitle:NSLocalizedString(@"BRGameModePicker.BrainrotSlots", nil)
+                                 subtitle:NSLocalizedString(@"BRGameModePicker.Custom3Reel5LineEz", nil)
                                   symbol:@"7.circle.fill"
                                    color:[UIColor colorWithRed:0.96 green:0.64 blue:0.10 alpha:1]];
     [slots addTarget:self action:@selector(slotsTapped) forControlEvents:UIControlEventTouchUpInside];

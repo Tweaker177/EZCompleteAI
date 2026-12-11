@@ -137,13 +137,13 @@ static UIView *BRBlackjackCardView(NSInteger cardID, CGFloat width) {
         card.backgroundColor = [UIColor colorWithRed:.22 green:.10 blue:.45 alpha:1];
         card.text = @"?";
         card.textColor = [UIColor colorWithWhite:1 alpha:.7];
-        card.accessibilityLabel = @"Face-down card";
+        card.accessibilityLabel = NSLocalizedString(@"BRBlackjackTable.FaceDownCard", nil);
     } else {
         BOOL red = (cardID / 13) == 1 || (cardID / 13) == 2;
         card.backgroundColor = UIColor.whiteColor;
         card.textColor = red ? [UIColor colorWithRed:.78 green:.08 blue:.12 alpha:1] : UIColor.blackColor;
         card.text = [NSString stringWithFormat:@"%@\n%@", BRBlackjackRankText(cardID), BRBlackjackSuitText(cardID)];
-        card.accessibilityLabel = [NSString stringWithFormat:@"%@ of suit %@", BRBlackjackRankText(cardID), BRBlackjackSuitText(cardID)];
+        card.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"BRBlackjackTable.OfSuit", nil), BRBlackjackRankText(cardID), BRBlackjackSuitText(cardID)];
     }
     [card.widthAnchor constraintEqualToConstant:width].active = YES;
     [card.heightAnchor constraintEqualToConstant:width * 1.4].active = YES;
@@ -662,7 +662,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     self.balanceLabel.minimumScaleFactor = 0.6;
     [self.balancePill addSubview:self.balanceLabel];
     self.balancePill.isAccessibilityElement = YES;
-    self.balancePill.accessibilityLabel = @"Coin balance";
+    self.balancePill.accessibilityLabel = NSLocalizedString(@"BRBlackjackTable.CoinBalance", nil);
 
     // Status + countdown
     self.statusLabel = [self labelWithSize:16 weight:UIFontWeightSemibold color:[UIColor colorWithWhite:1 alpha:.92]];
@@ -694,10 +694,10 @@ static const NSInteger kMaxManifestAttempts = 8;
     self.dealerAvatarHeightConstraint = [self.dealerAvatarView.heightAnchor constraintEqualToConstant:kDealerAvatarSize];
     [NSLayoutConstraint activateConstraints:@[self.dealerAvatarWidthConstraint, self.dealerAvatarHeightConstraint]];
     self.dealerAvatarView.isAccessibilityElement = YES;
-    self.dealerAvatarView.accessibilityLabel = @"Dealer, Lucky Lou";
+    self.dealerAvatarView.accessibilityLabel = NSLocalizedString(@"BRBlackjackTable.DealerLuckyLou", nil);
     UILabel *dealerName = [self labelWithSize:12 weight:UIFontWeightBold color:[UIColor colorWithWhite:1 alpha:.85]];
     self.dealerNameLabel = dealerName;
-    dealerName.text = @"Lucky Lou";
+    dealerName.text = NSLocalizedString(@"BRBlackjackTable.LuckyLou", nil);
     dealerName.textAlignment = NSTextAlignmentCenter;
     UIStackView *avatarColumn = [[UIStackView alloc] initWithArrangedSubviews:@[self.dealerAvatarView, dealerName]];
     avatarColumn.axis = UILayoutConstraintAxisVertical;
@@ -1022,7 +1022,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     NSString *hostName = BRBlackjackString(host[@"name"]);
     if (hostName.length) {
         self.dealerNameLabel.text = hostName;
-        self.dealerAvatarView.accessibilityLabel = [NSString stringWithFormat:@"Dealer, %@", hostName];
+        self.dealerAvatarView.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"BRBlackjackTable.Dealer", nil), hostName];
     }
     NSString *hostEmoji = BRBlackjackString(host[@"emoji"]);
     if (hostEmoji.length) self.dealerAvatarFace.text = hostEmoji;
@@ -1315,7 +1315,7 @@ static const NSInteger kMaxManifestAttempts = 8;
         [column.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-8],
     ]];
     card.isAccessibilityElement = YES;
-    card.accessibilityLabel = [NSString stringWithFormat:@"%@, %@%@, stake %ld", name.text,
+    card.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"BRBlackjackTable.StakeLd", nil), name.text,
         split ? @"two hands, " : @"", [self resultTextForSeat:seat], (long)[self totalBetForSeat:seat]];
     return card;
 }
@@ -1675,7 +1675,7 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 - (void)updateVoiceButton {
     [self.voiceButton setTitle:self.dealerVoiceMuted ? @"🔇" : @"🔊" forState:UIControlStateNormal];
-    self.voiceButton.accessibilityLabel = self.dealerVoiceMuted ? @"Unmute dealer voice" : @"Mute dealer voice";
+    self.voiceButton.accessibilityLabel = self.dealerVoiceMuted ? NSLocalizedString(@"BRBlackjackTable.UnmuteDealerVoice", nil) : NSLocalizedString(@"BRBlackjackTable.MuteDealerVoice", nil);
 }
 
 - (void)toggleDealerVoice {
@@ -1699,7 +1699,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     self.dealerBubble.hidden = NO;
     self.dealerBubble.alpha = 0;
     [UIView animateWithDuration:0.2 animations:^{ self.dealerBubble.alpha = 1; }];
-    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, [@"Dealer: " stringByAppendingString:text]);
+    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, [NSLocalizedString(@"BRBlackjackTable.Dealer17AF", nil) stringByAppendingString:text]);
     NSInteger token = ++self.bubbleToken;
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(duration * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -1956,7 +1956,7 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
         if (newDealerCards.count > 0) {
             NSInteger upCard = BRBlackjackInt(newDealerCards[0]);
             [self queueCall:calls keys:@[@"dealer_shows", BRBlackjackRankKey(upCard)]
-                    caption:[NSString stringWithFormat:BRBlackjackSpeech(@"BRBlackjack.Speech.DealerShowsFormat", @"Dealer shows %@"), BRBlackjackRankWord(upCard)]];
+                    caption:[NSString stringWithFormat:BRBlackjackSpeech(@"BRBlackjack.Speech.DealerShowsFormat", NSLocalizedString(@"BRBlackjackTable.DealerShows", nil)), BRBlackjackRankWord(upCard)]];
             // A 5 or 6 up is a bust card waiting to happen, and Lou
             // knows it: half the time he says so.
             NSInteger upRank = upCard % 13;
@@ -2057,7 +2057,7 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
             [self queueCall:calls keys:@[@"dealer_busts"] caption:BRBlackjackSpeech(@"BRBlackjack.Speech.DealerBusts", @"Dealer busts")];
         } else if (dealerTotal >= 2) {
             [self queueCall:calls keys:@[@"dealer_has", [NSString stringWithFormat:@"n%ld", (long)dealerTotal]]
-                    caption:[NSString stringWithFormat:BRBlackjackSpeech(@"BRBlackjack.Speech.DealerHasFormat", @"Dealer has %ld"), (long)dealerTotal]];
+                    caption:[NSString stringWithFormat:BRBlackjackSpeech(@"BRBlackjack.Speech.DealerHasFormat", NSLocalizedString(@"BRBlackjackTable.DealerHasLd", nil)), (long)dealerTotal]];
         }
 
         // Situational lines for my own hand: how it was played, not
@@ -2163,12 +2163,12 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
     NSString *phase = [self phase];
     NSString *deadlineText = BRBlackjackString(BRBlackjackDict(self.tableState[@"table"])[@"phase_deadline"]);
     NSDate *deadline = [self dateFromServerString:deadlineText];
-    if (!deadline || [phase isEqualToString:@"idle"]) { if (self.timerLabel.text.length && ![self.timerLabel.text hasPrefix:@"Connection"]) self.timerLabel.text = @""; return; }
+    if (!deadline || [phase isEqualToString:@"idle"]) { if (self.timerLabel.text.length && ![self.timerLabel.text hasPrefix:NSLocalizedString(@"BRBlackjackTable.Connection", nil)]) self.timerLabel.text = @""; return; }
     // Convert the server deadline into device time using the measured clock offset.
     NSTimeInterval remaining = [deadline timeIntervalSinceNow] - self.serverClockOffset;
     NSInteger seconds = MAX(0, (NSInteger)ceil(remaining));
     NSString *label = [phase isEqualToString:@"betting"] ? @"Betting closes in" : [phase isEqualToString:@"playing"] ? @"Time to act" : @"Next round in";
-    self.timerLabel.text = [NSString stringWithFormat:@"%@ %lds", label, (long)seconds];
+    self.timerLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRBlackjackTable.Lds", nil), label, (long)seconds];
     // The server advances lazily on the next poll once the deadline passes; nudge it.
     if (remaining < -0.3 && !self.requestInFlight) [self pollNow];
 }

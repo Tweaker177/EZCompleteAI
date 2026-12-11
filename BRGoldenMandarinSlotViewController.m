@@ -115,7 +115,7 @@ static UIImage *GMParticleImage(BOOL coin) {
     }
     UILabel *title = [UILabel new];
     title.translatesAutoresizingMaskIntoConstraints = NO;
-    title.text = GMLoc(@"BRSlot.GM.Pays.Title", @"Golden Mandarin Pays");
+    title.text = GMLoc(@"BRSlot.GM.Pays.Title", NSLocalizedString(@"BRGoldenMandarinSlot.GoldenMandarinPays", nil));
     title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightHeavy];
     title.textColor = GMGold();
     title.textAlignment = NSTextAlignmentCenter;
@@ -169,9 +169,9 @@ static UIImage *GMParticleImage(BOOL coin) {
     cell.detailTextLabel.numberOfLines = 2;
     cell.textLabel.text = [BRGoldenMandarinArt nameForSymbol:symbol];
     if (symbol == GMSymbolHat) {
-        cell.detailTextLabel.text = GMLoc(@"BRSlot.GM.Pays.Hat", @"Scatter · 3 = 5–8 free spins · 4 = 14–16 · 5 = 25–30");
+        cell.detailTextLabel.text = GMLoc(@"BRSlot.GM.Pays.Hat", NSLocalizedString(@"BRGoldenMandarinSlot.Scatter358FreeSpins", nil));
     } else {
-        cell.detailTextLabel.text = [NSString stringWithFormat:GMLoc(@"BRSlot.GM.Pays.Row", @"3×  %ld    4×  %ld    5×  %ld   (× bet per line)"),
+        cell.detailTextLabel.text = [NSString stringWithFormat:GMLoc(@"BRSlot.GM.Pays.Row", NSLocalizedString(@"BRGoldenMandarinSlot.3Ld4Ld5Ld", nil)),
                                      (long)GMPayoutUnits(symbol, 3), (long)GMPayoutUnits(symbol, 4), (long)GMPayoutUnits(symbol, 5)];
     }
     return cell;
@@ -378,8 +378,8 @@ static UIImage *GMParticleImage(BOOL coin) {
     [self.view insertSubview:self.background atIndex:0];
 
     self.navigationItem.hidesBackButton = YES;
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:GMLoc(@"BRSlot.Picker.Back", @"‹  BRAINROT") action:@selector(backTapped)]];
-    UIButton *pays = [self navButton:GMLoc(@"BRSlot.GM.Pays", @"PAYS") action:@selector(showPays)];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:GMLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRGoldenMandarinSlot.Brainrot", nil)) action:@selector(backTapped)]];
+    UIButton *pays = [self navButton:GMLoc(@"BRSlot.GM.Pays", NSLocalizedString(@"BRGoldenMandarinSlot.Pays", nil)) action:@selector(showPays)];
     self.navigationItem.rightBarButtonItems = @[[[UIBarButtonItem alloc] initWithCustomView:pays]];
 
     self.scroll = [UIScrollView new];
@@ -404,7 +404,7 @@ static UIImage *GMParticleImage(BOOL coin) {
     UILabel *subtitle = [UILabel new];
     subtitle.translatesAutoresizingMaskIntoConstraints = NO;
     subtitle.textAlignment = NSTextAlignmentCenter;
-    subtitle.attributedText = [[NSAttributedString alloc] initWithString:@"GOLDEN MANDARIN" attributes:@{
+    subtitle.attributedText = [[NSAttributedString alloc] initWithString:NSLocalizedString(@"BRGoldenMandarinSlot.GoldenMandarin", nil) attributes:@{
         NSFontAttributeName: [UIFont systemFontOfSize:12 weight:UIFontWeightHeavy],
         NSForegroundColorAttributeName: [UIColor colorWithRed:1 green:.96 blue:.86 alpha:.85], NSKernAttributeName: @4}];
 
@@ -505,7 +505,7 @@ static UIImage *GMParticleImage(BOOL coin) {
     controls.axis = UILayoutConstraintAxisHorizontal;
     controls.distribution = UIStackViewDistributionFillEqually;
     controls.spacing = 10;
-    self.spinButton = [self controlButton:GMLoc(@"BRSlot.GM.Spin", @"SPIN") color:GMC(0xC8141E) action:@selector(spinTapped)];
+    self.spinButton = [self controlButton:GMLoc(@"BRSlot.GM.Spin", NSLocalizedString(@"BRGoldenMandarinSlot.Spin", nil)) color:GMC(0xC8141E) action:@selector(spinTapped)];
     self.spinButton.titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
     self.spinButton.layer.borderWidth = 2.5;
     UILongPressGestureRecognizer *forceBonusHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(forceBonusHold:)];
@@ -670,23 +670,23 @@ static UIImage *GMParticleImage(BOOL coin) {
 - (NSString *)betDefaultsKey { return self.vipMode ? kGMVIPBetKey : kGMBetKey; }
 
 - (void)refreshLabels {
-    self.balanceLabel.text = [NSString stringWithFormat:GMLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)_balance];
+    self.balanceLabel.text = [NSString stringWithFormat:GMLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRGoldenMandarinSlot.LdEzCoins", nil)), (long)_balance];
     NSInteger lines = _bonusMode ? _bonusLines : _lines, bet = _bonusMode ? _bonusBet : [self betPerLine];
     self.linesButton.titleLabel.text = nil;
-    [self.linesButton setTitle:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.Lines", @"LINES\n%ld"), (long)lines] forState:UIControlStateNormal];
-    [self.betButton setTitle:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.Bet", @"BET / LINE\n%ld"), (long)bet] forState:UIControlStateNormal];
-    [self.maxButton setTitle:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.MaxBet", @"MAX BET\n%ld + SPIN"), (long)(GM_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
-    self.totalBetLabel.text = _bonusMode ? GMLoc(@"BRSlot.GM.FreeNoWager", @"FREE SPINS — NO WAGER TAKEN")
+    [self.linesButton setTitle:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.Lines", NSLocalizedString(@"BRGoldenMandarinSlot.LinesNLd", nil)), (long)lines] forState:UIControlStateNormal];
+    [self.betButton setTitle:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.Bet", NSLocalizedString(@"BRGoldenMandarinSlot.BetLineNLd", nil)), (long)bet] forState:UIControlStateNormal];
+    [self.maxButton setTitle:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.MaxBet", NSLocalizedString(@"BRGoldenMandarinSlot.MaxBetNLdSpin", nil)), (long)(GM_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
+    self.totalBetLabel.text = _bonusMode ? GMLoc(@"BRSlot.GM.FreeNoWager", NSLocalizedString(@"BRGoldenMandarinSlot.FreeSpinsNoWagerTaken", nil))
         : [NSString stringWithFormat:GMLoc(@"BRSlot.GM.TotalBet", @"TOTAL BET  %ld COINS"), (long)(lines * bet)];
 }
 
 - (void)refreshBanner {
     if (_bonusMode) {
         NSString *mult = _bonusMult > 0 ? [NSString stringWithFormat:@"%ld", (long)_bonusMult] : @"?";
-        self.bannerLabel.text = [NSString stringWithFormat:GMLoc(@"BRSlot.GM.FreeSpinsLeft", @"FREE SPINS  %ld LEFT  ·  ×%@  ·  WON %@"), (long)_freeRemaining, mult, GMNum(_bonusTotal)];
+        self.bannerLabel.text = [NSString stringWithFormat:GMLoc(@"BRSlot.GM.FreeSpinsLeft", NSLocalizedString(@"BRGoldenMandarinSlot.FreeSpinsLdLeftWon", nil)), (long)_freeRemaining, mult, GMNum(_bonusTotal)];
         self.bannerLabel.textColor = GMC(0xFFE48F);
     } else {
-        self.bannerLabel.text = self.vipMode ? GMLoc(@"BRSlot.GM.HintVIP", @"GOLDEN MANDARIN VIP \u00b7 BETS TO 125 A LINE\nRICHER LINE PAYS \u00b7 3+ GOLDEN HATS = FREE SPINS") : GMLoc(@"BRSlot.GM.Hint", @"3+ GOLDEN HATS = FREE SPINS\nPICK A CARD FOR ×2 / ×3 / ×5");
+        self.bannerLabel.text = self.vipMode ? GMLoc(@"BRSlot.GM.HintVIP", NSLocalizedString(@"BRGoldenMandarinSlot.GoldenMandarinVipU00b7BetsTo", nil)) : GMLoc(@"BRSlot.GM.Hint", NSLocalizedString(@"BRGoldenMandarinSlot.3GoldenHatsFreeSpinsNpick", nil));
         self.bannerLabel.textColor = GMGold();
     }
 }
@@ -705,7 +705,7 @@ static UIImage *GMParticleImage(BOOL coin) {
     // While auto-spin runs, the spin button stays live so a tap can stop
     // it, and its title reads STOP.
     if (_autoSpin) { self.spinButton.enabled = YES; self.spinButton.alpha = 1; }
-    [self.spinButton setTitle:_autoSpin ? GMLoc(@"BRSlot.GM.AutoSpin.Stop", @"STOP") : (_bonusMode ? GMLoc(@"BRSlot.GM.FreeSpinsButton", @"FREE SPINS") : GMLoc(@"BRSlot.GM.Spin", @"SPIN")) forState:UIControlStateNormal];
+    [self.spinButton setTitle:_autoSpin ? GMLoc(@"BRSlot.GM.AutoSpin.Stop", NSLocalizedString(@"BRGoldenMandarinSlot.Stop", nil)) : (_bonusMode ? GMLoc(@"BRSlot.GM.FreeSpinsButton", NSLocalizedString(@"BRGoldenMandarinSlot.FreeSpins", nil)) : GMLoc(@"BRSlot.GM.Spin", NSLocalizedString(@"BRGoldenMandarinSlot.Spin", nil))) forState:UIControlStateNormal];
 }
 
 - (void)cycleLines {
@@ -826,7 +826,7 @@ static UIImage *GMParticleImage(BOOL coin) {
     if (_busy || _freeRemaining <= 0) return;
     _busy = YES;
     [self enterBonusMode];
-    [self setMessage:GMLoc(@"BRSlot.GM.Resuming", @"Resuming your free spins…") highlight:YES];
+    [self setMessage:GMLoc(@"BRSlot.GM.Resuming", NSLocalizedString(@"BRGoldenMandarinSlot.ResumingYourFreeSpins", nil)) highlight:YES];
     if (_pickPending) [self after:0.8 do:^{ [self presentCardPick]; }];
     else [self after:1.0 do:^{ [self beginSpinFree:YES]; }];
 }
@@ -865,7 +865,7 @@ static UIImage *GMParticleImage(BOOL coin) {
     _autoSpin = YES;
     [self updateControls];
     [self haptic:UIImpactFeedbackStyleMedium];
-    [self setMessage:GMLoc(@"BRSlot.GM.AutoSpin.On", @"Auto-spin on — tap SPIN to stop") highlight:YES];
+    [self setMessage:GMLoc(@"BRSlot.GM.AutoSpin.On", NSLocalizedString(@"BRGoldenMandarinSlot.AutoSpinOnTapSpinTo", nil)) highlight:YES];
     [self autoSpinNext];
 }
 
@@ -877,7 +877,7 @@ static UIImage *GMParticleImage(BOOL coin) {
     if (!_autoSpin) return;
     _autoSpin = NO;
     [self updateControls];
-    [self setMessage:GMLoc(@"BRSlot.GM.AutoSpin.Off", @"Auto-spin off") highlight:NO];
+    [self setMessage:GMLoc(@"BRSlot.GM.AutoSpin.Off", NSLocalizedString(@"BRGoldenMandarinSlot.AutoSpinOff", nil)) highlight:NO];
 }
 
 - (void)autoSpinNext {
@@ -885,7 +885,7 @@ static UIImage *GMParticleImage(BOOL coin) {
     NSInteger wager = _lines * [self betPerLine];
     if (_balanceChecked && _balance < wager) {
         [self stopAutoSpin];
-        [self setMessage:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+        [self setMessage:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.NeedCoins", NSLocalizedString(@"BRGoldenMandarinSlot.YouNeedLdCoinsForThat", nil)), (long)wager] highlight:NO];
         [self showCoinStore];
         return;
     }
@@ -900,7 +900,7 @@ static UIImage *GMParticleImage(BOOL coin) {
         // the last bet change — trust the cache and fire immediately
         // instead of waiting on a round trip.
         if (_balance < wager) {
-            [self setMessage:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+            [self setMessage:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.NeedCoins", NSLocalizedString(@"BRGoldenMandarinSlot.YouNeedLdCoinsForThat", nil)), (long)wager] highlight:NO];
             [self showCoinStore];
             return;
         }
@@ -917,7 +917,7 @@ static UIImage *GMParticleImage(BOOL coin) {
         if (balance < wager) {
             self->_busy = NO;
             [self updateControls];
-            [self setMessage:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+            [self setMessage:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.NeedCoins", NSLocalizedString(@"BRGoldenMandarinSlot.YouNeedLdCoinsForThat", nil)), (long)wager] highlight:NO];
             [self showCoinStore];
             return;
         }
@@ -938,7 +938,7 @@ static UIImage *GMParticleImage(BOOL coin) {
     self.winLabel.text = @"0";
     [self refreshLabels];
     [self refreshBanner];
-    [self setMessage:GMLoc(@"BRSlot.Spinning", @"Spinning…") highlight:NO];
+    [self setMessage:GMLoc(@"BRSlot.Spinning", NSLocalizedString(@"BRGoldenMandarinSlot.Spinning", nil)) highlight:NO];
     [self startReelLoops];
     [self.audio playSpinStart];
     [self haptic:UIImpactFeedbackStyleMedium];
@@ -1104,7 +1104,7 @@ static UIImage *GMParticleImage(BOOL coin) {
     if (_spinFree) {
         if (_freeRemaining > 0) {
             if (triggered) {
-                [self setMessage:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.MoreSpins", @"+%ld MORE FREE SPINS!"), (long)_lastAwarded] highlight:YES];
+                [self setMessage:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.MoreSpins", NSLocalizedString(@"BRGoldenMandarinSlot.LdMoreFreeSpins", nil)), (long)_lastAwarded] highlight:YES];
             }
             [self refreshBanner];
             [self after:triggered ? 1.7 : 0.9 do:^{ [self beginSpinFree:YES]; }];
@@ -1195,7 +1195,7 @@ static NSArray<UIColor *> *GMLineColors(void) {
     NSArray *winners = [res[@"winning_lines"] isKindOfClass:NSArray.class] ? res[@"winning_lines"] : @[];
     if (payout <= 0) {
         [self refreshLabels];
-        [self setMessage:_spinFree ? GMLoc(@"BRSlot.GM.FreeNoWin", @"Free spin · no win")
+        [self setMessage:_spinFree ? GMLoc(@"BRSlot.GM.FreeNoWin", NSLocalizedString(@"BRGoldenMandarinSlot.FreeSpinNoWin", nil))
                                    : [NSString stringWithFormat:GMLoc(@"BRSlot.GM.NoWin", @"No win · −%ld coins"), (long)_spinWager] highlight:NO];
         [self after:_spinFree ? 0.5 : 0.2 do:completion];
         return;
@@ -1211,9 +1211,9 @@ static NSArray<UIColor *> *GMLineColors(void) {
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return GMNum(v); }];
     [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
-        return [NSString stringWithFormat:GMLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+        return [NSString stringWithFormat:GMLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRGoldenMandarinSlot.LdEzCoins", nil)), (long)v];
     }];
-    [self setMessage:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.WonCoins", @"Won %ld coins!"), (long)payout] highlight:YES];
+    [self setMessage:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.WonCoins", NSLocalizedString(@"BRGoldenMandarinSlot.WonLdCoins", nil)), (long)payout] highlight:YES];
 
     NSArray<UIColor *> *palette = GMLineColors();
     NSTimeInterval per = _spinFree ? 1.15 : 1.5;
@@ -1309,7 +1309,7 @@ static NSArray<UIColor *> *GMLineColors(void) {
     CGFloat width = overlay.bounds.size.width;
 
     UILabel *main = [UILabel new];
-    main.text = [NSString stringWithFormat:GMLoc(@"BRSlot.GM.Hats", @"%ld GOLDEN HATS!"), (long)hats];
+    main.text = [NSString stringWithFormat:GMLoc(@"BRSlot.GM.Hats", NSLocalizedString(@"BRGoldenMandarinSlot.LdGoldenHats", nil)), (long)hats];
     main.font = [UIFont systemFontOfSize:hats >= 5 ? 40 : 34 weight:UIFontWeightBlack];
     main.textColor = GMC(0xFFE48F);
     main.textAlignment = NSTextAlignmentCenter;
@@ -1317,7 +1317,7 @@ static NSArray<UIColor *> *GMLineColors(void) {
     main.layer.shadowOpacity = 1; main.layer.shadowRadius = 8; main.layer.shadowOffset = CGSizeZero;
     main.frame = CGRectMake(0, 0, width, 50);
     UILabel *sub = [UILabel new];
-    sub.text = GMLoc(@"BRSlot.GM.HatsSub", @"金帽 · FREE SPINS UNLOCKED");
+    sub.text = GMLoc(@"BRSlot.GM.HatsSub", NSLocalizedString(@"BRGoldenMandarinSlot.FreeSpinsUnlocked", nil));
     sub.font = [UIFont systemFontOfSize:15 weight:UIFontWeightHeavy];
     sub.textColor = UIColor.whiteColor;
     sub.textAlignment = NSTextAlignmentCenter;
@@ -1487,7 +1487,7 @@ static NSArray<UIColor *> *GMLineColors(void) {
 
     NSInteger spins = MAX(1, _freeRemaining);
     self.pickTitle = [[UILabel alloc] initWithFrame:CGRectMake(16, height * 0.16, width - 32, 44)];
-    self.pickTitle.text = [NSString stringWithFormat:GMLoc(@"BRSlot.GM.Pick.Title", @"%ld FREE SPINS"), (long)spins];
+    self.pickTitle.text = [NSString stringWithFormat:GMLoc(@"BRSlot.GM.Pick.Title", NSLocalizedString(@"BRGoldenMandarinSlot.LdFreeSpins", nil)), (long)spins];
     self.pickTitle.font = [UIFont systemFontOfSize:34 weight:UIFontWeightBlack];
     self.pickTitle.textColor = GMC(0xFFE48F);
     self.pickTitle.textAlignment = NSTextAlignmentCenter;
@@ -1501,7 +1501,7 @@ static NSArray<UIColor *> *GMLineColors(void) {
     self.pickPrompt.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     self.pickPrompt.textColor = [UIColor colorWithWhite:1 alpha:.88];
     self.pickPrompt.textAlignment = NSTextAlignmentCenter;
-    self.pickPrompt.text = GMLoc(@"BRSlot.GM.Pick.Shuffling", @"Shuffling…");
+    self.pickPrompt.text = GMLoc(@"BRSlot.GM.Pick.Shuffling", NSLocalizedString(@"BRGoldenMandarinSlot.Shuffling", nil));
     [overlay addSubview:self.pickTitle]; [overlay addSubview:self.pickSubtitle]; [overlay addSubview:self.pickPrompt];
 
     CGFloat cardWidth = MIN(104, (width - 72) / 3), cardHeight = cardWidth * 1.4;
@@ -1532,7 +1532,7 @@ static NSArray<UIColor *> *GMLineColors(void) {
     if (!self.pickOverlay) return;
     if (step >= total) {
         _pickEnabled = YES;
-        self.pickPrompt.text = GMLoc(@"BRSlot.GM.Pick.Prompt", @"Pick a card. One hides your multiplier for every free spin.");
+        self.pickPrompt.text = GMLoc(@"BRSlot.GM.Pick.Prompt", NSLocalizedString(@"BRGoldenMandarinSlot.PickACardOneHidesYour", nil));
         return;
     }
     NSInteger a = arc4random_uniform(3);
@@ -1566,7 +1566,7 @@ static NSArray<UIColor *> *GMLineColors(void) {
     NSInteger identity = tap.view.tag;
     [self.audio playCardPick];
     [self haptic:UIImpactFeedbackStyleMedium];
-    self.pickPrompt.text = GMLoc(@"BRSlot.GM.Pick.Wait", @"Opening…");
+    self.pickPrompt.text = GMLoc(@"BRSlot.GM.Pick.Wait", NSLocalizedString(@"BRGoldenMandarinSlot.Opening", nil));
     [self request:@{@"action": @"pick", @"card": @(identity)} completion:^(NSDictionary *result, NSString *error, NSInteger status) {
         if (self->_leaving) return;
         NSArray *cards = result[@"cards"];
@@ -1576,7 +1576,7 @@ static NSArray<UIColor *> *GMLineColors(void) {
                 [self closePickOverlayThen:^{ self->_busy = NO; [self refreshState]; }];
                 return;
             }
-            self.pickPrompt.text = GMLoc(@"BRSlot.GM.Pick.Retry", @"Couldn't reach the server. Tap a card to try again.");
+            self.pickPrompt.text = GMLoc(@"BRSlot.GM.Pick.Retry", NSLocalizedString(@"BRGoldenMandarinSlot.CouldnTReachTheServerTap", nil));
             return;
         }
         self->_pickEnabled = NO;
@@ -1630,14 +1630,14 @@ static NSArray<UIColor *> *GMLineColors(void) {
     [self after:2.15 do:^{
         [self.audio playMultiplierReveal:multiplier];
         [self haptic:UIImpactFeedbackStyleHeavy];
-        self.pickPrompt.text = [NSString stringWithFormat:GMLoc(@"BRSlot.GM.Pick.Result", @"Your multiplier: ×%ld"), (long)multiplier];
+        self.pickPrompt.text = [NSString stringWithFormat:GMLoc(@"BRSlot.GM.Pick.Result", NSLocalizedString(@"BRGoldenMandarinSlot.YourMultiplierLd", nil)), (long)multiplier];
         self.pickPrompt.textColor = GMC(0xFFE48F);
         self.pickPrompt.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
     }];
     [self after:3.3 do:^{
         [self closePickOverlayThen:^{
             [self refreshBanner];
-            [self setMessage:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.BonusStart", @"×%ld free spins begin!"), (long)multiplier] highlight:YES];
+            [self setMessage:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.BonusStart", NSLocalizedString(@"BRGoldenMandarinSlot.LdFreeSpinsBegin", nil)), (long)multiplier] highlight:YES];
             [self after:0.9 do:^{ [self beginSpinFree:YES]; }];
         }];
     }];
@@ -1666,12 +1666,12 @@ static NSArray<UIColor *> *GMLineColors(void) {
     CGFloat width = overlay.bounds.size.width, height = overlay.bounds.size.height;
 
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(16, height * 0.30, width - 32, 44)];
-    title.text = GMLoc(@"BRSlot.GM.Summary.Title", @"FREE SPINS COMPLETE");
+    title.text = GMLoc(@"BRSlot.GM.Summary.Title", NSLocalizedString(@"BRGoldenMandarinSlot.FreeSpinsComplete", nil));
     title.font = [UIFont systemFontOfSize:26 weight:UIFontWeightBlack];
     title.textColor = GMC(0xFFE48F);
     title.textAlignment = NSTextAlignmentCenter;
     UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(title.frame) + 4, width - 32, 24)];
-    sub.text = [NSString stringWithFormat:GMLoc(@"BRSlot.GM.Summary.Sub", @"×%ld  ·  TOTAL WIN"), (long)MAX(1, mult)];
+    sub.text = [NSString stringWithFormat:GMLoc(@"BRSlot.GM.Summary.Sub", NSLocalizedString(@"BRGoldenMandarinSlot.LdTotalWin", nil)), (long)MAX(1, mult)];
     sub.font = [UIFont systemFontOfSize:15 weight:UIFontWeightHeavy];
     sub.textColor = GMGold();
     sub.textAlignment = NSTextAlignmentCenter;
@@ -1682,7 +1682,7 @@ static NSArray<UIColor *> *GMLineColors(void) {
     amount.textAlignment = NSTextAlignmentCenter;
     amount.adjustsFontSizeToFitWidth = YES;
     UILabel *hint = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(amount.frame) + 12, width - 32, 20)];
-    hint.text = GMLoc(@"BRSlot.GM.Summary.Tap", @"Tap to continue");
+    hint.text = GMLoc(@"BRSlot.GM.Summary.Tap", NSLocalizedString(@"BRGoldenMandarinSlot.TapToContinue", nil));
     hint.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
     hint.textColor = [UIColor colorWithWhite:1 alpha:.6];
     hint.textAlignment = NSTextAlignmentCenter;
@@ -1706,7 +1706,7 @@ static NSArray<UIColor *> *GMLineColors(void) {
     [self exitBonusMode];
     _busy = NO;
     [self updateControls];
-    [self setMessage:GMLoc(@"BRSlot.GM.Idle", @"Match 3 or more symbols from the left on a payline.") highlight:NO];
+    [self setMessage:GMLoc(@"BRSlot.GM.Idle", NSLocalizedString(@"BRGoldenMandarinSlot.Match3OrMoreSymbolsFrom", nil)) highlight:NO];
     [self refreshState];
     if (_autoSpin) [self after:0.45 do:^{ [self autoSpinNext]; }];
 }

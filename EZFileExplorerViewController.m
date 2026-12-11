@@ -293,11 +293,11 @@ static NSString * const kEZAppGroupIdentifier = @"group.com.i0stweak3r.ezcomplet
                    target:self
                    action:@selector(ez_sortTapped)];
         sortItem.accessibilityLabel = NSLocalizedString(@"EZFileExplorer.Sort",
-                                                        @"Sort button");
+                                                        NSLocalizedString(@"EZFileExplorer.SortButton", nil));
         if (!self.readOnly) {
             self.selectButtonItem = [[UIBarButtonItem alloc]
                 initWithTitle:NSLocalizedString(@"EZFileExplorer.Select",
-                                                @"Select button")
+                                                NSLocalizedString(@"EZFileExplorer.SelectButton", nil))
                         style:UIBarButtonItemStylePlain
                        target:self
                        action:@selector(ez_selectTapped)];
@@ -492,7 +492,7 @@ static NSString * const kEZAppGroupIdentifier = @"group.com.i0stweak3r.ezcomplet
                   style:UIAlertActionStyleDefault
                 handler:^(__unused UIAlertAction *a) { [self ez_setSortMode:EZFileExplorerSortBySize]; }]];
     [sheet addAction:[UIAlertAction
-        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", @"Cancel button")
+        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", NSLocalizedString(@"EZFileExplorer.CancelButton", nil))
                   style:UIAlertActionStyleCancel handler:nil]];
     sheet.popoverPresentationController.barButtonItem = self.navigationItem.rightBarButtonItem;
     [self presentViewController:sheet animated:YES completion:nil];
@@ -1129,7 +1129,7 @@ handler:^(__kindof UIAction *a) {
         [self ez_reload];
     }]];
     [alert addAction:[UIAlertAction
-        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", @"Cancel button")
+        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", NSLocalizedString(@"EZFileExplorer.CancelButton", nil))
                   style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
@@ -1193,7 +1193,7 @@ handler:^(__kindof UIAction *a) {
         if (!self.readOnly) {
             UIBarButtonItem *empty = [[UIBarButtonItem alloc]
                 initWithTitle:NSLocalizedString(@"EZFileExplorer.EmptyTrash",
-                                                @"Empty Trash button")
+                                                NSLocalizedString(@"EZFileExplorer.EmptyTrashButton", nil))
                         style:UIBarButtonItemStylePlain
                        target:self
                        action:@selector(ez_emptyTrashTapped)];
@@ -1233,7 +1233,7 @@ handler:^(__kindof UIAction *a) {
                   style:UIAlertActionStyleDefault
                 handler:^(__unused UIAlertAction *a) { [self ez_importFiles]; }]];
     [sheet addAction:[UIAlertAction
-        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", @"Cancel button")
+        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", NSLocalizedString(@"EZFileExplorer.CancelButton", nil))
                   style:UIAlertActionStyleCancel handler:nil]];
     sheet.popoverPresentationController.barButtonItem = self.addButtonItem;
     [self presentViewController:sheet animated:YES completion:nil];
@@ -1272,7 +1272,7 @@ handler:^(__kindof UIAction *a) {
         handler(name);
     }]];
     [alert addAction:[UIAlertAction
-        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", @"Cancel button")
+        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", NSLocalizedString(@"EZFileExplorer.CancelButton", nil))
                   style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
@@ -1397,7 +1397,7 @@ handler:^(__kindof UIAction *a) {
                               @"Delete forever body"), item.displayName]
                   preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction
-        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", @"Cancel button")
+        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", NSLocalizedString(@"EZFileExplorer.CancelButton", nil))
                   style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction
         actionWithTitle:NSLocalizedString(@"EZFileExplorer.Delete", @"Delete button")
@@ -1416,16 +1416,16 @@ handler:^(__kindof UIAction *a) {
 - (void)ez_emptyTrashTapped {
     UIAlertController *alert = [UIAlertController
         alertControllerWithTitle:NSLocalizedString(@"EZFileExplorer.EmptyTrash",
-                                                   @"Empty Trash title")
+                                                   NSLocalizedString(@"EZFileExplorer.EmptyTrashTitle", nil))
                          message:NSLocalizedString(@"EZFileExplorer.EmptyTrashMessage",
-                                                   @"Empty Trash body")
+                                                   NSLocalizedString(@"EZFileExplorer.EmptyTrashBody", nil))
                   preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction
-        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", @"Cancel button")
+        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", NSLocalizedString(@"EZFileExplorer.CancelButton", nil))
                   style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction
         actionWithTitle:NSLocalizedString(@"EZFileExplorer.EmptyTrash",
-                                          @"Empty Trash button")
+                                          NSLocalizedString(@"EZFileExplorer.EmptyTrashButton", nil))
                   style:UIAlertActionStyleDestructive
                 handler:^(__unused UIAlertAction *a) {
         NSFileManager *fm = [NSFileManager defaultManager];
@@ -1456,7 +1456,7 @@ handler:^(__kindof UIAction *a) {
     [self.tableView setEditing:editing animated:animated];
     self.selectButtonItem.title = editing
         ? NSLocalizedString(@"EZFileExplorer.Done", @"Done button")
-        : NSLocalizedString(@"EZFileExplorer.Select", @"Select button");
+        : NSLocalizedString(@"EZFileExplorer.Select", NSLocalizedString(@"EZFileExplorer.SelectButton", nil));
     if (editing) {
         [self ez_setupSelectionToolbar];
     } else {
@@ -1685,7 +1685,7 @@ handler:^(__kindof UIAction *a) {
             if (![EZArchiveService isPasswordValid:password forArchiveAtURL:item.url]) {
                 [self ez_presentErrorWithMessage:
                     NSLocalizedString(@"EZFileExplorer.WrongPassword",
-                                      @"Wrong password message")];
+                                      NSLocalizedString(@"EZFileExplorer.WrongPasswordMessage", nil))];
                 if (done) done();
                 return;
             }
@@ -1737,7 +1737,7 @@ handler:^(__kindof UIAction *a) {
             } else {
                 [self ez_presentErrorWithMessage:[NSString stringWithFormat:
                     NSLocalizedString(@"EZFileExplorer.ExtractFailed",
-                                      @"Extract failed message"),
+                                      NSLocalizedString(@"EZFileExplorer.ExtractFailedMessage", nil)),
                     item.displayName]];
             }
             if (done) done();
@@ -1770,18 +1770,18 @@ handler:^(__kindof UIAction *a) {
                                then:(void (^)(NSString *_Nullable password))next {
     UIAlertController *alert = [UIAlertController
         alertControllerWithTitle:NSLocalizedString(@"EZFileExplorer.PasswordTitle",
-                                                   @"Password prompt title")
+                                                   NSLocalizedString(@"EZFileExplorer.PasswordPromptTitle", nil))
                          message:[NSString stringWithFormat:
             NSLocalizedString(@"EZFileExplorer.PasswordMessage",
-                              @"Password prompt body"), item.displayName]
+                              NSLocalizedString(@"EZFileExplorer.PasswordPromptBody", nil)), item.displayName]
                   preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
         textField.secureTextEntry = YES;
         textField.placeholder = NSLocalizedString(@"EZFileExplorer.PasswordPlaceholder",
-                                                  @"Password field placeholder");
+                                                  NSLocalizedString(@"EZFileExplorer.PasswordFieldPlaceholder", nil));
     }];
     [alert addAction:[UIAlertAction
-        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", @"Cancel button")
+        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", NSLocalizedString(@"EZFileExplorer.CancelButton", nil))
                   style:UIAlertActionStyleCancel
                 handler:^(__unused UIAlertAction *a) { next(nil); }]];
     [alert addAction:[UIAlertAction
@@ -1856,7 +1856,7 @@ handler:^(__kindof UIAction *a) {
                               @"Delete multiple body"), (long)selected.count]
                   preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction
-        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", @"Cancel button")
+        actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", NSLocalizedString(@"EZFileExplorer.CancelButton", nil))
                   style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction
         actionWithTitle:NSLocalizedString(@"EZFileExplorer.Delete", @"Delete button")
@@ -1926,7 +1926,7 @@ handler:^(__kindof UIAction *a) {
     self.progressCancelButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.progressCancelButton.translatesAutoresizingMaskIntoConstraints = NO;
     [self.progressCancelButton setTitle:NSLocalizedString(@"EZFileExplorer.Cancel",
-                                                          @"Cancel button")
+                                                          NSLocalizedString(@"EZFileExplorer.CancelButton", nil))
                                forState:UIControlStateNormal];
     [self.progressCancelButton addTarget:self
                                   action:@selector(ez_cancelOperationTapped)
@@ -1993,7 +1993,7 @@ handler:^(__kindof UIAction *a) {
         alertControllerWithTitle:NSLocalizedString(@"EZFileExplorer.Error", @"Error title")
                          message:message.length ? message
                              : NSLocalizedString(@"EZFileExplorer.ActionFailed",
-                                                 @"Generic failure message")
+                                                 NSLocalizedString(@"EZFileExplorer.GenericFailureMessage", nil))
                   preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction
         actionWithTitle:NSLocalizedString(@"EZFileExplorer.OK", @"OK button")

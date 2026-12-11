@@ -130,7 +130,7 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = self.policyID ? @"Manage Policy" : @"New Policy";
+    self.title = self.policyID ? NSLocalizedString(@"EZInsurancePolicyDetail.ManagePolicy", nil) : NSLocalizedString(@"EZInsurancePolicyDetail.NewPolicy", nil);
     self.view.backgroundColor = [UIColor systemBackgroundColor];
 
     [self ez_buildUI];
@@ -249,30 +249,30 @@
 // ── Create section ───────────────────────────────────────────────────────
 
 - (UIView *)ez_buildCreateSection {
-    self.passwordField = [self ez_textFieldWithPlaceholder:@"Password (min. 8 characters)" secure:YES];
-    self.confirmPasswordField = [self ez_textFieldWithPlaceholder:@"Confirm password" secure:YES];
+    self.passwordField = [self ez_textFieldWithPlaceholder:NSLocalizedString(@"EZInsurancePolicyDetail.PasswordMin8Characters", nil) secure:YES];
+    self.confirmPasswordField = [self ez_textFieldWithPlaceholder:NSLocalizedString(@"EZInsurancePolicyDetail.ConfirmPassword", nil) secure:YES];
 
     UILabel *passwordNote = [[UILabel alloc] init];
     passwordNote.adjustsFontSizeToFitWidth = YES;
     passwordNote.minimumScaleFactor = 0.5;
-    passwordNote.text = @"This password is separate from your account login. "
+    passwordNote.text = NSLocalizedString(@"EZInsurancePolicyDetail.ThisPasswordIsSeparateFromYour", nil)
         @"You'll need it to check in, send now, or cancel this policy — write it down somewhere safe. "
         @"It cannot be recovered if lost.";
     passwordNote.font = [UIFont systemFontOfSize:13];
     passwordNote.textColor = [UIColor secondaryLabelColor];
     passwordNote.numberOfLines = 0;
 
-    self.frequencySegmentedControl = [[UISegmentedControl alloc] initWithItems:@[@"24h", @"3d", @"7d", @"Custom"]];
+    self.frequencySegmentedControl = [[UISegmentedControl alloc] initWithItems:@[@"24h", @"3d", @"7d", NSLocalizedString(@"EZInsurancePolicyDetail.Custom", nil)]];
     self.frequencySegmentedControl.selectedSegmentIndex = 1; // default: 3 days
     [self.frequencySegmentedControl addTarget:self action:@selector(ez_frequencySegmentChanged)
                               forControlEvents:UIControlEventValueChanged];
 
-    self.customHoursField = [self ez_textFieldWithPlaceholder:@"Hours between check-ins" secure:NO];
+    self.customHoursField = [self ez_textFieldWithPlaceholder:NSLocalizedString(@"EZInsurancePolicyDetail.HoursBetweenCheckIns", nil) secure:NO];
     self.customHoursField.keyboardType = UIKeyboardTypeNumberPad;
     self.customHoursField.hidden = YES;
 
     self.createButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.createButton setTitle:@"Create Policy" forState:UIControlStateNormal];
+    [self.createButton setTitle:NSLocalizedString(@"EZInsurancePolicyDetail.CreatePolicy", nil) forState:UIControlStateNormal];
     self.createButton.titleLabel.font = [UIFont boldSystemFontOfSize:17];
     self.createButton.backgroundColor = [UIColor systemBlueColor];
     [self.createButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
@@ -343,7 +343,7 @@
         strongSelf.policyStatus   = @"active";
         strongSelf.lastCheckinAt  = [NSDate date];
         strongSelf.frequencyHours = frequencyHours;
-        strongSelf.title = @"Manage Policy";
+        strongSelf.title = NSLocalizedString(@"EZInsurancePolicyDetail.ManagePolicy", nil);
 
         [strongSelf ez_applyModeVisibility];
         [strongSelf ez_startCountdownTimerIfNeeded];
@@ -392,17 +392,17 @@
 
 - (void)ez_refreshCountdownDisplay {
     if ([self.policyStatus isEqualToString:@"releasing"]) {
-        self.countdownLabel.text = @"Sending…";
-        self.countdownSubtitleLabel.text = @"A release is currently in progress.";
+        self.countdownLabel.text = NSLocalizedString(@"EZInsurancePolicyDetail.Sending", nil);
+        self.countdownSubtitleLabel.text = NSLocalizedString(@"EZInsurancePolicyDetail.AReleaseIsCurrentlyInProgress", nil);
     } else if ([self.policyStatus isEqualToString:@"release_failed"]) {
-        self.countdownLabel.text = @"⚠️ Needs Attention";
-        self.countdownSubtitleLabel.text = @"Automatic sending failed repeatedly. Check in to reset, or use Send Now below to retry immediately.";
+        self.countdownLabel.text = NSLocalizedString(@"EZInsurancePolicyDetail.NeedsAttention", nil);
+        self.countdownSubtitleLabel.text = NSLocalizedString(@"EZInsurancePolicyDetail.AutomaticSendingFailedRepeatedlyCheckIn", nil);
     } else if ([self.policyStatus isEqualToString:@"released"]) {
-        self.countdownLabel.text = @"Released";
-        self.countdownSubtitleLabel.text = @"This policy's documents have already been sent.";
+        self.countdownLabel.text = NSLocalizedString(@"EZInsurancePolicyDetail.Released", nil);
+        self.countdownSubtitleLabel.text = NSLocalizedString(@"EZInsurancePolicyDetail.ThisPolicySDocumentsHaveAlready", nil);
     } else if ([self.policyStatus isEqualToString:@"cancelled"]) {
-        self.countdownLabel.text = @"Cancelled";
-        self.countdownSubtitleLabel.text = @"This policy was cancelled and will not send.";
+        self.countdownLabel.text = NSLocalizedString(@"EZInsurancePolicyDetail.Cancelled", nil);
+        self.countdownSubtitleLabel.text = NSLocalizedString(@"EZInsurancePolicyDetail.ThisPolicyWasCancelledAndWill", nil);
     } else if (self.lastCheckinAt) {
         NSDate *deadline = [EZInsuranceDateUtils deadlineFromLastCheckinAt:self.lastCheckinAt
                                                               frequencyHours:self.frequencyHours];
@@ -419,7 +419,7 @@
 
 - (UIView *)ez_buildFilesSection {
     UIButton *uploadButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [uploadButton setTitle:@"Add Files" forState:UIControlStateNormal];
+    [uploadButton setTitle:NSLocalizedString(@"EZInsurancePolicyDetail.AddFiles", nil) forState:UIControlStateNormal];
     [uploadButton setImage:[UIImage systemImageNamed:@"paperclip"] forState:UIControlStateNormal];
     [uploadButton addTarget:self action:@selector(ez_uploadFilesTapped)
             forControlEvents:UIControlEventTouchUpInside];
@@ -431,7 +431,7 @@
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[uploadButton, self.filesStackView]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.spacing = 12;
-    return [self ez_sectionWithTitle:@"Files" content:stack];
+    return [self ez_sectionWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.Files", nil) content:stack];
 }
 
 - (void)ez_uploadFilesTapped {
@@ -440,15 +440,15 @@
     UIAlertController *sheet = [UIAlertController alertControllerWithTitle:nil
                                                                      message:nil
                                                               preferredStyle:UIAlertControllerStyleActionSheet];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Photos or Videos" style:UIAlertActionStyleDefault
+    [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.PhotosOrVideos", nil) style:UIAlertActionStyleDefault
                                              handler:^(UIAlertAction *action) {
         [self ez_presentPhotoPicker];
     }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Files" style:UIAlertActionStyleDefault
+    [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.Files", nil) style:UIAlertActionStyleDefault
                                              handler:^(UIAlertAction *action) {
         [self ez_presentDocumentPicker];
     }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
 
     // Action sheets present as a popover on iPad — without a source, this
     // crashes there instead of just looking wrong, so anchor it to the
@@ -551,7 +551,7 @@
             typeof(self) strongSelf = weakSelf;
             if (!strongSelf) return;
             if (!copied) {
-                EZLogf(EZLogLevelError, @"INSURANCE", @"Photo picker copy failed: %@", copyError);
+                EZLogf(EZLogLevelError, NSLocalizedString(@"EZInsurancePolicyDetail.Insurance", nil), @"Photo picker copy failed: %@", copyError);
                 [strongSelf ez_presentError:@"Could not prepare that item for upload."];
                 return;
             }
@@ -731,7 +731,7 @@
         strongSelf.view.userInteractionEnabled = YES;
 
         if (errorMessage || !localFileURL) {
-            [strongSelf ez_presentError:errorMessage ?: @"Could not load that file."];
+            [strongSelf ez_presentError:errorMessage ?: NSLocalizedString(@"EZInsurancePolicyDetail.CouldNotLoadThatFile", nil)];
             return;
         }
 
@@ -813,7 +813,7 @@
             // reinstall on this one) would need one more tap to re-derive
             // it. Not worth an alert over.
             if (errorMessage) {
-                EZLogf(EZLogLevelError, @"INSURANCE", @"Thumbnail backfill failed for file %@: %@", fileID, errorMessage);
+                EZLogf(EZLogLevelError, NSLocalizedString(@"EZInsurancePolicyDetail.Insurance", nil), NSLocalizedString(@"EZInsurancePolicyDetail.ThumbnailBackfillFailedForFile", nil), fileID, errorMessage);
                 return;
             }
             typeof(self) strongSelf2 = weakSelf;
@@ -854,7 +854,7 @@
         UILabel *emptyLabel = [[UILabel alloc] init];
         emptyLabel.adjustsFontSizeToFitWidth = YES;
         emptyLabel.minimumScaleFactor = 0.5;
-        emptyLabel.text = @"No files uploaded yet.";
+        emptyLabel.text = NSLocalizedString(@"EZInsurancePolicyDetail.NoFilesUploadedYet", nil);
         emptyLabel.textColor = [UIColor secondaryLabelColor];
         emptyLabel.font = [UIFont systemFontOfSize:14];
         [self.filesStackView addArrangedSubview:emptyLabel];
@@ -876,7 +876,7 @@
         UILabel *label = [[UILabel alloc] init];
         label.adjustsFontSizeToFitWidth = YES;
         label.minimumScaleFactor = 0.5;
-        label.text = [NSString stringWithFormat:@"Uploading %@…", pending.filename];
+        label.text = [NSString stringWithFormat:NSLocalizedString(@"EZInsurancePolicyDetail.Uploading", nil), pending.filename];
         label.font = [UIFont systemFontOfSize:15];
         label.numberOfLines = 1;
         label.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -1022,7 +1022,7 @@
 - (UIMenu *)ez_fileOptionsMenuForRecord:(NSDictionary *)record {
     __weak typeof(self) weakSelf = self;
 
-    UIAction *renameAction = [UIAction actionWithTitle:@"Rename"
+    UIAction *renameAction = [UIAction actionWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.Rename", nil)
                                                     image:[UIImage systemImageNamed:@"pencil"]
                                                identifier:nil
                                                   handler:^(UIAction *action) {
@@ -1032,14 +1032,14 @@
         [strongSelf ez_rebuildFileRows];
     }];
 
-    UIAction *notesAction = [UIAction actionWithTitle:@"Edit Notes"
+    UIAction *notesAction = [UIAction actionWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.EditNotes", nil)
                                                    image:[UIImage systemImageNamed:@"note.text"]
                                               identifier:nil
                                                  handler:^(UIAction *action) {
         [weakSelf ez_editNotesForFileRecord:record];
     }];
 
-    UIAction *deleteAction = [UIAction actionWithTitle:@"Delete"
+    UIAction *deleteAction = [UIAction actionWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.Delete", nil)
                                                     image:[UIImage systemImageNamed:@"trash"]
                                                identifier:nil
                                                   handler:^(UIAction *action) {
@@ -1073,7 +1073,7 @@
         if (!success) {
             // A genuine failure — this is exactly the kind of thing an
             // alert IS the right tool for.
-            [strongSelf ez_presentError:errorMessage ?: @"Could not rename file."];
+            [strongSelf ez_presentError:errorMessage ?: NSLocalizedString(@"EZInsurancePolicyDetail.CouldNotRenameFile", nil)];
             [strongSelf ez_rebuildFileRows];
             return;
         }
@@ -1114,7 +1114,7 @@
             typeof(self) strongSelf2 = weakSelf;
             if (!strongSelf2) return;
             if (!success) {
-                [strongSelf2 ez_presentError:errorMessage ?: @"Could not save notes."];
+                [strongSelf2 ez_presentError:errorMessage ?: NSLocalizedString(@"EZInsurancePolicyDetail.CouldNotSaveNotes", nil)];
                 return;
             }
             NSUInteger index = [strongSelf2.files indexOfObjectPassingTest:
@@ -1138,12 +1138,12 @@
 
 - (void)ez_confirmDeleteFileRecord:(NSDictionary *)record {
     NSString *filename = record[@"original_filename"] ?: @"this file";
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Delete File?"
-        message:[NSString stringWithFormat:@"\u201c%@\u201d will be permanently removed. This can't be undone.", filename]
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.DeleteFile", nil)
+        message:[NSString stringWithFormat:NSLocalizedString(@"EZInsurancePolicyDetail.U201cU201dWillBePermanentlyRemoved", nil), filename]
         preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
     __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.Delete", nil) style:UIAlertActionStyleDestructive
                                              handler:^(UIAlertAction *action) {
         [weakSelf ez_deleteFileRecord:record];
     }]];
@@ -1162,7 +1162,7 @@
         typeof(self) strongSelf = weakSelf;
         if (!strongSelf) return;
         if (!success) {
-            [strongSelf ez_presentError:errorMessage ?: @"Could not delete that file."];
+            [strongSelf ez_presentError:errorMessage ?: NSLocalizedString(@"EZInsurancePolicyDetail.CouldNotDeleteThatFile", nil)];
             return;
         }
         [strongSelf.files removeObject:record];
@@ -1173,11 +1173,11 @@
 // ── Recipients section ───────────────────────────────────────────────────
 
 - (UIView *)ez_buildRecipientsSection {
-    self.recipientEmailField = [self ez_textFieldWithPlaceholder:@"Recipient email address" secure:NO];
+    self.recipientEmailField = [self ez_textFieldWithPlaceholder:NSLocalizedString(@"EZInsurancePolicyDetail.RecipientEmailAddress", nil) secure:NO];
     self.recipientEmailField.keyboardType = UIKeyboardTypeEmailAddress;
 
     UIButton *addButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [addButton setTitle:@"Add Extra Recipient" forState:UIControlStateNormal];
+    [addButton setTitle:NSLocalizedString(@"EZInsurancePolicyDetail.AddExtraRecipient", nil) forState:UIControlStateNormal];
     [addButton addTarget:self action:@selector(ez_addRecipientTapped)
         forControlEvents:UIControlEventTouchUpInside];
 
@@ -1232,7 +1232,7 @@
         UILabel *emptyLabel = [[UILabel alloc] init];
         emptyLabel.adjustsFontSizeToFitWidth = YES;
         emptyLabel.minimumScaleFactor = 0.5;
-        emptyLabel.text = @"No recipients yet. Add at least one before sending.";
+        emptyLabel.text = NSLocalizedString(@"EZInsurancePolicyDetail.NoRecipientsYetAddAtLeast", nil);
         emptyLabel.textColor = [UIColor secondaryLabelColor];
         emptyLabel.font = [UIFont systemFontOfSize:14];
         [self.recipientsStackView addArrangedSubview:emptyLabel];
@@ -1247,7 +1247,7 @@
         UILabel *emailLabel = [[UILabel alloc] init];
         emailLabel.adjustsFontSizeToFitWidth = YES;
         emailLabel.minimumScaleFactor = 0.5;
-        emailLabel.text = alreadySent ? [NSString stringWithFormat:@"%@ ✓ sent", email] : email;
+        emailLabel.text = alreadySent ? [NSString stringWithFormat:NSLocalizedString(@"EZInsurancePolicyDetail.Sent", nil), email] : email;
         emailLabel.font = [UIFont systemFontOfSize:15];
         emailLabel.numberOfLines = 1;
         emailLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -1279,7 +1279,7 @@
         typeof(self) strongSelf = weakSelf;
         if (!strongSelf) return;
         if (!success) {
-            [strongSelf ez_presentError:errorMessage ?: @"Could not remove that recipient."];
+            [strongSelf ez_presentError:errorMessage ?: NSLocalizedString(@"EZInsurancePolicyDetail.CouldNotRemoveThatRecipient", nil)];
             return;
         }
         [strongSelf.recipients removeObject:record];
@@ -1290,13 +1290,13 @@
 // ── Actions section ─────────────────────────────────────────────────────────
 
 - (UIView *)ez_buildActionsSection {
-    UIButton *checkInButton = [self ez_actionButtonWithTitle:@"Check In (Reset Timer)" color:[UIColor systemGreenColor]];
+    UIButton *checkInButton = [self ez_actionButtonWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.CheckInResetTimer", nil) color:[UIColor systemGreenColor]];
     [checkInButton addTarget:self action:@selector(ez_checkInTapped) forControlEvents:UIControlEventTouchUpInside];
 
-    UIButton *sendNowButton = [self ez_actionButtonWithTitle:@"Send Now" color:[UIColor systemOrangeColor]];
+    UIButton *sendNowButton = [self ez_actionButtonWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.SendNow", nil) color:[UIColor systemOrangeColor]];
     [sendNowButton addTarget:self action:@selector(ez_sendNowTapped) forControlEvents:UIControlEventTouchUpInside];
 
-    UIButton *cancelButton = [self ez_actionButtonWithTitle:@"Cancel Policy" color:[UIColor systemRedColor]];
+    UIButton *cancelButton = [self ez_actionButtonWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.CancelPolicy", nil) color:[UIColor systemRedColor]];
     [cancelButton addTarget:self action:@selector(ez_cancelPolicyTapped) forControlEvents:UIControlEventTouchUpInside];
 
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[checkInButton, sendNowButton, cancelButton]];
@@ -1329,10 +1329,10 @@
                                                                      message:message
                                                               preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-        textField.placeholder = @"Policy password";
+        textField.placeholder = NSLocalizedString(@"EZInsurancePolicyDetail.PolicyPassword", nil);
         textField.secureTextEntry = YES;
     }];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:confirmTitle
                                                 style:destructive ? UIAlertActionStyleDestructive : UIAlertActionStyleDefault
                                               handler:^(UIAlertAction *action) {
@@ -1344,9 +1344,9 @@
 
 - (void)ez_checkInTapped {
     __weak typeof(self) weakSelf = self;
-    [self ez_promptForPasswordWithTitle:@"Check In"
-                                  message:@"Resets the countdown. Enter your policy password."
-                       confirmButtonTitle:@"Check In"
+    [self ez_promptForPasswordWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.CheckIn", nil)
+                                  message:NSLocalizedString(@"EZInsurancePolicyDetail.ResetsTheCountdownEnterYourPolicy", nil)
+                       confirmButtonTitle:NSLocalizedString(@"EZInsurancePolicyDetail.CheckIn", nil)
                               destructive:NO
                                   handler:^(NSString *password) {
         [[EZInsurancePolicyManager shared] checkInPolicyID:weakSelf.policyID
@@ -1355,7 +1355,7 @@
             typeof(self) strongSelf = weakSelf;
             if (!strongSelf) return;
             if (!success) {
-                [strongSelf ez_presentError:errorMessage ?: @"Check-in failed."];
+                [strongSelf ez_presentError:errorMessage ?: NSLocalizedString(@"EZInsurancePolicyDetail.CheckInFailed", nil)];
                 return;
             }
             strongSelf.lastCheckinAt = [NSDate date];
@@ -1366,9 +1366,9 @@
 
 - (void)ez_sendNowTapped {
     __weak typeof(self) weakSelf = self;
-    [self ez_promptForPasswordWithTitle:@"Send Now"
-                                  message:@"This immediately emails every uploaded file to every recipient and cannot be undone. Enter your policy password to confirm."
-                       confirmButtonTitle:@"Send Now"
+    [self ez_promptForPasswordWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.SendNow", nil)
+                                  message:NSLocalizedString(@"EZInsurancePolicyDetail.ThisImmediatelyEmailsEveryUploadedFile", nil)
+                       confirmButtonTitle:NSLocalizedString(@"EZInsurancePolicyDetail.SendNow", nil)
                               destructive:YES
                                   handler:^(NSString *password) {
         [[EZInsurancePolicyManager shared] sendNowPolicyID:weakSelf.policyID
@@ -1378,7 +1378,7 @@
             if (!strongSelf) return;
 
             if (!success) {
-                [strongSelf ez_presentError:errorMessage ?: @"Send failed."];
+                [strongSelf ez_presentError:errorMessage ?: NSLocalizedString(@"EZInsurancePolicyDetail.SendFailed", nil)];
                 // Even on failure, some recipients may have gone through —
                 // refresh so the ✓ marks on the recipient list are accurate.
                 [strongSelf ez_loadFilesAndRecipients];
@@ -1389,8 +1389,8 @@
             [strongSelf ez_refreshCountdownDisplay];
             [strongSelf ez_loadFilesAndRecipients];
 
-            UIAlertController *confirmAlert = [UIAlertController alertControllerWithTitle:@"Sent"
-                message:[NSString stringWithFormat:@"%ld file(s) sent to %ld recipient(s).", (long)filesSent, (long)recipientsSent]
+            UIAlertController *confirmAlert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.Sent7F8C", nil)
+                message:[NSString stringWithFormat:NSLocalizedString(@"EZInsurancePolicyDetail.LdFileSSentToLd", nil), (long)filesSent, (long)recipientsSent]
                 preferredStyle:UIAlertControllerStyleAlert];
             [confirmAlert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
             [strongSelf presentViewController:confirmAlert animated:YES completion:nil];
@@ -1400,9 +1400,9 @@
 
 - (void)ez_cancelPolicyTapped {
     __weak typeof(self) weakSelf = self;
-    [self ez_promptForPasswordWithTitle:@"Cancel Policy"
-                                  message:@"This stops the countdown permanently — nothing will ever be sent. Enter your policy password to confirm."
-                       confirmButtonTitle:@"Cancel Policy"
+    [self ez_promptForPasswordWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.CancelPolicy", nil)
+                                  message:NSLocalizedString(@"EZInsurancePolicyDetail.ThisStopsTheCountdownPermanentlyNothing", nil)
+                       confirmButtonTitle:NSLocalizedString(@"EZInsurancePolicyDetail.CancelPolicy", nil)
                               destructive:YES
                                   handler:^(NSString *password) {
         [[EZInsurancePolicyManager shared] cancelPolicyID:weakSelf.policyID
@@ -1411,7 +1411,7 @@
             typeof(self) strongSelf = weakSelf;
             if (!strongSelf) return;
             if (!success) {
-                [strongSelf ez_presentError:errorMessage ?: @"Cancel failed."];
+                [strongSelf ez_presentError:errorMessage ?: NSLocalizedString(@"EZInsurancePolicyDetail.CancelFailed", nil)];
                 return;
             }
             strongSelf.policyStatus = @"cancelled";
@@ -1515,7 +1515,7 @@
 // ── Error presentation ───────────────────────────────────────────────────
 
 - (void)ez_presentError:(NSString *)message {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Error"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZInsurancePolicyDetail.Error", nil)
                                                                      message:message
                                                               preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];

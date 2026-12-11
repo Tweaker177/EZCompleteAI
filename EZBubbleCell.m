@@ -344,7 +344,7 @@ static CGFloat const kEZBubbleLongTextMaxHeight = 480;
             metadata = [[LPLinkMetadata alloc] init];
             metadata.originalURL = url;
             metadata.URL = url;
-            metadata.title = url.path.length > 1 ? url.path : @"GitHub";
+            metadata.title = url.path.length > 1 ? url.path : NSLocalizedString(@"EZBubbleCell.Github", nil);
         }
         UIView *container = [[UIView alloc] init];
         container.translatesAutoresizingMaskIntoConstraints = NO;
@@ -357,7 +357,7 @@ static CGFloat const kEZBubbleLongTextMaxHeight = 480;
         [container addSubview:preview];
         UIButton *openButton = [UIButton buttonWithType:UIButtonTypeCustom];
         openButton.translatesAutoresizingMaskIntoConstraints = NO;
-        openButton.accessibilityLabel = [NSString stringWithFormat:@"Open GitHub link: %@", url.absoluteString];
+        openButton.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"EZBubbleCell.OpenGithubLink", nil), url.absoluteString];
         [openButton addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
             [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
         }] forControlEvents:UIControlEventTouchUpInside];
@@ -517,7 +517,7 @@ static CGFloat const kEZBubbleLongTextMaxHeight = 480;
 - (void)_handleLongPress:(UILongPressGestureRecognizer *)gesture {
     if (gesture.state != UIGestureRecognizerStateBegan) return;
     [self becomeFirstResponder];
-    UIMenuItem *copyItem = [[UIMenuItem alloc] initWithTitle:@"Copy"
+    UIMenuItem *copyItem = [[UIMenuItem alloc] initWithTitle:NSLocalizedString(@"EZBubbleCell.Copy", nil)
                                                       action:@selector(copyBubbleText:)];
     UIMenuController *menu = [UIMenuController sharedMenuController];
     menu.menuItems = @[copyItem];

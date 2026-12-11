@@ -122,7 +122,7 @@ static UIImage *SOParticleImage(BOOL coin) {
     }
     UILabel *title = [UILabel new];
     title.translatesAutoresizingMaskIntoConstraints = NO;
-    title.text = SOLoc(@"BRSlot.SO.Pays.Title", @"Starlight Odyssey Pays");
+    title.text = SOLoc(@"BRSlot.SO.Pays.Title", NSLocalizedString(@"BRStarlightOdysseySlot.StarlightOdysseyPays", nil));
     title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightHeavy];
     title.textColor = SOGold();
     title.textAlignment = NSTextAlignmentCenter;
@@ -178,9 +178,9 @@ static UIImage *SOParticleImage(BOOL coin) {
     cell.detailTextLabel.numberOfLines = 2;
     cell.textLabel.text = [BRStarlightOdysseyArt nameForSymbol:symbol];
     if (symbol == SOSymbolHat) {
-        cell.detailTextLabel.text = SOLoc(@"BRSlot.SO.Pays.Hat", @"Scatter · 3 = 5–8 free spins · 4 = 14–16 · 5 = 25–30");
+        cell.detailTextLabel.text = SOLoc(@"BRSlot.SO.Pays.Hat", NSLocalizedString(@"BRStarlightOdysseySlot.Scatter358FreeSpins", nil));
     } else {
-        cell.detailTextLabel.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.Pays.Row", @"3×  %ld    4×  %ld    5×  %ld   (× bet per line)"),
+        cell.detailTextLabel.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.Pays.Row", NSLocalizedString(@"BRStarlightOdysseySlot.3Ld4Ld5Ld", nil)),
                                      (long)SOPayoutUnits(symbol, 3), (long)SOPayoutUnits(symbol, 4), (long)SOPayoutUnits(symbol, 5)];
     }
     return cell;
@@ -509,8 +509,8 @@ static UIImage *SOParticleImage(BOOL coin) {
     [self.view insertSubview:self.background atIndex:0];
 
     self.navigationItem.hidesBackButton = YES;
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:SOLoc(@"BRSlot.Picker.Back", @"‹  BRAINROT") action:@selector(backTapped)]];
-    UIButton *pays = [self navButton:SOLoc(@"BRSlot.SO.Pays", @"PAYS") action:@selector(showPays)];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:SOLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRStarlightOdysseySlot.Brainrot", nil)) action:@selector(backTapped)]];
+    UIButton *pays = [self navButton:SOLoc(@"BRSlot.SO.Pays", NSLocalizedString(@"BRStarlightOdysseySlot.Pays", nil)) action:@selector(showPays)];
     self.navigationItem.rightBarButtonItems = @[[[UIBarButtonItem alloc] initWithCustomView:pays]];
 
     self.scroll = [UIScrollView new];
@@ -647,7 +647,7 @@ static UIImage *SOParticleImage(BOOL coin) {
     controls.axis = UILayoutConstraintAxisHorizontal;
     controls.distribution = UIStackViewDistributionFillEqually;
     controls.spacing = 10;
-    self.spinButton = [self controlButton:SOLoc(@"BRSlot.SO.Spin", @"SPIN") color:SOC(0xC8141E) action:@selector(spinTapped)];
+    self.spinButton = [self controlButton:SOLoc(@"BRSlot.SO.Spin", NSLocalizedString(@"BRStarlightOdysseySlot.Spin", nil)) color:SOC(0xC8141E) action:@selector(spinTapped)];
     self.spinButton.titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
     self.spinButton.layer.borderWidth = 2.5;
     UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)];
@@ -888,23 +888,23 @@ static UIImage *SOParticleImage(BOOL coin) {
 - (NSString *)betDefaultsKey { return self.vipMode ? kSOVIPBetKey : kSOBetKey; }
 
 - (void)refreshLabels {
-    self.balanceLabel.text = [NSString stringWithFormat:SOLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)_balance];
+    self.balanceLabel.text = [NSString stringWithFormat:SOLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRStarlightOdysseySlot.LdEzCoins", nil)), (long)_balance];
     NSInteger lines = _bonusMode ? _bonusLines : _lines, bet = _bonusMode ? _bonusBet : [self betPerLine];
     self.linesButton.titleLabel.text = nil;
-    [self.linesButton setTitle:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.Lines", @"LINES\n%ld"), (long)lines] forState:UIControlStateNormal];
-    [self.betButton setTitle:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.Bet", @"BET / LINE\n%ld"), (long)bet] forState:UIControlStateNormal];
-    [self.maxButton setTitle:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.MaxBet", @"MAX BET\n%ld + SPIN"), (long)(SO_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
-    self.totalBetLabel.text = _bonusMode ? SOLoc(@"BRSlot.SO.FreeNoWager", @"FREE SPINS — NO WAGER TAKEN")
+    [self.linesButton setTitle:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.Lines", NSLocalizedString(@"BRStarlightOdysseySlot.LinesNLd", nil)), (long)lines] forState:UIControlStateNormal];
+    [self.betButton setTitle:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.Bet", NSLocalizedString(@"BRStarlightOdysseySlot.BetLineNLd", nil)), (long)bet] forState:UIControlStateNormal];
+    [self.maxButton setTitle:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.MaxBet", NSLocalizedString(@"BRStarlightOdysseySlot.MaxBetNLdSpin", nil)), (long)(SO_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
+    self.totalBetLabel.text = _bonusMode ? SOLoc(@"BRSlot.SO.FreeNoWager", NSLocalizedString(@"BRStarlightOdysseySlot.FreeSpinsNoWagerTaken", nil))
         : [NSString stringWithFormat:SOLoc(@"BRSlot.SO.TotalBet", @"TOTAL BET  %ld COINS"), (long)(lines * bet)];
 }
 
 - (void)refreshBanner {
     if (_bonusMode) {
         NSString *mult = _bonusMult > 0 ? [NSString stringWithFormat:@"%ld", (long)_bonusMult] : @"?";
-        self.bannerLabel.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.FreeSpinsLeft", @"FREE SPINS  %ld LEFT  ·  ×%@  ·  WON %@"), (long)_freeRemaining, mult, SONum(_bonusTotal)];
+        self.bannerLabel.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.FreeSpinsLeft", NSLocalizedString(@"BRStarlightOdysseySlot.FreeSpinsLdLeftWon", nil)), (long)_freeRemaining, mult, SONum(_bonusTotal)];
         self.bannerLabel.textColor = SOC(0xFFE48F);
     } else {
-        self.bannerLabel.text = SOLoc(@"BRSlot.SO.Hint", @"3+ WARP STARS = FREE SPINS\nPICK A CARD FOR ×2 / ×3 / ×5");
+        self.bannerLabel.text = SOLoc(@"BRSlot.SO.Hint", NSLocalizedString(@"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick", nil));
         self.bannerLabel.textColor = SOGold();
     }
 }
@@ -923,7 +923,7 @@ static UIImage *SOParticleImage(BOOL coin) {
     // While auto-spin runs, the spin button stays live so a tap can stop
     // it, and its title reads STOP.
     if (_autoSpin) { self.spinButton.enabled = YES; self.spinButton.alpha = 1; }
-    [self.spinButton setTitle:_autoSpin ? SOLoc(@"BRSlot.SO.AutoSpin.Stop", @"STOP") : (_bonusMode ? SOLoc(@"BRSlot.SO.FreeSpinsButton", @"FREE SPINS") : SOLoc(@"BRSlot.SO.Spin", @"SPIN")) forState:UIControlStateNormal];
+    [self.spinButton setTitle:_autoSpin ? SOLoc(@"BRSlot.SO.AutoSpin.Stop", NSLocalizedString(@"BRStarlightOdysseySlot.Stop", nil)) : (_bonusMode ? SOLoc(@"BRSlot.SO.FreeSpinsButton", NSLocalizedString(@"BRStarlightOdysseySlot.FreeSpins", nil)) : SOLoc(@"BRSlot.SO.Spin", NSLocalizedString(@"BRStarlightOdysseySlot.Spin", nil))) forState:UIControlStateNormal];
 }
 
 - (void)cycleLines {
@@ -1069,7 +1069,7 @@ static UIImage *SOParticleImage(BOOL coin) {
     if (_busy || _freeRemaining <= 0) return;
     _busy = YES;
     [self enterBonusMode];
-    [self setMessage:SOLoc(@"BRSlot.SO.Resuming", @"Resuming your free spins…") highlight:YES];
+    [self setMessage:SOLoc(@"BRSlot.SO.Resuming", NSLocalizedString(@"BRStarlightOdysseySlot.ResumingYourFreeSpins", nil)) highlight:YES];
     if (_pickPending) [self after:0.8 do:^{ [self presentCardPick]; }];
     else [self after:1.0 do:^{ [self beginSpinFree:YES]; }];
 }
@@ -1107,7 +1107,7 @@ static UIImage *SOParticleImage(BOOL coin) {
     _autoSpin = YES;
     [self updateControls];
     [self haptic:UIImpactFeedbackStyleMedium];
-    [self setMessage:SOLoc(@"BRSlot.SO.AutoSpin.On", @"Auto-spin on — tap SPIN to stop") highlight:YES];
+    [self setMessage:SOLoc(@"BRSlot.SO.AutoSpin.On", NSLocalizedString(@"BRStarlightOdysseySlot.AutoSpinOnTapSpinTo", nil)) highlight:YES];
     [self autoSpinNext];
 }
 
@@ -1119,7 +1119,7 @@ static UIImage *SOParticleImage(BOOL coin) {
     if (!_autoSpin) return;
     _autoSpin = NO;
     [self updateControls];
-    [self setMessage:SOLoc(@"BRSlot.SO.AutoSpin.Off", @"Auto-spin off") highlight:NO];
+    [self setMessage:SOLoc(@"BRSlot.SO.AutoSpin.Off", NSLocalizedString(@"BRStarlightOdysseySlot.AutoSpinOff", nil)) highlight:NO];
 }
 
 - (void)autoSpinNext {
@@ -1155,7 +1155,7 @@ static UIImage *SOParticleImage(BOOL coin) {
     self.winLabel.text = @"0";
     [self refreshLabels];
     [self refreshBanner];
-    [self setMessage:SOLoc(@"BRSlot.Spinning", @"Spinning…") highlight:NO];
+    [self setMessage:SOLoc(@"BRSlot.Spinning", NSLocalizedString(@"BRStarlightOdysseySlot.Spinning", nil)) highlight:NO];
     [self startReelLoops];
     [self.audio playSpinStart];
     [self haptic:UIImpactFeedbackStyleMedium];
@@ -1326,7 +1326,7 @@ static UIImage *SOParticleImage(BOOL coin) {
     if (_spinFree) {
         if (_freeRemaining > 0) {
             if (triggered) {
-                [self setMessage:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.MoreSpins", @"+%ld MORE FREE SPINS!"), (long)_lastAwarded] highlight:YES];
+                [self setMessage:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.MoreSpins", NSLocalizedString(@"BRStarlightOdysseySlot.LdMoreFreeSpins", nil)), (long)_lastAwarded] highlight:YES];
             }
             [self refreshBanner];
             [self after:triggered ? 1.7 : 0.9 do:^{ [self beginSpinFree:YES]; }];
@@ -1421,7 +1421,7 @@ static NSArray<UIColor *> *SOLineColors(void) {
     NSArray *winners = [res[@"winning_lines"] isKindOfClass:NSArray.class] ? res[@"winning_lines"] : @[];
     if (payout <= 0) {
         [self refreshLabels];
-        [self setMessage:_spinFree ? SOLoc(@"BRSlot.SO.FreeNoWin", @"Free spin · no win")
+        [self setMessage:_spinFree ? SOLoc(@"BRSlot.SO.FreeNoWin", NSLocalizedString(@"BRStarlightOdysseySlot.FreeSpinNoWin", nil))
                                    : [NSString stringWithFormat:SOLoc(@"BRSlot.SO.NoWin", @"No win · −%ld coins"), (long)_spinWager] highlight:NO];
         [self after:_spinFree ? 0.5 : 0.2 do:completion];
         return;
@@ -1437,9 +1437,9 @@ static NSArray<UIColor *> *SOLineColors(void) {
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return SONum(v); }];
     [self countLabel:self.balanceLabel from:fromBalance to:shownBalance duration:0.9 formatter:^NSString *(NSInteger v) {
-        return [NSString stringWithFormat:SOLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+        return [NSString stringWithFormat:SOLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRStarlightOdysseySlot.LdEzCoins", nil)), (long)v];
     }];
-    [self setMessage:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.WonCoins", @"Won %ld coins!"), (long)payout] highlight:YES];
+    [self setMessage:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.WonCoins", NSLocalizedString(@"BRStarlightOdysseySlot.WonLdCoins", nil)), (long)payout] highlight:YES];
 
     NSArray<UIColor *> *palette = SOLineColors();
     NSTimeInterval per = _spinFree ? 1.15 : 1.5;
@@ -1535,7 +1535,7 @@ static NSArray<UIColor *> *SOLineColors(void) {
     CGFloat width = overlay.bounds.size.width;
 
     UILabel *main = [UILabel new];
-    main.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.Hats", @"%ld WARP STARS!"), (long)hats];
+    main.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.Hats", NSLocalizedString(@"BRStarlightOdysseySlot.LdWarpStars", nil)), (long)hats];
     main.font = [UIFont systemFontOfSize:hats >= 5 ? 40 : 34 weight:UIFontWeightBlack];
     main.textColor = SOC(0xFFE48F);
     main.textAlignment = NSTextAlignmentCenter;
@@ -1543,7 +1543,7 @@ static NSArray<UIColor *> *SOLineColors(void) {
     main.layer.shadowOpacity = 1; main.layer.shadowRadius = 8; main.layer.shadowOffset = CGSizeZero;
     main.frame = CGRectMake(0, 0, width, 50);
     UILabel *sub = [UILabel new];
-    sub.text = SOLoc(@"BRSlot.SO.HatsSub", @"WARP DRIVE · FREE SPINS UNLOCKED");
+    sub.text = SOLoc(@"BRSlot.SO.HatsSub", NSLocalizedString(@"BRStarlightOdysseySlot.WarpDriveFreeSpinsUnlocked", nil));
     sub.font = [UIFont systemFontOfSize:15 weight:UIFontWeightHeavy];
     sub.textColor = UIColor.whiteColor;
     sub.textAlignment = NSTextAlignmentCenter;
@@ -1707,12 +1707,12 @@ static NSArray<UIColor *> *SOLineColors(void) {
 
     NSInteger spins = MAX(1, _freeRemaining);
     self.pickTitle = [[UILabel alloc] initWithFrame:CGRectMake(16, height * 0.16, width - 32, 44)];
-    self.pickTitle.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.Pick.Title", @"%ld FREE SPINS"), (long)spins];
+    self.pickTitle.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.Pick.Title", NSLocalizedString(@"BRStarlightOdysseySlot.LdFreeSpins", nil)), (long)spins];
     self.pickTitle.font = [UIFont systemFontOfSize:34 weight:UIFontWeightBlack];
     self.pickTitle.textColor = SOC(0xFFE48F);
     self.pickTitle.textAlignment = NSTextAlignmentCenter;
     self.pickSubtitle = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(self.pickTitle.frame), width - 32, 30)];
-    self.pickSubtitle.text = @"CHOOSE YOUR WARP CARD";
+    self.pickSubtitle.text = NSLocalizedString(@"BRStarlightOdysseySlot.ChooseYourWarpCard", nil);
     self.pickSubtitle.font = [UIFont systemFontOfSize:22 weight:UIFontWeightHeavy];
     self.pickSubtitle.textColor = SOGold();
     self.pickSubtitle.textAlignment = NSTextAlignmentCenter;
@@ -1721,7 +1721,7 @@ static NSArray<UIColor *> *SOLineColors(void) {
     self.pickPrompt.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     self.pickPrompt.textColor = [UIColor colorWithWhite:1 alpha:.88];
     self.pickPrompt.textAlignment = NSTextAlignmentCenter;
-    self.pickPrompt.text = SOLoc(@"BRSlot.SO.Pick.Shuffling", @"Shuffling…");
+    self.pickPrompt.text = SOLoc(@"BRSlot.SO.Pick.Shuffling", NSLocalizedString(@"BRStarlightOdysseySlot.Shuffling", nil));
     [overlay addSubview:self.pickTitle]; [overlay addSubview:self.pickSubtitle]; [overlay addSubview:self.pickPrompt];
 
     CGFloat cardWidth = MIN(104, (width - 72) / 3), cardHeight = cardWidth * 1.4;
@@ -1752,7 +1752,7 @@ static NSArray<UIColor *> *SOLineColors(void) {
     if (!self.pickOverlay) return;
     if (step >= total) {
         _pickEnabled = YES;
-        self.pickPrompt.text = SOLoc(@"BRSlot.SO.Pick.Prompt", @"Pick a card. One hides your multiplier for every free spin.");
+        self.pickPrompt.text = SOLoc(@"BRSlot.SO.Pick.Prompt", NSLocalizedString(@"BRStarlightOdysseySlot.PickACardOneHidesYour", nil));
         return;
     }
     NSInteger a = arc4random_uniform(3);
@@ -1786,7 +1786,7 @@ static NSArray<UIColor *> *SOLineColors(void) {
     NSInteger identity = tap.view.tag;
     [self.audio playCardPick];
     [self haptic:UIImpactFeedbackStyleMedium];
-    self.pickPrompt.text = SOLoc(@"BRSlot.SO.Pick.Wait", @"Opening…");
+    self.pickPrompt.text = SOLoc(@"BRSlot.SO.Pick.Wait", NSLocalizedString(@"BRStarlightOdysseySlot.Opening", nil));
     [self request:@{@"action": @"pick", @"card": @(identity)} completion:^(NSDictionary *result, NSString *error, NSInteger status) {
         if (self->_leaving) return;
         NSArray *cards = result[@"cards"];
@@ -1796,7 +1796,7 @@ static NSArray<UIColor *> *SOLineColors(void) {
                 [self closePickOverlayThen:^{ self->_busy = NO; [self refreshState]; }];
                 return;
             }
-            self.pickPrompt.text = SOLoc(@"BRSlot.SO.Pick.Retry", @"Couldn't reach the server. Tap a card to try again.");
+            self.pickPrompt.text = SOLoc(@"BRSlot.SO.Pick.Retry", NSLocalizedString(@"BRStarlightOdysseySlot.CouldnTReachTheServerTap", nil));
             return;
         }
         self->_pickEnabled = NO;
@@ -1827,7 +1827,7 @@ static NSArray<UIColor *> *SOLineColors(void) {
     flip(identity, NO);
     [UIView animateWithDuration:0.45 animations:^{ picked.transform = CGAffineTransformMakeScale(1.18, 1.18); }];
     [self.audio playMultiplierReveal:multiplier];
-    self.pickPrompt.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.Pick.Result", @"Your multiplier: ×%ld"), (long)multiplier];
+    self.pickPrompt.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.Pick.Result", NSLocalizedString(@"BRStarlightOdysseySlot.YourMultiplierLd", nil)), (long)multiplier];
     self.pickPrompt.textColor = SOC(0xFFE48F);
     self.pickPrompt.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
     NSTimeInterval delay = 0.8;
@@ -1841,7 +1841,7 @@ static NSArray<UIColor *> *SOLineColors(void) {
     [self after:delay + 1.1 do:^{
         [self closePickOverlayThen:^{
             [self refreshBanner];
-            [self setMessage:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.BonusStart", @"×%ld free spins begin!"), (long)multiplier] highlight:YES];
+            [self setMessage:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.BonusStart", NSLocalizedString(@"BRStarlightOdysseySlot.LdFreeSpinsBegin", nil)), (long)multiplier] highlight:YES];
             [self after:0.9 do:^{ [self beginSpinFree:YES]; }];
         }];
     }];
@@ -1870,12 +1870,12 @@ static NSArray<UIColor *> *SOLineColors(void) {
     CGFloat width = overlay.bounds.size.width, height = overlay.bounds.size.height;
 
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(16, height * 0.30, width - 32, 44)];
-    title.text = SOLoc(@"BRSlot.SO.Summary.Title", @"FREE SPINS COMPLETE");
+    title.text = SOLoc(@"BRSlot.SO.Summary.Title", NSLocalizedString(@"BRStarlightOdysseySlot.FreeSpinsComplete", nil));
     title.font = [UIFont systemFontOfSize:26 weight:UIFontWeightBlack];
     title.textColor = SOC(0xFFE48F);
     title.textAlignment = NSTextAlignmentCenter;
     UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(title.frame) + 4, width - 32, 24)];
-    sub.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.Summary.Sub", @"×%ld  ·  TOTAL WIN"), (long)MAX(1, mult)];
+    sub.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.Summary.Sub", NSLocalizedString(@"BRStarlightOdysseySlot.LdTotalWin", nil)), (long)MAX(1, mult)];
     sub.font = [UIFont systemFontOfSize:15 weight:UIFontWeightHeavy];
     sub.textColor = SOGold();
     sub.textAlignment = NSTextAlignmentCenter;
@@ -1886,7 +1886,7 @@ static NSArray<UIColor *> *SOLineColors(void) {
     amount.textAlignment = NSTextAlignmentCenter;
     amount.adjustsFontSizeToFitWidth = YES;
     UILabel *hint = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(amount.frame) + 12, width - 32, 20)];
-    hint.text = SOLoc(@"BRSlot.SO.Summary.Tap", @"Tap to continue");
+    hint.text = SOLoc(@"BRSlot.SO.Summary.Tap", NSLocalizedString(@"BRStarlightOdysseySlot.TapToContinue", nil));
     hint.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
     hint.textColor = [UIColor colorWithWhite:1 alpha:.6];
     hint.textAlignment = NSTextAlignmentCenter;
@@ -1912,7 +1912,7 @@ static NSArray<UIColor *> *SOLineColors(void) {
     _statusDropped = NO;
     _balanceResyncNeeded = NO;
     [self updateControls];
-    [self setMessage:SOLoc(@"BRSlot.SO.Idle", @"Match 3 or more symbols from the left on a payline.") highlight:NO];
+    [self setMessage:SOLoc(@"BRSlot.SO.Idle", NSLocalizedString(@"BRStarlightOdysseySlot.Match3OrMoreSymbolsFrom", nil)) highlight:NO];
     [self refreshState];
     if (_autoSpin) [self after:0.45 do:^{ [self autoSpinNext]; }];
 }

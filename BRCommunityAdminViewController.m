@@ -77,7 +77,7 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Community Admin";
+    self.title = NSLocalizedString(@"BRCommunityAdmin.CommunityAdmin", nil);
     self.view.backgroundColor = [UIColor colorWithRed:0.07 green:0.03 blue:0.16 alpha:1.0];
 
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
@@ -142,7 +142,7 @@
         // Build the code entry row lazily the first time.
         if (!self.codeField) {
             self.codeField = [[UITextField alloc] init];
-            self.codeField.placeholder       = @"Enter admin code";
+            self.codeField.placeholder       = NSLocalizedString(@"BRCommunityAdmin.EnterAdminCode", nil);
             self.codeField.secureTextEntry   = YES;
             self.codeField.returnKeyType     = UIReturnKeyDone;
             self.codeField.keyboardAppearance = UIKeyboardAppearanceDark;
@@ -152,7 +152,7 @@
             self.codeField.autocorrectionType = UITextAutocorrectionTypeNo;
 
             UIButton *authButton = [UIButton buttonWithType:UIButtonTypeSystem];
-            [authButton setTitle:@"Authenticate" forState:UIControlStateNormal];
+            [authButton setTitle:NSLocalizedString(@"BRCommunityAdmin.Authenticate", nil) forState:UIControlStateNormal];
             authButton.tintColor = [UIColor systemYellowColor];
             authButton.titleLabel.font = [UIFont boldSystemFontOfSize:15];
             [authButton addTarget:self action:@selector(handleAuthenticateTapped)
@@ -188,7 +188,7 @@
         : [UIColor whiteColor];
 
     NSMutableString *subtitle = [NSMutableString string];
-    [subtitle appendFormat:@"%ld report%@ · %ld download%@",
+    [subtitle appendFormat:NSLocalizedString(@"BRCommunityAdmin.LdReportLdDownload", nil),
         (long)record.reportCount, (record.reportCount == 1 ? @"" : @"s"),
         (long)record.downloadCount, (record.downloadCount == 1 ? @"" : @"s")];
     if (record.isHidden) {
@@ -216,7 +216,7 @@
     if (indexPath.section != 1) return nil;
     BRAdminGameRecord *record = self.games[indexPath.row];
 
-    NSString *title = record.isHidden ? @"Restore" : @"Hide";
+    NSString *title = record.isHidden ? NSLocalizedString(@"BRCommunityAdmin.Restore", nil) : NSLocalizedString(@"BRCommunityAdmin.Hide", nil);
     UIColor  *color = record.isHidden ? [UIColor systemGreenColor] : [UIColor systemOrangeColor];
 
     __weak typeof(self) weakSelf = self;
@@ -290,7 +290,7 @@
             if (![raw isKindOfClass:[NSDictionary class]]) continue;
             BRAdminGameRecord *rec = [BRAdminGameRecord new];
             rec.sharedGameId   = raw[@"id"]            ?: @"";
-            rec.themeTitle     = raw[@"theme_title"]   ?: @"Untitled";
+            rec.themeTitle     = raw[@"theme_title"]   ?: NSLocalizedString(@"BRCommunityAdmin.Untitled", nil);
             rec.premise        = raw[@"premise"];
             rec.isHidden       = [raw[@"is_hidden"] boolValue];
             rec.hiddenReason   = raw[@"hidden_reason"];
@@ -332,15 +332,15 @@
 
 - (void)confirmDeleteRecord:(BRAdminGameRecord *)record completion:(void (^)(BOOL deleted))completion {
     UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:[NSString stringWithFormat:@"Delete \"%@\"?", record.themeTitle]
-                         message:@"This permanently removes the game and all its assets from the community library. It cannot be undone."
+        alertControllerWithTitle:[NSString stringWithFormat:NSLocalizedString(@"BRCommunityAdmin.Delete", nil), record.themeTitle]
+                         message:NSLocalizedString(@"BRCommunityAdmin.ThisPermanentlyRemovesTheGameAnd", nil)
                   preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Delete Forever"
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRCommunityAdmin.DeleteForever", nil)
                                               style:UIAlertActionStyleDestructive
                                             handler:^(UIAlertAction *action) {
         [self deleteRecord:record completion:completion];
     }]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRCommunityAdmin.Cancel", nil) style:UIAlertActionStyleCancel
                                             handler:^(UIAlertAction *action) { completion(NO); }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
@@ -417,7 +417,7 @@
 #pragma mark - Helpers
 
 - (void)showErrorAlert:(NSString *)message {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Admin Error"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"BRCommunityAdmin.AdminError", nil)
                                                                      message:message
                                                               preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];

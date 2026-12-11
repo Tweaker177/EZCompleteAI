@@ -159,9 +159,9 @@ static BOOL EZModelRequiresSubscription(NSString *model) {
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
-    UITableViewCell *cell = [tv dequeueReusableCellWithIdentifier:@"ModelCell"];
+    UITableViewCell *cell = [tv dequeueReusableCellWithIdentifier:NSLocalizedString(@"EZModelPicker.Modelcell", nil)];
     if (!cell) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"ModelCell"];
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:NSLocalizedString(@"EZModelPicker.Modelcell", nil)];
     }
     cell.backgroundColor = [EZTheme cardColor];
     cell.textLabel.textColor = [EZTheme primaryTextColor];

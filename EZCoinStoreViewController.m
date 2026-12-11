@@ -1404,8 +1404,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 - (void)configureWithOffer:(NSDictionary *)offer claimed:(BOOL)claimed {
     self.titleLabel.text = [offer[@"title"] isKindOfClass:[NSString class]] ? offer[@"title"] : @"";
     self.bodyLabel.text = [offer[@"body"] isKindOfClass:[NSString class]] ? offer[@"body"] : @"";
-    NSString *button = [offer[@"button_title"] isKindOfClass:[NSString class]] ? offer[@"button_title"] : @"Open";
-    [self.actionButton setTitle:(button.length ? button : @"Open") forState:UIControlStateNormal];
+    NSString *button = [offer[@"button_title"] isKindOfClass:[NSString class]] ? offer[@"button_title"] : NSLocalizedString(@"EZCoinStore.Open", nil);
+    [self.actionButton setTitle:(button.length ? button : NSLocalizedString(@"EZCoinStore.Open", nil)) forState:UIControlStateNormal];
     NSArray *tiers = [offer[@"tiers"] isKindOfClass:[NSArray class]] ? offer[@"tiers"] : nil;
     if (tiers.count) {
         NSMutableAttributedString *tierText = [[NSMutableAttributedString alloc] init];
@@ -1428,9 +1428,9 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     }
     NSInteger tapCoins = [offer[@"tap_coins"] respondsToSelector:@selector(integerValue)] ? [offer[@"tap_coins"] integerValue] : 0;
     if (tapCoins > 0 && claimed) {
-        self.statusLabel.text = [NSString stringWithFormat:@"✓ %ld tap coins claimed", (long)tapCoins];
+        self.statusLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.LdTapCoinsClaimed", nil), (long)tapCoins];
     } else if (tapCoins > 0) {
-        self.statusLabel.text = [NSString stringWithFormat:@"Tap the button: %ld coins land in your account instantly", (long)tapCoins];
+        self.statusLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.TapTheButtonLdCoinsLand", nil), (long)tapCoins];
     } else {
         self.statusLabel.text = nil;
     }
@@ -1449,7 +1449,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Earn Free Coins";
+    self.title = NSLocalizedString(@"EZCoinStore.EarnFreeCoins", nil);
     self.view.backgroundColor = [EZTheme backgroundColor];
     self.offers = @[];
     self.claimedIDs = [NSSet set];
@@ -1464,7 +1464,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     [self.tableView registerClass:[EZEarnOfferCell class] forCellReuseIdentifier:@"EZEarnOfferCell"];
     [self.view addSubview:self.tableView];
     self.emptyLabel = [[UILabel alloc] init];
-    self.emptyLabel.text = @"No offers right now — check back soon.";
+    self.emptyLabel.text = NSLocalizedString(@"EZCoinStore.NoOffersRightNowCheckBack", nil);
     self.emptyLabel.textColor = [EZTheme secondaryTextColor];
     self.emptyLabel.font = [UIFont systemFontOfSize:15];
     self.emptyLabel.textAlignment = NSTextAlignmentCenter;
@@ -2008,7 +2008,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
             item.isSaleItem     = YES;
             item.saleMultiplier = multiplier;
             item.saleBaseCoins  = item.coins;
-            item.badgeText      = [NSString stringWithFormat:@"%ldX COINS", (long)multiplier];
+            item.badgeText      = [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.LdxCoins", nil), (long)multiplier];
             item.accentColor    = [self saleAccentColor];
             item.subtitle       = [self saleAdjustedSubtitleForItem:item multiplier:multiplier];
 
@@ -2090,7 +2090,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
             item.isSaleItem     = YES;
             item.saleMultiplier = multiplier;
             item.saleBaseCoins  = item.coins;
-            item.badgeText      = [NSString stringWithFormat:@"%ldX COINS", (long)multiplier];
+            item.badgeText      = [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.LdxCoins", nil), (long)multiplier];
             item.accentColor    = [self saleAccentColor]; // matches the top-up sale styling
 
             // Spell out the term on the card itself, not only in the footer:
@@ -3069,7 +3069,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     [self.earnCoinsButton removeFromSuperview];
     self.earnCoinsButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.earnCoinsButton setTitle:@"Earn Free Coins" forState:UIControlStateNormal];
+    [self.earnCoinsButton setTitle:NSLocalizedString(@"EZCoinStore.EarnFreeCoins", nil) forState:UIControlStateNormal];
     [self.earnCoinsButton setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
     self.earnCoinsButton.titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
     self.earnCoinsButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
