@@ -247,13 +247,13 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
 - (UIBarButtonItem *)barButtonItemPresentingFrom:(UIViewController *)presenter {
     __weak UIViewController *weakPresenter = presenter;
     UIImage *image = [UIImage systemImageNamed:@"gift.fill"];
-    UIAction *action = [UIAction actionWithTitle:@"Rewards" image:image identifier:nil handler:^(__kindof UIAction *a) {
+    UIAction *action = [UIAction actionWithTitle:NSLocalizedString(@"EZRewards.Rewards", nil) image:image identifier:nil handler:^(__kindof UIAction *a) {
         UIViewController *strongPresenter = weakPresenter;
         if (strongPresenter) [self presentFrom:strongPresenter];
     }];
     UIBarButtonItem *item = [[UIBarButtonItem alloc] initWithPrimaryAction:action];
     item.tintColor = EZTheme.goldColor;
-    item.accessibilityLabel = @"Rewards";
+    item.accessibilityLabel = NSLocalizedString(@"EZRewards.Rewards", nil);
     return item;
 }
 
@@ -362,17 +362,17 @@ static UIImage *RWSparkImage(void) {
     NSNumberFormatter *formatter = [[NSNumberFormatter alloc] init];
     formatter.numberStyle = NSNumberFormatterDecimalStyle;
     NSInteger coins = RWInt(reward[@"coins"]);
-    if (coins > 0) [parts addObject:[NSString stringWithFormat:@"%@ coins", [formatter stringFromNumber:@(coins)]]];
+    if (coins > 0) [parts addObject:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.Coins", nil), [formatter stringFromNumber:@(coins)]]];
     NSDictionary *packs = RWDict(reward[@"packs"]);
     NSInteger giving = RWInt(packs[@"giving"]);
     NSInteger receiving = RWInt(packs[@"receiving"]);
-    if (giving > 0) [parts addObject:[NSString stringWithFormat:@"%ld giving like pack%@", (long)giving, giving == 1 ? @"" : @"s"]];
-    if (receiving > 0) [parts addObject:[NSString stringWithFormat:@"%ld receiving like pack%@", (long)receiving, receiving == 1 ? @"" : @"s"]];
+    if (giving > 0) [parts addObject:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.LdGivingLikePack", nil), (long)giving, giving == 1 ? @"" : @"s"]];
+    if (receiving > 0) [parts addObject:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.LdReceivingLikePack", nil), (long)receiving, receiving == 1 ? @"" : @"s"]];
     NSDictionary *boosts = RWDict(reward[@"boost"]);
     for (NSString *key in [boosts.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
         NSString *name = RWString(RWDict(RWDict(catalog)[key])[@"name"]);
         NSInteger minutes = MAX(1, RWInt(boosts[key]) / 60);
-        [parts addObject:[NSString stringWithFormat:@"%@ for %ld min", name.length ? name : key, (long)minutes]];
+        [parts addObject:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.ForLdMin", nil), name.length ? name : key, (long)minutes]];
     }
     return [parts componentsJoinedByString:@"  ·  "];
 }
@@ -523,8 +523,8 @@ static UIImage *RWSparkImage(void) {
     [icon.widthAnchor constraintEqualToConstant:44].active = YES;
     [icon.heightAnchor constraintEqualToConstant:44].active = YES;
 
-    UILabel *title = RWLabel(doubled ? @"Congrats!  Double Drops!" : @"Congrats!", 20, UIFontWeightHeavy, EZTheme.goldColor);
-    UILabel *subtitle = RWLabel([NSString stringWithFormat:@"You've found %ld %@.", (long)qty, name], 16, UIFontWeightSemibold, UIColor.whiteColor);
+    UILabel *title = RWLabel(doubled ? NSLocalizedString(@"EZRewards.CongratsDoubleDrops", nil) : NSLocalizedString(@"EZRewards.Congrats", nil), 20, UIFontWeightHeavy, EZTheme.goldColor);
+    UILabel *subtitle = RWLabel([NSString stringWithFormat:NSLocalizedString(@"EZRewards.YouVeFoundLd", nil), (long)qty, name], 16, UIFontWeightSemibold, UIColor.whiteColor);
     title.textAlignment = NSTextAlignmentLeft;
     subtitle.textAlignment = NSTextAlignmentLeft;
     UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[title, subtitle]];
@@ -538,7 +538,7 @@ static UIImage *RWSparkImage(void) {
 
     UIView *card = [self celebrationCardWithAccent:accent];
     card.isAccessibilityElement = YES;
-    card.accessibilityLabel = [NSString stringWithFormat:@"Congrats! You've found %ld %@.", (long)qty, name];
+    card.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"EZRewards.CongratsYouVeFoundLd", nil), (long)qty, name];
     [self placeCard:card inOverlay:overlay content:row window:window];
     [overlay layoutIfNeeded];
     [self dropIn:card];
@@ -573,7 +573,7 @@ static UIImage *RWSparkImage(void) {
     [icon.widthAnchor constraintEqualToConstant:40].active = YES;
     [icon.heightAnchor constraintEqualToConstant:40].active = YES;
 
-    UILabel *title = RWLabel(@"Task complete!", 20, UIFontWeightHeavy, accent);
+    UILabel *title = RWLabel(NSLocalizedString(@"EZRewards.TaskComplete", nil), 20, UIFontWeightHeavy, accent);
     UILabel *taskLabel = RWLabel(RWString(task[@"title"]), 15, UIFontWeightSemibold, UIColor.whiteColor);
     UILabel *rewardLabel = RWLabel(rewardText, 13, UIFontWeightMedium, [UIColor colorWithRed:0.56 green:0.83 blue:0.96 alpha:1]);
     UILabel *status = RWLabel(@"", 13, UIFontWeightMedium, [UIColor colorWithRed:1 green:0.55 blue:0.5 alpha:1]);
@@ -591,7 +591,7 @@ static UIImage *RWSparkImage(void) {
     top.spacing = 12;
 
     UIButton *claim = [UIButton buttonWithType:UIButtonTypeSystem];
-    [claim setTitle:@"Claim reward" forState:UIControlStateNormal];
+    [claim setTitle:NSLocalizedString(@"EZRewards.ClaimReward", nil) forState:UIControlStateNormal];
     claim.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
     [claim setTitleColor:navy forState:UIControlStateNormal];
     claim.backgroundColor = accent;
@@ -599,7 +599,7 @@ static UIImage *RWSparkImage(void) {
     [claim.heightAnchor constraintEqualToConstant:40].active = YES;
 
     UIButton *later = [UIButton buttonWithType:UIButtonTypeSystem];
-    [later setTitle:@"Later" forState:UIControlStateNormal];
+    [later setTitle:NSLocalizedString(@"EZRewards.Later", nil) forState:UIControlStateNormal];
     later.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
     [later setTitleColor:[UIColor colorWithWhite:1 alpha:0.75] forState:UIControlStateNormal];
     later.backgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
@@ -623,49 +623,34 @@ static UIImage *RWSparkImage(void) {
     CGPoint iconCenter = [overlay convertPoint:CGPointMake(CGRectGetMidX(icon.bounds), CGRectGetMidY(icon.bounds)) fromView:icon];
     [self sparkleInOverlay:overlay from:iconCenter accent:accent];
     UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification,
-                                    [NSString stringWithFormat:@"Task complete. %@", RWString(task[@"title"])]);
+                                    [NSString stringWithFormat:NSLocalizedString(@"EZRewards.TaskCompleteADFE", nil), RWString(task[@"title"])]);
     UINotificationFeedbackGenerator *haptic = [[UINotificationFeedbackGenerator alloc] init];
     [haptic notificationOccurred:UINotificationFeedbackTypeSuccess];
 
     __block BOOL finished = NO;
-    __block BOOL claimInFlight = NO;
     dispatch_block_t finish = ^{
         if (finished) return;
         finished = YES;
         [self fadeOutAndRemove:overlay slideUp:card completion:done];
     };
-    // The card no longer dims the game, so ignoring it must not leave it
-    // pinned over the top of the screen forever or stall every later
-    // celebration behind it (showingBanner only clears when done runs).
-    // Dismiss it like Later after a few seconds unless a claim is in flight;
-    // a failed claim re-arms the timer so Try again gets the same window.
-    dispatch_block_t scheduleAutoDismiss = ^{
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            if (!finished && !claimInFlight) finish();
-        });
-    };
-    scheduleAutoDismiss();
     [later addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) { finish(); }] forControlEvents:UIControlEventTouchUpInside];
 
     __weak UIButton *weakClaim = claim;
     [claim addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) {
         UIButton *button = weakClaim;
-        claimInFlight = YES;
         button.enabled = NO;
         status.hidden = YES;
-        [button setTitle:@"Claiming..." forState:UIControlStateNormal];
+        [button setTitle:NSLocalizedString(@"EZRewards.Claiming", nil) forState:UIControlStateNormal];
         [self claimTask:taskId completion:^(NSDictionary *json, NSString *errorMessage) {
             if (errorMessage) {
-                claimInFlight = NO;
-                scheduleAutoDismiss();
                 status.text = errorMessage;
                 status.hidden = NO;
-                [button setTitle:@"Try again" forState:UIControlStateNormal];
+                [button setTitle:NSLocalizedString(@"EZRewards.TryAgain", nil) forState:UIControlStateNormal];
                 button.enabled = YES;
                 return;
             }
-            title.text = @"Claimed!";
-            taskLabel.text = rewardText.length ? rewardText : @"Reward added.";
+            title.text = NSLocalizedString(@"EZRewards.Claimed", nil);
+            taskLabel.text = rewardText.length ? rewardText : NSLocalizedString(@"EZRewards.RewardAdded", nil);
             rewardLabel.hidden = YES;
             buttons.hidden = YES;
             [self sparkleInOverlay:overlay from:iconCenter accent:accent];

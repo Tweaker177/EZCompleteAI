@@ -147,7 +147,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
     NSString *savedEmail = [[NSUserDefaults standardUserDefaults] stringForKey:kLastEmailKey];
     if (!savedEmail.length) return;
 
-    self.savedAccountLabel.text = [NSString stringWithFormat:@"Last signed in as %@", savedEmail];
+    self.savedAccountLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLogin.LastSignedInAs", nil), savedEmail];
     self.savedAccountLabel.hidden = NO;
     self.emailField.text = savedEmail;
 
@@ -187,7 +187,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
     self.subtitleLabel = [[UILabel alloc] init];
     self.subtitleLabel.adjustsFontSizeToFitWidth = YES;
     self.subtitleLabel.minimumScaleFactor = 0.5;
-    self.subtitleLabel.text = @"Sign in to continue";
+    self.subtitleLabel.text = NSLocalizedString(@"EZLogin.SignInToContinue", nil);
     self.subtitleLabel.font = [UIFont systemFontOfSize:16];
     self.subtitleLabel.textColor = [EZTheme secondaryTextColor];
     self.subtitleLabel.textAlignment = NSTextAlignmentCenter;
@@ -222,18 +222,18 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
     self.buildLabel.textColor = [EZTheme secondaryTextColor];
     self.buildLabel.textAlignment = NSTextAlignmentCenter;
     self.buildLabel.alpha = 0.82;
-    self.buildLabel.accessibilityLabel = [NSString stringWithFormat:@"App build %@", buildText];
+    self.buildLabel.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"EZLogin.AppBuild", nil), buildText];
     self.buildLabel.translatesAutoresizingMaskIntoConstraints = NO;
 
     // Email field
-    self.emailField = [self makeTextField:@"Email" secure:NO];
+    self.emailField = [self makeTextField:NSLocalizedString(@"EZLogin.Email", nil) secure:NO];
     self.emailField.keyboardType = UIKeyboardTypeEmailAddress;
     self.emailField.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.emailField.returnKeyType = UIReturnKeyNext;
     self.emailField.delegate = self;
 
     // Password field (with visibility toggle on the right)
-    self.passwordField = [self makeTextField:@"Password" secure:YES];
+    self.passwordField = [self makeTextField:NSLocalizedString(@"EZLogin.Password", nil) secure:YES];
     self.passwordField.returnKeyType = UIReturnKeyGo;
     self.passwordField.delegate = self;
 
@@ -247,7 +247,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
 
     // Referral code — optional, sign-up mode only. Collapsed to zero
     // height in sign-in mode (see toggleMode).
-    self.referralField = [self makeTextField:@"Referral code (optional)" secure:NO];
+    self.referralField = [self makeTextField:NSLocalizedString(@"EZLogin.ReferralCodeOptional", nil) secure:NO];
     self.referralField.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
     self.referralField.autocorrectionType = UITextAutocorrectionTypeNo;
     self.referralField.returnKeyType = UIReturnKeyGo;
@@ -267,7 +267,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
 
     // Forgot password — shown only in sign-in mode
     self.forgotPasswordButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.forgotPasswordButton setTitle:@"Forgot Password?" forState:UIControlStateNormal];
+    [self.forgotPasswordButton setTitle:NSLocalizedString(@"EZLogin.ForgotPassword", nil) forState:UIControlStateNormal];
     self.forgotPasswordButton.titleLabel.font = [UIFont systemFontOfSize:13];
     [self.forgotPasswordButton setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
     self.forgotPasswordButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -277,7 +277,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
 
     // Primary action button
     self.loginButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.loginButton setTitle:@"Sign In" forState:UIControlStateNormal];
+    [self.loginButton setTitle:NSLocalizedString(@"EZLogin.SignIn", nil) forState:UIControlStateNormal];
     self.loginButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
     [self.loginButton setBackgroundImage:[EZTheme primaryGradientImage] forState:UIControlStateNormal];
     [self.loginButton setTitleColor:[EZTheme userBubbleTextColor] forState:UIControlStateNormal];
@@ -290,7 +290,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
 
     // Sign in ↔ sign up toggle
     self.toggleModeButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.toggleModeButton setTitle:@"Don't have an account? Sign Up"
+    [self.toggleModeButton setTitle:NSLocalizedString(@"EZLogin.DonTHaveAnAccountSign", nil)
                            forState:UIControlStateNormal];
     [self.toggleModeButton setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
     self.toggleModeButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -425,7 +425,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
     UILabel *resetSubtitle = [[UILabel alloc] init];
     resetSubtitle.adjustsFontSizeToFitWidth = YES;
     resetSubtitle.minimumScaleFactor = 0.5;
-    resetSubtitle.text = @"Choose a new password for your account";
+    resetSubtitle.text = NSLocalizedString(@"EZLogin.ChooseANewPasswordForYour", nil);
     resetSubtitle.font = [UIFont systemFontOfSize:16];
     resetSubtitle.textColor = [EZTheme secondaryTextColor];
     resetSubtitle.textAlignment = NSTextAlignmentCenter;
@@ -433,7 +433,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
     resetSubtitle.translatesAutoresizingMaskIntoConstraints = NO;
 
     // New password field with visibility toggle
-    self.resetPasswordField = [self makeTextField:@"New Password" secure:YES];
+    self.resetPasswordField = [self makeTextField:NSLocalizedString(@"EZLogin.NewPassword", nil) secure:YES];
     self.resetPasswordField.returnKeyType = UIReturnKeyNext;
     self.resetPasswordField.delegate = self;
 
@@ -445,7 +445,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
     self.resetPasswordField.rightViewMode = UITextFieldViewModeAlways;
 
     // Confirm password field with visibility toggle
-    self.confirmPasswordField = [self makeTextField:@"Confirm New Password" secure:YES];
+    self.confirmPasswordField = [self makeTextField:NSLocalizedString(@"EZLogin.ConfirmNewPassword", nil) secure:YES];
     self.confirmPasswordField.returnKeyType = UIReturnKeyGo;
     self.confirmPasswordField.delegate = self;
 
@@ -468,7 +468,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
 
     // Primary action button — styled identically to the main loginButton
     self.setPasswordButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.setPasswordButton setTitle:@"Set New Password" forState:UIControlStateNormal];
+    [self.setPasswordButton setTitle:NSLocalizedString(@"EZLogin.SetNewPassword", nil) forState:UIControlStateNormal];
     self.setPasswordButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
     [self.setPasswordButton setBackgroundImage:[EZTheme primaryGradientImage] forState:UIControlStateNormal];
     [self.setPasswordButton setTitleColor:[EZTheme userBubbleTextColor] forState:UIControlStateNormal];
@@ -481,7 +481,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
 
     // Cancel — plain text link below the button
     self.cancelResetButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.cancelResetButton setTitle:@"Cancel" forState:UIControlStateNormal];
+    [self.cancelResetButton setTitle:NSLocalizedString(@"EZLogin.Cancel", nil) forState:UIControlStateNormal];
     self.cancelResetButton.titleLabel.font = [UIFont systemFontOfSize:15];
     [self.cancelResetButton setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
     self.cancelResetButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -605,11 +605,11 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
     NSString *confirmPassword = self.confirmPasswordField.text;
 
     if (newPassword.length < 8) {
-        [self showResetMessage:@"Password must be at least 8 characters." isError:YES];
+        [self showResetMessage:NSLocalizedString(@"EZLogin.PasswordMustBeAtLeast8", nil) isError:YES];
         return;
     }
     if (![newPassword isEqualToString:confirmPassword]) {
-        [self showResetMessage:@"Passwords don't match. Please try again." isError:YES];
+        [self showResetMessage:NSLocalizedString(@"EZLogin.PasswordsDonTMatchPleaseTry", nil) isError:YES];
         [self.confirmPasswordField becomeFirstResponder];
         return;
     }
@@ -622,14 +622,14 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
             [self setResetLoading:NO];
 
             if (!success) {
-                [self showResetMessage:errorMessage ?: @"Something went wrong. Please try again."
+                [self showResetMessage:errorMessage ?: NSLocalizedString(@"EZLogin.SomethingWentWrongPleaseTryAgain", nil)
                                isError:YES];
                 return;
             }
 
             // Success — show a brief confirmation then dismiss the overlay and
             // return to the sign-in screen. The user signs in with their new password.
-            [self showResetMessage:@"Password updated! Please sign in with your new password."
+            [self showResetMessage:NSLocalizedString(@"EZLogin.PasswordUpdatedPleaseSignInWith", nil)
                            isError:NO];
 
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
@@ -718,10 +718,10 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
     self.isSignUpMode = !self.isSignUpMode;
 
     if (self.isSignUpMode) {
-        self.subtitleLabel.text = @"Create your account";
+        self.subtitleLabel.text = NSLocalizedString(@"EZLogin.CreateYourAccount", nil);
         self.subtitleLabel.textColor = [EZTheme secondaryTextColor];
-        [self.loginButton setTitle:@"Sign Up" forState:UIControlStateNormal];
-        [self.toggleModeButton setTitle:@"Already have an account? Sign In"
+        [self.loginButton setTitle:NSLocalizedString(@"EZLogin.SignUp", nil) forState:UIControlStateNormal];
+        [self.toggleModeButton setTitle:NSLocalizedString(@"EZLogin.AlreadyHaveAnAccountSignIn", nil)
                                forState:UIControlStateNormal];
         self.savedAccountLabel.hidden = YES;
         self.forgotPasswordButton.hidden = YES;
@@ -729,10 +729,10 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
         self.referralTopConstraint.constant = 12;
         self.referralHeightConstraint.constant = 52;
     } else {
-        self.subtitleLabel.text = @"Sign in to continue";
+        self.subtitleLabel.text = NSLocalizedString(@"EZLogin.SignInToContinue", nil);
         self.subtitleLabel.textColor = [EZTheme secondaryTextColor];
-        [self.loginButton setTitle:@"Sign In" forState:UIControlStateNormal];
-        [self.toggleModeButton setTitle:@"Don't have an account? Sign Up"
+        [self.loginButton setTitle:NSLocalizedString(@"EZLogin.SignIn", nil) forState:UIControlStateNormal];
+        [self.toggleModeButton setTitle:NSLocalizedString(@"EZLogin.DonTHaveAnAccountSign", nil)
                                forState:UIControlStateNormal];
         self.forgotPasswordButton.hidden = NO;
         self.referralField.hidden = YES;
@@ -758,23 +758,23 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
 
     // Input validation — checked before any network call
     if (!email.length) {
-        [self showError:@"Please enter your email address."];
+        [self showError:NSLocalizedString(@"EZLogin.PleaseEnterYourEmailAddress", nil)];
         return;
     }
     if (![email containsString:@"@"] || ![email containsString:@"."]) {
-        [self showError:@"Please enter a valid email address."];
+        [self showError:NSLocalizedString(@"EZLogin.PleaseEnterAValidEmailAddress", nil)];
         return;
     }
     if (!password.length) {
-        [self showError:@"Please enter your password."];
+        [self showError:NSLocalizedString(@"EZLogin.PleaseEnterYourPassword", nil)];
         return;
     }
     // Supabase's default minimum is 8 characters for both sign-in attempts and sign-up
     NSInteger minimumPasswordLength = self.isSignUpMode ? 8 : 6;
     if (password.length < (NSUInteger)minimumPasswordLength) {
         NSString *lengthError = self.isSignUpMode
-            ? @"Password must be at least 8 characters."
-            : @"Please enter your password.";
+            ? NSLocalizedString(@"EZLogin.PasswordMustBeAtLeast8", nil)
+            : NSLocalizedString(@"EZLogin.PleaseEnterYourPassword", nil);
         [self showError:lengthError];
         return;
     }
@@ -794,7 +794,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
             [self setLoading:NO];
 
             if (!success) {
-                [self showError:errorMessage ?: @"Something went wrong. Please try again."];
+                [self showError:errorMessage ?: NSLocalizedString(@"EZLogin.SomethingWentWrongPleaseTryAgain", nil)];
                 return;
             }
 
@@ -826,7 +826,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
         stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
 
     if (!email.length) {
-        [self showError:@"Enter your email address above, then tap Forgot Password."];
+        [self showError:NSLocalizedString(@"EZLogin.EnterYourEmailAddressAboveThen", nil)];
         return;
     }
 
@@ -838,10 +838,10 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
         dispatch_async(dispatch_get_main_queue(), ^{
             [self setLoading:NO];
             if (success) {
-                [self showMessage:@"Password reset email sent. Check your inbox."
+                [self showMessage:NSLocalizedString(@"EZLogin.PasswordResetEmailSentCheckYour", nil)
                           isError:NO];
             } else {
-                [self showError:errorMessage ?: @"Could not send reset email. Please try again."];
+                [self showError:errorMessage ?: NSLocalizedString(@"EZLogin.CouldNotSendResetEmailPlease", nil)];
             }
         });
     }];
@@ -852,8 +852,8 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
 - (void)showEmailConfirmationStateForEmail:(NSString *)email {
     // Switch to sign-in mode and show a clear next-step message
     self.isSignUpMode = NO;
-    [self.loginButton setTitle:@"Sign In" forState:UIControlStateNormal];
-    [self.toggleModeButton setTitle:@"Don't have an account? Sign Up"
+    [self.loginButton setTitle:NSLocalizedString(@"EZLogin.SignIn", nil) forState:UIControlStateNormal];
+    [self.toggleModeButton setTitle:NSLocalizedString(@"EZLogin.DonTHaveAnAccountSign", nil)
                            forState:UIControlStateNormal];
     self.forgotPasswordButton.hidden = NO;
     self.emailField.text   = email;
@@ -866,7 +866,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
 
     // Show a green confirmation message instead of the normal subtitle
     NSString *confirmationMessage = [NSString stringWithFormat:
-        @"We sent a confirmation link to %@.\nTap it to activate your account, then sign in.",
+        NSLocalizedString(@"EZLogin.WeSentAConfirmationLinkTo", nil),
         email];
     [self showMessage:confirmationMessage isError:NO];
 }
