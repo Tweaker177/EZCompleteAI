@@ -32,7 +32,7 @@ static NSString * const kEZSoundPreviewPlayerPrefix = @"ezsoundpreview:";
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Featured Sounds Queue";
+    self.title = NSLocalizedString(@"EZSoundsQueue.FeaturedSoundsQueue", nil);
     self.tableView.backgroundColor = [EZTheme backgroundColor];
     self.refreshControl = [[UIRefreshControl alloc] init];
     [self.refreshControl addTarget:self action:@selector(reloadLists) forControlEvents:UIControlEventValueChanged];
@@ -112,7 +112,7 @@ static NSString * const kEZSoundPreviewPlayerPrefix = @"ezsoundpreview:";
     if (!url) return;
     EZMediaPlayerItem *item = [EZMediaPlayerItem itemWithIdentifier:[kEZSoundPreviewPlayerPrefix stringByAppendingString:[self string:sound[@"id"]]]
                                                               title:[self string:sound[@"title"]]
-                                                           subtitle:@"Review preview"
+                                                           subtitle:NSLocalizedString(@"EZSoundsQueue.ReviewPreview", nil)
                                                             fileURL:url
                                                        durationHint:0];
     [[EZMediaPlayerManager sharedManager] playItem:item];

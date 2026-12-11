@@ -223,34 +223,34 @@ static NSNumber *safeNumber(id value) {
     // TTS stores character count and Whisper stores audio seconds in quantity,
     // not repeating billable units — show the real unit instead of "× N ea.".
     if (_isPennySlotAudit && !isCredit && coins == 0) {
-        _coinsLabel.text = @"FREE SPIN • no stake";
+        _coinsLabel.text = NSLocalizedString(@"EZUsage.FreeSpinNoStake", nil);
         _coinsLabel.textColor = EZUGold();
     } else if (isCredit) {
-        _coinsLabel.text = [NSString stringWithFormat:@"+%ld coins", (long)ABS(coins)];
+        _coinsLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZUsage.LdCoins", nil), (long)ABS(coins)];
         _coinsLabel.textColor = [UIColor systemGreenColor];
     } else if ([feature isEqualToString:@"tts"]) {
         _coinsLabel.text = qty > 0
             ? [NSString stringWithFormat:@"−%ld coins  (%ld chars)", (long)coins, (long)qty]
-            : [NSString stringWithFormat:@"−%ld coins", (long)coins];
+            : [NSString stringWithFormat:NSLocalizedString(@"EZUsage.LdCoins1B61", nil), (long)coins];
     } else if ([feature isEqualToString:@"whisper_minute"]) {
         _coinsLabel.text = qty > 0
             ? [NSString stringWithFormat:@"−%ld coins  (%ld sec)", (long)coins, (long)qty]
-            : [NSString stringWithFormat:@"−%ld coins", (long)coins];
+            : [NSString stringWithFormat:NSLocalizedString(@"EZUsage.LdCoins1B61", nil), (long)coins];
     } else if (qty > 1) {
         NSInteger coinsPerUnit = coins / qty;
-        _coinsLabel.text = [NSString stringWithFormat:@"−%ld coins  (%ld × %ld ea.)",
+        _coinsLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZUsage.LdCoinsLdLdEa", nil),
             (long)coins, (long)qty, (long)coinsPerUnit];
     } else {
-        _coinsLabel.text = [NSString stringWithFormat:@"−%ld coins", (long)coins];
+        _coinsLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZUsage.LdCoins1B61", nil), (long)coins];
     }
     if (!isCredit && !(_isPennySlotAudit && coins == 0)) _coinsLabel.textColor = [UIColor systemOrangeColor];
-    _balanceLabel.text = [NSString stringWithFormat:@"Balance: %ld coins", (long)balance];
+    _balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZUsage.BalanceLdCoins", nil), (long)balance];
 
     // Detail line — images, tokens, model, error
     NSString *status = safeString(row[@"status"]);
     if ([status isEqualToString:@"error"]) {
         NSString *errorText = safeString(row[@"error_text"]);
-        _detailLabel.text      = [NSString stringWithFormat:@"⚠️ %@", errorText.length ? errorText : @"Request failed"];
+        _detailLabel.text      = [NSString stringWithFormat:@"⚠️ %@", errorText.length ? errorText : NSLocalizedString(@"EZUsage.RequestFailed", nil)];
         _detailLabel.textColor = [UIColor systemOrangeColor];
     } else {
         NSMutableArray *parts = [NSMutableArray array];
@@ -371,7 +371,7 @@ static NSNumber *safeNumber(id value) {
                         NSTextAlignmentCenter, 1);
     _callsLabel   = lbl(12, UIFontWeightRegular, EZUMuted(), NSTextAlignmentCenter, 1);
     _hintLabel    = lbl(11, UIFontWeightRegular, EZUMuted(), NSTextAlignmentCenter, 2);
-    _hintLabel.text = @"This log shows coin deductions and free-coin credits.\nKeep it as a record of account activity.";
+    _hintLabel.text = NSLocalizedString(@"EZUsage.ThisLogShowsCoinDeductionsAnd", nil);
 
     UIView *dividerLine = [UIView new];
     dividerLine.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
@@ -384,8 +384,8 @@ static NSNumber *safeNumber(id value) {
 - (void)configureWithBalance:(NSInteger)balance
                   totalCoins:(NSInteger)totalCoins
                   totalCalls:(NSInteger)totalCalls {
-    _balanceLabel.text = [NSString stringWithFormat:@"🪙 %ld coins", (long)balance];
-    _usedLabel.text    = [NSString stringWithFormat:@"%ld coins used across %ld requests",
+    _balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZUsage.LdCoins97BC", nil), (long)balance];
+    _usedLabel.text    = [NSString stringWithFormat:NSLocalizedString(@"EZUsage.LdCoinsUsedAcrossLdRequests", nil),
                           (long)totalCoins, (long)totalCalls];
     _callsLabel.text   = @"";
 }
@@ -447,7 +447,7 @@ static NSNumber *safeNumber(id value) {
 }
 
 - (void)styleNav {
-    self.title = @"Coin Usage";
+    self.title = NSLocalizedString(@"EZUsage.CoinUsage", nil);
 
     UINavigationBarAppearance *appearance = [UINavigationBarAppearance new];
     [appearance configureWithOpaqueBackground];
@@ -489,7 +489,7 @@ static NSNumber *safeNumber(id value) {
     self.emptyLabel = [UILabel new];
     self.emptyLabel.adjustsFontSizeToFitWidth = YES;
     self.emptyLabel.minimumScaleFactor = 0.5;
-    self.emptyLabel.text          = @"No usage yet";
+    self.emptyLabel.text          = NSLocalizedString(@"EZUsage.NoUsageYet", nil);
     self.emptyLabel.textColor     = [UIColor colorWithWhite:0.7 alpha:1];
     self.emptyLabel.textAlignment = NSTextAlignmentCenter;
     self.emptyLabel.numberOfLines = 2;
@@ -522,7 +522,7 @@ static NSNumber *safeNumber(id value) {
 
     // Reset stale error text on fresh fetches so it doesn't persist across retries
     if (page == 0) {
-        self.emptyLabel.text   = @"No usage yet";
+        self.emptyLabel.text   = NSLocalizedString(@"EZUsage.NoUsageYet", nil);
         self.emptyLabel.hidden = YES;
     }
 
@@ -531,7 +531,7 @@ static NSNumber *safeNumber(id value) {
     if (!accessToken.length) {
         self.loading = NO;
         [self.spinner stopAnimating];
-        self.emptyLabel.text   = @"Please sign in to view usage";
+        self.emptyLabel.text   = NSLocalizedString(@"EZUsage.PleaseSignInToViewUsage", nil);
         self.emptyLabel.hidden = NO;
         return;
     }
@@ -548,7 +548,7 @@ static NSNumber *safeNumber(id value) {
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:requestURL];
     req.HTTPMethod      = @"GET";
     req.timeoutInterval = 15;
-    [req setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+    [req setValue:@"application/json" forHTTPHeaderField:NSLocalizedString(@"EZUsage.Accept", nil)];
     [req setValue:[NSString stringWithFormat:@"Bearer %@", accessToken]
        forHTTPHeaderField:@"Authorization"];
 
@@ -580,7 +580,7 @@ static NSNumber *safeNumber(id value) {
                                                               encoding:NSUTF8StringEncoding];
                 NSLog(@"[EZCoinUsage] Non-JSON response from get-usage-log: %@", rawResponse);
                 if (self.rows.count == 0) {
-                    self.emptyLabel.text   = @"Couldn't load usage\nUnexpected server response";
+                    self.emptyLabel.text   = NSLocalizedString(@"EZUsage.CouldnTLoadUsageNunexpectedServer", nil);
                     self.emptyLabel.hidden = NO;
                 }
             });
@@ -635,7 +635,7 @@ static NSNumber *safeNumber(id value) {
                 self.nextPage          = page + 1;
                 self.emptyLabel.hidden = YES;
             } else if (self.rows.count == 0) {
-                self.emptyLabel.text   = @"No usage yet";
+                self.emptyLabel.text   = NSLocalizedString(@"EZUsage.NoUsageYet", nil);
                 self.emptyLabel.hidden = NO;
             }
 

@@ -497,7 +497,7 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
                                                     actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggestedActions) {
         NSMutableArray<UIMenuElement *> *actions = [NSMutableArray array];
         if (weakSelf.artworkLyricsHandler) {
-            [actions addObject:[UIAction actionWithTitle:EZMusicText(@"EZMusic.Menu.Lyrics", @"Lyrics")
+            [actions addObject:[UIAction actionWithTitle:EZMusicText(@"EZMusic.Menu.Lyrics", NSLocalizedString(@"EZMusicUI.Lyrics", nil))
                                                      image:[UIImage systemImageNamed:@"text.quote"]
                                                 identifier:nil
                                                    handler:^(__kindof UIAction *action) {
@@ -1590,7 +1590,7 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     NSMutableArray<NSDictionary *> *options = [NSMutableArray array];
     if (lyrics.length) {
         [options addObject:@{
-            @"title": EZMusicText(@"EZMusic.Menu.Lyrics", @"Lyrics"),
+            @"title": EZMusicText(@"EZMusic.Menu.Lyrics", NSLocalizedString(@"EZMusicUI.Lyrics", nil)),
             @"icon": @"text.alignleft",
             @"handler": ^{ [weakSelf lyricsTapped]; },
         }];
@@ -2109,7 +2109,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
 
     // ── Lyrics ───────────────────────────────────────────────────────────────
     [stack setCustomSpacing:16 afterView:self.promptContainer];
-    [stack addArrangedSubview:[self sectionHeaderLabelWithText:@"Lyrics (optional)"]];
+    [stack addArrangedSubview:[self sectionHeaderLabelWithText:NSLocalizedString(@"EZMusicUI.LyricsOptional", nil)]];
     self.lyricsTextView = [[UITextView alloc] init];
     self.lyricsTextView.backgroundColor = [EZTheme backgroundColor];
     self.lyricsTextView.layer.cornerRadius = 12;
@@ -2118,13 +2118,13 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
     self.lyricsTextView.font = [UIFont systemFontOfSize:15];
     self.lyricsTextView.textContainerInset = UIEdgeInsetsMake(10, 10, 10, 10);
     self.lyricsTextView.text = @"";
-    self.lyricsTextView.accessibilityLabel = @"Lyrics";
+    self.lyricsTextView.accessibilityLabel = NSLocalizedString(@"EZMusicUI.Lyrics", nil);
     [self.lyricsTextView.heightAnchor constraintEqualToConstant:116].active = YES;
     [stack addArrangedSubview:self.lyricsTextView];
 /*
     // ── Reference ────────────────────────────────────────────────────────────
     [stack setCustomSpacing:16 afterView:self.lyricsTextView];
-    [stack addArrangedSubview:[self sectionHeaderLabelWithText:@"Audio reference (coming soon)"]];
+    [stack addArrangedSubview:[self sectionHeaderLabelWithText:NSLocalizedString(@"EZMusicUI.AudioReferenceComingSoon", nil)]];
     self.referenceButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.referenceButton.backgroundColor = [EZTheme cardColor];
     self.referenceButton.layer.cornerRadius = 12;
@@ -2133,7 +2133,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
     self.referenceButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
     self.referenceButton.contentEdgeInsets = UIEdgeInsetsMake(0, 14, 0, 14);
     [self.referenceButton setImage:[UIImage systemImageNamed:@"waveform.badge.plus"] forState:UIControlStateNormal];
-    [self.referenceButton setTitle:@"  Add audio reference" forState:UIControlStateNormal];
+    [self.referenceButton setTitle:NSLocalizedString(@"EZMusicUI.AddAudioReference", nil) forState:UIControlStateNormal];
     [self.referenceButton addTarget:self action:@selector(referenceTapped) forControlEvents:UIControlEventTouchUpInside];
     // Reference audio is not available yet: keep the button visible but
     // disabled until the feature ships (header above marks it coming soon).
@@ -2148,7 +2148,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
     [self.referenceModeControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme secondaryTextColor]} forState:UIControlStateNormal];
     [self.referenceModeControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme primaryTextColor]} forState:UIControlStateSelected];
     self.referenceModeControl.selectedSegmentIndex = self.referenceMode;
-    self.referenceModeControl.accessibilityLabel = @"How to use the audio reference";
+    self.referenceModeControl.accessibilityLabel = NSLocalizedString(@"EZMusicUI.HowToUseTheAudioReference", nil);
     self.referenceModeControl.enabled = self.referenceURL.isFileURL && !self.referenceModeLocked;
     [self.referenceModeControl addTarget:self action:@selector(referenceModeChanged:) forControlEvents:UIControlEventValueChanged];
     [stack addArrangedSubview:self.referenceModeControl];
@@ -2256,7 +2256,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
     self.surpriseButton.backgroundColor = [EZTheme cardColor];
     self.surpriseButton.layer.cornerRadius = 14;
     [self.surpriseButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-    [self.surpriseButton setTitle:@"Surprise me" forState:UIControlStateNormal];
+    [self.surpriseButton setTitle:NSLocalizedString(@"EZMusicUI.SurpriseMe", nil) forState:UIControlStateNormal];
     [self.surpriseButton addTarget:self action:@selector(surpriseTapped) forControlEvents:UIControlEventTouchUpInside];
     UIStackView *actions = [[UIStackView alloc] initWithArrangedSubviews:@[self.generateButton, self.surpriseButton]];
     actions.axis = UILayoutConstraintAxisHorizontal;
@@ -2290,7 +2290,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
         // Video-to-music is intentionally separate from audio reference modes.
         // It analyses the visual video and creates a soundtrack to mux onto it.
         [stack setCustomSpacing:18 afterView:self.surpriseButton];
-        [stack addArrangedSubview:[self sectionHeaderLabelWithText:@"Video soundtrack"]];
+        [stack addArrangedSubview:[self sectionHeaderLabelWithText:NSLocalizedString(@"EZMusicUI.VideoSoundtrack", nil)]];
         self.videoSoundtrackButton = [UIButton buttonWithType:UIButtonTypeSystem];
         self.videoSoundtrackButton.backgroundColor = [EZTheme cardColor];
         self.videoSoundtrackButton.layer.cornerRadius = 12;
@@ -2299,7 +2299,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
         [self.videoSoundtrackButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
         [self.videoSoundtrackButton setImage:[UIImage systemImageNamed:@"video.badge.plus"] forState:UIControlStateNormal];
         [self.videoSoundtrackButton setTintColor:UIColor.whiteColor];
-        [self.videoSoundtrackButton setTitle:@"  Compose music for a video" forState:UIControlStateNormal];
+        [self.videoSoundtrackButton setTitle:NSLocalizedString(@"EZMusicUI.ComposeMusicForAVideo", nil) forState:UIControlStateNormal];
         [self.videoSoundtrackButton addTarget:self action:@selector(videoSoundtrackTapped) forControlEvents:UIControlEventTouchUpInside];
         [self.videoSoundtrackButton.heightAnchor constraintEqualToConstant:48].active = YES;
         [stack addArrangedSubview:self.videoSoundtrackButton];
@@ -2309,7 +2309,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
         videoDetail.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
         videoDetail.textColor = EZTheme.secondaryTextColor;
         videoDetail.numberOfLines = 0;
-        videoDetail.text = @"Analyzes the video’s visuals, generates a matching soundtrack, then attaches it to the finished video.";
+        videoDetail.text = NSLocalizedString(@"EZMusicUI.AnalyzesTheVideoSVisualsGenerates", nil);
         [stack addArrangedSubview:videoDetail];
 
 
@@ -2743,11 +2743,11 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
                 ? @"This TTS clip will be kept in the song; music is composed after it."
                 : @"The clip itself is kept in the finished song; new music is composed around it.";
         } else {
-            self.referenceDetailLabel.text = @"New music is generated, guided by this clip’s sound. The source audio is not inserted into the song.";
+            self.referenceDetailLabel.text = NSLocalizedString(@"EZMusicUI.NewMusicIsGeneratedGuidedBy", nil);
         }
     } else {
-        [self.referenceButton setTitle:@"  Add audio reference" forState:UIControlStateNormal];
-        self.referenceDetailLabel.text = @"Compressed and lossless audio are accepted. Video soundtrack generation is separate below.";
+        [self.referenceButton setTitle:NSLocalizedString(@"EZMusicUI.AddAudioReference", nil) forState:UIControlStateNormal];
+        self.referenceDetailLabel.text = NSLocalizedString(@"EZMusicUI.CompressedAndLosslessAudioAreAccepted", nil);
         self.referenceModeControl.enabled = NO;
     }
 }
@@ -2783,10 +2783,10 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
     BOOL videoMode = self.pickingVideoSoundtrack;
     UILabel *title = [[UILabel alloc] init];
     title.adjustsFontSizeToFitWidth = YES;
-    title.minimumScaleFactor = 0.5; title.text = videoMode ? @"Compose music for video" : @"Add an audio reference"; title.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold]; title.translatesAutoresizingMaskIntoConstraints = NO;
+    title.minimumScaleFactor = 0.5; title.text = videoMode ? NSLocalizedString(@"EZMusicUI.ComposeMusicForVideo", nil) : NSLocalizedString(@"EZMusicUI.AddAnAudioReference", nil); title.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold]; title.translatesAutoresizingMaskIntoConstraints = NO;
     UILabel *detail = [[UILabel alloc] init];
     detail.adjustsFontSizeToFitWidth = YES;
-    detail.minimumScaleFactor = 0.5; detail.text = videoMode ? @"The video’s visuals guide a new soundtrack." : @"Choose an audio clip to guide or include in a song."; detail.textColor = EZTheme.secondaryTextColor; detail.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline]; detail.translatesAutoresizingMaskIntoConstraints = NO;
+    detail.minimumScaleFactor = 0.5; detail.text = videoMode ? NSLocalizedString(@"EZMusicUI.TheVideoSVisualsGuideA", nil) : NSLocalizedString(@"EZMusicUI.ChooseAnAudioClipToGuide", nil); detail.textColor = EZTheme.secondaryTextColor; detail.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline]; detail.translatesAutoresizingMaskIntoConstraints = NO;
     [card addSubview:title]; [card addSubview:detail];
     UIStackView *choices = [[UIStackView alloc] init]; choices.translatesAutoresizingMaskIntoConstraints = NO; choices.axis = UILayoutConstraintAxisVertical; choices.spacing = 10; [card addSubview:choices];
     NSArray *rows = videoMode
@@ -2806,7 +2806,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
         [NSLayoutConstraint activateConstraints:@[[line.leadingAnchor constraintEqualToAnchor:button.leadingAnchor constant:14], [line.trailingAnchor constraintEqualToAnchor:button.trailingAnchor constant:-14], [line.topAnchor constraintEqualToAnchor:button.topAnchor constant:10], [line.bottomAnchor constraintEqualToAnchor:button.bottomAnchor constant:-10], [icon.widthAnchor constraintEqualToConstant:28]]];
         [choices addArrangedSubview:button];
     }
-    UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem]; cancel.translatesAutoresizingMaskIntoConstraints = NO; [cancel setTitle:@"Cancel" forState:UIControlStateNormal]; cancel.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold]; [cancel addTarget:self action:@selector(dismissReferenceSourceMenu) forControlEvents:UIControlEventTouchUpInside]; [card addSubview:cancel];
+    UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem]; cancel.translatesAutoresizingMaskIntoConstraints = NO; [cancel setTitle:NSLocalizedString(@"EZMusicUI.Cancel", nil) forState:UIControlStateNormal]; cancel.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold]; [cancel addTarget:self action:@selector(dismissReferenceSourceMenu) forControlEvents:UIControlEventTouchUpInside]; [card addSubview:cancel];
     [NSLayoutConstraint activateConstraints:@[[card.leadingAnchor constraintEqualToAnchor:overlay.leadingAnchor constant:18], [card.trailingAnchor constraintEqualToAnchor:overlay.trailingAnchor constant:-18], [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor], [title.topAnchor constraintEqualToAnchor:card.topAnchor constant:22], [title.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20], [detail.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:3], [detail.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [choices.topAnchor constraintEqualToAnchor:detail.bottomAnchor constant:20], [choices.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:14], [choices.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14], [cancel.topAnchor constraintEqualToAnchor:choices.bottomAnchor constant:8], [cancel.centerXAnchor constraintEqualToAnchor:card.centerXAnchor], [cancel.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12]]];
     overlay.alpha = 0; [UIView animateWithDuration:.2 animations:^{ overlay.alpha = 1; }];
 }
@@ -2876,12 +2876,12 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
     if (!provider || ![provider hasItemConformingToTypeIdentifier:@"public.movie"]) return;
     __weak typeof(self) weakSelf = self;
     [provider loadFileRepresentationForTypeIdentifier:@"public.movie" completionHandler:^(NSURL *url, NSError *error) {
-        if (!url) { dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf setStatusMessage:@"Couldn’t load that video from Photos."]; }); return; }
+        if (!url) { dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf setStatusMessage:NSLocalizedString(@"EZMusicUI.CouldnTLoadThatVideoFrom", nil)]; }); return; }
         NSString *name = [NSString stringWithFormat:@"music_photo_%@.%@", NSUUID.UUID.UUIDString, url.pathExtension.length ? url.pathExtension : @"mov"];
         NSURL *copy = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:name]];
         [[NSFileManager defaultManager] removeItemAtURL:copy error:nil];
         NSError *copyError = nil; [[NSFileManager defaultManager] copyItemAtURL:url toURL:copy error:&copyError];
-        dispatch_async(dispatch_get_main_queue(), ^{ if (copyError) [weakSelf setStatusMessage:@"Couldn’t import that video from Photos."]; else [weakSelf importVideoForSoundtrackFromURL:copy]; });
+        dispatch_async(dispatch_get_main_queue(), ^{ if (copyError) [weakSelf setStatusMessage:NSLocalizedString(@"EZMusicUI.CouldnTImportThatVideoFrom", nil)]; else [weakSelf importVideoForSoundtrackFromURL:copy]; });
     }];
 }
 
@@ -2930,18 +2930,18 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
     [closeButton addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) { [overlay removeFromSuperview]; self.musicDialogOverlay = nil; }] forControlEvents:UIControlEventTouchUpInside];
     UILabel *title = [UILabel new];
     title.adjustsFontSizeToFitWidth = YES;
-    title.minimumScaleFactor = 0.5; title.translatesAutoresizingMaskIntoConstraints = NO; title.text = @"Choose a 2-minute reference"; title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold]; [card addSubview:title];
+    title.minimumScaleFactor = 0.5; title.translatesAutoresizingMaskIntoConstraints = NO; title.text = NSLocalizedString(@"EZMusicUI.ChooseA2MinuteReference", nil); title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold]; [card addSubview:title];
     UILabel *detail = [UILabel new];
     detail.adjustsFontSizeToFitWidth = YES;
-    detail.minimumScaleFactor = 0.5; detail.translatesAutoresizingMaskIntoConstraints = NO; detail.numberOfLines = 0; detail.textColor = EZTheme.secondaryTextColor; detail.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline]; detail.text = @"References longer than two minutes are rejected before generation. Pick the part of this song you want to use."; [card addSubview:detail];
+    detail.minimumScaleFactor = 0.5; detail.translatesAutoresizingMaskIntoConstraints = NO; detail.numberOfLines = 0; detail.textColor = EZTheme.secondaryTextColor; detail.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline]; detail.text = NSLocalizedString(@"EZMusicUI.ReferencesLongerThanTwoMinutesAre", nil); [card addSubview:detail];
     UILabel *range = [UILabel new];
     range.adjustsFontSizeToFitWidth = YES;
     range.minimumScaleFactor = 0.5; range.translatesAutoresizingMaskIntoConstraints = NO; range.textAlignment = NSTextAlignmentCenter; range.font = [UIFont monospacedDigitSystemFontOfSize:15 weight:UIFontWeightSemibold]; [card addSubview:range];
     UISlider *slider = [UISlider new]; slider.translatesAutoresizingMaskIntoConstraints = NO; slider.minimumValue = 0; slider.maximumValue = MAX(0, duration - kEZMusicMaximumReferenceSeconds); [card addSubview:slider];
     void (^refresh)(void) = ^{ range.text = [NSString stringWithFormat:@"%.0f:%02.0f – %.0f:%02.0f", floor(slider.value / 60), fmod(slider.value, 60), floor((slider.value + 120) / 60), fmod(slider.value + 120, 60)]; };
     [slider addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) { refresh(); }] forControlEvents:UIControlEventValueChanged]; refresh();
-    UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem]; cancel.translatesAutoresizingMaskIntoConstraints = NO; [cancel setTitle:@"Cancel" forState:UIControlStateNormal]; [card addSubview:cancel];
-    UIButton *use = [UIButton buttonWithType:UIButtonTypeSystem]; use.translatesAutoresizingMaskIntoConstraints = NO; use.backgroundColor = EZTheme.goldColor; use.tintColor = EZTheme.userBubbleTextColor; use.layer.cornerRadius = 12; [use setTitle:@"Use selected clip" forState:UIControlStateNormal]; [card addSubview:use];
+    UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem]; cancel.translatesAutoresizingMaskIntoConstraints = NO; [cancel setTitle:NSLocalizedString(@"EZMusicUI.Cancel", nil) forState:UIControlStateNormal]; [card addSubview:cancel];
+    UIButton *use = [UIButton buttonWithType:UIButtonTypeSystem]; use.translatesAutoresizingMaskIntoConstraints = NO; use.backgroundColor = EZTheme.goldColor; use.tintColor = EZTheme.userBubbleTextColor; use.layer.cornerRadius = 12; [use setTitle:NSLocalizedString(@"EZMusicUI.UseSelectedClip", nil) forState:UIControlStateNormal]; [card addSubview:use];
     [cancel addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) { [overlay removeFromSuperview]; self.musicDialogOverlay = nil; }] forControlEvents:UIControlEventTouchUpInside];
     [use addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
         [overlay removeFromSuperview]; self.musicDialogOverlay = nil;
@@ -2950,7 +2950,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
         [self exportReferenceURL:url timeRange:CMTimeRangeMake(start, length) completion:^(NSURL *clip, NSError *error) {
             [self hideBusyOverlay];
             if (clip) [self usePreparedReferenceURL:clip sourceName:sourceName];
-            else [self presentAlertWithTitle:@"Couldn’t prepare reference" message:error.localizedDescription];
+            else [self presentAlertWithTitle:NSLocalizedString(@"EZMusicUI.CouldnTPrepareReference", nil) message:error.localizedDescription];
         }];
     }] forControlEvents:UIControlEventTouchUpInside];
     [NSLayoutConstraint activateConstraints:@[[card.leadingAnchor constraintEqualToAnchor:overlay.leadingAnchor constant:20], [card.trailingAnchor constraintEqualToAnchor:overlay.trailingAnchor constant:-20], [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor], [title.topAnchor constraintEqualToAnchor:card.topAnchor constant:22], [title.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20], [title.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20], [detail.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8], [detail.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [detail.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [range.topAnchor constraintEqualToAnchor:detail.bottomAnchor constant:20], [range.centerXAnchor constraintEqualToAnchor:card.centerXAnchor], [slider.topAnchor constraintEqualToAnchor:range.bottomAnchor constant:8], [slider.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [slider.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [cancel.topAnchor constraintEqualToAnchor:slider.bottomAnchor constant:18], [cancel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [cancel.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-16], [use.topAnchor constraintEqualToAnchor:cancel.topAnchor], [use.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [use.widthAnchor constraintEqualToConstant:150], [use.heightAnchor constraintEqualToConstant:44]]];
@@ -2959,7 +2959,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
 - (void)prepareReferenceURL:(NSURL *)url sourceName:(NSString *)sourceName {
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
     NSTimeInterval duration = CMTimeGetSeconds(asset.duration);
-    if (!isfinite(duration) || duration <= 0) { [self setStatusMessage:@"Couldn’t read that audio reference."]; return; }
+    if (!isfinite(duration) || duration <= 0) { [self setStatusMessage:NSLocalizedString(@"EZMusicUI.CouldnTReadThatAudioReference", nil)]; return; }
     if (duration > kEZMusicMaximumReferenceSeconds) { [self presentReferenceTrimPickerForURL:url sourceName:sourceName duration:duration]; return; }
     unsigned long long bytes = [[[NSFileManager defaultManager] attributesOfItemAtPath:url.path error:nil] fileSize];
     if (bytes <= kEZMusicMaximumReferenceBytes) { [self usePreparedReferenceURL:url sourceName:sourceName]; return; }
@@ -2967,7 +2967,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
     [self exportReferenceURL:url timeRange:CMTimeRangeMake(kCMTimeZero, asset.duration) completion:^(NSURL *clip, NSError *error) {
         [self hideBusyOverlay];
         if (clip) [self usePreparedReferenceURL:clip sourceName:sourceName];
-        else [self presentAlertWithTitle:@"Couldn’t prepare reference" message:error.localizedDescription];
+        else [self presentAlertWithTitle:NSLocalizedString(@"EZMusicUI.CouldnTPrepareReference", nil) message:error.localizedDescription];
     }];
 }
 
@@ -2982,13 +2982,13 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
     [[NSFileManager defaultManager] copyItemAtURL:sourceURL toURL:destination error:&copyError];
     [sourceURL stopAccessingSecurityScopedResource];
     if (copyError) {
-        [self setStatusMessage:@"Couldn’t import that reference file."];
+        [self setStatusMessage:NSLocalizedString(@"EZMusicUI.CouldnTImportThatReferenceFile", nil)];
         return;
     }
 
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:destination options:nil];
     if ([[asset tracksWithMediaType:AVMediaTypeVideo] count] > 0) {
-        [self setStatusMessage:@"Videos are for Video Soundtrack, not audio reference. Choose Compose music for a video below."];
+        [self setStatusMessage:NSLocalizedString(@"EZMusicUI.VideosAreForVideoSoundtrackNot", nil)];
         return;
     }
     [self prepareReferenceURL:destination sourceName:sourceURL.lastPathComponent];
@@ -3008,13 +3008,13 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
     [[NSFileManager defaultManager] copyItemAtURL:sourceURL toURL:videoURL error:&copyError];
     [sourceURL stopAccessingSecurityScopedResource];
     if (copyError) {
-        [self setStatusMessage:@"Couldn’t import that video."];
+        [self setStatusMessage:NSLocalizedString(@"EZMusicUI.CouldnTImportThatVideo", nil)];
         return;
     }
     AVURLAsset *videoAsset = [AVURLAsset URLAssetWithURL:videoURL options:nil];
     if ([[videoAsset tracksWithMediaType:AVMediaTypeVideo] count] == 0) {
         [[NSFileManager defaultManager] removeItemAtURL:videoURL error:nil];
-        [self setStatusMessage:@"Choose a video for Video Soundtrack. Audio files belong in Audio Reference."];
+        [self setStatusMessage:NSLocalizedString(@"EZMusicUI.ChooseAVideoForVideoSoundtrack", nil)];
         return;
     }
 
@@ -3029,8 +3029,8 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
         if (!audioData.length) {
             [[NSFileManager defaultManager] removeItemAtURL:videoURL error:nil];
             [self hideBusyOverlay];
-            [self presentAlertWithTitle:@"Couldn’t create soundtrack"
-                                message:error.localizedDescription ?: @"The video-to-music service did not return audio."];
+            [self presentAlertWithTitle:NSLocalizedString(@"EZMusicUI.CouldnTCreateSoundtrack", nil)
+                                message:error.localizedDescription ?: NSLocalizedString(@"EZMusicUI.TheVideoToMusicServiceDid", nil)];
             return;
         }
         NSURL *audioURL = [NSURL fileURLWithPath:[NSTemporaryDirectory()
@@ -3038,7 +3038,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
         if (![audioData writeToURL:audioURL atomically:YES]) {
             [[NSFileManager defaultManager] removeItemAtURL:videoURL error:nil];
             [self hideBusyOverlay];
-            [self presentAlertWithTitle:@"Couldn’t save soundtrack" message:@"Please try the video again."];
+            [self presentAlertWithTitle:NSLocalizedString(@"EZMusicUI.CouldnTSaveSoundtrack", nil) message:NSLocalizedString(@"EZMusicUI.PleaseTryTheVideoAgain", nil)];
             return;
         }
         [self muxVideoURL:videoURL audioURL:audioURL completion:^(NSURL *finishedVideoURL, NSError *muxError) {
@@ -3046,8 +3046,8 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
             [[NSFileManager defaultManager] removeItemAtURL:audioURL error:nil];
             [self hideBusyOverlay];
             if (!finishedVideoURL) {
-                [self presentAlertWithTitle:@"Couldn’t attach soundtrack"
-                                    message:muxError.localizedDescription ?: @"The music was created but could not be attached to the video."];
+                [self presentAlertWithTitle:NSLocalizedString(@"EZMusicUI.CouldnTAttachSoundtrack", nil)
+                                    message:muxError.localizedDescription ?: NSLocalizedString(@"EZMusicUI.TheMusicWasCreatedButCould", nil)];
                 return;
             }
             UIActivityViewController *share = [[UIActivityViewController alloc]
@@ -3136,7 +3136,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
     NSString *prompt = [self trimmedPrompt];
     NSString *lyrics = [self.lyricsTextView.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (prompt.length > 4100 || lyrics.length > 6100) {
-        [self setStatusMessage:@"The description may be up to 4,100 characters and lyrics up to 6,100."];
+        [self setStatusMessage:NSLocalizedString(@"EZMusicUI.TheDescriptionMayBeUpTo", nil)];
         return;
     }
     if (prompt.length == 0) {
@@ -3536,7 +3536,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
             [[[UINotificationFeedbackGenerator alloc] init] notificationOccurred:UINotificationFeedbackTypeSuccess];
         } else {
             [strongSelf presentAlertWithTitle:EZMusicText(@"EZMusic.NewCover.FailedTitle", @"No New Cover")
-                                      message:errorMessage ?: @"Please try again."];
+                                      message:errorMessage ?: NSLocalizedString(@"EZMusicUI.PleaseTryAgain", nil)];
         }
     }];
 }
@@ -3606,7 +3606,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
             [weakSelf presentCoverPhotoPickerForEntryID:entryID];
         });
     UIButton *cancelRow = [UIButton buttonWithType:UIButtonTypeSystem];
-    [cancelRow setTitle:EZMusicText(@"EZMusic.Action.Cancel", @"Cancel")
+    [cancelRow setTitle:EZMusicText(@"EZMusic.Action.Cancel", NSLocalizedString(@"EZMusicUI.Cancel", nil))
                forState:UIControlStateNormal];
     [cancelRow setTitleColor:[UIColor colorWithWhite:1 alpha:.6] forState:UIControlStateNormal];
     cancelRow.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
@@ -3696,7 +3696,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
             [[[UINotificationFeedbackGenerator alloc] init] notificationOccurred:UINotificationFeedbackTypeSuccess];
         } else {
             [strongSelf presentAlertWithTitle:EZMusicText(@"EZMusic.NewCover.FailedTitle", @"No New Cover")
-                                      message:errorMessage ?: @"Please try again."];
+                                      message:errorMessage ?: NSLocalizedString(@"EZMusicUI.PleaseTryAgain", nil)];
         }
     }];
 }
@@ -4189,7 +4189,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
         textField.returnKeyType = UIReturnKeySend;
     }];
     __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Cancel", @"Cancel")
+    [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Cancel", NSLocalizedString(@"EZMusicUI.Cancel", nil))
                                                style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Community.Submit", @"Submit")
                                                style:UIAlertActionStyleDefault
@@ -4336,7 +4336,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
         if (newTitle.length == 0 || [newTitle isEqualToString:currentTitle]) return;
         [weakSelf applyRenameToTitle:newTitle forEntryID:entryID];
     }]];
-    [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Cancel", @"Cancel")
+    [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.Cancel", NSLocalizedString(@"EZMusicUI.Cancel", nil))
                                                style:UIAlertActionStyleCancel
                                              handler:nil]];
     [self presentViewController:alert animated:YES completion:^{

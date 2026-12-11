@@ -326,7 +326,7 @@ static UIColor *EZEditElectricBlue(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Edit Clip";
+    self.title = NSLocalizedString(@"EZTTSEdit.EditClip", nil);
     self.view.backgroundColor = [EZTheme chatBackgroundColor];
     self.view.tintColor = EZEditElectricBlue();
 
@@ -362,14 +362,14 @@ static UIColor *EZEditElectricBlue(void) {
     self.promptCopyButton = [UIButton buttonWithType:UIButtonTypeSystem];
     [self.promptCopyButton setImage:[UIImage systemImageNamed:@"doc.on.doc" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
     self.promptCopyButton.tintColor = EZEditElectricBlue();
-    self.promptCopyButton.accessibilityLabel = @"Copy prompt";
+    self.promptCopyButton.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.CopyPrompt", nil);
     [self.promptCopyButton addTarget:self action:@selector(copyPromptTapped:) forControlEvents:UIControlEventTouchUpInside];
     [self.promptContainer addSubview:self.promptCopyButton];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"square.and.arrow.up"]
                                                                                style:UIBarButtonItemStylePlain
                                                                               target:self
                                                                               action:@selector(exportTapped:)];
-    self.navigationItem.rightBarButtonItem.accessibilityLabel = @"Export clip";
+    self.navigationItem.rightBarButtonItem.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.ExportClip", nil);
     self.navigationItem.rightBarButtonItem.tintColor = EZEditElectricBlue();
     self.navigationItem.standardAppearance = [EZTheme navigationBarAppearance];
     self.navigationItem.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
@@ -380,7 +380,7 @@ static UIColor *EZEditElectricBlue(void) {
                 style:UIBarButtonItemStylePlain
                target:self
                action:@selector(handleUndoTapped)];
-    self.undoButtonItem.accessibilityLabel = @"Undo last edit";
+    self.undoButtonItem.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.UndoLastEdit", nil);
     self.navigationItem.leftBarButtonItem = self.undoButtonItem;
     [self refreshUndoButton];
 
@@ -451,7 +451,7 @@ static UIColor *EZEditElectricBlue(void) {
         ? [[EZSoundLibraryManager sharedManager] exportURLForSoundWithUUID:self.soundEntry.uuid]
         : [[EZTTSLibraryManager sharedManager] exportURLForClipWithUUID:self.entry.uuid];
     if (!exportURL) {
-        [self presentErrorAlert:[self errorWithCode:-43 message:@"That clip's audio file could not be found on disk."] title:@"Couldn't export clip"];
+        [self presentErrorAlert:[self errorWithCode:-43 message:NSLocalizedString(@"EZTTSEdit.ThatClipSAudioFileCould", nil)] title:NSLocalizedString(@"EZTTSEdit.CouldnTExportClip", nil)];
         return;
     }
     UIActivityViewController *activityVC = [[UIActivityViewController alloc] initWithActivityItems:@[exportURL]
@@ -467,7 +467,7 @@ static UIColor *EZEditElectricBlue(void) {
 
 - (void)setupWaveformSection {
     self.waveformSectionLabel = [self sectionHeaderLabel];
-    self.waveformSectionLabel.text = @"WAVEFORM — DRAG TO SELECT A RANGE";
+    self.waveformSectionLabel.text = NSLocalizedString(@"EZTTSEdit.WaveformDragToSelectARange", nil);
     [self.scrollView addSubview:self.waveformSectionLabel];
 
     self.editWaveformView = [[WaveformView alloc] init];
@@ -498,23 +498,23 @@ static UIColor *EZEditElectricBlue(void) {
     self.selectionTimeLabel.textAlignment = NSTextAlignmentCenter;
     [self.scrollView addSubview:self.selectionTimeLabel];
 
-    self.insertSilenceButton = [self smallActionButtonWithTitle:@"Silence" systemImage:@"speaker.slash.fill" color:[UIColor systemOrangeColor]];
+    self.insertSilenceButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Silence", nil) systemImage:@"speaker.slash.fill" color:[UIColor systemOrangeColor]];
     [self.insertSilenceButton addTarget:self action:@selector(handleInsertSilenceTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:self.insertSilenceButton];
 
-    self.normalizeButton = [self smallActionButtonWithTitle:@"Normalize" systemImage:@"waveform.path.ecg" color:[UIColor systemTealColor]];
+    self.normalizeButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Normalize", nil) systemImage:@"waveform.path.ecg" color:[UIColor systemTealColor]];
     [self.normalizeButton addTarget:self action:@selector(handleNormalizeTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:self.normalizeButton];
 
-    self.trimButton = [self smallActionButtonWithTitle:@"Trim" systemImage:@"scissors" color:[UIColor systemPinkColor]];
+    self.trimButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Trim", nil) systemImage:@"scissors" color:[UIColor systemPinkColor]];
     [self.trimButton addTarget:self action:@selector(handleTrimTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:self.trimButton];
 
     // Loop is a mode, not a one-shot action, so it stays visible even when
     // the selection is too small for the edit actions to show.
-    self.loopButton = [self smallActionButtonWithTitle:@"Loop" systemImage:@"repeat" color:EZEditElectricBlue()];
+    self.loopButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Loop", nil) systemImage:@"repeat" color:EZEditElectricBlue()];
     self.loopButton.hidden = NO;
-    self.loopButton.accessibilityValue = @"Off";
+    self.loopButton.accessibilityValue = NSLocalizedString(@"EZTTSEdit.Off", nil);
     [self.loopButton addTarget:self action:@selector(handleLoopTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:self.loopButton];
 
@@ -557,7 +557,7 @@ static UIColor *EZEditElectricBlue(void) {
     UIButtonConfiguration *config = self.loopButton.configuration;
     config.baseBackgroundColor = [EZEditElectricBlue() colorWithAlphaComponent:self.loopSelectionEnabled ? 0.50 : 0.16];
     self.loopButton.configuration = config;
-    self.loopButton.accessibilityValue = self.loopSelectionEnabled ? @"On" : @"Off";
+    self.loopButton.accessibilityValue = self.loopSelectionEnabled ? @"On" : NSLocalizedString(@"EZTTSEdit.Off", nil);
     if (!self.loopSelectionEnabled) [self stopLoopTimer];
 }
 
@@ -599,7 +599,7 @@ static UIColor *EZEditElectricBlue(void) {
 - (void)updateSelectionTimeLabel {
     NSTimeInterval start = self.entry.duration * self.rangeSelector.startFraction;
     NSTimeInterval end = self.entry.duration * self.rangeSelector.endFraction;
-    self.selectionTimeLabel.text = [NSString stringWithFormat:@"Selection: %@ – %@ (%@)",
+    self.selectionTimeLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZTTSEdit.Selection", nil),
         [self formattedTime:start], [self formattedTime:end], [self formattedTime:end - start]];
 }
 
@@ -619,7 +619,7 @@ static UIColor *EZEditElectricBlue(void) {
 
 - (void)setupBackgroundAudioSection {
     self.backgroundSectionLabel = [self sectionHeaderLabel];
-    self.backgroundSectionLabel.text = @"BACKGROUND AUDIO — SAVES TO THIS CLIP";
+    self.backgroundSectionLabel.text = NSLocalizedString(@"EZTTSEdit.BackgroundAudioSavesToThisClip", nil);
     [self.scrollView addSubview:self.backgroundSectionLabel];
     self.backgroundLevelLabel = [[UILabel alloc] init];
     self.backgroundLevelLabel.adjustsFontSizeToFitWidth = YES;
@@ -654,14 +654,14 @@ static UIColor *EZEditElectricBlue(void) {
     [self remixNarrationURL:narrationURL backgroundURL:backgroundURL level:slider.value completion:^(NSData *audioData, NSError *error) {
         if (error || !audioData.length) {
             slider.enabled = YES; [self.exportSpinner stopAnimating];
-            [self presentErrorAlert:error ?: [self errorWithCode:-40 message:@"Could not render the new background level."] title:@"Couldn't update background audio"];
+            [self presentErrorAlert:error ?: [self errorWithCode:-40 message:NSLocalizedString(@"EZTTSEdit.CouldNotRenderTheNewBackground", nil)] title:NSLocalizedString(@"EZTTSEdit.CouldnTUpdateBackgroundAudio", nil)];
             return;
         }
         [self replaceEditedAudioData:audioData extension:@"m4a" completion:^(EZTTSManifestEntry *entry, NSError *replaceError) {
-            if (replaceError) { slider.enabled = YES; [self.exportSpinner stopAnimating]; [self presentErrorAlert:replaceError title:@"Couldn't update background audio"]; return; }
+            if (replaceError) { slider.enabled = YES; [self.exportSpinner stopAnimating]; [self presentErrorAlert:replaceError title:NSLocalizedString(@"EZTTSEdit.CouldnTUpdateBackgroundAudio", nil)]; return; }
             [[EZTTSLibraryManager sharedManager] setSceneBackgroundLevel:slider.value forClipUUID:self.entry.uuid completion:^(EZTTSManifestEntry *updated, NSError *metadataError) {
                 slider.enabled = YES; [self.exportSpinner stopAnimating];
-                if (metadataError) { [self presentErrorAlert:metadataError title:@"Couldn't save background level"]; return; }
+                if (metadataError) { [self presentErrorAlert:metadataError title:NSLocalizedString(@"EZTTSEdit.CouldnTSaveBackgroundLevel", nil)]; return; }
                 self.entry = updated; [self loadWaveform]; [self refreshUndoButton];
             }];
         }];
@@ -678,7 +678,7 @@ static UIColor *EZEditElectricBlue(void) {
         CMTime tailDuration = CMTimeMakeWithSeconds(kEZSceneBackgroundTailSeconds, 600);
         CMTime mixDuration = CMTimeAdd(narrationDuration, tailDuration);
         if (!voiceTrack || !backgroundTrack || !CMTIME_IS_NUMERIC(narrationDuration) || CMTIME_COMPARE_INLINE(narrationDuration, <=, kCMTimeZero) || CMTIME_COMPARE_INLINE(background.duration, <=, kCMTimeZero)) {
-            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, [self errorWithCode:-41 message:@"The original scene layers are unavailable."]); }); return;
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, [self errorWithCode:-41 message:NSLocalizedString(@"EZTTSEdit.TheOriginalSceneLayersAreUnavailable", nil)]); }); return;
         }
         AVMutableComposition *composition = [AVMutableComposition composition]; NSError *insertError = nil;
         AVMutableCompositionTrack *voice = [composition addMutableTrackWithMediaType:AVMediaTypeAudio preferredTrackID:kCMPersistentTrackID_Invalid];
@@ -745,7 +745,7 @@ static UIColor *EZEditElectricBlue(void) {
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:sourceURL options:nil];
     AVAssetTrack *sourceTrack = [[asset tracksWithMediaType:AVMediaTypeAudio] firstObject];
     if (!sourceTrack) {
-        completion(nil, [self errorWithCode:-1 message:@"No audio track found in the source clip."]);
+        completion(nil, [self errorWithCode:-1 message:NSLocalizedString(@"EZTTSEdit.NoAudioTrackFoundInThe", nil)]);
         return;
     }
 
@@ -792,7 +792,7 @@ static UIColor *EZEditElectricBlue(void) {
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:sourceURL options:nil];
     AVAssetTrack *sourceTrack = [[asset tracksWithMediaType:AVMediaTypeAudio] firstObject];
     if (!sourceTrack) {
-        completion(nil, [self errorWithCode:-1 message:@"No audio track found in the source clip."]);
+        completion(nil, [self errorWithCode:-1 message:NSLocalizedString(@"EZTTSEdit.NoAudioTrackFoundInThe", nil)]);
         return;
     }
 
@@ -848,7 +848,7 @@ static UIColor *EZEditElectricBlue(void) {
         AVAudioFrameCount frameCount = (AVAudioFrameCount)audioFile.length;
         AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:frameCount];
         if (!buffer) {
-            [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-20 message:@"Couldn't allocate an audio buffer."]];
+            [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-20 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateAnAudioBuffer", nil)]];
             return;
         }
 
@@ -862,7 +862,7 @@ static UIColor *EZEditElectricBlue(void) {
         AVAudioFrameCount startFrame = (AVAudioFrameCount)round(frameCount * startFraction);
         AVAudioFrameCount endFrame = MIN((AVAudioFrameCount)round(frameCount * endFraction), frameCount);
         if (startFrame >= endFrame || !buffer.floatChannelData) {
-            [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-21 message:@"Selection is too small to normalize."]];
+            [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-21 message:NSLocalizedString(@"EZTTSEdit.SelectionIsTooSmallToNormalize", nil)]];
             return;
         }
 
@@ -876,7 +876,7 @@ static UIColor *EZEditElectricBlue(void) {
         }
 
         if (peak < 0.0001f) {
-            [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-22 message:@"That section is silent — nothing to normalize."]];
+            [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-22 message:NSLocalizedString(@"EZTTSEdit.ThatSectionIsSilentNothingTo", nil)]];
             return;
         }
 
@@ -911,7 +911,7 @@ static UIColor *EZEditElectricBlue(void) {
 
         NSData *audioData = [NSData dataWithContentsOfURL:outputURL];
         if (!audioData) {
-            [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-23 message:@"Couldn't read back the normalized audio."]];
+            [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-23 message:NSLocalizedString(@"EZTTSEdit.CouldnTReadBackTheNormalized", nil)]];
             return;
         }
 
@@ -945,7 +945,7 @@ static UIColor *EZEditElectricBlue(void) {
 
     [exportSession exportAsynchronouslyWithCompletionHandler:^{
         if (exportSession.status != AVAssetExportSessionStatusCompleted) {
-            NSError *exportError = exportSession.error ?: [self errorWithCode:-2 message:@"Export did not complete."];
+            NSError *exportError = exportSession.error ?: [self errorWithCode:-2 message:NSLocalizedString(@"EZTTSEdit.ExportDidNotComplete", nil)];
             dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, exportError); });
             return;
         }
@@ -986,7 +986,7 @@ static UIColor *EZEditElectricBlue(void) {
         self.eqButton.enabled = YES;
         [self.exportSpinner stopAnimating];
         if (error) {
-            [self presentErrorAlert:error title:@"Couldn't complete that edit"];
+            [self presentErrorAlert:error title:NSLocalizedString(@"EZTTSEdit.CouldnTCompleteThatEdit", nil)];
             [self refreshUndoButton];
             return;
         }
@@ -1003,7 +1003,7 @@ static UIColor *EZEditElectricBlue(void) {
 
 - (void)setupSpeedSection {
     self.speedSectionLabel = [self sectionHeaderLabel];
-    self.speedSectionLabel.text = @"SPEED";
+    self.speedSectionLabel.text = NSLocalizedString(@"EZTTSEdit.Speed", nil);
     [self.scrollView addSubview:self.speedSectionLabel];
 
     self.speedSlider = [[UISlider alloc] init];
@@ -1023,7 +1023,7 @@ static UIColor *EZEditElectricBlue(void) {
     [self updateSpeedValueLabel];
     [self.scrollView addSubview:self.speedValueLabel];
 
-    self.speedApplyButton = [self actionButtonWithTitle:@"  Apply" systemImage:@"checkmark.circle"];
+    self.speedApplyButton = [self actionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Apply", nil) systemImage:@"checkmark.circle"];
     [self.speedApplyButton addTarget:self action:@selector(handleSpeedApplyTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:self.speedApplyButton];
 }
@@ -1085,20 +1085,20 @@ static UIColor *EZEditElectricBlue(void) {
     self.transportSeekBackButton = [UIButton buttonWithType:UIButtonTypeSystem];
     [self.transportSeekBackButton setImage:[UIImage systemImageNamed:@"gobackward.10" withConfiguration:seekConfig] forState:UIControlStateNormal];
     self.transportSeekBackButton.tintColor = [EZTheme goldColor];
-    self.transportSeekBackButton.accessibilityLabel = @"Back 10 seconds";
+    self.transportSeekBackButton.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.Back10Seconds", nil);
     [self.transportSeekBackButton addTarget:self action:@selector(transportSeekBackTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.transportBar addSubview:self.transportSeekBackButton];
 
     self.transportPlayPauseButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.transportPlayPauseButton.tintColor = [EZTheme goldColor];
-    self.transportPlayPauseButton.accessibilityLabel = @"Play or pause";
+    self.transportPlayPauseButton.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.PlayOrPause", nil);
     [self.transportPlayPauseButton addTarget:self action:@selector(transportPlayPauseTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.transportBar addSubview:self.transportPlayPauseButton];
 
     self.transportSeekForwardButton = [UIButton buttonWithType:UIButtonTypeSystem];
     [self.transportSeekForwardButton setImage:[UIImage systemImageNamed:@"goforward.10" withConfiguration:seekConfig] forState:UIControlStateNormal];
     self.transportSeekForwardButton.tintColor = [EZTheme goldColor];
-    self.transportSeekForwardButton.accessibilityLabel = @"Forward 10 seconds";
+    self.transportSeekForwardButton.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.Forward10Seconds", nil);
     [self.transportSeekForwardButton addTarget:self action:@selector(transportSeekForwardTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.transportBar addSubview:self.transportSeekForwardButton];
 
@@ -1190,7 +1190,7 @@ static UIColor *EZEditElectricBlue(void) {
     [[EZMediaPlayerManager sharedManager] stop];
     NSError *sessionError = nil;
     if (!EZActivatePlaybackAudioSession(&sessionError)) {
-        [self presentErrorAlert:sessionError title:@"Couldn't start audio playback"];
+        [self presentErrorAlert:sessionError title:NSLocalizedString(@"EZTTSEdit.CouldnTStartAudioPlayback", nil)];
         return;
     }
 
@@ -1210,8 +1210,8 @@ static UIColor *EZEditElectricBlue(void) {
     player.currentTime = MAX(0, self.entry.duration * startFraction);
     [player prepareToPlay];
     if (![player play]) {
-        NSError *playbackError = [self errorWithCode:-31 message:@"The audio player could not start playback."];
-        [self presentErrorAlert:playbackError title:@"Couldn't preview clip"];
+        NSError *playbackError = [self errorWithCode:-31 message:NSLocalizedString(@"EZTTSEdit.TheAudioPlayerCouldNotStart", nil)];
+        [self presentErrorAlert:playbackError title:NSLocalizedString(@"EZTTSEdit.CouldnTPreviewClip", nil)];
         return;
     }
     self.previewPlayer = player;
@@ -1222,7 +1222,7 @@ static UIColor *EZEditElectricBlue(void) {
 
 - (void)setupVoiceSection {
     self.voiceSectionLabel = [self sectionHeaderLabel];
-    self.voiceSectionLabel.text = @"CHANGE VOICE";
+    self.voiceSectionLabel.text = NSLocalizedString(@"EZTTSEdit.ChangeVoice", nil);
     [self.scrollView addSubview:self.voiceSectionLabel];
 
     self.voiceButton = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -1237,7 +1237,7 @@ static UIColor *EZEditElectricBlue(void) {
     [self.voiceButton addTarget:self action:@selector(handleVoiceButtonTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:self.voiceButton];
 
-    self.regenerateWithVoiceButton = [self actionButtonWithTitle:@"  Regenerate with this voice" systemImage:@"arrow.clockwise"];
+    self.regenerateWithVoiceButton = [self actionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.RegenerateWithThisVoice", nil) systemImage:@"arrow.clockwise"];
     [self.regenerateWithVoiceButton addTarget:self action:@selector(handleRegenerateWithVoiceTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:self.regenerateWithVoiceButton];
 }
@@ -1262,8 +1262,8 @@ static UIColor *EZEditElectricBlue(void) {
 
 - (void)handleRegenerateWithVoiceTapped {
     if (self.selectedVoiceID.length == 0) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Choose a voice first"
-                                                                         message:@"Tap the voice field above to pick one."
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZTTSEdit.ChooseAVoiceFirst", nil)
+                                                                         message:NSLocalizedString(@"EZTTSEdit.TapTheVoiceFieldAboveTo", nil)
                                                                   preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];
@@ -1279,7 +1279,7 @@ static UIColor *EZEditElectricBlue(void) {
 
 - (void)setupEffectsSection {
     self.effectsSectionLabel = [self sectionHeaderLabel];
-    self.effectsSectionLabel.text = @"EFFECTS — APPLIED TO WHOLE CLIP";
+    self.effectsSectionLabel.text = NSLocalizedString(@"EZTTSEdit.EffectsAppliedToWholeClip", nil);
     [self.scrollView addSubview:self.effectsSectionLabel];
 
     self.pitchValueLabel = [[UILabel alloc] init];
@@ -1300,16 +1300,16 @@ static UIColor *EZEditElectricBlue(void) {
     [self.scrollView addSubview:self.pitchSlider];
     [self updatePitchValueLabel];
 
-    self.applyPitchButton = [self actionButtonWithTitle:@"  Apply Pitch Shift" systemImage:@"waveform"];
+    self.applyPitchButton = [self actionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.ApplyPitchShift", nil) systemImage:@"waveform"];
     [self.applyPitchButton addTarget:self action:@selector(handlePitchApplyTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:self.applyPitchButton];
 
-    self.reverbButton = [self smallActionButtonWithTitle:@"Reverb" systemImage:@"circle.dashed" color:[UIColor systemPurpleColor]];
+    self.reverbButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Reverb", nil) systemImage:@"circle.dashed" color:[UIColor systemPurpleColor]];
     self.reverbButton.hidden = NO; // unlike the range-tools row, these three are always available
     [self.reverbButton addTarget:self action:@selector(handleReverbTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:self.reverbButton];
 
-    self.echoButton = [self smallActionButtonWithTitle:@"Echo" systemImage:@"waveform.path.ecg.rectangle" color:[UIColor systemOrangeColor]];
+    self.echoButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Echo", nil) systemImage:@"waveform.path.ecg.rectangle" color:[UIColor systemOrangeColor]];
     self.echoButton.hidden = NO;
     [self.echoButton addTarget:self action:@selector(handleEchoTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:self.echoButton];
@@ -1369,7 +1369,7 @@ static UIColor *EZEditElectricBlue(void) {
 }
 
 - (void)handleEQTapped {
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Choose an EQ preset"
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZTTSEdit.ChooseAnEqPreset", nil)
                                                                       message:nil
                                                                preferredStyle:UIAlertControllerStyleActionSheet];
     __weak typeof(self) weakSelf = self;
@@ -1378,7 +1378,7 @@ static UIColor *EZEditElectricBlue(void) {
             [weakSelf applyEQPreset:preset];
         }]];
     }
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZTTSEdit.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:sheet animated:YES completion:nil];
 }
 
@@ -1444,7 +1444,7 @@ static UIColor *EZEditElectricBlue(void) {
         AVAudioFormat *format = sourceFile.processingFormat;
         AVAudioFrameCount sourceFrameCount = (AVAudioFrameCount)sourceFile.length;
         AVAudioPCMBuffer *sourceBuffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:sourceFrameCount];
-        if (!sourceBuffer) { [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-30 message:@"Couldn't allocate a source buffer."]]; return; }
+        if (!sourceBuffer) { [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]]; return; }
 
         NSError *readError;
         if (![sourceFile readIntoBuffer:sourceBuffer error:&readError]) { [self finishBackgroundWork:completion entry:nil error:readError]; return; }
@@ -1501,7 +1501,7 @@ static UIColor *EZEditElectricBlue(void) {
             NSError *renderError;
             AVAudioEngineManualRenderingStatus status = [engine renderOffline:framesThisPass toBuffer:renderBuffer error:&renderError];
             if (status == AVAudioEngineManualRenderingStatusError) {
-                renderLoopError = renderError ?: [self errorWithCode:-31 message:@"Offline rendering failed."];
+                renderLoopError = renderError ?: [self errorWithCode:-31 message:NSLocalizedString(@"EZTTSEdit.OfflineRenderingFailed", nil)];
                 break;
             }
 
@@ -1522,7 +1522,7 @@ static UIColor *EZEditElectricBlue(void) {
         if (renderLoopError) { [self finishBackgroundWork:completion entry:nil error:renderLoopError]; return; }
 
         NSData *audioData = [NSData dataWithContentsOfURL:outputURL];
-        if (!audioData) { [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-32 message:@"Couldn't read back the processed audio."]]; return; }
+        if (!audioData) { [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-32 message:NSLocalizedString(@"EZTTSEdit.CouldnTReadBackTheProcessed", nil)]]; return; }
 
         [self replaceEditedAudioData:audioData extension:@"caf" completion:completion];
     });

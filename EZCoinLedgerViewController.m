@@ -473,7 +473,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
 
     // Prompt
     NSString *prompt  = safeString(row[@"prompt"]);
-    _promptLabel.text = prompt.length ? prompt : @"(no prompt recorded)";
+    _promptLabel.text = prompt.length ? prompt : NSLocalizedString(@"EZLedger.NoPromptRecorded", nil);
     _promptLabel.textColor = prompt.length
         ? [UIColor colorWithWhite:0.78 alpha:1] : EZMuted();
     _contactPrompt = prompt;
@@ -490,7 +490,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     NSInteger  quantity      = [row[@"quantity"]         integerValue];
 
     if (isCredit) {
-        _coinsLabel.text      = [NSString stringWithFormat:@"+%ld coins", (long)coinsCharged];
+        _coinsLabel.text      = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.LdCoins", nil), (long)coinsCharged];
         _coinsLabel.textColor = [UIColor systemGreenColor];
     } else {
         _coinsLabel.text = quantity > 1
@@ -498,7 +498,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
             : [NSString stringWithFormat:@"−%ld coins", (long)coinsCharged];
         _coinsLabel.textColor = [UIColor systemOrangeColor];
     }
-    _balanceLabel.text = [NSString stringWithFormat:@"Balance after: %ld", (long)runningBalance];
+    _balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.BalanceAfterLd", nil), (long)runningBalance];
     _contactCoinChange = _coinsLabel.text;
     _contactBalanceAfter = [NSString stringWithFormat:@"%ld coins", (long)runningBalance];
 
@@ -517,7 +517,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
         id inputTokens  = row[@"input_tokens"];
         id outputTokens = row[@"output_tokens"];
         if (inputTokens && ![inputTokens isKindOfClass:[NSNull class]]) {
-            _tokensLabel.text = [NSString stringWithFormat:@"In: %@ / Out: %@ tokens",
+            _tokensLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.InOutTokens", nil),
                                  inputTokens, outputTokens ?: @"0"];
         } else {
             _tokensLabel.text = @"";
@@ -528,7 +528,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
         id imagesReturned  = row[@"images_returned"];
         id imagesRequested = row[@"images_requested"];
         if (imagesReturned && ![imagesReturned isKindOfClass:[NSNull class]]) {
-            _imagesLabel.text = [NSString stringWithFormat:@"Images: %@ returned / %@ requested",
+            _imagesLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.ImagesReturnedRequested", nil),
                                  imagesReturned, imagesRequested ?: @"?"];
         } else {
             _imagesLabel.text = @"";
@@ -537,7 +537,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
         // API cost
         id apiCostValue = row[@"api_cost_usd"];
         if (apiCostValue && ![apiCostValue isKindOfClass:[NSNull class]]) {
-            _costLabel.text = [NSString stringWithFormat:@"API cost: $%.4f", [apiCostValue doubleValue]];
+            _costLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.ApiCost4f", nil), [apiCostValue doubleValue]];
         } else {
             _costLabel.text = @"";
         }
@@ -547,7 +547,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
         id effValue = row[@"cost_per_100_coins"];
         if (effValue && ![effValue isKindOfClass:[NSNull class]]) {
             double eff          = [effValue doubleValue];
-            _effLabel.text      = [NSString stringWithFormat:@"$%.4f / 100 coins", eff];
+            _effLabel.text      = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.4f100Coins", nil), eff];
             _effLabel.textColor = efficiencyColor(eff);
         } else {
             _effLabel.text      = @"—";
@@ -567,15 +567,15 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     _contactStatus = status.capitalizedString;
     if ([status isEqualToString:@"pending"]) {
         _statusDot.backgroundColor  = [UIColor systemYellowColor];
-        _statusLabel.text           = @"PENDING";
+        _statusLabel.text           = NSLocalizedString(@"EZLedger.Pending", nil);
         _statusLabel.textColor      = [UIColor systemYellowColor];
     } else if ([status isEqualToString:@"error"]) {
         _statusDot.backgroundColor  = [UIColor systemRedColor];
-        _statusLabel.text           = @"ERROR";
+        _statusLabel.text           = NSLocalizedString(@"EZLedger.Error", nil);
         _statusLabel.textColor      = [UIColor systemRedColor];
     } else {
         _statusDot.backgroundColor  = [UIColor systemGreenColor];
-        _statusLabel.text           = @"COMPLETED";
+        _statusLabel.text           = NSLocalizedString(@"EZLedger.Completed", nil);
         _statusLabel.textColor      = [UIColor systemGreenColor];
     }
 
@@ -583,7 +583,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     // error_text (confirmed from index.ts's ez_all_ledger_rows select list).
     if ([status isEqualToString:@"error"]) {
         NSString *errorMessage = safeString(row[@"error_text"]);
-        _contactErrorMessage = errorMessage.length ? errorMessage : @"No error message recorded";
+        _contactErrorMessage = errorMessage.length ? errorMessage : NSLocalizedString(@"EZLedger.NoErrorMessageRecorded", nil);
         _errorLabel.text = [NSString stringWithFormat:@"⚠️ %@", _contactErrorMessage];
         _errorLabel.hidden = NO;
     } else {
@@ -606,13 +606,13 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     if (_contactModel.length)        [summary appendFormat:@"Model: %@\n", _contactModel];
     if (_contactEmail.length)        [summary appendFormat:@"User: %@\n", _contactEmail];
     [summary appendFormat:@"Status: %@\n", _contactStatus.length ? _contactStatus : @"Unknown"];
-    if (_contactErrorMessage.length) [summary appendFormat:@"Error: %@\n", _contactErrorMessage];
+    if (_contactErrorMessage.length) [summary appendFormat:NSLocalizedString(@"EZLedger.ErrorN", nil), _contactErrorMessage];
     [summary appendFormat:@"Date: %@\n", _contactDateTime.length ? _contactDateTime : @"Not recorded"];
     if (_contactCoinChange.length)   [summary appendFormat:@"Coins: %@\n", _contactCoinChange];
     if (_contactBalanceAfter.length) [summary appendFormat:@"Balance after: %@\n", _contactBalanceAfter];
     if (_contactTokens.length)       [summary appendFormat:@"%@\n", _contactTokens];
     if (_contactCost.length)         [summary appendFormat:@"%@\n", _contactCost];
-    if (_contactPrompt.length)       [summary appendFormat:@"Prompt: %@\n", _contactPrompt];
+    if (_contactPrompt.length)       [summary appendFormat:NSLocalizedString(@"EZLedger.PromptN", nil), _contactPrompt];
 
     [UIPasteboard generalPasteboard].string = summary;
 
@@ -896,7 +896,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     _activityValuesLabel  = makeLabel(14.5, UIFontWeightSemibold, [UIColor whiteColor], NSTextAlignmentRight);
     _activityValuesLabel.numberOfLines = 5;
     _purchasesTitleLabel = makeLabel(12, UIFontWeightSemibold, EZMuted(),                            NSTextAlignmentCenter);
-    _purchasesTitleLabel.text = @"Recent purchases";
+    _purchasesTitleLabel.text = NSLocalizedString(@"EZLedger.RecentPurchases", nil);
     _recentPurchasesLabel = makeLabel(12, UIFontWeightRegular, [UIColor colorWithWhite:0.85 alpha:1], NSTextAlignmentLeft);
     _recentPurchasesLabel.numberOfLines = 6;
     _recentPurchasesLabel.adjustsFontSizeToFitWidth = NO;
@@ -925,7 +925,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
 }
 
 - (void)configureWithAggregate:(NSDictionary *)aggregate {
-    _headlineLabel.text = @"🌐 All Users";
+    _headlineLabel.text = NSLocalizedString(@"EZLedger.AllUsers", nil);
 
     // get-admin-ledger mode=user uses different aggregate keys than get-usage-log:
     //   total_coins  (not total_coins_charged)
@@ -939,7 +939,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     NSInteger outputTokens  = [aggregate[@"total_output_tokens"]  integerValue];
     NSInteger totalTokens   = inputTokens + outputTokens;
 
-    _subtitleLabel.text = [NSString stringWithFormat:@"%ld transactions loaded", (long)totalCalls];
+    _subtitleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.LdTransactionsLoaded", nil), (long)totalCalls];
     _lastTotalCalls     = totalCalls;
 
     // Efficiency and margin — prefer server-computed values from the response
@@ -948,7 +948,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
 
     if (costPer100Value && ![costPer100Value isKindOfClass:[NSNull class]]) {
         double costPer100          = [costPer100Value doubleValue];
-        _globalEffLabel.text       = [NSString stringWithFormat:@"$%.4f / 100 coins", costPer100];
+        _globalEffLabel.text       = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.4f100Coins", nil), costPer100];
         _globalEffLabel.textColor  = efficiencyColor(costPer100);
 
         double marginPct = (marginPctValue && ![marginPctValue isKindOfClass:[NSNull class]])
@@ -961,15 +961,15 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
         _marginLabel.textColor = marginPct >= 0
             ? [UIColor systemGreenColor] : [UIColor systemRedColor];
     } else {
-        _globalEffLabel.text = @"No cost data yet";
+        _globalEffLabel.text = NSLocalizedString(@"EZLedger.NoCostDataYet", nil);
         _marginLabel.text    = @"";
     }
 
-    _totalCoinsLabel.text  = [NSString stringWithFormat:@"Coins used\n%ld",  (long)totalCoins];
-    _totalCostLabel.text   = [NSString stringWithFormat:@"API cost\n$%.4f",  totalCostUsd];
-    _totalCallsLabel.text  = [NSString stringWithFormat:@"Calls\n%ld",       (long)totalCalls];
-    _totalImagesLabel.text = [NSString stringWithFormat:@"Images\n%ld",      (long)totalImages];
-    _totalTokensLabel.text = [NSString stringWithFormat:@"Tokens\n%ld",      (long)totalTokens];
+    _totalCoinsLabel.text  = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.CoinsUsedNLd", nil),  (long)totalCoins];
+    _totalCostLabel.text   = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.ApiCostN4f", nil),  totalCostUsd];
+    _totalCallsLabel.text  = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.CallsNLd", nil),       (long)totalCalls];
+    _totalImagesLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.ImagesNLd", nil),      (long)totalImages];
+    _totalTokensLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.TokensNLd", nil),      (long)totalTokens];
 
     // Platform-wide circulation — global and unfiltered, unlike everything
     // above. See get-admin-ledger's comment on the global_* aggregate keys.
@@ -977,7 +977,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     NSInteger globalBalances    = [aggregate[@"global_total_balances"]    integerValue];
     NSInteger drift              = [aggregate[@"global_circulation_drift"] integerValue];
 
-    _circulationLabel.text = [NSString stringWithFormat:@"🪙 %@ coins in circulation",
+    _circulationLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.CoinsInCirculation", nil),
                                formattedCoinCount(globalCirculating)];
 
     if (drift != 0) {
@@ -998,7 +998,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     // Registered accounts — global and unfiltered, like circulation above.
     if (aggregate[@"total_users"]) {
         _totalUsersLabel.hidden = NO;
-        _totalUsersLabel.text = [NSString stringWithFormat:@"👥 %@ total users",
+        _totalUsersLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.TotalUsers", nil),
                                  formattedCoinCount([aggregate[@"total_users"] integerValue])];
     } else {
         _totalUsersLabel.hidden = YES;
@@ -1008,7 +1008,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     // total_users listUsers pass; the 7-day average is per day).
     if (aggregate[@"new_users_24h"]) {
         _newUsersLabel.hidden = NO;
-        _newUsersLabel.text = [NSString stringWithFormat:@"🆕 New users: %@ in 24h · %@ in 7d · %.1f/day avg",
+        _newUsersLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.NewUsersIn24hIn7d", nil),
                                formattedCoinCount([aggregate[@"new_users_24h"] integerValue]),
                                formattedCoinCount([aggregate[@"new_users_7d_total"] integerValue]),
                                [aggregate[@"new_users_7d_avg"] doubleValue]];
@@ -1021,7 +1021,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     // above; the server counts them in get-admin-ledger's aggregate).
     if (aggregate[@"claims_24h"]) {
         _activityEmojiLabel.text = @"🎁\n\n\n🔑\n";
-        _activityLabel.text = @"Claims\nClaims\n\nLogins\nLogins";
+        _activityLabel.text = NSLocalizedString(@"EZLedger.ClaimsNclaimsNNloginsNlogins", nil);
         _activityPeriodsLabel.text = @"24h:\n7d:\n\n24h:\n7d:";
         _activityValuesLabel.text = [NSString stringWithFormat:
             @"%@\n%@\n\n%@\n%@",
@@ -1069,7 +1069,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
         }
         _recentPurchasesLabel.text = [lines componentsJoinedByString:@"\n"];
     } else {
-        _recentPurchasesLabel.text = @"No purchases yet";
+        _recentPurchasesLabel.text = NSLocalizedString(@"EZLedger.NoPurchasesYet", nil);
     }
 }
 
@@ -1077,9 +1077,9 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
 // Pass nil to restore the default "N transactions loaded" text.
 - (void)setFilterDescription:(NSString *)filterDescription {
     if (filterDescription.length > 0) {
-        _subtitleLabel.text = [NSString stringWithFormat:@"Filter: %@", filterDescription];
+        _subtitleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.Filter", nil), filterDescription];
     } else {
-        _subtitleLabel.text = [NSString stringWithFormat:@"%ld transactions loaded", (long)_lastTotalCalls];
+        _subtitleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.LdTransactionsLoaded", nil), (long)_lastTotalCalls];
     }
 }
 
@@ -1158,7 +1158,7 @@ static NSInteger const kPageSize = 50;
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"🌐 Admin Ledger";
+    self.title = NSLocalizedString(@"EZLedger.AdminLedger", nil);
     self.view.backgroundColor = EZBg();
     self.rows    = [NSMutableArray array];
     self.hasMore = YES;
@@ -1198,7 +1198,7 @@ static NSInteger const kPageSize = 50;
     self.exportButton.tintColor = EZGold();
 
     self.excludeButton = [[UIBarButtonItem alloc]
-        initWithTitle:@"Exclude"
+        initWithTitle:NSLocalizedString(@"EZLedger.Exclude843F", nil)
                 style:UIBarButtonItemStylePlain
                target:self
                action:@selector(excludeButtonTapped)];
@@ -1222,7 +1222,7 @@ static NSInteger const kPageSize = 50;
     // Fetches are debounced 0.4s after the last keystroke to avoid hammering
     // the server on every character. Clearing the field instantly resets.
     self.searchBar                    = [UISearchBar new];
-    self.searchBar.placeholder        = @"Email, or features separated by commas";
+    self.searchBar.placeholder        = NSLocalizedString(@"EZLedger.EmailOrFeaturesSeparatedByCommas", nil);
     self.searchBar.searchBarStyle     = UISearchBarStyleMinimal;
     self.searchBar.barStyle           = UIBarStyleBlack;
     self.searchBar.tintColor          = EZGold();
@@ -1235,7 +1235,7 @@ static NSInteger const kPageSize = 50;
     // Status filter — uses the search bar's built-in scope bar rather than a
     // separate control. Filters client-side over whatever rows are already
     // loaded (see activeStatusFilter / refreshFilteredRows).
-    self.searchBar.scopeButtonTitles = @[@"All", @"Completed", @"Pending", @"Error"];
+    self.searchBar.scopeButtonTitles = @[NSLocalizedString(@"EZLedger.All", nil), NSLocalizedString(@"EZLedger.Completed07CA", nil), NSLocalizedString(@"EZLedger.Pending2D13", nil), NSLocalizedString(@"EZLedger.Error902B", nil)];
     self.searchBar.showsScopeBar     = YES;
     self.searchBar.selectedScopeButtonIndex = 0;
 
@@ -1285,7 +1285,7 @@ static NSInteger const kPageSize = 50;
     // ── Empty state label ─────────────────────────────────────────────────────
     self.emptyLabel               = [UILabel new];
     self.emptyLabel.numberOfLines = 0;
-    self.emptyLabel.text          = @"No transactions found.";
+    self.emptyLabel.text          = NSLocalizedString(@"EZLedger.NoTransactionsFound", nil);
     self.emptyLabel.textColor     = EZMuted();
     self.emptyLabel.font          = [UIFont systemFontOfSize:15];
     self.emptyLabel.textAlignment = NSTextAlignmentCenter;
@@ -1307,8 +1307,8 @@ static NSInteger const kPageSize = 50;
 
 - (void)promptForAdminSecretThenFetchPage:(NSInteger)offset {
     UIAlertController *secretAlert = [UIAlertController
-        alertControllerWithTitle:@"Admin Secret Required"
-                         message:@"Enter the ADMIN_SECRET value from your Supabase edge function environment."
+        alertControllerWithTitle:NSLocalizedString(@"EZLedger.AdminSecretRequired", nil)
+                         message:NSLocalizedString(@"EZLedger.EnterTheAdminSecretValueFrom", nil)
                   preferredStyle:UIAlertControllerStyleAlert];
 
     [secretAlert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
@@ -1317,11 +1317,11 @@ static NSInteger const kPageSize = 50;
         textField.autocorrectionType = UITextAutocorrectionTypeNo;
     }];
 
-    [secretAlert addAction:[UIAlertAction actionWithTitle:@"Cancel"
+    [secretAlert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZLedger.Cancel", nil)
                                                     style:UIAlertActionStyleCancel
                                                   handler:nil]];
 
-    [secretAlert addAction:[UIAlertAction actionWithTitle:@"Continue"
+    [secretAlert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZLedger.Continue", nil)
                                                     style:UIAlertActionStyleDefault
                                                   handler:^(UIAlertAction *action) {
         NSString *enteredSecret = secretAlert.textFields.firstObject.text;
@@ -1428,26 +1428,26 @@ static NSInteger const kPageSize = 50;
 
 - (void)presentGrantCoinsSheetForUserId:(NSString *)userId email:(NSString *)email {
     NSString *displayEmail = email.length ? email : (userId.length ? userId : @"(unknown account)");
-    UIAlertController *choice = [UIAlertController alertControllerWithTitle:@"Manual Coin Adjustment"
-                                                                     message:[NSString stringWithFormat:@"Account: %@", displayEmail]
+    UIAlertController *choice = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZLedger.ManualCoinAdjustment", nil)
+                                                                     message:[NSString stringWithFormat:NSLocalizedString(@"EZLedger.Account", nil), displayEmail]
                                                               preferredStyle:UIAlertControllerStyleActionSheet];
     __weak typeof(self) weakSelf = self;
-    [choice addAction:[UIAlertAction actionWithTitle:@"Grant Coins"
+    [choice addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZLedger.GrantCoins", nil)
                                                 style:UIAlertActionStyleDefault
                                               handler:^(__unused UIAlertAction *action) {
         [weakSelf presentCoinAdjustmentSheetForUserId:userId email:email reversal:NO];
     }]];
-    [choice addAction:[UIAlertAction actionWithTitle:@"Reverse Previous Grant"
+    [choice addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZLedger.ReversePreviousGrant", nil)
                                                 style:UIAlertActionStyleDestructive
                                               handler:^(__unused UIAlertAction *action) {
         [weakSelf presentCoinAdjustmentSheetForUserId:userId email:email reversal:YES];
     }]];
-    [choice addAction:[UIAlertAction actionWithTitle:@"Rename Display Name"
+    [choice addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZLedger.RenameDisplayName", nil)
                                                 style:UIAlertActionStyleDefault
                                               handler:^(__unused UIAlertAction *action) {
         [weakSelf presentRenameDisplayNameForUserId:userId email:email];
     }]];
-    [choice addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [choice addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZLedger.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
     choice.popoverPresentationController.sourceView = self.view;
     choice.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds), 1, 1);
     [self presentViewController:choice animated:YES completion:nil];
@@ -1461,7 +1461,7 @@ static NSInteger const kPageSize = 50;
     NSString *ledgerTerm = isReversal ? @"manual reversal" : @"manual grant";
 
     UIAlertController *inputAlert = [UIAlertController
-        alertControllerWithTitle:[NSString stringWithFormat:@"%@ Manual Coins", verb]
+        alertControllerWithTitle:[NSString stringWithFormat:NSLocalizedString(@"EZLedger.ManualCoins", nil), verb]
                          message:[NSString stringWithFormat:
                             @"Account: %@\n\nEnter how many coins to %@ and a short reason. "
                             @"This is logged to the ledger as a %@; prior entries remain visible.",
@@ -1469,20 +1469,20 @@ static NSInteger const kPageSize = 50;
                   preferredStyle:UIAlertControllerStyleAlert];
 
     [inputAlert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-        textField.placeholder = isReversal ? @"Coins to remove (e.g. 100)" : @"Coins to grant (e.g. 100)";
+        textField.placeholder = isReversal ? NSLocalizedString(@"EZLedger.CoinsToRemoveEG100", nil) : NSLocalizedString(@"EZLedger.CoinsToGrantEG100", nil);
         textField.keyboardType = UIKeyboardTypeNumberPad;
     }];
     [inputAlert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-        textField.placeholder = @"Reason (e.g. refund for failed image gen)";
+        textField.placeholder = NSLocalizedString(@"EZLedger.ReasonEGRefundForFailed", nil);
         textField.autocapitalizationType = UITextAutocapitalizationTypeSentences;
     }];
 
-    [inputAlert addAction:[UIAlertAction actionWithTitle:@"Cancel"
+    [inputAlert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZLedger.Cancel", nil)
                                                     style:UIAlertActionStyleCancel
                                                   handler:nil]];
 
     __weak typeof(self) weakSelf = self;
-    [inputAlert addAction:[UIAlertAction actionWithTitle:@"Next"
+    [inputAlert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZLedger.Next", nil)
                                                     style:UIAlertActionStyleDefault
                                                   handler:^(UIAlertAction *action) {
         NSString *amountText = inputAlert.textFields.firstObject.text;
@@ -1495,13 +1495,13 @@ static NSInteger const kPageSize = 50;
                 [NSCharacterSet characterSetWithCharactersInString:amountText]];
 
         if (!amountLooksNumeric || amount <= 0) {
-            [weakSelf presentSimpleAlertWithTitle:@"Invalid Amount"
-                                          message:@"Enter a whole number of coins greater than zero."];
+            [weakSelf presentSimpleAlertWithTitle:NSLocalizedString(@"EZLedger.InvalidAmount", nil)
+                                          message:NSLocalizedString(@"EZLedger.EnterAWholeNumberOfCoins", nil)];
             return;
         }
         if (reason.length == 0) {
-            [weakSelf presentSimpleAlertWithTitle:@"Reason Required"
-                                          message:@"A short reason is required so this grant is traceable later."];
+            [weakSelf presentSimpleAlertWithTitle:NSLocalizedString(@"EZLedger.ReasonRequired", nil)
+                                          message:NSLocalizedString(@"EZLedger.AShortReasonIsRequiredSo", nil)];
             return;
         }
 
@@ -1524,16 +1524,16 @@ static NSInteger const kPageSize = 50;
                                            reversal:(BOOL)isReversal {
     NSString *verb = isReversal ? @"Reverse" : @"Grant";
     UIAlertController *confirm = [UIAlertController
-        alertControllerWithTitle:[NSString stringWithFormat:@"Confirm %@", verb]
+        alertControllerWithTitle:[NSString stringWithFormat:NSLocalizedString(@"EZLedger.Confirm", nil), verb]
                          message:[NSString stringWithFormat:
                             @"%@ %ld coins %@:\n%@\n\nReason: %@\n\nThis creates a permanent, auditable ledger entry.",
                             verb, (long)amount, isReversal ? @"from" : @"to", email, reason]
                   preferredStyle:UIAlertControllerStyleAlert];
 
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZLedger.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
 
     __weak typeof(self) weakSelf = self;
-    [confirm addAction:[UIAlertAction actionWithTitle:isReversal ? @"Reverse Coins" : @"Grant Coins"
+    [confirm addAction:[UIAlertAction actionWithTitle:isReversal ? NSLocalizedString(@"EZLedger.ReverseCoins", nil) : NSLocalizedString(@"EZLedger.GrantCoins", nil)
                                                  style:UIAlertActionStyleDestructive
                                                handler:^(UIAlertAction *action) {
         [weakSelf performCoinAdjustmentForUserId:userId email:email amount:amount reason:reason reversal:isReversal];
@@ -1548,12 +1548,12 @@ static NSInteger const kPageSize = 50;
                                  reason:(NSString *)reason
                               reversal:(BOOL)isReversal {
     if (!self.adminSecret.length) {
-        [self presentSimpleAlertWithTitle:@"Not Authenticated"
-                                  message:@"Admin secret is missing — pull to refresh the ledger to re-enter it, then try again."];
+        [self presentSimpleAlertWithTitle:NSLocalizedString(@"EZLedger.NotAuthenticated", nil)
+                                  message:NSLocalizedString(@"EZLedger.AdminSecretIsMissingPullTo", nil)];
         return;
     }
     if (![EZAuthManager shared].accessToken) {
-        [self presentSimpleAlertWithTitle:@"Not Authenticated" message:@"No active session was found."];
+        [self presentSimpleAlertWithTitle:NSLocalizedString(@"EZLedger.NotAuthenticated", nil) message:NSLocalizedString(@"EZLedger.NoActiveSessionWasFound", nil)];
         return;
     }
 
@@ -1564,8 +1564,8 @@ static NSInteger const kPageSize = 50;
             dispatch_async(dispatch_get_main_queue(), ^{
                 typeof(self) self = weakSelf;
                 [self.spinner stopAnimating];
-                [self presentSimpleAlertWithTitle:@"Not Authenticated"
-                                           message:tokenError.localizedDescription ?: @"Your session could not be refreshed."];
+                [self presentSimpleAlertWithTitle:NSLocalizedString(@"EZLedger.NotAuthenticated", nil)
+                                           message:tokenError.localizedDescription ?: NSLocalizedString(@"EZLedger.YourSessionCouldNotBeRefreshed", nil)];
             });
             return;
         }
@@ -1603,7 +1603,7 @@ static NSInteger const kPageSize = 50;
                     strongSelf.adminSecret = nil;
                     [[NSUserDefaults standardUserDefaults] removeObjectForKey:kAdminSecretUDKey];
                 }
-                [strongSelf presentSimpleAlertWithTitle:@"Grant Failed" message:detail];
+                [strongSelf presentSimpleAlertWithTitle:NSLocalizedString(@"EZLedger.GrantFailed", nil) message:detail];
                 return;
             }
 
@@ -1621,7 +1621,7 @@ static NSInteger const kPageSize = 50;
 - (void)presentRenameDisplayNameForUserId:(NSString *)userId email:(NSString *)email {
     NSString *displayEmail = email.length ? email : (userId.length ? userId : @"(unknown account)");
     UIAlertController *inputAlert = [UIAlertController
-        alertControllerWithTitle:@"Rename Display Name"
+        alertControllerWithTitle:NSLocalizedString(@"EZLedger.RenameDisplayName", nil)
                          message:[NSString stringWithFormat:
                             @"Account: %@\n\nEnter the new lounge display name for this account. "
                             @"It replaces the current name everywhere the profile is shown.",
@@ -1629,23 +1629,23 @@ static NSInteger const kPageSize = 50;
                   preferredStyle:UIAlertControllerStyleAlert];
 
     [inputAlert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-        textField.placeholder = @"New display name";
+        textField.placeholder = NSLocalizedString(@"EZLedger.NewDisplayName", nil);
         textField.autocapitalizationType = UITextAutocapitalizationTypeWords;
         textField.autocorrectionType = UITextAutocorrectionTypeNo;
     }];
 
-    [inputAlert addAction:[UIAlertAction actionWithTitle:@"Cancel"
+    [inputAlert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZLedger.Cancel", nil)
                                                     style:UIAlertActionStyleCancel
                                                   handler:nil]];
     __weak typeof(self) weakSelf = self;
-    [inputAlert addAction:[UIAlertAction actionWithTitle:@"Rename"
+    [inputAlert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZLedger.Rename", nil)
                                                     style:UIAlertActionStyleDestructive
                                                   handler:^(__unused UIAlertAction *action) {
         NSString *newName = [inputAlert.textFields.firstObject.text
             stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
         if (newName.length < 2) {
-            [weakSelf presentSimpleAlertWithTitle:@"Name Too Short"
-                                          message:@"Choose a display name with at least 2 characters."];
+            [weakSelf presentSimpleAlertWithTitle:NSLocalizedString(@"EZLedger.NameTooShort", nil)
+                                          message:NSLocalizedString(@"EZLedger.ChooseADisplayNameWithAt", nil)];
             return;
         }
         [weakSelf performRenameDisplayNameForUserId:userId email:email newName:newName];
@@ -1658,12 +1658,12 @@ static NSInteger const kPageSize = 50;
                                     email:(NSString *)email
                                   newName:(NSString *)newName {
     if (!self.adminSecret.length) {
-        [self presentSimpleAlertWithTitle:@"Not Authenticated"
-                                  message:@"Admin secret is missing — pull to refresh the ledger to re-enter it, then try again."];
+        [self presentSimpleAlertWithTitle:NSLocalizedString(@"EZLedger.NotAuthenticated", nil)
+                                  message:NSLocalizedString(@"EZLedger.AdminSecretIsMissingPullTo", nil)];
         return;
     }
     if (![EZAuthManager shared].accessToken) {
-        [self presentSimpleAlertWithTitle:@"Not Authenticated" message:@"No active session was found."];
+        [self presentSimpleAlertWithTitle:NSLocalizedString(@"EZLedger.NotAuthenticated", nil) message:NSLocalizedString(@"EZLedger.NoActiveSessionWasFound", nil)];
         return;
     }
 
@@ -1674,8 +1674,8 @@ static NSInteger const kPageSize = 50;
             dispatch_async(dispatch_get_main_queue(), ^{
                 typeof(self) self = weakSelf;
                 [self.spinner stopAnimating];
-                [self presentSimpleAlertWithTitle:@"Not Authenticated"
-                                           message:tokenError.localizedDescription ?: @"Your session could not be refreshed."];
+                [self presentSimpleAlertWithTitle:NSLocalizedString(@"EZLedger.NotAuthenticated", nil)
+                                           message:tokenError.localizedDescription ?: NSLocalizedString(@"EZLedger.YourSessionCouldNotBeRefreshed", nil)];
             });
             return;
         }
@@ -1710,7 +1710,7 @@ static NSInteger const kPageSize = 50;
                     strongSelf.adminSecret = nil;
                     [[NSUserDefaults standardUserDefaults] removeObjectForKey:kAdminSecretUDKey];
                 }
-                [strongSelf presentSimpleAlertWithTitle:@"Rename Failed" message:detail];
+                [strongSelf presentSimpleAlertWithTitle:NSLocalizedString(@"EZLedger.RenameFailed", nil) message:detail];
                 return;
             }
 
@@ -1719,7 +1719,7 @@ static NSInteger const kPageSize = 50;
 
             NSString *oldName = [body[@"old_name"] isKindOfClass:[NSString class]] ? body[@"old_name"] : @"";
             NSString *savedName = [body[@"new_name"] isKindOfClass:[NSString class]] ? body[@"new_name"] : newName;
-            [strongSelf presentSimpleAlertWithTitle:@"Display Name Updated"
+            [strongSelf presentSimpleAlertWithTitle:NSLocalizedString(@"EZLedger.DisplayNameUpdated", nil)
                                             message:oldName.length
                                                 ? [NSString stringWithFormat:@"Renamed %@ to %@.", oldName, savedName]
                                                 : [NSString stringWithFormat:@"Display name set to %@.", savedName]];
@@ -1857,13 +1857,13 @@ static NSInteger const kExportPageSize  = 1000;
                     @"Apply a tighter filter to export the full set.",
                     (long)kExportRowLimit, (long)kExportRowLimit];
                 UIAlertController *alert = [UIAlertController
-                    alertControllerWithTitle:@"Large Dataset"
+                    alertControllerWithTitle:NSLocalizedString(@"EZLedger.LargeDataset", nil)
                                      message:msg
                               preferredStyle:UIAlertControllerStyleAlert];
-                [alert addAction:[UIAlertAction actionWithTitle:@"Cancel"
+                [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZLedger.Cancel", nil)
                                                           style:UIAlertActionStyleCancel
                                                         handler:nil]];
-                [alert addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"Export %ld Rows", (long)kExportRowLimit]
+                [alert addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:NSLocalizedString(@"EZLedger.ExportLdRows", nil), (long)kExportRowLimit]
                                                           style:UIAlertActionStyleDefault
                                                         handler:^(UIAlertAction *a) {
                     [self presentExportOptionsWithRows:allRows];
@@ -1947,8 +1947,8 @@ static NSInteger const kExportPageSize  = 1000;
 - (void)presentExportOptionsWithRows:(NSArray<NSDictionary *> *)rows {
     if (rows.count == 0) {
         UIAlertController *empty = [UIAlertController
-            alertControllerWithTitle:@"Nothing to Export"
-                             message:@"No rows match the current filter."
+            alertControllerWithTitle:NSLocalizedString(@"EZLedger.NothingToExport", nil)
+                             message:NSLocalizedString(@"EZLedger.NoRowsMatchTheCurrentFilter", nil)
                       preferredStyle:UIAlertControllerStyleAlert];
         [empty addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:empty animated:YES completion:nil];
@@ -1958,15 +1958,15 @@ static NSInteger const kExportPageSize  = 1000;
     NSString *filterDesc = self.activeSearchQuery.length > 0
         ? [NSString stringWithFormat:@"Filter: %@  —  ", self.activeSearchQuery]
         : @"";
-    NSString *subtitle = [NSString stringWithFormat:@"%@%ld rows", filterDesc, (long)rows.count];
+    NSString *subtitle = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.LdRows", nil), filterDesc, (long)rows.count];
 
     UIAlertController *formatPicker = [UIAlertController
-        alertControllerWithTitle:@"Export Ledger"
+        alertControllerWithTitle:NSLocalizedString(@"EZLedger.ExportLedger", nil)
                          message:subtitle
                   preferredStyle:UIAlertControllerStyleActionSheet];
 
     [formatPicker addAction:[UIAlertAction
-        actionWithTitle:@"CSV  —  Spreadsheet / Numbers / Excel"
+        actionWithTitle:NSLocalizedString(@"EZLedger.CsvSpreadsheetNumbersExcel", nil)
                   style:UIAlertActionStyleDefault
                 handler:^(UIAlertAction *action) {
             NSData   *csvData  = [self generateCSVFromRows:rows];
@@ -1975,7 +1975,7 @@ static NSInteger const kExportPageSize  = 1000;
     }]];
 
     [formatPicker addAction:[UIAlertAction
-        actionWithTitle:@"PDF  —  Formatted Report"
+        actionWithTitle:NSLocalizedString(@"EZLedger.PdfFormattedReport", nil)
                   style:UIAlertActionStyleDefault
                 handler:^(UIAlertAction *action) {
             NSData   *pdfData  = [self generatePDFFromRows:rows];
@@ -1983,7 +1983,7 @@ static NSInteger const kExportPageSize  = 1000;
             [self presentShareSheetWithData:pdfData fileName:fileName];
     }]];
 
-    [formatPicker addAction:[UIAlertAction actionWithTitle:@"Cancel"
+    [formatPicker addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZLedger.Cancel", nil)
                                                      style:UIAlertActionStyleCancel
                                                    handler:nil]];
 
@@ -2228,8 +2228,8 @@ static NSInteger const kExportPageSize  = 1000;
 - (void)presentShareSheetWithData:(NSData *)fileData fileName:(NSString *)fileName {
     if (!fileData.length) {
         UIAlertController *alert = [UIAlertController
-            alertControllerWithTitle:@"Export Failed"
-                             message:@"The file could not be generated."
+            alertControllerWithTitle:NSLocalizedString(@"EZLedger.ExportFailed", nil)
+                             message:NSLocalizedString(@"EZLedger.TheFileCouldNotBeGenerated", nil)
                       preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];
@@ -2244,7 +2244,7 @@ static NSInteger const kExportPageSize  = 1000;
 
     if (writeError) {
         UIAlertController *alert = [UIAlertController
-            alertControllerWithTitle:@"Export Failed"
+            alertControllerWithTitle:NSLocalizedString(@"EZLedger.ExportFailed", nil)
                              message:writeError.localizedDescription
                       preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
@@ -2353,7 +2353,7 @@ static NSInteger const kExportPageSize  = 1000;
     if (self.filteredRows.count == 0) {
         self.emptyLabel.text = filterParts.count
             ? [NSString stringWithFormat:@"No results for \"%@\"", [filterParts componentsJoinedByString:@" • "]]
-            : @"No transactions found.";
+            : NSLocalizedString(@"EZLedger.NoTransactionsFound", nil);
     }
 }
 
@@ -2373,7 +2373,7 @@ static NSInteger const kExportPageSize  = 1000;
 }
 
 - (void)updateExcludeButtonAppearance {
-    self.excludeButton.title = self.excludesFeature ? @"Exclude ✓" : @"Exclude";
+    self.excludeButton.title = self.excludesFeature ? NSLocalizedString(@"EZLedger.Exclude", nil) : NSLocalizedString(@"EZLedger.Exclude843F", nil);
     self.excludeButton.tintColor = self.excludesFeature ? [UIColor systemRedColor] : EZGold();
 }
 

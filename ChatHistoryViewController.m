@@ -550,7 +550,7 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     plusButton.backgroundColor = [EZTheme goldColor];
     plusButton.layer.cornerRadius = 14;
     plusButton.layer.masksToBounds = YES;
-    plusButton.accessibilityIdentifier = @"coinStore";
+    plusButton.accessibilityIdentifier = NSLocalizedString(@"EZDrawer.Coinstore", nil);
     plusButton.accessibilityLabel = NSLocalizedString(@"EZNav.CoinStore", nil);
     [plusButton addTarget:self action:@selector(bottomBarButtonTapped:)
          forControlEvents:UIControlEventTouchUpInside];
@@ -875,11 +875,11 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         // Empty state row
         if (@available(iOS 14.0, *)) {
             UIListContentConfiguration *cfg = cell.defaultContentConfiguration;
-            cfg.text                  = self.loadingThreads ? @"Loading conversations…" : @"No saved conversations";
+            cfg.text                  = self.loadingThreads ? NSLocalizedString(@"EZDrawer.LoadingConversations", nil) : NSLocalizedString(@"EZDrawer.NoSavedConversations", nil);
             cfg.textProperties.color  = [EZTheme secondaryTextColor];
             cell.contentConfiguration = cfg;
         } else {
-            cell.textLabel.text      = self.loadingThreads ? @"Loading conversations…" : @"No saved conversations";
+            cell.textLabel.text      = self.loadingThreads ? NSLocalizedString(@"EZDrawer.LoadingConversations", nil) : NSLocalizedString(@"EZDrawer.NoSavedConversations", nil);
             cell.textLabel.textColor = [EZTheme secondaryTextColor];
         }
         cell.userInteractionEnabled = NO;
@@ -906,14 +906,14 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
 
     if (@available(iOS 14.0, *)) {
         UIListContentConfiguration *cfg  = cell.defaultContentConfiguration;
-        cfg.text                         = thread.title ?: @"Untitled";
+        cfg.text                         = thread.title ?: NSLocalizedString(@"EZDrawer.Untitled", nil);
         cfg.textProperties.color         = [EZTheme primaryTextColor];
         cfg.textProperties.numberOfLines = 2;
         cfg.secondaryText                = subtitle;
         cfg.secondaryTextProperties.color = [EZTheme secondaryTextColor];
         cell.contentConfiguration        = cfg;
     } else {
-        cell.textLabel.text              = thread.title ?: @"Untitled";
+        cell.textLabel.text              = thread.title ?: NSLocalizedString(@"EZDrawer.Untitled", nil);
         cell.textLabel.numberOfLines     = 2;
         cell.textLabel.textColor         = [EZTheme primaryTextColor];
         cell.detailTextLabel.text        = subtitle;
@@ -964,7 +964,7 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     self.restoreCardView = card;
 
     UILabel *title = [[UILabel alloc] init];
-    title.text = @"Restore Conversation?";
+    title.text = NSLocalizedString(@"EZDrawer.RestoreConversation", nil);
     title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
     title.textColor = [EZTheme primaryTextColor];
     title.textAlignment = NSTextAlignmentCenter;
@@ -972,7 +972,7 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     title.translatesAutoresizingMaskIntoConstraints = NO;
 
     UILabel *message = [[UILabel alloc] init];
-    message.text = @"Your current chat has been saved and can be restored later.";
+    message.text = NSLocalizedString(@"EZDrawer.YourCurrentChatHasBeenSaved", nil);
     message.font = [UIFont systemFontOfSize:15 weight:UIFontWeightRegular];
     message.textColor = [EZTheme secondaryTextColor];
     message.textAlignment = NSTextAlignmentCenter;
@@ -980,7 +980,7 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     message.translatesAutoresizingMaskIntoConstraints = NO;
 
     UIButton *restoreButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [restoreButton setTitle:@"Restore" forState:UIControlStateNormal];
+    [restoreButton setTitle:NSLocalizedString(@"EZDrawer.Restore", nil) forState:UIControlStateNormal];
     [restoreButton setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
     restoreButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
     restoreButton.backgroundColor = [EZTheme goldColor];
@@ -988,7 +988,7 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     restoreButton.translatesAutoresizingMaskIntoConstraints = NO;
 
     UIButton *cancelButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [cancelButton setTitle:@"Cancel" forState:UIControlStateNormal];
+    [cancelButton setTitle:NSLocalizedString(@"EZDrawer.Cancel", nil) forState:UIControlStateNormal];
     [cancelButton setTitleColor:[EZTheme secondaryTextColor] forState:UIControlStateNormal];
     cancelButton.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
     cancelButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -1032,8 +1032,8 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
             EZChatThread *full = EZThreadLoad(stub.threadID);
             if (!full) {
                 UIAlertController *err = [UIAlertController
-                    alertControllerWithTitle:@"Error"
-                                     message:@"Could not load this conversation."
+                    alertControllerWithTitle:NSLocalizedString(@"EZDrawer.Error", nil)
+                                     message:NSLocalizedString(@"EZDrawer.CouldNotLoadThisConversation", nil)
                               preferredStyle:UIAlertControllerStyleAlert];
                 [err addAction:[UIAlertAction actionWithTitle:@"OK"
                                                        style:UIAlertActionStyleDefault handler:nil]];
@@ -1121,11 +1121,11 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
         (unsigned long)self.threads.count];
 
     UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:@"Delete All History?"
+        alertControllerWithTitle:NSLocalizedString(@"EZDrawer.DeleteAllHistory", nil)
                          message:msg
                   preferredStyle:UIAlertControllerStyleAlert];
 
-    [alert addAction:[UIAlertAction actionWithTitle:@"Delete All"
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZDrawer.DeleteAll", nil)
                                                style:UIAlertActionStyleDestructive
                                              handler:^(UIAlertAction *a) {
         for (EZChatThread *t in self.threads) EZThreadDelete(t.threadID);
@@ -1133,7 +1133,7 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
         [self reload];
     }]];
 
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel"
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZDrawer.Cancel", nil)
                                                style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }

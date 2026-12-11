@@ -32,7 +32,7 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Featured TTS Queue";
+    self.title = NSLocalizedString(@"EZTTSQueue.FeaturedTtsQueue", nil);
     self.view.backgroundColor = [EZTheme backgroundColor];
     self.tableView.backgroundColor = [EZTheme backgroundColor];
     self.tableView.separatorColor = [EZTheme hairlineColor];
@@ -52,7 +52,7 @@
         dispatch_async(dispatch_get_main_queue(), ^{
             [weakSelf.refreshControl endRefreshing];
             if (error) {
-                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't load the queue"
+                UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZTTSQueue.CouldnTLoadTheQueue", nil)
                                                                                  message:error.localizedDescription
                                                                           preferredStyle:UIAlertControllerStyleAlert];
                 [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
@@ -138,7 +138,7 @@
     [[EZMediaPlayerManager sharedManager] playItem:
         [EZMediaPlayerItem itemWithIdentifier:[@"ezttspreview:" stringByAppendingString:clipID]
                                         title:title
-                                     subtitle:@"Featured TTS · review preview"
+                                     subtitle:NSLocalizedString(@"EZTTSQueue.FeaturedTtsReviewPreview", nil)
                                       fileURL:[NSURL URLWithString:preview]
                                  durationHint:0]];
 }
