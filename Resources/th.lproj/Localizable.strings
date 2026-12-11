@@ -1272,7 +1272,7 @@
 "EZSettings.ManageGithub" = "จัดการ GitHub";
 "EZSupport.SupportFeedback" = "การสนับสนุนและข้อเสนอแนะ";
 "EZSupport.Send" = "ส่ง";
-"EZSupport.DescribeYourIssueOrFeedbackBelow" = "อธิบายปัญหาหรือข้อเสนอแนะของคุณด้านล่าง การตั้งค่าแอปปัจจุบันของคุณ ";
+"EZSupport.DescribeYourIssueOrFeedbackBelow" = "อธิบายปัญหาหรือข้อเสนอแนะของคุณด้านล่าง การตั้งค่าแอปปัจจุบันของคุณ (ไม่มีคีย์ API) จะถูกรวมโดยอัตโนมัติเพื่อช่วยวินิจฉัยปัญหา";
 "EZSupport.YourMessage" = "ข้อความของคุณ:";
 "EZSupport.DescribeYourIssueOrFeedbackHere" = "อธิบายปัญหาหรือข้อเสนอแนะของคุณที่นี่...";
 "EZSupport.IncludeDebugLog" = "รวมบันทึกดีบัก";
@@ -1293,12 +1293,12 @@
 "EZSupport.MessageRequired" = "ต้องมีข้อความ";
 "EZSupport.PleaseDescribeYourIssueOrFeedback" = "โปรดอธิบายปัญหาหรือข้อเสนอแนะของคุณก่อนส่ง";
 "EZSupport.SupportUnavailable" = "การสนับสนุนไม่พร้อมใช้งาน";
-"EZSupport.SupportContactCouldNotBeLoaded" = "ไม่สามารถโหลดผู้ติดต่อการสนับสนุนได้ ";
+"EZSupport.SupportContactCouldNotBeLoaded" = "ไม่สามารถโหลดผู้ติดต่อการสนับสนุนได้ โปรดอัปเดตแอปแล้วลองอีกครั้ง";
 "EZSupport.EzcompleteaiVSupportRequest" = "EZCompleteAI v%@ — คำขอการสนับสนุน";
 "EZSupport.NoMailAppFound" = "ไม่พบแอปเมล";
-"EZSupport.CouldNotFindAMailApp" = "ไม่พบแอปเมลสำหรับส่ง ";
+"EZSupport.CouldNotFindAMailApp" = "ไม่พบแอปเมลสำหรับส่ง โปรดติดตั้งหรือตั้งค่าแอปอีเมลแล้วลองอีกครั้ง";
 "EZSupport.CouldNotOpenMail" = "ไม่สามารถเปิดเมลได้";
-"EZSupport.TheMailAppCouldNotBe" = "ไม่สามารถเปิดแอปเมลได้ ";
+"EZSupport.TheMailAppCouldNotBe" = "ไม่สามารถเปิดแอปเมลได้ โปรดลองอีกครั้งหรือส่งความคิดเห็นด้วยตนเอง";
 "EZSupport.MailSendFailed" = "ส่งเมลล้มเหลว: %@";
 "EZSupport.UnknownError" = "ข้อผิดพลาดที่ไม่ทราบสาเหตุ";
 "EZSupport.SendFailed" = "ส่งล้มเหลว";

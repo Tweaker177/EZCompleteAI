@@ -1272,7 +1272,7 @@
 "EZSettings.ManageGithub" = "GitHub verwalten";
 "EZSupport.SupportFeedback" = "Support & Feedback";
 "EZSupport.Send" = "Senden";
-"EZSupport.DescribeYourIssueOrFeedbackBelow" = "Beschreibe unten dein Problem oder Feedback. Deine aktuellen App-Einstellungen ";
+"EZSupport.DescribeYourIssueOrFeedbackBelow" = "Beschreibe unten dein Problem oder Feedback. Deine aktuellen App-Einstellungen (ohne API-Schlüssel) werden automatisch mitgesendet, um bei der Fehlerdiagnose zu helfen.";
 "EZSupport.YourMessage" = "Deine Nachricht:";
 "EZSupport.DescribeYourIssueOrFeedbackHere" = "Beschreibe hier dein Problem oder Feedback...";
 "EZSupport.IncludeDebugLog" = "Debug-Log einbeziehen";
@@ -1293,12 +1293,12 @@
 "EZSupport.MessageRequired" = "Nachricht erforderlich";
 "EZSupport.PleaseDescribeYourIssueOrFeedback" = "Bitte beschreibe dein Problem oder Feedback, bevor du sendest.";
 "EZSupport.SupportUnavailable" = "Support nicht verfügbar";
-"EZSupport.SupportContactCouldNotBeLoaded" = "Support-Kontakt konnte nicht geladen werden. ";
+"EZSupport.SupportContactCouldNotBeLoaded" = "Support-Kontakt konnte nicht geladen werden. Bitte aktualisiere die App und versuche es erneut.";
 "EZSupport.EzcompleteaiVSupportRequest" = "EZCompleteAI v%@ — Support-Anfrage";
 "EZSupport.NoMailAppFound" = "Keine Mail-App gefunden";
-"EZSupport.CouldNotFindAMailApp" = "Es wurde keine Mail-App zum Senden gefunden. ";
+"EZSupport.CouldNotFindAMailApp" = "Es wurde keine Mail-App zum Senden gefunden. Bitte installiere oder konfiguriere eine Mail-App und versuche es erneut.";
 "EZSupport.CouldNotOpenMail" = "Mail konnte nicht geöffnet werden";
-"EZSupport.TheMailAppCouldNotBe" = "Die Mail-App konnte nicht geöffnet werden. ";
+"EZSupport.TheMailAppCouldNotBe" = "Die Mail-App konnte nicht geöffnet werden. Bitte versuche es erneut oder sende das Feedback manuell.";
 "EZSupport.MailSendFailed" = "Senden der Mail fehlgeschlagen: %@";
 "EZSupport.UnknownError" = "Unbekannter Fehler.";
 "EZSupport.SendFailed" = "Senden fehlgeschlagen";

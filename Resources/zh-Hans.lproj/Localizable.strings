@@ -1272,7 +1272,7 @@
 "EZSettings.ManageGithub" = "管理 GitHub";
 "EZSupport.SupportFeedback" = "支持与反馈";
 "EZSupport.Send" = "发送";
-"EZSupport.DescribeYourIssueOrFeedbackBelow" = "请在下方描述你的问题或反馈。你当前的应用设置 ";
+"EZSupport.DescribeYourIssueOrFeedbackBelow" = "请在下方描述你的问题或反馈。你当前的应用设置 （不含 API 密钥）将自动附带，以帮助诊断问题。";
 "EZSupport.YourMessage" = "你的消息：";
 "EZSupport.DescribeYourIssueOrFeedbackHere" = "在此描述你的问题或反馈...";
 "EZSupport.IncludeDebugLog" = "包含调试日志";
@@ -1293,12 +1293,12 @@
 "EZSupport.MessageRequired" = "需要填写消息";
 "EZSupport.PleaseDescribeYourIssueOrFeedback" = "发送前请描述你的问题或反馈。";
 "EZSupport.SupportUnavailable" = "支持不可用";
-"EZSupport.SupportContactCouldNotBeLoaded" = "无法加载支持联系方式。 ";
+"EZSupport.SupportContactCouldNotBeLoaded" = "无法加载支持联系方式。 请更新应用后重试。";
 "EZSupport.EzcompleteaiVSupportRequest" = "EZCompleteAI v%@ — 支持请求";
 "EZSupport.NoMailAppFound" = "未找到邮件应用";
-"EZSupport.CouldNotFindAMailApp" = "找不到可用于发送的邮件应用。 ";
+"EZSupport.CouldNotFindAMailApp" = "找不到可用于发送的邮件应用。 请安装或配置邮件应用后重试。";
 "EZSupport.CouldNotOpenMail" = "无法打开邮件";
-"EZSupport.TheMailAppCouldNotBe" = "无法打开邮件应用。 ";
+"EZSupport.TheMailAppCouldNotBe" = "无法打开邮件应用。 请重试，或手动发送反馈。";
 "EZSupport.MailSendFailed" = "邮件发送失败：%@";
 "EZSupport.UnknownError" = "未知错误。";
 "EZSupport.SendFailed" = "发送失败";

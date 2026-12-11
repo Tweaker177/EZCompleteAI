@@ -119,8 +119,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
     introLabel.adjustsFontSizeToFitWidth = YES;
     introLabel.minimumScaleFactor = 0.5;
     introLabel.text =
-        NSLocalizedString(@"EZSupport.DescribeYourIssueOrFeedbackBelow", nil)
-         "(no API keys) will be included automatically to help diagnose problems.";
+        NSLocalizedString(@"EZSupport.DescribeYourIssueOrFeedbackBelow", nil);
     introLabel.font          = [UIFont systemFontOfSize:14];
     introLabel.textColor     = [UIColor secondaryLabelColor];
     introLabel.numberOfLines = 0;
@@ -394,7 +393,6 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
         UIAlertController *alert =
             [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZSupport.SupportUnavailable", nil)
                                                 message:NSLocalizedString(@"EZSupport.SupportContactCouldNotBeLoaded", nil)
-                                                         "Please update the app and try again."
                                          preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"OK"
                                                   style:UIAlertActionStyleDefault
@@ -635,7 +633,6 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
         UIAlertController *noMailAlert =
             [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZSupport.NoMailAppFound", nil)
                                                 message:NSLocalizedString(@"EZSupport.CouldNotFindAMailApp", nil)
-                                                         "Please install or configure a mail app and try again."
                                          preferredStyle:UIAlertControllerStyleAlert];
         [noMailAlert addAction:[UIAlertAction actionWithTitle:@"OK"
                                                         style:UIAlertActionStyleDefault
@@ -657,7 +654,6 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
                 UIAlertController *failAlert =
                     [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZSupport.CouldNotOpenMail", nil)
                                                         message:NSLocalizedString(@"EZSupport.TheMailAppCouldNotBe", nil)
-                                                                 "Please try again or send feedback manually."
                                                  preferredStyle:UIAlertControllerStyleAlert];
                 [failAlert addAction:[UIAlertAction actionWithTitle:@"OK"
                                                               style:UIAlertActionStyleDefault

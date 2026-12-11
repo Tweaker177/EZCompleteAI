@@ -1287,7 +1287,7 @@
 "EZSettings.ManageGithub" = "GitHub'ı Yönet";
 "EZSupport.SupportFeedback" = "Destek ve Geri Bildirim";
 "EZSupport.Send" = "Gönder";
-"EZSupport.DescribeYourIssueOrFeedbackBelow" = "Sorununu veya geri bildirimini aşağıda açıkla. Mevcut uygulama ayarların ";
+"EZSupport.DescribeYourIssueOrFeedbackBelow" = "Sorununu veya geri bildirimini aşağıda açıkla. Mevcut uygulama ayarların (API anahtarları hariç) sorunların teşhisine yardımcı olmak için otomatik olarak eklenecektir.";
 "EZSupport.YourMessage" = "Mesajın:";
 "EZSupport.DescribeYourIssueOrFeedbackHere" = "Sorununu veya geri bildirimini buraya açıkla...";
 "EZSupport.IncludeDebugLog" = "Hata ayıklama günlüğünü ekle";
@@ -1308,12 +1308,12 @@
 "EZSupport.MessageRequired" = "Mesaj Gerekli";
 "EZSupport.PleaseDescribeYourIssueOrFeedback" = "Göndermeden önce lütfen sorununu veya geri bildirimini açıkla.";
 "EZSupport.SupportUnavailable" = "Destek Kullanılamıyor";
-"EZSupport.SupportContactCouldNotBeLoaded" = "Destek iletişimi yüklenemedi. ";
+"EZSupport.SupportContactCouldNotBeLoaded" = "Destek iletişimi yüklenemedi. Lütfen uygulamayı güncelleyip tekrar deneyin.";
 "EZSupport.EzcompleteaiVSupportRequest" = "EZCompleteAI v%@ — Destek Talebi";
 "EZSupport.NoMailAppFound" = "Mail Uygulaması Bulunamadı";
-"EZSupport.CouldNotFindAMailApp" = "Göndermek için mail uygulaması bulunamadı. ";
+"EZSupport.CouldNotFindAMailApp" = "Göndermek için mail uygulaması bulunamadı. Lütfen bir posta uygulaması yükleyip veya yapılandırıp tekrar deneyin.";
 "EZSupport.CouldNotOpenMail" = "Mail Açılamadı";
-"EZSupport.TheMailAppCouldNotBe" = "Mail uygulaması açılamadı. ";
+"EZSupport.TheMailAppCouldNotBe" = "Mail uygulaması açılamadı. Lütfen tekrar deneyin veya geri bildirimi manuel olarak gönderin.";
 "EZSupport.MailSendFailed" = "Mail gönderme başarısız: %@";
 "EZSupport.UnknownError" = "Bilinmeyen hata.";
 "EZSupport.SendFailed" = "Gönderme Başarısız";

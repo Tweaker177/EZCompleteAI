@@ -1287,7 +1287,7 @@
 "EZSettings.ManageGithub" = "Kelola GitHub";
 "EZSupport.SupportFeedback" = "Dukungan & Masukan";
 "EZSupport.Send" = "Kirim";
-"EZSupport.DescribeYourIssueOrFeedbackBelow" = "Jelaskan masalah atau masukanmu di bawah. Pengaturan aplikasi saat ini ";
+"EZSupport.DescribeYourIssueOrFeedbackBelow" = "Jelaskan masalah atau masukanmu di bawah. Pengaturan aplikasi saat ini (tanpa kunci API) akan disertakan secara otomatis untuk membantu mendiagnosis masalah.";
 "EZSupport.YourMessage" = "Pesanmu:";
 "EZSupport.DescribeYourIssueOrFeedbackHere" = "Jelaskan masalah atau masukanmu di sini...";
 "EZSupport.IncludeDebugLog" = "Sertakan log debug";
@@ -1308,12 +1308,12 @@
 "EZSupport.MessageRequired" = "Pesan Diperlukan";
 "EZSupport.PleaseDescribeYourIssueOrFeedback" = "Silakan jelaskan masalah atau masukanmu sebelum mengirim.";
 "EZSupport.SupportUnavailable" = "Dukungan Tidak Tersedia";
-"EZSupport.SupportContactCouldNotBeLoaded" = "Kontak dukungan tidak dapat dimuat. ";
+"EZSupport.SupportContactCouldNotBeLoaded" = "Kontak dukungan tidak dapat dimuat. Silakan perbarui aplikasi dan coba lagi.";
 "EZSupport.EzcompleteaiVSupportRequest" = "EZCompleteAI v%@ — Permintaan Dukungan";
 "EZSupport.NoMailAppFound" = "Aplikasi Mail Tidak Ditemukan";
-"EZSupport.CouldNotFindAMailApp" = "Tidak dapat menemukan aplikasi mail untuk mengirim. ";
+"EZSupport.CouldNotFindAMailApp" = "Tidak dapat menemukan aplikasi mail untuk mengirim. Silakan instal atau konfigurasi aplikasi email dan coba lagi.";
 "EZSupport.CouldNotOpenMail" = "Tidak Dapat Membuka Mail";
-"EZSupport.TheMailAppCouldNotBe" = "Aplikasi mail tidak dapat dibuka. ";
+"EZSupport.TheMailAppCouldNotBe" = "Aplikasi mail tidak dapat dibuka. Silakan coba lagi atau kirim masukan secara manual.";
 "EZSupport.MailSendFailed" = "Pengiriman mail gagal: %@";
 "EZSupport.UnknownError" = "Error tidak diketahui.";
 "EZSupport.SendFailed" = "Pengiriman Gagal";
