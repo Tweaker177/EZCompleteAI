@@ -312,20 +312,19 @@ static NSString * const kEZMusicArtworkDisabledDefaultsKey = @"musicAutoArtworkD
     // Nothing to base a picture on.
     if (lyrics.length == 0 && style.length == 0 && title.length == 0) return @"";
 
+    // Purpose and material only — no art direction. Any style instruction
+    // here makes every cover come out the same; the model decides what
+    // this particular song's cover should look like.
     NSMutableString *prompt = [NSMutableString stringWithString:@"Album cover artwork for a song"];
     if (title.length > 0) [prompt appendFormat:@" titled \"%@\"", title];
     [prompt appendString:@". "];
-    if (style.length > 0) [prompt appendFormat:@"Genre and style of the music: %@. ", style];
+    if (style.length > 0) [prompt appendFormat:@"The music: %@. ", style];
     if (lyrics.length > 0) {
-        [prompt appendFormat:@"Here is a sample of the lyrics — illustrate their mood, setting and "
-                              @"imagery: \"%@\". ", lyrics];
+        [prompt appendFormat:@"The lyrics: \"%@\". ", lyrics];
     } else if (style.length > 0) {
-        [prompt appendString:@"This is an instrumental piece — show the feeling of that music. "];
+        [prompt appendString:@"It is an instrumental piece. "];
     }
-    [prompt appendString:@"Create one striking, cohesive composition with a clear focal subject, "
-                          @"dramatic lighting, a deliberate color palette and rich, detailed "
-                          @"artwork, like a professional streaming-app album cover. "
-                          @"No text, no letters, no words, no logos, no watermark."];
+    [prompt appendString:@"No text, no letters, no words, no logos, no watermark."];
     return prompt;
 }
 
