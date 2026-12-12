@@ -41,6 +41,11 @@ typedef void (^EZRewardsCompletion)(NSDictionary * _Nullable json, NSString * _N
 /// YES while a lucky-charm boost is running (from the last server answer).
 @property (nonatomic, readonly) BOOL luckyCharmActive;
 
+/// Player preference: show the celebration card when an item drops.
+/// Default YES. Turning it off silences only the announcement; drops
+/// still collect and count toward tasks.
+@property (nonatomic) BOOL itemAnnouncementsEnabled;
+
 /// Debounced sync for use right after a round settles.
 - (void)syncSoon;
 

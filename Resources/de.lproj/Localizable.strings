@@ -2228,6 +2228,8 @@
 "EZRewards.NoBoostsRunningFinishTasksTo" = "Keine Boosts aktiv. Schließe Aufgaben ab, um sie zu verdienen.";
 "EZRewards.NoEventIsRunningRightNow" = "Gerade läuft kein Event. Schau bald wieder vorbei.";
 "EZRewards.Collection" = "SAMMLUNG";
+"EZRewards.ItemFoundAnnouncements" = "Meldungen für gefundene Gegenstände";
+"EZRewards.CelebrationCardsWhenItemsDrop" = "Feierkarten, wenn Schneeflocken, Glocken und Sterne fallen.";
 "EZRewards.Boosts" = "BOOSTS";
 "EZRewards.TasksTierLd" = "AUFGABEN  ·  STUFE %ld";
 "EZRewards.Tasks" = "AUFGABEN";

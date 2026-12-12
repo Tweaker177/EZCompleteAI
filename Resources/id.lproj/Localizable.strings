@@ -2243,6 +2243,8 @@
 "EZRewards.NoBoostsRunningFinishTasksTo" = "Tidak ada boost berjalan. Selesaikan tugas untuk mendapatkannya.";
 "EZRewards.NoEventIsRunningRightNow" = "Tidak ada acara yang berjalan saat ini. Periksa lagi nanti.";
 "EZRewards.Collection" = "KOLEKSI";
+"EZRewards.ItemFoundAnnouncements" = "Pengumuman item ditemukan";
+"EZRewards.CelebrationCardsWhenItemsDrop" = "Kartu perayaan saat kepingan salju, lonceng, dan bintang jatuh.";
 "EZRewards.Boosts" = "BOOST";
 "EZRewards.TasksTierLd" = "TUGAS  ·  TINGKAT %ld";
 "EZRewards.Tasks" = "TUGAS";

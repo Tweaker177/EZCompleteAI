@@ -2230,6 +2230,8 @@
 "EZRewards.NoBoostsRunningFinishTasksTo" = "Sem impulsos ativos. Conclua tarefas para ganhá-los.";
 "EZRewards.NoEventIsRunningRightNow" = "Nenhum evento ativo agora. Volte em breve.";
 "EZRewards.Collection" = "COLEÇÃO";
+"EZRewards.ItemFoundAnnouncements" = "Avisos de itens encontrados";
+"EZRewards.CelebrationCardsWhenItemsDrop" = "Cartões de celebração quando flocos de neve, sinos e estrelas caem.";
 "EZRewards.Boosts" = "IMPULSOS";
 "EZRewards.TasksTierLd" = "TAREFAS  ·  NÍVEL %ld";
 "EZRewards.Tasks" = "TAREFAS";

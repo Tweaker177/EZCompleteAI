@@ -2228,6 +2228,8 @@
 "EZRewards.NoBoostsRunningFinishTasksTo" = "ไม่มีบูสต์กำลังทำงาน ทำภารกิจให้เสร็จเพื่อรับ";
 "EZRewards.NoEventIsRunningRightNow" = "ไม่มีกิจกรรมกำลังดำเนินอยู่ตอนนี้ กลับมาดูเร็ว ๆ นี้";
 "EZRewards.Collection" = "คอลเลกชัน";
+"EZRewards.ItemFoundAnnouncements" = "การแจ้งเตือนเมื่อพบไอเทม";
+"EZRewards.CelebrationCardsWhenItemsDrop" = "การ์ดฉลองเมื่อเกล็ดหิมะ ระฆัง และดาวตก";
 "EZRewards.Boosts" = "บูสต์";
 "EZRewards.TasksTierLd" = "ภารกิจ  ·  ระดับ %ld";
 "EZRewards.Tasks" = "ภารกิจ";

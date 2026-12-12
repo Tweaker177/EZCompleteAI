@@ -2228,6 +2228,8 @@
 "EZRewards.NoBoostsRunningFinishTasksTo" = "Nessun boost attivo. Completa attività per guadagnarli.";
 "EZRewards.NoEventIsRunningRightNow" = "Nessun evento attivo ora. Ripassa presto.";
 "EZRewards.Collection" = "COLLEZIONE";
+"EZRewards.ItemFoundAnnouncements" = "Annunci oggetti trovati";
+"EZRewards.CelebrationCardsWhenItemsDrop" = "Carte di celebrazione quando cadono fiocchi di neve, campane e stelle.";
 "EZRewards.Boosts" = "BOOST";
 "EZRewards.TasksTierLd" = "ATTIVITÀ  ·  LIVELLO %ld";
 "EZRewards.Tasks" = "ATTIVITÀ";

@@ -2243,6 +2243,8 @@
 "EZRewards.NoBoostsRunningFinishTasksTo" = "Активных бустов нет. Выполняйте задания, чтобы их заработать.";
 "EZRewards.NoEventIsRunningRightNow" = "Сейчас событие не проводится. Загляните позже.";
 "EZRewards.Collection" = "КОЛЛЕКЦИЯ";
+"EZRewards.ItemFoundAnnouncements" = "Оповещения о находках";
+"EZRewards.CelebrationCardsWhenItemsDrop" = "Поздравительные карточки, когда выпадают снежинки, колокольчики и звёзды.";
 "EZRewards.Boosts" = "БУСТЫ";
 "EZRewards.TasksTierLd" = "ЗАДАНИЯ  ·  УРОВЕНЬ %ld";
 "EZRewards.Tasks" = "ЗАДАНИЯ";

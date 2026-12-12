@@ -2243,6 +2243,8 @@
 "EZRewards.NoBoostsRunningFinishTasksTo" = "실행 중인 부스트가 없습니다. 작업을 마쳐 획득하세요.";
 "EZRewards.NoEventIsRunningRightNow" = "지금 실행 중인 이벤트가 없습니다. 곧 다시 확인하세요.";
 "EZRewards.Collection" = "컬렉션";
+"EZRewards.ItemFoundAnnouncements" = "아이템 발견 알림";
+"EZRewards.CelebrationCardsWhenItemsDrop" = "눈송이, 종, 별이 떨어질 때 축하 카드.";
 "EZRewards.Boosts" = "부스트";
 "EZRewards.TasksTierLd" = "작업  ·  티어 %ld";
 "EZRewards.Tasks" = "작업";

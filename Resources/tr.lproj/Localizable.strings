@@ -2243,6 +2243,8 @@
 "EZRewards.NoBoostsRunningFinishTasksTo" = "Çalışan boost yok. Kazanmak için görevleri tamamla.";
 "EZRewards.NoEventIsRunningRightNow" = "Şu anda etkinlik çalışmıyor. Yakında tekrar bak.";
 "EZRewards.Collection" = "KOLEKSİYON";
+"EZRewards.ItemFoundAnnouncements" = "Bulunan öğe duyuruları";
+"EZRewards.CelebrationCardsWhenItemsDrop" = "Kar taneleri, çanlar ve yıldızlar düştüğünde kutlama kartları.";
 "EZRewards.Boosts" = "BOOSTLAR";
 "EZRewards.TasksTierLd" = "GÖREVLER  ·  KADEME %ld";
 "EZRewards.Tasks" = "GÖREVLER";
