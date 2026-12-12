@@ -2696,3 +2696,7 @@
 "EZOnboard.Plan.CoinsAMonth" = "コイン／月";
 "EZOnboard.Plan.PowerPrice" = "$49.99 / 月";
 "EZOnboard.Plan.Later" = "後で";
+"EZRewards.Activate" = "有効化";
+"EZRewards.CharmRow" = "%1$@ · %2$ld分 · ×%3$ld";
+"EZRewards.MinLeft" = "%1$@ · 残り%2$ld分";
+"EZRewards.NoCharmsYet" = "お守りはまだありません。タスクを完了して獲得し、好きなときにここで有効化してください。";

@@ -2698,3 +2698,7 @@
 "EZOnboard.Plan.CoinsAMonth" = "monedas al mes";
 "EZOnboard.Plan.PowerPrice" = "$49.99 / mes";
 "EZOnboard.Plan.Later" = "Más tarde";
+"EZRewards.Activate" = "Activar";
+"EZRewards.CharmRow" = "%1$@ · %2$ld min · ×%3$ld";
+"EZRewards.MinLeft" = "%1$@ · quedan %2$ld min";
+"EZRewards.NoCharmsYet" = "Aún no tienes amuletos. Completa tareas para ganarlos y actívalos aquí cuando quieras.";

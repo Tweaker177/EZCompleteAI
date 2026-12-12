@@ -48,7 +48,12 @@ typedef void (^EZRewardsCompletion)(NSDictionary * _Nullable json, NSString * _N
 - (void)syncNow:(nullable EZRewardsCompletion)completion;
 
 /// Claims a finished task. The server validates progress and pays out.
+/// Boost rewards bank into inventory; they do not start until activated.
 - (void)claimTask:(NSString *)taskId completion:(EZRewardsCompletion)completion;
+
+/// Activates one owned charm of `type` lasting `seconds`. Extends the
+/// remaining time when that boost is already running.
+- (void)activateBoostType:(NSString *)type seconds:(NSInteger)seconds completion:(EZRewardsCompletion)completion;
 
 /// Presents the rewards screen modally from `presenter`.
 - (void)presentFrom:(UIViewController *)presenter;

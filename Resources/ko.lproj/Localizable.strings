@@ -2711,3 +2711,7 @@
 "EZOnboard.Plan.CoinsAMonth" = "코인/월";
 "EZOnboard.Plan.PowerPrice" = "$49.99 / 월";
 "EZOnboard.Plan.Later" = "나중에";
+"EZRewards.Activate" = "활성화";
+"EZRewards.CharmRow" = "%1$@ · %2$ld분 · ×%3$ld";
+"EZRewards.MinLeft" = "%1$@ · %2$ld분 남음";
+"EZRewards.NoCharmsYet" = "아직 부적이 없습니다. 과제를 완료해 얻은 뒤, 원할 때 여기서 활성화하세요.";

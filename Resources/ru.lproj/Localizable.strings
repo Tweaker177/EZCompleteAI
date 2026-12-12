@@ -2711,3 +2711,7 @@
 "EZOnboard.Plan.CoinsAMonth" = "монет в месяц";
 "EZOnboard.Plan.PowerPrice" = "$49.99 / мес";
 "EZOnboard.Plan.Later" = "Позже";
+"EZRewards.Activate" = "Активировать";
+"EZRewards.CharmRow" = "%1$@ · %2$ld мин · ×%3$ld";
+"EZRewards.MinLeft" = "%1$@ · осталось %2$ld мин";
+"EZRewards.NoCharmsYet" = "Талисманов пока нет. Выполняйте задания, чтобы получить их, и активируйте здесь, когда захотите.";
