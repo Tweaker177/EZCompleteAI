@@ -1441,6 +1441,10 @@
 "EZTTSEdit.WaveformDragToSelectARange" = "DALGA FORMU — ARALIK SEÇMEK İÇİN SÜRÜKLEYİN";
 "EZTTSEdit.Silence" = "Sessizlik";
 "EZTTSEdit.Normalize" = "Normalize Et";
+"EZTTSEdit.FadeIn" = "Yavaşça Aç";
+"EZTTSEdit.FadeOut" = "Yavaşça Kapat";
+"EZTTSEdit.SelectionIsTooSmallToFade" = "Seçim, geçiş için çok küçük.";
+"EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Geçiş uygulanmış ses geri okunamadı.";
 "EZTTSEdit.Trim" = "Kırp";
 "EZTTSEdit.Loop" = "Döngü";
 "EZTTSEdit.Off" = "Kapalı";

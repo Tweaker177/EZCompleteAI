@@ -1426,6 +1426,10 @@
 "EZTTSEdit.WaveformDragToSelectARange" = "DẠNG SÓNG — KÉO ĐỂ CHỌN MỘT KHOẢNG";
 "EZTTSEdit.Silence" = "Im lặng";
 "EZTTSEdit.Normalize" = "Chuẩn hóa";
+"EZTTSEdit.FadeIn" = "Mờ dần vào";
+"EZTTSEdit.FadeOut" = "Mờ dần ra";
+"EZTTSEdit.SelectionIsTooSmallToFade" = "Vùng chọn quá nhỏ để làm mờ dần.";
+"EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Không thể đọc lại âm thanh đã làm mờ dần.";
 "EZTTSEdit.Trim" = "Cắt";
 "EZTTSEdit.Loop" = "Lặp";
 "EZTTSEdit.Off" = "Tắt";

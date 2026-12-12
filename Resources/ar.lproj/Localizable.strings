@@ -1426,6 +1426,10 @@
 "EZTTSEdit.WaveformDragToSelectARange" = "الشكل الموجي — اسحب لتحديد نطاق";
 "EZTTSEdit.Silence" = "صمت";
 "EZTTSEdit.Normalize" = "تطبيع";
+"EZTTSEdit.FadeIn" = "إظهار تدريجي";
+"EZTTSEdit.FadeOut" = "إخفاء تدريجي";
+"EZTTSEdit.SelectionIsTooSmallToFade" = "التحديد صغير جدًا للتدرج.";
+"EZTTSEdit.CouldnTReadBackTheFadedAudio" = "تعذّرت قراءة الصوت المتدرج.";
 "EZTTSEdit.Trim" = "قصّ";
 "EZTTSEdit.Loop" = "تكرار";
 "EZTTSEdit.Off" = "إيقاف";

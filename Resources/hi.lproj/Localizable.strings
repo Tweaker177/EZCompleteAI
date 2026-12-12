@@ -1426,6 +1426,10 @@
 "EZTTSEdit.WaveformDragToSelectARange" = "वेवफ़ॉर्म — श्रेणी चुनने के लिए खींचें";
 "EZTTSEdit.Silence" = "मौन";
 "EZTTSEdit.Normalize" = "नॉर्मलाइज़ करें";
+"EZTTSEdit.FadeIn" = "फ़ेड इन";
+"EZTTSEdit.FadeOut" = "फ़ेड आउट";
+"EZTTSEdit.SelectionIsTooSmallToFade" = "चयन फ़ेड के लिए बहुत छोटा है।";
+"EZTTSEdit.CouldnTReadBackTheFadedAudio" = "फ़ेड किया गया ऑडियो वापस नहीं पढ़ा जा सका।";
 "EZTTSEdit.Trim" = "ट्रिम करें";
 "EZTTSEdit.Loop" = "लूप";
 "EZTTSEdit.Off" = "बंद";

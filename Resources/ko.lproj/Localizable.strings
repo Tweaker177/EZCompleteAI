@@ -1441,6 +1441,10 @@
 "EZTTSEdit.WaveformDragToSelectARange" = "파형 — 드래그해 범위 선택";
 "EZTTSEdit.Silence" = "무음";
 "EZTTSEdit.Normalize" = "노멀라이즈";
+"EZTTSEdit.FadeIn" = "페이드 인";
+"EZTTSEdit.FadeOut" = "페이드 아웃";
+"EZTTSEdit.SelectionIsTooSmallToFade" = "선택 영역이 너무 작아 페이드할 수 없습니다.";
+"EZTTSEdit.CouldnTReadBackTheFadedAudio" = "페이드된 오디오를 다시 읽을 수 없습니다.";
 "EZTTSEdit.Trim" = "자르기";
 "EZTTSEdit.Loop" = "반복";
 "EZTTSEdit.Off" = "끔";
