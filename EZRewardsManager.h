@@ -38,6 +38,9 @@ typedef void (^EZRewardsCompletion)(NSDictionary * _Nullable json, NSString * _N
 /// YES when the last answer reported a running campaign.
 @property (nonatomic, readonly) BOOL campaignActive;
 
+/// YES while a lucky-charm boost is running (from the last server answer).
+@property (nonatomic, readonly) BOOL luckyCharmActive;
+
 /// Debounced sync for use right after a round settles.
 - (void)syncSoon;
 

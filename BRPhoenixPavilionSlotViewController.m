@@ -64,7 +64,7 @@ static NSString *PPString(id value) { return [value isKindOfClass:NSString.class
 /// Random symbol for the blur. Hats only appear when `allowHat` so a stopped
 /// reel never shows a stray hat next to the real result.
 static int PPFiller(BOOL allowHat) {
-    if (allowHat && arc4random_uniform(18) == 0) return PPSymbolHat;
+    if (allowHat && arc4random_uniform(EZRewardsManager.shared.luckyCharmActive ? 12 : 18) == 0) return PPSymbolHat;
     return (int)arc4random_uniform(PPSymbolHat);
 }
 

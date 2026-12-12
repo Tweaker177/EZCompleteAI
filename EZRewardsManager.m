@@ -198,6 +198,19 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
 
 #pragma mark - Public
 
+- (BOOL)luckyCharmActive {
+    id boosts = self.latest[@"boosts"];
+    if (![boosts isKindOfClass:NSDictionary.class]) return NO;
+    id expiry = boosts[@"lucky"];
+    if (![expiry isKindOfClass:NSString.class]) return NO;
+    static NSISO8601DateFormatter *formatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ formatter = [NSISO8601DateFormatter new]; formatter.formatOptions = NSISO8601DateFormatWithInternetDateTime | NSISO8601DateFormatWithFractionalSeconds; });
+    NSDate *ends = [formatter dateFromString:expiry];
+    if (!ends) { formatter.formatOptions = NSISO8601DateFormatWithInternetDateTime; ends = [formatter dateFromString:expiry]; formatter.formatOptions = NSISO8601DateFormatWithInternetDateTime | NSISO8601DateFormatWithFractionalSeconds; }
+    return ends && ends.timeIntervalSinceNow > 0;
+}
+
 - (void)syncSoon {
     if (!EZAuthManager.shared.isLoggedIn) return;
     [self.debounce invalidate];
