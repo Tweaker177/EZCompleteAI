@@ -62,7 +62,7 @@ static NSString *GMString(id value) { return [value isKindOfClass:NSString.class
 /// Random symbol for the blur. Hats only appear when `allowHat` so a stopped
 /// reel never shows a stray hat next to the real result.
 static int GMFiller(BOOL allowHat) {
-    if (allowHat && arc4random_uniform(18) == 0) return GMSymbolHat;
+    if (allowHat && arc4random_uniform(EZRewardsManager.shared.luckyCharmActive ? 12 : 18) == 0) return GMSymbolHat;
     return (int)arc4random_uniform(GMSymbolHat);
 }
 
@@ -105,7 +105,7 @@ static UIImage *GMParticleImage(BOOL coin) {
 
 @implementation GMPaytableViewController
 
-- (void)viewDidLoad {
+- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
     [super viewDidLoad];
     self.view.backgroundColor = GMC(0x1A0509);
     UISheetPresentationController *sheet = self.sheetPresentationController;

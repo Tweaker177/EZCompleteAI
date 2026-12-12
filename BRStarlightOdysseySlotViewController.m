@@ -64,7 +64,7 @@ static NSString *SOString(id value) { return [value isKindOfClass:NSString.class
 /// Random symbol for the blur. Hats only appear when `allowHat` so a stopped
 /// reel never shows a stray hat next to the real result.
 static int SOFiller(BOOL allowHat) {
-    if (allowHat && arc4random_uniform(18) == 0) return SOSymbolHat;
+    if (allowHat && arc4random_uniform(EZRewardsManager.shared.luckyCharmActive ? 12 : 18) == 0) return SOSymbolHat;
     return (int)arc4random_uniform(SOSymbolHat);
 }
 
@@ -112,7 +112,7 @@ static UIImage *SOParticleImage(BOOL coin) {
 
 @implementation SOPaytableViewController
 
-- (void)viewDidLoad {
+- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
     [super viewDidLoad];
     self.view.backgroundColor = SOC(0x0A0A26);
     UISheetPresentationController *sheet = self.sheetPresentationController;

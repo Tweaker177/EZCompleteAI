@@ -77,7 +77,7 @@ static NSString *NRString(id value) { return [value isKindOfClass:NSString.class
 /// flag never does, so a stopped reel never shows a stray scatter or wild
 /// next to the real result.
 static int NRFiller(BOOL allowNitro) {
-    if (allowNitro && arc4random_uniform(18) == 0) return NRSymbolNitro;
+    if (allowNitro && arc4random_uniform(EZRewardsManager.shared.luckyCharmActive ? 12 : 18) == 0) return NRSymbolNitro;
     return (int)arc4random_uniform(NRSymbolFlag);
 }
 
@@ -192,7 +192,7 @@ static const int kNRPays[8][3] = {
 
 @implementation NRPaytableViewController
 
-- (void)viewDidLoad {
+- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
     [super viewDidLoad];
     self.view.backgroundColor = NRC(0x10131F);
     UISheetPresentationController *sheet = self.sheetPresentationController;

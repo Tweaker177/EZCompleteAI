@@ -38,6 +38,9 @@ typedef void (^EZRewardsCompletion)(NSDictionary * _Nullable json, NSString * _N
 /// YES when the last answer reported a running campaign.
 @property (nonatomic, readonly) BOOL campaignActive;
 
+/// YES while a lucky-charm boost is running (from the last server answer).
+@property (nonatomic, readonly) BOOL luckyCharmActive;
+
 /// Debounced sync for use right after a round settles.
 - (void)syncSoon;
 
@@ -52,6 +55,12 @@ typedef void (^EZRewardsCompletion)(NSDictionary * _Nullable json, NSString * _N
 
 /// A gift-icon bar button that presents the rewards screen from `presenter`.
 - (UIBarButtonItem *)barButtonItemPresentingFrom:(UIViewController *)presenter;
+
+/// Pins a small boost indicator to the bottom-right of `view`: a four-leaf
+/// clover while the lucky charm runs, a x2 flake for double drops and a
+/// golden star for rare drops. Hidden when no boost is active. Safe to
+/// call once per screen; it keeps itself current.
+- (void)attachBoostIndicatorToView:(UIView *)view;
 
 /// Shared winter look: the soft six-arm flake used by the Penguin Parade slot.
 + (UIImage *)snowflakeImage;

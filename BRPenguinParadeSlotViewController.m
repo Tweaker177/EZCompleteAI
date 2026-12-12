@@ -71,7 +71,7 @@ static NSString *PGString(id value) { return [value isKindOfClass:NSString.class
 /// Random symbol for the blur. Eggs only appear when `allowEgg` so a stopped
 /// reel never shows a stray egg next to the real result.
 static int PGFiller(BOOL allowEgg) {
-    if (allowEgg && arc4random_uniform(18) == 0) return PGSymbolEgg;
+    if (allowEgg && arc4random_uniform(EZRewardsManager.shared.luckyCharmActive ? 12 : 18) == 0) return PGSymbolEgg;
     return (int)arc4random_uniform(PGSymbolEgg);
 }
 
@@ -186,7 +186,7 @@ static UIImage *PGSnowImage(void) {
 @implementation PGPaytableViewController
 - (Class)slotArt { return self.midnightFoundry ? BRMidnightFoundryArt.class : BRPenguinParadeArt.class; }
 
-- (void)viewDidLoad {
+- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
     [super viewDidLoad];
     self.view.backgroundColor = PGTColor(0x061A33, 0x201821);
     UISheetPresentationController *sheet = self.sheetPresentationController;
