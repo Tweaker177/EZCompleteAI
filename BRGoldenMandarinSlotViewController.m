@@ -105,7 +105,7 @@ static UIImage *GMParticleImage(BOOL coin) {
 
 @implementation GMPaytableViewController
 
-- (void)viewDidLoad {
+- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
     [super viewDidLoad];
     self.view.backgroundColor = GMC(0x1A0509);
     UISheetPresentationController *sheet = self.sheetPresentationController;

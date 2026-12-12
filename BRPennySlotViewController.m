@@ -44,7 +44,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
 
 @implementation BRPennySlotCustomizeSheetViewController
 
-- (void)viewDidLoad {
+- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
     [super viewDidLoad];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_slotSoundSettingChanged) name:BRSlotSoundSettingChangedNotification object:nil];
     self.view.backgroundColor = [UIColor colorWithRed:.07 green:.03 blue:.16 alpha:1];

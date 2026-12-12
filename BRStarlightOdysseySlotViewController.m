@@ -112,7 +112,7 @@ static UIImage *SOParticleImage(BOOL coin) {
 
 @implementation SOPaytableViewController
 
-- (void)viewDidLoad {
+- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
     [super viewDidLoad];
     self.view.backgroundColor = SOC(0x0A0A26);
     UISheetPresentationController *sheet = self.sheetPresentationController;

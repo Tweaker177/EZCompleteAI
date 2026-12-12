@@ -306,6 +306,173 @@ static UIImage *RWSparkImage(void) {
 }
 
 /// One soft six-arm flake, same look as the Penguin Parade snowfall.
+
+#pragma mark - Boost indicator
+
++ (UIImage *)cloverImage {
+    static UIImage *image;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+        format.scale = 3;
+        image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(26, 26) format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+            CGContextRef c = ctx.CGContext;
+            CGContextTranslateCTM(c, 13, 12);
+            // Stem.
+            [[UIColor colorWithRed:.16 green:.55 blue:.25 alpha:1] setStroke];
+            UIBezierPath *stem = [UIBezierPath bezierPath];
+            [stem moveToPoint:CGPointMake(0, 2)];
+            [stem addQuadCurveToPoint:CGPointMake(3.5, 12) controlPoint:CGPointMake(1, 8)];
+            stem.lineWidth = 2;
+            stem.lineCapStyle = kCGLineCapRound;
+            [stem stroke];
+            // Four heart-shaped leaves.
+            for (int k = 0; k < 4; k++) {
+                CGContextSaveGState(c);
+                CGContextRotateCTM(c, k * M_PI_2 + M_PI_4);
+                [[UIColor colorWithRed:.20 green:.72 blue:.32 alpha:1] setFill];
+                UIBezierPath *leaf = [UIBezierPath bezierPath];
+                [leaf moveToPoint:CGPointMake(0, -1)];
+                [leaf addCurveToPoint:CGPointMake(0, -9.5) controlPoint1:CGPointMake(-5.5, -3) controlPoint2:CGPointMake(-4.5, -9.5)];
+                [leaf addCurveToPoint:CGPointMake(0, -1) controlPoint1:CGPointMake(4.5, -9.5) controlPoint2:CGPointMake(5.5, -3)];
+                [leaf fill];
+                [[UIColor colorWithRed:.12 green:.45 blue:.20 alpha:.55] setStroke];
+                leaf.lineWidth = .8;
+                [leaf stroke];
+                CGContextRestoreGState(c);
+            }
+            [[UIColor colorWithRed:.35 green:.85 blue:.45 alpha:1] setFill];
+            [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(-1.6, -1.6, 3.2, 3.2)] fill];
+        }];
+    });
+    return image;
+}
+
++ (UIImage *)doubleDropImage {
+    static UIImage *image;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+        format.scale = 3;
+        image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(26, 26) format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+            CGContextRef c = ctx.CGContext;
+            for (int pass = 0; pass < 2; pass++) {
+                CGContextSaveGState(c);
+                CGContextTranslateCTM(c, pass == 0 ? 9 : 17, pass == 0 ? 10 : 16);
+                [[UIColor colorWithRed:.56 green:.83 blue:.96 alpha:pass == 0 ? .75 : 1] setStroke];
+                for (int k = 0; k < 3; k++) {
+                    CGContextSaveGState(c);
+                    CGContextRotateCTM(c, k * M_PI / 3);
+                    UIBezierPath *arm = [UIBezierPath bezierPath];
+                    [arm moveToPoint:CGPointMake(0, -6)];
+                    [arm addLineToPoint:CGPointMake(0, 6)];
+                    arm.lineWidth = 1.8;
+                    arm.lineCapStyle = kCGLineCapRound;
+                    [arm stroke];
+                    CGContextRestoreGState(c);
+                }
+                CGContextRestoreGState(c);
+            }
+        }];
+    });
+    return image;
+}
+
++ (UIImage *)rareDropImage {
+    static UIImage *image;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+        format.scale = 3;
+        image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(26, 26) format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+            CGContextRef c = ctx.CGContext;
+            CGContextTranslateCTM(c, 13, 13);
+            UIBezierPath *star = [UIBezierPath bezierPath];
+            for (int k = 0; k < 10; k++) {
+                CGFloat radius = (k % 2 == 0) ? 10.5 : 4.4;
+                CGFloat angle = -M_PI_2 + k * M_PI / 5;
+                CGPoint point = CGPointMake(radius * cos(angle), radius * sin(angle));
+                if (k == 0) [star moveToPoint:point]; else [star addLineToPoint:point];
+            }
+            [star closePath];
+            [[UIColor colorWithRed:1 green:.83 blue:.35 alpha:1] setFill];
+            [star fill];
+            [[UIColor colorWithRed:.85 green:.60 blue:.10 alpha:1] setStroke];
+            star.lineWidth = 1;
+            [star stroke];
+        }];
+    });
+    return image;
+}
+
+- (void)attachBoostIndicatorToView:(UIView *)view {
+    if (!view || [view viewWithTag:0xE2B0057]) return;
+    UIView *pill = [UIView new];
+    pill.tag = 0xE2B0057;
+    pill.backgroundColor = [UIColor colorWithRed:.05 green:.03 blue:.12 alpha:.72];
+    pill.layer.cornerRadius = 17;
+    pill.layer.borderWidth = 1;
+    pill.layer.borderColor = [UIColor colorWithRed:.96 green:.77 blue:.26 alpha:.55].CGColor;
+    pill.userInteractionEnabled = NO;
+    pill.translatesAutoresizingMaskIntoConstraints = NO;
+    [view addSubview:pill];
+    [NSLayoutConstraint activateConstraints:@[
+        [pill.trailingAnchor constraintEqualToAnchor:view.safeAreaLayoutGuide.trailingAnchor constant:-12],
+        [pill.bottomAnchor constraintEqualToAnchor:view.safeAreaLayoutGuide.bottomAnchor constant:-12],
+        [pill.heightAnchor constraintEqualToConstant:34],
+    ]];
+    UIStackView *row = [[UIStackView alloc] init];
+    row.axis = UILayoutConstraintAxisHorizontal;
+    row.spacing = 6;
+    row.alignment = UIStackViewAlignmentCenter;
+    row.translatesAutoresizingMaskIntoConstraints = NO;
+    [pill addSubview:row];
+    [NSLayoutConstraint activateConstraints:@[
+        [row.leadingAnchor constraintEqualToAnchor:pill.leadingAnchor constant:9],
+        [row.trailingAnchor constraintEqualToAnchor:pill.trailingAnchor constant:-9],
+        [row.centerYAnchor constraintEqualToAnchor:pill.centerYAnchor],
+    ]];
+    __weak UIView *weakPill = pill;
+    __weak UIStackView *weakRow = row;
+    __weak EZRewardsManager *weakSelf = self;
+    void (^refresh)(void) = ^{
+        EZRewardsManager *strongSelf = weakSelf;
+        UIView *strongPill = weakPill;
+        UIStackView *strongRow = weakRow;
+        if (!strongSelf || !strongPill || !strongRow) return;
+        for (UIView *sub in strongRow.arrangedSubviews.copy) { [strongRow removeArrangedSubview:sub]; [sub removeFromSuperview]; }
+        NSDictionary *boosts = [strongSelf.latest[@"boosts"] isKindOfClass:NSDictionary.class] ? strongSelf.latest[@"boosts"] : @{};
+        NSArray *order = @[@"lucky", @"double", @"rare"];
+        NSDictionary *icons = @{@"lucky": [EZRewardsManager cloverImage], @"double": [EZRewardsManager doubleDropImage], @"rare": [EZRewardsManager rareDropImage]};
+        NSInteger shown = 0;
+        for (NSString *key in order) {
+            id expiry = boosts[key];
+            if (![expiry isKindOfClass:NSString.class]) continue;
+            static NSISO8601DateFormatter *formatter;
+            static dispatch_once_t once;
+            dispatch_once(&once, ^{ formatter = [NSISO8601DateFormatter new]; formatter.formatOptions = NSISO8601DateFormatWithInternetDateTime | NSISO8601DateFormatWithFractionalSeconds; });
+            NSDate *ends = [formatter dateFromString:expiry];
+            if (!ends) { formatter.formatOptions = NSISO8601DateFormatWithInternetDateTime; ends = [formatter dateFromString:expiry]; formatter.formatOptions = NSISO8601DateFormatWithInternetDateTime | NSISO8601DateFormatWithFractionalSeconds; }
+            if (!ends || ends.timeIntervalSinceNow <= 0) continue;
+            UIImageView *icon = [[UIImageView alloc] initWithImage:icons[key]];
+            icon.contentMode = UIViewContentModeScaleAspectFit;
+            [icon.widthAnchor constraintEqualToConstant:24].active = YES;
+            [icon.heightAnchor constraintEqualToConstant:24].active = YES;
+            [strongRow addArrangedSubview:icon];
+            shown++;
+        }
+        strongPill.hidden = shown == 0;
+        if (shown > 0) [strongPill.superview bringSubviewToFront:strongPill];
+    };
+    refresh();
+    [[NSNotificationCenter defaultCenter] addObserverForName:EZRewardsDidUpdateNotification object:self queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) { refresh(); }];
+    // Boosts expire on their own clock; re-check once a minute while on screen.
+    __block NSTimer *timer = [NSTimer scheduledTimerWithTimeInterval:60 repeats:YES block:^(__unused NSTimer *t) {
+        if (!weakPill) { [timer invalidate]; return; }
+        refresh();
+    }];
+}
+
 + (UIImage *)snowflakeImage {
     static UIImage *image;
     static dispatch_once_t once;

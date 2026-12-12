@@ -186,7 +186,7 @@ static UIImage *PGSnowImage(void) {
 @implementation PGPaytableViewController
 - (Class)slotArt { return self.midnightFoundry ? BRMidnightFoundryArt.class : BRPenguinParadeArt.class; }
 
-- (void)viewDidLoad {
+- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
     [super viewDidLoad];
     self.view.backgroundColor = PGTColor(0x061A33, 0x201821);
     UISheetPresentationController *sheet = self.sheetPresentationController;

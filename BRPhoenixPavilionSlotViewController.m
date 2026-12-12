@@ -107,7 +107,7 @@ static UIImage *PPParticleImage(BOOL coin) {
 
 @implementation PPPaytableViewController
 
-- (void)viewDidLoad {
+- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
     [super viewDidLoad];
     self.view.backgroundColor = PPC(0x061C22);
     UISheetPresentationController *sheet = self.sheetPresentationController;

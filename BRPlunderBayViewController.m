@@ -79,7 +79,7 @@ static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(b
     return image;
 }
 
-- (void)viewDidLoad {
+- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
     [super viewDidLoad];
 
     // Auto-spin is foreground-only: if the app resigns active (device

@@ -192,7 +192,7 @@ static const int kNRPays[8][3] = {
 
 @implementation NRPaytableViewController
 
-- (void)viewDidLoad {
+- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
     [super viewDidLoad];
     self.view.backgroundColor = NRC(0x10131F);
     UISheetPresentationController *sheet = self.sheetPresentationController;
