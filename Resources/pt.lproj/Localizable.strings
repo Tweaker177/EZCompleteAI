@@ -2702,3 +2702,4 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld min · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · restam %2$ld min";
 "EZRewards.NoCharmsYet" = "Ainda não há amuletos. Conclua tarefas para ganhá-los e ative-os aqui quando quiser.";
+"BRSlotChatBar.BigWinAnnouncement" = "%1$@ acabou de ganhar %2$@ moedas em %3$@";

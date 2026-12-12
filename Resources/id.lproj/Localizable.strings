@@ -2715,3 +2715,4 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld mnt · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · sisa %2$ld mnt";
 "EZRewards.NoCharmsYet" = "Belum ada jimat. Selesaikan tugas untuk mendapatkannya, lalu aktifkan di sini kapan pun Anda mau.";
+"BRSlotChatBar.BigWinAnnouncement" = "%1$@ baru saja memenangkan %2$@ koin di %3$@";

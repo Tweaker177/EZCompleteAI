@@ -2700,3 +2700,4 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld min · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · %2$ld min rimanenti";
 "EZRewards.NoCharmsYet" = "Ancora nessun portafortuna. Completa le attività per guadagnarli, poi attivarli qui quando vuoi.";
+"BRSlotChatBar.BigWinAnnouncement" = "%1$@ ha appena vinto %2$@ monete in %3$@";

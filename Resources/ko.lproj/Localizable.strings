@@ -2715,3 +2715,4 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld분 · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · %2$ld분 남음";
 "EZRewards.NoCharmsYet" = "아직 부적이 없습니다. 과제를 완료해 얻은 뒤, 원할 때 여기서 활성화하세요.";
+"BRSlotChatBar.BigWinAnnouncement" = "%1$@님이 %3$@에서 %2$@코인을 획득했습니다";

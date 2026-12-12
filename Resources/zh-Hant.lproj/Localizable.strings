@@ -2715,3 +2715,4 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld 分鐘 · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · 還剩 %2$ld 分鐘";
 "EZRewards.NoCharmsYet" = "還沒有護符。完成任務來贏取，然後隨時在這裡啟用。";
+"BRSlotChatBar.BigWinAnnouncement" = "%1$@ 剛剛在 %3$@ 贏得了 %2$@ 金幣";

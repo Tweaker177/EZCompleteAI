@@ -2700,3 +2700,4 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld دقيقة · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · تبقّى %2$ld دقيقة";
 "EZRewards.NoCharmsYet" = "لا توجد تعويذات بعد. أكمل المهام لكسبها، ثم فعّلها هنا متى أردت.";
+"BRSlotChatBar.BigWinAnnouncement" = "فاز %1$@ للتو بـ %2$@ عملة في %3$@";
