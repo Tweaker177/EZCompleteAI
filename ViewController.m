@@ -10096,6 +10096,15 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         tutorial.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
         [self presentViewController:tutorial animated:YES completion:nil];
     }
+    // Onboarding landed them in their feature first; the which-plan
+    // choice fires when they return home.
+    if (!self.presentedViewController && [EZFirstRunTutorialViewController shouldShowPlanChoice]) {
+        EZFirstRunTutorialViewController *plan =
+            [EZFirstRunTutorialViewController planChoiceViewController];
+        plan.modalPresentationStyle = UIModalPresentationFullScreen;
+        plan.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
+        [self presentViewController:plan animated:YES completion:nil];
+    }
     // Store sale announcement: server-driven (store_sales), shown at
     // every login while a sale is live, and only when nothing else is
     // being presented.

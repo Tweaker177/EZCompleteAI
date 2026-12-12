@@ -2071,6 +2071,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
     self.promptTextView.textContainerInset = UIEdgeInsetsMake(12, 10, 26, 10);
     self.promptTextView.delegate = self;
     self.promptTextView.accessibilityLabel = EZMusicText(@"EZMusic.Prompt.Header", @"Describe your song");
+    if (self.initialPrompt.length) self.promptTextView.text = self.initialPrompt;
     [self.promptContainer addSubview:self.promptTextView];
 
     self.promptPlaceholderLabel = [[UILabel alloc] init];
