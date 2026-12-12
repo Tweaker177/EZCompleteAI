@@ -1105,7 +1105,7 @@
 "EZDubbing.Create" = "Erstellen";
 "EZDubbing.History" = "Verlauf";
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Audio oder Video \\u00b7 bis zu 10 Minuten";
-"EZDubbing.125CoinsPerMinuteRoundedUp" = "125 Coins pro Minute, aufgerundet.";
+"EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 Coins pro 10 Sekunden, aufgerundet.";
 "EZDubbing.ChooseFile" = "Datei auswählen";
 "EZDubbing.Spanish" = "Spanisch";
 "EZDubbing.CreateDub" = "Synchronisierung erstellen";
@@ -1113,7 +1113,7 @@
 "EZDubbing.Step2U00b7SelectLanguage" = "Schritt 2 \\u00b7 Sprache auswählen";
 "EZDubbing.Step3" = "Schritt 3";
 "EZDubbing.PreparingAudio" = "Audio wird vorbereitet…";
-"EZDubbing.125CoinsPerMinutePerLanguage" = "125 Coins pro Minute und Sprache, anteilig berechnet und aufgerundet.";
+"EZDubbing.21CoinsPer10SecondsPerLanguage" = "21 Coins pro 10 Sekunden und Sprache, anteilig berechnet und aufgerundet.";
 "EZDubbing.CouldNotPrepareAudio" = "Audio konnte nicht vorbereitet werden";
 "EZDubbing.PleaseChooseAnotherFile" = "Bitte wähle eine andere Datei.";
 "EZDubbing.VideoInVideoOutTheDubbed" = " Video rein, Video raus: Das synchronisierte Audio wird in dein Video eingebaut.";

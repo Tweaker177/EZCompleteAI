@@ -1120,7 +1120,7 @@
 "EZDubbing.Create" = "만들기";
 "EZDubbing.History" = "기록";
 "EZDubbing.AudioOrVideoU00b7UpTo" = "오디오 또는 동영상 \\u00b7 최대 10분";
-"EZDubbing.125CoinsPerMinuteRoundedUp" = "분당 125코인, 올림 적용.";
+"EZDubbing.21CoinsPer10SecondsRoundedUp" = "10초당 21코인, 올림 적용.";
 "EZDubbing.ChooseFile" = "파일 선택";
 "EZDubbing.Spanish" = "스페인어";
 "EZDubbing.CreateDub" = "더빙 만들기";
@@ -1128,7 +1128,7 @@
 "EZDubbing.Step2U00b7SelectLanguage" = "2단계 \\u00b7 언어 선택";
 "EZDubbing.Step3" = "3단계";
 "EZDubbing.PreparingAudio" = "오디오 준비 중…";
-"EZDubbing.125CoinsPerMinutePerLanguage" = "언어당 분당 125코인, 비례 계산 후 올림 적용.";
+"EZDubbing.21CoinsPer10SecondsPerLanguage" = "언어당 10초당 21코인, 비례 계산 후 올림 적용.";
 "EZDubbing.CouldNotPrepareAudio" = "오디오를 준비할 수 없습니다";
 "EZDubbing.PleaseChooseAnotherFile" = "다른 파일을 선택해 주세요.";
 "EZDubbing.VideoInVideoOutTheDubbed" = " 동영상 입력, 동영상 출력: 더빙된 오디오를 동영상에 다시 합칩니다.";

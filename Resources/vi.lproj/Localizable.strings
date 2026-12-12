@@ -1105,7 +1105,7 @@
 "EZDubbing.Create" = "Tạo";
 "EZDubbing.History" = "Lịch sử";
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Âm thanh hoặc video \\u00b7 tối đa 10 phút";
-"EZDubbing.125CoinsPerMinuteRoundedUp" = "125 xu mỗi phút, làm tròn lên.";
+"EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 xu mỗi 10 giây, làm tròn lên.";
 "EZDubbing.ChooseFile" = "Chọn tệp";
 "EZDubbing.Spanish" = "Tiếng Tây Ban Nha";
 "EZDubbing.CreateDub" = "Tạo bản lồng tiếng";
@@ -1113,7 +1113,7 @@
 "EZDubbing.Step2U00b7SelectLanguage" = "Bước 2 \\u00b7 Chọn ngôn ngữ";
 "EZDubbing.Step3" = "Bước 3";
 "EZDubbing.PreparingAudio" = "Đang chuẩn bị âm thanh…";
-"EZDubbing.125CoinsPerMinutePerLanguage" = "125 xu mỗi phút cho mỗi ngôn ngữ, tính theo tỷ lệ và làm tròn lên.";
+"EZDubbing.21CoinsPer10SecondsPerLanguage" = "21 xu mỗi 10 giây cho mỗi ngôn ngữ, tính theo tỷ lệ và làm tròn lên.";
 "EZDubbing.CouldNotPrepareAudio" = "Không thể chuẩn bị âm thanh";
 "EZDubbing.PleaseChooseAnotherFile" = "Vui lòng chọn tệp khác.";
 "EZDubbing.VideoInVideoOutTheDubbed" = " Video vào, video ra: âm thanh lồng tiếng được dựng lại vào video của bạn.";

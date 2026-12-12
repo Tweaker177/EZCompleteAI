@@ -1120,7 +1120,7 @@
 "EZDubbing.Create" = "Buat";
 "EZDubbing.History" = "Riwayat";
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Audio atau video \\u00b7 hingga 10 menit";
-"EZDubbing.125CoinsPerMinuteRoundedUp" = "125 koin per menit, dibulatkan ke atas.";
+"EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 koin per 10 detik, dibulatkan ke atas.";
 "EZDubbing.ChooseFile" = "Pilih File";
 "EZDubbing.Spanish" = "Spanyol";
 "EZDubbing.CreateDub" = "Buat Dubbing";
@@ -1128,7 +1128,7 @@
 "EZDubbing.Step2U00b7SelectLanguage" = "Langkah 2 \\u00b7 Pilih Bahasa";
 "EZDubbing.Step3" = "Langkah 3";
 "EZDubbing.PreparingAudio" = "Menyiapkan audio…";
-"EZDubbing.125CoinsPerMinutePerLanguage" = "125 koin per menit per bahasa, dihitung proporsional dan dibulatkan ke atas.";
+"EZDubbing.21CoinsPer10SecondsPerLanguage" = "21 koin per 10 detik per bahasa, dihitung proporsional dan dibulatkan ke atas.";
 "EZDubbing.CouldNotPrepareAudio" = "Tidak dapat menyiapkan audio";
 "EZDubbing.PleaseChooseAnotherFile" = "Silakan pilih file lain.";
 "EZDubbing.VideoInVideoOutTheDubbed" = " Video masuk, video keluar: audio hasil dubbing dibangun kembali ke dalam videomu.";

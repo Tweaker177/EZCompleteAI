@@ -215,7 +215,7 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     self.fileLabel = [self label:NSLocalizedString(@"EZDubbing.AudioOrVideoU00b7UpTo", nil) size:14];
     self.fileLabel.textAlignment = NSTextAlignmentCenter;
     self.fileLabel.textColor = [EZTheme secondaryTextColor];
-    self.messageLabel = [self label:NSLocalizedString(@"EZDubbing.125CoinsPerMinuteRoundedUp", nil) size:13];
+    self.messageLabel = [self label:NSLocalizedString(@"EZDubbing.21CoinsPer10SecondsRoundedUp", nil) size:13];
     self.messageLabel.textAlignment = NSTextAlignmentCenter;
     self.messageLabel.textColor = [EZTheme secondaryTextColor];
     self.chooseButton = [self pillButton:NSLocalizedString(@"EZDubbing.ChooseFile", nil) action:@selector(chooseFile) filled:YES];
@@ -388,7 +388,7 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     [EZDubbingAudioPreparer prepareURL:source completion:^(NSURL *wavURL, NSTimeInterval duration, NSError *error) {
         self.busy = NO;
         if (error || !wavURL) {
-            self.messageLabel.text = NSLocalizedString(@"EZDubbing.125CoinsPerMinutePerLanguage", nil);
+            self.messageLabel.text = NSLocalizedString(@"EZDubbing.21CoinsPer10SecondsPerLanguage", nil);
             [self alert:NSLocalizedString(@"EZDubbing.CouldNotPrepareAudio", nil) message:error.localizedDescription ?: NSLocalizedString(@"EZDubbing.PleaseChooseAnotherFile", nil)];
             return;
         }
