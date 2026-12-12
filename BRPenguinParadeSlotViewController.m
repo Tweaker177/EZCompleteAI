@@ -186,7 +186,7 @@ static UIImage *PGSnowImage(void) {
 @implementation PGPaytableViewController
 - (Class)slotArt { return self.midnightFoundry ? BRMidnightFoundryArt.class : BRPenguinParadeArt.class; }
 
-- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
+- (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = PGTColor(0x061A33, 0x201821);
     UISheetPresentationController *sheet = self.sheetPresentationController;
@@ -338,6 +338,7 @@ static UIImage *PGSnowImage(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
 
     // Auto-spin is foreground-only: if the app resigns active (device
     // lock, app switch, an incoming call) or enters the background, the
