@@ -107,7 +107,7 @@ static UIImage *PPParticleImage(BOOL coin) {
 
 @implementation PPPaytableViewController
 
-- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
+- (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = PPC(0x061C22);
     UISheetPresentationController *sheet = self.sheetPresentationController;
@@ -227,6 +227,7 @@ static UIImage *PPParticleImage(BOOL coin) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
 
     // Auto-spin is foreground-only: if the app resigns active (device
     // lock, app switch, an incoming call) or enters the background, the

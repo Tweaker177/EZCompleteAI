@@ -112,7 +112,7 @@ static UIImage *SOParticleImage(BOOL coin) {
 
 @implementation SOPaytableViewController
 
-- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
+- (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = SOC(0x0A0A26);
     UISheetPresentationController *sheet = self.sheetPresentationController;
@@ -240,6 +240,7 @@ static UIImage *SOParticleImage(BOOL coin) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
 
     // Auto-spin is foreground-only: if the app resigns active (device
     // lock, app switch, an incoming call) or enters the background, the

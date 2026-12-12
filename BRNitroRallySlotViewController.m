@@ -192,7 +192,7 @@ static const int kNRPays[8][3] = {
 
 @implementation NRPaytableViewController
 
-- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
+- (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = NRC(0x10131F);
     UISheetPresentationController *sheet = self.sheetPresentationController;
@@ -337,6 +337,7 @@ static const int kNRPays[8][3] = {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
 
     // Auto-spin is foreground-only: if the app resigns active (device
     // lock, app switch, an incoming call) or enters the background, the

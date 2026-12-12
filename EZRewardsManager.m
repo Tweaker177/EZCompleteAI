@@ -465,10 +465,20 @@ static UIImage *RWSparkImage(void) {
         if (shown > 0) [strongPill.superview bringSubviewToFront:strongPill];
     };
     refresh();
-    [[NSNotificationCenter defaultCenter] addObserverForName:EZRewardsDidUpdateNotification object:self queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) { refresh(); }];
+    // Callers attach from viewDidLoad and keep adding content over the
+    // pill; re-front once that synchronous setup has finished.
+    dispatch_async(dispatch_get_main_queue(), ^{ refresh(); });
+    __block id observer = [[NSNotificationCenter defaultCenter] addObserverForName:EZRewardsDidUpdateNotification object:self queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) { refresh(); }];
     // Boosts expire on their own clock; re-check once a minute while on screen.
+    // Once the pill is gone, stop the timer and drop the observer instead
+    // of leaving one registered on the shared manager per screen opened.
     __block NSTimer *timer = [NSTimer scheduledTimerWithTimeInterval:60 repeats:YES block:^(__unused NSTimer *t) {
-        if (!weakPill) { [timer invalidate]; return; }
+        if (!weakPill) {
+            [timer invalidate];
+            if (observer) [[NSNotificationCenter defaultCenter] removeObserver:observer];
+            observer = nil;
+            return;
+        }
         refresh();
     }];
 }

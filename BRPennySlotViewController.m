@@ -44,7 +44,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
 
 @implementation BRPennySlotCustomizeSheetViewController
 
-- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
+- (void)viewDidLoad {
     [super viewDidLoad];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_slotSoundSettingChanged) name:BRSlotSoundSettingChangedNotification object:nil];
     self.view.backgroundColor = [UIColor colorWithRed:.07 green:.03 blue:.16 alpha:1];
@@ -94,6 +94,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
 
     // Auto-spin is foreground-only: if the app resigns active (device
     // lock, app switch, an incoming call) or enters the background, the

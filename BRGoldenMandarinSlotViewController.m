@@ -105,7 +105,7 @@ static UIImage *GMParticleImage(BOOL coin) {
 
 @implementation GMPaytableViewController
 
-- (void)viewDidLoad { [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
+- (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = GMC(0x1A0509);
     UISheetPresentationController *sheet = self.sheetPresentationController;
@@ -225,6 +225,7 @@ static UIImage *GMParticleImage(BOOL coin) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
 
     // Auto-spin is foreground-only: if the app resigns active (device
     // lock, app switch, an incoming call) or enters the background, the
