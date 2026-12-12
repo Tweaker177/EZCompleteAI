@@ -251,6 +251,13 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
     }];
 }
 
+- (void)activateBoostType:(NSString *)type seconds:(NSInteger)seconds completion:(EZRewardsCompletion)completion {
+    [self performAction:@"activate" params:@{@"boost_type": type ?: @"", @"seconds": @(seconds)} attempt:1 completion:^(NSDictionary *json, NSString *errorMessage) {
+        if (json) [self acceptResponse:json];
+        completion(json, errorMessage);
+    }];
+}
+
 - (void)presentFrom:(UIViewController *)presenter {
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[[EZRewardsViewController alloc] init]];
     nav.modalPresentationStyle = UIModalPresentationPageSheet;

@@ -2696,3 +2696,7 @@
 "EZOnboard.Plan.CoinsAMonth" = "xu mỗi tháng";
 "EZOnboard.Plan.PowerPrice" = "$49.99 / tháng";
 "EZOnboard.Plan.Later" = "Để sau";
+"EZRewards.Activate" = "Kích hoạt";
+"EZRewards.CharmRow" = "%1$@ · %2$ld phút · ×%3$ld";
+"EZRewards.MinLeft" = "%1$@ · còn %2$ld phút";
+"EZRewards.NoCharmsYet" = "Chưa có bùa nào. Hoàn thành nhiệm vụ để nhận, rồi kích hoạt tại đây khi bạn muốn.";

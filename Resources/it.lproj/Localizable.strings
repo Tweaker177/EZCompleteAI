@@ -2696,3 +2696,7 @@
 "EZOnboard.Plan.CoinsAMonth" = "monete al mese";
 "EZOnboard.Plan.PowerPrice" = "$49.99 / mese";
 "EZOnboard.Plan.Later" = "Più tardi";
+"EZRewards.Activate" = "Attiva";
+"EZRewards.CharmRow" = "%1$@ · %2$ld min · ×%3$ld";
+"EZRewards.MinLeft" = "%1$@ · %2$ld min rimanenti";
+"EZRewards.NoCharmsYet" = "Ancora nessun portafortuna. Completa le attività per guadagnarli, poi attivarli qui quando vuoi.";

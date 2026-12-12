@@ -2696,3 +2696,7 @@
 "EZOnboard.Plan.CoinsAMonth" = "عملة شهريًا";
 "EZOnboard.Plan.PowerPrice" = "$49.99 / شهر";
 "EZOnboard.Plan.Later" = "لاحقًا";
+"EZRewards.Activate" = "تفعيل";
+"EZRewards.CharmRow" = "%1$@ · %2$ld دقيقة · ×%3$ld";
+"EZRewards.MinLeft" = "%1$@ · تبقّى %2$ld دقيقة";
+"EZRewards.NoCharmsYet" = "لا توجد تعويذات بعد. أكمل المهام لكسبها، ثم فعّلها هنا متى أردت.";

@@ -2696,3 +2696,7 @@
 "EZOnboard.Plan.CoinsAMonth" = "เหรียญต่อเดือน";
 "EZOnboard.Plan.PowerPrice" = "$49.99 / เดือน";
 "EZOnboard.Plan.Later" = "ไว้ทีหลัง";
+"EZRewards.Activate" = "เปิดใช้";
+"EZRewards.CharmRow" = "%1$@ · %2$ld นาที · ×%3$ld";
+"EZRewards.MinLeft" = "%1$@ · เหลือ %2$ld นาที";
+"EZRewards.NoCharmsYet" = "ยังไม่มีเครื่องราง ทำภารกิจให้สำเร็จเพื่อรับ แล้วเปิดใช้ที่นี่เมื่อต้องการ";

@@ -2696,3 +2696,7 @@
 "EZOnboard.Plan.CoinsAMonth" = "सिक्के हर महीने";
 "EZOnboard.Plan.PowerPrice" = "$49.99 / महीना";
 "EZOnboard.Plan.Later" = "बाद में";
+"EZRewards.Activate" = "सक्रिय करें";
+"EZRewards.CharmRow" = "%1$@ · %2$ld मिनट · ×%3$ld";
+"EZRewards.MinLeft" = "%1$@ · %2$ld मिनट बाकी";
+"EZRewards.NoCharmsYet" = "अभी कोई चार्म नहीं है। कार्य पूरे करके कमाएँ, फिर जब चाहें यहाँ सक्रिय करें।";

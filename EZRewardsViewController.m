@@ -50,6 +50,7 @@ static NSDate *RVParseDate(NSString *s) {
 @property (nonatomic, strong, nullable) CAEmitterLayer *snowLayer;
 @property (nonatomic, strong, nullable) UIColor *themedCardColor;
 @property (nonatomic, copy, nullable) NSString *appliedThemeKey;
+@property (nonatomic, copy, nullable) NSString *activateMessage;
 @end
 
 @implementation EZRewardsViewController
@@ -299,10 +300,12 @@ static NSDate *RVParseDate(NSString *s) {
 - (UIView *)boostsForStatus:(NSDictionary *)status {
     NSDictionary *boosts = RVDict(status[@"boosts"]);
     NSDictionary *catalog = RVDict(status[@"boost_catalog"]);
+    NSArray *inventory = RVArray(status[@"boost_inventory"]) ?: @[];
     UIStackView *list = [[UIStackView alloc] init];
     list.axis = UILayoutConstraintAxisVertical;
-    list.spacing = 8;
+    list.spacing = 10;
     NSInteger shown = 0;
+    // Running boosts first, with time left.
     for (NSString *key in [boosts.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
         NSDate *ends = RVParseDate(RVString(boosts[key]));
         if (!ends || [ends timeIntervalSinceNow] <= 0) continue;
@@ -311,14 +314,71 @@ static NSDate *RVParseDate(NSString *s) {
         UIStackView *line = [[UIStackView alloc] init];
         line.axis = UILayoutConstraintAxisVertical;
         line.spacing = 1;
-        [line addArrangedSubview:[self labelWithText:[NSString stringWithFormat:@"%@  ·  %ld min left", RVString(info[@"name"]).length ? RVString(info[@"name"]) : key, (long)minutes]
+        NSString *name = RVString(info[@"name"]).length ? RVString(info[@"name"]) : key;
+        [line addArrangedSubview:[self labelWithText:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.MinLeft", nil), name, (long)minutes]
                                                 size:15 weight:UIFontWeightSemibold color:EZTheme.goldColor]];
         [line addArrangedSubview:[self labelWithText:RVString(info[@"desc"]) size:13 weight:UIFontWeightRegular color:EZTheme.secondaryTextColor]];
         [list addArrangedSubview:line];
         shown++;
     }
+    // Owned charms wait here until the player activates one.
+    for (id entry in inventory) {
+        NSDictionary *charm = RVDict(entry);
+        if (!charm) continue;
+        NSString *type = RVString(charm[@"type"]);
+        NSInteger seconds = RVInt(charm[@"seconds"]);
+        NSInteger count = RVInt(charm[@"count"]);
+        if (type.length == 0 || seconds <= 0 || count <= 0) continue;
+        NSDictionary *info = RVDict(catalog[type]);
+        NSString *name = RVString(info[@"name"]).length ? RVString(info[@"name"]) : type;
+        UIStackView *row = [[UIStackView alloc] init];
+        row.axis = UILayoutConstraintAxisHorizontal;
+        row.spacing = 10;
+        row.alignment = UIStackViewAlignmentCenter;
+        UIStackView *text = [[UIStackView alloc] init];
+        text.axis = UILayoutConstraintAxisVertical;
+        text.spacing = 1;
+        NSInteger minutes = MAX(1, seconds / 60);
+        [text addArrangedSubview:[self labelWithText:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.CharmRow", nil), name, (long)minutes, (long)count]
+                                                size:15 weight:UIFontWeightSemibold color:EZTheme.primaryTextColor]];
+        if (RVString(info[@"desc"]).length) {
+            [text addArrangedSubview:[self labelWithText:RVString(info[@"desc"]) size:13 weight:UIFontWeightRegular color:EZTheme.secondaryTextColor]];
+        }
+        [row addArrangedSubview:text];
+        UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+        [button setTitle:NSLocalizedStringWithDefaultValue(@"EZRewards.Activate", nil, NSBundle.mainBundle, @"Activate", nil) forState:UIControlStateNormal];
+        button.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+        [button setTitleColor:EZTheme.backgroundColor forState:UIControlStateNormal];
+        button.backgroundColor = EZTheme.goldColor;
+        button.layer.cornerRadius = 10;
+        button.contentEdgeInsets = UIEdgeInsetsMake(8, 16, 8, 16);
+        [button setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [button setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        __weak typeof(self) weakSelf = self;
+        __weak UIButton *weakButton = button;
+        [button addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
+            weakButton.enabled = NO;
+            [EZRewardsManager.shared activateBoostType:type seconds:seconds completion:^(NSDictionary *json, NSString *errorMessage) {
+                weakSelf.activateMessage = errorMessage;
+                if (errorMessage) {
+                    weakButton.enabled = YES;
+                    [weakSelf rebuild];
+                    [EZRewardsManager.shared syncNow:nil];
+                } else {
+                    UINotificationFeedbackGenerator *haptic = [[UINotificationFeedbackGenerator alloc] init];
+                    [haptic notificationOccurred:UINotificationFeedbackTypeSuccess];
+                }
+            }];
+        }] forControlEvents:UIControlEventTouchUpInside];
+        [row addArrangedSubview:button];
+        [list addArrangedSubview:row];
+        shown++;
+    }
+    if (self.activateMessage.length) {
+        [list addArrangedSubview:[self labelWithText:self.activateMessage size:13 weight:UIFontWeightMedium color:EZTheme.goldColor]];
+    }
     if (shown == 0) {
-        [list addArrangedSubview:[self labelWithText:NSLocalizedString(@"EZRewards.NoBoostsRunningFinishTasksTo", nil) size:14 weight:UIFontWeightRegular color:EZTheme.secondaryTextColor]];
+        [list addArrangedSubview:[self labelWithText:NSLocalizedString(@"EZRewards.NoCharmsYet", nil) size:14 weight:UIFontWeightRegular color:EZTheme.secondaryTextColor]];
     }
     return [self cardContaining:list];
 }

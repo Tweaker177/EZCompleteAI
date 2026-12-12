@@ -2696,3 +2696,7 @@
 "EZOnboard.Plan.CoinsAMonth" = "金币/月";
 "EZOnboard.Plan.PowerPrice" = "$49.99 / 月";
 "EZOnboard.Plan.Later" = "稍后";
+"EZRewards.Activate" = "激活";
+"EZRewards.CharmRow" = "%1$@ · %2$ld 分钟 · ×%3$ld";
+"EZRewards.MinLeft" = "%1$@ · 还剩 %2$ld 分钟";
+"EZRewards.NoCharmsYet" = "还没有护符。完成任务来赢取，然后随时在这里激活。";
