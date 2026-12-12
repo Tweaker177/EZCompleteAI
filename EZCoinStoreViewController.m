@@ -2327,7 +2327,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     topup4.priceString     = @"$49.99";
     topup4.planOrPackageID = @"TOPUP_6250";
     topup4.type            = EZStoreItemTypeTopUp;
-    topup4.coins           = 6000;
+    topup4.coins           = isActive ? 7000 : 6000; // active subscribers get the subscription amount
     topup4.accentColor     = [UIColor systemIndigoColor];
     [self applyPromoBadgeIfNeededToItem:topup4];
     [items addObject:topup4];
@@ -2339,7 +2339,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     topup5.priceString     = @"$99.99";
     topup5.planOrPackageID = @"TOPUP_12500";
     topup5.type            = EZStoreItemTypeTopUp;
-    topup5.coins           = 12500;
+    topup5.coins           = isActive ? 15000 : 12500; // active subscribers get the subscription amount
     topup5.accentColor     = [UIColor systemPinkColor];
     [self applyPromoBadgeIfNeededToItem:topup5];
     [items addObject:topup5];
