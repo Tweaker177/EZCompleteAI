@@ -237,14 +237,6 @@ static NSString *const kDailyCoinsEndpoint = @"/functions/v1/claim-daily-coins";
 // Extra header room for the Earn Free Coins button under the claim button.
 static const CGFloat kEarnCoinsRowHeight = 28.0;
 
-// Web store palette (ezcompleteai.com/store) — the app store mirrors it.
-static UIColor *EZStoreNavyColor(void) { return [UIColor colorWithRed:0.043 green:0.114 blue:0.200 alpha:1.0]; }        // #0B1D33
-static UIColor *EZStoreCardColor(void) { return [UIColor colorWithRed:0.086 green:0.157 blue:0.247 alpha:1.0]; }        // #16283F
-static UIColor *EZStoreGoldColor(void) { return [UIColor colorWithRed:0.961 green:0.773 blue:0.259 alpha:1.0]; }        // #F5C542
-static UIColor *EZStoreSkyColor(void) { return [UIColor colorWithRed:0.220 green:0.741 blue:0.973 alpha:1.0]; }         // #38BDF8
-static UIColor *EZStoreMutedColor(void) { return [UIColor colorWithRed:0.604 green:0.655 blue:0.722 alpha:1.0]; }       // #9AA7B8
-static UIColor *EZStoreSectionColor(void) { return [UIColor colorWithRed:0.561 green:0.722 blue:0.847 alpha:1.0]; }     // #8FB8D8
-
 // One non-repeating local reminder is scheduled for the authoritative server
 // claim time. It is replaced after every successful claim, never used as a
 // generic engagement notification, and is only scheduled after the person
@@ -819,18 +811,14 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         self.coinImageView = [[UIImageView alloc] init];
 
         self.coinImageView.contentMode = UIViewContentModeScaleAspectFit;
-        self.coinImageView.layer.cornerRadius = 28;
-        self.coinImageView.layer.masksToBounds = YES;
-        self.coinImageView.layer.borderWidth = 2;
-        self.coinImageView.layer.borderColor = [UIColor colorWithRed:0.831 green:0.627 blue:0.090 alpha:1.0].CGColor; // #D4A017 inner ring
 
         [self.cardView addSubview:self.coinImageView];
 
         self.titleLabel = [[UILabel alloc] init];
 
-        self.titleLabel.font      = [UIFont boldSystemFontOfSize:20];
+        self.titleLabel.font      = [UIFont boldSystemFontOfSize:17];
 
-        self.titleLabel.textColor = [UIColor whiteColor];
+        self.titleLabel.textColor = [UIColor labelColor];
 
         self.titleLabel.numberOfLines = 2;
         self.titleLabel.adjustsFontSizeToFitWidth = YES;
@@ -844,9 +832,9 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         
         self.subtitleLabel.minimumScaleFactor = 0.5;
 
-        self.subtitleLabel.font          = [UIFont systemFontOfSize:15];
+        self.subtitleLabel.font          = [UIFont systemFontOfSize:13];
 
-        self.subtitleLabel.textColor     = EZStoreMutedColor();
+        self.subtitleLabel.textColor     = [UIColor secondaryLabelColor];
 
         self.subtitleLabel.numberOfLines = 3;
 
@@ -854,7 +842,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         self.priceLabel = [[UILabel alloc] init];
 
-        self.priceLabel.font          = [UIFont boldSystemFontOfSize:17];
+        self.priceLabel.font          = [UIFont boldSystemFontOfSize:15];
 
         self.priceLabel.textAlignment = NSTextAlignmentRight;
 
@@ -914,7 +902,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         self.actionButton.layer.cornerRadius  = 10;
 
-        self.actionButton.titleLabel.font     = [UIFont boldSystemFontOfSize:16];
+        self.actionButton.titleLabel.font     = [UIFont boldSystemFontOfSize:14];
 
         [self.actionButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
 
@@ -930,7 +918,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         self.annualButton.layer.cornerRadius  = 10;
 
-        self.annualButton.titleLabel.font            = [UIFont boldSystemFontOfSize:16];
+        self.annualButton.titleLabel.font            = [UIFont boldSystemFontOfSize:14];
 
         self.annualButton.titleLabel.numberOfLines   = 2;
 
@@ -976,7 +964,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     self.accentColor = accentColor;
 
-    self.cardView.backgroundColor   = EZStoreCardColor();
+    self.cardView.backgroundColor   = [accentColor colorWithAlphaComponent:0.12];
 
     self.cardView.layer.borderColor = [accentColor colorWithAlphaComponent:0.3].CGColor;
 
@@ -1059,9 +1047,9 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         [self.actionButton setTitle:[NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.MonthlyButtonFormat", nil, [NSBundle mainBundle], @"Monthly %@", @"Monthly option button on a store card"), item.monthlyPriceString] forState:UIControlStateNormal];
 
-        self.actionButton.backgroundColor = EZStoreSkyColor();
+        self.actionButton.backgroundColor = accentColor;
 
-        [self.actionButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+        [self.actionButton setTitleColor:onAccentColor forState:UIControlStateNormal];
 
         self.actionButton.enabled         = YES;
 
@@ -1077,7 +1065,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
             centered.alignment = NSTextAlignmentCenter;
 
-            NSAttributedString *title = [[NSAttributedString alloc] initWithString:annualTitle attributes:@{ NSFontAttributeName: [UIFont boldSystemFontOfSize:16], NSParagraphStyleAttributeName: centered }];
+            NSAttributedString *title = [[NSAttributedString alloc] initWithString:annualTitle attributes:@{ NSFontAttributeName: [UIFont boldSystemFontOfSize:14], NSParagraphStyleAttributeName: centered }];
 
             NSAttributedString *savings = [[NSAttributedString alloc] initWithString:savingsLine attributes:@{ NSFontAttributeName: [UIFont systemFontOfSize:10.5], NSParagraphStyleAttributeName: centered }];
 
@@ -1097,7 +1085,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         }
 
-        self.annualButton.backgroundColor = EZStoreNavyColor();
+        self.annualButton.backgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
 
         [self.annualButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
 
@@ -1117,8 +1105,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         [self.actionButton setTitle:NSLocalizedString(@"EZCoinStore.Subscribe", @"Subscribe button title") forState:UIControlStateNormal];
 
-        self.actionButton.backgroundColor = EZStoreSkyColor();
-        [self.actionButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+        self.actionButton.backgroundColor = accentColor;
 
         self.actionButton.enabled         = YES;
 
@@ -1126,8 +1113,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         [self.actionButton setTitle:NSLocalizedString(@"EZCoinStore.BuyNow", @"Buy now button title") forState:UIControlStateNormal];
 
-        self.actionButton.backgroundColor = EZStoreGoldColor();
-        [self.actionButton setTitleColor:EZStoreNavyColor() forState:UIControlStateNormal];
+        self.actionButton.backgroundColor = accentColor;
 
         self.actionButton.enabled         = YES;
 
@@ -1163,7 +1149,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         self.cardView.layer.borderColor = accentColor.CGColor;
 
-        self.cardView.backgroundColor = EZStoreCardColor();
+        self.cardView.backgroundColor = [accentColor colorWithAlphaComponent:0.18];
 
     } else {
 
@@ -1171,7 +1157,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         self.cardView.layer.borderColor = [accentColor colorWithAlphaComponent:0.3].CGColor;
 
-        self.cardView.backgroundColor = EZStoreCardColor();
+        self.cardView.backgroundColor = [accentColor colorWithAlphaComponent:0.12];
 
     }
 
@@ -1195,7 +1181,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     [super layoutSubviews];
 
-    CGFloat cellPadding  = 20;
+    CGFloat cellPadding  = 12;
 
     CGFloat cardWidth    = self.contentView.bounds.size.width - 32;
 
@@ -1216,7 +1202,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     CGFloat infoTop = cellPadding + recommendationShift;
     CGFloat infoBottom = MAX(infoTop, actionTop - 8);
     CGFloat infoHeight = infoBottom - infoTop;
-    CGFloat coinSize = 56;
+    CGFloat coinSize = MIN(60, MAX(42, infoHeight - 10));
     CGFloat coinY = infoTop + (infoHeight - coinSize) / 2.0;
     self.coinImageView.frame = CGRectMake(cellPadding, coinY, coinSize, coinSize);
 
@@ -1579,20 +1565,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     self.selectedPlanTier = kTierUltra;
 
     self.title = self.season.storeTitle ?: NSLocalizedString(@"EZCoinStore.Title", @"Coin store navigation title");
-    {
-        // Web header treatment: "EZ" gold, the rest white, centered.
-        NSString *fullTitle = self.title ?: @"";
-        NSMutableAttributedString *styledTitle = [[NSMutableAttributedString alloc] initWithString:fullTitle attributes:@{ NSFontAttributeName: [UIFont boldSystemFontOfSize:22], NSForegroundColorAttributeName: [UIColor whiteColor] }];
-        NSRange ezRange = [fullTitle rangeOfString:@"EZ"];
-        if (ezRange.location != NSNotFound) [styledTitle addAttribute:NSForegroundColorAttributeName value:EZStoreGoldColor() range:ezRange];
-        UILabel *titleLabel = [[UILabel alloc] init];
-        titleLabel.attributedText = styledTitle;
-        titleLabel.textAlignment = NSTextAlignmentCenter;
-        [titleLabel sizeToFit];
-        self.navigationItem.titleView = titleLabel;
-    }
 
-    self.view.backgroundColor = EZStoreNavyColor();
+    self.view.backgroundColor = [EZTheme chatBackgroundColor];
 
     // No explicit close button — this VC is presented as a swipe-to-dismiss
 
@@ -2273,7 +2247,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     power.priceString     = @"$49.99/mo";
     power.planOrPackageID = kTierPower;
     power.type            = EZStoreItemTypeSubscription;
-    power.coins            = 6000;
+    power.coins            = 7000;
     power.accentColor     = [UIColor systemIndigoColor];
     power.isCurrentPlan   = isActive && ([currentTier isEqualToString:@"power"] || [currentTier isEqualToString:@"power_annual"]);
     [self applySubscriptionPromoBadgeToItem:power];
@@ -2285,7 +2259,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     enterprise.priceString     = @"$99.99/mo";
     enterprise.planOrPackageID = kTierEnterprise;
     enterprise.type            = EZStoreItemTypeSubscription;
-    enterprise.coins            = 12500;
+    enterprise.coins            = 15000;
     enterprise.accentColor     = [UIColor colorWithRed:0.0 green:0.58 blue:0.42 alpha:1.0]; // deep emerald — top-tier accent
     enterprise.isCurrentPlan   = isActive && ([currentTier isEqualToString:@"enterprise"] || [currentTier isEqualToString:@"enterprise_annual"]);
     [self applySubscriptionPromoBadgeToItem:enterprise];
@@ -2624,7 +2598,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     self.headerView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, headerHeight)];
 
-    self.headerView.backgroundColor = self.season.headerColor ?: EZStoreNavyColor();
+    self.headerView.backgroundColor = self.season.headerColor ?: [EZTheme cardColor];
 
     if (self.isPromoActive) {
 
@@ -2642,9 +2616,9 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     
     self.balanceLabel.minimumScaleFactor = 0.5;
 
-    self.balanceLabel.font          = [UIFont systemFontOfSize:17];
+    self.balanceLabel.font          = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
 
-    self.balanceLabel.textColor     = [UIColor whiteColor];
+    self.balanceLabel.textColor     = [UIColor secondaryLabelColor];
 
     self.balanceLabel.textAlignment = NSTextAlignmentCenter;
 
@@ -2716,8 +2690,11 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     self.usageLogButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     [self.usageLogButton addTarget:self action:@selector(historyTapped) forControlEvents:UIControlEventTouchUpInside];
     self.usageLogButton.translatesAutoresizingMaskIntoConstraints = NO;
-    // Footer placement (installStoreFooter): the header carries at most
-    // two buttons — the claim pill and the web store button.
+    [self.headerView addSubview:self.usageLogButton];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.usageLogButton.trailingAnchor constraintEqualToAnchor:self.headerView.trailingAnchor constant:-16],
+        [self.usageLogButton.centerYAnchor constraintEqualToAnchor:self.headerView.topAnchor constant:kStoreControlsHeight / 2.0],
+    ]];
 
     // Seasonal greeting on the left of the controls row, in the row's top half:
     // the free-coins button takes the bottom half (see addDailyCoinsButton), so
@@ -2748,7 +2725,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     self.tableView.dataSource       = self;
 
-    self.tableView.backgroundColor  = EZStoreNavyColor();
+    self.tableView.backgroundColor  = [EZTheme chatBackgroundColor];
 
     // A soft seasonal wash fading down from the top, over the doodle pattern.
     if (self.season.backgroundTintColor) {
@@ -2779,7 +2756,21 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     // store: subscription sale bonuses land on the first billing
 
     // period only.
-    [self installStoreFooter];
+    if (self.activeSale) {
+
+        UILabel *saleNote = [[UILabel alloc] initWithFrame:CGRectMake(16, 0, CGRectGetWidth(self.view.bounds) - 32, 34)];
+
+        saleNote.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Sale.FirstPeriodNote", nil, NSBundle.mainBundle, @"Subscription sale bonus: first billing period only.", nil);
+
+        saleNote.font = [UIFont systemFontOfSize:11];
+
+        saleNote.textColor = [UIColor colorWithWhite:1 alpha:.55];
+
+        saleNote.textAlignment = NSTextAlignmentCenter;
+
+        self.tableView.tableFooterView = saleNote;
+
+    }
 
     self.tableView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 
@@ -2878,10 +2869,13 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     sectionHeaderView.backgroundColor = [UIColor clearColor];
 
-    UILabel *sectionTitleLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 6, 320, 22)];
+    UILabel *sectionTitleLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 8, 300, 20)];
 
-    NSString *sectionTitle = section == 0 ? NSLocalizedString(@"EZCoinStore.Section.Subscriptions", @"Subscriptions section header") : NSLocalizedString(@"EZCoinStore.Section.OneTimeTopUps", @"One-time top-ups section header");
-    sectionTitleLabel.attributedText          = [[NSAttributedString alloc] initWithString:[sectionTitle localizedUppercaseString] attributes:@{ NSFontAttributeName: [UIFont boldSystemFontOfSize:15], NSKernAttributeName: @1.5, NSForegroundColorAttributeName: self.season.sectionHeaderColor ?: EZStoreSectionColor() }];
+    sectionTitleLabel.text                    = section == 0 ? NSLocalizedString(@"EZCoinStore.Section.Subscriptions", @"Subscriptions section header") : NSLocalizedString(@"EZCoinStore.Section.OneTimeTopUps", @"One-time top-ups section header");
+
+    sectionTitleLabel.font                    = [UIFont boldSystemFontOfSize:11];
+
+    sectionTitleLabel.textColor               = self.season.sectionHeaderColor ?: [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:0.8];
 
     sectionTitleLabel.adjustsFontSizeToFitWidth = YES;
 
@@ -3050,12 +3044,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     // Muted until the server confirms eligibility
 
-    self.dailyCoinsButton.tintColor = EZStoreNavyColor();
-    self.dailyCoinsButton.backgroundColor = EZStoreGoldColor();
-    self.dailyCoinsButton.layer.cornerRadius = 10;
-    self.dailyCoinsButton.layer.borderWidth = 1;
-    self.dailyCoinsButton.layer.borderColor = EZStoreGoldColor().CGColor;
-    self.dailyCoinsButton.contentEdgeInsets = UIEdgeInsetsMake(8, 14, 8, 14);
+    self.dailyCoinsButton.tintColor = [UIColor secondaryLabelColor];
 
     self.dailyCoinsButton.enabled   = NO;
 
@@ -3074,64 +3063,25 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     [NSLayoutConstraint activateConstraints:@[
         [self.dailyCoinsButton.leadingAnchor constraintEqualToAnchor:self.headerView.leadingAnchor constant:16],
         [self.dailyCoinsButton.centerYAnchor constraintEqualToAnchor:self.headerView.topAnchor constant:(self.season.greeting.length > 0 ? 36.0 : 24.0)],
-        [self.dailyCoinsButton.trailingAnchor constraintLessThanOrEqualToAnchor:self.headerView.trailingAnchor constant:-16],
+        [self.dailyCoinsButton.trailingAnchor constraintLessThanOrEqualToAnchor:self.usageLogButton.leadingAnchor constant:-8],
         [self.dailyCoinsButton.widthAnchor constraintLessThanOrEqualToAnchor:self.headerView.widthAnchor multiplier:0.52],
     ]];
 
-    // Earn Free Coins lives in the footer with Usage Log (see
-    // installStoreFooter) — no third button in the header section.
-    [self installStoreFooter];
-
-}
-
-// Footer under the top-ups: Earn Free Coins + Usage Log side by side
-// (two buttons, their own section), plus the sale fine print while a
-// sale runs. Keeps every header action reachable with no third button
-// in the header.
-- (void)installStoreFooter {
-    if (!self.earnCoinsButton) {
-        self.earnCoinsButton = [UIButton buttonWithType:UIButtonTypeSystem];
-        [self.earnCoinsButton setTitle:NSLocalizedString(@"EZCoinStore.EarnFreeCoins", nil) forState:UIControlStateNormal];
-        [self.earnCoinsButton setTitleColor:EZStoreGoldColor() forState:UIControlStateNormal];
-        self.earnCoinsButton.titleLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightSemibold];
-        self.earnCoinsButton.titleLabel.adjustsFontSizeToFitWidth = YES;
-        self.earnCoinsButton.titleLabel.minimumScaleFactor = 0.7;
-        [self.earnCoinsButton addTarget:self action:@selector(earnCoinsTapped) forControlEvents:UIControlEventTouchUpInside];
-        self.earnCoinsButton.translatesAutoresizingMaskIntoConstraints = NO;
-    }
-    CGFloat width = CGRectGetWidth(self.view.bounds);
-    CGFloat footerHeight = 64 + (self.activeSale ? 34 : 0);
-    UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, footerHeight)];
-    footer.backgroundColor = [UIColor clearColor];
     [self.earnCoinsButton removeFromSuperview];
-    [self.usageLogButton removeFromSuperview];
-    [footer addSubview:self.earnCoinsButton];
-    if (self.usageLogButton) [footer addSubview:self.usageLogButton];
-    NSMutableArray *constraints = [NSMutableArray arrayWithArray:@[
-        [self.earnCoinsButton.leadingAnchor constraintEqualToAnchor:footer.leadingAnchor constant:16],
-        [self.earnCoinsButton.topAnchor constraintEqualToAnchor:footer.topAnchor constant:12],
-        [self.earnCoinsButton.heightAnchor constraintEqualToConstant:44],
+    self.earnCoinsButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.earnCoinsButton setTitle:NSLocalizedString(@"EZCoinStore.EarnFreeCoins", nil) forState:UIControlStateNormal];
+    [self.earnCoinsButton setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
+    self.earnCoinsButton.titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
+    self.earnCoinsButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    [self.earnCoinsButton addTarget:self action:@selector(earnCoinsTapped) forControlEvents:UIControlEventTouchUpInside];
+    self.earnCoinsButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.headerView addSubview:self.earnCoinsButton];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.earnCoinsButton.leadingAnchor constraintEqualToAnchor:self.headerView.leadingAnchor constant:16],
+        [self.earnCoinsButton.topAnchor constraintEqualToAnchor:self.dailyCoinsButton.bottomAnchor constant:2],
+        [self.earnCoinsButton.trailingAnchor constraintLessThanOrEqualToAnchor:self.headerView.trailingAnchor constant:-16],
     ]];
-    if (self.usageLogButton) {
-        [constraints addObjectsFromArray:@[
-            [self.usageLogButton.trailingAnchor constraintEqualToAnchor:footer.trailingAnchor constant:-16],
-            [self.usageLogButton.topAnchor constraintEqualToAnchor:footer.topAnchor constant:12],
-            [self.usageLogButton.heightAnchor constraintEqualToConstant:44],
-            [self.earnCoinsButton.trailingAnchor constraintLessThanOrEqualToAnchor:self.usageLogButton.leadingAnchor constant:-12],
-        ]];
-    } else {
-        [constraints addObject:[self.earnCoinsButton.trailingAnchor constraintLessThanOrEqualToAnchor:footer.trailingAnchor constant:-16]];
-    }
-    [NSLayoutConstraint activateConstraints:constraints];
-    if (self.activeSale) {
-        UILabel *saleNote = [[UILabel alloc] initWithFrame:CGRectMake(16, 60, width - 32, 34)];
-        saleNote.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Sale.FirstPeriodNote", nil, NSBundle.mainBundle, @"Subscription sale bonus: first billing period only.", nil);
-        saleNote.font = [UIFont systemFontOfSize:11];
-        saleNote.textColor = [UIColor colorWithWhite:1 alpha:.55];
-        saleNote.textAlignment = NSTextAlignmentCenter;
-        [footer addSubview:saleNote];
-    }
-    self.tableView.tableFooterView = footer;
+
 }
 
 // Opens the Earn Free Coins list (every live app_promos offer).
@@ -3163,7 +3113,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         [self.dailyCoinsButton setTitle:buttonTitle forState:UIControlStateNormal];
 
-        self.dailyCoinsButton.tintColor = EZStoreNavyColor();
+        self.dailyCoinsButton.tintColor = [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0];
 
         self.dailyCoinsButton.enabled   = YES;
 
@@ -3175,7 +3125,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
             [self updateCountdownLabel:secondsRemaining];
 
-            self.dailyCoinsButton.tintColor = EZStoreNavyColor();
+            self.dailyCoinsButton.tintColor = [UIColor whiteColor];
 
             self.dailyCoinsButton.enabled   = NO;
 
@@ -3189,7 +3139,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
             [self.dailyCoinsButton setTitle:NSLocalizedString(@"EZCoinStore.DailyCoins.Free", @"Available daily coins button title") forState:UIControlStateNormal];
 
-            self.dailyCoinsButton.tintColor = EZStoreNavyColor();
+            self.dailyCoinsButton.tintColor = [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0];
 
             self.dailyCoinsButton.enabled   = YES;
 
@@ -3205,7 +3155,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         [self.dailyCoinsButton setTitle:NSLocalizedString(@"EZCoinStore.DailyCoins", @"Daily coins button title") forState:UIControlStateNormal];
 
-        self.dailyCoinsButton.tintColor = EZStoreNavyColor();
+        self.dailyCoinsButton.tintColor = [UIColor secondaryLabelColor];
 
         self.dailyCoinsButton.enabled   = NO;
 
@@ -3544,7 +3494,9 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     self.tableView.tableHeaderView = self.headerView;
 
-    // The footer carries Earn Free Coins + Usage Log; leave it in place.
+    // There is no footer button anymore, but a running sale keeps its
+    // fine-print footer (set in setupUI) — only clear it when there is none.
+    if (!self.activeSale) self.tableView.tableFooterView = nil;
 
 }
 
@@ -5495,10 +5447,10 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
             @"pro_annual":        @19200,
             @"ultra":             @2000,
             @"ultra_annual":      @24000,
-            @"power":             @6000,
-            @"power_annual":      @72000,
-            @"enterprise":        @12500,
-            @"enterprise_annual": @150000,
+            @"power":             @7000,
+            @"power_annual":      @84000,
+            @"enterprise":        @15000,
+            @"enterprise_annual": @180000,
         };
 
         NSInteger includedCoins = [tierCoinMap[tier.lowercaseString] integerValue] ?: 400;
