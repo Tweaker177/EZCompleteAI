@@ -67,6 +67,9 @@ static NSString * const kEZAppGroupIdentifier = @"group.com.i0stweak3r.ezcomplet
 @property (nonatomic, strong, nullable) UIBarButtonItem *selectButtonItem;
 @property (nonatomic, strong, nullable) UIBarButtonItem *createZipItem;
 @property (nonatomic, strong, nullable) UIBarButtonItem *extractItem;
+@property (nonatomic, strong, nullable) UIBarButtonItem *duplicateSelectionItem;
+@property (nonatomic, strong, nullable) UIBarButtonItem *copySelectionItem;
+@property (nonatomic, strong, nullable) UIBarButtonItem *moveSelectionItem;
 @property (nonatomic, strong, nullable) UIBarButtonItem *shareSelectionItem;
 @property (nonatomic, strong, nullable) UIBarButtonItem *trashSelectionItem;
 @property (nonatomic, strong, nullable) UIBarButtonItem *restoreSelectionItem;
@@ -78,6 +81,173 @@ static NSString * const kEZAppGroupIdentifier = @"group.com.i0stweak3r.ezcomplet
 @property (nonatomic, strong, nullable) UILabel *progressTitleLabel;
 @property (nonatomic, strong, nullable) UILabel *progressEntryLabel;
 @property (nonatomic, strong, nullable) UIButton *progressCancelButton;
+
+@end
+
+
+#pragma mark - Copy clipboard
+
+/// URLs copied in the explorer, waiting to be pasted. Class-level so
+/// the clipboard survives navigation between folders (each folder is
+/// its own view controller); it is not persisted across app launches.
+static NSArray<NSURL *> *EZFileExplorerClipboardURLs = nil;
+
+#pragma mark - Folder picker (Move destination)
+
+/// Styled folder browser for choosing a Move destination: starts at
+/// the app's storage roots, drills into subfolders, and confirms with
+/// "Move Here". Folders being moved (and anything inside them) are
+/// shown disabled so a folder can never be moved into itself.
+@interface EZFileExplorerFolderPickerViewController : UIViewController
+    <UITableViewDataSource, UITableViewDelegate>
+@property (nonatomic, copy, nullable) NSURL *currentURL; // nil = root list
+@property (nonatomic, copy, nullable) NSString *currentTitle;
+@property (nonatomic, copy) NSArray<EZFileItem *> *roots;
+@property (nonatomic, copy) NSArray<NSURL *> *excludedURLs;
+@property (nonatomic, copy, nullable) NSURL *sourceParentURL;
+@property (nonatomic, copy) void (^completion)(NSURL * _Nullable destination);
+@property (nonatomic, strong) UITableView *tableView;
+@property (nonatomic, copy) NSArray<EZFileItem *> *folders;
+@property (nonatomic, strong, nullable) UIBarButtonItem *moveHereItem;
+@end
+
+@implementation EZFileExplorerFolderPickerViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [EZTheme chatBackgroundColor];
+    self.title = self.currentTitle
+        ?: NSLocalizedString(@"EZFileExplorer.MoveTitle", @"Move destination picker title");
+    self.navigationItem.standardAppearance = [EZTheme navigationBarAppearance];
+    self.navigationItem.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    self.navigationController.navigationBar.tintColor = [EZTheme goldColor];
+
+    if (!self.currentURL) {
+        self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
+            initWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", @"Cancel button")
+                    style:UIBarButtonItemStylePlain
+                   target:self
+                   action:@selector(ez_cancelTapped)];
+    }
+    self.moveHereItem = [[UIBarButtonItem alloc]
+        initWithTitle:NSLocalizedString(@"EZFileExplorer.MoveHere", @"Move here button")
+                style:UIBarButtonItemStyleDone
+               target:self
+               action:@selector(ez_moveHereTapped)];
+    self.moveHereItem.enabled = [self ez_canMoveHere];
+    self.navigationItem.rightBarButtonItem = self.moveHereItem;
+
+    self.tableView = [[UITableView alloc] initWithFrame:CGRectZero
+                                                  style:UITableViewStylePlain];
+    self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.tableView.dataSource = self;
+    self.tableView.delegate = self;
+    self.tableView.backgroundColor = [EZTheme chatBackgroundColor];
+    self.tableView.separatorColor = [EZTheme hairlineColor];
+    self.tableView.tintColor = [EZTheme goldColor];
+    [self.view addSubview:self.tableView];
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [self.tableView.topAnchor constraintEqualToAnchor:safe.topAnchor],
+        [self.tableView.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
+        [self.tableView.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor],
+        [self.tableView.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor],
+    ]];
+
+    if (self.currentURL) {
+        self.folders = @[];
+        __weak typeof(self) weakSelf = self;
+        [EZFileItem scanDirectoryAtURL:self.currentURL
+                            completion:^(NSArray<EZFileItem *> *items, NSError *error) {
+            __strong typeof(weakSelf) self = weakSelf;
+            if (!self) return;
+            NSMutableArray<EZFileItem *> *folders = [NSMutableArray array];
+            for (EZFileItem *item in items) {
+                // Hidden folders (the trash internals, app bookkeeping)
+                // are not move destinations.
+                if (item.isDirectory && ![item.name hasPrefix:@"."]) {
+                    [folders addObject:item];
+                }
+            }
+            [folders sortUsingComparator:^NSComparisonResult(EZFileItem *a, EZFileItem *b) {
+                return [a.displayName localizedCaseInsensitiveCompare:b.displayName];
+            }];
+            self.folders = folders;
+            [self.tableView reloadData];
+        }];
+    } else {
+        self.folders = self.roots;
+    }
+}
+
+- (BOOL)ez_isExcludedURL:(NSURL *)url {
+    for (NSURL *excluded in self.excludedURLs) {
+        if ([url.path isEqualToString:excluded.path] ||
+            [url.path hasPrefix:[excluded.path stringByAppendingString:@"/"]]) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+- (BOOL)ez_canMoveHere {
+    if (!self.currentURL) return NO;
+    if ([self ez_isExcludedURL:self.currentURL]) return NO;
+    // Moving into the folder the items already live in is a no-op.
+    if (self.sourceParentURL &&
+        [self.currentURL.path isEqualToString:self.sourceParentURL.path]) return NO;
+    return YES;
+}
+
+- (void)ez_cancelTapped {
+    if (self.completion) self.completion(nil);
+}
+
+- (void)ez_moveHereTapped {
+    if ([self ez_canMoveHere] && self.completion) self.completion(self.currentURL);
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return (NSInteger)self.folders.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView
+         cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"EZFolderPickerCell"];
+    if (!cell) {
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
+                                      reuseIdentifier:@"EZFolderPickerCell"];
+        cell.backgroundColor = [EZTheme cardColor];
+        cell.textLabel.textColor = [EZTheme primaryTextColor];
+        cell.tintColor = [EZTheme goldColor];
+    }
+    EZFileItem *item = self.folders[(NSUInteger)indexPath.row];
+    BOOL excluded = [self ez_isExcludedURL:item.url];
+    cell.textLabel.text = item.displayName;
+    cell.textLabel.textColor = excluded
+        ? [EZTheme secondaryTextColor] : [EZTheme primaryTextColor];
+    cell.imageView.image = [UIImage systemImageNamed:@"folder"];
+    cell.accessoryType = excluded
+        ? UITableViewCellAccessoryNone : UITableViewCellAccessoryDisclosureIndicator;
+    cell.selectionStyle = excluded
+        ? UITableViewCellSelectionStyleNone : UITableViewCellSelectionStyleDefault;
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    EZFileItem *item = self.folders[(NSUInteger)indexPath.row];
+    if ([self ez_isExcludedURL:item.url]) return;
+    EZFileExplorerFolderPickerViewController *next =
+        [[EZFileExplorerFolderPickerViewController alloc] init];
+    next.currentURL = item.url;
+    next.currentTitle = item.displayName;
+    next.roots = self.roots;
+    next.excludedURLs = self.excludedURLs;
+    next.sourceParentURL = self.sourceParentURL;
+    next.completion = self.completion;
+    [self.navigationController pushViewController:next animated:YES];
+}
 
 @end
 
@@ -337,6 +507,9 @@ static NSString * const kEZAppGroupIdentifier = @"group.com.i0stweak3r.ezcomplet
     // The toolbar belongs to this screen only — shown while a folder
     // with toolbar actions is on top, hidden everywhere else (home,
     // Get Info, the chat screen behind us never sees it: different nav).
+    if (self.mode == EZFileExplorerModeFolder && !self.editing) {
+        [self ez_setupToolbar];
+    }
     self.navigationController.toolbarHidden = self.toolbarItems.count == 0;
     // Files change underneath us constantly (other features write into
     // Documents), so a rescan on appear beats a stale listing. Skipped
@@ -953,6 +1126,13 @@ handler:^(__kindof UIAction *a) {
                         handler:^(__kindof UIAction *a) {
                 [self ez_duplicateItem:item];
             }]];
+            [menuActions addObject:[UIAction
+                actionWithTitle:NSLocalizedString(@"EZFileExplorer.Move", @"Move action")
+                          image:[UIImage systemImageNamed:@"folder"]
+                     identifier:nil
+                        handler:^(__kindof UIAction *a) {
+                [self ez_moveItems:@[item]];
+            }]];
             if (self.isTrashFolder) {
                 [menuActions addObject:[UIAction
                     actionWithTitle:NSLocalizedString(@"EZFileExplorer.Restore",
@@ -974,6 +1154,13 @@ handler:^(__kindof UIAction *a) {
                 [menuActions addObject:delete];
             }
         }
+        [menuActions addObject:[UIAction
+            actionWithTitle:NSLocalizedString(@"EZFileExplorer.Copy", @"Copy action")
+                      image:[UIImage systemImageNamed:@"doc.on.doc"]
+                 identifier:nil
+                    handler:^(__kindof UIAction *a) {
+            [self ez_copyItems:@[item]];
+        }]];
         if ([self ez_canTrashItem:item]) {
             UIAction *trash = [UIAction
                 actionWithTitle:NSLocalizedString(@"EZFileExplorer.MoveToTrash",
@@ -1152,6 +1339,141 @@ handler:^(__kindof UIAction *a) {
     [self ez_reload];
 }
 
+
+/// Duplicates every item in place ("name copy.ext", then "name copy 2"
+/// on collision, via the shared never-overwrite naming).
+- (void)ez_duplicateItems:(NSArray<EZFileItem *> *)items {
+    NSError *firstError = nil;
+    for (EZFileItem *item in items) {
+        NSString *base = item.name.stringByDeletingPathExtension;
+        NSString *ext = item.name.pathExtension;
+        NSString *copyName = ext.length
+            ? [NSString stringWithFormat:@"%@ copy.%@", base, ext]
+            : [NSString stringWithFormat:@"%@ copy", base];
+        NSURL *directory = item.url.URLByDeletingLastPathComponent;
+        NSURL *destination = [self ez_uniqueURLForName:copyName inDirectory:directory];
+        NSError *error = nil;
+        if (![[NSFileManager defaultManager] copyItemAtURL:item.url
+                                                     toURL:destination
+                                                     error:&error] && !firstError) {
+            firstError = error;
+        }
+    }
+    if (self.editing) [self setEditing:NO animated:YES];
+    [self ez_reload];
+    if (firstError) [self ez_presentError:firstError];
+}
+
+/// Copies items to the explorer clipboard. The Paste button then
+/// appears in every writable folder's toolbar until the clipboard is
+/// replaced; pasting keeps the clipboard so it can be pasted again.
+- (void)ez_copyItems:(NSArray<EZFileItem *> *)items {
+    NSMutableArray<NSURL *> *urls = [NSMutableArray array];
+    for (EZFileItem *item in items) [urls addObject:item.url];
+    EZFileExplorerClipboardURLs = [urls copy];
+    if (self.editing) [self setEditing:NO animated:YES];
+    [self ez_setupToolbar];
+    self.navigationController.toolbarHidden = self.toolbarItems.count == 0;
+    [self ez_presentNotice:[NSString stringWithFormat:
+        NSLocalizedString(@"EZFileExplorer.CopiedCount", @"Copied count notice"),
+        (long)urls.count]];
+}
+
+- (void)ez_pasteTapped {
+    if (!self.rootURL || self.readOnly || self.isTrashFolder) return;
+    NSError *firstError = nil;
+    for (NSURL *source in EZFileExplorerClipboardURLs ?: @[]) {
+        // Never paste a folder into itself or its own subtree.
+        if ([self.rootURL.path isEqualToString:source.path] ||
+            [self.rootURL.path hasPrefix:[source.path stringByAppendingString:@"/"]]) {
+            if (!firstError) {
+                firstError = [NSError errorWithDomain:NSCocoaErrorDomain
+                                                 code:NSFileWriteInvalidFileNameError
+                                             userInfo:@{ NSLocalizedDescriptionKey:
+                    NSLocalizedString(@"EZFileExplorer.InvalidDestination",
+                                      @"Folder into itself error") }];
+            }
+            continue;
+        }
+        NSURL *destination = [self ez_uniqueURLForName:source.lastPathComponent
+                                           inDirectory:self.rootURL];
+        NSError *error = nil;
+        if (![[NSFileManager defaultManager] copyItemAtURL:source
+                                                     toURL:destination
+                                                     error:&error] && !firstError) {
+            firstError = error;
+        }
+    }
+    [self ez_reload];
+    if (firstError) [self ez_presentError:firstError];
+}
+
+/// Moves items to a folder chosen in the styled folder picker.
+/// Collisions get the shared " 2", " 3" suffix — never an overwrite —
+/// and a renamed landing is reported like rename does.
+- (void)ez_moveItems:(NSArray<EZFileItem *> *)items {
+    if (!items.count || self.readOnly) return;
+    NSMutableArray<EZFileItem *> *roots = [NSMutableArray array];
+    for (EZFileItem *root in [self ez_buildAppRoots]) {
+        // The trash has its own Move to Trash action; it is not a
+        // general move destination.
+        if (![root.url.path isEqualToString:[[self class] ez_trashURL].path]) {
+            [roots addObject:root];
+        }
+    }
+    NSMutableArray<NSURL *> *excluded = [NSMutableArray array];
+    for (EZFileItem *item in items) {
+        if (item.isDirectory) [excluded addObject:item.url];
+    }
+    EZFileExplorerFolderPickerViewController *picker =
+        [[EZFileExplorerFolderPickerViewController alloc] init];
+    picker.roots = roots;
+    picker.excludedURLs = excluded;
+    picker.sourceParentURL = self.rootURL;
+    __weak typeof(self) weakSelf = self;
+    picker.completion = ^(NSURL *destination) {
+        __strong typeof(weakSelf) self = weakSelf;
+        [self dismissViewControllerAnimated:YES completion:nil];
+        if (!self || !destination) return;
+        NSError *firstError = nil;
+        NSString *renamedNotice = nil;
+        for (EZFileItem *item in items) {
+            NSURL *parent = item.url.URLByDeletingLastPathComponent;
+            if ([destination.path isEqualToString:parent.path]) continue;
+            if ([destination.path isEqualToString:item.url.path] ||
+                [destination.path hasPrefix:[item.url.path stringByAppendingString:@"/"]]) {
+                continue;
+            }
+            NSURL *target = [self ez_uniqueURLForName:item.name inDirectory:destination];
+            NSError *error = nil;
+            if (![[NSFileManager defaultManager] moveItemAtURL:item.url
+                                                         toURL:target
+                                                         error:&error]) {
+                if (!firstError) firstError = error;
+                continue;
+            }
+            if (!renamedNotice &&
+                ![target.lastPathComponent isEqualToString:item.name]) {
+                renamedNotice = [NSString stringWithFormat:
+                    NSLocalizedString(@"EZFileExplorer.MovedRenamedNotice",
+                                      @"Moved with suffix notice"),
+                    item.name, target.lastPathComponent];
+            }
+        }
+        if (self.editing) [self setEditing:NO animated:YES];
+        [self ez_reload];
+        if (firstError) {
+            [self ez_presentError:firstError];
+        } else if (renamedNotice) {
+            [self ez_presentNotice:renamedNotice];
+        }
+    };
+    UINavigationController *nav =
+        [[UINavigationController alloc] initWithRootViewController:picker];
+    nav.modalPresentationStyle = UIModalPresentationFormSheet;
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
 /// Moves one URL into the trash folder under a unique name. The
 /// caller handles presentation (alerts, reloads) so batch operations
 /// can move many items and report once.
@@ -1212,6 +1534,23 @@ handler:^(__kindof UIAction *a) {
         self.addButtonItem.accessibilityLabel =
             NSLocalizedString(@"EZFileExplorer.Add", @"Add button");
         [items addObject:self.addButtonItem];
+        NSUInteger clipboardCount = EZFileExplorerClipboardURLs.count;
+        if (clipboardCount) {
+            NSString *pasteTitle = clipboardCount == 1
+                ? NSLocalizedString(@"EZFileExplorer.Paste", @"Paste button")
+                : [NSString stringWithFormat:
+                    NSLocalizedString(@"EZFileExplorer.PasteCount", @"Paste count button"),
+                    (long)clipboardCount];
+            UIBarButtonItem *paste = [[UIBarButtonItem alloc]
+                initWithTitle:pasteTitle
+                        style:UIBarButtonItemStylePlain
+                       target:self
+                       action:@selector(ez_pasteTapped)];
+            [items addObject:[[UIBarButtonItem alloc]
+                initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace
+                                     target:nil action:nil]];
+            [items addObject:paste];
+        }
     }
     self.toolbarItems = items;
 }
@@ -1478,6 +1817,24 @@ handler:^(__kindof UIAction *a) {
         self.selectionCountLabel.textColor = [EZTheme secondaryTextColor];
         self.selectionCountItem = [[UIBarButtonItem alloc]
             initWithCustomView:self.selectionCountLabel];
+        self.duplicateSelectionItem = [[UIBarButtonItem alloc]
+            initWithImage:[UIImage systemImageNamed:@"plus.square.on.square"]
+                    style:UIBarButtonItemStylePlain
+                   target:self action:@selector(ez_duplicateSelectionTapped)];
+        self.duplicateSelectionItem.accessibilityLabel =
+            NSLocalizedString(@"EZFileExplorer.Duplicate", @"Duplicate action");
+        self.copySelectionItem = [[UIBarButtonItem alloc]
+            initWithImage:[UIImage systemImageNamed:@"doc.on.doc"]
+                    style:UIBarButtonItemStylePlain
+                   target:self action:@selector(ez_copySelectionTapped)];
+        self.copySelectionItem.accessibilityLabel =
+            NSLocalizedString(@"EZFileExplorer.Copy", @"Copy action");
+        self.moveSelectionItem = [[UIBarButtonItem alloc]
+            initWithImage:[UIImage systemImageNamed:@"folder"]
+                    style:UIBarButtonItemStylePlain
+                   target:self action:@selector(ez_moveSelectionTapped)];
+        self.moveSelectionItem.accessibilityLabel =
+            NSLocalizedString(@"EZFileExplorer.Move", @"Move action");
         self.createZipItem = [[UIBarButtonItem alloc]
             initWithTitle:NSLocalizedString(@"EZFileExplorer.CreateZIP", @"Create ZIP")
                     style:UIBarButtonItemStylePlain
@@ -1514,9 +1871,12 @@ handler:^(__kindof UIAction *a) {
                              target:nil action:nil];
     if (self.isTrashFolder) {
         self.toolbarItems = @[self.selectionCountItem, flex,
+                              self.copySelectionItem, self.moveSelectionItem,
                               self.restoreSelectionItem, self.deleteSelectionItem];
     } else {
         self.toolbarItems = @[self.selectionCountItem, flex,
+                              self.duplicateSelectionItem, self.copySelectionItem,
+                              self.moveSelectionItem,
                               self.createZipItem, self.extractItem,
                               self.shareSelectionItem, self.trashSelectionItem];
     }
@@ -1553,12 +1913,30 @@ handler:^(__kindof UIAction *a) {
             break;
         }
     }
+    self.duplicateSelectionItem.enabled = any;
+    self.copySelectionItem.enabled = any;
+    self.moveSelectionItem.enabled = any;
     self.createZipItem.enabled = any;
     self.extractItem.enabled = anyExtractable;
     self.shareSelectionItem.enabled = any;
     self.trashSelectionItem.enabled = any;
     self.restoreSelectionItem.enabled = any;
     self.deleteSelectionItem.enabled = any;
+}
+
+- (void)ez_duplicateSelectionTapped {
+    NSArray<EZFileItem *> *selected = [self ez_selectedItems];
+    if (selected.count) [self ez_duplicateItems:selected];
+}
+
+- (void)ez_copySelectionTapped {
+    NSArray<EZFileItem *> *selected = [self ez_selectedItems];
+    if (selected.count) [self ez_copyItems:selected];
+}
+
+- (void)ez_moveSelectionTapped {
+    NSArray<EZFileItem *> *selected = [self ez_selectedItems];
+    if (selected.count) [self ez_moveItems:selected];
 }
 
 - (void)ez_createZIPTapped {
