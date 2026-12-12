@@ -1120,7 +1120,7 @@
 "EZDubbing.Create" = "Oluştur";
 "EZDubbing.History" = "Geçmiş";
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Ses veya video \\u00b7 10 dakikaya kadar";
-"EZDubbing.125CoinsPerMinuteRoundedUp" = "Dakika başına 125 coin, yukarı yuvarlanır.";
+"EZDubbing.21CoinsPer10SecondsRoundedUp" = "10 saniye başına 21 coin, yukarı yuvarlanır.";
 "EZDubbing.ChooseFile" = "Dosya Seç";
 "EZDubbing.Spanish" = "İspanyolca";
 "EZDubbing.CreateDub" = "Dublaj Oluştur";
@@ -1128,7 +1128,7 @@
 "EZDubbing.Step2U00b7SelectLanguage" = "Adım 2 \\u00b7 Dil Seç";
 "EZDubbing.Step3" = "Adım 3";
 "EZDubbing.PreparingAudio" = "Ses hazırlanıyor…";
-"EZDubbing.125CoinsPerMinutePerLanguage" = "Dil başına dakika başına 125 coin, orantılı ve yukarı yuvarlanmış.";
+"EZDubbing.21CoinsPer10SecondsPerLanguage" = "Dil başına 10 saniye başına 21 coin, orantılı ve yukarı yuvarlanmış.";
 "EZDubbing.CouldNotPrepareAudio" = "Ses hazırlanamadı";
 "EZDubbing.PleaseChooseAnotherFile" = "Lütfen başka bir dosya seç.";
 "EZDubbing.VideoInVideoOutTheDubbed" = " Video girer, video çıkar: dublajlı ses videona yeniden yerleştirilir.";

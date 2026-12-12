@@ -1105,7 +1105,7 @@
 "EZDubbing.Create" = "बनाएं";
 "EZDubbing.History" = "इतिहास";
 "EZDubbing.AudioOrVideoU00b7UpTo" = "ऑडियो या वीडियो \\u00b7 10 मिनट तक";
-"EZDubbing.125CoinsPerMinuteRoundedUp" = "125 कॉइन प्रति मिनट, ऊपर पूर्णांकित।";
+"EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 कॉइन प्रति 10 सेकंड, ऊपर पूर्णांकित।";
 "EZDubbing.ChooseFile" = "फ़ाइल चुनें";
 "EZDubbing.Spanish" = "स्पेनिश";
 "EZDubbing.CreateDub" = "डब बनाएं";
@@ -1113,7 +1113,7 @@
 "EZDubbing.Step2U00b7SelectLanguage" = "चरण 2 \\u00b7 भाषा चुनें";
 "EZDubbing.Step3" = "चरण 3";
 "EZDubbing.PreparingAudio" = "ऑडियो तैयार हो रहा है…";
-"EZDubbing.125CoinsPerMinutePerLanguage" = "125 कॉइन प्रति मिनट प्रति भाषा, आनुपातिक और ऊपर पूर्णांकित।";
+"EZDubbing.21CoinsPer10SecondsPerLanguage" = "21 कॉइन प्रति 10 सेकंड प्रति भाषा, आनुपातिक और ऊपर पूर्णांकित।";
 "EZDubbing.CouldNotPrepareAudio" = "ऑडियो तैयार नहीं हो सका";
 "EZDubbing.PleaseChooseAnotherFile" = "कृपया दूसरी फ़ाइल चुनें।";
 "EZDubbing.VideoInVideoOutTheDubbed" = " वीडियो इन, वीडियो आउट: डब किया गया ऑडियो आपके वीडियो में फिर से बनाया जाता है।";

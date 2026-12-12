@@ -1105,7 +1105,7 @@
 "EZDubbing.Create" = "创建";
 "EZDubbing.History" = "历史记录";
 "EZDubbing.AudioOrVideoU00b7UpTo" = "音频或视频 \\u00b7 最长 10 分钟";
-"EZDubbing.125CoinsPerMinuteRoundedUp" = "每分钟 125 金币，向上取整。";
+"EZDubbing.21CoinsPer10SecondsRoundedUp" = "每 10 秒 21 金币，向上取整。";
 "EZDubbing.ChooseFile" = "选择文件";
 "EZDubbing.Spanish" = "西班牙语";
 "EZDubbing.CreateDub" = "创建配音";
@@ -1113,7 +1113,7 @@
 "EZDubbing.Step2U00b7SelectLanguage" = "第 2 步 \\u00b7 选择语言";
 "EZDubbing.Step3" = "第 3 步";
 "EZDubbing.PreparingAudio" = "正在准备音频…";
-"EZDubbing.125CoinsPerMinutePerLanguage" = "每种语言每分钟 125 金币，按比例计算并向上取整。";
+"EZDubbing.21CoinsPer10SecondsPerLanguage" = "每种语言每 10 秒 21 金币，按比例计算并向上取整。";
 "EZDubbing.CouldNotPrepareAudio" = "无法准备音频";
 "EZDubbing.PleaseChooseAnotherFile" = "请选择其他文件。";
 "EZDubbing.VideoInVideoOutTheDubbed" = " 视频输入，视频输出：配音音频将重新合成到你的视频中。";

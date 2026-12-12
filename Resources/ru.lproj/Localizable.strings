@@ -1120,7 +1120,7 @@
 "EZDubbing.Create" = "Создать";
 "EZDubbing.History" = "История";
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Аудио или видео \\u00b7 до 10 минут";
-"EZDubbing.125CoinsPerMinuteRoundedUp" = "125 монет за минуту, с округлением вверх.";
+"EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 монета за 10 секунд, с округлением вверх.";
 "EZDubbing.ChooseFile" = "Выбрать файл";
 "EZDubbing.Spanish" = "Испанский";
 "EZDubbing.CreateDub" = "Создать дубляж";
@@ -1128,7 +1128,7 @@
 "EZDubbing.Step2U00b7SelectLanguage" = "Шаг 2 \\u00b7 Выберите язык";
 "EZDubbing.Step3" = "Шаг 3";
 "EZDubbing.PreparingAudio" = "Подготовка аудио…";
-"EZDubbing.125CoinsPerMinutePerLanguage" = "125 монет за минуту на язык, пропорционально и с округлением вверх.";
+"EZDubbing.21CoinsPer10SecondsPerLanguage" = "21 монета за 10 секунд на язык, пропорционально и с округлением вверх.";
 "EZDubbing.CouldNotPrepareAudio" = "Не удалось подготовить аудио";
 "EZDubbing.PleaseChooseAnotherFile" = "Выберите другой файл.";
 "EZDubbing.VideoInVideoOutTheDubbed" = " Видео на входе, видео на выходе: дублированное аудио встраивается обратно в ваше видео.";

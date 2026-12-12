@@ -1105,7 +1105,7 @@
 "EZDubbing.Create" = "作成";
 "EZDubbing.History" = "履歴";
 "EZDubbing.AudioOrVideoU00b7UpTo" = "音声または動画 \\u00b7 最大10分";
-"EZDubbing.125CoinsPerMinuteRoundedUp" = "1分あたり125コイン（切り上げ）。";
+"EZDubbing.21CoinsPer10SecondsRoundedUp" = "10秒あたり21コイン（切り上げ）。";
 "EZDubbing.ChooseFile" = "ファイルを選択";
 "EZDubbing.Spanish" = "スペイン語";
 "EZDubbing.CreateDub" = "吹き替えを作成";
@@ -1113,7 +1113,7 @@
 "EZDubbing.Step2U00b7SelectLanguage" = "ステップ2 \\u00b7 言語を選択";
 "EZDubbing.Step3" = "ステップ3";
 "EZDubbing.PreparingAudio" = "音声を準備中…";
-"EZDubbing.125CoinsPerMinutePerLanguage" = "1言語あたり1分125コイン（按分・切り上げ）。";
+"EZDubbing.21CoinsPer10SecondsPerLanguage" = "1言語あたり10秒21コイン（按分・切り上げ）。";
 "EZDubbing.CouldNotPrepareAudio" = "音声を準備できませんでした";
 "EZDubbing.PleaseChooseAnotherFile" = "別のファイルを選択してください。";
 "EZDubbing.VideoInVideoOutTheDubbed" = " 動画入力、動画出力：吹き替え音声を動画に組み込み直します。";

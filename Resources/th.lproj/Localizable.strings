@@ -1105,7 +1105,7 @@
 "EZDubbing.Create" = "สร้าง";
 "EZDubbing.History" = "ประวัติ";
 "EZDubbing.AudioOrVideoU00b7UpTo" = "เสียงหรือวิดีโอ \\u00b7 สูงสุด 10 นาที";
-"EZDubbing.125CoinsPerMinuteRoundedUp" = "125 เหรียญต่อนาที ปัดขึ้น";
+"EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 เหรียญต่อ 10 วินาที ปัดขึ้น";
 "EZDubbing.ChooseFile" = "เลือกไฟล์";
 "EZDubbing.Spanish" = "สเปน";
 "EZDubbing.CreateDub" = "สร้างการพากย์";
@@ -1113,7 +1113,7 @@
 "EZDubbing.Step2U00b7SelectLanguage" = "ขั้นตอนที่ 2 \\u00b7 เลือกภาษา";
 "EZDubbing.Step3" = "ขั้นตอนที่ 3";
 "EZDubbing.PreparingAudio" = "กำลังเตรียมเสียง…";
-"EZDubbing.125CoinsPerMinutePerLanguage" = "125 เหรียญต่อนาทีต่อภาษา คิดตามสัดส่วนและปัดขึ้น";
+"EZDubbing.21CoinsPer10SecondsPerLanguage" = "21 เหรียญต่อ 10 วินาทีต่อภาษา คิดตามสัดส่วนและปัดขึ้น";
 "EZDubbing.CouldNotPrepareAudio" = "ไม่สามารถเตรียมเสียงได้";
 "EZDubbing.PleaseChooseAnotherFile" = "โปรดเลือกไฟล์อื่น";
 "EZDubbing.VideoInVideoOutTheDubbed" = " วิดีโอเข้า วิดีโอออก: เสียงที่พากย์จะถูกสร้างกลับเข้าไปในวิดีโอของคุณ";

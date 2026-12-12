@@ -1105,7 +1105,7 @@
 "EZDubbing.Create" = "إنشاء";
 "EZDubbing.History" = "السجل";
 "EZDubbing.AudioOrVideoU00b7UpTo" = "صوت أو فيديو \\u00b7 حتى 10 دقائق";
-"EZDubbing.125CoinsPerMinuteRoundedUp" = "125 عملة في الدقيقة، مع التقريب لأعلى.";
+"EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 عملة لكل 10 ثوانٍ، مع التقريب لأعلى.";
 "EZDubbing.ChooseFile" = "اختيار ملف";
 "EZDubbing.Spanish" = "الإسبانية";
 "EZDubbing.CreateDub" = "إنشاء دبلجة";
@@ -1113,7 +1113,7 @@
 "EZDubbing.Step2U00b7SelectLanguage" = "الخطوة 2 \\u00b7 اختيار اللغة";
 "EZDubbing.Step3" = "الخطوة 3";
 "EZDubbing.PreparingAudio" = "جارٍ تجهيز الصوت…";
-"EZDubbing.125CoinsPerMinutePerLanguage" = "125 عملة في الدقيقة لكل لغة، بالتناسب مع التقريب لأعلى.";
+"EZDubbing.21CoinsPer10SecondsPerLanguage" = "21 عملة لكل 10 ثوانٍ لكل لغة، بالتناسب مع التقريب لأعلى.";
 "EZDubbing.CouldNotPrepareAudio" = "تعذّر تجهيز الصوت";
 "EZDubbing.PleaseChooseAnotherFile" = "اختر ملفًا آخر.";
 "EZDubbing.VideoInVideoOutTheDubbed" = " فيديو يدخل وفيديو يخرج: يُعاد بناء الصوت المدبلج داخل الفيديو.";

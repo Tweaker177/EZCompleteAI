@@ -1105,7 +1105,7 @@
 "EZDubbing.Create" = "Crea";
 "EZDubbing.History" = "Cronologia";
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Audio o video \\u00b7 fino a 10 minuti";
-"EZDubbing.125CoinsPerMinuteRoundedUp" = "125 monete al minuto, arrotondato per eccesso.";
+"EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 monete ogni 10 secondi, arrotondato per eccesso.";
 "EZDubbing.ChooseFile" = "Scegli file";
 "EZDubbing.Spanish" = "Spagnolo";
 "EZDubbing.CreateDub" = "Crea doppiaggio";
@@ -1113,7 +1113,7 @@
 "EZDubbing.Step2U00b7SelectLanguage" = "Passaggio 2 \\u00b7 Seleziona lingua";
 "EZDubbing.Step3" = "Passaggio 3";
 "EZDubbing.PreparingAudio" = "Preparazione audio…";
-"EZDubbing.125CoinsPerMinutePerLanguage" = "125 monete al minuto per lingua, in proporzione e arrotondato per eccesso.";
+"EZDubbing.21CoinsPer10SecondsPerLanguage" = "21 monete ogni 10 secondi per lingua, in proporzione e arrotondato per eccesso.";
 "EZDubbing.CouldNotPrepareAudio" = "Impossibile preparare l'audio";
 "EZDubbing.PleaseChooseAnotherFile" = "Scegli un altro file.";
 "EZDubbing.VideoInVideoOutTheDubbed" = " Video in entrata, video in uscita: l'audio doppiato viene ricostruito nel tuo video.";
