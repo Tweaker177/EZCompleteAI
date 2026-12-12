@@ -737,7 +737,7 @@ static NSString *EZFriendlyImageTransportMessage(NSError *error) {
     request.HTTPMethod = @"POST";
     request.timeoutInterval = 300;
     [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [request setValue:@"text/event-stream" forHTTPHeaderField:NSLocalizedString(@".Accept", nil)];
+    [request setValue:@"text/event-stream" forHTTPHeaderField:@"Accept"];
     [request setValue:[NSString stringWithFormat:@"Bearer %@", self.token] forHTTPHeaderField:@"Authorization"];
     NSError *jsonError = nil;
     request.HTTPBody = [NSJSONSerialization dataWithJSONObject:self.body options:0 error:&jsonError];
@@ -3325,7 +3325,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     }
     [blocks addObject:@{@"type": @"text", @"text": @"[image attached — await user question]"}];
     NSDictionary *lastMsg = self.chatContext.lastObject;
-    if ([lastMsg[NSLocalizedString(@".Isvisionattachment", nil)] boolValue]) {
+    if ([lastMsg[@"_isVisionAttachment"] boolValue]) {
         NSMutableDictionary *mergedMsg = [lastMsg mutableCopy];
         mergedMsg[@"content"] = [blocks copy];
         [self.chatContext removeLastObject];
@@ -4533,7 +4533,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 return;
             }
             if (hasAttachedFileContext && result.tier >= EZRoutingTierMemory &&
-                [result.finalPrompt rangeOfString:NSLocalizedString(@".AttachedFile", nil)].location == NSNotFound) {
+                [result.finalPrompt rangeOfString:@"[Attached file:"].location == NSNotFound) {
                 NSRange typedQuestionRange = [promptForMainModel rangeOfString:text
                                                                        options:NSBackwardsSearch];
                 if (typedQuestionRange.location != NSNotFound &&
@@ -4977,7 +4977,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 NSArray *paths = [message[@"imagePaths"] isKindOfClass:[NSArray class]] ? message[@"imagePaths"] : nil;
                 if (paths.firstObject) [candidates addObject:paths.firstObject];
             }
-            if ([message[NSLocalizedString(@".Isvisionattachment", nil)] boolValue] && [message[@"content"] isKindOfClass:[NSArray class]]) {
+            if ([message[@"_isVisionAttachment"] boolValue] && [message[@"content"] isKindOfClass:[NSArray class]]) {
                 NSString *recovered = [self ez_recoverImagePathsFromVisionContent:message[@"content"]].lastObject;
                 if (recovered.length) [candidates addObject:recovered];
             }
@@ -6617,7 +6617,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     for (NSInteger i = (NSInteger)context.count - 1; i >= 0; i--) {
         NSDictionary *msg = context[(NSUInteger)i];
 
-        if ([msg[NSLocalizedString(@".Isvisionattachment", nil)] boolValue]) {
+        if ([msg[@"_isVisionAttachment"] boolValue]) {
             lastVisionIdx = i;
             break;
         }

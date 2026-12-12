@@ -550,7 +550,7 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     plusButton.backgroundColor = [EZTheme goldColor];
     plusButton.layer.cornerRadius = 14;
     plusButton.layer.masksToBounds = YES;
-    plusButton.accessibilityIdentifier = NSLocalizedString(@"EZDrawer.Coinstore", nil);
+    plusButton.accessibilityIdentifier = @"coinStore";
     plusButton.accessibilityLabel = NSLocalizedString(@"EZNav.CoinStore", nil);
     [plusButton addTarget:self action:@selector(bottomBarButtonTapped:)
          forControlEvents:UIControlEventTouchUpInside];
