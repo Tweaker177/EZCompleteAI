@@ -1442,6 +1442,10 @@
 "EZTTSEdit.WaveformDragToSelectARange" = "WAVEFORM — DRAG TO SELECT A RANGE";
 "EZTTSEdit.Silence" = "Silence";
 "EZTTSEdit.Normalize" = "Normalize";
+"EZTTSEdit.FadeIn" = "Fade In";
+"EZTTSEdit.FadeOut" = "Fade Out";
+"EZTTSEdit.SelectionIsTooSmallToFade" = "Selection is too small to fade.";
+"EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Couldn't read back the faded audio.";
 "EZTTSEdit.Trim" = "Trim";
 "EZTTSEdit.Loop" = "Loop";
 "EZTTSEdit.Off" = "Off";
