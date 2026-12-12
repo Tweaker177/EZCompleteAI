@@ -213,11 +213,10 @@ static NSString * const kEZMusicArtworkDisabledDefaultsKey = @"musicAutoArtworkD
             if (finalCompletion) finalCompletion(NO, @"A cover is already being made for this song.");
             return;
         }
-        // The user's words are the whole subject; only the album-cover
-        // framing (square, no text) comes from the house style.
+        // Custom means custom: the user's words are the whole prompt.
+        // Only the no-text constraint is added.
         NSString *prompt = [NSString stringWithFormat:
-            @"Square album cover artwork. %@. One striking, cohesive composition "
-             "like a streaming-app album cover. No text, no letters, no words, "
+            @"Album cover artwork. %@. No text, no letters, no words, "
              "no logos, no watermark.", idea];
         [self.inFlightEntryIDs addObject:entryID];
         [self.attemptedEntryIDs addObject:entryID];
