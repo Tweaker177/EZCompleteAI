@@ -2163,7 +2163,7 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
     NSString *phase = [self phase];
     NSString *deadlineText = BRBlackjackString(BRBlackjackDict(self.tableState[@"table"])[@"phase_deadline"]);
     NSDate *deadline = [self dateFromServerString:deadlineText];
-    if (!deadline || [phase isEqualToString:@"idle"]) { if (self.timerLabel.text.length && ![self.timerLabel.text hasPrefix:NSLocalizedString(@"BRBlackjackTable.Connection", nil)]) self.timerLabel.text = @""; return; }
+    if (!deadline || [phase isEqualToString:@"idle"]) { if (self.timerLabel.text.length && !([self.timerLabel.text hasPrefix:NSLocalizedString(@"BRBlackjackTable.Connection", nil)] || [self.timerLabel.text hasPrefix:NSLocalizedString(@"BRBlackjack.Error.Network", nil)])) self.timerLabel.text = @""; return; }
     // Convert the server deadline into device time using the measured clock offset.
     NSTimeInterval remaining = [deadline timeIntervalSinceNow] - self.serverClockOffset;
     NSInteger seconds = MAX(0, (NSInteger)ceil(remaining));

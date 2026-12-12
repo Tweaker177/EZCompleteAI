@@ -548,7 +548,7 @@ static NSNumber *safeNumber(id value) {
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:requestURL];
     req.HTTPMethod      = @"GET";
     req.timeoutInterval = 15;
-    [req setValue:@"application/json" forHTTPHeaderField:NSLocalizedString(@"EZUsage.Accept", nil)];
+    [req setValue:@"application/json" forHTTPHeaderField:@"Accept"];
     [req setValue:[NSString stringWithFormat:@"Bearer %@", accessToken]
        forHTTPHeaderField:@"Authorization"];
 
