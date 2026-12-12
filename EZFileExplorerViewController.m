@@ -68,7 +68,7 @@ static NSString * const kEZAppGroupIdentifier = @"group.com.i0stweak3r.ezcomplet
 @property (nonatomic, strong, nullable) UIBarButtonItem *createZipItem;
 @property (nonatomic, strong, nullable) UIBarButtonItem *extractItem;
 @property (nonatomic, strong, nullable) UIBarButtonItem *duplicateSelectionItem;
-@property (nonatomic, strong, nullable) UIBarButtonItem *copySelectionItem;
+@property (nonatomic, strong, nullable) UIBarButtonItem *clipboardSelectionItem;
 @property (nonatomic, strong, nullable) UIBarButtonItem *moveSelectionItem;
 @property (nonatomic, strong, nullable) UIBarButtonItem *shareSelectionItem;
 @property (nonatomic, strong, nullable) UIBarButtonItem *trashSelectionItem;
@@ -1823,11 +1823,11 @@ handler:^(__kindof UIAction *a) {
                    target:self action:@selector(ez_duplicateSelectionTapped)];
         self.duplicateSelectionItem.accessibilityLabel =
             NSLocalizedString(@"EZFileExplorer.Duplicate", @"Duplicate action");
-        self.copySelectionItem = [[UIBarButtonItem alloc]
+        self.clipboardSelectionItem = [[UIBarButtonItem alloc]
             initWithImage:[UIImage systemImageNamed:@"doc.on.doc"]
                     style:UIBarButtonItemStylePlain
                    target:self action:@selector(ez_copySelectionTapped)];
-        self.copySelectionItem.accessibilityLabel =
+        self.clipboardSelectionItem.accessibilityLabel =
             NSLocalizedString(@"EZFileExplorer.Copy", @"Copy action");
         self.moveSelectionItem = [[UIBarButtonItem alloc]
             initWithImage:[UIImage systemImageNamed:@"folder"]
@@ -1871,11 +1871,11 @@ handler:^(__kindof UIAction *a) {
                              target:nil action:nil];
     if (self.isTrashFolder) {
         self.toolbarItems = @[self.selectionCountItem, flex,
-                              self.copySelectionItem, self.moveSelectionItem,
+                              self.clipboardSelectionItem, self.moveSelectionItem,
                               self.restoreSelectionItem, self.deleteSelectionItem];
     } else {
         self.toolbarItems = @[self.selectionCountItem, flex,
-                              self.duplicateSelectionItem, self.copySelectionItem,
+                              self.duplicateSelectionItem, self.clipboardSelectionItem,
                               self.moveSelectionItem,
                               self.createZipItem, self.extractItem,
                               self.shareSelectionItem, self.trashSelectionItem];
@@ -1914,7 +1914,7 @@ handler:^(__kindof UIAction *a) {
         }
     }
     self.duplicateSelectionItem.enabled = any;
-    self.copySelectionItem.enabled = any;
+    self.clipboardSelectionItem.enabled = any;
     self.moveSelectionItem.enabled = any;
     self.createZipItem.enabled = any;
     self.extractItem.enabled = anyExtractable;
