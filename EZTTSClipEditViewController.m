@@ -66,6 +66,8 @@ static UIColor *EZEditElectricBlue(void) {
 @property (nonatomic, strong) UIButton *insertSilenceButton;
 @property (nonatomic, strong) UIButton *normalizeButton;
 @property (nonatomic, strong) UIButton *trimButton;
+@property (nonatomic, strong) UIButton *fadeInButton;
+@property (nonatomic, strong) UIButton *fadeOutButton;
 @property (nonatomic, strong) UIButton *loopButton;
 // Loop mode: previews loop the current selection, and the range selector
 // draws a bar across the top connecting the handles.
@@ -510,6 +512,14 @@ static UIColor *EZEditElectricBlue(void) {
     [self.trimButton addTarget:self action:@selector(handleTrimTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:self.trimButton];
 
+    self.fadeInButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.FadeIn", nil) systemImage:@"speaker.wave.1.fill" color:[UIColor systemGreenColor]];
+    [self.fadeInButton addTarget:self action:@selector(handleFadeInTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.scrollView addSubview:self.fadeInButton];
+
+    self.fadeOutButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.FadeOut", nil) systemImage:@"speaker.wave.3.fill" color:[UIColor systemIndigoColor]];
+    [self.fadeOutButton addTarget:self action:@selector(handleFadeOutTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.scrollView addSubview:self.fadeOutButton];
+
     // Loop is a mode, not a one-shot action, so it stays visible even when
     // the selection is too small for the edit actions to show.
     self.loopButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Loop", nil) systemImage:@"repeat" color:EZEditElectricBlue()];
@@ -594,6 +604,8 @@ static UIColor *EZEditElectricBlue(void) {
     self.insertSilenceButton.hidden = !hasSelection;
     self.normalizeButton.hidden = !hasSelection;
     self.trimButton.hidden = !hasSelection;
+    self.fadeInButton.hidden = !hasSelection;
+    self.fadeOutButton.hidden = !hasSelection;
 }
 
 - (void)updateSelectionTimeLabel {
@@ -919,6 +931,105 @@ static UIColor *EZEditElectricBlue(void) {
     });
 }
 
+
+#pragma mark - Fade In / Fade Out (volume ramp across the selection)
+
+- (void)handleFadeInTapped {
+    [self performFadeIn:YES];
+}
+
+- (void)handleFadeOutTapped {
+    [self performFadeIn:NO];
+}
+
+- (void)performFadeIn:(BOOL)fadeIn {
+    [self beginExportUI];
+    [self fadeStartFraction:self.rangeSelector.startFraction
+                endFraction:self.rangeSelector.endFraction
+                     fadeIn:fadeIn
+                 completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
+        [self endExportUIWithEntry:newEntry error:error];
+    }];
+}
+
+/// Reads the full clip into a PCM buffer and scales the samples inside
+/// the selected frame range by a linear ramp: fade in goes from silence
+/// at the selection start to full volume at its end, fade out from full
+/// volume at the start to silence at the end. Samples outside the
+/// selection are untouched. Writes the whole buffer back out the same
+/// way Normalize does, so the fade lands in place and Undo walks it back.
+- (void)fadeStartFraction:(CGFloat)startFraction
+              endFraction:(CGFloat)endFraction
+                   fadeIn:(BOOL)fadeIn
+               completion:(void (^)(EZTTSManifestEntry * _Nullable, NSError * _Nullable))completion
+{
+    NSURL *sourceURL = self.audioURL;
+
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        NSError *openError;
+        AVAudioFile *audioFile = [[AVAudioFile alloc] initForReading:sourceURL error:&openError];
+        if (!audioFile) { [self finishBackgroundWork:completion entry:nil error:openError]; return; }
+
+        AVAudioFormat *format = audioFile.processingFormat;
+        AVAudioFrameCount frameCount = (AVAudioFrameCount)audioFile.length;
+        AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:frameCount];
+        if (!buffer) {
+            [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateAnAudioBuffer", nil)]];
+            return;
+        }
+
+        NSError *readError;
+        if (![audioFile readIntoBuffer:buffer error:&readError]) {
+            [self finishBackgroundWork:completion entry:nil error:readError];
+            return;
+        }
+        buffer.frameLength = frameCount;
+
+        AVAudioFrameCount startFrame = (AVAudioFrameCount)round(frameCount * startFraction);
+        AVAudioFrameCount endFrame = MIN((AVAudioFrameCount)round(frameCount * endFraction), frameCount);
+        if (startFrame >= endFrame || !buffer.floatChannelData) {
+            [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-31 message:NSLocalizedString(@"EZTTSEdit.SelectionIsTooSmallToFade", nil)]];
+            return;
+        }
+
+        AVAudioFrameCount span = endFrame - startFrame;
+        for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
+            float *samples = buffer.floatChannelData[ch];
+            for (AVAudioFrameCount i = startFrame; i < endFrame; i++) {
+                float position = span > 1 ? (float)(i - startFrame) / (float)(span - 1) : 1.0f;
+                float gain = fadeIn ? position : 1.0f - position;
+                samples[i] *= gain;
+            }
+        }
+
+        NSString *tempName = [NSString stringWithFormat:@"fade_%.0f.caf", [[NSDate date] timeIntervalSince1970]];
+        NSURL *outputURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
+        [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+
+        NSError *writeSetupError;
+        AVAudioFile *outputFile = [[AVAudioFile alloc] initForWriting:outputURL
+                                                              settings:format.settings
+                                                          commonFormat:format.commonFormat
+                                                           interleaved:format.isInterleaved
+                                                                 error:&writeSetupError];
+        if (!outputFile) { [self finishBackgroundWork:completion entry:nil error:writeSetupError]; return; }
+
+        NSError *writeError;
+        if (![outputFile writeFromBuffer:buffer error:&writeError]) {
+            [self finishBackgroundWork:completion entry:nil error:writeError];
+            return;
+        }
+
+        NSData *audioData = [NSData dataWithContentsOfURL:outputURL];
+        if (!audioData) {
+            [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-32 message:NSLocalizedString(@"EZTTSEdit.CouldnTReadBackTheFadedAudio", nil)]];
+            return;
+        }
+
+        [self replaceEditedAudioData:audioData extension:@"caf" completion:completion];
+    });
+}
+
 - (void)finishBackgroundWork:(void (^)(EZTTSManifestEntry * _Nullable, NSError * _Nullable))completion
                         entry:(EZTTSManifestEntry * _Nullable)entry
                         error:(NSError * _Nullable)error
@@ -969,6 +1080,8 @@ static UIColor *EZEditElectricBlue(void) {
     self.insertSilenceButton.enabled = NO;
     self.normalizeButton.enabled = NO;
     self.trimButton.enabled = NO;
+    self.fadeInButton.enabled = NO;
+    self.fadeOutButton.enabled = NO;
     self.undoButtonItem.enabled = NO;
     [self.exportSpinner startAnimating];
 }
@@ -980,6 +1093,8 @@ static UIColor *EZEditElectricBlue(void) {
         self.insertSilenceButton.enabled = YES;
         self.normalizeButton.enabled = YES;
         self.trimButton.enabled = YES;
+        self.fadeInButton.enabled = YES;
+        self.fadeOutButton.enabled = YES;
         self.applyPitchButton.enabled = YES;
         self.reverbButton.enabled = YES;
         self.echoButton.enabled = YES;
@@ -1614,8 +1729,12 @@ static UIColor *EZEditElectricBlue(void) {
     self.normalizeButton.frame = CGRectMake(margin + actionButtonWidth + 8, y, actionButtonWidth, actionButtonHeight);
     self.trimButton.frame = CGRectMake(margin + (actionButtonWidth + 8) * 2, y, actionButtonWidth, actionButtonHeight);
     self.loopButton.frame = CGRectMake(margin + (actionButtonWidth + 8) * 3, y, actionButtonWidth, actionButtonHeight);
+    CGFloat fadeButtonWidth = (width - 8) / 2.0;
+    CGFloat fadeY = y + actionButtonHeight + 8;
+    self.fadeInButton.frame = CGRectMake(margin, fadeY, fadeButtonWidth, actionButtonHeight);
+    self.fadeOutButton.frame = CGRectMake(margin + fadeButtonWidth + 8, fadeY, fadeButtonWidth, actionButtonHeight);
     self.exportSpinner.center = CGPointMake(self.view.bounds.size.width / 2.0, y + actionButtonHeight / 2.0);
-    y += actionButtonHeight + 28;
+    y += actionButtonHeight * 2 + 36;
 
     if (self.backgroundSectionLabel) {
         self.backgroundSectionLabel.frame = CGRectMake(margin, y, width, 16);

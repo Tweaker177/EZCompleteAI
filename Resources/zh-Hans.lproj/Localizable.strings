@@ -1426,6 +1426,10 @@
 "EZTTSEdit.WaveformDragToSelectARange" = "波形 — 拖动选择范围";
 "EZTTSEdit.Silence" = "静音";
 "EZTTSEdit.Normalize" = "标准化";
+"EZTTSEdit.FadeIn" = "淡入";
+"EZTTSEdit.FadeOut" = "淡出";
+"EZTTSEdit.SelectionIsTooSmallToFade" = "所选区域太小，无法淡入淡出。";
+"EZTTSEdit.CouldnTReadBackTheFadedAudio" = "无法读回淡入淡出后的音频。";
 "EZTTSEdit.Trim" = "裁剪";
 "EZTTSEdit.Loop" = "循环";
 "EZTTSEdit.Off" = "关";

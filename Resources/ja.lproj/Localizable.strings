@@ -1426,6 +1426,10 @@
 "EZTTSEdit.WaveformDragToSelectARange" = "波形 — ドラッグして範囲を選択";
 "EZTTSEdit.Silence" = "無音";
 "EZTTSEdit.Normalize" = "ノーマライズ";
+"EZTTSEdit.FadeIn" = "フェードイン";
+"EZTTSEdit.FadeOut" = "フェードアウト";
+"EZTTSEdit.SelectionIsTooSmallToFade" = "選択範囲が小さすぎてフェードできません。";
+"EZTTSEdit.CouldnTReadBackTheFadedAudio" = "フェードした音声を読み戻せませんでした。";
 "EZTTSEdit.Trim" = "トリミング";
 "EZTTSEdit.Loop" = "ループ";
 "EZTTSEdit.Off" = "オフ";

@@ -1426,6 +1426,10 @@
 "EZTTSEdit.WaveformDragToSelectARange" = "รูปคลื่น — ลากเพื่อเลือกช่วง";
 "EZTTSEdit.Silence" = "เงียบ";
 "EZTTSEdit.Normalize" = "ปรับระดับเสียง";
+"EZTTSEdit.FadeIn" = "เฟดอิน";
+"EZTTSEdit.FadeOut" = "เฟดเอาต์";
+"EZTTSEdit.SelectionIsTooSmallToFade" = "ส่วนที่เลือกเล็กเกินไปสำหรับเฟด";
+"EZTTSEdit.CouldnTReadBackTheFadedAudio" = "ไม่สามารถอ่านเสียงที่เฟดแล้วกลับมาได้";
 "EZTTSEdit.Trim" = "ตัด";
 "EZTTSEdit.Loop" = "วนซ้ำ";
 "EZTTSEdit.Off" = "ปิด";

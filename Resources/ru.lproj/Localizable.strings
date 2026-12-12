@@ -1441,6 +1441,10 @@
 "EZTTSEdit.WaveformDragToSelectARange" = "ВОЛНА — ПРОТЯНИТЕ, ЧТОБЫ ВЫБРАТЬ ДИАПАЗОН";
 "EZTTSEdit.Silence" = "Тишина";
 "EZTTSEdit.Normalize" = "Нормализовать";
+"EZTTSEdit.FadeIn" = "Плавное появление";
+"EZTTSEdit.FadeOut" = "Плавное затухание";
+"EZTTSEdit.SelectionIsTooSmallToFade" = "Выделение слишком мало для затухания.";
+"EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Не удалось прочитать аудио с затуханием.";
 "EZTTSEdit.Trim" = "Обрезать";
 "EZTTSEdit.Loop" = "Зациклить";
 "EZTTSEdit.Off" = "Выкл.";

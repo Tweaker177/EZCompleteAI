@@ -1426,6 +1426,10 @@
 "EZTTSEdit.WaveformDragToSelectARange" = "WELLENFORM — ZIEHEN, UM EINEN BEREICH AUSZUWÄHLEN";
 "EZTTSEdit.Silence" = "Stille";
 "EZTTSEdit.Normalize" = "Normalisieren";
+"EZTTSEdit.FadeIn" = "Einblenden";
+"EZTTSEdit.FadeOut" = "Ausblenden";
+"EZTTSEdit.SelectionIsTooSmallToFade" = "Auswahl ist zu klein zum Ein-/Ausblenden.";
+"EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Das überblendete Audio konnte nicht gelesen werden.";
 "EZTTSEdit.Trim" = "Zuschneiden";
 "EZTTSEdit.Loop" = "Loop";
 "EZTTSEdit.Off" = "Aus";

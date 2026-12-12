@@ -1441,6 +1441,10 @@
 "EZTTSEdit.WaveformDragToSelectARange" = "GELOMBANG — SERET UNTUK MEMILIH RENTANG";
 "EZTTSEdit.Silence" = "Senyap";
 "EZTTSEdit.Normalize" = "Normalisasi";
+"EZTTSEdit.FadeIn" = "Fade In";
+"EZTTSEdit.FadeOut" = "Fade Out";
+"EZTTSEdit.SelectionIsTooSmallToFade" = "Pilihan terlalu kecil untuk fade.";
+"EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Tidak dapat membaca kembali audio hasil fade.";
 "EZTTSEdit.Trim" = "Potong";
 "EZTTSEdit.Loop" = "Ulang";
 "EZTTSEdit.Off" = "Mati";

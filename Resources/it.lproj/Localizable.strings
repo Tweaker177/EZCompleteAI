@@ -1426,6 +1426,10 @@
 "EZTTSEdit.WaveformDragToSelectARange" = "FORMA D'ONDA — TRASCINA PER SELEZIONARE UN INTERVALLO";
 "EZTTSEdit.Silence" = "Silenzio";
 "EZTTSEdit.Normalize" = "Normalizza";
+"EZTTSEdit.FadeIn" = "Dissolvenza in entrata";
+"EZTTSEdit.FadeOut" = "Dissolvenza in uscita";
+"EZTTSEdit.SelectionIsTooSmallToFade" = "La selezione è troppo piccola per la dissolvenza.";
+"EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Impossibile rileggere l'audio con dissolvenza.";
 "EZTTSEdit.Trim" = "Taglia";
 "EZTTSEdit.Loop" = "Loop";
 "EZTTSEdit.Off" = "Disattivato";

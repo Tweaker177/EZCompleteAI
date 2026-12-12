@@ -4,8 +4,8 @@
 //
 //  Expanded editing view for a single archived clip — or, via
 //  -initWithSoundEntry:, a generated sound from the Sounds library:
-//   - Waveform range tools: insert silence, trim to the selection, and
-//     peak-normalize the selection (a full-clip normalize replaces the
+//   - Waveform range tools: insert silence, trim to the selection,
+//     fade the selection in or out, and peak-normalize the selection (a full-clip normalize replaces the
 //     audio in place; a partial one offers save-as-new or overwrite).
 //   - Speed: playback-rate only, persisted per-entry, no regeneration.
 //   - Effects (pitch shift, reverb, echo, EQ presets): applied to the
