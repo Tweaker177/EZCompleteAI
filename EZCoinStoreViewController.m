@@ -3143,10 +3143,10 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     // the Usage Log control on the same row's right edge.
     [self.headerView addSubview:self.dailyCoinsButton];
     [NSLayoutConstraint activateConstraints:@[
-        [self.dailyCoinsButton.centerXAnchor constraintEqualToAnchor:self.headerView.centerXAnchor],
+        [self.dailyCoinsButton.leadingAnchor constraintEqualToAnchor:self.headerView.leadingAnchor constant:16],
         [self.dailyCoinsButton.centerYAnchor constraintEqualToAnchor:self.headerView.topAnchor constant:(self.season.greeting.length > 0 ? 36.0 : 24.0)],
         [self.dailyCoinsButton.trailingAnchor constraintLessThanOrEqualToAnchor:self.headerView.trailingAnchor constant:-16],
-        [self.dailyCoinsButton.widthAnchor constraintLessThanOrEqualToAnchor:self.headerView.widthAnchor multiplier:0.85],
+        [self.dailyCoinsButton.widthAnchor constraintLessThanOrEqualToAnchor:self.headerView.widthAnchor multiplier:0.52],
     ]];
 
     // Earn Free Coins lives in the footer with Usage Log (see
