@@ -1447,7 +1447,7 @@
 "EZTTSEdit.UndoLastEdit" = "Urungkan edit terakhir";
 "EZTTSEdit.ThatClipSAudioFileCould" = "File audio klip itu tidak ditemukan di disk.";
 "EZTTSEdit.CouldnTExportClip" = "Tidak dapat mengekspor klip";
-"EZTTSEdit.WaveformDragToSelectARange" = "GELOMBANG — SERET UNTUK MEMILIH RENTANG";
+"EZTTSEdit.WaveformDragToSelectARange" = "GELOMBANG — SERET UNTUK MEMILIH RENTANG · CUBIT UNTUK MEMPERBESAR";
 "EZTTSEdit.Silence" = "Senyap";
 "EZTTSEdit.Normalize" = "Normalisasi";
 "EZTTSEdit.FadeIn" = "Fade In";

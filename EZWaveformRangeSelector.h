@@ -20,6 +20,15 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, assign) CGFloat startFraction;
 @property (nonatomic, assign) CGFloat endFraction;
 
+/// Visible window of the clip, in fractions (default 0 / 1 = whole clip).
+/// Handle positions and touch mapping go through the window, so start/end
+/// fractions always mean the same clip times at any zoom. When zoomed in,
+/// a touch only grabs a handle if it lands near one — touches elsewhere
+/// fall through to the host's pan gesture.
+@property (nonatomic, assign) CGFloat visibleWindowStart;
+@property (nonatomic, assign) CGFloat visibleWindowLength;
+- (void)setVisibleWindowStart:(CGFloat)start length:(CGFloat)length;
+
 @property (nonatomic, strong) UIColor *startHandleColor;
 @property (nonatomic, strong) UIColor *endHandleColor;
 /// Fill color used to dim the region OUTSIDE the current selection.

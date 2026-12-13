@@ -1432,7 +1432,7 @@
 "EZTTSEdit.UndoLastEdit" = "Letzte Bearbeitung rückgängig machen";
 "EZTTSEdit.ThatClipSAudioFileCould" = "Die Audiodatei dieses Clips konnte auf dem Datenträger nicht gefunden werden.";
 "EZTTSEdit.CouldnTExportClip" = "Clip konnte nicht exportiert werden";
-"EZTTSEdit.WaveformDragToSelectARange" = "WELLENFORM — ZIEHEN, UM EINEN BEREICH AUSZUWÄHLEN";
+"EZTTSEdit.WaveformDragToSelectARange" = "WELLENFORM — ZIEHEN, UM EINEN BEREICH AUSZUWÄHLEN · ZUM ZOOMEN SPREIZEN";
 "EZTTSEdit.Silence" = "Stille";
 "EZTTSEdit.Normalize" = "Normalisieren";
 "EZTTSEdit.FadeIn" = "Einblenden";

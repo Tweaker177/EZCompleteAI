@@ -12,6 +12,14 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) BOOL symmetric;                    // draw symmetric (top+bottom) or single-line
 @property (nonatomic, assign) CGFloat progress;      // 0.0 – 1.0 playback position
 
+// Visible window of the clip, in fractions (default 0 / 1 = whole clip).
+// Zooming sets a shorter window; drawing and the playhead map through it,
+// and high-resolution peaks retained from the file decode keep a closeup
+// showing real detail instead of stretched coarse bars.
+@property (nonatomic, assign) CGFloat visibleWindowStart;
+@property (nonatomic, assign) CGFloat visibleWindowLength;
+- (void)setVisibleWindowStart:(CGFloat)start length:(CGFloat)length;
+
 // Realtime update (recording): pass the latest float samples [-1..1] from mic buffers.
 // samples are not copied (read-only); method copies internally so you can free/retain as usual.
 - (void)updateWithFloatSamples:(const float *)samples count:(NSUInteger)count;

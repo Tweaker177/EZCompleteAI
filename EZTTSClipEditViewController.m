@@ -63,6 +63,21 @@ static UIColor *EZEditElectricBlue(void) {
 @property (nonatomic, strong) WaveformView *editWaveformView;
 @property (nonatomic, strong) EZWaveformRangeSelector *rangeSelector;
 @property (nonatomic, strong) UILabel *selectionTimeLabel;
+// Waveform zoom window, in clip fractions (0/1 = whole clip). Pinch zooms
+// around the pinch center, a horizontal drag pans when zoomed, double-tap
+// resets. Selection fractions are untouched by zoom, so trim/fade times
+// are identical at any magnification.
+@property (nonatomic, assign) CGFloat zoomWindowStart;
+@property (nonatomic, assign) CGFloat zoomWindowLength;
+@property (nonatomic, assign) CGFloat pinchStartWindowStart;
+@property (nonatomic, assign) CGFloat pinchStartWindowLength;
+@property (nonatomic, assign) CGFloat pinchAnchorFraction;
+@property (nonatomic, assign) CGFloat panStartWindowStart;
+@property (nonatomic, assign) CGFloat dragStartSelectionStart;
+@property (nonatomic, assign) CGFloat dragStartSelectionEnd;
+// Set by Trim: once the trimmed audio lands, markers reset to the new
+// clip's full range instead of pointing into the old timeline.
+@property (nonatomic, assign) BOOL resetSelectionAfterEdit;
 @property (nonatomic, strong) UIButton *insertSilenceButton;
 @property (nonatomic, strong) UIButton *normalizeButton;
 @property (nonatomic, strong) UIButton *trimButton;
@@ -492,6 +507,22 @@ static UIColor *EZEditElectricBlue(void) {
     [self.rangeSelector addTarget:self action:@selector(handleRangeDragEnded:) forControlEvents:UIControlEventEditingDidEnd];
     [self.scrollView addSubview:self.rangeSelector];
 
+    self.zoomWindowStart = 0.0;
+    self.zoomWindowLength = 1.0;
+    self.dragStartSelectionStart = 0.0;
+    self.dragStartSelectionEnd = 1.0;
+    UIPinchGestureRecognizer *pinch = [[UIPinchGestureRecognizer alloc] initWithTarget:self action:@selector(handleWaveformPinch:)];
+    pinch.delegate = self;
+    [self.rangeSelector addGestureRecognizer:pinch];
+    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handleWaveformPan:)];
+    pan.delegate = self;
+    pan.maximumNumberOfTouches = 1;
+    [self.rangeSelector addGestureRecognizer:pan];
+    UITapGestureRecognizer *doubleTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleWaveformDoubleTap:)];
+    doubleTap.numberOfTapsRequired = 2;
+    doubleTap.delegate = self;
+    [self.rangeSelector addGestureRecognizer:doubleTap];
+
     self.selectionTimeLabel = [[UILabel alloc] init];
     self.selectionTimeLabel.adjustsFontSizeToFitWidth = YES;
     self.selectionTimeLabel.minimumScaleFactor = 0.5;
@@ -536,7 +567,92 @@ static UIColor *EZEditElectricBlue(void) {
     [self updateActionRowVisibility];
 }
 
+- (void)applyZoomWindow {
+    [self.editWaveformView setVisibleWindowStart:self.zoomWindowStart length:self.zoomWindowLength];
+    [self.rangeSelector setVisibleWindowStart:self.zoomWindowStart length:self.zoomWindowLength];
+}
+
+- (CGFloat)minimumZoomWindowLength {
+    // Closeup floor: half a second of audio across the waveform, so
+    // individual transients are visible without zooming into noise.
+    NSTimeInterval duration = self.entry.duration;
+    if (duration <= 0) return 0.01;
+    return MAX(0.002, MIN(1.0, 0.5 / duration));
+}
+
+- (void)handleWaveformPinch:(UIPinchGestureRecognizer *)recognizer {
+    CGFloat width = self.rangeSelector.bounds.size.width;
+    if (width <= 0) return;
+    CGFloat centerX = [recognizer locationInView:self.rangeSelector].x;
+    if (recognizer.state == UIGestureRecognizerStateBegan) {
+        self.pinchStartWindowStart = self.zoomWindowStart;
+        self.pinchStartWindowLength = self.zoomWindowLength;
+        self.pinchAnchorFraction = self.zoomWindowStart + centerX / width * self.zoomWindowLength;
+        self.scrollView.scrollEnabled = NO;
+        // The first finger may have grabbed a handle before the pinch
+        // recognized; put the selection back where it was.
+        self.rangeSelector.startFraction = self.dragStartSelectionStart;
+        self.rangeSelector.endFraction = self.dragStartSelectionEnd;
+        [self updateSelectionTimeLabel];
+    } else if (recognizer.state == UIGestureRecognizerStateChanged) {
+        CGFloat length = self.pinchStartWindowLength / MAX(0.05, recognizer.scale);
+        length = MAX([self minimumZoomWindowLength], MIN(1.0, length));
+        CGFloat start = self.pinchAnchorFraction - centerX / width * length;
+        self.zoomWindowLength = length;
+        self.zoomWindowStart = MAX(0.0, MIN(start, 1.0 - length));
+        [self applyZoomWindow];
+    } else if (recognizer.state == UIGestureRecognizerStateEnded ||
+               recognizer.state == UIGestureRecognizerStateCancelled ||
+               recognizer.state == UIGestureRecognizerStateFailed) {
+        self.scrollView.scrollEnabled = YES;
+    }
+}
+
+- (void)handleWaveformPan:(UIPanGestureRecognizer *)recognizer {
+    CGFloat width = self.rangeSelector.bounds.size.width;
+    if (width <= 0 || self.zoomWindowLength >= 0.999) return;
+    if (recognizer.state == UIGestureRecognizerStateBegan) {
+        self.panStartWindowStart = self.zoomWindowStart;
+        self.scrollView.scrollEnabled = NO;
+    } else if (recognizer.state == UIGestureRecognizerStateChanged) {
+        CGFloat delta = -[recognizer translationInView:self.rangeSelector].x / width * self.zoomWindowLength;
+        self.zoomWindowStart = MAX(0.0, MIN(self.panStartWindowStart + delta, 1.0 - self.zoomWindowLength));
+        [self applyZoomWindow];
+    } else if (recognizer.state == UIGestureRecognizerStateEnded ||
+               recognizer.state == UIGestureRecognizerStateCancelled ||
+               recognizer.state == UIGestureRecognizerStateFailed) {
+        self.scrollView.scrollEnabled = YES;
+    }
+}
+
+- (void)handleWaveformDoubleTap:(UITapGestureRecognizer *)recognizer {
+    self.zoomWindowStart = 0.0;
+    self.zoomWindowLength = 1.0;
+    [self applyZoomWindow];
+}
+
+/// The waveform pan only claims horizontal drags while zoomed and away
+/// from the handles; vertical drags keep scrolling the page, and a drag
+/// starting on a handle keeps moving that handle.
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer {
+    if (![gestureRecognizer isKindOfClass:[UIPanGestureRecognizer class]]) return YES;
+    if (self.zoomWindowLength >= 0.999) return NO;
+    UIPanGestureRecognizer *pan = (UIPanGestureRecognizer *)gestureRecognizer;
+    CGPoint velocity = [pan velocityInView:self.rangeSelector];
+    if (fabs(velocity.x) < fabs(velocity.y)) return NO;
+    CGFloat width = self.rangeSelector.bounds.size.width;
+    if (width <= 0) return NO;
+    CGFloat touchX = [pan locationInView:self.rangeSelector].x;
+    CGFloat startX = (self.rangeSelector.startFraction - self.zoomWindowStart) / self.zoomWindowLength * width;
+    CGFloat endX = (self.rangeSelector.endFraction - self.zoomWindowStart) / self.zoomWindowLength * width;
+    return MIN(fabs(touchX - startX), fabs(touchX - endX)) > 30.0;
+}
+
 - (void)loadWaveform {
+    // A (possibly) new file underneath: back to the whole-clip view.
+    self.zoomWindowStart = 0.0;
+    self.zoomWindowLength = 1.0;
+    [self applyZoomWindow];
     NSURL *audioURL = self.audioURL;
     [self.editWaveformView loadAudioFileAtURL:audioURL completion:^(BOOL success, NSError * _Nullable error) {
         if (!success) {
@@ -551,6 +667,8 @@ static UIColor *EZEditElectricBlue(void) {
 }
 
 - (void)handleRangeDragBegan:(EZWaveformRangeSelector *)selector {
+    self.dragStartSelectionStart = selector.startFraction;
+    self.dragStartSelectionEnd = selector.endFraction;
     // Stop whatever's playing immediately so it doesn't keep sounding from the old
     // selection while the user is still dragging to a new one.
     [self.previewPlayer stop];
@@ -558,6 +676,8 @@ static UIColor *EZEditElectricBlue(void) {
 }
 
 - (void)handleRangeDragEnded:(EZWaveformRangeSelector *)selector {
+    self.dragStartSelectionStart = selector.startFraction;
+    self.dragStartSelectionEnd = selector.endFraction;
     [self startScrubPreviewFromFraction:selector.startFraction];
 }
 
@@ -789,6 +909,7 @@ static UIColor *EZEditElectricBlue(void) {
 - (void)handleTrimTapped {
     CGFloat start = self.rangeSelector.startFraction;
     CGFloat end = self.rangeSelector.endFraction;
+    self.resetSelectionAfterEdit = YES;
 
     [self beginExportUI];
     [self trimToStartFraction:start endFraction:end completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
@@ -1101,6 +1222,7 @@ static UIColor *EZEditElectricBlue(void) {
         self.eqButton.enabled = YES;
         [self.exportSpinner stopAnimating];
         if (error) {
+            self.resetSelectionAfterEdit = NO;
             [self presentErrorAlert:error title:NSLocalizedString(@"EZTTSEdit.CouldnTCompleteThatEdit", nil)];
             [self refreshUndoButton];
             return;
@@ -1109,6 +1231,20 @@ static UIColor *EZEditElectricBlue(void) {
         // updated entry and redraw the waveform. No confirmation alert —
         // the change is simply there, and Undo can walk it back.
         if (entry) self.entry = entry;
+        if (self.resetSelectionAfterEdit) {
+            self.resetSelectionAfterEdit = NO;
+            // Markers back to the trimmed clip's full range (end first:
+            // the start setter clamps against the current end). Zoom
+            // resets inside loadWaveform, and the waveform/peaks reload
+            // from the trimmed file, so duration, markers, and view all
+            // describe the new clip.
+            self.rangeSelector.endFraction = 1.0;
+            self.rangeSelector.startFraction = 0.0;
+            self.dragStartSelectionStart = 0.0;
+            self.dragStartSelectionEnd = 1.0;
+            [self updateSelectionTimeLabel];
+            [self updateActionRowVisibility];
+        }
         [self loadWaveform];
         [self refreshUndoButton];
     });

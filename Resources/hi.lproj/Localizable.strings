@@ -1432,7 +1432,7 @@
 "EZTTSEdit.UndoLastEdit" = "अंतिम संपादन पूर्ववत करें";
 "EZTTSEdit.ThatClipSAudioFileCould" = "उस क्लिप की ऑडियो फ़ाइल डिस्क पर नहीं मिली।";
 "EZTTSEdit.CouldnTExportClip" = "क्लिप निर्यात नहीं हो सकी";
-"EZTTSEdit.WaveformDragToSelectARange" = "वेवफ़ॉर्म — श्रेणी चुनने के लिए खींचें";
+"EZTTSEdit.WaveformDragToSelectARange" = "वेवफ़ॉर्म — श्रेणी चुनने के लिए खींचें · ज़ूम के लिए पिंच करें";
 "EZTTSEdit.Silence" = "मौन";
 "EZTTSEdit.Normalize" = "नॉर्मलाइज़ करें";
 "EZTTSEdit.FadeIn" = "फ़ेड इन";

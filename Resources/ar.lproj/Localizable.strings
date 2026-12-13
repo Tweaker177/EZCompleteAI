@@ -1432,7 +1432,7 @@
 "EZTTSEdit.UndoLastEdit" = "التراجع عن آخر تعديل";
 "EZTTSEdit.ThatClipSAudioFileCould" = "تعذّر العثور على ملف صوت ذلك المقطع على القرص.";
 "EZTTSEdit.CouldnTExportClip" = "تعذّر تصدير المقطع";
-"EZTTSEdit.WaveformDragToSelectARange" = "الشكل الموجي — اسحب لتحديد نطاق";
+"EZTTSEdit.WaveformDragToSelectARange" = "الشكل الموجي — اسحب لتحديد نطاق · اقرص للتكبير";
 "EZTTSEdit.Silence" = "صمت";
 "EZTTSEdit.Normalize" = "تطبيع";
 "EZTTSEdit.FadeIn" = "إظهار تدريجي";

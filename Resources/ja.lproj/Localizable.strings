@@ -1432,7 +1432,7 @@
 "EZTTSEdit.UndoLastEdit" = "最後の編集を取り消す";
 "EZTTSEdit.ThatClipSAudioFileCould" = "そのクリップの音声ファイルがディスク上に見つかりませんでした。";
 "EZTTSEdit.CouldnTExportClip" = "クリップを書き出せませんでした";
-"EZTTSEdit.WaveformDragToSelectARange" = "波形 — ドラッグして範囲を選択";
+"EZTTSEdit.WaveformDragToSelectARange" = "波形 — ドラッグして範囲を選択 · ピンチでズーム";
 "EZTTSEdit.Silence" = "無音";
 "EZTTSEdit.Normalize" = "ノーマライズ";
 "EZTTSEdit.FadeIn" = "フェードイン";

@@ -1447,7 +1447,7 @@
 "EZTTSEdit.UndoLastEdit" = "Отменить последнее редактирование";
 "EZTTSEdit.ThatClipSAudioFileCould" = "Аудиофайл этого клипа не найден на диске.";
 "EZTTSEdit.CouldnTExportClip" = "Не удалось экспортировать клип";
-"EZTTSEdit.WaveformDragToSelectARange" = "ВОЛНА — ПРОТЯНИТЕ, ЧТОБЫ ВЫБРАТЬ ДИАПАЗОН";
+"EZTTSEdit.WaveformDragToSelectARange" = "ВОЛНА — ПРОТЯНИТЕ, ЧТОБЫ ВЫБРАТЬ ДИАПАЗОН · СВЕДИТЕ ПАЛЬЦЫ ДЛЯ МАСШТАБА";
 "EZTTSEdit.Silence" = "Тишина";
 "EZTTSEdit.Normalize" = "Нормализовать";
 "EZTTSEdit.FadeIn" = "Плавное появление";

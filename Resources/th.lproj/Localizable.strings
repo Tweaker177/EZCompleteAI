@@ -1432,7 +1432,7 @@
 "EZTTSEdit.UndoLastEdit" = "เลิกทำการแก้ไขล่าสุด";
 "EZTTSEdit.ThatClipSAudioFileCould" = "ไม่พบไฟล์เสียงของคลิปนั้นบนดิสก์";
 "EZTTSEdit.CouldnTExportClip" = "ส่งออกคลิปไม่ได้";
-"EZTTSEdit.WaveformDragToSelectARange" = "รูปคลื่น — ลากเพื่อเลือกช่วง";
+"EZTTSEdit.WaveformDragToSelectARange" = "รูปคลื่น — ลากเพื่อเลือกช่วง · บีบเพื่อซูม";
 "EZTTSEdit.Silence" = "เงียบ";
 "EZTTSEdit.Normalize" = "ปรับระดับเสียง";
 "EZTTSEdit.FadeIn" = "เฟดอิน";
