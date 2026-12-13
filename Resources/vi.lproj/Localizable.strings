@@ -2700,3 +2700,4 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld phút · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · còn %2$ld phút";
 "EZRewards.NoCharmsYet" = "Chưa có bùa nào. Hoàn thành nhiệm vụ để nhận, rồi kích hoạt tại đây khi bạn muốn.";
+"BRSlotChatBar.BigWinAnnouncement" = "%1$@ vừa thắng %2$@ xu trong %3$@";

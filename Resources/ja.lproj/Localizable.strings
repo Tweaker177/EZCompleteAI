@@ -2700,3 +2700,4 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld分 · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · 残り%2$ld分";
 "EZRewards.NoCharmsYet" = "お守りはまだありません。タスクを完了して獲得し、好きなときにここで有効化してください。";
+"BRSlotChatBar.BigWinAnnouncement" = "%1$@ が %3$@ で %2$@ コインを獲得しました";

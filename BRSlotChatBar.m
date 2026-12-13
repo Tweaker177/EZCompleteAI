@@ -27,6 +27,35 @@ static NSInteger BRChatInteger(id value) { return [value respondsToSelector:@sel
 static NSString *BRChatString(id value) { return [value isKindOfClass:NSString.class] ? value : nil; }
 static NSNumber *BRChatNumber(id value) { return [value isKindOfClass:NSNumber.class] ? value : @0; }
 static NSDictionary *BRChatDictionary(id value) { return [value isKindOfClass:NSDictionary.class] ? value : @{}; }
+// Big-win announcements (kind "big_win") arrive as structured fields so
+// each reader sees the sentence in their own language; the server body
+// is the English fallback for older builds.
+static NSString *BRChatWinGameName(NSString *feature) {
+    static NSDictionary<NSString *, NSString *> *names;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ names = @{
+        @"brainrot_slots": @"Brainrot Classic",
+        @"brainrot_penny_slots": @"Penny Pit",
+        @"brainrot_plunder_slots": @"Plunder Bay",
+        @"brainrot_golden_mandarin_slots": @"Golden Mandarin",
+        @"brainrot_phoenix_pavilion_slots": @"Phoenix Pavilion",
+        @"brainrot_penguin_parade_slots": @"Penguin Parade",
+        @"brainrot_starlight_odyssey_slots": @"Starlight Odyssey",
+        @"brainrot_nitro_rally_slots": @"Nitro Rally",
+        @"brainrot_midnight_foundry_slots": @"Midnight Foundry",
+        @"brainrot_blackjack": @"Blackjack",
+        @"brainrot_roulette": @"Roulette",
+    }; });
+    return names[feature] ?: feature;
+}
+static NSString *BRChatBigWinText(NSDictionary *message) {
+    NSString *name = BRChatString(message[@"display_name"]) ?: NSLocalizedString(@"BRSlot.Lounge.PlayerFallback", nil);
+    NSNumberFormatter *formatter = [NSNumberFormatter new];
+    formatter.numberStyle = NSNumberFormatterDecimalStyle;
+    NSString *amount = [formatter stringFromNumber:@(BRChatInteger(message[@"win_amount"]))] ?: @"0";
+    NSString *game = BRChatWinGameName(BRChatString(message[@"win_game"]) ?: @"");
+    return [NSString stringWithFormat:NSLocalizedString(@"BRSlotChatBar.BigWinAnnouncement", nil), name, amount, game];
+}
 // Profile likes + power packs (tracker #60): the pack price in coins,
 // mirrored in br-slot-social as LIKE_PACK_PRICE_COINS. The server is what
 // charges — this only labels the buy button — so changing the price is a
@@ -1115,7 +1144,8 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     if (![message isKindOfClass:NSDictionary.class]) { self.latestLabel.text = self.presenceLabel.text; return; }
     NSString *name = BRChatString(message[@"display_name"]) ?: NSLocalizedString(@"BRSlot.Lounge.PlayerFallback", nil);
     NSString *body = BRChatString(message[@"body"]) ?: @"";
-    if (BRChatBool(message[@"is_house_host"])) self.latestLabel.text = [NSString stringWithFormat:@"🎰 %@: %@", name, body];
+    if ([BRChatString(message[@"kind"]) isEqualToString:@"big_win"]) self.latestLabel.text = [NSString stringWithFormat:@"🏆 %@", BRChatBigWinText(message)];
+    else if (BRChatBool(message[@"is_house_host"])) self.latestLabel.text = [NSString stringWithFormat:@"🎰 %@: %@", name, body];
     else self.latestLabel.text = [NSString stringWithFormat:@"%@: %@", name, body];
 }
 
@@ -1612,12 +1642,12 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.messages.count + 1; }
-- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath { if (indexPath.row == 0) { UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil]; cell.backgroundColor = [UIColor colorWithRed:.30 green:.08 blue:.42 alpha:.55]; BOOL blackjackRoom = [self.roomID hasPrefix:@"bj:"]; cell.textLabel.text = blackjackRoom ? NSLocalizedString(@"BRSlotChatBar.LuckyLouYourDealer", nil) : NSLocalizedString(@"BRSlotChatBar.CherryQueenLiveHouseHost", nil); cell.textLabel.textColor = [UIColor colorWithRed:1 green:.79 blue:.25 alpha:1]; cell.textLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBlack]; cell.detailTextLabel.text = blackjackRoom ? NSLocalizedString(@"BRSlotChatBar.YourAiDealerChatWithThe", nil) : NSLocalizedString(@"BRSlotChatBar.ARoomCharacterWhoKeepsThe", nil); cell.detailTextLabel.textColor = [UIColor colorWithWhite:.78 alpha:1]; cell.detailTextLabel.numberOfLines = 0; return cell; } NSDictionary *message = BRChatDictionary(self.messages[indexPath.row - 1]); UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil]; BOOL mine = BRChatBool(message[@"is_mine"]); BOOL host = BRChatBool(message[@"is_house_host"]); cell.backgroundColor = host ? [UIColor colorWithRed:.30 green:.08 blue:.42 alpha:.55] : (mine ? [UIColor colorWithRed:.22 green:.10 blue:.39 alpha:.65] : [UIColor colorWithWhite:1 alpha:.055]); cell.layer.cornerRadius = 12; NSString *displayName = BRChatString(message[@"display_name"]) ?: (host ? ([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.LuckyLou", nil) : NSLocalizedString(@"BRSlotChatBar.CherryQueen", nil)) : NSLocalizedString(@"BRSlotChatBar.Player", nil)); cell.textLabel.text = host ? [NSString stringWithFormat:([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.Dealer", nil) : NSLocalizedString(@"BRSlotChatBar.LiveHouseHost", nil)), displayName] : displayName; cell.textLabel.textColor = (mine || host) ? [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1] : UIColor.whiteColor; cell.textLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack]; cell.detailTextLabel.text = BRChatString(message[@"body"]) ?: @""; cell.detailTextLabel.textColor = [UIColor colorWithWhite:.83 alpha:1]; cell.detailTextLabel.numberOfLines = 0; cell.imageView.image = host ? [UIImage systemImageNamed:@"sparkles"] : [UIImage systemImageNamed:@"person.crop.circle.fill"]; cell.imageView.tintColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1]; cell.imageView.layer.cornerRadius = 17; cell.imageView.clipsToBounds = YES; NSString *avatarURL = BRChatString(message[@"avatar_url"]); if (!host && avatarURL.length) { __weak UITableViewCell *weakCell = cell; [BRSlotChatBar loadAvatarThumbnailForURL:avatarURL points:34 completion:^(UIImage *image) { if (!image) return; weakCell.imageView.image = image; weakCell.imageView.contentMode = UIViewContentModeScaleAspectFill; }]; } return cell; }
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath { if (indexPath.row == 0) { UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil]; cell.backgroundColor = [UIColor colorWithRed:.30 green:.08 blue:.42 alpha:.55]; BOOL blackjackRoom = [self.roomID hasPrefix:@"bj:"]; cell.textLabel.text = blackjackRoom ? NSLocalizedString(@"BRSlotChatBar.LuckyLouYourDealer", nil) : NSLocalizedString(@"BRSlotChatBar.CherryQueenLiveHouseHost", nil); cell.textLabel.textColor = [UIColor colorWithRed:1 green:.79 blue:.25 alpha:1]; cell.textLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBlack]; cell.detailTextLabel.text = blackjackRoom ? NSLocalizedString(@"BRSlotChatBar.YourAiDealerChatWithThe", nil) : NSLocalizedString(@"BRSlotChatBar.ARoomCharacterWhoKeepsThe", nil); cell.detailTextLabel.textColor = [UIColor colorWithWhite:.78 alpha:1]; cell.detailTextLabel.numberOfLines = 0; return cell; } NSDictionary *message = BRChatDictionary(self.messages[indexPath.row - 1]); UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil]; BOOL mine = BRChatBool(message[@"is_mine"]); BOOL host = BRChatBool(message[@"is_house_host"]); BOOL bigWin = [BRChatString(message[@"kind"]) isEqualToString:@"big_win"]; cell.backgroundColor = bigWin ? [UIColor colorWithRed:.45 green:.32 blue:.05 alpha:.55] : (host ? [UIColor colorWithRed:.30 green:.08 blue:.42 alpha:.55] : (mine ? [UIColor colorWithRed:.22 green:.10 blue:.39 alpha:.65] : [UIColor colorWithWhite:1 alpha:.055])); cell.layer.cornerRadius = 12; NSString *displayName = BRChatString(message[@"display_name"]) ?: (host ? ([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.LuckyLou", nil) : NSLocalizedString(@"BRSlotChatBar.CherryQueen", nil)) : NSLocalizedString(@"BRSlotChatBar.Player", nil)); cell.textLabel.text = bigWin ? [NSString stringWithFormat:@"🏆 %@", BRChatBigWinText(message)] : (host ? [NSString stringWithFormat:([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.Dealer", nil) : NSLocalizedString(@"BRSlotChatBar.LiveHouseHost", nil)), displayName] : displayName); cell.textLabel.textColor = (mine || host || bigWin) ? [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1] : UIColor.whiteColor; cell.textLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack]; cell.detailTextLabel.text = bigWin ? @"" : (BRChatString(message[@"body"]) ?: @""); cell.detailTextLabel.textColor = [UIColor colorWithWhite:.83 alpha:1]; cell.detailTextLabel.numberOfLines = 0; cell.imageView.image = bigWin ? [UIImage systemImageNamed:@"trophy.fill"] : (host ? [UIImage systemImageNamed:@"sparkles"] : [UIImage systemImageNamed:@"person.crop.circle.fill"]); cell.imageView.tintColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1]; cell.imageView.layer.cornerRadius = 17; cell.imageView.clipsToBounds = YES; NSString *avatarURL = BRChatString(message[@"avatar_url"]); if (!host && avatarURL.length) { __weak UITableViewCell *weakCell = cell; [BRSlotChatBar loadAvatarThumbnailForURL:avatarURL points:34 completion:^(UIImage *image) { if (!image) return; weakCell.imageView.image = image; weakCell.imageView.contentMode = UIViewContentModeScaleAspectFill; }]; } return cell; }
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath { return indexPath.row == 0 ? 62 : UITableViewAutomaticDimension; }
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath API_AVAILABLE(ios(11.0)) {
     if (indexPath.row == 0) return [UISwipeActionsConfiguration configurationWithActions:@[]];
     NSDictionary *message = BRChatDictionary(self.messages[indexPath.row - 1]);
-    if (BRChatBool(message[@"is_house_host"])) return [UISwipeActionsConfiguration configurationWithActions:@[]];
+    if (BRChatBool(message[@"is_house_host"]) || [BRChatString(message[@"kind"]) isEqualToString:@"big_win"]) return [UISwipeActionsConfiguration configurationWithActions:@[]];
     __weak typeof(self) weakSelf = self;
     if (!BRChatBool(message[@"is_mine"])) {
         UIContextualAction *report = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal title:NSLocalizedString(@"BRSlot.Lounge.Report", nil) handler:^(__unused UIContextualAction *action, __unused UIView *sourceView, void (^completionHandler)(BOOL)) {

@@ -2700,3 +2700,4 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld นาที · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · เหลือ %2$ld นาที";
 "EZRewards.NoCharmsYet" = "ยังไม่มีเครื่องราง ทำภารกิจให้สำเร็จเพื่อรับ แล้วเปิดใช้ที่นี่เมื่อต้องการ";
+"BRSlotChatBar.BigWinAnnouncement" = "%1$@ เพิ่งชนะ %2$@ เหรียญใน %3$@";

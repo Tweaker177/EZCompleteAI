@@ -2700,3 +2700,4 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld 分钟 · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · 还剩 %2$ld 分钟";
 "EZRewards.NoCharmsYet" = "还没有护符。完成任务来赢取，然后随时在这里激活。";
+"BRSlotChatBar.BigWinAnnouncement" = "%1$@ 刚刚在 %3$@ 赢得了 %2$@ 金币";
