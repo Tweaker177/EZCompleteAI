@@ -332,8 +332,8 @@ static const int kSFPays[8][3] = {
 - (void)viewDidLoad {
     [super viewDidLoad];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    _lines = [defaults objectForKey:kSFLinesKey] ? MAX(1, MIN(SF_MAX_LINES, [defaults integerForKey:kSFLinesKey])) : SF_MAX_LINES;
-    _betIndex = [defaults objectForKey:kSFBetKey] ? MAX(0, MIN((NSInteger)SFBets().count - 1, [defaults integerForKey:kSFBetKey])) : 0;
+    _lines = [[defaults objectForKey:kSFLinesKey] isKindOfClass:NSNumber.class] ? MAX(1, MIN(SF_MAX_LINES, [defaults integerForKey:kSFLinesKey])) : SF_MAX_LINES;
+    _betIndex = [[defaults objectForKey:kSFBetKey] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)SFBets().count - 1, [defaults integerForKey:kSFBetKey])) : 0;
     _meterSize = 50;
     _meterFilm = MAX(0, MIN(_meterSize, [defaults integerForKey:kSFMeterKey]));
     self.reelViews = [NSMutableArray array];
@@ -1103,6 +1103,8 @@ static const int kSFPays[8][3] = {
     if (_busy) return;
     _lines = SF_MAX_LINES;
     _betIndex = (NSInteger)[self activeBets].count - 1;
+    [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:kSFLinesKey];
+    [NSUserDefaults.standardUserDefaults setInteger:_betIndex forKey:kSFBetKey];
     [self refreshLabels];
     [self checkBalanceSilently];
     [self spinTapped];
