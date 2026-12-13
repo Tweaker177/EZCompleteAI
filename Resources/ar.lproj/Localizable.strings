@@ -1653,7 +1653,7 @@
 "BRCommunityAdmin.Restore" = "استعادة";
 "BRCommunityAdmin.Hide" = "إخفاء";
 "BRCommunityAdmin.Untitled" = "بدون عنوان";
-"BRCommunityAdmin.Delete" = "حذف \\"%@\\"؟";
+"BRCommunityAdmin.Delete" = "حذف \"%@\"؟";
 "BRCommunityAdmin.ThisPermanentlyRemovesTheGameAnd" = "يؤدي هذا إلى إزالة اللعبة وجميع عناصرها نهائيًا من مكتبة المجتمع. لا يمكن التراجع عن ذلك.";
 "BRCommunityAdmin.DeleteForever" = "الحذف نهائيًا";
 "BRCommunityAdmin.Cancel" = "إلغاء";
@@ -1702,20 +1702,20 @@
 "BRGamePicker.Community" = "المجتمع";
 "BRGamePicker.Report" = "إبلاغ";
 "BRGamePicker.Delete" = "حذف";
-"BRGamePicker.Delete1BDF" = "حذف \\"%@\\"؟";
+"BRGamePicker.Delete1BDF" = "حذف \"%@\"؟";
 "BRGamePicker.ThisPermanentlyRemovesTheGameAnd" = "يؤدي هذا إلى إزالة اللعبة وصورها نهائيًا.";
 "BRGamePicker.Cancel" = "إلغاء";
 "BRGamePicker.NetworkError" = "خطأ في الشبكة.";
 "BRGamePicker.FailedToLoadCommunityGamesPlease" = "فشل تحميل ألعاب المجتمع. حاول مرة أخرى.";
 "BRGamePicker.Untitled" = "بدون عنوان";
-"BRGamePicker.Report0523" = "الإبلاغ عن \\"%@\\"؟";
+"BRGamePicker.Report0523" = "الإبلاغ عن \"%@\"؟";
 "BRGamePicker.ThisFlagsTheGameForReview" = "يؤدي هذا إلى وضع علامة على اللعبة للمراجعة وسيخفيها تلقائيًا بمجرد إبلاغ عدد كافٍ من اللاعبين عنها.";
 "BRGamePicker.SignInRequired" = "يلزم تسجيل الدخول";
 "BRGamePicker.PleaseSignInToReportGames" = "سجّل الدخول للإبلاغ عن الألعاب.";
 "BRGamePicker.CouldnTReport" = "تعذر الإبلاغ";
 "BRGamePicker.FailedToSubmitReportPleaseTry" = "فشل إرسال البلاغ. حاول مرة أخرى.";
 "BRGamePicker.ThanksThisGameHasBeenReported" = "شكرًا — تم الإبلاغ عن هذه اللعبة للمراجعة.";
-"BRGamePicker.Share" = "مشاركة \\"%@\\"؟";
+"BRGamePicker.Share" = "مشاركة \"%@\"؟";
 "BRGamePicker.YourTitlePremiseAndImagesWill" = "سيصبح عنوانك وفرضيتك وصورك مرئية لأي شخص يتصفح مكتبة المجتمع أو ينزّل منها. يُنشر هذا فورًا.";
 "BRGamePicker.ShareToCommunity" = "المشاركة مع المجتمع";
 "BRGamePicker.CouldnTShare" = "تعذرت المشاركة";
@@ -2072,7 +2072,7 @@
 "EZCommunityQueue.CouldnTReject" = "تعذر الرفض";
 "EZCommunityQueue.ThisSong" = "هذه الأغنية";
 "EZCommunityQueue.RemoveFromPlaylist" = "إزالة من قائمة التشغيل؟";
-"EZCommunityQueue.WillComeOffThePlaylistNothing" = "ستتم إزالة \\"%@\\" من قائمة التشغيل. لا يُحذف شيء — تُحفظ تشغيلاتها وإعجاباتها، ويمكنك استعادتها من قائمة المحذوفات.";
+"EZCommunityQueue.WillComeOffThePlaylistNothing" = "ستتم إزالة \"%@\" من قائمة التشغيل. لا يُحذف شيء — تُحفظ تشغيلاتها وإعجاباتها، ويمكنك استعادتها من قائمة المحذوفات.";
 "EZCommunityQueue.Cancel" = "إلغاء";
 "EZCommunityQueue.CouldnTRemove" = "تعذرت الإزالة";
 "EZCommunityQueue.CouldnTRestore" = "تعذرت الاستعادة";
@@ -2191,7 +2191,7 @@
 "EZInsurancePolicyDetail.Error" = "خطأ";
 "EZLocalFileTools.LocalFileResultNNEnd" = "[نتيجة ملف محلي — %@]\n%@\n[نهاية نتيجة الملف المحلي]";
 "EZLocalFileTools.ListLocalFiles" = "list_local_files: %@";
-"EZLocalFileTools.IsEmpty" = "\\"%@\\" فارغ.";
+"EZLocalFileTools.IsEmpty" = "\"%@\" فارغ.";
 "EZLocalFileTools.ReadLocalFile" = "read_local_file: %@";
 "EZLocalFileTools.NoName" = "(بدون اسم)";
 "EZMemorySummary.TapFactToEdit" = "✏️ انقر الحقيقة للتحرير";
@@ -2366,7 +2366,7 @@
 ".BuyCoinsOnOurWebsite" = "شراء عملات على موقعنا";
 ".UserQuestion" = "%@[سؤال المستخدم]: %@";
 ".ModelGptImage25Flare" = "النموذج: gpt-image-2.5-flare";
-".PreviousImagePromptWasNowCreate" = "كان موجه الصورة السابق: \\"%@\\". الآن أنشئ: %@";
+".PreviousImagePromptWasNowCreate" = "كان موجه الصورة السابق: \"%@\". الآن أنشئ: %@";
 ".ValidatedHelperAnswerVerifyOrUpdate" = "[إجابة مساعد موثقة — تحقق أو حدّث ببحث الويب:]\n%@\n\n[رسالة المستخدم]\n%@";
 ".AttachedFile" = "[ملف مرفق:";
 ".NNAttachedFileContextN" = "%@\n\n[سياق الملف المرفق]\n%@";
@@ -2383,7 +2383,7 @@
 ".DeleteThisChat" = "حذف هذه المحادثة؟";
 ".ThisConversationWillBePermanentlyDeleted" = "ستُحذف هذه المحادثة نهائيًا.";
 ".Delete" = "حذف";
-".UserPromptNcontextUserHasA" = "موجه المستخدم: \\"%@\\"\nالسياق: لدى المستخدم صورة منشأة سابقًا متاحة.";
+".UserPromptNcontextUserHasA" = "موجه المستخدم: \"%@\"\nالسياق: لدى المستخدم صورة منشأة سابقًا متاحة.";
 ".Image" = "صورة";
 ".Tier2Classifier" = "مصنف المستوى 2: %@ ← %@";
 ".TimeUnavailable" = "الوقت غير متاح";
@@ -2412,7 +2412,7 @@
 ".ForgetThese" = "نسيان هذه";
 ".Memory" = "الذاكرة";
 ".UpdateMemoryForgetConfirmedRemovedLu" = "أزال update_memory forget (مؤكد) %lu إدخالًا معروضًا يطابق '%@'";
-".CreatedTheSoundAndSavedIt" = "تم إنشاء الصوت \\"%@\\" وحفظه في الأصوات. معرف الصوت: %@. الصوت متاح في هذه المحادثة مع زر تشغيل.";
+".CreatedTheSoundAndSavedIt" = "تم إنشاء الصوت \"%@\" وحفظه في الأصوات. معرف الصوت: %@. الصوت متاح في هذه المحادثة مع زر تشغيل.";
 ".IndexedCompletedChatSound" = "تمت فهرسة صوت محادثة مكتمل %@";
 ".YourSong" = "أغنيتك";
 ".Github" = "GitHub";
@@ -2428,7 +2428,7 @@
 ".NotNow3049" = "ليس الآن";
 ".Download" = "تنزيل";
 ".SkippedChatMusicMemoryMissingSession" = "تم تخطي ذاكرة موسيقى المحادثة: رمز جلسة أو موجه أغنية مفقود";
-".SongCompletedItIsShownIn" = "اكتملت الأغنية \\"%@\\"؛ تظهر في المحادثة مع زري تشغيل ومشاركة وحُفظت في AI Music. الطلب: %@";
+".SongCompletedItIsShownIn" = "اكتملت الأغنية \"%@\"؛ تظهر في المحادثة مع زري تشغيل ومشاركة وحُفظت في AI Music. الطلب: %@";
 ".Select" = "تحديد";
 ".React" = "تفاعل";
 ".RemoveReaction" = "إزالة التفاعل";
@@ -2541,8 +2541,8 @@
 "EZMusic.Action.Unfavorite" = "إلغاء المفضلة";
 "EZMusic.Action.Favorite" = "مفضلة";
 "EZMusic.Remix.SeedStyle" = "ريمكس جديد لهذه الأغنية — توزيع وطاقة جديدان، مبني على أسلوبها: %@";
-"EZMusic.Remix.SeedArtist" = "ريمكس جديد لـ\\"%@\\" بواسطة %@ — توزيع وطاقة جديدان، الروح نفسها.";
-"EZMusic.Remix.SeedTitle" = "ريمكس جديد لـ\\"%@\\" — توزيع وطاقة جديدان، الروح نفسها.";
+"EZMusic.Remix.SeedArtist" = "ريمكس جديد لـ\"%@\" بواسطة %@ — توزيع وطاقة جديدان، الروح نفسها.";
+"EZMusic.Remix.SeedTitle" = "ريمكس جديد لـ\"%@\" — توزيع وطاقة جديدان، الروح نفسها.";
 "EZMusic.Remix.FailedTitle" = "تعذر بدء الريمكس";
 "EZMusic.Remix.StartedTitle" = "بدأ الريمكس";
 "EZMusic.Remix.StartedMessage" = "جارٍ تأليف ريمكسك. سيظهر في مكتبتك عندما يكون جاهزًا.";
@@ -2703,3 +2703,6 @@
 "EZRewards.MinLeft" = "%1$@ · تبقّى %2$ld دقيقة";
 "EZRewards.NoCharmsYet" = "لا توجد تعويذات بعد. أكمل المهام لكسبها، ثم فعّلها هنا متى أردت.";
 "BRSlotChatBar.BigWinAnnouncement" = "فاز %1$@ للتو بـ %2$@ عملة في %3$@";
+
+"Cancel" = "إلغاء";
+"OK" = "حسناً";

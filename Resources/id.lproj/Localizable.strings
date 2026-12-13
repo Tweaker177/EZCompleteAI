@@ -1668,7 +1668,7 @@
 "BRCommunityAdmin.Restore" = "Pulihkan";
 "BRCommunityAdmin.Hide" = "Sembunyikan";
 "BRCommunityAdmin.Untitled" = "Tanpa Judul";
-"BRCommunityAdmin.Delete" = "Hapus \\"%@\\"?";
+"BRCommunityAdmin.Delete" = "Hapus \"%@\"?";
 "BRCommunityAdmin.ThisPermanentlyRemovesTheGameAnd" = "Ini menghapus game dan semua asetnya secara permanen dari perpustakaan komunitas. Tidak dapat dibatalkan.";
 "BRCommunityAdmin.DeleteForever" = "Hapus Selamanya";
 "BRCommunityAdmin.Cancel" = "Batal";
@@ -1717,20 +1717,20 @@
 "BRGamePicker.Community" = "Komunitas";
 "BRGamePicker.Report" = "Laporkan";
 "BRGamePicker.Delete" = "Hapus";
-"BRGamePicker.Delete1BDF" = "Hapus \\"%@\\"?";
+"BRGamePicker.Delete1BDF" = "Hapus \"%@\"?";
 "BRGamePicker.ThisPermanentlyRemovesTheGameAnd" = "Ini menghapus game dan gambarnya secara permanen.";
 "BRGamePicker.Cancel" = "Batal";
 "BRGamePicker.NetworkError" = "Kesalahan jaringan.";
 "BRGamePicker.FailedToLoadCommunityGamesPlease" = "Gagal memuat game komunitas. Silakan coba lagi.";
 "BRGamePicker.Untitled" = "Tanpa Judul";
-"BRGamePicker.Report0523" = "Laporkan \\"%@\\"?";
+"BRGamePicker.Report0523" = "Laporkan \"%@\"?";
 "BRGamePicker.ThisFlagsTheGameForReview" = "Ini menandai game untuk ditinjau dan akan menyembunyikannya secara otomatis setelah cukup banyak pemain melaporkannya.";
 "BRGamePicker.SignInRequired" = "Masuk Diperlukan";
 "BRGamePicker.PleaseSignInToReportGames" = "Silakan masuk untuk melaporkan game.";
 "BRGamePicker.CouldnTReport" = "Tidak Dapat Melaporkan";
 "BRGamePicker.FailedToSubmitReportPleaseTry" = "Gagal mengirim laporan. Silakan coba lagi.";
 "BRGamePicker.ThanksThisGameHasBeenReported" = "Terima kasih — game ini telah dilaporkan untuk ditinjau.";
-"BRGamePicker.Share" = "Bagikan \\"%@\\"?";
+"BRGamePicker.Share" = "Bagikan \"%@\"?";
 "BRGamePicker.YourTitlePremiseAndImagesWill" = "Judul, premis, dan gambarmu akan terlihat oleh siapa pun yang menjelajahi atau mengunduh perpustakaan komunitas. Ini diterbitkan segera.";
 "BRGamePicker.ShareToCommunity" = "Bagikan ke Komunitas";
 "BRGamePicker.CouldnTShare" = "Tidak Dapat Membagikan";
@@ -2087,7 +2087,7 @@
 "EZCommunityQueue.CouldnTReject" = "Tidak Dapat Menolak";
 "EZCommunityQueue.ThisSong" = "lagu ini";
 "EZCommunityQueue.RemoveFromPlaylist" = "Hapus dari playlist?";
-"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\\"%@\\" akan keluar dari playlist. Tidak ada yang dihapus — putaran dan sukanya tetap disimpan, dan kamu dapat memulihkannya dari daftar Dihapus.";
+"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\"%@\" akan keluar dari playlist. Tidak ada yang dihapus — putaran dan sukanya tetap disimpan, dan kamu dapat memulihkannya dari daftar Dihapus.";
 "EZCommunityQueue.Cancel" = "Batal";
 "EZCommunityQueue.CouldnTRemove" = "Tidak Dapat Menghapus";
 "EZCommunityQueue.CouldnTRestore" = "Tidak Dapat Memulihkan";
@@ -2206,7 +2206,7 @@
 "EZInsurancePolicyDetail.Error" = "Kesalahan";
 "EZLocalFileTools.LocalFileResultNNEnd" = "[Hasil file lokal — %@]\n%@\n[Akhir hasil file lokal]";
 "EZLocalFileTools.ListLocalFiles" = "list_local_files: %@";
-"EZLocalFileTools.IsEmpty" = "\\"%@\\" kosong.";
+"EZLocalFileTools.IsEmpty" = "\"%@\" kosong.";
 "EZLocalFileTools.ReadLocalFile" = "read_local_file: %@";
 "EZLocalFileTools.NoName" = "(tanpa nama)";
 "EZMemorySummary.TapFactToEdit" = "✏️ Ketuk fakta untuk mengedit";
@@ -2381,7 +2381,7 @@
 ".BuyCoinsOnOurWebsite" = "Beli koin di situs web kami";
 ".UserQuestion" = "%@[Pertanyaan pengguna]: %@";
 ".ModelGptImage25Flare" = "Model: gpt-image-2.5-flare";
-".PreviousImagePromptWasNowCreate" = "Prompt gambar sebelumnya adalah: \\"%@\\". Sekarang buat: %@";
+".PreviousImagePromptWasNowCreate" = "Prompt gambar sebelumnya adalah: \"%@\". Sekarang buat: %@";
 ".ValidatedHelperAnswerVerifyOrUpdate" = "[Jawaban helper tervalidasi — verifikasi atau perbarui dengan pencarian web:]\n%@\n\n[Pesan pengguna]\n%@";
 ".AttachedFile" = "[File terlampir:";
 ".NNAttachedFileContextN" = "%@\n\n[Konteks file terlampir]\n%@";
@@ -2398,7 +2398,7 @@
 ".DeleteThisChat" = "Hapus Chat Ini?";
 ".ThisConversationWillBePermanentlyDeleted" = "Percakapan ini akan dihapus permanen.";
 ".Delete" = "Hapus";
-".UserPromptNcontextUserHasA" = "Prompt pengguna: \\"%@\\"\nKonteks: Pengguna memiliki gambar yang dibuat sebelumnya.";
+".UserPromptNcontextUserHasA" = "Prompt pengguna: \"%@\"\nKonteks: Pengguna memiliki gambar yang dibuat sebelumnya.";
 ".Image" = "GAMBAR";
 ".Tier2Classifier" = "Pengklasifikasi tingkat 2: %@ → %@";
 ".TimeUnavailable" = "waktu tidak tersedia";
@@ -2427,7 +2427,7 @@
 ".ForgetThese" = "Lupakan ini";
 ".Memory" = "MEMORI";
 ".UpdateMemoryForgetConfirmedRemovedLu" = "update_memory forget (dikonfirmasi) menghapus %lu entri yang ditampilkan yang cocok dengan '%@'";
-".CreatedTheSoundAndSavedIt" = "Membuat suara \\"%@\\" dan menyimpannya di Sounds. ID Suara: %@. Suara tersedia di chat ini dengan tombol Putar.";
+".CreatedTheSoundAndSavedIt" = "Membuat suara \"%@\" dan menyimpannya di Sounds. ID Suara: %@. Suara tersedia di chat ini dengan tombol Putar.";
 ".IndexedCompletedChatSound" = "Mengindeks suara chat selesai %@";
 ".YourSong" = "lagumu";
 ".Github" = "GitHub";
@@ -2443,7 +2443,7 @@
 ".NotNow3049" = "Tidak sekarang";
 ".Download" = "Unduh";
 ".SkippedChatMusicMemoryMissingSession" = "Melewati memori musik chat: token sesi atau prompt lagu hilang";
-".SongCompletedItIsShownIn" = "Lagu \\"%@\\" selesai; ditampilkan di chat dengan tombol Putar dan Bagikan dan disimpan di AI Music. Permintaan: %@";
+".SongCompletedItIsShownIn" = "Lagu \"%@\" selesai; ditampilkan di chat dengan tombol Putar dan Bagikan dan disimpan di AI Music. Permintaan: %@";
 ".Select" = "Pilih";
 ".React" = "Beri Reaksi";
 ".RemoveReaction" = "Hapus Reaksi";
@@ -2556,8 +2556,8 @@
 "EZMusic.Action.Unfavorite" = "Hapus favorit";
 "EZMusic.Action.Favorite" = "Favorit";
 "EZMusic.Remix.SeedStyle" = "Remix segar lagu ini — aransemen dan energi baru, dibangun dari gayanya: %@";
-"EZMusic.Remix.SeedArtist" = "Remix segar \\"%@\\" oleh %@ — aransemen dan energi baru, jiwa yang sama.";
-"EZMusic.Remix.SeedTitle" = "Remix segar \\"%@\\" — aransemen dan energi baru, jiwa yang sama.";
+"EZMusic.Remix.SeedArtist" = "Remix segar \"%@\" oleh %@ — aransemen dan energi baru, jiwa yang sama.";
+"EZMusic.Remix.SeedTitle" = "Remix segar \"%@\" — aransemen dan energi baru, jiwa yang sama.";
 "EZMusic.Remix.FailedTitle" = "Tidak Dapat Memulai Remix";
 "EZMusic.Remix.StartedTitle" = "Remix Dimulai";
 "EZMusic.Remix.StartedMessage" = "Remixmu sedang dikomposisi. Akan muncul di Perpustakaanmu saat siap.";
@@ -2718,3 +2718,6 @@
 "EZRewards.MinLeft" = "%1$@ · sisa %2$ld mnt";
 "EZRewards.NoCharmsYet" = "Belum ada jimat. Selesaikan tugas untuk mendapatkannya, lalu aktifkan di sini kapan pun Anda mau.";
 "BRSlotChatBar.BigWinAnnouncement" = "%1$@ baru saja memenangkan %2$@ koin di %3$@";
+
+"Cancel" = "Batal";
+"OK" = "OK";

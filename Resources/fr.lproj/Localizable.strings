@@ -1655,7 +1655,7 @@
 "BRCommunityAdmin.Restore" = "Restaurer";
 "BRCommunityAdmin.Hide" = "Masquer";
 "BRCommunityAdmin.Untitled" = "Sans titre";
-"BRCommunityAdmin.Delete" = "Supprimer \\"%@\\" ?";
+"BRCommunityAdmin.Delete" = "Supprimer \"%@\" ?";
 "BRCommunityAdmin.ThisPermanentlyRemovesTheGameAnd" = "Cela supprime définitivement le jeu et tous ses éléments de la bibliothèque communautaire. C'est irréversible.";
 "BRCommunityAdmin.DeleteForever" = "Supprimer définitivement";
 "BRCommunityAdmin.Cancel" = "Annuler";
@@ -1704,20 +1704,20 @@
 "BRGamePicker.Community" = "Communauté";
 "BRGamePicker.Report" = "Signaler";
 "BRGamePicker.Delete" = "Supprimer";
-"BRGamePicker.Delete1BDF" = "Supprimer \\"%@\\" ?";
+"BRGamePicker.Delete1BDF" = "Supprimer \"%@\" ?";
 "BRGamePicker.ThisPermanentlyRemovesTheGameAnd" = "Cela supprime définitivement le jeu et ses images.";
 "BRGamePicker.Cancel" = "Annuler";
 "BRGamePicker.NetworkError" = "Erreur réseau.";
 "BRGamePicker.FailedToLoadCommunityGamesPlease" = "Échec du chargement des jeux communautaires. Veuillez réessayer.";
 "BRGamePicker.Untitled" = "Sans titre";
-"BRGamePicker.Report0523" = "Signaler \\"%@\\" ?";
+"BRGamePicker.Report0523" = "Signaler \"%@\" ?";
 "BRGamePicker.ThisFlagsTheGameForReview" = "Cela signale le jeu pour examen et le masquera automatiquement dès qu'assez de joueurs l'auront signalé.";
 "BRGamePicker.SignInRequired" = "Connexion requise";
 "BRGamePicker.PleaseSignInToReportGames" = "Connectez-vous pour signaler des jeux.";
 "BRGamePicker.CouldnTReport" = "Impossible de signaler";
 "BRGamePicker.FailedToSubmitReportPleaseTry" = "Échec de l'envoi du signalement. Veuillez réessayer.";
 "BRGamePicker.ThanksThisGameHasBeenReported" = "Merci — ce jeu a été signalé pour examen.";
-"BRGamePicker.Share" = "Partager \\"%@\\" ?";
+"BRGamePicker.Share" = "Partager \"%@\" ?";
 "BRGamePicker.YourTitlePremiseAndImagesWill" = "Votre titre, votre prémisse et vos images seront visibles par quiconque parcourt ou télécharge la bibliothèque communautaire. Publication immédiate.";
 "BRGamePicker.ShareToCommunity" = "Partager avec la communauté";
 "BRGamePicker.CouldnTShare" = "Impossible de partager";
@@ -2074,7 +2074,7 @@
 "EZCommunityQueue.CouldnTReject" = "Impossible de refuser";
 "EZCommunityQueue.ThisSong" = "cette chanson";
 "EZCommunityQueue.RemoveFromPlaylist" = "Retirer de la playlist ?";
-"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\\"%@\\" quittera la playlist. Rien n'est supprimé — ses lectures et mentions J'aime sont conservées, et vous pouvez la restaurer depuis la liste des retraits.";
+"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\"%@\" quittera la playlist. Rien n'est supprimé — ses lectures et mentions J'aime sont conservées, et vous pouvez la restaurer depuis la liste des retraits.";
 "EZCommunityQueue.Cancel" = "Annuler";
 "EZCommunityQueue.CouldnTRemove" = "Impossible de retirer";
 "EZCommunityQueue.CouldnTRestore" = "Impossible de restaurer";
@@ -2193,7 +2193,7 @@
 "EZInsurancePolicyDetail.Error" = "Erreur";
 "EZLocalFileTools.LocalFileResultNNEnd" = "[Résultat de fichier local — %@]\n%@\n[Fin du résultat de fichier local]";
 "EZLocalFileTools.ListLocalFiles" = "list_local_files: %@";
-"EZLocalFileTools.IsEmpty" = "\\"%@\\" est vide.";
+"EZLocalFileTools.IsEmpty" = "\"%@\" est vide.";
 "EZLocalFileTools.ReadLocalFile" = "read_local_file: %@";
 "EZLocalFileTools.NoName" = "(sans nom)";
 "EZMemorySummary.TapFactToEdit" = "✏️ Touchez un fait pour le modifier";
@@ -2368,7 +2368,7 @@
 ".BuyCoinsOnOurWebsite" = "Achetez des pièces sur notre site Web";
 ".UserQuestion" = "%@[Question de l'utilisateur] : %@";
 ".ModelGptImage25Flare" = "Modèle : gpt-image-2.5-flare";
-".PreviousImagePromptWasNowCreate" = "Le prompt d'image précédent était : \\"%@\\". Créez maintenant : %@";
+".PreviousImagePromptWasNowCreate" = "Le prompt d'image précédent était : \"%@\". Créez maintenant : %@";
 ".ValidatedHelperAnswerVerifyOrUpdate" = "[Réponse validée de l'assistant — vérifier ou mettre à jour par recherche Web :]\n%@\n\n[Message de l'utilisateur]\n%@";
 ".AttachedFile" = "[Fichier joint :";
 ".NNAttachedFileContextN" = "%@\n\n[Contexte du fichier joint]\n%@";
@@ -2385,7 +2385,7 @@
 ".DeleteThisChat" = "Supprimer cette discussion ?";
 ".ThisConversationWillBePermanentlyDeleted" = "Cette conversation sera définitivement supprimée.";
 ".Delete" = "Supprimer";
-".UserPromptNcontextUserHasA" = "Prompt de l'utilisateur : \\"%@\\"\nContexte : L'utilisateur a une image générée précédemment disponible.";
+".UserPromptNcontextUserHasA" = "Prompt de l'utilisateur : \"%@\"\nContexte : L'utilisateur a une image générée précédemment disponible.";
 ".Image" = "IMAGE";
 ".Tier2Classifier" = "Classificateur niveau 2 : %@ → %@";
 ".TimeUnavailable" = "heure indisponible";
@@ -2414,7 +2414,7 @@
 ".ForgetThese" = "Oublier ceux-ci";
 ".Memory" = "MÉMOIRE";
 ".UpdateMemoryForgetConfirmedRemovedLu" = "update_memory forget (confirmé) a supprimé %lu entrées affichées correspondant à '%@'";
-".CreatedTheSoundAndSavedIt" = "Son \\"%@\\" créé et enregistré dans Sons. ID du son : %@. Le son est disponible dans cette discussion avec un bouton Lire.";
+".CreatedTheSoundAndSavedIt" = "Son \"%@\" créé et enregistré dans Sons. ID du son : %@. Le son est disponible dans cette discussion avec un bouton Lire.";
 ".IndexedCompletedChatSound" = "Son de discussion terminé indexé %@";
 ".YourSong" = "votre chanson";
 ".Github" = "GitHub";
@@ -2430,7 +2430,7 @@
 ".NotNow3049" = "Pas maintenant";
 ".Download" = "Télécharger";
 ".SkippedChatMusicMemoryMissingSession" = "Mémoire musique de discussion ignorée : jeton de session ou prompt de chanson manquant";
-".SongCompletedItIsShownIn" = "Chanson \\"%@\\" terminée ; elle est affichée dans la discussion avec les boutons Lire et Partager et enregistrée dans Musique IA. Demande : %@";
+".SongCompletedItIsShownIn" = "Chanson \"%@\" terminée ; elle est affichée dans la discussion avec les boutons Lire et Partager et enregistrée dans Musique IA. Demande : %@";
 ".Select" = "Sélectionner";
 ".React" = "Réagir";
 ".RemoveReaction" = "Retirer la réaction";
@@ -2543,8 +2543,8 @@
 "EZMusic.Action.Unfavorite" = "Retirer des favoris";
 "EZMusic.Action.Favorite" = "Favori";
 "EZMusic.Remix.SeedStyle" = "Un nouveau remix de cette chanson — nouvel arrangement et énergie, basé sur son style : %@";
-"EZMusic.Remix.SeedArtist" = "Un nouveau remix de \\"%@\\" par %@ — nouvel arrangement et énergie, même âme.";
-"EZMusic.Remix.SeedTitle" = "Un nouveau remix de \\"%@\\" — nouvel arrangement et énergie, même âme.";
+"EZMusic.Remix.SeedArtist" = "Un nouveau remix de \"%@\" par %@ — nouvel arrangement et énergie, même âme.";
+"EZMusic.Remix.SeedTitle" = "Un nouveau remix de \"%@\" — nouvel arrangement et énergie, même âme.";
 "EZMusic.Remix.FailedTitle" = "Impossible de démarrer le remix";
 "EZMusic.Remix.StartedTitle" = "Remix démarré";
 "EZMusic.Remix.StartedMessage" = "Votre remix est en cours de composition. Il apparaîtra dans votre bibliothèque quand il sera prêt.";
@@ -2705,3 +2705,6 @@
 "EZRewards.MinLeft" = "%1$@ · %2$ld min restantes";
 "EZRewards.NoCharmsYet" = "Pas encore de porte-bonheur. Terminez des tâches pour en gagner, puis activez-les ici quand vous voulez.";
 "BRSlotChatBar.BigWinAnnouncement" = "%1$@ vient de gagner %2$@ pièces sur %3$@";
+
+"Cancel" = "Annuler";
+"OK" = "OK";
