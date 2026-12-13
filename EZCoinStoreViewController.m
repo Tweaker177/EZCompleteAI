@@ -1564,6 +1564,20 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 @implementation EZCoinStoreViewController
 
+- (void)setPreselectedPlanTier:(NSString *)preselectedPlanTier {
+    _preselectedPlanTier = [preselectedPlanTier copy];
+    if (_preselectedPlanTier.length > 0) {
+        // The user already chose this plan (e.g. on the onboarding
+        // which-plan screen): present it as recommended and selected,
+        // and mark the selection touched so entitlement refreshes
+        // landing later do not re-preselect from purchase history.
+        // Tapping a different plan card in the store still moves it.
+        self.planSelectionTouched = YES;
+        self.recommendedPlanTier = _preselectedPlanTier;
+        self.selectedPlanTier = _preselectedPlanTier;
+    }
+}
+
 - (void)viewDidLoad {
 
     [super viewDidLoad];
@@ -1574,9 +1588,13 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     // starts out presented as the chosen one, titled "A great plan
     // for you", until they tap a different plan. buildItems clears
     // the recommendation entirely for anyone who already has a plan.
-    self.recommendedPlanTier = kTierUltra;
+    // A caller-preselected tier (onboarding which-plan choice) is
+    // already applied by its setter and is not overwritten here.
+    if (self.preselectedPlanTier.length == 0) {
+        self.recommendedPlanTier = kTierUltra;
 
-    self.selectedPlanTier = kTierUltra;
+        self.selectedPlanTier = kTierUltra;
+    }
 
     self.title = self.season.storeTitle ?: NSLocalizedString(@"EZCoinStore.Title", @"Coin store navigation title");
     {
@@ -2273,7 +2291,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     power.priceString     = @"$49.99/mo";
     power.planOrPackageID = kTierPower;
     power.type            = EZStoreItemTypeSubscription;
-    power.coins            = 6000;
+    power.coins            = 7000;
     power.accentColor     = [UIColor systemIndigoColor];
     power.isCurrentPlan   = isActive && ([currentTier isEqualToString:@"power"] || [currentTier isEqualToString:@"power_annual"]);
     [self applySubscriptionPromoBadgeToItem:power];
@@ -2285,7 +2303,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     enterprise.priceString     = @"$99.99/mo";
     enterprise.planOrPackageID = kTierEnterprise;
     enterprise.type            = EZStoreItemTypeSubscription;
-    enterprise.coins            = 12500;
+    enterprise.coins            = 15000;
     enterprise.accentColor     = [UIColor colorWithRed:0.0 green:0.58 blue:0.42 alpha:1.0]; // deep emerald — top-tier accent
     enterprise.isCurrentPlan   = isActive && ([currentTier isEqualToString:@"enterprise"] || [currentTier isEqualToString:@"enterprise_annual"]);
     [self applySubscriptionPromoBadgeToItem:enterprise];
@@ -2440,6 +2458,13 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     }
     if (hasCurrentPlan) {
         self.recommendedPlanTier = nil;
+    } else if (self.preselectedPlanTier.length > 0) {
+        // The plan the user already chose before the store opened
+        // (onboarding which-plan screen) wins over the
+        // purchase-history default. Its setter marked the selection
+        // touched, so the selected plan below is left as chosen —
+        // including after the user taps a different card here.
+        self.recommendedPlanTier = self.preselectedPlanTier;
     } else {
         self.recommendedPlanTier =
             [EZEntitlementManager shared].hasEverPurchased ? kTierPower : kTierUltra;
@@ -5502,10 +5527,10 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
             @"pro_annual":        @19200,
             @"ultra":             @2000,
             @"ultra_annual":      @24000,
-            @"power":             @6000,
-            @"power_annual":      @72000,
-            @"enterprise":        @12500,
-            @"enterprise_annual": @150000,
+            @"power":             @7000,
+            @"power_annual":      @84000,
+            @"enterprise":        @15000,
+            @"enterprise_annual": @180000,
         };
 
         NSInteger includedCoins = [tierCoinMap[tier.lowercaseString] integerValue] ?: 400;

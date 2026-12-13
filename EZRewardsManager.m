@@ -79,6 +79,17 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
 
 - (BOOL)campaignActive { return RWDict(self.latest[@"campaign"]) != nil; }
 
+static NSString * const kItemAnnouncementsKey = @"EZRewardsItemAnnouncementsEnabled";
+
+- (BOOL)itemAnnouncementsEnabled {
+    NSNumber *stored = [NSUserDefaults.standardUserDefaults objectForKey:kItemAnnouncementsKey];
+    return stored ? stored.boolValue : YES;
+}
+
+- (void)setItemAnnouncementsEnabled:(BOOL)enabled {
+    [NSUserDefaults.standardUserDefaults setBool:enabled forKey:kItemAnnouncementsKey];
+}
+
 - (void)appBecameActive { [self syncSoon]; }
 
 #pragma mark - Network
@@ -172,8 +183,10 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
             entry[@"qty"] = @(RWInt(entry[@"qty"]) + RWInt(drop[@"qty"]));
             if ([drop[@"doubled"] respondsToSelector:@selector(boolValue)] && [drop[@"doubled"] boolValue]) entry[@"doubled"] = @YES;
         }
-        for (NSString *itemId in order) {
-            [self.pendingBanners addObject:@{@"kind": @"drop", @"data": merged[itemId]}];
+        if (self.itemAnnouncementsEnabled) {
+            for (NSString *itemId in order) {
+                [self.pendingBanners addObject:@{@"kind": @"drop", @"data": merged[itemId]}];
+            }
         }
     }
 
