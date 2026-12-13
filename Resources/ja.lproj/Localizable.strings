@@ -2700,3 +2700,15 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld分 · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · 残り%2$ld分";
 "EZRewards.NoCharmsYet" = "お守りはまだありません。タスクを完了して獲得し、好きなときにここで有効化してください。";
+"EZDubbing.StatusComplete" = "完了";
+"EZDubbing.StatusProcessing" = "処理中";
+"EZDubbing.StatusFailed" = "失敗";
+"EZDubbing.CoinsOnly" = "%@ コイン";
+"EZDubbing.TodayAt" = "今日、%@";
+"EZDubbing.YesterdayAt" = "昨日、%@";
+"EZDubbing.Original" = "オリジナル";
+"EZDubbing.Dubbed" = "吹き替え";
+"EZDubbing.PlayBoth" = "両方再生";
+"EZDubbing.PauseBoth" = "両方一時停止";
+"EZDubbing.OriginalNotOnDevice" = "オリジナルはこのデバイスにありません。新しい吹き替えでは比較できるようオリジナルをここに保持します。";
+"EZLedger.UnknownUser" = "不明なユーザー";

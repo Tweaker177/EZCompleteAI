@@ -2715,3 +2715,15 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld mnt · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · sisa %2$ld mnt";
 "EZRewards.NoCharmsYet" = "Belum ada jimat. Selesaikan tugas untuk mendapatkannya, lalu aktifkan di sini kapan pun Anda mau.";
+"EZDubbing.StatusComplete" = "Selesai";
+"EZDubbing.StatusProcessing" = "Memproses";
+"EZDubbing.StatusFailed" = "Gagal";
+"EZDubbing.CoinsOnly" = "%@ koin";
+"EZDubbing.TodayAt" = "Hari ini, %@";
+"EZDubbing.YesterdayAt" = "Kemarin, %@";
+"EZDubbing.Original" = "Asli";
+"EZDubbing.Dubbed" = "Sulih suara";
+"EZDubbing.PlayBoth" = "Putar keduanya";
+"EZDubbing.PauseBoth" = "Jeda keduanya";
+"EZDubbing.OriginalNotOnDevice" = "Yang asli tidak ada di perangkat ini. Sulih suara baru menyimpan yang asli di sini untuk dibandingkan.";
+"EZLedger.UnknownUser" = "Pengguna tidak dikenal";

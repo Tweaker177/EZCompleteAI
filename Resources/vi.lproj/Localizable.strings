@@ -2700,3 +2700,15 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld phút · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · còn %2$ld phút";
 "EZRewards.NoCharmsYet" = "Chưa có bùa nào. Hoàn thành nhiệm vụ để nhận, rồi kích hoạt tại đây khi bạn muốn.";
+"EZDubbing.StatusComplete" = "Hoàn tất";
+"EZDubbing.StatusProcessing" = "Đang xử lý";
+"EZDubbing.StatusFailed" = "Thất bại";
+"EZDubbing.CoinsOnly" = "%@ xu";
+"EZDubbing.TodayAt" = "Hôm nay, %@";
+"EZDubbing.YesterdayAt" = "Hôm qua, %@";
+"EZDubbing.Original" = "Bản gốc";
+"EZDubbing.Dubbed" = "Bản lồng tiếng";
+"EZDubbing.PlayBoth" = "Phát cả hai";
+"EZDubbing.PauseBoth" = "Tạm dừng cả hai";
+"EZDubbing.OriginalNotOnDevice" = "Bản gốc không có trên thiết bị này. Các bản lồng tiếng mới giữ bản gốc tại đây để so sánh.";
+"EZLedger.UnknownUser" = "Người dùng không xác định";

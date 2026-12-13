@@ -2716,3 +2716,15 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld min · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · %2$ld min left";
 "EZRewards.NoCharmsYet" = "No charms yet. Finish tasks to earn them, then activate them here when you want.";
+"EZDubbing.StatusComplete" = "Complete";
+"EZDubbing.StatusProcessing" = "Processing";
+"EZDubbing.StatusFailed" = "Failed";
+"EZDubbing.CoinsOnly" = "%@ coins";
+"EZDubbing.TodayAt" = "Today, %@";
+"EZDubbing.YesterdayAt" = "Yesterday, %@";
+"EZDubbing.Original" = "Original";
+"EZDubbing.Dubbed" = "Dubbed";
+"EZDubbing.PlayBoth" = "Play Both";
+"EZDubbing.PauseBoth" = "Pause Both";
+"EZDubbing.OriginalNotOnDevice" = "The original isn't on this device. New dubs keep the original here so you can compare.";
+"EZLedger.UnknownUser" = "Unknown user";

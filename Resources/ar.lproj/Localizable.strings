@@ -2700,3 +2700,15 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld دقيقة · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · تبقّى %2$ld دقيقة";
 "EZRewards.NoCharmsYet" = "لا توجد تعويذات بعد. أكمل المهام لكسبها، ثم فعّلها هنا متى أردت.";
+"EZDubbing.StatusComplete" = "اكتمل";
+"EZDubbing.StatusProcessing" = "قيد المعالجة";
+"EZDubbing.StatusFailed" = "فشل";
+"EZDubbing.CoinsOnly" = "%@ عملة";
+"EZDubbing.TodayAt" = "اليوم، %@";
+"EZDubbing.YesterdayAt" = "أمس، %@";
+"EZDubbing.Original" = "الأصلي";
+"EZDubbing.Dubbed" = "المدبلج";
+"EZDubbing.PlayBoth" = "تشغيل الاثنين";
+"EZDubbing.PauseBoth" = "إيقاف الاثنين";
+"EZDubbing.OriginalNotOnDevice" = "الأصلي غير موجود على هذا الجهاز. الدبلجات الجديدة تحتفظ بالأصلي هنا للمقارنة.";
+"EZLedger.UnknownUser" = "مستخدم غير معروف";

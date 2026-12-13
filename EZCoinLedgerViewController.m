@@ -202,10 +202,9 @@ static NSDateFormatter *sharedDisplayFormatter(void) {
     dispatch_once(&onceToken, ^{
         formatter = [NSDateFormatter new];
         formatter.locale     = [NSLocale currentLocale];
-        // Ledger timestamps are stored by Supabase in UTC. Show them in the
-        // product's Eastern time zone (EST in winter, EDT during daylight
-        // saving time) instead of treating their UTC clock values as local.
-        formatter.timeZone   = [NSTimeZone timeZoneWithName:@"America/New_York"];
+        // Ledger timestamps are stored by Supabase in UTC. Always show
+        // them in the user's local time zone.
+        formatter.timeZone   = [NSTimeZone localTimeZone];
         formatter.dateFormat = @"MMM d, h:mm a z";
     });
     return formatter;
@@ -214,7 +213,7 @@ static NSDateFormatter *sharedDisplayFormatter(void) {
 // Supabase emits UTC timestamps such as "2026-09-19T22:32:00.000Z". Parsing
 // only the first 19 characters without a time zone makes 22:32 look like local
 // time; preserve the UTC meaning first, then let sharedDisplayFormatter convert
-// it to Eastern time for the card.
+// it to local time for the card.
 static NSDate *dateFromLedgerISOString(NSString *isoDate) {
     if (isoDate.length == 0) return nil;
 
@@ -242,6 +241,23 @@ static NSDate *dateFromLedgerISOString(NSString *isoDate) {
     legacyParser.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:0];
     legacyParser.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss";
     return [legacyParser dateFromString:[isoDate substringToIndex:19]];
+}
+
+// Export timestamps in the user's local time zone, human format —
+// never a raw ISO string.
+static NSString *EZLedgerLocalDateString(id value) {
+    NSString *iso = [value isKindOfClass:NSString.class] ? value : @"";
+    NSDate *date = dateFromLedgerISOString(iso);
+    if (!date) return @"";
+    static NSDateFormatter *exportFormatter;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        exportFormatter = [NSDateFormatter new];
+        exportFormatter.locale = [NSLocale currentLocale];
+        exportFormatter.dateFormat = @"yyyy-MM-dd h:mm a";
+    });
+    exportFormatter.timeZone = [NSTimeZone localTimeZone];
+    return [exportFormatter stringFromDate:date];
 }
 
 // ── Coin count formatter ──────────────────────────────────────────────────────
@@ -467,7 +483,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     _contactUserId = safeString(row[@"user_id"]);
     _contactFeature = _featureLabel.text;
     BOOL hasContactEmail = [email containsString:@"@"] && ![email containsString:@" "];
-    _userEmailLabel.text = email.length ? email : safeString(row[@"user_id"]);
+    _userEmailLabel.text = email.length ? email : NSLocalizedString(@"EZLedger.UnknownUser", nil);
     _userEmailLabel.alpha = hasContactEmail ? 1.0 : 0.55;
     _ipLabel.text        = ip.length   ? [NSString stringWithFormat:@"IP: %@", ip] : @"";
 
@@ -558,7 +574,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     // Timestamp
     NSString *isoDate = safeString(row[@"created_at"]);
     NSDate *parsedDate = dateFromLedgerISOString(isoDate);
-    _timeLabel.text = parsedDate ? [sharedDisplayFormatter() stringFromDate:parsedDate] : isoDate;
+    _timeLabel.text = parsedDate ? [sharedDisplayFormatter() stringFromDate:parsedDate] : @"";
     _contactDateTime = _timeLabel.text.length ? _timeLabel.text : @"Not recorded";
 
     // Status dot + label
@@ -2016,7 +2032,7 @@ static NSInteger const kExportPageSize  = 1000;
 
     // Header row — matches the column order of the data rows below
     [csv appendString:
-        @"Date (UTC),User Email,IP Address,Feature,Model,Prompt,Coins Charged,Balance After,Input Tokens,Output Tokens,Total Tokens,API Cost USD,Cost/100 Coins,Margin %,Status,Error\n"];
+        @"Date (local time),User Email,IP Address,Feature,Model,Prompt,Coins Charged,Balance After,Input Tokens,Output Tokens,Total Tokens,API Cost USD,Cost/100 Coins,Margin %,Status,Error\n"];
 
 
 
@@ -2029,7 +2045,7 @@ static NSInteger const kExportPageSize  = 1000;
 
     for (NSDictionary *row in rows) {
         NSArray<NSString *> *fields = @[
-            [self csvEscape:row[@"created_at"]],
+            [self csvEscape:EZLedgerLocalDateString(row[@"created_at"])],
             [self csvEscape:EZLedgerMaskEmail(row[@"user_email"])],
             [self csvEscape:EZLedgerMaskIP(row[@"ip_address"])],
             [self csvEscape:row[@"feature"]],
@@ -2156,18 +2172,13 @@ static NSInteger const kExportPageSize  = 1000;
 
     [html appendString:
      @"<table><thead><tr>"
-     @"<th>Date (UTC)</th><th>Email</th><th>Feature</th><th>Model</th><th>Prompt</th>"
+     @"<th>Date (local time)</th><th>Email</th><th>Feature</th><th>Model</th><th>Prompt</th>"
      @"<th>Coins</th><th>Balance</th><th>Tokens</th><th>API Cost</th>"
      @"<th>¢/100</th><th>Status</th>"
      @"</tr></thead><tbody>"];
 
     for (NSDictionary *row in rows) {
-        // Trim ISO timestamp: "2025-06-21T10:59:00.000Z" → "2025-06-21 10:59"
-        NSString *dateStr = row[@"created_at"] ?: @"";
-        if (dateStr.length >= 16) {
-            dateStr = [[dateStr substringToIndex:16]
-                stringByReplacingOccurrencesOfString:@"T" withString:@" "];
-        }
+        NSString *dateStr = EZLedgerLocalDateString(row[@"created_at"]);
 
         NSInteger coins     = [row[@"coins_charged"] integerValue];
         NSString *coinClass = coins > 0 ? @"debit" : @"credit";

@@ -2702,3 +2702,15 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld min · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · restam %2$ld min";
 "EZRewards.NoCharmsYet" = "Ainda não há amuletos. Conclua tarefas para ganhá-los e ative-os aqui quando quiser.";
+"EZDubbing.StatusComplete" = "Concluído";
+"EZDubbing.StatusProcessing" = "Processando";
+"EZDubbing.StatusFailed" = "Falhou";
+"EZDubbing.CoinsOnly" = "%@ moedas";
+"EZDubbing.TodayAt" = "Hoje, %@";
+"EZDubbing.YesterdayAt" = "Ontem, %@";
+"EZDubbing.Original" = "Original";
+"EZDubbing.Dubbed" = "Dublado";
+"EZDubbing.PlayBoth" = "Reproduzir ambos";
+"EZDubbing.PauseBoth" = "Pausar ambos";
+"EZDubbing.OriginalNotOnDevice" = "O original não está neste dispositivo. Novas dublagens mantêm o original aqui para comparar.";
+"EZLedger.UnknownUser" = "Usuário desconhecido";

@@ -2700,3 +2700,15 @@
 "EZRewards.CharmRow" = "%1$@ · %2$ld min · ×%3$ld";
 "EZRewards.MinLeft" = "%1$@ · %2$ld min rimanenti";
 "EZRewards.NoCharmsYet" = "Ancora nessun portafortuna. Completa le attività per guadagnarli, poi attivarli qui quando vuoi.";
+"EZDubbing.StatusComplete" = "Completato";
+"EZDubbing.StatusProcessing" = "In elaborazione";
+"EZDubbing.StatusFailed" = "Non riuscito";
+"EZDubbing.CoinsOnly" = "%@ monete";
+"EZDubbing.TodayAt" = "Oggi, %@";
+"EZDubbing.YesterdayAt" = "Ieri, %@";
+"EZDubbing.Original" = "Originale";
+"EZDubbing.Dubbed" = "Doppiato";
+"EZDubbing.PlayBoth" = "Riproduci entrambi";
+"EZDubbing.PauseBoth" = "Pausa entrambi";
+"EZDubbing.OriginalNotOnDevice" = "L'originale non è su questo dispositivo. I nuovi doppiaggi conservano l'originale qui per confrontare.";
+"EZLedger.UnknownUser" = "Utente sconosciuto";

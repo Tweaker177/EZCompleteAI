@@ -289,15 +289,18 @@ static NSNumber *safeNumber(id value) {
         dispatch_once(&formatterOnce, ^{
             isoFormatter = [NSDateFormatter new];
             isoFormatter.locale     = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+            // Server timestamps are UTC; parse them as UTC so the
+            // display formatter can show the user's local time.
+            isoFormatter.timeZone   = [NSTimeZone timeZoneForSecondsFromGMT:0];
             isoFormatter.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss";
             displayFormatter = [NSDateFormatter new];
             displayFormatter.locale     = [NSLocale currentLocale];
             displayFormatter.dateFormat = @"MMM d, h:mm a";
         });
         NSDate *parsedDate = [isoFormatter dateFromString:[isoTimestamp substringToIndex:19]];
-        _timeLabel.text = parsedDate ? [displayFormatter stringFromDate:parsedDate] : isoTimestamp;
+        _timeLabel.text = parsedDate ? [displayFormatter stringFromDate:parsedDate] : @"";
     } else {
-        _timeLabel.text = isoTimestamp;
+        _timeLabel.text = @"";
     }
 
     [self setNeedsLayout];
