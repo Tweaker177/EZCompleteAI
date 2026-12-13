@@ -14,6 +14,17 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     return [NSString stringWithFormat:@"%ld:%02ld", (long)(total / 60), (long)(total % 60)];
 }
 
+
+// Dub playback owns its AVPlayers outside the shared player, so it must
+// claim a non-mixable Playback session itself: the default/Ambient
+// category respects the silent switch and leaves the video silent even
+// though the exported file has audio. Same claim the gallery video
+// player makes before presenting.
+static void EZDubbingActivatePlaybackSession(void) {
+    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback error:nil];
+    [[AVAudioSession sharedInstance] setActive:YES error:nil];
+}
+
 // Inline player for a finished dub: a real player screen (AVPlayer with
 // play/pause, scrubbing and a share action), never Quick Look. Video dubs
 // show their picture through the player layer; audio dubs show a plain
@@ -40,7 +51,10 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(closePlayer)];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAction target:self action:@selector(shareMedia)];
 
+    EZDubbingActivatePlaybackSession();
     _player = [AVPlayer playerWithURL:self.mediaURL];
+    _player.muted = NO;
+    _player.volume = 1.0;
     if (self.isVideo) {
         _playerLayer = [AVPlayerLayer playerLayerWithPlayer:_player];
         _playerLayer.videoGravity = AVLayerVideoGravityResizeAspect;
@@ -126,6 +140,7 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
         [_player pause];
         [_playButton setImage:[UIImage systemImageNamed:@"play.fill"] forState:UIControlStateNormal];
     } else {
+        EZDubbingActivatePlaybackSession();
         [_player play];
         [_playButton setImage:[UIImage systemImageNamed:@"pause.fill"] forState:UIControlStateNormal];
     }
@@ -246,6 +261,8 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     stage.translatesAutoresizingMaskIntoConstraints = NO;
     [self addSubview:stage];
     _player = [AVPlayer playerWithURL:url];
+    _player.muted = NO;
+    _player.volume = 1.0;
     if (isVideo) {
         _layer = [AVPlayerLayer playerLayerWithPlayer:_player];
         _layer.videoGravity = AVLayerVideoGravityResizeAspect;
@@ -334,11 +351,13 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 
 - (void)togglePlay {
-    if (_player.rate > 0) [_player pause]; else [_player play];
+    if (_player.rate > 0) [_player pause];
+    else { EZDubbingActivatePlaybackSession(); [_player play]; }
     [self refreshPlayIcon];
 }
 
 - (void)playFromStart {
+    EZDubbingActivatePlaybackSession();
     [_player seekToTime:kCMTimeZero];
     [_player play];
     [self refreshPlayIcon];
