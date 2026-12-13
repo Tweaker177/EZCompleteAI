@@ -213,9 +213,11 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 @interface EZDubbingPaneView : UIView
 @property (nonatomic, strong) AVPlayer *player;
 @property (nonatomic) BOOL isVideo;
+@property (nonatomic, copy) void (^onEnded)(void);
 - (instancetype)initWithTitle:(NSString *)title url:(NSURL *)url isVideo:(BOOL)isVideo;
 - (void)playFromStart;
 - (void)pause;
+- (BOOL)isPlaying;
 @end
 
 @implementation EZDubbingPaneView {
@@ -359,7 +361,10 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 - (void)didEnd {
     [_player seekToTime:kCMTimeZero];
     [self refreshPlayIcon];
+    if (self.onEnded) self.onEnded();
 }
+
+- (BOOL)isPlaying { return _player.rate > 0; }
 
 - (void)dealloc {
     if (_observer) [_player removeTimeObserver:_observer];
@@ -381,7 +386,6 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     EZDubbingPaneView *_originalPane;
     EZDubbingPaneView *_dubbedPane;
     UIButton *_bothButton;
-    BOOL _bothPlaying;
 }
 
 - (void)viewDidLoad {
@@ -428,6 +432,14 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     [_bothButton setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
     [_bothButton addTarget:self action:@selector(toggleBoth) forControlEvents:UIControlEventTouchUpInside];
     _bothButton.hidden = !self.originalURL;
+    __weak typeof(self) weakCompare = self;
+    void (^paneEnded)(void) = ^{
+        __strong typeof(weakCompare) compare = weakCompare;
+        if (compare && !compare->_originalPane.isPlaying && !compare->_dubbedPane.isPlaying)
+            [compare->_bothButton setTitle:NSLocalizedString(@"EZDubbing.PlayBoth", nil) forState:UIControlStateNormal];
+    };
+    _originalPane.onEnded = paneEnded;
+    _dubbedPane.onEnded = paneEnded;
     _bothButton.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:_bothButton];
 
@@ -454,15 +466,17 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 
 - (void)toggleBoth {
-    _bothPlaying = !_bothPlaying;
-    if (_bothPlaying) {
-        [_originalPane playFromStart];
-        [_dubbedPane playFromStart];
-        [_bothButton setTitle:NSLocalizedString(@"EZDubbing.PauseBoth", nil) forState:UIControlStateNormal];
-    } else {
+    // Derive from the players, not a remembered bool: panes also end on
+    // their own and can be paused individually, and a stale bool made
+    // Play Both appear broken for one tap after either happened.
+    if (_originalPane.isPlaying || _dubbedPane.isPlaying) {
         [_originalPane pause];
         [_dubbedPane pause];
         [_bothButton setTitle:NSLocalizedString(@"EZDubbing.PlayBoth", nil) forState:UIControlStateNormal];
+    } else {
+        [_originalPane playFromStart];
+        [_dubbedPane playFromStart];
+        [_bothButton setTitle:NSLocalizedString(@"EZDubbing.PauseBoth", nil) forState:UIControlStateNormal];
     }
 }
 
@@ -817,6 +831,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                 NSMutableDictionary *map = [[self sourcesMap] mutableCopy] ?: [NSMutableDictionary dictionary];
                 map[jobID] = @{@"file": sourceName, @"kind": @"video"};
                 [self saveSourcesMap:map];
+                [self pruneRetainedSources];
             }
             self.sourceCopyURL = nil;
             self.sourceIsVideo = NO;
@@ -909,6 +924,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                     NSMutableDictionary *map = [[self sourcesMap] mutableCopy] ?: [NSMutableDictionary dictionary];
                     map[jobID] = @{@"file": sourceName, @"kind": @"audio"};
                     [self saveSourcesMap:map];
+                    [self pruneRetainedSources];
                 } else {
                     [[NSFileManager defaultManager] removeItemAtURL:wav error:nil];
                 }
@@ -951,6 +967,29 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     }
     [map removeObjectForKey:jobID];
     [self saveSourcesMap:map];
+}
+
+// Retained originals (full source videos, uncompressed WAVs) live in
+// Application Support, which iOS never purges, and nothing else ever
+// deletes them — cap the shelf at the newest 30 so regular dubbing
+// cannot grow it without bound. Pruned jobs degrade to the compare
+// screen's "original isn't on this device" note.
+- (void)pruneRetainedSources {
+    NSDictionary *map = [self sourcesMap];
+    if (map.count <= 30) return;
+    NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    NSURL *folder = [root URLByAppendingPathComponent:@"EZDubbingSources" isDirectory:YES];
+    NSArray<NSString *> *oldestFirst = [map.allKeys sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        NSDate *da = nil, *db = nil;
+        NSDictionary *ea = [map[a] isKindOfClass:NSDictionary.class] ? map[a] : nil;
+        NSDictionary *eb = [map[b] isKindOfClass:NSDictionary.class] ? map[b] : nil;
+        NSString *fa = [ea[@"file"] isKindOfClass:NSString.class] ? ea[@"file"] : nil;
+        NSString *fb = [eb[@"file"] isKindOfClass:NSString.class] ? eb[@"file"] : nil;
+        if (fa.length) [[folder URLByAppendingPathComponent:fa] getResourceValue:&da forKey:NSURLContentModificationDateKey error:nil];
+        if (fb.length) [[folder URLByAppendingPathComponent:fb] getResourceValue:&db forKey:NSURLContentModificationDateKey error:nil];
+        return [(da ?: NSDate.distantPast) compare:(db ?: NSDate.distantPast)];
+    }];
+    for (NSUInteger i = 0; i + 30 < oldestFirst.count; i++) [self forgetSourceForJob:oldestFirst[i]];
 }
 
 - (void)historyPulledToRefresh {
