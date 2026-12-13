@@ -56,7 +56,7 @@ NSString * const EZMusicArtworkEntryIDKey = @"entryID";
 // that the prompt no longer art-directs it into one house style.
 static NSString * const kEZMusicArtworkModel = @"gpt-image-2.6-flare";
 static NSString * const kEZMusicArtworkQuality = @"low";
-static NSString * const kEZMusicArtworkComplexity = @"medium";
+static NSString * const kEZMusicArtworkComplexity = @"high";
 static NSString * const kEZMusicArtworkSize = @"1024x1024";
 // Covers are shown at most ~56pt on screen (and on the lock screen at a
 // larger size), so 512px keeps files small without looking soft.
@@ -215,8 +215,8 @@ static NSString * const kEZMusicArtworkDisabledDefaultsKey = @"musicAutoArtworkD
         // Custom means custom: the user's words are the whole prompt.
         // Only the no-text constraint is added.
         NSString *prompt = [NSString stringWithFormat:
-            @"Album cover artwork. %@. No text, no letters, no words, "
-             "no logos, no watermark.", idea];
+            @"Album cover artwork. %@. "
+             "EZCompleteAI watermark in bottom right corner- EZ in gold CompleteAI in white.", idea];
         [self.inFlightEntryIDs addObject:entryID];
         [self.attemptedEntryIDs addObject:entryID];
         if (finalCompletion) self.requestCompletions[entryID] = finalCompletion;
@@ -322,7 +322,7 @@ static NSString * const kEZMusicArtworkDisabledDefaultsKey = @"musicAutoArtworkD
     } else if (style.length > 0) {
         [prompt appendString:@"It is an instrumental piece. "];
     }
-    [prompt appendString:@"No text, no letters, no words, no logos, no watermark."];
+    [prompt appendString:@"EZCompleteAI watermark in bottom right with EZ in gold CompleteAI in white."];
     return prompt;
 }
 

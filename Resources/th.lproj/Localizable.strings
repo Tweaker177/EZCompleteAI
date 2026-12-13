@@ -298,7 +298,7 @@
 "ElevenLabsClone.Delete" = "ลบ";
 "ElevenLabsClone.ThisVoice" = "เสียงนี้";
 "ElevenLabsClone.DeleteVoice" = "ลบเสียง";
-"ElevenLabsClone.DeleteVoiceMessage" = "ลบ \\"%@\\" ออกจาก ElevenLabs อย่างถาวรหรือไม่ สิ่งนี้ไม่สามารถยกเลิกได้";
+"ElevenLabsClone.DeleteVoiceMessage" = "ลบ \"%@\" ออกจาก ElevenLabs อย่างถาวรหรือไม่ สิ่งนี้ไม่สามารถยกเลิกได้";
 "ElevenLabsClone.Cancel" = "ยกเลิก";
 "ElevenLabsClone.SignInDeleteMessage" = "ลงชื่อเข้าใช้เพื่อลบเสียง";
 "ElevenLabsClone.DeleteFailedMessage" = "ลบไม่สำเร็จ";
@@ -1653,7 +1653,7 @@
 "BRCommunityAdmin.Restore" = "กู้คืน";
 "BRCommunityAdmin.Hide" = "ซ่อน";
 "BRCommunityAdmin.Untitled" = "ไม่มีชื่อ";
-"BRCommunityAdmin.Delete" = "ลบ \\"%@\\"?";
+"BRCommunityAdmin.Delete" = "ลบ \"%@\"?";
 "BRCommunityAdmin.ThisPermanentlyRemovesTheGameAnd" = "การดำเนินการนี้จะลบเกมและเนื้อหาทั้งหมดออกจากคลังชุมชนอย่างถาวร ไม่สามารถย้อนกลับได้";
 "BRCommunityAdmin.DeleteForever" = "ลบถาวร";
 "BRCommunityAdmin.Cancel" = "ยกเลิก";
@@ -1702,20 +1702,20 @@
 "BRGamePicker.Community" = "ชุมชน";
 "BRGamePicker.Report" = "รายงาน";
 "BRGamePicker.Delete" = "ลบ";
-"BRGamePicker.Delete1BDF" = "ลบ \\"%@\\"?";
+"BRGamePicker.Delete1BDF" = "ลบ \"%@\"?";
 "BRGamePicker.ThisPermanentlyRemovesTheGameAnd" = "การดำเนินการนี้จะลบเกมและภาพอย่างถาวร";
 "BRGamePicker.Cancel" = "ยกเลิก";
 "BRGamePicker.NetworkError" = "ข้อผิดพลาดเครือข่าย";
 "BRGamePicker.FailedToLoadCommunityGamesPlease" = "โหลดเกมชุมชนไม่สำเร็จ โปรดลองอีกครั้ง";
 "BRGamePicker.Untitled" = "ไม่มีชื่อ";
-"BRGamePicker.Report0523" = "รายงาน \\"%@\\"?";
+"BRGamePicker.Report0523" = "รายงาน \"%@\"?";
 "BRGamePicker.ThisFlagsTheGameForReview" = "การดำเนินการนี้จะทำเครื่องหมายเกมเพื่อตรวจสอบ และจะซ่อนโดยอัตโนมัติเมื่อมีผู้เล่นรายงานมากพอ";
 "BRGamePicker.SignInRequired" = "ต้องลงชื่อเข้าใช้";
 "BRGamePicker.PleaseSignInToReportGames" = "โปรดลงชื่อเข้าใช้เพื่อรายงานเกม";
 "BRGamePicker.CouldnTReport" = "รายงานไม่ได้";
 "BRGamePicker.FailedToSubmitReportPleaseTry" = "ส่งรายงานไม่สำเร็จ โปรดลองอีกครั้ง";
 "BRGamePicker.ThanksThisGameHasBeenReported" = "ขอบคุณ — เกมนี้ถูกรายงานเพื่อตรวจสอบแล้ว";
-"BRGamePicker.Share" = "แชร์ \\"%@\\"?";
+"BRGamePicker.Share" = "แชร์ \"%@\"?";
 "BRGamePicker.YourTitlePremiseAndImagesWill" = "ชื่อ แนวคิด และภาพของคุณจะมองเห็นได้โดยทุกคนที่เรียกดูหรือดาวน์โหลดคลังชุมชน การดำเนินการนี้เผยแพร่ทันที";
 "BRGamePicker.ShareToCommunity" = "แชร์ไปยังชุมชน";
 "BRGamePicker.CouldnTShare" = "แชร์ไม่ได้";
@@ -2072,7 +2072,7 @@
 "EZCommunityQueue.CouldnTReject" = "ปฏิเสธไม่ได้";
 "EZCommunityQueue.ThisSong" = "เพลงนี้";
 "EZCommunityQueue.RemoveFromPlaylist" = "ลบออกจากเพลย์ลิสต์?";
-"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\\"%@\\" จะถูกนำออกจากเพลย์ลิสต์ ไม่มีอะไรถูกลบ — ยอดเล่นและถูกใจยังคงอยู่ และคุณกู้คืนได้จากรายการที่ลบออก";
+"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\"%@\" จะถูกนำออกจากเพลย์ลิสต์ ไม่มีอะไรถูกลบ — ยอดเล่นและถูกใจยังคงอยู่ และคุณกู้คืนได้จากรายการที่ลบออก";
 "EZCommunityQueue.Cancel" = "ยกเลิก";
 "EZCommunityQueue.CouldnTRemove" = "ลบออกไม่ได้";
 "EZCommunityQueue.CouldnTRestore" = "กู้คืนไม่ได้";
@@ -2191,7 +2191,7 @@
 "EZInsurancePolicyDetail.Error" = "ข้อผิดพลาด";
 "EZLocalFileTools.LocalFileResultNNEnd" = "[ผลไฟล์ในเครื่อง — %@]\n%@\n[สิ้นสุดผลไฟล์ในเครื่อง]";
 "EZLocalFileTools.ListLocalFiles" = "list_local_files: %@";
-"EZLocalFileTools.IsEmpty" = "\\"%@\\" ว่างเปล่า";
+"EZLocalFileTools.IsEmpty" = "\"%@\" ว่างเปล่า";
 "EZLocalFileTools.ReadLocalFile" = "read_local_file: %@";
 "EZLocalFileTools.NoName" = "(ไม่มีชื่อ)";
 "EZMemorySummary.TapFactToEdit" = "✏️ แตะข้อเท็จจริงเพื่อแก้ไข";
@@ -2366,7 +2366,7 @@
 ".BuyCoinsOnOurWebsite" = "ซื้อเหรียญบนเว็บไซต์ของเรา";
 ".UserQuestion" = "%@[คำถามผู้ใช้]: %@";
 ".ModelGptImage25Flare" = "โมเดล: gpt-image-2.5-flare";
-".PreviousImagePromptWasNowCreate" = "พรอมต์ภาพก่อนหน้าคือ: \\"%@\\" ตอนนี้สร้าง: %@";
+".PreviousImagePromptWasNowCreate" = "พรอมต์ภาพก่อนหน้าคือ: \"%@\" ตอนนี้สร้าง: %@";
 ".ValidatedHelperAnswerVerifyOrUpdate" = "[คำตอบผู้ช่วยที่ตรวจสอบแล้ว — ตรวจสอบหรืออัปเดตด้วยการค้นหาเว็บ:]\n%@\n\n[ข้อความผู้ใช้]\n%@";
 ".AttachedFile" = "[ไฟล์แนบ:";
 ".NNAttachedFileContextN" = "%@\n\n[บริบทไฟล์แนบ]\n%@";
@@ -2383,7 +2383,7 @@
 ".DeleteThisChat" = "ลบแชทนี้?";
 ".ThisConversationWillBePermanentlyDeleted" = "บทสนทนานี้จะถูกลบอย่างถาวร";
 ".Delete" = "ลบ";
-".UserPromptNcontextUserHasA" = "พรอมต์ผู้ใช้: \\"%@\\"\nบริบท: ผู้ใช้มีภาพที่สร้างก่อนหน้านี้พร้อมใช้";
+".UserPromptNcontextUserHasA" = "พรอมต์ผู้ใช้: \"%@\"\nบริบท: ผู้ใช้มีภาพที่สร้างก่อนหน้านี้พร้อมใช้";
 ".Image" = "ภาพ";
 ".Tier2Classifier" = "ตัวจำแนกระดับ 2: %@ → %@";
 ".TimeUnavailable" = "เวลาไม่พร้อมใช้";
@@ -2412,7 +2412,7 @@
 ".ForgetThese" = "ลืมสิ่งเหล่านี้";
 ".Memory" = "ความทรงจำ";
 ".UpdateMemoryForgetConfirmedRemovedLu" = "update_memory forget (ยืนยัน) ลบรายการที่แสดง %lu รายการที่ตรงกับ '%@'";
-".CreatedTheSoundAndSavedIt" = "สร้างเสียง \\"%@\\" และบันทึกในเสียง รหัสเสียง: %@ เสียงพร้อมใช้ในแชทนี้พร้อมปุ่มเล่น";
+".CreatedTheSoundAndSavedIt" = "สร้างเสียง \"%@\" และบันทึกในเสียง รหัสเสียง: %@ เสียงพร้อมใช้ในแชทนี้พร้อมปุ่มเล่น";
 ".IndexedCompletedChatSound" = "จัดทำดัชนีเสียงแชทที่เสร็จ %@";
 ".YourSong" = "เพลงของคุณ";
 ".Github" = "GitHub";
@@ -2428,7 +2428,7 @@
 ".NotNow3049" = "ไม่ใช่ตอนนี้";
 ".Download" = "ดาวน์โหลด";
 ".SkippedChatMusicMemoryMissingSession" = "ข้ามความทรงจำเพลงแชท: โทเค็นเซสชันหรือพรอมต์เพลงหายไป";
-".SongCompletedItIsShownIn" = "เพลง \\"%@\\" เสร็จ; แสดงในแชทพร้อมปุ่มเล่นและแชร์ และบันทึกใน AI Music คำขอ: %@";
+".SongCompletedItIsShownIn" = "เพลง \"%@\" เสร็จ; แสดงในแชทพร้อมปุ่มเล่นและแชร์ และบันทึกใน AI Music คำขอ: %@";
 ".Select" = "เลือก";
 ".React" = "แสดงปฏิกิริยา";
 ".RemoveReaction" = "ลบปฏิกิริยา";
@@ -2541,8 +2541,8 @@
 "EZMusic.Action.Unfavorite" = "ยกเลิกชื่นชอบ";
 "EZMusic.Action.Favorite" = "ชื่นชอบ";
 "EZMusic.Remix.SeedStyle" = "รีมิกซ์ใหม่ของเพลงนี้ — การเรียบเรียงและพลังใหม่ สร้างบนสไตล์ของมัน: %@";
-"EZMusic.Remix.SeedArtist" = "รีมิกซ์ใหม่ของ \\"%@\\" โดย %@ — การเรียบเรียงและพลังใหม่ จิตวิญญาณเดิม";
-"EZMusic.Remix.SeedTitle" = "รีมิกซ์ใหม่ของ \\"%@\\" — การเรียบเรียงและพลังใหม่ จิตวิญญาณเดิม";
+"EZMusic.Remix.SeedArtist" = "รีมิกซ์ใหม่ของ \"%@\" โดย %@ — การเรียบเรียงและพลังใหม่ จิตวิญญาณเดิม";
+"EZMusic.Remix.SeedTitle" = "รีมิกซ์ใหม่ของ \"%@\" — การเรียบเรียงและพลังใหม่ จิตวิญญาณเดิม";
 "EZMusic.Remix.FailedTitle" = "เริ่มรีมิกซ์ไม่ได้";
 "EZMusic.Remix.StartedTitle" = "เริ่มรีมิกซ์แล้ว";
 "EZMusic.Remix.StartedMessage" = "รีมิกซ์ของคุณกำลังแต่ง จะปรากฏในคลังของคุณเมื่อพร้อม";
@@ -2715,3 +2715,6 @@
 "EZDubbing.PauseBoth" = "หยุดทั้งสองชั่วคราว";
 "EZDubbing.OriginalNotOnDevice" = "ต้นฉบับไม่ได้อยู่ในอุปกรณ์นี้ การพากย์ใหม่จะเก็บต้นฉบับไว้ที่นี่เพื่อเปรียบเทียบ";
 "EZLedger.UnknownUser" = "ผู้ใช้ที่ไม่รู้จัก";
+
+"Cancel" = "ยกเลิก";
+"OK" = "ตกลง";

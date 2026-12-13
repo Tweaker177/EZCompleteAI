@@ -1668,7 +1668,7 @@
 "BRCommunityAdmin.Restore" = "Geri Yükle";
 "BRCommunityAdmin.Hide" = "Gizle";
 "BRCommunityAdmin.Untitled" = "Başlıksız";
-"BRCommunityAdmin.Delete" = "\\"%@\\" silinsin mi?";
+"BRCommunityAdmin.Delete" = "\"%@\" silinsin mi?";
 "BRCommunityAdmin.ThisPermanentlyRemovesTheGameAnd" = "Bu, oyunu ve tüm öğelerini topluluk kitaplığından kalıcı olarak kaldırır. Geri alınamaz.";
 "BRCommunityAdmin.DeleteForever" = "Kalıcı Olarak Sil";
 "BRCommunityAdmin.Cancel" = "İptal";
@@ -1717,20 +1717,20 @@
 "BRGamePicker.Community" = "Topluluk";
 "BRGamePicker.Report" = "Bildir";
 "BRGamePicker.Delete" = "Sil";
-"BRGamePicker.Delete1BDF" = "\\"%@\\" silinsin mi?";
+"BRGamePicker.Delete1BDF" = "\"%@\" silinsin mi?";
 "BRGamePicker.ThisPermanentlyRemovesTheGameAnd" = "Bu, oyunu ve görsellerini kalıcı olarak kaldırır.";
 "BRGamePicker.Cancel" = "İptal";
 "BRGamePicker.NetworkError" = "Ağ hatası.";
 "BRGamePicker.FailedToLoadCommunityGamesPlease" = "Topluluk oyunları yüklenemedi. Lütfen tekrar dene.";
 "BRGamePicker.Untitled" = "Başlıksız";
-"BRGamePicker.Report0523" = "\\"%@\\" bildirilsin mi?";
+"BRGamePicker.Report0523" = "\"%@\" bildirilsin mi?";
 "BRGamePicker.ThisFlagsTheGameForReview" = "Bu, oyunu inceleme için işaretler ve yeterli oyuncu bildirdiğinde otomatik olarak gizler.";
 "BRGamePicker.SignInRequired" = "Giriş Gerekli";
 "BRGamePicker.PleaseSignInToReportGames" = "Oyunları bildirmek için lütfen giriş yap.";
 "BRGamePicker.CouldnTReport" = "Bildirilemedi";
 "BRGamePicker.FailedToSubmitReportPleaseTry" = "Bildirim gönderilemedi. Lütfen tekrar dene.";
 "BRGamePicker.ThanksThisGameHasBeenReported" = "Teşekkürler — bu oyun inceleme için bildirildi.";
-"BRGamePicker.Share" = "\\"%@\\" paylaşılsın mı?";
+"BRGamePicker.Share" = "\"%@\" paylaşılsın mı?";
 "BRGamePicker.YourTitlePremiseAndImagesWill" = "Başlığın, önermen ve görsellerin, topluluk kitaplığına göz atan veya indiren herkes için görünür olacak. Bu hemen yayınlanır.";
 "BRGamePicker.ShareToCommunity" = "Toplulukla Paylaş";
 "BRGamePicker.CouldnTShare" = "Paylaşılamadı";
@@ -2087,7 +2087,7 @@
 "EZCommunityQueue.CouldnTReject" = "Reddedilemedi";
 "EZCommunityQueue.ThisSong" = "bu şarkı";
 "EZCommunityQueue.RemoveFromPlaylist" = "Çalma listesinden kaldırılsın mı?";
-"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\\"%@\\" çalma listesinden çıkacak. Hiçbir şey silinmez — oynatmaları ve beğenileri korunur ve Kaldırılanlar listesinden geri yükleyebilirsin.";
+"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\"%@\" çalma listesinden çıkacak. Hiçbir şey silinmez — oynatmaları ve beğenileri korunur ve Kaldırılanlar listesinden geri yükleyebilirsin.";
 "EZCommunityQueue.Cancel" = "İptal";
 "EZCommunityQueue.CouldnTRemove" = "Kaldırılamadı";
 "EZCommunityQueue.CouldnTRestore" = "Geri Yüklenemedi";
@@ -2206,7 +2206,7 @@
 "EZInsurancePolicyDetail.Error" = "Hata";
 "EZLocalFileTools.LocalFileResultNNEnd" = "[Yerel dosya sonucu — %@]\n%@\n[Yerel dosya sonucunun sonu]";
 "EZLocalFileTools.ListLocalFiles" = "list_local_files: %@";
-"EZLocalFileTools.IsEmpty" = "\\"%@\\" boş.";
+"EZLocalFileTools.IsEmpty" = "\"%@\" boş.";
 "EZLocalFileTools.ReadLocalFile" = "read_local_file: %@";
 "EZLocalFileTools.NoName" = "(isim yok)";
 "EZMemorySummary.TapFactToEdit" = "✏️ Düzenlemek için bilgiye dokun";
@@ -2381,7 +2381,7 @@
 ".BuyCoinsOnOurWebsite" = "Web sitemizden jeton satın al";
 ".UserQuestion" = "%@[Kullanıcı sorusu]: %@";
 ".ModelGptImage25Flare" = "Model: gpt-image-2.5-flare";
-".PreviousImagePromptWasNowCreate" = "Önceki görsel istemi şuydu: \\"%@\\". Şimdi oluştur: %@";
+".PreviousImagePromptWasNowCreate" = "Önceki görsel istemi şuydu: \"%@\". Şimdi oluştur: %@";
 ".ValidatedHelperAnswerVerifyOrUpdate" = "[Doğrulanmış yardımcı yanıtı — web aramasıyla doğrula veya güncelle:]\n%@\n\n[Kullanıcı mesajı]\n%@";
 ".AttachedFile" = "[Ekli dosya:";
 ".NNAttachedFileContextN" = "%@\n\n[Ekli dosya bağlamı]\n%@";
@@ -2398,7 +2398,7 @@
 ".DeleteThisChat" = "Bu Sohbet Silinsin mi?";
 ".ThisConversationWillBePermanentlyDeleted" = "Bu konuşma kalıcı olarak silinecek.";
 ".Delete" = "Sil";
-".UserPromptNcontextUserHasA" = "Kullanıcı istemi: \\"%@\\"\nBağlam: Kullanıcının önceden oluşturulmuş bir görseli var.";
+".UserPromptNcontextUserHasA" = "Kullanıcı istemi: \"%@\"\nBağlam: Kullanıcının önceden oluşturulmuş bir görseli var.";
 ".Image" = "GÖRSEL";
 ".Tier2Classifier" = "Kademe 2 sınıflandırıcı: %@ → %@";
 ".TimeUnavailable" = "zaman kullanılamıyor";
@@ -2427,7 +2427,7 @@
 ".ForgetThese" = "Bunları unut";
 ".Memory" = "BELLEK";
 ".UpdateMemoryForgetConfirmedRemovedLu" = "update_memory forget (onaylandı) '%2$@' ile eşleşen %1$lu gösterilen kaydı kaldırdı";
-".CreatedTheSoundAndSavedIt" = "\\"%@\\" sesi oluşturuldu ve Sounds'a kaydedildi. Ses Kimliği: %@. Ses, bu sohbette Oynat düğmesiyle kullanılabilir.";
+".CreatedTheSoundAndSavedIt" = "\"%@\" sesi oluşturuldu ve Sounds'a kaydedildi. Ses Kimliği: %@. Ses, bu sohbette Oynat düğmesiyle kullanılabilir.";
 ".IndexedCompletedChatSound" = "Tamamlanan sohbet sesi %@ dizine eklendi";
 ".YourSong" = "şarkın";
 ".Github" = "GitHub";
@@ -2443,7 +2443,7 @@
 ".NotNow3049" = "Şimdi değil";
 ".Download" = "İndir";
 ".SkippedChatMusicMemoryMissingSession" = "Sohbet müziği belleği atlandı: oturum tokenı veya şarkı istemi eksik";
-".SongCompletedItIsShownIn" = "\\"%@\\" şarkısı tamamlandı; sohbette Oynat ve Paylaş düğmeleriyle gösterilir ve AI Music'e kaydedilir. İstek: %@";
+".SongCompletedItIsShownIn" = "\"%@\" şarkısı tamamlandı; sohbette Oynat ve Paylaş düğmeleriyle gösterilir ve AI Music'e kaydedilir. İstek: %@";
 ".Select" = "Seç";
 ".React" = "Tepki Ver";
 ".RemoveReaction" = "Tepkiyi Kaldır";
@@ -2556,8 +2556,8 @@
 "EZMusic.Action.Unfavorite" = "Favoriden çıkar";
 "EZMusic.Action.Favorite" = "Favori";
 "EZMusic.Remix.SeedStyle" = "Bu şarkının taze bir remiksi — tarzı üzerine kurulu yeni düzenleme ve enerji: %@";
-"EZMusic.Remix.SeedArtist" = "%@ tarafından \\"%@\\" şarkısının taze remiksi — yeni düzenleme ve enerji, aynı ruh.";
-"EZMusic.Remix.SeedTitle" = "\\"%@\\" şarkısının taze remiksi — yeni düzenleme ve enerji, aynı ruh.";
+"EZMusic.Remix.SeedArtist" = "%@ tarafından \"%@\" şarkısının taze remiksi — yeni düzenleme ve enerji, aynı ruh.";
+"EZMusic.Remix.SeedTitle" = "\"%@\" şarkısının taze remiksi — yeni düzenleme ve enerji, aynı ruh.";
 "EZMusic.Remix.FailedTitle" = "Remiks Başlatılamadı";
 "EZMusic.Remix.StartedTitle" = "Remiks Başlatıldı";
 "EZMusic.Remix.StartedMessage" = "Remiksin besteleniyor. Hazır olduğunda Kitaplığında görünecek.";
@@ -2730,3 +2730,6 @@
 "EZDubbing.PauseBoth" = "İkisini de duraklat";
 "EZDubbing.OriginalNotOnDevice" = "Orijinal bu cihazda değil. Yeni dublajlar karşılaştırma için orijinali burada saklar.";
 "EZLedger.UnknownUser" = "Bilinmeyen kullanıcı";
+
+"Cancel" = "İptal";
+"OK" = "Tamam";

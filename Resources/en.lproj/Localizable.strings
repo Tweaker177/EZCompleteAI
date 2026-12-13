@@ -1669,7 +1669,7 @@
 "BRCommunityAdmin.Restore" = "Restore";
 "BRCommunityAdmin.Hide" = "Hide";
 "BRCommunityAdmin.Untitled" = "Untitled";
-"BRCommunityAdmin.Delete" = "Delete \\"%@\\"?";
+"BRCommunityAdmin.Delete" = "Delete \"%@\"?";
 "BRCommunityAdmin.ThisPermanentlyRemovesTheGameAnd" = "This permanently removes the game and all its assets from the community library. It cannot be undone.";
 "BRCommunityAdmin.DeleteForever" = "Delete Forever";
 "BRCommunityAdmin.Cancel" = "Cancel";
@@ -1718,20 +1718,20 @@
 "BRGamePicker.Community" = "Community";
 "BRGamePicker.Report" = "Report";
 "BRGamePicker.Delete" = "Delete";
-"BRGamePicker.Delete1BDF" = "Delete \\"%@\\"?";
+"BRGamePicker.Delete1BDF" = "Delete \"%@\"?";
 "BRGamePicker.ThisPermanentlyRemovesTheGameAnd" = "This permanently removes the game and its images.";
 "BRGamePicker.Cancel" = "Cancel";
 "BRGamePicker.NetworkError" = "Network error.";
 "BRGamePicker.FailedToLoadCommunityGamesPlease" = "Failed to load community games. Please try again.";
 "BRGamePicker.Untitled" = "Untitled";
-"BRGamePicker.Report0523" = "Report \\"%@\\"?";
+"BRGamePicker.Report0523" = "Report \"%@\"?";
 "BRGamePicker.ThisFlagsTheGameForReview" = "This flags the game for review and will hide it automatically once enough players report it.";
 "BRGamePicker.SignInRequired" = "Sign In Required";
 "BRGamePicker.PleaseSignInToReportGames" = "Please sign in to report games.";
 "BRGamePicker.CouldnTReport" = "Couldn't Report";
 "BRGamePicker.FailedToSubmitReportPleaseTry" = "Failed to submit report. Please try again.";
 "BRGamePicker.ThanksThisGameHasBeenReported" = "Thanks — this game has been reported for review.";
-"BRGamePicker.Share" = "Share \\"%@\\"?";
+"BRGamePicker.Share" = "Share \"%@\"?";
 "BRGamePicker.YourTitlePremiseAndImagesWill" = "Your title, premise, and images will become visible to anyone who browses or downloads the community library. This publishes immediately.";
 "BRGamePicker.ShareToCommunity" = "Share to Community";
 "BRGamePicker.CouldnTShare" = "Couldn't Share";
@@ -2088,7 +2088,7 @@
 "EZCommunityQueue.CouldnTReject" = "Couldn't Reject";
 "EZCommunityQueue.ThisSong" = "this song";
 "EZCommunityQueue.RemoveFromPlaylist" = "Remove from playlist?";
-"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\\"%@\\" will come off the playlist. Nothing is deleted — its plays and likes are kept, and you can restore it from the Removed list.";
+"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\"%@\" will come off the playlist. Nothing is deleted — its plays and likes are kept, and you can restore it from the Removed list.";
 "EZCommunityQueue.Cancel" = "Cancel";
 "EZCommunityQueue.CouldnTRemove" = "Couldn't Remove";
 "EZCommunityQueue.CouldnTRestore" = "Couldn't Restore";
@@ -2207,7 +2207,7 @@
 "EZInsurancePolicyDetail.Error" = "Error";
 "EZLocalFileTools.LocalFileResultNNEnd" = "[Local file result — %@]\n%@\n[End of local file result]";
 "EZLocalFileTools.ListLocalFiles" = "list_local_files: %@";
-"EZLocalFileTools.IsEmpty" = "\\"%@\\" is empty.";
+"EZLocalFileTools.IsEmpty" = "\"%@\" is empty.";
 "EZLocalFileTools.ReadLocalFile" = "read_local_file: %@";
 "EZLocalFileTools.NoName" = "(no name)";
 "EZMemorySummary.TapFactToEdit" = "✏️ Tap fact to edit";
@@ -2382,7 +2382,7 @@
 ".BuyCoinsOnOurWebsite" = "Buy coins on our website";
 ".UserQuestion" = "%@[User question]: %@";
 ".ModelGptImage25Flare" = "Model: gpt-image-2.5-flare";
-".PreviousImagePromptWasNowCreate" = "Previous image prompt was: \\"%@\\". Now create: %@";
+".PreviousImagePromptWasNowCreate" = "Previous image prompt was: \"%@\". Now create: %@";
 ".ValidatedHelperAnswerVerifyOrUpdate" = "[Validated helper answer — verify or update with web search:]\n%@\n\n[User message]\n%@";
 ".AttachedFile" = "[Attached file:";
 ".NNAttachedFileContextN" = "%@\n\n[Attached file context]\n%@";
@@ -2399,7 +2399,7 @@
 ".DeleteThisChat" = "Delete This Chat?";
 ".ThisConversationWillBePermanentlyDeleted" = "This conversation will be permanently deleted.";
 ".Delete" = "Delete";
-".UserPromptNcontextUserHasA" = "User prompt: \\"%@\\"\nContext: User has a previously generated image available.";
+".UserPromptNcontextUserHasA" = "User prompt: \"%@\"\nContext: User has a previously generated image available.";
 ".Image" = "IMAGE";
 ".Tier2Classifier" = "Tier 2 classifier: %@ → %@";
 ".TimeUnavailable" = "time unavailable";
@@ -2428,7 +2428,7 @@
 ".ForgetThese" = "Forget these";
 ".Memory" = "MEMORY";
 ".UpdateMemoryForgetConfirmedRemovedLu" = "update_memory forget (confirmed) removed %lu shown entries matching '%@'";
-".CreatedTheSoundAndSavedIt" = "Created the sound \\"%@\\" and saved it in Sounds. Sound ID: %@. The sound is available in this chat with a Play button.";
+".CreatedTheSoundAndSavedIt" = "Created the sound \"%@\" and saved it in Sounds. Sound ID: %@. The sound is available in this chat with a Play button.";
 ".IndexedCompletedChatSound" = "Indexed completed chat sound %@";
 ".YourSong" = "your song";
 ".Github" = "GitHub";
@@ -2444,7 +2444,7 @@
 ".NotNow3049" = "Not now";
 ".Download" = "Download";
 ".SkippedChatMusicMemoryMissingSession" = "Skipped chat music memory: missing session token or song prompt";
-".SongCompletedItIsShownIn" = "Song \\"%@\\" completed; it is shown in chat with Play and Share buttons and saved in AI Music. Request: %@";
+".SongCompletedItIsShownIn" = "Song \"%@\" completed; it is shown in chat with Play and Share buttons and saved in AI Music. Request: %@";
 ".Select" = "Select";
 ".React" = "React";
 ".RemoveReaction" = "Remove Reaction";
@@ -2557,8 +2557,8 @@
 "EZMusic.Action.Unfavorite" = "Unfavorite";
 "EZMusic.Action.Favorite" = "Favorite";
 "EZMusic.Remix.SeedStyle" = "A fresh remix of this song — new arrangement and energy, built on its style: %@";
-"EZMusic.Remix.SeedArtist" = "A fresh remix of \\"%@\\" by %@ — new arrangement and energy, same soul.";
-"EZMusic.Remix.SeedTitle" = "A fresh remix of \\"%@\\" — new arrangement and energy, same soul.";
+"EZMusic.Remix.SeedArtist" = "A fresh remix of \"%@\" by %@ — new arrangement and energy, same soul.";
+"EZMusic.Remix.SeedTitle" = "A fresh remix of \"%@\" — new arrangement and energy, same soul.";
 "EZMusic.Remix.FailedTitle" = "Couldn't Start Remix";
 "EZMusic.Remix.StartedTitle" = "Remix Started";
 "EZMusic.Remix.StartedMessage" = "Your remix is being composed. It will appear in your Library when it's ready.";
@@ -2731,3 +2731,6 @@
 "EZDubbing.PauseBoth" = "Pause Both";
 "EZDubbing.OriginalNotOnDevice" = "The original isn't on this device. New dubs keep the original here so you can compare.";
 "EZLedger.UnknownUser" = "Unknown user";
+
+"Cancel" = "Cancel";
+"OK" = "OK";

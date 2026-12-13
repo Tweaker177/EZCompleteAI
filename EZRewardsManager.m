@@ -17,6 +17,7 @@
 #import "EZAuthManager.h"
 #import "EZSupabaseConfig.h"
 #import "EZTheme.h"
+#import "EZCoinPotView.h"
 
 NSNotificationName const EZRewardsDidUpdateNotification = @"EZRewardsDidUpdateNotification";
 NSNotificationName const EZRewardsDidDropNotification = @"EZRewardsDidDropNotification";
@@ -878,6 +879,7 @@ static UIImage *RWSparkImage(void) {
                 button.enabled = YES;
                 return;
             }
+            [self showCoinPotCelebrationForReward:RWDict(task[@"reward"])];
             title.text = NSLocalizedString(@"EZRewards.Claimed", nil);
             taskLabel.text = rewardText.length ? rewardText : NSLocalizedString(@"EZRewards.RewardAdded", nil);
             rewardLabel.hidden = YES;
@@ -888,6 +890,83 @@ static UIImage *RWSparkImage(void) {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ finish(); });
         }];
     }] forControlEvents:UIControlEventTouchUpInside];
+}
+
+
+- (void)showCoinPotCelebrationForReward:(NSDictionary *)reward {
+    NSInteger coins = RWInt(reward[@"coins"]);
+    if (coins <= 0) return;
+    UIWindow *window = [self activeWindow];
+    if (!window) return;
+    NSInteger newBalance = RWInt(self.latest[@"balance"]);
+
+    UIView *overlay = [[UIView alloc] initWithFrame:window.bounds];
+    overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.alpha = 0;
+    [window addSubview:overlay];
+
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 280, 320)];
+    card.center = CGPointMake(CGRectGetMidX(overlay.bounds), CGRectGetMidY(overlay.bounds));
+    card.backgroundColor = [UIColor colorWithRed:0.08 green:0.08 blue:0.14 alpha:1.0];
+    card.layer.cornerRadius = 24;
+    card.layer.borderWidth = 1.5;
+    card.layer.borderColor = [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:0.6].CGColor;
+    card.transform = CGAffineTransformMakeScale(0.7, 0.7);
+    [overlay addSubview:card];
+
+    EZCoinPotView *pot = [[EZCoinPotView alloc] initWithFrame:CGRectMake(90, 20, 100, 110)];
+    pot.coinImage = [UIImage imageNamed:@"EZCoin"];
+    [card addSubview:pot];
+
+    UILabel *headline = [[UILabel alloc] initWithFrame:CGRectMake(20, 138, 240, 30)];
+    headline.adjustsFontSizeToFitWidth = YES;
+    headline.minimumScaleFactor = 0.5;
+    headline.text = NSLocalizedString(@"EZCoinStore.Celebration.CoinsAdded", nil);
+    headline.font = [UIFont boldSystemFontOfSize:20];
+    headline.textColor = [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0];
+    headline.textAlignment = NSTextAlignmentCenter;
+    [card addSubview:headline];
+
+    UILabel *amount = [[UILabel alloc] initWithFrame:CGRectMake(20, 172, 240, 28)];
+    amount.adjustsFontSizeToFitWidth = YES;
+    amount.minimumScaleFactor = 0.5;
+    amount.text = [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.Celebration.AmountFormat", nil), (long)coins];
+    amount.font = [UIFont boldSystemFontOfSize:26];
+    amount.textColor = UIColor.whiteColor;
+    amount.textAlignment = NSTextAlignmentCenter;
+    [card addSubview:amount];
+
+    UIButton *dismiss = [UIButton buttonWithType:UIButtonTypeSystem];
+    dismiss.frame = CGRectMake(40, 248, 200, 44);
+    dismiss.backgroundColor = [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0];
+    dismiss.layer.cornerRadius = 12;
+    dismiss.titleLabel.font = [UIFont boldSystemFontOfSize:16];
+    [dismiss setTitle:NSLocalizedString(@"EZCoinStore.Celebration.Sweet", nil) forState:UIControlStateNormal];
+    [dismiss setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
+    [card addSubview:dismiss];
+
+    __block BOOL dismissed = NO;
+    void (^dismissNow)(void) = ^{
+        if (dismissed) return;
+        dismissed = YES;
+        [UIView animateWithDuration:0.25 animations:^{ overlay.alpha = 0; }
+                         completion:^(BOOL done) { [overlay removeFromSuperview]; }];
+    };
+    [dismiss addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) { dismissNow(); }]
+      forControlEvents:UIControlEventTouchUpInside];
+
+    [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:0.7 initialSpringVelocity:0.5 options:0
+                     animations:^{ overlay.alpha = 1; card.transform = CGAffineTransformIdentity; }
+                     completion:^(BOOL done) {
+        [pot updateBalance:MAX(0, newBalance - coins) includedCoins:MAX(1, newBalance) animated:NO];
+        [pot animateCoinToss:coins completion:^{
+            [pot updateBalance:newBalance includedCoins:MAX(1, newBalance) animated:YES];
+        }];
+        // Auto-dismiss a couple of seconds after the coins land.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.8 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{ dismissNow(); });
+    }];
 }
 
 - (void)showNextBanner {

@@ -1668,7 +1668,7 @@
 "BRCommunityAdmin.Restore" = "恢復";
 "BRCommunityAdmin.Hide" = "隱藏";
 "BRCommunityAdmin.Untitled" = "無標題";
-"BRCommunityAdmin.Delete" = "刪除 \\"%@\\"？";
+"BRCommunityAdmin.Delete" = "刪除 \"%@\"？";
 "BRCommunityAdmin.ThisPermanentlyRemovesTheGameAnd" = "這將從社群庫中永久刪除該遊戲及其所有素材。無法撤銷。";
 "BRCommunityAdmin.DeleteForever" = "永久刪除";
 "BRCommunityAdmin.Cancel" = "取消";
@@ -1717,20 +1717,20 @@
 "BRGamePicker.Community" = "社群";
 "BRGamePicker.Report" = "舉報";
 "BRGamePicker.Delete" = "刪除";
-"BRGamePicker.Delete1BDF" = "刪除 \\"%@\\"？";
+"BRGamePicker.Delete1BDF" = "刪除 \"%@\"？";
 "BRGamePicker.ThisPermanentlyRemovesTheGameAnd" = "這將永久刪除該遊戲及其圖片。";
 "BRGamePicker.Cancel" = "取消";
 "BRGamePicker.NetworkError" = "網路錯誤。";
 "BRGamePicker.FailedToLoadCommunityGamesPlease" = "載入社群遊戲失敗。請重試。";
 "BRGamePicker.Untitled" = "無標題";
-"BRGamePicker.Report0523" = "舉報 \\"%@\\"？";
+"BRGamePicker.Report0523" = "舉報 \"%@\"？";
 "BRGamePicker.ThisFlagsTheGameForReview" = "這會標記該遊戲以供稽核，當足夠多玩家舉報後會自動隱藏。";
 "BRGamePicker.SignInRequired" = "需要登入";
 "BRGamePicker.PleaseSignInToReportGames" = "請登入以舉報遊戲。";
 "BRGamePicker.CouldnTReport" = "無法舉報";
 "BRGamePicker.FailedToSubmitReportPleaseTry" = "提交舉報失敗。請重試。";
 "BRGamePicker.ThanksThisGameHasBeenReported" = "謝謝 — 此遊戲已提交稽核。";
-"BRGamePicker.Share" = "分享 \\"%@\\"？";
+"BRGamePicker.Share" = "分享 \"%@\"？";
 "BRGamePicker.YourTitlePremiseAndImagesWill" = "你的標題、前提和圖片將對所有瀏覽或下載社群庫的人可見。立即釋出。";
 "BRGamePicker.ShareToCommunity" = "分享到社群";
 "BRGamePicker.CouldnTShare" = "無法分享";
@@ -2087,7 +2087,7 @@
 "EZCommunityQueue.CouldnTReject" = "無法拒絕";
 "EZCommunityQueue.ThisSong" = "這首歌";
 "EZCommunityQueue.RemoveFromPlaylist" = "從播放列表移除？";
-"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\\"%@\\" 將從播放列表中移除。不會刪除任何內容 — 其播放和點贊保留，你可從已移除列表恢復。";
+"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\"%@\" 將從播放列表中移除。不會刪除任何內容 — 其播放和點贊保留，你可從已移除列表恢復。";
 "EZCommunityQueue.Cancel" = "取消";
 "EZCommunityQueue.CouldnTRemove" = "無法移除";
 "EZCommunityQueue.CouldnTRestore" = "無法恢復";
@@ -2206,7 +2206,7 @@
 "EZInsurancePolicyDetail.Error" = "錯誤";
 "EZLocalFileTools.LocalFileResultNNEnd" = "[本地檔案結果 — %@]\n%@\n[本地檔案結果結束]";
 "EZLocalFileTools.ListLocalFiles" = "list_local_files: %@";
-"EZLocalFileTools.IsEmpty" = "\\"%@\\" 為空。";
+"EZLocalFileTools.IsEmpty" = "\"%@\" 為空。";
 "EZLocalFileTools.ReadLocalFile" = "read_local_file: %@";
 "EZLocalFileTools.NoName" = "（無名稱）";
 "EZMemorySummary.TapFactToEdit" = "✏️ 點按事實編輯";
@@ -2381,7 +2381,7 @@
 ".BuyCoinsOnOurWebsite" = "在我們的網站購買金幣";
 ".UserQuestion" = "%@[使用者問題]: %@";
 ".ModelGptImage25Flare" = "模型：gpt-image-2.5-flare";
-".PreviousImagePromptWasNowCreate" = "之前的圖片提示詞是：\\"%@\\"。現在建立：%@";
+".PreviousImagePromptWasNowCreate" = "之前的圖片提示詞是：\"%@\"。現在建立：%@";
 ".ValidatedHelperAnswerVerifyOrUpdate" = "[已驗證助手回答 — 用網頁搜尋驗證或更新：]\n%@\n\n[使用者訊息]\n%@";
 ".AttachedFile" = "[附加檔案：";
 ".NNAttachedFileContextN" = "%@\n\n[附加檔案上下文]\n%@";
@@ -2398,7 +2398,7 @@
 ".DeleteThisChat" = "刪除此聊天？";
 ".ThisConversationWillBePermanentlyDeleted" = "此對話將被永久刪除。";
 ".Delete" = "刪除";
-".UserPromptNcontextUserHasA" = "使用者提示詞：\\"%@\\"\n上下文：使用者有之前生成的圖片可用。";
+".UserPromptNcontextUserHasA" = "使用者提示詞：\"%@\"\n上下文：使用者有之前生成的圖片可用。";
 ".Image" = "圖片";
 ".Tier2Classifier" = "2 級分類器：%@ → %@";
 ".TimeUnavailable" = "時間不可用";
@@ -2427,7 +2427,7 @@
 ".ForgetThese" = "忘記這些";
 ".Memory" = "記憶";
 ".UpdateMemoryForgetConfirmedRemovedLu" = "update_memory forget（已確認）移除了 %lu 條與 '%@' 匹配的顯示條目";
-".CreatedTheSoundAndSavedIt" = "已建立聲音 \\"%@\\" 並儲存到 Sounds。聲音 ID：%@。該聲音在此聊天中可用，帶播放按鈕。";
+".CreatedTheSoundAndSavedIt" = "已建立聲音 \"%@\" 並儲存到 Sounds。聲音 ID：%@。該聲音在此聊天中可用，帶播放按鈕。";
 ".IndexedCompletedChatSound" = "已索引完成的聊天聲音 %@";
 ".YourSong" = "你的歌曲";
 ".Github" = "GitHub";
@@ -2443,7 +2443,7 @@
 ".NotNow3049" = "暫不";
 ".Download" = "下載";
 ".SkippedChatMusicMemoryMissingSession" = "已跳過聊天音樂記憶：缺少會話令牌或歌曲提示詞";
-".SongCompletedItIsShownIn" = "歌曲 \\"%@\\" 已完成；它帶播放和分享按鈕顯示在聊天中，並儲存到 AI Music。請求：%@";
+".SongCompletedItIsShownIn" = "歌曲 \"%@\" 已完成；它帶播放和分享按鈕顯示在聊天中，並儲存到 AI Music。請求：%@";
 ".Select" = "選擇";
 ".React" = "反應";
 ".RemoveReaction" = "移除反應";
@@ -2556,8 +2556,8 @@
 "EZMusic.Action.Unfavorite" = "取消收藏";
 "EZMusic.Action.Favorite" = "收藏";
 "EZMusic.Remix.SeedStyle" = "這首歌的新混音 — 新編曲和能量，基於其風格：%@";
-"EZMusic.Remix.SeedArtist" = "%@ 的 \\"%@\\" 新混音 — 新編曲和能量，靈魂不變。";
-"EZMusic.Remix.SeedTitle" = "\\"%@\\" 的新混音 — 新編曲和能量，靈魂不變。";
+"EZMusic.Remix.SeedArtist" = "%@ 的 \"%@\" 新混音 — 新編曲和能量，靈魂不變。";
+"EZMusic.Remix.SeedTitle" = "\"%@\" 的新混音 — 新編曲和能量，靈魂不變。";
 "EZMusic.Remix.FailedTitle" = "無法開始混音";
 "EZMusic.Remix.StartedTitle" = "混音已開始";
 "EZMusic.Remix.StartedMessage" = "你的混音正在創作中。準備好後會出現在你的庫中。";
@@ -2730,3 +2730,6 @@
 "EZDubbing.PauseBoth" = "同時暫停";
 "EZDubbing.OriginalNotOnDevice" = "原版不在此裝置上。新的配音會在此處保留原版以便比較。";
 "EZLedger.UnknownUser" = "未知使用者";
+
+"Cancel" = "取消";
+"OK" = "好";

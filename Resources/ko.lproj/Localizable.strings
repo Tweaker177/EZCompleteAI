@@ -1668,7 +1668,7 @@
 "BRCommunityAdmin.Restore" = "복원";
 "BRCommunityAdmin.Hide" = "숨기기";
 "BRCommunityAdmin.Untitled" = "제목 없음";
-"BRCommunityAdmin.Delete" = "\\"%@\\" 삭제할까요?";
+"BRCommunityAdmin.Delete" = "\"%@\" 삭제할까요?";
 "BRCommunityAdmin.ThisPermanentlyRemovesTheGameAnd" = "게임과 모든 에셋이 커뮤니티 라이브러리에서 영구 삭제됩니다. 되돌릴 수 없습니다.";
 "BRCommunityAdmin.DeleteForever" = "영구 삭제";
 "BRCommunityAdmin.Cancel" = "취소";
@@ -1717,20 +1717,20 @@
 "BRGamePicker.Community" = "커뮤니티";
 "BRGamePicker.Report" = "신고";
 "BRGamePicker.Delete" = "삭제";
-"BRGamePicker.Delete1BDF" = "\\"%@\\" 삭제할까요?";
+"BRGamePicker.Delete1BDF" = "\"%@\" 삭제할까요?";
 "BRGamePicker.ThisPermanentlyRemovesTheGameAnd" = "게임과 이미지가 영구 삭제됩니다.";
 "BRGamePicker.Cancel" = "취소";
 "BRGamePicker.NetworkError" = "네트워크 오류.";
 "BRGamePicker.FailedToLoadCommunityGamesPlease" = "커뮤니티 게임을 불러오지 못했습니다. 다시 시도하세요.";
 "BRGamePicker.Untitled" = "제목 없음";
-"BRGamePicker.Report0523" = "\\"%@\\" 신고할까요?";
+"BRGamePicker.Report0523" = "\"%@\" 신고할까요?";
 "BRGamePicker.ThisFlagsTheGameForReview" = "게임이 검토 대상으로 표시되며, 충분한 플레이어가 신고하면 자동으로 숨겨집니다.";
 "BRGamePicker.SignInRequired" = "로그인 필요";
 "BRGamePicker.PleaseSignInToReportGames" = "게임을 신고하려면 로그인하세요.";
 "BRGamePicker.CouldnTReport" = "신고할 수 없음";
 "BRGamePicker.FailedToSubmitReportPleaseTry" = "신고 제출에 실패했습니다. 다시 시도하세요.";
 "BRGamePicker.ThanksThisGameHasBeenReported" = "감사합니다 — 이 게임이 검토용으로 신고되었습니다.";
-"BRGamePicker.Share" = "\\"%@\\" 공유할까요?";
+"BRGamePicker.Share" = "\"%@\" 공유할까요?";
 "BRGamePicker.YourTitlePremiseAndImagesWill" = "제목, 전제, 이미지가 커뮤니티 라이브러리를 탐색하거나 다운로드하는 모든 사람에게 보입니다. 즉시 게시됩니다.";
 "BRGamePicker.ShareToCommunity" = "커뮤니티에 공유";
 "BRGamePicker.CouldnTShare" = "공유할 수 없음";
@@ -2087,7 +2087,7 @@
 "EZCommunityQueue.CouldnTReject" = "거부할 수 없음";
 "EZCommunityQueue.ThisSong" = "이 곡";
 "EZCommunityQueue.RemoveFromPlaylist" = "재생목록에서 제거할까요?";
-"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\\"%@\\"이(가) 재생목록에서 빠집니다. 아무것도 삭제되지 않습니다 — 재생수와 좋아요는 유지되며, 제거된 목록에서 복원할 수 있습니다.";
+"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\"%@\"이(가) 재생목록에서 빠집니다. 아무것도 삭제되지 않습니다 — 재생수와 좋아요는 유지되며, 제거된 목록에서 복원할 수 있습니다.";
 "EZCommunityQueue.Cancel" = "취소";
 "EZCommunityQueue.CouldnTRemove" = "제거할 수 없음";
 "EZCommunityQueue.CouldnTRestore" = "복원할 수 없음";
@@ -2206,7 +2206,7 @@
 "EZInsurancePolicyDetail.Error" = "오류";
 "EZLocalFileTools.LocalFileResultNNEnd" = "[로컬 파일 결과 — %@]\n%@\n[로컬 파일 결과 끝]";
 "EZLocalFileTools.ListLocalFiles" = "list_local_files: %@";
-"EZLocalFileTools.IsEmpty" = "\\"%@\\"이(가) 비어 있습니다.";
+"EZLocalFileTools.IsEmpty" = "\"%@\"이(가) 비어 있습니다.";
 "EZLocalFileTools.ReadLocalFile" = "read_local_file: %@";
 "EZLocalFileTools.NoName" = "(이름 없음)";
 "EZMemorySummary.TapFactToEdit" = "✏️ 사실을 탭하여 편집";
@@ -2381,7 +2381,7 @@
 ".BuyCoinsOnOurWebsite" = "웹사이트에서 코인 구매";
 ".UserQuestion" = "%@[사용자 질문]: %@";
 ".ModelGptImage25Flare" = "모델: gpt-image-2.5-flare";
-".PreviousImagePromptWasNowCreate" = "이전 이미지 프롬프트: \\"%@\\". 이제 만들기: %@";
+".PreviousImagePromptWasNowCreate" = "이전 이미지 프롬프트: \"%@\". 이제 만들기: %@";
 ".ValidatedHelperAnswerVerifyOrUpdate" = "[검증된 헬퍼 답변 — 웹 검색으로 확인하거나 업데이트:]\n%@\n\n[사용자 메시지]\n%@";
 ".AttachedFile" = "[첨부 파일:";
 ".NNAttachedFileContextN" = "%@\n\n[첨부 파일 맥락]\n%@";
@@ -2398,7 +2398,7 @@
 ".DeleteThisChat" = "이 채팅을 삭제할까요?";
 ".ThisConversationWillBePermanentlyDeleted" = "이 대화가 영구 삭제됩니다.";
 ".Delete" = "삭제";
-".UserPromptNcontextUserHasA" = "사용자 프롬프트: \\"%@\\"\n맥락: 사용자는 이전에 생성한 이미지를 사용할 수 있습니다.";
+".UserPromptNcontextUserHasA" = "사용자 프롬프트: \"%@\"\n맥락: 사용자는 이전에 생성한 이미지를 사용할 수 있습니다.";
 ".Image" = "이미지";
 ".Tier2Classifier" = "티어 2 분류기: %@ → %@";
 ".TimeUnavailable" = "시간 사용 불가";
@@ -2427,7 +2427,7 @@
 ".ForgetThese" = "이것들 잊기";
 ".Memory" = "메모리";
 ".UpdateMemoryForgetConfirmedRemovedLu" = "update_memory forget (확인됨) '%2$@'와 일치하는 표시 항목 %1$lu개 제거됨";
-".CreatedTheSoundAndSavedIt" = "사운드 \\"%@\\"을(를) 만들어 Sounds에 저장했습니다. 사운드 ID: %@. 사운드는 재생 버튼과 함께 이 채팅에서 사용할 수 있습니다.";
+".CreatedTheSoundAndSavedIt" = "사운드 \"%@\"을(를) 만들어 Sounds에 저장했습니다. 사운드 ID: %@. 사운드는 재생 버튼과 함께 이 채팅에서 사용할 수 있습니다.";
 ".IndexedCompletedChatSound" = "완료된 채팅 사운드 %@ 인덱싱됨";
 ".YourSong" = "내 곡";
 ".Github" = "GitHub";
@@ -2443,7 +2443,7 @@
 ".NotNow3049" = "나중에";
 ".Download" = "다운로드";
 ".SkippedChatMusicMemoryMissingSession" = "채팅 음악 메모리 건너뜀: 세션 토큰 또는 곡 프롬프트 없음";
-".SongCompletedItIsShownIn" = "곡 \\"%@\\" 완료; 재생 및 공유 버튼과 함께 채팅에 표시되고 AI Music에 저장됩니다. 요청: %@";
+".SongCompletedItIsShownIn" = "곡 \"%@\" 완료; 재생 및 공유 버튼과 함께 채팅에 표시되고 AI Music에 저장됩니다. 요청: %@";
 ".Select" = "선택";
 ".React" = "반응";
 ".RemoveReaction" = "반응 제거";
@@ -2556,8 +2556,8 @@
 "EZMusic.Action.Unfavorite" = "즐겨찾기 해제";
 "EZMusic.Action.Favorite" = "즐겨찾기";
 "EZMusic.Remix.SeedStyle" = "이 곡의 새로운 리믹스 — 새 편곡과 에너지, 스타일 기반: %@";
-"EZMusic.Remix.SeedArtist" = "%@의 \\"%@\\" 새로운 리믹스 — 새 편곡과 에너지, 같은 영혼.";
-"EZMusic.Remix.SeedTitle" = "\\"%@\\"의 새로운 리믹스 — 새 편곡과 에너지, 같은 영혼.";
+"EZMusic.Remix.SeedArtist" = "%@의 \"%@\" 새로운 리믹스 — 새 편곡과 에너지, 같은 영혼.";
+"EZMusic.Remix.SeedTitle" = "\"%@\"의 새로운 리믹스 — 새 편곡과 에너지, 같은 영혼.";
 "EZMusic.Remix.FailedTitle" = "리믹스를 시작할 수 없음";
 "EZMusic.Remix.StartedTitle" = "리믹스 시작됨";
 "EZMusic.Remix.StartedMessage" = "리믹스를 작곡 중입니다. 준비되면 라이브러리에 표시됩니다.";
@@ -2730,3 +2730,6 @@
 "EZDubbing.PauseBoth" = "둘 다 일시정지";
 "EZDubbing.OriginalNotOnDevice" = "원본이 이 기기에 없습니다. 새 더빙은 비교할 수 있도록 원본을 여기에 보관합니다.";
 "EZLedger.UnknownUser" = "알 수 없는 사용자";
+
+"Cancel" = "취소";
+"OK" = "확인";

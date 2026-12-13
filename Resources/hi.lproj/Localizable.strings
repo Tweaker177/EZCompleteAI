@@ -298,7 +298,7 @@
 "ElevenLabsClone.Delete" = "हटाएँ";
 "ElevenLabsClone.ThisVoice" = "यह आवाज";
 "ElevenLabsClone.DeleteVoice" = "आवाज हटाएं";
-"ElevenLabsClone.DeleteVoiceMessage" = "ElevenLabs से \\"%@\\" को स्थायी रूप से हटाएं? इसे असंपादित नहीं किया जा सकता है।";
+"ElevenLabsClone.DeleteVoiceMessage" = "ElevenLabs से \"%@\" को स्थायी रूप से हटाएं? इसे असंपादित नहीं किया जा सकता है।";
 "ElevenLabsClone.Cancel" = "रद्द करें";
 "ElevenLabsClone.SignInDeleteMessage" = "आवाज़ें हटाने के लिए साइन इन करें.";
 "ElevenLabsClone.DeleteFailedMessage" = "हटाना विफल.";
@@ -1653,7 +1653,7 @@
 "BRCommunityAdmin.Restore" = "पुनर्स्थापित करें";
 "BRCommunityAdmin.Hide" = "छिपाएँ";
 "BRCommunityAdmin.Untitled" = "शीर्षकहीन";
-"BRCommunityAdmin.Delete" = "\\"%@\\" हटाएँ?";
+"BRCommunityAdmin.Delete" = "\"%@\" हटाएँ?";
 "BRCommunityAdmin.ThisPermanentlyRemovesTheGameAnd" = "यह गेम और उसके सभी एसेट समुदाय लाइब्रेरी से स्थायी रूप से हटाता है। इसे पूर्ववत नहीं किया जा सकता।";
 "BRCommunityAdmin.DeleteForever" = "हमेशा के लिए हटाएँ";
 "BRCommunityAdmin.Cancel" = "रद्द करें";
@@ -1702,20 +1702,20 @@
 "BRGamePicker.Community" = "समुदाय";
 "BRGamePicker.Report" = "रिपोर्ट करें";
 "BRGamePicker.Delete" = "हटाएँ";
-"BRGamePicker.Delete1BDF" = "\\"%@\\" हटाएँ?";
+"BRGamePicker.Delete1BDF" = "\"%@\" हटाएँ?";
 "BRGamePicker.ThisPermanentlyRemovesTheGameAnd" = "यह गेम और उसकी इमेज स्थायी रूप से हटाता है।";
 "BRGamePicker.Cancel" = "रद्द करें";
 "BRGamePicker.NetworkError" = "नेटवर्क त्रुटि।";
 "BRGamePicker.FailedToLoadCommunityGamesPlease" = "समुदाय गेम लोड नहीं हो सके। कृपया फिर प्रयास करें।";
 "BRGamePicker.Untitled" = "शीर्षकहीन";
-"BRGamePicker.Report0523" = "\\"%@\\" की रिपोर्ट करें?";
+"BRGamePicker.Report0523" = "\"%@\" की रिपोर्ट करें?";
 "BRGamePicker.ThisFlagsTheGameForReview" = "यह गेम को समीक्षा के लिए चिह्नित करता है और पर्याप्त खिलाड़ियों के रिपोर्ट करने पर इसे स्वतः छिपा देगा।";
 "BRGamePicker.SignInRequired" = "साइन इन आवश्यक";
 "BRGamePicker.PleaseSignInToReportGames" = "गेम रिपोर्ट करने के लिए कृपया साइन इन करें।";
 "BRGamePicker.CouldnTReport" = "रिपोर्ट नहीं हो सकी";
 "BRGamePicker.FailedToSubmitReportPleaseTry" = "रिपोर्ट भेजना विफल रहा। कृपया फिर प्रयास करें।";
 "BRGamePicker.ThanksThisGameHasBeenReported" = "धन्यवाद — इस गेम की समीक्षा के लिए रिपोर्ट कर दी गई है।";
-"BRGamePicker.Share" = "\\"%@\\" साझा करें?";
+"BRGamePicker.Share" = "\"%@\" साझा करें?";
 "BRGamePicker.YourTitlePremiseAndImagesWill" = "आपका शीर्षक, आधार और इमेज समुदाय लाइब्रेरी देखने या डाउनलोड करने वाले किसी भी व्यक्ति को दिखाई देंगे। यह तुरंत प्रकाशित होता है।";
 "BRGamePicker.ShareToCommunity" = "समुदाय में साझा करें";
 "BRGamePicker.CouldnTShare" = "साझा नहीं हो सका";
@@ -2072,7 +2072,7 @@
 "EZCommunityQueue.CouldnTReject" = "अस्वीकार नहीं हो सका";
 "EZCommunityQueue.ThisSong" = "यह गाना";
 "EZCommunityQueue.RemoveFromPlaylist" = "प्लेलिस्ट से हटाएँ?";
-"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\\"%@\\" प्लेलिस्ट से हट जाएगा। कुछ हटाया नहीं जाता — इसके प्ले और लाइक रखे जाते हैं, और आप इसे हटाए गए सूची से पुनर्स्थापित कर सकते हैं।";
+"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\"%@\" प्लेलिस्ट से हट जाएगा। कुछ हटाया नहीं जाता — इसके प्ले और लाइक रखे जाते हैं, और आप इसे हटाए गए सूची से पुनर्स्थापित कर सकते हैं।";
 "EZCommunityQueue.Cancel" = "रद्द करें";
 "EZCommunityQueue.CouldnTRemove" = "हटाया नहीं जा सका";
 "EZCommunityQueue.CouldnTRestore" = "पुनर्स्थापित नहीं हो सका";
@@ -2191,7 +2191,7 @@
 "EZInsurancePolicyDetail.Error" = "त्रुटि";
 "EZLocalFileTools.LocalFileResultNNEnd" = "[स्थानीय फ़ाइल परिणाम — %@]\n%@\n[स्थानीय फ़ाइल परिणाम समाप्त]";
 "EZLocalFileTools.ListLocalFiles" = "list_local_files: %@";
-"EZLocalFileTools.IsEmpty" = "\\"%@\\" खाली है।";
+"EZLocalFileTools.IsEmpty" = "\"%@\" खाली है।";
 "EZLocalFileTools.ReadLocalFile" = "read_local_file: %@";
 "EZLocalFileTools.NoName" = "(कोई नाम नहीं)";
 "EZMemorySummary.TapFactToEdit" = "✏️ संपादित करने के लिए तथ्य दबाएँ";
@@ -2366,7 +2366,7 @@
 ".BuyCoinsOnOurWebsite" = "हमारी वेबसाइट पर कॉइन खरीदें";
 ".UserQuestion" = "%@[उपयोगकर्ता प्रश्न]: %@";
 ".ModelGptImage25Flare" = "मॉडल: gpt-image-2.5-flare";
-".PreviousImagePromptWasNowCreate" = "पिछला इमेज प्रॉम्प्ट था: \\"%@\\"। अब बनाएँ: %@";
+".PreviousImagePromptWasNowCreate" = "पिछला इमेज प्रॉम्प्ट था: \"%@\"। अब बनाएँ: %@";
 ".ValidatedHelperAnswerVerifyOrUpdate" = "[सत्यापित सहायक उत्तर — वेब खोज से सत्यापित या अपडेट करें:]\n%@\n\n[उपयोगकर्ता संदेश]\n%@";
 ".AttachedFile" = "[संलग्न फ़ाइल:";
 ".NNAttachedFileContextN" = "%@\n\n[संलग्न फ़ाइल संदर्भ]\n%@";
@@ -2383,7 +2383,7 @@
 ".DeleteThisChat" = "यह चैट हटाएँ?";
 ".ThisConversationWillBePermanentlyDeleted" = "यह बातचीत स्थायी रूप से हटा दी जाएगी।";
 ".Delete" = "हटाएँ";
-".UserPromptNcontextUserHasA" = "उपयोगकर्ता प्रॉम्प्ट: \\"%@\\"\nसंदर्भ: उपयोगकर्ता के पास पहले बनाई इमेज उपलब्ध है।";
+".UserPromptNcontextUserHasA" = "उपयोगकर्ता प्रॉम्प्ट: \"%@\"\nसंदर्भ: उपयोगकर्ता के पास पहले बनाई इमेज उपलब्ध है।";
 ".Image" = "इमेज";
 ".Tier2Classifier" = "स्तर 2 वर्गीकारक: %@ → %@";
 ".TimeUnavailable" = "समय उपलब्ध नहीं";
@@ -2412,7 +2412,7 @@
 ".ForgetThese" = "इन्हें भूल जाएँ";
 ".Memory" = "स्मृति";
 ".UpdateMemoryForgetConfirmedRemovedLu" = "update_memory forget (पुष्ट) ने '%2$@' से मिलते %1$lu दिखाए प्रविष्टियाँ हटाईं";
-".CreatedTheSoundAndSavedIt" = "साउंड \\"%@\\" बनाया और साउंड में सहेजा। साउंड ID: %@। साउंड इस चैट में प्ले बटन के साथ उपलब्ध है।";
+".CreatedTheSoundAndSavedIt" = "साउंड \"%@\" बनाया और साउंड में सहेजा। साउंड ID: %@। साउंड इस चैट में प्ले बटन के साथ उपलब्ध है।";
 ".IndexedCompletedChatSound" = "पूर्ण चैट साउंड %@ अनुक्रमित किया";
 ".YourSong" = "आपका गाना";
 ".Github" = "GitHub";
@@ -2428,7 +2428,7 @@
 ".NotNow3049" = "अभी नहीं";
 ".Download" = "डाउनलोड";
 ".SkippedChatMusicMemoryMissingSession" = "चैट संगीत स्मृति छोड़ी गई: सत्र टोकन या गाना प्रॉम्प्ट गायब";
-".SongCompletedItIsShownIn" = "गाना \\"%@\\" पूर्ण; यह चैट में प्ले और साझा बटन के साथ दिखता है और AI Music में सहेजा गया। अनुरोध: %@";
+".SongCompletedItIsShownIn" = "गाना \"%@\" पूर्ण; यह चैट में प्ले और साझा बटन के साथ दिखता है और AI Music में सहेजा गया। अनुरोध: %@";
 ".Select" = "चुनें";
 ".React" = "प्रतिक्रिया दें";
 ".RemoveReaction" = "प्रतिक्रिया हटाएँ";
@@ -2541,8 +2541,8 @@
 "EZMusic.Action.Unfavorite" = "पसंदीदा हटाएँ";
 "EZMusic.Action.Favorite" = "पसंदीदा";
 "EZMusic.Remix.SeedStyle" = "इस गाने का ताज़ा रीमिक्स — नई व्यवस्था और ऊर्जा, इसकी शैली पर आधारित: %@";
-"EZMusic.Remix.SeedArtist" = "%@ द्वारा \\"%@\\" का ताज़ा रीमिक्स — नई व्यवस्था और ऊर्जा, वही आत्मा।";
-"EZMusic.Remix.SeedTitle" = "\\"%@\\" का ताज़ा रीमिक्स — नई व्यवस्था और ऊर्जा, वही आत्मा।";
+"EZMusic.Remix.SeedArtist" = "%@ द्वारा \"%@\" का ताज़ा रीमिक्स — नई व्यवस्था और ऊर्जा, वही आत्मा।";
+"EZMusic.Remix.SeedTitle" = "\"%@\" का ताज़ा रीमिक्स — नई व्यवस्था और ऊर्जा, वही आत्मा।";
 "EZMusic.Remix.FailedTitle" = "रीमिक्स शुरू नहीं हो सका";
 "EZMusic.Remix.StartedTitle" = "रीमिक्स शुरू हुआ";
 "EZMusic.Remix.StartedMessage" = "आपका रीमिक्स तैयार हो रहा है। तैयार होने पर यह आपकी लाइब्रेरी में दिखेगा।";
@@ -2715,3 +2715,6 @@
 "EZDubbing.PauseBoth" = "दोनों रोकें";
 "EZDubbing.OriginalNotOnDevice" = "मूल इस डिवाइस पर नहीं है। नए डब तुलना के लिए मूल को यहाँ रखते हैं।";
 "EZLedger.UnknownUser" = "अज्ञात उपयोगकर्ता";
+
+"Cancel" = "रद्द करें";
+"OK" = "ठीक है";

@@ -1668,7 +1668,7 @@
 "BRCommunityAdmin.Restore" = "Восстановить";
 "BRCommunityAdmin.Hide" = "Скрыть";
 "BRCommunityAdmin.Untitled" = "Без названия";
-"BRCommunityAdmin.Delete" = "Удалить \\"%@\\"?";
+"BRCommunityAdmin.Delete" = "Удалить \"%@\"?";
 "BRCommunityAdmin.ThisPermanentlyRemovesTheGameAnd" = "Это навсегда удалит игру и все её ассеты из библиотеки сообщества. Отменить нельзя.";
 "BRCommunityAdmin.DeleteForever" = "Удалить навсегда";
 "BRCommunityAdmin.Cancel" = "Отмена";
@@ -1717,20 +1717,20 @@
 "BRGamePicker.Community" = "Сообщество";
 "BRGamePicker.Report" = "Пожаловаться";
 "BRGamePicker.Delete" = "Удалить";
-"BRGamePicker.Delete1BDF" = "Удалить \\"%@\\"?";
+"BRGamePicker.Delete1BDF" = "Удалить \"%@\"?";
 "BRGamePicker.ThisPermanentlyRemovesTheGameAnd" = "Это навсегда удалит игру и её изображения.";
 "BRGamePicker.Cancel" = "Отмена";
 "BRGamePicker.NetworkError" = "Ошибка сети.";
 "BRGamePicker.FailedToLoadCommunityGamesPlease" = "Не удалось загрузить игры сообщества. Попробуйте ещё раз.";
 "BRGamePicker.Untitled" = "Без названия";
-"BRGamePicker.Report0523" = "Пожаловаться на \\"%@\\"?";
+"BRGamePicker.Report0523" = "Пожаловаться на \"%@\"?";
 "BRGamePicker.ThisFlagsTheGameForReview" = "Это отметит игру для проверки и автоматически скроет её, когда достаточно игроков пожалуются на неё.";
 "BRGamePicker.SignInRequired" = "Требуется вход";
 "BRGamePicker.PleaseSignInToReportGames" = "Войдите, чтобы жаловаться на игры.";
 "BRGamePicker.CouldnTReport" = "Не удалось пожаловаться";
 "BRGamePicker.FailedToSubmitReportPleaseTry" = "Не удалось отправить жалобу. Попробуйте ещё раз.";
 "BRGamePicker.ThanksThisGameHasBeenReported" = "Спасибо — эта игра отправлена на проверку.";
-"BRGamePicker.Share" = "Поделиться \\"%@\\"?";
+"BRGamePicker.Share" = "Поделиться \"%@\"?";
 "BRGamePicker.YourTitlePremiseAndImagesWill" = "Ваше название, предпосылка и изображения станут видны всем, кто просматривает или скачивает библиотеку сообщества. Публикация происходит сразу.";
 "BRGamePicker.ShareToCommunity" = "Поделиться с сообществом";
 "BRGamePicker.CouldnTShare" = "Не удалось поделиться";
@@ -2087,7 +2087,7 @@
 "EZCommunityQueue.CouldnTReject" = "Не удалось отклонить";
 "EZCommunityQueue.ThisSong" = "эта песня";
 "EZCommunityQueue.RemoveFromPlaylist" = "Убрать из плейлиста?";
-"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\\"%@\\" будет убрана из плейлиста. Ничего не удаляется — её прослушивания и лайки сохраняются, и вы можете восстановить её из списка удалённых.";
+"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\"%@\" будет убрана из плейлиста. Ничего не удаляется — её прослушивания и лайки сохраняются, и вы можете восстановить её из списка удалённых.";
 "EZCommunityQueue.Cancel" = "Отмена";
 "EZCommunityQueue.CouldnTRemove" = "Не удалось убрать";
 "EZCommunityQueue.CouldnTRestore" = "Не удалось восстановить";
@@ -2206,7 +2206,7 @@
 "EZInsurancePolicyDetail.Error" = "Ошибка";
 "EZLocalFileTools.LocalFileResultNNEnd" = "[Результат локального файла — %@]\n%@\n[Конец результата локального файла]";
 "EZLocalFileTools.ListLocalFiles" = "list_local_files: %@";
-"EZLocalFileTools.IsEmpty" = "\\"%@\\" пуст.";
+"EZLocalFileTools.IsEmpty" = "\"%@\" пуст.";
 "EZLocalFileTools.ReadLocalFile" = "read_local_file: %@";
 "EZLocalFileTools.NoName" = "(без имени)";
 "EZMemorySummary.TapFactToEdit" = "✏️ Нажмите на факт, чтобы редактировать";
@@ -2381,7 +2381,7 @@
 ".BuyCoinsOnOurWebsite" = "Купить монеты на нашем сайте";
 ".UserQuestion" = "%@[Вопрос пользователя]: %@";
 ".ModelGptImage25Flare" = "Модель: gpt-image-2.5-flare";
-".PreviousImagePromptWasNowCreate" = "Предыдущий промпт изображения был: \\"%@\\". Теперь создать: %@";
+".PreviousImagePromptWasNowCreate" = "Предыдущий промпт изображения был: \"%@\". Теперь создать: %@";
 ".ValidatedHelperAnswerVerifyOrUpdate" = "[Проверенный ответ помощника — проверьте или обновите веб-поиском:]\n%@\n\n[Сообщение пользователя]\n%@";
 ".AttachedFile" = "[Прикреплённый файл:";
 ".NNAttachedFileContextN" = "%@\n\n[Контекст прикреплённого файла]\n%@";
@@ -2398,7 +2398,7 @@
 ".DeleteThisChat" = "Удалить этот чат?";
 ".ThisConversationWillBePermanentlyDeleted" = "Этот разговор будет навсегда удалён.";
 ".Delete" = "Удалить";
-".UserPromptNcontextUserHasA" = "Промпт пользователя: \\"%@\\"\nКонтекст: у пользователя есть ранее сгенерированное изображение.";
+".UserPromptNcontextUserHasA" = "Промпт пользователя: \"%@\"\nКонтекст: у пользователя есть ранее сгенерированное изображение.";
 ".Image" = "ИЗОБРАЖЕНИЕ";
 ".Tier2Classifier" = "Классификатор уровня 2: %@ → %@";
 ".TimeUnavailable" = "время недоступно";
@@ -2427,7 +2427,7 @@
 ".ForgetThese" = "Забыть эти";
 ".Memory" = "ПАМЯТЬ";
 ".UpdateMemoryForgetConfirmedRemovedLu" = "update_memory forget (подтверждено) удалил %lu показанных записей, соответствующих '%@'";
-".CreatedTheSoundAndSavedIt" = "Создал звук \\"%@\\" и сохранил его в Sounds. ID звука: %@. Звук доступен в этом чате с кнопкой воспроизведения.";
+".CreatedTheSoundAndSavedIt" = "Создал звук \"%@\" и сохранил его в Sounds. ID звука: %@. Звук доступен в этом чате с кнопкой воспроизведения.";
 ".IndexedCompletedChatSound" = "Проиндексирован завершённый звук чата %@";
 ".YourSong" = "ваша песня";
 ".Github" = "GitHub";
@@ -2443,7 +2443,7 @@
 ".NotNow3049" = "Не сейчас";
 ".Download" = "Скачать";
 ".SkippedChatMusicMemoryMissingSession" = "Пропущено запоминание музыки чата: отсутствует токен сессии или промпт песни";
-".SongCompletedItIsShownIn" = "Песня \\"%@\\" завершена; она показана в чате с кнопками воспроизведения и публикации и сохранена в AI Music. Запрос: %@";
+".SongCompletedItIsShownIn" = "Песня \"%@\" завершена; она показана в чате с кнопками воспроизведения и публикации и сохранена в AI Music. Запрос: %@";
 ".Select" = "Выбрать";
 ".React" = "Реакция";
 ".RemoveReaction" = "Убрать реакцию";
@@ -2556,8 +2556,8 @@
 "EZMusic.Action.Unfavorite" = "Убрать из избранного";
 "EZMusic.Action.Favorite" = "В избранное";
 "EZMusic.Remix.SeedStyle" = "Свежий ремикс этой песни — новая аранжировка и энергия, построенные на её стиле: %@";
-"EZMusic.Remix.SeedArtist" = "Свежий ремикс \\"%@\\" от %@ — новая аранжировка и энергия, та же душа.";
-"EZMusic.Remix.SeedTitle" = "Свежий ремикс \\"%@\\" — новая аранжировка и энергия, та же душа.";
+"EZMusic.Remix.SeedArtist" = "Свежий ремикс \"%@\" от %@ — новая аранжировка и энергия, та же душа.";
+"EZMusic.Remix.SeedTitle" = "Свежий ремикс \"%@\" — новая аранжировка и энергия, та же душа.";
 "EZMusic.Remix.FailedTitle" = "Не удалось начать ремикс";
 "EZMusic.Remix.StartedTitle" = "Ремикс начат";
 "EZMusic.Remix.StartedMessage" = "Ваш ремикс сочиняется. Он появится в вашей библиотеке, когда будет готов.";
@@ -2730,3 +2730,6 @@
 "EZDubbing.PauseBoth" = "Пауза обоих";
 "EZDubbing.OriginalNotOnDevice" = "Оригинала нет на этом устройстве. Новые дубляжи сохраняют оригинал здесь для сравнения.";
 "EZLedger.UnknownUser" = "Неизвестный пользователь";
+
+"Cancel" = "Отмена";
+"OK" = "OK";
