@@ -2705,6 +2705,18 @@
 "EZRewards.MinLeft" = "%1$@ · %2$ld min restantes";
 "EZRewards.NoCharmsYet" = "Pas encore de porte-bonheur. Terminez des tâches pour en gagner, puis activez-les ici quand vous voulez.";
 "BRSlotChatBar.BigWinAnnouncement" = "%1$@ vient de gagner %2$@ pièces sur %3$@";
+"EZDubbing.StatusComplete" = "Terminé";
+"EZDubbing.StatusProcessing" = "En cours";
+"EZDubbing.StatusFailed" = "Échoué";
+"EZDubbing.CoinsOnly" = "%@ pièces";
+"EZDubbing.TodayAt" = "Aujourd'hui, %@";
+"EZDubbing.YesterdayAt" = "Hier, %@";
+"EZDubbing.Original" = "Original";
+"EZDubbing.Dubbed" = "Doublé";
+"EZDubbing.PlayBoth" = "Lire les deux";
+"EZDubbing.PauseBoth" = "Pause des deux";
+"EZDubbing.OriginalNotOnDevice" = "L'original n'est pas sur cet appareil. Les nouveaux doublages gardent l'original ici pour comparer.";
+"EZLedger.UnknownUser" = "Utilisateur inconnu";
 
 "Cancel" = "Annuler";
 "OK" = "OK";

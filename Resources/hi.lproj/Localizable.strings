@@ -2703,6 +2703,18 @@
 "EZRewards.MinLeft" = "%1$@ · %2$ld मिनट बाकी";
 "EZRewards.NoCharmsYet" = "अभी कोई चार्म नहीं है। कार्य पूरे करके कमाएँ, फिर जब चाहें यहाँ सक्रिय करें।";
 "BRSlotChatBar.BigWinAnnouncement" = "%1$@ ने अभी %3$@ में %2$@ सिक्के जीते";
+"EZDubbing.StatusComplete" = "पूर्ण";
+"EZDubbing.StatusProcessing" = "प्रोसेस हो रहा है";
+"EZDubbing.StatusFailed" = "विफल";
+"EZDubbing.CoinsOnly" = "%@ कॉइन";
+"EZDubbing.TodayAt" = "आज, %@";
+"EZDubbing.YesterdayAt" = "कल, %@";
+"EZDubbing.Original" = "मूल";
+"EZDubbing.Dubbed" = "डब किया हुआ";
+"EZDubbing.PlayBoth" = "दोनों चलाएँ";
+"EZDubbing.PauseBoth" = "दोनों रोकें";
+"EZDubbing.OriginalNotOnDevice" = "मूल इस डिवाइस पर नहीं है। नए डब तुलना के लिए मूल को यहाँ रखते हैं।";
+"EZLedger.UnknownUser" = "अज्ञात उपयोगकर्ता";
 
 "Cancel" = "रद्द करें";
 "OK" = "ठीक है";

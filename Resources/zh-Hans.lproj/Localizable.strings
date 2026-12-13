@@ -2703,6 +2703,18 @@
 "EZRewards.MinLeft" = "%1$@ · 还剩 %2$ld 分钟";
 "EZRewards.NoCharmsYet" = "还没有护符。完成任务来赢取，然后随时在这里激活。";
 "BRSlotChatBar.BigWinAnnouncement" = "%1$@ 刚刚在 %3$@ 赢得了 %2$@ 金币";
+"EZDubbing.StatusComplete" = "已完成";
+"EZDubbing.StatusProcessing" = "处理中";
+"EZDubbing.StatusFailed" = "失败";
+"EZDubbing.CoinsOnly" = "%@ 金币";
+"EZDubbing.TodayAt" = "今天，%@";
+"EZDubbing.YesterdayAt" = "昨天，%@";
+"EZDubbing.Original" = "原版";
+"EZDubbing.Dubbed" = "配音版";
+"EZDubbing.PlayBoth" = "同时播放";
+"EZDubbing.PauseBoth" = "同时暂停";
+"EZDubbing.OriginalNotOnDevice" = "原版不在此设备上。新的配音会在此处保留原版以便比较。";
+"EZLedger.UnknownUser" = "未知用户";
 
 "Cancel" = "取消";
 "OK" = "好";

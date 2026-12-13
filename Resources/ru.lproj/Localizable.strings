@@ -2718,6 +2718,18 @@
 "EZRewards.MinLeft" = "%1$@ · осталось %2$ld мин";
 "EZRewards.NoCharmsYet" = "Талисманов пока нет. Выполняйте задания, чтобы получить их, и активируйте здесь, когда захотите.";
 "BRSlotChatBar.BigWinAnnouncement" = "%1$@ только что выиграл(а) %2$@ монет в %3$@";
+"EZDubbing.StatusComplete" = "Готово";
+"EZDubbing.StatusProcessing" = "Обработка";
+"EZDubbing.StatusFailed" = "Ошибка";
+"EZDubbing.CoinsOnly" = "%@ монет";
+"EZDubbing.TodayAt" = "Сегодня, %@";
+"EZDubbing.YesterdayAt" = "Вчера, %@";
+"EZDubbing.Original" = "Оригинал";
+"EZDubbing.Dubbed" = "Дубляж";
+"EZDubbing.PlayBoth" = "Играть оба";
+"EZDubbing.PauseBoth" = "Пауза обоих";
+"EZDubbing.OriginalNotOnDevice" = "Оригинала нет на этом устройстве. Новые дубляжи сохраняют оригинал здесь для сравнения.";
+"EZLedger.UnknownUser" = "Неизвестный пользователь";
 
 "Cancel" = "Отмена";
 "OK" = "OK";

@@ -2718,6 +2718,18 @@
 "EZRewards.MinLeft" = "%1$@ · %2$ld dk kaldı";
 "EZRewards.NoCharmsYet" = "Henüz tılsım yok. Görevleri tamamlayarak kazanın, sonra istediğinizde burada etkinleştirin.";
 "BRSlotChatBar.BigWinAnnouncement" = "%1$@ az önce %3$@ oyununda %2$@ coin kazandı";
+"EZDubbing.StatusComplete" = "Tamamlandı";
+"EZDubbing.StatusProcessing" = "İşleniyor";
+"EZDubbing.StatusFailed" = "Başarısız";
+"EZDubbing.CoinsOnly" = "%@ jeton";
+"EZDubbing.TodayAt" = "Bugün, %@";
+"EZDubbing.YesterdayAt" = "Dün, %@";
+"EZDubbing.Original" = "Orijinal";
+"EZDubbing.Dubbed" = "Dublajlı";
+"EZDubbing.PlayBoth" = "İkisini de oynat";
+"EZDubbing.PauseBoth" = "İkisini de duraklat";
+"EZDubbing.OriginalNotOnDevice" = "Orijinal bu cihazda değil. Yeni dublajlar karşılaştırma için orijinali burada saklar.";
+"EZLedger.UnknownUser" = "Bilinmeyen kullanıcı";
 
 "Cancel" = "İptal";
 "OK" = "Tamam";
