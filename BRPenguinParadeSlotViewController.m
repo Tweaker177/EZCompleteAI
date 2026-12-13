@@ -319,6 +319,9 @@ static UIImage *PGSnowImage(void) {
     BOOL _pickPending, _bonusMode, _busy, _spinFree, _leaving, _pickEnabled, _pickInFlight, _stripsBuilt, _reelsMoving, _forceBonusArmed, _autoSpin, _spinHoldConsumed;
     NSUInteger _epoch;
     NSTimeInterval _celebrationEnd;
+    NSUInteger _winGen;          // bumped when a new spin cancels the win presentation
+    NSInteger _winFromBalance;   // balance before the settled win, for the count-up
+    BOOL _winFromSet;
     CGFloat _cellSize;
 }
 
@@ -1514,6 +1517,9 @@ static UIImage *PGSnowImage(void) {
 }
 
 - (void)beginSpinFree:(BOOL)free {
+    _winGen++;                   // cancel any win presentation still playing
+    _winFromSet = NO;
+    [BRSlotCelebration dismissCelebrationsInView:self.view];
     _busy = YES;
     _spinFree = free;
     [self updateControls];
@@ -1681,8 +1687,21 @@ static UIImage *PGSnowImage(void) {
     } else if (_eggTotal == 2) {
         [self.audio playNearMissSigh];
     }
+    // Ordinary settled spin with no eggs to feed the meter: payout is
+    // already credited, so SPIN re-enables right now while the win
+    // lines celebrate; tapping it cancels the presentation and spins
+    // again. Egg/meter and bonus/pick sequences keep their lockout.
+    if (!free && awarded == 0 && !_pickPending && _freeRemaining == 0 && _eggTotal == 0 && !PGBool(res[@"meter_filled"])) {
+        _winFromBalance = _balance; _winFromSet = YES;
+        _balance = balance - PGInteger(res[@"meter_payout"]);
+        _balanceChecked = YES;
+        _busy = NO;
+        [self updateControls];
+    }
     wait = MAX(0, _celebrationEnd - CACurrentMediaTime());
+    NSUInteger winGen = _winGen;
     [self after:wait + 0.15 do:^{
+        if (winGen != self->_winGen) return;
         [self presentWinsThen:^{ [self feedMeterThen:^{ [self afterSpin]; }]; }];
     }];
 }
@@ -2053,12 +2072,14 @@ static NSArray<UIColor *> *PGLineColors(void) {
 }
 
 - (void)presentWinsThen:(dispatch_block_t)completion {
+    NSUInteger winGen = _winGen;
     NSDictionary *res = self.result;
     NSInteger payout = PGInteger(res[@"payout"]);
     NSInteger balance = PGInteger(res[@"balance"]) - PGInteger(res[@"meter_payout"]);   // meter prize lands with the explosion
     NSInteger bet = PGInteger(res[@"bet_per_line"]) ?: 1;
     NSInteger lines = PGInteger(res[@"lines"]) ?: 1;
-    NSInteger fromBalance = _balance;
+    NSInteger fromBalance = _winFromSet ? _winFromBalance : _balance;
+    _winFromSet = NO;
     _balance = balance;
     _balanceChecked = YES;
     NSArray *winners = [res[@"winning_lines"] isKindOfClass:NSArray.class] ? res[@"winning_lines"] : @[];
@@ -2066,7 +2087,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
         [self refreshLabels];
         [self setMessage:_spinFree ? PGLoc(@"BRSlot.PG.FreeNoWin", NSLocalizedString(@"BRPenguinParadeSlot.FreeSpinNoWin", nil))
                                    : [NSString stringWithFormat:PGLoc(@"BRSlot.PG.NoWin", @"No win · −%ld coins"), (long)_spinWager] highlight:NO];
-        [self after:_spinFree ? 0.5 : 0.2 do:completion];
+        [self after:_spinFree ? 0.5 : 0.2 do:^{ if (winGen == self->_winGen) completion(); }];
         return;
     }
     if (PGBool(res[@"is_jackpot"])) {
@@ -2103,6 +2124,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
                             [[self slotArt] nameForSymbol:(PGSymbol)MAX(0, MIN(PGSymbolEgg, (NSInteger)[PGSymbolNames() indexOfObject:symbolName]))],
                             PGNum(PGInteger(line[@"coins"]))];
         void (^show)(void) = ^{
+            if (winGen != self->_winGen) return;
             if (oneByOne) [self clearHighlights];
             for (NSInteger col = 0; col < matches && col < (NSInteger)rows.count; col++) {
                 NSInteger row = PGInteger(rows[col]);
@@ -2117,6 +2139,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     }
     NSTimeInterval total = oneByOne ? MAX(2.0, winners.count * per + 0.3) : 2.6;
     [self after:total do:^{
+        if (winGen != self->_winGen) return;
         if (self->_lastAwarded <= 0) [self clearHighlights];   // keep eggs lit if a bonus follows
         else { [self clearHighlights]; }
         completion();
@@ -2124,11 +2147,12 @@ static NSArray<UIColor *> *PGLineColors(void) {
 }
 
 - (void)countLabel:(UILabel *)label from:(NSInteger)from to:(NSInteger)to duration:(NSTimeInterval)duration formatter:(NSString *(^)(NSInteger))formatter {
+    NSUInteger winGen = _winGen;
     NSInteger steps = MAX(1, (NSInteger)(duration * 30));
     for (NSInteger i = 1; i <= steps; i++) {
         double p = (double)i / steps, eased = 1 - (1 - p) * (1 - p);
         NSInteger value = from + (NSInteger)llround((to - from) * eased);
-        [self after:duration * p do:^{ label.text = formatter(value); }];
+        [self after:duration * p do:^{ if (winGen == self->_winGen) label.text = formatter(value); }];
     }
 }
 

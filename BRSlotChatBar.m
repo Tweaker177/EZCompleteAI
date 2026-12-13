@@ -2006,6 +2006,7 @@ static CGFloat BRSRayBaseRadius(CGRect rect, CGFloat a) {
     overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     overlay.userInteractionEnabled = NO;
     overlay.backgroundColor = UIColor.clearColor;
+    overlay.tag = 90210;
     [hostView addSubview:overlay];
     CGSize size = overlay.bounds.size;
     BOOL reduceMotion = UIAccessibilityIsReduceMotionEnabled();
@@ -2083,6 +2084,14 @@ static CGFloat BRSRayBaseRadius(CGRect rect, CGFloat a) {
         }];
     });
     return YES;
+}
+
++ (void)dismissCelebrationsInView:(UIView *)hostView {
+    for (UIView *subview in [hostView.subviews copy]) {
+        if (subview.tag != 90210) continue;
+        [subview.layer removeAllAnimations];
+        [subview removeFromSuperview];
+    }
 }
 
 @end
