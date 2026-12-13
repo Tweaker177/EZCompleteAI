@@ -511,9 +511,28 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
     };
 
     for (NSDictionary *row in rows) {
-        // Trim ISO timestamp to readable local form
-        NSString *isoDate  = row[@"created_at"] ?: @"";
-        NSString *dateStr  = isoDate.length >= 19 ? [isoDate substringToIndex:19] : isoDate;
+        // Server timestamps are UTC; write them in the user's local
+        // time zone, never as raw ISO.
+        NSString *isoDate  = [row[@"created_at"] isKindOfClass:NSString.class] ? row[@"created_at"] : @"";
+        NSString *dateStr  = @"";
+        if (isoDate.length >= 19) {
+            static NSDateFormatter *isoParser, *localPrinter;
+            static dispatch_once_t onceToken;
+            dispatch_once(&onceToken, ^{
+                isoParser = [NSDateFormatter new];
+                isoParser.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+                isoParser.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:0];
+                isoParser.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss";
+                localPrinter = [NSDateFormatter new];
+                localPrinter.locale = [NSLocale currentLocale];
+                localPrinter.dateFormat = @"yyyy-MM-dd h:mm a";
+            });
+            NSDate *parsed = [isoParser dateFromString:[isoDate substringToIndex:19]];
+            if (parsed) {
+                localPrinter.timeZone = [NSTimeZone localTimeZone];
+                dateStr = [localPrinter stringFromDate:parsed];
+            }
+        }
 
         NSString *feature  = row[@"feature"]         ?: @"";
         NSString *coins    = row[@"coins_charged"]    ? [row[@"coins_charged"] description] : @"";

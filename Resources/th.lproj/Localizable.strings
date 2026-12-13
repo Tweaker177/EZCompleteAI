@@ -2703,3 +2703,15 @@
 "EZRewards.MinLeft" = "%1$@ · เหลือ %2$ld นาที";
 "EZRewards.NoCharmsYet" = "ยังไม่มีเครื่องราง ทำภารกิจให้สำเร็จเพื่อรับ แล้วเปิดใช้ที่นี่เมื่อต้องการ";
 "BRSlotChatBar.BigWinAnnouncement" = "%1$@ เพิ่งชนะ %2$@ เหรียญใน %3$@";
+"EZDubbing.StatusComplete" = "เสร็จสมบูรณ์";
+"EZDubbing.StatusProcessing" = "กำลังประมวลผล";
+"EZDubbing.StatusFailed" = "ล้มเหลว";
+"EZDubbing.CoinsOnly" = "%@ เหรียญ";
+"EZDubbing.TodayAt" = "วันนี้ %@";
+"EZDubbing.YesterdayAt" = "เมื่อวาน %@";
+"EZDubbing.Original" = "ต้นฉบับ";
+"EZDubbing.Dubbed" = "พากย์แล้ว";
+"EZDubbing.PlayBoth" = "เล่นทั้งสอง";
+"EZDubbing.PauseBoth" = "หยุดทั้งสองชั่วคราว";
+"EZDubbing.OriginalNotOnDevice" = "ต้นฉบับไม่ได้อยู่ในอุปกรณ์นี้ การพากย์ใหม่จะเก็บต้นฉบับไว้ที่นี่เพื่อเปรียบเทียบ";
+"EZLedger.UnknownUser" = "ผู้ใช้ที่ไม่รู้จัก";
