@@ -2244,6 +2244,8 @@
 "EZRewards.NoBoostsRunningFinishTasksTo" = "No boosts running. Finish tasks to earn them.";
 "EZRewards.NoEventIsRunningRightNow" = "No event is running right now. Check back soon.";
 "EZRewards.Collection" = "COLLECTION";
+"EZRewards.ItemFoundAnnouncements" = "Item found announcements";
+"EZRewards.CelebrationCardsWhenItemsDrop" = "Celebration cards when snowflakes, bells and stars drop.";
 "EZRewards.Boosts" = "BOOSTS";
 "EZRewards.TasksTierLd" = "TASKS  ·  TIER %ld";
 "EZRewards.Tasks" = "TASKS";

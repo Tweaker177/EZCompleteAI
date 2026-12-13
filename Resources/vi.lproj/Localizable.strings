@@ -2228,6 +2228,8 @@
 "EZRewards.NoBoostsRunningFinishTasksTo" = "Không có tăng cường nào đang chạy. Hoàn thành nhiệm vụ để nhận.";
 "EZRewards.NoEventIsRunningRightNow" = "Hiện không có sự kiện nào đang diễn ra. Hãy quay lại sớm.";
 "EZRewards.Collection" = "BỘ SƯU TẬP";
+"EZRewards.ItemFoundAnnouncements" = "Thông báo tìm thấy vật phẩm";
+"EZRewards.CelebrationCardsWhenItemsDrop" = "Thẻ chúc mừng khi bông tuyết, chuông và sao rơi.";
 "EZRewards.Boosts" = "TĂNG CƯỜNG";
 "EZRewards.TasksTierLd" = "NHIỆM VỤ  ·  CẤP %ld";
 "EZRewards.Tasks" = "NHIỆM VỤ";

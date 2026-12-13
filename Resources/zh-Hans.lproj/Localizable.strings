@@ -2228,6 +2228,8 @@
 "EZRewards.NoBoostsRunningFinishTasksTo" = "没有正在运行的加成。完成任务来赚取。";
 "EZRewards.NoEventIsRunningRightNow" = "目前没有活动在运行。稍后再来看看。";
 "EZRewards.Collection" = "收藏";
+"EZRewards.ItemFoundAnnouncements" = "找到物品提醒";
+"EZRewards.CelebrationCardsWhenItemsDrop" = "雪花、铃铛和星星掉落时的庆祝卡片。";
 "EZRewards.Boosts" = "加成";
 "EZRewards.TasksTierLd" = "任务  ·  等级 %ld";
 "EZRewards.Tasks" = "任务";

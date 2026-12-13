@@ -297,6 +297,32 @@ static NSDate *RVParseDate(NSString *s) {
     return [self cardContaining:row];
 }
 
+- (UIView *)announcementsToggleRow {
+    UIStackView *texts = [[UIStackView alloc] init];
+    texts.axis = UILayoutConstraintAxisVertical;
+    texts.spacing = 2;
+    [texts addArrangedSubview:[self labelWithText:NSLocalizedString(@"EZRewards.ItemFoundAnnouncements", nil)
+                                             size:16 weight:UIFontWeightSemibold color:EZTheme.primaryTextColor]];
+    [texts addArrangedSubview:[self labelWithText:NSLocalizedString(@"EZRewards.CelebrationCardsWhenItemsDrop", nil)
+                                             size:13 weight:UIFontWeightRegular color:EZTheme.secondaryTextColor]];
+    UISwitch *toggle = [[UISwitch alloc] init];
+    toggle.on = EZRewardsManager.shared.itemAnnouncementsEnabled;
+    toggle.onTintColor = EZTheme.goldColor;
+    toggle.accessibilityLabel = NSLocalizedString(@"EZRewards.ItemFoundAnnouncements", nil);
+    [toggle addTarget:self action:@selector(announcementsToggleChanged:) forControlEvents:UIControlEventValueChanged];
+    UIStackView *row = [[UIStackView alloc] init];
+    row.axis = UILayoutConstraintAxisHorizontal;
+    row.spacing = 12;
+    row.alignment = UIStackViewAlignmentCenter;
+    [row addArrangedSubview:texts];
+    [row addArrangedSubview:toggle];
+    return [self cardContaining:row];
+}
+
+- (void)announcementsToggleChanged:(UISwitch *)toggle {
+    EZRewardsManager.shared.itemAnnouncementsEnabled = toggle.on;
+}
+
 - (UIView *)boostsForStatus:(NSDictionary *)status {
     NSDictionary *boosts = RVDict(status[@"boosts"]);
     NSDictionary *catalog = RVDict(status[@"boost_catalog"]);
@@ -477,6 +503,7 @@ static NSDate *RVParseDate(NSString *s) {
     [self.stack addArrangedSubview:[self walletRowForStatus:status]];
     [self.stack addArrangedSubview:[self sectionTitle:NSLocalizedString(@"EZRewards.Collection", nil)]];
     [self.stack addArrangedSubview:[self collectionForItems:RVArray(status[@"items"]) ?: @[]]];
+    [self.stack addArrangedSubview:[self announcementsToggleRow]];
     [self.stack addArrangedSubview:[self sectionTitle:NSLocalizedString(@"EZRewards.Boosts", nil)]];
     [self.stack addArrangedSubview:[self boostsForStatus:status]];
     NSInteger tier = RVInt(status[@"tier"]);

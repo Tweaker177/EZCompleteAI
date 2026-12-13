@@ -2228,6 +2228,8 @@
 "EZRewards.NoBoostsRunningFinishTasksTo" = "ブーストは実行中ではありません。タスクを終えて獲得しましょう。";
 "EZRewards.NoEventIsRunningRightNow" = "現在イベントは実行されていません。また確認してください。";
 "EZRewards.Collection" = "コレクション";
+"EZRewards.ItemFoundAnnouncements" = "アイテム発見のお知らせ";
+"EZRewards.CelebrationCardsWhenItemsDrop" = "雪の結晶、ベル、星が落ちたときのお祝いカード。";
 "EZRewards.Boosts" = "ブースト";
 "EZRewards.TasksTierLd" = "タスク  ·  ティア %ld";
 "EZRewards.Tasks" = "タスク";

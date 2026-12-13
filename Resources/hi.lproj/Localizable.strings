@@ -2228,6 +2228,8 @@
 "EZRewards.NoBoostsRunningFinishTasksTo" = "कोई बूस्ट नहीं चल रहा। उन्हें कमाने के लिए कार्य पूरे करें।";
 "EZRewards.NoEventIsRunningRightNow" = "अभी कोई इवेंट नहीं चल रहा। जल्द फिर देखें।";
 "EZRewards.Collection" = "संग्रह";
+"EZRewards.ItemFoundAnnouncements" = "आइटम मिलने की घोषणाएँ";
+"EZRewards.CelebrationCardsWhenItemsDrop" = "जब बर्फ के टुकड़े, घंटियाँ और तारे गिरें तो उत्सव कार्ड।";
 "EZRewards.Boosts" = "बूस्ट";
 "EZRewards.TasksTierLd" = "कार्य  ·  स्तर %ld";
 "EZRewards.Tasks" = "कार्य";

@@ -2228,6 +2228,8 @@
 "EZRewards.NoBoostsRunningFinishTasksTo" = "لا تعزيزات تعمل. أكمل المهام لكسبها.";
 "EZRewards.NoEventIsRunningRightNow" = "لا حدث يعمل الآن. تحقق قريبًا.";
 "EZRewards.Collection" = "المجموعة";
+"EZRewards.ItemFoundAnnouncements" = "إعلانات العثور على العناصر";
+"EZRewards.CelebrationCardsWhenItemsDrop" = "بطاقات احتفال عند سقوط رقائق الثلج والأجراس والنجوم.";
 "EZRewards.Boosts" = "التعزيزات";
 "EZRewards.TasksTierLd" = "المهام  ·  المستوى %ld";
 "EZRewards.Tasks" = "المهام";
