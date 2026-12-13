@@ -150,7 +150,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 Selamat Hari Thanksgiving!";
-"EZCoinStore.Greeting.Winter" = "🎄 Selamat Liburan!";
+"EZCoinStore.Greeting.Winter" = "Selamat Liburan! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ Berakhir dalam %@";
 "EZCoinStore.Sale.NormallyFormat" = "Biasanya %@ koin";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "Periode penagihan pertama mendapat %ldX koin";

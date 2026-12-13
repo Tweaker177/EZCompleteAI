@@ -150,7 +150,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 С Днём благодарения!";
-"EZCoinStore.Greeting.Winter" = "🎄 С праздниками!";
+"EZCoinStore.Greeting.Winter" = "С праздниками! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ Заканчивается через %@";
 "EZCoinStore.Sale.NormallyFormat" = "Обычно %@ монет";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "Первый расчётный период получает %ldX монет";

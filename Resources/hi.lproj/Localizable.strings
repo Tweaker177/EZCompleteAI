@@ -1060,7 +1060,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 थैंक्सगिविंग मुबारक हो!";
-"EZCoinStore.Greeting.Winter" = "🎄 छुट्टियों की शुभकामनाएँ!";
+"EZCoinStore.Greeting.Winter" = "छुट्टियों की शुभकामनाएँ! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ %@ में समाप्त";
 "EZCoinStore.Sale.NormallyFormat" = "आम तौर पर %@ कॉइन्स";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "पहली बिलिंग अवधि में %ldX कॉइन्स मिलते हैं";

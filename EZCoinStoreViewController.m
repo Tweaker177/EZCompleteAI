@@ -391,7 +391,7 @@ static UIColor *EZSeasonColor(CGFloat red, CGFloat green, CGFloat blue) {
         ];
     } else if (kind == EZCoinStoreSeasonKindWinterHoliday) {
         _storeTitle = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Title.Winter", nil, NSBundle.mainBundle, @"❄️ EZ Coin Store 🎄", @"Coin store title during the winter holiday theme");
-        _greeting   = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Greeting.Winter", nil, NSBundle.mainBundle, @"🎄 Happy Holidays!", @"Header greeting during the winter holiday theme");
+        _greeting   = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Greeting.Winter", nil, NSBundle.mainBundle, @"Happy Holidays! 🎄", @"Header greeting during the winter holiday theme");
         _bannerColors = @[EZSeasonColor(0.78, 0.09, 0.17), EZSeasonColor(0.04, 0.40, 0.26)]; // holiday red → pine
         _saleAccentColor    = EZSeasonColor(0.90, 0.10, 0.25);
         _sectionHeaderColor = EZSeasonColor(0.70, 0.88, 1.00);

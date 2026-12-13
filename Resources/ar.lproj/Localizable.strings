@@ -1060,7 +1060,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 عيد شكر سعيد!";
-"EZCoinStore.Greeting.Winter" = "🎄 أعياد سعيدة!";
+"EZCoinStore.Greeting.Winter" = "أعياد سعيدة! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ ينتهي خلال %@";
 "EZCoinStore.Sale.NormallyFormat" = "عادةً %@ عملة";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "فترة الفوترة الأولى تحصل على عملات %ldX";

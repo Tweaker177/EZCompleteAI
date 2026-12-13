@@ -80,7 +80,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 สุขสันต์วันขอบคุณพระเจ้า!";
-"EZCoinStore.Greeting.Winter" = "🎄 สุขสันต์วันหยุด!";
+"EZCoinStore.Greeting.Winter" = "สุขสันต์วันหยุด! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ สิ้นสุดใน %@";
 "EZCoinStore.Sale.NormallyFormat" = "ปกติ %@ เหรียญ";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "รอบบิลแรกได้รับเหรียญ %ldX";
