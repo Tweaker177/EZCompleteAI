@@ -64,6 +64,7 @@ static NSString * const kEZAppGroupIdentifier = @"group.com.i0stweak3r.ezcomplet
 @property (nonatomic, assign) EZFileExplorerSortMode sortMode;
 @property (nonatomic, strong, nullable) NSURL *previewURL;
 @property (nonatomic, strong, nullable) UIBarButtonItem *addButtonItem;
+@property (nonatomic, strong, nullable) UIBarButtonItem *pasteButtonItem;
 @property (nonatomic, strong, nullable) UIBarButtonItem *selectButtonItem;
 @property (nonatomic, strong, nullable) UIBarButtonItem *createZipItem;
 @property (nonatomic, strong, nullable) UIBarButtonItem *extractItem;
@@ -91,6 +92,14 @@ static NSString * const kEZAppGroupIdentifier = @"group.com.i0stweak3r.ezcomplet
 /// the clipboard survives navigation between folders (each folder is
 /// its own view controller); it is not persisted across app launches.
 static NSArray<NSURL *> *EZFileExplorerClipboardURLs = nil;
+
+/// YES while a duplicate/paste/move batch is running on the background
+/// queue. Class-level (like the clipboard) so navigating to another
+/// folder mid-operation cannot start a second, racing batch; only
+/// ever touched on the main thread, where operations begin and end.
+static BOOL EZFileExplorerFileOperationInFlight = NO;
+static NSString * const kEZFileExplorerFileOperationFinishedNotification =
+    @"EZFileExplorerFileOperationFinished";
 
 #pragma mark - Folder picker (Move destination)
 
@@ -384,6 +393,12 @@ static NSArray<NSURL *> *EZFileExplorerClipboardURLs = nil;
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = [EZTheme chatBackgroundColor];
+    // A batch started in another folder disables this folder's
+    // duplicate/move/paste controls; re-enable them when it finishes.
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(ez_refreshFileOperationControls)
+                                                 name:kEZFileExplorerFileOperationFinishedNotification
+                                               object:nil];
 
     if (self.mode == EZFileExplorerModeHome) {
         self.appRoots = [self ez_buildAppRoots];
@@ -972,8 +987,10 @@ static NSArray<NSURL *> *EZFileExplorerClipboardURLs = nil;
 #pragma mark - Row actions (swipe + context menu)
 
 - (BOOL)ez_canModifyItem:(EZFileItem *)item {
-    // Write actions exist only where writes are allowed at all.
-    return !self.readOnly;
+    // Write actions exist only where writes are allowed at all, and
+    // not while a duplicate/paste/move batch is running — the batch
+    // may be touching these very files from another folder's screen.
+    return !self.readOnly && !EZFileExplorerFileOperationInFlight;
 }
 
 - (BOOL)ez_canTrashItem:(EZFileItem *)item {
@@ -1256,7 +1273,7 @@ handler:^(__kindof UIAction *a) {
 /// yet — collisions get " 2", " 3", … appended before the extension
 /// instead of overwriting anything. Rename/move/import/duplicate all
 /// share this, per the feature's never-overwrite rule.
-- (NSURL *)ez_uniqueURLForName:(NSString *)name inDirectory:(NSURL *)directory {
++ (NSURL *)ez_uniqueURLForName:(NSString *)name inDirectory:(NSURL *)directory {
     NSFileManager *fm = [NSFileManager defaultManager];
     NSURL *candidate = [directory URLByAppendingPathComponent:name];
     if (![fm fileExistsAtPath:candidate.path]) return candidate;
@@ -1270,6 +1287,59 @@ handler:^(__kindof UIAction *a) {
         if (![fm fileExistsAtPath:candidate.path]) return candidate;
     }
     return candidate;
+}
+
+- (NSURL *)ez_uniqueURLForName:(NSString *)name inDirectory:(NSURL *)directory {
+    return [[self class] ez_uniqueURLForName:name inDirectory:directory];
+}
+
+#pragma mark - Async file operations (duplicate / paste / move)
+
+/// Runs one duplicate/paste/move batch off the main thread — copying a
+/// large folder synchronously froze the UI for the whole copy. The
+/// styled progress card shows the current entry and the fraction of
+/// items done; there is no Cancel because NSFileManager copies cannot
+/// be interrupted. `work` runs on a background queue and must not touch
+/// UI (reportProgress hops to the main thread); it returns the first
+/// error, if any. `completion` runs on the main thread after the card
+/// is dismissed. A second batch while one is in flight is refused —
+/// the toolbar entry points are disabled for the duration, so this is
+/// only a backstop.
+- (void)ez_runFileOperationWithTitle:(NSString *)title
+                                work:(NSError * _Nullable (^)(void (^reportProgress)(double fraction, NSString *entry)))work
+                          completion:(void (^)(NSError * _Nullable firstError))completion {
+    if (EZFileExplorerFileOperationInFlight) return;
+    EZFileExplorerFileOperationInFlight = YES;
+    [self ez_showProgressWithTitle:title showsCancel:NO];
+    [self ez_refreshFileOperationControls];
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSError *firstError = work(^(double fraction, NSString *entry) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [weakSelf ez_updateProgress:fraction entry:entry];
+            });
+        });
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self = weakSelf;
+            EZFileExplorerFileOperationInFlight = NO;
+            [[NSNotificationCenter defaultCenter]
+                postNotificationName:kEZFileExplorerFileOperationFinishedNotification
+                              object:nil];
+            if (!self) return;
+            [self ez_hideProgress];
+            [self ez_refreshFileOperationControls];
+            if (completion) completion(firstError);
+        });
+    });
+}
+
+/// Duplicate/move/paste entry points that live outside the progress
+/// overlay's reach (toolbars) are disabled while a batch runs; the
+/// overlay itself blocks the table, so row actions need no gating.
+- (void)ez_refreshFileOperationControls {
+    BOOL enabled = !EZFileExplorerFileOperationInFlight;
+    self.pasteButtonItem.enabled = enabled;
+    if (self.editing) [self ez_updateSelectionState];
 }
 
 - (void)ez_renameItem:(EZFileItem *)item {
@@ -1322,46 +1392,47 @@ handler:^(__kindof UIAction *a) {
 }
 
 - (void)ez_duplicateItem:(EZFileItem *)item {
-    NSString *base = item.name.stringByDeletingPathExtension;
-    NSString *ext = item.name.pathExtension;
-    NSString *copyName = ext.length
-        ? [NSString stringWithFormat:@"%@ copy.%@", base, ext]
-        : [NSString stringWithFormat:@"%@ copy", base];
-    NSURL *directory = item.url.URLByDeletingLastPathComponent;
-    NSURL *destination = [self ez_uniqueURLForName:copyName inDirectory:directory];
-    NSError *error = nil;
-    if (![[NSFileManager defaultManager] copyItemAtURL:item.url
-                                                 toURL:destination
-                                                 error:&error]) {
-        [self ez_presentError:error];
-        return;
-    }
-    [self ez_reload];
+    [self ez_duplicateItems:@[item]];
 }
 
 
 /// Duplicates every item in place ("name copy.ext", then "name copy 2"
 /// on collision, via the shared never-overwrite naming).
 - (void)ez_duplicateItems:(NSArray<EZFileItem *> *)items {
-    NSError *firstError = nil;
-    for (EZFileItem *item in items) {
-        NSString *base = item.name.stringByDeletingPathExtension;
-        NSString *ext = item.name.pathExtension;
-        NSString *copyName = ext.length
-            ? [NSString stringWithFormat:@"%@ copy.%@", base, ext]
-            : [NSString stringWithFormat:@"%@ copy", base];
-        NSURL *directory = item.url.URLByDeletingLastPathComponent;
-        NSURL *destination = [self ez_uniqueURLForName:copyName inDirectory:directory];
-        NSError *error = nil;
-        if (![[NSFileManager defaultManager] copyItemAtURL:item.url
-                                                     toURL:destination
-                                                     error:&error] && !firstError) {
-            firstError = error;
+    NSArray<EZFileItem *> *batch = [items copy];
+    __weak typeof(self) weakSelf = self;
+    [self ez_runFileOperationWithTitle:
+            NSLocalizedString(@"EZFileExplorer.Duplicate", @"Duplicate action")
+        work:^NSError *(void (^reportProgress)(double, NSString *)) {
+        NSError *firstError = nil;
+        NSUInteger index = 0;
+        for (EZFileItem *item in batch) {
+            reportProgress(batch.count ? (double)index / (double)batch.count : 1,
+                           item.name);
+            index++;
+            NSString *base = item.name.stringByDeletingPathExtension;
+            NSString *ext = item.name.pathExtension;
+            NSString *copyName = ext.length
+                ? [NSString stringWithFormat:@"%@ copy.%@", base, ext]
+                : [NSString stringWithFormat:@"%@ copy", base];
+            NSURL *directory = item.url.URLByDeletingLastPathComponent;
+            NSURL *destination = [EZFileExplorerViewController
+                ez_uniqueURLForName:copyName inDirectory:directory];
+            NSError *error = nil;
+            if (![[NSFileManager defaultManager] copyItemAtURL:item.url
+                                                         toURL:destination
+                                                         error:&error] && !firstError) {
+                firstError = error;
+            }
         }
-    }
-    if (self.editing) [self setEditing:NO animated:YES];
-    [self ez_reload];
-    if (firstError) [self ez_presentError:firstError];
+        return firstError;
+    } completion:^(NSError *firstError) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self) return;
+        if (self.editing) [self setEditing:NO animated:YES];
+        [self ez_reload];
+        if (firstError) [self ez_presentError:firstError];
+    }];
 }
 
 /// Copies items to the explorer clipboard. The Paste button then
@@ -1381,31 +1452,51 @@ handler:^(__kindof UIAction *a) {
 
 - (void)ez_pasteTapped {
     if (!self.rootURL || self.readOnly || self.isTrashFolder) return;
-    NSError *firstError = nil;
-    for (NSURL *source in EZFileExplorerClipboardURLs ?: @[]) {
-        // Never paste a folder into itself or its own subtree.
-        if ([self.rootURL.path isEqualToString:source.path] ||
-            [self.rootURL.path hasPrefix:[source.path stringByAppendingString:@"/"]]) {
-            if (!firstError) {
-                firstError = [NSError errorWithDomain:NSCocoaErrorDomain
-                                                 code:NSFileWriteInvalidFileNameError
-                                             userInfo:@{ NSLocalizedDescriptionKey:
-                    NSLocalizedString(@"EZFileExplorer.InvalidDestination",
-                                      @"Folder into itself error") }];
+    // Snapshot both inputs: the clipboard and the destination folder
+    // must not change under the background batch.
+    NSArray<NSURL *> *sources = [EZFileExplorerClipboardURLs copy] ?: @[];
+    NSURL *destinationDirectory = self.rootURL;
+    NSString *invalidDestinationMessage =
+        NSLocalizedString(@"EZFileExplorer.InvalidDestination",
+                          @"Folder into itself error");
+    __weak typeof(self) weakSelf = self;
+    [self ez_runFileOperationWithTitle:
+            NSLocalizedString(@"EZFileExplorer.Paste", @"Paste button")
+        work:^NSError *(void (^reportProgress)(double, NSString *)) {
+        NSError *firstError = nil;
+        NSUInteger index = 0;
+        for (NSURL *source in sources) {
+            reportProgress(sources.count ? (double)index / (double)sources.count : 1,
+                           source.lastPathComponent);
+            index++;
+            // Never paste a folder into itself or its own subtree.
+            if ([destinationDirectory.path isEqualToString:source.path] ||
+                [destinationDirectory.path hasPrefix:[source.path stringByAppendingString:@"/"]]) {
+                if (!firstError) {
+                    firstError = [NSError errorWithDomain:NSCocoaErrorDomain
+                                                     code:NSFileWriteInvalidFileNameError
+                                                 userInfo:@{ NSLocalizedDescriptionKey:
+                        invalidDestinationMessage }];
+                }
+                continue;
             }
-            continue;
+            NSURL *destination = [EZFileExplorerViewController
+                ez_uniqueURLForName:source.lastPathComponent
+                        inDirectory:destinationDirectory];
+            NSError *error = nil;
+            if (![[NSFileManager defaultManager] copyItemAtURL:source
+                                                         toURL:destination
+                                                         error:&error] && !firstError) {
+                firstError = error;
+            }
         }
-        NSURL *destination = [self ez_uniqueURLForName:source.lastPathComponent
-                                           inDirectory:self.rootURL];
-        NSError *error = nil;
-        if (![[NSFileManager defaultManager] copyItemAtURL:source
-                                                     toURL:destination
-                                                     error:&error] && !firstError) {
-            firstError = error;
-        }
-    }
-    [self ez_reload];
-    if (firstError) [self ez_presentError:firstError];
+        return firstError;
+    } completion:^(NSError *firstError) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self) return;
+        [self ez_reload];
+        if (firstError) [self ez_presentError:firstError];
+    }];
 }
 
 /// Moves items to a folder chosen in the styled folder picker.
@@ -1435,38 +1526,54 @@ handler:^(__kindof UIAction *a) {
         __strong typeof(weakSelf) self = weakSelf;
         [self dismissViewControllerAnimated:YES completion:nil];
         if (!self || !destination) return;
-        NSError *firstError = nil;
-        NSString *renamedNotice = nil;
-        for (EZFileItem *item in items) {
-            NSURL *parent = item.url.URLByDeletingLastPathComponent;
-            if ([destination.path isEqualToString:parent.path]) continue;
-            if ([destination.path isEqualToString:item.url.path] ||
-                [destination.path hasPrefix:[item.url.path stringByAppendingString:@"/"]]) {
-                continue;
+        NSArray<EZFileItem *> *batch = [items copy];
+        NSString *renamedFormat =
+            NSLocalizedString(@"EZFileExplorer.MovedRenamedNotice",
+                              @"Moved with suffix notice");
+        __block NSString *renamedNotice = nil;
+        __weak typeof(self) weakOpSelf = self;
+        [self ez_runFileOperationWithTitle:
+                NSLocalizedString(@"EZFileExplorer.Move", @"Move action")
+            work:^NSError *(void (^reportProgress)(double, NSString *)) {
+            NSError *firstError = nil;
+            NSUInteger index = 0;
+            for (EZFileItem *item in batch) {
+                reportProgress(batch.count ? (double)index / (double)batch.count : 1,
+                               item.name);
+                index++;
+                NSURL *parent = item.url.URLByDeletingLastPathComponent;
+                if ([destination.path isEqualToString:parent.path]) continue;
+                if ([destination.path isEqualToString:item.url.path] ||
+                    [destination.path hasPrefix:[item.url.path stringByAppendingString:@"/"]]) {
+                    continue;
+                }
+                NSURL *target = [EZFileExplorerViewController
+                    ez_uniqueURLForName:item.name inDirectory:destination];
+                NSError *error = nil;
+                if (![[NSFileManager defaultManager] moveItemAtURL:item.url
+                                                             toURL:target
+                                                             error:&error]) {
+                    if (!firstError) firstError = error;
+                    continue;
+                }
+                if (!renamedNotice &&
+                    ![target.lastPathComponent isEqualToString:item.name]) {
+                    renamedNotice = [NSString stringWithFormat:renamedFormat,
+                        item.name, target.lastPathComponent];
+                }
             }
-            NSURL *target = [self ez_uniqueURLForName:item.name inDirectory:destination];
-            NSError *error = nil;
-            if (![[NSFileManager defaultManager] moveItemAtURL:item.url
-                                                         toURL:target
-                                                         error:&error]) {
-                if (!firstError) firstError = error;
-                continue;
+            return firstError;
+        } completion:^(NSError *firstError) {
+            __strong typeof(weakOpSelf) self = weakOpSelf;
+            if (!self) return;
+            if (self.editing) [self setEditing:NO animated:YES];
+            [self ez_reload];
+            if (firstError) {
+                [self ez_presentError:firstError];
+            } else if (renamedNotice) {
+                [self ez_presentNotice:renamedNotice];
             }
-            if (!renamedNotice &&
-                ![target.lastPathComponent isEqualToString:item.name]) {
-                renamedNotice = [NSString stringWithFormat:
-                    NSLocalizedString(@"EZFileExplorer.MovedRenamedNotice",
-                                      @"Moved with suffix notice"),
-                    item.name, target.lastPathComponent];
-            }
-        }
-        if (self.editing) [self setEditing:NO animated:YES];
-        [self ez_reload];
-        if (firstError) {
-            [self ez_presentError:firstError];
-        } else if (renamedNotice) {
-            [self ez_presentNotice:renamedNotice];
-        }
+        }];
     };
     UINavigationController *nav =
         [[UINavigationController alloc] initWithRootViewController:picker];
@@ -1541,15 +1648,16 @@ handler:^(__kindof UIAction *a) {
                 : [NSString stringWithFormat:
                     NSLocalizedString(@"EZFileExplorer.PasteCount", @"Paste count button"),
                     (long)clipboardCount];
-            UIBarButtonItem *paste = [[UIBarButtonItem alloc]
+            self.pasteButtonItem = [[UIBarButtonItem alloc]
                 initWithTitle:pasteTitle
                         style:UIBarButtonItemStylePlain
                        target:self
                        action:@selector(ez_pasteTapped)];
+            self.pasteButtonItem.enabled = !EZFileExplorerFileOperationInFlight;
             [items addObject:[[UIBarButtonItem alloc]
                 initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace
                                      target:nil action:nil]];
-            [items addObject:paste];
+            [items addObject:self.pasteButtonItem];
         }
     }
     self.toolbarItems = items;
@@ -1913,9 +2021,9 @@ handler:^(__kindof UIAction *a) {
             break;
         }
     }
-    self.duplicateSelectionItem.enabled = any;
+    self.duplicateSelectionItem.enabled = any && !EZFileExplorerFileOperationInFlight;
     self.clipboardSelectionItem.enabled = any;
-    self.moveSelectionItem.enabled = any;
+    self.moveSelectionItem.enabled = any && !EZFileExplorerFileOperationInFlight;
     self.createZipItem.enabled = any;
     self.extractItem.enabled = anyExtractable;
     self.shareSelectionItem.enabled = any;
@@ -2261,6 +2369,10 @@ handler:^(__kindof UIAction *a) {
 /// usually seconds, but a multi-hundred-MB ZIP without feedback reads
 /// as a hang — and a hang reads as a bug.
 - (void)ez_showProgressWithTitle:(NSString *)title {
+    [self ez_showProgressWithTitle:title showsCancel:YES];
+}
+
+- (void)ez_showProgressWithTitle:(NSString *)title showsCancel:(BOOL)showsCancel {
     [self ez_hideProgress];
     UIView *overlay = [[UIView alloc] init];
     overlay.translatesAutoresizingMaskIntoConstraints = NO;
@@ -2310,10 +2422,11 @@ handler:^(__kindof UIAction *a) {
                                   action:@selector(ez_cancelOperationTapped)
                         forControlEvents:UIControlEventTouchUpInside];
 
+    self.progressCancelButton.hidden = !showsCancel;
     [card addSubview:self.progressTitleLabel];
     [card addSubview:self.progressEntryLabel];
     [card addSubview:self.progressBar];
-    [card addSubview:self.progressCancelButton];
+    if (showsCancel) [card addSubview:self.progressCancelButton];
     [overlay addSubview:card];
     [self.view addSubview:overlay];
     [NSLayoutConstraint activateConstraints:@[
@@ -2333,10 +2446,17 @@ handler:^(__kindof UIAction *a) {
         [self.progressEntryLabel.topAnchor constraintEqualToAnchor:self.progressBar.bottomAnchor constant:10],
         [self.progressEntryLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16],
         [self.progressEntryLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16],
-        [self.progressCancelButton.topAnchor constraintEqualToAnchor:self.progressEntryLabel.bottomAnchor constant:6],
-        [self.progressCancelButton.centerXAnchor constraintEqualToAnchor:card.centerXAnchor],
-        [self.progressCancelButton.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-10],
     ]];
+    if (showsCancel) {
+        [NSLayoutConstraint activateConstraints:@[
+            [self.progressCancelButton.topAnchor constraintEqualToAnchor:self.progressEntryLabel.bottomAnchor constant:6],
+            [self.progressCancelButton.centerXAnchor constraintEqualToAnchor:card.centerXAnchor],
+            [self.progressCancelButton.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-10],
+        ]];
+    } else {
+        [self.progressEntryLabel.bottomAnchor
+            constraintEqualToAnchor:card.bottomAnchor constant:-18].active = YES;
+    }
     self.progressOverlay = overlay;
 }
 
