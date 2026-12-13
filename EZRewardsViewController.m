@@ -469,6 +469,7 @@ static NSDate *RVParseDate(NSString *s) {
         button.layer.cornerRadius = 10;
         [button.heightAnchor constraintEqualToConstant:40].active = YES;
         NSString *taskId = RVString(task[@"id"]);
+        NSDictionary *reward = RVDict(task[@"reward"]);
         __weak typeof(self) weakSelf = self;
         __weak UIButton *weakButton = button;
         [button addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
@@ -479,6 +480,7 @@ static NSDate *RVParseDate(NSString *s) {
                     [weakSelf showMessage:errorMessage];
                     [EZRewardsManager.shared syncNow:nil];
                 } else {
+                    [EZRewardsManager.shared showCoinPotCelebrationForReward:reward];
                     UINotificationFeedbackGenerator *haptic = [[UINotificationFeedbackGenerator alloc] init];
                     [haptic notificationOccurred:UINotificationFeedbackTypeSuccess];
                 }

@@ -1075,7 +1075,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 С Днём благодарения!";
-"EZCoinStore.Greeting.Winter" = "🎄 С праздниками!";
+"EZCoinStore.Greeting.Winter" = "С праздниками! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ Заканчивается через %@";
 "EZCoinStore.Sale.NormallyFormat" = "Обычно %@ монет";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "Первый расчётный период получает %ldX монет";
@@ -1122,6 +1122,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Аудио или видео · до 10 минут";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 монета за 10 секунд, с округлением вверх.";
 "EZDubbing.ChooseFile" = "Выбрать файл";
+"EZDubbing.RecordVideo" = "Записать видео";
+"EZDubbing.CameraUnavailable" = "Камера недоступна";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "На этом устройстве нет камеры для записи.";
 "EZDubbing.Spanish" = "Испанский";
 "EZDubbing.CreateDub" = "Создать дубляж";
 "EZDubbing.Step1" = "Шаг 1";
@@ -2733,3 +2736,7 @@
 
 "Cancel" = "Отмена";
 "OK" = "OK";
+
+"EZDubbing.CompressingVideo" = "Сжатие видео…";
+"EZDubbing.VideoTooLarge" = "Видео слишком большое";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "Это видео не удалось сжать ниже лимита загрузки. Выберите видео короче или меньше.";

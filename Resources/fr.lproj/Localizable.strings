@@ -1062,7 +1062,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 Joyeux Thanksgiving !";
-"EZCoinStore.Greeting.Winter" = "🎄 Joyeuses fêtes !";
+"EZCoinStore.Greeting.Winter" = "Joyeuses fêtes ! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ Se termine dans %@";
 "EZCoinStore.Sale.NormallyFormat" = "Normalement %@ pièces";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "La première période de facturation reçoit %ldX pièces";
@@ -1109,6 +1109,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Audio ou vidéo · jusqu'à 10 minutes";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 pièces par 10 secondes, arrondi au supérieur.";
 "EZDubbing.ChooseFile" = "Choisir un fichier";
+"EZDubbing.RecordVideo" = "Enregistrer une vidéo";
+"EZDubbing.CameraUnavailable" = "Caméra indisponible";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "Aucune caméra n'est disponible pour enregistrer sur cet appareil.";
 "EZDubbing.Spanish" = "Espagnol";
 "EZDubbing.CreateDub" = "Créer le doublage";
 "EZDubbing.Step1" = "Étape 1";
@@ -2720,3 +2723,7 @@
 
 "Cancel" = "Annuler";
 "OK" = "OK";
+
+"EZDubbing.CompressingVideo" = "Compression de la vidéo…";
+"EZDubbing.VideoTooLarge" = "Vidéo trop volumineuse";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "Cette vidéo n'a pas pu être compressée sous la limite d'envoi. Choisissez une vidéo plus courte ou plus petite.";

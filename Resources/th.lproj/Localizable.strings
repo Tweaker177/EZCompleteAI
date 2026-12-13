@@ -1060,7 +1060,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 สุขสันต์วันขอบคุณพระเจ้า!";
-"EZCoinStore.Greeting.Winter" = "🎄 สุขสันต์วันหยุด!";
+"EZCoinStore.Greeting.Winter" = "สุขสันต์วันหยุด! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ สิ้นสุดใน %@";
 "EZCoinStore.Sale.NormallyFormat" = "ปกติ %@ เหรียญ";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "รอบบิลแรกได้รับเหรียญ %ldX";
@@ -1107,6 +1107,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "เสียงหรือวิดีโอ · สูงสุด 10 นาที";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 เหรียญต่อ 10 วินาที ปัดขึ้น";
 "EZDubbing.ChooseFile" = "เลือกไฟล์";
+"EZDubbing.RecordVideo" = "บันทึกวิดีโอ";
+"EZDubbing.CameraUnavailable" = "กล้องไม่พร้อมใช้งาน";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "อุปกรณ์นี้ไม่มีกล้องสำหรับบันทึก";
 "EZDubbing.Spanish" = "สเปน";
 "EZDubbing.CreateDub" = "สร้างการพากย์";
 "EZDubbing.Step1" = "ขั้นตอนที่ 1";
@@ -2718,3 +2721,7 @@
 
 "Cancel" = "ยกเลิก";
 "OK" = "ตกลง";
+
+"EZDubbing.CompressingVideo" = "กำลังบีบอัดวิดีโอ…";
+"EZDubbing.VideoTooLarge" = "วิดีโอใหญ่เกินไป";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "ไม่สามารถบีบอัดวิดีโอนี้ให้ต่ำกว่าขีดจำกัดการอัปโหลดได้ โปรดเลือกวิดีโอที่สั้นกว่าหรือเล็กกว่า";

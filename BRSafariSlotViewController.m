@@ -17,7 +17,8 @@
 //     the reels while each animal that completes a winning line is photographed
 //     into the Field Journal; the multiplier rises with the animals collected (x2 at two, x3 at four, x5 for all five)
 //     applied to everything the free spins won
-//   - hold SPIN for a second to auto-spin; big wins are snapshotted into a GIF
+//   - hold SPIN for a second to auto-spin; big wins are snapshotted into a
+//     GIF + video via the shared BRWinGIFRecorder (Save Win button)
 // All art and music are generated in code (BRSafariArt / BRSafariAudio).
 
 #import "BRSafariSlotViewController.h"
@@ -29,8 +30,8 @@
 #import "EZSupabaseConfig.h"
 #import "EZAppErrorReporter.h"
 #import "EZCoinStoreViewController.h"
-#import <ImageIO/ImageIO.h>
-#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import "EZRewardsManager.h"
+#import "BRWinGIFRecorder.h"
 
 #define SFLoc(key, en) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, en, nil)
 
@@ -303,9 +304,7 @@ static const int kSFPays[8][3] = {
 @property (nonatomic, strong) UILabel *journalMultLabel, *journalStatusLabel, *journalWinLabel, *journalWinSplash;
 @property (nonatomic, copy) dispatch_block_t journalIntroThen;
 @property (nonatomic, assign) BOOL journalSkipRequested;
-@property (nonatomic, strong) NSMutableArray<UIImage *> *gifFrames;
-@property (nonatomic, strong) UIButton *gifButton;
-@property (nonatomic, strong) NSURL *gifURL;
+@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @end
 
 @implementation BRSafariSlotViewController {
@@ -333,8 +332,8 @@ static const int kSFPays[8][3] = {
 - (void)viewDidLoad {
     [super viewDidLoad];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    _lines = [defaults objectForKey:kSFLinesKey] ? MAX(1, MIN(SF_MAX_LINES, [defaults integerForKey:kSFLinesKey])) : SF_MAX_LINES;
-    _betIndex = [defaults objectForKey:kSFBetKey] ? MAX(0, MIN((NSInteger)SFBets().count - 1, [defaults integerForKey:kSFBetKey])) : 0;
+    _lines = [[defaults objectForKey:kSFLinesKey] isKindOfClass:NSNumber.class] ? MAX(1, MIN(SF_MAX_LINES, [defaults integerForKey:kSFLinesKey])) : SF_MAX_LINES;
+    _betIndex = [[defaults objectForKey:kSFBetKey] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)SFBets().count - 1, [defaults integerForKey:kSFBetKey])) : 0;
     _meterSize = 50;
     _meterFilm = MAX(0, MIN(_meterSize, [defaults integerForKey:kSFMeterKey]));
     self.reelViews = [NSMutableArray array];
@@ -346,6 +345,7 @@ static const int kSFPays[8][3] = {
     for (int r = 0; r < SF_REELS; r++) for (int row = 0; row < SF_ROWS; row++) _board[r][row] = SFFiller(NO);
 
     [self buildUI];
+    [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
     self.audio = [BRSafariAudio new];
     self.audio.muted = [defaults boolForKey:kSFMutedKey];
     [self.audio prepare];
@@ -438,7 +438,7 @@ static const int kSFPays[8][3] = {
         self.journalIntroThen = nil;
         _autoSpin = NO;
         [self refreshSpinButtonTitle];
-        if (self.gifButton) [self.gifButton removeFromSuperview];
+        [_winGIF reset];
     }
 }
 
@@ -1103,6 +1103,8 @@ static const int kSFPays[8][3] = {
     if (_busy) return;
     _lines = SF_MAX_LINES;
     _betIndex = (NSInteger)[self activeBets].count - 1;
+    [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:kSFLinesKey];
+    [NSUserDefaults.standardUserDefaults setInteger:_betIndex forKey:kSFBetKey];
     [self refreshLabels];
     [self checkBalanceSilently];
     [self spinTapped];
@@ -1259,8 +1261,7 @@ static const int kSFPays[8][3] = {
 
 - (void)beginSpin {
     _busy = YES;
-    [self.gifButton removeFromSuperview];
-    self.gifButton = nil;
+    [_winGIF reset];
     [self updateControls];
     [self clearHighlights];
     [self removeWildBlocksAnimated:YES];
@@ -1410,6 +1411,7 @@ static const int kSFPays[8][3] = {
 }
 
 - (void)afterSpin {
+    [EZRewardsManager.shared syncSoon];
     _busy = NO;
     [self updateControls];
     if (_autoSpin) {
@@ -1991,7 +1993,7 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
     [self after:0.9 do:^{
         if (bonus > 0 && [BRSlotCelebration celebrateBigWinInView:self.view payout:bonus totalBet:MAX(1, self->_spinWager)]) {
             [self.audio playSunFanfare];
-            [self captureCelebrationGIF];
+            [self.winGIF captureCelebration];
             [self after:5.6 do:completion];
         } else {
             completion();
@@ -2001,92 +2003,9 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
 
 #pragma mark - Win GIF
 
-/// Big celebrations (BIG / HUGE / MEGA WIN and JACKPOT) quietly take five
-/// snapshots while they play — the winning board, the coin volcano, the
-/// banner — and stitch them into an animated GIF. When it is ready a
-/// Download GIF button appears; the share sheet is how iOS saves it.
-- (void)captureCelebrationGIF {
-    [self.gifButton removeFromSuperview];
-    self.gifButton = nil;
-    self.gifURL = nil;
-    NSMutableArray<UIImage *> *frames = [NSMutableArray array];
-    self.gifFrames = frames;
-    NSArray<NSNumber *> *times = @[@0.05, @0.9, @1.8, @2.7, @3.6];
-    for (NSUInteger i = 0; i < times.count; i++) {
-        BOOL last = (i == times.count - 1);
-        [self after:times[i].doubleValue do:^{
-            UIImage *frame = [self celebrationSnapshot];
-            if (frame) [frames addObject:frame];
-            if (last && frames.count >= 2) [self buildCelebrationGIFWithFrames:frames];
-        }];
-    }
-}
-
-- (UIImage *)celebrationSnapshot {
-    CGSize full = self.view.bounds.size;
-    if (full.width < 10 || full.height < 10) return nil;
-    CGFloat targetWidth = 480;
-    CGFloat scale = targetWidth / full.width;
-    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(targetWidth, full.height * scale)];
-    return [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull ctx) {
-        CGContextScaleCTM(ctx.CGContext, scale, scale);
-        [self.view drawViewHierarchyInRect:self.view.bounds afterScreenUpdates:NO];
-    }];
-}
-
-- (void)buildCelebrationGIFWithFrames:(NSArray<UIImage *> *)frames {
-    NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"safari-big-win.gif"]];
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        CGImageDestinationRef dest = CGImageDestinationCreateWithURL((__bridge CFURLRef)url, (__bridge CFStringRef)UTTypeGIF.identifier, frames.count, NULL);
-        if (!dest) return;
-        NSDictionary *gifProps = @{(__bridge NSString *)kCGImagePropertyGIFDictionary: @{(__bridge NSString *)kCGImagePropertyGIFLoopCount: @0}};
-        CGImageDestinationSetProperties(dest, (__bridge CFDictionaryRef)gifProps);
-        NSDictionary *frameProps = @{(__bridge NSString *)kCGImagePropertyGIFDictionary: @{(__bridge NSString *)kCGImagePropertyGIFDelayTime: @0.55}};
-        for (UIImage *frame in frames) {
-            CGImageDestinationAddImage(dest, frame.CGImage, (__bridge CFDictionaryRef)frameProps);
-        }
-        BOOL ok = CGImageDestinationFinalize(dest);
-        CFRelease(dest);
-        if (!ok) return;
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (self->_leaving) return;
-            self.gifURL = url;
-            [self showGIFDownloadButton];
-        });
-    });
-}
-
-- (void)showGIFDownloadButton {
-    [self.gifButton removeFromSuperview];
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-    [button setImage:[UIImage systemImageNamed:@"square.and.arrow.down"] forState:UIControlStateNormal];
-    [button setTitle:[@" " stringByAppendingString:SFLoc(@"BRSlot.SF.GIF.Download", @"Download GIF")] forState:UIControlStateNormal];
-    button.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
-    [button setTitleColor:SFGold() forState:UIControlStateNormal];
-    button.tintColor = SFGold();
-    button.backgroundColor = [SFC(0x1B1208) colorWithAlphaComponent:0.92];
-    button.layer.cornerRadius = 22;
-    button.layer.borderWidth = 1;
-    button.layer.borderColor = [SFGold() colorWithAlphaComponent:0.6].CGColor;
-    button.frame = CGRectMake((self.view.bounds.size.width - 210) / 2, self.view.bounds.size.height - 170, 210, 44);
-    button.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin;
-    [button addTarget:self action:@selector(gifDownloadTapped) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:button];
-    self.gifButton = button;
-    button.alpha = 0;
-    button.transform = CGAffineTransformMakeScale(0.85, 0.85);
-    [UIView animateWithDuration:0.3 delay:0 usingSpringWithDamping:0.6 initialSpringVelocity:0 options:0 animations:^{
-        button.alpha = 1;
-        button.transform = CGAffineTransformIdentity;
-    } completion:nil];
-}
-
-- (void)gifDownloadTapped {
-    if (!self.gifURL) return;
-    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[self.gifURL] applicationActivities:nil];
-    share.popoverPresentationController.sourceView = self.gifButton;
-    share.popoverPresentationController.sourceRect = self.gifButton.bounds;
-    [self presentViewController:share animated:YES completion:nil];
+- (BRWinGIFRecorder *)winGIF {
+    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"safari-big-win"];
+    return _winGIF;
 }
 
 #pragma mark Sun wilds
@@ -2570,11 +2489,11 @@ static NSArray<UIColor *> *SFLineColors(void) {
     if (SFBool(res[@"is_jackpot"])) {
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
         [self.audio playJackpotCelebration];
-        [self captureCelebrationGIF];
+        [self.winGIF captureCelebration];
         celebrated = YES;
     } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
         [self.audio playSunFanfare];
-        [self captureCelebrationGIF];
+        [self.winGIF captureCelebration];
         celebrated = YES;
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];

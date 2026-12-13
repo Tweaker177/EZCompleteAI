@@ -1075,7 +1075,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 추수감사절 축하합니다!";
-"EZCoinStore.Greeting.Winter" = "🎄 즐거운 연휴 보내세요!";
+"EZCoinStore.Greeting.Winter" = "즐거운 연휴 보내세요! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ %@ 후 종료";
 "EZCoinStore.Sale.NormallyFormat" = "평소 %@ 코인";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "첫 결제 기간에 %ldX 코인";
@@ -1122,6 +1122,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "오디오 또는 동영상 · 최대 10분";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "10초당 21코인, 올림 적용.";
 "EZDubbing.ChooseFile" = "파일 선택";
+"EZDubbing.RecordVideo" = "동영상 녹화";
+"EZDubbing.CameraUnavailable" = "카메라를 사용할 수 없음";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "이 기기에는 녹화에 사용할 수 있는 카메라가 없습니다.";
 "EZDubbing.Spanish" = "스페인어";
 "EZDubbing.CreateDub" = "더빙 만들기";
 "EZDubbing.Step1" = "1단계";
@@ -2733,3 +2736,7 @@
 
 "Cancel" = "취소";
 "OK" = "확인";
+
+"EZDubbing.CompressingVideo" = "동영상 압축 중…";
+"EZDubbing.VideoTooLarge" = "동영상이 너무 큽니다";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "이 동영상을 업로드 한도 이하로 압축할 수 없습니다. 더 짧거나 작은 동영상을 선택하세요.";

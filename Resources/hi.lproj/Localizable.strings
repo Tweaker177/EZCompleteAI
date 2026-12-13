@@ -1060,7 +1060,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 थैंक्सगिविंग मुबारक हो!";
-"EZCoinStore.Greeting.Winter" = "🎄 छुट्टियों की शुभकामनाएँ!";
+"EZCoinStore.Greeting.Winter" = "छुट्टियों की शुभकामनाएँ! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ %@ में समाप्त";
 "EZCoinStore.Sale.NormallyFormat" = "आम तौर पर %@ कॉइन्स";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "पहली बिलिंग अवधि में %ldX कॉइन्स मिलते हैं";
@@ -1107,6 +1107,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "ऑडियो या वीडियो · 10 मिनट तक";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 कॉइन प्रति 10 सेकंड, ऊपर पूर्णांकित।";
 "EZDubbing.ChooseFile" = "फ़ाइल चुनें";
+"EZDubbing.RecordVideo" = "वीडियो रिकॉर्ड करें";
+"EZDubbing.CameraUnavailable" = "कैमरा उपलब्ध नहीं है";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "इस डिवाइस पर रिकॉर्डिंग के लिए कोई कैमरा उपलब्ध नहीं है।";
 "EZDubbing.Spanish" = "स्पेनिश";
 "EZDubbing.CreateDub" = "डब बनाएं";
 "EZDubbing.Step1" = "चरण 1";
@@ -2718,3 +2721,7 @@
 
 "Cancel" = "रद्द करें";
 "OK" = "ठीक है";
+
+"EZDubbing.CompressingVideo" = "वीडियो संपीड़ित हो रहा है…";
+"EZDubbing.VideoTooLarge" = "वीडियो बहुत बड़ा है";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "इस वीडियो को अपलोड सीमा से नीचे संपीड़ित नहीं किया जा सका। कृपया छोटा वीडियो चुनें।";

@@ -14,6 +14,17 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     return [NSString stringWithFormat:@"%ld:%02ld", (long)(total / 60), (long)(total % 60)];
 }
 
+
+// Dub playback owns its AVPlayers outside the shared player, so it must
+// claim a non-mixable Playback session itself: the default/Ambient
+// category respects the silent switch and leaves the video silent even
+// though the exported file has audio. Same claim the gallery video
+// player makes before presenting.
+static void EZDubbingActivatePlaybackSession(void) {
+    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback error:nil];
+    [[AVAudioSession sharedInstance] setActive:YES error:nil];
+}
+
 // Inline player for a finished dub: a real player screen (AVPlayer with
 // play/pause, scrubbing and a share action), never Quick Look. Video dubs
 // show their picture through the player layer; audio dubs show a plain
@@ -40,7 +51,10 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(closePlayer)];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAction target:self action:@selector(shareMedia)];
 
+    EZDubbingActivatePlaybackSession();
     _player = [AVPlayer playerWithURL:self.mediaURL];
+    _player.muted = NO;
+    _player.volume = 1.0;
     if (self.isVideo) {
         _playerLayer = [AVPlayerLayer playerLayerWithPlayer:_player];
         _playerLayer.videoGravity = AVLayerVideoGravityResizeAspect;
@@ -126,6 +140,7 @@ static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
         [_player pause];
         [_playButton setImage:[UIImage systemImageNamed:@"play.fill"] forState:UIControlStateNormal];
     } else {
+        EZDubbingActivatePlaybackSession();
         [_player play];
         [_playButton setImage:[UIImage systemImageNamed:@"pause.fill"] forState:UIControlStateNormal];
     }
@@ -213,9 +228,11 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 @interface EZDubbingPaneView : UIView
 @property (nonatomic, strong) AVPlayer *player;
 @property (nonatomic) BOOL isVideo;
+@property (nonatomic, copy) void (^onEnded)(void);
 - (instancetype)initWithTitle:(NSString *)title url:(NSURL *)url isVideo:(BOOL)isVideo;
 - (void)playFromStart;
 - (void)pause;
+- (BOOL)isPlaying;
 @end
 
 @implementation EZDubbingPaneView {
@@ -246,6 +263,8 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     stage.translatesAutoresizingMaskIntoConstraints = NO;
     [self addSubview:stage];
     _player = [AVPlayer playerWithURL:url];
+    _player.muted = NO;
+    _player.volume = 1.0;
     if (isVideo) {
         _layer = [AVPlayerLayer playerLayerWithPlayer:_player];
         _layer.videoGravity = AVLayerVideoGravityResizeAspect;
@@ -334,11 +353,13 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 
 - (void)togglePlay {
-    if (_player.rate > 0) [_player pause]; else [_player play];
+    if (_player.rate > 0) [_player pause];
+    else { EZDubbingActivatePlaybackSession(); [_player play]; }
     [self refreshPlayIcon];
 }
 
 - (void)playFromStart {
+    EZDubbingActivatePlaybackSession();
     [_player seekToTime:kCMTimeZero];
     [_player play];
     [self refreshPlayIcon];
@@ -359,7 +380,10 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 - (void)didEnd {
     [_player seekToTime:kCMTimeZero];
     [self refreshPlayIcon];
+    if (self.onEnded) self.onEnded();
 }
+
+- (BOOL)isPlaying { return _player.rate > 0; }
 
 - (void)dealloc {
     if (_observer) [_player removeTimeObserver:_observer];
@@ -381,7 +405,6 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     EZDubbingPaneView *_originalPane;
     EZDubbingPaneView *_dubbedPane;
     UIButton *_bothButton;
-    BOOL _bothPlaying;
 }
 
 - (void)viewDidLoad {
@@ -428,6 +451,14 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     [_bothButton setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
     [_bothButton addTarget:self action:@selector(toggleBoth) forControlEvents:UIControlEventTouchUpInside];
     _bothButton.hidden = !self.originalURL;
+    __weak typeof(self) weakCompare = self;
+    void (^paneEnded)(void) = ^{
+        __strong typeof(weakCompare) compare = weakCompare;
+        if (compare && !compare->_originalPane.isPlaying && !compare->_dubbedPane.isPlaying)
+            [compare->_bothButton setTitle:NSLocalizedString(@"EZDubbing.PlayBoth", nil) forState:UIControlStateNormal];
+    };
+    _originalPane.onEnded = paneEnded;
+    _dubbedPane.onEnded = paneEnded;
     _bothButton.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:_bothButton];
 
@@ -454,15 +485,17 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 
 - (void)toggleBoth {
-    _bothPlaying = !_bothPlaying;
-    if (_bothPlaying) {
-        [_originalPane playFromStart];
-        [_dubbedPane playFromStart];
-        [_bothButton setTitle:NSLocalizedString(@"EZDubbing.PauseBoth", nil) forState:UIControlStateNormal];
-    } else {
+    // Derive from the players, not a remembered bool: panes also end on
+    // their own and can be paused individually, and a stale bool made
+    // Play Both appear broken for one tap after either happened.
+    if (_originalPane.isPlaying || _dubbedPane.isPlaying) {
         [_originalPane pause];
         [_dubbedPane pause];
         [_bothButton setTitle:NSLocalizedString(@"EZDubbing.PlayBoth", nil) forState:UIControlStateNormal];
+    } else {
+        [_originalPane playFromStart];
+        [_dubbedPane playFromStart];
+        [_bothButton setTitle:NSLocalizedString(@"EZDubbing.PauseBoth", nil) forState:UIControlStateNormal];
     }
 }
 
@@ -480,10 +513,11 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 @end
 
-@interface EZDubbingViewController () <UIDocumentPickerDelegate, UITableViewDataSource, UITableViewDelegate>
+@interface EZDubbingViewController () <UIDocumentPickerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, UITableViewDataSource, UITableViewDelegate>
 @property (nonatomic, strong) UILabel *fileLabel;
 @property (nonatomic, strong) UILabel *messageLabel;
 @property (nonatomic, strong) UIButton *chooseButton;
+@property (nonatomic, strong) UIButton *recordButton;
 @property (nonatomic, strong) UIButton *languageButton;
 @property (nonatomic, strong) UIButton *startButton;
 @property (nonatomic, strong) UITableView *table;
@@ -538,6 +572,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     self.messageLabel.textAlignment = NSTextAlignmentCenter;
     self.messageLabel.textColor = [EZTheme secondaryTextColor];
     self.chooseButton = [self pillButton:NSLocalizedString(@"EZDubbing.ChooseFile", nil) action:@selector(chooseFile) filled:YES];
+    self.recordButton = [self pillButton:NSLocalizedString(@"EZDubbing.RecordVideo", nil) action:@selector(recordVideo) filled:NO];
     self.languageButton = [self pillButton:NSLocalizedString(@"EZDubbing.Spanish", nil) action:@selector(chooseLanguage) filled:NO];
     self.startButton = [self pillButton:NSLocalizedString(@"EZDubbing.CreateDub", nil) action:@selector(startDub) filled:YES];
     // The three steps spread over the whole screen: step 1 pinned to
@@ -554,7 +589,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     container.translatesAutoresizingMaskIntoConstraints = NO;
     self.createStack = container;
     [createScroll addSubview:container];
-    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, self.fileLabel]];
+    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, self.recordButton, self.fileLabel]];
     UIStackView *step2 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step2U00b7SelectLanguage", nil)], self.languageButton]];
     UIStackView *step3 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step3", nil)], self.startButton, self.messageLabel]];
     for (UIStackView *step in @[step1, step2, step3]) [container addSubview:step];
@@ -666,6 +701,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 - (void)setBusy:(BOOL)busy {
     _busy = busy;
     self.chooseButton.enabled = !busy;
+    self.recordButton.enabled = !busy;
     self.languageButton.enabled = !busy;
     self.startButton.enabled = !busy;
 }
@@ -696,9 +732,40 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     [self presentViewController:picker animated:YES completion:nil];
 }
 
+- (void)recordVideo {
+    if (![UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypeCamera]) {
+        [self alert:NSLocalizedString(@"EZDubbing.CameraUnavailable", nil) message:NSLocalizedString(@"EZDubbing.ThisDeviceHasNoCameraAvailable", nil)];
+        return;
+    }
+    UIImagePickerController *picker = [[UIImagePickerController alloc] init];
+    picker.sourceType = UIImagePickerControllerSourceTypeCamera;
+    picker.mediaTypes = @[UTTypeMovie.identifier];
+    picker.videoMaximumDuration = 180;
+    picker.videoQuality = UIImagePickerControllerQualityTypeMedium;
+    picker.delegate = self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary<UIImagePickerControllerInfoKey, id> *)info {
+    NSURL *source = info[UIImagePickerControllerMediaURL];
+    [picker dismissViewControllerAnimated:YES completion:^{
+        if (source) [self handleSourceURL:source];
+    }];
+}
+
+- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
+    [picker dismissViewControllerAnimated:YES completion:nil];
+}
+
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSURL *source = urls.firstObject;
-    if (!source) return;
+    if (source) [self handleSourceURL:source];
+}
+
+// One pipeline for picked and recorded sources alike: audio prep,
+// video-track copy, cost estimate. Recording only changes where the
+// file comes from, never how it is dubbed.
+- (void)handleSourceURL:(NSURL *)source {
     self.busy = YES;
     // A new pick supersedes any copy still in flight — its landing is
     // rejected by the wavURL check below and its file is deleted there.
@@ -715,6 +782,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         self.wavURL = wavURL;
         self.duration = duration;
         if (self.sourceCopyURL) { [[NSFileManager defaultManager] removeItemAtURL:self.sourceCopyURL error:nil]; self.sourceCopyURL = nil; self.sourceIsVideo = NO; }
+        NSString *estimate = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.EstimatedCostLdCoinsPerLanguage", nil), (long)ceil(duration * 125.0 / 60.0)];
         AVURLAsset *pickedAsset = [AVURLAsset URLAssetWithURL:source options:nil];
         if ([pickedAsset tracksWithMediaType:AVMediaTypeVideo].count > 0) {
             // The picker completion runs on the main queue, and copying a
@@ -736,28 +804,61 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                 NSString *copyName = [[@"current-" stringByAppendingString:[[NSUUID UUID] UUIDString]] stringByAppendingPathExtension:extension];
                 NSURL *copyURL = [incoming URLByAppendingPathComponent:copyName];
                 BOOL copied = [[NSFileManager defaultManager] copyItemAtURL:picked toURL:copyURL error:nil];
+                if (!copied) {
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        if (self.wavURL == wavURL) { self.videoCopyPending = NO; self.busy = NO; }
+                    });
+                    return;
+                }
+                // Every source video is compressed toward 30 MB, recorded
+                // or uploaded; the preparer keeps the original when the
+                // re-encode would be larger or save under 10%.
                 dispatch_async(dispatch_get_main_queue(), ^{
+                    if (self.wavURL == wavURL) self.messageLabel.text = NSLocalizedString(@"EZDubbing.CompressingVideo", nil);
+                });
+                [EZDubbingAudioPreparer compressVideoURL:copyURL targetBytes:30000000ULL completion:^(NSURL *compressedURL, NSError *compressError) {
                     BOOL current = (self.wavURL == wavURL);
-                    if (copied && current) {
-                        self.sourceCopyURL = copyURL;
-                        self.sourceIsVideo = YES;
-                        self.messageLabel.text = [self.messageLabel.text stringByAppendingString:NSLocalizedString(@"EZDubbing.VideoInVideoOutTheDubbed", nil)];
-                    } else if (copied) {
-                        // Superseded by a newer pick — drop the orphan.
-                        [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
+                    NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:copyURL.path error:nil];
+                    uint64_t originalBytes = [attrs[NSFileSize] unsignedLongLongValue];
+                    NSURL *finalURL = copyURL;
+                    if (compressedURL) {
+                        NSString *compressedName = [[@"current-" stringByAppendingString:[[NSUUID UUID] UUIDString]] stringByAppendingPathExtension:@"mp4"];
+                        NSURL *compressedDest = [incoming URLByAppendingPathComponent:compressedName];
+                        if ([[NSFileManager defaultManager] moveItemAtURL:compressedURL toURL:compressedDest error:nil]) {
+                            [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
+                            finalURL = compressedDest;
+                        } else {
+                            [[NSFileManager defaultManager] removeItemAtURL:compressedURL error:nil];
+                        }
                     }
-                    // Only the current pick's landing releases the gate;
-                    // a superseded copy must not re-enable Create while
-                    // the current pick's copy is still in flight.
+                    if (compressError && originalBytes > 67108864ULL) {
+                        // Over the 64 MB bucket cap and compression failed:
+                        // the upload cannot succeed, so say so now.
+                        [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
+                        if (current) {
+                            self.videoCopyPending = NO;
+                            self.busy = NO;
+                            self.messageLabel.text = estimate;
+                            [self alert:NSLocalizedString(@"EZDubbing.VideoTooLarge", nil) message:NSLocalizedString(@"EZDubbing.ThisVideoCouldNotBeCompressed", nil)];
+                        }
+                        return;
+                    }
+                    // Compression failure at or under the bucket cap falls
+                    // back silently to the original copy.
                     if (current) {
+                        self.sourceCopyURL = finalURL;
+                        self.sourceIsVideo = YES;
+                        self.messageLabel.text = [estimate stringByAppendingString:NSLocalizedString(@"EZDubbing.VideoInVideoOutTheDubbed", nil)];
                         self.videoCopyPending = NO;
                         self.busy = NO;
+                    } else {
+                        // Superseded by a newer pick — drop the orphan.
+                        [[NSFileManager defaultManager] removeItemAtURL:finalURL error:nil];
                     }
-                });
+                }];
             });
         }
         self.fileLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.1fSeconds", nil), source.lastPathComponent, duration];
-        NSString *estimate = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.EstimatedCostLdCoinsPerLanguage", nil), (long)ceil(duration * 125.0 / 60.0)];
         self.messageLabel.text = estimate;
     }];
 }
@@ -817,6 +918,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                 NSMutableDictionary *map = [[self sourcesMap] mutableCopy] ?: [NSMutableDictionary dictionary];
                 map[jobID] = @{@"file": sourceName, @"kind": @"video"};
                 [self saveSourcesMap:map];
+                [self pruneRetainedSources];
             }
             self.sourceCopyURL = nil;
             self.sourceIsVideo = NO;
@@ -909,6 +1011,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                     NSMutableDictionary *map = [[self sourcesMap] mutableCopy] ?: [NSMutableDictionary dictionary];
                     map[jobID] = @{@"file": sourceName, @"kind": @"audio"};
                     [self saveSourcesMap:map];
+                    [self pruneRetainedSources];
                 } else {
                     [[NSFileManager defaultManager] removeItemAtURL:wav error:nil];
                 }
@@ -951,6 +1054,29 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     }
     [map removeObjectForKey:jobID];
     [self saveSourcesMap:map];
+}
+
+// Retained originals (full source videos, uncompressed WAVs) live in
+// Application Support, which iOS never purges, and nothing else ever
+// deletes them — cap the shelf at the newest 30 so regular dubbing
+// cannot grow it without bound. Pruned jobs degrade to the compare
+// screen's "original isn't on this device" note.
+- (void)pruneRetainedSources {
+    NSDictionary *map = [self sourcesMap];
+    if (map.count <= 30) return;
+    NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    NSURL *folder = [root URLByAppendingPathComponent:@"EZDubbingSources" isDirectory:YES];
+    NSArray<NSString *> *oldestFirst = [map.allKeys sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        NSDate *da = nil, *db = nil;
+        NSDictionary *ea = [map[a] isKindOfClass:NSDictionary.class] ? map[a] : nil;
+        NSDictionary *eb = [map[b] isKindOfClass:NSDictionary.class] ? map[b] : nil;
+        NSString *fa = [ea[@"file"] isKindOfClass:NSString.class] ? ea[@"file"] : nil;
+        NSString *fb = [eb[@"file"] isKindOfClass:NSString.class] ? eb[@"file"] : nil;
+        if (fa.length) [[folder URLByAppendingPathComponent:fa] getResourceValue:&da forKey:NSURLContentModificationDateKey error:nil];
+        if (fb.length) [[folder URLByAppendingPathComponent:fb] getResourceValue:&db forKey:NSURLContentModificationDateKey error:nil];
+        return [(da ?: NSDate.distantPast) compare:(db ?: NSDate.distantPast)];
+    }];
+    for (NSUInteger i = 0; i + 30 < oldestFirst.count; i++) [self forgetSourceForJob:oldestFirst[i]];
 }
 
 - (void)historyPulledToRefresh {

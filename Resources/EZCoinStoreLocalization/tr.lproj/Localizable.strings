@@ -150,7 +150,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 Şükran Günü'n kutlu olsun!";
-"EZCoinStore.Greeting.Winter" = "🎄 İyi tatiller!";
+"EZCoinStore.Greeting.Winter" = "İyi tatiller! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ %@ içinde bitiyor";
 "EZCoinStore.Sale.NormallyFormat" = "Normalde %@ jeton";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "İlk fatura dönemi %ldX jeton alır";

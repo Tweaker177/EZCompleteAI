@@ -1060,7 +1060,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 Chúc mừng Lễ Tạ ơn!";
-"EZCoinStore.Greeting.Winter" = "🎄 Chúc mừng kỳ nghỉ lễ!";
+"EZCoinStore.Greeting.Winter" = "Chúc mừng kỳ nghỉ lễ! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ Kết thúc sau %@";
 "EZCoinStore.Sale.NormallyFormat" = "Thường là %@ xu";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "Kỳ thanh toán đầu tiên nhận %ldX xu";
@@ -1107,6 +1107,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Âm thanh hoặc video · tối đa 10 phút";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 xu mỗi 10 giây, làm tròn lên.";
 "EZDubbing.ChooseFile" = "Chọn tệp";
+"EZDubbing.RecordVideo" = "Quay video";
+"EZDubbing.CameraUnavailable" = "Camera không khả dụng";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "Thiết bị này không có camera để quay.";
 "EZDubbing.Spanish" = "Tiếng Tây Ban Nha";
 "EZDubbing.CreateDub" = "Tạo bản lồng tiếng";
 "EZDubbing.Step1" = "Bước 1";
@@ -2718,3 +2721,7 @@
 
 "Cancel" = "Hủy";
 "OK" = "OK";
+
+"EZDubbing.CompressingVideo" = "Đang nén video…";
+"EZDubbing.VideoTooLarge" = "Video quá lớn";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "Không thể nén video này xuống dưới giới hạn tải lên. Vui lòng chọn video ngắn hơn hoặc nhỏ hơn.";

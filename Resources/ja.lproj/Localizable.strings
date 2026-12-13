@@ -1060,7 +1060,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 感謝祭おめでとう！";
-"EZCoinStore.Greeting.Winter" = "🎄 ハッピーホリデー！";
+"EZCoinStore.Greeting.Winter" = "ハッピーホリデー！ 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ %@で終了";
 "EZCoinStore.Sale.NormallyFormat" = "通常%@コイン";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "最初の請求期間で%ldXコイン";
@@ -1107,6 +1107,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "音声または動画 · 最大10分";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "10秒あたり21コイン（切り上げ）。";
 "EZDubbing.ChooseFile" = "ファイルを選択";
+"EZDubbing.RecordVideo" = "ビデオを録画";
+"EZDubbing.CameraUnavailable" = "カメラを利用できません";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "このデバイスには録画に使えるカメラがありません。";
 "EZDubbing.Spanish" = "スペイン語";
 "EZDubbing.CreateDub" = "吹き替えを作成";
 "EZDubbing.Step1" = "ステップ1";
@@ -2718,3 +2721,7 @@
 
 "Cancel" = "キャンセル";
 "OK" = "OK";
+
+"EZDubbing.CompressingVideo" = "動画を圧縮中…";
+"EZDubbing.VideoTooLarge" = "動画が大きすぎます";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "この動画はアップロード上限以下に圧縮できませんでした。短い動画か小さい動画を選んでください。";

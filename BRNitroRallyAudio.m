@@ -153,11 +153,8 @@ static void AddNoise(BRTrack *t, double start, double dur, double amp, double ta
     }
 }
 
+#if 0 // Safari-only helpers (live copies in BRSafariAudio.m); unused here.
 /// Rising filtered-noise whoosh for the spin start.
-#if 0
-// AddWhoosh and AddFlute are part of the shared slot-synth toolkit;
-// Nitro Rally's score and effects do not call them (its whoosh is the
-// bespoke RenderMeterWhoosh). Kept, commented out, for future passes.
 static void AddWhoosh(BRTrack *t, double start, double dur, double amp) {
     NSInteger s0 = (NSInteger)(start * kSR);
     NSInteger n = (NSInteger)(dur * kSR);
@@ -172,10 +169,8 @@ static void AddWhoosh(BRTrack *t, double start, double dur, double amp) {
         t->data[s0 + i] += (float)(lp * amp * env * 3.0);
     }
 }
-#endif
 
 /// Bamboo-flute-like breathy tone with vibrato that blooms after the attack.
-#if 0
 static void AddFlute(BRTrack *t, double start, double freq, double amp, double dur) {
     NSInteger s0 = (NSInteger)(start * kSR);
     NSInteger n = (NSInteger)(dur * kSR);
@@ -193,6 +188,7 @@ static void AddFlute(BRTrack *t, double start, double freq, double amp, double d
         t->data[s0 + i] += (float)((tone * 0.6 + breath * 0.5) * amp * env);
     }
 }
+
 #endif
 
 /// Two-tone electronic alarm, gated like a bank alarm.
