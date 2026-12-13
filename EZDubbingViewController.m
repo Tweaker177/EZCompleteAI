@@ -740,7 +740,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     UIImagePickerController *picker = [[UIImagePickerController alloc] init];
     picker.sourceType = UIImagePickerControllerSourceTypeCamera;
     picker.mediaTypes = @[UTTypeMovie.identifier];
-    picker.videoMaximumDuration = 60;
+    picker.videoMaximumDuration = 180;
     picker.videoQuality = UIImagePickerControllerQualityTypeMedium;
     picker.delegate = self;
     [self presentViewController:picker animated:YES completion:nil];
