@@ -410,14 +410,17 @@
     // get amplitudes
     NSUInteger count = 0;
     float *amps = NULL;
+    NSData *ampData = nil; // retained past the lock: a background render
+                           // replacing peakData must not free it mid-draw
     @synchronized(self) {
         if (self.peakCount > 0 && self.peakData) {
             count = self.peakCount;
-            amps = (float *)self.peakData.bytes;
+            ampData = self.peakData;
         } else {
             count = self.amplitudeCount;
-            if (count > 0 && self.amplitudesData) amps = (float *)self.amplitudesData.bytes;
+            if (count > 0) ampData = self.amplitudesData;
         }
+        amps = (float *)ampData.bytes;
     }
 
     if (count == 0 || !amps) {

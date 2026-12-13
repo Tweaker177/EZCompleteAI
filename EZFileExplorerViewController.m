@@ -997,7 +997,7 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
     // "Move to Trash" makes no sense while browsing the trash itself —
     // restoring and permanent erase are the trash folder's own actions
     // (P1), so the move action is hidden there rather than dead.
-    if (self.readOnly || self.isTrashFolder) return NO;
+    if (self.readOnly || self.isTrashFolder || EZFileExplorerFileOperationInFlight) return NO;
     NSString *trashPath = [[self class] ez_trashURL].path;
     BOOL insideTrash = [item.url.path isEqualToString:trashPath] ||
         [item.url.path hasPrefix:[trashPath stringByAppendingString:@"/"]];
@@ -2024,12 +2024,12 @@ handler:^(__kindof UIAction *a) {
     self.duplicateSelectionItem.enabled = any && !EZFileExplorerFileOperationInFlight;
     self.clipboardSelectionItem.enabled = any;
     self.moveSelectionItem.enabled = any && !EZFileExplorerFileOperationInFlight;
-    self.createZipItem.enabled = any;
-    self.extractItem.enabled = anyExtractable;
+    self.createZipItem.enabled = any && !EZFileExplorerFileOperationInFlight;
+    self.extractItem.enabled = anyExtractable && !EZFileExplorerFileOperationInFlight;
     self.shareSelectionItem.enabled = any;
-    self.trashSelectionItem.enabled = any;
-    self.restoreSelectionItem.enabled = any;
-    self.deleteSelectionItem.enabled = any;
+    self.trashSelectionItem.enabled = any && !EZFileExplorerFileOperationInFlight;
+    self.restoreSelectionItem.enabled = any && !EZFileExplorerFileOperationInFlight;
+    self.deleteSelectionItem.enabled = any && !EZFileExplorerFileOperationInFlight;
 }
 
 - (void)ez_duplicateSelectionTapped {
@@ -2482,6 +2482,17 @@ handler:^(__kindof UIAction *a) {
 
 #pragma mark - Alerts
 
+/// Batch completions can land after the user navigated away from the
+/// originating folder; presenting from a covered VC is dropped by UIKit
+/// with only a console warning, so results (especially partial-failure
+/// errors) must go to whatever is actually on screen.
+- (UIViewController *)ez_alertPresenter {
+    UIViewController *presenter = self.view.window ? self : self.navigationController.topViewController;
+    if (!presenter) presenter = self;
+    while (presenter.presentedViewController) presenter = presenter.presentedViewController;
+    return presenter.view.window ? presenter : self;
+}
+
 - (void)ez_presentError:(nullable NSError *)error {
     [self ez_presentErrorWithMessage:error.localizedDescription];
 }
@@ -2496,7 +2507,7 @@ handler:^(__kindof UIAction *a) {
     [alert addAction:[UIAlertAction
         actionWithTitle:NSLocalizedString(@"EZFileExplorer.OK", @"OK button")
                   style:UIAlertActionStyleDefault handler:nil]];
-    [self presentViewController:alert animated:YES completion:nil];
+    [[self ez_alertPresenter] presentViewController:alert animated:YES completion:nil];
 }
 
 - (void)ez_presentNotice:(NSString *)message {
@@ -2507,7 +2518,7 @@ handler:^(__kindof UIAction *a) {
     [alert addAction:[UIAlertAction
         actionWithTitle:NSLocalizedString(@"EZFileExplorer.OK", @"OK button")
                   style:UIAlertActionStyleDefault handler:nil]];
-    [self presentViewController:alert animated:YES completion:nil];
+    [[self ez_alertPresenter] presentViewController:alert animated:YES completion:nil];
 }
 
 #pragma mark - Icons
