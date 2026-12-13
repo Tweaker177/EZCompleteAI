@@ -141,9 +141,9 @@ static NSCache<NSString *, UIImage *> *EZCodeBlockThumbCache(void) {
     // The deployed minimum is iOS 15, which has this symbol. Keep a text
     // fallback anyway so a missing/custom Symbol font never makes the action
     // appear to be absent.
-    if (!lockedImage) [_lockBtn setTitle:@"Lock" forState:UIControlStateNormal];
+    if (!lockedImage) [_lockBtn setTitle:NSLocalizedString(@"EZCodeBlockCell.Lock", nil) forState:UIControlStateNormal];
     _lockBtn.tintColor = [UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:1.0];
-    _lockBtn.accessibilityLabel = @"Unlock document for editing";
+    _lockBtn.accessibilityLabel = NSLocalizedString(@"EZCodeBlockCell.UnlockDocumentForEditing", nil);
     _lockBtn.translatesAutoresizingMaskIntoConstraints = NO;
     [_lockBtn addTarget:self action:@selector(_lockTapped) forControlEvents:UIControlEventTouchUpInside];
     [header addSubview:_lockBtn];
@@ -157,7 +157,7 @@ static NSCache<NSString *, UIImage *> *EZCodeBlockThumbCache(void) {
     [header addSubview:_shareBtn];
 
     _copyBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    [_copyBtn setTitle:@"\u2398 Copy" forState:UIControlStateNormal];
+    [_copyBtn setTitle:NSLocalizedString(@"EZCodeBlockCell.U2398Copy", nil) forState:UIControlStateNormal];
     _copyBtn.tintColor          = [UIColor colorWithWhite:0.8 alpha:1.0];
     _copyBtn.titleLabel.font    = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
     _copyBtn.backgroundColor    = [UIColor colorWithWhite:0.28 alpha:1.0];
@@ -202,7 +202,7 @@ static NSCache<NSString *, UIImage *> *EZCodeBlockThumbCache(void) {
     _thumbBadge.font              = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
     _thumbBadge.textColor         = [UIColor whiteColor];
     _thumbBadge.backgroundColor   = [UIColor systemTealColor];
-    _thumbBadge.text              = @"  👁  Tap to preview  ";
+    _thumbBadge.text              = NSLocalizedString(@"EZCodeBlockCell.TapToPreview", nil);
     _thumbBadge.textAlignment     = NSTextAlignmentCenter;
     _thumbBadge.layer.cornerRadius = 8;
     _thumbBadge.clipsToBounds     = YES;
@@ -294,13 +294,13 @@ static NSCache<NSString *, UIImage *> *EZCodeBlockThumbCache(void) {
     _codeContent        = code;
     _savedPath          = savedPath;
     _vc                 = vc;
-    _langLabel.text     = language.length > 0 ? language.uppercaseString : @"CODE";
+    _langLabel.text     = language.length > 0 ? language.uppercaseString : NSLocalizedString(@"EZCodeBlockCell.Code", nil);
     _isEditingDocument = NO;
     _documentHasUnsavedChanges = NO;
     _codeView.editable = NO;
     [self _setDocumentEditorAppearance:NO];
     [_lockBtn setImage:[UIImage systemImageNamed:@"lock.fill"] forState:UIControlStateNormal];
-    _lockBtn.accessibilityLabel = @"Unlock document for editing";
+    _lockBtn.accessibilityLabel = NSLocalizedString(@"EZCodeBlockCell.UnlockDocumentForEditing", nil);
 
     // A prior inline edit belongs to the existing attachment, not merely the
     // transient chat-cell string. Prefer the saved file when it is plain text
@@ -440,7 +440,7 @@ static NSCache<NSString *, UIImage *> *EZCodeBlockThumbCache(void) {
     _codeView.selectable = YES;
     [self _setDocumentEditorAppearance:YES];
     [_lockBtn setImage:[UIImage systemImageNamed:@"lock.open.fill"] forState:UIControlStateNormal];
-    _lockBtn.accessibilityLabel = @"Save changes and lock document";
+    _lockBtn.accessibilityLabel = NSLocalizedString(@"EZCodeBlockCell.SaveChangesAndLockDocument", nil);
     [self _postEditingState:YES];
     [_codeView becomeFirstResponder];
 }
@@ -452,7 +452,7 @@ static NSCache<NSString *, UIImage *> *EZCodeBlockThumbCache(void) {
     [_codeView resignFirstResponder];
     [self _setDocumentEditorAppearance:NO];
     [_lockBtn setImage:[UIImage systemImageNamed:@"lock.fill"] forState:UIControlStateNormal];
-    _lockBtn.accessibilityLabel = @"Unlock document for editing";
+    _lockBtn.accessibilityLabel = NSLocalizedString(@"EZCodeBlockCell.UnlockDocumentForEditing", nil);
     [self _postEditingState:NO];
 
     // Restore the rich-file preview after saving and invalidate its cached
@@ -606,7 +606,7 @@ static NSCache<NSString *, UIImage *> *EZCodeBlockThumbCache(void) {
 
 - (void)_flashCopyConfirmation {
     NSString *orig = [_copyBtn titleForState:UIControlStateNormal];
-    [_copyBtn setTitle:@"✓ Copied!" forState:UIControlStateNormal];
+    [_copyBtn setTitle:NSLocalizedString(@"EZCodeBlockCell.Copied", nil) forState:UIControlStateNormal];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{ [self->_copyBtn setTitle:orig forState:UIControlStateNormal]; });
 }

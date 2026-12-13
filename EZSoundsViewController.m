@@ -13,6 +13,8 @@
 #import "EZEntitlementManager.h"
 #import "EZMediaPlayerManager.h"
 #import "EZSoundLibraryManager.h"
+#import "EZFeaturedSoundsViewController.h"
+#import "EZMusicService.h"
 #import "EZSoundManifestEntry.h"
 #import "EZTTSLibraryManager.h"
 #import "EZTTSClipEditViewController.h"
@@ -363,8 +365,8 @@ static NSInteger EZSoundsEstimatedCost(NSInteger seconds) {
 // ── Sounds view controller ──────────────────────────────────────────────────
 
 typedef NS_ENUM(NSInteger, EZSoundsTab) {
-    EZSoundsTabLibrary = 0,
-    EZSoundsTabCreate  = 1,
+    EZSoundsTabCreate  = 0,
+    EZSoundsTabLibrary = 1,
 };
 
 @interface EZSoundsViewController () <UITableViewDataSource, UITableViewDelegate,
@@ -413,12 +415,20 @@ typedef NS_ENUM(NSInteger, EZSoundsTab) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    // Pin: a swipe down must not dismiss the Sounds sheet by accident;
+    // the Done button (closeTapped, a programmatic dismiss) is the way out.
+    self.navigationController.modalInPresentation = YES;
     self.title = NSLocalizedString(@"EZSounds.Title", nil);
     self.view.backgroundColor = EZSoundsNeonBackground();
     self.navigationItem.leftBarButtonItem =
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
                                                       target:self
                                                       action:@selector(closeTapped)];
+    self.navigationItem.rightBarButtonItem =
+        [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZSounds.Featured", nil)
+                                         style:UIBarButtonItemStylePlain
+                                        target:self
+                                        action:@selector(openFeaturedSounds)];
     [self buildUI];
     [self reloadEntries];
     [[NSNotificationCenter defaultCenter] addObserver:self
@@ -489,12 +499,12 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
 #pragma mark - UI construction
 
 - (void)buildUI {
-    // Segmented tabs — Library on the left, Create on the right, and the
-    // screen opens on Library - segmented pages default to the left segment (user rule, 2026-11-13).
+    // Segmented tabs — Create on the left and the screen opens on it
+    // (user rule, 2026-12-01: creation screens lead with Create).
     self.tabControl = [[UISegmentedControl alloc] initWithItems:@[
-        NSLocalizedString(@"EZSounds.LibraryTab", nil),
-        NSLocalizedString(@"EZSounds.CreateTab", nil)]];
-    self.tabControl.selectedSegmentIndex = EZSoundsTabLibrary;
+        NSLocalizedString(@"EZSounds.CreateTab", nil),
+        NSLocalizedString(@"EZSounds.LibraryTab", nil)]];
+    self.tabControl.selectedSegmentIndex = EZSoundsTabCreate;
     self.tabControl.translatesAutoresizingMaskIntoConstraints = NO;
     self.tabControl.backgroundColor = EZSoundsNeonPanel();
     self.tabControl.selectedSegmentTintColor = [UIColor clearColor];
@@ -503,7 +513,7 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
                              barMetrics:UIBarMetricsDefault];
     [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: EZSoundsNeonText()}
                                    forState:UIControlStateNormal];
-    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme userBubbleTextColor]}
+    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: EZSoundsNeonText()}
                                    forState:UIControlStateSelected];
     [self.tabControl addTarget:self action:@selector(tabChanged) forControlEvents:UIControlEventValueChanged];
     [self.view addSubview:self.tabControl];
@@ -1297,6 +1307,10 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
                      iconName:@"tray.and.arrow.up"
                   destructive:NO
                       handler:^{ [self presentExportForEntry:entry]; }];
+    [sheet addButtonWithTitle:NSLocalizedStringWithDefaultValue(@"EZSounds.ShareToFeatured", nil, [NSBundle mainBundle], @"Share to Featured", nil)
+                     iconName:@"star"
+                  destructive:NO
+                      handler:^{ [self presentFeaturedShareForEntry:entry]; }];
     [sheet addButtonWithTitle:NSLocalizedStringWithDefaultValue(@"EZSounds.Regenerate", nil, [NSBundle mainBundle], @"Regenerate", nil)
                      iconName:@"arrow.clockwise"
                   destructive:NO
@@ -1341,6 +1355,90 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
     [sheet addButtonWithTitle:NSLocalizedString(@"EZSounds.Cancel", nil)
                      iconName:@"xmark"
                   destructive:NO handler:nil];
+    [sheet present];
+}
+
+- (void)openFeaturedSounds {
+    EZFeaturedSoundsViewController *featured = [[EZFeaturedSoundsViewController alloc] init];
+    [self.navigationController pushViewController:featured animated:YES];
+}
+
+/// Featured Sounds share: the sound lives only on this device, so its
+/// audio bytes upload with the submission (25 MB server cap, the
+/// storage bucket's own per-file ceiling). Share =
+/// submit, not publish — the sound joins the public library only
+/// after the admin approves it.
+- (void)presentFeaturedShareForEntry:(EZSoundManifestEntry *)entry {
+    EZNeonSheet *sheet = [EZNeonSheet sheetInHostView:[self sheetHostView] centered:YES];
+    [sheet setTitle:NSLocalizedStringWithDefaultValue(@"EZSounds.ShareToFeatured", nil, [NSBundle mainBundle], @"Share to Featured", nil)
+            message:NSLocalizedString(@"EZSounds.YourSoundGoesToTheReview", nil)];
+    NSString *current = [entry.metadata[@"title"] isKindOfClass:NSString.class] ? entry.metadata[@"title"] : nil;
+    if (current.length == 0) current = [self displayTitleForEntry:entry];
+    [sheet addTextFieldWithText:(current ?: @"")
+                    placeholder:NSLocalizedString(@"EZSounds.SoundTitle", nil)];
+    __weak EZNeonSheet *weakSheet = sheet;
+    __weak typeof(self) weakSelf = self;
+    [sheet addButtonWithTitle:NSLocalizedString(@"EZSounds.Share", nil)
+                  destructive:NO
+                      handler:^{
+        NSString *title = [weakSheet.textField.text
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (title.length == 0) {
+            // The sheet dismisses before this handler runs, so say so
+            // instead of vanishing with nothing shared.
+            [weakSelf presentFeaturedShareResult:@"Give the sound a title first." title:@"Couldn't share sound"];
+            return;
+        }
+        NSURL *audioURL = [[EZSoundLibraryManager sharedManager] absoluteURLForEntry:entry];
+        // Size first: an over-cap sound was fully read into memory before
+        // being rejected, and the read of up to 25 MB froze the sheet.
+        NSDictionary *attrs = audioURL ? [[NSFileManager defaultManager] attributesOfItemAtPath:audioURL.path error:nil] : nil;
+        unsigned long long fileSize = [attrs[NSFileSize] unsignedLongLongValue];
+        if (fileSize == 0) {
+            [weakSelf presentFeaturedShareResult:@"That sound's audio file is missing." title:@"Couldn't share sound"];
+            return;
+        }
+        if (fileSize > 25 * 1024 * 1024) {
+            [weakSelf presentFeaturedShareResult:@"That sound is over the 25 MB sharing limit. Shorter sounds can be shared." title:@"Sound too large"];
+            return;
+        }
+        NSString *ext = audioURL.pathExtension.lowercaseString ?: @"mp3";
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSData *audioData = [NSData dataWithContentsOfURL:audioURL];
+            if (!audioData.length) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [weakSelf presentFeaturedShareResult:@"That sound's audio file is missing." title:@"Couldn't share sound"];
+                });
+                return;
+            }
+            [[EZMusicService sharedService] submitSoundWithTitle:title
+                                                          prompt:entry.prompt
+                                                            tags:entry.tags
+                                                    artistCredit:nil
+                                                      durationMs:(NSInteger)llround(entry.duration * 1000.0)
+                                                        clipUUID:entry.uuid
+                                                       audioData:audioData
+                                                   fileExtension:ext
+                                                      completion:^(NSError *error) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (error) {
+                        [weakSelf presentFeaturedShareResult:error.localizedDescription title:@"Couldn't share sound"];
+                    } else {
+                        [weakSelf presentFeaturedShareResult:@"Your sound is in the Featured Sounds queue. It will appear in the library once it's approved." title:@"Sent for review"];
+                    }
+                });
+            }];
+        });
+    }];
+    [sheet addButtonWithTitle:NSLocalizedString(@"EZSounds.Cancel", nil)
+                  destructive:NO handler:nil];
+    [sheet present];
+}
+
+- (void)presentFeaturedShareResult:(NSString *)message title:(NSString *)title {
+    EZNeonSheet *sheet = [EZNeonSheet sheetInHostView:[self sheetHostView] centered:YES];
+    [sheet setTitle:title message:message];
+    [sheet addButtonWithTitle:@"OK" destructive:NO handler:nil];
     [sheet present];
 }
 

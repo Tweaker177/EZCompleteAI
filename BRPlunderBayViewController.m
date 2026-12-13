@@ -1,10 +1,12 @@
 #import "BRPlunderBayViewController.h"
 #import "EZAuthManager.h"
+#import "EZRewardsManager.h"
 #import "EZEntitlementManager.h"
 #import "EZSupabaseConfig.h"
 #import "EZAppErrorReporter.h"
 #import "EZCoinStoreViewController.h"
 #import "BRSlotChatBar.h"
+#import "BRWinGIFRecorder.h"
 #import <AVFoundation/AVFoundation.h>
 #import <objc/message.h>
 
@@ -31,6 +33,7 @@ static NSInteger PlunderInteger(id value) { return [value respondsToSelector:@se
 static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(boolValue)] ? [value boolValue] : NO; }
 
 @interface BRPlunderBayViewController () <AVAudioPlayerDelegate>
+@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) NSMutableArray<NSArray<UIImageView *> *> *reels;
 @property (nonatomic, strong) UILabel *balanceLabel, *bonusLabel, *messageLabel;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
@@ -53,6 +56,7 @@ static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(b
 @property (nonatomic, strong) UIButton *autoButton;
 @property (nonatomic) NSInteger autoSpinChoice, autoSpinsRemaining, knownBalance;
 @property (nonatomic) BOOL balanceChecked, autoSpinActive, autoSpinFromDriver;
+@property (nonatomic) BOOL spinHoldConsumed;
 @property (nonatomic) NSUInteger autoSpinPaidToken;
 @property (nonatomic) NSUInteger animationID, lineCelebrationID;
 @end
@@ -77,6 +81,14 @@ static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(b
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
+
+    // Auto-spin is foreground-only: if the app resigns active (device
+    // lock, app switch, an incoming call) or enters the background, the
+    // run stops and never resumes on its own — nobody should keep
+    // wagering while they are not looking at the machine.
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_slotSoundSettingChanged) name:BRSlotSoundSettingChangedNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidEnterBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidBecomeActive) name:UIApplicationDidBecomeActiveNotification object:nil];
@@ -158,6 +170,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     [self.autoButton addGestureRecognizer:autoHold];
     UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.maxButton, self.autoButton]]; controls.axis = UILayoutConstraintAxisHorizontal; controls.distribution = UIStackViewDistributionFillEqually; controls.spacing = 8;
     self.spinButton = [self control:NSLocalizedString(@"BRSlot.Control.Spin", nil) color:[UIColor colorWithRed:.72 green:.10 blue:.16 alpha:1] action:@selector(spin)]; self.spinButton.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBlack];
+    UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)]; spinHold.minimumPressDuration = 1.0; [self.spinButton addGestureRecognizer:spinHold];
     for (UIView *view in @[title, self.balanceLabel, self.bonusLabel, self.machineView, self.messageLabel, controls, self.spinButton]) { view.translatesAutoresizingMaskIntoConstraints = NO; [content addSubview:view]; }
     [NSLayoutConstraint activateConstraints:@[
       [scroll.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor], [scroll.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor], [scroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor], [scroll.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor],
@@ -209,6 +222,17 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     self.autoSpinChoice = choices[(idx + 1) % 4];
     [self updateAutoButton];
 }
+/// Holding SPIN for a second starts the same auto-spin run as holding
+/// the AUTO button: the chosen count of paid spins, pausing while free
+/// spins play out. The release of the hold also taps the button, so the
+/// spin action swallows that one tap instead of stopping the new run.
+- (void)spinHeld:(UILongPressGestureRecognizer *)gesture {
+    if (gesture.state != UIGestureRecognizerStateBegan) return;
+    if (self.autoSpinActive || self.spinning || self.jackpotActive || self.freeSpinsRemaining > 0) return;
+    self.spinHoldConsumed = YES;
+    self.autoSpinActive = YES; self.autoSpinsRemaining = self.autoSpinChoice; [self updateAutoButton];
+    [self fireAutoSpin];
+}
 - (void)autoButtonHeld:(UILongPressGestureRecognizer *)gesture {
     if (gesture.state != UIGestureRecognizerStateBegan) return;
     if (self.autoSpinActive || self.spinning || self.jackpotActive || self.freeSpinsRemaining > 0) return;
@@ -222,6 +246,10 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     self.autoSpinFromDriver = YES;
     [self spin];
 }
+- (void)ez_stopAutoSpinOnBackground {
+    [self stopAutoSpin];
+}
+
 - (void)stopAutoSpin { self.autoSpinActive = NO; self.autoSpinsRemaining = 0; self.autoSpinPaidToken++; [self updateAutoButton]; }
 - (void)schedulePaidAutoSpin {
     if (!self.autoSpinActive || self.spinning || self.jackpotActive || self.freeSpinsRemaining > 0) return;
@@ -337,6 +365,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     }];
 }
 - (void)spin {
+    if (self.spinHoldConsumed) { self.spinHoldConsumed = NO; return; }
     if (self.jackpotActive) { if (self.autoSpinActive) [self stopAutoSpin]; return; }
     if (self.spinning) { [self slamStop]; return; }
     if (self.autoSpinActive && !self.autoSpinFromDriver && self.freeSpinsRemaining == 0) { [self stopAutoSpin]; return; }
@@ -383,7 +412,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     [self plunderShuffleTick:animationID];
     NSMutableDictionary *spinBody = [@{ @"bet_coins": @(self.betCoins) } mutableCopy]; if (self.vipMode) spinBody[@"vip"] = @YES;
     [self request:spinBody completion:^(NSDictionary *result, NSString *error) {
-        if (error || ![result[@"reels"] isKindOfClass:NSArray.class]) { [EZAppErrorReporter reportSource:@"plunder_bay" code:@"spin_failed" message:error]; [self finishWithError:error ?: @"Spin failed; balance unchanged."]; [self refreshState]; if ([error.localizedLowercaseString containsString:@"insufficient"]) [self showCoinStore]; return; }
+        if (error || ![result[@"reels"] isKindOfClass:NSArray.class]) { [EZAppErrorReporter reportSource:@"plunder_bay" code:@"spin_failed" message:error]; [self finishWithError:error ?: NSLocalizedString(@"BRPlunderBay.SpinFailedBalanceUnchanged", nil)]; [self refreshState]; if ([error.localizedLowercaseString containsString:@"insufficient"]) [self showCoinStore]; return; }
         [self reveal:result];
     }];
 }
@@ -462,7 +491,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
 // (bells, cannon, coins, win banner) all still run.
 - (void)settleSpin:(NSDictionary *)result {
         [self stopDrumRoll]; [self stopReelsSound];
-        NSInteger payout=PlunderInteger(result[@"payout"]),balance=PlunderInteger(result[@"balance"]),awarded=PlunderInteger(result[@"free_spins_awarded"]),scatters=PlunderInteger(result[@"scatter_count"]);
+        [EZRewardsManager.shared syncSoon]; NSInteger payout=PlunderInteger(result[@"payout"]),balance=PlunderInteger(result[@"balance"]),awarded=PlunderInteger(result[@"free_spins_awarded"]),scatters=PlunderInteger(result[@"scatter_count"]);
         if (scatters >= 3) [self playBells];
         self.freeSpinsRemaining=PlunderInteger(result[@"free_spins_remaining"]); [self updateBonusLabel];
         BOOL wasFreeSpin=PlunderBool(result[@"was_free_spin"]);
@@ -490,7 +519,13 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
             if ([paySymbol isEqualToString:@"cannon"]) { cannonLine = YES; break; }
         }
         if (cannonLine) [self playCannon];
-        NSInteger totalBet = MAX(1, PlunderInteger(result[@"wager"]));
+        // Win tiers measure payout against the spin's real bet. The
+        // server's "wager" is the amount CHARGED — 0 on free spins —
+        // which made a 150 payout on a 100 bet read as a 150x MEGA
+        // WIN during bonus and claim spins. "bet_coins" is the
+        // validated bet for every spin, free ones included (a free
+        // spin must play at its stored bet or the server rejects it).
+        NSInteger totalBet = MAX(1, PlunderInteger(result[@"bet_coins"]));
         BOOL jackpot = payout > 0 && PlunderBool(result[@"is_jackpot"]);
         if (winLines.count) {
             NSInteger linePasses = jackpot ? MAX(1, (NSInteger)ceil(9.0 / (1.55 * winLines.count))) : (winLines.count<=2?4:winLines.count<=4?3:2);
@@ -503,15 +538,16 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
         BOOL showSessionTotal = wasFreeSpin && self.freeSpinsRemaining == 0 && self.freeSpinSessionTotal > 0;
         if (jackpot) {
             [self showJackpot:payout pauseForFreeSpinSummary:showSessionTotal];
+            [self.winGIF captureCelebration];
         } else {
-            if (payout > 0) [BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:totalBet];
+            if (payout > 0 && [BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:totalBet]) [self.winGIF captureCelebration];
             if (payout || awarded) [self showWin:payout awarded:awarded];
         }
         self.pendingSpinResult = nil;
         self.spinning=NO; self.spinButton.enabled=self.maxButton.enabled=YES; [self updateBonusLabel];
         NSTimeInterval presentationDelay = jackpot ? 7.05 : 0;
         if (balance==0 && self.freeSpinsRemaining==0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((presentationDelay + .5)*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ if (self.view.window) [self showCoinStore]; });
-        if (showSessionTotal) { NSInteger total=self.freeSpinSessionTotal; self.freeSpinSessionTotal=0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((presentationDelay + .75)*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ if (self.view.window) [self showFreeSpinsComplete:total]; }); }
+        if (showSessionTotal) { NSInteger total=self.freeSpinSessionTotal; self.freeSpinSessionTotal=0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((presentationDelay + .75)*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ if (self.view.window) { [self showFreeSpinsComplete:total]; if (total >= 20 * totalBet) [self.winGIF captureCelebration]; } }); }
         // A win's line celebration is still running at this point, and
         // it schedules the next spin itself when it finishes — starting
         // one here would cut it off after 0.45s. No win, no wait.
@@ -803,7 +839,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
 
 - (void)showWin:(NSInteger)payout awarded:(NSInteger)awarded {
     UIView *overlay=[[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; overlay.userInteractionEnabled=NO; [self.winOverlay removeFromSuperview]; self.winOverlay=overlay; self.celebrating=YES; [self.view addSubview:overlay];
-    NSString *winTitle = awarded ? [NSString stringWithFormat:@"🧭 %ld FREE SPINS", (long)awarded] : @"WINNER!";
+    NSString *winTitle = awarded ? [NSString stringWithFormat:NSLocalizedString(@"BRPlunderBay.LdFreeSpins", nil), (long)awarded] : NSLocalizedString(@"BRPlunderBay.Winner", nil);
     NSString *winSub = payout ? [NSString stringWithFormat:@"+%ld COINS", (long)payout] : @"";
     UIView *card = [BRSlotChrome winBannerWithTitle:winTitle subtitle:winSub width:self.view.bounds.size.width - 44];
     card.frame = CGRectMake(22, CGRectGetMinY(self.view.safeAreaLayoutGuide.layoutFrame) + 8, self.view.bounds.size.width - 44, [BRSlotChrome winBannerHeight]);
@@ -813,7 +849,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
 }
 - (void)showFreeSpinsComplete:(NSInteger)total {
     UIView *overlay=[[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; overlay.userInteractionEnabled=NO; [self.winOverlay removeFromSuperview]; self.winOverlay=overlay; self.celebrating=YES; [self.view addSubview:overlay];
-    UIView *card = [BRSlotChrome winBannerWithTitle:@"⚓ FREE SPINS COMPLETE!" subtitle:[NSString stringWithFormat:@"TOTAL WON  +%ld COINS", (long)total] width:self.view.bounds.size.width - 44];
+    UIView *card = [BRSlotChrome winBannerWithTitle:NSLocalizedString(@"BRPlunderBay.FreeSpinsComplete", nil) subtitle:[NSString stringWithFormat:NSLocalizedString(@"BRPlunderBay.TotalWonLdCoins", nil), (long)total] width:self.view.bounds.size.width - 44];
     card.frame = CGRectMake(22, CGRectGetMinY(self.view.safeAreaLayoutGuide.layoutFrame) + 8, self.view.bounds.size.width - 44, [BRSlotChrome winBannerHeight]);
     [overlay addSubview:card];
     [self coinWave:overlay];
@@ -827,4 +863,9 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     [NSLayoutConstraint activateConstraints:@[[text.topAnchor constraintEqualToAnchor:sheet.view.safeAreaLayoutGuide.topAnchor],[text.leadingAnchor constraintEqualToAnchor:sheet.view.leadingAnchor],[text.trailingAnchor constraintEqualToAnchor:sheet.view.trailingAnchor],[text.bottomAnchor constraintEqualToAnchor:sheet.view.safeAreaLayoutGuide.bottomAnchor]]];
     [self presentViewController:sheet animated:YES completion:nil];
 }
+- (BRWinGIFRecorder *)winGIF {
+    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"plunder-bay-big-win"];
+    return _winGIF;
+}
+
 @end

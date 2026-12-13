@@ -44,7 +44,7 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.TopUp.Starter" = "Coin Başlangıç Paketi";
 
@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "TEK SEFERLİK YÜKLEMELER";
 
-"EZCoinStore.DailyCoins" = "🎁 Günlük Coinler";
+"EZCoinStore.DailyCoins" = "🎁 Ücretsiz coin + spin · 4 sa";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld Ücretsiz!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld coin + spin!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 Ücretsiz Coinler!";
+"EZCoinStore.DailyCoins.Free" = "🎁 Ücretsiz coin + spin!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 Sonraki: %ld sa %ld dk";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "Oturum Açılmadı";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "Günlük coinlerinizi almak için lütfen oturum açın.";
+"EZCoinStore.Alert.SignInDailyCoins" = "Ücretsiz coin ve spinlerinizi almak için lütfen oturum açın.";
 
 "EZCoinStore.Alert.NetworkError" = "Ağ Hatası";
 
@@ -146,3 +146,14 @@
 "EZCoinStore.FreeSpins.Message" = "Brainrot Slots'ta %ld ücretsiz dönüş kazandınız — bir deneyin!";
 "EZCoinStore.FreeSpins.PlayNow" = "Şimdi Oyna";
 "EZCoinStore.FreeSpins.Later" = "Sonra";
+"EZCoinStore.RecommendedPlanTitle" = "Sizin için harika bir plan";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 Şükran Günü'n kutlu olsun!";
+"EZCoinStore.Greeting.Winter" = "🎄 İyi tatiller!";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ %@ içinde bitiyor";
+"EZCoinStore.Sale.NormallyFormat" = "Normalde %@ jeton";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "İlk fatura dönemi %ldX jeton alır";
+"EZCoinStore.WebStore.Title" = "Web sitemizden jeton satın al";
+"EZCoinStore.WebStore.SaleLineFormat" = "Her pakette + ilk abonelik döneminde %ldX JETON";
+"EZCoinStore.WebStore.Hint" = "EZ Coin web mağazasını Safari'de açar";

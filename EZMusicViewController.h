@@ -37,6 +37,9 @@ typedef NS_ENUM(NSInteger, EZMusicReferenceMode) {
 };
 
 @interface EZMusicViewController : UIViewController
+/// Optional prompt text placed in the Create prompt field on open
+/// (first-run onboarding passes the style the user picked).
+@property (nonatomic, copy, nullable) NSString *initialPrompt;
 /// Opens Create with a locally prepared audio reference (for example a TTS
 /// clip or an imported video whose audio was extracted). This initializer uses
 /// source mode so the supplied clip becomes part of the composition.

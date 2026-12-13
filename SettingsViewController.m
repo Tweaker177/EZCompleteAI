@@ -18,8 +18,10 @@
     #import "EZCoinStoreViewController.h"
     #import "EZPoliciesViewController.h"
     #import "EZGitHubSettingsViewController.h"
+    #import "EZGitHubService.h"
     #import "EZTheme.h"
     #import "EZAuthManager.h"
+    #import "EZSupabaseConfig.h"
     #import "EZEntitlementManager.h"
     #import "EZReferralManager.h"
     #import "helpers.h"
@@ -27,6 +29,7 @@
     #import <Vision/Vision.h>
 
     static NSString * const kHelperTemperatureDefaultsKey = @"helperTemperature";
+    static NSString * const kEZReferralCardTemplateURL = @"https://games.ezcompleteai.com/play/assets/referral-card-template.jpg";
     static NSString * const kSpeedModeDefaultsKey       = @"fastMode";
 
     // Speed modes in segment order. Index 1 (@"standard") is the default and
@@ -37,109 +40,6 @@
 
     // PayPal sandbox plan ID — replace with live Plan ID before release
     static NSString * const kPayPalPlanID = @"P-1HW38522AL709604TNHUUASA";
-
-    // ── NSFW (Seahorse) enrollment helpers ────────────────────────────────
-    // Compiled out of the App Store build (PR #202): the whole Seahorse
-    // feature — helpers, Settings section, and enrollment calls — must
-    // not ship in the store build.
-#if !APPSTORE
-    // Slim copies of the ID picker and the on-device face crop that live in
-    // ViewController.m for the chat flow — file-local there, so these are
-    // separate statics here. The picker class is renamed because
-    // ViewController's EZSeahorseIDPicker is a real Objective-C class and
-    // the name cannot repeat at link time.
-    @interface EZSettingsSeahorseIDPicker : NSObject <UIImagePickerControllerDelegate, UINavigationControllerDelegate>
-    @property (nonatomic, copy) void (^completion)(UIImage * _Nullable);
-    + (void)pickFromViewController:(UIViewController *)presenter
-                        completion:(void (^)(UIImage * _Nullable))completion;
-    @end
-
-    static EZSettingsSeahorseIDPicker *EZSettingsActiveSeahorsePicker = nil;
-
-    @implementation EZSettingsSeahorseIDPicker
-
-    + (void)pickFromViewController:(UIViewController *)presenter
-                        completion:(void (^)(UIImage * _Nullable))completion {
-        if (![UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypePhotoLibrary]) {
-            if (completion) completion(nil);
-            return;
-        }
-        EZSettingsSeahorseIDPicker *picker = [[EZSettingsSeahorseIDPicker alloc] init];
-        picker.completion = completion;
-        EZSettingsActiveSeahorsePicker = picker;
-        UIImagePickerController *ipc = [[UIImagePickerController alloc] init];
-        ipc.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
-        ipc.delegate = picker;
-        ipc.allowsEditing = NO;
-        [presenter presentViewController:ipc animated:YES completion:nil];
-    }
-
-    - (void)imagePickerController:(UIImagePickerController *)picker
-            didFinishPickingMediaWithInfo:(NSDictionary<UIImagePickerControllerInfoKey, id> *)info {
-        UIImage *image = info[UIImagePickerControllerOriginalImage];
-        void (^completion)(UIImage *) = self.completion;
-        [picker dismissViewControllerAnimated:YES completion:^{
-            EZSettingsActiveSeahorsePicker = nil;
-            if (completion) completion(image);
-        }];
-    }
-
-    - (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
-        void (^completion)(UIImage *) = self.completion;
-        [picker dismissViewControllerAnimated:YES completion:^{
-            EZSettingsActiveSeahorsePicker = nil;
-            if (completion) completion(nil);
-        }];
-    }
-
-    @end
-
-    // Face-crops an image ON DEVICE (Vision): largest face, head-and-
-    // shoulders JPEG, or nil when no usable face is present. Same math as
-    // the chat flow's crop — the server compares against crops made this
-    // way, so the two must stay in step.
-    static NSData * _Nullable EZSettingsSeahorseFaceCropJPEGData(UIImage *image) {
-        if (!image) return nil;
-        UIGraphicsImageRendererFormat *format = [[UIGraphicsImageRendererFormat alloc] init];
-        format.scale = 1.0;
-        UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:image.size format:format];
-        UIImage *flat = [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull ctx) {
-            [image drawInRect:CGRectMake(0, 0, image.size.width, image.size.height)];
-        }];
-        CGImageRef cg = flat.CGImage;
-        if (!cg) return nil;
-
-        VNDetectFaceRectanglesRequest *request = [[VNDetectFaceRectanglesRequest alloc] init];
-        VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:cg options:@{}];
-        NSError *detectError = nil;
-        if (![handler performRequests:@[request] error:&detectError]) return nil;
-
-        VNFaceObservation *best = nil;
-        CGFloat bestArea = 0;
-        for (VNFaceObservation *obs in request.results) {
-            CGFloat area = obs.boundingBox.size.width * obs.boundingBox.size.height;
-            if (area > bestArea) { bestArea = area; best = obs; }
-        }
-        if (!best) return nil;
-
-        CGFloat W = (CGFloat)CGImageGetWidth(cg);
-        CGFloat H = (CGFloat)CGImageGetHeight(cg);
-        CGRect bb = best.boundingBox; // normalized, origin at bottom-left
-        CGFloat fx = bb.origin.x * W;
-        CGFloat fw = bb.size.width * W;
-        CGFloat fh = bb.size.height * H;
-        CGFloat fyTop = (1.0 - bb.origin.y - bb.size.height) * H; // top-left origin
-        CGRect crop = CGRectMake(fx - fw * 0.45, fyTop - fh * 0.75, fw * 1.9, fh * 2.3);
-        crop = CGRectIntersection(crop, CGRectMake(0, 0, W, H));
-        if (CGRectIsNull(crop) || crop.size.width < 40 || crop.size.height < 40) return nil;
-
-        CGImageRef croppedRef = CGImageCreateWithImageInRect(cg, crop);
-        if (!croppedRef) return nil;
-        UIImage *cropImage = [UIImage imageWithCGImage:croppedRef];
-        CGImageRelease(croppedRef);
-        return UIImageJPEGRepresentation(cropImage, 0.7);
-    }
-#endif // !APPSTORE — Seahorse enrollment helpers
 
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -154,38 +54,10 @@
 
     // ── Subscription ──────────────────────────────────────────────────────────────
     @property (nonatomic, strong) UILabel  *subscriptionStatusLabel;
-#if !APPSTORE
-    @property (nonatomic, strong) UILabel  *seahorseStatusLabel;
-    @property (nonatomic, strong) UIButton *seahorseSlot1Button;
-    @property (nonatomic, strong) UIButton *seahorsePartnerButton;
-    @property (nonatomic, strong) UIButton *seahorseRemovePartnerButton;
-    @property (nonatomic, strong) UIButton *seahorseRemoveMineButton;
-    @property (nonatomic, strong) NSDictionary *seahorseEligibility;
-    @property (nonatomic) BOOL seahorseLoaded;
-    @property (nonatomic) BOOL seahorseBusy;
-    - (UILabel *)addWrappingLabel:(NSString *)text y:(CGFloat *)y minHeight:(CGFloat)minHeight;
-    - (UIButton *)addSeahorseButton:(NSString *)title color:(UIColor *)color
-                             action:(SEL)action y:(CGFloat *)y w:(CGFloat)width;
-    - (void)seahorsePost:(NSDictionary *)body
-              completion:(void (^)(NSDictionary * _Nullable json))completion;
-    - (void)refreshSeahorseStatus;
-    - (BOOL)seahorseSupported;
-    - (NSDictionary *)seahorseEnrollmentForSlot:(NSInteger)slot;
-    - (BOOL)seahorseSlot:(NSInteger)slot hasFlag:(NSString *)flag;
-    - (void)setSeahorseButton:(UIButton *)button enabled:(BOOL)enabled;
-    - (void)updateSeahorseUI;
-    - (void)seahorseVerifyMineTapped;
-    - (void)seahorseVerifyPartnerTapped;
-    - (void)seahorseBeginVerifySlot:(NSInteger)slot;
-    - (void)seahorseSubmitIDImage:(UIImage *)image slot:(NSInteger)slot
-                  alreadyVerified:(BOOL)alreadyVerified;
-    - (void)seahorseRemovePartnerTapped;
-    - (void)seahorseRemoveMineTapped;
-    - (void)seahorseConfirmRemoveSlot:(NSInteger)slot;
-    - (void)seahorseRemoveSlot:(NSInteger)slot;
-#endif // !APPSTORE
     @property (nonatomic, strong) UILabel  *coinBalanceLabel;
     @property (nonatomic, strong) UILabel  *referralCodeLabel;
+    @property (nonatomic, strong) UIImageView *referralCardView;
+    @property (nonatomic, strong) UIImage     *referralTemplateImage;
 
     // ── System prompt ─────────────────────────────────────────────────────────────
     @property (nonatomic, strong) UITextView   *systemMsgView;
@@ -208,6 +80,10 @@
 
     // ── Helper direct answers ─────────────────────────────────────────────────────
     @property (nonatomic, strong) UISwitch     *helperDirectAnswersSwitch;
+    @property (nonatomic, strong) UIButton     *githubButton;
+#ifdef DEBUG
+    @property (nonatomic, strong) UISwitch     *slotTestModeSwitch;
+#endif
 
     // ── ElevenLabs TTS ────────────────────────────────────────────────────────────
     @property (nonatomic, strong) UITextField  *elVoiceField;
@@ -241,7 +117,7 @@
 
     - (void)viewDidLoad {
         [super viewDidLoad];
-        self.title = @"Settings";
+        self.title = NSLocalizedString(@"EZSettings.Settings", nil);
         self.view.backgroundColor = [EZTheme chatBackgroundColor];
         self.navigationController.navigationBar.standardAppearance   = [EZTheme navigationBarAppearance];
         self.navigationController.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
@@ -275,11 +151,9 @@
     - (void)viewWillAppear:(BOOL)animated {
         [super viewWillAppear:animated];
         [self refreshSubscriptionDisplay];
+        [self refreshGitHubButton];
         [EZReferralManager applyPendingReferralCode];
         [self refreshReferralCodeLabel];
-#if !APPSTORE
-        [self refreshSeahorseStatus];
-#endif
     }
 
     - (void)dealloc {
@@ -337,7 +211,7 @@
         UILabel *versionLabel    = [[UILabel alloc] initWithFrame:CGRectMake(20, y, w, 20)];
         versionLabel.adjustsFontSizeToFitWidth = YES;
         versionLabel.minimumScaleFactor = 0.5;
-        versionLabel.text        = [NSString stringWithFormat:@"EZCompleteAI  v%@  (build %@)",
+        versionLabel.text        = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.EzcompleteaiVBuild", nil),
                                      appVersion, buildNumber];
         versionLabel.font        = [UIFont systemFontOfSize:12];
         versionLabel.textColor   = [EZTheme secondaryTextColor];
@@ -346,21 +220,21 @@
         y += 30;
 
         // ── GitHub ────────────────────────────────────────────────────────────────
-        [self addSection:@"🐙 GitHub" y:&y];
-        [self addLabel:@"Let chat models read your repos (and, if you allow it, propose changes)." y:&y];
-        [self addButton:@"Connect / Manage GitHub"
+        [self addSection:NSLocalizedString(@"EZSettings.Github", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.LetChatModelsReadYourRepos", nil) y:&y];
+        self.githubButton = [self addButton:NSLocalizedString(@"EZSettings.ConnectGithub", nil)
                   color:[UIColor systemGrayColor]
                  action:@selector(openGitHubSettings)
                       y:&y w:w];
 
         // ── Subscription ─────────────────────────────────────────────────────────
-        [self addSection:@"💎 Subscription" y:&y];
+        [self addSection:NSLocalizedString(@"EZSettings.Subscription", nil) y:&y];
 
         self.subscriptionStatusLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, y, w, 33)];
         self.subscriptionStatusLabel.numberOfLines = 2;
         self.subscriptionStatusLabel.font = [UIFont systemFontOfSize:13];
         self.subscriptionStatusLabel.textColor = [EZTheme secondaryTextColor];
-        self.subscriptionStatusLabel.text = @"Loading...";
+        self.subscriptionStatusLabel.text = NSLocalizedString(@"EZSettings.Loading", nil);
         [self.scrollView addSubview:self.subscriptionStatusLabel];
         y += 39;
 
@@ -373,37 +247,48 @@
         [self.scrollView addSubview:self.coinBalanceLabel];
         y += 30;
 
-        [self addButton:@"💎 Subscribe / Manage Subscription"
+        [self addButton:NSLocalizedString(@"EZSettings.SubscribeManageSubscription", nil)
                   color:[UIColor systemBlueColor]
                  action:@selector(openSubscribePage)
                       y:&y w:w];
 
-        [self addButton:@"🔄 Restore / Refresh Subscription"
+        [self addButton:NSLocalizedString(@"EZSettings.RestoreRefreshSubscription", nil)
                   color:[UIColor systemGreenColor]
                  action:@selector(refreshSubscription)
                       y:&y w:w];
 
-        [self addButton:@"🚪 Sign Out"
+        [self addButton:NSLocalizedString(@"EZSettings.SignOut", nil)
                   color:[UIColor systemGrayColor]
                  action:@selector(signOut)
                       y:&y w:w];
 
         // ── Invite Friends ───────────────────────────────────────────────────────
-        [self addSection:@"🎁 Invite Friends" y:&y];
-        self.referralCodeLabel = [self addLabel:@"Your referral code: …" y:&y];
-        [self addLabel:@"Friends who sign up with your code get 200 free coins — and so do you." y:&y];
-        [self addButton:@"📋 Copy My Referral Code"
+        [self addSection:NSLocalizedString(@"EZSettings.InviteFriends", nil) y:&y];
+        self.referralCodeLabel = [self addLabel:NSLocalizedString(@"EZSettings.YourReferralCode", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.FriendsWhoSignUpWithYour", nil) y:&y];
+        self.referralCardView = [[UIImageView alloc] initWithFrame:CGRectMake(20, y, w, w)];
+        self.referralCardView.contentMode = UIViewContentModeScaleAspectFit;
+        self.referralCardView.layer.cornerRadius = 12;
+        self.referralCardView.clipsToBounds = YES;
+        self.referralCardView.userInteractionEnabled = YES;
+        [self.referralCardView addGestureRecognizer:[[UITapGestureRecognizer alloc]
+            initWithTarget:self action:@selector(shareReferralCard)]];
+        [self.scrollView addSubview:self.referralCardView];
+        y += w + 4;
+        [self addLabel:NSLocalizedString(@"EZSettings.TapTheCardToShareIt", nil) y:&y];
+        [self loadReferralTemplate];
+        [self addButton:NSLocalizedString(@"EZSettings.CopyMyReferralCode", nil)
                   color:[UIColor systemTealColor]
                  action:@selector(copyReferralCode)
                       y:&y w:w];
-        [self addButton:@"📤 Share EZCompleteAI"
+        [self addButton:NSLocalizedString(@"EZSettings.ShareEzcompleteai", nil)
                   color:[UIColor systemIndigoColor]
-                 action:@selector(shareApp)
+                 action:@selector(shareReferralCard)
                       y:&y w:w];
 
         // ── OpenAI ───────────────────────────────────────────────────────────────
         // ── Model Preferences ─────────────────────────────────────────────────────
-        [self addLabel:@"Model Preferences (Optional):" y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.ModelPreferencesOptional", nil) y:&y];
 
         CGFloat minTextViewHeight = 80.0;
         self.systemMsgView = [[UITextView alloc] initWithFrame:CGRectMake(20, y, w, minTextViewHeight)];
@@ -421,89 +306,91 @@
         [self.scrollView addSubview:self.systemMsgView];
         y += minTextViewHeight + 10;
 
-        // ── Sliders ───────────────────────────────────────────────────────────────
-        self.tempLabel  = [self addLabel:@"Temperature: 0.70" y:&y];
+#ifdef DEBUG
+        // ── Sliders (debug builds only — release builds use standard settings) ──
+        self.tempLabel  = [self addLabel:NSLocalizedString(@"EZSettings.Temperature070", nil) y:&y];
         self.tempSlider = [self addSlider:w y:&y min:0 max:2];
-        self.helperTempLabel  = [self addLabel:@"Helper Temperature: 0.20" y:&y];
+        self.helperTempLabel  = [self addLabel:NSLocalizedString(@"EZSettings.HelperTemperature020", nil) y:&y];
         self.helperTempSlider = [self addSlider:w y:&y min:0 max:0.5f];
-        self.freqLabel  = [self addLabel:@"Freq Penalty: 0.00" y:&y];
+        self.freqLabel  = [self addLabel:NSLocalizedString(@"EZSettings.FreqPenalty000", nil) y:&y];
         self.freqSlider = [self addSlider:w y:&y min:-2 max:2];
+#endif
 
         // ── Speed Mode ────────────────────────────────────────────────────────────
-        [self addSection:@"⚡ Speed" y:&y];
-        [self addLabel:@"Response speed:" y:&y];
-        self.speedModeControl = [[UISegmentedControl alloc] initWithItems:@[@"Flex", @"Normal", @"Fast", @"Ultrafast"]];
+        [self addSection:NSLocalizedString(@"EZSettings.Speed", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.ResponseSpeed", nil) y:&y];
+        self.speedModeControl = [[UISegmentedControl alloc] initWithItems:@[NSLocalizedString(@"EZSettings.Flex", nil), NSLocalizedString(@"EZSettings.Normal", nil), NSLocalizedString(@"EZSettings.Fast", nil), NSLocalizedString(@"EZSettings.Ultrafast", nil)]];
         self.speedModeControl.frame = CGRectMake(20, y, w, 32);
         [self.scrollView addSubview:self.speedModeControl];
         y += 42;
-        [self addLabel:@"Flex: slower, half price · Fast: 2× · Ultrafast: 6× (Sol & Astra only)" y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.FlexSlowerHalfPriceFast2", nil) y:&y];
 
         // ── Web Search ────────────────────────────────────────────────────────────
-        [self addSection:@"🌐 Web Search" y:&y];
-        [self addLabel:@"Enable web search by default:" y:&y];
+        [self addSection:NSLocalizedString(@"EZSettings.WebSearch", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.EnableWebSearchByDefault", nil) y:&y];
         self.webSearchSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(w - 30, y - 28, 51, 31)];
         self.webSearchSwitch.onTintColor = [EZTheme goldColor];
         [self.scrollView addSubview:self.webSearchSwitch];
-        [self addLabel:@"Location hint (optional city):" y:&y];
-        self.webLocationField = [self addField:w y:&y placeholder:@"e.g. Miami, FL"];
+        [self addLabel:NSLocalizedString(@"EZSettings.LocationHintOptionalCity", nil) y:&y];
+        self.webLocationField = [self addField:w y:&y placeholder:NSLocalizedString(@"EZSettings.EGMiamiFl", nil)];
 
         // ── Helper Direct Answers ─────────────────────────────────────────────────
-        [self addSection:@"⚡ Helper Direct Answers" y:&y];
-        [self addLabel:@"Enable helper direct answers:" y:&y];
+        [self addSection:NSLocalizedString(@"EZSettings.HelperDirectAnswers", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.EnableHelperDirectAnswers", nil) y:&y];
         self.helperDirectAnswersSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(w - 30, y - 28, 51, 31)];
         self.helperDirectAnswersSwitch.onTintColor = [EZTheme goldColor];
         [self.scrollView addSubview:self.helperDirectAnswersSwitch];
 
         // ── ElevenLabs TTS ────────────────────────────────────────────────────────
-        [self addSection:@"🎙 ElevenLabs TTS" y:&y];
-        [self addLabel:@"Voice ID (preset or cloned):" y:&y];
-        self.elVoiceField = [self addField:w y:&y placeholder:@"Voice ID"];
+        [self addSection:NSLocalizedString(@"EZSettings.ElevenlabsTts", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.VoiceIdPresetOrCloned", nil) y:&y];
+        self.elVoiceField = [self addField:w y:&y placeholder:NSLocalizedString(@"EZSettings.VoiceId", nil)];
 
         // Voice settings for text-to-speak: saved the moment a
         // slider moves, and sent with every TTS request (the text
         // to speak screen and chat speech both use them).
-        self.elStabilityLabel  = [self addLabel:@"Stability: 0.50" y:&y];
+        self.elStabilityLabel  = [self addLabel:NSLocalizedString(@"EZSettings.Stability050", nil) y:&y];
         self.elStabilitySlider = [self addSlider:w y:&y min:0 max:1];
         self.elStabilitySlider.value = [EZTTSVoiceService savedStability];
         [self.elStabilitySlider addTarget:self action:@selector(elVoiceSettingChanged:) forControlEvents:UIControlEventValueChanged];
 
-        self.elStyleLabel  = [self addLabel:@"Style: 0.00" y:&y];
+        self.elStyleLabel  = [self addLabel:NSLocalizedString(@"EZSettings.Style000", nil) y:&y];
         self.elStyleSlider = [self addSlider:w y:&y min:0 max:1];
         self.elStyleSlider.value = [EZTTSVoiceService savedStyle];
         [self.elStyleSlider addTarget:self action:@selector(elVoiceSettingChanged:) forControlEvents:UIControlEventValueChanged];
 
-        self.elSimilarityLabel  = [self addLabel:@"Similarity: 0.75" y:&y];
+        self.elSimilarityLabel  = [self addLabel:NSLocalizedString(@"EZSettings.Similarity075", nil) y:&y];
         self.elSimilaritySlider = [self addSlider:w y:&y min:0 max:1];
         self.elSimilaritySlider.value = [EZTTSVoiceService savedSimilarityBoost];
         [self.elSimilaritySlider addTarget:self action:@selector(elVoiceSettingChanged:) forControlEvents:UIControlEventValueChanged];
 
-        self.elSpeedLabel  = [self addLabel:@"Speed: 1.00" y:&y];
+        self.elSpeedLabel  = [self addLabel:NSLocalizedString(@"EZSettings.Speed100", nil) y:&y];
         self.elSpeedSlider = [self addSlider:w y:&y min:0.7f max:1.2f];
         self.elSpeedSlider.value = [EZTTSVoiceService savedSpeed];
         [self.elSpeedSlider addTarget:self action:@selector(elVoiceSettingChanged:) forControlEvents:UIControlEventValueChanged];
 
-        [self addLabel:@"Speaker boost:" y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.SpeakerBoost", nil) y:&y];
         self.elSpeakerBoostSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(w - 30, y - 28, 51, 31)];
         self.elSpeakerBoostSwitch.onTintColor = [EZTheme goldColor];
         self.elSpeakerBoostSwitch.on = [EZTTSVoiceService savedSpeakerBoost];
         [self.elSpeakerBoostSwitch addTarget:self action:@selector(elVoiceSettingChanged:) forControlEvents:UIControlEventValueChanged];
         [self.scrollView addSubview:self.elSpeakerBoostSwitch];
 
-        [self addButton:@"↩️ Reset Voice Settings"
+        [self addButton:NSLocalizedString(@"EZSettings.ResetVoiceSettings", nil)
                   color:[UIColor systemGrayColor]
                  action:@selector(resetELVoiceSettings)
                       y:&y w:w];
         [self refreshELVoiceLabels];
 
-        [self addButton:@"🔊 Open Text to Speech"
+        [self addButton:NSLocalizedString(@"EZSettings.OpenTextToSpeech", nil)
                   color:[UIColor systemCyanColor]
                  action:@selector(openTextToSpeech)
                       y:&y w:w];
 
         // ── ElevenLabs Voice Cloning ──────────────────────────────────────────────
-        [self addSection:@"🎤 Voice Cloning (ElevenLabs)" y:&y];
-        [self addLabel:@"Upload an audio sample to create a custom voice clone." y:&y];
-        [self addButton:@"🎤 Voice Cloning & Management"
+        [self addSection:NSLocalizedString(@"EZSettings.VoiceCloningElevenlabs", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.UploadAnAudioSampleToCreate", nil) y:&y];
+        [self addButton:NSLocalizedString(@"EZSettings.VoiceCloningManagement", nil)
                   color:[UIColor systemPurpleColor]
                  action:@selector(openElevenLabsCloneVC)
                       y:&y w:w];
@@ -511,92 +398,88 @@
         // The app's voice features run on ElevenLabs; users who want their
         // own account go through the affiliate link (disclosed, as the
         // affiliate program's terms require).
-        [self addButton:@"🎧 Get ElevenLabs"
+        [self addButton:NSLocalizedString(@"EZSettings.GetElevenlabs", nil)
                   color:[UIColor systemOrangeColor]
                  action:@selector(openElevenLabsAffiliate)
                       y:&y w:w];
-        [self addLabel:@"Affiliate link — I may earn a commission at no extra cost to you." y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.AffiliateLinkIMayEarnA", nil) y:&y];
 
         y += 35;
 /*
         // ── Sora Text-to-Video ────────────────────────────────────────────────────
-        [self addSection:@"🎬 Sora Text-to-Video" y:&y];
+        [self addSection:NSLocalizedString(@"EZSettings.SoraTextToVideo", nil) y:&y];
 
-        [self addLabel:@"Model:" y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.Model", nil) y:&y];
         self.soraModelField = [self addField:w y:&y placeholder:@"sora-2"];
         self.soraModelField.userInteractionEnabled = NO;
         UIButton *soraModelBtn = [UIButton buttonWithType:UIButtonTypeSystem];
         soraModelBtn.frame = CGRectMake(w - 74, y - 50, 84, 40);
-        [soraModelBtn setTitle:@"Choose" forState:UIControlStateNormal];
+        [soraModelBtn setTitle:NSLocalizedString(@"EZSettings.Choose", nil) forState:UIControlStateNormal];
         [soraModelBtn addTarget:self action:@selector(pickSoraModel)
               forControlEvents:UIControlEventTouchUpInside];
         [self.scrollView addSubview:soraModelBtn];
 
-        [self addLabel:@"Resolution:" y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.Resolution", nil) y:&y];
         self.soraSizeField = [self addField:w y:&y placeholder:@"1280x720"];
         self.soraSizeField.userInteractionEnabled = NO;
         UIButton *soraResBtn = [UIButton buttonWithType:UIButtonTypeSystem];
         soraResBtn.frame = CGRectMake(w - 74, y - 50, 84, 40);
-        [soraResBtn setTitle:@"Choose" forState:UIControlStateNormal];
+        [soraResBtn setTitle:NSLocalizedString(@"EZSettings.Choose", nil) forState:UIControlStateNormal];
         [soraResBtn addTarget:self action:@selector(pickSoraResolution)
              forControlEvents:UIControlEventTouchUpInside];
         [self.scrollView addSubview:soraResBtn];
 
         self.soraDurationLabel = [self addLabel:
-            @"Duration: 4s  (sora-2: 4/8/12/16s  •  sora-2-pro: 5/10/15/20s)" y:&y];
+            NSLocalizedString(@"EZSettings.Duration4sSora248", nil) y:&y];
         self.soraDurationSlider = [self addSlider:w y:&y min:1 max:20];
         [self.soraDurationSlider addTarget:self action:@selector(updateVideoLabels)
                           forControlEvents:UIControlEventValueChanged];
 */
         // ── AI Memory ─────────────────────────────────────────────────────────────
-        [self addSection:@"🧠 AI Memory" y:&y];
+        [self addSection:NSLocalizedString(@"EZSettings.AiMemory", nil) y:&y];
         y += 8;
-        [self addButton:@"📖 View / Edit Memories"
+        [self addButton:NSLocalizedString(@"EZSettings.ViewEditMemories", nil)
                   color:[UIColor systemGreenColor]
                  action:@selector(openMemoriesViewer)
                       y:&y w:w];
-        [self addButton:@"⭐ Memory Highlights"
+        [self addButton:NSLocalizedString(@"EZSettings.MemoryHighlights", nil)
                   color:[UIColor systemBlueColor]
                  action:@selector(openMemorySummary)
                       y:&y w:w];
-        [self addButton:@"View Helper Stats"
+        [self addButton:NSLocalizedString(@"EZSettings.ViewHelperStats", nil)
                   color:[UIColor systemIndigoColor]
                  action:@selector(showHelperStats)
                       y:&y w:w];
-        [self addButton:@"📄 Legal & Policies"
+        [self addButton:NSLocalizedString(@"EZSettings.LegalPolicies", nil)
                   color:[UIColor systemIndigoColor]
                  action:@selector(openPolicies)
                       y:&y w:w];
-        [self addButton:@"📬 Support & Feedback"
+        [self addButton:NSLocalizedString(@"EZSettings.SupportFeedback", nil)
                   color:[UIColor systemTealColor]
                  action:@selector(openSupportRequest)
                       y:&y w:w];
 
-        // ── NSFW Images (Seahorse) ────────────────────────────────────
-        // Compiled out of the App Store build with the rest of Seahorse.
-#if !APPSTORE
-        [self addSection:@"🔞 NSFW Images (Seahorse)" y:&y];
-        self.seahorseStatusLabel = [self addWrappingLabel:@"Checking enrollment…"
-                                                        y:&y minHeight:40];
-        self.seahorseSlot1Button = [self addSeahorseButton:@"Verify My ID"
-                                                     color:[UIColor systemIndigoColor]
-                                                    action:@selector(seahorseVerifyMineTapped)
-                                                         y:&y w:w];
-        self.seahorsePartnerButton = [self addSeahorseButton:@"Add a Second ID (Partner)"
-                                                       color:[UIColor systemPurpleColor]
-                                                      action:@selector(seahorseVerifyPartnerTapped)
-                                                           y:&y w:w];
-        self.seahorseRemovePartnerButton = [self addSeahorseButton:@"Remove Partner ID"
-                                                              color:[UIColor systemOrangeColor]
-                                                             action:@selector(seahorseRemovePartnerTapped)
-                                                                  y:&y w:w];
-        self.seahorseRemoveMineButton = [self addSeahorseButton:@"Remove My ID"
-                                                           color:[UIColor systemRedColor]
-                                                          action:@selector(seahorseRemoveMineTapped)
-                                                               y:&y w:w];
-        [self addWrappingLabel:@"Only add a partner who has agreed to have their ID checked and their likeness used in your images. Each ID is read once by AI to check the date of birth and is never stored; only the face crop from the ID photo is kept, privately, with your account."
-                             y:&y minHeight:0];
-#endif // !APPSTORE
+#ifdef DEBUG
+        // ── Slot Test Mode (debug builds, owner accounts only) ───────────
+        // While on, this account's slot spins move its balance but write
+        // no ledger or usage rows, so test play never reaches the admin
+        // ledger, the slot leaderboards, or the win stats. The flag lives
+        // server-side (set_ez_test_mode); the server only honors it for
+        // the owner accounts, whatever this switch does.
+        if ([@[ @"a9c287e7-12f7-49d9-9652-f17bc1b05241",
+                @"fa3f4662-28c7-4298-b2e0-fe75877d978d",
+                @"a90bf660-f5b1-42db-b5bb-b1ecc2daac5c",
+                @"c91a9cfc-62b9-41b5-9b43-63a15945b1aa" ]
+                containsObject:[EZAuthManager shared].userId ?: @""]) {
+            [self addSection:NSLocalizedString(@"EZSettings.SlotTestMode", nil) y:&y];
+            [self addLabel:NSLocalizedString(@"EZSettings.TestModeNoLedgerLeaderboards", nil) y:&y];
+            self.slotTestModeSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(w - 30, y - 28, 51, 31)];
+            self.slotTestModeSwitch.onTintColor = [EZTheme goldColor];
+            [self.slotTestModeSwitch addTarget:self action:@selector(slotTestModeToggled) forControlEvents:UIControlEventValueChanged];
+            [self.scrollView addSubview:self.slotTestModeSwitch];
+            [self refreshSlotTestMode];
+        }
+#endif
 
         self.scrollView.contentSize = CGSizeMake(self.view.frame.size.width, y + 30);
     }
@@ -616,32 +499,82 @@
                 BOOL isActive = tier.length > 0 && [status isEqualToString:@"active"];
 
                 if (!refreshed) {
-                    self.subscriptionStatusLabel.text = @"⚠️ Unable to verify subscription";
+                    self.subscriptionStatusLabel.text = NSLocalizedString(@"EZSettings.UnableToVerifySubscription", nil);
                     self.subscriptionStatusLabel.textColor = [UIColor systemOrangeColor];
                 } else if (isActive) {
                     self.subscriptionStatusLabel.text = [NSString stringWithFormat:
-                        @"✅ Active — %@ plan", tier.capitalizedString];
+                        NSLocalizedString(@"EZSettings.ActivePlan", nil), tier.capitalizedString];
                     self.subscriptionStatusLabel.textColor = [UIColor systemGreenColor];
                 } else {
                     self.subscriptionStatusLabel.text = [status isEqualToString:@"coins_only"]
-                        ? @"🪙 Coins only — no active subscription"
-                        : @"❌ No active subscription";
+                        ? NSLocalizedString(@"EZSettings.CoinsOnlyNoActiveSubscription", nil)
+                        : NSLocalizedString(@"EZSettings.NoActiveSubscription", nil);
                     self.subscriptionStatusLabel.textColor = [EZTheme secondaryTextColor];
                 }
                 self.coinBalanceLabel.text = [NSString stringWithFormat:
-                    @"🪙 Coin balance: %ld", (long)balance];
+                    NSLocalizedString(@"EZSettings.CoinBalanceLd", nil), (long)balance];
             });
         }];
     }
 
+#ifdef DEBUG
+    - (void)slotTestModeRPC:(NSString *)name
+                       body:(NSDictionary *)body
+                 completion:(void (^)(NSNumber * _Nullable value))completion {
+        NSString *token = [EZAuthManager shared].accessToken;
+        if (!token.length) { if (completion) completion(nil); return; }
+        NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/rest/v1/rpc/%@", EZSupabaseURL, name]];
+        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+        request.HTTPMethod = @"POST";
+        request.timeoutInterval = 30;
+        [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+        [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+        [request setValue:[NSString stringWithFormat:@"Bearer %@", token]
+       forHTTPHeaderField:@"Authorization"];
+        request.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
+        [[[NSURLSession sharedSession] dataTaskWithRequest:request
+            completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            NSNumber *value = nil;
+            if (data.length) {
+                // The RPCs return a bare true/false, and a top-level
+                // JSON fragment only parses with AllowFragments —
+                // without it the value was always nil and the switch
+                // never reflected the server state.
+                id json = [NSJSONSerialization JSONObjectWithData:data
+                                                          options:NSJSONReadingAllowFragments
+                                                            error:nil];
+                if ([json isKindOfClass:NSNumber.class]) value = json;
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(value); });
+        }] resume];
+    }
+
+    - (void)refreshSlotTestMode {
+        [self slotTestModeRPC:@"get_ez_test_mode" body:@{} completion:^(NSNumber *value) {
+            if (value) self.slotTestModeSwitch.on = value.boolValue;
+        }];
+    }
+
+    - (void)slotTestModeToggled {
+        BOOL on = self.slotTestModeSwitch.on;
+        [self slotTestModeRPC:@"set_ez_test_mode"
+                         body:@{ @"p_enabled": @(on) }
+                   completion:^(NSNumber *value) {
+            // The server refuses non-owner accounts with NO; snap back.
+            if (value && value.boolValue != on) self.slotTestModeSwitch.on = value.boolValue;
+            if (!value) [self refreshSlotTestMode];
+        }];
+    }
+#endif
+
 - (void)refreshReferralCodeLabel {
     NSString *cached = [EZReferralManager cachedReferralCode];
     if (cached.length) {
-        self.referralCodeLabel.text = [NSString stringWithFormat:@"Your referral code: %@", cached];
+        self.referralCodeLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.YourReferralCode5083", nil), cached];
     }
     [EZReferralManager fetchReferralCodeWithCompletion:^(NSString *code) {
         if (code.length) {
-            self.referralCodeLabel.text = [NSString stringWithFormat:@"Your referral code: %@", code];
+            self.referralCodeLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.YourReferralCode5083", nil), code];
         }
     }];
 }
@@ -650,7 +583,7 @@
     [EZReferralManager fetchReferralCodeWithCompletion:^(NSString *code) {
         if (!code.length) return;
         [UIPasteboard generalPasteboard].string = code;
-        self.referralCodeLabel.text = [NSString stringWithFormat:@"Your referral code: %@ (copied)", code];
+        self.referralCodeLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.YourReferralCodeCopied", nil), code];
     }];
 }
 
@@ -659,6 +592,147 @@
         NSString *message = [EZReferralManager shareMessageWithReferralCode:code];
         UIActivityViewController *share = [[UIActivityViewController alloc]
             initWithActivityItems:@[message] applicationActivities:nil];
+        share.popoverPresentationController.sourceView = self.view;
+        share.popoverPresentationController.sourceRect =
+            CGRectMake(self.view.bounds.size.width / 2, self.view.bounds.size.height / 2, 1, 1);
+        [self presentViewController:share animated:YES completion:nil];
+    }];
+}
+
+- (void)loadReferralTemplate {
+    NSString *cachePath = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject
+        stringByAppendingPathComponent:@"referral-card-template.jpg"];
+    NSData *cached = [NSData dataWithContentsOfFile:cachePath];
+    if (cached.length) {
+        self.referralTemplateImage = [UIImage imageWithData:cached];
+        [self refreshReferralCardPreview];
+    }
+    NSURL *url = [NSURL URLWithString:kEZReferralCardTemplateURL];
+    if (!url) return;
+    __weak typeof(self) weakSelf = self;
+    [[[NSURLSession sharedSession] dataTaskWithURL:url
+        completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            if (!data.length || error) return;
+            [data writeToFile:cachePath atomically:YES];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) return;
+                strongSelf.referralTemplateImage = [UIImage imageWithData:data];
+                [strongSelf refreshReferralCardPreview];
+            });
+        }] resume];
+}
+
+- (void)refreshReferralCardPreview {
+    if (!self.referralTemplateImage) return;
+    self.referralCardView.image = [self referralCardImageWithCode:nil];
+}
+
+// Average color of a small patch of the template, used to blank the
+// baked-in title and code so both can be redrawn for each user.
+- (UIColor *)referralTemplateColorAtX:(CGFloat)fx y:(CGFloat)fy {
+    UIImage *img = self.referralTemplateImage;
+    if (!img) return [UIColor colorWithRed:0.04 green:0.10 blue:0.35 alpha:1.0];
+    CGSize size = img.size;
+    CGRect patch = CGRectMake((fx - 0.01) * size.width, (fy - 0.01) * size.height,
+                              0.02 * size.width, 0.02 * size.height);
+    UIGraphicsBeginImageContextWithOptions(patch.size, YES, 1.0);
+    [img drawAtPoint:CGPointMake(-patch.origin.x, -patch.origin.y)];
+    UIImage *crop = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(1, 1), YES, 1.0);
+    [crop drawInRect:CGRectMake(0, 0, 1, 1)];
+    UIImage *px = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    unsigned char rgba[4] = {10, 26, 89, 255};
+    CGColorSpaceRef rgbSpace = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(rgba, 1, 1, 8, 4, rgbSpace,
+                                             kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(rgbSpace);
+    if (ctx) {
+        CGContextDrawImage(ctx, CGRectMake(0, 0, 1, 1), px.CGImage);
+        CGContextRelease(ctx);
+    }
+    return [UIColor colorWithRed:rgba[0] / 255.0 green:rgba[1] / 255.0
+                            blue:rgba[2] / 255.0 alpha:1.0];
+}
+
+// The shareable referral card: the template art with the wordmark
+// redrawn the way the app brands it (gold EZ, white CompleteAI) and,
+// when a code is given, that code in gold inside the box. With no
+// code the box stays blank — that version is the Settings preview.
+- (UIImage *)referralCardImageWithCode:(NSString *)code {
+    UIImage *base = self.referralTemplateImage;
+    if (!base) return nil;
+    CGSize size = base.size;
+    UIGraphicsBeginImageContextWithOptions(size, YES, 1.0);
+    CGContextRef ctx = UIGraphicsGetCurrentContext();
+    [base drawInRect:CGRectMake(0, 0, size.width, size.height)];
+
+    CGRect titleZone = CGRectMake(0.205 * size.width, 0.058 * size.height,
+                                  0.570 * size.width, 0.112 * size.height);
+    UIColor *above = [self referralTemplateColorAtX:0.49 y:0.045];
+    UIColor *below = [self referralTemplateColorAtX:0.49 y:0.176];
+    CGContextSaveGState(ctx);
+    CGContextClipToRect(ctx, titleZone);
+    CGColorSpaceRef gradSpace = CGColorSpaceCreateDeviceRGB();
+    CGGradientRef grad = CGGradientCreateWithColors(gradSpace,
+        (CFArrayRef)@[(__bridge id)above.CGColor, (__bridge id)below.CGColor],
+        (CGFloat[]){0, 1});
+    CGColorSpaceRelease(gradSpace);
+    CGContextDrawLinearGradient(ctx, grad, CGPointMake(0, titleZone.origin.y),
+                                CGPointMake(0, CGRectGetMaxY(titleZone)), 0);
+    CGGradientRelease(grad);
+    CGContextRestoreGState(ctx);
+
+    UIFont *titleFont = [UIFont systemFontOfSize:0.082 * size.width weight:UIFontWeightBlack];
+    NSDictionary *ezAttrs = @{ NSFontAttributeName: titleFont,
+                               NSForegroundColorAttributeName: [EZTheme goldColor] };
+    NSDictionary *restAttrs = @{ NSFontAttributeName: titleFont,
+                                 NSForegroundColorAttributeName: [UIColor whiteColor] };
+    CGSize ezSize = [@"EZ" sizeWithAttributes:ezAttrs];
+    CGSize restSize = [@"CompleteAI" sizeWithAttributes:restAttrs];
+    CGFloat titleX = (size.width - ezSize.width - restSize.width) / 2.0;
+    CGFloat titleY = titleZone.origin.y + (titleZone.size.height - ezSize.height) / 2.0;
+    [@"EZ" drawAtPoint:CGPointMake(titleX, titleY) withAttributes:ezAttrs];
+    [@"CompleteAI" drawAtPoint:CGPointMake(titleX + ezSize.width, titleY) withAttributes:restAttrs];
+
+    CGRect codeZone = CGRectMake(0.128 * size.width, 0.452 * size.height,
+                                 0.712 * size.width, 0.170 * size.height);
+    [[self referralTemplateColorAtX:0.135 y:0.54] setFill];
+    UIRectFill(codeZone);
+    if (code.length) {
+        CGFloat fontSize = 0.150 * size.width;
+        UIFont *codeFont = [UIFont systemFontOfSize:fontSize weight:UIFontWeightBlack];
+        CGSize codeSize = [code sizeWithAttributes:@{ NSFontAttributeName: codeFont }];
+        while (codeSize.width > codeZone.size.width * 0.94 && fontSize > 40) {
+            fontSize -= 6;
+            codeFont = [UIFont systemFontOfSize:fontSize weight:UIFontWeightBlack];
+            codeSize = [code sizeWithAttributes:@{ NSFontAttributeName: codeFont }];
+        }
+        NSMutableParagraphStyle *center = [NSMutableParagraphStyle new];
+        center.alignment = NSTextAlignmentCenter;
+        NSDictionary *codeAttrs = @{ NSFontAttributeName: codeFont,
+                                     NSForegroundColorAttributeName: [EZTheme goldColor],
+                                     NSParagraphStyleAttributeName: center };
+        CGRect textRect = CGRectMake(codeZone.origin.x,
+                                     codeZone.origin.y + (codeZone.size.height - codeSize.height) / 2.0,
+                                     codeZone.size.width, codeSize.height);
+        [code drawInRect:textRect withAttributes:codeAttrs];
+    }
+    UIImage *card = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return card;
+}
+
+- (void)shareReferralCard {
+    [EZReferralManager fetchReferralCodeWithCompletion:^(NSString *code) {
+        UIImage *card = code.length ? [self referralCardImageWithCode:code] : nil;
+        if (!card) { [self shareApp]; return; }
+        [UIPasteboard generalPasteboard].image = card;
+        NSString *message = [EZReferralManager shareMessageWithReferralCode:code];
+        UIActivityViewController *share = [[UIActivityViewController alloc]
+            initWithActivityItems:@[card, message] applicationActivities:nil];
         share.popoverPresentationController.sourceView = self.view;
         share.popoverPresentationController.sourceRect =
             CGRectMake(self.view.bounds.size.width / 2, self.view.bounds.size.height / 2, 1, 1);
@@ -680,7 +754,7 @@
 - (void)openCoinStore:(BOOL)showLowCoinsWarning featureName:(NSString * _Nullable)featureName {
     NSString *token = [EZAuthManager shared].accessToken;
     if (!token) {
-        [self showAlert:@"Not logged in" message:@"Please sign in first."];
+        [self showAlert:NSLocalizedString(@"EZSettings.NotLoggedIn", nil) message:NSLocalizedString(@"EZSettings.PleaseSignInFirst", nil)];
         return;
     }
     EZCoinStoreViewController *store = [[EZCoinStoreViewController alloc] init];
@@ -710,17 +784,17 @@
     }
 
     - (void)refreshSubscription {
-        self.subscriptionStatusLabel.text      = @"Checking...";
+        self.subscriptionStatusLabel.text      = NSLocalizedString(@"EZSettings.Checking", nil);
         self.subscriptionStatusLabel.textColor = [EZTheme secondaryTextColor];
         [self refreshSubscriptionDisplay];
     }
 
     - (void)signOut {
         UIAlertController *confirm = [UIAlertController
-            alertControllerWithTitle:@"Sign Out?"
-                             message:@"You will need to sign in again to use EZCompleteAI."
+            alertControllerWithTitle:NSLocalizedString(@"EZSettings.SignOutB1CC", nil)
+                             message:NSLocalizedString(@"EZSettings.YouWillNeedToSignIn", nil)
                       preferredStyle:UIAlertControllerStyleAlert];
-        [confirm addAction:[UIAlertAction actionWithTitle:@"Sign Out"
+        [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZSettings.SignOut375E", nil)
                                                    style:UIAlertActionStyleDestructive
                                                  handler:^(UIAlertAction *a) {
             [[EZAuthManager shared] signOut];
@@ -734,7 +808,7 @@
                                 completion:nil];
             }];
         }]];
-        [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel"
+        [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZSettings.Cancel", nil)
                                                    style:UIAlertActionStyleCancel handler:nil]];
         [self presentViewController:confirm animated:YES completion:nil];
     }
@@ -846,7 +920,7 @@
         return slider;
     }
 
-    - (void)addButton:(NSString *)title color:(UIColor *)color action:(SEL)action
+    - (UIButton *)addButton:(NSString *)title color:(UIColor *)color action:(SEL)action
                     y:(CGFloat *)y w:(CGFloat)width {
         UIButton *button          = [UIButton buttonWithType:UIButtonTypeSystem];
         button.frame              = CGRectMake(20, *y, width, 44);
@@ -866,13 +940,14 @@
         [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
         [self.scrollView addSubview:button];
         *y += 55;
+        return button;
     }
 
     - (void)refreshELVoiceLabels {
-        self.elStabilityLabel.text  = [NSString stringWithFormat:@"Stability: %.2f", self.elStabilitySlider.value];
-        self.elStyleLabel.text      = [NSString stringWithFormat:@"Style: %.2f", self.elStyleSlider.value];
-        self.elSimilarityLabel.text = [NSString stringWithFormat:@"Similarity: %.2f", self.elSimilaritySlider.value];
-        self.elSpeedLabel.text      = [NSString stringWithFormat:@"Speed: %.2f", self.elSpeedSlider.value];
+        self.elStabilityLabel.text  = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.Stability2f", nil), self.elStabilitySlider.value];
+        self.elStyleLabel.text      = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.Style2f", nil), self.elStyleSlider.value];
+        self.elSimilarityLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.Similarity2f", nil), self.elSimilaritySlider.value];
+        self.elSpeedLabel.text      = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.Speed2f", nil), self.elSpeedSlider.value];
     }
 
     - (void)elVoiceSettingChanged:(id)sender {
@@ -895,12 +970,14 @@
     }
 
     - (void)updateLabels {
-        self.tempLabel.text = [NSString stringWithFormat:@"Temperature: %.2f",
+#ifdef DEBUG
+        self.tempLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.Temperature2f", nil),
                                self.tempSlider.value];
-        self.helperTempLabel.text = [NSString stringWithFormat:@"Helper Temperature: %.2f",
+        self.helperTempLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.HelperTemperature2f", nil),
                                      self.helperTempSlider.value];
-        self.freqLabel.text = [NSString stringWithFormat:@"Freq Penalty: %.2f",
+        self.freqLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.FreqPenalty2f", nil),
                                self.freqSlider.value];
+#endif
     }
 /*
     - (void)updateVideoLabels {
@@ -919,7 +996,7 @@
             if (diff < bestDiff) { bestDiff = diff; snapped = v.integerValue; }
         }
         NSString *hint = isPro ? @"(5/10/15/20s)" : @"(4/8/12/16s)";
-        self.soraDurationLabel.text = [NSString stringWithFormat:@"Duration: %lds %@",
+        self.soraDurationLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZSettings.DurationLds", nil),
                                        (long)snapped, hint];
     }
 
@@ -930,12 +1007,12 @@
 
     - (void)pickSoraModel {
         UIAlertController *sheet = [UIAlertController
-            alertControllerWithTitle:@"Sora Model"
+            alertControllerWithTitle:NSLocalizedString(@"EZSettings.SoraModel", nil)
                              message:nil
                       preferredStyle:UIAlertControllerStyleActionSheet];
         NSDictionary *descriptions = @{
-            @"sora-2":     @"Fast, flexible — 4/8/12/16s",
-            @"sora-2-pro": @"High fidelity — 5/10/15/20s"
+            @"sora-2":     NSLocalizedString(@"EZSettings.FastFlexible481216s", nil),
+            @"sora-2-pro": NSLocalizedString(@"EZSettings.HighFidelity5101520s", nil)
         };
         for (NSString *model in @[@"sora-2", @"sora-2-pro"]) {
             NSString *title = [NSString stringWithFormat:@"%@  (%@)", model, descriptions[model]];
@@ -946,21 +1023,21 @@
                 [self updateVideoLabels];
             }]];
         }
-        [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel"
+        [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZSettings.Cancel", nil)
                                                   style:UIAlertActionStyleCancel handler:nil]];
         [self presentViewController:sheet animated:YES completion:nil];
     }
 
     - (void)pickSoraResolution {
         UIAlertController *sheet = [UIAlertController
-            alertControllerWithTitle:@"Video Size"
+            alertControllerWithTitle:NSLocalizedString(@"EZSettings.VideoSize", nil)
                              message:nil
                       preferredStyle:UIAlertControllerStyleActionSheet];
         NSDictionary *descriptions = @{
-            @"1280x720":  @"Landscape 720p  (recommended)",
-            @"1792x1024": @"Landscape wide  (cinematic)",
-            @"720x1280":  @"Portrait 720p   (social/reels)",
-            @"1024x1792": @"Portrait tall   (stories)"
+            @"1280x720":  NSLocalizedString(@"EZSettings.Landscape720pRecommended", nil),
+            @"1792x1024": NSLocalizedString(@"EZSettings.LandscapeWideCinematic", nil),
+            @"720x1280":  NSLocalizedString(@"EZSettings.Portrait720pSocialReels", nil),
+            @"1024x1792": NSLocalizedString(@"EZSettings.PortraitTallStories", nil)
         };
         for (NSString *res in @[@"1280x720", @"1792x1024", @"720x1280", @"1024x1792"]) {
             NSString *title = [NSString stringWithFormat:@"%@  —  %@", res, descriptions[res]];
@@ -970,7 +1047,7 @@
                 self.soraSizeField.text = res;
             }]];
         }
-        [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel"
+        [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZSettings.Cancel", nil)
                                                   style:UIAlertActionStyleCancel handler:nil]];
         [self presentViewController:sheet animated:YES completion:nil];
     }
@@ -1027,10 +1104,10 @@
 
     - (void)showHelperStats {
         UIAlertController *alert = [UIAlertController
-            alertControllerWithTitle:@"EZHelper Stats"
+            alertControllerWithTitle:NSLocalizedString(@"EZSettings.EzhelperStats", nil)
                              message:EZHelperStats()
                       preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:@"Copy"
+        [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZSettings.Copy", nil)
                                                  style:UIAlertActionStyleDefault
                                                handler:^(UIAlertAction *a) {
             [UIPasteboard generalPasteboard].string = EZHelperStats();
@@ -1044,6 +1121,16 @@
     // ─────────────────────────────────────────────────────────────────────────────
     // MARK: - Legal & Policies
     // ─────────────────────────────────────────────────────────────────────────────
+
+    - (void)refreshGitHubButton {
+        __weak typeof(self) weakSelf = self;
+        [[EZGitHubService sharedService] fetchStatusWithCompletion:^(BOOL connected, NSString *login, BOOL allowWrites, NSError *error) {
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf || error) return;
+            [strongSelf.githubButton setTitle:(connected ? NSLocalizedString(@"EZSettings.ManageGithub", nil) : NSLocalizedString(@"EZSettings.ConnectGithub", nil))
+                                     forState:UIControlStateNormal];
+        }];
+    }
 
     - (void)openGitHubSettings {
         EZGitHubSettingsViewController *githubVC = [EZGitHubSettingsViewController new];
@@ -1072,12 +1159,14 @@
 
         // ── Non-sensitive settings ────────────────────────────────────────────────
         self.systemMsgView.text       = [defaults stringForKey:@"modelPreferences"] ?: @"";
+#ifdef DEBUG
         self.tempSlider.value         = [defaults floatForKey:@"temperature"] ?: 0.7f;
         id helperTempRaw = [defaults objectForKey:kHelperTemperatureDefaultsKey];
         float helperTemp = [helperTempRaw respondsToSelector:@selector(floatValue)]
             ? [helperTempRaw floatValue] : 0.2f;
         self.helperTempSlider.value   = MIN(0.5f, MAX(0.0f, helperTemp));
         self.freqSlider.value         = [defaults floatForKey:@"frequency"];
+#endif
         self.elVoiceField.text        = [defaults stringForKey:@"elevenVoiceID"];
         self.webSearchSwitch.on       = [defaults boolForKey:@"webSearchEnabled"];
         self.helperDirectAnswersSwitch.on = [defaults boolForKey:@"HelperDirectAnswersEnabled"];
@@ -1100,9 +1189,11 @@
         NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 
         [defaults setObject:self.systemMsgView.text     forKey:@"modelPreferences"];
+#ifdef DEBUG
         [defaults setFloat:self.tempSlider.value        forKey:@"temperature"];
         [defaults setFloat:self.helperTempSlider.value  forKey:kHelperTemperatureDefaultsKey];
         [defaults setFloat:self.freqSlider.value        forKey:@"frequency"];
+#endif
         [defaults setObject:self.elVoiceField.text      forKey:@"elevenVoiceID"];
         [defaults setBool:self.webSearchSwitch.isOn     forKey:@"webSearchEnabled"];
         [defaults setBool:self.helperDirectAnswersSwitch.isOn forKey:@"HelperDirectAnswersEnabled"];
@@ -1137,298 +1228,5 @@
 
 
     // ─────────────────────────────────────────────────────────────────────────
-#if !APPSTORE
-    // MARK: - NSFW (Seahorse) enrollment
-    //
-    // Manages the ez-seahorse enrollment from Settings: status for both
-    // likeness slots, verify/replace an ID, add a partner ID, remove
-    // either enrollment. All slot operations are gated on the v1.4
-    // server capability (eligibility reports api_version >= 4 with an
-    // enrollments array): against an older function, verify_id ignores
-    // `slot` and would store a partner's crop over the account holder's,
-    // and remove_enrollment does not exist — so on an old server the
-    // section explains instead of acting. Settings copy is hard-coded
-    // English, per this screen's convention.
-    // ─────────────────────────────────────────────────────────────────────────
-
-    - (UILabel *)addWrappingLabel:(NSString *)text y:(CGFloat *)y minHeight:(CGFloat)minHeight {
-        UILabel *label      = [[UILabel alloc] initWithFrame:
-                               CGRectMake(20, *y, self.view.frame.size.width - 40, 20)];
-        label.adjustsFontSizeToFitWidth = YES;
-        label.minimumScaleFactor = 0.5;
-        label.text          = text;
-        label.font          = [UIFont systemFontOfSize:13];
-        label.textColor     = [EZTheme secondaryTextColor];
-        label.numberOfLines = 0;
-        [label sizeToFit];
-        if (label.frame.size.height < minHeight) {
-            label.frame = CGRectMake(20, *y, self.view.frame.size.width - 40, minHeight);
-        }
-        [self.scrollView addSubview:label];
-        *y += label.frame.size.height + 6;
-        return label;
-    }
-
-    // addButton: with the button handed back, so its title/enabled state
-    // can track the enrollment status.
-    - (UIButton *)addSeahorseButton:(NSString *)title color:(UIColor *)color
-                             action:(SEL)action y:(CGFloat *)y w:(CGFloat)width {
-        UIButton *button          = [UIButton buttonWithType:UIButtonTypeSystem];
-        button.frame              = CGRectMake(20, *y, width, 44);
-        button.backgroundColor    = [EZTheme cardColor];
-        button.layer.cornerRadius = 10;
-        button.layer.borderWidth  = 1.0;
-        button.layer.borderColor  = [EZTheme hairlineColor].CGColor;
-        // The caller's color survives as the title color, resolved to its
-        // dark-appearance variant so it stays readable on the navy card —
-        // the rainbow of solid fills becomes quiet navy buttons whose
-        // labels keep their identity (including red for removals).
-        UIColor *ezTitleColor = [color resolvedColorWithTraitCollection:
-            [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]];
-        [button setTitleColor:ezTitleColor forState:UIControlStateNormal];
-        button.tintColor          = ezTitleColor;
-        [button setTitle:title forState:UIControlStateNormal];
-        [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
-        [self.scrollView addSubview:button];
-        *y += 55;
-        return button;
-    }
-
-    - (void)seahorsePost:(NSDictionary *)body
-              completion:(void (^)(NSDictionary * _Nullable json))completion {
-        NSString *token = [EZAuthManager shared].accessToken;
-        if (!token.length) { if (completion) completion(nil); return; }
-        NSURL *url = [NSURL URLWithString:@"https://spuoimtqofhbdzosrbng.supabase.co/functions/v1/ez-seahorse"];
-        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
-        request.HTTPMethod = @"POST";
-        request.timeoutInterval = 60;
-        [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-        [request setValue:[NSString stringWithFormat:@"Bearer %@", token]
-       forHTTPHeaderField:@"Authorization"];
-        request.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
-        [[[NSURLSession sharedSession] dataTaskWithRequest:request
-            completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-            NSDictionary *json = data.length
-                ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
-            if (![json isKindOfClass:NSDictionary.class]) json = nil;
-            dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(json); });
-        }] resume];
-    }
-
-    - (void)refreshSeahorseStatus {
-        if (!self.seahorseStatusLabel) return;
-        [self seahorsePost:@{ @"action": @"eligibility" }
-                completion:^(NSDictionary *json) {
-            self.seahorseLoaded = YES;
-            self.seahorseEligibility = json;
-            [self updateSeahorseUI];
-        }];
-    }
-
-    - (BOOL)seahorseSupported {
-        NSNumber *version = [self.seahorseEligibility[@"api_version"] isKindOfClass:NSNumber.class]
-            ? self.seahorseEligibility[@"api_version"] : nil;
-        return version && [version integerValue] >= 4 &&
-               [self.seahorseEligibility[@"enrollments"] isKindOfClass:NSArray.class];
-    }
-
-    - (NSDictionary *)seahorseEnrollmentForSlot:(NSInteger)slot {
-        NSArray *enrollments = [self.seahorseEligibility[@"enrollments"] isKindOfClass:NSArray.class]
-            ? self.seahorseEligibility[@"enrollments"] : nil;
-        for (id entry in enrollments) {
-            if ([entry isKindOfClass:NSDictionary.class] &&
-                [entry[@"slot"] isKindOfClass:NSNumber.class] &&
-                [entry[@"slot"] integerValue] == slot) return entry;
-        }
-        return nil;
-    }
-
-    - (BOOL)seahorseSlot:(NSInteger)slot hasFlag:(NSString *)flag {
-        NSDictionary *entry = [self seahorseEnrollmentForSlot:slot];
-        return [entry[flag] isKindOfClass:NSNumber.class] && [entry[flag] boolValue];
-    }
-
-    - (void)setSeahorseButton:(UIButton *)button enabled:(BOOL)enabled {
-        button.enabled = enabled;
-        button.alpha   = enabled ? 1.0 : 0.45;
-    }
-
-    - (void)updateSeahorseUI {
-        if (!self.seahorseStatusLabel) return;
-        if (!self.seahorseLoaded) {
-            self.seahorseStatusLabel.text = @"Checking enrollment…";
-            [self setSeahorseButton:self.seahorseSlot1Button enabled:NO];
-            [self setSeahorseButton:self.seahorsePartnerButton enabled:NO];
-            [self setSeahorseButton:self.seahorseRemovePartnerButton enabled:NO];
-            [self setSeahorseButton:self.seahorseRemoveMineButton enabled:NO];
-            return;
-        }
-        if (!self.seahorseEligibility) {
-            self.seahorseStatusLabel.text =
-                @"Couldn't load enrollment status. Check your connection and reopen Settings.";
-            [self setSeahorseButton:self.seahorseSlot1Button enabled:NO];
-            [self setSeahorseButton:self.seahorsePartnerButton enabled:NO];
-            [self setSeahorseButton:self.seahorseRemovePartnerButton enabled:NO];
-            [self setSeahorseButton:self.seahorseRemoveMineButton enabled:NO];
-            return;
-        }
-        if (![self seahorseSupported]) {
-            self.seahorseStatusLabel.text =
-                @"Update the ez-seahorse function to manage enrollment here.";
-            [self setSeahorseButton:self.seahorseSlot1Button enabled:NO];
-            [self setSeahorseButton:self.seahorsePartnerButton enabled:NO];
-            [self setSeahorseButton:self.seahorseRemovePartnerButton enabled:NO];
-            [self setSeahorseButton:self.seahorseRemoveMineButton enabled:NO];
-            return;
-        }
-        BOOL mine         = [self seahorseSlot:1 hasFlag:@"verified"];
-        BOOL mineCrop     = [self seahorseSlot:1 hasFlag:@"likeness_saved"];
-        BOOL partner      = [self seahorseSlot:2 hasFlag:@"verified"];
-        BOOL partnerCrop  = [self seahorseSlot:2 hasFlag:@"likeness_saved"];
-        self.seahorseStatusLabel.text = [NSString stringWithFormat:
-            @"Your ID: %@%@\nPartner ID: %@%@",
-            mine ? @"verified ✓" : @"not verified",
-            mine ? (mineCrop ? @" · likeness saved ✓" : @" · likeness NOT saved") : @"",
-            partner ? @"added ✓" : @"not added",
-            partner ? (partnerCrop ? @" · likeness saved ✓" : @" · likeness NOT saved") : @""];
-        [self.seahorseSlot1Button setTitle:(mine ? @"Replace My ID" : @"Verify My ID")
-                                  forState:UIControlStateNormal];
-        [self.seahorsePartnerButton setTitle:(partner ? @"Replace Partner ID"
-                                                       : @"Add a Second ID (Partner)")
-                                    forState:UIControlStateNormal];
-        [self setSeahorseButton:self.seahorseSlot1Button enabled:!self.seahorseBusy];
-        [self setSeahorseButton:self.seahorsePartnerButton
-                        enabled:!self.seahorseBusy && mine];
-        [self setSeahorseButton:self.seahorseRemovePartnerButton
-                        enabled:!self.seahorseBusy && partner];
-        [self setSeahorseButton:self.seahorseRemoveMineButton
-                        enabled:!self.seahorseBusy && mine];
-    }
-
-    - (void)seahorseVerifyMineTapped    { [self seahorseBeginVerifySlot:1]; }
-    - (void)seahorseVerifyPartnerTapped { [self seahorseBeginVerifySlot:2]; }
-
-    - (void)seahorseBeginVerifySlot:(NSInteger)slot {
-        if (![self seahorseSupported]) {
-            [self showAlert:@"NSFW Images"
-                    message:@"Update the ez-seahorse function to manage enrollment here."];
-            return;
-        }
-        if (slot == 2 && ![self seahorseSlot:1 hasFlag:@"verified"]) {
-            [self showAlert:@"NSFW Images"
-                    message:@"Verify your own ID first — a partner enrollment is attached to yours."];
-            return;
-        }
-        BOOL alreadyVerified = [self seahorseSlot:slot hasFlag:@"verified"];
-        [EZSettingsSeahorseIDPicker pickFromViewController:self
-                                                completion:^(UIImage *image) {
-            if (!image) return;
-            [self seahorseSubmitIDImage:image slot:slot alreadyVerified:alreadyVerified];
-        }];
-    }
-
-    // Mirrors the chat flow's verify payload: the on-device face crop
-    // always goes (it becomes the saved likeness); the full ID image —
-    // downscaled, for the one-time date-of-birth read only — goes only
-    // when this slot's age check still has to run.
-    - (void)seahorseSubmitIDImage:(UIImage *)image slot:(NSInteger)slot
-                  alreadyVerified:(BOOL)alreadyVerified {
-        NSData *crop = EZSettingsSeahorseFaceCropJPEGData(image);
-        if (!crop) {
-            [self showAlert:@"NSFW Images"
-                    message:@"No face could be found in that photo. Use a clear photo of the ID."];
-            return;
-        }
-        NSMutableDictionary *body = [@{
-            @"action":                 @"verify_id",
-            @"slot":                   @(slot),
-            @"enrollment_crop_base64": [crop base64EncodedStringWithOptions:0],
-        } mutableCopy];
-        if (!alreadyVerified) {
-            UIImage *idImage = image;
-            CGFloat maxDim = MAX(image.size.width, image.size.height);
-            if (maxDim > 1600) {
-                CGFloat scale = 1600.0 / maxDim;
-                CGSize size = CGSizeMake(image.size.width * scale, image.size.height * scale);
-                UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
-                idImage = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
-                    [image drawInRect:CGRectMake(0, 0, size.width, size.height)];
-                }];
-            }
-            NSData *idData = UIImageJPEGRepresentation(idImage, 0.7);
-            if (!idData.length) {
-                [self showAlert:@"NSFW Images"
-                        message:@"That photo couldn't be read. Try a clearer photo of the ID."];
-                return;
-            }
-            body[@"id_image_base64"] = [idData base64EncodedStringWithOptions:0];
-        }
-        self.seahorseBusy = YES;
-        [self updateSeahorseUI];
-        EZLogf(EZLogLevelInfo, @"SEAHORSE", @"settings verify_id: slot=%ld age_check=%d",
-               (long)slot, !alreadyVerified);
-        [self seahorsePost:body completion:^(NSDictionary *json) {
-            self.seahorseBusy = NO;
-            NSString *err = [json[@"error"] isKindOfClass:NSString.class] ? json[@"error"] : nil;
-            BOOL verified = [json[@"verified"] isKindOfClass:NSNumber.class] &&
-                            [json[@"verified"] boolValue];
-            if (err.length) {
-                [self showAlert:@"NSFW Images" message:err];
-            } else if (!verified) {
-                NSString *reason = [json[@"reason"] isKindOfClass:NSString.class]
-                    ? json[@"reason"] : nil;
-                [self showAlert:@"NSFW Images"
-                        message:([reason isEqualToString:@"underage"]
-                            ? @"This ID shows someone under 18, so it can't be enrolled."
-                            : @"The date of birth couldn't be read from that ID. Try a clearer photo.")];
-            } else {
-                [self showAlert:@"NSFW Images"
-                        message:(slot == 2 ? @"Partner ID saved." : @"Your ID is saved.")];
-            }
-            [self refreshSeahorseStatus];
-        }];
-    }
-
-    - (void)seahorseRemovePartnerTapped { [self seahorseConfirmRemoveSlot:2]; }
-    - (void)seahorseRemoveMineTapped    { [self seahorseConfirmRemoveSlot:1]; }
-
-    - (void)seahorseConfirmRemoveSlot:(NSInteger)slot {
-        if (![self seahorseSupported]) {
-            [self showAlert:@"NSFW Images"
-                    message:@"Update the ez-seahorse function to manage enrollment here."];
-            return;
-        }
-        NSString *title   = slot == 2 ? @"Remove Partner ID?" : @"Remove Your ID?";
-        NSString *message = slot == 2
-            ? @"This deletes the partner's saved likeness. Their face will no longer pass the reference check."
-            : @"This deletes your saved likeness AND your partner's, and removes your verification. You'll need to do the ID check again before generating NSFW images.";
-        UIAlertController *confirm = [UIAlertController
-            alertControllerWithTitle:title message:message
-                      preferredStyle:UIAlertControllerStyleAlert];
-        [confirm addAction:[UIAlertAction actionWithTitle:@"Remove"
-                                                   style:UIAlertActionStyleDestructive
-                                                 handler:^(UIAlertAction *a) {
-            [self seahorseRemoveSlot:slot];
-        }]];
-        [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel"
-                                                   style:UIAlertActionStyleCancel handler:nil]];
-        [self presentViewController:confirm animated:YES completion:nil];
-    }
-
-    - (void)seahorseRemoveSlot:(NSInteger)slot {
-        self.seahorseBusy = YES;
-        [self updateSeahorseUI];
-        [self seahorsePost:@{ @"action": @"remove_enrollment", @"slot": @(slot) }
-                completion:^(NSDictionary *json) {
-            self.seahorseBusy = NO;
-            NSString *err = [json[@"error"] isKindOfClass:NSString.class] ? json[@"error"] : nil;
-            EZLogf(EZLogLevelInfo, @"SEAHORSE", @"settings remove_enrollment: slot=%ld ok=%d",
-                   (long)slot, !err.length);
-            [self showAlert:@"NSFW Images"
-                    message:(err.length ? err : @"Enrollment removed.")];
-            [self refreshSeahorseStatus];
-        }];
-    }
-#endif // !APPSTORE — Seahorse enrollment
 
     @end

@@ -491,7 +491,7 @@ typedef NS_ENUM(NSInteger, BRSavedGameCellShareState) {
     UILabel *textLabel      = [[UILabel alloc] init];
     textLabel.adjustsFontSizeToFitWidth = YES;
     textLabel.minimumScaleFactor = 0.5;
-    textLabel.text          = @"NEW GAME";
+    textLabel.text          = NSLocalizedString(@"BRGamePicker.NewGame", nil);
     textLabel.font          = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightBold];
     textLabel.textColor     = [UIColor systemYellowColor];
     textLabel.textAlignment = NSTextAlignmentCenter;
@@ -501,7 +501,7 @@ typedef NS_ENUM(NSInteger, BRSavedGameCellShareState) {
     UILabel *subLabel      = [[UILabel alloc] init];
     subLabel.adjustsFontSizeToFitWidth = YES;
     subLabel.minimumScaleFactor = 0.5;
-    subLabel.text          = @"Workshop Builder";
+    subLabel.text          = NSLocalizedString(@"BRGamePicker.WorkshopBuilder", nil);
     subLabel.font          = [UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightRegular];
     subLabel.textColor     = [UIColor colorWithWhite:0.55 alpha:1.0];
     subLabel.textAlignment = NSTextAlignmentCenter;
@@ -688,7 +688,7 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
     UILabel *headerLabel      = [[UILabel alloc] init];
     headerLabel.adjustsFontSizeToFitWidth = YES;
     headerLabel.minimumScaleFactor = 0.5;
-    headerLabel.text          = @"🕹  BRAINROT";
+    headerLabel.text          = NSLocalizedString(@"BRGamePicker.Brainrot", nil);
     headerLabel.font          = [UIFont monospacedSystemFontOfSize:26 weight:UIFontWeightBold];
     headerLabel.textColor     = [UIColor systemYellowColor];
     headerLabel.textAlignment = NSTextAlignmentCenter;
@@ -698,7 +698,7 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
     UILabel *subHeader      = [[UILabel alloc] init];
     subHeader.adjustsFontSizeToFitWidth = YES;
     subHeader.minimumScaleFactor = 0.5;
-    subHeader.text          = @"Choose a world or generate a new one";
+    subHeader.text          = NSLocalizedString(@"BRGamePicker.ChooseAWorldOrGenerateA", nil);
     subHeader.font          = [UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightRegular];
     subHeader.textColor     = [UIColor colorWithWhite:0.55 alpha:1.0];
     subHeader.textAlignment = NSTextAlignmentCenter;
@@ -719,7 +719,7 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
     // Tab control: switches the grid between locally-saved games and the
     // public community library. "New Game" only ever appears in MyGames —
     // see numberOfSectionsInCollectionView:.
-    self.tabControl = [[UISegmentedControl alloc] initWithItems:@[@"My Games", @"Community"]];
+    self.tabControl = [[UISegmentedControl alloc] initWithItems:@[NSLocalizedString(@"BRGamePicker.MyGames", nil), NSLocalizedString(@"BRGamePicker.Community", nil)]];
     self.currentTab = self.startsOnCommunityTab ? BRPickerTabCommunity : BRPickerTabMyGames;
     self.tabControl.selectedSegmentIndex = self.currentTab;
     [self.tabControl addTarget:self action:@selector(handleTabChanged:) forControlEvents:UIControlEventValueChanged];
@@ -1017,7 +1017,7 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
         return [UIContextMenuConfiguration configurationWithIdentifier:nil
                                                        previewProvider:nil
                                                         actionProvider:^UIMenu *(NSArray *suggestedActions) {
-            UIAction *reportAction = [UIAction actionWithTitle:@"Report"
+            UIAction *reportAction = [UIAction actionWithTitle:NSLocalizedString(@"BRGamePicker.Report", nil)
                                                           image:[UIImage systemImageNamed:@"flag"]
                                                      identifier:nil
                                                         handler:^(__kindof UIAction *action) {
@@ -1034,7 +1034,7 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
     return [UIContextMenuConfiguration configurationWithIdentifier:nil
                                                    previewProvider:nil
                                                     actionProvider:^UIMenu *(NSArray *suggestedActions) {
-        UIAction *deleteAction = [UIAction actionWithTitle:@"Delete"
+        UIAction *deleteAction = [UIAction actionWithTitle:NSLocalizedString(@"BRGamePicker.Delete", nil)
                                                      image:[UIImage systemImageNamed:@"trash"]
                                                 identifier:nil
                                                    handler:^(__kindof UIAction *action) {
@@ -1047,10 +1047,10 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
 
 - (void)confirmDeleteRecord:(BRGameRecord *)record atIndexPath:(NSIndexPath *)indexPath {
     UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:[NSString stringWithFormat:@"Delete \"%@\"?", record.themeTitle]
-                         message:@"This permanently removes the game and its images."
+        alertControllerWithTitle:[NSString stringWithFormat:NSLocalizedString(@"BRGamePicker.Delete1BDF", nil), record.themeTitle]
+                         message:NSLocalizedString(@"BRGamePicker.ThisPermanentlyRemovesTheGameAnd", nil)
                   preferredStyle:UIAlertControllerStyleActionSheet];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Delete"
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRGamePicker.Delete", nil)
                                               style:UIAlertActionStyleDestructive
                                             handler:^(UIAlertAction *action) {
         [BRGameLibrary.shared deleteRecord:record];
@@ -1059,7 +1059,7 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
         self.savedGames = [mutable copy];
         [self.collectionView deleteItemsAtIndexPaths:@[indexPath]];
     }]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel"
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRGamePicker.Cancel", nil)
                                               style:UIAlertActionStyleCancel
                                             handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
@@ -1110,7 +1110,7 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
 
     if (error) {
         [self presentCommunityErrorWithTitle:@"Couldn't Load Community Games"
-                                      message:error.localizedDescription ?: @"Network error."];
+                                      message:error.localizedDescription ?: NSLocalizedString(@"BRGamePicker.NetworkError", nil)];
         return;
     }
 
@@ -1119,7 +1119,7 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
 
     if (httpResponse.statusCode != 200 || ![json[@"success"] boolValue]) {
         [self presentCommunityErrorWithTitle:@"Couldn't Load Community Games"
-                                      message:json[@"error"] ?: @"Failed to load community games. Please try again."];
+                                      message:json[@"error"] ?: NSLocalizedString(@"BRGamePicker.FailedToLoadCommunityGamesPlease", nil)];
         return;
     }
 
@@ -1131,7 +1131,7 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
 
         BRCommunitySharedGame *game = [BRCommunitySharedGame new];
         game.sharedGameId             = raw[@"shared_game_id"];
-        game.themeTitle               = [raw[@"theme_title"] isKindOfClass:[NSString class]] ? raw[@"theme_title"] : @"Untitled";
+        game.themeTitle               = [raw[@"theme_title"] isKindOfClass:[NSString class]] ? raw[@"theme_title"] : NSLocalizedString(@"BRGamePicker.Untitled", nil);
         game.premise                  = [raw[@"premise"] isKindOfClass:[NSString class]] ? raw[@"premise"] : @"";
         game.createdAt                = [raw[@"created_at"] isKindOfClass:[NSString class]] ? raw[@"created_at"] : nil;
         game.backgroundImageURLString = [raw[@"background_image_url"] isKindOfClass:[NSString class]] ? raw[@"background_image_url"] : nil;
@@ -1229,7 +1229,7 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
         if ([error.domain isEqualToString:@"BRCommunityAuth"]) {
             completion(nil, @"Please sign in to download community games.");
         } else {
-            completion(nil, [NSString stringWithFormat:@"Network error: %@", error.localizedDescription]);
+            completion(nil, [NSString stringWithFormat:NSLocalizedString(@"BRGamePicker.NetworkError2F02", nil), error.localizedDescription]);
         }
         return;
     }
@@ -1270,7 +1270,7 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
     NSArray *enemies = [json[@"enemies"] isKindOfClass:[NSArray class]] ? json[@"enemies"] : @[];
 
     __weak typeof(self) weakSelf = self;
-    [BRGameLibrary.shared saveGameWithThemeTitle:[json[@"theme_title"] isKindOfClass:[NSString class]] ? json[@"theme_title"] : @"Untitled"
+    [BRGameLibrary.shared saveGameWithThemeTitle:[json[@"theme_title"] isKindOfClass:[NSString class]] ? json[@"theme_title"] : NSLocalizedString(@"BRGamePicker.Untitled", nil)
                                           premise:[json[@"premise"] isKindOfClass:[NSString class]] ? json[@"premise"] : @""
                                              hint:[json[@"hint"] isKindOfClass:[NSString class]] ? json[@"hint"] : @""
                                             items:items
@@ -1297,15 +1297,15 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
 
 - (void)confirmReportCommunityGame:(BRCommunitySharedGame *)game {
     UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:[NSString stringWithFormat:@"Report \"%@\"?", game.themeTitle]
-                         message:@"This flags the game for review and will hide it automatically once enough players report it."
+        alertControllerWithTitle:[NSString stringWithFormat:NSLocalizedString(@"BRGamePicker.Report0523", nil), game.themeTitle]
+                         message:NSLocalizedString(@"BRGamePicker.ThisFlagsTheGameForReview", nil)
                   preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Report"
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRGamePicker.Report", nil)
                                               style:UIAlertActionStyleDestructive
                                             handler:^(UIAlertAction *action) {
         [self performReportForCommunityGame:game];
     }]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRGamePicker.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
 
@@ -1321,23 +1321,23 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
 
             if (error) {
                 if ([error.domain isEqualToString:@"BRCommunityAuth"]) {
-                    [strongSelf presentCommunityErrorWithTitle:@"Sign In Required" message:@"Please sign in to report games."];
+                    [strongSelf presentCommunityErrorWithTitle:NSLocalizedString(@"BRGamePicker.SignInRequired", nil) message:NSLocalizedString(@"BRGamePicker.PleaseSignInToReportGames", nil)];
                 } else {
-                    [strongSelf presentCommunityErrorWithTitle:@"Couldn't Report" message:error.localizedDescription ?: @"Network error."];
+                    [strongSelf presentCommunityErrorWithTitle:NSLocalizedString(@"BRGamePicker.CouldnTReport", nil) message:error.localizedDescription ?: NSLocalizedString(@"BRGamePicker.NetworkError", nil)];
                 }
                 return;
             }
 
             NSHTTPURLResponse *httpResponse = (NSHTTPURLResponse *)response;
             if (httpResponse.statusCode != 200) {
-                [strongSelf presentCommunityErrorWithTitle:@"Couldn't Report" message:@"Failed to submit report. Please try again."];
+                [strongSelf presentCommunityErrorWithTitle:NSLocalizedString(@"BRGamePicker.CouldnTReport", nil) message:NSLocalizedString(@"BRGamePicker.FailedToSubmitReportPleaseTry", nil)];
                 return;
             }
 
             // Lightweight, self-dismissing acknowledgment — a routine "got
             // it, thanks" doesn't need a button the player has to tap.
             UIAlertController *ack = [UIAlertController alertControllerWithTitle:nil
-                                                                           message:@"Thanks — this game has been reported for review."
+                                                                           message:NSLocalizedString(@"BRGamePicker.ThanksThisGameHasBeenReported", nil)
                                                                     preferredStyle:UIAlertControllerStyleAlert];
             [strongSelf presentViewController:ack animated:YES completion:^{
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -1360,15 +1360,15 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
 /// changelog for what closing that gap would require.
 - (void)presentShareConfirmationForRecord:(BRGameRecord *)record cell:(BRSavedGameCell *)cell {
     UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:[NSString stringWithFormat:@"Share \"%@\"?", record.themeTitle]
-                         message:@"Your title, premise, and images will become visible to anyone who browses or downloads the community library. This publishes immediately."
+        alertControllerWithTitle:[NSString stringWithFormat:NSLocalizedString(@"BRGamePicker.Share", nil), record.themeTitle]
+                         message:NSLocalizedString(@"BRGamePicker.YourTitlePremiseAndImagesWill", nil)
                   preferredStyle:UIAlertControllerStyleActionSheet];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Share to Community"
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRGamePicker.ShareToCommunity", nil)
                                               style:UIAlertActionStyleDefault
                                             handler:^(UIAlertAction *action) {
         [self performShareForRecord:record cell:cell];
     }]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRGamePicker.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
 
@@ -1380,7 +1380,7 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
     UIImage *backgroundImage = record.backgroundImage;
     if (!playerImage || !enemyImage || !backgroundImage) {
         [cell setShareState:BRSavedGameCellShareStateIdle];
-        [self presentCommunityErrorWithTitle:@"Couldn't Share" message:@"This game is missing one or more images and can't be shared."];
+        [self presentCommunityErrorWithTitle:NSLocalizedString(@"BRGamePicker.CouldnTShare", nil) message:NSLocalizedString(@"BRGamePicker.ThisGameIsMissingOneOr", nil)];
         return;
     }
 
@@ -1389,7 +1389,7 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
     NSData *backgroundData = UIImagePNGRepresentation(backgroundImage);
     if (!playerData || !enemyData || !backgroundData) {
         [cell setShareState:BRSavedGameCellShareStateIdle];
-        [self presentCommunityErrorWithTitle:@"Couldn't Share" message:@"Failed to prepare images for upload."];
+        [self presentCommunityErrorWithTitle:NSLocalizedString(@"BRGamePicker.CouldnTShare", nil) message:NSLocalizedString(@"BRGamePicker.FailedToPrepareImagesForUpload", nil)];
         return;
     }
 
@@ -1424,9 +1424,9 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
     if (error) {
         [cell setShareState:BRSavedGameCellShareStateIdle];
         if ([error.domain isEqualToString:@"BRCommunityAuth"]) {
-            [self presentCommunityErrorWithTitle:@"Sign In Required" message:@"Please sign in to share games."];
+            [self presentCommunityErrorWithTitle:NSLocalizedString(@"BRGamePicker.SignInRequired", nil) message:NSLocalizedString(@"BRGamePicker.PleaseSignInToShareGames", nil)];
         } else {
-            [self presentCommunityErrorWithTitle:@"Couldn't Share" message:[NSString stringWithFormat:@"Network error: %@", error.localizedDescription]];
+            [self presentCommunityErrorWithTitle:NSLocalizedString(@"BRGamePicker.CouldnTShare", nil) message:[NSString stringWithFormat:NSLocalizedString(@"BRGamePicker.NetworkError2F02", nil), error.localizedDescription]];
         }
         return;
     }
@@ -1436,15 +1436,15 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
 
     if (httpResponse.statusCode == 429) {
         [cell setShareState:BRSavedGameCellShareStateIdle];
-        NSString *message = json[@"message"] ?: @"You've reached today's share limit. Try again tomorrow.";
-        [self presentCommunityErrorWithTitle:@"Couldn't Share" message:message];
+        NSString *message = json[@"message"] ?: NSLocalizedString(@"BRGamePicker.YouVeReachedTodaySShare", nil);
+        [self presentCommunityErrorWithTitle:NSLocalizedString(@"BRGamePicker.CouldnTShare", nil) message:message];
         return;
     }
 
     if (httpResponse.statusCode != 200 || ![json[@"success"] boolValue]) {
         [cell setShareState:BRSavedGameCellShareStateIdle];
-        NSString *message = json[@"error"] ?: @"Failed to share this game. Please try again.";
-        [self presentCommunityErrorWithTitle:@"Couldn't Share" message:message];
+        NSString *message = json[@"error"] ?: NSLocalizedString(@"BRGamePicker.FailedToShareThisGamePlease", nil);
+        [self presentCommunityErrorWithTitle:NSLocalizedString(@"BRGamePicker.CouldnTShare", nil) message:message];
         return;
     }
 

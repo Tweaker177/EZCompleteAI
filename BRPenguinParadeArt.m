@@ -62,6 +62,10 @@ static void Line(CGFloat x1, CGFloat y1, CGFloat x2, CGFloat y2, UIColor *color,
     Stroke(p, color, width);
 }
 
+#if 0
+// DrawGlyph, WithMirror, DrawBlossom and DrawLeaf are part of the shared
+// slot-art toolkit; Penguin Parade's winter artwork does not call them.
+// Kept, commented out, for future art passes.
 static void DrawGlyph(NSString *text, CGRect rect, CGFloat size, UIColor *color) {
     NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
     style.alignment = NSTextAlignmentCenter;
@@ -72,14 +76,17 @@ static void DrawGlyph(NSString *text, CGRect rect, CGFloat size, UIColor *color)
     CGRect box = CGRectMake(rect.origin.x, rect.origin.y + (rect.size.height - textSize.height) / 2.0, rect.size.width, textSize.height);
     [text drawInRect:box withAttributes:attrs];
 }
+#endif
 
 /// Runs `body` with the context mirrored left-to-right about x = 50 when `mirrored`.
+#if 0
 static void WithMirror(CGContextRef c, BOOL mirrored, void (^body)(void)) {
     CGContextSaveGState(c);
     if (mirrored) { CGContextTranslateCTM(c, 100, 0); CGContextScaleCTM(c, -1, 1); }
     body();
     CGContextRestoreGState(c);
 }
+#endif
 
 static void DrawSparkle(CGFloat cx, CGFloat cy, CGFloat r, UIColor *color) {
     UIBezierPath *p = [UIBezierPath bezierPath];
@@ -95,6 +102,7 @@ static void DrawSparkle(CGFloat cx, CGFloat cy, CGFloat r, UIColor *color) {
     Fill(p, color);
 }
 
+#if 0
 static void DrawBlossom(CGContextRef c, CGPoint center, CGFloat radius) {
     for (int k = 0; k < 5; k++) {
         CGFloat angle = -M_PI_2 + k * (2 * M_PI / 5);
@@ -111,7 +119,9 @@ static void DrawBlossom(CGContextRef c, CGPoint center, CGFloat radius) {
         Fill(Disc(tip.x, tip.y, radius * .06), HEX(0x7A1530));
     }
 }
+#endif
 
+#if 0
 static void DrawLeaf(CGContextRef c, CGPoint base, CGFloat length, CGFloat degrees, CGFloat width) {
     CGContextSaveGState(c);
     CGContextTranslateCTM(c, base.x, base.y);
@@ -125,6 +135,7 @@ static void DrawLeaf(CGContextRef c, CGPoint base, CGFloat length, CGFloat degre
     Line(0, 0, length * .88, 0, HX(0x0C4A20, .45), .5);
     CGContextRestoreGState(c);
 }
+#endif
 
 #pragma mark - Shared penguin parts
 

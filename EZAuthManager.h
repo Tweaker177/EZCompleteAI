@@ -47,7 +47,7 @@ extern NSString *const EZPasswordResetReadyNotification;
 - (void)refreshSessionIfNeeded:(void(^)(NSString * _Nullable freshToken,
                                         NSError  * _Nullable error))completion;
 
-- (NSString *)friendlyErrorFromData:(NSDictionary *)data networkError:(NSError *)error;
+- (NSString *)friendlyErrorFromData:(NSDictionary * _Nullable)data networkError:(NSError * _Nullable)error;
 
 /// Returns YES if the user hasn't authenticated in over 7 days.
 /// Check this before restoreSessionWithCompletion: and present LoginViewController if YES.

@@ -85,26 +85,26 @@
     BRAssetSourceRowInfo *uploadRow = [BRAssetSourceRowInfo new];
     uploadRow.option = BRAssetSourceOptionUploadPhoto;
     uploadRow.symbolName = @"photo.on.rectangle";
-    uploadRow.title = @"Upload From Photo Library";
-    uploadRow.subtitle = @"Choose an image already on your device.";
+    uploadRow.title = NSLocalizedString(@"BRAssetSourceSheet.UploadFromPhotoLibrary", nil);
+    uploadRow.subtitle = NSLocalizedString(@"BRAssetSourceSheet.ChooseAnImageAlreadyOnYour", nil);
 
     BRAssetSourceRowInfo *fileRow = [BRAssetSourceRowInfo new];
     fileRow.option = BRAssetSourceOptionUploadFile;
     fileRow.symbolName = @"folder";
-    fileRow.title = @"Import From Files";
-    fileRow.subtitle = @"Use an image from iCloud Drive or another provider.";
+    fileRow.title = NSLocalizedString(@"BRAssetSourceSheet.ImportFromFiles", nil);
+    fileRow.subtitle = NSLocalizedString(@"BRAssetSourceSheet.UseAnImageFromIcloudDrive", nil);
 
     BRAssetSourceRowInfo *promptRow = [BRAssetSourceRowInfo new];
     promptRow.option = BRAssetSourceOptionAIPrompt;
     promptRow.symbolName = @"sparkles";
-    promptRow.title = @"Generate With AI Prompt";
-    promptRow.subtitle = @"Describe what you want and the AI will create it.";
+    promptRow.title = NSLocalizedString(@"BRAssetSourceSheet.GenerateWithAiPrompt", nil);
+    promptRow.subtitle = NSLocalizedString(@"BRAssetSourceSheet.DescribeWhatYouWantAndThe", nil);
 
     BRAssetSourceRowInfo *resetRow = [BRAssetSourceRowInfo new];
     resetRow.option = BRAssetSourceOptionResetToDefault;
     resetRow.symbolName = @"arrow.counterclockwise";
-    resetRow.title = @"Use Default AI Generation";
-    resetRow.subtitle = @"Clear any custom photo or prompt for this asset.";
+    resetRow.title = NSLocalizedString(@"BRAssetSourceSheet.UseDefaultAiGeneration", nil);
+    resetRow.subtitle = NSLocalizedString(@"BRAssetSourceSheet.ClearAnyCustomPhotoOrPrompt", nil);
     resetRow.isDestructive = self.hasCustomAsset;
 
     return @[uploadRow, fileRow, promptRow, resetRow];
@@ -116,7 +116,7 @@
     UILabel *titleLabel = [[UILabel alloc] init];
     titleLabel.adjustsFontSizeToFitWidth = YES;
     titleLabel.minimumScaleFactor = 0.5;
-    titleLabel.text = [NSString stringWithFormat:@"Configure: %@", self.assetDisplayName];
+    titleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRAssetSourceSheet.Configure", nil), self.assetDisplayName];
     titleLabel.textColor = [UIColor whiteColor];
     titleLabel.font = [UIFont boldSystemFontOfSize:22.0];
     titleLabel.numberOfLines = 0;

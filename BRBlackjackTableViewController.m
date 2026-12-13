@@ -72,6 +72,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import "BRBlackjackAPI.h"
 #import "BRSlotChatBar.h"
+#import "EZRewardsManager.h"
 #import "EZEntitlementManager.h"
 #import "EZSupabaseConfig.h"
 
@@ -136,13 +137,13 @@ static UIView *BRBlackjackCardView(NSInteger cardID, CGFloat width) {
         card.backgroundColor = [UIColor colorWithRed:.22 green:.10 blue:.45 alpha:1];
         card.text = @"?";
         card.textColor = [UIColor colorWithWhite:1 alpha:.7];
-        card.accessibilityLabel = @"Face-down card";
+        card.accessibilityLabel = NSLocalizedString(@"BRBlackjackTable.FaceDownCard", nil);
     } else {
         BOOL red = (cardID / 13) == 1 || (cardID / 13) == 2;
         card.backgroundColor = UIColor.whiteColor;
         card.textColor = red ? [UIColor colorWithRed:.78 green:.08 blue:.12 alpha:1] : UIColor.blackColor;
         card.text = [NSString stringWithFormat:@"%@\n%@", BRBlackjackRankText(cardID), BRBlackjackSuitText(cardID)];
-        card.accessibilityLabel = [NSString stringWithFormat:@"%@ of suit %@", BRBlackjackRankText(cardID), BRBlackjackSuitText(cardID)];
+        card.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"BRBlackjackTable.OfSuit", nil), BRBlackjackRankText(cardID), BRBlackjackSuitText(cardID)];
     }
     [card.widthAnchor constraintEqualToConstant:width].active = YES;
     [card.heightAnchor constraintEqualToConstant:width * 1.4].active = YES;
@@ -399,7 +400,16 @@ static const NSInteger kMaxManifestAttempts = 8;
     BRBlackjackActivateAudioSession();
     player.delegate = self;
     [player prepareToPlay];
-    [player play];
+    if (![player play]) {
+        // A clip that cannot start never calls the audio delegate, so
+        // without this the announcer would stay busy forever — and while
+        // it is busy the table holds every new state behind it, so the
+        // screen looks frozen at the last shown state even though bets
+        // keep settling on the server. Skip the word like a missing clip.
+        _currentIndex += 1;
+        [self playCurrentKey];
+        return;
+    }
     _player = player;
     if (!_currentHadAudio && self.speakingHandler) self.speakingHandler(YES);
     _currentHadAudio = YES;
@@ -540,6 +550,12 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
+    // Pin the game sheet while a table is on top: a downward scroll
+    // inside the table used to grab the page sheet's pull-to-dismiss
+    // and throw the whole game away into chat. The back button is the
+    // way out; viewWillDisappear unpins, so the lobby underneath
+    // keeps its normal swipe-to-close.
+    self.navigationController.modalInPresentation = YES;
     if (!self.chatBar) {
         // Room id matches the server's dealer chat ("bj:<table id>").
         self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:[@"bj:" stringByAppendingString:self.tableID]];
@@ -553,6 +569,7 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    self.navigationController.modalInPresentation = NO;
     // The expanded chat (or any alert) is presented over this screen; the
     // table must keep updating behind it, so only wind down when really leaving.
     if (self.presentedViewController != nil && !self.isMovingFromParentViewController) return;
@@ -645,7 +662,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     self.balanceLabel.minimumScaleFactor = 0.6;
     [self.balancePill addSubview:self.balanceLabel];
     self.balancePill.isAccessibilityElement = YES;
-    self.balancePill.accessibilityLabel = @"Coin balance";
+    self.balancePill.accessibilityLabel = NSLocalizedString(@"BRBlackjackTable.CoinBalance", nil);
 
     // Status + countdown
     self.statusLabel = [self labelWithSize:16 weight:UIFontWeightSemibold color:[UIColor colorWithWhite:1 alpha:.92]];
@@ -677,10 +694,10 @@ static const NSInteger kMaxManifestAttempts = 8;
     self.dealerAvatarHeightConstraint = [self.dealerAvatarView.heightAnchor constraintEqualToConstant:kDealerAvatarSize];
     [NSLayoutConstraint activateConstraints:@[self.dealerAvatarWidthConstraint, self.dealerAvatarHeightConstraint]];
     self.dealerAvatarView.isAccessibilityElement = YES;
-    self.dealerAvatarView.accessibilityLabel = @"Dealer, Lucky Lou";
+    self.dealerAvatarView.accessibilityLabel = NSLocalizedString(@"BRBlackjackTable.DealerLuckyLou", nil);
     UILabel *dealerName = [self labelWithSize:12 weight:UIFontWeightBold color:[UIColor colorWithWhite:1 alpha:.85]];
     self.dealerNameLabel = dealerName;
-    dealerName.text = @"Lucky Lou";
+    dealerName.text = NSLocalizedString(@"BRBlackjackTable.LuckyLou", nil);
     dealerName.textAlignment = NSTextAlignmentCenter;
     UIStackView *avatarColumn = [[UIStackView alloc] initWithArrangedSubviews:@[self.dealerAvatarView, dealerName]];
     avatarColumn.axis = UILayoutConstraintAxisVertical;
@@ -858,7 +875,7 @@ static const NSInteger kMaxManifestAttempts = 8;
         if (error) {
             // A dead join (table full, hand live elsewhere...) can't be retried
             // meaningfully: tell the player and go back to the lobby.
-            if (status >= 400 && status < 500 || status == 409) {
+            if (status >= 400 && status < 500) {
                 [self showFatalError:error];
             } else {
                 self.statusLabel.text = error;
@@ -1005,7 +1022,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     NSString *hostName = BRBlackjackString(host[@"name"]);
     if (hostName.length) {
         self.dealerNameLabel.text = hostName;
-        self.dealerAvatarView.accessibilityLabel = [NSString stringWithFormat:@"Dealer, %@", hostName];
+        self.dealerAvatarView.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"BRBlackjackTable.Dealer", nil), hostName];
     }
     NSString *hostEmoji = BRBlackjackString(host[@"emoji"]);
     if (hostEmoji.length) self.dealerAvatarFace.text = hostEmoji;
@@ -1298,7 +1315,7 @@ static const NSInteger kMaxManifestAttempts = 8;
         [column.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-8],
     ]];
     card.isAccessibilityElement = YES;
-    card.accessibilityLabel = [NSString stringWithFormat:@"%@, %@%@, stake %ld", name.text,
+    card.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"BRBlackjackTable.StakeLd", nil), name.text,
         split ? @"two hands, " : @"", [self resultTextForSeat:seat], (long)[self totalBetForSeat:seat]];
     return card;
 }
@@ -1449,10 +1466,58 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 - (void)placeBetTapped { [self sendAction:@"bet" params:@{ @"amount": @(self.pendingBet) }]; }
 
-- (void)hitTapped { [self sendAction:@"hit" params:@{ @"expected_version": @(self.lastVersion) }]; }
-- (void)standTapped { [self sendAction:@"stand" params:@{ @"expected_version": @(self.lastVersion) }]; }
-- (void)doubleTapped { [self sendAction:@"double" params:@{ @"expected_version": @(self.lastVersion) }]; }
-- (void)splitTapped { [self sendAction:@"split" params:@{ @"expected_version": @(self.lastVersion) }]; }
+- (void)hitTapped { [self guardedAction:@"hit"]; }
+- (void)standTapped { [self guardedAction:@"stand"]; }
+- (void)doubleTapped { [self guardedAction:@"double"]; }
+- (void)splitTapped { [self guardedAction:@"split"]; }
+
+/// Common-sense check: plays that are textbook blunders (doubling a hard
+/// 12 or more, hitting a hard 17 or more, standing on 11 or less, splitting
+/// 10s or 5s) get one confirmation before they go to the server. Soft hands
+/// are exempt: doubling a soft 20 against a weak dealer is a real play.
+- (void)guardedAction:(NSString *)action {
+    NSString *warning = [self senselessPlayWarningForAction:action];
+    if (!warning) { [self sendAction:action params:@{ @"expected_version": @(self.lastVersion) }]; return; }
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardTitle", nil, NSBundle.mainBundle, @"Are you sure?", nil)
+        message:warning preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardAnyway", nil, NSBundle.mainBundle, @"Do it anyway", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *alertAction) {
+        [self sendAction:action params:@{ @"expected_version": @(self.lastVersion) }];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (NSString *)senselessPlayWarningForAction:(NSString *)action {
+    NSDictionary *mine = [self mySeat];
+    if (!mine) return nil;
+    NSDictionary *hand = mine;
+    NSDictionary *second = BRBlackjackDict(mine[@"hand2"]);
+    if (second.count && BRBlackjackInt(mine[@"active_hand"]) == 1) hand = second;
+    id totalValue = hand[@"total"];
+    if (![totalValue isKindOfClass:[NSNumber class]]) return nil;
+    NSInteger total = [totalValue integerValue];
+    BOOL soft = BRBlackjackBool(hand[@"soft"]);
+    if ([action isEqualToString:@"double"] && !soft && total >= 12) {
+        return total >= 20
+            ? [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardDouble20", nil, NSBundle.mainBundle, @"Double down on hard %ld? Only an ace helps \u2014 every other card busts you.", nil), (long)total]
+            : [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardDouble", nil, NSBundle.mainBundle, @"Double down on hard %ld? That busts with most of the deck.", nil), (long)total];
+    }
+    if ([action isEqualToString:@"hit"] && !soft && total >= 17) {
+        return [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardHit", nil, NSBundle.mainBundle, @"Hit on hard %ld? Almost any card busts you.", nil), (long)total];
+    }
+    if ([action isEqualToString:@"stand"] && !soft && total <= 11) {
+        return [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardStand", nil, NSBundle.mainBundle, @"Stand on %ld? You can't bust by hitting \u2014 the card is free.", nil), (long)total];
+    }
+    if ([action isEqualToString:@"split"]) {
+        NSArray *cards = BRBlackjackArray(hand[@"cards"]);
+        if (cards.count == 2) {
+            NSInteger r0 = BRBlackjackInt(cards[0]) % 13, r1 = BRBlackjackInt(cards[1]) % 13;
+            if (r0 >= 9 && r1 >= 9) return NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardSplit20", nil, NSBundle.mainBundle, @"Split a made 20? That's one of the best hands in the game \u2014 splitting it throws it away.", nil);
+            if (r0 == 4 && r1 == 4) return NSLocalizedStringWithDefaultValue(@"BRBlackjack.GuardSplit5s", nil, NSBundle.mainBundle, @"Split 5s? Played as a 10 this is a strong hand \u2014 splitting makes two weak ones.", nil);
+        }
+    }
+    return nil;
+}
 
 - (void)leaveTapped {
     NSDictionary *mine = [self mySeat];
@@ -1489,6 +1554,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     NSInteger round = BRBlackjackInt(BRBlackjackDict(self.tableState[@"table"])[@"round_no"]);
     if (round == self.lastSettledRound) return;
     self.lastSettledRound = round;
+    [EZRewardsManager.shared syncSoon];   // rewards: count this round and roll its item drop on the server
     NSDictionary *mine = [self mySeat];
     NSString *result = BRBlackjackString(mine[@"result"]);
     if (result.length == 0) { [self releaseBalanceHold]; return; }
@@ -1609,7 +1675,7 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 - (void)updateVoiceButton {
     [self.voiceButton setTitle:self.dealerVoiceMuted ? @"🔇" : @"🔊" forState:UIControlStateNormal];
-    self.voiceButton.accessibilityLabel = self.dealerVoiceMuted ? @"Unmute dealer voice" : @"Mute dealer voice";
+    self.voiceButton.accessibilityLabel = self.dealerVoiceMuted ? NSLocalizedString(@"BRBlackjackTable.UnmuteDealerVoice", nil) : NSLocalizedString(@"BRBlackjackTable.MuteDealerVoice", nil);
 }
 
 - (void)toggleDealerVoice {
@@ -1633,7 +1699,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     self.dealerBubble.hidden = NO;
     self.dealerBubble.alpha = 0;
     [UIView animateWithDuration:0.2 animations:^{ self.dealerBubble.alpha = 1; }];
-    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, [@"Dealer: " stringByAppendingString:text]);
+    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, [NSLocalizedString(@"BRBlackjackTable.Dealer17AF", nil) stringByAppendingString:text]);
     NSInteger token = ++self.bubbleToken;
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(duration * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -1890,7 +1956,7 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
         if (newDealerCards.count > 0) {
             NSInteger upCard = BRBlackjackInt(newDealerCards[0]);
             [self queueCall:calls keys:@[@"dealer_shows", BRBlackjackRankKey(upCard)]
-                    caption:[NSString stringWithFormat:BRBlackjackSpeech(@"BRBlackjack.Speech.DealerShowsFormat", @"Dealer shows %@"), BRBlackjackRankWord(upCard)]];
+                    caption:[NSString stringWithFormat:BRBlackjackSpeech(@"BRBlackjack.Speech.DealerShowsFormat", NSLocalizedString(@"BRBlackjackTable.DealerShows", nil)), BRBlackjackRankWord(upCard)]];
             // A 5 or 6 up is a bust card waiting to happen, and Lou
             // knows it: half the time he says so.
             NSInteger upRank = upCard % 13;
@@ -1991,7 +2057,7 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
             [self queueCall:calls keys:@[@"dealer_busts"] caption:BRBlackjackSpeech(@"BRBlackjack.Speech.DealerBusts", @"Dealer busts")];
         } else if (dealerTotal >= 2) {
             [self queueCall:calls keys:@[@"dealer_has", [NSString stringWithFormat:@"n%ld", (long)dealerTotal]]
-                    caption:[NSString stringWithFormat:BRBlackjackSpeech(@"BRBlackjack.Speech.DealerHasFormat", @"Dealer has %ld"), (long)dealerTotal]];
+                    caption:[NSString stringWithFormat:BRBlackjackSpeech(@"BRBlackjack.Speech.DealerHasFormat", NSLocalizedString(@"BRBlackjackTable.DealerHasLd", nil)), (long)dealerTotal]];
         }
 
         // Situational lines for my own hand: how it was played, not
@@ -2097,12 +2163,12 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
     NSString *phase = [self phase];
     NSString *deadlineText = BRBlackjackString(BRBlackjackDict(self.tableState[@"table"])[@"phase_deadline"]);
     NSDate *deadline = [self dateFromServerString:deadlineText];
-    if (!deadline || [phase isEqualToString:@"idle"]) { if (self.timerLabel.text.length && ![self.timerLabel.text hasPrefix:@"Connection"]) self.timerLabel.text = @""; return; }
+    if (!deadline || [phase isEqualToString:@"idle"]) { if (self.timerLabel.text.length && !([self.timerLabel.text hasPrefix:NSLocalizedString(@"BRBlackjackTable.Connection", nil)] || [self.timerLabel.text hasPrefix:NSLocalizedString(@"BRBlackjack.Error.Network", nil)])) self.timerLabel.text = @""; return; }
     // Convert the server deadline into device time using the measured clock offset.
     NSTimeInterval remaining = [deadline timeIntervalSinceNow] - self.serverClockOffset;
     NSInteger seconds = MAX(0, (NSInteger)ceil(remaining));
     NSString *label = [phase isEqualToString:@"betting"] ? @"Betting closes in" : [phase isEqualToString:@"playing"] ? @"Time to act" : @"Next round in";
-    self.timerLabel.text = [NSString stringWithFormat:@"%@ %lds", label, (long)seconds];
+    self.timerLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRBlackjackTable.Lds", nil), label, (long)seconds];
     // The server advances lazily on the next poll once the deadline passes; nudge it.
     if (remaining < -0.3 && !self.requestInFlight) [self pollNow];
 }

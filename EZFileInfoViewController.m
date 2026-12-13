@@ -43,7 +43,7 @@ typedef NS_ENUM(NSInteger, EZFileInfoSection) {
     if (!self.item.isDirectory) {
         self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
             initWithTitle:NSLocalizedString(@"EZFileExplorer.OpenIn",
-                                            @"Open in… button")
+                                            NSLocalizedString(@"EZFileInfo.OpenInButton", nil))
                     style:UIBarButtonItemStylePlain
                    target:self
                    action:@selector(ez_openInTapped)];
@@ -256,7 +256,7 @@ typedef NS_ENUM(NSInteger, EZFileInfoSection) {
         [UIPasteboard generalPasteboard].string = self.sha256Hex;
         UIAlertController *alert = [UIAlertController
             alertControllerWithTitle:NSLocalizedString(@"EZFileExplorer.Info.Copied",
-                                                       @"Hash copied confirmation")
+                                                       NSLocalizedString(@"EZFileInfo.HashCopiedConfirmation", nil))
                              message:nil
                       preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction

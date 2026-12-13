@@ -35,6 +35,11 @@ typedef void (^BRTextInputSheetCompletion)(BRTextInputSheetResult result, NSStri
 
 @interface BRTextInputSheetViewController : UIViewController
 
+/// Title for the confirm button in the header row. Defaults to "Save";
+/// set it before presenting when the action is something else (e.g.
+/// "Generate" for a prompt that kicks off a generation).
+@property (nonatomic, copy, nullable) NSString *saveButtonTitle;
+
 /// Builds a ready-to-present text input sheet. Present it with
 /// `presentViewController:animated:completion:` from any view controller.
 ///

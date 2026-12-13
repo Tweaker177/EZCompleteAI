@@ -22,8 +22,11 @@
 #import "EZTTSLibraryManager.h"
 #import "EZTTSLibraryClipCell.h"
 #import "EZTTSClipEditViewController.h"
+#import "EZShareTrimViewController.h"
 #import "TextToSpeechViewController.h"
 #import "EZMediaPlayerManager.h"
+#import "EZCommunityTTSViewController.h"
+#import "EZMusicService.h"
 #import "helpers.h"
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
@@ -37,7 +40,6 @@ static NSString * const kEZClipCellReuseID = @"EZTTSLibraryClipCell";
 // Palette names kept for the existing call sites; every value now
 // comes from EZTheme so this screen matches the rest of the app.
 static UIColor *EZTTSNeonBackground(void) { return [EZTheme chatBackgroundColor]; }
-static UIColor *EZTTSNeonPanel(void) { return [EZTheme cardColor]; }
 static UIColor *EZTTSNeonField(void) { return [EZTheme backgroundColor]; }
 static UIColor *EZTTSNeonViolet(void) { return [EZTheme goldColor]; }
 static UIColor *EZTTSNeonCyan(void) { return [EZTheme goldColor]; }
@@ -144,6 +146,14 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 @property (nonatomic, strong) UISearchController *searchController;
 @property (nonatomic, strong) UILabel *emptyStateLabel;
 
+// Header above the list: the search field, the All / Favorites /
+// Recent filter chips, and the recordings count.
+@property (nonatomic, strong) UIView *headerView;
+@property (nonatomic, strong) NSArray<UIButton *> *chipButtons;
+@property (nonatomic, strong) UILabel *countLabel;
+/// 0 = All, 1 = Favorites, 2 = Recent.
+@property (nonatomic, assign) NSInteger filterMode;
+
 @property (nonatomic, copy) NSArray<EZTTSManifestEntry *> *clips;
 /// UUIDs of rows whose prompt title is expanded past the two-line wrap.
 @property (nonatomic, strong) NSMutableSet<NSString *> *expandedClipUUIDs;
@@ -160,15 +170,15 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"History";
+    self.title = NSLocalizedString(@"EZTTSLib.History", nil);
     self.view.backgroundColor = EZTTSNeonBackground();
     self.clips = @[];
 
     self.tableView = [[UITableView alloc] initWithFrame:self.view.bounds style:UITableViewStylePlain];
     self.tableView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    self.tableView.rowHeight = 84;
+    self.tableView.rowHeight = 126;
     self.tableView.backgroundColor = EZTTSNeonBackground();
-    self.tableView.separatorColor = [EZTTSNeonViolet() colorWithAlphaComponent:0.35];
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.tintColor = EZTTSNeonCyan();
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
@@ -178,18 +188,53 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.searchController = [[UISearchController alloc] initWithSearchResultsController:nil];
     self.searchController.searchResultsUpdater = self;
     self.searchController.obscuresBackgroundDuringPresentation = NO;
-    self.searchController.searchBar.placeholder = @"Search prompt, voice, or tag";
-    self.searchController.searchBar.tintColor = EZTTSNeonCyan();
-    self.searchController.searchBar.searchTextField.backgroundColor = EZTTSNeonField();
-    self.searchController.searchBar.searchTextField.textColor = EZTTSNeonText();
-    self.searchController.searchBar.searchTextField.keyboardAppearance = UIKeyboardAppearanceDark;
-    self.navigationItem.searchController = self.searchController;
-    self.navigationItem.hidesSearchBarWhenScrolling = NO;
+
+    // The search field lives in this screen's own header (above the
+    // filter chips), not in the navigation bar.
+    self.headerView = [[UIView alloc] init];
+    [self.view addSubview:self.headerView];
+
+    UISearchBar *searchBar = self.searchController.searchBar;
+    searchBar.placeholder = NSLocalizedString(@"EZTTSLib.SearchByPromptVoiceOrTag", nil);
+    searchBar.searchBarStyle = UISearchBarStyleMinimal;
+    searchBar.backgroundImage = [[UIImage alloc] init];
+    searchBar.tintColor = EZTTSNeonCyan();
+    searchBar.searchTextField.backgroundColor = EZTTSNeonField();
+    searchBar.searchTextField.textColor = EZTTSNeonText();
+    searchBar.searchTextField.keyboardAppearance = UIKeyboardAppearanceDark;
+    searchBar.searchTextField.layer.cornerRadius = 12;
+    searchBar.searchTextField.clipsToBounds = YES;
+    [self.headerView addSubview:searchBar];
+
+    NSArray<NSString *> *chipTitles = @[ NSLocalizedString(@"EZTTSLib.All", nil), NSLocalizedString(@"EZTTSLib.Favorites", nil), NSLocalizedString(@"EZTTSLib.Recent", nil) ];
+    NSMutableArray<UIButton *> *chips = [NSMutableArray array];
+    for (NSUInteger i = 0; i < chipTitles.count; i++) {
+        UIButton *chip = [UIButton buttonWithType:UIButtonTypeSystem];
+        chip.tag = (NSInteger)i;
+        chip.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+        chip.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+        [chip setTitle:chipTitles[i] forState:UIControlStateNormal];
+        // No icons on the chips: a button carrying an image plus edge
+        // insets under-reports its fitting size, which truncated the
+        // Favorites and Recent titles three builds in a row. Text-only
+        // chips size exactly (the All chip never truncated).
+        chip.contentEdgeInsets = UIEdgeInsetsMake(0, 14, 0, 14);
+        chip.layer.cornerRadius = 16;
+        chip.clipsToBounds = YES;
+        [chip addTarget:self action:@selector(chipTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [self.headerView addSubview:chip];
+        [chips addObject:chip];
+    }
+    self.chipButtons = chips;
+    [self updateChipStyles];
+
+    self.countLabel = [[UILabel alloc] init];
+    [self.headerView addSubview:self.countLabel];
 
     self.emptyStateLabel = [[UILabel alloc] init];
     self.emptyStateLabel.adjustsFontSizeToFitWidth = YES;
     self.emptyStateLabel.minimumScaleFactor = 0.5;
-    self.emptyStateLabel.text = @"No archived clips yet — generate something to see it here.";
+    self.emptyStateLabel.text = NSLocalizedString(@"EZTTSLib.NoArchivedClipsYetGenerateSomething", nil);
     self.emptyStateLabel.textColor = EZTTSNeonDimText();
     self.emptyStateLabel.font = [UIFont systemFontOfSize:15];
     self.emptyStateLabel.numberOfLines = 0;
@@ -200,26 +245,86 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.selectedUUIDsInOrder = [NSMutableArray array];
     self.tableView.allowsMultipleSelectionDuringEditing = YES;
 
-    self.selectBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Select"
+    self.selectBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZTTSLib.Select", nil)
                                                                   style:UIBarButtonItemStylePlain
                                                                  target:self
                                                                  action:@selector(selectButtonTapped)];
     self.navigationItem.rightBarButtonItem = self.selectBarButtonItem;
 
-    self.combineBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Combine"
+    self.combineBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZTTSLib.Combine", nil)
                                                                    style:UIBarButtonItemStyleDone
                                                                   target:self
                                                                   action:@selector(combineButtonTapped)];
     self.combineBarButtonItem.enabled = NO;
     self.selectBarButtonItem.tintColor = EZTTSNeonCyan();
     self.combineBarButtonItem.tintColor = EZTTSNeonPink();
+
+    self.navigationItem.leftBarButtonItem =
+        [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZTTSLib.Featured", nil)
+                                         style:UIBarButtonItemStylePlain
+                                        target:self
+                                        action:@selector(openFeaturedTTS)];
+    self.navigationItem.leftBarButtonItem.tintColor = EZTTSNeonCyan();
+
+    // Compact titles on both items: they ride on the TTS screen's nav bar
+    // beside its Create/History segments, and full-size titles crowd the
+    // segments into truncation.
+    NSDictionary *barTitleAttrs = @{ NSFontAttributeName: [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold] };
+    [self.selectBarButtonItem setTitleTextAttributes:barTitleAttrs forState:UIControlStateNormal];
+    [self.selectBarButtonItem setTitleTextAttributes:barTitleAttrs forState:UIControlStateHighlighted];
+    [self.navigationItem.leftBarButtonItem setTitleTextAttributes:barTitleAttrs forState:UIControlStateNormal];
+    [self.navigationItem.leftBarButtonItem setTitleTextAttributes:barTitleAttrs forState:UIControlStateHighlighted];
+}
+
+- (void)openFeaturedTTS {
+    EZCommunityTTSViewController *featured = [[EZCommunityTTSViewController alloc] init];
+    [self.navigationController pushViewController:featured animated:YES];
 }
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
+    CGFloat width = self.view.bounds.size.width;
+    CGFloat top = self.view.safeAreaInsets.top;
+    CGFloat headerHeight = 128;
+    self.headerView.frame = CGRectMake(0, top, width, headerHeight);
+    self.searchController.searchBar.frame = CGRectMake(12, 4, width - 24, 44);
+    CGFloat chipX = 16;
+    for (UIButton *chip in self.chipButtons) {
+        // Let the button size itself — it knows its own title, image
+        // and insets. Hand-measured widths kept coming up short and
+        // truncating the titles.
+        [chip sizeToFit];
+        CGFloat chipWidth = chip.bounds.size.width;
+        chip.frame = CGRectMake(chipX, 56, chipWidth, 32);
+        chipX += chipWidth + 8;
+    }
+    self.countLabel.frame = CGRectMake(16, 98, width - 32, 24);
+    self.tableView.frame = CGRectMake(0, top + headerHeight, width,
+                                      self.view.bounds.size.height - top - headerHeight);
     CGFloat margin = 32;
-    self.emptyStateLabel.frame = CGRectMake(margin, self.view.safeAreaInsets.top + 40,
-                                             self.view.bounds.size.width - margin * 2, 80);
+    self.emptyStateLabel.frame = CGRectMake(margin, top + headerHeight + 40,
+                                             width - margin * 2, 80);
+}
+
+#pragma mark - Filter chips
+
+- (void)chipTapped:(UIButton *)sender {
+    // A reload during multi-select editing clears the table's checkmarks
+    // while selectedUUIDsInOrder keeps the uuids, so Combine stays enabled
+    // for selections with no visible checkmarks. Chips wait until editing ends.
+    if (self.tableView.isEditing) return;
+    self.filterMode = sender.tag;
+    [self updateChipStyles];
+    [self reloadClips];
+}
+
+- (void)updateChipStyles {
+    for (UIButton *chip in self.chipButtons) {
+        BOOL selected = (chip.tag == self.filterMode);
+        chip.backgroundColor = selected ? EZTTSNeonViolet() : EZTTSNeonField();
+        [chip setTitleColor:selected ? [UIColor blackColor] : EZTTSNeonDimText() forState:UIControlStateNormal];
+        chip.tintColor = selected ? [UIColor blackColor] : EZTTSNeonDimText();
+    }
 }
 
 - (void)dealloc {
@@ -252,10 +357,55 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
 - (void)reloadClips {
     NSString *query = self.searchController.searchBar.text;
-    NSArray<EZTTSManifestEntry *> *sorted = [[EZTTSLibraryManager sharedManager] searchClipsWithQuery:query];
-    self.clips = [self partitionedPinnedFirst:sorted];
-    self.emptyStateLabel.hidden = (self.clips.count > 0);
+    NSArray<EZTTSManifestEntry *> *shown = [self visibleClipsForQuery:query];
+    self.clips = shown;
+    [self updateHeaderForClips:shown query:query];
     [self.tableView reloadData];
+}
+
+/// The list the table should show for the current filter mode. Every
+/// code path that recomputes the rows must use this same recipe —
+/// mixing recipes (a filtered list here, the full list there) is what
+/// desynced the row counts and crashed the table on a favorite toggle.
+- (NSArray<EZTTSManifestEntry *> *)visibleClipsForQuery:(NSString *)query {
+    NSArray<EZTTSManifestEntry *> *base = [[EZTTSLibraryManager sharedManager] searchClipsWithQuery:query];
+    if (self.filterMode == 1) {
+        NSMutableArray<EZTTSManifestEntry *> *favorites = [NSMutableArray array];
+        for (EZTTSManifestEntry *entry in base) {
+            if (entry.isFavorite) [favorites addObject:entry];
+        }
+        return [self partitionedPinnedFirst:favorites];
+    } else if (self.filterMode == 2) {
+        // Recent: pure newest-first, no pinning.
+        return [base sortedArrayUsingComparator:^NSComparisonResult(EZTTSManifestEntry *a, EZTTSManifestEntry *b) {
+            return [b.created compare:a.created];
+        }];
+    }
+    return [self partitionedPinnedFirst:base];
+}
+
+- (void)updateHeaderForClips:(NSArray<EZTTSManifestEntry *> *)shown query:(NSString *)query {
+    NSString *name = self.filterMode == 1 ? NSLocalizedString(@"EZTTSLib.Favorites", nil) : @"Your recordings";
+    NSMutableAttributedString *countText = [[NSMutableAttributedString alloc]
+        initWithString:[NSString stringWithFormat:@"%@ ", name]
+            attributes:@{ NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightBold],
+                          NSForegroundColorAttributeName: EZTTSNeonText() }];
+    [countText appendAttributedString:[[NSAttributedString alloc]
+        initWithString:[NSString stringWithFormat:@"(%lu)", (unsigned long)shown.count]
+            attributes:@{ NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightRegular],
+                          NSForegroundColorAttributeName: EZTTSNeonDimText() }]];
+    self.countLabel.attributedText = countText;
+
+    if (shown.count == 0) {
+        if (query.length) {
+            self.emptyStateLabel.text = NSLocalizedString(@"EZTTSLib.NoClipsMatchYourSearch", nil);
+        } else if (self.filterMode == 1) {
+            self.emptyStateLabel.text = NSLocalizedString(@"EZTTSLib.NoFavoritesYetU2014TapA", nil);
+        } else {
+            self.emptyStateLabel.text = NSLocalizedString(@"EZTTSLib.NoArchivedClipsYetU2014Generate", nil);
+        }
+    }
+    self.emptyStateLabel.hidden = (shown.count > 0);
 }
 
 /// Pins favorites to the top, ordered by when each was pinned (most recent pin first) —
@@ -316,7 +466,12 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     __weak typeof(self) weakSelf = self;
     cell.onPlayTapped = ^{ [weakSelf togglePlaybackForEntry:entry]; };
     cell.onFavoriteTapped = ^{ [weakSelf toggleFavoriteForEntry:entry]; };
-    cell.onShareTapped = ^{ [weakSelf presentClipActionsForEntry:entry sourceView:cell]; };
+    __weak typeof(cell) weakCell = cell;
+    cell.onShareTapped = ^{
+        __strong typeof(weakCell) strongCell = weakCell;
+        if (!strongCell) return;
+        [weakSelf presentClipActionsForEntry:entry sourceView:strongCell];
+    };
     cell.onTitleTapped = ^{
         if (weakSelf.tableView.isEditing) return;
         if (!weakSelf.expandedClipUUIDs) weakSelf.expandedClipUUIDs = [NSMutableSet set];
@@ -325,24 +480,31 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         } else {
             [weakSelf.expandedClipUUIDs addObject:entry.uuid];
         }
-        [weakSelf.tableView reloadRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationAutomatic];
+        // The row may have moved since this cell was configured — an
+        // animated favorite move/delete relocates the cell without
+        // reconfiguring it, so the captured path is stale. Resolve the
+        // live path instead, or the reload hits the wrong row (or throws
+        // when the stale row is past the end of the list).
+        NSIndexPath *live = [weakSelf indexPathForClipUUID:entry.uuid];
+        if (!live) return;
+        [weakSelf.tableView reloadRowsAtIndexPaths:@[live] withRowAnimation:UITableViewRowAnimationAutomatic];
     };
 
     return cell;
 }
 
-/// Base row is 84 with a one-line title slot; each extra title line the
-/// row shows (up to two wrapped, or every line when expanded) adds one
-/// line height, and the cell's waveform keeps its size.
+/// Card rows: the fixed chrome (padding, waveform, meta row, card
+/// gap) plus the title's shown height — up to two wrapped lines, or
+/// every line when expanded. The waveform keeps its size throughout.
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
     EZTTSManifestEntry *entry = self.clips[indexPath.row];
     NSString *title = entry.metadata[@"title"];
     if (![title isKindOfClass:[NSString class]] || title.length == 0) {
         title = entry.preview.length > 0 ? entry.preview : entry.prompt;
     }
-    UIFont *font = [UIFont boldSystemFontOfSize:18];
+    UIFont *font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
     CGFloat lineHeight = ceil(font.lineHeight);
-    CGFloat textWidth = tableView.bounds.size.width - 114;
+    CGFloat textWidth = tableView.bounds.size.width - 186;
     CGRect measured = [title boundingRectWithSize:CGSizeMake(textWidth, CGFLOAT_MAX)
                                           options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
                                        attributes:@{NSFontAttributeName: font}
@@ -350,7 +512,10 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     CGFloat fullHeight = MAX(lineHeight, ceil(measured.size.height));
     BOOL expanded = [self.expandedClipUUIDs containsObject:entry.uuid];
     CGFloat shownHeight = expanded ? fullHeight : MIN(fullHeight, lineHeight * 2);
-    return 84 + (shownHeight - lineHeight);
+    // Card chrome around the title: 12 top + 6 + 30 waveform + 7 + 15
+    // meta row + 12 bottom, plus the 12pt gap between cards. (The sum is
+    // 94, not 106 — every card row was 12pt too tall.)
+    return 94 + shownHeight;
 }
 
 - (nullable UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
@@ -360,7 +525,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     __weak typeof(self) weakSelf = self;
 
     UIContextualAction *share = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal
-                                                                           title:@"Share"
+                                                                           title:NSLocalizedString(@"EZTTSLib.Share", nil)
                                                                          handler:^(UIContextualAction *action, UIView *sourceView, void (^completionHandler)(BOOL)) {
         [weakSelf presentShareSheetForEntry:entry sourceView:sourceView];
         completionHandler(YES);
@@ -438,7 +603,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     __weak typeof(self) weakSelf = self;
     void (^completion)(EZTTSManifestEntry *, NSError *) = ^(EZTTSManifestEntry *updated, NSError *error) {
         if (error) {
-            [weakSelf presentErrorAlert:error title:@"Couldn't update favorite"];
+            [weakSelf presentErrorAlert:error title:NSLocalizedString(@"EZTTSLib.CouldnTUpdateFavorite", nil)];
             return;
         }
         [weakSelf applyFavoriteChange:updated fromIndexPath:oldIndexPath];
@@ -456,8 +621,17 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 /// scroll position for unrelated rows.
 - (void)applyFavoriteChange:(EZTTSManifestEntry *)updatedEntry fromIndexPath:(nullable NSIndexPath *)oldIndexPath {
     NSString *query = self.searchController.searchBar.text;
-    NSArray<EZTTSManifestEntry *> *sorted = [[EZTTSLibraryManager sharedManager] searchClipsWithQuery:query];
-    NSArray<EZTTSManifestEntry *> *newClips = [self partitionedPinnedFirst:sorted];
+    NSUInteger oldCount = self.clips.count;
+    // `oldIndexPath` was captured when the star was tapped, but the persist
+    // is async — a search edit, a delete, or a chip tap in between can
+    // shrink or reorder the list, leaving the path stale (a move/delete
+    // of row 4 in a list that is now 2 rows long throws). Re-resolve it
+    // against the list on screen now; if the clip is gone from it, fall
+    // through to the plain reload instead of animating a stale row.
+    if (oldIndexPath) {
+        oldIndexPath = [self indexPathForClipUUID:updatedEntry.uuid];
+    }
+    NSArray<EZTTSManifestEntry *> *newClips = [self visibleClipsForQuery:query];
 
     NSIndexPath *newIndexPath = nil;
     NSUInteger idx = [newClips indexOfObjectPassingTest:^BOOL(EZTTSManifestEntry *e, NSUInteger i, BOOL *stop) {
@@ -466,10 +640,13 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     if (idx != NSNotFound) newIndexPath = [NSIndexPath indexPathForRow:idx inSection:0];
 
     self.clips = newClips;
-    self.emptyStateLabel.hidden = (self.clips.count > 0);
+    [self updateHeaderForClips:newClips query:query];
 
-    if (oldIndexPath && newIndexPath && ![oldIndexPath isEqual:newIndexPath]) {
-        __weak typeof(self) weakSelf = self;
+    __weak typeof(self) weakSelf = self;
+    if (oldIndexPath && newIndexPath && [oldIndexPath isEqual:newIndexPath]) {
+        // Same row, only the star changed — refresh that one cell.
+        [self.tableView reloadRowsAtIndexPaths:@[oldIndexPath] withRowAnimation:UITableViewRowAnimationNone];
+    } else if (oldIndexPath && newIndexPath && newClips.count == oldCount) {
         [self.tableView performBatchUpdates:^{
             [self.tableView moveRowAtIndexPath:oldIndexPath toIndexPath:newIndexPath];
         } completion:^(BOOL finished) {
@@ -478,9 +655,19 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
             EZTTSLibraryClipCell *cell = (EZTTSLibraryClipCell *)[weakSelf.tableView cellForRowAtIndexPath:newIndexPath];
             [cell setFavorite:updatedEntry.isFavorite];
         }];
+    } else if (oldIndexPath && !newIndexPath && newClips.count == oldCount - 1) {
+        // The clip left the filtered list (un-starred on the Favorites
+        // filter) — delete its row.
+        [self.tableView performBatchUpdates:^{
+            [self.tableView deleteRowsAtIndexPaths:@[oldIndexPath] withRowAnimation:UITableViewRowAnimationAutomatic];
+        } completion:nil];
+    } else if (!oldIndexPath && newIndexPath && newClips.count == oldCount + 1) {
+        [self.tableView performBatchUpdates:^{
+            [self.tableView insertRowsAtIndexPaths:@[newIndexPath] withRowAnimation:UITableViewRowAnimationAutomatic];
+        } completion:nil];
     } else {
-        // Nothing to animate (uuid not found, or position genuinely didn't change) —
-        // fall back to a plain reload rather than risk an inconsistent table state.
+        // Anything unexpected — fall back to a plain reload rather than
+        // risk an inconsistent table state.
         [self.tableView reloadData];
     }
 }
@@ -491,7 +678,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     }
     [[EZTTSLibraryManager sharedManager] deleteClipWithUUID:entry.uuid completion:^(BOOL success, NSError * _Nullable error) {
         if (!success) {
-            [self presentErrorAlert:error title:@"Couldn't delete clip"];
+            [self presentErrorAlert:error title:NSLocalizedString(@"EZTTSLib.CouldnTDeleteClip", nil)];
             completion(NO);
             return;
         }
@@ -516,7 +703,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         NSError *missingError = [NSError errorWithDomain:@"EZTTSLibrary"
                                                     code:-2
                                                 userInfo:@{ NSLocalizedDescriptionKey: @"This clip's audio file is missing. Try regenerating it." }];
-        [self presentErrorAlert:missingError title:@"Couldn't play clip"];
+        [self presentErrorAlert:missingError title:NSLocalizedString(@"EZTTSLib.CouldnTPlayClip", nil)];
         return;
     }
 
@@ -584,11 +771,11 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     if ([self isCurrentClipFailed:player]) {
         // The shared player has no UI of its own. Show the reason once, then
         // unload the clip so the alert doesn't repeat on every update.
-        NSString *reason = player.errorMessage ?: @"The clip couldn't be played.";
+        NSString *reason = player.errorMessage ?: NSLocalizedString(@"EZTTSLib.TheClipCouldnTBePlayed", nil);
         [player stop];
         NSError *error = [NSError errorWithDomain:@"EZTTSLibrary" code:-3
                                          userInfo:@{ NSLocalizedDescriptionKey: reason }];
-        [self presentErrorAlert:error title:@"Couldn't play clip"];
+        [self presentErrorAlert:error title:NSLocalizedString(@"EZTTSLib.CouldnTPlayClip", nil)];
     }
 }
 
@@ -620,7 +807,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         [self.selectedUUIDsInOrder removeAllObjects];
     }
     [self.tableView setEditing:active animated:YES];
-    self.selectBarButtonItem.title = active ? @"Cancel" : @"Select";
+    self.selectBarButtonItem.title = active ? NSLocalizedString(@"EZTTSLib.Cancel", nil) : NSLocalizedString(@"EZTTSLib.Select", nil);
 
     if (active) {
         UIBarButtonItem *flex = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace
@@ -644,7 +831,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     self.combineBarButtonItem.enabled = (count >= 2);
     self.combineBarButtonItem.title = count > 0
         ? [NSString stringWithFormat:@"Combine (%lu)", (unsigned long)count]
-        : @"Combine";
+        : NSLocalizedString(@"EZTTSLib.Combine", nil);
 }
 
 #pragma mark - Combine
@@ -670,7 +857,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     }
 
     UIAlertController *progress = [UIAlertController alertControllerWithTitle:nil
-                                                                        message:@"Combining clips…\n\n"
+                                                                        message:NSLocalizedString(@"EZTTSLib.CombiningClipsNN", nil)
                                                                  preferredStyle:UIAlertControllerStyleAlert];
     UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
     spinner.color = EZTTSNeonCyan();
@@ -780,7 +967,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
     if (!audioData || audioData.length == 0) {
         [self presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibraryViewController" code:-7
-            userInfo:@{NSLocalizedDescriptionKey: @"The combined audio came back empty."}]
+            userInfo:@{NSLocalizedDescriptionKey: NSLocalizedString(@"EZTTSLib.TheCombinedAudioCameBackEmpty", nil)}]
                             title:@"Combine failed"];
         return;
     }
@@ -789,7 +976,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     for (EZTTSManifestEntry *entry in entries) {
         [promptFragments addObject:entry.prompt.length > 0 ? entry.prompt : @"…"];
     }
-    NSString *combinedPrompt = [NSString stringWithFormat:@"[Combined %lu clips] %@",
+    NSString *combinedPrompt = [NSString stringWithFormat:NSLocalizedString(@"EZTTSLib.CombinedLuClips", nil),
                                  (unsigned long)entries.count,
                                  [promptFragments componentsJoinedByString:@" | "]];
 
@@ -827,8 +1014,10 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 - (void)presentClipActionsForEntry:(EZTTSManifestEntry *)entry sourceView:(UIView *)sourceView {
     __weak typeof(self) weakSelf = self;
     NSArray<NSDictionary *> *options = @[
-        @{ @"title": @"Share", @"icon": @"square.and.arrow.up",
+        @{ @"title": NSLocalizedString(@"EZTTSLib.Share", nil), @"icon": @"square.and.arrow.up",
            @"handler": ^{ [weakSelf presentShareSheetForEntry:entry sourceView:sourceView]; } },
+        @{ @"title": @"Share to Featured", @"icon": @"star",
+           @"handler": ^{ [weakSelf presentFeaturedShareForEntry:entry]; } },
         @{ @"title": @"Edit", @"icon": @"pencil",
            @"handler": ^{ [weakSelf editEntry:entry]; } },
         @{ @"title": @"Regenerate", @"icon": @"arrow.clockwise",
@@ -866,7 +1055,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     if (![current isKindOfClass:[NSString class]] || current.length == 0) {
         current = entry.preview.length > 0 ? entry.preview : entry.prompt;
     }
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Rename clip"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZTTSLib.RenameClip", nil)
                                                                    message:nil
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
@@ -874,11 +1063,18 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
         textField.clearButtonMode = UITextFieldViewModeWhileEditing;
     }];
     __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZTTSLib.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZTTSLib.Save", nil) style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
         NSString *title = [alert.textFields.firstObject.text stringByTrimmingCharactersInSet:
                            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        if (title.length == 0) return;
+        if (title.length == 0) {
+            // The alert dismisses regardless of the early return, so say so
+            // instead of vanishing with nothing renamed.
+            [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-3
+                userInfo:@{NSLocalizedDescriptionKey: @"Give the clip a name first."}]
+                                  title:@"Couldn't rename clip"];
+            return;
+        }
         [[EZTTSLibraryManager sharedManager] renameClipWithUUID:entry.uuid
                                                           title:title
                                                      completion:^(EZTTSManifestEntry * _Nullable updated, NSError * _Nullable error) {
@@ -898,13 +1094,158 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 
 #pragma mark - Sharing
 
+/// Featured TTS share: the clip lives only on this device, so the
+/// audio bytes upload with the submission (the server caps them at
+/// 25 MB, the storage bucket's own per-file ceiling). Share =
+/// submit, not publish — the clip joins the public
+/// Featured TTS playlist only after the admin approves it.
+- (void)presentFeaturedShareForEntry:(EZTTSManifestEntry *)entry {
+    NSString *defaultTitle = entry.metadata[@"title"];
+    if (![defaultTitle isKindOfClass:[NSString class]] || defaultTitle.length == 0) {
+        defaultTitle = entry.preview.length > 0 ? entry.preview : entry.prompt;
+    }
+    if (defaultTitle.length > 60) defaultTitle = [[defaultTitle substringToIndex:60] stringByAppendingString:@"…"];
+
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZTTSLib.ShareToFeaturedTts", nil)
+                                                                   message:NSLocalizedString(@"EZTTSLib.YourClipGoesToTheReview", nil)
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        textField.text = defaultTitle;
+        textField.placeholder = NSLocalizedString(@"EZTTSLib.Title", nil);
+        textField.clearButtonMode = UITextFieldViewModeWhileEditing;
+    }];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        textField.placeholder = NSLocalizedString(@"EZTTSLib.ArtistCreditBlankYourDisplayName", nil);
+        textField.clearButtonMode = UITextFieldViewModeWhileEditing;
+    }];
+    __weak typeof(self) weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZTTSLib.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZTTSLib.Share", nil) style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+        NSString *title = [alert.textFields[0].text stringByTrimmingCharactersInSet:
+                           [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSString *credit = [alert.textFields[1].text stringByTrimmingCharactersInSet:
+                            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (title.length == 0) {
+            // The alert dismisses regardless of the early return, so say so
+            // instead of vanishing with nothing shared.
+            [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-3
+                userInfo:@{NSLocalizedDescriptionKey: @"Give the clip a title first."}]
+                                  title:NSLocalizedString(@"EZTTSLib.CouldnTShareClip", nil)];
+            return;
+        }
+
+        NSURL *audioURL = [[EZTTSLibraryManager sharedManager] absoluteURLForEntry:entry];
+        // Size first: an over-cap clip was fully read into memory before
+        // being rejected, and the read of up to 25 MB froze the sheet.
+        NSDictionary *attrs = audioURL ? [[NSFileManager defaultManager] attributesOfItemAtPath:audioURL.path error:nil] : nil;
+        unsigned long long fileSize = [attrs[NSFileSize] unsignedLongLongValue];
+        if (fileSize == 0) {
+            [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-2
+                userInfo:@{NSLocalizedDescriptionKey: @"This clip's audio file is missing."}]
+                                  title:NSLocalizedString(@"EZTTSLib.CouldnTShareClip", nil)];
+            return;
+        }
+        NSString *ext = audioURL.pathExtension.lowercaseString ?: @"mp3";
+        if (fileSize > 25 * 1024 * 1024) {
+            // Over the sharing cap: instead of a dead end, open the trim
+            // timeline so the user can pick the stretch that fits.
+            EZShareTrimViewController *trimmer = [[EZShareTrimViewController alloc]
+                initWithAudioURL:audioURL
+                        maxBytes:25 * 1024 * 1024
+                      completion:^(NSURL *trimmedURL, NSTimeInterval trimmedDuration) {
+                if (!trimmedURL) return; // cancelled — nothing shared
+                // The read of up to 25 MB ran on the main thread — do it
+                // off-thread, and delete the temp file once it is in
+                // memory: every trim left a ~25 MB file behind in tmp.
+                dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                    NSData *trimmedData = [NSData dataWithContentsOfURL:trimmedURL];
+                    [[NSFileManager defaultManager] removeItemAtURL:trimmedURL error:nil];
+                    if (!trimmedData.length) {
+                        // The trimmer only finishes with a verified
+                        // under-cap file, so an empty export is the only
+                        // reachable failure here — say so, instead of
+                        // blaming the size limit.
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-11
+                                userInfo:@{NSLocalizedDescriptionKey: @"The trimmed clip couldn't be read."}]
+                                                  title:NSLocalizedString(@"EZTTSLib.CouldnTShareClip", nil)];
+                        });
+                        return;
+                    }
+                    if (trimmedData.length > 25 * 1024 * 1024) {
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            [weakSelf presentErrorAlert:[NSError errorWithDomain:@"EZTTSLibrary" code:-11
+                                userInfo:@{NSLocalizedDescriptionKey: @"The trimmed clip is still over the 25 MB sharing limit."}]
+                                                  title:@"Clip too large"];
+                        });
+                        return;
+                    }
+                    NSString *trimmedExt = trimmedURL.pathExtension.lowercaseString ?: @"m4a";
+                    [weakSelf submitFeaturedShareForEntry:entry title:title credit:credit
+                                                audioData:trimmedData ext:trimmedExt duration:trimmedDuration];
+                });
+            }];
+            UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:trimmer];
+            [weakSelf presentViewController:nav animated:YES completion:nil];
+            return;
+        }
+        // The read + base64 of up to 25 MB froze the share sheet — read
+        // off the main thread; the submit encodes off-thread too.
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSError *readError = nil;
+            NSData *audioData = [NSData dataWithContentsOfURL:audioURL options:0 error:&readError];
+            if (!audioData.length) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [weakSelf presentErrorAlert:readError ?: [NSError errorWithDomain:@"EZTTSLibrary" code:-2
+                        userInfo:@{NSLocalizedDescriptionKey: @"This clip's audio file is missing."}]
+                                          title:NSLocalizedString(@"EZTTSLib.CouldnTShareClip", nil)];
+                });
+                return;
+            }
+            [weakSelf submitFeaturedShareForEntry:entry title:title credit:credit
+                                        audioData:audioData ext:ext duration:entry.duration];
+        });
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)submitFeaturedShareForEntry:(EZTTSManifestEntry *)entry
+                              title:(NSString *)title
+                             credit:(NSString *)credit
+                          audioData:(NSData *)audioData
+                                ext:(NSString *)ext
+                           duration:(NSTimeInterval)duration {
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] submitTTSClipWithTitle:title
+                                              artistCredit:credit.length ? credit : nil
+                                                 voiceName:entry.voiceName
+                                                      text:entry.prompt
+                                                durationMs:(NSInteger)llround(duration * 1000.0)
+                                                  clipUUID:entry.uuid
+                                                 audioData:audioData
+                                             fileExtension:ext
+                                                completion:^(NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (error) {
+                [weakSelf presentErrorAlert:error title:NSLocalizedString(@"EZTTSLib.CouldnTShareClip", nil)];
+                return;
+            }
+            UIAlertController *done = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZTTSLib.SentForReview", nil)
+                                                                            message:NSLocalizedString(@"EZTTSLib.YourClipIsInTheFeatured", nil)
+                                                                     preferredStyle:UIAlertControllerStyleAlert];
+            [done addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+            [weakSelf presentViewController:done animated:YES completion:nil];
+        });
+    }];
+}
+
 - (void)presentShareSheetForEntry:(EZTTSManifestEntry *)entry sourceView:(UIView *)sourceView {
     NSURL *exportURL = [[EZTTSLibraryManager sharedManager] exportURLForClipWithUUID:entry.uuid];
     if (!exportURL) {
         NSError *missing = [NSError errorWithDomain:@"EZTTSLibraryViewController"
                                                  code:-1
                                              userInfo:@{NSLocalizedDescriptionKey: @"That clip's audio file could not be found on disk."}];
-        [self presentErrorAlert:missing title:@"Couldn't share clip"];
+        [self presentErrorAlert:missing title:NSLocalizedString(@"EZTTSLib.CouldnTShareClip", nil)];
         return;
     }
 

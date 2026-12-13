@@ -234,6 +234,17 @@ static NSString *const kStoreSupabaseURL   = @"https://spuoimtqofhbdzosrbng.supa
 
 static NSString *const kDailyCoinsEndpoint = @"/functions/v1/claim-daily-coins";
 
+// Extra header room for the Earn Free Coins button under the claim button.
+static const CGFloat kEarnCoinsRowHeight = 28.0;
+
+// Web store palette (ezcompleteai.com/store) — the app store mirrors it.
+static UIColor *EZStoreNavyColor(void) { return [UIColor colorWithRed:0.043 green:0.114 blue:0.200 alpha:1.0]; }        // #0B1D33
+static UIColor *EZStoreCardColor(void) { return [UIColor colorWithRed:0.086 green:0.157 blue:0.247 alpha:1.0]; }        // #16283F
+static UIColor *EZStoreGoldColor(void) { return [UIColor colorWithRed:0.961 green:0.773 blue:0.259 alpha:1.0]; }        // #F5C542
+static UIColor *EZStoreSkyColor(void) { return [UIColor colorWithRed:0.220 green:0.741 blue:0.973 alpha:1.0]; }         // #38BDF8
+static UIColor *EZStoreMutedColor(void) { return [UIColor colorWithRed:0.604 green:0.655 blue:0.722 alpha:1.0]; }       // #9AA7B8
+static UIColor *EZStoreSectionColor(void) { return [UIColor colorWithRed:0.561 green:0.722 blue:0.847 alpha:1.0]; }     // #8FB8D8
+
 // One non-repeating local reminder is scheduled for the authoritative server
 // claim time. It is replaced after every successful claim, never used as a
 // generic engagement notification, and is only scheduled after the person
@@ -650,10 +661,19 @@ static UIColor *EZSeasonColor(CGFloat red, CGFloat green, CGFloat blue) {
             [EZCoinStoreSeason cellWithImage:[EZCoinStoreSeason leafImage] color:EZSeasonColor(0.74, 0.20, 0.14) birthRate:0.5 scale:0.52 spin:3.0 velocity:46],
         ];
     } else {
-        emitter.emitterCells = @[
-            [EZCoinStoreSeason cellWithImage:[EZCoinStoreSeason snowflakeImage] color:EZSeasonColor(0.92, 0.97, 1.0) birthRate:3.2 scale:0.42 spin:1.2 velocity:44],
-            [EZCoinStoreSeason cellWithImage:[EZCoinStoreSeason snowDotImage]   color:[UIColor whiteColor]             birthRate:6.4 scale:0.40 spin:0.0 velocity:36],
-        ];
+        // Snow falls almost straight down: a narrow emission cone, no
+        // sideways push, and a gentle downward acceleration for gravity.
+        // The shared cell factory keeps its wide cone and drift because
+        // the Thanksgiving leaves are supposed to flutter.
+        CAEmitterCell *flake = [EZCoinStoreSeason cellWithImage:[EZCoinStoreSeason snowflakeImage] color:EZSeasonColor(0.92, 0.97, 1.0) birthRate:3.2 scale:0.42 spin:1.2 velocity:44];
+        flake.emissionRange = M_PI / 40.0;
+        flake.xAcceleration = 0;
+        flake.yAcceleration = 3.0;
+        CAEmitterCell *dot = [EZCoinStoreSeason cellWithImage:[EZCoinStoreSeason snowDotImage] color:[UIColor whiteColor] birthRate:6.4 scale:0.40 spin:0.0 velocity:36];
+        dot.emissionRange = M_PI / 40.0;
+        dot.xAcceleration = 0;
+        dot.yAcceleration = 3.0;
+        emitter.emitterCells = @[flake, dot];
     }
     return emitter;
 }
@@ -744,6 +764,20 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 @property (nonatomic, strong) UIButton    *annualButton;
 
+@property (nonatomic, assign) BOOL          subscriptionCard;
+
+@property (nonatomic, strong) UILabel     *recommendedLabel;
+
+@property (nonatomic, strong) UIColor     *accentColor;
+
+// The plan the store currently presents as chosen: thick full-accent
+// border so it reads as selected. Set after configureWithItem:.
+@property (nonatomic, assign) BOOL          planSelected;
+
+// "A great plan for you" title at the top of the card (the recommended
+// plan while it is the selected one). Grows the row; see heightForRow.
+@property (nonatomic, assign) BOOL          showsRecommendation;
+
 @property (nonatomic, copy)   void (^onAction)(void);
 
 @property (nonatomic, copy)   void (^onAnnualAction)(void);
@@ -785,14 +819,18 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         self.coinImageView = [[UIImageView alloc] init];
 
         self.coinImageView.contentMode = UIViewContentModeScaleAspectFit;
+        self.coinImageView.layer.cornerRadius = 28;
+        self.coinImageView.layer.masksToBounds = YES;
+        self.coinImageView.layer.borderWidth = 2;
+        self.coinImageView.layer.borderColor = [UIColor colorWithRed:0.831 green:0.627 blue:0.090 alpha:1.0].CGColor; // #D4A017 inner ring
 
         [self.cardView addSubview:self.coinImageView];
 
         self.titleLabel = [[UILabel alloc] init];
 
-        self.titleLabel.font      = [UIFont boldSystemFontOfSize:17];
+        self.titleLabel.font      = [UIFont boldSystemFontOfSize:20];
 
-        self.titleLabel.textColor = [UIColor labelColor];
+        self.titleLabel.textColor = [UIColor whiteColor];
 
         self.titleLabel.numberOfLines = 2;
         self.titleLabel.adjustsFontSizeToFitWidth = YES;
@@ -806,9 +844,9 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         
         self.subtitleLabel.minimumScaleFactor = 0.5;
 
-        self.subtitleLabel.font          = [UIFont systemFontOfSize:13];
+        self.subtitleLabel.font          = [UIFont systemFontOfSize:15];
 
-        self.subtitleLabel.textColor     = [UIColor secondaryLabelColor];
+        self.subtitleLabel.textColor     = EZStoreMutedColor();
 
         self.subtitleLabel.numberOfLines = 3;
 
@@ -816,7 +854,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         self.priceLabel = [[UILabel alloc] init];
 
-        self.priceLabel.font          = [UIFont boldSystemFontOfSize:15];
+        self.priceLabel.font          = [UIFont boldSystemFontOfSize:17];
 
         self.priceLabel.textAlignment = NSTextAlignmentRight;
 
@@ -876,7 +914,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         self.actionButton.layer.cornerRadius  = 10;
 
-        self.actionButton.titleLabel.font     = [UIFont boldSystemFontOfSize:14];
+        self.actionButton.titleLabel.font     = [UIFont boldSystemFontOfSize:16];
 
         [self.actionButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
 
@@ -892,7 +930,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         self.annualButton.layer.cornerRadius  = 10;
 
-        self.annualButton.titleLabel.font            = [UIFont boldSystemFontOfSize:14];
+        self.annualButton.titleLabel.font            = [UIFont boldSystemFontOfSize:16];
 
         self.annualButton.titleLabel.numberOfLines   = 2;
 
@@ -912,6 +950,20 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         [self.cardView addSubview:self.annualButton];
 
+        self.recommendedLabel = [[UILabel alloc] init];
+
+        self.recommendedLabel.font = [UIFont boldSystemFontOfSize:15];
+
+        self.recommendedLabel.textAlignment = NSTextAlignmentCenter;
+
+        self.recommendedLabel.adjustsFontSizeToFitWidth = YES;
+
+        self.recommendedLabel.minimumScaleFactor = 0.7;
+
+        self.recommendedLabel.hidden = YES;
+
+        [self.cardView addSubview:self.recommendedLabel];
+
     }
 
     return self;
@@ -922,9 +974,25 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     UIColor *accentColor = item.accentColor ?: [UIColor systemBlueColor];
 
-    self.cardView.backgroundColor   = [accentColor colorWithAlphaComponent:0.12];
+    self.accentColor = accentColor;
+
+    self.cardView.backgroundColor   = EZStoreCardColor();
 
     self.cardView.layer.borderColor = [accentColor colorWithAlphaComponent:0.3].CGColor;
+
+    self.cardView.layer.borderWidth = 1;
+
+    // Selection is the caller's call, made after configure; a reused
+    // cell never carries the last plan's border or title into this one.
+    _planSelected = NO;
+
+    _showsRecommendation = NO;
+
+    self.recommendedLabel.hidden = YES;
+
+    self.recommendedLabel.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.RecommendedPlanTitle", nil, [NSBundle mainBundle], @"A great plan for you", @"Title at the top of the recommended subscription plan card");
+
+    self.recommendedLabel.textColor = accentColor;
 
     self.coinImageView.image  = coinImage;
 
@@ -980,6 +1048,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     [self setNeedsLayout];
 
+    self.subscriptionCard = (item.type == EZStoreItemTypeSubscription && !item.isCurrentPlan);
     BOOL twoButtons = !item.isCurrentPlan && item.type == EZStoreItemTypeSubscription && item.annualPlanOrPackageID.length > 0;
 
     self.annualButton.hidden = !twoButtons;
@@ -990,9 +1059,9 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         [self.actionButton setTitle:[NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.MonthlyButtonFormat", nil, [NSBundle mainBundle], @"Monthly %@", @"Monthly option button on a store card"), item.monthlyPriceString] forState:UIControlStateNormal];
 
-        self.actionButton.backgroundColor = accentColor;
+        self.actionButton.backgroundColor = EZStoreSkyColor();
 
-        [self.actionButton setTitleColor:onAccentColor forState:UIControlStateNormal];
+        [self.actionButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
 
         self.actionButton.enabled         = YES;
 
@@ -1008,7 +1077,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
             centered.alignment = NSTextAlignmentCenter;
 
-            NSAttributedString *title = [[NSAttributedString alloc] initWithString:annualTitle attributes:@{ NSFontAttributeName: [UIFont boldSystemFontOfSize:14], NSParagraphStyleAttributeName: centered }];
+            NSAttributedString *title = [[NSAttributedString alloc] initWithString:annualTitle attributes:@{ NSFontAttributeName: [UIFont boldSystemFontOfSize:16], NSParagraphStyleAttributeName: centered }];
 
             NSAttributedString *savings = [[NSAttributedString alloc] initWithString:savingsLine attributes:@{ NSFontAttributeName: [UIFont systemFontOfSize:10.5], NSParagraphStyleAttributeName: centered }];
 
@@ -1028,7 +1097,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         }
 
-        self.annualButton.backgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
+        self.annualButton.backgroundColor = EZStoreNavyColor();
 
         [self.annualButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
 
@@ -1048,7 +1117,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         [self.actionButton setTitle:NSLocalizedString(@"EZCoinStore.Subscribe", @"Subscribe button title") forState:UIControlStateNormal];
 
-        self.actionButton.backgroundColor = accentColor;
+        self.actionButton.backgroundColor = EZStoreSkyColor();
+        [self.actionButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
 
         self.actionButton.enabled         = YES;
 
@@ -1056,11 +1126,56 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         [self.actionButton setTitle:NSLocalizedString(@"EZCoinStore.BuyNow", @"Buy now button title") forState:UIControlStateNormal];
 
-        self.actionButton.backgroundColor = accentColor;
+        self.actionButton.backgroundColor = EZStoreGoldColor();
+        [self.actionButton setTitleColor:EZStoreNavyColor() forState:UIControlStateNormal];
 
         self.actionButton.enabled         = YES;
 
     }
+
+}
+
+- (void)setPlanSelected:(BOOL)planSelected {
+
+    _planSelected = planSelected;
+
+    [self applySelectionStyle];
+
+}
+
+- (void)setShowsRecommendation:(BOOL)showsRecommendation {
+
+    _showsRecommendation = showsRecommendation;
+
+    [self applySelectionStyle];
+
+    [self setNeedsLayout];
+
+}
+
+- (void)applySelectionStyle {
+
+    UIColor *accentColor = self.accentColor ?: [UIColor systemBlueColor];
+
+    if (self.planSelected) {
+
+        self.cardView.layer.borderWidth = 2.5;
+
+        self.cardView.layer.borderColor = accentColor.CGColor;
+
+        self.cardView.backgroundColor = EZStoreCardColor();
+
+    } else {
+
+        self.cardView.layer.borderWidth = 1;
+
+        self.cardView.layer.borderColor = [accentColor colorWithAlphaComponent:0.3].CGColor;
+
+        self.cardView.backgroundColor = EZStoreCardColor();
+
+    }
+
+    self.recommendedLabel.hidden = !self.showsRecommendation;
 
 }
 
@@ -1080,7 +1195,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     [super layoutSubviews];
 
-    CGFloat cellPadding  = 12;
+    CGFloat cellPadding  = 20;
 
     CGFloat cardWidth    = self.contentView.bounds.size.width - 32;
 
@@ -1093,10 +1208,15 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     // top-up cards do not make the coin appear to sink toward the bottom.
     CGFloat buttonHeight = 40;
     CGFloat actionTop = cardHeight - buttonHeight - cellPadding;
-    CGFloat infoTop = cellPadding;
+    // The recommendation title owns a strip at the top of the card;
+    // everything else slides down under it (the row is taller by the
+    // same amount — see heightForRowAtIndexPath).
+    CGFloat recommendationShift = self.showsRecommendation ? 28 : 0;
+    self.recommendedLabel.frame = CGRectMake(cellPadding, 6, cardWidth - cellPadding * 2, 24);
+    CGFloat infoTop = cellPadding + recommendationShift;
     CGFloat infoBottom = MAX(infoTop, actionTop - 8);
     CGFloat infoHeight = infoBottom - infoTop;
-    CGFloat coinSize = MIN(60, MAX(42, infoHeight - 10));
+    CGFloat coinSize = 56;
     CGFloat coinY = infoTop + (infoHeight - coinSize) / 2.0;
     self.coinImageView.frame = CGRectMake(cellPadding, coinY, coinSize, coinSize);
 
@@ -1108,18 +1228,18 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     CGFloat rightX = cardWidth - rightColumnWidth - cellPadding;
     CGFloat textW = MAX(92, rightX - textX - 8);
 
-    self.titleLabel.frame    = CGRectMake(textX, cellPadding, textW, 40);
+    self.titleLabel.frame    = CGRectMake(textX, cellPadding + recommendationShift, textW, 40);
 
-    self.subtitleLabel.frame = CGRectMake(textX, cellPadding + 42, textW, 54);
+    self.subtitleLabel.frame = CGRectMake(textX, cellPadding + 42 + recommendationShift, textW, 54);
 
-    self.priceLabel.frame = CGRectMake(rightX, cellPadding, rightColumnWidth, 38);
+    self.priceLabel.frame = CGRectMake(rightX, cellPadding + recommendationShift, rightColumnWidth, 38);
 
-    self.badgeLabel.frame = CGRectMake(rightX, cellPadding + 42, rightColumnWidth, 30);
+    self.badgeLabel.frame = CGRectMake(rightX, cellPadding + 42 + recommendationShift, rightColumnWidth, 30);
 
     // The footnote fills whatever room is left above the purchase button, so
     // short top-up cards get a line or two and the taller subscription cards
     // (promo layout) get the full four lines — it never runs under the button.
-    CGFloat footnoteTop    = cellPadding + 74;
+    CGFloat footnoteTop    = cellPadding + 74 + recommendationShift;
     CGFloat footnoteHeight = MAX(0, MIN(48, actionTop - 6 - footnoteTop));
     self.footnoteLabel.frame = CGRectMake(rightX, footnoteTop, rightColumnWidth, footnoteHeight);
 
@@ -1133,6 +1253,16 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         CGFloat yearlyWidth = floor((buttonWidth - buttonGap) * 0.36);
         self.annualButton.frame = CGRectMake(cellPadding, actionTop, yearlyWidth, buttonHeight);
         self.actionButton.frame = CGRectMake(cellPadding + yearlyWidth + buttonGap, actionTop, buttonWidth - yearlyWidth - buttonGap, buttonHeight);
+
+    } else if (self.subscriptionCard) {
+
+        // A subscription with no yearly term (Basic Weekly): its Subscribe
+        // button takes the same frame the monthly button gets on the
+        // two-button cards, not the full card width.
+        CGFloat buttonGap   = 8;
+        CGFloat yearlyWidth = floor((buttonWidth - buttonGap) * 0.36);
+        self.actionButton.frame = CGRectMake(cellPadding + yearlyWidth + buttonGap, actionTop, buttonWidth - yearlyWidth - buttonGap, buttonHeight);
+        self.annualButton.frame = CGRectZero;
 
     } else {
 
@@ -1173,6 +1303,12 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 @property (nonatomic, strong) NSString                *pendingTierName;      // Reserved for subscription retry logic (currently unused)
 
+@property (nonatomic, copy)   NSString                *selectedPlanTier;     // Plan presented as chosen (thick border); starts on the recommended plan, tapping another plan card moves it
+
+@property (nonatomic, copy)   NSString                *recommendedPlanTier;  // Plan carrying the "A great plan for you" title while selected; nil when the user already has a plan (nothing is presented)
+
+@property (nonatomic, assign) BOOL                    planSelectionTouched; // YES once the user taps a plan card; entitlement refreshes stop re-preselecting after that
+
 @property (nonatomic, strong) NSString                *pendingOrderID;
 
 @property (nonatomic, strong) EZCoinPotView           *storePotView;
@@ -1185,7 +1321,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 // Daily coins UI and state
 
-@property (nonatomic, strong) UIButton  *dailyCoinsButton;       // Floating button top-left
+@property (nonatomic, strong) UIButton  *dailyCoinsButton;
+@property (nonatomic, strong) UIButton  *earnCoinsButton;       // Floating button top-left
 
 @property (nonatomic, strong) UIButton  *usageLogButton;
 
@@ -1218,7 +1355,228 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 @end
 
+// ── Earn Free Coins ─────────────────────────────────────────────────────
+// One card per live offer in app_promos. A card's button claims that
+// offer's once-only tap grant (server-verified) and opens its link; the
+// bigger verified tiers are described in each offer's own copy and are
+// claimed through Support, as the login promo card describes.
+@interface EZEarnOfferCell : UITableViewCell
+@property (nonatomic, strong) UILabel *titleLabel;
+@property (nonatomic, strong) UILabel *bodyLabel;
+@property (nonatomic, strong) UILabel *tiersLabel;
+@property (nonatomic, strong) UILabel *statusLabel;
+@property (nonatomic, strong) UIButton *actionButton;
+@property (nonatomic, copy) void (^onAction)(void);
+- (void)configureWithOffer:(NSDictionary *)offer claimed:(BOOL)claimed;
+@end
+
+@implementation EZEarnOfferCell
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
+    self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
+    if (self) {
+        self.selectionStyle = UITableViewCellSelectionStyleNone;
+        self.backgroundColor = [EZTheme cardColor];
+        _titleLabel = [[UILabel alloc] init];
+        _titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+        _titleLabel.textColor = [EZTheme primaryTextColor];
+        _titleLabel.numberOfLines = 0;
+        _bodyLabel = [[UILabel alloc] init];
+        _bodyLabel.font = [UIFont systemFontOfSize:14];
+        _bodyLabel.textColor = [EZTheme secondaryTextColor];
+        _bodyLabel.numberOfLines = 0;
+        _tiersLabel = [[UILabel alloc] init];
+        _tiersLabel.numberOfLines = 0;
+        _statusLabel = [[UILabel alloc] init];
+        _statusLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+        _statusLabel.textColor = [EZTheme goldColor];
+        _statusLabel.numberOfLines = 0;
+        _actionButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        [_actionButton setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
+        _actionButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
+        _actionButton.backgroundColor = [EZTheme goldColor];
+        _actionButton.layer.cornerRadius = 10;
+        [_actionButton addTarget:self action:@selector(actionTapped) forControlEvents:UIControlEventTouchUpInside];
+        UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[_titleLabel, _bodyLabel, _tiersLabel, _statusLabel, _actionButton]];
+        stack.axis = UILayoutConstraintAxisVertical;
+        stack.spacing = 8;
+        stack.translatesAutoresizingMaskIntoConstraints = NO;
+        [self.contentView addSubview:stack];
+        [NSLayoutConstraint activateConstraints:@[
+            [stack.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:14],
+            [stack.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-14],
+            [stack.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor constant:16],
+            [stack.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor constant:-16],
+            [_actionButton.heightAnchor constraintEqualToConstant:44],
+        ]];
+    }
+    return self;
+}
+
+- (void)actionTapped { if (self.onAction) self.onAction(); }
+
+- (void)configureWithOffer:(NSDictionary *)offer claimed:(BOOL)claimed {
+    self.titleLabel.text = [offer[@"title"] isKindOfClass:[NSString class]] ? offer[@"title"] : @"";
+    self.bodyLabel.text = [offer[@"body"] isKindOfClass:[NSString class]] ? offer[@"body"] : @"";
+    NSString *button = [offer[@"button_title"] isKindOfClass:[NSString class]] ? offer[@"button_title"] : NSLocalizedString(@"EZCoinStore.Open", nil);
+    [self.actionButton setTitle:(button.length ? button : NSLocalizedString(@"EZCoinStore.Open", nil)) forState:UIControlStateNormal];
+    NSArray *tiers = [offer[@"tiers"] isKindOfClass:[NSArray class]] ? offer[@"tiers"] : nil;
+    if (tiers.count) {
+        NSMutableAttributedString *tierText = [[NSMutableAttributedString alloc] init];
+        CGFloat tierSizes[] = {28, 22, 18};
+        for (NSUInteger i = 0; i < tiers.count; i++) {
+            NSDictionary *tier = [tiers[i] isKindOfClass:[NSDictionary class]] ? tiers[i] : nil;
+            NSInteger amount = [tier[@"amount"] respondsToSelector:@selector(integerValue)] ? [tier[@"amount"] integerValue] : 0;
+            NSString *label = [tier[@"label"] isKindOfClass:[NSString class]] ? tier[@"label"] : @"";
+            if (amount <= 0) continue;
+            CGFloat size = tierSizes[MIN(i, 2)];
+            if (tierText.length) [tierText appendAttributedString:[[NSAttributedString alloc] initWithString:@"\n"]];
+            [tierText appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%ld", (long)amount] attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:size weight:UIFontWeightBold], NSForegroundColorAttributeName: [EZTheme goldColor]}]];
+            [tierText appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@" coins — %@", label] attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:MAX(14, size * 0.5) weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [EZTheme secondaryTextColor]}]];
+        }
+        self.tiersLabel.attributedText = tierText;
+        self.tiersLabel.hidden = tierText.length == 0;
+    } else {
+        self.tiersLabel.attributedText = nil;
+        self.tiersLabel.hidden = YES;
+    }
+    NSInteger tapCoins = [offer[@"tap_coins"] respondsToSelector:@selector(integerValue)] ? [offer[@"tap_coins"] integerValue] : 0;
+    if (tapCoins > 0 && claimed) {
+        self.statusLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.LdTapCoinsClaimed", nil), (long)tapCoins];
+    } else if (tapCoins > 0) {
+        self.statusLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.TapTheButtonLdCoinsLand", nil), (long)tapCoins];
+    } else {
+        self.statusLabel.text = nil;
+    }
+    self.statusLabel.hidden = self.statusLabel.text.length == 0;
+}
+@end
+
+@interface EZEarnCoinsViewController : UIViewController <UITableViewDataSource, UITableViewDelegate>
+@property (nonatomic, strong) UITableView *tableView;
+@property (nonatomic, strong) UILabel *emptyLabel;
+@property (nonatomic, strong) NSArray<NSDictionary *> *offers;
+@property (nonatomic, strong) NSSet<NSString *> *claimedIDs;
+@end
+
+@implementation EZEarnCoinsViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = NSLocalizedString(@"EZCoinStore.EarnFreeCoins", nil);
+    self.view.backgroundColor = [EZTheme backgroundColor];
+    self.offers = @[];
+    self.claimedIDs = [NSSet set];
+    self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
+    self.tableView.dataSource = self;
+    self.tableView.delegate = self;
+    self.tableView.rowHeight = UITableViewAutomaticDimension;
+    self.tableView.estimatedRowHeight = 150;
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tableView.backgroundColor = [UIColor clearColor];
+    self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.tableView registerClass:[EZEarnOfferCell class] forCellReuseIdentifier:@"EZEarnOfferCell"];
+    [self.view addSubview:self.tableView];
+    self.emptyLabel = [[UILabel alloc] init];
+    self.emptyLabel.text = NSLocalizedString(@"EZCoinStore.NoOffersRightNowCheckBack", nil);
+    self.emptyLabel.textColor = [EZTheme secondaryTextColor];
+    self.emptyLabel.font = [UIFont systemFontOfSize:15];
+    self.emptyLabel.textAlignment = NSTextAlignmentCenter;
+    self.emptyLabel.hidden = YES;
+    self.emptyLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.emptyLabel];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.tableView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [self.tableView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [self.tableView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.tableView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.emptyLabel.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
+        [self.emptyLabel.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:24],
+        [self.emptyLabel.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-24],
+    ]];
+    [self reloadOffers];
+}
+
+- (void)reloadOffers {
+    __weak typeof(self) weakSelf = self;
+    EZFetchActivePromos(^(NSArray<NSDictionary *> *promos) {
+        weakSelf.offers = promos ?: @[];
+        weakSelf.emptyLabel.hidden = weakSelf.offers.count > 0;
+        [weakSelf.tableView reloadData];
+        [weakSelf reloadClaimedState];
+    });
+}
+
+// Which offers this account already claimed its tap grant on, so the
+// list can say so. The table only lets a signed-in user read their
+// own claim rows.
+- (void)reloadClaimedState {
+    NSString *token = [EZAuthManager shared].accessToken;
+    NSString *userID = [EZAuthManager shared].userId;
+    if (token.length == 0 || userID.length == 0) return;
+    NSString *urlString = [NSString stringWithFormat:@"%@/rest/v1/promo_tap_claims?select=promo_id&user_id=eq.%@", EZSupabaseURL, userID];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlString]];
+    request.timeoutInterval = 10;
+    [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+    [request setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
+    __weak typeof(self) weakSelf = self;
+    [[[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        if (!data || error) return;
+        id parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        if (![parsed isKindOfClass:[NSArray class]]) return;
+        NSMutableSet<NSString *> *ids = [NSMutableSet set];
+        for (id row in (NSArray *)parsed) {
+            if ([row isKindOfClass:[NSDictionary class]] && [row[@"promo_id"] isKindOfClass:[NSString class]]) [ids addObject:row[@"promo_id"]];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            weakSelf.claimedIDs = ids;
+            [weakSelf.tableView reloadData];
+        });
+    }] resume];
+}
+
+- (void)offerTapped:(NSDictionary *)offer {
+    NSString *promoID = [offer[@"id"] isKindOfClass:[NSString class]] ? offer[@"id"] : nil;
+    NSString *urlString = [offer[@"url"] isKindOfClass:[NSString class]] ? offer[@"url"] : nil;
+    if (promoID.length) EZClaimPromoTap(promoID);
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [weakSelf reloadClaimedState];
+    });
+    NSURL *url = urlString.length ? [NSURL URLWithString:urlString] : nil;
+    if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return (NSInteger)self.offers.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    EZEarnOfferCell *cell = [tableView dequeueReusableCellWithIdentifier:@"EZEarnOfferCell" forIndexPath:indexPath];
+    NSDictionary *offer = self.offers[(NSUInteger)indexPath.row];
+    NSString *promoID = [offer[@"id"] isKindOfClass:[NSString class]] ? offer[@"id"] : @"";
+    [cell configureWithOffer:offer claimed:[self.claimedIDs containsObject:promoID]];
+    __weak typeof(self) weakSelf = self;
+    cell.onAction = ^{ [weakSelf offerTapped:offer]; };
+    return cell;
+}
+@end
+
 @implementation EZCoinStoreViewController
+
+- (void)setPreselectedPlanTier:(NSString *)preselectedPlanTier {
+    _preselectedPlanTier = [preselectedPlanTier copy];
+    if (_preselectedPlanTier.length > 0) {
+        // The user already chose this plan (e.g. on the onboarding
+        // which-plan screen): present it as recommended and selected,
+        // and mark the selection touched so entitlement refreshes
+        // landing later do not re-preselect from purchase history.
+        // Tapping a different plan card in the store still moves it.
+        self.planSelectionTouched = YES;
+        self.recommendedPlanTier = _preselectedPlanTier;
+        self.selectedPlanTier = _preselectedPlanTier;
+    }
+}
 
 - (void)viewDidLoad {
 
@@ -1226,9 +1584,33 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     self.season = [EZCoinStoreSeason seasonForKind:[EZCoinStoreSeason currentKind]];
 
-    self.title = self.season.storeTitle ?: NSLocalizedString(@"EZCoinStore.Title", @"Coin store navigation title");
+    // People like being told what to buy: the $20/month Ultra plan
+    // starts out presented as the chosen one, titled "A great plan
+    // for you", until they tap a different plan. buildItems clears
+    // the recommendation entirely for anyone who already has a plan.
+    // A caller-preselected tier (onboarding which-plan choice) is
+    // already applied by its setter and is not overwritten here.
+    if (self.preselectedPlanTier.length == 0) {
+        self.recommendedPlanTier = kTierUltra;
 
-    self.view.backgroundColor = [EZTheme chatBackgroundColor];
+        self.selectedPlanTier = kTierUltra;
+    }
+
+    self.title = self.season.storeTitle ?: NSLocalizedString(@"EZCoinStore.Title", @"Coin store navigation title");
+    {
+        // Web header treatment: "EZ" gold, the rest white, centered.
+        NSString *fullTitle = self.title ?: @"";
+        NSMutableAttributedString *styledTitle = [[NSMutableAttributedString alloc] initWithString:fullTitle attributes:@{ NSFontAttributeName: [UIFont boldSystemFontOfSize:22], NSForegroundColorAttributeName: [UIColor whiteColor] }];
+        NSRange ezRange = [fullTitle rangeOfString:@"EZ"];
+        if (ezRange.location != NSNotFound) [styledTitle addAttribute:NSForegroundColorAttributeName value:EZStoreGoldColor() range:ezRange];
+        UILabel *titleLabel = [[UILabel alloc] init];
+        titleLabel.attributedText = styledTitle;
+        titleLabel.textAlignment = NSTextAlignmentCenter;
+        [titleLabel sizeToFit];
+        self.navigationItem.titleView = titleLabel;
+    }
+
+    self.view.backgroundColor = EZStoreNavyColor();
 
     // No explicit close button — this VC is presented as a swipe-to-dismiss
 
@@ -1670,7 +2052,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
             item.isSaleItem     = YES;
             item.saleMultiplier = multiplier;
             item.saleBaseCoins  = item.coins;
-            item.badgeText      = [NSString stringWithFormat:@"%ldX COINS", (long)multiplier];
+            item.badgeText      = [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.LdxCoins", nil), (long)multiplier];
             item.accentColor    = [self saleAccentColor];
             item.subtitle       = [self saleAdjustedSubtitleForItem:item multiplier:multiplier];
 
@@ -1752,7 +2134,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
             item.isSaleItem     = YES;
             item.saleMultiplier = multiplier;
             item.saleBaseCoins  = item.coins;
-            item.badgeText      = [NSString stringWithFormat:@"%ldX COINS", (long)multiplier];
+            item.badgeText      = [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.LdxCoins", nil), (long)multiplier];
             item.accentColor    = [self saleAccentColor]; // matches the top-up sale styling
 
             // Spell out the term on the card itself, not only in the footer:
@@ -1909,7 +2291,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     power.priceString     = @"$49.99/mo";
     power.planOrPackageID = kTierPower;
     power.type            = EZStoreItemTypeSubscription;
-    power.coins            = 6000;
+    power.coins            = 7000;
     power.accentColor     = [UIColor systemIndigoColor];
     power.isCurrentPlan   = isActive && ([currentTier isEqualToString:@"power"] || [currentTier isEqualToString:@"power_annual"]);
     [self applySubscriptionPromoBadgeToItem:power];
@@ -1921,7 +2303,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     enterprise.priceString     = @"$99.99/mo";
     enterprise.planOrPackageID = kTierEnterprise;
     enterprise.type            = EZStoreItemTypeSubscription;
-    enterprise.coins            = 12500;
+    enterprise.coins            = 15000;
     enterprise.accentColor     = [UIColor colorWithRed:0.0 green:0.58 blue:0.42 alpha:1.0]; // deep emerald — top-tier accent
     enterprise.isCurrentPlan   = isActive && ([currentTier isEqualToString:@"enterprise"] || [currentTier isEqualToString:@"enterprise_annual"]);
     [self applySubscriptionPromoBadgeToItem:enterprise];
@@ -1989,7 +2371,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     topup4.priceString     = @"$49.99";
     topup4.planOrPackageID = @"TOPUP_6250";
     topup4.type            = EZStoreItemTypeTopUp;
-    topup4.coins           = 6000;
+    topup4.coins           = isActive ? 7000 : 6000; // active subscribers get the subscription amount
     topup4.accentColor     = [UIColor systemIndigoColor];
     [self applyPromoBadgeIfNeededToItem:topup4];
     [items addObject:topup4];
@@ -2001,7 +2383,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     topup5.priceString     = @"$99.99";
     topup5.planOrPackageID = @"TOPUP_12500";
     topup5.type            = EZStoreItemTypeTopUp;
-    topup5.coins           = 12500;
+    topup5.coins           = isActive ? 15000 : 12500; // active subscribers get the subscription amount
     topup5.accentColor     = [UIColor systemPinkColor];
     [self applyPromoBadgeIfNeededToItem:topup5];
     [items addObject:topup5];
@@ -2061,6 +2443,33 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         if (item.type == EZStoreItemTypeSubscription) subscriptionCount++;
     }
     self.visibleSubscriptionCount = subscriptionCount;
+
+    // Someone who already has a plan gets no preselection and no
+    // recommendation title — they already chose. Otherwise the
+    // presented plan follows purchase history: never bought anything
+    // gets the $20 Ultra, anyone who has bought before gets the
+    // $49.99 Power. Until the user taps a plan themselves, the
+    // selection follows the recommendation, so an entitlement refresh
+    // landing after the store opens still sets the presentation
+    // correctly.
+    BOOL hasCurrentPlan = NO;
+    for (EZStoreItem *item in visible) {
+        if (item.isCurrentPlan) { hasCurrentPlan = YES; break; }
+    }
+    if (hasCurrentPlan) {
+        self.recommendedPlanTier = nil;
+    } else if (self.preselectedPlanTier.length > 0) {
+        // The plan the user already chose before the store opened
+        // (onboarding which-plan screen) wins over the
+        // purchase-history default. Its setter marked the selection
+        // touched, so the selected plan below is left as chosen —
+        // including after the user taps a different card here.
+        self.recommendedPlanTier = self.preselectedPlanTier;
+    } else {
+        self.recommendedPlanTier =
+            [EZEntitlementManager shared].hasEverPurchased ? kTierPower : kTierUltra;
+    }
+    if (!self.planSelectionTouched) self.selectedPlanTier = self.recommendedPlanTier;
 
 }
 
@@ -2227,7 +2636,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     CGFloat promoOffset = self.isPromoActive ? kPromoBannerHeight : 0;
 
     static CGFloat const kStoreControlsHeight = 48.0;
-    CGFloat headerHeight = 62 + promoOffset + kStoreControlsHeight;
+    CGFloat headerHeight = 62 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight;
 
     // Winter gets a decoration strip at the bottom of the header: a snowman
     // between two evergreens, in the empty band above the first section.
@@ -2240,7 +2649,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     self.headerView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, headerHeight)];
 
-    self.headerView.backgroundColor = self.season.headerColor ?: [EZTheme cardColor];
+    self.headerView.backgroundColor = self.season.headerColor ?: EZStoreNavyColor();
 
     if (self.isPromoActive) {
 
@@ -2252,15 +2661,15 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     }
 
-    self.balanceLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 8 + promoOffset + kStoreControlsHeight, self.view.bounds.size.width, 22)];
+    self.balanceLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 8 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight, self.view.bounds.size.width, 22)];
     
     self.balanceLabel.adjustsFontSizeToFitWidth = YES;
     
     self.balanceLabel.minimumScaleFactor = 0.5;
 
-    self.balanceLabel.font          = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    self.balanceLabel.font          = [UIFont systemFontOfSize:17];
 
-    self.balanceLabel.textColor     = [UIColor secondaryLabelColor];
+    self.balanceLabel.textColor     = [UIColor whiteColor];
 
     self.balanceLabel.textAlignment = NSTextAlignmentCenter;
 
@@ -2272,7 +2681,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     // the user ran out mid-session (triggeringFeatureName is set by the caller)
 
-    self.warningLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 34 + promoOffset + kStoreControlsHeight, self.view.bounds.size.width, 28)];
+    self.warningLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 34 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight, self.view.bounds.size.width, 28)];
     
     self.warningLabel.adjustsFontSizeToFitWidth = YES;
     
@@ -2332,11 +2741,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     self.usageLogButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     [self.usageLogButton addTarget:self action:@selector(historyTapped) forControlEvents:UIControlEventTouchUpInside];
     self.usageLogButton.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.headerView addSubview:self.usageLogButton];
-    [NSLayoutConstraint activateConstraints:@[
-        [self.usageLogButton.trailingAnchor constraintEqualToAnchor:self.headerView.trailingAnchor constant:-16],
-        [self.usageLogButton.centerYAnchor constraintEqualToAnchor:self.headerView.topAnchor constant:kStoreControlsHeight / 2.0],
-    ]];
+    // Footer placement (installStoreFooter): the header carries at most
+    // two buttons — the claim pill and the web store button.
 
     // Seasonal greeting on the left of the controls row, in the row's top half:
     // the free-coins button takes the bottom half (see addDailyCoinsButton), so
@@ -2367,7 +2773,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     self.tableView.dataSource       = self;
 
-    self.tableView.backgroundColor  = [EZTheme chatBackgroundColor];
+    self.tableView.backgroundColor  = EZStoreNavyColor();
 
     // A soft seasonal wash fading down from the top, over the doodle pattern.
     if (self.season.backgroundTintColor) {
@@ -2398,21 +2804,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     // store: subscription sale bonuses land on the first billing
 
     // period only.
-    if (self.activeSale) {
-
-        UILabel *saleNote = [[UILabel alloc] initWithFrame:CGRectMake(16, 0, CGRectGetWidth(self.view.bounds) - 32, 34)];
-
-        saleNote.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Sale.FirstPeriodNote", nil, NSBundle.mainBundle, @"Subscription sale bonus: first billing period only.", nil);
-
-        saleNote.font = [UIFont systemFontOfSize:11];
-
-        saleNote.textColor = [UIColor colorWithWhite:1 alpha:.55];
-
-        saleNote.textAlignment = NSTextAlignmentCenter;
-
-        self.tableView.tableFooterView = saleNote;
-
-    }
+    [self installStoreFooter];
 
     self.tableView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 
@@ -2511,13 +2903,10 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     sectionHeaderView.backgroundColor = [UIColor clearColor];
 
-    UILabel *sectionTitleLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 8, 300, 20)];
+    UILabel *sectionTitleLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 6, 320, 22)];
 
-    sectionTitleLabel.text                    = section == 0 ? NSLocalizedString(@"EZCoinStore.Section.Subscriptions", @"Subscriptions section header") : NSLocalizedString(@"EZCoinStore.Section.OneTimeTopUps", @"One-time top-ups section header");
-
-    sectionTitleLabel.font                    = [UIFont boldSystemFontOfSize:11];
-
-    sectionTitleLabel.textColor               = self.season.sectionHeaderColor ?: [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:0.8];
+    NSString *sectionTitle = section == 0 ? NSLocalizedString(@"EZCoinStore.Section.Subscriptions", @"Subscriptions section header") : NSLocalizedString(@"EZCoinStore.Section.OneTimeTopUps", @"One-time top-ups section header");
+    sectionTitleLabel.attributedText          = [[NSAttributedString alloc] initWithString:[sectionTitle localizedUppercaseString] attributes:@{ NSFontAttributeName: [UIFont boldSystemFontOfSize:15], NSKernAttributeName: @1.5, NSForegroundColorAttributeName: self.season.sectionHeaderColor ?: EZStoreSectionColor() }];
 
     sectionTitleLabel.adjustsFontSizeToFitWidth = YES;
 
@@ -2547,13 +2936,80 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     // short "BUY 1 GET 1" badge and never need the taller layout.
 
-    if (indexPath.section == 0 && self.isPromoActive) {
+    CGFloat height = (indexPath.section == 0 && self.isPromoActive) ? 222 : 184;
 
-        return 222;
+    // The recommended plan's card carries its title strip on top.
+    if (indexPath.section == 0 && indexPath.row < (NSInteger)self.items.count) {
+
+        EZStoreItem *item = self.items[indexPath.row];
+
+        if ([self itemShowsRecommendation:item]) height += 28;
 
     }
 
-        return 184;
+    // Sale fine print under the badge needs its strip: the restyle's
+    // larger card padding left 184pt cards (top-up sale cards) only 8pt
+    // for the footnote, clipping "Normally N coins" almost entirely.
+    NSInteger itemIndex = indexPath.section == 0 ? indexPath.row : self.visibleSubscriptionCount + indexPath.row;
+    if (height == 184 && itemIndex >= 0 && itemIndex < (NSInteger)self.items.count
+        && self.items[itemIndex].badgeFootnoteText.length > 0) height += 16;
+
+    return height;
+
+}
+
+- (BOOL)itemIsSelectedPlan:(EZStoreItem *)item {
+
+    return item.type == EZStoreItemTypeSubscription && !item.isCurrentPlan
+        && [item.planOrPackageID isEqualToString:self.selectedPlanTier];
+
+}
+
+- (BOOL)itemShowsRecommendation:(EZStoreItem *)item {
+
+    // Only the recommended plan carries the title, and only while it
+    // is the selected one — choosing another plan removes it, tapping
+    // back brings it back. No recommendation at all for someone who
+    // already has a plan.
+    return self.recommendedPlanTier.length > 0
+        && [self itemIsSelectedPlan:item]
+        && [item.planOrPackageID isEqualToString:self.recommendedPlanTier];
+
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+
+    [tableView deselectRowAtIndexPath:indexPath animated:NO];
+
+    if (indexPath.section != 0 || indexPath.row >= (NSInteger)self.items.count) return;
+
+    EZStoreItem *item = self.items[indexPath.row];
+
+    if (item.type != EZStoreItemTypeSubscription || item.isCurrentPlan) return;
+
+    if ([item.planOrPackageID isEqualToString:self.selectedPlanTier]) return;
+
+    self.planSelectionTouched = YES;
+
+    self.selectedPlanTier = item.planOrPackageID;
+
+    // Reload the plan section so the border (and the recommendation
+    // title + its row height) move with animation. The purchase
+    // buttons are untouched — selection is presentation, buying is
+    // still the button's job.
+    NSMutableArray<NSIndexPath *> *planRows = [NSMutableArray array];
+
+    for (NSInteger row = 0; row < (NSInteger)self.visibleSubscriptionCount; row++) {
+
+        [planRows addObject:[NSIndexPath indexPathForRow:row inSection:0]];
+
+    }
+
+    [tableView beginUpdates];
+
+    [tableView reloadRowsAtIndexPaths:planRows withRowAnimation:UITableViewRowAnimationFade];
+
+    [tableView endUpdates];
 
 }
 
@@ -2570,6 +3026,10 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         EZStoreItem *item = self.items[itemIndex];
 
         [cell configureWithItem:item coinImage:self.coinImage];
+
+        cell.planSelected = [self itemIsSelectedPlan:item];
+
+        cell.showsRecommendation = [self itemShowsRecommendation:item];
 
         __weak typeof(self) weakSelf = self;
 
@@ -2622,7 +3082,12 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     // Muted until the server confirms eligibility
 
-    self.dailyCoinsButton.tintColor = [UIColor secondaryLabelColor];
+    self.dailyCoinsButton.tintColor = EZStoreNavyColor();
+    self.dailyCoinsButton.backgroundColor = EZStoreGoldColor();
+    self.dailyCoinsButton.layer.cornerRadius = 10;
+    self.dailyCoinsButton.layer.borderWidth = 1;
+    self.dailyCoinsButton.layer.borderColor = EZStoreGoldColor().CGColor;
+    self.dailyCoinsButton.contentEdgeInsets = UIEdgeInsetsMake(8, 14, 8, 14);
 
     self.dailyCoinsButton.enabled   = NO;
 
@@ -2641,10 +3106,75 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     [NSLayoutConstraint activateConstraints:@[
         [self.dailyCoinsButton.leadingAnchor constraintEqualToAnchor:self.headerView.leadingAnchor constant:16],
         [self.dailyCoinsButton.centerYAnchor constraintEqualToAnchor:self.headerView.topAnchor constant:(self.season.greeting.length > 0 ? 36.0 : 24.0)],
-        [self.dailyCoinsButton.trailingAnchor constraintLessThanOrEqualToAnchor:self.usageLogButton.leadingAnchor constant:-8],
+        [self.dailyCoinsButton.trailingAnchor constraintLessThanOrEqualToAnchor:self.headerView.trailingAnchor constant:-16],
         [self.dailyCoinsButton.widthAnchor constraintLessThanOrEqualToAnchor:self.headerView.widthAnchor multiplier:0.52],
     ]];
 
+    // Earn Free Coins lives in the footer with Usage Log (see
+    // installStoreFooter) — no third button in the header section.
+    [self installStoreFooter];
+
+}
+
+// Footer under the top-ups: Earn Free Coins + Usage Log side by side
+// (two buttons, their own section), plus the sale fine print while a
+// sale runs. Keeps every header action reachable with no third button
+// in the header.
+- (void)installStoreFooter {
+    if (!self.earnCoinsButton) {
+        self.earnCoinsButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        [self.earnCoinsButton setTitle:NSLocalizedString(@"EZCoinStore.EarnFreeCoins", nil) forState:UIControlStateNormal];
+        [self.earnCoinsButton setTitleColor:EZStoreGoldColor() forState:UIControlStateNormal];
+        self.earnCoinsButton.titleLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightSemibold];
+        self.earnCoinsButton.titleLabel.adjustsFontSizeToFitWidth = YES;
+        self.earnCoinsButton.titleLabel.minimumScaleFactor = 0.7;
+        [self.earnCoinsButton addTarget:self action:@selector(earnCoinsTapped) forControlEvents:UIControlEventTouchUpInside];
+        self.earnCoinsButton.translatesAutoresizingMaskIntoConstraints = NO;
+    }
+    CGFloat width = CGRectGetWidth(self.view.bounds);
+    CGFloat footerHeight = 64 + (self.activeSale ? 34 : 0);
+    UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, footerHeight)];
+    footer.backgroundColor = [UIColor clearColor];
+    [self.earnCoinsButton removeFromSuperview];
+    [self.usageLogButton removeFromSuperview];
+    [footer addSubview:self.earnCoinsButton];
+    if (self.usageLogButton) [footer addSubview:self.usageLogButton];
+    NSMutableArray *constraints = [NSMutableArray arrayWithArray:@[
+        [self.earnCoinsButton.leadingAnchor constraintEqualToAnchor:footer.leadingAnchor constant:16],
+        [self.earnCoinsButton.topAnchor constraintEqualToAnchor:footer.topAnchor constant:12],
+        [self.earnCoinsButton.heightAnchor constraintEqualToConstant:44],
+    ]];
+    if (self.usageLogButton) {
+        [constraints addObjectsFromArray:@[
+            [self.usageLogButton.trailingAnchor constraintEqualToAnchor:footer.trailingAnchor constant:-16],
+            [self.usageLogButton.topAnchor constraintEqualToAnchor:footer.topAnchor constant:12],
+            [self.usageLogButton.heightAnchor constraintEqualToConstant:44],
+            [self.earnCoinsButton.trailingAnchor constraintLessThanOrEqualToAnchor:self.usageLogButton.leadingAnchor constant:-12],
+        ]];
+    } else {
+        [constraints addObject:[self.earnCoinsButton.trailingAnchor constraintLessThanOrEqualToAnchor:footer.trailingAnchor constant:-16]];
+    }
+    [NSLayoutConstraint activateConstraints:constraints];
+    if (self.activeSale) {
+        UILabel *saleNote = [[UILabel alloc] initWithFrame:CGRectMake(16, 60, width - 32, 34)];
+        saleNote.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Sale.FirstPeriodNote", nil, NSBundle.mainBundle, @"Subscription sale bonus: first billing period only.", nil);
+        saleNote.font = [UIFont systemFontOfSize:11];
+        saleNote.textColor = [UIColor colorWithWhite:1 alpha:.55];
+        saleNote.textAlignment = NSTextAlignmentCenter;
+        [footer addSubview:saleNote];
+    }
+    self.tableView.tableFooterView = footer;
+}
+
+// Opens the Earn Free Coins list (every live app_promos offer).
+- (void)earnCoinsTapped {
+    EZEarnCoinsViewController *earn = [[EZEarnCoinsViewController alloc] init];
+    if (self.navigationController) {
+        [self.navigationController pushViewController:earn animated:YES];
+    } else {
+        UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:earn];
+        [self presentViewController:nav animated:YES completion:nil];
+    }
 }
 
 // Refreshes the button label and enabled state from the current cached values.
@@ -2665,7 +3195,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         [self.dailyCoinsButton setTitle:buttonTitle forState:UIControlStateNormal];
 
-        self.dailyCoinsButton.tintColor = [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0];
+        self.dailyCoinsButton.tintColor = EZStoreNavyColor();
 
         self.dailyCoinsButton.enabled   = YES;
 
@@ -2677,7 +3207,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
             [self updateCountdownLabel:secondsRemaining];
 
-            self.dailyCoinsButton.tintColor = [UIColor whiteColor];
+            self.dailyCoinsButton.tintColor = EZStoreNavyColor();
 
             self.dailyCoinsButton.enabled   = NO;
 
@@ -2691,7 +3221,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
             [self.dailyCoinsButton setTitle:NSLocalizedString(@"EZCoinStore.DailyCoins.Free", @"Available daily coins button title") forState:UIControlStateNormal];
 
-            self.dailyCoinsButton.tintColor = [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0];
+            self.dailyCoinsButton.tintColor = EZStoreNavyColor();
 
             self.dailyCoinsButton.enabled   = YES;
 
@@ -2707,7 +3237,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         [self.dailyCoinsButton setTitle:NSLocalizedString(@"EZCoinStore.DailyCoins", @"Daily coins button title") forState:UIControlStateNormal];
 
-        self.dailyCoinsButton.tintColor = [UIColor secondaryLabelColor];
+        self.dailyCoinsButton.tintColor = EZStoreNavyColor();
 
         self.dailyCoinsButton.enabled   = NO;
 
@@ -3046,9 +3576,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     self.tableView.tableHeaderView = self.headerView;
 
-    // There is no footer button anymore, but a running sale keeps its
-    // fine-print footer (set in setupUI) — only clear it when there is none.
-    if (!self.activeSale) self.tableView.tableFooterView = nil;
+    // The footer carries Earn Free Coins + Usage Log; leave it in place.
 
 }
 
@@ -4999,10 +5527,10 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
             @"pro_annual":        @19200,
             @"ultra":             @2000,
             @"ultra_annual":      @24000,
-            @"power":             @6000,
-            @"power_annual":      @72000,
-            @"enterprise":        @12500,
-            @"enterprise_annual": @150000,
+            @"power":             @7000,
+            @"power_annual":      @84000,
+            @"enterprise":        @15000,
+            @"enterprise_annual": @180000,
         };
 
         NSInteger includedCoins = [tierCoinMap[tier.lowercaseString] integerValue] ?: 400;

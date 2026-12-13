@@ -103,7 +103,7 @@ static const NSInteger kPromptCharacterLimit = 300;
 
 - (UIView *)buildHeaderRow {
     UIButton *cancelButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [cancelButton setTitle:@"Cancel" forState:UIControlStateNormal];
+    [cancelButton setTitle:NSLocalizedString(@"BRAssetGenerationSheet.Cancel", nil) forState:UIControlStateNormal];
     cancelButton.tintColor = [UIColor systemGrayColor];
     cancelButton.titleLabel.font = [UIFont systemFontOfSize:17.0];
     [cancelButton addTarget:self action:@selector(handleCancelTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -156,7 +156,7 @@ static const NSInteger kPromptCharacterLimit = 300;
     UILabel *titleLabel = [[UILabel alloc] init];
     titleLabel.adjustsFontSizeToFitWidth = YES;
     titleLabel.minimumScaleFactor = 0.5;
-    titleLabel.text = [NSString stringWithFormat:@"AI Prompt — %@", self.assetDisplayName];
+    titleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRAssetGenerationSheet.AiPrompt", nil), self.assetDisplayName];
     titleLabel.textColor = [UIColor whiteColor];
     titleLabel.font = [UIFont boldSystemFontOfSize:22.0];
     titleLabel.numberOfLines = 0;
@@ -171,7 +171,7 @@ static const NSInteger kPromptCharacterLimit = 300;
 
     UIView *promptContainer = [self buildPromptFieldContainer];
 
-    self.generateButton = [self buildPrimaryButtonWithTitle:@"GENERATE"];
+    self.generateButton = [self buildPrimaryButtonWithTitle:NSLocalizedString(@"BRAssetGenerationSheet.Generate", nil)];
     [self.generateButton addTarget:self action:@selector(handleGenerateTapped) forControlEvents:UIControlEventTouchUpInside];
 
     self.errorLabel = [[UILabel alloc] init];
@@ -184,7 +184,7 @@ static const NSInteger kPromptCharacterLimit = 300;
 
     self.previewContainer = [self buildPreviewContainer];
 
-    self.acceptButton = [self buildPrimaryButtonWithTitle:@"USE THIS IMAGE"];
+    self.acceptButton = [self buildPrimaryButtonWithTitle:NSLocalizedString(@"BRAssetGenerationSheet.UseThisImage", nil)];
     [self.acceptButton addTarget:self action:@selector(handleAcceptTapped) forControlEvents:UIControlEventTouchUpInside];
 
     for (UIView *view in @[titleLabel, costLabel, promptContainer, self.generateButton, self.errorLabel, self.previewContainer, self.acceptButton]) {
@@ -249,7 +249,7 @@ static const NSInteger kPromptCharacterLimit = 300;
     self.promptPlaceholderLabel = [[UILabel alloc] init];
     self.promptPlaceholderLabel.adjustsFontSizeToFitWidth = YES;
     self.promptPlaceholderLabel.minimumScaleFactor = 0.5;
-    self.promptPlaceholderLabel.text = @"e.g., Cyberpunk character in red neon palette";
+    self.promptPlaceholderLabel.text = NSLocalizedString(@"BRAssetGenerationSheet.EGCyberpunkCharacterInRed", nil);
     self.promptPlaceholderLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.35];
     self.promptPlaceholderLabel.font = self.promptTextView.font;
     self.promptPlaceholderLabel.numberOfLines = 0;
@@ -322,7 +322,7 @@ static const NSInteger kPromptCharacterLimit = 300;
     UILabel *placeholderLabel = [[UILabel alloc] init];
     placeholderLabel.adjustsFontSizeToFitWidth = YES;
     placeholderLabel.minimumScaleFactor = 0.5;
-    placeholderLabel.text = @"No preview yet";
+    placeholderLabel.text = NSLocalizedString(@"BRAssetGenerationSheet.NoPreviewYet", nil);
     placeholderLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.35];
     placeholderLabel.font = [UIFont systemFontOfSize:14.0];
 
@@ -415,7 +415,7 @@ static const NSInteger kPromptCharacterLimit = 300;
     }
 
     self.acceptButton.hidden = !hasImage;
-    [self.generateButton setTitle:(hasImage ? @"REGENERATE" : @"GENERATE") forState:UIControlStateNormal];
+    [self.generateButton setTitle:(hasImage ? NSLocalizedString(@"BRAssetGenerationSheet.Regenerate", nil) : NSLocalizedString(@"BRAssetGenerationSheet.Generate", nil)) forState:UIControlStateNormal];
 }
 
 - (void)setGenerating:(BOOL)generating {
@@ -436,7 +436,7 @@ static const NSInteger kPromptCharacterLimit = 300;
 - (void)handleGenerateTapped {
     NSString *prompt = [self.promptTextView.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (prompt.length == 0) {
-        self.errorLabel.text = @"Enter a prompt before generating.";
+        self.errorLabel.text = NSLocalizedString(@"BRAssetGenerationSheet.EnterAPromptBeforeGenerating", nil);
         self.errorLabel.hidden = NO;
         return;
     }
@@ -461,7 +461,7 @@ static const NSInteger kPromptCharacterLimit = 300;
         return;
     }
 
-    self.errorLabel.text = errorMessage ?: @"Generation failed. Please try again.";
+    self.errorLabel.text = errorMessage ?: NSLocalizedString(@"BRAssetGenerationSheet.GenerationFailedPleaseTryAgain", nil);
     self.errorLabel.hidden = NO;
 }
 

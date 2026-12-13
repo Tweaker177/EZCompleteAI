@@ -48,7 +48,7 @@
         return displayName;
     } @catch (NSException *ex) {
         // Production-grade logging without interrupting UX
-        EZLogf(EZLogLevelError, @"EZTopButtons", @"ezcui_resolvedTopTitle exception: %@\n%@", ex.name, ex.reason ?: @"");
+        EZLogf(EZLogLevelError, @"EZTopButtons", NSLocalizedString(@"ViewController+EZTitleResolver.EzcuiResolvedtoptitleExceptionN", nil), ex.name, ex.reason ?: @"");
         return @"";
     }
 }

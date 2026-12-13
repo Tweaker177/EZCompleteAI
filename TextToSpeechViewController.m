@@ -319,17 +319,24 @@ static NSString *timestampString(void) {
 
     // Create / History tabs in the nav bar — Create is the left segment
     // and the default view (see showTTSTab:).
-    self.tabControl = [[UISegmentedControl alloc] initWithItems:@[@"Create", @"History"]];
+    self.tabControl = [[UISegmentedControl alloc] initWithItems:@[NSLocalizedString(@"TextToSpeech.Create", nil), NSLocalizedString(@"TextToSpeech.History", nil)]];
     self.tabControl.selectedSegmentIndex = 0;
     [self.tabControl addTarget:self action:@selector(ttsTabChanged:) forControlEvents:UIControlEventValueChanged];
     self.tabControl.backgroundColor = [EZTheme cardColor];
-    self.tabControl.selectedSegmentTintColor = [UIColor clearColor];
-    [self.tabControl setBackgroundImage:[EZTheme selectedSegmentGradientImage]
-                   forState:UIControlStateSelected
-                         barMetrics:UIBarMetricsDefault];
-    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme secondaryTextColor]} forState:UIControlStateNormal];
-    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme primaryTextColor]} forState:UIControlStateSelected];
-    self.navigationItem.titleView = self.tabControl;
+    // The gold selected pill comes from the tint color — the supported
+    // path. A legacy state background image does not survive the
+    // control's own selected-pill rendering, which left black selected
+    // text sitting straight on the dark bar.
+    self.tabControl.selectedSegmentTintColor = [EZTheme goldColor];
+    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: EZTTSNeonText(),
+                                              NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]} forState:UIControlStateNormal];
+    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [UIColor blackColor],
+                                              NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]} forState:UIControlStateSelected];
+    // The control gets its own line below the nav bar (framed in
+    // viewDidLayoutSubviews): the bar itself carries only the library's
+    // Featured and Select items. Squeezing all three onto the bar is
+    // what truncated the segment titles.
+    [self.view addSubview:self.tabControl];
     self.historyContainer = [[UIView alloc] initWithFrame:self.view.bounds];
     self.historyContainer.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self.view addSubview:self.historyContainer];
@@ -470,7 +477,7 @@ static NSString *timestampString(void) {
     self.addMusicButton.layer.cornerRadius = 14;
     self.addMusicButton.layer.borderWidth = 1.5;
     self.addMusicButton.layer.borderColor = EZTTSNeonViolet().CGColor;
-    [self.addMusicButton setTitle:@"Add Music" forState:UIControlStateNormal];
+    [self.addMusicButton setTitle:NSLocalizedString(@"TextToSpeech.AddMusic", nil) forState:UIControlStateNormal];
     [self.addMusicButton setImage:[UIImage systemImageNamed:@"music.note"] forState:UIControlStateNormal];
     [self.addMusicButton setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
     self.addMusicButton.tintColor = [EZTheme goldColor];
@@ -536,6 +543,10 @@ static NSString *timestampString(void) {
     [super viewDidLayoutSubviews];
 
     CGFloat topInset = self.view.safeAreaInsets.top + 12;
+    // Create | History on its own line; everything else starts below it.
+    self.tabControl.frame = CGRectMake(16, topInset, self.view.bounds.size.width - 32, 32);
+    [self.view bringSubviewToFront:self.tabControl];
+    topInset += 32 + 12;
     CGFloat side = 16;
     CGFloat containerWidth = self.view.bounds.size.width - side * 2;
 
@@ -577,7 +588,8 @@ static NSString *timestampString(void) {
     // are all gone.
     CGFloat containerHeight = curY;
     self.container.frame = CGRectMake(side, topInset, containerWidth, containerHeight);
-    self.historyContainer.frame = self.view.bounds;
+    self.historyContainer.frame = CGRectMake(0, topInset, self.view.bounds.size.width,
+                                             self.view.bounds.size.height - topInset);
     self.libraryViewController.view.frame = self.historyContainer.bounds;
 
     self.spinner.center = CGPointMake(containerWidth / 2.0, containerHeight - 30);
@@ -636,8 +648,8 @@ static NSString *timestampString(void) {
 }
 
 - (void)updateBackgroundAudioButtonTitle {
-    NSString *title = self.backgroundAudioSurpriseMe ? @"🌄  Background Audio: Surprise Me" :
-        self.backgroundAudioPrompt.length ? @"🌄  Background Audio: Custom Scene" :
+    NSString *title = self.backgroundAudioSurpriseMe ? NSLocalizedString(@"TextToSpeech.BackgroundAudioSurpriseMe", nil) :
+        self.backgroundAudioPrompt.length ? NSLocalizedString(@"TextToSpeech.BackgroundAudioCustomScene", nil) :
         @"🌄  Add Background Audio";
     [self.backgroundAudioButton setTitle:[title stringByAppendingString:@"   ›"] forState:UIControlStateNormal];
 }
@@ -663,7 +675,7 @@ static NSString *timestampString(void) {
     UILabel *title = [[UILabel alloc] init];
     title.adjustsFontSizeToFitWidth = YES;
     title.minimumScaleFactor = 0.5;
-    title.text = @"BACKGROUND AUDIO";
+    title.text = NSLocalizedString(@"TextToSpeech.BackgroundAudio", nil);
     title.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack];
     title.textColor = EZTTSNeonMint();
     title.translatesAutoresizingMaskIntoConstraints = NO;
@@ -671,7 +683,7 @@ static NSString *timestampString(void) {
     UILabel *detail = [[UILabel alloc] init];
     detail.adjustsFontSizeToFitWidth = YES;
     detail.minimumScaleFactor = 0.5;
-    detail.text = @"Create a looping environmental bed beneath your narration.";
+    detail.text = NSLocalizedString(@"TextToSpeech.CreateALoopingEnvironmentalBedBeneath", nil);
     detail.numberOfLines = 0;
     detail.font = [UIFont systemFontOfSize:15];
     detail.textColor = EZTTSNeonDimText();
@@ -692,7 +704,7 @@ static NSString *timestampString(void) {
     [card addSubview:promptField];
     UILabel *hint = [[UILabel alloc] init];
     hint.numberOfLines = 0;
-    hint.text = @"Describe ambience only — no speech or lyrics.";
+    hint.text = NSLocalizedString(@"TextToSpeech.DescribeAmbienceOnlyNoSpeechOr", nil);
     hint.font = [UIFont systemFontOfSize:12]; hint.textColor = [EZTTSNeonDimText() colorWithAlphaComponent:0.8];
     hint.translatesAutoresizingMaskIntoConstraints = NO; [card addSubview:hint];
 
@@ -703,11 +715,11 @@ static NSString *timestampString(void) {
         [button setTitle:text forState:UIControlStateNormal]; button.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
         button.backgroundColor = color; button.layer.cornerRadius = 11; [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; [card addSubview:button]; return button;
     };
-    UIButton *surprise = button(@"✦  Surprise Me", [UIColor colorWithRed:0.00 green:0.55 blue:0.62 alpha:1.0]);
-    UIButton *useScene = button(@"Use This Scene", EZTTSNeonPink());
+    UIButton *surprise = button(NSLocalizedString(@"TextToSpeech.SurpriseMe", nil), [UIColor colorWithRed:0.00 green:0.55 blue:0.62 alpha:1.0]);
+    UIButton *useScene = button(NSLocalizedString(@"TextToSpeech.UseThisScene", nil), EZTTSNeonPink());
     [useScene setTitleColor:[EZTheme userBubbleTextColor] forState:UIControlStateNormal];
-    UIButton *remove = button(@"Remove Background", [UIColor systemRedColor]);
-    UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem]; cancel.translatesAutoresizingMaskIntoConstraints = NO; [cancel setTitle:@"Cancel" forState:UIControlStateNormal]; [cancel setTitleColor:EZTTSNeonDimText() forState:UIControlStateNormal]; [card addSubview:cancel];
+    UIButton *remove = button(NSLocalizedString(@"TextToSpeech.RemoveBackground", nil), [UIColor systemRedColor]);
+    UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem]; cancel.translatesAutoresizingMaskIntoConstraints = NO; [cancel setTitle:NSLocalizedString(@"TextToSpeech.Cancel", nil) forState:UIControlStateNormal]; [cancel setTitleColor:EZTTSNeonDimText() forState:UIControlStateNormal]; [card addSubview:cancel];
     [surprise addAction:[UIAction actionWithHandler:^(__unused UIAction *a) {
         weakSelf.backgroundAudioSurpriseMe = YES;
         weakSelf.backgroundAudioPrompt = nil;
@@ -782,7 +794,7 @@ static NSString *timestampString(void) {
             }
             [self requestBackgroundAudioForSpeech:text completion:^(NSURL *backgroundURL, NSError *backgroundError) {
                 if (backgroundError || !backgroundURL) {
-                    [self showAlert:@"Background Audio" message:backgroundError.localizedDescription ?: @"Could not generate background audio. Your narration is still available."];
+                    [self showAlert:NSLocalizedString(@"TextToSpeech.BackgroundAudioEC1F", nil) message:backgroundError.localizedDescription ?: NSLocalizedString(@"TextToSpeech.CouldNotGenerateBackgroundAudioYour", nil)];
                     NSData *dryData = [NSData dataWithContentsOfURL:fileURL];
                     if (dryData.length) [self archiveGeneratedAudio:dryData extension:fileURL.pathExtension prompt:text voiceID:self.selectedVoiceID];
                     [self playGeneratedTTSFile:fileURL];
@@ -790,7 +802,7 @@ static NSString *timestampString(void) {
                 }
                 [self mixNarrationURL:fileURL backgroundURL:backgroundURL completion:^(NSURL *mixedURL, NSError *mixError) {
                     if (mixError || !mixedURL) {
-                        [self showAlert:@"Background Audio" message:mixError.localizedDescription ?: @"Could not mix the background audio."];
+                        [self showAlert:NSLocalizedString(@"TextToSpeech.BackgroundAudioEC1F", nil) message:mixError.localizedDescription ?: NSLocalizedString(@"TextToSpeech.CouldNotMixTheBackgroundAudio", nil)];
                         NSData *dryData = [NSData dataWithContentsOfURL:fileURL];
                         if (dryData.length) [self archiveGeneratedAudio:dryData extension:fileURL.pathExtension prompt:text voiceID:self.selectedVoiceID];
                         [self playGeneratedTTSFile:fileURL];
@@ -916,8 +928,8 @@ static NSString *timestampString(void) {
     NSString *spokenText = [self.textView.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (spokenText.length > 60) spokenText = [[spokenText substringToIndex:60] stringByAppendingString:@"…"];
     EZMediaPlayerItem *item = [EZMediaPlayerItem itemWithIdentifier:[@"tts-generated:" stringByAppendingString:fileURL.lastPathComponent]
-                                                              title:(spokenText.length > 0 ? spokenText : @"Text to Speech")
-                                                           subtitle:@"Text to Speech"
+                                                              title:(spokenText.length > 0 ? spokenText : NSLocalizedString(@"TextToSpeech.TextToSpeech", nil))
+                                                           subtitle:NSLocalizedString(@"TextToSpeech.TextToSpeech", nil)
                                                             fileURL:fileURL
                                                        durationHint:0];
     [[EZMediaPlayerManager sharedManager] playItem:item];
@@ -1162,6 +1174,7 @@ static NSString *timestampString(void) {
 
 #pragma mark - History / Create tabs
 
+/// Solid gold fill for the selected Create / History segment.
 - (void)ttsTabChanged:(UISegmentedControl *)sender {
     [self showTTSTab:sender.selectedSegmentIndex];
 }
@@ -1181,7 +1194,10 @@ static NSString *timestampString(void) {
         self.navigationItem.searchController = self.libraryViewController.navigationItem.searchController;
         self.navigationItem.hidesSearchBarWhenScrolling = NO;
         self.navigationItem.rightBarButtonItem = self.libraryViewController.navigationItem.rightBarButtonItem;
-        self.navigationItem.backBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"History"
+        // The library's ★ Featured button rides on its left item; forward
+        // that too, or the button is set but never appears.
+        self.navigationItem.leftBarButtonItem = self.libraryViewController.navigationItem.leftBarButtonItem;
+        self.navigationItem.backBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"TextToSpeech.History", nil)
                                                                                   style:UIBarButtonItemStylePlain
                                                                                  target:nil
                                                                                  action:nil];
@@ -1195,6 +1211,7 @@ static NSString *timestampString(void) {
     } else {
         self.navigationItem.searchController = nil;
         self.navigationItem.rightBarButtonItem = nil;
+        self.navigationItem.leftBarButtonItem = nil;
         self.navigationItem.backBarButtonItem = nil;
     }
 }

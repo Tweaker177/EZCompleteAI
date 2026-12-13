@@ -44,7 +44,7 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.TopUp.Starter" = "Münz-Starterpaket";
 
@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "EINMALIGE AUFLADUNGEN";
 
-"EZCoinStore.DailyCoins" = "🎁 Tagesmünzen";
+"EZCoinStore.DailyCoins" = "🎁 Münzen + Spins gratis · 4 Std.";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld gratis!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld Münzen + Spins!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 Kostenlose Münzen!";
+"EZCoinStore.DailyCoins.Free" = "🎁 Münzen + Spins gratis!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 Nächste: %ld Std. %ld Min.";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "Nicht angemeldet";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "Bitte anmelden, um deine Tagesmünzen abzuholen.";
+"EZCoinStore.Alert.SignInDailyCoins" = "Bitte anmelden, um deine kostenlosen Münzen und Spins abzuholen.";
 
 "EZCoinStore.Alert.NetworkError" = "Netzwerkfehler";
 
@@ -146,3 +146,14 @@
 "EZCoinStore.FreeSpins.Message" = "Du hast %ld Gratis-Spins bei Brainrot Slots — leg los!";
 "EZCoinStore.FreeSpins.PlayNow" = "Jetzt spielen";
 "EZCoinStore.FreeSpins.Later" = "Später";
+"EZCoinStore.RecommendedPlanTitle" = "Ein toller Plan für dich";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 Frohes Thanksgiving!";
+"EZCoinStore.Greeting.Winter" = "🎄 Frohe Feiertage!";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ Endet in %@";
+"EZCoinStore.Sale.NormallyFormat" = "Normalerweise %@ Münzen";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "Erster Abrechnungszeitraum erhält %ldX Münzen";
+"EZCoinStore.WebStore.Title" = "Kaufe Münzen auf unserer Website";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX MÜNZEN auf jedes Paket + deinen ersten Abo-Zeitraum";
+"EZCoinStore.WebStore.Hint" = "Öffnet den EZ Coin Web-Store in Safari";

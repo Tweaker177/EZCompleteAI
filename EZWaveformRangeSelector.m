@@ -29,6 +29,8 @@ typedef NS_ENUM(NSInteger, EZActiveHandle) {
         _endHandleColor = [UIColor systemRedColor];
         _highlightColor = [UIColor colorWithWhite:0.0 alpha:0.35];
         _loopBarColor = [UIColor systemYellowColor];
+        _visibleWindowStart = 0.0;
+        _visibleWindowLength = 1.0;
         self.backgroundColor = [UIColor clearColor];
     }
     return self;
@@ -42,6 +44,21 @@ typedef NS_ENUM(NSInteger, EZActiveHandle) {
 - (void)setEndFraction:(CGFloat)endFraction {
     _endFraction = MIN(1.0, MAX(endFraction, _startFraction + kEZMinGapFraction));
     [self setNeedsDisplay];
+}
+
+- (void)setVisibleWindowStart:(CGFloat)start length:(CGFloat)length {
+    _visibleWindowLength = MAX(0.0001, MIN(1.0, length));
+    _visibleWindowStart = MAX(0.0, MIN(start, 1.0 - _visibleWindowLength));
+    [self setNeedsDisplay];
+}
+
+- (CGFloat)xForFraction:(CGFloat)fraction width:(CGFloat)width {
+    return (fraction - self.visibleWindowStart) / self.visibleWindowLength * width;
+}
+
+- (CGFloat)fractionForX:(CGFloat)x width:(CGFloat)width {
+    CGFloat fraction = self.visibleWindowStart + x / width * self.visibleWindowLength;
+    return MAX(0.0, MIN(1.0, fraction));
 }
 
 - (void)setLoopEnabled:(BOOL)loopEnabled {
@@ -61,11 +78,14 @@ typedef NS_ENUM(NSInteger, EZActiveHandle) {
     if (width <= 0) return NO;
 
     CGFloat touchX = [touch locationInView:self].x;
-    CGFloat startX = self.startFraction * width;
-    CGFloat endX = self.endFraction * width;
+    CGFloat startX = [self xForFraction:self.startFraction width:width];
+    CGFloat endX = [self xForFraction:self.endFraction width:width];
 
     CGFloat distToStart = fabs(touchX - startX);
     CGFloat distToEnd = fabs(touchX - endX);
+    // Zoomed in, only a touch near a handle grabs it; elsewhere the touch
+    // belongs to the host's pan gesture, not a handle jump.
+    if (self.visibleWindowLength < 0.999 && MIN(distToStart, distToEnd) > 30.0) return NO;
     self.activeHandle = (distToStart <= distToEnd) ? EZActiveHandleStart : EZActiveHandleEnd;
 
     [self sendActionsForControlEvents:UIControlEventEditingDidBegin];
@@ -76,8 +96,7 @@ typedef NS_ENUM(NSInteger, EZActiveHandle) {
     CGFloat width = self.bounds.size.width;
     if (width <= 0) return NO;
 
-    CGFloat fraction = [touch locationInView:self].x / width;
-    fraction = MAX(0.0, MIN(1.0, fraction));
+    CGFloat fraction = [self fractionForX:[touch locationInView:self].x width:width];
 
     if (self.activeHandle == EZActiveHandleStart) {
         self.startFraction = fraction;
@@ -104,32 +123,39 @@ typedef NS_ENUM(NSInteger, EZActiveHandle) {
 - (void)drawRect:(CGRect)rect {
     CGFloat width = self.bounds.size.width;
     CGFloat height = self.bounds.size.height;
-    CGFloat startX = self.startFraction * width;
-    CGFloat endX = self.endFraction * width;
+    CGFloat startX = [self xForFraction:self.startFraction width:width];
+    CGFloat endX = [self xForFraction:self.endFraction width:width];
 
     // Dim everything OUTSIDE the selection rather than tinting the inside — this is the
     // convention pro audio editors (Ableton, Logic, Audacity) use, and reads much more
     // like an actual selection than a plain colored overlay on top of it.
     [self.highlightColor setFill];
-    if (startX > 0) {
-        [[UIBezierPath bezierPathWithRect:CGRectMake(0, 0, startX, height)] fill];
+    CGFloat dimStartEnd = MAX(0.0, MIN(width, startX));
+    if (dimStartEnd > 0) {
+        [[UIBezierPath bezierPathWithRect:CGRectMake(0, 0, dimStartEnd, height)] fill];
     }
-    if (endX < width) {
-        [[UIBezierPath bezierPathWithRect:CGRectMake(endX, 0, width - endX, height)] fill];
+    CGFloat dimEndStart = MAX(0.0, MIN(width, endX));
+    if (dimEndStart < width) {
+        [[UIBezierPath bezierPathWithRect:CGRectMake(dimEndStart, 0, width - dimEndStart, height)] fill];
     }
 
-    if (self.loopEnabled && endX > startX) {
+    if (self.loopEnabled && endX > startX && endX > 0 && startX < width) {
         // A bar across the top connecting the two handles — the selection
         // is a loop. Drawn at the handle tabs' mid-height so it reads as
         // linking them, and under the handles themselves.
         CGFloat barHeight = 4.0;
-        CGRect barRect = CGRectMake(startX, 2.5, endX - startX, barHeight);
+        CGFloat barX = MAX(0.0, startX);
+        CGRect barRect = CGRectMake(barX, 2.5, MIN(width, endX) - barX, barHeight);
         [self.loopBarColor setFill];
         [[UIBezierPath bezierPathWithRoundedRect:barRect cornerRadius:barHeight / 2.0] fill];
     }
 
-    [self drawHandleAtX:startX color:self.startHandleColor height:height];
-    [self drawHandleAtX:endX color:self.endHandleColor height:height];
+    if (startX >= -20.0 && startX <= width + 20.0) {
+        [self drawHandleAtX:startX color:self.startHandleColor height:height];
+    }
+    if (endX >= -20.0 && endX <= width + 20.0) {
+        [self drawHandleAtX:endX color:self.endHandleColor height:height];
+    }
 }
 
 /// A thin vertical line plus small rounded grip tabs at the top and bottom — brackets

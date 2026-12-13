@@ -34,18 +34,12 @@ static NSDictionary<NSString *, NSString *> *EZModelLabels(void) {
      //   @"gpt-5-pro":              EZLocalized(@"EZModelLabel.ChatVision"),
         @"gpt-5":                  EZLocalized(@"EZModelLabel.ChatVision"),
         @"gpt-5-mini":             EZLocalized(@"EZModelLabel.ChatVision"),
-        @"gpt-4o":                 EZLocalized(@"EZModelLabel.ChatVision"),
-        @"gpt-4o-mini":            EZLocalized(@"EZModelLabel.ChatVisionFastCheap"),
         @"gpt-image-2.6-flare":    EZLocalized(@"EZModelLabel.ImageGenNewestFast"),
         @"gpt-image-2.6-sunburst": EZLocalized(@"EZModelLabel.ImageGenEditPrecision"),
         @"gpt-image-2.5-flare":    EZLocalized(@"EZModelLabel.ImageGenNewestFast"),
         @"gpt-image-2.5-sunburst": EZLocalized(@"EZModelLabel.ImageGenEditPrecision"),
         @"gpt-image-2":            EZLocalized(@"EZModelLabel.ImageGenEdit"),
         @"gpt-image-1-mini":       EZLocalized(@"EZModelLabel.ImageGenFastCheap"),
-#if !APPSTORE
-        @"seahorse-image":         EZLocalized(@"EZModelLabel.ImageGenNSFW"),
-        @"seahorse-video":         EZLocalized(@"EZModelLabel.VideoGenNSFW"),
-#endif
         @"whisper-1":              EZLocalized(@"EZModelLabel.AudioTranscriptionOnly"),
     };
 }
@@ -53,7 +47,6 @@ static NSDictionary<NSString *, NSString *> *EZModelLabels(void) {
 static NSArray<NSString *> *EZModelSectionTitles(void) {
     return @[
         EZLocalized(@"EZModelSection.FrontierReasoning"),
-        EZLocalized(@"EZModelSection.GPT4Chat"),
         EZLocalized(@"EZModelSection.ImageGeneration"),
         EZLocalized(@"EZModelSection.AudioTranscription"),
     ];
@@ -63,11 +56,7 @@ static NSArray<NSArray<NSString *> *> *EZModelSections(void) {
     return @[
         @[@"gpt-6.2-astra", @"gpt-6-astra", @"gpt-6.2-sol", @"gpt-6.1-sol", @"gpt-6.1-terra", @"gpt-6-luna", //@"gpt-5-pro",
           @"gpt-5-mini"],
-        @[@"gpt-4o", @"gpt-4o-mini"],
         @[@"gpt-image-2.6-sunburst", @"gpt-image-2.6-flare", @"gpt-image-2.5-sunburst", @"gpt-image-2.5-flare", @"gpt-image-2", @"gpt-image-1-mini"
-#if !APPSTORE
-            , @"seahorse-image", @"seahorse-video"
-#endif
         ],
         @[@"whisper-1"]
     ];

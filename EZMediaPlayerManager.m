@@ -173,6 +173,10 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
 
     _queue = [NSMutableArray array];
     _history = [NSMutableArray array];
+    _repeatMode = (EZMediaRepeatMode)[[NSUserDefaults standardUserDefaults]
+        integerForKey:@"EZMediaPlayerRepeatMode"];
+    _shuffleEnabled = [[NSUserDefaults standardUserDefaults]
+        boolForKey:@"EZMediaPlayerShuffleEnabled"];
     _historyAdvancesQueue = [NSMutableArray array];
     _player = [[AVPlayer alloc] init];
     // Stop (rather than blank or loop) when an item ends; we decide what is next.
@@ -319,17 +323,67 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
     [self publishChange];
 }
 
+- (void)setRepeatMode:(EZMediaRepeatMode)repeatMode {
+    _repeatMode = repeatMode;
+    [[NSUserDefaults standardUserDefaults] setInteger:repeatMode
+                                               forKey:@"EZMediaPlayerRepeatMode"];
+    [self publishChange];
+}
+
+- (void)setShuffleEnabled:(BOOL)shuffleEnabled {
+    _shuffleEnabled = shuffleEnabled;
+    [[NSUserDefaults standardUserDefaults] setBool:shuffleEnabled
+                                            forKey:@"EZMediaPlayerShuffleEnabled"];
+    if (shuffleEnabled) [self shuffleQueue];
+    [self publishChange];
+}
+
+- (void)shuffleQueue {
+    for (NSUInteger i = self.queue.count; i > 1; i--) {
+        [self.queue exchangeObjectAtIndex:i - 1
+                      withObjectAtIndex:arc4random_uniform((uint32_t)i)];
+    }
+}
+
 - (void)playNext {
+    BOOL rebuiltForRepeatAll = NO;
     if (self.queue.count == 0) {
         // A community song at the end of its stream rolls into the next
-        // song on its list instead of stopping (see -continueCommunityPlaylist).
+        // song on its list instead of stopping (see
+        // -continueCommunityPlaylist). This runs before repeat-all:
+        // continuation already wraps the list, and rebuilding from
+        // history first would loop the first two songs forever.
         if ([self continueCommunityPlaylist]) return;
-        [self clearCurrentItemDeactivatingSession:YES];
-        return;
+        // Repeat-all: the queue starts over from what already played
+        // (queue-advancing history only, oldest first), with the song
+        // that just ended going to the back of the line. A one-song
+        // playlist has empty history and still repeats.
+        if (self.repeatMode == EZMediaRepeatModeAll &&
+            self.currentItemAdvancesQueue && self.currentItem) {
+            NSMutableArray<EZMediaPlayerItem *> *again = [NSMutableArray array];
+            for (NSUInteger i = 0; i < self.history.count; i++) {
+                if (i < self.historyAdvancesQueue.count &&
+                    self.historyAdvancesQueue[i].boolValue) {
+                    [again addObject:self.history[i]];
+                }
+            }
+            [again addObject:self.currentItem];
+            [self.history removeAllObjects];
+            [self.historyAdvancesQueue removeAllObjects];
+            self.queue = again;
+            if (self.shuffleEnabled) [self shuffleQueue];
+            rebuiltForRepeatAll = YES;
+        } else {
+            [self clearCurrentItemDeactivatingSession:YES];
+            return;
+        }
     }
     EZMediaPlayerItem *next = self.queue.firstObject;
     [self.queue removeObjectAtIndex:0];
-    [self startItem:next recordingHistory:YES advancesQueue:YES];
+    // After a repeat-all rebuild the outgoing song is already in the
+    // queue; recording it into history again would play it twice at
+    // the loop boundary.
+    [self startItem:next recordingHistory:!rebuiltForRepeatAll advancesQueue:YES];
 }
 
 - (void)updateCommunityPlaylistSongs:(NSArray<NSDictionary *> *)songs {
@@ -357,7 +411,15 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
         if ([candidate isKindOfClass:[NSString class]] && [candidate isEqualToString:songID]) { index = i; break; }
     }
     if (index == NSNotFound || self.communitySongs.count < 2) return NO;
-    NSDictionary *nextSong = self.communitySongs[(index + 1) % self.communitySongs.count];
+    NSUInteger nextIndex = (index + 1) % self.communitySongs.count;
+    if (self.shuffleEnabled) {
+        // Auto-advance honors shuffle like manual Next does: a random
+        // song that isn't the one that just ended.
+        do {
+            nextIndex = arc4random_uniform((uint32_t)self.communitySongs.count);
+        } while (nextIndex == index);
+    }
+    NSDictionary *nextSong = self.communitySongs[nextIndex];
     id nextRawID = nextSong[@"id"];
     if (![nextRawID isKindOfClass:[NSString class]] || [nextRawID length] == 0) return NO;
     NSString *nextID = nextRawID;
@@ -410,6 +472,7 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
         [cleaned addObject:item];
     }
     self.queue = cleaned;
+    if (self.shuffleEnabled) [self shuffleQueue];
     // Only the Music screen replaces Up Next, right after starting a song:
     // that anchors the playlist on the loaded song, so when it finishes the
     // queue rolls on. A one-shot that is loaded later turns this back off
@@ -639,6 +702,11 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
 - (void)playerItemDidPlayToEnd:(NSNotification *)note {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (note.object != self.observedPlayerItem) return;   // a stale item
+        if (self.repeatMode == EZMediaRepeatModeOne && self.currentItemAdvancesQueue) {
+            [self seekToSeconds:0];
+            [self resume];
+            return;
+        }
         if (self.currentItemAdvancesQueue) {
             [self playNext];   // With nothing queued this unloads and releases the session.
         } else {

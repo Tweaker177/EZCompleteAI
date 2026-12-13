@@ -14,6 +14,8 @@
 #import "helpers.h"
 #import "EZTheme.h"
 #import "EZEntitlementManager.h"
+#import "EZDubbingViewController.h"
+#import "MemoriesViewController.h"
 
 static NSString * const kCellID        = @"EZThreadCell";
 static NSString * const kNewChatCellID = @"EZDrawerNewChatCell";
@@ -33,6 +35,9 @@ static const NSInteger kSectionThreads  = 3;
 @property (nonatomic, assign) BOOL loadingThreads;
 @property (nonatomic, assign) BOOL recentExpanded;
 @property (nonatomic, strong) UIView *bottomBar;
+@property (nonatomic, strong) UIView *restoreOverlayView;
+@property (nonatomic, strong) UIView *restoreCardView;
+@property (nonatomic, assign) BOOL restoreDismissing;
 @property (nonatomic, strong) UILabel *coinBarLabel;
 @property (nonatomic, assign) CGFloat bottomBarHeight;
 @end
@@ -142,9 +147,30 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     [self reload];
 }
 
+- (void)dealloc {
+    // The restore card is parented to the window, not to this view — if
+    // the drawer goes away while the card is up, nothing else removes it.
+    [self.restoreOverlayView removeFromSuperview];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    if (self.restoreOverlayView) {
+        [self dismissRestoreCardWithCompletion:nil];
+    }
+}
+
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self refreshCoinBar];
+    // coinBalance is only a cache — nil on a fresh launch until some
+    // entitlement response lands — so fetch the real balance every time
+    // the drawer opens instead of showing whatever stale value (or 0)
+    // the cache happens to hold.
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
+        [weakSelf refreshCoinBar];
+    }];
     [self reload];
 }
 
@@ -247,9 +273,12 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         @{ @"title": NSLocalizedString(@"EZNav.TextToSpeech", nil),
            @"icon": @"mic.fill", @"action": @"tts",
            @"color": [UIColor colorWithRed:0.05 green:0.34 blue:0.38 alpha:1] },
-        @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Music", nil, [NSBundle mainBundle], @"AI Music", nil),
+        @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Music", nil, [NSBundle mainBundle], @"Music", nil),
            @"icon": @"music.note", @"action": @"music",
            @"color": [UIColor colorWithRed:0.13 green:0.10 blue:0.48 alpha:1] },
+        @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Dubbing", nil, [NSBundle mainBundle], @"Dubbing", nil),
+           @"icon": @"captions.bubble.fill", @"action": @"dubbing",
+           @"color": [UIColor colorWithRed:0.25 green:0.15 blue:0.40 alpha:1] },
         @{ @"title": NSLocalizedString(@"EZNav.Files", nil),
            @"icon": @"folder.fill", @"action": @"files",
            @"color": [UIColor colorWithRed:0.04 green:0.09 blue:0.22 alpha:1] },
@@ -259,6 +288,9 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         @{ @"title": NSLocalizedString(@"EZNav.VoiceCloning", nil),
            @"icon": @"person.2.fill", @"action": @"cloning",
            @"color": [UIColor colorWithRed:0.04 green:0.23 blue:0.27 alpha:1] },
+        @{ @"title": NSLocalizedString(@"EZNav.Memories", nil),
+           @"icon": @"brain.head.profile", @"action": @"memories",
+           @"color": [UIColor colorWithRed:0.34 green:0.08 blue:0.16 alpha:1] },
     ];
 }
 
@@ -297,6 +329,24 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
 
 - (void)drawerCardTapped:(UITapGestureRecognizer *)gesture {
     NSString *action = gesture.view.accessibilityIdentifier;
+    if ([action isEqualToString:@"dubbing"]) {
+        EZDubbingViewController *dubbing = [[EZDubbingViewController alloc] init];
+        UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:dubbing];
+        navigation.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+        navigation.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+        navigation.navigationBar.tintColor = [EZTheme goldColor];
+        [self presentViewController:navigation animated:YES completion:nil];
+        return;
+    }
+    if ([action isEqualToString:@"memories"]) {
+        MemoriesViewController *memories = [[MemoriesViewController alloc] init];
+        UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:memories];
+        navigation.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+        navigation.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+        navigation.navigationBar.tintColor = [EZTheme goldColor];
+        [self presentViewController:navigation animated:YES completion:nil];
+        return;
+    }
     if (action.length > 0 && self.navigationActionHandler) {
         self.navigationActionHandler(action);
     }
@@ -825,11 +875,11 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         // Empty state row
         if (@available(iOS 14.0, *)) {
             UIListContentConfiguration *cfg = cell.defaultContentConfiguration;
-            cfg.text                  = self.loadingThreads ? @"Loading conversations…" : @"No saved conversations";
+            cfg.text                  = self.loadingThreads ? NSLocalizedString(@"EZDrawer.LoadingConversations", nil) : NSLocalizedString(@"EZDrawer.NoSavedConversations", nil);
             cfg.textProperties.color  = [EZTheme secondaryTextColor];
             cell.contentConfiguration = cfg;
         } else {
-            cell.textLabel.text      = self.loadingThreads ? @"Loading conversations…" : @"No saved conversations";
+            cell.textLabel.text      = self.loadingThreads ? NSLocalizedString(@"EZDrawer.LoadingConversations", nil) : NSLocalizedString(@"EZDrawer.NoSavedConversations", nil);
             cell.textLabel.textColor = [EZTheme secondaryTextColor];
         }
         cell.userInteractionEnabled = NO;
@@ -856,14 +906,14 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
 
     if (@available(iOS 14.0, *)) {
         UIListContentConfiguration *cfg  = cell.defaultContentConfiguration;
-        cfg.text                         = thread.title ?: @"Untitled";
+        cfg.text                         = thread.title ?: NSLocalizedString(@"EZDrawer.Untitled", nil);
         cfg.textProperties.color         = [EZTheme primaryTextColor];
         cfg.textProperties.numberOfLines = 2;
         cfg.secondaryText                = subtitle;
         cfg.secondaryTextProperties.color = [EZTheme secondaryTextColor];
         cell.contentConfiguration        = cfg;
     } else {
-        cell.textLabel.text              = thread.title ?: @"Untitled";
+        cell.textLabel.text              = thread.title ?: NSLocalizedString(@"EZDrawer.Untitled", nil);
         cell.textLabel.numberOfLines     = 2;
         cell.textLabel.textColor         = [EZTheme primaryTextColor];
         cell.detailTextLabel.text        = subtitle;
@@ -887,35 +937,160 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     if (self.threads.count == 0) return;
 
     EZChatThread *stub = self.threads[(NSUInteger)indexPath.row];
+    [self showRestoreConfirmationForThread:stub];
+}
 
-    UIAlertController *confirm = [UIAlertController
-        alertControllerWithTitle:@"Restore Conversation?"
-                         message:@"Your current chat has been saved and can be restored later."
-                  preferredStyle:UIAlertControllerStyleAlert];
+// Custom card in place of the stock "Restore Conversation?" alert: dark
+// panel over a dimmed screen, gold Restore, quiet Cancel. Same behavior —
+// Restore loads the thread and hands it to the delegate, Cancel (or a tap
+// outside the card) does nothing.
+- (void)showRestoreConfirmationForThread:(EZChatThread *)stub {
+    if (self.restoreOverlayView) return;
+    [self.view endEditing:YES];
+    UIView *host = self.view.window ?: self.view;
 
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Restore"
-                                               style:UIAlertActionStyleDefault
-                                             handler:^(UIAlertAction *a) {
-        // Load full thread with messages
-        EZChatThread *full = EZThreadLoad(stub.threadID);
-        if (!full) {
-            UIAlertController *err = [UIAlertController
-                alertControllerWithTitle:@"Error"
-                                 message:@"Could not load this conversation."
-                          preferredStyle:UIAlertControllerStyleAlert];
-            [err addAction:[UIAlertAction actionWithTitle:@"OK"
-                                                   style:UIAlertActionStyleDefault handler:nil]];
-            [self presentViewController:err animated:YES completion:nil];
-            return;
-        }
-        EZLogf(EZLogLevelInfo, @"HISTORY", @"Restoring thread: %@", full.threadID);
-        if (self.closeHandler) self.closeHandler();
-        [self.delegate chatHistoryDidSelectThread:full];
-    }]];
+    UIView *overlay = [[UIView alloc] initWithFrame:host.bounds];
+    overlay.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.55];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.alpha = 0;
+    [host addSubview:overlay];
 
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel"
-                                               style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:confirm animated:YES completion:nil];
+    UIView *card = [[UIView alloc] init];
+    card.backgroundColor = [EZTheme cardColor];
+    card.layer.cornerRadius = 24;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [overlay addSubview:card];
+    self.restoreOverlayView = overlay;
+    self.restoreCardView = card;
+
+    UILabel *title = [[UILabel alloc] init];
+    title.text = NSLocalizedString(@"EZDrawer.RestoreConversation", nil);
+    title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
+    title.textColor = [EZTheme primaryTextColor];
+    title.textAlignment = NSTextAlignmentCenter;
+    title.numberOfLines = 0;
+    title.translatesAutoresizingMaskIntoConstraints = NO;
+
+    UILabel *message = [[UILabel alloc] init];
+    message.text = NSLocalizedString(@"EZDrawer.YourCurrentChatHasBeenSaved", nil);
+    message.font = [UIFont systemFontOfSize:15 weight:UIFontWeightRegular];
+    message.textColor = [EZTheme secondaryTextColor];
+    message.textAlignment = NSTextAlignmentCenter;
+    message.numberOfLines = 0;
+    message.translatesAutoresizingMaskIntoConstraints = NO;
+
+    UIButton *restoreButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [restoreButton setTitle:NSLocalizedString(@"EZDrawer.Restore", nil) forState:UIControlStateNormal];
+    [restoreButton setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    restoreButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
+    restoreButton.backgroundColor = [EZTheme goldColor];
+    restoreButton.layer.cornerRadius = 25;
+    restoreButton.translatesAutoresizingMaskIntoConstraints = NO;
+
+    UIButton *cancelButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [cancelButton setTitle:NSLocalizedString(@"EZDrawer.Cancel", nil) forState:UIControlStateNormal];
+    [cancelButton setTitleColor:[EZTheme secondaryTextColor] forState:UIControlStateNormal];
+    cancelButton.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    cancelButton.translatesAutoresizingMaskIntoConstraints = NO;
+
+    [card addSubview:title];
+    [card addSubview:message];
+    [card addSubview:restoreButton];
+    [card addSubview:cancelButton];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [card.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+        [card.widthAnchor constraintLessThanOrEqualToConstant:340],
+        [card.leadingAnchor constraintGreaterThanOrEqualToAnchor:overlay.leadingAnchor constant:24],
+        [card.trailingAnchor constraintLessThanOrEqualToAnchor:overlay.trailingAnchor constant:-24],
+
+        [title.topAnchor constraintEqualToAnchor:card.topAnchor constant:24],
+        [title.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [title.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+
+        [message.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8],
+        [message.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [message.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+
+        [restoreButton.topAnchor constraintEqualToAnchor:message.bottomAnchor constant:20],
+        [restoreButton.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [restoreButton.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [restoreButton.heightAnchor constraintEqualToConstant:50],
+
+        [cancelButton.topAnchor constraintEqualToAnchor:restoreButton.bottomAnchor constant:8],
+        [cancelButton.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [cancelButton.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [cancelButton.heightAnchor constraintEqualToConstant:44],
+        [cancelButton.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12],
+    ]];
+
+    __weak typeof(self) weakSelf = self;
+    [restoreButton addAction:[UIAction actionWithHandler:^(UIAction *action) {
+        [weakSelf dismissRestoreCardWithCompletion:^{
+            // Load full thread with messages
+            EZChatThread *full = EZThreadLoad(stub.threadID);
+            if (!full) {
+                UIAlertController *err = [UIAlertController
+                    alertControllerWithTitle:NSLocalizedString(@"EZDrawer.Error", nil)
+                                     message:NSLocalizedString(@"EZDrawer.CouldNotLoadThisConversation", nil)
+                              preferredStyle:UIAlertControllerStyleAlert];
+                [err addAction:[UIAlertAction actionWithTitle:@"OK"
+                                                       style:UIAlertActionStyleDefault handler:nil]];
+                [weakSelf presentViewController:err animated:YES completion:nil];
+                return;
+            }
+            EZLogf(EZLogLevelInfo, @"HISTORY", @"Restoring thread: %@", full.threadID);
+            if (weakSelf.closeHandler) weakSelf.closeHandler();
+            [weakSelf.delegate chatHistoryDidSelectThread:full];
+        }];
+    }] forControlEvents:UIControlEventPrimaryActionTriggered];
+
+    [cancelButton addAction:[UIAction actionWithHandler:^(UIAction *action) {
+        [weakSelf dismissRestoreCardWithCompletion:nil];
+    }] forControlEvents:UIControlEventPrimaryActionTriggered];
+
+    UITapGestureRecognizer *tapOut = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(restoreOverlayTapped:)];
+    tapOut.cancelsTouchesInView = NO;
+    [overlay addGestureRecognizer:tapOut];
+
+    card.transform = CGAffineTransformMakeScale(0.92, 0.92);
+    [UIView animateWithDuration:0.32 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0 options:0 animations:^{
+        overlay.alpha = 1;
+        card.transform = CGAffineTransformIdentity;
+    } completion:nil];
+}
+
+- (void)dismissRestoreCardWithCompletion:(void (^)(void))completion {
+    // A second tap inside the 0.2s fade used to take the nil path below
+    // and run the restore completion a second time, before the first
+    // deferred one — the thread loaded and handed to the delegate twice.
+    if (self.restoreDismissing) return;
+    UIView *overlay = self.restoreOverlayView;
+    UIView *card = self.restoreCardView;
+    self.restoreOverlayView = nil;
+    self.restoreCardView = nil;
+    if (!overlay) {
+        if (completion) completion();
+        return;
+    }
+    self.restoreDismissing = YES;
+    __weak typeof(self) weakSelf = self;
+    [UIView animateWithDuration:0.2 animations:^{
+        overlay.alpha = 0;
+        card.transform = CGAffineTransformMakeScale(0.95, 0.95);
+    } completion:^(BOOL finished) {
+        [overlay removeFromSuperview];
+        weakSelf.restoreDismissing = NO;
+        if (completion) completion();
+    }];
+}
+
+- (void)restoreOverlayTapped:(UITapGestureRecognizer *)gesture {
+    CGPoint point = [gesture locationInView:self.restoreOverlayView];
+    if (!CGRectContainsPoint(self.restoreCardView.frame, point)) {
+        [self dismissRestoreCardWithCompletion:nil];
+    }
 }
 
 // Swipe-to-delete individual thread
@@ -946,11 +1121,11 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
         (unsigned long)self.threads.count];
 
     UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:@"Delete All History?"
+        alertControllerWithTitle:NSLocalizedString(@"EZDrawer.DeleteAllHistory", nil)
                          message:msg
                   preferredStyle:UIAlertControllerStyleAlert];
 
-    [alert addAction:[UIAlertAction actionWithTitle:@"Delete All"
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZDrawer.DeleteAll", nil)
                                                style:UIAlertActionStyleDestructive
                                              handler:^(UIAlertAction *a) {
         for (EZChatThread *t in self.threads) EZThreadDelete(t.threadID);
@@ -958,7 +1133,7 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
         [self reload];
     }]];
 
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel"
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZDrawer.Cancel", nil)
                                                style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }

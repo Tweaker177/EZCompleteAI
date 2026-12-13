@@ -133,7 +133,7 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
 #pragma mark - Result framing
 
 + (NSString *)framed:(NSString *)header body:(NSString *)body {
-    return [NSString stringWithFormat:@"[Local file result — %@]\n%@\n[End of local file result]", header, body];
+    return [NSString stringWithFormat:NSLocalizedString(@"EZLocalFileTools.LocalFileResultNNEnd", nil), header, body];
 }
 
 + (NSDictionary *)textResult:(NSString *)header body:(NSString *)body {
@@ -355,7 +355,7 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
 /// ("EZAttachments/notes"). Immediate contents only — folders first,
 /// so the model can browse the structure level by level.
 + (NSDictionary *)runListFolder:(NSString *)path {
-    NSString *header = [NSString stringWithFormat:@"list_local_files: %@", path];
+    NSString *header = [NSString stringWithFormat:NSLocalizedString(@"EZLocalFileTools.ListLocalFiles", nil), path];
     NSString *rootName = nil;
     NSString *absolute = [self resolvedPathForRelativePath:path rootName:&rootName];
     if (!absolute) return [self outsideResult:path];
@@ -388,7 +388,7 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
     NSUInteger total = folders.count + files.count;
     if (!total) {
         return [self textResult:header body:[NSString stringWithFormat:
-            @"\"%@\" is empty.", [self displayPathForAbsolutePath:absolute root:root]]];
+            NSLocalizedString(@"EZLocalFileTools.IsEmpty", nil), [self displayPathForAbsolutePath:absolute root:root]]];
     }
     NSMutableString *body = [NSMutableString stringWithFormat:@"%@:\n",
         [self displayPathForAbsolutePath:absolute root:root]];
@@ -408,7 +408,7 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
 + (NSDictionary *)runRead:(NSDictionary *)request {
     NSString *name = [request[@"name"] isKindOfClass:[NSString class]]
         ? [request[@"name"] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] : @"";
-    NSString *header = [NSString stringWithFormat:@"read_local_file: %@", name.length ? name : @"(no name)"];
+    NSString *header = [NSString stringWithFormat:NSLocalizedString(@"EZLocalFileTools.ReadLocalFile", nil), name.length ? name : NSLocalizedString(@"EZLocalFileTools.NoName", nil)];
     if (!name.length) {
         return [self textResult:@"read_local_file: error"
                            body:@"No file name was given, so nothing was read. Use list_local_files to see what is available."];

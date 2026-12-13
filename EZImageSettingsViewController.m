@@ -80,7 +80,7 @@ static BOOL EZImageSettingRequiresSubscription(NSString *key, NSString *value) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Image Settings";
+    self.title = NSLocalizedString(@"EZImageSettings.ImageSettings", nil);
     self.view.backgroundColor = [EZTheme chatBackgroundColor];
     self.tableView.backgroundColor = [EZTheme chatBackgroundColor];
     self.tableView.tintColor = [EZTheme goldColor];

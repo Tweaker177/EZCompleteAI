@@ -1,0 +1,1128 @@
+#import "EZDubbingViewController.h"
+#import "EZDubbingAudioPreparer.h"
+#import "EZDubbingService.h"
+#import "EZAuthManager.h"
+#import "EZEntitlementManager.h"
+#import "EZTheme.h"
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <AVFoundation/AVFoundation.h>
+
+
+static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
+    if (!isfinite(seconds) || seconds < 0) seconds = 0;
+    NSInteger total = (NSInteger)llround(seconds);
+    return [NSString stringWithFormat:@"%ld:%02ld", (long)(total / 60), (long)(total % 60)];
+}
+
+// Inline player for a finished dub: a real player screen (AVPlayer with
+// play/pause, scrubbing and a share action), never Quick Look. Video dubs
+// show their picture through the player layer; audio dubs show a plain
+// backdrop with the same controls.
+@interface EZDubbingPlayerViewController : UIViewController
+@property (nonatomic, strong) NSURL *mediaURL;
+@property (nonatomic) BOOL isVideo;
+@end
+
+@implementation EZDubbingPlayerViewController {
+    AVPlayer *_player;
+    AVPlayerLayer *_playerLayer;
+    UIButton *_playButton;
+    UISlider *_slider;
+    UILabel *_timeLabel;
+    id _timeObserver;
+    BOOL _scrubbing;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [EZTheme chatBackgroundColor];
+    self.title = self.isVideo ? NSLocalizedString(@"EZDubbing.DubbedVideo", nil) : NSLocalizedString(@"EZDubbing.DubbedAudio", nil);
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(closePlayer)];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAction target:self action:@selector(shareMedia)];
+
+    _player = [AVPlayer playerWithURL:self.mediaURL];
+    if (self.isVideo) {
+        _playerLayer = [AVPlayerLayer playerLayerWithPlayer:_player];
+        _playerLayer.videoGravity = AVLayerVideoGravityResizeAspect;
+        _playerLayer.backgroundColor = UIColor.blackColor.CGColor;
+        [self.view.layer addSublayer:_playerLayer];
+    } else {
+        UILabel *backdrop = [[UILabel alloc] init];
+        backdrop.text = NSLocalizedString(@"EZDubbing.DubbedAudio", nil);
+        backdrop.textColor = [EZTheme secondaryTextColor];
+        backdrop.font = [UIFont preferredFontForTextStyle:UIFontTextStyleTitle2];
+        backdrop.textAlignment = NSTextAlignmentCenter;
+        backdrop.translatesAutoresizingMaskIntoConstraints = NO;
+        [self.view addSubview:backdrop];
+        [NSLayoutConstraint activateConstraints:@[
+            [backdrop.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+            [backdrop.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor constant:-60],
+        ]];
+    }
+
+    UIView *controls = [[UIView alloc] init];
+    controls.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:controls];
+    _playButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    _playButton.tintColor = [EZTheme goldColor];
+    [_playButton setImage:[UIImage systemImageNamed:@"pause.fill"] forState:UIControlStateNormal];
+    [_playButton addTarget:self action:@selector(togglePlay) forControlEvents:UIControlEventTouchUpInside];
+    _playButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [controls addSubview:_playButton];
+    _slider = [[UISlider alloc] init];
+    _slider.tintColor = [EZTheme goldColor];
+    _slider.translatesAutoresizingMaskIntoConstraints = NO;
+    [_slider addTarget:self action:@selector(scrubBegan) forControlEvents:UIControlEventTouchDown];
+    [_slider addTarget:self action:@selector(scrubEnded) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+    [controls addSubview:_slider];
+    _timeLabel = [[UILabel alloc] init];
+    _timeLabel.text = @"0:00 / 0:00";
+    _timeLabel.textColor = [EZTheme secondaryTextColor];
+    _timeLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    _timeLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [controls addSubview:_timeLabel];
+    [NSLayoutConstraint activateConstraints:@[
+        [controls.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [controls.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [controls.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor],
+        [controls.heightAnchor constraintEqualToConstant:104],
+        [_playButton.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor constant:16],
+        [_playButton.centerYAnchor constraintEqualToAnchor:controls.centerYAnchor],
+        [_playButton.widthAnchor constraintEqualToConstant:44],
+        [_playButton.heightAnchor constraintEqualToConstant:44],
+        [_slider.leadingAnchor constraintEqualToAnchor:_playButton.trailingAnchor constant:12],
+        [_slider.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor constant:-16],
+        [_slider.topAnchor constraintEqualToAnchor:controls.topAnchor constant:16],
+        [_timeLabel.leadingAnchor constraintEqualToAnchor:_slider.leadingAnchor],
+        [_timeLabel.topAnchor constraintEqualToAnchor:_slider.bottomAnchor constant:4],
+    ]];
+
+    __weak typeof(self) weakSelf = self;
+    _timeObserver = [_player addPeriodicTimeObserverForInterval:CMTimeMake(1, 4) queue:dispatch_get_main_queue() usingBlock:^(CMTime time) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || strongSelf->_scrubbing) return;
+        NSTimeInterval duration = CMTimeGetSeconds(strongSelf->_player.currentItem.duration);
+        NSTimeInterval current = CMTimeGetSeconds(time);
+        if (isfinite(duration) && duration > 0) {
+            strongSelf->_slider.maximumValue = (float)duration;
+            strongSelf->_slider.value = (float)current;
+        }
+        strongSelf->_timeLabel.text = [NSString stringWithFormat:@"%@ / %@", EZDubbingFormatTime(current), EZDubbingFormatTime(duration)];
+    }];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(playerDidEnd) name:AVPlayerItemDidPlayToEndTimeNotification object:_player.currentItem];
+    [_player play];
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    if (_playerLayer) {
+        CGRect bounds = self.view.bounds;
+        _playerLayer.frame = CGRectMake(0, 0, bounds.size.width, bounds.size.height - 104 - self.view.safeAreaInsets.bottom);
+    }
+}
+
+- (void)togglePlay {
+    if (_player.rate > 0) {
+        [_player pause];
+        [_playButton setImage:[UIImage systemImageNamed:@"play.fill"] forState:UIControlStateNormal];
+    } else {
+        [_player play];
+        [_playButton setImage:[UIImage systemImageNamed:@"pause.fill"] forState:UIControlStateNormal];
+    }
+}
+
+- (void)scrubBegan { _scrubbing = YES; }
+
+- (void)scrubEnded {
+    _scrubbing = NO;
+    [_player seekToTime:CMTimeMakeWithSeconds(_slider.value, 600)];
+}
+
+- (void)playerDidEnd {
+    [_player seekToTime:kCMTimeZero];
+    [_playButton setImage:[UIImage systemImageNamed:@"play.fill"] forState:UIControlStateNormal];
+}
+
+- (void)shareMedia {
+    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[self.mediaURL] applicationActivities:nil];
+    share.popoverPresentationController.sourceView = self.view;
+    share.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds), 1, 1);
+    [self presentViewController:share animated:YES completion:nil];
+}
+
+- (void)closePlayer {
+    [_player pause];
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)dealloc {
+    if (_timeObserver) [_player removeTimeObserver:_timeObserver];
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+@end
+
+
+// Human language name for a target code ("en" -> "English"), in the
+// user's language. Codes are never shown raw.
+static NSString *EZDubbingLanguageName(NSString *code) {
+    if (!code.length) return @"";
+    NSString *name = [[NSLocale currentLocale] displayNameForKey:NSLocaleLanguageCode value:code];
+    return name.length ? name.capitalizedString : code.uppercaseString;
+}
+
+static NSString *EZDubbingStatusName(NSString *status) {
+    if ([status isEqualToString:@"complete"]) return NSLocalizedString(@"EZDubbing.StatusComplete", nil);
+    if ([status isEqualToString:@"failed"]) return NSLocalizedString(@"EZDubbing.StatusFailed", nil);
+    return NSLocalizedString(@"EZDubbing.StatusProcessing", nil);
+}
+
+// "Today, 4:01 PM" / "Yesterday, 4:01 PM" / "Dec 10, 4:01 PM" in the
+// user's local time zone. Raw ISO timestamps are never displayed.
+static NSString *EZDubbingFriendlyDate(NSString *iso) {
+    if (!iso.length) return @"";
+    static NSISO8601DateFormatter *withFraction, *plain;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        withFraction = [NSISO8601DateFormatter new];
+        withFraction.formatOptions = NSISO8601DateFormatWithInternetDateTime | NSISO8601DateFormatWithFractionalSeconds;
+        plain = [NSISO8601DateFormatter new];
+        plain.formatOptions = NSISO8601DateFormatWithInternetDateTime;
+    });
+    NSDate *date = [withFraction dateFromString:iso] ?: [plain dateFromString:iso];
+    if (!date) return @"";
+    NSDateFormatter *time = [NSDateFormatter new];
+    time.locale = [NSLocale currentLocale];
+    time.timeZone = [NSTimeZone localTimeZone];
+    time.dateStyle = NSDateFormatterNoStyle;
+    time.timeStyle = NSDateFormatterShortStyle;
+    NSString *clock = [time stringFromDate:date];
+    NSCalendar *calendar = [NSCalendar currentCalendar];
+    if ([calendar isDateInToday:date])
+        return [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.TodayAt", nil), clock];
+    if ([calendar isDateInYesterday:date])
+        return [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.YesterdayAt", nil), clock];
+    NSDateFormatter *day = [NSDateFormatter new];
+    day.locale = [NSLocale currentLocale];
+    day.timeZone = [NSTimeZone localTimeZone];
+    day.dateFormat = [NSDateFormatter dateFormatFromTemplate:@"MMMd" options:0 locale:[NSLocale currentLocale]];
+    return [NSString stringWithFormat:@"%@, %@", [day stringFromDate:date], clock];
+}
+
+// One side of the comparison: title, picture (video) or icon (audio),
+// play/pause, scrubber, time. Original and dubbed each get one.
+@interface EZDubbingPaneView : UIView
+@property (nonatomic, strong) AVPlayer *player;
+@property (nonatomic) BOOL isVideo;
+- (instancetype)initWithTitle:(NSString *)title url:(NSURL *)url isVideo:(BOOL)isVideo;
+- (void)playFromStart;
+- (void)pause;
+@end
+
+@implementation EZDubbingPaneView {
+    AVPlayerLayer *_layer;
+    UIButton *_playButton;
+    UISlider *_slider;
+    UILabel *_timeLabel;
+    id _observer;
+    BOOL _scrubbing;
+}
+
+- (instancetype)initWithTitle:(NSString *)title url:(NSURL *)url isVideo:(BOOL)isVideo {
+    self = [super initWithFrame:CGRectZero];
+    if (!self) return nil;
+    _isVideo = isVideo;
+    self.backgroundColor = [EZTheme cardColor];
+    self.layer.cornerRadius = 16;
+    self.clipsToBounds = YES;
+    UILabel *heading = [[UILabel alloc] init];
+    heading.text = title;
+    heading.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    heading.textColor = [EZTheme primaryTextColor];
+    heading.textAlignment = NSTextAlignmentCenter;
+    heading.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addSubview:heading];
+    UIView *stage = [[UIView alloc] init];
+    stage.backgroundColor = UIColor.blackColor;
+    stage.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addSubview:stage];
+    _player = [AVPlayer playerWithURL:url];
+    if (isVideo) {
+        _layer = [AVPlayerLayer playerLayerWithPlayer:_player];
+        _layer.videoGravity = AVLayerVideoGravityResizeAspect;
+        [stage.layer addSublayer:_layer];
+    } else {
+        UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"waveform"]];
+        icon.tintColor = [EZTheme goldColor];
+        icon.contentMode = UIViewContentModeScaleAspectFit;
+        icon.translatesAutoresizingMaskIntoConstraints = NO;
+        [stage addSubview:icon];
+        [NSLayoutConstraint activateConstraints:@[
+            [icon.centerXAnchor constraintEqualToAnchor:stage.centerXAnchor],
+            [icon.centerYAnchor constraintEqualToAnchor:stage.centerYAnchor],
+            [icon.widthAnchor constraintEqualToConstant:56],
+            [icon.heightAnchor constraintEqualToConstant:56],
+        ]];
+    }
+    _playButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    _playButton.tintColor = [EZTheme goldColor];
+    [_playButton setImage:[UIImage systemImageNamed:@"play.fill"] forState:UIControlStateNormal];
+    [_playButton addTarget:self action:@selector(togglePlay) forControlEvents:UIControlEventTouchUpInside];
+    _playButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addSubview:_playButton];
+    _slider = [[UISlider alloc] init];
+    _slider.tintColor = [EZTheme goldColor];
+    _slider.translatesAutoresizingMaskIntoConstraints = NO;
+    [_slider addTarget:self action:@selector(scrubBegan) forControlEvents:UIControlEventTouchDown];
+    [_slider addTarget:self action:@selector(scrubEnded) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+    [self addSubview:_slider];
+    _timeLabel = [[UILabel alloc] init];
+    _timeLabel.text = @"0:00 / 0:00";
+    _timeLabel.textColor = [EZTheme secondaryTextColor];
+    _timeLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    _timeLabel.textAlignment = NSTextAlignmentCenter;
+    _timeLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addSubview:_timeLabel];
+    [NSLayoutConstraint activateConstraints:@[
+        [heading.topAnchor constraintEqualToAnchor:self.topAnchor constant:10],
+        [heading.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:8],
+        [heading.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-8],
+        [stage.topAnchor constraintEqualToAnchor:heading.bottomAnchor constant:8],
+        [stage.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:8],
+        [stage.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-8],
+        [stage.heightAnchor constraintGreaterThanOrEqualToConstant:90],
+        [_playButton.topAnchor constraintEqualToAnchor:stage.bottomAnchor constant:6],
+        [_playButton.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:10],
+        [_playButton.widthAnchor constraintEqualToConstant:40],
+        [_playButton.heightAnchor constraintEqualToConstant:40],
+        [_slider.centerYAnchor constraintEqualToAnchor:_playButton.centerYAnchor],
+        [_slider.leadingAnchor constraintEqualToAnchor:_playButton.trailingAnchor constant:8],
+        [_slider.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-12],
+        [_timeLabel.topAnchor constraintEqualToAnchor:_playButton.bottomAnchor constant:2],
+        [_timeLabel.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:8],
+        [_timeLabel.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-8],
+        [_timeLabel.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-8],
+    ]];
+    __weak typeof(self) weakSelf = self;
+    _observer = [_player addPeriodicTimeObserverForInterval:CMTimeMake(1, 4) queue:dispatch_get_main_queue() usingBlock:^(CMTime time) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || strongSelf->_scrubbing) return;
+        NSTimeInterval duration = CMTimeGetSeconds(strongSelf->_player.currentItem.duration);
+        NSTimeInterval current = CMTimeGetSeconds(time);
+        if (isfinite(duration) && duration > 0) {
+            strongSelf->_slider.maximumValue = (float)duration;
+            strongSelf->_slider.value = (float)current;
+        }
+        strongSelf->_timeLabel.text = [NSString stringWithFormat:@"%@ / %@", EZDubbingFormatTime(current), EZDubbingFormatTime(duration)];
+        [strongSelf refreshPlayIcon];
+    }];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(didEnd) name:AVPlayerItemDidPlayToEndTimeNotification object:_player.currentItem];
+    return self;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    if (_layer) {
+        // Stage sits below the heading; find it as the black subview.
+        for (UIView *sub in self.subviews) {
+            if (sub.backgroundColor == UIColor.blackColor) { _layer.frame = sub.bounds; break; }
+        }
+    }
+}
+
+- (void)refreshPlayIcon {
+    [_playButton setImage:[UIImage systemImageNamed:_player.rate > 0 ? @"pause.fill" : @"play.fill"] forState:UIControlStateNormal];
+}
+
+- (void)togglePlay {
+    if (_player.rate > 0) [_player pause]; else [_player play];
+    [self refreshPlayIcon];
+}
+
+- (void)playFromStart {
+    [_player seekToTime:kCMTimeZero];
+    [_player play];
+    [self refreshPlayIcon];
+}
+
+- (void)pause {
+    [_player pause];
+    [self refreshPlayIcon];
+}
+
+- (void)scrubBegan { _scrubbing = YES; }
+
+- (void)scrubEnded {
+    _scrubbing = NO;
+    [_player seekToTime:CMTimeMakeWithSeconds(_slider.value, 600)];
+}
+
+- (void)didEnd {
+    [_player seekToTime:kCMTimeZero];
+    [self refreshPlayIcon];
+}
+
+- (void)dealloc {
+    if (_observer) [_player removeTimeObserver:_observer];
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+@end
+
+// Original vs dubbed, compared directly: videos side by side, audio
+// stacked original-above-dubbed. Play Both starts them together.
+@interface EZDubbingCompareViewController : UIViewController
+@property (nonatomic, strong) NSURL *originalURL;
+@property (nonatomic, strong) NSURL *dubbedURL;
+@property (nonatomic) BOOL originalIsVideo;
+@property (nonatomic) BOOL dubbedIsVideo;
+@property (nonatomic, copy) NSString *heading;
+@end
+
+@implementation EZDubbingCompareViewController {
+    EZDubbingPaneView *_originalPane;
+    EZDubbingPaneView *_dubbedPane;
+    UIButton *_bothButton;
+    BOOL _bothPlaying;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [EZTheme chatBackgroundColor];
+    self.title = self.heading;
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(closeCompare)];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAction target:self action:@selector(shareDubbed)];
+
+    _dubbedPane = [[EZDubbingPaneView alloc] initWithTitle:NSLocalizedString(@"EZDubbing.Dubbed", nil) url:self.dubbedURL isVideo:self.dubbedIsVideo];
+    _dubbedPane.translatesAutoresizingMaskIntoConstraints = NO;
+    NSMutableArray<UIView *> *panes = [NSMutableArray array];
+    if (self.originalURL) {
+        _originalPane = [[EZDubbingPaneView alloc] initWithTitle:NSLocalizedString(@"EZDubbing.Original", nil) url:self.originalURL isVideo:self.originalIsVideo];
+        _originalPane.translatesAutoresizingMaskIntoConstraints = NO;
+        [panes addObject:_originalPane];
+    }
+    [panes addObject:_dubbedPane];
+    BOOL sideBySide = self.originalURL && self.originalIsVideo && self.dubbedIsVideo;
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:panes];
+    stack.axis = sideBySide ? UILayoutConstraintAxisHorizontal : UILayoutConstraintAxisVertical;
+    stack.spacing = 12;
+    stack.distribution = UIStackViewDistributionFillEqually;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:stack];
+
+    UILabel *note = nil;
+    if (!self.originalURL) {
+        note = [[UILabel alloc] init];
+        note.text = NSLocalizedString(@"EZDubbing.OriginalNotOnDevice", nil);
+        note.numberOfLines = 0;
+        note.textAlignment = NSTextAlignmentCenter;
+        note.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+        note.textColor = [EZTheme secondaryTextColor];
+        note.translatesAutoresizingMaskIntoConstraints = NO;
+        [self.view addSubview:note];
+    }
+    _bothButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [_bothButton setTitle:NSLocalizedString(@"EZDubbing.PlayBoth", nil) forState:UIControlStateNormal];
+    _bothButton.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
+    _bothButton.layer.cornerRadius = 28;
+    _bothButton.clipsToBounds = YES;
+    [_bothButton setBackgroundImage:[EZTheme primaryGradientImage] forState:UIControlStateNormal];
+    [_bothButton setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
+    [_bothButton addTarget:self action:@selector(toggleBoth) forControlEvents:UIControlEventTouchUpInside];
+    _bothButton.hidden = !self.originalURL;
+    _bothButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:_bothButton];
+
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.topAnchor constraintEqualToAnchor:safe.topAnchor constant:12],
+        [stack.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:12],
+        [stack.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-12],
+        [_bothButton.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
+        [_bothButton.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
+        [_bothButton.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-12],
+        [_bothButton.heightAnchor constraintEqualToConstant:56],
+    ]];
+    if (note) {
+        [NSLayoutConstraint activateConstraints:@[
+            [note.topAnchor constraintEqualToAnchor:stack.bottomAnchor constant:10],
+            [note.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
+            [note.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
+        ]];
+        [stack.bottomAnchor constraintLessThanOrEqualToAnchor:note.topAnchor constant:-4].active = YES;
+    } else {
+        [stack.bottomAnchor constraintEqualToAnchor:_bothButton.topAnchor constant:-12].active = YES;
+    }
+}
+
+- (void)toggleBoth {
+    _bothPlaying = !_bothPlaying;
+    if (_bothPlaying) {
+        [_originalPane playFromStart];
+        [_dubbedPane playFromStart];
+        [_bothButton setTitle:NSLocalizedString(@"EZDubbing.PauseBoth", nil) forState:UIControlStateNormal];
+    } else {
+        [_originalPane pause];
+        [_dubbedPane pause];
+        [_bothButton setTitle:NSLocalizedString(@"EZDubbing.PlayBoth", nil) forState:UIControlStateNormal];
+    }
+}
+
+- (void)shareDubbed {
+    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[self.dubbedURL] applicationActivities:nil];
+    share.popoverPresentationController.sourceView = self.view;
+    share.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds), 1, 1);
+    [self presentViewController:share animated:YES completion:nil];
+}
+
+- (void)closeCompare {
+    [_originalPane pause];
+    [_dubbedPane pause];
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+@end
+
+@interface EZDubbingViewController () <UIDocumentPickerDelegate, UITableViewDataSource, UITableViewDelegate>
+@property (nonatomic, strong) UILabel *fileLabel;
+@property (nonatomic, strong) UILabel *messageLabel;
+@property (nonatomic, strong) UIButton *chooseButton;
+@property (nonatomic, strong) UIButton *languageButton;
+@property (nonatomic, strong) UIButton *startButton;
+@property (nonatomic, strong) UITableView *table;
+@property (nonatomic, strong) UISegmentedControl *tabControl;
+@property (nonatomic, strong) UIView *createStack;
+@property (nonatomic, strong) UIScrollView *createScrollView;
+@property (nonatomic, copy) NSArray<NSDictionary *> *jobs;
+@property (nonatomic, strong) NSURL *wavURL;
+@property (nonatomic, strong) NSURL *sourceCopyURL;
+@property (nonatomic) BOOL sourceIsVideo;
+// YES while a picked video is still being copied in the background —
+// Create must wait for it, or the dub goes out audio-only.
+@property (nonatomic) BOOL videoCopyPending;
+@property (nonatomic, copy) NSString *language;
+@property (nonatomic) NSTimeInterval duration;
+@property (nonatomic) BOOL busy;
+@end
+
+@implementation EZDubbingViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = NSLocalizedString(@"EZDubbing.Dubbing", nil);
+    self.view.backgroundColor = [EZTheme chatBackgroundColor];
+    self.jobs = @[];
+    self.language = @"es";
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(close)];
+
+    // Create / History tabs in the nav bar, mirroring Text to Speech and
+    // Sounds: Create is the left segment and the default view.
+    self.tabControl = [[UISegmentedControl alloc] initWithItems:@[NSLocalizedString(@"EZDubbing.Create", nil), NSLocalizedString(@"EZDubbing.History", nil)]];
+    self.tabControl.selectedSegmentIndex = 0;
+    [self.tabControl addTarget:self action:@selector(dubTabChanged:) forControlEvents:UIControlEventValueChanged];
+    self.tabControl.backgroundColor = [EZTheme cardColor];
+    self.tabControl.selectedSegmentTintColor = [UIColor clearColor];
+    [self.tabControl setBackgroundImage:[EZTheme selectedSegmentGradientImage]
+                   forState:UIControlStateSelected
+                         barMetrics:UIBarMetricsDefault];
+    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme secondaryTextColor],
+                                              NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]} forState:UIControlStateNormal];
+    [self.tabControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme primaryTextColor],
+                                              NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]} forState:UIControlStateSelected];
+    self.tabControl.frame = CGRectMake(0, 0, 200, 32);
+    self.navigationItem.titleView = self.tabControl;
+
+    // Three giant steps and almost nothing to read: a huge step label,
+    // then one big pill for the step's single action.
+    self.fileLabel = [self label:NSLocalizedString(@"EZDubbing.AudioOrVideoU00b7UpTo", nil) size:14];
+    self.fileLabel.textAlignment = NSTextAlignmentCenter;
+    self.fileLabel.textColor = [EZTheme secondaryTextColor];
+    self.messageLabel = [self label:NSLocalizedString(@"EZDubbing.21CoinsPer10SecondsRoundedUp", nil) size:13];
+    self.messageLabel.textAlignment = NSTextAlignmentCenter;
+    self.messageLabel.textColor = [EZTheme secondaryTextColor];
+    self.chooseButton = [self pillButton:NSLocalizedString(@"EZDubbing.ChooseFile", nil) action:@selector(chooseFile) filled:YES];
+    self.languageButton = [self pillButton:NSLocalizedString(@"EZDubbing.Spanish", nil) action:@selector(chooseLanguage) filled:NO];
+    self.startButton = [self pillButton:NSLocalizedString(@"EZDubbing.CreateDub", nil) action:@selector(startDub) filled:YES];
+    // The three steps spread over the whole screen: step 1 pinned to
+    // the top, step 2 centered, step 3 pinned to the bottom. The stacks
+    // are ~430pt tall and a landscape safe area is ~345pt, so on short
+    // screens they overlapped — the container rides in a scroll view
+    // instead. It is at least as tall as the screen, so the spread holds
+    // in portrait; when the content is taller it grows and scrolls.
+    UIScrollView *createScroll = [[UIScrollView alloc] init];
+    createScroll.translatesAutoresizingMaskIntoConstraints = NO;
+    self.createScrollView = createScroll;
+    [self.view addSubview:createScroll];
+    UIView *container = [[UIView alloc] init];
+    container.translatesAutoresizingMaskIntoConstraints = NO;
+    self.createStack = container;
+    [createScroll addSubview:container];
+    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, self.fileLabel]];
+    UIStackView *step2 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step2U00b7SelectLanguage", nil)], self.languageButton]];
+    UIStackView *step3 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step3", nil)], self.startButton, self.messageLabel]];
+    for (UIStackView *step in @[step1, step2, step3]) [container addSubview:step];
+    [NSLayoutConstraint activateConstraints:@[
+        [step1.topAnchor constraintEqualToAnchor:container.topAnchor],
+        [step1.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+        [step1.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [step2.centerYAnchor constraintEqualToAnchor:container.centerYAnchor],
+        [step2.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+        [step2.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [step2.topAnchor constraintGreaterThanOrEqualToAnchor:step1.bottomAnchor constant:12],
+        [step3.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
+        [step3.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+        [step3.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [step3.topAnchor constraintGreaterThanOrEqualToAnchor:step2.bottomAnchor constant:12],
+    ]];
+    self.table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    self.table.backgroundColor = UIColor.clearColor;
+    self.table.dataSource = self;
+    self.table.delegate = self;
+    self.table.translatesAutoresizingMaskIntoConstraints = NO;
+    self.table.hidden = YES;
+    UIRefreshControl *historyRefresh = [[UIRefreshControl alloc] init];
+    [historyRefresh addTarget:self action:@selector(historyPulledToRefresh) forControlEvents:UIControlEventValueChanged];
+    self.table.refreshControl = historyRefresh;
+    [self.view addSubview:self.table];
+    [NSLayoutConstraint activateConstraints:@[
+        [createScroll.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:12],
+        [createScroll.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
+        [createScroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
+        [createScroll.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor constant:-12],
+        [container.topAnchor constraintEqualToAnchor:createScroll.contentLayoutGuide.topAnchor],
+        [container.leadingAnchor constraintEqualToAnchor:createScroll.contentLayoutGuide.leadingAnchor],
+        [container.trailingAnchor constraintEqualToAnchor:createScroll.contentLayoutGuide.trailingAnchor],
+        [container.bottomAnchor constraintEqualToAnchor:createScroll.contentLayoutGuide.bottomAnchor],
+        [container.widthAnchor constraintEqualToAnchor:createScroll.frameLayoutGuide.widthAnchor],
+        [container.heightAnchor constraintGreaterThanOrEqualToAnchor:createScroll.frameLayoutGuide.heightAnchor],
+        [self.table.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:12],
+        [self.table.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.table.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.table.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+    ]];
+    [self refresh];
+}
+
+- (UILabel *)label:(NSString *)text size:(CGFloat)size {
+    UILabel *label = [[UILabel alloc] init];
+    label.text = text;
+    label.numberOfLines = 0;
+    label.textColor = [EZTheme primaryTextColor];
+    label.font = [UIFont preferredFontForTextStyle:size < 14 ? UIFontTextStyleFootnote : UIFontTextStyleSubheadline];
+    return label;
+}
+
+- (UIStackView *)stepStack:(NSArray<UIView *> *)views {
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:views];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 10;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    return stack;
+}
+
+- (UILabel *)stepLabel:(NSString *)text {
+    UILabel *label = [[UILabel alloc] init];
+    label.text = text;
+    label.font = [UIFont systemFontOfSize:36 weight:UIFontWeightBlack];
+    label.textColor = [EZTheme primaryTextColor];
+    label.textAlignment = NSTextAlignmentCenter;
+    label.adjustsFontSizeToFitWidth = YES;
+    label.minimumScaleFactor = 0.55;
+    return label;
+}
+
+// A 72pt pill (corner radius = half the height, so the ends are full
+// ovals). Filled pills carry the gold gradient; the unfilled one is the
+// language selector, outlined so it reads as a choice, not an action.
+- (UIButton *)pillButton:(NSString *)title action:(SEL)action filled:(BOOL)filled {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:title forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:24 weight:UIFontWeightBold];
+    button.layer.cornerRadius = 36;
+    button.clipsToBounds = YES;
+    if (filled) {
+        [button setBackgroundImage:[EZTheme primaryGradientImage] forState:UIControlStateNormal];
+        [button setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
+    } else {
+        button.backgroundColor = [EZTheme cardColor];
+        button.layer.borderWidth = 2;
+        button.layer.borderColor = [EZTheme goldColor].CGColor;
+        [button setTitleColor:[EZTheme primaryTextColor] forState:UIControlStateNormal];
+    }
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    [button.heightAnchor constraintEqualToConstant:72].active = YES;
+    return button;
+}
+
+- (void)dubTabChanged:(UISegmentedControl *)sender { [self showDubTab:sender.selectedSegmentIndex]; }
+
+// Tab 0 = Create (the compose panel), tab 1 = History (the jobs list).
+// Create is the default; History refreshes each time it is shown.
+- (void)showDubTab:(NSInteger)tab {
+    BOOL history = (tab == 1);
+    if (self.tabControl.selectedSegmentIndex != tab) self.tabControl.selectedSegmentIndex = tab;
+    self.createScrollView.hidden = history;
+    self.table.hidden = !history;
+    if (history) [self refresh];
+}
+
+- (void)setBusy:(BOOL)busy {
+    _busy = busy;
+    self.chooseButton.enabled = !busy;
+    self.languageButton.enabled = !busy;
+    self.startButton.enabled = !busy;
+}
+
+- (void)close { [self dismissViewControllerAnimated:YES completion:nil]; }
+
+- (void)alert:(NSString *)title message:(NSString *)message {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (NSString *)pendingKey {
+    NSString *userID = [EZAuthManager shared].userId;
+    return userID.length ? [@"EZDubbing.pending." stringByAppendingString:userID] : nil;
+}
+
+- (NSDictionary *)pending {
+    NSString *key = [self pendingKey];
+    id value = key ? [[NSUserDefaults standardUserDefaults] objectForKey:key] : nil;
+    return [value isKindOfClass:NSDictionary.class] ? value : nil;
+}
+
+- (void)chooseFile {
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeAudio, UTTypeMovie] asCopy:YES];
+    picker.delegate = self;
+    picker.allowsMultipleSelection = NO;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSURL *source = urls.firstObject;
+    if (!source) return;
+    self.busy = YES;
+    // A new pick supersedes any copy still in flight — its landing is
+    // rejected by the wavURL check below and its file is deleted there.
+    self.videoCopyPending = NO;
+    self.messageLabel.text = NSLocalizedString(@"EZDubbing.PreparingAudio", nil);
+    [EZDubbingAudioPreparer prepareURL:source completion:^(NSURL *wavURL, NSTimeInterval duration, NSError *error) {
+        self.busy = NO;
+        if (error || !wavURL) {
+            self.messageLabel.text = NSLocalizedString(@"EZDubbing.21CoinsPer10SecondsPerLanguage", nil);
+            [self alert:NSLocalizedString(@"EZDubbing.CouldNotPrepareAudio", nil) message:error.localizedDescription ?: NSLocalizedString(@"EZDubbing.PleaseChooseAnotherFile", nil)];
+            return;
+        }
+        if (self.wavURL) [[NSFileManager defaultManager] removeItemAtURL:self.wavURL error:nil];
+        self.wavURL = wavURL;
+        self.duration = duration;
+        if (self.sourceCopyURL) { [[NSFileManager defaultManager] removeItemAtURL:self.sourceCopyURL error:nil]; self.sourceCopyURL = nil; self.sourceIsVideo = NO; }
+        AVURLAsset *pickedAsset = [AVURLAsset URLAssetWithURL:source options:nil];
+        if ([pickedAsset tracksWithMediaType:AVMediaTypeVideo].count > 0) {
+            // The picker completion runs on the main queue, and copying a
+            // video (hundreds of MB for a 10-minute file) froze the UI for
+            // seconds. The track check is cheap metadata; only the copy
+            // moves to a background queue, and it attaches only if this
+            // pick is still the current one when the copy lands.
+            NSURL *picked = source;
+            self.videoCopyPending = YES;
+            self.busy = YES;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                NSURL *appSupport = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+                NSURL *incoming = [appSupport URLByAppendingPathComponent:@"EZDubbingIncoming" isDirectory:YES];
+                [[NSFileManager defaultManager] createDirectoryAtURL:incoming withIntermediateDirectories:YES attributes:nil error:nil];
+                NSString *extension = picked.pathExtension.length ? picked.pathExtension : @"mov";
+                // A unique name per pick: the old fixed `current.<ext>`
+                // let a second pick delete the file the first pick's copy
+                // was still writing.
+                NSString *copyName = [[@"current-" stringByAppendingString:[[NSUUID UUID] UUIDString]] stringByAppendingPathExtension:extension];
+                NSURL *copyURL = [incoming URLByAppendingPathComponent:copyName];
+                BOOL copied = [[NSFileManager defaultManager] copyItemAtURL:picked toURL:copyURL error:nil];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    BOOL current = (self.wavURL == wavURL);
+                    if (copied && current) {
+                        self.sourceCopyURL = copyURL;
+                        self.sourceIsVideo = YES;
+                        self.messageLabel.text = [self.messageLabel.text stringByAppendingString:NSLocalizedString(@"EZDubbing.VideoInVideoOutTheDubbed", nil)];
+                    } else if (copied) {
+                        // Superseded by a newer pick — drop the orphan.
+                        [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
+                    }
+                    // Only the current pick's landing releases the gate;
+                    // a superseded copy must not re-enable Create while
+                    // the current pick's copy is still in flight.
+                    if (current) {
+                        self.videoCopyPending = NO;
+                        self.busy = NO;
+                    }
+                });
+            });
+        }
+        self.fileLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.1fSeconds", nil), source.lastPathComponent, duration];
+        NSString *estimate = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.EstimatedCostLdCoinsPerLanguage", nil), (long)ceil(duration * 125.0 / 60.0)];
+        self.messageLabel.text = estimate;
+    }];
+}
+
+- (void)chooseLanguage {
+    NSArray *languages = @[@[NSLocalizedString(@"EZDubbing.Spanish", nil), @"es"], @[NSLocalizedString(@"EZDubbing.English", nil), @"en"], @[NSLocalizedString(@"EZDubbing.French", nil), @"fr"], @[NSLocalizedString(@"EZDubbing.German", nil), @"de"], @[NSLocalizedString(@"EZDubbing.Italian", nil), @"it"], @[NSLocalizedString(@"EZDubbing.Portuguese", nil), @"pt"], @[NSLocalizedString(@"EZDubbing.Hindi", nil), @"hi"], @[NSLocalizedString(@"EZDubbing.Japanese", nil), @"ja"], @[NSLocalizedString(@"EZDubbing.Korean", nil), @"ko"], @[NSLocalizedString(@"EZDubbing.Chinese", nil), @"zh"], @[NSLocalizedString(@"EZDubbing.Arabic", nil), @"ar"], @[NSLocalizedString(@"EZDubbing.Russian", nil), @"ru"]];
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZDubbing.TargetLanguage", nil) message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    for (NSArray *item in languages) {
+        [sheet addAction:[UIAlertAction actionWithTitle:item[0] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            self.language = item[1];
+            [self.languageButton setTitle:item[0] forState:UIControlStateNormal];
+        }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZDubbing.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    sheet.popoverPresentationController.sourceView = self.languageButton;
+    sheet.popoverPresentationController.sourceRect = self.languageButton.bounds;
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)startDub {
+    if (![self pendingKey]) { [self alert:NSLocalizedString(@"EZDubbing.SignInRequired", nil) message:NSLocalizedString(@"EZDubbing.SignInBeforeCreatingADub", nil)]; return; }
+    NSDictionary *pending = [self pending];
+    if (pending) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZDubbing.UnconfirmedSubmission", nil) message:NSLocalizedString(@"EZDubbing.APreviousUploadHasNotBeen", nil) preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZDubbing.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+        [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZDubbing.RetrySameJob", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self submitPending:pending]; }]];
+        [self presentViewController:alert animated:YES completion:nil];
+        return;
+    }
+    if (!self.wavURL) { [self alert:NSLocalizedString(@"EZDubbing.ChooseAFile", nil) message:NSLocalizedString(@"EZDubbing.ChooseAudioOrVideoToDub", nil)]; return; }
+    if (self.videoCopyPending) { [self alert:NSLocalizedString(@"EZDubbing.VideoStillPreparing", nil) message:NSLocalizedString(@"EZDubbing.TheVideoIsStillBeingPrepared", nil)]; return; }
+    NSInteger estimate = (NSInteger)ceil(self.duration * 125.0 / 60.0);
+    UIAlertController *confirm = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZDubbing.CreateDubA6DF", nil) message:[NSString stringWithFormat:NSLocalizedString(@"EZDubbing.EstimatedCostLdCoinsForThe", nil), (long)estimate, EZDubbingLanguageName(self.language)] preferredStyle:UIAlertControllerStyleAlert];
+    [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZDubbing.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZDubbing.Create", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSString *key = [self pendingKey];
+        if (!key || [self pending]) { [self alert:NSLocalizedString(@"EZDubbing.UnableToStart", nil) message:NSLocalizedString(@"EZDubbing.CheckYourAccountAndAnyUnconfirmed", nil)]; return; }
+        NSString *jobID = NSUUID.UUID.UUIDString.lowercaseString;
+        NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+        NSURL *folder = [root URLByAppendingPathComponent:@"EZDubbingPending" isDirectory:YES];
+        NSError *error = nil;
+        if (![[NSFileManager defaultManager] createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:@{NSFileProtectionKey: NSFileProtectionCompleteUntilFirstUserAuthentication} error:&error]) {
+            [self alert:NSLocalizedString(@"EZDubbing.CouldNotSaveSubmission", nil) message:error.localizedDescription]; return;
+        }
+        NSURL *saved = [folder URLByAppendingPathComponent:[jobID stringByAppendingPathExtension:@"wav"]];
+        if (![[NSFileManager defaultManager] moveItemAtURL:self.wavURL toURL:saved error:&error]) {
+            [self alert:NSLocalizedString(@"EZDubbing.CouldNotSaveSubmission", nil) message:error.localizedDescription]; return;
+        }
+        self.wavURL = nil;
+        if (self.sourceCopyURL) {
+            NSURL *sourcesFolder = [root URLByAppendingPathComponent:@"EZDubbingSources" isDirectory:YES];
+            [[NSFileManager defaultManager] createDirectoryAtURL:sourcesFolder withIntermediateDirectories:YES attributes:nil error:nil];
+            NSString *sourceName = [jobID stringByAppendingPathExtension:self.sourceCopyURL.pathExtension.length ? self.sourceCopyURL.pathExtension : @"mov"];
+            NSURL *sourceDest = [sourcesFolder URLByAppendingPathComponent:sourceName];
+            [[NSFileManager defaultManager] removeItemAtURL:sourceDest error:nil];
+            if ([[NSFileManager defaultManager] moveItemAtURL:self.sourceCopyURL toURL:sourceDest error:nil]) {
+                NSMutableDictionary *map = [[self sourcesMap] mutableCopy] ?: [NSMutableDictionary dictionary];
+                map[jobID] = @{@"file": sourceName, @"kind": @"video"};
+                [self saveSourcesMap:map];
+            }
+            self.sourceCopyURL = nil;
+            self.sourceIsVideo = NO;
+        }
+        NSDictionary *entry = @{@"id":jobID, @"language":self.language, @"file":saved.lastPathComponent, @"user": [EZAuthManager shared].userId, @"duration": @(self.duration)};
+        [[NSUserDefaults standardUserDefaults] setObject:entry forKey:key];
+        self.fileLabel.text = NSLocalizedString(@"EZDubbing.SubmissionSavedForRecovery", nil);
+        [self submitPending:entry];
+    }]];
+    [self presentViewController:confirm animated:YES completion:nil];
+}
+
+- (void)submitPending:(NSDictionary *)pending {
+    NSString *jobID = [pending[@"id"] isKindOfClass:NSString.class] ? pending[@"id"] : nil;
+    NSString *language = [pending[@"language"] isKindOfClass:NSString.class] ? pending[@"language"] : nil;
+    NSString *file = [pending[@"file"] isKindOfClass:NSString.class] ? pending[@"file"] : nil;
+    NSString *user = [pending[@"user"] isKindOfClass:NSString.class] ? pending[@"user"] : nil;
+    if (!jobID.length || !language.length || !file.length || ![file isEqualToString:file.lastPathComponent] || ![user isEqualToString:[EZAuthManager shared].userId]) {
+        [self alert:NSLocalizedString(@"EZDubbing.RecoveryUnavailable", nil) message:NSLocalizedString(@"EZDubbing.TheSavedSubmissionIsInvalidOr", nil)]; return;
+    }
+    NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    NSURL *wav = [[root URLByAppendingPathComponent:@"EZDubbingPending" isDirectory:YES] URLByAppendingPathComponent:file];
+    self.busy = YES;
+    self.messageLabel.text = NSLocalizedString(@"EZDubbing.SubmittingDub", nil);
+    [[EZDubbingService sharedService] startJob:jobID language:language wavURL:wav completion:^(NSDictionary *result, NSError *error) {
+        self.busy = NO;
+        NSDictionary *job = [result[@"job"] isKindOfClass:NSDictionary.class] ? result[@"job"] : nil;
+        // A 402 is returned by the reservation RPC before any debit or provider
+        // submission. Release the pending record so the user can add coins or
+        // choose another file; retain the prepared WAV for another attempt.
+        if (error && [error.domain isEqualToString:@"EZDubbingService"] && error.code == 402 &&
+            [user isEqualToString:[EZAuthManager shared].userId]) {
+            NSString *key = [@"EZDubbing.pending." stringByAppendingString:user];
+            NSDictionary *saved = [[NSUserDefaults standardUserDefaults] objectForKey:key];
+            if ([saved[@"id"] isEqualToString:jobID]) {
+                [[NSUserDefaults standardUserDefaults] removeObjectForKey:key];
+                if (self.wavURL) [[NSFileManager defaultManager] removeItemAtURL:self.wavURL error:nil];
+                self.wavURL = wav;
+                // A video picked for a superseded selection must not ride
+                // along: the retained job's audio has no video pairing, and
+                // the next Create would otherwise mux it into that stale
+                // video. The pending job's own video pairing already
+                // survives via sourcesMap under its own job id — carry it
+                // forward, so the next Create re-attaches it instead of
+                // dubbing audio-only with no warning. Without this the
+                // pairing was orphaned: the retry mints a new job id and
+                // the sourcesMap entry under the old id was never used.
+                if (self.sourceCopyURL) { [[NSFileManager defaultManager] removeItemAtURL:self.sourceCopyURL error:nil]; self.sourceCopyURL = nil; self.sourceIsVideo = NO; }
+                NSDictionary *pairingMap = [self sourcesMap];
+                NSDictionary *pairing = [pairingMap[jobID] isKindOfClass:NSDictionary.class] ? pairingMap[jobID] : nil;
+                NSString *sourceName = [pairing[@"file"] isKindOfClass:NSString.class] ? pairing[@"file"] : nil;
+                if (sourceName.length) {
+                    NSURL *sourcesFolder = [root URLByAppendingPathComponent:@"EZDubbingSources" isDirectory:YES];
+                    NSURL *sourceFile = [sourcesFolder URLByAppendingPathComponent:sourceName];
+                    if ([[NSFileManager defaultManager] fileExistsAtPath:sourceFile.path]) {
+                        self.sourceCopyURL = sourceFile;
+                        self.sourceIsVideo = YES;
+                        NSMutableDictionary *newMap = [pairingMap mutableCopy] ?: [NSMutableDictionary dictionary];
+                        [newMap removeObjectForKey:jobID];
+                        [self saveSourcesMap:newMap];
+                    }
+                }
+                self.language = language;
+                NSNumber *savedDuration = [pending[@"duration"] isKindOfClass:NSNumber.class] ? pending[@"duration"] : nil;
+                if (savedDuration) self.duration = savedDuration.doubleValue;
+                self.fileLabel.text = self.sourceIsVideo ? NSLocalizedString(@"EZDubbing.PreparedAudioAndVideoRetainedAdd", nil) : NSLocalizedString(@"EZDubbing.PreparedAudioRetainedAddCoinsAnd", nil);
+            }
+            self.messageLabel.text = NSLocalizedString(@"EZDubbing.NotEnoughCoinsNoCoinsWere", nil);
+            [self alert:NSLocalizedString(@"EZDubbing.NotEnoughCoins", nil) message:error.localizedDescription];
+            return;
+        }
+        if (error || ![job[@"id"] isEqualToString:jobID]) {
+            self.messageLabel.text = NSLocalizedString(@"EZDubbing.SubmissionUnconfirmedRetryTheSameJob", nil);
+            [self alert:NSLocalizedString(@"EZDubbing.SubmissionNotConfirmed", nil) message:error.localizedDescription ?: NSLocalizedString(@"EZDubbing.RetryTheSameJobToCheck", nil)];
+            return;
+        }
+        NSString *key = [@"EZDubbing.pending." stringByAppendingString:user];
+        NSDictionary *saved = [[NSUserDefaults standardUserDefaults] objectForKey:key];
+        if ([saved[@"id"] isEqualToString:jobID]) {
+            [[NSUserDefaults standardUserDefaults] removeObjectForKey:key];
+            // Keep the original audio on this device so History can play
+            // original above dubbed. Video jobs already retained theirs.
+            if (![self sourcesMap][jobID]) {
+                NSURL *sourcesFolder = [root URLByAppendingPathComponent:@"EZDubbingSources" isDirectory:YES];
+                [[NSFileManager defaultManager] createDirectoryAtURL:sourcesFolder withIntermediateDirectories:YES attributes:nil error:nil];
+                NSString *sourceName = [jobID stringByAppendingPathExtension:@"wav"];
+                NSURL *sourceDest = [sourcesFolder URLByAppendingPathComponent:sourceName];
+                [[NSFileManager defaultManager] removeItemAtURL:sourceDest error:nil];
+                if ([[NSFileManager defaultManager] moveItemAtURL:wav toURL:sourceDest error:nil]) {
+                    NSMutableDictionary *map = [[self sourcesMap] mutableCopy] ?: [NSMutableDictionary dictionary];
+                    map[jobID] = @{@"file": sourceName, @"kind": @"audio"};
+                    [self saveSourcesMap:map];
+                } else {
+                    [[NSFileManager defaultManager] removeItemAtURL:wav error:nil];
+                }
+            } else {
+                [[NSFileManager defaultManager] removeItemAtURL:wav error:nil];
+            }
+        }
+        self.messageLabel.text = NSLocalizedString(@"EZDubbing.SubmissionReceivedCheckTheHistoryTab", nil);
+        [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {}];
+        [self refresh];
+    }];
+}
+
+- (NSString *)sourcesKey {
+    NSString *userID = [EZAuthManager shared].userId;
+    return userID.length ? [@"EZDubbing.sources." stringByAppendingString:userID] : nil;
+}
+
+- (NSDictionary *)sourcesMap {
+    NSString *key = [self sourcesKey];
+    id value = key ? [[NSUserDefaults standardUserDefaults] objectForKey:key] : nil;
+    return [value isKindOfClass:NSDictionary.class] ? value : @{};
+}
+
+- (void)saveSourcesMap:(NSDictionary *)map {
+    NSString *key = [self sourcesKey];
+    if (key) [[NSUserDefaults standardUserDefaults] setObject:map forKey:key];
+}
+
+// Drops a job's retained source video (after its rebuild is cached, or when
+// the job failed and will never need it).
+- (void)forgetSourceForJob:(NSString *)jobID {
+    NSMutableDictionary *map = [[self sourcesMap] mutableCopy];
+    NSDictionary *entry = [map[jobID] isKindOfClass:NSDictionary.class] ? map[jobID] : nil;
+    NSString *file = [entry[@"file"] isKindOfClass:NSString.class] ? entry[@"file"] : nil;
+    if (file.length) {
+        NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+        NSURL *path = [[root URLByAppendingPathComponent:@"EZDubbingSources" isDirectory:YES] URLByAppendingPathComponent:file];
+        [[NSFileManager defaultManager] removeItemAtURL:path error:nil];
+    }
+    [map removeObjectForKey:jobID];
+    [self saveSourcesMap:map];
+}
+
+- (void)historyPulledToRefresh {
+    [self refresh];
+}
+
+- (void)refresh {
+    if (![EZAuthManager shared].isLoggedIn) { self.jobs = @[]; [self.table reloadData]; [self.table.refreshControl endRefreshing]; return; }
+    NSString *user = [EZAuthManager shared].userId;
+    [[EZDubbingService sharedService] fetchLibrary:^(NSArray<NSDictionary *> *jobs, NSError *error) {
+        if (![user isEqualToString:[EZAuthManager shared].userId]) return;
+        [self.table.refreshControl endRefreshing];
+        if (error) {
+            // messageLabel lives on the Create tab and is hidden while
+            // History is showing — surface the failure where the user is.
+            if (!self.table.hidden) {
+                [self alert:NSLocalizedString(@"EZDubbing.CouldNotRefreshHistory", nil) message:error.localizedDescription];
+            } else {
+                self.messageLabel.text = error.localizedDescription;
+            }
+            return;
+        }
+        self.jobs = jobs ?: @[];
+        [self.table reloadData];
+    }];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.jobs.count; }
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"dub"];
+    if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"dub"];
+    NSDictionary *job = self.jobs[(NSUInteger)indexPath.row];
+    NSString *language = [job[@"target_language"] isKindOfClass:NSString.class] ? job[@"target_language"] : @"?";
+    NSString *status = [job[@"status"] isKindOfClass:NSString.class] ? job[@"status"] : @"unknown";
+    cell.textLabel.text = [NSString stringWithFormat:@"%@ · %@", EZDubbingLanguageName(language), EZDubbingStatusName(status)];
+    NSNumber *coins = [job[@"coins_reserved"] isKindOfClass:NSNumber.class] ? job[@"coins_reserved"] : @0;
+    NSString *created = [job[@"created_at"] isKindOfClass:NSString.class] ? job[@"created_at"] : @"";
+    NSString *when = EZDubbingFriendlyDate(created);
+    NSString *cost = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.CoinsOnly", nil), coins];
+    cell.detailTextLabel.text = when.length ? [NSString stringWithFormat:@"%@ · %@", cost, when] : cost;
+    cell.backgroundColor = UIColor.clearColor;
+    cell.textLabel.textColor = [EZTheme primaryTextColor];
+    cell.detailTextLabel.textColor = [EZTheme secondaryTextColor];
+    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (self.busy) return;
+    NSDictionary *job = self.jobs[(NSUInteger)indexPath.row];
+    NSString *jobID = [job[@"id"] isKindOfClass:NSString.class] ? job[@"id"] : nil;
+    if (!jobID.length) return;
+    self.busy = YES;
+    [[EZDubbingService sharedService] fetchStatus:jobID completion:^(NSDictionary *updated, NSError *error) {
+        self.busy = NO;
+        if (error) { [self alert:NSLocalizedString(@"EZDubbing.CouldNotRefresh", nil) message:error.localizedDescription]; return; }
+        [self refresh];
+        [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {}];
+        NSString *status = [updated[@"status"] isKindOfClass:NSString.class] ? updated[@"status"] : @"unknown";
+        if ([status isEqualToString:@"complete"]) { [self playJob:jobID]; return; }
+        if ([status isEqualToString:@"failed"]) [self forgetSourceForJob:jobID];
+        NSString *detail = [updated[@"error_text"] isKindOfClass:NSString.class] ? updated[@"error_text"] : nil;
+        [self alert:NSLocalizedString(@"EZDubbing.DubbingStatus", nil) message:detail.length ? detail : [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.StatusTapAgainLaterToCheck", nil), EZDubbingStatusName(status)]];
+    }];
+}
+
+- (void)playJob:(NSString *)jobID {
+    // A rebuilt video from an earlier play is reused without another download.
+    NSURL *appSupport = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    NSURL *cachedVideo = [[appSupport URLByAppendingPathComponent:@"EZDubbingOutputs" isDirectory:YES] URLByAppendingPathComponent:[jobID stringByAppendingPathExtension:@"mp4"]];
+    if ([[NSFileManager defaultManager] fileExistsAtPath:cachedVideo.path]) { [self presentCompareForJob:jobID dubbedURL:cachedVideo dubbedIsVideo:YES]; return; }
+    self.busy = YES;
+    [[EZDubbingService sharedService] fetchDownloadURL:jobID completion:^(NSURL *url, NSError *error) {
+        if (error || !url) { self.busy = NO; [self alert:NSLocalizedString(@"EZDubbing.DownloadUnavailable", nil) message:error.localizedDescription ?: NSLocalizedString(@"EZDubbing.PleaseTryAgain", nil)]; return; }
+        [[[NSURLSession sharedSession] downloadTaskWithURL:url completionHandler:^(NSURL *temporary, NSURLResponse *response, NSError *downloadError) {
+            NSURL *caches = [[[NSFileManager defaultManager] URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask] firstObject];
+            NSURL *destination = [caches URLByAppendingPathComponent:[NSString stringWithFormat:@"dub-%@.flac", jobID]];
+            NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+            NSError *copyError = downloadError;
+            if (!copyError && status >= 200 && status < 300 && temporary) {
+                [[NSFileManager defaultManager] removeItemAtURL:destination error:nil];
+                if (![[NSFileManager defaultManager] copyItemAtURL:temporary toURL:destination error:&copyError] && !copyError) copyError = [NSError errorWithDomain:@"EZDubbing" code:1 userInfo:nil];
+            } else if (!copyError) copyError = [NSError errorWithDomain:@"EZDubbing" code:status userInfo:nil];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                self.busy = NO;
+                if (copyError) { [self alert:NSLocalizedString(@"EZDubbing.DownloadFailed", nil) message:copyError.localizedDescription ?: NSLocalizedString(@"EZDubbing.PleaseTryAgain", nil)]; return; }
+                [self playDownloadedAudio:destination forJob:jobID];
+            });
+        }] resume];
+    }];
+}
+
+// The server deliverable is the dubbed audio. When this device still holds
+// the job's source video, the finished dub is rebuilt into that video under
+// the hood and cached; anything else plays as the audio it is.
+- (void)playDownloadedAudio:(NSURL *)audioURL forJob:(NSString *)jobID {
+    NSDictionary *entry = [self sourcesMap][jobID];
+    NSString *kind = [entry[@"kind"] isKindOfClass:NSString.class] ? entry[@"kind"] : nil;
+    NSString *file = [entry[@"file"] isKindOfClass:NSString.class] ? entry[@"file"] : nil;
+    if ([kind isEqualToString:@"video"] && file.length) {
+        NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+        NSURL *sourcePath = [[root URLByAppendingPathComponent:@"EZDubbingSources" isDirectory:YES] URLByAppendingPathComponent:file];
+        if ([[NSFileManager defaultManager] fileExistsAtPath:sourcePath.path]) {
+            self.busy = YES;
+            self.messageLabel.text = NSLocalizedString(@"EZDubbing.RebuildingYourVideoWithTheDubbed", nil);
+            [EZDubbingAudioPreparer muxVideoURL:sourcePath withAudioURL:audioURL completion:^(NSURL *outputURL, NSError *muxError) {
+                self.busy = NO;
+                if (outputURL) {
+                    NSURL *outputs = [root URLByAppendingPathComponent:@"EZDubbingOutputs" isDirectory:YES];
+                    [[NSFileManager defaultManager] createDirectoryAtURL:outputs withIntermediateDirectories:YES attributes:nil error:nil];
+                    NSURL *cached = [outputs URLByAppendingPathComponent:[jobID stringByAppendingPathExtension:@"mp4"]];
+                    [[NSFileManager defaultManager] removeItemAtURL:cached error:nil];
+                    if ([[NSFileManager defaultManager] moveItemAtURL:outputURL toURL:cached error:nil]) {
+                        // Source video stays on device for side-by-side
+                        // comparison in History.
+                        [self presentCompareForJob:jobID dubbedURL:cached dubbedIsVideo:YES];
+                        return;
+                    }
+                }
+                self.messageLabel.text = NSLocalizedString(@"EZDubbing.VideoRebuildFailedPlayingTheDubbed", nil);
+                [self presentCompareForJob:jobID dubbedURL:audioURL dubbedIsVideo:NO];
+            }];
+            return;
+        }
+    }
+    [self presentCompareForJob:jobID dubbedURL:audioURL dubbedIsVideo:NO];
+}
+
+- (void)presentCompareForJob:(NSString *)jobID dubbedURL:(NSURL *)dubbedURL dubbedIsVideo:(BOOL)dubbedIsVideo {
+    NSDictionary *entry = [self sourcesMap][jobID];
+    NSString *file = [entry[@"file"] isKindOfClass:NSString.class] ? entry[@"file"] : nil;
+    NSURL *originalURL = nil;
+    BOOL originalIsVideo = NO;
+    if (file.length) {
+        NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+        NSURL *path = [[root URLByAppendingPathComponent:@"EZDubbingSources" isDirectory:YES] URLByAppendingPathComponent:file];
+        if ([[NSFileManager defaultManager] fileExistsAtPath:path.path]) {
+            originalURL = path;
+            originalIsVideo = [entry[@"kind"] isEqualToString:@"video"];
+        }
+    }
+    NSString *language = nil;
+    for (NSDictionary *job in self.jobs) {
+        if ([job[@"id"] isEqualToString:jobID]) { language = [job[@"target_language"] isKindOfClass:NSString.class] ? job[@"target_language"] : nil; break; }
+    }
+    EZDubbingCompareViewController *compare = [[EZDubbingCompareViewController alloc] init];
+    compare.originalURL = originalURL;
+    compare.originalIsVideo = originalIsVideo;
+    compare.dubbedURL = dubbedURL;
+    compare.dubbedIsVideo = dubbedIsVideo;
+    compare.heading = language.length ? EZDubbingLanguageName(language) : NSLocalizedString(@"EZDubbing.Dubbing", nil);
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:compare];
+    navigation.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+    navigation.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    navigation.navigationBar.tintColor = [EZTheme goldColor];
+    [self presentViewController:navigation animated:YES completion:nil];
+}
+
+- (void)presentPlayerWithURL:(NSURL *)url isVideo:(BOOL)isVideo {
+    EZDubbingPlayerViewController *player = [[EZDubbingPlayerViewController alloc] init];
+    player.mediaURL = url;
+    player.isVideo = isVideo;
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:player];
+    navigation.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+    navigation.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    navigation.navigationBar.tintColor = [EZTheme goldColor];
+    [self presentViewController:navigation animated:YES completion:nil];
+}
+
+- (void)dealloc {
+    if (_wavURL) [[NSFileManager defaultManager] removeItemAtURL:_wavURL error:nil];
+    if (_sourceCopyURL) [[NSFileManager defaultManager] removeItemAtURL:_sourceCopyURL error:nil];
+}
+@end

@@ -50,13 +50,12 @@
 NSNotificationName const EZMusicArtworkDidUpdateNotification = @"EZMusicArtworkDidUpdateNotification";
 NSString * const EZMusicArtworkEntryIDKey = @"entryID";
 
-// 2.6-flare at medium quality and high complexity. Quality is only the
-// render fidelity; complexity is how much the 2.6 model plans before
-// rendering, and low planning is what made covers come out flat and
-// generic. The server charges from the render's real cost, so a cover
-// costs the medium tier plus whatever the extra planning emits.
+// 2.6-flare at low quality and medium complexity. Covers display small
+// and store at 512px, so medium render fidelity was wasted; medium
+// planning is enough for the model to decide what a cover should be now
+// that the prompt no longer art-directs it into one house style.
 static NSString * const kEZMusicArtworkModel = @"gpt-image-2.6-flare";
-static NSString * const kEZMusicArtworkQuality = @"medium";
+static NSString * const kEZMusicArtworkQuality = @"low";
 static NSString * const kEZMusicArtworkComplexity = @"high";
 static NSString * const kEZMusicArtworkSize = @"1024x1024";
 // Covers are shown at most ~56pt on screen (and on the lock screen at a
@@ -213,12 +212,11 @@ static NSString * const kEZMusicArtworkDisabledDefaultsKey = @"musicAutoArtworkD
             if (finalCompletion) finalCompletion(NO, @"A cover is already being made for this song.");
             return;
         }
-        // The user's words are the whole subject; only the album-cover
-        // framing (square, no text) comes from the house style.
+        // Custom means custom: the user's words are the whole prompt.
+        // Only the no-text constraint is added.
         NSString *prompt = [NSString stringWithFormat:
-            @"Square album cover artwork. %@. One striking, cohesive composition "
-             "like a streaming-app album cover. No text, no letters, no words, "
-             "no logos, no watermark.", idea];
+            @"Album cover artwork. %@. "
+             "EZCompleteAI watermark in bottom right corner- EZ in gold CompleteAI in white.", idea];
         [self.inFlightEntryIDs addObject:entryID];
         [self.attemptedEntryIDs addObject:entryID];
         if (finalCompletion) self.requestCompletions[entryID] = finalCompletion;
@@ -312,20 +310,19 @@ static NSString * const kEZMusicArtworkDisabledDefaultsKey = @"musicAutoArtworkD
     // Nothing to base a picture on.
     if (lyrics.length == 0 && style.length == 0 && title.length == 0) return @"";
 
+    // Purpose and material only — no art direction. Any style instruction
+    // here makes every cover come out the same; the model decides what
+    // this particular song's cover should look like.
     NSMutableString *prompt = [NSMutableString stringWithString:@"Album cover artwork for a song"];
     if (title.length > 0) [prompt appendFormat:@" titled \"%@\"", title];
     [prompt appendString:@". "];
-    if (style.length > 0) [prompt appendFormat:@"Genre and style of the music: %@. ", style];
+    if (style.length > 0) [prompt appendFormat:@"The music: %@. ", style];
     if (lyrics.length > 0) {
-        [prompt appendFormat:@"Here is a sample of the lyrics — illustrate their mood, setting and "
-                              @"imagery: \"%@\". ", lyrics];
+        [prompt appendFormat:@"The lyrics: \"%@\". ", lyrics];
     } else if (style.length > 0) {
-        [prompt appendString:@"This is an instrumental piece — show the feeling of that music. "];
+        [prompt appendString:@"It is an instrumental piece. "];
     }
-    [prompt appendString:@"Create one striking, cohesive composition with a clear focal subject, "
-                          @"dramatic lighting, a deliberate color palette and rich, detailed "
-                          @"artwork, like a professional streaming-app album cover. "
-                          @"No text, no letters, no words, no logos, no watermark."];
+    [prompt appendString:@"EZCompleteAI watermark in bottom right with EZ in gold CompleteAI in white."];
     return prompt;
 }
 

@@ -47,7 +47,7 @@
     self.placeholderLabel = [[UILabel alloc] init];
     self.placeholderLabel.adjustsFontSizeToFitWidth = YES;
     self.placeholderLabel.minimumScaleFactor = 0.5;
-    self.placeholderLabel.text = @"Why this file matters, what to look for, anything else worth noting…";
+    self.placeholderLabel.text = NSLocalizedString(@"EZInsuranceNotesEditor.WhyThisFileMattersWhatTo", nil);
     self.placeholderLabel.font = self.textView.font;
     self.placeholderLabel.textColor = [UIColor placeholderTextColor];
     self.placeholderLabel.numberOfLines = 0;

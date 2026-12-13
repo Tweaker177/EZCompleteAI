@@ -70,6 +70,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// changes, and repeatedly while playing so progress UI can follow along.
 extern NSNotificationName const EZMediaPlayerDidUpdateNotification;
 
+typedef NS_ENUM(NSInteger, EZMediaRepeatMode) {
+    EZMediaRepeatModeOff = 0,
+    EZMediaRepeatModeAll,   // Queue starts over when it runs out.
+    EZMediaRepeatModeOne,   // Current song plays again.
+};
+
 typedef NS_ENUM(NSInteger, EZMediaPlayerState) {
     EZMediaPlayerStateIdle = 0,   // Nothing loaded.
     EZMediaPlayerStateLoading,    // An item is loading or buffering.
@@ -128,6 +134,15 @@ typedef NS_ENUM(NSInteger, EZMediaPlayerState) {
 @property (nonatomic, readonly) NSTimeInterval duration;
 /// Plain-language reason for EZMediaPlayerStateFailed, otherwise nil.
 @property (nonatomic, copy, readonly, nullable) NSString *errorMessage;
+
+/// Repeat and shuffle for the Up Next flow (the Music playlist).
+/// Both persist across launches. Repeat-one replays the current song
+/// when it ends; repeat-all rebuilds the queue from what already
+/// played when it runs out; off stops at the end. Shuffle randomizes
+/// Up Next (turning it off keeps the order as it stands). One-shot
+/// items (a TTS clip, a sound) ignore both.
+@property (nonatomic, assign) EZMediaRepeatMode repeatMode;
+@property (nonatomic, assign) BOOL shuffleEnabled;
 
 /// YES if `identifier` is the item that is loaded right now (whether it is
 /// playing, paused or failed).

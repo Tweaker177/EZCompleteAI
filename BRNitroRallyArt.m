@@ -74,12 +74,16 @@ static void DrawGlyph(NSString *text, CGRect rect, CGFloat size, UIColor *color)
 }
 
 /// Runs `body` with the context mirrored left-to-right about x = 50 when `mirrored`.
+#if 0
+// WithMirror is part of the shared slot-art toolkit; Nitro Rally's
+// artwork does not call it. Kept, commented out, for future art passes.
 static void WithMirror(CGContextRef c, BOOL mirrored, void (^body)(void)) {
     CGContextSaveGState(c);
     if (mirrored) { CGContextTranslateCTM(c, 100, 0); CGContextScaleCTM(c, -1, 1); }
     body();
     CGContextRestoreGState(c);
 }
+#endif
 
 static void DrawSparkle(CGFloat cx, CGFloat cy, CGFloat r, UIColor *color) {
     UIBezierPath *p = [UIBezierPath bezierPath];

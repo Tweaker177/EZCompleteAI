@@ -44,7 +44,7 @@
 
 "EZCoinStore.Badge.Ultra" = "ألترا";
 "EZCoinStore.Badge.Power" = "باور";
-"EZCoinStore.Badge.Enterprise" = "إنتربرايز";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.TopUp.Starter" = "حزمة بداية العملات";
 
@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "عمليات الشحن لمرة واحدة";
 
-"EZCoinStore.DailyCoins" = "🎁 العملات اليومية";
+"EZCoinStore.DailyCoins" = "🎁 عملات + لفات مجانية · 4س";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld مجانًا!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld عملة + لفات!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 عملات مجانية!";
+"EZCoinStore.DailyCoins.Free" = "🎁 عملات + لفات مجانية!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 التالي: %ldس %ldد";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "لم تسجل الدخول";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "يرجى تسجيل الدخول للحصول على عملاتك اليومية.";
+"EZCoinStore.Alert.SignInDailyCoins" = "يرجى تسجيل الدخول للحصول على عملاتك ولفاتك المجانية.";
 
 "EZCoinStore.Alert.NetworkError" = "خطأ في الشبكة";
 
@@ -146,3 +146,14 @@
 "EZCoinStore.FreeSpins.Message" = "حصلت على %ld لفة مجانية في Brainrot Slots — جرّب حظك!";
 "EZCoinStore.FreeSpins.PlayNow" = "العب الآن";
 "EZCoinStore.FreeSpins.Later" = "لاحقًا";
+"EZCoinStore.RecommendedPlanTitle" = "خطة رائعة لك";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 عيد شكر سعيد!";
+"EZCoinStore.Greeting.Winter" = "🎄 أعياد سعيدة!";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ ينتهي خلال %@";
+"EZCoinStore.Sale.NormallyFormat" = "عادةً %@ عملة";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "فترة الفوترة الأولى تحصل على عملات %ldX";
+"EZCoinStore.WebStore.Title" = "اشترِ العملات من موقعنا";
+"EZCoinStore.WebStore.SaleLineFormat" = "عملات %ldX على كل حزمة + فترة اشتراكك الأولى";
+"EZCoinStore.WebStore.Hint" = "يفتح متجر عملات EZ على الويب في Safari";

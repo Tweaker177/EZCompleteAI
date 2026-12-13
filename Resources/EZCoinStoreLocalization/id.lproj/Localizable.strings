@@ -44,7 +44,7 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.TopUp.Starter" = "Paket Koin Pemula";
 
@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "TOP UP SATU KALI";
 
-"EZCoinStore.DailyCoins" = "🎁 Koin Harian";
+"EZCoinStore.DailyCoins" = "🎁 Koin + spin gratis · 4j";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld Gratis!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld koin + spin!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 Koin Gratis!";
+"EZCoinStore.DailyCoins.Free" = "🎁 Koin + spin gratis!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 Berikutnya: %ldh %ldm";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "Belum Masuk";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "Silakan masuk untuk mengklaim koin harian Anda.";
+"EZCoinStore.Alert.SignInDailyCoins" = "Silakan masuk untuk mengklaim koin dan spin gratis Anda.";
 
 "EZCoinStore.Alert.NetworkError" = "Kesalahan Jaringan";
 
@@ -146,3 +146,14 @@
 "EZCoinStore.FreeSpins.Message" = "Anda mendapat %ld putaran gratis di Brainrot Slots — ayo putar!";
 "EZCoinStore.FreeSpins.PlayNow" = "Main Sekarang";
 "EZCoinStore.FreeSpins.Later" = "Nanti";
+"EZCoinStore.RecommendedPlanTitle" = "Paket yang bagus untuk Anda";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 Selamat Hari Thanksgiving!";
+"EZCoinStore.Greeting.Winter" = "🎄 Selamat Liburan!";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ Berakhir dalam %@";
+"EZCoinStore.Sale.NormallyFormat" = "Biasanya %@ koin";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "Periode penagihan pertama mendapat %ldX koin";
+"EZCoinStore.WebStore.Title" = "Beli koin di situs web kami";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX KOIN di setiap paket + periode langganan pertamamu";
+"EZCoinStore.WebStore.Hint" = "Membuka toko web EZ Coin di Safari";

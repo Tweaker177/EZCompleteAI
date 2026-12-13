@@ -99,7 +99,7 @@
     _editHintLabel = [[UILabel alloc] init];
     _editHintLabel.adjustsFontSizeToFitWidth = YES;
     _editHintLabel.minimumScaleFactor = 0.5;
-    _editHintLabel.text            = @"✏️ Tap fact to edit";
+    _editHintLabel.text            = NSLocalizedString(@"EZMemorySummary.TapFactToEdit", nil);
     _editHintLabel.font            = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
     _editHintLabel.textColor       = [EZTheme goldColor];
     _editHintLabel.alpha           = 0.7;
@@ -154,7 +154,7 @@
     UIView *card = [self.contentView viewWithTag:999];
     card.layer.borderColor = [EZTheme goldColor].CGColor;
     card.layer.borderWidth = 2.0;
-    self.editHintLabel.text  = @"✏️ Editing — Done to save";
+    self.editHintLabel.text  = NSLocalizedString(@"EZMemorySummary.EditingDoneToSave", nil);
     self.editHintLabel.alpha = 1.0;
 }
 
@@ -162,7 +162,7 @@
     UIView *card = [self.contentView viewWithTag:999];
     card.layer.borderColor   = [EZTheme hairlineColor].CGColor;
     card.layer.borderWidth = 1.0;
-    self.editHintLabel.text  = @"✏️ Tap fact to edit";
+    self.editHintLabel.text  = NSLocalizedString(@"EZMemorySummary.TapFactToEdit", nil);
     self.editHintLabel.alpha = 0.7;
     [self.summaryDelegate summaryCellDidEndEditingWithText:textView.text atIndex:self.factIndex];
 }
@@ -192,7 +192,7 @@ static NSString * const kSummaryCellID = @"EZMemorySummaryCell";
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Memory Highlights";
+    self.title = NSLocalizedString(@"EZMemorySummary.MemoryHighlights", nil);
     self.view.backgroundColor = [EZTheme chatBackgroundColor];
     self.navigationController.navigationBar.standardAppearance   = [EZTheme navigationBarAppearance];
     self.navigationController.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
@@ -242,7 +242,7 @@ static NSString * const kSummaryCellID = @"EZMemorySummaryCell";
     self.emptyLabel = [[UILabel alloc] init];
     self.emptyLabel.adjustsFontSizeToFitWidth = YES;
     self.emptyLabel.minimumScaleFactor = 0.5;
-    self.emptyLabel.text          = @"No important memories yet.\nAsk the assistant to remember something important and it will appear here.";
+    self.emptyLabel.text          = NSLocalizedString(@"EZMemorySummary.NoImportantMemoriesYetNaskThe", nil);
     self.emptyLabel.numberOfLines = 0;
     self.emptyLabel.textColor     = [EZTheme secondaryTextColor];
     self.emptyLabel.font          = [UIFont systemFontOfSize:16];
@@ -352,17 +352,17 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
     if (row >= self.facts.count) return;
 
     UIAlertController *confirm = [UIAlertController
-        alertControllerWithTitle:@"Delete Fact?"
-                         message:@"This fact will be permanently removed from the Memory Highlights."
+        alertControllerWithTitle:NSLocalizedString(@"EZMemorySummary.DeleteFact", nil)
+                         message:NSLocalizedString(@"EZMemorySummary.ThisFactWillBePermanentlyRemoved", nil)
                   preferredStyle:UIAlertControllerStyleAlert];
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Delete"
+    [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZMemorySummary.Delete", nil)
                                                style:UIAlertActionStyleDestructive
                                              handler:^(UIAlertAction *a) {
         EZImportantMemoryDeleteAtIndex(row);
         [self reloadFacts];
         EZLog(EZLogLevelInfo, @"MEMORIES", @"Important memory deleted from Memory Summary");
     }]];
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel"
+    [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZMemorySummary.Cancel", nil)
                                                style:UIAlertActionStyleCancel
                                              handler:^(UIAlertAction *a) {
         [tableView reloadRowsAtIndexPaths:@[indexPath]
@@ -392,7 +392,7 @@ didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
         self.addingDraft = NO;
         if (trimmed.length > 0) {
             EZImportantMemoryAddFact(trimmed);
-            [self showToast:@"✅ Fact added"];
+            [self showToast:NSLocalizedString(@"EZMemorySummary.FactAdded", nil)];
         }
         [self reloadFacts];
         return;
@@ -407,7 +407,7 @@ didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     if ([trimmed isEqualToString:current]) return;  // unchanged
     EZImportantMemoryReplaceFactAtIndex(index, trimmed);
     [self reloadFacts];
-    [self showToast:@"✅ Fact updated"];
+    [self showToast:NSLocalizedString(@"EZMemorySummary.FactUpdated", nil)];
 }
 
 // ── Toast (mirrors MemoriesViewController) ───────────────────────────────

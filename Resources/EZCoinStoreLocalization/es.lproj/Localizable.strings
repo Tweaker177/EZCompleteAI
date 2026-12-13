@@ -44,7 +44,7 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.TopUp.Starter" = "Paquete inicial de monedas";
 
@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "RECARGAS DE UNA SOLA VEZ";
 
-"EZCoinStore.DailyCoins" = "🎁 Monedas diarias";
+"EZCoinStore.DailyCoins" = "🎁 Monedas + giros · 4 h";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld gratis!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld monedas + giros!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 ¡Monedas gratis!";
+"EZCoinStore.DailyCoins.Free" = "🎁 ¡Monedas + giros gratis!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 Próximo: %ld h %ld min";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "No has iniciado sesión";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "Inicia sesión para reclamar tus monedas diarias.";
+"EZCoinStore.Alert.SignInDailyCoins" = "Inicia sesión para reclamar tus monedas y giros gratis.";
 
 "EZCoinStore.Alert.NetworkError" = "Error de red";
 
@@ -146,3 +146,14 @@
 "EZCoinStore.FreeSpins.Message" = "¡Tienes %ld giros gratis en Brainrot Slots — a jugar!";
 "EZCoinStore.FreeSpins.PlayNow" = "Jugar ahora";
 "EZCoinStore.FreeSpins.Later" = "Más tarde";
+"EZCoinStore.RecommendedPlanTitle" = "Un plan ideal para ti";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 ¡Feliz Día de Acción de Gracias!";
+"EZCoinStore.Greeting.Winter" = "🎄 ¡Felices fiestas!";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ Termina en %@";
+"EZCoinStore.Sale.NormallyFormat" = "Normalmente %@ monedas";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "El primer período de facturación recibe %ldX monedas";
+"EZCoinStore.WebStore.Title" = "Compra monedas en nuestro sitio web";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX MONEDAS en cada paquete + tu primer período de suscripción";
+"EZCoinStore.WebStore.Hint" = "Abre la tienda web de EZ Coin en Safari";

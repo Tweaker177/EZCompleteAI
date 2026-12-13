@@ -23,7 +23,6 @@
 #import "BRBlackjackLobbyViewController.h"
 #import "BRBlackjackAPI.h"
 #import "BRBlackjackTableViewController.h"
-#import "BRRouletteLobbyViewController.h"
 #import "EZCoinStoreViewController.h"
 
 static const NSTimeInterval kLobbyRefreshInterval = 5.0;
@@ -177,11 +176,8 @@ typedef NS_ENUM(NSInteger, BRBJLobbyChipStyle) {
     [pill addTarget:self action:@selector(balancePillTapped) forControlEvents:UIControlEventTouchUpInside];
     self.balancePill = pill;
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:pill];
-    // Entry to the roulette tables, which share the coin balance and chat of this lobby.
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:NSLocalizedStringWithDefaultValue(@"BRRoulette.Lobby.Button", nil, NSBundle.mainBundle, @"🎡 Roulette", nil) style:UIBarButtonItemStylePlain target:self action:@selector(openRouletteTapped)];
-    self.navigationItem.leftBarButtonItem.tintColor = BRBJLobbyGold();
-    self.navigationItem.leftItemsSupplementBackButton = YES;
     [self updateBalancePill];
+
 }
 
 - (void)updateBalancePill {
@@ -620,9 +616,6 @@ typedef NS_ENUM(NSInteger, BRBJLobbyChipStyle) {
     return [self cardCellForTable:table index:index];
 }
 
-- (void)openRouletteTapped {
-    [self.navigationController pushViewController:[BRRouletteLobbyViewController new] animated:YES];
-}
 
 #pragma mark UITableViewDelegate
 

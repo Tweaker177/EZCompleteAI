@@ -30,7 +30,7 @@ static BOOL EZStatusIsCurrent(NSString *status) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Insurance Policies";
+    self.title = NSLocalizedString(@"EZInsurance.InsurancePolicies", nil);
     self.view.backgroundColor = [UIColor systemBackgroundColor];
     self.policies = [NSMutableArray array];
 
@@ -77,7 +77,7 @@ static BOOL EZStatusIsCurrent(NSString *status) {
     UIButton *newPolicyButton = [UIButton buttonWithType:UIButtonTypeSystem];
     UIImage *icon = [UIImage systemImageNamed:@"lock.rectangle.stack.fill"];
     [newPolicyButton setImage:icon forState:UIControlStateNormal];
-    [newPolicyButton setTitle:@"  Open New Insurance Policy" forState:UIControlStateNormal];
+    [newPolicyButton setTitle:NSLocalizedString(@"EZInsurance.OpenNewInsurancePolicy", nil) forState:UIControlStateNormal];
     newPolicyButton.titleLabel.font = [UIFont boldSystemFontOfSize:18];
     newPolicyButton.contentEdgeInsets = UIEdgeInsetsMake(14, 20, 14, 20);
     newPolicyButton.backgroundColor = [UIColor secondarySystemBackgroundColor];
@@ -103,7 +103,7 @@ static BOOL EZStatusIsCurrent(NSString *status) {
     self.emptyStateLabel = [[UILabel alloc] init];
     self.emptyStateLabel.adjustsFontSizeToFitWidth = YES;
     self.emptyStateLabel.minimumScaleFactor = 0.5;
-    self.emptyStateLabel.text = @"No active policies.\nTap above to create one.";
+    self.emptyStateLabel.text = NSLocalizedString(@"EZInsurance.NoActivePoliciesNtapAboveTo", nil);
     self.emptyStateLabel.numberOfLines = 0;
     self.emptyStateLabel.textAlignment = NSTextAlignmentCenter;
     self.emptyStateLabel.textColor = [UIColor secondaryLabelColor];
@@ -157,7 +157,7 @@ static BOOL EZStatusIsCurrent(NSString *status) {
         [strongSelf.tableView.refreshControl endRefreshing];
 
         if (errorMessage) {
-            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Could Not Load Policies"
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZInsurance.CouldNotLoadPolicies", nil)
                                                                              message:errorMessage
                                                                       preferredStyle:UIAlertControllerStyleAlert];
             [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
@@ -199,22 +199,22 @@ static BOOL EZStatusIsCurrent(NSString *status) {
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
 
     if ([status isEqualToString:@"releasing"]) {
-        cell.textLabel.text = @"Sending now…";
-        cell.detailTextLabel.text = @"A release is currently in progress";
+        cell.textLabel.text = NSLocalizedString(@"EZInsurance.SendingNow", nil);
+        cell.detailTextLabel.text = NSLocalizedString(@"EZInsurance.AReleaseIsCurrentlyInProgress", nil);
     } else if ([status isEqualToString:@"release_failed"]) {
-        cell.textLabel.text = @"⚠️ Needs attention";
-        cell.detailTextLabel.text = @"Automatic release failed repeatedly — open to retry";
+        cell.textLabel.text = NSLocalizedString(@"EZInsurance.NeedsAttention", nil);
+        cell.detailTextLabel.text = NSLocalizedString(@"EZInsurance.AutomaticReleaseFailedRepeatedlyOpenTo", nil);
     } else {
         NSDate *lastCheckin = [EZInsuranceDateUtils dateFromPostgRESTString:policy[@"last_checkin_at"]];
         NSInteger frequencyHours = [policy[@"frequency_hours"] integerValue];
         if (lastCheckin) {
             NSDate *deadline = [EZInsuranceDateUtils deadlineFromLastCheckinAt:lastCheckin frequencyHours:frequencyHours];
-            cell.textLabel.text = [NSString stringWithFormat:@"Sends in %@",
+            cell.textLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZInsurance.SendsIn", nil),
                 [EZInsuranceDateUtils countdownStringFromNowUntilDeadline:deadline]];
         } else {
-            cell.textLabel.text = @"Active policy";
+            cell.textLabel.text = NSLocalizedString(@"EZInsurance.ActivePolicy", nil);
         }
-        cell.detailTextLabel.text = [NSString stringWithFormat:@"Check in every %ld hours", (long)frequencyHours];
+        cell.detailTextLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZInsurance.CheckInEveryLdHours", nil), (long)frequencyHours];
     }
 }
 

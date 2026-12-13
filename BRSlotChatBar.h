@@ -82,6 +82,10 @@ void BRSlotSetSoundEnabled(BOOL enabled);
 /// 25x the total bet (MEGA WIN at 75x+). Returns YES when it fired.
 + (BOOL)celebrateBigWinInView:(UIView *)hostView payout:(NSInteger)payout totalBet:(NSInteger)totalBet;
 + (BOOL)celebrateJackpotInView:(UIView *)hostView payout:(NSInteger)payout totalBet:(NSInteger)totalBet;
+/// Removes any big-win/jackpot overlay still playing in hostView, so a
+/// player who taps SPIN during the celebration isn't left with coins
+/// raining over the next spin.
++ (void)dismissCelebrationsInView:(UIView *)hostView;
 
 @end
 

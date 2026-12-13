@@ -428,7 +428,7 @@ typedef NS_ENUM(NSInteger, BRGameResultBottomBarState) {
     self.busyStatusLabel = [[UILabel alloc] init];
     self.busyStatusLabel.numberOfLines = 0;
     self.busyStatusLabel.textAlignment = NSTextAlignmentCenter;
-    self.busyStatusLabel.text = @"Finalizing your world...";
+    self.busyStatusLabel.text = NSLocalizedString(@"BRGameResult.FinalizingYourWorld", nil);
     self.busyStatusLabel.textColor = [UIColor systemGrayColor];
     self.busyStatusLabel.font = [UIFont systemFontOfSize:15.0];
 
@@ -469,7 +469,7 @@ typedef NS_ENUM(NSInteger, BRGameResultBottomBarState) {
     self.inlineErrorLabel.hidden = YES;
 
     UIButton *maybeLaterButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [maybeLaterButton setTitle:@"Maybe Later" forState:UIControlStateNormal];
+    [maybeLaterButton setTitle:NSLocalizedString(@"BRGameResult.MaybeLater", nil) forState:UIControlStateNormal];
     maybeLaterButton.titleLabel.font = [UIFont systemFontOfSize:15.0];
     maybeLaterButton.tintColor = [UIColor systemGrayColor];
     [maybeLaterButton addTarget:self action:@selector(handleMaybeLaterTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -511,18 +511,18 @@ typedef NS_ENUM(NSInteger, BRGameResultBottomBarState) {
         state = BRGameResultBottomBarStateReadyToPlay;
     } else if (self.isDownloadInFlight) {
         state = BRGameResultBottomBarStateBusy;
-        self.busyStatusLabel.text = @"Downloading your game...";
+        self.busyStatusLabel.text = NSLocalizedString(@"BRGameResult.DownloadingYourGame", nil);
     } else if (self.isCommunityPreviewMode) {
         state = BRGameResultBottomBarStateReadyToDownload;
     } else {
         state = BRGameResultBottomBarStateBusy; // original generating-flow default
-        self.busyStatusLabel.text = @"Finalizing your world...";
+        self.busyStatusLabel.text = NSLocalizedString(@"BRGameResult.FinalizingYourWorld", nil);
     }
 
     if (state == BRGameResultBottomBarStateReadyToPlay) {
-        [self.primaryActionButton setTitle:@"▶  PLAY" forState:UIControlStateNormal];
+        [self.primaryActionButton setTitle:NSLocalizedString(@"BRGameResult.Play", nil) forState:UIControlStateNormal];
     } else if (state == BRGameResultBottomBarStateReadyToDownload) {
-        [self.primaryActionButton setTitle:@"⬇  DOWNLOAD" forState:UIControlStateNormal];
+        [self.primaryActionButton setTitle:NSLocalizedString(@"BRGameResult.Download", nil) forState:UIControlStateNormal];
     }
 
     BOOL showAction = (state != BRGameResultBottomBarStateBusy);
@@ -597,7 +597,7 @@ typedef NS_ENUM(NSInteger, BRGameResultBottomBarState) {
             }
 
             strongSelf.isDownloadInFlight = NO;
-            strongSelf.inlineErrorLabel.text = errorMessage ?: @"Download failed. Please try again.";
+            strongSelf.inlineErrorLabel.text = errorMessage ?: NSLocalizedString(@"BRGameResult.DownloadFailedPleaseTryAgain", nil);
             strongSelf.inlineErrorLabel.hidden = NO;
             [strongSelf updateBottomBarAnimated:YES];
         });

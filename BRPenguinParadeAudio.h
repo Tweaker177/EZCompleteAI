@@ -20,6 +20,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Called on the main queue when synthesis finishes.
 @property (nonatomic, copy, nullable) dispatch_block_t onReady;
 
+/// The Midnight Foundry variant: same engine, industrial sound set
+/// (foundry theme, impacts and fanfares instead of the music box).
+- (instancetype)initForMidnightFoundry;
+
 /// Starts background synthesis and brings up the audio engine. Safe to call
 /// more than once.
 - (void)prepare;

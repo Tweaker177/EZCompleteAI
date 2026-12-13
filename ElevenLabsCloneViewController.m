@@ -884,14 +884,14 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 
 - (void)showCloneRetentionSubscriptionPrompt {
     NSString *title = NSLocalizedString(@"ElevenLabsClone.CloneRetentionTitle", @"Clone retention subscription prompt title");
-    NSString *message = NSLocalizedString(@"ElevenLabsClone.CloneStorageMessageV2", @"Clone storage subscription prompt message");
+    NSString *message = NSLocalizedString(NSLocalizedString(@"ElevenLabsClone.ElevenlabscloneClonestoragemessagev2", nil), @"Clone storage subscription prompt message");
     // Keep the prompt understandable in existing localizations until their
     // translated string tables receive these new entries.
     if ([title isEqualToString:@"ElevenLabsClone.CloneRetentionTitle"]) {
-        title = @"Keep Your Clone";
+        title = NSLocalizedString(@"ElevenLabsClone.KeepYourClone", nil);
     }
-    if ([message isEqualToString:@"ElevenLabsClone.CloneStorageMessageV2"]) {
-        message = @"Your clone was created and will remain available for the next seven days. Keep your clone longer by purchasing a subscription.";
+    if ([message isEqualToString:NSLocalizedString(@"ElevenLabsClone.ElevenlabscloneClonestoragemessagev2", nil)]) {
+        message = NSLocalizedString(@"ElevenLabsClone.YourCloneWasCreatedAndWill", nil);
     }
     UIAlertController *alert = [UIAlertController
         alertControllerWithTitle:title
@@ -899,7 +899,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                   preferredStyle:UIAlertControllerStyleAlert];
     NSString *laterTitle = NSLocalizedString(@"ElevenLabsClone.AskMeLater", @"Subscription alert ask later button");
     if ([laterTitle isEqualToString:@"ElevenLabsClone.AskMeLater"]) {
-        laterTitle = @"Ask me Later";
+        laterTitle = NSLocalizedString(@"ElevenLabsClone.AskMeLater", nil);
     }
     [alert addAction:[UIAlertAction actionWithTitle:laterTitle
                                               style:UIAlertActionStyleCancel

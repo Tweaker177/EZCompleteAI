@@ -44,7 +44,7 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.TopUp.Starter" = "Pack de démarrage de pièces";
 
@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "RECHARGES UNIQUES";
 
-"EZCoinStore.DailyCoins" = "🎁 Pièces quotidiennes";
+"EZCoinStore.DailyCoins" = "🎁 Pièces + spins gratuits · 4 h";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld gratuites !";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld pièces + spins !";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 Pièces gratuites !";
+"EZCoinStore.DailyCoins.Free" = "🎁 Pièces + spins gratuits !";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 Prochain : %ld h %ld min";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "Non connecté";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "Connectez-vous pour récupérer vos pièces quotidiennes.";
+"EZCoinStore.Alert.SignInDailyCoins" = "Connectez-vous pour récupérer vos pièces et spins gratuits.";
 
 "EZCoinStore.Alert.NetworkError" = "Erreur réseau";
 
@@ -146,3 +146,14 @@
 "EZCoinStore.FreeSpins.Message" = "Vous avez %ld tours gratuits sur Brainrot Slots — à vous de jouer !";
 "EZCoinStore.FreeSpins.PlayNow" = "Jouer";
 "EZCoinStore.FreeSpins.Later" = "Plus tard";
+"EZCoinStore.RecommendedPlanTitle" = "Un excellent plan pour vous";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 Joyeux Thanksgiving !";
+"EZCoinStore.Greeting.Winter" = "🎄 Joyeuses fêtes !";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ Se termine dans %@";
+"EZCoinStore.Sale.NormallyFormat" = "Normalement %@ pièces";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "La première période de facturation reçoit %ldX pièces";
+"EZCoinStore.WebStore.Title" = "Achetez des pièces sur notre site web";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX PIÈCES sur chaque pack + votre première période d'abonnement";
+"EZCoinStore.WebStore.Hint" = "Ouvre la boutique web EZ Coin dans Safari";

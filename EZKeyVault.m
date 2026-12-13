@@ -23,7 +23,7 @@ NSString * const EZVaultKeyInstallationID = @"com.ezcompleteui.auth.installation
     // Crypto sizes
     static const size_t kKeyLength  = 32;
     static const size_t kIVLength   = 16;
-    static const size_t kHMACLength = 32;
+    enum { kHMACLength = 32 };
 
     @implementation EZKeyVault
 

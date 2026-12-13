@@ -131,7 +131,30 @@ typedef NS_ENUM(NSInteger, EZMusicServiceErrorCode) {
 /// the player's display name. There is no unshare.
 - (void)submitSongToCommunity:(NSString *)entryID
                  artistCredit:(nullable NSString *)artistCredit
+                       lyrics:(nullable NSString *)lyrics
                    completion:(void (^)(NSError * _Nullable error))completion;
+
+/// Comments on one track. `source` is "community" (a Featured song,
+/// songID = community_songs.id; the thread is public) or "entry"
+/// (one of the caller's own library songs, songID = music_entries.id;
+/// only the owner can reach those). Each comment dictionary carries
+/// id, display_name, body, created_at and mine.
+- (void)fetchCommentsForSongSource:(NSString *)source
+                            songID:(NSString *)songID
+                        completion:(void (^)(NSArray<NSDictionary *> * _Nullable comments,
+                                             NSError * _Nullable error))completion;
+
+/// Posts a comment and returns the stored comment (same shape as
+/// fetchComments returns, with the caller's display name resolved).
+- (void)postCommentForSongSource:(NSString *)source
+                          songID:(NSString *)songID
+                            body:(NSString *)body
+                      completion:(void (^)(NSDictionary * _Nullable comment,
+                                           NSError * _Nullable error))completion;
+
+/// Deletes one of the caller's own comments.
+- (void)deleteComment:(NSString *)commentID
+           completion:(void (^)(NSError * _Nullable error))completion;
 
 /// Approved community songs, newest first. Each dictionary carries id,
 /// title, artist_credit, duration_ms, play_count, like_count,
@@ -182,6 +205,160 @@ typedef NS_ENUM(NSInteger, EZMusicServiceErrorCode) {
 - (void)removeCommunitySong:(NSString *)songID
                adminSecret:(NSString *)secret
                  completion:(void (^)(NSError * _Nullable error))completion;
+
+/// Admin only: persist the playlist order after a drag — the full
+/// ordered id list of the live songs; each song's position becomes
+/// the order users see.
+- (void)reorderCommunitySongs:(NSArray<NSString *> *)orderedSongIDs
+                  adminSecret:(NSString *)secret
+                   completion:(void (^)(NSError * _Nullable error))completion;
+
+/// Admin only: publish a live song's stored cover — the private cover
+/// is copied into the public bucket so the song shows its art without
+/// another approval round. Fails when the song has no cover on file.
+- (void)publishCommunityArtForSong:(NSString *)songID
+                       adminSecret:(NSString *)secret
+                        completion:(void (^)(NSString * _Nullable imageURL,
+                                             NSError * _Nullable error))completion;
+
+#pragma mark - Community TTS (ez-community-music)
+
+/// Submits one of the signed-in user's own TTS clips to the Featured
+/// TTS curation queue. TTS clips live only on this device, so unlike a
+/// song share the audio bytes themselves ride in the payload (25 MB
+/// max, enforced server-side). `clipUUID` is the clip's manifest uuid
+/// and dedupes re-shares of the same clip. Nothing goes public on
+/// submit: the clip appears on the Featured TTS playlist only after
+/// the admin approves it.
+- (void)submitTTSClipWithTitle:(NSString *)title
+                  artistCredit:(nullable NSString *)artistCredit
+                     voiceName:(nullable NSString *)voiceName
+                          text:(nullable NSString *)text
+                    durationMs:(NSInteger)durationMs
+                      clipUUID:(nullable NSString *)clipUUID
+                     audioData:(NSData *)audioData
+                 fileExtension:(NSString *)fileExtension
+                    completion:(void (^)(NSError * _Nullable error))completion;
+
+/// Approved Featured TTS clips, playlist order. Each dictionary
+/// carries id, title, artist_credit, voice_name, text, duration_ms,
+/// play_count, like_count, liked_by_me and stream_url.
+- (void)fetchCommunityTTSWithCompletion:(void (^)(NSArray<NSDictionary *> * _Nullable clips,
+                                                  NSError * _Nullable error))completion;
+
+/// One like per user per clip; liking again is a no-op that still
+/// succeeds. There is no unlike.
+- (void)likeCommunityTTS:(NSString *)ttsID
+              completion:(void (^)(NSInteger likeCount, NSError * _Nullable error))completion;
+
+/// Counts a play (call when playback starts) and returns the stream
+/// URL plus the new play count.
+- (void)registerCommunityTTSPlay:(NSString *)ttsID
+                      completion:(void (^)(NSURL * _Nullable streamURL,
+                                               NSInteger playCount,
+                                               NSError * _Nullable error))completion;
+
+/// Admin only: the Featured TTS curation screen's three lists — the
+/// pending queue (with short-lived preview URLs), the clips live on
+/// the playlist, and the removed clips.
+- (void)fetchCommunityTTSAdminListsWithAdminSecret:(NSString *)secret
+                                        completion:(void (^)(NSArray<NSDictionary *> * _Nullable submissions,
+                                                             NSArray<NSDictionary *> * _Nullable approved,
+                                                             NSArray<NSDictionary *> * _Nullable removed,
+                                                             NSError * _Nullable error))completion;
+
+/// Admin only: approve (publishes the clip's audio and lists it;
+/// approving a removed clip restores it) or reject a queued clip.
+- (void)moderateCommunityTTS:(NSString *)ttsID
+                     approve:(BOOL)approve
+                 adminSecret:(NSString *)secret
+                  completion:(void (^)(NSError * _Nullable error))completion;
+
+/// Admin only: take a clip off the playlist. Nothing is deleted; the
+/// clip can be restored from the admin screen (restoring is an
+/// approve).
+- (void)removeCommunityTTS:(NSString *)ttsID
+               adminSecret:(NSString *)secret
+                completion:(void (^)(NSError * _Nullable error))completion;
+
+#pragma mark - Featured Sounds (ez-community-music)
+
+/// Submits one of the signed-in user's own sounds to the Featured
+/// Sounds curation queue. Sounds live only on this device, so the
+/// audio bytes ride in the payload (25 MB max, server-enforced).
+/// `clipUUID` is the sound's manifest uuid and dedupes re-shares.
+/// Nothing goes public on submit: the sound joins the library only
+/// after the admin approves it.
+- (void)submitSoundWithTitle:(NSString *)title
+                      prompt:(nullable NSString *)prompt
+                        tags:(nullable NSArray<NSString *> *)tags
+                artistCredit:(nullable NSString *)artistCredit
+                  durationMs:(NSInteger)durationMs
+                    clipUUID:(nullable NSString *)clipUUID
+                   audioData:(NSData *)audioData
+               fileExtension:(NSString *)fileExtension
+                  completion:(void (^)(NSError * _Nullable error))completion;
+
+/// The public library: approved sounds with short-lived preview URLs,
+/// plus the current download price and whether the signed-in user is
+/// a subscriber (subscribers download free). Each sound dictionary
+/// carries owned_by_me so owned sounds show as free re-downloads.
+- (void)fetchFeaturedSoundsWithCompletion:(void (^)(NSArray<NSDictionary *> * _Nullable sounds,
+                                                     NSInteger priceCoins,
+                                                     BOOL subscriber,
+                                                     NSError * _Nullable error))completion;
+
+/// Counts a preview play of a library sound.
+- (void)registerFeaturedSoundPreview:(NSString *)soundID
+                          completion:(void (^)(NSInteger previewCount, NSError * _Nullable error))completion;
+
+/// Downloads a library sound. The server enforces the price: active
+/// subscribers and previous buyers are charged nothing; everyone else
+/// pays the library price in coins (402 error when the balance is
+/// short). On success the completion gets a short-lived signed URL
+/// for the actual audio file, the coins charged (0 when free) and the
+/// balance after any charge.
+- (void)downloadFeaturedSound:(NSString *)soundID
+                   completion:(void (^)(NSURL * _Nullable downloadURL,
+                                          NSInteger chargedCoins,
+                                          NSInteger balance,
+                                          NSError * _Nullable error))completion;
+
+/// Admin only: the Featured Sounds curation lists — pending queue
+/// (with preview URLs), live library, removed sounds.
+- (void)fetchFeaturedSoundAdminListsWithAdminSecret:(NSString *)secret
+                                         completion:(void (^)(NSArray<NSDictionary *> * _Nullable submissions,
+                                                              NSArray<NSDictionary *> * _Nullable approved,
+                                                              NSArray<NSDictionary *> * _Nullable removed,
+                                                              NSError * _Nullable error))completion;
+
+/// Admin only: approve (lists the sound; approving a removed sound
+/// restores it) or reject a queued sound.
+- (void)moderateFeaturedSound:(NSString *)soundID
+                      approve:(BOOL)approve
+                  adminSecret:(NSString *)secret
+                   completion:(void (^)(NSError * _Nullable error))completion;
+
+/// Admin only: take a sound out of the library. Nothing is deleted;
+/// restoring is an approve.
+- (void)removeFeaturedSound:(NSString *)soundID
+                adminSecret:(NSString *)secret
+                 completion:(void (^)(NSError * _Nullable error))completion;
+
+#pragma mark - Song lyrics (ez-community-music)
+
+/// Saves manually added/edited lyrics to the song's Featured row.
+/// Name the song by its community id (`songID`, when playing from the
+/// Featured playlist) or by the owner's library entry id (`entryID` —
+/// the server resolves it through the share record). Only the song's
+/// submitter may edit; pass the admin secret as well when this device
+/// holds it (the admin curates). `updated` is NO, without an error,
+/// when an entry id was never shared — the lyrics still save locally.
+- (void)updateLyricsForSongID:(nullable NSString *)songID
+                      entryID:(nullable NSString *)entryID
+                       lyrics:(NSString *)lyrics
+                  adminSecret:(nullable NSString *)secret
+                   completion:(void (^)(BOOL updated, NSError * _Nullable error))completion;
 
 /// Short-lived signed URL for playback, or for saving the file when `forDownload` is YES.
 - (void)fetchPlaybackURLForEntryID:(NSString *)entryID

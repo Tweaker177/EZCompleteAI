@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		DABB00000000000000000001 /* EZDubbingAudioPreparer.m in Sources */ = {isa = PBXBuildFile; fileRef = DABB00000000000000000011 /* EZDubbingAudioPreparer.m */; };
+		DABB00000000000000000002 /* EZDubbingService.m in Sources */ = {isa = PBXBuildFile; fileRef = DABB00000000000000000012 /* EZDubbingService.m */; };
+		DABB00000000000000000003 /* EZDubbingViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = DABB00000000000000000013 /* EZDubbingViewController.m */; };
 		8C09ACDD30AF8CDD00F964F8 /* EZArchiveService.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACAF30AF880300F964F8 /* EZArchiveService.m */; };
 		8C09ACDE30AF8CDD00F964F8 /* EZSoundLibraryManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACAB30AF880200F964F8 /* EZSoundLibraryManager.m */; };
 		8C09ACDF30AF8CDD00F964F8 /* BRStarlightOdysseyEngine.c in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACBB30AF880500F964F8 /* BRStarlightOdysseyEngine.c */; };
@@ -21,7 +24,14 @@
 		8C09ACE730AF8CDD00F964F8 /* BRStarlightOdysseySlotViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACA430AF880100F964F8 /* BRStarlightOdysseySlotViewController.m */; };
 		8C09ACE830AF8CDD00F964F8 /* EZSoundManifestEntry.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACB130AF880300F964F8 /* EZSoundManifestEntry.m */; };
 		8C09ACE930AF8CDD00F964F8 /* BRSlotChatBar.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACA530AF880100F964F8 /* BRSlotChatBar.m */; };
+		8C09AD386232EED31578FAE0 /* BRWinGIFRecorder.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADCB5345110FBED0E2D0 /* BRWinGIFRecorder.m */; };
+		8C09AD386232EED31578FAE6 /* EZCommunityTTSQueueViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADCB5345110FBED0E2E6 /* EZCommunityTTSQueueViewController.m */; };
+		8C09AD386232EED31578FAE9 /* EZFeaturedSoundsViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADCB5345110FBED0E2E9 /* EZFeaturedSoundsViewController.m */; };
+		8C09AD386232EED31578FAEA /* EZFeaturedSoundsQueueViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADCB5345110FBED0E2EA /* EZFeaturedSoundsQueueViewController.m */; };
+		8C09AD386232EED31578FAE5 /* EZCommunityTTSViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADCB5345110FBED0E2E5 /* EZCommunityTTSViewController.m */; };
+		8C09AD386232EED31578FAF1 /* EZMusicCommentsViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADCB5345110FBED0E2F1 /* EZMusicCommentsViewController.m */; };
 		8C09ACEA30AF8CDD00F964F8 /* BRPenguinParadeSlotViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACB630AF880400F964F8 /* BRPenguinParadeSlotViewController.m */; };
+		8C09AD386232EED31578FAE7 /* BRMidnightFoundryArt.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADCB5345110FBED0E2B4 /* BRMidnightFoundryArt.m */; };
 		8C09AD8CE3BE0895D1CA59F3 /* BRNitroRallyArt.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09AD4747652274A1E5395A /* BRNitroRallyArt.m */; };
 		8C09AD2A6A3AF3E78E6E7835 /* BRNitroRallyAudio.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09AD4CAC5658CD749E17A3 /* BRNitroRallyAudio.m */; };
 		8C09AD92F91EEF1D6D77CB7A /* BRNitroRallySlotViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09AD63F06D22AAFFA45732 /* BRNitroRallySlotViewController.m */; };
@@ -91,20 +101,11 @@
 		A2000000000000000000001C /* EZSystemCell.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000001C /* EZSystemCell.m */; };
 		A2000000000000000000001D /* EZCodeBlockCell.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000001D /* EZCodeBlockCell.m */; };
 		A2000000000000000000001E /* EZCoinStoreViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000001E /* EZCoinStoreViewController.m */; };
-		A2000000000000000000005A /* EZSeahorseVideoViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000005A /* EZSeahorseVideoViewController.m */; };
 		A2000000000000000000001F /* EZCoinPotView.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000001F /* EZCoinPotView.m */; };
 		A20000000000000000000020 /* EZPhotoGalleryViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* EZPhotoGalleryViewController.m */; };
 		A20000000000000000000021 /* EZImageGridCell.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000021 /* EZImageGridCell.m */; };
 		A20000000000000000000022 /* EZCoinUsageViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* EZCoinUsageViewController.m */; };
-		A20000000000000000000023 /* BRGameModel.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000023 /* BRGameModel.m */; };
-		A20000000000000000000024 /* BrainRotViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000024 /* BrainRotViewController.m */; };
-		A20000000000000000000025 /* BRGameView.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000025 /* BRGameView.m */; };
 		A20000000000000000000026 /* BRGameModePickerViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000026 /* BRGameModePickerViewController.m */; };
-		A20000000000000000000027 /* BRRicochetGameModel.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000027 /* BRRicochetGameModel.m */; };
-		A20000000000000000000028 /* BRRicochetGameView.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000028 /* BRRicochetGameView.m */; };
-		A20000000000000000000029 /* BRRicochetViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000029 /* BRRicochetViewController.m */; };
-		A2000000000000000000002A /* BRRicochetHighScoresViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002A /* BRRicochetHighScoresViewController.m */; };
-		A2000000000000000000002B /* BRSynthEngine.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002B /* BRSynthEngine.m */; };
 		A2000000000000000000002C /* EZTermsAcceptanceViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002C /* EZTermsAcceptanceViewController.m */; };
 		A2000000000000000000002D /* EZPoliciesViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002D /* EZPoliciesViewController.m */; };
 		A2000000000000000000002E /* BRGameLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002E /* BRGameLibrary.m */; };
@@ -123,10 +124,10 @@
 		A2000000000000000000003B /* EZTTSVoiceService.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003B /* EZTTSVoiceService.m */; };
 		A2000000000000000000003C /* EZVoicePickerViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003C /* EZVoicePickerViewController.m */; };
 		A2000000000000000000003D /* EZWaveformRangeSelector.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003D /* EZWaveformRangeSelector.m */; };
+		A2000000000000000000EF02 /* EZShareTrimViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000EF02 /* EZShareTrimViewController.m */; };
 		A2000000000000000000003E /* BRCommunityAdminViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003E /* BRCommunityAdminViewController.m */; };
 		A2000000000000000000003F /* EZSupabaseConfig.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003F /* EZSupabaseConfig.m */; };
 		A20000000000000000000040 /* EZCoinLedgerViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000040 /* EZCoinLedgerViewController.m */; };
-		A20000000000000000000041 /* BRSmartKeyboardView.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000041 /* BRSmartKeyboardView.m */; };
 		A20000000000000000000042 /* EZImageAttachmentPreparer.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000042 /* EZImageAttachmentPreparer.m */; };
 		A20000000000000000000043 /* EZPhotoGalleryAnalysisService.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000044 /* EZPhotoGalleryAnalysisService.m */; };
 		A20000000000000000000044 /* BRSlotMachineViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000046 /* BRSlotMachineViewController.m */; };
@@ -137,6 +138,8 @@
 		A20000000000000000000F0E /* BRRouletteDealer.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000F0B /* BRRouletteDealer.m */; };
 		A20000000000000000000F0F /* BRRouletteAudio.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000F0D /* BRRouletteAudio.m */; };
 		A20000000000000000000F07 /* BRRouletteAPI.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000F02 /* BRRouletteAPI.m */; };
+		A2000000000000000000EE01 /* EZRewardsManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000EE02 /* EZRewardsManager.m */; };
+		A2000000000000000000EE02 /* EZRewardsViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000EE04 /* EZRewardsViewController.m */; };
 		A20000000000000000000F08 /* BRRouletteLobbyViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000F04 /* BRRouletteLobbyViewController.m */; };
 		A20000000000000000000F09 /* BRRouletteTableViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000F06 /* BRRouletteTableViewController.m */; };
 		A20000000000000000000046 /* BRPennySlotViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004A /* BRPennySlotViewController.m */; };
@@ -178,9 +181,18 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		DABB00000000000000000011 /* EZDubbingAudioPreparer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZDubbingAudioPreparer.m; sourceTree = "<group>"; };
+		DABB00000000000000000012 /* EZDubbingService.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZDubbingService.m; sourceTree = "<group>"; };
+		DABB00000000000000000013 /* EZDubbingViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZDubbingViewController.m; sourceTree = "<group>"; };
 		8C09ACA330AF880100F964F8 /* EZTheme.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZTheme.m; sourceTree = "<group>"; };
 		8C09ACA430AF880100F964F8 /* BRStarlightOdysseySlotViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRStarlightOdysseySlotViewController.m; sourceTree = "<group>"; };
 		8C09ACA530AF880100F964F8 /* BRSlotChatBar.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRSlotChatBar.m; sourceTree = "<group>"; };
+		8C09ADCB5345110FBED0E2D0 /* BRWinGIFRecorder.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRWinGIFRecorder.m; sourceTree = "<group>"; };
+		8C09ADCB5345110FBED0E2E6 /* EZCommunityTTSQueueViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZCommunityTTSQueueViewController.m; sourceTree = "<group>"; };
+		8C09ADCB5345110FBED0E2E9 /* EZFeaturedSoundsViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZFeaturedSoundsViewController.m; sourceTree = "<group>"; };
+		8C09ADCB5345110FBED0E2EA /* EZFeaturedSoundsQueueViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZFeaturedSoundsQueueViewController.m; sourceTree = "<group>"; };
+		8C09ADCB5345110FBED0E2E5 /* EZCommunityTTSViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZCommunityTTSViewController.m; sourceTree = "<group>"; };
+		8C09ADCB5345110FBED0E2F1 /* EZMusicCommentsViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZMusicCommentsViewController.m; sourceTree = "<group>"; };
 		8C09ACA630AF880100F964F8 /* BRPenguinParadeAudio.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRPenguinParadeAudio.m; sourceTree = "<group>"; };
 		8C09ACA730AF880200F964F8 /* BRPhoenixPavilionArt.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRPhoenixPavilionArt.m; sourceTree = "<group>"; };
 		8C09ACA830AF880200F964F8 /* EZReferralManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZReferralManager.m; sourceTree = "<group>"; };
@@ -198,6 +210,7 @@
 		8C09ACB430AF880400F964F8 /* EZAppErrorReporter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZAppErrorReporter.m; sourceTree = "<group>"; };
 		8C09ACB530AF880400F964F8 /* BRPlunderBayViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRPlunderBayViewController.m; sourceTree = "<group>"; };
 		8C09ACB630AF880400F964F8 /* BRPenguinParadeSlotViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRPenguinParadeSlotViewController.m; sourceTree = "<group>"; };
+		8C09ADCB5345110FBED0E2B4 /* BRMidnightFoundryArt.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRMidnightFoundryArt.m; sourceTree = "<group>"; };
 		8C09ACB730AF880400F964F8 /* BRPenguinParadeEngine.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = BRPenguinParadeEngine.c; sourceTree = "<group>"; };
 		8C09ACB830AF880400F964F8 /* EZFileItem.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZFileItem.m; sourceTree = "<group>"; };
 		8C09ACB930AF880400F964F8 /* BRStarlightOdysseyArt.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRStarlightOdysseyArt.m; sourceTree = "<group>"; };
@@ -262,20 +275,11 @@
 		A1000000000000000000001C /* EZSystemCell.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZSystemCell.m; sourceTree = "<group>"; };
 		A1000000000000000000001D /* EZCodeBlockCell.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZCodeBlockCell.m; sourceTree = "<group>"; };
 		A1000000000000000000001E /* EZCoinStoreViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZCoinStoreViewController.m; sourceTree = "<group>"; };
-		A1000000000000000000005A /* EZSeahorseVideoViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZSeahorseVideoViewController.m; sourceTree = "<group>"; };
 		A1000000000000000000001F /* EZCoinPotView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZCoinPotView.m; sourceTree = "<group>"; };
 		A10000000000000000000020 /* EZPhotoGalleryViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZPhotoGalleryViewController.m; sourceTree = "<group>"; };
 		A10000000000000000000021 /* EZImageGridCell.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZImageGridCell.m; sourceTree = "<group>"; };
 		A10000000000000000000022 /* EZCoinUsageViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZCoinUsageViewController.m; sourceTree = "<group>"; };
-		A10000000000000000000023 /* BRGameModel.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRGameModel.m; sourceTree = "<group>"; };
-		A10000000000000000000024 /* BrainRotViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BrainRotViewController.m; sourceTree = "<group>"; };
-		A10000000000000000000025 /* BRGameView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRGameView.m; sourceTree = "<group>"; };
 		A10000000000000000000026 /* BRGameModePickerViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRGameModePickerViewController.m; sourceTree = "<group>"; };
-		A10000000000000000000027 /* BRRicochetGameModel.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRicochetGameModel.m; sourceTree = "<group>"; };
-		A10000000000000000000028 /* BRRicochetGameView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRicochetGameView.m; sourceTree = "<group>"; };
-		A10000000000000000000029 /* BRRicochetViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRicochetViewController.m; sourceTree = "<group>"; };
-		A1000000000000000000002A /* BRRicochetHighScoresViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRicochetHighScoresViewController.m; sourceTree = "<group>"; };
-		A1000000000000000000002B /* BRSynthEngine.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRSynthEngine.m; sourceTree = "<group>"; };
 		A1000000000000000000002C /* EZTermsAcceptanceViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZTermsAcceptanceViewController.m; sourceTree = "<group>"; };
 		A1000000000000000000002D /* EZPoliciesViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZPoliciesViewController.m; sourceTree = "<group>"; };
 		A1000000000000000000002E /* BRGameLibrary.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRGameLibrary.m; sourceTree = "<group>"; };
@@ -294,10 +298,11 @@
 		A1000000000000000000003B /* EZTTSVoiceService.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZTTSVoiceService.m; sourceTree = "<group>"; };
 		A1000000000000000000003C /* EZVoicePickerViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZVoicePickerViewController.m; sourceTree = "<group>"; };
 		A1000000000000000000003D /* EZWaveformRangeSelector.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZWaveformRangeSelector.m; sourceTree = "<group>"; };
+		A1000000000000000000EF01 /* EZShareTrimViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EZShareTrimViewController.h; sourceTree = "<group>"; };
+		A1000000000000000000EF02 /* EZShareTrimViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZShareTrimViewController.m; sourceTree = "<group>"; };
 		A1000000000000000000003E /* BRCommunityAdminViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRCommunityAdminViewController.m; sourceTree = "<group>"; };
 		A1000000000000000000003F /* EZSupabaseConfig.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZSupabaseConfig.m; sourceTree = "<group>"; };
 		A10000000000000000000040 /* EZCoinLedgerViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZCoinLedgerViewController.m; sourceTree = "<group>"; };
-		A10000000000000000000041 /* BRSmartKeyboardView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRSmartKeyboardView.m; sourceTree = "<group>"; };
 		A10000000000000000000042 /* EZImageAttachmentPreparer.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZImageAttachmentPreparer.m; sourceTree = "<group>"; };
 		A10000000000000000000043 /* EZImageAttachmentPreparer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EZImageAttachmentPreparer.h; sourceTree = "<group>"; };
 		A10000000000000000000044 /* EZPhotoGalleryAnalysisService.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZPhotoGalleryAnalysisService.m; sourceTree = "<group>"; };
@@ -318,6 +323,10 @@
 		A10000000000000000000F0D /* BRRouletteAudio.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRouletteAudio.m; sourceTree = "<group>"; };
 		A10000000000000000000F01 /* BRRouletteAPI.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BRRouletteAPI.h; sourceTree = "<group>"; };
 		A10000000000000000000F02 /* BRRouletteAPI.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRouletteAPI.m; sourceTree = "<group>"; };
+		A1000000000000000000EE01 /* EZRewardsManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EZRewardsManager.h; sourceTree = "<group>"; };
+		A1000000000000000000EE02 /* EZRewardsManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZRewardsManager.m; sourceTree = "<group>"; };
+		A1000000000000000000EE03 /* EZRewardsViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EZRewardsViewController.h; sourceTree = "<group>"; };
+		A1000000000000000000EE04 /* EZRewardsViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZRewardsViewController.m; sourceTree = "<group>"; };
 		A10000000000000000000F03 /* BRRouletteLobbyViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BRRouletteLobbyViewController.h; sourceTree = "<group>"; };
 		A10000000000000000000F04 /* BRRouletteLobbyViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRouletteLobbyViewController.m; sourceTree = "<group>"; };
 		A10000000000000000000F05 /* BRRouletteTableViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BRRouletteTableViewController.h; sourceTree = "<group>"; };
@@ -401,6 +410,7 @@
 				8C09ACA630AF880100F964F8 /* BRPenguinParadeAudio.m */,
 				8C09ACB730AF880400F964F8 /* BRPenguinParadeEngine.c */,
 				8C09ACB630AF880400F964F8 /* BRPenguinParadeSlotViewController.m */,
+				8C09ADCB5345110FBED0E2B4 /* BRMidnightFoundryArt.m */,
 				8C09AD4747652274A1E5395A /* BRNitroRallyArt.m */,
 				8C09AD4CAC5658CD749E17A3 /* BRNitroRallyAudio.m */,
 				8C09AD63F06D22AAFFA45732 /* BRNitroRallySlotViewController.m */,
@@ -410,6 +420,12 @@
 				8C09ACA930AF880200F964F8 /* BRPhoenixPavilionSlotViewController.m */,
 				8C09ACB530AF880400F964F8 /* BRPlunderBayViewController.m */,
 				8C09ACA530AF880100F964F8 /* BRSlotChatBar.m */,
+				8C09ADCB5345110FBED0E2D0 /* BRWinGIFRecorder.m */,
+				8C09ADCB5345110FBED0E2E6 /* EZCommunityTTSQueueViewController.m */,
+				8C09ADCB5345110FBED0E2E9 /* EZFeaturedSoundsViewController.m */,
+				8C09ADCB5345110FBED0E2EA /* EZFeaturedSoundsQueueViewController.m */,
+				8C09ADCB5345110FBED0E2E5 /* EZCommunityTTSViewController.m */,
+				8C09ADCB5345110FBED0E2F1 /* EZMusicCommentsViewController.m */,
 				8C09ACB930AF880400F964F8 /* BRStarlightOdysseyArt.m */,
 				8C09ACB330AF880300F964F8 /* BRStarlightOdysseyAudio.m */,
 				8C09ACBB30AF880500F964F8 /* BRStarlightOdysseyEngine.c */,
@@ -437,6 +453,9 @@
 		A40000000000000000000002 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+				DABB00000000000000000011 /* EZDubbingAudioPreparer.m */,
+				DABB00000000000000000012 /* EZDubbingService.m */,
+				DABB00000000000000000013 /* EZDubbingViewController.m */,
 				A10000000000000000000001 /* main.m */,
 				A10000000000000000000002 /* AppDelegate.m */,
 				A10000000000000000000003 /* helpers.m */,
@@ -467,22 +486,13 @@
 				A1000000000000000000001C /* EZSystemCell.m */,
 				A1000000000000000000001D /* EZCodeBlockCell.m */,
 				A1000000000000000000001E /* EZCoinStoreViewController.m */,
-				A1000000000000000000005A /* EZSeahorseVideoViewController.m */,
 				A100000000000000000000FE /* EZStoreKitManager.h */,
 				A100000000000000000000FF /* EZStoreKitManager.m */,
 				A1000000000000000000001F /* EZCoinPotView.m */,
 				A10000000000000000000020 /* EZPhotoGalleryViewController.m */,
 				A10000000000000000000021 /* EZImageGridCell.m */,
 				A10000000000000000000022 /* EZCoinUsageViewController.m */,
-				A10000000000000000000023 /* BRGameModel.m */,
-				A10000000000000000000024 /* BrainRotViewController.m */,
-				A10000000000000000000025 /* BRGameView.m */,
 				A10000000000000000000026 /* BRGameModePickerViewController.m */,
-				A10000000000000000000027 /* BRRicochetGameModel.m */,
-				A10000000000000000000028 /* BRRicochetGameView.m */,
-				A10000000000000000000029 /* BRRicochetViewController.m */,
-				A1000000000000000000002A /* BRRicochetHighScoresViewController.m */,
-				A1000000000000000000002B /* BRSynthEngine.m */,
 				A1000000000000000000002C /* EZTermsAcceptanceViewController.m */,
 				A1000000000000000000002D /* EZPoliciesViewController.m */,
 				A1000000000000000000002E /* BRGameLibrary.m */,
@@ -501,10 +511,11 @@
 				A1000000000000000000003B /* EZTTSVoiceService.m */,
 				A1000000000000000000003C /* EZVoicePickerViewController.m */,
 				A1000000000000000000003D /* EZWaveformRangeSelector.m */,
+				A1000000000000000000EF01 /* EZShareTrimViewController.h */,
+				A1000000000000000000EF02 /* EZShareTrimViewController.m */,
 				A1000000000000000000003E /* BRCommunityAdminViewController.m */,
 				A1000000000000000000003F /* EZSupabaseConfig.m */,
 				A10000000000000000000040 /* EZCoinLedgerViewController.m */,
-				A10000000000000000000041 /* BRSmartKeyboardView.m */,
 				A10000000000000000000042 /* EZImageAttachmentPreparer.m */,
 				A10000000000000000000043 /* EZImageAttachmentPreparer.h */,
 				A10000000000000000000044 /* EZPhotoGalleryAnalysisService.m */,
@@ -525,6 +536,10 @@
 				A10000000000000000000F0D /* BRRouletteAudio.m */,
 				A10000000000000000000F01 /* BRRouletteAPI.h */,
 				A10000000000000000000F02 /* BRRouletteAPI.m */,
+				A1000000000000000000EE01 /* EZRewardsManager.h */,
+				A1000000000000000000EE02 /* EZRewardsManager.m */,
+				A1000000000000000000EE03 /* EZRewardsViewController.h */,
+				A1000000000000000000EE04 /* EZRewardsViewController.m */,
 				A10000000000000000000F03 /* BRRouletteLobbyViewController.h */,
 				A10000000000000000000F04 /* BRRouletteLobbyViewController.m */,
 				A10000000000000000000F05 /* BRRouletteTableViewController.h */,
@@ -688,6 +703,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DABB00000000000000000001 /* EZDubbingAudioPreparer.m in Sources */,
+				DABB00000000000000000002 /* EZDubbingService.m in Sources */,
+				DABB00000000000000000003 /* EZDubbingViewController.m in Sources */,
 				8C09AD1930AF8FFB00F964F8 /* mz_os_posix.c in Sources */,
 				8C09ACE130AF8CDD00F964F8 /* BRPenguinParadeArt.m in Sources */,
 				8C09ACF130AF8CDD00F964F8 /* BRPhoenixPavilionAudio.m in Sources */,
@@ -708,6 +726,7 @@
 				8C09ACE830AF8CDD00F964F8 /* EZSoundManifestEntry.m in Sources */,
 				A2000000000000000000000A /* EZAttachMenuViewController.m in Sources */,
 				8C09ACEA30AF8CDD00F964F8 /* BRPenguinParadeSlotViewController.m in Sources */,
+				8C09AD386232EED31578FAE7 /* BRMidnightFoundryArt.m in Sources */,
 				8C09ACF230AF8CDD00F964F8 /* BRPenguinParadeEngine.c in Sources */,
 				A2000000000000000000000B /* ChatHistoryViewController.m in Sources */,
 				A2000000000000000000000C /* SettingsViewController.m in Sources */,
@@ -741,7 +760,6 @@
 				A2000000000000000000001D /* EZCodeBlockCell.m in Sources */,
 				8C09ACE630AF8CDD00F964F8 /* BRGoldenMandarinAudio.m in Sources */,
 				A2000000000000000000001E /* EZCoinStoreViewController.m in Sources */,
-				A2000000000000000000005A /* EZSeahorseVideoViewController.m in Sources */,
 				8C09AD1730AF8FFB00F964F8 /* mz_zip.c in Sources */,
 				8C09AD1530AF8FFB00F964F8 /* mz_strm_split.c in Sources */,
 				8C09ACF930AF8CDD00F964F8 /* BRStarlightOdysseyAudio.m in Sources */,
@@ -750,21 +768,13 @@
 				A20000000000000000000020 /* EZPhotoGalleryViewController.m in Sources */,
 				A20000000000000000000021 /* EZImageGridCell.m in Sources */,
 				A20000000000000000000022 /* EZCoinUsageViewController.m in Sources */,
-				A20000000000000000000023 /* BRGameModel.m in Sources */,
 				8C09AD1830AF8FFB00F964F8 /* mz_strm_pkcrypt.c in Sources */,
-				A20000000000000000000024 /* BrainRotViewController.m in Sources */,
-				A20000000000000000000025 /* BRGameView.m in Sources */,
 				8C09ACF830AF8CDD00F964F8 /* BRStarlightOdysseyArt.m in Sources */,
 				8C09AD1E30AF8FFB00F964F8 /* mz_compat.c in Sources */,
 				A20000000000000000000026 /* BRGameModePickerViewController.m in Sources */,
 				8C09ACF430AF8CDD00F964F8 /* BRGoldenMandarinEngine.c in Sources */,
-				A20000000000000000000027 /* BRRicochetGameModel.m in Sources */,
 				8C09ACDD30AF8CDD00F964F8 /* EZArchiveService.m in Sources */,
 				8C09ACEE30AF8CDD00F964F8 /* BRPhoenixPavilionSlotViewController.m in Sources */,
-				A20000000000000000000028 /* BRRicochetGameView.m in Sources */,
-				A20000000000000000000029 /* BRRicochetViewController.m in Sources */,
-				A2000000000000000000002A /* BRRicochetHighScoresViewController.m in Sources */,
-				A2000000000000000000002B /* BRSynthEngine.m in Sources */,
 				A2000000000000000000002C /* EZTermsAcceptanceViewController.m in Sources */,
 				A2000000000000000000002D /* EZPoliciesViewController.m in Sources */,
 				A2000000000000000000002E /* BRGameLibrary.m in Sources */,
@@ -792,6 +802,7 @@
 				8C09AD2430AF919200F964F8 /* mz_crypt_apple.c in Sources */,
 				A2000000000000000000003C /* EZVoicePickerViewController.m in Sources */,
 				A2000000000000000000003D /* EZWaveformRangeSelector.m in Sources */,
+				A2000000000000000000EF02 /* EZShareTrimViewController.m in Sources */,
 				A2000000000000000000003E /* BRCommunityAdminViewController.m in Sources */,
 				8C09AD2030AF8FFB00F964F8 /* mz_zip_rw.c in Sources */,
 				8C09AD1D30AF8FFB00F964F8 /* mz_strm_wzaes.c in Sources */,
@@ -799,11 +810,16 @@
 				A2000000000000000000003F /* EZSupabaseConfig.m in Sources */,
 				8C09ACF630AF8CDD00F964F8 /* BRGoldenMandarinArt.m in Sources */,
 				A20000000000000000000040 /* EZCoinLedgerViewController.m in Sources */,
-				A20000000000000000000041 /* BRSmartKeyboardView.m in Sources */,
 				A20000000000000000000042 /* EZImageAttachmentPreparer.m in Sources */,
 				A20000000000000000000043 /* EZPhotoGalleryAnalysisService.m in Sources */,
 				A20000000000000000000044 /* BRSlotMachineViewController.m in Sources */,
 				8C09ACE930AF8CDD00F964F8 /* BRSlotChatBar.m in Sources */,
+				8C09AD386232EED31578FAE0 /* BRWinGIFRecorder.m in Sources */,
+				8C09AD386232EED31578FAE6 /* EZCommunityTTSQueueViewController.m in Sources */,
+				8C09AD386232EED31578FAE9 /* EZFeaturedSoundsViewController.m in Sources */,
+				8C09AD386232EED31578FAEA /* EZFeaturedSoundsQueueViewController.m in Sources */,
+				8C09AD386232EED31578FAE5 /* EZCommunityTTSViewController.m in Sources */,
+				8C09AD386232EED31578FAF1 /* EZMusicCommentsViewController.m in Sources */,
 				8C09AD1F30AF8FFB00F964F8 /* mz_strm_zlib.c in Sources */,
 				A20000000000000000000045 /* BRSlotGamePickerViewController.m in Sources */,
 				A20000000000000000000047 /* BRBlackjackAPI.m in Sources */,
@@ -812,6 +828,8 @@
 				A20000000000000000000F0E /* BRRouletteDealer.m in Sources */,
 				A20000000000000000000F0F /* BRRouletteAudio.m in Sources */,
 				A20000000000000000000F07 /* BRRouletteAPI.m in Sources */,
+				A2000000000000000000EE01 /* EZRewardsManager.m in Sources */,
+				A2000000000000000000EE02 /* EZRewardsViewController.m in Sources */,
 				A20000000000000000000F08 /* BRRouletteLobbyViewController.m in Sources */,
 				A20000000000000000000F09 /* BRRouletteTableViewController.m in Sources */,
 				A20000000000000000000046 /* BRPennySlotViewController.m in Sources */,
@@ -900,6 +918,8 @@
 					"-framework",
 					AVFoundation,
 					"-framework",
+					CoreAudio,
+					"-framework",
 					CoreMIDI,
 					"-framework",
 					Speech,
@@ -970,6 +990,8 @@
 					Foundation,
 					"-framework",
 					AVFoundation,
+					"-framework",
+					CoreAudio,
 					"-framework",
 					CoreMIDI,
 					"-framework",
@@ -1051,6 +1073,8 @@
 					Foundation,
 					"-framework",
 					AVFoundation,
+					"-framework",
+					CoreAudio,
 					"-framework",
 					CoreMIDI,
 					"-framework",

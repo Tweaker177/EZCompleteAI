@@ -44,7 +44,7 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.TopUp.Starter" = "Pacchetto iniziale di monete";
 
@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "RICARICHE UNA TANTUM";
 
-"EZCoinStore.DailyCoins" = "🎁 Monete giornaliere";
+"EZCoinStore.DailyCoins" = "🎁 Monete + spin gratis · 4h";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld gratis!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld monete + spin!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 Monete gratis!";
+"EZCoinStore.DailyCoins.Free" = "🎁 Monete + spin gratis!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 Prossimo: %ldh %ldm";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "Accesso non effettuato";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "Accedi per riscattare le tue monete giornaliere.";
+"EZCoinStore.Alert.SignInDailyCoins" = "Accedi per riscattare le tue monete e i tuoi spin gratuiti.";
 
 "EZCoinStore.Alert.NetworkError" = "Errore di rete";
 
@@ -146,3 +146,14 @@
 "EZCoinStore.FreeSpins.Message" = "Hai %ld giri gratis su Brainrot Slots — tenta la fortuna!";
 "EZCoinStore.FreeSpins.PlayNow" = "Gioca ora";
 "EZCoinStore.FreeSpins.Later" = "Più tardi";
+"EZCoinStore.RecommendedPlanTitle" = "Un piano perfetto per te";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 Buon Ringraziamento!";
+"EZCoinStore.Greeting.Winter" = "🎄 Buone feste!";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ Termina tra %@";
+"EZCoinStore.Sale.NormallyFormat" = "Normalmente %@ monete";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "Il primo periodo di fatturazione riceve %ldX monete";
+"EZCoinStore.WebStore.Title" = "Acquista monete sul nostro sito web";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX MONETE su ogni pacchetto + il tuo primo periodo di abbonamento";
+"EZCoinStore.WebStore.Hint" = "Apre lo store web EZ Coin in Safari";

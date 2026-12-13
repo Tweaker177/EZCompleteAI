@@ -82,7 +82,7 @@ NSString *const EZCurrentTermsVersion = @"2026-09-18";
     UILabel *titleLabel      = [UILabel new];
     titleLabel.adjustsFontSizeToFitWidth = YES;
     titleLabel.minimumScaleFactor = 0.5;
-    titleLabel.text          = @"Terms & Privacy Updated";
+    titleLabel.text          = NSLocalizedString(@"EZTermsAcceptance.TermsPrivacyUpdated", nil);
     titleLabel.font          = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
     titleLabel.textColor     = [UIColor labelColor];
     titleLabel.textAlignment = NSTextAlignmentCenter;
@@ -108,7 +108,7 @@ NSString *const EZCurrentTermsVersion = @"2026-09-18";
 
     // ── "Read Full Policies" link button ──────────────────────────────────────
     UIButton *readButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [readButton setTitle:@"Read Full Terms, Privacy Policy & Refund Policy"
+    [readButton setTitle:NSLocalizedString(@"EZTermsAcceptance.ReadFullTermsPrivacyPolicyRefund", nil)
                forState:UIControlStateNormal];
     readButton.titleLabel.font = [UIFont systemFontOfSize:14];
     readButton.titleLabel.numberOfLines = 0;
@@ -126,7 +126,7 @@ NSString *const EZCurrentTermsVersion = @"2026-09-18";
 
     // ── Accept button ─────────────────────────────────────────────────────────
     self.acceptButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.acceptButton setTitle:@"I Accept" forState:UIControlStateNormal];
+    [self.acceptButton setTitle:NSLocalizedString(@"EZTermsAcceptance.IAccept", nil) forState:UIControlStateNormal];
     self.acceptButton.titleLabel.font   = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
     self.acceptButton.backgroundColor   = [UIColor systemGreenColor];
     self.acceptButton.tintColor         = [UIColor whiteColor];
@@ -138,7 +138,7 @@ NSString *const EZCurrentTermsVersion = @"2026-09-18";
 
     // ── Decline link ──────────────────────────────────────────────────────────
     self.declineButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.declineButton setTitle:@"Decline & Sign Out" forState:UIControlStateNormal];
+    [self.declineButton setTitle:NSLocalizedString(@"EZTermsAcceptance.DeclineSignOut", nil) forState:UIControlStateNormal];
     self.declineButton.titleLabel.font = [UIFont systemFontOfSize:13];
     [self.declineButton setTitleColor:[UIColor systemRedColor] forState:UIControlStateNormal];
     self.declineButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -212,13 +212,12 @@ NSString *const EZCurrentTermsVersion = @"2026-09-18";
 
 - (void)declineTapped {
     UIAlertController *confirm = [UIAlertController
-        alertControllerWithTitle:@"Decline Terms?"
-                         message:@"You must accept the Terms of Service and Privacy Policy to use "
-                                  "EZCompleteAI. Declining will sign you out."
+        alertControllerWithTitle:NSLocalizedString(@"EZTermsAcceptance.DeclineTerms", nil)
+                         message:NSLocalizedString(@"EZTermsAcceptance.YouMustAcceptTheTermsOf", nil)
                   preferredStyle:UIAlertControllerStyleAlert];
 
     [confirm addAction:[UIAlertAction
-        actionWithTitle:@"Decline & Sign Out"
+        actionWithTitle:NSLocalizedString(@"EZTermsAcceptance.DeclineSignOut", nil)
                   style:UIAlertActionStyleDestructive
                 handler:^(UIAlertAction *action) {
         [[EZAuthManager shared] signOut];
@@ -234,7 +233,7 @@ NSString *const EZCurrentTermsVersion = @"2026-09-18";
     }]];
 
     [confirm addAction:[UIAlertAction
-        actionWithTitle:@"Go Back"
+        actionWithTitle:NSLocalizedString(@"EZTermsAcceptance.GoBack", nil)
                   style:UIAlertActionStyleCancel
                 handler:nil]];
 

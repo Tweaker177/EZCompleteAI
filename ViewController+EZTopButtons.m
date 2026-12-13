@@ -66,7 +66,7 @@ static const void *kEZTB_InstalledOnceKey       = &kEZTB_InstalledOnceKey;
             if (!container) {
                 static BOOL loggedNoContainerOnce = NO;
                 if (!loggedNoContainerOnce) {
-                    EZLogf(EZLogLevelInfo, @"EZTopButtons", @"No carousel-like container detected for %@", NSStringFromClass(self.class));
+                    EZLogf(EZLogLevelInfo, @"EZTopButtons", NSLocalizedString(@"ViewController+EZTopButtons.NoCarouselLikeContainerDetectedFor", nil), NSStringFromClass(self.class));
                     loggedNoContainerOnce = YES;
                 }
                 return;
@@ -80,7 +80,7 @@ static const void *kEZTB_InstalledOnceKey       = &kEZTB_InstalledOnceKey;
             @try {
                 resolved = [self ezcui_resolvedTopTitle] ?: @"";
             } @catch (NSException *ex) {
-                EZLogf(EZLogLevelError, @"EZTopButtons", @"ezcui_resolvedTopTitle threw: %@ - %@", ex.name, ex.reason ?: @"");
+                EZLogf(EZLogLevelError, @"EZTopButtons", NSLocalizedString(@"ViewController+EZTopButtons.EzcuiResolvedtoptitleThrew", nil), ex.name, ex.reason ?: @"");
                 resolved = @"";
             }
         } else {
@@ -138,7 +138,7 @@ static const void *kEZTB_InstalledOnceKey       = &kEZTB_InstalledOnceKey;
             // If the container scrolls, push its content down so the title never overlaps cells/pages
             [self eztb_adjustInsetsIfNeededForContainer:container desiredTopExtra:(height + topPad + 4.0)];
 
-            EZLogf(EZLogLevelInfo, @"EZTopButtons", @"Installed in-carousel title into %@ for %@", NSStringFromClass(container.class), NSStringFromClass(self.class));
+            EZLogf(EZLogLevelInfo, @"EZTopButtons", NSLocalizedString(@"ViewController+EZTopButtons.InstalledInCarouselTitleIntoFor", nil), NSStringFromClass(container.class), NSStringFromClass(self.class));
         } else {
             // Update existing title text if changed
             if (resolved.length && ![resolved isEqualToString:title.text]) {
@@ -152,7 +152,7 @@ static const void *kEZTB_InstalledOnceKey       = &kEZTB_InstalledOnceKey;
             }
         }
     } @catch (NSException *ex) {
-        EZLogf(EZLogLevelError, @"EZTopButtons", @"Install/update exception: %@ - %@", ex.name, ex.reason ?: @"");
+        EZLogf(EZLogLevelError, @"EZTopButtons", NSLocalizedString(@"ViewController+EZTopButtons.InstallUpdateException", nil), ex.name, ex.reason ?: @"");
     }
 }
 
@@ -177,7 +177,7 @@ static const void *kEZTB_InstalledOnceKey       = &kEZTB_InstalledOnceKey;
         if (!UIEdgeInsetsEqualToEdgeInsets(sv.contentInset, newInsets)) {
             sv.contentInset = newInsets;
             sv.scrollIndicatorInsets = newInsets;
-            EZLogf(EZLogLevelInfo, @"EZTopButtons", @"Adjusted contentInset.top to %.1f for container %@", newInsets.top, NSStringFromClass(container.class));
+            EZLogf(EZLogLevelInfo, @"EZTopButtons", NSLocalizedString(@"ViewController+EZTopButtons.AdjustedContentinsetTopTo1fFor", nil), newInsets.top, NSStringFromClass(container.class));
         }
     }
 }
@@ -239,10 +239,10 @@ static const void *kEZTB_InstalledOnceKey       = &kEZTB_InstalledOnceKey;
         } else if (self.presentingViewController) {
             [self dismissViewControllerAnimated:YES completion:nil];
         } else {
-            EZLogf(EZLogLevelInfo, @"EZTopButtons", @"Back tapped but nothing to pop/dismiss.");
+            EZLogf(EZLogLevelInfo, @"EZTopButtons", NSLocalizedString(@"ViewController+EZTopButtons.BackTappedButNothingToPop", nil));
         }
     } @catch (NSException *ex) {
-        EZLogf(EZLogLevelError, @"EZTopButtons", @"Back handler exception: %@ - %@", ex.name, ex.reason ?: @"");
+        EZLogf(EZLogLevelError, @"EZTopButtons", NSLocalizedString(@"ViewController+EZTopButtons.BackHandlerException", nil), ex.name, ex.reason ?: @"");
     }
 }
 
@@ -254,10 +254,10 @@ static const void *kEZTB_InstalledOnceKey       = &kEZTB_InstalledOnceKey;
         } else if (self.navigationController) {
             [self.navigationController popToRootViewControllerAnimated:YES];
         } else {
-            EZLogf(EZLogLevelInfo, @"EZTopButtons", @"Close tapped but nothing to dismiss/pop.");
+            EZLogf(EZLogLevelInfo, @"EZTopButtons", NSLocalizedString(@"ViewController+EZTopButtons.CloseTappedButNothingToDismiss", nil));
         }
     } @catch (NSException *ex) {
-        EZLogf(EZLogLevelError, @"EZTopButtons", @"Close handler exception: %@ - %@", ex.name, ex.reason ?: @"");
+        EZLogf(EZLogLevelError, @"EZTopButtons", NSLocalizedString(@"ViewController+EZTopButtons.CloseHandlerException", nil), ex.name, ex.reason ?: @"");
     }
 }
 

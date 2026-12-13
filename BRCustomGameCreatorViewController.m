@@ -232,7 +232,7 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"CUSTOM WORKSHOP";
+    self.title = NSLocalizedString(@"BRCustomGameCreator.CustomWorkshop", nil);
     self.view.backgroundColor = [UIColor colorWithRed:0.04 green:0.0 blue:0.12 alpha:1.0];
 
     [self buildCollectionViewLayout];
@@ -248,18 +248,18 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
 
     self.hasPromptedForInitialWorkshopImage = YES;
     UIAlertController *chooser = [UIAlertController
-        alertControllerWithTitle:@"Use This Image"
-                         message:@"Should this attachment be the game background or the player character?"
+        alertControllerWithTitle:NSLocalizedString(@"BRCustomGameCreator.UseThisImage", nil)
+                         message:NSLocalizedString(@"BRCustomGameCreator.ShouldThisAttachmentBeTheGame", nil)
                   preferredStyle:UIAlertControllerStyleActionSheet];
     __weak typeof(self) weakSelf = self;
-    [chooser addAction:[UIAlertAction actionWithTitle:@"Use as Background"
+    [chooser addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRCustomGameCreator.UseAsBackground", nil)
                                                 style:UIAlertActionStyleDefault
                                               handler:^(__unused UIAlertAction *action) {
         [weakSelf setCustomImage:weakSelf.initialWorkshopImage
                   forAssetSlot:BRAssetSlotBackground];
         [weakSelf.collectionView reloadData];
     }]];
-    [chooser addAction:[UIAlertAction actionWithTitle:@"Use as Character"
+    [chooser addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRCustomGameCreator.UseAsCharacter", nil)
                                                 style:UIAlertActionStyleDefault
                                               handler:^(__unused UIAlertAction *action) {
         [weakSelf prepareSpriteImageIfNeeded:weakSelf.initialWorkshopImage
@@ -273,7 +273,7 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
             [weakSelf.collectionView reloadData];
         }];
     }]];
-    [chooser addAction:[UIAlertAction actionWithTitle:@"Choose Later"
+    [chooser addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRCustomGameCreator.ChooseLater", nil)
                                                 style:UIAlertActionStyleCancel
                                               handler:nil]];
     chooser.popoverPresentationController.sourceView = self.view;
@@ -290,7 +290,7 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
     // a 2-line title gives us "CREATE" / "GAME" stacked, matching the
     // compact width nav bars give trailing items.
     self.createGameButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.createGameButton setTitle:@"CREATE\nGAME" forState:UIControlStateNormal];
+    [self.createGameButton setTitle:NSLocalizedString(@"BRCustomGameCreator.CreateNgame", nil) forState:UIControlStateNormal];
     self.createGameButton.titleLabel.numberOfLines = 2;
     self.createGameButton.titleLabel.textAlignment = NSTextAlignmentCenter;
     self.createGameButton.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
@@ -343,10 +343,10 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
 
     if (indexPath.section == 0) {
         if (indexPath.item == 0) {
-            content.text = @"Game Title";
+            content.text = NSLocalizedString(@"BRCustomGameCreator.GameTitle", nil);
             content.secondaryText = self.gameTitle ? self.gameTitle : @"Required";
         } else {
-            content.text = @"Custom Narrative / Premise";
+            content.text = NSLocalizedString(@"BRCustomGameCreator.CustomNarrativePremise", nil);
             content.secondaryText = self.gamePremise ? self.gamePremise : @"AI Auto-Generated (-1 Coin)";
         }
     } else {
@@ -401,10 +401,10 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
     __weak typeof(self) weakSelf = self;
 
     if (itemIndex == 0) {
-        BRTextInputSheetViewController *sheet = [BRTextInputSheetViewController sheetWithTitle:@"Game Title"
-                                                                                        subtitle:@"Enter the conceptual title for this instance."
+        BRTextInputSheetViewController *sheet = [BRTextInputSheetViewController sheetWithTitle:NSLocalizedString(@"BRCustomGameCreator.GameTitle", nil)
+                                                                                        subtitle:NSLocalizedString(@"BRCustomGameCreator.EnterTheConceptualTitleForThis", nil)
                                                                                      initialText:self.gameTitle
-                                                                                     placeholder:@"e.g., NEON DUNGEON"
+                                                                                     placeholder:NSLocalizedString(@"BRCustomGameCreator.EGNeonDungeon", nil)
                                                                                        multiline:NO
                                                                                   characterLimit:40
                                                                                       completion:^(BRTextInputSheetResult result, NSString * _Nullable text) {
@@ -414,10 +414,10 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
         }];
         [self presentViewController:sheet animated:YES completion:nil];
     } else {
-        BRTextInputSheetViewController *sheet = [BRTextInputSheetViewController sheetWithTitle:@"Custom Premise"
-                                                                                        subtitle:@"Manually dictate the story elements, or leave blank to rely on backend synthesis."
+        BRTextInputSheetViewController *sheet = [BRTextInputSheetViewController sheetWithTitle:NSLocalizedString(@"BRCustomGameCreator.CustomPremise", nil)
+                                                                                        subtitle:NSLocalizedString(@"BRCustomGameCreator.ManuallyDictateTheStoryElementsOr", nil)
                                                                                      initialText:self.gamePremise
-                                                                                     placeholder:@"Enter narrative specifications..."
+                                                                                     placeholder:NSLocalizedString(@"BRCustomGameCreator.EnterNarrativeSpecifications", nil)
                                                                                        multiline:YES
                                                                                   characterLimit:600
                                                                                       completion:^(BRTextInputSheetResult result, NSString * _Nullable text) {
@@ -576,8 +576,8 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
 }
 
 - (void)showAssetPreparationError:(NSString *)message {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Transparent PNG Required"
-        message:message ?: @"We couldn't remove the background. No image-edit charge is kept if the edit fails."
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"BRCustomGameCreator.TransparentPngRequired", nil)
+        message:message ?: NSLocalizedString(@"BRCustomGameCreator.WeCouldnTRemoveTheBackground", nil)
         preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
@@ -596,7 +596,7 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
     // edge function remains authoritative and performs the actual deduction.
     [[EZEntitlementManager shared] checkEntitlementForFeature:EZFeatureImageMedium
         quantity:1
-        prompt:@"Remove background for a BrainRot game sprite"
+        prompt:NSLocalizedString(@"BRCustomGameCreator.RemoveBackgroundForABrainrotGame", nil)
         model:@"gpt-image-2.5-sunburst"
         quality:@"medium"
         size:@"1024x1024"
@@ -620,7 +620,7 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
         NSDictionary *body = @{
             @"action": @"edit",
             @"model": @"gpt-image-2.5-sunburst",
-            @"prompt": @"Remove the entire background. Keep only the main character or object, preserve its complete silhouette and details, and return a clean game sprite with a fully transparent background. Do not add a backdrop, floor, shadow, border, or text.",
+            @"prompt": NSLocalizedString(@"BRCustomGameCreator.RemoveTheEntireBackgroundKeepOnly", nil),
             @"image_b64": [pngData base64EncodedStringWithOptions:0],
             @"n": @1,
             @"size": @"1024x1024",
@@ -643,8 +643,8 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
             NSString *serverError = [json[@"error"] isKindOfClass:[NSString class]] ? json[@"error"] : nil;
             NSString *reason = [json[@"reason"] isKindOfClass:[NSString class]] ? json[@"reason"] : nil;
             if (httpResponse.statusCode != 200 || serverError.length) {
-                NSString *message = reason.length ? [NSString stringWithFormat:@"%@ %@", serverError ?: @"Image edit failed.", reason]
-                                                   : (serverError ?: @"Image edit failed.");
+                NSString *message = reason.length ? [NSString stringWithFormat:@"%@ %@", serverError ?: NSLocalizedString(@"BRCustomGameCreator.ImageEditFailed", nil), reason]
+                                                   : (serverError ?: NSLocalizedString(@"BRCustomGameCreator.ImageEditFailed", nil));
                 completion(nil, message);
                 return;
             }
@@ -678,7 +678,7 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
             return @"Currently using a photo from your library.";
         case BRAssetSourceKindAIGenerated: {
             NSString *prompt = [self customPromptForAssetSlot:slot];
-            return [NSString stringWithFormat:@"Currently using an AI-generated image from the prompt: \u201C%@\u201D", prompt];
+            return [NSString stringWithFormat:NSLocalizedString(@"BRCustomGameCreator.CurrentlyUsingAnAiGeneratedImage", nil), prompt];
         }
         case BRAssetSourceKindDefault:
         default:
@@ -902,7 +902,7 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
 
 - (void)handleCommitAction {
     if (self.gameTitle.length == 0) {
-        UIAlertController *errorAlert = [UIAlertController alertControllerWithTitle:@"Validation Error" message:@"A valid non-empty Game Title is required to build a layout." preferredStyle:UIAlertControllerStyleAlert];
+        UIAlertController *errorAlert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"BRCustomGameCreator.ValidationError", nil) message:NSLocalizedString(@"BRCustomGameCreator.AValidNonEmptyGameTitle", nil) preferredStyle:UIAlertControllerStyleAlert];
         [errorAlert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:errorAlert animated:YES completion:nil];
         return;
@@ -965,7 +965,7 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
 
     BOOL transparentSprite = [self assetSlotRequiresTransparentPNG:slot];
     NSString *generationPrompt = transparentSprite
-        ? [prompt stringByAppendingString:@"\n\nCreate an isolated game sprite: no background, floor, border, cast shadow, or text. Deliver the sprite as a PNG with a fully transparent background."]
+        ? [prompt stringByAppendingString:NSLocalizedString(@"BRCustomGameCreator.NNcreateAnIsolatedGameSprite", nil)]
         : prompt;
     NSDictionary *payload = @{
         @"action": @"generate_workshop_asset",
@@ -1023,10 +1023,10 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
 - (void)processNetworkResponseData:(nullable NSData *)data response:(nullable NSURLResponse *)response error:(nullable NSError *)error {
     if (error) {
         if ([error.domain isEqualToString:@"BRWorkshopAuth"]) {
-            [self terminateWithErrorMessage:@"Please sign in to create custom games."];
+            [self terminateWithErrorMessage:NSLocalizedString(@"BRCustomGameCreator.PleaseSignInToCreateCustom", nil)];
             return;
         }
-        [self terminateWithErrorMessage:[NSString stringWithFormat:@"Network execution loss: %@", error.localizedDescription]];
+        [self terminateWithErrorMessage:[NSString stringWithFormat:NSLocalizedString(@"BRCustomGameCreator.NetworkExecutionLoss", nil), error.localizedDescription]];
         return;
     }
 
@@ -1037,17 +1037,17 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
     if (httpResponse.statusCode != 200) {
         NSString *errCode = json[@"error"] ? json[@"error"] : @"unknown_server_failure";
         if ([errCode isEqualToString:@"insufficient_coins"]) {
-            [self terminateWithErrorMessage:[NSString stringWithFormat:@"Insufficient balance. Cost: %@ coins.", json[@"cost"]]];
+            [self terminateWithErrorMessage:[NSString stringWithFormat:NSLocalizedString(@"BRCustomGameCreator.InsufficientBalanceCostCoins", nil), json[@"cost"]]];
         } else if (httpResponse.statusCode == 401) {
-            [self terminateWithErrorMessage:@"Your session has expired. Please sign in again."];
+            [self terminateWithErrorMessage:NSLocalizedString(@"BRCustomGameCreator.YourSessionHasExpiredPleaseSign", nil)];
         } else {
-            [self terminateWithErrorMessage:[NSString stringWithFormat:@"Server rejected transaction request: Code %ld", (long)httpResponse.statusCode]];
+            [self terminateWithErrorMessage:[NSString stringWithFormat:NSLocalizedString(@"BRCustomGameCreator.ServerRejectedTransactionRequestCodeLd", nil), (long)httpResponse.statusCode]];
         }
         return;
     }
 
     if (!json || ![json[@"success"] boolValue]) {
-        [self terminateWithErrorMessage:@"Malformed operational payload signature received from endpoint engine."];
+        [self terminateWithErrorMessage:NSLocalizedString(@"BRCustomGameCreator.MalformedOperationalPayloadSignatureReceivedFrom", nil)];
         return;
     }
 
@@ -1082,13 +1082,13 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
     [self prepareSpriteImageIfNeeded:finalPlayer forSlot:BRAssetSlotPlayer
                           completion:^(UIImage * _Nullable preparedPlayer, NSString * _Nullable playerError) {
         if (!preparedPlayer && finalPlayer) {
-            [weakSelf terminateWithErrorMessage:playerError ?: @"Could not prepare the player sprite."];
+            [weakSelf terminateWithErrorMessage:playerError ?: NSLocalizedString(@"BRCustomGameCreator.CouldNotPrepareThePlayerSprite", nil)];
             return;
         }
         [weakSelf prepareSpriteImageIfNeeded:finalEnemy forSlot:BRAssetSlotEnemy
                                   completion:^(UIImage * _Nullable preparedEnemy, NSString * _Nullable enemyError) {
             if (!preparedEnemy && finalEnemy) {
-                [weakSelf terminateWithErrorMessage:enemyError ?: @"Could not prepare the enemy sprite."];
+                [weakSelf terminateWithErrorMessage:enemyError ?: NSLocalizedString(@"BRCustomGameCreator.CouldNotPrepareTheEnemySprite", nil)];
                 return;
             }
             [weakSelf completeCustomGameWithPremise:finalPremise player:preparedPlayer
@@ -1179,7 +1179,7 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
     __weak typeof(resultViewController) weakResultViewController = resultViewController;
     [[BRGameLibrary shared] saveGameWithThemeTitle:title
                                            premise:(premise ?: @"")
-                                              hint:@"Workshop Instance"
+                                              hint:NSLocalizedString(@"BRCustomGameCreator.WorkshopInstance", nil)
                                              items:@[@"Fragment", @"Core Element"]
                                            enemies:@[@"Entity Override"]
                                               seed:generatedSeed
@@ -1202,8 +1202,8 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
     self.navigationItem.leftBarButtonItem.enabled = YES;
     self.createGameButton.enabled = YES;
 
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Creation Failed" message:message preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Acknowledge" style:UIAlertActionStyleDefault handler:nil]];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"BRCustomGameCreator.CreationFailed", nil) message:message preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRCustomGameCreator.Acknowledge", nil) style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
 

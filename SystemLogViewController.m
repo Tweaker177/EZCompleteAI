@@ -19,7 +19,7 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"System Log";
+    self.title = NSLocalizedString(@"SystemLog.SystemLog", nil);
     self.view.backgroundColor = [UIColor systemBackgroundColor];
     [self setupSearchBar];
     [self setupTextView];
@@ -29,7 +29,7 @@
 
 - (void)setupSearchBar {
     self.searchBar = [UISearchBar new];
-    self.searchBar.placeholder = @"Tags or text, separated by commas";
+    self.searchBar.placeholder = NSLocalizedString(@"SystemLog.TagsOrTextSeparatedByCommas", nil);
     self.searchBar.searchBarStyle = UISearchBarStyleMinimal;
     self.searchBar.barStyle = UIBarStyleBlack;
     self.searchBar.returnKeyType = UIReturnKeySearch;
@@ -77,7 +77,7 @@
                              target:self
                              action:@selector(loadLog)];
     self.excludeButton = [[UIBarButtonItem alloc]
-        initWithTitle:@"Exclude"
+        initWithTitle:NSLocalizedString(@"SystemLog.Exclude", nil)
                 style:UIBarButtonItemStylePlain
                target:self
                action:@selector(excludeButtonTapped)];
@@ -86,7 +86,7 @@
 }
 
 - (void)updateExcludeButtonAppearance {
-    self.excludeButton.title = self.excludesTerms ? @"Exclude ✓" : @"Exclude";
+    self.excludeButton.title = self.excludesTerms ? NSLocalizedString(@"SystemLog.Exclude5D8A", nil) : NSLocalizedString(@"SystemLog.Exclude", nil);
     self.excludeButton.tintColor = self.excludesTerms ? [UIColor systemRedColor] : nil;
 }
 
@@ -161,7 +161,7 @@
         // stale result would pass the generation check and replace the
         // restored full log.
         self.filterGeneration++;
-        self.title = @"System Log";
+        self.title = NSLocalizedString(@"SystemLog.SystemLog", nil);
         self.textView.text = self.rawLog ?: @"";
         [self scrollTextViewToBottom];
         return;
@@ -185,7 +185,7 @@
         NSString *text = [kept componentsJoinedByString:@"\n"];
         dispatch_async(dispatch_get_main_queue(), ^{
             if (generation != self.filterGeneration) return;
-            self.title = [NSString stringWithFormat:@"System Log (%lu/%lu)",
+            self.title = [NSString stringWithFormat:NSLocalizedString(@"SystemLog.SystemLogLuLu", nil),
                 (unsigned long)kept.count, (unsigned long)entries.count];
             self.textView.text = text;
             [self scrollTextViewToBottom];
@@ -213,7 +213,7 @@
 - (void)shareLog {
     NSString *path = EZLogGetPath();
     if (![[NSFileManager defaultManager] fileExistsAtPath:path]) {
-        [self showAlertWithTitle:@"Log Missing" message:@"System log file not found."];
+        [self showAlertWithTitle:NSLocalizedString(@"SystemLog.LogMissing", nil) message:NSLocalizedString(@"SystemLog.SystemLogFileNotFound", nil)];
         return;
     }
     NSURL *fileURL = [NSURL fileURLWithPath:path];

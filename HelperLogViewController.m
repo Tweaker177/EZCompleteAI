@@ -162,7 +162,7 @@
     _thumbBadge.font              = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
     _thumbBadge.textColor         = [UIColor whiteColor];
     _thumbBadge.backgroundColor   = [UIColor systemTealColor];
-    _thumbBadge.text              = @"  📎  Tap to preview  ";
+    _thumbBadge.text              = NSLocalizedString(@"HelperLog.TapToPreview", nil);
     _thumbBadge.layer.cornerRadius = 7;
     _thumbBadge.clipsToBounds     = YES;
     _thumbBadge.hidden            = NO;
@@ -562,7 +562,7 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Helper Log";
+    self.title = NSLocalizedString(@"HelperLog.HelperLog", nil);
     self.view.backgroundColor = [UIColor systemGroupedBackgroundColor];
     self.thumbCache = [NSMutableDictionary dictionary];
 
@@ -584,7 +584,7 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
     self.navigationItem.leftBarButtonItem = closeItem;
 
     UIBarButtonItem *systemLogItem = [[UIBarButtonItem alloc]
-        initWithTitle:@"System Log"
+        initWithTitle:NSLocalizedString(@"HelperLog.SystemLog", nil)
                 style:UIBarButtonItemStylePlain
                target:self
                action:@selector(openSystemLog)];
@@ -598,7 +598,7 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
         initWithBarButtonSystemItem:UIBarButtonSystemItemRefresh
                              target:self action:@selector(refreshLog)];
     UIBarButtonItem *clearItem = [[UIBarButtonItem alloc]
-        initWithTitle:@"Clear" style:UIBarButtonItemStylePlain
+        initWithTitle:NSLocalizedString(@"HelperLog.Clear", nil) style:UIBarButtonItemStylePlain
                target:self action:@selector(confirmClearLog)];
     clearItem.tintColor = [UIColor systemRedColor];
 
@@ -619,7 +619,7 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
 
 - (void)setupSearchBar {
     self.searchBar = [[UISearchBar alloc] init];
-    self.searchBar.placeholder  = @"Filter log…";
+    self.searchBar.placeholder  = NSLocalizedString(@"HelperLog.FilterLog", nil);
     self.searchBar.delegate     = self;
     self.searchBar.autocorrectionType    = UITextAutocorrectionTypeNo;
     self.searchBar.autocapitalizationType = UITextAutocapitalizationTypeNone;
@@ -646,7 +646,7 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
     self.emptyLabel = [[UILabel alloc] init];
     self.emptyLabel.adjustsFontSizeToFitWidth = YES;
     self.emptyLabel.minimumScaleFactor = 0.5;
-    self.emptyLabel.text          = @"Log file is empty.";
+    self.emptyLabel.text          = NSLocalizedString(@"HelperLog.LogFileIsEmpty", nil);
     self.emptyLabel.textAlignment = NSTextAlignmentCenter;
     self.emptyLabel.textColor     = [UIColor secondaryLabelColor];
     self.emptyLabel.font          = [UIFont systemFontOfSize:16];
@@ -735,7 +735,7 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
             self.title = flat.count
                 ? [NSString stringWithFormat:@"Helper Log (%lu runs, %lu entries)",
                    (unsigned long)reversedRuns.count, (unsigned long)flat.count]
-                : @"Helper Log";
+                : NSLocalizedString(@"HelperLog.HelperLog", nil);
             [self.tableView reloadData];
             [self updateEmptyLabel];
             [self generateThumbnailsIfNeeded];
@@ -894,7 +894,7 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
     if (noData) {
         self.emptyLabel.text = self.searchTerm.length
             ? @"No log entries match that filter."
-            : @"Log file is empty or could not be read.";
+            : NSLocalizedString(@"HelperLog.LogFileIsEmptyOrCould", nil);
     }
 }
 
@@ -968,13 +968,13 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
 - (void)refreshLog {
     self.thumbCache = [NSMutableDictionary dictionary];
     [self loadLog];
-    [self showToast:@"🔄 Log refreshed"];
+    [self showToast:NSLocalizedString(@"HelperLog.LogRefreshed", nil)];
 }
 
 - (void)shareLog {
     NSString *path = [self logFilePath];
     if (![[NSFileManager defaultManager] fileExistsAtPath:path]) {
-        [self showToast:@"⚠️ Log file not found"];
+        [self showToast:NSLocalizedString(@"HelperLog.LogFileNotFound", nil)];
         return;
     }
     NSURL *fileURL = [NSURL fileURLWithPath:path];
@@ -986,15 +986,15 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
 
 - (void)confirmClearLog {
     UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:@"Clear Log?"
-                         message:@"All log entries will be permanently deleted."
+        alertControllerWithTitle:NSLocalizedString(@"HelperLog.ClearLog", nil)
+                         message:NSLocalizedString(@"HelperLog.AllLogEntriesWillBePermanently", nil)
                   preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Clear"
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"HelperLog.Clear", nil)
                                              style:UIAlertActionStyleDestructive
                                            handler:^(UIAlertAction *_) {
         [self clearLog];
     }]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel"
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"HelperLog.Cancel", nil)
                                              style:UIAlertActionStyleCancel
                                            handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
@@ -1005,7 +1005,7 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
     NSError *err = nil;
     [@"" writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:&err];
     if (err) {
-        [self showToast:@"⚠️ Could not clear log"];
+        [self showToast:NSLocalizedString(@"HelperLog.CouldNotClearLog", nil)];
     } else {
         self.thumbCache   = [NSMutableDictionary dictionary];
         self.allEntries   = @[];
@@ -1013,7 +1013,7 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
         self.displayedRuns = @[];
         [self.tableView reloadData];
         [self updateEmptyLabel];
-        [self showToast:@"🗑️ Log cleared"];
+        [self showToast:NSLocalizedString(@"HelperLog.LogCleared", nil)];
         EZLog(EZLogLevelInfo, @"HELPERLOG", @"Log file cleared by user");
     }
 }
@@ -1139,7 +1139,7 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
                                  forIndexPath:indexPath];
         cell.textLabel.text      = self.searchTerm.length
             ? @"No entries match that filter."
-            : @"Log file is empty.";
+            : NSLocalizedString(@"HelperLog.LogFileIsEmpty", nil);
         cell.textLabel.textColor  = [UIColor secondaryLabelColor];
         cell.textLabel.textAlignment = NSTextAlignmentCenter;
         cell.userInteractionEnabled  = NO;
@@ -1178,7 +1178,7 @@ didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     if (!path.length) return;
 
     if (![[NSFileManager defaultManager] fileExistsAtPath:path]) {
-        [self showToast:@"⚠️ File not found on disk"];
+        [self showToast:NSLocalizedString(@"HelperLog.FileNotFoundOnDisk", nil)];
         return;
     }
 

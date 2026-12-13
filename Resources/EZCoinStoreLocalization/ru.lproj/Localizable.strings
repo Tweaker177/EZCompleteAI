@@ -44,7 +44,7 @@
 
 "EZCoinStore.Badge.Ultra" = "ULTRA";
 "EZCoinStore.Badge.Power" = "POWER";
-"EZCoinStore.Badge.Enterprise" = "ENTERPRISE";
+"EZCoinStore.Badge.Enterprise" = "MAX";
 
 "EZCoinStore.TopUp.Starter" = "Стартовый пакет монет";
 
@@ -74,11 +74,11 @@
 
 "EZCoinStore.Section.OneTimeTopUps" = "РАЗОВЫЕ ПОПОЛНЕНИЯ";
 
-"EZCoinStore.DailyCoins" = "🎁 Ежедневные монеты";
+"EZCoinStore.DailyCoins" = "🎁 Монеты + спины бесплатно · 4 ч";
 
-"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld монет!";
+"EZCoinStore.DailyCoins.FreeFormat" = "🎁 +%ld монет + спины!";
 
-"EZCoinStore.DailyCoins.Free" = "🎁 Бесплатные монеты!";
+"EZCoinStore.DailyCoins.Free" = "🎁 Монеты + спины бесплатно!";
 
 "EZCoinStore.DailyCoins.NextHours" = "🎁 Далее: %ld ч %ld мин";
 
@@ -90,7 +90,7 @@
 
 "EZCoinStore.Alert.NotSignedIn" = "Не выполнен вход в систему";
 
-"EZCoinStore.Alert.SignInDailyCoins" = "Пожалуйста, войдите в систему, чтобы получить свои ежедневные монеты.";
+"EZCoinStore.Alert.SignInDailyCoins" = "Пожалуйста, войдите, чтобы получить бесплатные монеты и спины.";
 
 "EZCoinStore.Alert.NetworkError" = "Сетевая ошибка";
 
@@ -146,3 +146,14 @@
 "EZCoinStore.FreeSpins.Message" = "У вас %ld бесплатных спинов в Brainrot Slots — крутите!";
 "EZCoinStore.FreeSpins.PlayNow" = "Играть";
 "EZCoinStore.FreeSpins.Later" = "Позже";
+"EZCoinStore.RecommendedPlanTitle" = "Отличный план для вас";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Greeting.Thanksgiving" = "🦃 С Днём благодарения!";
+"EZCoinStore.Greeting.Winter" = "🎄 С праздниками!";
+"EZCoinStore.Sale.EndsInFormat" = "⏰ Заканчивается через %@";
+"EZCoinStore.Sale.NormallyFormat" = "Обычно %@ монет";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "Первый расчётный период получает %ldX монет";
+"EZCoinStore.WebStore.Title" = "Покупай монеты на нашем сайте";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX МОНЕТ на каждый пакет + твой первый период подписки";
+"EZCoinStore.WebStore.Hint" = "Открывает веб-магазин EZ Coin в Safari";

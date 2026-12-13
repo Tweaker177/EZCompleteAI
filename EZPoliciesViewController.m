@@ -116,7 +116,7 @@ static NSString *EZFullPrivacyText(void) {
     @"OpenAI — When you use chat, image generation, transcription, or video features, your "
     @"prompts are transmitted to OpenAI's API. OpenAI may retain and use this data per their "
     @"privacy policy (openai.com/policies/privacy-policy). By using these features you "
-    @"acknowledge your prompts are shared with OpenAI.\n\n"
+    @"acknowledge your prompts are shared with OpenAI.\\n\\n"
 
     @"ElevenLabs — When you use text-to-speech or voice cloning, your text and audio are "
     @"transmitted to ElevenLabs' API. ElevenLabs may retain and use this data per their "
@@ -139,7 +139,7 @@ static NSString *EZFullPrivacyText(void) {
     @"Namecheap — Namecheap provides domain registration and DNS-related infrastructure for our domain. "
     @"Namecheap may process limited technical DNS or service information needed to operate that infrastructure "
     @"under its privacy policy (namecheap.com/legal/general/privacy-policy). We do not provide Namecheap with "
-    @"your EZCompleteAI account profile, prompts, or payment information.\n\n"
+    @"your EZCompleteAI account profile, prompts, or payment information.\\n\\n"
 
     @"NO OTHER SHARING\n"
     @"Beyond the service providers identified above and disclosures required by law, your data is not sold, rented, or shared with anyone. "
@@ -177,7 +177,7 @@ static NSString *EZFullRefundText(void) {
     @"WHEN YOU ARE ELIGIBLE FOR A REFUND\n"
     @"• A technical error caused coins to be deducted without delivering content\n"
     @"• Coins were deducted multiple times for a single request (duplicate charge bug)\n"
-    @"• A confirmed billing error caused the wrong coin amount to be charged\n\n"
+    @"• A confirmed billing error caused the wrong coin amount to be charged\\n\\n"
 
     @"NOT ELIGIBLE\n"
     @"• Dissatisfaction with AI-generated content quality\n"
@@ -190,7 +190,7 @@ static NSString *EZFullRefundText(void) {
     @"2. Include a description of what happened and attach your coin usage log "
     @"(the toggle in the support form does this automatically).\n"
     @"3. We will review your log against our server records within 5 business days.\n"
-    @"4. If an error is confirmed, coins will be restored or a payment refund issued.\n\n"
+    @"4. If an error is confirmed, coins will be restored or a payment refund issued.\\n\\n"
 
     @"IMPORTANT: Contact us first before filing a PayPal or Apple dispute. Filing a "
     @"chargeback without contacting us may result in account suspension.\n\n"
