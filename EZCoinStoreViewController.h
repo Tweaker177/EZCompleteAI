@@ -20,6 +20,14 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic, copy, nullable) NSString *triggeringFeatureName;
     /// Optional: the feature name that triggered the low-coins state (e.g. "GPT-5 chat")
+
+@property (nonatomic, copy, nullable) NSString *preselectedPlanTier;
+    /// Optional tier ID (e.g. @"ultra" or @"power") the caller already
+    /// had the user choose, such as the onboarding which-plan screen.
+    /// When set before presentation it wins over the purchase-history
+    /// default for both the recommended and the selected plan, and
+    /// counts as a touched selection so entitlement refreshes do not
+    /// override it. The user can still tap a different plan in the store.
 @end
 
 NS_ASSUME_NONNULL_END

@@ -53,6 +53,7 @@ typedef NS_ENUM(NSInteger, EZOnboardingStep) {
 @property (nonatomic, strong) UIScrollView *scrollView;
 @property (nonatomic, strong) UIStackView *optionsStack;
 @property (nonatomic, strong) UIButton *skipButton;
+@property (nonatomic, copy) NSArray<NSString *> *planCardTiers; // Store tier ID per plan card, indexed by card tag (0 recommended, 1 alternative)
 @end
 
 @implementation EZFirstRunTutorialViewController
@@ -77,9 +78,18 @@ typedef NS_ENUM(NSInteger, EZOnboardingStep) {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     if (![defaults boolForKey:[self completionKey]]) return NO;
     NSTimeInterval landedAt = [defaults doubleForKey:[self planPendingKey]];
+    if (landedAt <= 0) return NO;
+    NSTimeInterval pendingAge = [[NSDate date] timeIntervalSince1970] - landedAt;
+    // A pending choice left unshown for over a week is stale — the
+    // moment has passed, so clear it silently instead of surfacing
+    // the which-plan screen out of nowhere on some later return home.
+    if (pendingAge > 7 * 24 * 60 * 60) {
+        [defaults removeObjectForKey:[self planPendingKey]];
+        return NO;
+    }
     // Give the feature its moment first: eligible a minute after landing,
     // presented on the next return home.
-    return landedAt > 0 && [[NSDate date] timeIntervalSince1970] - landedAt > 60;
+    return pendingAge > 60;
 }
 
 + (instancetype)planChoiceViewController {
@@ -437,14 +447,19 @@ typedef NS_ENUM(NSInteger, EZOnboardingStep) {
         @"name": NSLocalizedString(@"EZCoinStore.Tier.Ultra", nil),
         @"coins": @"2,000",
         @"price": NSLocalizedString(@"EZCoinStore.Tier.UltraPrice", nil),
+        @"tier": @"ultra",
     };
     NSDictionary *power = @{
         @"name": NSLocalizedString(@"EZCoinStore.Tier.Power", nil),
         @"coins": @"7,000",
         @"price": NSLocalizedString(@"EZOnboard.Plan.PowerPrice", nil),
+        @"tier": @"power",
     };
     NSDictionary *recommended = everPurchased ? power : ultra;
     NSDictionary *alternative = everPurchased ? ultra : power;
+    // Remember which store tier each card stands for, by card tag, so
+    // the tap can carry the user's actual choice into the store.
+    self.planCardTiers = @[recommended[@"tier"], alternative[@"tier"]];
     [self.optionsStack addArrangedSubview:
         [self planCardWithName:recommended[@"name"] coins:recommended[@"coins"]
                          price:recommended[@"price"] recommended:YES tag:0]];
@@ -507,12 +522,22 @@ typedef NS_ENUM(NSInteger, EZOnboardingStep) {
 - (void)planTapped:(UIButton *)sender {
     [[NSUserDefaults standardUserDefaults]
         removeObjectForKey:[EZFirstRunTutorialViewController planPendingKey]];
+    // The card the user tapped is the choice: carry its tier into
+    // the store instead of letting the store re-derive a default
+    // from purchase history, which would silently undo a tap on
+    // the alternative plan.
+    NSString *chosenTier = nil;
+    if (sender.tag >= 0 && sender.tag < (NSInteger)self.planCardTiers.count) {
+        chosenTier = self.planCardTiers[(NSUInteger)sender.tag];
+    }
     __weak UIViewController *presenter = self.presentingViewController;
     [self dismissViewControllerAnimated:YES completion:^{
         if (!presenter) return;
-        // The existing store carries the same preselection and the
-        // purchase flow; onboarding does not fork payment logic.
+        // The existing store carries the purchase flow; onboarding
+        // does not fork payment logic. It only tells the store
+        // which plan was chosen here.
         EZCoinStoreViewController *store = [EZCoinStoreViewController new];
+        store.preselectedPlanTier = chosenTier;
         UINavigationController *nav = [[UINavigationController alloc]
             initWithRootViewController:store];
         nav.modalPresentationStyle = UIModalPresentationFormSheet;
