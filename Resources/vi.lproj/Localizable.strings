@@ -1653,7 +1653,7 @@
 "BRCommunityAdmin.Restore" = "Khôi phục";
 "BRCommunityAdmin.Hide" = "Ẩn";
 "BRCommunityAdmin.Untitled" = "Chưa có tiêu đề";
-"BRCommunityAdmin.Delete" = "Xóa \\"%@\\"?";
+"BRCommunityAdmin.Delete" = "Xóa \"%@\"?";
 "BRCommunityAdmin.ThisPermanentlyRemovesTheGameAnd" = "Thao tác này xóa vĩnh viễn trò chơi và mọi nội dung của nó khỏi thư viện cộng đồng. Không thể hoàn tác.";
 "BRCommunityAdmin.DeleteForever" = "Xóa vĩnh viễn";
 "BRCommunityAdmin.Cancel" = "Hủy";
@@ -1702,20 +1702,20 @@
 "BRGamePicker.Community" = "Cộng đồng";
 "BRGamePicker.Report" = "Báo cáo";
 "BRGamePicker.Delete" = "Xóa";
-"BRGamePicker.Delete1BDF" = "Xóa \\"%@\\"?";
+"BRGamePicker.Delete1BDF" = "Xóa \"%@\"?";
 "BRGamePicker.ThisPermanentlyRemovesTheGameAnd" = "Thao tác này xóa vĩnh viễn trò chơi và hình ảnh của nó.";
 "BRGamePicker.Cancel" = "Hủy";
 "BRGamePicker.NetworkError" = "Lỗi mạng.";
 "BRGamePicker.FailedToLoadCommunityGamesPlease" = "Không tải được trò chơi cộng đồng. Vui lòng thử lại.";
 "BRGamePicker.Untitled" = "Chưa có tiêu đề";
-"BRGamePicker.Report0523" = "Báo cáo \\"%@\\"?";
+"BRGamePicker.Report0523" = "Báo cáo \"%@\"?";
 "BRGamePicker.ThisFlagsTheGameForReview" = "Thao tác này gắn cờ trò chơi để xem xét và sẽ tự động ẩn khi đủ người chơi báo cáo.";
 "BRGamePicker.SignInRequired" = "Yêu cầu đăng nhập";
 "BRGamePicker.PleaseSignInToReportGames" = "Vui lòng đăng nhập để báo cáo trò chơi.";
 "BRGamePicker.CouldnTReport" = "Không thể báo cáo";
 "BRGamePicker.FailedToSubmitReportPleaseTry" = "Gửi báo cáo thất bại. Vui lòng thử lại.";
 "BRGamePicker.ThanksThisGameHasBeenReported" = "Cảm ơn — trò chơi này đã được báo cáo để xem xét.";
-"BRGamePicker.Share" = "Chia sẻ \\"%@\\"?";
+"BRGamePicker.Share" = "Chia sẻ \"%@\"?";
 "BRGamePicker.YourTitlePremiseAndImagesWill" = "Tiêu đề, tiền đề và hình ảnh của bạn sẽ hiển thị với bất kỳ ai duyệt hoặc tải xuống thư viện cộng đồng. Nội dung này được xuất bản ngay lập tức.";
 "BRGamePicker.ShareToCommunity" = "Chia sẻ với cộng đồng";
 "BRGamePicker.CouldnTShare" = "Không thể chia sẻ";
@@ -2072,7 +2072,7 @@
 "EZCommunityQueue.CouldnTReject" = "Không thể từ chối";
 "EZCommunityQueue.ThisSong" = "bài hát này";
 "EZCommunityQueue.RemoveFromPlaylist" = "Loại khỏi danh sách phát?";
-"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\\"%@\\" sẽ bị loại khỏi danh sách phát. Không có gì bị xóa — lượt phát và lượt thích được giữ, và bạn có thể khôi phục từ danh sách Đã loại bỏ.";
+"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\"%@\" sẽ bị loại khỏi danh sách phát. Không có gì bị xóa — lượt phát và lượt thích được giữ, và bạn có thể khôi phục từ danh sách Đã loại bỏ.";
 "EZCommunityQueue.Cancel" = "Hủy";
 "EZCommunityQueue.CouldnTRemove" = "Không thể loại bỏ";
 "EZCommunityQueue.CouldnTRestore" = "Không thể khôi phục";
@@ -2191,7 +2191,7 @@
 "EZInsurancePolicyDetail.Error" = "Lỗi";
 "EZLocalFileTools.LocalFileResultNNEnd" = "[Kết quả tệp cục bộ — %@]\n%@\n[Kết thúc kết quả tệp cục bộ]";
 "EZLocalFileTools.ListLocalFiles" = "list_local_files: %@";
-"EZLocalFileTools.IsEmpty" = "\\"%@\\" trống.";
+"EZLocalFileTools.IsEmpty" = "\"%@\" trống.";
 "EZLocalFileTools.ReadLocalFile" = "read_local_file: %@";
 "EZLocalFileTools.NoName" = "(không có tên)";
 "EZMemorySummary.TapFactToEdit" = "✏️ Chạm dữ kiện để chỉnh sửa";
@@ -2366,7 +2366,7 @@
 ".BuyCoinsOnOurWebsite" = "Mua xu trên trang web của chúng tôi";
 ".UserQuestion" = "%@[Câu hỏi người dùng]: %@";
 ".ModelGptImage25Flare" = "Mô hình: gpt-image-2.5-flare";
-".PreviousImagePromptWasNowCreate" = "Lời nhắc hình trước là: \\"%@\\". Bây giờ tạo: %@";
+".PreviousImagePromptWasNowCreate" = "Lời nhắc hình trước là: \"%@\". Bây giờ tạo: %@";
 ".ValidatedHelperAnswerVerifyOrUpdate" = "[Câu trả lời trợ lý đã xác thực — xác minh hoặc cập nhật bằng tìm kiếm web:]\n%@\n\n[Tin nhắn người dùng]\n%@";
 ".AttachedFile" = "[Tệp đính kèm:";
 ".NNAttachedFileContextN" = "%@\n\n[Bối cảnh tệp đính kèm]\n%@";
@@ -2383,7 +2383,7 @@
 ".DeleteThisChat" = "Xóa trò chuyện này?";
 ".ThisConversationWillBePermanentlyDeleted" = "Cuộc trò chuyện này sẽ bị xóa vĩnh viễn.";
 ".Delete" = "Xóa";
-".UserPromptNcontextUserHasA" = "Lời nhắc người dùng: \\"%@\\"\nBối cảnh: Người dùng có hình đã tạo trước đó khả dụng.";
+".UserPromptNcontextUserHasA" = "Lời nhắc người dùng: \"%@\"\nBối cảnh: Người dùng có hình đã tạo trước đó khả dụng.";
 ".Image" = "HÌNH";
 ".Tier2Classifier" = "Bộ phân loại cấp 2: %@ → %@";
 ".TimeUnavailable" = "thời gian không khả dụng";
@@ -2412,7 +2412,7 @@
 ".ForgetThese" = "Quên những điều này";
 ".Memory" = "BỘ NHỚ";
 ".UpdateMemoryForgetConfirmedRemovedLu" = "update_memory forget (đã xác nhận) đã loại bỏ %lu mục hiển thị khớp '%@'";
-".CreatedTheSoundAndSavedIt" = "Đã tạo âm thanh \\"%@\\" và lưu trong Âm thanh. ID âm thanh: %@. Âm thanh khả dụng trong trò chuyện này với nút Phát.";
+".CreatedTheSoundAndSavedIt" = "Đã tạo âm thanh \"%@\" và lưu trong Âm thanh. ID âm thanh: %@. Âm thanh khả dụng trong trò chuyện này với nút Phát.";
 ".IndexedCompletedChatSound" = "Đã lập chỉ mục âm thanh trò chuyện hoàn tất %@";
 ".YourSong" = "bài hát của bạn";
 ".Github" = "GitHub";
@@ -2428,7 +2428,7 @@
 ".NotNow3049" = "Để sau";
 ".Download" = "Tải xuống";
 ".SkippedChatMusicMemoryMissingSession" = "Đã bỏ qua bộ nhớ nhạc trò chuyện: thiếu mã phiên hoặc lời nhắc bài hát";
-".SongCompletedItIsShownIn" = "Bài hát \\"%@\\" hoàn tất; hiển thị trong trò chuyện với nút Phát và Chia sẻ và đã lưu trong AI Music. Yêu cầu: %@";
+".SongCompletedItIsShownIn" = "Bài hát \"%@\" hoàn tất; hiển thị trong trò chuyện với nút Phát và Chia sẻ và đã lưu trong AI Music. Yêu cầu: %@";
 ".Select" = "Chọn";
 ".React" = "Phản ứng";
 ".RemoveReaction" = "Loại bỏ phản ứng";
@@ -2541,8 +2541,8 @@
 "EZMusic.Action.Unfavorite" = "Bỏ yêu thích";
 "EZMusic.Action.Favorite" = "Yêu thích";
 "EZMusic.Remix.SeedStyle" = "Bản phối lại mới của bài hát này — phối khí và năng lượng mới, dựa trên phong cách của nó: %@";
-"EZMusic.Remix.SeedArtist" = "Bản phối lại mới của \\"%@\\" bởi %@ — phối khí và năng lượng mới, cùng linh hồn.";
-"EZMusic.Remix.SeedTitle" = "Bản phối lại mới của \\"%@\\" — phối khí và năng lượng mới, cùng linh hồn.";
+"EZMusic.Remix.SeedArtist" = "Bản phối lại mới của \"%@\" bởi %@ — phối khí và năng lượng mới, cùng linh hồn.";
+"EZMusic.Remix.SeedTitle" = "Bản phối lại mới của \"%@\" — phối khí và năng lượng mới, cùng linh hồn.";
 "EZMusic.Remix.FailedTitle" = "Không thể bắt đầu phối lại";
 "EZMusic.Remix.StartedTitle" = "Đã bắt đầu phối lại";
 "EZMusic.Remix.StartedMessage" = "Bản phối lại của bạn đang được sáng tác. Nó sẽ xuất hiện trong Thư viện khi sẵn sàng.";
@@ -2703,3 +2703,6 @@
 "EZRewards.MinLeft" = "%1$@ · còn %2$ld phút";
 "EZRewards.NoCharmsYet" = "Chưa có bùa nào. Hoàn thành nhiệm vụ để nhận, rồi kích hoạt tại đây khi bạn muốn.";
 "BRSlotChatBar.BigWinAnnouncement" = "%1$@ vừa thắng %2$@ xu trong %3$@";
+
+"Cancel" = "Hủy";
+"OK" = "OK";

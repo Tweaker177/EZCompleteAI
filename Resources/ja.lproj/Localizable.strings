@@ -1653,7 +1653,7 @@
 "BRCommunityAdmin.Restore" = "復元";
 "BRCommunityAdmin.Hide" = "非表示";
 "BRCommunityAdmin.Untitled" = "無題";
-"BRCommunityAdmin.Delete" = "\\"%@\\" を削除しますか？";
+"BRCommunityAdmin.Delete" = "\"%@\" を削除しますか？";
 "BRCommunityAdmin.ThisPermanentlyRemovesTheGameAnd" = "ゲームとその全アセットがコミュニティライブラリから完全に削除されます。元に戻せません。";
 "BRCommunityAdmin.DeleteForever" = "完全に削除";
 "BRCommunityAdmin.Cancel" = "キャンセル";
@@ -1702,20 +1702,20 @@
 "BRGamePicker.Community" = "コミュニティ";
 "BRGamePicker.Report" = "報告";
 "BRGamePicker.Delete" = "削除";
-"BRGamePicker.Delete1BDF" = "\\"%@\\" を削除しますか？";
+"BRGamePicker.Delete1BDF" = "\"%@\" を削除しますか？";
 "BRGamePicker.ThisPermanentlyRemovesTheGameAnd" = "ゲームとその画像が完全に削除されます。";
 "BRGamePicker.Cancel" = "キャンセル";
 "BRGamePicker.NetworkError" = "ネットワークエラー。";
 "BRGamePicker.FailedToLoadCommunityGamesPlease" = "コミュニティゲームの読み込みに失敗しました。もう一度お試しください。";
 "BRGamePicker.Untitled" = "無題";
-"BRGamePicker.Report0523" = "\\"%@\\" を報告しますか？";
+"BRGamePicker.Report0523" = "\"%@\" を報告しますか？";
 "BRGamePicker.ThisFlagsTheGameForReview" = "ゲームが審査対象としてマークされ、十分なプレイヤーが報告すると自動的に非表示になります。";
 "BRGamePicker.SignInRequired" = "サインインが必要です";
 "BRGamePicker.PleaseSignInToReportGames" = "ゲームを報告するにはサインインしてください。";
 "BRGamePicker.CouldnTReport" = "報告できませんでした";
 "BRGamePicker.FailedToSubmitReportPleaseTry" = "報告の送信に失敗しました。もう一度お試しください。";
 "BRGamePicker.ThanksThisGameHasBeenReported" = "ありがとうございます — このゲームは審査用に報告されました。";
-"BRGamePicker.Share" = "\\"%@\\" を共有しますか？";
+"BRGamePicker.Share" = "\"%@\" を共有しますか？";
 "BRGamePicker.YourTitlePremiseAndImagesWill" = "タイトル、前提、画像がコミュニティライブラリを閲覧・ダウンロードする全員に見えるようになります。すぐに公開されます。";
 "BRGamePicker.ShareToCommunity" = "コミュニティに共有";
 "BRGamePicker.CouldnTShare" = "共有できませんでした";
@@ -2072,7 +2072,7 @@
 "EZCommunityQueue.CouldnTReject" = "却下できませんでした";
 "EZCommunityQueue.ThisSong" = "この曲";
 "EZCommunityQueue.RemoveFromPlaylist" = "プレイリストから削除しますか？";
-"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\\"%@\\" はプレイリストから外れます。何も削除されません — 再生数と「いいね」は保持され、削除済みリストから復元できます。";
+"EZCommunityQueue.WillComeOffThePlaylistNothing" = "\"%@\" はプレイリストから外れます。何も削除されません — 再生数と「いいね」は保持され、削除済みリストから復元できます。";
 "EZCommunityQueue.Cancel" = "キャンセル";
 "EZCommunityQueue.CouldnTRemove" = "削除できませんでした";
 "EZCommunityQueue.CouldnTRestore" = "復元できませんでした";
@@ -2191,7 +2191,7 @@
 "EZInsurancePolicyDetail.Error" = "エラー";
 "EZLocalFileTools.LocalFileResultNNEnd" = "[ローカルファイル結果 — %@]\n%@\n[ローカルファイル結果終了]";
 "EZLocalFileTools.ListLocalFiles" = "list_local_files: %@";
-"EZLocalFileTools.IsEmpty" = "\\"%@\\" は空です。";
+"EZLocalFileTools.IsEmpty" = "\"%@\" は空です。";
 "EZLocalFileTools.ReadLocalFile" = "read_local_file: %@";
 "EZLocalFileTools.NoName" = "（名前なし）";
 "EZMemorySummary.TapFactToEdit" = "✏️ 事実をタップして編集";
@@ -2366,7 +2366,7 @@
 ".BuyCoinsOnOurWebsite" = "ウェブサイトでコインを購入";
 ".UserQuestion" = "%@[ユーザーの質問]: %@";
 ".ModelGptImage25Flare" = "モデル：gpt-image-2.5-flare";
-".PreviousImagePromptWasNowCreate" = "前の画像プロンプトは \\"%@\\" でした。今作成：%@";
+".PreviousImagePromptWasNowCreate" = "前の画像プロンプトは \"%@\" でした。今作成：%@";
 ".ValidatedHelperAnswerVerifyOrUpdate" = "[検証済みヘルパー回答 — Web検索で確認または更新：]\n%@\n\n[ユーザーメッセージ]\n%@";
 ".AttachedFile" = "[添付ファイル：";
 ".NNAttachedFileContextN" = "%@\n\n[添付ファイルの文脈]\n%@";
@@ -2383,7 +2383,7 @@
 ".DeleteThisChat" = "このチャットを削除しますか？";
 ".ThisConversationWillBePermanentlyDeleted" = "この会話は完全に削除されます。";
 ".Delete" = "削除";
-".UserPromptNcontextUserHasA" = "ユーザープロンプト：\\"%@\\"\n文脈：ユーザーは以前生成した画像を利用できます。";
+".UserPromptNcontextUserHasA" = "ユーザープロンプト：\"%@\"\n文脈：ユーザーは以前生成した画像を利用できます。";
 ".Image" = "画像";
 ".Tier2Classifier" = "ティア2分類器：%@ → %@";
 ".TimeUnavailable" = "時刻利用不可";
@@ -2412,7 +2412,7 @@
 ".ForgetThese" = "これらを忘れる";
 ".Memory" = "メモリー";
 ".UpdateMemoryForgetConfirmedRemovedLu" = "update_memory forget（確認済み）— '%2$@' に一致する表示項目 %1$lu 件を削除しました";
-".CreatedTheSoundAndSavedIt" = "サウンド \\"%@\\" を作成し、Soundsに保存しました。サウンドID：%@。サウンドは再生ボタン付きでこのチャットで利用できます。";
+".CreatedTheSoundAndSavedIt" = "サウンド \"%@\" を作成し、Soundsに保存しました。サウンドID：%@。サウンドは再生ボタン付きでこのチャットで利用できます。";
 ".IndexedCompletedChatSound" = "完了したチャットサウンド %@ をインデックスしました";
 ".YourSong" = "あなたの曲";
 ".Github" = "GitHub";
@@ -2428,7 +2428,7 @@
 ".NotNow3049" = "後で";
 ".Download" = "ダウンロード";
 ".SkippedChatMusicMemoryMissingSession" = "チャット音楽メモリーをスキップ：セッショントークンまたは曲プロンプトがありません";
-".SongCompletedItIsShownIn" = "曲 \\"%@\\" が完了しました。再生・共有ボタン付きでチャットに表示され、AI Musicに保存されています。リクエスト：%@";
+".SongCompletedItIsShownIn" = "曲 \"%@\" が完了しました。再生・共有ボタン付きでチャットに表示され、AI Musicに保存されています。リクエスト：%@";
 ".Select" = "選択";
 ".React" = "リアクション";
 ".RemoveReaction" = "リアクションを削除";
@@ -2541,8 +2541,8 @@
 "EZMusic.Action.Unfavorite" = "お気に入り解除";
 "EZMusic.Action.Favorite" = "お気に入り";
 "EZMusic.Remix.SeedStyle" = "この曲の新しいリミックス — 新しいアレンジとエネルギー、そのスタイルに基づく：%@";
-"EZMusic.Remix.SeedArtist" = "%@ による \\"%@\\" の新しいリミックス — 新しいアレンジとエネルギー、同じ魂。";
-"EZMusic.Remix.SeedTitle" = "\\"%@\\" の新しいリミックス — 新しいアレンジとエネルギー、同じ魂。";
+"EZMusic.Remix.SeedArtist" = "%@ による \"%@\" の新しいリミックス — 新しいアレンジとエネルギー、同じ魂。";
+"EZMusic.Remix.SeedTitle" = "\"%@\" の新しいリミックス — 新しいアレンジとエネルギー、同じ魂。";
 "EZMusic.Remix.FailedTitle" = "リミックスを開始できませんでした";
 "EZMusic.Remix.StartedTitle" = "リミックス開始";
 "EZMusic.Remix.StartedMessage" = "リミックスを作曲中です。準備できたらライブラリに表示されます。";
@@ -2703,3 +2703,6 @@
 "EZRewards.MinLeft" = "%1$@ · 残り%2$ld分";
 "EZRewards.NoCharmsYet" = "お守りはまだありません。タスクを完了して獲得し、好きなときにここで有効化してください。";
 "BRSlotChatBar.BigWinAnnouncement" = "%1$@ が %3$@ で %2$@ コインを獲得しました";
+
+"Cancel" = "キャンセル";
+"OK" = "OK";
