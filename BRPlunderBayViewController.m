@@ -94,7 +94,8 @@ static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(b
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidBecomeActive) name:UIApplicationDidBecomeActiveNotification object:nil];
     // One title per page: the big in-view heading is this screen's only title; no nav-bar duplicate.
     self.view.backgroundColor = [UIColor colorWithRed:.02 green:.04 blue:.10 alpha:1];
-    self.betIndex = 1; // 20 coins
+    NSString *betKey = self.vipMode ? @"BRPlunderBayVIPBetIndex" : @"BRPlunderBayBetIndex";
+    self.betIndex = [[NSUserDefaults.standardUserDefaults objectForKey:betKey] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)[self betLadder].count - 1, [NSUserDefaults.standardUserDefaults integerForKey:betKey])) : 1; // default 20 coins
     UIBarButtonItem *backItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:NSLocalizedString(@"BRSlot.Navigation.Back", nil) action:@selector(backTapped)]];
     UIBarButtonItem *oddsItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) action:@selector(showOdds)]];
     BRHideSharedBarBackground(backItem);
@@ -197,8 +198,8 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
 }
 - (NSArray<NSNumber *> *)betLadder { return self.vipMode ? PlunderVIPBets() : PlunderBets(); }
 - (NSInteger)betCoins { return [self betLadder][self.betIndex].integerValue; }
-- (void)cycleBet { if (self.spinning || self.jackpotActive || self.freeSpinsRemaining) return; self.betIndex = (self.betIndex+1)%[self betLadder].count; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Plunder.BetValue", nil),(long)self.betCoins] forState:UIControlStateNormal]; [self checkBalanceSilently]; }
-- (void)maxBet { if (self.spinning || self.jackpotActive) return; if (self.freeSpinsRemaining == 0) { self.betIndex = (NSInteger)[self betLadder].count-1; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Plunder.BetValue", nil),(long)self.betCoins] forState:UIControlStateNormal]; [self checkBalanceSilently]; } [self spin]; }
+- (void)cycleBet { if (self.spinning || self.jackpotActive || self.freeSpinsRemaining) return; self.betIndex = (self.betIndex+1)%[self betLadder].count; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:self.vipMode ? @"BRPlunderBayVIPBetIndex" : @"BRPlunderBayBetIndex"]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Plunder.BetValue", nil),(long)self.betCoins] forState:UIControlStateNormal]; [self checkBalanceSilently]; }
+- (void)maxBet { if (self.spinning || self.jackpotActive) return; if (self.freeSpinsRemaining == 0) { self.betIndex = (NSInteger)[self betLadder].count-1; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:self.vipMode ? @"BRPlunderBayVIPBetIndex" : @"BRPlunderBayBetIndex"]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Plunder.BetValue", nil),(long)self.betCoins] forState:UIControlStateNormal]; [self checkBalanceSilently]; } [self spin]; }
 // Silent balance verification: refreshes the cached balance the spin path
 // trusts. Runs on screen entry paths and whenever the bet changes; never
 // blocks a spin and never puts a "checking" message on screen.

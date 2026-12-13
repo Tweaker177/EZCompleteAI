@@ -167,7 +167,9 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_slotSoundSettingChanged) name:BRSlotSoundSettingChangedNotification object:nil];
     // One title per page: the big in-view heading is this screen's only title; no nav-bar duplicate.
     self.view.backgroundColor = [UIColor colorWithRed:0.045 green:0.025 blue:0.09 alpha:1];
-    self.activeLineCount = 5; self.betPerLine = 1;
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    self.activeLineCount = [[defaults objectForKey:@"BRSlotClassicLines"] isKindOfClass:NSNumber.class] ? MAX(1, MIN(5, [defaults integerForKey:@"BRSlotClassicLines"])) : 5;
+    self.betPerLine = [[defaults objectForKey:@"BRSlotClassicBetPerLine"] isKindOfClass:NSNumber.class] ? MAX(1, MIN(5, [defaults integerForKey:@"BRSlotClassicBetPerLine"])) : 1;
     self.customImages = self.importedThemeImages.count ? self.importedThemeImages : [self loadCustomImages];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self slotNavigationButtonWithTitle:NSLocalizedString(@"BRSlot.Navigation.Back", nil) action:@selector(backTapped)]];
     self.navigationItem.rightBarButtonItems = @[
@@ -288,9 +290,9 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 }
 - (void)updateProgressiveBanner:(NSInteger)amount { if (amount <= 0) return; self.pendingProgressiveJackpot = amount; if (!self.progressiveBannerAnimating) { self.progressiveJackpot = amount; [self startProgressiveBannerCycle]; } }
 - (void)startProgressiveBannerCycle { if (self.jackpotBanner.bounds.size.width < 2) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self startProgressiveBannerCycle]; }); return; } self.progressiveBannerAnimating = YES; if (self.pendingProgressiveJackpot > 0) self.progressiveJackpot = self.pendingProgressiveJackpot; self.jackpotBannerLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Classic.Jackpot", nil), (long)self.progressiveJackpot]; [self.jackpotBannerLabel sizeToFit]; self.jackpotBannerLabel.transform = CGAffineTransformIdentity; CGFloat distance = self.jackpotBanner.bounds.size.width + self.jackpotBannerLabel.bounds.size.width; self.jackpotBannerLabel.center = CGPointMake(self.jackpotBanner.bounds.size.width + self.jackpotBannerLabel.bounds.size.width / 2, 15); [self refreshProgressiveJackpot]; [UIView animateWithDuration:MAX(7, distance / 30) delay:0 options:UIViewAnimationOptionCurveLinear animations:^{ self.jackpotBannerLabel.transform = CGAffineTransformMakeTranslation(-distance, 0); } completion:^(BOOL finished) { if (!finished) return; [self startProgressiveBannerCycle]; }]; }
-- (void)cycleLines { if (self.spinning || self.freeSpinsRemaining > 0) return; self.activeLineCount = self.activeLineCount % 5 + 1; [self setLinesButtonTitle]; [self checkBalanceSilently]; }
-- (void)cycleBetPerLine { if (self.spinning || self.freeSpinsRemaining > 0) return; self.betPerLine = self.betPerLine % 5 + 1; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; }
-- (void)maxBet { if (self.spinning || self.freeSpinsRemaining > 0) return; self.activeLineCount = 5; self.betPerLine = 5; [self setLinesButtonTitle]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; [self spin]; }
+- (void)cycleLines { if (self.spinning || self.freeSpinsRemaining > 0) return; self.activeLineCount = self.activeLineCount % 5 + 1; [NSUserDefaults.standardUserDefaults setInteger:self.activeLineCount forKey:@"BRSlotClassicLines"]; [self setLinesButtonTitle]; [self checkBalanceSilently]; }
+- (void)cycleBetPerLine { if (self.spinning || self.freeSpinsRemaining > 0) return; self.betPerLine = self.betPerLine % 5 + 1; [NSUserDefaults.standardUserDefaults setInteger:self.betPerLine forKey:@"BRSlotClassicBetPerLine"]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; }
+- (void)maxBet { if (self.spinning || self.freeSpinsRemaining > 0) return; self.activeLineCount = 5; self.betPerLine = 5; [NSUserDefaults.standardUserDefaults setInteger:self.activeLineCount forKey:@"BRSlotClassicLines"]; [NSUserDefaults.standardUserDefaults setInteger:self.betPerLine forKey:@"BRSlotClassicBetPerLine"]; [self setLinesButtonTitle]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; [self spin]; }
 
 // Silent balance verification: refreshes the cached balance the spin path
 // trusts. Runs on screen entry paths and whenever the bet changes; never

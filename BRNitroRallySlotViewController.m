@@ -349,8 +349,8 @@ static const int kNRPays[8][3] = {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    _lines = [defaults objectForKey:kNRLinesKey] ? MAX(1, MIN(NR_MAX_LINES, [defaults integerForKey:kNRLinesKey])) : NR_MAX_LINES;
-    _betIndex = [defaults objectForKey:kNRBetKey] ? MAX(0, MIN((NSInteger)NRBets().count - 1, [defaults integerForKey:kNRBetKey])) : 0;
+    _lines = [[defaults objectForKey:kNRLinesKey] isKindOfClass:NSNumber.class] ? MAX(1, MIN(NR_MAX_LINES, [defaults integerForKey:kNRLinesKey])) : NR_MAX_LINES;
+    _betIndex = [[defaults objectForKey:kNRBetKey] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)NRBets().count - 1, [defaults integerForKey:kNRBetKey])) : 0;
     _meterSize = 50;
     _meterNitro = MAX(0, MIN(_meterSize, [defaults integerForKey:kNRMeterKey]));
     self.reelViews = [NSMutableArray array];
@@ -1120,6 +1120,8 @@ static const int kNRPays[8][3] = {
     if (_busy) return;
     _lines = NR_MAX_LINES;
     _betIndex = (NSInteger)[self activeBets].count - 1;
+    [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:kNRLinesKey];
+    [NSUserDefaults.standardUserDefaults setInteger:_betIndex forKey:kNRBetKey];
     [self refreshLabels];
     [self checkBalanceSilently];
     [self spinTapped];
