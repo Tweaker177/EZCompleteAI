@@ -1448,7 +1448,7 @@
 "EZTTSEdit.UndoLastEdit" = "Undo last edit";
 "EZTTSEdit.ThatClipSAudioFileCould" = "That clip's audio file could not be found on disk.";
 "EZTTSEdit.CouldnTExportClip" = "Couldn't export clip";
-"EZTTSEdit.WaveformDragToSelectARange" = "WAVEFORM — DRAG TO SELECT A RANGE";
+"EZTTSEdit.WaveformDragToSelectARange" = "WAVEFORM — DRAG TO SELECT A RANGE · PINCH TO ZOOM";
 "EZTTSEdit.Silence" = "Silence";
 "EZTTSEdit.Normalize" = "Normalize";
 "EZTTSEdit.FadeIn" = "Fade In";

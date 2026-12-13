@@ -14,6 +14,11 @@
 @property (nonatomic) NSUInteger realtimeWriteIndex;
 
 // Display link for smooth progress updates (optional)
+// High-resolution peaks (max abs per ~48-frame bucket) retained from the
+// last static render, so a zoomed window draws real detail.
+@property (nonatomic, strong) NSMutableData *peakData; // floats
+@property (nonatomic) NSUInteger peakCount;
+
 @property (nonatomic, strong) CADisplayLink *displayLink;
 @property (nonatomic) CGFloat targetProgress;
 
@@ -43,6 +48,8 @@
 
     self.amplitudeCount = 0;
     self.cachedScale = 0;
+    _visibleWindowStart = 0.0;
+    _visibleWindowLength = 1.0;
 
     self.realtimeCount = 256;
     self.realtimeData = [NSMutableData dataWithLength:sizeof(float) * self.realtimeCount];
@@ -65,10 +72,18 @@
 
 #pragma mark - Public APIs
 
+- (void)setVisibleWindowStart:(CGFloat)start length:(CGFloat)length {
+    _visibleWindowLength = MAX(0.0001, MIN(1.0, length));
+    _visibleWindowStart = MAX(0.0, MIN(start, 1.0 - _visibleWindowLength));
+    [self setNeedsDisplay];
+}
+
 - (void)clear {
     @synchronized(self) {
         self.amplitudeCount = 0;
         self.amplitudesData = nil;
+        self.peakCount = 0;
+        self.peakData = nil;
     }
     [self setNeedsDisplay];
 }
@@ -135,9 +150,28 @@
         out[i] = fminf(1.0f, fmaxf(0.0f, val));
     }
 
+    // Retain fine peaks (~1 bucket per 48 frames, capped) for zoomed drawing.
+    NSUInteger bucket = MAX(1, (count + 4000000 - 1) / 4000000);
+    bucket = MAX(bucket, MIN((NSUInteger)48, count));
+    NSUInteger peaks = (count + bucket - 1) / bucket;
+    NSMutableData *peakData = [NSMutableData dataWithLength:sizeof(float) * peaks];
+    float *peakOut = (float *)peakData.mutableBytes;
+    for (NSUInteger i = 0; i < peaks; i++) {
+        NSUInteger start = i * bucket;
+        NSUInteger end = MIN(count, start + bucket);
+        float peak = 0.0f;
+        for (NSUInteger j = start; j < end; j++) {
+            float av = fabsf(samples[j]);
+            if (av > peak) peak = av;
+        }
+        peakOut[i] = fminf(1.0f, peak);
+    }
+
     @synchronized(self) {
         self.amplitudesData = data;
         self.amplitudeCount = targetWidth;
+        self.peakData = peakData;
+        self.peakCount = peaks;
     }
 
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -377,8 +411,13 @@
     NSUInteger count = 0;
     float *amps = NULL;
     @synchronized(self) {
-        count = self.amplitudeCount;
-        if (count > 0 && self.amplitudesData) amps = (float *)self.amplitudesData.bytes;
+        if (self.peakCount > 0 && self.peakData) {
+            count = self.peakCount;
+            amps = (float *)self.peakData.bytes;
+        } else {
+            count = self.amplitudeCount;
+            if (count > 0 && self.amplitudesData) amps = (float *)self.amplitudesData.bytes;
+        }
     }
 
     if (count == 0 || !amps) {
@@ -397,13 +436,27 @@
     UIBezierPath *pathLower = [UIBezierPath bezierPath];
     pathLower.lineWidth = self.lineWidth;
 
-    CGFloat xStep = width / (CGFloat)count;
-    if (xStep <= 0) xStep = 1.0;
+    // One column per point across the visible window; each column takes
+    // the max peak in its slice of the clip, so zooming reveals finer
+    // peaks instead of stretching the full-clip bars.
+    NSUInteger columns = MAX(1, (NSUInteger)ceil(width));
+    CGFloat xStep = width / (CGFloat)columns;
+    float *columnValues = (float *)malloc(sizeof(float) * columns);
+    if (!columnValues) return;
+    for (NSUInteger c = 0; c < columns; c++) {
+        CGFloat f0 = self.visibleWindowStart + self.visibleWindowLength * (CGFloat)c / (CGFloat)columns;
+        CGFloat f1 = self.visibleWindowStart + self.visibleWindowLength * (CGFloat)(c + 1) / (CGFloat)columns;
+        NSUInteger i0 = MIN(count - 1, (NSUInteger)(f0 * (CGFloat)count));
+        NSUInteger i1 = MAX(i0 + 1, MIN(count, (NSUInteger)ceil(f1 * (CGFloat)count)));
+        float v = 0.0f;
+        for (NSUInteger i = i0; i < i1; i++) if (amps[i] > v) v = amps[i];
+        columnValues[c] = v;
+    }
 
     // Build top path (left->right), using amplitude scaled to view height
     BOOL first = YES;
-    for (NSUInteger i = 0; i < count; i++) {
-        float v = amps[i];
+    for (NSUInteger i = 0; i < columns; i++) {
+        float v = columnValues[i];
         CGFloat x = i * xStep;
         // Apply an ease curve for amplitude visual (exaggerate quieter signal gently)
         CGFloat scaled = powf(v, 0.7f); // gamma adjust for visual clarity
@@ -419,12 +472,12 @@
 
     // Lower path (mirror) — draw from right->left to form closed shape if symmetric
     if (self.symmetric) {
-        for (NSInteger i = (NSInteger)count - 1; i >= 0; i--) {
-            float v = amps[i];
+        for (NSInteger i = (NSInteger)columns - 1; i >= 0; i--) {
+            float v = columnValues[i];
             CGFloat x = i * xStep;
             CGFloat scaled = powf(v, 0.7f);
             CGFloat y = midY + (scaled * (midY - 2.0));
-            if (i == (NSInteger)count - 1) {
+            if (i == (NSInteger)columns - 1) {
                 [path addLineToPoint:CGPointMake(x, y)];
             } else {
                 [path addLineToPoint:CGPointMake(x, y)];
@@ -452,9 +505,11 @@
         CGContextRestoreGState(ctx);
     }
 
-    // Draw progress overlay (played region)
-    if (self.progress > 0.0) {
-        CGFloat px = width * self.progress;
+    free(columnValues);
+
+    // Draw progress overlay (played region), mapped through the window.
+    if (self.progress > self.visibleWindowStart) {
+        CGFloat px = MIN(width, width * (self.progress - self.visibleWindowStart) / self.visibleWindowLength);
         UIBezierPath *mask = [UIBezierPath bezierPathWithRect:CGRectMake(0, 0, px, size.height)];
         CGContextSaveGState(ctx);
         [mask addClip];

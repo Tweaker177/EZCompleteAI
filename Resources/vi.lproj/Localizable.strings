@@ -1432,7 +1432,7 @@
 "EZTTSEdit.UndoLastEdit" = "Hoàn tác chỉnh sửa cuối";
 "EZTTSEdit.ThatClipSAudioFileCould" = "Không tìm thấy tệp âm thanh của đoạn đó trên đĩa.";
 "EZTTSEdit.CouldnTExportClip" = "Không thể xuất đoạn";
-"EZTTSEdit.WaveformDragToSelectARange" = "DẠNG SÓNG — KÉO ĐỂ CHỌN MỘT KHOẢNG";
+"EZTTSEdit.WaveformDragToSelectARange" = "DẠNG SÓNG — KÉO ĐỂ CHỌN MỘT KHOẢNG · CHỤM ĐỂ PHÓNG TO";
 "EZTTSEdit.Silence" = "Im lặng";
 "EZTTSEdit.Normalize" = "Chuẩn hóa";
 "EZTTSEdit.FadeIn" = "Mờ dần vào";

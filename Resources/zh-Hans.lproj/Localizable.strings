@@ -1432,7 +1432,7 @@
 "EZTTSEdit.UndoLastEdit" = "撤销上次编辑";
 "EZTTSEdit.ThatClipSAudioFileCould" = "在磁盘上找不到该片段的音频文件。";
 "EZTTSEdit.CouldnTExportClip" = "无法导出片段";
-"EZTTSEdit.WaveformDragToSelectARange" = "波形 — 拖动选择范围";
+"EZTTSEdit.WaveformDragToSelectARange" = "波形 — 拖动选择范围 · 双指缩放";
 "EZTTSEdit.Silence" = "静音";
 "EZTTSEdit.Normalize" = "标准化";
 "EZTTSEdit.FadeIn" = "淡入";

@@ -1432,7 +1432,7 @@
 "EZTTSEdit.UndoLastEdit" = "Annulla ultima modifica";
 "EZTTSEdit.ThatClipSAudioFileCould" = "File audio di quella clip non trovato sul disco.";
 "EZTTSEdit.CouldnTExportClip" = "Impossibile esportare la clip";
-"EZTTSEdit.WaveformDragToSelectARange" = "FORMA D'ONDA — TRASCINA PER SELEZIONARE UN INTERVALLO";
+"EZTTSEdit.WaveformDragToSelectARange" = "FORMA D'ONDA — TRASCINA PER SELEZIONARE UN INTERVALLO · PIZZICA PER INGRANDIRE";
 "EZTTSEdit.Silence" = "Silenzio";
 "EZTTSEdit.Normalize" = "Normalizza";
 "EZTTSEdit.FadeIn" = "Dissolvenza in entrata";

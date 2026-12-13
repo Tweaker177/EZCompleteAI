@@ -1434,7 +1434,7 @@
 "EZTTSEdit.UndoLastEdit" = "Desfazer última edição";
 "EZTTSEdit.ThatClipSAudioFileCould" = "O arquivo de áudio desse clipe não foi encontrado no disco.";
 "EZTTSEdit.CouldnTExportClip" = "Não foi possível exportar o clipe";
-"EZTTSEdit.WaveformDragToSelectARange" = "FORMA DE ONDA — ARRASTE PARA SELECIONAR UM TRECHO";
+"EZTTSEdit.WaveformDragToSelectARange" = "FORMA DE ONDA — ARRASTE PARA SELECIONAR UM TRECHO · PINCE PARA AMPLIAR";
 "EZTTSEdit.Silence" = "Silenciar";
 "EZTTSEdit.Normalize" = "Normalizar";
 "EZTTSEdit.FadeIn" = "Fade In";
