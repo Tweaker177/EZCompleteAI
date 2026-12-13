@@ -242,7 +242,34 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 - (void)backTapped { [self.navigationController popViewControllerAnimated:YES]; }
 
 - (void)refreshBalance { [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) { if (!self.spinning) { self.knownBalance = balance; self.balanceChecked = YES; } self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil), (long)balance]; }]; [self refreshProgressiveJackpot]; }
-- (void)refreshProgressiveJackpot { if (!EZAuthManager.shared.isLoggedIn) return; [[EZAuthManager shared] getValidAccessToken:^(NSString *token, NSError *error) { if (!token) return; NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[EZSupabaseURL stringByAppendingString:@"/functions/v1/ez-slot-spin"]]]; r.HTTPMethod = @"POST"; [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"]; [r setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"]; [r setValue:[NSString stringWithFormat:@"Bearer %@", token] forHTTPHeaderField:@"Authorization"]; r.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{ @"action": @"jackpot_status" } options:0 error:nil]; [[[NSURLSession sharedSession] dataTaskWithRequest:r completionHandler:^(NSData *data, NSURLResponse *response, NSError *networkError) { NSDictionary *json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil; dispatch_async(dispatch_get_main_queue(), ^{ id amount = json[@"progressive_jackpot"]; if ([amount isKindOfClass:NSNumber.class] && [amount integerValue] > 0) [self updateProgressiveBanner:[amount integerValue]]; self.freeSpinsRemaining = [json[@"free_spins_remaining"] integerValue]; [self updateFreeSpinsUI]; }); }] resume]; }]; }
+- (void)refreshProgressiveJackpot { if (!EZAuthManager.shared.isLoggedIn) return; [[EZAuthManager shared] getValidAccessToken:^(NSString *token, NSError *error) { if (!token) return; NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[EZSupabaseURL stringByAppendingString:@"/functions/v1/ez-slot-spin"]]]; r.HTTPMethod = @"POST"; [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"]; [r setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"]; [r setValue:[NSString stringWithFormat:@"Bearer %@", token] forHTTPHeaderField:@"Authorization"]; r.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{ @"action": @"jackpot_status" } options:0 error:nil]; [[[NSURLSession sharedSession] dataTaskWithRequest:r completionHandler:^(NSData *data, NSURLResponse *response, NSError *networkError) { NSDictionary *json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil; dispatch_async(dispatch_get_main_queue(), ^{ id amount = json[@"progressive_jackpot"]; if ([amount isKindOfClass:NSNumber.class] && [amount integerValue] > 0) [self updateProgressiveBanner:[amount integerValue]]; self.freeSpinsRemaining = [json[@"free_spins_remaining"] integerValue]; [self restoreBonusStateIfNeeded]; [self updateFreeSpinsUI]; }); }] resume]; }]; }
+
+#pragma mark Bonus bet-shape persistence
+
+/// Remaining free spins live server-side, but the bet shape they were won
+/// at and the session total were ivars only: leaving mid-bonus reset the
+/// shape to 5x1 and the free spins played at the wrong bet. Persist both,
+/// account-scoped; cleared when the bonus completes.
+- (NSString *)bonusStateKey {
+    NSString *uid = EZAuthManager.shared.userId;
+    return uid.length ? [@"BRSlotClassic.bonusState." stringByAppendingString:uid] : nil;
+}
+- (void)saveBonusState {
+    NSString *key = [self bonusStateKey]; if (!key) return;
+    if (self.freeSpinsRemaining <= 0) { [NSUserDefaults.standardUserDefaults removeObjectForKey:key]; return; }
+    [NSUserDefaults.standardUserDefaults setObject:@{ @"lines": @(self.activeLineCount), @"betPerLine": @(self.betPerLine), @"sessionTotal": @(self.freeSpinSessionTotal) } forKey:key];
+}
+- (void)restoreBonusStateIfNeeded {
+    NSString *key = [self bonusStateKey]; if (!key || self.freeSpinsRemaining <= 0) return;
+    NSDictionary *saved = [NSUserDefaults.standardUserDefaults dictionaryForKey:key];
+    if (![saved isKindOfClass:NSDictionary.class]) return;
+    NSInteger lines = [saved[@"lines"] integerValue], bet = [saved[@"betPerLine"] integerValue];
+    if (lines >= 1 && lines <= 5) self.activeLineCount = lines;
+    if (bet >= 1 && bet <= 5) self.betPerLine = bet;
+    self.freeSpinSessionTotal = MAX(0, [saved[@"sessionTotal"] integerValue]);
+    [self setLinesButtonTitle]; [self setPerLineButtonTitle:self.perLineButton];
+}
+
 - (void)updateFreeSpinsUI {
     if (self.freeSpinsRemaining > 0) {
         [self.spinButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Classic.FreeSpin", nil), (long)self.freeSpinsRemaining] forState:UIControlStateNormal];
@@ -253,13 +280,16 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
         [self.spinButton setTitle:NSLocalizedString(@"BRSlot.Control.Spin", nil) forState:UIControlStateNormal];
         self.spinButton.backgroundColor = [UIColor colorWithRed:.86 green:.12 blue:.35 alpha:1];
     }
+    BOOL bonusLocked = self.freeSpinsRemaining > 0;
+    self.betButton.enabled = !bonusLocked; self.perLineButton.enabled = !bonusLocked;
+    self.betButton.alpha = bonusLocked ? .45 : 1; self.perLineButton.alpha = bonusLocked ? .45 : 1;
     if (self.autoSpinActive) [self.spinButton setTitle:NSLocalizedStringWithDefaultValue(@"BRSlot.Classic.AutoSpin.Stop", nil, NSBundle.mainBundle, @"STOP", nil) forState:UIControlStateNormal];
 }
 - (void)updateProgressiveBanner:(NSInteger)amount { if (amount <= 0) return; self.pendingProgressiveJackpot = amount; if (!self.progressiveBannerAnimating) { self.progressiveJackpot = amount; [self startProgressiveBannerCycle]; } }
 - (void)startProgressiveBannerCycle { if (self.jackpotBanner.bounds.size.width < 2) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self startProgressiveBannerCycle]; }); return; } self.progressiveBannerAnimating = YES; if (self.pendingProgressiveJackpot > 0) self.progressiveJackpot = self.pendingProgressiveJackpot; self.jackpotBannerLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Classic.Jackpot", nil), (long)self.progressiveJackpot]; [self.jackpotBannerLabel sizeToFit]; self.jackpotBannerLabel.transform = CGAffineTransformIdentity; CGFloat distance = self.jackpotBanner.bounds.size.width + self.jackpotBannerLabel.bounds.size.width; self.jackpotBannerLabel.center = CGPointMake(self.jackpotBanner.bounds.size.width + self.jackpotBannerLabel.bounds.size.width / 2, 15); [self refreshProgressiveJackpot]; [UIView animateWithDuration:MAX(7, distance / 30) delay:0 options:UIViewAnimationOptionCurveLinear animations:^{ self.jackpotBannerLabel.transform = CGAffineTransformMakeTranslation(-distance, 0); } completion:^(BOOL finished) { if (!finished) return; [self startProgressiveBannerCycle]; }]; }
-- (void)cycleLines { if (self.spinning) return; self.activeLineCount = self.activeLineCount % 5 + 1; [self setLinesButtonTitle]; [self checkBalanceSilently]; }
-- (void)cycleBetPerLine { if (self.spinning) return; self.betPerLine = self.betPerLine % 5 + 1; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; }
-- (void)maxBet { if (self.spinning) return; self.activeLineCount = 5; self.betPerLine = 5; [self setLinesButtonTitle]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; [self spin]; }
+- (void)cycleLines { if (self.spinning || self.freeSpinsRemaining > 0) return; self.activeLineCount = self.activeLineCount % 5 + 1; [self setLinesButtonTitle]; [self checkBalanceSilently]; }
+- (void)cycleBetPerLine { if (self.spinning || self.freeSpinsRemaining > 0) return; self.betPerLine = self.betPerLine % 5 + 1; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; }
+- (void)maxBet { if (self.spinning || self.freeSpinsRemaining > 0) return; self.activeLineCount = 5; self.betPerLine = 5; [self setLinesButtonTitle]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; [self spin]; }
 
 // Silent balance verification: refreshes the cached balance the spin path
 // trusts. Runs on screen entry paths and whenever the bet changes; never
@@ -401,9 +431,9 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.58 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ NSInteger payout = [json[@"payout"] integerValue]; [EZRewardsManager.shared syncSoon]; NSInteger balance = [json[@"balance"] integerValue]; NSInteger net = [json[@"net"] integerValue]; BOOL jackpot = [json[@"is_jackpot"] boolValue]; id progressiveAmount = json[@"progressive_jackpot"]; if ([progressiveAmount isKindOfClass:NSNumber.class] && [progressiveAmount integerValue] > 0) [self updateProgressiveBanner:[progressiveAmount integerValue]];
         BOOL isFreeSpin = [json[@"is_free_spin"] boolValue];
         if (isFreeSpin) self.freeSpinSessionTotal += payout;
-        if (isFreeSpin) { self.freeSpinsRemaining = [json[@"free_spins_remaining"] integerValue]; [self updateFreeSpinsUI]; }
+        if (isFreeSpin) { self.freeSpinsRemaining = [json[@"free_spins_remaining"] integerValue]; [self saveBonusState]; [self updateFreeSpinsUI]; }
         [self highlightWinningLines:json[@"winning_lines"]]; [EZEntitlementManager.shared applyKnownBalance:balance]; self.knownBalance = balance; self.balanceChecked = YES; self.balanceLabel.text = [NSString stringWithFormat:@"🪙 %ld EZ Coins", (long)balance]; long winLineCount = json[@"win_lines"] ? [json[@"win_lines"] integerValue] : 1; self.messageLabel.text = payout > 0 ? [NSString stringWithFormat:NSLocalizedString(winLineCount == 1 ? @"BRSlot.Win.LineResultOne" : @"BRSlot.Win.LineResult", nil), (long)payout, (long)net, winLineCount] : [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Win.NoWin", nil), (long)self.currentWager]; self.messageLabel.textColor = payout > 0 ? [UIColor colorWithRed:.3 green:1 blue:.58 alpha:1] : [UIColor colorWithWhite:.8 alpha:1]; if (payout > 0) { [self playTheme:@"brainrot-theme2"]; [self eruptCoinsForPayout:payout jackpot:jackpot]; if (jackpot || payout >= 20 * MAX(1, self.currentWager)) [self.winGIF captureCelebration]; } else { [self playLossSound]; [self playTheme:@"brainrot-theme1"]; }
-        if ([json[@"pity_bonus_granted"] boolValue]) { NSInteger pitySpins = [json[@"pity_spins"] integerValue]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self presentPitySpinsPopupWithCount:pitySpins]; }); }
+        if ([json[@"pity_bonus_granted"] boolValue]) { NSInteger pitySpins = [json[@"pity_spins"] integerValue]; self.freeSpinsRemaining = json[@"free_spins_remaining"] ? [json[@"free_spins_remaining"] integerValue] : self.freeSpinsRemaining + pitySpins; [self saveBonusState]; [self updateFreeSpinsUI]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self presentPitySpinsPopupWithCount:pitySpins]; }); }
         else if (isFreeSpin && self.freeSpinsRemaining == 0 && self.freeSpinSessionTotal > 0) { NSInteger total = self.freeSpinSessionTotal; self.freeSpinSessionTotal = 0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.75 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self celebrateCompletedFreeSpinsWithTotal:total]; }); }
         self.spinning = NO; self.spinButton.enabled = YES; self.customizeButton.enabled = YES; if (self.autoSpinActive) [self scheduleAutoSpinNext]; }); }
 
