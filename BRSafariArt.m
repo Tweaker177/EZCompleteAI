@@ -67,7 +67,7 @@ static void DrawWildRibbon(CGContextRef c, CGFloat cx, CGFloat cy, CGFloat w, CG
 + (NSInteger)symbolForServerName:(NSString *)name {
     static NSArray<NSString *> *names;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ names = @[@"elephant", @"binoculars", @"boar", @"monkey", @"hat", @"giraffe", @"leopard", @"tree", @"sun", @"camera"]; });
+    dispatch_once(&once, ^{ names = @[@"monkey", @"elephant", @"boar", @"giraffe", @"leopard", @"hat", @"binoculars", @"tree", @"sun", @"camera"]; });
     NSUInteger i = [name isKindOfClass:[NSString class]] ? [names indexOfObject:name] : NSNotFound;
     return i == NSNotFound ? -1 : (NSInteger)i;
 }

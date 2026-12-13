@@ -8,16 +8,16 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// Reel symbols, in the order the server names them:
-/// elephant, binoculars, boar, monkey, hat, giraffe, leopard, tree (rarest, top pay), sun, camera.
+/// Reel symbols, in the order the server names them (also most to least common):
+/// monkey, elephant, boar, giraffe, leopard, hat, binoculars, tree (rarest, top pay), sun, camera.
 typedef NS_ENUM(NSInteger, SFSymbol) {
-    SFSymbolElephant = 0,   // most common, lowest pay
-    SFSymbolBinoculars,
+    SFSymbolMonkey = 0,     // most common, lowest pay
+    SFSymbolElephant,
     SFSymbolBoar,
-    SFSymbolMonkey,
-    SFSymbolHat,
     SFSymbolGiraffe,
     SFSymbolLeopard,
+    SFSymbolHat,
+    SFSymbolBinoculars,
     SFSymbolTree,           // rarest, top pay
     SFSymbolSun,      // expanding wild
     SFSymbolCamera,   // scatter

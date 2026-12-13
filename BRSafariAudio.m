@@ -538,9 +538,6 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
 @property (nonatomic, strong) AVAudioFormat *format;
 @property (nonatomic, strong) NSArray<AVAudioPlayerNode *> *voices;
 @property (nonatomic, strong) AVAudioPlayerNode *themeNode;
-@property (nonatomic, strong) NSMutableArray<AVAudioPlayer *> *scatterPlayers;  // pitched monkey chirps in flight
-@property (nonatomic, strong) NSURL *monkeyURL;
-@property (nonatomic, assign) BOOL monkeyURLChecked;
 @property (nonatomic, strong) NSMutableDictionary *animalPlayers;   // optional real samples: sounds/sf-*.caf
 @property (nonatomic) BOOL inBackground;
 @property (nonatomic, strong) NSDictionary<NSString *, AVAudioPCMBuffer *> *buffers;
@@ -650,8 +647,6 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
     [self.themeNode stop];
     [self silenceEffects];
     self.animalPlayers = nil;
-    [self.scatterPlayers makeObjectsPerformSelector:@selector(stop)];
-    self.scatterPlayers = nil;
     [self.engine stop];
     self.engine = nil; self.voices = nil; self.themeNode = nil;
 }
@@ -720,50 +715,7 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
 
 - (void)playSpinStart { [self playName:@"spin" volume:0.7]; }
 - (void)playReelStop:(NSInteger)reelIndex { [self playName:[NSString stringWithFormat:@"stop%ld", (long)MAX(0, MIN(4, reelIndex))] volume:0.7]; }
-- (void)playShutterAtIndex:(NSInteger)index {
-    NSInteger i = MAX(0, MIN(4, index));
-    // Scatter cue: the monkey's call, pitched up a pentatonic scale (A C D E G) like the old shutter notes.
-    // Falls back to the synthesized shutter if sf-monkey isn't in the bundle.
-    if ([self playMonkeyScatterAtIndex:i]) return;
-    [self playName:[NSString stringWithFormat:@"shutter%ld", (long)i] volume:1.0];
-}
-
-/// YES if the monkey sample exists (even when muted), so the caller skips the synthesized fallback.
-- (BOOL)playMonkeyScatterAtIndex:(NSInteger)i {
-    NSURL *url = [self monkeySampleURL];
-    if (!url) return NO;
-    if (!BRSlotSoundEnabled() || self.muted || self.inBackground) return YES;
-    AVAudioPlayer *p = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil];
-    if (!p) return NO;
-    static const int semis[5] = { 0, 3, 5, 7, 10 };                       // A C D E G
-    float rate = (float)pow(2.0, semis[i] / 12.0);
-    p.enableRate = YES;
-    [p prepareToPlay];
-    p.rate = rate;
-    p.volume = 1.0f;
-    if (!self.scatterPlayers) self.scatterPlayers = [NSMutableArray array];
-    for (AVAudioPlayer *old in [self.scatterPlayers copy]) if (!old.isPlaying) [self.scatterPlayers removeObject:old];
-    [self.scatterPlayers addObject:p];
-    [p play];
-    // Keep it a quick chirp: the notes arrive ~0.2s apart and shouldn't smear into each other.
-    NSTimeInterval len = MIN(p.duration, 0.85) / rate;
-    __weak AVAudioPlayer *weakP = p;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(MAX(0.1, len - 0.12) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        AVAudioPlayer *q = weakP; if (q.isPlaying) [q setVolume:0 fadeDuration:0.12];
-    });
-    return YES;
-}
-
-- (NSURL *)monkeySampleURL {
-    if (self.monkeyURLChecked) return self.monkeyURL;
-    self.monkeyURLChecked = YES;
-    NSBundle *bundle = [NSBundle mainBundle];
-    for (NSString *ext in @[@"caf", @"mp3", @"m4a", @"wav"]) {
-        NSURL *u = [bundle URLForResource:@"sf-monkey" withExtension:ext subdirectory:@"sounds"] ?: [bundle URLForResource:@"sf-monkey" withExtension:ext];
-        if (u) { self.monkeyURL = u; break; }
-    }
-    return self.monkeyURL;
-}
+- (void)playShutterAtIndex:(NSInteger)index { [self playName:[NSString stringWithFormat:@"shutter%ld", (long)MAX(0, MIN(4, index))] volume:1.0]; }
 
 /// Optional animal calls: Resources/sounds/sf-<animal>.(caf|mp3|m4a|wav).
 /// Silent if the file isn't in the bundle.
@@ -787,6 +739,10 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
 - (void)playAnimalCall:(NSString *)animal {
     if (!BRSlotSoundEnabled() || self.muted || self.inBackground) return;
     AVAudioPlayer *p = [self animalPlayerNamed:[@"sf-" stringByAppendingString:animal ?: @""]];
+    // Variant calls ("monkey2" for 4-5 of a kind) fall back to the plain call if the file isn't there.
+    if (!p && animal.length > 1 && [animal characterAtIndex:animal.length - 1] == '2') {
+        p = [self animalPlayerNamed:[@"sf-" stringByAppendingString:[animal substringToIndex:animal.length - 1]]];
+    }
     if (!p) return;
     p.volume = 1.0f;
     p.currentTime = 0;
@@ -794,7 +750,6 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
 }
 
 - (void)stopAnimalCalls {
-    for (AVAudioPlayer *q in self.scatterPlayers) [q stop];
     for (id p in self.animalPlayers.allValues) if ([p isKindOfClass:[AVAudioPlayer class]]) [(AVAudioPlayer *)p stop];
 }
 
