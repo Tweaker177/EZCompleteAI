@@ -603,6 +603,23 @@
 "EZFileExplorer.SortSize" = "大小";
 "EZFileExplorer.Temporary" = "暫存檔";
 "EZFileExplorer.Trash" = "垃圾桶";
+"EZFileExplorer.SectionDubbing" = "配音";
+"EZFileExplorer.DubbingOutputs" = "配音影片";
+"EZFileExplorer.DubbingSources" = "配音原檔";
+"EZFileExplorer.DubbingIncoming" = "配音傳入";
+"EZFileExplorer.DubbedVideoFile" = "配音影片";
+"EZFileExplorer.OriginalVideoFile" = "原始影片";
+"EZFileExplorer.OriginalAudioFile" = "原始音訊";
+"EZFileExplorer.IncomingVideoFile" = "傳入影片";
+"EZFileExplorer.IncomingAudioFile" = "傳入音訊";
+"EZDubbing.Export" = "匯出";
+"EZDubbing.ExportDubbed" = "匯出配音版";
+"EZDubbing.ExportOriginal" = "匯出原版";
+"EZDubbing.ExportBoth" = "匯出兩者";
+"EZDubbing.DubbedVideoFile" = "配音影片";
+"EZDubbing.DubbedAudioFile" = "配音音訊";
+"EZDubbing.OriginalVideoFile" = "原始影片";
+"EZDubbing.OriginalAudioFile" = "原始音訊";
 "EZNav.Files" = "檔案";
 
 // File explorer

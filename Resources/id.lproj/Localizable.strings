@@ -603,6 +603,23 @@
 "EZFileExplorer.SortSize" = "Ukuran";
 "EZFileExplorer.Temporary" = "Berkas Sementara";
 "EZFileExplorer.Trash" = "Sampah";
+"EZFileExplorer.SectionDubbing" = "Sulih suara";
+"EZFileExplorer.DubbingOutputs" = "Video sulih suara";
+"EZFileExplorer.DubbingSources" = "Asli sulih suara";
+"EZFileExplorer.DubbingIncoming" = "Masuk sulih suara";
+"EZFileExplorer.DubbedVideoFile" = "Video sulih suara";
+"EZFileExplorer.OriginalVideoFile" = "Video asli";
+"EZFileExplorer.OriginalAudioFile" = "Audio asli";
+"EZFileExplorer.IncomingVideoFile" = "Video masuk";
+"EZFileExplorer.IncomingAudioFile" = "Audio masuk";
+"EZDubbing.Export" = "Ekspor";
+"EZDubbing.ExportDubbed" = "Ekspor sulih suara";
+"EZDubbing.ExportOriginal" = "Ekspor asli";
+"EZDubbing.ExportBoth" = "Ekspor keduanya";
+"EZDubbing.DubbedVideoFile" = "Video sulih suara";
+"EZDubbing.DubbedAudioFile" = "Audio sulih suara";
+"EZDubbing.OriginalVideoFile" = "Video asli";
+"EZDubbing.OriginalAudioFile" = "Audio asli";
 "EZNav.Files" = "Berkas";
 
 // File explorer

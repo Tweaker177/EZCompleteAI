@@ -603,6 +603,23 @@
 "EZFileExplorer.SortSize" = "크기";
 "EZFileExplorer.Temporary" = "임시 파일";
 "EZFileExplorer.Trash" = "휴지통";
+"EZFileExplorer.SectionDubbing" = "더빙";
+"EZFileExplorer.DubbingOutputs" = "더빙된 동영상";
+"EZFileExplorer.DubbingSources" = "더빙 원본";
+"EZFileExplorer.DubbingIncoming" = "더빙 수신";
+"EZFileExplorer.DubbedVideoFile" = "더빙된 동영상";
+"EZFileExplorer.OriginalVideoFile" = "원본 동영상";
+"EZFileExplorer.OriginalAudioFile" = "원본 오디오";
+"EZFileExplorer.IncomingVideoFile" = "수신 동영상";
+"EZFileExplorer.IncomingAudioFile" = "수신 오디오";
+"EZDubbing.Export" = "내보내기";
+"EZDubbing.ExportDubbed" = "더빙본 내보내기";
+"EZDubbing.ExportOriginal" = "원본 내보내기";
+"EZDubbing.ExportBoth" = "둘 다 내보내기";
+"EZDubbing.DubbedVideoFile" = "더빙된 동영상";
+"EZDubbing.DubbedAudioFile" = "더빙된 오디오";
+"EZDubbing.OriginalVideoFile" = "원본 동영상";
+"EZDubbing.OriginalAudioFile" = "원본 오디오";
 "EZNav.Files" = "파일";
 
 // File explorer

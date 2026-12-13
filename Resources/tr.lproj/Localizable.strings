@@ -603,6 +603,23 @@
 "EZFileExplorer.SortSize" = "Boyut";
 "EZFileExplorer.Temporary" = "Geçici Dosyalar";
 "EZFileExplorer.Trash" = "Çöp Kutusu";
+"EZFileExplorer.SectionDubbing" = "Dublaj";
+"EZFileExplorer.DubbingOutputs" = "Dublajlı Videolar";
+"EZFileExplorer.DubbingSources" = "Dublaj Orijinalleri";
+"EZFileExplorer.DubbingIncoming" = "Dublaj Gelenler";
+"EZFileExplorer.DubbedVideoFile" = "Dublajlı video";
+"EZFileExplorer.OriginalVideoFile" = "Orijinal video";
+"EZFileExplorer.OriginalAudioFile" = "Orijinal ses";
+"EZFileExplorer.IncomingVideoFile" = "Gelen video";
+"EZFileExplorer.IncomingAudioFile" = "Gelen ses";
+"EZDubbing.Export" = "Dışa Aktar";
+"EZDubbing.ExportDubbed" = "Dublajlıyı Dışa Aktar";
+"EZDubbing.ExportOriginal" = "Orijinali Dışa Aktar";
+"EZDubbing.ExportBoth" = "İkisini de Dışa Aktar";
+"EZDubbing.DubbedVideoFile" = "Dublajlı video";
+"EZDubbing.DubbedAudioFile" = "Dublajlı ses";
+"EZDubbing.OriginalVideoFile" = "Orijinal video";
+"EZDubbing.OriginalAudioFile" = "Orijinal ses";
 "EZNav.Files" = "Dosyalar";
 
 // File explorer

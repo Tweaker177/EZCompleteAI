@@ -563,6 +563,23 @@
 "EZFileExplorer.SortSize" = "आकार";
 "EZFileExplorer.Temporary" = "अस्थायी फ़ाइलें";
 "EZFileExplorer.Trash" = "ट्रैश";
+"EZFileExplorer.SectionDubbing" = "डबिंग";
+"EZFileExplorer.DubbingOutputs" = "डब किए गए वीडियो";
+"EZFileExplorer.DubbingSources" = "डबिंग मूल";
+"EZFileExplorer.DubbingIncoming" = "डबिंग इनकमिंग";
+"EZFileExplorer.DubbedVideoFile" = "डब किया गया वीडियो";
+"EZFileExplorer.OriginalVideoFile" = "मूल वीडियो";
+"EZFileExplorer.OriginalAudioFile" = "मूल ऑडियो";
+"EZFileExplorer.IncomingVideoFile" = "इनकमिंग वीडियो";
+"EZFileExplorer.IncomingAudioFile" = "इनकमिंग ऑडियो";
+"EZDubbing.Export" = "निर्यात करें";
+"EZDubbing.ExportDubbed" = "डब किया गया निर्यात करें";
+"EZDubbing.ExportOriginal" = "मूल निर्यात करें";
+"EZDubbing.ExportBoth" = "दोनों निर्यात करें";
+"EZDubbing.DubbedVideoFile" = "डब किया गया वीडियो";
+"EZDubbing.DubbedAudioFile" = "डब किया गया ऑडियो";
+"EZDubbing.OriginalVideoFile" = "मूल वीडियो";
+"EZDubbing.OriginalAudioFile" = "मूल ऑडियो";
 "EZNav.Files" = "फ़ाइलें";
 
 // File explorer

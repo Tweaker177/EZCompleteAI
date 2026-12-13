@@ -563,6 +563,23 @@
 "EZFileExplorer.SortSize" = "サイズ";
 "EZFileExplorer.Temporary" = "一時ファイル";
 "EZFileExplorer.Trash" = "ゴミ箱";
+"EZFileExplorer.SectionDubbing" = "吹き替え";
+"EZFileExplorer.DubbingOutputs" = "吹き替え動画";
+"EZFileExplorer.DubbingSources" = "吹き替え元ファイル";
+"EZFileExplorer.DubbingIncoming" = "吹き替え受信";
+"EZFileExplorer.DubbedVideoFile" = "吹き替え動画";
+"EZFileExplorer.OriginalVideoFile" = "元の動画";
+"EZFileExplorer.OriginalAudioFile" = "元の音声";
+"EZFileExplorer.IncomingVideoFile" = "受信動画";
+"EZFileExplorer.IncomingAudioFile" = "受信音声";
+"EZDubbing.Export" = "書き出す";
+"EZDubbing.ExportDubbed" = "吹き替えを書き出す";
+"EZDubbing.ExportOriginal" = "元ファイルを書き出す";
+"EZDubbing.ExportBoth" = "両方書き出す";
+"EZDubbing.DubbedVideoFile" = "吹き替え動画";
+"EZDubbing.DubbedAudioFile" = "吹き替え音声";
+"EZDubbing.OriginalVideoFile" = "元の動画";
+"EZDubbing.OriginalAudioFile" = "元の音声";
 "EZNav.Files" = "ファイル";
 
 // File explorer

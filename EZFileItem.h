@@ -80,6 +80,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// name, or displayNameOverride when one was supplied.
 - (NSString *)displayName;
 
+/// Same file, friendlier face: a copy carrying a display-name override
+/// (used for folders whose on-disk names are opaque identifiers, like
+/// the dubbing folders' job-id filenames). File operations still act
+/// on the real URL.
+- (instancetype)itemWithDisplayNameOverride:(nullable NSString *)override;
+
 #pragma mark - Classification (routing + actions)
 
 /// Image or movie per UTType — these go to the app's custom media
