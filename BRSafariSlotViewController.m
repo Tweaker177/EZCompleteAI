@@ -220,7 +220,7 @@ static const int kSFPays[8][3] = {
     footer.textColor = [UIColor colorWithWhite:1 alpha:.82];
     footer.font = [UIFont systemFontOfSize:13];
     footer.text = SFLoc(@"BRSlot.SF.Pays.Rules",
-        @"HOW TO PLAY\n\n• 9 paylines. Matching symbols pay left to right from reel 1: 3, 4 or 5 in a row. Prizes multiply your bet per line.\n• SUN WILDS substitute for every symbol except the camera. Sometimes whole reels turn into a sunset and rise in; neighbouring wild reels join into one big sun. A line that starts with 3 or more suns pays as the leopard.\n• ANIMAL CALLS: a winning line of 3 or more boars, monkeys, giraffes, elephants or leopards makes that animal call out.\n• CAMERAS pay nothing on their own, but every one that lands (on any spin) flies into the film-roll meter above the reels. A full roll pays 4 to 5 times your total bet, then starts over. It remembers its level between visits.\n• PHOTO SAFARI: land 3, 4 or 5 cameras on one paid spin to win 10, 15 or 25 free spins. More cameras retrigger.\n• Suns rise far more often in free spins. Every animal that completes a winning line during free spins is photographed into your Field Journal, once. Each new animal raises the multiplier — ×2, ×3 … up to ×6 — which applies to everything the free spins win.\n• Hold SPIN for a second to start auto-spin. Tap SPIN again to stop.\n• Spins and payouts are decided on the server.");
+        @"HOW TO PLAY\n\n• 9 paylines. Matching symbols pay left to right from reel 1: 3, 4 or 5 in a row. Prizes multiply your bet per line.\n• SUN WILDS substitute for every symbol except the camera. Sometimes whole reels turn into a sunset and rise in; neighbouring wild reels join into one big sun. A line that starts with 3 or more suns pays as the acacia.\n• ANIMAL CALLS: a winning line of 3 or more boars, monkeys, giraffes, elephants or leopards makes that animal call out.\n• CAMERAS pay nothing on their own, but every one that lands (on any spin) flies into the film-roll meter above the reels. A full roll pays 4 to 5 times your total bet, then starts over. It remembers its level between visits.\n• PHOTO SAFARI: land 3, 4 or 5 cameras on one paid spin to win 10, 15 or 25 free spins. More cameras retrigger.\n• Suns rise far more often in free spins. Every animal — and the rare acacia — that completes a winning line during free spins is photographed into your Field Journal, once. Each new animal raises the multiplier — ×2, ×3 … up to ×6 — which applies to everything the free spins win.\n• Hold SPIN for a second to start auto-spin. Tap SPIN again to stop.\n• Spins and payouts are decided on the server.");
     CGSize fit = [footer sizeThatFits:CGSizeMake(UIScreen.mainScreen.bounds.size.width - 40, CGFLOAT_MAX)];
     UIView *wrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, fit.height + 40)];
     footer.frame = CGRectMake(20, 12, UIScreen.mainScreen.bounds.size.width - 40, fit.height);
@@ -245,7 +245,7 @@ static const int kSFPays[8][3] = {
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"pay"];
     if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"pay"];
-    SFSymbol symbol = (SFSymbol)(SFSymbolCount - 1 - path.row);   // camera, sun, then leopard down to zebra
+    SFSymbol symbol = (SFSymbol)(SFSymbolCount - 1 - path.row);   // camera, sun, then leopard down to the weakest
     cell.backgroundColor = UIColor.clearColor;
     cell.imageView.image = [BRSafariArt imageForSymbol:symbol size:CGSizeMake(46, 46)];
     cell.textLabel.textColor = SFGold();
@@ -257,7 +257,7 @@ static const int kSFPays[8][3] = {
     if (symbol == SFSymbolCamera) {
         cell.detailTextLabel.text = SFLoc(@"BRSlot.SF.Pays.Camera", @"Scatter · fills the film roll · a full roll pays 4–5× your bet · 3+ start Photo Safari");
     } else if (symbol == SFSymbolSun) {
-        cell.detailTextLabel.text = SFLoc(@"BRSlot.SF.Pays.Sun", @"Wild · expands over whole reels · replaces everything but the camera · 3+ suns from reel 1 pay as the leopard");
+        cell.detailTextLabel.text = SFLoc(@"BRSlot.SF.Pays.Sun", @"Wild · expands over whole reels · replaces everything but the camera · 3+ suns from reel 1 pay as the acacia");
     } else {
         cell.detailTextLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.SF.Pays.Row", @"3×  %d    4×  %d    5×  %d   (× bet per line)"),
                                      kSFPays[symbol][0], kSFPays[symbol][1], kSFPays[symbol][2]];
@@ -1421,9 +1421,12 @@ static const int kSFPays[8][3] = {
 
 #pragma mark - Photo Safari (free spins)
 
-static NSArray<NSString *> *SFAnimalNames(void) { return @[@"boar", @"monkey", @"giraffe", @"elephant", @"leopard"]; }
+/// Field Journal entries, in slot order (matches the server's ANIMALS: boar, monkey, giraffe, leopard, tree).
+static NSArray<NSString *> *SFAnimalNames(void) { return @[@"boar", @"monkey", @"giraffe", @"leopard", @"tree"]; }
+/// Symbols that call out on a winning line of 3+ (needs Resources/sounds/sf-<name>.*).
+static NSArray<NSString *> *SFCallNames(void) { return @[@"boar", @"monkey", @"giraffe", @"elephant", @"leopard"]; }
 static SFSymbol SFAnimalSymbolAt(NSInteger i) {
-    static const SFSymbol symbols[5] = { SFSymbolBoar, SFSymbolMonkey, SFSymbolGiraffe, SFSymbolElephant, SFSymbolLeopard };
+    static const SFSymbol symbols[5] = { SFSymbolBoar, SFSymbolMonkey, SFSymbolGiraffe, SFSymbolLeopard, SFSymbolTree };
     return symbols[MAX(0, MIN(4, i))];
 }
 
@@ -1441,9 +1444,7 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
 - (NSString *)animalForLine:(NSDictionary *)line {
     if (![line isKindOfClass:NSDictionary.class] || SFInteger(line[@"matches"]) < 3) return nil;
     NSString *symbol = SFString(line[@"symbol"]);
-    // The server still calls the zebra "tree"; it isn't a Field Journal animal but it does get a call.
-    if ([symbol isEqualToString:@"tree"] || [symbol isEqualToString:@"zebra"]) return @"zebra";
-    return (symbol && [SFAnimalNames() containsObject:symbol]) ? symbol : nil;
+    return (symbol && [SFCallNames() containsObject:symbol]) ? symbol : nil;
 }
 
 /// Plays each distinct animal's call once (staggered) for the winning lines that earn one.

@@ -50,7 +50,7 @@ static void DrawWildRibbon(CGContextRef c, CGFloat cx, CGFloat cy, CGFloat w, CG
 
 + (NSString *)nameForSymbol:(SFSymbol)symbol {
     switch (symbol) {
-        case SFSymbolZebra: return @"Zebra";
+        case SFSymbolTree: return @"Acacia";
         case SFSymbolBinoculars: return @"Binoculars";
         case SFSymbolBoar: return @"Wild Boar";
         case SFSymbolMonkey: return @"Monkey";
@@ -67,21 +67,20 @@ static void DrawWildRibbon(CGContextRef c, CGFloat cx, CGFloat cy, CGFloat w, CG
 + (NSInteger)symbolForServerName:(NSString *)name {
     static NSArray<NSString *> *names;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ names = @[@"tree", @"binoculars", @"boar", @"monkey", @"hat", @"giraffe", @"elephant", @"leopard", @"sun", @"camera"]; });
-    if ([name isEqualToString:@"zebra"]) return SFSymbolZebra;   // the server still calls this slot "tree"
+    dispatch_once(&once, ^{ names = @[@"elephant", @"binoculars", @"boar", @"monkey", @"hat", @"giraffe", @"leopard", @"tree", @"sun", @"camera"]; });
     NSUInteger i = [name isKindOfClass:[NSString class]] ? [names indexOfObject:name] : NSNotFound;
     return i == NSNotFound ? -1 : (NSInteger)i;
 }
 
 + (BOOL)isAnimal:(SFSymbol)s {
-    return s == SFSymbolZebra || s == SFSymbolBoar || s == SFSymbolMonkey || s == SFSymbolGiraffe || s == SFSymbolElephant || s == SFSymbolLeopard;
+    return s == SFSymbolBoar || s == SFSymbolMonkey || s == SFSymbolGiraffe || s == SFSymbolElephant || s == SFSymbolLeopard;
 }
 
 + (UIImage *)imageForSymbol:(SFSymbol)symbol size:(CGSize)size {
     if (symbol < 0 || symbol >= SFSymbolCount) return nil;
     return Rendered([NSString stringWithFormat:@"s%d", (int)symbol], size, 100, 100, ^(CGContextRef c) {
         switch (symbol) {
-            case SFSymbolZebra: sf_sym_zebra(c); break;
+            case SFSymbolTree: sf_sym_tree(c); break;
             case SFSymbolBinoculars: sf_sym_binoculars(c); break;
             case SFSymbolBoar: sf_sym_boar(c); break;
             case SFSymbolMonkey: sf_sym_monkey(c); break;
