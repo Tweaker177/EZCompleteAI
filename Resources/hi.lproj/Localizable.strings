@@ -2721,3 +2721,7 @@
 
 "Cancel" = "रद्द करें";
 "OK" = "ठीक है";
+
+"EZDubbing.CompressingVideo" = "वीडियो संपीड़ित हो रहा है…";
+"EZDubbing.VideoTooLarge" = "वीडियो बहुत बड़ा है";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "इस वीडियो को अपलोड सीमा से नीचे संपीड़ित नहीं किया जा सका। कृपया छोटा वीडियो चुनें।";

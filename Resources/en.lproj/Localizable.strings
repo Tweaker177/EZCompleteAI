@@ -2737,3 +2737,7 @@
 
 "Cancel" = "Cancel";
 "OK" = "OK";
+
+"EZDubbing.CompressingVideo" = "Compressing video…";
+"EZDubbing.VideoTooLarge" = "Video too large";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "This video could not be compressed under the upload limit. Please choose a shorter or smaller video.";

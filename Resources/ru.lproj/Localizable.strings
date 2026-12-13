@@ -2736,3 +2736,7 @@
 
 "Cancel" = "Отмена";
 "OK" = "OK";
+
+"EZDubbing.CompressingVideo" = "Сжатие видео…";
+"EZDubbing.VideoTooLarge" = "Видео слишком большое";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "Это видео не удалось сжать ниже лимита загрузки. Выберите видео короче или меньше.";

@@ -2723,3 +2723,7 @@
 
 "Cancel" = "Cancelar";
 "OK" = "OK";
+
+"EZDubbing.CompressingVideo" = "Comprimiendo video…";
+"EZDubbing.VideoTooLarge" = "Video demasiado grande";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "Este video no se pudo comprimir por debajo del límite de subida. Elige un video más corto o más pequeño.";

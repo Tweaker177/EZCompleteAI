@@ -2736,3 +2736,7 @@
 
 "Cancel" = "İptal";
 "OK" = "Tamam";
+
+"EZDubbing.CompressingVideo" = "Video sıkıştırılıyor…";
+"EZDubbing.VideoTooLarge" = "Video çok büyük";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "Bu video yükleme sınırının altına sıkıştırılamadı. Lütfen daha kısa veya daha küçük bir video seçin.";

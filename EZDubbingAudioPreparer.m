@@ -149,6 +149,102 @@ static NSData *EZDubbingWAVHeader(uint32_t pcmLength) {
     });
 }
 
++ (void)compressVideoURL:(NSURL *)sourceURL targetBytes:(uint64_t)targetBytes completion:(void (^)(NSURL *, NSError *))completion {
+    if (!completion) return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        AVURLAsset *asset = [AVURLAsset URLAssetWithURL:sourceURL options:nil];
+        AVAssetTrack *track = [asset tracksWithMediaType:AVMediaTypeVideo].firstObject;
+        NSTimeInterval duration = CMTimeGetSeconds(asset.duration);
+        NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:sourceURL.path error:nil];
+        uint64_t originalBytes = [attrs[NSFileSize] unsignedLongLongValue];
+        if (!track || !(duration > 0) || originalBytes == 0) {
+            NSError *failure = EZDubbingAudioError(@"The video could not be read for compression.", nil);
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, failure); });
+            return;
+        }
+        // Quality-first ladder: highest preset whose typical bitrate fits
+        // the ceiling for this duration, never upscaling past the source.
+        // Output size is verified after export; overshoot steps down.
+        CGSize natural = track.naturalSize;
+        CGFloat sourceLongEdge = MAX(fabs(natural.width), fabs(natural.height));
+        double ceilingBps = (double)targetBytes * 8.0 / duration;
+        NSArray *ladder = @[
+            @[AVAssetExportPreset1280x720, @5000000, @1280],
+            @[AVAssetExportPreset960x540, @2800000, @960],
+            @[AVAssetExportPreset640x480, @1200000, @640],
+            @[AVAssetExportPresetLowQuality, @400000, @480],
+        ];
+        NSInteger start = (NSInteger)ladder.count - 1;
+        for (NSInteger i = 0; i < (NSInteger)ladder.count; i++) {
+            double presetBps = [ladder[i][1] doubleValue];
+            CGFloat presetEdge = [ladder[i][2] doubleValue];
+            if (presetBps <= ceilingBps * 1.15 && presetEdge <= sourceLongEdge * 1.05) { start = i; break; }
+            if (i == (NSInteger)ladder.count - 1) start = i;
+        }
+        // If even the top fitting preset is above the source size, start at
+        // the largest preset that does not upscale.
+        if ([ladder[start][2] doubleValue] > sourceLongEdge * 1.05) {
+            for (NSInteger i = start; i < (NSInteger)ladder.count; i++) {
+                if ([ladder[i][2] doubleValue] <= sourceLongEdge * 1.05) { start = i; break; }
+                start = i;
+            }
+        }
+        [self exportVideoAsset:asset ladder:ladder index:start targetBytes:targetBytes originalBytes:originalBytes completion:completion];
+    });
+}
+
++ (void)exportVideoAsset:(AVURLAsset *)asset ladder:(NSArray *)ladder index:(NSInteger)index targetBytes:(uint64_t)targetBytes originalBytes:(uint64_t)originalBytes completion:(void (^)(NSURL *, NSError *))completion {
+    NSURL *destination = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
+        [NSString stringWithFormat:@"ez-dub-compressed-%@.mp4", NSUUID.UUID.UUIDString]]];
+    AVAssetExportSession *export = [[AVAssetExportSession alloc] initWithAsset:asset presetName:ladder[index][0]];
+    if (!export) {
+        if (index + 1 < (NSInteger)ladder.count) {
+            [self exportVideoAsset:asset ladder:ladder index:index + 1 targetBytes:targetBytes originalBytes:originalBytes completion:completion];
+        } else {
+            NSError *failure = EZDubbingAudioError(@"The video could not be compressed.", nil);
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, failure); });
+        }
+        return;
+    }
+    export.outputURL = destination;
+    export.outputFileType = AVFileTypeMPEG4;
+    export.shouldOptimizeForNetworkUse = YES;
+    [export exportAsynchronouslyWithCompletionHandler:^{
+        if (export.status != AVAssetExportSessionStatusCompleted) {
+            [[NSFileManager defaultManager] removeItemAtURL:destination error:nil];
+            if (index + 1 < (NSInteger)ladder.count) {
+                [self exportVideoAsset:asset ladder:ladder index:index + 1 targetBytes:targetBytes originalBytes:originalBytes completion:completion];
+            } else {
+                NSError *failure = EZDubbingAudioError(@"The video compression did not finish.", export.error);
+                dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, failure); });
+            }
+            return;
+        }
+        NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:destination.path error:nil];
+        uint64_t outputBytes = [attrs[NSFileSize] unsignedLongLongValue];
+        if (outputBytes > targetBytes && index + 1 < (NSInteger)ladder.count) {
+            [[NSFileManager defaultManager] removeItemAtURL:destination error:nil];
+            [self exportVideoAsset:asset ladder:ladder index:index + 1 targetBytes:targetBytes originalBytes:originalBytes completion:completion];
+            return;
+        }
+        // Keep the original when compression bought nothing meaningful on
+        // a file already under the ceiling — re-encoding only loses quality.
+        BOOL negligible = outputBytes >= (uint64_t)(originalBytes * 0.9);
+        if (negligible && originalBytes <= targetBytes) {
+            [[NSFileManager defaultManager] removeItemAtURL:destination error:nil];
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, nil); });
+            return;
+        }
+        if (outputBytes >= originalBytes && originalBytes <= targetBytes) {
+            [[NSFileManager defaultManager] removeItemAtURL:destination error:nil];
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, nil); });
+            return;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{ completion(destination, nil); });
+    }];
+}
+
+
 + (void)muxVideoURL:(NSURL *)videoURL withAudioURL:(NSURL *)audioURL completion:(void (^)(NSURL *, NSError *))completion {
     if (!completion) return;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{

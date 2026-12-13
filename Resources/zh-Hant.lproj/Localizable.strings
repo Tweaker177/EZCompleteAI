@@ -2736,3 +2736,7 @@
 
 "Cancel" = "取消";
 "OK" = "好";
+
+"EZDubbing.CompressingVideo" = "正在壓縮影片…";
+"EZDubbing.VideoTooLarge" = "影片過大";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "此影片無法壓縮到上傳限制以下。請選擇更短或更小的影片。";

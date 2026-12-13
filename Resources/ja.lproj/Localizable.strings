@@ -2721,3 +2721,7 @@
 
 "Cancel" = "キャンセル";
 "OK" = "OK";
+
+"EZDubbing.CompressingVideo" = "動画を圧縮中…";
+"EZDubbing.VideoTooLarge" = "動画が大きすぎます";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "この動画はアップロード上限以下に圧縮できませんでした。短い動画か小さい動画を選んでください。";

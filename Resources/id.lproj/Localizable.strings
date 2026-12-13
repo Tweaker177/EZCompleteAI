@@ -2736,3 +2736,7 @@
 
 "Cancel" = "Batal";
 "OK" = "OK";
+
+"EZDubbing.CompressingVideo" = "Mengompres video…";
+"EZDubbing.VideoTooLarge" = "Video terlalu besar";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "Video ini tidak dapat dikompres di bawah batas unggahan. Pilih video yang lebih pendek atau lebih kecil.";

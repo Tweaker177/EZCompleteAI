@@ -782,6 +782,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         self.wavURL = wavURL;
         self.duration = duration;
         if (self.sourceCopyURL) { [[NSFileManager defaultManager] removeItemAtURL:self.sourceCopyURL error:nil]; self.sourceCopyURL = nil; self.sourceIsVideo = NO; }
+        NSString *estimate = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.EstimatedCostLdCoinsPerLanguage", nil), (long)ceil(duration * 125.0 / 60.0)];
         AVURLAsset *pickedAsset = [AVURLAsset URLAssetWithURL:source options:nil];
         if ([pickedAsset tracksWithMediaType:AVMediaTypeVideo].count > 0) {
             // The picker completion runs on the main queue, and copying a
@@ -803,28 +804,61 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                 NSString *copyName = [[@"current-" stringByAppendingString:[[NSUUID UUID] UUIDString]] stringByAppendingPathExtension:extension];
                 NSURL *copyURL = [incoming URLByAppendingPathComponent:copyName];
                 BOOL copied = [[NSFileManager defaultManager] copyItemAtURL:picked toURL:copyURL error:nil];
+                if (!copied) {
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        if (self.wavURL == wavURL) { self.videoCopyPending = NO; self.busy = NO; }
+                    });
+                    return;
+                }
+                // Every source video is compressed toward 30 MB, recorded
+                // or uploaded; the preparer keeps the original when the
+                // re-encode would be larger or save under 10%.
                 dispatch_async(dispatch_get_main_queue(), ^{
+                    if (self.wavURL == wavURL) self.messageLabel.text = NSLocalizedString(@"EZDubbing.CompressingVideo", nil);
+                });
+                [EZDubbingAudioPreparer compressVideoURL:copyURL targetBytes:30000000ULL completion:^(NSURL *compressedURL, NSError *compressError) {
                     BOOL current = (self.wavURL == wavURL);
-                    if (copied && current) {
-                        self.sourceCopyURL = copyURL;
-                        self.sourceIsVideo = YES;
-                        self.messageLabel.text = [self.messageLabel.text stringByAppendingString:NSLocalizedString(@"EZDubbing.VideoInVideoOutTheDubbed", nil)];
-                    } else if (copied) {
-                        // Superseded by a newer pick — drop the orphan.
-                        [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
+                    NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:copyURL.path error:nil];
+                    uint64_t originalBytes = [attrs[NSFileSize] unsignedLongLongValue];
+                    NSURL *finalURL = copyURL;
+                    if (compressedURL) {
+                        NSString *compressedName = [[@"current-" stringByAppendingString:[[NSUUID UUID] UUIDString]] stringByAppendingPathExtension:@"mp4"];
+                        NSURL *compressedDest = [incoming URLByAppendingPathComponent:compressedName];
+                        if ([[NSFileManager defaultManager] moveItemAtURL:compressedURL toURL:compressedDest error:nil]) {
+                            [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
+                            finalURL = compressedDest;
+                        } else {
+                            [[NSFileManager defaultManager] removeItemAtURL:compressedURL error:nil];
+                        }
                     }
-                    // Only the current pick's landing releases the gate;
-                    // a superseded copy must not re-enable Create while
-                    // the current pick's copy is still in flight.
+                    if (compressError && originalBytes > 67108864ULL) {
+                        // Over the 64 MB bucket cap and compression failed:
+                        // the upload cannot succeed, so say so now.
+                        [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
+                        if (current) {
+                            self.videoCopyPending = NO;
+                            self.busy = NO;
+                            self.messageLabel.text = estimate;
+                            [self alert:NSLocalizedString(@"EZDubbing.VideoTooLarge", nil) message:NSLocalizedString(@"EZDubbing.ThisVideoCouldNotBeCompressed", nil)];
+                        }
+                        return;
+                    }
+                    // Compression failure at or under the bucket cap falls
+                    // back silently to the original copy.
                     if (current) {
+                        self.sourceCopyURL = finalURL;
+                        self.sourceIsVideo = YES;
+                        self.messageLabel.text = [estimate stringByAppendingString:NSLocalizedString(@"EZDubbing.VideoInVideoOutTheDubbed", nil)];
                         self.videoCopyPending = NO;
                         self.busy = NO;
+                    } else {
+                        // Superseded by a newer pick — drop the orphan.
+                        [[NSFileManager defaultManager] removeItemAtURL:finalURL error:nil];
                     }
-                });
+                }];
             });
         }
         self.fileLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.1fSeconds", nil), source.lastPathComponent, duration];
-        NSString *estimate = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.EstimatedCostLdCoinsPerLanguage", nil), (long)ceil(duration * 125.0 / 60.0)];
         self.messageLabel.text = estimate;
     }];
 }

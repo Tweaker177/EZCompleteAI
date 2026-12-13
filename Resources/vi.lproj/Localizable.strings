@@ -2721,3 +2721,7 @@
 
 "Cancel" = "Hủy";
 "OK" = "OK";
+
+"EZDubbing.CompressingVideo" = "Đang nén video…";
+"EZDubbing.VideoTooLarge" = "Video quá lớn";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "Không thể nén video này xuống dưới giới hạn tải lên. Vui lòng chọn video ngắn hơn hoặc nhỏ hơn.";

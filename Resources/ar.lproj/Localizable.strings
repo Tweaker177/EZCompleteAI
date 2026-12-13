@@ -2721,3 +2721,7 @@
 
 "Cancel" = "إلغاء";
 "OK" = "حسناً";
+
+"EZDubbing.CompressingVideo" = "جارٍ ضغط الفيديو…";
+"EZDubbing.VideoTooLarge" = "الفيديو كبير جدًا";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "تعذّر ضغط هذا الفيديو إلى ما دون حد الرفع. اختر فيديو أقصر أو أصغر.";
