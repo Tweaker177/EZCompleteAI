@@ -602,6 +602,23 @@
 "EZFileExplorer.SortSize" = "Размер";
 "EZFileExplorer.Temporary" = "Временные файлы";
 "EZFileExplorer.Trash" = "Корзина";
+"EZFileExplorer.SectionDubbing" = "Дубляж";
+"EZFileExplorer.DubbingOutputs" = "Дублированные видео";
+"EZFileExplorer.DubbingSources" = "Оригиналы дубляжа";
+"EZFileExplorer.DubbingIncoming" = "Входящие дубляжа";
+"EZFileExplorer.DubbedVideoFile" = "Дублированное видео";
+"EZFileExplorer.OriginalVideoFile" = "Оригинальное видео";
+"EZFileExplorer.OriginalAudioFile" = "Оригинальное аудио";
+"EZFileExplorer.IncomingVideoFile" = "Входящее видео";
+"EZFileExplorer.IncomingAudioFile" = "Входящее аудио";
+"EZDubbing.Export" = "Экспорт";
+"EZDubbing.ExportDubbed" = "Экспортировать дубль";
+"EZDubbing.ExportOriginal" = "Экспортировать оригинал";
+"EZDubbing.ExportBoth" = "Экспортировать оба";
+"EZDubbing.DubbedVideoFile" = "Дублированное видео";
+"EZDubbing.DubbedAudioFile" = "Дублированное аудио";
+"EZDubbing.OriginalVideoFile" = "Оригинальное видео";
+"EZDubbing.OriginalAudioFile" = "Оригинальное аудио";
 "EZNav.Files" = "Файлы";
 
 // File explorer

@@ -563,6 +563,23 @@
 "EZFileExplorer.SortSize" = "ขนาด";
 "EZFileExplorer.Temporary" = "ไฟล์ชั่วคราว";
 "EZFileExplorer.Trash" = "ถังขยะ";
+"EZFileExplorer.SectionDubbing" = "พากย์เสียง";
+"EZFileExplorer.DubbingOutputs" = "วิดีโอพากย์เสียง";
+"EZFileExplorer.DubbingSources" = "ต้นฉบับพากย์เสียง";
+"EZFileExplorer.DubbingIncoming" = "ขาเข้าพากย์เสียง";
+"EZFileExplorer.DubbedVideoFile" = "วิดีโอพากย์เสียง";
+"EZFileExplorer.OriginalVideoFile" = "วิดีโอต้นฉบับ";
+"EZFileExplorer.OriginalAudioFile" = "เสียงต้นฉบับ";
+"EZFileExplorer.IncomingVideoFile" = "วิดีโอขาเข้า";
+"EZFileExplorer.IncomingAudioFile" = "เสียงขาเข้า";
+"EZDubbing.Export" = "ส่งออก";
+"EZDubbing.ExportDubbed" = "ส่งออกฉบับพากย์";
+"EZDubbing.ExportOriginal" = "ส่งออกต้นฉบับ";
+"EZDubbing.ExportBoth" = "ส่งออกทั้งสอง";
+"EZDubbing.DubbedVideoFile" = "วิดีโอพากย์เสียง";
+"EZDubbing.DubbedAudioFile" = "เสียงพากย์";
+"EZDubbing.OriginalVideoFile" = "วิดีโอต้นฉบับ";
+"EZDubbing.OriginalAudioFile" = "เสียงต้นฉบับ";
 "EZNav.Files" = "ไฟล์";
 
 // File explorer

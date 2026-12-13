@@ -95,6 +95,19 @@
     return self.displayNameOverride.length ? self.displayNameOverride : self.name;
 }
 
+- (instancetype)itemWithDisplayNameOverride:(NSString *)override {
+    NSMutableDictionary<NSURLResourceKey, id> *values = [NSMutableDictionary dictionary];
+    values[NSURLIsDirectoryKey] = @(self.isDirectory);
+    values[NSURLFileSizeKey] = @(self.fileSize);
+    if (self.modifiedDate) values[NSURLContentModificationDateKey] = self.modifiedDate;
+    if (self.creationDate) values[NSURLCreationDateKey] = self.creationDate;
+    if (self.contentType) values[NSURLContentTypeKey] = self.contentType;
+    return [[EZFileItem alloc] initWithURL:self.url
+                            resourceValues:values
+                                 childCount:self.childCount
+                        displayNameOverride:override];
+}
+
 #pragma mark - Classification
 
 - (NSString *)ez_lowercaseExtension {

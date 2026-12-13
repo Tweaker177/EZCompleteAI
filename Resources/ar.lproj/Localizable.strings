@@ -563,6 +563,23 @@
 "EZFileExplorer.SortSize" = "الحجم";
 "EZFileExplorer.Temporary" = "الملفات المؤقتة";
 "EZFileExplorer.Trash" = "سلة المهملات";
+"EZFileExplorer.SectionDubbing" = "الدبلجة";
+"EZFileExplorer.DubbingOutputs" = "الفيديوهات المدبلجة";
+"EZFileExplorer.DubbingSources" = "أصول الدبلجة";
+"EZFileExplorer.DubbingIncoming" = "وارد الدبلجة";
+"EZFileExplorer.DubbedVideoFile" = "فيديو مدبلج";
+"EZFileExplorer.OriginalVideoFile" = "الفيديو الأصلي";
+"EZFileExplorer.OriginalAudioFile" = "الصوت الأصلي";
+"EZFileExplorer.IncomingVideoFile" = "فيديو وارد";
+"EZFileExplorer.IncomingAudioFile" = "صوت وارد";
+"EZDubbing.Export" = "تصدير";
+"EZDubbing.ExportDubbed" = "تصدير المدبلج";
+"EZDubbing.ExportOriginal" = "تصدير الأصلي";
+"EZDubbing.ExportBoth" = "تصدير كليهما";
+"EZDubbing.DubbedVideoFile" = "فيديو مدبلج";
+"EZDubbing.DubbedAudioFile" = "صوت مدبلج";
+"EZDubbing.OriginalVideoFile" = "الفيديو الأصلي";
+"EZDubbing.OriginalAudioFile" = "الصوت الأصلي";
 "EZNav.Files" = "ملفات";
 
 // File explorer

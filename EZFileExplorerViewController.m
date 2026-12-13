@@ -58,6 +58,7 @@ static NSString * const kEZAppGroupIdentifier = @"group.com.i0stweak3r.ezcomplet
 @property (nonatomic, copy) NSArray<EZFileItem *> *allItems;   // folder mode: unfiltered scan
 @property (nonatomic, copy) NSArray<EZFileItem *> *items;      // folder mode: filtered + sorted
 @property (nonatomic, copy) NSArray<EZFileItem *> *appRoots;   // home mode
+@property (nonatomic, copy) NSArray<EZFileItem *> *dubbingRoots; // home mode
 @property (nonatomic, copy) NSArray<EZFileItem *> *deviceRoots; // home mode, probed
 @property (nonatomic, copy, nullable) NSError *scanError;
 @property (nonatomic, assign) NSUInteger scanGeneration;
@@ -271,6 +272,7 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
         _allItems = @[];
         _items = @[];
         _appRoots = @[];
+        _dubbingRoots = @[];
         _deviceRoots = @[];
         _sortMode = (EZFileExplorerSortMode)[[NSUserDefaults standardUserDefaults]
             integerForKey:kEZFileExplorerSortDefaultsKey];
@@ -294,6 +296,7 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
         _allItems = @[];
         _items = @[];
         _appRoots = @[];
+        _dubbingRoots = @[];
         _deviceRoots = @[];
         _sortMode = (EZFileExplorerSortMode)[[NSUserDefaults standardUserDefaults]
             integerForKey:kEZFileExplorerSortDefaultsKey];
@@ -363,6 +366,75 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
     return roots;
 }
 
+/// The dubbing feature's local folders, surfaced directly so finished
+/// dubs and retained originals are reachable without drilling through
+/// Library/Application Support. Created when missing, like Trash, so
+/// the section is stable before the first dub.
+- (NSArray<EZFileItem *> *)ez_buildDubbingRoots {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSURL *appSupport = [fm URLsForDirectory:NSApplicationSupportDirectory
+                                   inDomains:NSUserDomainMask].firstObject;
+    if (!appSupport) return @[];
+    NSArray<NSArray<NSString *> *> *folders = @[
+        @[ @"EZDubbingOutputs",  @"EZFileExplorer.DubbingOutputs" ],
+        @[ @"EZDubbingSources",  @"EZFileExplorer.DubbingSources" ],
+        @[ @"EZDubbingIncoming", @"EZFileExplorer.DubbingIncoming" ],
+    ];
+    NSMutableArray<EZFileItem *> *roots = [NSMutableArray array];
+    for (NSArray<NSString *> *folder in folders) {
+        NSURL *url = [appSupport URLByAppendingPathComponent:folder[0]
+                                                 isDirectory:YES];
+        [fm createDirectoryAtURL:url
+            withIntermediateDirectories:YES
+                             attributes:nil
+                                  error:nil];
+        NSString *name = NSLocalizedString(folder[1], @"Dubbing folder root name");
+        EZFileItem *item = [EZFileItem rootItemWithURL:url
+                                   displayNameOverride:name];
+        if (!item) {
+            item = [[EZFileItem alloc] initWithURL:url
+                                     resourceValues:@{ NSURLIsDirectoryKey: @YES }
+                                          childCount:0
+                                 displayNameOverride:name];
+        }
+        [roots addObject:item];
+    }
+    return roots;
+}
+
+/// Friendly face for a dubbing folder's contents: on disk these are
+/// job-id filenames, which mean nothing to a person. Returns nil for
+/// any other folder (real names show there). The row's date/size line
+/// tells same-named files apart.
+- (nullable NSString *)ez_dubbingDisplayNameForItem:(EZFileItem *)item
+                                          inFolder:(NSURL *)folder {
+    if (item.isDirectory) return nil;
+    NSString *folderName = folder.lastPathComponent;
+    BOOL isAudio = [@[@"wav", @"m4a", @"mp3", @"aac", @"flac", @"caf"]
+        containsObject:item.name.pathExtension.lowercaseString];
+    NSString *base = nil;
+    if ([folderName isEqualToString:@"EZDubbingOutputs"]) {
+        base = NSLocalizedString(@"EZFileExplorer.DubbedVideoFile",
+                                 @"Dubbed video file name");
+    } else if ([folderName isEqualToString:@"EZDubbingSources"]) {
+        base = isAudio
+            ? NSLocalizedString(@"EZFileExplorer.OriginalAudioFile",
+                                @"Original audio file name")
+            : NSLocalizedString(@"EZFileExplorer.OriginalVideoFile",
+                                @"Original video file name");
+    } else if ([folderName isEqualToString:@"EZDubbingIncoming"]) {
+        base = isAudio
+            ? NSLocalizedString(@"EZFileExplorer.IncomingAudioFile",
+                                @"Incoming audio file name")
+            : NSLocalizedString(@"EZFileExplorer.IncomingVideoFile",
+                                @"Incoming video file name");
+    } else {
+        return nil;
+    }
+    NSString *ext = item.name.pathExtension;
+    return ext.length ? [base stringByAppendingPathExtension:ext] : base;
+}
+
 - (NSArray<EZFileItem *> *)ez_probeDeviceRoots {
     // Probed, never assumed: on a stock install all three fail the
     // readability check and the Device section simply never appears.
@@ -402,6 +474,7 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
 
     if (self.mode == EZFileExplorerModeHome) {
         self.appRoots = [self ez_buildAppRoots];
+        self.dubbingRoots = [self ez_buildDubbingRoots];
         self.deviceRoots = [self ez_probeDeviceRoots];
     }
 
@@ -548,6 +621,7 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
     if (self.mode == EZFileExplorerModeHome) {
         // Roots are cheap to rebuild and their counts go stale too.
         self.appRoots = [self ez_buildAppRoots];
+        self.dubbingRoots = [self ez_buildDubbingRoots];
         self.deviceRoots = [self ez_probeDeviceRoots];
         [self.tableView reloadData];
         [self.refreshControl endRefreshing];
@@ -566,7 +640,14 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
         [self.spinner stopAnimating];
         [self.refreshControl endRefreshing];
         self.scanError = error;
-        self.allItems = items;
+        NSMutableArray<EZFileItem *> *faced = [NSMutableArray arrayWithCapacity:items.count];
+        for (EZFileItem *item in items) {
+            NSString *friendly = [self ez_dubbingDisplayNameForItem:item
+                                                           inFolder:root];
+            [faced addObject:friendly
+                ? [item itemWithDisplayNameOverride:friendly] : item];
+        }
+        self.allItems = faced;
         [self ez_applyFilterAndSort];
         [self ez_updateEmptyState];
     }];
@@ -583,7 +664,9 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
         NSMutableArray<EZFileItem *> *filtered = [NSMutableArray array];
         for (EZFileItem *item in source) {
             if ([item.name rangeOfString:query
-                                 options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound) {
+                                 options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound ||
+                [item.displayName rangeOfString:query
+                                        options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound) {
                 [filtered addObject:item];
             }
         }
@@ -613,7 +696,12 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
                 case EZFileExplorerSortByName:
                     break;
             }
-            return [a.name localizedCaseInsensitiveCompare:b.name];
+            NSComparisonResult byName =
+                [a.displayName localizedCaseInsensitiveCompare:b.displayName];
+            if (byName != NSOrderedSame) return byName;
+            NSDate *da = a.modifiedDate ?: [NSDate distantPast];
+            NSDate *db = b.modifiedDate ?: [NSDate distantPast];
+            return [db compare:da]; // same friendly name: newest first
         }];
     [self.tableView reloadData];
 }
@@ -622,7 +710,7 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
     BOOL hasContent;
     NSString *text = nil;
     if (self.mode == EZFileExplorerModeHome) {
-        hasContent = (self.appRoots.count + self.deviceRoots.count) > 0;
+        hasContent = (self.appRoots.count + self.dubbingRoots.count + self.deviceRoots.count) > 0;
     } else if (self.scanError) {
         hasContent = NO;
         text = NSLocalizedString(@"EZFileExplorer.LoadFailed",
@@ -696,7 +784,8 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
 #pragma mark - Table data source
 
 - (NSArray<EZFileItem *> *)ez_homeRootsForSection:(NSInteger)section {
-    NSArray<EZFileItem *> *roots = (section == 0) ? self.appRoots : self.deviceRoots;
+    NSArray<EZFileItem *> *roots = section == 0 ? self.appRoots
+        : section == 1 ? self.dubbingRoots : self.deviceRoots;
     NSString *query = [self ez_searchText];
     if (!query.length) return roots;
     NSMutableArray<EZFileItem *> *filtered = [NSMutableArray array];
@@ -711,7 +800,7 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
     if (self.mode == EZFileExplorerModeHome) {
-        return self.deviceRoots.count > 0 ? 2 : 1;
+        return self.deviceRoots.count > 0 ? 3 : 2;
     }
     return 1;
 }
@@ -720,9 +809,16 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
     titleForHeaderInSection:(NSInteger)section {
     if (self.mode != EZFileExplorerModeHome) return nil;
     if ([self ez_homeRootsForSection:section].count == 0) return nil;
-    return section == 0
-        ? NSLocalizedString(@"EZFileExplorer.SectionApp", @"App section header")
-        : NSLocalizedString(@"EZFileExplorer.SectionDevice", @"Device section header");
+    if (section == 0) {
+        return NSLocalizedString(@"EZFileExplorer.SectionApp",
+                                 @"App section header");
+    }
+    if (section == 1) {
+        return NSLocalizedString(@"EZFileExplorer.SectionDubbing",
+                                 @"Dubbing section header");
+    }
+    return NSLocalizedString(@"EZFileExplorer.SectionDevice",
+                             @"Device section header");
 }
 
 - (void)tableView:(UITableView *)tableView

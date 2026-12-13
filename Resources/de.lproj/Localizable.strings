@@ -563,6 +563,23 @@
 "EZFileExplorer.SortSize" = "Größe";
 "EZFileExplorer.Temporary" = "Temporäre Dateien";
 "EZFileExplorer.Trash" = "Papierkorb";
+"EZFileExplorer.SectionDubbing" = "Synchronisation";
+"EZFileExplorer.DubbingOutputs" = "Synchronisierte Videos";
+"EZFileExplorer.DubbingSources" = "Synchron-Originale";
+"EZFileExplorer.DubbingIncoming" = "Synchron-Eingang";
+"EZFileExplorer.DubbedVideoFile" = "Synchronisiertes Video";
+"EZFileExplorer.OriginalVideoFile" = "Originalvideo";
+"EZFileExplorer.OriginalAudioFile" = "Originalaudio";
+"EZFileExplorer.IncomingVideoFile" = "Eingehendes Video";
+"EZFileExplorer.IncomingAudioFile" = "Eingehendes Audio";
+"EZDubbing.Export" = "Exportieren";
+"EZDubbing.ExportDubbed" = "Synchronisiertes exportieren";
+"EZDubbing.ExportOriginal" = "Original exportieren";
+"EZDubbing.ExportBoth" = "Beide exportieren";
+"EZDubbing.DubbedVideoFile" = "Synchronisiertes Video";
+"EZDubbing.DubbedAudioFile" = "Synchronisiertes Audio";
+"EZDubbing.OriginalVideoFile" = "Originalvideo";
+"EZDubbing.OriginalAudioFile" = "Originalaudio";
 "EZNav.Files" = "Dateien";
 
 // File explorer
