@@ -2273,7 +2273,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     power.priceString     = @"$49.99/mo";
     power.planOrPackageID = kTierPower;
     power.type            = EZStoreItemTypeSubscription;
-    power.coins            = 6000;
+    power.coins            = 7000;
     power.accentColor     = [UIColor systemIndigoColor];
     power.isCurrentPlan   = isActive && ([currentTier isEqualToString:@"power"] || [currentTier isEqualToString:@"power_annual"]);
     [self applySubscriptionPromoBadgeToItem:power];
@@ -2285,7 +2285,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     enterprise.priceString     = @"$99.99/mo";
     enterprise.planOrPackageID = kTierEnterprise;
     enterprise.type            = EZStoreItemTypeSubscription;
-    enterprise.coins            = 12500;
+    enterprise.coins            = 15000;
     enterprise.accentColor     = [UIColor colorWithRed:0.0 green:0.58 blue:0.42 alpha:1.0]; // deep emerald — top-tier accent
     enterprise.isCurrentPlan   = isActive && ([currentTier isEqualToString:@"enterprise"] || [currentTier isEqualToString:@"enterprise_annual"]);
     [self applySubscriptionPromoBadgeToItem:enterprise];
@@ -5502,10 +5502,10 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
             @"pro_annual":        @19200,
             @"ultra":             @2000,
             @"ultra_annual":      @24000,
-            @"power":             @6000,
-            @"power_annual":      @72000,
-            @"enterprise":        @12500,
-            @"enterprise_annual": @150000,
+            @"power":             @7000,
+            @"power_annual":      @84000,
+            @"enterprise":        @15000,
+            @"enterprise_annual": @180000,
         };
 
         NSInteger includedCoins = [tierCoinMap[tier.lowercaseString] integerValue] ?: 400;
