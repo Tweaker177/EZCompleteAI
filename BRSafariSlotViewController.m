@@ -29,6 +29,7 @@
 #import "EZSupabaseConfig.h"
 #import "EZAppErrorReporter.h"
 #import "EZCoinStoreViewController.h"
+#import "EZRewardsManager.h"
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
@@ -346,6 +347,7 @@ static const int kSFPays[8][3] = {
     for (int r = 0; r < SF_REELS; r++) for (int row = 0; row < SF_ROWS; row++) _board[r][row] = SFFiller(NO);
 
     [self buildUI];
+    [EZRewardsManager.shared attachBoostIndicatorToView:self.view];
     self.audio = [BRSafariAudio new];
     self.audio.muted = [defaults boolForKey:kSFMutedKey];
     [self.audio prepare];
@@ -1410,6 +1412,7 @@ static const int kSFPays[8][3] = {
 }
 
 - (void)afterSpin {
+    [EZRewardsManager.shared syncSoon];
     _busy = NO;
     [self updateControls];
     if (_autoSpin) {
