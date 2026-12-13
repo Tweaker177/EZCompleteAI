@@ -56,6 +56,11 @@ typedef void (^EZRewardsCompletion)(NSDictionary * _Nullable json, NSString * _N
 /// Boost rewards bank into inventory; they do not start until activated.
 - (void)claimTask:(NSString *)taskId completion:(EZRewardsCompletion)completion;
 
+/// Mid-screen coin-pot celebration for a claimed coin reward: coins fly
+/// into the pot, then it auto-dismisses after a couple of seconds (the
+/// dismiss button ends it sooner). No-op for non-coin rewards.
+- (void)showCoinPotCelebrationForReward:(nullable NSDictionary *)reward;
+
 /// Activates one owned charm of `type` lasting `seconds`. Extends the
 /// remaining time when that boost is already running.
 - (void)activateBoostType:(NSString *)type seconds:(NSInteger)seconds completion:(EZRewardsCompletion)completion;
