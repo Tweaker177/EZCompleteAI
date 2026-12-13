@@ -1123,6 +1123,7 @@
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "10초당 21코인, 올림 적용.";
 "EZDubbing.ChooseFile" = "파일 선택";
 "EZDubbing.RecordVideo" = "동영상 녹화";
+"EZDubbing.Or" = "또는";
 "EZDubbing.CameraUnavailable" = "카메라를 사용할 수 없음";
 "EZDubbing.ThisDeviceHasNoCameraAvailable" = "이 기기에는 녹화에 사용할 수 있는 카메라가 없습니다.";
 "EZDubbing.Spanish" = "스페인어";

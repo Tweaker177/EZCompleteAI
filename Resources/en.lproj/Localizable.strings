@@ -1124,6 +1124,7 @@
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 coins per 10 seconds, rounded up.";
 "EZDubbing.ChooseFile" = "Choose File";
 "EZDubbing.RecordVideo" = "Record Video";
+"EZDubbing.Or" = "Or";
 "EZDubbing.CameraUnavailable" = "Camera unavailable";
 "EZDubbing.ThisDeviceHasNoCameraAvailable" = "This device has no camera available for recording.";
 "EZDubbing.Spanish" = "Spanish";

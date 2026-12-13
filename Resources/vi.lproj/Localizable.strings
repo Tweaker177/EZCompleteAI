@@ -1108,6 +1108,7 @@
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 xu mỗi 10 giây, làm tròn lên.";
 "EZDubbing.ChooseFile" = "Chọn tệp";
 "EZDubbing.RecordVideo" = "Quay video";
+"EZDubbing.Or" = "Hoặc";
 "EZDubbing.CameraUnavailable" = "Camera không khả dụng";
 "EZDubbing.ThisDeviceHasNoCameraAvailable" = "Thiết bị này không có camera để quay.";
 "EZDubbing.Spanish" = "Tiếng Tây Ban Nha";
