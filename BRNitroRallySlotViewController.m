@@ -330,6 +330,9 @@ static const int kNRPays[8][3] = {
     BOOL _autoSpin, _spinHoldConsumed;
     BOOL _raceIntroSkip, _raceIntroDone;
     NSUInteger _epoch;
+    NSUInteger _winGen;          // bumped when a new spin cancels the win presentation
+    NSInteger _winFromBalance;
+    BOOL _winFromSet;
     CGFloat _cellSize;
 }
 
@@ -1275,6 +1278,9 @@ static const int kNRPays[8][3] = {
 }
 
 - (void)beginSpin {
+    _winGen++;                   // cancel any win presentation still playing
+    _winFromSet = NO;
+    [BRSlotCelebration dismissCelebrationsInView:self.view];
     _busy = YES;
     [_winGIF reset];
     [self updateControls];
@@ -1429,7 +1435,21 @@ static const int kNRPays[8][3] = {
     _reelsMoving = NO;
     NSInteger balance = NRInteger(self.result[@"balance"]);
     [EZEntitlementManager.shared applyKnownBalance:balance];
+    // Ordinary settled spin (no canisters to feed the meter, no
+    // free-spins race): the payout is already credited, so SPIN
+    // re-enables right now, while wilds drop and win lines celebrate.
+    // Tapping it cancels the presentation and spins again. Meter and
+    // race sequences keep their lockout.
+    if (![self hasFreeSpinsRace] && _nitroTotal == 0 && !NRBool(self.result[@"meter_filled"])) {
+        _winFromBalance = _balance; _winFromSet = YES;
+        _balance = balance - NRInteger(self.result[@"meter_payout"]) - NRInteger(self.result[@"bonus_payout"]);
+        _balanceChecked = YES;
+        _busy = NO;
+        [self updateControls];
+    }
+    NSUInteger winGen = _winGen;
     [self dropWildsThen:^{
+        if (winGen != self->_winGen) return;
         [self presentWinsThen:^{ [self feedMeterThen:^{ [self playFreeSpinsRaceThen:^{ [self afterSpin]; }]; }]; }];
     }];
 }
@@ -2270,6 +2290,7 @@ static const int kNRPays[8][3] = {
     NSArray<NSArray<NSNumber *> *> *groups = [self wildGroups];
     if (groups.count == 0) { completion(); return; }
     NSUInteger epoch = _epoch;
+    NSUInteger winGen = _winGen;
     BOOL jackpot = NRBool(self.result[@"is_jackpot"]);
     [self setMessage:NRLoc(@"BRSlot.NR.WildsIncoming", NSLocalizedString(@"BRNitroRallySlot.FlagsAreFalling", nil)) highlight:YES];
     NSTimeInterval at = 0.15;
@@ -2277,6 +2298,7 @@ static const int kNRPays[8][3] = {
         NSInteger start = groups[g][0].integerValue, count = groups[g][1].integerValue;
         BOOL last = (g == groups.count - 1);
         [self after:at do:^{
+            if (winGen != self->_winGen) return;
             CGRect target = [self blockFrameForGroupStart:start count:count];
             UIImageView *block = [[UIImageView alloc] initWithImage:[BRNitroRallyArt flagBlockWithReels:count size:target.size]];
             block.contentMode = UIViewContentModeScaleToFill;
@@ -2701,12 +2723,14 @@ static NSArray<UIColor *> *NRLineColors(void) {
 }
 
 - (void)presentWinsThen:(dispatch_block_t)completion {
+    NSUInteger winGen = _winGen;
     NSDictionary *res = self.result;
     NSInteger payout = NRInteger(res[@"payout"]) - NRInteger(res[@"bonus_payout"]);   // the race bonus lands at the end of the free-spins race
     NSInteger balance = NRInteger(res[@"balance"]) - NRInteger(res[@"meter_payout"]) - NRInteger(res[@"bonus_payout"]);   // meter prize lands with the finish-line burst
     NSInteger bet = NRInteger(res[@"bet_per_line"]) ?: 1;
     NSInteger lines = NRInteger(res[@"lines"]) ?: 1;
-    NSInteger fromBalance = _balance;
+    NSInteger fromBalance = _winFromSet ? _winFromBalance : _balance;
+    _winFromSet = NO;
     _balance = balance;
     _balanceChecked = YES;
     NSArray *winners = [res[@"winning_lines"] isKindOfClass:NSArray.class] ? res[@"winning_lines"] : @[];
@@ -2717,7 +2741,7 @@ static NSArray<UIColor *> *NRLineColors(void) {
         } else {
             [self setMessage:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.NoWin", NSLocalizedString(@"BRNitroRallySlot.NoWinLdCoins", nil)), (long)_spinWager] highlight:NO];
         }
-        [self after:0.2 do:completion];
+        [self after:0.2 do:^{ if (winGen == self->_winGen) completion(); }];
         return;
     }
     BOOL celebrated = NO;
@@ -2755,6 +2779,7 @@ static NSArray<UIColor *> *NRLineColors(void) {
                             symbolIndex >= 0 ? [BRNitroRallyArt nameForSymbol:(NRSymbol)symbolIndex] : @"",
                             NRNum(NRInteger(line[@"coins"]))];
         void (^show)(void) = ^{
+            if (winGen != self->_winGen) return;
             if (oneByOne) [self clearHighlights];
             for (NSInteger col = 0; col < matches && col < (NSInteger)rows.count; col++) {
                 NSInteger row = NRInteger(rows[col]);
@@ -2767,17 +2792,19 @@ static NSArray<UIColor *> *NRLineColors(void) {
     NSTimeInterval total = oneByOne ? MAX(2.0, winners.count * per + 0.3) : 2.6;
     if (celebrated) total = MAX(total, 5.6);
     [self after:total do:^{
+        if (winGen != self->_winGen) return;
         [self clearHighlights];
         completion();
     }];
 }
 
 - (void)countLabel:(UILabel *)label from:(NSInteger)from to:(NSInteger)to duration:(NSTimeInterval)duration formatter:(NSString *(^)(NSInteger))formatter {
+    NSUInteger winGen = _winGen;
     NSInteger steps = MAX(1, (NSInteger)(duration * 30));
     for (NSInteger i = 1; i <= steps; i++) {
         double p = (double)i / steps, eased = 1 - (1 - p) * (1 - p);
         NSInteger value = from + (NSInteger)llround((to - from) * eased);
-        [self after:duration * p do:^{ label.text = formatter(value); }];
+        [self after:duration * p do:^{ if (winGen == self->_winGen) label.text = formatter(value); }];
     }
 }
 
