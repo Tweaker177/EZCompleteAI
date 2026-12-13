@@ -513,10 +513,11 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 @end
 
-@interface EZDubbingViewController () <UIDocumentPickerDelegate, UITableViewDataSource, UITableViewDelegate>
+@interface EZDubbingViewController () <UIDocumentPickerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, UITableViewDataSource, UITableViewDelegate>
 @property (nonatomic, strong) UILabel *fileLabel;
 @property (nonatomic, strong) UILabel *messageLabel;
 @property (nonatomic, strong) UIButton *chooseButton;
+@property (nonatomic, strong) UIButton *recordButton;
 @property (nonatomic, strong) UIButton *languageButton;
 @property (nonatomic, strong) UIButton *startButton;
 @property (nonatomic, strong) UITableView *table;
@@ -571,6 +572,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     self.messageLabel.textAlignment = NSTextAlignmentCenter;
     self.messageLabel.textColor = [EZTheme secondaryTextColor];
     self.chooseButton = [self pillButton:NSLocalizedString(@"EZDubbing.ChooseFile", nil) action:@selector(chooseFile) filled:YES];
+    self.recordButton = [self pillButton:NSLocalizedString(@"EZDubbing.RecordVideo", nil) action:@selector(recordVideo) filled:NO];
     self.languageButton = [self pillButton:NSLocalizedString(@"EZDubbing.Spanish", nil) action:@selector(chooseLanguage) filled:NO];
     self.startButton = [self pillButton:NSLocalizedString(@"EZDubbing.CreateDub", nil) action:@selector(startDub) filled:YES];
     // The three steps spread over the whole screen: step 1 pinned to
@@ -587,7 +589,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     container.translatesAutoresizingMaskIntoConstraints = NO;
     self.createStack = container;
     [createScroll addSubview:container];
-    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, self.fileLabel]];
+    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, self.recordButton, self.fileLabel]];
     UIStackView *step2 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step2U00b7SelectLanguage", nil)], self.languageButton]];
     UIStackView *step3 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step3", nil)], self.startButton, self.messageLabel]];
     for (UIStackView *step in @[step1, step2, step3]) [container addSubview:step];
@@ -699,6 +701,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 - (void)setBusy:(BOOL)busy {
     _busy = busy;
     self.chooseButton.enabled = !busy;
+    self.recordButton.enabled = !busy;
     self.languageButton.enabled = !busy;
     self.startButton.enabled = !busy;
 }
@@ -729,9 +732,40 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     [self presentViewController:picker animated:YES completion:nil];
 }
 
+- (void)recordVideo {
+    if (![UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypeCamera]) {
+        [self alert:NSLocalizedString(@"EZDubbing.CameraUnavailable", nil) message:NSLocalizedString(@"EZDubbing.ThisDeviceHasNoCameraAvailable", nil)];
+        return;
+    }
+    UIImagePickerController *picker = [[UIImagePickerController alloc] init];
+    picker.sourceType = UIImagePickerControllerSourceTypeCamera;
+    picker.mediaTypes = @[UTTypeMovie.identifier];
+    picker.videoMaximumDuration = 60;
+    picker.videoQuality = UIImagePickerControllerQualityTypeMedium;
+    picker.delegate = self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary<UIImagePickerControllerInfoKey, id> *)info {
+    NSURL *source = info[UIImagePickerControllerMediaURL];
+    [picker dismissViewControllerAnimated:YES completion:^{
+        if (source) [self handleSourceURL:source];
+    }];
+}
+
+- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
+    [picker dismissViewControllerAnimated:YES completion:nil];
+}
+
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSURL *source = urls.firstObject;
-    if (!source) return;
+    if (source) [self handleSourceURL:source];
+}
+
+// One pipeline for picked and recorded sources alike: audio prep,
+// video-track copy, cost estimate. Recording only changes where the
+// file comes from, never how it is dubbed.
+- (void)handleSourceURL:(NSURL *)source {
     self.busy = YES;
     // A new pick supersedes any copy still in flight — its landing is
     // rejected by the wavURL check below and its file is deleted there.

@@ -1107,6 +1107,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "เสียงหรือวิดีโอ · สูงสุด 10 นาที";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 เหรียญต่อ 10 วินาที ปัดขึ้น";
 "EZDubbing.ChooseFile" = "เลือกไฟล์";
+"EZDubbing.RecordVideo" = "บันทึกวิดีโอ";
+"EZDubbing.CameraUnavailable" = "กล้องไม่พร้อมใช้งาน";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "อุปกรณ์นี้ไม่มีกล้องสำหรับบันทึก";
 "EZDubbing.Spanish" = "สเปน";
 "EZDubbing.CreateDub" = "สร้างการพากย์";
 "EZDubbing.Step1" = "ขั้นตอนที่ 1";

@@ -114,6 +114,8 @@
 	<true/>
 	<key>MinimumOSVersion</key>
 	<string>15.0</string>
+	<key>NSCameraUsageDescription</key>
+	<string>EZCompleteAI lets you record a short video to dub.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Used for live dictation input</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

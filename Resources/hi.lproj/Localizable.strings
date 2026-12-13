@@ -1107,6 +1107,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "ऑडियो या वीडियो · 10 मिनट तक";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 कॉइन प्रति 10 सेकंड, ऊपर पूर्णांकित।";
 "EZDubbing.ChooseFile" = "फ़ाइल चुनें";
+"EZDubbing.RecordVideo" = "वीडियो रिकॉर्ड करें";
+"EZDubbing.CameraUnavailable" = "कैमरा उपलब्ध नहीं है";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "इस डिवाइस पर रिकॉर्डिंग के लिए कोई कैमरा उपलब्ध नहीं है।";
 "EZDubbing.Spanish" = "स्पेनिश";
 "EZDubbing.CreateDub" = "डब बनाएं";
 "EZDubbing.Step1" = "चरण 1";

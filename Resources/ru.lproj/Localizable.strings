@@ -1122,6 +1122,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Аудио или видео · до 10 минут";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 монета за 10 секунд, с округлением вверх.";
 "EZDubbing.ChooseFile" = "Выбрать файл";
+"EZDubbing.RecordVideo" = "Записать видео";
+"EZDubbing.CameraUnavailable" = "Камера недоступна";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "На этом устройстве нет камеры для записи.";
 "EZDubbing.Spanish" = "Испанский";
 "EZDubbing.CreateDub" = "Создать дубляж";
 "EZDubbing.Step1" = "Шаг 1";

@@ -1107,6 +1107,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "صوت أو فيديو · حتى 10 دقائق";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 عملة لكل 10 ثوانٍ، مع التقريب لأعلى.";
 "EZDubbing.ChooseFile" = "اختيار ملف";
+"EZDubbing.RecordVideo" = "تسجيل فيديو";
+"EZDubbing.CameraUnavailable" = "الكاميرا غير متاحة";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "لا توجد كاميرا متاحة للتسجيل على هذا الجهاز.";
 "EZDubbing.Spanish" = "الإسبانية";
 "EZDubbing.CreateDub" = "إنشاء دبلجة";
 "EZDubbing.Step1" = "الخطوة 1";

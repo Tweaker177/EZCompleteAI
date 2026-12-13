@@ -1107,6 +1107,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Âm thanh hoặc video · tối đa 10 phút";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 xu mỗi 10 giây, làm tròn lên.";
 "EZDubbing.ChooseFile" = "Chọn tệp";
+"EZDubbing.RecordVideo" = "Quay video";
+"EZDubbing.CameraUnavailable" = "Camera không khả dụng";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "Thiết bị này không có camera để quay.";
 "EZDubbing.Spanish" = "Tiếng Tây Ban Nha";
 "EZDubbing.CreateDub" = "Tạo bản lồng tiếng";
 "EZDubbing.Step1" = "Bước 1";

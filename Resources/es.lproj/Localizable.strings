@@ -1109,6 +1109,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Audio o video · hasta 10 minutos";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 monedas por 10 segundos, redondeado hacia arriba.";
 "EZDubbing.ChooseFile" = "Elegir archivo";
+"EZDubbing.RecordVideo" = "Grabar video";
+"EZDubbing.CameraUnavailable" = "Cámara no disponible";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "Este dispositivo no tiene una cámara disponible para grabar.";
 "EZDubbing.Spanish" = "Español";
 "EZDubbing.CreateDub" = "Crear doblaje";
 "EZDubbing.Step1" = "Paso 1";

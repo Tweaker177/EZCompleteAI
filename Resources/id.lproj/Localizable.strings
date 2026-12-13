@@ -1122,6 +1122,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Audio atau video · hingga 10 menit";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 koin per 10 detik, dibulatkan ke atas.";
 "EZDubbing.ChooseFile" = "Pilih File";
+"EZDubbing.RecordVideo" = "Rekam Video";
+"EZDubbing.CameraUnavailable" = "Kamera tidak tersedia";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "Perangkat ini tidak memiliki kamera yang tersedia untuk merekam.";
 "EZDubbing.Spanish" = "Spanyol";
 "EZDubbing.CreateDub" = "Buat Dubbing";
 "EZDubbing.Step1" = "Langkah 1";
