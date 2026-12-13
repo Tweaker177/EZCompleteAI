@@ -242,6 +242,22 @@ static NSDate *RVParseDate(NSString *s) {
         NSString *text = days <= 1 ? @"Ends today or tomorrow" : [NSString stringWithFormat:@"Ends in %ld days", (long)days];
         [box addArrangedSubview:[self labelWithText:text size:13 weight:UIFontWeightMedium color:EZTheme.goldColor]];
     }
+    // Snowman and evergreen beside the header text, only when the
+    // campaign theme has snow (Winter Market), so other campaigns
+    // keep the plain header.
+    NSDictionary *theme = RVDict(campaign[@"theme"]);
+    if (RVBool(theme[@"snow"])) {
+        UILabel *art = [[UILabel alloc] init];
+        art.text = @"\u26C4\uFE0F\U0001F332";
+        art.font = [UIFont systemFontOfSize:64];
+        art.textAlignment = NSTextAlignmentRight;
+        [art setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[box, art]];
+        row.axis = UILayoutConstraintAxisHorizontal;
+        row.alignment = UIStackViewAlignmentCenter;
+        row.spacing = 8;
+        return row;
+    }
     return box;
 }
 
@@ -391,6 +407,7 @@ static NSDate *RVParseDate(NSString *s) {
                     [weakSelf rebuild];
                     [EZRewardsManager.shared syncNow:nil];
                 } else {
+                    [EZRewardsManager.shared showCoinPotCelebrationForReward:RVDict(task[@"reward"])];
                     UINotificationFeedbackGenerator *haptic = [[UINotificationFeedbackGenerator alloc] init];
                     [haptic notificationOccurred:UINotificationFeedbackTypeSuccess];
                 }
