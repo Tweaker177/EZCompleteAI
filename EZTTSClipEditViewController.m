@@ -589,6 +589,10 @@ static UIColor *EZEditElectricBlue(void) {
         self.pinchStartWindowLength = self.zoomWindowLength;
         self.pinchAnchorFraction = self.zoomWindowStart + centerX / width * self.zoomWindowLength;
         self.scrollView.scrollEnabled = NO;
+        // A tracking cancellation may already have started scrub
+        // preview; a pinch is not a selection, so silence it.
+        [self.previewPlayer stop];
+        self.previewPlayer = nil;
         // The first finger may have grabbed a handle before the pinch
         // recognized; put the selection back where it was.
         self.rangeSelector.startFraction = self.dragStartSelectionStart;
@@ -676,8 +680,9 @@ static UIColor *EZEditElectricBlue(void) {
 }
 
 - (void)handleRangeDragEnded:(EZWaveformRangeSelector *)selector {
-    self.dragStartSelectionStart = selector.startFraction;
-    self.dragStartSelectionEnd = selector.endFraction;
+    // dragStartSelection* is the pre-drag snapshot handleRangeDragBegan:
+    // took; overwriting it here would defeat the pinch restore when a
+    // pinch cancels handle tracking (cancel also lands in this handler).
     [self startScrubPreviewFromFraction:selector.startFraction];
 }
 
