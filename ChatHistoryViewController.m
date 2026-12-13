@@ -16,6 +16,7 @@
 #import "EZEntitlementManager.h"
 #import "EZDubbingViewController.h"
 #import "MemoriesViewController.h"
+#import "EZRewardsManager.h"
 
 static NSString * const kCellID        = @"EZThreadCell";
 static NSString * const kNewChatCellID = @"EZDrawerNewChatCell";
@@ -101,7 +102,7 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
 
     // Wordmark in place of the centered nav title, styled like the
     // design mockup: "EZ" in gold, the rest in white, at the leading
-    // edge of the bar — and a plain X to close, no circle behind it.
+    // edge of the bar.
     UILabel *wordmark = [[UILabel alloc] init];
     NSString *appName = NSLocalizedString(@"EZNav.AppTitle", nil);
     NSMutableAttributedString *wordmarkText = [[NSMutableAttributedString alloc] initWithString:appName];
@@ -120,15 +121,10 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     [wordmark sizeToFit];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:wordmark];
 
-    UIButton *closeButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [closeButton setImage:[UIImage systemImageNamed:@"xmark"
-                                  withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightBold]]
-                 forState:UIControlStateNormal];
-    closeButton.tintColor = [EZTheme primaryTextColor];
-    closeButton.accessibilityLabel = NSLocalizedStringWithDefaultValue(@"EZNav.Close", nil, [NSBundle mainBundle], @"Close", nil);
-    [closeButton addTarget:self action:@selector(dismissSelf) forControlEvents:UIControlEventTouchUpInside];
-    [closeButton sizeToFit];
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:closeButton];
+    // Gift box opens Winter Rewards. No close button: New Chat, a
+    // restored thread, or any feature card leaves the drawer.
+    self.navigationItem.rightBarButtonItem =
+        [EZRewardsManager.shared barButtonItemPresentingFrom:self];
 
     [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:kCellID];
     [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:kNewChatCellID];
@@ -238,14 +234,6 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         self.threads = [self.allThreads filteredArrayUsingPredicate:predicate];
     }
     [self.tableView reloadData];
-}
-
-- (void)dismissSelf {
-    if (self.closeHandler) {
-        self.closeHandler();
-    } else {
-        [self dismissViewControllerAnimated:YES completion:nil];
-    }
 }
 
 - (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText {
