@@ -917,7 +917,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 Happy Thanksgiving!";
-"EZCoinStore.Greeting.Winter" = "🎄 Happy Holidays!";
+"EZCoinStore.Greeting.Winter" = "Happy Holidays! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ Ends in %@";
 "EZCoinStore.Sale.NormallyFormat" = "Normally %@ coins";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "First billing period gets %ldX coins";

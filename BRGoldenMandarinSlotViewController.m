@@ -237,8 +237,8 @@ static UIImage *GMParticleImage(BOOL coin) {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    _lines = [defaults objectForKey:kGMLinesKey] ? MAX(1, MIN(GM_MAX_LINES, [defaults integerForKey:kGMLinesKey])) : GM_MAX_LINES;
-    _betIndex = [defaults objectForKey:[self betDefaultsKey]] ? MAX(0, MIN((NSInteger)[self activeBets].count - 1, [defaults integerForKey:[self betDefaultsKey]])) : 0;
+    _lines = [[defaults objectForKey:kGMLinesKey] isKindOfClass:NSNumber.class] ? MAX(1, MIN(GM_MAX_LINES, [defaults integerForKey:kGMLinesKey])) : GM_MAX_LINES;
+    _betIndex = [[defaults objectForKey:[self betDefaultsKey]] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)[self activeBets].count - 1, [defaults integerForKey:[self betDefaultsKey]])) : 0;
     _bonusLines = _lines;
     _bonusBet = [self activeBets][_betIndex].integerValue;
     self.reelViews = [NSMutableArray array];
@@ -732,6 +732,8 @@ static UIImage *GMParticleImage(BOOL coin) {
     if (_busy || _bonusMode) return;
     _lines = GM_MAX_LINES;
     _betIndex = (NSInteger)[self activeBets].count - 1;
+    [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:kGMLinesKey];
+    [NSUserDefaults.standardUserDefaults setInteger:_betIndex forKey:[self betDefaultsKey]];
     [self refreshLabels];
     [self checkBalanceSilently];
     [self spinTapped];

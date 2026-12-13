@@ -104,7 +104,9 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     // One title per page: the big in-view heading is this screen's only title; no nav-bar duplicate.
     self.view.backgroundColor = [UIColor colorWithRed:.045 green:.02 blue:.10 alpha:1];
-    self.lines = 9; self.betIndex = 0;
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    self.lines = [[defaults objectForKey:@"BRPennySlotLines"] isKindOfClass:NSNumber.class] ? MAX(1, MIN(9, [defaults integerForKey:@"BRPennySlotLines"])) : 9;
+    self.betIndex = [[defaults objectForKey:@"BRPennySlotBetIndex"] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)PennyBets().count - 1, [defaults integerForKey:@"BRPennySlotBetIndex"])) : 0;
     self.customImages = [self loadCustomImages];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:NSLocalizedString(@"BRSlot.Navigation.Back", nil) action:@selector(backTapped)]];
     self.navigationItem.rightBarButtonItems = @[
@@ -188,9 +190,9 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     glyph.textAlignment = NSTextAlignmentCenter; glyph.frame = tile.bounds; glyph.autoresizingMask = UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; [tile addSubview:glyph];
 }
 - (NSInteger)betPerLine { return PennyBets()[self.betIndex].integerValue; }
-- (void)cycleLines { if (self.spinning || self.freeSpinsRemaining) return; self.lines = self.lines%9+1; [self.linesButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.LinesValue", nil),(long)self.lines] forState:UIControlStateNormal]; [self checkBalanceSilently]; }
-- (void)cycleBet { if (self.spinning || self.freeSpinsRemaining) return; self.betIndex = (self.betIndex+1)%PennyBets().count; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil),(long)self.betPerLine] forState:UIControlStateNormal]; [self checkBalanceSilently]; }
-- (void)maxBet { if (self.spinning) return; if (self.freeSpinsRemaining == 0) { self.lines=9; self.betIndex=PennyBets().count-1; [self.linesButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.LinesValue", nil),(long)self.lines] forState:UIControlStateNormal]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil),(long)self.betPerLine] forState:UIControlStateNormal]; } [self checkBalanceSilently]; [self spin]; }
+- (void)cycleLines { if (self.spinning || self.freeSpinsRemaining) return; self.lines = self.lines%9+1; [NSUserDefaults.standardUserDefaults setInteger:self.lines forKey:@"BRPennySlotLines"]; [self.linesButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.LinesValue", nil),(long)self.lines] forState:UIControlStateNormal]; [self checkBalanceSilently]; }
+- (void)cycleBet { if (self.spinning || self.freeSpinsRemaining) return; self.betIndex = (self.betIndex+1)%PennyBets().count; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:@"BRPennySlotBetIndex"]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil),(long)self.betPerLine] forState:UIControlStateNormal]; [self checkBalanceSilently]; }
+- (void)maxBet { if (self.spinning) return; if (self.freeSpinsRemaining == 0) { self.lines=9; self.betIndex=PennyBets().count-1; [NSUserDefaults.standardUserDefaults setInteger:self.lines forKey:@"BRPennySlotLines"]; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:@"BRPennySlotBetIndex"]; [self.linesButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.LinesValue", nil),(long)self.lines] forState:UIControlStateNormal]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil),(long)self.betPerLine] forState:UIControlStateNormal]; } [self checkBalanceSilently]; [self spin]; }
 
 // Silent balance verification: refreshes the cached balance the spin path
 // trusts. Runs on screen entry paths and whenever the bet changes; never

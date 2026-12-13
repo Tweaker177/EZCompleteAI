@@ -153,6 +153,7 @@ static void AddNoise(BRTrack *t, double start, double dur, double amp, double ta
     }
 }
 
+#if 0 // Safari-only helpers (live copies in BRSafariAudio.m); unused here.
 /// Rising filtered-noise whoosh for the spin start.
 static void AddWhoosh(BRTrack *t, double start, double dur, double amp) {
     NSInteger s0 = (NSInteger)(start * kSR);
@@ -187,6 +188,8 @@ static void AddFlute(BRTrack *t, double start, double freq, double amp, double d
         t->data[s0 + i] += (float)((tone * 0.6 + breath * 0.5) * amp * env);
     }
 }
+
+#endif
 
 /// Two-tone electronic alarm, gated like a bank alarm.
 static void AddSiren(BRTrack *t, double start, double dur, double amp) {

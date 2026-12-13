@@ -83,8 +83,8 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
 static NSString * const kItemAnnouncementsKey = @"EZRewardsItemAnnouncementsEnabled";
 
 - (BOOL)itemAnnouncementsEnabled {
-    NSNumber *stored = [NSUserDefaults.standardUserDefaults objectForKey:kItemAnnouncementsKey];
-    return stored ? stored.boolValue : YES;
+    id stored = [NSUserDefaults.standardUserDefaults objectForKey:kItemAnnouncementsKey];
+    return [stored isKindOfClass:NSNumber.class] ? [stored boolValue] : YES;
 }
 
 - (void)setItemAnnouncementsEnabled:(BOOL)enabled {
