@@ -391,6 +391,7 @@ static NSDate *RVParseDate(NSString *s) {
                     [weakSelf rebuild];
                     [EZRewardsManager.shared syncNow:nil];
                 } else {
+                    [EZRewardsManager.shared showCoinPotCelebrationForReward:RVDict(task[@"reward"])];
                     UINotificationFeedbackGenerator *haptic = [[UINotificationFeedbackGenerator alloc] init];
                     [haptic notificationOccurred:UINotificationFeedbackTypeSuccess];
                 }
