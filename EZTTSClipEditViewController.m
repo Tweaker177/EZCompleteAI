@@ -75,6 +75,9 @@ static UIColor *EZEditElectricBlue(void) {
 @property (nonatomic, assign) CGFloat panStartWindowStart;
 @property (nonatomic, assign) CGFloat dragStartSelectionStart;
 @property (nonatomic, assign) CGFloat dragStartSelectionEnd;
+// Set by Trim: once the trimmed audio lands, markers reset to the new
+// clip's full range instead of pointing into the old timeline.
+@property (nonatomic, assign) BOOL resetSelectionAfterEdit;
 @property (nonatomic, strong) UIButton *insertSilenceButton;
 @property (nonatomic, strong) UIButton *normalizeButton;
 @property (nonatomic, strong) UIButton *trimButton;
@@ -906,6 +909,7 @@ static UIColor *EZEditElectricBlue(void) {
 - (void)handleTrimTapped {
     CGFloat start = self.rangeSelector.startFraction;
     CGFloat end = self.rangeSelector.endFraction;
+    self.resetSelectionAfterEdit = YES;
 
     [self beginExportUI];
     [self trimToStartFraction:start endFraction:end completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
@@ -1218,6 +1222,7 @@ static UIColor *EZEditElectricBlue(void) {
         self.eqButton.enabled = YES;
         [self.exportSpinner stopAnimating];
         if (error) {
+            self.resetSelectionAfterEdit = NO;
             [self presentErrorAlert:error title:NSLocalizedString(@"EZTTSEdit.CouldnTCompleteThatEdit", nil)];
             [self refreshUndoButton];
             return;
@@ -1226,6 +1231,20 @@ static UIColor *EZEditElectricBlue(void) {
         // updated entry and redraw the waveform. No confirmation alert —
         // the change is simply there, and Undo can walk it back.
         if (entry) self.entry = entry;
+        if (self.resetSelectionAfterEdit) {
+            self.resetSelectionAfterEdit = NO;
+            // Markers back to the trimmed clip's full range (end first:
+            // the start setter clamps against the current end). Zoom
+            // resets inside loadWaveform, and the waveform/peaks reload
+            // from the trimmed file, so duration, markers, and view all
+            // describe the new clip.
+            self.rangeSelector.endFraction = 1.0;
+            self.rangeSelector.startFraction = 0.0;
+            self.dragStartSelectionStart = 0.0;
+            self.dragStartSelectionEnd = 1.0;
+            [self updateSelectionTimeLabel];
+            [self updateActionRowVisibility];
+        }
         [self loadWaveform];
         [self refreshUndoButton];
     });
