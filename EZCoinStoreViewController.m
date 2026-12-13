@@ -2458,6 +2458,16 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     }
     if (hasCurrentPlan) {
         self.recommendedPlanTier = nil;
+        // The onboarding preselection marked the selection touched, so
+        // it would survive as a selected card even though someone with
+        // a plan gets no preselection. Clear it once (consuming the
+        // preselection so a later tap in the store is not undone).
+        if (self.preselectedPlanTier.length > 0 &&
+            [self.selectedPlanTier isEqualToString:self.preselectedPlanTier]) {
+            self.selectedPlanTier = nil;
+            self.planSelectionTouched = NO;
+            self.preselectedPlanTier = nil;
+        }
     } else if (self.preselectedPlanTier.length > 0) {
         // The plan the user already chose before the store opened
         // (onboarding which-plan screen) wins over the
