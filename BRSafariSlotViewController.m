@@ -1,0 +1,2682 @@
+// BRSafariSlotViewController.m
+// EZCompleteUI — Safari
+//
+// Client half of the `ez-safari-spin` edge function. The server owns the reels,
+// every payout, the film-roll meter and all EZ Coins; this screen renders what
+// it is told and stages the drama:
+//   - reels blur while the request is in flight, then land left to right
+//   - each camera that lands clicks a shutter one pentatonic step higher and the
+//     remaining reels slow down for tension
+//   - sun wilds rise after the reels stop; neighbouring wild reels merge into
+//     one big sunset that covers all three rows
+//   - a winning line of 3+ boars, monkeys, giraffes, elephants or leopards plays
+//     that animal's call (Resources/sounds/sf-<animal>.caf, optional)
+//   - after the wins, every camera flies into the film-roll meter; a full roll
+//     pays out
+//   - 3+ cameras on a paid spin start PHOTO SAFARI: free spins that auto-play on
+//     the reels while each animal that completes a winning line is photographed
+//     into the Field Journal; every new animal raises the multiplier (up to x6)
+//     applied to everything the free spins won
+//   - hold SPIN for a second to auto-spin; big wins are snapshotted into a GIF
+// All art and music are generated in code (BRSafariArt / BRSafariAudio).
+
+#import "BRSafariSlotViewController.h"
+#import "BRSlotChatBar.h"
+#import "BRSafariArt.h"
+#import "BRSafariAudio.h"
+#import "EZAuthManager.h"
+#import "EZEntitlementManager.h"
+#import "EZSupabaseConfig.h"
+#import "EZAppErrorReporter.h"
+#import "EZCoinStoreViewController.h"
+#import <ImageIO/ImageIO.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+
+#define SFLoc(key, en) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, en, nil)
+
+#define SF_REELS 5
+#define SF_ROWS 3
+#define SF_MAX_LINES 9
+#define SF_MAX_CAMERA 5
+
+static NSString *const kSFMutedKey = @"BRSafariMuted";
+static NSString *const kSFLinesKey = @"BRSafariLines";
+static NSString *const kSFBetKey = @"BRSafariBetIndex";
+static NSString *const kSFMeterKey = @"BRSafariMeterFilm";   // display cache only; the server owns the real count
+static const NSInteger kSFLoopPeriod = 8;        // cells in the seamless blur loop
+static const CGFloat kSFLoopSpeed = 22.0;        // cells per second while blurring
+static const CGFloat kSFCarW = 40, kSFCarH = 40;   // the camera that rides the film strip
+
+static NSArray<NSNumber *> *SFBets(void) { return @[@1, @5, @10, @15, @25]; }
+
+static UIColor *SFC(uint32_t hex) {
+    return [UIColor colorWithRed:((hex >> 16) & 0xFF) / 255.0 green:((hex >> 8) & 0xFF) / 255.0 blue:(hex & 0xFF) / 255.0 alpha:1];
+}
+static UIColor *SFGold(void) { return SFC(0xFFC93C); }
+
+static NSArray<UIColor *> *SFLineColors(void);
+
+static NSString *SFNum(NSInteger n) {
+    static NSNumberFormatter *formatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ formatter = [NSNumberFormatter new]; formatter.numberStyle = NSNumberFormatterDecimalStyle; });
+    return [formatter stringFromNumber:@(n)] ?: [NSString stringWithFormat:@"%ld", (long)n];
+}
+
+/// NSNull-safe JSON readers: a null or mistyped value must fail closed.
+static NSInteger SFInteger(id value) { return [value respondsToSelector:@selector(integerValue)] ? [value integerValue] : 0; }
+static BOOL SFBool(id value) { return [value respondsToSelector:@selector(boolValue)] ? [value boolValue] : NO; }
+static NSString *SFString(id value) { return [value isKindOfClass:NSString.class] && ((NSString *)value).length ? value : nil; }
+
+/// Random symbol for the blur. Nitro only appears when `allowNitro`, and the
+/// flag never does, so a stopped reel never shows a stray scatter or wild
+/// next to the real result.
+static int SFFiller(BOOL allowNitro) {
+    if (allowNitro && arc4random_uniform(18) == 0) return SFSymbolCamera;
+    return (int)arc4random_uniform(SFSymbolSun);
+}
+
+/// Confetti and burst pieces: 0 a gold coin, 1 a cyan diamond, 2 a red diamond.
+static UIImage *SFParticleImage(int kind) {
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 2;
+    CGSize size = CGSizeMake(18, 18);
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:size format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        if (kind == 0) {
+            UIBezierPath *path = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(1, 1, 16, 16)];
+            [path appendPath:[UIBezierPath bezierPathWithRect:CGRectMake(6.5, 6.5, 5, 5)]];
+            path.usesEvenOddFillRule = YES;
+            [SFGold() setFill]; [path fill];
+            [SFC(0x9A6A08) setStroke]; path.lineWidth = 1; [path stroke];
+        } else {
+            UIBezierPath *path = [UIBezierPath bezierPath];
+            [path moveToPoint:CGPointMake(9, 1)]; [path addLineToPoint:CGPointMake(15, 9)];
+            [path addLineToPoint:CGPointMake(9, 17)]; [path addLineToPoint:CGPointMake(3, 9)]; [path closePath];
+            [(kind == 1 ? SFC(0xFFE08A) : SFC(0xE0861A)) setFill]; [path fill];
+            [UIColor.whiteColor setStroke]; path.lineWidth = 1.2; [path stroke];
+        }
+    }];
+}
+
+/// Heavy italic system font (UIFont has no italic-with-weight initialiser).
+static UIFont *SFItalic(CGFloat size, UIFontWeight weight) {
+    UIFont *base = [UIFont systemFontOfSize:size weight:weight];
+    UIFontDescriptor *descriptor = [base.fontDescriptor fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitItalic];
+    return descriptor ? [UIFont fontWithDescriptor:descriptor size:size] : base;
+}
+
+/// A tiling safari-print pattern colour (16 x 16 pt tile): amber with dark rosettes.
+static UIColor *SFChequerColor(void) {
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 2;
+    UIImage *tile = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(16, 16) format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        [SFC(0xE8A93A) setFill]; UIRectFill(CGRectMake(0, 0, 16, 16));
+        [SFC(0x2B1A0E) setFill];
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(1, 2, 6, 5)] fill];
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(9, 9, 6, 5)] fill];
+        [SFC(0xE8A93A) setFill];
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(2.5, 3.5, 3, 2)] fill];
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(10.5, 10.5, 3, 2)] fill];
+    }];
+    return [UIColor colorWithPatternImage:tile];
+}
+
+#pragma mark - Gradient view
+
+@interface SFGradientView : UIView
+@property (nonatomic, readonly) CAGradientLayer *gradientLayer;
+@end
+@implementation SFGradientView
++ (Class)layerClass { return [CAGradientLayer class]; }
+- (CAGradientLayer *)gradientLayer { return (CAGradientLayer *)self.layer; }
+@end
+
+#pragma mark - Gradient button
+
+/// A button filled with a vertical gradient, with an optional glossy sheen
+/// across its top half and a small press-down scale while it is held.
+@interface SFControlButton : UIButton
+@property (nonatomic, strong) CAGradientLayer *fillGradient;
+@property (nonatomic, strong) CAGradientLayer *glossGradient;
+@end
+
+@implementation SFControlButton
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        _fillGradient = [CAGradientLayer layer];
+        _fillGradient.startPoint = CGPointMake(.5, 0);
+        _fillGradient.endPoint = CGPointMake(.5, 1);
+        [self.layer insertSublayer:_fillGradient atIndex:0];
+        _glossGradient = [CAGradientLayer layer];
+        _glossGradient.colors = @[(id)[UIColor colorWithWhite:1 alpha:.38].CGColor, (id)[UIColor colorWithWhite:1 alpha:0].CGColor];
+        _glossGradient.startPoint = CGPointMake(.5, 0);
+        _glossGradient.endPoint = CGPointMake(.5, 1);
+        _glossGradient.hidden = YES;
+        [self.layer insertSublayer:_glossGradient atIndex:1];
+    }
+    return self;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    self.fillGradient.frame = self.bounds;
+    self.fillGradient.cornerRadius = self.layer.cornerRadius;
+    self.glossGradient.frame = CGRectMake(0, 0, self.bounds.size.width, self.bounds.size.height * .55);
+    self.glossGradient.cornerRadius = self.layer.cornerRadius;
+}
+
+- (void)setHighlighted:(BOOL)highlighted {
+    [super setHighlighted:highlighted];
+    [UIView animateWithDuration:.14 animations:^{
+        self.transform = highlighted ? CGAffineTransformMakeScale(.965, .965) : CGAffineTransformIdentity;
+    }];
+}
+
+@end
+
+#pragma mark - Pay table sheet
+
+// Display only: the server decides every payout. Keep in step with PAYS in
+// the edge function if the table is ever retuned.
+static const int kSFPays[8][3] = {
+    {5, 15, 48}, {8, 20, 61}, {10, 27, 79}, {13, 37, 105},
+    {20, 61, 166}, {34, 106, 316}, {64, 200, 636}, {127, 421, 1578}
+};
+
+@interface SFPaytableViewController : UIViewController <UITableViewDataSource, UITableViewDelegate>
+@property (nonatomic, strong) UITableView *table;
+@end
+
+@implementation SFPaytableViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = SFC(0x1B1208);
+    UISheetPresentationController *sheet = self.sheetPresentationController;
+    if (sheet) {
+        sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
+        sheet.prefersGrabberVisible = YES;
+    }
+    UILabel *title = [UILabel new];
+    title.translatesAutoresizingMaskIntoConstraints = NO;
+    title.text = SFLoc(@"BRSlot.SF.Pays.Title", @"Safari Pays");
+    title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightHeavy];
+    title.textColor = SFGold();
+    title.textAlignment = NSTextAlignmentCenter;
+    [self.view addSubview:title];
+
+    self.table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    self.table.translatesAutoresizingMaskIntoConstraints = NO;
+    self.table.backgroundColor = UIColor.clearColor;
+    self.table.separatorColor = [SFGold() colorWithAlphaComponent:.25];
+    self.table.dataSource = self;
+    self.table.delegate = self;
+    self.table.allowsSelection = NO;
+    self.table.rowHeight = 62;
+    UILabel *footer = [UILabel new];
+    footer.numberOfLines = 0;
+    footer.textColor = [UIColor colorWithWhite:1 alpha:.82];
+    footer.font = [UIFont systemFontOfSize:13];
+    footer.text = SFLoc(@"BRSlot.SF.Pays.Rules",
+        @"HOW TO PLAY\n\n• 9 paylines. Matching symbols pay left to right from reel 1: 3, 4 or 5 in a row. Prizes multiply your bet per line.\n• SUN WILDS substitute for every symbol except the camera. Sometimes whole reels turn into a sunset and rise in; neighbouring wild reels join into one big sun. A line that starts with 3 or more suns pays as the leopard.\n• ANIMAL CALLS: a winning line of 3 or more boars, monkeys, giraffes, elephants or leopards makes that animal call out.\n• CAMERAS pay nothing on their own, but every one that lands (on any spin) flies into the film-roll meter above the reels. A full roll pays 4 to 5 times your total bet, then starts over. It remembers its level between visits.\n• PHOTO SAFARI: land 3, 4 or 5 cameras on one paid spin to win 10, 15 or 25 free spins. More cameras retrigger.\n• Suns rise far more often in free spins. Every animal that completes a winning line during free spins is photographed into your Field Journal, once. Each new animal raises the multiplier — ×2, ×3 … up to ×6 — which applies to everything the free spins win.\n• Hold SPIN for a second to start auto-spin. Tap SPIN again to stop.\n• Spins and payouts are decided on the server.");
+    CGSize fit = [footer sizeThatFits:CGSizeMake(UIScreen.mainScreen.bounds.size.width - 40, CGFLOAT_MAX)];
+    UIView *wrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, fit.height + 40)];
+    footer.frame = CGRectMake(20, 12, UIScreen.mainScreen.bounds.size.width - 40, fit.height);
+    [wrap addSubview:footer];
+    self.table.tableFooterView = wrap;
+    [self.view addSubview:self.table];
+
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [title.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:18],
+        [title.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
+        [title.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
+        [self.table.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:10],
+        [self.table.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.table.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.table.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor],
+    ]];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return SFSymbolCount; }
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"pay"];
+    if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"pay"];
+    SFSymbol symbol = (SFSymbol)(SFSymbolCount - 1 - path.row);   // camera, sun, then leopard down to acacia
+    cell.backgroundColor = UIColor.clearColor;
+    cell.imageView.image = [BRSafariArt imageForSymbol:symbol size:CGSizeMake(46, 46)];
+    cell.textLabel.textColor = SFGold();
+    cell.textLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+    cell.detailTextLabel.textColor = [UIColor colorWithWhite:1 alpha:.85];
+    cell.detailTextLabel.font = [UIFont monospacedDigitSystemFontOfSize:13 weight:UIFontWeightRegular];
+    cell.detailTextLabel.numberOfLines = 2;
+    cell.textLabel.text = [BRSafariArt nameForSymbol:symbol];
+    if (symbol == SFSymbolCamera) {
+        cell.detailTextLabel.text = SFLoc(@"BRSlot.SF.Pays.Camera", @"Scatter · fills the film roll · a full roll pays 4–5× your bet · 3+ start Photo Safari");
+    } else if (symbol == SFSymbolSun) {
+        cell.detailTextLabel.text = SFLoc(@"BRSlot.SF.Pays.Sun", @"Wild · expands over whole reels · replaces everything but the camera · 3+ suns from reel 1 pay as the leopard");
+    } else {
+        cell.detailTextLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.SF.Pays.Row", @"3×  %d    4×  %d    5×  %d   (× bet per line)"),
+                                     kSFPays[symbol][0], kSFPays[symbol][1], kSFPays[symbol][2]];
+    }
+    return cell;
+}
+
+@end
+
+#pragma mark - Main screen
+
+@interface BRSafariSlotViewController ()
+@property (nonatomic, strong) BRSafariAudio *audio;
+@property (nonatomic, strong) BRSlotChatBar *chatBar;
+@property (nonatomic, strong) SFGradientView *background;
+@property (nonatomic, strong) UIImageView *sceneryView;          // code-drawn circuit backdrop behind the header
+@property (nonatomic, strong) UIImageView *headerCarView;        // a car driving back and forth across the top
+@property (nonatomic, strong) NSLayoutConstraint *headerCarLeading;
+@property (nonatomic, assign) BOOL carDriveActive;
+@property (nonatomic, assign) CGFloat backdropWidth;
+@property (nonatomic, strong) UIScrollView *scroll;
+@property (nonatomic, strong) UILabel *balanceLabel, *winLabel, *bannerLabel, *messageLabel, *totalBetLabel;
+@property (nonatomic, strong) SFGradientView *infoCard;
+@property (nonatomic, strong) UIView *machine;
+@property (nonatomic, strong) UIView *meterView;                 // caption + track
+@property (nonatomic, strong) UIImageView *trackView;            // the road the car drives along
+@property (nonatomic, strong) UIView *meterFill;                 // glowing nitro trail behind the car
+@property (nonatomic, strong) CAGradientLayer *meterGradient;
+@property (nonatomic, strong) UIImageView *meterCar;
+@property (nonatomic, strong) NSMutableArray<UIView *> *reelViews;
+@property (nonatomic, strong) NSMutableArray<UIView *> *strips;
+@property (nonatomic, strong) NSMutableArray<NSMutableArray<UIImageView *> *> *stripCells;
+@property (nonatomic, strong) NSMutableArray<NSMutableArray<UIView *> *> *highlights;
+@property (nonatomic, strong) NSMutableArray<UIView *> *wildMarks;     // win marks drawn above the flag blocks
+@property (nonatomic, strong) NSMutableArray<UIImageView *> *wildBlocks;
+@property (nonatomic, strong) UIButton *linesButton, *betButton, *maxButton, *spinButton;
+@property (nonatomic, strong) CAGradientLayer *spinMidShadow;
+@property (nonatomic, strong) UIView *celebrationOverlay;
+@property (nonatomic, strong) NSDictionary *result;
+@property (nonatomic, strong) UIView *journalPanel, *journalIntro;
+@property (nonatomic, strong) NSArray<UIImageView *> *journalSlots;
+@property (nonatomic, strong) NSArray<UILabel *> *journalChecks;
+@property (nonatomic, strong) UILabel *journalMultLabel, *journalStatusLabel, *journalWinLabel, *journalWinSplash;
+@property (nonatomic, copy) dispatch_block_t journalIntroThen;
+@property (nonatomic, assign) BOOL journalSkipRequested;
+@property (nonatomic, strong) NSMutableArray<UIImage *> *gifFrames;
+@property (nonatomic, strong) UIButton *gifButton;
+@property (nonatomic, strong) NSURL *gifURL;
+@end
+
+@implementation BRSafariSlotViewController {
+    int _grid[SF_REELS][SF_ROWS];       // the result being revealed
+    int _board[SF_REELS][SF_ROWS];      // what the reels currently show
+    int _cameraOnReel[SF_REELS];
+    int _cameraTotal;
+    BOOL _wildReel[SF_REELS];           // reels that turn to flags this spin
+    BOOL _wildCovered[SF_REELS];        // reels currently hidden under a flag block
+    NSInteger _lines, _betIndex;
+    NSInteger _meterFilm, _meterSize;  // meter as displayed (server-authoritative)
+    NSInteger _balance;                 // what the label shows
+    BOOL _balanceChecked;               // _balance verified by the server (entry, settle, or bet change)
+    NSInteger _spinWager;
+    BOOL _busy, _leaving, _stripsBuilt, _reelsMoving, _meterBusy;
+    BOOL _autoSpin, _spinHoldConsumed;
+    BOOL _journalStamped[5];            // animals photographed so far in this bonus
+    NSInteger _journalMult;
+    NSUInteger _epoch;
+    CGFloat _cellSize;
+}
+
+#pragma mark Lifecycle
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    _lines = [defaults objectForKey:kSFLinesKey] ? MAX(1, MIN(SF_MAX_LINES, [defaults integerForKey:kSFLinesKey])) : SF_MAX_LINES;
+    _betIndex = [defaults objectForKey:kSFBetKey] ? MAX(0, MIN((NSInteger)SFBets().count - 1, [defaults integerForKey:kSFBetKey])) : 0;
+    _meterSize = 50;
+    _meterFilm = MAX(0, MIN(_meterSize, [defaults integerForKey:kSFMeterKey]));
+    self.reelViews = [NSMutableArray array];
+    self.strips = [NSMutableArray array];
+    self.stripCells = [NSMutableArray array];
+    self.highlights = [NSMutableArray array];
+    self.wildMarks = [NSMutableArray array];
+    self.wildBlocks = [NSMutableArray array];
+    for (int r = 0; r < SF_REELS; r++) for (int row = 0; row < SF_ROWS; row++) _board[r][row] = SFFiller(NO);
+
+    [self buildUI];
+    self.audio = [BRSafariAudio new];
+    self.audio.muted = [defaults boolForKey:kSFMutedKey];
+    [self.audio prepare];
+    [self refreshLabels];
+    [self updateControls];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(appDidBecomeActive) name:UIApplicationDidBecomeActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(reduceMotionChanged) name:UIAccessibilityReduceMotionStatusDidChangeNotification object:nil];
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [self.audio shutdown];
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    self.background.frame = self.view.bounds;
+    self.spinMidShadow.frame = self.spinButton.bounds;
+    self.spinMidShadow.cornerRadius = self.spinButton.layer.cornerRadius;
+    CGFloat width = self.view.bounds.size.width;
+    if (width > 10 && fabs(width - self.backdropWidth) > 1) {
+        self.backdropWidth = width;
+        // The scenery view bleeds 10pt past each edge so its parallax drift never uncovers a gap.
+        self.sceneryView.image = [BRSafariArt backdropWithSize:CGSizeMake(width + 20, 250)];
+    }
+    [self layoutReelsIfNeeded];
+    [self updateMeterAnimated:NO];
+}
+
+// The header car drives back and forth across the top of the scenery,
+// flipping at each end. Reduce Motion keeps it parked.
+- (void)startCarDrive {
+    if (!self.headerCarView || !self.headerCarLeading) return;
+    if (self.carDriveActive || UIAccessibilityIsReduceMotionEnabled()) return;
+    self.carDriveActive = YES;
+    [self stepCarDriveToRight:YES];
+}
+
+- (void)stepCarDriveToRight:(BOOL)right {
+    if (!self.carDriveActive || !self.headerCarView) return;
+    CGFloat home = 18, far = MAX(home + 40, self.view.bounds.size.width - 18 - 36);
+    __weak typeof(self) weakSelf = self;
+    self.headerCarView.transform = right ? CGAffineTransformIdentity : CGAffineTransformMakeScale(-1, 1);
+    [UIView animateWithDuration:3.4 delay:0.5 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseInOut animations:^{
+        __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+        self.headerCarLeading.constant = right ? far : home;
+        [self.headerCarView.superview layoutIfNeeded];
+    } completion:^(BOOL finished) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!finished || !self || !self.carDriveActive) return;
+        [self stepCarDriveToRight:!right];
+    }];
+}
+
+- (void)stopCarDrive {
+    self.carDriveActive = NO;
+    if (!self.headerCarView) return;
+    [self.headerCarView.layer removeAllAnimations];
+    self.headerCarView.transform = CGAffineTransformIdentity;
+    self.headerCarLeading.constant = 18;
+    [self.headerCarView.superview layoutIfNeeded];
+}
+
+- (void)reduceMotionChanged {
+    if (UIAccessibilityIsReduceMotionEnabled()) [self stopCarDrive];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    _leaving = NO;
+    [self.audio startThemeTurbo:NO];
+    [self refreshState];
+    if (!self.chatBar) { self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:@"safari-slots"]; self.chatBar.hostViewController = self; [self.chatBar attachToView:self.view]; }
+    [self.chatBar start];
+    [self startCarDrive];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    if (self.isMovingFromParentViewController || self.isBeingDismissed) {
+        _leaving = YES;
+        _epoch++;
+        [self stopCarDrive];
+        [self.audio shutdown];
+        [self.chatBar stop];
+        [self.machine.layer removeAllAnimations];
+        if (self.celebrationOverlay) [self.celebrationOverlay removeFromSuperview];
+        if (self.journalPanel) [self.journalPanel removeFromSuperview];
+        if (self.journalIntro) [self.journalIntro removeFromSuperview];
+        self.journalIntroThen = nil;
+        _autoSpin = NO;
+        [self refreshSpinButtonTitle];
+        if (self.gifButton) [self.gifButton removeFromSuperview];
+    }
+}
+
+- (void)didReceiveMemoryWarning {
+    [super didReceiveMemoryWarning];
+    [BRSafariArt purgeCache];
+}
+
+- (void)appDidBecomeActive {
+    if (self.view.window && !_leaving) [self.audio resume];
+}
+
+- (void)backTapped {
+    if (self.navigationController) [self.navigationController popViewControllerAnimated:YES];
+    else [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+/// Runs `block` after `delay` unless the screen has been left in the meantime.
+- (void)after:(NSTimeInterval)delay do:(dispatch_block_t)block {
+    NSUInteger epoch = _epoch;
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(MAX(0, delay) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || strongSelf->_epoch != epoch || strongSelf->_leaving) return;
+        block();
+    });
+}
+
+- (void)haptic:(UIImpactFeedbackStyle)style {
+    UIImpactFeedbackGenerator *generator = [[UIImpactFeedbackGenerator alloc] initWithStyle:style];
+    [generator impactOccurred];
+}
+
+#pragma mark UI construction
+
+- (UIButton *)navButton:(NSString *)title action:(SEL)action {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:title forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBlack];
+    button.tintColor = SFGold();
+    button.backgroundColor = [SFC(0xFFFFFF) colorWithAlphaComponent:.10];
+    button.layer.cornerRadius = 9;
+    button.layer.borderWidth = 1;
+    button.layer.borderColor = [SFGold() colorWithAlphaComponent:.55].CGColor;
+    button.contentEdgeInsets = UIEdgeInsetsMake(7, 10, 7, 10);
+    [button sizeToFit];
+    button.clipsToBounds = YES;
+    UIVisualEffectView *frost = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark]];
+    frost.frame = button.bounds;
+    frost.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    frost.userInteractionEnabled = NO;
+    [button insertSubview:frost atIndex:0];
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    return button;
+}
+
+- (UIButton *)controlButton:(NSString *)title color:(UIColor *)color action:(SEL)action {
+    SFControlButton *button = [SFControlButton buttonWithType:UIButtonTypeSystem];
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    button.titleLabel.numberOfLines = 2;
+    button.titleLabel.textAlignment = NSTextAlignmentCenter;
+    button.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightHeavy];
+    [button setTitle:title forState:UIControlStateNormal];
+    [button setTitleColor:SFGold() forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor colorWithWhite:1 alpha:.4] forState:UIControlStateDisabled];
+    CGFloat hue = 0, saturation = 0, brightness = 0, alpha = 1;
+    [color getHue:&hue saturation:&saturation brightness:&brightness alpha:&alpha];
+    UIColor *top = [UIColor colorWithHue:hue saturation:MAX(0, saturation - .08) brightness:MIN(1, brightness + .22) alpha:1];
+    UIColor *bottom = [UIColor colorWithHue:hue saturation:saturation brightness:MAX(0, brightness - .12) alpha:1];
+    button.fillGradient.colors = @[(id)top.CGColor, (id)color.CGColor, (id)bottom.CGColor];
+    button.backgroundColor = UIColor.clearColor;
+    button.layer.cornerRadius = 14;
+    button.layer.borderWidth = 1.5;
+    button.layer.borderColor = [SFGold() colorWithAlphaComponent:.8].CGColor;
+    button.layer.shadowColor = UIColor.blackColor.CGColor;
+    button.layer.shadowOpacity = .35;
+    button.layer.shadowRadius = 6;
+    button.layer.shadowOffset = CGSizeMake(0, 3);
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    return button;
+}
+
+- (UIView *)statBlockCaption:(NSString *)caption value:(UILabel *)value alignment:(NSTextAlignment)alignment icon:(UIImage *)icon {
+    UILabel *cap = [UILabel new];
+    cap.text = caption;
+    cap.font = [UIFont systemFontOfSize:10 weight:UIFontWeightHeavy];
+    cap.textColor = [SFGold() colorWithAlphaComponent:.8];
+    cap.textAlignment = alignment;
+    UIImageView *iconView = [[UIImageView alloc] initWithImage:icon];
+    iconView.contentMode = UIViewContentModeScaleAspectFit;
+    iconView.tintColor = SFGold();
+    iconView.translatesAutoresizingMaskIntoConstraints = NO;
+    [iconView.widthAnchor constraintEqualToConstant:15].active = YES;
+    [iconView.heightAnchor constraintEqualToConstant:15].active = YES;
+    UIStackView *capRow = [[UIStackView alloc] initWithArrangedSubviews:@[iconView, cap]];
+    capRow.axis = UILayoutConstraintAxisHorizontal;
+    capRow.spacing = 4;
+    capRow.alignment = UIStackViewAlignmentCenter;
+    value.font = [UIFont monospacedDigitSystemFontOfSize:19 weight:UIFontWeightHeavy];
+    value.textColor = UIColor.whiteColor;
+    value.textAlignment = alignment;
+    value.adjustsFontSizeToFitWidth = YES;
+    value.minimumScaleFactor = .6;
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[capRow, value]];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 1;
+    stack.alignment = alignment == NSTextAlignmentRight ? UIStackViewAlignmentTrailing : UIStackViewAlignmentLeading;
+    return stack;
+}
+
+- (void)buildUI {
+    self.view.backgroundColor = SFC(0x0B0805);
+    self.background = [[SFGradientView alloc] initWithFrame:self.view.bounds];
+    self.background.userInteractionEnabled = NO;
+    self.background.gradientLayer.colors = @[(id)SFC(0x3A2A1C).CGColor, (id)SFC(0x0B0805).CGColor];
+    [self.view insertSubview:self.background atIndex:0];
+
+    self.navigationItem.hidesBackButton = YES;
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:SFLoc(@"BRSlot.Picker.Back", @"‹  BRAINROT") action:@selector(backTapped)]];
+    UIButton *pays = [self navButton:SFLoc(@"BRSlot.SF.Pays", @"PAYS") action:@selector(showPays)];
+    self.navigationItem.rightBarButtonItems = @[[[UIBarButtonItem alloc] initWithCustomView:pays]];
+
+    self.scroll = [UIScrollView new];
+    // Reserve room for the chat bar pinned over the bottom of this screen.
+    self.scroll.contentInset = UIEdgeInsetsMake(0, 0, 50, 0); self.scroll.scrollIndicatorInsets = self.scroll.contentInset;
+    self.scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    self.scroll.alwaysBounceVertical = NO;
+    [self.view addSubview:self.scroll];
+    UIView *content = [UIView new];
+    content.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.scroll addSubview:content];
+
+    self.sceneryView = [UIImageView new];
+    self.sceneryView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.sceneryView.contentMode = UIViewContentModeScaleToFill;
+    self.sceneryView.userInteractionEnabled = NO;
+    UIInterpolatingMotionEffect *driftX = [[UIInterpolatingMotionEffect alloc] initWithKeyPath:@"center.x" type:UIInterpolatingMotionEffectTypeTiltAlongHorizontalAxis];
+    driftX.minimumRelativeValue = @(-6); driftX.maximumRelativeValue = @(6);
+    UIInterpolatingMotionEffect *driftY = [[UIInterpolatingMotionEffect alloc] initWithKeyPath:@"center.y" type:UIInterpolatingMotionEffectTypeTiltAlongVerticalAxis];
+    driftY.minimumRelativeValue = @(-4); driftY.maximumRelativeValue = @(4);
+    [self.sceneryView addMotionEffect:driftX];
+    [self.sceneryView addMotionEffect:driftY];
+
+    // A hard offset copy of the title behind the real one, so the lettering reads as extruded 3D type.
+    UILabel *titleExtrusion = [UILabel new];
+    titleExtrusion.translatesAutoresizingMaskIntoConstraints = NO;
+    titleExtrusion.textAlignment = NSTextAlignmentCenter;
+    titleExtrusion.numberOfLines = 1;
+    titleExtrusion.attributedText = [[NSAttributedString alloc] initWithString:@"WILD SAFARI" attributes:@{
+        NSFontAttributeName: SFItalic(38, UIFontWeightBlack),
+        NSForegroundColorAttributeName: SFC(0x4A2A08), NSStrokeColorAttributeName: SFC(0x4A2A08), NSStrokeWidthAttributeName: @-4}];
+    titleExtrusion.adjustsFontSizeToFitWidth = YES; titleExtrusion.minimumScaleFactor = .6;
+    titleExtrusion.userInteractionEnabled = NO;
+
+    UILabel *title = [UILabel new];
+    title.translatesAutoresizingMaskIntoConstraints = NO;
+    title.textAlignment = NSTextAlignmentCenter;
+    title.numberOfLines = 1;
+    title.attributedText = [[NSAttributedString alloc] initWithString:@"WILD SAFARI" attributes:@{
+        NSFontAttributeName: SFItalic(38, UIFontWeightBlack),
+        NSForegroundColorAttributeName: SFC(0xFFFFFF), NSStrokeColorAttributeName: SFC(0xE0861A), NSStrokeWidthAttributeName: @-3}];
+    title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .6;
+    title.layer.shadowColor = SFC(0xFFB347).CGColor;
+    title.layer.shadowOpacity = .75; title.layer.shadowRadius = 10; title.layer.shadowOffset = CGSizeZero;
+    UIImageView *headerCar = [[UIImageView alloc] initWithImage:[BRSafariArt imageForSymbol:SFSymbolElephant size:CGSizeMake(36, 36)]];
+    self.headerCarView = headerCar;
+    headerCar.translatesAutoresizingMaskIntoConstraints = NO;
+    headerCar.contentMode = UIViewContentModeScaleAspectFit;
+    headerCar.userInteractionEnabled = NO;
+    headerCar.isAccessibilityElement = NO;
+    UILabel *subtitle = [UILabel new];
+    subtitle.translatesAutoresizingMaskIntoConstraints = NO;
+    subtitle.textAlignment = NSTextAlignmentCenter;
+    subtitle.attributedText = [[NSAttributedString alloc] initWithString:@"9 LINES · SUN WILDS · PHOTO SAFARI" attributes:@{
+        NSFontAttributeName: [UIFont systemFontOfSize:12 weight:UIFontWeightHeavy],
+        NSForegroundColorAttributeName: [UIColor colorWithRed:1 green:.96 blue:.86 alpha:.95], NSKernAttributeName: @1}];
+    subtitle.adjustsFontSizeToFitWidth = YES;
+    subtitle.minimumScaleFactor = .7;
+
+    self.balanceLabel = [UILabel new];
+    self.winLabel = [UILabel new];
+    UIView *balanceBlock = [self statBlockCaption:SFLoc(@"BRSlot.SF.Balance", @"BALANCE") value:self.balanceLabel alignment:NSTextAlignmentLeft icon:SFParticleImage(0)];
+    UIView *winBlock = [self statBlockCaption:SFLoc(@"BRSlot.SF.Win", @"WIN") value:self.winLabel alignment:NSTextAlignmentRight icon:[UIImage systemImageNamed:@"camera.fill"]];
+    UIStackView *info = [[UIStackView alloc] initWithArrangedSubviews:@[balanceBlock, winBlock]];
+    info.translatesAutoresizingMaskIntoConstraints = NO;
+    info.distribution = UIStackViewDistributionFillEqually;
+    self.infoCard = [[SFGradientView alloc] init];
+    self.infoCard.translatesAutoresizingMaskIntoConstraints = NO;
+    self.infoCard.gradientLayer.colors = @[(id)SFC(0x4A3420).CGColor, (id)SFC(0x1B1208).CGColor];
+    self.infoCard.gradientLayer.startPoint = CGPointMake(.5, 0);
+    self.infoCard.gradientLayer.endPoint = CGPointMake(.5, 1);
+    self.infoCard.layer.cornerRadius = 16;
+    self.infoCard.layer.borderWidth = 1.5;
+    self.infoCard.layer.borderColor = [SFGold() colorWithAlphaComponent:.55].CGColor;
+    self.infoCard.layer.shadowColor = SFC(0xE0861A).CGColor;
+    self.infoCard.layer.shadowOpacity = .35;
+    self.infoCard.layer.shadowRadius = 12;
+    self.infoCard.layer.shadowOffset = CGSizeMake(0, 4);
+    [self.infoCard addSubview:info];
+
+    // The nitro meter: a caption over a short stretch of road. The car sits on the road and
+    // creeps toward the chequered finish as canisters arrive.
+    self.meterView = [UIView new];
+    self.meterView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.bannerLabel = [UILabel new];
+    self.bannerLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.bannerLabel.adjustsFontSizeToFitWidth = YES; self.bannerLabel.minimumScaleFactor = .75;
+    self.bannerLabel.textAlignment = NSTextAlignmentCenter;
+    self.bannerLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightHeavy];
+    self.bannerLabel.textColor = SFGold();
+    self.bannerLabel.shadowColor = [UIColor colorWithWhite:0 alpha:.75];
+    self.bannerLabel.shadowOffset = CGSizeMake(0, 1);
+    self.trackView = [UIImageView new];
+    self.trackView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.trackView.contentMode = UIViewContentModeScaleToFill;
+    self.trackView.clipsToBounds = YES;
+    self.trackView.layer.cornerRadius = 10;
+    self.trackView.layer.borderWidth = 1.5;
+    self.trackView.layer.borderColor = [SFGold() colorWithAlphaComponent:.65].CGColor;
+    self.meterFill = [UIView new];
+    self.meterFill.clipsToBounds = YES;
+    self.meterFill.layer.cornerRadius = 9;
+    self.meterGradient = [CAGradientLayer layer];
+    self.meterGradient.colors = @[(id)[SFC(0xC8861E) colorWithAlphaComponent:.0].CGColor, (id)[SFC(0xFFE08A) colorWithAlphaComponent:.75].CGColor, (id)[SFC(0xFFFFFF) colorWithAlphaComponent:.95].CGColor];
+    self.meterGradient.startPoint = CGPointMake(0, .5); self.meterGradient.endPoint = CGPointMake(1, .5);
+    [self.meterFill.layer addSublayer:self.meterGradient];
+    [self.trackView addSubview:self.meterFill];
+    self.meterCar = [[UIImageView alloc] initWithImage:[BRSafariArt meterCameraWithSize:CGSizeMake(kSFCarW, kSFCarH)]];
+    self.meterCar.contentMode = UIViewContentModeScaleAspectFit;
+    self.meterCar.frame = CGRectMake(6, 6, kSFCarW, kSFCarH);
+    [self.trackView addSubview:self.meterCar];
+    [self.meterView addSubview:self.bannerLabel];
+    [self.meterView addSubview:self.trackView];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.bannerLabel.topAnchor constraintEqualToAnchor:self.meterView.topAnchor],
+        [self.bannerLabel.leadingAnchor constraintEqualToAnchor:self.meterView.leadingAnchor],
+        [self.bannerLabel.trailingAnchor constraintEqualToAnchor:self.meterView.trailingAnchor],
+        [self.bannerLabel.heightAnchor constraintEqualToConstant:18],
+        [self.trackView.topAnchor constraintEqualToAnchor:self.bannerLabel.bottomAnchor constant:3],
+        [self.trackView.leadingAnchor constraintEqualToAnchor:self.meterView.leadingAnchor],
+        [self.trackView.trailingAnchor constraintEqualToAnchor:self.meterView.trailingAnchor],
+        [self.trackView.heightAnchor constraintEqualToConstant:40],
+        [self.trackView.bottomAnchor constraintEqualToAnchor:self.meterView.bottomAnchor],
+    ]];
+
+    // Cabinet
+    self.machine = [UIView new];
+    self.machine.translatesAutoresizingMaskIntoConstraints = NO;
+    self.machine.backgroundColor = SFC(0x2A1D12);
+    self.machine.layer.cornerRadius = 22;
+    self.machine.layer.borderWidth = 4;
+    self.machine.layer.borderColor = SFC(0xE0861A).CGColor;
+    self.machine.layer.shadowColor = SFC(0xFFB347).CGColor;
+    self.machine.layer.shadowRadius = 18;
+    self.machine.layer.shadowOffset = CGSizeZero;
+    self.machine.layer.shadowOpacity = 0;
+    UIStackView *reelStack = [UIStackView new];
+    reelStack.translatesAutoresizingMaskIntoConstraints = NO;
+    reelStack.axis = UILayoutConstraintAxisHorizontal;
+    reelStack.distribution = UIStackViewDistributionFillEqually;
+    reelStack.spacing = 4;
+    [self.machine addSubview:reelStack];
+    for (int r = 0; r < SF_REELS; r++) {
+        UIView *reel = [UIView new];
+        reel.clipsToBounds = YES;
+        reel.layer.cornerRadius = 8;
+        reel.layer.borderWidth = 1.5;
+        reel.layer.borderColor = [SFGold() colorWithAlphaComponent:.85].CGColor;
+        SFGradientView *paper = [[SFGradientView alloc] initWithFrame:CGRectZero];
+        paper.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        paper.gradientLayer.colors = @[(id)SFC(0xFFF6E0).CGColor, (id)SFC(0xE8D6AE).CGColor];
+        [reel addSubview:paper];
+        UIView *strip = [UIView new];
+        [reel addSubview:strip];
+        NSMutableArray<UIView *> *marks = [NSMutableArray array];
+        for (int row = 0; row < SF_ROWS; row++) {
+            UIView *mark = [UIView new];
+            mark.hidden = YES;
+            mark.userInteractionEnabled = NO;
+            mark.layer.borderWidth = 3;
+            mark.layer.cornerRadius = 8;
+            [reel addSubview:mark];
+            [marks addObject:mark];
+        }
+        SFGradientView *shade = [[SFGradientView alloc] initWithFrame:CGRectZero];
+        shade.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        shade.userInteractionEnabled = NO;
+        shade.gradientLayer.colors = @[(id)[SFC(0x8A5A2A) colorWithAlphaComponent:.14].CGColor, (id)[UIColor clearColor].CGColor,
+                                       (id)[UIColor clearColor].CGColor, (id)[SFC(0x8A5A2A) colorWithAlphaComponent:.10].CGColor];
+        shade.gradientLayer.locations = @[@0, @.22, @.78, @1];
+        [reel addSubview:shade];
+        [reelStack addArrangedSubview:reel];
+        [reel.heightAnchor constraintEqualToAnchor:reel.widthAnchor multiplier:3.0].active = YES;
+        [self.reelViews addObject:reel];
+        [self.strips addObject:strip];
+        [self.stripCells addObject:[NSMutableArray array]];
+        [self.highlights addObject:marks];
+    }
+
+    self.messageLabel = [UILabel new];
+    self.messageLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.messageLabel.numberOfLines = 2;
+    self.messageLabel.textAlignment = NSTextAlignmentCenter;
+    self.messageLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    self.messageLabel.textColor = [UIColor colorWithWhite:.85 alpha:1];
+    self.totalBetLabel = [UILabel new];
+    self.totalBetLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.totalBetLabel.textAlignment = NSTextAlignmentCenter;
+    self.totalBetLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightHeavy];
+    self.totalBetLabel.textColor = [SFGold() colorWithAlphaComponent:.85];
+
+    UIView *messagePanel = [UIView new];
+    messagePanel.translatesAutoresizingMaskIntoConstraints = NO;
+    messagePanel.layer.cornerRadius = 14;
+    messagePanel.layer.borderWidth = 1;
+    messagePanel.layer.borderColor = [SFGold() colorWithAlphaComponent:.6].CGColor;
+    messagePanel.backgroundColor = [SFC(0x3A2916) colorWithAlphaComponent:.85];
+    messagePanel.clipsToBounds = YES;
+    UIVisualEffectView *panelFrost = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark]];
+    panelFrost.translatesAutoresizingMaskIntoConstraints = NO;
+    panelFrost.contentView.backgroundColor = [SFC(0x1B1208) colorWithAlphaComponent:.35];
+    [messagePanel addSubview:panelFrost];
+    for (NSInteger side = 0; side < 2; side++) {
+        UIView *chequer = [UIView new];
+        chequer.translatesAutoresizingMaskIntoConstraints = NO;
+        chequer.backgroundColor = SFChequerColor();
+        chequer.layer.cornerRadius = 3;
+        chequer.clipsToBounds = YES;
+        chequer.userInteractionEnabled = NO;
+        chequer.alpha = .9;
+        [messagePanel addSubview:chequer];
+        [NSLayoutConstraint activateConstraints:@[
+            [chequer.widthAnchor constraintEqualToConstant:14],
+            [chequer.heightAnchor constraintEqualToConstant:14],
+            [chequer.centerYAnchor constraintEqualToAnchor:messagePanel.centerYAnchor],
+            side == 0 ? [chequer.leadingAnchor constraintEqualToAnchor:messagePanel.leadingAnchor constant:8] : [chequer.trailingAnchor constraintEqualToAnchor:messagePanel.trailingAnchor constant:-8]
+        ]];
+    }
+    [messagePanel addSubview:self.messageLabel];
+    [messagePanel addSubview:self.totalBetLabel];
+    [NSLayoutConstraint activateConstraints:@[
+        [panelFrost.leadingAnchor constraintEqualToAnchor:messagePanel.leadingAnchor],
+        [panelFrost.trailingAnchor constraintEqualToAnchor:messagePanel.trailingAnchor],
+        [panelFrost.topAnchor constraintEqualToAnchor:messagePanel.topAnchor],
+        [panelFrost.bottomAnchor constraintEqualToAnchor:messagePanel.bottomAnchor],
+        [self.messageLabel.topAnchor constraintEqualToAnchor:messagePanel.topAnchor constant:8],
+        [self.messageLabel.leadingAnchor constraintEqualToAnchor:messagePanel.leadingAnchor constant:26],
+        [self.messageLabel.trailingAnchor constraintEqualToAnchor:messagePanel.trailingAnchor constant:-26],
+        [self.totalBetLabel.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:2],
+        [self.totalBetLabel.leadingAnchor constraintEqualToAnchor:messagePanel.leadingAnchor constant:14],
+        [self.totalBetLabel.trailingAnchor constraintEqualToAnchor:messagePanel.trailingAnchor constant:-14],
+        [self.totalBetLabel.bottomAnchor constraintEqualToAnchor:messagePanel.bottomAnchor constant:-8],
+    ]];
+
+    UIColor *steel = SFC(0x5A4326);
+    self.linesButton = [self controlButton:@"" color:steel action:@selector(cycleLines)];
+    self.betButton = [self controlButton:@"" color:steel action:@selector(cycleBet)];
+    self.maxButton = [self controlButton:@"" color:SFC(0xDF9900) action:@selector(maxBet)];
+    NSArray<NSString *> *controlIcons = @[@"list.bullet", @"circle.grid.2x2.fill", @"bolt.fill"];
+    NSArray<UIButton *> *betButtons = @[self.linesButton, self.betButton, self.maxButton];
+    for (NSUInteger i = 0; i < betButtons.count; i++) {
+        UIButton *button = betButtons[i];
+        UIImage *icon = [[UIImage systemImageNamed:controlIcons[i]] imageWithConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightBold]];
+        [button setImage:icon forState:UIControlStateNormal];
+        button.tintColor = UIColor.whiteColor;
+        [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+        button.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightHeavy];
+        button.titleLabel.adjustsFontSizeToFitWidth = YES;
+        button.titleLabel.minimumScaleFactor = .7;
+        button.contentEdgeInsets = UIEdgeInsetsMake(2, 5, 2, 5);
+        button.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 4);
+    }
+    [self.maxButton setTitleColor:SFC(0x342000) forState:UIControlStateNormal];
+    self.maxButton.tintColor = SFC(0x342000);
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.linesButton, self.betButton, self.maxButton]];
+    controls.translatesAutoresizingMaskIntoConstraints = NO;
+    controls.axis = UILayoutConstraintAxisHorizontal;
+    controls.distribution = UIStackViewDistributionFillEqually;
+    controls.spacing = 10;
+    self.spinButton = [self controlButton:SFLoc(@"BRSlot.SF.Spin", @"SPIN") color:SFC(0x2E8B3A) action:@selector(spinTapped)];
+    [self.spinButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    self.spinButton.layer.borderColor = SFC(0xFFE08A).CGColor;
+    self.spinButton.titleLabel.font = SFItalic(22, UIFontWeightBlack);
+    UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)];
+    spinHold.minimumPressDuration = 1.0;
+    [self.spinButton addGestureRecognizer:spinHold];
+    self.spinButton.layer.borderWidth = 2.5;
+    ((SFControlButton *)self.spinButton).glossGradient.hidden = NO;
+    self.spinButton.layer.shadowColor = SFC(0x7CFF8A).CGColor;
+    self.spinButton.layer.shadowOpacity = .55;
+    self.spinButton.layer.shadowRadius = 16;
+    self.spinButton.layer.shadowOffset = CGSizeMake(0, 4);
+    self.spinMidShadow = [CAGradientLayer layer];
+    self.spinMidShadow.colors = @[(id)UIColor.clearColor.CGColor, (id)[UIColor colorWithWhite:0 alpha:.22].CGColor, (id)UIColor.clearColor.CGColor];
+    self.spinMidShadow.locations = @[@0.2, @0.5, @0.8];
+    self.spinMidShadow.startPoint = CGPointMake(.5, 0);
+    self.spinMidShadow.endPoint = CGPointMake(.5, 1);
+    [self.spinButton.layer addSublayer:self.spinMidShadow];
+    for (NSInteger side = 0; side < 2; side++) {
+        UIView *chequer = [UIView new];
+        chequer.translatesAutoresizingMaskIntoConstraints = NO;
+        chequer.backgroundColor = SFChequerColor();
+        chequer.layer.cornerRadius = 3;
+        chequer.clipsToBounds = YES;
+        chequer.userInteractionEnabled = NO;
+        [self.spinButton addSubview:chequer];
+        [NSLayoutConstraint activateConstraints:@[
+            [chequer.widthAnchor constraintEqualToConstant:16],
+            [chequer.heightAnchor constraintEqualToConstant:16],
+            [chequer.centerYAnchor constraintEqualToAnchor:self.spinButton.titleLabel.centerYAnchor],
+            side == 0 ? [chequer.trailingAnchor constraintEqualToAnchor:self.spinButton.titleLabel.leadingAnchor constant:-10] : [chequer.leadingAnchor constraintEqualToAnchor:self.spinButton.titleLabel.trailingAnchor constant:10]
+        ]];
+    }
+
+    // A chequered kerb along the top and bottom of the cabinet.
+    UIView *kerbTop = [UIView new], *kerbBottom = [UIView new];
+    for (UIView *kerb in @[kerbTop, kerbBottom]) {
+        kerb.translatesAutoresizingMaskIntoConstraints = NO;
+        kerb.backgroundColor = SFChequerColor();
+        kerb.layer.cornerRadius = 3;
+        kerb.clipsToBounds = YES;
+        kerb.userInteractionEnabled = NO;
+    }
+
+    [content addSubview:self.sceneryView]; [content addSubview:titleExtrusion]; [content addSubview:title]; [content addSubview:subtitle]; [content addSubview:headerCar];
+    self.headerCarLeading = [headerCar.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18];
+    [content addSubview:self.infoCard]; [content addSubview:self.meterView];
+    [content addSubview:self.machine]; [content addSubview:kerbTop]; [content addSubview:kerbBottom];
+    [content addSubview:messagePanel];
+    [content addSubview:controls]; [content addSubview:self.spinButton];
+
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    NSLayoutConstraint *machineWidthFull = [self.machine.widthAnchor constraintEqualToAnchor:content.widthAnchor constant:-28];
+    machineWidthFull.priority = 999;
+    [NSLayoutConstraint activateConstraints:@[
+        [self.scroll.topAnchor constraintEqualToAnchor:safe.topAnchor],
+        [self.scroll.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor],
+        [self.scroll.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.scroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [content.topAnchor constraintEqualToAnchor:self.scroll.contentLayoutGuide.topAnchor],
+        [content.bottomAnchor constraintEqualToAnchor:self.scroll.contentLayoutGuide.bottomAnchor],
+        [content.leadingAnchor constraintEqualToAnchor:self.scroll.contentLayoutGuide.leadingAnchor],
+        [content.trailingAnchor constraintEqualToAnchor:self.scroll.contentLayoutGuide.trailingAnchor],
+        [content.widthAnchor constraintEqualToAnchor:self.scroll.frameLayoutGuide.widthAnchor],
+
+        [self.sceneryView.topAnchor constraintEqualToAnchor:content.topAnchor],
+        [self.sceneryView.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:-10],
+        [self.sceneryView.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:10],
+        [self.sceneryView.heightAnchor constraintEqualToConstant:250],
+        self.headerCarLeading,
+        [headerCar.topAnchor constraintEqualToAnchor:content.topAnchor constant:6],
+        [headerCar.widthAnchor constraintEqualToConstant:36],
+        [headerCar.heightAnchor constraintEqualToConstant:36],
+        [titleExtrusion.topAnchor constraintEqualToAnchor:title.topAnchor constant:3],
+        [titleExtrusion.leadingAnchor constraintEqualToAnchor:title.leadingAnchor],
+        [titleExtrusion.trailingAnchor constraintEqualToAnchor:title.trailingAnchor],
+        [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:36],
+        [title.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18],
+        [title.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-18],
+        [subtitle.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:0],
+        [subtitle.leadingAnchor constraintEqualToAnchor:title.leadingAnchor],
+        [subtitle.trailingAnchor constraintEqualToAnchor:title.trailingAnchor],
+        [self.infoCard.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:10],
+        [self.infoCard.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
+        [self.infoCard.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
+        [info.topAnchor constraintEqualToAnchor:self.infoCard.topAnchor constant:10],
+        [info.bottomAnchor constraintEqualToAnchor:self.infoCard.bottomAnchor constant:-10],
+        [info.leadingAnchor constraintEqualToAnchor:self.infoCard.leadingAnchor constant:14],
+        [info.trailingAnchor constraintEqualToAnchor:self.infoCard.trailingAnchor constant:-14],
+        [self.meterView.topAnchor constraintEqualToAnchor:self.infoCard.bottomAnchor constant:10],
+        [self.meterView.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
+        [self.meterView.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
+        [self.meterView.heightAnchor constraintEqualToConstant:61],
+        [self.machine.topAnchor constraintEqualToAnchor:self.meterView.bottomAnchor constant:14],
+        [self.machine.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
+        [self.machine.widthAnchor constraintLessThanOrEqualToConstant:432],
+        machineWidthFull,
+        [reelStack.topAnchor constraintEqualToAnchor:self.machine.topAnchor constant:12],
+        [reelStack.bottomAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:-12],
+        [reelStack.leadingAnchor constraintEqualToAnchor:self.machine.leadingAnchor constant:12],
+        [reelStack.trailingAnchor constraintEqualToAnchor:self.machine.trailingAnchor constant:-12],
+        [kerbTop.leadingAnchor constraintEqualToAnchor:self.machine.leadingAnchor constant:18],
+        [kerbTop.trailingAnchor constraintEqualToAnchor:self.machine.trailingAnchor constant:-18],
+        [kerbTop.bottomAnchor constraintEqualToAnchor:self.machine.topAnchor constant:3],
+        [kerbTop.heightAnchor constraintEqualToConstant:8],
+        [kerbBottom.leadingAnchor constraintEqualToAnchor:self.machine.leadingAnchor constant:18],
+        [kerbBottom.trailingAnchor constraintEqualToAnchor:self.machine.trailingAnchor constant:-18],
+        [kerbBottom.topAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:-3],
+        [kerbBottom.heightAnchor constraintEqualToConstant:8],
+        [messagePanel.topAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:14],
+        [messagePanel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
+        [messagePanel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
+        [self.messageLabel.heightAnchor constraintGreaterThanOrEqualToConstant:36],
+        [controls.topAnchor constraintEqualToAnchor:messagePanel.bottomAnchor constant:8],
+        [controls.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
+        [controls.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
+        [controls.heightAnchor constraintEqualToConstant:52],
+        [self.spinButton.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:10],
+        [self.spinButton.widthAnchor constraintEqualToConstant:280],
+        [self.spinButton.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
+        [self.spinButton.heightAnchor constraintEqualToConstant:56],
+        [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-18],
+    ]];
+    [self refreshBanner];
+}
+
+#pragma mark Reel layout
+
+- (void)layoutReelsIfNeeded {
+    if (self.reelViews.count != SF_REELS) return;
+    CGFloat width = self.reelViews[0].bounds.size.width;
+    if (width < 10 || _reelsMoving) return;
+    if (_stripsBuilt && fabs(width - _cellSize) < 0.5) return;
+    _cellSize = width;
+    _stripsBuilt = YES;
+    for (NSInteger r = 0; r < SF_REELS; r++) {
+        [self configureStripForReel:r final:_board[r] old:_board[r] fillers:0];
+        for (NSInteger row = 0; row < SF_ROWS; row++) {
+            self.highlights[r][row].frame = CGRectInset(CGRectMake(0, row * width, width, width), 2, 2);
+        }
+    }
+    [self relayoutWildBlocks];
+}
+
+/// Strip layout, top to bottom: [buffer][final 3][K fillers][old 3]. At rest the
+/// strip sits one cell up, showing the final three. A spin starts with the old
+/// three showing and slides down to the final three.
+- (void)configureStripForReel:(NSInteger)reel final:(const int *)fin old:(const int *)old fillers:(NSInteger)K {
+    UIView *strip = self.strips[reel];
+    NSMutableArray<UIImageView *> *cells = self.stripCells[reel];
+    CGFloat s = _cellSize, inset = s * 0.05;
+    CGSize imageSize = CGSizeMake(s - 2 * inset, s - 2 * inset);
+    NSInteger total = 4 + K + 3;
+    while ((NSInteger)cells.count < total) {
+        UIImageView *view = [UIImageView new];
+        view.contentMode = UIViewContentModeScaleAspectFit;
+        [strip addSubview:view];
+        [cells addObject:view];
+    }
+    for (NSInteger i = 0; i < (NSInteger)cells.count; i++) {
+        UIImageView *cell = cells[i];
+        if (i >= total) { cell.hidden = YES; continue; }
+        cell.hidden = NO;
+        cell.transform = CGAffineTransformIdentity;
+        cell.frame = CGRectMake(inset, i * s + inset, imageSize.width, imageSize.height);
+        int symbol;
+        if (i == 0) symbol = SFFiller(NO);
+        else if (i <= 3) symbol = fin[i - 1];
+        else if (i < 4 + K) symbol = SFFiller(YES);
+        else symbol = old[i - (4 + K)];
+        cell.image = [BRSafariArt imageForSymbol:(SFSymbol)symbol size:imageSize];
+    }
+    strip.frame = CGRectMake(0, -s, s, total * s);
+}
+
+/// Seamless blur: a repeating pattern slid by exactly one period, forever, until
+/// the result arrives.
+- (void)startReelLoops {
+    _reelsMoving = YES;
+    CGFloat s = _cellSize, inset = s * 0.05;
+    CGSize imageSize = CGSizeMake(s - 2 * inset, s - 2 * inset);
+    NSInteger P = kSFLoopPeriod, total = P + 3;
+    for (NSInteger r = 0; r < SF_REELS; r++) {
+        UIView *strip = self.strips[r];
+        NSMutableArray<UIImageView *> *cells = self.stripCells[r];
+        int pattern[kSFLoopPeriod];
+        for (NSInteger i = 0; i < P; i++) pattern[i] = SFFiller(NO);
+        while ((NSInteger)cells.count < total) {
+            UIImageView *view = [UIImageView new];
+            view.contentMode = UIViewContentModeScaleAspectFit;
+            [strip addSubview:view];
+            [cells addObject:view];
+        }
+        for (NSInteger i = 0; i < (NSInteger)cells.count; i++) {
+            UIImageView *cell = cells[i];
+            if (i >= total) { cell.hidden = YES; continue; }
+            cell.hidden = NO;
+            cell.transform = CGAffineTransformIdentity;
+            cell.frame = CGRectMake(inset, i * s + inset, imageSize.width, imageSize.height);
+            cell.image = [BRSafariArt imageForSymbol:(SFSymbol)pattern[i % P] size:imageSize];
+        }
+        strip.frame = CGRectMake(0, -(CGFloat)P * s, s, total * s);
+        CABasicAnimation *loop = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"];
+        loop.fromValue = @0;
+        loop.toValue = @((CGFloat)P * s);
+        loop.duration = P / kSFLoopSpeed;
+        loop.repeatCount = HUGE_VALF;
+        loop.timeOffset = r * 0.06;
+        loop.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+        [strip.layer addAnimation:loop forKey:@"nrLoop"];
+    }
+}
+
+- (void)stopReelLoops {
+    for (UIView *strip in self.strips) [strip.layer removeAnimationForKey:@"nrLoop"];
+}
+
+#pragma mark State and labels
+
+- (NSArray<NSNumber *> *)activeBets { return SFBets(); }
+- (NSInteger)betPerLine { return [self activeBets][_betIndex].integerValue; }
+
+- (void)refreshLabels {
+    self.balanceLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)_balance];
+    NSInteger lines = _lines, bet = [self betPerLine];
+    [self.linesButton setTitle:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.Lines", @"LINES\n%ld"), (long)lines] forState:UIControlStateNormal];
+    [self.betButton setTitle:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.Bet", @"BET / LINE\n%ld"), (long)bet] forState:UIControlStateNormal];
+    [self.maxButton setTitle:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.MaxBet", @"MAX BET\n%ld + SPIN"), (long)(SF_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
+    self.totalBetLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.SF.TotalBet", @"TOTAL BET  %ld COINS"), (long)(lines * bet)];
+}
+
+- (void)refreshBanner {
+    self.bannerLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.SF.Hint", @"FILM ROLL  %ld / %ld  ·  FULL ROLL PAYS 4–5× YOUR BET"), (long)_meterFilm, (long)_meterSize];
+    self.bannerLabel.textColor = SFGold();
+}
+
+/// A springy pop on the win figure and a flash of the card's glow whenever a win lands.
+- (void)pulseWin {
+    self.winLabel.transform = CGAffineTransformMakeScale(1.25, 1.25);
+    [UIView animateWithDuration:.45 delay:0 usingSpringWithDamping:.4 initialSpringVelocity:.6 options:0 animations:^{
+        self.winLabel.transform = CGAffineTransformIdentity;
+    } completion:nil];
+    CABasicAnimation *glow = [CABasicAnimation animationWithKeyPath:@"shadowOpacity"];
+    glow.fromValue = @.35; glow.toValue = @.95;
+    glow.duration = .22; glow.autoreverses = YES; glow.repeatCount = 1;
+    [self.infoCard.layer addAnimation:glow forKey:@"nrWinGlow"];
+}
+
+- (void)setMessage:(NSString *)text highlight:(BOOL)highlight {
+    self.messageLabel.text = text;
+    self.messageLabel.textColor = highlight ? SFC(0xFFD86B) : [UIColor colorWithWhite:.85 alpha:1];
+}
+
+- (void)updateControls {
+    BOOL idle = !_busy;
+    for (UIButton *button in @[self.linesButton, self.betButton, self.maxButton]) {
+        button.enabled = idle;
+        button.alpha = idle ? 1 : 0.5;
+    }
+    // During auto-spin the spin button stays live so a tap can stop it.
+    self.spinButton.enabled = idle || _autoSpin;
+    self.spinButton.alpha = (idle || _autoSpin) ? 1 : 0.5;
+}
+
+- (void)cycleLines {
+    if (_busy) return;
+    _lines = _lines % SF_MAX_LINES + 1;
+    [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:kSFLinesKey];
+    [self refreshLabels];
+    [self checkBalanceSilently];
+}
+
+- (void)cycleBet {
+    if (_busy) return;
+    _betIndex = (_betIndex + 1) % (NSInteger)[self activeBets].count;
+    [NSUserDefaults.standardUserDefaults setInteger:_betIndex forKey:kSFBetKey];
+    [self refreshLabels];
+    [self checkBalanceSilently];
+}
+
+- (void)maxBet {
+    if (_busy) return;
+    _lines = SF_MAX_LINES;
+    _betIndex = (NSInteger)[self activeBets].count - 1;
+    [self refreshLabels];
+    [self checkBalanceSilently];
+    [self spinTapped];
+}
+
+// Silent balance verification: refreshes the cached balance the spin path
+// trusts. Runs on screen entry and whenever the bet changes; never blocks a
+// spin and never puts a "checking" message on screen.
+- (void)checkBalanceSilently {
+    [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
+        if (self->_busy || self->_leaving) return;
+        self->_balance = balance;
+        self->_balanceChecked = YES;
+        [self refreshLabels];
+    }];
+}
+
+- (void)showPays {
+    SFPaytableViewController *pays = [SFPaytableViewController new];
+    pays.modalPresentationStyle = UIModalPresentationPageSheet;
+    [self presentViewController:pays animated:YES completion:nil];
+}
+
+- (void)showCoinStore {
+    if (self.presentedViewController) return;
+    EZCoinStoreViewController *store = [EZCoinStoreViewController new];
+    store.showLowCoinsWarning = YES;
+    store.triggeringFeatureName = SFLoc(@"BRSlot.SF.StoreFeature", @"Safari");
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:store];
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
+#pragma mark Server
+
+- (void)request:(NSDictionary *)payload completion:(void (^)(NSDictionary *result, NSString *error, NSInteger status))completion {
+    [[EZAuthManager shared] getValidAccessToken:^(NSString *token, NSError *authError) {
+        if (!token) {
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, SFLoc(@"BRSlot.SF.SignIn", @"Please sign in to play Safari."), 401); });
+            return;
+        }
+        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[EZSupabaseURL stringByAppendingString:@"/functions/v1/ez-safari-spin"]]];
+        request.HTTPMethod = @"POST";
+        request.timeoutInterval = 25;
+        [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+        [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+        [request setValue:[NSString stringWithFormat:@"Bearer %@", token] forHTTPHeaderField:@"Authorization"];
+        request.HTTPBody = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
+        [[[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *networkError) {
+            NSDictionary *result = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+            if (![result isKindOfClass:NSDictionary.class]) result = nil;
+            NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+            NSString *error = nil;
+            if (networkError) error = networkError.localizedDescription;
+            else if (status < 200 || status >= 300) error = SFString(result[@"reason"]) ?: SFString(result[@"error"]) ?: SFLoc(@"BRSlot.SF.RequestFailed", @"The request failed. Your balance is unchanged.");
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(result, error, status); });
+        }] resume];
+    }];
+}
+
+/// Syncs the balance and the film roll (the meter lives on the server).
+- (void)refreshState {
+    [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
+        if (self->_busy) return;
+        self->_balance = balance;
+        self->_balanceChecked = YES;
+        [self refreshLabels];
+    }];
+    [self request:@{@"action": @"status"} completion:^(NSDictionary *result, NSString *error, NSInteger status) {
+        if (self->_leaving || self->_busy || !result || error) return;
+        if (result[@"meter_film"]) {
+            if (SFInteger(result[@"meter_size"]) > 0) self->_meterSize = SFInteger(result[@"meter_size"]);
+            self->_meterFilm = MAX(0, MIN(self->_meterSize, SFInteger(result[@"meter_film"])));
+            [self updateMeterAnimated:YES];
+        }
+    }];
+}
+
+#pragma mark Spinning
+
+- (void)spinTapped {
+    if (_spinHoldConsumed) { _spinHoldConsumed = NO; return; }   // the release of the hold that started auto-spin
+    if (_autoSpin) { [self stopAutoSpin]; return; }              // any tap while auto-spinning stops it; the spin in flight finishes
+    if (_busy) return;
+    [self fireSpin];
+}
+
+/// Holding SPIN for a second starts auto-spin; tapping SPIN again stops it.
+- (void)spinHeld:(UILongPressGestureRecognizer *)press {
+    if (press.state != UIGestureRecognizerStateBegan) return;
+    if (_busy || _autoSpin) return;
+    _spinHoldConsumed = YES;
+    _autoSpin = YES;
+    [self refreshSpinButtonTitle];
+    [self haptic:UIImpactFeedbackStyleMedium];
+    [self setMessage:SFLoc(@"BRSlot.SF.AutoSpin.On", @"Auto-spin on — tap SPIN to stop") highlight:YES];
+    [self autoSpinNext];
+}
+
+- (void)refreshSpinButtonTitle {
+    [self.spinButton setTitle:_autoSpin ? SFLoc(@"BRSlot.SF.AutoSpin.Stop", @"STOP") : SFLoc(@"BRSlot.SF.Spin", @"SPIN") forState:UIControlStateNormal];
+}
+
+- (void)stopAutoSpin {
+    if (!_autoSpin) return;
+    _autoSpin = NO;
+    [self refreshSpinButtonTitle];
+    [self updateControls];
+    [self setMessage:SFLoc(@"BRSlot.SF.AutoSpin.Off", @"Auto-spin off") highlight:NO];
+}
+
+- (void)autoSpinNext {
+    if (!_autoSpin || _leaving || _busy) return;
+    NSInteger wager = _lines * [self betPerLine];
+    if (_balanceChecked && _balance < wager) {
+        [self stopAutoSpin];
+        [self setMessage:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+        [self showCoinStore];
+        return;
+    }
+    [self fireSpin];
+}
+
+- (void)fireSpin {
+    NSInteger wager = _lines * [self betPerLine];
+    if (_balanceChecked) {
+        // Balance was verified on entry, after the last settled spin, or on
+        // the last bet change — trust the cache and fire immediately.
+        if (_balance < wager) {
+            [self setMessage:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+            [self showCoinStore];
+            return;
+        }
+        [self beginSpin];
+        return;
+    }
+    _busy = YES;
+    [self updateControls];
+    [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
+        if (self->_leaving) return;
+        self->_balance = balance;
+        self->_balanceChecked = YES;
+        [self refreshLabels];
+        if (balance < wager) {
+            self->_busy = NO;
+            [self updateControls];
+            [self setMessage:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.NeedCoins", @"You need %ld coins for that bet."), (long)wager] highlight:NO];
+            [self showCoinStore];
+            return;
+        }
+        [self beginSpin];
+    }];
+}
+
+- (void)beginSpin {
+    _busy = YES;
+    [self.gifButton removeFromSuperview];
+    self.gifButton = nil;
+    [self updateControls];
+    [self clearHighlights];
+    [self removeWildBlocksAnimated:YES];
+    NSInteger lines = _lines;
+    NSInteger bet = [self betPerLine];
+    _spinWager = lines * bet;
+    _balance -= _spinWager;
+    self.winLabel.text = @"0";
+    [self refreshLabels];
+    [self setMessage:SFLoc(@"BRSlot.Spinning", @"Spinning…") highlight:NO];
+    [self startReelLoops];
+    [self.audio playSpinStart];
+    [self haptic:UIImpactFeedbackStyleMedium];
+
+    NSUInteger epoch = _epoch;
+    [self request:@{@"lines": @(lines), @"bet_per_line": @(bet)} completion:^(NSDictionary *result, NSString *error, NSInteger status) {
+        if (self->_epoch != epoch || self->_leaving) return;
+        if (error || ![self parseResult:result]) {
+            [self failSpin:error ?: SFLoc(@"BRSlot.SF.BadResponse", @"Unexpected response. Your balance is unchanged.") status:status];
+            return;
+        }
+        [self revealResult:result];
+    }];
+}
+
+- (void)failSpin:(NSString *)message status:(NSInteger)status {
+    [EZAppErrorReporter reportSource:@"safari_slots" code:@"spin_failed" message:message];
+    _autoSpin = NO;
+    [self refreshSpinButtonTitle];
+    _balanceChecked = NO;
+    [self stopReelLoops];
+    _reelsMoving = NO;
+    _stripsBuilt = NO;
+    [self layoutReelsIfNeeded];                 // puts the previous board back
+    _busy = NO;
+    [self updateControls];
+    [self setMessage:message highlight:NO];
+    self.messageLabel.textColor = UIColor.systemOrangeColor;
+    [self refreshState];                        // the server may have settled; re-sync
+    if (status == 402) [self showCoinStore];
+}
+
+- (BOOL)parseResult:(NSDictionary *)result {
+    NSArray *reels = result[@"reels"];
+    if (![reels isKindOfClass:NSArray.class] || reels.count != SF_REELS) return NO;
+    int grid[SF_REELS][SF_ROWS], perReel[SF_REELS] = {0}, nitros = 0;
+    for (NSInteger c = 0; c < SF_REELS; c++) {
+        NSArray *column = reels[c];
+        if (![column isKindOfClass:NSArray.class] || column.count != SF_ROWS) return NO;
+        for (NSInteger row = 0; row < SF_ROWS; row++) {
+            if (![column[row] isKindOfClass:NSString.class]) return NO;
+            NSInteger index = [BRSafariArt symbolForServerName:column[row]];
+            if (index < 0) return NO;
+            grid[c][row] = (int)index;
+            if (index == SFSymbolCamera) { perReel[c]++; nitros++; }
+        }
+    }
+    // A reel is a flag reel only if the server says so AND all three cells really are flags.
+    BOOL wild[SF_REELS] = {NO};
+    NSArray *wildList = [result[@"wild_reels"] isKindOfClass:NSArray.class] ? result[@"wild_reels"] : @[];
+    for (id entry in wildList) {
+        NSInteger r = SFInteger(entry);
+        if (r < 0 || r >= SF_REELS) continue;
+        BOOL all = YES;
+        for (int row = 0; row < SF_ROWS; row++) if (grid[r][row] != SFSymbolSun) all = NO;
+        wild[r] = all;
+    }
+    memcpy(_grid, grid, sizeof(grid));
+    memcpy(_cameraOnReel, perReel, sizeof(perReel));
+    memcpy(_wildReel, wild, sizeof(wild));
+    _cameraTotal = nitros;
+    return YES;
+}
+
+/// Lands the reels left to right. Once two nitro canisters are showing, every
+/// remaining reel takes longer so the engine has time to build. Flag reels land
+/// on throwaway symbols; the flags fall in over them once the reels are down.
+- (void)revealResult:(NSDictionary *)result {
+    self.result = result;
+    [self stopReelLoops];
+    CGFloat s = _cellSize;
+    double stopAt[SF_REELS];
+    double t = 0.7;
+    int before = 0;
+    for (int r = 0; r < SF_REELS; r++) {
+        if (r > 0) {
+            t += 0.30;
+            if (before >= 2 && before < SF_MAX_CAMERA) t += 0.65;
+        }
+        stopAt[r] = t;
+        before += _cameraOnReel[r];
+    }
+    NSUInteger epoch = _epoch;
+    for (NSInteger r = 0; r < SF_REELS; r++) {
+        NSInteger K = MAX(6, lround(stopAt[r] * 11.0));
+        int shown[SF_ROWS];
+        for (int row = 0; row < SF_ROWS; row++) shown[row] = _wildReel[r] ? SFFiller(NO) : _grid[r][row];
+        [self configureStripForReel:r final:shown old:_board[r] fillers:K];
+        UIView *strip = self.strips[r];
+        CGRect start = CGRectMake(0, -(CGFloat)(4 + K) * s, s, strip.frame.size.height);
+        CGRect end = CGRectMake(0, -s, s, start.size.height);
+        CGRect over = CGRectOffset(end, 0, s * 0.12);
+        strip.frame = start;
+        [UIView animateWithDuration:stopAt[r] delay:r * 0.035 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{
+            strip.frame = over;
+        } completion:^(BOOL finished) {
+            [UIView animateWithDuration:0.12 delay:0 options:UIViewAnimationOptionCurveEaseInOut animations:^{ strip.frame = end; } completion:nil];
+            if (self->_epoch != epoch || self->_leaving) return;
+            [self reelDidStop:r];
+        }];
+    }
+}
+
+- (void)reelDidStop:(NSInteger)reel {
+    for (int row = 0; row < SF_ROWS; row++) _board[reel][row] = _grid[reel][row];
+    int before = 0;
+    for (int r = 0; r < reel; r++) before += _cameraOnReel[r];
+    int here = _cameraOnReel[reel];
+    int total = before + here;
+    [self.audio playReelStop:reel];
+    [self haptic:here ? UIImpactFeedbackStyleHeavy : UIImpactFeedbackStyleLight];
+
+    // Same zing for every canister, one pentatonic step higher each time.
+    int k = 0;
+    for (int row = 0; row < SF_ROWS; row++) {
+        if (_grid[reel][row] != SFSymbolCamera) continue;
+        NSInteger noteIndex = before + k;
+        NSInteger rowCopy = row;
+        [self after:0.05 + k * 0.17 do:^{
+            [self.audio playShutterAtIndex:noteIndex];
+            [self pulseCameraAtReel:reel row:rowCopy];
+        }];
+        k++;
+    }
+    if (reel == SF_REELS - 1) {
+        [self after:(here ? 0.45 + here * 0.17 : 0.3) do:^{ [self finishSpin]; }];
+    }
+}
+
+- (void)finishSpin {
+    _reelsMoving = NO;
+    NSInteger balance = SFInteger(self.result[@"balance"]);
+    [EZEntitlementManager.shared applyKnownBalance:balance];
+    [self dropWildsThen:^{
+        [self presentWinsThen:^{ [self feedMeterThen:^{ [self playFreeSpinsThen:^{ [self afterSpin]; }]; }]; }];
+    }];
+}
+
+- (void)afterSpin {
+    _busy = NO;
+    [self updateControls];
+    if (_autoSpin) {
+        [self after:0.45 do:^{ [self autoSpinNext]; }];
+        return;
+    }
+    if (_balance <= 0) [self after:0.5 do:^{ [self showCoinStore]; }];
+}
+
+#pragma mark - Photo Safari (free spins)
+
+static NSArray<NSString *> *SFAnimalNames(void) { return @[@"boar", @"monkey", @"giraffe", @"elephant", @"leopard"]; }
+static SFSymbol SFAnimalSymbolAt(NSInteger i) {
+    static const SFSymbol symbols[5] = { SFSymbolBoar, SFSymbolMonkey, SFSymbolGiraffe, SFSymbolElephant, SFSymbolLeopard };
+    return symbols[MAX(0, MIN(4, i))];
+}
+
+/// The paid spin's free_spins block, when the server ran the bonus.
+- (NSDictionary *)freeSpinsBlock {
+    return [self.result[@"free_spins"] isKindOfClass:NSDictionary.class] ? self.result[@"free_spins"] : nil;
+}
+
+- (BOOL)hasFreeSpins {
+    NSArray *spins = [self.freeSpinsBlock[@"spins"] isKindOfClass:NSArray.class] ? self.freeSpinsBlock[@"spins"] : nil;
+    return spins.count > 0;
+}
+
+/// The animal whose call should play for a winning line (3+ of an animal), or nil.
+- (NSString *)animalForLine:(NSDictionary *)line {
+    if (![line isKindOfClass:NSDictionary.class] || SFInteger(line[@"matches"]) < 3) return nil;
+    NSString *symbol = SFString(line[@"symbol"]);
+    return (symbol && [SFAnimalNames() containsObject:symbol]) ? symbol : nil;
+}
+
+/// Plays each distinct animal's call once (staggered) for the winning lines that earn one.
+- (void)playAnimalCallsForLines:(NSArray *)lines {
+    NSMutableOrderedSet<NSString *> *animals = [NSMutableOrderedSet orderedSet];
+    for (NSDictionary *line in lines) { NSString *a = [self animalForLine:line]; if (a) [animals addObject:a]; }
+    NSUInteger k = 0;
+    for (NSString *animal in animals) {
+        [self after:0.15 + 0.55 * k++ do:^{ [self.audio playAnimalCall:animal]; }];
+    }
+}
+
+- (void)playFreeSpinsThen:(dispatch_block_t)completion {
+    if (![self hasFreeSpins]) { completion(); return; }
+    NSDictionary *fs = self.freeSpinsBlock;
+    NSArray *spins = fs[@"spins"];
+    self.journalSkipRequested = NO;
+    for (int i = 0; i < 5; i++) _journalStamped[i] = NO;
+    _journalMult = 1;
+    [self.audio startThemeTurbo:YES];
+    [self journalShowIntroThen:^{
+        [self buildJournalPanel];
+        self.journalPanel.alpha = 0;
+        [UIView animateWithDuration:0.3 animations:^{ self.journalPanel.alpha = 1; }];
+        [self journalPlaySpinAtIndex:0 spins:spins completion:^{
+            [self.audio startThemeTurbo:NO];
+            completion();
+        }];
+    }];
+}
+
+#pragma mark Journal intro
+
+- (void)journalShowIntroThen:(dispatch_block_t)then {
+    NSDictionary *fs = self.freeSpinsBlock;
+    NSInteger awarded = SFInteger(fs[@"awarded"]);
+    CGFloat W = self.view.bounds.size.width, H = self.view.bounds.size.height;
+    UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
+    overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.62];
+    overlay.alpha = 0;
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(20, 0, W - 40, 292)];
+    card.center = CGPointMake(W / 2, H * 0.44);
+    card.backgroundColor = [SFC(0x1B1208) colorWithAlphaComponent:0.98];
+    card.layer.cornerRadius = 22; card.layer.borderWidth = 2; card.layer.borderColor = SFGold().CGColor;
+    card.layer.shadowColor = SFC(0xFFB347).CGColor; card.layer.shadowOpacity = 0.7; card.layer.shadowRadius = 22; card.layer.shadowOffset = CGSizeZero;
+    [overlay addSubview:card];
+
+    UIImageView *camera = [[UIImageView alloc] initWithImage:[BRSafariArt imageForSymbol:SFSymbolCamera size:CGSizeMake(64, 64)]];
+    camera.frame = CGRectMake((card.bounds.size.width - 64) / 2, 14, 64, 64);
+    [card addSubview:camera];
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(10, 82, card.bounds.size.width - 20, 34)];
+    title.text = SFLoc(@"BRSlot.SF.Bonus.Title", @"PHOTO SAFARI");
+    title.font = SFItalic(30, UIFontWeightBlack);
+    title.textColor = SFGold(); title.textAlignment = NSTextAlignmentCenter;
+    title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = 0.6;
+    [card addSubview:title];
+    UILabel *count = [[UILabel alloc] initWithFrame:CGRectMake(10, 118, card.bounds.size.width - 20, 44)];
+    count.text = [NSString stringWithFormat:SFLoc(@"BRSlot.SF.Bonus.Spins", @"%ld FREE SPINS"), (long)awarded];
+    count.font = [UIFont systemFontOfSize:34 weight:UIFontWeightBlack];
+    count.textColor = UIColor.whiteColor; count.textAlignment = NSTextAlignmentCenter;
+    count.adjustsFontSizeToFitWidth = YES; count.minimumScaleFactor = 0.6;
+    [card addSubview:count];
+    UILabel *rules = [[UILabel alloc] initWithFrame:CGRectMake(18, 164, card.bounds.size.width - 36, 52)];
+    rules.numberOfLines = 3;
+    rules.text = SFLoc(@"BRSlot.SF.Bonus.Rules", @"Every animal that completes a winning line gets photographed into your Field Journal. Each new animal raises the multiplier on all free-spin wins, up to ×6.");
+    rules.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    rules.textColor = [UIColor colorWithWhite:1 alpha:0.82]; rules.textAlignment = NSTextAlignmentCenter;
+    rules.adjustsFontSizeToFitWidth = YES; rules.minimumScaleFactor = 0.8;
+    [card addSubview:rules];
+    CGFloat slot = MIN(46, (card.bounds.size.width - 32 - 4 * 8) / 5);
+    CGFloat x0 = (card.bounds.size.width - (slot * 5 + 32)) / 2;
+    for (int i = 0; i < 5; i++) {
+        UIImageView *a = [[UIImageView alloc] initWithImage:[BRSafariArt imageForSymbol:SFAnimalSymbolAt(i) size:CGSizeMake(slot, slot)]];
+        a.frame = CGRectMake(x0 + i * (slot + 8), 226, slot, slot);
+        a.alpha = 0;
+        [card addSubview:a];
+        [UIView animateWithDuration:0.3 delay:0.5 + i * 0.22 options:0 animations:^{ a.alpha = 1; } completion:nil];
+        [self after:0.5 + i * 0.22 do:^{ [self.audio playShutterAtIndex:i]; }];
+    }
+    UILabel *tap = [[UILabel alloc] initWithFrame:CGRectMake(10, 272, card.bounds.size.width - 20, 16)];
+    tap.text = SFLoc(@"BRSlot.SF.Bonus.Tap", @"tap to start");
+    tap.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+    tap.textColor = [UIColor colorWithWhite:1 alpha:0.45]; tap.textAlignment = NSTextAlignmentCenter;
+    [card addSubview:tap];
+
+    [overlay addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(journalIntroTapped)]];
+    self.journalIntro = overlay;
+    self.journalIntroThen = then;
+    [self.view addSubview:overlay];
+    card.transform = CGAffineTransformMakeScale(0.7, 0.7);
+    [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:0.6 initialSpringVelocity:0 options:0 animations:^{
+        overlay.alpha = 1; card.transform = CGAffineTransformIdentity;
+    } completion:nil];
+    [self.audio playSunFanfare];
+    [self haptic:UIImpactFeedbackStyleHeavy];
+    [self setMessage:SFLoc(@"BRSlot.SF.Bonus.Starting", @"📸 Photo Safari!") highlight:YES];
+    [self after:(UIAccessibilityIsReduceMotionEnabled() ? 1.8 : 4.2) do:^{ [self journalEndIntro]; }];
+}
+
+- (void)journalIntroTapped { [self journalEndIntro]; }
+
+- (void)journalEndIntro {
+    dispatch_block_t then = self.journalIntroThen;
+    if (!then) return;
+    self.journalIntroThen = nil;
+    UIView *overlay = self.journalIntro;
+    self.journalIntro = nil;
+    [UIView animateWithDuration:0.3 animations:^{ overlay.alpha = 0; } completion:^(BOOL f) { [overlay removeFromSuperview]; }];
+    then();
+}
+
+#pragma mark Journal panel
+
+- (void)buildJournalPanel {
+    [self.journalPanel removeFromSuperview];
+    CGFloat width = self.view.bounds.size.width - 20;
+    CGFloat top = self.view.safeAreaInsets.top + 4;
+    UIView *panel = [[UIView alloc] initWithFrame:CGRectMake(10, top, width, 138)];
+    panel.backgroundColor = [SFC(0x1B1208) colorWithAlphaComponent:0.97];
+    panel.layer.cornerRadius = 16; panel.layer.borderWidth = 1.5; panel.layer.borderColor = [SFGold() colorWithAlphaComponent:0.7].CGColor;
+    panel.layer.shadowColor = UIColor.blackColor.CGColor; panel.layer.shadowOpacity = 0.5; panel.layer.shadowRadius = 14; panel.layer.shadowOffset = CGSizeMake(0, 6);
+    [self.view addSubview:panel];
+    self.journalPanel = panel;
+
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(14, 8, width - 120, 24)];
+    title.text = SFLoc(@"BRSlot.SF.Bonus.PanelTitle", @"📸 FIELD JOURNAL");
+    title.font = [UIFont systemFontOfSize:16 weight:UIFontWeightHeavy];
+    title.textColor = SFGold(); title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = 0.7;
+    [panel addSubview:title];
+
+    UIButton *skip = [UIButton buttonWithType:UIButtonTypeSystem];
+    skip.frame = CGRectMake(width - 92, 8, 80, 26);
+    [skip setTitle:SFLoc(@"BRSlot.SF.Bonus.Skip", @"SKIP ▸▸") forState:UIControlStateNormal];
+    skip.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightHeavy];
+    skip.tintColor = SFGold();
+    skip.layer.cornerRadius = 8; skip.layer.borderWidth = 1; skip.layer.borderColor = [SFGold() colorWithAlphaComponent:0.5].CGColor;
+    [skip addTarget:self action:@selector(journalSkipTapped) forControlEvents:UIControlEventTouchUpInside];
+    [panel addSubview:skip];
+
+    CGFloat badgeW = 74;
+    CGFloat slot = MIN(48, (width - 28 - badgeW - 12 - 4 * 6) / 5);
+    NSMutableArray<UIImageView *> *slots = [NSMutableArray array];
+    NSMutableArray<UILabel *> *checks = [NSMutableArray array];
+    for (int i = 0; i < 5; i++) {
+        UIImageView *iv = [[UIImageView alloc] initWithImage:[BRSafariArt imageForSymbol:SFAnimalSymbolAt(i) size:CGSizeMake(slot, slot)]];
+        iv.frame = CGRectMake(14 + i * (slot + 6), 40, slot, slot);
+        iv.alpha = 0.22;
+        [panel addSubview:iv];
+        UILabel *check = [[UILabel alloc] initWithFrame:CGRectMake(CGRectGetMaxX(iv.frame) - 14, CGRectGetMaxY(iv.frame) - 14, 18, 18)];
+        check.text = @"✓"; check.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBlack];
+        check.textColor = UIColor.whiteColor; check.textAlignment = NSTextAlignmentCenter;
+        check.backgroundColor = SFC(0x2E9E48); check.layer.cornerRadius = 9; check.clipsToBounds = YES;
+        check.hidden = YES;
+        [panel addSubview:check];
+        [slots addObject:iv]; [checks addObject:check];
+    }
+    self.journalSlots = slots; self.journalChecks = checks;
+
+    UILabel *cap = [[UILabel alloc] initWithFrame:CGRectMake(width - badgeW - 12, 38, badgeW, 14)];
+    cap.text = SFLoc(@"BRSlot.SF.Bonus.Mult", @"MULTIPLIER");
+    cap.font = [UIFont systemFontOfSize:9 weight:UIFontWeightHeavy];
+    cap.textColor = [UIColor colorWithWhite:1 alpha:0.55]; cap.textAlignment = NSTextAlignmentCenter;
+    [panel addSubview:cap];
+    self.journalMultLabel = [[UILabel alloc] initWithFrame:CGRectMake(width - badgeW - 12, 50, badgeW, 44)];
+    self.journalMultLabel.text = @"×1";
+    self.journalMultLabel.font = SFItalic(38, UIFontWeightBlack);
+    self.journalMultLabel.textColor = SFGold(); self.journalMultLabel.textAlignment = NSTextAlignmentCenter;
+    self.journalMultLabel.adjustsFontSizeToFitWidth = YES; self.journalMultLabel.minimumScaleFactor = 0.6;
+    [panel addSubview:self.journalMultLabel];
+
+    self.journalStatusLabel = [[UILabel alloc] initWithFrame:CGRectMake(14, 104, width - 130, 24)];
+    self.journalStatusLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBold];
+    self.journalStatusLabel.textColor = [UIColor colorWithWhite:1 alpha:0.9];
+    self.journalStatusLabel.adjustsFontSizeToFitWidth = YES; self.journalStatusLabel.minimumScaleFactor = 0.7;
+    self.journalStatusLabel.text = SFLoc(@"BRSlot.SF.Bonus.Hint", @"Photograph every animal!");
+    [panel addSubview:self.journalStatusLabel];
+    self.journalWinLabel = [[UILabel alloc] initWithFrame:CGRectMake(width - 124, 104, 112, 24)];
+    self.journalWinLabel.font = [UIFont monospacedDigitSystemFontOfSize:15 weight:UIFontWeightHeavy];
+    self.journalWinLabel.textColor = [UIColor colorWithWhite:1 alpha:0.45]; self.journalWinLabel.textAlignment = NSTextAlignmentRight;
+    self.journalWinLabel.text = @"WIN +0";
+    [panel addSubview:self.journalWinLabel];
+}
+
+- (void)journalSkipTapped { self.journalSkipRequested = YES; }
+
+- (void)journalMarkAnimalAtIndex:(NSInteger)i animated:(BOOL)animated {
+    if (i < 0 || i >= 5 || !self.journalSlots) return;
+    _journalStamped[i] = YES;
+    UIImageView *slot = self.journalSlots[i];
+    UILabel *check = self.journalChecks[i];
+    check.hidden = NO;
+    void (^apply)(void) = ^{ slot.alpha = 1; };
+    if (!animated) { apply(); return; }
+    slot.transform = CGAffineTransformMakeScale(1.5, 1.5);
+    [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:0.45 initialSpringVelocity:0 options:0 animations:^{ apply(); slot.transform = CGAffineTransformIdentity; } completion:nil];
+}
+
+- (void)journalSetMultiplier:(NSInteger)mult animated:(BOOL)animated {
+    mult = MAX(1, mult);
+    self.journalMultLabel.text = [NSString stringWithFormat:@"×%ld", (long)mult];
+    BOOL up = mult > _journalMult;
+    _journalMult = mult;
+    if (up && animated) {
+        [UIView animateWithDuration:0.18 animations:^{ self.journalMultLabel.transform = CGAffineTransformMakeScale(1.5, 1.5); } completion:^(BOOL f) {
+            [UIView animateWithDuration:0.24 delay:0 usingSpringWithDamping:0.45 initialSpringVelocity:0 options:0 animations:^{ self.journalMultLabel.transform = CGAffineTransformIdentity; } completion:nil];
+        }];
+    }
+}
+
+#pragma mark Journal play
+
+/// Lands one free spin's reels: no balance or meter side effects (the round was
+/// settled by the server with the paid spin); presentation only.
+- (void)journalRevealThen:(dispatch_block_t)completion {
+    [self stopReelLoops];
+    [self removeWildBlocksAnimated:YES];
+    [self journalHideWinSplash];
+    NSUInteger epoch = _epoch;
+    CGFloat s = _cellSize;
+    if (UIAccessibilityIsReduceMotionEnabled() || s < 10) {
+        for (int r = 0; r < SF_REELS; r++) {
+            int shown[SF_ROWS];
+            for (int row = 0; row < SF_ROWS; row++) shown[row] = _wildReel[r] ? SFFiller(NO) : _grid[r][row];
+            [self configureStripForReel:r final:shown old:_board[r] fillers:0];
+            for (int row = 0; row < SF_ROWS; row++) _board[r][row] = _grid[r][row];
+        }
+        completion();
+        return;
+    }
+    double stopAt[SF_REELS];
+    double t = 1.1;
+    int before = 0;
+    for (int r = 0; r < SF_REELS; r++) {
+        if (r > 0) {
+            t += 0.4;
+            if (before >= 2 && before < SF_MAX_CAMERA) t += 0.55;
+        }
+        stopAt[r] = t;
+        before += _cameraOnReel[r];
+    }
+    __block NSInteger stopped = 0;
+    for (NSInteger r = 0; r < SF_REELS; r++) {
+        NSInteger K = MAX(6, lround(stopAt[r] * 11.0));
+        int shown[SF_ROWS];
+        for (int row = 0; row < SF_ROWS; row++) shown[row] = _wildReel[r] ? SFFiller(NO) : _grid[r][row];
+        [self configureStripForReel:r final:shown old:_board[r] fillers:K];
+        UIView *strip = self.strips[r];
+        CGRect start = CGRectMake(0, -(CGFloat)(4 + K) * s, s, strip.frame.size.height);
+        CGRect end = CGRectMake(0, -s, s, start.size.height);
+        CGRect over = CGRectOffset(end, 0, s * 0.12);
+        strip.frame = start;
+        [UIView animateWithDuration:stopAt[r] delay:r * 0.035 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{
+            strip.frame = over;
+        } completion:^(BOOL finished) {
+            [UIView animateWithDuration:0.12 animations:^{ strip.frame = end; } completion:nil];
+            if (self->_epoch != epoch || self->_leaving) return;
+            [self.audio playReelStop:r];
+            for (int row = 0; row < SF_ROWS; row++) self->_board[r][row] = self->_grid[r][row];
+            stopped++;
+            if (stopped == SF_REELS) completion();
+        }];
+    }
+}
+
+- (void)journalPlaySpinAtIndex:(NSInteger)index spins:(NSArray *)spins completion:(dispatch_block_t)completion {
+    if (self.journalSkipRequested) { [self journalSkipToFinishWithSpins:spins completion:completion]; return; }
+    if (index >= (NSInteger)spins.count) { [self journalFinishWithCompletion:completion]; return; }
+    NSDictionary *entry = [spins[index] isKindOfClass:NSDictionary.class] ? spins[index] : nil;
+    if (!entry || ![self parseResult:entry]) {
+        [self journalPlaySpinAtIndex:index + 1 spins:spins completion:completion];
+        return;
+    }
+    self.journalStatusLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.SF.Bonus.Spin", @"Spin %ld of %ld"), (long)(index + 1), (long)spins.count];
+    [self.audio playSpinStart];
+    [self journalRevealThen:^{
+        if (self.journalSkipRequested) { [self journalSkipToFinishWithSpins:spins completion:completion]; return; }
+        [self dropWildsThen:^{
+            if (self.journalSkipRequested) { [self journalSkipToFinishWithSpins:spins completion:completion]; return; }
+            [self journalPresentEntry:entry then:^{
+                [self journalPlaySpinAtIndex:index + 1 spins:spins completion:completion];
+            }];
+        }];
+    }];
+}
+
+- (void)journalPresentEntry:(NSDictionary *)entry then:(dispatch_block_t)then {
+    NSInteger payout = SFInteger(entry[@"payout"]);
+    NSArray *winners = [entry[@"winning_lines"] isKindOfClass:NSArray.class] ? entry[@"winning_lines"] : @[];
+    NSArray<UIColor *> *palette = SFLineColors();
+    for (NSDictionary *line in winners) {
+        if (![line isKindOfClass:NSDictionary.class]) continue;
+        NSArray *rows = [line[@"rows"] isKindOfClass:NSArray.class] ? line[@"rows"] : @[];
+        NSInteger matches = MIN(5, MAX(0, SFInteger(line[@"matches"])));
+        UIColor *color = palette[MAX(0, SFInteger(line[@"index"])) % (NSInteger)palette.count];
+        for (NSInteger col = 0; col < matches && col < (NSInteger)rows.count; col++) {
+            NSInteger row = SFInteger(rows[col]);
+            if (row >= 0 && row < SF_ROWS) [self lightCellAtReel:col row:row color:color pulse:NO];
+        }
+    }
+    self.journalWinLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.SF.Bonus.WinReadout", @"WIN +%ld"), (long)payout];
+    self.journalWinLabel.textColor = payout > 0 ? SFGold() : [UIColor colorWithWhite:1 alpha:0.45];
+    if (payout > 0) {
+        [self setMessage:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.Bonus.SpinWin", @"Free spin +%ld"), (long)payout] highlight:YES];
+        [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, _spinWager)];
+        [self playAnimalCallsForLines:winners];
+        [self journalShowWinSplash:payout];
+    }
+    NSArray *stamped = [entry[@"stamped"] isKindOfClass:NSArray.class] ? entry[@"stamped"] : @[];
+    NSInteger mult = SFInteger(entry[@"multiplier"]);
+    NSInteger added = SFInteger(entry[@"spins_added"]);
+    BOOL rm = UIAccessibilityIsReduceMotionEnabled();
+    [self after:(payout > 0 ? (rm ? 0.3 : 1.2) : 0.15) do:^{
+        [self journalStampNames:stamped winners:winners then:^{
+            if (mult > self->_journalMult) {
+                [self journalSetMultiplier:mult animated:YES];
+                [self.audio playSunFanfare];
+                [self haptic:UIImpactFeedbackStyleMedium];
+                self.journalStatusLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.SF.Bonus.MultiplierUp", @"Multiplier ×%ld!"), (long)mult];
+            }
+            if (added > 0) {
+                self.journalStatusLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.SF.Bonus.Added", @"+%ld FREE SPINS!"), (long)added];
+                [self.audio playShutterAtIndex:3];
+                [self haptic:UIImpactFeedbackStyleHeavy];
+            }
+            NSTimeInterval hold = (added > 0 || stamped.count > 0) ? 1.3 : (payout > 0 ? 1.0 : 0.45);
+            [self after:hold do:^{
+                [self clearHighlights];
+                then();
+            }];
+        }];
+    }];
+}
+
+/// Each newly photographed animal flies from its winning line into its journal slot.
+- (void)journalStampNames:(NSArray *)names winners:(NSArray *)winners then:(dispatch_block_t)then {
+    NSMutableArray<NSNumber *> *indexes = [NSMutableArray array];
+    for (id name in names) {
+        NSUInteger i = [name isKindOfClass:NSString.class] ? [SFAnimalNames() indexOfObject:name] : NSNotFound;
+        if (i != NSNotFound && !_journalStamped[i]) [indexes addObject:@(i)];
+    }
+    if (indexes.count == 0 || !self.journalSlots) { then(); return; }
+    BOOL rm = UIAccessibilityIsReduceMotionEnabled();
+    CGFloat s = _cellSize;
+    for (NSUInteger k = 0; k < indexes.count; k++) {
+        NSInteger i = indexes[k].integerValue;
+        NSString *name = SFAnimalNames()[i];
+        CGRect from = [self.machine convertRect:self.machine.bounds toView:self.view];
+        from = CGRectMake(CGRectGetMidX(from) - s / 2, CGRectGetMidY(from) - s / 2, s, s);
+        for (NSDictionary *line in winners) {
+            if (![line isKindOfClass:NSDictionary.class] || ![SFString(line[@"symbol"]) isEqualToString:name]) continue;
+            NSArray *rows = [line[@"rows"] isKindOfClass:NSArray.class] ? line[@"rows"] : @[];
+            if (rows.count == 0) continue;
+            NSInteger row = SFInteger(rows[0]);
+            if (row >= 0 && row < SF_ROWS) from = [self.reelViews[0] convertRect:CGRectMake(0, row * s, s, s) toView:self.view];
+            break;
+        }
+        [self after:(rm ? 0.05 : 0.15 + k * 0.7) do:^{
+            UIImageView *slotView = self.journalSlots[i];
+            CGRect target = [slotView convertRect:slotView.bounds toView:self.view];
+            UIImageView *copy = [[UIImageView alloc] initWithImage:[BRSafariArt imageForSymbol:SFAnimalSymbolAt(i) size:from.size]];
+            copy.frame = from;
+            copy.layer.shadowColor = UIColor.whiteColor.CGColor; copy.layer.shadowOpacity = 1; copy.layer.shadowRadius = 14; copy.layer.shadowOffset = CGSizeZero;
+            [self.view addSubview:copy];
+            // Camera flash over the animal.
+            UIView *flash = [[UIView alloc] initWithFrame:CGRectInset(from, -6, -6)];
+            flash.backgroundColor = UIColor.whiteColor; flash.layer.cornerRadius = 14; flash.alpha = 0.95; flash.userInteractionEnabled = NO;
+            [self.view insertSubview:flash belowSubview:copy];
+            [UIView animateWithDuration:0.4 animations:^{ flash.alpha = 0; } completion:^(BOOL f) { [flash removeFromSuperview]; }];
+            [self.audio playShutterAtIndex:MIN(4, (NSInteger)k)];
+            [UIView animateWithDuration:(rm ? 0.1 : 0.55) delay:(rm ? 0 : 0.12) options:UIViewAnimationOptionCurveEaseInOut animations:^{
+                copy.frame = target;
+            } completion:^(BOOL f) {
+                [copy removeFromSuperview];
+                if (self->_leaving) return;
+                [self journalMarkAnimalAtIndex:i animated:!rm];
+                [self.audio playJournalStamp];
+                [self haptic:UIImpactFeedbackStyleMedium];
+                self.journalStatusLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.SF.Bonus.Photographed", @"%@ photographed!"), [BRSafariArt nameForSymbol:SFAnimalSymbolAt(i)]];
+            }];
+        }];
+    }
+    [self after:(rm ? 0.3 : 0.15 + indexes.count * 0.7 + 0.5) do:then];
+}
+
+- (void)journalShowWinSplash:(NSInteger)payout {
+    if (!self.journalWinSplash) {
+        UILabel *splash = [[UILabel alloc] initWithFrame:self.machine.bounds];
+        splash.font = [UIFont systemFontOfSize:44 weight:UIFontWeightBlack];
+        splash.textColor = SFGold(); splash.textAlignment = NSTextAlignmentCenter;
+        splash.layer.shadowColor = UIColor.blackColor.CGColor; splash.layer.shadowOpacity = 0.65; splash.layer.shadowRadius = 9; splash.layer.shadowOffset = CGSizeMake(0, 3);
+        splash.userInteractionEnabled = NO; splash.adjustsFontSizeToFitWidth = YES; splash.minimumScaleFactor = 0.6;
+        [self.machine addSubview:splash];
+        self.journalWinSplash = splash;
+    }
+    UILabel *splash = self.journalWinSplash;
+    splash.frame = self.machine.bounds;
+    splash.text = [NSString stringWithFormat:SFLoc(@"BRSlot.SF.Bonus.WinSplash", @"WIN +%ld"), (long)payout];
+    [self.machine bringSubviewToFront:splash];
+    splash.alpha = 0; splash.transform = CGAffineTransformMakeScale(0.6, 0.6);
+    [UIView animateWithDuration:0.35 delay:0 usingSpringWithDamping:0.55 initialSpringVelocity:0 options:0 animations:^{ splash.alpha = 1; splash.transform = CGAffineTransformIdentity; } completion:nil];
+}
+
+- (void)journalHideWinSplash {
+    UILabel *splash = self.journalWinSplash;
+    [UIView animateWithDuration:0.2 animations:^{ splash.alpha = 0; }];
+}
+
+- (void)journalSkipToFinishWithSpins:(NSArray *)spins completion:(dispatch_block_t)completion {
+    NSDictionary *last = spins.lastObject;
+    if ([last isKindOfClass:NSDictionary.class] && [self parseResult:last]) {
+        for (int r = 0; r < SF_REELS; r++) for (int row = 0; row < SF_ROWS; row++) _board[r][row] = _grid[r][row];
+        _stripsBuilt = NO;
+        [self layoutReelsIfNeeded];
+    }
+    [self removeWildBlocksAnimated:NO];
+    [self clearHighlights];
+    NSDictionary *fs = self.freeSpinsBlock;
+    for (id name in ([fs[@"journal"] isKindOfClass:NSArray.class] ? fs[@"journal"] : @[])) {
+        NSUInteger i = [name isKindOfClass:NSString.class] ? [SFAnimalNames() indexOfObject:name] : NSNotFound;
+        if (i != NSNotFound) [self journalMarkAnimalAtIndex:(NSInteger)i animated:NO];
+    }
+    [self journalSetMultiplier:SFInteger(fs[@"journal_multiplier"]) animated:NO];
+    [self after:0.3 do:^{ [self journalFinishWithCompletion:completion]; }];
+}
+
+#pragma mark Journal finish
+
+- (void)journalFinishWithCompletion:(dispatch_block_t)completion {
+    [self journalHideWinSplash];
+    NSDictionary *fs = self.freeSpinsBlock;
+    self.journalStatusLabel.text = SFLoc(@"BRSlot.SF.Bonus.Done", @"📸 Safari complete!");
+    [self journalSetMultiplier:SFInteger(fs[@"journal_multiplier"]) animated:NO];
+    [self.audio playSunFanfare];
+    BOOL rm = UIAccessibilityIsReduceMotionEnabled();
+    if (!rm) [self startConfettiIn:self.journalPanel duration:1.6 intensity:1.0];
+    [self after:(rm ? 0.6 : 1.4) do:^{ [self journalShowRecapWithCompletion:completion]; }];
+}
+
+- (void)journalShowRecapWithCompletion:(dispatch_block_t)completion {
+    NSDictionary *res = self.result;
+    NSDictionary *fs = self.freeSpinsBlock;
+    NSInteger lineWins = SFInteger(fs[@"line_wins"]);
+    NSInteger mult = MAX(1, SFInteger(fs[@"journal_multiplier"]));
+    NSArray *journal = [fs[@"journal"] isKindOfClass:NSArray.class] ? fs[@"journal"] : @[];
+    NSInteger bonus = SFInteger(fs[@"bonus_payout"]);
+    NSInteger finalBalance = SFInteger(res[@"balance"]);
+    NSInteger basePayout = SFInteger(res[@"payout"]) - bonus;
+    BOOL rm = UIAccessibilityIsReduceMotionEnabled();
+
+    UIView *panel = self.journalPanel;
+    self.journalPanel = nil;
+    [UIView animateWithDuration:0.35 animations:^{ panel.alpha = 0; } completion:^(BOOL f) { [panel removeFromSuperview]; }];
+
+    CGFloat W = self.view.bounds.size.width, H = self.view.bounds.size.height;
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(24, 0, W - 48, 228)];
+    card.center = CGPointMake(W / 2, H * 0.44);
+    card.backgroundColor = [SFC(0x1B1208) colorWithAlphaComponent:0.98];
+    card.layer.cornerRadius = 18; card.layer.borderWidth = 1.5; card.layer.borderColor = [SFGold() colorWithAlphaComponent:0.7].CGColor;
+    card.layer.shadowColor = UIColor.blackColor.CGColor; card.layer.shadowOpacity = 0.5; card.layer.shadowRadius = 16; card.layer.shadowOffset = CGSizeMake(0, 8);
+    CGFloat cw = card.bounds.size.width - 32;
+
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(16, 14, cw, 26)];
+    title.text = SFLoc(@"BRSlot.SF.Bonus.Complete", @"📸 PHOTO SAFARI COMPLETE");
+    title.font = [UIFont systemFontOfSize:19 weight:UIFontWeightHeavy]; title.textColor = SFGold(); title.textAlignment = NSTextAlignmentCenter;
+    title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = 0.6;
+    [card addSubview:title];
+    UILabel *winsCaption = [[UILabel alloc] initWithFrame:CGRectMake(16, 46, cw, 18)];
+    winsCaption.text = SFLoc(@"BRSlot.SF.Bonus.RecapWins", @"Free spins winnings");
+    winsCaption.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold]; winsCaption.textColor = [UIColor colorWithWhite:1 alpha:0.6]; winsCaption.textAlignment = NSTextAlignmentCenter;
+    [card addSubview:winsCaption];
+    UILabel *winsValue = [[UILabel alloc] initWithFrame:CGRectMake(16, 66, cw, 44)];
+    winsValue.font = [UIFont systemFontOfSize:36 weight:UIFontWeightBlack]; winsValue.textColor = UIColor.whiteColor; winsValue.textAlignment = NSTextAlignmentCenter;
+    winsValue.adjustsFontSizeToFitWidth = YES; winsValue.minimumScaleFactor = 0.6; winsValue.text = @"0";
+    [card addSubview:winsValue];
+    UILabel *multLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, 114, cw, 32)];
+    multLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.SF.Bonus.RecapMultiplier", @"Journal ×%ld · %ld of 5 animals"), (long)mult, (long)MIN(5, (NSInteger)journal.count)];
+    multLabel.font = [UIFont systemFontOfSize:21 weight:UIFontWeightBlack]; multLabel.textColor = SFGold(); multLabel.textAlignment = NSTextAlignmentCenter;
+    multLabel.adjustsFontSizeToFitWidth = YES; multLabel.minimumScaleFactor = 0.6;
+    multLabel.alpha = 0; multLabel.transform = CGAffineTransformMakeScale(0.6, 0.6);
+    [card addSubview:multLabel];
+    CGFloat slot = 30, x0 = (card.bounds.size.width - (slot * 5 + 4 * 6)) / 2;
+    for (int i = 0; i < 5; i++) {
+        UIImageView *a = [[UIImageView alloc] initWithImage:[BRSafariArt imageForSymbol:SFAnimalSymbolAt(i) size:CGSizeMake(slot, slot)]];
+        a.frame = CGRectMake(x0 + i * (slot + 6), 152, slot, slot);
+        a.alpha = [journal containsObject:SFAnimalNames()[i]] ? 1 : 0.2;
+        [card addSubview:a];
+    }
+    UILabel *totalCaption = [[UILabel alloc] initWithFrame:CGRectMake(16, 192, cw, 20)];
+    totalCaption.text = bonus > 0 ? SFLoc(@"BRSlot.SF.Bonus.RecapTotal", @"Bonus total") : SFLoc(@"BRSlot.SF.Bonus.RecapNone", @"No line wins for the multiplier to multiply");
+    totalCaption.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold]; totalCaption.textColor = [UIColor colorWithWhite:1 alpha:0.6]; totalCaption.textAlignment = NSTextAlignmentCenter;
+    totalCaption.alpha = 0;
+    [card addSubview:totalCaption];
+
+    card.alpha = 0; card.transform = CGAffineTransformMakeScale(0.9, 0.9);
+    [self.view addSubview:card];
+    [UIView animateWithDuration:0.35 delay:0 usingSpringWithDamping:0.6 initialSpringVelocity:0 options:0 animations:^{ card.alpha = 1; card.transform = CGAffineTransformIdentity; } completion:nil];
+
+    // Stage one: the winnings on their own, no multiplier yet.
+    [self countLabel:winsValue from:0 to:lineWins duration:(rm ? 0.3 : 1.4) formatter:^NSString *(NSInteger v) { return SFNum(v); }];
+    [self after:(rm ? 0.6 : 1.5) do:^{
+        if (bonus <= 0) {
+            totalCaption.alpha = 1;
+            [self after:1.6 do:^{ [self journalDismissRecap:card basePayout:basePayout bonus:bonus finalBalance:finalBalance completion:completion]; }];
+            return;
+        }
+        // Stage two: the journal multiplier arrives.
+        [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:0.5 initialSpringVelocity:0 options:0 animations:^{ multLabel.alpha = 1; multLabel.transform = CGAffineTransformIdentity; } completion:nil];
+        [self.audio playSunFanfare];
+        [self haptic:UIImpactFeedbackStyleMedium];
+        totalCaption.alpha = 1;
+        // Stage three: the winnings count up into the multiplied total.
+        [self after:0.8 do:^{
+            winsValue.textColor = SFGold();
+            [self countLabel:winsValue from:lineWins to:bonus duration:(rm ? 0.4 : 3.0) formatter:^NSString *(NSInteger v) { return SFNum(v); }];
+            [self.audio playWinForPayoutRatio:(double)bonus / (double)MAX(1, self->_spinWager)];
+            if (!rm) [self startConfettiIn:card duration:1.4 intensity:0.9];
+            [self after:(rm ? 0.8 : 3.6) do:^{ [self journalDismissRecap:card basePayout:basePayout bonus:bonus finalBalance:finalBalance completion:completion]; }];
+        }];
+    }];
+}
+
+- (void)journalDismissRecap:(UIView *)card basePayout:(NSInteger)basePayout bonus:(NSInteger)bonus finalBalance:(NSInteger)finalBalance completion:(dispatch_block_t)completion {
+    NSDictionary *res = self.result;
+    [UIView animateWithDuration:0.35 animations:^{ card.alpha = 0; card.transform = CGAffineTransformMakeScale(0.92, 0.92); } completion:^(BOOL f) { [card removeFromSuperview]; }];
+    if (bonus > 0) {
+        NSDictionary *fs = self.freeSpinsBlock;
+        [self setMessage:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.Bonus.Result", @"📸 Safari bonus · %ld × %ld = %ld coins!"), (long)SFInteger(fs[@"line_wins"]), (long)MAX(1, SFInteger(fs[@"journal_multiplier"])), (long)bonus] highlight:YES];
+        [self countLabel:self.winLabel from:basePayout to:SFInteger(res[@"payout"]) duration:0.8 formatter:^NSString *(NSInteger v) { return SFNum(v); }];
+        NSInteger from = _balance;
+        _balance = finalBalance;
+        _balanceChecked = YES;
+        [self countLabel:self.balanceLabel from:from to:finalBalance duration:0.8 formatter:^NSString *(NSInteger v) {
+            return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+        }];
+        [self pulseWin];
+    } else {
+        [self setMessage:SFLoc(@"BRSlot.SF.Bonus.NoBonus", @"📸 Safari finished — no line wins to multiply.") highlight:NO];
+        _balance = finalBalance;
+        _balanceChecked = YES;
+        [self refreshLabels];
+    }
+    [self after:0.9 do:^{
+        if (bonus > 0 && [BRSlotCelebration celebrateBigWinInView:self.view payout:bonus totalBet:MAX(1, self->_spinWager)]) {
+            [self.audio playSunFanfare];
+            [self captureCelebrationGIF];
+            [self after:5.6 do:completion];
+        } else {
+            completion();
+        }
+    }];
+}
+
+#pragma mark - Win GIF
+
+/// Big celebrations (BIG / HUGE / MEGA WIN and JACKPOT) quietly take five
+/// snapshots while they play — the winning board, the coin volcano, the
+/// banner — and stitch them into an animated GIF. When it is ready a
+/// Download GIF button appears; the share sheet is how iOS saves it.
+- (void)captureCelebrationGIF {
+    [self.gifButton removeFromSuperview];
+    self.gifButton = nil;
+    self.gifURL = nil;
+    NSMutableArray<UIImage *> *frames = [NSMutableArray array];
+    self.gifFrames = frames;
+    NSArray<NSNumber *> *times = @[@0.05, @0.9, @1.8, @2.7, @3.6];
+    for (NSUInteger i = 0; i < times.count; i++) {
+        BOOL last = (i == times.count - 1);
+        [self after:times[i].doubleValue do:^{
+            UIImage *frame = [self celebrationSnapshot];
+            if (frame) [frames addObject:frame];
+            if (last && frames.count >= 2) [self buildCelebrationGIFWithFrames:frames];
+        }];
+    }
+}
+
+- (UIImage *)celebrationSnapshot {
+    CGSize full = self.view.bounds.size;
+    if (full.width < 10 || full.height < 10) return nil;
+    CGFloat targetWidth = 480;
+    CGFloat scale = targetWidth / full.width;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(targetWidth, full.height * scale)];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull ctx) {
+        CGContextScaleCTM(ctx.CGContext, scale, scale);
+        [self.view drawViewHierarchyInRect:self.view.bounds afterScreenUpdates:NO];
+    }];
+}
+
+- (void)buildCelebrationGIFWithFrames:(NSArray<UIImage *> *)frames {
+    NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"safari-big-win.gif"]];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        CGImageDestinationRef dest = CGImageDestinationCreateWithURL((__bridge CFURLRef)url, (__bridge CFStringRef)UTTypeGIF.identifier, frames.count, NULL);
+        if (!dest) return;
+        NSDictionary *gifProps = @{(__bridge NSString *)kCGImagePropertyGIFDictionary: @{(__bridge NSString *)kCGImagePropertyGIFLoopCount: @0}};
+        CGImageDestinationSetProperties(dest, (__bridge CFDictionaryRef)gifProps);
+        NSDictionary *frameProps = @{(__bridge NSString *)kCGImagePropertyGIFDictionary: @{(__bridge NSString *)kCGImagePropertyGIFDelayTime: @0.55}};
+        for (UIImage *frame in frames) {
+            CGImageDestinationAddImage(dest, frame.CGImage, (__bridge CFDictionaryRef)frameProps);
+        }
+        BOOL ok = CGImageDestinationFinalize(dest);
+        CFRelease(dest);
+        if (!ok) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self->_leaving) return;
+            self.gifURL = url;
+            [self showGIFDownloadButton];
+        });
+    });
+}
+
+- (void)showGIFDownloadButton {
+    [self.gifButton removeFromSuperview];
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setImage:[UIImage systemImageNamed:@"square.and.arrow.down"] forState:UIControlStateNormal];
+    [button setTitle:[@" " stringByAppendingString:SFLoc(@"BRSlot.SF.GIF.Download", @"Download GIF")] forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+    [button setTitleColor:SFGold() forState:UIControlStateNormal];
+    button.tintColor = SFGold();
+    button.backgroundColor = [SFC(0x1B1208) colorWithAlphaComponent:0.92];
+    button.layer.cornerRadius = 22;
+    button.layer.borderWidth = 1;
+    button.layer.borderColor = [SFGold() colorWithAlphaComponent:0.6].CGColor;
+    button.frame = CGRectMake((self.view.bounds.size.width - 210) / 2, self.view.bounds.size.height - 170, 210, 44);
+    button.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin;
+    [button addTarget:self action:@selector(gifDownloadTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:button];
+    self.gifButton = button;
+    button.alpha = 0;
+    button.transform = CGAffineTransformMakeScale(0.85, 0.85);
+    [UIView animateWithDuration:0.3 delay:0 usingSpringWithDamping:0.6 initialSpringVelocity:0 options:0 animations:^{
+        button.alpha = 1;
+        button.transform = CGAffineTransformIdentity;
+    } completion:nil];
+}
+
+- (void)gifDownloadTapped {
+    if (!self.gifURL) return;
+    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[self.gifURL] applicationActivities:nil];
+    share.popoverPresentationController.sourceView = self.gifButton;
+    share.popoverPresentationController.sourceRect = self.gifButton.bounds;
+    [self presentViewController:share animated:YES completion:nil];
+}
+
+#pragma mark Sun wilds
+
+/// Contiguous runs of wild reels, as {first, count} pairs.
+- (NSArray<NSArray<NSNumber *> *> *)wildGroups {
+    NSMutableArray *groups = [NSMutableArray array];
+    int r = 0;
+    while (r < SF_REELS) {
+        if (!_wildReel[r]) { r++; continue; }
+        int start = r;
+        while (r < SF_REELS && _wildReel[r]) r++;
+        [groups addObject:@[@(start), @(r - start)]];
+    }
+    return groups;
+}
+
+- (CGRect)blockFrameForGroupStart:(NSInteger)start count:(NSInteger)count {
+    CGRect first = [self.reelViews[start] convertRect:self.reelViews[start].bounds toView:self.machine];
+    CGRect last = [self.reelViews[start + count - 1] convertRect:self.reelViews[start + count - 1].bounds toView:self.machine];
+    return CGRectUnion(first, last);
+}
+
+/// After the reels stop, each run of wild reels falls in as ONE flag: a run of
+/// two reels is one flag stretched across two reels and all three rows.
+- (void)dropWildsThen:(dispatch_block_t)completion {
+    NSArray<NSArray<NSNumber *> *> *groups = [self wildGroups];
+    if (groups.count == 0) { completion(); return; }
+    NSUInteger epoch = _epoch;
+    BOOL jackpot = SFBool(self.result[@"is_jackpot"]);
+    [self setMessage:SFLoc(@"BRSlot.SF.WildsIncoming", @"☀️ THE SUN IS RISING!") highlight:YES];
+    NSTimeInterval at = 0.15;
+    for (NSUInteger g = 0; g < groups.count; g++) {
+        NSInteger start = groups[g][0].integerValue, count = groups[g][1].integerValue;
+        BOOL last = (g == groups.count - 1);
+        [self after:at do:^{
+            CGRect target = [self blockFrameForGroupStart:start count:count];
+            UIImageView *block = [[UIImageView alloc] initWithImage:[BRSafariArt sunBlockWithReels:count size:target.size]];
+            block.contentMode = UIViewContentModeScaleToFill;
+            block.userInteractionEnabled = NO;
+            block.layer.shadowColor = SFC(0xFFFFFF).CGColor;
+            block.layer.shadowOpacity = .5; block.layer.shadowRadius = 8; block.layer.shadowOffset = CGSizeZero;
+            block.frame = CGRectOffset(target, 0, -(target.size.height + 40));
+            block.alpha = 0;
+            block.tag = (start << 8) | count;                 // remembered so a relayout can re-place it
+            [self.machine addSubview:block];
+            [self.wildBlocks addObject:block];
+            for (NSInteger r = start; r < start + count; r++) self->_wildCovered[r] = YES;
+            [self.audio playWildDrop];
+            [self haptic:UIImpactFeedbackStyleHeavy];
+            [UIView animateWithDuration:0.18 animations:^{ block.alpha = 1; }];
+            [UIView animateWithDuration:0.62 delay:0 usingSpringWithDamping:0.58 initialSpringVelocity:0.4 options:UIViewAnimationOptionAllowUserInteraction animations:^{
+                block.frame = target;
+            } completion:nil];
+            [self after:0.38 do:^{                          // the landing: ring + cabinet knock
+                [self haptic:UIImpactFeedbackStyleHeavy];
+                UIView *ring = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
+                ring.center = CGPointMake(CGRectGetMidX(target), CGRectGetMaxY(target) - 10);
+                ring.layer.cornerRadius = 20; ring.layer.borderWidth = 3;
+                ring.layer.borderColor = SFGold().CGColor;
+                ring.userInteractionEnabled = NO;
+                [self.machine addSubview:ring];
+                [UIView animateWithDuration:0.55 animations:^{ ring.transform = CGAffineTransformMakeScale(MAX(4, target.size.width / 24.0), 1.6); ring.alpha = 0; } completion:^(BOOL f) { [ring removeFromSuperview]; }];
+                CAKeyframeAnimation *knock = [CAKeyframeAnimation animationWithKeyPath:@"transform.translation.y"];
+                knock.values = @[@0, @6, @-3, @2, @0]; knock.duration = 0.3;
+                [self.machine.layer addAnimation:knock forKey:@"nrKnock"];
+            }];
+        }];
+        at += 0.55;
+        if (last) {
+            [self after:at + 0.35 do:^{
+                if (self->_epoch != epoch) return;
+                [self.audio playSunFanfare];
+                if (jackpot) {
+                    CABasicAnimation *shake = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
+                    shake.fromValue = @-5; shake.toValue = @5; shake.duration = 0.05; shake.autoreverses = YES; shake.repeatCount = 40;
+                    [self.machine.layer addAnimation:shake forKey:@"nrShake"];
+                }
+            }];
+            [self after:at + 0.95 do:completion];
+        }
+    }
+}
+
+- (void)relayoutWildBlocks {
+    for (UIImageView *block in self.wildBlocks) {
+        NSInteger start = block.tag >> 8, count = block.tag & 0xFF;
+        if (start < 0 || count < 1 || start + count > SF_REELS) continue;
+        block.frame = [self blockFrameForGroupStart:start count:count];
+    }
+}
+
+- (void)removeWildBlocksAnimated:(BOOL)animated {
+    for (int r = 0; r < SF_REELS; r++) _wildCovered[r] = NO;
+    NSArray<UIImageView *> *blocks = [self.wildBlocks copy];
+    [self.wildBlocks removeAllObjects];
+    for (UIImageView *block in blocks) {
+        if (animated) {
+            [UIView animateWithDuration:0.18 animations:^{ block.alpha = 0; block.transform = CGAffineTransformMakeScale(1.04, 1.04); } completion:^(BOOL f) { [block removeFromSuperview]; }];
+        } else {
+            [block removeFromSuperview];
+        }
+    }
+}
+
+#pragma mark Film roll meter
+
+- (CGFloat)carMinX { return 6; }
+- (CGFloat)carMaxX {
+    CGFloat w = self.trackView.bounds.size.width;
+    return MAX([self carMinX], w * 0.945 - kSFCarW * 0.9);       // nose reaches the chequered strip
+}
+- (CGFloat)carXForFilm:(NSInteger)n {
+    if (_meterSize <= 0) return [self carMinX];
+    CGFloat p = MAX(0, MIN(1.0, (CGFloat)n / _meterSize));
+    return [self carMinX] + ([self carMaxX] - [self carMinX]) * p;
+}
+
+- (void)updateMeterAnimated:(BOOL)animated {
+    CGFloat w = self.trackView.bounds.size.width, h = self.trackView.bounds.size.height;
+    if (w < 1) return;
+    if (!self.trackView.image || fabs(self.trackView.image.size.width - w) > 1) {
+        self.trackView.image = [BRSafariArt filmTrackWithSize:CGSizeMake(w, h)];
+    }
+    if (_meterBusy) return;                       // the finish-line sequence owns the car
+    [NSUserDefaults.standardUserDefaults setInteger:_meterFilm forKey:kSFMeterKey];
+    CGFloat x = [self carXForFilm:_meterFilm];
+    CGRect carFrame = CGRectMake(x, (h - kSFCarH) / 2, kSFCarW, kSFCarH);
+    CGRect fillFrame = CGRectMake(0, (h - 18) / 2, x + kSFCarW * 0.5, 18);
+    self.meterGradient.frame = CGRectMake(0, 0, fillFrame.size.width, 18);
+    [self refreshBanner];
+    void (^apply)(void) = ^{
+        self.meterCar.frame = carFrame;
+        self.meterFill.frame = fillFrame;
+    };
+    if (animated) {
+        [UIView animateWithDuration:0.45 delay:0 usingSpringWithDamping:0.7 initialSpringVelocity:0.5 options:UIViewAnimationOptionBeginFromCurrentState animations:apply completion:nil];
+    } else {
+        apply();
+    }
+    BOOL near = _meterSize > 0 && (CGFloat)_meterFilm / _meterSize >= 0.85;
+    if (near && ![self.trackView.layer animationForKey:@"nrNear"]) {
+        CABasicAnimation *pulse = [CABasicAnimation animationWithKeyPath:@"borderColor"];
+        pulse.fromValue = (id)[SFGold() colorWithAlphaComponent:.65].CGColor;
+        pulse.toValue = (id)UIColor.whiteColor.CGColor;
+        pulse.duration = 0.5; pulse.autoreverses = YES; pulse.repeatCount = HUGE_VALF;
+        [self.trackView.layer addAnimation:pulse forKey:@"nrNear"];
+    } else if (!near) {
+        [self.trackView.layer removeAnimationForKey:@"nrNear"];
+    }
+}
+
+/// A small flourish on the car each time a canister arrives.
+- (void)bumpMeter {
+    [UIView animateWithDuration:0.09 animations:^{ self.meterCar.transform = CGAffineTransformMakeScale(1.2, 1.2); }
+                     completion:^(BOOL f) { [UIView animateWithDuration:0.18 delay:0 usingSpringWithDamping:0.5 initialSpringVelocity:0 options:0 animations:^{ self.meterCar.transform = CGAffineTransformIdentity; } completion:nil]; }];
+}
+
+/// After the wins: every nitro canister on the board flies off its reel into
+/// the meter with a whoosh and the car creeps forward. If that fills the
+/// meter, the car crosses the line and the meter pays out.
+- (void)feedMeterThen:(dispatch_block_t)completion {
+    NSDictionary *res = self.result;
+    if (SFInteger(res[@"meter_size"]) > 0) _meterSize = SFInteger(res[@"meter_size"]);
+    BOOL hasMeter = res[@"meter_film"] != nil;
+    BOOL filled = SFBool(res[@"meter_filled"]);
+    NSInteger payout = SFInteger(res[@"meter_payout"]);
+    NSInteger after = MAX(0, MIN(_meterSize, SFInteger(res[@"meter_film"])));
+    NSInteger finalBalance = SFInteger(res[@"balance"]) - SFInteger(res[@"bonus_payout"]);   // the safari bonus lands later, at the end of the bonus
+    if (!hasMeter || _cameraTotal <= 0) {
+        if (hasMeter) { _meterFilm = after; [self updateMeterAnimated:YES]; }
+        completion();
+        return;
+    }
+    NSMutableArray<NSValue *> *starts = [NSMutableArray array];
+    CGFloat s = _cellSize;
+    for (int r = 0; r < SF_REELS; r++) for (int row = 0; row < SF_ROWS; row++) {
+        if (_grid[r][row] != SFSymbolCamera) continue;
+        CGRect cell = [self.reelViews[r] convertRect:CGRectMake(0, row * s, s, s) toView:self.view];
+        [starts addObject:[NSValue valueWithCGRect:CGRectInset(cell, s * 0.05, s * 0.05)]];
+    }
+    NSInteger count = starts.count;
+    NSInteger before = _meterFilm;
+    __block NSInteger arrived = 0;
+    NSUInteger epoch = _epoch;
+    for (NSInteger k = 0; k < count; k++) {
+        CGRect start = starts[k].CGRectValue;
+        NSTimeInterval delay = k * 0.15;
+        [self after:delay do:^{
+            if (self->_leaving || self->_epoch != epoch) return;
+            UIImageView *can = [[UIImageView alloc] initWithImage:[BRSafariArt imageForSymbol:SFSymbolCamera size:start.size]];
+            can.frame = start;
+            can.layer.shadowColor = SFC(0xFFE08A).CGColor;
+            can.layer.shadowOpacity = 1; can.layer.shadowRadius = 12; can.layer.shadowOffset = CGSizeZero;
+            [self.view addSubview:can];
+            [self.audio playFilmWhooshAtIndex:k];
+
+            NSInteger expected = MIN(self->_meterSize, before + k + 1);
+            CGPoint target = [self.trackView convertPoint:CGPointMake([self carXForFilm:expected] + kSFCarW * 0.5, self.trackView.bounds.size.height / 2) toView:self.view];
+            CGPoint from = can.center;
+            CGPoint control = CGPointMake((from.x + target.x) / 2 + (k % 2 ? 60 : -60), MIN(from.y, target.y) - 70);
+            UIBezierPath *path = [UIBezierPath bezierPath];
+            [path moveToPoint:from];
+            [path addQuadCurveToPoint:target controlPoint:control];
+
+            for (int t = 1; t <= 6; t++) {             // exhaust trail
+                [self after:0.07 * t do:^{
+                    CGPoint here = can.layer.presentationLayer ? can.layer.presentationLayer.position : can.center;
+                    UIView *spark = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 8, 8)];
+                    spark.center = here;
+                    spark.layer.cornerRadius = 4;
+                    spark.backgroundColor = (t % 2) ? SFC(0xFFF0B0) : SFC(0xFFD86B);
+                    spark.layer.shadowColor = spark.backgroundColor.CGColor; spark.layer.shadowOpacity = 1; spark.layer.shadowRadius = 5; spark.layer.shadowOffset = CGSizeZero;
+                    [self.view insertSubview:spark belowSubview:can];
+                    [UIView animateWithDuration:0.35 animations:^{ spark.alpha = 0; spark.transform = CGAffineTransformMakeScale(0.2, 0.2); } completion:^(BOOL f) { [spark removeFromSuperview]; }];
+                }];
+            }
+            CAKeyframeAnimation *fly = [CAKeyframeAnimation animationWithKeyPath:@"position"];
+            fly.path = path.CGPath;
+            fly.duration = 0.5;
+            fly.timingFunction = [CAMediaTimingFunction functionWithControlPoints:0.55 :0.0 :0.8 :0.6];
+            fly.fillMode = kCAFillModeForwards; fly.removedOnCompletion = NO;
+            CABasicAnimation *shrink = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+            shrink.fromValue = @1.0; shrink.toValue = @0.3; shrink.duration = 0.5;
+            shrink.fillMode = kCAFillModeForwards; shrink.removedOnCompletion = NO;
+            CABasicAnimation *spin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+            spin.fromValue = @0; spin.toValue = @(M_PI * (k % 2 ? 2 : -2)); spin.duration = 0.5;
+            spin.fillMode = kCAFillModeForwards; spin.removedOnCompletion = NO;
+            [CATransaction begin];
+            [CATransaction setCompletionBlock:^{
+                [can removeFromSuperview];
+                if (self->_leaving || self->_epoch != epoch) return;
+                self->_meterFilm = expected;
+                [self updateMeterAnimated:YES];
+                [self bumpMeter];
+                [self haptic:UIImpactFeedbackStyleLight];
+                arrived++;
+                if (arrived == count) {
+                    [self after:0.25 do:^{
+                        if (self->_leaving || self->_epoch != epoch) return;
+                        if (filled) {
+                            self->_meterFilm = self->_meterSize;
+                            [self updateMeterAnimated:YES];
+                            [self launchCarWithPayout:payout newBalance:finalBalance remainder:after completion:completion];
+                        } else {
+                            self->_meterFilm = after;
+                            [self updateMeterAnimated:YES];
+                            completion();
+                        }
+                    }];
+                }
+            }];
+            [can.layer addAnimation:fly forKey:@"fly"];
+            [can.layer addAnimation:shrink forKey:@"shrink"];
+            [can.layer addAnimation:spin forKey:@"spin"];
+            [CATransaction commit];
+        }];
+    }
+}
+
+/// Meter full: the car revs and shakes, then launches across the finish line in
+/// a burst of coins and sparks, the prize counts up and the car starts over.
+- (void)launchCarWithPayout:(NSInteger)payout newBalance:(NSInteger)newBalance remainder:(NSInteger)remainder completion:(dispatch_block_t)completion {
+    UIView *host = self.view;
+    NSUInteger epoch = _epoch;
+    CGFloat trackW = self.trackView.bounds.size.width, trackH = self.trackView.bounds.size.height;
+    CGPoint finish = [self.trackView convertPoint:CGPointMake(trackW * 0.96, trackH / 2) toView:host];
+    _meterBusy = YES;
+    self.bannerLabel.text = SFLoc(@"BRSlot.SF.MeterFull", @"FILM ROLL FULL!");
+    self.bannerLabel.textColor = UIColor.whiteColor;
+    [self.audio playMeterCharge];
+    [self haptic:UIImpactFeedbackStyleMedium];
+
+    // 1. Charge: the car trembles harder and the track glows.
+    CAKeyframeAnimation *shake = [CAKeyframeAnimation animationWithKeyPath:@"transform.translation.y"];
+    NSMutableArray *ys = [NSMutableArray array];
+    for (int i = 0; i < 36; i++) [ys addObject:@((i % 2 ? 1 : -1) * (0.5 + 2.5 * i / 36.0))];
+    [ys addObject:@0];
+    shake.values = ys; shake.duration = 1.3;
+    [self.meterCar.layer addAnimation:shake forKey:@"nrCarShake"];
+    self.trackView.layer.borderColor = UIColor.whiteColor.CGColor;
+    for (int i = 0; i < 4; i++) {
+        [self after:0.2 + i * 0.3 do:^{
+            [UIView animateWithDuration:0.12 animations:^{ self.meterFill.alpha = 0.4; } completion:^(BOOL f) { [UIView animateWithDuration:0.12 animations:^{ self.meterFill.alpha = 1; }]; }];
+            [self haptic:UIImpactFeedbackStyleLight];
+        }];
+    }
+
+    // 2. Launch and boom.
+    [self after:1.4 do:^{
+        if (self->_leaving || self->_epoch != epoch) { self->_meterBusy = NO; completion(); return; }
+        [UIView animateWithDuration:0.4 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
+            self.meterCar.frame = CGRectMake(trackW + 10, self.meterCar.frame.origin.y, kSFCarW, kSFCarH);
+            self.meterFill.frame = CGRectMake(0, self.meterFill.frame.origin.y, trackW + 10 + kSFCarW, 18);
+        } completion:nil];
+        [self after:0.32 do:^{
+            [self.audio playMeterBoom];
+            [self haptic:UIImpactFeedbackStyleHeavy];
+            [self after:0.12 do:^{ [self haptic:UIImpactFeedbackStyleHeavy]; }];
+
+            UIView *flash = [[UIView alloc] initWithFrame:host.bounds];
+            flash.backgroundColor = UIColor.whiteColor; flash.userInteractionEnabled = NO; flash.alpha = 0.9;
+            [host addSubview:flash];
+            [UIView animateWithDuration:0.55 animations:^{ flash.alpha = 0; } completion:^(BOOL f) { [flash removeFromSuperview]; }];
+
+            for (int i = 0; i < 3; i++) {
+                UIView *ring = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 60, 60)];
+                ring.center = finish; ring.userInteractionEnabled = NO;
+                ring.layer.cornerRadius = 30;
+                ring.layer.borderWidth = 5 - i;
+                ring.layer.borderColor = (i == 1 ? SFC(0xFFE08A) : SFC(0xFFE48F)).CGColor;
+                ring.alpha = 0.95;
+                [host addSubview:ring];
+                [UIView animateWithDuration:0.9 delay:0.1 * i options:UIViewAnimationOptionCurveEaseOut animations:^{
+                    ring.transform = CGAffineTransformMakeScale(12 + i * 3, 12 + i * 3);
+                    ring.alpha = 0;
+                } completion:^(BOOL f) { [ring removeFromSuperview]; }];
+            }
+
+            CAEmitterLayer *burst = [CAEmitterLayer layer];
+            burst.frame = host.bounds;
+            burst.emitterPosition = finish;
+            burst.emitterShape = kCAEmitterLayerPoint;
+            burst.renderMode = kCAEmitterLayerAdditive;
+            NSMutableArray *cells = [NSMutableArray array];
+            UIImage *canImage = [BRSafariArt imageForSymbol:SFSymbolCamera size:CGSizeMake(34, 34)];
+            for (NSNumber *kind in @[@0, @1, @2, @3]) {
+                CAEmitterCell *cell = [CAEmitterCell emitterCell];
+                cell.contents = (id)(kind.intValue == 3 ? canImage : SFParticleImage(kind.intValue)).CGImage;
+                cell.birthRate = 80; cell.lifetime = 2.6;
+                cell.velocity = 380; cell.velocityRange = 170;
+                cell.emissionRange = 2 * M_PI;
+                cell.yAcceleration = 420;
+                cell.spin = 3; cell.spinRange = 6;
+                cell.scale = kind.intValue == 3 ? 0.7 : 0.55; cell.scaleRange = 0.3;
+                cell.alphaSpeed = -0.3;
+                [cells addObject:cell];
+            }
+            burst.emitterCells = cells;
+            [host.layer addSublayer:burst];
+            [self after:0.14 do:^{ burst.birthRate = 0; }];
+            [self after:3.0 do:^{ [burst removeFromSuperlayer]; }];
+            [self startConfettiIn:host duration:3.2 intensity:1.8];
+
+            UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, MIN(host.bounds.size.width - 40, 320), 130)];
+            card.center = CGPointMake(host.bounds.size.width / 2, CGRectGetMidY([self.machine convertRect:self.machine.bounds toView:host]));
+            card.backgroundColor = [SFC(0x1B1208) colorWithAlphaComponent:.94];
+            card.layer.cornerRadius = 26; card.layer.borderWidth = 3; card.layer.borderColor = SFGold().CGColor;
+            card.layer.shadowColor = SFC(0xFFB347).CGColor; card.layer.shadowOpacity = 1; card.layer.shadowRadius = 24; card.layer.shadowOffset = CGSizeZero;
+            card.userInteractionEnabled = NO;
+            UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(8, 12, card.bounds.size.width - 16, 34)];
+            title.text = SFLoc(@"BRSlot.SF.MeterBoom", @"ROLL COMPLETE!");
+            title.font = SFItalic(28, UIFontWeightBlack);
+            title.textColor = SFC(0xFFFFFF); title.textAlignment = NSTextAlignmentCenter;
+            title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .6;
+            UILabel *prize = [[UILabel alloc] initWithFrame:CGRectMake(8, 52, card.bounds.size.width - 16, 56)];
+            prize.font = [UIFont monospacedDigitSystemFontOfSize:44 weight:UIFontWeightBlack];
+            prize.textColor = SFC(0xFFE48F); prize.textAlignment = NSTextAlignmentCenter;
+            prize.adjustsFontSizeToFitWidth = YES; prize.minimumScaleFactor = 0.5;
+            prize.text = @"+0";
+            [card addSubview:title]; [card addSubview:prize];
+            [host addSubview:card];
+            card.transform = CGAffineTransformMakeScale(0.2, 0.2); card.alpha = 0;
+            [UIView animateWithDuration:0.55 delay:0.15 usingSpringWithDamping:0.5 initialSpringVelocity:0.6 options:0 animations:^{
+                card.transform = CGAffineTransformIdentity; card.alpha = 1;
+            } completion:nil];
+            [self after:0.3 do:^{
+                [self.audio playWinForPayoutRatio:20];
+                [self countLabel:prize from:0 to:payout duration:1.4 formatter:^NSString *(NSInteger v) { return [NSString stringWithFormat:@"+%@", SFNum(v)]; }];
+                NSInteger fromBalance = self->_balance;
+                [self countLabel:self.balanceLabel from:fromBalance to:newBalance duration:1.4 formatter:^NSString *(NSInteger v) {
+                    return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+                }];
+                self->_balance = newBalance;
+                self->_balanceChecked = YES;
+            }];
+            [self setMessage:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.MeterWon", @"Film roll bonus: %ld coins!"), (long)payout] highlight:YES];
+
+            // 3. Reset: the card leaves and a fresh car rolls onto the start line.
+            [self after:3.6 do:^{
+                [UIView animateWithDuration:0.35 animations:^{ card.alpha = 0; card.transform = CGAffineTransformMakeScale(1.15, 1.15); } completion:^(BOOL f) { [card removeFromSuperview]; }];
+                [self.meterCar.layer removeAnimationForKey:@"nrCarShake"];
+                self.trackView.layer.borderColor = [SFGold() colorWithAlphaComponent:.65].CGColor;
+                self->_meterFilm = remainder;
+                self->_meterBusy = NO;
+                CGFloat startX = -kSFCarW - 8;
+                self.meterCar.frame = CGRectMake(startX, self.meterCar.frame.origin.y, kSFCarW, kSFCarH);
+                self.meterFill.frame = CGRectMake(0, self.meterFill.frame.origin.y, 0, 18);
+                [self updateMeterAnimated:YES];
+                [self after:1.0 do:completion];
+            }];
+        }];
+    }];
+}
+
+#pragma mark Wins and highlights
+
+static NSArray<UIColor *> *SFLineColors(void) {
+    return @[SFC(0xFFD60A), SFC(0x30D158), SFC(0x64D2FF), SFC(0xFF453A), SFC(0xBF5AF2), SFC(0xFF9F0A), SFC(0x5E5CE6), SFC(0xFF375F), SFC(0xA7F432)];
+}
+
+- (void)clearHighlights {
+    for (NSInteger r = 0; r < SF_REELS; r++) {
+        for (UIView *mark in self.highlights[r]) { mark.hidden = YES; [mark.layer removeAllAnimations]; }
+        for (UIImageView *cell in self.stripCells[r]) { [cell.layer removeAllAnimations]; cell.transform = CGAffineTransformIdentity; }
+    }
+    for (UIView *mark in self.wildMarks) [mark removeFromSuperview];
+    [self.wildMarks removeAllObjects];
+}
+
+- (void)lightCellAtReel:(NSInteger)reel row:(NSInteger)row color:(UIColor *)color pulse:(BOOL)pulse {
+    if (_wildCovered[reel]) {
+        // The cell is under a flag block: draw the mark above the block, on the cabinet.
+        CGRect cell = [self.reelViews[reel] convertRect:CGRectMake(0, row * _cellSize, _cellSize, _cellSize) toView:self.machine];
+        UIView *mark = [[UIView alloc] initWithFrame:CGRectInset(cell, 2, 2)];
+        mark.userInteractionEnabled = NO;
+        mark.layer.borderWidth = 3; mark.layer.cornerRadius = 8;
+        mark.layer.borderColor = color.CGColor;
+        mark.backgroundColor = [color colorWithAlphaComponent:.22];
+        [self.machine addSubview:mark];
+        [self.wildMarks addObject:mark];
+        if (pulse) {
+            CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+            fade.fromValue = @1; fade.toValue = @0.45; fade.duration = 0.55; fade.autoreverses = YES; fade.repeatCount = HUGE_VALF;
+            [mark.layer addAnimation:fade forKey:@"nrPulse"];
+        }
+        return;
+    }
+    UIView *mark = self.highlights[reel][row];
+    mark.hidden = NO;
+    mark.layer.borderColor = color.CGColor;
+    mark.backgroundColor = [color colorWithAlphaComponent:.22];
+    if (pulse) {
+        CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+        fade.fromValue = @1; fade.toValue = @0.45; fade.duration = 0.55; fade.autoreverses = YES; fade.repeatCount = HUGE_VALF;
+        [mark.layer addAnimation:fade forKey:@"nrPulse"];
+        UIImageView *cell = self.stripCells[reel][1 + row];
+        if (UIAccessibilityIsReduceMotionEnabled()) {
+            [UIView animateWithDuration:0.18 animations:^{ cell.transform = CGAffineTransformMakeScale(1.1, 1.1); }];
+        } else {
+            CATransform3D perspective = CATransform3DIdentity;
+            perspective.m34 = -1.0 / 420.0;
+            cell.superview.layer.sublayerTransform = perspective;
+            CABasicAnimation *size = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+            size.fromValue = @1; size.toValue = @1.18; size.duration = 0.48;
+            size.autoreverses = YES; size.repeatCount = HUGE_VALF;
+            size.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            size.beginTime = CACurrentMediaTime() + reel * 0.09;
+            [cell.layer addAnimation:size forKey:@"winSizePulse"];
+            CAKeyframeAnimation *rock = [CAKeyframeAnimation animationWithKeyPath:@"transform.rotation.y"];
+            rock.values = @[@0, @0.38, @0, @-0.38, @0];
+            rock.duration = 1.44; rock.repeatCount = HUGE_VALF;
+            rock.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            rock.beginTime = CACurrentMediaTime() + reel * 0.09;
+            [cell.layer addAnimation:rock forKey:@"winYRock"];
+        }
+    }
+}
+
+- (void)presentWinsThen:(dispatch_block_t)completion {
+    NSDictionary *res = self.result;
+    NSInteger payout = SFInteger(res[@"payout"]) - SFInteger(res[@"bonus_payout"]);   // the safari bonus lands at the end of the free spins
+    NSInteger balance = SFInteger(res[@"balance"]) - SFInteger(res[@"meter_payout"]) - SFInteger(res[@"bonus_payout"]);   // meter prize lands with the finish-line burst
+    NSInteger bet = SFInteger(res[@"bet_per_line"]) ?: 1;
+    NSInteger lines = SFInteger(res[@"lines"]) ?: 1;
+    NSInteger fromBalance = _balance;
+    _balance = balance;
+    _balanceChecked = YES;
+    NSArray *winners = [res[@"winning_lines"] isKindOfClass:NSArray.class] ? res[@"winning_lines"] : @[];
+    if (payout <= 0) {
+        [self refreshLabels];
+        if ([self hasFreeSpins]) {
+            [self setMessage:SFLoc(@"BRSlot.SF.Race.Starting", @"📸 Photo Safari!") highlight:YES];
+        } else {
+            [self setMessage:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.NoWin", @"No win · −%ld coins"), (long)_spinWager] highlight:NO];
+        }
+        [self after:0.2 do:completion];
+        return;
+    }
+    BOOL celebrated = NO;
+    if (SFBool(res[@"is_jackpot"])) {
+        [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
+        [self.audio playJackpotCelebration];
+        [self captureCelebrationGIF];
+        celebrated = YES;
+    } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
+        [self.audio playSunFanfare];
+        [self captureCelebrationGIF];
+        celebrated = YES;
+    }
+    [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
+    [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return SFNum(v); }];
+    [self pulseWin];
+    [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
+        return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+    }];
+    [self setMessage:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.WonCoins", @"Won %ld coins!"), (long)payout] highlight:YES];
+
+    NSArray<UIColor *> *palette = SFLineColors();
+    NSTimeInterval per = 1.5;
+    BOOL oneByOne = winners.count <= 3;
+    for (NSUInteger i = 0; i < winners.count; i++) {
+        NSDictionary *line = winners[i];
+        if (![line isKindOfClass:NSDictionary.class]) continue;
+        NSArray *rows = [line[@"rows"] isKindOfClass:NSArray.class] ? line[@"rows"] : @[];
+        NSInteger matches = MIN(5, MAX(0, SFInteger(line[@"matches"])));
+        NSInteger lineIndex = MAX(0, SFInteger(line[@"index"]));
+        UIColor *color = palette[lineIndex % (NSInteger)palette.count];
+        NSInteger symbolIndex = [BRSafariArt symbolForServerName:SFString(line[@"symbol"]) ?: @""];
+        NSString *detail = [NSString stringWithFormat:SFLoc(@"BRSlot.SF.WinLine", @"Line %ld · %ld× %@ · +%@"),
+                            (long)(lineIndex + 1), (long)matches,
+                            symbolIndex >= 0 ? [BRSafariArt nameForSymbol:(SFSymbol)symbolIndex] : @"",
+                            SFNum(SFInteger(line[@"coins"]))];
+        NSString *animal = [self animalForLine:line];
+        void (^show)(void) = ^{
+            if (oneByOne) { [self clearHighlights]; if (animal) [self.audio playAnimalCall:animal]; }
+            for (NSInteger col = 0; col < matches && col < (NSInteger)rows.count; col++) {
+                NSInteger row = SFInteger(rows[col]);
+                if (row >= 0 && row < SF_ROWS) [self lightCellAtReel:col row:row color:color pulse:oneByOne];
+            }
+            if (oneByOne) [self setMessage:detail highlight:YES];
+        };
+        if (oneByOne) [self after:i * per do:show]; else show();
+    }
+    if (!oneByOne) [self playAnimalCallsForLines:winners];
+    NSTimeInterval total = oneByOne ? MAX(2.0, winners.count * per + 0.3) : 2.6;
+    if (celebrated) total = MAX(total, 5.6);
+    [self after:total do:^{
+        [self clearHighlights];
+        completion();
+    }];
+}
+
+- (void)countLabel:(UILabel *)label from:(NSInteger)from to:(NSInteger)to duration:(NSTimeInterval)duration formatter:(NSString *(^)(NSInteger))formatter {
+    NSInteger steps = MAX(1, (NSInteger)(duration * 30));
+    for (NSInteger i = 1; i <= steps; i++) {
+        double p = (double)i / steps, eased = 1 - (1 - p) * (1 - p);
+        NSInteger value = from + (NSInteger)llround((to - from) * eased);
+        [self after:duration * p do:^{ label.text = formatter(value); }];
+    }
+}
+
+#pragma mark Camera effects
+
+- (void)pulseCameraAtReel:(NSInteger)reel row:(NSInteger)row {
+    CGFloat s = _cellSize;
+    UIView *reelView = self.reelViews[reel];
+    CGRect slot = [reelView convertRect:CGRectMake(0, row * s, s, s) toView:self.machine];
+    CGRect frame = CGRectInset(slot, s * 0.05, s * 0.05);
+    UIImageView *copy = [[UIImageView alloc] initWithImage:[BRSafariArt imageForSymbol:SFSymbolCamera size:frame.size]];
+    copy.frame = frame;
+    copy.layer.shadowColor = SFC(0xFFE08A).CGColor;
+    copy.layer.shadowOpacity = 1; copy.layer.shadowRadius = 14; copy.layer.shadowOffset = CGSizeZero;
+    UIView *ring = [[UIView alloc] initWithFrame:CGRectMake(0, 0, slot.size.width, slot.size.width)];
+    ring.center = CGPointMake(CGRectGetMidX(slot), CGRectGetMidY(slot));
+    ring.layer.cornerRadius = slot.size.width / 2;
+    ring.layer.borderWidth = 3;
+    ring.layer.borderColor = SFC(0xFFE08A).CGColor;
+    [self.machine addSubview:ring];
+    [self.machine addSubview:copy];
+    [UIView animateWithDuration:0.16 animations:^{ copy.transform = CGAffineTransformMakeScale(1.4, 1.4); } completion:^(BOOL f) {
+        [UIView animateWithDuration:0.28 delay:0 usingSpringWithDamping:0.5 initialSpringVelocity:0 options:0 animations:^{ copy.transform = CGAffineTransformIdentity; } completion:^(BOOL f2) {
+            [UIView animateWithDuration:0.2 animations:^{ copy.alpha = 0; } completion:^(BOOL f3) { [copy removeFromSuperview]; }];
+        }];
+    }];
+    [UIView animateWithDuration:0.6 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+        ring.transform = CGAffineTransformMakeScale(2.6, 2.6);
+        ring.alpha = 0;
+    } completion:^(BOOL f) { [ring removeFromSuperview]; }];
+}
+
+- (void)startConfettiIn:(UIView *)host duration:(NSTimeInterval)duration intensity:(CGFloat)intensity {
+    CAEmitterLayer *emitter = [CAEmitterLayer layer];
+    emitter.frame = host.bounds;
+    emitter.emitterPosition = CGPointMake(host.bounds.size.width / 2, -12);
+    emitter.emitterSize = CGSizeMake(host.bounds.size.width, 2);
+    emitter.emitterShape = kCAEmitterLayerLine;
+    emitter.renderMode = kCAEmitterLayerUnordered;
+    NSMutableArray *cells = [NSMutableArray array];
+    for (NSNumber *kind in @[@0, @2]) {
+        CAEmitterCell *cell = [CAEmitterCell emitterCell];
+        cell.contents = (id)SFParticleImage(kind.intValue).CGImage;
+        cell.birthRate = 12 * intensity;
+        cell.lifetime = 5.5;
+        cell.velocity = 170; cell.velocityRange = 70;
+        cell.emissionLongitude = M_PI_2; cell.emissionRange = M_PI / 5;
+        cell.yAcceleration = 260;
+        cell.spin = 2.5; cell.spinRange = 4;
+        cell.scale = 0.55; cell.scaleRange = 0.25;
+        [cells addObject:cell];
+    }
+    emitter.emitterCells = cells;
+    [host.layer addSublayer:emitter];
+    [self after:duration do:^{ emitter.birthRate = 0; }];
+    [self after:duration + 5.6 do:^{ [emitter removeFromSuperlayer]; }];
+}
+
+@end
