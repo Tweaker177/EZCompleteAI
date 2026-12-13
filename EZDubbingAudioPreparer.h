@@ -9,6 +9,16 @@ NS_ASSUME_NONNULL_BEGIN
 + (void)prepareURL:(NSURL *)sourceURL
         completion:(void (^)(NSURL * _Nullable wavURL, NSTimeInterval duration, NSError * _Nullable error))completion;
 
+/// Re-encodes a video toward a byte ceiling, quality-first: picks the
+/// highest export preset whose bitrate fits the duration, stepping down
+/// only if the output still exceeds the ceiling. Completion receives
+/// (nil, nil) when the original should be kept — re-encode was larger or
+/// saved under 10% on a file already under the ceiling. Caller owns a
+/// returned file and must remove it.
++ (void)compressVideoURL:(NSURL *)sourceURL
+            targetBytes:(uint64_t)targetBytes
+             completion:(void (^)(NSURL * _Nullable outputURL, NSError * _Nullable error))completion;
+
 /// Rebuilds a video file with a replacement audio track (the dubbed audio),
 /// exporting an MP4 to a temporary file the caller owns and must remove.
 + (void)muxVideoURL:(NSURL *)videoURL

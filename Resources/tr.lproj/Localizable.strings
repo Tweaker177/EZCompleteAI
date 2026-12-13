@@ -1122,6 +1122,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Ses veya video · 10 dakikaya kadar";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "10 saniye başına 21 coin, yukarı yuvarlanır.";
 "EZDubbing.ChooseFile" = "Dosya Seç";
+"EZDubbing.RecordVideo" = "Video Kaydet";
+"EZDubbing.CameraUnavailable" = "Kamera kullanılamıyor";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "Bu cihazda kayıt için kullanılabilecek bir kamera yok.";
 "EZDubbing.Spanish" = "İspanyolca";
 "EZDubbing.CreateDub" = "Dublaj Oluştur";
 "EZDubbing.Step1" = "Adım 1";
@@ -2733,3 +2736,7 @@
 
 "Cancel" = "İptal";
 "OK" = "Tamam";
+
+"EZDubbing.CompressingVideo" = "Video sıkıştırılıyor…";
+"EZDubbing.VideoTooLarge" = "Video çok büyük";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "Bu video yükleme sınırının altına sıkıştırılamadı. Lütfen daha kısa veya daha küçük bir video seçin.";

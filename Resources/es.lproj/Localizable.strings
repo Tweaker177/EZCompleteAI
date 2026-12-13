@@ -1109,6 +1109,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Audio o video · hasta 10 minutos";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 monedas por 10 segundos, redondeado hacia arriba.";
 "EZDubbing.ChooseFile" = "Elegir archivo";
+"EZDubbing.RecordVideo" = "Grabar video";
+"EZDubbing.CameraUnavailable" = "Cámara no disponible";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "Este dispositivo no tiene una cámara disponible para grabar.";
 "EZDubbing.Spanish" = "Español";
 "EZDubbing.CreateDub" = "Crear doblaje";
 "EZDubbing.Step1" = "Paso 1";
@@ -2720,3 +2723,7 @@
 
 "Cancel" = "Cancelar";
 "OK" = "OK";
+
+"EZDubbing.CompressingVideo" = "Comprimiendo video…";
+"EZDubbing.VideoTooLarge" = "Video demasiado grande";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "Este video no se pudo comprimir por debajo del límite de subida. Elige un video más corto o más pequeño.";

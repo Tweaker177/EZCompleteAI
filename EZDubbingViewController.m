@@ -513,10 +513,11 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 @end
 
-@interface EZDubbingViewController () <UIDocumentPickerDelegate, UITableViewDataSource, UITableViewDelegate>
+@interface EZDubbingViewController () <UIDocumentPickerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, UITableViewDataSource, UITableViewDelegate>
 @property (nonatomic, strong) UILabel *fileLabel;
 @property (nonatomic, strong) UILabel *messageLabel;
 @property (nonatomic, strong) UIButton *chooseButton;
+@property (nonatomic, strong) UIButton *recordButton;
 @property (nonatomic, strong) UIButton *languageButton;
 @property (nonatomic, strong) UIButton *startButton;
 @property (nonatomic, strong) UITableView *table;
@@ -571,6 +572,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     self.messageLabel.textAlignment = NSTextAlignmentCenter;
     self.messageLabel.textColor = [EZTheme secondaryTextColor];
     self.chooseButton = [self pillButton:NSLocalizedString(@"EZDubbing.ChooseFile", nil) action:@selector(chooseFile) filled:YES];
+    self.recordButton = [self pillButton:NSLocalizedString(@"EZDubbing.RecordVideo", nil) action:@selector(recordVideo) filled:NO];
     self.languageButton = [self pillButton:NSLocalizedString(@"EZDubbing.Spanish", nil) action:@selector(chooseLanguage) filled:NO];
     self.startButton = [self pillButton:NSLocalizedString(@"EZDubbing.CreateDub", nil) action:@selector(startDub) filled:YES];
     // The three steps spread over the whole screen: step 1 pinned to
@@ -587,7 +589,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     container.translatesAutoresizingMaskIntoConstraints = NO;
     self.createStack = container;
     [createScroll addSubview:container];
-    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, self.fileLabel]];
+    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, self.recordButton, self.fileLabel]];
     UIStackView *step2 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step2U00b7SelectLanguage", nil)], self.languageButton]];
     UIStackView *step3 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step3", nil)], self.startButton, self.messageLabel]];
     for (UIStackView *step in @[step1, step2, step3]) [container addSubview:step];
@@ -699,6 +701,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 - (void)setBusy:(BOOL)busy {
     _busy = busy;
     self.chooseButton.enabled = !busy;
+    self.recordButton.enabled = !busy;
     self.languageButton.enabled = !busy;
     self.startButton.enabled = !busy;
 }
@@ -729,9 +732,40 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     [self presentViewController:picker animated:YES completion:nil];
 }
 
+- (void)recordVideo {
+    if (![UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypeCamera]) {
+        [self alert:NSLocalizedString(@"EZDubbing.CameraUnavailable", nil) message:NSLocalizedString(@"EZDubbing.ThisDeviceHasNoCameraAvailable", nil)];
+        return;
+    }
+    UIImagePickerController *picker = [[UIImagePickerController alloc] init];
+    picker.sourceType = UIImagePickerControllerSourceTypeCamera;
+    picker.mediaTypes = @[UTTypeMovie.identifier];
+    picker.videoMaximumDuration = 180;
+    picker.videoQuality = UIImagePickerControllerQualityTypeMedium;
+    picker.delegate = self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary<UIImagePickerControllerInfoKey, id> *)info {
+    NSURL *source = info[UIImagePickerControllerMediaURL];
+    [picker dismissViewControllerAnimated:YES completion:^{
+        if (source) [self handleSourceURL:source];
+    }];
+}
+
+- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
+    [picker dismissViewControllerAnimated:YES completion:nil];
+}
+
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSURL *source = urls.firstObject;
-    if (!source) return;
+    if (source) [self handleSourceURL:source];
+}
+
+// One pipeline for picked and recorded sources alike: audio prep,
+// video-track copy, cost estimate. Recording only changes where the
+// file comes from, never how it is dubbed.
+- (void)handleSourceURL:(NSURL *)source {
     self.busy = YES;
     // A new pick supersedes any copy still in flight — its landing is
     // rejected by the wavURL check below and its file is deleted there.
@@ -748,6 +782,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         self.wavURL = wavURL;
         self.duration = duration;
         if (self.sourceCopyURL) { [[NSFileManager defaultManager] removeItemAtURL:self.sourceCopyURL error:nil]; self.sourceCopyURL = nil; self.sourceIsVideo = NO; }
+        NSString *estimate = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.EstimatedCostLdCoinsPerLanguage", nil), (long)ceil(duration * 125.0 / 60.0)];
         AVURLAsset *pickedAsset = [AVURLAsset URLAssetWithURL:source options:nil];
         if ([pickedAsset tracksWithMediaType:AVMediaTypeVideo].count > 0) {
             // The picker completion runs on the main queue, and copying a
@@ -769,28 +804,61 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                 NSString *copyName = [[@"current-" stringByAppendingString:[[NSUUID UUID] UUIDString]] stringByAppendingPathExtension:extension];
                 NSURL *copyURL = [incoming URLByAppendingPathComponent:copyName];
                 BOOL copied = [[NSFileManager defaultManager] copyItemAtURL:picked toURL:copyURL error:nil];
+                if (!copied) {
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        if (self.wavURL == wavURL) { self.videoCopyPending = NO; self.busy = NO; }
+                    });
+                    return;
+                }
+                // Every source video is compressed toward 30 MB, recorded
+                // or uploaded; the preparer keeps the original when the
+                // re-encode would be larger or save under 10%.
                 dispatch_async(dispatch_get_main_queue(), ^{
+                    if (self.wavURL == wavURL) self.messageLabel.text = NSLocalizedString(@"EZDubbing.CompressingVideo", nil);
+                });
+                [EZDubbingAudioPreparer compressVideoURL:copyURL targetBytes:30000000ULL completion:^(NSURL *compressedURL, NSError *compressError) {
                     BOOL current = (self.wavURL == wavURL);
-                    if (copied && current) {
-                        self.sourceCopyURL = copyURL;
-                        self.sourceIsVideo = YES;
-                        self.messageLabel.text = [self.messageLabel.text stringByAppendingString:NSLocalizedString(@"EZDubbing.VideoInVideoOutTheDubbed", nil)];
-                    } else if (copied) {
-                        // Superseded by a newer pick — drop the orphan.
-                        [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
+                    NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:copyURL.path error:nil];
+                    uint64_t originalBytes = [attrs[NSFileSize] unsignedLongLongValue];
+                    NSURL *finalURL = copyURL;
+                    if (compressedURL) {
+                        NSString *compressedName = [[@"current-" stringByAppendingString:[[NSUUID UUID] UUIDString]] stringByAppendingPathExtension:@"mp4"];
+                        NSURL *compressedDest = [incoming URLByAppendingPathComponent:compressedName];
+                        if ([[NSFileManager defaultManager] moveItemAtURL:compressedURL toURL:compressedDest error:nil]) {
+                            [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
+                            finalURL = compressedDest;
+                        } else {
+                            [[NSFileManager defaultManager] removeItemAtURL:compressedURL error:nil];
+                        }
                     }
-                    // Only the current pick's landing releases the gate;
-                    // a superseded copy must not re-enable Create while
-                    // the current pick's copy is still in flight.
+                    if (compressError && originalBytes > 67108864ULL) {
+                        // Over the 64 MB bucket cap and compression failed:
+                        // the upload cannot succeed, so say so now.
+                        [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
+                        if (current) {
+                            self.videoCopyPending = NO;
+                            self.busy = NO;
+                            self.messageLabel.text = estimate;
+                            [self alert:NSLocalizedString(@"EZDubbing.VideoTooLarge", nil) message:NSLocalizedString(@"EZDubbing.ThisVideoCouldNotBeCompressed", nil)];
+                        }
+                        return;
+                    }
+                    // Compression failure at or under the bucket cap falls
+                    // back silently to the original copy.
                     if (current) {
+                        self.sourceCopyURL = finalURL;
+                        self.sourceIsVideo = YES;
+                        self.messageLabel.text = [estimate stringByAppendingString:NSLocalizedString(@"EZDubbing.VideoInVideoOutTheDubbed", nil)];
                         self.videoCopyPending = NO;
                         self.busy = NO;
+                    } else {
+                        // Superseded by a newer pick — drop the orphan.
+                        [[NSFileManager defaultManager] removeItemAtURL:finalURL error:nil];
                     }
-                });
+                }];
             });
         }
         self.fileLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.1fSeconds", nil), source.lastPathComponent, duration];
-        NSString *estimate = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.EstimatedCostLdCoinsPerLanguage", nil), (long)ceil(duration * 125.0 / 60.0)];
         self.messageLabel.text = estimate;
     }];
 }

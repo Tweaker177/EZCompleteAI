@@ -1123,6 +1123,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Audio or video · up to 10 minutes";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 coins per 10 seconds, rounded up.";
 "EZDubbing.ChooseFile" = "Choose File";
+"EZDubbing.RecordVideo" = "Record Video";
+"EZDubbing.CameraUnavailable" = "Camera unavailable";
+"EZDubbing.ThisDeviceHasNoCameraAvailable" = "This device has no camera available for recording.";
 "EZDubbing.Spanish" = "Spanish";
 "EZDubbing.CreateDub" = "Create Dub";
 "EZDubbing.Step1" = "Step 1";
@@ -2734,3 +2737,7 @@
 
 "Cancel" = "Cancel";
 "OK" = "OK";
+
+"EZDubbing.CompressingVideo" = "Compressing video…";
+"EZDubbing.VideoTooLarge" = "Video too large";
+"EZDubbing.ThisVideoCouldNotBeCompressed" = "This video could not be compressed under the upload limit. Please choose a shorter or smaller video.";
