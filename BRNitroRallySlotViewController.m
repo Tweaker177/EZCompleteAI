@@ -1711,8 +1711,8 @@ static const int kNRPays[8][3] = {
     self.result = result;
     if (![self hasFreeSpinsRace]) { [self clearPendingRace]; return; }
     NSArray *spins = self.freeSpinsBlock[@"spins"];
-    NSInteger index = MAX(0, MIN((NSInteger)spins.count, [saved[@"index"] integerValue]));
-    _spinWager = MAX(1, [saved[@"wager"] integerValue]);
+    NSInteger index = MAX(0, MIN((NSInteger)spins.count, NRInteger(saved[@"index"])));
+    _spinWager = MAX(1, NRInteger(saved[@"wager"]));
     _busy = YES;
     [self updateControls];
     [self playFreeSpinsRaceFromIndex:index then:^{ [self afterSpin]; }];

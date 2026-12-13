@@ -263,10 +263,11 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     NSString *key = [self bonusStateKey]; if (!key || self.freeSpinsRemaining <= 0) return;
     NSDictionary *saved = [NSUserDefaults.standardUserDefaults dictionaryForKey:key];
     if (![saved isKindOfClass:NSDictionary.class]) return;
-    NSInteger lines = [saved[@"lines"] integerValue], bet = [saved[@"betPerLine"] integerValue];
+    NSInteger lines = [saved[@"lines"] respondsToSelector:@selector(integerValue)] ? [saved[@"lines"] integerValue] : 0;
+    NSInteger bet = [saved[@"betPerLine"] respondsToSelector:@selector(integerValue)] ? [saved[@"betPerLine"] integerValue] : 0;
     if (lines >= 1 && lines <= 5) self.activeLineCount = lines;
     if (bet >= 1 && bet <= 5) self.betPerLine = bet;
-    self.freeSpinSessionTotal = MAX(0, [saved[@"sessionTotal"] integerValue]);
+    self.freeSpinSessionTotal = MAX(0, [saved[@"sessionTotal"] respondsToSelector:@selector(integerValue)] ? [saved[@"sessionTotal"] integerValue] : 0);
     [self setLinesButtonTitle]; [self setPerLineButtonTitle:self.perLineButton];
 }
 
@@ -434,6 +435,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
         if (isFreeSpin) { self.freeSpinsRemaining = [json[@"free_spins_remaining"] integerValue]; [self saveBonusState]; [self updateFreeSpinsUI]; }
         [self highlightWinningLines:json[@"winning_lines"]]; [EZEntitlementManager.shared applyKnownBalance:balance]; self.knownBalance = balance; self.balanceChecked = YES; self.balanceLabel.text = [NSString stringWithFormat:@"🪙 %ld EZ Coins", (long)balance]; long winLineCount = json[@"win_lines"] ? [json[@"win_lines"] integerValue] : 1; self.messageLabel.text = payout > 0 ? [NSString stringWithFormat:NSLocalizedString(winLineCount == 1 ? @"BRSlot.Win.LineResultOne" : @"BRSlot.Win.LineResult", nil), (long)payout, (long)net, winLineCount] : [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Win.NoWin", nil), (long)self.currentWager]; self.messageLabel.textColor = payout > 0 ? [UIColor colorWithRed:.3 green:1 blue:.58 alpha:1] : [UIColor colorWithWhite:.8 alpha:1]; if (payout > 0) { [self playTheme:@"brainrot-theme2"]; [self eruptCoinsForPayout:payout jackpot:jackpot]; if (jackpot || payout >= 20 * MAX(1, self.currentWager)) [self.winGIF captureCelebration]; } else { [self playLossSound]; [self playTheme:@"brainrot-theme1"]; }
         if ([json[@"pity_bonus_granted"] boolValue]) { NSInteger pitySpins = [json[@"pity_spins"] integerValue]; self.freeSpinsRemaining = json[@"free_spins_remaining"] ? [json[@"free_spins_remaining"] integerValue] : self.freeSpinsRemaining + pitySpins; [self saveBonusState]; [self updateFreeSpinsUI]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self presentPitySpinsPopupWithCount:pitySpins]; }); }
+        else if (!isFreeSpin && [json[@"free_spins_remaining"] integerValue] > 0) { self.freeSpinsRemaining = [json[@"free_spins_remaining"] integerValue]; [self saveBonusState]; [self updateFreeSpinsUI]; }
         else if (isFreeSpin && self.freeSpinsRemaining == 0 && self.freeSpinSessionTotal > 0) { NSInteger total = self.freeSpinSessionTotal; self.freeSpinSessionTotal = 0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.75 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self celebrateCompletedFreeSpinsWithTotal:total]; }); }
         self.spinning = NO; self.spinButton.enabled = YES; self.customizeButton.enabled = YES; if (self.autoSpinActive) [self scheduleAutoSpinNext]; }); }
 
