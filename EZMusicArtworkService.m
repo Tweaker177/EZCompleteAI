@@ -56,7 +56,7 @@ NSString * const EZMusicArtworkEntryIDKey = @"entryID";
 // that the prompt no longer art-directs it into one house style.
 static NSString * const kEZMusicArtworkModel = @"gpt-image-2.6-flare";
 static NSString * const kEZMusicArtworkQuality = @"low";
-static NSString * const kEZMusicArtworkComplexity = @"medium";
+static NSString * const kEZMusicArtworkComplexity = @"high";
 static NSString * const kEZMusicArtworkSize = @"1024x1024";
 // Covers are shown at most ~56pt on screen (and on the lock screen at a
 // larger size), so 512px keeps files small without looking soft.
