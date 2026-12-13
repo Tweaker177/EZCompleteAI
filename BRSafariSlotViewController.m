@@ -245,7 +245,7 @@ static const int kSFPays[8][3] = {
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"pay"];
     if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"pay"];
-    SFSymbol symbol = (SFSymbol)(SFSymbolCount - 1 - path.row);   // camera, sun, then leopard down to acacia
+    SFSymbol symbol = (SFSymbol)(SFSymbolCount - 1 - path.row);   // camera, sun, then leopard down to zebra
     cell.backgroundColor = UIColor.clearColor;
     cell.imageView.image = [BRSafariArt imageForSymbol:symbol size:CGSizeMake(46, 46)];
     cell.textLabel.textColor = SFGold();
@@ -1441,6 +1441,8 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
 - (NSString *)animalForLine:(NSDictionary *)line {
     if (![line isKindOfClass:NSDictionary.class] || SFInteger(line[@"matches"]) < 3) return nil;
     NSString *symbol = SFString(line[@"symbol"]);
+    // The server still calls the zebra "tree"; it isn't a Field Journal animal but it does get a call.
+    if ([symbol isEqualToString:@"tree"] || [symbol isEqualToString:@"zebra"]) return @"zebra";
     return (symbol && [SFAnimalNames() containsObject:symbol]) ? symbol : nil;
 }
 

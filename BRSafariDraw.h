@@ -271,39 +271,53 @@ static void sf_cyl(CGContextRef c, CGFloat x, CGFloat y, CGFloat w, CGFloat h, C
 
 #pragma mark - Reel symbols (100x100)
 
-// 0 Acacia at sunset
-static void sf_sym_tree(CGContextRef c) {
-    sf_frame(c, 0xFFB060, 0x4A2A3A, 0x120A12);
+// 0 Zebra
+static void sf_sym_zebra(CGContextRef c) {
+    sf_frame(c, 0xFFE0B0, 0x5A4630, 0x120C06);
+    sf_seed(33);
     CGContextSaveGState(c); sf_clip_frame(c);
-    sfc sky[5] = { 0x24123E, 0x7A2C58, 0xD8573A, 0xFF9A48, 0xFFD890 };
-    sf_lin(c, 0, 8, 0, 74, sky, 5);
-    sf_glow(c, 62, 66, 40, 0xFFE9A8, .85);
-    sf_vol(c, 62, 64, 11, 11, 0xFFFFF4, 0xFFE08A, 0xFFA83A, -.2, -.3);
-    sf_ell(c, 30, 40, 22, 2.2, 0xFFB080, .22); sf_ell(c, 74, 30, 18, 1.8, 0xFFB080, .18);
-    // far hills
-    CGFloat hl[14] = { 8, 76, 8, 70, 28, 66, 52, 71, 72, 67, 92, 71, 92, 76 };
-    sf_poly(c, hl, 7); sf_fill(c, 0x3A1A34, 1); CGContextFillPath(c);
-    CGContextSaveGState(c); CGContextAddRect(c, CGRectMake(0, 74, 100, 26)); CGContextClip(c);
-    sf_rad3(c, 50, 74, 50, 0x3A2412, 0x1C100A, 0x0A0604);
+    // shoulders, striped
+    sf_vol(c, 50, 104, 46, 26, 0xFFFFF6, 0xD2D4DC, 0x4A4C58, -.2, -.7);
+    CGContextSaveGState(c); sf_rr(c, 4, 80, 92, 30, 15); CGContextClip(c);
+    for (int i = 0; i < 9; i++) sf_curve(c, 6 + i * 11, 78, 10 + i * 11, 90, 4 + i * 11, 104, 0x0C0C10, .92, 4);
     CGContextRestoreGState(c);
+    // ears
+    sf_vol_rot(c, 30, 20, 6, 12.5, -22, 0xFFFFF4, 0xC8CAD2, 0x4A4C58, -.3, -.5);
+    sf_vol_rot(c, 70, 20, 6, 12.5, 22, 0xFFFFF4, 0xC8CAD2, 0x4A4C58, -.3, -.5);
+    sf_ell(c, 30.6, 21, 2.6, 8, 0x3A2222, .8); sf_ell(c, 69.4, 21, 2.6, 8, 0x3A2222, .8);
+    sf_line(c, 26.5, 9, 27.5, 13, 0x0C0C10, 1, 2); sf_line(c, 73.5, 9, 72.5, 13, 0x0C0C10, 1, 2);
+    // head
+    sf_vol(c, 50, 47, 22, 29, 0xFFFFF8, 0xDADCE4, 0x565868, -.25, -.6);
+    CGContextSaveGState(c); sf_rr(c, 28, 18, 44, 58, 22); CGContextClip(c);
+    // stripes sweep from the crown down and out toward the cheeks
+    sf_curve(c, 40, 18, 38, 32, 32, 44, 0x0C0C10, .95, 3.4);
+    sf_curve(c, 60, 18, 62, 32, 68, 44, 0x0C0C10, .95, 3.4);
+    sf_curve(c, 33, 30, 30, 42, 29, 56, 0x0C0C10, .95, 3);
+    sf_curve(c, 67, 30, 70, 42, 71, 56, 0x0C0C10, .95, 3);
+    sf_curve(c, 36, 50, 33, 60, 36, 70, 0x0C0C10, .9, 2.8);
+    sf_curve(c, 64, 50, 67, 60, 64, 70, 0x0C0C10, .9, 2.8);
+    sf_curve(c, 44, 26, 43, 36, 45, 46, 0x0C0C10, .9, 2.2);
+    sf_curve(c, 56, 26, 57, 36, 55, 46, 0x0C0C10, .9, 2.2);
+    sf_glow(c, 44, 30, 16, 0xFFFFFF, .35); sf_glow(c, 78, 70, 20, 0x000000, .3);
     CGContextRestoreGState(c);
-    // trunk and limbs
-    sf_stroke(c, 0x0E0807, 1, 4.4); CGContextMoveToPoint(c, 40, 78); CGContextAddLineToPoint(c, 43, 60); CGContextAddLineToPoint(c, 38, 48); CGContextStrokePath(c);
-    sf_line(c, 42, 60, 56, 46, 0x0E0807, 1, 3.2); sf_line(c, 39, 50, 24, 42, 0x0E0807, 1, 2.6);
-    sf_line(c, 55, 47, 70, 42, 0x0E0807, 1, 2.2);
-    // flat layered canopy, rim-lit from the sun
-    sf_seed(3);
-    struct { CGFloat x, y, rx, ry; } pads[5] = { {28, 41, 19, 5.5}, {47, 36, 22, 6.5}, {66, 40, 17, 5}, {38, 31, 17, 5}, {58, 31, 16, 4.6} };
-    for (int i = 0; i < 5; i++) {
-        sf_ell(c, pads[i].x + 1, pads[i].y - 1.2, pads[i].rx, pads[i].ry, 0xFF9A4A, .5);
-        sf_vol(c, pads[i].x, pads[i].y, pads[i].rx, pads[i].ry, 0x2A3A18, 0x16200C, 0x080C04, .2, -.9);
+    // erect mane over the forehead
+    for (int i = 0; i < 11; i++) {
+        CGFloat x = 40 + i * 2, bend = (i - 5) * .9;
+        sf_line(c, x, 24, x + bend, 14 + (i % 2) * 1.5, 0x08080C, .97, 1.9);
+        sf_line(c, x, 24, x + bend * .6, 17, 0x44444E, .45, .6);
     }
-    for (int i = 0; i < 40; i++) {
-        CGFloat x = 18 + sf_rnd() * 58, y = 26 + sf_rnd() * 22;
-        sf_ell(c, x, y, 1.6 + sf_rnd() * 2, .7, 0x0A1006, .5);
-    }
-    // grass blades
-    for (int i = 0; i < 26; i++) { CGFloat x = 10 + i * 3.1; sf_line(c, x, 84, x + (sf_rnd() - .5) * 3, 76 - sf_rnd() * 6, 0x24140A, .8, .9); }
+    // muzzle
+    sf_vol(c, 50, 69, 15.5, 12.5, 0x8E8E9A, 0x4A4A56, 0x14141A, -.3, -.6);
+    sf_ell(c, 50, 64, 11, 4, 0xDCCFC0, .35);
+    sf_ell(c, 43.5, 70, 3, 3.8, 0x08080C, .95); sf_ell(c, 56.5, 70, 3, 3.8, 0x08080C, .95);
+    sf_ell(c, 42.8, 68.8, 1, 1.2, 0xFFFFFF, .28); sf_ell(c, 55.8, 68.8, 1, 1.2, 0xFFFFFF, .28);
+    sf_curve(c, 40, 77, 50, 81, 60, 77, 0x08080C, .8, 1.4);
+    sf_edge(c, 50, 69, 15.5, 12.5, 0x000000, .35, 1);
+    // eyes
+    sf_ell(c, 38.5, 44, 6.4, 4.4, 0x0C0C10, .8); sf_ell(c, 61.5, 44, 6.4, 4.4, 0x0C0C10, .8);
+    sf_eye3d(c, 38.5, 44.4, 3.7, 0x8A5420, 0x1E0E04, 0);
+    sf_eye3d(c, 61.5, 44.4, 3.7, 0x8A5420, 0x1E0E04, 0);
+    CGContextRestoreGState(c);
 }
 
 // 1 Binoculars
