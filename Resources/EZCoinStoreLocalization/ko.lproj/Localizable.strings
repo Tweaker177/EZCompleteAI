@@ -150,7 +150,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 추수감사절 축하합니다!";
-"EZCoinStore.Greeting.Winter" = "🎄 즐거운 연휴 보내세요!";
+"EZCoinStore.Greeting.Winter" = "즐거운 연휴 보내세요! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ %@ 후 종료";
 "EZCoinStore.Sale.NormallyFormat" = "평소 %@ 코인";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "첫 결제 기간에 %ldX 코인";

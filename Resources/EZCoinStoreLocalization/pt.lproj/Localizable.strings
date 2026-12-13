@@ -80,7 +80,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 Feliz Dia de Ação de Graças!";
-"EZCoinStore.Greeting.Winter" = "🎄 Boas festas!";
+"EZCoinStore.Greeting.Winter" = "Boas festas! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ Termina em %@";
 "EZCoinStore.Sale.NormallyFormat" = "Normalmente %@ moedas";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "O primeiro período de cobrança recebe %ldX moedas";

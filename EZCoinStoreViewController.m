@@ -302,7 +302,10 @@ static NSString *const kTierUltraAnnual    = @"ultra_annual";
 // GET-style status check mirroring refreshDailyCoinsStatus's pattern.
 
 // Headline + sub-line + a live "Ends in" countdown row.
-static CGFloat const kPromoBannerHeight = 132.0;
+// Banner height is measured from the server title/body at full font size
+// (see promoBannerHeight) — long sale copy wraps instead of shrinking.
+static CGFloat const kPromoBannerHeadlineFontSize = 22.0;
+static CGFloat const kPromoBannerSubtextFontSize  = 16.0;
 
 // Height of the hero web store button, and the vertical space it takes at
 // the top of the header while it is showing: 12 above + button + 12 below.
@@ -388,7 +391,7 @@ static UIColor *EZSeasonColor(CGFloat red, CGFloat green, CGFloat blue) {
         ];
     } else if (kind == EZCoinStoreSeasonKindWinterHoliday) {
         _storeTitle = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Title.Winter", nil, NSBundle.mainBundle, @"❄️ EZ Coin Store 🎄", @"Coin store title during the winter holiday theme");
-        _greeting   = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Greeting.Winter", nil, NSBundle.mainBundle, @"🎄 Happy Holidays!", @"Header greeting during the winter holiday theme");
+        _greeting   = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Greeting.Winter", nil, NSBundle.mainBundle, @"Happy Holidays! 🎄", @"Header greeting during the winter holiday theme");
         _bannerColors = @[EZSeasonColor(0.78, 0.09, 0.17), EZSeasonColor(0.04, 0.40, 0.26)]; // holiday red → pine
         _saleAccentColor    = EZSeasonColor(0.90, 0.10, 0.25);
         _sectionHeaderColor = EZSeasonColor(0.70, 0.88, 1.00);
@@ -1285,7 +1288,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 @property (nonatomic, strong) UIView                  *promoBannerView;
 
-@property (nonatomic, assign) BOOL                     isPromoActive;   // Promo/sale presentation flag — see kPromoBannerHeight comment above
+@property (nonatomic, assign) BOOL                     isPromoActive;   // Promo/sale presentation flag — banner height measured in promoBannerHeight
 
 @property (nonatomic, strong) NSDictionary            *activeSale;     // Live store_sales row when a server sale is on, else nil
 
@@ -2495,11 +2498,45 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 // isPromoActive's comment for how this relates to the server-side promo state.
 
+
+- (NSString *)promoHeadlineText {
+    NSString *saleHeadline = [self.activeSale[@"title"] isKindOfClass:[NSString class]] ? self.activeSale[@"title"] : nil;
+    return saleHeadline.length ? saleHeadline : NSLocalizedString(@"EZCoinStore.Promo.Headline", @"Promo banner headline");
+}
+
+- (NSString *)promoSubtextText {
+    NSString *saleSubtext = [self.activeSale[@"body"] isKindOfClass:[NSString class]] ? self.activeSale[@"body"] : nil;
+    return saleSubtext.length ? saleSubtext : NSLocalizedString(@"EZCoinStore.Promo.Subtitle", @"Promo banner subtitle");
+}
+
+- (CGFloat)promoTextHeightForText:(NSString *)text font:(UIFont *)font width:(CGFloat)width {
+    CGRect bounds = [text boundingRectWithSize:CGSizeMake(width, CGFLOAT_MAX)
+                                       options:NSStringDrawingUsesLineFragmentOrigin
+                                    attributes:@{NSFontAttributeName: font}
+                                       context:nil];
+    return ceil(bounds.size.height);
+}
+
+// Full-size layout: 8 top + headline + 4 + subtext + (6 + 30 countdown) + 10 bottom.
+- (CGFloat)promoBannerHeight {
+    CGFloat textWidth = MAX(0, self.view.bounds.size.width - 24);
+    CGFloat height = 8
+        + [self promoTextHeightForText:[self promoHeadlineText]
+                                  font:[UIFont boldSystemFontOfSize:kPromoBannerHeadlineFontSize]
+                                 width:textWidth]
+        + 4
+        + [self promoTextHeightForText:[self promoSubtextText]
+                                  font:[UIFont boldSystemFontOfSize:kPromoBannerSubtextFontSize]
+                                 width:textWidth];
+    if (dateFromISO8601String(self.activeSale[@"ends_at"])) height += 6 + 30;
+    return height + 10;
+}
+
 - (UIView *)buildPromoBannerView {
 
     self.promoBannerView = [[UIView alloc]
 
-        initWithFrame:CGRectMake(0, kPromoBannerTopPadding, self.view.bounds.size.width, kPromoBannerHeight)];
+        initWithFrame:CGRectMake(0, kPromoBannerTopPadding, self.view.bounds.size.width, [self promoBannerHeight])];
 
     self.promoBannerView.clipsToBounds = YES;
 
@@ -2535,41 +2572,43 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     [self.promoBannerView.layer insertSublayer:gradientLayer atIndex:0];
 
+    CGFloat textWidth = MAX(0, self.view.bounds.size.width - 24);
+    CGFloat headlineHeight = [self promoTextHeightForText:[self promoHeadlineText]
+                                                     font:[UIFont boldSystemFontOfSize:kPromoBannerHeadlineFontSize]
+                                                    width:textWidth];
     UILabel *headlineLabel = [[UILabel alloc]
 
-        initWithFrame:CGRectMake(12, 6, self.view.bounds.size.width - 24, 44)];
+        initWithFrame:CGRectMake(12, 8, textWidth, headlineHeight)];
 
-    NSString *saleHeadline      = [self.activeSale[@"title"] isKindOfClass:[NSString class]] ? self.activeSale[@"title"] : nil;
-    headlineLabel.text          = saleHeadline.length ? saleHeadline : NSLocalizedString(@"EZCoinStore.Promo.Headline", @"Promo banner headline");
+    headlineLabel.text          = [self promoHeadlineText];
 
-    headlineLabel.font          = [UIFont boldSystemFontOfSize:22];
+    headlineLabel.font          = [UIFont boldSystemFontOfSize:kPromoBannerHeadlineFontSize];
 
     headlineLabel.textColor     = [UIColor whiteColor];
 
     headlineLabel.textAlignment = NSTextAlignmentCenter;
 
-    headlineLabel.numberOfLines = 2;
-
-    headlineLabel.adjustsFontSizeToFitWidth = YES;
+    headlineLabel.numberOfLines = 0;
 
     [self.promoBannerView addSubview:headlineLabel];
 
+    CGFloat subtextY = 8 + headlineHeight + 4;
+    CGFloat subtextHeight = [self promoTextHeightForText:[self promoSubtextText]
+                                                    font:[UIFont boldSystemFontOfSize:kPromoBannerSubtextFontSize]
+                                                   width:textWidth];
     UILabel *subtextLabel = [[UILabel alloc]
 
-        initWithFrame:CGRectMake(12, 50, self.view.bounds.size.width - 24, 40)];
+        initWithFrame:CGRectMake(12, subtextY, textWidth, subtextHeight)];
 
-    NSString *saleSubtext       = [self.activeSale[@"body"] isKindOfClass:[NSString class]] ? self.activeSale[@"body"] : nil;
-    subtextLabel.text          = saleSubtext.length ? saleSubtext : NSLocalizedString(@"EZCoinStore.Promo.Subtitle", @"Promo banner subtitle");
+    subtextLabel.text          = [self promoSubtextText];
 
-    subtextLabel.font          = [UIFont boldSystemFontOfSize:15];
+    subtextLabel.font          = [UIFont boldSystemFontOfSize:kPromoBannerSubtextFontSize];
 
     subtextLabel.textColor     = [UIColor colorWithWhite:1.0 alpha:0.92];
 
     subtextLabel.textAlignment = NSTextAlignmentCenter;
 
-    subtextLabel.numberOfLines = 2;
-
-    subtextLabel.adjustsFontSizeToFitWidth = YES;
+    subtextLabel.numberOfLines = 0;
 
     [self.promoBannerView addSubview:subtextLabel];
 
@@ -2583,7 +2622,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         UILabel *countdownLabel = [[UILabel alloc]
 
-            initWithFrame:CGRectMake(12, 94, self.view.bounds.size.width - 24, 30)];
+            initWithFrame:CGRectMake(12, subtextY + subtextHeight + 6, textWidth, 30)];
 
         countdownLabel.font          = [UIFont monospacedDigitSystemFontOfSize:16 weight:UIFontWeightHeavy];
 
@@ -2641,9 +2680,9 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     // When the promo banner is showing, everything else in the header shifts
 
-    // down by kPromoBannerHeight so nothing overlaps it.
+    // down by the measured banner height so nothing overlaps it.
 
-    CGFloat promoOffset = self.isPromoActive ? kPromoBannerHeight : 0;
+    CGFloat promoOffset = self.isPromoActive ? [self promoBannerHeight] : 0;
 
     static CGFloat const kStoreControlsHeight = 48.0;
     CGFloat headerHeight = 62 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight;

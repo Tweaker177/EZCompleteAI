@@ -1060,7 +1060,7 @@
 "EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
 "EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 Chúc mừng Lễ Tạ ơn!";
-"EZCoinStore.Greeting.Winter" = "🎄 Chúc mừng kỳ nghỉ lễ!";
+"EZCoinStore.Greeting.Winter" = "Chúc mừng kỳ nghỉ lễ! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ Kết thúc sau %@";
 "EZCoinStore.Sale.NormallyFormat" = "Thường là %@ xu";
 "EZCoinStore.Sale.FirstPeriodCardFormat" = "Kỳ thanh toán đầu tiên nhận %ldX xu";
