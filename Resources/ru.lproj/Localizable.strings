@@ -1140,6 +1140,7 @@
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 монета за 10 секунд, с округлением вверх.";
 "EZDubbing.ChooseFile" = "Выбрать файл";
 "EZDubbing.RecordVideo" = "Записать видео";
+"EZDubbing.Or" = "Или";
 "EZDubbing.CameraUnavailable" = "Камера недоступна";
 "EZDubbing.ThisDeviceHasNoCameraAvailable" = "На этом устройстве нет камеры для записи.";
 "EZDubbing.Spanish" = "Испанский";

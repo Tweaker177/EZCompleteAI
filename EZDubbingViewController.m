@@ -719,7 +719,14 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     container.translatesAutoresizingMaskIntoConstraints = NO;
     self.createStack = container;
     [createScroll addSubview:container];
-    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, self.recordButton, self.fileLabel]];
+    UILabel *orLabel = [[UILabel alloc] init];
+    orLabel.text = NSLocalizedString(@"EZDubbing.Or", nil);
+    orLabel.font = [UIFont systemFontOfSize:28 weight:UIFontWeightBlack];
+    orLabel.textColor = [EZTheme primaryTextColor];
+    orLabel.textAlignment = NSTextAlignmentCenter;
+    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, orLabel, self.recordButton, self.fileLabel]];
+    [step1 setCustomSpacing:18 afterView:self.chooseButton];
+    [step1 setCustomSpacing:18 afterView:orLabel];
     UIStackView *step2 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step2U00b7SelectLanguage", nil)], self.languageButton]];
     UIStackView *step3 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step3", nil)], self.startButton, self.messageLabel]];
     for (UIStackView *step in @[step1, step2, step3]) [container addSubview:step];

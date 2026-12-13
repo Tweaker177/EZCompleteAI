@@ -1125,6 +1125,7 @@
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "10秒あたり21コイン（切り上げ）。";
 "EZDubbing.ChooseFile" = "ファイルを選択";
 "EZDubbing.RecordVideo" = "ビデオを録画";
+"EZDubbing.Or" = "または";
 "EZDubbing.CameraUnavailable" = "カメラを利用できません";
 "EZDubbing.ThisDeviceHasNoCameraAvailable" = "このデバイスには録画に使えるカメラがありません。";
 "EZDubbing.Spanish" = "スペイン語";

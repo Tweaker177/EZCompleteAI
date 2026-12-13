@@ -1140,6 +1140,7 @@
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "10 saniye başına 21 coin, yukarı yuvarlanır.";
 "EZDubbing.ChooseFile" = "Dosya Seç";
 "EZDubbing.RecordVideo" = "Video Kaydet";
+"EZDubbing.Or" = "Veya";
 "EZDubbing.CameraUnavailable" = "Kamera kullanılamıyor";
 "EZDubbing.ThisDeviceHasNoCameraAvailable" = "Bu cihazda kayıt için kullanılabilecek bir kamera yok.";
 "EZDubbing.Spanish" = "İspanyolca";

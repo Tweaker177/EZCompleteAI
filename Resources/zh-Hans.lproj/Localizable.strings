@@ -1125,6 +1125,7 @@
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "每 10 秒 21 金币，向上取整。";
 "EZDubbing.ChooseFile" = "选择文件";
 "EZDubbing.RecordVideo" = "录制视频";
+"EZDubbing.Or" = "或";
 "EZDubbing.CameraUnavailable" = "相机不可用";
 "EZDubbing.ThisDeviceHasNoCameraAvailable" = "此设备没有可用于录制的相机。";
 "EZDubbing.Spanish" = "西班牙语";

@@ -1127,6 +1127,7 @@
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 moedas por 10 segundos, arredondado para cima.";
 "EZDubbing.ChooseFile" = "Escolher arquivo";
 "EZDubbing.RecordVideo" = "Gravar vídeo";
+"EZDubbing.Or" = "Ou";
 "EZDubbing.CameraUnavailable" = "Câmera indisponível";
 "EZDubbing.ThisDeviceHasNoCameraAvailable" = "Este dispositivo não tem uma câmera disponível para gravação.";
 "EZDubbing.Spanish" = "Espanhol";

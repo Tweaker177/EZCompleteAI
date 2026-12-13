@@ -1125,6 +1125,7 @@
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 عملة لكل 10 ثوانٍ، مع التقريب لأعلى.";
 "EZDubbing.ChooseFile" = "اختيار ملف";
 "EZDubbing.RecordVideo" = "تسجيل فيديو";
+"EZDubbing.Or" = "أو";
 "EZDubbing.CameraUnavailable" = "الكاميرا غير متاحة";
 "EZDubbing.ThisDeviceHasNoCameraAvailable" = "لا توجد كاميرا متاحة للتسجيل على هذا الجهاز.";
 "EZDubbing.Spanish" = "الإسبانية";
