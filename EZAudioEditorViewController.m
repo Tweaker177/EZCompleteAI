@@ -177,7 +177,8 @@
             return cell;
         }
         EZTTSManifestEntry *entry = self.ttsEntries[indexPath.row];
-        NSString *title = entry.metadata[@"title"];
+        id rawTitle = entry.metadata[@"title"];
+        NSString *title = [rawTitle isKindOfClass:NSString.class] ? rawTitle : nil;
         cell.textLabel.text = title.length ? title
             : (entry.preview.length ? entry.preview : entry.prompt);
         cell.detailTextLabel.text = [self durationText:entry.duration];
@@ -192,7 +193,8 @@
         return cell;
     }
     EZSoundManifestEntry *entry = self.soundEntries[indexPath.row];
-    NSString *title = entry.metadata[@"title"];
+    id rawTitle = entry.metadata[@"title"];
+        NSString *title = [rawTitle isKindOfClass:NSString.class] ? rawTitle : nil;
     cell.textLabel.text = title.length ? title
         : (entry.preview.length ? entry.preview : entry.prompt);
     cell.detailTextLabel.text = [self durationText:entry.duration];

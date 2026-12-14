@@ -37,6 +37,7 @@
 #import "EZPhotoGalleryAnalysisService.h"
 #import <AVFoundation/AVFoundation.h>
 #import <ImageIO/ImageIO.h>
+#import <math.h>
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MODULE-LEVEL CONSTANTS
@@ -3865,38 +3866,90 @@ static NSObject *_attachmentSaveLock(void) {
 }
 
 UIImage * _Nullable EZImageFromFilePath(NSString *path) {
+    return EZImageFromFilePathWithMaxDimension(path, 0);
+}
+
+UIImage * _Nullable EZImageFromFilePathWithMaxDimension(NSString *path, CGFloat maxDimension) {
     if (path.length == 0) return nil;
     NSData *data = [NSData dataWithContentsOfFile:path];
     if (!data) return nil;
     const unsigned char *bytes = data.bytes;
     BOOL isGIF = data.length > 3 && bytes[0] == 'G' && bytes[1] == 'I' && bytes[2] == 'F';
-    if (!isGIF) return [UIImage imageWithData:data];
 
     CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL);
     if (!source) return [UIImage imageWithData:data];
     size_t count = CGImageSourceGetCount(source);
-    if (count < 2) { CFRelease(source); return [UIImage imageWithData:data]; }
+    if (count == 0) { CFRelease(source); return [UIImage imageWithData:data]; }
+
+    // First frame's pixel size decides the decode cap. An animated GIF
+    // keeps every frame decoded at once, so its budget is shared across
+    // frames: a 5-frame 1440x3120 win GIF is ~90 MB decoded, and a long
+    // generated GIF can be far more. Cap total decoded GIF memory at
+    // ~96 MB by downsampling frames; stills only obey the caller's cap.
+    CGFloat frameW = 0, frameH = 0;
+    CFDictionaryRef firstProps = CGImageSourceCopyPropertiesAtIndex(source, 0, NULL);
+    if (firstProps) {
+        CFNumberRef w = CFDictionaryGetValue(firstProps, kCGImagePropertyPixelWidth);
+        CFNumberRef h = CFDictionaryGetValue(firstProps, kCGImagePropertyPixelHeight);
+        double v = 0;
+        if (w && CFNumberGetValue(w, kCFNumberDoubleType, &v)) frameW = v;
+        if (h && CFNumberGetValue(h, kCFNumberDoubleType, &v)) frameH = v;
+        CFRelease(firstProps);
+    }
+    CGFloat cap = maxDimension;
+    if (isGIF && count >= 2 && frameW > 0 && frameH > 0) {
+        double decodedBytes = (double)count * frameW * frameH * 4.0;
+        double budget = 96.0 * 1024.0 * 1024.0;
+        if (decodedBytes > budget) {
+            double scale = sqrt(budget / decodedBytes);
+            CGFloat budgetCap = MAX(64.0, floor(MAX(frameW, frameH) * scale));
+            cap = cap > 0 ? MIN(cap, budgetCap) : budgetCap;
+        }
+    }
+    BOOL downsample = cap > 0 && MAX(frameW, frameH) > cap;
+    NSDictionary *thumbOptions = downsample ? @{
+        (__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+        (__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
+        (__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize: @(ceil(cap)),
+        (__bridge NSString *)kCGImageSourceShouldCacheImmediately: @YES,
+    } : nil;
+
+    if (!isGIF || count < 2) {
+        UIImage *image = nil;
+        if (downsample) {
+            CGImageRef cg = CGImageSourceCreateThumbnailAtIndex(source, 0,
+                (__bridge CFDictionaryRef)thumbOptions);
+            if (cg) { image = [UIImage imageWithCGImage:cg]; CGImageRelease(cg); }
+        }
+        CFRelease(source);
+        return image ?: [UIImage imageWithData:data];
+    }
+
     NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:count];
     NSTimeInterval total = 0;
     for (size_t i = 0; i < count; i++) {
-        CGImageRef cg = CGImageSourceCreateImageAtIndex(source, i, NULL);
-        if (!cg) continue;
-        [frames addObject:[UIImage imageWithCGImage:cg]];
-        CGImageRelease(cg);
-        NSTimeInterval delay = 0.1;
-        CFDictionaryRef props = CGImageSourceCopyPropertiesAtIndex(source, i, NULL);
-        if (props) {
-            CFDictionaryRef gifProps = CFDictionaryGetValue(props, kCGImagePropertyGIFDictionary);
-            if (gifProps) {
-                CFNumberRef num = CFDictionaryGetValue(gifProps, kCGImagePropertyGIFUnclampedDelayTime);
-                if (!num) num = CFDictionaryGetValue(gifProps, kCGImagePropertyGIFDelayTime);
-                double v = 0;
-                if (num && CFNumberGetValue(num, kCFNumberDoubleType, &v) && v > 0) delay = v;
+        @autoreleasepool {
+            CGImageRef cg = downsample
+                ? CGImageSourceCreateThumbnailAtIndex(source, i, (__bridge CFDictionaryRef)thumbOptions)
+                : CGImageSourceCreateImageAtIndex(source, i, NULL);
+            if (!cg) continue;
+            [frames addObject:[UIImage imageWithCGImage:cg]];
+            CGImageRelease(cg);
+            NSTimeInterval delay = 0.1;
+            CFDictionaryRef props = CGImageSourceCopyPropertiesAtIndex(source, i, NULL);
+            if (props) {
+                CFDictionaryRef gifProps = CFDictionaryGetValue(props, kCGImagePropertyGIFDictionary);
+                if (gifProps) {
+                    CFNumberRef num = CFDictionaryGetValue(gifProps, kCGImagePropertyGIFUnclampedDelayTime);
+                    if (!num) num = CFDictionaryGetValue(gifProps, kCGImagePropertyGIFDelayTime);
+                    double v = 0;
+                    if (num && CFNumberGetValue(num, kCFNumberDoubleType, &v) && v > 0) delay = v;
+                }
+                CFRelease(props);
             }
-            CFRelease(props);
+            if (delay < 0.02) delay = 0.1; // sub-20ms delays are read as 100ms, same as browsers
+            total += delay;
         }
-        if (delay < 0.02) delay = 0.1; // sub-20ms delays are read as 100ms, same as browsers
-        total += delay;
     }
     CFRelease(source);
     if (frames.count < 2 || total <= 0) return [UIImage imageWithData:data];

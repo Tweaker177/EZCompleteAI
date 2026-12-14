@@ -23,7 +23,11 @@
     self = [super init];
     if (self) {
         _cache = [[NSCache alloc] init];
-        _cache.countLimit = 200; // grid/preview thumbnails only; plenty for a browse session
+        _cache.countLimit = 80;
+        // Callers hand us full-size cover art (1024px+ = 4 MB+ decoded
+        // each), so count alone is not a bound: 200 of those is most of
+        // a gigabyte. Bound decoded bytes instead.
+        _cache.totalCostLimit = 48 * 1024 * 1024;
     }
     return self;
 }
@@ -44,7 +48,11 @@
     NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithURL:url
                                                                 completionHandler:^(NSData * _Nullable data, NSURLResponse * _Nullable response, NSError * _Nullable error) {
         UIImage *image = data ? [UIImage imageWithData:data] : nil;
-        if (image) [self->_cache setObject:image forKey:urlString];
+        if (image) {
+            NSUInteger cost = (NSUInteger)(image.size.width * image.scale *
+                                           image.size.height * image.scale * 4);
+            [self->_cache setObject:image forKey:urlString cost:cost];
+        }
         dispatch_async(dispatch_get_main_queue(), ^{ completion(image); });
     }];
     [task resume];

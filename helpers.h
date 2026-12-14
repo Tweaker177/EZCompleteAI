@@ -259,6 +259,11 @@ NSString * _Nullable EZPhotoGalleryPath(NSString *savedFileName);
 // chat grids, the gallery, full-screen views — so generated GIFs play
 // instead of sitting on their first frame.
 UIImage * _Nullable EZImageFromFilePath(NSString *path);
+// Same, with decoded frames capped to maxDimension pixels on the long
+// edge (0 = no explicit cap). Grid/thumbnail callers pass a small cap so
+// a screenful of full-size images — or one many-frame GIF, whose frames
+// all stay decoded in an animated UIImage — cannot stack up gigabytes.
+UIImage * _Nullable EZImageFromFilePathWithMaxDimension(NSString *path, CGFloat maxDimension);
 
 NSString *EZHelperStats(void);
 
