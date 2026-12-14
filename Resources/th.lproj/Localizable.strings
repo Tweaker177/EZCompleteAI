@@ -8,6 +8,7 @@
 "EZModelSection.AudioTranscription" = "ถอดเสียง";
 
 "EZModelLabel.ChatVisionNewest" = "💬 แชต + 👁 วิชัน ⭐ ใหม่ล่าสุด";
+"EZModelLabel.ChatVisionAstraFlexNote" = "💬 แชต + 👁 วิชัน — 6.3 Astra ใหม่และถูกกว่า แต่ที่นี่ Flex ราคาครึ่งเดียว";
 "EZModelLabel.ChatVision" = "💬 แชต + 👁 วิชัน";
 "EZModelLabel.ChatVisionBalanced" = "💬 แชต + 👁 วิชัน (สมดุล)";
 "EZModelLabel.ChatVisionFastCheap" = "💬 แชต + 👁 วิชัน (เร็ว/คุ้มค่า)";

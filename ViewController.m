@@ -1529,7 +1529,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     // which takes this array as-is.
     self.models = @[
            // ── Chat / Reasoning ──────────────────────────────────────────────
-           @"gpt-6.2-astra", // newest flagship reasoning model
+           @"gpt-6.3-astra", // newest flagship reasoning model
            @"gpt-6-astra",
            @"gpt-6.2-sol", @"gpt-6.1-sol", @"gpt-6.1-terra", @"gpt-6-luna",
            @"gpt-5-pro", @"gpt-5", @"gpt-5-mini",
@@ -1559,7 +1559,9 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                              ?: self.models[0];
     // Retired picker choices can remain in a user's saved preference. Move
     // them to their current equivalents before the first request is made.
-    if ([self.selectedModel isEqualToString:@"gpt-6-sol"] ||
+    if ([self.selectedModel isEqualToString:@"gpt-6.2-astra"]) {
+        self.selectedModel = @"gpt-6.3-astra";
+    } else if ([self.selectedModel isEqualToString:@"gpt-6-sol"] ||
         [self.selectedModel isEqualToString:@"gpt-5.6-sol"]) {
         self.selectedModel = @"gpt-6.1-sol";
     } else if ([self.selectedModel isEqualToString:@"gpt-5.6-luna"]) {
@@ -4082,7 +4084,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 - (BOOL)selectedModelRequiresPurchase {
-    return [self.selectedModel isEqualToString:@"gpt-6.2-astra"] ||
+    return [self.selectedModel isEqualToString:@"gpt-6.3-astra"] ||
            [self.selectedModel isEqualToString:@"gpt-6-astra"] ||
            [self.selectedModel isEqualToString:@"gpt-6.2-sol"] ||
            [self.selectedModel isEqualToString:@"gpt-6.1-sol"];
@@ -4796,7 +4798,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // matched by hasPrefix:@"gpt-5"; the GPT-6 family is matched by
     // the explicit equality checks in isGPT5 below.
     BOOL isGPT5 = [self.selectedModel hasPrefix:@"gpt-5"] ||
-                  [self.selectedModel isEqualToString:@"gpt-6.2-astra"] ||
+                  [self.selectedModel isEqualToString:@"gpt-6.3-astra"] ||
                   [self.selectedModel isEqualToString:@"gpt-6-astra"] ||
                   [self.selectedModel isEqualToString:@"gpt-6.2-sol"] ||
                   [self.selectedModel isEqualToString:@"gpt-6.1-sol"] ||
@@ -5173,7 +5175,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     request.HTTPMethod = @"POST";
     BOOL isHeavyReasoningModel = [self.selectedModel isEqualToString:@"gpt-6.2-sol"] ||
                                   [self.selectedModel isEqualToString:@"gpt-6.1-sol"] ||
-                                  [self.selectedModel isEqualToString:@"gpt-6.2-astra"] ||
+                                  [self.selectedModel isEqualToString:@"gpt-6.3-astra"] ||
                                   [self.selectedModel isEqualToString:@"gpt-6-astra"];
     // Leave headroom beyond ez-chat's server-side OpenAI deadline. Previously
     // the 90s/180s client deadlines could cancel a request the server was still
@@ -5263,7 +5265,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     ? json[@"model"] : self.selectedModel;
                 NSString *fallbackModel = [json[@"fallback_model"] isKindOfClass:[NSString class]]
                     ? json[@"fallback_model"] : @"gpt-6.1-terra";
-                if (([cappedModel isEqualToString:@"gpt-6-astra"] ||
+                if (([cappedModel isEqualToString:@"gpt-6.3-astra"] ||
+                     [cappedModel isEqualToString:@"gpt-6-astra"] ||
+                     [cappedModel isEqualToString:@"gpt-6.2-sol"] ||
                      [cappedModel isEqualToString:@"gpt-6.1-sol"]) &&
                     ![fallbackModel isEqualToString:cappedModel]) {
                     dispatch_async(dispatch_get_main_queue(), ^{
@@ -6539,7 +6543,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 - (BOOL)modelSupportsVision:(NSString *)model {
     // gpt-5.x and gpt-4.1.x all support vision via the Responses API.
     // Prefix checks cover all variants (gpt-5, gpt-5.1-mini, gpt-4.1, gpt-4.1-mini, etc.)
-    if ([model hasPrefix:@"gpt-5"] || [model isEqualToString:@"gpt-6.2-astra"] || [model isEqualToString:@"gpt-6-astra"] ||
+    if ([model hasPrefix:@"gpt-5"] || [model isEqualToString:@"gpt-6.3-astra"] || [model isEqualToString:@"gpt-6-astra"] ||
         [model isEqualToString:@"gpt-6.2-sol"] || [model isEqualToString:@"gpt-6.1-sol"] || [model isEqualToString:@"gpt-6.1-terra"] ||
         [model isEqualToString:@"gpt-6-luna"]) return YES;
     if ([model hasPrefix:@"gpt-4.1"]) return YES;

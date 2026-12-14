@@ -8,6 +8,7 @@
 "EZModelSection.AudioTranscription" = "音声文字起こし";
 
 "EZModelLabel.ChatVisionNewest" = "💬 チャット + 👁 ビジョン ⭐ 最新";
+"EZModelLabel.ChatVisionAstraFlexNote" = "💬 チャット + 👁 ビジョン — 6.3 Astraの方が新しく安いですが、こちらはFlexが半額です。";
 "EZModelLabel.ChatVision" = "💬 チャット + 👁 ビジョン";
 "EZModelLabel.ChatVisionBalanced" = "💬 チャット + 👁 ビジョン（バランス型）";
 "EZModelLabel.ChatVisionFastCheap" = "💬 チャット + 👁 ビジョン（高速・お手頃）";

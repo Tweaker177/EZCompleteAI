@@ -8,6 +8,7 @@
 "EZModelSection.AudioTranscription" = "تحويل الصوت إلى نص";
 
 "EZModelLabel.ChatVisionNewest" = "💬 محادثة + 👁 رؤية ⭐ الأحدث";
+"EZModelLabel.ChatVisionAstraFlexNote" = "💬 محادثة + 👁 رؤية — Astra 6.3 أحدث وأرخص، لكن Flex بنصف السعر هنا.";
 "EZModelLabel.ChatVision" = "💬 محادثة + 👁 رؤية";
 "EZModelLabel.ChatVisionBalanced" = "💬 محادثة + 👁 رؤية (متوازن)";
 "EZModelLabel.ChatVisionFastCheap" = "💬 محادثة + 👁 رؤية (سريع/اقتصادي)";
