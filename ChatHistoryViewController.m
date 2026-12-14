@@ -15,6 +15,7 @@
 #import "EZTheme.h"
 #import "EZEntitlementManager.h"
 #import "EZDubbingViewController.h"
+#import "EZAudioEditorViewController.h"
 #import "MemoriesViewController.h"
 #import "EZRewardsManager.h"
 
@@ -121,10 +122,20 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     [wordmark sizeToFit];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:wordmark];
 
-    // Gift box opens Winter Rewards. No close button: New Chat, a
-    // restored thread, or any feature card leaves the drawer.
-    self.navigationItem.rightBarButtonItem =
-        [EZRewardsManager.shared barButtonItemPresentingFrom:self];
+    // Brain opens Memories, gift box opens Winter Rewards, gift to
+    // the left of the brain. No close button: New Chat, a restored
+    // thread, or any feature card leaves the drawer.
+    UIBarButtonItem *memoriesItem = [[UIBarButtonItem alloc]
+        initWithImage:[UIImage systemImageNamed:@"brain.head.profile"]
+                style:UIBarButtonItemStylePlain
+               target:self
+               action:@selector(openMemories)];
+    memoriesItem.tintColor = [EZTheme goldColor];
+    memoriesItem.accessibilityLabel = NSLocalizedString(@"EZNav.Memories", nil);
+    self.navigationItem.rightBarButtonItems = @[
+        memoriesItem,
+        [EZRewardsManager.shared barButtonItemPresentingFrom:self],
+    ];
 
     [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:kCellID];
     [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:kNewChatCellID];
@@ -174,7 +185,9 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     NSUInteger generation = ++self.reloadGeneration;
     self.loadingThreads = YES;
     [self.tableView reloadData];
-    self.navigationItem.rightBarButtonItem.enabled = YES;
+    for (UIBarButtonItem *item in self.navigationItem.rightBarButtonItems) {
+        item.enabled = YES;
+    }
     // Thread JSON files can be very large because they contain full message
     // history and image metadata. Keep that filesystem/JSON work off the main
     // queue so the navigation drawer can slide in immediately.
@@ -276,8 +289,8 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         @{ @"title": NSLocalizedString(@"EZNav.VoiceCloning", nil),
            @"icon": @"person.2.fill", @"action": @"cloning",
            @"color": [UIColor colorWithRed:0.04 green:0.23 blue:0.27 alpha:1] },
-        @{ @"title": NSLocalizedString(@"EZNav.Memories", nil),
-           @"icon": @"brain.head.profile", @"action": @"memories",
+        @{ @"title": NSLocalizedString(@"EZAudioEditor.Title", nil),
+           @"icon": @"scissors", @"action": @"audioEditor",
            @"color": [UIColor colorWithRed:0.34 green:0.08 blue:0.16 alpha:1] },
     ];
 }
@@ -315,6 +328,15 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     return matches;
 }
 
+- (void)openMemories {
+    MemoriesViewController *memories = [[MemoriesViewController alloc] init];
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:memories];
+    navigation.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+    navigation.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    navigation.navigationBar.tintColor = [EZTheme goldColor];
+    [self presentViewController:navigation animated:YES completion:nil];
+}
+
 - (void)drawerCardTapped:(UITapGestureRecognizer *)gesture {
     NSString *action = gesture.view.accessibilityIdentifier;
     if ([action isEqualToString:@"dubbing"]) {
@@ -326,9 +348,9 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         [self presentViewController:navigation animated:YES completion:nil];
         return;
     }
-    if ([action isEqualToString:@"memories"]) {
-        MemoriesViewController *memories = [[MemoriesViewController alloc] init];
-        UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:memories];
+    if ([action isEqualToString:@"audioEditor"]) {
+        EZAudioEditorViewController *editor = [[EZAudioEditorViewController alloc] init];
+        UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:editor];
         navigation.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
         navigation.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
         navigation.navigationBar.tintColor = [EZTheme goldColor];
