@@ -575,6 +575,7 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
     UIView      *_bubbleView;
     UIImageView *_thumbView;
     UILabel     *_label;
+    NSString    *_thumbPath;
 }
 
 + (CGFloat)heightForTableWidth:(CGFloat)width {
@@ -612,10 +613,15 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
 }
 
 - (void)configureWithImagePath:(NSString *)path {
+    _thumbPath = [path copy];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         UIImage *img = EZImageFromFilePathWithMaxDimension(path, 480);
         dispatch_async(dispatch_get_main_queue(), ^{
-            self->_thumbView.image = img;
+            // The cell may have been reused for another attachment
+            // while this decode was in flight.
+            if ([self->_thumbPath isEqualToString:path]) {
+                self->_thumbView.image = img;
+            }
         });
     });
 }
