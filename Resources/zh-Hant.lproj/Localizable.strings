@@ -2769,3 +2769,15 @@
 "EZAudioEditor.NoFX" = "尚無聲音";
 "EZAudioEditor.Importing" = "正在匯入…";
 "EZAudioEditor.ImportFailed" = "無法匯入該音訊。";
+
+"EZTTSEdit.NoiseRemoval" = "降噪";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "選擇只有噪聲的音訊並擷取。";
+"EZTTSEdit.CaptureNoise" = "擷取噪聲";
+"EZTTSEdit.RemoveNoise" = "去除噪聲";
+"EZTTSEdit.Strength" = "強度";
+"EZTTSEdit.Before" = "之前";
+"EZTTSEdit.After" = "之後";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "已擷取噪聲樣本。選擇音訊後去除噪聲。";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "選擇更長的純噪聲段。";
+"EZTTSEdit.PreviewThenApply" = "預覽後套用。";
+"EZTTSEdit.NoiseRemovalFailed" = "降噪失敗。";

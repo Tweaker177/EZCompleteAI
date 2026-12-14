@@ -2754,3 +2754,15 @@
 "EZAudioEditor.NoFX" = "Nessun suono";
 "EZAudioEditor.Importing" = "Importazione…";
 "EZAudioEditor.ImportFailed" = "Impossibile importare questo audio.";
+
+"EZTTSEdit.NoiseRemoval" = "RIDUZIONE DEL RUMORE";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Seleziona audio con solo rumore e catturalo.";
+"EZTTSEdit.CaptureNoise" = "Cattura rumore";
+"EZTTSEdit.RemoveNoise" = "Rimuovi rumore";
+"EZTTSEdit.Strength" = "Intensità";
+"EZTTSEdit.Before" = "Prima";
+"EZTTSEdit.After" = "Dopo";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "Campione catturato. Seleziona l'audio e rimuovi il rumore.";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "Seleziona una sezione di rumore più lunga.";
+"EZTTSEdit.PreviewThenApply" = "Ascolta l'anteprima e applica.";
+"EZTTSEdit.NoiseRemovalFailed" = "Rimozione del rumore non riuscita.";

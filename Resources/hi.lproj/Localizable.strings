@@ -2754,3 +2754,15 @@
 "EZAudioEditor.NoFX" = "अभी कोई साउंड नहीं";
 "EZAudioEditor.Importing" = "आयात हो रहा है…";
 "EZAudioEditor.ImportFailed" = "वह ऑडियो आयात नहीं हो सका।";
+
+"EZTTSEdit.NoiseRemoval" = "शोर हटाना";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "केवल शोर वाला ऑडियो चुनकर कैप्चर करें।";
+"EZTTSEdit.CaptureNoise" = "शोर कैप्चर करें";
+"EZTTSEdit.RemoveNoise" = "शोर हटाएँ";
+"EZTTSEdit.Strength" = "तीव्रता";
+"EZTTSEdit.Before" = "पहले";
+"EZTTSEdit.After" = "बाद में";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "शोर नमूना कैप्चर हुआ। ऑडियो चुनकर शोर हटाएँ।";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "लंबा शोर-केवल अनुभाग चुनें।";
+"EZTTSEdit.PreviewThenApply" = "पूर्वावलोकन सुनकर लागू करें।";
+"EZTTSEdit.NoiseRemovalFailed" = "शोर हटाना विफल रहा।";

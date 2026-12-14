@@ -2769,3 +2769,15 @@
 "EZAudioEditor.NoFX" = "아직 사운드가 없습니다";
 "EZAudioEditor.Importing" = "가져오는 중…";
 "EZAudioEditor.ImportFailed" = "해당 오디오를 가져올 수 없습니다.";
+
+"EZTTSEdit.NoiseRemoval" = "노이즈 제거";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "노이즈만 있는 부분을 선택해 캡처하세요.";
+"EZTTSEdit.CaptureNoise" = "노이즈 캡처";
+"EZTTSEdit.RemoveNoise" = "노이즈 제거";
+"EZTTSEdit.Strength" = "강도";
+"EZTTSEdit.Before" = "이전";
+"EZTTSEdit.After" = "이후";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "노이즈 샘플을 캡처했습니다. 오디오를 선택해 제거하세요.";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "더 긴 노이즈 구간을 선택하세요.";
+"EZTTSEdit.PreviewThenApply" = "미리 듣고 적용하세요.";
+"EZTTSEdit.NoiseRemovalFailed" = "노이즈 제거에 실패했습니다.";

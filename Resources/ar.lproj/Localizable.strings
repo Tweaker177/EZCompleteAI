@@ -2754,3 +2754,15 @@
 "EZAudioEditor.NoFX" = "لا توجد أصوات بعد";
 "EZAudioEditor.Importing" = "جارٍ الاستيراد…";
 "EZAudioEditor.ImportFailed" = "تعذّر استيراد هذا الصوت.";
+
+"EZTTSEdit.NoiseRemoval" = "إزالة الضوضاء";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "حدد صوتًا يحتوي على ضوضاء فقط ثم التقطه.";
+"EZTTSEdit.CaptureNoise" = "التقاط الضوضاء";
+"EZTTSEdit.RemoveNoise" = "إزالة الضوضاء";
+"EZTTSEdit.Strength" = "القوة";
+"EZTTSEdit.Before" = "قبل";
+"EZTTSEdit.After" = "بعد";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "تم التقاط عينة الضوضاء. حدد الصوت ثم أزل الضوضاء.";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "حدد قسم ضوضاء أطول.";
+"EZTTSEdit.PreviewThenApply" = "استمع للمعاينة ثم طبّق.";
+"EZTTSEdit.NoiseRemovalFailed" = "فشلت إزالة الضوضاء.";

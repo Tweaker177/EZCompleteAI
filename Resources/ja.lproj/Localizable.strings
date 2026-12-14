@@ -2754,3 +2754,15 @@
 "EZAudioEditor.NoFX" = "サウンドはまだありません";
 "EZAudioEditor.Importing" = "読み込み中…";
 "EZAudioEditor.ImportFailed" = "そのオーディオを読み込めませんでした。";
+
+"EZTTSEdit.NoiseRemoval" = "ノイズ除去";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "ノイズだけの部分を選択してキャプチャしてください。";
+"EZTTSEdit.CaptureNoise" = "ノイズをキャプチャ";
+"EZTTSEdit.RemoveNoise" = "ノイズを除去";
+"EZTTSEdit.Strength" = "強さ";
+"EZTTSEdit.Before" = "変更前";
+"EZTTSEdit.After" = "変更後";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "ノイズサンプルを取得しました。音声を選択して除去してください。";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "もっと長いノイズ部分を選択してください。";
+"EZTTSEdit.PreviewThenApply" = "プレビューして適用してください。";
+"EZTTSEdit.NoiseRemovalFailed" = "ノイズ除去に失敗しました。";

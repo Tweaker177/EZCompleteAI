@@ -2769,3 +2769,15 @@
 "EZAudioEditor.NoFX" = "Henüz ses yok";
 "EZAudioEditor.Importing" = "İçe aktarılıyor…";
 "EZAudioEditor.ImportFailed" = "Bu ses içe aktarılamadı.";
+
+"EZTTSEdit.NoiseRemoval" = "GÜRÜLTÜ GİDERME";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Yalnızca gürültü olan sesi seçip yakalayın.";
+"EZTTSEdit.CaptureNoise" = "Gürültüyü Yakala";
+"EZTTSEdit.RemoveNoise" = "Gürültüyü Gider";
+"EZTTSEdit.Strength" = "Şiddet";
+"EZTTSEdit.Before" = "Önce";
+"EZTTSEdit.After" = "Sonra";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "Gürültü örneği yakalandı. Sesi seçip gürültüyü giderin.";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "Daha uzun bir gürültü bölümü seçin.";
+"EZTTSEdit.PreviewThenApply" = "Önizleyip uygulayın.";
+"EZTTSEdit.NoiseRemovalFailed" = "Gürültü giderme başarısız.";

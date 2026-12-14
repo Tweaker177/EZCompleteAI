@@ -2769,3 +2769,15 @@
 "EZAudioEditor.NoFX" = "Пока нет звуков";
 "EZAudioEditor.Importing" = "Импорт…";
 "EZAudioEditor.ImportFailed" = "Не удалось импортировать это аудио.";
+
+"EZTTSEdit.NoiseRemoval" = "УДАЛЕНИЕ ШУМА";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Выберите участок только с шумом и захватите его.";
+"EZTTSEdit.CaptureNoise" = "Захватить шум";
+"EZTTSEdit.RemoveNoise" = "Удалить шум";
+"EZTTSEdit.Strength" = "Сила";
+"EZTTSEdit.Before" = "До";
+"EZTTSEdit.After" = "После";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "Образец захвачен. Выберите аудио и удалите шум.";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "Выберите более длинный участок шума.";
+"EZTTSEdit.PreviewThenApply" = "Прослушайте и примените.";
+"EZTTSEdit.NoiseRemovalFailed" = "Удаление шума не удалось.";

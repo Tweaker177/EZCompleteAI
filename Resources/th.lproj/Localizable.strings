@@ -2754,3 +2754,15 @@
 "EZAudioEditor.NoFX" = "ยังไม่มีเสียง";
 "EZAudioEditor.Importing" = "กำลังนำเข้า…";
 "EZAudioEditor.ImportFailed" = "นำเข้าเสียงนั้นไม่ได้";
+
+"EZTTSEdit.NoiseRemoval" = "การลดเสียงรบกวน";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "เลือกเสียงที่มีแต่เสียงรบกวนแล้วจับตัวอย่าง";
+"EZTTSEdit.CaptureNoise" = "จับเสียงรบกวน";
+"EZTTSEdit.RemoveNoise" = "ลบเสียงรบกวน";
+"EZTTSEdit.Strength" = "ความแรง";
+"EZTTSEdit.Before" = "ก่อน";
+"EZTTSEdit.After" = "หลัง";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "จับตัวอย่างแล้ว เลือกเสียงแล้วลบเสียงรบกวน";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "เลือกช่วงเสียงรบกวนที่ยาวกว่า";
+"EZTTSEdit.PreviewThenApply" = "ฟังตัวอย่างแล้วใช้";
+"EZTTSEdit.NoiseRemovalFailed" = "การลบเสียงรบกวนล้มเหลว";
