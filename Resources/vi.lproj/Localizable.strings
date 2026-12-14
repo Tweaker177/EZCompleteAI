@@ -8,6 +8,7 @@
 "EZModelSection.AudioTranscription" = "Chuyển âm thanh thành văn bản";
 
 "EZModelLabel.ChatVisionNewest" = "💬 Trò chuyện + 👁 Thị giác ⭐ mới nhất";
+"EZModelLabel.ChatVisionAstraFlexNote" = "💬 Trò chuyện + 👁 Thị giác — 6.3 Astra mới và rẻ hơn, nhưng Flex ở đây chỉ nửa giá.";
 "EZModelLabel.ChatVision" = "💬 Trò chuyện + 👁 Thị giác";
 "EZModelLabel.ChatVisionBalanced" = "💬 Trò chuyện + 👁 Thị giác (cân bằng)";
 "EZModelLabel.ChatVisionFastCheap" = "💬 Trò chuyện + 👁 Thị giác (nhanh/rẻ)";

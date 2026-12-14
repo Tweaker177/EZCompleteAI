@@ -8,6 +8,7 @@
 "EZModelSection.AudioTranscription" = "語音轉文字";
 
 "EZModelLabel.ChatVisionNewest" = "💬 聊天 + 👁 視覺 ⭐ 最新";
+"EZModelLabel.ChatVisionAstraFlexNote" = "💬 聊天 + 👁 視覺 — 6.3 Astra 更新更便宜，但這裡 Flex 半價。";
 "EZModelLabel.ChatVision" = "💬 聊天 + 👁 視覺";
 "EZModelLabel.ChatVisionBalanced" = "💬 聊天 + 👁 視覺（均衡）";
 "EZModelLabel.ChatVisionFastCheap" = "💬 聊天 + 👁 視覺（快速／實惠）";

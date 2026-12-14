@@ -8,6 +8,7 @@
 "EZModelSection.AudioTranscription" = "Расшифровка аудио";
 
 "EZModelLabel.ChatVisionNewest" = "💬 Чат + 👁 Зрение ⭐ Новейшая модель";
+"EZModelLabel.ChatVisionAstraFlexNote" = "💬 Чат + 👁 Зрение — 6.3 Astra новее и дешевле, но здесь Flex за полцены.";
 "EZModelLabel.ChatVision" = "💬 Чат + 👁 Зрение";
 "EZModelLabel.ChatVisionBalanced" = "💬 Чат + 👁 Зрение (сбалансированный режим)";
 "EZModelLabel.ChatVisionFastCheap" = "💬 Чат + 👁 Зрение (быстро и недорого)";

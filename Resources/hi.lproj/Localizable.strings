@@ -8,6 +8,7 @@
 "EZModelSection.AudioTranscription" = "ऑडियो ट्रांसक्रिप्शन";
 
 "EZModelLabel.ChatVisionNewest" = "💬 चैट + 👁 विज़न ⭐ नवीनतम";
+"EZModelLabel.ChatVisionAstraFlexNote" = "💬 चैट + 👁 विज़न — 6.3 Astra नया और सस्ता है, लेकिन यहाँ Flex आधी कीमत पर है।";
 "EZModelLabel.ChatVision" = "💬 चैट + 👁 विज़न";
 "EZModelLabel.ChatVisionBalanced" = "💬 चैट + 👁 विज़न (संतुलित)";
 "EZModelLabel.ChatVisionFastCheap" = "💬 चैट + 👁 विज़न (तेज़/किफ़ायती)";

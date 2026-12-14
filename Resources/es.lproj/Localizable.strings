@@ -8,6 +8,7 @@
 "EZModelSection.AudioTranscription" = "Transcripción de audio";
 
 "EZModelLabel.ChatVisionNewest" = "💬 Chat + 👁 Visión ⭐ más reciente";
+"EZModelLabel.ChatVisionAstraFlexNote" = "💬 Chat + 👁 Visión — Astra 6.3 es más nuevo y barato, pero Flex cuesta la mitad aquí.";
 "EZModelLabel.ChatVision" = "💬 Chat + 👁 Visión";
 "EZModelLabel.ChatVisionBalanced" = "💬 Chat + 👁 Visión (equilibrado)";
 "EZModelLabel.ChatVisionFastCheap" = "💬 Chat + 👁 Visión (rápido/económico)";

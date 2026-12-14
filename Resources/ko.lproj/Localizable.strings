@@ -8,6 +8,7 @@
 "EZModelSection.AudioTranscription" = "오디오 전사";
 
 "EZModelLabel.ChatVisionNewest" = "💬 채팅 + 👁 비전 ⭐ 최신";
+"EZModelLabel.ChatVisionAstraFlexNote" = "💬 채팅 + 👁 비전 — 6.3 Astra가 더 새롭고 저렴하지만, 여기는 Flex가 반값입니다.";
 "EZModelLabel.ChatVision" = "💬 채팅 + 👁 비전";
 "EZModelLabel.ChatVisionBalanced" = "💬 채팅 + 👁 비전 (균형)";
 "EZModelLabel.ChatVisionFastCheap" = "💬 채팅 + 👁 비전 (빠름/저렴)";
