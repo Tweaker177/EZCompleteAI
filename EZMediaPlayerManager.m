@@ -156,6 +156,13 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
 // leave this NO: when they finish, playback simply stops instead of
 // rolling into whatever playlist happens to still be queued.
 @property (nonatomic, assign) BOOL currentItemAdvancesQueue;
+// Loading watchdog: generation bumps on every fresh start so a stale
+// timer never acts on a newer item; retries counts automatic reloads
+// of the same item after it sat in Loading too long.
+@property (nonatomic, assign) NSUInteger loadingGeneration;
+@property (nonatomic, assign) NSUInteger loadingRetries;
+- (void)startItem:(EZMediaPlayerItem *)item recordingHistory:(BOOL)recordHistory advancesQueue:(BOOL)advancesQueue preservingRetryCount:(BOOL)preserve;
+- (void)scheduleLoadingWatchdogForItem:(EZMediaPlayerItem *)item generation:(NSUInteger)generation;
 @end
 
 @implementation EZMediaPlayerManager
@@ -246,7 +253,13 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
 /// `recordHistory` is NO when going back, so "previous" doesn't pile up the
 /// item we just left as if it were new history.
 - (void)startItem:(EZMediaPlayerItem *)item recordingHistory:(BOOL)recordHistory advancesQueue:(BOOL)advancesQueue {
+    [self startItem:item recordingHistory:recordHistory advancesQueue:advancesQueue preservingRetryCount:NO];
+}
+
+- (void)startItem:(EZMediaPlayerItem *)item recordingHistory:(BOOL)recordHistory advancesQueue:(BOOL)advancesQueue preservingRetryCount:(BOOL)preserve {
     if (!item || !item.fileURL) return;
+    if (!preserve) self.loadingRetries = 0;
+    NSUInteger generation = ++self.loadingGeneration;
 
     if (recordHistory && self.currentItem && ![self.currentItem.identifier isEqualToString:item.identifier]) {
         [self.history addObject:self.currentItem];
@@ -298,11 +311,49 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
                    name:AVPlayerItemFailedToPlayToEndTimeNotification object:playerItem];
     self.observedPlayerItem = playerItem;
 
+    // A local file has nothing to buffer; waiting to minimize stalling
+    // can leave it parked in Loading. Streams keep the default.
+    self.player.automaticallyWaitsToMinimizeStalling = !item.fileURL.isFileURL;
     [self configureRemoteCommandsIfNeeded];
     [self.player replaceCurrentItemWithPlayerItem:playerItem];
     [self startPlayerAtCurrentItemRate];   // Begins as soon as the file is ready.
     [self refreshStateAndPublish];
     [self scheduleNowPlayingProbeForItem:item];
+    [self scheduleLoadingWatchdogForItem:item generation:generation];
+}
+
+/// If an item sits in Loading for 10 seconds it is not coming: report
+/// the device's facts (waiting reason, item status/error, file vs
+/// stream), reload it once automatically, and only then surface a
+/// failure instead of spinning forever.
+- (void)scheduleLoadingWatchdogForItem:(EZMediaPlayerItem *)item generation:(NSUInteger)generation {
+    NSString *identifier = item.identifier;
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        EZMediaPlayerManager *strongSelf = weakSelf;
+        if (!strongSelf || generation != strongSelf.loadingGeneration) return;
+        if (![strongSelf.currentItem.identifier isEqualToString:identifier]) return;
+        if (strongSelf.state != EZMediaPlayerStateLoading || strongSelf.userRequestedPause) return;
+        AVPlayerItem *playerItem = strongSelf.observedPlayerItem;
+        NSString *message = [NSString stringWithFormat:@"scheme=%@ itemStatus=%ld timeControl=%ld waiting=%@ error=%@ retries=%lu",
+                             item.fileURL.scheme ?: @"?",
+                             (long)playerItem.status,
+                             (long)strongSelf.player.timeControlStatus,
+                             strongSelf.player.reasonForWaitingToPlay ?: @"none",
+                             playerItem.error.localizedDescription ?: @"none",
+                             (unsigned long)strongSelf.loadingRetries];
+        [EZAppErrorReporter reportSource:@"player_loading_stuck" code:@"stuck" message:message];
+        EZLogf(EZLogLevelWarning, @"Player", @"Loading stuck: %@", message);
+        if (strongSelf.loadingRetries < 1) {
+            strongSelf.loadingRetries += 1;
+            [strongSelf startItem:item recordingHistory:NO
+                    advancesQueue:strongSelf.currentItemAdvancesQueue
+           preservingRetryCount:YES];
+        } else {
+            strongSelf.errorMessage = @"This audio couldn't be played. Check your connection and try again.";
+            [strongSelf refreshStateAndPublish];
+        }
+    });
 }
 
 /// -play always starts at 1x, so a custom speed is applied right after it.
