@@ -965,18 +965,133 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     [self submitCloneWithName:name jwt:jwt];
 }
 
-- (void)submitCloneWithName:(NSString *)name jwt:(NSString *)jwt {
+// ---------------------------------------------------------------------------
+// Auto-normalize a clone sample before upload. Quiet recordings clone
+// poorly, so measure the speech level and apply one constant gain:
+// gated RMS (frames above -50 dBFS, so pauses don't drag it down) to
+// -18 dBFS, with the peak never pushed past -1 dBFS. Gain is capped at
+// +24 dB so near-silent noise floors aren't blown up. A sample already
+// within 0.5 dB of target is sent untouched, and any decode/write
+// failure falls back to the original file -- normalization must never
+// block a clone. Returns the data + filename to upload.
+// ---------------------------------------------------------------------------
+- (void)normalizedCloneSampleData:(NSData **)outData
+                         filename:(NSString **)outFilename {
+    NSData *original = [NSData dataWithContentsOfURL:self.recordedFileURL];
+    *outData = original;
+    *outFilename = self.recordedFileURL.lastPathComponent ?: @"sample.wav";
+    if (original.length == 0) return;
 
-    NSData *audioData = [NSData dataWithContentsOfURL:self.recordedFileURL];
+    NSError *err = nil;
+    AVAudioFile *inFile = [[AVAudioFile alloc] initForReading:self.recordedFileURL
+                                                        error:&err];
+    if (!inFile || inFile.length == 0) return;
+    AVAudioFormat *format = inFile.processingFormat;
+    AVAudioChannelCount channels = format.channelCount;
+    if (channels == 0 || !format.isStandard) return;
+
+    const AVAudioFrameCount chunk = 65536;
+    double peak = 0, sumSquares = 0;
+    long long gatedFrames = 0;
+    const double gate = 0.00316; // -50 dBFS
+    while (inFile.framePosition < inFile.length) {
+        AVAudioPCMBuffer *buf =
+            [[AVAudioPCMBuffer alloc] initWithPCMFormat:format
+                                          frameCapacity:chunk];
+        if (![inFile readIntoBuffer:buf error:&err] || buf.frameLength == 0)
+            return;
+        float *const *data = buf.floatChannelData;
+        if (!data) return;
+        for (AVAudioFrameCount i = 0; i < buf.frameLength; i++) {
+            double framePeak = 0, frameSquares = 0;
+            for (AVAudioChannelCount c = 0; c < channels; c++) {
+                double s = data[c][i];
+                framePeak = MAX(framePeak, fabs(s));
+                frameSquares += s * s;
+            }
+            peak = MAX(peak, framePeak);
+            if (framePeak > gate) {
+                sumSquares += frameSquares / channels;
+                gatedFrames++;
+            }
+        }
+    }
+    if (peak <= 0 || gatedFrames == 0) return; // silence: send as-is
+
+    double rms = sqrt(sumSquares / gatedFrames);
+    double gain = MIN(0.1259 / rms, 0.891 / peak); // -18 dBFS RMS, -1 dBFS peak
+    gain = MIN(gain, 15.85);                       // cap +24 dB
+    if (fabs(20.0 * log10(gain)) < 0.5) return;    // already on target
+
+    NSString *fn = [NSString stringWithFormat:@"clone_normalized_%ld.wav",
+                    (long)NSDate.date.timeIntervalSince1970];
+    NSURL *outURL = [NSURL fileURLWithPath:
+                     [NSTemporaryDirectory() stringByAppendingPathComponent:fn]];
+    NSDictionary *settings = @{
+        AVFormatIDKey:             @(kAudioFormatLinearPCM),
+        AVSampleRateKey:           @(format.sampleRate),
+        AVNumberOfChannelsKey:     @(channels),
+        AVLinearPCMBitDepthKey:    @16,
+        AVLinearPCMIsFloatKey:     @NO,
+        AVLinearPCMIsBigEndianKey: @NO,
+        AVLinearPCMIsNonInterleaved: @NO,
+    };
+    AVAudioFile *outFile = [[AVAudioFile alloc] initForWriting:outURL
+                                                      settings:settings
+                                                   commonFormat:AVAudioPCMFormatFloat32
+                                                    interleaved:NO
+                                                          error:&err];
+    if (!outFile) return;
+    inFile.framePosition = 0;
+    while (inFile.framePosition < inFile.length) {
+        AVAudioPCMBuffer *buf =
+            [[AVAudioPCMBuffer alloc] initWithPCMFormat:format
+                                          frameCapacity:chunk];
+        if (![inFile readIntoBuffer:buf error:&err] || buf.frameLength == 0)
+            return;
+        float *const *data = buf.floatChannelData;
+        if (!data) return;
+        // Write through a buffer in the output file's own processing
+        // format; writeFromBuffer: rejects mismatched formats.
+        AVAudioPCMBuffer *outBuf =
+            [[AVAudioPCMBuffer alloc] initWithPCMFormat:outFile.processingFormat
+                                          frameCapacity:chunk];
+        outBuf.frameLength = buf.frameLength;
+        float *const *outData = outBuf.floatChannelData;
+        if (!outData) return;
+        for (AVAudioChannelCount c = 0; c < channels; c++)
+            for (AVAudioFrameCount i = 0; i < buf.frameLength; i++)
+                outData[c][i] = (float)(data[c][i] * gain);
+        if (![outFile writeFromBuffer:outBuf error:&err]) return;
+    }
+    outFile = nil; // close before reading back
+
+    NSData *normalized = [NSData dataWithContentsOfURL:outURL];
+    if (normalized.length == 0) return;
+    EZLogf(EZLogLevelInfo, @"CLONE",
+           @"Normalized sample: peak %.1f dBFS, speech RMS %.1f dBFS, gain %+.1f dB",
+           20.0 * log10(peak), 20.0 * log10(rms), 20.0 * log10(gain));
+    *outData = normalized;
+    *outFilename = fn;
+}
+
+- (void)submitCloneWithName:(NSString *)name jwt:(NSString *)jwt {
+    BOOL noiseRemoval = self.noiseSwitch.isOn;
+    [self setLoading:YES];
+    // Normalize + encode off the main thread; a long imported sample
+    // would otherwise freeze the UI while it decodes.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    NSData *audioData = nil;
+    NSString *audioFilename = nil;
+    [self normalizedCloneSampleData:&audioData filename:&audioFilename];
     if (audioData.length == 0) {
-        [self showAlert:NSLocalizedString(@"ElevenLabsClone.EmptyFile", @"Empty recording file alert title") message:NSLocalizedString(@"ElevenLabsClone.EmptyFileMessage", @"Empty recording file alert message")];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self setLoading:NO];
+            [self showAlert:NSLocalizedString(@"ElevenLabsClone.EmptyFile", @"Empty recording file alert title") message:NSLocalizedString(@"ElevenLabsClone.EmptyFileMessage", @"Empty recording file alert message")];
+        });
         return;
     }
-    NSString *audioB64     = [audioData base64EncodedStringWithOptions:0];
-    NSString *audioFilename = self.recordedFileURL.lastPathComponent ?: @"sample.wav";
-    BOOL noiseRemoval      = self.noiseSwitch.isOn;
-
-    [self setLoading:YES];
+    NSString *audioB64 = [audioData base64EncodedStringWithOptions:0];
     NSDictionary *payload = @{
         @"action":                    @"clone_voice",
         @"name":                      name,
@@ -1043,6 +1158,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             EZLogf(EZLogLevelInfo, @"CLONE", @"Created voice %@", voiceID);
         });
     }];
+    });
 }
 
 // ---------------------------------------------------------------------------
