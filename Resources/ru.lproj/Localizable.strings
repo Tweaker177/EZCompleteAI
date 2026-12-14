@@ -2759,3 +2759,26 @@
 "EZDubbing.CompressingVideo" = "Сжатие видео…";
 "EZDubbing.VideoTooLarge" = "Видео слишком большое";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "Это видео не удалось сжать ниже лимита загрузки. Выберите видео короче или меньше.";
+
+"EZAudioEditor.Title" = "Аудиоредактор";
+"EZAudioEditor.ImportSection" = "Импорт";
+"EZAudioEditor.TTSSection" = "Синтез речи";
+"EZAudioEditor.FXSection" = "Звуковые эффекты";
+"EZAudioEditor.Import" = "Импортировать аудио";
+"EZAudioEditor.ImportDetail" = "Выберите файл из «Файлов»";
+"EZAudioEditor.NoTTS" = "Пока нет речевых клипов";
+"EZAudioEditor.NoFX" = "Пока нет звуков";
+"EZAudioEditor.Importing" = "Импорт…";
+"EZAudioEditor.ImportFailed" = "Не удалось импортировать это аудио.";
+
+"EZTTSEdit.NoiseRemoval" = "УДАЛЕНИЕ ШУМА";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Выберите участок только с шумом и захватите его.";
+"EZTTSEdit.CaptureNoise" = "Захватить шум";
+"EZTTSEdit.RemoveNoise" = "Удалить шум";
+"EZTTSEdit.Strength" = "Сила";
+"EZTTSEdit.Before" = "До";
+"EZTTSEdit.After" = "После";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "Образец захвачен. Выберите аудио и удалите шум.";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "Выберите более длинный участок шума.";
+"EZTTSEdit.PreviewThenApply" = "Прослушайте и примените.";
+"EZTTSEdit.NoiseRemovalFailed" = "Удаление шума не удалось.";

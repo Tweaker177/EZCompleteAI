@@ -2744,3 +2744,26 @@
 "EZDubbing.CompressingVideo" = "กำลังบีบอัดวิดีโอ…";
 "EZDubbing.VideoTooLarge" = "วิดีโอใหญ่เกินไป";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "ไม่สามารถบีบอัดวิดีโอนี้ให้ต่ำกว่าขีดจำกัดการอัปโหลดได้ โปรดเลือกวิดีโอที่สั้นกว่าหรือเล็กกว่า";
+
+"EZAudioEditor.Title" = "ตัวแก้ไขเสียง";
+"EZAudioEditor.ImportSection" = "นำเข้า";
+"EZAudioEditor.TTSSection" = "ข้อความเป็นเสียงพูด";
+"EZAudioEditor.FXSection" = "เอฟเฟกต์เสียง";
+"EZAudioEditor.Import" = "นำเข้าเสียง";
+"EZAudioEditor.ImportDetail" = "เลือกไฟล์จากไฟล์";
+"EZAudioEditor.NoTTS" = "ยังไม่มีคลิปเสียงพูด";
+"EZAudioEditor.NoFX" = "ยังไม่มีเสียง";
+"EZAudioEditor.Importing" = "กำลังนำเข้า…";
+"EZAudioEditor.ImportFailed" = "นำเข้าเสียงนั้นไม่ได้";
+
+"EZTTSEdit.NoiseRemoval" = "การลดเสียงรบกวน";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "เลือกเสียงที่มีแต่เสียงรบกวนแล้วจับตัวอย่าง";
+"EZTTSEdit.CaptureNoise" = "จับเสียงรบกวน";
+"EZTTSEdit.RemoveNoise" = "ลบเสียงรบกวน";
+"EZTTSEdit.Strength" = "ความแรง";
+"EZTTSEdit.Before" = "ก่อน";
+"EZTTSEdit.After" = "หลัง";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "จับตัวอย่างแล้ว เลือกเสียงแล้วลบเสียงรบกวน";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "เลือกช่วงเสียงรบกวนที่ยาวกว่า";
+"EZTTSEdit.PreviewThenApply" = "ฟังตัวอย่างแล้วใช้";
+"EZTTSEdit.NoiseRemovalFailed" = "การลบเสียงรบกวนล้มเหลว";

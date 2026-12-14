@@ -2744,3 +2744,26 @@
 "EZDubbing.CompressingVideo" = "Video wird komprimiert…";
 "EZDubbing.VideoTooLarge" = "Video zu groß";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "Dieses Video konnte nicht unter das Upload-Limit komprimiert werden. Bitte wähle ein kürzeres oder kleineres Video.";
+
+"EZAudioEditor.Title" = "Audio-Editor";
+"EZAudioEditor.ImportSection" = "Importieren";
+"EZAudioEditor.TTSSection" = "Text zu Sprache";
+"EZAudioEditor.FXSection" = "Soundeffekte";
+"EZAudioEditor.Import" = "Audio importieren";
+"EZAudioEditor.ImportDetail" = "Wähle eine Datei aus Dateien";
+"EZAudioEditor.NoTTS" = "Noch keine Sprachclips";
+"EZAudioEditor.NoFX" = "Noch keine Sounds";
+"EZAudioEditor.Importing" = "Importieren…";
+"EZAudioEditor.ImportFailed" = "Dieses Audio konnte nicht importiert werden.";
+
+"EZTTSEdit.NoiseRemoval" = "RAUSCHUNTERDRÜCKUNG";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Nur-Rauschen-Audio auswählen und erfassen.";
+"EZTTSEdit.CaptureNoise" = "Rauschen erfassen";
+"EZTTSEdit.RemoveNoise" = "Rauschen entfernen";
+"EZTTSEdit.Strength" = "Stärke";
+"EZTTSEdit.Before" = "Vorher";
+"EZTTSEdit.After" = "Nachher";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "Rauschprobe erfasst. Audio auswählen und Rauschen entfernen.";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "Längeren Nur-Rauschen-Abschnitt auswählen.";
+"EZTTSEdit.PreviewThenApply" = "Vorschau anhören, dann anwenden.";
+"EZTTSEdit.NoiseRemovalFailed" = "Rauschunterdrückung fehlgeschlagen.";

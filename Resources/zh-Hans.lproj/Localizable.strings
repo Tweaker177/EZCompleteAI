@@ -2744,3 +2744,26 @@
 "EZDubbing.CompressingVideo" = "正在压缩视频…";
 "EZDubbing.VideoTooLarge" = "视频过大";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "此视频无法压缩到上传限制以下。请选择更短或更小的视频。";
+
+"EZAudioEditor.Title" = "音频编辑器";
+"EZAudioEditor.ImportSection" = "导入";
+"EZAudioEditor.TTSSection" = "文本转语音";
+"EZAudioEditor.FXSection" = "音效";
+"EZAudioEditor.Import" = "导入音频";
+"EZAudioEditor.ImportDetail" = "从“文件”中选择";
+"EZAudioEditor.NoTTS" = "暂无语音片段";
+"EZAudioEditor.NoFX" = "暂无声音";
+"EZAudioEditor.Importing" = "正在导入…";
+"EZAudioEditor.ImportFailed" = "无法导入该音频。";
+
+"EZTTSEdit.NoiseRemoval" = "降噪";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "选择只有噪声的音频并捕获。";
+"EZTTSEdit.CaptureNoise" = "捕获噪声";
+"EZTTSEdit.RemoveNoise" = "去除噪声";
+"EZTTSEdit.Strength" = "强度";
+"EZTTSEdit.Before" = "之前";
+"EZTTSEdit.After" = "之后";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "已捕获噪声样本。选择音频后去除噪声。";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "选择更长的纯噪声段。";
+"EZTTSEdit.PreviewThenApply" = "预览后应用。";
+"EZTTSEdit.NoiseRemovalFailed" = "降噪失败。";
