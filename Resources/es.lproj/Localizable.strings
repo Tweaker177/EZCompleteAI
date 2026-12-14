@@ -585,6 +585,23 @@
 "EZFileExplorer.SortSize" = "Tamaño";
 "EZFileExplorer.Temporary" = "Archivos temporales";
 "EZFileExplorer.Trash" = "Papelera";
+"EZFileExplorer.SectionDubbing" = "Doblaje";
+"EZFileExplorer.DubbingOutputs" = "Videos doblados";
+"EZFileExplorer.DubbingSources" = "Originales de doblaje";
+"EZFileExplorer.DubbingIncoming" = "Entrantes de doblaje";
+"EZFileExplorer.DubbedVideoFile" = "Video doblado";
+"EZFileExplorer.OriginalVideoFile" = "Video original";
+"EZFileExplorer.OriginalAudioFile" = "Audio original";
+"EZFileExplorer.IncomingVideoFile" = "Video entrante";
+"EZFileExplorer.IncomingAudioFile" = "Audio entrante";
+"EZDubbing.Export" = "Exportar";
+"EZDubbing.ExportDubbed" = "Exportar doblado";
+"EZDubbing.ExportOriginal" = "Exportar original";
+"EZDubbing.ExportBoth" = "Exportar ambos";
+"EZDubbing.DubbedVideoFile" = "Video doblado";
+"EZDubbing.DubbedAudioFile" = "Audio doblado";
+"EZDubbing.OriginalVideoFile" = "Video original";
+"EZDubbing.OriginalAudioFile" = "Audio original";
 "EZNav.Files" = "Archivos";
 
 // File explorer
@@ -1110,6 +1127,7 @@
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 monedas por 10 segundos, redondeado hacia arriba.";
 "EZDubbing.ChooseFile" = "Elegir archivo";
 "EZDubbing.RecordVideo" = "Grabar video";
+"EZDubbing.Or" = "O";
 "EZDubbing.CameraUnavailable" = "Cámara no disponible";
 "EZDubbing.ThisDeviceHasNoCameraAvailable" = "Este dispositivo no tiene una cámara disponible para grabar.";
 "EZDubbing.Spanish" = "Español";

@@ -391,6 +391,86 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 @end
 
+
+// Styled export choice: dubbed, original, or both. No system action
+// sheet anywhere in the app — this is a small card of pill buttons in
+// the app's own design language.
+@interface EZDubbingExportSheetViewController : UIViewController
+@property (nonatomic) BOOL hasOriginal;
+@property (nonatomic, copy) void (^onChoice)(NSInteger choice); // 0 dubbed, 1 original, 2 both
+@end
+
+@implementation EZDubbingExportSheetViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [EZTheme chatBackgroundColor];
+    self.title = NSLocalizedString(@"EZDubbing.Export", nil);
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
+        initWithTitle:NSLocalizedString(@"EZDubbing.Cancel", nil)
+                style:UIBarButtonItemStylePlain
+               target:self
+               action:@selector(cancelExport)];
+    UIStackView *stack = [[UIStackView alloc] init];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 14;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:stack];
+    [stack addArrangedSubview:[self exportButtonWithTitle:
+        NSLocalizedString(@"EZDubbing.ExportDubbed", nil) tag:0 primary:YES]];
+    if (self.hasOriginal) {
+        [stack addArrangedSubview:[self exportButtonWithTitle:
+            NSLocalizedString(@"EZDubbing.ExportOriginal", nil) tag:1 primary:NO]];
+        [stack addArrangedSubview:[self exportButtonWithTitle:
+            NSLocalizedString(@"EZDubbing.ExportBoth", nil) tag:2 primary:NO]];
+    }
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.topAnchor constraintEqualToAnchor:safe.topAnchor constant:24],
+        [stack.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
+        [stack.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
+    ]];
+}
+
+- (UIButton *)exportButtonWithTitle:(NSString *)title
+                                tag:(NSInteger)tag
+                            primary:(BOOL)primary {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    button.tag = tag;
+    [button setTitle:title forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
+    button.layer.cornerRadius = 28;
+    button.clipsToBounds = YES;
+    if (primary) {
+        [button setBackgroundImage:[EZTheme primaryGradientImage]
+                          forState:UIControlStateNormal];
+        [button setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
+    } else {
+        button.layer.borderWidth = 1.5;
+        button.layer.borderColor = [EZTheme goldColor].CGColor;
+        [button setTitleColor:[EZTheme primaryTextColor]
+                     forState:UIControlStateNormal];
+    }
+    [button addTarget:self
+               action:@selector(exportChosen:)
+     forControlEvents:UIControlEventTouchUpInside];
+    [button.heightAnchor constraintEqualToConstant:56].active = YES;
+    return button;
+}
+
+- (void)exportChosen:(UIButton *)sender {
+    NSInteger choice = sender.tag;
+    void (^callback)(NSInteger) = self.onChoice;
+    [self dismissViewControllerAnimated:YES completion:^{
+        if (callback) callback(choice);
+    }];
+}
+
+- (void)cancelExport {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+@end
+
 // Original vs dubbed, compared directly: videos side by side, audio
 // stacked original-above-dubbed. Play Both starts them together.
 @interface EZDubbingCompareViewController : UIViewController
@@ -500,10 +580,60 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 
 - (void)shareDubbed {
-    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[self.dubbedURL] applicationActivities:nil];
-    share.popoverPresentationController.sourceView = self.view;
-    share.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds), 1, 1);
-    [self presentViewController:share animated:YES completion:nil];
+    EZDubbingExportSheetViewController *sheet =
+        [[EZDubbingExportSheetViewController alloc] init];
+    sheet.hasOriginal = self.originalURL != nil;
+    __weak typeof(self) weakSelf = self;
+    sheet.onChoice = ^(NSInteger choice) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self) return;
+        NSMutableArray<NSURL *> *items = [NSMutableArray array];
+        if (choice == 0 || choice == 2) {
+            [items addObject:[self exportCopyOfURL:self.dubbedURL
+                                        namedStem:NSLocalizedString(
+                                            self.dubbedIsVideo
+                                                ? @"EZDubbing.DubbedVideoFile"
+                                                : @"EZDubbing.DubbedAudioFile",
+                                            nil)]];
+        }
+        if ((choice == 1 || choice == 2) && self.originalURL) {
+            [items addObject:[self exportCopyOfURL:self.originalURL
+                                        namedStem:NSLocalizedString(
+                                            self.originalIsVideo
+                                                ? @"EZDubbing.OriginalVideoFile"
+                                                : @"EZDubbing.OriginalAudioFile",
+                                            nil)]];
+        }
+        if (!items.count) return;
+        UIActivityViewController *share = [[UIActivityViewController alloc]
+            initWithActivityItems:items applicationActivities:nil];
+        share.popoverPresentationController.sourceView = self.view;
+        share.popoverPresentationController.sourceRect =
+            CGRectMake(CGRectGetMidX(self.view.bounds),
+                       CGRectGetMidY(self.view.bounds), 1, 1);
+        [self presentViewController:share animated:YES completion:nil];
+    };
+    UINavigationController *navigation =
+        [[UINavigationController alloc] initWithRootViewController:sheet];
+    navigation.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+    navigation.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    navigation.navigationBar.tintColor = [EZTheme goldColor];
+    navigation.modalPresentationStyle = UIModalPresentationPageSheet;
+    [self presentViewController:navigation animated:YES completion:nil];
+}
+
+/// A copy under a human name for the share sheet — on disk these files
+/// are job-id names nobody should have to read. Falls back to the
+/// original URL when the copy fails.
+- (NSURL *)exportCopyOfURL:(NSURL *)url namedStem:(NSString *)stem {
+    NSString *ext = url.pathExtension;
+    NSString *name = ext.length ? [stem stringByAppendingPathExtension:ext] : stem;
+    NSURL *destination = [[NSURL fileURLWithPath:NSTemporaryDirectory()]
+        URLByAppendingPathComponent:name];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    [fm removeItemAtURL:destination error:nil];
+    return [fm copyItemAtURL:url toURL:destination error:nil]
+        ? destination : url;
 }
 
 - (void)closeCompare {
@@ -589,7 +719,14 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     container.translatesAutoresizingMaskIntoConstraints = NO;
     self.createStack = container;
     [createScroll addSubview:container];
-    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, self.recordButton, self.fileLabel]];
+    UILabel *orLabel = [[UILabel alloc] init];
+    orLabel.text = NSLocalizedString(@"EZDubbing.Or", nil);
+    orLabel.font = [UIFont systemFontOfSize:28 weight:UIFontWeightBlack];
+    orLabel.textColor = [EZTheme primaryTextColor];
+    orLabel.textAlignment = NSTextAlignmentCenter;
+    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, orLabel, self.recordButton, self.fileLabel]];
+    [step1 setCustomSpacing:18 afterView:self.chooseButton];
+    [step1 setCustomSpacing:18 afterView:orLabel];
     UIStackView *step2 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step2U00b7SelectLanguage", nil)], self.languageButton]];
     UIStackView *step3 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step3", nil)], self.startButton, self.messageLabel]];
     for (UIStackView *step in @[step1, step2, step3]) [container addSubview:step];

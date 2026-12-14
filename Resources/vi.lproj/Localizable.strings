@@ -563,6 +563,23 @@
 "EZFileExplorer.SortSize" = "Kích thước";
 "EZFileExplorer.Temporary" = "Tệp tạm";
 "EZFileExplorer.Trash" = "Thùng rác";
+"EZFileExplorer.SectionDubbing" = "Lồng tiếng";
+"EZFileExplorer.DubbingOutputs" = "Video lồng tiếng";
+"EZFileExplorer.DubbingSources" = "Bản gốc lồng tiếng";
+"EZFileExplorer.DubbingIncoming" = "Video đến lồng tiếng";
+"EZFileExplorer.DubbedVideoFile" = "Video lồng tiếng";
+"EZFileExplorer.OriginalVideoFile" = "Video gốc";
+"EZFileExplorer.OriginalAudioFile" = "Âm thanh gốc";
+"EZFileExplorer.IncomingVideoFile" = "Video đến";
+"EZFileExplorer.IncomingAudioFile" = "Âm thanh đến";
+"EZDubbing.Export" = "Xuất";
+"EZDubbing.ExportDubbed" = "Xuất bản lồng tiếng";
+"EZDubbing.ExportOriginal" = "Xuất bản gốc";
+"EZDubbing.ExportBoth" = "Xuất cả hai";
+"EZDubbing.DubbedVideoFile" = "Video lồng tiếng";
+"EZDubbing.DubbedAudioFile" = "Âm thanh lồng tiếng";
+"EZDubbing.OriginalVideoFile" = "Video gốc";
+"EZDubbing.OriginalAudioFile" = "Âm thanh gốc";
 "EZNav.Files" = "Tệp";
 
 // File explorer
@@ -1108,6 +1125,7 @@
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 xu mỗi 10 giây, làm tròn lên.";
 "EZDubbing.ChooseFile" = "Chọn tệp";
 "EZDubbing.RecordVideo" = "Quay video";
+"EZDubbing.Or" = "Hoặc";
 "EZDubbing.CameraUnavailable" = "Camera không khả dụng";
 "EZDubbing.ThisDeviceHasNoCameraAvailable" = "Thiết bị này không có camera để quay.";
 "EZDubbing.Spanish" = "Tiếng Tây Ban Nha";

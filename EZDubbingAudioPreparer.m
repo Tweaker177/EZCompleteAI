@@ -1,6 +1,9 @@
 #import "EZDubbingAudioPreparer.h"
+#import "EZTheme.h"
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
+#import <QuartzCore/QuartzCore.h>
+#import <UIKit/UIKit.h>
 
 static NSString * const EZDubbingAudioErrorDomain = @"EZDubbingAudioPreparer";
 static const uint32_t EZDubbingSampleRate = 16000;
@@ -273,6 +276,79 @@ static NSData *EZDubbingWAVHeader(uint32_t pcmLength) {
             return;
         }
         compositionVideo.preferredTransform = videoTrack.preferredTransform;
+        // Watermark the dubbed output bottom-right: "EZ" gold,
+        // "CompleteAI" white, matching the win-clip branding. The
+        // original source file is never touched.
+        CGSize naturalSize = videoTrack.naturalSize;
+        CGRect transformed = CGRectApplyAffineTransform(CGRectMake(0, 0, naturalSize.width, naturalSize.height),
+                                                        videoTrack.preferredTransform);
+        CGSize renderSize = CGSizeMake(fabs(transformed.size.width), fabs(transformed.size.height));
+        AVMutableVideoComposition *videoComposition = nil;
+        if (renderSize.width > 0 && renderSize.height > 0) {
+            videoComposition = [AVMutableVideoComposition videoComposition];
+            videoComposition.renderSize = renderSize;
+            float frameRate = videoTrack.nominalFrameRate;
+            videoComposition.frameDuration = CMTimeMake(1, frameRate > 0 ? (int32_t)lroundf(frameRate) : 30);
+            AVMutableVideoCompositionInstruction *instruction = [AVMutableVideoCompositionInstruction videoCompositionInstruction];
+            instruction.timeRange = CMTimeRangeMake(kCMTimeZero, videoDuration);
+            AVMutableVideoCompositionLayerInstruction *layerInstruction =
+                [AVMutableVideoCompositionLayerInstruction videoCompositionLayerInstructionWithAssetTrack:compositionVideo];
+            [layerInstruction setTransform:videoTrack.preferredTransform atTime:kCMTimeZero];
+            instruction.layerInstructions = @[layerInstruction];
+            videoComposition.instructions = @[instruction];
+
+            CGFloat fontSize = MAX(13.0, renderSize.width * 0.040);
+            UIFont *font = [UIFont fontWithName:@"AvenirNext-DemiBoldItalic" size:fontSize]
+                ?: [UIFont boldSystemFontOfSize:fontSize];
+            NSMutableAttributedString *brand = [[NSMutableAttributedString alloc]
+                initWithString:@"EZCompleteAI"
+                    attributes:@{NSFontAttributeName: font,
+                                 NSForegroundColorAttributeName: [UIColor whiteColor],
+                                 NSKernAttributeName: @(0.8)}];
+            [brand addAttribute:NSForegroundColorAttributeName value:[EZTheme goldColor] range:NSMakeRange(0, 2)];
+            CGSize brandSize = brand.size;
+            CGFloat margin = MAX(10.0, renderSize.width * 0.03);
+            // Italic glyphs lean past the measured advance; extra right
+            // room keeps the "AI" off the edge (same fix as win clips).
+            CGFloat rightMargin = margin + brandSize.height * 0.35;
+            CGFloat padX = fontSize * 0.45;
+            CGFloat padY = fontSize * 0.28;
+
+            CALayer *parentLayer = [CALayer layer];
+            parentLayer.frame = CGRectMake(0, 0, renderSize.width, renderSize.height);
+            CALayer *videoLayer = [CALayer layer];
+            videoLayer.frame = parentLayer.frame;
+            [parentLayer addSublayer:videoLayer];
+
+            // Animation-tool layers use a bottom-left origin, so a small
+            // y is the bottom of the frame.
+            CALayer *backing = [CALayer layer];
+            backing.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35].CGColor;
+            backing.cornerRadius = fontSize * 0.35;
+            backing.frame = CGRectMake(renderSize.width - brandSize.width - rightMargin - padX,
+                                       margin * 0.55 - padY,
+                                       brandSize.width + padX * 2,
+                                       brandSize.height + padY * 2);
+            [parentLayer addSublayer:backing];
+
+            CATextLayer *textLayer = [CATextLayer layer];
+            textLayer.string = brand;
+            textLayer.alignmentMode = kCAAlignmentLeft;
+            textLayer.contentsScale = 2.0;
+            textLayer.shadowColor = [UIColor blackColor].CGColor;
+            textLayer.shadowOpacity = 0.6;
+            textLayer.shadowRadius = 2.0;
+            textLayer.shadowOffset = CGSizeMake(0, -1);
+            textLayer.frame = CGRectMake(renderSize.width - brandSize.width - rightMargin,
+                                          margin * 0.55,
+                                          brandSize.width + brandSize.height * 0.35,
+                                          brandSize.height);
+            [parentLayer addSublayer:textLayer];
+
+            videoComposition.animationTool =
+                [AVVideoCompositionCoreAnimationTool videoCompositionCoreAnimationToolWithPostProcessingAsVideoLayer:videoLayer
+                                                                                                              inLayer:parentLayer];
+        }
         NSURL *destination = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
             [NSString stringWithFormat:@"ez-dubbed-%@.mp4", NSUUID.UUID.UUIDString]]];
         AVAssetExportSession *export = [[AVAssetExportSession alloc] initWithAsset:composition presetName:AVAssetExportPresetHighestQuality];
@@ -287,6 +363,7 @@ static NSData *EZDubbingWAVHeader(uint32_t pcmLength) {
         export.outputURL = destination;
         export.outputFileType = AVFileTypeMPEG4;
         export.shouldOptimizeForNetworkUse = YES;
+        if (videoComposition) export.videoComposition = videoComposition;
         [export exportAsynchronouslyWithCompletionHandler:^{
             NSError *failure = nil;
             if (export.status != AVAssetExportSessionStatusCompleted) {

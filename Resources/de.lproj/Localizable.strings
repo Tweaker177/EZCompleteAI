@@ -563,6 +563,23 @@
 "EZFileExplorer.SortSize" = "Größe";
 "EZFileExplorer.Temporary" = "Temporäre Dateien";
 "EZFileExplorer.Trash" = "Papierkorb";
+"EZFileExplorer.SectionDubbing" = "Synchronisation";
+"EZFileExplorer.DubbingOutputs" = "Synchronisierte Videos";
+"EZFileExplorer.DubbingSources" = "Synchron-Originale";
+"EZFileExplorer.DubbingIncoming" = "Synchron-Eingang";
+"EZFileExplorer.DubbedVideoFile" = "Synchronisiertes Video";
+"EZFileExplorer.OriginalVideoFile" = "Originalvideo";
+"EZFileExplorer.OriginalAudioFile" = "Originalaudio";
+"EZFileExplorer.IncomingVideoFile" = "Eingehendes Video";
+"EZFileExplorer.IncomingAudioFile" = "Eingehendes Audio";
+"EZDubbing.Export" = "Exportieren";
+"EZDubbing.ExportDubbed" = "Synchronisiertes exportieren";
+"EZDubbing.ExportOriginal" = "Original exportieren";
+"EZDubbing.ExportBoth" = "Beide exportieren";
+"EZDubbing.DubbedVideoFile" = "Synchronisiertes Video";
+"EZDubbing.DubbedAudioFile" = "Synchronisiertes Audio";
+"EZDubbing.OriginalVideoFile" = "Originalvideo";
+"EZDubbing.OriginalAudioFile" = "Originalaudio";
 "EZNav.Files" = "Dateien";
 
 // File explorer
@@ -1108,6 +1125,7 @@
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 Coins pro 10 Sekunden, aufgerundet.";
 "EZDubbing.ChooseFile" = "Datei auswählen";
 "EZDubbing.RecordVideo" = "Video aufnehmen";
+"EZDubbing.Or" = "Oder";
 "EZDubbing.CameraUnavailable" = "Kamera nicht verfügbar";
 "EZDubbing.ThisDeviceHasNoCameraAvailable" = "Auf diesem Gerät ist keine Kamera für Aufnahmen verfügbar.";
 "EZDubbing.Spanish" = "Spanisch";

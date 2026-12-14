@@ -3232,9 +3232,11 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 }
 
 - (void)styleNavBar {
+    // Music-video pick mode has no nav title: the Make Video button already
+    // says it, and a title squeezed between the bar buttons only truncates.
     self.title = self.chatAttachmentSelectionMode
         ? @"Attach from Gallery"
-        : (self.musicVideoPickMode ? @"Make Music Video" : NSLocalizedString(@"EZGallery.Title", nil));
+        : (self.musicVideoPickMode ? nil : NSLocalizedString(@"EZGallery.Title", nil));
 
     self.navigationController.navigationBar.standardAppearance   = [EZTheme navigationBarAppearance];
     self.navigationController.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];

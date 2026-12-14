@@ -585,6 +585,23 @@
 "EZFileExplorer.SortSize" = "Taille";
 "EZFileExplorer.Temporary" = "Fichiers temporaires";
 "EZFileExplorer.Trash" = "Corbeille";
+"EZFileExplorer.SectionDubbing" = "Doublage";
+"EZFileExplorer.DubbingOutputs" = "Vidéos doublées";
+"EZFileExplorer.DubbingSources" = "Originaux de doublage";
+"EZFileExplorer.DubbingIncoming" = "Entrants de doublage";
+"EZFileExplorer.DubbedVideoFile" = "Vidéo doublée";
+"EZFileExplorer.OriginalVideoFile" = "Vidéo originale";
+"EZFileExplorer.OriginalAudioFile" = "Audio original";
+"EZFileExplorer.IncomingVideoFile" = "Vidéo entrante";
+"EZFileExplorer.IncomingAudioFile" = "Audio entrant";
+"EZDubbing.Export" = "Exporter";
+"EZDubbing.ExportDubbed" = "Exporter la version doublée";
+"EZDubbing.ExportOriginal" = "Exporter l'original";
+"EZDubbing.ExportBoth" = "Exporter les deux";
+"EZDubbing.DubbedVideoFile" = "Vidéo doublée";
+"EZDubbing.DubbedAudioFile" = "Audio doublé";
+"EZDubbing.OriginalVideoFile" = "Vidéo originale";
+"EZDubbing.OriginalAudioFile" = "Audio original";
 "EZNav.Files" = "Fichiers";
 
 // File explorer
@@ -1110,6 +1127,7 @@
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 pièces par 10 secondes, arrondi au supérieur.";
 "EZDubbing.ChooseFile" = "Choisir un fichier";
 "EZDubbing.RecordVideo" = "Enregistrer une vidéo";
+"EZDubbing.Or" = "Ou";
 "EZDubbing.CameraUnavailable" = "Caméra indisponible";
 "EZDubbing.ThisDeviceHasNoCameraAvailable" = "Aucune caméra n'est disponible pour enregistrer sur cet appareil.";
 "EZDubbing.Spanish" = "Espagnol";

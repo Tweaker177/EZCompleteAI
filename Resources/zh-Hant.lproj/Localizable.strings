@@ -603,6 +603,23 @@
 "EZFileExplorer.SortSize" = "大小";
 "EZFileExplorer.Temporary" = "暫存檔";
 "EZFileExplorer.Trash" = "垃圾桶";
+"EZFileExplorer.SectionDubbing" = "配音";
+"EZFileExplorer.DubbingOutputs" = "配音影片";
+"EZFileExplorer.DubbingSources" = "配音原檔";
+"EZFileExplorer.DubbingIncoming" = "配音傳入";
+"EZFileExplorer.DubbedVideoFile" = "配音影片";
+"EZFileExplorer.OriginalVideoFile" = "原始影片";
+"EZFileExplorer.OriginalAudioFile" = "原始音訊";
+"EZFileExplorer.IncomingVideoFile" = "傳入影片";
+"EZFileExplorer.IncomingAudioFile" = "傳入音訊";
+"EZDubbing.Export" = "匯出";
+"EZDubbing.ExportDubbed" = "匯出配音版";
+"EZDubbing.ExportOriginal" = "匯出原版";
+"EZDubbing.ExportBoth" = "匯出兩者";
+"EZDubbing.DubbedVideoFile" = "配音影片";
+"EZDubbing.DubbedAudioFile" = "配音音訊";
+"EZDubbing.OriginalVideoFile" = "原始影片";
+"EZDubbing.OriginalAudioFile" = "原始音訊";
 "EZNav.Files" = "檔案";
 
 // File explorer
@@ -1123,6 +1140,7 @@
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "每 10 秒 21 金幣，無條件進位。";
 "EZDubbing.ChooseFile" = "選擇檔案";
 "EZDubbing.RecordVideo" = "錄製影片";
+"EZDubbing.Or" = "或";
 "EZDubbing.CameraUnavailable" = "相機不可用";
 "EZDubbing.ThisDeviceHasNoCameraAvailable" = "此裝置沒有可用於錄製的相機。";
 "EZDubbing.Spanish" = "西班牙語";
