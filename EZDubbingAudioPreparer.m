@@ -230,15 +230,13 @@ static NSData *EZDubbingWAVHeader(uint32_t pcmLength) {
             [self exportVideoAsset:asset ladder:ladder index:index + 1 targetBytes:targetBytes originalBytes:originalBytes completion:completion];
             return;
         }
-        // Keep the original when compression bought nothing meaningful on
-        // a file already under the ceiling — re-encoding only loses quality.
+        // Keep the original when compression bought nothing meaningful:
+        // under 10% saved on a file already under the ceiling, or an
+        // output no smaller than the source at any size (a small-frame
+        // source can re-encode larger) — re-encoding only loses quality.
+        // The caller size-checks the file it ends up with either way.
         BOOL negligible = outputBytes >= (uint64_t)(originalBytes * 0.9);
-        if (negligible && originalBytes <= targetBytes) {
-            [[NSFileManager defaultManager] removeItemAtURL:destination error:nil];
-            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, nil); });
-            return;
-        }
-        if (outputBytes >= originalBytes && originalBytes <= targetBytes) {
+        if ((negligible && originalBytes <= targetBytes) || outputBytes >= originalBytes) {
             [[NSFileManager defaultManager] removeItemAtURL:destination error:nil];
             dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, nil); });
             return;
@@ -282,7 +280,10 @@ static NSData *EZDubbingWAVHeader(uint32_t pcmLength) {
         CGSize naturalSize = videoTrack.naturalSize;
         CGRect transformed = CGRectApplyAffineTransform(CGRectMake(0, 0, naturalSize.width, naturalSize.height),
                                                         videoTrack.preferredTransform);
-        CGSize renderSize = CGSizeMake(fabs(transformed.size.width), fabs(transformed.size.height));
+        // H.264 export wants even dimensions; an odd-sized source
+        // would fail the whole rebuild (and lose the watermark).
+        CGSize renderSize = CGSizeMake(floor(fabs(transformed.size.width) / 2.0) * 2.0,
+                                       floor(fabs(transformed.size.height) / 2.0) * 2.0);
         AVMutableVideoComposition *videoComposition = nil;
         if (renderSize.width > 0 && renderSize.height > 0) {
             videoComposition = [AVMutableVideoComposition videoComposition];

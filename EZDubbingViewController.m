@@ -587,31 +587,35 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     sheet.onChoice = ^(NSInteger choice) {
         __strong typeof(weakSelf) self = weakSelf;
         if (!self) return;
-        NSMutableArray<NSURL *> *items = [NSMutableArray array];
+        NSMutableArray<NSArray *> *wanted = [NSMutableArray array];
         if (choice == 0 || choice == 2) {
-            [items addObject:[self exportCopyOfURL:self.dubbedURL
-                                        namedStem:NSLocalizedString(
-                                            self.dubbedIsVideo
-                                                ? @"EZDubbing.DubbedVideoFile"
-                                                : @"EZDubbing.DubbedAudioFile",
-                                            nil)]];
+            [wanted addObject:@[self.dubbedURL, NSLocalizedString(
+                self.dubbedIsVideo ? @"EZDubbing.DubbedVideoFile"
+                                   : @"EZDubbing.DubbedAudioFile", nil)]];
         }
         if ((choice == 1 || choice == 2) && self.originalURL) {
-            [items addObject:[self exportCopyOfURL:self.originalURL
-                                        namedStem:NSLocalizedString(
-                                            self.originalIsVideo
-                                                ? @"EZDubbing.OriginalVideoFile"
-                                                : @"EZDubbing.OriginalAudioFile",
-                                            nil)]];
+            [wanted addObject:@[self.originalURL, NSLocalizedString(
+                self.originalIsVideo ? @"EZDubbing.OriginalVideoFile"
+                                     : @"EZDubbing.OriginalAudioFile", nil)]];
         }
-        if (!items.count) return;
-        UIActivityViewController *share = [[UIActivityViewController alloc]
-            initWithActivityItems:items applicationActivities:nil];
-        share.popoverPresentationController.sourceView = self.view;
-        share.popoverPresentationController.sourceRect =
-            CGRectMake(CGRectGetMidX(self.view.bounds),
-                       CGRectGetMidY(self.view.bounds), 1, 1);
-        [self presentViewController:share animated:YES completion:nil];
+        if (!wanted.count) return;
+        // Renaming for the share sheet can mean copying two videos;
+        // never do that on the main thread.
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSMutableArray<NSURL *> *items = [NSMutableArray array];
+            for (NSArray *pair in wanted) {
+                [items addObject:[self exportCopyOfURL:pair[0] namedStem:pair[1]]];
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                UIActivityViewController *share = [[UIActivityViewController alloc]
+                    initWithActivityItems:items applicationActivities:nil];
+                share.popoverPresentationController.sourceView = self.view;
+                share.popoverPresentationController.sourceRect =
+                    CGRectMake(CGRectGetMidX(self.view.bounds),
+                               CGRectGetMidY(self.view.bounds), 1, 1);
+                [self presentViewController:share animated:YES completion:nil];
+            });
+        });
     };
     UINavigationController *navigation =
         [[UINavigationController alloc] initWithRootViewController:sheet];
@@ -632,6 +636,9 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         URLByAppendingPathComponent:name];
     NSFileManager *fm = [NSFileManager defaultManager];
     [fm removeItemAtURL:destination error:nil];
+    // A hard link renames instantly without duplicating the bytes;
+    // fall back to a real copy when linking is not possible.
+    if ([fm linkItemAtURL:url toURL:destination error:nil]) return destination;
     return [fm copyItemAtURL:url toURL:destination error:nil]
         ? destination : url;
 }
@@ -955,8 +962,6 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                 });
                 [EZDubbingAudioPreparer compressVideoURL:copyURL targetBytes:30000000ULL completion:^(NSURL *compressedURL, NSError *compressError) {
                     BOOL current = (self.wavURL == wavURL);
-                    NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:copyURL.path error:nil];
-                    uint64_t originalBytes = [attrs[NSFileSize] unsignedLongLongValue];
                     NSURL *finalURL = copyURL;
                     if (compressedURL) {
                         NSString *compressedName = [[@"current-" stringByAppendingString:[[NSUUID UUID] UUIDString]] stringByAppendingPathExtension:@"mp4"];
@@ -968,10 +973,14 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                             [[NSFileManager defaultManager] removeItemAtURL:compressedURL error:nil];
                         }
                     }
-                    if (compressError && originalBytes > 67108864ULL) {
-                        // Over the 64 MB bucket cap and compression failed:
-                        // the upload cannot succeed, so say so now.
-                        [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
+                    NSDictionary *finalAttrs = [[NSFileManager defaultManager] attributesOfItemAtPath:finalURL.path error:nil];
+                    uint64_t finalBytes = [finalAttrs[NSFileSize] unsignedLongLongValue];
+                    if (finalBytes > 67108864ULL) {
+                        // Still over the 64 MB bucket cap — compression
+                        // failed, or even the lowest preset could not get
+                        // a long video under it. The upload cannot
+                        // succeed, so say so now instead of at upload.
+                        [[NSFileManager defaultManager] removeItemAtURL:finalURL error:nil];
                         if (current) {
                             self.videoCopyPending = NO;
                             self.busy = NO;
