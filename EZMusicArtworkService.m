@@ -90,6 +90,7 @@ static NSString * const kEZMusicArtworkDisabledDefaultsKey = @"musicAutoArtworkD
     self = [super init];
     if (!self) return nil;
     _imageCache = [[NSCache alloc] init];
+    _imageCache.totalCostLimit = 32 * 1024 * 1024; // decoded cover art, bounded by bytes
     _inFlightEntryIDs = [NSMutableSet set];
     _attemptedEntryIDs = [NSMutableSet set];
     _requestCompletions = [NSMutableDictionary dictionary];
@@ -133,7 +134,7 @@ static NSString * const kEZMusicArtworkDisabledDefaultsKey = @"musicAutoArtworkD
     if (!fileURL) return nil;
     NSData *data = [NSData dataWithContentsOfURL:fileURL];
     UIImage *image = data.length > 0 ? [UIImage imageWithData:data] : nil;
-    if (image) [self.imageCache setObject:image forKey:entryID];
+    if (image) [self.imageCache setObject:image forKey:entryID cost:(NSUInteger)(image.size.width * image.scale * image.size.height * image.scale * 4)];
     return image;
 }
 
@@ -490,7 +491,7 @@ static NSString * const kEZMusicArtworkDisabledDefaultsKey = @"musicAutoArtworkD
             return;
         }
         dispatch_async(dispatch_get_main_queue(), ^{
-            [self.imageCache setObject:scaled forKey:entryID];
+            [self.imageCache setObject:scaled forKey:entryID cost:(NSUInteger)(scaled.size.width * scaled.scale * scaled.size.height * scaled.scale * 4)];
             [self.inFlightEntryIDs removeObject:entryID];
             EZLogf(EZLogLevelInfo, @"MusicArt", @"Saved cover art for %@", entryID);
             [self reportOutcomeForEntryID:entryID success:YES reason:nil];

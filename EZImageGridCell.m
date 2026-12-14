@@ -408,9 +408,12 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
         // Load image async
         NSString *path = paths[(NSUInteger)i];
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            UIImage *img = EZImageFromFilePath(path);
+            // Grid tile, not full-screen: cap the decode. Full-size
+            // images (and every frame of a GIF) for a screenful of
+            // chat cells is how memory reaches gigabytes.
+            UIImage *img = EZImageFromFilePathWithMaxDimension(path, 720);
             dispatch_async(dispatch_get_main_queue(), ^{
-                if (iv.tag == i) iv.image = img;
+                if (iv.tag == i && [self.currentPaths containsObject:path]) iv.image = img;
             });
         });
 
@@ -610,7 +613,7 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
 
 - (void)configureWithImagePath:(NSString *)path {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        UIImage *img = EZImageFromFilePath(path);
+        UIImage *img = EZImageFromFilePathWithMaxDimension(path, 480);
         dispatch_async(dispatch_get_main_queue(), ^{
             self->_thumbView.image = img;
         });
