@@ -2758,3 +2758,14 @@
 "EZDubbing.CompressingVideo" = "正在壓縮影片…";
 "EZDubbing.VideoTooLarge" = "影片過大";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "此影片無法壓縮到上傳限制以下。請選擇更短或更小的影片。";
+
+"EZAudioEditor.Title" = "音訊編輯器";
+"EZAudioEditor.ImportSection" = "匯入";
+"EZAudioEditor.TTSSection" = "文字轉語音";
+"EZAudioEditor.FXSection" = "音效";
+"EZAudioEditor.Import" = "匯入音訊";
+"EZAudioEditor.ImportDetail" = "從「檔案」中選擇";
+"EZAudioEditor.NoTTS" = "尚無語音片段";
+"EZAudioEditor.NoFX" = "尚無聲音";
+"EZAudioEditor.Importing" = "正在匯入…";
+"EZAudioEditor.ImportFailed" = "無法匯入該音訊。";

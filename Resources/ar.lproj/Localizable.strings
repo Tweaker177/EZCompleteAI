@@ -2743,3 +2743,14 @@
 "EZDubbing.CompressingVideo" = "جارٍ ضغط الفيديو…";
 "EZDubbing.VideoTooLarge" = "الفيديو كبير جدًا";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "تعذّر ضغط هذا الفيديو إلى ما دون حد الرفع. اختر فيديو أقصر أو أصغر.";
+
+"EZAudioEditor.Title" = "محرر الصوت";
+"EZAudioEditor.ImportSection" = "استيراد";
+"EZAudioEditor.TTSSection" = "تحويل النص إلى كلام";
+"EZAudioEditor.FXSection" = "المؤثرات الصوتية";
+"EZAudioEditor.Import" = "استيراد صوت";
+"EZAudioEditor.ImportDetail" = "اختر ملفًا من الملفات";
+"EZAudioEditor.NoTTS" = "لا توجد مقاطع صوتية بعد";
+"EZAudioEditor.NoFX" = "لا توجد أصوات بعد";
+"EZAudioEditor.Importing" = "جارٍ الاستيراد…";
+"EZAudioEditor.ImportFailed" = "تعذّر استيراد هذا الصوت.";

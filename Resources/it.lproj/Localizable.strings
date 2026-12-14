@@ -2743,3 +2743,14 @@
 "EZDubbing.CompressingVideo" = "Compressione video…";
 "EZDubbing.VideoTooLarge" = "Video troppo grande";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "Impossibile comprimere questo video sotto il limite di caricamento. Scegli un video più corto o più piccolo.";
+
+"EZAudioEditor.Title" = "Editor audio";
+"EZAudioEditor.ImportSection" = "Importa";
+"EZAudioEditor.TTSSection" = "Sintesi vocale";
+"EZAudioEditor.FXSection" = "Effetti sonori";
+"EZAudioEditor.Import" = "Importa audio";
+"EZAudioEditor.ImportDetail" = "Scegli un file da File";
+"EZAudioEditor.NoTTS" = "Nessuna clip vocale";
+"EZAudioEditor.NoFX" = "Nessun suono";
+"EZAudioEditor.Importing" = "Importazione…";
+"EZAudioEditor.ImportFailed" = "Impossibile importare questo audio.";

@@ -2758,3 +2758,14 @@
 "EZDubbing.CompressingVideo" = "Mengompres video…";
 "EZDubbing.VideoTooLarge" = "Video terlalu besar";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "Video ini tidak dapat dikompres di bawah batas unggahan. Pilih video yang lebih pendek atau lebih kecil.";
+
+"EZAudioEditor.Title" = "Editor Audio";
+"EZAudioEditor.ImportSection" = "Impor";
+"EZAudioEditor.TTSSection" = "Teks ke Suara";
+"EZAudioEditor.FXSection" = "Efek Suara";
+"EZAudioEditor.Import" = "Impor Audio";
+"EZAudioEditor.ImportDetail" = "Pilih file dari File";
+"EZAudioEditor.NoTTS" = "Belum ada klip suara";
+"EZAudioEditor.NoFX" = "Belum ada suara";
+"EZAudioEditor.Importing" = "Mengimpor…";
+"EZAudioEditor.ImportFailed" = "Tidak dapat mengimpor audio itu.";

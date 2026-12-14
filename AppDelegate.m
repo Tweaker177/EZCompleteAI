@@ -31,6 +31,10 @@
 #import "EZReferralManager.h"
 #import "EZPhotoGalleryViewController.h"
 #import "helpers.h"
+#import "EZAudioEditorViewController.h"
+#import "EZSoundLibraryManager.h"
+#import "EZTTSClipEditViewController.h"
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 static NSString *const kPendingExternalImageAskPath = @"EZPendingExternalImageAskPath";
 static NSString *const kPendingExternalDocumentPath = @"EZPendingExternalDocumentPath";
@@ -139,6 +143,35 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
     NSString *destination = [NSTemporaryDirectory() stringByAppendingPathComponent:
         [NSString stringWithFormat:@"open-in-%@-%@", NSUUID.UUID.UUIDString, fileName]];
     if (![data writeToFile:destination atomically:YES]) return NO;
+
+    UTType *incomingType = [UTType typeWithFilenameExtension:url.pathExtension];
+    if ([incomingType conformsToType:UTTypeAudio]) {
+        NSString *name = fileName;
+        [[EZSoundLibraryManager sharedManager]
+            saveAudioData:data
+                   prompt:name
+                 provider:@"import"
+                    model:nil
+                extension:url.pathExtension.lowercaseString.length
+                    ? url.pathExtension.lowercaseString : @"m4a"
+                 metadata:@{@"title": name.stringByDeletingPathExtension,
+                            @"imported": @YES}
+               completion:^(EZSoundManifestEntry *entry, NSError *error) {
+            if (!entry) return;
+            EZAudioEditorViewController *hub = [[EZAudioEditorViewController alloc] init];
+            UINavigationController *nav =
+                [[UINavigationController alloc] initWithRootViewController:hub];
+            EZTTSClipEditViewController *editor =
+                [[EZTTSClipEditViewController alloc] initWithSoundEntry:entry];
+            [nav pushViewController:editor animated:NO];
+            UIViewController *presenter = self.window.rootViewController;
+            while (presenter.presentedViewController) {
+                presenter = presenter.presentedViewController;
+            }
+            [presenter presentViewController:nav animated:YES completion:nil];
+        }];
+        return YES;
+    }
 
     if ([UIImage imageWithData:data]) {
         // Open In is conversational by default. Gallery's explicit Edit with

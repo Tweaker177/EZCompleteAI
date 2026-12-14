@@ -18,6 +18,7 @@
 #import "EZSoundManifestEntry.h"
 #import "EZTTSLibraryManager.h"
 #import "EZTTSClipEditViewController.h"
+#import "EZAudioEditorViewController.h"
 #import "EZTTSManifestEntry.h"
 
 // ── Neon arcade palette (mirrors TextToSpeechViewController) ────────────────
@@ -424,11 +425,16 @@ typedef NS_ENUM(NSInteger, EZSoundsTab) {
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
                                                       target:self
                                                       action:@selector(closeTapped)];
-    self.navigationItem.rightBarButtonItem =
+    self.navigationItem.rightBarButtonItems = @[
         [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZSounds.Featured", nil)
                                          style:UIBarButtonItemStylePlain
                                         target:self
-                                        action:@selector(openFeaturedSounds)];
+                                        action:@selector(openFeaturedSounds)],
+        [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZAudioEditor.Title", nil)
+                                         style:UIBarButtonItemStylePlain
+                                        target:self
+                                        action:@selector(openAudioEditor)],
+    ];
     [self buildUI];
     [self reloadEntries];
     [[NSNotificationCenter defaultCenter] addObserver:self
@@ -1356,6 +1362,11 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
                      iconName:@"xmark"
                   destructive:NO handler:nil];
     [sheet present];
+}
+
+- (void)openAudioEditor {
+    EZAudioEditorViewController *editor = [[EZAudioEditorViewController alloc] init];
+    [self.navigationController pushViewController:editor animated:YES];
 }
 
 - (void)openFeaturedSounds {

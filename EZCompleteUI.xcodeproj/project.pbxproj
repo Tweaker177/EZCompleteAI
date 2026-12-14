@@ -124,6 +124,7 @@
 		A20000000000000000000038 /* EZTTSLibraryViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000038 /* EZTTSLibraryViewController.m */; };
 		A20000000000000000000039 /* EZTTSLibraryClipCell.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000039 /* EZTTSLibraryClipCell.m */; };
 		A2000000000000000000003A /* EZTTSClipEditViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003A /* EZTTSClipEditViewController.m */; };
+		A2000000000000000000009A /* EZAudioEditorViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000009A /* EZAudioEditorViewController.m */; };
 		A2000000000000000000003B /* EZTTSVoiceService.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003B /* EZTTSVoiceService.m */; };
 		A2000000000000000000003C /* EZVoicePickerViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003C /* EZVoicePickerViewController.m */; };
 		A2000000000000000000003D /* EZWaveformRangeSelector.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003D /* EZWaveformRangeSelector.m */; };
@@ -301,6 +302,8 @@
 		A10000000000000000000038 /* EZTTSLibraryViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZTTSLibraryViewController.m; sourceTree = "<group>"; };
 		A10000000000000000000039 /* EZTTSLibraryClipCell.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZTTSLibraryClipCell.m; sourceTree = "<group>"; };
 		A1000000000000000000003A /* EZTTSClipEditViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZTTSClipEditViewController.m; sourceTree = "<group>"; };
+		A1000000000000000000009A /* EZAudioEditorViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZAudioEditorViewController.m; sourceTree = "<group>"; };
+		A1000000000000000000009B /* EZAudioEditorViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EZAudioEditorViewController.h; sourceTree = "<group>"; };
 		A1000000000000000000003B /* EZTTSVoiceService.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZTTSVoiceService.m; sourceTree = "<group>"; };
 		A1000000000000000000003C /* EZVoicePickerViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZVoicePickerViewController.m; sourceTree = "<group>"; };
 		A1000000000000000000003D /* EZWaveformRangeSelector.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZWaveformRangeSelector.m; sourceTree = "<group>"; };
@@ -517,6 +520,8 @@
 				A10000000000000000000038 /* EZTTSLibraryViewController.m */,
 				A10000000000000000000039 /* EZTTSLibraryClipCell.m */,
 				A1000000000000000000003A /* EZTTSClipEditViewController.m */,
+				A1000000000000000000009A /* EZAudioEditorViewController.m */,
+				A1000000000000000000009B /* EZAudioEditorViewController.h */,
 				A1000000000000000000003B /* EZTTSVoiceService.m */,
 				A1000000000000000000003C /* EZVoicePickerViewController.m */,
 				A1000000000000000000003D /* EZWaveformRangeSelector.m */,
@@ -808,6 +813,7 @@
 				A20000000000000000000038 /* EZTTSLibraryViewController.m in Sources */,
 				A20000000000000000000039 /* EZTTSLibraryClipCell.m in Sources */,
 				A2000000000000000000003A /* EZTTSClipEditViewController.m in Sources */,
+				A2000000000000000000009A /* EZAudioEditorViewController.m in Sources */,
 				8C09ACEB30AF8CDD00F964F8 /* BRGoldenMandarinSlotViewController.m in Sources */,
 				A2000000000000000000003B /* EZTTSVoiceService.m in Sources */,
 				8C09ACE430AF8CDD00F964F8 /* EZTheme.m in Sources */,

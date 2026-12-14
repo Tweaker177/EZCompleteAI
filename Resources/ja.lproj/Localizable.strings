@@ -2743,3 +2743,14 @@
 "EZDubbing.CompressingVideo" = "動画を圧縮中…";
 "EZDubbing.VideoTooLarge" = "動画が大きすぎます";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "この動画はアップロード上限以下に圧縮できませんでした。短い動画か小さい動画を選んでください。";
+
+"EZAudioEditor.Title" = "オーディオエディタ";
+"EZAudioEditor.ImportSection" = "読み込む";
+"EZAudioEditor.TTSSection" = "テキスト読み上げ";
+"EZAudioEditor.FXSection" = "サウンドエフェクト";
+"EZAudioEditor.Import" = "オーディオを読み込む";
+"EZAudioEditor.ImportDetail" = "ファイルから選択";
+"EZAudioEditor.NoTTS" = "音声クリップはまだありません";
+"EZAudioEditor.NoFX" = "サウンドはまだありません";
+"EZAudioEditor.Importing" = "読み込み中…";
+"EZAudioEditor.ImportFailed" = "そのオーディオを読み込めませんでした。";

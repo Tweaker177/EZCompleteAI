@@ -2758,3 +2758,14 @@
 "EZDubbing.CompressingVideo" = "Сжатие видео…";
 "EZDubbing.VideoTooLarge" = "Видео слишком большое";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "Это видео не удалось сжать ниже лимита загрузки. Выберите видео короче или меньше.";
+
+"EZAudioEditor.Title" = "Аудиоредактор";
+"EZAudioEditor.ImportSection" = "Импорт";
+"EZAudioEditor.TTSSection" = "Синтез речи";
+"EZAudioEditor.FXSection" = "Звуковые эффекты";
+"EZAudioEditor.Import" = "Импортировать аудио";
+"EZAudioEditor.ImportDetail" = "Выберите файл из «Файлов»";
+"EZAudioEditor.NoTTS" = "Пока нет речевых клипов";
+"EZAudioEditor.NoFX" = "Пока нет звуков";
+"EZAudioEditor.Importing" = "Импорт…";
+"EZAudioEditor.ImportFailed" = "Не удалось импортировать это аудио.";

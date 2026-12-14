@@ -2743,3 +2743,14 @@
 "EZDubbing.CompressingVideo" = "正在压缩视频…";
 "EZDubbing.VideoTooLarge" = "视频过大";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "此视频无法压缩到上传限制以下。请选择更短或更小的视频。";
+
+"EZAudioEditor.Title" = "音频编辑器";
+"EZAudioEditor.ImportSection" = "导入";
+"EZAudioEditor.TTSSection" = "文本转语音";
+"EZAudioEditor.FXSection" = "音效";
+"EZAudioEditor.Import" = "导入音频";
+"EZAudioEditor.ImportDetail" = "从“文件”中选择";
+"EZAudioEditor.NoTTS" = "暂无语音片段";
+"EZAudioEditor.NoFX" = "暂无声音";
+"EZAudioEditor.Importing" = "正在导入…";
+"EZAudioEditor.ImportFailed" = "无法导入该音频。";

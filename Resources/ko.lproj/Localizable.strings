@@ -2758,3 +2758,14 @@
 "EZDubbing.CompressingVideo" = "동영상 압축 중…";
 "EZDubbing.VideoTooLarge" = "동영상이 너무 큽니다";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "이 동영상을 업로드 한도 이하로 압축할 수 없습니다. 더 짧거나 작은 동영상을 선택하세요.";
+
+"EZAudioEditor.Title" = "오디오 편집기";
+"EZAudioEditor.ImportSection" = "가져오기";
+"EZAudioEditor.TTSSection" = "텍스트 음성 변환";
+"EZAudioEditor.FXSection" = "사운드 효과";
+"EZAudioEditor.Import" = "오디오 가져오기";
+"EZAudioEditor.ImportDetail" = "파일에서 파일 선택";
+"EZAudioEditor.NoTTS" = "아직 음성 클립이 없습니다";
+"EZAudioEditor.NoFX" = "아직 사운드가 없습니다";
+"EZAudioEditor.Importing" = "가져오는 중…";
+"EZAudioEditor.ImportFailed" = "해당 오디오를 가져올 수 없습니다.";

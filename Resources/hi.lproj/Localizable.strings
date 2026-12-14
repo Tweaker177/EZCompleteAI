@@ -2743,3 +2743,14 @@
 "EZDubbing.CompressingVideo" = "वीडियो संपीड़ित हो रहा है…";
 "EZDubbing.VideoTooLarge" = "वीडियो बहुत बड़ा है";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "इस वीडियो को अपलोड सीमा से नीचे संपीड़ित नहीं किया जा सका। कृपया छोटा वीडियो चुनें।";
+
+"EZAudioEditor.Title" = "ऑडियो एडिटर";
+"EZAudioEditor.ImportSection" = "आयात करें";
+"EZAudioEditor.TTSSection" = "टेक्स्ट टू स्पीच";
+"EZAudioEditor.FXSection" = "साउंड इफ़ेक्ट";
+"EZAudioEditor.Import" = "ऑडियो आयात करें";
+"EZAudioEditor.ImportDetail" = "फ़ाइलों से फ़ाइल चुनें";
+"EZAudioEditor.NoTTS" = "अभी कोई स्पीच क्लिप नहीं";
+"EZAudioEditor.NoFX" = "अभी कोई साउंड नहीं";
+"EZAudioEditor.Importing" = "आयात हो रहा है…";
+"EZAudioEditor.ImportFailed" = "वह ऑडियो आयात नहीं हो सका।";
