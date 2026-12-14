@@ -2759,3 +2759,26 @@
 "EZDubbing.CompressingVideo" = "Compressing video…";
 "EZDubbing.VideoTooLarge" = "Video too large";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "This video could not be compressed under the upload limit. Please choose a shorter or smaller video.";
+
+"EZAudioEditor.Title" = "Audio Editor";
+"EZAudioEditor.ImportSection" = "Import";
+"EZAudioEditor.TTSSection" = "Text to Speech";
+"EZAudioEditor.FXSection" = "Sound FX";
+"EZAudioEditor.Import" = "Import Audio";
+"EZAudioEditor.ImportDetail" = "Choose a file from Files";
+"EZAudioEditor.NoTTS" = "No speech clips yet";
+"EZAudioEditor.NoFX" = "No sounds yet";
+"EZAudioEditor.Importing" = "Importing…";
+"EZAudioEditor.ImportFailed" = "Could not import that audio.";
+
+"EZTTSEdit.NoiseRemoval" = "NOISE REMOVAL";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Select noise-only audio, then capture it.";
+"EZTTSEdit.CaptureNoise" = "Capture Noise";
+"EZTTSEdit.RemoveNoise" = "Remove Noise";
+"EZTTSEdit.Strength" = "Strength";
+"EZTTSEdit.Before" = "Before";
+"EZTTSEdit.After" = "After";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "Noise sample captured. Select audio to clean, then Remove Noise.";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "Select a longer noise-only section.";
+"EZTTSEdit.PreviewThenApply" = "Preview, then Apply.";
+"EZTTSEdit.NoiseRemovalFailed" = "Noise removal failed.";

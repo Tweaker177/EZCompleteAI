@@ -17,6 +17,7 @@
 #import "WaveformView.h"
 #import "helpers.h"
 #import <AVFoundation/AVFoundation.h>
+#import <Accelerate/Accelerate.h>
 
 static CGFloat const kEZMinSelectionFractionToShowActions = 0.02;
 static const Float64 kEZSceneBackgroundTailSeconds = 3.0;
@@ -120,6 +121,23 @@ static UIColor *EZEditElectricBlue(void) {
 @property (nonatomic, strong) UIButton *reverbButton;
 @property (nonatomic, strong) UIButton *echoButton;
 @property (nonatomic, strong) UIButton *eqButton;
+
+// Noise removal: profile captured from a selection, spectral subtraction
+// applied to the selection (or whole clip), previewed before applying.
+@property (nonatomic, strong) UILabel *noiseSectionLabel;
+@property (nonatomic, strong) UILabel *noiseStatusLabel;
+@property (nonatomic, strong) UIButton *captureNoiseButton;
+@property (nonatomic, strong) UIButton *removeNoiseButton;
+@property (nonatomic, strong) UISlider *noiseStrengthSlider;
+@property (nonatomic, strong) UILabel *noiseStrengthLabel;
+@property (nonatomic, strong) UIView *noisePreviewRow;
+@property (nonatomic, strong) UIButton *noiseBeforeButton;
+@property (nonatomic, strong) UIButton *noiseAfterButton;
+@property (nonatomic, strong) UIButton *noiseApplyButton;
+@property (nonatomic, strong) UIButton *noiseCancelButton;
+@property (nonatomic, strong, nullable) NSData *noiseProfileData; // float magnitudes, FFT/2+1
+@property (nonatomic, strong, nullable) NSData *pendingNoiseData;
+@property (nonatomic, strong, nullable) NSURL *pendingNoiseURL;
 
 @end
 
@@ -1574,6 +1592,54 @@ static UIColor *EZEditElectricBlue(void) {
     self.eqButton.hidden = NO;
     [self.eqButton addTarget:self action:@selector(handleEQTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:self.eqButton];
+
+    self.noiseSectionLabel = [self sectionHeaderLabel];
+    self.noiseSectionLabel.text = NSLocalizedString(@"EZTTSEdit.NoiseRemoval", nil);
+    [self.scrollView addSubview:self.noiseSectionLabel];
+    self.noiseStatusLabel = [[UILabel alloc] init];
+    self.noiseStatusLabel.font = [UIFont systemFontOfSize:13];
+    self.noiseStatusLabel.textColor = [UIColor secondaryLabelColor];
+    self.noiseStatusLabel.numberOfLines = 0;
+    self.noiseStatusLabel.text = NSLocalizedString(@"EZTTSEdit.SelectNoiseOnlyAudioThenCapture", nil);
+    [self.scrollView addSubview:self.noiseStatusLabel];
+    self.captureNoiseButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.CaptureNoise", nil) systemImage:@"waveform.badge.magnifyingglass" color:[UIColor systemCyanColor]];
+    self.captureNoiseButton.hidden = NO;
+    [self.captureNoiseButton addTarget:self action:@selector(handleCaptureNoiseTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.scrollView addSubview:self.captureNoiseButton];
+    self.removeNoiseButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.RemoveNoise", nil) systemImage:@"waveform.slash" color:[UIColor systemCyanColor]];
+    self.removeNoiseButton.hidden = NO;
+    self.removeNoiseButton.enabled = NO;
+    [self.removeNoiseButton addTarget:self action:@selector(handleRemoveNoiseTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.scrollView addSubview:self.removeNoiseButton];
+    self.noiseStrengthLabel = [[UILabel alloc] init];
+    self.noiseStrengthLabel.font = [UIFont systemFontOfSize:13];
+    self.noiseStrengthLabel.text = NSLocalizedString(@"EZTTSEdit.Strength", nil);
+    [self.scrollView addSubview:self.noiseStrengthLabel];
+    self.noiseStrengthSlider = [[UISlider alloc] init];
+    self.noiseStrengthSlider.minimumValue = 0;
+    self.noiseStrengthSlider.maximumValue = 100;
+    self.noiseStrengthSlider.value = 70;
+    self.noiseStrengthSlider.tintColor = EZEditElectricBlue();
+    [self.scrollView addSubview:self.noiseStrengthSlider];
+    self.noisePreviewRow = [[UIView alloc] init];
+    self.noisePreviewRow.hidden = YES;
+    [self.scrollView addSubview:self.noisePreviewRow];
+    self.noiseBeforeButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Before", nil) systemImage:@"play.fill" color:[UIColor secondaryLabelColor]];
+    self.noiseBeforeButton.hidden = NO;
+    [self.noiseBeforeButton addTarget:self action:@selector(handleNoiseBeforeTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.noisePreviewRow addSubview:self.noiseBeforeButton];
+    self.noiseAfterButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.After", nil) systemImage:@"play.fill" color:[UIColor systemGreenColor]];
+    self.noiseAfterButton.hidden = NO;
+    [self.noiseAfterButton addTarget:self action:@selector(handleNoiseAfterTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.noisePreviewRow addSubview:self.noiseAfterButton];
+    self.noiseApplyButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Apply", nil) systemImage:@"checkmark" color:EZEditElectricBlue()];
+    self.noiseApplyButton.hidden = NO;
+    [self.noiseApplyButton addTarget:self action:@selector(handleNoiseApplyTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.noisePreviewRow addSubview:self.noiseApplyButton];
+    self.noiseCancelButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Cancel", nil) systemImage:@"xmark" color:[UIColor systemRedColor]];
+    self.noiseCancelButton.hidden = NO;
+    [self.noiseCancelButton addTarget:self action:@selector(handleNoiseCancelTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.noisePreviewRow addSubview:self.noiseCancelButton];
 }
 
 - (void)updatePitchValueLabel {
@@ -1668,6 +1734,252 @@ static UIColor *EZEditElectricBlue(void) {
                 completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
         [self endExportUIWithEntry:newEntry error:error];
     }];
+}
+
+#pragma mark - Noise removal (noise profile + spectral subtraction)
+
+static const NSUInteger kEZNoiseFFTSize = 2048;
+static const NSUInteger kEZNoiseHop = 512;
+
+// Average magnitude spectrum of samples[start..<end] across channels.
+// Returns float[kEZNoiseFFTSize/2+1] in NSData, or nil if too short.
+- (NSData *)noiseProfileFromBuffer:(AVAudioPCMBuffer *)buffer
+                        startFrame:(NSUInteger)startFrame
+                          endFrame:(NSUInteger)endFrame {
+    NSUInteger bins = kEZNoiseFFTSize / 2 + 1;
+    if (endFrame <= startFrame || endFrame - startFrame < kEZNoiseFFTSize) return nil;
+    float *profile = calloc(bins, sizeof(float));
+    float *window = malloc(kEZNoiseFFTSize * sizeof(float));
+    vDSP_hann_window(window, kEZNoiseFFTSize, vDSP_HANN_DENORM);
+    FFTSetup setup = vDSP_create_fftsetup(11, FFT_RADIX2);
+    float *real = malloc(kEZNoiseFFTSize / 2 * sizeof(float));
+    float *imag = malloc(kEZNoiseFFTSize / 2 * sizeof(float));
+    float *frame = malloc(kEZNoiseFFTSize * sizeof(float));
+    DSPSplitComplex split = { real, imag };
+    NSUInteger frames = 0;
+    AVAudioChannelCount channels = buffer.format.channelCount;
+    for (NSUInteger pos = startFrame; pos + kEZNoiseFFTSize <= endFrame; pos += kEZNoiseHop) {
+        for (AVAudioChannelCount ch = 0; ch < channels; ch++) {
+            vDSP_vmul(buffer.floatChannelData[ch] + pos, 1, window, 1, frame, 1, kEZNoiseFFTSize);
+            vDSP_ctoz((DSPComplex *)frame, 2, &split, 1, kEZNoiseFFTSize / 2);
+            vDSP_fft_zrip(setup, &split, 1, 11, FFT_FORWARD);
+            // zrip packs DC in real[0] and Nyquist in imag[0].
+            profile[0] += fabsf(real[0]) / kEZNoiseFFTSize;
+            profile[bins - 1] += fabsf(imag[0]) / kEZNoiseFFTSize;
+            for (NSUInteger bin = 1; bin < bins - 1; bin++) {
+                profile[bin] += sqrtf(real[bin] * real[bin] + imag[bin] * imag[bin]) / kEZNoiseFFTSize;
+            }
+            frames++;
+        }
+    }
+    if (frames > 0) {
+        float scale = 1.0f / frames;
+        vDSP_vsmul(profile, 1, &scale, profile, 1, bins);
+    }
+    vDSP_destroy_fftsetup(setup);
+    free(window); free(real); free(imag); free(frame);
+    if (frames == 0) { free(profile); return nil; }
+    return [NSData dataWithBytesNoCopy:profile length:bins * sizeof(float) freeWhenDone:YES];
+}
+
+// Spectral subtraction in place on one channel region. Over-subtraction
+// (alpha) with a spectral floor and gain smoothing across time/frequency
+// keeps musical noise down.
+- (void)subtractNoiseProfile:(const float *)profile
+                   fromSamples:(float *)samples
+                         count:(NSUInteger)count
+                         alpha:(float)alpha {
+    if (count < kEZNoiseFFTSize) return;
+    NSUInteger bins = kEZNoiseFFTSize / 2 + 1;
+    float floorGain = 0.08f;
+    float *window = malloc(kEZNoiseFFTSize * sizeof(float));
+    vDSP_hann_window(window, kEZNoiseFFTSize, vDSP_HANN_DENORM);
+    float *output = calloc(count + kEZNoiseFFTSize, sizeof(float));
+    float *windowSum = calloc(count + kEZNoiseFFTSize, sizeof(float));
+    float *frame = malloc(kEZNoiseFFTSize * sizeof(float));
+    float *real = malloc(kEZNoiseFFTSize / 2 * sizeof(float));
+    float *imag = malloc(kEZNoiseFFTSize / 2 * sizeof(float));
+    float *gain = malloc(bins * sizeof(float));
+    float *prevGain = malloc(bins * sizeof(float));
+    for (NSUInteger bin = 0; bin < bins; bin++) prevGain[bin] = 1.0f;
+    FFTSetup setup = vDSP_create_fftsetup(11, FFT_RADIX2);
+    DSPSplitComplex split = { real, imag };
+    for (NSUInteger pos = 0; pos + kEZNoiseFFTSize <= count + kEZNoiseHop; pos += kEZNoiseHop) {
+        for (NSUInteger i = 0; i < kEZNoiseFFTSize; i++) {
+            NSUInteger idx = pos + i;
+            frame[i] = (idx < count ? samples[idx] : 0.0f) * window[i];
+        }
+        vDSP_ctoz((DSPComplex *)frame, 2, &split, 1, kEZNoiseFFTSize / 2);
+        vDSP_fft_zrip(setup, &split, 1, 11, FFT_FORWARD);
+        for (NSUInteger bin = 0; bin < bins; bin++) {
+            float mag;
+            if (bin == 0) mag = fabsf(real[0]);
+            else if (bin == bins - 1) mag = fabsf(imag[0]);
+            else mag = sqrtf(real[bin] * real[bin] + imag[bin] * imag[bin]);
+            mag /= kEZNoiseFFTSize;
+            float g = 1.0f - alpha * profile[bin] / MAX(mag, 1e-9f);
+            g = MAX(g, floorGain);
+            g = MIN(g, 1.0f);
+            gain[bin] = 0.7f * prevGain[bin] + 0.3f * g;
+            prevGain[bin] = gain[bin];
+        }
+        // 3-tap frequency smoothing.
+        float prev = gain[0];
+        for (NSUInteger bin = 1; bin < bins - 1; bin++) {
+            float cur = gain[bin];
+            gain[bin] = 0.25f * prev + 0.5f * cur + 0.25f * gain[bin + 1];
+            prev = cur;
+        }
+        real[0] *= gain[0];
+        imag[0] *= gain[bins - 1];
+        for (NSUInteger bin = 1; bin < bins - 1; bin++) {
+            real[bin] *= gain[bin];
+            imag[bin] *= gain[bin];
+        }
+        vDSP_fft_zrip(setup, &split, 1, 11, FFT_INVERSE);
+        vDSP_ztoc(&split, 1, (DSPComplex *)frame, 2, kEZNoiseFFTSize / 2);
+        float scale = 1.0f / (2.0f * kEZNoiseFFTSize);
+        vDSP_vsmul(frame, 1, &scale, frame, 1, kEZNoiseFFTSize);
+        for (NSUInteger i = 0; i < kEZNoiseFFTSize; i++) {
+            output[pos + i] += frame[i] * window[i];
+            windowSum[pos + i] += window[i] * window[i];
+        }
+        if (pos + kEZNoiseFFTSize >= count && pos >= count) break;
+    }
+    NSUInteger fade = MIN((NSUInteger)256, count / 4);
+    for (NSUInteger i = 0; i < count; i++) {
+        float cleaned = windowSum[i] > 1e-6f ? output[i] / windowSum[i] : samples[i];
+        cleaned = MAX(-1.0f, MIN(1.0f, cleaned));
+        if (fade > 0 && i < fade) {
+            float t = (float)i / fade;
+            samples[i] = samples[i] * (1.0f - t) + cleaned * t;
+        } else if (fade > 0 && i >= count - fade) {
+            float t = (float)(count - 1 - i) / fade;
+            samples[i] = samples[i] * (1.0f - t) + cleaned * t;
+        } else {
+            samples[i] = cleaned;
+        }
+    }
+    vDSP_destroy_fftsetup(setup);
+    free(window); free(output); free(windowSum); free(frame);
+    free(real); free(imag); free(gain); free(prevGain);
+}
+
+- (AVAudioPCMBuffer *)readFullBufferFromURL:(NSURL *)url error:(NSError **)error {
+    AVAudioFile *file = [[AVAudioFile alloc] initForReading:url error:error];
+    if (!file) return nil;
+    AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:file.processingFormat
+                                                              frameCapacity:(AVAudioFrameCount)file.length];
+    if (!buffer || ![file readIntoBuffer:buffer error:error]) return nil;
+    buffer.frameLength = (AVAudioFrameCount)file.length;
+    return buffer;
+}
+
+- (void)handleCaptureNoiseTapped {
+    NSURL *sourceURL = self.audioURL;
+    CGFloat start = self.rangeSelector.startFraction;
+    CGFloat end = self.rangeSelector.endFraction;
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        NSError *error = nil;
+        AVAudioPCMBuffer *buffer = [self readFullBufferFromURL:sourceURL error:&error];
+        NSData *profile = nil;
+        if (buffer) {
+            NSUInteger startFrame = (NSUInteger)round(buffer.frameLength * start);
+            NSUInteger endFrame = MIN((NSUInteger)round(buffer.frameLength * end), (NSUInteger)buffer.frameLength);
+            profile = [self noiseProfileFromBuffer:buffer startFrame:startFrame endFrame:endFrame];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (profile) {
+                self.noiseProfileData = profile;
+                self.removeNoiseButton.enabled = YES;
+                self.noiseStatusLabel.text = NSLocalizedString(@"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean", nil);
+            } else {
+                self.noiseStatusLabel.text = NSLocalizedString(@"EZTTSEdit.SelectALongerNoiseOnlySection", nil);
+            }
+            [self.view setNeedsLayout];
+        });
+    });
+}
+
+- (void)handleRemoveNoiseTapped {
+    if (!self.noiseProfileData) return;
+    NSURL *sourceURL = self.audioURL;
+    NSData *profileData = self.noiseProfileData;
+    CGFloat start = self.rangeSelector.startFraction;
+    CGFloat end = self.rangeSelector.endFraction;
+    float alpha = 0.4f + 1.6f * (self.noiseStrengthSlider.value / 100.0f);
+    self.removeNoiseButton.enabled = NO;
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        NSError *error = nil;
+        AVAudioPCMBuffer *buffer = [self readFullBufferFromURL:sourceURL error:&error];
+        NSData *audioData = nil;
+        NSURL *outputURL = nil;
+        if (buffer && buffer.floatChannelData) {
+            NSUInteger startFrame = (NSUInteger)round(buffer.frameLength * start);
+            NSUInteger endFrame = MIN((NSUInteger)round(buffer.frameLength * end), (NSUInteger)buffer.frameLength);
+            if (endFrame - startFrame < kEZNoiseFFTSize) { startFrame = 0; endFrame = buffer.frameLength; }
+            const float *profile = profileData.bytes;
+            for (AVAudioChannelCount ch = 0; ch < buffer.format.channelCount; ch++) {
+                [self subtractNoiseProfile:profile
+                               fromSamples:buffer.floatChannelData[ch] + startFrame
+                                     count:endFrame - startFrame
+                                     alpha:alpha];
+            }
+            NSString *tempName = [NSString stringWithFormat:@"denoise_%.0f.caf", [[NSDate date] timeIntervalSince1970]];
+            outputURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
+            [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+            AVAudioFile *outputFile = [[AVAudioFile alloc] initForWriting:outputURL
+                                                                  settings:buffer.format.settings
+                                                              commonFormat:buffer.format.commonFormat
+                                                               interleaved:buffer.format.isInterleaved
+                                                                     error:&error];
+            if (outputFile && [outputFile writeFromBuffer:buffer error:&error]) {
+                audioData = [NSData dataWithContentsOfURL:outputURL];
+            }
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.removeNoiseButton.enabled = YES;
+            if (audioData) {
+                self.pendingNoiseData = audioData;
+                self.pendingNoiseURL = outputURL;
+                self.noisePreviewRow.hidden = NO;
+                self.noiseStatusLabel.text = NSLocalizedString(@"EZTTSEdit.PreviewThenApply", nil);
+            } else {
+                self.noiseStatusLabel.text = NSLocalizedString(@"EZTTSEdit.NoiseRemovalFailed", nil);
+            }
+            [self.view setNeedsLayout];
+        });
+    });
+}
+
+- (void)playNoisePreviewURL:(NSURL *)url {
+    if (!url) return;
+    [[EZMediaPlayerManager sharedManager] stop];
+    [self.previewPlayer stop];
+    self.previewPlayer = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil];
+    [self.previewPlayer play];
+}
+- (void)handleNoiseBeforeTapped { [self playNoisePreviewURL:self.audioURL]; }
+- (void)handleNoiseAfterTapped { [self playNoisePreviewURL:self.pendingNoiseURL]; }
+- (void)handleNoiseApplyTapped {
+    NSData *data = self.pendingNoiseData;
+    if (!data) return;
+    self.noisePreviewRow.hidden = YES;
+    self.pendingNoiseData = nil;
+    self.pendingNoiseURL = nil;
+    [self beginExportUI];
+    [self replaceEditedAudioData:data extension:@"caf"
+                      completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
+        [self endExportUIWithEntry:newEntry error:error];
+    }];
+    [self.view setNeedsLayout];
+}
+- (void)handleNoiseCancelTapped {
+    [self.previewPlayer stop];
+    self.noisePreviewRow.hidden = YES;
+    self.pendingNoiseData = nil;
+    self.pendingNoiseURL = nil;
+    [self.view setNeedsLayout];
 }
 
 - (void)beginEffectUI {
@@ -1918,7 +2230,30 @@ static UIColor *EZEditElectricBlue(void) {
     self.reverbButton.frame = CGRectMake(margin, y, effectButtonWidth, effectButtonHeight);
     self.echoButton.frame = CGRectMake(margin + effectButtonWidth + 8, y, effectButtonWidth, effectButtonHeight);
     self.eqButton.frame = CGRectMake(margin + (effectButtonWidth + 8) * 2, y, effectButtonWidth, effectButtonHeight);
-    y += effectButtonHeight + 40;
+    y += effectButtonHeight + 28;
+
+    self.noiseSectionLabel.frame = CGRectMake(margin, y, width, 16);
+    y = CGRectGetMaxY(self.noiseSectionLabel.frame) + 8;
+    CGSize statusSize = [self.noiseStatusLabel sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)];
+    self.noiseStatusLabel.frame = CGRectMake(margin, y, width, statusSize.height);
+    y = CGRectGetMaxY(self.noiseStatusLabel.frame) + 10;
+    CGFloat noiseButtonWidth = (width - 8) / 2.0;
+    self.captureNoiseButton.frame = CGRectMake(margin, y, noiseButtonWidth, effectButtonHeight);
+    self.removeNoiseButton.frame = CGRectMake(margin + noiseButtonWidth + 8, y, noiseButtonWidth, effectButtonHeight);
+    y += effectButtonHeight + 12;
+    self.noiseStrengthLabel.frame = CGRectMake(margin, y, 80, 24);
+    self.noiseStrengthSlider.frame = CGRectMake(margin + 88, y, width - 88, 24);
+    y = CGRectGetMaxY(self.noiseStrengthSlider.frame) + 12;
+    if (!self.noisePreviewRow.hidden) {
+        self.noisePreviewRow.frame = CGRectMake(margin, y, width, effectButtonHeight);
+        CGFloat previewWidth = (width - 24) / 4.0;
+        self.noiseBeforeButton.frame = CGRectMake(0, 0, previewWidth, effectButtonHeight);
+        self.noiseAfterButton.frame = CGRectMake(previewWidth + 8, 0, previewWidth, effectButtonHeight);
+        self.noiseApplyButton.frame = CGRectMake((previewWidth + 8) * 2, 0, previewWidth, effectButtonHeight);
+        self.noiseCancelButton.frame = CGRectMake((previewWidth + 8) * 3, 0, previewWidth, effectButtonHeight);
+        y += effectButtonHeight + 12;
+    }
+    y += 28;
 
     self.scrollView.contentSize = CGSizeMake(self.view.bounds.size.width, y);
 }

@@ -2745,3 +2745,26 @@
 "EZDubbing.CompressingVideo" = "Compression de la vidéo…";
 "EZDubbing.VideoTooLarge" = "Vidéo trop volumineuse";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "Cette vidéo n'a pas pu être compressée sous la limite d'envoi. Choisissez une vidéo plus courte ou plus petite.";
+
+"EZAudioEditor.Title" = "Éditeur audio";
+"EZAudioEditor.ImportSection" = "Importer";
+"EZAudioEditor.TTSSection" = "Synthèse vocale";
+"EZAudioEditor.FXSection" = "Effets sonores";
+"EZAudioEditor.Import" = "Importer de l'audio";
+"EZAudioEditor.ImportDetail" = "Choisissez un fichier dans Fichiers";
+"EZAudioEditor.NoTTS" = "Aucun clip vocal pour le moment";
+"EZAudioEditor.NoFX" = "Aucun son pour le moment";
+"EZAudioEditor.Importing" = "Importation…";
+"EZAudioEditor.ImportFailed" = "Impossible d'importer cet audio.";
+
+"EZTTSEdit.NoiseRemoval" = "RÉDUCTION DU BRUIT";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Sélectionnez un passage de bruit seul, puis capturez-le.";
+"EZTTSEdit.CaptureNoise" = "Capturer le bruit";
+"EZTTSEdit.RemoveNoise" = "Retirer le bruit";
+"EZTTSEdit.Strength" = "Intensité";
+"EZTTSEdit.Before" = "Avant";
+"EZTTSEdit.After" = "Après";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "Échantillon capturé. Sélectionnez l'audio puis retirez le bruit.";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "Sélectionnez une section de bruit plus longue.";
+"EZTTSEdit.PreviewThenApply" = "Écoutez l'aperçu, puis appliquez.";
+"EZTTSEdit.NoiseRemovalFailed" = "La réduction du bruit a échoué.";

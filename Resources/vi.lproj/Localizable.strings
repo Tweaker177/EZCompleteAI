@@ -2743,3 +2743,26 @@
 "EZDubbing.CompressingVideo" = "Đang nén video…";
 "EZDubbing.VideoTooLarge" = "Video quá lớn";
 "EZDubbing.ThisVideoCouldNotBeCompressed" = "Không thể nén video này xuống dưới giới hạn tải lên. Vui lòng chọn video ngắn hơn hoặc nhỏ hơn.";
+
+"EZAudioEditor.Title" = "Trình chỉnh sửa âm thanh";
+"EZAudioEditor.ImportSection" = "Nhập";
+"EZAudioEditor.TTSSection" = "Chuyển văn bản thành giọng nói";
+"EZAudioEditor.FXSection" = "Hiệu ứng âm thanh";
+"EZAudioEditor.Import" = "Nhập âm thanh";
+"EZAudioEditor.ImportDetail" = "Chọn tệp từ Tệp";
+"EZAudioEditor.NoTTS" = "Chưa có đoạn giọng nói";
+"EZAudioEditor.NoFX" = "Chưa có âm thanh";
+"EZAudioEditor.Importing" = "Đang nhập…";
+"EZAudioEditor.ImportFailed" = "Không thể nhập âm thanh đó.";
+
+"EZTTSEdit.NoiseRemoval" = "KHỬ NHIỄU";
+"EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Chọn đoạn chỉ có nhiễu rồi ghi lại.";
+"EZTTSEdit.CaptureNoise" = "Ghi nhiễu";
+"EZTTSEdit.RemoveNoise" = "Khử nhiễu";
+"EZTTSEdit.Strength" = "Độ mạnh";
+"EZTTSEdit.Before" = "Trước";
+"EZTTSEdit.After" = "Sau";
+"EZTTSEdit.NoiseSampleCapturedSelectAudioToClean" = "Đã ghi mẫu nhiễu. Chọn âm thanh rồi khử nhiễu.";
+"EZTTSEdit.SelectALongerNoiseOnlySection" = "Chọn đoạn nhiễu dài hơn.";
+"EZTTSEdit.PreviewThenApply" = "Nghe thử rồi áp dụng.";
+"EZTTSEdit.NoiseRemovalFailed" = "Khử nhiễu thất bại.";
