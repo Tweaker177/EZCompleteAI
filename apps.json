@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.54",
+          "buildVersion": "7.2.54",
+          "date": "2026-12-14",
+          "localizedDescription": "## What's Changed\n* Rewards: auto-dismiss the task card so ignoring it can't stall celebrations by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/548\n* Music player: shuffle and repeat buttons by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/549\n* Blackjack lobby: Roulette entry on a second header line by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/550\n* Localization: every missing key filled in all 17 locales by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/551\n* Localization batch 1: Login, Dubbing, Rewards, Settings, Support in all 17 locales by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/553\n* Localization batch 2: music, gallery, TTS, ledger, usage, insurance, queues, memories, sounds, drawer by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/554\n* Fix build: dangling concatenated fragments in SupportRequestViewController by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/555\n* Localization batch 3: default-value keys + remaining hardcoded UI in all 17 locales by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/556\n* Fix batch 3 build breaks + wrongly-localized identifiers by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/557\n* Fix build: reuse identifiers must not be localized by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/558\n* Cover art prompt: purpose and lyrics only, no art direction by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/559\n* Restore rewards task-card auto-dismiss; fix repeat-all looping and community shuffle by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/560\n* Un-localize identifiers, header names, and markers from localization batches by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/561\n* Fix reordered format specifiers and doubled escapes in all locales by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/562\n* L…",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.54/EZCompleteUI-7.2.54-release.ipa",
+          "size": 13326529,
+          "sha256": "d390e302c255cca0e08f6d8199c7a1d1b5013d9f19460abb6e99c635a019a450",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.52",
           "buildVersion": "7.2.52",
           "date": "2026-12-11",
@@ -421,6 +431,7 @@
       "appPermissions": {
         "entitlements": [],
         "privacy": {
+          "NSCameraUsageDescription": "EZCompleteAI lets you record a short video to dub.",
           "NSDocumentsFolderUsageDescription": "EZCompleteAI needs access to your files so you can attach documents, images, and audio to your chats.",
           "NSMicrophoneUsageDescription": "EZCompleteAI uses the microphone for voice dictation.",
           "NSPhotoLibraryAddUsageDescription": "EZCompleteAI saves AI-generated images to your Photo Library.",
