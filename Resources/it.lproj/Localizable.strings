@@ -2768,3 +2768,11 @@
 "EZTTSEdit.SelectALongerNoiseOnlySection" = "Seleziona una sezione di rumore più lunga.";
 "EZTTSEdit.PreviewThenApply" = "Ascolta l'anteprima e applica.";
 "EZTTSEdit.NoiseRemovalFailed" = "Rimozione del rumore non riuscita.";
+
+/* Image operation resume (client_request_id) */
+"EZImageGen.ConnectionInterrupted" = "La connessione di anteprima dal vivo è stata interrotta. La tua immagine potrebbe ancora essere completata e apparire nella Galleria; il server registrerà il risultato completato o un eventuale rimborso.";
+"EZImageGen.Reconnecting" = "Connessione interrotta — riconnessione alla tua immagine…";
+"EZImageGen.StillCreatingCheckGallery" = "La tua immagine è ancora in creazione. Apparirà nella Galleria quando sarà pronta: non serve pagare di nuovo.";
+"EZImageGen.FailedRefunded" = "Non è stato possibile creare quell'immagine e le tue monete sono state rimborsate.";
+"EZImageGen.Failed" = "Non è stato possibile creare quell'immagine. Riprova.";
+"EZImageGen.RetryingFormat" = "Connessione interrotta — nuovo tentativo (%ld di 2)…";

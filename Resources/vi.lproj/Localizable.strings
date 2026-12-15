@@ -2768,3 +2768,11 @@
 "EZTTSEdit.SelectALongerNoiseOnlySection" = "Chọn đoạn nhiễu dài hơn.";
 "EZTTSEdit.PreviewThenApply" = "Nghe thử rồi áp dụng.";
 "EZTTSEdit.NoiseRemovalFailed" = "Khử nhiễu thất bại.";
+
+/* Image operation resume (client_request_id) */
+"EZImageGen.ConnectionInterrupted" = "Kết nối xem trước trực tiếp đã bị gián đoạn. Hình ảnh của bạn vẫn có thể hoàn thành và xuất hiện trong Thư viện; máy chủ sẽ ghi lại kết quả đã hoàn thành hoặc bất kỳ khoản hoàn tiền nào.";
+"EZImageGen.Reconnecting" = "Kết nối bị gián đoạn — đang kết nối lại với hình ảnh của bạn…";
+"EZImageGen.StillCreatingCheckGallery" = "Hình ảnh của bạn vẫn đang được tạo. Nó sẽ xuất hiện trong Thư viện khi sẵn sàng — không cần trả tiền lại.";
+"EZImageGen.FailedRefunded" = "Không thể tạo hình ảnh đó và xu của bạn đã được hoàn lại.";
+"EZImageGen.Failed" = "Không thể tạo hình ảnh đó. Vui lòng thử lại.";
+"EZImageGen.RetryingFormat" = "Kết nối bị gián đoạn — đang thử lại (%ld/2)…";

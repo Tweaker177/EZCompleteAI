@@ -997,6 +997,11 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
     BOOL               _imageEditUsageAuthorized;
     BOOL               _imageEditUsageLogPending;
     BOOL               _lastImageEditFailureWasTransient;
+    // One id per user-initiated edit: automatic retries reuse it so the
+    // server dedupes the charge and returns the existing job outcome.
+    NSString          *_imageEditClientRequestID;
+    BOOL               _lastImageEditFailureRefunded;
+    BOOL               _lastImageEditResumeDeadline;
     NSInteger          _imageEditRetryCount;
     CGFloat            _imageEditProgress;
     CGFloat            _keyboardOverlap;
@@ -1730,6 +1735,9 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     if (!_isRetryingImageEdit) {
         _imageEditRetryCount = 0;
         _lastImageEditFailureWasTransient = NO;
+        _lastImageEditFailureRefunded = NO;
+        _lastImageEditResumeDeadline = NO;
+        _imageEditClientRequestID = [NSUUID UUID].UUIDString;
         _imageEditUsageAuthorized = NO;
         _imageEditUsageLogPending = NO;
     }
@@ -1828,8 +1836,12 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSData *compatibilityData = [self PNGDataForImage:compatibilityImage];
     NSString *compatibilityPayload = compatibilityData.length
         ? [compatibilityData base64EncodedStringWithOptions:0] : imagePayloads.firstObject;
+    if (!_imageEditClientRequestID.length) {
+        _imageEditClientRequestID = [NSUUID UUID].UUIDString;
+    }
     NSDictionary *body = @{
         @"action": @"edit", @"model": model, @"prompt": prompt,
+        @"client_request_id": _imageEditClientRequestID,
         @"image_b64": compatibilityPayload, @"images_b64": imagePayloads,
         @"n": @(variationCount), @"size": size, @"quality": quality,
         @"output_format": format, @"background": background, @"moderation": moderation,
@@ -1850,29 +1862,61 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 
             NSInteger httpStatus = [error.userInfo[@"HTTPStatus"] integerValue];
             if (httpStatus == 0) httpStatus = [result[@"HTTPStatus"] integerValue];
-            self->_lastImageEditFailureWasTransient =
+            // Transport interruptions and still_pending resume inside the
+            // shared stream layer by polling status with the same
+            // client_request_id; a payload with a terminal code (refunded,
+            // resume deadline, any server code) is never blindly re-run.
+            NSString *resultCode = [result[@"code"] isKindOfClass:[NSString class]]
+                ? result[@"code"] : nil;
+            self->_lastImageEditResumeDeadline =
+                [resultCode isEqualToString:@"resume_deadline"];
+            id refundedValue = result[@"refunded"];
+            id coinsRefundedValue = result[@"coins_refunded"];
+            self->_lastImageEditFailureRefunded =
+                ([refundedValue respondsToSelector:@selector(boolValue)] &&
+                 [refundedValue boolValue]) ||
+                ([coinsRefundedValue respondsToSelector:@selector(integerValue)] &&
+                 [coinsRefundedValue integerValue] > 0);
+            BOOL terminalPayload = resultCode.length > 0 ||
+                                   self->_lastImageEditFailureRefunded;
+            self->_lastImageEditFailureWasTransient = !terminalPayload && (
                 httpStatus == 408 || httpStatus == 429 || httpStatus >= 500 ||
-                error.code == NSURLErrorTimedOut ||
-                error.code == NSURLErrorNetworkConnectionLost ||
-                error.code == NSURLErrorNotConnectedToInternet ||
-                error.code == NSURLErrorCannotConnectToHost ||
-                error.code == NSURLErrorCannotFindHost ||
-                error.code == NSURLErrorDNSLookupFailed ||
-                error.code == NSURLErrorResourceUnavailable;
+                ([error.domain isEqualToString:NSURLErrorDomain] && (
+                    error.code == NSURLErrorTimedOut ||
+                    error.code == NSURLErrorNetworkConnectionLost ||
+                    error.code == NSURLErrorNotConnectedToInternet ||
+                    error.code == NSURLErrorCannotConnectToHost ||
+                    error.code == NSURLErrorCannotFindHost ||
+                    error.code == NSURLErrorDNSLookupFailed ||
+                    error.code == NSURLErrorResourceUnavailable ||
+                    error.code == NSURLErrorSecureConnectionFailed ||
+                    error.code == NSURLErrorDataNotAllowed ||
+                    error.code == NSURLErrorBadServerResponse)));
             if (error) {
-                [self finishImageEditWithImage:nil error:error.localizedDescription];
+                // Friendly localized copy only; the raw transport
+                // description never reaches the error label.
+                [self finishImageEditWithImage:nil
+                    error:NSLocalizedString(@"EZImageGen.Failed", nil)];
                 return;
             }
 
             id errorValue = result[@"error"];
             if (errorValue && errorValue != [NSNull null]) {
-                NSString *errorText = [errorValue isKindOfClass:[NSString class]]
-                    ? errorValue : @"Image edit failed.";
-                NSString *reason = [result[@"reason"] isKindOfClass:[NSString class]]
-                    ? result[@"reason"] : nil;
-                NSString *message = reason.length
-                    ? [NSString stringWithFormat:@"%@ %@", errorText, reason] : errorText;
-                [self finishImageEditWithImage:nil error:message];
+                if (self->_lastImageEditResumeDeadline) {
+                    [self finishImageEditWithImage:nil error:
+                        NSLocalizedString(@"EZImageGen.StillCreatingCheckGallery", nil)];
+                } else if (self->_lastImageEditFailureRefunded) {
+                    id refundBalance = result[@"balance"];
+                    if (refundBalance && refundBalance != [NSNull null]) {
+                        [[EZEntitlementManager shared]
+                            applyKnownBalance:[refundBalance integerValue]];
+                    }
+                    [self finishImageEditWithImage:nil error:
+                        NSLocalizedString(@"EZImageGen.FailedRefunded", nil)];
+                } else {
+                    [self finishImageEditWithImage:nil error:
+                        NSLocalizedString(@"EZImageGen.Failed", nil)];
+                }
                 return;
             }
 
@@ -1904,16 +1948,22 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                     __strong typeof(weakSelf) self = weakSelf;
                     if (!self || !self->_isEditingImage) return;
                     if (!editedImage) {
+                        // Retrying reuses the same client_request_id, so
+                        // the server returns the existing job outcome
+                        // (with a fresh signed URL) instead of recharging.
                         self->_lastImageEditFailureWasTransient =
+                            [downloadError.domain isEqualToString:NSURLErrorDomain] && (
                             downloadError.code == NSURLErrorTimedOut ||
                             downloadError.code == NSURLErrorNetworkConnectionLost ||
                             downloadError.code == NSURLErrorNotConnectedToInternet ||
                             downloadError.code == NSURLErrorCannotConnectToHost ||
                             downloadError.code == NSURLErrorCannotFindHost ||
                             downloadError.code == NSURLErrorDNSLookupFailed ||
-                            downloadError.code == NSURLErrorResourceUnavailable;
-                        [self finishImageEditWithImage:nil error:downloadError.localizedDescription ?:
-                            @"The image-edit service did not return a usable image."];
+                            downloadError.code == NSURLErrorResourceUnavailable ||
+                            downloadError.code == NSURLErrorSecureConnectionFailed ||
+                            downloadError.code == NSURLErrorDataNotAllowed);
+                        [self finishImageEditWithImage:nil error:
+                            NSLocalizedString(@"EZImageGen.Failed", nil)];
                         return;
                     }
                     [self updateImageEditProgress:1.0 status:@"Edit ready"];
@@ -2294,7 +2344,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     if (errorMessage.length > 0 && [self shouldRetryLastImageEditFailure]) {
         _imageEditRetryCount++;
         [self updateImageEditProgress:_imageEditProgress status:[NSString stringWithFormat:
-            @"Connection interrupted — retrying (%ld of 2)…", (long)_imageEditRetryCount]];
+            NSLocalizedString(@"EZImageGen.RetryingFormat", nil), (long)_imageEditRetryCount]];
         EZLogf(EZLogLevelWarning, @"IMGEDIT", @"Transient gallery edit failure; retry %ld: %@",
                (long)_imageEditRetryCount, errorMessage);
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
@@ -2306,16 +2356,40 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         return;
     }
 
+    // Terminal outcome (success or failure): the next user tap mints a
+    // fresh client_request_id. Automatic retries returned above and keep
+    // reusing this session's id.
+    _imageEditClientRequestID = nil;
     [self setImageEditing:NO];
 
     if (errorMessage.length > 0 || !editedImage) {
+        // Friendly localized copy only in the error label, whatever the
+        // internal failure text was.
+        NSString *displayMessage = _lastImageEditResumeDeadline
+            ? NSLocalizedString(@"EZImageGen.StillCreatingCheckGallery", nil)
+            : _lastImageEditFailureRefunded
+            ? NSLocalizedString(@"EZImageGen.FailedRefunded", nil)
+            : NSLocalizedString(@"EZImageGen.Failed", nil);
         if (_imageEditUsageLogPending) {
             [[EZEntitlementManager shared] completeUsageLogWithImagesReturned:0
-                                                                     errorText:errorMessage ?: NSLocalizedString(@"EZGallery.ImageEditReturnedNoImage", nil)];
+                                                                     errorText:displayMessage];
             _imageEditUsageLogPending = NO;
         }
+        [[EZEntitlementManager shared] refreshBalanceWithCompletion:nil];
+        // Same undelivered-image sweep the chat path runs, via the chat
+        // controller that owns it. On a resume deadline the job may still
+        // land, so sweep again shortly after.
+        [[NSNotificationCenter defaultCenter]
+            postNotificationName:@"EZRecoverUndeliveredGalleryImages" object:nil];
+        if (_lastImageEditResumeDeadline) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(30 * NSEC_PER_SEC)),
+                           dispatch_get_main_queue(), ^{
+                [[NSNotificationCenter defaultCenter]
+                    postNotificationName:@"EZRecoverUndeliveredGalleryImages" object:nil];
+            });
+        }
         [self stopProcessingAnimationWithCompletion:nil];
-        [self showImageEditError:errorMessage ?: NSLocalizedString(@"EZGallery.TheImageEditDidNotReturn", nil)];
+        [self showImageEditError:displayMessage];
         return;
     }
 

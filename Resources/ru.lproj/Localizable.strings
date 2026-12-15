@@ -2783,3 +2783,11 @@
 "EZTTSEdit.SelectALongerNoiseOnlySection" = "Выберите более длинный участок шума.";
 "EZTTSEdit.PreviewThenApply" = "Прослушайте и примените.";
 "EZTTSEdit.NoiseRemovalFailed" = "Удаление шума не удалось.";
+
+/* Image operation resume (client_request_id) */
+"EZImageGen.ConnectionInterrupted" = "Соединение живого предпросмотра было прервано. Ваше изображение ещё может завершиться и появиться в Галерее; сервер запишет готовый результат или возврат средств.";
+"EZImageGen.Reconnecting" = "Соединение прервано — повторное подключение к вашему изображению…";
+"EZImageGen.StillCreatingCheckGallery" = "Ваше изображение всё ещё создаётся. Оно появится в Галерее, когда будет готово, — платить снова не нужно.";
+"EZImageGen.FailedRefunded" = "Не удалось создать это изображение, и ваши монеты были возвращены.";
+"EZImageGen.Failed" = "Не удалось создать это изображение. Попробуйте ещё раз.";
+"EZImageGen.RetryingFormat" = "Соединение прервано — повторная попытка (%ld из 2)…";

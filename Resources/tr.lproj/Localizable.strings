@@ -2783,3 +2783,11 @@
 "EZTTSEdit.SelectALongerNoiseOnlySection" = "Daha uzun bir gürültü bölümü seçin.";
 "EZTTSEdit.PreviewThenApply" = "Önizleyip uygulayın.";
 "EZTTSEdit.NoiseRemovalFailed" = "Gürültü giderme başarısız.";
+
+/* Image operation resume (client_request_id) */
+"EZImageGen.ConnectionInterrupted" = "Canlı önizleme bağlantısı kesildi. Görüntünüz hâlâ tamamlanıp Galeri'de görünebilir; sunucu tamamlanan sonucu veya herhangi bir iadeyi kaydedecektir.";
+"EZImageGen.Reconnecting" = "Bağlantı kesildi — görüntünüze yeniden bağlanılıyor…";
+"EZImageGen.StillCreatingCheckGallery" = "Görüntünüz hâlâ oluşturuluyor. Hazır olduğunda Galeri'de görünecek — tekrar ödeme yapmanıza gerek yok.";
+"EZImageGen.FailedRefunded" = "O görüntü oluşturulamadı ve paralarınız iade edildi.";
+"EZImageGen.Failed" = "O görüntü oluşturulamadı. Lütfen tekrar deneyin.";
+"EZImageGen.RetryingFormat" = "Bağlantı kesildi — tekrar deneniyor (2 denemeden %ld)…";

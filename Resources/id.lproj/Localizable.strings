@@ -2783,3 +2783,11 @@
 "EZTTSEdit.SelectALongerNoiseOnlySection" = "Pilih bagian derau yang lebih panjang.";
 "EZTTSEdit.PreviewThenApply" = "Pratinjau, lalu terapkan.";
 "EZTTSEdit.NoiseRemovalFailed" = "Penghapusan derau gagal.";
+
+/* Image operation resume (client_request_id) */
+"EZImageGen.ConnectionInterrupted" = "Koneksi pratinjau langsung terputus. Gambar Anda mungkin masih selesai dan muncul di Galeri; server akan mencatat hasil akhir atau pengembalian dana apa pun.";
+"EZImageGen.Reconnecting" = "Koneksi terputus — menyambung kembali ke gambar Anda…";
+"EZImageGen.StillCreatingCheckGallery" = "Gambar Anda masih dibuat. Gambar akan muncul di Galeri saat siap — tidak perlu membayar lagi.";
+"EZImageGen.FailedRefunded" = "Gambar itu tidak dapat dibuat, dan koin Anda telah dikembalikan.";
+"EZImageGen.Failed" = "Gambar itu tidak dapat dibuat. Silakan coba lagi.";
+"EZImageGen.RetryingFormat" = "Koneksi terputus — mencoba lagi (%ld dari 2)…";

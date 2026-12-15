@@ -679,17 +679,65 @@ typedef void (^EZImageStreamCompletionBlock)(NSDictionary * _Nullable result, NS
 
 static BOOL EZIsImageTransportError(NSError *error) {
     if (!error) return NO;
-    return error.code == NSURLErrorTimedOut ||
-           error.code == NSURLErrorNetworkConnectionLost ||
-           error.code == NSURLErrorCannotConnectToHost ||
-           error.code == NSURLErrorNotConnectedToInternet;
+    if (![error.domain isEqualToString:NSURLErrorDomain]) return NO;
+    switch (error.code) {
+        case NSURLErrorTimedOut:
+        case NSURLErrorCannotFindHost:
+        case NSURLErrorCannotConnectToHost:
+        case NSURLErrorNetworkConnectionLost:
+        case NSURLErrorDNSLookupFailed:
+        case NSURLErrorResourceUnavailable:
+        case NSURLErrorNotConnectedToInternet:
+        case NSURLErrorBadServerResponse:
+        case NSURLErrorZeroByteResource:
+        case NSURLErrorCannotDecodeRawData:
+        case NSURLErrorCannotDecodeContentData:
+        case NSURLErrorCannotParseResponse:
+        case NSURLErrorInternationalRoamingOff:
+        case NSURLErrorCallIsActive:
+        case NSURLErrorDataNotAllowed:
+        case NSURLErrorRequestBodyStreamExhausted:
+        case NSURLErrorSecureConnectionFailed:
+        case NSURLErrorServerCertificateHasBadDate:
+        case NSURLErrorServerCertificateUntrusted:
+        case NSURLErrorServerCertificateHasUnknownRoot:
+        case NSURLErrorServerCertificateNotYetValid:
+        case NSURLErrorClientCertificateRejected:
+        case NSURLErrorClientCertificateRequired:
+        case NSURLErrorCannotLoadFromNetwork:
+        case NSURLErrorDownloadDecodingFailedMidStream:
+        case NSURLErrorDownloadDecodingFailedToComplete:
+            return YES;
+        default:
+            return NO;
+    }
 }
 
 static NSString *EZFriendlyImageTransportMessage(NSError *error) {
     if (EZIsImageTransportError(error)) {
-        return @"The live preview connection was interrupted. Your image may still finish and appear in Gallery; the server will record the completed result or any refund.";
+        return NSLocalizedString(@"EZImageGen.ConnectionInterrupted", nil);
     }
-    return error.localizedDescription.length ? error.localizedDescription : @"Image generation could not be completed.";
+    return NSLocalizedString(@"EZImageGen.Failed", nil);
+}
+
+// The server keeps working after the stream drops: still_pending (or a
+// pending status) means "resume by polling", never a terminal failure.
+static BOOL EZImageResultIsStillPending(NSDictionary *result) {
+    if (![result isKindOfClass:[NSDictionary class]]) return NO;
+    if ([result[@"images"] isKindOfClass:[NSArray class]] && [result[@"images"] count]) return NO;
+    return ([result[@"code"] isKindOfClass:[NSString class]] &&
+            [result[@"code"] isEqualToString:@"still_pending"]) ||
+           ([result[@"status"] isKindOfClass:[NSString class]] &&
+            [result[@"status"] isEqualToString:@"pending"]);
+}
+
+static BOOL EZImageResultIsRefunded(NSDictionary *result) {
+    if (![result isKindOfClass:[NSDictionary class]]) return NO;
+    id refunded = result[@"refunded"];
+    id coinsRefunded = result[@"coins_refunded"];
+    return ([refunded respondsToSelector:@selector(boolValue)] && [refunded boolValue]) ||
+           ([coinsRefunded respondsToSelector:@selector(integerValue)] &&
+            [coinsRefunded integerValue] > 0);
 }
 
 /// Small SSE client dedicated to ez-image. It parses complete SSE frames as
@@ -714,6 +762,13 @@ static NSString *EZFriendlyImageTransportMessage(NSError *error) {
 @property (nonatomic, assign) NSInteger httpStatus;
 @property (nonatomic, strong) NSDictionary *finalResult;
 @property (nonatomic, assign) BOOL finished;
+@property (nonatomic, strong) NSDate *resumeDeadline;
+@property (nonatomic, assign) NSInteger resumeAttempt;
+@property (nonatomic, assign) BOOL resumeTokenRefreshed;
+// Poll ez-image status with the body's client_request_id until the job
+// completes, fails terminally, or the resume deadline passes. Returns NO
+// when the body carries no client_request_id to resume with.
+- (BOOL)beginResume;
 @end
 
 @implementation EZImageEventStream
@@ -821,8 +876,14 @@ static NSString *EZFriendlyImageTransportMessage(NSError *error) {
         [event[@"images"] isKindOfClass:[NSArray class]]) {
         self.finalResult = event;
     } else if ([type isEqualToString:@"error"] || [type isEqualToString:@"failed"]) {
-        NSString *message = [event[@"error"] isKindOfClass:[NSString class]] ? event[@"error"] : NSLocalizedString(@".ImageGenerationFailed", nil);
-        self.finalResult = @{ @"error": message, @"reason": event[@"reason"] ?: @"" };
+        // Keep the whole terminal payload (code/refunded/balance/log_id/
+        // client_request_id), not just the message: still_pending resumes
+        // and refunded failures are handled from these fields.
+        NSMutableDictionary *result = [event mutableCopy];
+        if (![result[@"error"] isKindOfClass:[NSString class]] || ![result[@"error"] length]) {
+            result[@"error"] = NSLocalizedString(@".ImageGenerationFailed", nil);
+        }
+        self.finalResult = result;
     }
     EZImageStreamEventBlock handler = self.eventHandler;
     if (handler) dispatch_async(dispatch_get_main_queue(), ^{ handler(event); });
@@ -831,34 +892,185 @@ static NSString *EZFriendlyImageTransportMessage(NSError *error) {
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task
  didCompleteWithError:(NSError *)error {
     if (self.finished) return;
-    if (error) {
-        [self finishWithResult:nil error:error];
+    // Flush any complete terminal frame still sitting in the buffer even
+    // when the transport died right after it: a delivered result (or a
+    // still_pending/refunded payload) must never be discarded for the
+    // connection error that followed it.
+    if (self.httpStatus < 400 && self.pendingBytes.length) {
+        NSData *frame = [self.pendingBytes copy];
+        [self.pendingBytes setLength:0];
+        [self consumeFrame:frame];
+    }
+    if (self.finalResult) {
+        if (EZImageResultIsStillPending(self.finalResult) && [self beginResume]) return;
+        [self finishWithResult:self.finalResult error:nil];
         return;
     }
     if (self.httpStatus >= 400) {
         NSDictionary *json = [NSJSONSerialization JSONObjectWithData:self.httpErrorBytes options:0 error:nil];
+        if (![json isKindOfClass:[NSDictionary class]]) json = nil;
+        if (EZImageResultIsStillPending(json) && [self beginResume]) return;
         NSString *message = [json[@"error"] isKindOfClass:[NSString class]] ? json[@"error"] :
             [[NSString alloc] initWithData:self.httpErrorBytes encoding:NSUTF8StringEncoding];
         NSString *reason = [json[@"reason"] isKindOfClass:[NSString class]] ? json[@"reason"] : nil;
         NSString *description = reason.length ? [NSString stringWithFormat:@"%@ %@", message ?: NSLocalizedString(@".ImageRequestFailed", nil), reason]
                                                : (message.length ? message : NSLocalizedString(@".ImageRequestFailed", nil));
         if (self.httpStatus == 401) {
+            NSMutableDictionary *userInfo = [@{NSLocalizedDescriptionKey: description,
+                                               @"HTTPStatus": @(self.httpStatus)} mutableCopy];
+            if (json) userInfo[@"EZImagePayload"] = json;
             [self finishWithResult:nil error:[NSError errorWithDomain:@"EZImageStreamHTTP" code:401
-                userInfo:@{NSLocalizedDescriptionKey: description, @"HTTPStatus": @(self.httpStatus)}]];
+                userInfo:userInfo]];
             return;
         }
-        self.finalResult = @{ @"error": description, @"HTTPStatus": @(self.httpStatus) };
-        [self finishWithResult:self.finalResult error:nil];
+        // Preserve the full payload (code/refunded/balance/log_id/
+        // client_request_id) alongside the HTTP status.
+        NSMutableDictionary *result = json ? [json mutableCopy] : [NSMutableDictionary dictionary];
+        if (![result[@"error"] isKindOfClass:[NSString class]] || ![result[@"error"] length]) {
+            result[@"error"] = description;
+        }
+        result[@"HTTPStatus"] = @(self.httpStatus);
+        [self finishWithResult:result error:nil];
         return;
     }
-    if (!self.finalResult && self.pendingBytes.length) {
-        NSData *frame = [self.pendingBytes copy];
-        [self.pendingBytes setLength:0];
-        [self consumeFrame:frame];
+    if (error) {
+        // The job may still be running server-side; resume by polling its
+        // status instead of dumping the transport error on the user.
+        if (EZIsImageTransportError(error) && [self beginResume]) return;
+        [self finishWithResult:nil error:error];
+        return;
     }
-    if (self.finalResult) [self finishWithResult:self.finalResult error:nil];
-    else [self finishWithResult:nil error:[NSError errorWithDomain:@"EZImageStream" code:NSURLErrorNetworkConnectionLost
-        userInfo:@{NSLocalizedDescriptionKey: @"Image stream connection closed early; retrying."}]];
+    if ([self beginResume]) return;
+    [self finishWithResult:nil error:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNetworkConnectionLost
+        userInfo:@{NSLocalizedDescriptionKey: NSLocalizedString(@"EZImageGen.ConnectionInterrupted", nil)}]];
+}
+
+- (NSString *)clientRequestID {
+    NSString *requestID = [self.body[@"client_request_id"] isKindOfClass:[NSString class]]
+        ? self.body[@"client_request_id"] : nil;
+    return requestID.length ? requestID : nil;
+}
+
+- (BOOL)beginResume {
+    if (self.finished || !self.clientRequestID) return NO;
+    if (!self.resumeDeadline) {
+        self.resumeDeadline = [NSDate dateWithTimeIntervalSinceNow:360];
+    }
+    [self.session finishTasksAndInvalidate];
+    self.session = nil;
+    // Keep the caller's banner/overlay and partial preview up while we
+    // poll; only the status line changes.
+    EZImageStreamEventBlock handler = self.eventHandler;
+    if (handler) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            handler(@{ @"type": @"progress",
+                       @"message": NSLocalizedString(@"EZImageGen.Reconnecting", nil) });
+        });
+    }
+    [self scheduleNextStatusPoll];
+    return YES;
+}
+
+- (void)scheduleNextStatusPoll {
+    if (self.finished) return;
+    NSTimeInterval remaining = [self.resumeDeadline timeIntervalSinceNow];
+    if (remaining <= 0) {
+        [self finishWithResult:@{
+            @"error": NSLocalizedString(@"EZImageGen.StillCreatingCheckGallery", nil),
+            @"code": @"resume_deadline",
+            @"client_request_id": self.clientRequestID ?: @"",
+        } error:nil];
+        return;
+    }
+    static const NSTimeInterval delays[] = {2, 5, 10, 20, 30};
+    NSTimeInterval delay = delays[MIN(self.resumeAttempt, 4)];
+    self.resumeAttempt++;
+    delay = MIN(delay, remaining);
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        [weakSelf pollImageStatus];
+    });
+}
+
+- (void)pollImageStatus {
+    if (self.finished) return;
+    NSString *requestID = self.clientRequestID;
+    if (!requestID) {
+        [self finishWithResult:nil error:[NSError errorWithDomain:NSURLErrorDomain
+            code:NSURLErrorNetworkConnectionLost
+            userInfo:@{NSLocalizedDescriptionKey: NSLocalizedString(@"EZImageGen.ConnectionInterrupted", nil)}]];
+        return;
+    }
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/functions/v1/ez-image", EZSupabaseURL]];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+    request.HTTPMethod = @"POST";
+    request.timeoutInterval = 30;
+    [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [request setValue:[NSString stringWithFormat:@"Bearer %@", self.token] forHTTPHeaderField:@"Authorization"];
+    request.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{
+        @"action": @"status", @"client_request_id": requestID,
+    } options:0 error:nil];
+    __weak typeof(self) weakSelf = self;
+    [[[NSURLSession sharedSession] dataTaskWithRequest:request
+        completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || self.finished) return;
+        NSInteger httpStatus = [response isKindOfClass:[NSHTTPURLResponse class]]
+            ? ((NSHTTPURLResponse *)response).statusCode : 0;
+        NSDictionary *json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        if (![json isKindOfClass:[NSDictionary class]]) json = nil;
+
+        if (httpStatus == 401 && !self.resumeTokenRefreshed) {
+            self.resumeTokenRefreshed = YES;
+            [[EZAuthManager shared] refreshSessionIfNeeded:^(NSString *newAccessToken, NSError *authError) {
+                __strong typeof(weakSelf) self = weakSelf;
+                if (!self || self.finished) return;
+                if (!authError && newAccessToken.length) {
+                    self.token = newAccessToken;
+                    [self pollImageStatus];
+                } else {
+                    // Hand the 401 back so the caller's refresh-and-resend
+                    // (same body, same client_request_id) can take over.
+                    [self finishWithResult:nil error:[NSError errorWithDomain:@"EZImageStreamHTTP" code:401
+                        userInfo:@{NSLocalizedDescriptionKey: NSLocalizedString(@"EZImageGen.Failed", nil),
+                                   @"HTTPStatus": @401}]];
+                }
+            }];
+            return;
+        }
+
+        if (!error && json) {
+            NSString *status = [json[@"status"] isKindOfClass:[NSString class]] ? json[@"status"] : nil;
+            BOOL hasImages = [json[@"images"] isKindOfClass:[NSArray class]] && [json[@"images"] count];
+            if ([status isEqualToString:@"completed"] || hasImages) {
+                [self finishWithResult:json error:nil];
+                return;
+            }
+            if (EZImageResultIsStillPending(json)) {
+                [self scheduleNextStatusPoll];
+                return;
+            }
+            if ([status isEqualToString:@"error"] || json[@"error"]) {
+                // A bare 5xx with no job status/code is a gateway hiccup,
+                // not the job's terminal outcome; keep polling.
+                if (httpStatus >= 500 && !status && !json[@"code"]) {
+                    [self scheduleNextStatusPoll];
+                    return;
+                }
+                NSMutableDictionary *result = [json mutableCopy];
+                if (![result[@"error"] isKindOfClass:[NSString class]] || ![result[@"error"] length]) {
+                    result[@"error"] = NSLocalizedString(@"EZImageGen.Failed", nil);
+                }
+                if (httpStatus >= 400) result[@"HTTPStatus"] = @(httpStatus);
+                [self finishWithResult:result error:nil];
+                return;
+            }
+        }
+        // Transport failure, unparseable body, or an unknown shape: the
+        // job outcome is still unknown, so keep polling until the deadline.
+        [self scheduleNextStatusPoll];
+    }] resume];
 }
 
 - (void)finishWithResult:(NSDictionary *)result error:(NSError *)error {
@@ -1108,6 +1320,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)enterImageEditModeFromCurrentSelection;
 - (void)exitImageEditModeIfNeeded;
 - (void)handleAPIError:(NSString *)msg;
+- (void)showFriendlyImageFailure:(NSString *)message;
+- (void)applyImageResultBalance:(NSDictionary *)json;
 - (void)checkReplyForLocalFilePaths:(NSString *)reply;
 - (NSArray *)sanitizedContextForAPI:(NSArray *)context
                   modelSupportsVision:(BOOL)supportsVision
@@ -1351,6 +1565,11 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
         [self updateCoinBalanceDisplay];
     }];
+    // Gallery image edits resume/fail outside this controller; they ask
+    // for the same undelivered-image sweep by notification.
+    [[NSNotificationCenter defaultCenter] addObserver:self
+        selector:@selector(recoverUndeliveredGalleryImagesIfNeeded)
+        name:@"EZRecoverUndeliveredGalleryImages" object:nil];
     [self recoverUndeliveredGalleryImagesIfNeeded];
 
 }
@@ -4698,7 +4917,24 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     NSString *model = [body[@"model"] isKindOfClass:[NSString class]] ? body[@"model"] : @"";
     BOOL supportsImageStreaming = [model hasPrefix:@"gpt-image-"] || [model isEqualToString:@"chatgpt-image-latest"];
     if (!supportsImageStreaming) {
-        [self postToEZFunction:@"ez-image" token:token body:body completion:completion];
+        // Same resume contract as the streaming path: a still_pending
+        // reply or a dropped connection polls status with the same
+        // client_request_id instead of failing the operation. The
+        // postToEZFunction timeout/401 retries resend this same body, so
+        // the id (and the server-side dedupe) rides along.
+        [self postToEZFunction:@"ez-image" token:token body:body
+            completion:^(NSDictionary *result, NSError *error) {
+            BOOL recoverable = EZImageResultIsStillPending(result) ||
+                               (error && EZIsImageTransportError(error));
+            if (recoverable) {
+                EZImageEventStream *client = [[EZImageEventStream alloc]
+                    initWithToken:token body:body event:event completion:completion];
+                self.imageEventStream = client;
+                if ([client beginResume]) return;
+                self.imageEventStream = nil;
+            }
+            completion(result, error);
+        }];
         return;
     }
     NSMutableDictionary *streamBody = [body mutableCopy];
@@ -5848,6 +6084,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
     NSMutableDictionary *body = [@{
         @"action":        @"generate",
+        // One id per user-initiated operation: the charge is idempotent
+        // server-side and a dropped stream resumes by polling this id.
+        @"client_request_id": [NSUUID UUID].UUIDString,
         @"model":         imgModel,
         @"prompt":        prompt,
         @"n":             @(imgN),
@@ -5878,27 +6117,28 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         event:^(NSDictionary *event) { [self handleImageGenerationStreamEvent:event]; }
         completion:^(NSDictionary *json, NSError *error) {
         if (error) {
+            // Recoverable interruptions resume inside the stream layer;
+            // anything reaching here is terminal. Friendly localized copy
+            // only — no raw transport description, no [API Error] dump.
             [self recoverUndeliveredGalleryImagesIfNeeded];
-            BOOL isTransportError = EZIsImageTransportError(error);
-            if (isTransportError) {
-                __weak typeof(self) weakSelf = self;
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                    [weakSelf recoverUndeliveredGalleryImagesIfNeeded];
-                });
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(20 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                    [weakSelf recoverUndeliveredGalleryImagesIfNeeded];
-                });
-            }
-            NSString *message = EZFriendlyImageTransportMessage(error);
-            dispatch_async(dispatch_get_main_queue(), ^{
-                [self hideStatusBanner];
-                [self handleAPIError:message];
-                if (!isTransportError) [self appendImageGridToChat:@[] prompt:savedPrompt isError:YES errorText:message];
-            });
+            [self showFriendlyImageFailure:EZFriendlyImageTransportMessage(error)];
             return;
         }
         id errObj = json[@"error"];
         if (errObj && ![errObj isKindOfClass:[NSNull class]]) {
+            if ([json[@"code"] isKindOfClass:[NSString class]] &&
+                [json[@"code"] isEqualToString:@"resume_deadline"]) {
+                [self recoverUndeliveredGalleryImagesIfNeeded];
+                [self showFriendlyImageFailure:
+                    NSLocalizedString(@"EZImageGen.StillCreatingCheckGallery", nil)];
+                return;
+            }
+            if (EZImageResultIsRefunded(json)) {
+                [self applyImageResultBalance:json];
+                [self showFriendlyImageFailure:
+                    NSLocalizedString(@"EZImageGen.FailedRefunded", nil)];
+                return;
+            }
             NSString *errMsg = [errObj isKindOfClass:[NSString class]] ? errObj : @"Image error";
             // ez-image reports whether coins were refunded in "reason",
             // which was never being shown to the user for image
@@ -6049,6 +6289,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
     NSMutableDictionary *body = [@{
         @"action":        @"edit",
+        @"client_request_id": [NSUUID UUID].UUIDString,
         // Was hardcoded to gpt-image-1 regardless of what the user picked —
         // now sends whatever enterImageEditModeFromCurrentSelection
         // remembered as the real model active before edit mode started.
@@ -6082,27 +6323,28 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         event:^(NSDictionary *event) { [self handleImageGenerationStreamEvent:event]; }
         completion:^(NSDictionary *json, NSError *error) {
         if (error) {
+            // Recoverable interruptions resume inside the stream layer;
+            // anything reaching here is terminal. Friendly localized copy
+            // only — no raw transport description, no [API Error] dump.
             [self recoverUndeliveredGalleryImagesIfNeeded];
-            BOOL isTransportError = EZIsImageTransportError(error);
-            if (isTransportError) {
-                __weak typeof(self) weakSelf = self;
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                    [weakSelf recoverUndeliveredGalleryImagesIfNeeded];
-                });
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(20 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                    [weakSelf recoverUndeliveredGalleryImagesIfNeeded];
-                });
-            }
-            NSString *message = EZFriendlyImageTransportMessage(error);
-            dispatch_async(dispatch_get_main_queue(), ^{
-                [self hideStatusBanner];
-                [self handleAPIError:message];
-                if (!isTransportError) [self appendImageGridToChat:@[] prompt:prompt isError:YES errorText:message];
-            });
+            [self showFriendlyImageFailure:EZFriendlyImageTransportMessage(error)];
             return;
         }
         id errObj = json[@"error"];
         if (errObj && ![errObj isKindOfClass:[NSNull class]]) {
+            if ([json[@"code"] isKindOfClass:[NSString class]] &&
+                [json[@"code"] isEqualToString:@"resume_deadline"]) {
+                [self recoverUndeliveredGalleryImagesIfNeeded];
+                [self showFriendlyImageFailure:
+                    NSLocalizedString(@"EZImageGen.StillCreatingCheckGallery", nil)];
+                return;
+            }
+            if (EZImageResultIsRefunded(json)) {
+                [self applyImageResultBalance:json];
+                [self showFriendlyImageFailure:
+                    NSLocalizedString(@"EZImageGen.FailedRefunded", nil)];
+                return;
+            }
             NSString *errMsg = [errObj isKindOfClass:[NSString class]] ? errObj : @"Image edit error";
             // See the generation error path's comment above (callGptImage1)
             // for why this matters.
@@ -7044,6 +7286,31 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         case EZFeatureImageMedium: return @"image_medium";
         case EZFeatureImageHigh:   return @"image_high";
         default:                   return @"image_medium";
+    }
+}
+
+// Terminal image failure the user can act on: one friendly localized
+// line in chat, banner down, send re-enabled. No [API Error] prefix.
+- (void)showFriendlyImageFailure:(NSString *)message {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self hideStatusBanner];
+        self.sendButton.enabled = YES;
+        [self appendToChat:message];
+        [self updateCoinBalanceDisplay];
+    });
+}
+
+// Apply the balance the server reported with a terminal image outcome,
+// or refresh it when the payload carried none (e.g. after a refund).
+- (void)applyImageResultBalance:(NSDictionary *)json {
+    id balanceObj = json[@"balance"];
+    if (balanceObj && ![balanceObj isKindOfClass:[NSNull class]]) {
+        [[EZEntitlementManager shared] applyKnownBalance:[balanceObj integerValue]];
+        dispatch_async(dispatch_get_main_queue(), ^{ [self updateCoinBalanceDisplay]; });
+    } else {
+        [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
+            dispatch_async(dispatch_get_main_queue(), ^{ [self updateCoinBalanceDisplay]; });
+        }];
     }
 }
 

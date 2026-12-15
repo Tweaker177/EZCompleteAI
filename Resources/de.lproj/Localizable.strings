@@ -2768,3 +2768,11 @@
 "EZTTSEdit.SelectALongerNoiseOnlySection" = "Längeren Nur-Rauschen-Abschnitt auswählen.";
 "EZTTSEdit.PreviewThenApply" = "Vorschau anhören, dann anwenden.";
 "EZTTSEdit.NoiseRemovalFailed" = "Rauschunterdrückung fehlgeschlagen.";
+
+/* Image operation resume (client_request_id) */
+"EZImageGen.ConnectionInterrupted" = "Die Live-Vorschauverbindung wurde unterbrochen. Dein Bild kann noch fertig werden und in der Galerie erscheinen; der Server zeichnet das fertige Ergebnis oder eine Rückerstattung auf.";
+"EZImageGen.Reconnecting" = "Verbindung unterbrochen — Verbindung zu deinem Bild wird wiederhergestellt…";
+"EZImageGen.StillCreatingCheckGallery" = "Dein Bild wird noch erstellt. Es erscheint in der Galerie, sobald es fertig ist — du musst nicht noch einmal bezahlen.";
+"EZImageGen.FailedRefunded" = "Dieses Bild konnte nicht erstellt werden, und deine Münzen wurden zurückerstattet.";
+"EZImageGen.Failed" = "Dieses Bild konnte nicht erstellt werden. Bitte versuche es erneut.";
+"EZImageGen.RetryingFormat" = "Verbindung unterbrochen — neuer Versuch (%ld von 2)…";

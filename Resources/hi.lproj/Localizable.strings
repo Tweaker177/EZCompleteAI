@@ -2768,3 +2768,11 @@
 "EZTTSEdit.SelectALongerNoiseOnlySection" = "लंबा शोर-केवल अनुभाग चुनें।";
 "EZTTSEdit.PreviewThenApply" = "पूर्वावलोकन सुनकर लागू करें।";
 "EZTTSEdit.NoiseRemovalFailed" = "शोर हटाना विफल रहा।";
+
+/* Image operation resume (client_request_id) */
+"EZImageGen.ConnectionInterrupted" = "लाइव प्रीव्यू कनेक्शन बाधित हो गया। आपकी छवि अभी भी पूरी होकर गैलरी में आ सकती है; सर्वर पूरा परिणाम या कोई रिफंड दर्ज करेगा।";
+"EZImageGen.Reconnecting" = "कनेक्शन बाधित — आपकी छवि से फिर जुड़ रहे हैं…";
+"EZImageGen.StillCreatingCheckGallery" = "आपकी छवि अभी बन रही है। तैयार होने पर यह गैलरी में दिखाई देगी — फिर से भुगतान करने की ज़रूरत नहीं है।";
+"EZImageGen.FailedRefunded" = "वह छवि नहीं बन सकी, और आपके कॉइन वापस कर दिए गए।";
+"EZImageGen.Failed" = "वह छवि नहीं बन सकी। कृपया फिर प्रयास करें।";
+"EZImageGen.RetryingFormat" = "कनेक्शन बाधित — फिर प्रयास कर रहे हैं (2 में से %ld)…";

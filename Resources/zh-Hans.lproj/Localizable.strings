@@ -2768,3 +2768,11 @@
 "EZTTSEdit.SelectALongerNoiseOnlySection" = "选择更长的纯噪声段。";
 "EZTTSEdit.PreviewThenApply" = "预览后应用。";
 "EZTTSEdit.NoiseRemovalFailed" = "降噪失败。";
+
+/* Image operation resume (client_request_id) */
+"EZImageGen.ConnectionInterrupted" = "实时预览连接已中断。您的图片仍可能完成并出现在图库中；服务器会记录完成的结果或任何退款。";
+"EZImageGen.Reconnecting" = "连接已中断 — 正在重新连接到您的图片…";
+"EZImageGen.StillCreatingCheckGallery" = "您的图片仍在创建中。准备好后会出现在图库中 — 无需再次付费。";
+"EZImageGen.FailedRefunded" = "无法创建该图片，您的金币已退还。";
+"EZImageGen.Failed" = "无法创建该图片。请重试。";
+"EZImageGen.RetryingFormat" = "连接已中断 — 正在重试（第 %ld 次，共 2 次）…";

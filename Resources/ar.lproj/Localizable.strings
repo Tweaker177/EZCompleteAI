@@ -2768,3 +2768,11 @@
 "EZTTSEdit.SelectALongerNoiseOnlySection" = "حدد قسم ضوضاء أطول.";
 "EZTTSEdit.PreviewThenApply" = "استمع للمعاينة ثم طبّق.";
 "EZTTSEdit.NoiseRemovalFailed" = "فشلت إزالة الضوضاء.";
+
+/* Image operation resume (client_request_id) */
+"EZImageGen.ConnectionInterrupted" = "انقطع اتصال المعاينة المباشرة. قد تكتمل صورتك وتظهر في المعرض؛ سيسجل الخادم النتيجة المكتملة أو أي استرداد.";
+"EZImageGen.Reconnecting" = "انقطع الاتصال — تتم إعادة الاتصال بصورتك…";
+"EZImageGen.StillCreatingCheckGallery" = "لا تزال صورتك قيد الإنشاء. ستظهر في المعرض عندما تصبح جاهزة — لا حاجة للدفع مرة أخرى.";
+"EZImageGen.FailedRefunded" = "تعذّر إنشاء تلك الصورة، وتم استرداد عملاتك.";
+"EZImageGen.Failed" = "تعذّر إنشاء تلك الصورة. يرجى المحاولة مرة أخرى.";
+"EZImageGen.RetryingFormat" = "انقطع الاتصال — تتم إعادة المحاولة (%ld من 2)…";
