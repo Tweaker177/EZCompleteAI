@@ -47,6 +47,45 @@
 
 typedef NS_ENUM(NSInteger, BRSlotPickerCardKind) { BRSlotPickerCardKindClassic, BRSlotPickerCardKindPenny, BRSlotPickerCardKindPlunder, BRSlotPickerCardKindPlunderVIP, BRSlotPickerCardKindGolden, BRSlotPickerCardKindGoldenVIP, BRSlotPickerCardKindPhoenix, BRSlotPickerCardKindPhoenixVIP, BRSlotPickerCardKindStarlight, BRSlotPickerCardKindStarlightVIP, BRSlotPickerCardKindPenguin, BRSlotPickerCardKindPenguinVIP, BRSlotPickerCardKindNitro, BRSlotPickerCardKindSafari, BRSlotPickerCardKindMidnightFoundry, BRSlotPickerCardKindCreate, BRSlotPickerCardKindCommunity, BRSlotPickerCardKindBlackjack, BRSlotPickerCardKindRoulette, BRSlotPickerCardKindSaved };
 
+
+// Cinematic picker hero art ships as base64 text (Resources/PickerArt)
+// and decodes once per machine; VIP cards reuse their base machine art.
+static UIImage *BRSlotPickerHeroArt(BRSlotPickerCardKind kind) {
+    NSString *name = nil;
+    switch (kind) {
+        case BRSlotPickerCardKindClassic: name = @"classic"; break;
+        case BRSlotPickerCardKindPenny: name = @"penny"; break;
+        case BRSlotPickerCardKindPlunder:
+        case BRSlotPickerCardKindPlunderVIP: name = @"plunder"; break;
+        case BRSlotPickerCardKindGolden:
+        case BRSlotPickerCardKindGoldenVIP: name = @"mandarin"; break;
+        case BRSlotPickerCardKindPhoenix:
+        case BRSlotPickerCardKindPhoenixVIP: name = @"phoenix"; break;
+        case BRSlotPickerCardKindStarlight:
+        case BRSlotPickerCardKindStarlightVIP: name = @"starlight"; break;
+        case BRSlotPickerCardKindPenguin:
+        case BRSlotPickerCardKindPenguinVIP: name = @"penguin"; break;
+        case BRSlotPickerCardKindNitro: name = @"nitro"; break;
+        case BRSlotPickerCardKindSafari: name = @"safari"; break;
+        case BRSlotPickerCardKindMidnightFoundry: name = @"foundry"; break;
+        case BRSlotPickerCardKindBlackjack: name = @"blackjack"; break;
+        case BRSlotPickerCardKindRoulette: name = @"roulette"; break;
+        default: break;
+    }
+    if (!name) return nil;
+    static NSMutableDictionary *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [NSMutableDictionary dictionary]; });
+    UIImage *cached = cache[name];
+    if (cached) return cached;
+    NSString *path = [NSBundle.mainBundle pathForResource:[name stringByAppendingString:@".jpg"] ofType:@"b64" inDirectory:@"PickerArt"];
+    NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
+    NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+    UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
+    if (image) cache[name] = image;
+    return image;
+}
+
 @interface BRSlotPickerCard : UICollectionViewCell
 - (void)configureWithTitle:(NSString *)title premise:(NSString *)premise image:(UIImage *)image kind:(BRSlotPickerCardKind)kind;
 @end
@@ -392,6 +431,8 @@ static UIColor *BRSlotPickerDarken(UIColor *color, CGFloat amount) {
     _hasKind = YES;
     _titleLabel.text = title;
     _premiseLabel.text = premise;
+    UIImage *hero = BRSlotPickerHeroArt(kind);
+    if (hero) image = hero;
     _art.image = image;
     _art.hidden = (image == nil);
     _artFallback.hidden = (image != nil);
