@@ -1505,6 +1505,7 @@
 "EZTTSEdit.ChooseAVoiceFirst" = "Сначала выберите голос";
 "EZTTSEdit.TapTheVoiceFieldAboveTo" = "Коснитесь поля голоса выше, чтобы выбрать.";
 "EZTTSEdit.EffectsAppliedToWholeClip" = "ЭФФЕКТЫ — ПРИМЕНЯЮТСЯ КО ВСЕМУ КЛИПУ";
+"EZTTSEdit.EffectsAppliedToSelection" = "ЭФФЕКТЫ — ПРИМЕНЯЮТСЯ К ВЫДЕЛЕНИЮ";
 "EZTTSEdit.ApplyPitchShift" = "  Применить сдвиг высоты тона";
 "EZTTSEdit.Reverb" = "Реверберация";
 "EZTTSEdit.Echo" = "Эхо";

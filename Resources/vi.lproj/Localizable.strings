@@ -1490,6 +1490,7 @@
 "EZTTSEdit.ChooseAVoiceFirst" = "Hãy chọn giọng trước";
 "EZTTSEdit.TapTheVoiceFieldAboveTo" = "Chạm vào trường giọng ở trên để chọn.";
 "EZTTSEdit.EffectsAppliedToWholeClip" = "HIỆU ỨNG — ÁP DỤNG CHO TOÀN BỘ ĐOẠN";
+"EZTTSEdit.EffectsAppliedToSelection" = "HIỆU ỨNG — ÁP DỤNG CHO VÙNG CHỌN";
 "EZTTSEdit.ApplyPitchShift" = "  Áp dụng dịch cao độ";
 "EZTTSEdit.Reverb" = "Vang";
 "EZTTSEdit.Echo" = "Tiếng vọng";

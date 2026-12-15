@@ -1490,6 +1490,7 @@
 "EZTTSEdit.ChooseAVoiceFirst" = "اختر صوتًا أولًا";
 "EZTTSEdit.TapTheVoiceFieldAboveTo" = "انقر حقل الصوت أعلاه لاختيار صوت.";
 "EZTTSEdit.EffectsAppliedToWholeClip" = "التأثيرات — تُطبَّق على المقطع بالكامل";
+"EZTTSEdit.EffectsAppliedToSelection" = "التأثيرات — تُطبَّق على التحديد";
 "EZTTSEdit.ApplyPitchShift" = "  تطبيق تغيير درجة الصوت";
 "EZTTSEdit.Reverb" = "صدى القاعة";
 "EZTTSEdit.Echo" = "الصدى";

@@ -1505,6 +1505,7 @@
 "EZTTSEdit.ChooseAVoiceFirst" = "먼저 음성을 선택하세요";
 "EZTTSEdit.TapTheVoiceFieldAboveTo" = "위의 음성 필드를 눌러 선택하세요.";
 "EZTTSEdit.EffectsAppliedToWholeClip" = "효과 — 클립 전체에 적용";
+"EZTTSEdit.EffectsAppliedToSelection" = "효과 — 선택 영역에 적용";
 "EZTTSEdit.ApplyPitchShift" = "  피치 시프트 적용";
 "EZTTSEdit.Reverb" = "리버브";
 "EZTTSEdit.Echo" = "에코";

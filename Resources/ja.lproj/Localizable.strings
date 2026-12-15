@@ -1490,6 +1490,7 @@
 "EZTTSEdit.ChooseAVoiceFirst" = "まず音声を選んでください";
 "EZTTSEdit.TapTheVoiceFieldAboveTo" = "上の音声フィールドをタップして選んでください。";
 "EZTTSEdit.EffectsAppliedToWholeClip" = "エフェクト — クリップ全体に適用";
+"EZTTSEdit.EffectsAppliedToSelection" = "エフェクト — 選択範囲に適用";
 "EZTTSEdit.ApplyPitchShift" = "  ピッチシフトを適用";
 "EZTTSEdit.Reverb" = "リバーブ";
 "EZTTSEdit.Echo" = "エコー";
