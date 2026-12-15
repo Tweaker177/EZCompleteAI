@@ -350,6 +350,10 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
                     advancesQueue:strongSelf.currentItemAdvancesQueue
            preservingRetryCount:YES];
         } else {
+            // Stop the player too: if the item later becomes ready it
+            // would otherwise start sounding under a Failed state,
+            // where the play/pause toggle is a no-op.
+            [strongSelf.player pause];
             strongSelf.errorMessage = @"This audio couldn't be played. Check your connection and try again.";
             [strongSelf refreshStateAndPublish];
         }

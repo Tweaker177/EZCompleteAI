@@ -57,9 +57,22 @@
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
+    // Presented modally (drawer, Open In) the hub is the nav root and
+    // needs its own way out; pushed from Sounds it must not dismiss
+    // the whole sheet, so Done only appears at the root.
+    BOOL isRoot = self.navigationController.viewControllers.firstObject == self;
+    self.navigationItem.leftBarButtonItem = isRoot
+        ? [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+                                                        target:self
+                                                        action:@selector(closeTapped)]
+        : nil;
     self.ttsEntries = [[EZTTSLibraryManager sharedManager] allClipsSortedByDateDescending];
     self.soundEntries = [[EZSoundLibraryManager sharedManager] allSoundsSortedByDateDescending];
     [self.tableView reloadData];
+}
+
+- (void)closeTapped {
+    [self dismissViewControllerAnimated:YES completion:nil];
 }
 
 - (void)showStatus:(NSString *)text {
@@ -82,17 +95,22 @@
     didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSURL *url = urls.firstObject;
     if (!url) return;
+    NSString *name = url.lastPathComponent.length ? url.lastPathComponent : @"Imported audio";
+    NSString *ext = url.pathExtension.lowercaseString;
+    [self showStatus:NSLocalizedString(@"EZAudioEditor.Importing", nil)];
+    __weak typeof(self) weakSelf = self;
+    // Reading a long imported file can take seconds and hundreds of
+    // megabytes; never do it on the main thread.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
     BOOL scoped = [url startAccessingSecurityScopedResource];
     NSData *data = [NSData dataWithContentsOfURL:url];
     if (scoped) [url stopAccessingSecurityScopedResource];
-    NSString *name = url.lastPathComponent.length ? url.lastPathComponent : @"Imported audio";
-    NSString *ext = url.pathExtension.lowercaseString;
     if (!data.length) {
-        [self showStatus:NSLocalizedString(@"EZAudioEditor.ImportFailed", nil)];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weakSelf showStatus:NSLocalizedString(@"EZAudioEditor.ImportFailed", nil)];
+        });
         return;
     }
-    [self showStatus:NSLocalizedString(@"EZAudioEditor.Importing", nil)];
-    __weak typeof(self) weakSelf = self;
     [[EZSoundLibraryManager sharedManager]
         saveAudioData:data
                prompt:name
@@ -113,6 +131,7 @@
             [[EZTTSClipEditViewController alloc] initWithSoundEntry:entry];
         [self.navigationController pushViewController:editor animated:YES];
     }];
+    });
 }
 
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
@@ -139,7 +158,7 @@
 }
 
 - (NSString *)durationText:(double)seconds {
-    NSInteger total = (NSInteger)lround(seconds);
+    NSInteger total = MAX((NSInteger)0, (NSInteger)lround(seconds));
     return [NSString stringWithFormat:@"%ld:%02ld", (long)(total / 60), (long)(total % 60)];
 }
 

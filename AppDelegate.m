@@ -157,13 +157,17 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
                  metadata:@{@"title": name.stringByDeletingPathExtension,
                             @"imported": @YES}
                completion:^(EZSoundManifestEntry *entry, NSError *error) {
-            if (!entry) return;
+            // Even if archiving failed, the person opened this file
+            // here on purpose: land them in the editor hub (where
+            // Import can retry) instead of silently doing nothing.
             EZAudioEditorViewController *hub = [[EZAudioEditorViewController alloc] init];
             UINavigationController *nav =
                 [[UINavigationController alloc] initWithRootViewController:hub];
-            EZTTSClipEditViewController *editor =
-                [[EZTTSClipEditViewController alloc] initWithSoundEntry:entry];
-            [nav pushViewController:editor animated:NO];
+            if (entry) {
+                EZTTSClipEditViewController *editor =
+                    [[EZTTSClipEditViewController alloc] initWithSoundEntry:entry];
+                [nav pushViewController:editor animated:NO];
+            }
             UIViewController *presenter = self.window.rootViewController;
             while (presenter.presentedViewController) {
                 presenter = presenter.presentedViewController;

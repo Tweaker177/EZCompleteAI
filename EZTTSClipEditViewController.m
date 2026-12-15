@@ -138,6 +138,7 @@ static UIColor *EZEditElectricBlue(void) {
 @property (nonatomic, strong, nullable) NSData *noiseProfileData; // float magnitudes, FFT/2+1
 @property (nonatomic, strong, nullable) NSData *pendingNoiseData;
 @property (nonatomic, strong, nullable) NSURL *pendingNoiseURL;
+@property (nonatomic, strong, nullable) NSURL *pendingNoiseSourceURL;
 
 @end
 
@@ -1747,6 +1748,7 @@ static const NSUInteger kEZNoiseHop = 512;
                         startFrame:(NSUInteger)startFrame
                           endFrame:(NSUInteger)endFrame {
     NSUInteger bins = kEZNoiseFFTSize / 2 + 1;
+    if (!buffer.floatChannelData) return nil;
     if (endFrame <= startFrame || endFrame - startFrame < kEZNoiseFFTSize) return nil;
     float *profile = calloc(bins, sizeof(float));
     float *window = malloc(kEZNoiseFFTSize * sizeof(float));
@@ -1867,11 +1869,13 @@ static const NSUInteger kEZNoiseHop = 512;
 
 - (AVAudioPCMBuffer *)readFullBufferFromURL:(NSURL *)url error:(NSError **)error {
     AVAudioFile *file = [[AVAudioFile alloc] initForReading:url error:error];
-    if (!file) return nil;
+    if (!file || file.length <= 0 || file.length > UINT32_MAX) return nil;
     AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:file.processingFormat
                                                               frameCapacity:(AVAudioFrameCount)file.length];
-    if (!buffer || ![file readIntoBuffer:buffer error:error]) return nil;
-    buffer.frameLength = (AVAudioFrameCount)file.length;
+    // Trust the frames actually read; forcing frameLength to the
+    // header length exposes uninitialized samples on a short read.
+    if (!buffer || ![file readIntoBuffer:buffer error:error] ||
+        buffer.frameLength == 0) return nil;
     return buffer;
 }
 
@@ -1884,7 +1888,8 @@ static const NSUInteger kEZNoiseHop = 512;
         AVAudioPCMBuffer *buffer = [self readFullBufferFromURL:sourceURL error:&error];
         NSData *profile = nil;
         if (buffer) {
-            NSUInteger startFrame = (NSUInteger)round(buffer.frameLength * start);
+            NSUInteger startFrame = MIN((NSUInteger)round(buffer.frameLength * start),
+                                        (NSUInteger)buffer.frameLength);
             NSUInteger endFrame = MIN((NSUInteger)round(buffer.frameLength * end), (NSUInteger)buffer.frameLength);
             profile = [self noiseProfileFromBuffer:buffer startFrame:startFrame endFrame:endFrame];
         }
@@ -1915,9 +1920,12 @@ static const NSUInteger kEZNoiseHop = 512;
         NSData *audioData = nil;
         NSURL *outputURL = nil;
         if (buffer && buffer.floatChannelData) {
-            NSUInteger startFrame = (NSUInteger)round(buffer.frameLength * start);
+            NSUInteger startFrame = MIN((NSUInteger)round(buffer.frameLength * start),
+                                        (NSUInteger)buffer.frameLength);
             NSUInteger endFrame = MIN((NSUInteger)round(buffer.frameLength * end), (NSUInteger)buffer.frameLength);
-            if (endFrame - startFrame < kEZNoiseFFTSize) { startFrame = 0; endFrame = buffer.frameLength; }
+            if (endFrame <= startFrame || endFrame - startFrame < kEZNoiseFFTSize) {
+                startFrame = 0; endFrame = buffer.frameLength;
+            }
             const float *profile = profileData.bytes;
             for (AVAudioChannelCount ch = 0; ch < buffer.format.channelCount; ch++) {
                 [self subtractNoiseProfile:profile
@@ -1942,6 +1950,7 @@ static const NSUInteger kEZNoiseHop = 512;
             if (audioData) {
                 self.pendingNoiseData = audioData;
                 self.pendingNoiseURL = outputURL;
+                self.pendingNoiseSourceURL = sourceURL;
                 self.noisePreviewRow.hidden = NO;
                 self.noiseStatusLabel.text = NSLocalizedString(@"EZTTSEdit.PreviewThenApply", nil);
             } else {
@@ -1964,9 +1973,19 @@ static const NSUInteger kEZNoiseHop = 512;
 - (void)handleNoiseApplyTapped {
     NSData *data = self.pendingNoiseData;
     if (!data) return;
+    // Another edit may have replaced the clip while this preview was
+    // waiting; applying would overwrite that newer clip with audio
+    // denoised from the old one.
+    BOOL stale = ![self.pendingNoiseSourceURL isEqual:self.audioURL];
     self.noisePreviewRow.hidden = YES;
     self.pendingNoiseData = nil;
     self.pendingNoiseURL = nil;
+    self.pendingNoiseSourceURL = nil;
+    if (stale) {
+        self.noiseStatusLabel.text = NSLocalizedString(@"EZTTSEdit.NoiseRemovalFailed", nil);
+        [self.view setNeedsLayout];
+        return;
+    }
     [self beginExportUI];
     [self replaceEditedAudioData:data extension:@"caf"
                       completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
@@ -1979,6 +1998,7 @@ static const NSUInteger kEZNoiseHop = 512;
     self.noisePreviewRow.hidden = YES;
     self.pendingNoiseData = nil;
     self.pendingNoiseURL = nil;
+    self.pendingNoiseSourceURL = nil;
     [self.view setNeedsLayout];
 }
 
