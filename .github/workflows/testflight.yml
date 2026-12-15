@@ -10,16 +10,17 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
 
-      - name: Use newest Xcode on the runner
-        run: |
-          ls -d /Applications/Xcode*.app || true
-          NEWEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
-          if [ -n "$NEWEST" ]; then sudo xcode-select -s "$NEWEST"; fi
-          xcodebuild -version
+      - name: Pin Xcode 27.2
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27.2'
+
+      - name: Show Xcode version
+        run: xcodebuild -version
 
       - name: Write App Store Connect API key
         if: ${{ inputs.upload }}
