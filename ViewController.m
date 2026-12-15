@@ -5121,7 +5121,19 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     ezBody[@"github_tools"] = @YES;
     ezBody[@"local_file_tools"] = @YES;
     ezBody[@"file_convert_tools"] = @YES;
-    ezBody[@"image_source_available"] = @(capturedImageSource.length > 0);
+    // JSON booleans must be @YES/@NO: @(BOOL) serializes as 1/0, which
+    // strict server-side === true checks reject. (The *_tools flags and
+    // context_hints/web_search above already send @YES.)
+    ezBody[@"image_source_available"] = capturedImageSource.length > 0 ? @YES : @NO;
+    if (capturedImageSource.length > 0) {
+        // Stable, thread-scoped attachment ID: the persisted filename of
+        // the source gathered from THIS thread above. The filename (not
+        // the absolute path) survives app-container UUID changes and
+        // leaks no filesystem layout; the model echoes it back as the
+        // image tool's source_attachment_id and the client resolves it
+        // to the local file in performChatImageRequest:sourcePath:.
+        ezBody[@"image_source_id"] = capturedImageSource.lastPathComponent;
+    }
     if (userPreferences.length > 0) ezBody[@"user_preferences"] = userPreferences;
     if (useWebSearch)           ezBody[@"web_search"] = @YES;
     NSString *previewText = capturedPrompt;
@@ -5676,9 +5688,67 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         [self handleAPIError:@"The image request was incomplete. Please try again."];
         return;
     }
-    if (isEdit && (!sourcePath.length || ![[NSFileManager defaultManager] fileExistsAtPath:sourcePath])) {
-        [self handleAPIError:@"Please attach the image you want to edit and send your request again."];
-        return;
+    // Resolve the model's source_attachment_id to a local file. The ID is
+    // the persisted filename sent as image_source_id; only its last path
+    // component is honored (a model-supplied path is never trusted), and
+    // only when that filename is referenced by THIS thread — the captured
+    // source, a pending attachment, an image grid / vision attachment in
+    // the thread context, or the thread's last image. Anything else falls
+    // back to the captured source. Diagnostics log the ID, action,
+    // resolution and whether image bytes were forwarded — never image data.
+    NSString *sourceAttachmentID = [imageRequest[@"source_attachment_id"] isKindOfClass:[NSString class]]
+        ? imageRequest[@"source_attachment_id"] : nil;
+    NSString *editSourcePath = nil;
+    BOOL resolvedViaID = NO;
+    if (isEdit) {
+        NSString *requestedName = sourceAttachmentID.lastPathComponent;
+        if (requestedName.length) {
+            NSMutableSet<NSString *> *threadImageNames = [NSMutableSet set];
+            if (sourcePath.length) [threadImageNames addObject:sourcePath.lastPathComponent];
+            for (NSString *pending in self.pendingImagePaths) {
+                if (pending.length) [threadImageNames addObject:pending.lastPathComponent];
+            }
+            if (self.activeThread.lastImageLocalPath.length) {
+                [threadImageNames addObject:self.activeThread.lastImageLocalPath.lastPathComponent];
+            }
+            for (NSDictionary *message in self.chatContext) {
+                if ([message[@"role"] isEqualToString:@"_ui_imagegrid"]) {
+                    NSArray *paths = [message[@"imagePaths"] isKindOfClass:[NSArray class]]
+                        ? message[@"imagePaths"] : nil;
+                    for (id path in paths) {
+                        if ([path isKindOfClass:[NSString class]] && [path length]) {
+                            [threadImageNames addObject:[path lastPathComponent]];
+                        }
+                    }
+                }
+                if ([message[@"_isVisionAttachment"] boolValue] &&
+                    [message[@"content"] isKindOfClass:[NSArray class]]) {
+                    for (NSString *recovered in
+                         [self ez_recoverImagePathsFromVisionContent:message[@"content"]]) {
+                        if (recovered.length) [threadImageNames addObject:recovered.lastPathComponent];
+                    }
+                }
+            }
+            if ([threadImageNames containsObject:requestedName]) {
+                NSString *resolved = EZAttachmentPath(requestedName);
+                if (resolved.length &&
+                    [[NSFileManager defaultManager] fileExistsAtPath:resolved]) {
+                    editSourcePath = resolved;
+                    resolvedViaID = YES;
+                }
+            }
+        }
+        if (!editSourcePath.length && sourcePath.length &&
+            [[NSFileManager defaultManager] fileExistsAtPath:sourcePath]) {
+            editSourcePath = sourcePath;
+        }
+        if (!editSourcePath.length) {
+            EZLogf(EZLogLevelInfo, @"IMGEDIT",
+                   @"image_request action=%@ source_attachment_id=%@ resolved=false bytes_forwarded=false",
+                   action ?: @"(none)", sourceAttachmentID ?: @"(none)");
+            [self handleAPIError:@"Please attach the image you want to edit and send your request again."];
+            return;
+        }
     }
 
     // Keep billing/quality enforcement in the same pipeline as direct images.
@@ -5718,7 +5788,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 return;
             }
             if (isEdit) {
-                [self callImageEdit:prompt imagePath:sourcePath model:imageModel preserveChatModel:YES];
+                // callImageEdit reads editSourcePath and forwards its bytes
+                // to ez-image as image_b64; log the handoff (ID/action/
+                // resolved/bytes-forwarded only, no image data).
+                EZLogf(EZLogLevelInfo, @"IMGEDIT",
+                       @"image_request action=%@ source_attachment_id=%@ resolved=true via=%@ bytes_forwarded=true",
+                       action ?: @"(none)", sourceAttachmentID ?: @"(none)",
+                       resolvedViaID ? @"id" : @"captured_fallback");
+                [self callImageEdit:prompt imagePath:editSourcePath model:imageModel preserveChatModel:YES];
             } else {
                 self.ez_chatImageFormatOverride = wantsGIF ? @"gif" : nil;
                 [self callGptImage1:prompt model:imageModel];
