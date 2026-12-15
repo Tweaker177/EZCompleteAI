@@ -2782,3 +2782,11 @@
 "EZTTSEdit.SelectALongerNoiseOnlySection" = "더 긴 노이즈 구간을 선택하세요.";
 "EZTTSEdit.PreviewThenApply" = "미리 듣고 적용하세요.";
 "EZTTSEdit.NoiseRemovalFailed" = "노이즈 제거에 실패했습니다.";
+
+/* Image operation resume (client_request_id) */
+"EZImageGen.ConnectionInterrupted" = "실시간 미리보기 연결이 중단되었습니다. 이미지가 아직 완성되어 갤러리에 나타날 수 있습니다. 서버가 완성된 결과나 환불을 기록합니다.";
+"EZImageGen.Reconnecting" = "연결이 중단되었습니다 — 이미지에 다시 연결 중…";
+"EZImageGen.StillCreatingCheckGallery" = "이미지가 아직 만들어지고 있습니다. 준비되면 갤러리에 나타납니다. 다시 결제할 필요가 없습니다.";
+"EZImageGen.FailedRefunded" = "그 이미지를 만들 수 없어 코인이 환불되었습니다.";
+"EZImageGen.Failed" = "그 이미지를 만들 수 없었습니다. 다시 시도해 주세요.";
+"EZImageGen.RetryingFormat" = "연결이 중단되었습니다 — 다시 시도 중(2회 중 %ld회)…";

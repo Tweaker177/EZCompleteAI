@@ -2783,3 +2783,11 @@
 "EZTTSEdit.SelectALongerNoiseOnlySection" = "Select a longer noise-only section.";
 "EZTTSEdit.PreviewThenApply" = "Preview, then Apply.";
 "EZTTSEdit.NoiseRemovalFailed" = "Noise removal failed.";
+
+/* Image operation resume (client_request_id) */
+"EZImageGen.ConnectionInterrupted" = "The live preview connection was interrupted. Your image may still finish and appear in Gallery; the server will record the completed result or any refund.";
+"EZImageGen.Reconnecting" = "Connection interrupted — reconnecting to your image…";
+"EZImageGen.StillCreatingCheckGallery" = "Your image is still being created. It will appear in Gallery when it's ready — no need to pay again.";
+"EZImageGen.FailedRefunded" = "That image couldn't be created, and your coins were refunded.";
+"EZImageGen.Failed" = "That image couldn't be created. Please try again.";
+"EZImageGen.RetryingFormat" = "Connection interrupted — retrying (%ld of 2)…";

@@ -2767,3 +2767,11 @@
 "EZTTSEdit.SelectALongerNoiseOnlySection" = "もっと長いノイズ部分を選択してください。";
 "EZTTSEdit.PreviewThenApply" = "プレビューして適用してください。";
 "EZTTSEdit.NoiseRemovalFailed" = "ノイズ除去に失敗しました。";
+
+/* Image operation resume (client_request_id) */
+"EZImageGen.ConnectionInterrupted" = "ライブプレビューの接続が中断されました。画像はまだ完成してギャラリーに表示される場合があります。サーバーが完成した結果または返金を記録します。";
+"EZImageGen.Reconnecting" = "接続が中断されました — 画像に再接続しています…";
+"EZImageGen.StillCreatingCheckGallery" = "画像はまだ作成中です。準備ができたらギャラリーに表示されます。再度お支払いいただく必要はありません。";
+"EZImageGen.FailedRefunded" = "その画像を作成できず、コインは返金されました。";
+"EZImageGen.Failed" = "その画像を作成できませんでした。もう一度お試しください。";
+"EZImageGen.RetryingFormat" = "接続が中断されました — 再試行しています（2回中%ld回目）…";

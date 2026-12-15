@@ -2767,3 +2767,11 @@
 "EZTTSEdit.SelectALongerNoiseOnlySection" = "เลือกช่วงเสียงรบกวนที่ยาวกว่า";
 "EZTTSEdit.PreviewThenApply" = "ฟังตัวอย่างแล้วใช้";
 "EZTTSEdit.NoiseRemovalFailed" = "การลบเสียงรบกวนล้มเหลว";
+
+/* Image operation resume (client_request_id) */
+"EZImageGen.ConnectionInterrupted" = "การเชื่อมต่อตัวอย่างสดถูกขัดจังหวะ ภาพของคุณอาจยังสร้างเสร็จและปรากฏในแกลเลอรี เซิร์ฟเวอร์จะบันทึกผลลัพธ์ที่เสร็จสมบูรณ์หรือการคืนเงิน";
+"EZImageGen.Reconnecting" = "การเชื่อมต่อถูกขัดจังหวะ — กำลังเชื่อมต่อกับภาพของคุณอีกครั้ง…";
+"EZImageGen.StillCreatingCheckGallery" = "ภาพของคุณยังอยู่ระหว่างการสร้าง จะปรากฏในแกลเลอรีเมื่อพร้อม ไม่จำเป็นต้องจ่ายอีกครั้ง";
+"EZImageGen.FailedRefunded" = "ไม่สามารถสร้างภาพนั้นได้ และเหรียญของคุณได้รับการคืนแล้ว";
+"EZImageGen.Failed" = "ไม่สามารถสร้างภาพนั้นได้ โปรดลองอีกครั้ง";
+"EZImageGen.RetryingFormat" = "การเชื่อมต่อถูกขัดจังหวะ — กำลังลองอีกครั้ง (%ld จาก 2)…";
