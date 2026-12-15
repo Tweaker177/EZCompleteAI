@@ -561,6 +561,8 @@ static NSError *EZSoundLibraryError(EZSoundLibraryErrorCode code, NSString *desc
         if (trimmed.length) meta[@"title"] = trimmed;
         else [meta removeObjectForKey:@"title"];
         target.metadata = meta;
+        // Rename changes the display title only; prompt/preview are
+        // never touched here, so they survive a rename as-is.
 
         // The file takes the new display name too (user rule,
         // 2026-11-13): rename in the list == rename on disk, so a share
