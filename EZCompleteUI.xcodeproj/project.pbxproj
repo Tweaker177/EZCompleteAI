@@ -76,6 +76,7 @@
 		8C09AD2630AFBF5600F964F8 /* EZInsuranceFilePreviewViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09AD2530AFBF5600F964F8 /* EZInsuranceFilePreviewViewController.m */; };
 		A20000000000000000000001 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000001 /* main.m */; };
 		A20000000000000000000002 /* AppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* AppDelegate.m */; };
+		E20000000000000000000001 /* SceneDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000001 /* SceneDelegate.m */; };
 		A20000000000000000000003 /* helpers.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000003 /* helpers.m */; };
 		A20000000000000000000004 /* ViewController+EZTopButtons.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* ViewController+EZTopButtons.m */; };
 		A20000000000000000000005 /* ViewController+EZKeepAwake.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000005 /* ViewController+EZKeepAwake.m */; };
@@ -254,6 +255,7 @@
 		8C09AD2530AFBF5600F964F8 /* EZInsuranceFilePreviewViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZInsuranceFilePreviewViewController.m; sourceTree = "<group>"; };
 		A10000000000000000000001 /* main.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
 		A10000000000000000000002 /* AppDelegate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = AppDelegate.m; sourceTree = "<group>"; };
+		E10000000000000000000001 /* SceneDelegate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = SceneDelegate.m; sourceTree = "<group>"; };
 		A10000000000000000000003 /* helpers.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = helpers.m; sourceTree = "<group>"; };
 		A10000000000000000000004 /* ViewController+EZTopButtons.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "ViewController+EZTopButtons.m"; sourceTree = "<group>"; };
 		A10000000000000000000005 /* ViewController+EZKeepAwake.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "ViewController+EZKeepAwake.m"; sourceTree = "<group>"; };
@@ -470,6 +472,7 @@
 				DABB00000000000000000013 /* EZDubbingViewController.m */,
 				A10000000000000000000001 /* main.m */,
 				A10000000000000000000002 /* AppDelegate.m */,
+				E10000000000000000000001 /* SceneDelegate.m */,
 				A10000000000000000000003 /* helpers.m */,
 				A10000000000000000000004 /* ViewController+EZTopButtons.m */,
 				A10000000000000000000005 /* ViewController+EZKeepAwake.m */,
@@ -725,6 +728,7 @@
 				8C09ACF130AF8CDD00F964F8 /* BRPhoenixPavilionAudio.m in Sources */,
 				A20000000000000000000001 /* main.m in Sources */,
 				A20000000000000000000002 /* AppDelegate.m in Sources */,
+				E20000000000000000000001 /* SceneDelegate.m in Sources */,
 				8C09ACEF30AF8CDD00F964F8 /* EZFileInfoViewController.m in Sources */,
 				A20000000000000000000003 /* helpers.m in Sources */,
 				8C09AD1330AF8FFB00F964F8 /* mz_strm_buf.c in Sources */,
