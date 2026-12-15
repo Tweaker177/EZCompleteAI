@@ -147,7 +147,7 @@
 
 "EZCoinStore.NoActiveSubscription" = "有効なサブスクリプションがありません";
 
-"EZCoinStore.BalanceFormat" = "🪙 %ld コイン • %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ コイン • %@";
 
 "EZCoinStore.Section.Subscriptions" = "定期購入";
 

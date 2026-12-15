@@ -147,7 +147,7 @@
 
 "EZCoinStore.NoActiveSubscription" = "Aucun abonnement actif";
 
-"EZCoinStore.BalanceFormat" = "🪙 %ld pièces   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ pièces   •   %@";
 
 "EZCoinStore.Section.Subscriptions" = "ABONNEMENTS";
 

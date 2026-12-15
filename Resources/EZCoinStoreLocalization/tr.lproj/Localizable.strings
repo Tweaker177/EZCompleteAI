@@ -68,7 +68,7 @@
 
 "EZCoinStore.NoActiveSubscription" = "Aktif abonelik yok";
 
-"EZCoinStore.BalanceFormat" = "🪙 %ld coin   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ coin   •   %@";
 
 "EZCoinStore.Section.Subscriptions" = "ABONELİKLER";
 

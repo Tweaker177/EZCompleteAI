@@ -147,7 +147,7 @@
 
 "EZCoinStore.NoActiveSubscription" = "没有有效订阅";
 
-"EZCoinStore.BalanceFormat" = "🪙 %ld 金币   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ 金币   •   %@";
 
 "EZCoinStore.Section.Subscriptions" = "订阅";
 

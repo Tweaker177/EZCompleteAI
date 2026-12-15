@@ -170,7 +170,7 @@
 
 "EZCoinStore.NoActiveSubscription" = "활성 구독 없음";
 
-"EZCoinStore.BalanceFormat" = "🪙 %ld 코인   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ 코인   •   %@";
 
 "EZCoinStore.Section.Subscriptions" = "구독";
 

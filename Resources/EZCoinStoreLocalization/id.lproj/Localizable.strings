@@ -68,7 +68,7 @@
 
 "EZCoinStore.NoActiveSubscription" = "Tidak ada langganan aktif";
 
-"EZCoinStore.BalanceFormat" = "🪙 %ld koin   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ koin   •   %@";
 
 "EZCoinStore.Section.Subscriptions" = "LANGGANAN";
 

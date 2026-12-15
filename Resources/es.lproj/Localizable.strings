@@ -147,7 +147,7 @@
 
 "EZCoinStore.NoActiveSubscription" = "Sin suscripción activa";
 
-"EZCoinStore.BalanceFormat" = "🪙 %ld monedas   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ monedas   •   %@";
 
 "EZCoinStore.Section.Subscriptions" = "SUSCRIPCIONES";
 

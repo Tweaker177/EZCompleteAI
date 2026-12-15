@@ -147,7 +147,7 @@
 
 "EZCoinStore.NoActiveSubscription" = "कोई सक्रिय सदस्यता नहीं";
 
-"EZCoinStore.BalanceFormat" = "🪙 %ld सिक्के • %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ सिक्के • %@";
 
 "EZCoinStore.Section.Subscriptions" = "सदस्यताएँ";
 

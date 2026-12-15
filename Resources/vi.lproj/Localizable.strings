@@ -147,7 +147,7 @@
 
 "EZCoinStore.NoActiveSubscription" = "Không có gói đăng ký đang hoạt động";
 
-"EZCoinStore.BalanceFormat" = "🪙 %ld xu   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ xu   •   %@";
 
 "EZCoinStore.Section.Subscriptions" = "GÓI ĐĂNG KÝ";
 
