@@ -448,12 +448,28 @@ static UIColor *EZEditElectricBlue(void) {
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
+    // Pin the editor in place: it lives in a presented sheet, and a
+    // waveform drag with any top-to-bottom movement was being read as
+    // a swipe-to-dismiss, throwing the whole editor away mid-edit.
+    // isModalInPresentation on the presented navigation controller
+    // blocks the interactive sheet dismissal, and disabling the
+    // interactive pop gesture blocks the edge-swipe back — the Back
+    // button is the only way out of the editor.
+    self.isModalInPresentation = YES;
+    self.navigationController.isModalInPresentation = YES;
+    self.navigationController.interactivePopGestureRecognizer.enabled = NO;
     [self startTransportTimer];
     [self refreshTransportBar];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    if (self.isMovingFromParentViewController) {
+        // Leaving via Back: hand the sheet its normal gestures back
+        // for whatever is underneath (hub / Sounds / library).
+        self.navigationController.isModalInPresentation = NO;
+        self.navigationController.interactivePopGestureRecognizer.enabled = YES;
+    }
     [self stopTransportTimer];
     [self.previewPlayer stop];
     self.previewPlayer = nil;
