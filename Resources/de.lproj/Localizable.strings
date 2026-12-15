@@ -1481,6 +1481,7 @@
 "EZTTSEdit.Apply" = "  Anwenden";
 "EZTTSEdit.Back10Seconds" = "10 Sekunden zurück";
 "EZTTSEdit.PlayOrPause" = "Abspielen oder pausieren";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "Spielt nur zwischen Start- und Endmarkierung";
 "EZTTSEdit.Forward10Seconds" = "10 Sekunden vor";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "Audiowiedergabe konnte nicht gestartet werden";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "Der Audioplayer konnte die Wiedergabe nicht starten.";

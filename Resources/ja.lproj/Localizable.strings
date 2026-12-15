@@ -1481,6 +1481,7 @@
 "EZTTSEdit.Apply" = "  適用";
 "EZTTSEdit.Back10Seconds" = "10秒戻る";
 "EZTTSEdit.PlayOrPause" = "再生または一時停止";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "開始マーカーと終了マーカーの間だけを再生します";
 "EZTTSEdit.Forward10Seconds" = "10秒進む";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "音声再生を開始できませんでした";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "オーディオプレーヤーが再生を開始できませんでした。";

@@ -1481,6 +1481,7 @@
 "EZTTSEdit.Apply" = "  تطبيق";
 "EZTTSEdit.Back10Seconds" = "رجوع 10 ثوانٍ";
 "EZTTSEdit.PlayOrPause" = "تشغيل أو إيقاف مؤقت";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "يشغّل فقط بين علامتي البداية والنهاية";
 "EZTTSEdit.Forward10Seconds" = "تقديم 10 ثوانٍ";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "تعذّر بدء تشغيل الصوت";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "تعذّر على مشغّل الصوت بدء التشغيل.";

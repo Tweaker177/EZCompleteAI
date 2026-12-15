@@ -1481,6 +1481,7 @@
 "EZTTSEdit.Apply" = "  लागू करें";
 "EZTTSEdit.Back10Seconds" = "10 सेकंड पीछे";
 "EZTTSEdit.PlayOrPause" = "चलाएं या रोकें";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "केवल आरंभ और अंत मार्कर के बीच चलाता है";
 "EZTTSEdit.Forward10Seconds" = "10 सेकंड आगे";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "ऑडियो प्लेबैक शुरू नहीं हो सका";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "ऑडियो प्लेयर प्लेबैक शुरू नहीं कर सका।";

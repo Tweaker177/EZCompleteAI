@@ -1481,6 +1481,7 @@
 "EZTTSEdit.Apply" = "  ใช้";
 "EZTTSEdit.Back10Seconds" = "ย้อนกลับ 10 วินาที";
 "EZTTSEdit.PlayOrPause" = "เล่นหรือหยุดชั่วคราว";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "เล่นเฉพาะระหว่างเครื่องหมายเริ่มต้นและสิ้นสุด";
 "EZTTSEdit.Forward10Seconds" = "ไปข้างหน้า 10 วินาที";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "เริ่มเล่นเสียงไม่ได้";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "เครื่องเล่นเสียงไม่สามารถเริ่มเล่นได้";

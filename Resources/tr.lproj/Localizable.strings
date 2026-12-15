@@ -1496,6 +1496,7 @@
 "EZTTSEdit.Apply" = "  Uygula";
 "EZTTSEdit.Back10Seconds" = "10 saniye geri";
 "EZTTSEdit.PlayOrPause" = "Oynat veya duraklat";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "Yalnızca başlangıç ve bitiş işaretleri arasını çalar";
 "EZTTSEdit.Forward10Seconds" = "10 saniye ileri";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "Ses oynatma başlatılamadı";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "Ses oynatıcı oynatmayı başlatamadı.";
