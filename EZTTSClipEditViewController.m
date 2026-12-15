@@ -383,9 +383,18 @@ static UIColor *EZEditElectricBlue(void) {
     [self.scrollView addSubview:self.promptContainer];
 
     self.promptLabel = [self sectionBodyLabel];
+    // The prompt box always shows the prompt. A rename only sets the
+    // display title (metadata[@"title"]) — showing it here made a
+    // rename look like it deleted the prompt. Title/preview are only
+    // a fallback for entries with no prompt (e.g. imported audio).
     NSString *displayTitle = self.entry.metadata[@"title"];
-    self.promptLabel.text = [displayTitle isKindOfClass:[NSString class]] && displayTitle.length > 0
-        ? displayTitle : self.entry.prompt;
+    if (self.entry.prompt.length > 0) {
+        self.promptLabel.text = self.entry.prompt;
+    } else if ([displayTitle isKindOfClass:[NSString class]] && displayTitle.length > 0) {
+        self.promptLabel.text = displayTitle;
+    } else {
+        self.promptLabel.text = self.entry.preview ?: @"";
+    }
     self.promptLabel.numberOfLines = 3;
     self.promptLabel.lineBreakMode = NSLineBreakByClipping;
     [self.promptContainer addSubview:self.promptLabel];
@@ -2138,6 +2147,10 @@ static const NSUInteger kEZNoiseHop = 512;
     config.baseBackgroundColor = [color colorWithAlphaComponent:0.16];
     config.baseForegroundColor = color;
     config.cornerStyle = UIButtonConfigurationCornerStyleMedium;
+    // Default filled insets (16pt a side) starve the title in a
+    // 4-across row and wrap it mid-word ("Normaliz/e"). Slim insets,
+    // full-size text, word wrap only — never squeeze or truncate.
+    config.contentInsets = NSDirectionalEdgeInsetsMake(6, 6, 6, 6);
     config.titleTextAttributesTransformer =
         ^NSDictionary<NSAttributedStringKey,id> * _Nonnull(NSDictionary<NSAttributedStringKey,id> * _Nonnull attrs) {
         NSMutableDictionary *m = [attrs mutableCopy];
@@ -2145,6 +2158,10 @@ static const NSUInteger kEZNoiseHop = 512;
         return m;
     };
     button.configuration = config;
+    button.titleLabel.numberOfLines = 2;
+    button.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    button.titleLabel.textAlignment = NSTextAlignmentCenter;
+    button.titleLabel.adjustsFontSizeToFitWidth = NO;
     button.hidden = YES;
     return button;
 }
@@ -2196,18 +2213,62 @@ static const NSUInteger kEZNoiseHop = 512;
     self.selectionTimeLabel.frame = CGRectMake(margin, y, width, 16);
     y = CGRectGetMaxY(self.selectionTimeLabel.frame) + 12;
 
-    CGFloat actionButtonWidth = (width - 24) / 4.0;
+    // Action row widths follow the localized titles at full size —
+    // equal quarters wrapped long labels mid-word (de
+    // "Normalisieren", ru "Нормализовать" are the longest). Each
+    // button gets its measured title width plus insets; leftover
+    // space is shared equally. Only if the titles genuinely cannot
+    // fit one line (narrow screen, long locale) does the row grow
+    // taller for a second full-size line, wrapping at word breaks.
+    NSArray<UIButton *> *actionButtons = @[self.insertSilenceButton, self.normalizeButton,
+                                           self.trimButton, self.loopButton];
+    UIFont *actionFont = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    NSMutableArray<NSNumber *> *desiredWidths = [NSMutableArray array];
+    CGFloat desiredTotal = 0;
+    for (UIButton *button in actionButtons) {
+        NSString *title = button.configuration.title ?: @"";
+        CGFloat textWidth = ceil([title sizeWithAttributes:@{NSFontAttributeName: actionFont}].width);
+        CGFloat desired = textWidth + 12; // 6pt content insets a side
+        [desiredWidths addObject:@(desired)];
+        desiredTotal += desired;
+    }
+    CGFloat actionAvailable = width - 24; // three 8pt gaps
     CGFloat actionButtonHeight = 56;
-    self.insertSilenceButton.frame = CGRectMake(margin, y, actionButtonWidth, actionButtonHeight);
-    self.normalizeButton.frame = CGRectMake(margin + actionButtonWidth + 8, y, actionButtonWidth, actionButtonHeight);
-    self.trimButton.frame = CGRectMake(margin + (actionButtonWidth + 8) * 2, y, actionButtonWidth, actionButtonHeight);
-    self.loopButton.frame = CGRectMake(margin + (actionButtonWidth + 8) * 3, y, actionButtonWidth, actionButtonHeight);
+    NSMutableArray<NSNumber *> *actionWidths = [NSMutableArray array];
+    if (desiredTotal <= actionAvailable) {
+        CGFloat extra = floor((actionAvailable - desiredTotal) / actionButtons.count);
+        CGFloat assigned = 0;
+        for (NSUInteger i = 0; i < actionButtons.count; i++) {
+            CGFloat w = (i == actionButtons.count - 1)
+                ? actionAvailable - assigned
+                : desiredWidths[i].doubleValue + extra;
+            [actionWidths addObject:@(w)];
+            assigned += w;
+        }
+    } else {
+        actionButtonHeight = 72; // icon + two full-size title lines
+        CGFloat assigned = 0;
+        for (NSUInteger i = 0; i < actionButtons.count; i++) {
+            CGFloat w = (i == actionButtons.count - 1)
+                ? actionAvailable - assigned
+                : floor(actionAvailable * desiredWidths[i].doubleValue / desiredTotal);
+            [actionWidths addObject:@(w)];
+            assigned += w;
+        }
+    }
+    CGFloat actionX = margin;
+    for (NSUInteger i = 0; i < actionButtons.count; i++) {
+        CGFloat w = actionWidths[i].doubleValue;
+        actionButtons[i].frame = CGRectMake(actionX, y, w, actionButtonHeight);
+        actionX += w + 8;
+    }
     CGFloat fadeButtonWidth = (width - 8) / 2.0;
+    CGFloat fadeButtonHeight = 56;
     CGFloat fadeY = y + actionButtonHeight + 8;
-    self.fadeInButton.frame = CGRectMake(margin, fadeY, fadeButtonWidth, actionButtonHeight);
-    self.fadeOutButton.frame = CGRectMake(margin + fadeButtonWidth + 8, fadeY, fadeButtonWidth, actionButtonHeight);
+    self.fadeInButton.frame = CGRectMake(margin, fadeY, fadeButtonWidth, fadeButtonHeight);
+    self.fadeOutButton.frame = CGRectMake(margin + fadeButtonWidth + 8, fadeY, fadeButtonWidth, fadeButtonHeight);
     self.exportSpinner.center = CGPointMake(self.view.bounds.size.width / 2.0, y + actionButtonHeight / 2.0);
-    y += actionButtonHeight * 2 + 36;
+    y = fadeY + fadeButtonHeight + 28;
 
     if (self.backgroundSectionLabel) {
         self.backgroundSectionLabel.frame = CGRectMake(margin, y, width, 16);

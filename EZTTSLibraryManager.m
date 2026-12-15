@@ -534,6 +534,10 @@ static NSError *EZLibraryError(EZTTSLibraryErrorCode code, NSString *description
         NSMutableDictionary *meta = [mutated.metadata mutableCopy] ?: [NSMutableDictionary dictionary];
         meta[@"title"] = title;
         mutated.metadata = meta;
+        // Rename changes the display title only — the prompt (and its
+        // preview) carry over untouched, explicitly.
+        mutated.prompt = original.prompt;
+        mutated.preview = original.preview;
 
         NSString *oldFilename = original.filename;
         NSString *oldRelativePath = original.relativePath;
