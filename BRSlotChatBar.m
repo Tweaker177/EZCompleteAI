@@ -976,9 +976,10 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     self.expandedView = [UIView new];
     self.expandedView.translatesAutoresizingMaskIntoConstraints = NO;
     [self addSubview:self.expandedView];
-    // Header: presence on the left, collapse on the right. The winners board and profile buttons live on the game picker now.
+    // Header: presence on the left, winners board and collapse on the right.
     self.presenceLabel = [UILabel new]; self.presenceLabel.text = NSLocalizedString(@"BRSlot.Lounge.Connecting", nil); self.presenceLabel.textColor = [UIColor colorWithRed:.55 green:1 blue:.72 alpha:1]; self.presenceLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightBold]; self.presenceLabel.translatesAutoresizingMaskIntoConstraints = NO; [self.expandedView addSubview:self.presenceLabel];
     UIButton *collapse = [UIButton buttonWithType:UIButtonTypeSystem]; [collapse setImage:[UIImage systemImageNamed:@"chevron.down"] forState:UIControlStateNormal]; [collapse setTitle:NSLocalizedString(@"BRSlot.Lounge.Close", nil) forState:UIControlStateNormal]; [collapse setTitleColor:[UIColor colorWithRed:1 green:.78 blue:.2 alpha:1] forState:UIControlStateNormal]; collapse.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold]; collapse.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 4); collapse.tintColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1]; [collapse addTarget:self action:@selector(collapseTapped) forControlEvents:UIControlEventTouchUpInside]; collapse.translatesAutoresizingMaskIntoConstraints = NO; [self.expandedView addSubview:collapse];
+    UIButton *leaderboard = [UIButton buttonWithType:UIButtonTypeSystem]; [leaderboard setTitle:NSLocalizedString(@"BRSlot.Lounge.Wins", nil) forState:UIControlStateNormal]; [leaderboard setTitleColor:[UIColor colorWithRed:1 green:.78 blue:.2 alpha:1] forState:UIControlStateNormal]; leaderboard.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack]; leaderboard.backgroundColor = [UIColor colorWithWhite:1 alpha:.08]; leaderboard.layer.cornerRadius = 9; leaderboard.contentEdgeInsets = UIEdgeInsetsMake(5,10,5,10); [leaderboard addTarget:self action:@selector(showWinnersBoard) forControlEvents:UIControlEventTouchUpInside]; leaderboard.translatesAutoresizingMaskIntoConstraints = NO; [self.expandedView addSubview:leaderboard];
     // Grabber pill at the top centre: signals the panel can be pulled
     // down, and a downward swipe on the header strip collapses it. The
     // bare chevron alone was too easy to miss (feedback: "no dismiss
@@ -1007,7 +1008,9 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
         [self.expandedView.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
         [self.presenceLabel.topAnchor constraintEqualToAnchor:self.expandedView.topAnchor constant:9],
         [self.presenceLabel.leadingAnchor constraintEqualToAnchor:self.expandedView.leadingAnchor constant:12],
-        [self.presenceLabel.trailingAnchor constraintLessThanOrEqualToAnchor:collapse.leadingAnchor constant:-8],
+        [self.presenceLabel.trailingAnchor constraintLessThanOrEqualToAnchor:leaderboard.leadingAnchor constant:-8],
+        [leaderboard.trailingAnchor constraintEqualToAnchor:collapse.leadingAnchor constant:-8],
+        [leaderboard.centerYAnchor constraintEqualToAnchor:self.presenceLabel.centerYAnchor],
         [collapse.trailingAnchor constraintEqualToAnchor:self.expandedView.trailingAnchor constant:-8],
         [collapse.centerYAnchor constraintEqualToAnchor:self.presenceLabel.centerYAnchor],
         [collapse.heightAnchor constraintEqualToConstant:26],
