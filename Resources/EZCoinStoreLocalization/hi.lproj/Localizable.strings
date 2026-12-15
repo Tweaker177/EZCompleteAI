@@ -33,7 +33,7 @@
 "EZCoinStore.ThisFeature" = "इस सुविधा";
 "EZCoinStore.NotEnoughCoins" = "⚠️ %@ के लिए पर्याप्त कॉइन नहीं हैं। नीचे टॉप अप करें।";
 "EZCoinStore.NoActiveSubscription" = "कोई सक्रिय सदस्यता नहीं";
-"EZCoinStore.BalanceFormat" = "🪙 %ld कॉइन   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ कॉइन   •   %@";
 "EZCoinStore.Section.Subscriptions" = "सदस्यताएँ";
 "EZCoinStore.Section.OneTimeTopUps" = "एक बार के टॉप-अप";
 "EZCoinStore.DailyCoins" = "🎁 मुफ़्त कॉइन + स्पिन · 4घं";

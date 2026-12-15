@@ -68,7 +68,7 @@
 
 "EZCoinStore.NoActiveSubscription" = "沒有有效的訂閱";
 
-"EZCoinStore.BalanceFormat" = "🪙 %ld 金幣   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ 金幣   •   %@";
 
 "EZCoinStore.Section.Subscriptions" = "訂閱方案";
 

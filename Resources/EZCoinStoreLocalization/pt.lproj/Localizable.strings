@@ -33,7 +33,7 @@
 "EZCoinStore.ThisFeature" = "este recurso";
 "EZCoinStore.NotEnoughCoins" = "⚠️ Moedas insuficientes para %@. Recarregue abaixo.";
 "EZCoinStore.NoActiveSubscription" = "Sem assinatura ativa";
-"EZCoinStore.BalanceFormat" = "🪙 %ld moedas   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ moedas   •   %@";
 "EZCoinStore.Section.Subscriptions" = "ASSINATURAS";
 "EZCoinStore.Section.OneTimeTopUps" = "RECARGAS ÚNICAS";
 "EZCoinStore.DailyCoins" = "🎁 Moedas + giros grátis · 4h";

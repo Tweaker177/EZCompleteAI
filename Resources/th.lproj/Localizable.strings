@@ -147,7 +147,7 @@
 
 "EZCoinStore.NoActiveSubscription" = "ไม่มีการสมัครสมาชิกที่ใช้งานอยู่";
 
-"EZCoinStore.BalanceFormat" = "🪙 %ld เหรียญ   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ เหรียญ   •   %@";
 
 "EZCoinStore.Section.Subscriptions" = "การสมัครสมาชิก";
 

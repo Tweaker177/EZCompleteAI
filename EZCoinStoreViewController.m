@@ -1345,6 +1345,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 @property (nonatomic, strong) UIButton        *webStoreButton;    // Big button at the top of the store; opens webStoreURLString in Safari
 @property (nonatomic, assign) BOOL            webStoreSlotVisible; // YES while the header is grown to fit webStoreButton
+@property (nonatomic, assign) CGFloat         webStoreSlotHeightUsed; // slot height added when shown, subtracted verbatim when hidden
 
 //@property (nonatomic, strong) NSTimer   *countdownTimer;         // Fires every second to tick the "Next: Xh Ym Xs" label
 
@@ -2904,9 +2905,12 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         }
 
+        NSNumberFormatter *balanceFormatter = [[NSNumberFormatter alloc] init];
+        balanceFormatter.numberStyle = NSNumberFormatterDecimalStyle;
+        NSString *balanceText = [balanceFormatter stringFromNumber:@(balance)] ?: [NSString stringWithFormat:@"%ld", (long)balance];
         self.balanceLabel.text = [NSString stringWithFormat:
 
-            NSLocalizedString(@"EZCoinStore.BalanceFormat", @"Balance and plan display format"), (long)balance, planDisplay];
+            NSLocalizedString(@"EZCoinStore.BalanceFormat", @"Balance and plan display format"), balanceText, planDisplay];
 
         [self buildItems];
 
@@ -3551,13 +3555,12 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         // the call to action, and while a sale runs, what it is worth.
         [self.webStoreButton setAttributedTitle:[self webStoreButtonTitle] forState:UIControlStateNormal];
 
-        self.webStoreButton.titleLabel.numberOfLines = 2;
+        self.webStoreButton.titleLabel.numberOfLines = 0;
+        self.webStoreButton.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
 
         self.webStoreButton.titleLabel.textAlignment = NSTextAlignmentCenter;
 
-        self.webStoreButton.titleLabel.adjustsFontSizeToFitWidth = YES;
-
-        self.webStoreButton.titleLabel.minimumScaleFactor = 0.6;
+        self.webStoreButton.titleLabel.adjustsFontSizeToFitWidth = NO;
 
         self.webStoreButton.contentEdgeInsets = UIEdgeInsetsMake(6, 18, 6, 18);
 
@@ -3581,7 +3584,16 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     }
 
-    CGFloat delta = shouldShow ? kWebStoreSlotHeight : -kWebStoreSlotHeight;
+    CGFloat buttonWidth = MAX(0, self.headerView.bounds.size.width - 32);
+    NSAttributedString *buttonTitle = [self webStoreButtonTitle];
+    if (shouldShow) [self.webStoreButton setAttributedTitle:buttonTitle forState:UIControlStateNormal];
+    CGRect titleRect = [buttonTitle boundingRectWithSize:CGSizeMake(MAX(0, buttonWidth - 36), CGFLOAT_MAX)
+                                                  options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
+                                                  context:nil];
+    CGFloat buttonHeight = MAX(kWebStoreButtonHeight, ceil(titleRect.size.height) + 24.0);
+    CGFloat slotHeight = buttonHeight + (kWebStoreSlotHeight - kWebStoreButtonHeight);
+    if (shouldShow) self.webStoreSlotHeightUsed = slotHeight;
+    CGFloat delta = shouldShow ? slotHeight : -(self.webStoreSlotHeightUsed > 0 ? self.webStoreSlotHeightUsed : slotHeight);
 
     for (UIView *subview in self.headerView.subviews) {
 
@@ -3611,7 +3623,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         [self.headerView addSubview:self.webStoreButton];
 
-        self.webStoreButton.frame = CGRectMake(16, 48.0 + 12.0, self.headerView.bounds.size.width - 32, kWebStoreButtonHeight);
+        self.webStoreButton.frame = CGRectMake(16, 48.0 + 12.0, buttonWidth, buttonHeight);
+        self.webStoreButton.layer.cornerRadius = buttonHeight / 2.0;
 
         [self startWebStorePulse];
 
@@ -3989,8 +4002,12 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     UIButton *restoreButton = [UIButton buttonWithType:UIButtonTypeSystem];
     [restoreButton setTitle:NSLocalizedStringWithDefaultValue(@"EZCoinStore.RestorePurchases", nil, [NSBundle mainBundle], @"Restore Purchases", @"Restore purchases button title")
                    forState:UIControlStateNormal];
-    restoreButton.contentEdgeInsets = UIEdgeInsetsMake(6, 10, 6, 10);
-    restoreButton.titleLabel.font   = [UIFont systemFontOfSize:16.0];
+    restoreButton.contentEdgeInsets = UIEdgeInsetsMake(2, 8, 2, 8);
+    restoreButton.titleLabel.font   = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
+    restoreButton.titleLabel.numberOfLines = 0;
+    restoreButton.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    restoreButton.titleLabel.textAlignment = NSTextAlignmentCenter;
+    restoreButton.titleLabel.preferredMaxLayoutWidth = 96.0;
     [restoreButton addTarget:self
                       action:@selector(restorePurchasesTapped:)
             forControlEvents:UIControlEventTouchUpInside];

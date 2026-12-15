@@ -33,7 +33,7 @@
 "EZCoinStore.ThisFeature" = "この機能";
 "EZCoinStore.NotEnoughCoins" = "⚠️ %@ のコインが足りません。下でチャージしてください。";
 "EZCoinStore.NoActiveSubscription" = "有効なサブスクリプションはありません";
-"EZCoinStore.BalanceFormat" = "🪙 %ld コイン   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ コイン   •   %@";
 "EZCoinStore.Section.Subscriptions" = "サブスクリプション";
 "EZCoinStore.Section.OneTimeTopUps" = "1回限りのチャージ";
 "EZCoinStore.DailyCoins" = "🎁 無料コイン＋スピン・4時間";

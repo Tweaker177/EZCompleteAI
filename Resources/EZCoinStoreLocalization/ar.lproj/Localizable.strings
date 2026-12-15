@@ -68,7 +68,7 @@
 
 "EZCoinStore.NoActiveSubscription" = "لا يوجد اشتراك نشط";
 
-"EZCoinStore.BalanceFormat" = "🪙 %ld عملة   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ عملة   •   %@";
 
 "EZCoinStore.Section.Subscriptions" = "الاشتراكات";
 

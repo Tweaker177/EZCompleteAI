@@ -33,7 +33,7 @@
 "EZCoinStore.ThisFeature" = "ฟีเจอร์นี้";
 "EZCoinStore.NotEnoughCoins" = "⚠️ เหรียญไม่พอสำหรับ %@ เติมเงินด้านล่าง";
 "EZCoinStore.NoActiveSubscription" = "ไม่มีสมาชิกที่ใช้งาน";
-"EZCoinStore.BalanceFormat" = "🪙 %ld เหรียญ   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ เหรียญ   •   %@";
 "EZCoinStore.Section.Subscriptions" = "สมาชิก";
 "EZCoinStore.Section.OneTimeTopUps" = "เติมเงินครั้งเดียว";
 "EZCoinStore.DailyCoins" = "🎁 เหรียญ + สปินฟรี · 4ชม.";

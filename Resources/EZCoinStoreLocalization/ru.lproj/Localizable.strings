@@ -68,7 +68,7 @@
 
 "EZCoinStore.NoActiveSubscription" = "Нет активной подписки";
 
-"EZCoinStore.BalanceFormat" = "🪙 %ld монет • %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ монет • %@";
 
 "EZCoinStore.Section.Subscriptions" = "ПОДПИСКИ";
 
