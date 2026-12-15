@@ -111,9 +111,10 @@ static UIColor *EZEditElectricBlue(void) {
 
 @property (nonatomic, strong, nullable) AVAudioPlayer *previewPlayer;
 
-// Effects — apply to the whole clip regardless of the current selection, in
-// place like every other edit in this editor (the pre-edit audio is kept on
-// the undo stack, so any of them can be walked back).
+// Effects — apply inside the green/red markers when a partial selection is
+// set (echo a single word), or to the whole clip when the markers span it.
+// In place like every other edit in this editor (the pre-edit audio is kept
+// on the undo stack, so any of them can be walked back).
 @property (nonatomic, strong) UILabel *effectsSectionLabel;
 @property (nonatomic, strong) UILabel *pitchValueLabel;
 @property (nonatomic, strong) UISlider *pitchSlider;
@@ -696,6 +697,21 @@ static UIColor *EZEditElectricBlue(void) {
 - (void)handleRangeChanged:(EZWaveformRangeSelector *)selector {
     [self updateSelectionTimeLabel];
     [self updateActionRowVisibility];
+    [self updateEffectsSectionLabel];
+}
+
+/// YES when the markers cover less than (essentially) the whole clip, so
+/// effects should land only between them.
+- (BOOL)hasPartialSelection {
+    return self.rangeSelector.startFraction > 0.0005 ||
+           self.rangeSelector.endFraction < 0.9995;
+}
+
+- (void)updateEffectsSectionLabel {
+    if (!self.effectsSectionLabel) return;
+    self.effectsSectionLabel.text = NSLocalizedString(
+        [self hasPartialSelection] ? @"EZTTSEdit.EffectsAppliedToSelection"
+                                   : @"EZTTSEdit.EffectsAppliedToWholeClip", nil);
 }
 
 - (void)handleRangeDragBegan:(EZWaveformRangeSelector *)selector {
@@ -1342,8 +1358,13 @@ static UIColor *EZEditElectricBlue(void) {
     AVAudioUnitTimePitch *rateUnit = [[AVAudioUnitTimePitch alloc] init];
     rateUnit.rate = rate;
     self.speedSlider.enabled = NO;
+    // A partial-selection speed bake changes the clip's duration, so the
+    // old marker fractions would point at different audio afterwards.
+    if ([self hasPartialSelection]) self.resetSelectionAfterEdit = YES;
     [self beginExportUI];
     [self applyEffectNodes:@[rateUnit] tailSeconds:0 frameScale:(1.0 / rate)
+            selectionStart:self.rangeSelector.startFraction
+              selectionEnd:self.rangeSelector.endFraction
                 completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
         self.speedSlider.enabled = YES;
         if (!error) {
@@ -1559,11 +1580,11 @@ static UIColor *EZEditElectricBlue(void) {
     [self.navigationController pushViewController:composeVC animated:YES];
 }
 
-#pragma mark - Effects (apply to the whole clip, in place)
+#pragma mark - Effects (apply inside the markers, or whole clip at full span)
 
 - (void)setupEffectsSection {
     self.effectsSectionLabel = [self sectionHeaderLabel];
-    self.effectsSectionLabel.text = NSLocalizedString(@"EZTTSEdit.EffectsAppliedToWholeClip", nil);
+    [self updateEffectsSectionLabel];
     [self.scrollView addSubview:self.effectsSectionLabel];
 
     self.pitchValueLabel = [[UILabel alloc] init];
@@ -1669,6 +1690,8 @@ static UIColor *EZEditElectricBlue(void) {
 
     [self beginEffectUI];
     [self applyEffectNodes:@[pitchUnit] tailSeconds:0.2 frameScale:1.0
+            selectionStart:self.rangeSelector.startFraction
+              selectionEnd:self.rangeSelector.endFraction
                 completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
         [self endExportUIWithEntry:newEntry error:error];
     }];
@@ -1681,6 +1704,8 @@ static UIColor *EZEditElectricBlue(void) {
 
     [self beginEffectUI];
     [self applyEffectNodes:@[reverb] tailSeconds:2.5 frameScale:1.0
+            selectionStart:self.rangeSelector.startFraction
+              selectionEnd:self.rangeSelector.endFraction
                 completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
         [self endExportUIWithEntry:newEntry error:error];
     }];
@@ -1695,6 +1720,8 @@ static UIColor *EZEditElectricBlue(void) {
 
     [self beginEffectUI];
     [self applyEffectNodes:@[delay] tailSeconds:2.0 frameScale:1.0
+            selectionStart:self.rangeSelector.startFraction
+              selectionEnd:self.rangeSelector.endFraction
                 completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
         [self endExportUIWithEntry:newEntry error:error];
     }];
@@ -1741,6 +1768,8 @@ static UIColor *EZEditElectricBlue(void) {
 
     [self beginEffectUI];
     [self applyEffectNodes:@[eq] tailSeconds:0.2 frameScale:1.0
+            selectionStart:self.rangeSelector.startFraction
+              selectionEnd:self.rangeSelector.endFraction
                 completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
         [self endExportUIWithEntry:newEntry error:error];
     }];
@@ -2019,16 +2048,26 @@ static const NSUInteger kEZNoiseHop = 512;
     [self beginExportUI];
 }
 
-/// Runs the source audio through an offline AVAudioEngine graph containing the given
-/// effect node(s), then writes the rendered result back over the same clip. This is
-/// the one piece of plumbing all four effects (and the speed bake) share — each just
-/// configures its own AVAudioUnit and hands it to this. `tailSeconds` extends the
-/// render past the source's natural length so effects with a decay (reverb, echo)
-/// don't get cut off mid-tail. `frameScale` scales the render length for nodes that
-/// change the duration (the speed bake renders source/rate frames); effects pass 1.0.
+/// Runs audio through an offline AVAudioEngine graph containing the given
+/// effect node(s), then writes the result back over the same clip. This is
+/// the one piece of plumbing all four effects (and the speed bake) share —
+/// each just configures its own AVAudioUnit and hands it to this.
+///
+/// Selection: when the green/red markers span less than the whole clip,
+/// only the marked region is rendered through the effect and composited
+/// back into the untouched audio around it, with a short raised-cosine
+/// crossfade at each marker so the edit doesn't click (echo/reverb tails
+/// are cut at the red marker — nothing outside the markers changes). At
+/// full span the whole clip renders exactly as before. `tailSeconds`
+/// extends a full-span render past the source's natural length so decay
+/// isn't cut off; `frameScale` scales the rendered region's length for
+/// nodes that change duration (the speed bake renders region/rate frames
+/// and splices it in, shifting what follows); effects pass 1.0.
 - (void)applyEffectNodes:(NSArray<AVAudioUnit *> *)effectNodes
               tailSeconds:(NSTimeInterval)tailSeconds
                frameScale:(CGFloat)frameScale
+           selectionStart:(CGFloat)selectionStart
+             selectionEnd:(CGFloat)selectionEnd
                completion:(void (^)(EZTTSManifestEntry * _Nullable, NSError * _Nullable))completion
 {
     NSURL *sourceURL = self.audioURL;
@@ -2046,6 +2085,35 @@ static const NSUInteger kEZNoiseHop = 512;
         NSError *readError;
         if (![sourceFile readIntoBuffer:sourceBuffer error:&readError]) { [self finishBackgroundWork:completion entry:nil error:readError]; return; }
         sourceBuffer.frameLength = sourceFrameCount;
+
+        // Marked region, in frames. Full span (within a hair) keeps the
+        // original whole-clip render, tail and all.
+        AVAudioFrameCount startFrame = (AVAudioFrameCount)round(sourceFrameCount * MAX(0.0, MIN(1.0, selectionStart)));
+        AVAudioFrameCount endFrame = MIN((AVAudioFrameCount)round(sourceFrameCount * MAX(0.0, MIN(1.0, selectionEnd))), sourceFrameCount);
+        BOOL partial = (selectionStart > 0.0005 || selectionEnd < 0.9995) &&
+                       startFrame < endFrame;
+        AVAudioFrameCount regionFrames = partial ? (endFrame - startFrame) : sourceFrameCount;
+
+        // What actually goes through the effect: the region alone when
+        // partial, so audio outside the markers never even enters the graph.
+        AVAudioPCMBuffer *inputBuffer = sourceBuffer;
+        if (partial) {
+            if (!sourceBuffer.floatChannelData) {
+                [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]];
+                return;
+            }
+            inputBuffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:regionFrames];
+            if (!inputBuffer || !inputBuffer.floatChannelData) {
+                [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]];
+                return;
+            }
+            for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
+                memcpy(inputBuffer.floatChannelData[ch],
+                       sourceBuffer.floatChannelData[ch] + startFrame,
+                       regionFrames * sizeof(float));
+            }
+            inputBuffer.frameLength = regionFrames;
+        }
 
         AVAudioEngine *engine = [[AVAudioEngine alloc] init];
         AVAudioPlayerNode *player = [[AVAudioPlayerNode alloc] init];
@@ -2070,26 +2138,45 @@ static const NSUInteger kEZNoiseHop = 512;
         NSError *startError;
         if (![engine startAndReturnError:&startError]) { [self finishBackgroundWork:completion entry:nil error:startError]; return; }
 
-        [player scheduleBuffer:sourceBuffer completionHandler:nil];
+        [player scheduleBuffer:inputBuffer completionHandler:nil];
         [player play];
 
-        NSString *tempName = [NSString stringWithFormat:@"effect_%.0f.caf", [[NSDate date] timeIntervalSince1970]];
-        NSURL *outputURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
-        [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+        // Partial renders stop at the red marker: no tail past it.
+        AVAudioFrameCount totalFramesToRender = partial
+            ? (AVAudioFrameCount)round(regionFrames * frameScale)
+            : (AVAudioFrameCount)(sourceFrameCount * frameScale) + (AVAudioFrameCount)(tailSeconds * format.sampleRate);
+        if (totalFramesToRender == 0) totalFramesToRender = 1;
 
-        NSError *writeSetupError;
-        AVAudioFile *outputFile = [[AVAudioFile alloc] initForWriting:outputURL
-                                                              settings:format.settings
-                                                          commonFormat:format.commonFormat
-                                                           interleaved:format.isInterleaved
-                                                                 error:&writeSetupError];
-        if (!outputFile) { [self finishBackgroundWork:completion entry:nil error:writeSetupError]; return; }
+        // Partial: collect the rendered region in memory for compositing.
+        // Full span: stream straight to the output file as before, so a
+        // long imported clip never needs a second full-size buffer.
+        AVAudioPCMBuffer *effectedBuffer = nil;
+        AVAudioFile *outputFile = nil;
+        NSURL *outputURL = nil;
+        if (partial) {
+            effectedBuffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:totalFramesToRender];
+            if (!effectedBuffer || !effectedBuffer.floatChannelData) {
+                [engine stop];
+                [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]];
+                return;
+            }
+            effectedBuffer.frameLength = totalFramesToRender;
+        } else {
+            NSString *tempName = [NSString stringWithFormat:@"effect_%.0f.caf", [[NSDate date] timeIntervalSince1970]];
+            outputURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
+            [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+            NSError *writeSetupError;
+            outputFile = [[AVAudioFile alloc] initForWriting:outputURL
+                                                    settings:format.settings
+                                                commonFormat:format.commonFormat
+                                                 interleaved:format.isInterleaved
+                                                       error:&writeSetupError];
+            if (!outputFile) { [engine stop]; [self finishBackgroundWork:completion entry:nil error:writeSetupError]; return; }
+        }
 
-        AVAudioFrameCount totalFramesToRender = (AVAudioFrameCount)(sourceFrameCount * frameScale) + (AVAudioFrameCount)(tailSeconds * format.sampleRate);
         AVAudioFrameCount framesRendered = 0;
         AVAudioPCMBuffer *renderBuffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:engine.manualRenderingFormat
                                                                         frameCapacity:engine.manualRenderingMaximumFrameCount];
-
         NSError *renderLoopError = nil;
         while (framesRendered < totalFramesToRender) {
             AVAudioFrameCount framesThisPass = MIN(engine.manualRenderingMaximumFrameCount, totalFramesToRender - framesRendered);
@@ -2102,10 +2189,23 @@ static const NSUInteger kEZNoiseHop = 512;
                 break;
             }
 
-            NSError *chunkWriteError;
-            if (![outputFile writeFromBuffer:renderBuffer error:&chunkWriteError]) {
-                renderLoopError = chunkWriteError;
-                break;
+            if (partial) {
+                if (!renderBuffer.floatChannelData) {
+                    renderLoopError = [self errorWithCode:-31 message:NSLocalizedString(@"EZTTSEdit.OfflineRenderingFailed", nil)];
+                    break;
+                }
+                AVAudioChannelCount channels = MIN(format.channelCount, engine.manualRenderingFormat.channelCount);
+                for (AVAudioChannelCount ch = 0; ch < channels; ch++) {
+                    memcpy(effectedBuffer.floatChannelData[ch] + framesRendered,
+                           renderBuffer.floatChannelData[ch],
+                           framesThisPass * sizeof(float));
+                }
+            } else {
+                NSError *chunkWriteError;
+                if (![outputFile writeFromBuffer:renderBuffer error:&chunkWriteError]) {
+                    renderLoopError = chunkWriteError;
+                    break;
+                }
             }
 
             framesRendered += framesThisPass;
@@ -2113,10 +2213,81 @@ static const NSUInteger kEZNoiseHop = 512;
                 break; // player has nothing more to give — tail has fully decayed
             }
         }
-
         [engine stop];
 
         if (renderLoopError) { [self finishBackgroundWork:completion entry:nil error:renderLoopError]; return; }
+
+        if (partial) {
+            // Composite: untouched audio outside the markers, effected
+            // region inside, raised-cosine crossfade at each marker that
+            // has audio beyond it. A duration-changing region (speed)
+            // splices in and shifts the tail of the clip instead.
+            AVAudioFrameCount effectedFrames = totalFramesToRender;
+            AVAudioFrameCount outputFrames = (frameScale == 1.0)
+                ? sourceFrameCount
+                : sourceFrameCount - regionFrames + effectedFrames;
+            AVAudioPCMBuffer *outputBuffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:outputFrames];
+            if (!outputBuffer || !outputBuffer.floatChannelData) {
+                [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]];
+                return;
+            }
+            outputBuffer.frameLength = outputFrames;
+
+            AVAudioFrameCount fadeFrames = MIN((AVAudioFrameCount)(0.015 * format.sampleRate),
+                                               MIN(regionFrames, effectedFrames) / 2);
+            for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
+                float *source = sourceBuffer.floatChannelData[ch];
+                float *effected = effectedBuffer.floatChannelData[ch];
+                float *output = outputBuffer.floatChannelData[ch];
+                if (frameScale == 1.0) {
+                    memcpy(output, source, sourceFrameCount * sizeof(float));
+                    for (AVAudioFrameCount i = 0; i < regionFrames; i++) {
+                        float weight = 1.0f;
+                        if (fadeFrames > 0 && startFrame > 0 && i < fadeFrames) {
+                            weight = MIN(weight, 0.5f - 0.5f * cosf((float)M_PI * i / fadeFrames));
+                        }
+                        if (fadeFrames > 0 && endFrame < sourceFrameCount && i >= regionFrames - fadeFrames) {
+                            weight = MIN(weight, 0.5f + 0.5f * cosf((float)M_PI * (i - (regionFrames - fadeFrames)) / fadeFrames));
+                        }
+                        output[startFrame + i] = source[startFrame + i] * (1.0f - weight) + effected[i] * weight;
+                    }
+                } else {
+                    memcpy(output, source, startFrame * sizeof(float));
+                    memcpy(output + startFrame, effected, effectedFrames * sizeof(float));
+                    memcpy(output + startFrame + effectedFrames, source + endFrame,
+                           (sourceFrameCount - endFrame) * sizeof(float));
+                    // Short edge fades at the splice joints so the shifted
+                    // audio doesn't click against what surrounds it.
+                    if (fadeFrames > 0 && startFrame > 0) {
+                        for (AVAudioFrameCount i = 0; i < fadeFrames; i++) {
+                            output[startFrame + i] *= 0.5f - 0.5f * cosf((float)M_PI * i / fadeFrames);
+                        }
+                    }
+                    if (fadeFrames > 0 && endFrame < sourceFrameCount) {
+                        for (AVAudioFrameCount i = 0; i < fadeFrames; i++) {
+                            output[startFrame + effectedFrames - fadeFrames + i] *=
+                                0.5f + 0.5f * cosf((float)M_PI * i / fadeFrames);
+                        }
+                    }
+                }
+            }
+
+            NSString *tempName = [NSString stringWithFormat:@"effect_%.0f.caf", [[NSDate date] timeIntervalSince1970]];
+            outputURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
+            [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+            NSError *writeSetupError;
+            outputFile = [[AVAudioFile alloc] initForWriting:outputURL
+                                                    settings:format.settings
+                                                commonFormat:format.commonFormat
+                                                 interleaved:format.isInterleaved
+                                                       error:&writeSetupError];
+            if (!outputFile) { [self finishBackgroundWork:completion entry:nil error:writeSetupError]; return; }
+            NSError *writeError;
+            if (![outputFile writeFromBuffer:outputBuffer error:&writeError]) {
+                [self finishBackgroundWork:completion entry:nil error:writeError];
+                return;
+            }
+        }
 
         NSData *audioData = [NSData dataWithContentsOfURL:outputURL];
         if (!audioData) { [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-32 message:NSLocalizedString(@"EZTTSEdit.CouldnTReadBackTheProcessed", nil)]]; return; }

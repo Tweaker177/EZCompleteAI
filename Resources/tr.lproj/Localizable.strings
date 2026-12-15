@@ -1505,6 +1505,7 @@
 "EZTTSEdit.ChooseAVoiceFirst" = "Önce bir ses seçin";
 "EZTTSEdit.TapTheVoiceFieldAboveTo" = "Birini seçmek için yukarıdaki ses alanına dokunun.";
 "EZTTSEdit.EffectsAppliedToWholeClip" = "EFEKTLER — TÜM KLİBE UYGULANIR";
+"EZTTSEdit.EffectsAppliedToSelection" = "EFEKTLER — SEÇİME UYGULANIR";
 "EZTTSEdit.ApplyPitchShift" = "  Perde Kaydırmayı Uygula";
 "EZTTSEdit.Reverb" = "Yankı";
 "EZTTSEdit.Echo" = "Eko";

@@ -1505,6 +1505,7 @@
 "EZTTSEdit.ChooseAVoiceFirst" = "Pilih suara dulu";
 "EZTTSEdit.TapTheVoiceFieldAboveTo" = "Ketuk bidang suara di atas untuk memilih.";
 "EZTTSEdit.EffectsAppliedToWholeClip" = "EFEK — DITERAPKAN KE SELURUH KLIP";
+"EZTTSEdit.EffectsAppliedToSelection" = "EFEK — DITERAPKAN KE PILIHAN";
 "EZTTSEdit.ApplyPitchShift" = "  Terapkan Pergeseran Nada";
 "EZTTSEdit.Reverb" = "Reverb";
 "EZTTSEdit.Echo" = "Gema";

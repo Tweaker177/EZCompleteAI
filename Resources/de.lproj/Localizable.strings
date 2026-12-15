@@ -1490,6 +1490,7 @@
 "EZTTSEdit.ChooseAVoiceFirst" = "Wähle zuerst eine Stimme";
 "EZTTSEdit.TapTheVoiceFieldAboveTo" = "Tippe oben auf das Stimmfeld, um eine auszuwählen.";
 "EZTTSEdit.EffectsAppliedToWholeClip" = "EFFEKTE — AUF GANZEN CLIP ANGEWENDET";
+"EZTTSEdit.EffectsAppliedToSelection" = "EFFEKTE — AUF AUSWAHL ANGEWENDET";
 "EZTTSEdit.ApplyPitchShift" = "  Tonhöhenverschiebung anwenden";
 "EZTTSEdit.Reverb" = "Hall";
 "EZTTSEdit.Echo" = "Echo";

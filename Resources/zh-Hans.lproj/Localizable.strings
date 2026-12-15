@@ -1490,6 +1490,7 @@
 "EZTTSEdit.ChooseAVoiceFirst" = "请先选择声音";
 "EZTTSEdit.TapTheVoiceFieldAboveTo" = "点上方声音栏进行选择。";
 "EZTTSEdit.EffectsAppliedToWholeClip" = "效果 — 应用于整个片段";
+"EZTTSEdit.EffectsAppliedToSelection" = "效果 — 应用于所选部分";
 "EZTTSEdit.ApplyPitchShift" = "  应用变调";
 "EZTTSEdit.Reverb" = "混响";
 "EZTTSEdit.Echo" = "回声";

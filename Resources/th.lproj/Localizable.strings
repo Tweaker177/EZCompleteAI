@@ -1490,6 +1490,7 @@
 "EZTTSEdit.ChooseAVoiceFirst" = "เลือกเสียงก่อน";
 "EZTTSEdit.TapTheVoiceFieldAboveTo" = "แตะช่องเสียงด้านบนเพื่อเลือกเสียง";
 "EZTTSEdit.EffectsAppliedToWholeClip" = "เอฟเฟกต์ — ใช้กับทั้งคลิป";
+"EZTTSEdit.EffectsAppliedToSelection" = "เอฟเฟกต์ — ใช้กับส่วนที่เลือก";
 "EZTTSEdit.ApplyPitchShift" = "  ใช้การเลื่อนระดับเสียง";
 "EZTTSEdit.Reverb" = "เสียงสะท้อนก้อง";
 "EZTTSEdit.Echo" = "เสียงสะท้อน";

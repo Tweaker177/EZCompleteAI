@@ -1490,6 +1490,7 @@
 "EZTTSEdit.ChooseAVoiceFirst" = "पहले आवाज़ चुनें";
 "EZTTSEdit.TapTheVoiceFieldAboveTo" = "चुनने के लिए ऊपर आवाज़ फ़ील्ड टैप करें।";
 "EZTTSEdit.EffectsAppliedToWholeClip" = "प्रभाव — पूरी क्लिप पर लागू";
+"EZTTSEdit.EffectsAppliedToSelection" = "प्रभाव — चयन पर लागू";
 "EZTTSEdit.ApplyPitchShift" = "  पिच शिफ़्ट लागू करें";
 "EZTTSEdit.Reverb" = "रिवर्ब";
 "EZTTSEdit.Echo" = "गूंज";

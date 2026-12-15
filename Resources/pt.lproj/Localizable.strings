@@ -1492,6 +1492,7 @@
 "EZTTSEdit.ChooseAVoiceFirst" = "Escolha uma voz primeiro";
 "EZTTSEdit.TapTheVoiceFieldAboveTo" = "Toque no campo de voz acima para escolher uma.";
 "EZTTSEdit.EffectsAppliedToWholeClip" = "EFEITOS — APLICADOS AO CLIPE INTEIRO";
+"EZTTSEdit.EffectsAppliedToSelection" = "EFEITOS — APLICADOS À SELEÇÃO";
 "EZTTSEdit.ApplyPitchShift" = "  Aplicar mudança de tom";
 "EZTTSEdit.Reverb" = "Reverb";
 "EZTTSEdit.Echo" = "Eco";
