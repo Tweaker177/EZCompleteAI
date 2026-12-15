@@ -1497,6 +1497,7 @@
 "EZTTSEdit.Apply" = "  Apply";
 "EZTTSEdit.Back10Seconds" = "Back 10 seconds";
 "EZTTSEdit.PlayOrPause" = "Play or pause";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "Plays only between the start and end markers";
 "EZTTSEdit.Forward10Seconds" = "Forward 10 seconds";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "Couldn't start audio playback";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "The audio player could not start playback.";

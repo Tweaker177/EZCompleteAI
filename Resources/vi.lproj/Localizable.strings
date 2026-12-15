@@ -1481,6 +1481,7 @@
 "EZTTSEdit.Apply" = "  Áp dụng";
 "EZTTSEdit.Back10Seconds" = "Lùi 10 giây";
 "EZTTSEdit.PlayOrPause" = "Phát hoặc tạm dừng";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "Chỉ phát giữa mốc bắt đầu và kết thúc";
 "EZTTSEdit.Forward10Seconds" = "Tiến 10 giây";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "Không thể bắt đầu phát âm thanh";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "Trình phát âm thanh không thể bắt đầu phát.";

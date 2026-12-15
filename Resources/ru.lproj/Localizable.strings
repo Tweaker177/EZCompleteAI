@@ -1496,6 +1496,7 @@
 "EZTTSEdit.Apply" = "  Применить";
 "EZTTSEdit.Back10Seconds" = "Назад на 10 секунд";
 "EZTTSEdit.PlayOrPause" = "Воспроизвести или пауза";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "Воспроизводит только между начальной и конечной метками";
 "EZTTSEdit.Forward10Seconds" = "Вперёд на 10 секунд";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "Не удалось начать воспроизведение аудио";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "Аудиоплеер не смог начать воспроизведение.";

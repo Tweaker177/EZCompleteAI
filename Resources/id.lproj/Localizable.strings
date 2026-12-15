@@ -1496,6 +1496,7 @@
 "EZTTSEdit.Apply" = "  Terapkan";
 "EZTTSEdit.Back10Seconds" = "Mundur 10 detik";
 "EZTTSEdit.PlayOrPause" = "Putar atau jeda";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "Memutar hanya di antara penanda awal dan akhir";
 "EZTTSEdit.Forward10Seconds" = "Maju 10 detik";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "Tidak dapat memulai pemutaran audio";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "Pemutar audio tidak dapat memulai pemutaran.";

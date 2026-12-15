@@ -1496,6 +1496,7 @@
 "EZTTSEdit.Apply" = "  套用";
 "EZTTSEdit.Back10Seconds" = "倒退 10 秒";
 "EZTTSEdit.PlayOrPause" = "播放或暫停";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "僅播放開始和結束標記之間的部分";
 "EZTTSEdit.Forward10Seconds" = "快轉 10 秒";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "無法開始音訊播放";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "音訊播放器無法開始播放。";

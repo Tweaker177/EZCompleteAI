@@ -510,23 +510,27 @@
 
     free(columnValues);
 
-    // Draw progress overlay (played region), mapped through the window.
-    if (self.progress > self.visibleWindowStart) {
-        CGFloat px = MIN(width, width * (self.progress - self.visibleWindowStart) / self.visibleWindowLength);
-        UIBezierPath *mask = [UIBezierPath bezierPathWithRect:CGRectMake(0, 0, px, size.height)];
-        CGContextSaveGState(ctx);
-        [mask addClip];
-        // fill progress area with tinted secondary color
-        CGContextSetFillColorWithColor(ctx, [self.progressColor colorWithAlphaComponent:0.12].CGColor);
-        CGContextFillRect(ctx, CGRectMake(0, 0, px, size.height));
-        CGContextRestoreGState(ctx);
-
-        // progress playhead line
+    // Draw progress overlay (played region) and playhead line, mapped
+    // through the window. The tint spans progressStart..progress so a
+    // selection preview doesn't tint audio before its start marker.
+    CGFloat windowEnd = self.visibleWindowStart + self.visibleWindowLength;
+    if (self.progress >= self.visibleWindowStart && self.progress <= windowEnd &&
+        self.visibleWindowLength > 0) {
+        CGFloat px = width * (self.progress - self.visibleWindowStart) / self.visibleWindowLength;
+        CGFloat startFraction = MAX(self.progressStart, self.visibleWindowStart);
+        CGFloat sx = width * (startFraction - self.visibleWindowStart) / self.visibleWindowLength;
+        if (px > sx) {
+            CGContextSetFillColorWithColor(ctx, [self.progressColor colorWithAlphaComponent:0.12].CGColor);
+            CGContextFillRect(ctx, CGRectMake(sx, 0, px - sx, size.height));
+        }
+        // Playhead line, with a small cap so it reads at a glance.
         CGContextSetStrokeColorWithColor(ctx, self.progressColor.CGColor);
-        CGContextSetLineWidth(ctx, 1.0);
+        CGContextSetLineWidth(ctx, 2.0);
         CGContextMoveToPoint(ctx, px, 0);
         CGContextAddLineToPoint(ctx, px, size.height);
         CGContextStrokePath(ctx);
+        CGContextSetFillColorWithColor(ctx, self.progressColor.CGColor);
+        CGContextFillEllipseInRect(ctx, CGRectMake(px - 3.0, 0, 6.0, 6.0));
     }
 }
 
