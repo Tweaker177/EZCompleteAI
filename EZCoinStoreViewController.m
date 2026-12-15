@@ -2791,6 +2791,29 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     self.usageLogButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     [self.usageLogButton addTarget:self action:@selector(historyTapped) forControlEvents:UIControlEventTouchUpInside];
     self.usageLogButton.translatesAutoresizingMaskIntoConstraints = NO;
+    // Usage Log also lives in the nav bar so it is always reachable
+    // without scrolling to the store footer.
+    {
+        NSString *usageTitle = NSLocalizedString(@"EZCoinStore.UsageLog", @"Usage Log");
+        BOOL alreadyInstalled = NO;
+        for (UIBarButtonItem *item in self.navigationItem.rightBarButtonItems) {
+            if ([item.title isEqualToString:usageTitle]) alreadyInstalled = YES;
+        }
+        if (!alreadyInstalled) {
+            UIBarButtonItem *usageItem = [[UIBarButtonItem alloc] initWithTitle:usageTitle
+                                                                          style:UIBarButtonItemStylePlain
+                                                                         target:self
+                                                                         action:@selector(historyTapped)];
+            usageItem.tintColor = [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0];
+            NSMutableArray *items = [NSMutableArray arrayWithObject:usageItem];
+            if (self.navigationItem.rightBarButtonItems.count) {
+                [items addObjectsFromArray:self.navigationItem.rightBarButtonItems];
+            } else if (self.navigationItem.rightBarButtonItem) {
+                [items addObject:self.navigationItem.rightBarButtonItem];
+            }
+            self.navigationItem.rightBarButtonItems = items;
+        }
+    }
     // Footer placement (installStoreFooter): the header carries at most
     // two buttons — the claim pill and the web store button.
 
