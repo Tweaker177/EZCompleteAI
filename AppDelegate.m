@@ -48,16 +48,22 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
 - (BOOL)application:(UIApplication *)application
     didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
 
-    self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
-    // Global tint: alerts, action sheets, and any control that inherits the
-    // window tint use the theme gold instead of leftover system blue.
-    self.window.tintColor = [EZTheme goldColor];
     [EZKeyVault seedSupportEmailIfNeeded];
+    return YES;
+}
 
-    // Show login screen while we check session
-    LoginViewController *loginVC = [[LoginViewController alloc] init];
-    self.window.rootViewController = loginVC;
-    [self.window makeKeyAndVisible];
+- (UISceneConfiguration *)application:(UIApplication *)application
+    configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession
+                                   options:(UISceneConnectionOptions *)options {
+    UISceneConfiguration *configuration =
+        [[UISceneConfiguration alloc] initWithName:@"Default Configuration"
+                                       sessionRole:connectingSceneSession.role];
+    configuration.delegateClass = NSClassFromString(@"SceneDelegate");
+    return configuration;
+}
+
+- (void)sceneDidConnectWithWindow:(UIWindow *)window {
+    self.window = window;
 
     // Try to restore existing session. Guard against the race condition where
     // application:openURL:options: fires between didFinishLaunching returning
@@ -80,14 +86,7 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
         // Not logged in, or in recovery mode — LoginViewController stays
     }];
 
-    NSURL *launchURL = launchOptions[UIApplicationLaunchOptionsURLKey];
-    // A custom auth URL can launch a terminated app. Route it through the same
-    // handler used for a warm app; previously only file URLs were handled here,
-    // silently discarding signup-confirmation and password-reset callbacks.
-    if (launchURL) [self application:application openURL:launchURL options:@{}];
     [self importImagesStagedByShareExtension];
-
-    return YES;
 }
 
 // The Share Extension has its own sandbox. It stages files in the shared App
@@ -221,9 +220,7 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
 //   - ViewController is root (user was logged in): transition to a fresh
 //     LoginViewController which detects isInPasswordRecoveryMode in viewDidLoad.
 
-- (BOOL)application:(UIApplication *)application
-            openURL:(NSURL *)url
-            options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options {
+- (BOOL)handleOpenURL:(NSURL *)url {
 
     if (url.isFileURL) return [self acceptIncomingFileURL:url];
 
@@ -321,28 +318,6 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
     }
 
     return YES;
-}
-
-- (void)applicationDidBecomeActive:(UIApplication *)application {
-    // Short delay so ViewController.viewDidLoad is guaranteed to have run
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        [[NSNotificationCenter defaultCenter]
-            postNotificationName:@"EZAppDidBecomeActive" object:nil];
-    });
-}
-
-- (void)applicationDidEnterBackground:(UIApplication *)application {
-    __block UIBackgroundTaskIdentifier bgTask = UIBackgroundTaskInvalid;
-    bgTask = [application beginBackgroundTaskWithExpirationHandler:^{
-        [application endBackgroundTask:bgTask];
-        bgTask = UIBackgroundTaskInvalid;
-    }];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)),
-                   dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        [application endBackgroundTask:bgTask];
-        bgTask = UIBackgroundTaskInvalid;
-    });
 }
 
 @end

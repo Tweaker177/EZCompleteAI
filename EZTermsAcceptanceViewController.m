@@ -222,7 +222,13 @@ NSString *const EZCurrentTermsVersion = @"2026-09-18";
                 handler:^(UIAlertAction *action) {
         [[EZAuthManager shared] signOut];
         [self dismissViewControllerAnimated:YES completion:^{
-            UIWindow *window = [UIApplication sharedApplication].windows.firstObject;
+            UIWindow *window = nil;
+            for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+                if ([scene isKindOfClass:[UIWindowScene class]]) {
+                    window = ((UIWindowScene *)scene).keyWindow;
+                    if (window) break;
+                }
+            }
             LoginViewController *loginVC = [[LoginViewController alloc] init];
             [UIView transitionWithView:window
                               duration:0.3
