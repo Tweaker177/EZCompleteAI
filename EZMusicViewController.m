@@ -1879,6 +1879,11 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
 @property (nonatomic, assign) BOOL libraryLoadedOnce;
 @property (nonatomic, assign) NSUInteger libraryRequestCounter;   // invalidates superseded responses
 @property (nonatomic, copy, nullable) NSString *libraryErrorMessage;
+// Publication state per library entry id, from my_publications:
+// drives Publish vs Unpublish and Remove from Featured on the swipe.
+// Empty until the first fetch lands (songs are private by default).
+@property (nonatomic, copy, nullable) NSDictionary<NSString *, NSDictionary *> *publicationsByEntryID;
+@property (nonatomic, strong) NSMutableSet<NSString *> *publicationActionEntryIDs;   // publish/unpublish/remove in flight
 
 // Generation
 @property (nonatomic, assign) BOOL isStartingGeneration;
@@ -3368,6 +3373,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
 }
 
 - (void)loadLibraryResetting:(BOOL)reset {
+    if (reset) [self refreshMyPublications];
     if (self.isLoadingPage && !reset) return;
 
     NSString *beforeTimestamp = nil;
@@ -4205,6 +4211,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
             if (!strongSelf) return;
             if (!error) {
                 [strongSelf showToast:EZMusicText(@"EZMusic.Community.Submitted", @"Submitted — thanks! It will appear if it's approved.")];
+                [strongSelf refreshMyPublications];
                 return;
             }
             NSString *code = error.userInfo[EZMusicServiceServerCodeKey];
@@ -4217,6 +4224,167 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
         }];
     }]];
     [self presentViewController:alert animated:YES completion:nil];
+}
+
+#pragma mark - Publish / Unpublish / Remove from Featured
+
+// Publication state rides along with the library load but never
+// blocks it: a failed fetch just leaves the last known state (or the
+// private-by-default empty state) in place, with no error shown.
+- (void)refreshMyPublications {
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] fetchMyPublicationsWithCompletion:^(NSArray<NSDictionary *> *publications, NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || error || !publications) return;
+        NSMutableDictionary<NSString *, NSDictionary *> *byEntryID = [NSMutableDictionary dictionary];
+        for (NSDictionary *publication in publications) {
+            if (![publication isKindOfClass:[NSDictionary class]]) continue;
+            NSString *kind = EZMusicString(publication[@"kind"]);
+            if (kind.length && ![kind isEqualToString:@"song"]) continue;
+            NSString *sourceEntryID = EZMusicString(publication[@"source_entry_id"]);
+            if (sourceEntryID.length) byEntryID[sourceEntryID] = publication;
+        }
+        strongSelf.publicationsByEntryID = byEntryID;
+    }];
+}
+
+- (nullable NSDictionary *)publicationForEntryID:(NSString *)entryID {
+    return entryID.length ? self.publicationsByEntryID[entryID] : nil;
+}
+
+// Public means anyone can hear it on the creator profile. The server
+// reports visibility, with status as the fallback for rows that carry
+// no visibility yet; a pending Featured submission is still private.
+- (BOOL)isEntryPublished:(NSString *)entryID {
+    NSDictionary *publication = [self publicationForEntryID:entryID];
+    if (!publication) return NO;
+    NSString *visibility = EZMusicString(publication[@"visibility"]);
+    if (visibility.length) return [visibility isEqualToString:@"public"];
+    NSString *status = EZMusicString(publication[@"status"]);
+    return [status isEqualToString:@"published"] || [status isEqualToString:@"live"]
+        || [status isEqualToString:@"approved"];
+}
+
+- (BOOL)isEntryFeatured:(NSString *)entryID {
+    id featured = [self publicationForEntryID:entryID][@"featured"];
+    if ([featured respondsToSelector:@selector(boolValue)]) return [featured boolValue];
+    return [EZMusicString(featured) isEqualToString:@"true"];
+}
+
+// Folds a just-confirmed change into the local state so the next
+// swipe is right immediately, then re-fetches to pick up the
+// server's own view (slug, featured flag, and anything else).
+- (void)applyPublicationChangeForEntryID:(NSString *)entryID
+                              visibility:(nullable NSString *)visibility
+                                featured:(nullable NSNumber *)featured {
+    NSMutableDictionary<NSString *, NSDictionary *> *byEntryID =
+        [self.publicationsByEntryID mutableCopy] ?: [NSMutableDictionary dictionary];
+    NSMutableDictionary *publication = [byEntryID[entryID] mutableCopy] ?: [NSMutableDictionary dictionary];
+    publication[@"kind"] = @"song";
+    publication[@"source_entry_id"] = entryID;
+    if (visibility) publication[@"visibility"] = visibility;
+    if (featured) publication[@"featured"] = featured;
+    byEntryID[entryID] = publication;
+    self.publicationsByEntryID = byEntryID;
+    [self refreshMyPublications];
+}
+
+- (BOOL)beginPublicationActionForEntryID:(NSString *)entryID {
+    if (entryID.length == 0) return NO;
+    if (!self.publicationActionEntryIDs) self.publicationActionEntryIDs = [NSMutableSet set];
+    if ([self.publicationActionEntryIDs containsObject:entryID]) return NO;
+    [self.publicationActionEntryIDs addObject:entryID];
+    return YES;
+}
+
+- (void)endPublicationActionForEntryID:(NSString *)entryID {
+    [self.publicationActionEntryIDs removeObject:entryID];
+}
+
+// Publish: the artist-credit sheet, same shape as Share to Featured
+// but styled, and publishing is immediate — no review queue. Left
+// blank, the server credits the player's display name.
+- (void)promptPublishForEntryID:(NSString *)entryID {
+    __weak typeof(self) weakSelf = self;
+    BRTextInputSheetViewController *sheet = [BRTextInputSheetViewController
+        sheetWithTitle:EZMusicText(@"EZMusic.Publish.Title", @"Publish Song")
+              subtitle:EZMusicText(@"EZMusic.Publish.Message", @"Anyone can listen to this song on your profile. Credit it to an artist name, or leave it blank to use your display name.")
+           initialText:nil
+           placeholder:EZMusicText(@"EZMusic.Community.ArtistPlaceholder", @"Artist / generated by")
+             multiline:NO
+        characterLimit:0
+            completion:^(BRTextInputSheetResult result, NSString *resultText) {
+        if (result != BRTextInputSheetResultSaved) return;
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || ![strongSelf beginPublicationActionForEntryID:entryID]) return;
+        NSString *credit = [resultText stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSDictionary *entry = [strongSelf entryForID:entryID];
+        NSString *lyrics = entry ? [[EZMusicLibraryManager sharedManager] lyricsForEntry:entry] : @"";
+        [[EZMusicService sharedService] publishSong:entryID artistCredit:credit lyrics:lyrics
+            completion:^(NSError *error) {
+            __strong typeof(weakSelf) innerSelf = weakSelf;
+            if (!innerSelf) return;
+            [innerSelf endPublicationActionForEntryID:entryID];
+            if (error) {
+                [innerSelf presentAlertWithTitle:EZMusicText(@"EZMusic.Publish.FailedTitle", @"Couldn't Publish")
+                                         message:error.localizedDescription];
+                return;
+            }
+            [innerSelf applyPublicationChangeForEntryID:entryID visibility:@"public" featured:nil];
+            [innerSelf showToast:EZMusicText(@"EZMusic.Publish.Published", @"Published — it's now public on your profile.")];
+        }];
+    }];
+    sheet.saveButtonTitle = EZMusicText(@"EZMusic.Action.Publish", @"Publish");
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)confirmUnpublishForEntryID:(NSString *)entryID {
+    __weak typeof(self) weakSelf = self;
+    [self presentMusicDialogWithTitle:EZMusicText(@"EZMusic.Unpublish.Title", @"Unpublish Song?")
+                              message:EZMusicText(@"EZMusic.Unpublish.Message", @"It will no longer be public on your profile. You can publish it again anytime.")
+                         primaryTitle:EZMusicText(@"EZMusic.Action.Unpublish", @"Unpublish")
+                       primaryHandler:^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || ![strongSelf beginPublicationActionForEntryID:entryID]) return;
+        [[EZMusicService sharedService] unpublishSong:entryID completion:^(NSError *error) {
+            __strong typeof(weakSelf) innerSelf = weakSelf;
+            if (!innerSelf) return;
+            [innerSelf endPublicationActionForEntryID:entryID];
+            if (error) {
+                [innerSelf presentAlertWithTitle:EZMusicText(@"EZMusic.Unpublish.FailedTitle", @"Couldn't Unpublish")
+                                         message:error.localizedDescription];
+                return;
+            }
+            [innerSelf applyPublicationChangeForEntryID:entryID visibility:@"private" featured:nil];
+            [innerSelf showToast:EZMusicText(@"EZMusic.Unpublish.Done", @"Unpublished — it's private again.")];
+        }];
+    } secondaryTitle:EZMusicText(@"EZMusic.Action.Cancel", NSLocalizedString(@"EZMusicUI.Cancel", nil))
+                     secondaryHandler:nil];
+}
+
+- (void)confirmRemoveFromFeaturedForEntryID:(NSString *)entryID {
+    __weak typeof(self) weakSelf = self;
+    [self presentMusicDialogWithTitle:EZMusicText(@"EZMusic.RemoveFeatured.Title", @"Remove from Featured?")
+                              message:EZMusicText(@"EZMusic.RemoveFeatured.Message", @"Your song will come off the Featured playlist. It stays in your library.")
+                         primaryTitle:EZMusicText(@"EZMusic.Action.RemoveFromFeatured", @"Remove from Featured")
+                       primaryHandler:^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || ![strongSelf beginPublicationActionForEntryID:entryID]) return;
+        [[EZMusicService sharedService] removeSongFromFeatured:entryID completion:^(NSError *error) {
+            __strong typeof(weakSelf) innerSelf = weakSelf;
+            if (!innerSelf) return;
+            [innerSelf endPublicationActionForEntryID:entryID];
+            if (error) {
+                [innerSelf presentAlertWithTitle:EZMusicText(@"EZMusic.RemoveFeatured.FailedTitle", @"Couldn't Remove from Featured")
+                                         message:error.localizedDescription];
+                return;
+            }
+            [innerSelf applyPublicationChangeForEntryID:entryID visibility:nil featured:@NO];
+            [innerSelf showToast:EZMusicText(@"EZMusic.RemoveFeatured.Done", @"Removed from Featured.")];
+        }];
+    } secondaryTitle:EZMusicText(@"EZMusic.Action.Cancel", NSLocalizedString(@"EZMusicUI.Cancel", nil))
+                     secondaryHandler:nil];
 }
 
 - (void)showCommunityQueue {
@@ -4250,17 +4418,50 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
     // UIKit controls the swipe action's title color; use a dark themed
     // background to keep its white text legible.
     shareAction.backgroundColor = [EZTheme cardColor];
-    // Share to Community submits the song to the curation queue; it
-    // goes public only if the admin approves it.
-    UIContextualAction *communityAction = [UIContextualAction
+    NSMutableArray<UIContextualAction *> *actions = [NSMutableArray array];
+    // Publish makes the song public on the creator profile right
+    // away; Unpublish makes it private again. Songs are private
+    // until published, so a song with no publication offers Publish.
+    BOOL published = [self isEntryPublished:entryID];
+    UIContextualAction *publishAction = [UIContextualAction
         contextualActionWithStyle:UIContextualActionStyleNormal
-                            title:EZMusicText(@"EZMusic.Action.Community", @"Featured")
+                            title:published ? EZMusicText(@"EZMusic.Action.Unpublish", @"Unpublish")
+                                            : EZMusicText(@"EZMusic.Action.Publish", @"Publish")
                           handler:^(UIContextualAction *action, UIView *sourceView, void (^completionHandler)(BOOL)) {
         completionHandler(YES);
-        [weakSelf promptShareToCommunityForEntryID:entryID];
+        if (published) [weakSelf confirmUnpublishForEntryID:entryID];
+        else [weakSelf promptPublishForEntryID:entryID];
     }];
-    communityAction.backgroundColor = [EZTheme cardColor];
-    UISwipeActionsConfiguration *configuration = [UISwipeActionsConfiguration configurationWithActions:@[shareAction, communityAction]];
+    publishAction.backgroundColor = [EZTheme cardColor];
+    publishAction.image = [UIImage systemImageNamed:published ? @"eye.slash" : @"globe"];
+    [actions addObject:publishAction];
+    if ([self isEntryFeatured:entryID]) {
+        // Already on the Featured playlist: the owner can take it off.
+        UIContextualAction *removeFeaturedAction = [UIContextualAction
+            contextualActionWithStyle:UIContextualActionStyleNormal
+                                title:EZMusicText(@"EZMusic.Action.RemoveFromFeatured", @"Remove from Featured")
+                              handler:^(UIContextualAction *action, UIView *sourceView, void (^completionHandler)(BOOL)) {
+            completionHandler(YES);
+            [weakSelf confirmRemoveFromFeaturedForEntryID:entryID];
+        }];
+        removeFeaturedAction.backgroundColor = [EZTheme cardColor];
+        removeFeaturedAction.image = [UIImage systemImageNamed:@"star.slash"];
+        [actions addObject:removeFeaturedAction];
+    } else {
+        // Share to Community submits the song to the curation queue; it
+        // goes on the Featured playlist only if the admin approves it.
+        UIContextualAction *communityAction = [UIContextualAction
+            contextualActionWithStyle:UIContextualActionStyleNormal
+                                title:EZMusicText(@"EZMusic.Action.Community", @"Featured")
+                              handler:^(UIContextualAction *action, UIView *sourceView, void (^completionHandler)(BOOL)) {
+            completionHandler(YES);
+            [weakSelf promptShareToCommunityForEntryID:entryID];
+        }];
+        communityAction.backgroundColor = [EZTheme cardColor];
+        [actions addObject:communityAction];
+    }
+    [actions addObject:shareAction];
+    UISwipeActionsConfiguration *configuration = [UISwipeActionsConfiguration configurationWithActions:actions];
     configuration.performsFirstActionWithFullSwipe = NO;
     return configuration;
 }

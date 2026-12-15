@@ -134,6 +134,34 @@ typedef NS_ENUM(NSInteger, EZMusicServiceErrorCode) {
                        lyrics:(nullable NSString *)lyrics
                    completion:(void (^)(NSError * _Nullable error))completion;
 
+/// Publishes one of the signed-in user's own finished songs: it becomes
+/// public on their creator profile right away (no review queue — that
+/// is only for Featured). `artistCredit` may be empty, in which case
+/// the server falls back to the player's display name. Lyrics and the
+/// on-device cover ride along the same way they do on a Featured
+/// submit, since this device is the only place they live.
+- (void)publishSong:(NSString *)entryID
+       artistCredit:(nullable NSString *)artistCredit
+             lyrics:(nullable NSString *)lyrics
+         completion:(void (^)(NSError * _Nullable error))completion;
+
+/// Makes a published song private again. The song itself stays in the
+/// library and can be published again later.
+- (void)unpublishSong:(NSString *)entryID
+           completion:(void (^)(NSError * _Nullable error))completion;
+
+/// Takes the owner's own song off the Featured playlist. The song
+/// stays in the library, and stays published if it was published.
+- (void)removeSongFromFeatured:(NSString *)entryID
+                    completion:(void (^)(NSError * _Nullable error))completion;
+
+/// The signed-in user's own publications, so the library can show the
+/// right Publish / Unpublish / Remove from Featured state per song.
+/// Each dictionary carries kind, id, source_entry_id (the library
+/// entry it came from), title, status, visibility, featured and slug.
+- (void)fetchMyPublicationsWithCompletion:(void (^)(NSArray<NSDictionary *> * _Nullable publications,
+                                                     NSError * _Nullable error))completion;
+
 /// Comments on one track. `source` is "community" (a Featured song,
 /// songID = community_songs.id; the thread is public) or "entry"
 /// (one of the caller's own library songs, songID = music_entries.id;

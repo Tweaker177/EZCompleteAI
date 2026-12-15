@@ -774,26 +774,63 @@ consecutiveFailures:(NSInteger)consecutiveFailures
     }];
 }
 
+// The payload a Featured submit and a Publish share: the entry, an
+// optional artist credit, and the lyrics and cover that live only on
+// this device — either action is the one moment the server can
+// receive them. No cover on device, no field — the song lists with
+// the placeholder tile instead.
+- (NSMutableDictionary *)communityPayloadForEntryID:(NSString *)entryID
+                                       artistCredit:(NSString *)artistCredit
+                                             lyrics:(NSString *)lyrics {
+    NSMutableDictionary *payload = [NSMutableDictionary dictionaryWithObject:entryID forKey:@"entry_id"];
+    if (artistCredit.length) payload[@"artist_credit"] = artistCredit;
+    if (lyrics.length) payload[@"lyrics"] = lyrics;
+    UIImage *cover = [[EZMusicArtworkService sharedService] cachedArtworkForEntryID:entryID];
+    NSData *coverData = cover ? UIImageJPEGRepresentation(cover, 0.85) : nil;
+    if (coverData.length) payload[@"image_base64"] = [coverData base64EncodedStringWithOptions:0];
+    return payload;
+}
+
 - (void)submitSongToCommunity:(NSString *)entryID
                  artistCredit:(NSString *)artistCredit
                        lyrics:(NSString *)lyrics
                    completion:(void (^)(NSError *))completion {
-    NSMutableDictionary *payload = [NSMutableDictionary dictionaryWithObject:entryID forKey:@"entry_id"];
-    if (artistCredit.length) payload[@"artist_credit"] = artistCredit;
-    // Lyrics live only on this device (noted at generation time), so
-    // the share is also the one moment the server can receive them —
-    // same reasoning as the cover below. On a re-share they attach to
-    // the existing submission if it still has none.
-    if (lyrics.length) payload[@"lyrics"] = lyrics;
-    // Covers live only on this device, so the share is the one moment
-    // the server can receive the cover; it stays private until the
-    // song is approved. No cover on device, no field — the song lists
-    // with the placeholder tile instead.
-    UIImage *cover = [[EZMusicArtworkService sharedService] cachedArtworkForEntryID:entryID];
-    NSData *coverData = cover ? UIImageJPEGRepresentation(cover, 0.85) : nil;
-    if (coverData.length) payload[@"image_base64"] = [coverData base64EncodedStringWithOptions:0];
+    // On a re-share the lyrics and cover attach to the existing
+    // submission if it still has none; both stay private until the
+    // song is approved.
+    NSDictionary *payload = [self communityPayloadForEntryID:entryID artistCredit:artistCredit lyrics:lyrics];
     [self performCommunityAction:@"submit" payload:payload adminSecret:nil
                       completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+- (void)publishSong:(NSString *)entryID
+       artistCredit:(NSString *)artistCredit
+             lyrics:(NSString *)lyrics
+         completion:(void (^)(NSError *))completion {
+    NSDictionary *payload = [self communityPayloadForEntryID:entryID artistCredit:artistCredit lyrics:lyrics];
+    [self performCommunityAction:@"publish_song" payload:payload adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+- (void)unpublishSong:(NSString *)entryID
+           completion:(void (^)(NSError *))completion {
+    [self performCommunityAction:@"unpublish_song" payload:@{@"entry_id": entryID} adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+- (void)removeSongFromFeatured:(NSString *)entryID
+                    completion:(void (^)(NSError *))completion {
+    [self performCommunityAction:@"remove_from_featured"
+                         payload:@{@"kind": @"song", @"entry_id": entryID} adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) { completion(error); }];
+}
+
+- (void)fetchMyPublicationsWithCompletion:(void (^)(NSArray<NSDictionary *> *, NSError *))completion {
+    [self performCommunityAction:@"my_publications" payload:@{} adminSecret:nil
+                      completion:^(NSDictionary *json, NSError *error) {
+        NSArray *publications = [json[@"publications"] isKindOfClass:[NSArray class]] ? json[@"publications"] : nil;
+        completion(error ? nil : (publications ?: @[]), error);
+    }];
 }
 
 - (void)fetchCommentsForSongSource:(NSString *)source
