@@ -27,6 +27,38 @@ static NSCache<NSString *, UIImage *> *LGArtCache(void) {
     return cache;
 }
 
+
+// Premium symbol tiles (generated 4-per-sheet, split; Gat scatter full-size)
+// ship as packaged .b64 JPEGs in Resources, decoded once and cached —
+// binaries cannot ride the repo's text push. Drawn art remains the fallback.
+static NSString *LGTileNameForSymbol(LGSymbol symbol) {
+    switch (symbol) {
+        case LGSymbolLantern: return @"lg_lantern";
+        case LGSymbolFan: return @"lg_fan";
+        case LGSymbolDrum: return @"lg_drum";
+        case LGSymbolPouch: return @"lg_pouch";
+        case LGSymbolBlossom: return @"lg_plum";
+        case LGSymbolCeladon: return @"lg_celadon";
+        case LGSymbolCrane: return @"lg_crane";
+        case LGSymbolTiger: return @"lg_tiger";
+        case LGSymbolGat: return @"lg_gat";
+        default: return nil;
+    }
+}
+static UIImage *LGTileImage(LGSymbol symbol) {
+    NSString *name = LGTileNameForSymbol(symbol);
+    if (!name) return nil;
+    NSString *key = [@"tile-" stringByAppendingString:name];
+    UIImage *cached = [LGArtCache() objectForKey:key];
+    if (cached) return cached;
+    NSString *path = [[NSBundle mainBundle] pathForResource:name ofType:@"b64"];
+    NSData *encoded = path ? [NSData dataWithContentsOfFile:path] : nil;
+    NSData *jpg = encoded ? [[NSData alloc] initWithBase64EncodedData:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+    UIImage *image = jpg ? [UIImage imageWithData:jpg] : nil;
+    if (image) [LGArtCache() setObject:image forKey:key];
+    return image;
+}
+
 @implementation BRLuckyGatArt
 
 + (NSString *)nameForSymbol:(LGSymbol)symbol {
@@ -50,7 +82,14 @@ static NSCache<NSString *, UIImage *> *LGArtCache(void) {
     UIImage *cached = [LGArtCache() objectForKey:key];
     if (cached) return cached;
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
+    UIImage *tileArt = LGTileImage(symbol);
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        if (tileArt) {
+            CGFloat scale = MIN(size.width / tileArt.size.width, size.height / tileArt.size.height);
+            CGSize fit = CGSizeMake(tileArt.size.width * scale, tileArt.size.height * scale);
+            [tileArt drawInRect:CGRectMake((size.width - fit.width) / 2, (size.height - fit.height) / 2, fit.width, fit.height)];
+            return;
+        }
         CGContextRef c = ctx.CGContext;
         CGContextScaleCTM(c, size.width / 100.0, size.height / 100.0);
         switch (symbol) {
