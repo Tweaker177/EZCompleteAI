@@ -82,6 +82,15 @@ typedef void (^EZRewardsSnowflakeBlock)(void);
                                   retry:(nullable EZRewardsSnowflakeBlock)retry
                                fallback:(nullable EZRewardsSnowflakeBlock)fallback;
 
+/// As above, plus `declined` runs when the player taps Not now or
+/// Get Coins, so a caller holding state (a loading spinner, a pending
+/// completion) can always settle it.
+- (void)offerSnowflakeRedemptionForCost:(NSInteger)cost
+                              presenter:(UIViewController *)presenter
+                                  retry:(nullable EZRewardsSnowflakeBlock)retry
+                               fallback:(nullable EZRewardsSnowflakeBlock)fallback
+                               declined:(nullable EZRewardsSnowflakeBlock)declined;
+
 /// Presents the rewards screen modally from `presenter`.
 - (void)presentFrom:(UIViewController *)presenter;
 

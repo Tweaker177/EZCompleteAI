@@ -660,7 +660,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     [self.themeNode stop]; [self.rollNode stop];
     for (AVAudioPlayerNode *node in self.voices) [node stop];
     [self.engine stop];
-    self.engine = nil; self.voices = nil; self.themeNode = nil; self.rollNode = nil;
+    self.engine = nil; self.voices = nil; self.themeNode = nil; self.rollNode = nil; self.buffers = nil;
 }
 
 - (void)setMuted:(BOOL)muted { _muted = muted; self.engine.mainMixerNode.outputVolume = muted ? 0 : 1; }
