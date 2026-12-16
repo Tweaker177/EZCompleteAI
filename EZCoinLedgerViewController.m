@@ -1226,6 +1226,8 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
 @property (nonatomic, strong) UIBarButtonItem        *exportButton;
 @property (nonatomic, strong) UIBarButtonItem        *excludeButton;
 @property (nonatomic, assign) BOOL                    excludesFeature;
+@property (nonatomic, assign) NSInteger               fetchGeneration;
+@property (nonatomic, strong) NSURLSessionDataTask   *currentFetchTask;
 @end
 
 @implementation EZCoinLedgerViewController
@@ -1278,7 +1280,7 @@ static NSInteger const kPageSize = 50;
     self.exportButton.tintColor = EZGold();
 
     self.excludeButton = [[UIBarButtonItem alloc]
-        initWithTitle:NSLocalizedString(@"EZLedger.Exclude843F", nil)
+        initWithTitle:NSLocalizedString(@"EZLedger.ExcludingOff", nil)
                 style:UIBarButtonItemStylePlain
                target:self
                action:@selector(excludeButtonTapped)];
@@ -1446,7 +1448,16 @@ static NSInteger const kPageSize = 50;
 // ── Fetch ─────────────────────────────────────────────────────────────────────
 
 - (void)fetchPage:(NSInteger)offset {
-    if (self.loading) return;
+    // Never drop a fetch because one is already in flight: toggling
+    // Exclude (or typing, refreshing) during a load used to return
+    // here silently, then the stale completion overwrote the table
+    // with the previous query's rows under the new filter label —
+    // Exclude looked inverted or intermittent depending on timing.
+    // Each fetch supersedes the last: cancel it and ignore any
+    // completion whose generation is no longer current.
+    NSInteger generation = ++self.fetchGeneration;
+    [self.currentFetchTask cancel];
+    self.currentFetchTask = nil;
 
     // Prompt for admin secret if not yet stored
     if (!self.adminSecret.length) {
@@ -1477,9 +1488,11 @@ static NSInteger const kPageSize = 50;
     [request setValue:self.adminSecret
    forHTTPHeaderField:@"x-admin-secret"];
 
-    [[[NSURLSession sharedSession] dataTaskWithRequest:request
+    self.currentFetchTask = [[NSURLSession sharedSession] dataTaskWithRequest:request
         completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
+            if (generation != self.fetchGeneration) return; // superseded
+            self.currentFetchTask = nil;
             [self.spinner stopAnimating];
             self.loading = NO;
 
@@ -1520,7 +1533,8 @@ static NSInteger const kPageSize = 50;
             // subtitle/empty-state text (covers both search + status filter).
             [self refreshFilteredRows];
         });
-    }] resume];
+    }];
+    [self.currentFetchTask resume];
 }
 
 // ── Grant coins ───────────────────────────────────────────────────────────────
@@ -1943,7 +1957,10 @@ static NSInteger const kExportPageSize  = 1000;
 
     if (!self.hasMore) {
         // All rows are already in memory — no extra fetch needed
-        [self presentExportOptionsWithRows:[self.rows copy]];
+        // Export what is on screen — filteredRows already has the
+        // status filter and Exclude applied; raw rows would leak
+        // excluded accounts back into the export.
+        [self presentExportOptionsWithRows:[self.filteredRows copy]];
         return;
     }
 
@@ -2402,7 +2419,12 @@ static NSInteger const kExportPageSize  = 1000;
 }
 
 - (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar {
-    // Keyboard Search button — fire immediately without waiting for the timer
+    // Keyboard Search button — fire immediately without waiting for the timer.
+    // Sync the query from the field itself so the fetch always matches
+    // what is on screen, even if a textDidChange was coalesced away.
+    NSString *trimmed = [searchBar.text stringByTrimmingCharactersInSet:
+        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    self.activeSearchQuery = trimmed.length ? trimmed : nil;
     [searchBar resignFirstResponder];
     [self.searchDebounceTimer invalidate];
     self.searchDebounceTimer = nil;
@@ -2424,11 +2446,45 @@ static NSInteger const kExportPageSize  = 1000;
 // table, and updates the subtitle/empty-state text to reflect both the
 // text search and the status filter, whichever are active.
 - (void)refreshFilteredRows {
+    // Exclude is also enforced here, on whatever rows are in memory,
+    // so the table can never show a row the current Exclude state
+    // says to hide — even while the refetch is still in flight, and
+    // even for a partial term like "djvs23" (no @, so the server
+    // query treats it as a feature term and would not hide the
+    // account). A row is hidden when any term matches its email or
+    // its feature, case-insensitively.
+    NSArray<NSDictionary *> *sourceRows = self.rows;
+    if (self.excludesFeature && self.activeSearchQuery.length > 0) {
+        NSMutableArray<NSString *> *terms = [NSMutableArray array];
+        for (NSString *rawTerm in [self.activeSearchQuery componentsSeparatedByString:@","]) {
+            NSString *term = [rawTerm stringByTrimmingCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if (term.length) [terms addObject:term.lowercaseString];
+        }
+        if (terms.count) {
+            NSMutableArray<NSDictionary *> *kept = [NSMutableArray array];
+            for (NSDictionary *row in self.rows) {
+                NSString *email = [row[@"user_email"] isKindOfClass:[NSString class]]
+                    ? [row[@"user_email"] lowercaseString] : @"";
+                NSString *feature = [row[@"feature"] isKindOfClass:[NSString class]]
+                    ? [row[@"feature"] lowercaseString] : @"";
+                BOOL hidden = NO;
+                for (NSString *term in terms) {
+                    if ([email containsString:term] || [feature containsString:term]) {
+                        hidden = YES;
+                        break;
+                    }
+                }
+                if (!hidden) [kept addObject:row];
+            }
+            sourceRows = kept;
+        }
+    }
     if (self.activeStatusFilter.length == 0) {
-        self.filteredRows = [self.rows copy];
+        self.filteredRows = [sourceRows copy];
     } else {
         NSMutableArray<NSDictionary *> *matched = [NSMutableArray array];
-        for (NSDictionary *row in self.rows) {
+        for (NSDictionary *row in sourceRows) {
             NSString *status = [row[@"status"] isKindOfClass:[NSString class]]
                 ? row[@"status"] : @"complete";
             if (!status.length) status = @"complete";
@@ -2471,11 +2527,14 @@ static NSInteger const kExportPageSize  = 1000;
     self.excludesFeature = !self.excludesFeature;
     [self updateExcludeButtonAppearance];
     self.hasMore = YES;
+    // Reflect the new state on the rows already in memory right away;
+    // the refetch then replaces them with the server's page.
+    [self refreshFilteredRows];
     [self fetchPage:0];
 }
 
 - (void)updateExcludeButtonAppearance {
-    self.excludeButton.title = self.excludesFeature ? NSLocalizedString(@"EZLedger.Exclude", nil) : NSLocalizedString(@"EZLedger.Exclude843F", nil);
+    self.excludeButton.title = self.excludesFeature ? NSLocalizedString(@"EZLedger.ExcludingOn", nil) : NSLocalizedString(@"EZLedger.ExcludingOff", nil);
     self.excludeButton.tintColor = self.excludesFeature ? [UIColor systemRedColor] : EZGold();
 }
 

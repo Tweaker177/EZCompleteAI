@@ -2849,3 +2849,5 @@
 "EZRewards.SnowRedeem.Changed" = "Jumlahnya berubah. Periksa total baru sebelum menukar.";
 "EZRewards.SnowRedeem.Failed" = "Itu tidak selesai. Coba lagi; permintaan yang sama tidak bisa membelanjakan kepingan saljumu dua kali.";
 "EZRewards.SnowRedeem.RewardsNote" = "Kepingan salju bisa menutupi fitur AI saat koinmu kurang: %1$ld kepingan salju = 1 koin. Kamu akan ditanya sebelum ada yang dibelanjakan.";
+"EZLedger.ExcludingOn" = "Mengecualikan: Aktif";
+"EZLedger.ExcludingOff" = "Mengecualikan: Nonaktif";

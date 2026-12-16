@@ -2834,3 +2834,5 @@
 "EZRewards.SnowRedeem.Changed" = "Gli importi sono cambiati. Controlla il nuovo totale prima di riscattare.";
 "EZRewards.SnowRedeem.Failed" = "Non è stato completato. Riprova; la stessa richiesta non può spendere i tuoi fiocchi due volte.";
 "EZRewards.SnowRedeem.RewardsNote" = "I fiocchi di neve possono coprire le funzioni IA quando ti mancano monete: %1$ld fiocchi = 1 moneta. Ti verrà chiesto prima di spenderne.";
+"EZLedger.ExcludingOn" = "Esclusione: attiva";
+"EZLedger.ExcludingOff" = "Esclusione: disattiva";

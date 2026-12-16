@@ -2836,3 +2836,5 @@
 "EZRewards.SnowRedeem.Changed" = "Las cantidades cambiaron. Revisa el nuevo total antes de canjear.";
 "EZRewards.SnowRedeem.Failed" = "Eso no terminó. Inténtalo de nuevo; la misma solicitud no puede gastar tus copos dos veces.";
 "EZRewards.SnowRedeem.RewardsNote" = "Los copos de nieve pueden cubrir funciones de IA cuando te faltan monedas: %1$ld copos = 1 moneda. Se te preguntará antes de gastar ninguno.";
+"EZLedger.ExcludingOn" = "Excluyendo: activado";
+"EZLedger.ExcludingOff" = "Excluyendo: desactivado";

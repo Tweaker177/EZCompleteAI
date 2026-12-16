@@ -2850,3 +2850,5 @@
 "EZRewards.SnowRedeem.Changed" = "Amounts changed. Check the new total before redeeming.";
 "EZRewards.SnowRedeem.Failed" = "That didn't finish. Try again; the same request can't spend your snowflakes twice.";
 "EZRewards.SnowRedeem.RewardsNote" = "Snowflakes can cover AI features when you're short on coins: %1$ld snowflakes = 1 coin. You'll be asked before any are spent.";
+"EZLedger.ExcludingOn" = "Excluding: On";
+"EZLedger.ExcludingOff" = "Excluding: Off";

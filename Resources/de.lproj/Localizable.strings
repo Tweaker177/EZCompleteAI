@@ -2834,3 +2834,5 @@
 "EZRewards.SnowRedeem.Changed" = "Die Beträge haben sich geändert. Prüfe die neue Summe vor dem Einlösen.";
 "EZRewards.SnowRedeem.Failed" = "Das wurde nicht abgeschlossen. Versuche es erneut; dieselbe Anfrage kann deine Schneeflocken nicht zweimal ausgeben.";
 "EZRewards.SnowRedeem.RewardsNote" = "Schneeflocken können KI-Funktionen abdecken, wenn dir Münzen fehlen: %1$ld Schneeflocken = 1 Münze. Du wirst gefragt, bevor welche ausgegeben werden.";
+"EZLedger.ExcludingOn" = "Ausschließen: An";
+"EZLedger.ExcludingOff" = "Ausschließen: Aus";

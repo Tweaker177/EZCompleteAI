@@ -2834,3 +2834,5 @@
 "EZRewards.SnowRedeem.Changed" = "रकम बदल गई है। बदलने से पहले नया कुल देखें।";
 "EZRewards.SnowRedeem.Failed" = "यह पूरा नहीं हुआ। फिर कोशिश करें; एक ही अनुरोध आपके स्नोफ्लेक दो बार खर्च नहीं कर सकता।";
 "EZRewards.SnowRedeem.RewardsNote" = "जब सिक्के कम पड़ें तो स्नोफ्लेक AI सुविधाओं का खर्च उठा सकते हैं: %1$ld स्नोफ्लेक = 1 सिक्का। खर्च करने से पहले आपसे पूछा जाएगा।";
+"EZLedger.ExcludingOn" = "बाहर करना: चालू";
+"EZLedger.ExcludingOff" = "बाहर करना: बंद";
