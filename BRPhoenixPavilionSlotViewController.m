@@ -89,6 +89,33 @@ static UIImage *PPParticleImage(BOOL coin) {
     }];
 }
 
+
+// Picker card hero art as a blurred backdrop at 0.6 alpha, like the
+// classic custom machine's room image behind its cabinet.
+static UIView *PPCardBackdrop(UIView *host) {
+    NSString *path = [NSBundle.mainBundle pathForResource:@"phoenix.jpg" ofType:@"b64" inDirectory:@"PickerArt"];
+    NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
+    NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+    UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
+    if (!image) return nil;
+    UIView *backdrop = [[UIView alloc] initWithFrame:host.bounds];
+    backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    backdrop.userInteractionEnabled = NO;
+    backdrop.isAccessibilityElement = NO;
+    UIImageView *art = [[UIImageView alloc] initWithImage:image];
+    art.frame = backdrop.bounds;
+    art.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    art.contentMode = UIViewContentModeScaleAspectFill;
+    art.alpha = 0.6;
+    [backdrop addSubview:art];
+    UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark]];
+    blur.frame = backdrop.bounds;
+    blur.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    blur.userInteractionEnabled = NO;
+    [backdrop addSubview:blur];
+    return backdrop;
+}
+
 #pragma mark - Gradient view
 
 @interface PPGradientView : UIView
@@ -382,6 +409,8 @@ static UIImage *PPParticleImage(BOOL coin) {
     self.background.userInteractionEnabled = NO;
     self.background.gradientLayer.colors = @[(id)PPC(0x0C3A44).CGColor, (id)PPC(0x04141A).CGColor];
     [self.view insertSubview:self.background atIndex:0];
+    UIView *backdrop = PPCardBackdrop(self.view);
+    if (backdrop) [self.view addSubview:backdrop];
 
     self.navigationItem.hidesBackButton = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:PPLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRPhoenixPavilionSlot.Brainrot", nil)) action:@selector(backTapped)]];
