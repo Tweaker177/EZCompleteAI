@@ -2330,19 +2330,23 @@ static const NSUInteger kEZNoiseHop = 512;
             }
 
             if (partial) {
-                if (status == AVAudioEngineManualRenderingStatusInsufficientDataFromInputNode) {
-                    break; // short render: remainder stays the silence above
-                }
                 if (!renderBuffer.floatChannelData) {
                     renderLoopError = [self errorWithCode:-31 message:NSLocalizedString(@"EZTTSEdit.OfflineRenderingFailed", nil)];
                     break;
                 }
+                // InsufficientData still rendered renderBuffer.frameLength
+                // valid frames; copy those, the rest stays silence.
+                AVAudioFrameCount framesToCopy = status == AVAudioEngineManualRenderingStatusInsufficientDataFromInputNode
+                    ? MIN(renderBuffer.frameLength, framesThisPass) : framesThisPass;
                 AVAudioChannelCount channels = MIN(format.channelCount, engine.manualRenderingFormat.channelCount);
                 for (AVAudioChannelCount ch = 0; ch < channels; ch++) {
                     memcpy(effectedBuffer.floatChannelData[ch] + framesRendered,
                            renderBuffer.floatChannelData[ch],
-                           framesThisPass * sizeof(float));
+                           framesToCopy * sizeof(float));
                 }
+                framesRendered += framesToCopy;
+                if (status == AVAudioEngineManualRenderingStatusInsufficientDataFromInputNode) break;
+                continue;
             } else {
                 NSError *chunkWriteError;
                 if (![outputFile writeFromBuffer:renderBuffer error:&chunkWriteError]) {
