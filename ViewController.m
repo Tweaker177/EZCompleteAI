@@ -4326,8 +4326,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
         // ── Insufficient coins (402) ──────────────────────────────────────────
         if (http.statusCode == 402) {
-            NSInteger costNeeded   = [json[@"cost"] integerValue];
-            NSInteger currentCoins = [json[@"balance"] integerValue];
+            NSInteger costNeeded   = [json[@"cost"] isKindOfClass:NSNumber.class] ? [json[@"cost"] integerValue] : 0;
+            NSInteger currentCoins = [json[@"balance"] isKindOfClass:NSNumber.class] ? [json[@"balance"] integerValue] : 0;
             dispatch_async(dispatch_get_main_queue(), ^{
                 // Snowflakes can cover the exact shortfall; redeeming
                 // retries this same speech, otherwise the alert below
