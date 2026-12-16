@@ -77,12 +77,15 @@ static UIImage *LGTileImage(LGSymbol symbol) {
 }
 
 + (UIImage *)imageForSymbol:(LGSymbol)symbol size:(CGSize)size {
+    return [self imageForSymbol:symbol size:size premium:NO];
+}
++ (UIImage *)imageForSymbol:(LGSymbol)symbol size:(CGSize)size premium:(BOOL)premium {
     if (symbol < 0 || symbol >= LGSymbolCount || size.width < 1 || size.height < 1) return nil;
-    NSString *key = [NSString stringWithFormat:@"s%d-%.0fx%.0f", (int)symbol, size.width, size.height];
+    NSString *key = [NSString stringWithFormat:@"s%d-%.0fx%.0f%@", (int)symbol, size.width, size.height, premium ? @"-vip" : @""];
     UIImage *cached = [LGArtCache() objectForKey:key];
     if (cached) return cached;
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
-    UIImage *tileArt = LGTileImage(symbol);
+    UIImage *tileArt = premium ? LGTileImage(symbol) : nil;
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         if (tileArt) {
             CGFloat scale = MIN(size.width / tileArt.size.width, size.height / tileArt.size.height);
