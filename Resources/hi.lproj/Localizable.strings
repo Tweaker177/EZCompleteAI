@@ -2792,3 +2792,29 @@
 "EZImageGen.FailedRefunded" = "वह छवि नहीं बन सकी, और आपके कॉइन वापस कर दिए गए।";
 "EZImageGen.Failed" = "वह छवि नहीं बन सकी। कृपया फिर प्रयास करें।";
 "EZImageGen.RetryingFormat" = "कनेक्शन बाधित — फिर प्रयास कर रहे हैं (2 में से %ld)…";
+
+/* Coin Usage: refunds, pending rows, comma-formatted amounts */
+"EZUsage.RefundedNetZero" = "+%@ सिक्के वापस — शुद्ध 0";
+"EZUsage.RefundedPartial" = "+%@ सिक्के वापस";
+"EZUsage.BalanceAfterCharge" = "कटौती के बाद शेष: %@ सिक्के";
+"EZUsage.Balance" = "शेष: %@ सिक्के";
+"EZUsage.InProgress" = "प्रगति पर है…";
+"EZUsage.NotChargedYet" = "अभी कटौती नहीं हुई";
+"EZUsage.CoinsTokens" = "−%@ सिक्के (%@ टोकन)";
+"EZUsage.CoinsCredit" = "+%@ सिक्के";
+"EZUsage.CoinsDebit" = "−%@ सिक्के";
+"EZUsage.CoinsPerUnit" = "−%@ सिक्के  (%@ × %@ प्रति)";
+"EZUsage.CoinsChars" = "−%@ सिक्के  (%@ अक्षर)";
+"EZUsage.CoinsSeconds" = "−%@ सिक्के  (%@ सेकंड)";
+"EZUsage.CoinsHeader" = "🪙 %@ सिक्के";
+"EZUsage.CoinsUsedAcross" = "%2$@ अनुरोधों में %1$@ सिक्के उपयोग हुए";
+"EZUsage.ImageGeneration" = "छवि निर्माण";
+"EZUsage.QualityLow" = "कम गुणवत्ता";
+"EZUsage.QualityMedium" = "मध्यम गुणवत्ता";
+"EZUsage.QualityHigh" = "उच्च गुणवत्ता";
+"EZUsage.AIGeneration" = "AI निर्माण";
+"EZUsage.AIVideo" = "AI वीडियो";
+"EZUsage.AIChat" = "AI चैट";
+"EZUsage.AIChatPremium" = "AI चैट (Premium)";
+"EZUsage.Dubbing" = "डबिंग";
+"EZUsage.AIMusic" = "AI संगीत";
