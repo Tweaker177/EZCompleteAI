@@ -782,7 +782,9 @@ static NSString *timestampString(void) {
         dispatch_async(dispatch_get_main_queue(), ^{
             [self setLoading:NO];
             if (err) {
-                [self showAlert:NSLocalizedString(@"EZTTS.ErrorTitle", nil) message:err.localizedDescription ?: NSLocalizedString(@"EZTTS.FailedToSynthesize", nil)];
+                // -999: the player declined the snowflake card (or went
+                // to Get Coins); they already chose, no alert on top.
+                if (err.code != -999) [self showAlert:NSLocalizedString(@"EZTTS.ErrorTitle", nil) message:err.localizedDescription ?: NSLocalizedString(@"EZTTS.FailedToSynthesize", nil)];
                 return;
             }
             if (!fileURL) {
@@ -1082,6 +1084,11 @@ static NSString *timestampString(void) {
                         [self performTTSWithText:text preferredFormat:preferredFormat completion:completion];
                     } fallback:^{
                         completion(nil, nil, [NSError errorWithDomain:@"TTS" code:402
+                            userInfo:@{NSLocalizedDescriptionKey: coinMsg}]);
+                    } declined:^{
+                        // Not now / Get Coins: settle the completion so
+                        // the loading state always clears.
+                        completion(nil, nil, [NSError errorWithDomain:@"TTS" code:-999
                             userInfo:@{NSLocalizedDescriptionKey: coinMsg}]);
                     }];
                 });

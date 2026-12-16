@@ -65,10 +65,17 @@ static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(b
 // Picker card hero art as a blurred backdrop at 0.6 alpha, like the
 // classic custom machine's room image behind its cabinet.
 static UIView *BRPlunderCardBackdrop(UIView *host) {
+    // Decode + blur once per process; this ran on the main thread on
+    // every entry to the machine.
+    static UIImage *cachedBackdropImage;
+    static BOOL backdropImageLoaded;
+    UIImage *image = cachedBackdropImage;
+    if (!backdropImageLoaded) {
+    backdropImageLoaded = YES;
     NSString *path = [NSBundle.mainBundle pathForResource:@"plunder.jpg" ofType:@"b64" inDirectory:@"PickerArt"];
     NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
     NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-    UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
+    image = data.length ? [UIImage imageWithData:data] : nil;
     if (!image) return nil;
     // Bake the blur into the image; a blur-material overlay darkened it away.
     CIImage *ci = [CIImage imageWithCGImage:image.CGImage];
@@ -78,6 +85,9 @@ static UIView *BRPlunderCardBackdrop(UIView *host) {
     CIImage *blurred = [blurFilter.outputImage imageByCroppingToRect:ci.extent];
     CGImageRef cg = blurred ? [[CIContext context] createCGImage:blurred fromRect:ci.extent] : NULL;
     if (cg) { image = [UIImage imageWithCGImage:cg scale:image.scale orientation:image.imageOrientation]; CGImageRelease(cg); }
+    cachedBackdropImage = image;
+    }
+    if (!image) return nil;
     UIView *backdrop = [[UIView alloc] initWithFrame:host.bounds];
     backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     backdrop.userInteractionEnabled = NO;

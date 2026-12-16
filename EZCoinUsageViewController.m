@@ -224,15 +224,24 @@ static NSNumber *safeNumber(id value) {
 // server sends it, an error row whose text says the charge was refunded is
 // treated as refunded in full (that is what the server does today).
 static NSInteger EZURefundedCoins(NSDictionary *row) {
-    NSInteger refunded = [safeNumber(row[@"coins_refunded"]) integerValue];
-    if (refunded <= 0 && [safeString(row[@"status"]) isEqualToString:@"error"]) {
+    // A present coins_refunded (even 0) is the server's answer; only
+    // rows from before the field existed fall back to the error text,
+    // and only on wording that says the refund actually happened —
+    // a bare "refund" also matches "refund failed" / "not refunded".
+    NSNumber *serverRefunded = safeNumber(row[@"coins_refunded"]);
+    if (serverRefunded) return MAX(serverRefunded.integerValue, 0);
+    if ([safeString(row[@"status"]) isEqualToString:@"error"]) {
         NSString *errorText = safeString(row[@"error_text"]);
-        if ([errorText rangeOfString:@"refund"
+        if ([errorText rangeOfString:@"refunded automatically"
+                             options:NSCaseInsensitiveSearch].location != NSNotFound ||
+            [errorText rangeOfString:@"coins were refunded"
+                             options:NSCaseInsensitiveSearch].location != NSNotFound ||
+            [errorText rangeOfString:@"charge was refunded"
                              options:NSCaseInsensitiveSearch].location != NSNotFound) {
-            refunded = [safeNumber(row[@"coins_charged"]) integerValue];
+            return MAX([safeNumber(row[@"coins_charged"]) integerValue], 0);
         }
     }
-    return MAX(refunded, 0);
+    return 0;
 }
 
 // Server timestamps are UTC; parse the first 19 chars as UTC so the display
@@ -257,6 +266,7 @@ static NSDate *EZUDateFromISO(NSString *isoTimestamp) {
 // A placeholder with no successor is genuinely in flight and stays.
 static NSArray<NSDictionary *> *EZUDedupedRows(NSArray<NSDictionary *> *rows) {
     NSMutableArray<NSDictionary *> *kept = [NSMutableArray array];
+    NSMutableSet<NSDictionary *> *matchedRealRows = [NSMutableSet set];
     for (NSDictionary *row in rows) {
         NSString *feature = safeString(row[@"feature"]);
         BOOL placeholder = [safeString(row[@"status"]) isEqualToString:@"pending"] &&
@@ -267,16 +277,20 @@ static NSArray<NSDictionary *> *EZUDedupedRows(NSArray<NSDictionary *> *rows) {
             NSDate *placeholderDate = EZUDateFromISO(safeString(row[@"created_at"]));
             BOOL superseded = NO;
             for (NSDictionary *other in rows) {
-                if (other == row) continue;
+                if (other == row || [matchedRealRows containsObject:other]) continue;
                 if ([safeString(other[@"status"]) isEqualToString:@"pending"]) continue;
                 if (![safeString(other[@"feature"]) hasPrefix:@"image_"]) continue;
                 if (![safeString(other[@"prompt"]) isEqualToString:safeString(row[@"prompt"])]) continue;
                 if ([safeNumber(other[@"coins_charged"]) integerValue] !=
                     [safeNumber(row[@"coins_charged"]) integerValue]) continue;
                 NSDate *otherDate = EZUDateFromISO(safeString(other[@"created_at"]));
+                // Successor only: a real row from before the placeholder
+                // is an earlier identical job, not this one's result.
                 if (placeholderDate && otherDate &&
-                    fabs([otherDate timeIntervalSinceDate:placeholderDate]) <= 180) {
+                    [otherDate timeIntervalSinceDate:placeholderDate] >= 0 &&
+                    [otherDate timeIntervalSinceDate:placeholderDate] <= 180) {
                     superseded = YES;
+                    [matchedRealRows addObject:other];
                     break;
                 }
             }

@@ -648,6 +648,15 @@ static UIImage *RWSparkImage(void) {
                               presenter:(UIViewController *)presenter
                                   retry:(EZRewardsSnowflakeBlock)retry
                                fallback:(EZRewardsSnowflakeBlock)fallback {
+    [self offerSnowflakeRedemptionForCost:cost presenter:presenter
+                                    retry:retry fallback:fallback declined:nil];
+}
+
+- (void)offerSnowflakeRedemptionForCost:(NSInteger)cost
+                              presenter:(UIViewController *)presenter
+                                  retry:(EZRewardsSnowflakeBlock)retry
+                               fallback:(EZRewardsSnowflakeBlock)fallback
+                               declined:(EZRewardsSnowflakeBlock)declined {
     if (cost <= 0 || !presenter || self.snowflakeOfferInFlight) {
         if (fallback) fallback();
         return;
@@ -674,6 +683,10 @@ static UIImage *RWSparkImage(void) {
         }
         NSInteger shortfall = RWInt(quote[@"shortfall"]);
         if (shortfall <= 0) {
+            // Apply the quote's balance first: preflight callers check
+            // the cached balance, so retrying on the stale value would
+            // just re-offer and land in the store dialog.
+            [[EZEntitlementManager shared] applyKnownBalance:RWInt(quote[@"balance"])];
             // The cached balance was stale and the player can already
             // afford this. Retry once; if the feature still reports
             // insufficient for the same cost right after, fall through
@@ -695,7 +708,7 @@ static UIImage *RWSparkImage(void) {
             return;
         }
         [strongSelf showSnowflakeCardForCost:cost quote:quote presenter:strongPresenter
-                                       retry:retry fallback:fallback finish:finishWith];
+                                       retry:retry fallback:fallback declined:declined finish:finishWith];
     }];
 }
 
@@ -704,6 +717,7 @@ static UIImage *RWSparkImage(void) {
                        presenter:(UIViewController *)presenter
                            retry:(EZRewardsSnowflakeBlock)retry
                         fallback:(EZRewardsSnowflakeBlock)fallback
+                        declined:(EZRewardsSnowflakeBlock)declined
                           finish:(void (^)(EZRewardsSnowflakeBlock))finish {
     UIWindow *window = presenter.view.window ?: [self activeWindow];
     if (!window) {
@@ -839,12 +853,13 @@ static UIImage *RWSparkImage(void) {
     };
 
     [notNowButton addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) {
-        if (!busy) dismissThen(nil);
+        if (!busy) dismissThen(declined);
     }] forControlEvents:UIControlEventTouchUpInside];
 
     [getCoinsButton addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) {
         if (busy) return;
         dismissThen(^{
+            if (declined) declined();
             UIViewController *top = weakPresenter;
             while (top.presentedViewController && !top.presentedViewController.isBeingDismissed) {
                 top = top.presentedViewController;
@@ -889,11 +904,14 @@ static UIImage *RWSparkImage(void) {
                 // never redeem at an amount the player did not see.
                 [strongSelf quoteSnowflakeCost:cost
                                     completion:^(NSDictionary *newQuote, NSString *quoteError, NSInteger quoteStatus) {
-                    if (quoteError || !newQuote || !RWIsNumber(newQuote[@"shortfall"])) {
+                    if (quoteError || !newQuote || !RWIsNumber(newQuote[@"balance"]) ||
+                        !RWIsNumber(newQuote[@"shortfall"]) || !RWIsNumber(newQuote[@"snowflakes"]) ||
+                        !RWIsNumber(newQuote[@"snowflakes_needed"])) {
                         failWithStatus(NSLocalizedString(@"EZRewards.SnowRedeem.Failed", nil));
                         return;
                     }
                     if (RWInt(newQuote[@"shortfall"]) <= 0) {
+                        [[EZEntitlementManager shared] applyKnownBalance:RWInt(newQuote[@"balance"])];
                         strongSelf.lastSnowflakeAutoRetryCost = cost;
                         strongSelf.lastSnowflakeAutoRetryDate = [NSDate date];
                         dismissThen(retry ?: fallback);

@@ -1253,9 +1253,12 @@ static NSArray<UIColor *> *LGLineColors(void) {
         NSInteger lineIndex = MAX(0, LGInteger(line[@"index"]));
         UIColor *color = palette[lineIndex % (NSInteger)palette.count];
         NSString *symbolName = [line[@"symbol"] isKindOfClass:NSString.class] ? line[@"symbol"] : @"";
+        NSUInteger symbolIndex = [LGSymbolNames() indexOfObject:symbolName];
+        NSString *symbolLabel = symbolIndex == NSNotFound ? symbolName
+            : [BRLuckyGatArt nameForSymbol:(LGSymbol)MIN(LGSymbolGat, (NSInteger)symbolIndex)];
         NSString *detail = [NSString stringWithFormat:LGLoc(@"BRSlot.LG.WinLine", @"Line %ld · %ld× %@ · +%@"),
                             (long)(lineIndex + 1), (long)matches,
-                            [BRLuckyGatArt nameForSymbol:(LGSymbol)MAX(0, MIN(LGSymbolGat, (NSInteger)[LGSymbolNames() indexOfObject:symbolName]))],
+                            symbolLabel,
                             LGNum(LGInteger(line[@"coins"]))];
         void (^show)(void) = ^{
             if (winGen != self->_winGen) return;
@@ -1521,6 +1524,7 @@ static NSArray<UIColor *> *LGLineColors(void) {
     self.pickTitle.font = [UIFont systemFontOfSize:34 weight:UIFontWeightBlack];
     self.pickTitle.textColor = LGC(0xFFE48F);
     self.pickTitle.textAlignment = NSTextAlignmentCenter;
+    self.pickTitle.numberOfLines = 2;
     self.pickSubtitle = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(self.pickTitle.frame), width - 32, 30)];
     self.pickSubtitle.text = @"카드를 고르세요";
     self.pickSubtitle.font = [UIFont systemFontOfSize:22 weight:UIFontWeightHeavy];
@@ -1700,6 +1704,7 @@ static NSArray<UIColor *> *LGLineColors(void) {
     title.font = [UIFont systemFontOfSize:26 weight:UIFontWeightBlack];
     title.textColor = LGC(0xFFE48F);
     title.textAlignment = NSTextAlignmentCenter;
+    title.numberOfLines = 2;
     UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(title.frame) + 4, width - 32, 24)];
     sub.text = [NSString stringWithFormat:LGLoc(@"BRSlot.LG.Summary.Sub", @"×%ld  ·  TOTAL WIN"), (long)MAX(1, mult)];
     sub.font = [UIFont systemFontOfSize:15 weight:UIFontWeightHeavy];
