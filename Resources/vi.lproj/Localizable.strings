@@ -2834,3 +2834,5 @@
 "EZRewards.SnowRedeem.Changed" = "Số lượng đã thay đổi. Kiểm tra tổng mới trước khi đổi.";
 "EZRewards.SnowRedeem.Failed" = "Việc này chưa hoàn tất. Thử lại; cùng một yêu cầu không thể tiêu bông tuyết của bạn hai lần.";
 "EZRewards.SnowRedeem.RewardsNote" = "Bông tuyết có thể chi trả tính năng AI khi bạn thiếu xu: %1$ld bông tuyết = 1 xu. Bạn sẽ được hỏi trước khi bất kỳ bông tuyết nào bị tiêu.";
+"EZLedger.ExcludingOn" = "Loại trừ: Bật";
+"EZLedger.ExcludingOff" = "Loại trừ: Tắt";

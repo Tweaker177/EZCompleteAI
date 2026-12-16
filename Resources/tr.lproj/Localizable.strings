@@ -2849,3 +2849,5 @@
 "EZRewards.SnowRedeem.Changed" = "Tutarlar değişti. Değiştirmeden önce yeni toplamı kontrol et.";
 "EZRewards.SnowRedeem.Failed" = "Bu tamamlanmadı. Tekrar dene; aynı istek kar tanelerini iki kez harcayamaz.";
 "EZRewards.SnowRedeem.RewardsNote" = "Jetonun eksik olduğunda kar taneleri yapay zekâ özelliklerini karşılayabilir: %1$ld kar tanesi = 1 jeton. Harcanmadan önce sana sorulur.";
+"EZLedger.ExcludingOn" = "Hariç tutma: Açık";
+"EZLedger.ExcludingOff" = "Hariç tutma: Kapalı";

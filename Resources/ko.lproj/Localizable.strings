@@ -2849,3 +2849,5 @@
 "EZRewards.SnowRedeem.Changed" = "금액이 변경되었습니다. 교환 전에 새 합계를 확인하세요.";
 "EZRewards.SnowRedeem.Failed" = "완료되지 않았습니다. 다시 시도하세요. 같은 요청으로 눈송이가 두 번 사용되지 않습니다.";
 "EZRewards.SnowRedeem.RewardsNote" = "코인이 부족할 때 눈송이로 AI 기능을 이용할 수 있습니다: 눈송이 %1$ld개 = 1코인. 사용 전에 먼저 확인합니다.";
+"EZLedger.ExcludingOn" = "제외: 켜짐";
+"EZLedger.ExcludingOff" = "제외: 꺼짐";
