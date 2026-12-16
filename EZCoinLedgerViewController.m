@@ -401,6 +401,13 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
 
     _coinsLabel.textAlignment   = NSTextAlignmentRight;
     _balanceLabel.textAlignment = NSTextAlignmentRight;
+    // No shrink-to-fit on the headline fields: a squeezed feature name,
+    // timestamp, or balance is unreadable. Layout below gives each of
+    // these its own unobstructed space at full size.
+    _featureLabel.adjustsFontSizeToFitWidth = NO;
+    _timeLabel.adjustsFontSizeToFitWidth    = NO;
+    _coinsLabel.adjustsFontSizeToFitWidth   = NO;
+    _balanceLabel.adjustsFontSizeToFitWidth = NO;
 
     _statusDot = [UIView new];
     _statusDot.layer.cornerRadius = 4;
@@ -506,17 +513,17 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     NSInteger  quantity      = [row[@"quantity"]         integerValue];
 
     if (isCredit) {
-        _coinsLabel.text      = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.LdCoins", nil), (long)coinsCharged];
+        _coinsLabel.text      = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.LdCoins", nil), formattedCoinCount(coinsCharged)];
         _coinsLabel.textColor = [UIColor systemGreenColor];
     } else {
         _coinsLabel.text = quantity > 1
-            ? [NSString stringWithFormat:@"−%ld coins ×%ld", (long)coinsCharged, (long)quantity]
-            : [NSString stringWithFormat:@"−%ld coins", (long)coinsCharged];
+            ? [NSString stringWithFormat:@"−%@ coins ×%@", formattedCoinCount(coinsCharged), formattedCoinCount(quantity)]
+            : [NSString stringWithFormat:@"−%@ coins", formattedCoinCount(coinsCharged)];
         _coinsLabel.textColor = [UIColor systemOrangeColor];
     }
-    _balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.BalanceAfterLd", nil), (long)runningBalance];
+    _balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.BalanceAfterLd", nil), formattedCoinCount(runningBalance)];
     _contactCoinChange = _coinsLabel.text;
-    _contactBalanceAfter = [NSString stringWithFormat:@"%ld coins", (long)runningBalance];
+    _contactBalanceAfter = [NSString stringWithFormat:@"%@ coins", formattedCoinCount(runningBalance)];
 
     // Token counts, image counts, API cost, and efficiency are meaningless for
     // credit rows (no model was called). Suppress them so the card doesn't
@@ -734,24 +741,70 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
         @"manual_reversal":       @"↩️ Manual Grant Reversal",
         @"promo":                 @"🎁 Promo",
         @"adjustment":            @"🔧 Adjustment",
+        @"ez_rewards":            @"🎁 Rewards",
+        @"image_refund":          @"↩️ Image Refund",
+        @"refund":                @"↩️ Refund",
         // Feature spend
         @"chat_mini":       @"💬 Chat Mini",
         @"chat_standard":   @"💬 Chat Standard",
         @"chat_premium":    @"💬 Chat Premium",
+        @"image":           @"🖼 Image Generation",
         @"image_low":       @"🖼 Image — Low",
         @"image_medium":    @"🖼 Image — Medium",
         @"image_high":      @"🖼 Image — High",
         @"dalle3_standard": @"🖼 DALL-E 3",
         @"dalle3_hd":       @"🖼 DALL-E 3 HD",
+        @"sora_4s":         @"🎬 Sora 4s",
+        @"sora_8s":         @"🎬 Sora 8s",
         @"sora_10s":        @"🎬 Sora 10s",
+        @"sora_12s":        @"🎬 Sora 12s",
+        @"sora_16s":        @"🎬 Sora 16s",
+        @"sora_pro_4s":     @"🎬 Sora Pro 4s",
+        @"sora_pro_8s":     @"🎬 Sora Pro 8s",
         @"sora_pro_10s":    @"🎬 Sora Pro 10s",
+        @"sora_pro_12s":    @"🎬 Sora Pro 12s",
+        @"sora_pro_16s":    @"🎬 Sora Pro 16s",
         @"tts":             @"🔊 TTS",
+        @"elevenlabs_music": @"🎵 AI Music",
         @"voice_clone":     @"🎤 Voice Clone",
         @"whisper_minute":  @"🎙 Whisper",
         @"web_search":      @"🔍 Web Search",
-        @"brainrot_penny_slots": @"🎰 EZCoin Penny Slots",
+        @"dubbing":         @"🎙 Dubbing",
+        // Casino — machine names exactly as players see them, never the
+        // raw brainrot_*_slots storage keys.
+        @"brainrot_slots":                    @"🎰 Brainrot Classic",
+        @"brainrot_penny_slots":              @"🎰 EZCoin Penny Slots",
+        @"brainrot_plunder_slots":            @"🎰 Plunder Bay",
+        @"brainrot_golden_mandarin_slots":    @"🎰 Golden Mandarin",
+        @"brainrot_lucky_gat_slots":          @"🎰 Lucky Gat",
+        @"brainrot_phoenix_pavilion_slots":   @"🎰 Phoenix Pavilion",
+        @"brainrot_penguin_parade_slots":     @"🎰 Penguin Parade",
+        @"brainrot_starlight_odyssey_slots":  @"🎰 Starlight Odyssey",
+        @"brainrot_nitro_rally_slots":        @"🎰 Nitro Rally",
+        @"brainrot_midnight_foundry_slots":   @"🎰 Midnight Foundry",
+        @"brainrot_safari_slots":             @"🎰 Wild Safari",
+        @"brainrot_blackjack":                @"🃏 Blackjack",
+        @"brainrot_roulette":                 @"🎡 Roulette",
     };
-    return featureNames[featureKey] ?: featureKey;
+    NSString *mapped = featureNames[featureKey];
+    if (mapped) return mapped;
+    // Prefix families: image_<model>_<quality> and friends must never
+    // render a raw model/storage identifier as the title.
+    if ([featureKey hasPrefix:@"image_"])   return @"🖼 Image Generation";
+    if ([featureKey hasPrefix:@"chat"])     return [featureKey containsString:@"premium"] ? @"💬 Chat Premium" : @"💬 Chat";
+    if ([featureKey hasPrefix:@"dubbing"])  return @"🎙 Dubbing";
+    if ([featureKey hasPrefix:@"music"] || [featureKey hasPrefix:@"song"] ||
+        [featureKey containsString:@"elevenlabs_music"]) return @"🎵 AI Music";
+    if ([featureKey hasPrefix:@"sound"])    return @"🔊 Sound Effects";
+    if ([featureKey hasPrefix:@"sora"] || [featureKey hasPrefix:@"video_"]) return @"🎬 AI Video";
+    // Unknown key: humanize it (strip storage prefixes/suffixes, spaces
+    // for underscores) rather than showing the raw identifier.
+    NSString *name = featureKey;
+    if ([name hasPrefix:@"brainrot_"]) name = [name substringFromIndex:@"brainrot_".length];
+    if ([name hasSuffix:@"_slots"])    name = [name substringToIndex:name.length - @"_slots".length];
+    name = [[name stringByReplacingOccurrencesOfString:@"_" withString:@" "]
+             stringByReplacingOccurrencesOfString:@"-" withString:@" "];
+    return name.length ? name.capitalizedString : featureKey;
 }
 
 
@@ -765,13 +818,14 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     CGFloat cardWidth = _card.bounds.size.width;
     CGFloat x = padding, y = padding;
 
-    // Status dot — top-right corner
-    _statusDot.frame = CGRectMake(cardWidth - padding - 8, padding, 8, 8);
-
-    // Row 1: feature (left) + Eastern timestamp (right). Give the now-larger,
-    // brighter time label room for its EST/EDT suffix.
-    _featureLabel.frame = CGRectMake(x, y, cardWidth - 164, 18);
-    _timeLabel.frame    = CGRectMake(cardWidth - 158, y, 146, 18);
+    // Row 1: feature (left) + local timestamp (right). The status dot
+    // used to sit in the top-right corner on top of the right-aligned
+    // timestamp, clipping its last characters — it now lives next to
+    // the status text on row 3, and the timestamp owns the corner.
+    CGFloat timeWidth = 162;
+    CGFloat timeX     = cardWidth - padding - timeWidth;
+    _featureLabel.frame = CGRectMake(x, y, timeX - x - 8, 18);
+    _timeLabel.frame    = CGRectMake(timeX, y, timeWidth, 18);
     y += 22;
 
     // Row 2: model, now full width — the email moved to its own row below
@@ -787,7 +841,8 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     // Row 3: status text (left, unused space next to the right-aligned IP
     // label) + IP address (right-aligned). Same size/color bump as the
     // timestamp above.
-    _statusLabel.frame = CGRectMake(x, y, cardWidth - 210, 13);
+    _statusDot.frame   = CGRectMake(x, y + 3, 8, 8);
+    _statusLabel.frame = CGRectMake(x + 14, y, cardWidth - 224, 13);
     _ipLabel.frame      = CGRectMake(cardWidth - 190, y, 178, 16);
     y += 18;
 
@@ -914,8 +969,9 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     _purchasesTitleLabel = makeLabel(12, UIFontWeightSemibold, EZMuted(),                            NSTextAlignmentCenter);
     _purchasesTitleLabel.text = NSLocalizedString(@"EZLedger.RecentPurchases", nil);
     _recentPurchasesLabel = makeLabel(12, UIFontWeightRegular, [UIColor colorWithWhite:0.85 alpha:1], NSTextAlignmentLeft);
-    _recentPurchasesLabel.numberOfLines = 6;
+    _recentPurchasesLabel.numberOfLines = 0;
     _recentPurchasesLabel.adjustsFontSizeToFitWidth = NO;
+    _recentPurchasesLabel.lineBreakMode = NSLineBreakByWordWrapping;
 
     _driftLabel.hidden = YES;   // shown only when ledger and live balances disagree
 
@@ -955,7 +1011,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     NSInteger outputTokens  = [aggregate[@"total_output_tokens"]  integerValue];
     NSInteger totalTokens   = inputTokens + outputTokens;
 
-    _subtitleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.LdTransactionsLoaded", nil), (long)totalCalls];
+    _subtitleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.LdTransactionsLoaded", nil), formattedCoinCount(totalCalls)];
     _lastTotalCalls     = totalCalls;
 
     // Efficiency and margin — prefer server-computed values from the response
@@ -981,11 +1037,11 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
         _marginLabel.text    = @"";
     }
 
-    _totalCoinsLabel.text  = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.CoinsUsedNLd", nil),  (long)totalCoins];
+    _totalCoinsLabel.text  = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.CoinsUsedNLd", nil),  formattedCoinCount(totalCoins)];
     _totalCostLabel.text   = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.ApiCostN4f", nil),  totalCostUsd];
-    _totalCallsLabel.text  = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.CallsNLd", nil),       (long)totalCalls];
-    _totalImagesLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.ImagesNLd", nil),      (long)totalImages];
-    _totalTokensLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.TokensNLd", nil),      (long)totalTokens];
+    _totalCallsLabel.text  = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.CallsNLd", nil),       formattedCoinCount(totalCalls)];
+    _totalImagesLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.ImagesNLd", nil),      formattedCoinCount(totalImages)];
+    _totalTokensLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.TokensNLd", nil),      formattedCoinCount(totalTokens)];
 
     // Platform-wide circulation — global and unfiltered, unlike everything
     // above. See get-admin-ledger's comment on the global_* aggregate keys.
@@ -1078,7 +1134,10 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
                 parser.formatOptions = NSISO8601DateFormatWithInternetDateTime;
                 when = [parser dateFromString:stamp];
             }
-            [lines addObject:[NSString stringWithFormat:@"%@ — %@ coins · %@ · %@",
+            // Two lines per purchase — email on its own line, details
+            // indented below — so a long address can never push the
+            // line past the label's edge and clip.
+            [lines addObject:[NSString stringWithFormat:@"%@\n    %@ coins · %@ · %@",
                               email.length ? email : @"(unknown)",
                               formattedCoinCount([purchase[@"amount"] integerValue]),
                               what, when ? [printer stringFromDate:when] : @""]];
@@ -1095,7 +1154,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     if (filterDescription.length > 0) {
         _subtitleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.Filter", nil), filterDescription];
     } else {
-        _subtitleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.LdTransactionsLoaded", nil), (long)_lastTotalCalls];
+        _subtitleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZLedger.LdTransactionsLoaded", nil), formattedCoinCount(_lastTotalCalls)];
     }
 }
 
@@ -1138,17 +1197,18 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     UIView *purchasesDivider = [self viewWithTag:101];
     purchasesDivider.frame = CGRectMake(padding * 2, 380, viewWidth - padding * 4, 0.5);
 
-    _purchasesTitleLabel.frame  = CGRectMake(0, 386, viewWidth, 16);
-    _recentPurchasesLabel.frame = CGRectMake(padding, 406, viewWidth - padding * 2, 92);
+    _purchasesTitleLabel.frame  = CGRectMake(padding, 386, viewWidth - padding * 2, 16);
+    _recentPurchasesLabel.frame = CGRectMake(padding + 4, 406, viewWidth - (padding + 4) * 2, 154);
 }
 
-+ (CGFloat)height { return 506; }
++ (CGFloat)height { return 568; }
 
 @end
 
 // ── Main VC ───────────────────────────────────────────────────────────────────
 
 @interface EZCoinLedgerViewController () <UITableViewDelegate, UITableViewDataSource, UISearchBarDelegate>
+@property (nonatomic, strong) UILabel                *titleLabel;
 @property (nonatomic, strong) UITableView            *tableView;
 @property (nonatomic, strong) UISearchBar            *searchBar;
 @property (nonatomic, strong) EZAdminSummaryView     *summaryView;
@@ -1174,7 +1234,11 @@ static NSInteger const kPageSize = 50;
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = NSLocalizedString(@"EZLedger.AdminLedger", nil);
+    // No nav-bar title: close + Export/Exclude/refresh squeezed it to
+    // "Admi…". The title gets a full-width header row above the search
+    // bar instead (see setupTable), wrapping at full size if a locale
+    // runs long.
+    self.title = nil;
     self.view.backgroundColor = EZBg();
     self.rows    = [NSMutableArray array];
     self.hasMore = YES;
@@ -1207,7 +1271,7 @@ static NSInteger const kPageSize = 50;
     self.navigationItem.leftBarButtonItem.tintColor = [UIColor colorWithWhite:0.6 alpha:1];
 
     self.exportButton = [[UIBarButtonItem alloc]
-        initWithTitle:@"Export"
+        initWithTitle:NSLocalizedString(@"EZGallery.Export", nil)
                 style:UIBarButtonItemStylePlain
                target:self
                action:@selector(exportButtonTapped)];
@@ -1257,6 +1321,18 @@ static NSInteger const kPageSize = 50;
 
     [self.view addSubview:self.searchBar];
 
+    // Full-width title row — never squeezed between nav-bar buttons.
+    self.titleLabel = [UILabel new];
+    self.titleLabel.text = NSLocalizedString(@"EZLedger.AdminLedger", nil);
+    self.titleLabel.font = [UIFont boldSystemFontOfSize:22];
+    self.titleLabel.textColor = [UIColor whiteColor];
+    self.titleLabel.textAlignment = NSTextAlignmentCenter;
+    self.titleLabel.numberOfLines = 2;
+    self.titleLabel.adjustsFontSizeToFitWidth = NO;
+    self.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    self.titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.titleLabel];
+
     // ── Summary view (scrolls as tableHeaderView) ─────────────────────────────
     self.summaryView = [EZAdminSummaryView new];
     self.summaryView.frame = CGRectMake(0, 0,
@@ -1280,7 +1356,11 @@ static NSInteger const kPageSize = 50;
     // ── Layout — search bar pinned to safe area top, table fills the rest ─────
     UILayoutGuide *safeArea = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [self.searchBar.topAnchor      constraintEqualToAnchor:safeArea.topAnchor],
+        [self.titleLabel.topAnchor     constraintEqualToAnchor:safeArea.topAnchor constant:6],
+        [self.titleLabel.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
+        [self.titleLabel.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
+
+        [self.searchBar.topAnchor      constraintEqualToAnchor:self.titleLabel.bottomAnchor constant:4],
         [self.searchBar.leadingAnchor  constraintEqualToAnchor:self.view.leadingAnchor],
         [self.searchBar.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
 
@@ -1314,6 +1394,17 @@ static NSInteger const kPageSize = 50;
         [self.emptyLabel.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:32],
         [self.emptyLabel.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-32],
     ]];
+}
+
+- (void)viewWillLayoutSubviews {
+    [super viewWillLayoutSubviews];
+    CGFloat width = self.view.bounds.size.width;
+    if (width > 0 && fabs(self.summaryView.frame.size.width - width) > 0.5) {
+        CGRect frame = self.summaryView.frame;
+        frame.size.width = width;
+        self.summaryView.frame = frame;
+        self.tableView.tableHeaderView = self.summaryView;
+    }
 }
 
 // ── Admin secret prompt ───────────────────────────────────────────────────────
