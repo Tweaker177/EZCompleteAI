@@ -96,6 +96,14 @@ static UIView *GMCardBackdrop(UIView *host) {
     NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
     UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
     if (!image) return nil;
+    // Bake the blur into the image; a blur-material overlay darkened it away.
+    CIImage *ci = [CIImage imageWithCGImage:image.CGImage];
+    CIFilter *blurFilter = [CIFilter filterWithName:@"CIGaussianBlur"];
+    [blurFilter setValue:[ci imageByClampingToExtent] forKey:kCIInputImageKey];
+    [blurFilter setValue:@18 forKey:kCIInputRadiusKey];
+    CIImage *blurred = [blurFilter.outputImage imageByCroppingToRect:ci.extent];
+    CGImageRef cg = blurred ? [[CIContext context] createCGImage:blurred fromRect:ci.extent] : NULL;
+    if (cg) { image = [UIImage imageWithCGImage:cg scale:image.scale orientation:image.imageOrientation]; CGImageRelease(cg); }
     UIView *backdrop = [[UIView alloc] initWithFrame:host.bounds];
     backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     backdrop.userInteractionEnabled = NO;
@@ -106,11 +114,13 @@ static UIView *GMCardBackdrop(UIView *host) {
     art.contentMode = UIViewContentModeScaleAspectFill;
     art.alpha = 0.6;
     [backdrop addSubview:art];
-    UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark]];
-    blur.frame = backdrop.bounds;
-    blur.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    blur.userInteractionEnabled = NO;
-    [backdrop addSubview:blur];
+    // Light tint only: a dark blur material over 0.6-alpha art on a
+    // near-black gradient crushed the backdrop to invisibility.
+    UIView *tint = [[UIView alloc] initWithFrame:backdrop.bounds];
+    tint.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    tint.backgroundColor = [UIColor colorWithWhite:0 alpha:.18];
+    tint.userInteractionEnabled = NO;
+    [backdrop addSubview:tint];
     return backdrop;
 }
 
@@ -408,7 +418,8 @@ static UIView *GMCardBackdrop(UIView *host) {
     self.background.gradientLayer.colors = @[(id)GMC(0x3B0610).CGColor, (id)GMC(0x12030A).CGColor];
     [self.view insertSubview:self.background atIndex:0];
     UIView *backdrop = GMCardBackdrop(self.view);
-    if (backdrop) [self.view addSubview:backdrop];
+    if (backdrop) { backdrop.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:backdrop];
+        [NSLayoutConstraint activateConstraints:@[[backdrop.topAnchor constraintEqualToAnchor:self.view.topAnchor], [backdrop.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor], [backdrop.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor], [backdrop.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor]]]; }
 
     self.navigationItem.hidesBackButton = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:GMLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRGoldenMandarinSlot.Brainrot", nil)) action:@selector(backTapped)]];
@@ -465,7 +476,7 @@ static UIView *GMCardBackdrop(UIView *host) {
     // Cabinet
     self.machine = [UIView new];
     self.machine.translatesAutoresizingMaskIntoConstraints = NO;
-    self.machine.backgroundColor = GMC(0x4A0810);
+    self.machine.backgroundColor = [GMC(0x4A0810) colorWithAlphaComponent:.85];
     self.machine.layer.cornerRadius = 22;
     self.machine.layer.borderWidth = 4;
     self.machine.layer.borderColor = GMGold().CGColor;
@@ -1480,7 +1491,7 @@ static NSArray<UIColor *> *GMLineColors(void) {
     _bonusMode = NO;
     [UIView animateWithDuration:0.4 animations:^{
         self.machine.layer.borderColor = GMGold().CGColor;
-        self.machine.backgroundColor = GMC(0x4A0810);
+        self.machine.backgroundColor = [GMC(0x4A0810) colorWithAlphaComponent:.85];
     }];
     self.machine.layer.shadowOpacity = self.vipMode ? .55 : 0;
     self.background.gradientLayer.colors = @[(id)GMC(0x3B0610).CGColor, (id)GMC(0x12030A).CGColor];

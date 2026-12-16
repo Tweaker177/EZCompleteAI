@@ -70,6 +70,14 @@ static UIView *BRPlunderCardBackdrop(UIView *host) {
     NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
     UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
     if (!image) return nil;
+    // Bake the blur into the image; a blur-material overlay darkened it away.
+    CIImage *ci = [CIImage imageWithCGImage:image.CGImage];
+    CIFilter *blurFilter = [CIFilter filterWithName:@"CIGaussianBlur"];
+    [blurFilter setValue:[ci imageByClampingToExtent] forKey:kCIInputImageKey];
+    [blurFilter setValue:@18 forKey:kCIInputRadiusKey];
+    CIImage *blurred = [blurFilter.outputImage imageByCroppingToRect:ci.extent];
+    CGImageRef cg = blurred ? [[CIContext context] createCGImage:blurred fromRect:ci.extent] : NULL;
+    if (cg) { image = [UIImage imageWithCGImage:cg scale:image.scale orientation:image.imageOrientation]; CGImageRelease(cg); }
     UIView *backdrop = [[UIView alloc] initWithFrame:host.bounds];
     backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     backdrop.userInteractionEnabled = NO;
@@ -80,11 +88,13 @@ static UIView *BRPlunderCardBackdrop(UIView *host) {
     art.contentMode = UIViewContentModeScaleAspectFill;
     art.alpha = 0.6;
     [backdrop addSubview:art];
-    UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark]];
-    blur.frame = backdrop.bounds;
-    blur.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    blur.userInteractionEnabled = NO;
-    [backdrop addSubview:blur];
+    // Light tint only: a dark blur material over 0.6-alpha art on a
+    // near-black gradient crushed the backdrop to invisibility.
+    UIView *tint = [[UIView alloc] initWithFrame:backdrop.bounds];
+    tint.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    tint.backgroundColor = [UIColor colorWithWhite:0 alpha:.18];
+    tint.userInteractionEnabled = NO;
+    [backdrop addSubview:tint];
     return backdrop;
 }
 
@@ -169,7 +179,8 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
 }
 - (void)buildUI {
     UIView *backdrop = BRPlunderCardBackdrop(self.view);
-    if (backdrop) [self.view insertSubview:backdrop atIndex:0];
+    if (backdrop) { backdrop.translatesAutoresizingMaskIntoConstraints = NO; [self.view insertSubview:backdrop atIndex:0];
+        [NSLayoutConstraint activateConstraints:@[[backdrop.topAnchor constraintEqualToAnchor:self.view.topAnchor], [backdrop.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor], [backdrop.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor], [backdrop.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor]]]; }
     UIScrollView *scroll = [UIScrollView new]; scroll.translatesAutoresizingMaskIntoConstraints = NO; scroll.alwaysBounceVertical = YES; [self.view addSubview:scroll];
     // Reserve room for the chat bar pinned over the bottom of this screen,
     // so the last controls (Spin) can always scroll clear of it.
@@ -178,7 +189,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     UILabel *title = [UILabel new]; title.text = self.vipMode ? NSLocalizedStringWithDefaultValue(@"BRSlot.Plunder.HeadingVIP", nil, NSBundle.mainBundle, @"Plunder Bay VIP", nil) : NSLocalizedString(@"BRSlot.Plunder.Heading", nil); title.font = [UIFont systemFontOfSize:23 weight:UIFontWeightBlack]; title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .55; title.textColor = [UIColor colorWithRed:1 green:.78 blue:.18 alpha:1]; title.textAlignment = NSTextAlignmentCenter;
     self.balanceLabel = [UILabel new]; self.balanceLabel.text = NSLocalizedString(@"BRSlot.Balance.Loading", nil); self.balanceLabel.font = [UIFont monospacedDigitSystemFontOfSize:17 weight:UIFontWeightBold]; self.balanceLabel.textColor = UIColor.whiteColor; self.balanceLabel.textAlignment = NSTextAlignmentCenter;
     self.bonusLabel = [UILabel new]; self.bonusLabel.text = NSLocalizedString(@"BRSlot.Plunder.ScatterReward", nil); self.bonusLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold]; self.bonusLabel.textColor = [UIColor colorWithRed:1 green:.83 blue:.3 alpha:1]; self.bonusLabel.textAlignment = NSTextAlignmentCenter; self.bonusLabel.numberOfLines = 2; self.bonusLabel.backgroundColor = [UIColor colorWithRed:.05 green:.16 blue:.28 alpha:1]; self.bonusLabel.layer.cornerRadius = 10; self.bonusLabel.clipsToBounds = YES;
-    self.machineView = [UIView new]; self.machineView.backgroundColor = [UIColor colorWithRed:.05 green:.09 blue:.22 alpha:1]; self.machineView.layer.cornerRadius = 21; self.machineView.layer.borderWidth = 3; self.machineView.layer.borderColor = [UIColor colorWithRed:1 green:.71 blue:.12 alpha:1].CGColor;
+    self.machineView = [UIView new]; self.machineView.backgroundColor = [UIColor colorWithRed:.05 green:.09 blue:.22 alpha:.88]; self.machineView.layer.cornerRadius = 21; self.machineView.layer.borderWidth = 3; self.machineView.layer.borderColor = [UIColor colorWithRed:1 green:.71 blue:.12 alpha:1].CGColor;
     if (self.vipMode) self.machineView.layer.borderWidth = 5; // the VIP cabinet wears a heavier gold frame
     UIStackView *columns = [UIStackView new]; columns.axis = UILayoutConstraintAxisHorizontal; columns.distribution = UIStackViewDistributionFillEqually; columns.spacing = 5;
     self.reels = [NSMutableArray array];
@@ -360,7 +371,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
 - (void)applyBonusPresentation:(BOOL)bonus {
     self.inBonus = bonus;
     self.bonusTint.hidden = !bonus;
-    self.machineView.backgroundColor = bonus ? [UIColor colorWithRed:.015 green:.025 blue:.07 alpha:1] : [UIColor colorWithRed:.05 green:.09 blue:.22 alpha:1];
+    self.machineView.backgroundColor = bonus ? [UIColor colorWithRed:.015 green:.025 blue:.07 alpha:.88] : [UIColor colorWithRed:.05 green:.09 blue:.22 alpha:.88];
     self.machineView.layer.shadowColor = [UIColor colorWithRed:1 green:.75 blue:.2 alpha:1].CGColor;
     self.machineView.layer.shadowOpacity = bonus ? .85 : 0;
     self.machineView.layer.shadowRadius = 18;
