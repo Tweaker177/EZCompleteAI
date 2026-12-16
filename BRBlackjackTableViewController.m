@@ -1992,6 +1992,16 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
             [self queueHandCall:calls seat:seat hand:secondHand isNatural:NO withSpeaker:NO];
             continue;
         }
+        // Play-by-play order within one state diff must match play
+        // order: the action (double) is announced BEFORE the total
+        // it produced, and standing AFTER the final total. Queueing
+        // totals first made a double to 21 call "21" then "doubles".
+        NSDictionary *oldSecond = BRBlackjackDict(oldSeat[@"hand2"]);
+        BOOL doubledNow = !BRBlackjackBool(oldSeat[@"doubled"]) && BRBlackjackBool(seat[@"doubled"]);
+        BOOL secondDoubledNow = !BRBlackjackBool(oldSecond[@"doubled"]) && BRBlackjackBool(secondHand[@"doubled"]);
+        if (doubledNow) {
+            [self queueActionCall:calls seat:seat verbKey:@"doubles" verb:BRBlackjackSpeech(@"BRBlackjack.Speech.VerbDoubles", @"doubles")];
+        }
         if (newCount > oldCount) {
             // Remember hitting on a stiff hand (12-20): if this seat
             // goes on to win, the dealer calls it well played.
@@ -2008,15 +2018,13 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
             BOOL natural = [BRBlackjackString(seat[@"status"]) isEqualToString:@"blackjack"] && newCount == 2;
             [self queueHandCall:calls seat:seat hand:seat isNatural:natural withSpeaker:YES];
         }
+        if (secondDoubledNow) {
+            [self queueActionCall:calls seat:seat verbKey:@"doubles" verb:BRBlackjackSpeech(@"BRBlackjack.Speech.VerbDoubles", @"doubles")];
+        }
         NSInteger oldSecondCount = BRBlackjackArray(BRBlackjackDict(oldSeat[@"hand2"])[@"cards"]).count;
         if (secondHand.count > 0 && BRBlackjackArray(secondHand[@"cards"]).count > oldSecondCount) {
             [self queueHandCall:calls seat:seat hand:secondHand isNatural:NO withSpeaker:NO];
         }
-
-        // Play-by-play: standing and doubling get called, by name
-        // when the name clip is in. (Hits speak for themselves: the
-        // new total is the call.)
-        NSDictionary *oldSecond = BRBlackjackDict(oldSeat[@"hand2"]);
         if (![BRBlackjackString(seat[@"status"]) isEqualToString:BRBlackjackString(oldSeat[@"status"])]
             && [BRBlackjackString(seat[@"status"]) isEqualToString:@"stood"]) {
             [self queueActionCall:calls seat:seat verbKey:@"stands" verb:BRBlackjackSpeech(@"BRBlackjack.Speech.VerbStands", @"stands")];
@@ -2024,12 +2032,6 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
         if (![BRBlackjackString(secondHand[@"status"]) isEqualToString:BRBlackjackString(oldSecond[@"status"])]
             && [BRBlackjackString(secondHand[@"status"]) isEqualToString:@"stood"]) {
             [self queueActionCall:calls seat:seat verbKey:@"stands" verb:BRBlackjackSpeech(@"BRBlackjack.Speech.VerbStands", @"stands")];
-        }
-        if (!BRBlackjackBool(oldSeat[@"doubled"]) && BRBlackjackBool(seat[@"doubled"])) {
-            [self queueActionCall:calls seat:seat verbKey:@"doubles" verb:BRBlackjackSpeech(@"BRBlackjack.Speech.VerbDoubles", @"doubles")];
-        }
-        if (!BRBlackjackBool(oldSecond[@"doubled"]) && BRBlackjackBool(secondHand[@"doubled"])) {
-            [self queueActionCall:calls seat:seat verbKey:@"doubles" verb:BRBlackjackSpeech(@"BRBlackjack.Speech.VerbDoubles", @"doubles")];
         }
     }
 
