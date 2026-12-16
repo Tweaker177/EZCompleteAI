@@ -308,7 +308,12 @@
             [self.displayLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
         }
     } else {
+        // Non-animated sets must land on the drawn value immediately:
+        // drawRect reads _progressValue, so storing only the target
+        // left the playhead frozen at 0 (invisible) for every caller
+        // that updates progress from its own timer.
         self.targetProgress = progress;
+        _progressValue = progress;
         [self.displayLink invalidate];
         self.displayLink = nil;
         [self setNeedsDisplay];
@@ -396,6 +401,47 @@
 
 #pragma mark - Drawing
 
+/// Played-region tint + playhead, mapped through the visible window.
+/// The tint spans progressStart..progress so a selection preview
+/// doesn't tint audio before its start marker. Drawn even when no
+/// peaks have loaded yet, so playback always shows a moving playhead.
+- (void)drawPlayheadInContext:(CGContextRef)ctx size:(CGSize)size {
+    CGFloat width = size.width;
+    CGFloat windowEnd = self.visibleWindowStart + self.visibleWindowLength;
+    if (self.progress <= self.visibleWindowStart || self.visibleWindowLength <= 0) return;
+    // Clamp so a playhead past the zoom window still tints to the
+    // right edge instead of the tint vanishing.
+    CGFloat px = MIN(width, width * (self.progress - self.visibleWindowStart) / self.visibleWindowLength);
+    CGFloat startFraction = MAX(self.progressStart, self.visibleWindowStart);
+    CGFloat sx = width * (startFraction - self.visibleWindowStart) / self.visibleWindowLength;
+    if (px > sx) {
+        CGContextSetFillColorWithColor(ctx, [self.progressColor colorWithAlphaComponent:0.18].CGColor);
+        CGContextFillRect(ctx, CGRectMake(sx, 0, px - sx, size.height));
+    }
+    // White halo under a bold progress-colored line with caps top and
+    // bottom, so it stays unmistakable over the bars and the range
+    // selector's dimming. Only inside the window, and never at
+    // progress 0: a waveform that has not played yet must not show a
+    // stray mark.
+    if (self.progress > windowEnd) return;
+    CGContextSetStrokeColorWithColor(ctx, [UIColor colorWithWhite:1.0 alpha:0.9].CGColor);
+    CGContextSetLineWidth(ctx, 5.0);
+    CGContextMoveToPoint(ctx, px, 0);
+    CGContextAddLineToPoint(ctx, px, size.height);
+    CGContextStrokePath(ctx);
+    CGContextSetStrokeColorWithColor(ctx, self.progressColor.CGColor);
+    CGContextSetLineWidth(ctx, 2.5);
+    CGContextMoveToPoint(ctx, px, 0);
+    CGContextAddLineToPoint(ctx, px, size.height);
+    CGContextStrokePath(ctx);
+    CGContextSetFillColorWithColor(ctx, [UIColor colorWithWhite:1.0 alpha:0.9].CGColor);
+    CGContextFillEllipseInRect(ctx, CGRectMake(px - 5.0, 0, 10.0, 10.0));
+    CGContextFillEllipseInRect(ctx, CGRectMake(px - 5.0, size.height - 10.0, 10.0, 10.0));
+    CGContextSetFillColorWithColor(ctx, self.progressColor.CGColor);
+    CGContextFillEllipseInRect(ctx, CGRectMake(px - 3.5, 1.5, 7.0, 7.0));
+    CGContextFillEllipseInRect(ctx, CGRectMake(px - 3.5, size.height - 8.5, 7.0, 7.0));
+}
+
 - (void)drawRect:(CGRect)rect {
     CGContextRef ctx = UIGraphicsGetCurrentContext();
     if (!ctx) return;
@@ -430,6 +476,7 @@
         CGContextMoveToPoint(ctx, 0, midY);
         CGContextAddLineToPoint(ctx, width, midY);
         CGContextStrokePath(ctx);
+        [self drawPlayheadInContext:ctx size:size];
         return;
     }
 
@@ -510,33 +557,7 @@
 
     free(columnValues);
 
-    // Draw progress overlay (played region) and playhead line, mapped
-    // through the window. The tint spans progressStart..progress so a
-    // selection preview doesn't tint audio before its start marker.
-    CGFloat windowEnd = self.visibleWindowStart + self.visibleWindowLength;
-    if (self.progress > self.visibleWindowStart && self.visibleWindowLength > 0) {
-        // Clamp so a playhead past the zoom window still tints to the
-        // right edge instead of the tint vanishing.
-        CGFloat px = MIN(width, width * (self.progress - self.visibleWindowStart) / self.visibleWindowLength);
-        CGFloat startFraction = MAX(self.progressStart, self.visibleWindowStart);
-        CGFloat sx = width * (startFraction - self.visibleWindowStart) / self.visibleWindowLength;
-        if (px > sx) {
-            CGContextSetFillColorWithColor(ctx, [self.progressColor colorWithAlphaComponent:0.12].CGColor);
-            CGContextFillRect(ctx, CGRectMake(sx, 0, px - sx, size.height));
-        }
-        // Playhead line, with a small cap so it reads at a glance.
-        // Only inside the window, and never at progress 0: a waveform
-        // that has not played yet must not show a stray mark.
-        if (self.progress <= windowEnd) {
-        CGContextSetStrokeColorWithColor(ctx, self.progressColor.CGColor);
-        CGContextSetLineWidth(ctx, 2.0);
-        CGContextMoveToPoint(ctx, px, 0);
-        CGContextAddLineToPoint(ctx, px, size.height);
-        CGContextStrokePath(ctx);
-        CGContextSetFillColorWithColor(ctx, self.progressColor.CGColor);
-        CGContextFillEllipseInRect(ctx, CGRectMake(px - 3.0, 0, 6.0, 6.0));
-        }
-    }
+    [self drawPlayheadInContext:ctx size:size];
 }
 
 @end
