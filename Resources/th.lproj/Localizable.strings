@@ -1481,6 +1481,7 @@
 "EZTTSEdit.Apply" = "  ใช้";
 "EZTTSEdit.Back10Seconds" = "ย้อนกลับ 10 วินาที";
 "EZTTSEdit.PlayOrPause" = "เล่นหรือหยุดชั่วคราว";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "เล่นเฉพาะระหว่างเครื่องหมายเริ่มต้นและสิ้นสุด";
 "EZTTSEdit.Forward10Seconds" = "ไปข้างหน้า 10 วินาที";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "เริ่มเล่นเสียงไม่ได้";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "เครื่องเล่นเสียงไม่สามารถเริ่มเล่นได้";
@@ -2791,3 +2792,29 @@
 "EZImageGen.FailedRefunded" = "ไม่สามารถสร้างภาพนั้นได้ และเหรียญของคุณได้รับการคืนแล้ว";
 "EZImageGen.Failed" = "ไม่สามารถสร้างภาพนั้นได้ โปรดลองอีกครั้ง";
 "EZImageGen.RetryingFormat" = "การเชื่อมต่อถูกขัดจังหวะ — กำลังลองอีกครั้ง (%ld จาก 2)…";
+
+/* Coin Usage: refunds, pending rows, comma-formatted amounts */
+"EZUsage.RefundedNetZero" = "+%@ เหรียญคืนแล้ว — สุทธิ 0";
+"EZUsage.RefundedPartial" = "+%@ เหรียญคืนแล้ว";
+"EZUsage.BalanceAfterCharge" = "ยอดคงเหลือหลังหัก: %@ เหรียญ";
+"EZUsage.Balance" = "ยอดคงเหลือ: %@ เหรียญ";
+"EZUsage.InProgress" = "กำลังดำเนินการ…";
+"EZUsage.NotChargedYet" = "ยังไม่ถูกหัก";
+"EZUsage.CoinsTokens" = "−%@ เหรียญ (%@ โทเค็น)";
+"EZUsage.CoinsCredit" = "+%@ เหรียญ";
+"EZUsage.CoinsDebit" = "−%@ เหรียญ";
+"EZUsage.CoinsPerUnit" = "−%@ เหรียญ  (%@ × %@ ต่อชิ้น)";
+"EZUsage.CoinsChars" = "−%@ เหรียญ  (%@ ตัวอักษร)";
+"EZUsage.CoinsSeconds" = "−%@ เหรียญ  (%@ วินาที)";
+"EZUsage.CoinsHeader" = "🪙 %@ เหรียญ";
+"EZUsage.CoinsUsedAcross" = "ใช้เหรียญ %1$@ เหรียญใน %2$@ คำขอ";
+"EZUsage.ImageGeneration" = "การสร้างภาพ";
+"EZUsage.QualityLow" = "คุณภาพต่ำ";
+"EZUsage.QualityMedium" = "คุณภาพปานกลาง";
+"EZUsage.QualityHigh" = "คุณภาพสูง";
+"EZUsage.AIGeneration" = "การสร้างด้วย AI";
+"EZUsage.AIVideo" = "วิดีโอ AI";
+"EZUsage.AIChat" = "แชท AI";
+"EZUsage.AIChatPremium" = "แชท AI (Premium)";
+"EZUsage.Dubbing" = "พากย์เสียง";
+"EZUsage.AIMusic" = "เพลง AI";

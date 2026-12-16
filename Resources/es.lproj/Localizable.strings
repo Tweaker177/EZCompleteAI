@@ -1483,6 +1483,7 @@
 "EZTTSEdit.Apply" = "  Aplicar";
 "EZTTSEdit.Back10Seconds" = "Retroceder 10 segundos";
 "EZTTSEdit.PlayOrPause" = "Reproducir o pausar";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "Reproduce solo entre los marcadores de inicio y fin";
 "EZTTSEdit.Forward10Seconds" = "Avanzar 10 segundos";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "No se pudo iniciar la reproducción de audio";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "El reproductor de audio no pudo iniciar la reproducción.";
@@ -2793,3 +2794,29 @@
 "EZImageGen.FailedRefunded" = "No se pudo crear esa imagen y tus monedas fueron reembolsadas.";
 "EZImageGen.Failed" = "No se pudo crear esa imagen. Inténtalo de nuevo.";
 "EZImageGen.RetryingFormat" = "Conexión interrumpida — reintentando (%ld de 2)…";
+
+/* Coin Usage: refunds, pending rows, comma-formatted amounts */
+"EZUsage.RefundedNetZero" = "+%@ monedas reembolsadas — neto 0";
+"EZUsage.RefundedPartial" = "+%@ monedas reembolsadas";
+"EZUsage.BalanceAfterCharge" = "Saldo tras el cargo: %@ monedas";
+"EZUsage.Balance" = "Saldo: %@ monedas";
+"EZUsage.InProgress" = "En curso…";
+"EZUsage.NotChargedYet" = "Aún sin cargo";
+"EZUsage.CoinsTokens" = "−%@ monedas (%@ tokens)";
+"EZUsage.CoinsCredit" = "+%@ monedas";
+"EZUsage.CoinsDebit" = "−%@ monedas";
+"EZUsage.CoinsPerUnit" = "−%@ monedas  (%@ × %@ c/u)";
+"EZUsage.CoinsChars" = "−%@ monedas  (%@ caracteres)";
+"EZUsage.CoinsSeconds" = "−%@ monedas  (%@ seg)";
+"EZUsage.CoinsHeader" = "🪙 %@ monedas";
+"EZUsage.CoinsUsedAcross" = "%1$@ monedas usadas en %2$@ solicitudes";
+"EZUsage.ImageGeneration" = "Generación de imágenes";
+"EZUsage.QualityLow" = "Calidad baja";
+"EZUsage.QualityMedium" = "Calidad media";
+"EZUsage.QualityHigh" = "Calidad alta";
+"EZUsage.AIGeneration" = "Generación con IA";
+"EZUsage.AIVideo" = "Video con IA";
+"EZUsage.AIChat" = "Chat con IA";
+"EZUsage.AIChatPremium" = "Chat con IA (Premium)";
+"EZUsage.Dubbing" = "Doblaje";
+"EZUsage.AIMusic" = "Música con IA";

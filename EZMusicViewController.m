@@ -1883,6 +1883,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
 // drives Publish vs Unpublish and Remove from Featured on the swipe.
 // Empty until the first fetch lands (songs are private by default).
 @property (nonatomic, copy, nullable) NSDictionary<NSString *, NSDictionary *> *publicationsByEntryID;
+@property (nonatomic, assign) NSUInteger publicationsRequestCounter;   // invalidates superseded publication fetches
 @property (nonatomic, strong) NSMutableSet<NSString *> *publicationActionEntryIDs;   // publish/unpublish/remove in flight
 
 // Generation
@@ -2011,6 +2012,9 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self coinBalanceMayHaveChanged];
+    // Publication state drives the Publish/Unpublish swipe; refresh it
+    // on return so a failed first fetch cannot hide those controls.
+    [self refreshMyPublications];
 }
 
 - (void)viewDidDisappear:(BOOL)animated {
@@ -4232,10 +4236,14 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
 // blocks it: a failed fetch just leaves the last known state (or the
 // private-by-default empty state) in place, with no error shown.
 - (void)refreshMyPublications {
+    NSUInteger requestNumber = ++self.publicationsRequestCounter;
     __weak typeof(self) weakSelf = self;
     [[EZMusicService sharedService] fetchMyPublicationsWithCompletion:^(NSArray<NSDictionary *> *publications, NSError *error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf || error || !publications) return;
+        // A fetch started before a confirmed publish/unpublish must not
+        // land after it and resurrect the pre-change swipe actions.
+        if (requestNumber != strongSelf.publicationsRequestCounter) return;
         NSMutableDictionary<NSString *, NSDictionary *> *byEntryID = [NSMutableDictionary dictionary];
         for (NSDictionary *publication in publications) {
             if (![publication isKindOfClass:[NSDictionary class]]) continue;

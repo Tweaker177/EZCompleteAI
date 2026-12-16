@@ -1496,6 +1496,7 @@
 "EZTTSEdit.Apply" = "  套用";
 "EZTTSEdit.Back10Seconds" = "倒退 10 秒";
 "EZTTSEdit.PlayOrPause" = "播放或暫停";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "僅播放開始和結束標記之間的部分";
 "EZTTSEdit.Forward10Seconds" = "快轉 10 秒";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "無法開始音訊播放";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "音訊播放器無法開始播放。";
@@ -2806,3 +2807,29 @@
 "EZImageGen.FailedRefunded" = "無法建立該圖片，您的金幣已退還。";
 "EZImageGen.Failed" = "無法建立該圖片。請重試。";
 "EZImageGen.RetryingFormat" = "連線已中斷 — 正在重試（第 %ld 次，共 2 次）…";
+
+/* Coin Usage: refunds, pending rows, comma-formatted amounts */
+"EZUsage.RefundedNetZero" = "+%@ 金幣已退款 — 淨額 0";
+"EZUsage.RefundedPartial" = "+%@ 金幣已退款";
+"EZUsage.BalanceAfterCharge" = "扣費後餘額：%@ 金幣";
+"EZUsage.Balance" = "餘額：%@ 金幣";
+"EZUsage.InProgress" = "處理中…";
+"EZUsage.NotChargedYet" = "尚未扣費";
+"EZUsage.CoinsTokens" = "−%@ 金幣（%@ 個代幣）";
+"EZUsage.CoinsCredit" = "+%@ 金幣";
+"EZUsage.CoinsDebit" = "−%@ 金幣";
+"EZUsage.CoinsPerUnit" = "−%@ 金幣（%@ × %@／個）";
+"EZUsage.CoinsChars" = "−%@ 金幣（%@ 個字元）";
+"EZUsage.CoinsSeconds" = "−%@ 金幣（%@ 秒）";
+"EZUsage.CoinsHeader" = "🪙 %@ 金幣";
+"EZUsage.CoinsUsedAcross" = "%2$@ 次請求共用 %1$@ 金幣";
+"EZUsage.ImageGeneration" = "圖像生成";
+"EZUsage.QualityLow" = "低品質";
+"EZUsage.QualityMedium" = "中等品質";
+"EZUsage.QualityHigh" = "高品質";
+"EZUsage.AIGeneration" = "AI 生成";
+"EZUsage.AIVideo" = "AI 影片";
+"EZUsage.AIChat" = "AI 聊天";
+"EZUsage.AIChatPremium" = "AI 聊天（Premium）";
+"EZUsage.Dubbing" = "配音";
+"EZUsage.AIMusic" = "AI 音樂";

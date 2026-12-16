@@ -11,6 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) CGFloat lineWidth;                 // stroke width for waveform
 @property (nonatomic) BOOL symmetric;                    // draw symmetric (top+bottom) or single-line
 @property (nonatomic, assign) CGFloat progress;      // 0.0 – 1.0 playback position
+@property (nonatomic, assign) CGFloat progressStart; // played-region tint starts here (selection start); default 0
 
 // Visible window of the clip, in fractions (default 0 / 1 = whole clip).
 // Zooming sets a shorter window; drawing and the playhead map through it,

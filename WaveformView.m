@@ -510,23 +510,32 @@
 
     free(columnValues);
 
-    // Draw progress overlay (played region), mapped through the window.
-    if (self.progress > self.visibleWindowStart) {
+    // Draw progress overlay (played region) and playhead line, mapped
+    // through the window. The tint spans progressStart..progress so a
+    // selection preview doesn't tint audio before its start marker.
+    CGFloat windowEnd = self.visibleWindowStart + self.visibleWindowLength;
+    if (self.progress > self.visibleWindowStart && self.visibleWindowLength > 0) {
+        // Clamp so a playhead past the zoom window still tints to the
+        // right edge instead of the tint vanishing.
         CGFloat px = MIN(width, width * (self.progress - self.visibleWindowStart) / self.visibleWindowLength);
-        UIBezierPath *mask = [UIBezierPath bezierPathWithRect:CGRectMake(0, 0, px, size.height)];
-        CGContextSaveGState(ctx);
-        [mask addClip];
-        // fill progress area with tinted secondary color
-        CGContextSetFillColorWithColor(ctx, [self.progressColor colorWithAlphaComponent:0.12].CGColor);
-        CGContextFillRect(ctx, CGRectMake(0, 0, px, size.height));
-        CGContextRestoreGState(ctx);
-
-        // progress playhead line
+        CGFloat startFraction = MAX(self.progressStart, self.visibleWindowStart);
+        CGFloat sx = width * (startFraction - self.visibleWindowStart) / self.visibleWindowLength;
+        if (px > sx) {
+            CGContextSetFillColorWithColor(ctx, [self.progressColor colorWithAlphaComponent:0.12].CGColor);
+            CGContextFillRect(ctx, CGRectMake(sx, 0, px - sx, size.height));
+        }
+        // Playhead line, with a small cap so it reads at a glance.
+        // Only inside the window, and never at progress 0: a waveform
+        // that has not played yet must not show a stray mark.
+        if (self.progress <= windowEnd) {
         CGContextSetStrokeColorWithColor(ctx, self.progressColor.CGColor);
-        CGContextSetLineWidth(ctx, 1.0);
+        CGContextSetLineWidth(ctx, 2.0);
         CGContextMoveToPoint(ctx, px, 0);
         CGContextAddLineToPoint(ctx, px, size.height);
         CGContextStrokePath(ctx);
+        CGContextSetFillColorWithColor(ctx, self.progressColor.CGColor);
+        CGContextFillEllipseInRect(ctx, CGRectMake(px - 3.0, 0, 6.0, 6.0));
+        }
     }
 }
 

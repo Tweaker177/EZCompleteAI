@@ -4030,7 +4030,16 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     restoreButton.titleLabel.numberOfLines = 0;
     restoreButton.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
     restoreButton.titleLabel.textAlignment = NSTextAlignmentCenter;
-    restoreButton.titleLabel.preferredMaxLayoutWidth = 96.0;
+    // Wide enough for the longest single word of the localized title
+    // (de "wiederherstellen" cannot wrap and truncated at 96pt).
+    CGFloat restoreWordWidth = 96.0;
+    for (NSString *word in [restoreButton.currentTitle componentsSeparatedByCharactersInSet:
+                            [NSCharacterSet whitespaceCharacterSet]]) {
+        CGFloat wordWidth = [word sizeWithAttributes:
+            @{NSFontAttributeName: restoreButton.titleLabel.font}].width + 16.0;
+        restoreWordWidth = MAX(restoreWordWidth, ceil(wordWidth));
+    }
+    restoreButton.titleLabel.preferredMaxLayoutWidth = restoreWordWidth;
     [restoreButton addTarget:self
                       action:@selector(restorePurchasesTapped:)
             forControlEvents:UIControlEventTouchUpInside];

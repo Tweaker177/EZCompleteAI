@@ -802,7 +802,7 @@
                 UIWindow *window = nil;
             for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
                 if ([scene isKindOfClass:[UIWindowScene class]]) {
-                    window = ((UIWindowScene *)scene).keyWindow;
+                    window = ((UIWindowScene *)scene).keyWindow ?: ((UIWindowScene *)scene).windows.firstObject;
                     if (window) break;
                 }
             }

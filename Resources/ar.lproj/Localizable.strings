@@ -1481,6 +1481,7 @@
 "EZTTSEdit.Apply" = "  تطبيق";
 "EZTTSEdit.Back10Seconds" = "رجوع 10 ثوانٍ";
 "EZTTSEdit.PlayOrPause" = "تشغيل أو إيقاف مؤقت";
+"EZTTSEdit.PlaysOnlyBetweenMarkers" = "يشغّل فقط بين علامتي البداية والنهاية";
 "EZTTSEdit.Forward10Seconds" = "تقديم 10 ثوانٍ";
 "EZTTSEdit.CouldnTStartAudioPlayback" = "تعذّر بدء تشغيل الصوت";
 "EZTTSEdit.TheAudioPlayerCouldNotStart" = "تعذّر على مشغّل الصوت بدء التشغيل.";
@@ -2791,3 +2792,29 @@
 "EZImageGen.FailedRefunded" = "تعذّر إنشاء تلك الصورة، وتم استرداد عملاتك.";
 "EZImageGen.Failed" = "تعذّر إنشاء تلك الصورة. يرجى المحاولة مرة أخرى.";
 "EZImageGen.RetryingFormat" = "انقطع الاتصال — تتم إعادة المحاولة (%ld من 2)…";
+
+/* Coin Usage: refunds, pending rows, comma-formatted amounts */
+"EZUsage.RefundedNetZero" = "+%@ عملة مستردة — الصافي 0";
+"EZUsage.RefundedPartial" = "+%@ عملة مستردة";
+"EZUsage.BalanceAfterCharge" = "الرصيد بعد الخصم: %@ عملة";
+"EZUsage.Balance" = "الرصيد: %@ عملة";
+"EZUsage.InProgress" = "جارٍ التنفيذ…";
+"EZUsage.NotChargedYet" = "لم يُخصم بعد";
+"EZUsage.CoinsTokens" = "−%@ عملة (%@ رمز)";
+"EZUsage.CoinsCredit" = "+%@ عملة";
+"EZUsage.CoinsDebit" = "−%@ عملة";
+"EZUsage.CoinsPerUnit" = "−%@ عملة  (%@ × %@ لكل واحد)";
+"EZUsage.CoinsChars" = "−%@ عملة  (%@ حرف)";
+"EZUsage.CoinsSeconds" = "−%@ عملة  (%@ ثانية)";
+"EZUsage.CoinsHeader" = "🪙 %@ عملة";
+"EZUsage.CoinsUsedAcross" = "استُخدمت %1$@ عملة عبر %2$@ طلب";
+"EZUsage.ImageGeneration" = "إنشاء الصور";
+"EZUsage.QualityLow" = "جودة منخفضة";
+"EZUsage.QualityMedium" = "جودة متوسطة";
+"EZUsage.QualityHigh" = "جودة عالية";
+"EZUsage.AIGeneration" = "إنشاء بالذكاء الاصطناعي";
+"EZUsage.AIVideo" = "فيديو بالذكاء الاصطناعي";
+"EZUsage.AIChat" = "محادثة الذكاء الاصطناعي";
+"EZUsage.AIChatPremium" = "محادثة الذكاء الاصطناعي (Premium)";
+"EZUsage.Dubbing" = "الدبلجة";
+"EZUsage.AIMusic" = "موسيقى الذكاء الاصطناعي";

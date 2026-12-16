@@ -1257,6 +1257,16 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // mode flag) while editing — there'd otherwise be no way to know which real
 // model to actually send. Set only by enterImageEditModeFromCurrentSelection.
 @property (nonatomic, strong) NSString *preEditModeModel;
+// YES while chatHistoryDidSelectThread: is rebuilding displayMessages from
+// a saved thread. appendToChat: must not persist the system lines that
+// rebuild itself emits (the restored lines, the "Thread restored" line),
+// or every restore would append another copy to the saved thread.
+@property (nonatomic, assign) BOOL ez_restoringThread;
+// Coalesces the save a persisted system line triggers: a tool loop can
+// emit many status lines in a burst, and each save serializes the whole
+// thread (vision entries carry base64), so bursts collapse into one write.
+@property (nonatomic, assign) BOOL ez_systemMessageSaveScheduled;
+@property (nonatomic, copy) NSString *ez_systemMessageSaveThreadID;
 - (void)setupKeyboardObservers;
 
 // History drawer (slide-in panel from left)
@@ -1283,6 +1293,10 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, strong) NSMutableDictionary<NSString *, EZMusicPollToken *> *chatMusicPollTokens;
 
 // Private helpers added since previous interface
+- (BOOL)ez_chatContextHasRealEntry;
+- (NSUInteger)ez_indexOfLastRealChatContextEntry;
+- (void)ez_replaceLastUserChatContextEntryWithEntry:(NSDictionary *)entry;
+- (void)ez_scheduleSystemMessageSave;
 - (void)restoreImageGridCellsForThread:(NSString *)threadID;
 - (void)appendAttachmentBubble:(NSString *)imagePath;
 - (void)presentCoinStoreForFeature:(NSString * _Nullable)featureName;
@@ -1851,8 +1865,71 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     EZLogf(EZLogLevelInfo, @"THREAD", @"New thread: %@", t.threadID);
 }
 
+/// YES when the context holds anything besides persisted system lines
+/// ("_ui_system" timeline events). A brand-new chat starts with a system
+/// line ("New chat started") before any real turn exists; that alone must
+/// not create a thread file or count as a deletable conversation.
+- (BOOL)ez_chatContextHasRealEntry {
+    for (NSDictionary *entry in self.chatContext) {
+        if (![entry[@"role"] isEqualToString:@"_ui_system"]) return YES;
+    }
+    return NO;
+}
+
+/// Index of the most recent context entry that is not a persisted system
+/// line, or NSNotFound. System lines now sit in chatContext (so they keep
+/// their place in the thread timeline), so any code that used to assume
+/// the last entry was the pending user/vision entry must look past them.
+- (NSUInteger)ez_indexOfLastRealChatContextEntry {
+    for (NSInteger i = (NSInteger)self.chatContext.count - 1; i >= 0; i--) {
+        NSDictionary *entry = self.chatContext[(NSUInteger)i];
+        if (![entry[@"role"] isEqualToString:@"_ui_system"]) return (NSUInteger)i;
+    }
+    return NSNotFound;
+}
+
+/// Replaces the pending user entry (the most recent real entry, when it is
+/// a user turn) in place, keeping any system lines that were shown after
+/// it after it. Falls back to appending when the most recent real entry is
+/// not a user turn, rather than deleting an unrelated entry.
+- (void)ez_replaceLastUserChatContextEntryWithEntry:(NSDictionary *)entry {
+    NSUInteger index = [self ez_indexOfLastRealChatContextEntry];
+    if (index != NSNotFound &&
+        [self.chatContext[index][@"role"] isEqualToString:@"user"]) {
+        self.chatContext[index] = entry;
+    } else {
+        [self.chatContext addObject:entry];
+    }
+}
+
+/// Saves the thread shortly after a system line is persisted, collapsing
+/// a burst of lines into one write. Thread switches, new chat, and clear
+/// all save synchronously first, so the delay cannot lose a line there;
+/// it only bounds how often a status-heavy flow rewrites the thread file.
+- (void)ez_scheduleSystemMessageSave {
+    NSString *threadID = self.activeThread.threadID;
+    if (!threadID.length) return;
+    if (self.ez_systemMessageSaveScheduled &&
+        [self.ez_systemMessageSaveThreadID isEqualToString:threadID]) return;
+    self.ez_systemMessageSaveScheduled = YES;
+    self.ez_systemMessageSaveThreadID = threadID;
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.75 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        strongSelf.ez_systemMessageSaveScheduled = NO;
+        // The user may have switched threads meanwhile; that switch saved
+        // the outgoing thread itself, and this timer must not write the
+        // newly active one under the old line's behalf.
+        if ([strongSelf.activeThread.threadID isEqualToString:threadID]) {
+            [strongSelf saveActiveThread];
+        }
+    });
+}
+
 - (void)saveActiveThread {
-    if (!self.activeThread || self.chatContext.count == 0) return;
+    if (!self.activeThread || ![self ez_chatContextHasRealEntry]) return;
 
     // Sync chatContext into thread before saving
     self.activeThread.chatContext = [self.chatContext copy];
@@ -1923,10 +2000,24 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // ─────────────────────────────────────────────────────────────────────────────
 
 - (void)chatHistoryDidSelectThread:(EZChatThread *)thread {
+    // Persist the outgoing thread first (the restore card already tells
+    // the user their current chat has been saved): a system line shown
+    // moments ago may still be inside its coalesced-save window, and the
+    // pending user turn has no other save before the switch. Restoring
+    // the thread that is already active keeps the old behavior — the
+    // loaded copy the user confirmed is what gets shown.
+    if (self.activeThread.threadID.length &&
+        ![self.activeThread.threadID isEqualToString:thread.threadID]) {
+        [self saveActiveThread];
+    }
     [self closeDrawer];
     // No status state crosses threads: a banner/timer left over from
     // the previous thread would otherwise render into this one.
     [self hideStatusBanner];
+    // The rebuild below replays saved system lines through the display
+    // only; appendToChat: must not persist them (or the "Thread restored"
+    // line) as new timeline events.
+    self.ez_restoringThread = YES;
     [self.chatContext removeAllObjects];
     [self.chatContext addObjectsFromArray:thread.chatContext];
     [self.displayMessages removeAllObjects];
@@ -1997,6 +2088,31 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                 } mutableCopy];
                 if (msg[@"errorText"]) entry[@"errorText"] = msg[@"errorText"];
                 [self.displayMessages addObject:[entry copy]];
+            }
+            continue;
+        }
+
+        // System/status lines are UI-only timeline events, like the image
+        // grids and songs above: keeping them in the thread preserves
+        // their exact position, and the _uiOnly flag (plus the _ui_
+        // role prefix) keeps them out of every model payload. Threads
+        // saved before this event existed simply have none to replay.
+        if ([role isEqualToString:@"_ui_system"]) {
+            NSString *systemText = [msg[@"_text"] isKindOfClass:[NSString class]]
+                ? msg[@"_text"] : nil;
+            if (systemText.length > 0) {
+                if ([systemText containsString:@"[CODE:"]) {
+                    [self addMessageSegments:systemText defaultRole:@"system"];
+                } else {
+                    [self.displayMessages addObject:@{
+                        @"role": @"system",
+                        @"text": systemText,
+                        @"timestamp": [msg[@"_timestamp"] isKindOfClass:[NSString class]]
+                            ? msg[@"_timestamp"] : @"",
+                        @"chatKey": thread.threadID ?: @"",
+                        @"threadID": thread.threadID ?: @"",
+                    }];
+                }
             }
             continue;
         }
@@ -2171,6 +2287,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     }
 
     [self appendToChat:[NSString stringWithFormat:@"[System: Thread \"%@\" restored ✓]", thread.title]];
+    self.ez_restoringThread = NO;
     [self scrollChatToBottom];
     [self updateThreadTitleLabel];
     EZLogf(EZLogLevelInfo, @"THREAD", @"Restored: %@ (%lu turns)",
@@ -3545,12 +3662,16 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         [blocks addObject:@{@"type": @"image_url", @"image_url": @{@"url": dataURL}}];
     }
     [blocks addObject:@{@"type": @"text", @"text": @"[image attached — await user question]"}];
-    NSDictionary *lastMsg = self.chatContext.lastObject;
+    // The pending vision entry is the most recent real entry; persisted
+    // system lines from the attach flow itself may sit after it. Merge in
+    // place so those lines keep their position after the attachment.
+    NSUInteger lastRealIndex = [self ez_indexOfLastRealChatContextEntry];
+    NSDictionary *lastMsg = lastRealIndex == NSNotFound
+        ? nil : self.chatContext[lastRealIndex];
     if ([lastMsg[@"_isVisionAttachment"] boolValue]) {
         NSMutableDictionary *mergedMsg = [lastMsg mutableCopy];
         mergedMsg[@"content"] = [blocks copy];
-        [self.chatContext removeLastObject];
-        [self.chatContext addObject:[mergedMsg copy]];
+        self.chatContext[lastRealIndex] = [mergedMsg copy];
     } else {
         NSDictionary *visionMsg = @{
             @"role":     @"user",
@@ -4747,8 +4868,11 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     promptForMainModel = [NSString stringWithFormat:@"%@\n\n%@",
                                           importantBlock, promptForMainModel];
                 }
-                if (self.chatContext.count > 0) [self.chatContext removeLastObject];
-                [self.chatContext addObject:@{ @"role": @"user", @"content": promptForMainModel }];
+                // Replace the pending user entry in place: system lines
+                // shown since the send sit after it in the timeline and
+                // must neither be deleted nor end up before the prompt.
+                [self ez_replaceLastUserChatContextEntryWithEntry:
+                    @{ @"role": @"user", @"content": promptForMainModel }];
                 [self appendToChat:@"[System: Helper answer included for web verification ✓]"];
                 [self callChatCompletions];
                 return;
@@ -4774,17 +4898,30 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
             if (result.tier == EZRoutingTierFullHistory &&
                 result.injectedHistory.count > 0) {
-                if (self.chatContext.count > 0) [self.chatContext removeLastObject];
+                // Drop only the pending user entry (system lines shown
+                // since the send stay), then re-insert the enriched prompt
+                // ahead of those trailing lines so the restored order
+                // matches what was shown live.
+                NSUInteger pendingIndex = [self ez_indexOfLastRealChatContextEntry];
+                if (pendingIndex != NSNotFound &&
+                    [self.chatContext[pendingIndex][@"role"] isEqualToString:@"user"]) {
+                    [self.chatContext removeObjectAtIndex:pendingIndex];
+                }
                 NSMutableArray *rebuilt = [NSMutableArray array];
                 [rebuilt addObjectsFromArray:result.injectedHistory];
                 [rebuilt addObjectsFromArray:self.chatContext];
-                [rebuilt addObject:@{@"role": @"user", @"content": promptForMainModel}];
+                NSUInteger insertIndex = rebuilt.count;
+                while (insertIndex > 0 &&
+                       [rebuilt[insertIndex - 1][@"role"] isEqualToString:@"_ui_system"]) {
+                    insertIndex--;
+                }
+                [rebuilt insertObject:@{@"role": @"user", @"content": promptForMainModel}
+                              atIndex:insertIndex];
                 self.chatContext = rebuilt;
                 [self appendToChat:@"[System: Full chat history injected ✓]"];
             } else if (result.tier >= EZRoutingTierMemory) {
-                if (self.chatContext.count > 0) [self.chatContext removeLastObject];
-                [self.chatContext addObject:@{@"role": @"user",
-                                              @"content": promptForMainModel}];
+                [self ez_replaceLastUserChatContextEntryWithEntry:
+                    @{@"role": @"user", @"content": promptForMainModel}];
                 [self appendToChat:@"[System: Memory context included ✓]"];
             }
 
@@ -6971,7 +7108,12 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
         // Preserve the result as text context (not the UI dictionary) so the
         // chat model knows whether rendering succeeded before a follow-up.
-        if ([msg[@"_uiOnly"] boolValue]) {
+        // Persisted system lines ("_ui_system") are display history only:
+        // they fall through to the continue below and are never sent as a
+        // user, assistant, or system turn. The explicit role check keeps
+        // that true even if an event somehow lost its _uiOnly flag.
+        if ([msg[@"_uiOnly"] boolValue] ||
+            [msg[@"role"] isEqualToString:@"_ui_system"]) {
             if ([msg[@"role"] isEqualToString:@"_ui_imagegrid"]) {
                 BOOL failed = [msg[@"isError"] boolValue];
                 NSString *summary = [NSString stringWithFormat:@"Image rendering %@. Request: %@%@",
@@ -7360,7 +7502,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 }
 
 - (void)deleteCurrentChat {
-    if (self.chatContext.count == 0) return;
+    // A fresh chat holding only its "New chat started" system line is
+    // still an empty conversation, not a deletable one.
+    if (![self ez_chatContextHasRealEntry]) return;
     UIAlertController *confirm = [UIAlertController
         alertControllerWithTitle:NSLocalizedString(@".DeleteThisChat", nil)
                          message:NSLocalizedString(@".ThisConversationWillBePermanentlyDeleted", nil)
@@ -8567,6 +8711,26 @@ static NSString *EZThreadExportTimestampNow(void) {
             @"threadID": _tid,
         }];
         [self reloadAndScrollTable];
+    }
+
+    // Persist system/status lines in the thread timeline, the same way
+    // image grids and songs persist theirs: displayMessages are rebuilt
+    // from chatContext on restore, so a display-only line vanished the
+    // moment the user left and returned. The event carries no "content"
+    // key and is stamped _uiOnly with a _ui_ role, so the API sanitizer
+    // and the triage/memory context extractors all skip it — it is shown
+    // again on restore, never sent to the model. Lines emitted by the
+    // restore rebuild itself are excluded, or each restore would append
+    // another copy of every line (plus a fresh "Thread restored" line).
+    if ([role isEqualToString:@"system"] && !self.ez_restoringThread &&
+        self.activeThread && self.chatContext && text.length > 0) {
+        [self.chatContext addObject:@{
+            @"role": @"_ui_system",
+            @"_text": text,
+            @"_timestamp": _ts,
+            @"_uiOnly": @YES,
+        }];
+        [self ez_scheduleSystemMessageSave];
     }
 }
 

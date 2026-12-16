@@ -88,7 +88,10 @@ static UIColor *EZEditElectricBlue(void) {
 // Loop mode: previews loop the current selection, and the range selector
 // draws a bar across the top connecting the handles.
 @property (nonatomic, assign) BOOL loopSelectionEnabled;
-@property (nonatomic, strong, nullable) NSTimer *loopTimer;
+// Drives the waveform playhead and enforces the selection end while any
+// preview plays — playback never sounds outside the start/end markers.
+@property (nonatomic, strong, nullable) NSTimer *playbackTimer;
+@property (nonatomic, assign) BOOL transportShowingPause;
 @property (nonatomic, strong) UIActivityIndicatorView *exportSpinner;
 
 @property (nonatomic, strong) UILabel *backgroundSectionLabel;
@@ -140,6 +143,8 @@ static UIColor *EZEditElectricBlue(void) {
 @property (nonatomic, strong, nullable) NSData *pendingNoiseData;
 @property (nonatomic, strong, nullable) NSURL *pendingNoiseURL;
 @property (nonatomic, strong, nullable) NSURL *pendingNoiseSourceURL;
+@property (nonatomic, assign) NSUInteger clipEditGeneration;   // bumps on every successful in-place edit
+@property (nonatomic, assign) NSUInteger pendingNoiseGeneration;
 
 @end
 
@@ -223,6 +228,7 @@ static UIColor *EZEditElectricBlue(void) {
                                                                 extension:extension
                                                                completion:^(EZSoundManifestEntry *updated, NSError *error) {
             if (updated) {
+                self.clipEditGeneration++;
                 self.soundEntry = updated;
                 self.audioURL = [[EZSoundLibraryManager sharedManager] absoluteURLForEntry:updated];
             }
@@ -235,6 +241,7 @@ static UIColor *EZEditElectricBlue(void) {
                                                          extension:extension
                                                         completion:^(EZTTSManifestEntry *updated, NSError *error) {
         if (updated) {
+            self.clipEditGeneration++;
             self.audioURL = [[EZTTSLibraryManager sharedManager] absoluteURLForEntry:updated];
         }
         completion(updated, error);
@@ -318,6 +325,8 @@ static UIColor *EZEditElectricBlue(void) {
     }
     [self.previewPlayer stop];
     self.previewPlayer = nil;
+    [self stopPlaybackTimer];
+    [self updatePlayhead];
     [self beginEffectUI];
     self.speedSlider.enabled = NO;
     self.backgroundLevelSlider.enabled = NO;
@@ -452,6 +461,8 @@ static UIColor *EZEditElectricBlue(void) {
     [self stopTransportTimer];
     [self.previewPlayer stop];
     self.previewPlayer = nil;
+    [self stopPlaybackTimer];
+    [self updatePlayhead];
 }
 
 - (UILabel *)sectionHeaderLabel {
@@ -594,6 +605,7 @@ static UIColor *EZEditElectricBlue(void) {
 
     [self updateSelectionTimeLabel];
     [self updateActionRowVisibility];
+    [self updatePlayhead];
 }
 
 - (void)applyZoomWindow {
@@ -619,9 +631,9 @@ static UIColor *EZEditElectricBlue(void) {
         self.pinchAnchorFraction = self.zoomWindowStart + centerX / width * self.zoomWindowLength;
         self.scrollView.scrollEnabled = NO;
         // A tracking cancellation may already have started scrub
-        // preview; a pinch is not a selection, so silence it.
-        [self.previewPlayer stop];
-        self.previewPlayer = nil;
+        // preview; a pinch is not a selection, so pause it in place —
+        // the playhead stays where it stopped for fine tuning.
+        [self pausePreview];
         // The first finger may have grabbed a handle before the pinch
         // recognized; put the selection back where it was.
         self.rangeSelector.startFraction = self.dragStartSelectionStart;
@@ -686,6 +698,7 @@ static UIColor *EZEditElectricBlue(void) {
     self.zoomWindowStart = 0.0;
     self.zoomWindowLength = 1.0;
     [self applyZoomWindow];
+    [self updatePlayhead];
     NSURL *audioURL = self.audioURL;
     [self.editWaveformView loadAudioFileAtURL:audioURL completion:^(BOOL success, NSError * _Nullable error) {
         if (!success) {
@@ -695,6 +708,21 @@ static UIColor *EZEditElectricBlue(void) {
 }
 
 - (void)handleRangeChanged:(EZWaveformRangeSelector *)selector {
+    if (!self.previewPlayer.isPlaying) {
+        // Keep the playhead where playback stopped while it still sits
+        // inside the selection (fine-tuning a marker against that spot);
+        // otherwise park it on the start marker.
+        AVAudioPlayer *player = self.previewPlayer;
+        BOOL inside = player && player.duration > 0 &&
+            player.currentTime >= [self selectionStartTimeForPlayer:player] &&
+            player.currentTime <= [self selectionEndTimeForPlayer:player];
+        if (inside) {
+            [self updatePlayhead];
+        } else {
+            self.editWaveformView.progressStart = selector.startFraction;
+            [self.editWaveformView setProgress:selector.startFraction animated:NO];
+        }
+    }
     [self updateSelectionTimeLabel];
     [self updateActionRowVisibility];
     [self updateEffectsSectionLabel];
@@ -717,10 +745,11 @@ static UIColor *EZEditElectricBlue(void) {
 - (void)handleRangeDragBegan:(EZWaveformRangeSelector *)selector {
     self.dragStartSelectionStart = selector.startFraction;
     self.dragStartSelectionEnd = selector.endFraction;
-    // Stop whatever's playing immediately so it doesn't keep sounding from the old
-    // selection while the user is still dragging to a new one.
-    [self.previewPlayer stop];
-    self.previewPlayer = nil;
+    // Pause whatever's playing immediately so it doesn't keep sounding
+    // from the old selection while the user drags to a new one. The
+    // player and playhead stay put until the drag ends and the fresh
+    // selection previews from its start marker.
+    [self pausePreview];
 }
 
 - (void)handleRangeDragEnded:(EZWaveformRangeSelector *)selector {
@@ -737,35 +766,79 @@ static UIColor *EZEditElectricBlue(void) {
     config.baseBackgroundColor = [EZEditElectricBlue() colorWithAlphaComponent:self.loopSelectionEnabled ? 0.50 : 0.16];
     self.loopButton.configuration = config;
     self.loopButton.accessibilityValue = self.loopSelectionEnabled ? @"On" : NSLocalizedString(@"EZTTSEdit.Off", nil);
-    if (!self.loopSelectionEnabled) [self stopLoopTimer];
 }
 
-- (void)startLoopTimer {
-    [self stopLoopTimer];
-    self.loopTimer = [NSTimer scheduledTimerWithTimeInterval:0.05
-                                                      target:self
-                                                    selector:@selector(loopTimerFired:)
-                                                    userInfo:nil
-                                                     repeats:YES];
+- (void)startPlaybackTimer {
+    [self stopPlaybackTimer];
+    self.playbackTimer = [NSTimer scheduledTimerWithTimeInterval:0.03
+                                                           target:self
+                                                         selector:@selector(playbackTimerFired:)
+                                                         userInfo:nil
+                                                          repeats:YES];
+    // Common modes: default-mode timers stall while the editor scrolls,
+    // letting playback run past the end marker.
+    [[NSRunLoop mainRunLoop] addTimer:self.playbackTimer forMode:NSRunLoopCommonModes];
 }
 
-- (void)stopLoopTimer {
-    [self.loopTimer invalidate];
-    self.loopTimer = nil;
+- (void)stopPlaybackTimer {
+    [self.playbackTimer invalidate];
+    self.playbackTimer = nil;
 }
 
-/// While a preview plays in loop mode, jump back to the selection start at
-/// the selection end. Reads the live fractions, so dragging a handle
-/// mid-loop retargets the loop. Self-cleans: any of the several places
-/// that stop and release the preview leave the timer to notice and die.
-- (void)loopTimerFired:(NSTimer *)timer {
+/// Selection bounds in seconds for a player. Fractions are read live, so
+/// the markers always mean the same audio the user sees selected.
+- (NSTimeInterval)selectionStartTimeForPlayer:(AVAudioPlayer *)player {
+    NSTimeInterval duration = player.duration > 0 ? player.duration : self.entry.duration;
+    return duration * self.rangeSelector.startFraction;
+}
+
+- (NSTimeInterval)selectionEndTimeForPlayer:(AVAudioPlayer *)player {
+    NSTimeInterval duration = player.duration > 0 ? player.duration : self.entry.duration;
+    return duration * self.rangeSelector.endFraction;
+}
+
+/// Moves the waveform playhead to the player's position (or the start
+/// marker when nothing is loaded), with the played-region tint spanning
+/// only from the start marker to the playhead.
+- (void)updatePlayhead {
     AVAudioPlayer *player = self.previewPlayer;
-    if (!player || !self.loopSelectionEnabled) { [self stopLoopTimer]; return; }
-    NSTimeInterval loopEnd = self.entry.duration * self.rangeSelector.endFraction;
-    if (player.currentTime >= loopEnd) {
-        player.currentTime = self.entry.duration * self.rangeSelector.startFraction;
-        if (!player.isPlaying) [player play];
+    CGFloat fraction = self.rangeSelector.startFraction;
+    if (player && player.duration > 0) {
+        fraction = (CGFloat)(player.currentTime / player.duration);
     }
+    self.editWaveformView.progressStart = self.rangeSelector.startFraction;
+    [self.editWaveformView setProgress:fraction animated:NO];
+}
+
+/// Pauses in place: playhead stays where playback stopped so the user
+/// can fine-tune the markers against that exact spot, then resume.
+- (void)pausePreview {
+    [self.previewPlayer pause];
+    [self stopPlaybackTimer];
+    [self updatePlayhead];
+    [self refreshTransportBar];
+}
+
+/// While a preview plays, move the playhead along the waveform and stop
+/// (or loop) exactly at the end marker — playback never sounds outside
+/// the selection. Self-cleans when the preview is released elsewhere.
+- (void)playbackTimerFired:(NSTimer *)timer {
+    AVAudioPlayer *player = self.previewPlayer;
+    if (!player) { [self stopPlaybackTimer]; return; }
+    // Anticipatory threshold: at 2x rate a 30 ms tick spans 60 ms of
+    // audio, so stopping at end-0.01 sounds past the marker.
+    NSTimeInterval lookahead = 0.03 * MAX(1.0, (double)player.rate) + 0.01;
+    if (player.isPlaying && player.currentTime >= [self selectionEndTimeForPlayer:player] - lookahead) {
+        if (self.loopSelectionEnabled) {
+            player.currentTime = [self selectionStartTimeForPlayer:player];
+        } else {
+            [player pause];
+            player.currentTime = [self selectionEndTimeForPlayer:player];
+            [self stopPlaybackTimer];
+        }
+    }
+    [self updatePlayhead];
+    [self refreshTransportBar];
 }
 
 - (void)updateActionRowVisibility {
@@ -1354,6 +1427,8 @@ static UIColor *EZEditElectricBlue(void) {
     if (self.previewPlayer) {
         [self.previewPlayer stop];
         self.previewPlayer = nil;
+        [self stopPlaybackTimer];
+        [self updatePlayhead];
     }
     AVAudioUnitTimePitch *rateUnit = [[AVAudioUnitTimePitch alloc] init];
     rateUnit.rate = rate;
@@ -1397,6 +1472,7 @@ static UIColor *EZEditElectricBlue(void) {
     self.transportPlayPauseButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.transportPlayPauseButton.tintColor = [EZTheme goldColor];
     self.transportPlayPauseButton.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.PlayOrPause", nil);
+    self.transportPlayPauseButton.accessibilityHint = NSLocalizedString(@"EZTTSEdit.PlaysOnlyBetweenMarkers", nil);
     [self.transportPlayPauseButton addTarget:self action:@selector(transportPlayPauseTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.transportBar addSubview:self.transportPlayPauseButton];
 
@@ -1413,16 +1489,18 @@ static UIColor *EZEditElectricBlue(void) {
     self.transportTimeLabel.textAlignment = NSTextAlignmentCenter;
     [self.transportBar addSubview:self.transportTimeLabel];
 
+    self.transportShowingPause = YES; // sentinel: force first icon set
     [self refreshTransportBar];
 }
 
 - (void)startTransportTimer {
     [self stopTransportTimer];
-    self.transportTimer = [NSTimer scheduledTimerWithTimeInterval:0.25
+    self.transportTimer = [NSTimer scheduledTimerWithTimeInterval:0.05
                                                            target:self
                                                          selector:@selector(refreshTransportBar)
                                                          userInfo:nil
                                                           repeats:YES];
+    [[NSRunLoop mainRunLoop] addTimer:self.transportTimer forMode:NSRunLoopCommonModes];
 }
 
 - (void)stopTransportTimer {
@@ -1432,25 +1510,39 @@ static UIColor *EZEditElectricBlue(void) {
 
 - (void)refreshTransportBar {
     AVAudioPlayer *player = self.previewPlayer;
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:30 weight:UIImageSymbolWeightSemibold];
-    [self.transportPlayPauseButton setImage:[UIImage systemImageNamed:(player.isPlaying ? @"pause.fill" : @"play.fill") withConfiguration:config]
-                                   forState:UIControlStateNormal];
-    NSTimeInterval current = player ? player.currentTime : 0;
+    if (player.isPlaying != self.transportShowingPause) {
+        self.transportShowingPause = player.isPlaying;
+        UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:30 weight:UIImageSymbolWeightSemibold];
+        [self.transportPlayPauseButton setImage:[UIImage systemImageNamed:(player.isPlaying ? @"pause.fill" : @"play.fill") withConfiguration:config]
+                                       forState:UIControlStateNormal];
+    }
+    // Time reads against the selection: playhead position / end marker.
+    NSTimeInterval current = player ? player.currentTime
+                                    : self.entry.duration * self.rangeSelector.startFraction;
+    NSTimeInterval end = self.entry.duration * self.rangeSelector.endFraction;
     self.transportTimeLabel.text = [NSString stringWithFormat:@"%@ / %@",
-        [self formattedTime:current], [self formattedTime:self.entry.duration]];
+        [self formattedTime:current], [self formattedTime:end]];
 }
 
 - (void)transportPlayPauseTapped {
     AVAudioPlayer *player = self.previewPlayer;
     if (!player) {
-        [self startScrubPreviewFromFraction:0.0];
+        [self startScrubPreviewFromFraction:self.rangeSelector.startFraction];
     } else if (player.isPlaying) {
-        [player pause];
-        [self stopLoopTimer];
+        [self pausePreview];
     } else {
+        // Resume where the playhead stopped, unless it sits outside the
+        // selection or parked on the end marker — then start over from
+        // the start marker.
+        NSTimeInterval start = [self selectionStartTimeForPlayer:player];
+        NSTimeInterval end = [self selectionEndTimeForPlayer:player];
+        if (player.currentTime < start || player.currentTime >= end - 0.02) {
+            player.currentTime = start;
+        }
         [player play];
-        if (self.loopSelectionEnabled) [self startLoopTimer];
+        [self startPlaybackTimer];
     }
+    [self updatePlayhead];
     [self refreshTransportBar];
 }
 
@@ -1460,15 +1552,22 @@ static UIColor *EZEditElectricBlue(void) {
 - (void)seekTransportBy:(NSTimeInterval)delta {
     AVAudioPlayer *player = self.previewPlayer;
     if (player) {
+        // Seeks stay inside the markers, same as playback.
+        NSTimeInterval start = [self selectionStartTimeForPlayer:player];
+        NSTimeInterval end = [self selectionEndTimeForPlayer:player];
         NSTimeInterval target = player.currentTime + delta;
-        target = MAX(0, MIN(target, MAX(0, self.entry.duration - 0.05)));
-        player.currentTime = target;
+        player.currentTime = MAX(start, MIN(target, MAX(start, end - 0.05)));
+        [self updatePlayhead];
         [self refreshTransportBar];
         return;
     }
-    // Nothing loaded yet: start a preview at the seek point.
-    CGFloat fraction = 0;
-    if (delta > 0 && self.entry.duration > 0) fraction = (CGFloat)(delta / self.entry.duration);
+    // Nothing loaded yet: start a preview at the seek point, clamped
+    // into the selection.
+    NSTimeInterval start = self.entry.duration * self.rangeSelector.startFraction;
+    NSTimeInterval end = self.entry.duration * self.rangeSelector.endFraction;
+    NSTimeInterval target = MAX(start, MIN(start + delta, MAX(start, end - 0.05)));
+    CGFloat fraction = self.entry.duration > 0 ? (CGFloat)(target / self.entry.duration)
+                                               : self.rangeSelector.startFraction;
     [self startScrubPreviewFromFraction:fraction];
     [self refreshTransportBar];
 }
@@ -1477,13 +1576,19 @@ static UIColor *EZEditElectricBlue(void) {
     if (player == self.previewPlayer) {
         if (self.loopSelectionEnabled) {
             // The selection runs to the end of the clip, so the player
-            // finished instead of the loop timer catching the end first —
-            // restart the loop from the selection start.
-            player.currentTime = self.entry.duration * self.rangeSelector.startFraction;
+            // finished instead of the playback timer catching the end
+            // first — restart the loop from the selection start.
+            player.currentTime = [self selectionStartTimeForPlayer:player];
             [player play];
+            [self startPlaybackTimer];
             return;
         }
-        self.previewPlayer = nil;
+        // Park on the end marker with the playhead showing it; pressing
+        // play again restarts from the start marker.
+        [self stopPlaybackTimer];
+        player.currentTime = [self selectionEndTimeForPlayer:player];
+        [self updatePlayhead];
+        [self refreshTransportBar];
     }
 }
 
@@ -1509,10 +1614,20 @@ static UIColor *EZEditElectricBlue(void) {
     player.delegate = self;
     player.enableRate = YES;
     player.rate = self.speedSlider.value;
-    // In loop mode a preview always starts at the selection start, whatever
-    // asked for it — the loop is the selection.
-    CGFloat startFraction = self.loopSelectionEnabled ? self.rangeSelector.startFraction : fraction;
-    player.currentTime = MAX(0, self.entry.duration * startFraction);
+    // Every preview is confined to the selection: in loop mode it always
+    // starts at the start marker, otherwise at the requested point
+    // clamped between the markers.
+    NSTimeInterval duration = player.duration > 0 ? player.duration : self.entry.duration;
+    // Clamp inside the end marker like seek does, so scrubbing to the
+    // marker does not start playback outside the selection.
+    CGFloat endLimit = self.rangeSelector.endFraction;
+    if (duration > 0) endLimit = MAX(self.rangeSelector.startFraction,
+                                     endLimit - (CGFloat)(0.05 / duration));
+    CGFloat startFraction = self.loopSelectionEnabled
+        ? self.rangeSelector.startFraction
+        : MAX(self.rangeSelector.startFraction,
+              MIN(fraction, endLimit));
+    player.currentTime = MAX(0, duration * startFraction);
     [player prepareToPlay];
     if (![player play]) {
         NSError *playbackError = [self errorWithCode:-31 message:NSLocalizedString(@"EZTTSEdit.TheAudioPlayerCouldNotStart", nil)];
@@ -1520,7 +1635,9 @@ static UIColor *EZEditElectricBlue(void) {
         return;
     }
     self.previewPlayer = player;
-    if (self.loopSelectionEnabled) [self startLoopTimer]; else [self stopLoopTimer];
+    [self startPlaybackTimer];
+    [self updatePlayhead];
+    [self refreshTransportBar];
 }
 
 #pragma mark - Change voice section
@@ -1989,6 +2106,7 @@ static const NSUInteger kEZNoiseHop = 512;
                 self.pendingNoiseData = audioData;
                 self.pendingNoiseURL = outputURL;
                 self.pendingNoiseSourceURL = sourceURL;
+                self.pendingNoiseGeneration = self.clipEditGeneration;
                 self.noisePreviewRow.hidden = NO;
                 self.noiseStatusLabel.text = NSLocalizedString(@"EZTTSEdit.PreviewThenApply", nil);
             } else {
@@ -2003,8 +2121,17 @@ static const NSUInteger kEZNoiseHop = 512;
     if (!url) return;
     [[EZMediaPlayerManager sharedManager] stop];
     [self.previewPlayer stop];
-    self.previewPlayer = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil];
-    [self.previewPlayer play];
+    AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil];
+    if (!player) return;
+    player.delegate = self;
+    player.enableRate = YES;
+    // Before/after previews obey the markers too.
+    player.currentTime = [self selectionStartTimeForPlayer:player];
+    self.previewPlayer = player;
+    [player play];
+    [self startPlaybackTimer];
+    [self updatePlayhead];
+    [self refreshTransportBar];
 }
 - (void)handleNoiseBeforeTapped { [self playNoisePreviewURL:self.audioURL]; }
 - (void)handleNoiseAfterTapped { [self playNoisePreviewURL:self.pendingNoiseURL]; }
@@ -2014,7 +2141,10 @@ static const NSUInteger kEZNoiseHop = 512;
     // Another edit may have replaced the clip while this preview was
     // waiting; applying would overwrite that newer clip with audio
     // denoised from the old one.
-    BOOL stale = ![self.pendingNoiseSourceURL isEqual:self.audioURL];
+    // URL equality alone is not content identity: a same-name,
+    // same-extension edit overwrites in place at the same path.
+    BOOL stale = ![self.pendingNoiseSourceURL isEqual:self.audioURL] ||
+                 self.pendingNoiseGeneration != self.clipEditGeneration;
     self.noisePreviewRow.hidden = YES;
     self.pendingNoiseData = nil;
     self.pendingNoiseURL = nil;
@@ -2033,6 +2163,10 @@ static const NSUInteger kEZNoiseHop = 512;
 }
 - (void)handleNoiseCancelTapped {
     [self.previewPlayer stop];
+    self.previewPlayer = nil;
+    [self stopPlaybackTimer];
+    [self updatePlayhead];
+    [self refreshTransportBar];
     self.noisePreviewRow.hidden = YES;
     self.pendingNoiseData = nil;
     self.pendingNoiseURL = nil;
@@ -2161,6 +2295,12 @@ static const NSUInteger kEZNoiseHop = 512;
                 return;
             }
             effectedBuffer.frameLength = totalFramesToRender;
+            // Zeroed up front: a short render must composite silence,
+            // never unrendered buffer contents.
+            for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
+                memset(effectedBuffer.floatChannelData[ch], 0,
+                       totalFramesToRender * sizeof(float));
+            }
         } else {
             NSString *tempName = [NSString stringWithFormat:@"effect_%.0f.caf", [[NSDate date] timeIntervalSince1970]];
             outputURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
@@ -2190,6 +2330,9 @@ static const NSUInteger kEZNoiseHop = 512;
             }
 
             if (partial) {
+                if (status == AVAudioEngineManualRenderingStatusInsufficientDataFromInputNode) {
+                    break; // short render: remainder stays the silence above
+                }
                 if (!renderBuffer.floatChannelData) {
                     renderLoopError = [self errorWithCode:-31 message:NSLocalizedString(@"EZTTSEdit.OfflineRenderingFailed", nil)];
                     break;
