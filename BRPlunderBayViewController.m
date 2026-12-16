@@ -61,6 +61,33 @@ static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(b
 @property (nonatomic) NSUInteger animationID, lineCelebrationID;
 @end
 
+
+// Picker card hero art as a blurred backdrop at 0.6 alpha, like the
+// classic custom machine's room image behind its cabinet.
+static UIView *BRPlunderCardBackdrop(UIView *host) {
+    NSString *path = [NSBundle.mainBundle pathForResource:@"plunder.jpg" ofType:@"b64" inDirectory:@"PickerArt"];
+    NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
+    NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+    UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
+    if (!image) return nil;
+    UIView *backdrop = [[UIView alloc] initWithFrame:host.bounds];
+    backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    backdrop.userInteractionEnabled = NO;
+    backdrop.isAccessibilityElement = NO;
+    UIImageView *art = [[UIImageView alloc] initWithImage:image];
+    art.frame = backdrop.bounds;
+    art.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    art.contentMode = UIViewContentModeScaleAspectFill;
+    art.alpha = 0.6;
+    [backdrop addSubview:art];
+    UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark]];
+    blur.frame = backdrop.bounds;
+    blur.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    blur.userInteractionEnabled = NO;
+    [backdrop addSubview:blur];
+    return backdrop;
+}
+
 @implementation BRPlunderBayViewController
 
 + (UIImage *)plunderSymbolImage:(NSString *)symbol {
@@ -141,6 +168,8 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside]; [BRSlotChrome applyToButton:button baseColor:color]; return button;
 }
 - (void)buildUI {
+    UIView *backdrop = BRPlunderCardBackdrop(self.view);
+    if (backdrop) [self.view insertSubview:backdrop atIndex:0];
     UIScrollView *scroll = [UIScrollView new]; scroll.translatesAutoresizingMaskIntoConstraints = NO; scroll.alwaysBounceVertical = YES; [self.view addSubview:scroll];
     // Reserve room for the chat bar pinned over the bottom of this screen,
     // so the last controls (Spin) can always scroll clear of it.

@@ -87,6 +87,33 @@ static UIImage *GMParticleImage(BOOL coin) {
     }];
 }
 
+
+// Picker card hero art as a blurred backdrop at 0.6 alpha, like the
+// classic custom machine's room image behind its cabinet.
+static UIView *GMCardBackdrop(UIView *host) {
+    NSString *path = [NSBundle.mainBundle pathForResource:@"mandarin.jpg" ofType:@"b64" inDirectory:@"PickerArt"];
+    NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
+    NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+    UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
+    if (!image) return nil;
+    UIView *backdrop = [[UIView alloc] initWithFrame:host.bounds];
+    backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    backdrop.userInteractionEnabled = NO;
+    backdrop.isAccessibilityElement = NO;
+    UIImageView *art = [[UIImageView alloc] initWithImage:image];
+    art.frame = backdrop.bounds;
+    art.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    art.contentMode = UIViewContentModeScaleAspectFill;
+    art.alpha = 0.6;
+    [backdrop addSubview:art];
+    UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark]];
+    blur.frame = backdrop.bounds;
+    blur.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    blur.userInteractionEnabled = NO;
+    [backdrop addSubview:blur];
+    return backdrop;
+}
+
 #pragma mark - Gradient view
 
 @interface GMGradientView : UIView
@@ -380,6 +407,8 @@ static UIImage *GMParticleImage(BOOL coin) {
     self.background.userInteractionEnabled = NO;
     self.background.gradientLayer.colors = @[(id)GMC(0x3B0610).CGColor, (id)GMC(0x12030A).CGColor];
     [self.view insertSubview:self.background atIndex:0];
+    UIView *backdrop = GMCardBackdrop(self.view);
+    if (backdrop) [self.view addSubview:backdrop];
 
     self.navigationItem.hidesBackButton = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:GMLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRGoldenMandarinSlot.Brainrot", nil)) action:@selector(backTapped)]];
