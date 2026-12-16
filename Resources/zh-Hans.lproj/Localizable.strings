@@ -2793,7 +2793,7 @@
 "EZImageGen.Failed" = "无法创建该图片。请重试。";
 "EZImageGen.RetryingFormat" = "连接已中断 — 正在重试（第 %ld 次，共 2 次）…";
 
-/* Snowflake redemption prompt (8 snowflakes = 1 coin) */
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
 "EZRewards.SnowRedeem.Title" = "使用雪花？";
 "EZRewards.SnowRedeem.Cost" = "费用：%1$ld 枚金币";
 "EZRewards.SnowRedeem.Balance" = "你的余额：%1$ld 枚金币";

@@ -2808,7 +2808,7 @@
 "EZImageGen.Failed" = "O görüntü oluşturulamadı. Lütfen tekrar deneyin.";
 "EZImageGen.RetryingFormat" = "Bağlantı kesildi — tekrar deneniyor (2 denemeden %ld)…";
 
-/* Snowflake redemption prompt (8 snowflakes = 1 coin) */
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
 "EZRewards.SnowRedeem.Title" = "Kar taneleri kullanılsın mı?";
 "EZRewards.SnowRedeem.Cost" = "Ücret: %1$ld jeton";
 "EZRewards.SnowRedeem.Balance" = "Bakiyen: %1$ld jeton";

@@ -2793,7 +2793,7 @@
 "EZImageGen.Failed" = "Không thể tạo hình ảnh đó. Vui lòng thử lại.";
 "EZImageGen.RetryingFormat" = "Kết nối bị gián đoạn — đang thử lại (%ld/2)…";
 
-/* Snowflake redemption prompt (8 snowflakes = 1 coin) */
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
 "EZRewards.SnowRedeem.Title" = "Dùng bông tuyết?";
 "EZRewards.SnowRedeem.Cost" = "Chi phí: %1$ld xu";
 "EZRewards.SnowRedeem.Balance" = "Số dư của bạn: %1$ld xu";

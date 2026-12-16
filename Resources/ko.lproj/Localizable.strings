@@ -2808,7 +2808,7 @@
 "EZImageGen.Failed" = "그 이미지를 만들 수 없었습니다. 다시 시도해 주세요.";
 "EZImageGen.RetryingFormat" = "연결이 중단되었습니다 — 다시 시도 중(2회 중 %ld회)…";
 
-/* Snowflake redemption prompt (8 snowflakes = 1 coin) */
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
 "EZRewards.SnowRedeem.Title" = "눈송이를 사용할까요?";
 "EZRewards.SnowRedeem.Cost" = "비용: %1$ld코인";
 "EZRewards.SnowRedeem.Balance" = "잔액: %1$ld코인";

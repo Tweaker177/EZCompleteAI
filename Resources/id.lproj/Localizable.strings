@@ -2808,7 +2808,7 @@
 "EZImageGen.Failed" = "Gambar itu tidak dapat dibuat. Silakan coba lagi.";
 "EZImageGen.RetryingFormat" = "Koneksi terputus — mencoba lagi (%ld dari 2)…";
 
-/* Snowflake redemption prompt (8 snowflakes = 1 coin) */
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
 "EZRewards.SnowRedeem.Title" = "Gunakan kepingan salju?";
 "EZRewards.SnowRedeem.Cost" = "Biaya: %1$ld koin";
 "EZRewards.SnowRedeem.Balance" = "Saldo kamu: %1$ld koin";

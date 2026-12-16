@@ -69,7 +69,7 @@ typedef void (^EZRewardsSnowflakeBlock)(void);
 - (void)activateBoostType:(NSString *)type seconds:(NSInteger)seconds completion:(EZRewardsCompletion)completion;
 
 /// Insufficient-coins rescue: quotes `cost` against the player's snowflakes
-/// (8 snowflakes = 1 coin; the quote syncs server-side, so fresh drops
+/// (4 snowflakes = 1 coin; the quote syncs server-side, so fresh drops
 /// count). When the flakes cover the exact shortfall, a styled card shows
 /// the cost, balance, shortfall and the exact snowflakes needed, and only
 /// spends them if the player taps Redeem. A successful redeem refreshes

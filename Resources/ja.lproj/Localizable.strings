@@ -2793,7 +2793,7 @@
 "EZImageGen.Failed" = "その画像を作成できませんでした。もう一度お試しください。";
 "EZImageGen.RetryingFormat" = "接続が中断されました — 再試行しています（2回中%ld回目）…";
 
-/* Snowflake redemption prompt (8 snowflakes = 1 coin) */
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
 "EZRewards.SnowRedeem.Title" = "雪の結晶を使いますか？";
 "EZRewards.SnowRedeem.Cost" = "コスト：%1$ldコイン";
 "EZRewards.SnowRedeem.Balance" = "残高：%1$ldコイン";

@@ -315,7 +315,7 @@ static NSDate *RVParseDate(NSString *s) {
 
 /// Shown only when the server marks an item spendable: snowflakes can
 /// cover AI features when the player is short on coins, at the rate the
-/// server reports in snowflake_redeem (8 snowflakes = 1 coin).
+/// server reports in snowflake_redeem (4 snowflakes = 1 coin).
 - (UIView *)snowflakeRedeemNoteForStatus:(NSDictionary *)status {
     BOOL spendable = NO;
     for (id entry in RVArray(status[@"items"])) {
@@ -325,7 +325,7 @@ static NSDate *RVParseDate(NSString *s) {
     if (!spendable) return nil;
     NSDictionary *redeem = RVDict(status[@"snowflake_redeem"]);
     NSInteger rate = [redeem[@"rate"] isKindOfClass:NSNumber.class] && RVInt(redeem[@"rate"]) > 0
-        ? RVInt(redeem[@"rate"]) : 8;
+        ? RVInt(redeem[@"rate"]) : 4;
     UIImage *flake = [UIImage systemImageNamed:@"snowflake"
                             withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightBold]];
     UIImageView *icon = [[UIImageView alloc] initWithImage:[flake imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];

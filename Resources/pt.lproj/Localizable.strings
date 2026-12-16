@@ -2795,7 +2795,7 @@
 "EZImageGen.Failed" = "Não foi possível criar essa imagem. Tente novamente.";
 "EZImageGen.RetryingFormat" = "Conexão interrompida — tentando novamente (%ld de 2)…";
 
-/* Snowflake redemption prompt (8 snowflakes = 1 coin) */
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
 "EZRewards.SnowRedeem.Title" = "Usar flocos de neve?";
 "EZRewards.SnowRedeem.Cost" = "Custo: %1$ld moedas";
 "EZRewards.SnowRedeem.Balance" = "Seu saldo: %1$ld moedas";

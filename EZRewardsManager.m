@@ -810,7 +810,7 @@ static UIImage *RWSparkImage(void) {
         NSInteger shortfall = RWInt(quote[@"shortfall"]);
         NSInteger flakes = RWInt(quote[@"snowflakes"]);
         NSInteger needed = RWInt(quote[@"snowflakes_needed"]);
-        NSInteger rate = RWIsNumber(quote[@"rate"]) && RWInt(quote[@"rate"]) > 0 ? RWInt(quote[@"rate"]) : 8;
+        NSInteger rate = RWIsNumber(quote[@"rate"]) && RWInt(quote[@"rate"]) > 0 ? RWInt(quote[@"rate"]) : 4;
         weakCostLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZRewards.SnowRedeem.Cost", nil), (long)cost];
         weakBalanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZRewards.SnowRedeem.Balance", nil), (long)balance];
         weakShortfallLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZRewards.SnowRedeem.Shortfall", nil), (long)shortfall];
