@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.56",
+          "buildVersion": "7.2.56",
+          "date": "2026-12-16",
+          "localizedDescription": "## What's Changed\n* Dubbing: export off the main thread, catch still-oversized sources before upload, even watermark render size by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/608\n* Replace GPT-6.2 Astra with GPT-6.3 Astra in the model picker by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/609\n* Standalone audio editor: import audio, TTS history and Sound FX sources by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/610\n* Voice cloning: auto-normalize sample before upload by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/611\n* Player: loading watchdog with one automatic reload by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/612\n* Memory caps for GIF decode and image caches; editor metadata guard by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/613\n* Audio editor and player watchdog fixes from commit review by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/614\n* Keep prompt visible after rename; fit Normalize label at full size by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/615\n* Store: fit title beside Restore, wrap web-store sale line, comma-format balance by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/616\n* Leaderboard: visible entry on slot picker and in lounge chat header by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/617\n* Clip editor: effects apply inside the selection markers by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/618\n* Send image_source_available as JSON bool with stable image_source_id by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/619\n* Store: restore Usage Log in nav bar by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/620\n* Image edits: resume interrupted previews instead of dumping an error by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/621\n* Publish/Unpublish songs and Remove from Featured in Music…",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.56/EZCompleteUI-7.2.56-release.ipa",
+          "size": 15100253,
+          "sha256": "6feb6e02e33e927376be58b078b5e2f084b9f1e5b86200a63d1364d98a48b321",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.54",
           "buildVersion": "7.2.54",
           "date": "2026-12-14",
