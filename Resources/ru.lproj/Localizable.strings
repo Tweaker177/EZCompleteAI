@@ -2833,3 +2833,19 @@
 "EZUsage.AIChatPremium" = "Чат ИИ (Premium)";
 "EZUsage.Dubbing" = "Дубляж";
 "EZUsage.AIMusic" = "Музыка ИИ";
+
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "Использовать снежинки?";
+"EZRewards.SnowRedeem.Cost" = "Стоимость: %1$ld монет";
+"EZRewards.SnowRedeem.Balance" = "Ваш баланс: %1$ld монет";
+"EZRewards.SnowRedeem.Shortfall" = "Не хватает: %1$ld монет";
+"EZRewards.SnowRedeem.Amount" = "Обменять %1$ld снежинок на %2$ld монет.";
+"EZRewards.SnowRedeem.Rate" = "%1$ld снежинок = 1 монета.";
+"EZRewards.SnowRedeem.BeforeAfter" = "Снежинки: %1$ld → %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "Обменять %1$ld снежинок";
+"EZRewards.SnowRedeem.Redeeming" = "Обмен...";
+"EZRewards.SnowRedeem.GetCoins" = "Получить монеты";
+"EZRewards.SnowRedeem.NotNow" = "Не сейчас";
+"EZRewards.SnowRedeem.Changed" = "Суммы изменились. Проверьте новый итог перед обменом.";
+"EZRewards.SnowRedeem.Failed" = "Это не завершилось. Попробуйте снова; один и тот же запрос не может потратить снежинки дважды.";
+"EZRewards.SnowRedeem.RewardsNote" = "Снежинки могут покрыть функции ИИ, когда не хватает монет: %1$ld снежинок = 1 монета. Перед тратой вас спросят.";

@@ -313,6 +313,36 @@ static NSDate *RVParseDate(NSString *s) {
     return [self cardContaining:row];
 }
 
+/// Shown only when the server marks an item spendable: snowflakes can
+/// cover AI features when the player is short on coins, at the rate the
+/// server reports in snowflake_redeem (4 snowflakes = 1 coin).
+- (UIView *)snowflakeRedeemNoteForStatus:(NSDictionary *)status {
+    BOOL spendable = NO;
+    for (id entry in RVArray(status[@"items"])) {
+        NSDictionary *item = RVDict(entry);
+        if (item && RVBool(item[@"spendable"])) { spendable = YES; break; }
+    }
+    if (!spendable) return nil;
+    NSDictionary *redeem = RVDict(status[@"snowflake_redeem"]);
+    NSInteger rate = [redeem[@"rate"] isKindOfClass:NSNumber.class] && RVInt(redeem[@"rate"]) > 0
+        ? RVInt(redeem[@"rate"]) : 4;
+    UIImage *flake = [UIImage systemImageNamed:@"snowflake"
+                            withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightBold]];
+    UIImageView *icon = [[UIImageView alloc] initWithImage:[flake imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
+    icon.tintColor = [UIColor colorWithRed:0.56 green:0.83 blue:0.96 alpha:1];
+    icon.contentMode = UIViewContentModeScaleAspectFit;
+    [icon.widthAnchor constraintEqualToConstant:30].active = YES;
+    [icon setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    UILabel *note = [self labelWithText:[NSString stringWithFormat:
+                        NSLocalizedString(@"EZRewards.SnowRedeem.RewardsNote", nil), (long)rate]
+                                   size:14 weight:UIFontWeightMedium color:EZTheme.primaryTextColor];
+    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[icon, note]];
+    row.axis = UILayoutConstraintAxisHorizontal;
+    row.alignment = UIStackViewAlignmentCenter;
+    row.spacing = 10;
+    return [self cardContaining:row];
+}
+
 - (UIView *)announcementsToggleRow {
     UIStackView *texts = [[UIStackView alloc] init];
     texts.axis = UILayoutConstraintAxisVertical;
@@ -521,6 +551,8 @@ static NSDate *RVParseDate(NSString *s) {
     [self.stack addArrangedSubview:[self walletRowForStatus:status]];
     [self.stack addArrangedSubview:[self sectionTitle:NSLocalizedString(@"EZRewards.Collection", nil)]];
     [self.stack addArrangedSubview:[self collectionForItems:RVArray(status[@"items"]) ?: @[]]];
+    UIView *snowflakeNote = [self snowflakeRedeemNoteForStatus:status];
+    if (snowflakeNote) [self.stack addArrangedSubview:snowflakeNote];
     [self.stack addArrangedSubview:[self announcementsToggleRow]];
     [self.stack addArrangedSubview:[self sectionTitle:NSLocalizedString(@"EZRewards.Boosts", nil)]];
     [self.stack addArrangedSubview:[self boostsForStatus:status]];

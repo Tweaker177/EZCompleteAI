@@ -2833,3 +2833,19 @@
 "EZUsage.AIChatPremium" = "AI 聊天（Premium）";
 "EZUsage.Dubbing" = "配音";
 "EZUsage.AIMusic" = "AI 音樂";
+
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "使用雪花？";
+"EZRewards.SnowRedeem.Cost" = "費用：%1$ld 枚金幣";
+"EZRewards.SnowRedeem.Balance" = "你的餘額：%1$ld 枚金幣";
+"EZRewards.SnowRedeem.Shortfall" = "還差：%1$ld 枚金幣";
+"EZRewards.SnowRedeem.Amount" = "用 %1$ld 片雪花兌換 %2$ld 枚金幣。";
+"EZRewards.SnowRedeem.Rate" = "%1$ld 片雪花 = 1 枚金幣。";
+"EZRewards.SnowRedeem.BeforeAfter" = "雪花：%1$ld → %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "兌換 %1$ld 片雪花";
+"EZRewards.SnowRedeem.Redeeming" = "兌換中...";
+"EZRewards.SnowRedeem.GetCoins" = "取得金幣";
+"EZRewards.SnowRedeem.NotNow" = "暫不";
+"EZRewards.SnowRedeem.Changed" = "金額已變更。兌換前請確認新的總數。";
+"EZRewards.SnowRedeem.Failed" = "未完成。請重試；同一請求不會重複消耗你的雪花。";
+"EZRewards.SnowRedeem.RewardsNote" = "金幣不足時，雪花可以支付 AI 功能：%1$ld 片雪花 = 1 枚金幣。消耗前會先徵求你的確認。";

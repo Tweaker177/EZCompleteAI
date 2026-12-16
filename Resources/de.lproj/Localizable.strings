@@ -2818,3 +2818,19 @@
 "EZUsage.AIChatPremium" = "KI-Chat (Premium)";
 "EZUsage.Dubbing" = "Synchronisation";
 "EZUsage.AIMusic" = "KI-Musik";
+
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "Schneeflocken verwenden?";
+"EZRewards.SnowRedeem.Cost" = "Kosten: %1$ld Münzen";
+"EZRewards.SnowRedeem.Balance" = "Dein Guthaben: %1$ld Münzen";
+"EZRewards.SnowRedeem.Shortfall" = "Es fehlen: %1$ld Münzen";
+"EZRewards.SnowRedeem.Amount" = "%1$ld Schneeflocken für %2$ld Münzen einlösen.";
+"EZRewards.SnowRedeem.Rate" = "%1$ld Schneeflocken = 1 Münze.";
+"EZRewards.SnowRedeem.BeforeAfter" = "Schneeflocken: %1$ld → %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "%1$ld Schneeflocken einlösen";
+"EZRewards.SnowRedeem.Redeeming" = "Wird eingelöst...";
+"EZRewards.SnowRedeem.GetCoins" = "Münzen holen";
+"EZRewards.SnowRedeem.NotNow" = "Nicht jetzt";
+"EZRewards.SnowRedeem.Changed" = "Die Beträge haben sich geändert. Prüfe die neue Summe vor dem Einlösen.";
+"EZRewards.SnowRedeem.Failed" = "Das wurde nicht abgeschlossen. Versuche es erneut; dieselbe Anfrage kann deine Schneeflocken nicht zweimal ausgeben.";
+"EZRewards.SnowRedeem.RewardsNote" = "Schneeflocken können KI-Funktionen abdecken, wenn dir Münzen fehlen: %1$ld Schneeflocken = 1 Münze. Du wirst gefragt, bevor welche ausgegeben werden.";

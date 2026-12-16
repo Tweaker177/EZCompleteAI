@@ -2820,3 +2820,19 @@
 "EZUsage.AIChatPremium" = "Chat com IA (Premium)";
 "EZUsage.Dubbing" = "Dublagem";
 "EZUsage.AIMusic" = "Música com IA";
+
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "Usar flocos de neve?";
+"EZRewards.SnowRedeem.Cost" = "Custo: %1$ld moedas";
+"EZRewards.SnowRedeem.Balance" = "Seu saldo: %1$ld moedas";
+"EZRewards.SnowRedeem.Shortfall" = "Faltam: %1$ld moedas";
+"EZRewards.SnowRedeem.Amount" = "Resgate %1$ld flocos de neve por %2$ld moedas.";
+"EZRewards.SnowRedeem.Rate" = "%1$ld flocos de neve = 1 moeda.";
+"EZRewards.SnowRedeem.BeforeAfter" = "Flocos de neve: %1$ld → %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "Resgatar %1$ld flocos de neve";
+"EZRewards.SnowRedeem.Redeeming" = "Resgatando...";
+"EZRewards.SnowRedeem.GetCoins" = "Obter moedas";
+"EZRewards.SnowRedeem.NotNow" = "Agora não";
+"EZRewards.SnowRedeem.Changed" = "Os valores mudaram. Confira o novo total antes de resgatar.";
+"EZRewards.SnowRedeem.Failed" = "Isso não foi concluído. Tente de novo; a mesma solicitação não pode gastar seus flocos duas vezes.";
+"EZRewards.SnowRedeem.RewardsNote" = "Flocos de neve podem cobrir recursos de IA quando faltam moedas: %1$ld flocos = 1 moeda. Você será consultado antes de gastar qualquer um.";

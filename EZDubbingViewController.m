@@ -3,6 +3,7 @@
 #import "EZDubbingService.h"
 #import "EZAuthManager.h"
 #import "EZEntitlementManager.h"
+#import "EZRewardsManager.h"
 #import "EZTheme.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <AVFoundation/AVFoundation.h>
@@ -1099,7 +1100,8 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
             [user isEqualToString:[EZAuthManager shared].userId]) {
             NSString *key = [@"EZDubbing.pending." stringByAppendingString:user];
             NSDictionary *saved = [[NSUserDefaults standardUserDefaults] objectForKey:key];
-            if ([saved[@"id"] isEqualToString:jobID]) {
+            BOOL jobRetained = [saved[@"id"] isEqualToString:jobID];
+            if (jobRetained) {
                 [[NSUserDefaults standardUserDefaults] removeObjectForKey:key];
                 if (self.wavURL) [[NSFileManager defaultManager] removeItemAtURL:self.wavURL error:nil];
                 self.wavURL = wav;
@@ -1133,7 +1135,21 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                 self.fileLabel.text = self.sourceIsVideo ? NSLocalizedString(@"EZDubbing.PreparedAudioAndVideoRetainedAdd", nil) : NSLocalizedString(@"EZDubbing.PreparedAudioRetainedAddCoinsAnd", nil);
             }
             self.messageLabel.text = NSLocalizedString(@"EZDubbing.NotEnoughCoinsNoCoinsWere", nil);
-            [self alert:NSLocalizedString(@"EZDubbing.NotEnoughCoins", nil) message:error.localizedDescription];
+            // The prepared job is retained above, so snowflakes can cover
+            // the estimated cost (21 coins per 10 seconds) and Create
+            // retries with the same audio, video pairing and language.
+            NSInteger snowCost = (NSInteger)ceil(self.duration * 21.0 / 10.0);
+            if (jobRetained && snowCost > 0) {
+                NSString *alertMessage = error.localizedDescription;
+                [[EZRewardsManager shared] offerSnowflakeRedemptionForCost:snowCost
+                                                                 presenter:self
+                                                                     retry:^{ [self startDub]; }
+                                                                  fallback:^{
+                    [self alert:NSLocalizedString(@"EZDubbing.NotEnoughCoins", nil) message:alertMessage];
+                }];
+            } else {
+                [self alert:NSLocalizedString(@"EZDubbing.NotEnoughCoins", nil) message:error.localizedDescription];
+            }
             return;
         }
         if (error || ![job[@"id"] isEqualToString:jobID]) {

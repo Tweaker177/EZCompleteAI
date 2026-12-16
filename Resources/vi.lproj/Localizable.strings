@@ -2818,3 +2818,19 @@
 "EZUsage.AIChatPremium" = "Chat AI (Premium)";
 "EZUsage.Dubbing" = "Lồng tiếng";
 "EZUsage.AIMusic" = "Nhạc AI";
+
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "Dùng bông tuyết?";
+"EZRewards.SnowRedeem.Cost" = "Chi phí: %1$ld xu";
+"EZRewards.SnowRedeem.Balance" = "Số dư của bạn: %1$ld xu";
+"EZRewards.SnowRedeem.Shortfall" = "Còn thiếu: %1$ld xu";
+"EZRewards.SnowRedeem.Amount" = "Đổi %1$ld bông tuyết lấy %2$ld xu.";
+"EZRewards.SnowRedeem.Rate" = "%1$ld bông tuyết = 1 xu.";
+"EZRewards.SnowRedeem.BeforeAfter" = "Bông tuyết: %1$ld → %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "Đổi %1$ld bông tuyết";
+"EZRewards.SnowRedeem.Redeeming" = "Đang đổi...";
+"EZRewards.SnowRedeem.GetCoins" = "Nhận xu";
+"EZRewards.SnowRedeem.NotNow" = "Để sau";
+"EZRewards.SnowRedeem.Changed" = "Số lượng đã thay đổi. Kiểm tra tổng mới trước khi đổi.";
+"EZRewards.SnowRedeem.Failed" = "Việc này chưa hoàn tất. Thử lại; cùng một yêu cầu không thể tiêu bông tuyết của bạn hai lần.";
+"EZRewards.SnowRedeem.RewardsNote" = "Bông tuyết có thể chi trả tính năng AI khi bạn thiếu xu: %1$ld bông tuyết = 1 xu. Bạn sẽ được hỏi trước khi bất kỳ bông tuyết nào bị tiêu.";

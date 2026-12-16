@@ -18,6 +18,8 @@
 #import "EZSupabaseConfig.h"
 #import "EZTheme.h"
 #import "EZCoinPotView.h"
+#import "EZEntitlementManager.h"
+#import "EZCoinStoreViewController.h"
 
 NSNotificationName const EZRewardsDidUpdateNotification = @"EZRewardsDidUpdateNotification";
 NSNotificationName const EZRewardsDidDropNotification = @"EZRewardsDidDropNotification";
@@ -31,6 +33,8 @@ static NSDictionary *RWDict(id v) { return [v isKindOfClass:NSDictionary.class] 
 static NSArray *RWArray(id v) { return [v isKindOfClass:NSArray.class] ? v : nil; }
 static NSString *RWString(id v) { return [v isKindOfClass:NSString.class] ? v : @""; }
 static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerValue)] ? [v integerValue] : 0; }
+static BOOL RWBool(id v) { return [v respondsToSelector:@selector(boolValue)] && [v boolValue]; }
+static BOOL RWIsNumber(id v) { return [v isKindOfClass:NSNumber.class]; }
 
 /// Full-window container that lets touches through everywhere except its subviews.
 @interface RWPassthroughView : UIView
@@ -52,6 +56,9 @@ static NSInteger RWInt(id v) { return [v respondsToSelector:@selector(integerVal
 @property (nonatomic) BOOL showingBanner;
 @property (nonatomic, strong) NSMutableSet<NSString *> *knownDoneTasks;          // task ids already seen ready or claimed
 @property (nonatomic) BOOL haveTaskBaseline;
+@property (nonatomic) BOOL snowflakeOfferInFlight;
+@property (nonatomic) NSInteger lastSnowflakeAutoRetryCost;
+@property (nonatomic, strong, nullable) NSDate *lastSnowflakeAutoRetryDate;
 - (void)showNextBanner;
 - (BOOL)rewardsScreenIsVisible;
 @end
@@ -109,10 +116,20 @@ static NSString * const kItemAnnouncementsKey = @"EZRewardsItemAnnouncementsEnab
 
 - (void)performAction:(NSString *)action params:(NSDictionary *)params attempt:(NSInteger)attempt
            completion:(EZRewardsCompletion)completion {
+    [self performAction:action params:params attempt:attempt
+        completionWithStatus:^(NSDictionary *json, NSString *errorMessage, NSInteger status) {
+        completion(errorMessage ? nil : json, errorMessage);
+    }];
+}
+
+/// Same request, but the caller also gets the HTTP status and the parsed
+/// body on failure (the snowflake redeem needs both to spot a 409).
+- (void)performAction:(NSString *)action params:(NSDictionary *)params attempt:(NSInteger)attempt
+    completionWithStatus:(void (^)(NSDictionary *json, NSString *errorMessage, NSInteger status))completion {
     [[EZAuthManager shared] getValidAccessToken:^(NSString *token, NSError *tokenError) {
         if (token.length == 0) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                completion(nil, NSLocalizedStringWithDefaultValue(@"EZRewards.Error.SignIn", nil, NSBundle.mainBundle, @"Sign in to see your rewards.", nil));
+                completion(nil, NSLocalizedStringWithDefaultValue(@"EZRewards.Error.SignIn", nil, NSBundle.mainBundle, @"Sign in to see your rewards.", nil), 0);
             });
             return;
         }
@@ -130,12 +147,14 @@ static NSString * const kItemAnnouncementsKey = @"EZRewardsItemAnnouncementsEnab
         [[[EZRewardsManager session] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *networkError) {
             NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
             BOOL transient = networkError != nil || status == 502 || status == 503 || status == 504;
-            // Only reads and syncs retry. A claim that timed out may already have paid,
-            // so it reports the failure and lets the player refresh instead.
+            // Only reads and syncs retry, plus the snowflake redeem: it
+            // carries an idempotency key, so a retry cannot spend twice.
+            // A claim that timed out may already have paid, so it reports
+            // the failure and lets the player refresh instead.
             BOOL safeToRetry = ![action isEqualToString:@"claim"];
             if (transient && safeToRetry && attempt < 2) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                    [self performAction:action params:params attempt:attempt + 1 completion:completion];
+                    [self performAction:action params:params attempt:attempt + 1 completionWithStatus:completion];
                 });
                 return;
             }
@@ -144,13 +163,11 @@ static NSString * const kItemAnnouncementsKey = @"EZRewardsItemAnnouncementsEnab
             NSString *message = nil;
             if (networkError) {
                 message = NSLocalizedStringWithDefaultValue(@"EZRewards.Error.Network", nil, NSBundle.mainBundle, @"Connection problem. Try again in a moment.", nil);
-                json = nil;
             } else if (!(status >= 200 && status < 300 && json)) {
                 message = RWString(json[@"reason"]).length ? RWString(json[@"reason"])
                     : NSLocalizedStringWithDefaultValue(@"EZRewards.Error.Generic", nil, NSBundle.mainBundle, @"Rewards are temporarily unavailable.", nil);
-                json = nil;
             }
-            dispatch_async(dispatch_get_main_queue(), ^{ completion(json, message); });
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(json, message, status); });
         }] resume];
     }];
 }
@@ -310,6 +327,23 @@ static UILabel *RWLabel(NSString *text, CGFloat size, UIFontWeight weight, UICol
     label.textAlignment = NSTextAlignmentCenter;
     label.numberOfLines = 0;
     return label;
+}
+
+/// Full-width card button. The title wraps at full size instead of
+/// shrinking or truncating in long locales.
+static UIButton *RWButton(NSString *title, UIColor *background, UIColor *foreground) {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:title forState:UIControlStateNormal];
+    [button setTitleColor:foreground forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+    button.titleLabel.numberOfLines = 0;
+    button.titleLabel.textAlignment = NSTextAlignmentCenter;
+    button.titleLabel.adjustsFontSizeToFitWidth = NO;
+    button.backgroundColor = background;
+    button.layer.cornerRadius = 12;
+    button.contentEdgeInsets = UIEdgeInsetsMake(12, 14, 12, 14);
+    [button.heightAnchor constraintGreaterThanOrEqualToConstant:48].active = YES;
+    return button;
 }
 
 static UIImage *RWDotImage(CGFloat diameter) {
@@ -586,6 +620,344 @@ static UIImage *RWSparkImage(void) {
         [parts addObject:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.ForLdMin", nil), name.length ? name : key, (long)minutes]];
     }
     return [parts componentsJoinedByString:@"  ·  "];
+}
+
+
+#pragma mark - Snowflake redemption
+
+/// Quotes `cost` against the player's snowflakes. The server syncs first,
+/// so drops that just landed already count; no client sync is needed.
+- (void)quoteSnowflakeCost:(NSInteger)cost
+                completion:(void (^)(NSDictionary *quote, NSString *errorMessage, NSInteger status))completion {
+    [self performAction:@"quote" params:@{@"cost": @(cost)} attempt:1
+        completionWithStatus:^(NSDictionary *json, NSString *errorMessage, NSInteger status) {
+        completion(RWDict(json[@"quote"]), errorMessage, status);
+    }];
+}
+
+- (void)redeemSnowflakeCost:(NSInteger)cost
+             idempotencyKey:(NSString *)idempotencyKey
+                 completion:(void (^)(NSDictionary *json, NSString *errorMessage, NSInteger status))completion {
+    [self performAction:@"redeem"
+                 params:@{@"cost": @(cost), @"idempotency_key": idempotencyKey ?: @""}
+                attempt:1
+        completionWithStatus:completion];
+}
+
+- (void)offerSnowflakeRedemptionForCost:(NSInteger)cost
+                              presenter:(UIViewController *)presenter
+                                  retry:(EZRewardsSnowflakeBlock)retry
+                               fallback:(EZRewardsSnowflakeBlock)fallback {
+    if (cost <= 0 || !presenter || self.snowflakeOfferInFlight) {
+        if (fallback) fallback();
+        return;
+    }
+    self.snowflakeOfferInFlight = YES;
+    __weak typeof(self) weakSelf = self;
+    __weak UIViewController *weakPresenter = presenter;
+    // Every exit goes through here so the in-flight flag always clears
+    // before the caller's retry / fallback runs.
+    void (^finishWith)(EZRewardsSnowflakeBlock) = ^(EZRewardsSnowflakeBlock block) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (strongSelf) strongSelf.snowflakeOfferInFlight = NO;
+        if (block) block();
+    };
+
+    [self quoteSnowflakeCost:cost completion:^(NSDictionary *quote, NSString *errorMessage, NSInteger status) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        UIViewController *strongPresenter = weakPresenter;
+        if (!strongSelf || !strongPresenter || errorMessage || !quote ||
+            !RWIsNumber(quote[@"balance"]) || !RWIsNumber(quote[@"shortfall"]) ||
+            !RWIsNumber(quote[@"snowflakes"]) || !RWIsNumber(quote[@"snowflakes_needed"])) {
+            finishWith(fallback);
+            return;
+        }
+        NSInteger shortfall = RWInt(quote[@"shortfall"]);
+        if (shortfall <= 0) {
+            // The cached balance was stale and the player can already
+            // afford this. Retry once; if the feature still reports
+            // insufficient for the same cost right after, fall through
+            // instead of looping between the feature and this quote.
+            BOOL justRetried = strongSelf.lastSnowflakeAutoRetryCost == cost &&
+                strongSelf.lastSnowflakeAutoRetryDate &&
+                [strongSelf.lastSnowflakeAutoRetryDate timeIntervalSinceNow] > -120;
+            if (justRetried || !retry) {
+                finishWith(fallback);
+                return;
+            }
+            strongSelf.lastSnowflakeAutoRetryCost = cost;
+            strongSelf.lastSnowflakeAutoRetryDate = [NSDate date];
+            finishWith(retry);
+            return;
+        }
+        if (!RWBool(quote[@"can_cover"]) || RWInt(quote[@"snowflakes_needed"]) <= 0) {
+            finishWith(fallback);
+            return;
+        }
+        [strongSelf showSnowflakeCardForCost:cost quote:quote presenter:strongPresenter
+                                       retry:retry fallback:fallback finish:finishWith];
+    }];
+}
+
+- (void)showSnowflakeCardForCost:(NSInteger)cost
+                           quote:(NSDictionary *)initialQuote
+                       presenter:(UIViewController *)presenter
+                           retry:(EZRewardsSnowflakeBlock)retry
+                        fallback:(EZRewardsSnowflakeBlock)fallback
+                          finish:(void (^)(EZRewardsSnowflakeBlock))finish {
+    UIWindow *window = presenter.view.window ?: [self activeWindow];
+    if (!window) {
+        finish(fallback);
+        return;
+    }
+    UIColor *accent = [UIColor colorWithRed:0.56 green:0.83 blue:0.96 alpha:1];
+    UIColor *navy = [UIColor colorWithRed:0.05 green:0.11 blue:0.24 alpha:1];
+
+    UIView *overlay = [[UIView alloc] initWithFrame:window.bounds];
+    overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.alpha = 0;
+    [window addSubview:overlay];
+
+    UIView *card = [self celebrationCardWithAccent:accent];
+    [overlay addSubview:card];
+
+    UIScrollView *scroll = [[UIScrollView alloc] init];
+    scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    scroll.alwaysBounceVertical = NO;
+    [card addSubview:scroll];
+
+    UIImage *flake = [UIImage systemImageNamed:@"snowflake"
+                            withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:34 weight:UIImageSymbolWeightBold]];
+    UIImageView *icon = [[UIImageView alloc] initWithImage:[flake imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
+    icon.tintColor = accent;
+    icon.contentMode = UIViewContentModeScaleAspectFit;
+    [icon.heightAnchor constraintEqualToConstant:44].active = YES;
+
+    UILabel *title = RWLabel(NSLocalizedString(@"EZRewards.SnowRedeem.Title", nil), 20, UIFontWeightHeavy, UIColor.whiteColor);
+    UILabel *costLabel = RWLabel(@"", 15, UIFontWeightMedium, [UIColor colorWithWhite:1 alpha:0.9]);
+    UILabel *balanceLabel = RWLabel(@"", 15, UIFontWeightMedium, [UIColor colorWithWhite:1 alpha:0.9]);
+    UILabel *shortfallLabel = RWLabel(@"", 15, UIFontWeightMedium, [UIColor colorWithWhite:1 alpha:0.9]);
+    UILabel *amountLabel = RWLabel(@"", 16, UIFontWeightSemibold, EZTheme.goldColor);
+    UILabel *rateLabel = RWLabel(@"", 13, UIFontWeightMedium, [UIColor colorWithWhite:1 alpha:0.65]);
+    UILabel *beforeAfterLabel = RWLabel(@"", 15, UIFontWeightMedium, accent);
+    UILabel *statusLabel = RWLabel(@"", 13, UIFontWeightMedium, [UIColor colorWithRed:1 green:0.55 blue:0.5 alpha:1]);
+    statusLabel.hidden = YES;
+    for (UILabel *label in @[costLabel, balanceLabel, shortfallLabel]) label.textAlignment = NSTextAlignmentLeft;
+
+    UIButton *redeemButton = RWButton(@"", EZTheme.goldColor, navy);
+    UIButton *getCoinsButton = RWButton(NSLocalizedString(@"EZRewards.SnowRedeem.GetCoins", nil),
+                                        [UIColor colorWithWhite:1 alpha:0.14], UIColor.whiteColor);
+    UIButton *notNowButton = RWButton(NSLocalizedString(@"EZRewards.SnowRedeem.NotNow", nil),
+                                      UIColor.clearColor, [UIColor colorWithWhite:1 alpha:0.75]);
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[
+        icon, title, costLabel, balanceLabel, shortfallLabel, amountLabel,
+        rateLabel, beforeAfterLabel, statusLabel, redeemButton, getCoinsButton, notNowButton]];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 8;
+    [stack setCustomSpacing:12 afterView:title];
+    [stack setCustomSpacing:14 afterView:beforeAfterLabel];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [scroll addSubview:stack];
+
+    NSLayoutConstraint *preferredWidth = [card.widthAnchor constraintEqualToAnchor:overlay.widthAnchor constant:-32];
+    preferredWidth.priority = UILayoutPriorityDefaultHigh;
+    // The card wraps the content when it fits and caps at the safe area
+    // (scrolling) when long locales or a short screen need more room.
+    NSLayoutConstraint *fitHeight = [scroll.heightAnchor constraintEqualToAnchor:stack.heightAnchor];
+    fitHeight.priority = UILayoutPriorityDefaultHigh;
+    [NSLayoutConstraint activateConstraints:@[
+        [card.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+        [card.widthAnchor constraintLessThanOrEqualToConstant:360],
+        preferredWidth,
+        fitHeight,
+        [card.topAnchor constraintGreaterThanOrEqualToAnchor:overlay.safeAreaLayoutGuide.topAnchor constant:16],
+        [card.bottomAnchor constraintLessThanOrEqualToAnchor:overlay.safeAreaLayoutGuide.bottomAnchor constant:-16],
+        [scroll.topAnchor constraintEqualToAnchor:card.topAnchor constant:16],
+        [scroll.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-16],
+        [scroll.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:18],
+        [scroll.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-18],
+        [stack.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor],
+        [stack.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor],
+        [stack.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor],
+        [stack.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor],
+        [stack.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor],
+    ]];
+
+    // Weak aliases for the blocks below: the overlay hierarchy owns the
+    // views, and button actions must not retain them back into a cycle.
+    __weak UILabel *weakCostLabel = costLabel;
+    __weak UILabel *weakBalanceLabel = balanceLabel;
+    __weak UILabel *weakShortfallLabel = shortfallLabel;
+    __weak UILabel *weakAmountLabel = amountLabel;
+    __weak UILabel *weakRateLabel = rateLabel;
+    __weak UILabel *weakBeforeAfterLabel = beforeAfterLabel;
+    __weak UILabel *weakStatusLabel = statusLabel;
+    __weak UIButton *weakRedeemButton = redeemButton;
+    __weak UIButton *weakGetCoinsButton = getCoinsButton;
+    __weak UIButton *weakNotNowButton = notNowButton;
+    __weak UIView *weakOverlay = overlay;
+
+    __block NSDictionary *quote = initialQuote;
+    __block NSString *redeemKey = NSUUID.UUID.UUIDString.lowercaseString;
+    __block BOOL busy = NO;
+    __block BOOL dismissed = NO;
+
+    void (^updateLabels)(void) = ^{
+        NSInteger balance = RWInt(quote[@"balance"]);
+        NSInteger shortfall = RWInt(quote[@"shortfall"]);
+        NSInteger flakes = RWInt(quote[@"snowflakes"]);
+        NSInteger needed = RWInt(quote[@"snowflakes_needed"]);
+        NSInteger rate = RWIsNumber(quote[@"rate"]) && RWInt(quote[@"rate"]) > 0 ? RWInt(quote[@"rate"]) : 4;
+        weakCostLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZRewards.SnowRedeem.Cost", nil), (long)cost];
+        weakBalanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZRewards.SnowRedeem.Balance", nil), (long)balance];
+        weakShortfallLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZRewards.SnowRedeem.Shortfall", nil), (long)shortfall];
+        weakAmountLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZRewards.SnowRedeem.Amount", nil),
+                            (long)needed, (long)shortfall];
+        weakRateLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZRewards.SnowRedeem.Rate", nil), (long)rate];
+        weakBeforeAfterLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZRewards.SnowRedeem.BeforeAfter", nil),
+                                 (long)flakes, (long)MAX(0, flakes - needed)];
+        [weakRedeemButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.SnowRedeem.RedeemButton", nil), (long)needed]
+                      forState:UIControlStateNormal];
+    };
+    updateLabels();
+
+    __weak typeof(self) weakSelf = self;
+    __weak UIViewController *weakPresenter = presenter;
+    void (^dismissThen)(EZRewardsSnowflakeBlock) = ^(EZRewardsSnowflakeBlock block) {
+        if (dismissed) return;
+        dismissed = YES;
+        BOOL reduceMotion = UIAccessibilityIsReduceMotionEnabled();
+        [UIView animateWithDuration:reduceMotion ? 0 : 0.25 animations:^{
+            weakOverlay.alpha = 0;
+        } completion:^(BOOL finished) {
+            [weakOverlay removeFromSuperview];
+            finish(block);
+        }];
+    };
+
+    [notNowButton addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) {
+        if (!busy) dismissThen(nil);
+    }] forControlEvents:UIControlEventTouchUpInside];
+
+    [getCoinsButton addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) {
+        if (busy) return;
+        dismissThen(^{
+            UIViewController *top = weakPresenter;
+            while (top.presentedViewController && !top.presentedViewController.isBeingDismissed) {
+                top = top.presentedViewController;
+            }
+            if (!top) return;
+            EZCoinStoreViewController *store = [[EZCoinStoreViewController alloc] init];
+            store.showLowCoinsWarning = YES;
+            UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:store];
+            nav.modalPresentationStyle = UIModalPresentationFormSheet;
+            [top presentViewController:nav animated:YES completion:nil];
+        });
+    }] forControlEvents:UIControlEventTouchUpInside];
+
+    [redeemButton addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || busy) return;
+        busy = YES;
+        weakStatusLabel.hidden = YES;
+        weakRedeemButton.enabled = NO;
+        weakGetCoinsButton.enabled = NO;
+        weakNotNowButton.enabled = NO;
+        [weakRedeemButton setTitle:NSLocalizedString(@"EZRewards.SnowRedeem.Redeeming", nil)
+                      forState:UIControlStateNormal];
+
+        void (^failWithStatus)(NSString *) = ^(NSString *text) {
+            busy = NO;
+            weakStatusLabel.text = text;
+            weakStatusLabel.hidden = NO;
+            weakRedeemButton.enabled = YES;
+            weakGetCoinsButton.enabled = YES;
+            weakNotNowButton.enabled = YES;
+            updateLabels();
+            [weakRedeemButton setTitle:NSLocalizedString(@"EZRewards.TryAgain", nil)
+                              forState:UIControlStateNormal];
+        };
+
+        [strongSelf redeemSnowflakeCost:cost idempotencyKey:redeemKey
+                             completion:^(NSDictionary *json, NSString *errorMessage, NSInteger status) {
+            if (status == 409) {
+                // Balance or flakes moved since the quote. Re-quote and
+                // show the new exact amount for a fresh confirmation;
+                // never redeem at an amount the player did not see.
+                [strongSelf quoteSnowflakeCost:cost
+                                    completion:^(NSDictionary *newQuote, NSString *quoteError, NSInteger quoteStatus) {
+                    if (quoteError || !newQuote || !RWIsNumber(newQuote[@"shortfall"])) {
+                        failWithStatus(NSLocalizedString(@"EZRewards.SnowRedeem.Failed", nil));
+                        return;
+                    }
+                    if (RWInt(newQuote[@"shortfall"]) <= 0) {
+                        strongSelf.lastSnowflakeAutoRetryCost = cost;
+                        strongSelf.lastSnowflakeAutoRetryDate = [NSDate date];
+                        dismissThen(retry ?: fallback);
+                        return;
+                    }
+                    if (!RWBool(newQuote[@"can_cover"]) || RWInt(newQuote[@"snowflakes_needed"]) <= 0) {
+                        dismissThen(fallback);
+                        return;
+                    }
+                    quote = newQuote;
+                    redeemKey = NSUUID.UUID.UUIDString.lowercaseString;
+                    busy = NO;
+                    weakRedeemButton.enabled = YES;
+                    weakGetCoinsButton.enabled = YES;
+                    weakNotNowButton.enabled = YES;
+                    updateLabels();
+                    weakStatusLabel.text = NSLocalizedString(@"EZRewards.SnowRedeem.Changed", nil);
+                    weakStatusLabel.hidden = NO;
+                }];
+                return;
+            }
+            BOOL redeemed = RWBool(json[@"redeemed"]) || RWInt(json[@"coins_credited"]) > 0;
+            if (errorMessage || !redeemed) {
+                // Same idempotency key on the next tap, so a request that
+                // landed but whose answer was lost cannot spend twice.
+                failWithStatus(NSLocalizedString(@"EZRewards.SnowRedeem.Failed", nil));
+                return;
+            }
+            strongSelf.lastSnowflakeAutoRetryCost = cost;
+            strongSelf.lastSnowflakeAutoRetryDate = [NSDate date];
+            BOOL haveBalance = RWIsNumber(json[@"balance"]);
+            if (haveBalance) {
+                [[EZEntitlementManager shared] applyKnownBalance:RWInt(json[@"balance"])];
+                if (RWDict(strongSelf.latest)) {
+                    NSMutableDictionary *latest = [strongSelf.latest mutableCopy];
+                    latest[@"balance"] = json[@"balance"];
+                    strongSelf.latest = latest;
+                    [[NSNotificationCenter defaultCenter]
+                        postNotificationName:EZRewardsDidUpdateNotification object:strongSelf];
+                }
+            }
+            // Refresh the collection counts behind the retry; the quote
+            // already synced server-side, so this only catches the
+            // client cache up and cannot replay drop celebrations.
+            [strongSelf syncNow:nil];
+            if (haveBalance) {
+                dismissThen(retry);
+            } else {
+                [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
+                    dispatch_async(dispatch_get_main_queue(), ^{ dismissThen(retry); });
+                }];
+            }
+        }];
+    }] forControlEvents:UIControlEventTouchUpInside];
+
+    BOOL reduceMotion = UIAccessibilityIsReduceMotionEnabled();
+    if (!reduceMotion) card.transform = CGAffineTransformMakeScale(0.92, 0.92);
+    [UIView animateWithDuration:reduceMotion ? 0 : 0.3 delay:0 usingSpringWithDamping:0.82
+          initialSpringVelocity:0.4 options:UIViewAnimationOptionCurveEaseOut animations:^{
+        overlay.alpha = 1;
+        card.transform = CGAffineTransformIdentity;
+    } completion:nil];
+    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification,
+                                    NSLocalizedString(@"EZRewards.SnowRedeem.Title", nil));
 }
 
 #pragma mark - Celebrations

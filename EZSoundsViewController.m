@@ -11,6 +11,7 @@
 #import "helpers.h"
 #import "EZAuthManager.h"
 #import "EZEntitlementManager.h"
+#import "EZRewardsManager.h"
 #import "EZMediaPlayerManager.h"
 #import "EZSoundLibraryManager.h"
 #import "EZFeaturedSoundsViewController.h"
@@ -1045,9 +1046,25 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
                     }
                 }
                 [self setGenerating:NO status:nil];
+                NSString *alertMessage = reason ?: error.localizedDescription
+                    ?: NSLocalizedString(@"EZSounds.GenericError", nil);
+                NSNumber *snowCost = [json[@"cost"] isKindOfClass:NSNumber.class] ? json[@"cost"] : nil;
+                if (http.statusCode == 402 && snowCost.integerValue > 0) {
+                    // Snowflakes can cover the exact shortfall; redeeming
+                    // retries this same sound, otherwise the alert below
+                    // shows exactly as before.
+                    [[EZRewardsManager shared] offerSnowflakeRedemptionForCost:snowCost.integerValue
+                                                                     presenter:self
+                                                                         retry:^{
+                        [self generateSoundWithPrompt:prompt seconds:seconds loop:loop];
+                    } fallback:^{
+                        [self showAlertTitle:NSLocalizedString(@"EZSounds.ErrorTitle", nil)
+                                     message:alertMessage];
+                    }];
+                    return;
+                }
                 [self showAlertTitle:NSLocalizedString(@"EZSounds.ErrorTitle", nil)
-                             message:(reason ?: error.localizedDescription
-                                      ?: NSLocalizedString(@"EZSounds.GenericError", nil))];
+                             message:alertMessage];
                 return;
             }
             NSString *b64 = [json[@"audio_b64"] isKindOfClass:NSString.class] ? json[@"audio_b64"] : nil;
