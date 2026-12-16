@@ -1285,6 +1285,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 @property (nonatomic, strong) UITableView             *tableView;
 
 @property (nonatomic, strong) UIView                  *headerView;
+@property (nonatomic, assign) CGFloat                 storeTitleRowHeight;   // Full-width title row at the top of the header; everything below shifts by this
 
 @property (nonatomic, strong) UIView                  *promoBannerView;
 
@@ -1601,18 +1602,11 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     }
 
     self.title = self.season.storeTitle ?: NSLocalizedString(@"EZCoinStore.Title", @"Coin store navigation title");
-    {
-        // Web header treatment: "EZ" gold, the rest white, centered.
-        NSString *fullTitle = self.title ?: @"";
-        NSMutableAttributedString *styledTitle = [[NSMutableAttributedString alloc] initWithString:fullTitle attributes:@{ NSFontAttributeName: [UIFont boldSystemFontOfSize:22], NSForegroundColorAttributeName: [UIColor whiteColor] }];
-        NSRange ezRange = [fullTitle rangeOfString:@"EZ"];
-        if (ezRange.location != NSNotFound) [styledTitle addAttribute:NSForegroundColorAttributeName value:EZStoreGoldColor() range:ezRange];
-        UILabel *titleLabel = [[UILabel alloc] init];
-        titleLabel.attributedText = styledTitle;
-        titleLabel.textAlignment = NSTextAlignmentCenter;
-        [titleLabel sizeToFit];
-        self.navigationItem.titleView = titleLabel;
-    }
+    // The title lives in a full-width row at the top of the table header
+    // (setupUI), not the navigation bar: Ledger / Usage Log (and Restore
+    // Purchases in App Store builds) crowd the bar and truncated it to
+    // "EZ Coin Sto…". The bar keeps only those buttons.
+    self.navigationItem.title = @"";
 
     self.view.backgroundColor = EZStoreNavyColor();
 
@@ -1783,7 +1777,11 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         CGFloat width = CGRectGetWidth(self.view.bounds);
 
-        self.seasonEmitterLayer.frame = self.view.bounds;
+        // Snow starts below the navigation bar so flakes never draw
+        // over the Ledger / Usage Log buttons.
+        CGFloat topInset = self.view.safeAreaInsets.top;
+        self.seasonOverlayView.frame = CGRectMake(0, topInset, width, MAX(0, CGRectGetHeight(self.view.bounds) - topInset));
+        self.seasonEmitterLayer.frame = self.seasonOverlayView.bounds;
         self.seasonEmitterLayer.emitterPosition = CGPointMake(width / 2.0, -14.0);
         self.seasonEmitterLayer.emitterSize = CGSizeMake(MAX(width, 1.0), 1.0);
 
@@ -1903,6 +1901,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     self.webStoreSlotVisible = NO;
 
     self.title = self.season.storeTitle ?: NSLocalizedString(@"EZCoinStore.Title", @"Coin store navigation title");
+    self.navigationItem.title = @"";
 
     [self buildItems];
 
@@ -2686,7 +2685,21 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     CGFloat promoOffset = self.isPromoActive ? [self promoBannerHeight] : 0;
 
     static CGFloat const kStoreControlsHeight = 48.0;
-    CGFloat headerHeight = 62 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight;
+
+    // Full-width title row (see viewDidLoad): measured at full size,
+    // wrapping to a second line when a locale runs long — never
+    // truncated, never squeezed to fit.
+    NSString *fullTitle = self.title ?: @"";
+    NSMutableAttributedString *styledTitle = [[NSMutableAttributedString alloc] initWithString:fullTitle attributes:@{ NSFontAttributeName: [UIFont boldSystemFontOfSize:22], NSForegroundColorAttributeName: [UIColor whiteColor] }];
+    NSRange ezRange = [fullTitle rangeOfString:@"EZ"];
+    if (ezRange.location != NSNotFound) [styledTitle addAttribute:NSForegroundColorAttributeName value:EZStoreGoldColor() range:ezRange];
+    CGFloat titleTextHeight = ceil([styledTitle boundingRectWithSize:CGSizeMake(MAX(0, self.view.bounds.size.width - 32), CGFLOAT_MAX)
+                                                              options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
+                                                              context:nil].size.height);
+    self.storeTitleRowHeight = titleTextHeight + 16.0;
+    CGFloat titleRowHeight = self.storeTitleRowHeight;
+
+    CGFloat headerHeight = titleRowHeight + 62 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight;
 
     // Winter gets a decoration strip at the bottom of the header: a snowman
     // between two evergreens, in the empty band above the first section.
@@ -2701,17 +2714,25 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     self.headerView.backgroundColor = self.season.headerColor ?: EZStoreNavyColor();
 
+    UILabel *storeTitleLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, 8, MAX(0, self.view.bounds.size.width - 32), titleTextHeight)];
+    storeTitleLabel.attributedText = styledTitle;
+    storeTitleLabel.textAlignment = NSTextAlignmentCenter;
+    storeTitleLabel.numberOfLines = 0;
+    storeTitleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    storeTitleLabel.adjustsFontSizeToFitWidth = NO;
+    [self.headerView addSubview:storeTitleLabel];
+
     if (self.isPromoActive) {
 
         UIView *promoBanner = [self buildPromoBannerView];
         CGRect promoFrame = promoBanner.frame;
-        promoFrame.origin.y = kStoreControlsHeight;
+        promoFrame.origin.y = titleRowHeight + kStoreControlsHeight;
         promoBanner.frame = promoFrame;
         [self.headerView addSubview:promoBanner];
 
     }
 
-    self.balanceLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 8 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight, self.view.bounds.size.width, 22)];
+    self.balanceLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, titleRowHeight + 8 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight, self.view.bounds.size.width, 22)];
     
     self.balanceLabel.adjustsFontSizeToFitWidth = YES;
     
@@ -2731,7 +2752,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     // the user ran out mid-session (triggeringFeatureName is set by the caller)
 
-    self.warningLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 34 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight, self.view.bounds.size.width, 28)];
+    self.warningLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, titleRowHeight + 34 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight, self.view.bounds.size.width, 28)];
     
     self.warningLabel.adjustsFontSizeToFitWidth = YES;
     
@@ -2824,7 +2845,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     // stops short of the Usage Log button on the right.
     if (self.season.greeting.length > 0) {
 
-        UILabel *greetingLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, 0, MAX(0, self.view.bounds.size.width - 16 - 150), 24.0)];
+        UILabel *greetingLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, titleRowHeight, MAX(0, self.view.bounds.size.width - 16 - 150), 24.0)];
 
         greetingLabel.text      = self.season.greeting;
 
@@ -3181,7 +3202,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     [self.headerView addSubview:self.dailyCoinsButton];
     [NSLayoutConstraint activateConstraints:@[
         [self.dailyCoinsButton.leadingAnchor constraintEqualToAnchor:self.headerView.leadingAnchor constant:16],
-        [self.dailyCoinsButton.centerYAnchor constraintEqualToAnchor:self.headerView.topAnchor constant:(self.season.greeting.length > 0 ? 36.0 : 24.0)],
+        [self.dailyCoinsButton.centerYAnchor constraintEqualToAnchor:self.headerView.topAnchor constant:(self.storeTitleRowHeight + (self.season.greeting.length > 0 ? 36.0 : 24.0))],
         [self.dailyCoinsButton.trailingAnchor constraintLessThanOrEqualToAnchor:self.headerView.trailingAnchor constant:-16],
         [self.dailyCoinsButton.widthAnchor constraintLessThanOrEqualToAnchor:self.headerView.widthAnchor multiplier:0.52],
     ]];
@@ -3626,7 +3647,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         CGRect frame = subview.frame;
 
-        if (frame.origin.y >= 48.0) {
+        if (frame.origin.y >= 48.0 + self.storeTitleRowHeight) {
 
             frame.origin.y += delta;
 
@@ -3646,7 +3667,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         [self.headerView addSubview:self.webStoreButton];
 
-        self.webStoreButton.frame = CGRectMake(16, 48.0 + 12.0, buttonWidth, buttonHeight);
+        self.webStoreButton.frame = CGRectMake(16, self.storeTitleRowHeight + 48.0 + 12.0, buttonWidth, buttonHeight);
         self.webStoreButton.layer.cornerRadius = buttonHeight / 2.0;
 
         [self startWebStorePulse];
