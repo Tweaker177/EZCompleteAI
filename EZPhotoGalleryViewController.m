@@ -3166,6 +3166,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 @property (nonatomic, assign) NSInteger              columnCount;
 @property (nonatomic, strong) UILabel               *emptyLabel;
 @property (nonatomic, strong) UILabel               *countLabel;
+@property (nonatomic, strong) UILabel               *headerTitleLabel;
 @property (nonatomic, strong) UIBarButtonItem       *selectButton;
 @property (nonatomic, strong) UIBarButtonItem       *selectionMenuButton;
 @property (nonatomic, strong) UIView                *selectionActionOverlay;
@@ -3306,11 +3307,35 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 }
 
 - (void)styleNavBar {
-    // Music-video pick mode has no nav title: the Make Video button already
-    // says it, and a title squeezed between the bar buttons only truncates.
-    self.title = self.chatAttachmentSelectionMode
+    // The title lives in a full-width header row under the nav bar, not in
+    // the bar itself: close + plus on the leading side and count/Select (or
+    // ellipsis/Done while selecting) on the trailing side squeeze the
+    // centered nav title until it truncates ("Photo G…"). The header row
+    // gives the title the whole width at full size, wrapping to a second
+    // line instead of shrinking when a locale runs long.
+    // Music-video pick mode has no title: the Make Video button already
+    // says it.
+    self.title = nil;
+    self.view.backgroundColor = [EZTheme chatBackgroundColor];
+    NSString *headerTitle = self.chatAttachmentSelectionMode
         ? @"Attach from Gallery"
         : (self.musicVideoPickMode ? nil : NSLocalizedString(@"EZGallery.Title", nil));
+    self.headerTitleLabel = [[UILabel alloc] init];
+    self.headerTitleLabel.text = headerTitle;
+    self.headerTitleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
+    self.headerTitleLabel.textColor = [UIColor whiteColor];
+    self.headerTitleLabel.textAlignment = NSTextAlignmentCenter;
+    self.headerTitleLabel.numberOfLines = 0;
+    self.headerTitleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    self.headerTitleLabel.adjustsFontSizeToFitWidth = NO;
+    self.headerTitleLabel.hidden = headerTitle.length == 0;
+    self.headerTitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.headerTitleLabel];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.headerTitleLabel.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:8],
+        [self.headerTitleLabel.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:20],
+        [self.headerTitleLabel.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-20],
+    ]];
 
     self.navigationController.navigationBar.standardAppearance   = [EZTheme navigationBarAppearance];
     self.navigationController.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
@@ -3355,14 +3380,22 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 
     self.collectionView = [[UICollectionView alloc] initWithFrame:self.view.bounds
                                              collectionViewLayout:self.layout];
-    self.collectionView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     self.collectionView.backgroundColor  = [EZTheme chatBackgroundColor];
     self.collectionView.delegate         = self;
     self.collectionView.dataSource       = self;
     self.collectionView.alwaysBounceVertical = YES;
     self.collectionView.allowsMultipleSelection = YES;
     [self.collectionView registerClass:[EZGalleryCell class] forCellWithReuseIdentifier:kGalleryCellID];
+    self.collectionView.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:self.collectionView];
+    // Grid starts below the header title row (hidden in music-video pick
+    // mode, where its height collapses to zero).
+    [NSLayoutConstraint activateConstraints:@[
+        [self.collectionView.topAnchor constraintEqualToAnchor:self.headerTitleLabel.bottomAnchor constant:8],
+        [self.collectionView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.collectionView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.collectionView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+    ]];
 }
 
 - (void)setupEmptyState {
