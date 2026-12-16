@@ -1607,6 +1607,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     // Purchases in App Store builds) crowd the bar and truncated it to
     // "EZ Coin Sto…". The bar keeps only those buttons.
     self.navigationItem.title = @"";
+    self.navigationItem.backButtonTitle = self.title;
 
     self.view.backgroundColor = EZStoreNavyColor();
 
@@ -1902,6 +1903,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     self.title = self.season.storeTitle ?: NSLocalizedString(@"EZCoinStore.Title", @"Coin store navigation title");
     self.navigationItem.title = @"";
+    self.navigationItem.backButtonTitle = self.title;
 
     [self buildItems];
 
@@ -2720,6 +2722,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     storeTitleLabel.numberOfLines = 0;
     storeTitleLabel.lineBreakMode = NSLineBreakByWordWrapping;
     storeTitleLabel.adjustsFontSizeToFitWidth = NO;
+    storeTitleLabel.accessibilityTraits |= UIAccessibilityTraitHeader;
     [self.headerView addSubview:storeTitleLabel];
 
     if (self.isPromoActive) {
