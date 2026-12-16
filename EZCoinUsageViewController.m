@@ -144,6 +144,7 @@ static NSString *friendlyFeatureName(NSString *feature) {
         @"brainrot_penny_slots": @"EZCoin Penny Slots",
         @"brainrot_plunder_slots": @"Plunder Bay Slots",
         @"brainrot_golden_mandarin_slots": @"Golden Mandarin Slots",
+        @"brainrot_lucky_gat_slots": @"Lucky Gat Slots",
         @"brainrot_phoenix_pavilion_slots": @"Phoenix Pavilion Slots",
         @"brainrot_starlight_odyssey_slots": @"Starlight Odyssey Slots",
         @"brainrot_penguin_parade_slots": @"Penguin Parade Slots",

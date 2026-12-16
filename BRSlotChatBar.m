@@ -38,6 +38,7 @@ static NSString *BRChatWinGameName(NSString *feature) {
         @"brainrot_penny_slots": @"Penny Pit",
         @"brainrot_plunder_slots": @"Plunder Bay",
         @"brainrot_golden_mandarin_slots": @"Golden Mandarin",
+        @"brainrot_lucky_gat_slots": @"Lucky Gat",
         @"brainrot_phoenix_pavilion_slots": @"Phoenix Pavilion",
         @"brainrot_penguin_parade_slots": @"Penguin Parade",
         @"brainrot_starlight_odyssey_slots": @"Starlight Odyssey",
