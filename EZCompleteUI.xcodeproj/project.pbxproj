@@ -38,6 +38,10 @@
 		8C09ADF10000000000000001 /* BRSafariArt.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADF10000000000000002 /* BRSafariArt.m */; };
 		8C09ADF10000000000000003 /* BRSafariAudio.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADF10000000000000004 /* BRSafariAudio.m */; };
 		8C09ADF10000000000000005 /* BRSafariSlotViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADF10000000000000006 /* BRSafariSlotViewController.m */; };
+		8C09ADF20000000000000001 /* BRLuckyGatArt.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADF20000000000000002 /* BRLuckyGatArt.m */; };
+		8C09ADF20000000000000003 /* BRLuckyGatAudio.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADF20000000000000004 /* BRLuckyGatAudio.m */; };
+		8C09ADF20000000000000005 /* BRLuckyGatEngine.c in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADF20000000000000006 /* BRLuckyGatEngine.c */; };
+		8C09ADF20000000000000007 /* BRLuckyGatSlotViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADF20000000000000008 /* BRLuckyGatSlotViewController.m */; };
 		8C09ACEB30AF8CDD00F964F8 /* BRGoldenMandarinSlotViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACBA30AF880500F964F8 /* BRGoldenMandarinSlotViewController.m */; };
 		8C09ACEC30AF8CDD00F964F8 /* BRPlunderBayViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACB530AF880400F964F8 /* BRPlunderBayViewController.m */; };
 		8C09ACED30AF8CDD00F964F8 /* BRPhoenixPavilionArt.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACA730AF880200F964F8 /* BRPhoenixPavilionArt.m */; };
@@ -230,6 +234,10 @@
 		8C09ADF10000000000000002 /* BRSafariArt.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRSafariArt.m; sourceTree = "<group>"; };
 		8C09ADF10000000000000004 /* BRSafariAudio.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRSafariAudio.m; sourceTree = "<group>"; };
 		8C09ADF10000000000000006 /* BRSafariSlotViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRSafariSlotViewController.m; sourceTree = "<group>"; };
+		8C09ADF20000000000000002 /* BRLuckyGatArt.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRLuckyGatArt.m; sourceTree = "<group>"; };
+		8C09ADF20000000000000004 /* BRLuckyGatAudio.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRLuckyGatAudio.m; sourceTree = "<group>"; };
+		8C09ADF20000000000000006 /* BRLuckyGatEngine.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = BRLuckyGatEngine.c; sourceTree = "<group>"; };
+		8C09ADF20000000000000008 /* BRLuckyGatSlotViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRLuckyGatSlotViewController.m; sourceTree = "<group>"; };
 		8C09ACBF30AF880500F964F8 /* EZLocalFileTools.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZLocalFileTools.m; sourceTree = "<group>"; };
 		C422045A8BFF4436A8EF73B8 /* EZFileConvertTools.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZFileConvertTools.m; sourceTree = "<group>"; };
 		8C09ACFA30AF8DF200F964F8 /* EZMemorySummaryViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZMemorySummaryViewController.m; sourceTree = "<group>"; };
@@ -428,6 +436,10 @@
 				8C09ADF10000000000000002 /* BRSafariArt.m */,
 				8C09ADF10000000000000004 /* BRSafariAudio.m */,
 				8C09ADF10000000000000006 /* BRSafariSlotViewController.m */,
+				8C09ADF20000000000000002 /* BRLuckyGatArt.m */,
+				8C09ADF20000000000000004 /* BRLuckyGatAudio.m */,
+				8C09ADF20000000000000006 /* BRLuckyGatEngine.c */,
+				8C09ADF20000000000000008 /* BRLuckyGatSlotViewController.m */,
 				8C09ACA730AF880200F964F8 /* BRPhoenixPavilionArt.m */,
 				8C09ACAD30AF880300F964F8 /* BRPhoenixPavilionAudio.m */,
 				8C09ACBC30AF880500F964F8 /* BRPhoenixPavilionEngine.c */,
@@ -762,6 +774,10 @@
 				8C09ADF10000000000000001 /* BRSafariArt.m in Sources */,
 				8C09ADF10000000000000003 /* BRSafariAudio.m in Sources */,
 				8C09ADF10000000000000005 /* BRSafariSlotViewController.m in Sources */,
+				8C09ADF20000000000000001 /* BRLuckyGatArt.m in Sources */,
+				8C09ADF20000000000000003 /* BRLuckyGatAudio.m in Sources */,
+				8C09ADF20000000000000005 /* BRLuckyGatEngine.c in Sources */,
+				8C09ADF20000000000000007 /* BRLuckyGatSlotViewController.m in Sources */,
 				A20000000000000000000012 /* iCarousel.m in Sources */,
 				A20000000000000000000013 /* ViewController+EZTitleResolver.m in Sources */,
 				A20000000000000000000014 /* UIViewController+EZViewDidLayoutSwizzle.m in Sources */,
