@@ -9,6 +9,24 @@
 //   blackjack) store a multi-line audit trail in each row's prompt field, so
 //   those rows get taller cells.
 //
+// Changes (coin usage fix):
+//   - Refunded rows now show a green "+N coins refunded" line (net 0 when the
+//     refund covers the charge) and "Balance after charge", instead of a bare
+//     debit next to "refunded automatically". Reads coins_refunded when the
+//     server sends it; until then falls back to the error text. The summary
+//     total is net of refunds.
+//   - Superseded pending image placeholders (image_low/medium/high rows that
+//     never resolve once the real image row lands) are dropped so each image
+//     job shows once; a genuinely in-flight placeholder shows "In progress…"
+//     with no debit, since nothing has been charged yet.
+//   - Cell rebuilt as a vertical stack with automatic row height: date on its
+//     own line, prompt/detail wrap at full size, no overlapping or squeezed
+//     labels, slot/blackjack audit text fully visible.
+//   - Titles come from prefix rules (image_* is always "Image Generation";
+//     the model and quality live in the small detail line only), chat rows
+//     show token counts instead of a per-unit breakdown, and every number is
+//     comma-formatted for the current locale.
+//
 // Changes from v6.7:
 //   - Added the "brainrot_blackjack" feature: friendly name "Blackjack" and a
 //     🃏 icon. Each blackjack row shows bet, "You vs Dealer" totals and the
@@ -64,7 +82,39 @@ static UIColor *EZUCard(void) { return [EZTheme cardColor]; }
 static UIColor *EZUGold(void) { return [EZTheme goldColor]; }
 static UIColor *EZUMuted(void){ return [[EZTheme secondaryTextColor] colorWithAlphaComponent:0.75]; }
 
+#define EZULOC(key, fallback) \
+    NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, fallback, nil)
+
+// Comma-grouped number for display ("404,991"), current locale.
+static NSString *EZUNum(NSInteger value) {
+    static NSNumberFormatter *formatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        formatter = [NSNumberFormatter new];
+        formatter.numberStyle = NSNumberFormatterDecimalStyle;
+        formatter.locale = [NSLocale currentLocale];
+    });
+    return [formatter stringFromNumber:@(value)]
+        ?: [NSString stringWithFormat:@"%ld", (long)value];
+}
+
+static NSString *EZUHumanized(NSString *feature) {
+    NSString *spaced = [[feature stringByReplacingOccurrencesOfString:@"_" withString:@" "]
+        stringByReplacingOccurrencesOfString:@"-" withString:@" "];
+    return [spaced capitalizedString];
+}
+
 static NSString *friendlyFeatureName(NSString *feature) {
+    // Prefix rules first: image_<model>_<quality> rows must never render the
+    // raw model identifier as the title (model goes in the detail line).
+    if ([feature hasPrefix:@"image_"] || [feature isEqualToString:@"image"]) {
+        return EZULOC(@"EZUsage.ImageGeneration", @"Image Generation");
+    }
+    if ([feature hasPrefix:@"chat"]) {
+        return [feature containsString:@"premium"]
+            ? EZULOC(@"EZUsage.AIChatPremium", @"AI Chat (Premium)")
+            : EZULOC(@"EZUsage.AIChat", @"AI Chat");
+    }
     NSDictionary *map = @{
         @"chat_mini":       @"AI Chat",
         @"chat_standard":   @"AI Chat",
@@ -101,21 +151,48 @@ static NSString *friendlyFeatureName(NSString *feature) {
         @"brainrot_blackjack": @"Blackjack",
         @"ez_rewards": @"Rewards",
     };
-    return map[feature] ?: feature;
+    NSString *mapped = map[feature];
+    if (mapped) return mapped;
+    if ([feature hasPrefix:@"sora"] || [feature hasPrefix:@"video_"]) {
+        return EZULOC(@"EZUsage.AIVideo", @"AI Video");
+    }
+    if ([feature hasPrefix:@"dubbing"]) {
+        return EZULOC(@"EZUsage.Dubbing", @"Dubbing");
+    }
+    if ([feature hasPrefix:@"music"] || [feature hasPrefix:@"song"] ||
+        [feature containsString:@"elevenlabs_music"]) {
+        return EZULOC(@"EZUsage.AIMusic", @"AI Music");
+    }
+    if ([feature hasSuffix:@"_slots"]) {
+        NSString *name = [feature substringToIndex:feature.length - @"_slots".length];
+        if ([name hasPrefix:@"brainrot_"]) name = [name substringFromIndex:@"brainrot_".length];
+        return [NSString stringWithFormat:@"%@ Slots", EZUHumanized(name)];
+    }
+    // Unknown feature: humanize, but anything that still looks like a model
+    // id (a digit-dot version token) gets a generic title instead.
+    NSRegularExpression *versionToken =
+        [NSRegularExpression regularExpressionWithPattern:@"\\d+\\.\\d+" options:0 error:nil];
+    if ([versionToken firstMatchInString:feature options:0
+                                   range:NSMakeRange(0, feature.length)]) {
+        return EZULOC(@"EZUsage.AIGeneration", @"AI Generation");
+    }
+    return EZUHumanized(feature);
 }
 
 static NSString *featureIcon(NSString *feature) {
     if ([feature hasPrefix:@"chat"])    return @"💬";
     if ([feature hasPrefix:@"image"] ||
         [feature hasPrefix:@"dalle"])   return @"🖼";
-    if ([feature hasPrefix:@"sora"])    return @"🎬";
+    if ([feature hasPrefix:@"sora"] || [feature hasPrefix:@"video_"]) return @"🎬";
+    if ([feature hasPrefix:@"dubbing"]) return @"🎙";
+    if ([feature hasPrefix:@"music"] || [feature hasPrefix:@"song"]) return @"🎵";
     if ([feature isEqual:@"tts"])       return @"🔊";
     if ([feature isEqual:@"elevenlabs_music"]) return @"🎵";
     if ([feature isEqual:@"voice_clone"]) return @"🎤";
     if ([feature isEqual:@"whisper_minute"]) return @"🎙";
     if ([feature isEqual:@"web_search"]) return @"🔍";
     if ([feature isEqual:@"daily_reward"] || [feature isEqual:@"ez_rewards"]) return @"🎁";
-    if ([feature hasPrefix:@"brainrot_"] && [feature hasSuffix:@"_slots"]) return @"🎰";
+    if ([feature hasSuffix:@"_slots"]) return @"🎰";
     if ([feature isEqual:@"brainrot_blackjack"]) return @"🃏";
     return @"🪙";
 }
@@ -142,26 +219,88 @@ static NSNumber *safeNumber(id value) {
     return nil;
 }
 
+// Coins refunded for a row. Prefers the server's coins_refunded; until the
+// server sends it, an error row whose text says the charge was refunded is
+// treated as refunded in full (that is what the server does today).
+static NSInteger EZURefundedCoins(NSDictionary *row) {
+    NSInteger refunded = [safeNumber(row[@"coins_refunded"]) integerValue];
+    if (refunded <= 0 && [safeString(row[@"status"]) isEqualToString:@"error"]) {
+        NSString *errorText = safeString(row[@"error_text"]);
+        if ([errorText rangeOfString:@"refund"
+                             options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            refunded = [safeNumber(row[@"coins_charged"]) integerValue];
+        }
+    }
+    return MAX(refunded, 0);
+}
+
+// Server timestamps are UTC; parse the first 19 chars as UTC so the display
+// formatter can show the user's local time.
+static NSDate *EZUDateFromISO(NSString *isoTimestamp) {
+    if (isoTimestamp.length < 19) return nil;
+    static NSDateFormatter *isoFormatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        isoFormatter = [NSDateFormatter new];
+        isoFormatter.locale     = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+        isoFormatter.timeZone   = [NSTimeZone timeZoneForSecondsFromGMT:0];
+        isoFormatter.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss";
+    });
+    return [isoFormatter dateFromString:[isoTimestamp substringToIndex:19]];
+}
+
+// Every image job first writes a pending image_low/medium/high placeholder,
+// then the real image_<model>_<quality> row seconds later; the placeholder
+// never resolves and was never charged. Drop a placeholder once its real row
+// exists (same prompt and coins, within 3 minutes) so each job shows once.
+// A placeholder with no successor is genuinely in flight and stays.
+static NSArray<NSDictionary *> *EZUDedupedRows(NSArray<NSDictionary *> *rows) {
+    NSMutableArray<NSDictionary *> *kept = [NSMutableArray array];
+    for (NSDictionary *row in rows) {
+        NSString *feature = safeString(row[@"feature"]);
+        BOOL placeholder = [safeString(row[@"status"]) isEqualToString:@"pending"] &&
+            ([feature isEqualToString:@"image_low"] ||
+             [feature isEqualToString:@"image_medium"] ||
+             [feature isEqualToString:@"image_high"]);
+        if (placeholder) {
+            NSDate *placeholderDate = EZUDateFromISO(safeString(row[@"created_at"]));
+            BOOL superseded = NO;
+            for (NSDictionary *other in rows) {
+                if (other == row) continue;
+                if ([safeString(other[@"status"]) isEqualToString:@"pending"]) continue;
+                if (![safeString(other[@"feature"]) hasPrefix:@"image_"]) continue;
+                if (![safeString(other[@"prompt"]) isEqualToString:safeString(row[@"prompt"])]) continue;
+                if ([safeNumber(other[@"coins_charged"]) integerValue] !=
+                    [safeNumber(row[@"coins_charged"]) integerValue]) continue;
+                NSDate *otherDate = EZUDateFromISO(safeString(other[@"created_at"]));
+                if (placeholderDate && otherDate &&
+                    fabs([otherDate timeIntervalSinceDate:placeholderDate]) <= 180) {
+                    superseded = YES;
+                    break;
+                }
+            }
+            if (superseded) continue;
+        }
+        [kept addObject:row];
+    }
+    return kept;
+}
+
 // ── Usage cell ────────────────────────────────────────────────────────────────
 
 @interface EZUsageCell : UITableViewCell
 - (void)configureWithRow:(NSDictionary *)row;
-+ (CGFloat)rowHeight;
-+ (CGFloat)rowHeightForRow:(NSDictionary *)row;
 @end
 
 @implementation EZUsageCell {
-    UIView  *_card;
     UILabel *_iconLabel;
     UILabel *_featureLabel;
+    UILabel *_timeLabel;
     UILabel *_promptLabel;
     UILabel *_coinsLabel;
-    UILabel *_balanceLabel;
-    UILabel *_timeLabel;
+    UILabel *_refundLabel;
     UILabel *_detailLabel;
-    BOOL _isSlotAudit;
-    BOOL _isPennySlotAudit;
-    BOOL _isBlackjackAudit;
+    UILabel *_balanceLabel;
 }
 
 - (instancetype)initWithStyle:(UITableViewCellStyle)style
@@ -172,166 +311,232 @@ static NSNumber *safeNumber(id value) {
     self.backgroundColor = [UIColor clearColor];
     self.selectionStyle  = UITableViewCellSelectionStyleNone;
 
-    _card = [UIView new];
-    _card.backgroundColor    = EZUCard();
-    _card.layer.cornerRadius = 12;
-    _card.layer.borderWidth  = 0.5;
-    _card.layer.borderColor  = [UIColor colorWithWhite:1 alpha:0.07].CGColor;
-    [self.contentView addSubview:_card];
+    UIView *card = [UIView new];
+    card.backgroundColor    = EZUCard();
+    card.layer.cornerRadius = 12;
+    card.layer.borderWidth  = 0.5;
+    card.layer.borderColor  = [UIColor colorWithWhite:1 alpha:0.07].CGColor;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.contentView addSubview:card];
+    [NSLayoutConstraint activateConstraints:@[
+        [card.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:5],
+        [card.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-5],
+        [card.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor constant:12],
+        [card.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor constant:-12],
+    ]];
 
-    UILabel * (^lbl)(CGFloat, UIFontWeight, UIColor *, NSInteger) =
-    ^UILabel *(CGFloat size, UIFontWeight weight, UIColor *color, NSInteger lines) {
+    // Labels wrap to a second line at full size; nothing is squeezed to fit.
+    UILabel * (^lbl)(CGFloat, UIFontWeight, UIColor *) =
+    ^UILabel *(CGFloat size, UIFontWeight weight, UIColor *color) {
         UILabel *label = [UILabel new];
-        label.adjustsFontSizeToFitWidth = YES;
-        label.minimumScaleFactor = 0.5;
         label.font          = [UIFont systemFontOfSize:size weight:weight];
         label.textColor     = color;
-        label.numberOfLines = (int)lines;
-        [self->_card addSubview:label];
+        label.numberOfLines = 0;
+        label.lineBreakMode = NSLineBreakByWordWrapping;
         return label;
     };
 
-    _iconLabel    = lbl(22, UIFontWeightRegular, [UIColor whiteColor], 1);
-    _featureLabel = lbl(14, UIFontWeightSemibold,[UIColor whiteColor], 1);
-    _promptLabel  = lbl(12, UIFontWeightRegular, [UIColor colorWithWhite:0.70 alpha:1], 10);
-    _promptLabel.lineBreakMode = NSLineBreakByWordWrapping;
-    _coinsLabel   = lbl(15, UIFontWeightBold,    [UIColor systemOrangeColor], 1);
-    _balanceLabel = lbl(11, UIFontWeightRegular, EZUMuted(), 1);
-    _timeLabel    = lbl(11, UIFontWeightRegular, EZUMuted(), 1);
-    _detailLabel  = lbl(11, UIFontWeightRegular, [UIColor colorWithWhite:0.55 alpha:1], 1);
+    _iconLabel    = lbl(22, UIFontWeightRegular, [UIColor whiteColor]);
+    _iconLabel.numberOfLines = 1;
+    _iconLabel.textAlignment = NSTextAlignmentCenter;
+    [_iconLabel.widthAnchor constraintEqualToConstant:28].active = YES;
+    _featureLabel = lbl(14, UIFontWeightSemibold, [UIColor whiteColor]);
+    _timeLabel    = lbl(11, UIFontWeightRegular, EZUMuted());
+    _promptLabel  = lbl(12, UIFontWeightRegular, [UIColor colorWithWhite:0.70 alpha:1]);
+    _coinsLabel   = lbl(15, UIFontWeightBold,    [UIColor systemOrangeColor]);
+    _refundLabel  = lbl(13, UIFontWeightSemibold, [UIColor systemGreenColor]);
+    _detailLabel  = lbl(11, UIFontWeightRegular, [UIColor colorWithWhite:0.55 alpha:1]);
+    _balanceLabel = lbl(11, UIFontWeightRegular, EZUMuted());
+
+    UIStackView *titleRow = [[UIStackView alloc]
+        initWithArrangedSubviews:@[_iconLabel, _featureLabel]];
+    titleRow.axis      = UILayoutConstraintAxisHorizontal;
+    titleRow.spacing   = 8;
+    titleRow.alignment = UIStackViewAlignmentTop;
+
+    // One vertical stack, date on its own line: rows size to their content
+    // (automatic dimension), so nothing overlaps or clips, including the
+    // multi-line slot/blackjack audit text in the prompt.
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[
+        titleRow, _timeLabel, _promptLabel, _coinsLabel,
+        _refundLabel, _detailLabel, _balanceLabel,
+    ]];
+    stack.axis    = UILayoutConstraintAxisVertical;
+    stack.spacing = 4;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.topAnchor constraintEqualToAnchor:card.topAnchor constant:12],
+        [stack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12],
+        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
+        [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-12],
+    ]];
 
     return self;
 }
 
 - (void)configureWithRow:(NSDictionary *)row {
     NSString *feature  = safeString(row[@"feature"]);
-    _isPennySlotAudit = [feature isEqualToString:@"brainrot_penny_slots"];
-    _isSlotAudit = [feature isEqualToString:@"brainrot_slots"] || _isPennySlotAudit;
-    _isBlackjackAudit = [feature isEqualToString:@"brainrot_blackjack"];
+    NSString *status   = safeString(row[@"status"]);
+    BOOL isCredit      = [safeString(row[@"direction"]) isEqualToString:@"credit"];
+    BOOL isPending     = [status isEqualToString:@"pending"] && !isCredit;
+    BOOL isPennySlots  = [feature isEqualToString:@"brainrot_penny_slots"];
+    NSInteger coins    = [safeNumber(row[@"coins_charged"]) integerValue];
+    NSInteger balance  = [safeNumber(row[@"running_balance"]) integerValue];
+    NSInteger qty      = [safeNumber(row[@"quantity"]) integerValue];
+    NSInteger refunded = EZURefundedCoins(row);
+
     _iconLabel.text    = featureIcon(feature);
     _featureLabel.text = friendlyFeatureName(feature);
 
     NSString *prompt   = safeString(row[@"prompt"]);
-    _promptLabel.text  = prompt.length ? prompt : @"";
+    _promptLabel.text  = prompt;
     _promptLabel.hidden = (prompt.length == 0);
 
-    NSInteger coins    = [safeNumber(row[@"coins_charged"]) integerValue];
-    NSInteger balance  = [safeNumber(row[@"running_balance"]) integerValue];
-    NSInteger qty      = [safeNumber(row[@"quantity"]) integerValue];
-    BOOL isCredit       = [safeString(row[@"direction"]) isEqualToString:@"credit"];
-
-    // TTS stores character count and Whisper stores audio seconds in quantity,
-    // not repeating billable units — show the real unit instead of "× N ea.".
-    if (_isPennySlotAudit && !isCredit && coins == 0) {
+    // TTS stores character count, Whisper audio seconds and chat token count
+    // in quantity, not repeating billable units — show the real unit instead
+    // of a per-unit breakdown. The generic breakdown only applies when the
+    // coins divide evenly into at least 1 coin per unit.
+    if (isPennySlots && !isCredit && !isPending && coins == 0) {
         _coinsLabel.text = NSLocalizedString(@"EZUsage.FreeSpinNoStake", nil);
         _coinsLabel.textColor = EZUGold();
+    } else if (isPending) {
+        // Nothing has been charged yet; showing a debit would be wrong.
+        _coinsLabel.text = EZULOC(@"EZUsage.InProgress", @"In progress…");
+        _coinsLabel.textColor = EZUGold();
     } else if (isCredit) {
-        _coinsLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZUsage.LdCoins", nil), (long)ABS(coins)];
+        _coinsLabel.text = [NSString stringWithFormat:
+            EZULOC(@"EZUsage.CoinsCredit", @"+%@ coins"), EZUNum(ABS(coins))];
         _coinsLabel.textColor = [UIColor systemGreenColor];
-    } else if ([feature isEqualToString:@"tts"]) {
-        _coinsLabel.text = qty > 0
-            ? [NSString stringWithFormat:@"−%ld coins  (%ld chars)", (long)coins, (long)qty]
-            : [NSString stringWithFormat:NSLocalizedString(@"EZUsage.LdCoins1B61", nil), (long)coins];
-    } else if ([feature isEqualToString:@"whisper_minute"]) {
-        _coinsLabel.text = qty > 0
-            ? [NSString stringWithFormat:@"−%ld coins  (%ld sec)", (long)coins, (long)qty]
-            : [NSString stringWithFormat:NSLocalizedString(@"EZUsage.LdCoins1B61", nil), (long)coins];
-    } else if (qty > 1) {
-        NSInteger coinsPerUnit = coins / qty;
-        _coinsLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZUsage.LdCoinsLdLdEa", nil),
-            (long)coins, (long)qty, (long)coinsPerUnit];
+    } else if ([feature isEqualToString:@"tts"] && qty > 0) {
+        _coinsLabel.text = [NSString stringWithFormat:
+            EZULOC(@"EZUsage.CoinsChars", @"−%@ coins  (%@ chars)"),
+            EZUNum(coins), EZUNum(qty)];
+        _coinsLabel.textColor = [UIColor systemOrangeColor];
+    } else if ([feature isEqualToString:@"whisper_minute"] && qty > 0) {
+        _coinsLabel.text = [NSString stringWithFormat:
+            EZULOC(@"EZUsage.CoinsSeconds", @"−%@ coins  (%@ sec)"),
+            EZUNum(coins), EZUNum(qty)];
+        _coinsLabel.textColor = [UIColor systemOrangeColor];
+    } else if ([feature hasPrefix:@"chat"] &&
+               ([safeNumber(row[@"total_tokens"]) integerValue] > 0 || qty > 0)) {
+        NSInteger tokens = [safeNumber(row[@"total_tokens"]) integerValue];
+        if (tokens <= 0) tokens = qty;
+        _coinsLabel.text = [NSString stringWithFormat:
+            EZULOC(@"EZUsage.CoinsTokens", @"−%@ coins (%@ tokens)"),
+            EZUNum(coins), EZUNum(tokens)];
+        _coinsLabel.textColor = [UIColor systemOrangeColor];
+    } else if (qty > 1 && coins % qty == 0 && coins / qty >= 1) {
+        _coinsLabel.text = [NSString stringWithFormat:
+            EZULOC(@"EZUsage.CoinsPerUnit", @"−%@ coins  (%@ × %@ ea.)"),
+            EZUNum(coins), EZUNum(qty), EZUNum(coins / qty)];
+        _coinsLabel.textColor = [UIColor systemOrangeColor];
     } else {
-        _coinsLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZUsage.LdCoins1B61", nil), (long)coins];
+        _coinsLabel.text = [NSString stringWithFormat:
+            EZULOC(@"EZUsage.CoinsDebit", @"−%@ coins"), EZUNum(coins)];
+        _coinsLabel.textColor = [UIColor systemOrangeColor];
     }
-    if (!isCredit && !(_isPennySlotAudit && coins == 0)) _coinsLabel.textColor = [UIColor systemOrangeColor];
-    _balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZUsage.BalanceLdCoins", nil), (long)balance];
 
-    // Detail line — images, tokens, model, error
-    NSString *status = safeString(row[@"status"]);
+    // Refund line: the refund lands after the charge, so the running balance
+    // on this row is the balance right after charging — label it that way
+    // instead of implying it already includes the refund.
+    if (refunded > 0 && !isCredit && !isPending) {
+        _refundLabel.hidden = NO;
+        _refundLabel.text = refunded >= coins
+            ? [NSString stringWithFormat:
+                EZULOC(@"EZUsage.RefundedNetZero", @"+%@ coins refunded — net 0"),
+                EZUNum(refunded)]
+            : [NSString stringWithFormat:
+                EZULOC(@"EZUsage.RefundedPartial", @"+%@ coins refunded"),
+                EZUNum(refunded)];
+    } else {
+        _refundLabel.hidden = YES;
+        _refundLabel.text = @"";
+    }
+
+    _balanceLabel.hidden = isPending;
+    if (!isPending) {
+        _balanceLabel.text = refunded > 0 && !isCredit
+            ? [NSString stringWithFormat:
+                EZULOC(@"EZUsage.BalanceAfterCharge", @"Balance after charge: %@ coins"),
+                EZUNum(balance)]
+            : [NSString stringWithFormat:
+                EZULOC(@"EZUsage.Balance", @"Balance: %@ coins"), EZUNum(balance)];
+    }
+
+    // Detail line — quality, model, images, tokens, error. The model name
+    // only ever appears here, never as the title.
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    if (isPending) {
+        [parts addObject:EZULOC(@"EZUsage.NotChargedYet", @"Not charged yet")];
+    }
+    if ([feature hasPrefix:@"image_"]) {
+        if ([feature hasSuffix:@"_low"]) {
+            [parts addObject:EZULOC(@"EZUsage.QualityLow", @"Low quality")];
+        } else if ([feature hasSuffix:@"_medium"]) {
+            [parts addObject:EZULOC(@"EZUsage.QualityMedium", @"Medium quality")];
+        } else if ([feature hasSuffix:@"_high"]) {
+            [parts addObject:EZULOC(@"EZUsage.QualityHigh", @"High quality")];
+        }
+    }
+    NSString *model = safeString(row[@"model"]);
+    if (model.length == 0 && [feature hasPrefix:@"image_"] &&
+        ![feature isEqualToString:@"image_low"] &&
+        ![feature isEqualToString:@"image_medium"] &&
+        ![feature isEqualToString:@"image_high"]) {
+        model = [feature substringFromIndex:@"image_".length];
+        for (NSString *suffix in @[@"_low", @"_medium", @"_high"]) {
+            if ([model hasSuffix:suffix]) {
+                model = [model substringToIndex:model.length - suffix.length];
+                break;
+            }
+        }
+    }
+    if (model.length) [parts addObject:model];
+
+    NSInteger imgCount = [safeNumber(row[@"images_returned"]) integerValue];
+    if (imgCount > 0) {
+        [parts addObject:[NSString stringWithFormat:@"%@ image%@",
+            EZUNum(imgCount), imgCount == 1 ? @"" : @"s"]];
+    }
+    NSInteger tokenCount = [safeNumber(row[@"total_tokens"]) integerValue];
+    if (tokenCount > 0 && ![feature hasPrefix:@"chat"]) {
+        [parts addObject:[NSString stringWithFormat:@"%@ tokens", EZUNum(tokenCount)]];
+    }
+
     if ([status isEqualToString:@"error"]) {
         NSString *errorText = safeString(row[@"error_text"]);
-        _detailLabel.text      = [NSString stringWithFormat:@"⚠️ %@", errorText.length ? errorText : NSLocalizedString(@"EZUsage.RequestFailed", nil)];
+        NSString *warning = [NSString stringWithFormat:@"⚠️ %@",
+            errorText.length ? errorText
+                             : NSLocalizedString(@"EZUsage.RequestFailed", nil)];
+        _detailLabel.text = parts.count
+            ? [NSString stringWithFormat:@"%@\n%@",
+                warning, [parts componentsJoinedByString:@"  ·  "]]
+            : warning;
         _detailLabel.textColor = [UIColor systemOrangeColor];
     } else {
-        NSMutableArray *parts = [NSMutableArray array];
-
-        id imgReturned = row[@"images_returned"];
-        if (imgReturned && imgReturned != (id)kCFNull && [imgReturned respondsToSelector:@selector(integerValue)]) {
-            NSInteger imgCount = [imgReturned integerValue];
-            if (imgCount > 0) {
-                [parts addObject:[NSString stringWithFormat:@"%ld image%@",
-                    (long)imgCount, imgCount == 1 ? @"" : @"s"]];
-            }
-        }
-
-        id totalTokens = row[@"total_tokens"];
-        if (totalTokens && totalTokens != (id)kCFNull && [totalTokens respondsToSelector:@selector(integerValue)]) {
-            NSInteger tokenCount = [totalTokens integerValue];
-            if (tokenCount > 0) {
-                [parts addObject:[NSString stringWithFormat:@"%ld tokens", (long)tokenCount]];
-            }
-        }
-
-        NSString *model = safeString(row[@"model"]);
-        if (model.length) {
-            [parts addObject:model];
-        }
-
-        _detailLabel.text      = [parts componentsJoinedByString:@"  ·  "];
+        _detailLabel.text = [parts componentsJoinedByString:@"  ·  "];
         _detailLabel.textColor = [UIColor colorWithWhite:0.55 alpha:1];
     }
+    _detailLabel.hidden = (_detailLabel.text.length == 0);
 
-    // Timestamp
-    NSString *isoTimestamp = safeString(row[@"created_at"]);
-    if (isoTimestamp.length >= 19) {
-        static NSDateFormatter *isoFormatter, *displayFormatter;
-        static dispatch_once_t formatterOnce;
-        dispatch_once(&formatterOnce, ^{
-            isoFormatter = [NSDateFormatter new];
-            isoFormatter.locale     = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
-            // Server timestamps are UTC; parse them as UTC so the
-            // display formatter can show the user's local time.
-            isoFormatter.timeZone   = [NSTimeZone timeZoneForSecondsFromGMT:0];
-            isoFormatter.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss";
+    // Timestamp, local time, on its own line under the title.
+    NSDate *parsedDate = EZUDateFromISO(safeString(row[@"created_at"]));
+    if (parsedDate) {
+        static NSDateFormatter *displayFormatter;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
             displayFormatter = [NSDateFormatter new];
             displayFormatter.locale     = [NSLocale currentLocale];
+            displayFormatter.timeZone   = [NSTimeZone localTimeZone];
             displayFormatter.dateFormat = @"MMM d, h:mm a";
         });
-        NSDate *parsedDate = [isoFormatter dateFromString:[isoTimestamp substringToIndex:19]];
-        _timeLabel.text = parsedDate ? [displayFormatter stringFromDate:parsedDate] : @"";
+        _timeLabel.text = [displayFormatter stringFromDate:parsedDate];
     } else {
         _timeLabel.text = @"";
     }
-
-    [self setNeedsLayout];
+    _timeLabel.hidden = (_timeLabel.text.length == 0);
 }
-
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    CGFloat totalWidth  = self.contentView.bounds.size.width;
-    CGFloat totalHeight = self.contentView.bounds.size.height;
-    CGFloat padding     = 12;
-    _card.frame = CGRectMake(12, 5, totalWidth - 24, totalHeight - 10);
-
-    CGFloat cardWidth  = _card.bounds.size.width;
-    CGFloat cardHeight = _card.bounds.size.height;
-
-    _iconLabel.frame    = CGRectMake(padding, padding, 28, 28);
-    _featureLabel.frame = CGRectMake(padding + 32, padding + 4, cardWidth - 160, 20);
-    _timeLabel.frame    = CGRectMake(cardWidth - 130, padding + 4, 118, 16);
-
-    CGFloat currentY = padding + 30;
-    CGFloat promptHeight = _isSlotAudit ? (_isPennySlotAudit ? 170 : 90) : (_isBlackjackAudit ? 56 : 34);
-    _promptLabel.frame  = CGRectMake(padding, currentY, cardWidth - padding * 2, promptHeight);
-    currentY += _promptLabel.hidden ? 4 : promptHeight + 4;
-
-    _coinsLabel.frame   = CGRectMake(padding, currentY, 200, 20);
-    _balanceLabel.frame = CGRectMake(padding, currentY + 22, 200, 15);
-    _detailLabel.frame  = CGRectMake(padding, cardHeight - 18, cardWidth - padding * 2, 15);
-}
-
-+ (CGFloat)rowHeight { return 120; }
-+ (CGFloat)rowHeightForRow:(NSDictionary *)row { NSString *feature = safeString(row[@"feature"]); return [feature isEqualToString:@"brainrot_blackjack"] ? 172 : [feature isEqualToString:@"brainrot_penny_slots"] ? 300 : [feature isEqualToString:@"brainrot_slots"] ? 210 : [self rowHeight]; }
 
 @end
 
@@ -359,8 +564,6 @@ static NSNumber *safeNumber(id value) {
     UILabel * (^lbl)(CGFloat, UIFontWeight, UIColor *, NSTextAlignment, NSInteger) =
     ^UILabel *(CGFloat size, UIFontWeight weight, UIColor *color, NSTextAlignment alignment, NSInteger lines) {
         UILabel *label = [UILabel new];
-        label.adjustsFontSizeToFitWidth = YES;
-        label.minimumScaleFactor = 0.5;
         label.font          = [UIFont systemFontOfSize:size weight:weight];
         label.textColor     = color;
         label.textAlignment = alignment;
@@ -387,9 +590,11 @@ static NSNumber *safeNumber(id value) {
 - (void)configureWithBalance:(NSInteger)balance
                   totalCoins:(NSInteger)totalCoins
                   totalCalls:(NSInteger)totalCalls {
-    _balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZUsage.LdCoins97BC", nil), (long)balance];
-    _usedLabel.text    = [NSString stringWithFormat:NSLocalizedString(@"EZUsage.LdCoinsUsedAcrossLdRequests", nil),
-                          (long)totalCoins, (long)totalCalls];
+    _balanceLabel.text = [NSString stringWithFormat:
+        EZULOC(@"EZUsage.CoinsHeader", @"🪙 %@ coins"), EZUNum(balance)];
+    _usedLabel.text    = [NSString stringWithFormat:
+        EZULOC(@"EZUsage.CoinsUsedAcross", @"%@ coins used across %@ requests"),
+        EZUNum(totalCoins), EZUNum(totalCalls)];
     _callsLabel.text   = @"";
 }
 
@@ -468,6 +673,7 @@ static NSNumber *safeNumber(id value) {
     self.tableView.backgroundColor           = EZUBg();
     self.tableView.separatorStyle            = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight                 = UITableViewAutomaticDimension;
+    self.tableView.estimatedRowHeight        = 140;
     self.tableView.alwaysBounceVertical      = YES;
     self.tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentAutomatic;
     [self.tableView registerClass:EZUsageCell.class forCellReuseIdentifier:kUsageCellID];
@@ -490,12 +696,10 @@ static NSNumber *safeNumber(id value) {
     self.tableView.tableFooterView = footerView;
 
     self.emptyLabel = [UILabel new];
-    self.emptyLabel.adjustsFontSizeToFitWidth = YES;
-    self.emptyLabel.minimumScaleFactor = 0.5;
     self.emptyLabel.text          = NSLocalizedString(@"EZUsage.NoUsageYet", nil);
     self.emptyLabel.textColor     = [UIColor colorWithWhite:0.7 alpha:1];
     self.emptyLabel.textAlignment = NSTextAlignmentCenter;
-    self.emptyLabel.numberOfLines = 2;
+    self.emptyLabel.numberOfLines = 0;
     self.emptyLabel.hidden        = YES;
     self.emptyLabel.frame = CGRectMake(20, self.view.bounds.size.height / 3.0,
                                        self.view.bounds.size.width - 40, 60);
@@ -510,7 +714,12 @@ static NSNumber *safeNumber(id value) {
     NSInteger debitCalls = 0;
     for (NSDictionary *row in self.rows) {
         if ([safeString(row[@"direction"]) isEqualToString:@"credit"]) continue;
-        totalCoins += [safeNumber(row[@"coins_charged"]) integerValue];
+        // In-flight rows have not been charged yet.
+        if ([safeString(row[@"status"]) isEqualToString:@"pending"]) continue;
+        // Net of refunds, so "coins used" matches what actually left.
+        NSInteger net = [safeNumber(row[@"coins_charged"]) integerValue]
+                      - EZURefundedCoins(row);
+        totalCoins += MAX(net, 0);
         debitCalls++;
     }
     [self.summaryView configureWithBalance:self.currentBalance
@@ -635,6 +844,7 @@ static NSNumber *safeNumber(id value) {
 
             if (newRows.count > 0) {
                 [self.rows addObjectsFromArray:newRows];
+                self.rows = [EZUDedupedRows(self.rows) mutableCopy];
                 self.nextPage          = page + 1;
                 self.emptyLabel.hidden = YES;
             } else if (self.rows.count == 0) {
@@ -663,10 +873,6 @@ static NSNumber *safeNumber(id value) {
                                                         forIndexPath:indexPath];
     [cell configureWithRow:self.rows[indexPath.row]];
     return cell;
-}
-
-- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
-    return [EZUsageCell rowHeightForRow:self.rows[indexPath.row]];
 }
 
 - (void)tableView:(UITableView *)tableView

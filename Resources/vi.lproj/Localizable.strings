@@ -2792,3 +2792,29 @@
 "EZImageGen.FailedRefunded" = "Không thể tạo hình ảnh đó và xu của bạn đã được hoàn lại.";
 "EZImageGen.Failed" = "Không thể tạo hình ảnh đó. Vui lòng thử lại.";
 "EZImageGen.RetryingFormat" = "Kết nối bị gián đoạn — đang thử lại (%ld/2)…";
+
+/* Coin Usage: refunds, pending rows, comma-formatted amounts */
+"EZUsage.RefundedNetZero" = "+%@ xu đã hoàn — ròng 0";
+"EZUsage.RefundedPartial" = "+%@ xu đã hoàn";
+"EZUsage.BalanceAfterCharge" = "Số dư sau khi trừ: %@ xu";
+"EZUsage.Balance" = "Số dư: %@ xu";
+"EZUsage.InProgress" = "Đang xử lý…";
+"EZUsage.NotChargedYet" = "Chưa bị trừ";
+"EZUsage.CoinsTokens" = "−%@ xu (%@ token)";
+"EZUsage.CoinsCredit" = "+%@ xu";
+"EZUsage.CoinsDebit" = "−%@ xu";
+"EZUsage.CoinsPerUnit" = "−%@ xu  (%@ × %@ mỗi cái)";
+"EZUsage.CoinsChars" = "−%@ xu  (%@ ký tự)";
+"EZUsage.CoinsSeconds" = "−%@ xu  (%@ giây)";
+"EZUsage.CoinsHeader" = "🪙 %@ xu";
+"EZUsage.CoinsUsedAcross" = "%1$@ xu đã dùng trong %2$@ yêu cầu";
+"EZUsage.ImageGeneration" = "Tạo hình ảnh";
+"EZUsage.QualityLow" = "Chất lượng thấp";
+"EZUsage.QualityMedium" = "Chất lượng trung bình";
+"EZUsage.QualityHigh" = "Chất lượng cao";
+"EZUsage.AIGeneration" = "Tạo bằng AI";
+"EZUsage.AIVideo" = "Video AI";
+"EZUsage.AIChat" = "Chat AI";
+"EZUsage.AIChatPremium" = "Chat AI (Premium)";
+"EZUsage.Dubbing" = "Lồng tiếng";
+"EZUsage.AIMusic" = "Nhạc AI";
