@@ -15,6 +15,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Cached, transparent-background illustration for a reel symbol.
 + (UIImage *)imageForSymbol:(LGSymbol)symbol size:(CGSize)size;
+/// Premium generated tiles are VIP-only; regular Lucky Gat keeps drawn art.
++ (UIImage *)imageForSymbol:(LGSymbol)symbol size:(CGSize)size premium:(BOOL)premium;
 
 /// Short English name, e.g. "Silk Lantern".
 + (NSString *)nameForSymbol:(LGSymbol)symbol;

@@ -100,6 +100,7 @@ static UIImage *LGParticleImage(BOOL coin) {
 #pragma mark - Pay table sheet
 
 @interface LGPaytableViewController : UIViewController <UITableViewDataSource, UITableViewDelegate>
+@property (nonatomic) BOOL vipMode;
 @property (nonatomic, strong) UITableView *table;
 @end
 
@@ -161,7 +162,7 @@ static UIImage *LGParticleImage(BOOL coin) {
     if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"pay"];
     LGSymbol symbol = (LGSymbol)(LGSymbolCount - 1 - path.row);   // gat first, then tiger down to lantern
     cell.backgroundColor = UIColor.clearColor;
-    cell.imageView.image = [BRLuckyGatArt imageForSymbol:symbol size:CGSizeMake(46, 46)];
+    cell.imageView.image = [BRLuckyGatArt imageForSymbol:symbol size:CGSizeMake(46, 46) premium:self.vipMode];
     cell.textLabel.textColor = LGGold();
     cell.textLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
     cell.detailTextLabel.textColor = [UIColor colorWithWhite:1 alpha:.85];
@@ -619,7 +620,7 @@ static UIImage *LGParticleImage(BOOL coin) {
         else if (i <= 3) symbol = fin[i - 1];
         else if (i < 4 + K) symbol = LGFiller(YES);
         else symbol = old[i - (4 + K)];
-        cell.image = [BRLuckyGatArt imageForSymbol:(LGSymbol)symbol size:imageSize];
+        cell.image = [BRLuckyGatArt imageForSymbol:(LGSymbol)symbol size:imageSize premium:self.vipMode];
     }
     strip.frame = CGRectMake(0, -s, s, total * s);
 }
@@ -648,7 +649,7 @@ static UIImage *LGParticleImage(BOOL coin) {
             cell.hidden = NO;
             cell.transform = CGAffineTransformIdentity;
             cell.frame = CGRectMake(inset, i * s + inset, imageSize.width, imageSize.height);
-            cell.image = [BRLuckyGatArt imageForSymbol:(LGSymbol)pattern[i % P] size:imageSize];
+            cell.image = [BRLuckyGatArt imageForSymbol:(LGSymbol)pattern[i % P] size:imageSize premium:self.vipMode];
         }
         strip.frame = CGRectMake(0, -(CGFloat)P * s, s, total * s);
         CABasicAnimation *loop = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"];
@@ -754,6 +755,7 @@ static UIImage *LGParticleImage(BOOL coin) {
 
 - (void)showPays {
     LGPaytableViewController *pays = [LGPaytableViewController new];
+    pays.vipMode = self.vipMode;
     pays.modalPresentationStyle = UIModalPresentationPageSheet;
     [self presentViewController:pays animated:YES completion:nil];
 }
@@ -1295,7 +1297,7 @@ static NSArray<UIColor *> *LGLineColors(void) {
     UIView *reelView = self.reelViews[reel];
     CGRect slot = [reelView convertRect:CGRectMake(0, row * s, s, s) toView:self.machine];
     CGRect frame = CGRectInset(slot, s * 0.05, s * 0.05);
-    UIImageView *copy = [[UIImageView alloc] initWithImage:[BRLuckyGatArt imageForSymbol:LGSymbolGat size:frame.size]];
+    UIImageView *copy = [[UIImageView alloc] initWithImage:[BRLuckyGatArt imageForSymbol:LGSymbolGat size:frame.size premium:self.vipMode]];
     copy.frame = frame;
     copy.layer.shadowColor = LGC(0xFFD86B).CGColor;
     copy.layer.shadowOpacity = 1; copy.layer.shadowRadius = 14; copy.layer.shadowOffset = CGSizeZero;
