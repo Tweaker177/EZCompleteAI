@@ -95,8 +95,9 @@ static UIImage *BRSlotPickerHeroArt(BRSlotPickerCardKind kind) {
 @end
 
 @implementation BRSlotPickerCard {
-    UIImageView *_art, *_fallbackIcon;
-    UIView *_artFallback;
+    UIImageView *_art, *_fallbackIcon, *_bgArt;
+    UIView *_artFallback, *_scrimView;
+    CAGradientLayer *_scrimGradient;
     UILabel *_titleLabel, *_premiseLabel;
     CAGradientLayer *_sceneGradient;
     UIView *_glowView;
@@ -141,6 +142,31 @@ static UIColor *BRSlotPickerDarken(UIColor *color, CGFloat amount) {
     self.contentView.layer.borderWidth = 1;
     self.contentView.layer.borderColor = [UIColor colorWithWhite:1 alpha:.16].CGColor;
     self.contentView.clipsToBounds = YES;
+
+    // Full-card art background + readable scrim, used by the
+    // Blackjack, Roulette and Penny cards: their picker art fills
+    // the whole card and the title/premise sit on the dark scrim
+    // at the bottom instead of under a top art band. Hidden for
+    // every other card, which keeps the band layout.
+    _bgArt = [UIImageView new];
+    _bgArt.contentMode = UIViewContentModeScaleAspectFill;
+    _bgArt.clipsToBounds = YES;
+    _bgArt.hidden = YES;
+    _bgArt.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.contentView addSubview:_bgArt];
+    _scrimView = [UIView new];
+    _scrimView.userInteractionEnabled = NO;
+    _scrimView.hidden = YES;
+    _scrimView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.contentView addSubview:_scrimView];
+    _scrimGradient = [CAGradientLayer layer];
+    _scrimGradient.colors = @[(id)[UIColor colorWithRed:.01 green:.03 blue:.07 alpha:.10].CGColor,
+                              (id)[UIColor colorWithRed:.01 green:.03 blue:.07 alpha:.55].CGColor,
+                              (id)[UIColor colorWithRed:.01 green:.03 blue:.07 alpha:.94].CGColor];
+    _scrimGradient.locations = @[@0, @.45, @1];
+    _scrimGradient.startPoint = CGPointMake(.5, 0);
+    _scrimGradient.endPoint = CGPointMake(.5, 1);
+    [_scrimView.layer addSublayer:_scrimGradient];
 
     _art = [UIImageView new];
     _art.contentMode = UIViewContentModeScaleAspectFill;
@@ -252,6 +278,14 @@ static UIColor *BRSlotPickerDarken(UIColor *color, CGFloat amount) {
     NSLayoutConstraint *premiseAbovePill = [_premiseLabel.bottomAnchor constraintEqualToAnchor:_playPill.topAnchor constant:-8];
     premiseAbovePill.priority = 999;
     [NSLayoutConstraint activateConstraints:@[
+        [_bgArt.topAnchor constraintEqualToAnchor:self.contentView.topAnchor],
+        [_bgArt.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor],
+        [_bgArt.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor],
+        [_bgArt.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor],
+        [_scrimView.topAnchor constraintEqualToAnchor:self.contentView.topAnchor],
+        [_scrimView.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor],
+        [_scrimView.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor],
+        [_scrimView.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor],
         [_art.topAnchor constraintEqualToAnchor:self.contentView.topAnchor],
         [_art.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor],
         [_art.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor],
@@ -309,6 +343,7 @@ static UIColor *BRSlotPickerDarken(UIColor *color, CGFloat amount) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     _sceneGradient.frame = _artFallback.bounds;
+    _scrimGradient.frame = _scrimView.bounds;
     CGFloat glowDiameter = CGRectGetHeight(_glowView.bounds) * 1.15;
     _glowLayer.frame = CGRectMake((CGRectGetWidth(_glowView.bounds) - glowDiameter) / 2,
                                   (CGRectGetHeight(_glowView.bounds) - glowDiameter) / 2,
@@ -422,7 +457,12 @@ static UIColor *BRSlotPickerDarken(UIColor *color, CGFloat amount) {
     _art.image = nil;
     _art.hidden = NO;
     _artFallback.hidden = NO;
+    _bgArt.image = nil;
+    _bgArt.hidden = YES;
+    _scrimView.hidden = YES;
+    _fallbackIcon.image = nil;
     _titleLabel.textColor = UIColor.whiteColor;
+    _premiseLabel.textColor = [UIColor colorWithWhite:.72 alpha:1];
     _vipBadge.hidden = YES;
     _hasKind = NO;
     _decorSize = CGSizeZero;
@@ -439,13 +479,25 @@ static UIColor *BRSlotPickerDarken(UIColor *color, CGFloat amount) {
     _premiseLabel.text = premise;
     UIImage *hero = BRSlotPickerHeroArt(kind);
     if (hero) image = hero;
-    _art.image = image;
-    _art.hidden = (image == nil);
+    // Blackjack, Roulette and Penny wear their picker art as the
+    // full card background under a readable scrim, with no yellow
+    // fallback icon — if the art ever fails to decode they keep
+    // the plain scene gradient, icon-free.
+    BOOL fullArt = (kind == BRSlotPickerCardKindBlackjack ||
+                    kind == BRSlotPickerCardKindRoulette ||
+                    kind == BRSlotPickerCardKindPenny);
+    _bgArt.image = fullArt ? image : nil;
+    _bgArt.hidden = !(fullArt && image);
+    _scrimView.hidden = _bgArt.hidden;
+    _art.image = fullArt ? nil : image;
+    _art.hidden = fullArt || (image == nil);
     _artFallback.hidden = (image != nil);
+    _premiseLabel.textColor = fullArt ? [UIColor colorWithWhite:.92 alpha:1]
+                                      : [UIColor colorWithWhite:.72 alpha:1];
     UIColor *color = (kind == BRSlotPickerCardKindLuckyGat || kind == BRSlotPickerCardKindLuckyGatVIP) ? [UIColor colorWithRed:.08 green:.14 blue:.40 alpha:1] : kind == BRSlotPickerCardKindMidnightFoundry ? [UIColor colorWithRed:.38 green:.13 blue:.06 alpha:1] : kind == BRSlotPickerCardKindRoulette ? [UIColor colorWithRed:.45 green:.06 blue:.10 alpha:1] : kind == BRSlotPickerCardKindBlackjack ? [UIColor colorWithRed:.03 green:.30 blue:.17 alpha:1] : (kind == BRSlotPickerCardKindPenguinVIP || kind == BRSlotPickerCardKindGoldenVIP || kind == BRSlotPickerCardKindPhoenixVIP || kind == BRSlotPickerCardKindStarlightVIP) ? [UIColor colorWithRed:.17 green:.12 blue:.03 alpha:1] : kind == BRSlotPickerCardKindNitro ? [UIColor colorWithRed:.42 green:.05 blue:.08 alpha:1] : kind == BRSlotPickerCardKindSafari ? [UIColor colorWithRed:.36 green:.20 blue:.05 alpha:1] : kind == BRSlotPickerCardKindPenguin ? [UIColor colorWithRed:.05 green:.26 blue:.45 alpha:1] : kind == BRSlotPickerCardKindStarlight ? [UIColor colorWithRed:.08 green:.07 blue:.30 alpha:1] : kind == BRSlotPickerCardKindPhoenix ? [UIColor colorWithRed:.04 green:.23 blue:.27 alpha:1] : kind == BRSlotPickerCardKindGolden ? [UIColor colorWithRed:.42 green:.04 blue:.07 alpha:1] : kind == BRSlotPickerCardKindPlunder ? [UIColor colorWithRed:.04 green:.09 blue:.22 alpha:1] : kind == BRSlotPickerCardKindPenny ? [UIColor colorWithRed:.20 green:.36 blue:.24 alpha:1] : kind == BRSlotPickerCardKindCommunity ? [UIColor colorWithRed:.23 green:.10 blue:.42 alpha:1] : kind == BRSlotPickerCardKindCreate ? [UIColor colorWithRed:.05 green:.34 blue:.38 alpha:1] : [UIColor colorWithRed:.36 green:.10 blue:.42 alpha:1];
     _artFallback.backgroundColor = color;
-    NSString *symbol = kind == BRSlotPickerCardKindMidnightFoundry ? @"flame.fill" : kind == BRSlotPickerCardKindRoulette ? @"lifepreserver.fill" : kind == BRSlotPickerCardKindBlackjack ? @"suit.spade.fill" : kind == BRSlotPickerCardKindCommunity ? @"person.3.fill" : kind == BRSlotPickerCardKindCreate ? @"paintpalette.fill" : @"7.circle.fill";
-    _fallbackIcon.image = image ? nil : (kind == BRSlotPickerCardKindLuckyGat || kind == BRSlotPickerCardKindLuckyGatVIP) ? [BRLuckyGatArt imageForSymbol:LGSymbolGat size:CGSizeMake(260, 260) premium:(kind == BRSlotPickerCardKindLuckyGatVIP)] : kind == BRSlotPickerCardKindPenny ? [UIImage imageNamed:@"EZCoin"] : (kind == BRSlotPickerCardKindGolden || kind == BRSlotPickerCardKindGoldenVIP) ? [BRGoldenMandarinArt imageForSymbol:GMSymbolHat size:CGSizeMake(260, 260)] : (kind == BRSlotPickerCardKindPhoenix || kind == BRSlotPickerCardKindPhoenixVIP) ? [BRPhoenixPavilionArt imageForSymbol:PPSymbolPhoenix size:CGSizeMake(260, 260)] : (kind == BRSlotPickerCardKindStarlight || kind == BRSlotPickerCardKindStarlightVIP) ? [BRStarlightOdysseyArt imageForSymbol:SOSymbolGalaxy size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindPenguin ? [BRPenguinParadeArt imageForSymbol:PGSymbolEmperor size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindPenguinVIP ? [BRPenguinParadeArt imageForSymbol:PGSymbolEmperor size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindNitro ? [BRNitroRallyArt imageForSymbol:NRSymbolCar size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindSafari ? [BRSafariArt imageForSymbol:SFSymbolLeopard size:CGSizeMake(260, 260)] : (kind == BRSlotPickerCardKindPlunder || kind == BRSlotPickerCardKindPlunderVIP) ? [BRPlunderBayViewController plunderSymbolImage:@"scatter"] : [UIImage systemImageNamed:symbol];
+    NSString *symbol = kind == BRSlotPickerCardKindMidnightFoundry ? @"flame.fill" : kind == BRSlotPickerCardKindCommunity ? @"person.3.fill" : kind == BRSlotPickerCardKindCreate ? @"paintpalette.fill" : @"7.circle.fill";
+    _fallbackIcon.image = (image || fullArt) ? nil : (kind == BRSlotPickerCardKindLuckyGat || kind == BRSlotPickerCardKindLuckyGatVIP) ? [BRLuckyGatArt imageForSymbol:LGSymbolGat size:CGSizeMake(260, 260) premium:(kind == BRSlotPickerCardKindLuckyGatVIP)] : (kind == BRSlotPickerCardKindGolden || kind == BRSlotPickerCardKindGoldenVIP) ? [BRGoldenMandarinArt imageForSymbol:GMSymbolHat size:CGSizeMake(260, 260)] : (kind == BRSlotPickerCardKindPhoenix || kind == BRSlotPickerCardKindPhoenixVIP) ? [BRPhoenixPavilionArt imageForSymbol:PPSymbolPhoenix size:CGSizeMake(260, 260)] : (kind == BRSlotPickerCardKindStarlight || kind == BRSlotPickerCardKindStarlightVIP) ? [BRStarlightOdysseyArt imageForSymbol:SOSymbolGalaxy size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindPenguin ? [BRPenguinParadeArt imageForSymbol:PGSymbolEmperor size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindPenguinVIP ? [BRPenguinParadeArt imageForSymbol:PGSymbolEmperor size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindNitro ? [BRNitroRallyArt imageForSymbol:NRSymbolCar size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindSafari ? [BRSafariArt imageForSymbol:SFSymbolLeopard size:CGSizeMake(260, 260)] : (kind == BRSlotPickerCardKindPlunder || kind == BRSlotPickerCardKindPlunderVIP) ? [BRPlunderBayViewController plunderSymbolImage:@"scatter"] : [UIImage systemImageNamed:symbol];
     _fallbackIcon.tintColor = [UIColor colorWithRed:1 green:.78 blue:.18 alpha:1];
     BOOL vip = (kind == BRSlotPickerCardKindPlunderVIP || kind == BRSlotPickerCardKindPenguinVIP || kind == BRSlotPickerCardKindGoldenVIP || kind == BRSlotPickerCardKindPhoenixVIP || kind == BRSlotPickerCardKindStarlightVIP || kind == BRSlotPickerCardKindLuckyGatVIP);
     _vipBadge.hidden = !vip;
