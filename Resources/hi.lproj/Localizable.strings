@@ -2792,3 +2792,19 @@
 "EZImageGen.FailedRefunded" = "वह छवि नहीं बन सकी, और आपके कॉइन वापस कर दिए गए।";
 "EZImageGen.Failed" = "वह छवि नहीं बन सकी। कृपया फिर प्रयास करें।";
 "EZImageGen.RetryingFormat" = "कनेक्शन बाधित — फिर प्रयास कर रहे हैं (2 में से %ld)…";
+
+/* Snowflake redemption prompt (8 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "स्नोफ्लेक इस्तेमाल करें?";
+"EZRewards.SnowRedeem.Cost" = "लागत: %1$ld सिक्के";
+"EZRewards.SnowRedeem.Balance" = "आपका बैलेंस: %1$ld सिक्के";
+"EZRewards.SnowRedeem.Shortfall" = "कमी: %1$ld सिक्के";
+"EZRewards.SnowRedeem.Amount" = "%1$ld स्नोफ्लेक के बदले %2$ld सिक्के लें।";
+"EZRewards.SnowRedeem.Rate" = "%1$ld स्नोफ्लेक = 1 सिक्का।";
+"EZRewards.SnowRedeem.BeforeAfter" = "स्नोफ्लेक: %1$ld → %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "%1$ld स्नोफ्लेक बदलें";
+"EZRewards.SnowRedeem.Redeeming" = "बदला जा रहा है...";
+"EZRewards.SnowRedeem.GetCoins" = "सिक्के लें";
+"EZRewards.SnowRedeem.NotNow" = "अभी नहीं";
+"EZRewards.SnowRedeem.Changed" = "रकम बदल गई है। बदलने से पहले नया कुल देखें।";
+"EZRewards.SnowRedeem.Failed" = "यह पूरा नहीं हुआ। फिर कोशिश करें; एक ही अनुरोध आपके स्नोफ्लेक दो बार खर्च नहीं कर सकता।";
+"EZRewards.SnowRedeem.RewardsNote" = "जब सिक्के कम पड़ें तो स्नोफ्लेक AI सुविधाओं का खर्च उठा सकते हैं: %1$ld स्नोफ्लेक = 1 सिक्का। खर्च करने से पहले आपसे पूछा जाएगा।";

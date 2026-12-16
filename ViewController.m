@@ -641,6 +641,7 @@
 #import "EZCodeBlockCell.h"
 #import "EZImageGridCell.h"
 #import "EZEntitlementManager.h"
+#import "EZRewardsManager.h"
 #import "EZAuthManager.h"         // needed for [EZAuthManager shared].accessToken (edge function JWT)
 #import "EZSupabaseConfig.h"
 #import "EZTermsAcceptanceViewController.h"
@@ -4088,6 +4089,43 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 // Sends text to the Supabase edge function which uses the server-side
 // ElevenLabs API key (Supabase secret). Coins are deducted server-side at
 // 1 coin per 50 characters, rounded up. Returns base64-encoded audio.
+- (void)presentChatTTSInsufficientCoinsAlertForText:(NSString *)text
+                                               cost:(NSInteger)costNeeded
+                                            balance:(NSInteger)currentCoins
+                                        webStoreURL:(NSString *)webStoreURL {
+    NSString *coinMessage = [NSString stringWithFormat:
+        @"This TTS request costs %ld coins but your balance is %ld.\n\n"
+        @"Use Apple TTS for free, or top up your coins.",
+        (long)costNeeded, (long)currentCoins];
+    UIAlertController *coinAlert = [UIAlertController
+        alertControllerWithTitle:NSLocalizedString(@".NotEnoughCoins", nil)
+                         message:coinMessage
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [coinAlert addAction:[UIAlertAction
+        actionWithTitle:NSLocalizedString(@".UseAppleTtsFree", nil)
+                  style:UIAlertActionStyleDefault
+                handler:^(UIAlertAction *a) { [self speakWithApple:text]; }]];
+    [coinAlert addAction:[UIAlertAction
+        actionWithTitle:NSLocalizedString(@".GetCoins", nil)
+                  style:UIAlertActionStyleDefault
+                handler:^(UIAlertAction *a) {
+        [self presentCoinStoreForFeature:nil];
+    }]];
+    if (webStoreURL.length) {
+        [coinAlert addAction:[UIAlertAction
+            actionWithTitle:NSLocalizedString(@".BuyCoinsOnOurWebsite", nil)
+                      style:UIAlertActionStyleDefault
+                    handler:^(UIAlertAction *a) {
+            NSURL *url = [NSURL URLWithString:webStoreURL];
+            if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
+        }]];
+    }
+    [coinAlert addAction:[UIAlertAction
+        actionWithTitle:NSLocalizedString(@".Cancel", nil)
+                  style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:coinAlert animated:YES completion:nil];
+}
+
 - (void)speakWithElevenLabsEdge:(NSString *)text voiceID:(NSString *)voiceID {
     NSString *jwt = [EZAuthManager shared].accessToken;
     if (!jwt.length) {
@@ -4170,38 +4208,26 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             NSInteger costNeeded   = [json[@"cost"] integerValue];
             NSInteger currentCoins = [json[@"balance"] integerValue];
             dispatch_async(dispatch_get_main_queue(), ^{
-                NSString *coinMessage = [NSString stringWithFormat:
-                    @"This TTS request costs %ld coins but your balance is %ld.\n\n"
-                    @"Use Apple TTS for free, or top up your coins.",
-                    (long)costNeeded, (long)currentCoins];
-                UIAlertController *coinAlert = [UIAlertController
-                    alertControllerWithTitle:NSLocalizedString(@".NotEnoughCoins", nil)
-                                     message:coinMessage
-                              preferredStyle:UIAlertControllerStyleAlert];
-                [coinAlert addAction:[UIAlertAction
-                    actionWithTitle:NSLocalizedString(@".UseAppleTtsFree", nil)
-                              style:UIAlertActionStyleDefault
-                            handler:^(UIAlertAction *a) { [self speakWithApple:text]; }]];
-                [coinAlert addAction:[UIAlertAction
-                    actionWithTitle:NSLocalizedString(@".GetCoins", nil)
-                              style:UIAlertActionStyleDefault
-                            handler:^(UIAlertAction *a) {
-                    [self presentCoinStoreForFeature:nil];
-                }]];
-                NSString *webStoreURL = [json[@"web_store_url"] isKindOfClass:NSString.class] ? json[@"web_store_url"] : nil;
-                if (webStoreURL.length) {
-                    [coinAlert addAction:[UIAlertAction
-                        actionWithTitle:NSLocalizedString(@".BuyCoinsOnOurWebsite", nil)
-                                  style:UIAlertActionStyleDefault
-                                handler:^(UIAlertAction *a) {
-                        NSURL *url = [NSURL URLWithString:webStoreURL];
-                        if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
-                    }]];
+                // Snowflakes can cover the exact shortfall; redeeming
+                // retries this same speech, otherwise the alert below
+                // shows exactly as before.
+                if (costNeeded > 0) {
+                    [[EZRewardsManager shared] offerSnowflakeRedemptionForCost:costNeeded
+                                                                     presenter:self
+                                                                         retry:^{
+                        [self speakWithElevenLabsEdge:text voiceID:voiceID];
+                    } fallback:^{
+                        [self presentChatTTSInsufficientCoinsAlertForText:text
+                                                                    cost:costNeeded
+                                                                 balance:currentCoins
+                                                             webStoreURL:([json[@"web_store_url"] isKindOfClass:NSString.class] ? json[@"web_store_url"] : nil)];
+                    }];
+                    return;
                 }
-                [coinAlert addAction:[UIAlertAction
-                    actionWithTitle:NSLocalizedString(@".Cancel", nil)
-                              style:UIAlertActionStyleCancel handler:nil]];
-                [self presentViewController:coinAlert animated:YES completion:nil];
+                [self presentChatTTSInsufficientCoinsAlertForText:text
+                                                            cost:costNeeded
+                                                         balance:currentCoins
+                                                     webStoreURL:([json[@"web_store_url"] isKindOfClass:NSString.class] ? json[@"web_store_url"] : nil)];
             });
             return;
         }
@@ -8954,8 +8980,23 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
                             NSLocalizedString(@"EZSounds.NeedCoins", nil), cost, bal];
                     }
                 }
-                [strongSelf appendToChat:[NSString stringWithFormat:@"[System: Couldn't create the sound: %@]",
-                    reason ?: error.localizedDescription ?: @"please try again."]];
+                NSString *failureLine = [NSString stringWithFormat:@"[System: Couldn't create the sound: %@]",
+                    reason ?: error.localizedDescription ?: @"please try again."];
+                NSNumber *snowCost = [json[@"cost"] isKindOfClass:NSNumber.class] ? json[@"cost"] : nil;
+                if (http.statusCode == 402 && snowCost.integerValue > 0) {
+                    // Snowflakes can cover the exact shortfall; redeeming
+                    // retries this same sound request, otherwise the
+                    // failure line below lands exactly as before.
+                    [[EZRewardsManager shared] offerSnowflakeRedemptionForCost:snowCost.integerValue
+                                                                     presenter:strongSelf
+                                                                         retry:^{
+                        [strongSelf performChatSoundRequest:soundRequest];
+                    } fallback:^{
+                        [strongSelf appendToChat:failureLine];
+                    }];
+                    return;
+                }
+                [strongSelf appendToChat:failureLine];
                 return;
             }
             NSString *b64 = [json[@"audio_b64"] isKindOfClass:NSString.class] ? json[@"audio_b64"] : nil;
@@ -9111,10 +9152,20 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
         NSInteger quotedCoins = MAX(minimumCharge, (NSInteger)ceil(((double)seconds / 60.0) * coinsPerMinute));
         NSNumber *knownBalance = [EZEntitlementManager shared].coinBalance;
         if (knownBalance && knownBalance.integerValue < quotedCoins) {
-            [strongSelf appendToChat:[NSString stringWithFormat:
-                @"[System: This song needs about %ld coins and you have %ld.]",
-                (long)quotedCoins, (long)knownBalance.integerValue]];
-            [strongSelf presentCoinStoreForFeature:NSLocalizedString(@"EZCoinStore.Feature.AIMusic", @"AI music feature name")];
+            // Snowflakes can cover the shortfall on the quoted cost;
+            // redeeming retries this same song request, otherwise the
+            // status line and store below show exactly as before.
+            NSInteger knownCoins = knownBalance.integerValue;
+            [[EZRewardsManager shared] offerSnowflakeRedemptionForCost:quotedCoins
+                                                             presenter:strongSelf
+                                                                 retry:^{
+                [strongSelf performChatMusicRequest:musicRequest];
+            } fallback:^{
+                [strongSelf appendToChat:[NSString stringWithFormat:
+                    @"[System: This song needs about %ld coins and you have %ld.]",
+                    (long)quotedCoins, (long)knownCoins]];
+                [strongSelf presentCoinStoreForFeature:NSLocalizedString(@"EZCoinStore.Feature.AIMusic", @"AI music feature name")];
+            }];
             return;
         }
 
@@ -9131,7 +9182,7 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
                                         NSInteger balanceAfter, NSError *startError) {
             __strong typeof(weakSelf) innerSelf = weakSelf;
             if (!innerSelf) return;
-            if (startError) { [innerSelf handleChatMusicStartError:startError]; return; }
+            if (startError) { [innerSelf handleChatMusicStartError:startError request:musicRequest]; return; }
 
             // Remember the written lyrics under the generation id so they
             // are saved with the song when it lands (see
@@ -9762,10 +9813,26 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 
 /// Explains a failed start in chat and, for the cases that have an obvious next
 /// step, offers it (coin store).
-- (void)handleChatMusicStartError:(NSError *)error {
+- (void)handleChatMusicStartError:(NSError *)error request:(NSDictionary *)musicRequest {
     NSString *serverCode = [error.userInfo[EZMusicServiceServerCodeKey] isKindOfClass:[NSString class]]
         ? error.userInfo[EZMusicServiceServerCodeKey] : @"";
     if ([serverCode isEqualToString:@"insufficient_coins"]) {
+        NSInteger requiredCoins = [error.userInfo[@"coins_required"] respondsToSelector:@selector(integerValue)]
+            ? [error.userInfo[@"coins_required"] integerValue] : 0;
+        if (requiredCoins > 0 && musicRequest) {
+            // Snowflakes can cover the exact shortfall; redeeming
+            // retries this same song request, otherwise the status
+            // line and store below show exactly as before.
+            [[EZRewardsManager shared] offerSnowflakeRedemptionForCost:requiredCoins
+                                                             presenter:self
+                                                                 retry:^{
+                [self performChatMusicRequest:musicRequest];
+            } fallback:^{
+                [self appendToChat:@"[System: You don't have enough coins for this song.]"];
+                [self presentCoinStoreForFeature:NSLocalizedString(@"EZCoinStore.Feature.AIMusic", @"AI music feature name")];
+            }];
+            return;
+        }
         [self appendToChat:@"[System: You don't have enough coins for this song.]"];
         [self presentCoinStoreForFeature:NSLocalizedString(@"EZCoinStore.Feature.AIMusic", @"AI music feature name")];
     } else if ([serverCode isEqualToString:@"too_many_active"]) {

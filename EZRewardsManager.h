@@ -28,6 +28,9 @@ extern NSNotificationName const EZRewardsDidDropNotification;
 /// Always runs on the main queue. errorMessage is player-facing text, nil on success.
 typedef void (^EZRewardsCompletion)(NSDictionary * _Nullable json, NSString * _Nullable errorMessage);
 
+/// Runs on the main queue. Used for the snowflake prompt's retry / fallback.
+typedef void (^EZRewardsSnowflakeBlock)(void);
+
 @interface EZRewardsManager : NSObject
 
 + (instancetype)shared;
@@ -64,6 +67,20 @@ typedef void (^EZRewardsCompletion)(NSDictionary * _Nullable json, NSString * _N
 /// Activates one owned charm of `type` lasting `seconds`. Extends the
 /// remaining time when that boost is already running.
 - (void)activateBoostType:(NSString *)type seconds:(NSInteger)seconds completion:(EZRewardsCompletion)completion;
+
+/// Insufficient-coins rescue: quotes `cost` against the player's snowflakes
+/// (8 snowflakes = 1 coin; the quote syncs server-side, so fresh drops
+/// count). When the flakes cover the exact shortfall, a styled card shows
+/// the cost, balance, shortfall and the exact snowflakes needed, and only
+/// spends them if the player taps Redeem. A successful redeem refreshes
+/// the coin balance and runs `retry` so the feature starts again. When
+/// the flakes cannot cover it (or the quote fails), `fallback` runs so
+/// the caller's existing store / status behaviour is unchanged. Tapping
+/// Not now runs neither block. Safe to call from the main queue.
+- (void)offerSnowflakeRedemptionForCost:(NSInteger)cost
+                              presenter:(UIViewController *)presenter
+                                  retry:(nullable EZRewardsSnowflakeBlock)retry
+                               fallback:(nullable EZRewardsSnowflakeBlock)fallback;
 
 /// Presents the rewards screen modally from `presenter`.
 - (void)presentFrom:(UIViewController *)presenter;

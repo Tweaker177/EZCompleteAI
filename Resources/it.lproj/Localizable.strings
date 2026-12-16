@@ -2792,3 +2792,19 @@
 "EZImageGen.FailedRefunded" = "Non è stato possibile creare quell'immagine e le tue monete sono state rimborsate.";
 "EZImageGen.Failed" = "Non è stato possibile creare quell'immagine. Riprova.";
 "EZImageGen.RetryingFormat" = "Connessione interrotta — nuovo tentativo (%ld di 2)…";
+
+/* Snowflake redemption prompt (8 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "Usare i fiocchi di neve?";
+"EZRewards.SnowRedeem.Cost" = "Costo: %1$ld monete";
+"EZRewards.SnowRedeem.Balance" = "Il tuo saldo: %1$ld monete";
+"EZRewards.SnowRedeem.Shortfall" = "Mancano: %1$ld monete";
+"EZRewards.SnowRedeem.Amount" = "Riscatta %1$ld fiocchi di neve per %2$ld monete.";
+"EZRewards.SnowRedeem.Rate" = "%1$ld fiocchi di neve = 1 moneta.";
+"EZRewards.SnowRedeem.BeforeAfter" = "Fiocchi di neve: %1$ld → %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "Riscatta %1$ld fiocchi di neve";
+"EZRewards.SnowRedeem.Redeeming" = "Riscatto in corso...";
+"EZRewards.SnowRedeem.GetCoins" = "Ottieni monete";
+"EZRewards.SnowRedeem.NotNow" = "Non ora";
+"EZRewards.SnowRedeem.Changed" = "Gli importi sono cambiati. Controlla il nuovo totale prima di riscattare.";
+"EZRewards.SnowRedeem.Failed" = "Non è stato completato. Riprova; la stessa richiesta non può spendere i tuoi fiocchi due volte.";
+"EZRewards.SnowRedeem.RewardsNote" = "I fiocchi di neve possono coprire le funzioni IA quando ti mancano monete: %1$ld fiocchi = 1 moneta. Ti verrà chiesto prima di spenderne.";

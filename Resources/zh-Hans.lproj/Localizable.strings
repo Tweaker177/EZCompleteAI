@@ -2792,3 +2792,19 @@
 "EZImageGen.FailedRefunded" = "无法创建该图片，您的金币已退还。";
 "EZImageGen.Failed" = "无法创建该图片。请重试。";
 "EZImageGen.RetryingFormat" = "连接已中断 — 正在重试（第 %ld 次，共 2 次）…";
+
+/* Snowflake redemption prompt (8 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "使用雪花？";
+"EZRewards.SnowRedeem.Cost" = "费用：%1$ld 枚金币";
+"EZRewards.SnowRedeem.Balance" = "你的余额：%1$ld 枚金币";
+"EZRewards.SnowRedeem.Shortfall" = "还差：%1$ld 枚金币";
+"EZRewards.SnowRedeem.Amount" = "用 %1$ld 片雪花兑换 %2$ld 枚金币。";
+"EZRewards.SnowRedeem.Rate" = "%1$ld 片雪花 = 1 枚金币。";
+"EZRewards.SnowRedeem.BeforeAfter" = "雪花：%1$ld → %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "兑换 %1$ld 片雪花";
+"EZRewards.SnowRedeem.Redeeming" = "兑换中...";
+"EZRewards.SnowRedeem.GetCoins" = "获取金币";
+"EZRewards.SnowRedeem.NotNow" = "暂不";
+"EZRewards.SnowRedeem.Changed" = "金额已变化。兑换前请确认新的总数。";
+"EZRewards.SnowRedeem.Failed" = "未完成。请重试；同一请求不会重复消耗你的雪花。";
+"EZRewards.SnowRedeem.RewardsNote" = "金币不足时，雪花可以支付 AI 功能：%1$ld 片雪花 = 1 枚金币。消耗前会先征求你的确认。";

@@ -2794,3 +2794,19 @@
 "EZImageGen.FailedRefunded" = "No se pudo crear esa imagen y tus monedas fueron reembolsadas.";
 "EZImageGen.Failed" = "No se pudo crear esa imagen. Inténtalo de nuevo.";
 "EZImageGen.RetryingFormat" = "Conexión interrumpida — reintentando (%ld de 2)…";
+
+/* Snowflake redemption prompt (8 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "¿Usar copos de nieve?";
+"EZRewards.SnowRedeem.Cost" = "Costo: %1$ld monedas";
+"EZRewards.SnowRedeem.Balance" = "Tu saldo: %1$ld monedas";
+"EZRewards.SnowRedeem.Shortfall" = "Te faltan: %1$ld monedas";
+"EZRewards.SnowRedeem.Amount" = "Canjea %1$ld copos de nieve por %2$ld monedas.";
+"EZRewards.SnowRedeem.Rate" = "%1$ld copos de nieve = 1 moneda.";
+"EZRewards.SnowRedeem.BeforeAfter" = "Copos de nieve: %1$ld → %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "Canjear %1$ld copos de nieve";
+"EZRewards.SnowRedeem.Redeeming" = "Canjeando...";
+"EZRewards.SnowRedeem.GetCoins" = "Obtener monedas";
+"EZRewards.SnowRedeem.NotNow" = "Ahora no";
+"EZRewards.SnowRedeem.Changed" = "Las cantidades cambiaron. Revisa el nuevo total antes de canjear.";
+"EZRewards.SnowRedeem.Failed" = "Eso no terminó. Inténtalo de nuevo; la misma solicitud no puede gastar tus copos dos veces.";
+"EZRewards.SnowRedeem.RewardsNote" = "Los copos de nieve pueden cubrir funciones de IA cuando te faltan monedas: %1$ld copos = 1 moneda. Se te preguntará antes de gastar ninguno.";

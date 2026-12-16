@@ -90,6 +90,7 @@
 #import "EZAuthManager.h"
 #import "EZEntitlementManager.h"
 #import "EZCoinStoreViewController.h"
+#import "EZRewardsManager.h"
 #import "helpers.h"
 
 #import <AVKit/AVKit.h>
@@ -3261,6 +3262,19 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
 }
 
 - (void)presentInsufficientCoinsAlertRequiring:(NSInteger)requiredCoins webStoreURL:(NSString *)webStoreURL {
+    // Snowflakes first: if they cover the exact shortfall the player can
+    // redeem them and generation retries; otherwise the dialog below
+    // shows exactly as before.
+    __weak typeof(self) weakSelf = self;
+    [[EZRewardsManager shared] offerSnowflakeRedemptionForCost:requiredCoins
+                                                     presenter:self
+                                                         retry:^{ [weakSelf generateTapped]; }
+                                                      fallback:^{
+        [weakSelf presentInsufficientCoinsDialogRequiring:requiredCoins webStoreURL:webStoreURL];
+    }];
+}
+
+- (void)presentInsufficientCoinsDialogRequiring:(NSInteger)requiredCoins webStoreURL:(NSString *)webStoreURL {
     NSNumber *balance = [EZEntitlementManager shared].coinBalance;
     NSString *message;
     if (requiredCoins > 0 && balance) {

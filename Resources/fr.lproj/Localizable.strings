@@ -2794,3 +2794,19 @@
 "EZImageGen.FailedRefunded" = "Cette image n'a pas pu être créée et vos pièces ont été remboursées.";
 "EZImageGen.Failed" = "Cette image n'a pas pu être créée. Veuillez réessayer.";
 "EZImageGen.RetryingFormat" = "Connexion interrompue — nouvel essai (%ld sur 2)…";
+
+/* Snowflake redemption prompt (8 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "Utiliser des flocons de neige ?";
+"EZRewards.SnowRedeem.Cost" = "Coût : %1$ld pièces";
+"EZRewards.SnowRedeem.Balance" = "Ton solde : %1$ld pièces";
+"EZRewards.SnowRedeem.Shortfall" = "Il manque : %1$ld pièces";
+"EZRewards.SnowRedeem.Amount" = "Échange %1$ld flocons de neige contre %2$ld pièces.";
+"EZRewards.SnowRedeem.Rate" = "%1$ld flocons de neige = 1 pièce.";
+"EZRewards.SnowRedeem.BeforeAfter" = "Flocons de neige : %1$ld → %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "Échanger %1$ld flocons de neige";
+"EZRewards.SnowRedeem.Redeeming" = "Échange en cours...";
+"EZRewards.SnowRedeem.GetCoins" = "Obtenir des pièces";
+"EZRewards.SnowRedeem.NotNow" = "Pas maintenant";
+"EZRewards.SnowRedeem.Changed" = "Les montants ont changé. Vérifie le nouveau total avant d'échanger.";
+"EZRewards.SnowRedeem.Failed" = "Cela ne s'est pas terminé. Réessaie ; la même demande ne peut pas dépenser tes flocons deux fois.";
+"EZRewards.SnowRedeem.RewardsNote" = "Les flocons de neige peuvent couvrir les fonctions IA quand il te manque des pièces : %1$ld flocons = 1 pièce. On te demandera avant d'en dépenser.";
