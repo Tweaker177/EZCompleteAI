@@ -1,0 +1,16 @@
+#import <UIKit/UIKit.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// Lucky Gat (행운의 갓): five reels, nine paylines, gat-hat scatters
+/// that open a three-card pick, and free spins with a x2 / x3 / x5 multiplier.
+///
+/// The client half of the `ez-lucky-gat-spin` edge function. The server owns every reel, payout, free-spin
+/// award, the multiplier pick and all EZ Coins; this screen renders what it is
+/// told. Symbols and sound are generated in code, so there are no asset files.
+@interface BRLuckyGatSlotViewController : UIViewController
+/// VIP mode: extended bet ladder (to 125/line) and richer line pays.
+@property (nonatomic) BOOL vipMode;
+@end
+
+NS_ASSUME_NONNULL_END
