@@ -73,16 +73,18 @@ static UIImage *BRSlotPickerHeroArt(BRSlotPickerCardKind kind) {
         default: break;
     }
     if (!name) return nil;
-    static NSMutableDictionary *cache;
+    // NSCache so decoded hero art evicts under memory pressure
+    // instead of pinning every machine's bitmap for the process.
+    static NSCache<NSString *, UIImage *> *cache;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ cache = [NSMutableDictionary dictionary]; });
-    UIImage *cached = cache[name];
+    dispatch_once(&once, ^{ cache = [[NSCache alloc] init]; });
+    UIImage *cached = [cache objectForKey:name];
     if (cached) return cached;
     NSString *path = [NSBundle.mainBundle pathForResource:[name stringByAppendingString:@".jpg"] ofType:@"b64" inDirectory:@"PickerArt"];
     NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
     NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
     UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
-    if (image) cache[name] = image;
+    if (image) [cache setObject:image forKey:name];
     return image;
 }
 
@@ -439,7 +441,7 @@ static UIColor *BRSlotPickerDarken(UIColor *color, CGFloat amount) {
     UIColor *color = kind == BRSlotPickerCardKindMidnightFoundry ? [UIColor colorWithRed:.38 green:.13 blue:.06 alpha:1] : kind == BRSlotPickerCardKindRoulette ? [UIColor colorWithRed:.45 green:.06 blue:.10 alpha:1] : kind == BRSlotPickerCardKindBlackjack ? [UIColor colorWithRed:.03 green:.30 blue:.17 alpha:1] : (kind == BRSlotPickerCardKindPenguinVIP || kind == BRSlotPickerCardKindGoldenVIP || kind == BRSlotPickerCardKindPhoenixVIP || kind == BRSlotPickerCardKindStarlightVIP) ? [UIColor colorWithRed:.17 green:.12 blue:.03 alpha:1] : kind == BRSlotPickerCardKindNitro ? [UIColor colorWithRed:.42 green:.05 blue:.08 alpha:1] : kind == BRSlotPickerCardKindSafari ? [UIColor colorWithRed:.36 green:.20 blue:.05 alpha:1] : kind == BRSlotPickerCardKindPenguin ? [UIColor colorWithRed:.05 green:.26 blue:.45 alpha:1] : kind == BRSlotPickerCardKindStarlight ? [UIColor colorWithRed:.08 green:.07 blue:.30 alpha:1] : kind == BRSlotPickerCardKindPhoenix ? [UIColor colorWithRed:.04 green:.23 blue:.27 alpha:1] : kind == BRSlotPickerCardKindGolden ? [UIColor colorWithRed:.42 green:.04 blue:.07 alpha:1] : kind == BRSlotPickerCardKindPlunder ? [UIColor colorWithRed:.04 green:.09 blue:.22 alpha:1] : kind == BRSlotPickerCardKindPenny ? [UIColor colorWithRed:.20 green:.36 blue:.24 alpha:1] : kind == BRSlotPickerCardKindCommunity ? [UIColor colorWithRed:.23 green:.10 blue:.42 alpha:1] : kind == BRSlotPickerCardKindCreate ? [UIColor colorWithRed:.05 green:.34 blue:.38 alpha:1] : [UIColor colorWithRed:.36 green:.10 blue:.42 alpha:1];
     _artFallback.backgroundColor = color;
     NSString *symbol = kind == BRSlotPickerCardKindMidnightFoundry ? @"flame.fill" : kind == BRSlotPickerCardKindRoulette ? @"lifepreserver.fill" : kind == BRSlotPickerCardKindBlackjack ? @"suit.spade.fill" : kind == BRSlotPickerCardKindCommunity ? @"person.3.fill" : kind == BRSlotPickerCardKindCreate ? @"paintpalette.fill" : @"7.circle.fill";
-    _fallbackIcon.image = kind == BRSlotPickerCardKindPenny ? [UIImage imageNamed:@"EZCoin"] : (kind == BRSlotPickerCardKindGolden || kind == BRSlotPickerCardKindGoldenVIP) ? [BRGoldenMandarinArt imageForSymbol:GMSymbolHat size:CGSizeMake(260, 260)] : (kind == BRSlotPickerCardKindPhoenix || kind == BRSlotPickerCardKindPhoenixVIP) ? [BRPhoenixPavilionArt imageForSymbol:PPSymbolPhoenix size:CGSizeMake(260, 260)] : (kind == BRSlotPickerCardKindStarlight || kind == BRSlotPickerCardKindStarlightVIP) ? [BRStarlightOdysseyArt imageForSymbol:SOSymbolGalaxy size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindPenguin ? [BRPenguinParadeArt imageForSymbol:PGSymbolEmperor size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindPenguinVIP ? [BRPenguinParadeArt imageForSymbol:PGSymbolEmperor size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindNitro ? [BRNitroRallyArt imageForSymbol:NRSymbolCar size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindSafari ? [BRSafariArt imageForSymbol:SFSymbolLeopard size:CGSizeMake(260, 260)] : (kind == BRSlotPickerCardKindPlunder || kind == BRSlotPickerCardKindPlunderVIP) ? [BRPlunderBayViewController plunderSymbolImage:@"scatter"] : [UIImage systemImageNamed:symbol];
+    _fallbackIcon.image = image ? nil : kind == BRSlotPickerCardKindPenny ? [UIImage imageNamed:@"EZCoin"] : (kind == BRSlotPickerCardKindGolden || kind == BRSlotPickerCardKindGoldenVIP) ? [BRGoldenMandarinArt imageForSymbol:GMSymbolHat size:CGSizeMake(260, 260)] : (kind == BRSlotPickerCardKindPhoenix || kind == BRSlotPickerCardKindPhoenixVIP) ? [BRPhoenixPavilionArt imageForSymbol:PPSymbolPhoenix size:CGSizeMake(260, 260)] : (kind == BRSlotPickerCardKindStarlight || kind == BRSlotPickerCardKindStarlightVIP) ? [BRStarlightOdysseyArt imageForSymbol:SOSymbolGalaxy size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindPenguin ? [BRPenguinParadeArt imageForSymbol:PGSymbolEmperor size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindPenguinVIP ? [BRPenguinParadeArt imageForSymbol:PGSymbolEmperor size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindNitro ? [BRNitroRallyArt imageForSymbol:NRSymbolCar size:CGSizeMake(260, 260)] : kind == BRSlotPickerCardKindSafari ? [BRSafariArt imageForSymbol:SFSymbolLeopard size:CGSizeMake(260, 260)] : (kind == BRSlotPickerCardKindPlunder || kind == BRSlotPickerCardKindPlunderVIP) ? [BRPlunderBayViewController plunderSymbolImage:@"scatter"] : [UIImage systemImageNamed:symbol];
     _fallbackIcon.tintColor = [UIColor colorWithRed:1 green:.78 blue:.18 alpha:1];
     BOOL vip = (kind == BRSlotPickerCardKindPlunderVIP || kind == BRSlotPickerCardKindPenguinVIP || kind == BRSlotPickerCardKindGoldenVIP || kind == BRSlotPickerCardKindPhoenixVIP || kind == BRSlotPickerCardKindStarlightVIP);
     _vipBadge.hidden = !vip;

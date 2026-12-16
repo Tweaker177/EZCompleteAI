@@ -1736,8 +1736,13 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         _imageEditRetryCount = 0;
         _lastImageEditFailureWasTransient = NO;
         _lastImageEditFailureRefunded = NO;
+        // After a resume deadline the server job may still finish;
+        // reusing its id makes a re-tap return that job instead of
+        // paying for a second one. Fresh id otherwise.
+        if (!_lastImageEditResumeDeadline || !_imageEditClientRequestID.length) {
+            _imageEditClientRequestID = [NSUUID UUID].UUIDString;
+        }
         _lastImageEditResumeDeadline = NO;
-        _imageEditClientRequestID = [NSUUID UUID].UUIDString;
         _imageEditUsageAuthorized = NO;
         _imageEditUsageLogPending = NO;
     }
@@ -2358,8 +2363,9 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 
     // Terminal outcome (success or failure): the next user tap mints a
     // fresh client_request_id. Automatic retries returned above and keep
-    // reusing this session's id.
-    _imageEditClientRequestID = nil;
+    // reusing this session's id. A resume deadline is not terminal
+    // server-side, so its id is kept for the re-tap (see above).
+    if (!_lastImageEditResumeDeadline) _imageEditClientRequestID = nil;
     [self setImageEditing:NO];
 
     if (errorMessage.length > 0 || !editedImage) {

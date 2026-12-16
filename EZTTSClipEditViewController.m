@@ -143,6 +143,8 @@ static UIColor *EZEditElectricBlue(void) {
 @property (nonatomic, strong, nullable) NSData *pendingNoiseData;
 @property (nonatomic, strong, nullable) NSURL *pendingNoiseURL;
 @property (nonatomic, strong, nullable) NSURL *pendingNoiseSourceURL;
+@property (nonatomic, assign) NSUInteger clipEditGeneration;   // bumps on every successful in-place edit
+@property (nonatomic, assign) NSUInteger pendingNoiseGeneration;
 
 @end
 
@@ -226,6 +228,7 @@ static UIColor *EZEditElectricBlue(void) {
                                                                 extension:extension
                                                                completion:^(EZSoundManifestEntry *updated, NSError *error) {
             if (updated) {
+                self.clipEditGeneration++;
                 self.soundEntry = updated;
                 self.audioURL = [[EZSoundLibraryManager sharedManager] absoluteURLForEntry:updated];
             }
@@ -238,6 +241,7 @@ static UIColor *EZEditElectricBlue(void) {
                                                          extension:extension
                                                         completion:^(EZTTSManifestEntry *updated, NSError *error) {
         if (updated) {
+            self.clipEditGeneration++;
             self.audioURL = [[EZTTSLibraryManager sharedManager] absoluteURLForEntry:updated];
         }
         completion(updated, error);
@@ -771,6 +775,9 @@ static UIColor *EZEditElectricBlue(void) {
                                                          selector:@selector(playbackTimerFired:)
                                                          userInfo:nil
                                                           repeats:YES];
+    // Common modes: default-mode timers stall while the editor scrolls,
+    // letting playback run past the end marker.
+    [[NSRunLoop mainRunLoop] addTimer:self.playbackTimer forMode:NSRunLoopCommonModes];
 }
 
 - (void)stopPlaybackTimer {
@@ -818,7 +825,10 @@ static UIColor *EZEditElectricBlue(void) {
 - (void)playbackTimerFired:(NSTimer *)timer {
     AVAudioPlayer *player = self.previewPlayer;
     if (!player) { [self stopPlaybackTimer]; return; }
-    if (player.isPlaying && player.currentTime >= [self selectionEndTimeForPlayer:player] - 0.01) {
+    // Anticipatory threshold: at 2x rate a 30 ms tick spans 60 ms of
+    // audio, so stopping at end-0.01 sounds past the marker.
+    NSTimeInterval lookahead = 0.03 * MAX(1.0, (double)player.rate) + 0.01;
+    if (player.isPlaying && player.currentTime >= [self selectionEndTimeForPlayer:player] - lookahead) {
         if (self.loopSelectionEnabled) {
             player.currentTime = [self selectionStartTimeForPlayer:player];
         } else {
@@ -1490,6 +1500,7 @@ static UIColor *EZEditElectricBlue(void) {
                                                          selector:@selector(refreshTransportBar)
                                                          userInfo:nil
                                                           repeats:YES];
+    [[NSRunLoop mainRunLoop] addTimer:self.transportTimer forMode:NSRunLoopCommonModes];
 }
 
 - (void)stopTransportTimer {
@@ -1606,11 +1617,16 @@ static UIColor *EZEditElectricBlue(void) {
     // Every preview is confined to the selection: in loop mode it always
     // starts at the start marker, otherwise at the requested point
     // clamped between the markers.
+    NSTimeInterval duration = player.duration > 0 ? player.duration : self.entry.duration;
+    // Clamp inside the end marker like seek does, so scrubbing to the
+    // marker does not start playback outside the selection.
+    CGFloat endLimit = self.rangeSelector.endFraction;
+    if (duration > 0) endLimit = MAX(self.rangeSelector.startFraction,
+                                     endLimit - (CGFloat)(0.05 / duration));
     CGFloat startFraction = self.loopSelectionEnabled
         ? self.rangeSelector.startFraction
         : MAX(self.rangeSelector.startFraction,
-              MIN(fraction, self.rangeSelector.endFraction));
-    NSTimeInterval duration = player.duration > 0 ? player.duration : self.entry.duration;
+              MIN(fraction, endLimit));
     player.currentTime = MAX(0, duration * startFraction);
     [player prepareToPlay];
     if (![player play]) {
@@ -2090,6 +2106,7 @@ static const NSUInteger kEZNoiseHop = 512;
                 self.pendingNoiseData = audioData;
                 self.pendingNoiseURL = outputURL;
                 self.pendingNoiseSourceURL = sourceURL;
+                self.pendingNoiseGeneration = self.clipEditGeneration;
                 self.noisePreviewRow.hidden = NO;
                 self.noiseStatusLabel.text = NSLocalizedString(@"EZTTSEdit.PreviewThenApply", nil);
             } else {
@@ -2124,7 +2141,10 @@ static const NSUInteger kEZNoiseHop = 512;
     // Another edit may have replaced the clip while this preview was
     // waiting; applying would overwrite that newer clip with audio
     // denoised from the old one.
-    BOOL stale = ![self.pendingNoiseSourceURL isEqual:self.audioURL];
+    // URL equality alone is not content identity: a same-name,
+    // same-extension edit overwrites in place at the same path.
+    BOOL stale = ![self.pendingNoiseSourceURL isEqual:self.audioURL] ||
+                 self.pendingNoiseGeneration != self.clipEditGeneration;
     self.noisePreviewRow.hidden = YES;
     self.pendingNoiseData = nil;
     self.pendingNoiseURL = nil;
@@ -2144,8 +2164,6 @@ static const NSUInteger kEZNoiseHop = 512;
 - (void)handleNoiseCancelTapped {
     [self.previewPlayer stop];
     self.previewPlayer = nil;
-    [self stopPlaybackTimer];
-    [self updatePlayhead];
     [self stopPlaybackTimer];
     [self updatePlayhead];
     [self refreshTransportBar];
@@ -2277,6 +2295,12 @@ static const NSUInteger kEZNoiseHop = 512;
                 return;
             }
             effectedBuffer.frameLength = totalFramesToRender;
+            // Zeroed up front: a short render must composite silence,
+            // never unrendered buffer contents.
+            for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
+                memset(effectedBuffer.floatChannelData[ch], 0,
+                       totalFramesToRender * sizeof(float));
+            }
         } else {
             NSString *tempName = [NSString stringWithFormat:@"effect_%.0f.caf", [[NSDate date] timeIntervalSince1970]];
             outputURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
@@ -2306,6 +2330,9 @@ static const NSUInteger kEZNoiseHop = 512;
             }
 
             if (partial) {
+                if (status == AVAudioEngineManualRenderingStatusInsufficientDataFromInputNode) {
+                    break; // short render: remainder stays the silence above
+                }
                 if (!renderBuffer.floatChannelData) {
                     renderLoopError = [self errorWithCode:-31 message:NSLocalizedString(@"EZTTSEdit.OfflineRenderingFailed", nil)];
                     break;
