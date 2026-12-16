@@ -452,12 +452,18 @@ static UIColor *EZEditElectricBlue(void) {
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
+    // Left-edge scrubbing on the waveform must not trigger the
+    // navigation controller's interactive pop and leave the editor.
+    // The back button still pops; the gesture is restored on disappear
+    // so the rest of the stack keeps its edge swipe.
+    self.navigationController.interactivePopGestureRecognizer.enabled = NO;
     [self startTransportTimer];
     [self refreshTransportBar];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    self.navigationController.interactivePopGestureRecognizer.enabled = YES;
     [self stopTransportTimer];
     [self.previewPlayer stop];
     self.previewPlayer = nil;
