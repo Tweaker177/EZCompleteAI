@@ -2851,3 +2851,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "코인이 부족할 때 눈송이로 AI 기능을 이용할 수 있습니다: 눈송이 %1$ld개 = 1코인. 사용 전에 먼저 확인합니다.";
 "EZLedger.ExcludingOn" = "제외: 켜짐";
 "EZLedger.ExcludingOff" = "제외: 꺼짐";
+"EZLedger.EmailCopied" = "이메일을 복사했습니다";

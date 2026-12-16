@@ -2838,3 +2838,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "Flocos de neve podem cobrir recursos de IA quando faltam moedas: %1$ld flocos = 1 moeda. Você será consultado antes de gastar qualquer um.";
 "EZLedger.ExcludingOn" = "Excluindo: ativado";
 "EZLedger.ExcludingOff" = "Excluindo: desativado";
+"EZLedger.EmailCopied" = "E-mail copiado";

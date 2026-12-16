@@ -2836,3 +2836,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "金币不足时，雪花可以支付 AI 功能：%1$ld 片雪花 = 1 枚金币。消耗前会先征求你的确认。";
 "EZLedger.ExcludingOn" = "排除：开";
 "EZLedger.ExcludingOff" = "排除：关";
+"EZLedger.EmailCopied" = "邮箱已复制";

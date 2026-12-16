@@ -2852,3 +2852,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "Snowflakes can cover AI features when you're short on coins: %1$ld snowflakes = 1 coin. You'll be asked before any are spent.";
 "EZLedger.ExcludingOn" = "Excluding: On";
 "EZLedger.ExcludingOff" = "Excluding: Off";
+"EZLedger.EmailCopied" = "Email copied";

@@ -2836,3 +2836,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "يمكن لندف الثلج تغطية ميزات الذكاء الاصطناعي عندما تنقصك العملات: %1$ld ندفة ثلج = عملة واحدة. سيُطلب منك التأكيد قبل إنفاق أي منها.";
 "EZLedger.ExcludingOn" = "الاستبعاد: مفعّل";
 "EZLedger.ExcludingOff" = "الاستبعاد: معطّل";
+"EZLedger.EmailCopied" = "تم نسخ البريد الإلكتروني";

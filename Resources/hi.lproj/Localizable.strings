@@ -2836,3 +2836,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "जब सिक्के कम पड़ें तो स्नोफ्लेक AI सुविधाओं का खर्च उठा सकते हैं: %1$ld स्नोफ्लेक = 1 सिक्का। खर्च करने से पहले आपसे पूछा जाएगा।";
 "EZLedger.ExcludingOn" = "बाहर करना: चालू";
 "EZLedger.ExcludingOff" = "बाहर करना: बंद";
+"EZLedger.EmailCopied" = "ईमेल कॉपी हो गया";

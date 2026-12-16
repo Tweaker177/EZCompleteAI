@@ -2838,3 +2838,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "Les flocons de neige peuvent couvrir les fonctions IA quand il te manque des pièces : %1$ld flocons = 1 pièce. On te demandera avant d'en dépenser.";
 "EZLedger.ExcludingOn" = "Exclusion : activée";
 "EZLedger.ExcludingOff" = "Exclusion : désactivée";
+"EZLedger.EmailCopied" = "E-mail copié";

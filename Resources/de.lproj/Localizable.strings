@@ -2836,3 +2836,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "Schneeflocken können KI-Funktionen abdecken, wenn dir Münzen fehlen: %1$ld Schneeflocken = 1 Münze. Du wirst gefragt, bevor welche ausgegeben werden.";
 "EZLedger.ExcludingOn" = "Ausschließen: An";
 "EZLedger.ExcludingOff" = "Ausschließen: Aus";
+"EZLedger.EmailCopied" = "E-Mail kopiert";
