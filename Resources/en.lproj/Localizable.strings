@@ -2834,3 +2834,19 @@
 "EZUsage.AIChatPremium" = "AI Chat (Premium)";
 "EZUsage.Dubbing" = "Dubbing";
 "EZUsage.AIMusic" = "AI Music";
+
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "Use snowflakes?";
+"EZRewards.SnowRedeem.Cost" = "Cost: %1$ld coins";
+"EZRewards.SnowRedeem.Balance" = "Your balance: %1$ld coins";
+"EZRewards.SnowRedeem.Shortfall" = "Short by: %1$ld coins";
+"EZRewards.SnowRedeem.Amount" = "Redeem %1$ld snowflakes for %2$ld coins.";
+"EZRewards.SnowRedeem.Rate" = "%1$ld snowflakes = 1 coin.";
+"EZRewards.SnowRedeem.BeforeAfter" = "Snowflakes: %1$ld → %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "Redeem %1$ld snowflakes";
+"EZRewards.SnowRedeem.Redeeming" = "Redeeming...";
+"EZRewards.SnowRedeem.GetCoins" = "Get Coins";
+"EZRewards.SnowRedeem.NotNow" = "Not now";
+"EZRewards.SnowRedeem.Changed" = "Amounts changed. Check the new total before redeeming.";
+"EZRewards.SnowRedeem.Failed" = "That didn't finish. Try again; the same request can't spend your snowflakes twice.";
+"EZRewards.SnowRedeem.RewardsNote" = "Snowflakes can cover AI features when you're short on coins: %1$ld snowflakes = 1 coin. You'll be asked before any are spent.";

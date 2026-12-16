@@ -43,6 +43,7 @@
 #import "EZTTSVoiceService.h"
 #import "EZTheme.h"
 #import "EZAuthManager.h"
+#import "EZRewardsManager.h"
 #import "EZTTSLibraryManager.h"
 #import "EZTTSLibraryViewController.h"
 #import "EZVoicePickerViewController.h"
@@ -1061,6 +1062,31 @@ static NSString *timestampString(void) {
                 }
             }
             [self forgetPendingTTSRequest:requestID];
+            NSNumber *snowCost = nil;
+            if (data.length) {
+                NSDictionary *costJson = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+                if ([costJson isKindOfClass:[NSDictionary class]] &&
+                    [costJson[@"cost"] isKindOfClass:NSNumber.class]) {
+                    snowCost = costJson[@"cost"];
+                }
+            }
+            if (snowCost.integerValue > 0) {
+                // Snowflakes can cover the exact shortfall; redeeming
+                // retries this same synthesis (a fresh request id, since
+                // the 402 was never charged), otherwise the error below
+                // reaches the caller exactly as before.
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [[EZRewardsManager shared] offerSnowflakeRedemptionForCost:snowCost.integerValue
+                                                                     presenter:self
+                                                                         retry:^{
+                        [self performTTSWithText:text preferredFormat:preferredFormat completion:completion];
+                    } fallback:^{
+                        completion(nil, nil, [NSError errorWithDomain:@"TTS" code:402
+                            userInfo:@{NSLocalizedDescriptionKey: coinMsg}]);
+                    }];
+                });
+                return;
+            }
             completion(nil, nil, [NSError errorWithDomain:@"TTS" code:402
                 userInfo:@{NSLocalizedDescriptionKey: coinMsg}]);
             return;

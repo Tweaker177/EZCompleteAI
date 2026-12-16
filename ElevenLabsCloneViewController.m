@@ -32,6 +32,7 @@
 #import "EZAuthManager.h"
 #import "EZEntitlementManager.h"
 #import "EZCoinStoreViewController.h"
+#import "EZRewardsManager.h"
 
 static NSString * const kMyVoicesDefaultsKey    = @"ELMyClonedVoices";
 static NSString * const kEZElevenLabsURL         =
@@ -1110,12 +1111,29 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                 return;
             }
             if (statusCode == 402) {
-                NSInteger balance = [responseDict[@"balance"] integerValue];
-                NSInteger cost    = [responseDict[@"cost"]    integerValue];
+                NSInteger balance = [responseDict[@"balance"] isKindOfClass:NSNumber.class]
+                    ? [responseDict[@"balance"] integerValue] : 0;
+                NSInteger cost    = [responseDict[@"cost"] isKindOfClass:NSNumber.class]
+                    ? [responseDict[@"cost"] integerValue] : 0;
+                NSString *alertMessage = [NSString stringWithFormat:
+                    NSLocalizedString(@"ElevenLabsClone.NeedMoreCoinsMessage", @"Insufficient coins alert message format"),
+                    (long)balance, (long)cost];
+                if (cost > 0) {
+                    // Snowflakes can cover the exact shortfall; redeeming
+                    // resubmits this same clone, otherwise the alert
+                    // below shows exactly as before.
+                    [[EZRewardsManager shared] offerSnowflakeRedemptionForCost:cost
+                                                                     presenter:self
+                                                                         retry:^{
+                        [self submitCloneWithName:name jwt:[self userJWT]];
+                    } fallback:^{
+                        [self showAlert:NSLocalizedString(@"ElevenLabsClone.NeedMoreCoins", @"Insufficient coins alert title")
+                                message:alertMessage];
+                    }];
+                    return;
+                }
                 [self showAlert:NSLocalizedString(@"ElevenLabsClone.NeedMoreCoins", @"Insufficient coins alert title")
-                        message:[NSString stringWithFormat:
-                                 NSLocalizedString(@"ElevenLabsClone.NeedMoreCoinsMessage", @"Insufficient coins alert message format"),
-                                 (long)balance, (long)cost]];
+                        message:alertMessage];
                 return;
             }
             if (statusCode == 403) {

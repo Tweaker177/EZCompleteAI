@@ -2833,3 +2833,19 @@
 "EZUsage.AIChatPremium" = "AI Sohbet (Premium)";
 "EZUsage.Dubbing" = "Dublaj";
 "EZUsage.AIMusic" = "AI Müzik";
+
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "Kar taneleri kullanılsın mı?";
+"EZRewards.SnowRedeem.Cost" = "Ücret: %1$ld jeton";
+"EZRewards.SnowRedeem.Balance" = "Bakiyen: %1$ld jeton";
+"EZRewards.SnowRedeem.Shortfall" = "Eksik: %1$ld jeton";
+"EZRewards.SnowRedeem.Amount" = "%1$ld kar tanesini %2$ld jetonla değiştir.";
+"EZRewards.SnowRedeem.Rate" = "%1$ld kar tanesi = 1 jeton.";
+"EZRewards.SnowRedeem.BeforeAfter" = "Kar taneleri: %1$ld → %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "%1$ld kar tanesini değiştir";
+"EZRewards.SnowRedeem.Redeeming" = "Değiştiriliyor...";
+"EZRewards.SnowRedeem.GetCoins" = "Jeton Al";
+"EZRewards.SnowRedeem.NotNow" = "Şimdi değil";
+"EZRewards.SnowRedeem.Changed" = "Tutarlar değişti. Değiştirmeden önce yeni toplamı kontrol et.";
+"EZRewards.SnowRedeem.Failed" = "Bu tamamlanmadı. Tekrar dene; aynı istek kar tanelerini iki kez harcayamaz.";
+"EZRewards.SnowRedeem.RewardsNote" = "Jetonun eksik olduğunda kar taneleri yapay zekâ özelliklerini karşılayabilir: %1$ld kar tanesi = 1 jeton. Harcanmadan önce sana sorulur.";

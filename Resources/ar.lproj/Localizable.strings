@@ -2818,3 +2818,19 @@
 "EZUsage.AIChatPremium" = "محادثة الذكاء الاصطناعي (Premium)";
 "EZUsage.Dubbing" = "الدبلجة";
 "EZUsage.AIMusic" = "موسيقى الذكاء الاصطناعي";
+
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "استخدام ندف الثلج؟";
+"EZRewards.SnowRedeem.Cost" = "التكلفة: %1$ld عملة";
+"EZRewards.SnowRedeem.Balance" = "رصيدك: %1$ld عملة";
+"EZRewards.SnowRedeem.Shortfall" = "النقص: %1$ld عملة";
+"EZRewards.SnowRedeem.Amount" = "استبدل %1$ld ندفة ثلج مقابل %2$ld عملة.";
+"EZRewards.SnowRedeem.Rate" = "%1$ld ندفة ثلج = عملة واحدة.";
+"EZRewards.SnowRedeem.BeforeAfter" = "ندف الثلج: %1$ld ← %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "استبدال %1$ld ندفة ثلج";
+"EZRewards.SnowRedeem.Redeeming" = "جارٍ الاستبدال...";
+"EZRewards.SnowRedeem.GetCoins" = "الحصول على عملات";
+"EZRewards.SnowRedeem.NotNow" = "ليس الآن";
+"EZRewards.SnowRedeem.Changed" = "تغيّرت المبالغ. تحقق من المجموع الجديد قبل الاستبدال.";
+"EZRewards.SnowRedeem.Failed" = "لم يكتمل ذلك. حاول مرة أخرى؛ لا يمكن للطلب نفسه إنفاق ندف الثلج مرتين.";
+"EZRewards.SnowRedeem.RewardsNote" = "يمكن لندف الثلج تغطية ميزات الذكاء الاصطناعي عندما تنقصك العملات: %1$ld ندفة ثلج = عملة واحدة. سيُطلب منك التأكيد قبل إنفاق أي منها.";

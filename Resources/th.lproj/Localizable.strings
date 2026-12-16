@@ -2818,3 +2818,19 @@
 "EZUsage.AIChatPremium" = "แชท AI (Premium)";
 "EZUsage.Dubbing" = "พากย์เสียง";
 "EZUsage.AIMusic" = "เพลง AI";
+
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "ใช้เกล็ดหิมะไหม?";
+"EZRewards.SnowRedeem.Cost" = "ค่าใช้จ่าย: %1$ld เหรียญ";
+"EZRewards.SnowRedeem.Balance" = "ยอดคงเหลือของคุณ: %1$ld เหรียญ";
+"EZRewards.SnowRedeem.Shortfall" = "ขาดอีก: %1$ld เหรียญ";
+"EZRewards.SnowRedeem.Amount" = "แลกเกล็ดหิมะ %1$ld ชิ้นเป็น %2$ld เหรียญ";
+"EZRewards.SnowRedeem.Rate" = "เกล็ดหิมะ %1$ld ชิ้น = 1 เหรียญ";
+"EZRewards.SnowRedeem.BeforeAfter" = "เกล็ดหิมะ: %1$ld → %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "แลกเกล็ดหิมะ %1$ld ชิ้น";
+"EZRewards.SnowRedeem.Redeeming" = "กำลังแลก...";
+"EZRewards.SnowRedeem.GetCoins" = "รับเหรียญ";
+"EZRewards.SnowRedeem.NotNow" = "ไว้ทีหลัง";
+"EZRewards.SnowRedeem.Changed" = "จำนวนเปลี่ยนไป โปรดตรวจสอบยอดรวมใหม่ก่อนแลก";
+"EZRewards.SnowRedeem.Failed" = "ดำเนินการไม่เสร็จ ลองอีกครั้ง คำขอเดิมไม่สามารถใช้เกล็ดหิมะของคุณซ้ำสองครั้งได้";
+"EZRewards.SnowRedeem.RewardsNote" = "เกล็ดหิมะสามารถใช้แทนเหรียญสำหรับฟีเจอร์ AI เมื่อเหรียญไม่พอ: เกล็ดหิมะ %1$ld ชิ้น = 1 เหรียญ เราจะถามก่อนใช้ทุกครั้ง";

@@ -2833,3 +2833,19 @@
 "EZUsage.AIChatPremium" = "AI 채팅 (Premium)";
 "EZUsage.Dubbing" = "더빙";
 "EZUsage.AIMusic" = "AI 음악";
+
+/* Snowflake redemption prompt (4 snowflakes = 1 coin) */
+"EZRewards.SnowRedeem.Title" = "눈송이를 사용할까요?";
+"EZRewards.SnowRedeem.Cost" = "비용: %1$ld코인";
+"EZRewards.SnowRedeem.Balance" = "잔액: %1$ld코인";
+"EZRewards.SnowRedeem.Shortfall" = "부족: %1$ld코인";
+"EZRewards.SnowRedeem.Amount" = "눈송이 %1$ld개를 %2$ld코인으로 교환합니다.";
+"EZRewards.SnowRedeem.Rate" = "눈송이 %1$ld개 = 1코인.";
+"EZRewards.SnowRedeem.BeforeAfter" = "눈송이: %1$ld → %2$ld";
+"EZRewards.SnowRedeem.RedeemButton" = "눈송이 %1$ld개 교환";
+"EZRewards.SnowRedeem.Redeeming" = "교환 중...";
+"EZRewards.SnowRedeem.GetCoins" = "코인 받기";
+"EZRewards.SnowRedeem.NotNow" = "나중에";
+"EZRewards.SnowRedeem.Changed" = "금액이 변경되었습니다. 교환 전에 새 합계를 확인하세요.";
+"EZRewards.SnowRedeem.Failed" = "완료되지 않았습니다. 다시 시도하세요. 같은 요청으로 눈송이가 두 번 사용되지 않습니다.";
+"EZRewards.SnowRedeem.RewardsNote" = "코인이 부족할 때 눈송이로 AI 기능을 이용할 수 있습니다: 눈송이 %1$ld개 = 1코인. 사용 전에 먼저 확인합니다.";
