@@ -2851,3 +2851,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "Jetonun eksik olduğunda kar taneleri yapay zekâ özelliklerini karşılayabilir: %1$ld kar tanesi = 1 jeton. Harcanmadan önce sana sorulur.";
 "EZLedger.ExcludingOn" = "Hariç tutma: Açık";
 "EZLedger.ExcludingOff" = "Hariç tutma: Kapalı";
+"EZLedger.EmailCopied" = "E-posta kopyalandı";

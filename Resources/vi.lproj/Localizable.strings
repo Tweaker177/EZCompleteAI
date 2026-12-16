@@ -2836,3 +2836,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "Bông tuyết có thể chi trả tính năng AI khi bạn thiếu xu: %1$ld bông tuyết = 1 xu. Bạn sẽ được hỏi trước khi bất kỳ bông tuyết nào bị tiêu.";
 "EZLedger.ExcludingOn" = "Loại trừ: Bật";
 "EZLedger.ExcludingOff" = "Loại trừ: Tắt";
+"EZLedger.EmailCopied" = "Đã sao chép email";

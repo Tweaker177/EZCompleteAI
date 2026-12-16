@@ -186,6 +186,19 @@ static UIColor *EZMuted(void) { return [[EZTheme secondaryTextColor] colorWithAl
 // previously near-illegible against the dark card background.
 static UIColor *EZMutedLight(void) { return [EZTheme secondaryTextColor]; }
 
+// Link styling for email addresses: system blue, underlined, semibold —
+// reads as tappable at a glance. Applied to the row email (tap copies,
+// double-tap mails) and to recent-purchase emails in the summary header.
+static NSDictionary<NSAttributedStringKey, id> *EZLedgerEmailLinkAttributes(CGFloat fontSize) {
+    UIColor *linkBlue = [UIColor systemBlueColor];
+    return @{
+        NSFontAttributeName: [UIFont systemFontOfSize:fontSize weight:UIFontWeightSemibold],
+        NSForegroundColorAttributeName: linkBlue,
+        NSUnderlineStyleAttributeName: @(NSUnderlineStyleSingle),
+        NSUnderlineColorAttributeName: [linkBlue colorWithAlphaComponent:0.55],
+    };
+}
+
 // ── Efficiency color ──────────────────────────────────────────────────────────
 
 static UIColor *efficiencyColor(double costPer100) {
@@ -490,7 +503,15 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     _contactUserId = safeString(row[@"user_id"]);
     _contactFeature = _featureLabel.text;
     BOOL hasContactEmail = [email containsString:@"@"] && ![email containsString:@" "];
-    _userEmailLabel.text = email.length ? email : NSLocalizedString(@"EZLedger.UnknownUser", nil);
+    if (hasContactEmail) {
+        _userEmailLabel.attributedText = [[NSAttributedString alloc]
+            initWithString:email attributes:EZLedgerEmailLinkAttributes(13)];
+        _userEmailLabel.accessibilityTraits |= UIAccessibilityTraitLink;
+    } else {
+        _userEmailLabel.attributedText = nil;
+        _userEmailLabel.text = email.length ? email : NSLocalizedString(@"EZLedger.UnknownUser", nil);
+        _userEmailLabel.accessibilityTraits &= ~UIAccessibilityTraitLink;
+    }
     _userEmailLabel.alpha = hasContactEmail ? 1.0 : 0.55;
     _ipLabel.text        = ip.length   ? [NSString stringWithFormat:@"IP: %@", ip] : @"";
 
@@ -678,6 +699,64 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     if (_contactEmail.length == 0) return;
     [UIPasteboard generalPasteboard].string = _contactEmail;
     [self flashFeedbackView:_userEmailLabel];
+    [self showCopiedToast:NSLocalizedString(@"EZLedger.EmailCopied", nil)];
+}
+
+// Styled confirmation toast pinned above the safe-area bottom of the
+// window, so it stays put while the table scrolls underneath it.
+- (void)showCopiedToast:(NSString *)message {
+    UIWindow *window = self.window;
+    if (!window) return;
+    [self showCopiedToast:message inWindow:window];
+}
+
+- (void)showCopiedToast:(NSString *)message inWindow:(UIWindow *)window {
+    const NSInteger toastTag = 0xE21ED6;
+    [[window viewWithTag:toastTag] removeFromSuperview];
+
+    UIView *toast = [[UIView alloc] init];
+    toast.tag = toastTag;
+    toast.translatesAutoresizingMaskIntoConstraints = NO;
+    toast.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.92];
+    toast.layer.cornerRadius = 18;
+    toast.layer.borderWidth = 1;
+    toast.layer.borderColor = [[EZTheme goldColor] colorWithAlphaComponent:0.65].CGColor;
+    toast.layer.shadowColor = [UIColor blackColor].CGColor;
+    toast.layer.shadowOpacity = 0.35;
+    toast.layer.shadowRadius = 12;
+    toast.layer.shadowOffset = CGSizeMake(0, 4);
+    toast.alpha = 0;
+    toast.userInteractionEnabled = NO;
+
+    UILabel *label = [[UILabel alloc] init];
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    label.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    label.textColor = [UIColor whiteColor];
+    label.numberOfLines = 0;
+    label.textAlignment = NSTextAlignmentCenter;
+    label.text = [NSString stringWithFormat:@"✓ %@", message];
+    [toast addSubview:label];
+    [window addSubview:toast];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [label.topAnchor constraintEqualToAnchor:toast.topAnchor constant:11],
+        [label.bottomAnchor constraintEqualToAnchor:toast.bottomAnchor constant:-11],
+        [label.leadingAnchor constraintEqualToAnchor:toast.leadingAnchor constant:18],
+        [label.trailingAnchor constraintEqualToAnchor:toast.trailingAnchor constant:-18],
+        [toast.centerXAnchor constraintEqualToAnchor:window.centerXAnchor],
+        [toast.bottomAnchor constraintEqualToAnchor:window.safeAreaLayoutGuide.bottomAnchor constant:-24],
+        [toast.leadingAnchor constraintGreaterThanOrEqualToAnchor:window.leadingAnchor constant:24],
+        [toast.trailingAnchor constraintLessThanOrEqualToAnchor:window.trailingAnchor constant:-24],
+    ]];
+    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, message);
+
+    [UIView animateWithDuration:0.22 animations:^{ toast.alpha = 1; } completion:^(BOOL finished) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [UIView animateWithDuration:0.28 animations:^{ toast.alpha = 0; } completion:^(BOOL done) {
+                [toast removeFromSuperview];
+            }];
+        });
+    }];
 }
 
 // Single tap on the prompt label — copies just the prompt text.
@@ -1123,7 +1202,11 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
         parser.formatOptions = NSISO8601DateFormatWithInternetDateTime | NSISO8601DateFormatWithFractionalSeconds;
         NSDateFormatter *printer = [NSDateFormatter new];
         printer.dateFormat = @"MMM d, h:mm a";
-        NSMutableArray<NSString *> *lines = [NSMutableArray array];
+        NSMutableAttributedString *purchasesText = [NSMutableAttributedString new];
+        NSDictionary<NSAttributedStringKey, id> *baseAttributes = @{
+            NSFontAttributeName: [UIFont systemFontOfSize:12 weight:UIFontWeightRegular],
+            NSForegroundColorAttributeName: [UIColor colorWithWhite:0.85 alpha:1],
+        };
         for (NSDictionary *purchase in purchases) {
             if (![purchase isKindOfClass:NSDictionary.class]) continue;
             NSString *email = [purchase[@"email"] isKindOfClass:NSString.class] ? purchase[@"email"] : @"";
@@ -1143,13 +1226,23 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
             // Two lines per purchase — email on its own line, details
             // indented below — so a long address can never push the
             // line past the label's edge and clip.
-            [lines addObject:[NSString stringWithFormat:@"%@\n    %@ coins · %@ · %@",
-                              email.length ? email : @"(unknown)",
-                              formattedCoinCount([purchase[@"amount"] integerValue]),
-                              what, when ? [printer stringFromDate:when] : @""]];
+            if (purchasesText.length) {
+                [purchasesText appendAttributedString:[[NSAttributedString alloc]
+                    initWithString:@"\n" attributes:baseAttributes]];
+            }
+            BOOL hasEmail = [email containsString:@"@"] && ![email containsString:@" "];
+            [purchasesText appendAttributedString:[[NSAttributedString alloc]
+                initWithString:email.length ? email : @"(unknown)"
+                    attributes:hasEmail ? EZLedgerEmailLinkAttributes(12) : baseAttributes]];
+            [purchasesText appendAttributedString:[[NSAttributedString alloc]
+                initWithString:[NSString stringWithFormat:@"\n    %@ coins · %@ · %@",
+                                formattedCoinCount([purchase[@"amount"] integerValue]),
+                                what, when ? [printer stringFromDate:when] : @""]
+                    attributes:baseAttributes]];
         }
-        _recentPurchasesLabel.text = [lines componentsJoinedByString:@"\n"];
+        _recentPurchasesLabel.attributedText = purchasesText;
     } else {
+        _recentPurchasesLabel.attributedText = nil;
         _recentPurchasesLabel.text = NSLocalizedString(@"EZLedger.NoPurchasesYet", nil);
     }
 }

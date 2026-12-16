@@ -2836,3 +2836,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "コインが不足しているとき、雪の結晶でAI機能をまかなえます：雪の結晶%1$ld個 = 1コイン。使う前に必ず確認します。";
 "EZLedger.ExcludingOn" = "除外: オン";
 "EZLedger.ExcludingOff" = "除外: オフ";
+"EZLedger.EmailCopied" = "メールをコピーしました";

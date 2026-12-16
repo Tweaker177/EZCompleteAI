@@ -2836,3 +2836,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "เกล็ดหิมะสามารถใช้แทนเหรียญสำหรับฟีเจอร์ AI เมื่อเหรียญไม่พอ: เกล็ดหิมะ %1$ld ชิ้น = 1 เหรียญ เราจะถามก่อนใช้ทุกครั้ง";
 "EZLedger.ExcludingOn" = "การยกเว้น: เปิด";
 "EZLedger.ExcludingOff" = "การยกเว้น: ปิด";
+"EZLedger.EmailCopied" = "คัดลอกอีเมลแล้ว";

@@ -2851,3 +2851,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "Kepingan salju bisa menutupi fitur AI saat koinmu kurang: %1$ld kepingan salju = 1 koin. Kamu akan ditanya sebelum ada yang dibelanjakan.";
 "EZLedger.ExcludingOn" = "Mengecualikan: Aktif";
 "EZLedger.ExcludingOff" = "Mengecualikan: Nonaktif";
+"EZLedger.EmailCopied" = "Email disalin";

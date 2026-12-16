@@ -2851,3 +2851,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "Снежинки могут покрыть функции ИИ, когда не хватает монет: %1$ld снежинок = 1 монета. Перед тратой вас спросят.";
 "EZLedger.ExcludingOn" = "Исключение: вкл.";
 "EZLedger.ExcludingOff" = "Исключение: выкл.";
+"EZLedger.EmailCopied" = "Email скопирован";

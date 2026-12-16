@@ -2836,3 +2836,4 @@
 "EZRewards.SnowRedeem.RewardsNote" = "I fiocchi di neve possono coprire le funzioni IA quando ti mancano monete: %1$ld fiocchi = 1 moneta. Ti verrà chiesto prima di spenderne.";
 "EZLedger.ExcludingOn" = "Esclusione: attiva";
 "EZLedger.ExcludingOff" = "Esclusione: disattiva";
+"EZLedger.EmailCopied" = "Email copiata";
