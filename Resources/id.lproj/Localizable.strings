@@ -2808,6 +2808,32 @@
 "EZImageGen.Failed" = "Gambar itu tidak dapat dibuat. Silakan coba lagi.";
 "EZImageGen.RetryingFormat" = "Koneksi terputus — mencoba lagi (%ld dari 2)…";
 
+/* Coin Usage: refunds, pending rows, comma-formatted amounts */
+"EZUsage.RefundedNetZero" = "+%@ koin dikembalikan — bersih 0";
+"EZUsage.RefundedPartial" = "+%@ koin dikembalikan";
+"EZUsage.BalanceAfterCharge" = "Saldo setelah penagihan: %@ koin";
+"EZUsage.Balance" = "Saldo: %@ koin";
+"EZUsage.InProgress" = "Sedang berlangsung…";
+"EZUsage.NotChargedYet" = "Belum ditagih";
+"EZUsage.CoinsTokens" = "−%@ koin (%@ token)";
+"EZUsage.CoinsCredit" = "+%@ koin";
+"EZUsage.CoinsDebit" = "−%@ koin";
+"EZUsage.CoinsPerUnit" = "−%@ koin  (%@ × %@ per item)";
+"EZUsage.CoinsChars" = "−%@ koin  (%@ karakter)";
+"EZUsage.CoinsSeconds" = "−%@ koin  (%@ dtk)";
+"EZUsage.CoinsHeader" = "🪙 %@ koin";
+"EZUsage.CoinsUsedAcross" = "%1$@ koin digunakan dalam %2$@ permintaan";
+"EZUsage.ImageGeneration" = "Pembuatan Gambar";
+"EZUsage.QualityLow" = "Kualitas rendah";
+"EZUsage.QualityMedium" = "Kualitas sedang";
+"EZUsage.QualityHigh" = "Kualitas tinggi";
+"EZUsage.AIGeneration" = "Pembuatan AI";
+"EZUsage.AIVideo" = "Video AI";
+"EZUsage.AIChat" = "Chat AI";
+"EZUsage.AIChatPremium" = "Chat AI (Premium)";
+"EZUsage.Dubbing" = "Sulih Suara";
+"EZUsage.AIMusic" = "Musik AI";
+
 /* Snowflake redemption prompt (4 snowflakes = 1 coin) */
 "EZRewards.SnowRedeem.Title" = "Gunakan kepingan salju?";
 "EZRewards.SnowRedeem.Cost" = "Biaya: %1$ld koin";

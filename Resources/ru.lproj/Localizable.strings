@@ -2808,6 +2808,32 @@
 "EZImageGen.Failed" = "Не удалось создать это изображение. Попробуйте ещё раз.";
 "EZImageGen.RetryingFormat" = "Соединение прервано — повторная попытка (%ld из 2)…";
 
+/* Coin Usage: refunds, pending rows, comma-formatted amounts */
+"EZUsage.RefundedNetZero" = "+%@ монет возвращено — итого 0";
+"EZUsage.RefundedPartial" = "+%@ монет возвращено";
+"EZUsage.BalanceAfterCharge" = "Баланс после списания: %@ монет";
+"EZUsage.Balance" = "Баланс: %@ монет";
+"EZUsage.InProgress" = "Выполняется…";
+"EZUsage.NotChargedYet" = "Ещё не списано";
+"EZUsage.CoinsTokens" = "−%@ монет (%@ токенов)";
+"EZUsage.CoinsCredit" = "+%@ монет";
+"EZUsage.CoinsDebit" = "−%@ монет";
+"EZUsage.CoinsPerUnit" = "−%@ монет  (%@ × %@ за шт.)";
+"EZUsage.CoinsChars" = "−%@ монет  (%@ символов)";
+"EZUsage.CoinsSeconds" = "−%@ монет  (%@ сек)";
+"EZUsage.CoinsHeader" = "🪙 %@ монет";
+"EZUsage.CoinsUsedAcross" = "Использовано монет: %1$@ за запросов: %2$@";
+"EZUsage.ImageGeneration" = "Генерация изображений";
+"EZUsage.QualityLow" = "Низкое качество";
+"EZUsage.QualityMedium" = "Среднее качество";
+"EZUsage.QualityHigh" = "Высокое качество";
+"EZUsage.AIGeneration" = "Генерация ИИ";
+"EZUsage.AIVideo" = "Видео ИИ";
+"EZUsage.AIChat" = "Чат ИИ";
+"EZUsage.AIChatPremium" = "Чат ИИ (Premium)";
+"EZUsage.Dubbing" = "Дубляж";
+"EZUsage.AIMusic" = "Музыка ИИ";
+
 /* Snowflake redemption prompt (4 snowflakes = 1 coin) */
 "EZRewards.SnowRedeem.Title" = "Использовать снежинки?";
 "EZRewards.SnowRedeem.Cost" = "Стоимость: %1$ld монет";

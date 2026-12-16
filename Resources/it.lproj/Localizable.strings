@@ -2793,6 +2793,32 @@
 "EZImageGen.Failed" = "Non è stato possibile creare quell'immagine. Riprova.";
 "EZImageGen.RetryingFormat" = "Connessione interrotta — nuovo tentativo (%ld di 2)…";
 
+/* Coin Usage: refunds, pending rows, comma-formatted amounts */
+"EZUsage.RefundedNetZero" = "+%@ monete rimborsate — netto 0";
+"EZUsage.RefundedPartial" = "+%@ monete rimborsate";
+"EZUsage.BalanceAfterCharge" = "Saldo dopo l’addebito: %@ monete";
+"EZUsage.Balance" = "Saldo: %@ monete";
+"EZUsage.InProgress" = "In corso…";
+"EZUsage.NotChargedYet" = "Non ancora addebitato";
+"EZUsage.CoinsTokens" = "−%@ monete (%@ token)";
+"EZUsage.CoinsCredit" = "+%@ monete";
+"EZUsage.CoinsDebit" = "−%@ monete";
+"EZUsage.CoinsPerUnit" = "−%@ monete  (%@ × %@ cad.)";
+"EZUsage.CoinsChars" = "−%@ monete  (%@ caratteri)";
+"EZUsage.CoinsSeconds" = "−%@ monete  (%@ sec)";
+"EZUsage.CoinsHeader" = "🪙 %@ monete";
+"EZUsage.CoinsUsedAcross" = "%1$@ monete usate in %2$@ richieste";
+"EZUsage.ImageGeneration" = "Generazione immagini";
+"EZUsage.QualityLow" = "Qualità bassa";
+"EZUsage.QualityMedium" = "Qualità media";
+"EZUsage.QualityHigh" = "Qualità alta";
+"EZUsage.AIGeneration" = "Generazione IA";
+"EZUsage.AIVideo" = "Video IA";
+"EZUsage.AIChat" = "Chat IA";
+"EZUsage.AIChatPremium" = "Chat IA (Premium)";
+"EZUsage.Dubbing" = "Doppiaggio";
+"EZUsage.AIMusic" = "Musica IA";
+
 /* Snowflake redemption prompt (4 snowflakes = 1 coin) */
 "EZRewards.SnowRedeem.Title" = "Usare i fiocchi di neve?";
 "EZRewards.SnowRedeem.Cost" = "Costo: %1$ld monete";

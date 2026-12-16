@@ -2808,6 +2808,32 @@
 "EZImageGen.Failed" = "그 이미지를 만들 수 없었습니다. 다시 시도해 주세요.";
 "EZImageGen.RetryingFormat" = "연결이 중단되었습니다 — 다시 시도 중(2회 중 %ld회)…";
 
+/* Coin Usage: refunds, pending rows, comma-formatted amounts */
+"EZUsage.RefundedNetZero" = "+%@ 코인 환불 — 순 0";
+"EZUsage.RefundedPartial" = "+%@ 코인 환불";
+"EZUsage.BalanceAfterCharge" = "청구 후 잔액: %@ 코인";
+"EZUsage.Balance" = "잔액: %@ 코인";
+"EZUsage.InProgress" = "진행 중…";
+"EZUsage.NotChargedYet" = "아직 청구되지 않음";
+"EZUsage.CoinsTokens" = "−%@ 코인 (%@ 토큰)";
+"EZUsage.CoinsCredit" = "+%@ 코인";
+"EZUsage.CoinsDebit" = "−%@ 코인";
+"EZUsage.CoinsPerUnit" = "−%@ 코인  (%@ × %@ 개당)";
+"EZUsage.CoinsChars" = "−%@ 코인  (%@자)";
+"EZUsage.CoinsSeconds" = "−%@ 코인  (%@초)";
+"EZUsage.CoinsHeader" = "🪙 %@ 코인";
+"EZUsage.CoinsUsedAcross" = "요청 %2$@건에서 코인 %1$@개 사용";
+"EZUsage.ImageGeneration" = "이미지 생성";
+"EZUsage.QualityLow" = "낮은 품질";
+"EZUsage.QualityMedium" = "중간 품질";
+"EZUsage.QualityHigh" = "높은 품질";
+"EZUsage.AIGeneration" = "AI 생성";
+"EZUsage.AIVideo" = "AI 동영상";
+"EZUsage.AIChat" = "AI 채팅";
+"EZUsage.AIChatPremium" = "AI 채팅 (Premium)";
+"EZUsage.Dubbing" = "더빙";
+"EZUsage.AIMusic" = "AI 음악";
+
 /* Snowflake redemption prompt (4 snowflakes = 1 coin) */
 "EZRewards.SnowRedeem.Title" = "눈송이를 사용할까요?";
 "EZRewards.SnowRedeem.Cost" = "비용: %1$ld코인";

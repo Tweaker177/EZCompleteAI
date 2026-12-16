@@ -2795,6 +2795,32 @@
 "EZImageGen.Failed" = "Cette image n'a pas pu être créée. Veuillez réessayer.";
 "EZImageGen.RetryingFormat" = "Connexion interrompue — nouvel essai (%ld sur 2)…";
 
+/* Coin Usage: refunds, pending rows, comma-formatted amounts */
+"EZUsage.RefundedNetZero" = "+%@ pièces remboursées — net 0";
+"EZUsage.RefundedPartial" = "+%@ pièces remboursées";
+"EZUsage.BalanceAfterCharge" = "Solde après débit : %@ pièces";
+"EZUsage.Balance" = "Solde : %@ pièces";
+"EZUsage.InProgress" = "En cours…";
+"EZUsage.NotChargedYet" = "Pas encore débité";
+"EZUsage.CoinsTokens" = "−%@ pièces (%@ tokens)";
+"EZUsage.CoinsCredit" = "+%@ pièces";
+"EZUsage.CoinsDebit" = "−%@ pièces";
+"EZUsage.CoinsPerUnit" = "−%@ pièces  (%@ × %@ pièce)";
+"EZUsage.CoinsChars" = "−%@ pièces  (%@ caractères)";
+"EZUsage.CoinsSeconds" = "−%@ pièces  (%@ s)";
+"EZUsage.CoinsHeader" = "🪙 %@ pièces";
+"EZUsage.CoinsUsedAcross" = "%1$@ pièces utilisées sur %2$@ requêtes";
+"EZUsage.ImageGeneration" = "Génération d’images";
+"EZUsage.QualityLow" = "Qualité basse";
+"EZUsage.QualityMedium" = "Qualité moyenne";
+"EZUsage.QualityHigh" = "Qualité haute";
+"EZUsage.AIGeneration" = "Génération IA";
+"EZUsage.AIVideo" = "Vidéo IA";
+"EZUsage.AIChat" = "Chat IA";
+"EZUsage.AIChatPremium" = "Chat IA (Premium)";
+"EZUsage.Dubbing" = "Doublage";
+"EZUsage.AIMusic" = "Musique IA";
+
 /* Snowflake redemption prompt (4 snowflakes = 1 coin) */
 "EZRewards.SnowRedeem.Title" = "Utiliser des flocons de neige ?";
 "EZRewards.SnowRedeem.Cost" = "Coût : %1$ld pièces";

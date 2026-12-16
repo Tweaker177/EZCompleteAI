@@ -2808,6 +2808,32 @@
 "EZImageGen.Failed" = "O görüntü oluşturulamadı. Lütfen tekrar deneyin.";
 "EZImageGen.RetryingFormat" = "Bağlantı kesildi — tekrar deneniyor (2 denemeden %ld)…";
 
+/* Coin Usage: refunds, pending rows, comma-formatted amounts */
+"EZUsage.RefundedNetZero" = "+%@ jeton iade edildi — net 0";
+"EZUsage.RefundedPartial" = "+%@ jeton iade edildi";
+"EZUsage.BalanceAfterCharge" = "Ücret sonrası bakiye: %@ jeton";
+"EZUsage.Balance" = "Bakiye: %@ jeton";
+"EZUsage.InProgress" = "Devam ediyor…";
+"EZUsage.NotChargedYet" = "Henüz ücretlendirilmedi";
+"EZUsage.CoinsTokens" = "−%@ jeton (%@ token)";
+"EZUsage.CoinsCredit" = "+%@ jeton";
+"EZUsage.CoinsDebit" = "−%@ jeton";
+"EZUsage.CoinsPerUnit" = "−%@ jeton  (%@ × %@ adet)";
+"EZUsage.CoinsChars" = "−%@ jeton  (%@ karakter)";
+"EZUsage.CoinsSeconds" = "−%@ jeton  (%@ sn)";
+"EZUsage.CoinsHeader" = "🪙 %@ jeton";
+"EZUsage.CoinsUsedAcross" = "%2$@ istekte %1$@ jeton kullanıldı";
+"EZUsage.ImageGeneration" = "Görüntü Oluşturma";
+"EZUsage.QualityLow" = "Düşük kalite";
+"EZUsage.QualityMedium" = "Orta kalite";
+"EZUsage.QualityHigh" = "Yüksek kalite";
+"EZUsage.AIGeneration" = "AI Oluşturma";
+"EZUsage.AIVideo" = "AI Video";
+"EZUsage.AIChat" = "AI Sohbet";
+"EZUsage.AIChatPremium" = "AI Sohbet (Premium)";
+"EZUsage.Dubbing" = "Dublaj";
+"EZUsage.AIMusic" = "AI Müzik";
+
 /* Snowflake redemption prompt (4 snowflakes = 1 coin) */
 "EZRewards.SnowRedeem.Title" = "Kar taneleri kullanılsın mı?";
 "EZRewards.SnowRedeem.Cost" = "Ücret: %1$ld jeton";

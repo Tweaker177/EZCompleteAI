@@ -2793,6 +2793,32 @@
 "EZImageGen.Failed" = "その画像を作成できませんでした。もう一度お試しください。";
 "EZImageGen.RetryingFormat" = "接続が中断されました — 再試行しています（2回中%ld回目）…";
 
+/* Coin Usage: refunds, pending rows, comma-formatted amounts */
+"EZUsage.RefundedNetZero" = "+%@コイン返金 — 実質0";
+"EZUsage.RefundedPartial" = "+%@コイン返金";
+"EZUsage.BalanceAfterCharge" = "請求後の残高: %@コイン";
+"EZUsage.Balance" = "残高: %@コイン";
+"EZUsage.InProgress" = "処理中…";
+"EZUsage.NotChargedYet" = "まだ請求されていません";
+"EZUsage.CoinsTokens" = "−%@コイン（%@トークン）";
+"EZUsage.CoinsCredit" = "+%@コイン";
+"EZUsage.CoinsDebit" = "−%@コイン";
+"EZUsage.CoinsPerUnit" = "−%@コイン（%@ × %@／個）";
+"EZUsage.CoinsChars" = "−%@コイン（%@文字）";
+"EZUsage.CoinsSeconds" = "−%@コイン（%@秒）";
+"EZUsage.CoinsHeader" = "🪙 %@コイン";
+"EZUsage.CoinsUsedAcross" = "%2$@件のリクエストで%1$@コイン使用";
+"EZUsage.ImageGeneration" = "画像生成";
+"EZUsage.QualityLow" = "低画質";
+"EZUsage.QualityMedium" = "中画質";
+"EZUsage.QualityHigh" = "高画質";
+"EZUsage.AIGeneration" = "AI生成";
+"EZUsage.AIVideo" = "AI動画";
+"EZUsage.AIChat" = "AIチャット";
+"EZUsage.AIChatPremium" = "AIチャット（Premium）";
+"EZUsage.Dubbing" = "吹き替え";
+"EZUsage.AIMusic" = "AI音楽";
+
 /* Snowflake redemption prompt (4 snowflakes = 1 coin) */
 "EZRewards.SnowRedeem.Title" = "雪の結晶を使いますか？";
 "EZRewards.SnowRedeem.Cost" = "コスト：%1$ldコイン";
