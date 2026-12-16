@@ -514,9 +514,10 @@
     // through the window. The tint spans progressStart..progress so a
     // selection preview doesn't tint audio before its start marker.
     CGFloat windowEnd = self.visibleWindowStart + self.visibleWindowLength;
-    if (self.progress >= self.visibleWindowStart && self.progress <= windowEnd &&
-        self.visibleWindowLength > 0) {
-        CGFloat px = width * (self.progress - self.visibleWindowStart) / self.visibleWindowLength;
+    if (self.progress > self.visibleWindowStart && self.visibleWindowLength > 0) {
+        // Clamp so a playhead past the zoom window still tints to the
+        // right edge instead of the tint vanishing.
+        CGFloat px = MIN(width, width * (self.progress - self.visibleWindowStart) / self.visibleWindowLength);
         CGFloat startFraction = MAX(self.progressStart, self.visibleWindowStart);
         CGFloat sx = width * (startFraction - self.visibleWindowStart) / self.visibleWindowLength;
         if (px > sx) {
@@ -524,6 +525,9 @@
             CGContextFillRect(ctx, CGRectMake(sx, 0, px - sx, size.height));
         }
         // Playhead line, with a small cap so it reads at a glance.
+        // Only inside the window, and never at progress 0: a waveform
+        // that has not played yet must not show a stray mark.
+        if (self.progress <= windowEnd) {
         CGContextSetStrokeColorWithColor(ctx, self.progressColor.CGColor);
         CGContextSetLineWidth(ctx, 2.0);
         CGContextMoveToPoint(ctx, px, 0);
@@ -531,6 +535,7 @@
         CGContextStrokePath(ctx);
         CGContextSetFillColorWithColor(ctx, self.progressColor.CGColor);
         CGContextFillEllipseInRect(ctx, CGRectMake(px - 3.0, 0, 6.0, 6.0));
+        }
     }
 }
 

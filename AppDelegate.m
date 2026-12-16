@@ -43,6 +43,11 @@ static NSString *const kEZShareAppGroup = @"group.com.i0stweak3r.ezcompleteui";
 static NSString *const kEZShareManifestName = @"pending-image-import.plist";
 
 
+@interface AppDelegate ()
+@property (nonatomic, assign) BOOL sessionRestoreResolved;
+@property (nonatomic, strong, nullable) UINavigationController *pendingAudioImportNav;
+@end
+
 @implementation AppDelegate
 
 - (BOOL)application:(UIApplication *)application
@@ -71,6 +76,7 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
     // received, isInPasswordRecoveryMode will already be YES and we must NOT
     // transition away from the reset UI that LoginViewController just set up.
     [[EZAuthManager shared] restoreSessionWithCompletion:^(BOOL loggedIn) {
+        self.sessionRestoreResolved = YES;
         if (loggedIn && ![[EZAuthManager shared] isInPasswordRecoveryMode]) {
             // Redeem a referral code stashed at sign-up (e.g. sign-up
             // needed email confirmation, so no session existed then).
@@ -81,7 +87,11 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
                               duration:0.3
                                options:UIViewAnimationOptionTransitionCrossDissolve
                             animations:^{ self.window.rootViewController = vc; }
-                            completion:nil];
+                            completion:^(BOOL finished) {
+                                [self presentPendingAudioImportIfNeeded];
+                            }];
+        } else {
+            [self presentPendingAudioImportIfNeeded];
         }
         // Not logged in, or in recovery mode — LoginViewController stays
     }];
@@ -128,6 +138,17 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
     }
 }
 
+- (void)presentPendingAudioImportIfNeeded {
+    UINavigationController *nav = self.pendingAudioImportNav;
+    if (!nav) return;
+    self.pendingAudioImportNav = nil;
+    UIViewController *presenter = self.window.rootViewController;
+    while (presenter.presentedViewController) {
+        presenter = presenter.presentedViewController;
+    }
+    [presenter presentViewController:nav animated:YES completion:nil];
+}
+
 // Copies an Open In / Files-provider item while its security-scoped access is
 // valid. Images keep their established image-edit route; text documents go to
 // the normal chat file-analysis pipeline, ready for a question.
@@ -166,6 +187,14 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
                 EZTTSClipEditViewController *editor =
                     [[EZTTSClipEditViewController alloc] initWithSoundEntry:entry];
                 [nav pushViewController:editor animated:NO];
+            }
+            // Cold launch: session restore may still swap the root
+            // view controller, which would discard a nav presented on
+            // the login screen. Hold it until restore resolves.
+            if (!self.sessionRestoreResolved &&
+                [self.window.rootViewController isKindOfClass:[LoginViewController class]]) {
+                self.pendingAudioImportNav = nav;
+                return;
             }
             UIViewController *presenter = self.window.rootViewController;
             while (presenter.presentedViewController) {
