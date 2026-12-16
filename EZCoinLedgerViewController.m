@@ -822,7 +822,9 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     // used to sit in the top-right corner on top of the right-aligned
     // timestamp, clipping its last characters — it now lives next to
     // the status text on row 3, and the timestamp owns the corner.
-    CGFloat timeWidth = 162;
+    // Size the timestamp to its text (capped at the old fixed width) so
+    // the feature name gets every point the timestamp does not need.
+    CGFloat timeWidth = MIN(162, ceil([_timeLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, 18)].width));
     CGFloat timeX     = cardWidth - padding - timeWidth;
     _featureLabel.frame = CGRectMake(x, y, timeX - x - 8, 18);
     _timeLabel.frame    = CGRectMake(timeX, y, timeWidth, 18);
@@ -901,6 +903,10 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
 // Updates the subtitle line to show an active filter description.
 // Pass nil to restore the default "N transactions loaded" text.
 - (void)setFilterDescription:(nullable NSString *)filterDescription;
+// Height the header needs at its current width: the purchases list is
+// two lines per purchase and a long email wraps further, so the old
+// fixed height clipped the last purchases.
+- (CGFloat)neededHeight;
 @end
 
 @implementation EZAdminSummaryView {
@@ -1198,10 +1204,22 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     purchasesDivider.frame = CGRectMake(padding * 2, 380, viewWidth - padding * 4, 0.5);
 
     _purchasesTitleLabel.frame  = CGRectMake(padding, 386, viewWidth - padding * 2, 16);
-    _recentPurchasesLabel.frame = CGRectMake(padding + 4, 406, viewWidth - (padding + 4) * 2, 154);
+    _recentPurchasesLabel.frame = CGRectMake(padding + 4, 406, viewWidth - (padding + 4) * 2,
+                                             MAX(154, self.bounds.size.height - 406 - 8));
 }
 
 + (CGFloat)height { return 568; }
+
+- (CGFloat)neededHeight {
+    CGFloat width = self.bounds.size.width - 32;
+    if (width <= 0 || _recentPurchasesLabel.text.length == 0) return [EZAdminSummaryView height];
+    CGRect measured = [_recentPurchasesLabel.text
+        boundingRectWithSize:CGSizeMake(width, CGFLOAT_MAX)
+                     options:NSStringDrawingUsesLineFragmentOrigin
+                  attributes:@{NSFontAttributeName: _recentPurchasesLabel.font}
+                     context:nil];
+    return MAX([EZAdminSummaryView height], 406 + ceil(measured.size.height) + 8);
+}
 
 @end
 
@@ -1332,6 +1350,7 @@ static NSInteger const kPageSize = 50;
     self.titleLabel.numberOfLines = 2;
     self.titleLabel.adjustsFontSizeToFitWidth = NO;
     self.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    self.titleLabel.accessibilityTraits |= UIAccessibilityTraitHeader;
     self.titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:self.titleLabel];
 
@@ -1401,9 +1420,12 @@ static NSInteger const kPageSize = 50;
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
     CGFloat width = self.view.bounds.size.width;
-    if (width > 0 && fabs(self.summaryView.frame.size.width - width) > 0.5) {
-        CGRect frame = self.summaryView.frame;
-        frame.size.width = width;
+    if (width <= 0) return;
+    CGRect frame = self.summaryView.frame;
+    frame.size.width = width;
+    frame.size.height = [self.summaryView neededHeight];
+    if (fabs(self.summaryView.frame.size.width - frame.size.width) > 0.5 ||
+        fabs(self.summaryView.frame.size.height - frame.size.height) > 0.5) {
         self.summaryView.frame = frame;
         self.tableView.tableHeaderView = self.summaryView;
     }
@@ -1527,6 +1549,7 @@ static NSInteger const kPageSize = 50;
             if ([agg isKindOfClass:[NSDictionary class]]) {
                 self.aggregate = agg;
                 [self.summaryView configureWithAggregate:agg];
+                [self.view setNeedsLayout]; // purchases list may need a taller header
             }
 
             // Recomputes filteredRows, reloads the table, and sets the
@@ -1969,7 +1992,21 @@ static NSInteger const kExportPageSize  = 1000;
     self.exportButton.enabled = NO;
     [self.spinner startAnimating];
 
-    [self fetchAllRowsForExportWithCompletion:^(NSArray *allRows, BOOL wasCapped) {
+    // Snapshot the filter state: the export fetch reads it per page,
+    // so toggling Exclude or typing mid-export would mix two datasets,
+    // and the fetched pages still need the client-side Exclude/status
+    // filters the table applies (the server query alone does not hide
+    // a partial-term account or apply the status scope).
+    BOOL snapshotExcludes = self.excludesFeature;
+    NSString *snapshotQuery = [self.activeSearchQuery copy];
+    NSString *snapshotStatus = [self.activeStatusFilter copy];
+    NSString *snapshotFilterQuery = [self activeFilterQueryString];
+    [self fetchAllRowsForExportWithFilterQuery:snapshotFilterQuery
+                                    completion:^(NSArray *fetchedRows, BOOL wasCapped) {
+        NSArray *allRows = [self clientFilteredRows:fetchedRows
+                                           excludes:snapshotExcludes
+                                              query:snapshotQuery
+                                             status:snapshotStatus];
         dispatch_async(dispatch_get_main_queue(), ^{
             [self.spinner stopAnimating];
             self.exportButton.enabled = YES;
@@ -2003,14 +2040,17 @@ static NSInteger const kExportPageSize  = 1000;
 // Fetches all pages of the current filter into a temporary array without
 // touching self.rows. Does NOT set self.loading — the export button is
 // disabled instead so the two fetches don't interfere.
-- (void)fetchAllRowsForExportWithCompletion:(void(^)(NSArray<NSDictionary *> *rows, BOOL wasCapped))completion {
+- (void)fetchAllRowsForExportWithFilterQuery:(NSString *)filterQuery
+                                  completion:(void(^)(NSArray<NSDictionary *> *rows, BOOL wasCapped))completion {
     [self _fetchExportPage:0
               accumulated:[NSMutableArray array]
+              filterQuery:filterQuery
                completion:completion];
 }
 
 - (void)_fetchExportPage:(NSInteger)offset
              accumulated:(NSMutableArray<NSDictionary *> *)accumulated
+             filterQuery:(NSString *)filterQuery
               completion:(void(^)(NSArray<NSDictionary *> *rows, BOOL wasCapped))completion {
 
     NSString *token = [EZAuthManager shared].accessToken;
@@ -2022,7 +2062,7 @@ static NSInteger const kExportPageSize  = 1000;
     NSString *urlString = [NSString stringWithFormat:
         @"%@%@?mode=user&limit=%ld&offset=%ld",
         kAdminLedgerBase, kAdminLedgerPath, (long)kExportPageSize, (long)offset];
-    urlString = [urlString stringByAppendingString:[self activeFilterQueryString]];
+    urlString = [urlString stringByAppendingString:filterQuery ?: @""];
 
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlString]];
     request.timeoutInterval = 30;
@@ -2059,6 +2099,7 @@ static NSInteger const kExportPageSize  = 1000;
         if (serverHasMore && !hitCap) {
             [self _fetchExportPage:offset + kExportPageSize
                        accumulated:accumulated
+                       filterQuery:filterQuery
                         completion:completion];
         } else {
             dispatch_async(dispatch_get_main_queue(), ^{
@@ -2397,6 +2438,7 @@ static NSInteger const kExportPageSize  = 1000;
     if (trimmed.length == 0) {
         // Clear filter immediately — no debounce needed for an empty field
         self.activeSearchQuery = nil;
+        if (self.excludesFeature) [self refreshFilteredRows];
         self.hasMore = YES;
         [self fetchPage:0];
         return;
@@ -2404,7 +2446,10 @@ static NSInteger const kExportPageSize  = 1000;
 
     // Store the pending query and wait 0.4s after the last keystroke before
     // hitting the server — avoids a request for every character typed.
+    // In Exclude mode, hide matching rows already in memory right away,
+    // the same as toggling Exclude does.
     self.activeSearchQuery = trimmed;
+    if (self.excludesFeature) [self refreshFilteredRows];
     self.searchDebounceTimer = [NSTimer scheduledTimerWithTimeInterval:0.4
                                                                 target:self
                                                               selector:@selector(searchDebounceTimerFired)
@@ -2445,25 +2490,29 @@ static NSInteger const kExportPageSize  = 1000;
 // Recomputes filteredRows from rows using activeStatusFilter, reloads the
 // table, and updates the subtitle/empty-state text to reflect both the
 // text search and the status filter, whichever are active.
-- (void)refreshFilteredRows {
+- (NSArray<NSDictionary *> *)clientFilteredRows:(NSArray<NSDictionary *> *)rows
+                                       excludes:(BOOL)excludes
+                                          query:(NSString *)query
+                                         status:(NSString *)statusFilter {
     // Exclude is also enforced here, on whatever rows are in memory,
     // so the table can never show a row the current Exclude state
     // says to hide — even while the refetch is still in flight, and
     // even for a partial term like "djvs23" (no @, so the server
     // query treats it as a feature term and would not hide the
     // account). A row is hidden when any term matches its email or
-    // its feature, case-insensitively.
-    NSArray<NSDictionary *> *sourceRows = self.rows;
-    if (self.excludesFeature && self.activeSearchQuery.length > 0) {
+    // its feature, case-insensitively. The export path runs the same
+    // filters over its fetched pages.
+    NSArray<NSDictionary *> *sourceRows = rows;
+    if (excludes && query.length > 0) {
         NSMutableArray<NSString *> *terms = [NSMutableArray array];
-        for (NSString *rawTerm in [self.activeSearchQuery componentsSeparatedByString:@","]) {
+        for (NSString *rawTerm in [query componentsSeparatedByString:@","]) {
             NSString *term = [rawTerm stringByTrimmingCharactersInSet:
                 [NSCharacterSet whitespaceAndNewlineCharacterSet]];
             if (term.length) [terms addObject:term.lowercaseString];
         }
         if (terms.count) {
             NSMutableArray<NSDictionary *> *kept = [NSMutableArray array];
-            for (NSDictionary *row in self.rows) {
+            for (NSDictionary *row in rows) {
                 NSString *email = [row[@"user_email"] isKindOfClass:[NSString class]]
                     ? [row[@"user_email"] lowercaseString] : @"";
                 NSString *feature = [row[@"feature"] isKindOfClass:[NSString class]]
@@ -2480,24 +2529,30 @@ static NSInteger const kExportPageSize  = 1000;
             sourceRows = kept;
         }
     }
-    if (self.activeStatusFilter.length == 0) {
-        self.filteredRows = [sourceRows copy];
-    } else {
-        NSMutableArray<NSDictionary *> *matched = [NSMutableArray array];
-        for (NSDictionary *row in sourceRows) {
-            NSString *status = [row[@"status"] isKindOfClass:[NSString class]]
-                ? row[@"status"] : @"complete";
-            if (!status.length) status = @"complete";
-            BOOL isMatch = NO;
-            if ([self.activeStatusFilter isEqualToString:@"completed"]) {
-                isMatch = ![status isEqualToString:@"pending"] && ![status isEqualToString:@"error"];
-            } else {
-                isMatch = [status isEqualToString:self.activeStatusFilter];
-            }
-            if (isMatch) [matched addObject:row];
-        }
-        self.filteredRows = matched;
+    if (statusFilter.length == 0) {
+        return [sourceRows copy];
     }
+    NSMutableArray<NSDictionary *> *matched = [NSMutableArray array];
+    for (NSDictionary *row in sourceRows) {
+        NSString *status = [row[@"status"] isKindOfClass:[NSString class]]
+            ? row[@"status"] : @"complete";
+        if (!status.length) status = @"complete";
+        BOOL isMatch = NO;
+        if ([statusFilter isEqualToString:@"completed"]) {
+            isMatch = ![status isEqualToString:@"pending"] && ![status isEqualToString:@"error"];
+        } else {
+            isMatch = [status isEqualToString:statusFilter];
+        }
+        if (isMatch) [matched addObject:row];
+    }
+    return [matched copy];
+}
+
+- (void)refreshFilteredRows {
+    self.filteredRows = [self clientFilteredRows:self.rows
+                                        excludes:self.excludesFeature
+                                           query:self.activeSearchQuery
+                                          status:self.activeStatusFilter];
 
     [self.tableView reloadData];
 
@@ -2541,6 +2596,11 @@ static NSInteger const kExportPageSize  = 1000;
 - (void)closeTapped {
     [self.searchDebounceTimer invalidate];
     self.searchDebounceTimer = nil;
+    // A completion landing after dismissal would retain this screen
+    // and could re-present the admin-secret prompt from it.
+    self.fetchGeneration++;
+    [self.currentFetchTask cancel];
+    self.currentFetchTask = nil;
     [self dismissViewControllerAnimated:YES completion:nil];
 }
 
