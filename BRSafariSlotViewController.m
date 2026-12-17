@@ -308,7 +308,7 @@ static const int kSFPays[8][3] = {
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIView *> *> *highlights;
 @property (nonatomic, strong) NSMutableArray<UIView *> *wildMarks;     // win marks drawn above the flag blocks
 @property (nonatomic, strong) NSMutableArray<UIImageView *> *wildBlocks;
-@property (nonatomic, strong) UIButton *linesButton, *betButton, *maxButton, *spinButton;
+@property (nonatomic, strong) UIButton *oddsButton, *betButton, *maxButton, *spinButton;
 @property (nonatomic, strong) CAGradientLayer *spinMidShadow;
 @property (nonatomic, strong) UIView *celebrationOverlay;
 @property (nonatomic, strong) NSDictionary *result;
@@ -346,7 +346,7 @@ static const int kSFPays[8][3] = {
 - (void)viewDidLoad {
     [super viewDidLoad];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    _lines = [[defaults objectForKey:kSFLinesKey] isKindOfClass:NSNumber.class] ? MAX(1, MIN(SF_MAX_LINES, [defaults integerForKey:kSFLinesKey])) : SF_MAX_LINES;
+    _lines = SF_MAX_LINES; // lines fixed at max; no lines picker
     _betIndex = [[defaults objectForKey:[self betDefaultsKey]] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)[self activeBets].count - 1, [defaults integerForKey:[self betDefaultsKey]])) : 0;
     _meterSize = 50;
     _meterFilm = MAX(0, MIN(_meterSize, [defaults integerForKey:kSFMeterKey]));
@@ -572,8 +572,7 @@ static const int kSFPays[8][3] = {
 
     self.navigationItem.hidesBackButton = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:SFLoc(@"BRSlot.Picker.Back", @"‹  BRAINROT") action:@selector(backTapped)]];
-    UIButton *pays = [self navButton:SFLoc(@"BRSlot.SF.Pays", @"PAYS") action:@selector(showPays)];
-    self.navigationItem.rightBarButtonItems = @[[[UIBarButtonItem alloc] initWithCustomView:pays]];
+    // Odds lives in the controls row, not the nav bar.
 
     self.scroll = [UIScrollView new];
     // Reserve room for the chat bar pinned over the bottom of this screen.
@@ -808,11 +807,11 @@ static const int kSFPays[8][3] = {
     ]];
 
     UIColor *steel = SFC(0x5A4326);
-    self.linesButton = [self controlButton:@"" color:steel action:@selector(cycleLines)];
+    self.oddsButton = [self controlButton:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:steel action:@selector(showPays)];
     self.betButton = [self controlButton:@"" color:steel action:@selector(cycleBet)];
     self.maxButton = [self controlButton:@"" color:SFC(0xDF9900) action:@selector(maxBet)];
-    NSArray<NSString *> *controlIcons = @[@"list.bullet", @"circle.grid.2x2.fill", @"bolt.fill"];
-    NSArray<UIButton *> *betButtons = @[self.linesButton, self.betButton, self.maxButton];
+    NSArray<NSString *> *controlIcons = @[@"circle.grid.2x2.fill", @"list.bullet", @"bolt.fill"];
+    NSArray<UIButton *> *betButtons = @[self.betButton, self.oddsButton, self.maxButton];
     for (NSUInteger i = 0; i < betButtons.count; i++) {
         UIButton *button = betButtons[i];
         UIImage *icon = [[UIImage systemImageNamed:controlIcons[i]] imageWithConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightBold]];
@@ -827,7 +826,7 @@ static const int kSFPays[8][3] = {
     }
     [self.maxButton setTitleColor:SFC(0x342000) forState:UIControlStateNormal];
     self.maxButton.tintColor = SFC(0x342000);
-    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.linesButton, self.betButton, self.maxButton]];
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.oddsButton, self.maxButton]];
     controls.translatesAutoresizingMaskIntoConstraints = NO;
     controls.axis = UILayoutConstraintAxisHorizontal;
     controls.distribution = UIStackViewDistributionFillEqually;
@@ -1059,7 +1058,6 @@ static const int kSFPays[8][3] = {
 - (void)refreshLabels {
     self.balanceLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %@ EZ Coins"), EZCommaBalance(_balance)];
     NSInteger lines = _lines, bet = [self betPerLine];
-    [self.linesButton setTitle:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.Lines", @"LINES\n%ld"), (long)lines] forState:UIControlStateNormal];
     [self.betButton setTitle:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.Bet", @"BET / LINE\n%ld"), (long)bet] forState:UIControlStateNormal];
     [self.maxButton setTitle:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.MaxBet", @"MAX BET\n%ld + SPIN"), (long)(SF_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
     self.totalBetLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.SF.TotalBet", @"TOTAL BET  %ld COINS"), (long)(lines * bet)];
@@ -1089,21 +1087,13 @@ static const int kSFPays[8][3] = {
 
 - (void)updateControls {
     BOOL idle = !_busy;
-    for (UIButton *button in @[self.linesButton, self.betButton, self.maxButton]) {
+    for (UIButton *button in @[self.betButton, self.maxButton]) {
         button.enabled = idle;
         button.alpha = idle ? 1 : 0.5;
     }
     // During auto-spin the spin button stays live so a tap can stop it.
     self.spinButton.enabled = idle || _autoSpin;
     self.spinButton.alpha = (idle || _autoSpin) ? 1 : 0.5;
-}
-
-- (void)cycleLines {
-    if (_busy) return;
-    _lines = _lines % SF_MAX_LINES + 1;
-    [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:kSFLinesKey];
-    [self refreshLabels];
-    [self checkBalanceSilently];
 }
 
 - (void)cycleBet {

@@ -260,7 +260,7 @@ static UIView *PPCardBackdrop(UIView *host) {
 @property (nonatomic, strong) NSMutableArray<UIView *> *strips;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIImageView *> *> *stripCells;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIView *> *> *highlights;
-@property (nonatomic, strong) UIButton *linesButton, *betButton, *maxButton, *spinButton;
+@property (nonatomic, strong) UIButton *oddsButton, *betButton, *maxButton, *spinButton;
 @property (nonatomic, strong) UIView *celebrationOverlay, *summaryOverlay, *pickOverlay;
 @property (nonatomic, strong) NSDictionary *result;
 // Card pick
@@ -304,7 +304,7 @@ static UIView *PPCardBackdrop(UIView *host) {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    _lines = [[defaults objectForKey:kPPLinesKey] isKindOfClass:NSNumber.class] ? MAX(1, MIN(PP_MAX_LINES, [defaults integerForKey:kPPLinesKey])) : PP_MAX_LINES;
+    _lines = PP_MAX_LINES; // lines fixed at max; no lines picker
     _betIndex = [[defaults objectForKey:[self betDefaultsKey]] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)[self activeBets].count - 1, [defaults integerForKey:[self betDefaultsKey]])) : 0;
     _bonusLines = _lines;
     _bonusBet = [self activeBets][_betIndex].integerValue;
@@ -453,8 +453,7 @@ static UIView *PPCardBackdrop(UIView *host) {
 
     self.navigationItem.hidesBackButton = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:PPLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRPhoenixPavilionSlot.Brainrot", nil)) action:@selector(backTapped)]];
-    UIButton *pays = [self navButton:PPLoc(@"BRSlot.PP.Pays", NSLocalizedString(@"BRPhoenixPavilionSlot.Pays", nil)) action:@selector(showPays)];
-    self.navigationItem.rightBarButtonItems = @[[[UIBarButtonItem alloc] initWithCustomView:pays]];
+    // Odds lives in the controls row, not the nav bar.
 
     self.scroll = [UIScrollView new];
     // Reserve room for the chat bar pinned over the bottom of this screen,
@@ -582,10 +581,10 @@ static UIView *PPCardBackdrop(UIView *host) {
     self.totalBetLabel.textColor = [PPGold() colorWithAlphaComponent:.85];
 
     UIColor *deepRed = PPC(0x0D5560);
-    self.linesButton = [self controlButton:@"" color:deepRed action:@selector(cycleLines)];
+    self.oddsButton = [self controlButton:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:deepRed action:@selector(showPays)];
     self.betButton = [self controlButton:@"" color:deepRed action:@selector(cycleBet)];
     self.maxButton = [self controlButton:@"" color:PPC(0x8A5A00) action:@selector(maxBet)];
-    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.linesButton, self.betButton, self.maxButton]];
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.oddsButton, self.maxButton]];
     controls.translatesAutoresizingMaskIntoConstraints = NO;
     controls.axis = UILayoutConstraintAxisHorizontal;
     controls.distribution = UIStackViewDistributionFillEqually;
@@ -757,8 +756,6 @@ static UIView *PPCardBackdrop(UIView *host) {
 - (void)refreshLabels {
     self.balanceLabel.text = [NSString stringWithFormat:PPLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRPhoenixPavilionSlot.LdEzCoins", nil)), EZCommaBalance(_balance)];
     NSInteger lines = _bonusMode ? _bonusLines : _lines, bet = _bonusMode ? _bonusBet : [self betPerLine];
-    self.linesButton.titleLabel.text = nil;
-    [self.linesButton setTitle:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.Lines", NSLocalizedString(@"BRPhoenixPavilionSlot.LinesNLd", nil)), (long)lines] forState:UIControlStateNormal];
     [self.betButton setTitle:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.Bet", NSLocalizedString(@"BRPhoenixPavilionSlot.BetLineNLd", nil)), (long)bet] forState:UIControlStateNormal];
     [self.maxButton setTitle:[NSString stringWithFormat:PPLoc(@"BRSlot.PP.MaxBet", NSLocalizedString(@"BRPhoenixPavilionSlot.MaxBetNLdSpin", nil)), (long)(PP_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
     self.totalBetLabel.text = _bonusMode ? PPLoc(@"BRSlot.PP.FreeNoWager", NSLocalizedString(@"BRPhoenixPavilionSlot.FreeSpinsNoWagerTaken", nil))
@@ -790,7 +787,7 @@ static UIView *PPCardBackdrop(UIView *host) {
 
 - (void)updateControls {
     BOOL idle = !_busy && !_bonusMode && _freeRemaining == 0 && !_pickPending;
-    for (UIButton *button in @[self.linesButton, self.betButton, self.maxButton, self.spinButton]) {
+    for (UIButton *button in @[self.betButton, self.maxButton, self.spinButton]) {
         button.enabled = idle;
         button.alpha = idle ? 1 : 0.5;
     }
@@ -798,16 +795,6 @@ static UIView *PPCardBackdrop(UIView *host) {
     // it, and its title reads STOP.
     if (_autoSpin) { self.spinButton.enabled = YES; self.spinButton.alpha = 1; }
     [self.spinButton setTitle:_autoSpin ? PPLoc(@"BRSlot.PP.AutoSpin.Stop", NSLocalizedString(@"BRPhoenixPavilionSlot.Stop", nil)) : (_bonusMode ? PPLoc(@"BRSlot.PP.FreeSpinsButton", NSLocalizedString(@"BRPhoenixPavilionSlot.FreeSpins", nil)) : PPLoc(@"BRSlot.PP.Spin", NSLocalizedString(@"BRPhoenixPavilionSlot.Spin", nil))) forState:UIControlStateNormal];
-}
-
-- (void)cycleLines {
-    if (_busy || _bonusMode) return;
-    NSInteger next = 0;
-    for (NSNumber *choice in PPLineChoices()) { if (choice.integerValue > _lines) { next = choice.integerValue; break; } }
-    _lines = next ?: PPLineChoices().firstObject.integerValue;
-    [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:kPPLinesKey];
-    [self refreshLabels];
-    [self checkBalanceSilently];
 }
 
 - (void)cycleBet {

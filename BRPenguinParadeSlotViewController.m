@@ -305,7 +305,7 @@ static UIImage *PGSnowImage(void) {
 @property (nonatomic, strong) NSMutableArray<UIView *> *strips;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIImageView *> *> *stripCells;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIView *> *> *highlights;
-@property (nonatomic, strong) UIButton *linesButton, *betButton, *maxButton, *spinButton;
+@property (nonatomic, strong) UIButton *oddsButton, *betButton, *maxButton, *spinButton;
 @property (nonatomic, strong) CAGradientLayer *spinMidShadow;
 @property (nonatomic, strong) UIView *celebrationOverlay, *summaryOverlay, *pickOverlay;
 @property (nonatomic, strong) NSDictionary *result;
@@ -362,7 +362,7 @@ static UIImage *PGSnowImage(void) {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    _lines = [[defaults objectForKey:[self slotDefaultsKey:kPGLinesKey]] isKindOfClass:NSNumber.class] ? MAX(1, MIN(PG_MAX_LINES, [defaults integerForKey:[self slotDefaultsKey:kPGLinesKey]])) : PG_MAX_LINES;
+    _lines = PG_MAX_LINES; // lines fixed at max; no lines picker
     _betIndex = [[defaults objectForKey:[self betDefaultsKey]] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)[self activeBets].count - 1, [defaults integerForKey:[self betDefaultsKey]])) : 0;
     _bonusLines = _lines;
     _bonusBet = [self activeBets][_betIndex].integerValue;
@@ -613,8 +613,7 @@ static UIImage *PGSnowImage(void) {
 
     self.navigationItem.hidesBackButton = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:PGLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRPenguinParadeSlot.Brainrot", nil)) action:@selector(backTapped)]];
-    UIButton *pays = [self navButton:PGLoc(@"BRSlot.PG.Pays", NSLocalizedString(@"BRPenguinParadeSlot.Pays", nil)) action:@selector(showPays)];
-    self.navigationItem.rightBarButtonItems = @[[[UIBarButtonItem alloc] initWithCustomView:pays]];
+    // Odds lives in the controls row, not the nav bar.
 
     self.scroll = [UIScrollView new];
     // Reserve room for the chat bar pinned over the bottom of this screen,
@@ -913,11 +912,11 @@ static UIImage *PGSnowImage(void) {
     ]];
 
     UIColor *deepRed = PGTColor(0x14487F, 0x6A2C1A);
-    self.linesButton = [self controlButton:@"" color:deepRed action:@selector(cycleLines)];
+    self.oddsButton = [self controlButton:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:deepRed action:@selector(showPays)];
     self.betButton = [self controlButton:@"" color:deepRed action:@selector(cycleBet)];
     self.maxButton = [self controlButton:@"" color:PGC(0xDF9900) action:@selector(maxBet)];
-    NSArray<NSString *> *controlIcons = @[@"list.bullet", @"circle.grid.2x2.fill", @"bolt.fill"];
-    NSArray<UIButton *> *betButtons = @[self.linesButton, self.betButton, self.maxButton];
+    NSArray<NSString *> *controlIcons = @[@"circle.grid.2x2.fill", @"list.bullet", @"bolt.fill"];
+    NSArray<UIButton *> *betButtons = @[self.betButton, self.oddsButton, self.maxButton];
     for (NSUInteger i = 0; i < betButtons.count; i++) {
         UIButton *button = betButtons[i];
         UIImage *icon = [[UIImage systemImageNamed:controlIcons[i]] imageWithConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightBold]];
@@ -932,7 +931,7 @@ static UIImage *PGSnowImage(void) {
     }
     [self.maxButton setTitleColor:PGC(0x342000) forState:UIControlStateNormal];
     self.maxButton.tintColor = PGC(0x342000);
-    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.linesButton, self.betButton, self.maxButton]];
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.oddsButton, self.maxButton]];
     controls.translatesAutoresizingMaskIntoConstraints = NO;
     controls.axis = UILayoutConstraintAxisHorizontal;
     controls.distribution = UIStackViewDistributionFillEqually;
@@ -1227,8 +1226,6 @@ static UIImage *PGSnowImage(void) {
 - (void)refreshLabels {
     self.balanceLabel.text = [NSString stringWithFormat:PGLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRPenguinParadeSlot.LdEzCoins", nil)), EZCommaBalance(_balance)];
     NSInteger lines = _bonusMode ? _bonusLines : _lines, bet = _bonusMode ? _bonusBet : [self betPerLine];
-    self.linesButton.titleLabel.text = nil;
-    [self.linesButton setTitle:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.Lines", NSLocalizedString(@"BRPenguinParadeSlot.LinesNLd", nil)), (long)lines] forState:UIControlStateNormal];
     [self.betButton setTitle:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.Bet", NSLocalizedString(@"BRPenguinParadeSlot.BetLineNLd", nil)), (long)bet] forState:UIControlStateNormal];
     [self.maxButton setTitle:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.MaxBet", NSLocalizedString(@"BRPenguinParadeSlot.MaxBetNLdSpin", nil)), (long)(PG_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
     self.totalBetLabel.text = _bonusMode ? PGLoc(@"BRSlot.PG.FreeNoWager", NSLocalizedString(@"BRPenguinParadeSlot.FreeSpinsNoWagerTaken", nil))
@@ -1286,7 +1283,7 @@ static UIImage *PGSnowImage(void) {
 
 - (void)updateControls {
     BOOL idle = !_busy && !_bonusMode && _freeRemaining == 0 && !_pickPending;
-    for (UIButton *button in @[self.linesButton, self.betButton, self.maxButton, self.spinButton]) {
+    for (UIButton *button in @[self.betButton, self.maxButton, self.spinButton]) {
         button.enabled = idle;
         button.alpha = idle ? 1 : 0.5;
     }
@@ -1294,14 +1291,6 @@ static UIImage *PGSnowImage(void) {
     // it, and its title reads STOP.
     if (_autoSpin) { self.spinButton.enabled = YES; self.spinButton.alpha = 1; }
     [self.spinButton setTitle:_autoSpin ? PGLoc(@"BRSlot.PG.AutoSpin.Stop", NSLocalizedString(@"BRPenguinParadeSlot.Stop", nil)) : (_bonusMode ? PGLoc(@"BRSlot.PG.FreeSpinsButton", NSLocalizedString(@"BRPenguinParadeSlot.FreeSpins", nil)) : PGLoc(@"BRSlot.PG.Spin", NSLocalizedString(@"BRPenguinParadeSlot.Spin", nil))) forState:UIControlStateNormal];
-}
-
-- (void)cycleLines {
-    if (_busy || _bonusMode) return;
-    _lines = _lines % PG_MAX_LINES + 1;
-    [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:[self slotDefaultsKey:kPGLinesKey]];
-    [self refreshLabels];
-    [self checkBalanceSilently];
 }
 
 - (void)cycleBet {
