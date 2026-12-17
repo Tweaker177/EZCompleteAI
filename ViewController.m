@@ -733,9 +733,12 @@ static BOOL EZImageResultIsStillPending(NSDictionary *result) {
 }
 
 // Interrupted-before-delivery (worker died / stream hung / resume
-// deadline): the charge was refunded or never settled, so a silent
-// retry with a fresh client_request_id is safe and is what the user
-// asked for instead of an IOU message in the thread.
+// deadline). A fresh-id retry is only safe when the server confirms
+// the charge was refunded (EZImageResultIsRefunded): resume_deadline
+// is synthesized client-side when status polling expires, the job
+// may still finish and settle, and a fresh client_request_id would
+// pay for a second generation. Unrefunded interruptions fall through
+// to the StillCreating message + undelivered sweep.
 static BOOL EZImageResultIsInterrupted(NSDictionary *result) {
     if (![result isKindOfClass:[NSDictionary class]]) return NO;
     NSString *code = [result[@"code"] isKindOfClass:[NSString class]] ? result[@"code"] : @"";
@@ -2179,16 +2182,32 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
             // Attached-file context is model plumbing: never dump the raw
             // "[Attached file: name] <contents> [User question]: ..." block
             // into the bubble. Show a chip per file, then the question.
-            if ([text containsString:@"[Attached file:"]) {
+            if ([text hasPrefix:@"[Attached file:"]) {
+                // The producer writes the marker localized
+                // (".UserQuestion" = "%@[User question]: %@" in en,
+                // translated elsewhere), so split on the localized
+                // marker, English as fallback; searching from the end
+                // keeps marker-like file contents from truncating the
+                // question. Only a leading "[Attached file:" is
+                // plumbing — a message merely mentioning one is text.
+                NSString *markerFormat = NSLocalizedString(@".UserQuestion", nil);
+                NSString *marker = [markerFormat stringByReplacingOccurrencesOfString:@"%@"
+                                                                             withString:@""];
+                NSRange q = marker.length
+                    ? [text rangeOfString:marker options:NSBackwardsSearch]
+                    : NSMakeRange(NSNotFound, 0);
+                if (q.location == NSNotFound)
+                    q = [text rangeOfString:@"[User question]: " options:NSBackwardsSearch];
+                NSString *plumbing = q.location != NSNotFound
+                    ? [text substringToIndex:q.location] : text;
                 NSRegularExpression *attachRe = [NSRegularExpression
                     regularExpressionWithPattern:@"\\[Attached file: ([^\\]]+)\\]"
                                          options:0 error:nil];
-                for (NSTextCheckingResult *m in [attachRe matchesInString:text options:0
-                                                                    range:NSMakeRange(0, text.length)]) {
+                for (NSTextCheckingResult *m in [attachRe matchesInString:plumbing options:0
+                                                                    range:NSMakeRange(0, plumbing.length)]) {
                     [self appendToChat:[NSString stringWithFormat:@"[Attached file: %@]",
-                                        [text substringWithRange:[m rangeAtIndex:1]]]];
+                                        [plumbing substringWithRange:[m rangeAtIndex:1]]]];
                 }
-                NSRange q = [text rangeOfString:@"[User question]: "];
                 text = q.location != NSNotFound
                     ? [text substringFromIndex:q.location + q.length] : @"";
             }
@@ -5146,7 +5165,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 if ([client beginResume]) return;
                 self.imageEventStream = nil;
             }
-            if (retryCount < 2 && EZImageResultIsInterrupted(result)) {
+            if (retryCount < 2 && EZImageResultIsInterrupted(result) &&
+                EZImageResultIsRefunded(result)) {
                 NSMutableDictionary *retryBody = [body mutableCopy];
                 retryBody[@"client_request_id"] = [NSUUID UUID].UUIDString;
                 [self startImageGenerationStreamWithToken:token body:retryBody
@@ -5174,7 +5194,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 }];
                 return;
             }
-            if (retryCount < 2 && EZImageResultIsInterrupted(result)) {
+            if (retryCount < 2 && EZImageResultIsInterrupted(result) &&
+                EZImageResultIsRefunded(result)) {
                 NSMutableDictionary *retryBody = [body mutableCopy];
                 retryBody[@"client_request_id"] = [NSUUID UUID].UUIDString;
                 [self startImageGenerationStreamWithToken:token body:retryBody

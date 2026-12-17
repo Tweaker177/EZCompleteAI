@@ -41,7 +41,8 @@
 }
 
 - (void)configureWithText:(NSString *)text {
-    NSString *display = text ?: @"";
+    // Callers pass msg[@"text"] ?: @"", which does not catch NSNull.
+    NSString *display = [text isKindOfClass:[NSString class]] ? text : @"";
     // Raw plumbing prefixes never reach the user: "[System: X]" -> "X",
     // "[Error: X]" -> "⚠️ X", "[Attached file: name]" -> "📎 name".
     static NSArray<NSString *> *prefixes;
@@ -60,5 +61,6 @@
         }
     }
     _messageLabel.text = display;
+    _chipView.hidden = display.length == 0;
 }
 @end

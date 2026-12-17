@@ -11,6 +11,12 @@ static NSCache<NSString *, UIImage *> *ArtCache(void) {
     return cache;
 }
 
+static UIImage *CachedRendered(NSString *key, CGSize size) {
+    if (size.width < 1 || size.height < 1) return nil;
+    return [ArtCache() objectForKey:
+        [NSString stringWithFormat:@"%@-%.0fx%.0f", key, size.width, size.height]];
+}
+
 static UIImage *Rendered(NSString *key, CGSize size, CGFloat gw, CGFloat gh, void (^draw)(CGContextRef)) {
     if (size.width < 1 || size.height < 1) return nil;
     NSString *full = [NSString stringWithFormat:@"%@-%.0fx%.0f", key, size.width, size.height];
@@ -98,6 +104,11 @@ static UIImage *SFTileImage(SFSymbol symbol) {
 
 + (UIImage *)imageForSymbol:(SFSymbol)symbol size:(CGSize)size {
     if (symbol < 0 || symbol >= SFSymbolCount) return nil;
+    // Rendered hit first: SFTileImage re-reads/base64/JPEG-decodes
+    // synchronously after a cache purge, even when the rendered
+    // image being asked for is still cached.
+    UIImage *cached = CachedRendered([NSString stringWithFormat:@"s%d", (int)symbol], size);
+    if (cached) return cached;
     UIImage *tile = SFTileImage(symbol);
     if (tile) {
         return Rendered([NSString stringWithFormat:@"s%d", (int)symbol], size, 100, 100, ^(CGContextRef c) {
@@ -128,6 +139,8 @@ static UIImage *SFTileImage(SFSymbol symbol) {
 
 + (UIImage *)sunBlockWithReels:(NSInteger)reels size:(CGSize)size {
     int n = (int)MAX(1, MIN(5, reels));
+    UIImage *cached = CachedRendered([NSString stringWithFormat:@"sun%d", n], size);
+    if (cached) return cached;
     UIImage *tile = SFTileImage(SFSymbolSun);
     return Rendered([NSString stringWithFormat:@"sun%d", n], size, 100.0 * n, 300, ^(CGContextRef c) {
         if (tile) {
@@ -148,6 +161,8 @@ static UIImage *SFTileImage(SFSymbol symbol) {
 }
 
 + (UIImage *)meterCameraWithSize:(CGSize)size {
+    UIImage *cached = CachedRendered(@"meterCam", size);
+    if (cached) return cached;
     UIImage *tile = SFTileImage(SFSymbolCamera);
     if (tile) {
         return Rendered(@"meterCam", size, 100, 100, ^(CGContextRef c) {

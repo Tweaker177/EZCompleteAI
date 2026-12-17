@@ -415,6 +415,7 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
                   action:(NSString *)action
                 vertical:(BOOL)vertical
                    color:(UIColor *)color {
+    UIImage *artImage = EZDrawerPickerArt(art);
     UIView *card = color ? [[EZGradientCardView alloc] init] : [[UIView alloc] init];
     if (color) {
         // Game-picker treatment: the game's gradient, its wider
@@ -422,7 +423,7 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         [(EZGradientCardView *)card setGradientTopColor:EZDrawerLighten(color, 0.30)
                                             bottomColor:EZDrawerDarken(color, 0.45)];
         card.layer.cornerRadius = 18;
-        if (art.length) {
+        if (artImage) {
             // Art cards get a light gold frame so the image stands
             // out from the drawer background.
             card.layer.borderWidth = 1.5;
@@ -436,7 +437,6 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         card.layer.cornerRadius = 14;
     }
     card.layer.masksToBounds = YES;
-    UIImage *artImage = EZDrawerPickerArt(art);
     if (artImage) {
         // Full-card art background under a bottom scrim so the title
         // and subtitle stay readable; the gradient color underneath
