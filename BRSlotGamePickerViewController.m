@@ -69,6 +69,8 @@ static UIImage *BRSlotPickerHeroArt(BRSlotPickerCardKind kind) {
         case BRSlotPickerCardKindPenguinVIP: name = @"penguin"; break;
         case BRSlotPickerCardKindNitro: name = @"nitro"; break;
         case BRSlotPickerCardKindSafari: name = @"safari"; break;
+        case BRSlotPickerCardKindLuckyGat:
+        case BRSlotPickerCardKindLuckyGatVIP: name = @"gat"; break;
         case BRSlotPickerCardKindMidnightFoundry: name = @"foundry"; break;
         case BRSlotPickerCardKindBlackjack: name = @"blackjack"; break;
         case BRSlotPickerCardKindRoulette: name = @"roulette"; break;
