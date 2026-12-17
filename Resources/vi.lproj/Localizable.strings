@@ -2528,6 +2528,11 @@
 "BRSlot.LG.SignIn" = "Vui lòng đăng nhập để chơi Lucky Gat.";
 "BRSlot.Picker.Safari.Detail" = "Năm cuộn, chín dòng. Wild mặt trời phủ kín cả cuộn, các con vật kêu vang khi thắng, và vòng quay miễn phí Photo Safari nhân lên theo mỗi con vật bạn chụp được.";
 "BRSlot.Picker.Safari.Title" = "Safari Hoang Dã";
+"BRSlot.Picker.SafariVIP.Title" = "Safari Hoang Dã VIP";
+"BRSlot.Picker.SafariVIP.Detail" = "Thảo nguyên, hạng nhất. Cược tối đa 125 mỗi dòng và trả thưởng dòng cao hơn cho Silver trở lên.";
+"BRSlot.Picker.SafariVIP.LockedDetail" = "Đã khóa — máy VIP mở ở Silver: 50,000 điểm VIP.";
+"BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver trở lên";
+"BRSlot.Picker.SafariVIP.LockedMessage" = "Máy VIP mở ở 50,000 điểm VIP. Bạn có %@.";
 "BRSlot.LG.Pays.Hat" = "Scatter · 3 = 5–8 quay miễn phí · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× cược mỗi dòng)";
 "BRSlot.LG.Pays" = "TRẢ THƯỞNG";

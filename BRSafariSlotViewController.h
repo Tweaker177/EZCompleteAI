@@ -15,6 +15,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// reel, payout, the meter and all EZ Coins; this screen renders what it is
 /// told. Art and music are generated in code.
 @interface BRSafariSlotViewController : UIViewController
+/// VIP mode: extended bet ladder (to 125/line) and richer line pays.
+@property (nonatomic) BOOL vipMode;
 @end
 
 NS_ASSUME_NONNULL_END

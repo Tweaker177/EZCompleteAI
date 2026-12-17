@@ -2528,6 +2528,11 @@
 "BRSlot.LG.SignIn" = "Lucky Gatをプレイするにはサインインしてください。";
 "BRSlot.Picker.Safari.Detail" = "5リール、9ライン。太陽ワイルドがリール全体に昇り、動物たちが勝利を告げ、フォトサファリのフリースピンは写真に撮る動物ごとに倍増します。";
 "BRSlot.Picker.Safari.Title" = "ワイルド・サファリ";
+"BRSlot.Picker.SafariVIP.Title" = "ワイルド・サファリ VIP";
+"BRSlot.Picker.SafariVIP.Detail" = "ファーストクラスのサバンナ。Silver以上は1ライン最大125ベット、より豪華なライン配当。";
+"BRSlot.Picker.SafariVIP.LockedDetail" = "ロック中 — VIPマシンはSilverで開きます：VIPポイント50,000。";
+"BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver以上";
+"BRSlot.Picker.SafariVIP.LockedMessage" = "VIPマシンはVIPポイント50,000で解放されます。あなたは %@ です。";
 "BRSlot.LG.Pays.Hat" = "スキャッター · 3 = フリースピン5–8 · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× ラインごとのベット)";
 "BRSlot.LG.Pays" = "配当";

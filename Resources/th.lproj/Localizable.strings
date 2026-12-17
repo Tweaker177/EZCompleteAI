@@ -2528,6 +2528,11 @@
 "BRSlot.LG.SignIn" = "โปรดลงชื่อเข้าใช้เพื่อเล่น Lucky Gat";
 "BRSlot.Picker.Safari.Detail" = "ห้าวงล้อ เก้าไลน์ สัญลักษณ์ไวลด์พระอาทิตย์จะขยายเต็มวงล้อ สัตว์ต่าง ๆ จะส่งเสียงเมื่อชนะ และฟรีสปิน Photo Safari จะคูณเพิ่มขึ้นทุกครั้งที่คุณถ่ายภาพสัตว์";
 "BRSlot.Picker.Safari.Title" = "ไวลด์ซาฟารี";
+"BRSlot.Picker.SafariVIP.Title" = "ไวลด์ซาฟารี VIP";
+"BRSlot.Picker.SafariVIP.Detail" = "ทุ่งหญ้าสะวันนาชั้นหนึ่ง เดิมพันสูงสุด 125 ต่อไลน์และจ่ายไลน์มากขึ้นสำหรับ Silver ขึ้นไป";
+"BRSlot.Picker.SafariVIP.LockedDetail" = "ล็อก — เครื่อง VIP เปิดที่ Silver: คะแนน VIP 50,000";
+"BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver ขึ้นไป";
+"BRSlot.Picker.SafariVIP.LockedMessage" = "เครื่อง VIP ปลดล็อกที่คะแนน VIP 50,000 คุณมี %@";
 "BRSlot.LG.Pays.Hat" = "สแคตเตอร์ · 3 = 5–8 ฟรีสปิน · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× เดิมพันต่อไลน์)";
 "BRSlot.LG.Pays" = "การจ่ายเงิน";

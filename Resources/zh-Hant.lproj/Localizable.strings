@@ -2543,6 +2543,11 @@
 "BRSlot.LG.SignIn" = "請登入後玩 Lucky Gat。";
 "BRSlot.Picker.Safari.Detail" = "五轉軸，九線。太陽百搭覆蓋整個轉軸，動物會叫出牠們的獎金，Photo Safari 免費旋轉會隨著你拍到的每隻動物而倍增。";
 "BRSlot.Picker.Safari.Title" = "狂野薩法里";
+"BRSlot.Picker.SafariVIP.Title" = "狂野薩法里 VIP";
+"BRSlot.Picker.SafariVIP.Detail" = "頭等艙大草原。Silver 及以上每線最高下注 125，線路賠付更豐厚。";
+"BRSlot.Picker.SafariVIP.LockedDetail" = "已鎖定 — VIP 機器在 Silver 開放：50,000 VIP 積分。";
+"BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver 及以上";
+"BRSlot.Picker.SafariVIP.LockedMessage" = "VIP 機器在 50,000 VIP 積分解鎖。你有 %@。";
 "BRSlot.LG.Pays.Hat" = "分散符號 · 3 = 5–8 次免費旋轉 · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× 每線注額)";
 "BRSlot.LG.Pays" = "賠付";

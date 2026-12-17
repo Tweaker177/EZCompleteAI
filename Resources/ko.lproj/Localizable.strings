@@ -2543,6 +2543,11 @@
 "BRSlot.LG.SignIn" = "행운의 갓을 플레이하려면 로그인하세요.";
 "BRSlot.Picker.Safari.Detail" = "5개의 릴, 9개의 라인. 태양 와일드가 릴 전체에 떠오르고, 동물들이 승리를 외치며, 포토 사파리 프리 스핀은 사진을 찍는 동물마다 배수가 늘어납니다.";
 "BRSlot.Picker.Safari.Title" = "와일드 사파리";
+"BRSlot.Picker.SafariVIP.Title" = "와일드 사파리 VIP";
+"BRSlot.Picker.SafariVIP.Detail" = "퍼스트클래스 사바나.Silver 이상은 라인당 최대 125 베팅, 더 풍성한 라인 배당.";
+"BRSlot.Picker.SafariVIP.LockedDetail" = "잠김 — VIP 머신은 Silver에서 열립니다: VIP 포인트 50,000.";
+"BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver 이상";
+"BRSlot.Picker.SafariVIP.LockedMessage" = "VIP 머신은 VIP 포인트 50,000에서 잠금 해제됩니다. 보유: %@.";
 "BRSlot.LG.Pays.Hat" = "스캐터 · 3 = 프리스핀 5–8 · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× 라인당 베팅)";
 "BRSlot.LG.Pays" = "지급";
