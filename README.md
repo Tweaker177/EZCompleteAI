@@ -7,8 +7,9 @@ release notes.
 
 ## Website
 
-[ezcompleteai.wordpress.com](https://ezcompleteai.wordpress.com) — subscription
-plans and coin top-ups, FAQ, privacy policy, and terms of service.
+[ezcompleteai.com](https://ezcompleteai.com) — the website. Subscription
+plans and coin top-ups are on the store page,
+[ezcompleteai.com/store](https://ezcompleteai.com/store).
 
 ## Install
 
@@ -21,8 +22,8 @@ plans and coin top-ups, FAQ, privacy policy, and terms of service.
   and install from there. See [ALTSTORE_SETUP.md](ALTSTORE_SETUP.md) for how the source is maintained.
 - **Jailbroken devices:** install the rootless `.deb` (package `com.i0stweak3r.ezcompleteui`) from the author's repo on YouRepo.
 
-**Plans and coin top-ups:** subscribe or top up on the website,
-[ezcompleteai.wordpress.com](https://ezcompleteai.wordpress.com). Check out with
+**Plans and coin top-ups:** subscribe or top up on the store page,
+[ezcompleteai.com/store](https://ezcompleteai.com/store). Check out with
 the PayPal account whose email matches your app account so your coins land
 automatically, then open the app and check your balance.
 
@@ -66,7 +67,7 @@ Every chat model can hand off an image request to the app's GPT Image workflow, 
 
 ## Coins and subscriptions
 
-Everything AI in the app runs on coins. Subscriptions credit coins monthly (annual plans credit the full year up front) and unlock VIP mode in the slot lounges; one-time coin packs are also available. Current plans, prices, and promotions live on the website — [ezcompleteai.wordpress.com](https://ezcompleteai.wordpress.com) — and in the in-app coin store. Free coins can be claimed regularly from the store, claims can award free spins for the slot machines, and the store runs periodic buy-one-get-one promotions on packs and subscriptions.
+Everything AI in the app runs on coins. Subscriptions credit coins monthly (annual plans credit the full year up front) and unlock VIP mode in the slot lounges; one-time coin packs are also available. Current plans, prices, and promotions live on the store page — [ezcompleteai.com/store](https://ezcompleteai.com/store) — and in the in-app coin store. Free coins can be claimed regularly from the store, claims can award free spins for the slot machines, and the store runs periodic buy-one-get-one promotions on packs and subscriptions.
 
 ## Using the app
 
