@@ -422,8 +422,15 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         [(EZGradientCardView *)card setGradientTopColor:EZDrawerLighten(color, 0.30)
                                             bottomColor:EZDrawerDarken(color, 0.45)];
         card.layer.cornerRadius = 18;
-        card.layer.borderWidth = 1;
-        card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.16].CGColor;
+        if (art.length) {
+            // Art cards get a light gold frame so the image stands
+            // out from the drawer background.
+            card.layer.borderWidth = 1.5;
+            card.layer.borderColor = [[EZTheme goldColor] colorWithAlphaComponent:0.55].CGColor;
+        } else {
+            card.layer.borderWidth = 1;
+            card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.16].CGColor;
+        }
     } else {
         card.backgroundColor = [EZTheme cardColor];
         card.layer.cornerRadius = 14;
@@ -526,10 +533,10 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
                 [titleLabel.topAnchor constraintEqualToAnchor:iconView.bottomAnchor constant:8],
             ]];
         } else {
-            // No icon: the art fills the top and the title sits in
-            // the scrim at the bottom (pinned below), keeping the
-            // card's usual height.
-            [constraints addObject:[card.heightAnchor constraintGreaterThanOrEqualToConstant:96]];
+            // No icon: the art fills the card and the title sits in
+            // the scrim at the bottom (pinned below). Taller than
+            // the feature cards so the art stands out.
+            [constraints addObject:[card.heightAnchor constraintGreaterThanOrEqualToConstant:136]];
         }
         [constraints addObjectsFromArray:@[
             [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
