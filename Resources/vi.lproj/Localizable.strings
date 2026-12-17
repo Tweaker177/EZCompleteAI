@@ -2895,3 +2895,6 @@
 "EZLedger.ExcludingOn" = "Loại trừ: Bật";
 "EZLedger.ExcludingOff" = "Loại trừ: Tắt";
 "EZLedger.EmailCopied" = "Đã sao chép email";
+
+"EZCoinStore.Card.IncludesVIP" = "Bao gồm máy VIP";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX kỳ đầu • Máy VIP";

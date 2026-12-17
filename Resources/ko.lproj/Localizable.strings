@@ -2910,3 +2910,6 @@
 "EZLedger.ExcludingOn" = "제외: 켜짐";
 "EZLedger.ExcludingOff" = "제외: 꺼짐";
 "EZLedger.EmailCopied" = "이메일을 복사했습니다";
+
+"EZCoinStore.Card.IncludesVIP" = "VIP 머신 포함";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX 첫 기간 • VIP 머신";

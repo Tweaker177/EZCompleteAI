@@ -2911,3 +2911,6 @@
 "EZLedger.ExcludingOn" = "Excluding: On";
 "EZLedger.ExcludingOff" = "Excluding: Off";
 "EZLedger.EmailCopied" = "Email copied";
+
+"EZCoinStore.Card.IncludesVIP" = "Includes VIP machines";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX first period • VIP machines";

@@ -2910,3 +2910,6 @@
 "EZLedger.ExcludingOn" = "排除：開";
 "EZLedger.ExcludingOff" = "排除：關";
 "EZLedger.EmailCopied" = "電子郵件已複製";
+
+"EZCoinStore.Card.IncludesVIP" = "包含 VIP 機台";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX 首期 • VIP 機台";

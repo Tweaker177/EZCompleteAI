@@ -2910,3 +2910,6 @@
 "EZLedger.ExcludingOn" = "Исключение: вкл.";
 "EZLedger.ExcludingOff" = "Исключение: выкл.";
 "EZLedger.EmailCopied" = "Email скопирован";
+
+"EZCoinStore.Card.IncludesVIP" = "Включает VIP-слоты";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX первый период • VIP-слоты";

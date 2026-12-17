@@ -2895,3 +2895,6 @@
 "EZLedger.ExcludingOn" = "除外: オン";
 "EZLedger.ExcludingOff" = "除外: オフ";
 "EZLedger.EmailCopied" = "メールをコピーしました";
+
+"EZCoinStore.Card.IncludesVIP" = "VIPマシン付き";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX 初回期間 • VIPマシン";

@@ -2910,3 +2910,6 @@
 "EZLedger.ExcludingOn" = "Hariç tutma: Açık";
 "EZLedger.ExcludingOff" = "Hariç tutma: Kapalı";
 "EZLedger.EmailCopied" = "E-posta kopyalandı";
+
+"EZCoinStore.Card.IncludesVIP" = "VIP makineler dahil";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX ilk dönem • VIP makineler";

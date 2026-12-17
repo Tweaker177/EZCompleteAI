@@ -2895,3 +2895,6 @@
 "EZLedger.ExcludingOn" = "Ausschließen: An";
 "EZLedger.ExcludingOff" = "Ausschließen: Aus";
 "EZLedger.EmailCopied" = "E-Mail kopiert";
+
+"EZCoinStore.Card.IncludesVIP" = "VIP-Automaten inklusive";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX erste Periode • VIP-Automaten";

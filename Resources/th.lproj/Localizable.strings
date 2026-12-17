@@ -2895,3 +2895,6 @@
 "EZLedger.ExcludingOn" = "การยกเว้น: เปิด";
 "EZLedger.ExcludingOff" = "การยกเว้น: ปิด";
 "EZLedger.EmailCopied" = "คัดลอกอีเมลแล้ว";
+
+"EZCoinStore.Card.IncludesVIP" = "รวมเครื่อง VIP";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX งวดแรก • เครื่อง VIP";

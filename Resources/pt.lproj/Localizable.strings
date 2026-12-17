@@ -2897,3 +2897,6 @@
 "EZLedger.ExcludingOn" = "Excluindo: ativado";
 "EZLedger.ExcludingOff" = "Excluindo: desativado";
 "EZLedger.EmailCopied" = "E-mail copiado";
+
+"EZCoinStore.Card.IncludesVIP" = "Inclui máquinas VIP";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX primeiro período • Máquinas VIP";
