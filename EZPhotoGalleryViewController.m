@@ -882,6 +882,8 @@ static NSString *EZGalleryPromptForPath(NSString *path) {
 - (CGFloat)editPromptHeight;
 - (void)layoutProcessingOverlay;
 - (void)layoutImagePresentation;
+- (void)rebuildImageGridViewsForImages:(NSArray<UIImage *> *)images;
+- (void)clearVariationResults;
 - (void)keyboardWillChange:(NSNotification *)notification;
 - (void)addEditImageTapped;
 - (void)addPickedEditImage:(UIImage *)image;
@@ -942,6 +944,7 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
 
 @implementation EZPhotoDetailViewController {
     UIScrollView      *_scrollView;
+    UITapGestureRecognizer *_doubleTapRecognizer;
     UIView             *_imageCanvas;
     UIImageView       *_imageView;
     UIImage           *_originalImageForShare;
@@ -949,6 +952,11 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
     // removed as a side effect of creating a generated result.
     NSString          *_editSourceFilePath;
     NSMutableArray<UIImageView *> *_imageGridViews;
+    // Variations from the last finished edit, shown together in the
+    // 2-4 grid. Separate from the edit sources: the next edit still
+    // starts from the single selected photo, not from every variation.
+    NSArray<UIImage *> *_variationResultImages;
+    NSArray<NSString *> *_variationResultPaths;
     NSMutableArray<UIImage *> *_editSourceImages;
     NSMutableArray<NSString *> *_editSourcePaths;
     NSArray<NSString *> *_lastSurpriseReferencePaths;
@@ -1167,6 +1175,7 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
     UITapGestureRecognizer *doubleTap = [[UITapGestureRecognizer alloc]
         initWithTarget:self action:@selector(handleDoubleTap:)];
     doubleTap.numberOfTapsRequired = 2;
+    _doubleTapRecognizer = doubleTap;
     [_scrollView addGestureRecognizer:doubleTap];
 }
 
@@ -1224,17 +1233,21 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
     [self layoutProcessingOverlay];
 }
 
-// A single reference keeps the familiar aspect-fit preview.  Two to four
-// references become an equal-sized grid, giving each input the same visual
-// weight before the edit is sent.
+// A single image keeps the familiar aspect-fit preview.  Two to four
+// images become an equal-sized grid: edit references before the edit is
+// sent, and every returned variation together after it finishes.  Only
+// images that actually arrived get a tile — no placeholder stands in
+// for a variation that is still missing.
 - (void)layoutImagePresentation {
-    NSUInteger count = _editSourceImages.count;
+    NSArray<UIImage *> *presentedImages = _variationResultImages.count > 1
+        ? _variationResultImages : _editSourceImages;
+    NSUInteger count = presentedImages.count;
     if (count == 0) return;
 
     CGFloat width = CGRectGetWidth(_scrollView.bounds);
     CGFloat height = CGRectGetHeight(_scrollView.bounds);
     if (count == 1) {
-        CGSize imageSize = _editSourceImages.firstObject.size;
+        CGSize imageSize = presentedImages.firstObject.size;
         if (imageSize.width <= 0 || imageSize.height <= 0) return;
         CGFloat scale = MIN(width / imageSize.width, height / imageSize.height);
         _imageCanvas.frame = CGRectMake(0, 0, imageSize.width * scale, imageSize.height * scale);
@@ -1243,9 +1256,10 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
     } else {
         _imageCanvas.frame = CGRectMake(0, 0, width, height);
         NSUInteger columns = 2;
+        NSUInteger rows = (count + columns - 1) / columns;
         CGFloat gap = 4.0;
-        CGFloat tileWidth = (width - gap) / columns;
-        CGFloat tileHeight = (height - gap) / 2.0;
+        CGFloat tileWidth = (width - gap * (columns - 1)) / columns;
+        CGFloat tileHeight = (height - gap * (rows - 1)) / rows;
         for (NSUInteger index = 0; index < _imageGridViews.count; index++) {
             NSUInteger row = index / columns;
             NSUInteger column = index % columns;
@@ -1491,6 +1505,61 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
     [self.view setNeedsLayout];
 }
 
+// Rebuilds the tile views so _imageGridViews always matches the images
+// layoutImagePresentation is presenting.  The first tile stays
+// _imageView, the single-photo preview.
+- (void)rebuildImageGridViewsForImages:(NSArray<UIImage *> *)images {
+    while (_imageGridViews.count > 1) {
+        UIImageView *extra = _imageGridViews.lastObject;
+        [extra removeFromSuperview];
+        [_imageGridViews removeLastObject];
+    }
+    _imageView.image = images.firstObject;
+    _imageView.tag = 0;
+    for (NSUInteger index = 1; index < images.count; index++) {
+        UIImageView *imageView = [[UIImageView alloc] initWithImage:images[index]];
+        imageView.backgroundColor = [UIColor colorWithWhite:0.10 alpha:1.0];
+        imageView.clipsToBounds = YES;
+        imageView.tag = (NSInteger)index;
+        [_imageCanvas addSubview:imageView];
+        [_imageGridViews addObject:imageView];
+    }
+    // Tapping a variation tile selects that variation as the current
+    // photo (single preview, edit source, share/delete target).  Only
+    // result tiles are tappable; reference tiles keep zoom gestures.
+    BOOL tappable = _variationResultImages.count > 1;
+    for (UIImageView *imageView in _imageGridViews) {
+        imageView.userInteractionEnabled = tappable;
+        for (UIGestureRecognizer *recognizer in
+             [imageView.gestureRecognizers copy]) {
+            [imageView removeGestureRecognizer:recognizer];
+        }
+        if (tappable) {
+            UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc]
+                initWithTarget:self action:@selector(variationTileTapped:)];
+            if (_doubleTapRecognizer) {
+                [tap requireGestureRecognizerToFail:_doubleTapRecognizer];
+            }
+            [imageView addGestureRecognizer:tap];
+        }
+    }
+}
+
+- (void)clearVariationResults {
+    _variationResultImages = nil;
+    _variationResultPaths = nil;
+}
+
+- (void)variationTileTapped:(UITapGestureRecognizer *)tap {
+    if (_isEditingImage) return;
+    NSInteger index = tap.view.tag;
+    if (index < 0 || index >= (NSInteger)_variationResultPaths.count) return;
+    NSString *path = _variationResultPaths[(NSUInteger)index];
+    NSUInteger galleryIndex = [self.galleryFilePaths indexOfObject:path];
+    if (galleryIndex == NSNotFound) return;
+    [self showPhotoAtGalleryIndex:galleryIndex animated:YES];
+}
+
 - (void)addEditImageTapped {
     if (_isEditingImage || _editSourceImages.count >= kMaxImageEditSources) return;
     __weak typeof(self) weakSelf = self;
@@ -1541,6 +1610,10 @@ didFinishPicking:(NSArray<PHPickerResult *> *)results {
 
 - (void)addPickedEditImage:(UIImage *)image {
     if (!image || _isEditingImage || _editSourceImages.count >= kMaxImageEditSources) return;
+    if (_variationResultImages.count > 1) {
+        [self clearVariationResults];
+        [self rebuildImageGridViewsForImages:_editSourceImages];
+    }
     [_editSourceImages addObject:image];
     UIImageView *imageView = [[UIImageView alloc] initWithImage:image];
     imageView.backgroundColor = [UIColor colorWithWhite:0.10 alpha:1.0];
@@ -1561,16 +1634,12 @@ didFinishPicking:(NSArray<PHPickerResult *> *)results {
 
 - (void)resetEditSourcesToCurrentPhoto {
     if (!self.image) return;
+    [self clearVariationResults];
     [_editSourceImages removeAllObjects];
     [_editSourceImages addObject:self.image];
     [_editSourcePaths removeAllObjects];
     if (self.filePath.length) [_editSourcePaths addObject:self.filePath];
-    while (_imageGridViews.count > 1) {
-        UIImageView *extra = _imageGridViews.lastObject;
-        [extra removeFromSuperview];
-        [_imageGridViews removeLastObject];
-    }
-    _imageView.image = self.image;
+    [self rebuildImageGridViewsForImages:@[self.image]];
     [_scrollView setZoomScale:1.0 animated:NO];
 }
 
@@ -1735,6 +1804,11 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     }
 
     _editErrorLabel.hidden = YES;
+    if (!_isRetryingImageEdit && _variationResultImages.count > 1) {
+        [self clearVariationResults];
+        [self rebuildImageGridViewsForImages:_editSourceImages];
+        [self.view setNeedsLayout];
+    }
     if (!_isRetryingImageEdit) {
         _imageEditRetryCount = 0;
         _lastImageEditFailureWasTransient = NO;
@@ -1854,11 +1928,16 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         @"n": @(variationCount), @"size": size, @"quality": quality,
         @"output_format": format, @"background": background, @"moderation": moderation,
     };
-    NSMutableDictionary *streamBody = [body mutableCopy];
-    streamBody[@"stream"] = @YES;
-    streamBody[@"partial_images"] = @1;
+    // Streaming is n=1 only (partial previews of the single result).
+    // Variations go as one non-streaming request that returns every
+    // image together — never a fan-out of per-variation streams.
+    NSMutableDictionary *requestBody = [body mutableCopy];
+    if (variationCount == 1) {
+        requestBody[@"stream"] = @YES;
+        requestBody[@"partial_images"] = @1;
+    }
     __weak typeof(self) weakSelf = self;
-    [self startGalleryImageEditStreamWithToken:accessToken body:streamBody retryCount:0
+    [self startGalleryImageEditStreamWithToken:accessToken body:requestBody retryCount:0
         event:^(NSDictionary *event) {
             __strong typeof(weakSelf) self = weakSelf;
             [self handleImageEditStreamEvent:event];
@@ -2459,7 +2538,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         // the filename, so this write cannot replace the source asset.
         NSString *sourcePath = self->_editSourceFilePath ?: self.filePath;
         // Save every downloaded variation as its own gallery item, in
-        // server order; the first one is the one shown.
+        // server order; all of them are shown together in the grid.
         NSMutableArray<NSString *> *savedPaths = [NSMutableArray array];
         NSMutableArray<UIImage *> *savedImages = [NSMutableArray array];
         NSInteger saveFailureCount = 0;
@@ -2510,17 +2589,25 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         [_editSourcePaths addObject:newFilePath];
         [_editSourceImages removeAllObjects];
         [_editSourceImages addObject:editedImage];
-        while (_imageGridViews.count > 1) {
-            UIImageView *extraView = _imageGridViews.lastObject;
-            [extraView removeFromSuperview];
-            [_imageGridViews removeLastObject];
+        // Every saved variation on screen at once in the 2-4 grid.
+        // A single result keeps the plain preview.  The selected photo
+        // (share/delete/next edit) is the first variation until a tile
+        // is tapped or the user swipes to another item.
+        if (savedImages.count > 1) {
+            self->_variationResultImages = [savedImages copy];
+            self->_variationResultPaths = [savedPaths copy];
+        } else {
+            [self clearVariationResults];
         }
+        [self rebuildImageGridViewsForImages:
+            self->_variationResultImages.count > 1
+                ? self->_variationResultImages : savedImages];
+        [self->_scrollView setZoomScale:1.0 animated:NO];
         [UIView transitionWithView:self->_imageCanvas
                           duration:0.42
                            options:UIViewAnimationOptionTransitionCrossDissolve |
                                    UIViewAnimationOptionCurveEaseInOut
                         animations:^{
-            self->_imageView.image = editedImage;
             [self.view setNeedsLayout];
             [self.view layoutIfNeeded];
         } completion:nil];
@@ -2550,11 +2637,11 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         if (missingCount > 0) {
             // Some paid variations are only on the server; ask the same
             // undelivered-image sweep the failure path uses to recover
-            // them into the gallery, and tell the user they are coming.
+            // them into the gallery.  No placeholder tile or IOU label:
+            // the grid shows exactly what arrived, and the sweep lands
+            // the rest in the gallery silently.
             [[NSNotificationCenter defaultCenter]
                 postNotificationName:@"EZRecoverUndeliveredGalleryImages" object:nil];
-            [self showImageEditError:
-                NSLocalizedString(@"EZImageGen.StillCreatingCheckGallery", nil)];
         }
     }];
 }
@@ -2718,16 +2805,12 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
         [self updateImageSummary];
         self->_originalImageForShare = image;
         self->_hasEditedImage = NO;
+        [self clearVariationResults];
         [self->_editSourceImages removeAllObjects];
         [self->_editSourceImages addObject:image];
         [self->_editSourcePaths removeAllObjects];
         [self->_editSourcePaths addObject:path];
-        while (self->_imageGridViews.count > 1) {
-            UIImageView *extra = self->_imageGridViews.lastObject;
-            [extra removeFromSuperview];
-            [self->_imageGridViews removeLastObject];
-        }
-        self->_imageView.image = image;
+        [self rebuildImageGridViewsForImages:@[image]];
         self->_imageCanvas.transform = CGAffineTransformIdentity;
         [self->_scrollView setZoomScale:1.0 animated:NO];
         [self.view setNeedsLayout];
