@@ -59,6 +59,27 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     return [UIColor colorWithRed:r * scale green:g * scale blue:b * scale alpha:a];
 }
 
+// Picker hero art (Resources/PickerArt/*.jpg.b64), decoded once and
+// cached; the Have Fun cards wear it as their full background, the
+// same art the game picker shows for that game.
+static UIImage *EZDrawerPickerArt(NSString *name) {
+    if (!name.length) return nil;
+    static NSCache<NSString *, UIImage *> *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [[NSCache alloc] init]; });
+    UIImage *cached = [cache objectForKey:name];
+    if (cached) return cached;
+    NSString *path = [NSBundle.mainBundle pathForResource:[name stringByAppendingString:@".jpg"]
+                                                   ofType:@"b64" inDirectory:@"PickerArt"];
+    NSString *encoded = path ? [NSString stringWithContentsOfFile:path
+                                                         encoding:NSUTF8StringEncoding error:nil] : nil;
+    NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded
+        options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+    UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
+    if (image) [cache setObject:image forKey:name];
+    return image;
+}
+
 // A card whose background is a vertical gradient — the game's color
 // lightened at the top, darkened at the bottom, like the game
 // picker's cards.
@@ -299,18 +320,20 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
 // their lobbies directly.
 - (NSArray<NSDictionary *> *)gameItems {
     return @[
+        // Card art backgrounds, no icons: Slots wears the Penny card
+        // (the flagship machine; there is no generic slots art).
         @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Slots", nil, [NSBundle mainBundle], @"Slots", nil),
-           @"icon": @"gamecontroller.fill", @"action": @"brainRot",
+           @"art": @"penny", @"action": @"brainRot",
            @"color": [UIColor colorWithRed:0.17 green:0.12 blue:0.03 alpha:1] },
-        // The table games carry their game-picker colors (deep green
-        // felt, deep red) and the picker's wheel icon for Roulette.
+        // The table games carry their game-picker card art over
+        // their picker colors (deep green felt, deep red).
         @{ @"title": NSLocalizedStringWithDefaultValue(@"BRSlot.Picker.Blackjack.Title", nil, [NSBundle mainBundle], @"Blackjack", nil),
            @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Blackjack.Sub", nil, [NSBundle mainBundle], @"Pays 3:2", nil),
-           @"icon": @"suit.spade.fill", @"action": @"gameBlackjack",
+           @"art": @"blackjack", @"action": @"gameBlackjack",
            @"color": [UIColor colorWithRed:0.03 green:0.30 blue:0.17 alpha:1] },
         @{ @"title": NSLocalizedStringWithDefaultValue(@"BRSlot.Picker.Roulette.Title", nil, [NSBundle mainBundle], @"Roulette", nil),
            @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Roulette.Sub", nil, [NSBundle mainBundle], @"Pays 35:1", nil),
-           @"icon": @"lifepreserver.fill", @"action": @"gameRoulette",
+           @"art": @"roulette", @"action": @"gameRoulette",
            @"color": [UIColor colorWithRed:0.45 green:0.06 blue:0.10 alpha:1] },
     ];
 }
@@ -388,6 +411,7 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
 }
 
 - (UIView *)cardWithIcon:(NSString *)icon
+                     art:(NSString *)art
                    title:(NSString *)title
                 subtitle:(NSString *)subtitle
                   action:(NSString *)action
@@ -407,17 +431,47 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         card.layer.cornerRadius = 14;
     }
     card.layer.masksToBounds = YES;
+    UIImage *artImage = EZDrawerPickerArt(art);
+    if (artImage) {
+        // Full-card art background under a bottom scrim so the title
+        // and subtitle stay readable; the gradient color underneath
+        // is the fallback if the art ever fails to decode.
+        UIImageView *artView = [[UIImageView alloc] initWithImage:artImage];
+        artView.contentMode = UIViewContentModeScaleAspectFill;
+        artView.clipsToBounds = YES;
+        artView.translatesAutoresizingMaskIntoConstraints = NO;
+        [card addSubview:artView];
+        EZGradientCardView *scrim = [[EZGradientCardView alloc] init];
+        [scrim setGradientTopColor:[UIColor colorWithRed:0.02 green:0.02 blue:0.10 alpha:0.05]
+                       bottomColor:[UIColor colorWithRed:0.02 green:0.02 blue:0.10 alpha:0.88]];
+        scrim.translatesAutoresizingMaskIntoConstraints = NO;
+        [card addSubview:scrim];
+        [NSLayoutConstraint activateConstraints:@[
+            [artView.topAnchor constraintEqualToAnchor:card.topAnchor],
+            [artView.bottomAnchor constraintEqualToAnchor:card.bottomAnchor],
+            [artView.leadingAnchor constraintEqualToAnchor:card.leadingAnchor],
+            [artView.trailingAnchor constraintEqualToAnchor:card.trailingAnchor],
+            [scrim.topAnchor constraintEqualToAnchor:card.topAnchor],
+            [scrim.bottomAnchor constraintEqualToAnchor:card.bottomAnchor],
+            [scrim.leadingAnchor constraintEqualToAnchor:card.leadingAnchor],
+            [scrim.trailingAnchor constraintEqualToAnchor:card.trailingAnchor],
+        ]];
+    }
     card.accessibilityIdentifier = action;
     card.userInteractionEnabled = YES;
     [card addGestureRecognizer:[[UITapGestureRecognizer alloc]
         initWithTarget:self action:@selector(drawerCardTapped:)]];
 
-    UIImageView *iconView = [[UIImageView alloc] initWithImage:
-        [UIImage systemImageNamed:icon]];
-    iconView.tintColor = [EZTheme goldColor];
-    iconView.contentMode = UIViewContentModeScaleAspectFit;
-    iconView.translatesAutoresizingMaskIntoConstraints = NO;
-    [card addSubview:iconView];
+    // Art cards carry no icon; feature cards keep their gold glyph.
+    UIImageView *iconView = nil;
+    if (icon.length) {
+        iconView = [[UIImageView alloc] initWithImage:
+            [UIImage systemImageNamed:icon]];
+        iconView.tintColor = [EZTheme goldColor];
+        iconView.contentMode = UIViewContentModeScaleAspectFit;
+        iconView.translatesAutoresizingMaskIntoConstraints = NO;
+        [card addSubview:iconView];
+    }
 
     UILabel *titleLabel = [[UILabel alloc] init];
     titleLabel.textColor = [EZTheme primaryTextColor];
@@ -454,7 +508,8 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         subtitleLabel.font = [UIFont systemFontOfSize:12];
         // On a colored card the second line is the picker's premise
         // gray; on a plain card it is the theme's secondary text.
-        subtitleLabel.textColor = color ? [UIColor colorWithWhite:0.72 alpha:1]
+        subtitleLabel.textColor = artImage ? [UIColor colorWithWhite:0.88 alpha:1]
+                                  : color ? [UIColor colorWithWhite:0.72 alpha:1]
                                         : [EZTheme secondaryTextColor];
         subtitleLabel.numberOfLines = 2;
         subtitleLabel.lineBreakMode = NSLineBreakByWordWrapping;
@@ -463,15 +518,25 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
     }
 
     if (vertical) {
-        NSMutableArray<NSLayoutConstraint *> *constraints = [@[
-            [iconView.topAnchor constraintEqualToAnchor:card.topAnchor constant:14],
-            [iconView.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
-            [iconView.widthAnchor constraintEqualToConstant:26],
-            [iconView.heightAnchor constraintEqualToConstant:26],
-            [titleLabel.topAnchor constraintEqualToAnchor:iconView.bottomAnchor constant:8],
+        NSMutableArray<NSLayoutConstraint *> *constraints = [NSMutableArray array];
+        if (iconView) {
+            [constraints addObjectsFromArray:@[
+                [iconView.topAnchor constraintEqualToAnchor:card.topAnchor constant:14],
+                [iconView.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
+                [iconView.widthAnchor constraintEqualToConstant:26],
+                [iconView.heightAnchor constraintEqualToConstant:26],
+                [titleLabel.topAnchor constraintEqualToAnchor:iconView.bottomAnchor constant:8],
+            ]];
+        } else {
+            // No icon: the art fills the top and the title sits in
+            // the scrim at the bottom (pinned below), keeping the
+            // card's usual height.
+            [constraints addObject:[card.heightAnchor constraintGreaterThanOrEqualToConstant:96]];
+        }
+        [constraints addObjectsFromArray:@[
             [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
             [titleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-8],
-        ] mutableCopy];
+        ]];
         if (subtitleLabel) {
             [constraints addObjectsFromArray:@[
                 [subtitleLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:2],
@@ -814,6 +879,7 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
             row.distribution = UIStackViewDistributionFillEqually;
             NSDictionary *first = items[i];
             [row addArrangedSubview:[self cardWithIcon:first[@"icon"]
+                                                   art:first[@"art"]
                                                  title:first[@"title"]
                                               subtitle:first[@"subtitle"]
                                                 action:first[@"action"]
@@ -822,6 +888,7 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
             if (i + 1 < items.count) {
                 NSDictionary *second = items[i + 1];
                 [row addArrangedSubview:[self cardWithIcon:second[@"icon"]
+                                                       art:second[@"art"]
                                                      title:second[@"title"]
                                                   subtitle:second[@"subtitle"]
                                                     action:second[@"action"]
@@ -862,6 +929,7 @@ static UIColor *EZDrawerDarken(UIColor *color, CGFloat amount) {
         ]];
         for (NSDictionary *item in items) {
             [row addArrangedSubview:[self cardWithIcon:item[@"icon"]
+                                                   art:item[@"art"]
                                                  title:item[@"title"]
                                               subtitle:item[@"subtitle"]
                                                 action:item[@"action"]
