@@ -897,6 +897,7 @@ static NSString *EZGalleryPromptForPath(NSString *path) {
 - (void)updateImageSummary;
 - (void)galleryManifestDidChange:(NSNotification *)notification;
 - (UIImage *)compositeEditSourceImage;
+- (UIImage *)compositeImageForSources:(NSArray<UIImage *> *)sources;
 - (void)handleImageEditStreamEvent:(NSDictionary *)event;
 - (void)updateImageEditProgress:(CGFloat)progress status:(NSString * _Nullable)status;
 - (void)advanceImageEditProgressEstimate;
@@ -1014,6 +1015,11 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
     // success; the undelivered-image sweep is asked to recover them.
     NSInteger          _imageEditMissingVariationCount;
     NSInteger          _imageEditRetryCount;
+    // PNG payloads encoded off the main thread for the current edit
+    // sources; reused across the entitlement re-entry and retries.
+    NSArray<UIImage *> *_preparedPayloadSources;
+    NSArray<NSString *> *_preparedImagePayloads;
+    NSString           *_preparedCompatibilityPayload;
     CGFloat            _imageEditProgress;
     CGFloat            _keyboardOverlap;
     BOOL               _hasReceivedImageStreamPreview;
@@ -1831,17 +1837,55 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         return;
     }
 
-    NSMutableArray<NSString *> *imagePayloads = [NSMutableArray array];
-    for (UIImage *sourceImage in _editSourceImages) {
-        NSData *imageData = [self PNGDataForImage:sourceImage];
-        if (imageData.length > 0) {
-            [imagePayloads addObject:[imageData base64EncodedStringWithOptions:0]];
-        }
-    }
-    if (imagePayloads.count == 0) {
-        [self showImageEditError:@"The selected photo could not be prepared for editing."];
+    // PNG-encoding up to four 2048px sources (plus the composite) on the
+    // main thread froze the editor for seconds. Encode once on a
+    // background queue, cache against the exact source set, then
+    // re-enter; the entitlement pass and retries reuse the cache.
+    NSArray<UIImage *> *payloadSources = [_editSourceImages copy];
+    BOOL payloadsReady = _preparedImagePayloads.count > 0 &&
+        [_preparedPayloadSources isEqualToArray:payloadSources];
+    if (!payloadsReady) {
+        [_editPromptField resignFirstResponder];
+        [self setImageEditing:YES];
+        [self startProcessingAnimation];
+        __weak typeof(self) weakSelf = self;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSMutableArray<NSString *> *encoded = [NSMutableArray array];
+            for (UIImage *sourceImage in payloadSources) {
+                NSData *imageData = [weakSelf PNGDataForImage:sourceImage];
+                if (imageData.length > 0) {
+                    [encoded addObject:[imageData base64EncodedStringWithOptions:0]];
+                }
+            }
+            NSString *compatibility = nil;
+            if (payloadSources.count > 1) {
+                // Composite needs the source list; rebuild it from the
+                // snapshot rather than touching main-thread state here.
+                UIImage *composite = [weakSelf compositeImageForSources:payloadSources];
+                NSData *compositeData = [weakSelf PNGDataForImage:composite];
+                if (compositeData.length > 0) {
+                    compatibility = [compositeData base64EncodedStringWithOptions:0];
+                }
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                typeof(self) self = weakSelf;
+                if (!self || !self->_isEditingImage) return;
+                if (encoded.count == 0) {
+                    [self setImageEditing:NO];
+                    [self stopProcessingAnimationWithCompletion:nil];
+                    [self showImageEditError:@"The selected photo could not be prepared for editing."];
+                    return;
+                }
+                self->_preparedPayloadSources = payloadSources;
+                self->_preparedImagePayloads = [encoded copy];
+                self->_preparedCompatibilityPayload = compatibility;
+                self->_isRetryingImageEdit = YES;
+                [self sendImageEditTapped];
+            });
+        });
         return;
     }
+    NSArray<NSString *> *imagePayloads = _preparedImagePayloads;
 
     // This editor posts directly to ez-image, so it needs its own entitlement
     // preflight (the chat path normally does this before calling an image API).
@@ -1914,10 +1958,8 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     // Older deployments of ez-image accept a single `image_b64` value. Send a
     // labelled-free composite there so every selected reference is still seen,
     // while newer deployments can use the individual source array directly.
-    UIImage *compatibilityImage = [self compositeEditSourceImage];
-    NSData *compatibilityData = [self PNGDataForImage:compatibilityImage];
-    NSString *compatibilityPayload = compatibilityData.length
-        ? [compatibilityData base64EncodedStringWithOptions:0] : imagePayloads.firstObject;
+    NSString *compatibilityPayload = _preparedCompatibilityPayload.length
+        ? _preparedCompatibilityPayload : imagePayloads.firstObject;
     if (!_imageEditClientRequestID.length) {
         _imageEditClientRequestID = [NSUUID UUID].UUIDString;
     }
@@ -2238,7 +2280,11 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 // contact sheet.  Each source is aspect-fit (never cropped), so the model can
 // use every attachment even when it does not yet understand `images_b64`.
 - (UIImage *)compositeEditSourceImage {
-    if (_editSourceImages.count <= 1) return _editSourceImages.firstObject;
+    return [self compositeImageForSources:[_editSourceImages copy]];
+}
+
+- (UIImage *)compositeImageForSources:(NSArray<UIImage *> *)sources {
+    if (sources.count <= 1) return sources.firstObject;
 
     CGFloat side = 2048.0;
     CGFloat gap = 12.0;
@@ -2246,8 +2292,8 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     UIGraphicsBeginImageContextWithOptions(CGSizeMake(side, side), YES, 1.0);
     [[UIColor colorWithRed:0.025 green:0.035 blue:0.085 alpha:1] setFill];
     UIRectFill(CGRectMake(0, 0, side, side));
-    for (NSUInteger index = 0; index < _editSourceImages.count; index++) {
-        UIImage *image = _editSourceImages[index];
+    for (NSUInteger index = 0; index < sources.count; index++) {
+        UIImage *image = sources[index];
         if (image.size.width <= 0 || image.size.height <= 0) continue;
         NSUInteger row = index / 2;
         NSUInteger column = index % 2;
@@ -2537,22 +2583,21 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         // An edit is always a new attachment. EZAttachmentSave UUID-prefixes
         // the filename, so this write cannot replace the source asset.
         NSString *sourcePath = self->_editSourceFilePath ?: self.filePath;
-        // Save every downloaded variation as its own gallery item, in
-        // server order; all of them are shown together in the grid.
+        // PNG-encode and write every variation off the main thread;
+        // encoding up to four full-size results here froze the UI.
+        __weak typeof(self) weakSelf = self;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSMutableArray<NSString *> *savedPaths = [NSMutableArray array];
         NSMutableArray<UIImage *> *savedImages = [NSMutableArray array];
         NSInteger saveFailureCount = 0;
         for (UIImage *variationImage in editedImages) {
-            NSData *savedData = [self PNGDataForImage:variationImage];
+            NSData *savedData = [weakSelf PNGDataForImage:variationImage];
             NSString *savedPath = savedData.length
                 ? EZPhotoGallerySave(savedData, @"gallery_edit.png") : nil;
             if (!savedPath.length) {
                 saveFailureCount++;
                 continue;
             }
-            // Identical bytes dedupe to an existing gallery file inside
-            // EZPhotoGallerySave; that variation is already local, so it
-            // is neither a second entry nor a missing one.
             if ([savedPath isEqualToString:sourcePath] ||
                 [savedPaths containsObject:savedPath]) {
                 continue;
@@ -2560,6 +2605,9 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             [savedPaths addObject:savedPath];
             [savedImages addObject:variationImage];
         }
+        dispatch_async(dispatch_get_main_queue(), ^{
+        typeof(self) self = weakSelf;
+        if (!self) return;
         if (savedPaths.count == 0) {
             [self showImageEditError:@"The edit completed, but could not be saved as a new gallery image."];
             return;
@@ -2643,6 +2691,8 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             [[NSNotificationCenter defaultCenter]
                 postNotificationName:@"EZRecoverUndeliveredGalleryImages" object:nil];
         }
+        });
+        });
     }];
 }
 
