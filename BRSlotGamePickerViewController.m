@@ -160,10 +160,14 @@ static UIColor *BRSlotPickerDarken(UIColor *color, CGFloat amount) {
     _scrimView.translatesAutoresizingMaskIntoConstraints = NO;
     [self.contentView addSubview:_scrimView];
     _scrimGradient = [CAGradientLayer layer];
-    _scrimGradient.colors = @[(id)[UIColor colorWithRed:.01 green:.03 blue:.07 alpha:.10].CGColor,
-                              (id)[UIColor colorWithRed:.01 green:.03 blue:.07 alpha:.55].CGColor,
-                              (id)[UIColor colorWithRed:.01 green:.03 blue:.07 alpha:.94].CGColor];
-    _scrimGradient.locations = @[@0, @.45, @1];
+    // Light scrim: at .55 mid / .94 bottom the dark green Blackjack
+    // and dark red Roulette art read as solid colour under it, while
+    // the bright Penny art punched through. Keep the top clear and
+    // only darken where the title/premise sit.
+    _scrimGradient.colors = @[(id)[UIColor colorWithRed:.01 green:.03 blue:.07 alpha:.04].CGColor,
+                              (id)[UIColor colorWithRed:.01 green:.03 blue:.07 alpha:.28].CGColor,
+                              (id)[UIColor colorWithRed:.01 green:.03 blue:.07 alpha:.88].CGColor];
+    _scrimGradient.locations = @[@0, @.55, @1];
     _scrimGradient.startPoint = CGPointMake(.5, 0);
     _scrimGradient.endPoint = CGPointMake(.5, 1);
     [_scrimView.layer addSublayer:_scrimGradient];
@@ -491,7 +495,19 @@ static UIColor *BRSlotPickerDarken(UIColor *color, CGFloat amount) {
     _scrimView.hidden = _bgArt.hidden;
     _art.image = fullArt ? nil : image;
     _art.hidden = fullArt || (image == nil);
-    _artFallback.hidden = (image != nil);
+    // The solid scene fallback is added after the bg art, so it must
+    // never sit over a full-art card — hidden whenever fullArt, not
+    // only when the art decoded.
+    _artFallback.hidden = fullArt || (image != nil);
+    if (fullArt && image) {
+        // Guarantee z-order above the scene layers, below the text.
+        [self.contentView bringSubviewToFront:_bgArt];
+        [self.contentView bringSubviewToFront:_scrimView];
+        [self.contentView bringSubviewToFront:_vipBadge];
+        [self.contentView bringSubviewToFront:_titleLabel];
+        [self.contentView bringSubviewToFront:_premiseLabel];
+        [self.contentView bringSubviewToFront:_playPill];
+    }
     _premiseLabel.textColor = fullArt ? [UIColor colorWithWhite:.92 alpha:1]
                                       : [UIColor colorWithWhite:.72 alpha:1];
     UIColor *color = (kind == BRSlotPickerCardKindLuckyGat || kind == BRSlotPickerCardKindLuckyGatVIP) ? [UIColor colorWithRed:.08 green:.14 blue:.40 alpha:1] : kind == BRSlotPickerCardKindMidnightFoundry ? [UIColor colorWithRed:.38 green:.13 blue:.06 alpha:1] : kind == BRSlotPickerCardKindRoulette ? [UIColor colorWithRed:.45 green:.06 blue:.10 alpha:1] : kind == BRSlotPickerCardKindBlackjack ? [UIColor colorWithRed:.03 green:.30 blue:.17 alpha:1] : (kind == BRSlotPickerCardKindPenguinVIP || kind == BRSlotPickerCardKindGoldenVIP || kind == BRSlotPickerCardKindPhoenixVIP || kind == BRSlotPickerCardKindStarlightVIP) ? [UIColor colorWithRed:.17 green:.12 blue:.03 alpha:1] : kind == BRSlotPickerCardKindNitro ? [UIColor colorWithRed:.42 green:.05 blue:.08 alpha:1] : kind == BRSlotPickerCardKindSafari ? [UIColor colorWithRed:.36 green:.20 blue:.05 alpha:1] : kind == BRSlotPickerCardKindPenguin ? [UIColor colorWithRed:.05 green:.26 blue:.45 alpha:1] : kind == BRSlotPickerCardKindStarlight ? [UIColor colorWithRed:.08 green:.07 blue:.30 alpha:1] : kind == BRSlotPickerCardKindPhoenix ? [UIColor colorWithRed:.04 green:.23 blue:.27 alpha:1] : kind == BRSlotPickerCardKindGolden ? [UIColor colorWithRed:.42 green:.04 blue:.07 alpha:1] : kind == BRSlotPickerCardKindPlunder ? [UIColor colorWithRed:.04 green:.09 blue:.22 alpha:1] : kind == BRSlotPickerCardKindPenny ? [UIColor colorWithRed:.20 green:.36 blue:.24 alpha:1] : kind == BRSlotPickerCardKindCommunity ? [UIColor colorWithRed:.23 green:.10 blue:.42 alpha:1] : kind == BRSlotPickerCardKindCreate ? [UIColor colorWithRed:.05 green:.34 blue:.38 alpha:1] : [UIColor colorWithRed:.36 green:.10 blue:.42 alpha:1];
