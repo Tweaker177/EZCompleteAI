@@ -33,6 +33,18 @@
 #import "EZRewardsManager.h"
 #import "BRWinGIFRecorder.h"
 
+static NSString *EZCommaBalance(NSInteger value) {
+    static NSNumberFormatter *formatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        formatter = [NSNumberFormatter new];
+        formatter.numberStyle = NSNumberFormatterDecimalStyle;
+        formatter.locale = [NSLocale currentLocale];
+    });
+    return [formatter stringFromNumber:@(value)] ?: [NSString stringWithFormat:@"%ld", (long)value];
+}
+
+
 #define SFLoc(key, en) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, en, nil)
 
 #define SF_REELS 5
@@ -1045,7 +1057,7 @@ static const int kSFPays[8][3] = {
 - (NSInteger)betPerLine { return [self activeBets][_betIndex].integerValue; }
 
 - (void)refreshLabels {
-    self.balanceLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)_balance];
+    self.balanceLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %@ EZ Coins"), EZCommaBalance(_balance)];
     NSInteger lines = _lines, bet = [self betPerLine];
     [self.linesButton setTitle:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.Lines", @"LINES\n%ld"), (long)lines] forState:UIControlStateNormal];
     [self.betButton setTitle:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.Bet", @"BET / LINE\n%ld"), (long)bet] forState:UIControlStateNormal];
@@ -1984,7 +1996,7 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
         _balance = finalBalance;
         _balanceChecked = YES;
         [self countLabel:self.balanceLabel from:from to:finalBalance duration:0.8 formatter:^NSString *(NSInteger v) {
-            return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+            return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %@ EZ Coins"), EZCommaBalance(v)];
         }];
         [self pulseWin];
     } else {
@@ -2380,7 +2392,7 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
                 [self countLabel:prize from:0 to:payout duration:1.4 formatter:^NSString *(NSInteger v) { return [NSString stringWithFormat:@"+%@", SFNum(v)]; }];
                 NSInteger fromBalance = self->_balance;
                 [self countLabel:self.balanceLabel from:fromBalance to:newBalance duration:1.4 formatter:^NSString *(NSInteger v) {
-                    return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+                    return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %@ EZ Coins"), EZCommaBalance(v)];
                 }];
                 self->_balance = newBalance;
                 self->_balanceChecked = YES;
@@ -2503,7 +2515,7 @@ static NSArray<UIColor *> *SFLineColors(void) {
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return SFNum(v); }];
     [self pulseWin];
     [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
-        return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+        return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %@ EZ Coins"), EZCommaBalance(v)];
     }];
     [self setMessage:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.WonCoins", @"Won %ld coins!"), (long)payout] highlight:YES];
 

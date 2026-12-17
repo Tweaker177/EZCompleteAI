@@ -12,6 +12,18 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <AVFoundation/AVFoundation.h>
 
+static NSString *EZCommaBalance(NSInteger value) {
+    static NSNumberFormatter *formatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        formatter = [NSNumberFormatter new];
+        formatter.numberStyle = NSNumberFormatterDecimalStyle;
+        formatter.locale = [NSLocale currentLocale];
+    });
+    return [formatter stringFromNumber:@(value)] ?: [NSString stringWithFormat:@"%ld", (long)value];
+}
+
+
 static NSArray<NSString *> *PennySymbols(void) {
     return @[@"cherry", @"bar", @"double_bar", @"triple_bar", @"bell", @"diamond", @"seven", @"brain", @"ez_coin"];
 }
@@ -201,7 +213,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
         if (self.spinning) return;
         self.knownBalance = balance; self.balanceChecked = YES;
-        self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil),(long)balance];
+        self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil), EZCommaBalance(balance)];
     }];
 }
 
@@ -239,7 +251,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
 - (void)generateImageForPrompt:(NSString *)prompt completion:(void (^)(UIImage *, NSString *))completion { if (!prompt.length) { completion(nil,NSLocalizedString(@"BRPennySlot.DescribeTheSymbolYouWantTo", nil)); return; } [[EZAuthManager shared] getValidAccessToken:^(NSString *token, NSError *authError) { if (!token) { completion(nil,NSLocalizedString(@"BRPennySlot.PleaseSignInToGenerateAn", nil)); return; } NSURL *url=[NSURL URLWithString:[EZSupabaseURL stringByAppendingString:@"/functions/v1/br-ai"]]; NSMutableURLRequest *request=[NSMutableURLRequest requestWithURL:url]; request.HTTPMethod=@"POST"; request.timeoutInterval=70; [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"]; [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"]; [request setValue:[NSString stringWithFormat:@"Bearer %@",token] forHTTPHeaderField:@"Authorization"]; request.HTTPBody=[NSJSONSerialization dataWithJSONObject:@{ @"action":@"generate_workshop_asset", @"slot":@"player", @"prompt":[prompt stringByAppendingString:NSLocalizedString(@"BRPennySlot.NcreateABoldIsolatedFiveReel", nil)], @"output_format":@"png", @"background":@"transparent", @"require_transparent_png":@YES } options:0 error:nil]; [[[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *networkError) { NSDictionary *json=data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil; dispatch_async(dispatch_get_main_queue(), ^{ if (networkError) { completion(nil,NSLocalizedString(@"BRPennySlot.NetworkErrorPleaseTryAgain", nil)); return; } NSHTTPURLResponse *http=(NSHTTPURLResponse *)response; if (http.statusCode==402) { completion(nil,NSLocalizedString(@"BRPennySlot.NotEnoughEzCoinsToGenerate", nil)); return; } NSData *png=[json[@"b64_json"] isKindOfClass:NSString.class] ? [[NSData alloc] initWithBase64EncodedString:json[@"b64_json"] options:0] : nil; UIImage *image=[UIImage imageWithData:png]; completion(image,image ? nil : (json[@"error"] ?: NSLocalizedString(@"BRPennySlot.ImageGenerationFailed", nil))); }); }] resume]; }]; }
 
 - (void)refreshState {
-    [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) { if (!self.spinning) { self.knownBalance = balance; self.balanceChecked = YES; self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil),(long)balance]; } }];
+    [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) { if (!self.spinning) { self.knownBalance = balance; self.balanceChecked = YES; self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil), EZCommaBalance(balance)]; } }];
     [self request:@{@"action":@"status"} completion:^(NSDictionary *result, NSString *error) {
         if (self.spinning) return;
         if (error) { self.messageLabel.text = error; return; }
@@ -343,7 +355,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     }
     [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
         self.knownBalance = balance; self.balanceChecked = YES;
-        self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil),(long)balance];
+        self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil), EZCommaBalance(balance)];
         if (balance < wager) { [self finishWithError:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Penny.NeedCoins", nil),(long)wager]]; [self showCoinStore]; return; }
         [self beginSpin];
     }];
@@ -374,7 +386,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
         self.freeSpinsRemaining=[result[@"free_spins_remaining"] integerValue]; [self updateBonusLabel];
         BOOL wasFreeSpin=[result[@"was_free_spin"] boolValue];
         if (wasFreeSpin) self.freeSpinSessionTotal+=payout;
-        [EZEntitlementManager.shared applyKnownBalance:balance]; self.knownBalance = balance; self.balanceChecked = YES; self.balanceLabel.text=[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil),(long)balance];
+        [EZEntitlementManager.shared applyKnownBalance:balance]; self.knownBalance = balance; self.balanceChecked = YES; self.balanceLabel.text=[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil), EZCommaBalance(balance)];
         [self clearLineHighlights];
         NSMutableArray *winLines=[NSMutableArray array];
         for (NSDictionary *line in result[@"winning_lines"]) { if (![line isKindOfClass:NSDictionary.class]) continue; NSArray *rows=[line[@"rows"] isKindOfClass:NSArray.class]?line[@"rows"]:@[]; NSInteger matches=MIN([line[@"matches"] integerValue],5); NSMutableArray *coords=[NSMutableArray array]; for (NSInteger col=0;col<matches && col<(NSInteger)rows.count;col++) { NSInteger row=[rows[col] integerValue]; if (row>=0 && row<3) [coords addObject:@[@(col),@(row)]]; } if (coords.count) [winLines addObject:coords]; }

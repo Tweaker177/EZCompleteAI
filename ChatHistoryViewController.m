@@ -328,11 +328,9 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         // The table games carry their game-picker card art over
         // their picker colors (deep green felt, deep red).
         @{ @"title": NSLocalizedStringWithDefaultValue(@"BRSlot.Picker.Blackjack.Title", nil, [NSBundle mainBundle], @"Blackjack", nil),
-           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Blackjack.Sub", nil, [NSBundle mainBundle], @"Pays 3:2", nil),
            @"art": @"blackjack", @"action": @"gameBlackjack",
            @"color": [UIColor colorWithRed:0.03 green:0.30 blue:0.17 alpha:1] },
         @{ @"title": NSLocalizedStringWithDefaultValue(@"BRSlot.Picker.Roulette.Title", nil, [NSBundle mainBundle], @"Roulette", nil),
-           @"subtitle": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Roulette.Sub", nil, [NSBundle mainBundle], @"Pays 35:1", nil),
            @"art": @"roulette", @"action": @"gameRoulette",
            @"color": [UIColor colorWithRed:0.45 green:0.06 blue:0.10 alpha:1] },
     ];
@@ -424,8 +422,15 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         [(EZGradientCardView *)card setGradientTopColor:EZDrawerLighten(color, 0.30)
                                             bottomColor:EZDrawerDarken(color, 0.45)];
         card.layer.cornerRadius = 18;
-        card.layer.borderWidth = 1;
-        card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.16].CGColor;
+        if (art.length) {
+            // Art cards get a light gold frame so the image stands
+            // out from the drawer background.
+            card.layer.borderWidth = 1.5;
+            card.layer.borderColor = [[EZTheme goldColor] colorWithAlphaComponent:0.55].CGColor;
+        } else {
+            card.layer.borderWidth = 1;
+            card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.16].CGColor;
+        }
     } else {
         card.backgroundColor = [EZTheme cardColor];
         card.layer.cornerRadius = 14;
@@ -528,10 +533,10 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
                 [titleLabel.topAnchor constraintEqualToAnchor:iconView.bottomAnchor constant:8],
             ]];
         } else {
-            // No icon: the art fills the top and the title sits in
-            // the scrim at the bottom (pinned below), keeping the
-            // card's usual height.
-            [constraints addObject:[card.heightAnchor constraintGreaterThanOrEqualToConstant:96]];
+            // No icon: the art fills the card and the title sits in
+            // the scrim at the bottom (pinned below). Taller than
+            // the feature cards so the art stands out.
+            [constraints addObject:[card.heightAnchor constraintGreaterThanOrEqualToConstant:136]];
         }
         [constraints addObjectsFromArray:@[
             [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],

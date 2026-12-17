@@ -3,6 +3,18 @@
 
 #import "EZCoinPotView.h"
 
+static NSString *EZCommaBalance(NSInteger value) {
+    static NSNumberFormatter *formatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        formatter = [NSNumberFormatter new];
+        formatter.numberStyle = NSNumberFormatterDecimalStyle;
+        formatter.locale = [NSLocale currentLocale];
+    });
+    return [formatter stringFromNumber:@(value)] ?: [NSString stringWithFormat:@"%ld", (long)value];
+}
+
+
 @interface EZCoinPotView ()
 @property (nonatomic, strong) CAShapeLayer *potBodyLayer;
 @property (nonatomic, strong) CAShapeLayer *potRimLayer;
@@ -203,7 +215,7 @@
     }
 
     dispatch_async(dispatch_get_main_queue(), ^{
-        self.balanceLabel.text = [NSString stringWithFormat:@"%ld", (long)balance];
+        self.balanceLabel.text = EZCommaBalance(balance);
 
         if (animated) {
             [UIView animateWithDuration:0.6
