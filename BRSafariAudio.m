@@ -726,6 +726,21 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
     if (cached) return [cached isKindOfClass:[AVAudioPlayer class]] ? cached : nil;
     NSBundle *bundle = [NSBundle mainBundle];
     AVAudioPlayer *player = nil;
+    // Samples that ride the repo as .b64 text (binaries cannot ride the
+    // text push): decode once to the caches directory, then play the file.
+    NSString *b64Path = [bundle pathForResource:[base stringByAppendingString:@".mp3"] ofType:@"b64" inDirectory:@"sounds"]
+        ?: [bundle pathForResource:[base stringByAppendingString:@".mp3"] ofType:@"b64"];
+    if (b64Path) {
+        NSData *encoded = [NSData dataWithContentsOfFile:b64Path];
+        NSData *mp3 = encoded ? [[NSData alloc] initWithBase64EncodedData:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+        if (mp3.length) {
+            NSString *cacheDir = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+            NSString *outPath = [cacheDir stringByAppendingPathComponent:[base stringByAppendingString:@".mp3"]];
+            if ([mp3 writeToFile:outPath atomically:YES])
+                player = [[AVAudioPlayer alloc] initWithContentsOfURL:[NSURL fileURLWithPath:outPath] error:nil];
+        }
+        if (player) { [player prepareToPlay]; self.animalPlayers[base] = player; return player; }
+    }
     for (NSString *ext in @[@"caf", @"mp3", @"m4a", @"wav"]) {
         NSURL *url = [bundle URLForResource:base withExtension:ext subdirectory:@"sounds"] ?: [bundle URLForResource:base withExtension:ext];
         if (!url) continue;
@@ -738,6 +753,13 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
 
 - (void)playAnimalCall:(NSString *)animal {
     if (!BRSlotSoundEnabled() || self.muted || self.inBackground) return;
+    // Two monkey samples: the original call and the mating call (trimmed
+    // to 5s, sf-monkey-alt) — pick one at random each time monkeys call,
+    // including the bigger "monkey2" call for 4-5 of a kind.
+    if (([animal isEqualToString:@"monkey"] || [animal isEqualToString:@"monkey2"]) && arc4random_uniform(2) == 0) {
+        AVAudioPlayer *alt = [self animalPlayerNamed:@"sf-monkey-alt"];
+        if (alt) { alt.volume = 1.0f; alt.currentTime = 0; [alt play]; return; }
+    }
     AVAudioPlayer *p = [self animalPlayerNamed:[@"sf-" stringByAppendingString:animal ?: @""]];
     // Variant calls ("monkey2" for 4-5 of a kind) fall back to the plain call if the file isn't there.
     if (!p && animal.length > 1 && [animal characterAtIndex:animal.length - 1] == '2') {
