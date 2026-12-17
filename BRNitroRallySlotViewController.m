@@ -307,7 +307,7 @@ static const int kNRPays[8][3] = {
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIView *> *> *highlights;
 @property (nonatomic, strong) NSMutableArray<UIView *> *wildMarks;     // win marks drawn above the flag blocks
 @property (nonatomic, strong) NSMutableArray<UIImageView *> *wildBlocks;
-@property (nonatomic, strong) UIButton *linesButton, *betButton, *maxButton, *spinButton;
+@property (nonatomic, strong) UIButton *oddsButton, *betButton, *maxButton, *spinButton;
 @property (nonatomic, strong) CAGradientLayer *spinMidShadow;
 @property (nonatomic, strong) UIView *celebrationOverlay;
 @property (nonatomic, strong) NSDictionary *result;
@@ -361,7 +361,7 @@ static const int kNRPays[8][3] = {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    _lines = [[defaults objectForKey:kNRLinesKey] isKindOfClass:NSNumber.class] ? MAX(1, MIN(NR_MAX_LINES, [defaults integerForKey:kNRLinesKey])) : NR_MAX_LINES;
+    _lines = NR_MAX_LINES; // lines fixed at max; no lines picker
     _betIndex = [[defaults objectForKey:kNRBetKey] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)NRBets().count - 1, [defaults integerForKey:kNRBetKey])) : 0;
     _meterSize = 50;
     _meterNitro = MAX(0, MIN(_meterSize, [defaults integerForKey:kNRMeterKey]));
@@ -587,8 +587,7 @@ static const int kNRPays[8][3] = {
 
     self.navigationItem.hidesBackButton = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:NRLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRNitroRallySlot.Brainrot", nil)) action:@selector(backTapped)]];
-    UIButton *pays = [self navButton:NRLoc(@"BRSlot.NR.Pays", NSLocalizedString(@"BRNitroRallySlot.Pays", nil)) action:@selector(showPays)];
-    self.navigationItem.rightBarButtonItems = @[[[UIBarButtonItem alloc] initWithCustomView:pays]];
+    // Odds lives in the controls row, not the nav bar.
 
     self.scroll = [UIScrollView new];
     // Reserve room for the chat bar pinned over the bottom of this screen.
@@ -823,11 +822,11 @@ static const int kNRPays[8][3] = {
     ]];
 
     UIColor *steel = NRC(0x34385E);
-    self.linesButton = [self controlButton:@"" color:steel action:@selector(cycleLines)];
+    self.oddsButton = [self controlButton:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:steel action:@selector(showPays)];
     self.betButton = [self controlButton:@"" color:steel action:@selector(cycleBet)];
     self.maxButton = [self controlButton:@"" color:NRC(0xDF9900) action:@selector(maxBet)];
-    NSArray<NSString *> *controlIcons = @[@"list.bullet", @"circle.grid.2x2.fill", @"bolt.fill"];
-    NSArray<UIButton *> *betButtons = @[self.linesButton, self.betButton, self.maxButton];
+    NSArray<NSString *> *controlIcons = @[@"circle.grid.2x2.fill", @"list.bullet", @"bolt.fill"];
+    NSArray<UIButton *> *betButtons = @[self.betButton, self.oddsButton, self.maxButton];
     for (NSUInteger i = 0; i < betButtons.count; i++) {
         UIButton *button = betButtons[i];
         UIImage *icon = [[UIImage systemImageNamed:controlIcons[i]] imageWithConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightBold]];
@@ -842,7 +841,7 @@ static const int kNRPays[8][3] = {
     }
     [self.maxButton setTitleColor:NRC(0x342000) forState:UIControlStateNormal];
     self.maxButton.tintColor = NRC(0x342000);
-    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.linesButton, self.betButton, self.maxButton]];
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.oddsButton, self.maxButton]];
     controls.translatesAutoresizingMaskIntoConstraints = NO;
     controls.axis = UILayoutConstraintAxisHorizontal;
     controls.distribution = UIStackViewDistributionFillEqually;
@@ -1073,7 +1072,6 @@ static const int kNRPays[8][3] = {
 - (void)refreshLabels {
     self.balanceLabel.text = [NSString stringWithFormat:NRLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRNitroRallySlot.LdEzCoins", nil)), EZCommaBalance(_balance)];
     NSInteger lines = _lines, bet = [self betPerLine];
-    [self.linesButton setTitle:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.Lines", NSLocalizedString(@"BRNitroRallySlot.LinesNLd", nil)), (long)lines] forState:UIControlStateNormal];
     [self.betButton setTitle:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.Bet", NSLocalizedString(@"BRNitroRallySlot.BetLineNLd", nil)), (long)bet] forState:UIControlStateNormal];
     [self.maxButton setTitle:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.MaxBet", NSLocalizedString(@"BRNitroRallySlot.MaxBetNLdSpin", nil)), (long)(NR_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
     self.totalBetLabel.text = [NSString stringWithFormat:NRLoc(@"BRSlot.NR.TotalBet", NSLocalizedString(@"BRNitroRallySlot.TotalBetLdCoins", nil)), (long)(lines * bet)];
@@ -1103,21 +1101,13 @@ static const int kNRPays[8][3] = {
 
 - (void)updateControls {
     BOOL idle = !_busy;
-    for (UIButton *button in @[self.linesButton, self.betButton, self.maxButton]) {
+    for (UIButton *button in @[self.betButton, self.maxButton]) {
         button.enabled = idle;
         button.alpha = idle ? 1 : 0.5;
     }
     // During auto-spin the spin button stays live so a tap can stop it.
     self.spinButton.enabled = idle || _autoSpin;
     self.spinButton.alpha = (idle || _autoSpin) ? 1 : 0.5;
-}
-
-- (void)cycleLines {
-    if (_busy) return;
-    _lines = _lines % NR_MAX_LINES + 1;
-    [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:kNRLinesKey];
-    [self refreshLabels];
-    [self checkBalanceSilently];
 }
 
 - (void)cycleBet {

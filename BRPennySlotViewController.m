@@ -86,7 +86,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
 @property (nonatomic, strong) NSMutableArray<NSArray<UIImageView *> *> *reels;
 @property (nonatomic, strong) UILabel *balanceLabel, *bonusLabel, *messageLabel;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
-@property (nonatomic, strong) UIButton *linesButton, *betButton, *spinButton, *maxButton;
+@property (nonatomic, strong) UIButton *oddsButton, *betButton, *spinButton, *maxButton;
 @property (nonatomic, strong) UIButton *customizeButton;
 @property (nonatomic, strong) AVAudioPlayer *musicPlayer, *lossPlayer;
 @property (nonatomic, strong) UIView *winOverlay;
@@ -117,13 +117,11 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     // One title per page: the big in-view heading is this screen's only title; no nav-bar duplicate.
     self.view.backgroundColor = [UIColor colorWithRed:.045 green:.02 blue:.10 alpha:1];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    self.lines = [[defaults objectForKey:@"BRPennySlotLines"] isKindOfClass:NSNumber.class] ? MAX(1, MIN(9, [defaults integerForKey:@"BRPennySlotLines"])) : 9;
+    self.lines = 9; // lines fixed at max; no lines picker
     self.betIndex = [[defaults objectForKey:@"BRPennySlotBetIndex"] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)PennyBets().count - 1, [defaults integerForKey:@"BRPennySlotBetIndex"])) : 0;
     self.customImages = [self loadCustomImages];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:NSLocalizedString(@"BRSlot.Navigation.Back", nil) action:@selector(backTapped)]];
-    self.navigationItem.rightBarButtonItems = @[
-        [[UIBarButtonItem alloc] initWithCustomView:[self navButton:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) action:@selector(showOdds)]]
-    ];
+    // Odds lives in the controls row, not the nav bar.
     [self buildUI]; [self setupAudio]; [self refreshState];
 }
 - (void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated]; [self refreshState]; if (!self.musicPlayer.isPlaying) [self playTheme:@"brainrot-theme1"]; if (!self.chatBar) { self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:@"ezcoin-penny"]; self.chatBar.hostViewController = self; [self.chatBar attachToView:self.view]; } [self.chatBar start]; }
@@ -170,10 +168,10 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     columns.translatesAutoresizingMaskIntoConstraints = NO; [machine addSubview:columns];
     self.messageLabel = [UILabel new]; self.messageLabel.text = NSLocalizedString(@"BRSlot.Penny.Description", nil); self.messageLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold]; self.messageLabel.textColor = [UIColor colorWithWhite:.85 alpha:1]; self.messageLabel.textAlignment = NSTextAlignmentCenter; self.messageLabel.numberOfLines = 2;
     self.customizeButton = [UIButton buttonWithType:UIButtonTypeSystem]; [self.customizeButton setTitle:NSLocalizedString(@"BRSlot.Customize", nil) forState:UIControlStateNormal]; [self.customizeButton setTitleColor:[UIColor colorWithRed:1 green:.78 blue:.18 alpha:1] forState:UIControlStateNormal]; self.customizeButton.titleLabel.font=[UIFont systemFontOfSize:14 weight:UIFontWeightBold]; [self.customizeButton addTarget:self action:@selector(customize) forControlEvents:UIControlEventTouchUpInside];
-    self.linesButton = [self control:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.LinesValue", nil), (long)self.lines] color:UIColor.systemIndigoColor action:@selector(cycleLines)];
+    self.oddsButton = [self control:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:UIColor.systemIndigoColor action:@selector(showOdds)];
     self.betButton = [self control:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil), (long)self.betPerLine] color:[UIColor colorWithRed:.08 green:.54 blue:.62 alpha:1] action:@selector(cycleBet)];
     self.maxButton = [self control:NSLocalizedString(@"BRSlot.Penny.MaxBet", nil) color:[UIColor colorWithRed:.53 green:.18 blue:.72 alpha:1] action:@selector(maxBet)];
-    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.linesButton,self.betButton,self.maxButton]]; controls.axis = UILayoutConstraintAxisHorizontal; controls.distribution = UIStackViewDistributionFillEqually; controls.spacing = 8;
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton,self.oddsButton,self.maxButton]]; controls.axis = UILayoutConstraintAxisHorizontal; controls.distribution = UIStackViewDistributionFillEqually; controls.spacing = 8;
     self.spinButton = [self control:NSLocalizedString(@"BRSlot.Control.Spin", nil) color:[UIColor colorWithRed:.86 green:.12 blue:.35 alpha:1] action:@selector(spin)]; self.spinButton.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBlack];
     UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)]; spinHold.minimumPressDuration = 1.0; [self.spinButton addGestureRecognizer:spinHold];
     for (UIView *view in @[title,self.balanceLabel,self.bonusLabel,machine,self.messageLabel,self.customizeButton,controls,self.spinButton]) { view.translatesAutoresizingMaskIntoConstraints = NO; [content addSubview:view]; }
@@ -202,9 +200,8 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     glyph.textAlignment = NSTextAlignmentCenter; glyph.frame = tile.bounds; glyph.autoresizingMask = UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; [tile addSubview:glyph];
 }
 - (NSInteger)betPerLine { return PennyBets()[self.betIndex].integerValue; }
-- (void)cycleLines { if (self.spinning || self.freeSpinsRemaining) return; self.lines = self.lines%9+1; [NSUserDefaults.standardUserDefaults setInteger:self.lines forKey:@"BRPennySlotLines"]; [self.linesButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.LinesValue", nil),(long)self.lines] forState:UIControlStateNormal]; [self checkBalanceSilently]; }
 - (void)cycleBet { if (self.spinning || self.freeSpinsRemaining) return; self.betIndex = (self.betIndex+1)%PennyBets().count; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:@"BRPennySlotBetIndex"]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil),(long)self.betPerLine] forState:UIControlStateNormal]; [self checkBalanceSilently]; }
-- (void)maxBet { if (self.spinning) return; if (self.freeSpinsRemaining == 0) { self.lines=9; self.betIndex=PennyBets().count-1; [NSUserDefaults.standardUserDefaults setInteger:self.lines forKey:@"BRPennySlotLines"]; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:@"BRPennySlotBetIndex"]; [self.linesButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.LinesValue", nil),(long)self.lines] forState:UIControlStateNormal]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil),(long)self.betPerLine] forState:UIControlStateNormal]; } [self checkBalanceSilently]; [self spin]; }
+- (void)maxBet { if (self.spinning) return; if (self.freeSpinsRemaining == 0) { self.lines=9; self.betIndex=PennyBets().count-1; [NSUserDefaults.standardUserDefaults setInteger:self.lines forKey:@"BRPennySlotLines"]; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:@"BRPennySlotBetIndex"]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil),(long)self.betPerLine] forState:UIControlStateNormal]; } [self checkBalanceSilently]; [self spin]; }
 
 // Silent balance verification: refreshes the cached balance the spin path
 // trusts. Runs on screen entry paths and whenever the bet changes; never
@@ -258,13 +255,12 @@ static UIImage *PennyEZCoinSymbolImage(void) {
         self.freeSpinsRemaining = [result[@"free_spins_remaining"] integerValue];
         if (self.freeSpinsRemaining > 0) {
             self.lines = [result[@"lines"] integerValue]; NSInteger found = [PennyBets() indexOfObject:result[@"bet_per_line"]]; if (found != NSNotFound) self.betIndex = found;
-            [self.linesButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.LinesValue", nil),(long)self.lines] forState:UIControlStateNormal];
             [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil),(long)self.betPerLine] forState:UIControlStateNormal];
         }
         [self updateBonusLabel];
     }];
 }
-- (void)updateBonusLabel { self.bonusLabel.text = self.freeSpinsRemaining > 0 ? [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Penny.FreeSpinsRemaining", nil),(long)self.freeSpinsRemaining] : NSLocalizedString(@"BRSlot.Penny.ScatterReward", nil); self.linesButton.enabled = self.betButton.enabled = self.freeSpinsRemaining == 0 && !self.spinning; }
+- (void)updateBonusLabel { self.bonusLabel.text = self.freeSpinsRemaining > 0 ? [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Penny.FreeSpinsRemaining", nil),(long)self.freeSpinsRemaining] : NSLocalizedString(@"BRSlot.Penny.ScatterReward", nil); self.betButton.enabled = self.freeSpinsRemaining == 0 && !self.spinning; if (self.freeSpinsRemaining == 0) self.lines = 9; }
 - (void)request:(NSDictionary *)payload completion:(void (^)(NSDictionary *, NSString *))completion {
     [[EZAuthManager shared] getValidAccessToken:^(NSString *token, NSError *authError) {
         if (!token) { dispatch_async(dispatch_get_main_queue(), ^{ completion(nil,NSLocalizedString(@"BRSlot.Penny.SignIn", nil)); }); return; }

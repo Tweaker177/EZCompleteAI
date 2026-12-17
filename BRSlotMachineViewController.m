@@ -115,7 +115,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 @property (nonatomic, strong) UILabel *messageLabel;
 @property (nonatomic, strong) UILabel *betLabel;
 @property (nonatomic, strong) UIButton *spinButton;
-@property (nonatomic, strong) UIButton *betButton;
+@property (nonatomic, strong) UIButton *oddsButton;
 @property (nonatomic, strong) UIButton *perLineButton;
 @property (nonatomic, strong) UIButton *customizeButton;
 @property (nonatomic, strong) UIView *leverKnob;
@@ -180,13 +180,11 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     // One title per page: the big in-view heading is this screen's only title; no nav-bar duplicate.
     self.view.backgroundColor = [UIColor colorWithRed:0.045 green:0.025 blue:0.09 alpha:1];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    self.activeLineCount = [[defaults objectForKey:@"BRSlotClassicLines"] isKindOfClass:NSNumber.class] ? MAX(1, MIN(5, [defaults integerForKey:@"BRSlotClassicLines"])) : 5;
+    self.activeLineCount = 5; // lines fixed at max; no lines picker
     self.betPerLine = [[defaults objectForKey:@"BRSlotClassicBetPerLine"] isKindOfClass:NSNumber.class] ? MAX(1, MIN(5, [defaults integerForKey:@"BRSlotClassicBetPerLine"])) : 1;
     self.customImages = self.importedThemeImages.count ? self.importedThemeImages : [self loadCustomImages];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self slotNavigationButtonWithTitle:NSLocalizedString(@"BRSlot.Navigation.Back", nil) action:@selector(backTapped)]];
-    self.navigationItem.rightBarButtonItems = @[
-        [[UIBarButtonItem alloc] initWithCustomView:[self slotNavigationButtonWithTitle:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) action:@selector(showOdds)]]
-    ];
+    // Odds lives in the controls row, not the nav bar.
     [self buildUI];
     [self refreshBalance];
     [self setupAudio];
@@ -232,11 +230,11 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     [NSLayoutConstraint activateConstraints:@[[reelStack.topAnchor constraintEqualToAnchor:machine.topAnchor constant:15], [reelStack.bottomAnchor constraintEqualToAnchor:machine.bottomAnchor constant:-15], [reelStack.leadingAnchor constraintEqualToAnchor:machine.leadingAnchor constant:15], [reelStack.trailingAnchor constraintEqualToAnchor:machine.trailingAnchor constant:-15]]];
 
     self.messageLabel = [UILabel new]; self.messageLabel.text = NSLocalizedString(@"BRSlot.Classic.Description", nil); self.messageLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold]; self.messageLabel.textColor = [UIColor colorWithWhite:.8 alpha:1]; self.messageLabel.textAlignment = NSTextAlignmentCenter; self.messageLabel.numberOfLines = 2; self.messageLabel.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:self.messageLabel];
-    UIButton *lines = [self controlButton:NSLocalizedString(@"BRSlot.Control.Lines", nil) color:[UIColor systemIndigoColor] action:@selector(cycleLines)]; self.betButton = lines; [self setLinesButtonTitle];
+    UIButton *odds = [self controlButton:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:[UIColor systemIndigoColor] action:@selector(showOdds)]; self.oddsButton = odds;
     UIButton *perLine = [self controlButton:NSLocalizedString(@"BRSlot.Control.BetPerLine", nil) color:[UIColor colorWithRed:.08 green:.55 blue:.62 alpha:1] action:@selector(cycleBetPerLine)]; self.perLineButton = perLine; [self setPerLineButtonTitle:perLine];
     UIButton *maxBet = [self controlButton:NSLocalizedString(@"BRSlot.Classic.MaxBet", nil) color:[UIColor colorWithRed:.53 green:.18 blue:.72 alpha:1] action:@selector(maxBet)]; maxBet.titleLabel.numberOfLines = 2; maxBet.titleLabel.textAlignment = NSTextAlignmentCenter;
     self.customizeButton = [UIButton buttonWithType:UIButtonTypeSystem]; [self.customizeButton setTitle:NSLocalizedString(@"BRSlot.Customize", nil) forState:UIControlStateNormal]; [self.customizeButton setTitleColor:[UIColor colorWithRed:1 green:.78 blue:.18 alpha:1] forState:UIControlStateNormal]; self.customizeButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBold]; [self.customizeButton addTarget:self action:@selector(customize) forControlEvents:UIControlEventTouchUpInside];
-    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[lines, perLine, maxBet]]; controls.axis = UILayoutConstraintAxisHorizontal; controls.distribution = UIStackViewDistributionFillEqually; controls.spacing = 9; controls.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:controls];
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[perLine, odds, maxBet]]; controls.axis = UILayoutConstraintAxisHorizontal; controls.distribution = UIStackViewDistributionFillEqually; controls.spacing = 9; controls.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:controls];
     self.spinButton = [self controlButton:NSLocalizedString(@"BRSlot.Control.Spin", nil) color:[UIColor colorWithRed:.86 green:.12 blue:.35 alpha:1] action:@selector(spin)]; self.spinButton.titleLabel.font = [UIFont systemFontOfSize:21 weight:UIFontWeightBlack]; self.spinButton.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:self.spinButton];
     UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)]; spinHold.minimumPressDuration = 1.0; [self.spinButton addGestureRecognizer:spinHold];
     self.customizeButton.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:self.customizeButton];
@@ -249,7 +247,6 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 - (UIButton *)controlButton:(NSString *)title color:(UIColor *)color action:(SEL)action { UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem]; [b setTitle:title forState:UIControlStateNormal]; [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; b.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold]; b.titleLabel.numberOfLines = 2; b.titleLabel.textAlignment = NSTextAlignmentCenter; b.titleLabel.adjustsFontSizeToFitWidth = YES; b.titleLabel.minimumScaleFactor = .5; b.backgroundColor = color; b.layer.cornerRadius = 13; [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside]; [BRSlotChrome applyToButton:b baseColor:color]; return b; }
 - (NSInteger)currentWager { return self.activeLineCount * self.betPerLine; }
 - (void)pullLever:(UIPanGestureRecognizer *)pan { CGFloat delta = [pan translationInView:self.view].y; self.leverKnobCenterY.constant = MAX(-34, MIN(34, delta)); if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled) { BOOL pulled = fabs(delta) > 24; [UIView animateWithDuration:.18 animations:^{ self.leverKnobCenterY.constant = 0; [self.view layoutIfNeeded]; }]; if (pulled) [self spin]; } }
-- (void)setLinesButtonTitle { [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.LinesValue", nil), (long)self.activeLineCount] forState:UIControlStateNormal]; self.betButton.titleLabel.numberOfLines = 2; self.betButton.titleLabel.textAlignment = NSTextAlignmentCenter; }
 - (void)setPerLineButtonTitle:(UIButton *)button { [button setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil), (long)self.betPerLine] forState:UIControlStateNormal]; button.titleLabel.numberOfLines = 2; button.titleLabel.textAlignment = NSTextAlignmentCenter; }
 
 - (UIButton *)slotNavigationButtonWithTitle:(NSString *)title action:(SEL)action { UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem]; [button setTitle:title forState:UIControlStateNormal]; [button setTitleColor:[UIColor colorWithRed:1 green:.79 blue:.18 alpha:1] forState:UIControlStateNormal]; button.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBlack]; button.backgroundColor = [UIColor colorWithRed:.18 green:.06 blue:.29 alpha:1]; button.layer.cornerRadius = 11; button.layer.borderWidth = 1; button.layer.borderColor = [UIColor colorWithRed:1 green:.75 blue:.14 alpha:1].CGColor; button.contentEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 12); [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside]; [button sizeToFit]; button.frame = CGRectMake(0, 0, MAX(60, CGRectGetWidth(button.bounds) + 24), 38); [BRSlotChrome applyToButton:button baseColor:[UIColor colorWithRed:.18 green:.06 blue:.29 alpha:1]]; return button; }
@@ -282,7 +279,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     if (lines >= 1 && lines <= 5) self.activeLineCount = lines;
     if (bet >= 1 && bet <= 5) self.betPerLine = bet;
     self.freeSpinSessionTotal = MAX(0, [saved[@"sessionTotal"] respondsToSelector:@selector(integerValue)] ? [saved[@"sessionTotal"] integerValue] : 0);
-    [self setLinesButtonTitle]; [self setPerLineButtonTitle:self.perLineButton];
+    [self setPerLineButtonTitle:self.perLineButton];
 }
 
 - (void)updateFreeSpinsUI {
@@ -294,17 +291,17 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     } else {
         [self.spinButton setTitle:NSLocalizedString(@"BRSlot.Control.Spin", nil) forState:UIControlStateNormal];
         self.spinButton.backgroundColor = [UIColor colorWithRed:.86 green:.12 blue:.35 alpha:1];
+        self.activeLineCount = 5;
     }
     BOOL bonusLocked = self.freeSpinsRemaining > 0;
-    self.betButton.enabled = !bonusLocked; self.perLineButton.enabled = !bonusLocked;
-    self.betButton.alpha = bonusLocked ? .45 : 1; self.perLineButton.alpha = bonusLocked ? .45 : 1;
+    self.perLineButton.enabled = !bonusLocked;
+    self.perLineButton.alpha = bonusLocked ? .45 : 1;
     if (self.autoSpinActive) [self.spinButton setTitle:NSLocalizedStringWithDefaultValue(@"BRSlot.Classic.AutoSpin.Stop", nil, NSBundle.mainBundle, @"STOP", nil) forState:UIControlStateNormal];
 }
 - (void)updateProgressiveBanner:(NSInteger)amount { if (amount <= 0) return; self.pendingProgressiveJackpot = amount; if (!self.progressiveBannerAnimating) { self.progressiveJackpot = amount; [self startProgressiveBannerCycle]; } }
 - (void)startProgressiveBannerCycle { if (self.jackpotBanner.bounds.size.width < 2) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self startProgressiveBannerCycle]; }); return; } self.progressiveBannerAnimating = YES; if (self.pendingProgressiveJackpot > 0) self.progressiveJackpot = self.pendingProgressiveJackpot; self.jackpotBannerLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Classic.Jackpot", nil), (long)self.progressiveJackpot]; [self.jackpotBannerLabel sizeToFit]; self.jackpotBannerLabel.transform = CGAffineTransformIdentity; CGFloat distance = self.jackpotBanner.bounds.size.width + self.jackpotBannerLabel.bounds.size.width; self.jackpotBannerLabel.center = CGPointMake(self.jackpotBanner.bounds.size.width + self.jackpotBannerLabel.bounds.size.width / 2, 15); [self refreshProgressiveJackpot]; [UIView animateWithDuration:MAX(7, distance / 30) delay:0 options:UIViewAnimationOptionCurveLinear animations:^{ self.jackpotBannerLabel.transform = CGAffineTransformMakeTranslation(-distance, 0); } completion:^(BOOL finished) { if (!finished) return; [self startProgressiveBannerCycle]; }]; }
-- (void)cycleLines { if (self.spinning || self.freeSpinsRemaining > 0) return; self.activeLineCount = self.activeLineCount % 5 + 1; [NSUserDefaults.standardUserDefaults setInteger:self.activeLineCount forKey:@"BRSlotClassicLines"]; [self setLinesButtonTitle]; [self checkBalanceSilently]; }
 - (void)cycleBetPerLine { if (self.spinning || self.freeSpinsRemaining > 0) return; self.betPerLine = self.betPerLine % 5 + 1; [NSUserDefaults.standardUserDefaults setInteger:self.betPerLine forKey:@"BRSlotClassicBetPerLine"]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; }
-- (void)maxBet { if (self.spinning || self.freeSpinsRemaining > 0) return; self.activeLineCount = 5; self.betPerLine = 5; [NSUserDefaults.standardUserDefaults setInteger:self.activeLineCount forKey:@"BRSlotClassicLines"]; [NSUserDefaults.standardUserDefaults setInteger:self.betPerLine forKey:@"BRSlotClassicBetPerLine"]; [self setLinesButtonTitle]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; [self spin]; }
+- (void)maxBet { if (self.spinning || self.freeSpinsRemaining > 0) return; self.activeLineCount = 5; self.betPerLine = 5; [NSUserDefaults.standardUserDefaults setInteger:self.activeLineCount forKey:@"BRSlotClassicLines"]; [NSUserDefaults.standardUserDefaults setInteger:self.betPerLine forKey:@"BRSlotClassicBetPerLine"]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; [self spin]; }
 
 // Silent balance verification: refreshes the cached balance the spin path
 // trusts. Runs on screen entry paths and whenever the bet changes; never

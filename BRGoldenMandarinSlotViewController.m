@@ -258,7 +258,7 @@ static UIView *GMCardBackdrop(UIView *host) {
 @property (nonatomic, strong) NSMutableArray<UIView *> *strips;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIImageView *> *> *stripCells;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIView *> *> *highlights;
-@property (nonatomic, strong) UIButton *linesButton, *betButton, *maxButton, *spinButton;
+@property (nonatomic, strong) UIButton *oddsButton, *betButton, *maxButton, *spinButton;
 @property (nonatomic, strong) UIView *celebrationOverlay, *summaryOverlay, *pickOverlay;
 @property (nonatomic, strong) NSDictionary *result;
 // Card pick
@@ -302,7 +302,7 @@ static UIView *GMCardBackdrop(UIView *host) {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    _lines = [[defaults objectForKey:kGMLinesKey] isKindOfClass:NSNumber.class] ? MAX(1, MIN(GM_MAX_LINES, [defaults integerForKey:kGMLinesKey])) : GM_MAX_LINES;
+    _lines = GM_MAX_LINES; // lines fixed at max; no lines picker
     _betIndex = [[defaults objectForKey:[self betDefaultsKey]] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)[self activeBets].count - 1, [defaults integerForKey:[self betDefaultsKey]])) : 0;
     _bonusLines = _lines;
     _bonusBet = [self activeBets][_betIndex].integerValue;
@@ -451,8 +451,7 @@ static UIView *GMCardBackdrop(UIView *host) {
 
     self.navigationItem.hidesBackButton = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:GMLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRGoldenMandarinSlot.Brainrot", nil)) action:@selector(backTapped)]];
-    UIButton *pays = [self navButton:GMLoc(@"BRSlot.GM.Pays", NSLocalizedString(@"BRGoldenMandarinSlot.Pays", nil)) action:@selector(showPays)];
-    self.navigationItem.rightBarButtonItems = @[[[UIBarButtonItem alloc] initWithCustomView:pays]];
+    // Odds lives in the controls row, not the nav bar.
 
     self.scroll = [UIScrollView new];
     // Reserve room for the chat bar pinned over the bottom of this screen,
@@ -569,10 +568,10 @@ static UIView *GMCardBackdrop(UIView *host) {
     self.totalBetLabel.textColor = [GMGold() colorWithAlphaComponent:.85];
 
     UIColor *deepRed = GMC(0x6E0A14);
-    self.linesButton = [self controlButton:@"" color:deepRed action:@selector(cycleLines)];
+    self.oddsButton = [self controlButton:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:deepRed action:@selector(showPays)];
     self.betButton = [self controlButton:@"" color:deepRed action:@selector(cycleBet)];
     self.maxButton = [self controlButton:@"" color:GMC(0x8A5A00) action:@selector(maxBet)];
-    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.linesButton, self.betButton, self.maxButton]];
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.oddsButton, self.maxButton]];
     controls.translatesAutoresizingMaskIntoConstraints = NO;
     controls.axis = UILayoutConstraintAxisHorizontal;
     controls.distribution = UIStackViewDistributionFillEqually;
@@ -744,8 +743,6 @@ static UIView *GMCardBackdrop(UIView *host) {
 - (void)refreshLabels {
     self.balanceLabel.text = [NSString stringWithFormat:GMLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRGoldenMandarinSlot.LdEzCoins", nil)), EZCommaBalance(_balance)];
     NSInteger lines = _bonusMode ? _bonusLines : _lines, bet = _bonusMode ? _bonusBet : [self betPerLine];
-    self.linesButton.titleLabel.text = nil;
-    [self.linesButton setTitle:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.Lines", NSLocalizedString(@"BRGoldenMandarinSlot.LinesNLd", nil)), (long)lines] forState:UIControlStateNormal];
     [self.betButton setTitle:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.Bet", NSLocalizedString(@"BRGoldenMandarinSlot.BetLineNLd", nil)), (long)bet] forState:UIControlStateNormal];
     [self.maxButton setTitle:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.MaxBet", NSLocalizedString(@"BRGoldenMandarinSlot.MaxBetNLdSpin", nil)), (long)(GM_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
     self.totalBetLabel.text = _bonusMode ? GMLoc(@"BRSlot.GM.FreeNoWager", NSLocalizedString(@"BRGoldenMandarinSlot.FreeSpinsNoWagerTaken", nil))
@@ -770,7 +767,7 @@ static UIView *GMCardBackdrop(UIView *host) {
 
 - (void)updateControls {
     BOOL idle = !_busy && !_bonusMode && _freeRemaining == 0 && !_pickPending;
-    for (UIButton *button in @[self.linesButton, self.betButton, self.maxButton, self.spinButton]) {
+    for (UIButton *button in @[self.betButton, self.maxButton, self.spinButton]) {
         button.enabled = idle;
         button.alpha = idle ? 1 : 0.5;
     }
@@ -778,14 +775,6 @@ static UIView *GMCardBackdrop(UIView *host) {
     // it, and its title reads STOP.
     if (_autoSpin) { self.spinButton.enabled = YES; self.spinButton.alpha = 1; }
     [self.spinButton setTitle:_autoSpin ? GMLoc(@"BRSlot.GM.AutoSpin.Stop", NSLocalizedString(@"BRGoldenMandarinSlot.Stop", nil)) : (_bonusMode ? GMLoc(@"BRSlot.GM.FreeSpinsButton", NSLocalizedString(@"BRGoldenMandarinSlot.FreeSpins", nil)) : GMLoc(@"BRSlot.GM.Spin", NSLocalizedString(@"BRGoldenMandarinSlot.Spin", nil))) forState:UIControlStateNormal];
-}
-
-- (void)cycleLines {
-    if (_busy || _bonusMode) return;
-    _lines = _lines % GM_MAX_LINES + 1;
-    [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:kGMLinesKey];
-    [self refreshLabels];
-    [self checkBalanceSilently];
 }
 
 - (void)cycleBet {

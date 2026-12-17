@@ -206,7 +206,7 @@ static UIImage *LGParticleImage(BOOL coin) {
 @property (nonatomic, strong) NSMutableArray<UIView *> *strips;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIImageView *> *> *stripCells;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIView *> *> *highlights;
-@property (nonatomic, strong) UIButton *linesButton, *betButton, *maxButton, *spinButton;
+@property (nonatomic, strong) UIButton *oddsButton, *betButton, *maxButton, *spinButton;
 @property (nonatomic, strong) UIView *celebrationOverlay, *summaryOverlay, *pickOverlay;
 @property (nonatomic, strong) NSDictionary *result;
 // Card pick
@@ -250,7 +250,7 @@ static UIImage *LGParticleImage(BOOL coin) {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    _lines = [[defaults objectForKey:kLGLinesKey] isKindOfClass:NSNumber.class] ? MAX(1, MIN(LG_MAX_LINES, [defaults integerForKey:kLGLinesKey])) : LG_MAX_LINES;
+    _lines = LG_MAX_LINES; // lines fixed at max; no lines picker
     _betIndex = [[defaults objectForKey:[self betDefaultsKey]] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)[self activeBets].count - 1, [defaults integerForKey:[self betDefaultsKey]])) : 0;
     _bonusLines = _lines;
     _bonusBet = [self activeBets][_betIndex].integerValue;
@@ -396,8 +396,7 @@ static UIImage *LGParticleImage(BOOL coin) {
 
     self.navigationItem.hidesBackButton = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:LGLoc(@"BRSlot.Picker.Back", @"‹  BRAINROT") action:@selector(backTapped)]];
-    UIButton *pays = [self navButton:LGLoc(@"BRSlot.LG.Pays", @"PAYS") action:@selector(showPays)];
-    self.navigationItem.rightBarButtonItems = @[[[UIBarButtonItem alloc] initWithCustomView:pays]];
+    // Odds lives in the controls row, not the nav bar.
 
     self.scroll = [UIScrollView new];
     // Reserve room for the chat bar pinned over the bottom of this screen,
@@ -514,10 +513,10 @@ static UIImage *LGParticleImage(BOOL coin) {
     self.totalBetLabel.textColor = [LGGold() colorWithAlphaComponent:.85];
 
     UIColor *deepRed = LGC(0x1A2E78);
-    self.linesButton = [self controlButton:@"" color:deepRed action:@selector(cycleLines)];
+    self.oddsButton = [self controlButton:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:deepRed action:@selector(showPays)];
     self.betButton = [self controlButton:@"" color:deepRed action:@selector(cycleBet)];
     self.maxButton = [self controlButton:@"" color:LGC(0x8A5A00) action:@selector(maxBet)];
-    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.linesButton, self.betButton, self.maxButton]];
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.oddsButton, self.maxButton]];
     controls.translatesAutoresizingMaskIntoConstraints = NO;
     controls.axis = UILayoutConstraintAxisHorizontal;
     controls.distribution = UIStackViewDistributionFillEqually;
@@ -689,8 +688,6 @@ static UIImage *LGParticleImage(BOOL coin) {
 - (void)refreshLabels {
     self.balanceLabel.text = [NSString stringWithFormat:LGLoc(@"BRSlot.Balance.Value", @"🪙 %@ EZ Coins"), EZCommaBalance(_balance)];
     NSInteger lines = _bonusMode ? _bonusLines : _lines, bet = _bonusMode ? _bonusBet : [self betPerLine];
-    self.linesButton.titleLabel.text = nil;
-    [self.linesButton setTitle:[NSString stringWithFormat:LGLoc(@"BRSlot.LG.Lines", @"LINES\n%ld"), (long)lines] forState:UIControlStateNormal];
     [self.betButton setTitle:[NSString stringWithFormat:LGLoc(@"BRSlot.LG.Bet", @"BET / LINE\n%ld"), (long)bet] forState:UIControlStateNormal];
     [self.maxButton setTitle:[NSString stringWithFormat:LGLoc(@"BRSlot.LG.MaxBet", @"MAX BET\n%ld + SPIN"), (long)(LG_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
     self.totalBetLabel.text = _bonusMode ? LGLoc(@"BRSlot.LG.FreeNoWager", @"FREE SPINS — NO WAGER TAKEN")
@@ -715,7 +712,7 @@ static UIImage *LGParticleImage(BOOL coin) {
 
 - (void)updateControls {
     BOOL idle = !_busy && !_bonusMode && _freeRemaining == 0 && !_pickPending;
-    for (UIButton *button in @[self.linesButton, self.betButton, self.maxButton, self.spinButton]) {
+    for (UIButton *button in @[self.betButton, self.maxButton, self.spinButton]) {
         button.enabled = idle;
         button.alpha = idle ? 1 : 0.5;
     }
@@ -723,14 +720,6 @@ static UIImage *LGParticleImage(BOOL coin) {
     // it, and its title reads STOP.
     if (_autoSpin) { self.spinButton.enabled = YES; self.spinButton.alpha = 1; }
     [self.spinButton setTitle:_autoSpin ? LGLoc(@"BRSlot.LG.AutoSpin.Stop", @"STOP") : (_bonusMode ? LGLoc(@"BRSlot.LG.FreeSpinsButton", @"FREE SPINS") : LGLoc(@"BRSlot.LG.Spin", @"SPIN")) forState:UIControlStateNormal];
-}
-
-- (void)cycleLines {
-    if (_busy || _bonusMode) return;
-    _lines = _lines % LG_MAX_LINES + 1;
-    [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:kLGLinesKey];
-    [self refreshLabels];
-    [self checkBalanceSilently];
 }
 
 - (void)cycleBet {
