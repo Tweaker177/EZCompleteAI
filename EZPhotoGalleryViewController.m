@@ -909,8 +909,8 @@ static NSString *EZGalleryPromptForPath(NSString *path) {
 - (void)setImageEditing:(BOOL)editing;
 - (void)startProcessingAnimation;
 - (void)stopProcessingAnimationWithCompletion:(void (^ _Nullable)(void))completion;
-- (void)finishImageEditWithImage:(UIImage * _Nullable)editedImage
-                            error:(NSString * _Nullable)errorMessage;
+- (void)finishImageEditWithImages:(NSArray<UIImage *> * _Nullable)editedImages
+                             error:(NSString * _Nullable)errorMessage;
 - (void)showImageEditError:(NSString *)message;
 - (UIImage *)shareImageWithBranding;
 - (UIImage *)shareImageWithBrandingForImage:(UIImage *)image showOriginalCard:(BOOL)showOriginalCard;
@@ -1002,6 +1002,9 @@ static BOOL EZFileIsAnimatedGIF(NSString *path) {
     NSString          *_imageEditClientRequestID;
     BOOL               _lastImageEditFailureRefunded;
     BOOL               _lastImageEditResumeDeadline;
+    // Variations that could not be downloaded/saved locally on a partial
+    // success; the undelivered-image sweep is asked to recover them.
+    NSInteger          _imageEditMissingVariationCount;
     NSInteger          _imageEditRetryCount;
     CGFloat            _imageEditProgress;
     CGFloat            _keyboardOverlap;
@@ -1900,7 +1903,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             if (error) {
                 // Friendly localized copy only; the raw transport
                 // description never reaches the error label.
-                [self finishImageEditWithImage:nil
+                [self finishImageEditWithImages:nil
                     error:NSLocalizedString(@"EZImageGen.Failed", nil)];
                 return;
             }
@@ -1908,7 +1911,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             id errorValue = result[@"error"];
             if (errorValue && errorValue != [NSNull null]) {
                 if (self->_lastImageEditResumeDeadline) {
-                    [self finishImageEditWithImage:nil error:
+                    [self finishImageEditWithImages:nil error:
                         NSLocalizedString(@"EZImageGen.StillCreatingCheckGallery", nil)];
                 } else if (self->_lastImageEditFailureRefunded) {
                     id refundBalance = result[@"balance"];
@@ -1916,10 +1919,10 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                         [[EZEntitlementManager shared]
                             applyKnownBalance:[refundBalance integerValue]];
                     }
-                    [self finishImageEditWithImage:nil error:
+                    [self finishImageEditWithImages:nil error:
                         NSLocalizedString(@"EZImageGen.FailedRefunded", nil)];
                 } else {
-                    [self finishImageEditWithImage:nil error:
+                    [self finishImageEditWithImages:nil error:
                         NSLocalizedString(@"EZImageGen.Failed", nil)];
                 }
                 return;
@@ -1929,50 +1932,97 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             if (balance && balance != [NSNull null]) {
                 [[EZEntitlementManager shared] applyKnownBalance:[balance integerValue]];
             }
-            NSDictionary *firstImage = [result[@"images"] isKindOfClass:[NSArray class]]
-                ? [result[@"images"] firstObject] : nil;
-            NSString *signedURL = [firstImage[@"url"] isKindOfClass:[NSString class]]
-                ? firstImage[@"url"] : nil;
-            if (!signedURL.length) {
+            // Every variation the server returned is downloaded and saved
+            // locally, not just the first: extras used to exist only
+            // server-side even though the user paid for each one.
+            NSMutableArray<NSString *> *signedURLs = [NSMutableArray array];
+            id imagesValue = result[@"images"];
+            if ([imagesValue isKindOfClass:[NSArray class]]) {
+                for (id entry in (NSArray *)imagesValue) {
+                    if (![entry isKindOfClass:[NSDictionary class]]) continue;
+                    id urlValue = ((NSDictionary *)entry)[@"url"];
+                    if ([urlValue isKindOfClass:[NSString class]] &&
+                        [(NSString *)urlValue length] > 0) {
+                        [signedURLs addObject:(NSString *)urlValue];
+                    }
+                }
+            }
+            if (signedURLs.count == 0) {
                 // A proxy can close after the terminal event but before its
                 // result body is complete. Treat this as recoverable instead
                 // of making the user restart an otherwise valid edit.
                 self->_lastImageEditFailureWasTransient = YES;
-                [self finishImageEditWithImage:nil error:@"The image-edit service returned an incomplete result."];
+                [self finishImageEditWithImages:nil error:@"The image-edit service returned an incomplete result."];
                 return;
             }
 
+            self->_imageEditMissingVariationCount = 0;
             [self updateImageEditProgress:0.92 status:@"Downloading your edited image…"];
             dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-                NSError *downloadError = nil;
-                NSData *editedData = [NSData dataWithContentsOfURL:[NSURL URLWithString:signedURL]
-                                                            options:NSDataReadingMappedIfSafe
-                                                              error:&downloadError];
-                UIImage *editedImage = [UIImage imageWithData:editedData];
+                NSMutableArray<UIImage *> *editedImages = [NSMutableArray array];
+                NSError *firstDownloadError = nil;
+                for (NSUInteger index = 0; index < signedURLs.count; index++) {
+                    NSError *downloadError = nil;
+                    NSURL *url = [NSURL URLWithString:signedURLs[index]];
+                    NSData *editedData = url
+                        ? [NSData dataWithContentsOfURL:url
+                                                options:NSDataReadingMappedIfSafe
+                                                  error:&downloadError]
+                        : nil;
+                    UIImage *editedImage = editedData.length
+                        ? [UIImage imageWithData:editedData] : nil;
+                    if (editedImage) {
+                        [editedImages addObject:editedImage];
+                    } else if (!firstDownloadError) {
+                        firstDownloadError = downloadError;
+                    }
+                    CGFloat fraction = (CGFloat)(index + 1) / (CGFloat)signedURLs.count;
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        __strong typeof(weakSelf) self = weakSelf;
+                        if (self && self->_isEditingImage) {
+                            [self updateImageEditProgress:0.92 + 0.07 * fraction
+                                                    status:nil];
+                        }
+                    });
+                }
                 dispatch_async(dispatch_get_main_queue(), ^{
                     __strong typeof(weakSelf) self = weakSelf;
                     if (!self || !self->_isEditingImage) return;
-                    if (!editedImage) {
+                    NSUInteger missingCount = signedURLs.count - editedImages.count;
+                    if (missingCount > 0) {
                         // Retrying reuses the same client_request_id, so
                         // the server returns the existing job outcome
-                        // (with a fresh signed URL) instead of recharging.
-                        self->_lastImageEditFailureWasTransient =
-                            [downloadError.domain isEqualToString:NSURLErrorDomain] && (
-                            downloadError.code == NSURLErrorTimedOut ||
-                            downloadError.code == NSURLErrorNetworkConnectionLost ||
-                            downloadError.code == NSURLErrorNotConnectedToInternet ||
-                            downloadError.code == NSURLErrorCannotConnectToHost ||
-                            downloadError.code == NSURLErrorCannotFindHost ||
-                            downloadError.code == NSURLErrorDNSLookupFailed ||
-                            downloadError.code == NSURLErrorResourceUnavailable ||
-                            downloadError.code == NSURLErrorSecureConnectionFailed ||
-                            downloadError.code == NSURLErrorDataNotAllowed);
-                        [self finishImageEditWithImage:nil error:
-                            NSLocalizedString(@"EZImageGen.Failed", nil)];
-                        return;
+                        // (with fresh signed URLs) instead of recharging.
+                        BOOL transient =
+                            [firstDownloadError.domain isEqualToString:NSURLErrorDomain] && (
+                            firstDownloadError.code == NSURLErrorTimedOut ||
+                            firstDownloadError.code == NSURLErrorNetworkConnectionLost ||
+                            firstDownloadError.code == NSURLErrorNotConnectedToInternet ||
+                            firstDownloadError.code == NSURLErrorCannotConnectToHost ||
+                            firstDownloadError.code == NSURLErrorCannotFindHost ||
+                            firstDownloadError.code == NSURLErrorDNSLookupFailed ||
+                            firstDownloadError.code == NSURLErrorResourceUnavailable ||
+                            firstDownloadError.code == NSURLErrorSecureConnectionFailed ||
+                            firstDownloadError.code == NSURLErrorDataNotAllowed);
+                        if (editedImages.count == 0 ||
+                            (transient && self->_imageEditRetryCount < 2)) {
+                            self->_lastImageEditFailureWasTransient = transient;
+                            [self finishImageEditWithImages:nil error:
+                                NSLocalizedString(@"EZImageGen.Failed", nil)];
+                            return;
+                        }
+                        // Partial success with no retry left (or a
+                        // non-transient failure): deliver what downloaded
+                        // and let the undelivered-image sweep recover the
+                        // rest instead of discarding paid variations.
+                        self->_imageEditMissingVariationCount = (NSInteger)missingCount;
+                        EZLogf(EZLogLevelWarning, @"IMGEDIT",
+                               @"Only %lu of %lu gallery edit variations downloaded",
+                               (unsigned long)editedImages.count,
+                               (unsigned long)signedURLs.count);
                     }
                     [self updateImageEditProgress:1.0 status:@"Edit ready"];
-                    [self finishImageEditWithImage:editedImage error:nil];
+                    [self finishImageEditWithImages:editedImages error:nil];
                 });
             });
         }];
@@ -2345,7 +2395,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     }];
 }
 
-- (void)finishImageEditWithImage:(UIImage *)editedImage error:(NSString *)errorMessage {
+- (void)finishImageEditWithImages:(NSArray<UIImage *> *)editedImages error:(NSString *)errorMessage {
     if (errorMessage.length > 0 && [self shouldRetryLastImageEditFailure]) {
         _imageEditRetryCount++;
         [self updateImageEditProgress:_imageEditProgress status:[NSString stringWithFormat:
@@ -2368,7 +2418,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     if (!_lastImageEditResumeDeadline) _imageEditClientRequestID = nil;
     [self setImageEditing:NO];
 
-    if (errorMessage.length > 0 || !editedImage) {
+    if (errorMessage.length > 0 || editedImages.count == 0) {
         // Friendly localized copy only in the error label, whatever the
         // internal failure text was.
         NSString *displayMessage = _lastImageEditResumeDeadline
@@ -2400,7 +2450,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     }
 
     if (_imageEditUsageLogPending) {
-        [[EZEntitlementManager shared] completeUsageLogWithImagesReturned:1 errorText:nil];
+        [[EZEntitlementManager shared] completeUsageLogWithImagesReturned:(NSInteger)editedImages.count errorText:nil];
         _imageEditUsageLogPending = NO;
     }
 
@@ -2408,21 +2458,48 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         // An edit is always a new attachment. EZAttachmentSave UUID-prefixes
         // the filename, so this write cannot replace the source asset.
         NSString *sourcePath = self->_editSourceFilePath ?: self.filePath;
-        NSData *savedData = [self PNGDataForImage:editedImage];
-        NSString *newFilePath = savedData.length
-            ? EZPhotoGallerySave(savedData, @"gallery_edit.png") : nil;
-        if (!newFilePath.length || [newFilePath isEqualToString:sourcePath]) {
+        // Save every downloaded variation as its own gallery item, in
+        // server order; the first one is the one shown.
+        NSMutableArray<NSString *> *savedPaths = [NSMutableArray array];
+        NSMutableArray<UIImage *> *savedImages = [NSMutableArray array];
+        NSInteger saveFailureCount = 0;
+        for (UIImage *variationImage in editedImages) {
+            NSData *savedData = [self PNGDataForImage:variationImage];
+            NSString *savedPath = savedData.length
+                ? EZPhotoGallerySave(savedData, @"gallery_edit.png") : nil;
+            if (!savedPath.length) {
+                saveFailureCount++;
+                continue;
+            }
+            // Identical bytes dedupe to an existing gallery file inside
+            // EZPhotoGallerySave; that variation is already local, so it
+            // is neither a second entry nor a missing one.
+            if ([savedPath isEqualToString:sourcePath] ||
+                [savedPaths containsObject:savedPath]) {
+                continue;
+            }
+            [savedPaths addObject:savedPath];
+            [savedImages addObject:variationImage];
+        }
+        if (savedPaths.count == 0) {
             [self showImageEditError:@"The edit completed, but could not be saved as a new gallery image."];
             return;
         }
+        NSInteger missingCount = self->_imageEditMissingVariationCount +
+            saveFailureCount;
+        self->_imageEditMissingVariationCount = 0;
+        UIImage *editedImage = savedImages.firstObject;
+        NSString *newFilePath = savedPaths.firstObject;
 
         // Keep the original in the detail controller's gallery sequence and
-        // add the generated result as its own newest item. The displayed image
+        // add each generated variation as its own newest item. The displayed image
         // changes only as a preview of that new item; no source file is moved,
         // overwritten, or deleted.
         NSMutableArray<NSString *> *updatedPaths = [self.galleryFilePaths mutableCopy] ?: [NSMutableArray array];
-        [updatedPaths removeObject:newFilePath];
-        [updatedPaths insertObject:newFilePath atIndex:0];
+        [updatedPaths removeObjectsInArray:savedPaths];
+        [updatedPaths insertObjects:savedPaths
+                          atIndexes:[NSIndexSet indexSetWithIndexesInRange:
+                                     NSMakeRange(0, savedPaths.count)]];
         self.galleryFilePaths = updatedPaths;
         self->_galleryIndex = 0;
         self.image = editedImage;
@@ -2450,7 +2527,9 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 
         NSMutableDictionary *prompts = [[[NSUserDefaults standardUserDefaults]
             dictionaryForKey:kGalleryImagePromptsKey] mutableCopy] ?: [NSMutableDictionary dictionary];
-        prompts[newFilePath] = self->_editPromptField.text ?: @"";
+        for (NSString *savedPath in savedPaths) {
+            prompts[savedPath] = self->_editPromptField.text ?: @"";
+        }
         [[NSUserDefaults standardUserDefaults] setObject:prompts forKey:kGalleryImagePromptsKey];
         self.imagePrompt = self->_editPromptField.text;
 
@@ -2461,11 +2540,21 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         NSString *token = [EZAuthManager shared].accessToken;
         if (prompt.length > 0 && token.length > 0) {
             NSString *answer = [NSString stringWithFormat:NSLocalizedString(@"EZGallery.EditedAGalleryImagePer", nil), prompt];
-            NSArray<NSString *> *attachments = self.filePath.length ? @[self.filePath] : @[];
+            NSArray<NSString *> *attachments = [savedPaths copy];
             createMemoryFromCompletion(prompt, answer, token, nil, attachments,
             ^(NSString *entry) {
                 if (entry) EZLog(EZLogLevelInfo, @"MEMORY", @"Saved gallery image-edit memory");
             });
+        }
+
+        if (missingCount > 0) {
+            // Some paid variations are only on the server; ask the same
+            // undelivered-image sweep the failure path uses to recover
+            // them into the gallery, and tell the user they are coming.
+            [[NSNotificationCenter defaultCenter]
+                postNotificationName:@"EZRecoverUndeliveredGalleryImages" object:nil];
+            [self showImageEditError:
+                NSLocalizedString(@"EZImageGen.StillCreatingCheckGallery", nil)];
         }
     }];
 }
