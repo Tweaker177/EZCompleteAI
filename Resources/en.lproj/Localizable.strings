@@ -2536,6 +2536,11 @@
 "BRSlot.Picker.LuckyGatVIP.LockedTitle" = "VIP — Silver and up";
 "BRSlot.Picker.LuckyGatVIP.LockedMessage" = "VIP machines unlock at 50,000 VIP points. You have %@.";
 "BRSlot.Picker.Safari.Title" = "Wild Safari";
+"BRSlot.Picker.SafariVIP.Title" = "Wild Safari VIP";
+"BRSlot.Picker.SafariVIP.Detail" = "The savanna, first class. Bets up to 125 a line and richer line pays for Silver and up.";
+"BRSlot.Picker.SafariVIP.LockedDetail" = "Locked — VIP machines open at Silver: 50,000 VIP points.";
+"BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver and up";
+"BRSlot.Picker.SafariVIP.LockedMessage" = "VIP machines unlock at 50,000 VIP points. You have %@.";
 "BRSlot.Picker.Safari.Detail" = "Five reels, nine lines. Sun wilds rise over whole reels, animals call out their wins, and Photo Safari free spins multiply with every animal you photograph.";
 "BRSlot.LG.Pays.Title" = "Lucky Gat Pays";
 "BRSlot.LG.SignIn" = "Please sign in to play Lucky Gat.";

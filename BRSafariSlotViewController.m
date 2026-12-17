@@ -43,12 +43,14 @@
 static NSString *const kSFMutedKey = @"BRSafariMuted";
 static NSString *const kSFLinesKey = @"BRSafariLines";
 static NSString *const kSFBetKey = @"BRSafariBetIndex";
+static NSString *const kSFVIPBetKey = @"BRSafariVIPBetIndex";
 static NSString *const kSFMeterKey = @"BRSafariMeterFilm";   // display cache only; the server owns the real count
 static const NSInteger kSFLoopPeriod = 8;        // cells in the seamless blur loop
 static const CGFloat kSFLoopSpeed = 22.0;        // cells per second while blurring
 static const CGFloat kSFCarW = 40, kSFCarH = 40;   // the camera that rides the film strip
 
 static NSArray<NSNumber *> *SFBets(void) { return @[@1, @5, @10, @15, @25]; }
+static NSArray<NSNumber *> *SFVIPBets(void) { return @[@1, @5, @10, @15, @25, @50, @75, @125]; }
 
 static UIColor *SFC(uint32_t hex) {
     return [UIColor colorWithRed:((hex >> 16) & 0xFF) / 255.0 green:((hex >> 8) & 0xFF) / 255.0 blue:(hex & 0xFF) / 255.0 alpha:1];
@@ -333,7 +335,7 @@ static const int kSFPays[8][3] = {
     [super viewDidLoad];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     _lines = [[defaults objectForKey:kSFLinesKey] isKindOfClass:NSNumber.class] ? MAX(1, MIN(SF_MAX_LINES, [defaults integerForKey:kSFLinesKey])) : SF_MAX_LINES;
-    _betIndex = [[defaults objectForKey:kSFBetKey] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)SFBets().count - 1, [defaults integerForKey:kSFBetKey])) : 0;
+    _betIndex = [[defaults objectForKey:[self betDefaultsKey]] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)[self activeBets].count - 1, [defaults integerForKey:[self betDefaultsKey]])) : 0;
     _meterSize = 50;
     _meterFilm = MAX(0, MIN(_meterSize, [defaults integerForKey:kSFMeterKey]));
     self.reelViews = [NSMutableArray array];
@@ -587,7 +589,7 @@ static const int kSFPays[8][3] = {
     titleExtrusion.translatesAutoresizingMaskIntoConstraints = NO;
     titleExtrusion.textAlignment = NSTextAlignmentCenter;
     titleExtrusion.numberOfLines = 1;
-    titleExtrusion.attributedText = [[NSAttributedString alloc] initWithString:@"WILD SAFARI" attributes:@{
+    titleExtrusion.attributedText = [[NSAttributedString alloc] initWithString:(self.vipMode ? @"WILD SAFARI VIP" : @"WILD SAFARI") attributes:@{
         NSFontAttributeName: SFItalic(38, UIFontWeightBlack),
         NSForegroundColorAttributeName: SFC(0x4A2A08), NSStrokeColorAttributeName: SFC(0x4A2A08), NSStrokeWidthAttributeName: @-4}];
     titleExtrusion.adjustsFontSizeToFitWidth = YES; titleExtrusion.minimumScaleFactor = .6;
@@ -597,7 +599,7 @@ static const int kSFPays[8][3] = {
     title.translatesAutoresizingMaskIntoConstraints = NO;
     title.textAlignment = NSTextAlignmentCenter;
     title.numberOfLines = 1;
-    title.attributedText = [[NSAttributedString alloc] initWithString:@"WILD SAFARI" attributes:@{
+    title.attributedText = [[NSAttributedString alloc] initWithString:(self.vipMode ? @"WILD SAFARI VIP" : @"WILD SAFARI") attributes:@{
         NSFontAttributeName: SFItalic(38, UIFontWeightBlack),
         NSForegroundColorAttributeName: SFC(0xFFFFFF), NSStrokeColorAttributeName: SFC(0xE0861A), NSStrokeWidthAttributeName: @-3}];
     title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .6;
@@ -1038,7 +1040,8 @@ static const int kSFPays[8][3] = {
 
 #pragma mark State and labels
 
-- (NSArray<NSNumber *> *)activeBets { return SFBets(); }
+- (NSArray<NSNumber *> *)activeBets { return self.vipMode ? SFVIPBets() : SFBets(); }
+- (NSString *)betDefaultsKey { return self.vipMode ? kSFVIPBetKey : kSFBetKey; }
 - (NSInteger)betPerLine { return [self activeBets][_betIndex].integerValue; }
 
 - (void)refreshLabels {
@@ -1094,7 +1097,7 @@ static const int kSFPays[8][3] = {
 - (void)cycleBet {
     if (_busy) return;
     _betIndex = (_betIndex + 1) % (NSInteger)[self activeBets].count;
-    [NSUserDefaults.standardUserDefaults setInteger:_betIndex forKey:kSFBetKey];
+    [NSUserDefaults.standardUserDefaults setInteger:_betIndex forKey:[self betDefaultsKey]];
     [self refreshLabels];
     [self checkBalanceSilently];
 }
@@ -1104,7 +1107,7 @@ static const int kSFPays[8][3] = {
     _lines = SF_MAX_LINES;
     _betIndex = (NSInteger)[self activeBets].count - 1;
     [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:kSFLinesKey];
-    [NSUserDefaults.standardUserDefaults setInteger:_betIndex forKey:kSFBetKey];
+    [NSUserDefaults.standardUserDefaults setInteger:_betIndex forKey:[self betDefaultsKey]];
     [self refreshLabels];
     [self checkBalanceSilently];
     [self spinTapped];
@@ -1277,7 +1280,7 @@ static const int kSFPays[8][3] = {
     [self haptic:UIImpactFeedbackStyleMedium];
 
     NSUInteger epoch = _epoch;
-    [self request:@{@"lines": @(lines), @"bet_per_line": @(bet)} completion:^(NSDictionary *result, NSString *error, NSInteger status) {
+    NSMutableDictionary *spinBody = [@{@"lines": @(lines), @"bet_per_line": @(bet)} mutableCopy]; if (self.vipMode) spinBody[@"vip"] = @YES; [self request:spinBody completion:^(NSDictionary *result, NSString *error, NSInteger status) {
         if (self->_epoch != epoch || self->_leaving) return;
         if (error || ![self parseResult:result]) {
             [self failSpin:error ?: SFLoc(@"BRSlot.SF.BadResponse", @"Unexpected response. Your balance is unchanged.") status:status];

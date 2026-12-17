@@ -2530,6 +2530,11 @@
 "BRSlot.LG.SignIn" = "Faça login para jogar Lucky Gat.";
 "BRSlot.Picker.Safari.Detail" = "Cinco rolos, nove linhas. Wilds de sol surgem sobre rolos inteiros, os animais anunciam suas vitórias e as rodadas grátis Photo Safari multiplicam-se com cada animal que você fotografar.";
 "BRSlot.Picker.Safari.Title" = "Safári Selvagem";
+"BRSlot.Picker.SafariVIP.Title" = "Safári Selvagem VIP";
+"BRSlot.Picker.SafariVIP.Detail" = "A savana, em primeira classe. Apostas de até 125 por linha e pagamentos por linha maiores para Silver ou acima.";
+"BRSlot.Picker.SafariVIP.LockedDetail" = "Bloqueado — máquinas VIP abrem no Silver: 50.000 pontos VIP.";
+"BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver ou acima";
+"BRSlot.Picker.SafariVIP.LockedMessage" = "Máquinas VIP desbloqueiam com 50.000 pontos VIP. Você tem %@.";
 "BRSlot.LG.Pays.Hat" = "Dispersão · 3 = 5–8 giros grátis · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× aposta por linha)";
 "BRSlot.LG.Pays" = "PRÊMIOS";

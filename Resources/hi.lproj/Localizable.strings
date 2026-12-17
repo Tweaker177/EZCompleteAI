@@ -2528,6 +2528,11 @@
 "BRSlot.LG.SignIn" = "Lucky Gat खेलने के लिए कृपया साइन इन करें।";
 "BRSlot.Picker.Safari.Detail" = "पाँच रील, नौ लाइनें। सूरज वाइल्ड पूरी रीलों पर उभरते हैं, जानवर अपनी जीत की घोषणा करते हैं, और फ़ोटो सफ़ारी फ़्री स्पिन आपके द्वारा फ़ोटो खींचे गए हर जानवर के साथ बढ़ते हैं।";
 "BRSlot.Picker.Safari.Title" = "जंगली सफ़ारी";
+"BRSlot.Picker.SafariVIP.Title" = "जंगली सफ़ारी VIP";
+"BRSlot.Picker.SafariVIP.Detail" = "सवाना, फर्स्ट क्लास। प्रति लाइन 125 तक के दांव और Silver व उससे ऊपर के लिए ज़्यादा लाइन पे।";
+"BRSlot.Picker.SafariVIP.LockedDetail" = "लॉक — VIP मशीनें Silver पर खुलती हैं: 50,000 VIP अंक।";
+"BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver और ऊपर";
+"BRSlot.Picker.SafariVIP.LockedMessage" = "VIP मशीनें 50,000 VIP अंकों पर अनलॉक होती हैं। आपके पास %@ हैं।";
 "BRSlot.LG.Pays.Hat" = "स्कैटर · 3 = 5–8 मुफ़्त स्पिन · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× प्रति लाइन बेट)";
 "BRSlot.LG.Pays" = "भुगतान";

@@ -2543,6 +2543,11 @@
 "BRSlot.LG.SignIn" = "Lucky Gat oynamak için lütfen giriş yapın.";
 "BRSlot.Picker.Safari.Detail" = "Beş makara, dokuz çizgi. Güneş wild'ları tüm makaraları kaplar, hayvanlar kazançlarını seslenir ve Foto Safari bedava döndürmeleri fotoğrafladığınız her hayvanla katlanır.";
 "BRSlot.Picker.Safari.Title" = "Vahşi Safari";
+"BRSlot.Picker.SafariVIP.Title" = "Vahşi Safari VIP";
+"BRSlot.Picker.SafariVIP.Detail" = "Savana, birinci sınıf. Hat başına 125'e kadar bahisler ve Silver ve üzeri için daha zengin hat ödemeleri.";
+"BRSlot.Picker.SafariVIP.LockedDetail" = "Kilitli — VIP makineleri Silver'da açılır: 50.000 VIP puanı.";
+"BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver ve üzeri";
+"BRSlot.Picker.SafariVIP.LockedMessage" = "VIP makineleri 50.000 VIP puanında açılır. Sende %@ var.";
 "BRSlot.LG.Pays.Hat" = "Scatter · 3 = 5–8 ücretsiz dönüş · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× hat başına bahis)";
 "BRSlot.LG.Pays" = "ÖDEMELER";

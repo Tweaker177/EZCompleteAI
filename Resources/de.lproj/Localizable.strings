@@ -2528,6 +2528,11 @@
 "BRSlot.LG.SignIn" = "Bitte melde dich an, um Lucky Gat zu spielen.";
 "BRSlot.Picker.Safari.Detail" = "Fünf Walzen, neun Linien. Sonnen-Wilds steigen über ganze Walzen auf, Tiere rufen ihre Gewinne aus, und die Foto-Safari-Freispiele vervielfachen sich mit jedem Tier, das du fotografierst.";
 "BRSlot.Picker.Safari.Title" = "Wilde Safari";
+"BRSlot.Picker.SafariVIP.Title" = "Wilde Safari VIP";
+"BRSlot.Picker.SafariVIP.Detail" = "Die Savanne, erste Klasse. Einsätze bis zu 125 pro Linie und reichere Liniengewinne ab Silver.";
+"BRSlot.Picker.SafariVIP.LockedDetail" = "Gesperrt — VIP-Automaten öffnen ab Silber: 50.000 VIP-Punkte.";
+"BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silber und höher";
+"BRSlot.Picker.SafariVIP.LockedMessage" = "VIP-Automaten schalten sich bei 50.000 VIP-Punkten frei. Du hast %@.";
 "BRSlot.LG.Pays.Hat" = "Scatter · 3 = 5–8 Freispiele · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× Einsatz pro Linie)";
 "BRSlot.LG.Pays" = "GEWINNE";

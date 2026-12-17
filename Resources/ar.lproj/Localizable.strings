@@ -2528,6 +2528,11 @@
 "BRSlot.LG.SignIn" = "يرجى تسجيل الدخول للعب Lucky Gat.";
 "BRSlot.Picker.Safari.Detail" = "خمس بكرات، تسعة خطوط. شموس وايلد ترتفع فوق بكرات كاملة، والحيوانات تعلن فوزها، ولفات سفاري الصور المجانية تتضاعف مع كل حيوان تصوّره.";
 "BRSlot.Picker.Safari.Title" = "سفاري بري";
+"BRSlot.Picker.SafariVIP.Title" = "سفاري بري VIP";
+"BRSlot.Picker.SafariVIP.Detail" = "السافانا بالدرجة الأولى. رهانات حتى 125 لكل خط وعوائد خطوط أغنى لأعضاء Silver وما فوق.";
+"BRSlot.Picker.SafariVIP.LockedDetail" = "مقفل — تفتح ماكينات VIP عند Silver: 50,000 نقطة VIP.";
+"BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver وما فوق";
+"BRSlot.Picker.SafariVIP.LockedMessage" = "تفتح ماكينات VIP عند 50,000 نقطة VIP. لديك %@.";
 "BRSlot.LG.Pays.Hat" = "مبعثر · 3 = 5–8 لفات مجانية · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× الرهان لكل خط)";
 "BRSlot.LG.Pays" = "الأرباح";

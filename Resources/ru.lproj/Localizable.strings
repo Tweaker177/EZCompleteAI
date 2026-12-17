@@ -2543,6 +2543,11 @@
 "BRSlot.LG.SignIn" = "Пожалуйста, войдите, чтобы играть в Lucky Gat.";
 "BRSlot.Picker.Safari.Detail" = "Пять барабанов, девять линий. Солнечные вайлды поднимаются на целые барабаны, животные объявляют свои выигрыши, а бесплатные вращения «Фотосафари» умножаются с каждым сфотографированным животным.";
 "BRSlot.Picker.Safari.Title" = "Дикое сафари";
+"BRSlot.Picker.SafariVIP.Title" = "Дикое сафари VIP";
+"BRSlot.Picker.SafariVIP.Detail" = "Саванна, первый класс. Ставки до 125 на линию и более щедрые выплаты по линиям для Silver и выше.";
+"BRSlot.Picker.SafariVIP.LockedDetail" = "Заблокировано — VIP-автоматы открываются на Silver: 50 000 VIP-очков.";
+"BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver и выше";
+"BRSlot.Picker.SafariVIP.LockedMessage" = "VIP-автоматы открываются при 50 000 VIP-очков. У вас %@.";
 "BRSlot.LG.Pays.Hat" = "Скаттер · 3 = 5–8 бесплатных вращений · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× ставка на линию)";
 "BRSlot.LG.Pays" = "ВЫПЛАТЫ";
