@@ -456,7 +456,7 @@
 "BRSlot.Customizer.ResetAll" = "↺  모든 아트워크 재설정";
 "BRSlot.Control.LinesValue" = "라인\n%ld";
 "BRSlot.Control.BetPerLineValue" = "라인당 베팅\n🪙 %ld";
-"BRSlot.Balance.Value" = "🪙 %ld EZ 코인";
+"BRSlot.Balance.Value" = "🪙 %@ EZ 코인";
 "BRSlot.Classic.LoungeTitle" = "Brainrot 라운지";
 "BRSlot.Penny.LoungeTitle" = "페니 슬롯 라운지";
 "BRSlot.Classic.FreeSpin" = "🎁  무료 스핀 (%ld회 남음)";
@@ -1777,7 +1777,7 @@
 "BRGoldenMandarinSlot.Pays" = "배당";
 "BRGoldenMandarinSlot.GoldenMandarin" = "GOLDEN MANDARIN";
 "BRGoldenMandarinSlot.Spin" = "스핀";
-"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRGoldenMandarinSlot.LinesNLd" = "라인\n%ld";
 "BRGoldenMandarinSlot.BetLineNLd" = "베팅 / 라인\n%ld";
 "BRGoldenMandarinSlot.MaxBetNLdSpin" = "최대 베팅\n%ld + 스핀";
@@ -1816,7 +1816,7 @@
 "BRNitroRallySlot.Pays" = "배당";
 "BRNitroRallySlot.9LinesFlagWildsNitroMeter" = "9라인 · 깃발 와일드 · 니트로 미터";
 "BRNitroRallySlot.Spin" = "스핀";
-"BRNitroRallySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRNitroRallySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRNitroRallySlot.LinesNLd" = "라인\n%ld";
 "BRNitroRallySlot.BetLineNLd" = "베팅 / 라인\n%ld";
 "BRNitroRallySlot.MaxBetNLdSpin" = "최대 베팅\n%ld + 스핀";
@@ -1866,7 +1866,7 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9라인 · 용융 코어 보너스";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9라인 · 알 부화 보너스";
 "BRPenguinParadeSlot.Spin" = "스핀";
-"BRPenguinParadeSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPenguinParadeSlot.LinesNLd" = "라인\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "베팅 / 라인\n%ld";
 "BRPenguinParadeSlot.MaxBetNLdSpin" = "최대 베팅\n%ld + 스핀";
@@ -1932,7 +1932,7 @@
 "BRPhoenixPavilionSlot.Pays" = "배당";
 "BRPhoenixPavilionSlot.PhoenixPavilion" = "PHOENIX PAVILION";
 "BRPhoenixPavilionSlot.Spin" = "스핀";
-"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPhoenixPavilionSlot.LinesNLd" = "라인\n%ld";
 "BRPhoenixPavilionSlot.BetLineNLd" = "베팅 / 라인\n%ld";
 "BRPhoenixPavilionSlot.MaxBetNLdSpin" = "최대 베팅\n%ld + 스핀";
@@ -2028,7 +2028,7 @@
 "BRStarlightOdysseySlot.Brainrot" = "‹  BRAINROT";
 "BRStarlightOdysseySlot.Pays" = "배당";
 "BRStarlightOdysseySlot.Spin" = "스핀";
-"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRStarlightOdysseySlot.LinesNLd" = "라인\n%ld";
 "BRStarlightOdysseySlot.BetLineNLd" = "베팅 / 라인\n%ld";
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "최대 베팅\n%ld + 스핀";
@@ -2910,3 +2910,6 @@
 "EZLedger.ExcludingOn" = "제외: 켜짐";
 "EZLedger.ExcludingOff" = "제외: 꺼짐";
 "EZLedger.EmailCopied" = "이메일을 복사했습니다";
+
+"EZCoinStore.Card.IncludesVIP" = "VIP 머신 포함";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX 첫 기간 • VIP 머신";

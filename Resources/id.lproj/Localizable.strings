@@ -456,7 +456,7 @@
 "BRSlot.Customizer.ResetAll" = "↺  Atur ulang semua karya";
 "BRSlot.Control.LinesValue" = "GARIS\n%ld";
 "BRSlot.Control.BetPerLineValue" = "TARUHAN / GARIS\n🪙 %ld";
-"BRSlot.Balance.Value" = "🪙 %ld Koin EZ";
+"BRSlot.Balance.Value" = "🪙 %@ Koin EZ";
 "BRSlot.Classic.LoungeTitle" = "Brainrot Lounge";
 "BRSlot.Penny.LoungeTitle" = "Penny Slots Lounge";
 "BRSlot.Classic.FreeSpin" = "🎁  PUTARAN GRATIS (SISA %ld)";
@@ -1777,7 +1777,7 @@
 "BRGoldenMandarinSlot.Pays" = "PEMBAYARAN";
 "BRGoldenMandarinSlot.GoldenMandarin" = "GOLDEN MANDARIN";
 "BRGoldenMandarinSlot.Spin" = "PUTAR";
-"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRGoldenMandarinSlot.LinesNLd" = "GARIS\n%ld";
 "BRGoldenMandarinSlot.BetLineNLd" = "TARUHAN / GARIS\n%ld";
 "BRGoldenMandarinSlot.MaxBetNLdSpin" = "TARUHAN MAKS\n%ld + PUTAR";
@@ -1816,7 +1816,7 @@
 "BRNitroRallySlot.Pays" = "PEMBAYARAN";
 "BRNitroRallySlot.9LinesFlagWildsNitroMeter" = "9 GARIS · WILD BENDERA · METERAN NITRO";
 "BRNitroRallySlot.Spin" = "PUTAR";
-"BRNitroRallySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRNitroRallySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRNitroRallySlot.LinesNLd" = "GARIS\n%ld";
 "BRNitroRallySlot.BetLineNLd" = "TARUHAN / GARIS\n%ld";
 "BRNitroRallySlot.MaxBetNLdSpin" = "TARUHAN MAKS\n%ld + PUTAR";
@@ -1866,7 +1866,7 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 GARIS · BONUS INTI LELEH";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 GARIS · BONUS PENETASAN TELUR";
 "BRPenguinParadeSlot.Spin" = "PUTAR";
-"BRPenguinParadeSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPenguinParadeSlot.LinesNLd" = "GARIS\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "TARUHAN / GARIS\n%ld";
 "BRPenguinParadeSlot.MaxBetNLdSpin" = "TARUHAN MAKS\n%ld + PUTAR";
@@ -1932,7 +1932,7 @@
 "BRPhoenixPavilionSlot.Pays" = "PEMBAYARAN";
 "BRPhoenixPavilionSlot.PhoenixPavilion" = "PHOENIX PAVILION";
 "BRPhoenixPavilionSlot.Spin" = "PUTAR";
-"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPhoenixPavilionSlot.LinesNLd" = "GARIS\n%ld";
 "BRPhoenixPavilionSlot.BetLineNLd" = "TARUHAN / GARIS\n%ld";
 "BRPhoenixPavilionSlot.MaxBetNLdSpin" = "TARUHAN MAKS\n%ld + PUTAR";
@@ -2028,7 +2028,7 @@
 "BRStarlightOdysseySlot.Brainrot" = "‹  BRAINROT";
 "BRStarlightOdysseySlot.Pays" = "PEMBAYARAN";
 "BRStarlightOdysseySlot.Spin" = "PUTAR";
-"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRStarlightOdysseySlot.LinesNLd" = "GARIS\n%ld";
 "BRStarlightOdysseySlot.BetLineNLd" = "TARUHAN / GARIS\n%ld";
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "TARUHAN MAKS\n%ld + PUTAR";
@@ -2910,3 +2910,6 @@
 "EZLedger.ExcludingOn" = "Mengecualikan: Aktif";
 "EZLedger.ExcludingOff" = "Mengecualikan: Nonaktif";
 "EZLedger.EmailCopied" = "Email disalin";
+
+"EZCoinStore.Card.IncludesVIP" = "Termasuk mesin VIP";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX periode pertama • Mesin VIP";

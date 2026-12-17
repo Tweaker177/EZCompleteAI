@@ -416,7 +416,7 @@
 "BRSlot.Customizer.ResetAll" = "↺ すべてのアートワークをリセット";
 "BRSlot.Control.LinesValue" = "行\n%ld";
 "BRSlot.Control.BetPerLineValue" = "ベット / ライン\n🪙 %ld";
-"BRSlot.Balance.Value" = "🪙 %ld EZ コイン";
+"BRSlot.Balance.Value" = "🪙 %@ EZ コイン";
 "BRSlot.Classic.LoungeTitle" = "ブレインロット ラウンジ";
 "BRSlot.Penny.LoungeTitle" = "ペニー スロッツ ラウンジ";
 "BRSlot.Classic.FreeSpin" = "🎁 フリースピン (%ld 残り)";
@@ -1762,7 +1762,7 @@
 "BRGoldenMandarinSlot.Pays" = "配当";
 "BRGoldenMandarinSlot.GoldenMandarin" = "GOLDEN MANDARIN";
 "BRGoldenMandarinSlot.Spin" = "スピン";
-"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRGoldenMandarinSlot.LinesNLd" = "ライン\n%ld";
 "BRGoldenMandarinSlot.BetLineNLd" = "賭け金／ライン\n%ld";
 "BRGoldenMandarinSlot.MaxBetNLdSpin" = "最大賭け金\n%ld + スピン";
@@ -1801,7 +1801,7 @@
 "BRNitroRallySlot.Pays" = "配当";
 "BRNitroRallySlot.9LinesFlagWildsNitroMeter" = "9ライン · フラッグワイルド · ニトロメーター";
 "BRNitroRallySlot.Spin" = "スピン";
-"BRNitroRallySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRNitroRallySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRNitroRallySlot.LinesNLd" = "ライン\n%ld";
 "BRNitroRallySlot.BetLineNLd" = "賭け金／ライン\n%ld";
 "BRNitroRallySlot.MaxBetNLdSpin" = "最大賭け金\n%ld + スピン";
@@ -1851,7 +1851,7 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9ライン · 溶融コアボーナス";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9ライン · 卵孵化ボーナス";
 "BRPenguinParadeSlot.Spin" = "スピン";
-"BRPenguinParadeSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPenguinParadeSlot.LinesNLd" = "ライン\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "賭け金／ライン\n%ld";
 "BRPenguinParadeSlot.MaxBetNLdSpin" = "最大賭け金\n%ld + スピン";
@@ -1917,7 +1917,7 @@
 "BRPhoenixPavilionSlot.Pays" = "配当";
 "BRPhoenixPavilionSlot.PhoenixPavilion" = "PHOENIX PAVILION";
 "BRPhoenixPavilionSlot.Spin" = "スピン";
-"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPhoenixPavilionSlot.LinesNLd" = "ライン\n%ld";
 "BRPhoenixPavilionSlot.BetLineNLd" = "賭け金／ライン\n%ld";
 "BRPhoenixPavilionSlot.MaxBetNLdSpin" = "最大賭け金\n%ld + スピン";
@@ -2013,7 +2013,7 @@
 "BRStarlightOdysseySlot.Brainrot" = "‹  BRAINROT";
 "BRStarlightOdysseySlot.Pays" = "配当";
 "BRStarlightOdysseySlot.Spin" = "スピン";
-"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRStarlightOdysseySlot.LinesNLd" = "ライン\n%ld";
 "BRStarlightOdysseySlot.BetLineNLd" = "賭け金／ライン\n%ld";
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "最大賭け金\n%ld + スピン";
@@ -2895,3 +2895,6 @@
 "EZLedger.ExcludingOn" = "除外: オン";
 "EZLedger.ExcludingOff" = "除外: オフ";
 "EZLedger.EmailCopied" = "メールをコピーしました";
+
+"EZCoinStore.Card.IncludesVIP" = "VIPマシン付き";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX 初回期間 • VIPマシン";

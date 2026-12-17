@@ -416,7 +416,7 @@
 "BRSlot.Customizer.ResetAll" = "↺ सभी कलाकृति रीसेट करें";
 "BRSlot.Control.LinesValue" = "लाइनें\n%ld";
 "BRSlot.Control.BetPerLineValue" = "शर्त / लाइन\n🪙 %ld";
-"BRSlot.Balance.Value" = "🪙 %ld ईज़ी सिक्के";
+"BRSlot.Balance.Value" = "🪙 %@ ईज़ी सिक्के";
 "BRSlot.Classic.LoungeTitle" = "ब्रेनरोट लाउंज";
 "BRSlot.Penny.LoungeTitle" = "पेनी स्लॉट लाउंज";
 "BRSlot.Classic.FreeSpin" = "🎁 मुफ़्त स्पिन (%ld बाएँ)";
@@ -1762,7 +1762,7 @@
 "BRGoldenMandarinSlot.Pays" = "भुगतान";
 "BRGoldenMandarinSlot.GoldenMandarin" = "GOLDEN MANDARIN";
 "BRGoldenMandarinSlot.Spin" = "स्पिन";
-"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRGoldenMandarinSlot.LinesNLd" = "लाइनें\n%ld";
 "BRGoldenMandarinSlot.BetLineNLd" = "दाँव / लाइन\n%ld";
 "BRGoldenMandarinSlot.MaxBetNLdSpin" = "अधिकतम दाँव\n%ld + स्पिन";
@@ -1801,7 +1801,7 @@
 "BRNitroRallySlot.Pays" = "भुगतान";
 "BRNitroRallySlot.9LinesFlagWildsNitroMeter" = "9 लाइनें · झंडा Wild · नाइट्रो मीटर";
 "BRNitroRallySlot.Spin" = "स्पिन";
-"BRNitroRallySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRNitroRallySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRNitroRallySlot.LinesNLd" = "लाइनें\n%ld";
 "BRNitroRallySlot.BetLineNLd" = "दाँव / लाइन\n%ld";
 "BRNitroRallySlot.MaxBetNLdSpin" = "अधिकतम दाँव\n%ld + स्पिन";
@@ -1851,7 +1851,7 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 लाइनें · पिघला कोर बोनस";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 लाइनें · अंडा फूटने का बोनस";
 "BRPenguinParadeSlot.Spin" = "स्पिन";
-"BRPenguinParadeSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPenguinParadeSlot.LinesNLd" = "लाइनें\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "दाँव / लाइन\n%ld";
 "BRPenguinParadeSlot.MaxBetNLdSpin" = "अधिकतम दाँव\n%ld + स्पिन";
@@ -1917,7 +1917,7 @@
 "BRPhoenixPavilionSlot.Pays" = "भुगतान";
 "BRPhoenixPavilionSlot.PhoenixPavilion" = "PHOENIX PAVILION";
 "BRPhoenixPavilionSlot.Spin" = "स्पिन";
-"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPhoenixPavilionSlot.LinesNLd" = "लाइनें\n%ld";
 "BRPhoenixPavilionSlot.BetLineNLd" = "दाँव / लाइन\n%ld";
 "BRPhoenixPavilionSlot.MaxBetNLdSpin" = "अधिकतम दाँव\n%ld + स्पिन";
@@ -2013,7 +2013,7 @@
 "BRStarlightOdysseySlot.Brainrot" = "‹  BRAINROT";
 "BRStarlightOdysseySlot.Pays" = "भुगतान";
 "BRStarlightOdysseySlot.Spin" = "स्पिन";
-"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRStarlightOdysseySlot.LinesNLd" = "लाइनें\n%ld";
 "BRStarlightOdysseySlot.BetLineNLd" = "दाँव / लाइन\n%ld";
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "अधिकतम दाँव\n%ld + स्पिन";
@@ -2895,3 +2895,6 @@
 "EZLedger.ExcludingOn" = "बाहर करना: चालू";
 "EZLedger.ExcludingOff" = "बाहर करना: बंद";
 "EZLedger.EmailCopied" = "ईमेल कॉपी हो गया";
+
+"EZCoinStore.Card.IncludesVIP" = "VIP मशीनें शामिल";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX पहली अवधि • VIP मशीनें";
