@@ -1998,7 +1998,8 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             NSString *resultCode = [result[@"code"] isKindOfClass:[NSString class]]
                 ? result[@"code"] : nil;
             self->_lastImageEditResumeDeadline =
-                [resultCode isEqualToString:@"resume_deadline"];
+                [resultCode isEqualToString:@"resume_deadline"] ||
+                [resultCode isEqualToString:@"image_interrupted"];
             id refundedValue = result[@"refunded"];
             id coinsRefundedValue = result[@"coins_refunded"];
             self->_lastImageEditFailureRefunded =
@@ -2521,6 +2522,24 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 }
 
 - (void)finishImageEditWithImages:(NSArray<UIImage *> *)editedImages error:(NSString *)errorMessage {
+    // Interrupted before delivery / resume deadline: no IOU, no error
+    // card — silently retry with a fresh client_request_id (the old
+    // charge was refunded or never settled). Bounded like transient.
+    if (errorMessage.length > 0 && _lastImageEditResumeDeadline &&
+        _imageEditRetryCount < 2) {
+        _imageEditRetryCount++;
+        _lastImageEditResumeDeadline = NO;
+        _imageEditClientRequestID = [NSUUID UUID].UUIDString;
+        [self updateImageEditProgress:_imageEditProgress status:[NSString stringWithFormat:
+            NSLocalizedString(@"EZImageGen.RetryingFormat", nil), (long)_imageEditRetryCount]];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            if (!self.viewIfLoaded.window || !self->_isEditingImage) return;
+            self->_isRetryingImageEdit = YES;
+            [self sendImageEditTapped];
+        });
+        return;
+    }
     if (errorMessage.length > 0 && [self shouldRetryLastImageEditFailure]) {
         _imageEditRetryCount++;
         [self updateImageEditProgress:_imageEditProgress status:[NSString stringWithFormat:

@@ -234,8 +234,9 @@ static NSString *const kStoreSupabaseURL   = @"https://spuoimtqofhbdzosrbng.supa
 
 static NSString *const kDailyCoinsEndpoint = @"/functions/v1/claim-daily-coins";
 
-// Extra header room for the Earn Free Coins button under the claim button.
-static const CGFloat kEarnCoinsRowHeight = 28.0;
+// Breathing room between the controls/promo area and the balance row.
+// (Earn Free Coins lives in the footer now; this row is just spacing.)
+static const CGFloat kEarnCoinsRowHeight = 8.0;
 
 // Web store palette (ezcompleteai.com/store) — the app store mirrors it.
 static UIColor *EZStoreNavyColor(void) { return [UIColor colorWithRed:0.043 green:0.114 blue:0.200 alpha:1.0]; }        // #0B1D33
@@ -304,13 +305,13 @@ static NSString *const kTierUltraAnnual    = @"ultra_annual";
 // Headline + sub-line + a live "Ends in" countdown row.
 // Banner height is measured from the server title/body at full font size
 // (see promoBannerHeight) — long sale copy wraps instead of shrinking.
-static CGFloat const kPromoBannerHeadlineFontSize = 22.0;
-static CGFloat const kPromoBannerSubtextFontSize  = 16.0;
+static CGFloat const kPromoBannerHeadlineFontSize = 19.0;
+static CGFloat const kPromoBannerSubtextFontSize  = 14.0;
 
 // Height of the hero web store button, and the vertical space it takes at
 // the top of the header while it is showing: 12 above + button + 12 below.
-static CGFloat const kWebStoreButtonHeight = 76.0;
-static CGFloat const kWebStoreSlotHeight = 100.0;
+static CGFloat const kWebStoreButtonHeight = 56.0;
+static CGFloat const kWebStoreSlotHeight = 80.0;
 
 // NSUserDefaults keys. The season override is a debug aid (cosmetic only);
 // the web store URL cache lets the hero button appear before the daily-coins
@@ -757,6 +758,10 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 @property (nonatomic, strong) UILabel     *subtitleLabel;
 
+@property (nonatomic, strong) UILabel     *amountLabel;   // big coin amount, the card's headline number
+
+@property (nonatomic, strong) UILabel     *baseLabel;     // strikethrough regular amount during a sale
+
 @property (nonatomic, strong) UILabel     *priceLabel;
 
 @property (nonatomic, strong) UILabel     *badgeLabel;
@@ -831,11 +836,11 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         self.titleLabel = [[UILabel alloc] init];
 
-        self.titleLabel.font      = [UIFont boldSystemFontOfSize:20];
+        self.titleLabel.font      = [UIFont boldSystemFontOfSize:16];
 
         self.titleLabel.textColor = [UIColor whiteColor];
 
-        self.titleLabel.numberOfLines = 2;
+        self.titleLabel.numberOfLines = 1;
         self.titleLabel.adjustsFontSizeToFitWidth = YES;
         self.titleLabel.minimumScaleFactor = 0.75;
 
@@ -847,13 +852,28 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         
         self.subtitleLabel.minimumScaleFactor = 0.5;
 
-        self.subtitleLabel.font          = [UIFont systemFontOfSize:15];
+        self.subtitleLabel.font          = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
 
         self.subtitleLabel.textColor     = EZStoreMutedColor();
 
-        self.subtitleLabel.numberOfLines = 3;
+        self.subtitleLabel.numberOfLines = 2;
 
         [self.cardView addSubview:self.subtitleLabel];
+
+        self.amountLabel = [[UILabel alloc] init];
+        self.amountLabel.font = [UIFont systemFontOfSize:29 weight:UIFontWeightHeavy];
+        self.amountLabel.textColor = EZStoreGoldColor();
+        self.amountLabel.numberOfLines = 1;
+        self.amountLabel.adjustsFontSizeToFitWidth = YES;
+        self.amountLabel.minimumScaleFactor = 0.55;
+        [self.cardView addSubview:self.amountLabel];
+
+        self.baseLabel = [[UILabel alloc] init];
+        self.baseLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+        self.baseLabel.textColor = [UIColor colorWithRed:0.843 green:0.890 blue:0.941 alpha:1.0]; // light, readable strikethrough
+        self.baseLabel.numberOfLines = 1;
+        self.baseLabel.hidden = YES;
+        [self.cardView addSubview:self.baseLabel];
 
         self.priceLabel = [[UILabel alloc] init];
 
@@ -869,13 +889,13 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         self.badgeLabel = [[UILabel alloc] init];
 
-        self.badgeLabel.font                        = [UIFont boldSystemFontOfSize:10];
+        self.badgeLabel.font                        = [UIFont boldSystemFontOfSize:11];
 
         self.badgeLabel.textColor                   = [UIColor whiteColor];
 
         self.badgeLabel.textAlignment               = NSTextAlignmentCenter;
 
-        self.badgeLabel.layer.cornerRadius          = 8;
+        self.badgeLabel.layer.cornerRadius          = 10;
 
         self.badgeLabel.layer.masksToBounds         = YES;
 
@@ -918,6 +938,9 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         self.actionButton.layer.cornerRadius  = 10;
 
         self.actionButton.titleLabel.font     = [UIFont boldSystemFontOfSize:16];
+        self.actionButton.titleLabel.numberOfLines   = 2;
+        self.actionButton.titleLabel.textAlignment   = NSTextAlignmentCenter;
+        self.actionButton.titleLabel.lineBreakMode   = NSLineBreakByWordWrapping;
 
         [self.actionButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
 
@@ -1001,7 +1024,42 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     self.titleLabel.text      = item.title;
 
-    self.subtitleLabel.text   = [item.subtitle componentsSeparatedByString:@"\n"].firstObject;
+    // Big coin amount: the subtitle's first line is the coins line in
+    // every locale ("2,000 coins / month"); during a top-up sale it
+    // already carries the multiplied amount the server grants.
+    // Subscription amounts stay the recurring amount — the sale
+    // multiplier is first-period only and the badge/includes say so.
+    NSString *coinsLine = [item.subtitle componentsSeparatedByString:@"\n"].firstObject ?: @"";
+    self.amountLabel.text = coinsLine;
+
+    BOOL saleTopUp = item.type == EZStoreItemTypeTopUp && item.saleMultiplier > 1 && item.saleBaseCoins > 0;
+    if (saleTopUp) {
+        NSNumberFormatter *formatter = [NSNumberFormatter new];
+        formatter.numberStyle = NSNumberFormatterDecimalStyle;
+        NSString *base = [formatter stringFromNumber:@(item.saleBaseCoins)] ?: @"";
+        self.baseLabel.attributedText = [[NSAttributedString alloc] initWithString:base attributes:@{
+            NSStrikethroughStyleAttributeName: @(NSUnderlineStyleSingle),
+            NSFontAttributeName: self.baseLabel.font,
+            NSForegroundColorAttributeName: [UIColor colorWithRed:0.843 green:0.890 blue:0.941 alpha:1.0],
+        }];
+        self.baseLabel.hidden = NO;
+    } else {
+        self.baseLabel.attributedText = nil;
+        self.baseLabel.hidden = YES;
+    }
+
+    // One short includes line, nothing else.
+    if (item.type == EZStoreItemTypeSubscription) {
+        if (item.saleMultiplier > 1 && !item.isCurrentPlan) {
+            NSString *fmt = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesSaleFormat", nil, [NSBundle mainBundle], @"%ldX first period \u2022 VIP machines", @"Store card includes line during a sale; %ld is the multiplier");
+            self.subtitleLabel.text = [NSString stringWithFormat:fmt, (long)item.saleMultiplier];
+        } else {
+            self.subtitleLabel.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesVIP", nil, [NSBundle mainBundle], @"Includes VIP machines", @"Store subscription card includes line");
+        }
+    } else {
+        NSArray<NSString *> *lines = [item.subtitle componentsSeparatedByString:@"\n"];
+        self.subtitleLabel.text = lines.count > 1 ? lines[1] : nil;
+    }
 
     self.priceLabel.text      = item.priceString;
 
@@ -1037,7 +1095,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     }
 
-    if (item.badgeText.length > 0 && item.badgeFootnoteText.length > 0) {
+    if (NO) {
 
         self.footnoteLabel.text   = item.badgeFootnoteText;
         self.footnoteLabel.hidden = NO;
@@ -1056,7 +1114,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     self.annualButton.hidden = !twoButtons;
 
-    self.priceLabel.hidden   = twoButtons;
+    self.priceLabel.hidden   = YES;
 
     if (twoButtons) {
 
@@ -1070,37 +1128,14 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         NSString *annualTitle = [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.AnnualButtonFormat", nil, [NSBundle mainBundle], @"Yearly %@", @"Yearly option button on a store card"), item.annualPriceString];
 
-        if (item.annualSavingsString.length > 0) {
+        [self.annualButton setAttributedTitle:nil forState:UIControlStateNormal];
 
-            // The yearly button also states what it saves against paying
-            // monthly, on a smaller second line.
-            NSString *savingsLine = [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.AnnualSavingsFormat", nil, [NSBundle mainBundle], @"Save %@/yr", @"Yearly savings line on a store card"), item.annualSavingsString];
+        [self.annualButton setTitle:annualTitle forState:UIControlStateNormal];
 
-            NSMutableParagraphStyle *centered = [[NSMutableParagraphStyle alloc] init];
-
-            centered.alignment = NSTextAlignmentCenter;
-
-            NSAttributedString *title = [[NSAttributedString alloc] initWithString:annualTitle attributes:@{ NSFontAttributeName: [UIFont boldSystemFontOfSize:16], NSParagraphStyleAttributeName: centered }];
-
-            NSAttributedString *savings = [[NSAttributedString alloc] initWithString:savingsLine attributes:@{ NSFontAttributeName: [UIFont systemFontOfSize:10.5], NSParagraphStyleAttributeName: centered }];
-
-            NSMutableAttributedString *combined = [[NSMutableAttributedString alloc] initWithAttributedString:title];
-
-            [combined appendAttributedString:[[NSAttributedString alloc] initWithString:@"\n"]];
-
-            [combined appendAttributedString:savings];
-
-            [self.annualButton setAttributedTitle:combined forState:UIControlStateNormal];
-
-        } else {
-
-            [self.annualButton setAttributedTitle:nil forState:UIControlStateNormal];
-
-            [self.annualButton setTitle:annualTitle forState:UIControlStateNormal];
-
-        }
-
-        self.annualButton.backgroundColor = EZStoreNavyColor();
+        // Yearly and Monthly are two equal choices: same size, same
+        // style. A dark yearly button next to a bright monthly one
+        // read as disabled.
+        self.annualButton.backgroundColor = EZStoreSkyColor();
 
         [self.annualButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
 
@@ -1118,7 +1153,10 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     } else if (item.type == EZStoreItemTypeSubscription) {
 
-        [self.actionButton setTitle:NSLocalizedString(@"EZCoinStore.Subscribe", @"Subscribe button title") forState:UIControlStateNormal];
+        NSString *subscribeTitle = item.priceString.length > 0
+            ? item.priceString
+            : NSLocalizedString(@"EZCoinStore.Subscribe", @"Subscribe button title");
+        [self.actionButton setTitle:subscribeTitle forState:UIControlStateNormal];
 
         self.actionButton.backgroundColor = EZStoreSkyColor();
         [self.actionButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
@@ -1127,7 +1165,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     } else {
 
-        [self.actionButton setTitle:NSLocalizedString(@"EZCoinStore.BuyNow", @"Buy now button title") forState:UIControlStateNormal];
+        [self.actionButton setTitle:(item.priceString.length > 0 ? item.priceString : NSLocalizedString(@"EZCoinStore.BuyNow", @"Buy now button title")) forState:UIControlStateNormal];
 
         self.actionButton.backgroundColor = EZStoreGoldColor();
         [self.actionButton setTitleColor:EZStoreNavyColor() forState:UIControlStateNormal];
@@ -1198,80 +1236,59 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     [super layoutSubviews];
 
-    CGFloat cellPadding  = 20;
+    CGFloat cellPadding = 16;
+    CGFloat cardWidth   = self.contentView.bounds.size.width - 32;
+    CGFloat cardHeight  = self.contentView.bounds.size.height - 16;
+    self.cardView.frame = CGRectMake(16, 8, cardWidth, cardHeight);
 
-    CGFloat cardWidth    = self.contentView.bounds.size.width - 32;
-
-    CGFloat cardHeight   = self.contentView.bounds.size.height - 16;
-
-    self.cardView.frame  = CGRectMake(16, 8, cardWidth, cardHeight);
-
-    // The purchase button owns the bottom of every card. Center artwork in the
-    // information area above it, rather than the entire card, so shorter
-    // top-up cards do not make the coin appear to sink toward the bottom.
-    CGFloat buttonHeight = 40;
-    CGFloat actionTop = cardHeight - buttonHeight - cellPadding;
-    // The recommendation title owns a strip at the top of the card;
-    // everything else slides down under it (the row is taller by the
-    // same amount — see heightForRowAtIndexPath).
-    CGFloat recommendationShift = self.showsRecommendation ? 28 : 0;
-    self.recommendedLabel.frame = CGRectMake(cellPadding, 6, cardWidth - cellPadding * 2, 24);
-    CGFloat infoTop = cellPadding + recommendationShift;
-    CGFloat infoBottom = MAX(infoTop, actionTop - 8);
-    CGFloat infoHeight = infoBottom - infoTop;
-    CGFloat coinSize = 56;
-    CGFloat coinY = infoTop + (infoHeight - coinSize) / 2.0;
-    self.coinImageView.frame = CGRectMake(cellPadding, coinY, coinSize, coinSize);
-
-    CGFloat textX = coinSize + cellPadding * 2;
-
-    // Reserve a flexible right column for prices and sale text. It wraps
-    // localized content instead of clipping it on narrow screens.
-    CGFloat rightColumnWidth = MIN(140, MAX(112, floor(cardWidth * 0.34)));
-    CGFloat rightX = cardWidth - rightColumnWidth - cellPadding;
-    CGFloat textW = MAX(92, rightX - textX - 8);
-
-    self.titleLabel.frame    = CGRectMake(textX, cellPadding + recommendationShift, textW, 40);
-
-    self.subtitleLabel.frame = CGRectMake(textX, cellPadding + 42 + recommendationShift, textW, 54);
-
-    self.priceLabel.frame = CGRectMake(rightX, cellPadding + recommendationShift, rightColumnWidth, 38);
-
-    self.badgeLabel.frame = CGRectMake(rightX, cellPadding + 42 + recommendationShift, rightColumnWidth, 30);
-
-    // The footnote fills whatever room is left above the purchase button, so
-    // short top-up cards get a line or two and the taller subscription cards
-    // (promo layout) get the full four lines — it never runs under the button.
-    CGFloat footnoteTop    = cellPadding + 74 + recommendationShift;
-    CGFloat footnoteHeight = MAX(0, MIN(48, actionTop - 6 - footnoteTop));
-    self.footnoteLabel.frame = CGRectMake(rightX, footnoteTop, rightColumnWidth, footnoteHeight);
-
-    CGFloat buttonWidth  = cardWidth - cellPadding * 2;
-
+    // Price button(s) own the right column — the only real buttons on
+    // the card. Two terms stack; one term centers.
+    CGFloat buttonWidth  = MIN(132, MAX(108, floor(cardWidth * 0.32)));
+    CGFloat buttonHeight = 42;
+    CGFloat buttonX = cardWidth - cellPadding - buttonWidth;
     if (!self.annualButton.hidden) {
-
-        // Both terms on the card: the yearly button is small on the left,
-        // the monthly button is the wide primary action on the right.
-        CGFloat buttonGap   = 8;
-        CGFloat yearlyWidth = floor((buttonWidth - buttonGap) * 0.36);
-        self.annualButton.frame = CGRectMake(cellPadding, actionTop, yearlyWidth, buttonHeight);
-        self.actionButton.frame = CGRectMake(cellPadding + yearlyWidth + buttonGap, actionTop, buttonWidth - yearlyWidth - buttonGap, buttonHeight);
-
-    } else if (self.subscriptionCard) {
-
-        // A subscription with no yearly term (Basic Weekly): its Subscribe
-        // button takes the same frame the monthly button gets on the
-        // two-button cards, not the full card width.
-        CGFloat buttonGap   = 8;
-        CGFloat yearlyWidth = floor((buttonWidth - buttonGap) * 0.36);
-        self.actionButton.frame = CGRectMake(cellPadding + yearlyWidth + buttonGap, actionTop, buttonWidth - yearlyWidth - buttonGap, buttonHeight);
-        self.annualButton.frame = CGRectZero;
-
+        CGFloat stackHeight = buttonHeight * 2 + 8;
+        CGFloat stackY = (cardHeight - stackHeight) / 2.0;
+        self.actionButton.frame = CGRectMake(buttonX, stackY, buttonWidth, buttonHeight);
+        self.annualButton.frame = CGRectMake(buttonX, stackY + buttonHeight + 8, buttonWidth, buttonHeight);
     } else {
-
-        self.actionButton.frame = CGRectMake(cellPadding, cardHeight - buttonHeight - cellPadding, buttonWidth, buttonHeight);
+        self.actionButton.frame = CGRectMake(buttonX, (cardHeight - buttonHeight) / 2.0, buttonWidth, buttonHeight);
         self.annualButton.frame = CGRectZero;
+    }
+    self.actionButton.layer.cornerRadius = buttonHeight / 2.0;
+    self.annualButton.layer.cornerRadius = buttonHeight / 2.0;
 
+    // Coin art left, centered.
+    CGFloat coinSize = 52;
+    self.coinImageView.frame = CGRectMake(cellPadding, (cardHeight - coinSize) / 2.0, coinSize, coinSize);
+    self.coinImageView.layer.cornerRadius = coinSize / 2.0;
+
+    // Text column: name, strikethrough base (sale top-ups), big amount,
+    // includes line. Vertically centered as one block.
+    CGFloat textX = cellPadding + coinSize + 14;
+    CGFloat textW = MAX(80, buttonX - 12 - textX);
+    CGFloat titleH = 20, baseH = self.baseLabel.hidden ? 0 : 17, amountH = 36, includesH = 18;
+    CGFloat blockH = titleH + baseH + amountH + includesH;
+    CGFloat y = (cardHeight - blockH) / 2.0;
+    self.titleLabel.frame    = CGRectMake(textX, y, textW, titleH); y += titleH;
+    self.baseLabel.frame     = CGRectMake(textX, y, textW, baseH);  y += baseH;
+    self.amountLabel.frame   = CGRectMake(textX, y, textW, amountH); y += amountH;
+    self.subtitleLabel.frame = CGRectMake(textX, y, textW, includesH);
+
+    self.priceLabel.frame = CGRectZero;
+    self.footnoteLabel.frame = CGRectZero;
+    self.recommendedLabel.frame = CGRectZero;
+
+    // Small corner badge overlapping the card's top-left — a label,
+    // never a full-width pill that reads as a fake button.
+    if (!self.badgeLabel.hidden && self.badgeLabel.text.length > 0) {
+        CGSize badgeTextSize = [self.badgeLabel.text sizeWithAttributes:@{ NSFontAttributeName: self.badgeLabel.font }];
+        CGFloat badgeWidth = MIN(cardWidth * 0.55, ceil(badgeTextSize.width) + 16);
+        CGFloat badgeHeight = badgeTextSize.width + 16 > cardWidth * 0.55 ? 32 : 20;
+        self.badgeLabel.frame = CGRectMake(-4, -8, badgeWidth, badgeHeight);
+        [self.cardView bringSubviewToFront:self.badgeLabel];
+    } else {
+        self.badgeLabel.frame = CGRectZero;
     }
 
 }
@@ -2142,12 +2159,11 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
             item.badgeText      = [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.LdxCoins", nil), (long)multiplier];
             item.accentColor    = [self saleAccentColor]; // matches the top-up sale styling
 
-            // Spell out the term on the card itself, not only in the footer:
-            // the server credits the multiplier on the first billing period
-            // (paypal-webhook, ACTIVATED events), never on renewals.
-            NSString *firstPeriodFormat = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Sale.FirstPeriodCardFormat", nil, NSBundle.mainBundle, @"First billing period gets %ldX coins", @"Subscription sale card fine print; %ld is the sale multiplier");
-
-            item.badgeFootnoteText = [NSString stringWithFormat:firstPeriodFormat, (long)multiplier];
+            // No per-card footnote: the first-billing-period term (the
+            // server credits the multiplier on the first billing period
+            // only, never on renewals) is stated once, in the sale
+            // banner at the top of the store. Repeating it on every
+            // card was clutter.
 
         }
 
@@ -2199,8 +2215,19 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         basic.planOrPackageID = kTierBasic;
     } else {
         basic.title           = NSLocalizedString(@"EZCoinStore.Tier.BasicWeekly", @"Basic weekly subscription tier name");
-        basic.subtitle        = NSLocalizedString(@"EZCoinStore.Tier.BasicWeeklySubtitle", @"Basic weekly subscription description");
-        basic.priceString     = NSLocalizedString(@"EZCoinStore.Tier.BasicWeeklyPrice", @"Basic weekly subscription price");
+        // The price string is "<price> \u2022 <coins>" in every locale.
+        // Split it so the card reads like every other tier — coins line
+        // under the name, price on the Subscribe button — instead of a
+        // tagline plus a duplicated red price block.
+        NSString *basicWeeklyPrice = NSLocalizedString(@"EZCoinStore.Tier.BasicWeeklyPrice", @"Basic weekly subscription price");
+        NSArray<NSString *> *basicWeeklyParts = [basicWeeklyPrice componentsSeparatedByString:@"\u2022"];
+        if (basicWeeklyParts.count == 2) {
+            basic.priceString = [basicWeeklyParts[0] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+            basic.subtitle    = [basicWeeklyParts[1] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        } else {
+            basic.subtitle    = NSLocalizedString(@"EZCoinStore.Tier.BasicWeeklySubtitle", @"Basic weekly subscription description");
+            basic.priceString = basicWeeklyPrice;
+        }
         basic.planOrPackageID = kTierBasicWeekly;
     }
     basic.type            = EZStoreItemTypeSubscription;
@@ -2507,6 +2534,17 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 }
 
 - (NSString *)promoSubtextText {
+    // One short line stating the sale terms, derived from the live
+    // multiplier so it always matches what is granted. The server body
+    // is a paragraph that repeats this (and the web button above it);
+    // it is only shown for a sale with no multiplier, where this line
+    // would not describe the offer.
+    id multiplierValue = self.activeSale[@"multiplier"];
+    NSInteger multiplier = [multiplierValue respondsToSelector:@selector(integerValue)] ? [multiplierValue integerValue] : 1;
+    if (self.activeSale && multiplier > 1) {
+        NSString *saleFormat = NSLocalizedStringWithDefaultValue(@"EZCoinStore.WebStore.SaleLineFormat", nil, NSBundle.mainBundle, @"%ldX COINS on every pack + your first subscription period", @"Sale terms line; %ld is the multiplier");
+        return [NSString stringWithFormat:saleFormat, (long)multiplier];
+    }
     NSString *saleSubtext = [self.activeSale[@"body"] isKindOfClass:[NSString class]] ? self.activeSale[@"body"] : nil;
     return saleSubtext.length ? saleSubtext : NSLocalizedString(@"EZCoinStore.Promo.Subtitle", @"Promo banner subtitle");
 }
@@ -2530,7 +2568,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         + [self promoTextHeightForText:[self promoSubtextText]
                                   font:[UIFont boldSystemFontOfSize:kPromoBannerSubtextFontSize]
                                  width:textWidth];
-    if (dateFromISO8601String(self.activeSale[@"ends_at"])) height += 6 + 30;
+    if (dateFromISO8601String(self.activeSale[@"ends_at"])) height += 6 + 26;
     return height + 10;
 }
 
@@ -2624,9 +2662,9 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         UILabel *countdownLabel = [[UILabel alloc]
 
-            initWithFrame:CGRectMake(12, subtextY + subtextHeight + 6, textWidth, 30)];
+            initWithFrame:CGRectMake(12, subtextY + subtextHeight + 6, textWidth, 26)];
 
-        countdownLabel.font          = [UIFont monospacedDigitSystemFontOfSize:16 weight:UIFontWeightHeavy];
+        countdownLabel.font          = [UIFont monospacedDigitSystemFontOfSize:14 weight:UIFontWeightHeavy];
 
         countdownLabel.textColor     = [UIColor whiteColor];
 
@@ -2638,7 +2676,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         countdownLabel.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.22];
 
-        countdownLabel.layer.cornerRadius = 15;
+        countdownLabel.layer.cornerRadius = 13;
 
         countdownLabel.layer.masksToBounds = YES;
 
@@ -2647,30 +2685,6 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         self.saleCountdownLabel = countdownLabel;
 
         [self updateSaleCountdownLabelWithSecondsRemaining:MAX(0, [saleEndDate timeIntervalSinceNow])];
-
-    }
-
-    // Slow, gentle pulse — enough to catch the eye scrolling past, not
-
-    // frantic enough to look like a rendering glitch. Skipped under Reduce Motion.
-
-    CABasicAnimation *pulseAnimation = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
-
-    pulseAnimation.fromValue          = @1.0;
-
-    pulseAnimation.toValue            = @1.05;
-
-    pulseAnimation.duration           = 0.85;
-
-    pulseAnimation.autoreverses       = YES;
-
-    pulseAnimation.repeatCount        = HUGE_VALF;
-
-    pulseAnimation.timingFunction     = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-
-    if (!UIAccessibilityIsReduceMotionEnabled()) {
-
-        [headlineLabel.layer addAnimation:pulseAnimation forKey:@"promoPulse"];
 
     }
 
@@ -2701,12 +2715,10 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     self.storeTitleRowHeight = titleTextHeight + 16.0;
     CGFloat titleRowHeight = self.storeTitleRowHeight;
 
-    CGFloat headerHeight = titleRowHeight + 62 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight;
-
-    // Winter gets a decoration strip at the bottom of the header: a snowman
-    // between two evergreens, in the empty band above the first section.
-    CGFloat decorHeight = self.season.kind == EZCoinStoreSeasonKindWinterHoliday ? 88.0 : 0.0;
-    headerHeight += decorHeight;
+    // Balance row, plus the low-coins warning row only while it shows —
+    // no decorated empty band above the first section.
+    CGFloat balanceZoneHeight = self.showLowCoinsWarning ? 62.0 : 38.0;
+    CGFloat headerHeight = titleRowHeight + balanceZoneHeight + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight;
 
     // Leave enough clearance above the balance label for the floating
 
@@ -2782,31 +2794,6 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     }
 
     [self.headerView addSubview:self.warningLabel];
-
-    if (decorHeight > 0) {
-
-        CGFloat stripY = headerHeight - decorHeight;
-        CGFloat viewWidth = self.view.bounds.size.width;
-
-        UIImageView *leftTree = [[UIImageView alloc] initWithImage:[EZCoinStoreSeason evergreenImage]];
-        leftTree.frame = CGRectMake(26, stripY + 16, 46, 64);
-        leftTree.contentMode = UIViewContentModeScaleAspectFit;
-        leftTree.userInteractionEnabled = NO;
-        [self.headerView addSubview:leftTree];
-
-        UIImageView *snowman = [[UIImageView alloc] initWithImage:[EZCoinStoreSeason snowmanImage]];
-        snowman.frame = CGRectMake((viewWidth - 56) / 2.0, stripY + 5, 56, 78);
-        snowman.contentMode = UIViewContentModeScaleAspectFit;
-        snowman.userInteractionEnabled = NO;
-        [self.headerView addSubview:snowman];
-
-        UIImageView *rightTree = [[UIImageView alloc] initWithImage:[EZCoinStoreSeason evergreenImage]];
-        rightTree.frame = CGRectMake(viewWidth - 26 - 46, stripY + 16, 46, 64);
-        rightTree.contentMode = UIViewContentModeScaleAspectFit;
-        rightTree.userInteractionEnabled = NO;
-        [self.headerView addSubview:rightTree];
-
-    }
 
     self.usageLogButton = [UIButton buttonWithType:UIButtonTypeSystem];
     [self.usageLogButton setImage:[UIImage systemImageNamed:@"clock.arrow.circlepath"] forState:UIControlStateNormal];
@@ -2896,11 +2883,6 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     self.tableView.tableHeaderView  = self.headerView;
 
-    // While a sale runs, one fine-print line at the bottom of the
-
-    // store: subscription sale bonuses land on the first billing
-
-    // period only.
     [self installStoreFooter];
 
     self.tableView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -3030,31 +3012,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
 
-    // Subscription cards (section 0) need extra room only when the promo
-
-    // badge + footnote are showing; top-ups (section 1) still just show the
-
-    // short "BUY 1 GET 1" badge and never need the taller layout.
-
-    CGFloat height = (indexPath.section == 0 && self.isPromoActive) ? 222 : 184;
-
-    // The recommended plan's card carries its title strip on top.
-    if (indexPath.section == 0 && indexPath.row < (NSInteger)self.items.count) {
-
-        EZStoreItem *item = self.items[indexPath.row];
-
-        if ([self itemShowsRecommendation:item]) height += 28;
-
-    }
-
-    // Sale fine print under the badge needs its strip: the restyle's
-    // larger card padding left 184pt cards (top-up sale cards) only 8pt
-    // for the footnote, clipping "Normally N coins" almost entirely.
-    NSInteger itemIndex = indexPath.section == 0 ? indexPath.row : self.visibleSubscriptionCount + indexPath.row;
-    if (height == 184 && itemIndex >= 0 && itemIndex < (NSInteger)self.items.count
-        && self.items[itemIndex].badgeFootnoteText.length > 0) height += 16;
-
-    return height;
+    // Compact rows: name, big coin amount, includes line, price button.
+    return 132;
 
 }
 
@@ -3067,13 +3026,11 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 - (BOOL)itemShowsRecommendation:(EZStoreItem *)item {
 
-    // Only the recommended plan carries the title, and only while it
-    // is the selected one — choosing another plan removes it, tapping
-    // back brings it back. No recommendation at all for someone who
-    // already has a plan.
-    return self.recommendedPlanTier.length > 0
-        && [self itemIsSelectedPlan:item]
-        && [item.planOrPackageID isEqualToString:self.recommendedPlanTier];
+    // The "A great plan for you" title is gone — the selected plan's
+    // accent border is the only highlight. Kept as a method so the
+    // selection plumbing stays in one place.
+    (void)item;
+    return NO;
 
 }
 
@@ -3217,9 +3174,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 }
 
 // Footer under the top-ups: Earn Free Coins + Usage Log side by side
-// (two buttons, their own section), plus the sale fine print while a
-// sale runs. Keeps every header action reachable with no third button
-// in the header.
+// (two buttons, their own section). Keeps every header action
+// reachable with no third button in the header.
 - (void)installStoreFooter {
     if (!self.earnCoinsButton) {
         self.earnCoinsButton = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -3232,7 +3188,7 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         self.earnCoinsButton.translatesAutoresizingMaskIntoConstraints = NO;
     }
     CGFloat width = CGRectGetWidth(self.view.bounds);
-    CGFloat footerHeight = 64 + (self.activeSale ? 34 : 0);
+    CGFloat footerHeight = 64;
     UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, footerHeight)];
     footer.backgroundColor = [UIColor clearColor];
     [self.earnCoinsButton removeFromSuperview];
@@ -3255,14 +3211,6 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
         [constraints addObject:[self.earnCoinsButton.trailingAnchor constraintLessThanOrEqualToAnchor:footer.trailingAnchor constant:-16]];
     }
     [NSLayoutConstraint activateConstraints:constraints];
-    if (self.activeSale) {
-        UILabel *saleNote = [[UILabel alloc] initWithFrame:CGRectMake(16, 60, width - 32, 34)];
-        saleNote.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Sale.FirstPeriodNote", nil, NSBundle.mainBundle, @"Subscription sale bonus: first billing period only.", nil);
-        saleNote.font = [UIFont systemFontOfSize:11];
-        saleNote.textColor = [UIColor colorWithWhite:1 alpha:.55];
-        saleNote.textAlignment = NSTextAlignmentCenter;
-        [footer addSubview:saleNote];
-    }
     self.tableView.tableFooterView = footer;
 }
 
@@ -3597,9 +3545,9 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
         self.webStoreButton = [UIButton buttonWithType:UIButtonTypeCustom];
 
-        // The hero of the store: TestFlight builds can only buy through the
-        // website, and sideloaded builds get the sale here too. Two lines —
-        // the call to action, and while a sale runs, what it is worth.
+        // TestFlight builds can only buy through the website, and
+        // sideloaded builds get the sale here too. One line — the call
+        // to action; sale terms are stated once in the banner below.
         [self.webStoreButton setAttributedTitle:[self webStoreButtonTitle] forState:UIControlStateNormal];
 
         self.webStoreButton.titleLabel.numberOfLines = 0;
@@ -3689,7 +3637,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 }
 
-// Headline plus, while a server sale is live, one line saying what it is worth.
+// One line: the call to action. While a sale runs, its terms are
+// stated once in the sale banner below — not repeated here.
 - (NSAttributedString *)webStoreButtonTitle {
 
     NSMutableParagraphStyle *paragraph = [[NSMutableParagraphStyle alloc] init];
@@ -3700,35 +3649,13 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
     NSString *headline = NSLocalizedStringWithDefaultValue(@"EZCoinStore.WebStore.Title", nil, NSBundle.mainBundle, @"Buy coins on our website", @"Web store button headline");
 
-    NSMutableAttributedString *title = [[NSMutableAttributedString alloc] initWithString:headline attributes:@{
+    return [[NSAttributedString alloc] initWithString:headline attributes:@{
 
         NSFontAttributeName:            [UIFont systemFontOfSize:21.0 weight:UIFontWeightHeavy],
         NSForegroundColorAttributeName: textColor,
         NSParagraphStyleAttributeName:  paragraph,
 
     }];
-
-    id multiplierValue = self.activeSale[@"multiplier"];
-
-    NSInteger multiplier = [multiplierValue respondsToSelector:@selector(integerValue)] ? [multiplierValue integerValue] : 1;
-
-    if (multiplier > 1) {
-
-        NSString *saleFormat = NSLocalizedStringWithDefaultValue(@"EZCoinStore.WebStore.SaleLineFormat", nil, NSBundle.mainBundle, @"%ldX COINS on every pack + your first subscription period", @"Second line of the web store button during a sale; %ld is the multiplier");
-
-        NSString *saleLine = [@"\n" stringByAppendingString:[NSString stringWithFormat:saleFormat, (long)multiplier]];
-
-        [title appendAttributedString:[[NSAttributedString alloc] initWithString:saleLine attributes:@{
-
-            NSFontAttributeName:            [UIFont systemFontOfSize:13.0 weight:UIFontWeightBold],
-            NSForegroundColorAttributeName: textColor,
-            NSParagraphStyleAttributeName:  paragraph,
-
-        }]];
-
-    }
-
-    return title;
 
 }
 

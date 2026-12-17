@@ -267,7 +267,21 @@ static NSDate *EZUDateFromISO(NSString *isoTimestamp) {
 static NSArray<NSDictionary *> *EZUDedupedRows(NSArray<NSDictionary *> *rows) {
     NSMutableArray<NSDictionary *> *kept = [NSMutableArray array];
     NSMutableSet<NSDictionary *> *matchedRealRows = [NSMutableSet set];
+    NSMutableSet<NSString *> *seenRequestIDs = [NSMutableSet set];
+    NSMutableSet<NSString *> *seenRowIDs = [NSMutableSet set];
     for (NSDictionary *row in rows) {
+        // One row per request: exact id / client_request_id duplicates
+        // (overlapping pages, reserve replays) collapse to the first,
+        // newest copy.
+        NSString *rowID = safeString(row[@"id"]);
+        if (rowID.length && [seenRowIDs containsObject:rowID]) continue;
+        if (rowID.length) [seenRowIDs addObject:rowID];
+        NSString *requestID = safeString(row[@"client_request_id"]);
+        BOOL terminal = ![safeString(row[@"status"]) isEqualToString:@"pending"];
+        if (requestID.length && terminal) {
+            if ([seenRequestIDs containsObject:requestID]) continue;
+            [seenRequestIDs addObject:requestID];
+        }
         NSString *feature = safeString(row[@"feature"]);
         BOOL placeholder = [safeString(row[@"status"]) isEqualToString:@"pending"] &&
             ([feature isEqualToString:@"image_low"] ||
@@ -275,20 +289,30 @@ static NSArray<NSDictionary *> *EZUDedupedRows(NSArray<NSDictionary *> *rows) {
              [feature isEqualToString:@"image_high"]);
         if (placeholder) {
             NSDate *placeholderDate = EZUDateFromISO(safeString(row[@"created_at"]));
+            // Stale in-progress sweep: a placeholder older than 10 minutes
+            // is not in flight (the server sweeper settles/refunds by
+            // then); showing "In progress…" forever is the bug.
+            if (placeholderDate &&
+                [[NSDate date] timeIntervalSinceDate:placeholderDate] > 600) continue;
+            NSString *placeholderPrompt = [safeString(row[@"prompt"])
+                stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
             BOOL superseded = NO;
             for (NSDictionary *other in rows) {
                 if (other == row || [matchedRealRows containsObject:other]) continue;
                 if ([safeString(other[@"status"]) isEqualToString:@"pending"]) continue;
                 if (![safeString(other[@"feature"]) hasPrefix:@"image_"]) continue;
-                if (![safeString(other[@"prompt"]) isEqualToString:safeString(row[@"prompt"])]) continue;
                 if ([safeNumber(other[@"coins_charged"]) integerValue] !=
                     [safeNumber(row[@"coins_charged"]) integerValue]) continue;
+                // The placeholder prompt is truncated to its first
+                // sentence; the real row carries the full prompt, so
+                // exact equality missed every multi-sentence prompt.
+                NSString *otherPrompt = safeString(other[@"prompt"]);
+                if (![otherPrompt isEqualToString:placeholderPrompt] &&
+                    !(placeholderPrompt.length && [otherPrompt hasPrefix:placeholderPrompt])) continue;
                 NSDate *otherDate = EZUDateFromISO(safeString(other[@"created_at"]));
-                // Successor only: a real row from before the placeholder
-                // is an earlier identical job, not this one's result.
                 if (placeholderDate && otherDate &&
-                    [otherDate timeIntervalSinceDate:placeholderDate] >= 0 &&
-                    [otherDate timeIntervalSinceDate:placeholderDate] <= 180) {
+                    [otherDate timeIntervalSinceDate:placeholderDate] >= -60 &&
+                    [otherDate timeIntervalSinceDate:placeholderDate] <= 600) {
                     superseded = YES;
                     [matchedRealRows addObject:other];
                     break;
