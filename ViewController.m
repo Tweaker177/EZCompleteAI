@@ -901,6 +901,19 @@ static BOOL EZImageResultIsRefunded(NSDictionary *result) {
         NSData *frame = [self.pendingBytes copy];
         [self.pendingBytes setLength:0];
         [self consumeFrame:frame];
+        if (!self.finalResult) {
+            // A non-streaming request (variations, n > 1) answers with a
+            // plain JSON body carrying every image together, not SSE
+            // frames.  Accept it as the terminal result instead of
+            // discarding it and resume-polling for the same outcome.
+            id json = [NSJSONSerialization JSONObjectWithData:frame
+                                                      options:0 error:nil];
+            if ([json isKindOfClass:[NSDictionary class]] &&
+                ([json[@"images"] isKindOfClass:[NSArray class]] ||
+                 json[@"error"] || json[@"status"] || json[@"code"])) {
+                self.finalResult = json;
+            }
+        }
     }
     if (self.finalResult) {
         if (EZImageResultIsStillPending(self.finalResult) && [self beginResume]) return;
@@ -5078,8 +5091,18 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                                   completion:(EZImageStreamCompletionBlock)completion
                                   retryCount:(NSInteger)retryCount {
     NSString *model = [body[@"model"] isKindOfClass:[NSString class]] ? body[@"model"] : @"";
-    BOOL supportsImageStreaming = [model hasPrefix:@"gpt-image-"] || [model isEqualToString:@"chatgpt-image-latest"];
+    // Streaming is n=1 only (partial previews of the single result).
+    // Variations go as one non-streaming request that returns every
+    // image together — never a fan-out of per-variation streams.
+    NSInteger variationCount = [body[@"n"] respondsToSelector:@selector(integerValue)]
+        ? [body[@"n"] integerValue] : 1;
+    BOOL supportsImageStreaming = variationCount <= 1 &&
+        ([model hasPrefix:@"gpt-image-"] || [model isEqualToString:@"chatgpt-image-latest"]);
     if (!supportsImageStreaming) {
+        NSMutableDictionary *requestBody = [body mutableCopy];
+        [requestBody removeObjectForKey:@"stream"];
+        [requestBody removeObjectForKey:@"partial_images"];
+        body = requestBody;
         // Same resume contract as the streaming path: a still_pending
         // reply or a dropped connection polls status with the same
         // client_request_id instead of failing the operation. The
