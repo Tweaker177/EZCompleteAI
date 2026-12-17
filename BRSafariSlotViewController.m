@@ -15,7 +15,7 @@
 //     pays out
 //   - 3+ cameras on a paid spin start PHOTO SAFARI: free spins that auto-play on
 //     the reels while each animal that completes a winning line is photographed
-//     into the Field Journal; the multiplier rises with the animals collected (x2 at two, x3 at four, x5 for all five)
+//     into the Field Journal; the multiplier rises with the animals collected (the multiplier equals the animal count: x2 at two up to x5 for all five)
 //     applied to everything the free spins won
 //   - hold SPIN for a second to auto-spin; big wins are snapshotted into a
 //     GIF + video via the shared BRWinGIFRecorder (Save Win button)
@@ -196,7 +196,7 @@ static UIColor *SFChequerColor(void) {
 // Display only: the server decides every payout. Keep in step with PAYS in
 // the edge function if the table is ever retuned.
 static const int kSFPays[8][3] = {
-    {5, 15, 48}, {8, 20, 61}, {10, 27, 79}, {13, 37, 105},
+    {4, 13, 41}, {7, 17, 52}, {10, 27, 79}, {13, 37, 105},
     {20, 61, 166}, {34, 106, 316}, {64, 200, 636}, {127, 421, 1578}
 };
 
@@ -235,7 +235,7 @@ static const int kSFPays[8][3] = {
     footer.textColor = [UIColor colorWithWhite:1 alpha:.82];
     footer.font = [UIFont systemFontOfSize:13];
     footer.text = SFLoc(@"BRSlot.SF.Pays.Rules",
-        @"HOW TO PLAY\n\n• 9 paylines. Matching symbols pay left to right from reel 1: 3, 4 or 5 in a row. Prizes multiply your bet per line.\n• SUN WILDS substitute for every symbol except the camera. Sometimes whole reels turn into a sunset and rise in; neighbouring wild reels join into one big sun. A line that starts with 3 or more suns pays as the acacia.\n• ANIMAL CALLS: a winning line of 3 or more boars, monkeys, giraffes, elephants or leopards makes that animal call out.\n• CAMERAS pay nothing on their own, but every one that lands (on any spin) flies into the film-roll meter above the reels. A full roll pays 4 to 5 times your total bet, then starts over. It remembers its level between visits.\n• PHOTO SAFARI: land 3, 4 or 5 cameras on one paid spin to win 10, 15 or 25 free spins. More cameras retrigger.\n• Suns rise far more often in free spins. Every animal that completes a winning line during free spins is photographed into your Field Journal, once. Two animals make the multiplier ×2, four make it ×3, and the full set of five makes it ×5 — it applies to everything the free spins win.\n• Hold SPIN for a second to start auto-spin. Tap SPIN again to stop.\n• Spins and payouts are decided on the server.");
+        @"HOW TO PLAY\n\n• 9 paylines. Matching symbols pay left to right from reel 1: 3, 4 or 5 in a row. Prizes multiply your bet per line.\n• SUN WILDS substitute for every symbol except the camera. Sometimes whole reels turn into a sunset and rise in; neighbouring wild reels join into one big sun. A line that starts with 3 or more suns pays as the acacia.\n• ANIMAL CALLS: a winning line of 3 or more boars, monkeys, giraffes, elephants or leopards makes that animal call out.\n• CAMERAS pay nothing on their own, but every one that lands (on any spin) flies into the film-roll meter above the reels. A full roll pays 4 to 5 times your total bet, then starts over. It remembers its level between visits.\n• PHOTO SAFARI: land 3, 4 or 5 cameras on one paid spin to win 10, 15 or 25 free spins. More cameras retrigger.\n• Suns rise far more often in free spins. Every animal that completes a winning line during free spins is photographed into your Field Journal, once. The multiplier equals the number of animals — two make it ×2, three ×3, four ×4, and the full set of five ×5 — and it applies to everything the free spins win.\n• Hold SPIN for a second to start auto-spin. Tap SPIN again to stop.\n• Spins and payouts are decided on the server.");
     CGSize fit = [footer sizeThatFits:CGSizeMake(UIScreen.mainScreen.bounds.size.width - 40, CGFLOAT_MAX)];
     UIView *wrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, fit.height + 40)];
     footer.frame = CGRectMake(20, 12, UIScreen.mainScreen.bounds.size.width - 40, fit.height);
@@ -1528,7 +1528,7 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
     [card addSubview:count];
     UILabel *rules = [[UILabel alloc] initWithFrame:CGRectMake(18, 164, card.bounds.size.width - 36, 52)];
     rules.numberOfLines = 3;
-    rules.text = SFLoc(@"BRSlot.SF.Bonus.Rules", @"Every animal that completes a winning line gets photographed into your Field Journal. Two animals make it ×2, four make it ×3 and all five make it ×5 on every free-spin win.");
+    rules.text = SFLoc(@"BRSlot.SF.Bonus.Rules", @"Every animal that completes a winning line gets photographed into your Field Journal. The multiplier equals the number of animals: two make it ×2, three ×3, four ×4 and all five ×5 on every free-spin win.");
     rules.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
     rules.textColor = [UIColor colorWithWhite:1 alpha:0.82]; rules.textAlignment = NSTextAlignmentCenter;
     rules.adjustsFontSizeToFitWidth = YES; rules.minimumScaleFactor = 0.8;
