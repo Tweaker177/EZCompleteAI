@@ -21,6 +21,12 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSString *triggeringFeatureName;
     /// Optional: the feature name that triggered the low-coins state (e.g. "GPT-5 chat")
 
+/// The free-coins-ready notification was tapped: as soon as the status
+/// check confirms a claim is available, claim it so the celebration
+/// popup appears without another tap. If the cooldown is still running
+/// (stale notification), the store just shows the countdown.
+- (void)claimDailyCoinsFromNotification;
+
 @property (nonatomic, copy, nullable) NSString *preselectedPlanTier;
     /// Optional tier ID (e.g. @"ultra" or @"power") the caller already
     /// had the user choose, such as the onboarding which-plan screen.

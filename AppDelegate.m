@@ -34,7 +34,9 @@
 #import "EZAudioEditorViewController.h"
 #import "EZSoundLibraryManager.h"
 #import "EZTTSClipEditViewController.h"
+#import "EZCoinStoreViewController.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <UserNotifications/UserNotifications.h>
 
 static NSString *const kPendingExternalImageAskPath = @"EZPendingExternalImageAskPath";
 static NSString *const kPendingExternalDocumentPath = @"EZPendingExternalDocumentPath";
@@ -43,9 +45,10 @@ static NSString *const kEZShareAppGroup = @"group.com.i0stweak3r.ezcompleteui";
 static NSString *const kEZShareManifestName = @"pending-image-import.plist";
 
 
-@interface AppDelegate ()
+@interface AppDelegate () <UNUserNotificationCenterDelegate>
 @property (nonatomic, assign) BOOL sessionRestoreResolved;
 @property (nonatomic, strong, nullable) UINavigationController *pendingAudioImportNav;
+@property (nonatomic, assign) BOOL pendingDailyCoinsClaim;
 @end
 
 @implementation AppDelegate
@@ -54,6 +57,9 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
     didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
 
     [EZKeyVault seedSupportEmailIfNeeded];
+    // Must be set before launch finishes or a cold-launch notification
+    // tap is never delivered to didReceiveNotificationResponse.
+    [UNUserNotificationCenter currentNotificationCenter].delegate = self;
     return YES;
 }
 
@@ -89,6 +95,7 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
                             animations:^{ self.window.rootViewController = vc; }
                             completion:^(BOOL finished) {
                                 [self presentPendingAudioImportIfNeeded];
+                                [self openDailyCoinsStoreIfPending];
                             }];
         } else {
             [self presentPendingAudioImportIfNeeded];
@@ -136,6 +143,78 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
                                                           userInfo:@{ @"filePaths": paths }];
         [[NSUserDefaults standardUserDefaults] removeObjectForKey:kPendingSharedImageAskPaths];
     }
+}
+
+// ── Free-coins-ready notification ────────────────────────────────────────────
+// The store schedules this reminder with destination "daily-coins" when a
+// claim cooldown ends. Tapping it opens the store and claims, so the
+// celebration popup appears. Without a delegate the tap did nothing.
+
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+       willPresentNotification:(UNNotification *)notification
+         withCompletionHandler:(void (^)(UNNotificationPresentationOptions))completionHandler {
+    completionHandler(UNNotificationPresentationOptionBanner |
+                      UNNotificationPresentationOptionSound);
+}
+
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+    didReceiveNotificationResponse:(UNNotificationResponse *)response
+             withCompletionHandler:(void (^)(void))completionHandler {
+    UNNotificationContent *content = response.notification.request.content;
+    BOOL isDailyCoins =
+        [response.notification.request.identifier
+            isEqualToString:@"com.i0stweak3r.ezcompleteui.daily-coins-ready"] ||
+        [content.userInfo[@"destination"] isEqualToString:@"daily-coins"];
+    if (isDailyCoins) {
+        self.pendingDailyCoinsClaim = YES;
+        [self openDailyCoinsStoreIfPending];
+    }
+    completionHandler();
+}
+
+- (void)openDailyCoinsStoreIfPending {
+    if (!self.pendingDailyCoinsClaim) return;
+    // Cold launch: session restore may still swap the root view
+    // controller, which would discard a sheet presented on the login
+    // screen. Hold the claim until restore resolves logged in.
+    if (!self.sessionRestoreResolved ||
+        ![self.window.rootViewController isKindOfClass:[ViewController class]]) {
+        return;
+    }
+    self.pendingDailyCoinsClaim = NO;
+
+    UIViewController *presenter = self.window.rootViewController;
+    while (presenter.presentedViewController &&
+           !presenter.presentedViewController.isBeingDismissed) {
+        presenter = presenter.presentedViewController;
+    }
+    if (presenter.presentedViewController) {
+        // Topmost controller is mid-dismissal; presenting now would be
+        // dropped. Retry once the dismissal has finished.
+        self.pendingDailyCoinsClaim = YES;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            [self openDailyCoinsStoreIfPending];
+        });
+        return;
+    }
+
+    // Store already open: claim in place instead of stacking a second one.
+    UIViewController *top = presenter;
+    if ([top isKindOfClass:[UINavigationController class]]) {
+        top = ((UINavigationController *)top).topViewController;
+    }
+    if ([top isKindOfClass:[EZCoinStoreViewController class]]) {
+        [(EZCoinStoreViewController *)top claimDailyCoinsFromNotification];
+        return;
+    }
+
+    EZCoinStoreViewController *store = [[EZCoinStoreViewController alloc] init];
+    [store claimDailyCoinsFromNotification];
+    UINavigationController *nav =
+        [[UINavigationController alloc] initWithRootViewController:store];
+    nav.modalPresentationStyle = UIModalPresentationFormSheet;
+    [presenter presentViewController:nav animated:YES completion:nil];
 }
 
 - (void)presentPendingAudioImportIfNeeded {
