@@ -32,7 +32,7 @@ static BOOL BRBlackjackLobbyBool(id value) { return [value respondsToSelector:@s
 static NSString *BRBlackjackLobbyString(id value) { return [value isKindOfClass:[NSString class]] ? value : @""; }
 
 
-// Picker card hero art as a blurred backdrop at 0.6 alpha, like the
+// Picker card hero art as a lightly blurred backdrop, colors through, like the
 // Plunder/Mandarin/Phoenix machines. Blur is baked into the image; a
 // dark blur material over 0.6-alpha art crushed it to invisibility.
 static UIView *BRBlackjackCardBackdrop(NSString *name) {
@@ -49,7 +49,7 @@ static UIView *BRBlackjackCardBackdrop(NSString *name) {
         CIImage *ci = [CIImage imageWithCGImage:image.CGImage];
         CIFilter *blurFilter = [CIFilter filterWithName:@"CIGaussianBlur"];
         [blurFilter setValue:[ci imageByClampingToExtent] forKey:kCIInputImageKey];
-        [blurFilter setValue:@18 forKey:kCIInputRadiusKey];
+        [blurFilter setValue:@6 forKey:kCIInputRadiusKey];
         CIImage *blurred = [blurFilter.outputImage imageByCroppingToRect:ci.extent];
         CGImageRef cg = blurred ? [[CIContext context] createCGImage:blurred fromRect:ci.extent] : NULL;
         if (cg) { image = [UIImage imageWithCGImage:cg scale:image.scale orientation:image.imageOrientation]; CGImageRelease(cg); }
@@ -62,11 +62,11 @@ static UIView *BRBlackjackCardBackdrop(NSString *name) {
     art.frame = backdrop.bounds;
     art.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     art.contentMode = UIViewContentModeScaleAspectFill;
-    art.alpha = 0.6;
+    art.alpha = 0.92;
     [backdrop addSubview:art];
     UIView *tint = [[UIView alloc] initWithFrame:backdrop.bounds];
     tint.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    tint.backgroundColor = [UIColor colorWithWhite:0 alpha:.18];
+    tint.backgroundColor = [UIColor colorWithWhite:0 alpha:.06];
     tint.userInteractionEnabled = NO;
     [backdrop addSubview:tint];
     return backdrop;
