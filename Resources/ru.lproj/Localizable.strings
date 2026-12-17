@@ -455,7 +455,7 @@
 "BRSlot.Customizer.ResetAll" = "↺ Сбросить все иллюстрации";
 "BRSlot.Control.LinesValue" = "ЛИНИИ\n%ld";
 "BRSlot.Control.BetPerLineValue" = "СТАВКА/ЛИНИЯ\n🪙 %ld";
-"BRSlot.Balance.Value" = "🪙 %ld монет EZ";
+"BRSlot.Balance.Value" = "🪙 %@ монет EZ";
 "BRSlot.Classic.LoungeTitle" = "Мозговая гостиная";
 "BRSlot.Penny.LoungeTitle" = "Пенни Слоты Лаундж";
 "BRSlot.Classic.FreeSpin" = "🎁 БЕСПЛАТНОЕ ВРАЩЕНИЕ (ОСТАЛОСЬ %ld)";
@@ -1777,7 +1777,7 @@
 "BRGoldenMandarinSlot.Pays" = "ВЫПЛАТЫ";
 "BRGoldenMandarinSlot.GoldenMandarin" = "GOLDEN MANDARIN";
 "BRGoldenMandarinSlot.Spin" = "КРУТИТЬ";
-"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRGoldenMandarinSlot.LinesNLd" = "ЛИНИЙ\n%ld";
 "BRGoldenMandarinSlot.BetLineNLd" = "СТАВКА / ЛИНИЯ\n%ld";
 "BRGoldenMandarinSlot.MaxBetNLdSpin" = "МАКС. СТАВКА\n%ld + КРУТИТЬ";
@@ -1816,7 +1816,7 @@
 "BRNitroRallySlot.Pays" = "ВЫПЛАТЫ";
 "BRNitroRallySlot.9LinesFlagWildsNitroMeter" = "9 ЛИНИЙ · ФЛАГОВЫЕ ВАЙЛДЫ · ШКАЛА НИТРО";
 "BRNitroRallySlot.Spin" = "КРУТИТЬ";
-"BRNitroRallySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRNitroRallySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRNitroRallySlot.LinesNLd" = "ЛИНИЙ\n%ld";
 "BRNitroRallySlot.BetLineNLd" = "СТАВКА / ЛИНИЯ\n%ld";
 "BRNitroRallySlot.MaxBetNLdSpin" = "МАКС. СТАВКА\n%ld + КРУТИТЬ";
@@ -1866,7 +1866,7 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 ЛИНИЙ · БОНУС РАСПЛАВЛЕННЫХ ЯДЕР";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 ЛИНИЙ · БОНУС ВЫЛУПЛЕНИЯ ЯИЦ";
 "BRPenguinParadeSlot.Spin" = "КРУТИТЬ";
-"BRPenguinParadeSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPenguinParadeSlot.LinesNLd" = "ЛИНИЙ\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "СТАВКА / ЛИНИЯ\n%ld";
 "BRPenguinParadeSlot.MaxBetNLdSpin" = "МАКС. СТАВКА\n%ld + КРУТИТЬ";
@@ -1932,7 +1932,7 @@
 "BRPhoenixPavilionSlot.Pays" = "ВЫПЛАТЫ";
 "BRPhoenixPavilionSlot.PhoenixPavilion" = "PHOENIX PAVILION";
 "BRPhoenixPavilionSlot.Spin" = "КРУТИТЬ";
-"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPhoenixPavilionSlot.LinesNLd" = "ЛИНИЙ\n%ld";
 "BRPhoenixPavilionSlot.BetLineNLd" = "СТАВКА / ЛИНИЯ\n%ld";
 "BRPhoenixPavilionSlot.MaxBetNLdSpin" = "МАКС. СТАВКА\n%ld + КРУТИТЬ";
@@ -2028,7 +2028,7 @@
 "BRStarlightOdysseySlot.Brainrot" = "‹  BRAINROT";
 "BRStarlightOdysseySlot.Pays" = "ВЫПЛАТЫ";
 "BRStarlightOdysseySlot.Spin" = "КРУТИТЬ";
-"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRStarlightOdysseySlot.LinesNLd" = "ЛИНИЙ\n%ld";
 "BRStarlightOdysseySlot.BetLineNLd" = "СТАВКА / ЛИНИЯ\n%ld";
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "МАКС. СТАВКА\n%ld + КРУТИТЬ";
@@ -2910,3 +2910,6 @@
 "EZLedger.ExcludingOn" = "Исключение: вкл.";
 "EZLedger.ExcludingOff" = "Исключение: выкл.";
 "EZLedger.EmailCopied" = "Email скопирован";
+
+"EZCoinStore.Card.IncludesVIP" = "Включает VIP-слоты";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX первый период • VIP-слоты";

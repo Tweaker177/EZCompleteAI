@@ -456,7 +456,7 @@
 "BRSlot.Customizer.ResetAll" = "↺  Tüm çalışmaları sıfırla";
 "BRSlot.Control.LinesValue" = "ÇİZGİLER\n%ld";
 "BRSlot.Control.BetPerLineValue" = "BAHİS / ÇİZGİ\n🪙 %ld";
-"BRSlot.Balance.Value" = "🪙 %ld EZ Coin";
+"BRSlot.Balance.Value" = "🪙 %@ EZ Coin";
 "BRSlot.Classic.LoungeTitle" = "Brainrot Salonu";
 "BRSlot.Penny.LoungeTitle" = "Penny Slots Salonu";
 "BRSlot.Classic.FreeSpin" = "🎁  ÜCRETSİZ DÖNÜŞ (%ld KALDI)";
@@ -1777,7 +1777,7 @@
 "BRGoldenMandarinSlot.Pays" = "ÖDEMELER";
 "BRGoldenMandarinSlot.GoldenMandarin" = "GOLDEN MANDARIN";
 "BRGoldenMandarinSlot.Spin" = "ÇEVİR";
-"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRGoldenMandarinSlot.LinesNLd" = "HAT\n%ld";
 "BRGoldenMandarinSlot.BetLineNLd" = "BAHİS / HAT\n%ld";
 "BRGoldenMandarinSlot.MaxBetNLdSpin" = "MAKS. BAHİS\n%ld + ÇEVİR";
@@ -1816,7 +1816,7 @@
 "BRNitroRallySlot.Pays" = "ÖDEMELER";
 "BRNitroRallySlot.9LinesFlagWildsNitroMeter" = "9 HAT · BAYRAK WILDLARI · NITRO GÖSTERGESİ";
 "BRNitroRallySlot.Spin" = "ÇEVİR";
-"BRNitroRallySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRNitroRallySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRNitroRallySlot.LinesNLd" = "HAT\n%ld";
 "BRNitroRallySlot.BetLineNLd" = "BAHİS / HAT\n%ld";
 "BRNitroRallySlot.MaxBetNLdSpin" = "MAKS. BAHİS\n%ld + ÇEVİR";
@@ -1866,7 +1866,7 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 HAT · ERİMİŞ ÇEKİRDEK BONUSU";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 HAT · YUMURTA ÇATLAMA BONUSU";
 "BRPenguinParadeSlot.Spin" = "ÇEVİR";
-"BRPenguinParadeSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPenguinParadeSlot.LinesNLd" = "HAT\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "BAHİS / HAT\n%ld";
 "BRPenguinParadeSlot.MaxBetNLdSpin" = "MAKS. BAHİS\n%ld + ÇEVİR";
@@ -1932,7 +1932,7 @@
 "BRPhoenixPavilionSlot.Pays" = "ÖDEMELER";
 "BRPhoenixPavilionSlot.PhoenixPavilion" = "PHOENIX PAVILION";
 "BRPhoenixPavilionSlot.Spin" = "ÇEVİR";
-"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPhoenixPavilionSlot.LinesNLd" = "HAT\n%ld";
 "BRPhoenixPavilionSlot.BetLineNLd" = "BAHİS / HAT\n%ld";
 "BRPhoenixPavilionSlot.MaxBetNLdSpin" = "MAKS. BAHİS\n%ld + ÇEVİR";
@@ -2028,7 +2028,7 @@
 "BRStarlightOdysseySlot.Brainrot" = "‹  BRAINROT";
 "BRStarlightOdysseySlot.Pays" = "ÖDEMELER";
 "BRStarlightOdysseySlot.Spin" = "ÇEVİR";
-"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRStarlightOdysseySlot.LinesNLd" = "HAT\n%ld";
 "BRStarlightOdysseySlot.BetLineNLd" = "BAHİS / HAT\n%ld";
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "MAKS. BAHİS\n%ld + ÇEVİR";
@@ -2910,3 +2910,6 @@
 "EZLedger.ExcludingOn" = "Hariç tutma: Açık";
 "EZLedger.ExcludingOff" = "Hariç tutma: Kapalı";
 "EZLedger.EmailCopied" = "E-posta kopyalandı";
+
+"EZCoinStore.Card.IncludesVIP" = "VIP makineler dahil";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX ilk dönem • VIP makineler";
