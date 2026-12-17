@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.57",
+          "buildVersion": "7.2.57",
+          "date": "2026-12-17",
+          "localizedDescription": "## What's Changed\n* Commit review fixes for #628-#639 by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/640\n* Admin ledger: full title, human feature names, comma balances, unclipped rows by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/642\n* Admin ledger: fix intermittent exclude filter by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/643\n* Fix admin ledger export filtering, purchases header, and email copy by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/644\n* Localize Lucky Gat and Wild Safari strings in all locales by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/645\n* Fix waveform playhead never moving and make it clearly visible by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/646\n* Disable edge-swipe pop in clip editor by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/647\n* Picker art background with scrim on Blackjack, Roulette and Penny cards by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/648\n* Download every gallery edit variation locally by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/649\n* Show all gallery variations in the grid; stream only n=1 by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/650\n* Measure admin ledger purchases header at drawn width by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/651\n* Show Blackjack and Roulette card art in picker, lobby and table by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/652\n\n\n**Full Changelog**: https://github.com/Tweaker177/EZCompleteAI/compare/7.2.56...7.2.57",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.57/EZCompleteUI-7.2.57-release.ipa",
+          "size": 16332972,
+          "sha256": "359a07237c37d8258afe14c93323fb366fd5f56c9feb3599df607506fd438d5c",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.56",
           "buildVersion": "7.2.56",
           "date": "2026-12-16",
