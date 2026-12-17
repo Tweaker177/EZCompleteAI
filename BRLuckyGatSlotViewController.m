@@ -192,6 +192,58 @@ static UIImage *LGParticleImage(BOOL coin) {
 
 @end
 
+// Picker card hero art as a lightly blurred backdrop at 0.85 alpha, like
+// Phoenix Pavilion and Plunder Bay.
+static UIView *LGCardBackdrop(UIView *host) {
+    // Decode + blur once per process; this ran on the main thread on
+    // every entry to the machine.
+    static UIImage *cachedBackdropImage;
+    static BOOL backdropImageLoaded;
+    UIImage *image = cachedBackdropImage;
+    if (!backdropImageLoaded) {
+    backdropImageLoaded = YES;
+    NSString *path = [NSBundle.mainBundle pathForResource:@"gat.jpg" ofType:@"b64" inDirectory:@"PickerArt"];
+    NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
+    NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+    image = data.length ? [UIImage imageWithData:data] : nil;
+    if (!image) return nil;
+    // Bake the blur into the image; a blur-material overlay darkened it away.
+    CIImage *ci = [CIImage imageWithCGImage:image.CGImage];
+    CIFilter *blurFilter = [CIFilter filterWithName:@"CIGaussianBlur"];
+    [blurFilter setValue:[ci imageByClampingToExtent] forKey:kCIInputImageKey];
+    [blurFilter setValue:@7 forKey:kCIInputRadiusKey];
+    CIImage *blurred = [blurFilter.outputImage imageByCroppingToRect:ci.extent];
+    CIFilter *colorFilter = [CIFilter filterWithName:@"CIColorControls"];
+    [colorFilter setValue:blurred forKey:kCIInputImageKey];
+    [colorFilter setValue:@1.35 forKey:kCIInputSaturationKey];
+    [colorFilter setValue:@0.03 forKey:kCIInputBrightnessKey];
+    [colorFilter setValue:@1.05 forKey:kCIInputContrastKey];
+    CIImage *colored = colorFilter.outputImage ? [colorFilter.outputImage imageByCroppingToRect:ci.extent] : blurred;
+    CGImageRef cg = colored ? [[CIContext context] createCGImage:colored fromRect:ci.extent] : NULL;
+    if (cg) { image = [UIImage imageWithCGImage:cg scale:image.scale orientation:image.imageOrientation]; CGImageRelease(cg); }
+    cachedBackdropImage = image;
+    }
+    if (!image) return nil;
+    UIView *backdrop = [[UIView alloc] initWithFrame:host.bounds];
+    backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    backdrop.userInteractionEnabled = NO;
+    backdrop.isAccessibilityElement = NO;
+    UIImageView *art = [[UIImageView alloc] initWithImage:image];
+    art.frame = backdrop.bounds;
+    art.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    art.contentMode = UIViewContentModeScaleAspectFill;
+    art.alpha = 0.85;
+    [backdrop addSubview:art];
+    // Light tint only: a dark blur material over the art on a
+    // near-black gradient crushed the backdrop to invisibility.
+    UIView *tint = [[UIView alloc] initWithFrame:backdrop.bounds];
+    tint.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    tint.backgroundColor = [UIColor colorWithWhite:0 alpha:.07];
+    tint.userInteractionEnabled = NO;
+    [backdrop addSubview:tint];
+    return backdrop;
+}
+
 #pragma mark - Main screen
 
 @interface BRLuckyGatSlotViewController ()
@@ -393,6 +445,9 @@ static UIImage *LGParticleImage(BOOL coin) {
     self.background.userInteractionEnabled = NO;
     self.background.gradientLayer.colors = @[(id)LGC(0x111B52).CGColor, (id)LGC(0x050818).CGColor];
     [self.view insertSubview:self.background atIndex:0];
+    UIView *backdrop = LGCardBackdrop(self.view);
+    if (backdrop) { backdrop.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:backdrop];
+        [NSLayoutConstraint activateConstraints:@[[backdrop.topAnchor constraintEqualToAnchor:self.view.topAnchor], [backdrop.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor], [backdrop.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor], [backdrop.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor]]]; }
 
     self.navigationItem.hidesBackButton = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:LGLoc(@"BRSlot.Picker.Back", @"‹  BRAINROT") action:@selector(backTapped)]];
@@ -448,7 +503,7 @@ static UIImage *LGParticleImage(BOOL coin) {
     // Cabinet
     self.machine = [UIView new];
     self.machine.translatesAutoresizingMaskIntoConstraints = NO;
-    self.machine.backgroundColor = LGC(0x0E1A4A);
+    self.machine.backgroundColor = [LGC(0x0E1A4A) colorWithAlphaComponent:.85];
     self.machine.layer.cornerRadius = 22;
     self.machine.layer.borderWidth = 4;
     self.machine.layer.borderColor = LGGold().CGColor;
@@ -1446,7 +1501,7 @@ static NSArray<UIColor *> *LGLineColors(void) {
     [self updateControls];
     [UIView animateWithDuration:0.4 animations:^{
         self.machine.layer.borderColor = LGC(0xFFE066).CGColor;
-        self.machine.backgroundColor = LGC(0x1E3A8A);
+        self.machine.backgroundColor = [LGC(0x1E3A8A) colorWithAlphaComponent:.85];
     }];
     self.machine.layer.shadowOpacity = 0.85;
     self.background.gradientLayer.colors = @[(id)LGC(0x1E3A8A).CGColor, (id)LGC(0x0A1030).CGColor];
@@ -1457,7 +1512,7 @@ static NSArray<UIColor *> *LGLineColors(void) {
     _bonusMode = NO;
     [UIView animateWithDuration:0.4 animations:^{
         self.machine.layer.borderColor = LGGold().CGColor;
-        self.machine.backgroundColor = LGC(0x0E1A4A);
+        self.machine.backgroundColor = [LGC(0x0E1A4A) colorWithAlphaComponent:.85];
     }];
     self.machine.layer.shadowOpacity = self.vipMode ? .55 : 0;
     self.background.gradientLayer.colors = @[(id)LGC(0x111B52).CGColor, (id)LGC(0x050818).CGColor];
