@@ -79,6 +79,47 @@
 // Defined in BRSlotChatBar.m: the shared "game sounds" switch.
 extern BOOL BRSlotSoundEnabled(void);
 
+
+// Picker card hero art as a blurred backdrop at 0.6 alpha, like the
+// Plunder/Mandarin/Phoenix machines. Blur is baked into the image; a
+// dark blur material over 0.6-alpha art crushed it to invisibility.
+static UIView *BRBlackjackTableBackdrop(NSString *name) {
+    static NSMutableDictionary<NSString *, UIImage *> *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [NSMutableDictionary dictionary]; });
+    UIImage *image = cache[name];
+    if (!image) {
+        NSString *path = [NSBundle.mainBundle pathForResource:[name stringByAppendingString:@".jpg"] ofType:@"b64" inDirectory:@"PickerArt"];
+        NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
+        NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+        image = data.length ? [UIImage imageWithData:data] : nil;
+        if (!image) return nil;
+        CIImage *ci = [CIImage imageWithCGImage:image.CGImage];
+        CIFilter *blurFilter = [CIFilter filterWithName:@"CIGaussianBlur"];
+        [blurFilter setValue:[ci imageByClampingToExtent] forKey:kCIInputImageKey];
+        [blurFilter setValue:@18 forKey:kCIInputRadiusKey];
+        CIImage *blurred = [blurFilter.outputImage imageByCroppingToRect:ci.extent];
+        CGImageRef cg = blurred ? [[CIContext context] createCGImage:blurred fromRect:ci.extent] : NULL;
+        if (cg) { image = [UIImage imageWithCGImage:cg scale:image.scale orientation:image.imageOrientation]; CGImageRelease(cg); }
+        cache[name] = image;
+    }
+    UIView *backdrop = [UIView new];
+    backdrop.userInteractionEnabled = NO;
+    backdrop.isAccessibilityElement = NO;
+    UIImageView *art = [[UIImageView alloc] initWithImage:image];
+    art.frame = backdrop.bounds;
+    art.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    art.contentMode = UIViewContentModeScaleAspectFill;
+    art.alpha = 0.6;
+    [backdrop addSubview:art];
+    UIView *tint = [[UIView alloc] initWithFrame:backdrop.bounds];
+    tint.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    tint.backgroundColor = [UIColor colorWithWhite:0 alpha:.18];
+    tint.userInteractionEnabled = NO;
+    [backdrop addSubview:tint];
+    return backdrop;
+}
+
 static const NSTimeInterval kPollInterval = 1.5;
 static const NSTimeInterval kMaxPollBackoff = 6.0;
 // Space reserved at the bottom of the screen for the collapsed chat bar.
@@ -537,6 +578,8 @@ static const NSInteger kMaxManifestAttempts = 8;
     [super viewDidLoad];
     self.tableScale = 1.0;
     self.view.backgroundColor = [UIColor colorWithRed:.03 green:.22 blue:.14 alpha:1];
+    UIView *backdrop = BRBlackjackTableBackdrop(@"blackjack");
+    if (backdrop) { backdrop.frame = self.view.bounds; backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; [self.view insertSubview:backdrop atIndex:0]; }
     self.title = self.tableName;
     [self buildInterface];
     [self buildAnnouncer];

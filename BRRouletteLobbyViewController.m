@@ -28,6 +28,47 @@ static NSInteger BRRouletteLobbyInt(id value) { return [value respondsToSelector
 static BOOL BRRouletteLobbyBool(id value) { return [value respondsToSelector:@selector(boolValue)] ? [value boolValue] : NO; }
 static NSString *BRRouletteLobbyString(id value) { return [value isKindOfClass:[NSString class]] ? value : @""; }
 
+
+// Picker card hero art as a blurred backdrop at 0.6 alpha, like the
+// Plunder/Mandarin/Phoenix machines. Blur is baked into the image; a
+// dark blur material over 0.6-alpha art crushed it to invisibility.
+static UIView *BRRouletteCardBackdrop(NSString *name) {
+    static NSMutableDictionary<NSString *, UIImage *> *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [NSMutableDictionary dictionary]; });
+    UIImage *image = cache[name];
+    if (!image) {
+        NSString *path = [NSBundle.mainBundle pathForResource:[name stringByAppendingString:@".jpg"] ofType:@"b64" inDirectory:@"PickerArt"];
+        NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
+        NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+        image = data.length ? [UIImage imageWithData:data] : nil;
+        if (!image) return nil;
+        CIImage *ci = [CIImage imageWithCGImage:image.CGImage];
+        CIFilter *blurFilter = [CIFilter filterWithName:@"CIGaussianBlur"];
+        [blurFilter setValue:[ci imageByClampingToExtent] forKey:kCIInputImageKey];
+        [blurFilter setValue:@18 forKey:kCIInputRadiusKey];
+        CIImage *blurred = [blurFilter.outputImage imageByCroppingToRect:ci.extent];
+        CGImageRef cg = blurred ? [[CIContext context] createCGImage:blurred fromRect:ci.extent] : NULL;
+        if (cg) { image = [UIImage imageWithCGImage:cg scale:image.scale orientation:image.imageOrientation]; CGImageRelease(cg); }
+        cache[name] = image;
+    }
+    UIView *backdrop = [UIView new];
+    backdrop.userInteractionEnabled = NO;
+    backdrop.isAccessibilityElement = NO;
+    UIImageView *art = [[UIImageView alloc] initWithImage:image];
+    art.frame = backdrop.bounds;
+    art.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    art.contentMode = UIViewContentModeScaleAspectFill;
+    art.alpha = 0.6;
+    [backdrop addSubview:art];
+    UIView *tint = [[UIView alloc] initWithFrame:backdrop.bounds];
+    tint.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    tint.backgroundColor = [UIColor colorWithWhite:0 alpha:.18];
+    tint.userInteractionEnabled = NO;
+    [backdrop addSubview:tint];
+    return backdrop;
+}
+
 static UIColor *BRRouletteLobbyGold(void) { return [UIColor colorWithRed:.85 green:.67 blue:.33 alpha:1]; }
 static UIColor *BRRouletteLobbyGoldDim(void) { return [BRRouletteLobbyGold() colorWithAlphaComponent:.55]; }
 
@@ -97,8 +138,8 @@ static NSString *BRRouletteLobbyGrouped(NSInteger value) {
     self = [super initWithFrame:frame];
     if (self) {
         CAGradientLayer *gradient = (CAGradientLayer *)self.layer;
-        gradient.colors = @[ (id)[UIColor colorWithRed:.23 green:.04 blue:.06 alpha:1].CGColor,
-                             (id)[UIColor colorWithRed:.05 green:.015 blue:.02 alpha:1].CGColor ];
+        gradient.colors = @[ (id)[UIColor colorWithRed:.23 green:.04 blue:.06 alpha:.78].CGColor,
+                             (id)[UIColor colorWithRed:.05 green:.015 blue:.02 alpha:.86].CGColor ];
         gradient.startPoint = CGPointMake(0, 0);
         gradient.endPoint = CGPointMake(1, 1);
     }
@@ -127,7 +168,8 @@ static NSString *BRRouletteLobbyGrouped(NSInteger value) {
     [super viewDidLoad];
     self.title = NSLocalizedStringWithDefaultValue(@"BRRoulette.Lobby.Title", nil, NSBundle.mainBundle, @"Roulette", nil);
     self.tables = @[];
-    self.tableView.backgroundColor = [UIColor colorWithRed:.012 green:.035 blue:.028 alpha:1];
+    self.tableView.backgroundColor = UIColor.clearColor;
+    self.tableView.backgroundView = BRRouletteCardBackdrop(@"roulette");
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.showsVerticalScrollIndicator = NO;
     self.refreshControl = [UIRefreshControl new];
@@ -378,9 +420,9 @@ static NSString *BRRouletteLobbyGrouped(NSInteger value) {
     card.layer.cornerRadius = 14;
     card.layer.borderWidth = isHigh ? 1.5 : 1;
     card.layer.borderColor = [BRRouletteLobbyGold() colorWithAlphaComponent:isHigh ? .95 : .65].CGColor;
-    card.backgroundColor = isPenny ? [UIColor colorWithRed:.045 green:.19 blue:.12 alpha:1]
-                         : isHigh  ? [UIColor colorWithRed:.07 green:.06 blue:.04 alpha:1]
-                                   : [UIColor colorWithRed:.13 green:.045 blue:.05 alpha:1];
+    card.backgroundColor = isPenny ? [UIColor colorWithRed:.045 green:.19 blue:.12 alpha:.88]
+                         : isHigh  ? [UIColor colorWithRed:.07 green:.06 blue:.04 alpha:.88]
+                                   : [UIColor colorWithRed:.13 green:.045 blue:.05 alpha:.88];
     if (isHigh) {
         card.layer.shadowColor = BRRouletteLobbyGold().CGColor;
         card.layer.shadowOpacity = .35;
