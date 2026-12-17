@@ -1353,6 +1353,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 @property (nonatomic, assign) BOOL       openSlotAfterClaimCelebration; // Set only by a successful daily claim; dismissing that celebration opens the first Brainrot slot
 
+@property (nonatomic, assign) BOOL       claimDailyCoinsWhenStatusKnown; // Notification tap: claim as soon as a status answer confirms availability
+
 @property (nonatomic, assign) NSInteger  pendingClaimSpins; // Free spins awarded alongside a coins claim (spins_added in the claim response); celebrated once the coin celebration is dismissed
 
 @property (nonatomic, copy)   NSString        *pendingClaimSpinsMachine; // Server-suggested machine for the pending claim spins (claim response spins_machine: "classic", "penny", "plunder" or "phoenix"); nil = no suggestion (older server) — celebration keeps the original copy and Play Now opens the Classic slot
@@ -3454,6 +3456,15 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
     }];
 }
 
+// Notification tap landed here: claim without another tap once a status
+// answer confirms availability (see refreshDailyCoinsStatus). The claim
+// itself shows the celebration popup. A stale notification during the
+// cooldown just leaves the countdown showing.
+- (void)claimDailyCoinsFromNotification {
+    self.claimDailyCoinsWhenStatusKnown = YES;
+    if (self.isViewLoaded) [self refreshDailyCoinsStatus];
+}
+
 // Asks the server whether coins can be claimed right now and how many would be awarded.
 
 // Uses a GET request with ?check=1 so no coins are credited during a status poll.
@@ -3520,6 +3531,15 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
             }
 
             [self updateDailyCoinsButtonState];
+
+            if (self.claimDailyCoinsWhenStatusKnown) {
+                self.claimDailyCoinsWhenStatusKnown = NO;
+                // Button disabled here means a claim is already in flight
+                // (manual tap beat the status answer) — don't double-claim.
+                if (self.isDailyCoinsAvailable && self.dailyCoinsButton.enabled) {
+                    [self dailyCoinsTapped:self.dailyCoinsButton];
+                }
+            }
 
         });
 
