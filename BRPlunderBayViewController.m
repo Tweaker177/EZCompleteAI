@@ -53,7 +53,6 @@ static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(b
 @property (nonatomic) BOOL spinning, celebrating, jackpotActive, inBonus, slamRequested, spinSettled, bonusLightsRunning;
 @property (nonatomic, strong) NSDictionary *pendingSpinResult;
 @property (nonatomic) NSUInteger autoSpinToken;
-@property (nonatomic, strong) UIButton *autoButton;
 @property (nonatomic) NSInteger autoSpinChoice, autoSpinsRemaining, knownBalance;
 @property (nonatomic) BOOL balanceChecked, autoSpinActive, autoSpinFromDriver;
 @property (nonatomic) BOOL spinHoldConsumed;
@@ -102,15 +101,9 @@ static UIView *BRPlunderCardBackdrop(UIView *host) {
     art.frame = backdrop.bounds;
     art.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     art.contentMode = UIViewContentModeScaleAspectFill;
-    art.alpha = 0.85;
+    art.alpha = 0.6;
     [backdrop addSubview:art];
-    // Light tint only: a dark blur material over the art on a
-    // near-black gradient crushed the backdrop to invisibility.
-    UIView *tint = [[UIView alloc] initWithFrame:backdrop.bounds];
-    tint.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    tint.backgroundColor = [UIColor colorWithWhite:0 alpha:.07];
-    tint.userInteractionEnabled = NO;
-    [backdrop addSubview:tint];
+    // No tint, no blue: the art at 0.6 alpha over black is the background.
     return backdrop;
 }
 
@@ -146,15 +139,13 @@ static UIView *BRPlunderCardBackdrop(UIView *host) {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidEnterBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidBecomeActive) name:UIApplicationDidBecomeActiveNotification object:nil];
     // One title per page: the big in-view heading is this screen's only title; no nav-bar duplicate.
-    self.view.backgroundColor = [UIColor colorWithRed:.02 green:.04 blue:.10 alpha:1];
+    self.view.backgroundColor = UIColor.blackColor;
     NSString *betKey = self.vipMode ? @"BRPlunderBayVIPBetIndex" : @"BRPlunderBayBetIndex";
     self.betIndex = [[NSUserDefaults.standardUserDefaults objectForKey:betKey] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)[self betLadder].count - 1, [NSUserDefaults.standardUserDefaults integerForKey:betKey])) : 1; // default 20 coins
     UIBarButtonItem *backItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:NSLocalizedString(@"BRSlot.Navigation.Back", nil) action:@selector(backTapped)]];
-    UIBarButtonItem *oddsItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) action:@selector(showOdds)]];
     BRHideSharedBarBackground(backItem);
-    BRHideSharedBarBackground(oddsItem);
     self.navigationItem.leftBarButtonItem = backItem;
-    self.navigationItem.rightBarButtonItems = @[oddsItem];
+    self.navigationItem.rightBarButtonItems = @[];
     [self buildUI]; [self setupAudio]; [self refreshState];
 }
 - (void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated]; [self refreshState]; if (self.freeSpinsRemaining > 0) [self startBonusSong]; [self scheduleBonusAutoSpin]; if (!self.chatBar) { self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:@"plunder-bay"]; self.chatBar.hostViewController = self; [self.chatBar attachToView:self.view]; } [self.chatBar start]; }
@@ -178,13 +169,13 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem]; [button setTitle:title forState:UIControlStateNormal];
     [button setTitleColor:[UIColor colorWithRed:1 green:.8 blue:.2 alpha:1] forState:UIControlStateNormal];
     button.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBlack];
-    button.backgroundColor = [UIColor colorWithRed:.05 green:.10 blue:.22 alpha:1];
+    button.backgroundColor = [UIColor colorWithWhite:0 alpha:.55];
     button.layer.cornerRadius = 14; button.layer.borderWidth = 1;
     button.layer.borderColor = [UIColor colorWithRed:1 green:.75 blue:.14 alpha:1].CGColor;
     button.contentEdgeInsets = UIEdgeInsetsMake(0, 14, 0, 14);
     [button sizeToFit];
     button.frame = CGRectMake(0, 0, MAX(64, CGRectGetWidth(button.bounds) + 28), 44);
-    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside]; [BRSlotChrome applyToButton:button baseColor:[UIColor colorWithRed:.05 green:.10 blue:.22 alpha:1]]; return button;
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside]; [BRSlotChrome applyToButton:button baseColor:[UIColor colorWithWhite:0 alpha:.55]]; return button;
 }
 - (UIButton *)control:(NSString *)title color:(UIColor *)color action:(SEL)action {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem]; [button setTitle:title forState:UIControlStateNormal];
@@ -202,37 +193,34 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     // so the last controls (Spin) can always scroll clear of it.
     scroll.contentInset = UIEdgeInsetsMake(0, 0, 50, 0); scroll.scrollIndicatorInsets = scroll.contentInset;
     UIView *content = [UIView new]; content.translatesAutoresizingMaskIntoConstraints = NO; [scroll addSubview:content];
-    UILabel *title = [UILabel new]; title.text = self.vipMode ? NSLocalizedStringWithDefaultValue(@"BRSlot.Plunder.HeadingVIP", nil, NSBundle.mainBundle, @"Plunder Bay VIP", nil) : NSLocalizedString(@"BRSlot.Plunder.Heading", nil); title.font = [UIFont systemFontOfSize:23 weight:UIFontWeightBlack]; title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .55; title.textColor = [UIColor colorWithRed:1 green:.78 blue:.18 alpha:1]; title.textAlignment = NSTextAlignmentCenter;
+    UILabel *title = [UILabel new]; title.text = self.vipMode ? NSLocalizedStringWithDefaultValue(@"BRSlot.Plunder.HeadingVIP", nil, NSBundle.mainBundle, @"Plunder Bay VIP", nil) : NSLocalizedString(@"BRSlot.Plunder.Heading", nil); title.font = [UIFont systemFontOfSize:34 weight:UIFontWeightBlack]; title.numberOfLines = 1; title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .7; title.lineBreakMode = NSLineBreakByClipping; title.textColor = [UIColor colorWithRed:1 green:.78 blue:.18 alpha:1]; title.textAlignment = NSTextAlignmentCenter;
     self.balanceLabel = [UILabel new]; self.balanceLabel.text = NSLocalizedString(@"BRSlot.Balance.Loading", nil); self.balanceLabel.font = [UIFont monospacedDigitSystemFontOfSize:17 weight:UIFontWeightBold]; self.balanceLabel.textColor = UIColor.whiteColor; self.balanceLabel.textAlignment = NSTextAlignmentCenter;
-    self.bonusLabel = [UILabel new]; self.bonusLabel.text = NSLocalizedString(@"BRSlot.Plunder.ScatterReward", nil); self.bonusLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold]; self.bonusLabel.textColor = [UIColor colorWithRed:1 green:.83 blue:.3 alpha:1]; self.bonusLabel.textAlignment = NSTextAlignmentCenter; self.bonusLabel.numberOfLines = 2; self.bonusLabel.backgroundColor = [UIColor colorWithRed:.05 green:.16 blue:.28 alpha:1]; self.bonusLabel.layer.cornerRadius = 10; self.bonusLabel.clipsToBounds = YES;
-    self.machineView = [UIView new]; self.machineView.backgroundColor = [UIColor colorWithRed:.05 green:.09 blue:.22 alpha:.88]; self.machineView.layer.cornerRadius = 21; self.machineView.layer.borderWidth = 3; self.machineView.layer.borderColor = [UIColor colorWithRed:1 green:.71 blue:.12 alpha:1].CGColor;
+    self.bonusLabel = [UILabel new]; self.bonusLabel.text = NSLocalizedString(@"BRSlot.Plunder.ScatterReward", nil); self.bonusLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold]; self.bonusLabel.textColor = [UIColor colorWithRed:1 green:.83 blue:.3 alpha:1]; self.bonusLabel.textAlignment = NSTextAlignmentCenter; self.bonusLabel.numberOfLines = 2; self.bonusLabel.backgroundColor = [UIColor colorWithWhite:0 alpha:.45]; self.bonusLabel.layer.cornerRadius = 10; self.bonusLabel.clipsToBounds = YES;
+    self.machineView = [UIView new]; self.machineView.backgroundColor = [UIColor colorWithWhite:0 alpha:.30]; self.machineView.layer.cornerRadius = 21; self.machineView.layer.borderWidth = 3; self.machineView.layer.borderColor = [UIColor colorWithRed:1 green:.71 blue:.12 alpha:1].CGColor;
     if (self.vipMode) self.machineView.layer.borderWidth = 5; // the VIP cabinet wears a heavier gold frame
     UIStackView *columns = [UIStackView new]; columns.axis = UILayoutConstraintAxisHorizontal; columns.distribution = UIStackViewDistributionFillEqually; columns.spacing = 5;
     self.reels = [NSMutableArray array];
     for (NSInteger col=0; col<5; col++) {
         UIStackView *stack = [UIStackView new]; stack.axis = UILayoutConstraintAxisVertical; stack.distribution = UIStackViewDistributionFillEqually; stack.spacing = 5;
         NSMutableArray *tiles = [NSMutableArray array];
-        for (NSInteger row=0; row<3; row++) { UIImageView *tile = [UIImageView new]; tile.backgroundColor = [UIColor colorWithRed:.04 green:.07 blue:.16 alpha:1]; tile.layer.cornerRadius = 6; tile.clipsToBounds = YES; [self setSymbol:PlunderSymbols()[(col*3+row)%PlunderSymbols().count] onTile:tile]; [stack addArrangedSubview:tile]; [tiles addObject:tile]; }
+        for (NSInteger row=0; row<3; row++) { UIImageView *tile = [UIImageView new]; tile.backgroundColor = [UIColor colorWithWhite:0 alpha:.55]; tile.layer.cornerRadius = 6; tile.clipsToBounds = YES; [self setSymbol:PlunderSymbols()[(col*3+row)%PlunderSymbols().count] onTile:tile]; [stack addArrangedSubview:tile]; [tiles addObject:tile]; }
         [self.reels addObject:tiles]; [columns addArrangedSubview:stack];
     }
     columns.translatesAutoresizingMaskIntoConstraints = NO; [self.machineView addSubview:columns];
-    self.bonusTint = [UIView new]; self.bonusTint.backgroundColor = [UIColor colorWithRed:.01 green:.02 blue:.08 alpha:.30]; self.bonusTint.userInteractionEnabled = NO; self.bonusTint.hidden = YES; self.bonusTint.translatesAutoresizingMaskIntoConstraints = NO; [self.machineView addSubview:self.bonusTint];
+    self.bonusTint = [UIView new]; self.bonusTint.backgroundColor = [UIColor colorWithWhite:0 alpha:.30]; self.bonusTint.userInteractionEnabled = NO; self.bonusTint.hidden = YES; self.bonusTint.translatesAutoresizingMaskIntoConstraints = NO; [self.machineView addSubview:self.bonusTint];
     self.messageLabel = [UILabel new]; self.messageLabel.text = NSLocalizedString(@"BRSlot.Plunder.Description", nil); self.messageLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold]; self.messageLabel.textColor = [UIColor colorWithWhite:.85 alpha:1]; self.messageLabel.textAlignment = NSTextAlignmentCenter; self.messageLabel.numberOfLines = 2;
     self.betButton = [self control:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Plunder.BetValue", nil), (long)self.betCoins] color:[UIColor colorWithRed:.08 green:.34 blue:.52 alpha:1] action:@selector(cycleBet)];
     self.maxButton = [self control:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Plunder.MaxBet", nil), (long)[self betLadder].lastObject.integerValue] color:[UIColor colorWithRed:.45 green:.28 blue:.08 alpha:1] action:@selector(maxBet)];
-    self.autoSpinChoice = 5;
-    self.autoButton = [self control:[self autoButtonTitle] color:[UIColor colorWithRed:.16 green:.42 blue:.30 alpha:1] action:@selector(autoButtonTapped)];
-    UILongPressGestureRecognizer *autoHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(autoButtonHeld:)];
-    autoHold.minimumPressDuration = 0.4;
-    [self.autoButton addGestureRecognizer:autoHold];
-    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.maxButton, self.autoButton]]; controls.axis = UILayoutConstraintAxisHorizontal; controls.distribution = UIStackViewDistributionFillEqually; controls.spacing = 8;
+    self.autoSpinChoice = 10; // hold SPIN to auto-spin; no AUTO button
+    UIButton *oddsButton = [self control:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:[UIColor colorWithRed:.16 green:.42 blue:.30 alpha:1] action:@selector(showOdds)];
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, oddsButton, self.maxButton]]; controls.axis = UILayoutConstraintAxisHorizontal; controls.distribution = UIStackViewDistributionFillEqually; controls.spacing = 8;
     self.spinButton = [self control:NSLocalizedString(@"BRSlot.Control.Spin", nil) color:[UIColor colorWithRed:.72 green:.10 blue:.16 alpha:1] action:@selector(spin)]; self.spinButton.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBlack];
     UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)]; spinHold.minimumPressDuration = 1.0; [self.spinButton addGestureRecognizer:spinHold];
     for (UIView *view in @[title, self.balanceLabel, self.bonusLabel, self.machineView, self.messageLabel, controls, self.spinButton]) { view.translatesAutoresizingMaskIntoConstraints = NO; [content addSubview:view]; }
     [NSLayoutConstraint activateConstraints:@[
       [scroll.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor], [scroll.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor], [scroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor], [scroll.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor],
       [content.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor], [content.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor], [content.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor], [content.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor], [content.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor],
-      [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:12], [title.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:12], [title.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-12],
+      [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:12], [title.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:8], [title.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-8], [title.heightAnchor constraintGreaterThanOrEqualToConstant:44],
       [self.balanceLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8], [self.balanceLabel.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
       [self.bonusLabel.topAnchor constraintEqualToAnchor:self.balanceLabel.bottomAnchor constant:10], [self.bonusLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16], [self.bonusLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16], [self.bonusLabel.heightAnchor constraintEqualToConstant:38],
       [self.machineView.topAnchor constraintEqualToAnchor:self.bonusLabel.bottomAnchor constant:12], [self.machineView.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16], [self.machineView.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16], [self.machineView.heightAnchor constraintEqualToAnchor:self.machineView.widthAnchor multiplier:.67],
@@ -266,33 +254,18 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
         self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil),(long)balance];
     }];
 }
-// Auto spin: tap the button to cycle how many (5 / 10 / 15 / 30), hold it to
-// fire. While a run is active the button shows the spins left; tapping Spin
-// (or the auto button) stops the run. A bonus pauses the run — the free
+// Auto spin: hold SPIN to fire a run of 10. While a run is active the
+// SPIN button shows the spins left; tapping it stops the run. A bonus pauses the run — the free
 // spins play out on their own auto-spin and the paid run resumes after.
 - (NSString *)autoButtonTitle { return [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Plunder.AutoButton", nil), (long)(self.autoSpinActive ? self.autoSpinsRemaining : self.autoSpinChoice)]; }
-- (void)updateAutoButton { [self.autoButton setTitle:[self autoButtonTitle] forState:UIControlStateNormal]; }
-- (void)autoButtonTapped {
-    if (self.autoSpinActive) { [self stopAutoSpin]; return; }
-    NSInteger choices[4] = {5, 10, 15, 30};
-    NSInteger idx = 0; for (NSInteger i = 0; i < 4; i++) if (choices[i] == self.autoSpinChoice) idx = i;
-    self.autoSpinChoice = choices[(idx + 1) % 4];
-    [self updateAutoButton];
-}
-/// Holding SPIN for a second starts the same auto-spin run as holding
-/// the AUTO button: the chosen count of paid spins, pausing while free
+- (void)updateAutoButton { [self.spinButton setTitle:self.autoSpinActive ? [self autoButtonTitle] : NSLocalizedString(@"BRSlot.Control.Spin", nil) forState:UIControlStateNormal]; }
+/// Holding SPIN starts an auto-spin run: the chosen count of paid spins, pausing while free
 /// spins play out. The release of the hold also taps the button, so the
 /// spin action swallows that one tap instead of stopping the new run.
 - (void)spinHeld:(UILongPressGestureRecognizer *)gesture {
     if (gesture.state != UIGestureRecognizerStateBegan) return;
     if (self.autoSpinActive || self.spinning || self.jackpotActive || self.freeSpinsRemaining > 0) return;
     self.spinHoldConsumed = YES;
-    self.autoSpinActive = YES; self.autoSpinsRemaining = self.autoSpinChoice; [self updateAutoButton];
-    [self fireAutoSpin];
-}
-- (void)autoButtonHeld:(UILongPressGestureRecognizer *)gesture {
-    if (gesture.state != UIGestureRecognizerStateBegan) return;
-    if (self.autoSpinActive || self.spinning || self.jackpotActive || self.freeSpinsRemaining > 0) return;
     self.autoSpinActive = YES; self.autoSpinsRemaining = self.autoSpinChoice; [self updateAutoButton];
     [self fireAutoSpin];
 }
@@ -387,7 +360,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
 - (void)applyBonusPresentation:(BOOL)bonus {
     self.inBonus = bonus;
     self.bonusTint.hidden = !bonus;
-    self.machineView.backgroundColor = bonus ? [UIColor colorWithRed:.015 green:.025 blue:.07 alpha:.88] : [UIColor colorWithRed:.05 green:.09 blue:.22 alpha:.88];
+    self.machineView.backgroundColor = [UIColor colorWithWhite:0 alpha:bonus ? .45 : .30];
     self.machineView.layer.shadowColor = [UIColor colorWithRed:1 green:.75 blue:.2 alpha:1].CGColor;
     self.machineView.layer.shadowOpacity = bonus ? .85 : 0;
     self.machineView.layer.shadowRadius = 18;

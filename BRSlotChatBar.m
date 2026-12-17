@@ -1576,8 +1576,9 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
         // the board is reached by scrolling, as requested.
         [NSLayoutConstraint activateConstraints:@[
             [avatar.leadingAnchor constraintEqualToAnchor:line.leadingAnchor],
-            [avatar.topAnchor constraintEqualToAnchor:line.topAnchor constant:8],
-            [avatar.bottomAnchor constraintEqualToAnchor:line.bottomAnchor constant:-8],
+            [avatar.centerYAnchor constraintEqualToAnchor:line.centerYAnchor],
+            [avatar.topAnchor constraintGreaterThanOrEqualToAnchor:line.topAnchor constant:8],
+            [avatar.bottomAnchor constraintLessThanOrEqualToAnchor:line.bottomAnchor constant:-8],
             [avatar.widthAnchor constraintEqualToConstant:76],
             [avatar.heightAnchor constraintEqualToConstant:76],
             [label.leadingAnchor constraintEqualToAnchor:avatar.trailingAnchor constant:14],
@@ -1647,7 +1648,50 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.messages.count + 1; }
-- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath { if (indexPath.row == 0) { UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil]; cell.backgroundColor = [UIColor colorWithRed:.30 green:.08 blue:.42 alpha:.55]; BOOL blackjackRoom = [self.roomID hasPrefix:@"bj:"]; cell.textLabel.text = blackjackRoom ? NSLocalizedString(@"BRSlotChatBar.LuckyLouYourDealer", nil) : NSLocalizedString(@"BRSlotChatBar.CherryQueenLiveHouseHost", nil); cell.textLabel.textColor = [UIColor colorWithRed:1 green:.79 blue:.25 alpha:1]; cell.textLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBlack]; cell.detailTextLabel.text = blackjackRoom ? NSLocalizedString(@"BRSlotChatBar.YourAiDealerChatWithThe", nil) : NSLocalizedString(@"BRSlotChatBar.ARoomCharacterWhoKeepsThe", nil); cell.detailTextLabel.textColor = [UIColor colorWithWhite:.78 alpha:1]; cell.textLabel.numberOfLines = 0; cell.textLabel.lineBreakMode = NSLineBreakByWordWrapping; cell.detailTextLabel.numberOfLines = 0; return cell; } NSDictionary *message = BRChatDictionary(self.messages[indexPath.row - 1]); UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil]; BOOL mine = BRChatBool(message[@"is_mine"]); BOOL host = BRChatBool(message[@"is_house_host"]); BOOL bigWin = [BRChatString(message[@"kind"]) isEqualToString:@"big_win"]; cell.backgroundColor = bigWin ? [UIColor colorWithRed:.45 green:.32 blue:.05 alpha:.55] : (host ? [UIColor colorWithRed:.30 green:.08 blue:.42 alpha:.55] : (mine ? [UIColor colorWithRed:.22 green:.10 blue:.39 alpha:.65] : [UIColor colorWithWhite:1 alpha:.055])); cell.layer.cornerRadius = 12; NSString *displayName = BRChatString(message[@"display_name"]) ?: (host ? ([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.LuckyLou", nil) : NSLocalizedString(@"BRSlotChatBar.CherryQueen", nil)) : NSLocalizedString(@"BRSlotChatBar.Player", nil)); cell.textLabel.text = bigWin ? [NSString stringWithFormat:@"🏆 %@", BRChatBigWinText(message)] : (host ? [NSString stringWithFormat:([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.Dealer", nil) : NSLocalizedString(@"BRSlotChatBar.LiveHouseHost", nil)), displayName] : displayName); cell.textLabel.textColor = (mine || host || bigWin) ? [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1] : UIColor.whiteColor; cell.textLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack]; cell.textLabel.numberOfLines = 0; cell.textLabel.lineBreakMode = NSLineBreakByWordWrapping; cell.textLabel.adjustsFontSizeToFitWidth = NO; cell.detailTextLabel.text = bigWin ? @"" : (BRChatString(message[@"body"]) ?: @""); cell.detailTextLabel.textColor = [UIColor colorWithWhite:.83 alpha:1]; cell.detailTextLabel.numberOfLines = 0; cell.imageView.image = bigWin ? [UIImage systemImageNamed:@"trophy.fill"] : (host ? [UIImage systemImageNamed:@"sparkles"] : [UIImage systemImageNamed:@"person.crop.circle.fill"]); cell.imageView.tintColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1]; cell.imageView.layer.cornerRadius = 17; cell.imageView.clipsToBounds = YES; NSString *avatarURL = BRChatString(message[@"avatar_url"]); if (!host && avatarURL.length) { __weak UITableViewCell *weakCell = cell; [BRSlotChatBar loadAvatarThumbnailForURL:avatarURL points:34 completion:^(UIImage *image) { if (!image) return; weakCell.imageView.image = image; weakCell.imageView.contentMode = UIViewContentModeScaleAspectFill; }]; } return cell; }
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath { if (indexPath.row == 0) { UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil]; cell.backgroundColor = [UIColor colorWithRed:.30 green:.08 blue:.42 alpha:.55]; BOOL blackjackRoom = [self.roomID hasPrefix:@"bj:"]; cell.textLabel.text = blackjackRoom ? NSLocalizedString(@"BRSlotChatBar.LuckyLouYourDealer", nil) : NSLocalizedString(@"BRSlotChatBar.CherryQueenLiveHouseHost", nil); cell.textLabel.textColor = [UIColor colorWithRed:1 green:.79 blue:.25 alpha:1]; cell.textLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBlack]; cell.detailTextLabel.text = blackjackRoom ? NSLocalizedString(@"BRSlotChatBar.YourAiDealerChatWithThe", nil) : NSLocalizedString(@"BRSlotChatBar.ARoomCharacterWhoKeepsThe", nil); cell.detailTextLabel.textColor = [UIColor colorWithWhite:.78 alpha:1]; cell.textLabel.numberOfLines = 0; cell.textLabel.lineBreakMode = NSLineBreakByWordWrapping; cell.detailTextLabel.numberOfLines = 0; return cell; } NSDictionary *message = BRChatDictionary(self.messages[indexPath.row - 1]); UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil]; BOOL mine = BRChatBool(message[@"is_mine"]); BOOL host = BRChatBool(message[@"is_house_host"]); BOOL bigWin = [BRChatString(message[@"kind"]) isEqualToString:@"big_win"]; cell.backgroundColor = bigWin ? [UIColor colorWithRed:.45 green:.32 blue:.05 alpha:.55] : (host ? [UIColor colorWithRed:.30 green:.08 blue:.42 alpha:.55] : (mine ? [UIColor colorWithRed:.22 green:.10 blue:.39 alpha:.65] : [UIColor colorWithWhite:1 alpha:.055])); cell.layer.cornerRadius = 12; NSString *displayName = BRChatString(message[@"display_name"]) ?: (host ? ([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.LuckyLou", nil) : NSLocalizedString(@"BRSlotChatBar.CherryQueen", nil)) : NSLocalizedString(@"BRSlotChatBar.Player", nil)); cell.textLabel.text = bigWin ? [NSString stringWithFormat:@"🏆 %@", BRChatBigWinText(message)] : (host ? [NSString stringWithFormat:([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.Dealer", nil) : NSLocalizedString(@"BRSlotChatBar.LiveHouseHost", nil)), displayName] : displayName); cell.textLabel.textColor = (mine || host || bigWin) ? [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1] : UIColor.whiteColor; cell.textLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack]; cell.textLabel.numberOfLines = 0; cell.textLabel.lineBreakMode = NSLineBreakByWordWrapping; cell.textLabel.adjustsFontSizeToFitWidth = NO; cell.detailTextLabel.text = bigWin ? @"" : (BRChatString(message[@"body"]) ?: @""); cell.detailTextLabel.textColor = [UIColor colorWithWhite:.83 alpha:1]; cell.detailTextLabel.numberOfLines = 0; cell.selectionStyle = UITableViewCellSelectionStyleNone; cell.textLabel.text = nil; cell.detailTextLabel.text = nil;
+    // Fixed square avatar: the system cell image view stretches to the
+    // row height (oval on tall rows, shrunk on short ones, resizing on
+    // tap/selection). A 34x34 aspect-fill view never changes size.
+    UIImageView *avatar = [UIImageView new];
+    avatar.image = bigWin ? [UIImage systemImageNamed:@"trophy.fill"] : (host ? [UIImage systemImageNamed:@"sparkles"] : [UIImage systemImageNamed:@"person.crop.circle.fill"]);
+    avatar.tintColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
+    avatar.contentMode = UIViewContentModeScaleAspectFill;
+    avatar.clipsToBounds = YES;
+    avatar.layer.cornerRadius = 17;
+    avatar.translatesAutoresizingMaskIntoConstraints = NO;
+    [avatar setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [avatar setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [avatar setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisVertical];
+    [avatar setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisVertical];
+    UILabel *titleLabel = [UILabel new];
+    titleLabel.text = bigWin ? [NSString stringWithFormat:@"🏆 %@", BRChatBigWinText(message)] : (host ? [NSString stringWithFormat:([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.Dealer", nil) : NSLocalizedString(@"BRSlotChatBar.LiveHouseHost", nil)), displayName] : displayName);
+    titleLabel.textColor = (mine || host || bigWin) ? [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1] : UIColor.whiteColor;
+    titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack];
+    titleLabel.numberOfLines = 0; titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    UILabel *bodyLabel = [UILabel new];
+    bodyLabel.text = bigWin ? @"" : (BRChatString(message[@"body"]) ?: @"");
+    bodyLabel.textColor = [UIColor colorWithWhite:.83 alpha:1];
+    bodyLabel.font = [UIFont systemFontOfSize:12];
+    bodyLabel.numberOfLines = 0;
+    UIStackView *labels = [[UIStackView alloc] initWithArrangedSubviews:@[titleLabel, bodyLabel]];
+    labels.axis = UILayoutConstraintAxisVertical; labels.spacing = 2;
+    labels.translatesAutoresizingMaskIntoConstraints = NO;
+    [cell.contentView addSubview:avatar];
+    [cell.contentView addSubview:labels];
+    [NSLayoutConstraint activateConstraints:@[
+        [avatar.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:12],
+        [avatar.centerYAnchor constraintEqualToAnchor:cell.contentView.centerYAnchor],
+        [avatar.widthAnchor constraintEqualToConstant:34],
+        [avatar.heightAnchor constraintEqualToConstant:34],
+        [avatar.topAnchor constraintGreaterThanOrEqualToAnchor:cell.contentView.topAnchor constant:8],
+        [avatar.bottomAnchor constraintLessThanOrEqualToAnchor:cell.contentView.bottomAnchor constant:-8],
+        [labels.leadingAnchor constraintEqualToAnchor:avatar.trailingAnchor constant:10],
+        [labels.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-12],
+        [labels.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:8],
+        [labels.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-8]]];
+    NSString *avatarURL = BRChatString(message[@"avatar_url"]);
+    if (!host && avatarURL.length) { __weak UIImageView *weakAvatar = avatar; [BRSlotChatBar loadAvatarThumbnailForURL:avatarURL points:34 completion:^(UIImage *image) { if (!image) return; weakAvatar.image = image; weakAvatar.tintColor = nil; weakAvatar.contentMode = UIViewContentModeScaleAspectFill; }]; }
+    return cell; }
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath { return indexPath.row == 0 ? 62 : UITableViewAutomaticDimension; }
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath API_AVAILABLE(ios(11.0)) {
     if (indexPath.row == 0) return [UISwipeActionsConfiguration configurationWithActions:@[]];
