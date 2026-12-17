@@ -732,6 +732,17 @@ static BOOL EZImageResultIsStillPending(NSDictionary *result) {
             [result[@"status"] isEqualToString:@"pending"]);
 }
 
+// Interrupted-before-delivery (worker died / stream hung / resume
+// deadline): the charge was refunded or never settled, so a silent
+// retry with a fresh client_request_id is safe and is what the user
+// asked for instead of an IOU message in the thread.
+static BOOL EZImageResultIsInterrupted(NSDictionary *result) {
+    if (![result isKindOfClass:[NSDictionary class]]) return NO;
+    NSString *code = [result[@"code"] isKindOfClass:[NSString class]] ? result[@"code"] : @"";
+    return [code isEqualToString:@"resume_deadline"] ||
+           [code isEqualToString:@"image_interrupted"];
+}
+
 static BOOL EZImageResultIsRefunded(NSDictionary *result) {
     if (![result isKindOfClass:[NSDictionary class]]) return NO;
     id refunded = result[@"refunded"];
@@ -2164,6 +2175,22 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                 [text hasPrefix:@"[Memories with possible relevance:]"]) {
                 NSRange r = [text rangeOfString:@"[User message]\n"];
                 if (r.location != NSNotFound) text = [text substringFromIndex:r.location + r.length];
+            }
+            // Attached-file context is model plumbing: never dump the raw
+            // "[Attached file: name] <contents> [User question]: ..." block
+            // into the bubble. Show a chip per file, then the question.
+            if ([text containsString:@"[Attached file:"]) {
+                NSRegularExpression *attachRe = [NSRegularExpression
+                    regularExpressionWithPattern:@"\\[Attached file: ([^\\]]+)\\]"
+                                         options:0 error:nil];
+                for (NSTextCheckingResult *m in [attachRe matchesInString:text options:0
+                                                                    range:NSMakeRange(0, text.length)]) {
+                    [self appendToChat:[NSString stringWithFormat:@"[Attached file: %@]",
+                                        [text substringWithRange:[m rangeAtIndex:1]]]];
+                }
+                NSRange q = [text rangeOfString:@"[User question]: "];
+                text = q.location != NSNotFound
+                    ? [text substringFromIndex:q.location + q.length] : @"";
             }
             text = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
             if (text.length > 0) {
@@ -5119,6 +5146,13 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 if ([client beginResume]) return;
                 self.imageEventStream = nil;
             }
+            if (retryCount < 2 && EZImageResultIsInterrupted(result)) {
+                NSMutableDictionary *retryBody = [body mutableCopy];
+                retryBody[@"client_request_id"] = [NSUUID UUID].UUIDString;
+                [self startImageGenerationStreamWithToken:token body:retryBody
+                    event:event completion:completion retryCount:retryCount + 1];
+                return;
+            }
             completion(result, error);
         }];
         return;
@@ -5138,6 +5172,13 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                         completion(nil, authError ?: error);
                     }
                 }];
+                return;
+            }
+            if (retryCount < 2 && EZImageResultIsInterrupted(result)) {
+                NSMutableDictionary *retryBody = [body mutableCopy];
+                retryBody[@"client_request_id"] = [NSUUID UUID].UUIDString;
+                [self startImageGenerationStreamWithToken:token body:retryBody
+                    event:event completion:completion retryCount:retryCount + 1];
                 return;
             }
             completion(result, error);
@@ -10407,7 +10448,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     } else {
         EZSystemCell *cell = [tableView dequeueReusableCellWithIdentifier:@"EZSystem"
                                                              forIndexPath:indexPath];
-        cell.messageLabel.text = msg[@"text"] ?: @"";
+        [cell configureWithText:msg[@"text"] ?: @""];
         if ([self isThreadExportableMessage:msg])
             [self configureThreadSelectionDotForCell:cell indexPath:indexPath];
         return cell;

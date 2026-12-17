@@ -26,6 +26,18 @@
 #import "EZAppErrorReporter.h"
 #import "EZCoinStoreViewController.h"
 
+static NSString *EZCommaBalance(NSInteger value) {
+    static NSNumberFormatter *formatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        formatter = [NSNumberFormatter new];
+        formatter.numberStyle = NSNumberFormatterDecimalStyle;
+        formatter.locale = [NSLocale currentLocale];
+    });
+    return [formatter stringFromNumber:@(value)] ?: [NSString stringWithFormat:@"%ld", (long)value];
+}
+
+
 #define PGLoc(key, en) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, en, nil)
 
 static NSString *const kPGMutedKey = @"BRPenguinParadeMuted";
@@ -1213,7 +1225,7 @@ static UIImage *PGSnowImage(void) {
 - (NSInteger)betPerLine { return [self activeBets][_betIndex].integerValue; }
 
 - (void)refreshLabels {
-    self.balanceLabel.text = [NSString stringWithFormat:PGLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRPenguinParadeSlot.LdEzCoins", nil)), (long)_balance];
+    self.balanceLabel.text = [NSString stringWithFormat:PGLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRPenguinParadeSlot.LdEzCoins", nil)), EZCommaBalance(_balance)];
     NSInteger lines = _bonusMode ? _bonusLines : _lines, bet = _bonusMode ? _bonusBet : [self betPerLine];
     self.linesButton.titleLabel.text = nil;
     [self.linesButton setTitle:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.Lines", NSLocalizedString(@"BRPenguinParadeSlot.LinesNLd", nil)), (long)lines] forState:UIControlStateNormal];
@@ -1993,7 +2005,7 @@ static UIImage *PGSnowImage(void) {
             [self countLabel:prize from:0 to:payout duration:1.4 formatter:^NSString *(NSInteger v) { return [NSString stringWithFormat:@"+%@", PGNum(v)]; }];
             NSInteger fromBalance = self->_balance;
             [self countLabel:self.balanceLabel from:fromBalance to:newBalance duration:1.4 formatter:^NSString *(NSInteger v) {
-                return [NSString stringWithFormat:PGLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRPenguinParadeSlot.LdEzCoins", nil)), (long)v];
+                return [NSString stringWithFormat:PGLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRPenguinParadeSlot.LdEzCoins", nil)), EZCommaBalance(v)];
             }];
             self->_balance = newBalance;
             self->_balanceChecked = YES;
@@ -2106,7 +2118,7 @@ static NSArray<UIColor *> *PGLineColors(void) {
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return PGNum(v); }];
     [self pulseWin];
     [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
-        return [NSString stringWithFormat:PGLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRPenguinParadeSlot.LdEzCoins", nil)), (long)v];
+        return [NSString stringWithFormat:PGLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRPenguinParadeSlot.LdEzCoins", nil)), EZCommaBalance(v)];
     }];
     [self setMessage:[NSString stringWithFormat:PGLoc(@"BRSlot.PG.WonCoins", NSLocalizedString(@"BRPenguinParadeSlot.WonLdCoins", nil)), (long)payout] highlight:YES];
 

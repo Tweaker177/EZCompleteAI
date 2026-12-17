@@ -37,6 +37,18 @@
 #import <AVFoundation/AVFoundation.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
+static NSString *EZCommaBalance(NSInteger value) {
+    static NSNumberFormatter *formatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        formatter = [NSNumberFormatter new];
+        formatter.numberStyle = NSNumberFormatterDecimalStyle;
+        formatter.locale = [NSLocale currentLocale];
+    });
+    return [formatter stringFromNumber:@(value)] ?: [NSString stringWithFormat:@"%ld", (long)value];
+}
+
+
 #define NRLoc(key, en) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, en, nil)
 
 #define NR_REELS 5
@@ -1059,7 +1071,7 @@ static const int kNRPays[8][3] = {
 - (NSInteger)betPerLine { return [self activeBets][_betIndex].integerValue; }
 
 - (void)refreshLabels {
-    self.balanceLabel.text = [NSString stringWithFormat:NRLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRNitroRallySlot.LdEzCoins", nil)), (long)_balance];
+    self.balanceLabel.text = [NSString stringWithFormat:NRLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRNitroRallySlot.LdEzCoins", nil)), EZCommaBalance(_balance)];
     NSInteger lines = _lines, bet = [self betPerLine];
     [self.linesButton setTitle:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.Lines", NSLocalizedString(@"BRNitroRallySlot.LinesNLd", nil)), (long)lines] forState:UIControlStateNormal];
     [self.betButton setTitle:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.Bet", NSLocalizedString(@"BRNitroRallySlot.BetLineNLd", nil)), (long)bet] forState:UIControlStateNormal];
@@ -2298,7 +2310,7 @@ static const int kNRPays[8][3] = {
         _balance = finalBalance;
         _balanceChecked = YES;
         [self countLabel:self.balanceLabel from:from to:finalBalance duration:0.8 formatter:^NSString *(NSInteger v) {
-            return [NSString stringWithFormat:NRLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRNitroRallySlot.LdEzCoins", nil)), (long)v];
+            return [NSString stringWithFormat:NRLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRNitroRallySlot.LdEzCoins", nil)), EZCommaBalance(v)];
         }];
         [self pulseWin];
     } else {
@@ -2689,7 +2701,7 @@ static const int kNRPays[8][3] = {
                 [self countLabel:prize from:0 to:payout duration:1.4 formatter:^NSString *(NSInteger v) { return [NSString stringWithFormat:@"+%@", NRNum(v)]; }];
                 NSInteger fromBalance = self->_balance;
                 [self countLabel:self.balanceLabel from:fromBalance to:newBalance duration:1.4 formatter:^NSString *(NSInteger v) {
-                    return [NSString stringWithFormat:NRLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRNitroRallySlot.LdEzCoins", nil)), (long)v];
+                    return [NSString stringWithFormat:NRLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRNitroRallySlot.LdEzCoins", nil)), EZCommaBalance(v)];
                 }];
                 self->_balance = newBalance;
                 self->_balanceChecked = YES;
@@ -2814,7 +2826,7 @@ static NSArray<UIColor *> *NRLineColors(void) {
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return NRNum(v); }];
     [self pulseWin];
     [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
-        return [NSString stringWithFormat:NRLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRNitroRallySlot.LdEzCoins", nil)), (long)v];
+        return [NSString stringWithFormat:NRLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRNitroRallySlot.LdEzCoins", nil)), EZCommaBalance(v)];
     }];
     [self setMessage:[NSString stringWithFormat:NRLoc(@"BRSlot.NR.WonCoins", NSLocalizedString(@"BRNitroRallySlot.WonLdCoins", nil)), (long)payout] highlight:YES];
 

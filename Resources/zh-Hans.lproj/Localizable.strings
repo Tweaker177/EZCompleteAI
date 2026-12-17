@@ -416,7 +416,7 @@
 "BRSlot.Customizer.ResetAll" = "↺ 重置所有艺术品";
 "BRSlot.Control.LinesValue" = "行\n%ld";
 "BRSlot.Control.BetPerLineValue" = "下注/下注\n🪙 %ld";
-"BRSlot.Balance.Value" = "🪙 %ld EZ 硬币";
+"BRSlot.Balance.Value" = "🪙 %@ EZ 硬币";
 "BRSlot.Classic.LoungeTitle" = "脑腐休息室";
 "BRSlot.Penny.LoungeTitle" = "便士老虎机休息室";
 "BRSlot.Classic.FreeSpin" = "🎁 免费旋转（还剩 %ld）";
@@ -1762,7 +1762,7 @@
 "BRGoldenMandarinSlot.Pays" = "赔付";
 "BRGoldenMandarinSlot.GoldenMandarin" = "GOLDEN MANDARIN";
 "BRGoldenMandarinSlot.Spin" = "旋转";
-"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRGoldenMandarinSlot.LinesNLd" = "线数\n%ld";
 "BRGoldenMandarinSlot.BetLineNLd" = "下注 / 线\n%ld";
 "BRGoldenMandarinSlot.MaxBetNLdSpin" = "最大下注\n%ld + 旋转";
@@ -1801,7 +1801,7 @@
 "BRNitroRallySlot.Pays" = "赔付";
 "BRNitroRallySlot.9LinesFlagWildsNitroMeter" = "9 线 · 旗帜百搭 · 氮气计量表";
 "BRNitroRallySlot.Spin" = "旋转";
-"BRNitroRallySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRNitroRallySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRNitroRallySlot.LinesNLd" = "线数\n%ld";
 "BRNitroRallySlot.BetLineNLd" = "下注 / 线\n%ld";
 "BRNitroRallySlot.MaxBetNLdSpin" = "最大下注\n%ld + 旋转";
@@ -1851,7 +1851,7 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 线 · 熔核奖励";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 线 · 孵蛋奖励";
 "BRPenguinParadeSlot.Spin" = "旋转";
-"BRPenguinParadeSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPenguinParadeSlot.LinesNLd" = "线数\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "下注 / 线\n%ld";
 "BRPenguinParadeSlot.MaxBetNLdSpin" = "最大下注\n%ld + 旋转";
@@ -1917,7 +1917,7 @@
 "BRPhoenixPavilionSlot.Pays" = "赔付";
 "BRPhoenixPavilionSlot.PhoenixPavilion" = "PHOENIX PAVILION";
 "BRPhoenixPavilionSlot.Spin" = "旋转";
-"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPhoenixPavilionSlot.LinesNLd" = "线数\n%ld";
 "BRPhoenixPavilionSlot.BetLineNLd" = "下注 / 线\n%ld";
 "BRPhoenixPavilionSlot.MaxBetNLdSpin" = "最大下注\n%ld + 旋转";
@@ -2013,7 +2013,7 @@
 "BRStarlightOdysseySlot.Brainrot" = "‹  BRAINROT";
 "BRStarlightOdysseySlot.Pays" = "赔付";
 "BRStarlightOdysseySlot.Spin" = "旋转";
-"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRStarlightOdysseySlot.LinesNLd" = "线数\n%ld";
 "BRStarlightOdysseySlot.BetLineNLd" = "下注 / 线\n%ld";
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "最大下注\n%ld + 旋转";
@@ -2895,3 +2895,6 @@
 "EZLedger.ExcludingOn" = "排除：开";
 "EZLedger.ExcludingOff" = "排除：关";
 "EZLedger.EmailCopied" = "邮箱已复制";
+
+"EZCoinStore.Card.IncludesVIP" = "包含 VIP 机台";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX 首期 • VIP 机台";

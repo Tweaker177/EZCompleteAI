@@ -25,6 +25,18 @@
 #import "EZAppErrorReporter.h"
 #import "EZCoinStoreViewController.h"
 
+static NSString *EZCommaBalance(NSInteger value) {
+    static NSNumberFormatter *formatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        formatter = [NSNumberFormatter new];
+        formatter.numberStyle = NSNumberFormatterDecimalStyle;
+        formatter.locale = [NSLocale currentLocale];
+    });
+    return [formatter stringFromNumber:@(value)] ?: [NSString stringWithFormat:@"%ld", (long)value];
+}
+
+
 #define LGLoc(key, en) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, en, nil)
 
 static NSString *const kLGMutedKey = @"BRLuckyGatMuted";
@@ -675,7 +687,7 @@ static UIImage *LGParticleImage(BOOL coin) {
 - (NSString *)betDefaultsKey { return self.vipMode ? kLGVIPBetKey : kLGBetKey; }
 
 - (void)refreshLabels {
-    self.balanceLabel.text = [NSString stringWithFormat:LGLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)_balance];
+    self.balanceLabel.text = [NSString stringWithFormat:LGLoc(@"BRSlot.Balance.Value", @"🪙 %@ EZ Coins"), EZCommaBalance(_balance)];
     NSInteger lines = _bonusMode ? _bonusLines : _lines, bet = _bonusMode ? _bonusBet : [self betPerLine];
     self.linesButton.titleLabel.text = nil;
     [self.linesButton setTitle:[NSString stringWithFormat:LGLoc(@"BRSlot.LG.Lines", @"LINES\n%ld"), (long)lines] forState:UIControlStateNormal];
@@ -1238,7 +1250,7 @@ static NSArray<UIColor *> *LGLineColors(void) {
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return LGNum(v); }];
     [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
-        return [NSString stringWithFormat:LGLoc(@"BRSlot.Balance.Value", @"🪙 %ld EZ Coins"), (long)v];
+        return [NSString stringWithFormat:LGLoc(@"BRSlot.Balance.Value", @"🪙 %@ EZ Coins"), EZCommaBalance(v)];
     }];
     [self setMessage:[NSString stringWithFormat:LGLoc(@"BRSlot.LG.WonCoins", @"Won %ld coins!"), (long)payout] highlight:YES];
 

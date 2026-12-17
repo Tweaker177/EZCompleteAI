@@ -416,7 +416,7 @@
 "BRSlot.Customizer.ResetAll" = "↺ Ripristina tutte le opere d'arte";
 "BRSlot.Control.LinesValue" = "LINEE\n%ld";
 "BRSlot.Control.BetPerLineValue" = "PUNTATA/LINEA\n🪙 %ld";
-"BRSlot.Balance.Value" = "🪙 %ld monete EZ";
+"BRSlot.Balance.Value" = "🪙 %@ monete EZ";
 "BRSlot.Classic.LoungeTitle" = "Brainrot Lounge";
 "BRSlot.Penny.LoungeTitle" = "Sala Penny Slots";
 "BRSlot.Classic.FreeSpin" = "🎁 GIRO GRATUITO (%ld SINISTRO)";
@@ -1762,7 +1762,7 @@
 "BRGoldenMandarinSlot.Pays" = "VINCITE";
 "BRGoldenMandarinSlot.GoldenMandarin" = "GOLDEN MANDARIN";
 "BRGoldenMandarinSlot.Spin" = "GIRA";
-"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRGoldenMandarinSlot.LinesNLd" = "LINEE\n%ld";
 "BRGoldenMandarinSlot.BetLineNLd" = "PUNTATA / LINEA\n%ld";
 "BRGoldenMandarinSlot.MaxBetNLdSpin" = "PUNTATA MAX\n%ld + GIRA";
@@ -1801,7 +1801,7 @@
 "BRNitroRallySlot.Pays" = "VINCITE";
 "BRNitroRallySlot.9LinesFlagWildsNitroMeter" = "9 LINEE · WILD BANDIERA · MISURATORE NITRO";
 "BRNitroRallySlot.Spin" = "GIRA";
-"BRNitroRallySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRNitroRallySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRNitroRallySlot.LinesNLd" = "LINEE\n%ld";
 "BRNitroRallySlot.BetLineNLd" = "PUNTATA / LINEA\n%ld";
 "BRNitroRallySlot.MaxBetNLdSpin" = "PUNTATA MAX\n%ld + GIRA";
@@ -1851,7 +1851,7 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 LINEE · BONUS NUCLEO FUSO";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 LINEE · BONUS SCHIUSA UOVO";
 "BRPenguinParadeSlot.Spin" = "GIRA";
-"BRPenguinParadeSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPenguinParadeSlot.LinesNLd" = "LINEE\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "PUNTATA / LINEA\n%ld";
 "BRPenguinParadeSlot.MaxBetNLdSpin" = "PUNTATA MAX\n%ld + GIRA";
@@ -1917,7 +1917,7 @@
 "BRPhoenixPavilionSlot.Pays" = "VINCITE";
 "BRPhoenixPavilionSlot.PhoenixPavilion" = "PHOENIX PAVILION";
 "BRPhoenixPavilionSlot.Spin" = "GIRA";
-"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRPhoenixPavilionSlot.LinesNLd" = "LINEE\n%ld";
 "BRPhoenixPavilionSlot.BetLineNLd" = "PUNTATA / LINEA\n%ld";
 "BRPhoenixPavilionSlot.MaxBetNLdSpin" = "PUNTATA MAX\n%ld + GIRA";
@@ -2013,7 +2013,7 @@
 "BRStarlightOdysseySlot.Brainrot" = "‹  BRAINROT";
 "BRStarlightOdysseySlot.Pays" = "VINCITE";
 "BRStarlightOdysseySlot.Spin" = "GIRA";
-"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %ld EZ Coins";
+"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@ EZ Coins";
 "BRStarlightOdysseySlot.LinesNLd" = "LINEE\n%ld";
 "BRStarlightOdysseySlot.BetLineNLd" = "PUNTATA / LINEA\n%ld";
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "PUNTATA MAX\n%ld + GIRA";
@@ -2895,3 +2895,6 @@
 "EZLedger.ExcludingOn" = "Esclusione: attiva";
 "EZLedger.ExcludingOff" = "Esclusione: disattiva";
 "EZLedger.EmailCopied" = "Email copiata";
+
+"EZCoinStore.Card.IncludesVIP" = "Include slot VIP";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX primo periodo • Slot VIP";

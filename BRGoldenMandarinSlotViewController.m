@@ -25,6 +25,18 @@
 #import "EZAppErrorReporter.h"
 #import "EZCoinStoreViewController.h"
 
+static NSString *EZCommaBalance(NSInteger value) {
+    static NSNumberFormatter *formatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        formatter = [NSNumberFormatter new];
+        formatter.numberStyle = NSNumberFormatterDecimalStyle;
+        formatter.locale = [NSLocale currentLocale];
+    });
+    return [formatter stringFromNumber:@(value)] ?: [NSString stringWithFormat:@"%ld", (long)value];
+}
+
+
 #define GMLoc(key, en) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, en, nil)
 
 static NSString *const kGMMutedKey = @"BRGoldenMandarinMuted";
@@ -730,7 +742,7 @@ static UIView *GMCardBackdrop(UIView *host) {
 - (NSString *)betDefaultsKey { return self.vipMode ? kGMVIPBetKey : kGMBetKey; }
 
 - (void)refreshLabels {
-    self.balanceLabel.text = [NSString stringWithFormat:GMLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRGoldenMandarinSlot.LdEzCoins", nil)), (long)_balance];
+    self.balanceLabel.text = [NSString stringWithFormat:GMLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRGoldenMandarinSlot.LdEzCoins", nil)), EZCommaBalance(_balance)];
     NSInteger lines = _bonusMode ? _bonusLines : _lines, bet = _bonusMode ? _bonusBet : [self betPerLine];
     self.linesButton.titleLabel.text = nil;
     [self.linesButton setTitle:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.Lines", NSLocalizedString(@"BRGoldenMandarinSlot.LinesNLd", nil)), (long)lines] forState:UIControlStateNormal];
@@ -1292,7 +1304,7 @@ static NSArray<UIColor *> *GMLineColors(void) {
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return GMNum(v); }];
     [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
-        return [NSString stringWithFormat:GMLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRGoldenMandarinSlot.LdEzCoins", nil)), (long)v];
+        return [NSString stringWithFormat:GMLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRGoldenMandarinSlot.LdEzCoins", nil)), EZCommaBalance(v)];
     }];
     [self setMessage:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.WonCoins", NSLocalizedString(@"BRGoldenMandarinSlot.WonLdCoins", nil)), (long)payout] highlight:YES];
 

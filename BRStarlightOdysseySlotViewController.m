@@ -25,6 +25,18 @@
 #import "EZSupabaseConfig.h"
 #import "EZCoinStoreViewController.h"
 
+static NSString *EZCommaBalance(NSInteger value) {
+    static NSNumberFormatter *formatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        formatter = [NSNumberFormatter new];
+        formatter.numberStyle = NSNumberFormatterDecimalStyle;
+        formatter.locale = [NSLocale currentLocale];
+    });
+    return [formatter stringFromNumber:@(value)] ?: [NSString stringWithFormat:@"%ld", (long)value];
+}
+
+
 #define SOLoc(key, en) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, en, nil)
 
 static NSString *const kSOMutedKey = @"BRStarlightOdysseyMuted";
@@ -892,7 +904,7 @@ static UIImage *SOParticleImage(BOOL coin) {
 - (NSString *)betDefaultsKey { return self.vipMode ? kSOVIPBetKey : kSOBetKey; }
 
 - (void)refreshLabels {
-    self.balanceLabel.text = [NSString stringWithFormat:SOLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRStarlightOdysseySlot.LdEzCoins", nil)), (long)_balance];
+    self.balanceLabel.text = [NSString stringWithFormat:SOLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRStarlightOdysseySlot.LdEzCoins", nil)), EZCommaBalance(_balance)];
     NSInteger lines = _bonusMode ? _bonusLines : _lines, bet = _bonusMode ? _bonusBet : [self betPerLine];
     self.linesButton.titleLabel.text = nil;
     [self.linesButton setTitle:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.Lines", NSLocalizedString(@"BRStarlightOdysseySlot.LinesNLd", nil)), (long)lines] forState:UIControlStateNormal];
@@ -1461,7 +1473,7 @@ static NSArray<UIColor *> *SOLineColors(void) {
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return SONum(v); }];
     [self countLabel:self.balanceLabel from:fromBalance to:shownBalance duration:0.9 formatter:^NSString *(NSInteger v) {
-        return [NSString stringWithFormat:SOLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRStarlightOdysseySlot.LdEzCoins", nil)), (long)v];
+        return [NSString stringWithFormat:SOLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRStarlightOdysseySlot.LdEzCoins", nil)), EZCommaBalance(v)];
     }];
     [self setMessage:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.WonCoins", NSLocalizedString(@"BRStarlightOdysseySlot.WonLdCoins", nil)), (long)payout] highlight:YES];
 

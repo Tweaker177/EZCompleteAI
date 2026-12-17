@@ -10,6 +10,18 @@
 #import <AVFoundation/AVFoundation.h>
 #import <objc/message.h>
 
+static NSString *EZCommaBalance(NSInteger value) {
+    static NSNumberFormatter *formatter;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        formatter = [NSNumberFormatter new];
+        formatter.numberStyle = NSNumberFormatterDecimalStyle;
+        formatter.locale = [NSLocale currentLocale];
+    });
+    return [formatter stringFromNumber:@(value)] ?: [NSString stringWithFormat:@"%ld", (long)value];
+}
+
+
 // Plunder Bay — the client half of ez-plunder-spin. The server owns
 // the reels, the free-spin award roll and every coin; this screen
 // renders what it is told and stages the chest landings: a boom per
@@ -263,7 +275,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
         if (self.spinning) return;
         self.knownBalance = balance; self.balanceChecked = YES;
-        self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil),(long)balance];
+        self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil), EZCommaBalance(balance)];
     }];
 }
 // Auto spin: tap the button to cycle how many (5 / 10 / 15 / 30), hold it to
@@ -319,7 +331,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
 }
 
 - (void)refreshState {
-    [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) { if (!self.spinning) { self.knownBalance = balance; self.balanceChecked = YES; self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil),(long)balance]; } }];
+    [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) { if (!self.spinning) { self.knownBalance = balance; self.balanceChecked = YES; self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil), EZCommaBalance(balance)]; } }];
     [self request:@{@"action":@"status"} completion:^(NSDictionary *result, NSString *error) {
         if (self.spinning) return;
         if (error) { self.messageLabel.text = error; return; }
@@ -441,7 +453,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     }
     [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
         self.knownBalance = balance; self.balanceChecked = YES;
-        self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil),(long)balance];
+        self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil), EZCommaBalance(balance)];
         if (balance < wager) { [self finishWithError:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Plunder.NeedCoins", nil),(long)wager]]; [self showCoinStore]; return; }
         [self beginSpin];
     }];
@@ -553,7 +565,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
         self.freeSpinsRemaining=PlunderInteger(result[@"free_spins_remaining"]); [self updateBonusLabel];
         BOOL wasFreeSpin=PlunderBool(result[@"was_free_spin"]);
         if (wasFreeSpin) self.freeSpinSessionTotal+=payout;
-        [EZEntitlementManager.shared applyKnownBalance:balance]; self.knownBalance = balance; self.balanceChecked = YES; self.balanceLabel.text=[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil),(long)balance];
+        [EZEntitlementManager.shared applyKnownBalance:balance]; self.knownBalance = balance; self.balanceChecked = YES; self.balanceLabel.text=[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil), EZCommaBalance(balance)];
         NSMutableArray *winLines=[NSMutableArray array];
         NSArray *winningLines = [result[@"winning_lines"] isKindOfClass:NSArray.class] ? result[@"winning_lines"] : @[];
         for (NSDictionary *line in winningLines) { if (![line isKindOfClass:NSDictionary.class]) continue; NSArray *rows=[line[@"rows"] isKindOfClass:NSArray.class]?line[@"rows"]:@[]; NSInteger matches=MIN(PlunderInteger(line[@"matches"]),5); NSMutableArray *coords=[NSMutableArray array]; for (NSInteger col=0;col<matches && col<(NSInteger)rows.count;col++) { NSInteger row=PlunderInteger(rows[col]); if (row>=0 && row<3) [coords addObject:@[@(col),@(row)]]; } if (coords.count) [winLines addObject:coords]; }
