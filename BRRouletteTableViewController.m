@@ -47,9 +47,9 @@
 extern BOOL BRSlotSoundEnabled(void);
 
 
-// Picker card hero art as a blurred backdrop at 0.6 alpha, like the
+// Picker card hero art as a lightly blurred backdrop at 0.85 alpha, like the
 // Plunder/Mandarin/Phoenix machines. Blur is baked into the image; a
-// dark blur material over 0.6-alpha art crushed it to invisibility.
+// dark blur material over the art crushed it to invisibility.
 static UIView *BRRouletteTableBackdrop(NSString *name) {
     static NSMutableDictionary<NSString *, UIImage *> *cache;
     static dispatch_once_t once;
@@ -64,9 +64,15 @@ static UIView *BRRouletteTableBackdrop(NSString *name) {
         CIImage *ci = [CIImage imageWithCGImage:image.CGImage];
         CIFilter *blurFilter = [CIFilter filterWithName:@"CIGaussianBlur"];
         [blurFilter setValue:[ci imageByClampingToExtent] forKey:kCIInputImageKey];
-        [blurFilter setValue:@18 forKey:kCIInputRadiusKey];
+        [blurFilter setValue:@7 forKey:kCIInputRadiusKey];
         CIImage *blurred = [blurFilter.outputImage imageByCroppingToRect:ci.extent];
-        CGImageRef cg = blurred ? [[CIContext context] createCGImage:blurred fromRect:ci.extent] : NULL;
+        CIFilter *colorFilter = [CIFilter filterWithName:@"CIColorControls"];
+        [colorFilter setValue:blurred forKey:kCIInputImageKey];
+        [colorFilter setValue:@1.35 forKey:kCIInputSaturationKey];
+        [colorFilter setValue:@0.03 forKey:kCIInputBrightnessKey];
+        [colorFilter setValue:@1.05 forKey:kCIInputContrastKey];
+        CIImage *colored = colorFilter.outputImage ? [colorFilter.outputImage imageByCroppingToRect:ci.extent] : blurred;
+        CGImageRef cg = colored ? [[CIContext context] createCGImage:colored fromRect:ci.extent] : NULL;
         if (cg) { image = [UIImage imageWithCGImage:cg scale:image.scale orientation:image.imageOrientation]; CGImageRelease(cg); }
         cache[name] = image;
     }
@@ -77,11 +83,11 @@ static UIView *BRRouletteTableBackdrop(NSString *name) {
     art.frame = backdrop.bounds;
     art.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     art.contentMode = UIViewContentModeScaleAspectFill;
-    art.alpha = 0.6;
+    art.alpha = 0.85;
     [backdrop addSubview:art];
     UIView *tint = [[UIView alloc] initWithFrame:backdrop.bounds];
     tint.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    tint.backgroundColor = [UIColor colorWithWhite:0 alpha:.18];
+    tint.backgroundColor = [UIColor colorWithWhite:0 alpha:.07];
     tint.userInteractionEnabled = NO;
     [backdrop addSubview:tint];
     return backdrop;
