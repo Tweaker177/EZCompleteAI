@@ -320,10 +320,10 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
 // their lobbies directly.
 - (NSArray<NSDictionary *> *)gameItems {
     return @[
-        // Card art backgrounds, no icons: Slots wears the Penny card
-        // (the flagship machine; there is no generic slots art).
+        // Card art backgrounds, no icons: Slots wears the Classic card
+        // (there is no generic slots art).
         @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Game.Slots", nil, [NSBundle mainBundle], @"Slots", nil),
-           @"art": @"penny", @"action": @"brainRot",
+           @"art": @"classic", @"action": @"brainRot",
            @"color": [UIColor colorWithRed:0.17 green:0.12 blue:0.03 alpha:1] },
         // The table games carry their game-picker card art over
         // their picker colors (deep green felt, deep red).
