@@ -982,10 +982,12 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
 // Updates the subtitle line to show an active filter description.
 // Pass nil to restore the default "N transactions loaded" text.
 - (void)setFilterDescription:(nullable NSString *)filterDescription;
-// Height the header needs at its current width: the purchases list is
+// Height the header needs at the given width: the purchases list is
 // two lines per purchase and a long email wraps further, so the old
-// fixed height clipped the last purchases.
-- (CGFloat)neededHeight;
+// fixed height clipped the last purchases. The width is a parameter
+// because the caller measures before assigning the new frame, when
+// bounds still holds the previous width.
+- (CGFloat)neededHeightForWidth:(CGFloat)width;
 @end
 
 @implementation EZAdminSummaryView {
@@ -1303,13 +1305,18 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
 
 + (CGFloat)height { return 568; }
 
-- (CGFloat)neededHeight {
-    CGFloat width = self.bounds.size.width - 32;
-    if (width <= 0 || _recentPurchasesLabel.text.length == 0) return [EZAdminSummaryView height];
-    CGRect measured = [_recentPurchasesLabel.text
-        boundingRectWithSize:CGSizeMake(width, CGFLOAT_MAX)
+- (CGFloat)neededHeightForWidth:(CGFloat)width {
+    // Measure at the label's real width (padding 16 + 4 on each side)
+    // and with its attributed text: purchase emails are semibold link
+    // styling, wider than the label's regular font, so measuring the
+    // plain text 8pt wider than the label could still clip a purchase
+    // whose email wraps only as drawn.
+    CGFloat labelWidth = width - 40;
+    NSAttributedString *text = _recentPurchasesLabel.attributedText;
+    if (labelWidth <= 0 || text.length == 0) return [EZAdminSummaryView height];
+    CGRect measured = [text
+        boundingRectWithSize:CGSizeMake(labelWidth, CGFLOAT_MAX)
                      options:NSStringDrawingUsesLineFragmentOrigin
-                  attributes:@{NSFontAttributeName: _recentPurchasesLabel.font}
                      context:nil];
     return MAX([EZAdminSummaryView height], 406 + ceil(measured.size.height) + 8);
 }
@@ -1516,7 +1523,7 @@ static NSInteger const kPageSize = 50;
     if (width <= 0) return;
     CGRect frame = self.summaryView.frame;
     frame.size.width = width;
-    frame.size.height = [self.summaryView neededHeight];
+    frame.size.height = [self.summaryView neededHeightForWidth:width];
     if (fabs(self.summaryView.frame.size.width - frame.size.width) > 0.5 ||
         fabs(self.summaryView.frame.size.height - frame.size.height) > 0.5) {
         self.summaryView.frame = frame;
