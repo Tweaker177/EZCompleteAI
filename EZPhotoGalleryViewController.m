@@ -2522,11 +2522,14 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 }
 
 - (void)finishImageEditWithImages:(NSArray<UIImage *> *)editedImages error:(NSString *)errorMessage {
-    // Interrupted before delivery / resume deadline: no IOU, no error
-    // card — silently retry with a fresh client_request_id (the old
-    // charge was refunded or never settled). Bounded like transient.
+    // Interrupted before delivery with a server-confirmed refund: no
+    // IOU, no error card — silently retry with a fresh
+    // client_request_id. A bare resume_deadline is synthesized
+    // client-side and the job may still finish and settle, so it is
+    // NOT retried fresh (that would pay twice); it falls through to
+    // StillCreating + the undelivered sweep, keeping its id.
     if (errorMessage.length > 0 && _lastImageEditResumeDeadline &&
-        _imageEditRetryCount < 2) {
+        _lastImageEditFailureRefunded && _imageEditRetryCount < 2) {
         _imageEditRetryCount++;
         _lastImageEditResumeDeadline = NO;
         _imageEditClientRequestID = [NSUUID UUID].UUIDString;
@@ -2560,7 +2563,10 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     // reusing this session's id. A resume deadline is not terminal
     // server-side, so its id is kept for the re-tap (see above).
     if (!_lastImageEditResumeDeadline) _imageEditClientRequestID = nil;
-    [self setImageEditing:NO];
+    // Success stays locked until the background PNG encode/save
+    // lands (its completion unlocks): unlocking here let delete /
+    // share / a new edit race the save, whose completion then
+    // unconditionally replaced image/filePath/sources.
 
     if (errorMessage.length > 0 || editedImages.count == 0) {
         // Friendly localized copy only in the error label, whatever the
@@ -2588,6 +2594,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                     postNotificationName:@"EZRecoverUndeliveredGalleryImages" object:nil];
             });
         }
+        [self setImageEditing:NO];
         [self stopProcessingAnimationWithCompletion:nil];
         [self showImageEditError:displayMessage];
         return;
@@ -2627,8 +2634,25 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         dispatch_async(dispatch_get_main_queue(), ^{
         typeof(self) self = weakSelf;
         if (!self) return;
+        [self setImageEditing:NO];
+        // The prepared payloads are tens of MB of base64; the edit is
+        // done, don't retain them for the controller's lifetime.
+        self->_preparedPayloadSources = nil;
+        self->_preparedImagePayloads = nil;
+        self->_preparedCompatibilityPayload = nil;
         if (savedPaths.count == 0) {
-            [self showImageEditError:@"The edit completed, but could not be saved as a new gallery image."];
+            NSInteger missing = self->_imageEditMissingVariationCount +
+                saveFailureCount;
+            self->_imageEditMissingVariationCount = 0;
+            if (missing > 0) {
+                [[NSNotificationCenter defaultCenter]
+                    postNotificationName:@"EZRecoverUndeliveredGalleryImages" object:nil];
+            }
+            // saveFailureCount == 0 means every variation deduped to
+            // a file already on disk — that is success, not an error.
+            if (saveFailureCount > 0) {
+                [self showImageEditError:@"The edit completed, but could not be saved as a new gallery image."];
+            }
             return;
         }
         NSInteger missingCount = self->_imageEditMissingVariationCount +

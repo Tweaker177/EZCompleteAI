@@ -279,8 +279,17 @@ static NSArray<NSDictionary *> *EZUDedupedRows(NSArray<NSDictionary *> *rows) {
         NSString *requestID = safeString(row[@"client_request_id"]);
         BOOL terminal = ![safeString(row[@"status"]) isEqualToString:@"pending"];
         if (requestID.length && terminal) {
-            if ([seenRequestIDs containsObject:requestID]) continue;
-            [seenRequestIDs addObject:requestID];
+            // Key on the row's identity, not the request alone: one
+            // request can legitimately write two terminal rows
+            // (debit + refund credit, reserve + settle), and dropping
+            // the second hides it from the list and the summary.
+            NSString *dedupeKey = [NSString stringWithFormat:@"%@|%@|%@|%ld|%ld",
+                requestID, safeString(row[@"feature"]),
+                safeString(row[@"status"]),
+                (long)[safeNumber(row[@"coins_charged"]) integerValue],
+                (long)[safeNumber(row[@"coins_refunded"]) integerValue]];
+            if ([seenRequestIDs containsObject:dedupeKey]) continue;
+            [seenRequestIDs addObject:dedupeKey];
         }
         NSString *feature = safeString(row[@"feature"]);
         BOOL placeholder = [safeString(row[@"status"]) isEqualToString:@"pending"] &&
