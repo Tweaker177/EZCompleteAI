@@ -46,6 +46,26 @@ static void DrawWildRibbon(CGContextRef c, CGFloat cx, CGFloat cy, CGFloat w, CG
     DrawGlyph(@"WILD", CGRectMake(cx - w / 2, cy - h / 2, w, h), fontSize, [UIColor whiteColor]);
 }
 
+// Symbol tiles (generated 4-per-sheet, split) ship as packaged .b64 JPEGs
+// in Resources, decoded once and cached — binaries cannot ride the repo's
+// text push. The same tiles serve the web game. Drawn art is the fallback.
+static UIImage *SFTileImage(SFSymbol symbol) {
+    static NSArray<NSString *> *names;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ names = @[@"sf_monkey", @"sf_elephant", @"sf_boar", @"sf_giraffe", @"sf_leopard", @"sf_hat", @"sf_binoculars", @"sf_tree", @"sf_sun", @"sf_camera"]; });
+    if (symbol < 0 || symbol >= SFSymbolCount) return nil;
+    NSString *name = names[symbol];
+    NSString *key = [@"tile-" stringByAppendingString:name];
+    UIImage *cached = [ArtCache() objectForKey:key];
+    if (cached) return cached;
+    NSString *path = [[NSBundle mainBundle] pathForResource:name ofType:@"b64"];
+    NSData *encoded = path ? [NSData dataWithContentsOfFile:path] : nil;
+    NSData *jpg = encoded ? [[NSData alloc] initWithBase64EncodedData:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+    UIImage *image = jpg ? [UIImage imageWithData:jpg] : nil;
+    if (image) [ArtCache() setObject:image forKey:key];
+    return image;
+}
+
 @implementation BRSafariArt
 
 + (NSString *)nameForSymbol:(SFSymbol)symbol {
@@ -78,6 +98,17 @@ static void DrawWildRibbon(CGContextRef c, CGFloat cx, CGFloat cy, CGFloat w, CG
 
 + (UIImage *)imageForSymbol:(SFSymbol)symbol size:(CGSize)size {
     if (symbol < 0 || symbol >= SFSymbolCount) return nil;
+    UIImage *tile = SFTileImage(symbol);
+    if (tile) {
+        return Rendered([NSString stringWithFormat:@"s%d", (int)symbol], size, 100, 100, ^(CGContextRef c) {
+            CGContextSaveGState(c);
+            sf_rr(c, 0, 0, 100, 100, 10); CGContextClip(c);
+            CGContextTranslateCTM(c, 0, 100); CGContextScaleCTM(c, 1, -1);
+            CGContextDrawImage(c, CGRectMake(0, 0, 100, 100), tile.CGImage);
+            CGContextRestoreGState(c);
+            if (symbol == SFSymbolSun) DrawWildRibbon(c, 50, 80, 66, 17, 12);
+        });
+    }
     return Rendered([NSString stringWithFormat:@"s%d", (int)symbol], size, 100, 100, ^(CGContextRef c) {
         switch (symbol) {
             case SFSymbolTree: sf_sym_tree(c); break;
@@ -97,13 +128,36 @@ static void DrawWildRibbon(CGContextRef c, CGFloat cx, CGFloat cy, CGFloat w, CG
 
 + (UIImage *)sunBlockWithReels:(NSInteger)reels size:(CGSize)size {
     int n = (int)MAX(1, MIN(5, reels));
+    UIImage *tile = SFTileImage(SFSymbolSun);
     return Rendered([NSString stringWithFormat:@"sun%d", n], size, 100.0 * n, 300, ^(CGContextRef c) {
-        sf_sun_block(c, n);
+        if (tile) {
+            for (int col = 0; col < n; col++) {
+                for (int row = 0; row < 3; row++) {
+                    CGContextSaveGState(c);
+                    sf_rr(c, col * 100 + 2, row * 100 + 2, 96, 96, 10); CGContextClip(c);
+                    CGContextTranslateCTM(c, col * 100, row * 100 + 100); CGContextScaleCTM(c, 1, -1);
+                    CGContextDrawImage(c, CGRectMake(0, 0, 100, 100), tile.CGImage);
+                    CGContextRestoreGState(c);
+                }
+            }
+        } else {
+            sf_sun_block(c, n);
+        }
         DrawWildRibbon(c, 50.0 * n, 150, MIN(100.0 * n * 0.84, 236), 34, 25);
     });
 }
 
 + (UIImage *)meterCameraWithSize:(CGSize)size {
+    UIImage *tile = SFTileImage(SFSymbolCamera);
+    if (tile) {
+        return Rendered(@"meterCam", size, 100, 100, ^(CGContextRef c) {
+            CGContextSaveGState(c);
+            sf_rr(c, 0, 0, 100, 100, 14); CGContextClip(c);
+            CGContextTranslateCTM(c, 0, 100); CGContextScaleCTM(c, 1, -1);
+            CGContextDrawImage(c, CGRectMake(0, 0, 100, 100), tile.CGImage);
+            CGContextRestoreGState(c);
+        });
+    }
     return Rendered(@"meterCam", size, 100, 100, ^(CGContextRef c) { sf_meter_camera(c); });
 }
 + (UIImage *)filmTrackWithSize:(CGSize)size {
