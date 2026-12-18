@@ -1895,6 +1895,10 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     CGFloat w = CGRectGetWidth(self.bounds);
     CGFloat h = CGRectGetHeight(self.bounds);
     BOOL compact = h < 112; // landscape band
+    // One line in the landscape band: a wrapped second line would be
+    // clipped by the band height. The label shrinks to fit instead.
+    _titleLabel.numberOfLines = 1;
+    _shadowLabel.numberOfLines = compact ? 1 : 2;
     _titleLabel.font = [UIFont systemFontOfSize:compact ? 23 : 30 weight:UIFontWeightBlack];
     _shadowLabel.font = [UIFont systemFontOfSize:compact ? 33 : 42 weight:UIFontWeightBlack];
     if (_amount > 0) {
@@ -2058,7 +2062,7 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
         // 150pt controls rail, above the chat bar. The machine fills
         // the middle in landscape, so the band sits over its lower
         // edge on the feathered scrim — never over title or balance.
-        CGFloat width = MIN(560, MAX(300, CGRectGetWidth(safe) - 330));
+        CGFloat width = MIN(560, MAX(300, CGRectGetWidth(safe) - 282));
         CGFloat height = 96;
         return CGRectMake(CGRectGetMidX(safe) - 5 - width / 2,
                           CGRectGetMaxY(safe) - 48 - height, width, height);
@@ -2074,6 +2078,9 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
 + (UIView *)winCountUpWithTitle:(NSString *)title amount:(NSInteger)amount width:(CGFloat)width {
     BRSlotWinCountUpView *view = [[BRSlotWinCountUpView alloc] initWithTitle:title ?: @"" amount:amount];
     view.frame = CGRectMake(0, 0, width, [self winCountUpHeight]);
+    // Stay centred and bottom-anchored if the device rotates mid-win
+    // instead of running off the edge it was sized for.
+    view.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin;
     return view;
 }
 
@@ -2293,6 +2300,8 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     }
 
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(16, 0, size.width - 32, mega ? 74 : 60)];
+    title.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    title.numberOfLines = 1;
     title.text = jackpot ? NSLocalizedStringWithDefaultValue(@"BRSlot.Win.Jackpot", nil, NSBundle.mainBundle, @"JACKPOT!", nil)
                  : multiple >= 40 ? NSLocalizedStringWithDefaultValue(@"BRSlot.Win.MegaWin", nil, NSBundle.mainBundle, @"MEGA WIN!", nil)
                  : multiple >= 30 ? NSLocalizedStringWithDefaultValue(@"BRSlot.Win.HugeWin", nil, NSBundle.mainBundle, @"HUGE WIN!", nil)
@@ -2307,6 +2316,8 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     title.layer.shadowRadius = 7;
     title.layer.shadowOffset = CGSizeMake(0, 3);
     UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(title.frame) + 2, size.width - 32, 30)];
+    sub.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    sub.numberOfLines = 1;
     sub.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Win.BigWinSub", nil), (long)payout, (long)multiple];
     sub.font = [UIFont systemFontOfSize:21 weight:UIFontWeightHeavy];
     sub.textColor = UIColor.whiteColor;
@@ -2318,6 +2329,8 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     sub.layer.shadowRadius = 5;
     sub.layer.shadowOffset = CGSizeMake(0, 2);
     UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0, size.height * 0.30, size.width, CGRectGetMaxY(sub.frame))];
+    // Full-width in either orientation, even if rotated mid-celebration.
+    banner.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
     banner.userInteractionEnabled = NO;
     [banner addSubview:title];
     [banner addSubview:sub];

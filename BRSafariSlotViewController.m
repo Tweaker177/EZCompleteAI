@@ -1004,9 +1004,9 @@ static const int kSFPays[8][3] = {
     // center sits 5pt left of center because the right rail is 10pt
     // wider than the left; the height rule yields to the rail guards on
     // narrow screens, and the bottoms clear the chat bar.
-    NSLayoutConstraint *machineCenterX = [self.machine.centerXAnchor constraintEqualToAnchor:content.centerXAnchor constant:-5];
+    NSLayoutConstraint *machineCenterX = [self.machine.centerXAnchor constraintEqualToAnchor:content.centerXAnchor constant:-11];
     machineCenterX.priority = 999;
-    NSLayoutConstraint *machineHeight = [self.machine.heightAnchor constraintEqualToAnchor:content.heightAnchor constant:-56];
+    NSLayoutConstraint *machineHeight = [self.machine.heightAnchor constraintEqualToAnchor:content.heightAnchor constant:-48];
     machineHeight.priority = 998;
     NSLayoutConstraint *messageBottom = [messagePanel.bottomAnchor constraintLessThanOrEqualToAnchor:content.bottomAnchor constant:-44];
     messageBottom.priority = 999;
@@ -1014,32 +1014,32 @@ static const int kSFPays[8][3] = {
         [content.heightAnchor constraintEqualToAnchor:self.scroll.frameLayoutGuide.heightAnchor],
         [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:4],
         [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [title.widthAnchor constraintEqualToConstant:140],
+        [title.widthAnchor constraintEqualToConstant:118],
         [subtitle.topAnchor constraintEqualToAnchor:title.bottomAnchor],
         [subtitle.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [subtitle.widthAnchor constraintEqualToConstant:140],
-        [self.infoCard.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:6],
-        [self.infoCard.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
+        [subtitle.widthAnchor constraintEqualToConstant:118],
+        [self.infoCard.bottomAnchor constraintEqualToAnchor:controls.topAnchor constant:-8],
+        [self.infoCard.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
         [self.infoCard.widthAnchor constraintEqualToConstant:140],
-        [self.meterView.topAnchor constraintEqualToAnchor:self.infoCard.bottomAnchor constant:6],
+        [self.meterView.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:6],
         [self.meterView.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [self.meterView.widthAnchor constraintEqualToConstant:140],
+        [self.meterView.widthAnchor constraintEqualToConstant:118],
         [messagePanel.topAnchor constraintEqualToAnchor:self.meterView.bottomAnchor constant:6],
         [messagePanel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [messagePanel.widthAnchor constraintEqualToConstant:140],
+        [messagePanel.widthAnchor constraintEqualToConstant:118],
         messageBottom,
         machineCenterX,
         [self.machine.centerYAnchor constraintEqualToAnchor:content.centerYAnchor constant:-22],
         machineHeight,
-        [self.machine.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.infoCard.trailingAnchor constant:10],
-        [self.machine.trailingAnchor constraintLessThanOrEqualToAnchor:controls.leadingAnchor constant:-10],
+        [self.machine.leadingAnchor constraintGreaterThanOrEqualToAnchor:messagePanel.trailingAnchor constant:6],
+        [self.machine.trailingAnchor constraintLessThanOrEqualToAnchor:controls.leadingAnchor constant:-6],
         [self.machine.widthAnchor constraintLessThanOrEqualToConstant:640],
         [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
-        [controls.widthAnchor constraintEqualToConstant:150],
-        [controls.heightAnchor constraintEqualToConstant:176],
+        [controls.widthAnchor constraintEqualToConstant:140],
+        [controls.heightAnchor constraintEqualToConstant:156],
         [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-10],
         [self.spinButton.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
-        [self.spinButton.widthAnchor constraintEqualToConstant:150],
+        [self.spinButton.widthAnchor constraintEqualToConstant:140],
         [self.spinButton.heightAnchor constraintEqualToConstant:64],
         [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-50],
     ];

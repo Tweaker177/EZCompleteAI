@@ -209,13 +209,13 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     self.landscapeConstraints = @[
       [content.heightAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.heightAnchor constant:-44],
-      [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:8], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8], [title.widthAnchor constraintEqualToConstant:140],
-      [self.balanceLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8], [self.balanceLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.balanceLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor],
-      [self.bonusLabel.topAnchor constraintEqualToAnchor:self.balanceLabel.bottomAnchor constant:10], [self.bonusLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.bonusLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.bonusLabel.heightAnchor constraintEqualToConstant:56],
+      [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:8], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8], [title.widthAnchor constraintEqualToConstant:118],
+      [self.balanceLabel.bottomAnchor constraintEqualToAnchor:controls.topAnchor constant:-8], [self.balanceLabel.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.balanceLabel.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor],
+      [self.bonusLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:10], [self.bonusLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.bonusLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.bonusLabel.heightAnchor constraintEqualToConstant:56],
       [self.messageLabel.topAnchor constraintEqualToAnchor:self.bonusLabel.bottomAnchor constant:10], [self.messageLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.messageLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.messageLabel.bottomAnchor constraintEqualToAnchor:self.customizeButton.topAnchor constant:-4],
       [self.customizeButton.centerXAnchor constraintEqualToAnchor:title.centerXAnchor], [self.customizeButton.heightAnchor constraintEqualToConstant:31], [self.customizeButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-8],
-      [machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-5], [machine.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor constant:-22], self.machineWidthConstraint,
-      [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8], [controls.widthAnchor constraintEqualToConstant:150], controlsHeight, [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-8],
+      [machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-11], [machine.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor constant:-20], self.machineWidthConstraint,
+      [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8], [controls.widthAnchor constraintEqualToConstant:140], controlsHeight, [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-8],
       [self.spinButton.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.spinButton.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.spinButton.heightAnchor constraintEqualToConstant:64], [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-8]
     ];
     [NSLayoutConstraint activateConstraints:self.portraitConstraints];
@@ -227,7 +227,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
         // Machine height is safeH-56 (aspect h=.67w), width capped so it
         // clears both rails, floored at 180.
         CGSize safeSize = self.view.safeAreaLayoutGuide.layoutFrame.size;
-        CGFloat width = MAX(180, MIN((safeSize.height - 56) / .67, safeSize.width - 322));
+        CGFloat width = MAX(180, MIN((safeSize.height - 48) / .67, safeSize.width - 272));
         if (fabs(self.machineWidthConstraint.constant - width) > .5) self.machineWidthConstraint.constant = width;
     }
     if (landscape == self.landscapeActive) return;

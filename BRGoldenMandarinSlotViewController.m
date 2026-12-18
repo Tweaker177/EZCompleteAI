@@ -360,7 +360,7 @@ static UIView *GMCardBackdrop(UIView *host) {
     }
     if (landscape && self.landscapeMachineWidth) {
         CGRect safeFrame = self.view.safeAreaLayoutGuide.layoutFrame;
-        CGFloat machineWidth = MAX(180, MIN(safeFrame.size.width - 322, (safeFrame.size.height - 56) * 5 / 3));
+        CGFloat machineWidth = MAX(180, MIN(safeFrame.size.width - 272, (safeFrame.size.height - 48) * 5 / 3));
         if (fabs(self.landscapeMachineWidth.constant - machineWidth) > 0.5) self.landscapeMachineWidth.constant = machineWidth;
     }
     [self layoutReelsIfNeeded];
@@ -687,37 +687,37 @@ static UIView *GMCardBackdrop(UIView *host) {
         [self.contentView.heightAnchor constraintEqualToAnchor:self.scroll.frameLayoutGuide.heightAnchor constant:-44],
         [title.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:6],
         [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [title.widthAnchor constraintEqualToConstant:140],
+        [title.widthAnchor constraintEqualToConstant:118],
         [title.heightAnchor constraintEqualToConstant:32],
         [subtitle.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:0],
         [subtitle.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [subtitle.widthAnchor constraintEqualToConstant:140],
-        [info.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:8],
-        [info.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
+        [subtitle.widthAnchor constraintEqualToConstant:118],
+        [info.bottomAnchor constraintEqualToAnchor:controls.topAnchor constant:-8],
+        [info.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
         [info.widthAnchor constraintEqualToConstant:140],
-        [self.bannerLabel.topAnchor constraintEqualToAnchor:info.bottomAnchor constant:8],
+        [self.bannerLabel.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:8],
         [self.bannerLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [self.bannerLabel.widthAnchor constraintEqualToConstant:140],
+        [self.bannerLabel.widthAnchor constraintEqualToConstant:118],
         [self.bannerLabel.heightAnchor constraintEqualToConstant:48],
         [self.messageLabel.topAnchor constraintEqualToAnchor:self.bannerLabel.bottomAnchor constant:8],
         [self.messageLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [self.messageLabel.widthAnchor constraintEqualToConstant:140],
+        [self.messageLabel.widthAnchor constraintEqualToConstant:118],
         [self.messageLabel.heightAnchor constraintGreaterThanOrEqualToConstant:36],
         [self.messageLabel.heightAnchor constraintLessThanOrEqualToConstant:58],
         [self.totalBetLabel.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:2],
         [self.totalBetLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [self.totalBetLabel.widthAnchor constraintEqualToConstant:140],
+        [self.totalBetLabel.widthAnchor constraintEqualToConstant:118],
         landscapeLeftBottomCap,
-        [self.machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-5],
+        [self.machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-11],
         [self.machine.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor],
         self.landscapeMachineWidth,
         [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
-        [controls.widthAnchor constraintEqualToConstant:150],
+        [controls.widthAnchor constraintEqualToConstant:140],
         [controls.topAnchor constraintGreaterThanOrEqualToAnchor:self.contentView.topAnchor constant:8],
         [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-10],
         landscapeControlsHeight,
         [self.spinButton.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
-        [self.spinButton.widthAnchor constraintEqualToConstant:150],
+        [self.spinButton.widthAnchor constraintEqualToConstant:140],
         [self.spinButton.heightAnchor constraintEqualToConstant:64],
         [self.spinButton.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-8],
     ];
