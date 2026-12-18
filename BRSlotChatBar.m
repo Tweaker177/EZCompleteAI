@@ -904,6 +904,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 // for a known face never shows the placeholder at all.
 @interface BRChatMessageCell : UITableViewCell
 @property (nonatomic, strong) UIImageView *avatarView;
+@property (nonatomic, strong) UILabel *initialLabel;
 @property (nonatomic, strong) UILabel *nameLabel;
 @property (nonatomic, strong) UILabel *bodyLabel;
 @property (nonatomic, copy) NSString *avatarIdentity;
@@ -935,7 +936,17 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
         _bodyLabel.font = [UIFont systemFontOfSize:13];
         _bodyLabel.numberOfLines = 0;
         _bodyLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        _initialLabel = [UILabel new];
+        _initialLabel.textAlignment = NSTextAlignmentCenter;
+        _initialLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBlack];
+        _initialLabel.textColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
+        _initialLabel.backgroundColor = [UIColor colorWithWhite:1 alpha:.10];
+        _initialLabel.clipsToBounds = YES;
+        _initialLabel.layer.cornerRadius = 17;
+        _initialLabel.hidden = YES;
+        _initialLabel.translatesAutoresizingMaskIntoConstraints = NO;
         [self.contentView addSubview:_avatarView];
+        [self.contentView addSubview:_initialLabel];
         [self.contentView addSubview:_nameLabel];
         [self.contentView addSubview:_bodyLabel];
         [NSLayoutConstraint activateConstraints:@[
@@ -944,6 +955,10 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
             [_avatarView.widthAnchor constraintEqualToConstant:34],
             [_avatarView.heightAnchor constraintEqualToConstant:34],
             [_avatarView.bottomAnchor constraintLessThanOrEqualToAnchor:self.contentView.bottomAnchor constant:-8],
+            [_initialLabel.leadingAnchor constraintEqualToAnchor:_avatarView.leadingAnchor],
+            [_initialLabel.trailingAnchor constraintEqualToAnchor:_avatarView.trailingAnchor],
+            [_initialLabel.topAnchor constraintEqualToAnchor:_avatarView.topAnchor],
+            [_initialLabel.bottomAnchor constraintEqualToAnchor:_avatarView.bottomAnchor],
             [_nameLabel.leadingAnchor constraintEqualToAnchor:_avatarView.trailingAnchor constant:10],
             [_nameLabel.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor constant:-12],
             [_nameLabel.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:8],
@@ -1737,7 +1752,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     BOOL bigWin = [BRChatString(message[@"kind"]) isEqualToString:@"big_win"];
     cell.backgroundColor = bigWin ? [UIColor colorWithRed:.45 green:.32 blue:.05 alpha:.55] : (host ? [UIColor colorWithRed:.30 green:.08 blue:.42 alpha:.55] : (mine ? [UIColor colorWithRed:.22 green:.10 blue:.39 alpha:.65] : [UIColor colorWithWhite:1 alpha:.055]));
     NSString *displayName = BRChatString(message[@"display_name"]) ?: (host ? ([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.LuckyLou", nil) : NSLocalizedString(@"BRSlotChatBar.CherryQueen", nil)) : NSLocalizedString(@"BRSlotChatBar.Player", nil));
-    cell.nameLabel.text = bigWin ? [NSString stringWithFormat:@"🏆 %@", BRChatBigWinText(message)] : (host ? [NSString stringWithFormat:([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.Dealer", nil) : NSLocalizedString(@"BRSlotChatBar.LiveHouseHost", nil)), displayName] : displayName);
+    cell.nameLabel.text = bigWin ? BRChatBigWinText(message) : (host ? [NSString stringWithFormat:([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.Dealer", nil) : NSLocalizedString(@"BRSlotChatBar.LiveHouseHost", nil)), displayName] : displayName);
     cell.nameLabel.textColor = (mine || host || bigWin) ? [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1] : UIColor.whiteColor;
     cell.nameLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack];
     cell.bodyLabel.text = bigWin ? @"" : (BRChatString(message[@"body"]) ?: @"");
@@ -1750,17 +1765,21 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     cell.loadGeneration++;
     NSUInteger generation = cell.loadGeneration;
     if (identity && [identity isEqualToString:cell.avatarIdentity] && cell.avatarView.image && !cell.avatarIsPlaceholder) {
+        cell.initialLabel.hidden = YES;
         // Already showing this player's avatar; leave it untouched.
     } else if (identity && BRChatCachedAvatar(avatarURL, 34)) {
         cell.avatarIdentity = identity;
         cell.avatarIsPlaceholder = NO;
         cell.avatarView.image = BRChatCachedAvatar(avatarURL, 34);
         cell.avatarView.tintColor = nil;
+        cell.initialLabel.hidden = YES;
     } else {
         cell.avatarIdentity = identity;
         cell.avatarIsPlaceholder = YES;
-        cell.avatarView.image = bigWin ? [UIImage systemImageNamed:@"trophy.fill"] : (host ? [UIImage systemImageNamed:@"sparkles"] : [UIImage systemImageNamed:@"person.crop.circle.fill"]);
-        cell.avatarView.tintColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
+        // Neutral initial placeholder -- no trophy per row.
+        cell.avatarView.image = nil;
+        cell.initialLabel.text = displayName.length ? [[displayName substringToIndex:1] uppercaseString] : @"?";
+        cell.initialLabel.hidden = NO;
         if (identity) {
             __weak BRChatMessageCell *weakCell = cell;
             [BRSlotChatBar loadAvatarThumbnailForURL:avatarURL points:34 completion:^(UIImage *image) {
@@ -1771,6 +1790,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
                 strongCell.avatarIsPlaceholder = NO;
                 strongCell.avatarView.image = image;
                 strongCell.avatarView.tintColor = nil;
+                strongCell.initialLabel.hidden = YES;
             }];
         }
     }
