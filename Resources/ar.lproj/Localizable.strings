@@ -2056,6 +2056,10 @@
 "EZAttachMenu.AttachFromGallery" = "الإرفاق من المعرض";
 "EZAttachMenu.SelectImagesAlreadyInEzGallery" = "اختر صورًا موجودة في EZ Gallery";
 "EZAttachMenu.Attach" = "إرفاق";
+"EZAttachMenu.AskAboutAVideo" = "اسأل عن فيديو";
+"EZAttachMenu.Gpt63AstraWatchesIt" = "GPT-6.3 Astra يشاهده";
+"EZAttachMenu.VideoTooLarge25Mb" = "[النظام: الفيديو كبير جدًا — 25 ميغابايت كحد أقصى]";
+"EZAttachMenu.VideoAttachedAskQuestion" = "[النظام: تم إرفاق الفيديو: %@ — اطرح سؤالك وأرسل]";
 "EZAttachMenu.Attachcell" = "AttachCell";
 "EZBubbleCell.Github" = "GitHub";
 "EZBubbleCell.OpenGithubLink" = "فتح رابط GitHub: %@";

@@ -2056,6 +2056,10 @@
 "EZAttachMenu.AttachFromGallery" = "Allega dalla galleria";
 "EZAttachMenu.SelectImagesAlreadyInEzGallery" = "Seleziona immagini già in EZ Gallery";
 "EZAttachMenu.Attach" = "Allega";
+"EZAttachMenu.AskAboutAVideo" = "Chiedi di un video";
+"EZAttachMenu.Gpt63AstraWatchesIt" = "GPT-6.3 Astra lo guarda";
+"EZAttachMenu.VideoTooLarge25Mb" = "[Sistema: Video troppo grande — max 25 MB]";
+"EZAttachMenu.VideoAttachedAskQuestion" = "[Sistema: Video allegato: %@ — fai la domanda e invia]";
 "EZAttachMenu.Attachcell" = "AttachCell";
 "EZBubbleCell.Github" = "GitHub";
 "EZBubbleCell.OpenGithubLink" = "Apri link GitHub: %@";

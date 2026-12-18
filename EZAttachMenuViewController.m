@@ -12,6 +12,7 @@ static NSArray<NSDictionary *> *EZAttachRows(void) {
         @{ @"title": NSLocalizedString(@"EZAttachMenu.AttachImageFromFiles", nil),    @"subtitle": NSLocalizedString(@"EZAttachMenu.VisionAnalysisOrImageEdit", nil),  @"icon": @"photo.on.rectangle" },
         @{ @"title": NSLocalizedString(@"EZAttachMenu.ChooseFromPhotoLibrary", nil),  @"subtitle": NSLocalizedString(@"EZAttachMenu.PickAPhotoFromYourLibrary", nil), @"icon": @"photo.stack" },
         @{ @"title": NSLocalizedString(@"EZAttachMenu.AttachFromGallery", nil),        @"subtitle": NSLocalizedString(@"EZAttachMenu.SelectImagesAlreadyInEzGallery", nil), @"icon": @"square.grid.2x2" },
+        @{ @"title": NSLocalizedString(@"EZAttachMenu.AskAboutAVideo", nil),          @"subtitle": NSLocalizedString(@"EZAttachMenu.Gpt63AstraWatchesIt", nil),          @"icon": @"play.rectangle" },
     ];
 }
 
@@ -67,6 +68,7 @@ static NSArray<NSDictionary *> *EZAttachRows(void) {
             case 2: if (self.onImageFiles)  self.onImageFiles();  break;
             case 3: if (self.onPhotoLibrary) self.onPhotoLibrary(); break;
             case 4: if (self.onGallery)      self.onGallery();      break;
+            case 5: if (self.onVideo)        self.onVideo();        break;
         }
     }];
 }

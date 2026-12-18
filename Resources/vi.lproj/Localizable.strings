@@ -2056,6 +2056,10 @@
 "EZAttachMenu.AttachFromGallery" = "Đính kèm từ Thư viện";
 "EZAttachMenu.SelectImagesAlreadyInEzGallery" = "Chọn hình đã có trong EZ Gallery";
 "EZAttachMenu.Attach" = "Đính kèm";
+"EZAttachMenu.AskAboutAVideo" = "Hỏi về video";
+"EZAttachMenu.Gpt63AstraWatchesIt" = "GPT-6.3 Astra sẽ xem";
+"EZAttachMenu.VideoTooLarge25Mb" = "[Hệ thống: Video quá lớn — tối đa 25 MB]";
+"EZAttachMenu.VideoAttachedAskQuestion" = "[Hệ thống: Đã đính kèm video: %@ — đặt câu hỏi và gửi]";
 "EZAttachMenu.Attachcell" = "AttachCell";
 "EZBubbleCell.Github" = "GitHub";
 "EZBubbleCell.OpenGithubLink" = "Mở liên kết GitHub: %@";

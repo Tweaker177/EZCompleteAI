@@ -2058,6 +2058,10 @@
 "EZAttachMenu.AttachFromGallery" = "Anexar da galeria";
 "EZAttachMenu.SelectImagesAlreadyInEzGallery" = "Selecione imagens já na EZ Gallery";
 "EZAttachMenu.Attach" = "Anexar";
+"EZAttachMenu.AskAboutAVideo" = "Perguntar sobre um vídeo";
+"EZAttachMenu.Gpt63AstraWatchesIt" = "O GPT-6.3 Astra assiste";
+"EZAttachMenu.VideoTooLarge25Mb" = "[Sistema: Vídeo muito grande — máx. 25 MB]";
+"EZAttachMenu.VideoAttachedAskQuestion" = "[Sistema: Vídeo anexado: %@ — faça sua pergunta e envie]";
 "EZAttachMenu.Attachcell" = "AttachCell";
 "EZBubbleCell.Github" = "GitHub";
 "EZBubbleCell.OpenGithubLink" = "Abrir link do GitHub: %@";

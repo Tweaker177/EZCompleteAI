@@ -2071,6 +2071,10 @@
 "EZAttachMenu.AttachFromGallery" = "從畫廊附加";
 "EZAttachMenu.SelectImagesAlreadyInEzGallery" = "選擇 EZ Gallery 中已有的圖片";
 "EZAttachMenu.Attach" = "附加";
+"EZAttachMenu.AskAboutAVideo" = "詢問影片內容";
+"EZAttachMenu.Gpt63AstraWatchesIt" = "GPT-6.3 Astra 會觀看";
+"EZAttachMenu.VideoTooLarge25Mb" = "[系統：影片太大 — 最大 25 MB]";
+"EZAttachMenu.VideoAttachedAskQuestion" = "[系統：已附加影片：%@ — 提問並傳送]";
 "EZAttachMenu.Attachcell" = "AttachCell";
 "EZBubbleCell.Github" = "GitHub";
 "EZBubbleCell.OpenGithubLink" = "開啟 GitHub 連結：%@";

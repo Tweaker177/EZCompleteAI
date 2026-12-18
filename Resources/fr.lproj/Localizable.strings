@@ -2058,6 +2058,10 @@
 "EZAttachMenu.AttachFromGallery" = "Joindre depuis la galerie";
 "EZAttachMenu.SelectImagesAlreadyInEzGallery" = "Sélectionnez des images déjà dans EZ Gallery";
 "EZAttachMenu.Attach" = "Joindre";
+"EZAttachMenu.AskAboutAVideo" = "Poser une question sur une vidéo";
+"EZAttachMenu.Gpt63AstraWatchesIt" = "GPT-6.3 Astra la regarde";
+"EZAttachMenu.VideoTooLarge25Mb" = "[Système : Vidéo trop grande — 25 Mo max]";
+"EZAttachMenu.VideoAttachedAskQuestion" = "[Système : Vidéo jointe : %@ — posez votre question et envoyez]";
 "EZAttachMenu.Attachcell" = "AttachCell";
 "EZBubbleCell.Github" = "GitHub";
 "EZBubbleCell.OpenGithubLink" = "Ouvrir le lien GitHub : %@";

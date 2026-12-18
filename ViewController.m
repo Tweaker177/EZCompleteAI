@@ -1229,6 +1229,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // now an array, and attachImage: merges same-turn attachments into one
 // chatContext message instead of creating a new one each time.
 @property (nonatomic, strong) NSMutableArray<NSString *> *pendingImagePaths;
+@property (nonatomic, strong) NSString *pendingVideoPath; // one video for GPT-6.3 Astra video_read, consumed on send
 @property (nonatomic, strong) NSString      *lastImagePrompt;      // last DALL-E prompt (for follow-ups)
 // @property (nonatomic, strong) NSString      *lastVideoPrompt;      // last Sora prompt (for memory indexing)
 // ^ SORA — commented out with the rest below. Note: grepping the rest of this
@@ -3415,6 +3416,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     vc.onImageFiles  = ^{ [ws presentFilePickerForMode:EZAttachModeAnalyze forceTypes:@[UTTypeImage]]; };
     vc.onPhotoLibrary= ^{ [ws presentPhotoLibraryPicker]; };
     vc.onGallery     = ^{ [ws presentGalleryForChatAttachments]; };
+    vc.onVideo       = ^{ [ws presentVideoPicker]; };
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
     if (@available(iOS 15.0, *)) {
         UISheetPresentationController *sheet = nav.sheetPresentationController;
@@ -3520,6 +3522,58 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     EZLog(EZLogLevelInfo, @"FILE", @"Document picker cancelled by user");
 }
 
+
+// ── GPT-6.3 Astra video understanding ────────────────────────────────────
+// One video per message, sent inline as an input_video_reference block;
+// ez-chat adds OpenAI's native video_read tool (6.3 Astra only).
+- (void)presentVideoPicker {
+    PHPickerConfiguration *cfg = [[PHPickerConfiguration alloc] initWithPhotoLibrary:[PHPhotoLibrary sharedPhotoLibrary]];
+    cfg.filter = [PHPickerFilter videosFilter]; cfg.selectionLimit = 1;
+    PHPickerViewController *p = [[PHPickerViewController alloc] initWithConfiguration:cfg];
+    p.delegate = self; [self presentViewController:p animated:YES completion:nil];
+}
+- (void)ez_finishAttachVideoData:(NSData *)data name:(NSString *)name {
+    if (!data.length) { [self appendToChat:@"[Error: Could not read video]"]; return; }
+    if (data.length > 25 * 1024 * 1024) {
+        [self appendToChat:NSLocalizedString(@"EZAttachMenu.VideoTooLarge25Mb", nil)];
+        return;
+    }
+    NSString *saved = EZAttachmentSave(data, name ?: @"video.mp4");
+    self.pendingVideoPath = saved.length ? saved : nil;
+    [self appendToChat:[NSString stringWithFormat:
+        NSLocalizedString(@"EZAttachMenu.VideoAttachedAskQuestion", nil),
+        name ?: @"video"]];
+}
+// Compress before sending (720p, audio preserved) so uploads/storage stay
+// small; fall back to the original if export fails or isn't smaller.
+- (void)attachVideo:(NSURL *)fileURL {
+    NSData *original = [NSData dataWithContentsOfURL:fileURL];
+    if (!original.length) { [self appendToChat:@"[Error: Could not read video]"]; return; }
+    NSString *name = fileURL.lastPathComponent ?: @"video.mp4";
+    if (original.length <= 5 * 1024 * 1024) { [self ez_finishAttachVideoData:original name:name]; return; }
+    [self appendToChat:NSLocalizedString(@"EZDubbing.CompressingVideo", nil)];
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:fileURL options:nil];
+    NSArray *compatible = [AVAssetExportSession exportPresetsCompatibleWithAsset:asset];
+    NSString *preset = [compatible containsObject:AVAssetExportPreset1280x720]
+        ? AVAssetExportPreset1280x720 : AVAssetExportPresetMediumQuality;
+    AVAssetExportSession *exporter = [[AVAssetExportSession alloc] initWithAsset:asset presetName:preset];
+    NSString *outPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
+        [NSString stringWithFormat:@"%@-compressed.mp4", NSUUID.UUID.UUIDString]];
+    exporter.outputURL = [NSURL fileURLWithPath:outPath];
+    exporter.outputFileType = AVFileTypeMPEG4;
+    exporter.shouldOptimizeForNetworkUse = YES;
+    [exporter exportAsynchronouslyWithCompletionHandler:^{
+        NSData *compressed = exporter.status == AVAssetExportSessionStatusCompleted
+            ? [NSData dataWithContentsOfFile:outPath] : nil;
+        [[NSFileManager defaultManager] removeItemAtPath:outPath error:nil];
+        BOOL useCompressed = compressed.length && compressed.length < original.length;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self ez_finishAttachVideoData:useCompressed ? compressed : original
+                                      name:useCompressed ? @"video.mp4" : name];
+        });
+    }];
+}
+
 - (void)presentPhotoLibraryPicker {
     PHPickerConfiguration *cfg = [[PHPickerConfiguration alloc] initWithPhotoLibrary:[PHPhotoLibrary sharedPhotoLibrary]];
     cfg.filter = [PHPickerFilter imagesFilter]; cfg.selectionLimit = kEZMaximumImagesPerChatTurn;
@@ -3530,6 +3584,19 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     [picker dismissViewControllerAnimated:YES completion:nil];
     for (PHPickerResult *r in results) {
         NSItemProvider *pv = r.itemProvider;
+        if ([pv hasItemConformingToTypeIdentifier:UTTypeMovie.identifier]) {
+            [pv loadFileRepresentationForTypeIdentifier:UTTypeMovie.identifier completionHandler:^(NSURL *url, NSError *e) {
+                if (!url) { dispatch_async(dispatch_get_main_queue(), ^{ [self appendToChat:@"[Error: Could not load video]"]; }); return; }
+                NSString *tmp = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                    [NSString stringWithFormat:@"%@-%@", NSUUID.UUID.UUIDString, url.lastPathComponent ?: @"video.mp4"]];
+                NSError *ce; [[NSFileManager defaultManager] copyItemAtURL:url toURL:[NSURL fileURLWithPath:tmp] error:&ce];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (ce) { [self appendToChat:@"[Error: Could not copy video]"]; return; }
+                    [self attachVideo:[NSURL fileURLWithPath:tmp]];
+                });
+            }];
+            continue;
+        }
         if ([pv hasItemConformingToTypeIdentifier:UTTypeImage.identifier]) {
             [pv loadFileRepresentationForTypeIdentifier:UTTypeImage.identifier completionHandler:^(NSURL *url, NSError *e) {
                 if (!url) { dispatch_async(dispatch_get_main_queue(), ^{ [self appendToChat:@"[Error: Could not load photo]"]; }); return; }
@@ -4922,7 +4989,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             // The helper has the file text and current images, so those no
             // longer suppress a validated direct answer. Live web search is
             // the one remaining exception: the helper cannot invoke that tool.
-            if (result.shortCircuitAnswer.length > 0 && !self.webSearchEnabled) {
+            if (result.shortCircuitAnswer.length > 0 && !self.webSearchEnabled && !self.pendingVideoPath.length) {
                 [self completeHelperDirectAnswer:result.shortCircuitAnswer
                                    originalPrompt:text
                                             token:jwtToken
@@ -5563,9 +5630,43 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         }
     }
 
+    // GPT-6.3 Astra video: fold the pending video into the API copy of
+    // the last user message as an input_video_reference data URL. The
+    // persisted chatContext never carries the base64 (it would re-send
+    // on every later turn); follow-ups re-attach. Injected after token
+    // estimation so the base64 does not inflate the coin estimate —
+    // ez-chat reconciles on real usage (frames+audio input tokens).
+    BOOL ezHasPendingVideo = self.pendingVideoPath.length > 0;
+    if (ezHasPendingVideo) {
+        NSData *videoData = [NSData dataWithContentsOfFile:self.pendingVideoPath];
+        NSString *ext = self.pendingVideoPath.pathExtension.lowercaseString;
+        NSString *mime = [ext isEqualToString:@"mov"] ? @"video/quicktime"
+            : [ext isEqualToString:@"webm"] ? @"video/webm" : @"video/mp4";
+        if (videoData.length) {
+            NSMutableArray *withVideo = [cleanContext mutableCopy];
+            for (NSInteger i = (NSInteger)withVideo.count - 1; i >= 0; i--) {
+                NSDictionary *msg = withVideo[(NSUInteger)i];
+                if (![msg[@"role"] isEqualToString:@"user"]) continue;
+                NSString *text = [msg[@"content"] isKindOfClass:[NSString class]] ? msg[@"content"] : @"";
+                withVideo[(NSUInteger)i] = @{ @"role": @"user", @"content": @[
+                    @{ @"type": @"input_video_reference",
+                       @"video_url": [NSString stringWithFormat:@"data:%@;base64,%@",
+                           mime, [videoData base64EncodedStringWithOptions:0]] },
+                    @{ @"type": @"input_text", @"text": text.length ? text : @"What happens in this video?" }
+                ]};
+                break;
+            }
+            cleanContext = [withVideo copy];
+        }
+        self.pendingVideoPath = nil;
+    }
+
     // Build ez-chat request body
     NSMutableDictionary *ezBody = [NSMutableDictionary dictionary];
-    ezBody[@"model"]            = [defaults boolForKey:@"EZAutoModelEnabled"] ? @"auto" : self.selectedModel;
+    // Video understanding is GPT-6.3 Astra only, whatever is picked.
+    ezBody[@"model"]            = ezHasPendingVideo ? @"gpt-6.3-astra"
+        : [defaults boolForKey:@"EZAutoModelEnabled"] ? @"auto" : self.selectedModel;
+    if (ezHasPendingVideo) ezBody[@"video_tools"] = @YES;
     ezBody[@"context_hints"]    = @YES;
     ezBody[@"messages"]         = cleanContext;
     ezBody[@"estimated_tokens"] = @(totalEstimate);
