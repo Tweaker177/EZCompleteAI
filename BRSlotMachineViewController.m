@@ -110,6 +110,12 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 @interface BRSlotMachineViewController () <UIImagePickerControllerDelegate, UINavigationControllerDelegate, UIDocumentPickerDelegate, AVAudioPlayerDelegate>
 @property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIImageView *> *> *reels;
+@property (nonatomic, strong) UIView *machineView;
+@property (nonatomic, strong) UILabel *titleLabel;
+@property (nonatomic, strong) UIStackView *controlsStack;
+@property (nonatomic, strong) NSArray<NSLayoutConstraint *> *portraitConstraints, *landscapeConstraints;
+@property (nonatomic, strong) NSLayoutConstraint *machineWidthConstraint;
+@property (nonatomic) BOOL landscapeActive;
 @property (nonatomic, strong) UILabel *balanceLabel;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
 @property (nonatomic, strong) UILabel *messageLabel;
@@ -193,6 +199,35 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 
 - (void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated]; if (!self.musicPlayer.isPlaying) [self playTheme:@"brainrot-theme1"]; [self refreshProgressiveJackpot]; [self refreshBalance]; if (!self.chatBar) { self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:@"brainrot-classic"]; self.chatBar.hostViewController = self; [self.chatBar attachToView:self.view]; } [self.chatBar start]; }
 - (void)viewDidLayoutSubviews { [super viewDidLayoutSubviews];
+    BOOL landscape = CGRectGetWidth(self.view.bounds) > CGRectGetHeight(self.view.bounds);
+    if (landscape) {
+        // Square machine: side is the smaller of the width left between
+        // the rails (plus the lever) and safeH-56, floored at 180.
+        CGSize safeSize = self.view.safeAreaLayoutGuide.layoutFrame.size;
+        CGFloat side = MAX(180, MIN(safeSize.width - 342, safeSize.height - 56));
+        if (fabs(self.machineWidthConstraint.constant - side) > .5) self.machineWidthConstraint.constant = side;
+    }
+    if (landscape != self.landscapeActive) {
+        self.landscapeActive = landscape;
+        if (landscape) {
+            [NSLayoutConstraint deactivateConstraints:self.portraitConstraints];
+            [NSLayoutConstraint activateConstraints:self.landscapeConstraints];
+            self.controlsStack.axis = UILayoutConstraintAxisVertical;
+            self.titleLabel.numberOfLines = 2;
+            self.messageLabel.numberOfLines = 0;
+            self.jackpotBannerLabel.numberOfLines = 0;
+            [self.messageLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisVertical];
+        } else {
+            [NSLayoutConstraint deactivateConstraints:self.landscapeConstraints];
+            [NSLayoutConstraint activateConstraints:self.portraitConstraints];
+            self.controlsStack.axis = UILayoutConstraintAxisHorizontal;
+            self.titleLabel.numberOfLines = 1;
+            self.messageLabel.numberOfLines = 2;
+            self.jackpotBannerLabel.numberOfLines = 1;
+            [self.messageLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisVertical];
+        }
+    }
+    if (landscape) return;
     // Keep the game usable on short safe areas (including Display Zoom or a
     // tweak that reduces usable height) without changing tall-device layout.
     CGFloat availableHeight = CGRectGetHeight(self.view.safeAreaLayoutGuide.layoutFrame);
@@ -211,12 +246,12 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     if (self.importedRoomImage) { UIImageView *room = [[UIImageView alloc] initWithImage:self.importedRoomImage]; room.frame = self.view.bounds; room.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; room.contentMode = UIViewContentModeScaleAspectFill; room.alpha = .22; [self.view insertSubview:room atIndex:0]; }
     UILabel *title = [UILabel new]; title.text = self.importedThemeTitle.length ? [NSString stringWithFormat:@"\U0001F9E0  %@  \U0001F9E0", self.importedThemeTitle.uppercaseString] : NSLocalizedString(@"BRSlot.Classic.Heading", nil);
     title.font = [UIFont systemFontOfSize:24 weight:UIFontWeightBlack]; title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .55; title.textColor = [UIColor colorWithRed:1 green:.78 blue:.18 alpha:1];
-    title.textAlignment = NSTextAlignmentCenter; title.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:title];
+    title.textAlignment = NSTextAlignmentCenter; title.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:title]; self.titleLabel = title;
     self.balanceLabel = [UILabel new]; self.balanceLabel.text = NSLocalizedString(@"BRSlot.Balance.Loading", nil); self.balanceLabel.font = [UIFont monospacedDigitSystemFontOfSize:17 weight:UIFontWeightBold]; self.balanceLabel.textColor = UIColor.whiteColor; self.balanceLabel.textAlignment = NSTextAlignmentCenter; self.balanceLabel.adjustsFontSizeToFitWidth = YES; self.balanceLabel.minimumScaleFactor = .6; self.balanceLabel.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:self.balanceLabel];
     self.jackpotBanner = [UIView new]; self.jackpotBanner.backgroundColor = [UIColor colorWithRed:.52 green:.08 blue:.34 alpha:1]; self.jackpotBanner.layer.cornerRadius = 10; self.jackpotBanner.layer.borderWidth = 1; self.jackpotBanner.layer.borderColor = [UIColor colorWithRed:1 green:.76 blue:.14 alpha:.9].CGColor; self.jackpotBanner.clipsToBounds = YES; self.jackpotBanner.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:self.jackpotBanner];
     self.jackpotBannerLabel = [UILabel new]; self.jackpotBannerLabel.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightBlack]; self.jackpotBannerLabel.textColor = [UIColor colorWithRed:1 green:.84 blue:.2 alpha:1]; self.jackpotBannerLabel.text = NSLocalizedString(@"BRSlot.Classic.JackpotLoading", nil); self.jackpotBannerLabel.adjustsFontSizeToFitWidth = YES; self.jackpotBannerLabel.minimumScaleFactor = .6; self.jackpotBannerLabel.translatesAutoresizingMaskIntoConstraints = NO; [self.jackpotBanner addSubview:self.jackpotBannerLabel];
 
-    UIView *machine = [UIView new]; machine.backgroundColor = [UIColor colorWithRed:.28 green:.08 blue:.42 alpha:1]; machine.layer.cornerRadius = 24; machine.layer.borderWidth = 3; machine.layer.borderColor = [UIColor colorWithRed:1 green:.7 blue:.12 alpha:1].CGColor; machine.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:machine];
+    UIView *machine = [UIView new]; machine.backgroundColor = [UIColor colorWithRed:.28 green:.08 blue:.42 alpha:1]; machine.layer.cornerRadius = 24; machine.layer.borderWidth = 3; machine.layer.borderColor = [UIColor colorWithRed:1 green:.7 blue:.12 alpha:1].CGColor; machine.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:machine]; self.machineView = machine;
     UIView *lever = [UIView new]; lever.backgroundColor = [UIColor colorWithRed:.10 green:.03 blue:.18 alpha:1]; lever.layer.cornerRadius = 17; lever.layer.borderWidth = 2; lever.layer.borderColor = [UIColor colorWithRed:1 green:.72 blue:.12 alpha:1].CGColor; lever.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:lever];
     UIView *shaft = [UIView new]; shaft.backgroundColor = [UIColor colorWithRed:1 green:.72 blue:.12 alpha:1]; shaft.layer.cornerRadius = 3; shaft.translatesAutoresizingMaskIntoConstraints = NO; [lever addSubview:shaft];
     self.leverKnob = [UIView new]; self.leverKnob.backgroundColor = [UIColor colorWithRed:.9 green:.12 blue:.32 alpha:1]; self.leverKnob.layer.cornerRadius = 16; self.leverKnob.layer.borderWidth = 2; self.leverKnob.layer.borderColor = UIColor.whiteColor.CGColor; self.leverKnob.translatesAutoresizingMaskIntoConstraints = NO; [lever addSubview:self.leverKnob];
@@ -234,13 +269,49 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     UIButton *perLine = [self controlButton:NSLocalizedString(@"BRSlot.Control.BetPerLine", nil) color:[UIColor colorWithRed:.08 green:.55 blue:.62 alpha:1] action:@selector(cycleBetPerLine)]; self.perLineButton = perLine; [self setPerLineButtonTitle:perLine];
     UIButton *maxBet = [self controlButton:NSLocalizedString(@"BRSlot.Classic.MaxBet", nil) color:[UIColor colorWithRed:.53 green:.18 blue:.72 alpha:1] action:@selector(maxBet)]; maxBet.titleLabel.numberOfLines = 2; maxBet.titleLabel.textAlignment = NSTextAlignmentCenter;
     self.customizeButton = [UIButton buttonWithType:UIButtonTypeSystem]; [self.customizeButton setTitle:NSLocalizedString(@"BRSlot.Customize", nil) forState:UIControlStateNormal]; [self.customizeButton setTitleColor:[UIColor colorWithRed:1 green:.78 blue:.18 alpha:1] forState:UIControlStateNormal]; self.customizeButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBold]; [self.customizeButton addTarget:self action:@selector(customize) forControlEvents:UIControlEventTouchUpInside];
-    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[perLine, odds, maxBet]]; controls.axis = UILayoutConstraintAxisHorizontal; controls.distribution = UIStackViewDistributionFillEqually; controls.spacing = 9; controls.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:controls];
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[perLine, odds, maxBet]]; controls.axis = UILayoutConstraintAxisHorizontal; controls.distribution = UIStackViewDistributionFillEqually; controls.spacing = 9; controls.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:controls]; self.controlsStack = controls;
     self.spinButton = [self controlButton:NSLocalizedString(@"BRSlot.Control.Spin", nil) color:[UIColor colorWithRed:.86 green:.12 blue:.35 alpha:1] action:@selector(spin)]; self.spinButton.titleLabel.font = [UIFont systemFontOfSize:21 weight:UIFontWeightBlack]; self.spinButton.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:self.spinButton];
     UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)]; spinHold.minimumPressDuration = 1.0; [self.spinButton addGestureRecognizer:spinHold];
     self.customizeButton.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:self.customizeButton];
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     self.machineLeadingConstraint = [machine.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:22]; self.machineTrailingConstraint = [machine.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-22];
-    [NSLayoutConstraint activateConstraints:@[[title.topAnchor constraintEqualToAnchor:safe.topAnchor constant:18], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:12], [title.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-12], [self.balanceLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:9], [self.balanceLabel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor], [self.jackpotBanner.topAnchor constraintEqualToAnchor:self.balanceLabel.bottomAnchor constant:12], [self.jackpotBanner.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:18], [self.jackpotBanner.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-18], [self.jackpotBanner.heightAnchor constraintEqualToConstant:30], [self.jackpotBannerLabel.centerYAnchor constraintEqualToAnchor:self.jackpotBanner.centerYAnchor], [machine.topAnchor constraintEqualToAnchor:self.jackpotBanner.bottomAnchor constant:14], self.machineLeadingConstraint, self.machineTrailingConstraint, [machine.heightAnchor constraintEqualToAnchor:machine.widthAnchor multiplier:1.0], [lever.leadingAnchor constraintEqualToAnchor:machine.trailingAnchor constant:-14], [lever.centerYAnchor constraintEqualToAnchor:machine.centerYAnchor], [lever.widthAnchor constraintEqualToConstant:34], [lever.heightAnchor constraintEqualToConstant:108], [self.messageLabel.topAnchor constraintEqualToAnchor:machine.bottomAnchor constant:16], [self.messageLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:20], [self.messageLabel.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-20], [self.customizeButton.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:4], [self.customizeButton.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor], [controls.topAnchor constraintEqualToAnchor:self.customizeButton.bottomAnchor constant:7], [controls.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:18], [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-18], [controls.heightAnchor constraintEqualToConstant:53], [self.spinButton.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:10], [self.spinButton.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.spinButton.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.spinButton.heightAnchor constraintEqualToConstant:50]]];
+    // Always-active: machine aspect, reel internals (above), the lever
+    // attachment and the jackpot label's vertical centring, in both
+    // orientations.
+    [NSLayoutConstraint activateConstraints:@[
+      [machine.heightAnchor constraintEqualToAnchor:machine.widthAnchor multiplier:1.0],
+      [lever.leadingAnchor constraintEqualToAnchor:machine.trailingAnchor constant:-14], [lever.centerYAnchor constraintEqualToAnchor:machine.centerYAnchor], [lever.widthAnchor constraintEqualToConstant:34], [lever.heightAnchor constraintEqualToConstant:108],
+      [self.jackpotBannerLabel.centerYAnchor constraintEqualToAnchor:self.jackpotBanner.centerYAnchor]
+    ]];
+    // Portrait: the original layout, verbatim.
+    self.portraitConstraints = @[
+      [title.topAnchor constraintEqualToAnchor:safe.topAnchor constant:18], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:12], [title.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-12],
+      [self.balanceLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:9], [self.balanceLabel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+      [self.jackpotBanner.topAnchor constraintEqualToAnchor:self.balanceLabel.bottomAnchor constant:12], [self.jackpotBanner.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:18], [self.jackpotBanner.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-18], [self.jackpotBanner.heightAnchor constraintEqualToConstant:30],
+      [machine.topAnchor constraintEqualToAnchor:self.jackpotBanner.bottomAnchor constant:14], self.machineLeadingConstraint, self.machineTrailingConstraint,
+      [self.messageLabel.topAnchor constraintEqualToAnchor:machine.bottomAnchor constant:16], [self.messageLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:20], [self.messageLabel.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-20],
+      [self.customizeButton.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:4], [self.customizeButton.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+      [controls.topAnchor constraintEqualToAnchor:self.customizeButton.bottomAnchor constant:7], [controls.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:18], [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-18], [controls.heightAnchor constraintEqualToConstant:53],
+      [self.spinButton.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:10], [self.spinButton.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.spinButton.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.spinButton.heightAnchor constraintEqualToConstant:50]
+    ];
+    // Landscape: 140pt left rail at safe+8, square machine at
+    // centreX-10/centreY-22 (the -10 leaves room for the lever), 150pt
+    // right rail at safe-8 with the controls stacked over Spin; rail
+    // bottoms sit at safe-52, clear of the 44pt chat reserve.
+    self.machineWidthConstraint = [machine.widthAnchor constraintEqualToConstant:180];
+    NSLayoutConstraint *controlsHeight = [controls.heightAnchor constraintEqualToConstant:156];
+    controlsHeight.priority = 999;
+    self.landscapeConstraints = @[
+      [title.topAnchor constraintEqualToAnchor:safe.topAnchor constant:8], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8], [title.widthAnchor constraintEqualToConstant:140],
+      [self.balanceLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8], [self.balanceLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.balanceLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor],
+      [self.jackpotBanner.topAnchor constraintEqualToAnchor:self.balanceLabel.bottomAnchor constant:10], [self.jackpotBanner.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.jackpotBanner.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.jackpotBanner.heightAnchor constraintEqualToConstant:44],
+      [self.messageLabel.topAnchor constraintEqualToAnchor:self.jackpotBanner.bottomAnchor constant:10], [self.messageLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.messageLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.messageLabel.bottomAnchor constraintEqualToAnchor:self.customizeButton.topAnchor constant:-4],
+      [self.customizeButton.centerXAnchor constraintEqualToAnchor:title.centerXAnchor], [self.customizeButton.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-52],
+      [machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-10], [machine.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor constant:-22], self.machineWidthConstraint,
+      [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8], [controls.widthAnchor constraintEqualToConstant:150], controlsHeight, [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-8],
+      [self.spinButton.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.spinButton.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.spinButton.heightAnchor constraintEqualToConstant:64], [self.spinButton.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-52]
+    ];
+    [NSLayoutConstraint activateConstraints:self.portraitConstraints];
 }
 
 - (UIImageView *)slotView { UIImageView *v = [UIImageView new]; v.backgroundColor = [UIColor colorWithWhite:1 alpha:.96]; v.contentMode = UIViewContentModeScaleAspectFit; v.layer.cornerRadius = 8; v.clipsToBounds = YES; v.accessibilityLabel = NSLocalizedString(@"BRSlotMachine.SlotSymbol", nil); return v; }
