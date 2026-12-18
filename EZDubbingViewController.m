@@ -713,6 +713,8 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 @property (nonatomic, copy) NSString *language;
 @property (nonatomic) NSTimeInterval duration;
 @property (nonatomic) BOOL busy;
+@property (nonatomic, strong) NSCache<NSString *, UIImage *> *thumbCache;
+@property (nonatomic, strong) NSMutableSet<NSString *> *thumbPending;
 @end
 
 @implementation EZDubbingViewController
@@ -754,12 +756,9 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     self.recordButton = [self pillButton:NSLocalizedString(@"EZDubbing.RecordVideo", nil) action:@selector(recordVideo) filled:NO];
     self.languageButton = [self pillButton:NSLocalizedString(@"EZDubbing.Spanish", nil) action:@selector(chooseLanguage) filled:NO];
     self.startButton = [self pillButton:NSLocalizedString(@"EZDubbing.CreateDub", nil) action:@selector(startDub) filled:YES];
-    // The three steps spread over the whole screen: step 1 pinned to
-    // the top, step 2 centered, step 3 pinned to the bottom. The stacks
-    // are ~430pt tall and a landscape safe area is ~345pt, so on short
-    // screens they overlapped — the container rides in a scroll view
-    // instead. It is at least as tall as the screen, so the spread holds
-    // in portrait; when the content is taller it grows and scrolls.
+    // The three steps sit together at the top in one compact column
+    // inside a scroll view, so short/landscape screens scroll instead
+    // of overlapping and no dead gap opens between steps.
     UIScrollView *createScroll = [[UIScrollView alloc] init];
     createScroll.translatesAutoresizingMaskIntoConstraints = NO;
     self.createScrollView = createScroll;
@@ -770,12 +769,12 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     [createScroll addSubview:container];
     UILabel *orLabel = [[UILabel alloc] init];
     orLabel.text = NSLocalizedString(@"EZDubbing.Or", nil);
-    orLabel.font = [UIFont systemFontOfSize:28 weight:UIFontWeightBlack];
+    orLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
     orLabel.textColor = [EZTheme primaryTextColor];
     orLabel.textAlignment = NSTextAlignmentCenter;
     UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, orLabel, self.recordButton, self.fileLabel]];
-    [step1 setCustomSpacing:18 afterView:self.chooseButton];
-    [step1 setCustomSpacing:18 afterView:orLabel];
+    [step1 setCustomSpacing:10 afterView:self.chooseButton];
+    [step1 setCustomSpacing:10 afterView:orLabel];
     UIStackView *step2 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step2U00b7SelectLanguage", nil)], self.languageButton]];
     UIStackView *step3 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step3", nil)], self.startButton, self.messageLabel]];
     for (UIStackView *step in @[step1, step2, step3]) [container addSubview:step];
@@ -783,14 +782,13 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         [step1.topAnchor constraintEqualToAnchor:container.topAnchor],
         [step1.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
         [step1.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
-        [step2.centerYAnchor constraintEqualToAnchor:container.centerYAnchor],
+        [step2.topAnchor constraintEqualToAnchor:step1.bottomAnchor constant:20],
         [step2.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
         [step2.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
-        [step2.topAnchor constraintGreaterThanOrEqualToAnchor:step1.bottomAnchor constant:12],
+        [step3.topAnchor constraintEqualToAnchor:step2.bottomAnchor constant:20],
         [step3.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
         [step3.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
         [step3.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
-        [step3.topAnchor constraintGreaterThanOrEqualToAnchor:step2.bottomAnchor constant:12],
     ]];
     self.table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     self.table.backgroundColor = UIColor.clearColor;
@@ -812,7 +810,6 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         [container.trailingAnchor constraintEqualToAnchor:createScroll.contentLayoutGuide.trailingAnchor],
         [container.bottomAnchor constraintEqualToAnchor:createScroll.contentLayoutGuide.bottomAnchor],
         [container.widthAnchor constraintEqualToAnchor:createScroll.frameLayoutGuide.widthAnchor],
-        [container.heightAnchor constraintGreaterThanOrEqualToAnchor:createScroll.frameLayoutGuide.heightAnchor],
         [self.table.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:12],
         [self.table.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [self.table.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
@@ -833,7 +830,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 - (UIStackView *)stepStack:(NSArray<UIView *> *)views {
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:views];
     stack.axis = UILayoutConstraintAxisVertical;
-    stack.spacing = 10;
+    stack.spacing = 8;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     return stack;
 }
@@ -841,7 +838,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 - (UILabel *)stepLabel:(NSString *)text {
     UILabel *label = [[UILabel alloc] init];
     label.text = text;
-    label.font = [UIFont systemFontOfSize:36 weight:UIFontWeightBlack];
+    label.font = [UIFont systemFontOfSize:30 weight:UIFontWeightBlack];
     label.textColor = [EZTheme primaryTextColor];
     label.textAlignment = NSTextAlignmentCenter;
     label.adjustsFontSizeToFitWidth = YES;
@@ -849,14 +846,14 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     return label;
 }
 
-// A 72pt pill (corner radius = half the height, so the ends are full
+// A 60pt pill (corner radius = half the height, so the ends are full
 // ovals). Filled pills carry the gold gradient; the unfilled one is the
 // language selector, outlined so it reads as a choice, not an action.
 - (UIButton *)pillButton:(NSString *)title action:(SEL)action filled:(BOOL)filled {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     [button setTitle:title forState:UIControlStateNormal];
     button.titleLabel.font = [UIFont systemFontOfSize:24 weight:UIFontWeightBold];
-    button.layer.cornerRadius = 36;
+    button.layer.cornerRadius = 30;
     button.clipsToBounds = YES;
     if (filled) {
         [button setBackgroundImage:[EZTheme primaryGradientImage] forState:UIControlStateNormal];
@@ -868,7 +865,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         [button setTitleColor:[EZTheme primaryTextColor] forState:UIControlStateNormal];
     }
     [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
-    [button.heightAnchor constraintEqualToConstant:72].active = YES;
+    [button.heightAnchor constraintEqualToConstant:60].active = YES;
     return button;
 }
 
@@ -1307,6 +1304,72 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     }];
 }
 
+// History thumbnail: a frame from the dubbed output if it's cached on
+// this device, else from the retained source video. Generated once,
+// cached as a small JPEG in Application Support (survives source
+// pruning), kept in memory after that. Audio jobs — and videos whose
+// source is no longer on this device — get a waveform placeholder.
+- (NSURL *)thumbFileForJob:(NSString *)jobID {
+    NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    NSURL *folder = [root URLByAppendingPathComponent:@"EZDubbingThumbs" isDirectory:YES];
+    [[NSFileManager defaultManager] createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:nil];
+    return [folder URLByAppendingPathComponent:[jobID stringByAppendingPathExtension:@"jpg"]];
+}
+
+- (NSURL *)videoURLForJob:(NSString *)jobID {
+    NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    NSURL *cached = [[root URLByAppendingPathComponent:@"EZDubbingOutputs" isDirectory:YES]
+                     URLByAppendingPathComponent:[jobID stringByAppendingPathExtension:@"mp4"]];
+    if ([[NSFileManager defaultManager] fileExistsAtPath:cached.path]) return cached;
+    NSDictionary *entry = [self sourcesMap][jobID];
+    if (![entry isKindOfClass:NSDictionary.class]) return nil;
+    if (![entry[@"kind"] isEqualToString:@"video"]) return nil;
+    NSString *file = [entry[@"file"] isKindOfClass:NSString.class] ? entry[@"file"] : nil;
+    if (!file.length || ![file isEqualToString:file.lastPathComponent]) return nil;
+    NSURL *source = [[root URLByAppendingPathComponent:@"EZDubbingSources" isDirectory:YES] URLByAppendingPathComponent:file];
+    return [[NSFileManager defaultManager] fileExistsAtPath:source.path] ? source : nil;
+}
+
+- (void)loadThumbForJob:(NSString *)jobID intoCell:(UITableViewCell *)cell {
+    if (!self.thumbCache) { self.thumbCache = [NSCache new]; self.thumbPending = [NSMutableSet set]; }
+    UIImage *hit = [self.thumbCache objectForKey:jobID];
+    if (hit) { cell.imageView.image = hit; cell.imageView.contentMode = UIViewContentModeScaleAspectFill; return; }
+    NSURL *thumbFile = [self thumbFileForJob:jobID];
+    UIImage *diskRaw = [UIImage imageWithContentsOfFile:thumbFile.path];
+    UIImage *disk = diskRaw ? [UIImage imageWithCGImage:diskRaw.CGImage scale:2 orientation:diskRaw.imageOrientation] : nil;
+    if (disk) {
+        [self.thumbCache setObject:disk forKey:jobID];
+        cell.imageView.image = disk; cell.imageView.contentMode = UIViewContentModeScaleAspectFill; return;
+    }
+    NSURL *video = [self videoURLForJob:jobID];
+    if (!video || [self.thumbPending containsObject:jobID]) return;
+    [self.thumbPending addObject:jobID];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        AVAssetImageGenerator *gen = [AVAssetImageGenerator assetImageGeneratorWithAsset:[AVURLAsset URLAssetWithURL:video options:nil]];
+        gen.appliesPreferredTrackTransform = YES;
+        gen.maximumSize = CGSizeMake(120, 120);
+        CGImageRef frame = [gen copyCGImageAtTime:CMTimeMakeWithSeconds(0.5, 600) actualTime:nil error:nil];
+        if (!frame) frame = [gen copyCGImageAtTime:kCMTimeZero actualTime:nil error:nil];
+        UIImage *thumb = frame ? [UIImage imageWithCGImage:frame scale:2 orientation:UIImageOrientationUp] : nil;
+        if (frame) CGImageRelease(frame);
+        if (thumb) [UIImageJPEGRepresentation(thumb, 0.8) writeToURL:thumbFile atomically:YES];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self.thumbPending removeObject:jobID];
+            if (!thumb) return;
+            [self.thumbCache setObject:thumb forKey:jobID];
+            for (UITableViewCell *visible in self.table.visibleCells) {
+                NSIndexPath *ip = [self.table indexPathForCell:visible];
+                if (ip && [self.jobs[(NSUInteger)ip.row][@"id"] isEqualToString:jobID]) {
+                    visible.imageView.image = thumb;
+                    visible.imageView.contentMode = UIViewContentModeScaleAspectFill;
+                    [visible setNeedsLayout];
+                }
+            }
+        });
+    });
+}
+
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath { return 76; }
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.jobs.count; }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"dub"];
@@ -1315,15 +1378,24 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     NSString *language = [job[@"target_language"] isKindOfClass:NSString.class] ? job[@"target_language"] : @"?";
     NSString *status = [job[@"status"] isKindOfClass:NSString.class] ? job[@"status"] : @"unknown";
     cell.textLabel.text = [NSString stringWithFormat:@"%@ · %@", EZDubbingLanguageName(language), EZDubbingStatusName(status)];
-    NSNumber *coins = [job[@"coins_reserved"] isKindOfClass:NSNumber.class] ? job[@"coins_reserved"] : @0;
     NSString *created = [job[@"created_at"] isKindOfClass:NSString.class] ? job[@"created_at"] : @"";
-    NSString *when = EZDubbingFriendlyDate(created);
-    NSString *cost = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.CoinsOnly", nil), coins];
-    cell.detailTextLabel.text = when.length ? [NSString stringWithFormat:@"%@ · %@", cost, when] : cost;
+    cell.detailTextLabel.text = EZDubbingFriendlyDate(created);
     cell.backgroundColor = UIColor.clearColor;
     cell.textLabel.textColor = [EZTheme primaryTextColor];
+    cell.textLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
     cell.detailTextLabel.textColor = [EZTheme secondaryTextColor];
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    // Rounded 60x60 thumbnail slot; waveform placeholder until/unless a
+    // video frame is available for this job.
+    cell.imageView.layer.cornerRadius = 10;
+    cell.imageView.layer.masksToBounds = YES;
+    cell.imageView.backgroundColor = [EZTheme cardColor];
+    cell.imageView.tintColor = [EZTheme secondaryTextColor];
+    cell.imageView.contentMode = UIViewContentModeCenter;
+    cell.imageView.image = [UIImage systemImageNamed:@"waveform"
+                                  withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:24 weight:UIFontWeightMedium]];
+    NSString *jobID = [job[@"id"] isKindOfClass:NSString.class] ? job[@"id"] : nil;
+    if (jobID.length) [self loadThumbForJob:jobID intoCell:cell];
     return cell;
 }
 
