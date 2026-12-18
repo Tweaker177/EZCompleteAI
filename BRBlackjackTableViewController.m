@@ -153,6 +153,7 @@ static const CGFloat kActionPanelReserveHeight = 56.0;
 // Posted by BRSlotChatBar (object = room id) after a message was sent.
 static NSString * const kChatMessageSentNotification = @"BRSlotChatMessageSentNotification";
 static NSString * const kDealerVoiceMutedKey = @"BRBlackjackDealerVoiceMuted";
+static NSString * const kLastBetKey = @"BRBlackjackLastBet";
 
 #pragma mark - Card helpers
 
@@ -1741,10 +1742,21 @@ static const NSInteger kMaxManifestAttempts = 8;
     return MAX([self minBet], MIN([self maxBet], snapped));
 }
 
+/// The bet panel opens on the most recent bet actually placed (persisted
+/// across hands and sessions), snapped to this table's min/max/step and
+/// clamped to the current balance. First visit (nothing stored) opens on
+/// the table minimum. Placing a smaller bet overwrites the stored amount,
+/// so lowering the bet is how the remembered amount is cleared.
 - (void)resetPendingBet {
     NSInteger balance = BRBlackjackInt(BRBlackjackDict(self.tableState[@"me"])[@"balance"]);
-    self.pendingBet = [self snappedBet:[self minBet]];
-    if (balance > 0 && balance < self.pendingBet) self.pendingBet = [self minBet];
+    NSInteger lastBet = [[NSUserDefaults standardUserDefaults] integerForKey:kLastBetKey];
+    self.pendingBet = [self snappedBet:lastBet > 0 ? lastBet : [self minBet]];
+    if (balance > 0 && balance < self.pendingBet) {
+        // Clamp to what the balance covers, on the step grid; if the
+        // balance can't cover even the minimum, keep the minimum so the
+        // panel shows the real entry price with Place bet disabled.
+        self.pendingBet = balance >= [self minBet] ? [self snappedBet:balance] : [self minBet];
+    }
 }
 
 - (void)rebuildChipsForTable:(NSDictionary *)tableInfo {
@@ -1772,7 +1784,10 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 #pragma mark Actions
 
-- (void)placeBetTapped { [self sendAction:@"bet" params:@{ @"amount": @(self.pendingBet) }]; }
+- (void)placeBetTapped {
+    [[NSUserDefaults standardUserDefaults] setInteger:self.pendingBet forKey:kLastBetKey];
+    [self sendAction:@"bet" params:@{ @"amount": @(self.pendingBet) }];
+}
 
 - (void)hitTapped { [self guardedAction:@"hit"]; }
 - (void)standTapped { [self guardedAction:@"stand"]; }
