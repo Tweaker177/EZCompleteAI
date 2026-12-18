@@ -132,6 +132,7 @@ static const NSTimeInterval kMaxPollBackoff = 6.0;
 static const CGFloat kChatBarReservedHeight = 60.0;
 // Card and seat sizing. Cards are 1.4x as tall as they are wide.
 static const CGFloat kDealerCardWidth = 74.0;
+static const CGFloat kDeckCardWidth = 54.0;
 static const CGFloat kSeatCardWidth = 58.0;
 static const CGFloat kSplitCardWidth = 42.0;
 static const CGFloat kSeatWidth = 172.0;
@@ -812,19 +813,22 @@ static const NSInteger kMaxManifestAttempts = 8;
     // The shoe/deck sits beside the dealer; dealt cards fly from it.
     self.deckView = [UIView new];
     self.deckView.translatesAutoresizingMaskIntoConstraints = NO;
+    // Fixed card size, independent of table scale: autoresizing backs inside
+    // a not-yet-laid-out deckView inflated them well past the deck bounds,
+    // overlapping the seat row during betting.
     for (NSInteger i = 2; i >= 0; i--) {
-        UIView *back = BRBlackjackCardView(-1, kDealerCardWidth * 0.72);
+        UIView *back = BRBlackjackCardView(-1, kDeckCardWidth);
         back.translatesAutoresizingMaskIntoConstraints = YES;
-        back.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        back.frame = CGRectMake(i * 2.5, i * 2.5, kDealerCardWidth * 0.72, kDealerCardWidth * 0.72 * 1.4);
+        back.autoresizingMask = UIViewAutoresizingNone;
+        back.frame = CGRectMake(i * 2.5, i * 2.5, kDeckCardWidth, kDeckCardWidth * 1.4);
         back.layer.shadowColor = UIColor.blackColor.CGColor;
         back.layer.shadowOpacity = .35;
         back.layer.shadowRadius = 3;
         back.layer.shadowOffset = CGSizeMake(1, 2);
         [self.deckView addSubview:back];
     }
-    self.deckWidthConstraint = [self.deckView.widthAnchor constraintEqualToConstant:kDealerCardWidth * 0.72 + 6];
-    self.deckHeightConstraint = [self.deckView.heightAnchor constraintEqualToConstant:kDealerCardWidth * 0.72 * 1.4 + 6];
+    self.deckWidthConstraint = [self.deckView.widthAnchor constraintEqualToConstant:kDeckCardWidth + 6];
+    self.deckHeightConstraint = [self.deckView.heightAnchor constraintEqualToConstant:kDeckCardWidth * 1.4 + 6];
     [NSLayoutConstraint activateConstraints:@[self.deckWidthConstraint, self.deckHeightConstraint]];
     self.deckView.isAccessibilityElement = YES;
     self.deckView.accessibilityLabel = NSLocalizedStringWithDefaultValue(@"BRBlackjack.Deck", nil, NSBundle.mainBundle, @"Deck", nil);
@@ -832,6 +836,8 @@ static const NSInteger kMaxManifestAttempts = 8;
     dealerRow.translatesAutoresizingMaskIntoConstraints = NO;
     dealerRow.spacing = 16;
     dealerRow.alignment = UIStackViewAlignmentCenter;
+    [self.deckView setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [self.deckView setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
     [self.view addSubview:dealerRow];
     UITapGestureRecognizer *skipTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(skipDealAnimation)];
     skipTap.cancelsTouchesInView = NO;
@@ -938,6 +944,8 @@ static const NSInteger kMaxManifestAttempts = 8;
 
         [dealerRow.topAnchor constraintEqualToAnchor:self.timerLabel.bottomAnchor constant:16],
         [dealerRow.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
+        [dealerRow.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:8],
+        [dealerRow.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor constant:-8],
         [dealerInfo.topAnchor constraintEqualToAnchor:dealerRow.bottomAnchor constant:8],
         [dealerInfo.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
         [dealerInfo.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:24],
@@ -1393,8 +1401,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     self.dealerNameLabel.font = [UIFont systemFontOfSize:12 * MIN(dealerScale, 1.3) weight:UIFontWeightBold];
     self.dealerTotalLabel.font = [UIFont systemFontOfSize:18 * dealerScale weight:UIFontWeightHeavy];
     self.dealerCardsHeightConstraint.constant = kDealerCardWidth * dealerScale * 1.4;
-    self.deckWidthConstraint.constant = kDealerCardWidth * dealerScale * 0.72 + 6;
-    self.deckHeightConstraint.constant = kDealerCardWidth * dealerScale * 0.72 * 1.4 + 6;
+    // Deck stays card-sized at every table scale (see creation).
     self.seatsHeightConstraint.constant = kSeatPanelHeight * scale;
     return YES;
 }
@@ -1442,7 +1449,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     CGFloat dealerCardWidth = kDealerCardWidth * dealerScale;
     CGFloat overlap = 12 * dealerScale;
     NSInteger shownCards = (NSInteger)dealerCards.count + (holeHidden ? 1 : 0);
-    CGFloat roomForCards = self.view.safeAreaLayoutGuide.layoutFrame.size.width - 16 - kDealerAvatarSize * dealerScale - 16 - (kDealerCardWidth * dealerScale * 0.72 + 6) - 16;
+    CGFloat roomForCards = self.view.safeAreaLayoutGuide.layoutFrame.size.width - 16 - kDealerAvatarSize * dealerScale - 16 - (kDeckCardWidth + 6) - 16;
     if (shownCards > 1 && roomForCards > dealerCardWidth) {
         CGFloat fittingStep = (roomForCards - dealerCardWidth) / (shownCards - 1);
         overlap = MIN(dealerCardWidth * 0.75, MAX(overlap, dealerCardWidth - fittingStep));
