@@ -2497,6 +2497,11 @@
 "BRSlot.Jackpot.Coins" = "MÜNZEN";
 "BRRoulette.Message.ClearFailed" = "Einsätze konnten nicht gelöscht werden — versuche es erneut.";
 "BRRoulette.Message.ClearWaiting" = "Beende zuerst deine letzte Anfrage — lösche gleich…";
+"BRRoulette.Hint" = "Tippe auf eine Kante oder Ecke für Cheval- und Carré-Wetten. Tippe auf einen Chip, um diese Wette zurückzunehmen.";
+"BRRoulette.A11y.SplitFormat" = "Cheval %1$ld und %2$ld";
+"BRRoulette.A11y.StreetFormat" = "Transversale %1$ld, %2$ld, %3$ld";
+"BRRoulette.A11y.CornerFormat" = "Carré %1$ld, %2$ld, %3$ld, %4$ld";
+"BRRoulette.A11y.LineFormat" = "Sechserlinie %1$ld bis %2$ld";
 "BRSlot.Lounge.FetchingLeaderboard" = "Neueste Rangliste wird abgerufen…";
 "BRSlot.Lounge.LeaderboardError" = "Rangliste konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.";
 "BRSlot.Picker.Play" = "SPIELEN";

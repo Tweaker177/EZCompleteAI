@@ -2497,6 +2497,11 @@
 "BRSlot.Jackpot.Coins" = "コイン";
 "BRRoulette.Message.ClearFailed" = "賭け金をクリアできませんでした — 再試行してください。";
 "BRRoulette.Message.ClearWaiting" = "前のリクエストを先に終えています — まもなくクリアします…";
+"BRRoulette.Hint" = "辺や角をタップするとスプリットやコーナーのベットができます。チップをタップするとそのベットを取り消せます。";
+"BRRoulette.A11y.SplitFormat" = "スプリット %1$ld と %2$ld";
+"BRRoulette.A11y.StreetFormat" = "ストリート %1$ld、%2$ld、%3$ld";
+"BRRoulette.A11y.CornerFormat" = "コーナー %1$ld、%2$ld、%3$ld、%4$ld";
+"BRRoulette.A11y.LineFormat" = "ライン %1$ld から %2$ld";
 "BRSlot.Lounge.FetchingLeaderboard" = "最新のランキングを取得中…";
 "BRSlot.Lounge.LeaderboardError" = "ランキングを読み込めませんでした。接続を確認して再試行してください。";
 "BRSlot.Picker.Play" = "プレイ";

@@ -2497,6 +2497,11 @@
 "BRSlot.Jackpot.Coins" = "金币";
 "BRRoulette.Message.ClearFailed" = "无法清除你的下注 — 重试。";
 "BRRoulette.Message.ClearWaiting" = "先完成你上一个请求 — 稍后清除…";
+"BRRoulette.Hint" = "点按边缘或角落可下分注和角注。点按筹码可撤回该投注。";
+"BRRoulette.A11y.SplitFormat" = "分注 %1$ld 和 %2$ld";
+"BRRoulette.A11y.StreetFormat" = "街注 %1$ld、%2$ld、%3$ld";
+"BRRoulette.A11y.CornerFormat" = "角注 %1$ld、%2$ld、%3$ld、%4$ld";
+"BRRoulette.A11y.LineFormat" = "线注 %1$ld 至 %2$ld";
 "BRSlot.Lounge.FetchingLeaderboard" = "正在获取最新排行榜…";
 "BRSlot.Lounge.LeaderboardError" = "无法加载排行榜。检查连接后重试。";
 "BRSlot.Picker.Play" = "开始";

@@ -136,9 +136,31 @@ static UIColor *BRRouletteColorForNumber(NSInteger number) {
     return [UIColor colorWithRed:.08 green:.08 blue:.10 alpha:1];
 }
 
-/// Key used locally for one board spot: "straight:17", "red", "dozen2", ...
+/// Inside bets (split/street/corner/line) carry an encoded spot id in the
+/// number field, shared with the server (rl_valid_inside_spot):
+///   split: a * 37 + b for adjacent a < b; street: anchor a (0 = trio 0,1,2,
+///   37 = trio 0,2,3); corner: anchor a (0 = first four 0,1,2,3); line: anchor a.
+static BOOL BRRouletteIsInsideType(NSString *betType) {
+    return [betType isEqualToString:@"split"] || [betType isEqualToString:@"street"]
+        || [betType isEqualToString:@"corner"] || [betType isEqualToString:@"line"];
+}
+
+/// Key used locally for one board spot: "straight:17", "split:666", "red", ...
 static NSString *BRRouletteSpotKey(NSString *betType, NSInteger number) {
-    return [betType isEqualToString:@"straight"] ? [NSString stringWithFormat:@"straight:%ld", (long)number] : betType;
+    if ([betType isEqualToString:@"straight"] || BRRouletteIsInsideType(betType)) {
+        return [NSString stringWithFormat:@"%@:%ld", betType, (long)number];
+    }
+    return betType;
+}
+
+static NSString *BRRouletteSpotTypeFromKey(NSString *key) {
+    NSRange colon = [key rangeOfString:@":"];
+    return colon.location == NSNotFound ? key : [key substringToIndex:colon.location];
+}
+
+static NSInteger BRRouletteSpotNumberFromKey(NSString *key) {
+    NSRange colon = [key rangeOfString:@":"];
+    return colon.location == NSNotFound ? -1 : [[key substringFromIndex:colon.location + 1] integerValue];
 }
 
 static NSString *BRRouletteFormatCoins(NSInteger coins) {
@@ -331,6 +353,41 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
 
 @end
 
+#pragma mark - Inside-bet overlay
+
+/// Transparent tap targets laid over the number grid's edges and corners for
+/// split / street / corner / line bets. Each target stores its centre as a
+/// fraction of the overlay, so layout is exact at any board width. Targets
+/// are invisible until a chip badge shows on them.
+@interface BRRouletteInsideOverlayView : UIView
+@property (nonatomic, strong) NSMutableArray<UIButton *> *targets;
+@property (nonatomic, strong) NSMutableArray<NSValue *> *centers; // CGPoint fractions
+@end
+
+@implementation BRRouletteInsideOverlayView
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        self.backgroundColor = UIColor.clearColor;
+        _targets = [NSMutableArray new];
+        _centers = [NSMutableArray new];
+    }
+    return self;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat width = CGRectGetWidth(self.bounds);
+    CGFloat height = CGRectGetHeight(self.bounds);
+    for (NSUInteger i = 0; i < self.targets.count; i++) {
+        CGPoint fraction = self.centers[i].CGPointValue;
+        self.targets[i].frame = CGRectMake(fraction.x * width - 14, fraction.y * height - 14, 28, 28);
+    }
+}
+
+@end
+
 #pragma mark - Table view controller
 
 @interface BRRouletteTableViewController ()
@@ -374,7 +431,7 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
 @property (nonatomic, strong) UIStackView *historyStack;
 @property (nonatomic, strong) UIStackView *chipStack;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, UIButton *> *spotButtons;
-@property (nonatomic, strong) NSMutableDictionary<NSString *, UILabel *> *spotBadges;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, UIButton *> *spotBadges;
 @property (nonatomic, strong) UIButton *placeBetsButton;
 @property (nonatomic, strong) UIButton *clearButton;
 @property (nonatomic, strong) UIButton *repeatButton;
@@ -542,19 +599,22 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
     UILongPressGestureRecognizer *longPress = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spotLongPressed:)];
     [button addGestureRecognizer:longPress];
 
-    UILabel *badge = [UILabel new];
+    // The chip badge is itself a button: tapping a placed chip takes that
+    // spot's bet back (pending chips locally, placed bets refunded by the
+    // server), while tapping the spot around it adds another chip.
+    UIButton *badge = [UIButton buttonWithType:UIButtonTypeCustom];
     badge.translatesAutoresizingMaskIntoConstraints = NO;
-    badge.font = [UIFont systemFontOfSize:10 weight:UIFontWeightHeavy];
-    badge.textColor = UIColor.blackColor;
-    badge.textAlignment = NSTextAlignmentCenter;
+    badge.titleLabel.font = [UIFont systemFontOfSize:10 weight:UIFontWeightHeavy];
+    [badge setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
+    badge.titleLabel.adjustsFontSizeToFitWidth = YES;
+    badge.titleLabel.minimumScaleFactor = 0.5;
     badge.backgroundColor = UIColor.whiteColor;
     badge.layer.cornerRadius = 9;
     badge.layer.borderWidth = 2;
     badge.clipsToBounds = YES;
-    badge.adjustsFontSizeToFitWidth = YES;
-    badge.minimumScaleFactor = 0.5;
     badge.hidden = YES;
-    badge.userInteractionEnabled = NO;
+    badge.accessibilityIdentifier = key;
+    [badge addTarget:self action:@selector(chipBadgeTapped:) forControlEvents:UIControlEventTouchUpInside];
     [button addSubview:badge];
     [NSLayoutConstraint activateConstraints:@[
         [badge.centerXAnchor constraintEqualToAnchor:button.centerXAnchor],
@@ -786,7 +846,132 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
         [board.leadingAnchor constraintEqualToAnchor:felt.leadingAnchor constant:6],
         [board.trailingAnchor constraintEqualToAnchor:felt.trailingAnchor constant:-6],
     ]];
+    [self buildInsideOverlayOnFelt:felt zero:zero numbersStack:numbersStack];
     [self.contentStack addArrangedSubview:felt];
+
+    UILabel *hint = [self labelWithSize:12 weight:UIFontWeightMedium color:[UIColor colorWithWhite:1 alpha:.65]];
+    hint.textAlignment = NSTextAlignmentCenter;
+    hint.numberOfLines = 2;
+    hint.adjustsFontSizeToFitWidth = NO;
+    hint.text = NSLocalizedStringWithDefaultValue(@"BRRoulette.Hint", nil, NSBundle.mainBundle, @"Tap an edge or corner for split and corner bets. Tap a chip to take that bet back.", nil);
+    [self.contentStack addArrangedSubview:hint];
+}
+
+/// Edge/corner tap targets for split, street, corner and line bets, laid
+/// over the zero row and the number grid. Centres are fractions of the
+/// overlay: columns sit at (2c+1)/6, column edges at (c+1)/3; the zero row
+/// is 36pt, then 12 rows of 36pt with 2pt gaps (492pt in total).
+- (void)buildInsideOverlayOnFelt:(UIView *)felt zero:(UIButton *)zero numbersStack:(UIStackView *)numbersStack {
+    BRRouletteInsideOverlayView *overlay = [BRRouletteInsideOverlayView new];
+    overlay.translatesAutoresizingMaskIntoConstraints = NO;
+    [felt addSubview:overlay];
+    [NSLayoutConstraint activateConstraints:@[
+        [overlay.leadingAnchor constraintEqualToAnchor:numbersStack.leadingAnchor],
+        [overlay.trailingAnchor constraintEqualToAnchor:numbersStack.trailingAnchor],
+        [overlay.topAnchor constraintEqualToAnchor:zero.topAnchor],
+        [overlay.bottomAnchor constraintEqualToAnchor:numbersStack.bottomAnchor],
+    ]];
+
+    CGFloat totalHeight = kBoardCellHeight + kBoardGap + 12 * kBoardCellHeight + 11 * kBoardGap;
+    CGFloat zeroEdgeY = (kBoardCellHeight + kBoardGap / 2) / totalHeight;
+    // Row r centre / the edge under row r, as overlay fractions.
+    CGFloat (^rowCenterY)(NSInteger) = ^CGFloat(NSInteger row) {
+        return (kBoardCellHeight + kBoardGap + row * (kBoardCellHeight + kBoardGap) + kBoardCellHeight / 2) / totalHeight;
+    };
+    CGFloat (^rowEdgeY)(NSInteger) = ^CGFloat(NSInteger row) {
+        return (kBoardCellHeight + kBoardGap + row * (kBoardCellHeight + kBoardGap) + kBoardCellHeight + kBoardGap / 2) / totalHeight;
+    };
+
+    // Zero splits and trios along the zero row's bottom edge.
+    for (NSInteger column = 0; column < 3; column++) {
+        NSInteger number = column + 1;
+        [self addInsideTargetToOverlay:overlay betType:@"split" number:number
+            center:CGPointMake((2 * column + 1) / 6.0, zeroEdgeY)
+            label:[NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRRoulette.A11y.SplitFormat", nil, NSBundle.mainBundle, @"Split %1$ld and %2$ld", nil), 0L, (long)number]];
+    }
+    [self addInsideTargetToOverlay:overlay betType:@"street" number:0
+        center:CGPointMake(1 / 3.0, zeroEdgeY)
+        label:[NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRRoulette.A11y.StreetFormat", nil, NSBundle.mainBundle, @"Street %1$ld, %2$ld, %3$ld", nil), 0L, 1L, 2L]];
+    [self addInsideTargetToOverlay:overlay betType:@"street" number:37
+        center:CGPointMake(2 / 3.0, zeroEdgeY)
+        label:[NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRRoulette.A11y.StreetFormat", nil, NSBundle.mainBundle, @"Street %1$ld, %2$ld, %3$ld", nil), 0L, 2L, 3L]];
+    [self addInsideTargetToOverlay:overlay betType:@"corner" number:0
+        center:CGPointMake(0.97, zeroEdgeY)
+        label:[NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRRoulette.A11y.CornerFormat", nil, NSBundle.mainBundle, @"Corner %1$ld, %2$ld, %3$ld, %4$ld", nil), 0L, 1L, 2L, 3L]];
+
+    for (NSInteger row = 0; row < 12; row++) {
+        NSInteger anchor = row * 3 + 1;
+        // Street chip on the right-hand end of the row.
+        [self addInsideTargetToOverlay:overlay betType:@"street" number:anchor
+            center:CGPointMake(0.97, rowCenterY(row))
+            label:[NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRRoulette.A11y.StreetFormat", nil, NSBundle.mainBundle, @"Street %1$ld, %2$ld, %3$ld", nil), (long)anchor, (long)anchor + 1, (long)anchor + 2]];
+        for (NSInteger column = 0; column < 2; column++) {
+            NSInteger a = anchor + column;
+            // Horizontal split on the shared edge inside the row.
+            [self addInsideTargetToOverlay:overlay betType:@"split" number:a * 37 + (a + 1)
+                center:CGPointMake((column + 1) / 3.0, rowCenterY(row))
+                label:[NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRRoulette.A11y.SplitFormat", nil, NSBundle.mainBundle, @"Split %1$ld and %2$ld", nil), (long)a, (long)a + 1]];
+            if (row < 11) {
+                // Corner where four numbers meet.
+                [self addInsideTargetToOverlay:overlay betType:@"corner" number:a
+                    center:CGPointMake((column + 1) / 3.0, rowEdgeY(row))
+                    label:[NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRRoulette.A11y.CornerFormat", nil, NSBundle.mainBundle, @"Corner %1$ld, %2$ld, %3$ld, %4$ld", nil), (long)a, (long)a + 1, (long)a + 3, (long)a + 4]];
+            }
+        }
+        if (row < 11) {
+            for (NSInteger column = 0; column < 3; column++) {
+                NSInteger a = anchor + column;
+                // Vertical split on the shared edge between rows.
+                [self addInsideTargetToOverlay:overlay betType:@"split" number:a * 37 + (a + 3)
+                    center:CGPointMake((2 * column + 1) / 6.0, rowEdgeY(row))
+                    label:[NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRRoulette.A11y.SplitFormat", nil, NSBundle.mainBundle, @"Split %1$ld and %2$ld", nil), (long)a, (long)a + 3]];
+            }
+            // Line (six numbers) on the right-hand end of the row boundary.
+            [self addInsideTargetToOverlay:overlay betType:@"line" number:anchor
+                center:CGPointMake(0.97, rowEdgeY(row))
+                label:[NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRRoulette.A11y.LineFormat", nil, NSBundle.mainBundle, @"Line %1$ld to %2$ld", nil), (long)anchor, (long)anchor + 5]];
+        }
+    }
+}
+
+/// One invisible edge/corner target with its chip badge, registered like a
+/// board spot so stakes, limits and removal all work the same way.
+- (void)addInsideTargetToOverlay:(BRRouletteInsideOverlayView *)overlay betType:(NSString *)betType number:(NSInteger)number center:(CGPoint)center label:(NSString *)label {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    button.backgroundColor = UIColor.clearColor;
+    NSString *key = BRRouletteSpotKey(betType, number);
+    button.accessibilityIdentifier = key;
+    button.accessibilityLabel = label;
+    [button addTarget:self action:@selector(spotTapped:) forControlEvents:UIControlEventTouchUpInside];
+    UILongPressGestureRecognizer *longPress = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spotLongPressed:)];
+    [button addGestureRecognizer:longPress];
+
+    UIButton *badge = [UIButton buttonWithType:UIButtonTypeCustom];
+    badge.translatesAutoresizingMaskIntoConstraints = NO;
+    badge.titleLabel.font = [UIFont systemFontOfSize:10 weight:UIFontWeightHeavy];
+    [badge setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
+    badge.titleLabel.adjustsFontSizeToFitWidth = YES;
+    badge.titleLabel.minimumScaleFactor = 0.5;
+    badge.backgroundColor = UIColor.whiteColor;
+    badge.layer.cornerRadius = 9;
+    badge.layer.borderWidth = 2;
+    badge.clipsToBounds = YES;
+    badge.hidden = YES;
+    badge.accessibilityIdentifier = key;
+    [badge addTarget:self action:@selector(chipBadgeTapped:) forControlEvents:UIControlEventTouchUpInside];
+    [button addSubview:badge];
+    [NSLayoutConstraint activateConstraints:@[
+        [badge.centerXAnchor constraintEqualToAnchor:button.centerXAnchor],
+        [badge.centerYAnchor constraintEqualToAnchor:button.centerYAnchor],
+        [badge.heightAnchor constraintEqualToConstant:18],
+        [badge.widthAnchor constraintGreaterThanOrEqualToConstant:30],
+    ]];
+
+    [overlay addSubview:button];
+    [overlay.targets addObject:button];
+    [overlay.centers addObject:[NSValue valueWithCGPoint:center]];
+    self.spotButtons[key] = button;
+    self.spotBadges[key] = badge;
 }
 
 - (void)buildChipSection {
@@ -1276,27 +1461,35 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
 
     for (NSString *key in self.spotButtons) {
         UIButton *button = self.spotButtons[key];
-        UILabel *badge = self.spotBadges[key];
+        UIButton *badge = self.spotBadges[key];
         NSInteger confirmed = self.confirmedStakes[key].integerValue;
         NSInteger pending = self.pendingStakes[key].integerValue;
         NSInteger total = confirmed + pending;
         badge.hidden = total <= 0;
         if (total > 0) {
-            badge.text = BRRouletteFormatCoins(total);
+            [badge setTitle:BRRouletteFormatCoins(total) forState:UIControlStateNormal];
             // Gold border marks chips that are still only on this device.
             badge.layer.borderColor = (pending > 0 ? gold : [UIColor colorWithRed:.2 green:.7 blue:.3 alpha:1]).CGColor;
             badge.accessibilityLabel = [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRRoulette.A11y.StakeFormat", nil, NSBundle.mainBundle, @"%1$@ coins on %2$@", nil), BRRouletteFormatCoins(total), button.accessibilityLabel ?: key];
         }
         BOOL isWinningNumber = winning >= 0 && [key isEqualToString:BRRouletteSpotKey(@"straight", winning)];
         BOOL paid = settled && self.confirmedPayouts[key].integerValue > 0;
-        button.layer.borderWidth = (isWinningNumber || paid) ? 3 : 1;
-        button.layer.borderColor = (isWinningNumber || paid) ? gold.CGColor : [UIColor colorWithWhite:1 alpha:.35].CGColor;
+        if (BRRouletteIsInsideType(BRRouletteSpotTypeFromKey(key))) {
+            // Edge/corner targets stay invisible; a paid chip glows instead.
+            button.layer.borderWidth = 0;
+            if (paid) badge.layer.borderColor = gold.CGColor;
+        } else {
+            button.layer.borderWidth = (isWinningNumber || paid) ? 3 : 1;
+            button.layer.borderColor = (isWinningNumber || paid) ? gold.CGColor : [UIColor colorWithWhite:1 alpha:.35].CGColor;
+        }
     }
 }
 
 - (NSInteger)limitForSpotKey:(NSString *)key {
     NSDictionary *table = BRRouletteDict(self.tableState[@"table"]);
-    return [key hasPrefix:@"straight:"] ? BRRouletteInt(table[@"max_straight_bet"]) : BRRouletteInt(table[@"max_bet"]);
+    NSString *type = BRRouletteSpotTypeFromKey(key);
+    return ([type isEqualToString:@"straight"] || BRRouletteIsInsideType(type))
+        ? BRRouletteInt(table[@"max_straight_bet"]) : BRRouletteInt(table[@"max_bet"]);
 }
 
 - (NSInteger)pendingTotal {
@@ -1348,6 +1541,36 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
 - (void)spotTapped:(UIButton *)button {
     NSString *key = button.accessibilityIdentifier;
     if (key.length) [self addChipToSpotKey:key];
+}
+
+/// Tapping a placed chip takes that spot's bet back: unsent chips come off
+/// locally first, then a placed bet is removed and refunded by the server.
+- (void)chipBadgeTapped:(UIButton *)badge {
+    NSString *key = badge.accessibilityIdentifier;
+    if (key.length == 0 || ![self canBetNow]) return;
+    if (self.pendingStakes[key]) {
+        [self.pendingStakes removeObjectForKey:key];
+        [self.audio playChipRemove];
+        [self refreshBoard];
+        [self refreshControls];
+        return;
+    }
+    if (self.confirmedStakes[key].integerValue <= 0) return;
+    NSString *betType = BRRouletteSpotTypeFromKey(key);
+    NSMutableDictionary *params = [NSMutableDictionary dictionaryWithDictionary:@{ @"bet_type": betType }];
+    if ([betType isEqualToString:@"straight"] || BRRouletteIsInsideType(betType)) {
+        params[@"number"] = @(BRRouletteSpotNumberFromKey(key));
+    }
+    __weak typeof(self) weakSelf = self;
+    [self sendAction:@"remove_bet" params:params completion:^(BOOL success, NSString *error, NSInteger status) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (success) {
+            [strongSelf.audio playChipRemove];
+        } else if (error.length) {
+            strongSelf.statusLabel.text = error;
+        }
+    }];
 }
 
 - (void)spotLongPressed:(UILongPressGestureRecognizer *)recognizer {
@@ -1435,11 +1658,11 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
     for (NSString *key in self.pendingStakes) {
         NSInteger amount = self.pendingStakes[key].integerValue;
         if (amount <= 0) continue;
-        if ([key hasPrefix:@"straight:"]) {
-            NSInteger number = [[key substringFromIndex:@"straight:".length] integerValue];
-            [lines addObject:@{ @"bet_type": @"straight", @"number": @(number), @"amount": @(amount) }];
+        NSString *betType = BRRouletteSpotTypeFromKey(key);
+        if ([betType isEqualToString:@"straight"] || BRRouletteIsInsideType(betType)) {
+            [lines addObject:@{ @"bet_type": betType, @"number": @(BRRouletteSpotNumberFromKey(key)), @"amount": @(amount) }];
         } else {
-            [lines addObject:@{ @"bet_type": key, @"amount": @(amount) }];
+            [lines addObject:@{ @"bet_type": betType, @"amount": @(amount) }];
         }
     }
     if (lines.count == 0) return;

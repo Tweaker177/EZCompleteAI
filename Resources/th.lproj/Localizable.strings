@@ -2497,6 +2497,11 @@
 "BRSlot.Jackpot.Coins" = "เหรียญ";
 "BRRoulette.Message.ClearFailed" = "ล้างเดิมพันของคุณไม่ได้ — ลองอีกครั้ง";
 "BRRoulette.Message.ClearWaiting" = "กำลังทำคำขอสุดท้ายของคุณให้เสร็จก่อน — ล้างในอีกสักครู่…";
+"BRRoulette.Hint" = "แตะขอบหรือมุมเพื่อวางเดิมพันแบบสปลิตและคอร์เนอร์ แตะชิปเพื่อถอนเดิมพันนั้น";
+"BRRoulette.A11y.SplitFormat" = "สปลิต %1$ld และ %2$ld";
+"BRRoulette.A11y.StreetFormat" = "สตรีท %1$ld, %2$ld, %3$ld";
+"BRRoulette.A11y.CornerFormat" = "คอร์เนอร์ %1$ld, %2$ld, %3$ld, %4$ld";
+"BRRoulette.A11y.LineFormat" = "ไลน์ %1$ld ถึง %2$ld";
 "BRSlot.Lounge.FetchingLeaderboard" = "กำลังดึงกระดานผู้นำล่าสุด…";
 "BRSlot.Lounge.LeaderboardError" = "โหลดกระดานผู้นำไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง";
 "BRSlot.Picker.Play" = "เล่น";

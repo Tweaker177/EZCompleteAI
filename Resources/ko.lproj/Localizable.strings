@@ -2512,6 +2512,11 @@
 "BRSlot.Jackpot.Coins" = "코인";
 "BRRoulette.Message.ClearFailed" = "베팅을 지울 수 없었습니다 — 다시 시도하세요.";
 "BRRoulette.Message.ClearWaiting" = "마지막 요청을 먼저 마무리 중 — 곧 지웁니다…";
+"BRRoulette.Hint" = "가장자리나 모서리를 탭하면 스플릿과 코너 베팅을 할 수 있습니다. 칩을 탭하면 해당 베팅을 취소합니다.";
+"BRRoulette.A11y.SplitFormat" = "스플릿 %1$ld 및 %2$ld";
+"BRRoulette.A11y.StreetFormat" = "스트리트 %1$ld, %2$ld, %3$ld";
+"BRRoulette.A11y.CornerFormat" = "코너 %1$ld, %2$ld, %3$ld, %4$ld";
+"BRRoulette.A11y.LineFormat" = "라인 %1$ld부터 %2$ld";
 "BRSlot.Lounge.FetchingLeaderboard" = "최신 리더보드 가져오는 중…";
 "BRSlot.Lounge.LeaderboardError" = "리더보드를 불러올 수 없었습니다. 연결을 확인하고 다시 시도하세요.";
 "BRSlot.Picker.Play" = "플레이";

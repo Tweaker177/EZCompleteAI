@@ -2513,6 +2513,11 @@
 "BRSlot.Jackpot.Coins" = "COINS";
 "BRRoulette.Message.ClearFailed" = "Couldn't clear your bets — try again.";
 "BRRoulette.Message.ClearWaiting" = "Finishing your last request first — clearing in a moment…";
+"BRRoulette.Hint" = "Tap an edge or corner for split and corner bets. Tap a chip to take that bet back.";
+"BRRoulette.A11y.SplitFormat" = "Split %1$ld and %2$ld";
+"BRRoulette.A11y.StreetFormat" = "Street %1$ld, %2$ld, %3$ld";
+"BRRoulette.A11y.CornerFormat" = "Corner %1$ld, %2$ld, %3$ld, %4$ld";
+"BRRoulette.A11y.LineFormat" = "Line %1$ld to %2$ld";
 "BRSlot.Lounge.FetchingLeaderboard" = "Fetching latest leaderboard…";
 "BRSlot.Lounge.LeaderboardError" = "Couldn't load the leaderboard. Check your connection and try again.";
 "BRSlot.Picker.Play" = "PLAY";

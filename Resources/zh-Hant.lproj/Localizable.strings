@@ -2512,6 +2512,11 @@
 "BRSlot.Jackpot.Coins" = "金幣";
 "BRRoulette.Message.ClearFailed" = "無法清除你的下注 — 重試。";
 "BRRoulette.Message.ClearWaiting" = "先完成你上一個請求 — 稍後清除…";
+"BRRoulette.Hint" = "點按邊緣或角落可下分注和角注。點按籌碼可撤回該投注。";
+"BRRoulette.A11y.SplitFormat" = "分注 %1$ld 和 %2$ld";
+"BRRoulette.A11y.StreetFormat" = "街注 %1$ld、%2$ld、%3$ld";
+"BRRoulette.A11y.CornerFormat" = "角注 %1$ld、%2$ld、%3$ld、%4$ld";
+"BRRoulette.A11y.LineFormat" = "線注 %1$ld 至 %2$ld";
 "BRSlot.Lounge.FetchingLeaderboard" = "正在獲取最新排行榜…";
 "BRSlot.Lounge.LeaderboardError" = "無法載入排行榜。檢查連線後重試。";
 "BRSlot.Picker.Play" = "開始";

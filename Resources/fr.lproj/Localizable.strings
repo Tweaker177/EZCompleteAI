@@ -2499,6 +2499,11 @@
 "BRSlot.Jackpot.Coins" = "PIÈCES";
 "BRRoulette.Message.ClearFailed" = "Impossible d'effacer vos mises — réessayez.";
 "BRRoulette.Message.ClearWaiting" = "Fin de votre dernière demande d'abord — effacement dans un instant…";
+"BRRoulette.Hint" = "Touchez un bord ou un coin pour les mises à cheval et en coin. Touchez un jeton pour retirer cette mise.";
+"BRRoulette.A11y.SplitFormat" = "À cheval %1$ld et %2$ld";
+"BRRoulette.A11y.StreetFormat" = "Transversale %1$ld, %2$ld, %3$ld";
+"BRRoulette.A11y.CornerFormat" = "Coin %1$ld, %2$ld, %3$ld, %4$ld";
+"BRRoulette.A11y.LineFormat" = "Sixain %1$ld à %2$ld";
 "BRSlot.Lounge.FetchingLeaderboard" = "Récupération du classement le plus récent…";
 "BRSlot.Lounge.LeaderboardError" = "Impossible de charger le classement. Vérifiez votre connexion et réessayez.";
 "BRSlot.Picker.Play" = "JOUER";
