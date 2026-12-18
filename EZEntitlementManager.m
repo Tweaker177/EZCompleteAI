@@ -605,10 +605,18 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
                                         message:(NSString *)message
                                    primaryTitle:(NSString *)primaryTitle
                                     featureName:(NSString *)featureName {
+    // An overlay left on a view that left the window (presenter
+    // dismissed mid-check) is invisible and undismissible; clear it
+    // instead of letting it disable every later gate.
+    if (self.purchaseGateOverlay && !self.purchaseGateOverlay.window)
+        self.purchaseGateOverlay = nil;
     if (!presenter || self.purchaseGateOverlay) return;
-    // Host on the window when there is one: a table-backed presenter
-    // (Image Settings) would otherwise scroll the card with its content.
-    UIView *host = presenter.view.window ?: presenter.view;
+    // Host on the window: a table-backed presenter (Image Settings)
+    // would otherwise scroll the card with its content. No window
+    // means the presenter is off screen — don't park an invisible
+    // overlay on its view.
+    UIView *host = presenter.view.window;
+    if (!host) return;
     UIView *overlay = [[UIView alloc] initWithFrame:host.bounds];
     overlay.autoresizingMask =
         UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -645,6 +653,10 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
     body.textColor = EZTheme.secondaryTextColor;
     body.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     body.numberOfLines = 0;
+    // On a short screen (landscape, large text) the body gives up
+    // height first so the buttons stay on screen.
+    [body setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
+                                          forAxis:UILayoutConstraintAxisVertical];
     [card addSubview:body];
 
     UIButton *primary = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -702,12 +714,19 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
                                                   featureName:featureName];
     }] forControlEvents:UIControlEventTouchUpInside];
 
+    NSLayoutConstraint *cardCenterY =
+        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor];
+    cardCenterY.priority = UILayoutPriorityRequired - 1;
     [NSLayoutConstraint activateConstraints:@[
         [card.leadingAnchor constraintEqualToAnchor:overlay.leadingAnchor
                                            constant:28],
         [card.trailingAnchor constraintEqualToAnchor:overlay.trailingAnchor
                                             constant:-28],
-        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+        cardCenterY,
+        [card.topAnchor constraintGreaterThanOrEqualToAnchor:overlay.topAnchor
+                                                    constant:24],
+        [card.bottomAnchor constraintLessThanOrEqualToAnchor:overlay.bottomAnchor
+                                                    constant:-24],
         [closeButton.topAnchor constraintEqualToAnchor:card.topAnchor
                                               constant:12],
         [closeButton.trailingAnchor constraintEqualToAnchor:card.trailingAnchor

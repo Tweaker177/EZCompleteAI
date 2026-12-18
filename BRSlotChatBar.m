@@ -1908,6 +1908,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     CFTimeInterval _startTime;
     NSTimeInterval _duration;
     NSInteger _amount;
+    NSInteger _lastShownAmount;
     NSNumberFormatter *_formatter;
     BOOL _started;
 }
@@ -1919,6 +1920,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     self.opaque = NO;
     self.userInteractionEnabled = NO;
     _amount = MAX(0, amount);
+    _lastShownAmount = -1;
     _formatter = [NSNumberFormatter new];
     _formatter.numberStyle = NSNumberFormatterDecimalStyle;
 
@@ -1972,6 +1974,8 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 }
 
 - (void)setAmountText:(NSInteger)value {
+    if (value == _lastShownAmount) return;
+    _lastShownAmount = value;
     NSString *number = [_formatter stringFromNumber:@(value)] ?: @"0";
     NSString *text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Win.YouveWonCoins", nil), number];
     _shadowLabel.text = text;
@@ -2049,6 +2053,10 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     [self startSparkles];
     if (_amount <= 0 || UIAccessibilityIsReduceMotionEnabled()) {
         [self setAmountText:_amount];
+        // No count-up tick will stop the sparkles on this path.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.9 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            self->_sparkles.birthRate = 0;
+        });
         [self holdThenFadeOut];
         return;
     }
@@ -2156,13 +2164,13 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     CGRect safe = hostView.safeAreaLayoutGuide.layoutFrame;
     BOOL landscape = CGRectGetWidth(hostView.bounds) > CGRectGetHeight(hostView.bounds);
     if (landscape) {
-        // Compact band between the 140pt title/balance rail and the
-        // 150pt controls rail, centred over the reels (a touch above
-        // mid-height) on the feathered scrim — never over title,
-        // balance or the controls, and clear of the chat bar.
-        CGFloat width = MIN(560, MAX(300, CGRectGetWidth(safe) - 282));
+        // Compact band between the widest title/balance rail (148pt)
+        // and controls rail (176pt), centred over the reels (a touch
+        // above mid-height) on the feathered scrim — never over the
+        // rails, and clear of the chat bar.
+        CGFloat width = MIN(560, MAX(260, CGRectGetWidth(safe) - 340));
         CGFloat height = 96;
-        return CGRectMake(CGRectGetMidX(safe) - 5 - width / 2,
+        return CGRectMake(CGRectGetMidX(safe) - 14 - width / 2,
                           MAX(CGRectGetMinY(safe) + 8, CGRectGetMidY(safe) - 10 - height / 2),
                           width, height);
     }

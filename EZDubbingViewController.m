@@ -1310,6 +1310,8 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 // pruning), kept in memory after that. Audio jobs — and videos whose
 // source is no longer on this device — get a waveform placeholder.
 - (NSURL *)thumbFileForJob:(NSString *)jobID {
+    // jobID is server-supplied and becomes a path component.
+    if (!jobID.length || ![jobID isEqualToString:jobID.lastPathComponent]) return nil;
     NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
     NSURL *folder = [root URLByAppendingPathComponent:@"EZDubbingThumbs" isDirectory:YES];
     [[NSFileManager defaultManager] createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:nil];
@@ -1317,13 +1319,15 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 
 - (NSURL *)videoURLForJob:(NSString *)jobID {
+    if (!jobID.length || ![jobID isEqualToString:jobID.lastPathComponent]) return nil;
     NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
     NSURL *cached = [[root URLByAppendingPathComponent:@"EZDubbingOutputs" isDirectory:YES]
                      URLByAppendingPathComponent:[jobID stringByAppendingPathExtension:@"mp4"]];
     if ([[NSFileManager defaultManager] fileExistsAtPath:cached.path]) return cached;
     NSDictionary *entry = [self sourcesMap][jobID];
     if (![entry isKindOfClass:NSDictionary.class]) return nil;
-    if (![entry[@"kind"] isEqualToString:@"video"]) return nil;
+    if (![entry[@"kind"] isKindOfClass:NSString.class] ||
+        ![entry[@"kind"] isEqualToString:@"video"]) return nil;
     NSString *file = [entry[@"file"] isKindOfClass:NSString.class] ? entry[@"file"] : nil;
     if (!file.length || ![file isEqualToString:file.lastPathComponent]) return nil;
     NSURL *source = [[root URLByAppendingPathComponent:@"EZDubbingSources" isDirectory:YES] URLByAppendingPathComponent:file];
@@ -1335,6 +1339,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     UIImage *hit = [self.thumbCache objectForKey:jobID];
     if (hit) { cell.imageView.image = hit; cell.imageView.contentMode = UIViewContentModeScaleAspectFill; return; }
     NSURL *thumbFile = [self thumbFileForJob:jobID];
+    if (!thumbFile) return;
     UIImage *diskRaw = [UIImage imageWithContentsOfFile:thumbFile.path];
     UIImage *disk = diskRaw ? [UIImage imageWithCGImage:diskRaw.CGImage scale:2 orientation:diskRaw.imageOrientation] : nil;
     if (disk) {
@@ -1359,7 +1364,10 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
             [self.thumbCache setObject:thumb forKey:jobID];
             for (UITableViewCell *visible in self.table.visibleCells) {
                 NSIndexPath *ip = [self.table indexPathForCell:visible];
-                if (ip && [self.jobs[(NSUInteger)ip.row][@"id"] isEqualToString:jobID]) {
+                id rowID = (ip && ip.row >= 0 && (NSUInteger)ip.row < self.jobs.count)
+                    ? self.jobs[(NSUInteger)ip.row][@"id"] : nil;
+                if ([rowID isKindOfClass:NSString.class] &&
+                    [rowID isEqualToString:jobID]) {
                     visible.imageView.image = thumb;
                     visible.imageView.contentMode = UIViewContentModeScaleAspectFill;
                     [visible setNeedsLayout];
