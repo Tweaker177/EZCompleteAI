@@ -350,9 +350,36 @@ static UIView *LGCardBackdrop(UIView *host) {
         self.controlsStack.axis = landscape ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
         self.infoStack.axis = landscape ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
         self.infoStack.spacing = landscape ? 6 : 0;
+        // FillEqually would force the win block to the balance block's
+        // two-line height; Fill lets each block take what its text needs.
+        self.infoStack.distribution = landscape ? UIStackViewDistributionFill : UIStackViewDistributionFillEqually;
         self.titleLabel.transform = landscape ? CGAffineTransformMakeScale(.62, .62) : CGAffineTransformIdentity;
-        self.subtitleLabel.transform = landscape ? CGAffineTransformMakeScale(.78, .78) : CGAffineTransformIdentity;
+        // No scale squeeze on the subtitle: it wraps to a second line at
+        // full size in the landscape rail instead.
+        self.subtitleLabel.transform = CGAffineTransformIdentity;
+        self.subtitleLabel.numberOfLines = landscape ? 2 : 1;
+        self.subtitleLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
         self.bannerLabel.numberOfLines = landscape ? 3 : 2;
+        self.bannerLabel.adjustsFontSizeToFitWidth = !landscape;
+        self.bannerLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+        self.messageLabel.numberOfLines = landscape ? 3 : 2;
+        self.messageLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+        self.totalBetLabel.numberOfLines = landscape ? 2 : 1;
+        self.totalBetLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+        // Balance/win get the full rail width and wrap at full size rather
+        // than shrinking to fit one line.
+        self.balanceLabel.numberOfLines = landscape ? 2 : 1;
+        self.balanceLabel.adjustsFontSizeToFitWidth = !landscape;
+        self.balanceLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+        self.winLabel.numberOfLines = landscape ? 2 : 1;
+        self.winLabel.adjustsFontSizeToFitWidth = !landscape;
+        self.winLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+        // Disabled titles stay readable in landscape; the dimmed button
+        // (see updateControls) is what reads as disabled, not washed text.
+        for (UIButton *button in @[self.betButton, self.maxButton, self.spinButton]) {
+            [button setTitleColor:[UIColor colorWithWhite:1 alpha:landscape ? .85 : .4] forState:UIControlStateDisabled];
+        }
+        [self updateControls];
         self.bannerLabel.font = [UIFont systemFontOfSize:landscape ? 11 : 12 weight:UIFontWeightHeavy];
         self.messageLabel.font = [UIFont systemFontOfSize:landscape ? 12 : 14 weight:UIFontWeightSemibold];
         self.balanceLabel.font = [UIFont monospacedDigitSystemFontOfSize:landscape ? 17 : 19 weight:UIFontWeightHeavy];
@@ -360,7 +387,7 @@ static UIView *LGCardBackdrop(UIView *host) {
     }
     if (landscape && self.landscapeMachineWidth) {
         CGRect safeFrame = self.view.safeAreaLayoutGuide.layoutFrame;
-        CGFloat machineWidth = MAX(180, MIN(safeFrame.size.width - 272, (safeFrame.size.height - 48) * 5 / 3));
+        CGFloat machineWidth = MAX(180, MIN(safeFrame.size.width - 304, (safeFrame.size.height - 56) * 5 / 3));
         if (fabs(self.landscapeMachineWidth.constant - machineWidth) > 0.5) self.landscapeMachineWidth.constant = machineWidth;
     }
     [self layoutReelsIfNeeded];
@@ -678,7 +705,7 @@ static UIView *LGCardBackdrop(UIView *host) {
         [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-18],
     ];
     [NSLayoutConstraint activateConstraints:self.portraitConstraints];
-    NSLayoutConstraint *landscapeControlsHeight = [controls.heightAnchor constraintEqualToConstant:156];
+    NSLayoutConstraint *landscapeControlsHeight = [controls.heightAnchor constraintEqualToConstant:136];
     landscapeControlsHeight.priority = 999;
     NSLayoutConstraint *landscapeLeftBottomCap = [self.totalBetLabel.bottomAnchor constraintLessThanOrEqualToAnchor:self.contentView.bottomAnchor constant:-8];
     landscapeLeftBottomCap.priority = 999;
@@ -686,29 +713,32 @@ static UIView *LGCardBackdrop(UIView *host) {
     self.landscapeConstraints = @[
         [self.contentView.heightAnchor constraintEqualToAnchor:self.scroll.frameLayoutGuide.heightAnchor constant:-44],
         [title.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:6],
-        [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [title.widthAnchor constraintEqualToConstant:118],
+        // Bounds wider than the rail so the .62 scale shrinks the whole
+        // title instead of truncating it inside a 118pt box first; the
+        // scaled glyphs stay centered over the 132pt rail.
+        [title.centerXAnchor constraintEqualToAnchor:safe.leadingAnchor constant:74],
+        [title.widthAnchor constraintEqualToConstant:256],
         [title.heightAnchor constraintEqualToConstant:32],
         [subtitle.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:0],
         [subtitle.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [subtitle.widthAnchor constraintEqualToConstant:118],
+        [subtitle.widthAnchor constraintEqualToConstant:132],
         [info.bottomAnchor constraintEqualToAnchor:controls.topAnchor constant:-8],
         [info.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
         [info.widthAnchor constraintEqualToConstant:140],
         [self.bannerLabel.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:8],
         [self.bannerLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [self.bannerLabel.widthAnchor constraintEqualToConstant:118],
-        [self.bannerLabel.heightAnchor constraintEqualToConstant:48],
+        [self.bannerLabel.widthAnchor constraintEqualToConstant:132],
+        [self.bannerLabel.heightAnchor constraintEqualToConstant:64],
         [self.messageLabel.topAnchor constraintEqualToAnchor:self.bannerLabel.bottomAnchor constant:8],
         [self.messageLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [self.messageLabel.widthAnchor constraintEqualToConstant:118],
+        [self.messageLabel.widthAnchor constraintEqualToConstant:132],
         [self.messageLabel.heightAnchor constraintGreaterThanOrEqualToConstant:36],
-        [self.messageLabel.heightAnchor constraintLessThanOrEqualToConstant:58],
+        [self.messageLabel.heightAnchor constraintLessThanOrEqualToConstant:72],
         [self.totalBetLabel.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:2],
         [self.totalBetLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [self.totalBetLabel.widthAnchor constraintEqualToConstant:118],
+        [self.totalBetLabel.widthAnchor constraintEqualToConstant:132],
         landscapeLeftBottomCap,
-        [self.machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-11],
+        [self.machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-4],
         [self.machine.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor],
         self.landscapeMachineWidth,
         [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
@@ -850,7 +880,7 @@ static UIView *LGCardBackdrop(UIView *host) {
     BOOL idle = !_busy && !_bonusMode && _freeRemaining == 0 && !_pickPending;
     for (UIButton *button in @[self.betButton, self.maxButton, self.spinButton]) {
         button.enabled = idle;
-        button.alpha = idle ? 1 : 0.5;
+        button.alpha = idle ? 1 : (self.landscapeLayoutActive ? 0.8 : 0.5);
     }
     // While auto-spin runs, the spin button stays live so a tap can stop
     // it, and its title reads STOP.

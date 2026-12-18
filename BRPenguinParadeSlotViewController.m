@@ -294,6 +294,13 @@ static UIImage *PGSnowImage(void) {
 @property (nonatomic, strong) CAEmitterLayer *snowEmitter;      // ambient snowfall over the whole screen
 @property (nonatomic, strong) UIScrollView *scroll;
 @property (nonatomic, strong) UIStackView *controlsStack;
+@property (nonatomic, strong) UIStackView *infoStack;
+@property (nonatomic, strong) UILabel *subtitleLabel;
+@property (nonatomic, strong) NSMutableArray<UIView *> *messageSideViews;
+@property (nonatomic, strong) NSLayoutConstraint *infoInsetTop, *infoInsetBottom, *infoInsetLeading, *infoInsetTrailing;
+@property (nonatomic, strong) NSLayoutConstraint *messageLeading, *messageTrailing, *totalBetLeading, *totalBetTrailing;
+@property (nonatomic, strong) NSLayoutConstraint *meterHeightConstraint;
+@property (nonatomic, strong) NSLayoutConstraint *balanceWidthConstraint, *winWidthConstraint;
 @property (nonatomic, strong) NSArray<NSLayoutConstraint *> *portraitConstraints;
 @property (nonatomic, strong) NSArray<NSLayoutConstraint *> *landscapeConstraints;
 @property (nonatomic, assign) BOOL landscapeLayoutActive;
@@ -394,10 +401,10 @@ static UIImage *PGSnowImage(void) {
     [self.audio shutdown];
 }
 
-// Landscape puts the machine in the middle with a 140pt rail on the
-// left (title, balance, meter, message) and the controls stacked on
-// the right, all on one screen with no scrolling. Portrait keeps the
-// original scrolling column. The two constraint sets are built in
+// Landscape puts the machine in the middle with a 118pt rail on the
+// left (title, meter, message) and the balance card above the
+// controls on the right, all on one screen with no scrolling.
+// Portrait keeps the original scrolling column. The two constraint sets are built in
 // buildUI; this only swaps them when the orientation actually flips,
 // so calling it on every layout pass is free.
 - (void)applyLandscapeLayoutIfNeeded {
@@ -414,6 +421,44 @@ static UIImage *PGSnowImage(void) {
     }
     self.controlsStack.axis = landscape ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
     self.scroll.scrollEnabled = !landscape;
+    // The landscape rails are narrow: stack balance over win at the
+    // full rail width (font shrink only as a last resort) and let the
+    // rail text wrap at full size instead of truncating or squeezing.
+    // Portrait restores every value below.
+    self.infoStack.axis = landscape ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
+    self.infoStack.distribution = landscape ? UIStackViewDistributionFill : UIStackViewDistributionFillEqually;
+    self.infoStack.spacing = landscape ? 6 : 0;
+    self.controlsStack.spacing = landscape ? 8 : 10;
+    self.balanceWidthConstraint.active = landscape;
+    self.winWidthConstraint.active = landscape;
+    self.balanceLabel.minimumScaleFactor = landscape ? .5 : .6;
+    self.winLabel.minimumScaleFactor = landscape ? .5 : .6;
+    self.infoInsetTop.constant = landscape ? 8 : 10;
+    self.infoInsetBottom.constant = landscape ? -8 : -10;
+    self.infoInsetLeading.constant = landscape ? 8 : 14;
+    self.infoInsetTrailing.constant = landscape ? -8 : -14;
+    self.subtitleLabel.numberOfLines = landscape ? 2 : 1;
+    self.subtitleLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+    self.subtitleLabel.adjustsFontSizeToFitWidth = !landscape;
+    self.bannerLabel.numberOfLines = landscape ? 3 : 2;
+    self.bannerLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+    self.bannerLabel.adjustsFontSizeToFitWidth = !landscape;
+    self.messageLabel.numberOfLines = landscape ? 3 : 2;
+    self.messageLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+    self.messageLabel.adjustsFontSizeToFitWidth = !landscape;
+    self.totalBetLabel.numberOfLines = landscape ? 2 : 1;
+    self.totalBetLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+    self.totalBetLabel.adjustsFontSizeToFitWidth = !landscape;
+    self.messageLeading.constant = landscape ? 8 : 26;
+    self.messageTrailing.constant = landscape ? -8 : -26;
+    self.totalBetLeading.constant = landscape ? 8 : 14;
+    self.totalBetTrailing.constant = landscape ? -8 : -14;
+    for (UIView *sideView in self.messageSideViews) sideView.hidden = landscape;
+    self.meterHeightConstraint.constant = landscape ? 58 : 44;
+    self.meterEggStack.hidden = landscape || _bonusMode;
+    self.meterChevron.hidden = landscape || _bonusMode;
+    self.bannerLeading.constant = landscape ? 8 : (_bonusMode ? 18 : 86);
+    self.bannerTrailing.constant = landscape ? -8 : (_bonusMode ? -18 : -32);
     self.scroll.contentOffset = CGPointZero;
     self.headerPenguinView.hidden = landscape;
     self.vipTitleLabel.hidden = landscape;
@@ -588,7 +633,7 @@ static UIImage *PGSnowImage(void) {
     button.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightHeavy];
     [button setTitle:title forState:UIControlStateNormal];
     [button setTitleColor:PGGold() forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor colorWithWhite:1 alpha:.4] forState:UIControlStateDisabled];
+    [button setTitleColor:[UIColor colorWithWhite:1 alpha:.85] forState:UIControlStateDisabled];
     // The flat colour becomes a mostly-solid vertical gradient: a
     // lighter tint of it at the top, a deeper shade at the bottom.
     CGFloat hue = 0, saturation = 0, brightness = 0, alpha = 1;
@@ -730,6 +775,7 @@ static UIImage *PGSnowImage(void) {
     headerPenguin.userInteractionEnabled = NO;
     headerPenguin.isAccessibilityElement = NO;
     UILabel *subtitle = [UILabel new];
+    self.subtitleLabel = subtitle;
     subtitle.translatesAutoresizingMaskIntoConstraints = NO;
     subtitle.textAlignment = NSTextAlignmentCenter;
     subtitle.attributedText = [[NSAttributedString alloc] initWithString:(self.midnightFoundry ? NSLocalizedString(@"BRPenguinParadeSlot.9LinesMoltenCoreBonus", nil) : NSLocalizedString(@"BRPenguinParadeSlot.9LinesEggHatchBonus", nil)) attributes:@{
@@ -746,6 +792,9 @@ static UIImage *PGSnowImage(void) {
     UIView *balanceBlock = [self statBlockCaption:PGLoc(@"BRSlot.PG.Balance", @"BALANCE") value:self.balanceLabel alignment:NSTextAlignmentLeft icon:PGParticleImage(YES)];
     UIView *winBlock = [self statBlockCaption:PGLoc(@"BRSlot.PG.Win", @"WIN") value:self.winLabel alignment:NSTextAlignmentRight icon:[UIImage systemImageNamed:@"crown.fill"]];
     UIStackView *info = [[UIStackView alloc] initWithArrangedSubviews:@[balanceBlock, winBlock]];
+    self.infoStack = info;
+    self.balanceWidthConstraint = [self.balanceLabel.widthAnchor constraintEqualToAnchor:info.widthAnchor];
+    self.winWidthConstraint = [self.winLabel.widthAnchor constraintEqualToAnchor:info.widthAnchor];
     info.translatesAutoresizingMaskIntoConstraints = NO;
     info.distribution = UIStackViewDistributionFillEqually;
     // Balance and win live on one elevated card: deep-blue gradient
@@ -892,6 +941,7 @@ static UIImage *PGSnowImage(void) {
         [self.highlights addObject:marks];
     }
 
+    self.messageSideViews = [NSMutableArray array];
     self.messageLabel = [UILabel new];
     self.messageLabel.translatesAutoresizingMaskIntoConstraints = NO;
     self.messageLabel.numberOfLines = 2;
@@ -926,6 +976,7 @@ static UIImage *PGSnowImage(void) {
         flake.userInteractionEnabled = NO;
         flake.alpha = .9;
         [messagePanel addSubview:flake];
+        [self.messageSideViews addObject:flake];
         [NSLayoutConstraint activateConstraints:@[
             [flake.widthAnchor constraintEqualToConstant:14],
             [flake.heightAnchor constraintEqualToConstant:14],
@@ -935,17 +986,21 @@ static UIImage *PGSnowImage(void) {
     }
     [messagePanel addSubview:self.messageLabel];
     [messagePanel addSubview:self.totalBetLabel];
+    self.messageLeading = [self.messageLabel.leadingAnchor constraintEqualToAnchor:messagePanel.leadingAnchor constant:26];
+    self.messageTrailing = [self.messageLabel.trailingAnchor constraintEqualToAnchor:messagePanel.trailingAnchor constant:-26];
+    self.totalBetLeading = [self.totalBetLabel.leadingAnchor constraintEqualToAnchor:messagePanel.leadingAnchor constant:14];
+    self.totalBetTrailing = [self.totalBetLabel.trailingAnchor constraintEqualToAnchor:messagePanel.trailingAnchor constant:-14];
     [NSLayoutConstraint activateConstraints:@[
         [panelFrost.leadingAnchor constraintEqualToAnchor:messagePanel.leadingAnchor],
         [panelFrost.trailingAnchor constraintEqualToAnchor:messagePanel.trailingAnchor],
         [panelFrost.topAnchor constraintEqualToAnchor:messagePanel.topAnchor],
         [panelFrost.bottomAnchor constraintEqualToAnchor:messagePanel.bottomAnchor],
         [self.messageLabel.topAnchor constraintEqualToAnchor:messagePanel.topAnchor constant:8],
-        [self.messageLabel.leadingAnchor constraintEqualToAnchor:messagePanel.leadingAnchor constant:26],
-        [self.messageLabel.trailingAnchor constraintEqualToAnchor:messagePanel.trailingAnchor constant:-26],
+        self.messageLeading,
+        self.messageTrailing,
         [self.totalBetLabel.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:2],
-        [self.totalBetLabel.leadingAnchor constraintEqualToAnchor:messagePanel.leadingAnchor constant:14],
-        [self.totalBetLabel.trailingAnchor constraintEqualToAnchor:messagePanel.trailingAnchor constant:-14],
+        self.totalBetLeading,
+        self.totalBetTrailing,
         [self.totalBetLabel.bottomAnchor constraintEqualToAnchor:messagePanel.bottomAnchor constant:-8],
     ]];
 
@@ -961,6 +1016,7 @@ static UIImage *PGSnowImage(void) {
         [button setImage:icon forState:UIControlStateNormal];
         button.tintColor = UIColor.whiteColor;
         [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+        [button setTitleColor:[UIColor colorWithWhite:1 alpha:.85] forState:UIControlStateDisabled];
         button.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightHeavy];
         button.titleLabel.adjustsFontSizeToFitWidth = YES;
         button.titleLabel.minimumScaleFactor = .7;
@@ -968,6 +1024,7 @@ static UIImage *PGSnowImage(void) {
         button.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 4);
     }
     [self.maxButton setTitleColor:PGC(0x342000) forState:UIControlStateNormal];
+    [self.maxButton setTitleColor:[PGC(0x342000) colorWithAlphaComponent:.85] forState:UIControlStateDisabled];
     self.maxButton.tintColor = PGC(0x342000);
     UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.oddsButton, self.maxButton]];
     controls.translatesAutoresizingMaskIntoConstraints = NO;
@@ -977,6 +1034,7 @@ static UIImage *PGSnowImage(void) {
     self.controlsStack = controls;
     self.spinButton = [self controlButton:PGLoc(@"BRSlot.PG.Spin", NSLocalizedString(@"BRPenguinParadeSlot.Spin", nil)) color:PGC(0x087C2D) action:@selector(spinTapped)];
     [self.spinButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    [self.spinButton setTitleColor:[UIColor colorWithWhite:1 alpha:.85] forState:UIControlStateDisabled];
     self.spinButton.layer.borderColor = PGC(0xA8F7C0).CGColor;
     self.spinButton.titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
     self.spinButton.layer.borderWidth = 2.5;
@@ -1091,11 +1149,11 @@ static UIImage *PGSnowImage(void) {
         [titleExtrusion.topAnchor constraintEqualToAnchor:title.topAnchor constant:3],
         [titleExtrusion.leadingAnchor constraintEqualToAnchor:title.leadingAnchor],
         [titleExtrusion.trailingAnchor constraintEqualToAnchor:title.trailingAnchor],
-        [info.topAnchor constraintEqualToAnchor:self.infoCard.topAnchor constant:10],
-        [info.bottomAnchor constraintEqualToAnchor:self.infoCard.bottomAnchor constant:-10],
-        [info.leadingAnchor constraintEqualToAnchor:self.infoCard.leadingAnchor constant:14],
-        [info.trailingAnchor constraintEqualToAnchor:self.infoCard.trailingAnchor constant:-14],
-        [self.meterView.heightAnchor constraintEqualToConstant:44],
+        self.infoInsetTop = [info.topAnchor constraintEqualToAnchor:self.infoCard.topAnchor constant:10],
+        self.infoInsetBottom = [info.bottomAnchor constraintEqualToAnchor:self.infoCard.bottomAnchor constant:-10],
+        self.infoInsetLeading = [info.leadingAnchor constraintEqualToAnchor:self.infoCard.leadingAnchor constant:14],
+        self.infoInsetTrailing = [info.trailingAnchor constraintEqualToAnchor:self.infoCard.trailingAnchor constant:-14],
+        self.meterHeightConstraint = [self.meterView.heightAnchor constraintEqualToConstant:44],
         [reelStack.topAnchor constraintEqualToAnchor:self.machine.topAnchor constant:12],
         [reelStack.bottomAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:-12],
         [reelStack.leadingAnchor constraintEqualToAnchor:self.machine.leadingAnchor constant:12],
@@ -1154,8 +1212,18 @@ static UIImage *PGSnowImage(void) {
     // narrow screens, and the bottoms clear the chat bar.
     NSLayoutConstraint *machineCenterX = [self.machine.centerXAnchor constraintEqualToAnchor:content.centerXAnchor constant:-11];
     machineCenterX.priority = 999;
-    NSLayoutConstraint *machineHeight = [self.machine.heightAnchor constraintEqualToAnchor:content.heightAnchor constant:-48];
-    machineHeight.priority = 998;
+    // The cabinet height must stay exactly 0.6x its width (a reel is
+    // 3x as tall as wide inside 12pt insets): forcing the height alone
+    // stretched the reel window past three rows and the next symbol
+    // peeked in at the bottom whenever the rails capped the width.
+    // Drive the width from the height budget and let the aspect rule
+    // set the height; the rail guards still win on narrow screens.
+    NSLayoutConstraint *machineAspect = [self.machine.heightAnchor constraintEqualToAnchor:self.machine.widthAnchor multiplier:0.6];
+    machineAspect.priority = 999;
+    NSLayoutConstraint *machineHeightCap = [self.machine.heightAnchor constraintLessThanOrEqualToAnchor:content.heightAnchor constant:-48];
+    machineHeightCap.priority = 998;
+    NSLayoutConstraint *machineWidthTarget = [NSLayoutConstraint constraintWithItem:self.machine attribute:NSLayoutAttributeWidth relatedBy:NSLayoutRelationEqual toItem:content attribute:NSLayoutAttributeHeight multiplier:(1.0 / 0.6) constant:-80];
+    machineWidthTarget.priority = 997;
     NSLayoutConstraint *messageBottom = [messagePanel.bottomAnchor constraintLessThanOrEqualToAnchor:content.bottomAnchor constant:-44];
     messageBottom.priority = 999;
     self.landscapeConstraints = @[
@@ -1180,17 +1248,19 @@ static UIImage *PGSnowImage(void) {
         messageBottom,
         machineCenterX,
         [self.machine.centerYAnchor constraintEqualToAnchor:content.centerYAnchor constant:-22],
-        machineHeight,
+        machineAspect,
+        machineHeightCap,
+        machineWidthTarget,
         [self.machine.leadingAnchor constraintGreaterThanOrEqualToAnchor:messagePanel.trailingAnchor constant:6],
         [self.machine.trailingAnchor constraintLessThanOrEqualToAnchor:controls.leadingAnchor constant:-6],
         [self.machine.widthAnchor constraintLessThanOrEqualToConstant:640],
         [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
         [controls.widthAnchor constraintEqualToConstant:140],
-        [controls.heightAnchor constraintEqualToConstant:156],
-        [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-10],
+        [controls.heightAnchor constraintEqualToConstant:120],
+        [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-8],
         [self.spinButton.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
         [self.spinButton.widthAnchor constraintEqualToConstant:140],
-        [self.spinButton.heightAnchor constraintEqualToConstant:64],
+        [self.spinButton.heightAnchor constraintEqualToConstant:54],
         [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-50],
     ];
 
@@ -1331,16 +1401,18 @@ static UIImage *PGSnowImage(void) {
         // The free-spin readout needs the whole bar.
         self.meterEggStack.hidden = YES;
         self.meterChevron.hidden = YES;
-        self.bannerLeading.constant = 18;
-        self.bannerTrailing.constant = -18;
+        self.bannerLeading.constant = self.landscapeLayoutActive ? 8 : 18;
+        self.bannerTrailing.constant = self.landscapeLayoutActive ? -8 : -18;
         for (UIImageView *egg in self.meterEggViews) [egg.layer removeAnimationForKey:@"pgEggShine"];
     } else {
         self.bannerLabel.text = PGT(@"BRSlot.PG.Hint", NSLocalizedString(@"BRPenguinParadeSlot.3GoldenEggsTriggersBonusGame", nil), NSLocalizedString(@"BRPenguinParadeSlot.3MoltenCoresUnlockFreeSpins", nil));
         self.bannerLabel.textColor = PGGold();
-        self.meterEggStack.hidden = NO;
-        self.meterChevron.hidden = NO;
-        self.bannerLeading.constant = 86;
-        self.bannerTrailing.constant = -32;
+        // In the landscape rail the eggs and chevron leave no room
+        // for the hint, so the text takes the whole pill there.
+        self.meterEggStack.hidden = self.landscapeLayoutActive;
+        self.meterChevron.hidden = self.landscapeLayoutActive;
+        self.bannerLeading.constant = self.landscapeLayoutActive ? 8 : 86;
+        self.bannerTrailing.constant = self.landscapeLayoutActive ? -8 : -32;
         // A slow shine rolling across the three eggs, one after another.
         for (NSUInteger i = 0; i < self.meterEggViews.count; i++) {
             CALayer *layer = self.meterEggViews[i].layer;
@@ -1376,7 +1448,7 @@ static UIImage *PGSnowImage(void) {
     BOOL idle = !_busy && !_bonusMode && _freeRemaining == 0 && !_pickPending;
     for (UIButton *button in @[self.betButton, self.maxButton, self.spinButton]) {
         button.enabled = idle;
-        button.alpha = idle ? 1 : 0.5;
+        button.alpha = idle ? 1 : 0.65;
     }
     // While auto-spin runs, the spin button stays live so a tap can stop
     // it, and its title reads STOP.

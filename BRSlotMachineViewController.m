@@ -204,7 +204,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
         // Square machine: side is the smaller of the width left between
         // the rails (plus the lever) and safeH-56, floored at 180.
         CGSize safeSize = self.view.safeAreaLayoutGuide.layoutFrame.size;
-        CGFloat side = MAX(180, MIN(safeSize.width - 292, safeSize.height - 48));
+        CGFloat side = MAX(180, MIN(safeSize.width - 352, safeSize.height - 56));
         if (fabs(self.machineWidthConstraint.constant - side) > .5) self.machineWidthConstraint.constant = side;
     }
     if (landscape != self.landscapeActive) {
@@ -213,17 +213,62 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
             [NSLayoutConstraint deactivateConstraints:self.portraitConstraints];
             [NSLayoutConstraint activateConstraints:self.landscapeConstraints];
             self.controlsStack.axis = UILayoutConstraintAxisVertical;
-            self.titleLabel.numberOfLines = 2;
+            // No squeezing in the rails: a fixed landscape title size,
+            // and every label wraps to another line at full size
+            // instead of shrinking (balance included, over the betting
+            // controls). The jackpot pill is a scrolling marquee, so
+            // its long text is never truncated either way.
+            self.titleLabel.font = [UIFont systemFontOfSize:18 weight:UIFontWeightBlack];
+            self.titleLabel.numberOfLines = 0;
+            self.titleLabel.adjustsFontSizeToFitWidth = NO;
+            self.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
             self.messageLabel.numberOfLines = 0;
+            self.messageLabel.lineBreakMode = NSLineBreakByWordWrapping;
             self.jackpotBannerLabel.numberOfLines = 0;
+            self.balanceLabel.numberOfLines = 2;
+            self.balanceLabel.adjustsFontSizeToFitWidth = NO;
+            self.balanceLabel.lineBreakMode = NSLineBreakByWordWrapping;
+            self.customizeButton.titleLabel.numberOfLines = 0;
+            self.customizeButton.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+            // Bet/odds/max titles fit the 168pt rail at full size;
+            // disabled buttons keep their gradient and a readable
+            // title instead of the washed-out system dimming.
+            for (UIView *arranged in self.controlsStack.arrangedSubviews) { UIButton *button = (UIButton *)arranged;
+                button.titleLabel.adjustsFontSizeToFitWidth = NO;
+                [button setTitleColor:[UIColor colorWithWhite:1 alpha:.75] forState:UIControlStateDisabled];
+                [button setBackgroundImage:[button backgroundImageForState:UIControlStateNormal] forState:UIControlStateDisabled];
+            }
+            [self.spinButton setTitleColor:[UIColor colorWithWhite:1 alpha:.75] forState:UIControlStateDisabled];
+            [self.spinButton setBackgroundImage:[self.spinButton backgroundImageForState:UIControlStateNormal] forState:UIControlStateDisabled];
+            [self.customizeButton setTitleColor:[[UIColor colorWithRed:1 green:.78 blue:.18 alpha:1] colorWithAlphaComponent:.8] forState:UIControlStateDisabled];
             [self.messageLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisVertical];
         } else {
             [NSLayoutConstraint deactivateConstraints:self.landscapeConstraints];
             [NSLayoutConstraint activateConstraints:self.portraitConstraints];
             self.controlsStack.axis = UILayoutConstraintAxisHorizontal;
+            self.titleLabel.font = [UIFont systemFontOfSize:24 weight:UIFontWeightBlack];
             self.titleLabel.numberOfLines = 1;
+            self.titleLabel.adjustsFontSizeToFitWidth = YES;
+            self.titleLabel.minimumScaleFactor = .55;
+            self.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
             self.messageLabel.numberOfLines = 2;
+            self.messageLabel.lineBreakMode = NSLineBreakByTruncatingTail;
             self.jackpotBannerLabel.numberOfLines = 1;
+            self.balanceLabel.numberOfLines = 1;
+            self.balanceLabel.adjustsFontSizeToFitWidth = YES;
+            self.balanceLabel.minimumScaleFactor = .6;
+            self.balanceLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+            self.customizeButton.titleLabel.numberOfLines = 1;
+            self.customizeButton.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+            for (UIView *arranged in self.controlsStack.arrangedSubviews) { UIButton *button = (UIButton *)arranged;
+                button.titleLabel.adjustsFontSizeToFitWidth = YES;
+                button.titleLabel.minimumScaleFactor = .5;
+                [button setTitleColor:nil forState:UIControlStateDisabled];
+                [button setBackgroundImage:nil forState:UIControlStateDisabled];
+            }
+            [self.spinButton setTitleColor:nil forState:UIControlStateDisabled];
+            [self.spinButton setBackgroundImage:nil forState:UIControlStateDisabled];
+            [self.customizeButton setTitleColor:nil forState:UIControlStateDisabled];
             [self.messageLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisVertical];
         }
     }
@@ -294,21 +339,23 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
       [controls.topAnchor constraintEqualToAnchor:self.customizeButton.bottomAnchor constant:7], [controls.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:18], [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-18], [controls.heightAnchor constraintEqualToConstant:53],
       [self.spinButton.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:10], [self.spinButton.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.spinButton.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.spinButton.heightAnchor constraintEqualToConstant:50]
     ];
-    // Landscape: 140pt left rail at safe+8, square machine at
-    // centreX-10/centreY-22 (the -10 leaves room for the lever), 150pt
-    // right rail at safe-8 with the controls stacked over Spin; rail
-    // bottoms sit at safe-52, clear of the 44pt chat reserve.
+    // Landscape: 140pt left rail at safe+8, square machine centred
+    // between the rails (shifted left for the lever), 168pt right rail
+    // at safe-8 with the balance over the controls stacked over Spin;
+    // rail bottoms sit at safe-52, clear of the 44pt chat reserve. The
+    // rails are wide enough that no label has to shrink: text wraps
+    // to a second line at full size.
     self.machineWidthConstraint = [machine.widthAnchor constraintEqualToConstant:180];
     NSLayoutConstraint *controlsHeight = [controls.heightAnchor constraintEqualToConstant:156];
     controlsHeight.priority = 999;
     self.landscapeConstraints = @[
-      [title.topAnchor constraintEqualToAnchor:safe.topAnchor constant:8], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8], [title.widthAnchor constraintEqualToConstant:118],
-      [self.balanceLabel.bottomAnchor constraintEqualToAnchor:controls.topAnchor constant:-8], [self.balanceLabel.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.balanceLabel.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor],
+      [title.topAnchor constraintEqualToAnchor:safe.topAnchor constant:8], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8], [title.widthAnchor constraintEqualToConstant:140],
+      [self.balanceLabel.bottomAnchor constraintEqualToAnchor:controls.topAnchor constant:-8], [self.balanceLabel.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.balanceLabel.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.balanceLabel.topAnchor constraintGreaterThanOrEqualToAnchor:safe.topAnchor constant:4],
       [self.jackpotBanner.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:10], [self.jackpotBanner.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.jackpotBanner.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.jackpotBanner.heightAnchor constraintEqualToConstant:44],
       [self.messageLabel.topAnchor constraintEqualToAnchor:self.jackpotBanner.bottomAnchor constant:10], [self.messageLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.messageLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.messageLabel.bottomAnchor constraintEqualToAnchor:self.customizeButton.topAnchor constant:-4],
-      [self.customizeButton.centerXAnchor constraintEqualToAnchor:title.centerXAnchor], [self.customizeButton.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-52],
-      [machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-16], [machine.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor constant:-20], self.machineWidthConstraint,
-      [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8], [controls.widthAnchor constraintEqualToConstant:140], controlsHeight, [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-8],
+      [self.customizeButton.centerXAnchor constraintEqualToAnchor:title.centerXAnchor], [self.customizeButton.widthAnchor constraintEqualToAnchor:title.widthAnchor], [self.customizeButton.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-52],
+      [machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-19], [machine.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor constant:-20], self.machineWidthConstraint,
+      [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8], [controls.widthAnchor constraintEqualToConstant:168], controlsHeight, [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-8],
       [self.spinButton.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.spinButton.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.spinButton.heightAnchor constraintEqualToConstant:64], [self.spinButton.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-52]
     ];
     [NSLayoutConstraint activateConstraints:self.portraitConstraints];
@@ -370,7 +417,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     if (self.autoSpinActive) [self.spinButton setTitle:NSLocalizedStringWithDefaultValue(@"BRSlot.Classic.AutoSpin.Stop", nil, NSBundle.mainBundle, @"STOP", nil) forState:UIControlStateNormal];
 }
 - (void)updateProgressiveBanner:(NSInteger)amount { if (amount <= 0) return; self.pendingProgressiveJackpot = amount; if (!self.progressiveBannerAnimating) { self.progressiveJackpot = amount; [self startProgressiveBannerCycle]; } }
-- (void)startProgressiveBannerCycle { if (self.jackpotBanner.bounds.size.width < 2) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self startProgressiveBannerCycle]; }); return; } self.progressiveBannerAnimating = YES; if (self.pendingProgressiveJackpot > 0) self.progressiveJackpot = self.pendingProgressiveJackpot; self.jackpotBannerLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Classic.Jackpot", nil), (long)self.progressiveJackpot]; [self.jackpotBannerLabel sizeToFit]; self.jackpotBannerLabel.transform = CGAffineTransformIdentity; CGFloat distance = self.jackpotBanner.bounds.size.width + self.jackpotBannerLabel.bounds.size.width; self.jackpotBannerLabel.center = CGPointMake(self.jackpotBanner.bounds.size.width + self.jackpotBannerLabel.bounds.size.width / 2, 15); [self refreshProgressiveJackpot]; [UIView animateWithDuration:MAX(7, distance / 30) delay:0 options:UIViewAnimationOptionCurveLinear animations:^{ self.jackpotBannerLabel.transform = CGAffineTransformMakeTranslation(-distance, 0); } completion:^(BOOL finished) { if (!finished) return; [self startProgressiveBannerCycle]; }]; }
+- (void)startProgressiveBannerCycle { if (self.jackpotBanner.bounds.size.width < 2) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self startProgressiveBannerCycle]; }); return; } self.progressiveBannerAnimating = YES; if (self.pendingProgressiveJackpot > 0) self.progressiveJackpot = self.pendingProgressiveJackpot; self.jackpotBannerLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Classic.Jackpot", nil), (long)self.progressiveJackpot]; [self.jackpotBannerLabel sizeToFit]; self.jackpotBannerLabel.transform = CGAffineTransformIdentity; CGFloat distance = self.jackpotBanner.bounds.size.width + self.jackpotBannerLabel.bounds.size.width; self.jackpotBannerLabel.center = CGPointMake(self.jackpotBanner.bounds.size.width + self.jackpotBannerLabel.bounds.size.width / 2, self.jackpotBanner.bounds.size.height / 2); [self refreshProgressiveJackpot]; [UIView animateWithDuration:MAX(7, distance / 30) delay:0 options:UIViewAnimationOptionCurveLinear animations:^{ self.jackpotBannerLabel.transform = CGAffineTransformMakeTranslation(-distance, 0); } completion:^(BOOL finished) { if (!finished) return; [self startProgressiveBannerCycle]; }]; }
 - (void)cycleBetPerLine { if (self.spinning || self.freeSpinsRemaining > 0) return; self.betPerLine = self.betPerLine % 5 + 1; [NSUserDefaults.standardUserDefaults setInteger:self.betPerLine forKey:@"BRSlotClassicBetPerLine"]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; }
 - (void)maxBet { if (self.spinning || self.freeSpinsRemaining > 0) return; self.activeLineCount = 5; self.betPerLine = 5; [NSUserDefaults.standardUserDefaults setInteger:self.activeLineCount forKey:@"BRSlotClassicLines"]; [NSUserDefaults.standardUserDefaults setInteger:self.betPerLine forKey:@"BRSlotClassicBetPerLine"]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; [self spin]; }
 

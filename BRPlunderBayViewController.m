@@ -257,20 +257,22 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
       [self.spinButton.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:9], [self.spinButton.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.spinButton.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.spinButton.heightAnchor constraintEqualToConstant:50], [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-8]
     ];
     // Landscape: 140pt left rail at safe+8, machine centred between the
-    // rails, 150pt right rail at safe-8 with the controls stacked over
-    // Spin; the content stops 44pt short of the frame for the chat bar.
+    // rails, 168pt right rail at safe-8 with the balance over the
+    // controls stacked over Spin; the content stops 44pt short of the
+    // frame for the chat bar. The rails are wide enough that no label
+    // has to shrink: text wraps to a second line at full size.
     self.machineWidthConstraint = [self.machineView.widthAnchor constraintEqualToConstant:180];
     NSLayoutConstraint *controlsHeight = [controls.heightAnchor constraintEqualToConstant:156];
     controlsHeight.priority = 999;
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     self.landscapeConstraints = @[
       [content.heightAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.heightAnchor constant:-44],
-      [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:8], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8], [title.widthAnchor constraintEqualToConstant:118],
-      [self.balanceLabel.bottomAnchor constraintEqualToAnchor:controls.topAnchor constant:-8], [self.balanceLabel.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.balanceLabel.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor],
-      [self.bonusLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:10], [self.bonusLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.bonusLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.bonusLabel.heightAnchor constraintEqualToConstant:56],
+      [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:8], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8], [title.widthAnchor constraintEqualToConstant:140],
+      [self.balanceLabel.bottomAnchor constraintEqualToAnchor:controls.topAnchor constant:-8], [self.balanceLabel.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.balanceLabel.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.balanceLabel.topAnchor constraintGreaterThanOrEqualToAnchor:content.topAnchor constant:4],
+      [self.bonusLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:10], [self.bonusLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.bonusLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.bonusLabel.heightAnchor constraintEqualToConstant:64],
       [self.messageLabel.topAnchor constraintEqualToAnchor:self.bonusLabel.bottomAnchor constant:10], [self.messageLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.messageLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.messageLabel.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-8],
-      [self.machineView.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-11], [self.machineView.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor constant:-20], self.machineWidthConstraint,
-      [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8], [controls.widthAnchor constraintEqualToConstant:140], controlsHeight, [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-8],
+      [self.machineView.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-14], [self.machineView.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor constant:-20], self.machineWidthConstraint,
+      [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8], [controls.widthAnchor constraintEqualToConstant:168], controlsHeight, [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-8],
       [self.spinButton.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.spinButton.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.spinButton.heightAnchor constraintEqualToConstant:64], [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-8]
     ];
     [NSLayoutConstraint activateConstraints:self.portraitConstraints];
@@ -282,7 +284,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
         // Machine height is safeH-56 (aspect h=.67w), width capped so it
         // clears both rails, floored at 180.
         CGSize safeSize = self.view.safeAreaLayoutGuide.layoutFrame.size;
-        CGFloat width = MAX(180, MIN((safeSize.height - 48) / .67, safeSize.width - 272));
+        CGFloat width = MAX(180, MIN((safeSize.height - 56) / .67, safeSize.width - 332));
         if (fabs(self.machineWidthConstraint.constant - width) > .5) self.machineWidthConstraint.constant = width;
     }
     if (landscape == self.landscapeActive) return;
@@ -291,11 +293,31 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
         [NSLayoutConstraint deactivateConstraints:self.portraitConstraints];
         [NSLayoutConstraint activateConstraints:self.landscapeConstraints];
         self.controlsStack.axis = UILayoutConstraintAxisVertical;
-        self.titleLabel.numberOfLines = 2;
+        // No squeezing in the rails: a fixed landscape title size (the
+        // portrait 34pt cannot fit a rail), and every label wraps to
+        // another line at full size instead of shrinking (balance
+        // included, over the betting controls).
+        self.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBlack];
+        self.titleLabel.numberOfLines = 0;
+        self.titleLabel.adjustsFontSizeToFitWidth = NO;
+        self.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
         self.messageLabel.numberOfLines = 0;
+        self.messageLabel.lineBreakMode = NSLineBreakByWordWrapping;
         self.bonusLabel.numberOfLines = 0;
-        self.balanceLabel.adjustsFontSizeToFitWidth = YES;
-        self.balanceLabel.minimumScaleFactor = .6;
+        self.bonusLabel.lineBreakMode = NSLineBreakByWordWrapping;
+        self.balanceLabel.numberOfLines = 2;
+        self.balanceLabel.adjustsFontSizeToFitWidth = NO;
+        self.balanceLabel.lineBreakMode = NSLineBreakByWordWrapping;
+        // Bet/odds/max titles fit the 168pt rail at full size; disabled
+        // buttons keep their gradient and a readable title instead of
+        // the washed-out system dimming.
+        for (UIView *arranged in self.controlsStack.arrangedSubviews) { UIButton *button = (UIButton *)arranged;
+            button.titleLabel.adjustsFontSizeToFitWidth = NO;
+            [button setTitleColor:[UIColor colorWithWhite:1 alpha:.75] forState:UIControlStateDisabled];
+            [button setBackgroundImage:[button backgroundImageForState:UIControlStateNormal] forState:UIControlStateDisabled];
+        }
+        [self.spinButton setTitleColor:[UIColor colorWithWhite:1 alpha:.75] forState:UIControlStateDisabled];
+        [self.spinButton setBackgroundImage:[self.spinButton backgroundImageForState:UIControlStateNormal] forState:UIControlStateDisabled];
         [self.messageLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisVertical];
         self.scrollView.scrollEnabled = NO;
         self.scrollView.contentOffset = CGPointZero;
@@ -303,11 +325,27 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
         [NSLayoutConstraint deactivateConstraints:self.landscapeConstraints];
         [NSLayoutConstraint activateConstraints:self.portraitConstraints];
         self.controlsStack.axis = UILayoutConstraintAxisHorizontal;
+        self.titleLabel.font = [UIFont systemFontOfSize:34 weight:UIFontWeightBlack];
         self.titleLabel.numberOfLines = 1;
+        self.titleLabel.adjustsFontSizeToFitWidth = YES;
+        self.titleLabel.minimumScaleFactor = .55;
+        self.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
         self.messageLabel.numberOfLines = 2;
+        self.messageLabel.lineBreakMode = NSLineBreakByTruncatingTail;
         self.bonusLabel.numberOfLines = 2;
+        self.bonusLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+        self.balanceLabel.numberOfLines = 1;
         self.balanceLabel.adjustsFontSizeToFitWidth = NO;
         self.balanceLabel.minimumScaleFactor = 0;
+        self.balanceLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+        for (UIView *arranged in self.controlsStack.arrangedSubviews) { UIButton *button = (UIButton *)arranged;
+            button.titleLabel.adjustsFontSizeToFitWidth = YES;
+            button.titleLabel.minimumScaleFactor = .5;
+            [button setTitleColor:nil forState:UIControlStateDisabled];
+            [button setBackgroundImage:nil forState:UIControlStateDisabled];
+        }
+        [self.spinButton setTitleColor:nil forState:UIControlStateDisabled];
+        [self.spinButton setBackgroundImage:nil forState:UIControlStateDisabled];
         [self.messageLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisVertical];
         self.scrollView.scrollEnabled = YES;
     }
