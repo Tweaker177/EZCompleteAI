@@ -3,7 +3,18 @@
 
 #import <Foundation/Foundation.h>
 
+@class UIViewController;
+
 NS_ASSUME_NONNULL_BEGIN
+
+/// What a purchase gate demands before its action may proceed.
+/// EverPurchased stays unlocked after a subscription lapses;
+/// ActiveSubscription does not — a one-time top-up never satisfies it.
+typedef NS_ENUM(NSInteger, EZPurchaseGateRequirement) {
+    EZPurchaseGateRequirementEverPurchased,
+    EZPurchaseGateRequirementEverPurchasedOrActiveSubscription,
+    EZPurchaseGateRequirementActiveSubscription,
+};
 
 typedef NS_ENUM(NSInteger, EZFeature) {
     EZFeatureChatMini,
@@ -38,6 +49,13 @@ typedef NS_ENUM(NSInteger, EZFeature) {
 /// Whether the account has completed any paid purchase. This remains YES after
 /// a subscription expires or is cancelled.
 @property (nonatomic, readonly) BOOL hasEverPurchased;
+
+/// Whether a paid subscription is active right now, from the last server
+/// response. "basic" alone does not prove it — that tier name is also the
+/// free welcome row — so a basic account only counts when it has also
+/// purchased (the grandfathered paid Basic plan). Cancelled, suspended,
+/// expired and coins-only accounts are NO, however much they bought before.
+@property (nonatomic, readonly) BOOL hasActiveSubscription;
 
 /// The ez_usage_log row ID returned by the last successful check call.
 /// Automatically used by completeUsageLog: and refundTokensForTier:
@@ -132,6 +150,37 @@ typedef NS_ENUM(NSInteger, EZFeature) {
 /// when the server could not confirm the user's current tier and status.
 - (void)refreshSubscriptionStatusWithCompletion:(void(^)(BOOL refreshed,
                                                          NSInteger balance))completion;
+
+// ── Purchase gates ────────────────────────────────────────────────────────────
+
+/// Runs `proceed` when the account satisfies `requirement`, refreshing the
+/// purchase/subscription state first when the cached answer is no — a
+/// purchase that just landed is never blocked by a stale flag (the music
+/// export gate's pattern). Otherwise shows the styled paywall card (never
+/// a system alert) whose primary button routes to the coin store.
+/// `primaryTitle` nil shows the localized "View Store"; `featureName` is
+/// the localized feature label handed to the store. Main queue only.
+- (void)requirePurchaseGate:(EZPurchaseGateRequirement)requirement
+                  presenter:(UIViewController *)presenter
+                      title:(NSString *)title
+                    message:(NSString *)message
+               primaryTitle:(nullable NSString *)primaryTitle
+                featureName:(nullable NSString *)featureName
+                    proceed:(void (^)(void))proceed;
+
+/// The styled paywall card on its own, for a denial the server already
+/// decided (e.g. a subscription-required error code): same card and store
+/// routing as requirePurchaseGate:…, without re-checking access.
+- (void)presentPurchaseGatePaywallFromPresenter:(UIViewController *)presenter
+                                          title:(NSString *)title
+                                        message:(NSString *)message
+                                   primaryTitle:(nullable NSString *)primaryTitle
+                                    featureName:(nullable NSString *)featureName;
+
+/// Whether a server error/reason value is the subscription-required denial
+/// (machine code or its human-readable form), so image generation can show
+/// the paywall instead of a raw error string.
++ (BOOL)isSubscriptionRequiredServerCode:(nullable NSString *)code;
 
 @end
 

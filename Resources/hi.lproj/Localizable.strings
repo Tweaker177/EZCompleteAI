@@ -477,6 +477,11 @@
 "EZMusic.Paywall.ExportMessage" = "गाने निर्यात करना एक सशुल्क सुविधा है। कोई भी खरीद इसे अनलॉक करती है।";
 "EZMusic.Paywall.ExportTitle" = "खरीद आवश्यक है";
 "EZMusic.Paywall.ViewStore" = "स्टोर देखें";
+"EZPurchaseGate.Title" = "खरीद आवश्यक है";
+"EZPurchaseGate.ViewStore" = "स्टोर देखें";
+"EZPurchaseGate.DubbingExportMessage" = "डब किए गए ऑडियो और वीडियो को निर्यात करना एक सशुल्क सुविधा है। कोई भी खरीद या सक्रिय सदस्यता इसे अनलॉक करती है।";
+"EZPurchaseGate.SoundExportMessage" = "साउंड एडिटर से निर्यात करना एक सशुल्क सुविधा है। कोई भी खरीद इसे अनलॉक करती है।";
+"EZPurchaseGate.ChatExportMessage" = "चैट निर्यात करना एक सशुल्क सुविधा है। कोई भी खरीद इसे अनलॉक करती है।";
 "EZMusic.Prompt.Title" = "प्रॉम्प्ट";
 "EZMusic.Rename.Placeholder" = "गाने का शीर्षक";
 "EZMusic.Rename.Title" = "गाने का नाम बदलें";

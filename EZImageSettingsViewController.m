@@ -37,6 +37,13 @@
 //     512x512 server-side, and a GIF left selected after switching to
 //     another model is clamped back to PNG below, the same treatment
 //     stale xhigh/max quality values already get.
+//   - High / Extra High / Max quality is subscription-only: picking one
+//     without an active subscription shows the styled paywall (no system
+//     alert) and routes to the store. Low, Medium and Auto are unchanged
+//     for everyone — the server resolves Auto to Medium for
+//     non-subscribers, and denies high/xhigh/max with 403
+//     subscription_required_high_quality. A stored high-tier quality is
+//     clamped back to Medium once the account is known not to subscribe.
 //   - EZModelsSupportingXhighMax's model list must be kept in sync with
 //     MODELS_SUPPORTING_XHIGH_MAX in ez-image/index.ts and
 //     check-entitlement/index.ts — duplicated here rather than shared
@@ -45,7 +52,6 @@
 
 #import "EZImageSettingsViewController.h"
 #import "EZTheme.h"
-#import "EZCoinStoreViewController.h"
 #import "EZEntitlementManager.h"
 #import "helpers.h"
 
@@ -68,11 +74,21 @@ static NSSet<NSString *> *EZModelsSupportingImage26(void) {
     return models;
 }
 
+// High and above needs an active subscription. Auto stays free for
+// everyone: ez-image resolves it to Medium for non-subscribers.
 static BOOL EZImageSettingRequiresSubscription(NSString *key, NSString *value) {
     return [key isEqualToString:@"imgQuality"] &&
-           ![value isEqualToString:@"low"] &&
-           ![value isEqualToString:@"medium"];
+           ([value isEqualToString:@"high"] ||
+            [value isEqualToString:@"xhigh"] ||
+            [value isEqualToString:@"max"]);
 }
+
+@interface EZImageSettingsViewController ()
+- (void)clampQualityIfSubscriptionLapsed;
+- (void)applySettingValue:(NSString *)val
+               forSection:(NSDictionary *)sec
+              atIndexPath:(NSIndexPath *)ip;
+@end
 
 @implementation EZImageSettingsViewController {
     NSArray<NSDictionary *> *_sections;
@@ -109,11 +125,23 @@ static BOOL EZImageSettingRequiresSubscription(NSString *key, NSString *value) {
                storedQuality, selectedModel);
     }
 
-    if (![self hasPurchasedAccess]) {
-        NSString *currentQuality = [defaults stringForKey:@"imgQuality"] ?: @"auto";
-        if (EZImageSettingRequiresSubscription(@"imgQuality", currentQuality))
-            [defaults setObject:@"medium" forKey:@"imgQuality"];
-    }
+    // Clamp a stored high-tier quality only once the account is KNOWN not
+    // to subscribe: at cold launch the cached status may not have landed
+    // yet, and clamping then would silently downgrade a subscriber. The
+    // refresh below re-checks with the server's answer either way.
+    if ([EZEntitlementManager shared].currentStatus != nil)
+        [self clampQualityIfSubscriptionLapsed];
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        refreshSubscriptionStatusWithCompletion:^(__unused BOOL refreshed,
+                                                  __unused NSInteger balance) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf || !refreshed) return;
+            [strongSelf clampQualityIfSubscriptionLapsed];
+            [strongSelf.tableView reloadData];
+        });
+    }];
 
     // Same stale-value treatment for the 2.6-only settings: a GIF
     // format picked under a 2.6 model falls back to PNG once the model
@@ -175,30 +203,22 @@ static BOOL EZImageSettingRequiresSubscription(NSString *key, NSString *value) {
     [self dismissViewControllerAnimated:YES completion:nil];
 }
 
-- (BOOL)hasPurchasedAccess {
-    // `basic` is also the free welcome-row tier.  Only the durable server
-    // purchase flag may unlock high/xhigh/max image quality.
-    return [EZEntitlementManager shared].hasEverPurchased;
+- (BOOL)hasActiveSubscriptionAccess {
+    // Subscription-only, not ever-purchased: a top-up or a lapsed plan
+    // does not unlock high/xhigh/max. hasActiveSubscription already
+    // excludes the free "basic" welcome-row tier name.
+    return [EZEntitlementManager shared].hasActiveSubscription;
 }
 
-- (void)showSubscriptionRequiredAlert {
-    UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:NSLocalizedString(@"EZSubscription.RequiredTitle", nil)
-                         message:NSLocalizedString(@"EZSubscription.ImageSettingsRequired", nil)
-                  preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZSubscription.NotNow", nil)
-                                              style:UIAlertActionStyleCancel
-                                            handler:nil]];
-    __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZSubscription.ViewPlans", nil)
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(__unused UIAlertAction *action) {
-        __strong typeof(weakSelf) self = weakSelf;
-        if (!self) return;
-        [self.navigationController pushViewController:[[EZCoinStoreViewController alloc] init]
-                                             animated:YES];
-    }]];
-    [self presentViewController:alert animated:YES completion:nil];
+// A high-tier quality picked while subscribed falls back to Medium once
+// the subscription is gone, so generation never sends a quality the
+// server would deny. Auto/Low/Medium are left exactly as picked.
+- (void)clampQualityIfSubscriptionLapsed {
+    if ([self hasActiveSubscriptionAccess]) return;
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    NSString *currentQuality = [defaults stringForKey:@"imgQuality"] ?: @"auto";
+    if (EZImageSettingRequiresSubscription(@"imgQuality", currentQuality))
+        [defaults setObject:@"medium" forKey:@"imgQuality"];
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv {
@@ -233,14 +253,35 @@ static BOOL EZImageSettingRequiresSubscription(NSString *key, NSString *value) {
     [tv deselectRowAtIndexPath:ip animated:YES];
     NSDictionary *sec = _sections[(NSUInteger)ip.section];
     NSString *val     = sec[@"options"][(NSUInteger)ip.row];
-    if (EZImageSettingRequiresSubscription(sec[@"key"], val) && ![self hasPurchasedAccess]) {
-        [self showSubscriptionRequiredAlert];
+    if (EZImageSettingRequiresSubscription(sec[@"key"], val)) {
+        // Refresh-before-deny inside the gate: a subscription that just
+        // started unlocks the pick; otherwise the styled paywall shows
+        // and the stored quality stays where it was.
+        __weak typeof(self) weakSelf = self;
+        [[EZEntitlementManager shared]
+            requirePurchaseGate:EZPurchaseGateRequirementActiveSubscription
+                      presenter:self
+                          title:NSLocalizedString(@"EZSubscription.RequiredTitle", nil)
+                        message:NSLocalizedString(@"EZSubscription.ImageSettingsRequired", nil)
+                   primaryTitle:NSLocalizedString(@"EZSubscription.ViewPlans", nil)
+                    featureName:NSLocalizedString(@"EZImageSettings.ImageSettings", nil)
+                        proceed:^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            [strongSelf applySettingValue:val forSection:sec atIndexPath:ip];
+        }];
         return;
     }
+    [self applySettingValue:val forSection:sec atIndexPath:ip];
+}
+
+- (void)applySettingValue:(NSString *)val
+               forSection:(NSDictionary *)sec
+              atIndexPath:(NSIndexPath *)ip {
     [[NSUserDefaults standardUserDefaults] setObject:val forKey:sec[@"key"]];
     EZLogf(EZLogLevelInfo, @"IMGSET", @"%@ → %@", sec[@"key"], val);
-    [tv reloadSections:[NSIndexSet indexSetWithIndex:(NSUInteger)ip.section]
-      withRowAnimation:UITableViewRowAnimationNone];
+    [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:(NSUInteger)ip.section]
+                  withRowAnimation:UITableViewRowAnimationNone];
 }
 
 

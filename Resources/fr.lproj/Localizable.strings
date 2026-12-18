@@ -499,6 +499,11 @@
 "EZMusic.Paywall.ExportMessage" = "L'export de chansons est une fonction payante. Tout achat la débloque.";
 "EZMusic.Paywall.ExportTitle" = "Achat requis";
 "EZMusic.Paywall.ViewStore" = "Voir la boutique";
+"EZPurchaseGate.Title" = "Achat requis";
+"EZPurchaseGate.ViewStore" = "Voir la boutique";
+"EZPurchaseGate.DubbingExportMessage" = "L'export de l'audio et de la vidéo doublés est une fonction payante. Tout achat ou un abonnement actif la débloque.";
+"EZPurchaseGate.SoundExportMessage" = "L'export depuis l'éditeur de sons est une fonction payante. Tout achat la débloque.";
+"EZPurchaseGate.ChatExportMessage" = "L'export des discussions est une fonction payante. Tout achat la débloque.";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Titre de la chanson";
 "EZMusic.Rename.Title" = "Renommer la chanson";

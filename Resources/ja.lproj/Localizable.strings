@@ -477,6 +477,11 @@
 "EZMusic.Paywall.ExportMessage" = "曲のエクスポートは有料機能です。いずれかの購入で解放されます。";
 "EZMusic.Paywall.ExportTitle" = "購入が必要です";
 "EZMusic.Paywall.ViewStore" = "ストアを見る";
+"EZPurchaseGate.Title" = "購入が必要です";
+"EZPurchaseGate.ViewStore" = "ストアを見る";
+"EZPurchaseGate.DubbingExportMessage" = "吹き替え音声と動画のエクスポートは有料機能です。いずれかの購入または有効なサブスクリプションで解放されます。";
+"EZPurchaseGate.SoundExportMessage" = "サウンドエディタからのエクスポートは有料機能です。いずれかの購入で解放されます。";
+"EZPurchaseGate.ChatExportMessage" = "チャットのエクスポートは有料機能です。いずれかの購入で解放されます。";
 "EZMusic.Prompt.Title" = "プロンプト";
 "EZMusic.Rename.Placeholder" = "曲のタイトル";
 "EZMusic.Rename.Title" = "曲名を変更";

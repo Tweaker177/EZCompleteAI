@@ -1363,6 +1363,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)exitImageEditModeIfNeeded;
 - (void)handleAPIError:(NSString *)msg;
 - (void)showFriendlyImageFailure:(NSString *)message;
+- (void)presentImageQualityPaywall;
 - (void)applyImageResultBalance:(NSDictionary *)json;
 - (void)checkReplyForLocalFilePaths:(NSString *)reply;
 - (NSArray *)sanitizedContextForAPI:(NSArray *)context
@@ -4683,6 +4684,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     self.sendButton.enabled = YES;
                     if ([reason isEqualToString:@"Not logged in"]) {
                         [self appendToChat:@"[Error: Please sign in to use EZCompleteAI]"];
+                    } else if ([EZEntitlementManager isSubscriptionRequiredServerCode:reason]) {
+                        [self presentImageQualityPaywall];
                     } else if ([reason isEqualToString:@"Insufficient coins"] ||
                                [reason isEqualToString:@"No account found"]) {
                         [self presentCoinStoreForFeature:nil];
@@ -6264,7 +6267,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             }
             if (!allowed) {
                 self.sendButton.enabled = YES;
-                if ([reason isEqualToString:@"Insufficient coins"] || [reason isEqualToString:@"No account found"]) {
+                if ([EZEntitlementManager isSubscriptionRequiredServerCode:reason]) {
+                    [self presentImageQualityPaywall];
+                } else if ([reason isEqualToString:@"Insufficient coins"] || [reason isEqualToString:@"No account found"]) {
                     [self presentCoinStoreForFeature:nil];
                 } else {
                     [self handleAPIError:reason ?: @"Image generation is not available."];
@@ -6379,6 +6384,16 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 [self recoverUndeliveredGalleryImagesIfNeeded];
                 [self showFriendlyImageFailure:
                     NSLocalizedString(@"EZImageGen.StillCreatingCheckGallery", nil)];
+                return;
+            }
+            if ([EZEntitlementManager isSubscriptionRequiredServerCode:
+                    [json[@"code"] isKindOfClass:[NSString class]] ? json[@"code"] : nil] ||
+                [EZEntitlementManager isSubscriptionRequiredServerCode:
+                    [errObj isKindOfClass:[NSString class]] ? errObj : nil] ||
+                [EZEntitlementManager isSubscriptionRequiredServerCode:
+                    [json[@"reason"] isKindOfClass:[NSString class]] ? json[@"reason"] : nil]) {
+                [self applyImageResultBalance:json];
+                [self presentImageQualityPaywall];
                 return;
             }
             if (EZImageResultIsRefunded(json)) {
@@ -6585,6 +6600,16 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 [self recoverUndeliveredGalleryImagesIfNeeded];
                 [self showFriendlyImageFailure:
                     NSLocalizedString(@"EZImageGen.StillCreatingCheckGallery", nil)];
+                return;
+            }
+            if ([EZEntitlementManager isSubscriptionRequiredServerCode:
+                    [json[@"code"] isKindOfClass:[NSString class]] ? json[@"code"] : nil] ||
+                [EZEntitlementManager isSubscriptionRequiredServerCode:
+                    [errObj isKindOfClass:[NSString class]] ? errObj : nil] ||
+                [EZEntitlementManager isSubscriptionRequiredServerCode:
+                    [json[@"reason"] isKindOfClass:[NSString class]] ? json[@"reason"] : nil]) {
+                [self applyImageResultBalance:json];
+                [self presentImageQualityPaywall];
                 return;
             }
             if (EZImageResultIsRefunded(json)) {
@@ -7553,6 +7578,24 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     });
 }
 
+// The server denied a high-tier quality for a non-subscriber (403
+// subscription_required_high_quality): styled paywall to the store, one
+// localized line in chat, no raw error text and no error grid.
+- (void)presentImageQualityPaywall {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self hideStatusBanner];
+        self.sendButton.enabled = YES;
+        [self appendToChat:NSLocalizedString(@"EZSubscription.ImageSettingsRequired", nil)];
+        [self updateCoinBalanceDisplay];
+        [[EZEntitlementManager shared]
+            presentPurchaseGatePaywallFromPresenter:self
+                                              title:NSLocalizedString(@"EZSubscription.RequiredTitle", nil)
+                                            message:NSLocalizedString(@"EZSubscription.ImageSettingsRequired", nil)
+                                       primaryTitle:NSLocalizedString(@"EZSubscription.ViewPlans", nil)
+                                        featureName:NSLocalizedString(@"EZImageSettings.ImageSettings", nil)];
+    });
+}
+
 // Apply the balance the server reported with a terminal image outcome,
 // or refresh it when the payload carried none (e.g. after a refund).
 - (void)applyImageResultBalance:(NSDictionary *)json {
@@ -8502,7 +8545,28 @@ static NSString *EZThreadExportTimestampNow(void) {
     return urls;
 }
 
+// Exporting a chat is a paid feature: any purchase unlocks it. Reading,
+// selecting, translating and deleting stay free — only the paths that
+// take the conversation out of the app pass through here.
+- (void)requireChatExportAccess:(void (^)(void))proceed {
+    [[EZEntitlementManager shared]
+        requirePurchaseGate:EZPurchaseGateRequirementEverPurchased
+                  presenter:self
+                      title:NSLocalizedString(@"EZPurchaseGate.Title", nil)
+                    message:NSLocalizedString(@"EZPurchaseGate.ChatExportMessage", nil)
+               primaryTitle:nil
+                featureName:NSLocalizedString(@".ExportThread", nil)
+                    proceed:proceed];
+}
+
 - (void)shareSelectedThreadItems {
+    __weak typeof(self) weakSelf = self;
+    [self requireChatExportAccess:^{
+        [weakSelf shareSelectedThreadItemsNow];
+    }];
+}
+
+- (void)shareSelectedThreadItemsNow {
     NSMutableArray *items = [NSMutableArray arrayWithObject:[self selectedThreadText] ?: @""];
     [items addObjectsFromArray:[self selectedThreadImageURLs]];
     UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:items applicationActivities:nil];
@@ -8746,6 +8810,13 @@ static NSString *EZThreadExportTimestampNow(void) {
 }
 
 - (void)exportSelectedThreadItems {
+    __weak typeof(self) weakSelf = self;
+    [self requireChatExportAccess:^{
+        [weakSelf exportSelectedThreadItemsNow];
+    }];
+}
+
+- (void)exportSelectedThreadItemsNow {
     UIView *card = [self presentThreadActionCardWithTitle:NSLocalizedString(@".ExportThread", nil)
                                                    detail:@"Name this selection, then choose its export format."];
     UITextField *field = [UITextField new];

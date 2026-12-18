@@ -26,6 +26,31 @@ static void EZDubbingActivatePlaybackSession(void) {
     [[AVAudioSession sharedInstance] setActive:YES error:nil];
 }
 
+// Exporting a dub is a paid feature: any purchase, or an active
+// subscription, unlocks it. Preview and generation are not gated here —
+// this wraps only the share/export actions. The server enforces the same
+// rule on its signed-url action (402 export_requires_purchase).
+static void EZDubbingRequireExportAccess(UIViewController *presenter,
+                                         void (^proceed)(void)) {
+    [[EZEntitlementManager shared]
+        requirePurchaseGate:EZPurchaseGateRequirementEverPurchasedOrActiveSubscription
+                  presenter:presenter
+                      title:NSLocalizedString(@"EZPurchaseGate.Title", nil)
+                    message:NSLocalizedString(@"EZPurchaseGate.DubbingExportMessage", nil)
+               primaryTitle:nil
+                featureName:NSLocalizedString(@"EZDubbing.Dubbing", nil)
+                    proceed:proceed];
+}
+
+static void EZDubbingPresentExportPaywall(UIViewController *presenter) {
+    [[EZEntitlementManager shared]
+        presentPurchaseGatePaywallFromPresenter:presenter
+                                          title:NSLocalizedString(@"EZPurchaseGate.Title", nil)
+                                        message:NSLocalizedString(@"EZPurchaseGate.DubbingExportMessage", nil)
+                                   primaryTitle:nil
+                                    featureName:NSLocalizedString(@"EZDubbing.Dubbing", nil)];
+}
+
 // Inline player for a finished dub: a real player screen (AVPlayer with
 // play/pause, scrubbing and a share action), never Quick Look. Video dubs
 // show their picture through the player layer; audio dubs show a plain
@@ -33,6 +58,7 @@ static void EZDubbingActivatePlaybackSession(void) {
 @interface EZDubbingPlayerViewController : UIViewController
 @property (nonatomic, strong) NSURL *mediaURL;
 @property (nonatomic) BOOL isVideo;
+- (void)shareMediaNow;
 @end
 
 @implementation EZDubbingPlayerViewController {
@@ -160,6 +186,13 @@ static void EZDubbingActivatePlaybackSession(void) {
 }
 
 - (void)shareMedia {
+    __weak typeof(self) weakSelf = self;
+    EZDubbingRequireExportAccess(self, ^{
+        [weakSelf shareMediaNow];
+    });
+}
+
+- (void)shareMediaNow {
     UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[self.mediaURL] applicationActivities:nil];
     share.popoverPresentationController.sourceView = self.view;
     share.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds), 1, 1);
@@ -480,6 +513,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 @property (nonatomic) BOOL originalIsVideo;
 @property (nonatomic) BOOL dubbedIsVideo;
 @property (nonatomic, copy) NSString *heading;
+- (void)shareDubbedNow;
 @end
 
 @implementation EZDubbingCompareViewController {
@@ -581,6 +615,13 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 
 - (void)shareDubbed {
+    __weak typeof(self) weakSelf = self;
+    EZDubbingRequireExportAccess(self, ^{
+        [weakSelf shareDubbedNow];
+    });
+}
+
+- (void)shareDubbedNow {
     EZDubbingExportSheetViewController *sheet =
         [[EZDubbingExportSheetViewController alloc] init];
     sheet.hasOriginal = self.originalURL != nil;
@@ -1313,7 +1354,18 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     if ([[NSFileManager defaultManager] fileExistsAtPath:cachedVideo.path]) { [self presentCompareForJob:jobID dubbedURL:cachedVideo dubbedIsVideo:YES]; return; }
     self.busy = YES;
     [[EZDubbingService sharedService] fetchDownloadURL:jobID completion:^(NSURL *url, NSError *error) {
-        if (error || !url) { self.busy = NO; [self alert:NSLocalizedString(@"EZDubbing.DownloadUnavailable", nil) message:error.localizedDescription ?: NSLocalizedString(@"EZDubbing.PleaseTryAgain", nil)]; return; }
+        if (error || !url) {
+            self.busy = NO;
+            // The server's export denial (402 export_requires_purchase)
+            // gets the styled paywall, never a raw error alert.
+            NSString *serverCode = error.userInfo[EZDubbingServerCodeKey];
+            if ([serverCode isEqualToString:@"export_requires_purchase"]) {
+                EZDubbingPresentExportPaywall(self);
+                return;
+            }
+            [self alert:NSLocalizedString(@"EZDubbing.DownloadUnavailable", nil) message:error.localizedDescription ?: NSLocalizedString(@"EZDubbing.PleaseTryAgain", nil)];
+            return;
+        }
         [[[NSURLSession sharedSession] downloadTaskWithURL:url completionHandler:^(NSURL *temporary, NSURLResponse *response, NSError *downloadError) {
             NSURL *caches = [[[NSFileManager defaultManager] URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask] firstObject];
             NSURL *destination = [caches URLByAppendingPathComponent:[NSString stringWithFormat:@"dub-%@.flac", jobID]];

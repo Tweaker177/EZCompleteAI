@@ -3,6 +3,8 @@
 #import "EZSupabaseConfig.h"
 #import "EZEntitlementManager.h"
 
+NSString * const EZDubbingServerCodeKey = @"EZDubbingServerCode";
+
 static NSString * const EZDubbingErrorDomain = @"EZDubbingService";
 static const NSUInteger EZDubbingMaxWAVBytes = 44 + 16000 * 2 * 600;
 
@@ -40,7 +42,16 @@ static NSError *EZDubbingError(NSInteger code, NSString *message) {
             NSError *error = networkError;
             if (!error && (status < 200 || status >= 300)) {
                 NSString *message = [json[@"message"] isKindOfClass:NSString.class] ? json[@"message"] : @"The dubbing service could not complete the request.";
-                error = EZDubbingError(status, message);
+                // Keep the machine-readable code (e.g. the 402
+                // export_requires_purchase denial) alongside the human
+                // message so callers can show the paywall, not raw text.
+                NSString *serverCode = [json[@"code"] isKindOfClass:NSString.class] ? json[@"code"] : nil;
+                NSMutableDictionary *userInfo =
+                    [@{NSLocalizedDescriptionKey: message} mutableCopy];
+                if (serverCode.length) userInfo[EZDubbingServerCodeKey] = serverCode;
+                error = [NSError errorWithDomain:EZDubbingErrorDomain
+                                            code:status
+                                        userInfo:userInfo];
             } else if (!error && (!json || ![json[@"success"] isEqual:@YES])) {
                 error = EZDubbingError(0, @"The dubbing service returned an unexpected response. Check the job before retrying.");
             }

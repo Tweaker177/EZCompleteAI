@@ -477,6 +477,11 @@
 "EZMusic.Paywall.ExportMessage" = "Songs exportieren ist eine kostenpflichtige Funktion. Mit jedem Kauf wird sie freigeschaltet.";
 "EZMusic.Paywall.ExportTitle" = "Kauf erforderlich";
 "EZMusic.Paywall.ViewStore" = "Shop ansehen";
+"EZPurchaseGate.Title" = "Kauf erforderlich";
+"EZPurchaseGate.ViewStore" = "Store ansehen";
+"EZPurchaseGate.DubbingExportMessage" = "Der Export von synchronisiertem Audio und Video ist eine kostenpflichtige Funktion. Jeder Kauf oder ein aktives Abonnement schaltet ihn frei.";
+"EZPurchaseGate.SoundExportMessage" = "Der Export aus dem Sound-Editor ist eine kostenpflichtige Funktion. Jeder Kauf schaltet ihn frei.";
+"EZPurchaseGate.ChatExportMessage" = "Der Export von Chats ist eine kostenpflichtige Funktion. Jeder Kauf schaltet ihn frei.";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Songtitel";
 "EZMusic.Rename.Title" = "Song umbenennen";

@@ -516,6 +516,11 @@
 "EZMusic.Paywall.ExportMessage" = "Экспорт песен — платная функция. Любая покупка её открывает.";
 "EZMusic.Paywall.ExportTitle" = "Требуется покупка";
 "EZMusic.Paywall.ViewStore" = "Открыть магазин";
+"EZPurchaseGate.Title" = "Требуется покупка";
+"EZPurchaseGate.ViewStore" = "Открыть магазин";
+"EZPurchaseGate.DubbingExportMessage" = "Экспорт дублированного аудио и видео — платная функция. Любая покупка или активная подписка её открывает.";
+"EZPurchaseGate.SoundExportMessage" = "Экспорт из звукового редактора — платная функция. Любая покупка её открывает.";
+"EZPurchaseGate.ChatExportMessage" = "Экспорт чатов — платная функция. Любая покупка её открывает.";
 "EZMusic.Prompt.Title" = "Промпт";
 "EZMusic.Rename.Placeholder" = "Название песни";
 "EZMusic.Rename.Title" = "Переименовать песню";

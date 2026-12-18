@@ -477,6 +477,11 @@
 "EZMusic.Paywall.ExportMessage" = "การส่งออกเพลงเป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ จะปลดล็อกให้";
 "EZMusic.Paywall.ExportTitle" = "ต้องซื้อก่อน";
 "EZMusic.Paywall.ViewStore" = "ดูร้านค้า";
+"EZPurchaseGate.Title" = "ต้องซื้อ";
+"EZPurchaseGate.ViewStore" = "ดูร้านค้า";
+"EZPurchaseGate.DubbingExportMessage" = "การส่งออกเสียงและวิดีโอที่พากย์เป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ หรือการสมัครสมาชิกที่ใช้งานอยู่จะปลดล็อกให้";
+"EZPurchaseGate.SoundExportMessage" = "การส่งออกจากโปรแกรมแก้ไขเสียงเป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ จะปลดล็อกให้";
+"EZPurchaseGate.ChatExportMessage" = "การส่งออกแชทเป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ จะปลดล็อกให้";
 "EZMusic.Prompt.Title" = "พรอมป์";
 "EZMusic.Rename.Placeholder" = "ชื่อเพลง";
 "EZMusic.Rename.Title" = "เปลี่ยนชื่อเพลง";

@@ -517,6 +517,11 @@
 "EZMusic.Paywall.ExportMessage" = "Mengekspor lagu adalah fitur berbayar. Pembelian apa pun membukanya.";
 "EZMusic.Paywall.ExportTitle" = "Pembelian Diperlukan";
 "EZMusic.Paywall.ViewStore" = "Lihat Toko";
+"EZPurchaseGate.Title" = "Pembelian Diperlukan";
+"EZPurchaseGate.ViewStore" = "Lihat Toko";
+"EZPurchaseGate.DubbingExportMessage" = "Mengekspor audio dan video sulih suara adalah fitur berbayar. Pembelian apa pun atau langganan aktif membukanya.";
+"EZPurchaseGate.SoundExportMessage" = "Mengekspor dari editor suara adalah fitur berbayar. Pembelian apa pun membukanya.";
+"EZPurchaseGate.ChatExportMessage" = "Mengekspor obrolan adalah fitur berbayar. Pembelian apa pun membukanya.";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Judul lagu";
 "EZMusic.Rename.Title" = "Ganti Nama Lagu";

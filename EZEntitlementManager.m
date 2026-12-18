@@ -36,6 +36,9 @@
 
 #import "EZEntitlementManager.h"
 #import "EZAuthManager.h"
+#import "EZCoinStoreViewController.h"
+#import "EZTheme.h"
+#import <UIKit/UIKit.h>
 
 static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co";
 
@@ -45,6 +48,12 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
 @property (nonatomic, readwrite, nullable) NSString *currentStatus;
 @property (nonatomic, readwrite) BOOL hasEverPurchased;
 @property (nonatomic, readwrite, nullable) NSString *lastLogID;
+/// The paywall card currently on screen, if any — a second gate firing
+/// while one is up must not stack another card under it.
+@property (nonatomic, weak, nullable) UIView *purchaseGateOverlay;
+/// YES while a gate's refresh-before-deny round trip is running, so a
+/// double tap cannot run `proceed` (or the paywall) twice.
+@property (nonatomic) BOOL purchaseGateCheckInFlight;
 @end
 
 @implementation EZEntitlementManager
@@ -68,6 +77,19 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
         _lastLogID     = nil;
     }
     return self;
+}
+
+- (BOOL)hasActiveSubscription {
+    if (![self.currentStatus isEqualToString:@"active"]) return NO;
+    if (self.currentTier.length == 0) return NO;
+    // "basic" is also the free welcome-row tier name, so it only proves a
+    // paid subscription when the account has actually purchased (the
+    // grandfathered $4.99/mo Basic plan). Every other tier name —
+    // basic_weekly, standard, pro, ultra, power, enterprise and their
+    // annual variants — exists only as a paid plan.
+    if ([self.currentTier isEqualToString:@"basic"] && !self.hasEverPurchased)
+        return NO;
+    return YES;
 }
 
 // ── Feature key mapping ───────────────────────────────────────────────────────
@@ -462,6 +484,259 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
         if (hasSubscriptionState) [self applyResponseFields:json];
         if (completion) completion(hasSubscriptionState, self.coinBalance.integerValue);
     }];
+}
+
+// ── Purchase gates ────────────────────────────────────────────────────────────
+// One gate for every paid-feature denial, in the music export paywall's
+// shape: refresh the cached purchase flag before denying, then a styled
+// card in the app's design language (never a system alert) whose primary
+// button routes to the coin store and whose close / Not Now buttons are
+// the "not now" path.
+
+- (BOOL)satisfiesPurchaseGate:(EZPurchaseGateRequirement)requirement {
+    switch (requirement) {
+        case EZPurchaseGateRequirementEverPurchased:
+            return self.hasEverPurchased;
+        case EZPurchaseGateRequirementEverPurchasedOrActiveSubscription:
+            return self.hasEverPurchased || self.hasActiveSubscription;
+        case EZPurchaseGateRequirementActiveSubscription:
+            return self.hasActiveSubscription;
+    }
+    return NO;
+}
+
+- (void)requirePurchaseGate:(EZPurchaseGateRequirement)requirement
+                  presenter:(UIViewController *)presenter
+                      title:(NSString *)title
+                    message:(NSString *)message
+               primaryTitle:(NSString *)primaryTitle
+                featureName:(NSString *)featureName
+                    proceed:(void (^)(void))proceed {
+    if ([self satisfiesPurchaseGate:requirement]) {
+        if (proceed) proceed();
+        return;
+    }
+    if (self.purchaseGateCheckInFlight || self.purchaseGateOverlay) return;
+    self.purchaseGateCheckInFlight = YES;
+    __weak UIViewController *weakPresenter = presenter;
+    __weak typeof(self) weakSelf = self;
+    [self refreshSubscriptionStatusWithCompletion:^(__unused BOOL refreshed,
+                                                    __unused NSInteger balance) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            strongSelf.purchaseGateCheckInFlight = NO;
+            UIViewController *strongPresenter = weakPresenter;
+            if (!strongPresenter) return;
+            if ([strongSelf satisfiesPurchaseGate:requirement]) {
+                if (proceed) proceed();
+                return;
+            }
+            [strongSelf presentPurchaseGatePaywallFromPresenter:strongPresenter
+                                                          title:title
+                                                        message:message
+                                                   primaryTitle:primaryTitle
+                                                    featureName:featureName];
+        });
+    }];
+}
+
++ (BOOL)isSubscriptionRequiredServerCode:(NSString *)code {
+    if (![code isKindOfClass:NSString.class] || code.length == 0) return NO;
+    NSString *normalized = code.lowercaseString;
+    static NSSet<NSString *> *codes;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        codes = [NSSet setWithObjects:
+            @"subscription_required_high_quality",
+            @"subscription_required",
+            @"active_subscription_required",
+            @"purchase_required",
+            @"quality_requires_subscription",
+            @"high_quality_requires_subscription",
+            @"image_quality_requires_subscription",
+            @"subscription_required_for_quality",
+            nil];
+    });
+    if ([codes containsObject:normalized]) return YES;
+    return [normalized containsString:@"subscription_required"] ||
+           [normalized containsString:@"subscription required"] ||
+           [normalized containsString:@"requires an active subscription"] ||
+           [normalized containsString:@"requires an active ezcomplete subscription"];
+}
+
+- (void)presentPurchaseGateCoinStoreFromPresenter:(UIViewController *)presenter
+                                      featureName:(NSString *)featureName {
+    EZCoinStoreViewController *store = [[EZCoinStoreViewController alloc] init];
+    // This is a purchase gate, not a low balance: no "not enough coins"
+    // banner, but the store still knows which feature sent the user here.
+    store.showLowCoinsWarning = NO;
+    store.triggeringFeatureName = featureName;
+    UINavigationController *navigation =
+        [[UINavigationController alloc] initWithRootViewController:store];
+    navigation.modalPresentationStyle = UIModalPresentationFormSheet;
+    // Present from the topmost controller; presenting from one that
+    // already has a sheet up silently drops the store. If that controller
+    // is mid-dismissal, wait for it and try again.
+    UIViewController *top = presenter;
+    while (top.presentedViewController &&
+           !top.presentedViewController.isBeingDismissed) {
+        top = top.presentedViewController;
+    }
+    if (top.presentedViewController) {
+        __weak UIViewController *weakPresenter = presenter;
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                     (int64_t)(0.35 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            UIViewController *strongPresenter = weakPresenter;
+            if (!strongSelf || !strongPresenter) return;
+            [strongSelf presentPurchaseGateCoinStoreFromPresenter:strongPresenter
+                                                      featureName:featureName];
+        });
+        return;
+    }
+    [top presentViewController:navigation animated:YES completion:nil];
+}
+
+- (void)presentPurchaseGatePaywallFromPresenter:(UIViewController *)presenter
+                                          title:(NSString *)title
+                                        message:(NSString *)message
+                                   primaryTitle:(NSString *)primaryTitle
+                                    featureName:(NSString *)featureName {
+    if (!presenter || self.purchaseGateOverlay) return;
+    // Host on the window when there is one: a table-backed presenter
+    // (Image Settings) would otherwise scroll the card with its content.
+    UIView *host = presenter.view.window ?: presenter.view;
+    UIView *overlay = [[UIView alloc] initWithFrame:host.bounds];
+    overlay.autoresizingMask =
+        UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.48];
+    self.purchaseGateOverlay = overlay;
+    [host addSubview:overlay];
+
+    UIView *card = [UIView new];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    card.backgroundColor = EZTheme.cardColor;
+    card.layer.cornerRadius = 22;
+    [overlay addSubview:card];
+
+    UIButton *closeButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    closeButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [closeButton setImage:[UIImage systemImageNamed:@"xmark.circle.fill"]
+                 forState:UIControlStateNormal];
+    closeButton.tintColor = EZTheme.secondaryTextColor;
+    closeButton.accessibilityLabel =
+        NSLocalizedString(@"EZSubscription.NotNow", nil);
+    [card addSubview:closeButton];
+
+    UILabel *heading = [UILabel new];
+    heading.translatesAutoresizingMaskIntoConstraints = NO;
+    heading.text = title;
+    heading.textColor = EZTheme.primaryTextColor;
+    heading.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
+    heading.numberOfLines = 0;
+    [card addSubview:heading];
+
+    UILabel *body = [UILabel new];
+    body.translatesAutoresizingMaskIntoConstraints = NO;
+    body.text = message;
+    body.textColor = EZTheme.secondaryTextColor;
+    body.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+    body.numberOfLines = 0;
+    [card addSubview:body];
+
+    UIButton *primary = [UIButton buttonWithType:UIButtonTypeSystem];
+    primary.translatesAutoresizingMaskIntoConstraints = NO;
+    [primary setTitle:primaryTitle.length
+        ? primaryTitle
+        : NSLocalizedString(@"EZPurchaseGate.ViewStore", nil)
+             forState:UIControlStateNormal];
+    primary.titleLabel.font =
+        [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    primary.titleLabel.numberOfLines = 0;
+    primary.titleLabel.textAlignment = NSTextAlignmentCenter;
+    primary.backgroundColor = EZTheme.goldColor;
+    primary.tintColor = EZTheme.userBubbleTextColor;
+    [primary setTitleColor:EZTheme.userBubbleTextColor
+                  forState:UIControlStateNormal];
+    primary.layer.cornerRadius = 12;
+    [card addSubview:primary];
+
+    UIButton *notNow = [UIButton buttonWithType:UIButtonTypeSystem];
+    notNow.translatesAutoresizingMaskIntoConstraints = NO;
+    [notNow setTitle:NSLocalizedString(@"EZSubscription.NotNow", nil)
+            forState:UIControlStateNormal];
+    notNow.titleLabel.font =
+        [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    notNow.titleLabel.numberOfLines = 0;
+    notNow.titleLabel.textAlignment = NSTextAlignmentCenter;
+    notNow.tintColor = EZTheme.goldColor;
+    [notNow setTitleColor:EZTheme.goldColor forState:UIControlStateNormal];
+    notNow.layer.cornerRadius = 12;
+    notNow.layer.borderWidth = 1;
+    notNow.layer.borderColor = EZTheme.goldColor.CGColor;
+    [card addSubview:notNow];
+
+    __weak typeof(self) weakSelf = self;
+    __weak UIViewController *weakPresenter = presenter;
+    __weak UIView *weakOverlay = overlay;
+    void (^dismissCard)(void) = ^{
+        [weakOverlay removeFromSuperview];
+        if (weakSelf.purchaseGateOverlay == weakOverlay)
+            weakSelf.purchaseGateOverlay = nil;
+    };
+    [closeButton addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
+        dismissCard();
+    }] forControlEvents:UIControlEventTouchUpInside];
+    [notNow addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
+        dismissCard();
+    }] forControlEvents:UIControlEventTouchUpInside];
+    [primary addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
+        dismissCard();
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        UIViewController *strongPresenter = weakPresenter;
+        if (!strongSelf || !strongPresenter) return;
+        [strongSelf presentPurchaseGateCoinStoreFromPresenter:strongPresenter
+                                                  featureName:featureName];
+    }] forControlEvents:UIControlEventTouchUpInside];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [card.leadingAnchor constraintEqualToAnchor:overlay.leadingAnchor
+                                           constant:28],
+        [card.trailingAnchor constraintEqualToAnchor:overlay.trailingAnchor
+                                            constant:-28],
+        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+        [closeButton.topAnchor constraintEqualToAnchor:card.topAnchor
+                                              constant:12],
+        [closeButton.trailingAnchor constraintEqualToAnchor:card.trailingAnchor
+                                                   constant:-12],
+        [closeButton.widthAnchor constraintEqualToConstant:28],
+        [closeButton.heightAnchor constraintEqualToConstant:28],
+        [heading.topAnchor constraintEqualToAnchor:card.topAnchor constant:22],
+        [heading.leadingAnchor constraintEqualToAnchor:card.leadingAnchor
+                                              constant:20],
+        [heading.trailingAnchor constraintEqualToAnchor:closeButton.leadingAnchor
+                                               constant:-8],
+        [body.topAnchor constraintEqualToAnchor:heading.bottomAnchor constant:9],
+        [body.leadingAnchor constraintEqualToAnchor:heading.leadingAnchor],
+        [body.trailingAnchor constraintEqualToAnchor:card.trailingAnchor
+                                            constant:-20],
+        [primary.topAnchor constraintEqualToAnchor:body.bottomAnchor constant:22],
+        [primary.leadingAnchor constraintEqualToAnchor:heading.leadingAnchor],
+        [primary.trailingAnchor constraintEqualToAnchor:body.trailingAnchor],
+        [primary.heightAnchor constraintGreaterThanOrEqualToConstant:46],
+        [notNow.topAnchor constraintEqualToAnchor:primary.bottomAnchor constant:10],
+        [notNow.leadingAnchor constraintEqualToAnchor:primary.leadingAnchor],
+        [notNow.trailingAnchor constraintEqualToAnchor:primary.trailingAnchor],
+        [notNow.heightAnchor constraintGreaterThanOrEqualToConstant:46],
+        [notNow.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-18],
+    ]];
+    overlay.alpha = 0;
+    [UIView animateWithDuration:0.18 animations:^{ overlay.alpha = 1; }];
+    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification,
+                                    message);
 }
 
 @end
