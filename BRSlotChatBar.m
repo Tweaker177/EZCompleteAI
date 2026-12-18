@@ -2069,20 +2069,27 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     BOOL landscape = CGRectGetWidth(hostView.bounds) > CGRectGetHeight(hostView.bounds);
     if (landscape) {
         // Compact band between the 140pt title/balance rail and the
-        // 150pt controls rail, above the chat bar. The machine fills
-        // the middle in landscape, so the band sits over its lower
-        // edge on the feathered scrim — never over title or balance.
+        // 150pt controls rail, centred over the reels (a touch above
+        // mid-height) on the feathered scrim — never over title,
+        // balance or the controls, and clear of the chat bar.
         CGFloat width = MIN(560, MAX(300, CGRectGetWidth(safe) - 282));
         CGFloat height = 96;
         return CGRectMake(CGRectGetMidX(safe) - 5 - width / 2,
-                          CGRectGetMaxY(safe) - 48 - height, width, height);
+                          MAX(CGRectGetMinY(safe) + 8, CGRectGetMidY(safe) - 10 - height / 2),
+                          width, height);
     }
-    // Portrait: below the reels, over the message/controls zone and
-    // above the chat bar — clear of title, balance and the board.
+    // Portrait: in the empty space below the reels/message, ending
+    // just above the Bet/Odds/Max row — the controls and Spin sit in
+    // roughly the bottom 165pt above the chat bar on Penny/Plunder,
+    // so the frame's bottom edge stops above them instead of lying
+    // across the buttons. Shorter screens have less empty space, so
+    // the raise scales down with safe height rather than climbing
+    // over the reels.
     CGFloat width = MIN(520, CGRectGetWidth(safe) - 24);
     CGFloat height = [self winCountUpHeight];
+    CGFloat bottomInset = MIN(176, MAX(120, CGRectGetHeight(safe) * .21));
     return CGRectMake(CGRectGetMidX(safe) - width / 2,
-                      CGRectGetMaxY(safe) - 54 - height, width, height);
+                      CGRectGetMaxY(safe) - bottomInset - height, width, height);
 }
 
 + (UIView *)winCountUpWithTitle:(NSString *)title amount:(NSInteger)amount width:(CGFloat)width {
