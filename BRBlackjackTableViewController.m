@@ -169,19 +169,6 @@ static NSString *BRBlackjackSuitText(NSInteger cardID) {
     return suits[(NSUInteger)(cardID / 13) % 4];
 }
 
-/// The EZ card back art, decoded once from its bundled .b64.
-static UIImage *BRBlackjackCardBackImage(void) {
-    static UIImage *image;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSString *path = [NSBundle.mainBundle pathForResource:@"cardback.jpg" ofType:@"b64" inDirectory:@"PickerArt"];
-        NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
-        NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-        image = data.length ? [UIImage imageWithData:data] : nil;
-    });
-    return image;
-}
-
 /// A small white playing card. cardID < 0 draws the face-down hole card.
 static UIView *BRBlackjackCardView(NSInteger cardID, CGFloat width) {
     UILabel *card = [UILabel new];
@@ -197,24 +184,9 @@ static UIView *BRBlackjackCardView(NSInteger cardID, CGFloat width) {
         card.backgroundColor = [UIColor colorWithRed:.30 green:.08 blue:.38 alpha:1];
         card.text = @"♠";
         card.textColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:.85];
-        card.layer.borderWidth = MAX(1, width * 0.02);
-        card.layer.borderColor = [UIColor colorWithWhite:0 alpha:.35].CGColor;
+        card.layer.borderWidth = MAX(2, width * 0.045);
+        card.layer.borderColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:.9].CGColor;
         card.accessibilityLabel = NSLocalizedString(@"BRBlackjackTable.FaceDownCard", nil);
-        UIImage *back = BRBlackjackCardBackImage();
-        if (back) {
-            card.text = nil;
-            UIImageView *art = [[UIImageView alloc] initWithImage:back];
-            art.translatesAutoresizingMaskIntoConstraints = NO;
-            art.contentMode = UIViewContentModeScaleAspectFill;
-            art.clipsToBounds = YES;
-            [card addSubview:art];
-            [NSLayoutConstraint activateConstraints:@[
-                [art.topAnchor constraintEqualToAnchor:card.topAnchor],
-                [art.bottomAnchor constraintEqualToAnchor:card.bottomAnchor],
-                [art.leadingAnchor constraintEqualToAnchor:card.leadingAnchor],
-                [art.trailingAnchor constraintEqualToAnchor:card.trailingAnchor],
-            ]];
-        }
     } else {
         BOOL red = (cardID / 13) == 1 || (cardID / 13) == 2;
         card.backgroundColor = UIColor.whiteColor;
@@ -251,7 +223,7 @@ static void BRBlackjackActivateAudioSession(void) {
 /// (see the dealer_clips action). If a clip or the whole library is missing, or
 /// the voice is off, the caption alone is shown at a readable pace, so the game
 /// never waits on audio.
-static const NSUInteger kMaxQueuedCalls = 6;
+static const NSUInteger kMaxQueuedCalls = 3;
 static const NSInteger kMaxManifestAttempts = 8;
 
 @interface BRBlackjackAnnouncer : NSObject <AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate>
@@ -266,6 +238,7 @@ static const NSInteger kMaxManifestAttempts = 8;
 - (BOOL)hasNameClipForName:(NSString *)name;
 - (void)ensureNameClipForName:(NSString *)name;
 - (void)enqueueKeys:(NSArray<NSString *> *)keys caption:(NSString *)caption;
+- (void)flushQueue;
 - (BOOL)isIdle;
 - (void)stop;
 @end
@@ -280,6 +253,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     BOOL _busy;
     BOOL _stopped;
     BOOL _currentHadAudio;
+    NSUInteger _flushGeneration;
     NSInteger _manifestAttempts;
     AVAudioPlayer *_player;
     AVSpeechSynthesizer *_appleVoice;   // fallback when the dealer's clips aren't available
@@ -428,11 +402,9 @@ static const NSInteger kMaxManifestAttempts = 8;
 /// voice service is unavailable: the built-in voice reads the caption.
 - (void)speakWithAppleVoice:(NSString *)text {
     NSString *spoken = [[text stringByReplacingOccurrencesOfString:@":" withString:@","] stringByReplacingOccurrencesOfString:@"!" withString:@"."];
-    if (spoken.length == 0) { [self playNextCallAfter:1.3]; return; }
-    if (!_appleVoice) {
-        _appleVoice = [[AVSpeechSynthesizer alloc] init];
-        _appleVoice.delegate = self;
-    }
+    if (spoken.length == 0) { [self playNextCallAfter:0.8]; return; }
+    if (!_appleVoice) _appleVoice = [[AVSpeechSynthesizer alloc] init];
+    _appleVoice.delegate = self;
     BRBlackjackActivateAudioSession();
     AVSpeechUtterance *utterance = [AVSpeechUtterance speechUtteranceWithString:spoken];
     // Speak in the language the caption was localized to.
@@ -455,8 +427,12 @@ static const NSInteger kMaxManifestAttempts = 8;
 }
 
 - (void)playNextCallAfter:(NSTimeInterval)delay {
+    NSUInteger generation = _flushGeneration;
     __weak typeof(self) weakSelf = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [weakSelf playNextCall]; });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) self = weakSelf;
+        if (self && generation == self->_flushGeneration) [self playNextCall];
+    });
 }
 
 - (void)playCurrentKey {
@@ -464,7 +440,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     if (_currentIndex >= _currentKeys.count) {
         // A short breath after spoken calls; silent calls stay up long enough to read.
         if (self.speakingHandler) self.speakingHandler(NO);
-        [self playNextCallAfter:_currentHadAudio ? 0.3 : 1.3];
+        [self playNextCallAfter:_currentHadAudio ? 0.3 : 0.8];
         return;
     }
     NSData *data = self.voiceEnabled ? _clipData[_currentKeys[_currentIndex]] : nil;
@@ -496,6 +472,22 @@ static const NSInteger kMaxManifestAttempts = 8;
     if (player != _player) return;
     _currentIndex += 1;
     [self playCurrentKey];
+}
+
+/// Drops every queued call and cuts the one playing. Narration never
+/// crosses a phase boundary: without this the last hand's play-by-play
+/// (a "Dealer busts" caption included) kept talking over the next hand
+/// while the newest state waited behind it.
+- (void)flushQueue {
+    _flushGeneration += 1;
+    [_queue removeAllObjects];
+    [_player stop];
+    _player = nil;
+    _appleVoice.delegate = nil; // its cancel callback must not dequeue the new phase's calls
+    [_appleVoice stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
+    _currentKeys = nil;
+    _busy = NO;
+    if (self.speakingHandler) self.speakingHandler(NO);
 }
 
 - (void)stop {
@@ -2216,6 +2208,14 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
     NSString *newPhase = BRBlackjackString(newTable[@"phase"]);
     BOOL seated = [self mySeat] != nil;
     NSMutableArray<NSDictionary *> *calls = [NSMutableArray array];
+
+    if (![newPhase isEqualToString:oldPhase]) {
+        // New phase, clean slate: flush the old phase's backlog and
+        // clear its caption so nothing stale shows over this hand.
+        [self.announcer flushQueue];
+        self.bubbleToken += 1;
+        self.dealerBubble.hidden = YES;
+    }
 
     if ([newPhase isEqualToString:@"betting"] && ![oldPhase isEqualToString:@"betting"]) {
         [self.stiffHitSeats removeAllObjects];
