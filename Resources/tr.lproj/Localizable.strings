@@ -300,8 +300,9 @@
 "ElevenLabsClone.CloneFailed" = "Klonlama Başarısız";
 "ElevenLabsClone.NoVoiceID" = "Yanıtta ses kimliği yok.";
 "ElevenLabsClone.SlotsUsedFormat" = "\nKullanılan yuvalar: %ld / %ld";
+"ElevenLabsClone.ClonedStatus" = "Klonlandı";
 "ElevenLabsClone.VoiceCloned" = "Ses Klonlandı";
-"ElevenLabsClone.VoiceClonedMessage" = "Ses Kimliği: %@%@";
+"ElevenLabsClone.VoiceClonedMessage" = "\"%@\"%@";
 "ElevenLabsClone.CloneRetentionTitle" = "Klonunuzu Koruyun";
 "ElevenLabsClone.CloneRetentionMessage" = "Klonunuz coinlerle oluşturuldu. Aktif bir abonelik olmadan, abonelere ek yuvalar açmak için klonlar 7 gün sonra silinebilir.";
 "ElevenLabsClone.UnnamedVoice" = "Adsız Ses";

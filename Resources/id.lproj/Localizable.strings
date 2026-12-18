@@ -300,8 +300,9 @@
 "ElevenLabsClone.CloneFailed" = "Kloning Gagal";
 "ElevenLabsClone.NoVoiceID" = "Tidak ada ID suara dalam respons.";
 "ElevenLabsClone.SlotsUsedFormat" = "\nSlot terpakai: %ld / %ld";
+"ElevenLabsClone.ClonedStatus" = "Dikloning";
 "ElevenLabsClone.VoiceCloned" = "Suara Berhasil Diklon";
-"ElevenLabsClone.VoiceClonedMessage" = "ID Suara: %@%@";
+"ElevenLabsClone.VoiceClonedMessage" = "\"%@\"%@";
 "ElevenLabsClone.CloneRetentionTitle" = "Pertahankan Klon Anda";
 "ElevenLabsClone.CloneRetentionMessage" = "Klon Anda dibuat dengan koin. Tanpa langganan aktif, klon dapat dihapus setelah 7 hari untuk memberi ruang slot tambahan bagi pelanggan.";
 "ElevenLabsClone.UnnamedVoice" = "Suara Tanpa Nama";

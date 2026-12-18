@@ -290,8 +290,9 @@
 "ElevenLabsClone.CloneFailed" = "Nhân bản thất bại";
 "ElevenLabsClone.NoVoiceID" = "Không có ID giọng nói trong phản hồi.";
 "ElevenLabsClone.SlotsUsedFormat" = "\nĐã dùng: %ld / %ld chỗ";
+"ElevenLabsClone.ClonedStatus" = "Đã nhân bản";
 "ElevenLabsClone.VoiceCloned" = "Đã nhân bản giọng nói";
-"ElevenLabsClone.VoiceClonedMessage" = "ID giọng nói: %@%@";
+"ElevenLabsClone.VoiceClonedMessage" = "\"%@\"%@";
 "ElevenLabsClone.UnnamedVoice" = "Giọng nói chưa có tên";
 "ElevenLabsClone.NoClonedVoices" = "Không tìm thấy giọng nói đã nhân bản. Hãy ghi âm và tải lên để tạo.";
 "ElevenLabsClone.ShowingVoicesFormat" = "Đang hiển thị %lu trên %lu giọng nói";

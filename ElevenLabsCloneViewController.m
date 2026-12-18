@@ -38,6 +38,103 @@ static NSString * const kMyVoicesDefaultsKey    = @"ELMyClonedVoices";
 static NSString * const kEZElevenLabsURL         =
     @"https://spuoimtqofhbdzosrbng.supabase.co/functions/v1/ez-elevenlabs";
 
+
+// Styled card replacing every system alert on this screen.
+@interface EZVoiceCloneCardViewController : UIViewController
+@property (nonatomic, copy) NSString *cardTitle;
+@property (nonatomic, copy) NSString *cardMessage;
+@property (nonatomic, strong) NSArray<NSDictionary *> *cardButtons;
+@end
+
+@implementation EZVoiceCloneCardViewController
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.62];
+    UIView *card = [[UIView alloc] init];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    card.backgroundColor = [EZTheme cardColor];
+    card.layer.cornerRadius = 24;
+    card.layer.borderWidth = 1;
+    card.layer.borderColor = [[EZTheme goldColor] colorWithAlphaComponent:0.45].CGColor;
+    card.layer.shadowColor = [UIColor blackColor].CGColor;
+    card.layer.shadowOpacity = 0.45;
+    card.layer.shadowRadius = 24;
+    card.layer.shadowOffset = CGSizeMake(0, 10);
+    [self.view addSubview:card];
+
+    UILabel *title = [[UILabel alloc] init];
+    title.translatesAutoresizingMaskIntoConstraints = NO;
+    title.text = self.cardTitle;
+    title.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
+    title.textColor = [EZTheme primaryTextColor];
+    title.textAlignment = NSTextAlignmentCenter;
+    title.numberOfLines = 0;
+
+    UILabel *message = [[UILabel alloc] init];
+    message.translatesAutoresizingMaskIntoConstraints = NO;
+    message.text = self.cardMessage;
+    message.font = [UIFont systemFontOfSize:16];
+    message.textColor = [EZTheme secondaryTextColor];
+    message.textAlignment = NSTextAlignmentCenter;
+    message.numberOfLines = 0;
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[title, message]];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 14;
+    [card addSubview:stack];
+
+    for (NSUInteger i = 0; i < self.cardButtons.count; i++) {
+        NSDictionary *spec = self.cardButtons[i];
+        UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+        button.translatesAutoresizingMaskIntoConstraints = NO;
+        button.tag = (NSInteger)i;
+        [button setTitle:spec[@"title"] forState:UIControlStateNormal];
+        button.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+        button.titleLabel.numberOfLines = 0;
+        button.titleLabel.textAlignment = NSTextAlignmentCenter;
+        button.layer.cornerRadius = 16;
+        NSString *style = spec[@"style"] ?: @"secondary";
+        if ([style isEqualToString:@"primary"]) {
+            button.backgroundColor = [EZTheme goldColor];
+            [button setTitleColor:[EZTheme userBubbleTextColor] forState:UIControlStateNormal];
+        } else if ([style isEqualToString:@"destructive"]) {
+            button.backgroundColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.14];
+            button.layer.borderWidth = 1;
+            button.layer.borderColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.65].CGColor;
+            [button setTitleColor:[UIColor systemRedColor] forState:UIControlStateNormal];
+        } else {
+            button.backgroundColor = [[UIColor whiteColor] colorWithAlphaComponent:0.06];
+            button.layer.borderWidth = 1;
+            button.layer.borderColor = [EZTheme hairlineColor].CGColor;
+            [button setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
+        }
+        [button addTarget:self action:@selector(cardButtonTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [stack addArrangedSubview:button];
+        [button.heightAnchor constraintGreaterThanOrEqualToConstant:52].active = YES;
+    }
+
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [card.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [card.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
+        [card.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:24],
+        [card.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor constant:-24],
+        [card.widthAnchor constraintLessThanOrEqualToConstant:420],
+        [card.topAnchor constraintGreaterThanOrEqualToAnchor:safe.topAnchor constant:24],
+        [card.bottomAnchor constraintLessThanOrEqualToAnchor:safe.bottomAnchor constant:-24],
+        [stack.topAnchor constraintEqualToAnchor:card.topAnchor constant:26],
+        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:24],
+        [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-24],
+        [stack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-24],
+    ]];
+}
+- (void)cardButtonTapped:(UIButton *)sender {
+    void (^handler)(void) = self.cardButtons[(NSUInteger)sender.tag][@"handler"];
+    [self dismissViewControllerAnimated:YES completion:^{ if (handler) handler(); }];
+}
+@end
+
 // ---------------------------------------------------------------------------
 #pragma mark - Interface
 // ---------------------------------------------------------------------------
@@ -482,11 +579,6 @@ static NSString * const kEZElevenLabsURL         =
             return;
         }
 
-        if ([host.presentedViewController isKindOfClass:UIAlertController.class] &&
-            [viewController isKindOfClass:UIAlertController.class]) {
-            return;
-        }
-
         self.isPresentingDeferredModal = YES;
         [host presentViewController:viewController animated:animated completion:^{
             self.isPresentingDeferredModal = NO;
@@ -494,21 +586,27 @@ static NSString * const kEZElevenLabsURL         =
     });
 }
 
-- (void)showAlert:(NSString *)title message:(NSString *)message {
-    NSString *safeTitle = title.length ? title : NSLocalizedString(@"ElevenLabsClone.Notice", @"Generic alert title");
-    NSString *safeMessage = message.length ? message : @"";
+- (void)showStyledCardWithTitle:(NSString *)title
+                        message:(NSString *)message
+                        buttons:(NSArray<NSDictionary *> *)buttons {
+    EZVoiceCloneCardViewController *card = [[EZVoiceCloneCardViewController alloc] init];
+    card.cardTitle = title.length ? title : NSLocalizedString(@"ElevenLabsClone.Notice", @"Generic alert title");
+    NSString *safeMessage = message ?: @"";
     if (safeMessage.length > 500) {
         safeMessage = [[safeMessage substringToIndex:500] stringByAppendingString:@"..."];
     }
+    card.cardMessage = safeMessage;
+    card.cardButtons = buttons;
+    card.modalPresentationStyle = UIModalPresentationOverFullScreen;
+    card.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
+    [self presentViewControllerSafely:card animated:YES retryCount:8];
+}
 
-    UIAlertController *ac =
-        [UIAlertController alertControllerWithTitle:safeTitle
-                                            message:safeMessage
-                                     preferredStyle:UIAlertControllerStyleAlert];
-    [ac addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"ElevenLabsClone.OK", @"Alert confirmation")
-                                           style:UIAlertActionStyleDefault
-                                         handler:nil]];
-    [self presentViewControllerSafely:ac animated:NO retryCount:8];
+- (void)showAlert:(NSString *)title message:(NSString *)message {
+    [self showStyledCardWithTitle:title message:message buttons:@[
+        @{@"title": NSLocalizedString(@"ElevenLabsClone.OK", @"Alert confirmation"),
+          @"style": @"primary"}
+    ]];
 }
 
 // ---------------------------------------------------------------------------
@@ -885,36 +983,25 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 
 - (void)showCloneRetentionSubscriptionPrompt {
     NSString *title = NSLocalizedString(@"ElevenLabsClone.CloneRetentionTitle", @"Clone retention subscription prompt title");
-    NSString *message = NSLocalizedString(NSLocalizedString(@"ElevenLabsClone.ElevenlabscloneClonestoragemessagev2", nil), @"Clone storage subscription prompt message");
-    // Keep the prompt understandable in existing localizations until their
-    // translated string tables receive these new entries.
+    NSString *message = NSLocalizedString(@"ElevenLabsClone.CloneStorageMessageV2", @"Clone storage subscription prompt message");
     if ([title isEqualToString:@"ElevenLabsClone.CloneRetentionTitle"]) {
         title = NSLocalizedString(@"ElevenLabsClone.KeepYourClone", nil);
     }
-    if ([message isEqualToString:NSLocalizedString(@"ElevenLabsClone.ElevenlabscloneClonestoragemessagev2", nil)]) {
+    if ([message isEqualToString:@"ElevenLabsClone.CloneStorageMessageV2"]) {
         message = NSLocalizedString(@"ElevenLabsClone.YourCloneWasCreatedAndWill", nil);
     }
-    UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:title
-                         message:message
-                  preferredStyle:UIAlertControllerStyleAlert];
-    NSString *laterTitle = NSLocalizedString(@"ElevenLabsClone.AskMeLater", @"Subscription alert ask later button");
-    if ([laterTitle isEqualToString:@"ElevenLabsClone.AskMeLater"]) {
-        laterTitle = NSLocalizedString(@"ElevenLabsClone.AskMeLater", nil);
-    }
-    [alert addAction:[UIAlertAction actionWithTitle:laterTitle
-                                              style:UIAlertActionStyleCancel
-                                            handler:nil]];
     __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"ElevenLabsClone.ViewPlans", @"Subscription alert plans button")
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(__unused UIAlertAction *action) {
-        __strong typeof(weakSelf) self = weakSelf;
-        if (!self) return;
-        [self.navigationController pushViewController:[[EZCoinStoreViewController alloc] init]
-                                             animated:YES];
-    }]];
-    [self presentViewControllerSafely:alert animated:YES retryCount:3];
+    [self showStyledCardWithTitle:title message:message buttons:@[
+        @{@"title": NSLocalizedString(@"ElevenLabsClone.ViewPlans", @"Subscription alert plans button"),
+          @"style": @"primary",
+          @"handler": ^{
+              __strong typeof(weakSelf) self = weakSelf;
+              if (!self) return;
+              [self.navigationController pushViewController:[[EZCoinStoreViewController alloc] init] animated:YES];
+          }},
+        @{@"title": NSLocalizedString(@"ElevenLabsClone.AskMeLater", @"Subscription alert ask later button"),
+          @"style": @"secondary"}
+    ]];
 }
 
 - (void)promptForSubscriptionAfterCloneIfNeeded {
@@ -929,18 +1016,15 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         }];
 }
 
-- (void)showCloneSuccessWithVoiceID:(NSString *)voiceID slotInfo:(NSString *)slotInfo {
-    UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:NSLocalizedString(@"ElevenLabsClone.VoiceCloned", @"Voice cloned success alert title")
-                         message:[NSString stringWithFormat:NSLocalizedString(@"ElevenLabsClone.VoiceClonedMessage", @"Voice cloned success alert message format"), voiceID, slotInfo]
-                  preferredStyle:UIAlertControllerStyleAlert];
+- (void)showCloneSuccessWithName:(NSString *)name slotInfo:(NSString *)slotInfo {
     __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"ElevenLabsClone.OK", @"Alert confirmation")
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(__unused UIAlertAction *action) {
-        [weakSelf promptForSubscriptionAfterCloneIfNeeded];
-    }]];
-    [self presentViewControllerSafely:alert animated:YES retryCount:3];
+    [self showStyledCardWithTitle:NSLocalizedString(@"ElevenLabsClone.VoiceCloned", @"Voice cloned success title")
+                          message:[NSString stringWithFormat:NSLocalizedString(@"ElevenLabsClone.VoiceClonedMessage", @"Voice cloned success message format"), name ?: @"", slotInfo ?: @""]
+                          buttons:@[
+        @{@"title": NSLocalizedString(@"ElevenLabsClone.OK", @"Alert confirmation"),
+          @"style": @"primary",
+          @"handler": ^{ [weakSelf promptForSubscriptionAfterCloneIfNeeded]; }}
+    ]];
 }
 
 - (void)uploadClone:(id)sender {
@@ -1172,7 +1256,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                 ? [NSString stringWithFormat:NSLocalizedString(@"ElevenLabsClone.SlotsUsedFormat", @"Voice clone slots used format"),
                    (long)slotsUsed, (long)slotsLimit]
                 : @"";
-            [self showCloneSuccessWithVoiceID:voiceID slotInfo:slotInfo];
+            [self showCloneSuccessWithName:name slotInfo:slotInfo];
             EZLogf(EZLogLevelInfo, @"CLONE", @"Created voice %@", voiceID);
         });
     }];
@@ -1432,9 +1516,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     CGFloat delW = 72.0;
     UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 54)];
 
-    NSString *name    = voice[@"name"] ?: NSLocalizedString(@"ElevenLabsClone.UnnamedVoice", @"Fallback voice name");
-    NSString *voiceID = voice[@"voice_id"] ?: voice[@"id"] ?: @"";
-    NSString *cat     = voice[@"category"] ?: @"";
+    NSString *name = voice[@"name"] ?: NSLocalizedString(@"ElevenLabsClone.UnnamedVoice", @"Fallback voice name");
 
     UILabel *nameLbl = [[UILabel alloc]
         initWithFrame:CGRectMake(m, 7, vw - m * 2 - delW - 8, 20)];
@@ -1447,17 +1529,9 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     nameLbl.lineBreakMode = NSLineBreakByTruncatingTail;
     [row addSubview:nameLbl];
 
-    // Show a truncated voice ID + category tag
-    NSString *shortID = voiceID.length > 14
-        ? [NSString stringWithFormat:@"%@…", [voiceID substringToIndex:14]]
-        : voiceID;
     UILabel *detailLbl = [[UILabel alloc]
         initWithFrame:CGRectMake(m, 29, vw - m * 2 - delW - 8, 16)];
-    detailLbl.adjustsFontSizeToFitWidth = YES;
-    detailLbl.minimumScaleFactor = 0.5;
-    detailLbl.text = cat.length
-        ? [NSString stringWithFormat:@"%@  ·  %@", shortID, cat]
-        : shortID;
+    detailLbl.text = NSLocalizedString(@"ElevenLabsClone.ClonedStatus", @"Cloned voice status");
     detailLbl.font = [UIFont systemFontOfSize:11];
     detailLbl.textColor = [EZTheme secondaryTextColor];
     detailLbl.numberOfLines = 1;
@@ -1489,21 +1563,16 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSString *displayName = voice[@"name"] ?: NSLocalizedString(@"ElevenLabsClone.ThisVoice", @"Fallback voice reference");
     NSString *voiceID     = voice[@"voice_id"] ?: voice[@"id"];
 
-    UIAlertController *ac =
-        [UIAlertController alertControllerWithTitle:NSLocalizedString(@"ElevenLabsClone.DeleteVoice", @"Delete voice confirmation title")
-                                            message:[NSString stringWithFormat:
-                                                     NSLocalizedString(@"ElevenLabsClone.DeleteVoiceMessage", @"Delete voice confirmation message format"),
-                                                     displayName]
-                                     preferredStyle:UIAlertControllerStyleAlert];
-    [ac addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"ElevenLabsClone.Cancel", @"Cancel deletion button")
-                                           style:UIAlertActionStyleCancel
-                                         handler:nil]];
-    [ac addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"ElevenLabsClone.Delete", @"Delete voice button")
-                                           style:UIAlertActionStyleDestructive
-                                         handler:^(UIAlertAction *action) {
-        [self deleteVoiceWithID:voiceID atIndex:index];
-    }]];
-    [self presentViewControllerSafely:ac animated:NO retryCount:8];
+    __weak typeof(self) weakSelf = self;
+    [self showStyledCardWithTitle:NSLocalizedString(@"ElevenLabsClone.DeleteVoice", @"Delete voice confirmation title")
+                          message:[NSString stringWithFormat:NSLocalizedString(@"ElevenLabsClone.DeleteVoiceMessage", @"Delete voice confirmation message format"), displayName]
+                          buttons:@[
+        @{@"title": NSLocalizedString(@"ElevenLabsClone.Delete", @"Delete voice button"),
+          @"style": @"destructive",
+          @"handler": ^{ [weakSelf deleteVoiceWithID:voiceID atIndex:index]; }},
+        @{@"title": NSLocalizedString(@"ElevenLabsClone.Cancel", @"Cancel deletion button"),
+          @"style": @"secondary"}
+    ]];
 }
 
 - (void)deleteVoiceWithID:(NSString *)voiceID atIndex:(NSUInteger)index {

@@ -300,8 +300,9 @@
 "ElevenLabsClone.CloneFailed" = "複製失敗";
 "ElevenLabsClone.NoVoiceID" = "回應中沒有語音 ID。";
 "ElevenLabsClone.SlotsUsedFormat" = "\n已用名額：%ld / %ld";
+"ElevenLabsClone.ClonedStatus" = "已複製";
 "ElevenLabsClone.VoiceCloned" = "語音已複製";
-"ElevenLabsClone.VoiceClonedMessage" = "語音 ID：%@%@";
+"ElevenLabsClone.VoiceClonedMessage" = "\"%@\"%@";
 "ElevenLabsClone.CloneRetentionTitle" = "保留你的複製語音";
 "ElevenLabsClone.CloneRetentionMessage" = "你的複製語音是使用金幣建立的。若沒有有效的訂閱，複製語音可能會在 7 天後被刪除，以騰出名額給訂閱者。";
 "ElevenLabsClone.UnnamedVoice" = "未命名語音";

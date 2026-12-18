@@ -300,8 +300,9 @@
 "ElevenLabsClone.CloneFailed" = "Ошибка клонирования";
 "ElevenLabsClone.NoVoiceID" = "В ответе отсутствует идентификатор голоса.";
 "ElevenLabsClone.SlotsUsedFormat" = "\nИспользуемые слоты: %ld / %ld";
+"ElevenLabsClone.ClonedStatus" = "Клонирован";
 "ElevenLabsClone.VoiceCloned" = "Голос клонирован";
-"ElevenLabsClone.VoiceClonedMessage" = "Идентификатор голоса: %@%@";
+"ElevenLabsClone.VoiceClonedMessage" = "\"%@\"%@";
 "ElevenLabsClone.UnnamedVoice" = "Безымянный голос";
 "ElevenLabsClone.NoClonedVoices" = "Клонированных голосов не найдено. Запишите и загрузите, чтобы создать его.";
 "ElevenLabsClone.ShowingVoicesFormat" = "Показано %lu из %lu голосов";

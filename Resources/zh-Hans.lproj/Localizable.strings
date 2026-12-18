@@ -290,8 +290,9 @@
 "ElevenLabsClone.CloneFailed" = "克隆失败";
 "ElevenLabsClone.NoVoiceID" = "响应中没有声音 ID。";
 "ElevenLabsClone.SlotsUsedFormat" = "\n已用名额：%ld / %ld";
+"ElevenLabsClone.ClonedStatus" = "已克隆";
 "ElevenLabsClone.VoiceCloned" = "声音已克隆";
-"ElevenLabsClone.VoiceClonedMessage" = "声音 ID：%@%@";
+"ElevenLabsClone.VoiceClonedMessage" = "\"%@\"%@";
 "ElevenLabsClone.UnnamedVoice" = "未命名声音";
 "ElevenLabsClone.NoClonedVoices" = "未找到已克隆声音。录制并上传样本以创建一个。";
 "ElevenLabsClone.ShowingVoicesFormat" = "正在显示 %lu / %lu 个声音";
