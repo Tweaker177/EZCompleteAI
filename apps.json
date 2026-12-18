@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.59",
+          "buildVersion": "7.2.59",
+          "date": "2026-12-18",
+          "localizedDescription": "## What's Changed\n* Wild Safari: sync app odds and paytable with server by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/663\n* Slots: Plunder control layout everywhere — lines fixed at max, Odds in controls row by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/664\n* Free coins notification opens store and claims by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/665\n* Plunder odds: hook pays and bonus frequency by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/666\n* Update README website and store links by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/668\n* Lucky Gat backdrop art by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/667\n* Main menu: Slots card uses Classic art instead of Penny by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/669\n* Chat: ask GPT-6.3 Astra about a video (video_read) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/670\n* Free-coins notification: claim after manual login, foreground banner only for that reminder by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/671\n* Sound editor: reverb/echo audible in editor preview by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/672\n* Purchase gating: dubbing, image quality, sound editor and chat export by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/673\n* Slots: replace WINNER banners with gold count-up celebration by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/674\n* Compact the dubbing Create screen by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/675\n* Roulette: split/street/corner/line inside bets, tap a chip to take that bet back by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/676\n* Landscape slot layout: reels maximized, side-rail controls by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/677\n* WINNER count-up scrim + landscape: bigger reels, balance…",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.59/EZCompleteUI-7.2.59-release.ipa",
+          "size": 16618221,
+          "sha256": "f0ad2f5451580eb7daca0239e34e45e9e1b5652350299b181a074386adc313cc",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.57",
           "buildVersion": "7.2.57",
           "date": "2026-12-17",
