@@ -2069,13 +2069,14 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     BOOL landscape = CGRectGetWidth(hostView.bounds) > CGRectGetHeight(hostView.bounds);
     if (landscape) {
         // Compact band between the 140pt title/balance rail and the
-        // 150pt controls rail, above the chat bar. The machine fills
-        // the middle in landscape, so the band sits over its lower
-        // edge on the feathered scrim — never over title or balance.
+        // 150pt controls rail, centred over the reels (a touch above
+        // mid-height) on the feathered scrim — never over title,
+        // balance or the controls, and clear of the chat bar.
         CGFloat width = MIN(560, MAX(300, CGRectGetWidth(safe) - 282));
         CGFloat height = 96;
         return CGRectMake(CGRectGetMidX(safe) - 5 - width / 2,
-                          CGRectGetMaxY(safe) - 48 - height, width, height);
+                          MAX(CGRectGetMinY(safe) + 8, CGRectGetMidY(safe) - 10 - height / 2),
+                          width, height);
     }
     // Portrait: in the empty space below the reels/message, ending
     // just above the Bet/Odds/Max row — the controls and Spin sit in
