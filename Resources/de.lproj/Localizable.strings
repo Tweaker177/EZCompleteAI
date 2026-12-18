@@ -829,6 +829,7 @@
 "BRBlackjack.Idle" = "Platziere einen Einsatz, um eine Runde zu starten.";
 "BRBlackjack.Joining" = "Nehme Platz…";
 "BRBlackjack.Leave" = "Verlassen";
+"BRBlackjack.Deck" = "Kartendeck";
 "BRBlackjack.LeaveMessage" = "Deine Hand hält automatisch und wird ausgezahlt, wenn sie gewinnt.";
 "BRBlackjack.LeaveTitle" = "Mitten in der Hand verlassen?";
 "BRBlackjack.NotEnough" = "Nicht genug Münzen";

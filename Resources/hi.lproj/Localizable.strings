@@ -829,6 +829,7 @@
 "BRBlackjack.Idle" = "राउंड शुरू करने के लिए दांव लगाएं।";
 "BRBlackjack.Joining" = "सीट ले रहे हैं…";
 "BRBlackjack.Leave" = "छोड़ें";
+"BRBlackjack.Deck" = "ताश की गड्डी";
 "BRBlackjack.LeaveMessage" = "आपका हाथ अपने आप रुक जाएगा और जीतने पर भुगतान होगा।";
 "BRBlackjack.LeaveTitle" = "हाथ के बीच में छोड़ें?";
 "BRBlackjack.NotEnough" = "सिक्के पर्याप्त नहीं हैं";

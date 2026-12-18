@@ -829,6 +829,7 @@
 "BRBlackjack.Idle" = "Piazza una puntata per iniziare un round.";
 "BRBlackjack.Joining" = "Presa del posto…";
 "BRBlackjack.Leave" = "Esci";
+"BRBlackjack.Deck" = "Mazzo";
 "BRBlackjack.LeaveMessage" = "La tua mano starà automaticamente e verrà pagata se vince.";
 "BRBlackjack.LeaveTitle" = "Uscire a metà mano?";
 "BRBlackjack.NotEnough" = "Monete insufficienti";

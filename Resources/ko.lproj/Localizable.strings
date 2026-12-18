@@ -869,6 +869,7 @@
 "BRBlackjack.Idle" = "베팅하면 라운드가 시작됩니다.";
 "BRBlackjack.Joining" = "자리에 앉는 중…";
 "BRBlackjack.Leave" = "나가기";
+"BRBlackjack.Deck" = "덱";
 "BRBlackjack.LeaveMessage" = "패는 자동으로 스탠드 처리되며, 이기면 지급됩니다.";
 "BRBlackjack.LeaveTitle" = "핸드 도중에 나가시겠습니까?";
 "BRBlackjack.NotEnough" = "코인이 부족합니다";

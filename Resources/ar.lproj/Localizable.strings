@@ -829,6 +829,7 @@
 "BRBlackjack.Idle" = "ضع رهانًا لبدء جولة.";
 "BRBlackjack.Joining" = "جارٍ أخذ مقعد…";
 "BRBlackjack.Leave" = "مغادرة";
+"BRBlackjack.Deck" = "مجموعة الورق";
 "BRBlackjack.LeaveMessage" = "ستتوقف يدك تلقائيًا وسيتم دفعها إذا فازت.";
 "BRBlackjack.LeaveTitle" = "المغادرة في منتصف اليد؟";
 "BRBlackjack.NotEnough" = "عملات غير كافية";

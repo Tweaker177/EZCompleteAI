@@ -869,6 +869,7 @@
 "BRBlackjack.Idle" = "Tur başlatmak için bahis koy.";
 "BRBlackjack.Joining" = "Yerine oturuluyor…";
 "BRBlackjack.Leave" = "Ayrıl";
+"BRBlackjack.Deck" = "Deste";
 "BRBlackjack.LeaveMessage" = "Elin otomatik olarak kalır ve kazanırsa ödeme yapılır.";
 "BRBlackjack.LeaveTitle" = "Elin ortasında ayrıl?";
 "BRBlackjack.NotEnough" = "Yeterli jeton yok";

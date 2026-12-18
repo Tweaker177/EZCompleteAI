@@ -829,6 +829,7 @@
 "BRBlackjack.Idle" = "วางเดิมพันเพื่อเริ่มรอบ";
 "BRBlackjack.Joining" = "กำลังนั่งที่โต๊ะ…";
 "BRBlackjack.Leave" = "ออก";
+"BRBlackjack.Deck" = "สำรับไพ่";
 "BRBlackjack.LeaveMessage" = "มือของคุณจะหยุดโดยอัตโนมัติและยังได้รับเงินหากชนะ";
 "BRBlackjack.LeaveTitle" = "ออกกลางมือ?";
 "BRBlackjack.NotEnough" = "เหรียญไม่พอ";

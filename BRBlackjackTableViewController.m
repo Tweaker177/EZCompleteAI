@@ -181,9 +181,11 @@ static UIView *BRBlackjackCardView(NSInteger cardID, CGFloat width) {
     card.clipsToBounds = YES;
     card.font = [UIFont systemFontOfSize:width * 0.42 weight:UIFontWeightHeavy];
     if (cardID < 0) {
-        card.backgroundColor = [UIColor colorWithRed:.22 green:.10 blue:.45 alpha:1];
-        card.text = @"?";
-        card.textColor = [UIColor colorWithWhite:1 alpha:.7];
+        card.backgroundColor = [UIColor colorWithRed:.30 green:.08 blue:.38 alpha:1];
+        card.text = @"♠";
+        card.textColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:.85];
+        card.layer.borderWidth = MAX(2, width * 0.045);
+        card.layer.borderColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:.9].CGColor;
         card.accessibilityLabel = NSLocalizedString(@"BRBlackjackTable.FaceDownCard", nil);
     } else {
         BOOL red = (cardID / 13) == 1 || (cardID / 13) == 2;
@@ -538,6 +540,22 @@ static const NSInteger kMaxManifestAttempts = 8;
 @property (nonatomic, strong) UIView *dealerBubble;
 @property (nonatomic, strong) UILabel *dealerBubbleLabel;
 @property (nonatomic, strong) UIStackView *dealerCardsStack;
+@property (nonatomic, strong) UIView *deckView;
+@property (nonatomic, strong) NSLayoutConstraint *deckWidthConstraint;
+@property (nonatomic, strong) NSLayoutConstraint *deckHeightConstraint;
+// Deal animation bookkeeping: which cards are already on the felt, so only
+// newly dealt cards fly from the deck.
+@property (nonatomic, strong) NSMutableSet<NSString *> *knownCardKeys;
+@property (nonatomic, strong) NSMutableSet<NSString *> *currentCardKeys;
+@property (nonatomic, strong) NSMutableArray<NSDictionary *> *pendingDealAnimations;
+@property (nonatomic, strong) NSMutableArray<UIView *> *dealClones;
+@property (nonatomic) BOOL dealSeeded;
+@property (nonatomic) BOOL dealAnimating;
+@property (nonatomic) BOOL dealRenderDeferred;
+@property (nonatomic) NSInteger dealRound;
+@property (nonatomic) BOOL prevHoleHidden;
+@property (nonatomic, strong) NSMutableSet<NSNumber *> *prevSplitSeats;
+@property (nonatomic) NSInteger dealGeneration;
 @property (nonatomic, strong) UILabel *dealerTotalLabel;
 @property (nonatomic, strong) UIScrollView *seatsScroll;
 @property (nonatomic, strong) UIStackView *seatsStack;
@@ -573,6 +591,12 @@ static const NSInteger kMaxManifestAttempts = 8;
         _lastLineSeq = -1;
         _lastSettledRound = -1;
         _tableState = @{};
+        _knownCardKeys = [NSMutableSet set];
+        _currentCardKeys = [NSMutableSet set];
+        _pendingDealAnimations = [NSMutableArray array];
+        _dealClones = [NSMutableArray array];
+        _prevSplitSeats = [NSMutableSet set];
+        _dealRound = -1;
         _dealerVoiceMuted = [[NSUserDefaults standardUserDefaults] boolForKey:kDealerVoiceMutedKey];
     }
     return self;
@@ -639,7 +663,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     [self.dealerAudioPlayer stop];
 }
 
-- (void)appWillResignActive { [self stopTimers]; [self stopDealerAudio]; }
+- (void)appWillResignActive { [self stopTimers]; [self stopDealerAudio]; [self skipDealAnimation]; }
 
 - (void)appDidBecomeActive {
     if (self.viewIfLoaded.window == nil || self.leaving) return;
@@ -757,11 +781,33 @@ static const NSInteger kMaxManifestAttempts = 8;
     self.dealerCardsStack.alignment = UIStackViewAlignmentCenter;
     self.dealerCardsHeightConstraint = [self.dealerCardsStack.heightAnchor constraintEqualToConstant:kDealerCardWidth * 1.4];
     self.dealerCardsHeightConstraint.active = YES;
-    UIStackView *dealerRow = [[UIStackView alloc] initWithArrangedSubviews:@[avatarColumn, self.dealerCardsStack]];
+    // The shoe/deck sits beside the dealer; dealt cards fly from it.
+    self.deckView = [UIView new];
+    self.deckView.translatesAutoresizingMaskIntoConstraints = NO;
+    for (NSInteger i = 2; i >= 0; i--) {
+        UIView *back = BRBlackjackCardView(-1, kDealerCardWidth * 0.72);
+        back.translatesAutoresizingMaskIntoConstraints = YES;
+        back.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        back.frame = CGRectMake(i * 2.5, i * 2.5, kDealerCardWidth * 0.72, kDealerCardWidth * 0.72 * 1.4);
+        back.layer.shadowColor = UIColor.blackColor.CGColor;
+        back.layer.shadowOpacity = .35;
+        back.layer.shadowRadius = 3;
+        back.layer.shadowOffset = CGSizeMake(1, 2);
+        [self.deckView addSubview:back];
+    }
+    self.deckWidthConstraint = [self.deckView.widthAnchor constraintEqualToConstant:kDealerCardWidth * 0.72 + 6];
+    self.deckHeightConstraint = [self.deckView.heightAnchor constraintEqualToConstant:kDealerCardWidth * 0.72 * 1.4 + 6];
+    [NSLayoutConstraint activateConstraints:@[self.deckWidthConstraint, self.deckHeightConstraint]];
+    self.deckView.isAccessibilityElement = YES;
+    self.deckView.accessibilityLabel = NSLocalizedStringWithDefaultValue(@"BRBlackjack.Deck", nil, NSBundle.mainBundle, @"Deck", nil);
+    UIStackView *dealerRow = [[UIStackView alloc] initWithArrangedSubviews:@[avatarColumn, self.dealerCardsStack, self.deckView]];
     dealerRow.translatesAutoresizingMaskIntoConstraints = NO;
     dealerRow.spacing = 16;
     dealerRow.alignment = UIStackViewAlignmentCenter;
     [self.view addSubview:dealerRow];
+    UITapGestureRecognizer *skipTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(skipDealAnimation)];
+    skipTap.cancelsTouchesInView = NO;
+    [self.view addGestureRecognizer:skipTap];
 
     self.dealerTotalLabel = [self labelWithSize:18 weight:UIFontWeightHeavy color:UIColor.whiteColor];
     self.dealerTotalLabel.textAlignment = NSTextAlignmentCenter;
@@ -1118,10 +1164,128 @@ static const NSInteger kMaxManifestAttempts = 8;
 }
 
 - (void)fillCardStack:(UIStackView *)stack cards:(NSArray *)cards hiddenExtra:(BOOL)hidden width:(CGFloat)width overlap:(CGFloat)overlap {
+    [self fillCardStack:stack cards:cards hiddenExtra:hidden width:width overlap:overlap keyPrefix:nil orderBase:0];
+}
+
+/// keyPrefix identifies the hand (@"dealer", @"seat3h0"); orderBase orders the
+/// initial deal (first cards around the table, dealer last, then second cards).
+- (void)fillCardStack:(UIStackView *)stack cards:(NSArray *)cards hiddenExtra:(BOOL)hidden width:(CGFloat)width overlap:(CGFloat)overlap keyPrefix:(NSString *)keyPrefix orderBase:(NSInteger)orderBase {
     [self clearStack:stack];
     stack.spacing = -overlap;
-    for (id card in cards) [stack addArrangedSubview:BRBlackjackCardView(BRBlackjackInt(card), width)];
-    if (hidden) [stack addArrangedSubview:BRBlackjackCardView(-1, width)];
+    NSInteger index = 0;
+    for (id card in cards) {
+        NSInteger cardID = BRBlackjackInt(card);
+        UIView *cardView = BRBlackjackCardView(cardID, width);
+        [stack addArrangedSubview:cardView];
+        if (keyPrefix) {
+            NSString *key = [NSString stringWithFormat:@"%@:%ld:%ld", keyPrefix, (long)index, (long)cardID];
+            [self noteCardKey:key view:cardView cardID:cardID width:width order:orderBase + index * 100];
+        }
+        index++;
+    }
+    if (hidden) {
+        UIView *hole = BRBlackjackCardView(-1, width);
+        [stack addArrangedSubview:hole];
+        if (keyPrefix) {
+            NSString *key = [NSString stringWithFormat:@"%@:%ld:hole", keyPrefix, (long)index];
+            [self noteCardKey:key view:hole cardID:-1 width:width order:orderBase + index * 100];
+        }
+    }
+}
+
+- (void)noteCardKey:(NSString *)key view:(UIView *)view cardID:(NSInteger)cardID width:(CGFloat)width order:(NSInteger)order {
+    [self.currentCardKeys addObject:key];
+    if ([self.knownCardKeys containsObject:key]) return;
+    [self.knownCardKeys addObject:key];
+    if (!self.dealSeeded || UIAccessibilityIsReduceMotionEnabled()) return;
+    // The hole card flipping face-up animates in place, not from the deck.
+    BOOL flipInPlace = [key hasPrefix:@"dealer:1:"] && cardID >= 0 && self.prevHoleHidden;
+    view.alpha = 0;
+    [self.pendingDealAnimations addObject:@{ @"view": view, @"cardID": @(cardID), @"width": @(width),
+                                              @"order": @(order), @"flip": @(flipInPlace) }];
+}
+
+/// Tap anywhere skips the dealing pace: clones vanish, cards land instantly.
+- (void)skipDealAnimation {
+    if (!self.dealAnimating) return;
+    self.dealGeneration++;
+    for (UIView *clone in self.dealClones) [clone removeFromSuperview];
+    [self.dealClones removeAllObjects];
+    for (NSDictionary *item in self.pendingDealAnimations) ((UIView *)item[@"view"]).alpha = 1;
+    [self.pendingDealAnimations removeAllObjects];
+    self.dealAnimating = NO;
+    if (self.dealRenderDeferred) { self.dealRenderDeferred = NO; [self renderTableCards]; }
+}
+
+- (void)runPendingDealAnimations {
+    if (self.pendingDealAnimations.count == 0) return;
+    [self.view layoutIfNeeded];
+    NSArray<NSDictionary *> *items = [self.pendingDealAnimations sortedArrayUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+        return [a[@"order"] compare:b[@"order"]];
+    }];
+    [self.pendingDealAnimations removeAllObjects];
+    self.dealAnimating = YES;
+    NSInteger generation = ++self.dealGeneration;
+    CGRect deckFrame = [self.deckView convertRect:self.deckView.bounds toView:self.view];
+    __block NSInteger remaining = (NSInteger)items.count;
+    NSTimeInterval stagger = items.count > 1 ? 0.17 : 0;
+    [items enumerateObjectsUsingBlock:^(NSDictionary *item, NSUInteger idx, BOOL *stop) {
+        UIView *target = item[@"view"];
+        NSInteger cardID = [item[@"cardID"] integerValue];
+        CGFloat width = [item[@"width"] doubleValue];
+        BOOL flipInPlace = [item[@"flip"] boolValue];
+        CGRect targetFrame = [target convertRect:target.bounds toView:self.view];
+        if (CGRectIsEmpty(targetFrame)) { target.alpha = 1; if (--remaining == 0) [self finishDealAnimation:generation]; return; }
+        UIView *clone = [UIView new];
+        clone.frame = flipInPlace ? targetFrame : deckFrame;
+        clone.layer.shadowColor = UIColor.blackColor.CGColor;
+        clone.layer.shadowOpacity = .4;
+        clone.layer.shadowRadius = 5;
+        clone.layer.shadowOffset = CGSizeMake(2, 4);
+        clone.userInteractionEnabled = NO;
+        UIView *back = BRBlackjackCardView(-1, width);
+        back.translatesAutoresizingMaskIntoConstraints = YES;
+        back.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        back.frame = clone.bounds;
+        [clone addSubview:back];
+        [self.view addSubview:clone];
+        [self.dealClones addObject:clone];
+        NSTimeInterval delay = idx * stagger;
+        void (^land)(void) = ^{
+            if (generation != self.dealGeneration) return;
+            target.alpha = 1;
+            [clone removeFromSuperview];
+            [self.dealClones removeObject:clone];
+            if (--remaining == 0) [self finishDealAnimation:generation];
+        };
+        void (^flip)(void) = ^{
+            if (generation != self.dealGeneration) return;
+            if (cardID < 0) { land(); return; } // hole card lands face-down
+            UIView *face = BRBlackjackCardView(cardID, width);
+            face.translatesAutoresizingMaskIntoConstraints = YES;
+            face.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+            face.frame = clone.bounds;
+            [UIView transitionWithView:clone duration:.28 options:UIViewAnimationOptionTransitionFlipFromLeft animations:^{
+                [back removeFromSuperview];
+                [clone addSubview:face];
+            } completion:^(BOOL done) { land(); }];
+        };
+        if (flipInPlace) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), flip);
+        } else {
+            clone.transform = CGAffineTransformMakeRotation(-.12);
+            [UIView animateWithDuration:.38 delay:delay options:UIViewAnimationOptionCurveEaseOut animations:^{
+                clone.frame = targetFrame;
+                clone.transform = CGAffineTransformIdentity;
+            } completion:^(BOOL done) { flip(); }];
+        }
+    }];
+}
+
+- (void)finishDealAnimation:(NSInteger)generation {
+    if (generation != self.dealGeneration) return;
+    self.dealAnimating = NO;
+    if (self.dealRenderDeferred) { self.dealRenderDeferred = NO; [self renderTableCards]; }
 }
 
 - (void)renderTable {
@@ -1201,6 +1365,8 @@ static const NSInteger kMaxManifestAttempts = 8;
     self.dealerNameLabel.font = [UIFont systemFontOfSize:12 * MIN(dealerScale, 1.3) weight:UIFontWeightBold];
     self.dealerTotalLabel.font = [UIFont systemFontOfSize:18 * dealerScale weight:UIFontWeightHeavy];
     self.dealerCardsHeightConstraint.constant = kDealerCardWidth * dealerScale * 1.4;
+    self.deckWidthConstraint.constant = kDealerCardWidth * dealerScale * 0.72 + 6;
+    self.deckHeightConstraint.constant = kDealerCardWidth * dealerScale * 0.72 * 1.4 + 6;
     self.seatsHeightConstraint.constant = kSeatPanelHeight * scale;
     return YES;
 }
@@ -1213,7 +1379,32 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 /// Draws the dealer's hand and every seat at the current scale.
 - (void)renderTableCards {
+    // While cards are flying, hold the felt still; the newest state renders
+    // when the deal lands (or instantly on tap-skip).
+    if (self.dealAnimating) { self.dealRenderDeferred = YES; return; }
     NSDictionary *tableInfo = BRBlackjackDict(self.tableState[@"table"]);
+    NSInteger round = BRBlackjackInt(tableInfo[@"round_no"]);
+    if (self.dealSeeded && round != self.dealRound) {
+        [self.knownCardKeys removeAllObjects];
+        [self.prevSplitSeats removeAllObjects];
+        self.prevHoleHidden = NO;
+    }
+    self.dealRound = round;
+    [self.currentCardKeys removeAllObjects];
+    // A split moves the second card to hand 2 — that card slides, it is not
+    // dealt again, so pre-mark it known; only the new card to hand 1 flies.
+    for (NSDictionary *seat in BRBlackjackArray(self.tableState[@"seats"])) {
+        NSDictionary *second = BRBlackjackDict(seat[@"hand2"]);
+        NSNumber *seatNo = @(BRBlackjackInt(seat[@"seat_no"]));
+        if (second.count > 0 && ![self.prevSplitSeats containsObject:seatNo]) {
+            [self.prevSplitSeats addObject:seatNo];
+            NSArray *moved = BRBlackjackArray(second[@"cards"]);
+            if (moved.count > 0) {
+                [self.knownCardKeys addObject:[NSString stringWithFormat:@"seat%ldh1:0:%ld",
+                    (long)seatNo.integerValue, (long)BRBlackjackInt(moved[0])]];
+            }
+        }
+    }
     NSDictionary *dealer = BRBlackjackDict(self.tableState[@"dealer"]);
     CGFloat dealerScale = [self dealerScale];
 
@@ -1223,12 +1414,12 @@ static const NSInteger kMaxManifestAttempts = 8;
     CGFloat dealerCardWidth = kDealerCardWidth * dealerScale;
     CGFloat overlap = 12 * dealerScale;
     NSInteger shownCards = (NSInteger)dealerCards.count + (holeHidden ? 1 : 0);
-    CGFloat roomForCards = self.view.safeAreaLayoutGuide.layoutFrame.size.width - 16 - kDealerAvatarSize * dealerScale - 16;
+    CGFloat roomForCards = self.view.safeAreaLayoutGuide.layoutFrame.size.width - 16 - kDealerAvatarSize * dealerScale - 16 - (kDealerCardWidth * dealerScale * 0.72 + 6) - 16;
     if (shownCards > 1 && roomForCards > dealerCardWidth) {
         CGFloat fittingStep = (roomForCards - dealerCardWidth) / (shownCards - 1);
         overlap = MIN(dealerCardWidth * 0.75, MAX(overlap, dealerCardWidth - fittingStep));
     }
-    [self fillCardStack:self.dealerCardsStack cards:dealerCards hiddenExtra:holeHidden width:dealerCardWidth overlap:overlap];
+    [self fillCardStack:self.dealerCardsStack cards:dealerCards hiddenExtra:holeHidden width:dealerCardWidth overlap:overlap keyPrefix:@"dealer" orderBase:90];
     id dealerTotal = dealer[@"total"];
     self.dealerTotalLabel.text = [dealerTotal isKindOfClass:[NSNumber class]] ? [NSString stringWithFormat:@"%@", dealerTotal] : @"";
 
@@ -1244,6 +1435,12 @@ static const NSInteger kMaxManifestAttempts = 8;
     }
     [self.seatsStack addArrangedSubview:trailingSpacer];
     [leadingSpacer.widthAnchor constraintEqualToAnchor:trailingSpacer.widthAnchor].active = YES;
+    self.prevHoleHidden = holeHidden;
+    // Forget cards no longer on the felt (split moves, cleared rounds) so a
+    // later card landing in the same slot still deals in.
+    self.knownCardKeys = [self.currentCardKeys mutableCopy];
+    if (!self.dealSeeded) self.dealSeeded = YES;
+    [self runPendingDealAnimations];
 }
 
 /// Seat total stake: both hands after a split, otherwise the single bet.
@@ -1263,12 +1460,12 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 /// One hand: its cards and a summary line (total, stake, result). Works for a
 /// seat dictionary (first hand) and for seat["hand2"] because they share key names.
-- (UIView *)handBlockForHand:(NSDictionary *)hand cardWidth:(CGFloat)cardWidth marker:(BOOL)marker showResult:(BOOL)showResult {
+- (UIView *)handBlockForHand:(NSDictionary *)hand cardWidth:(CGFloat)cardWidth marker:(BOOL)marker showResult:(BOOL)showResult keyPrefix:(NSString *)keyPrefix orderBase:(NSInteger)orderBase {
     NSArray *cards = BRBlackjackArray(hand[@"cards"]);
     UIStackView *cardStack = [UIStackView new];
     cardStack.translatesAutoresizingMaskIntoConstraints = NO;
     cardStack.alignment = UIStackViewAlignmentCenter;
-    [self fillCardStack:cardStack cards:cards hiddenExtra:NO width:cardWidth overlap:cards.count > 5 ? cardWidth * 0.65 : (cards.count > 3 ? cardWidth * 0.5 : cardWidth * 0.2)];
+    [self fillCardStack:cardStack cards:cards hiddenExtra:NO width:cardWidth overlap:cards.count > 5 ? cardWidth * 0.65 : (cards.count > 3 ? cardWidth * 0.5 : cardWidth * 0.2) keyPrefix:keyPrefix orderBase:orderBase];
     UIView *cardHolder = [UIView new];
     cardHolder.translatesAutoresizingMaskIntoConstraints = NO;
     [cardHolder addSubview:cardStack];
@@ -1333,10 +1530,12 @@ static const NSInteger kMaxManifestAttempts = 8;
 
     NSMutableArray<UIView *> *rows = [NSMutableArray arrayWithObject:name];
     if (split) {
-        [rows addObject:[self handBlockForHand:seat cardWidth:kSplitCardWidth * scale marker:active && activeHand == 0 showResult:settled]];
-        [rows addObject:[self handBlockForHand:secondHand cardWidth:kSplitCardWidth * scale marker:active && activeHand == 1 showResult:settled]];
+        NSInteger seatNo = BRBlackjackInt(seat[@"seat_no"]);
+        [rows addObject:[self handBlockForHand:seat cardWidth:kSplitCardWidth * scale marker:active && activeHand == 0 showResult:settled keyPrefix:[NSString stringWithFormat:@"seat%ldh0", (long)seatNo] orderBase:seatNo]];
+        [rows addObject:[self handBlockForHand:secondHand cardWidth:kSplitCardWidth * scale marker:active && activeHand == 1 showResult:settled keyPrefix:[NSString stringWithFormat:@"seat%ldh1", (long)seatNo] orderBase:seatNo]];
     } else {
-        [rows addObject:[self handBlockForHand:seat cardWidth:kSeatCardWidth * scale marker:NO showResult:NO]];
+        NSInteger seatNo = BRBlackjackInt(seat[@"seat_no"]);
+        [rows addObject:[self handBlockForHand:seat cardWidth:kSeatCardWidth * scale marker:NO showResult:NO keyPrefix:[NSString stringWithFormat:@"seat%ldh0", (long)seatNo] orderBase:seatNo]];
     }
 
     UILabel *result = [self labelWithSize:14 * scale weight:UIFontWeightHeavy color:UIColor.whiteColor];

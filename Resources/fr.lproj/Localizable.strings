@@ -851,6 +851,7 @@
 "BRBlackjack.Idle" = "Placez une mise pour commencer une manche.";
 "BRBlackjack.Joining" = "Prise de place…";
 "BRBlackjack.Leave" = "Quitter";
+"BRBlackjack.Deck" = "Paquet";
 "BRBlackjack.LeaveMessage" = "Votre main restera automatiquement et sera payée si elle gagne.";
 "BRBlackjack.LeaveTitle" = "Quitter en pleine main ?";
 "BRBlackjack.NotEnough" = "Pas assez de pièces";
