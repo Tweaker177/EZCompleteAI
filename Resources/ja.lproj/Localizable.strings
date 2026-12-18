@@ -1640,6 +1640,7 @@
 "EZDrawer.RestoreConversation" = "会話を復元しますか？";
 "EZDrawer.YourCurrentChatHasBeenSaved" = "現在のチャットは保存済みで、後で復元できます。";
 "EZDrawer.Restore" = "復元";
+"EZDrawer.Rename" = "名前を変更";
 "EZDrawer.Cancel" = "キャンセル";
 "EZDrawer.Error" = "エラー";
 "EZDrawer.CouldNotLoadThisConversation" = "この会話を読み込めませんでした。";

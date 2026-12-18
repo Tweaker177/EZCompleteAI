@@ -1655,6 +1655,7 @@
 "EZDrawer.RestoreConversation" = "Восстановить беседу?";
 "EZDrawer.YourCurrentChatHasBeenSaved" = "Текущий чат сохранён, его можно восстановить позже.";
 "EZDrawer.Restore" = "Восстановить";
+"EZDrawer.Rename" = "Переименовать";
 "EZDrawer.Cancel" = "Отмена";
 "EZDrawer.Error" = "Ошибка";
 "EZDrawer.CouldNotLoadThisConversation" = "Не удалось загрузить эту беседу.";

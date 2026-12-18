@@ -1655,6 +1655,7 @@
 "EZDrawer.RestoreConversation" = "대화를 복원할까요?";
 "EZDrawer.YourCurrentChatHasBeenSaved" = "현재 채팅이 저장되어 나중에 복원할 수 있습니다.";
 "EZDrawer.Restore" = "복원";
+"EZDrawer.Rename" = "이름 바꾸기";
 "EZDrawer.Cancel" = "취소";
 "EZDrawer.Error" = "오류";
 "EZDrawer.CouldNotLoadThisConversation" = "이 대화를 불러오지 못했습니다.";

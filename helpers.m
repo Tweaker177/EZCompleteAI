@@ -74,6 +74,31 @@ static NSString * const kEZHelperURL = @"https://spuoimtqofhbdzosrbng.supabase.c
 static const float kDirectAnswerConfidenceThreshold = 0.85f;
 static const float kAnswerValidatorConfidenceThreshold = 0.75f;
 
+// Vision-only turns used to title their thread after the attachment's
+// saved filename, which for photo-library picks is a bare UUID:
+// "Attachment: 3F2504E0-4F89-41D3-9A0C-0305E82C3301.jpg". That is a raw
+// identifier, never a title anyone chose, so it is treated like the
+// internal markers below wherever a stored title is read or saved. The
+// match stays narrow — a UUID filename after the prefix — so a title a
+// user actually typed starting with "Attachment:" survives.
+static BOOL EZThreadTitleIsAttachmentPlaceholder(NSString *title) {
+    NSString *trimmed = [title stringByTrimmingCharactersInSet:
+        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (![trimmed hasPrefix:@"Attachment:"]) return NO;
+    NSString *rest = [[trimmed substringFromIndex:@"Attachment:".length]
+        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    // Only the first line can be the placeholder; anything after it is
+    // real text the caller may still want.
+    NSString *firstLine = [rest componentsSeparatedByString:@"\n"].firstObject ?: @"";
+    NSString *fileName = firstLine.lastPathComponent;
+    if (fileName.length < 36) return NO;
+    NSUUID *uuid = [[NSUUID alloc] initWithUUIDString:[fileName substringToIndex:36]];
+    if (!uuid) return NO;
+    if (fileName.length == 36) return YES;
+    unichar separator = [fileName characterAtIndex:36];
+    return separator == '.' || separator == '-' || separator == '_';
+}
+
 // Internal prompt wrappers are stored ahead of (or around) the user's
 // actual words for model routing: memory context, a validated helper
 // answer being sent to the main model for web verification, and
@@ -83,6 +108,16 @@ static const float kAnswerValidatorConfidenceThreshold = 0.75f;
 static NSString *EZThreadTitleFromUserMessage(NSString *text) {
     NSString *trimmed = [text stringByTrimmingCharactersInSet:
         [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+
+    // An attachment placeholder line carries no words of the user's;
+    // text after it (if any) is theirs.
+    if (EZThreadTitleIsAttachmentPlaceholder(trimmed)) {
+        NSRange newline = [trimmed rangeOfString:@"\n"];
+        if (newline.location == NSNotFound) return @"";
+        trimmed = [[trimmed substringFromIndex:NSMaxRange(newline)]
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (trimmed.length == 0) return @"";
+    }
 
     // Wrappers that bury the real words after a "[User message]" marker:
     // memory context and the validated-helper verification prompt.
@@ -128,7 +163,15 @@ static BOOL EZThreadTitleIsInternalMarker(NSString *title) {
            [title hasPrefix:@"[Validated helper answer"] ||
            [title hasPrefix:@"[Attached file:"] ||
            [title hasPrefix:@"[Attached image:"] ||
-           [title isEqualToString:@"[Attachment]"];
+           [title isEqualToString:@"[Attachment]"] ||
+           EZThreadTitleIsAttachmentPlaceholder(title);
+}
+
+// Public face of the marker check, for callers deciding whether a
+// thread's current title is a real name or a placeholder that may be
+// re-derived (or must not be shown).
+BOOL EZThreadTitleIsInternalPlaceholder(NSString *title) {
+    return title.length > 0 && EZThreadTitleIsInternalMarker(title);
 }
 
 BOOL EZActivatePlaybackAudioSession(NSError * _Nullable * _Nullable error) {
@@ -343,7 +386,9 @@ static BOOL _helperDirectAnswersEnabled(void) {
     // several older key names, ultimately defaulting to the title itself.
     id displayText = dict[@"displayText"] ?: dict[@"preview"] ?: dict[@"subtitle"];
     if ([displayText isKindOfClass:[NSString class]]) {
-        thread.displayText = displayText;
+        // Same cleaning as the title: an old "Attachment: <UUID>" (or
+        // prompt-wrapper) displayText must not outlive the title fix.
+        thread.displayText = EZThreadTitleFromUserMessage(displayText);
     } else {
         thread.displayText = thread.title ?: @"";
     }
@@ -405,26 +450,43 @@ static BOOL _helperDirectAnswersEnabled(void) {
         thread.threadID = thread.createdAt;
     }
 
-    // If we have no title but DO have messages, synthesize one from the first
-    // user message in the conversation (truncated to 60 chars).
-    if (thread.title.length == 0 && thread.chatContext.count > 0) {
+    // If we have no real title but DO have messages, synthesize one from
+    // the first user words in the conversation (truncated to 60 chars).
+    // Attachment-only turns carry no words, so they are skipped rather
+    // than stopping the search — a thread that opened with a photo and
+    // asked about it two turns later is titled by the question.
+    BOOL titleIsDefault = thread.title.length == 0 ||
+        [thread.title isEqualToString:NSLocalizedString(@"EZThread.NewConversation", nil)] ||
+        [thread.title isEqualToString:@"New Conversation"];
+    if (titleIsDefault && thread.chatContext.count > 0) {
         for (NSDictionary *msg in thread.chatContext) {
             if (![msg isKindOfClass:[NSDictionary class]]) continue;
             NSString *role = [msg[@"role"] isKindOfClass:[NSString class]] ? msg[@"role"] : @"";
-            if ([role isEqualToString:@"user"]) {
-                id content = msg[@"content"];
-                NSString *text = nil;
-                if ([content isKindOfClass:[NSString class]]) {
-                    text = EZThreadTitleFromUserMessage(content);
+            if (![role isEqualToString:@"user"]) continue;
+            id content = msg[@"content"];
+            NSString *text = nil;
+            if ([content isKindOfClass:[NSString class]]) {
+                text = EZThreadTitleFromUserMessage(content);
+            } else if ([content isKindOfClass:[NSArray class]]) {
+                // Vision turns store content blocks; the user's caption
+                // (when there is one) is a text block. The image-attached
+                // placeholder block is not a caption.
+                for (id block in (NSArray *)content) {
+                    if (![block isKindOfClass:[NSDictionary class]]) continue;
+                    id blockText = ((NSDictionary *)block)[@"text"];
+                    if (![blockText isKindOfClass:[NSString class]]) continue;
+                    if ([blockText hasPrefix:@"[image attached"]) continue;
+                    text = EZThreadTitleFromUserMessage(blockText);
+                    if (text.length > 0) break;
                 }
-                if (text.length > 0) {
-                    // Truncate long first messages so the thread list stays tidy.
-                    thread.title = text.length > 60
-                        ? [[text substringToIndex:60] stringByAppendingString:@"…"]
-                        : text;
-                    thread.displayText = thread.title;
-                    break;  // stop after the first user message
-                }
+            }
+            if (text.length > 0) {
+                // Truncate long first messages so the thread list stays tidy.
+                thread.title = text.length > 60
+                    ? [[text substringToIndex:60] stringByAppendingString:@"…"]
+                    : text;
+                thread.displayText = thread.title;
+                break;
             }
         }
     }
@@ -1769,15 +1831,16 @@ static NSString *_threadStemFromPath(NSString *path) {
 //
 // completionCallback is called on the MAIN THREAD with YES/NO after the write.
 // Passing nil for completionCallback is allowed (fire-and-forget).
-void EZThreadSave(EZChatThread *thread, void (^ _Nullable completionCallback)(BOOL success)) {
-    if (!thread || thread.threadID.length == 0) {
-        EZLog(EZLogLevelWarning, @"THREADS", @"Save called with nil/empty thread — ignoring");
-        if (completionCallback) dispatch_async(dispatch_get_main_queue(), ^{ completionCallback(NO); });
-        return;
+// Stamps/cleans a thread in place and returns its dictionary form.
+// Runs on the caller's thread for a normal save (the active thread's
+// properties are read on the main thread), and on the file-write queue
+// for a rename's private copy.
+static NSDictionary *_EZThreadPreparedDictionary(EZChatThread *thread, BOOL preserveUpdatedAt) {
+    // Stamp timestamps before serialization. A rename preserves
+    // updatedAt so the thread keeps its place in Recent Chats.
+    if (!preserveUpdatedAt || thread.updatedAt.length == 0) {
+        thread.updatedAt = _timestampISO8601();
     }
-
-    // Stamp timestamps before serialization.
-    thread.updatedAt = _timestampISO8601();
     if (thread.createdAt.length == 0) thread.createdAt = thread.updatedAt;
     // Do not allow injected context or any other internal prompt wrapper
     // (including an old persisted title) to survive as a thread name.
@@ -1785,29 +1848,52 @@ void EZThreadSave(EZChatThread *thread, void (^ _Nullable completionCallback)(BO
     if (EZThreadTitleIsInternalMarker(thread.displayText)) thread.displayText = @"";
     if (thread.title.length       == 0) thread.title       = NSLocalizedString(@"EZThread.NewConversation", nil);
     if (thread.displayText.length == 0) thread.displayText = thread.title;
+    return [thread toDictionary];
+}
 
-    NSDictionary *threadDict = [thread toDictionary];
-    NSString     *filePath   = _threadFilePath(thread.threadID);
+// Serializes and writes a prepared thread dictionary. Callers run this
+// on the file-write queue so writes to a thread file stay ordered.
+static BOOL _EZThreadWriteDictionary(NSDictionary *threadDict, NSString *threadID) {
+    NSString *filePath = _threadFilePath(threadID);
+    NSError *serializeError = nil;
+    NSData  *jsonData = [NSJSONSerialization dataWithJSONObject:threadDict
+                                                        options:NSJSONWritingPrettyPrinted
+                                                          error:&serializeError];
+    BOOL success = NO;
+    if (!serializeError && jsonData) {
+        NSError *writeError = nil;
+        success = [jsonData writeToFile:filePath options:NSDataWritingAtomic error:&writeError];
+        if (!success) EZLogf(EZLogLevelError, @"THREADS", @"Write failed: %@", writeError);
+    } else {
+        EZLogf(EZLogLevelError, @"THREADS", @"Serialize failed: %@", serializeError);
+    }
+    if (success) EZLogf(EZLogLevelInfo, @"THREADS", @"Saved: %@", threadID);
+    return success;
+}
+
+static void _EZThreadSave(EZChatThread *thread,
+                          void (^ _Nullable completionCallback)(BOOL success),
+                          BOOL preserveUpdatedAt) {
+    if (!thread || thread.threadID.length == 0) {
+        EZLog(EZLogLevelWarning, @"THREADS", @"Save called with nil/empty thread — ignoring");
+        if (completionCallback) dispatch_async(dispatch_get_main_queue(), ^{ completionCallback(NO); });
+        return;
+    }
+
+    NSDictionary *threadDict = _EZThreadPreparedDictionary(thread, preserveUpdatedAt);
+    NSString     *threadID   = thread.threadID;
 
     // Offload file I/O to the background queue so the UI never blocks.
     dispatch_async(_fileWriteQueue(), ^{
-        NSError *serializeError = nil;
-        NSData  *jsonData = [NSJSONSerialization dataWithJSONObject:threadDict
-                                                            options:NSJSONWritingPrettyPrinted
-                                                              error:&serializeError];
-        BOOL success = NO;
-        if (!serializeError && jsonData) {
-            NSError *writeError = nil;
-            success = [jsonData writeToFile:filePath options:NSDataWritingAtomic error:&writeError];
-            if (!success) EZLogf(EZLogLevelError, @"THREADS", @"Write failed: %@", writeError);
-        } else {
-            EZLogf(EZLogLevelError, @"THREADS", @"Serialize failed: %@", serializeError);
-        }
-        if (success) EZLogf(EZLogLevelInfo, @"THREADS", @"Saved: %@", thread.threadID);
+        BOOL success = _EZThreadWriteDictionary(threadDict, threadID);
 
         // Always call back on the main thread — UIKit is not thread-safe.
         if (completionCallback) dispatch_async(dispatch_get_main_queue(), ^{ completionCallback(success); });
     });
+}
+
+void EZThreadSave(EZChatThread *thread, void (^ _Nullable completionCallback)(BOOL success)) {
+    _EZThreadSave(thread, completionCallback, NO);
 }
 
 // EZThreadLoad — loads a single thread by its threadID from disk.
@@ -1891,6 +1977,34 @@ BOOL EZThreadDelete(NSString *threadID) {
         EZLogf(EZLogLevelError, @"THREADS", @"Delete failed for %@: %@", threadID, deleteError);
     }
     return deleted;
+}
+
+// EZThreadRename — renames a saved thread without disturbing anything
+// else about it. The full thread is reloaded from disk (the caller's
+// list stub may be stale) and written back with its updatedAt intact,
+// so Recent Chats keeps its order and shows the new name. Load and
+// write run as one block on the file-write queue: a save queued before
+// the rename lands first and is what gets loaded, and no save can slip
+// between the load and the write and be overwritten by stale context.
+void EZThreadRename(NSString *threadID, NSString *newTitle,
+                    void (^ _Nullable completion)(BOOL success)) {
+    NSString *trimmed = [newTitle stringByTrimmingCharactersInSet:
+        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (threadID.length == 0 || trimmed.length == 0) {
+        if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(NO); });
+        return;
+    }
+    dispatch_async(_fileWriteQueue(), ^{
+        EZChatThread *thread = EZThreadLoad(threadID);
+        BOOL success = NO;
+        if (thread) {
+            thread.title = trimmed;
+            thread.displayText = trimmed;
+            NSDictionary *threadDict = _EZThreadPreparedDictionary(thread, YES);
+            success = _EZThreadWriteDictionary(threadDict, threadID);
+        }
+        if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(success); });
+    });
 }
 
 

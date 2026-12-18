@@ -8,6 +8,12 @@ NS_ASSUME_NONNULL_BEGIN
 
 @protocol ChatHistoryViewControllerDelegate <NSObject>
 - (void)chatHistoryDidSelectThread:(EZChatThread *)thread;
+@optional
+/// A saved thread was renamed from the restore card and the new title
+/// is already persisted. The delegate only needs this when the renamed
+/// thread is the active one, so its in-memory copy (and title label)
+/// does not overwrite the rename on the next save.
+- (void)chatHistoryDidRenameThreadID:(NSString *)threadID title:(NSString *)title;
 @end
 
 @interface ChatHistoryViewController : UITableViewController

@@ -1640,6 +1640,7 @@
 "EZDrawer.RestoreConversation" = "बातचीत पुनर्स्थापित करें?";
 "EZDrawer.YourCurrentChatHasBeenSaved" = "आपकी वर्तमान चैट सहेज ली गई है और बाद में पुनर्स्थापित की जा सकती है।";
 "EZDrawer.Restore" = "पुनर्स्थापित करें";
+"EZDrawer.Rename" = "नाम बदलें";
 "EZDrawer.Cancel" = "रद्द करें";
 "EZDrawer.Error" = "त्रुटि";
 "EZDrawer.CouldNotLoadThisConversation" = "यह बातचीत लोड नहीं हो सकी।";

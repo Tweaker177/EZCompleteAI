@@ -241,6 +241,16 @@ BOOL clearMemoryLog(void);
 
 NSString *EZThreadStoreDir(void);
 void EZThreadSave(EZChatThread *thread, void (^ _Nullable completion)(BOOL success));
+/// Renames a saved thread in place: loads it, replaces title and
+/// displayText, and writes it back WITHOUT touching updatedAt, so a
+/// rename does not jump the thread to the top of Recent Chats.
+/// completion (main thread) reports whether the write landed; an empty
+/// or whitespace-only name is refused.
+void EZThreadRename(NSString *threadID, NSString *newTitle,
+                    void (^ _Nullable completion)(BOOL success));
+/// YES when a title is an internal placeholder (prompt wrapper or an
+/// "Attachment: <UUID>" filename) rather than a name anyone chose.
+BOOL EZThreadTitleIsInternalPlaceholder(NSString * _Nullable title);
 EZChatThread * _Nullable EZThreadLoad(NSString *threadID);
 NSArray<EZChatThread *> *EZThreadList(void);
 BOOL EZThreadDelete(NSString *threadID);

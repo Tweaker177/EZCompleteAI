@@ -1640,6 +1640,7 @@
 "EZDrawer.RestoreConversation" = "กู้คืนการสนทนา?";
 "EZDrawer.YourCurrentChatHasBeenSaved" = "แชทปัจจุบันของคุณถูกบันทึกแล้วและสามารถกู้คืนได้ในภายหลัง";
 "EZDrawer.Restore" = "กู้คืน";
+"EZDrawer.Rename" = "เปลี่ยนชื่อ";
 "EZDrawer.Cancel" = "ยกเลิก";
 "EZDrawer.Error" = "ข้อผิดพลาด";
 "EZDrawer.CouldNotLoadThisConversation" = "โหลดการสนทนานี้ไม่ได้";

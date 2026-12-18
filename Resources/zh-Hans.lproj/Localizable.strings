@@ -1640,6 +1640,7 @@
 "EZDrawer.RestoreConversation" = "恢复对话？";
 "EZDrawer.YourCurrentChatHasBeenSaved" = "你当前的聊天已保存，可稍后恢复。";
 "EZDrawer.Restore" = "恢复";
+"EZDrawer.Rename" = "重命名";
 "EZDrawer.Cancel" = "取消";
 "EZDrawer.Error" = "错误";
 "EZDrawer.CouldNotLoadThisConversation" = "无法加载此对话。";

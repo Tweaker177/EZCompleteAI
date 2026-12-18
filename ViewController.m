@@ -1965,55 +1965,67 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     self.activeThread.chatContext = [self.chatContext copy];
     self.activeThread.modelName   = self.selectedModel;
 
-    // Set title from first user message if not set.
+    // Set title from the first user words if not set. Attachment-only
+    // turns have no words, so they are skipped and the title stays at
+    // the default until the user actually says something — it is never
+    // derived from an attachment filename ("Attachment: <UUID>.jpg"
+    // was showing up as a Recent Chats title). A placeholder title
+    // already in memory re-derives the same way.
     // Strip Tier-3 context preamble if present — we want the raw user question, not the injected context.
     NSString *defaultThreadTitle = NSLocalizedString(@"EZThread.NewConversation", nil);
     if ([self.activeThread.title isEqualToString:defaultThreadTitle] ||
         [self.activeThread.title isEqualToString:@"New Conversation"] ||
-        self.activeThread.title.length == 0) {
+        self.activeThread.title.length == 0 ||
+        EZThreadTitleIsInternalPlaceholder(self.activeThread.title)) {
         for (NSDictionary *msg in self.chatContext) {
-            if ([msg[@"role"] isEqualToString:@"user"]) {
-                id content = msg[@"content"];
-                NSString *text = @"";
+            if (![msg[@"role"] isEqualToString:@"user"]) continue;
+            id content = msg[@"content"];
+            NSString *text = @"";
 
-                if ([content isKindOfClass:[NSString class]]) {
-                    text = content;
-                } else if ([content isKindOfClass:[NSArray class]]) {
-                    // Vision attachment: extract text block, or fall back to filename
-                    for (NSDictionary *block in (NSArray *)content) {
-                        NSString *t = block[@"text"];
-                        if (t.length > 0 &&
-                            ![t isEqualToString:@"[image attached \u2014 await user question]"]) {
-                            text = t;
-                            break;
-                        }
-                    }
-                    if (text.length == 0) {
-                        // No text block — use the attachment filename as the title
-                        NSString *fname = self.activeThread.attachmentPaths.lastObject.lastPathComponent;
-                        text = fname.length > 0
-                            ? [@"Attachment: " stringByAppendingString:fname]
-                            : @"[Attachment]";
+            if ([content isKindOfClass:[NSString class]]) {
+                text = content;
+            } else if ([content isKindOfClass:[NSArray class]]) {
+                // Vision attachment: the caption is a text block; the
+                // image-attached placeholder block is not a caption.
+                for (id block in (NSArray *)content) {
+                    if (![block isKindOfClass:[NSDictionary class]]) continue;
+                    id t = ((NSDictionary *)block)[@"text"];
+                    if ([t isKindOfClass:[NSString class]] && [t length] > 0 &&
+                        ![t hasPrefix:@"[image attached"]) {
+                        text = t;
+                        break;
                     }
                 }
-
-                // Memory context is internal routing metadata, not a title.
-                if ([text hasPrefix:@"[Important memories"] ||
-                    [text hasPrefix:@"[Memories with possible relevance:"] ||
-                    [text hasPrefix:@"[Possibly relevant memories:"]) {
-                    NSRange userMsgRange = [text rangeOfString:@"[User message]\n"];
-                    if (userMsgRange.location != NSNotFound) {
-                        text = [text substringFromIndex:userMsgRange.location + userMsgRange.length];
-                    } else { continue; }
-                }
-
-                text = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-                if (text.length == 0) continue;
-                self.activeThread.title = text.length > 60
-                    ? [[text substringToIndex:60] stringByAppendingString:@"\u2026"]
-                    : text;
-                break;
             }
+
+            // Memory context is internal routing metadata, not a title.
+            if ([text hasPrefix:@"[Important memories"] ||
+                [text hasPrefix:@"[Memories with possible relevance:"] ||
+                [text hasPrefix:@"[Possibly relevant memories:"] ||
+                [text hasPrefix:@"[Validated helper answer"]) {
+                NSRange userMsgRange = [text rangeOfString:@"[User message]"];
+                if (userMsgRange.location != NSNotFound) {
+                    text = [text substringFromIndex:NSMaxRange(userMsgRange)];
+                } else { continue; }
+            }
+
+            // Attached-file context wraps the user's question at the end.
+            if ([text hasPrefix:@"[Attached file:"] || [text hasPrefix:@"[Attached image:"]) {
+                NSRange questionRange = [text rangeOfString:@"[User question]"];
+                if (questionRange.location != NSNotFound) {
+                    text = [text substringFromIndex:NSMaxRange(questionRange)];
+                    if ([text hasPrefix:@":"]) text = [text substringFromIndex:1];
+                } else { continue; }
+            }
+
+            text = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            // Internal markers and attachment placeholders are not titles.
+            if (text.length == 0 || [text hasPrefix:@"["] ||
+                EZThreadTitleIsInternalPlaceholder(text)) continue;
+            self.activeThread.title = text.length > 60
+                ? [[text substringToIndex:60] stringByAppendingString:@"\u2026"]
+                : text;
+            break;
         }
     }
     // Carry last image path if any
@@ -2028,6 +2040,16 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // ─────────────────────────────────────────────────────────────────────────────
 // MARK: - ChatHistoryViewControllerDelegate
 // ─────────────────────────────────────────────────────────────────────────────
+
+/// The rename is already persisted; if it renamed the active thread,
+/// bring the in-memory copy (and its label) along so the next save
+/// does not write the old title back over it.
+- (void)chatHistoryDidRenameThreadID:(NSString *)threadID title:(NSString *)title {
+    if (![self.activeThread.threadID isEqualToString:threadID]) return;
+    self.activeThread.title = title;
+    self.activeThread.displayText = title;
+    [self updateThreadTitleLabel];
+}
 
 - (void)chatHistoryDidSelectThread:(EZChatThread *)thread {
     // Persist the outgoing thread first (the restore card already tells
@@ -3087,7 +3109,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)updateThreadTitleLabel {
     NSString *title = self.activeThread.title;
     if (!title.length || [title isEqualToString:NSLocalizedString(@"EZThread.NewConversation", nil)] ||
-        [title isEqualToString:@"New Conversation"]) {
+        [title isEqualToString:@"New Conversation"] ||
+        EZThreadTitleIsInternalPlaceholder(title)) {
         self.threadTitleLabel.text      = NSLocalizedString(@"EZThread.NewConversation", nil);
         self.threadTitleLabel.textColor = [UIColor tertiaryLabelColor];
     } else {

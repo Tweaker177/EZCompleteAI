@@ -1655,6 +1655,7 @@
 "EZDrawer.RestoreConversation" = "Pulihkan Percakapan?";
 "EZDrawer.YourCurrentChatHasBeenSaved" = "Obrolan Anda saat ini telah disimpan dan dapat dipulihkan nanti.";
 "EZDrawer.Restore" = "Pulihkan";
+"EZDrawer.Rename" = "Ganti Nama";
 "EZDrawer.Cancel" = "Batal";
 "EZDrawer.Error" = "Kesalahan";
 "EZDrawer.CouldNotLoadThisConversation" = "Tidak dapat memuat percakapan ini.";

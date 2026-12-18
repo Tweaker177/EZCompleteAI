@@ -1655,6 +1655,7 @@
 "EZDrawer.RestoreConversation" = "Konuşma Geri Yüklensin mi?";
 "EZDrawer.YourCurrentChatHasBeenSaved" = "Geçerli sohbetiniz kaydedildi ve daha sonra geri yüklenebilir.";
 "EZDrawer.Restore" = "Geri Yükle";
+"EZDrawer.Rename" = "Yeniden Adlandır";
 "EZDrawer.Cancel" = "İptal";
 "EZDrawer.Error" = "Hata";
 "EZDrawer.CouldNotLoadThisConversation" = "Bu konuşma yüklenemedi.";

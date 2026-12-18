@@ -1656,6 +1656,7 @@
 "EZDrawer.RestoreConversation" = "Restore Conversation?";
 "EZDrawer.YourCurrentChatHasBeenSaved" = "Your current chat has been saved and can be restored later.";
 "EZDrawer.Restore" = "Restore";
+"EZDrawer.Rename" = "Rename";
 "EZDrawer.Cancel" = "Cancel";
 "EZDrawer.Error" = "Error";
 "EZDrawer.CouldNotLoadThisConversation" = "Could not load this conversation.";

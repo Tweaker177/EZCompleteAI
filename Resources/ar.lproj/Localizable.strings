@@ -1640,6 +1640,7 @@
 "EZDrawer.RestoreConversation" = "استعادة المحادثة؟";
 "EZDrawer.YourCurrentChatHasBeenSaved" = "حُفظت محادثتك الحالية ويمكن استعادتها لاحقًا.";
 "EZDrawer.Restore" = "استعادة";
+"EZDrawer.Rename" = "إعادة تسمية";
 "EZDrawer.Cancel" = "إلغاء";
 "EZDrawer.Error" = "خطأ";
 "EZDrawer.CouldNotLoadThisConversation" = "تعذّر تحميل هذه المحادثة.";
