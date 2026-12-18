@@ -252,6 +252,12 @@ static UIView *GMCardBackdrop(UIView *host) {
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
 @property (nonatomic, strong) GMGradientView *background;
 @property (nonatomic, strong) UIScrollView *scroll;
+@property (nonatomic, strong) UIView *contentView;
+@property (nonatomic, strong) UILabel *titleLabel, *subtitleLabel;
+@property (nonatomic, strong) UIStackView *infoStack, *controlsStack;
+@property (nonatomic, strong) NSArray<NSLayoutConstraint *> *portraitConstraints, *landscapeConstraints;
+@property (nonatomic, strong) NSLayoutConstraint *landscapeMachineWidth;
+@property (nonatomic, assign) BOOL landscapeLayoutActive;
 @property (nonatomic, strong) UILabel *balanceLabel, *winLabel, *bannerLabel, *messageLabel, *totalBetLabel;
 @property (nonatomic, strong) UIView *machine;
 @property (nonatomic, strong) NSMutableArray<UIView *> *reelViews;
@@ -329,6 +335,34 @@ static UIView *GMCardBackdrop(UIView *host) {
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     self.background.frame = self.view.bounds;
+    BOOL landscape = self.view.bounds.size.width > self.view.bounds.size.height;
+    if (landscape != self.landscapeLayoutActive && self.portraitConstraints && self.landscapeConstraints) {
+        self.landscapeLayoutActive = landscape;
+        if (landscape) {
+            [NSLayoutConstraint deactivateConstraints:self.portraitConstraints];
+            [NSLayoutConstraint activateConstraints:self.landscapeConstraints];
+            self.scroll.contentOffset = CGPointZero;
+        } else {
+            [NSLayoutConstraint deactivateConstraints:self.landscapeConstraints];
+            [NSLayoutConstraint activateConstraints:self.portraitConstraints];
+        }
+        self.scroll.scrollEnabled = !landscape;
+        self.controlsStack.axis = landscape ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
+        self.infoStack.axis = landscape ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
+        self.infoStack.spacing = landscape ? 6 : 0;
+        self.titleLabel.transform = landscape ? CGAffineTransformMakeScale(.62, .62) : CGAffineTransformIdentity;
+        self.subtitleLabel.transform = landscape ? CGAffineTransformMakeScale(.78, .78) : CGAffineTransformIdentity;
+        self.bannerLabel.numberOfLines = landscape ? 3 : 2;
+        self.bannerLabel.font = [UIFont systemFontOfSize:landscape ? 11 : 12 weight:UIFontWeightHeavy];
+        self.messageLabel.font = [UIFont systemFontOfSize:landscape ? 12 : 14 weight:UIFontWeightSemibold];
+        self.balanceLabel.font = [UIFont monospacedDigitSystemFontOfSize:landscape ? 17 : 19 weight:UIFontWeightHeavy];
+        self.winLabel.font = [UIFont monospacedDigitSystemFontOfSize:landscape ? 17 : 19 weight:UIFontWeightHeavy];
+    }
+    if (landscape && self.landscapeMachineWidth) {
+        CGRect safeFrame = self.view.safeAreaLayoutGuide.layoutFrame;
+        CGFloat machineWidth = MAX(180, MIN(safeFrame.size.width - 322, (safeFrame.size.height - 56) * 5 / 3));
+        if (fabs(self.landscapeMachineWidth.constant - machineWidth) > 0.5) self.landscapeMachineWidth.constant = machineWidth;
+    }
     [self layoutReelsIfNeeded];
 }
 
@@ -463,6 +497,7 @@ static UIView *GMCardBackdrop(UIView *host) {
     UIView *content = [UIView new];
     content.translatesAutoresizingMaskIntoConstraints = NO;
     [self.scroll addSubview:content];
+    self.contentView = content;
 
     UILabel *title = [UILabel new];
     title.translatesAutoresizingMaskIntoConstraints = NO;
@@ -587,6 +622,7 @@ static UIView *GMCardBackdrop(UIView *host) {
     spinHold.minimumPressDuration = 1.0;
     [self.spinButton addGestureRecognizer:spinHold];
 
+    self.titleLabel = title; self.subtitleLabel = subtitle; self.infoStack = info; self.controlsStack = controls;
     [content addSubview:title]; [content addSubview:subtitle]; [content addSubview:info]; [content addSubview:self.bannerLabel];
     [content addSubview:self.machine]; [content addSubview:self.messageLabel]; [content addSubview:self.totalBetLabel];
     [content addSubview:controls]; [content addSubview:self.spinButton];
@@ -602,7 +638,12 @@ static UIView *GMCardBackdrop(UIView *host) {
         [content.leadingAnchor constraintEqualToAnchor:self.scroll.contentLayoutGuide.leadingAnchor],
         [content.trailingAnchor constraintEqualToAnchor:self.scroll.contentLayoutGuide.trailingAnchor],
         [content.widthAnchor constraintEqualToAnchor:self.scroll.frameLayoutGuide.widthAnchor],
-
+        [reelStack.topAnchor constraintEqualToAnchor:self.machine.topAnchor constant:12],
+        [reelStack.bottomAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:-12],
+        [reelStack.leadingAnchor constraintEqualToAnchor:self.machine.leadingAnchor constant:12],
+        [reelStack.trailingAnchor constraintEqualToAnchor:self.machine.trailingAnchor constant:-12],
+    ]];
+    self.portraitConstraints = @[
         [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:6],
         [title.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
         [title.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
@@ -619,10 +660,6 @@ static UIView *GMCardBackdrop(UIView *host) {
         [self.machine.topAnchor constraintEqualToAnchor:self.bannerLabel.bottomAnchor constant:12],
         [self.machine.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:14],
         [self.machine.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-14],
-        [reelStack.topAnchor constraintEqualToAnchor:self.machine.topAnchor constant:12],
-        [reelStack.bottomAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:-12],
-        [reelStack.leadingAnchor constraintEqualToAnchor:self.machine.leadingAnchor constant:12],
-        [reelStack.trailingAnchor constraintEqualToAnchor:self.machine.trailingAnchor constant:-12],
         [self.messageLabel.topAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:10],
         [self.messageLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18],
         [self.messageLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-18],
@@ -639,7 +676,51 @@ static UIView *GMCardBackdrop(UIView *host) {
         [self.spinButton.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
         [self.spinButton.heightAnchor constraintEqualToConstant:56],
         [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-18],
-    ]];
+    ];
+    [NSLayoutConstraint activateConstraints:self.portraitConstraints];
+    NSLayoutConstraint *landscapeControlsHeight = [controls.heightAnchor constraintEqualToConstant:156];
+    landscapeControlsHeight.priority = 999;
+    NSLayoutConstraint *landscapeLeftBottomCap = [self.totalBetLabel.bottomAnchor constraintLessThanOrEqualToAnchor:self.contentView.bottomAnchor constant:-8];
+    landscapeLeftBottomCap.priority = 999;
+    self.landscapeMachineWidth = [self.machine.widthAnchor constraintEqualToConstant:180];
+    self.landscapeConstraints = @[
+        [self.contentView.heightAnchor constraintEqualToAnchor:self.scroll.frameLayoutGuide.heightAnchor constant:-44],
+        [title.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:6],
+        [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
+        [title.widthAnchor constraintEqualToConstant:140],
+        [title.heightAnchor constraintEqualToConstant:32],
+        [subtitle.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:0],
+        [subtitle.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
+        [subtitle.widthAnchor constraintEqualToConstant:140],
+        [info.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:8],
+        [info.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
+        [info.widthAnchor constraintEqualToConstant:140],
+        [self.bannerLabel.topAnchor constraintEqualToAnchor:info.bottomAnchor constant:8],
+        [self.bannerLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
+        [self.bannerLabel.widthAnchor constraintEqualToConstant:140],
+        [self.bannerLabel.heightAnchor constraintEqualToConstant:48],
+        [self.messageLabel.topAnchor constraintEqualToAnchor:self.bannerLabel.bottomAnchor constant:8],
+        [self.messageLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
+        [self.messageLabel.widthAnchor constraintEqualToConstant:140],
+        [self.messageLabel.heightAnchor constraintGreaterThanOrEqualToConstant:36],
+        [self.messageLabel.heightAnchor constraintLessThanOrEqualToConstant:58],
+        [self.totalBetLabel.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:2],
+        [self.totalBetLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
+        [self.totalBetLabel.widthAnchor constraintEqualToConstant:140],
+        landscapeLeftBottomCap,
+        [self.machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-5],
+        [self.machine.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor],
+        self.landscapeMachineWidth,
+        [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
+        [controls.widthAnchor constraintEqualToConstant:150],
+        [controls.topAnchor constraintGreaterThanOrEqualToAnchor:self.contentView.topAnchor constant:8],
+        [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-10],
+        landscapeControlsHeight,
+        [self.spinButton.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
+        [self.spinButton.widthAnchor constraintEqualToConstant:150],
+        [self.spinButton.heightAnchor constraintEqualToConstant:64],
+        [self.spinButton.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-8],
+    ];
     [self refreshBanner];
 }
 
@@ -1137,6 +1218,7 @@ static UIView *GMCardBackdrop(UIView *host) {
 - (void)finishSpin {
     [self.audio stopDrumRoll];
     _reelsMoving = NO;
+    [self layoutReelsIfNeeded];
     NSDictionary *res = self.result;
     BOOL free = _spinFree;
     NSInteger awarded = GMInteger(res[@"free_spins_awarded"]);
@@ -1569,9 +1651,10 @@ static NSArray<UIColor *> *GMLineColors(void) {
     self.pickOverlay = overlay;
     _pickEnabled = NO; _pickInFlight = NO;
     CGFloat width = overlay.bounds.size.width, height = overlay.bounds.size.height;
+    BOOL landscape = width > height;
 
     NSInteger spins = MAX(1, _freeRemaining);
-    self.pickTitle = [[UILabel alloc] initWithFrame:CGRectMake(16, height * 0.16, width - 32, 44)];
+    self.pickTitle = [[UILabel alloc] initWithFrame:CGRectMake(16, height * (landscape ? 0.06 : 0.16), width - 32, 44)];
     self.pickTitle.text = [NSString stringWithFormat:GMLoc(@"BRSlot.GM.Pick.Title", NSLocalizedString(@"BRGoldenMandarinSlot.LdFreeSpins", nil)), (long)spins];
     self.pickTitle.font = [UIFont systemFontOfSize:34 weight:UIFontWeightBlack];
     self.pickTitle.textColor = GMC(0xFFE48F);
@@ -1589,14 +1672,16 @@ static NSArray<UIColor *> *GMLineColors(void) {
     self.pickPrompt.text = GMLoc(@"BRSlot.GM.Pick.Shuffling", NSLocalizedString(@"BRGoldenMandarinSlot.Shuffling", nil));
     [overlay addSubview:self.pickTitle]; [overlay addSubview:self.pickSubtitle]; [overlay addSubview:self.pickPrompt];
 
-    CGFloat cardWidth = MIN(104, (width - 72) / 3), cardHeight = cardWidth * 1.4;
+    CGFloat cardWidth = MIN(104, (width - 72) / 3);
+    if (landscape) cardWidth = MIN(cardWidth, height * 0.24);
+    CGFloat cardHeight = cardWidth * 1.4;
     self.pickCards = [NSMutableArray array];
     self.pickSlots = [NSMutableArray array];
     self.pickCardBacks = [NSMutableArray array];
     self.pickCardFronts = [NSMutableArray array];
     self.pickCardValues = [NSMutableArray array];
     for (NSInteger i = 0; i < 3; i++) {
-        _slotCenters[i] = CGPointMake(width / 2 + (i - 1) * (cardWidth + 14), height * 0.55);
+        _slotCenters[i] = CGPointMake(width / 2 + (i - 1) * (cardWidth + 14), height * (landscape ? 0.62 : 0.55));
         UIView *card = [self makeCardAtIdentity:i size:CGSizeMake(cardWidth, cardHeight)];
         card.center = CGPointMake(_slotCenters[i].x, -cardHeight);
         [overlay addSubview:card];

@@ -84,6 +84,13 @@ static UIImage *PennyEZCoinSymbolImage(void) {
 @interface BRPennySlotViewController () <AVAudioPlayerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, UIDocumentPickerDelegate>
 @property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) NSMutableArray<NSArray<UIImageView *> *> *reels;
+@property (nonatomic, strong) UIScrollView *scrollView;
+@property (nonatomic, strong) UIView *contentView, *machineView;
+@property (nonatomic, strong) UILabel *titleLabel;
+@property (nonatomic, strong) UIStackView *controlsStack;
+@property (nonatomic, strong) NSArray<NSLayoutConstraint *> *portraitConstraints, *landscapeConstraints;
+@property (nonatomic, strong) NSLayoutConstraint *machineWidthConstraint;
+@property (nonatomic) BOOL landscapeActive;
 @property (nonatomic, strong) UILabel *balanceLabel, *bonusLabel, *messageLabel;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
 @property (nonatomic, strong) UIButton *oddsButton, *betButton, *spinButton, *maxButton;
@@ -148,15 +155,15 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside]; [BRSlotChrome applyToButton:button baseColor:color]; return button;
 }
 - (void)buildUI {
-    UIScrollView *scroll = [UIScrollView new]; scroll.translatesAutoresizingMaskIntoConstraints = NO; scroll.alwaysBounceVertical = YES; [self.view addSubview:scroll];
+    UIScrollView *scroll = [UIScrollView new]; scroll.translatesAutoresizingMaskIntoConstraints = NO; scroll.alwaysBounceVertical = YES; [self.view addSubview:scroll]; self.scrollView = scroll;
     // Reserve room for the chat bar pinned over the bottom of this screen,
     // so the last controls (Spin) can always scroll clear of it.
     scroll.contentInset = UIEdgeInsetsMake(0, 0, 50, 0); scroll.scrollIndicatorInsets = scroll.contentInset;
-    UIView *content = [UIView new]; content.translatesAutoresizingMaskIntoConstraints = NO; [scroll addSubview:content];
-    UILabel *title = [UILabel new]; title.text = NSLocalizedString(@"BRSlot.Penny.Heading", nil); title.font = [UIFont systemFontOfSize:23 weight:UIFontWeightBlack]; title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .55; title.textColor = [UIColor colorWithRed:1 green:.78 blue:.18 alpha:1]; title.textAlignment = NSTextAlignmentCenter;
+    UIView *content = [UIView new]; content.translatesAutoresizingMaskIntoConstraints = NO; [scroll addSubview:content]; self.contentView = content;
+    UILabel *title = [UILabel new]; title.text = NSLocalizedString(@"BRSlot.Penny.Heading", nil); title.font = [UIFont systemFontOfSize:23 weight:UIFontWeightBlack]; title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .55; title.textColor = [UIColor colorWithRed:1 green:.78 blue:.18 alpha:1]; title.textAlignment = NSTextAlignmentCenter; self.titleLabel = title;
     self.balanceLabel = [UILabel new]; self.balanceLabel.text = NSLocalizedString(@"BRSlot.Balance.Loading", nil); self.balanceLabel.font = [UIFont monospacedDigitSystemFontOfSize:17 weight:UIFontWeightBold]; self.balanceLabel.textColor = UIColor.whiteColor; self.balanceLabel.textAlignment = NSTextAlignmentCenter;
     self.bonusLabel = [UILabel new]; self.bonusLabel.text = NSLocalizedString(@"BRSlot.Penny.ScatterReward", nil); self.bonusLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold]; self.bonusLabel.textColor = [UIColor colorWithRed:1 green:.83 blue:.3 alpha:1]; self.bonusLabel.textAlignment = NSTextAlignmentCenter; self.bonusLabel.numberOfLines = 2; self.bonusLabel.backgroundColor = [UIColor colorWithRed:.4 green:.09 blue:.3 alpha:1]; self.bonusLabel.layer.cornerRadius = 10; self.bonusLabel.clipsToBounds = YES;
-    UIView *machine = [UIView new]; machine.backgroundColor = [UIColor colorWithRed:.29 green:.08 blue:.42 alpha:1]; machine.layer.cornerRadius = 21; machine.layer.borderWidth = 3; machine.layer.borderColor = [UIColor colorWithRed:1 green:.71 blue:.12 alpha:1].CGColor;
+    UIView *machine = [UIView new]; machine.backgroundColor = [UIColor colorWithRed:.29 green:.08 blue:.42 alpha:1]; machine.layer.cornerRadius = 21; machine.layer.borderWidth = 3; machine.layer.borderColor = [UIColor colorWithRed:1 green:.71 blue:.12 alpha:1].CGColor; self.machineView = machine;
     UIStackView *columns = [UIStackView new]; columns.axis = UILayoutConstraintAxisHorizontal; columns.distribution = UIStackViewDistributionFillEqually; columns.spacing = 5;
     self.reels = [NSMutableArray array];
     for (NSInteger col=0; col<5; col++) {
@@ -171,23 +178,84 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     self.oddsButton = [self control:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:UIColor.systemIndigoColor action:@selector(showOdds)];
     self.betButton = [self control:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil), (long)self.betPerLine] color:[UIColor colorWithRed:.08 green:.54 blue:.62 alpha:1] action:@selector(cycleBet)];
     self.maxButton = [self control:NSLocalizedString(@"BRSlot.Penny.MaxBet", nil) color:[UIColor colorWithRed:.53 green:.18 blue:.72 alpha:1] action:@selector(maxBet)];
-    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton,self.oddsButton,self.maxButton]]; controls.axis = UILayoutConstraintAxisHorizontal; controls.distribution = UIStackViewDistributionFillEqually; controls.spacing = 8;
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton,self.oddsButton,self.maxButton]]; controls.axis = UILayoutConstraintAxisHorizontal; controls.distribution = UIStackViewDistributionFillEqually; controls.spacing = 8; self.controlsStack = controls;
     self.spinButton = [self control:NSLocalizedString(@"BRSlot.Control.Spin", nil) color:[UIColor colorWithRed:.86 green:.12 blue:.35 alpha:1] action:@selector(spin)]; self.spinButton.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBlack];
     UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)]; spinHold.minimumPressDuration = 1.0; [self.spinButton addGestureRecognizer:spinHold];
     for (UIView *view in @[title,self.balanceLabel,self.bonusLabel,machine,self.messageLabel,self.customizeButton,controls,self.spinButton]) { view.translatesAutoresizingMaskIntoConstraints = NO; [content addSubview:view]; }
+    // Always-active: scroll/content, machine aspect and reel internals.
     [NSLayoutConstraint activateConstraints:@[
       [scroll.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor], [scroll.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor], [scroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor], [scroll.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor],
       [content.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor], [content.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor], [content.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor], [content.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor], [content.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor],
+      [machine.heightAnchor constraintEqualToAnchor:machine.widthAnchor multiplier:.67],
+      [columns.topAnchor constraintEqualToAnchor:machine.topAnchor constant:12], [columns.bottomAnchor constraintEqualToAnchor:machine.bottomAnchor constant:-12], [columns.leadingAnchor constraintEqualToAnchor:machine.leadingAnchor constant:12], [columns.trailingAnchor constraintEqualToAnchor:machine.trailingAnchor constant:-12]
+    ]];
+    // Portrait: the original layout, verbatim.
+    self.portraitConstraints = @[
       [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:12], [title.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:12], [title.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-12],
       [self.balanceLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8], [self.balanceLabel.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
       [self.bonusLabel.topAnchor constraintEqualToAnchor:self.balanceLabel.bottomAnchor constant:10], [self.bonusLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16], [self.bonusLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16], [self.bonusLabel.heightAnchor constraintEqualToConstant:38],
-      [machine.topAnchor constraintEqualToAnchor:self.bonusLabel.bottomAnchor constant:12], [machine.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16], [machine.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16], [machine.heightAnchor constraintEqualToAnchor:machine.widthAnchor multiplier:.67],
-      [columns.topAnchor constraintEqualToAnchor:machine.topAnchor constant:12], [columns.bottomAnchor constraintEqualToAnchor:machine.bottomAnchor constant:-12], [columns.leadingAnchor constraintEqualToAnchor:machine.leadingAnchor constant:12], [columns.trailingAnchor constraintEqualToAnchor:machine.trailingAnchor constant:-12],
+      [machine.topAnchor constraintEqualToAnchor:self.bonusLabel.bottomAnchor constant:12], [machine.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16], [machine.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
       [self.messageLabel.topAnchor constraintEqualToAnchor:machine.bottomAnchor constant:12], [self.messageLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16], [self.messageLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16], [self.messageLabel.heightAnchor constraintGreaterThanOrEqualToConstant:38],
       [self.customizeButton.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:2], [self.customizeButton.centerXAnchor constraintEqualToAnchor:content.centerXAnchor], [self.customizeButton.heightAnchor constraintEqualToConstant:31],
       [controls.topAnchor constraintEqualToAnchor:self.customizeButton.bottomAnchor constant:6], [controls.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16], [controls.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16], [controls.heightAnchor constraintEqualToConstant:54],
       [self.spinButton.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:9], [self.spinButton.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.spinButton.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.spinButton.heightAnchor constraintEqualToConstant:50], [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-16]
-    ]];
+    ];
+    // Landscape: 140pt left rail at safe+8, machine centred between the
+    // rails, 150pt right rail at safe-8 with the controls stacked over
+    // Spin; the content stops 44pt short of the frame for the chat bar.
+    self.machineWidthConstraint = [machine.widthAnchor constraintEqualToConstant:180];
+    NSLayoutConstraint *controlsHeight = [controls.heightAnchor constraintEqualToConstant:156];
+    controlsHeight.priority = 999;
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    self.landscapeConstraints = @[
+      [content.heightAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.heightAnchor constant:-44],
+      [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:8], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8], [title.widthAnchor constraintEqualToConstant:140],
+      [self.balanceLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8], [self.balanceLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.balanceLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor],
+      [self.bonusLabel.topAnchor constraintEqualToAnchor:self.balanceLabel.bottomAnchor constant:10], [self.bonusLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.bonusLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.bonusLabel.heightAnchor constraintEqualToConstant:56],
+      [self.messageLabel.topAnchor constraintEqualToAnchor:self.bonusLabel.bottomAnchor constant:10], [self.messageLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.messageLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.messageLabel.bottomAnchor constraintEqualToAnchor:self.customizeButton.topAnchor constant:-4],
+      [self.customizeButton.centerXAnchor constraintEqualToAnchor:title.centerXAnchor], [self.customizeButton.heightAnchor constraintEqualToConstant:31], [self.customizeButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-8],
+      [machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-5], [machine.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor constant:-22], self.machineWidthConstraint,
+      [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8], [controls.widthAnchor constraintEqualToConstant:150], controlsHeight, [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-8],
+      [self.spinButton.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.spinButton.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.spinButton.heightAnchor constraintEqualToConstant:64], [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-8]
+    ];
+    [NSLayoutConstraint activateConstraints:self.portraitConstraints];
+}
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    BOOL landscape = CGRectGetWidth(self.view.bounds) > CGRectGetHeight(self.view.bounds);
+    if (landscape) {
+        // Machine height is safeH-56 (aspect h=.67w), width capped so it
+        // clears both rails, floored at 180.
+        CGSize safeSize = self.view.safeAreaLayoutGuide.layoutFrame.size;
+        CGFloat width = MAX(180, MIN((safeSize.height - 56) / .67, safeSize.width - 322));
+        if (fabs(self.machineWidthConstraint.constant - width) > .5) self.machineWidthConstraint.constant = width;
+    }
+    if (landscape == self.landscapeActive) return;
+    self.landscapeActive = landscape;
+    if (landscape) {
+        [NSLayoutConstraint deactivateConstraints:self.portraitConstraints];
+        [NSLayoutConstraint activateConstraints:self.landscapeConstraints];
+        self.controlsStack.axis = UILayoutConstraintAxisVertical;
+        self.titleLabel.numberOfLines = 2;
+        self.messageLabel.numberOfLines = 0;
+        self.bonusLabel.numberOfLines = 0;
+        self.balanceLabel.adjustsFontSizeToFitWidth = YES;
+        self.balanceLabel.minimumScaleFactor = .6;
+        [self.messageLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisVertical];
+        self.scrollView.scrollEnabled = NO;
+        self.scrollView.contentOffset = CGPointZero;
+    } else {
+        [NSLayoutConstraint deactivateConstraints:self.landscapeConstraints];
+        [NSLayoutConstraint activateConstraints:self.portraitConstraints];
+        self.controlsStack.axis = UILayoutConstraintAxisHorizontal;
+        self.titleLabel.numberOfLines = 1;
+        self.messageLabel.numberOfLines = 2;
+        self.bonusLabel.numberOfLines = 2;
+        self.balanceLabel.adjustsFontSizeToFitWidth = NO;
+        self.balanceLabel.minimumScaleFactor = 0;
+        [self.messageLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisVertical];
+        self.scrollView.scrollEnabled = YES;
+    }
 }
 - (void)setSymbol:(NSString *)symbol onTile:(UIImageView *)tile {
     tile.accessibilityIdentifier = symbol;
