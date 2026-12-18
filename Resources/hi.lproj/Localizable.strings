@@ -290,8 +290,9 @@
 "ElevenLabsClone.CloneFailed" = "क्लोन विफल";
 "ElevenLabsClone.NoVoiceID" = "जवाब में कोई वॉयस आईडी नहीं.";
 "ElevenLabsClone.SlotsUsedFormat" = "\nप्रयुक्त स्लॉट: %ld / %ld";
+"ElevenLabsClone.ClonedStatus" = "क्लोन किया गया";
 "ElevenLabsClone.VoiceCloned" = "आवाज़ क्लोन की गई";
-"ElevenLabsClone.VoiceClonedMessage" = "वॉयस आईडी: %@%@";
+"ElevenLabsClone.VoiceClonedMessage" = "\"%@\"%@";
 "ElevenLabsClone.UnnamedVoice" = "अनाम आवाज";
 "ElevenLabsClone.NoClonedVoices" = "कोई क्लोन आवाज़ें नहीं मिलीं. एक बनाने के लिए रिकॉर्ड करें और अपलोड करें।";
 "ElevenLabsClone.ShowingVoicesFormat" = "%lu की %lu आवाजें दिखाई जा रही हैं";

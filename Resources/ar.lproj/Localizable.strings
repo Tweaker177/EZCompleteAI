@@ -290,8 +290,9 @@
 "ElevenLabsClone.CloneFailed" = "فشل الاستنساخ";
 "ElevenLabsClone.NoVoiceID" = "لم يتم العثور على معرّف صوت في الاستجابة.";
 "ElevenLabsClone.SlotsUsedFormat" = "\nالفتحات المستخدمة: %ld / %ld";
+"ElevenLabsClone.ClonedStatus" = "مستنسخ";
 "ElevenLabsClone.VoiceCloned" = "تم استنساخ الصوت";
-"ElevenLabsClone.VoiceClonedMessage" = "معرّف الصوت: %@%@";
+"ElevenLabsClone.VoiceClonedMessage" = "\"%@\"%@";
 "ElevenLabsClone.UnnamedVoice" = "صوت بلا اسم";
 "ElevenLabsClone.NoClonedVoices" = "لم يتم العثور على أصوات مستنسخة. سجّل عينة وارفعها لإنشاء صوت.";
 "ElevenLabsClone.ShowingVoicesFormat" = "عرض %lu من %lu صوت";

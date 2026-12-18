@@ -290,8 +290,9 @@
 "ElevenLabsClone.CloneFailed" = "Falha na Clonagem";
 "ElevenLabsClone.NoVoiceID" = "Nenhum ID de voz na resposta.";
 "ElevenLabsClone.SlotsUsedFormat" = "\nVagas usadas: %ld / %ld";
+"ElevenLabsClone.ClonedStatus" = "Clonada";
 "ElevenLabsClone.VoiceCloned" = "Voz Clonada";
-"ElevenLabsClone.VoiceClonedMessage" = "ID da voz: %@%@";
+"ElevenLabsClone.VoiceClonedMessage" = "\"%@\"%@";
 "ElevenLabsClone.UnnamedVoice" = "Voz Sem Nome";
 "ElevenLabsClone.NoClonedVoices" = "Nenhuma voz clonada encontrada. Grave e envie uma amostra para criar uma.";
 "ElevenLabsClone.ShowingVoicesFormat" = "Exibindo %lu de %lu vozes";

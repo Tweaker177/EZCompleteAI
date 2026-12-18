@@ -303,8 +303,9 @@
 "ElevenLabsClone.CloneFailed" = "Clone Failed";
 "ElevenLabsClone.NoVoiceID" = "No voice ID in response.";
 "ElevenLabsClone.SlotsUsedFormat" = "\nSlots used: %ld / %ld";
+"ElevenLabsClone.ClonedStatus" = "Cloned";
 "ElevenLabsClone.VoiceCloned" = "Voice Cloned";
-"ElevenLabsClone.VoiceClonedMessage" = "Voice ID: %@%@";
+"ElevenLabsClone.VoiceClonedMessage" = "\"%@\"%@";
 "ElevenLabsClone.CloneRetentionTitle" = "Keep Your Clone";
 "ElevenLabsClone.CloneStorageMessage" = "Your clone was created with coins. Subscriptions include additional clone slots.";
 "ElevenLabsClone.CloneStorageMessageV2" = "Your clone was created and will remain available for the next seven days. Keep your clone longer by purchasing a subscription.";

@@ -290,8 +290,9 @@
 "ElevenLabsClone.CloneFailed" = "クローン作成に失敗しました";
 "ElevenLabsClone.NoVoiceID" = "音声 ID が応答しません。";
 "ElevenLabsClone.SlotsUsedFormat" = "\n使用されているスロット: %ld / %ld";
+"ElevenLabsClone.ClonedStatus" = "クローン済み";
 "ElevenLabsClone.VoiceCloned" = "クローン化された音声";
-"ElevenLabsClone.VoiceClonedMessage" = "音声 ID: %@%@";
+"ElevenLabsClone.VoiceClonedMessage" = "\"%@\"%@";
 "ElevenLabsClone.UnnamedVoice" = "名前のない声";
 "ElevenLabsClone.NoClonedVoices" = "クローン音声は見つかりませんでした。録音してアップロードして作成します。";
 "ElevenLabsClone.ShowingVoicesFormat" = "%lu / %lu の音声を表示しています";

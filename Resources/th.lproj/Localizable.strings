@@ -290,8 +290,9 @@
 "ElevenLabsClone.CloneFailed" = "โคลนล้มเหลว";
 "ElevenLabsClone.NoVoiceID" = "ไม่มีรหัสเสียงในการตอบกลับ";
 "ElevenLabsClone.SlotsUsedFormat" = "\nช่องที่ใช้: %ld / %ld";
+"ElevenLabsClone.ClonedStatus" = "โคลนแล้ว";
 "ElevenLabsClone.VoiceCloned" = "โคลนเสียง";
-"ElevenLabsClone.VoiceClonedMessage" = "รหัสเสียง: %@%@";
+"ElevenLabsClone.VoiceClonedMessage" = "\"%@\"%@";
 "ElevenLabsClone.UnnamedVoice" = "เสียงที่ไม่มีชื่อ";
 "ElevenLabsClone.NoClonedVoices" = "ไม่พบเสียงโคลน บันทึกและอัปโหลดเพื่อสร้างหนึ่งรายการ";
 "ElevenLabsClone.ShowingVoicesFormat" = "กำลังแสดง %lu จาก %lu เสียง";
