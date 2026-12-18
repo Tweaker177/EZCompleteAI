@@ -2497,6 +2497,11 @@
 "BRSlot.Jackpot.Coins" = "XU";
 "BRRoulette.Message.ClearFailed" = "Không thể xóa cược của bạn — thử lại.";
 "BRRoulette.Message.ClearWaiting" = "Đang hoàn tất yêu cầu cuối của bạn trước — xóa sau giây lát…";
+"BRRoulette.Hint" = "Chạm vào cạnh hoặc góc để cược split và corner. Chạm vào chip để rút lại cược đó.";
+"BRRoulette.A11y.SplitFormat" = "Split %1$ld và %2$ld";
+"BRRoulette.A11y.StreetFormat" = "Street %1$ld, %2$ld, %3$ld";
+"BRRoulette.A11y.CornerFormat" = "Corner %1$ld, %2$ld, %3$ld, %4$ld";
+"BRRoulette.A11y.LineFormat" = "Line %1$ld đến %2$ld";
 "BRSlot.Lounge.FetchingLeaderboard" = "Đang lấy bảng xếp hạng mới nhất…";
 "BRSlot.Lounge.LeaderboardError" = "Không thể tải bảng xếp hạng. Kiểm tra kết nối và thử lại.";
 "BRSlot.Picker.Play" = "CHƠI";

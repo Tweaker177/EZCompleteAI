@@ -2497,6 +2497,11 @@
 "BRSlot.Jackpot.Coins" = "कॉइन";
 "BRRoulette.Message.ClearFailed" = "आपके दाँव साफ़ नहीं हो सके — फिर प्रयास करें।";
 "BRRoulette.Message.ClearWaiting" = "पहले आपका पिछला अनुरोध समाप्त कर रहे हैं — क्षण में साफ़ होगा…";
+"BRRoulette.Hint" = "स्प्लिट और कॉर्नर बेट के लिए किसी किनारे या कोने पर टैप करें। वह बेट वापस लेने के लिए चिप पर टैप करें।";
+"BRRoulette.A11y.SplitFormat" = "स्प्लिट %1$ld और %2$ld";
+"BRRoulette.A11y.StreetFormat" = "स्ट्रीट %1$ld, %2$ld, %3$ld";
+"BRRoulette.A11y.CornerFormat" = "कॉर्नर %1$ld, %2$ld, %3$ld, %4$ld";
+"BRRoulette.A11y.LineFormat" = "लाइन %1$ld से %2$ld";
 "BRSlot.Lounge.FetchingLeaderboard" = "नवीनतम लीडरबोर्ड ला रहे हैं…";
 "BRSlot.Lounge.LeaderboardError" = "लीडरबोर्ड लोड नहीं हो सका। अपना कनेक्शन जाँचें और फिर प्रयास करें।";
 "BRSlot.Picker.Play" = "खेलें";

@@ -2497,6 +2497,11 @@
 "BRSlot.Jackpot.Coins" = "MONETE";
 "BRRoulette.Message.ClearFailed" = "Impossibile cancellare le tue puntate — riprova.";
 "BRRoulette.Message.ClearWaiting" = "Completamento dell'ultima richiesta prima — cancellazione tra un momento…";
+"BRRoulette.Hint" = "Tocca un bordo o un angolo per le puntate cavallo e angolo. Tocca una fiche per ritirare quella puntata.";
+"BRRoulette.A11y.SplitFormat" = "Cavallo %1$ld e %2$ld";
+"BRRoulette.A11y.StreetFormat" = "Terzina %1$ld, %2$ld, %3$ld";
+"BRRoulette.A11y.CornerFormat" = "Angolo %1$ld, %2$ld, %3$ld, %4$ld";
+"BRRoulette.A11y.LineFormat" = "Sestina %1$ld a %2$ld";
 "BRSlot.Lounge.FetchingLeaderboard" = "Recupero classifica più recente…";
 "BRSlot.Lounge.LeaderboardError" = "Impossibile caricare la classifica. Controlla la connessione e riprova.";
 "BRSlot.Picker.Play" = "GIOCA";

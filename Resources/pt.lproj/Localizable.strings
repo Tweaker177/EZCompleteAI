@@ -2499,6 +2499,11 @@
 "BRSlot.Jackpot.Coins" = "MOEDAS";
 "BRRoulette.Message.ClearFailed" = "Não foi possível limpar suas apostas — tente novamente.";
 "BRRoulette.Message.ClearWaiting" = "Concluindo sua última solicitação primeiro — limpando em um momento…";
+"BRRoulette.Hint" = "Toque numa borda ou canto para apostas divididas e de canto. Toque numa ficha para retirar essa aposta.";
+"BRRoulette.A11y.SplitFormat" = "Dividida %1$ld e %2$ld";
+"BRRoulette.A11y.StreetFormat" = "Rua %1$ld, %2$ld, %3$ld";
+"BRRoulette.A11y.CornerFormat" = "Canto %1$ld, %2$ld, %3$ld, %4$ld";
+"BRRoulette.A11y.LineFormat" = "Linha %1$ld a %2$ld";
 "BRSlot.Lounge.FetchingLeaderboard" = "Buscando a classificação mais recente…";
 "BRSlot.Lounge.LeaderboardError" = "Não foi possível carregar a classificação. Verifique sua conexão e tente novamente.";
 "BRSlot.Picker.Play" = "JOGAR";
