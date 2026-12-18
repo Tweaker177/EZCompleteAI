@@ -93,13 +93,23 @@ void BRSlotSetSoundEnabled(BOOL enabled);
 /// slot machine, so the cabinets all wear the same metal.
 @interface BRSlotChrome : NSObject
 
-/// Height of the floating win count-up.
+/// Height of the floating win count-up in portrait.
 + (CGFloat)winCountUpHeight;
 
+/// Seconds the count-up runs for an amount (scaled, capped), before the
+/// final amount holds and the view fades itself out.
++ (NSTimeInterval)winCountUpDurationForAmount:(NSInteger)amount;
+
+/// Frame for the count-up inside a host view: portrait sits below the
+/// reels above the chat bar; landscape is a compact band between the
+/// side rails, clear of the title/balance rail and the controls rail.
++ (CGRect)winCountUpFrameInView:(UIView *)hostView;
+
 /// Floating win celebration with no card or border: gold title over a
-/// gradient "You've won N coins!" line counting up from zero, halo and
-/// sparkles behind the words. Amount 0 shows the title alone.
-/// userInteractionEnabled is NO; set the frame's origin after creating it.
+/// gradient "You've won N coins!" line counting up from zero, on a
+/// feathered dark scrim (no solid banner) with halo and sparkles.
+/// Amount 0 shows the title alone. userInteractionEnabled is NO;
+/// set the frame after creating it (see winCountUpFrameInView:).
 + (UIView *)winCountUpWithTitle:(NSString *)title amount:(NSInteger)amount width:(CGFloat)width;
 
 /// Gives a plain button the shared pressable treatment: a vertical

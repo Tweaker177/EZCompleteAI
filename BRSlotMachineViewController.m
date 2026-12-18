@@ -714,9 +714,8 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     [self stopWinCelebration];
     self.winningThemeActive = YES;
     UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; overlay.backgroundColor = UIColor.clearColor; overlay.userInteractionEnabled = NO; self.winOverlay = overlay; [self.view addSubview:overlay];
-    CGFloat cardY = CGRectGetMinY(self.view.safeAreaLayoutGuide.layoutFrame) + 12;
     UIView *winCard = [BRSlotChrome winCountUpWithTitle:jackpot ? NSLocalizedString(@"BRSlot.Win.Jackpot", nil) : NSLocalizedString(@"BRSlot.Win.Winner", nil) amount:payout width:self.view.bounds.size.width - 32];
-    winCard.frame = CGRectMake(16, cardY, self.view.bounds.size.width - 32, [BRSlotChrome winCountUpHeight]);
+    winCard.frame = [BRSlotChrome winCountUpFrameInView:self.view];
     [overlay addSubview:winCard];
     [overlay bringSubviewToFront:winCard]; winCard.transform = CGAffineTransformMakeScale(.55, .55); winCard.alpha = 0; [UIView animateWithDuration:.45 delay:0 usingSpringWithDamping:.55 initialSpringVelocity:.8 options:0 animations:^{ winCard.alpha = 1; winCard.transform = CGAffineTransformIdentity; } completion:nil];
     [self launchCoinWaveOnOverlay:overlay];

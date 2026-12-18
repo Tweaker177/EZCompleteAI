@@ -1798,11 +1798,14 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
 
 #pragma mark - Shared slot chrome
 
-/// Floating win celebration: no card, no border — a letterspaced gold
-/// title over a huge gradient "You've won N coins!" line that counts up
-/// from zero, with a soft radial halo and drifting gold sparkles. The
-/// amount text itself is the gradient's mask, so the metal runs through
-/// the glyphs the way the cabinet art's lettering does.
+/// Floating win celebration: no card, no border, no solid banner — a
+/// letterspaced gold title over a huge gradient "You've won N coins!"
+/// line that counts up from zero, on a feathered dark scrim so the
+/// words stay readable over busy cabinet art, with a soft radial halo
+/// and drifting gold sparkles. The amount text itself is the
+/// gradient's mask, so the metal runs through the glyphs the way the
+/// cabinet art's lettering does. After the count lands the final
+/// amount holds, then the view fades itself out.
 @interface BRSlotWinCountUpView : UIView
 - (instancetype)initWithTitle:(NSString *)title amount:(NSInteger)amount;
 @end
@@ -1890,11 +1893,16 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat w = CGRectGetWidth(self.bounds);
+    CGFloat h = CGRectGetHeight(self.bounds);
+    BOOL compact = h < 112; // landscape band
+    _titleLabel.font = [UIFont systemFontOfSize:compact ? 23 : 30 weight:UIFontWeightBlack];
+    _shadowLabel.font = [UIFont systemFontOfSize:compact ? 33 : 42 weight:UIFontWeightBlack];
     if (_amount > 0) {
-        _titleLabel.frame = CGRectMake(8, 2, w - 16, 38);
-        _shadowLabel.frame = CGRectMake(8, 44, w - 16, 88);
+        CGFloat titleH = compact ? 30 : 38;
+        _titleLabel.frame = CGRectMake(8, compact ? 4 : 6, w - 16, titleH);
+        _shadowLabel.frame = CGRectMake(8, titleH + (compact ? 2 : 8), w - 16, h - titleH - (compact ? 8 : 16));
     } else {
-        _titleLabel.frame = CGRectMake(8, 52, w - 16, 44);
+        _titleLabel.frame = CGRectMake(8, (h - 44) / 2, w - 16, 44);
         _shadowLabel.frame = CGRectZero;
     }
     _amountLabel.frame = _shadowLabel.frame;
@@ -1905,13 +1913,28 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
 }
 
 - (void)drawRect:(CGRect)rect {
-    // Soft gold halo behind the words — light, not a banner.
     CGContextRef ctx = UIGraphicsGetCurrentContext();
     CGPoint centre = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
+    // Feathered dark scrim behind the words: an elliptical radial
+    // gradient, darkest behind the text and fading to nothing at every
+    // edge — readability over the reels without a solid banner, card
+    // or border.
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx, centre.x, centre.y);
+    CGContextScaleCTM(ctx, 1, MAX(.18, CGRectGetHeight(self.bounds) / MAX(1, CGRectGetWidth(self.bounds))));
+    CGFloat scrimRadius = CGRectGetWidth(self.bounds) * .52;
+    CGGradientRef scrim = CGGradientCreateWithColors(NULL, (__bridge CFArrayRef)@[
+        (id)[UIColor colorWithWhite:0 alpha:.66].CGColor,
+        (id)[UIColor colorWithWhite:0 alpha:.52].CGColor,
+        (id)[UIColor colorWithWhite:0 alpha:0].CGColor], (CGFloat[]){0, .62, 1});
+    CGContextDrawRadialGradient(ctx, scrim, CGPointZero, 0, CGPointZero, scrimRadius, 0);
+    CGGradientRelease(scrim);
+    CGContextRestoreGState(ctx);
+    // Soft gold halo over the scrim — light, not a banner.
     CGFloat radius = MAX(CGRectGetWidth(self.bounds), CGRectGetHeight(self.bounds)) * .55;
     CGGradientRef halo = CGGradientCreateWithColors(NULL, (__bridge CFArrayRef)@[
-        (id)[UIColor colorWithRed:1 green:.72 blue:.10 alpha:.34].CGColor,
-        (id)[UIColor colorWithRed:1 green:.55 blue:.02 alpha:.12].CGColor,
+        (id)[UIColor colorWithRed:1 green:.72 blue:.10 alpha:.22].CGColor,
+        (id)[UIColor colorWithRed:1 green:.55 blue:.02 alpha:.08].CGColor,
         (id)[UIColor colorWithRed:1 green:.5 blue:0 alpha:0].CGColor], (CGFloat[]){0, .55, 1});
     CGContextDrawRadialGradient(ctx, halo, centre, 0, centre, radius, 0);
     CGGradientRelease(halo);
@@ -1924,17 +1947,32 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     [self startSparkles];
     if (_amount <= 0 || UIAccessibilityIsReduceMotionEnabled()) {
         [self setAmountText:_amount];
+        [self holdThenFadeOut];
         return;
     }
-    _duration = MIN(2.4, .7 + log10((double)_amount + 1) * .38);
+    _duration = [BRSlotChrome winCountUpDurationForAmount:_amount];
     _startTime = CACurrentMediaTime();
     _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick:)];
     [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
 }
 
+- (void)holdThenFadeOut {
+    // Let the landed amount actually be read before it goes.
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        typeof(self) self = weakSelf;
+        if (!self || !self.superview) return;
+        [UIView animateWithDuration:.4 animations:^{ self.alpha = 0; } completion:^(__unused BOOL done) {
+            [self removeFromSuperview];
+        }];
+    });
+}
+
 - (void)tick:(CADisplayLink *)link {
     CGFloat t = MIN(1, (CACurrentMediaTime() - _startTime) / _duration);
-    CGFloat eased = 1 - pow(1 - t, 3);
+    // Mild ease-out: the count ticks steadily instead of dumping most
+    // of the amount in the first frames.
+    CGFloat eased = 1 - pow(1 - t, 2);
     [self setAmountText:(NSInteger)llround(_amount * eased)];
     if (t < 1) return;
     [_link invalidate];
@@ -1951,6 +1989,7 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.9 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         self->_sparkles.birthRate = 0;
     });
+    [self holdThenFadeOut];
 }
 
 - (void)startSparkles {
@@ -2002,7 +2041,35 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
 
 @implementation BRSlotChrome
 
-+ (CGFloat)winCountUpHeight { return 148; }
++ (CGFloat)winCountUpHeight { return 132; }
+
++ (NSTimeInterval)winCountUpDurationForAmount:(NSInteger)amount {
+    if (amount <= 0) return 0;
+    // ~2.2s for a small win, ~2.9s at 100, ~3.7s at 1,000, capped so
+    // a jackpot still lands in under four seconds.
+    return MIN(3.8, 1.4 + log10((double)amount + 1) * .75);
+}
+
++ (CGRect)winCountUpFrameInView:(UIView *)hostView {
+    CGRect safe = hostView.safeAreaLayoutGuide.layoutFrame;
+    BOOL landscape = CGRectGetWidth(hostView.bounds) > CGRectGetHeight(hostView.bounds);
+    if (landscape) {
+        // Compact band between the 140pt title/balance rail and the
+        // 150pt controls rail, above the chat bar. The machine fills
+        // the middle in landscape, so the band sits over its lower
+        // edge on the feathered scrim — never over title or balance.
+        CGFloat width = MIN(560, MAX(300, CGRectGetWidth(safe) - 330));
+        CGFloat height = 96;
+        return CGRectMake(CGRectGetMidX(safe) - 5 - width / 2,
+                          CGRectGetMaxY(safe) - 48 - height, width, height);
+    }
+    // Portrait: below the reels, over the message/controls zone and
+    // above the chat bar — clear of title, balance and the board.
+    CGFloat width = MIN(520, CGRectGetWidth(safe) - 24);
+    CGFloat height = [self winCountUpHeight];
+    return CGRectMake(CGRectGetMidX(safe) - width / 2,
+                      CGRectGetMaxY(safe) - 54 - height, width, height);
+}
 
 + (UIView *)winCountUpWithTitle:(NSString *)title amount:(NSInteger)amount width:(CGFloat)width {
     BRSlotWinCountUpView *view = [[BRSlotWinCountUpView alloc] initWithTitle:title ?: @"" amount:amount];
