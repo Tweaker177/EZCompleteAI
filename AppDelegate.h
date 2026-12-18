@@ -11,4 +11,7 @@
 - (void)sceneDidConnectWithWindow:(UIWindow *)window;
 // Single entry for ezcomplete:// deep links and Open In files, cold or warm.
 - (BOOL)handleOpenURL:(NSURL *)url;
+// A tapped free-coins notification is waiting for a logged-in root view
+// controller; call after any login path swaps the root to the main UI.
+- (void)openDailyCoinsStoreIfPending;
 @end
