@@ -2071,6 +2071,10 @@
 "EZAttachMenu.AttachFromGallery" = "Galeriden Ekle";
 "EZAttachMenu.SelectImagesAlreadyInEzGallery" = "EZ Gallery'de zaten bulunan görselleri seç";
 "EZAttachMenu.Attach" = "Ekle";
+"EZAttachMenu.AskAboutAVideo" = "Video Hakkında Sor";
+"EZAttachMenu.Gpt63AstraWatchesIt" = "GPT-6.3 Astra izler";
+"EZAttachMenu.VideoTooLarge25Mb" = "[Sistem: Video çok büyük — en fazla 25 MB]";
+"EZAttachMenu.VideoAttachedAskQuestion" = "[Sistem: Video eklendi: %@ — sorunuzu sorup gönderin]";
 "EZAttachMenu.Attachcell" = "AttachCell";
 "EZBubbleCell.Github" = "GitHub";
 "EZBubbleCell.OpenGithubLink" = "GitHub bağlantısını aç: %@";

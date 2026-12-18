@@ -2071,6 +2071,10 @@
 "EZAttachMenu.AttachFromGallery" = "Lampirkan dari Galeri";
 "EZAttachMenu.SelectImagesAlreadyInEzGallery" = "Pilih gambar yang sudah ada di EZ Gallery";
 "EZAttachMenu.Attach" = "Lampirkan";
+"EZAttachMenu.AskAboutAVideo" = "Tanya tentang Video";
+"EZAttachMenu.Gpt63AstraWatchesIt" = "GPT-6.3 Astra menontonnya";
+"EZAttachMenu.VideoTooLarge25Mb" = "[Sistem: Video terlalu besar — maks 25 MB]";
+"EZAttachMenu.VideoAttachedAskQuestion" = "[Sistem: Video terlampir: %@ — ajukan pertanyaan dan kirim]";
 "EZAttachMenu.Attachcell" = "AttachCell";
 "EZBubbleCell.Github" = "GitHub";
 "EZBubbleCell.OpenGithubLink" = "Buka tautan GitHub: %@";

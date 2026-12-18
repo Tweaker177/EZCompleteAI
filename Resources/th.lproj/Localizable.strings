@@ -2056,6 +2056,10 @@
 "EZAttachMenu.AttachFromGallery" = "แนบจากแกลเลอรี";
 "EZAttachMenu.SelectImagesAlreadyInEzGallery" = "เลือกภาพที่มีอยู่แล้วใน EZ Gallery";
 "EZAttachMenu.Attach" = "แนบ";
+"EZAttachMenu.AskAboutAVideo" = "ถามเกี่ยวกับวิดีโอ";
+"EZAttachMenu.Gpt63AstraWatchesIt" = "GPT-6.3 Astra ดูให้";
+"EZAttachMenu.VideoTooLarge25Mb" = "[ระบบ: วิดีโอใหญ่เกินไป — สูงสุด 25 MB]";
+"EZAttachMenu.VideoAttachedAskQuestion" = "[ระบบ: แนบวิดีโอแล้ว: %@ — ถามคำถามแล้วส่ง]";
 "EZAttachMenu.Attachcell" = "AttachCell";
 "EZBubbleCell.Github" = "GitHub";
 "EZBubbleCell.OpenGithubLink" = "เปิดลิงก์ GitHub: %@";

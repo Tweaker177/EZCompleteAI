@@ -2071,6 +2071,10 @@
 "EZAttachMenu.AttachFromGallery" = "Прикрепить из галереи";
 "EZAttachMenu.SelectImagesAlreadyInEzGallery" = "Выберите изображения, уже находящиеся в EZ Gallery";
 "EZAttachMenu.Attach" = "Прикрепить";
+"EZAttachMenu.AskAboutAVideo" = "Спросить о видео";
+"EZAttachMenu.Gpt63AstraWatchesIt" = "GPT-6.3 Astra смотрит его";
+"EZAttachMenu.VideoTooLarge25Mb" = "[Система: Видео слишком большое — макс. 25 МБ]";
+"EZAttachMenu.VideoAttachedAskQuestion" = "[Система: Видео прикреплено: %@ — задайте вопрос и отправьте]";
 "EZAttachMenu.Attachcell" = "AttachCell";
 "EZBubbleCell.Github" = "GitHub";
 "EZBubbleCell.OpenGithubLink" = "Открыть ссылку GitHub: %@";

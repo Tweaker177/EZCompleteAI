@@ -2056,6 +2056,10 @@
 "EZAttachMenu.AttachFromGallery" = "从画廊附加";
 "EZAttachMenu.SelectImagesAlreadyInEzGallery" = "选择 EZ Gallery 中已有的图片";
 "EZAttachMenu.Attach" = "附加";
+"EZAttachMenu.AskAboutAVideo" = "询问视频内容";
+"EZAttachMenu.Gpt63AstraWatchesIt" = "GPT-6.3 Astra 会观看";
+"EZAttachMenu.VideoTooLarge25Mb" = "[系统：视频太大 — 最大 25 MB]";
+"EZAttachMenu.VideoAttachedAskQuestion" = "[系统：已附加视频：%@ — 提问并发送]";
 "EZAttachMenu.Attachcell" = "AttachCell";
 "EZBubbleCell.Github" = "GitHub";
 "EZBubbleCell.OpenGithubLink" = "打开 GitHub 链接：%@";

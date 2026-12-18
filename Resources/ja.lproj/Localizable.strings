@@ -2056,6 +2056,10 @@
 "EZAttachMenu.AttachFromGallery" = "ギャラリーから添付";
 "EZAttachMenu.SelectImagesAlreadyInEzGallery" = "EZ Galleryにある画像を選択";
 "EZAttachMenu.Attach" = "添付";
+"EZAttachMenu.AskAboutAVideo" = "動画について質問";
+"EZAttachMenu.Gpt63AstraWatchesIt" = "GPT-6.3 Astra が視聴します";
+"EZAttachMenu.VideoTooLarge25Mb" = "[システム: 動画が大きすぎます — 最大25 MB]";
+"EZAttachMenu.VideoAttachedAskQuestion" = "[システム: 動画を添付しました: %@ — 質問して送信してください]";
 "EZAttachMenu.Attachcell" = "AttachCell";
 "EZBubbleCell.Github" = "GitHub";
 "EZBubbleCell.OpenGithubLink" = "GitHubリンクを開く：%@";

@@ -2056,6 +2056,10 @@
 "EZAttachMenu.AttachFromGallery" = "गैलरी से संलग्न करें";
 "EZAttachMenu.SelectImagesAlreadyInEzGallery" = "EZ Gallery में पहले से मौजूद इमेज चुनें";
 "EZAttachMenu.Attach" = "संलग्न करें";
+"EZAttachMenu.AskAboutAVideo" = "वीडियो के बारे में पूछें";
+"EZAttachMenu.Gpt63AstraWatchesIt" = "GPT-6.3 Astra इसे देखता है";
+"EZAttachMenu.VideoTooLarge25Mb" = "[सिस्टम: वीडियो बहुत बड़ा है — अधिकतम 25 MB]";
+"EZAttachMenu.VideoAttachedAskQuestion" = "[सिस्टम: वीडियो संलग्न: %@ — अपना प्रश्न पूछें और भेजें]";
 "EZAttachMenu.Attachcell" = "AttachCell";
 "EZBubbleCell.Github" = "GitHub";
 "EZBubbleCell.OpenGithubLink" = "GitHub लिंक खोलें: %@";
