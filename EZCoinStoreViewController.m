@@ -806,6 +806,24 @@ static CGFloat EZStoreCardTextWidth(CGFloat cardWidth) {
     CGFloat textX = 12 + 44 + 12;
     return MAX(80, buttonX - 10 - textX);
 }
+// Minimal amount line: just "<number> coins". Drops ", one-time"
+// (top-ups; "Never expires" already sits underneath) and
+// " / month" (subscriptions; the period moves to the includes line).
+static NSString *EZStoreCleanCoinsLine(NSString *subtitle) {
+    NSString *line = [subtitle componentsSeparatedByString:@"\n"].firstObject ?: @"";
+    NSRange slash = [line rangeOfString:@" /"];
+    if (slash.location != NSNotFound) line = [line substringToIndex:slash.location];
+    NSRange comma = [line rangeOfString:@", "];
+    while (comma.location != NSNotFound) {
+        NSUInteger next = comma.location + 2;
+        if (next >= line.length || !isdigit([line characterAtIndex:next])) {
+            line = [line substringToIndex:comma.location];
+            break;
+        }
+        comma = [line rangeOfString:@", " options:0 range:NSMakeRange(next, line.length - next)];
+    }
+    return [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+}
 static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width, CGFloat minimum) {
     if (text.length == 0) return minimum;
     CGRect r = [text boundingRectWithSize:CGSizeMake(width, CGFLOAT_MAX)
@@ -1049,8 +1067,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     // already carries the multiplied amount the server grants.
     // Subscription amounts stay the recurring amount — the sale
     // multiplier is first-period only and the badge/includes say so.
-    NSString *coinsLine = [item.subtitle componentsSeparatedByString:@"\n"].firstObject ?: @"";
-    self.amountLabel.text = coinsLine;
+    self.amountLabel.text = EZStoreCleanCoinsLine(item.subtitle);
 
     BOOL saleTopUp = item.type == EZStoreItemTypeTopUp && item.saleMultiplier > 1 && item.saleBaseCoins > 0;
     if (saleTopUp) {
@@ -1074,7 +1091,11 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
             NSString *fmt = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesSaleFormat", nil, [NSBundle mainBundle], @"%ldX first period \u2022 VIP machines", @"Store card includes line during a sale; %ld is the multiplier");
             self.subtitleLabel.text = [NSString stringWithFormat:fmt, (long)item.saleMultiplier];
         } else {
-            self.subtitleLabel.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesVIP", nil, [NSBundle mainBundle], @"Includes VIP machines", @"Store subscription card includes line");
+            NSString *firstLine = [item.subtitle componentsSeparatedByString:@"\n"].firstObject ?: @"";
+            NSRange slash = [firstLine rangeOfString:@"/"];
+            NSString *period = slash.location != NSNotFound ? [[firstLine substringFromIndex:slash.location] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] : @"";
+            NSString *vip = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesVIP", nil, [NSBundle mainBundle], @"Includes VIP machines", @"Store subscription card includes line");
+            self.subtitleLabel.text = period.length ? [NSString stringWithFormat:@"%@ \u2022 %@", period, vip] : vip;
         }
     } else {
         NSArray<NSString *> *lines = [item.subtitle componentsSeparatedByString:@"\n"];
@@ -3045,7 +3066,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     CGFloat cardWidth = tableView.bounds.size.width - 32;
     CGFloat textW = EZStoreCardTextWidth(cardWidth);
     EZStoreItem *item = indexPath.row < (NSInteger)self.items.count ? self.items[indexPath.row] : nil;
-    NSString *coinsLine = [item.subtitle componentsSeparatedByString:@"\n"].firstObject ?: @"";
+    NSString *coinsLine = EZStoreCleanCoinsLine(item.subtitle);
     BOOL saleTopUp = item.type == EZStoreItemTypeTopUp && item.saleMultiplier > 1 && item.saleBaseCoins > 0;
     CGFloat titleH = EZStoreWrappedHeight(item.title, [UIFont boldSystemFontOfSize:16], textW, 20);
     CGFloat amountH = EZStoreWrappedHeight(coinsLine, [UIFont systemFontOfSize:29 weight:UIFontWeightHeavy], textW, 36);
