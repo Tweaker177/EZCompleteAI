@@ -417,7 +417,7 @@
 "BRSlot.Navigation.Lounge" = "SALA DE ESTAR";
 "BRSlot.Navigation.Odds" = "PROBABILIDADES";
 "BRSlot.Classic.Heading" = "🧠 CAÇA-NÍQUEIS BRAINROT 🧠";
-"BRSlot.Balance.Loading" = "🪙 - Moedas EZ";
+"BRSlot.Balance.Loading" = "🪙 —";
 "BRSlot.Classic.JackpotLoading" = "  JACKPOT PROGRESSIVO • SOMENTE APOSTA MÁXIMA • GANHE ATÉ — MOEDAS  ";
 "BRSlot.Classic.Description" = "Cinco linhas de pagamento • resultados verificados pelo servidor";
 "BRSlot.Control.Lines" = "LINHAS";
@@ -439,7 +439,7 @@
 "BRSlot.Customizer.ResetAll" = "↺ Redefinir todas as obras de arte";
 "BRSlot.Control.LinesValue" = "LINHAS\n%ld";
 "BRSlot.Control.BetPerLineValue" = "APOSTA / LINHA\n🪙 %ld";
-"BRSlot.Balance.Value" = "🪙 %@ Moedas EZ";
+"BRSlot.Balance.Value" = "🪙 %@";
 "BRSlot.Classic.LoungeTitle" = "Lounge Brainrot";
 "BRSlot.Penny.LoungeTitle" = "Salão de caça-níqueis Penny";
 "BRSlot.Classic.FreeSpin" = "🎁 GIRO GRATUITO (%ld ESQUERDO)";
@@ -1771,7 +1771,7 @@
 "BRGoldenMandarinSlot.Pays" = "PAGAMENTOS";
 "BRGoldenMandarinSlot.GoldenMandarin" = "GOLDEN MANDARIN";
 "BRGoldenMandarinSlot.Spin" = "GIRAR";
-"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@";
 "BRGoldenMandarinSlot.LinesNLd" = "LINHAS\n%ld";
 "BRGoldenMandarinSlot.BetLineNLd" = "APOSTA / LINHA\n%ld";
 "BRGoldenMandarinSlot.MaxBetNLdSpin" = "APOSTA MÁX.\n%ld + GIRAR";
@@ -1810,7 +1810,7 @@
 "BRNitroRallySlot.Pays" = "PAGAMENTOS";
 "BRNitroRallySlot.9LinesFlagWildsNitroMeter" = "9 LINHAS · WILDS DE BANDEIRA · MEDIDOR DE NITRO";
 "BRNitroRallySlot.Spin" = "GIRAR";
-"BRNitroRallySlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRNitroRallySlot.LdEzCoins" = "🪙 %@";
 "BRNitroRallySlot.LinesNLd" = "LINHAS\n%ld";
 "BRNitroRallySlot.BetLineNLd" = "APOSTA / LINHA\n%ld";
 "BRNitroRallySlot.MaxBetNLdSpin" = "APOSTA MÁX.\n%ld + GIRAR";
@@ -1860,7 +1860,7 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 LINHAS · BÔNUS DE NÚCLEO FUNDIDO";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 LINHAS · BÔNUS DE ECLOSÃO DE OVO";
 "BRPenguinParadeSlot.Spin" = "GIRAR";
-"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "LINHAS\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "APOSTA / LINHA\n%ld";
 "BRPenguinParadeSlot.MaxBetNLdSpin" = "APOSTA MÁX.\n%ld + GIRAR";
@@ -1926,7 +1926,7 @@
 "BRPhoenixPavilionSlot.Pays" = "PAGAMENTOS";
 "BRPhoenixPavilionSlot.PhoenixPavilion" = "PHOENIX PAVILION";
 "BRPhoenixPavilionSlot.Spin" = "GIRAR";
-"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@";
 "BRPhoenixPavilionSlot.LinesNLd" = "LINHAS\n%ld";
 "BRPhoenixPavilionSlot.BetLineNLd" = "APOSTA / LINHA\n%ld";
 "BRPhoenixPavilionSlot.MaxBetNLdSpin" = "APOSTA MÁX.\n%ld + GIRAR";
@@ -2022,7 +2022,7 @@
 "BRStarlightOdysseySlot.Brainrot" = "‹  BRAINROT";
 "BRStarlightOdysseySlot.Pays" = "PAGAMENTOS";
 "BRStarlightOdysseySlot.Spin" = "GIRAR";
-"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@";
 "BRStarlightOdysseySlot.LinesNLd" = "LINHAS\n%ld";
 "BRStarlightOdysseySlot.BetLineNLd" = "APOSTA / LINHA\n%ld";
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "APOSTA MÁX.\n%ld + GIRAR";

@@ -395,7 +395,7 @@
 "BRSlot.Navigation.Lounge" = "เลานจ์";
 "BRSlot.Navigation.Odds" = "อัตราต่อรอง";
 "BRSlot.Classic.Heading" = "🧠 สล็อตเบรนร็อต 🧠";
-"BRSlot.Balance.Loading" = "🪙 — เหรียญ EZ";
+"BRSlot.Balance.Loading" = "🪙 —";
 "BRSlot.Classic.JackpotLoading" = "  แจ็คพอตแบบก้าวหน้า • เดิมพันสูงสุดเท่านั้น • ชนะมากถึง — เหรียญ  ";
 "BRSlot.Classic.Description" = "ห้าช่องจ่ายเงิน • ผลลัพธ์ที่เซิร์ฟเวอร์ตรวจสอบแล้ว";
 "BRSlot.Control.Lines" = "เส้น";
@@ -417,7 +417,7 @@
 "BRSlot.Customizer.ResetAll" = "↺ รีเซ็ตงานศิลปะทั้งหมด";
 "BRSlot.Control.LinesValue" = "เส้น\n%ld";
 "BRSlot.Control.BetPerLineValue" = "เดิมพัน / ไลน์\n🪙 %ld";
-"BRSlot.Balance.Value" = "🪙 %@ เหรียญ EZ";
+"BRSlot.Balance.Value" = "🪙 %@";
 "BRSlot.Classic.LoungeTitle" = "เบรนรอท เลานจ์";
 "BRSlot.Penny.LoungeTitle" = "เพนนีสล็อตเลานจ์";
 "BRSlot.Classic.FreeSpin" = "🎁 หมุนฟรี (% ซ้าย)";
@@ -1769,7 +1769,7 @@
 "BRGoldenMandarinSlot.Pays" = "การจ่าย";
 "BRGoldenMandarinSlot.GoldenMandarin" = "GOLDEN MANDARIN";
 "BRGoldenMandarinSlot.Spin" = "หมุน";
-"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@";
 "BRGoldenMandarinSlot.LinesNLd" = "เส้น\n%ld";
 "BRGoldenMandarinSlot.BetLineNLd" = "เดิมพัน / เส้น\n%ld";
 "BRGoldenMandarinSlot.MaxBetNLdSpin" = "เดิมพันสูงสุด\n%ld + หมุน";
@@ -1808,7 +1808,7 @@
 "BRNitroRallySlot.Pays" = "การจ่าย";
 "BRNitroRallySlot.9LinesFlagWildsNitroMeter" = "9 เส้น · ธง Wild · มิเตอร์ไนโตร";
 "BRNitroRallySlot.Spin" = "หมุน";
-"BRNitroRallySlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRNitroRallySlot.LdEzCoins" = "🪙 %@";
 "BRNitroRallySlot.LinesNLd" = "เส้น\n%ld";
 "BRNitroRallySlot.BetLineNLd" = "เดิมพัน / เส้น\n%ld";
 "BRNitroRallySlot.MaxBetNLdSpin" = "เดิมพันสูงสุด\n%ld + หมุน";
@@ -1858,7 +1858,7 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 เส้น · โบนัสแกนหลอมเหลว";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 เส้น · โบนัสฟักไข่";
 "BRPenguinParadeSlot.Spin" = "หมุน";
-"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "เส้น\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "เดิมพัน / เส้น\n%ld";
 "BRPenguinParadeSlot.MaxBetNLdSpin" = "เดิมพันสูงสุด\n%ld + หมุน";
@@ -1924,7 +1924,7 @@
 "BRPhoenixPavilionSlot.Pays" = "การจ่าย";
 "BRPhoenixPavilionSlot.PhoenixPavilion" = "PHOENIX PAVILION";
 "BRPhoenixPavilionSlot.Spin" = "หมุน";
-"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@";
 "BRPhoenixPavilionSlot.LinesNLd" = "เส้น\n%ld";
 "BRPhoenixPavilionSlot.BetLineNLd" = "เดิมพัน / เส้น\n%ld";
 "BRPhoenixPavilionSlot.MaxBetNLdSpin" = "เดิมพันสูงสุด\n%ld + หมุน";
@@ -2020,7 +2020,7 @@
 "BRStarlightOdysseySlot.Brainrot" = "‹  BRAINROT";
 "BRStarlightOdysseySlot.Pays" = "การจ่าย";
 "BRStarlightOdysseySlot.Spin" = "หมุน";
-"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@";
 "BRStarlightOdysseySlot.LinesNLd" = "เส้น\n%ld";
 "BRStarlightOdysseySlot.BetLineNLd" = "เดิมพัน / เส้น\n%ld";
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "เดิมพันสูงสุด\n%ld + หมุน";

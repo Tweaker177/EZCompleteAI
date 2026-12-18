@@ -255,7 +255,8 @@ static UIView *GMCardBackdrop(UIView *host) {
 @property (nonatomic, strong) UIView *contentView;
 @property (nonatomic, strong) UILabel *titleLabel, *subtitleLabel;
 @property (nonatomic, strong) UIStackView *infoStack, *controlsStack;
-@property (nonatomic, strong) NSArray<NSLayoutConstraint *> *portraitConstraints, *landscapeConstraints;
+@property (nonatomic, strong) UIStackView *winBlock;
+@property (nonatomic, strong) NSArray<NSLayoutConstraint *> *portraitConstraints, *landscapeConstraints, *landscapeWinConstraints;
 @property (nonatomic, strong) NSLayoutConstraint *landscapeMachineWidth;
 @property (nonatomic, assign) BOOL landscapeLayoutActive;
 @property (nonatomic, strong) UILabel *balanceLabel, *winLabel, *bannerLabel, *messageLabel, *totalBetLabel;
@@ -340,18 +341,26 @@ static UIView *GMCardBackdrop(UIView *host) {
         self.landscapeLayoutActive = landscape;
         if (landscape) {
             [NSLayoutConstraint deactivateConstraints:self.portraitConstraints];
+            // WIN moves to the left rail under the total bet so the
+            // balance gets the full right rail above the controls.
+            [self.infoStack removeArrangedSubview:self.winBlock];
+            [self.contentView addSubview:self.winBlock];
             [NSLayoutConstraint activateConstraints:self.landscapeConstraints];
+            [NSLayoutConstraint activateConstraints:self.landscapeWinConstraints];
             self.scroll.contentOffset = CGPointZero;
         } else {
+            [NSLayoutConstraint deactivateConstraints:self.landscapeWinConstraints];
             [NSLayoutConstraint deactivateConstraints:self.landscapeConstraints];
+            [self.winBlock removeFromSuperview];
+            [self.infoStack addArrangedSubview:self.winBlock];
             [NSLayoutConstraint activateConstraints:self.portraitConstraints];
         }
         self.scroll.scrollEnabled = !landscape;
         self.controlsStack.axis = landscape ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
         self.infoStack.axis = landscape ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
         self.infoStack.spacing = landscape ? 6 : 0;
-        // FillEqually would force the win block to the balance block's
-        // two-line height; Fill lets each block take what its text needs.
+        // Landscape leaves the balance alone in infoStack (WIN is in the
+        // left rail), so Fill; portrait FillEqually splits balance/win.
         self.infoStack.distribution = landscape ? UIStackViewDistributionFill : UIStackViewDistributionFillEqually;
         self.titleLabel.transform = landscape ? CGAffineTransformMakeScale(.62, .62) : CGAffineTransformIdentity;
         // No scale squeeze on the subtitle: it wraps to a second line at
@@ -371,6 +380,9 @@ static UIView *GMCardBackdrop(UIView *host) {
         self.balanceLabel.numberOfLines = landscape ? 2 : 1;
         self.balanceLabel.adjustsFontSizeToFitWidth = !landscape;
         self.balanceLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+        self.winLabel.textAlignment = landscape ? NSTextAlignmentLeft : NSTextAlignmentRight;
+        UILabel *winCaption = (UILabel *)self.winBlock.arrangedSubviews.firstObject;
+        if ([winCaption isKindOfClass:[UILabel class]]) winCaption.textAlignment = self.winLabel.textAlignment;
         self.winLabel.numberOfLines = landscape ? 2 : 1;
         self.winLabel.adjustsFontSizeToFitWidth = !landscape;
         self.winLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
@@ -544,8 +556,9 @@ static UIView *GMCardBackdrop(UIView *host) {
     self.balanceLabel = [UILabel new];
     self.winLabel = [UILabel new];
     UIView *balanceBlock = [self statBlockCaption:GMLoc(@"BRSlot.GM.Balance", @"BALANCE") value:self.balanceLabel alignment:NSTextAlignmentLeft];
-    UIView *winBlock = [self statBlockCaption:GMLoc(@"BRSlot.GM.Win", @"WIN") value:self.winLabel alignment:NSTextAlignmentRight];
-    UIStackView *info = [[UIStackView alloc] initWithArrangedSubviews:@[balanceBlock, winBlock]];
+    self.winBlock = (UIStackView *)[self statBlockCaption:GMLoc(@"BRSlot.GM.Win", @"WIN") value:self.winLabel alignment:NSTextAlignmentRight];
+    self.winBlock.translatesAutoresizingMaskIntoConstraints = NO;
+    UIStackView *info = [[UIStackView alloc] initWithArrangedSubviews:@[balanceBlock, self.winBlock]];
     info.translatesAutoresizingMaskIntoConstraints = NO;
     info.distribution = UIStackViewDistributionFillEqually;
 
@@ -710,6 +723,17 @@ static UIView *GMCardBackdrop(UIView *host) {
     NSLayoutConstraint *landscapeLeftBottomCap = [self.totalBetLabel.bottomAnchor constraintLessThanOrEqualToAnchor:self.contentView.bottomAnchor constant:-8];
     landscapeLeftBottomCap.priority = 999;
     self.landscapeMachineWidth = [self.machine.widthAnchor constraintEqualToConstant:180];
+    NSLayoutConstraint *landscapeWinBottomCap = [self.winBlock.bottomAnchor constraintLessThanOrEqualToAnchor:self.contentView.bottomAnchor constant:-8];
+    landscapeWinBottomCap.priority = 999;
+    // Landscape only, activated after winBlock is reparented into
+    // contentView: left rail under the total bet, same x/width as
+    // the subtitle/banner/message/totalBet column above it.
+    self.landscapeWinConstraints = @[
+        [self.winBlock.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
+        [self.winBlock.widthAnchor constraintEqualToConstant:132],
+        [self.winBlock.topAnchor constraintEqualToAnchor:self.totalBetLabel.bottomAnchor constant:6],
+        landscapeWinBottomCap,
+    ];
     self.landscapeConstraints = @[
         [self.contentView.heightAnchor constraintEqualToAnchor:self.scroll.frameLayoutGuide.heightAnchor constant:-44],
         [title.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:6],

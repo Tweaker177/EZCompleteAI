@@ -395,7 +395,7 @@
 "BRSlot.Navigation.Lounge" = "صالة";
 "BRSlot.Navigation.Odds" = "احتمالات";
 "BRSlot.Classic.Heading" = "🧠 فتحات الدماغ 🧠";
-"BRSlot.Balance.Loading" = "🪙 — عملات EZ";
+"BRSlot.Balance.Loading" = "🪙 —";
 "BRSlot.Classic.JackpotLoading" = "  الجائزة الكبرى التقدمية • الحد الأقصى للرهان فقط • اربح ما يصل إلى — عملات معدنية  ";
 "BRSlot.Classic.Description" = "خمسة خطوط الدفع • نتائج التحقق من الخادم";
 "BRSlot.Control.Lines" = "خطوط";
@@ -417,7 +417,7 @@
 "BRSlot.Customizer.ResetAll" = "↺ إعادة تعيين كافة الأعمال الفنية";
 "BRSlot.Control.LinesValue" = "الخطوط\n%ld";
 "BRSlot.Control.BetPerLineValue" = "الرهان / الخط\n🪙 %ld";
-"BRSlot.Balance.Value" = "🪙 %@ عملات EZ";
+"BRSlot.Balance.Value" = "🪙 %@";
 "BRSlot.Classic.LoungeTitle" = "صالة برينروت";
 "BRSlot.Penny.LoungeTitle" = "صالة فتحات بيني";
 "BRSlot.Classic.FreeSpin" = "🎁 دورة مجانية (%ld متبقي)";
@@ -1769,7 +1769,7 @@
 "BRGoldenMandarinSlot.Pays" = "المدفوعات";
 "BRGoldenMandarinSlot.GoldenMandarin" = "GOLDEN MANDARIN";
 "BRGoldenMandarinSlot.Spin" = "لف";
-"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@";
 "BRGoldenMandarinSlot.LinesNLd" = "الخطوط\n%ld";
 "BRGoldenMandarinSlot.BetLineNLd" = "الرهان / خط\n%ld";
 "BRGoldenMandarinSlot.MaxBetNLdSpin" = "أقصى رهان\n%ld + لف";
@@ -1808,7 +1808,7 @@
 "BRNitroRallySlot.Pays" = "المدفوعات";
 "BRNitroRallySlot.9LinesFlagWildsNitroMeter" = "9 خطوط · أعلام Wild · عداد نيترو";
 "BRNitroRallySlot.Spin" = "لف";
-"BRNitroRallySlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRNitroRallySlot.LdEzCoins" = "🪙 %@";
 "BRNitroRallySlot.LinesNLd" = "الخطوط\n%ld";
 "BRNitroRallySlot.BetLineNLd" = "الرهان / خط\n%ld";
 "BRNitroRallySlot.MaxBetNLdSpin" = "أقصى رهان\n%ld + لف";
@@ -1858,7 +1858,7 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 خطوط · مكافأة النواة المنصهرة";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 خطوط · مكافأة فقس البيض";
 "BRPenguinParadeSlot.Spin" = "لف";
-"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "الخطوط\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "الرهان / خط\n%ld";
 "BRPenguinParadeSlot.MaxBetNLdSpin" = "أقصى رهان\n%ld + لف";
@@ -1924,7 +1924,7 @@
 "BRPhoenixPavilionSlot.Pays" = "المدفوعات";
 "BRPhoenixPavilionSlot.PhoenixPavilion" = "PHOENIX PAVILION";
 "BRPhoenixPavilionSlot.Spin" = "لف";
-"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@";
 "BRPhoenixPavilionSlot.LinesNLd" = "الخطوط\n%ld";
 "BRPhoenixPavilionSlot.BetLineNLd" = "الرهان / خط\n%ld";
 "BRPhoenixPavilionSlot.MaxBetNLdSpin" = "أقصى رهان\n%ld + لف";
@@ -2020,7 +2020,7 @@
 "BRStarlightOdysseySlot.Brainrot" = "‹  BRAINROT";
 "BRStarlightOdysseySlot.Pays" = "المدفوعات";
 "BRStarlightOdysseySlot.Spin" = "لف";
-"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@";
 "BRStarlightOdysseySlot.LinesNLd" = "الخطوط\n%ld";
 "BRStarlightOdysseySlot.BetLineNLd" = "الرهان / خط\n%ld";
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "أقصى رهان\n%ld + لف";
