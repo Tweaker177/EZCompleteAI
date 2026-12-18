@@ -1923,10 +1923,259 @@ EZChatThread * _Nullable EZThreadLoad(NSString *threadID) {
     return thread;
 }
 
-// EZThreadList — returns all saved threads, sorted newest-first by updatedAt.
+// ─────────────────────────────────────────────────────────────────────────────
+// Thread-list metadata scanner
 //
-// Iterates the EZThreads/ directory, skips non-.json files, loads each one,
-// and filters out any that lack a threadID (likely corrupt files).
+// EZThreadList used to NSJSONSerialization-parse every saved thread file in
+// full and retain every EZChatThread — including chatContext, where vision
+// turns inline multi-megabyte base64 images. Opening chat history therefore
+// held the user's entire conversation archive in RAM at once and jetsammed
+// at the per-process limit (~3.2 GB, 2026-12-18). The drawer only needs
+// metadata (id/title/model/dates); restoring a thread loads it in full via
+// EZThreadLoad. This scanner walks the top level of the JSON object over
+// memory-mapped bytes, captures the scalar metadata keys, and skips the
+// chatContext/messages/context value by bracket counting without ever
+// materializing it.
+// ─────────────────────────────────────────────────────────────────────────────
+typedef struct {
+    const unsigned char *bytes;
+    NSUInteger length;
+    NSUInteger pos;
+} EZJSONScan;
+
+static void _EZScanSkipWS(EZJSONScan *s) {
+    while (s->pos < s->length) {
+        unsigned char c = s->bytes[s->pos];
+        if (c != ' ' && c != '\t' && c != '\n' && c != '\r') break;
+        s->pos++;
+    }
+}
+
+// Skips a JSON string starting at the opening quote. Returns NO if malformed.
+static BOOL _EZScanSkipString(EZJSONScan *s) {
+    if (s->pos >= s->length || s->bytes[s->pos] != '"') return NO;
+    s->pos++;
+    while (s->pos < s->length) {
+        unsigned char c = s->bytes[s->pos++];
+        if (c == '\\') { if (s->pos < s->length) s->pos++; }
+        else if (c == '"') return YES;
+    }
+    return NO;
+}
+
+// Parses a JSON string starting at the opening quote, decoding escapes.
+// Only used for short metadata values, never for message content.
+static NSString * _Nullable _EZScanParseString(EZJSONScan *s) {
+    if (s->pos >= s->length || s->bytes[s->pos] != '"') return nil;
+    s->pos++;
+    NSMutableString *out = [NSMutableString string];
+    NSUInteger runStart = s->pos;
+    while (s->pos < s->length) {
+        unsigned char c = s->bytes[s->pos];
+        if (c == '"' || c == '\\') {
+            if (s->pos > runStart) {
+                NSString *run = [[NSString alloc] initWithBytes:s->bytes + runStart
+                                                         length:s->pos - runStart
+                                                       encoding:NSUTF8StringEncoding];
+                if (run) [out appendString:run];
+            }
+            if (c == '"') { s->pos++; return [out copy]; }
+            s->pos++;  // backslash
+            if (s->pos >= s->length) return nil;
+            unsigned char esc = s->bytes[s->pos++];
+            switch (esc) {
+                case '"':  [out appendString:@"\""]; break;
+                case '\\': [out appendString:@"\\"]; break;
+                case '/':  [out appendString:@"/"];  break;
+                case 'b':  [out appendString:@"\b"]; break;
+                case 'f':  [out appendString:@"\f"]; break;
+                case 'n':  [out appendString:@"\n"]; break;
+                case 'r':  [out appendString:@"\r"]; break;
+                case 't':  [out appendString:@"\t"]; break;
+                case 'u': {
+                    if (s->pos + 4 > s->length) return nil;
+                    unsigned value = 0;
+                    for (int i = 0; i < 4; i++) {
+                        unsigned char h = s->bytes[s->pos++];
+                        value <<= 4;
+                        if (h >= '0' && h <= '9') value += h - '0';
+                        else if (h >= 'a' && h <= 'f') value += h - 'a' + 10;
+                        else if (h >= 'A' && h <= 'F') value += h - 'A' + 10;
+                        else return nil;
+                    }
+                    // Combine a surrogate pair when one follows.
+                    if (value >= 0xD800 && value <= 0xDBFF &&
+                        s->pos + 6 <= s->length &&
+                        s->bytes[s->pos] == '\\' && s->bytes[s->pos + 1] == 'u') {
+                        unsigned low = 0; BOOL ok = YES;
+                        for (int i = 0; i < 4; i++) {
+                            unsigned char h = s->bytes[s->pos + 2 + i];
+                            low <<= 4;
+                            if (h >= '0' && h <= '9') low += h - '0';
+                            else if (h >= 'a' && h <= 'f') low += h - 'a' + 10;
+                            else if (h >= 'A' && h <= 'F') low += h - 'A' + 10;
+                            else { ok = NO; break; }
+                        }
+                        if (ok && low >= 0xDC00 && low <= 0xDFFF) {
+                            s->pos += 6;
+                            value = 0x10000 + ((value - 0xD800) << 10) + (low - 0xDC00);
+                        }
+                    }
+                    if (value <= 0xFFFF) {
+                        unichar ch = (unichar)value;
+                        [out appendString:[NSString stringWithCharacters:&ch length:1]];
+                    } else {
+                        value -= 0x10000;
+                        unichar pair[2] = { (unichar)(0xD800 + (value >> 10)),
+                                            (unichar)(0xDC00 + (value & 0x3FF)) };
+                        [out appendString:[NSString stringWithCharacters:pair length:2]];
+                    }
+                    break;
+                }
+                default: return nil;
+            }
+            runStart = s->pos;
+        } else {
+            s->pos++;
+        }
+    }
+    return nil;
+}
+
+// Skips any JSON value without allocating it.
+static BOOL _EZScanSkipValue(EZJSONScan *s) {
+    _EZScanSkipWS(s);
+    if (s->pos >= s->length) return NO;
+    unsigned char c = s->bytes[s->pos];
+    if (c == '"') return _EZScanSkipString(s);
+    if (c == '{' || c == '[') {
+        NSInteger depth = 0;
+        while (s->pos < s->length) {
+            unsigned char ch = s->bytes[s->pos];
+            if (ch == '"') { if (!_EZScanSkipString(s)) return NO; continue; }
+            s->pos++;
+            if (ch == '{' || ch == '[') depth++;
+            else if (ch == '}' || ch == ']') { if (--depth == 0) return YES; }
+        }
+        return NO;
+    }
+    // Number / true / false / null: runs to the next delimiter.
+    while (s->pos < s->length) {
+        unsigned char ch = s->bytes[s->pos];
+        if (ch == ',' || ch == '}' || ch == ']' || ch == ' ' ||
+            ch == '\t' || ch == '\n' || ch == '\r') break;
+        s->pos++;
+    }
+    return YES;
+}
+
+// Parses an array of strings (attachmentPaths), skipping non-string items.
+static NSArray<NSString *> * _Nullable _EZScanParseStringArray(EZJSONScan *s) {
+    _EZScanSkipWS(s);
+    if (s->pos >= s->length || s->bytes[s->pos] != '[') return nil;
+    s->pos++;
+    NSMutableArray<NSString *> *out = [NSMutableArray array];
+    while (YES) {
+        _EZScanSkipWS(s);
+        if (s->pos >= s->length) return nil;
+        if (s->bytes[s->pos] == ']') { s->pos++; return [out copy]; }
+        if (s->bytes[s->pos] == '"') {
+            NSString *value = _EZScanParseString(s);
+            if (!value) return nil;
+            if (value.length > 0) [out addObject:value];
+        } else if (!_EZScanSkipValue(s)) {
+            return nil;
+        }
+        _EZScanSkipWS(s);
+        if (s->pos < s->length && s->bytes[s->pos] == ',') s->pos++;
+    }
+}
+
+// Builds a metadata-only EZChatThread stub (chatContext empty) from raw
+// thread-file bytes. Returns nil if the top level isn't a JSON object or
+// the scan hits malformed JSON.
+static EZChatThread * _Nullable _EZThreadStubFromData(NSData *data,
+                                                      NSString * _Nullable fallbackThreadID) {
+    EZJSONScan s = { (const unsigned char *)data.bytes, data.length, 0 };
+    _EZScanSkipWS(&s);
+    if (s.pos >= s.length || s.bytes[s.pos] != '{') return nil;
+    s.pos++;
+
+    NSMutableDictionary<NSString *, NSString *> *scalars = [NSMutableDictionary dictionary];
+    NSArray<NSString *> *attachmentPaths = nil;
+    while (YES) {
+        _EZScanSkipWS(&s);
+        if (s.pos >= s.length) return nil;
+        if (s.bytes[s.pos] == '}') { s.pos++; break; }
+        NSString *key = _EZScanParseString(&s);
+        if (!key) return nil;
+        _EZScanSkipWS(&s);
+        if (s.pos >= s.length || s.bytes[s.pos] != ':') return nil;
+        s.pos++;
+        _EZScanSkipWS(&s);
+        BOOL isMetadata = [key isEqualToString:@"threadID"] || [key isEqualToString:@"threadId"] ||
+            [key isEqualToString:@"id"] || [key isEqualToString:@"title"] ||
+            [key isEqualToString:@"name"] || [key isEqualToString:@"displayText"] ||
+            [key isEqualToString:@"preview"] || [key isEqualToString:@"subtitle"] ||
+            [key isEqualToString:@"modelName"] || [key isEqualToString:@"model"] ||
+            [key isEqualToString:@"createdAt"] || [key isEqualToString:@"created_at"] ||
+            [key isEqualToString:@"timestamp"] || [key isEqualToString:@"updatedAt"] ||
+            [key isEqualToString:@"updated_at"] || [key isEqualToString:@"lastImageLocalPath"] ||
+            [key isEqualToString:@"lastImagePath"] || [key isEqualToString:@"lastVideoLocalPath"] ||
+            [key isEqualToString:@"lastVideoPath"];
+        if (isMetadata && s.pos < s.length && s.bytes[s.pos] == '"') {
+            NSString *value = _EZScanParseString(&s);
+            if (!value) return nil;
+            if (!scalars[key]) scalars[key] = value;
+        } else if (([key isEqualToString:@"attachmentPaths"] ||
+                    [key isEqualToString:@"attachments"]) &&
+                   s.pos < s.length && s.bytes[s.pos] == '[') {
+            attachmentPaths = _EZScanParseStringArray(&s);
+            if (!attachmentPaths) return nil;
+        } else if (!_EZScanSkipValue(&s)) {
+            return nil;
+        }
+        _EZScanSkipWS(&s);
+        if (s.pos < s.length && s.bytes[s.pos] == ',') s.pos++;
+    }
+
+    EZChatThread *thread = [[EZChatThread alloc] init];
+    thread.chatContext = @[];
+    NSString *threadID = scalars[@"threadID"] ?: scalars[@"threadId"] ?: scalars[@"id"];
+    thread.threadID = threadID.length > 0 ? threadID : (fallbackThreadID ?: @"");
+    NSString *title = scalars[@"title"] ?: scalars[@"name"];
+    if (title.length > 0) thread.title = EZThreadTitleFromUserMessage(title);
+    NSString *displayText = scalars[@"displayText"] ?: scalars[@"preview"] ?: scalars[@"subtitle"];
+    thread.displayText = displayText ? EZThreadTitleFromUserMessage(displayText)
+                                     : (thread.title ?: @"");
+    thread.modelName = scalars[@"modelName"] ?: scalars[@"model"] ?: @"";
+    thread.createdAt = scalars[@"createdAt"] ?: scalars[@"created_at"] ?: scalars[@"timestamp"] ?: @"";
+    thread.updatedAt = scalars[@"updatedAt"] ?: scalars[@"updated_at"] ?:
+                       (thread.createdAt.length > 0 ? thread.createdAt : @"");
+    if (attachmentPaths.count > 0) {
+        NSMutableArray<NSString *> *resolved = [NSMutableArray array];
+        for (NSString *path in attachmentPaths) [resolved addObject:EZAttachmentPath(path) ?: path];
+        thread.attachmentPaths = [resolved copy];
+    }
+    NSString *imagePath = scalars[@"lastImageLocalPath"] ?: scalars[@"lastImagePath"];
+    if (imagePath) thread.lastImageLocalPath = EZAttachmentPath(imagePath) ?: imagePath;
+    thread.lastVideoLocalPath = scalars[@"lastVideoLocalPath"] ?: scalars[@"lastVideoPath"];
+    if (thread.threadID.length == 0 && thread.createdAt.length > 0) {
+        thread.threadID = thread.createdAt;
+    }
+    if (thread.title.length == 0) {
+        thread.title = NSLocalizedString(@"EZThread.NewConversation", nil);
+    }
+    if (thread.displayText.length == 0) thread.displayText = thread.title;
+    return thread;
+}
+
+// EZThreadList — returns metadata-only stubs for all saved threads,
+// sorted newest-first by updatedAt. chatContext is always empty on these
+// stubs; EZThreadLoad fetches the full thread when one is restored.
+//
+// Iterates the EZThreads/ directory, skips non-.json files, scans each
+// one for metadata, and filters out any that lack a threadID.
 // The sort is a lexicographic string comparison on ISO 8601 timestamps, which
 // works correctly because ISO 8601 sorts the same as chronological order.
 NSArray<EZChatThread *> *EZThreadList(void) {
@@ -1939,19 +2188,32 @@ NSArray<EZChatThread *> *EZThreadList(void) {
     for (NSString *fileName in fileNames) {
         if (![fileName hasSuffix:@".json"]) continue;  // skip .DS_Store etc.
 
-        NSString *fullPath = [threadsDirectory stringByAppendingPathComponent:fileName];
-        NSData   *fileData = [NSData dataWithContentsOfFile:fullPath];
-        if (!fileData) continue;
+        // Metadata only, one file at a time, pool drained per file: the
+        // full parse this replaced retained every thread's chatContext
+        // (inline base64 images included) and jetsammed opening history.
+        @autoreleasepool {
+            NSString *fullPath = [threadsDirectory stringByAppendingPathComponent:fileName];
+            NSData   *fileData = [NSData dataWithContentsOfFile:fullPath
+                                                        options:NSDataReadingMappedIfSafe
+                                                          error:nil];
+            if (!fileData) continue;
 
-        id parsedJSON = [NSJSONSerialization JSONObjectWithData:fileData options:0 error:nil];
-        if (![parsedJSON isKindOfClass:[NSDictionary class]]) continue;
-
-        // Use the filename stem as a fallback threadID.
-        NSString     *fallbackThreadID = _threadStemFromPath(fullPath);
-        EZChatThread *thread           = [EZChatThread ez_fromDictionary:(NSDictionary *)parsedJSON
-                                                        fallbackThreadID:fallbackThreadID];
-        if (thread.threadID.length > 0) {
-            [threads addObject:thread];
+            NSString     *fallbackThreadID = _threadStemFromPath(fullPath);
+            EZChatThread *thread           = _EZThreadStubFromData(fileData, fallbackThreadID);
+            if (!thread && fileData.length < 1024 * 1024) {
+                // Small file the scanner rejected (legacy shape): the
+                // full parse is safe at this size; strip the messages
+                // before retaining so list stubs never hold chatContext.
+                id parsedJSON = [NSJSONSerialization JSONObjectWithData:fileData options:0 error:nil];
+                if ([parsedJSON isKindOfClass:[NSDictionary class]]) {
+                    thread = [EZChatThread ez_fromDictionary:(NSDictionary *)parsedJSON
+                                            fallbackThreadID:fallbackThreadID];
+                    thread.chatContext = @[];
+                }
+            }
+            if (thread.threadID.length > 0) {
+                [threads addObject:thread];
+            }
         }
     }
 
