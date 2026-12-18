@@ -1588,6 +1588,10 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 }
 
 - (void)deleteVoiceWithID:(NSString *)voiceID atIndex:(NSUInteger)index {
+    // A nil ID would raise building the payload dictionary below, after
+    // the optimistic removal. Entries are sanitized on load, so this is
+    // a guard against a future unsanitized caller, not a user path.
+    if (voiceID.length == 0) return;
     NSString *jwt = [self userJWT];
     if (jwt.length == 0) {
         [self showAlert:NSLocalizedString(@"ElevenLabsClone.NotSignedIn", @"Not signed in alert title")
