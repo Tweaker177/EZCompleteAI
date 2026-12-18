@@ -2221,6 +2221,25 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     }];
 }
 
++ (void)presentWinCountUpInView:(UIView *)hostView overView:(UIView *)reelsView title:(NSString *)title amount:(NSInteger)amount {
+    if (!hostView || amount <= 0) return;
+    [[hostView viewWithTag:0xE2C0] removeFromSuperview];
+    UIView *overlay = [[UIView alloc] initWithFrame:hostView.bounds];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.userInteractionEnabled = NO;
+    overlay.tag = 0xE2C0;
+    UIView *card = [self winCountUpWithTitle:title amount:amount width:hostView.bounds.size.width - 32];
+    card.frame = [self winCountUpFrameInView:hostView overView:reelsView];
+    [overlay addSubview:card];
+    [hostView addSubview:overlay];
+    card.transform = CGAffineTransformMakeScale(.55, .55); card.alpha = 0;
+    [UIView animateWithDuration:.45 delay:0 usingSpringWithDamping:.55 initialSpringVelocity:.8 options:0 animations:^{ card.alpha = 1; card.transform = CGAffineTransformIdentity; } completion:nil];
+    NSTimeInterval hold = [self winCountUpDurationForAmount:amount] + 1.6;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(hold * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [UIView animateWithDuration:.3 animations:^{ overlay.alpha = 0; } completion:^(__unused BOOL done) { [overlay removeFromSuperview]; }];
+    });
+}
+
 + (void)applyToButton:(UIButton *)button baseColor:(UIColor *)baseColor {
     if (!button || !baseColor) return;
     UIImage *normal = [[self brs_gradientImageWithBaseColor:baseColor highlighted:NO] resizableImageWithCapInsets:UIEdgeInsetsMake(12, 12, 12, 12) resizingMode:UIImageResizingModeStretch];

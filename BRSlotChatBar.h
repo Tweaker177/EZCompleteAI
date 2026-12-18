@@ -112,6 +112,11 @@ void BRSlotSetSoundEnabled(BOOL enabled);
 /// set the frame after creating it (see winCountUpFrameInView:).
 + (UIView *)winCountUpWithTitle:(NSString *)title amount:(NSInteger)amount width:(CGFloat)width;
 
+/// Presents the WINNER count-up over the reels (portrait) / between the
+/// rails (landscape) and removes it after the count plus a hold.
+/// Replaces any count-up already showing in the host view.
++ (void)presentWinCountUpInView:(UIView *)hostView overView:(UIView *)reelsView title:(NSString *)title amount:(NSInteger)amount;
+
 /// Gives a plain button the shared pressable treatment: a vertical
 /// gradient rendered from baseColor (gloss at the top, deeper shade at
 /// the bottom, darker still when highlighted), a gold bevel border and

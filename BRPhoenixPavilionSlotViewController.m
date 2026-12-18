@@ -1465,15 +1465,17 @@ static NSArray<UIColor *> *PPLineColors(void) {
         [self after:_spinFree ? 0.5 : 0.2 do:^{ if (winGen == self->_winGen) completion(); }];
         return;
     }
-    if (PPBool(res[@"is_jackpot"])) {
+    BOOL celebrated = NO;
+    if (PPBool(res[@"is_jackpot"])) { celebrated = YES;
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
         [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
-    } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
+    } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) { celebrated = YES;
         [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
+    if (!celebrated) [BRSlotChrome presentWinCountUpInView:self.view overView:self.machine title:NSLocalizedString(@"BRSlot.Win.Winner", nil) amount:payout];
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return PPNum(v); }];
     [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
         return [NSString stringWithFormat:PPLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRPhoenixPavilionSlot.LdEzCoins", nil)), EZCommaBalance(v)];
