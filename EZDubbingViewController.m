@@ -713,6 +713,8 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 @property (nonatomic, copy) NSString *language;
 @property (nonatomic) NSTimeInterval duration;
 @property (nonatomic) BOOL busy;
+@property (nonatomic, strong) NSCache<NSString *, UIImage *> *thumbCache;
+@property (nonatomic, strong) NSMutableSet<NSString *> *thumbPending;
 @end
 
 @implementation EZDubbingViewController
@@ -1302,6 +1304,72 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     }];
 }
 
+// History thumbnail: a frame from the dubbed output if it's cached on
+// this device, else from the retained source video. Generated once,
+// cached as a small JPEG in Application Support (survives source
+// pruning), kept in memory after that. Audio jobs — and videos whose
+// source is no longer on this device — get a waveform placeholder.
+- (NSURL *)thumbFileForJob:(NSString *)jobID {
+    NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    NSURL *folder = [root URLByAppendingPathComponent:@"EZDubbingThumbs" isDirectory:YES];
+    [[NSFileManager defaultManager] createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:nil];
+    return [folder URLByAppendingPathComponent:[jobID stringByAppendingPathExtension:@"jpg"]];
+}
+
+- (NSURL *)videoURLForJob:(NSString *)jobID {
+    NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    NSURL *cached = [[root URLByAppendingPathComponent:@"EZDubbingOutputs" isDirectory:YES]
+                     URLByAppendingPathComponent:[jobID stringByAppendingPathExtension:@"mp4"]];
+    if ([[NSFileManager defaultManager] fileExistsAtPath:cached.path]) return cached;
+    NSDictionary *entry = [self sourcesMap][jobID];
+    if (![entry isKindOfClass:NSDictionary.class]) return nil;
+    if (![entry[@"kind"] isEqualToString:@"video"]) return nil;
+    NSString *file = [entry[@"file"] isKindOfClass:NSString.class] ? entry[@"file"] : nil;
+    if (!file.length || ![file isEqualToString:file.lastPathComponent]) return nil;
+    NSURL *source = [[root URLByAppendingPathComponent:@"EZDubbingSources" isDirectory:YES] URLByAppendingPathComponent:file];
+    return [[NSFileManager defaultManager] fileExistsAtPath:source.path] ? source : nil;
+}
+
+- (void)loadThumbForJob:(NSString *)jobID intoCell:(UITableViewCell *)cell {
+    if (!self.thumbCache) { self.thumbCache = [NSCache new]; self.thumbPending = [NSMutableSet set]; }
+    UIImage *hit = [self.thumbCache objectForKey:jobID];
+    if (hit) { cell.imageView.image = hit; cell.imageView.contentMode = UIViewContentModeScaleAspectFill; return; }
+    NSURL *thumbFile = [self thumbFileForJob:jobID];
+    UIImage *diskRaw = [UIImage imageWithContentsOfFile:thumbFile.path];
+    UIImage *disk = diskRaw ? [UIImage imageWithCGImage:diskRaw.CGImage scale:2 orientation:diskRaw.imageOrientation] : nil;
+    if (disk) {
+        [self.thumbCache setObject:disk forKey:jobID];
+        cell.imageView.image = disk; cell.imageView.contentMode = UIViewContentModeScaleAspectFill; return;
+    }
+    NSURL *video = [self videoURLForJob:jobID];
+    if (!video || [self.thumbPending containsObject:jobID]) return;
+    [self.thumbPending addObject:jobID];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        AVAssetImageGenerator *gen = [AVAssetImageGenerator assetImageGeneratorWithAsset:[AVURLAsset URLAssetWithURL:video options:nil]];
+        gen.appliesPreferredTrackTransform = YES;
+        gen.maximumSize = CGSizeMake(120, 120);
+        CGImageRef frame = [gen copyCGImageAtTime:CMTimeMakeWithSeconds(0.5, 600) actualTime:nil error:nil];
+        if (!frame) frame = [gen copyCGImageAtTime:kCMTimeZero actualTime:nil error:nil];
+        UIImage *thumb = frame ? [UIImage imageWithCGImage:frame scale:2 orientation:UIImageOrientationUp] : nil;
+        if (frame) CGImageRelease(frame);
+        if (thumb) [UIImageJPEGRepresentation(thumb, 0.8) writeToURL:thumbFile atomically:YES];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self.thumbPending removeObject:jobID];
+            if (!thumb) return;
+            [self.thumbCache setObject:thumb forKey:jobID];
+            for (UITableViewCell *visible in self.table.visibleCells) {
+                NSIndexPath *ip = [self.table indexPathForCell:visible];
+                if (ip && [self.jobs[(NSUInteger)ip.row][@"id"] isEqualToString:jobID]) {
+                    visible.imageView.image = thumb;
+                    visible.imageView.contentMode = UIViewContentModeScaleAspectFill;
+                    [visible setNeedsLayout];
+                }
+            }
+        });
+    });
+}
+
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath { return 76; }
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.jobs.count; }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"dub"];
@@ -1314,8 +1382,20 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     cell.detailTextLabel.text = EZDubbingFriendlyDate(created);
     cell.backgroundColor = UIColor.clearColor;
     cell.textLabel.textColor = [EZTheme primaryTextColor];
+    cell.textLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
     cell.detailTextLabel.textColor = [EZTheme secondaryTextColor];
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    // Rounded 60x60 thumbnail slot; waveform placeholder until/unless a
+    // video frame is available for this job.
+    cell.imageView.layer.cornerRadius = 10;
+    cell.imageView.layer.masksToBounds = YES;
+    cell.imageView.backgroundColor = [EZTheme cardColor];
+    cell.imageView.tintColor = [EZTheme secondaryTextColor];
+    cell.imageView.contentMode = UIViewContentModeCenter;
+    cell.imageView.image = [UIImage systemImageNamed:@"waveform"
+                                  withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:24 weight:UIFontWeightMedium]];
+    NSString *jobID = [job[@"id"] isKindOfClass:NSString.class] ? job[@"id"] : nil;
+    if (jobID.length) [self loadThumbForJob:jobID intoCell:cell];
     return cell;
 }
 
