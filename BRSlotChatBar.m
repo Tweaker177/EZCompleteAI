@@ -1896,6 +1896,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 /// amount holds, then the view fades itself out.
 @interface BRSlotWinCountUpView : UIView
 - (instancetype)initWithTitle:(NSString *)title amount:(NSInteger)amount;
+- (void)finishAndDismiss;
 @end
 
 @implementation BRSlotWinCountUpView {
@@ -1911,6 +1912,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     NSInteger _lastShownAmount;
     NSNumberFormatter *_formatter;
     BOOL _started;
+    BOOL _dismissing;
 }
 
 - (instancetype)initWithTitle:(NSString *)title amount:(NSInteger)amount {
@@ -2071,8 +2073,29 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         typeof(self) self = weakSelf;
-        if (!self || !self.superview) return;
+        if (!self || !self.superview || self->_dismissing) return;
         [UIView animateWithDuration:.4 animations:^{ self.alpha = 0; } completion:^(__unused BOOL done) {
+            [self removeFromSuperview];
+        }];
+    });
+}
+
+- (void)finishAndDismiss {
+    if (_dismissing) return;
+    _dismissing = YES;
+    [_link invalidate];
+    _link = nil;
+    _sparkles.birthRate = 0;
+    [self setAmountText:_amount];
+    [self.layer removeAllAnimations];
+    self.transform = CGAffineTransformIdentity;
+    // Flash the landed total briefly, then go — the next spin is
+    // already starting and the count-up must not linger over it.
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        typeof(self) self = weakSelf;
+        if (!self || !self.superview) return;
+        [UIView animateWithDuration:.18 animations:^{ self.alpha = 0; } completion:^(__unused BOOL done) {
             [self removeFromSuperview];
         }];
     });
@@ -2238,6 +2261,29 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(hold * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         [UIView animateWithDuration:.3 animations:^{ overlay.alpha = 0; } completion:^(__unused BOOL done) { [overlay removeFromSuperview]; }];
     });
+}
+
++ (void)finishAndDismissWinCountUpInView:(UIView *)hostView {
+    if (!hostView) return;
+    // The count-up may sit directly in the host (custom overlays on
+    // Classic/Penny/Plunder) or inside the tagged presenter overlay;
+    // walk the tree and finish every one found.
+    NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithObject:hostView];
+    while (stack.count) {
+        UIView *view = stack.lastObject;
+        [stack removeLastObject];
+        if ([view isKindOfClass:[BRSlotWinCountUpView class]]) {
+            [(BRSlotWinCountUpView *)view finishAndDismiss];
+            continue;
+        }
+        [stack addObjectsFromArray:view.subviews];
+    }
+    UIView *overlay = [hostView viewWithTag:0xE2C0];
+    if (overlay) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.43 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [overlay removeFromSuperview];
+        });
+    }
 }
 
 + (void)applyToButton:(UIButton *)button baseColor:(UIColor *)baseColor {

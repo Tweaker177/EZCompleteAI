@@ -433,6 +433,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 }
 
 - (void)spin {
+    [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     if (self.spinHoldConsumed) { self.spinHoldConsumed = NO; return; }   // the release of the hold that started auto-spin
     if (self.autoSpinActive) { [self stopAutoSpin]; return; }            // a tap while auto-spinning stops it; the spin in flight finishes
     [self fireSpin];
