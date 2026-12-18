@@ -1932,23 +1932,23 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     _titleLabel.textAlignment = NSTextAlignmentCenter;
     _titleLabel.adjustsFontSizeToFitWidth = YES;
     _titleLabel.minimumScaleFactor = .55;
-    _titleLabel.layer.shadowColor = [UIColor colorWithRed:1 green:.62 blue:.05 alpha:1].CGColor;
-    _titleLabel.layer.shadowOpacity = .8;
-    _titleLabel.layer.shadowRadius = 10;
-    _titleLabel.layer.shadowOffset = CGSizeZero;
+    _titleLabel.layer.shadowColor = [UIColor colorWithRed:.16 green:.02 blue:.30 alpha:1].CGColor;
+    _titleLabel.layer.shadowOpacity = 1;
+    _titleLabel.layer.shadowRadius = 7;
+    _titleLabel.layer.shadowOffset = CGSizeMake(0, 3);
     [self addSubview:_titleLabel];
 
     _shadowLabel = [UILabel new];
     _shadowLabel.font = [UIFont systemFontOfSize:42 weight:UIFontWeightBlack];
-    _shadowLabel.textColor = [UIColor colorWithWhite:0 alpha:.55];
+    _shadowLabel.textColor = [UIColor colorWithRed:.10 green:.01 blue:.22 alpha:.92];
     _shadowLabel.textAlignment = NSTextAlignmentCenter;
     _shadowLabel.adjustsFontSizeToFitWidth = YES;
     _shadowLabel.minimumScaleFactor = .42;
     _shadowLabel.numberOfLines = 2;
     _shadowLabel.layer.shadowColor = UIColor.blackColor.CGColor;
-    _shadowLabel.layer.shadowOpacity = .6;
-    _shadowLabel.layer.shadowRadius = 6;
-    _shadowLabel.layer.shadowOffset = CGSizeMake(0, 3);
+    _shadowLabel.layer.shadowOpacity = .95;
+    _shadowLabel.layer.shadowRadius = 9;
+    _shadowLabel.layer.shadowOffset = CGSizeMake(0, 4);
     [self addSubview:_shadowLabel];
 
     _amountLabel = [UILabel new];
@@ -2030,8 +2030,8 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     CGContextScaleCTM(ctx, 1, MAX(.18, CGRectGetHeight(self.bounds) / MAX(1, CGRectGetWidth(self.bounds))));
     CGFloat scrimRadius = CGRectGetWidth(self.bounds) * .52;
     CGGradientRef scrim = CGGradientCreateWithColors(NULL, (__bridge CFArrayRef)@[
-        (id)[UIColor colorWithWhite:0 alpha:.66].CGColor,
-        (id)[UIColor colorWithWhite:0 alpha:.52].CGColor,
+        (id)[UIColor colorWithRed:.05 green:0 blue:.14 alpha:.80].CGColor,
+        (id)[UIColor colorWithRed:.08 green:0 blue:.20 alpha:.64].CGColor,
         (id)[UIColor colorWithWhite:0 alpha:0].CGColor], (CGFloat[]){0, .62, 1});
     CGContextDrawRadialGradient(ctx, scrim, CGPointZero, 0, CGPointZero, scrimRadius, 0);
     CGGradientRelease(scrim);
@@ -2039,8 +2039,8 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     // Soft gold halo over the scrim — light, not a banner.
     CGFloat radius = MAX(CGRectGetWidth(self.bounds), CGRectGetHeight(self.bounds)) * .55;
     CGGradientRef halo = CGGradientCreateWithColors(NULL, (__bridge CFArrayRef)@[
-        (id)[UIColor colorWithRed:1 green:.72 blue:.10 alpha:.22].CGColor,
-        (id)[UIColor colorWithRed:1 green:.55 blue:.02 alpha:.08].CGColor,
+        (id)[UIColor colorWithRed:1 green:.62 blue:.05 alpha:.34].CGColor,
+        (id)[UIColor colorWithRed:1 green:.45 blue:.02 alpha:.14].CGColor,
         (id)[UIColor colorWithRed:1 green:.5 blue:0 alpha:0].CGColor], (CGFloat[]){0, .55, 1});
     CGContextDrawRadialGradient(ctx, halo, centre, 0, centre, radius, 0);
     CGGradientRelease(halo);
@@ -2160,7 +2160,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     return MIN(3.8, 1.4 + log10((double)amount + 1) * .75);
 }
 
-+ (CGRect)winCountUpFrameInView:(UIView *)hostView {
++ (CGRect)winCountUpFrameInView:(UIView *)hostView overView:(UIView *)reelsView {
     CGRect safe = hostView.safeAreaLayoutGuide.layoutFrame;
     BOOL landscape = CGRectGetWidth(hostView.bounds) > CGRectGetHeight(hostView.bounds);
     if (landscape) {
@@ -2174,18 +2174,17 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
                           MAX(CGRectGetMinY(safe) + 8, CGRectGetMidY(safe) - 10 - height / 2),
                           width, height);
     }
-    // Portrait: in the empty space below the reels/message, ending
-    // just above the Bet/Odds/Max row — the controls and Spin sit in
-    // roughly the bottom 165pt above the chat bar on Penny/Plunder,
-    // so the frame's bottom edge stops above them instead of lying
-    // across the buttons. Shorter screens have less empty space, so
-    // the raise scales down with safe height rather than climbing
-    // over the reels.
+    // Portrait: centred over the reels themselves, on the feathered
+    // dark scrim with the deep-purple text shadow — that reads better
+    // than floating in the empty space above the buttons, and the
+    // scrim keeps the gold text legible over bright symbols.
     CGFloat width = MIN(520, CGRectGetWidth(safe) - 24);
     CGFloat height = [self winCountUpHeight];
-    CGFloat bottomInset = MIN(176, MAX(120, CGRectGetHeight(safe) * .21));
-    return CGRectMake(CGRectGetMidX(safe) - width / 2,
-                      CGRectGetMaxY(safe) - bottomInset - height, width, height);
+    CGRect reels = reelsView ? [reelsView convertRect:reelsView.bounds toView:hostView] : safe;
+    CGFloat centreY = CGRectGetMidY(reels);
+    centreY = MIN(MAX(centreY, CGRectGetMinY(safe) + height / 2 + 8),
+                  CGRectGetMaxY(safe) - height / 2 - 8);
+    return CGRectMake(CGRectGetMidX(safe) - width / 2, centreY - height / 2, width, height);
 }
 
 + (UIView *)winCountUpWithTitle:(NSString *)title amount:(NSInteger)amount width:(CGFloat)width {

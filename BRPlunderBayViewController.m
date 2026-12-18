@@ -993,7 +993,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     UIView *overlay=[[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; overlay.userInteractionEnabled=NO; [self.winOverlay removeFromSuperview]; self.winOverlay=overlay; self.celebrating=YES; [self.view addSubview:overlay];
     NSString *winTitle = awarded ? [NSString stringWithFormat:NSLocalizedString(@"BRPlunderBay.LdFreeSpins", nil), (long)awarded] : NSLocalizedString(@"BRPlunderBay.Winner", nil);
     UIView *card = [BRSlotChrome winCountUpWithTitle:winTitle amount:payout width:self.view.bounds.size.width - 32];
-    card.frame = [BRSlotChrome winCountUpFrameInView:self.view];
+    card.frame = [BRSlotChrome winCountUpFrameInView:self.view overView:self.machineView];
     [overlay addSubview:card];
     [self coinWave:overlay];
     NSTimeInterval hold = [BRSlotChrome winCountUpDurationForAmount:payout] + 2.1;
@@ -1002,7 +1002,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
 - (void)showFreeSpinsComplete:(NSInteger)total {
     UIView *overlay=[[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; overlay.userInteractionEnabled=NO; [self.winOverlay removeFromSuperview]; self.winOverlay=overlay; self.celebrating=YES; [self.view addSubview:overlay];
     UIView *card = [BRSlotChrome winCountUpWithTitle:NSLocalizedString(@"BRPlunderBay.FreeSpinsComplete", nil) amount:total width:self.view.bounds.size.width - 32];
-    card.frame = [BRSlotChrome winCountUpFrameInView:self.view];
+    card.frame = [BRSlotChrome winCountUpFrameInView:self.view overView:self.machineView];
     [overlay addSubview:card];
     [self coinWave:overlay];
     NSTimeInterval hold = [BRSlotChrome winCountUpDurationForAmount:total] + 2.1;

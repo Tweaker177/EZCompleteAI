@@ -103,7 +103,7 @@ void BRSlotSetSoundEnabled(BOOL enabled);
 /// Frame for the count-up inside a host view: portrait sits below the
 /// reels above the chat bar; landscape is a compact band between the
 /// side rails, clear of the title/balance rail and the controls rail.
-+ (CGRect)winCountUpFrameInView:(UIView *)hostView;
++ (CGRect)winCountUpFrameInView:(UIView *)hostView overView:(UIView *)reelsView;
 
 /// Floating win celebration with no card or border: gold title over a
 /// gradient "You've won N coins!" line counting up from zero, on a
