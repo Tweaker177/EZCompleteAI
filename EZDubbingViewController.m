@@ -754,12 +754,9 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     self.recordButton = [self pillButton:NSLocalizedString(@"EZDubbing.RecordVideo", nil) action:@selector(recordVideo) filled:NO];
     self.languageButton = [self pillButton:NSLocalizedString(@"EZDubbing.Spanish", nil) action:@selector(chooseLanguage) filled:NO];
     self.startButton = [self pillButton:NSLocalizedString(@"EZDubbing.CreateDub", nil) action:@selector(startDub) filled:YES];
-    // The three steps spread over the whole screen: step 1 pinned to
-    // the top, step 2 centered, step 3 pinned to the bottom. The stacks
-    // are ~430pt tall and a landscape safe area is ~345pt, so on short
-    // screens they overlapped — the container rides in a scroll view
-    // instead. It is at least as tall as the screen, so the spread holds
-    // in portrait; when the content is taller it grows and scrolls.
+    // The three steps sit together at the top in one compact column
+    // inside a scroll view, so short/landscape screens scroll instead
+    // of overlapping and no dead gap opens between steps.
     UIScrollView *createScroll = [[UIScrollView alloc] init];
     createScroll.translatesAutoresizingMaskIntoConstraints = NO;
     self.createScrollView = createScroll;
@@ -770,12 +767,12 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     [createScroll addSubview:container];
     UILabel *orLabel = [[UILabel alloc] init];
     orLabel.text = NSLocalizedString(@"EZDubbing.Or", nil);
-    orLabel.font = [UIFont systemFontOfSize:28 weight:UIFontWeightBlack];
+    orLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
     orLabel.textColor = [EZTheme primaryTextColor];
     orLabel.textAlignment = NSTextAlignmentCenter;
     UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, orLabel, self.recordButton, self.fileLabel]];
-    [step1 setCustomSpacing:18 afterView:self.chooseButton];
-    [step1 setCustomSpacing:18 afterView:orLabel];
+    [step1 setCustomSpacing:10 afterView:self.chooseButton];
+    [step1 setCustomSpacing:10 afterView:orLabel];
     UIStackView *step2 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step2U00b7SelectLanguage", nil)], self.languageButton]];
     UIStackView *step3 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step3", nil)], self.startButton, self.messageLabel]];
     for (UIStackView *step in @[step1, step2, step3]) [container addSubview:step];
@@ -783,14 +780,13 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         [step1.topAnchor constraintEqualToAnchor:container.topAnchor],
         [step1.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
         [step1.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
-        [step2.centerYAnchor constraintEqualToAnchor:container.centerYAnchor],
+        [step2.topAnchor constraintEqualToAnchor:step1.bottomAnchor constant:20],
         [step2.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
         [step2.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
-        [step2.topAnchor constraintGreaterThanOrEqualToAnchor:step1.bottomAnchor constant:12],
+        [step3.topAnchor constraintEqualToAnchor:step2.bottomAnchor constant:20],
         [step3.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
         [step3.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
         [step3.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
-        [step3.topAnchor constraintGreaterThanOrEqualToAnchor:step2.bottomAnchor constant:12],
     ]];
     self.table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     self.table.backgroundColor = UIColor.clearColor;
@@ -812,7 +808,6 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         [container.trailingAnchor constraintEqualToAnchor:createScroll.contentLayoutGuide.trailingAnchor],
         [container.bottomAnchor constraintEqualToAnchor:createScroll.contentLayoutGuide.bottomAnchor],
         [container.widthAnchor constraintEqualToAnchor:createScroll.frameLayoutGuide.widthAnchor],
-        [container.heightAnchor constraintGreaterThanOrEqualToAnchor:createScroll.frameLayoutGuide.heightAnchor],
         [self.table.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:12],
         [self.table.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [self.table.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
@@ -833,7 +828,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 - (UIStackView *)stepStack:(NSArray<UIView *> *)views {
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:views];
     stack.axis = UILayoutConstraintAxisVertical;
-    stack.spacing = 10;
+    stack.spacing = 8;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     return stack;
 }
@@ -841,7 +836,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 - (UILabel *)stepLabel:(NSString *)text {
     UILabel *label = [[UILabel alloc] init];
     label.text = text;
-    label.font = [UIFont systemFontOfSize:36 weight:UIFontWeightBlack];
+    label.font = [UIFont systemFontOfSize:30 weight:UIFontWeightBlack];
     label.textColor = [EZTheme primaryTextColor];
     label.textAlignment = NSTextAlignmentCenter;
     label.adjustsFontSizeToFitWidth = YES;
@@ -849,14 +844,14 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     return label;
 }
 
-// A 72pt pill (corner radius = half the height, so the ends are full
+// A 60pt pill (corner radius = half the height, so the ends are full
 // ovals). Filled pills carry the gold gradient; the unfilled one is the
 // language selector, outlined so it reads as a choice, not an action.
 - (UIButton *)pillButton:(NSString *)title action:(SEL)action filled:(BOOL)filled {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     [button setTitle:title forState:UIControlStateNormal];
     button.titleLabel.font = [UIFont systemFontOfSize:24 weight:UIFontWeightBold];
-    button.layer.cornerRadius = 36;
+    button.layer.cornerRadius = 30;
     button.clipsToBounds = YES;
     if (filled) {
         [button setBackgroundImage:[EZTheme primaryGradientImage] forState:UIControlStateNormal];
@@ -868,7 +863,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         [button setTitleColor:[EZTheme primaryTextColor] forState:UIControlStateNormal];
     }
     [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
-    [button.heightAnchor constraintEqualToConstant:72].active = YES;
+    [button.heightAnchor constraintEqualToConstant:60].active = YES;
     return button;
 }
 
