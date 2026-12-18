@@ -296,6 +296,7 @@ static const int kSFPays[8][3] = {
 @property (nonatomic, strong) UIScrollView *scroll;
 @property (nonatomic, strong) UIStackView *controlsStack;
 @property (nonatomic, strong) UIStackView *infoStack;
+@property (nonatomic, strong) UIStackView *winBlock;   // WIN stat block; left rail in landscape, infoStack in portrait
 @property (nonatomic, strong) UILabel *subtitleLabel;
 @property (nonatomic, strong) NSMutableArray<UIView *> *messageSideViews;
 @property (nonatomic, strong) NSLayoutConstraint *infoInsetTop, *infoInsetBottom, *infoInsetLeading, *infoInsetTrailing;
@@ -305,8 +306,9 @@ static const int kSFPays[8][3] = {
 @property (nonatomic, strong) NSLayoutConstraint *bannerHeightConstraint;
 @property (nonatomic, strong) NSArray<NSLayoutConstraint *> *portraitConstraints;
 @property (nonatomic, strong) NSArray<NSLayoutConstraint *> *landscapeConstraints;
+@property (nonatomic, strong) NSArray<NSLayoutConstraint *> *landscapeWinConstraints;
 @property (nonatomic, assign) BOOL landscapeLayoutActive;
-@property (nonatomic, strong) UILabel *balanceLabel, *winLabel, *bannerLabel, *messageLabel, *totalBetLabel;
+@property (nonatomic, strong) UILabel *balanceLabel, *winLabel, *winCaptionLabel, *bannerLabel, *messageLabel, *totalBetLabel;
 @property (nonatomic, strong) SFGradientView *infoCard;
 @property (nonatomic, strong) UIView *machine;
 @property (nonatomic, strong) UIView *meterView;                 // caption + track
@@ -387,7 +389,7 @@ static const int kSFPays[8][3] = {
 }
 
 // Landscape puts the machine in the middle with a 118pt rail on the
-// left (title, meter, message) and the balance card above the
+// left (title, meter, message, win) and the balance card above the
 // controls on the right, all on one screen with no scrolling.
 // Portrait keeps the original scrolling column. The two constraint sets are built in
 // buildUI; this only swaps them when the orientation actually flips,
@@ -406,10 +408,26 @@ static const int kSFPays[8][3] = {
     }
     self.controlsStack.axis = landscape ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
     self.scroll.scrollEnabled = !landscape;
-    // The landscape rails are narrow: stack balance over win at the
-    // full rail width (font shrink only as a last resort) and let the
-    // rail text wrap at full size instead of truncating or squeezing.
-    // Portrait restores every value below.
+    // The landscape rails are narrow: balance gets the full right
+    // rail above the controls and the WIN block moves to the left
+    // rail under the message panel (font shrink only as a last
+    // resort), and the rail text wraps at full size instead of
+    // truncating or squeezing. Portrait restores every value below.
+    // infoStack lives inside infoCard (the right rail), so WIN
+    // reparents to the card's superview (content), not the card.
+    // The win constraints are built once in buildUI; this only
+    // activates/deactivates them, so flips never stack duplicates.
+    if (landscape) {
+        [self.infoStack removeArrangedSubview:self.winBlock];
+        [self.infoCard.superview addSubview:self.winBlock];
+        [NSLayoutConstraint activateConstraints:self.landscapeWinConstraints];
+    } else {
+        [NSLayoutConstraint deactivateConstraints:self.landscapeWinConstraints];
+        [self.infoStack addArrangedSubview:self.winBlock];
+    }
+    self.winBlock.alignment = landscape ? UIStackViewAlignmentLeading : UIStackViewAlignmentTrailing;
+    self.winLabel.textAlignment = landscape ? NSTextAlignmentLeft : NSTextAlignmentRight;
+    self.winCaptionLabel.textAlignment = landscape ? NSTextAlignmentLeft : NSTextAlignmentRight;
     self.infoStack.axis = landscape ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
     self.infoStack.distribution = landscape ? UIStackViewDistributionFill : UIStackViewDistributionFillEqually;
     self.infoStack.spacing = landscape ? 6 : 0;
@@ -713,10 +731,17 @@ static const int kSFPays[8][3] = {
     self.winLabel = [UILabel new];
     UIView *balanceBlock = [self statBlockCaption:SFLoc(@"BRSlot.SF.Balance", @"BALANCE") value:self.balanceLabel alignment:NSTextAlignmentLeft icon:SFParticleImage(0)];
     UIView *winBlock = [self statBlockCaption:SFLoc(@"BRSlot.SF.Win", @"WIN") value:self.winLabel alignment:NSTextAlignmentRight icon:[UIImage systemImageNamed:@"camera.fill"]];
+    self.winBlock = (UIStackView *)winBlock;
+    self.winBlock.translatesAutoresizingMaskIntoConstraints = NO;
+    // Caption row is the block's first arranged subview; the caption label is its second.
+    self.winCaptionLabel = (UILabel *)((UIStackView *)self.winBlock.arrangedSubviews[0]).arrangedSubviews[1];
     UIStackView *info = [[UIStackView alloc] initWithArrangedSubviews:@[balanceBlock, winBlock]];
     self.infoStack = info;
     self.balanceWidthConstraint = [self.balanceLabel.widthAnchor constraintEqualToAnchor:info.widthAnchor];
-    self.winWidthConstraint = [self.winLabel.widthAnchor constraintEqualToAnchor:info.widthAnchor];
+    // Full width of its own block (the 118pt left rail in landscape),
+    // not info: WIN leaves infoStack in landscape. Active only in
+    // landscape, exactly as before; portrait leaves it inactive.
+    self.winWidthConstraint = [self.winLabel.widthAnchor constraintEqualToAnchor:winBlock.widthAnchor];
     info.translatesAutoresizingMaskIntoConstraints = NO;
     info.distribution = UIStackViewDistributionFillEqually;
     self.infoCard = [[SFGradientView alloc] init];
@@ -1111,6 +1136,18 @@ static const int kSFPays[8][3] = {
         [self.spinButton.heightAnchor constraintEqualToConstant:54],
         [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-50],
     ];
+    // WIN on the left rail in landscape, under the message panel
+    // (totalBetLabel sits inside that panel, 8pt above its bottom,
+    // so anchoring to totalBetLabel would overlap the panel edge).
+    // Same leading/width as the title, meter and message panel.
+    NSLayoutConstraint *winBottom = [winBlock.bottomAnchor constraintLessThanOrEqualToAnchor:content.bottomAnchor constant:-8];
+    winBottom.priority = 999;
+    self.landscapeWinConstraints = @[
+        [winBlock.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
+        [winBlock.widthAnchor constraintEqualToConstant:118],
+        [winBlock.topAnchor constraintEqualToAnchor:messagePanel.bottomAnchor constant:6],
+        winBottom,
+    ];
     [self refreshBanner];
 }
 
@@ -1212,7 +1249,7 @@ static const int kSFPays[8][3] = {
 - (NSInteger)betPerLine { return [self activeBets][_betIndex].integerValue; }
 
 - (void)refreshLabels {
-    self.balanceLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %@ EZ Coins"), EZCommaBalance(_balance)];
+    self.balanceLabel.text = [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %@"), EZCommaBalance(_balance)];
     NSInteger lines = _lines, bet = [self betPerLine];
     [self.betButton setTitle:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.Bet", @"BET / LINE\n%ld"), (long)bet] forState:UIControlStateNormal];
     [self.maxButton setTitle:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.MaxBet", @"MAX BET\n%ld + SPIN"), (long)(SF_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
@@ -2143,7 +2180,7 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
         _balance = finalBalance;
         _balanceChecked = YES;
         [self countLabel:self.balanceLabel from:from to:finalBalance duration:0.8 formatter:^NSString *(NSInteger v) {
-            return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %@ EZ Coins"), EZCommaBalance(v)];
+            return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %@"), EZCommaBalance(v)];
         }];
         [self pulseWin];
     } else {
@@ -2539,7 +2576,7 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
                 [self countLabel:prize from:0 to:payout duration:1.4 formatter:^NSString *(NSInteger v) { return [NSString stringWithFormat:@"+%@", SFNum(v)]; }];
                 NSInteger fromBalance = self->_balance;
                 [self countLabel:self.balanceLabel from:fromBalance to:newBalance duration:1.4 formatter:^NSString *(NSInteger v) {
-                    return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %@ EZ Coins"), EZCommaBalance(v)];
+                    return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %@"), EZCommaBalance(v)];
                 }];
                 self->_balance = newBalance;
                 self->_balanceChecked = YES;
@@ -2662,7 +2699,7 @@ static NSArray<UIColor *> *SFLineColors(void) {
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return SFNum(v); }];
     [self pulseWin];
     [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
-        return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %@ EZ Coins"), EZCommaBalance(v)];
+        return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %@"), EZCommaBalance(v)];
     }];
     [self setMessage:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.WonCoins", @"Won %ld coins!"), (long)payout] highlight:YES];
 

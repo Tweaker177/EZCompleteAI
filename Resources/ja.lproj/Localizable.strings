@@ -395,7 +395,7 @@
 "BRSlot.Navigation.Lounge" = "ラウンジ";
 "BRSlot.Navigation.Odds" = "オッズ";
 "BRSlot.Classic.Heading" = "🧠 ブレインロットスロット 🧠";
-"BRSlot.Balance.Loading" = "🪙 — EZコイン";
+"BRSlot.Balance.Loading" = "🪙 —";
 "BRSlot.Classic.JackpotLoading" = "  プログレッシブ ジャックポット • 最大ベットのみ • 最大 — コインを獲得  ";
 "BRSlot.Classic.Description" = "5 つのペイライン • サーバー検証済みの結果";
 "BRSlot.Control.Lines" = "ライン";
@@ -417,7 +417,7 @@
 "BRSlot.Customizer.ResetAll" = "↺ すべてのアートワークをリセット";
 "BRSlot.Control.LinesValue" = "行\n%ld";
 "BRSlot.Control.BetPerLineValue" = "ベット / ライン\n🪙 %ld";
-"BRSlot.Balance.Value" = "🪙 %@ EZ コイン";
+"BRSlot.Balance.Value" = "🪙 %@";
 "BRSlot.Classic.LoungeTitle" = "ブレインロット ラウンジ";
 "BRSlot.Penny.LoungeTitle" = "ペニー スロッツ ラウンジ";
 "BRSlot.Classic.FreeSpin" = "🎁 フリースピン (%ld 残り)";
@@ -1769,7 +1769,7 @@
 "BRGoldenMandarinSlot.Pays" = "配当";
 "BRGoldenMandarinSlot.GoldenMandarin" = "GOLDEN MANDARIN";
 "BRGoldenMandarinSlot.Spin" = "スピン";
-"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@";
 "BRGoldenMandarinSlot.LinesNLd" = "ライン\n%ld";
 "BRGoldenMandarinSlot.BetLineNLd" = "賭け金／ライン\n%ld";
 "BRGoldenMandarinSlot.MaxBetNLdSpin" = "最大賭け金\n%ld + スピン";
@@ -1808,7 +1808,7 @@
 "BRNitroRallySlot.Pays" = "配当";
 "BRNitroRallySlot.9LinesFlagWildsNitroMeter" = "9ライン · フラッグワイルド · ニトロメーター";
 "BRNitroRallySlot.Spin" = "スピン";
-"BRNitroRallySlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRNitroRallySlot.LdEzCoins" = "🪙 %@";
 "BRNitroRallySlot.LinesNLd" = "ライン\n%ld";
 "BRNitroRallySlot.BetLineNLd" = "賭け金／ライン\n%ld";
 "BRNitroRallySlot.MaxBetNLdSpin" = "最大賭け金\n%ld + スピン";
@@ -1858,7 +1858,7 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9ライン · 溶融コアボーナス";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9ライン · 卵孵化ボーナス";
 "BRPenguinParadeSlot.Spin" = "スピン";
-"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "ライン\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "賭け金／ライン\n%ld";
 "BRPenguinParadeSlot.MaxBetNLdSpin" = "最大賭け金\n%ld + スピン";
@@ -1924,7 +1924,7 @@
 "BRPhoenixPavilionSlot.Pays" = "配当";
 "BRPhoenixPavilionSlot.PhoenixPavilion" = "PHOENIX PAVILION";
 "BRPhoenixPavilionSlot.Spin" = "スピン";
-"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@";
 "BRPhoenixPavilionSlot.LinesNLd" = "ライン\n%ld";
 "BRPhoenixPavilionSlot.BetLineNLd" = "賭け金／ライン\n%ld";
 "BRPhoenixPavilionSlot.MaxBetNLdSpin" = "最大賭け金\n%ld + スピン";
@@ -2020,7 +2020,7 @@
 "BRStarlightOdysseySlot.Brainrot" = "‹  BRAINROT";
 "BRStarlightOdysseySlot.Pays" = "配当";
 "BRStarlightOdysseySlot.Spin" = "スピン";
-"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@";
 "BRStarlightOdysseySlot.LinesNLd" = "ライン\n%ld";
 "BRStarlightOdysseySlot.BetLineNLd" = "賭け金／ライン\n%ld";
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "最大賭け金\n%ld + スピン";

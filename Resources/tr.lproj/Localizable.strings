@@ -435,7 +435,7 @@
 "BRSlot.Navigation.Lounge" = "SALON";
 "BRSlot.Navigation.Odds" = "ORANLAR";
 "BRSlot.Classic.Heading" = "🧠  BRAINROT SLOTS  🧠";
-"BRSlot.Balance.Loading" = "🪙 — EZ Coin";
+"BRSlot.Balance.Loading" = "🪙 —";
 "BRSlot.Classic.JackpotLoading" = "  AŞAMALI İKRAMİYE • YALNIZCA MAKSİMUM BAHİS • — COINE KADAR KAZANIN  ";
 "BRSlot.Classic.Description" = "Beş ödeme çizgisi • sunucu tarafından doğrulanan sonuçlar";
 "BRSlot.Control.Lines" = "ÇİZGİLER";
@@ -457,7 +457,7 @@
 "BRSlot.Customizer.ResetAll" = "↺  Tüm çalışmaları sıfırla";
 "BRSlot.Control.LinesValue" = "ÇİZGİLER\n%ld";
 "BRSlot.Control.BetPerLineValue" = "BAHİS / ÇİZGİ\n🪙 %ld";
-"BRSlot.Balance.Value" = "🪙 %@ EZ Coin";
+"BRSlot.Balance.Value" = "🪙 %@";
 "BRSlot.Classic.LoungeTitle" = "Brainrot Salonu";
 "BRSlot.Penny.LoungeTitle" = "Penny Slots Salonu";
 "BRSlot.Classic.FreeSpin" = "🎁  ÜCRETSİZ DÖNÜŞ (%ld KALDI)";
@@ -1784,7 +1784,7 @@
 "BRGoldenMandarinSlot.Pays" = "ÖDEMELER";
 "BRGoldenMandarinSlot.GoldenMandarin" = "GOLDEN MANDARIN";
 "BRGoldenMandarinSlot.Spin" = "ÇEVİR";
-"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@";
 "BRGoldenMandarinSlot.LinesNLd" = "HAT\n%ld";
 "BRGoldenMandarinSlot.BetLineNLd" = "BAHİS / HAT\n%ld";
 "BRGoldenMandarinSlot.MaxBetNLdSpin" = "MAKS. BAHİS\n%ld + ÇEVİR";
@@ -1823,7 +1823,7 @@
 "BRNitroRallySlot.Pays" = "ÖDEMELER";
 "BRNitroRallySlot.9LinesFlagWildsNitroMeter" = "9 HAT · BAYRAK WILDLARI · NITRO GÖSTERGESİ";
 "BRNitroRallySlot.Spin" = "ÇEVİR";
-"BRNitroRallySlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRNitroRallySlot.LdEzCoins" = "🪙 %@";
 "BRNitroRallySlot.LinesNLd" = "HAT\n%ld";
 "BRNitroRallySlot.BetLineNLd" = "BAHİS / HAT\n%ld";
 "BRNitroRallySlot.MaxBetNLdSpin" = "MAKS. BAHİS\n%ld + ÇEVİR";
@@ -1873,7 +1873,7 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 HAT · ERİMİŞ ÇEKİRDEK BONUSU";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 HAT · YUMURTA ÇATLAMA BONUSU";
 "BRPenguinParadeSlot.Spin" = "ÇEVİR";
-"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "HAT\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "BAHİS / HAT\n%ld";
 "BRPenguinParadeSlot.MaxBetNLdSpin" = "MAKS. BAHİS\n%ld + ÇEVİR";
@@ -1939,7 +1939,7 @@
 "BRPhoenixPavilionSlot.Pays" = "ÖDEMELER";
 "BRPhoenixPavilionSlot.PhoenixPavilion" = "PHOENIX PAVILION";
 "BRPhoenixPavilionSlot.Spin" = "ÇEVİR";
-"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@";
 "BRPhoenixPavilionSlot.LinesNLd" = "HAT\n%ld";
 "BRPhoenixPavilionSlot.BetLineNLd" = "BAHİS / HAT\n%ld";
 "BRPhoenixPavilionSlot.MaxBetNLdSpin" = "MAKS. BAHİS\n%ld + ÇEVİR";
@@ -2035,7 +2035,7 @@
 "BRStarlightOdysseySlot.Brainrot" = "‹  BRAINROT";
 "BRStarlightOdysseySlot.Pays" = "ÖDEMELER";
 "BRStarlightOdysseySlot.Spin" = "ÇEVİR";
-"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@";
 "BRStarlightOdysseySlot.LinesNLd" = "HAT\n%ld";
 "BRStarlightOdysseySlot.BetLineNLd" = "BAHİS / HAT\n%ld";
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "MAKS. BAHİS\n%ld + ÇEVİR";

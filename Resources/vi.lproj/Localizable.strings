@@ -395,7 +395,7 @@
 "BRSlot.Navigation.Lounge" = "PHÒNG KHÁCH";
 "BRSlot.Navigation.Odds" = "tỷ lệ cược";
 "BRSlot.Classic.Heading" = "🧠 TRÒ CHƠI NÃO 🧠";
-"BRSlot.Balance.Loading" = "🪙 — Tiền EZ";
+"BRSlot.Balance.Loading" = "🪙 —";
 "BRSlot.Classic.JackpotLoading" = "  GIẢI ĐỘC ĐẮC TIẾN ĐỘ • CHỈ CƯỢC TỐI ĐA • THẮNG LÊN TỚI — XU  ";
 "BRSlot.Classic.Description" = "Năm dòng thanh toán • kết quả được máy chủ xác minh";
 "BRSlot.Control.Lines" = "DÒNG";
@@ -417,7 +417,7 @@
 "BRSlot.Customizer.ResetAll" = "↺ Đặt lại tất cả tác phẩm nghệ thuật";
 "BRSlot.Control.LinesValue" = "DÒNG\n%ld";
 "BRSlot.Control.BetPerLineValue" = "CƯỢC / DÒNG\n🪙 %ld";
-"BRSlot.Balance.Value" = "🪙 %@ Tiền xu EZ";
+"BRSlot.Balance.Value" = "🪙 %@";
 "BRSlot.Classic.LoungeTitle" = "Phòng chờ Brainrot";
 "BRSlot.Penny.LoungeTitle" = "Phòng chờ Penny Slots";
 "BRSlot.Classic.FreeSpin" = "🎁 VÒNG QUAY MIỄN PHÍ (%ld TRÁI)";
@@ -1769,7 +1769,7 @@
 "BRGoldenMandarinSlot.Pays" = "THANH TOÁN";
 "BRGoldenMandarinSlot.GoldenMandarin" = "GOLDEN MANDARIN";
 "BRGoldenMandarinSlot.Spin" = "QUAY";
-"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRGoldenMandarinSlot.LdEzCoins" = "🪙 %@";
 "BRGoldenMandarinSlot.LinesNLd" = "DÒNG\n%ld";
 "BRGoldenMandarinSlot.BetLineNLd" = "CƯỢC / DÒNG\n%ld";
 "BRGoldenMandarinSlot.MaxBetNLdSpin" = "CƯỢC TỐI ĐA\n%ld + QUAY";
@@ -1808,7 +1808,7 @@
 "BRNitroRallySlot.Pays" = "THANH TOÁN";
 "BRNitroRallySlot.9LinesFlagWildsNitroMeter" = "9 DÒNG · CỜ WILD · ĐỒNG HỒ NITRO";
 "BRNitroRallySlot.Spin" = "QUAY";
-"BRNitroRallySlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRNitroRallySlot.LdEzCoins" = "🪙 %@";
 "BRNitroRallySlot.LinesNLd" = "DÒNG\n%ld";
 "BRNitroRallySlot.BetLineNLd" = "CƯỢC / DÒNG\n%ld";
 "BRNitroRallySlot.MaxBetNLdSpin" = "CƯỢC TỐI ĐA\n%ld + QUAY";
@@ -1858,7 +1858,7 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 DÒNG · THƯỞNG LÕI NÓNG CHẢY";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 DÒNG · THƯỞNG NỞ TRỨNG";
 "BRPenguinParadeSlot.Spin" = "QUAY";
-"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "DÒNG\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "CƯỢC / DÒNG\n%ld";
 "BRPenguinParadeSlot.MaxBetNLdSpin" = "CƯỢC TỐI ĐA\n%ld + QUAY";
@@ -1924,7 +1924,7 @@
 "BRPhoenixPavilionSlot.Pays" = "THANH TOÁN";
 "BRPhoenixPavilionSlot.PhoenixPavilion" = "PHOENIX PAVILION";
 "BRPhoenixPavilionSlot.Spin" = "QUAY";
-"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRPhoenixPavilionSlot.LdEzCoins" = "🪙 %@";
 "BRPhoenixPavilionSlot.LinesNLd" = "DÒNG\n%ld";
 "BRPhoenixPavilionSlot.BetLineNLd" = "CƯỢC / DÒNG\n%ld";
 "BRPhoenixPavilionSlot.MaxBetNLdSpin" = "CƯỢC TỐI ĐA\n%ld + QUAY";
@@ -2020,7 +2020,7 @@
 "BRStarlightOdysseySlot.Brainrot" = "‹  BRAINROT";
 "BRStarlightOdysseySlot.Pays" = "THANH TOÁN";
 "BRStarlightOdysseySlot.Spin" = "QUAY";
-"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@ EZ Coins";
+"BRStarlightOdysseySlot.LdEzCoins" = "🪙 %@";
 "BRStarlightOdysseySlot.LinesNLd" = "DÒNG\n%ld";
 "BRStarlightOdysseySlot.BetLineNLd" = "CƯỢC / DÒNG\n%ld";
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "CƯỢC TỐI ĐA\n%ld + QUAY";
