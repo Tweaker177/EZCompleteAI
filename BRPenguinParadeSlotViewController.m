@@ -458,7 +458,7 @@ static UIImage *PGSnowImage(void) {
     self.subtitleLabel.numberOfLines = landscape ? 2 : 1;
     self.subtitleLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
     self.subtitleLabel.adjustsFontSizeToFitWidth = !landscape;
-    self.bannerLabel.numberOfLines = landscape ? 3 : 2;
+    self.bannerLabel.numberOfLines = landscape ? 0 : 2;
     self.bannerLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
     self.bannerLabel.adjustsFontSizeToFitWidth = !landscape;
     self.messageLabel.numberOfLines = landscape ? 3 : 2;
@@ -1178,7 +1178,7 @@ static UIImage *PGSnowImage(void) {
         self.infoInsetBottom = [info.bottomAnchor constraintEqualToAnchor:self.infoCard.bottomAnchor constant:-10],
         self.infoInsetLeading = [info.leadingAnchor constraintEqualToAnchor:self.infoCard.leadingAnchor constant:14],
         self.infoInsetTrailing = [info.trailingAnchor constraintEqualToAnchor:self.infoCard.trailingAnchor constant:-14],
-        self.meterHeightConstraint = [self.meterView.heightAnchor constraintEqualToConstant:44],
+        self.meterHeightConstraint = [self.meterView.heightAnchor constraintGreaterThanOrEqualToConstant:44],
         [reelStack.topAnchor constraintEqualToAnchor:self.machine.topAnchor constant:12],
         [reelStack.bottomAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:-12],
         [reelStack.leadingAnchor constraintEqualToAnchor:self.machine.leadingAnchor constant:12],

@@ -254,6 +254,7 @@ static UIView *LGCardBackdrop(UIView *host) {
 @property (nonatomic, strong) UIScrollView *scroll;
 @property (nonatomic, strong) UIView *contentView;
 @property (nonatomic, strong) UILabel *titleLabel, *subtitleLabel;
+@property (nonatomic, strong) NSAttributedString *portraitTitleText;
 @property (nonatomic, strong) UIStackView *infoStack, *controlsStack;
 @property (nonatomic, strong) UIStackView *winBlock;
 @property (nonatomic, strong) NSArray<NSLayoutConstraint *> *portraitConstraints, *landscapeConstraints, *landscapeWinConstraints;
@@ -362,13 +363,33 @@ static UIView *LGCardBackdrop(UIView *host) {
         // Landscape leaves the balance alone in infoStack (WIN is in the
         // left rail), so Fill; portrait FillEqually splits balance/win.
         self.infoStack.distribution = landscape ? UIStackViewDistributionFill : UIStackViewDistributionFillEqually;
-        self.titleLabel.transform = landscape ? CGAffineTransformMakeScale(.62, .62) : CGAffineTransformIdentity;
+        // Landscape title wraps in the rail at a rail-sized font instead
+        // of scaling a wide label: the old 256pt bounds truncated long
+        // VIP titles ("STARLIGHT V...") before the scale ever applied.
+        // VIP wraps to its own line; portrait restores the stored text.
+        self.titleLabel.transform = CGAffineTransformIdentity;
+        self.titleLabel.numberOfLines = landscape ? 0 : 1;
+        self.titleLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+        self.titleLabel.adjustsFontSizeToFitWidth = !landscape && [self.portraitTitleText.string containsString:@"VIP"];
+        if (landscape && self.portraitTitleText) {
+            NSMutableAttributedString *railTitle = [self.portraitTitleText mutableCopy];
+            [railTitle.mutableString replaceOccurrencesOfString:@" VIP" withString:@"\nVIP" options:0 range:NSMakeRange(0, railTitle.length)];
+            [railTitle enumerateAttributesInRange:NSMakeRange(0, railTitle.length) options:0 usingBlock:^(NSDictionary *attrs, NSRange range, BOOL *stop) {
+                UIFont *font = attrs[NSFontAttributeName];
+                if (font) [railTitle addAttribute:NSFontAttributeName value:[font fontWithSize:font.pointSize * .58] range:range];
+                NSNumber *kern = attrs[NSKernAttributeName];
+                if (kern) [railTitle addAttribute:NSKernAttributeName value:@(kern.doubleValue * .58) range:range];
+            }];
+            self.titleLabel.attributedText = railTitle;
+        } else if (self.portraitTitleText) {
+            self.titleLabel.attributedText = self.portraitTitleText;
+        }
         // No scale squeeze on the subtitle: it wraps to a second line at
         // full size in the landscape rail instead.
         self.subtitleLabel.transform = CGAffineTransformIdentity;
         self.subtitleLabel.numberOfLines = landscape ? 2 : 1;
         self.subtitleLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
-        self.bannerLabel.numberOfLines = landscape ? 3 : 2;
+        self.bannerLabel.numberOfLines = landscape ? 0 : 2;
         self.bannerLabel.adjustsFontSizeToFitWidth = !landscape;
         self.bannerLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
         self.messageLabel.numberOfLines = landscape ? 3 : 2;
@@ -662,7 +683,7 @@ static UIView *LGCardBackdrop(UIView *host) {
     spinHold.minimumPressDuration = 1.0;
     [self.spinButton addGestureRecognizer:spinHold];
 
-    self.titleLabel = title; self.subtitleLabel = subtitle; self.infoStack = info; self.controlsStack = controls;
+    self.titleLabel = title; self.portraitTitleText = title.attributedText; self.subtitleLabel = subtitle; self.infoStack = info; self.controlsStack = controls;
     [content addSubview:title]; [content addSubview:subtitle]; [content addSubview:info]; [content addSubview:self.bannerLabel];
     [content addSubview:self.machine]; [content addSubview:self.messageLabel]; [content addSubview:self.totalBetLabel];
     [content addSubview:controls]; [content addSubview:self.spinButton];
@@ -737,12 +758,10 @@ static UIView *LGCardBackdrop(UIView *host) {
     self.landscapeConstraints = @[
         [self.contentView.heightAnchor constraintEqualToAnchor:self.scroll.frameLayoutGuide.heightAnchor constant:-44],
         [title.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:6],
-        // Bounds wider than the rail so the .62 scale shrinks the whole
-        // title instead of truncating it inside a 118pt box first; the
-        // scaled glyphs stay centered over the 132pt rail.
-        [title.centerXAnchor constraintEqualToAnchor:safe.leadingAnchor constant:74],
-        [title.widthAnchor constraintEqualToConstant:256],
-        [title.heightAnchor constraintEqualToConstant:32],
+        // Rail width, height from the wrapped text (VIP gets its own
+        // line) so nothing truncates or clips.
+        [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
+        [title.widthAnchor constraintEqualToConstant:132],
         [subtitle.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:0],
         [subtitle.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
         [subtitle.widthAnchor constraintEqualToConstant:132],
@@ -752,7 +771,7 @@ static UIView *LGCardBackdrop(UIView *host) {
         [self.bannerLabel.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:8],
         [self.bannerLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
         [self.bannerLabel.widthAnchor constraintEqualToConstant:132],
-        [self.bannerLabel.heightAnchor constraintEqualToConstant:64],
+        [self.bannerLabel.heightAnchor constraintGreaterThanOrEqualToConstant:64],
         [self.messageLabel.topAnchor constraintEqualToAnchor:self.bannerLabel.bottomAnchor constant:8],
         [self.messageLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
         [self.messageLabel.widthAnchor constraintEqualToConstant:132],

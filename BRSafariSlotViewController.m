@@ -443,7 +443,7 @@ static const int kSFPays[8][3] = {
     self.subtitleLabel.numberOfLines = landscape ? 2 : 1;
     self.subtitleLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
     self.subtitleLabel.adjustsFontSizeToFitWidth = !landscape;
-    self.bannerLabel.numberOfLines = landscape ? 3 : 1;
+    self.bannerLabel.numberOfLines = landscape ? 0 : 1;
     self.bannerLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
     self.bannerLabel.adjustsFontSizeToFitWidth = !landscape;
     self.messageLabel.numberOfLines = landscape ? 3 : 2;
@@ -796,7 +796,7 @@ static const int kSFPays[8][3] = {
         [self.bannerLabel.topAnchor constraintEqualToAnchor:self.meterView.topAnchor],
         [self.bannerLabel.leadingAnchor constraintEqualToAnchor:self.meterView.leadingAnchor],
         [self.bannerLabel.trailingAnchor constraintEqualToAnchor:self.meterView.trailingAnchor],
-        self.bannerHeightConstraint = [self.bannerLabel.heightAnchor constraintEqualToConstant:18],
+        self.bannerHeightConstraint = [self.bannerLabel.heightAnchor constraintGreaterThanOrEqualToConstant:18],
         [self.trackView.topAnchor constraintEqualToAnchor:self.bannerLabel.bottomAnchor constant:3],
         [self.trackView.leadingAnchor constraintEqualToAnchor:self.meterView.leadingAnchor],
         [self.trackView.trailingAnchor constraintEqualToAnchor:self.meterView.trailingAnchor],
@@ -1032,7 +1032,7 @@ static const int kSFPays[8][3] = {
         self.infoInsetBottom = [info.bottomAnchor constraintEqualToAnchor:self.infoCard.bottomAnchor constant:-10],
         self.infoInsetLeading = [info.leadingAnchor constraintEqualToAnchor:self.infoCard.leadingAnchor constant:14],
         self.infoInsetTrailing = [info.trailingAnchor constraintEqualToAnchor:self.infoCard.trailingAnchor constant:-14],
-        self.meterHeightConstraint = [self.meterView.heightAnchor constraintEqualToConstant:61],
+        self.meterHeightConstraint = [self.meterView.heightAnchor constraintGreaterThanOrEqualToConstant:61],
         [reelStack.topAnchor constraintEqualToAnchor:self.machine.topAnchor constant:12],
         [reelStack.bottomAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:-12],
         [reelStack.leadingAnchor constraintEqualToAnchor:self.machine.leadingAnchor constant:12],
