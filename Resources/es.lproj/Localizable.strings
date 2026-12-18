@@ -465,6 +465,7 @@
 "BRSlot.Pity.Action" = "¡Vamos! 🎰";
 "BRSlot.Win.Overlay" = "%@\n+%ld MONEDAS";
 "BRSlot.Win.Winner" = "¡GANADOR!";
+"BRSlot.Win.YouveWonCoins" = "¡Has ganado %@ monedas!";
 "BRSlot.Win.BigWin" = "¡GRAN PREMIO!";
 "BRSlot.Win.MegaWin" = "¡MEGAPREMIO!";
 "BRSlot.Win.HugeWin" = "¡PREMIO ENORME!";

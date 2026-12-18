@@ -484,6 +484,7 @@
 "BRSlot.Win.Overlay" = "%@\n+%ld 코인";
 "BRSlot.Win.Jackpot" = "잭팟!";
 "BRSlot.Win.Winner" = "당첨!";
+"BRSlot.Win.YouveWonCoins" = "%@코인을 획득했습니다!";
 "BRSlot.Win.BigWin" = "빅 윈!";
 "BRSlot.Win.MegaWin" = "메가 윈!";
 "BRSlot.Win.HugeWin" = "거대한 윈!";

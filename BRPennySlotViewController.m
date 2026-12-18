@@ -438,17 +438,16 @@ static UIImage *PennyEZCoinSymbolImage(void) {
 - (void)showWin:(NSInteger)payout awarded:(NSInteger)awarded {
     UIView *overlay=[[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; overlay.userInteractionEnabled=NO; self.winOverlay=overlay; self.celebrating=YES; [self.view addSubview:overlay];
     NSString *winTitle = awarded ? [NSString stringWithFormat:NSLocalizedString(@"BRPennySlot.LdFreeSpins", nil), (long)awarded] : NSLocalizedString(@"BRPennySlot.Winner", nil);
-    NSString *winSub = payout ? [NSString stringWithFormat:@"+%ld COINS", (long)payout] : @"";
-    UIView *card = [BRSlotChrome winBannerWithTitle:winTitle subtitle:winSub width:self.view.bounds.size.width - 44];
-    card.frame = CGRectMake(22, CGRectGetMinY(self.view.safeAreaLayoutGuide.layoutFrame) + 8, self.view.bounds.size.width - 44, [BRSlotChrome winBannerHeight]);
+    UIView *card = [BRSlotChrome winCountUpWithTitle:winTitle amount:payout width:self.view.bounds.size.width - 32];
+    card.frame = CGRectMake(16, CGRectGetMinY(self.view.safeAreaLayoutGuide.layoutFrame) + 8, self.view.bounds.size.width - 32, [BRSlotChrome winCountUpHeight]);
     [overlay addSubview:card];
     [self coinWave:overlay];
 }
 - (void)showFreeSpinsComplete:(NSInteger)total {
     [self playTheme:@"brainrot-theme2"];
     UIView *overlay=[[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; overlay.userInteractionEnabled=NO; self.winOverlay=overlay; self.celebrating=YES; [self.view addSubview:overlay];
-    UIView *card = [BRSlotChrome winBannerWithTitle:NSLocalizedString(@"BRPennySlot.FreeSpinsComplete", nil) subtitle:[NSString stringWithFormat:NSLocalizedString(@"BRPennySlot.TotalWonLdCoins", nil), (long)total] width:self.view.bounds.size.width - 44];
-    card.frame = CGRectMake(22, CGRectGetMinY(self.view.safeAreaLayoutGuide.layoutFrame) + 8, self.view.bounds.size.width - 44, [BRSlotChrome winBannerHeight]);
+    UIView *card = [BRSlotChrome winCountUpWithTitle:NSLocalizedString(@"BRPennySlot.FreeSpinsComplete", nil) amount:total width:self.view.bounds.size.width - 32];
+    card.frame = CGRectMake(16, CGRectGetMinY(self.view.safeAreaLayoutGuide.layoutFrame) + 8, self.view.bounds.size.width - 32, [BRSlotChrome winCountUpHeight]);
     [overlay addSubview:card];
     [self coinWave:overlay];
 }

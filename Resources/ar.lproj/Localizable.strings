@@ -444,6 +444,7 @@
 "BRSlot.Win.Overlay" = "%@\n+%ld عملات معدنية";
 "BRSlot.Win.Jackpot" = "الفوز بالجائزة الكبرى!";
 "BRSlot.Win.Winner" = "الفائز!";
+"BRSlot.Win.YouveWonCoins" = "لقد ربحت %@ عملة!";
 "BRSlot.Win.BigWin" = "فوز كبير!";
 "BRSlot.Win.MegaWin" = "فوز ضخم!";
 "BRSlot.Win.HugeWin" = "فوز هائل!";
