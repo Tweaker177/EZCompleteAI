@@ -382,7 +382,14 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     for (UIButton *target in self.targets.reverseObjectEnumerator) {
         // Badges are wider than their 28pt target; let the visible chip
-        // be tappable across its full width.
+        // be tappable across its full width. A tap anywhere on the badge
+        // must reach the badge (remove/refund), not fall back to the
+        // target (add) just because it landed outside the target bounds.
+        for (UIView *sub in target.subviews.reverseObjectEnumerator) {
+            if (sub.hidden || !sub.userInteractionEnabled) continue;
+            CGPoint inSub = [self convertPoint:point toView:sub];
+            if (CGRectContainsPoint(sub.bounds, inSub)) return sub;
+        }
         CGRect hitRect = CGRectInset(target.frame, -8, 0);
         if (CGRectContainsPoint(hitRect, point)) {
             CGPoint inTarget = [self convertPoint:point toView:target];
