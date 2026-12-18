@@ -2077,12 +2077,18 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
         return CGRectMake(CGRectGetMidX(safe) - 5 - width / 2,
                           CGRectGetMaxY(safe) - 48 - height, width, height);
     }
-    // Portrait: below the reels, over the message/controls zone and
-    // above the chat bar — clear of title, balance and the board.
+    // Portrait: in the empty space below the reels/message, ending
+    // just above the Bet/Odds/Max row — the controls and Spin sit in
+    // roughly the bottom 165pt above the chat bar on Penny/Plunder,
+    // so the frame's bottom edge stops above them instead of lying
+    // across the buttons. Shorter screens have less empty space, so
+    // the raise scales down with safe height rather than climbing
+    // over the reels.
     CGFloat width = MIN(520, CGRectGetWidth(safe) - 24);
     CGFloat height = [self winCountUpHeight];
+    CGFloat bottomInset = MIN(176, MAX(120, CGRectGetHeight(safe) * .21));
     return CGRectMake(CGRectGetMidX(safe) - width / 2,
-                      CGRectGetMaxY(safe) - 54 - height, width, height);
+                      CGRectGetMaxY(safe) - bottomInset - height, width, height);
 }
 
 + (UIView *)winCountUpWithTitle:(NSString *)title amount:(NSInteger)amount width:(CGFloat)width {
