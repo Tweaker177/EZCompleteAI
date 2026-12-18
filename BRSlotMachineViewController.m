@@ -204,7 +204,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
         // Square machine: side is the smaller of the width left between
         // the rails (plus the lever) and safeH-56, floored at 180.
         CGSize safeSize = self.view.safeAreaLayoutGuide.layoutFrame.size;
-        CGFloat side = MAX(180, MIN(safeSize.width - 342, safeSize.height - 56));
+        CGFloat side = MAX(180, MIN(safeSize.width - 292, safeSize.height - 48));
         if (fabs(self.machineWidthConstraint.constant - side) > .5) self.machineWidthConstraint.constant = side;
     }
     if (landscape != self.landscapeActive) {
@@ -302,13 +302,13 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     NSLayoutConstraint *controlsHeight = [controls.heightAnchor constraintEqualToConstant:156];
     controlsHeight.priority = 999;
     self.landscapeConstraints = @[
-      [title.topAnchor constraintEqualToAnchor:safe.topAnchor constant:8], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8], [title.widthAnchor constraintEqualToConstant:140],
-      [self.balanceLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8], [self.balanceLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.balanceLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor],
-      [self.jackpotBanner.topAnchor constraintEqualToAnchor:self.balanceLabel.bottomAnchor constant:10], [self.jackpotBanner.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.jackpotBanner.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.jackpotBanner.heightAnchor constraintEqualToConstant:44],
+      [title.topAnchor constraintEqualToAnchor:safe.topAnchor constant:8], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8], [title.widthAnchor constraintEqualToConstant:118],
+      [self.balanceLabel.bottomAnchor constraintEqualToAnchor:controls.topAnchor constant:-8], [self.balanceLabel.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.balanceLabel.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor],
+      [self.jackpotBanner.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:10], [self.jackpotBanner.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.jackpotBanner.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.jackpotBanner.heightAnchor constraintEqualToConstant:44],
       [self.messageLabel.topAnchor constraintEqualToAnchor:self.jackpotBanner.bottomAnchor constant:10], [self.messageLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.messageLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.messageLabel.bottomAnchor constraintEqualToAnchor:self.customizeButton.topAnchor constant:-4],
       [self.customizeButton.centerXAnchor constraintEqualToAnchor:title.centerXAnchor], [self.customizeButton.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-52],
-      [machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-10], [machine.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor constant:-22], self.machineWidthConstraint,
-      [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8], [controls.widthAnchor constraintEqualToConstant:150], controlsHeight, [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-8],
+      [machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-16], [machine.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor constant:-20], self.machineWidthConstraint,
+      [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8], [controls.widthAnchor constraintEqualToConstant:140], controlsHeight, [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-8],
       [self.spinButton.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.spinButton.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.spinButton.heightAnchor constraintEqualToConstant:64], [self.spinButton.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-52]
     ];
     [NSLayoutConstraint activateConstraints:self.portraitConstraints];
@@ -714,9 +714,8 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     [self stopWinCelebration];
     self.winningThemeActive = YES;
     UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; overlay.backgroundColor = UIColor.clearColor; overlay.userInteractionEnabled = NO; self.winOverlay = overlay; [self.view addSubview:overlay];
-    CGFloat cardY = CGRectGetMinY(self.view.safeAreaLayoutGuide.layoutFrame) + 12;
     UIView *winCard = [BRSlotChrome winCountUpWithTitle:jackpot ? NSLocalizedString(@"BRSlot.Win.Jackpot", nil) : NSLocalizedString(@"BRSlot.Win.Winner", nil) amount:payout width:self.view.bounds.size.width - 32];
-    winCard.frame = CGRectMake(16, cardY, self.view.bounds.size.width - 32, [BRSlotChrome winCountUpHeight]);
+    winCard.frame = [BRSlotChrome winCountUpFrameInView:self.view];
     [overlay addSubview:winCard];
     [overlay bringSubviewToFront:winCard]; winCard.transform = CGAffineTransformMakeScale(.55, .55); winCard.alpha = 0; [UIView animateWithDuration:.45 delay:0 usingSpringWithDamping:.55 initialSpringVelocity:.8 options:0 animations:^{ winCard.alpha = 1; winCard.transform = CGAffineTransformIdentity; } completion:nil];
     [self launchCoinWaveOnOverlay:overlay];

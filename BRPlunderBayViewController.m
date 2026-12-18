@@ -265,12 +265,12 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     self.landscapeConstraints = @[
       [content.heightAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.heightAnchor constant:-44],
-      [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:8], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8], [title.widthAnchor constraintEqualToConstant:140],
-      [self.balanceLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8], [self.balanceLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.balanceLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor],
-      [self.bonusLabel.topAnchor constraintEqualToAnchor:self.balanceLabel.bottomAnchor constant:10], [self.bonusLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.bonusLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.bonusLabel.heightAnchor constraintEqualToConstant:56],
+      [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:8], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8], [title.widthAnchor constraintEqualToConstant:118],
+      [self.balanceLabel.bottomAnchor constraintEqualToAnchor:controls.topAnchor constant:-8], [self.balanceLabel.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.balanceLabel.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor],
+      [self.bonusLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:10], [self.bonusLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.bonusLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.bonusLabel.heightAnchor constraintEqualToConstant:56],
       [self.messageLabel.topAnchor constraintEqualToAnchor:self.bonusLabel.bottomAnchor constant:10], [self.messageLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.messageLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.messageLabel.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-8],
-      [self.machineView.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-5], [self.machineView.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor constant:-22], self.machineWidthConstraint,
-      [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8], [controls.widthAnchor constraintEqualToConstant:150], controlsHeight, [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-8],
+      [self.machineView.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-11], [self.machineView.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor constant:-20], self.machineWidthConstraint,
+      [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8], [controls.widthAnchor constraintEqualToConstant:140], controlsHeight, [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-8],
       [self.spinButton.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.spinButton.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.spinButton.heightAnchor constraintEqualToConstant:64], [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-8]
     ];
     [NSLayoutConstraint activateConstraints:self.portraitConstraints];
@@ -282,7 +282,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
         // Machine height is safeH-56 (aspect h=.67w), width capped so it
         // clears both rails, floored at 180.
         CGSize safeSize = self.view.safeAreaLayoutGuide.layoutFrame.size;
-        CGFloat width = MAX(180, MIN((safeSize.height - 56) / .67, safeSize.width - 322));
+        CGFloat width = MAX(180, MIN((safeSize.height - 48) / .67, safeSize.width - 272));
         if (fabs(self.machineWidthConstraint.constant - width) > .5) self.machineWidthConstraint.constant = width;
     }
     if (landscape == self.landscapeActive) return;
@@ -955,18 +955,20 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     UIView *overlay=[[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; overlay.userInteractionEnabled=NO; [self.winOverlay removeFromSuperview]; self.winOverlay=overlay; self.celebrating=YES; [self.view addSubview:overlay];
     NSString *winTitle = awarded ? [NSString stringWithFormat:NSLocalizedString(@"BRPlunderBay.LdFreeSpins", nil), (long)awarded] : NSLocalizedString(@"BRPlunderBay.Winner", nil);
     UIView *card = [BRSlotChrome winCountUpWithTitle:winTitle amount:payout width:self.view.bounds.size.width - 32];
-    card.frame = CGRectMake(16, CGRectGetMinY(self.view.safeAreaLayoutGuide.layoutFrame) + 8, self.view.bounds.size.width - 32, [BRSlotChrome winCountUpHeight]);
+    card.frame = [BRSlotChrome winCountUpFrameInView:self.view];
     [overlay addSubview:card];
     [self coinWave:overlay];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(3.2*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ if (self.winOverlay==overlay) { self.celebrating=NO; [overlay removeFromSuperview]; self.winOverlay=nil; } });
+    NSTimeInterval hold = [BRSlotChrome winCountUpDurationForAmount:payout] + 2.1;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(hold*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ if (self.winOverlay==overlay) { self.celebrating=NO; [overlay removeFromSuperview]; self.winOverlay=nil; } });
 }
 - (void)showFreeSpinsComplete:(NSInteger)total {
     UIView *overlay=[[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; overlay.userInteractionEnabled=NO; [self.winOverlay removeFromSuperview]; self.winOverlay=overlay; self.celebrating=YES; [self.view addSubview:overlay];
     UIView *card = [BRSlotChrome winCountUpWithTitle:NSLocalizedString(@"BRPlunderBay.FreeSpinsComplete", nil) amount:total width:self.view.bounds.size.width - 32];
-    card.frame = CGRectMake(16, CGRectGetMinY(self.view.safeAreaLayoutGuide.layoutFrame) + 8, self.view.bounds.size.width - 32, [BRSlotChrome winCountUpHeight]);
+    card.frame = [BRSlotChrome winCountUpFrameInView:self.view];
     [overlay addSubview:card];
     [self coinWave:overlay];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(3.2*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ if (self.winOverlay==overlay) { self.celebrating=NO; [overlay removeFromSuperview]; self.winOverlay=nil; } });
+    NSTimeInterval hold = [BRSlotChrome winCountUpDurationForAmount:total] + 2.1;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(hold*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ if (self.winOverlay==overlay) { self.celebrating=NO; [overlay removeFromSuperview]; self.winOverlay=nil; } });
 }
 - (void)coinWave:(UIView *)overlay { if (!self.celebrating || overlay!=self.winOverlay) return; UIImage *coin=[UIImage imageNamed:@"EZCoin"]; CGFloat baseX=CGRectGetMidX(overlay.bounds),bottom=CGRectGetMaxY(overlay.bounds)-40; for (NSInteger i=0;i<24;i++) { UIImageView *particle=[[UIImageView alloc] initWithImage:coin]; particle.frame=CGRectMake(baseX,bottom,20,20); [overlay insertSubview:particle atIndex:0]; CGFloat x=baseX+(NSInteger)arc4random_uniform(300)-150,y=100+arc4random_uniform(250); [UIView animateWithDuration:1.1 delay:arc4random_uniform(12)/100.0 options:0 animations:^{ particle.center=CGPointMake(x,y); particle.alpha=0; } completion:^(__unused BOOL done){ [particle removeFromSuperview]; }]; } dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(1.05*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ [self coinWave:overlay]; }); }
 - (void)showOdds {
