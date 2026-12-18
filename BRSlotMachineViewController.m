@@ -642,11 +642,12 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 - (void)eruptCoinsForPayout:(NSInteger)payout jackpot:(BOOL)jackpot {
     [self stopWinCelebration];
     self.winningThemeActive = YES;
-    UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; overlay.backgroundColor = [UIColor colorWithRed:1 green:.7 blue:.08 alpha:.10]; overlay.userInteractionEnabled = NO; self.winOverlay = overlay; [self.view addSubview:overlay];
+    UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; overlay.backgroundColor = UIColor.clearColor; overlay.userInteractionEnabled = NO; self.winOverlay = overlay; [self.view addSubview:overlay];
     CGFloat cardY = CGRectGetMinY(self.view.safeAreaLayoutGuide.layoutFrame) + 12;
-    UIView *winCard = [[UIView alloc] initWithFrame:CGRectMake(28, cardY, self.view.bounds.size.width - 56, 104)]; winCard.backgroundColor = [UIColor colorWithRed:.12 green:.025 blue:.23 alpha:.94]; winCard.layer.cornerRadius = 20; winCard.layer.borderWidth = 2; winCard.layer.borderColor = [UIColor colorWithRed:1 green:.78 blue:.16 alpha:1].CGColor; winCard.layer.shadowColor = UIColor.blackColor.CGColor; winCard.layer.shadowOpacity = .65; winCard.layer.shadowRadius = 14; winCard.layer.shadowOffset = CGSizeMake(0, 7); [overlay addSubview:winCard];
-    UILabel *win = [UILabel new]; win.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Win.Overlay", nil), jackpot ? NSLocalizedString(@"BRSlot.Win.Jackpot", nil) : NSLocalizedString(@"BRSlot.Win.Winner", nil), (long)payout]; win.numberOfLines = 2; win.textAlignment = NSTextAlignmentCenter; win.font = [UIFont systemFontOfSize:32 weight:UIFontWeightBlack]; win.adjustsFontSizeToFitWidth = YES; win.minimumScaleFactor = 0.25; win.lineBreakMode = NSLineBreakByWordWrapping; win.baselineAdjustment = UIBaselineAdjustmentAlignCenters; win.textColor = [UIColor colorWithRed:1 green:.82 blue:.12 alpha:1]; win.shadowColor = UIColor.blackColor; win.shadowOffset = CGSizeMake(2, 3); win.frame = CGRectInset(winCard.bounds, 10, 7); win.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; [winCard addSubview:win];
-    [overlay bringSubviewToFront:winCard]; winCard.transform = CGAffineTransformMakeScale(.55, .55); winCard.alpha = 0; [UIView animateWithDuration:.25 animations:^{ winCard.alpha = 1; winCard.transform = CGAffineTransformIdentity; }];
+    UIView *winCard = [BRSlotChrome winCountUpWithTitle:jackpot ? NSLocalizedString(@"BRSlot.Win.Jackpot", nil) : NSLocalizedString(@"BRSlot.Win.Winner", nil) amount:payout width:self.view.bounds.size.width - 32];
+    winCard.frame = CGRectMake(16, cardY, self.view.bounds.size.width - 32, [BRSlotChrome winCountUpHeight]);
+    [overlay addSubview:winCard];
+    [overlay bringSubviewToFront:winCard]; winCard.transform = CGAffineTransformMakeScale(.55, .55); winCard.alpha = 0; [UIView animateWithDuration:.45 delay:0 usingSpringWithDamping:.55 initialSpringVelocity:.8 options:0 animations:^{ winCard.alpha = 1; winCard.transform = CGAffineTransformIdentity; } completion:nil];
     [self launchCoinWaveOnOverlay:overlay];
 }
 

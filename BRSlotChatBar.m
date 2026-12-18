@@ -1798,126 +1798,216 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
 
 #pragma mark - Shared slot chrome
 
-// Distance from the centre of rect to its edge along angle a — the base
-// radius the sun rays alternate around.
-static CGFloat BRSRayBaseRadius(CGRect rect, CGFloat a) {
-    CGFloat hw = CGRectGetWidth(rect) / 2, hh = CGRectGetHeight(rect) / 2;
-    CGFloat c = fabs(cos(a)), s = fabs(sin(a));
-    CGFloat rx = c > 0.0001 ? hw / c : CGFLOAT_MAX;
-    CGFloat ry = s > 0.0001 ? hh / s : CGFLOAT_MAX;
-    return MIN(rx, ry);
-}
-
-@interface BRSlotWinBannerView : UIView
-- (instancetype)initWithTitle:(NSString *)title subtitle:(NSString *)subtitle;
+/// Floating win celebration: no card, no border — a letterspaced gold
+/// title over a huge gradient "You've won N coins!" line that counts up
+/// from zero, with a soft radial halo and drifting gold sparkles. The
+/// amount text itself is the gradient's mask, so the metal runs through
+/// the glyphs the way the cabinet art's lettering does.
+@interface BRSlotWinCountUpView : UIView
+- (instancetype)initWithTitle:(NSString *)title amount:(NSInteger)amount;
 @end
 
-@implementation BRSlotWinBannerView {
+@implementation BRSlotWinCountUpView {
     UILabel *_titleLabel;
-    UILabel *_subtitleLabel;
+    UILabel *_shadowLabel;
+    UILabel *_amountLabel;
+    CAGradientLayer *_amountGradient;
+    CAEmitterLayer *_sparkles;
+    CADisplayLink *_link;
+    CFTimeInterval _startTime;
+    NSTimeInterval _duration;
+    NSInteger _amount;
+    NSNumberFormatter *_formatter;
+    BOOL _started;
 }
 
-- (instancetype)initWithTitle:(NSString *)title subtitle:(NSString *)subtitle {
+- (instancetype)initWithTitle:(NSString *)title amount:(NSInteger)amount {
     self = [super initWithFrame:CGRectZero];
     if (!self) return nil;
     self.backgroundColor = UIColor.clearColor;
+    self.opaque = NO;
     self.userInteractionEnabled = NO;
-    self.layer.shadowColor = [UIColor colorWithRed:1 green:.78 blue:.10 alpha:1].CGColor;
-    self.layer.shadowOpacity = .45;
-    self.layer.shadowRadius = 14;
-    self.layer.shadowOffset = CGSizeMake(0, 4);
+    _amount = MAX(0, amount);
+    _formatter = [NSNumberFormatter new];
+    _formatter.numberStyle = NSNumberFormatterDecimalStyle;
+
     _titleLabel = [UILabel new];
-    _titleLabel.text = title;
-    _titleLabel.font = [UIFont systemFontOfSize:29 weight:UIFontWeightBlack];
-    _titleLabel.textColor = [UIColor colorWithRed:1 green:.80 blue:.15 alpha:1];
+    _titleLabel.attributedText = [[NSAttributedString alloc] initWithString:title ?: @""
+        attributes:@{NSKernAttributeName: @2.0}];
+    _titleLabel.font = [UIFont systemFontOfSize:30 weight:UIFontWeightBlack];
+    _titleLabel.textColor = [UIColor colorWithRed:1 green:.82 blue:.18 alpha:1];
     _titleLabel.textAlignment = NSTextAlignmentCenter;
     _titleLabel.adjustsFontSizeToFitWidth = YES;
-    _titleLabel.minimumScaleFactor = .6;
-    _titleLabel.layer.shadowColor = UIColor.blackColor.CGColor;
-    _titleLabel.layer.shadowOpacity = .55;
-    _titleLabel.layer.shadowRadius = 4;
-    _titleLabel.layer.shadowOffset = CGSizeMake(0, 2);
+    _titleLabel.minimumScaleFactor = .55;
+    _titleLabel.layer.shadowColor = [UIColor colorWithRed:1 green:.62 blue:.05 alpha:1].CGColor;
+    _titleLabel.layer.shadowOpacity = .8;
+    _titleLabel.layer.shadowRadius = 10;
+    _titleLabel.layer.shadowOffset = CGSizeZero;
     [self addSubview:_titleLabel];
-    _subtitleLabel = [UILabel new];
-    _subtitleLabel.text = subtitle;
-    _subtitleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightHeavy];
-    _subtitleLabel.textColor = UIColor.whiteColor;
-    _subtitleLabel.textAlignment = NSTextAlignmentCenter;
-    _subtitleLabel.adjustsFontSizeToFitWidth = YES;
-    _subtitleLabel.minimumScaleFactor = .6;
-    _subtitleLabel.layer.shadowColor = UIColor.blackColor.CGColor;
-    _subtitleLabel.layer.shadowOpacity = .5;
-    _subtitleLabel.layer.shadowRadius = 3;
-    _subtitleLabel.layer.shadowOffset = CGSizeMake(0, 1);
-    [self addSubview:_subtitleLabel];
+
+    _shadowLabel = [UILabel new];
+    _shadowLabel.font = [UIFont systemFontOfSize:42 weight:UIFontWeightBlack];
+    _shadowLabel.textColor = [UIColor colorWithWhite:0 alpha:.55];
+    _shadowLabel.textAlignment = NSTextAlignmentCenter;
+    _shadowLabel.adjustsFontSizeToFitWidth = YES;
+    _shadowLabel.minimumScaleFactor = .42;
+    _shadowLabel.numberOfLines = 2;
+    _shadowLabel.layer.shadowColor = UIColor.blackColor.CGColor;
+    _shadowLabel.layer.shadowOpacity = .6;
+    _shadowLabel.layer.shadowRadius = 6;
+    _shadowLabel.layer.shadowOffset = CGSizeMake(0, 3);
+    [self addSubview:_shadowLabel];
+
+    _amountLabel = [UILabel new];
+    _amountLabel.font = _shadowLabel.font;
+    _amountLabel.textColor = UIColor.whiteColor;
+    _amountLabel.textAlignment = NSTextAlignmentCenter;
+    _amountLabel.adjustsFontSizeToFitWidth = YES;
+    _amountLabel.minimumScaleFactor = .42;
+    _amountLabel.numberOfLines = 2;
+
+    _amountGradient = [CAGradientLayer layer];
+    _amountGradient.colors = @[(id)[UIColor colorWithRed:1 green:.96 blue:.68 alpha:1].CGColor,
+                               (id)[UIColor colorWithRed:1 green:.78 blue:.10 alpha:1].CGColor,
+                               (id)[UIColor colorWithRed:1 green:.54 blue:.02 alpha:1].CGColor];
+    _amountGradient.locations = @[@0, @.55, @1];
+    _amountGradient.startPoint = CGPointMake(.5, 0);
+    _amountGradient.endPoint = CGPointMake(.5, 1);
+    _amountGradient.mask = _amountLabel.layer;
+    [self.layer addSublayer:_amountGradient];
+
+    [self setAmountText:0];
     return self;
+}
+
+- (void)setAmountText:(NSInteger)value {
+    NSString *number = [_formatter stringFromNumber:@(value)] ?: @"0";
+    NSString *text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Win.YouveWonCoins", nil), number];
+    _shadowLabel.text = text;
+    _amountLabel.text = text;
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat w = CGRectGetWidth(self.bounds);
-    CGFloat ray = 12;
-    _titleLabel.frame = CGRectMake(ray + 10, ray + 8, w - 2 * (ray + 10), 36);
-    _subtitleLabel.frame = CGRectMake(ray + 10, CGRectGetMaxY(_titleLabel.frame) + 2, w - 2 * (ray + 10), 24);
-    self.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(self.bounds, ray, ray) cornerRadius:16].CGPath;
+    if (_amount > 0) {
+        _titleLabel.frame = CGRectMake(8, 2, w - 16, 38);
+        _shadowLabel.frame = CGRectMake(8, 44, w - 16, 88);
+    } else {
+        _titleLabel.frame = CGRectMake(8, 52, w - 16, 44);
+        _shadowLabel.frame = CGRectZero;
+    }
+    _amountLabel.frame = _shadowLabel.frame;
+    _amountGradient.frame = _shadowLabel.frame;
+    _sparkles.emitterPosition = CGPointMake(w / 2, CGRectGetHeight(self.bounds) / 2);
+    _sparkles.emitterSize = CGSizeMake(w * .8, CGRectGetHeight(self.bounds) * .7);
     [self setNeedsDisplay];
 }
 
-
 - (void)drawRect:(CGRect)rect {
+    // Soft gold halo behind the words — light, not a banner.
     CGContextRef ctx = UIGraphicsGetCurrentContext();
-    CGFloat ray = 12;
-    CGRect card = CGRectInset(self.bounds, ray, ray);
     CGPoint centre = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
-    // Sun-ray burst: a jagged gold edge all the way around the card.
-    NSInteger teeth = 56;
-    UIBezierPath *burst = [UIBezierPath bezierPath];
-    for (NSInteger i = 0; i <= teeth * 2; i++) {
-        CGFloat a = (CGFloat)i / (CGFloat)(teeth * 2) * (CGFloat)(2 * M_PI);
-        CGFloat base = BRSRayBaseRadius(card, a) + 2;
-        CGFloat r = (i % 2 == 0) ? base + ray : base;
-        CGPoint pt = CGPointMake(centre.x + r * (CGFloat)cos(a), centre.y + r * (CGFloat)sin(a));
-        if (i == 0) [burst moveToPoint:pt]; else [burst addLineToPoint:pt];
-    }
-    [burst closePath];
-    CGContextSaveGState(ctx);
-    [burst addClip];
-    CGGradientRef gold = CGGradientCreateWithColors(NULL, (__bridge CFArrayRef)@[
-        (id)[UIColor colorWithRed:1 green:.88 blue:.35 alpha:1].CGColor,
-        (id)[UIColor colorWithRed:.85 green:.58 blue:.05 alpha:1].CGColor], (CGFloat[]){0, 1});
-    CGContextDrawRadialGradient(ctx, gold, centre, 0, centre, CGRectGetWidth(self.bounds) * .62, 0);
-    CGGradientRelease(gold);
-    CGContextRestoreGState(ctx);
-    // Card: deep vertical gradient, a glass gloss over the top half, gold rim.
-    UIBezierPath *cardPath = [UIBezierPath bezierPathWithRoundedRect:card cornerRadius:16];
-    CGContextSaveGState(ctx);
-    [cardPath addClip];
-    CGGradientRef fill = CGGradientCreateWithColors(NULL, (__bridge CFArrayRef)@[
-        (id)[UIColor colorWithRed:.16 green:.05 blue:.32 alpha:.98].CGColor,
-        (id)[UIColor colorWithRed:.05 green:.02 blue:.13 alpha:.98].CGColor], (CGFloat[]){0, 1});
-    CGContextDrawLinearGradient(ctx, fill, CGPointMake(0, CGRectGetMinY(card)), CGPointMake(0, CGRectGetMaxY(card)), 0);
-    CGGradientRelease(fill);
-    CGGradientRef gloss = CGGradientCreateWithColors(NULL, (__bridge CFArrayRef)@[
-        (id)[UIColor colorWithWhite:1 alpha:.20].CGColor,
-        (id)[UIColor colorWithWhite:1 alpha:0].CGColor], (CGFloat[]){0, 1});
-    CGContextDrawLinearGradient(ctx, gloss, CGPointMake(0, CGRectGetMinY(card)), CGPointMake(0, CGRectGetMinY(card) + card.size.height * .5), 0);
-    CGGradientRelease(gloss);
-    CGContextRestoreGState(ctx);
-    cardPath.lineWidth = 2;
-    [[UIColor colorWithRed:1 green:.78 blue:.18 alpha:.95] setStroke];
-    [cardPath stroke];
+    CGFloat radius = MAX(CGRectGetWidth(self.bounds), CGRectGetHeight(self.bounds)) * .55;
+    CGGradientRef halo = CGGradientCreateWithColors(NULL, (__bridge CFArrayRef)@[
+        (id)[UIColor colorWithRed:1 green:.72 blue:.10 alpha:.34].CGColor,
+        (id)[UIColor colorWithRed:1 green:.55 blue:.02 alpha:.12].CGColor,
+        (id)[UIColor colorWithRed:1 green:.5 blue:0 alpha:0].CGColor], (CGFloat[]){0, .55, 1});
+    CGContextDrawRadialGradient(ctx, halo, centre, 0, centre, radius, 0);
+    CGGradientRelease(halo);
 }
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (!self.window || _started) return;
+    _started = YES;
+    [self startSparkles];
+    if (_amount <= 0 || UIAccessibilityIsReduceMotionEnabled()) {
+        [self setAmountText:_amount];
+        return;
+    }
+    _duration = MIN(2.4, .7 + log10((double)_amount + 1) * .38);
+    _startTime = CACurrentMediaTime();
+    _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick:)];
+    [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
+- (void)tick:(CADisplayLink *)link {
+    CGFloat t = MIN(1, (CACurrentMediaTime() - _startTime) / _duration);
+    CGFloat eased = 1 - pow(1 - t, 3);
+    [self setAmountText:(NSInteger)llround(_amount * eased)];
+    if (t < 1) return;
+    [_link invalidate];
+    _link = nil;
+    [self setAmountText:_amount];
+    [[[UINotificationFeedbackGenerator alloc] init] notificationOccurred:UINotificationFeedbackTypeSuccess];
+    [UIView animateWithDuration:.16 animations:^{
+        self.transform = CGAffineTransformMakeScale(1.07, 1.07);
+    } completion:^(BOOL finished) {
+        [UIView animateWithDuration:.45 delay:0 usingSpringWithDamping:.45 initialSpringVelocity:.4 options:0 animations:^{
+            self.transform = CGAffineTransformIdentity;
+        } completion:nil];
+    }];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.9 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        self->_sparkles.birthRate = 0;
+    });
+}
+
+- (void)startSparkles {
+    if (UIAccessibilityIsReduceMotionEnabled()) return;
+    CGSize size = CGSizeMake(12, 12);
+    UIImage *star = [[[UIGraphicsImageRenderer alloc] initWithSize:size] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        UIBezierPath *path = [UIBezierPath bezierPath];
+        CGFloat cx = 6, cy = 6;
+        for (NSInteger i = 0; i < 8; i++) {
+            CGFloat r = (i % 2 == 0) ? 5.5 : 1.8;
+            CGFloat a = (CGFloat)(-M_PI_2 + i * M_PI / 4);
+            CGPoint pt = CGPointMake(cx + r * (CGFloat)cos(a), cy + r * (CGFloat)sin(a));
+            if (i == 0) [path moveToPoint:pt]; else [path addLineToPoint:pt];
+        }
+        [path closePath];
+        [[UIColor colorWithRed:1 green:.88 blue:.35 alpha:1] setFill];
+        [path fill];
+    }];
+    _sparkles = [CAEmitterLayer layer];
+    _sparkles.emitterShape = kCAEmitterLayerRectangle;
+    _sparkles.renderMode = kCAEmitterLayerAdditive;
+    CAEmitterCell *cell = [CAEmitterCell emitterCell];
+    cell.contents = (id)star.CGImage;
+    cell.birthRate = 22;
+    cell.lifetime = 1.3;
+    cell.lifetimeRange = .5;
+    cell.velocity = 34;
+    cell.velocityRange = 26;
+    cell.emissionRange = (CGFloat)(2 * M_PI);
+    cell.yAcceleration = -22;
+    cell.scale = .8;
+    cell.scaleRange = .5;
+    cell.alphaSpeed = -.75;
+    cell.spin = 1.6;
+    cell.spinRange = 3;
+    _sparkles.emitterCells = @[cell];
+    [self.layer insertSublayer:_sparkles atIndex:0];
+    [self setNeedsLayout];
+}
+
+- (void)willMoveToSuperview:(UIView *)newSuperview {
+    [super willMoveToSuperview:newSuperview];
+    if (!newSuperview) { [_link invalidate]; _link = nil; }
+}
+
+- (void)dealloc { [_link invalidate]; }
 
 @end
 
 @implementation BRSlotChrome
 
-+ (CGFloat)winBannerHeight { return 108; }
++ (CGFloat)winCountUpHeight { return 148; }
 
-+ (UIView *)winBannerWithTitle:(NSString *)title subtitle:(NSString *)subtitle width:(CGFloat)width {
-    BRSlotWinBannerView *banner = [[BRSlotWinBannerView alloc] initWithTitle:title ?: @"" subtitle:subtitle ?: @""];
-    banner.frame = CGRectMake(0, 0, width, [self winBannerHeight]);
-    return banner;
++ (UIView *)winCountUpWithTitle:(NSString *)title amount:(NSInteger)amount width:(CGFloat)width {
+    BRSlotWinCountUpView *view = [[BRSlotWinCountUpView alloc] initWithTitle:title ?: @"" amount:amount];
+    view.frame = CGRectMake(0, 0, width, [self winCountUpHeight]);
+    return view;
 }
 
 + (UIImage *)brs_gradientImageWithBaseColor:(UIColor *)baseColor highlighted:(BOOL)highlighted {

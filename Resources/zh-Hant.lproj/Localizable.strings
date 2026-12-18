@@ -484,6 +484,7 @@
 "BRSlot.Win.Overlay" = "%@\n+%ld 金幣";
 "BRSlot.Win.Jackpot" = "大獎！";
 "BRSlot.Win.Winner" = "贏家！";
+"BRSlot.Win.YouveWonCoins" = "你贏得了 %@ 金幣！";
 "BRSlot.Win.BigWin" = "大贏！";
 "BRSlot.Win.MegaWin" = "超級大贏！";
 "BRSlot.Win.HugeWin" = "超大贏！";

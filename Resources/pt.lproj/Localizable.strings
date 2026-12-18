@@ -466,6 +466,7 @@
 "BRSlot.Win.Overlay" = "%@\n+%ld MOEDAS";
 "BRSlot.Win.Jackpot" = "JACKPOT!";
 "BRSlot.Win.Winner" = "GANHADOR!";
+"BRSlot.Win.YouveWonCoins" = "Você ganhou %@ moedas!";
 "BRSlot.Win.BigWin" = "GRANDE VITÓRIA!";
 "BRSlot.Win.MegaWin" = "MEGA VITÓRIA!";
 "BRSlot.Win.HugeWin" = "VITÓRIA ENORME!";

@@ -93,13 +93,14 @@ void BRSlotSetSoundEnabled(BOOL enabled);
 /// slot machine, so the cabinets all wear the same metal.
 @interface BRSlotChrome : NSObject
 
-/// Height of the shared win banner.
-+ (CGFloat)winBannerHeight;
+/// Height of the floating win count-up.
++ (CGFloat)winCountUpHeight;
 
-/// A win banner with a sun-ray burst edge, a deep gradient card, a gold
-/// title and a white subtitle. userInteractionEnabled is NO; set the
-/// frame's origin after creating it.
-+ (UIView *)winBannerWithTitle:(NSString *)title subtitle:(NSString *)subtitle width:(CGFloat)width;
+/// Floating win celebration with no card or border: gold title over a
+/// gradient "You've won N coins!" line counting up from zero, halo and
+/// sparkles behind the words. Amount 0 shows the title alone.
+/// userInteractionEnabled is NO; set the frame's origin after creating it.
++ (UIView *)winCountUpWithTitle:(NSString *)title amount:(NSInteger)amount width:(CGFloat)width;
 
 /// Gives a plain button the shared pressable treatment: a vertical
 /// gradient rendered from baseColor (gloss at the top, deeper shade at

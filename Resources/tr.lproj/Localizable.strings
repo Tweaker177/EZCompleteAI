@@ -484,6 +484,7 @@
 "BRSlot.Win.Overlay" = "%@\n+%ld COIN";
 "BRSlot.Win.Jackpot" = "İKRAMİYE!";
 "BRSlot.Win.Winner" = "KAZANAN!";
+"BRSlot.Win.YouveWonCoins" = "%@ jeton kazandın!";
 "BRSlot.Win.BigWin" = "BÜYÜK KAZANÇ!";
 "BRSlot.Win.MegaWin" = "MEGA KAZANÇ!";
 "BRSlot.Win.HugeWin" = "DEV KAZANÇ!";

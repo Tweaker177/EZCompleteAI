@@ -444,6 +444,7 @@
 "BRSlot.Win.Overlay" = "%@\n+%ld コイン";
 "BRSlot.Win.Jackpot" = "ジャックポット！";
 "BRSlot.Win.Winner" = "勝者！";
+"BRSlot.Win.YouveWonCoins" = "%@コインを獲得しました！";
 "BRSlot.Win.BigWin" = "ビッグウィン！";
 "BRSlot.Win.MegaWin" = "メガウィン！";
 "BRSlot.Win.HugeWin" = "ヒュージウィン！";

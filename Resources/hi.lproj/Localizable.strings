@@ -444,6 +444,7 @@
 "BRSlot.Win.Overlay" = "%@\n+%ld सिक्के";
 "BRSlot.Win.Jackpot" = "जैकपॉट!";
 "BRSlot.Win.Winner" = "विजेता!";
+"BRSlot.Win.YouveWonCoins" = "आपने %@ सिक्के जीते!";
 "BRSlot.Win.BigWin" = "बड़ी जीत!";
 "BRSlot.Win.MegaWin" = "मेगा जीत!";
 "BRSlot.Win.HugeWin" = "विशाल जीत!";
