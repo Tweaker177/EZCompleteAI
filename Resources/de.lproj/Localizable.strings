@@ -1640,6 +1640,7 @@
 "EZDrawer.RestoreConversation" = "Unterhaltung wiederherstellen?";
 "EZDrawer.YourCurrentChatHasBeenSaved" = "Dein aktueller Chat wurde gespeichert und kann später wiederhergestellt werden.";
 "EZDrawer.Restore" = "Wiederherstellen";
+"EZDrawer.Rename" = "Umbenennen";
 "EZDrawer.Cancel" = "Abbrechen";
 "EZDrawer.Error" = "Fehler";
 "EZDrawer.CouldNotLoadThisConversation" = "Diese Unterhaltung konnte nicht geladen werden.";

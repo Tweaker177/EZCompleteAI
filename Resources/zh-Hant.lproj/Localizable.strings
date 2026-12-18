@@ -1655,6 +1655,7 @@
 "EZDrawer.RestoreConversation" = "還原對話？";
 "EZDrawer.YourCurrentChatHasBeenSaved" = "你目前的聊天已儲存，可稍後還原。";
 "EZDrawer.Restore" = "還原";
+"EZDrawer.Rename" = "重新命名";
 "EZDrawer.Cancel" = "取消";
 "EZDrawer.Error" = "錯誤";
 "EZDrawer.CouldNotLoadThisConversation" = "無法載入此對話。";

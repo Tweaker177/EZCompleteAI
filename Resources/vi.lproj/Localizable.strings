@@ -1640,6 +1640,7 @@
 "EZDrawer.RestoreConversation" = "Khôi phục cuộc trò chuyện?";
 "EZDrawer.YourCurrentChatHasBeenSaved" = "Cuộc trò chuyện hiện tại của bạn đã được lưu và có thể khôi phục sau.";
 "EZDrawer.Restore" = "Khôi phục";
+"EZDrawer.Rename" = "Đổi tên";
 "EZDrawer.Cancel" = "Hủy";
 "EZDrawer.Error" = "Lỗi";
 "EZDrawer.CouldNotLoadThisConversation" = "Không thể tải cuộc trò chuyện này.";

@@ -18,6 +18,7 @@
 #import "EZAudioEditorViewController.h"
 #import "MemoriesViewController.h"
 #import "EZRewardsManager.h"
+#import "BRTextInputSheetViewController.h"
 
 static NSString * const kCellID        = @"EZThreadCell";
 static NSString * const kNewChatCellID = @"EZDrawerNewChatCell";
@@ -1024,8 +1025,10 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
 }
 
 // Custom card in place of the stock "Restore Conversation?" alert: dark
-// panel over a dimmed screen, gold Restore, quiet Cancel. Same behavior —
-// Restore loads the thread and hands it to the delegate, Cancel (or a tap
+// panel over a dimmed screen, gold Restore, outlined Rename, quiet
+// Cancel. Restore loads the thread and hands it to the delegate, Rename
+// opens the styled text-entry sheet and persists the new title (the
+// thread stays in Recent Chats under its new name), Cancel (or a tap
 // outside the card) does nothing.
 - (void)showRestoreConfirmationForThread:(EZChatThread *)stub {
     if (self.restoreOverlayView) return;
@@ -1070,6 +1073,15 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
     restoreButton.layer.cornerRadius = 25;
     restoreButton.translatesAutoresizingMaskIntoConstraints = NO;
 
+    UIButton *renameButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [renameButton setTitle:NSLocalizedString(@"EZDrawer.Rename", nil) forState:UIControlStateNormal];
+    [renameButton setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
+    renameButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    renameButton.layer.cornerRadius = 25;
+    renameButton.layer.borderWidth = 1;
+    renameButton.layer.borderColor = [EZTheme goldColor].CGColor;
+    renameButton.translatesAutoresizingMaskIntoConstraints = NO;
+
     UIButton *cancelButton = [UIButton buttonWithType:UIButtonTypeSystem];
     [cancelButton setTitle:NSLocalizedString(@"EZDrawer.Cancel", nil) forState:UIControlStateNormal];
     [cancelButton setTitleColor:[EZTheme secondaryTextColor] forState:UIControlStateNormal];
@@ -1079,6 +1091,7 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
     [card addSubview:title];
     [card addSubview:message];
     [card addSubview:restoreButton];
+    [card addSubview:renameButton];
     [card addSubview:cancelButton];
 
     [NSLayoutConstraint activateConstraints:@[
@@ -1101,7 +1114,12 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         [restoreButton.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
         [restoreButton.heightAnchor constraintEqualToConstant:50],
 
-        [cancelButton.topAnchor constraintEqualToAnchor:restoreButton.bottomAnchor constant:8],
+        [renameButton.topAnchor constraintEqualToAnchor:restoreButton.bottomAnchor constant:10],
+        [renameButton.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [renameButton.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [renameButton.heightAnchor constraintEqualToConstant:50],
+
+        [cancelButton.topAnchor constraintEqualToAnchor:renameButton.bottomAnchor constant:8],
         [cancelButton.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
         [cancelButton.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
         [cancelButton.heightAnchor constraintEqualToConstant:44],
@@ -1129,6 +1147,12 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         }];
     }] forControlEvents:UIControlEventPrimaryActionTriggered];
 
+    [renameButton addAction:[UIAction actionWithHandler:^(UIAction *action) {
+        [weakSelf dismissRestoreCardWithCompletion:^{
+            [weakSelf presentRenameSheetForThread:stub];
+        }];
+    }] forControlEvents:UIControlEventPrimaryActionTriggered];
+
     [cancelButton addAction:[UIAction actionWithHandler:^(UIAction *action) {
         [weakSelf dismissRestoreCardWithCompletion:nil];
     }] forControlEvents:UIControlEventPrimaryActionTriggered];
@@ -1142,6 +1166,49 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         overlay.alpha = 1;
         card.transform = CGAffineTransformIdentity;
     } completion:nil];
+}
+
+// Styled text entry for renaming a saved thread from the restore card.
+// Saving persists the title to the thread's file (order in Recent Chats
+// unchanged) and refreshes the list so the new name is what shows.
+- (void)presentRenameSheetForThread:(EZChatThread *)stub {
+    NSString *current = stub.title ?: @"";
+    // A placeholder/default title is not a name to edit — start empty
+    // and let the placeholder show instead of pre-filling it.
+    if ([current isEqualToString:NSLocalizedString(@"EZThread.NewConversation", nil)] ||
+        [current isEqualToString:@"New Conversation"] ||
+        EZThreadTitleIsInternalPlaceholder(current)) {
+        current = @"";
+    }
+    __weak typeof(self) weakSelf = self;
+    BRTextInputSheetViewController *sheet = [BRTextInputSheetViewController
+        sheetWithTitle:NSLocalizedString(@".RenameThread", nil)
+              subtitle:nil
+           initialText:current
+           placeholder:NSLocalizedString(@".ThreadName", nil)
+             multiline:NO
+        characterLimit:0
+            completion:^(BRTextInputSheetResult result, NSString * _Nullable resultText) {
+        if (result != BRTextInputSheetResultSaved) return;
+        NSString *newTitle = [resultText stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (newTitle.length == 0 || [newTitle isEqualToString:stub.title]) return;
+        EZThreadRename(stub.threadID, newTitle, ^(BOOL success) {
+            if (!success) return;
+            stub.title = newTitle;
+            stub.displayText = newTitle;
+            EZLogf(EZLogLevelInfo, @"HISTORY", @"Renamed thread %@ to: %@",
+                   stub.threadID, newTitle);
+            if ([weakSelf.delegate respondsToSelector:
+                    @selector(chatHistoryDidRenameThreadID:title:)]) {
+                [weakSelf.delegate chatHistoryDidRenameThreadID:stub.threadID
+                                                           title:newTitle];
+            }
+            [weakSelf reload];
+        });
+    }];
+    sheet.saveButtonTitle = NSLocalizedString(@".SaveName", nil);
+    [self presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)dismissRestoreCardWithCompletion:(void (^)(void))completion {

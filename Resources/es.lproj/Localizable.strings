@@ -1642,6 +1642,7 @@
 "EZDrawer.RestoreConversation" = "¿Restaurar conversación?";
 "EZDrawer.YourCurrentChatHasBeenSaved" = "Tu chat actual se ha guardado y puede restaurarse después.";
 "EZDrawer.Restore" = "Restaurar";
+"EZDrawer.Rename" = "Renombrar";
 "EZDrawer.Cancel" = "Cancelar";
 "EZDrawer.Error" = "Error";
 "EZDrawer.CouldNotLoadThisConversation" = "No se pudo cargar esta conversación.";
