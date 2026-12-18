@@ -1230,6 +1230,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // chatContext message instead of creating a new one each time.
 @property (nonatomic, strong) NSMutableArray<NSString *> *pendingImagePaths;
 @property (nonatomic, strong) NSString *pendingVideoPath; // one video for GPT-6.3 Astra video_read, consumed on send
+@property (nonatomic) NSInteger ezVideoAttachGeneration; // stale compression completions are ignored
 @property (nonatomic, strong) NSString      *lastImagePrompt;      // last DALL-E prompt (for follow-ups)
 // @property (nonatomic, strong) NSString      *lastVideoPrompt;      // last Sora prompt (for memory indexing)
 // ^ SORA — commented out with the rest below. Note: grepping the rest of this
@@ -3540,7 +3541,12 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         return;
     }
     NSString *saved = EZAttachmentSave(data, name ?: @"video.mp4");
-    self.pendingVideoPath = saved.length ? saved : nil;
+    if (!saved.length) {
+        self.pendingVideoPath = nil;
+        [self appendToChat:@"[Error: Could not save video]"];
+        return;
+    }
+    self.pendingVideoPath = saved;
     [self appendToChat:[NSString stringWithFormat:
         NSLocalizedString(@"EZAttachMenu.VideoAttachedAskQuestion", nil),
         name ?: @"video"]];
@@ -3548,10 +3554,27 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 // Compress before sending (720p, audio preserved) so uploads/storage stay
 // small; fall back to the original if export fails or isn't smaller.
 - (void)attachVideo:(NSURL *)fileURL {
-    NSData *original = [NSData dataWithContentsOfURL:fileURL];
-    if (!original.length) { [self appendToChat:@"[Error: Could not read video]"]; return; }
+    // Size first: a picked 4K clip can be hundreds of MB, and reading
+    // it whole on the main thread (then retaining it through the
+    // export) is a freeze/jetsam risk. The exporter works from the
+    // file URL; the original is only read when it is small enough to
+    // send as-is or to fall back to.
+    NSNumber *sizeValue = nil;
+    [fileURL getResourceValue:&sizeValue forKey:NSURLFileSizeKey error:nil];
+    unsigned long long fileSize = sizeValue.unsignedLongLongValue;
     NSString *name = fileURL.lastPathComponent ?: @"video.mp4";
-    if (original.length <= 5 * 1024 * 1024) { [self ez_finishAttachVideoData:original name:name]; return; }
+    NSInteger generation = ++self.ezVideoAttachGeneration;
+    if (!fileSize) {
+        [[NSFileManager defaultManager] removeItemAtURL:fileURL error:nil];
+        [self appendToChat:@"[Error: Could not read video]"];
+        return;
+    }
+    if (fileSize <= 5 * 1024 * 1024) {
+        NSData *original = [NSData dataWithContentsOfURL:fileURL];
+        [[NSFileManager defaultManager] removeItemAtURL:fileURL error:nil];
+        [self ez_finishAttachVideoData:original name:name];
+        return;
+    }
     [self appendToChat:NSLocalizedString(@"EZDubbing.CompressingVideo", nil)];
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:fileURL options:nil];
     NSArray *compatible = [AVAssetExportSession exportPresetsCompatibleWithAsset:asset];
@@ -3567,10 +3590,23 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         NSData *compressed = exporter.status == AVAssetExportSessionStatusCompleted
             ? [NSData dataWithContentsOfFile:outPath] : nil;
         [[NSFileManager defaultManager] removeItemAtPath:outPath error:nil];
-        BOOL useCompressed = compressed.length && compressed.length < original.length;
+        BOOL useCompressed = compressed.length && compressed.length < fileSize;
+        // Fall back to the original only when it fits the send cap;
+        // never load an over-cap original just to reject it.
+        NSData *fallback = (!useCompressed && fileSize <= 25 * 1024 * 1024)
+            ? [NSData dataWithContentsOfURL:fileURL] : nil;
+        [[NSFileManager defaultManager] removeItemAtURL:fileURL error:nil];
         dispatch_async(dispatch_get_main_queue(), ^{
-            [self ez_finishAttachVideoData:useCompressed ? compressed : original
-                                      name:useCompressed ? @"video.mp4" : name];
+            if (generation != self.ezVideoAttachGeneration) return;
+            if (useCompressed) {
+                [self ez_finishAttachVideoData:compressed name:@"video.mp4"];
+            } else if (fallback.length) {
+                [self ez_finishAttachVideoData:fallback name:name];
+            } else if (fileSize > 25 * 1024 * 1024) {
+                [self appendToChat:NSLocalizedString(@"EZAttachMenu.VideoTooLarge25Mb", nil)];
+            } else {
+                [self appendToChat:@"[Error: Could not read video]"];
+            }
         });
     }];
 }
@@ -5640,6 +5676,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // estimation so the base64 does not inflate the coin estimate —
     // ez-chat reconciles on real usage (frames+audio input tokens).
     BOOL ezHasPendingVideo = self.pendingVideoPath.length > 0;
+    BOOL ezVideoInjected = NO;
     if (ezHasPendingVideo) {
         NSData *videoData = [NSData dataWithContentsOfFile:self.pendingVideoPath];
         NSString *ext = self.pendingVideoPath.pathExtension.lowercaseString;
@@ -5657,11 +5694,19 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                            mime, [videoData base64EncodedStringWithOptions:0]] },
                     @{ @"type": @"input_text", @"text": text.length ? text : @"What happens in this video?" }
                 ]};
+                ezVideoInjected = YES;
                 break;
             }
             cleanContext = [withVideo copy];
         }
-        self.pendingVideoPath = nil;
+        if (ezVideoInjected) {
+            self.pendingVideoPath = nil;
+        } else {
+            // Nothing was folded in (file gone, no user message): keep
+            // the attachment for the next send and don't force the
+            // Astra model/video tools onto a video-less request.
+            ezHasPendingVideo = NO;
+        }
     }
 
     // Build ez-chat request body

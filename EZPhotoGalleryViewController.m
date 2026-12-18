@@ -2045,7 +2045,8 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                     // 403 subscription_required_high_quality: terminal,
                     // never retried. Settle the edit state, then paywall.
                     id deniedBalance = result[@"balance"];
-                    if (deniedBalance && deniedBalance != [NSNull null]) {
+                    if ([deniedBalance isKindOfClass:NSNumber.class] ||
+                        [deniedBalance isKindOfClass:NSString.class]) {
                         [[EZEntitlementManager shared]
                             applyKnownBalance:[deniedBalance integerValue]];
                     }

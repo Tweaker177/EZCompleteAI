@@ -376,6 +376,22 @@ static NSString *BRRouletteFormatCoins(NSInteger coins) {
     return self;
 }
 
+// Only the edge/corner targets take touches. Everywhere else the tap
+// must fall through to the number/zero buttons underneath — returning
+// self here would swallow straight bets on the whole grid.
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    for (UIButton *target in self.targets.reverseObjectEnumerator) {
+        // Badges are wider than their 28pt target; let the visible chip
+        // be tappable across its full width.
+        CGRect hitRect = CGRectInset(target.frame, -8, 0);
+        if (CGRectContainsPoint(hitRect, point)) {
+            CGPoint inTarget = [self convertPoint:point toView:target];
+            return [target hitTest:inTarget withEvent:event] ?: target;
+        }
+    }
+    return nil;
+}
+
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat width = CGRectGetWidth(self.bounds);

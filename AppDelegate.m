@@ -159,7 +159,8 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
     BOOL isDailyCoins =
         [notification.request.identifier
             isEqualToString:@"com.i0stweak3r.ezcompleteui.daily-coins-ready"] ||
-        [content.userInfo[@"destination"] isEqualToString:@"daily-coins"];
+        ([content.userInfo[@"destination"] isKindOfClass:NSString.class] &&
+         [content.userInfo[@"destination"] isEqualToString:@"daily-coins"]);
     completionHandler(isDailyCoins
         ? (UNNotificationPresentationOptionBanner |
            UNNotificationPresentationOptionSound)
@@ -173,7 +174,8 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
     BOOL isDailyCoins =
         [response.notification.request.identifier
             isEqualToString:@"com.i0stweak3r.ezcompleteui.daily-coins-ready"] ||
-        [content.userInfo[@"destination"] isEqualToString:@"daily-coins"];
+        ([content.userInfo[@"destination"] isKindOfClass:NSString.class] &&
+         [content.userInfo[@"destination"] isEqualToString:@"daily-coins"]);
     if (isDailyCoins) {
         self.pendingDailyCoinsClaim = YES;
         [self openDailyCoinsStoreIfPending];

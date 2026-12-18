@@ -469,6 +469,9 @@ static UIColor *EZEditElectricBlue(void) {
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    // A render finishing after the editor is gone must not start
+    // playback, and the flag must not fire on a later unrelated edit.
+    self.auditionAfterEdit = NO;
     self.navigationController.interactivePopGestureRecognizer.enabled = YES;
     [self stopTransportTimer];
     [self.previewPlayer stop];

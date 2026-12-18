@@ -77,6 +77,9 @@ static NSString * const kEZElevenLabsURL         =
     message.textColor = [EZTheme secondaryTextColor];
     message.textAlignment = NSTextAlignmentCenter;
     message.numberOfLines = 0;
+    // Long messages give up height first so the buttons stay on screen.
+    [message setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
+                                             forAxis:UILayoutConstraintAxisVertical];
 
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[title, message]];
     stack.translatesAutoresizingMaskIntoConstraints = NO;
@@ -115,9 +118,12 @@ static NSString * const kEZElevenLabsURL         =
     }
 
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    NSLayoutConstraint *cardCenterY =
+        [card.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor];
+    cardCenterY.priority = UILayoutPriorityRequired - 1;
     [NSLayoutConstraint activateConstraints:@[
         [card.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-        [card.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
+        cardCenterY,
         [card.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:24],
         [card.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor constant:-24],
         [card.widthAnchor constraintLessThanOrEqualToConstant:420],
@@ -1516,7 +1522,9 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     CGFloat delW = 72.0;
     UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 54)];
 
-    NSString *name = voice[@"name"] ?: NSLocalizedString(@"ElevenLabsClone.UnnamedVoice", @"Fallback voice name");
+    NSString *name = [voice[@"name"] isKindOfClass:NSString.class] && [voice[@"name"] length]
+        ? voice[@"name"]
+        : NSLocalizedString(@"ElevenLabsClone.UnnamedVoice", @"Fallback voice name");
 
     UILabel *nameLbl = [[UILabel alloc]
         initWithFrame:CGRectMake(m, 7, vw - m * 2 - delW - 8, 20)];
@@ -1560,8 +1568,12 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     if (index >= self.myVoices.count) return;
 
     NSDictionary *voice   = self.myVoices[index];
-    NSString *displayName = voice[@"name"] ?: NSLocalizedString(@"ElevenLabsClone.ThisVoice", @"Fallback voice reference");
-    NSString *voiceID     = voice[@"voice_id"] ?: voice[@"id"];
+    NSString *displayName = [voice[@"name"] isKindOfClass:NSString.class] && [voice[@"name"] length]
+        ? voice[@"name"]
+        : NSLocalizedString(@"ElevenLabsClone.ThisVoice", @"Fallback voice reference");
+    NSString *voiceID = [voice[@"voice_id"] isKindOfClass:NSString.class]
+        ? voice[@"voice_id"]
+        : ([voice[@"id"] isKindOfClass:NSString.class] ? voice[@"id"] : nil);
 
     __weak typeof(self) weakSelf = self;
     [self showStyledCardWithTitle:NSLocalizedString(@"ElevenLabsClone.DeleteVoice", @"Delete voice confirmation title")

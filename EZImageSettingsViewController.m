@@ -125,12 +125,10 @@ static BOOL EZImageSettingRequiresSubscription(NSString *key, NSString *value) {
                storedQuality, selectedModel);
     }
 
-    // Clamp a stored high-tier quality only once the account is KNOWN not
-    // to subscribe: at cold launch the cached status may not have landed
-    // yet, and clamping then would silently downgrade a subscriber. The
-    // refresh below re-checks with the server's answer either way.
-    if ([EZEntitlementManager shared].currentStatus != nil)
-        [self clampQualityIfSubscriptionLapsed];
+    // Clamp a stored high-tier quality only on the server's refreshed
+    // answer below: the cached status can be stale (lapsed-then-renewed,
+    // previous account), and clamping on it would permanently overwrite
+    // a subscriber's stored preference with Medium.
     __weak typeof(self) weakSelf = self;
     [[EZEntitlementManager shared]
         refreshSubscriptionStatusWithCompletion:^(__unused BOOL refreshed,
