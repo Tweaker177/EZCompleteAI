@@ -1899,8 +1899,12 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     // clipped by the band height. The label shrinks to fit instead.
     _titleLabel.numberOfLines = 1;
     _shadowLabel.numberOfLines = compact ? 1 : 2;
+    _amountLabel.numberOfLines = _shadowLabel.numberOfLines;
     _titleLabel.font = [UIFont systemFontOfSize:compact ? 23 : 30 weight:UIFontWeightBlack];
     _shadowLabel.font = [UIFont systemFontOfSize:compact ? 33 : 42 weight:UIFontWeightBlack];
+    // The gradient copy must match the shadow copy's font exactly, or
+    // the two renderings of the same text diverge in size.
+    _amountLabel.font = _shadowLabel.font;
     if (_amount > 0) {
         CGFloat titleH = compact ? 30 : 38;
         _titleLabel.frame = CGRectMake(8, compact ? 4 : 6, w - 16, titleH);
@@ -1909,8 +1913,14 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
         _titleLabel.frame = CGRectMake(8, (h - 44) / 2, w - 16, 44);
         _shadowLabel.frame = CGRectZero;
     }
-    _amountLabel.frame = _shadowLabel.frame;
     _amountGradient.frame = _shadowLabel.frame;
+    // The amount label is the gradient layer's mask, so its frame is in
+    // the gradient's own coordinate space — origin zero, same size.
+    // Giving it the shadow label's frame in view coordinates shifted
+    // the gold text down by that frame's origin, doubling the line
+    // over the black shadow copy and clipping it at the gradient's
+    // bottom edge.
+    _amountLabel.frame = CGRectMake(0, 0, CGRectGetWidth(_shadowLabel.frame), CGRectGetHeight(_shadowLabel.frame));
     _sparkles.emitterPosition = CGPointMake(w / 2, CGRectGetHeight(self.bounds) / 2);
     _sparkles.emitterSize = CGSizeMake(w * .8, CGRectGetHeight(self.bounds) * .7);
     [self setNeedsDisplay];
