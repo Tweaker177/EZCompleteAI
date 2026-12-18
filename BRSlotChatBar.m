@@ -147,6 +147,11 @@ static UIImage *BRChatThumbnailFromData(NSData *data, CGFloat points) {
 }
 static NSString *BRChatAvatarIdentity(NSString *url) { return url ? ([url componentsSeparatedByString:@"?"].firstObject ?: url) : nil; }
 static NSCache<NSString *, UIImage *> *BRChatAvatarCache(void) { static NSCache *cache; static dispatch_once_t once; dispatch_once(&once, ^{ cache = [NSCache new]; cache.countLimit = 64; }); return cache; }
+// Cache keys use the avatar identity (URL without its query string):
+// signed URLs change between room_state polls, and keying on the full
+// URL made every poll a cache miss, so lounge cells flashed the trophy
+// placeholder and re-downloaded the same face while scrolling.
+static NSString *BRChatAvatarCacheKey(NSString *url, CGFloat points) { return [NSString stringWithFormat:@"%@|%.0f", BRChatAvatarIdentity(url) ?: @"", points]; }
 
 // Avatars are also cached on disk (Library/Caches/BRChatAvatars), keyed by
 // the same URL|points string as the memory cache, so the leaderboard shows
@@ -168,6 +173,19 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     NSMutableString *hex = [NSMutableString stringWithCapacity:CC_SHA256_DIGEST_LENGTH * 2];
     for (int j = 0; j < CC_SHA256_DIGEST_LENGTH; j++) [hex appendFormat:@"%02x", digest[j]];
     return [dir stringByAppendingPathComponent:[hex stringByAppendingString:@".jpg"]];
+}
+
+// Synchronous memory/disk lookup so a cell can show the real avatar in
+// the same pass that configures it, never flashing the placeholder.
+static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
+    if (!url.length) return nil;
+    NSString *key = BRChatAvatarCacheKey(url, points);
+    UIImage *cached = [BRChatAvatarCache() objectForKey:key];
+    if (cached) return cached;
+    NSData *diskData = [NSData dataWithContentsOfFile:BRChatAvatarDiskPathForKey(key)];
+    UIImage *diskImage = diskData.length ? [UIImage imageWithData:diskData] : nil;
+    if (diskImage) [BRChatAvatarCache() setObject:diskImage forKey:key];
+    return diskImage;
 }
 
 @interface BRSlotChatPromptController : UIViewController <UITextFieldDelegate, UITextViewDelegate>
@@ -879,6 +897,72 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
 }
 @end
 
+// Reusable lounge message cell. Cells used to be allocated fresh for
+// every row on every scroll/reload, always starting from the trophy
+// placeholder and swapping the avatar in asynchronously -- that swap
+// is the flicker. Reuse plus a synchronous cache lookup means a row
+// for a known face never shows the placeholder at all.
+@interface BRChatMessageCell : UITableViewCell
+@property (nonatomic, strong) UIImageView *avatarView;
+@property (nonatomic, strong) UILabel *nameLabel;
+@property (nonatomic, strong) UILabel *bodyLabel;
+@property (nonatomic, copy) NSString *avatarIdentity;
+@property (nonatomic) BOOL avatarIsPlaceholder;
+@property (nonatomic) NSUInteger loadGeneration;
+@end
+@implementation BRChatMessageCell
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
+    if ((self = [super initWithStyle:style reuseIdentifier:reuseIdentifier])) {
+        self.selectionStyle = UITableViewCellSelectionStyleNone;
+        self.layer.cornerRadius = 12;
+        _avatarView = [UIImageView new];
+        _avatarView.tintColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
+        _avatarView.contentMode = UIViewContentModeScaleAspectFill;
+        _avatarView.clipsToBounds = YES;
+        _avatarView.layer.cornerRadius = 17;
+        _avatarView.translatesAutoresizingMaskIntoConstraints = NO;
+        [_avatarView setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [_avatarView setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisVertical];
+        [_avatarView setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [_avatarView setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisVertical];
+        _nameLabel = [UILabel new];
+        _nameLabel.numberOfLines = 0;
+        _nameLabel.lineBreakMode = NSLineBreakByWordWrapping;
+        _nameLabel.adjustsFontSizeToFitWidth = NO;
+        _nameLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        _bodyLabel = [UILabel new];
+        _bodyLabel.textColor = [UIColor colorWithWhite:.83 alpha:1];
+        _bodyLabel.font = [UIFont systemFontOfSize:13];
+        _bodyLabel.numberOfLines = 0;
+        _bodyLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        [self.contentView addSubview:_avatarView];
+        [self.contentView addSubview:_nameLabel];
+        [self.contentView addSubview:_bodyLabel];
+        [NSLayoutConstraint activateConstraints:@[
+            [_avatarView.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor constant:12],
+            [_avatarView.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:8],
+            [_avatarView.widthAnchor constraintEqualToConstant:34],
+            [_avatarView.heightAnchor constraintEqualToConstant:34],
+            [_avatarView.bottomAnchor constraintLessThanOrEqualToAnchor:self.contentView.bottomAnchor constant:-8],
+            [_nameLabel.leadingAnchor constraintEqualToAnchor:_avatarView.trailingAnchor constant:10],
+            [_nameLabel.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor constant:-12],
+            [_nameLabel.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:8],
+            [_bodyLabel.leadingAnchor constraintEqualToAnchor:_nameLabel.leadingAnchor],
+            [_bodyLabel.trailingAnchor constraintEqualToAnchor:_nameLabel.trailingAnchor],
+            [_bodyLabel.topAnchor constraintEqualToAnchor:_nameLabel.bottomAnchor constant:2],
+            [_bodyLabel.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-8]]];
+    }
+    return self;
+}
+- (void)prepareForReuse {
+    [super prepareForReuse];
+    // Invalidate any in-flight avatar load so a stale completion can
+    // never paint the previous row's face. The image itself is kept:
+    // configure decides, and a row for the same player keeps its
+    // avatar instead of resetting to the placeholder.
+    self.loadGeneration++;
+}
+@end
 
 @interface BRSlotChatBar () <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate>
 @property (nonatomic, copy) NSString *roomID;
@@ -990,7 +1074,7 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     self.presenceLabel.userInteractionEnabled = YES;
     UISwipeGestureRecognizer *headerSwipe = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(collapseTapped)]; headerSwipe.direction = UISwipeGestureRecognizerDirectionDown; [grabber addGestureRecognizer:headerSwipe];
     UISwipeGestureRecognizer *presenceSwipe = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(collapseTapped)]; presenceSwipe.direction = UISwipeGestureRecognizerDirectionDown; [self.presenceLabel addGestureRecognizer:presenceSwipe];
-    self.table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain]; self.table.backgroundColor = UIColor.clearColor; self.table.separatorStyle = UITableViewCellSeparatorStyleNone; self.table.dataSource = self; self.table.delegate = self; self.table.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive; self.table.estimatedRowHeight = 56; self.table.translatesAutoresizingMaskIntoConstraints = NO; [self.expandedView addSubview:self.table];
+    self.table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain]; self.table.backgroundColor = UIColor.clearColor; self.table.separatorStyle = UITableViewCellSeparatorStyleNone; self.table.dataSource = self; self.table.delegate = self; [self.table registerClass:BRChatMessageCell.class forCellReuseIdentifier:@"BRChatMessage"]; self.table.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive; self.table.estimatedRowHeight = 56; self.table.translatesAutoresizingMaskIntoConstraints = NO; [self.expandedView addSubview:self.table];
     UILabel *note = [UILabel new]; note.text = NSLocalizedString(@"BRSlot.Lounge.Note", nil); note.numberOfLines = 2; note.textAlignment = NSTextAlignmentCenter; note.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium]; note.textColor = [UIColor colorWithWhite:.56 alpha:1]; note.translatesAutoresizingMaskIntoConstraints = NO; [self.expandedView addSubview:note];
     UIView *bar = [UIView new]; bar.backgroundColor = [UIColor colorWithWhite:1 alpha:.08]; bar.layer.cornerRadius = 18; bar.translatesAutoresizingMaskIntoConstraints = NO; [self.expandedView addSubview:bar];
     self.composer = [UITextField new]; self.composer.placeholder = NSLocalizedString(@"BRSlot.Lounge.Composer", nil); self.composer.textColor = UIColor.whiteColor; self.composer.attributedPlaceholder = [[NSAttributedString alloc] initWithString:self.composer.placeholder attributes:@{NSForegroundColorAttributeName:[UIColor colorWithWhite:.62 alpha:1]}]; self.composer.delegate = self; self.composer.returnKeyType = UIReturnKeySend; self.composer.translatesAutoresizingMaskIntoConstraints = NO; [bar addSubview:self.composer];
@@ -1448,15 +1532,10 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
 + (void)loadAvatarThumbnailForURL:(NSString *)urlString points:(CGFloat)points completion:(void (^)(UIImage *))completion {
     if (!completion) return;
     if (!urlString.length) { completion(nil); return; }
-    NSString *key = [NSString stringWithFormat:@"%@|%.0f", urlString, points];
-    UIImage *cached = [BRChatAvatarCache() objectForKey:key];
+    NSString *key = BRChatAvatarCacheKey(urlString, points);
+    UIImage *cached = BRChatCachedAvatar(urlString, points);
     if (cached) { completion(cached); return; }
     NSString *diskPath = BRChatAvatarDiskPathForKey(key);
-    NSData *diskData = [NSData dataWithContentsOfFile:diskPath];
-    if (diskData.length) {
-        UIImage *diskImage = [UIImage imageWithData:diskData];
-        if (diskImage) { [BRChatAvatarCache() setObject:diskImage forKey:key]; completion(diskImage); return; }
-    }
     NSURL *url = [NSURL URLWithString:urlString];
     if (!url) { completion(nil); return; }
     [[[NSURLSession sharedSession] dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
@@ -1490,7 +1569,7 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
     profile.avatarURLString = BRChatString(row[@"avatar_url"]);
     NSString *tappedAvatarURL = BRChatString(row[@"avatar_url"]);
     if (tappedAvatarURL.length) {
-        UIImage *preloaded = [BRChatAvatarCache() objectForKey:[NSString stringWithFormat:@"%@|%.0f", tappedAvatarURL, 76.0]];
+        UIImage *preloaded = BRChatCachedAvatar(tappedAvatarURL, 76);
         if (preloaded) profile.avatarImage = preloaded;
     }
     profile.statusText = BRChatString(row[@"status"]);
@@ -1652,60 +1731,49 @@ static NSString *BRChatAvatarDiskPathForKey(NSString *key) {
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     if (indexPath.row == 0) { UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil]; cell.selectionStyle = UITableViewCellSelectionStyleNone; cell.backgroundColor = [UIColor colorWithRed:.30 green:.08 blue:.42 alpha:.55]; BOOL blackjackRoom = [self.roomID hasPrefix:@"bj:"]; cell.textLabel.text = blackjackRoom ? NSLocalizedString(@"BRSlotChatBar.LuckyLouYourDealer", nil) : NSLocalizedString(@"BRSlotChatBar.CherryQueenLiveHouseHost", nil); cell.textLabel.textColor = [UIColor colorWithRed:1 green:.79 blue:.25 alpha:1]; cell.textLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBlack]; cell.detailTextLabel.text = blackjackRoom ? NSLocalizedString(@"BRSlotChatBar.YourAiDealerChatWithThe", nil) : NSLocalizedString(@"BRSlotChatBar.ARoomCharacterWhoKeepsThe", nil); cell.detailTextLabel.textColor = [UIColor colorWithWhite:.78 alpha:1]; cell.textLabel.numberOfLines = 0; cell.textLabel.lineBreakMode = NSLineBreakByWordWrapping; cell.detailTextLabel.numberOfLines = 0; return cell; }
     NSDictionary *message = BRChatDictionary(self.messages[indexPath.row - 1]);
-    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
-    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    BRChatMessageCell *cell = [tableView dequeueReusableCellWithIdentifier:@"BRChatMessage" forIndexPath:indexPath];
     BOOL mine = BRChatBool(message[@"is_mine"]);
     BOOL host = BRChatBool(message[@"is_house_host"]);
     BOOL bigWin = [BRChatString(message[@"kind"]) isEqualToString:@"big_win"];
     cell.backgroundColor = bigWin ? [UIColor colorWithRed:.45 green:.32 blue:.05 alpha:.55] : (host ? [UIColor colorWithRed:.30 green:.08 blue:.42 alpha:.55] : (mine ? [UIColor colorWithRed:.22 green:.10 blue:.39 alpha:.65] : [UIColor colorWithWhite:1 alpha:.055]));
-    cell.layer.cornerRadius = 12;
     NSString *displayName = BRChatString(message[@"display_name"]) ?: (host ? ([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.LuckyLou", nil) : NSLocalizedString(@"BRSlotChatBar.CherryQueen", nil)) : NSLocalizedString(@"BRSlotChatBar.Player", nil));
-    // Fixed 34x34 avatar beside custom labels. The system cell image view
-    // stretches to the row height (oval on tall rows, shrunk on short
-    // ones, resizing on tap), so it is not used here.
-    UIImageView *avatarView = [UIImageView new];
-    avatarView.image = bigWin ? [UIImage systemImageNamed:@"trophy.fill"] : (host ? [UIImage systemImageNamed:@"sparkles"] : [UIImage systemImageNamed:@"person.crop.circle.fill"]);
-    avatarView.tintColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
-    avatarView.contentMode = UIViewContentModeScaleAspectFill;
-    avatarView.clipsToBounds = YES;
-    avatarView.layer.cornerRadius = 17;
-    avatarView.translatesAutoresizingMaskIntoConstraints = NO;
-    [avatarView setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
-    [avatarView setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisVertical];
-    [avatarView setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
-    [avatarView setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisVertical];
-    UILabel *nameLabel = [UILabel new];
-    nameLabel.text = bigWin ? [NSString stringWithFormat:@"🏆 %@", BRChatBigWinText(message)] : (host ? [NSString stringWithFormat:([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.Dealer", nil) : NSLocalizedString(@"BRSlotChatBar.LiveHouseHost", nil)), displayName] : displayName);
-    nameLabel.textColor = (mine || host || bigWin) ? [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1] : UIColor.whiteColor;
-    nameLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack];
-    nameLabel.numberOfLines = 0;
-    nameLabel.lineBreakMode = NSLineBreakByWordWrapping;
-    nameLabel.adjustsFontSizeToFitWidth = NO;
-    nameLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    UILabel *bodyLabel = [UILabel new];
-    bodyLabel.text = bigWin ? @"" : (BRChatString(message[@"body"]) ?: @"");
-    bodyLabel.textColor = [UIColor colorWithWhite:.83 alpha:1];
-    bodyLabel.font = [UIFont systemFontOfSize:13];
-    bodyLabel.numberOfLines = 0;
-    bodyLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    [cell.contentView addSubview:avatarView];
-    [cell.contentView addSubview:nameLabel];
-    [cell.contentView addSubview:bodyLabel];
-    [NSLayoutConstraint activateConstraints:@[
-        [avatarView.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:12],
-        [avatarView.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:8],
-        [avatarView.widthAnchor constraintEqualToConstant:34],
-        [avatarView.heightAnchor constraintEqualToConstant:34],
-        [avatarView.bottomAnchor constraintLessThanOrEqualToAnchor:cell.contentView.bottomAnchor constant:-8],
-        [nameLabel.leadingAnchor constraintEqualToAnchor:avatarView.trailingAnchor constant:10],
-        [nameLabel.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-12],
-        [nameLabel.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:8],
-        [bodyLabel.leadingAnchor constraintEqualToAnchor:nameLabel.leadingAnchor],
-        [bodyLabel.trailingAnchor constraintEqualToAnchor:nameLabel.trailingAnchor],
-        [bodyLabel.topAnchor constraintEqualToAnchor:nameLabel.bottomAnchor constant:2],
-        [bodyLabel.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-8]]];
-    NSString *avatarURL = BRChatString(message[@"avatar_url"]);
-    if (!host && avatarURL.length) { __weak UIImageView *weakAvatar = avatarView; [BRSlotChatBar loadAvatarThumbnailForURL:avatarURL points:34 completion:^(UIImage *image) { if (!image) return; weakAvatar.image = image; weakAvatar.contentMode = UIViewContentModeScaleAspectFill; }]; }
+    cell.nameLabel.text = bigWin ? [NSString stringWithFormat:@"🏆 %@", BRChatBigWinText(message)] : (host ? [NSString stringWithFormat:([self.roomID hasPrefix:@"bj:"] ? NSLocalizedString(@"BRSlotChatBar.Dealer", nil) : NSLocalizedString(@"BRSlotChatBar.LiveHouseHost", nil)), displayName] : displayName);
+    cell.nameLabel.textColor = (mine || host || bigWin) ? [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1] : UIColor.whiteColor;
+    cell.nameLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack];
+    cell.bodyLabel.text = bigWin ? @"" : (BRChatString(message[@"body"]) ?: @"");
+    // Avatar: same player as this cell last showed -> keep the image,
+    // no reset. Known face -> cached image synchronously. Only a
+    // genuinely new face starts from the placeholder, and its load
+    // is generation-checked so scrolling can't paint a stale face.
+    NSString *avatarURL = host ? nil : BRChatString(message[@"avatar_url"]);
+    NSString *identity = avatarURL.length ? BRChatAvatarIdentity(avatarURL) : nil;
+    cell.loadGeneration++;
+    NSUInteger generation = cell.loadGeneration;
+    if (identity && [identity isEqualToString:cell.avatarIdentity] && cell.avatarView.image && !cell.avatarIsPlaceholder) {
+        // Already showing this player's avatar; leave it untouched.
+    } else if (identity && BRChatCachedAvatar(avatarURL, 34)) {
+        cell.avatarIdentity = identity;
+        cell.avatarIsPlaceholder = NO;
+        cell.avatarView.image = BRChatCachedAvatar(avatarURL, 34);
+        cell.avatarView.tintColor = nil;
+    } else {
+        cell.avatarIdentity = identity;
+        cell.avatarIsPlaceholder = YES;
+        cell.avatarView.image = bigWin ? [UIImage systemImageNamed:@"trophy.fill"] : (host ? [UIImage systemImageNamed:@"sparkles"] : [UIImage systemImageNamed:@"person.crop.circle.fill"]);
+        cell.avatarView.tintColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
+        if (identity) {
+            __weak BRChatMessageCell *weakCell = cell;
+            [BRSlotChatBar loadAvatarThumbnailForURL:avatarURL points:34 completion:^(UIImage *image) {
+                BRChatMessageCell *strongCell = weakCell;
+                if (!image || !strongCell) return;
+                if (strongCell.loadGeneration != generation) return;
+                if (![strongCell.avatarIdentity isEqualToString:identity]) return;
+                strongCell.avatarIsPlaceholder = NO;
+                strongCell.avatarView.image = image;
+                strongCell.avatarView.tintColor = nil;
+            }];
+        }
+    }
     return cell;
 }
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath { return indexPath.row == 0 ? 62 : UITableViewAutomaticDimension; }
