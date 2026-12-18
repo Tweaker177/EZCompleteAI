@@ -517,6 +517,11 @@
 "EZMusic.Paywall.ExportMessage" = "Şarkıları dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma, kilidini açar.";
 "EZMusic.Paywall.ExportTitle" = "Satın Alma Gerekli";
 "EZMusic.Paywall.ViewStore" = "Mağazayı Görüntüle";
+"EZPurchaseGate.Title" = "Satın Alma Gerekli";
+"EZPurchaseGate.ViewStore" = "Mağazayı Gör";
+"EZPurchaseGate.DubbingExportMessage" = "Dublajlı ses ve videoyu dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma veya aktif bir abonelik, kilidini açar.";
+"EZPurchaseGate.SoundExportMessage" = "Ses düzenleyiciden dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma, kilidini açar.";
+"EZPurchaseGate.ChatExportMessage" = "Sohbetleri dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma, kilidini açar.";
 "EZMusic.Prompt.Title" = "İstem";
 "EZMusic.Rename.Placeholder" = "Şarkı başlığı";
 "EZMusic.Rename.Title" = "Şarkıyı Yeniden Adlandır";

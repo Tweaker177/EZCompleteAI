@@ -535,6 +535,11 @@
 "EZMusic.Paywall.ExportMessage" = "Exporting songs is a paid feature. Any purchase unlocks it.";
 "EZMusic.Paywall.ExportTitle" = "Purchase Required";
 "EZMusic.Paywall.ViewStore" = "View Store";
+"EZPurchaseGate.Title" = "Purchase Required";
+"EZPurchaseGate.ViewStore" = "View Store";
+"EZPurchaseGate.DubbingExportMessage" = "Exporting dubbed audio and video is a paid feature. Any purchase or an active subscription unlocks it.";
+"EZPurchaseGate.SoundExportMessage" = "Exporting from the sound editor is a paid feature. Any purchase unlocks it.";
+"EZPurchaseGate.ChatExportMessage" = "Exporting chats is a paid feature. Any purchase unlocks it.";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Song title";
 "EZMusic.Rename.Title" = "Rename Song";

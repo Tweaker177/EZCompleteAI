@@ -7,6 +7,7 @@
 
 #import "EZTTSClipEditViewController.h"
 #import "EZTheme.h"
+#import "EZEntitlementManager.h"
 #import "EZTTSLibraryManager.h"
 #import "EZSoundLibraryManager.h"
 #import "EZSoundManifestEntry.h"
@@ -30,6 +31,8 @@ static UIColor *EZEditElectricBlue(void) {
 }
 
 @interface EZTTSClipEditViewController () <AVAudioPlayerDelegate, UIGestureRecognizerDelegate>
+
+- (void)exportTappedNow;
 
 @property (nonatomic, strong) EZTTSManifestEntry *entry;
 
@@ -512,7 +515,23 @@ static UIColor *EZEditElectricBlue(void) {
 /// Export = the share sheet with the clip's export file, the same
 /// hand-off the library's Share action uses (friendly filename, out of
 /// the library folder). Works for TTS clips and generated sounds.
+/// Exporting from the editor is a paid feature: any purchase unlocks it.
+/// Editing and preview stay free.
 - (void)exportTapped:(id)sender {
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requirePurchaseGate:EZPurchaseGateRequirementEverPurchased
+                  presenter:self
+                      title:NSLocalizedString(@"EZPurchaseGate.Title", nil)
+                    message:NSLocalizedString(@"EZPurchaseGate.SoundExportMessage", nil)
+               primaryTitle:nil
+                featureName:NSLocalizedString(@"EZAudioEditor.Title", nil)
+                    proceed:^{
+        [weakSelf exportTappedNow];
+    }];
+}
+
+- (void)exportTappedNow {
     NSURL *exportURL = self.soundEntry
         ? [[EZSoundLibraryManager sharedManager] exportURLForSoundWithUUID:self.soundEntry.uuid]
         : [[EZTTSLibraryManager sharedManager] exportURLForClipWithUUID:self.entry.uuid];

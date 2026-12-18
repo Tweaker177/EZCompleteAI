@@ -477,6 +477,11 @@
 "EZMusic.Paywall.ExportMessage" = "Xuất bài hát là tính năng trả phí. Bất kỳ giao dịch mua nào cũng mở khóa.";
 "EZMusic.Paywall.ExportTitle" = "Cần mua";
 "EZMusic.Paywall.ViewStore" = "Xem cửa hàng";
+"EZPurchaseGate.Title" = "Cần mua";
+"EZPurchaseGate.ViewStore" = "Xem cửa hàng";
+"EZPurchaseGate.DubbingExportMessage" = "Xuất âm thanh và video đã lồng tiếng là tính năng trả phí. Bất kỳ giao dịch mua nào hoặc gói đăng ký đang hoạt động cũng mở khóa.";
+"EZPurchaseGate.SoundExportMessage" = "Xuất từ trình chỉnh sửa âm thanh là tính năng trả phí. Bất kỳ giao dịch mua nào cũng mở khóa.";
+"EZPurchaseGate.ChatExportMessage" = "Xuất cuộc trò chuyện là tính năng trả phí. Bất kỳ giao dịch mua nào cũng mở khóa.";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Tên bài hát";
 "EZMusic.Rename.Title" = "Đổi tên bài hát";

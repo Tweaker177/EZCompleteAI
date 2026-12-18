@@ -517,6 +517,11 @@
 "EZMusic.Paywall.ExportMessage" = "노래 내보내기는 유료 기능입니다. 어떤 구매든 하면 잠금 해제됩니다.";
 "EZMusic.Paywall.ExportTitle" = "구매 필요";
 "EZMusic.Paywall.ViewStore" = "스토어 보기";
+"EZPurchaseGate.Title" = "구매 필요";
+"EZPurchaseGate.ViewStore" = "스토어 보기";
+"EZPurchaseGate.DubbingExportMessage" = "더빙된 오디오와 비디오 내보내기는 유료 기능입니다. 어떤 구매든 하거나 활성 구독이 있으면 잠금 해제됩니다.";
+"EZPurchaseGate.SoundExportMessage" = "사운드 편집기에서 내보내기는 유료 기능입니다. 어떤 구매든 하면 잠금 해제됩니다.";
+"EZPurchaseGate.ChatExportMessage" = "채팅 내보내기는 유료 기능입니다. 어떤 구매든 하면 잠금 해제됩니다.";
 "EZMusic.Prompt.Title" = "프롬프트";
 "EZMusic.Rename.Placeholder" = "노래 제목";
 "EZMusic.Rename.Title" = "노래 이름 바꾸기";

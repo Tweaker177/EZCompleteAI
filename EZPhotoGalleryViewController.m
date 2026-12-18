@@ -915,6 +915,7 @@ static NSString *EZGalleryPromptForPath(NSString *path) {
 - (void)finishImageEditWithImages:(NSArray<UIImage *> * _Nullable)editedImages
                              error:(NSString * _Nullable)errorMessage;
 - (void)showImageEditError:(NSString *)message;
+- (void)presentGalleryImageQualityPaywall;
 - (UIImage *)shareImageWithBranding;
 - (UIImage *)shareImageWithBrandingForImage:(UIImage *)image showOriginalCard:(BOOL)showOriginalCard;
 - (CGRect)originalCardRectInImageArea:(CGRect)imageArea border:(CGFloat)border;
@@ -1920,7 +1921,11 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                 if (!allowed) {
                     [self setImageEditing:NO];
                     [self stopProcessingAnimationWithCompletion:nil];
-                    [self showImageEditError:reason.length ? reason : @"Image edit is not available right now."];
+                    if ([EZEntitlementManager isSubscriptionRequiredServerCode:reason]) {
+                        [self presentGalleryImageQualityPaywall];
+                    } else {
+                        [self showImageEditError:reason.length ? reason : @"Image edit is not available right now."];
+                    }
                     return;
                 }
                 self->_imageEditUsageAuthorized = YES;
@@ -2032,7 +2037,29 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 
             id errorValue = result[@"error"];
             if (errorValue && errorValue != [NSNull null]) {
-                if (self->_lastImageEditResumeDeadline) {
+                if ([EZEntitlementManager isSubscriptionRequiredServerCode:resultCode] ||
+                    [EZEntitlementManager isSubscriptionRequiredServerCode:
+                        [errorValue isKindOfClass:[NSString class]] ? errorValue : nil] ||
+                    [EZEntitlementManager isSubscriptionRequiredServerCode:
+                        [result[@"reason"] isKindOfClass:[NSString class]] ? result[@"reason"] : nil]) {
+                    // 403 subscription_required_high_quality: terminal,
+                    // never retried. Settle the edit state, then paywall.
+                    id deniedBalance = result[@"balance"];
+                    if (deniedBalance && deniedBalance != [NSNull null]) {
+                        [[EZEntitlementManager shared]
+                            applyKnownBalance:[deniedBalance integerValue]];
+                    }
+                    if (self->_imageEditUsageLogPending) {
+                        [[EZEntitlementManager shared]
+                            completeUsageLogWithImagesReturned:0
+                                                     errorText:@"subscription_required_high_quality"];
+                        self->_imageEditUsageLogPending = NO;
+                    }
+                    self->_imageEditClientRequestID = nil;
+                    [self setImageEditing:NO];
+                    [self stopProcessingAnimationWithCompletion:nil];
+                    [self presentGalleryImageQualityPaywall];
+                } else if (self->_lastImageEditResumeDeadline) {
                     [self finishImageEditWithImages:nil error:
                         NSLocalizedString(@"EZImageGen.StillCreatingCheckGallery", nil)];
                 } else if (self->_lastImageEditFailureRefunded) {
@@ -2737,6 +2764,19 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         });
         });
     }];
+}
+
+// High-tier quality denied for a non-subscriber: localized line in the
+// editor plus the styled paywall routing to the store.
+- (void)presentGalleryImageQualityPaywall {
+    [self showImageEditError:
+        NSLocalizedString(@"EZSubscription.ImageSettingsRequired", nil)];
+    [[EZEntitlementManager shared]
+        presentPurchaseGatePaywallFromPresenter:self
+                                          title:NSLocalizedString(@"EZSubscription.RequiredTitle", nil)
+                                        message:NSLocalizedString(@"EZSubscription.ImageSettingsRequired", nil)
+                                   primaryTitle:NSLocalizedString(@"EZSubscription.ViewPlans", nil)
+                                    featureName:NSLocalizedString(@"EZImageSettings.ImageSettings", nil)];
 }
 
 - (void)showImageEditError:(NSString *)message {
