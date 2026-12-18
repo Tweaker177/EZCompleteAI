@@ -153,8 +153,17 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
        willPresentNotification:(UNNotification *)notification
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions))completionHandler {
-    completionHandler(UNNotificationPresentationOptionBanner |
-                      UNNotificationPresentationOptionSound);
+    // Only the free-coins reminder banners in the foreground; every other
+    // notification keeps the old no-delegate behavior (nothing shown).
+    UNNotificationContent *content = notification.request.content;
+    BOOL isDailyCoins =
+        [notification.request.identifier
+            isEqualToString:@"com.i0stweak3r.ezcompleteui.daily-coins-ready"] ||
+        [content.userInfo[@"destination"] isEqualToString:@"daily-coins"];
+    completionHandler(isDailyCoins
+        ? (UNNotificationPresentationOptionBanner |
+           UNNotificationPresentationOptionSound)
+        : UNNotificationPresentationOptionNone);
 }
 
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
@@ -402,11 +411,14 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
             @"access_token": accessToken,
             @"refresh_token": refreshToken,
         }];
+        self.sessionRestoreResolved = YES;
         ViewController *mainVC = [[ViewController alloc] init];
         [UIView transitionWithView:self.window duration:0.3
                            options:UIViewAnimationOptionTransitionCrossDissolve
                         animations:^{ self.window.rootViewController = mainVC; }
-                        completion:nil];
+                        completion:^(BOOL finished) {
+                            [self openDailyCoinsStoreIfPending];
+                        }];
         return YES;
     } else {
         NSLog(@"[AppDelegate] Unsupported auth callback type '%@'.", callbackType);

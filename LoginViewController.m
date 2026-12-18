@@ -37,6 +37,7 @@
 //     On success, clears recovery state and returns to sign-in with a confirmation.
 
 #import "LoginViewController.h"
+#import "AppDelegate.h"
 #import "EZAuthManager.h"
 #import "EZTheme.h"
 #import "EZReferralManager.h"
@@ -881,7 +882,13 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
                       duration:0.3
                        options:UIViewAnimationOptionTransitionCrossDissolve
                     animations:nil
-                    completion:nil];
+                    completion:^(BOOL finished) {
+                        // A free-coins notification tapped while logged
+                        // out claims now that the main UI is up.
+                        AppDelegate *appDelegate =
+                            (AppDelegate *)UIApplication.sharedApplication.delegate;
+                        [appDelegate openDailyCoinsStoreIfPending];
+                    }];
 }
 
 #pragma mark - Helpers
