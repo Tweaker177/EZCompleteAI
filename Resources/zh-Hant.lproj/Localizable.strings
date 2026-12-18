@@ -869,6 +869,7 @@
 "BRBlackjack.Idle" = "下注即可開始一局。";
 "BRBlackjack.Joining" = "正在入座…";
 "BRBlackjack.Leave" = "離開";
+"BRBlackjack.Deck" = "牌堆";
 "BRBlackjack.LeaveMessage" = "您的手牌將自動停牌，獲勝時仍會賠付。";
 "BRBlackjack.LeaveTitle" = "在手牌進行中離開？";
 "BRBlackjack.NotEnough" = "金幣不足";

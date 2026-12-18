@@ -869,6 +869,7 @@
 "BRBlackjack.Idle" = "Pasang taruhan untuk memulai ronde.";
 "BRBlackjack.Joining" = "Mengambil tempat duduk…";
 "BRBlackjack.Leave" = "Keluar";
+"BRBlackjack.Deck" = "Dek kartu";
 "BRBlackjack.LeaveMessage" = "Tanganmu akan berhenti otomatis dan tetap dibayar jika menang.";
 "BRBlackjack.LeaveTitle" = "Keluar di tengah tangan?";
 "BRBlackjack.NotEnough" = "Koin tidak cukup";

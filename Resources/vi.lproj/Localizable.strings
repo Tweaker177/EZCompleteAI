@@ -829,6 +829,7 @@
 "BRBlackjack.Idle" = "Đặt cược để bắt đầu một vòng.";
 "BRBlackjack.Joining" = "Đang vào chỗ ngồi…";
 "BRBlackjack.Leave" = "Rời bàn";
+"BRBlackjack.Deck" = "Bộ bài";
 "BRBlackjack.LeaveMessage" = "Tay bài của bạn sẽ tự động dừng và vẫn được trả nếu thắng.";
 "BRBlackjack.LeaveTitle" = "Rời giữa tay bài?";
 "BRBlackjack.NotEnough" = "Không đủ xu";

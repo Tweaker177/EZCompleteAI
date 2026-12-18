@@ -868,6 +868,7 @@
 "BRBlackjack.Idle" = "Сделайте ставку, чтобы начать раунд.";
 "BRBlackjack.Joining" = "Занимаем место…";
 "BRBlackjack.Leave" = "Выйти";
+"BRBlackjack.Deck" = "Колода";
 "BRBlackjack.LeaveMessage" = "Ваша рука автоматически останется и будет оплачена, если выиграет.";
 "BRBlackjack.LeaveTitle" = "Выйти в середине руки?";
 "BRBlackjack.NotEnough" = "Не хватает монет";

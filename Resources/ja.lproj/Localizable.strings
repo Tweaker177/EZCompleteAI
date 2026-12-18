@@ -829,6 +829,7 @@
 "BRBlackjack.Idle" = "ベットするとラウンドが始まります。";
 "BRBlackjack.Joining" = "着席しています…";
 "BRBlackjack.Leave" = "退席";
+"BRBlackjack.Deck" = "デッキ";
 "BRBlackjack.LeaveMessage" = "あなたの手は自動的にスタンドとなり、勝てば支払われます。";
 "BRBlackjack.LeaveTitle" = "ハンドの途中で退席しますか？";
 "BRBlackjack.NotEnough" = "コインが足りません";
