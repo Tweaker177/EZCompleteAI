@@ -113,6 +113,9 @@ static UIColor *EZEditElectricBlue(void) {
 @property (nonatomic, copy, nullable) NSString *selectedVoiceName;
 
 @property (nonatomic, strong, nullable) AVAudioPlayer *previewPlayer;
+// Set by the reverb/echo buttons: once the render lands, play the
+// selection back so the effect is audible right away in the editor.
+@property (nonatomic, assign) BOOL auditionAfterEdit;
 
 // Effects — apply inside the green/red markers when a partial selection is
 // set (echo a single word), or to the whole clip when the markers span it.
@@ -922,7 +925,7 @@ static UIColor *EZEditElectricBlue(void) {
             [[EZTTSLibraryManager sharedManager] setSceneBackgroundLevel:slider.value forClipUUID:self.entry.uuid completion:^(EZTTSManifestEntry *updated, NSError *metadataError) {
                 slider.enabled = YES; [self.exportSpinner stopAnimating];
                 if (metadataError) { [self presentErrorAlert:metadataError title:NSLocalizedString(@"EZTTSEdit.CouldnTSaveBackgroundLevel", nil)]; return; }
-                self.entry = updated; [self loadWaveform]; [self refreshUndoButton];
+                self.entry = updated; [self.previewPlayer stop]; self.previewPlayer = nil; [self stopPlaybackTimer]; [self loadWaveform]; [self refreshUndoButton]; [self updatePlayhead]; [self refreshTransportBar];
             }];
         }];
     }];
@@ -1350,6 +1353,7 @@ static UIColor *EZEditElectricBlue(void) {
         self.eqButton.enabled = YES;
         [self.exportSpinner stopAnimating];
         if (error) {
+            self.auditionAfterEdit = NO;
             self.resetSelectionAfterEdit = NO;
             [self presentErrorAlert:error title:NSLocalizedString(@"EZTTSEdit.CouldnTCompleteThatEdit", nil)];
             [self refreshUndoButton];
@@ -1373,8 +1377,22 @@ static UIColor *EZEditElectricBlue(void) {
             [self updateSelectionTimeLabel];
             [self updateActionRowVisibility];
         }
+        // The edit replaced the audio file, but previewPlayer still holds
+        // the pre-edit audio loaded in memory — resuming it would play
+        // the clip without the effect just applied (reverb/echo sounded
+        // like they did nothing until leaving the editor). Drop it so
+        // the next play loads the edited file.
+        [self.previewPlayer stop];
+        self.previewPlayer = nil;
+        [self stopPlaybackTimer];
         [self loadWaveform];
         [self refreshUndoButton];
+        [self updatePlayhead];
+        [self refreshTransportBar];
+        if (self.auditionAfterEdit) {
+            self.auditionAfterEdit = NO;
+            [self startScrubPreviewFromFraction:self.rangeSelector.startFraction];
+        }
     });
 }
 
@@ -1825,6 +1843,7 @@ static UIColor *EZEditElectricBlue(void) {
     [reverb loadFactoryPreset:AVAudioUnitReverbPresetMediumHall];
     reverb.wetDryMix = 35;
 
+    self.auditionAfterEdit = YES;
     [self beginEffectUI];
     [self applyEffectNodes:@[reverb] tailSeconds:2.5 frameScale:1.0
             selectionStart:self.rangeSelector.startFraction
@@ -1841,6 +1860,7 @@ static UIColor *EZEditElectricBlue(void) {
     delay.lowPassCutoff = 15000;
     delay.wetDryMix = 30;
 
+    self.auditionAfterEdit = YES;
     [self beginEffectUI];
     [self applyEffectNodes:@[delay] tailSeconds:2.0 frameScale:1.0
             selectionStart:self.rangeSelector.startFraction
@@ -2181,6 +2201,11 @@ static const NSUInteger kEZNoiseHop = 512;
 }
 
 - (void)beginEffectUI {
+    // Don't keep sounding the pre-effect audio while it renders.
+    [self.previewPlayer stop];
+    self.previewPlayer = nil;
+    [self stopPlaybackTimer];
+    [self refreshTransportBar];
     self.applyPitchButton.enabled = NO;
     self.reverbButton.enabled = NO;
     self.echoButton.enabled = NO;
