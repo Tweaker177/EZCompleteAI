@@ -2060,13 +2060,17 @@ static BOOL _EZScanSkipValue(EZJSONScan *s) {
         return NO;
     }
     // Number / true / false / null: runs to the next delimiter.
+    NSUInteger start = s->pos;
     while (s->pos < s->length) {
         unsigned char ch = s->bytes[s->pos];
         if (ch == ',' || ch == '}' || ch == ']' || ch == ' ' ||
             ch == '\t' || ch == '\n' || ch == '\r') break;
         s->pos++;
     }
-    return YES;
+    // No progress means the value started on a delimiter (malformed
+    // JSON, e.g. a truncated attachmentPaths array): report failure
+    // instead of letting the caller's loop spin on the same byte.
+    return s->pos > start;
 }
 
 // Parses an array of strings (attachmentPaths), skipping non-string items.
@@ -2200,15 +2204,25 @@ NSArray<EZChatThread *> *EZThreadList(void) {
 
             NSString     *fallbackThreadID = _threadStemFromPath(fullPath);
             EZChatThread *thread           = _EZThreadStubFromData(fileData, fallbackThreadID);
-            if (!thread && fileData.length < 1024 * 1024) {
-                // Small file the scanner rejected (legacy shape): the
-                // full parse is safe at this size; strip the messages
-                // before retaining so list stubs never hold chatContext.
+            BOOL titleIsDefault = !thread ||
+                [thread.title isEqualToString:NSLocalizedString(@"EZThread.NewConversation", nil)] ||
+                [thread.title isEqualToString:@"New Conversation"];
+            if (titleIsDefault && fileData.length < 1024 * 1024) {
+                // Small file the scanner rejected (legacy shape), or one
+                // whose stored title is the default / a legacy attachment
+                // placeholder: the stub cannot derive a title from the
+                // messages it skips, but the full parse can, and it is
+                // safe at this size; strip the messages before retaining
+                // so list stubs never hold chatContext. Larger files keep
+                // the stub title until the thread is opened and re-saved.
                 id parsedJSON = [NSJSONSerialization JSONObjectWithData:fileData options:0 error:nil];
                 if ([parsedJSON isKindOfClass:[NSDictionary class]]) {
-                    thread = [EZChatThread ez_fromDictionary:(NSDictionary *)parsedJSON
-                                            fallbackThreadID:fallbackThreadID];
-                    thread.chatContext = @[];
+                    EZChatThread *full = [EZChatThread ez_fromDictionary:(NSDictionary *)parsedJSON
+                                                         fallbackThreadID:fallbackThreadID];
+                    if (full) {
+                        full.chatContext = @[];
+                        thread = full;
+                    }
                 }
             }
             if (thread.threadID.length > 0) {

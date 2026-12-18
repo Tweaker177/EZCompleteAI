@@ -1271,7 +1271,11 @@ static const NSInteger kMaxManifestAttempts = 8;
     NSArray<NSDictionary *> *items = [self.pendingDealAnimations sortedArrayUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
         return [a[@"order"] compare:b[@"order"]];
     }];
-    [self.pendingDealAnimations removeAllObjects];
+    // Keep the items in pendingDealAnimations while they fly:
+    // skipDealAnimation restores alpha from that list, and clearing it
+    // here left tap-to-skip with nothing to restore, so the real cards
+    // stayed invisible. finishDealAnimation clears it; renders defer
+    // while dealAnimating, so nothing new is noted in the meantime.
     self.dealAnimating = YES;
     NSInteger generation = ++self.dealGeneration;
     CGRect deckFrame = [self.deckView convertRect:self.deckView.bounds toView:self.view];
@@ -1332,6 +1336,7 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 - (void)finishDealAnimation:(NSInteger)generation {
     if (generation != self.dealGeneration) return;
+    [self.pendingDealAnimations removeAllObjects];
     self.dealAnimating = NO;
     if (self.dealRenderDeferred) { self.dealRenderDeferred = NO; [self renderTableCards]; }
 }
