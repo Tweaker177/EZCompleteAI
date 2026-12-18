@@ -1310,11 +1310,8 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     NSString *language = [job[@"target_language"] isKindOfClass:NSString.class] ? job[@"target_language"] : @"?";
     NSString *status = [job[@"status"] isKindOfClass:NSString.class] ? job[@"status"] : @"unknown";
     cell.textLabel.text = [NSString stringWithFormat:@"%@ · %@", EZDubbingLanguageName(language), EZDubbingStatusName(status)];
-    NSNumber *coins = [job[@"coins_reserved"] isKindOfClass:NSNumber.class] ? job[@"coins_reserved"] : @0;
     NSString *created = [job[@"created_at"] isKindOfClass:NSString.class] ? job[@"created_at"] : @"";
-    NSString *when = EZDubbingFriendlyDate(created);
-    NSString *cost = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.CoinsOnly", nil), coins];
-    cell.detailTextLabel.text = when.length ? [NSString stringWithFormat:@"%@ · %@", cost, when] : cost;
+    cell.detailTextLabel.text = EZDubbingFriendlyDate(created);
     cell.backgroundColor = UIColor.clearColor;
     cell.textLabel.textColor = [EZTheme primaryTextColor];
     cell.detailTextLabel.textColor = [EZTheme secondaryTextColor];
