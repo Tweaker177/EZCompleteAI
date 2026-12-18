@@ -169,6 +169,19 @@ static NSString *BRBlackjackSuitText(NSInteger cardID) {
     return suits[(NSUInteger)(cardID / 13) % 4];
 }
 
+/// The EZ card back art, decoded once from its bundled .b64.
+static UIImage *BRBlackjackCardBackImage(void) {
+    static UIImage *image;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString *path = [NSBundle.mainBundle pathForResource:@"cardback.jpg" ofType:@"b64" inDirectory:@"PickerArt"];
+        NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
+        NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+        image = data.length ? [UIImage imageWithData:data] : nil;
+    });
+    return image;
+}
+
 /// A small white playing card. cardID < 0 draws the face-down hole card.
 static UIView *BRBlackjackCardView(NSInteger cardID, CGFloat width) {
     UILabel *card = [UILabel new];
@@ -184,9 +197,24 @@ static UIView *BRBlackjackCardView(NSInteger cardID, CGFloat width) {
         card.backgroundColor = [UIColor colorWithRed:.30 green:.08 blue:.38 alpha:1];
         card.text = @"♠";
         card.textColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:.85];
-        card.layer.borderWidth = MAX(2, width * 0.045);
-        card.layer.borderColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:.9].CGColor;
+        card.layer.borderWidth = MAX(1, width * 0.02);
+        card.layer.borderColor = [UIColor colorWithWhite:0 alpha:.35].CGColor;
         card.accessibilityLabel = NSLocalizedString(@"BRBlackjackTable.FaceDownCard", nil);
+        UIImage *back = BRBlackjackCardBackImage();
+        if (back) {
+            card.text = nil;
+            UIImageView *art = [[UIImageView alloc] initWithImage:back];
+            art.translatesAutoresizingMaskIntoConstraints = NO;
+            art.contentMode = UIViewContentModeScaleAspectFill;
+            art.clipsToBounds = YES;
+            [card addSubview:art];
+            [NSLayoutConstraint activateConstraints:@[
+                [art.topAnchor constraintEqualToAnchor:card.topAnchor],
+                [art.bottomAnchor constraintEqualToAnchor:card.bottomAnchor],
+                [art.leadingAnchor constraintEqualToAnchor:card.leadingAnchor],
+                [art.trailingAnchor constraintEqualToAnchor:card.trailingAnchor],
+            ]];
+        }
     } else {
         BOOL red = (cardID / 13) == 1 || (cardID / 13) == 2;
         card.backgroundColor = UIColor.whiteColor;
