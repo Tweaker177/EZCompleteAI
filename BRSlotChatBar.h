@@ -117,6 +117,10 @@ void BRSlotSetSoundEnabled(BOOL enabled);
 /// Replaces any count-up already showing in the host view.
 + (void)presentWinCountUpInView:(UIView *)hostView overView:(UIView *)reelsView title:(NSString *)title amount:(NSInteger)amount;
 
+/// Spin was tapped while a count-up is showing: jump it to the final
+/// amount and dismiss it, so it never lingers into the next spin.
++ (void)finishAndDismissWinCountUpInView:(UIView *)hostView;
+
 /// Gives a plain button the shared pressable treatment: a vertical
 /// gradient rendered from baseColor (gloss at the top, deeper shade at
 /// the bottom, darker still when highlighted), a gold bevel border and

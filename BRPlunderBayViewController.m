@@ -517,6 +517,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     }];
 }
 - (void)spin {
+    [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     if (self.spinHoldConsumed) { self.spinHoldConsumed = NO; return; }
     if (self.jackpotActive) { if (self.autoSpinActive) [self stopAutoSpin]; return; }
     if (self.spinning) { [self slamStop]; return; }

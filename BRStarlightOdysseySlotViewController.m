@@ -1252,6 +1252,7 @@ static UIImage *SOParticleImage(BOOL coin) {
 }
 
 - (void)spinTapped {
+    [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     if (_spinHoldConsumed) { _spinHoldConsumed = NO; return; }   // the release of the hold that started auto-spin
     if (_autoSpin) { [self stopAutoSpin]; return; }              // a tap while auto-spinning stops it; the spin in flight finishes
     [self fireSpin];
