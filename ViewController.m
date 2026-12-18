@@ -3532,18 +3532,46 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     PHPickerViewController *p = [[PHPickerViewController alloc] initWithConfiguration:cfg];
     p.delegate = self; [self presentViewController:p animated:YES completion:nil];
 }
-- (void)attachVideo:(NSURL *)fileURL {
-    NSData *data = [NSData dataWithContentsOfURL:fileURL];
+- (void)ez_finishAttachVideoData:(NSData *)data name:(NSString *)name {
     if (!data.length) { [self appendToChat:@"[Error: Could not read video]"]; return; }
     if (data.length > 25 * 1024 * 1024) {
         [self appendToChat:NSLocalizedString(@"EZAttachMenu.VideoTooLarge25Mb", nil)];
         return;
     }
-    NSString *saved = EZAttachmentSave(data, fileURL.lastPathComponent ?: @"video.mp4");
-    self.pendingVideoPath = saved.length ? saved : fileURL.path;
+    NSString *saved = EZAttachmentSave(data, name ?: @"video.mp4");
+    self.pendingVideoPath = saved.length ? saved : nil;
     [self appendToChat:[NSString stringWithFormat:
         NSLocalizedString(@"EZAttachMenu.VideoAttachedAskQuestion", nil),
-        fileURL.lastPathComponent ?: @"video"]];
+        name ?: @"video"]];
+}
+// Compress before sending (720p, audio preserved) so uploads/storage stay
+// small; fall back to the original if export fails or isn't smaller.
+- (void)attachVideo:(NSURL *)fileURL {
+    NSData *original = [NSData dataWithContentsOfURL:fileURL];
+    if (!original.length) { [self appendToChat:@"[Error: Could not read video]"]; return; }
+    NSString *name = fileURL.lastPathComponent ?: @"video.mp4";
+    if (original.length <= 5 * 1024 * 1024) { [self ez_finishAttachVideoData:original name:name]; return; }
+    [self appendToChat:NSLocalizedString(@"EZDubbing.CompressingVideo", nil)];
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:fileURL options:nil];
+    NSArray *compatible = [AVAssetExportSession exportPresetsCompatibleWithAsset:asset];
+    NSString *preset = [compatible containsObject:AVAssetExportPreset1280x720]
+        ? AVAssetExportPreset1280x720 : AVAssetExportPresetMediumQuality;
+    AVAssetExportSession *exporter = [[AVAssetExportSession alloc] initWithAsset:asset presetName:preset];
+    NSString *outPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
+        [NSString stringWithFormat:@"%@-compressed.mp4", NSUUID.UUID.UUIDString]];
+    exporter.outputURL = [NSURL fileURLWithPath:outPath];
+    exporter.outputFileType = AVFileTypeMPEG4;
+    exporter.shouldOptimizeForNetworkUse = YES;
+    [exporter exportAsynchronouslyWithCompletionHandler:^{
+        NSData *compressed = exporter.status == AVAssetExportSessionStatusCompleted
+            ? [NSData dataWithContentsOfFile:outPath] : nil;
+        [[NSFileManager defaultManager] removeItemAtPath:outPath error:nil];
+        BOOL useCompressed = compressed.length && compressed.length < original.length;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self ez_finishAttachVideoData:useCompressed ? compressed : original
+                                      name:useCompressed ? @"video.mp4" : name];
+        });
+    }];
 }
 
 - (void)presentPhotoLibraryPicker {
