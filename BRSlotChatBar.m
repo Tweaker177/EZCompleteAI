@@ -2246,7 +2246,15 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 
 + (void)presentWinCountUpInView:(UIView *)hostView overView:(UIView *)reelsView title:(NSString *)title amount:(NSInteger)amount {
     if (!hostView || amount <= 0) return;
-    [[hostView viewWithTag:0xE2C0] removeFromSuperview];
+    // Finish the outgoing card before its overlay goes: removing the
+    // overlay alone never reaches the card inside it, so its display
+    // link kept ticking off-screen and fired the end haptic during
+    // whatever spin came next.
+    UIView *previous = [hostView viewWithTag:0xE2C0];
+    for (UIView *subview in [previous.subviews copy]) {
+        if ([subview isKindOfClass:[BRSlotWinCountUpView class]]) [(BRSlotWinCountUpView *)subview finishAndDismiss];
+    }
+    [previous removeFromSuperview];
     UIView *overlay = [[UIView alloc] initWithFrame:hostView.bounds];
     overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     overlay.userInteractionEnabled = NO;

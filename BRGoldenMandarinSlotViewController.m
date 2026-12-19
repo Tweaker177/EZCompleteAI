@@ -374,12 +374,22 @@ static UIView *GMCardBackdrop(UIView *host) {
         if (landscape && self.portraitTitleText) {
             NSMutableAttributedString *railTitle = [self.portraitTitleText mutableCopy];
             [railTitle.mutableString replaceOccurrencesOfString:@" VIP" withString:@"\nVIP" options:0 range:NSMakeRange(0, railTitle.length)];
+            // Collect first, then apply: mutating the attributed
+            // string inside its own enumeration is not safe.
+            NSMutableArray<NSDictionary *> *railRuns = [NSMutableArray array];
             [railTitle enumerateAttributesInRange:NSMakeRange(0, railTitle.length) options:0 usingBlock:^(NSDictionary *attrs, NSRange range, BOOL *stop) {
+                NSMutableDictionary *run = [@{ @"range": [NSValue valueWithRange:range] } mutableCopy];
                 UIFont *font = attrs[NSFontAttributeName];
-                if (font) [railTitle addAttribute:NSFontAttributeName value:[font fontWithSize:font.pointSize * .58] range:range];
+                if (font) run[NSFontAttributeName] = [font fontWithSize:font.pointSize * .58];
                 NSNumber *kern = attrs[NSKernAttributeName];
-                if (kern) [railTitle addAttribute:NSKernAttributeName value:@(kern.doubleValue * .58) range:range];
+                if (kern) run[NSKernAttributeName] = @(kern.doubleValue * .58);
+                [railRuns addObject:run];
             }];
+            for (NSDictionary *run in railRuns) {
+                NSRange range = [run[@"range"] rangeValue];
+                if (run[NSFontAttributeName]) [railTitle addAttribute:NSFontAttributeName value:run[NSFontAttributeName] range:range];
+                if (run[NSKernAttributeName]) [railTitle addAttribute:NSKernAttributeName value:run[NSKernAttributeName] range:range];
+            }
             self.titleLabel.attributedText = railTitle;
         } else if (self.portraitTitleText) {
             self.titleLabel.attributedText = self.portraitTitleText;
@@ -1147,6 +1157,7 @@ static UIView *GMCardBackdrop(UIView *host) {
     _winGen++;                   // cancel any win presentation still playing
     _winFromSet = NO;
     [BRSlotCelebration dismissCelebrationsInView:self.view];
+    [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     _busy = YES;
     _spinFree = free;
     [self updateControls];
@@ -1438,17 +1449,16 @@ static NSArray<UIColor *> *GMLineColors(void) {
         [self after:_spinFree ? 0.5 : 0.2 do:^{ if (winGen == self->_winGen) completion(); }];
         return;
     }
-    BOOL celebrated = NO;
-    if (GMBool(res[@"is_jackpot"])) { celebrated = YES;
+    if (GMBool(res[@"is_jackpot"])) {
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
         [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
-    } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) { celebrated = YES;
+    } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
         [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
-    if (!celebrated) [BRSlotChrome presentWinCountUpInView:self.view overView:self.machine title:NSLocalizedString(@"BRSlot.Win.Winner", nil) amount:payout];
+    [BRSlotChrome presentWinCountUpInView:self.view overView:self.machine title:NSLocalizedString(@"BRSlot.Win.Winner", nil) amount:payout];
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return GMNum(v); }];
     [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
         return [NSString stringWithFormat:GMLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRGoldenMandarinSlot.LdEzCoins", nil)), EZCommaBalance(v)];

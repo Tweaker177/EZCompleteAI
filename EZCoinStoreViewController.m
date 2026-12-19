@@ -811,18 +811,41 @@ static CGFloat EZStoreCardTextWidth(CGFloat cardWidth) {
 // " / month" (subscriptions; the period moves to the includes line).
 static NSString *EZStoreCleanCoinsLine(NSString *subtitle) {
     NSString *line = [subtitle componentsSeparatedByString:@"\n"].firstObject ?: @"";
-    NSRange slash = [line rangeOfString:@" /"];
+    // "/ month" and "/month" alike: the period belongs to the
+    // includes line, never to the amount.
+    NSRange slash = [line rangeOfString:@"/"];
     if (slash.location != NSNotFound) line = [line substringToIndex:slash.location];
-    NSRange comma = [line rangeOfString:@", "];
+    // ", one-time" and ",one-time" alike, while a comma between
+    // digits is a thousands separator and stays.
+    NSRange comma = [line rangeOfString:@","];
     while (comma.location != NSNotFound) {
-        NSUInteger next = comma.location + 2;
-        if (next >= line.length || !isdigit([line characterAtIndex:next])) {
+        NSUInteger next = comma.location + 1;
+        unichar after = next < line.length ? [line characterAtIndex:next] : 0;
+        if (after < '0' || after > '9') {
             line = [line substringToIndex:comma.location];
             break;
         }
-        comma = [line rangeOfString:@", " options:0 range:NSMakeRange(next, line.length - next)];
+        comma = [line rangeOfString:@"," options:0 range:NSMakeRange(next, line.length - next)];
     }
     return [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+}
+// The one includes line under the amount, shared by configureWithItem:
+// (which shows it) and heightForRow (which measures it) so the two
+// can never disagree about the period prefix again.
+static NSString *EZStoreIncludesLine(EZStoreItem *item) {
+    if (item.type == EZStoreItemTypeSubscription) {
+        if (item.saleMultiplier > 1 && !item.isCurrentPlan) {
+            NSString *fmt = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesSaleFormat", nil, [NSBundle mainBundle], @"%ldX first period \u2022 VIP machines", @"Store card includes line during a sale; %ld is the multiplier");
+            return [NSString stringWithFormat:fmt, (long)item.saleMultiplier];
+        }
+        NSString *firstLine = [item.subtitle componentsSeparatedByString:@"\n"].firstObject ?: @"";
+        NSRange slash = [firstLine rangeOfString:@"/"];
+        NSString *period = slash.location != NSNotFound ? [[firstLine substringFromIndex:slash.location] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] : @"";
+        NSString *vip = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesVIP", nil, [NSBundle mainBundle], @"Includes VIP machines", @"Store subscription card includes line");
+        return period.length ? [NSString stringWithFormat:@"%@ \u2022 %@", period, vip] : vip;
+    }
+    NSArray<NSString *> *lines = [item.subtitle componentsSeparatedByString:@"\n"];
+    return lines.count > 1 ? lines[1] : nil;
 }
 static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width, CGFloat minimum) {
     if (text.length == 0) return minimum;
@@ -1086,21 +1109,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     }
 
     // One short includes line, nothing else.
-    if (item.type == EZStoreItemTypeSubscription) {
-        if (item.saleMultiplier > 1 && !item.isCurrentPlan) {
-            NSString *fmt = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesSaleFormat", nil, [NSBundle mainBundle], @"%ldX first period \u2022 VIP machines", @"Store card includes line during a sale; %ld is the multiplier");
-            self.subtitleLabel.text = [NSString stringWithFormat:fmt, (long)item.saleMultiplier];
-        } else {
-            NSString *firstLine = [item.subtitle componentsSeparatedByString:@"\n"].firstObject ?: @"";
-            NSRange slash = [firstLine rangeOfString:@"/"];
-            NSString *period = slash.location != NSNotFound ? [[firstLine substringFromIndex:slash.location] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] : @"";
-            NSString *vip = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesVIP", nil, [NSBundle mainBundle], @"Includes VIP machines", @"Store subscription card includes line");
-            self.subtitleLabel.text = period.length ? [NSString stringWithFormat:@"%@ \u2022 %@", period, vip] : vip;
-        }
-    } else {
-        NSArray<NSString *> *lines = [item.subtitle componentsSeparatedByString:@"\n"];
-        self.subtitleLabel.text = lines.count > 1 ? lines[1] : nil;
-    }
+    self.subtitleLabel.text = EZStoreIncludesLine(item);
 
     self.priceLabel.text      = item.priceString;
 
@@ -3070,15 +3079,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     BOOL saleTopUp = item.type == EZStoreItemTypeTopUp && item.saleMultiplier > 1 && item.saleBaseCoins > 0;
     CGFloat titleH = EZStoreWrappedHeight(item.title, [UIFont boldSystemFontOfSize:16], textW, 20);
     CGFloat amountH = EZStoreWrappedHeight(coinsLine, [UIFont systemFontOfSize:29 weight:UIFontWeightHeavy], textW, 36);
-    NSString *includes = nil;
-    if (item.type == EZStoreItemTypeSubscription) {
-        includes = item.saleMultiplier > 1 && !item.isCurrentPlan
-            ? [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesSaleFormat", nil, [NSBundle mainBundle], @"%ldX first period \u2022 VIP machines", @"Store card includes line during a sale; %ld is the multiplier"), (long)item.saleMultiplier]
-            : NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesVIP", nil, [NSBundle mainBundle], @"Includes VIP machines", @"Store subscription card includes line");
-    } else {
-        NSArray<NSString *> *lines = [item.subtitle componentsSeparatedByString:@"\n"];
-        includes = lines.count > 1 ? lines[1] : nil;
-    }
+    NSString *includes = EZStoreIncludesLine(item);
     CGFloat includesH = EZStoreWrappedHeight(includes, [UIFont systemFontOfSize:13 weight:UIFontWeightMedium], textW, 18);
     CGFloat blockH = titleH + (saleTopUp ? 17 : 0) + amountH + includesH;
     return MAX(138, blockH + 46);
