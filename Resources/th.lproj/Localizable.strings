@@ -481,7 +481,7 @@
 "EZMusic.Paywall.ViewStore" = "ดูร้านค้า";
 "EZPurchaseGate.Title" = "ต้องซื้อ";
 "EZPurchaseGate.ViewStore" = "ดูร้านค้า";
-"EZPurchaseGate.DubbingExportMessage" = "การส่งออกเสียงและวิดีโอที่พากย์เป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ หรือการสมัครสมาชิกที่ใช้งานอยู่จะปลดล็อกให้";
+"EZPurchaseGate.DubbingExportMessage" = "การส่งออกเสียงและวิดีโอที่พากย์เป็นฟีเจอร์แบบชำระเงิน การสมัครสมาชิกใด ๆ จะปลดล็อกให้ — สมัครวันนี้เริ่มต้นเพียง $5";
 "EZPurchaseGate.SoundExportMessage" = "การส่งออกจากโปรแกรมแก้ไขเสียงเป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ จะปลดล็อกให้";
 "EZPurchaseGate.ChatExportMessage" = "การส่งออกแชทเป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ จะปลดล็อกให้";
 "EZMusic.Prompt.Title" = "พรอมป์";

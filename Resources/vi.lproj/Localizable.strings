@@ -481,7 +481,7 @@
 "EZMusic.Paywall.ViewStore" = "Xem cửa hàng";
 "EZPurchaseGate.Title" = "Cần mua";
 "EZPurchaseGate.ViewStore" = "Xem cửa hàng";
-"EZPurchaseGate.DubbingExportMessage" = "Xuất âm thanh và video đã lồng tiếng là tính năng trả phí. Bất kỳ giao dịch mua nào hoặc gói đăng ký đang hoạt động cũng mở khóa.";
+"EZPurchaseGate.DubbingExportMessage" = "Xuất âm thanh và video đã lồng tiếng là tính năng trả phí. Bất kỳ gói đăng ký nào cũng mở khóa — đăng ký ngay hôm nay chỉ từ $5.";
 "EZPurchaseGate.SoundExportMessage" = "Xuất từ trình chỉnh sửa âm thanh là tính năng trả phí. Bất kỳ giao dịch mua nào cũng mở khóa.";
 "EZPurchaseGate.ChatExportMessage" = "Xuất cuộc trò chuyện là tính năng trả phí. Bất kỳ giao dịch mua nào cũng mở khóa.";
 "EZMusic.Prompt.Title" = "Prompt";

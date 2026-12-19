@@ -521,7 +521,7 @@
 "EZMusic.Paywall.ViewStore" = "Lihat Toko";
 "EZPurchaseGate.Title" = "Pembelian Diperlukan";
 "EZPurchaseGate.ViewStore" = "Lihat Toko";
-"EZPurchaseGate.DubbingExportMessage" = "Mengekspor audio dan video sulih suara adalah fitur berbayar. Pembelian apa pun atau langganan aktif membukanya.";
+"EZPurchaseGate.DubbingExportMessage" = "Mengekspor audio dan video sulih suara adalah fitur berbayar. Langganan apa pun membukanya — berlangganan hari ini mulai $5 saja.";
 "EZPurchaseGate.SoundExportMessage" = "Mengekspor dari editor suara adalah fitur berbayar. Pembelian apa pun membukanya.";
 "EZPurchaseGate.ChatExportMessage" = "Mengekspor obrolan adalah fitur berbayar. Pembelian apa pun membukanya.";
 "EZMusic.Prompt.Title" = "Prompt";

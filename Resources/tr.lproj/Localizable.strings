@@ -521,7 +521,7 @@
 "EZMusic.Paywall.ViewStore" = "Mağazayı Görüntüle";
 "EZPurchaseGate.Title" = "Satın Alma Gerekli";
 "EZPurchaseGate.ViewStore" = "Mağazayı Gör";
-"EZPurchaseGate.DubbingExportMessage" = "Dublajlı ses ve videoyu dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma veya aktif bir abonelik, kilidini açar.";
+"EZPurchaseGate.DubbingExportMessage" = "Dublajlı ses ve videoyu dışa aktarmak ücretli bir özelliktir. Herhangi bir abonelik kilidini açar — bugün yalnızca $5'ten başlayan fiyatlarla abone olun.";
 "EZPurchaseGate.SoundExportMessage" = "Ses düzenleyiciden dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma, kilidini açar.";
 "EZPurchaseGate.ChatExportMessage" = "Sohbetleri dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma, kilidini açar.";
 "EZMusic.Prompt.Title" = "İstem";

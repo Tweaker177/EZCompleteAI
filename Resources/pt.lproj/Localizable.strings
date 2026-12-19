@@ -503,7 +503,7 @@
 "EZMusic.Paywall.ViewStore" = "Ver loja";
 "EZPurchaseGate.Title" = "Compra necessária";
 "EZPurchaseGate.ViewStore" = "Ver loja";
-"EZPurchaseGate.DubbingExportMessage" = "Exportar áudio e vídeo dublados é um recurso pago. Qualquer compra ou uma assinatura ativa o desbloqueia.";
+"EZPurchaseGate.DubbingExportMessage" = "Exportar áudio e vídeo dublados é um recurso pago. Qualquer assinatura o desbloqueia — assine hoje a partir de apenas $5.";
 "EZPurchaseGate.SoundExportMessage" = "Exportar do editor de sons é um recurso pago. Qualquer compra o desbloqueia.";
 "EZPurchaseGate.ChatExportMessage" = "Exportar conversas é um recurso pago. Qualquer compra o desbloqueia.";
 "EZMusic.Prompt.Title" = "Prompt";

@@ -481,7 +481,7 @@
 "EZMusic.Paywall.ViewStore" = "查看商店";
 "EZPurchaseGate.Title" = "需要购买";
 "EZPurchaseGate.ViewStore" = "查看商店";
-"EZPurchaseGate.DubbingExportMessage" = "导出配音音频和视频是付费功能。任意购买或有效订阅即可解锁。";
+"EZPurchaseGate.DubbingExportMessage" = "导出配音音频和视频是付费功能。任意订阅即可解锁——立即订阅，仅需 $5 起。";
 "EZPurchaseGate.SoundExportMessage" = "从声音编辑器导出是付费功能。任意购买即可解锁。";
 "EZPurchaseGate.ChatExportMessage" = "导出聊天是付费功能。任意购买即可解锁。";
 "EZMusic.Prompt.Title" = "提示词";

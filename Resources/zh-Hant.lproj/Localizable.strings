@@ -521,7 +521,7 @@
 "EZMusic.Paywall.ViewStore" = "查看商店";
 "EZPurchaseGate.Title" = "需要購買";
 "EZPurchaseGate.ViewStore" = "查看商店";
-"EZPurchaseGate.DubbingExportMessage" = "匯出配音音訊和影片是付費功能。任何購買或有效訂閱即可解鎖。";
+"EZPurchaseGate.DubbingExportMessage" = "匯出配音音訊和影片是付費功能。任何訂閱即可解鎖——立即訂閱，僅需 $5 起。";
 "EZPurchaseGate.SoundExportMessage" = "從聲音編輯器匯出是付費功能。任何購買即可解鎖。";
 "EZPurchaseGate.ChatExportMessage" = "匯出聊天是付費功能。任何購買即可解鎖。";
 "EZMusic.Prompt.Title" = "提示詞";
