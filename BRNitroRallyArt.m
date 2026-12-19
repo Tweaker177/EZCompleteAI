@@ -618,21 +618,28 @@ static UIImage *Rendered(NSString *key, CGSize size, CGFloat gw, CGFloat gh, voi
 
 /// Bundled symbol art (Resources/PickerArt/nitro-<name>.jpg.b64), decoded once.
 static UIImage *BundledSymbolImage(NRSymbol symbol) {
-    static NSMutableDictionary<NSNumber *, UIImage *> *images;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ images = [NSMutableDictionary dictionary]; });
-    NSNumber *key = @(symbol);
-    UIImage *image = images[key];
-    if (image) return image;
+    static NSMutableDictionary<NSNumber *, id> *images;
     static NSArray<NSString *> *names;
-    names = @[@"cone", @"tire", @"wrench", @"fuel", @"helmet", @"trophy", @"speedo", @"car", @"flag", @"nitro"];
-    NSString *resource = [NSString stringWithFormat:@"nitro-%@.jpg", names[symbol]];
-    NSString *path = [NSBundle.mainBundle pathForResource:resource ofType:@"b64" inDirectory:@"PickerArt"];
-    NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
-    NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-    image = data.length ? [UIImage imageWithData:data] : nil;
-    if (image) images[key] = image;
-    return image;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        images = [NSMutableDictionary dictionary];
+        names = @[@"cone", @"tire", @"wrench", @"fuel", @"helmet", @"trophy", @"speedo", @"car", @"flag", @"nitro"];
+    });
+    if (symbol < 0 || symbol >= (NRSymbol)names.count) return nil;
+    NSNumber *key = @(symbol);
+    @synchronized (images) {
+        id cached = images[key];
+        if (cached) return cached == [NSNull null] ? nil : cached;
+        NSString *resource = [NSString stringWithFormat:@"nitro-%@.jpg", names[symbol]];
+        NSString *path = [NSBundle.mainBundle pathForResource:resource ofType:@"b64" inDirectory:@"PickerArt"];
+        NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
+        NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+        UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
+        // Cache the miss too: a missing/corrupt asset falls back to the
+        // drawn symbol once, not with a disk read + decode per reel cell.
+        images[key] = image ?: [NSNull null];
+        return image;
+    }
 }
 
 + (UIImage *)imageForSymbol:(NRSymbol)symbol size:(CGSize)size {
