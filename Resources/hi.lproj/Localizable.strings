@@ -481,7 +481,7 @@
 "EZMusic.Paywall.ViewStore" = "स्टोर देखें";
 "EZPurchaseGate.Title" = "खरीद आवश्यक है";
 "EZPurchaseGate.ViewStore" = "स्टोर देखें";
-"EZPurchaseGate.DubbingExportMessage" = "डब किए गए ऑडियो और वीडियो को निर्यात करना एक सशुल्क सुविधा है। कोई भी खरीद या सक्रिय सदस्यता इसे अनलॉक करती है।";
+"EZPurchaseGate.DubbingExportMessage" = "डब किए गए ऑडियो और वीडियो को निर्यात करना एक सशुल्क सुविधा है। कोई भी सदस्यता इसे अनलॉक करती है — आज ही मात्र $5 से सदस्यता लें।";
 "EZPurchaseGate.SoundExportMessage" = "साउंड एडिटर से निर्यात करना एक सशुल्क सुविधा है। कोई भी खरीद इसे अनलॉक करती है।";
 "EZPurchaseGate.ChatExportMessage" = "चैट निर्यात करना एक सशुल्क सुविधा है। कोई भी खरीद इसे अनलॉक करती है।";
 "EZMusic.Prompt.Title" = "प्रॉम्प्ट";

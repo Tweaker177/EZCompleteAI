@@ -520,7 +520,7 @@
 "EZMusic.Paywall.ViewStore" = "Открыть магазин";
 "EZPurchaseGate.Title" = "Требуется покупка";
 "EZPurchaseGate.ViewStore" = "Открыть магазин";
-"EZPurchaseGate.DubbingExportMessage" = "Экспорт дублированного аудио и видео — платная функция. Любая покупка или активная подписка её открывает.";
+"EZPurchaseGate.DubbingExportMessage" = "Экспорт дублированного аудио и видео — платная функция. Любая подписка её открывает — оформите подписку сегодня всего от $5.";
 "EZPurchaseGate.SoundExportMessage" = "Экспорт из звукового редактора — платная функция. Любая покупка её открывает.";
 "EZPurchaseGate.ChatExportMessage" = "Экспорт чатов — платная функция. Любая покупка её открывает.";
 "EZMusic.Prompt.Title" = "Промпт";

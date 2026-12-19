@@ -481,7 +481,7 @@
 "EZMusic.Paywall.ViewStore" = "Shop ansehen";
 "EZPurchaseGate.Title" = "Kauf erforderlich";
 "EZPurchaseGate.ViewStore" = "Store ansehen";
-"EZPurchaseGate.DubbingExportMessage" = "Der Export von synchronisiertem Audio und Video ist eine kostenpflichtige Funktion. Jeder Kauf oder ein aktives Abonnement schaltet ihn frei.";
+"EZPurchaseGate.DubbingExportMessage" = "Der Export von synchronisiertem Audio und Video ist eine kostenpflichtige Funktion. Jedes Abonnement schaltet ihn frei — abonniere noch heute ab nur 5 $.";
 "EZPurchaseGate.SoundExportMessage" = "Der Export aus dem Sound-Editor ist eine kostenpflichtige Funktion. Jeder Kauf schaltet ihn frei.";
 "EZPurchaseGate.ChatExportMessage" = "Der Export von Chats ist eine kostenpflichtige Funktion. Jeder Kauf schaltet ihn frei.";
 "EZMusic.Prompt.Title" = "Prompt";

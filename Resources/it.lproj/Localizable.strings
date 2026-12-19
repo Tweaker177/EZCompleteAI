@@ -481,7 +481,7 @@
 "EZMusic.Paywall.ViewStore" = "Vai allo store";
 "EZPurchaseGate.Title" = "Acquisto richiesto";
 "EZPurchaseGate.ViewStore" = "Vedi negozio";
-"EZPurchaseGate.DubbingExportMessage" = "Esportare audio e video doppiati è una funzione a pagamento. Qualsiasi acquisto o un abbonamento attivo la sblocca.";
+"EZPurchaseGate.DubbingExportMessage" = "Esportare audio e video doppiati è una funzione a pagamento. Qualsiasi abbonamento la sblocca: abbonati oggi a partire da soli $5.";
 "EZPurchaseGate.SoundExportMessage" = "Esportare dall'editor audio è una funzione a pagamento. Qualsiasi acquisto la sblocca.";
 "EZPurchaseGate.ChatExportMessage" = "Esportare le chat è una funzione a pagamento. Qualsiasi acquisto la sblocca.";
 "EZMusic.Prompt.Title" = "Prompt";

@@ -481,7 +481,7 @@
 "EZMusic.Paywall.ViewStore" = "عرض المتجر";
 "EZPurchaseGate.Title" = "يلزم الشراء";
 "EZPurchaseGate.ViewStore" = "عرض المتجر";
-"EZPurchaseGate.DubbingExportMessage" = "تصدير الصوت والفيديو المدبلج ميزة مدفوعة. أي عملية شراء أو اشتراك نشط يفتحها.";
+"EZPurchaseGate.DubbingExportMessage" = "تصدير الصوت والفيديو المدبلج ميزة مدفوعة. أي اشتراك يفتحها — اشترك اليوم مقابل 5 دولارات فقط.";
 "EZPurchaseGate.SoundExportMessage" = "التصدير من محرر الصوت ميزة مدفوعة. أي عملية شراء تفتحها.";
 "EZPurchaseGate.ChatExportMessage" = "تصدير المحادثات ميزة مدفوعة. أي عملية شراء تفتحها.";
 "EZMusic.Prompt.Title" = "نص الطلب";
