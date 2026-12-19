@@ -2931,3 +2931,36 @@
 
 "EZCoinStore.Card.IncludesVIP" = "VIP 머신 포함";
 "EZCoinStore.Card.IncludesSaleFormat" = "%ldX 첫 기간 • VIP 머신";
+
+"EZTTSEdit.Pitch" = "피치";
+"EZTTSEdit.Filter" = "필터";
+"EZTTSEdit.Reverse" = "역재생";
+"EZTTSEdit.Compressor" = "컴프레서";
+"EZTTSEdit.Overdub" = "오버더빙";
+"EZTTSEdit.Preview" = "미리 듣기";
+"EZTTSEdit.TapAnEffectToOpenItsControls" = "효과를 탭하면 조절 항목이 열립니다.";
+"EZTTSEdit.WetMix" = "이펙트 믹스";
+"EZTTSEdit.RoomSize" = "공간 크기";
+"EZTTSEdit.DelayTime" = "딜레이 시간";
+"EZTTSEdit.Feedback" = "피드백";
+"EZTTSEdit.Bass" = "저음";
+"EZTTSEdit.Mid" = "중음";
+"EZTTSEdit.Treble" = "고음";
+"EZTTSEdit.BassBoost" = "저음 강화";
+"EZTTSEdit.TrebleBoost" = "고음 강화";
+"EZTTSEdit.VocalClarity" = "보컬 선명도";
+"EZTTSEdit.HighPass" = "하이패스";
+"EZTTSEdit.LowPass" = "로우패스";
+"EZTTSEdit.FilterHint" = "왼쪽: 하이패스 · 가운데: 끄기 · 오른쪽: 로우패스";
+"EZTTSEdit.ReverseHint" = "마커 사이의 오디오를 역재생합니다. 미리 듣고 적용하세요.";
+"EZTTSEdit.Threshold" = "임계값";
+"EZTTSEdit.Ratio" = "비율";
+"EZTTSEdit.MakeupGain" = "메이크업 게인";
+"EZTTSEdit.Record" = "녹음";
+"EZTTSEdit.Stop" = "정지";
+"EZTTSEdit.RecordingLevel" = "녹음 레벨";
+"EZTTSEdit.OverdubHint" = "녹음을 탭하고 시작 마커부터 재생되는 클립 위에 노래하세요. 헤드폰이 가장 좋습니다.";
+"EZTTSEdit.RecordingOverdub" = "오버더빙 녹음 중… %@";
+"EZTTSEdit.OverdubReady" = "녹음이 완료되었습니다. 믹스를 미리 듣고 레벨을 조절한 뒤 적용하거나 다시 녹음하세요.";
+"EZTTSEdit.PreviewFailed" = "미리 듣기에 실패했습니다.";
+"EZTTSEdit.NoChangeToApply" = "적용할 변경이 없습니다. 가운데는 효과 없음입니다.";

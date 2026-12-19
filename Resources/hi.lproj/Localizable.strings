@@ -2916,3 +2916,36 @@
 
 "EZCoinStore.Card.IncludesVIP" = "VIP मशीनें शामिल";
 "EZCoinStore.Card.IncludesSaleFormat" = "%ldX पहली अवधि • VIP मशीनें";
+
+"EZTTSEdit.Pitch" = "पिच";
+"EZTTSEdit.Filter" = "फ़िल्टर";
+"EZTTSEdit.Reverse" = "उलटें";
+"EZTTSEdit.Compressor" = "कंप्रेसर";
+"EZTTSEdit.Overdub" = "ओवरडब";
+"EZTTSEdit.Preview" = "पूर्वावलोकन";
+"EZTTSEdit.TapAnEffectToOpenItsControls" = "इसके नियंत्रण खोलने के लिए किसी प्रभाव पर टैप करें।";
+"EZTTSEdit.WetMix" = "वेट मिक्स";
+"EZTTSEdit.RoomSize" = "कमरे का आकार";
+"EZTTSEdit.DelayTime" = "डिले समय";
+"EZTTSEdit.Feedback" = "फ़ीडबैक";
+"EZTTSEdit.Bass" = "बास";
+"EZTTSEdit.Mid" = "मिड";
+"EZTTSEdit.Treble" = "ट्रेबल";
+"EZTTSEdit.BassBoost" = "बास बूस्ट";
+"EZTTSEdit.TrebleBoost" = "ट्रेबल बूस्ट";
+"EZTTSEdit.VocalClarity" = "आवाज़ की स्पष्टता";
+"EZTTSEdit.HighPass" = "हाई-पास";
+"EZTTSEdit.LowPass" = "लो-पास";
+"EZTTSEdit.FilterHint" = "बाएँ: हाई-पास · बीच: बंद · दाएँ: लो-पास";
+"EZTTSEdit.ReverseHint" = "मार्करों के बीच की ध्वनि उलट देता है। पूर्वावलोकन करें, फिर लागू करें।";
+"EZTTSEdit.Threshold" = "थ्रेशहोल्ड";
+"EZTTSEdit.Ratio" = "अनुपात";
+"EZTTSEdit.MakeupGain" = "मेकअप गेन";
+"EZTTSEdit.Record" = "रिकॉर्ड करें";
+"EZTTSEdit.Stop" = "रोकें";
+"EZTTSEdit.RecordingLevel" = "रिकॉर्डिंग स्तर";
+"EZTTSEdit.OverdubHint" = "रिकॉर्ड दबाएँ और क्लिप के प्रारंभ मार्कर से बजते समय उसके ऊपर गाएँ। हेडफ़ोन सबसे अच्छे हैं।";
+"EZTTSEdit.RecordingOverdub" = "ओवरडब रिकॉर्ड हो रहा है… %@";
+"EZTTSEdit.OverdubReady" = "टेक रिकॉर्ड हो गया। मिक्स सुनें, स्तर बदलें, फिर लागू करें — या फिर से रिकॉर्ड करें।";
+"EZTTSEdit.PreviewFailed" = "पूर्वावलोकन विफल रहा।";
+"EZTTSEdit.NoChangeToApply" = "लागू करने के लिए कोई बदलाव नहीं — बीच का मतलब कोई प्रभाव नहीं।";

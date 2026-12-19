@@ -30,6 +30,18 @@ static UIColor *EZEditElectricBlue(void) {
     return [EZTheme goldColor];
 }
 
+typedef NS_ENUM(NSInteger, EZEffectKind) {
+    EZEffectKindNone = 0,
+    EZEffectKindPitch,
+    EZEffectKindReverb,
+    EZEffectKindEcho,
+    EZEffectKindEQ,
+    EZEffectKindFilter,
+    EZEffectKindReverse,
+    EZEffectKindCompressor,
+    EZEffectKindOverdub,
+};
+
 @interface EZTTSClipEditViewController () <AVAudioPlayerDelegate, UIGestureRecognizerDelegate>
 
 - (void)exportTappedNow;
@@ -125,12 +137,30 @@ static UIColor *EZEditElectricBlue(void) {
 // In place like every other edit in this editor (the pre-edit audio is kept
 // on the undo stack, so any of them can be walked back).
 @property (nonatomic, strong) UILabel *effectsSectionLabel;
-@property (nonatomic, strong) UILabel *pitchValueLabel;
-@property (nonatomic, strong) UISlider *pitchSlider;
-@property (nonatomic, strong) UIButton *applyPitchButton;
-@property (nonatomic, strong) UIButton *reverbButton;
-@property (nonatomic, strong) UIButton *echoButton;
-@property (nonatomic, strong) UIButton *eqButton;
+@property (nonatomic, assign) EZEffectKind selectedEffect;
+@property (nonatomic, strong) NSArray<UIButton *> *effectChips;
+@property (nonatomic, strong) NSArray<UIColor *> *effectChipColors;
+@property (nonatomic, strong) UILabel *effectsHintLabel;
+@property (nonatomic, strong) UIView *effectPanel;
+@property (nonatomic, strong) UILabel *effectStatusLabel;
+@property (nonatomic, strong) NSArray<UILabel *> *effectSliderNameLabels;
+@property (nonatomic, strong) NSArray<UILabel *> *effectSliderValueLabels;
+@property (nonatomic, strong) NSArray<UISlider *> *effectSliders;
+@property (nonatomic, strong) NSArray<UIButton *> *eqPresetButtons;
+@property (nonatomic, strong) UIButton *overdubRecordButton;
+@property (nonatomic, strong) UIButton *effectPreviewButton;
+@property (nonatomic, strong) UIButton *effectApplyButton;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *effectSliderValues;
+@property (nonatomic, strong, nullable) NSTimer *effectPreviewDebounceTimer;
+@property (nonatomic, assign) NSUInteger effectPreviewGeneration;
+// Overdub take: anchored to the markers it was recorded over.
+@property (nonatomic, strong, nullable) AVAudioRecorder *overdubRecorder;
+@property (nonatomic, strong, nullable) NSTimer *overdubTimer;
+@property (nonatomic, strong, nullable) NSURL *overdubTakeURL;
+@property (nonatomic, strong, nullable) NSURL *overdubSourceURL;
+@property (nonatomic, assign) NSUInteger overdubSourceGeneration;
+@property (nonatomic, assign) CGFloat overdubStartFraction;
+@property (nonatomic, assign) CGFloat overdubEndFraction;
 
 // Noise removal: profile captured from a selection, spectral subtraction
 // applied to the selection (or whole clip), previewed before applying.
@@ -320,6 +350,7 @@ static UIColor *EZEditElectricBlue(void) {
     self.undoButtonItem.enabled = [self undoSnapshotURLs].count > 0;
 }
 - (void)handleUndoTapped {
+    if (self.overdubRecorder.isRecording) return;
     NSArray<NSURL *> *snapshots = [self undoSnapshotURLs];
     NSURL *latest = snapshots.lastObject;
     if (!latest) { [self refreshUndoButton]; return; }
@@ -472,6 +503,10 @@ static UIColor *EZEditElectricBlue(void) {
     // A render finishing after the editor is gone must not start
     // playback, and the flag must not fire on a later unrelated edit.
     self.auditionAfterEdit = NO;
+    [self.effectPreviewDebounceTimer invalidate];
+    self.effectPreviewDebounceTimer = nil;
+    self.effectPreviewGeneration++;
+    if (self.overdubRecorder.isRecording) [self stopOverdubRecording];
     self.navigationController.interactivePopGestureRecognizer.enabled = YES;
     [self stopTransportTimer];
     [self.previewPlayer stop];
@@ -757,6 +792,7 @@ static UIColor *EZEditElectricBlue(void) {
     [self updateSelectionTimeLabel];
     [self updateActionRowVisibility];
     [self updateEffectsSectionLabel];
+    self.effectPreviewGeneration++;
 }
 
 /// YES when the markers cover less than (essentially) the whole clip, so
@@ -844,6 +880,7 @@ static UIColor *EZEditElectricBlue(void) {
 /// Pauses in place: playhead stays where playback stopped so the user
 /// can fine-tune the markers against that exact spot, then resume.
 - (void)pausePreview {
+    if (self.overdubRecorder.isRecording) return; // pausing would break take alignment
     [self.previewPlayer pause];
     [self stopPlaybackTimer];
     [self updatePlayhead];
@@ -859,6 +896,11 @@ static UIColor *EZEditElectricBlue(void) {
     // Anticipatory threshold: at 2x rate a 30 ms tick spans 60 ms of
     // audio, so stopping at end-0.01 sounds past the marker.
     NSTimeInterval lookahead = 0.03 * MAX(1.0, (double)player.rate) + 0.01;
+    if (self.overdubRecorder.isRecording && player.isPlaying &&
+        player.currentTime >= [self selectionEndTimeForPlayer:player] - lookahead) {
+        [self stopOverdubRecording];
+        return;
+    }
     if (player.isPlaying && player.currentTime >= [self selectionEndTimeForPlayer:player] - lookahead) {
         if (self.loopSelectionEnabled) {
             player.currentTime = [self selectionStartTimeForPlayer:player];
@@ -1369,10 +1411,12 @@ static UIColor *EZEditElectricBlue(void) {
         self.trimButton.enabled = YES;
         self.fadeInButton.enabled = YES;
         self.fadeOutButton.enabled = YES;
-        self.applyPitchButton.enabled = YES;
-        self.reverbButton.enabled = YES;
-        self.echoButton.enabled = YES;
-        self.eqButton.enabled = YES;
+        for (UIButton *chip in self.effectChips) chip.enabled = YES;
+        for (UISlider *slider in self.effectSliders) slider.enabled = YES;
+        for (UIButton *preset in self.eqPresetButtons) preset.enabled = YES;
+        self.overdubRecordButton.enabled = YES;
+        self.effectPreviewButton.enabled = YES;
+        [self updateEffectApplyEnabled];
         [self.exportSpinner stopAnimating];
         if (error) {
             self.auditionAfterEdit = NO;
@@ -1453,7 +1497,7 @@ static UIColor *EZEditElectricBlue(void) {
 
 - (void)handleSpeedSliderChanged:(UISlider *)slider {
     [self updateSpeedValueLabel];
-    if (self.previewPlayer) {
+    if (self.previewPlayer && !self.overdubRecorder.isRecording) {
         self.previewPlayer.rate = slider.value;
     }
 }
@@ -1571,6 +1615,7 @@ static UIColor *EZEditElectricBlue(void) {
 }
 
 - (void)transportPlayPauseTapped {
+    if (self.overdubRecorder.isRecording) return;
     AVAudioPlayer *player = self.previewPlayer;
     if (!player) {
         [self startScrubPreviewFromFraction:self.rangeSelector.startFraction];
@@ -1596,6 +1641,7 @@ static UIColor *EZEditElectricBlue(void) {
 - (void)transportSeekForwardTapped { [self seekTransportBy:10.0]; }
 
 - (void)seekTransportBy:(NSTimeInterval)delta {
+    if (self.overdubRecorder.isRecording) return;
     AVAudioPlayer *player = self.previewPlayer;
     if (player) {
         // Seeks stay inside the markers, same as playback.
@@ -1620,6 +1666,10 @@ static UIColor *EZEditElectricBlue(void) {
 
 - (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
     if (player == self.previewPlayer) {
+        if (self.overdubRecorder.isRecording) {
+            [self stopOverdubRecording];
+            return;
+        }
         if (self.loopSelectionEnabled) {
             // The selection runs to the end of the clip, so the player
             // finished instead of the playback timer catching the end
@@ -1743,50 +1793,964 @@ static UIColor *EZEditElectricBlue(void) {
     [self.navigationController pushViewController:composeVC animated:YES];
 }
 
-#pragma mark - Effects (apply inside the markers, or whole clip at full span)
+#pragma mark - Effects (chip + one panel at a time; apply inside the markers,
+#pragma mark   or whole clip at full span)
 
+/// Tapping a chip opens only that effect's controls in the panel below
+/// the chips, with Preview + Apply. Slider moves render a debounced
+/// preview of the selection (nothing is baked); Apply renders through
+/// the same selection compositing as before and lands in place on the
+/// undo stack. Reverse / compressor / overdub have no AVAudioUnit, so
+/// they transform the selection buffer directly and composite the same
+/// way (partial selection touches only the marked region).
 - (void)setupEffectsSection {
     self.effectsSectionLabel = [self sectionHeaderLabel];
     [self updateEffectsSectionLabel];
     [self.scrollView addSubview:self.effectsSectionLabel];
 
-    self.pitchValueLabel = [[UILabel alloc] init];
-    self.pitchValueLabel.adjustsFontSizeToFitWidth = YES;
-    self.pitchValueLabel.minimumScaleFactor = 0.5;
-    self.pitchValueLabel.font = [UIFont monospacedDigitSystemFontOfSize:14 weight:UIFontWeightRegular];
-    self.pitchValueLabel.textAlignment = NSTextAlignmentRight;
-    [self.scrollView addSubview:self.pitchValueLabel];
+    self.selectedEffect = EZEffectKindNone;
+    self.effectSliderValues = [NSMutableDictionary dictionary];
+    NSArray<NSDictionary *> *chipSpecs = @[
+        @{@"kind": @(EZEffectKindPitch),      @"title": NSLocalizedString(@"EZTTSEdit.Pitch", nil),      @"image": @"waveform",                        @"color": EZEditElectricBlue()},
+        @{@"kind": @(EZEffectKindReverb),     @"title": NSLocalizedString(@"EZTTSEdit.Reverb", nil),     @"image": @"circle.dashed",                   @"color": [UIColor systemPurpleColor]},
+        @{@"kind": @(EZEffectKindEcho),       @"title": NSLocalizedString(@"EZTTSEdit.Echo", nil),       @"image": @"waveform.path.ecg.rectangle",     @"color": [UIColor systemOrangeColor]},
+        @{@"kind": @(EZEffectKindEQ),         @"title": @"EQ",                                            @"image": @"slider.horizontal.3",             @"color": [UIColor systemTealColor]},
+        @{@"kind": @(EZEffectKindFilter),     @"title": NSLocalizedString(@"EZTTSEdit.Filter", nil),     @"image": @"line.3.horizontal.decrease.circle", @"color": [UIColor systemIndigoColor]},
+        @{@"kind": @(EZEffectKindReverse),    @"title": NSLocalizedString(@"EZTTSEdit.Reverse", nil),    @"image": @"arrow.left.arrow.right",          @"color": [UIColor systemPinkColor]},
+        @{@"kind": @(EZEffectKindCompressor), @"title": NSLocalizedString(@"EZTTSEdit.Compressor", nil), @"image": @"arrow.down.right.and.arrow.up.left", @"color": [UIColor systemGreenColor]},
+        @{@"kind": @(EZEffectKindOverdub),    @"title": NSLocalizedString(@"EZTTSEdit.Overdub", nil),    @"image": @"mic.fill",                        @"color": [UIColor systemRedColor]},
+    ];
+    NSMutableArray<UIButton *> *chips = [NSMutableArray array];
+    NSMutableArray<UIColor *> *chipColors = [NSMutableArray array];
+    for (NSDictionary *spec in chipSpecs) {
+        UIButton *chip = [self smallActionButtonWithTitle:spec[@"title"]
+                                              systemImage:spec[@"image"]
+                                                    color:spec[@"color"]];
+        chip.hidden = NO;
+        chip.tag = [spec[@"kind"] integerValue];
+        [chip addTarget:self action:@selector(handleEffectChipTapped:)
+       forControlEvents:UIControlEventTouchUpInside];
+        [self.scrollView addSubview:chip];
+        [chips addObject:chip];
+        [chipColors addObject:spec[@"color"]];
+    }
+    self.effectChips = chips;
+    self.effectChipColors = chipColors;
 
-    self.pitchSlider = [[UISlider alloc] init];
-    self.pitchSlider.minimumValue = -1200; // cents: -12 semitones
-    self.pitchSlider.maximumValue = 1200;  // +12 semitones
-    self.pitchSlider.value = 0;
-    self.pitchSlider.tintColor = EZEditElectricBlue();
-    self.pitchSlider.minimumValueImage = [UIImage systemImageNamed:@"arrow.down"];
-    self.pitchSlider.maximumValueImage = [UIImage systemImageNamed:@"arrow.up"];
-    [self.pitchSlider addTarget:self action:@selector(handlePitchSliderChanged:) forControlEvents:UIControlEventValueChanged];
-    [self.scrollView addSubview:self.pitchSlider];
-    [self updatePitchValueLabel];
+    self.effectsHintLabel = [[UILabel alloc] init];
+    self.effectsHintLabel.font = [UIFont systemFontOfSize:13];
+    self.effectsHintLabel.textColor = [UIColor secondaryLabelColor];
+    self.effectsHintLabel.numberOfLines = 0;
+    self.effectsHintLabel.text = NSLocalizedString(@"EZTTSEdit.TapAnEffectToOpenItsControls", nil);
+    [self.scrollView addSubview:self.effectsHintLabel];
 
-    self.applyPitchButton = [self actionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.ApplyPitchShift", nil) systemImage:@"waveform"];
-    [self.applyPitchButton addTarget:self action:@selector(handlePitchApplyTapped) forControlEvents:UIControlEventTouchUpInside];
-    [self.scrollView addSubview:self.applyPitchButton];
+    // The one panel every effect shares; configureEffectPanel shows
+    // only the rows the selected effect needs.
+    self.effectPanel = [[UIView alloc] init];
+    self.effectPanel.backgroundColor = [EZTheme cardColor];
+    self.effectPanel.layer.cornerRadius = 12;
+    self.effectPanel.layer.borderWidth = 1.0;
+    self.effectPanel.layer.borderColor = [EZEditElectricBlue() colorWithAlphaComponent:0.35].CGColor;
+    self.effectPanel.hidden = YES;
+    [self.scrollView addSubview:self.effectPanel];
 
-    self.reverbButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Reverb", nil) systemImage:@"circle.dashed" color:[UIColor systemPurpleColor]];
-    self.reverbButton.hidden = NO; // unlike the range-tools row, these three are always available
-    [self.reverbButton addTarget:self action:@selector(handleReverbTapped) forControlEvents:UIControlEventTouchUpInside];
-    [self.scrollView addSubview:self.reverbButton];
+    self.effectStatusLabel = [[UILabel alloc] init];
+    self.effectStatusLabel.font = [UIFont systemFontOfSize:13];
+    self.effectStatusLabel.textColor = [UIColor secondaryLabelColor];
+    self.effectStatusLabel.numberOfLines = 0;
+    [self.effectPanel addSubview:self.effectStatusLabel];
 
-    self.echoButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Echo", nil) systemImage:@"waveform.path.ecg.rectangle" color:[UIColor systemOrangeColor]];
-    self.echoButton.hidden = NO;
-    [self.echoButton addTarget:self action:@selector(handleEchoTapped) forControlEvents:UIControlEventTouchUpInside];
-    [self.scrollView addSubview:self.echoButton];
+    NSMutableArray<UILabel *> *names = [NSMutableArray array];
+    NSMutableArray<UILabel *> *values = [NSMutableArray array];
+    NSMutableArray<UISlider *> *sliders = [NSMutableArray array];
+    for (NSInteger row = 0; row < 3; row++) {
+        UILabel *name = [[UILabel alloc] init];
+        name.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+        name.numberOfLines = 1;
+        [self.effectPanel addSubview:name];
+        [names addObject:name];
+        UILabel *value = [[UILabel alloc] init];
+        value.font = [UIFont monospacedDigitSystemFontOfSize:13 weight:UIFontWeightRegular];
+        value.textAlignment = NSTextAlignmentRight;
+        value.numberOfLines = 1;
+        [self.effectPanel addSubview:value];
+        [values addObject:value];
+        UISlider *slider = [[UISlider alloc] init];
+        slider.tag = row;
+        slider.tintColor = EZEditElectricBlue();
+        [slider addTarget:self action:@selector(handleEffectSliderChanged:)
+         forControlEvents:UIControlEventValueChanged];
+        [self.effectPanel addSubview:slider];
+        [sliders addObject:slider];
+    }
+    self.effectSliderNameLabels = names;
+    self.effectSliderValueLabels = values;
+    self.effectSliders = sliders;
 
-    self.eqButton = [self smallActionButtonWithTitle:@"EQ" systemImage:@"slider.horizontal.3" color:[UIColor systemTealColor]];
-    self.eqButton.hidden = NO;
-    [self.eqButton addTarget:self action:@selector(handleEQTapped) forControlEvents:UIControlEventTouchUpInside];
-    [self.scrollView addSubview:self.eqButton];
+    NSMutableArray<UIButton *> *presets = [NSMutableArray array];
+    NSArray<NSString *> *presetTitles = @[
+        NSLocalizedString(@"EZTTSEdit.BassBoost", nil),
+        NSLocalizedString(@"EZTTSEdit.TrebleBoost", nil),
+        NSLocalizedString(@"EZTTSEdit.VocalClarity", nil),
+    ];
+    for (NSInteger i = 0; i < 3; i++) {
+        UIButton *preset = [self smallActionButtonWithTitle:presetTitles[i]
+                                                systemImage:@"slider.horizontal.3"
+                                                      color:[UIColor systemTealColor]];
+        preset.hidden = YES;
+        preset.tag = i;
+        [preset addTarget:self action:@selector(handleEQPresetTapped:)
+         forControlEvents:UIControlEventTouchUpInside];
+        [self.effectPanel addSubview:preset];
+        [presets addObject:preset];
+    }
+    self.eqPresetButtons = presets;
 
+    self.overdubRecordButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Record", nil)
+                                                    systemImage:@"record.circle"
+                                                          color:[UIColor systemRedColor]];
+    self.overdubRecordButton.hidden = YES;
+    [self.overdubRecordButton addTarget:self action:@selector(handleOverdubRecordTapped)
+                       forControlEvents:UIControlEventTouchUpInside];
+    [self.effectPanel addSubview:self.overdubRecordButton];
+
+    self.effectPreviewButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Preview", nil)
+                                                    systemImage:@"play.fill"
+                                                          color:[UIColor systemGreenColor]];
+    self.effectPreviewButton.hidden = NO;
+    [self.effectPreviewButton addTarget:self action:@selector(handleEffectPreviewTapped)
+                       forControlEvents:UIControlEventTouchUpInside];
+    [self.effectPanel addSubview:self.effectPreviewButton];
+
+    NSString *applyTitle = [NSLocalizedString(@"EZTTSEdit.Apply", nil)
+        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    self.effectApplyButton = [self smallActionButtonWithTitle:applyTitle
+                                                  systemImage:@"checkmark"
+                                                        color:EZEditElectricBlue()];
+    self.effectApplyButton.hidden = NO;
+    [self.effectApplyButton addTarget:self action:@selector(handleEffectApplyTapped)
+                     forControlEvents:UIControlEventTouchUpInside];
+    [self.effectPanel addSubview:self.effectApplyButton];
+
+    [self setupNoiseSection];
+}
+
+- (void)handleEffectChipTapped:(UIButton *)chip {
+    if (self.overdubRecorder.isRecording) return;
+    // Tapping the open chip closes its panel; any other chip swaps
+    // the panel to that effect (values are kept per effect).
+    self.selectedEffect = (self.selectedEffect == chip.tag)
+        ? EZEffectKindNone : (EZEffectKind)chip.tag;
+    [self.effectPreviewDebounceTimer invalidate];
+    self.effectPreviewDebounceTimer = nil;
+    self.effectPreviewGeneration++;
+    [self configureEffectPanel];
+}
+
+- (void)configureEffectPanel {
+    BOOL open = self.selectedEffect != EZEffectKindNone;
+    self.effectPanel.hidden = !open;
+    self.effectsHintLabel.hidden = open;
+    for (NSUInteger i = 0; i < self.effectChips.count; i++) {
+        UIButton *chip = self.effectChips[i];
+        UIButtonConfiguration *config = chip.configuration;
+        CGFloat alpha = (open && chip.tag == self.selectedEffect) ? 0.50 : 0.16;
+        config.baseBackgroundColor = [self.effectChipColors[i] colorWithAlphaComponent:alpha];
+        chip.configuration = config;
+    }
+    if (!open) { [self.view setNeedsLayout]; return; }
+
+    switch (self.selectedEffect) {
+        case EZEffectKindFilter:
+            self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.FilterHint", nil); break;
+        case EZEffectKindReverse:
+            self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.ReverseHint", nil); break;
+        case EZEffectKindOverdub:
+            self.effectStatusLabel.text = self.overdubTakeURL
+                ? NSLocalizedString(@"EZTTSEdit.OverdubReady", nil)
+                : NSLocalizedString(@"EZTTSEdit.OverdubHint", nil); break;
+        case EZEffectKindEQ:
+            self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.ChooseAnEqPreset", nil); break;
+        default:
+            self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.PreviewThenApply", nil); break;
+    }
+
+    NSInteger rows = [self effectSliderCountForKind:self.selectedEffect];
+    for (NSInteger row = 0; row < 3; row++) {
+        BOOL visible = row < rows;
+        self.effectSliderNameLabels[row].hidden = !visible;
+        self.effectSliderValueLabels[row].hidden = !visible;
+        self.effectSliders[row].hidden = !visible;
+        if (visible) [self configureEffectSliderRow:row];
+    }
+    for (UIButton *preset in self.eqPresetButtons) {
+        preset.hidden = self.selectedEffect != EZEffectKindEQ;
+    }
+    self.overdubRecordButton.hidden = self.selectedEffect != EZEffectKindOverdub;
+    [self updateEffectSliderValueLabels];
+    [self updateEffectApplyEnabled];
+    [self.view setNeedsLayout];
+}
+
+- (NSInteger)effectSliderCountForKind:(EZEffectKind)kind {
+    switch (kind) {
+        case EZEffectKindPitch: case EZEffectKindFilter:
+        case EZEffectKindOverdub: return 1;
+        case EZEffectKindReverb: return 2;
+        case EZEffectKindEcho: case EZEffectKindEQ:
+        case EZEffectKindCompressor: return 3;
+        default: return 0; // Reverse: Preview / Apply only
+    }
+}
+
+- (NSString *)effectValueKeyForKind:(EZEffectKind)kind row:(NSInteger)row {
+    return [NSString stringWithFormat:@"%ld-%ld", (long)kind, (long)row];
+}
+
+- (float)effectSliderValueForKind:(EZEffectKind)kind row:(NSInteger)row {
+    return self.effectSliders[row].value;
+}
+
+/// Range, default, and name for one slider row of the open effect.
+/// A value the user already set for this effect wins over the default,
+/// so switching chips and back keeps their settings.
+- (void)configureEffectSliderRow:(NSInteger)row {
+    EZEffectKind kind = self.selectedEffect;
+    UISlider *slider = self.effectSliders[row];
+    UILabel *name = self.effectSliderNameLabels[row];
+    float minValue = 0, maxValue = 100, defaultValue = 0;
+    switch (kind) {
+        case EZEffectKindPitch:
+            name.text = NSLocalizedString(@"EZTTSEdit.Pitch", nil);
+            minValue = -1200; maxValue = 1200; defaultValue = 0; break;
+        case EZEffectKindReverb:
+            if (row == 0) { name.text = NSLocalizedString(@"EZTTSEdit.WetMix", nil); defaultValue = 35; }
+            else { name.text = NSLocalizedString(@"EZTTSEdit.RoomSize", nil); defaultValue = 50; }
+            break;
+        case EZEffectKindEcho:
+            if (row == 0) { name.text = NSLocalizedString(@"EZTTSEdit.DelayTime", nil);
+                            minValue = 0.05f; maxValue = 1.0f; defaultValue = 0.32f; }
+            else if (row == 1) { name.text = NSLocalizedString(@"EZTTSEdit.Feedback", nil);
+                                 maxValue = 80; defaultValue = 32; }
+            else { name.text = NSLocalizedString(@"EZTTSEdit.WetMix", nil);
+                   maxValue = 80; defaultValue = 30; }
+            break;
+        case EZEffectKindEQ:
+            name.text = NSLocalizedString(row == 0 ? @"EZTTSEdit.Bass"
+                                        : row == 1 ? @"EZTTSEdit.Mid"
+                                                   : @"EZTTSEdit.Treble", nil);
+            minValue = -12; maxValue = 12; defaultValue = 0; break;
+        case EZEffectKindFilter:
+            name.text = NSLocalizedString(@"EZTTSEdit.Filter", nil);
+            minValue = -100; maxValue = 100; defaultValue = 0; break;
+        case EZEffectKindCompressor:
+            if (row == 0) { name.text = NSLocalizedString(@"EZTTSEdit.Threshold", nil);
+                            minValue = -40; maxValue = 0; defaultValue = -18; }
+            else if (row == 1) { name.text = NSLocalizedString(@"EZTTSEdit.Ratio", nil);
+                                 minValue = 1; maxValue = 10; defaultValue = 3; }
+            else { name.text = NSLocalizedString(@"EZTTSEdit.MakeupGain", nil);
+                   maxValue = 12; defaultValue = 0; }
+            break;
+        case EZEffectKindOverdub:
+            name.text = NSLocalizedString(@"EZTTSEdit.RecordingLevel", nil);
+            maxValue = 150; defaultValue = 100; break;
+        default: break;
+    }
+    slider.minimumValue = minValue;
+    slider.maximumValue = maxValue;
+    NSNumber *saved = self.effectSliderValues[[self effectValueKeyForKind:kind row:row]];
+    slider.value = saved ? saved.floatValue : defaultValue;
+}
+
+/// Bipolar filter cutoff for a slider value: left of center is a
+/// high-pass whose cutoff rises toward the left edge (60 Hz → 3 kHz),
+/// right of center is a low-pass whose cutoff falls toward the right
+/// edge (12 kHz → 200 Hz), and the center dead zone is no filter.
+- (float)filterCutoffForSliderValue:(float)value {
+    float amount = MIN(1.0f, fabsf(value) / 100.0f);
+    if (value < 0) return 60.0f * powf(50.0f, amount);
+    return 12000.0f * powf(200.0f / 12000.0f, amount);
+}
+
+- (void)updateEffectSliderValueLabels {
+    EZEffectKind kind = self.selectedEffect;
+    NSInteger rows = [self effectSliderCountForKind:kind];
+    for (NSInteger row = 0; row < rows; row++) {
+        float value = self.effectSliders[row].value;
+        NSString *text = nil;
+        switch (kind) {
+            case EZEffectKindPitch:
+                text = [NSString stringWithFormat:@"%+.1f st", value / 100.0f]; break;
+            case EZEffectKindEcho:
+                text = row == 0 ? [NSString stringWithFormat:@"%.2f s", value]
+                                : [NSString stringWithFormat:@"%.0f%%", value]; break;
+            case EZEffectKindEQ:
+                text = [NSString stringWithFormat:@"%+.0f dB", value]; break;
+            case EZEffectKindFilter:
+                if (fabsf(value) < 4.0f) {
+                    text = NSLocalizedString(@"EZTTSEdit.Off", nil);
+                } else {
+                    text = [NSString stringWithFormat:@"%@ %.0f Hz",
+                        NSLocalizedString(value < 0 ? @"EZTTSEdit.HighPass"
+                                                    : @"EZTTSEdit.LowPass", nil),
+                        [self filterCutoffForSliderValue:value]];
+                }
+                break;
+            case EZEffectKindCompressor:
+                text = row == 0 ? [NSString stringWithFormat:@"%.0f dB", value]
+                     : row == 1 ? [NSString stringWithFormat:@"%.1f:1", value]
+                                : [NSString stringWithFormat:@"+%.0f dB", value]; break;
+            default:
+                text = [NSString stringWithFormat:@"%.0f%%", value]; break;
+        }
+        self.effectSliderValueLabels[row].text = text;
+    }
+}
+
+- (void)updateEffectApplyEnabled {
+    BOOL enabled = self.selectedEffect != EZEffectKindOverdub || self.overdubTakeURL != nil;
+    if (self.overdubRecorder.isRecording) enabled = NO;
+    self.effectApplyButton.enabled = enabled;
+    self.effectApplyButton.alpha = enabled ? 1.0 : 0.4;
+}
+
+- (void)handleEffectSliderChanged:(UISlider *)slider {
+    // Snap the bipolar filter (and pitch) into the center dead zone so
+    // "no effect" is easy to land on exactly.
+    if ((self.selectedEffect == EZEffectKindFilter && fabsf(slider.value) < 4.0f) ||
+        (self.selectedEffect == EZEffectKindPitch && fabsf(slider.value) < 25.0f)) {
+        slider.value = 0;
+    }
+    self.effectSliderValues[[self effectValueKeyForKind:self.selectedEffect row:slider.tag]] =
+        @(slider.value);
+    [self updateEffectSliderValueLabels];
+    // Audition the new setting: a preview render is debounced so a
+    // drag renders once it settles, then plays the selection.
+    [self scheduleEffectPreview];
+}
+
+- (void)handleEQPresetTapped:(UIButton *)preset {
+    // Presets stage the three band sliders (and preview); Apply bakes.
+    float gains[3][3] = {{8, 0, -2}, {-2, 0, 8}, {-3, 4, 3}};
+    for (NSInteger row = 0; row < 3; row++) {
+        self.effectSliders[row].value = gains[preset.tag][row];
+        self.effectSliderValues[[self effectValueKeyForKind:EZEffectKindEQ row:row]] =
+            @(gains[preset.tag][row]);
+    }
+    [self updateEffectSliderValueLabels];
+    [self scheduleEffectPreview];
+}
+
+- (void)scheduleEffectPreview {
+    if (self.selectedEffect == EZEffectKindNone || self.overdubRecorder.isRecording) return;
+    if (self.selectedEffect == EZEffectKindOverdub && !self.overdubTakeURL) return;
+    [self.effectPreviewDebounceTimer invalidate];
+    self.effectPreviewDebounceTimer =
+        [NSTimer scheduledTimerWithTimeInterval:0.45
+                                         target:self
+                                       selector:@selector(effectPreviewDebounceFired:)
+                                       userInfo:nil
+                                        repeats:NO];
+    [[NSRunLoop mainRunLoop] addTimer:self.effectPreviewDebounceTimer
+                              forMode:NSRunLoopCommonModes];
+}
+
+- (void)effectPreviewDebounceFired:(NSTimer *)timer {
+    self.effectPreviewDebounceTimer = nil;
+    [self renderEffectPreview];
+}
+
+- (void)handleEffectPreviewTapped {
+    [self.effectPreviewDebounceTimer invalidate];
+    self.effectPreviewDebounceTimer = nil;
+    [self renderEffectPreview];
+}
+
+/// AVAudioUnit(s) for the open effect at its current slider values, or
+/// nil when the setting is a no-op (pitch/filter centered) or the
+/// effect is buffer-based (reverse/compressor/overdub).
+- (NSArray<AVAudioUnit *> *)effectNodesForSelectedEffectTailSeconds:(NSTimeInterval *)tailSeconds {
+    *tailSeconds = 0.2;
+    switch (self.selectedEffect) {
+        case EZEffectKindPitch: {
+            float cents = [self effectSliderValueForKind:EZEffectKindPitch row:0];
+            if (fabsf(cents) < 1.0f) return nil;
+            AVAudioUnitTimePitch *pitch = [[AVAudioUnitTimePitch alloc] init];
+            pitch.pitch = cents;
+            pitch.rate = 1.0;
+            return @[pitch];
+        }
+        case EZEffectKindReverb: {
+            AVAudioUnitReverb *reverb = [[AVAudioUnitReverb alloc] init];
+            float room = [self effectSliderValueForKind:EZEffectKindReverb row:1];
+            AVAudioUnitReverbPreset preset = room < 20 ? AVAudioUnitReverbPresetSmallRoom
+                : room < 40 ? AVAudioUnitReverbPresetMediumRoom
+                : room < 60 ? AVAudioUnitReverbPresetLargeRoom
+                : room < 80 ? AVAudioUnitReverbPresetMediumHall
+                            : AVAudioUnitReverbPresetCathedral;
+            [reverb loadFactoryPreset:preset];
+            reverb.wetDryMix = [self effectSliderValueForKind:EZEffectKindReverb row:0];
+            *tailSeconds = 2.5;
+            return @[reverb];
+        }
+        case EZEffectKindEcho: {
+            AVAudioUnitDelay *delay = [[AVAudioUnitDelay alloc] init];
+            delay.delayTime = [self effectSliderValueForKind:EZEffectKindEcho row:0];
+            delay.feedback = [self effectSliderValueForKind:EZEffectKindEcho row:1];
+            delay.lowPassCutoff = 15000;
+            delay.wetDryMix = [self effectSliderValueForKind:EZEffectKindEcho row:2];
+            *tailSeconds = 2.0;
+            return @[delay];
+        }
+        case EZEffectKindEQ: {
+            AVAudioUnitEQ *eq = [[AVAudioUnitEQ alloc] initWithNumberOfBands:3];
+            float frequencies[3] = {200, 1000, 6000};
+            AVAudioUnitEQFilterType types[3] = {AVAudioUnitEQFilterTypeLowShelf,
+                                                AVAudioUnitEQFilterTypeParametric,
+                                                AVAudioUnitEQFilterTypeHighShelf};
+            for (NSInteger band = 0; band < 3; band++) {
+                AVAudioUnitEQFilterParameters *params = eq.bands[band];
+                params.filterType = types[band];
+                params.frequency = frequencies[band];
+                params.bandwidth = 1.0;
+                params.gain = [self effectSliderValueForKind:EZEffectKindEQ row:band];
+                params.bypass = NO;
+            }
+            return @[eq];
+        }
+        case EZEffectKindFilter: {
+            float value = [self effectSliderValueForKind:EZEffectKindFilter row:0];
+            if (fabsf(value) < 4.0f) return nil;
+            AVAudioUnitEQ *filter = [[AVAudioUnitEQ alloc] initWithNumberOfBands:1];
+            AVAudioUnitEQFilterParameters *params = filter.bands[0];
+            params.filterType = value < 0 ? AVAudioUnitEQFilterTypeHighPass
+                                          : AVAudioUnitEQFilterTypeLowPass;
+            params.frequency = [self filterCutoffForSliderValue:value];
+            params.bandwidth = 0.7;
+            params.gain = 0;
+            params.bypass = NO;
+            return @[filter];
+        }
+        default:
+            return nil;
+    }
+}
+
+- (void)playEffectPreviewURL:(NSURL *)url {
+    if (!url) return;
+    [[EZMediaPlayerManager sharedManager] stop];
+    [self.previewPlayer stop];
+    NSError *sessionError = nil;
+    if (!EZActivatePlaybackAudioSession(&sessionError)) {
+        self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.PreviewFailed", nil);
+        [self.view setNeedsLayout];
+        return;
+    }
+    AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil];
+    if (!player) {
+        self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.PreviewFailed", nil);
+        [self.view setNeedsLayout];
+        return;
+    }
+    player.delegate = self;
+    player.enableRate = YES;
+    player.rate = 1.0; // audition the effect itself, not the speed staging
+    // Preview renders carry the whole clip with only the selection
+    // effected (partial) or the whole clip effected (full span), so
+    // the markers bound playback exactly like any other preview.
+    player.currentTime = [self selectionStartTimeForPlayer:player];
+    self.previewPlayer = player;
+    [player play];
+    [self startPlaybackTimer];
+    [self updatePlayhead];
+    [self refreshTransportBar];
+}
+
+/// Renders the open effect at its current settings to a temp file and
+/// plays the selection — the clip itself is untouched until Apply.
+- (void)renderEffectPreview {
+    EZEffectKind kind = self.selectedEffect;
+    if (kind == EZEffectKindNone || self.overdubRecorder.isRecording) return;
+    if (kind == EZEffectKindOverdub && !self.overdubTakeURL) {
+        // Nothing recorded yet: Preview plays the selection to sing over.
+        [self startScrubPreviewFromFraction:self.rangeSelector.startFraction];
+        return;
+    }
+    NSUInteger generation = ++self.effectPreviewGeneration;
+    NSUInteger clipGeneration = self.clipEditGeneration;
+    __weak typeof(self) weakSelf = self;
+    void (^finish)(NSURL *, EZTTSManifestEntry *, NSError *) =
+        ^(NSURL *url, EZTTSManifestEntry *entry, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (generation != weakSelf.effectPreviewGeneration ||
+                clipGeneration != weakSelf.clipEditGeneration) return;
+            if (error || !url) {
+                weakSelf.effectStatusLabel.text =
+                    NSLocalizedString(@"EZTTSEdit.PreviewFailed", nil);
+                [weakSelf.view setNeedsLayout];
+                return;
+            }
+            [weakSelf playEffectPreviewURL:url];
+        });
+    };
+    if (kind == EZEffectKindReverse || kind == EZEffectKindCompressor) {
+        [self renderTransformedEffect:kind previewOnly:YES completion:finish];
+        return;
+    }
+    if (kind == EZEffectKindOverdub) {
+        [self renderOverdubMixPreviewOnly:YES completion:finish];
+        return;
+    }
+    NSTimeInterval tail = 0;
+    NSArray<AVAudioUnit *> *nodes = [self effectNodesForSelectedEffectTailSeconds:&tail];
+    if (!nodes) { // centered pitch/filter: the preview is the dry selection
+        [self startScrubPreviewFromFraction:self.rangeSelector.startFraction];
+        return;
+    }
+    [self renderEffectNodes:nodes tailSeconds:tail frameScale:1.0
+             selectionStart:self.rangeSelector.startFraction
+               selectionEnd:self.rangeSelector.endFraction
+                previewOnly:YES completion:finish];
+}
+
+- (void)handleEffectApplyTapped {
+    EZEffectKind kind = self.selectedEffect;
+    if (kind == EZEffectKindNone || self.overdubRecorder.isRecording) return;
+    [self.effectPreviewDebounceTimer invalidate];
+    self.effectPreviewDebounceTimer = nil;
+    self.effectPreviewGeneration++;
+
+    if (kind == EZEffectKindOverdub && !self.overdubTakeURL) {
+        self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.OverdubHint", nil);
+        [self.view setNeedsLayout];
+        return;
+    }
+    BOOL bufferEffect = kind == EZEffectKindReverse ||
+                        kind == EZEffectKindCompressor ||
+                        kind == EZEffectKindOverdub;
+    NSTimeInterval tail = 0;
+    NSArray<AVAudioUnit *> *nodes = bufferEffect
+        ? nil : [self effectNodesForSelectedEffectTailSeconds:&tail];
+    if (!bufferEffect && !nodes) {
+        self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.NoChangeToApply", nil);
+        [self.view setNeedsLayout];
+        return;
+    }
+
+    self.auditionAfterEdit = YES;
+    [self beginEffectUI];
+    __weak typeof(self) weakSelf = self;
+    void (^finish)(NSURL *, EZTTSManifestEntry *, NSError *) =
+        ^(NSURL *url, EZTTSManifestEntry *entry, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!error && kind == EZEffectKindOverdub) {
+                // The take is baked in; a second Apply must not stack it.
+                weakSelf.overdubTakeURL = nil;
+                weakSelf.effectStatusLabel.text =
+                    NSLocalizedString(@"EZTTSEdit.OverdubHint", nil);
+                [weakSelf.view setNeedsLayout];
+            }
+            [weakSelf endExportUIWithEntry:entry error:error];
+        });
+    };
+    if (kind == EZEffectKindOverdub) {
+        [self renderOverdubMixPreviewOnly:NO completion:finish];
+    } else if (bufferEffect) {
+        [self renderTransformedEffect:kind previewOnly:NO completion:finish];
+    } else {
+        [self renderEffectNodes:nodes tailSeconds:tail frameScale:1.0
+                 selectionStart:self.rangeSelector.startFraction
+                   selectionEnd:self.rangeSelector.endFraction
+                    previewOnly:NO completion:finish];
+    }
+}
+
+#pragma mark - Reverse / compressor (selection buffer transform)
+
+/// Reads the clip, transforms only the marked region in a copy
+/// (whole clip at full span), then either writes a preview file or
+/// bakes in place through replaceEditedAudioData (undo snapshot).
+- (void)renderTransformedEffect:(EZEffectKind)kind
+                    previewOnly:(BOOL)previewOnly
+                     completion:(void (^)(NSURL * _Nullable,
+                                          EZTTSManifestEntry * _Nullable,
+                                          NSError * _Nullable))completion {
+    NSURL *sourceURL = self.audioURL;
+    CGFloat startFraction = self.rangeSelector.startFraction;
+    CGFloat endFraction = self.rangeSelector.endFraction;
+    float thresholdDb = [self effectSliderValueForKind:EZEffectKindCompressor row:0];
+    float ratio = MAX(1.0f, [self effectSliderValueForKind:EZEffectKindCompressor row:1]);
+    float makeupDb = [self effectSliderValueForKind:EZEffectKindCompressor row:2];
+
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        NSError *openError = nil;
+        AVAudioFile *sourceFile = [[AVAudioFile alloc] initForReading:sourceURL error:&openError];
+        if (!sourceFile) { completion(nil, nil, openError); return; }
+        AVAudioFormat *format = sourceFile.processingFormat;
+        AVAudioFrameCount frameCount = (AVAudioFrameCount)sourceFile.length;
+        AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format
+                                                                 frameCapacity:frameCount];
+        NSError *readError = nil;
+        if (!buffer || ![sourceFile readIntoBuffer:buffer error:&readError]) {
+            completion(nil, nil, readError ?:
+                [self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]);
+            return;
+        }
+        buffer.frameLength = frameCount;
+        if (!buffer.floatChannelData || frameCount == 0) {
+            completion(nil, nil,
+                [self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]);
+            return;
+        }
+        AVAudioFrameCount startFrame = (AVAudioFrameCount)round(frameCount *
+            MAX(0.0, MIN(1.0, startFraction)));
+        AVAudioFrameCount endFrame = MIN((AVAudioFrameCount)round(frameCount *
+            MAX(0.0, MIN(1.0, endFraction))), frameCount);
+        if (startFrame >= endFrame) { startFrame = 0; endFrame = frameCount; }
+
+        if (kind == EZEffectKindReverse) {
+            AVAudioFrameCount region = endFrame - startFrame;
+            for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
+                float *samples = buffer.floatChannelData[ch];
+                for (AVAudioFrameCount i = 0; i < region / 2; i++) {
+                    float held = samples[startFrame + i];
+                    samples[startFrame + i] = samples[endFrame - 1 - i];
+                    samples[endFrame - 1 - i] = held;
+                }
+            }
+        } else { // Compressor: linked envelope, gain from threshold/ratio
+            double sampleRate = format.sampleRate > 0 ? format.sampleRate : 44100;
+            float attackCoeff = expf(-1.0f / (0.005f * (float)sampleRate));
+            float releaseCoeff = expf(-1.0f / (0.150f * (float)sampleRate));
+            float envelope = 0;
+            for (AVAudioFrameCount i = startFrame; i < endFrame; i++) {
+                float peak = 0;
+                for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
+                    peak = MAX(peak, fabsf(buffer.floatChannelData[ch][i]));
+                }
+                float coeff = peak > envelope ? attackCoeff : releaseCoeff;
+                envelope = coeff * envelope + (1.0f - coeff) * peak;
+                float envelopeDb = 20.0f * log10f(MAX(envelope, 1e-9f));
+                float overDb = envelopeDb - thresholdDb;
+                float gainDb = makeupDb;
+                if (overDb > 0) gainDb -= overDb - overDb / ratio;
+                float gain = powf(10.0f, gainDb / 20.0f);
+                for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
+                    float sample = buffer.floatChannelData[ch][i] * gain;
+                    buffer.floatChannelData[ch][i] = MAX(-1.0f, MIN(1.0f, sample));
+                }
+            }
+        }
+        [self finishTransformedBuffer:buffer format:format
+                          previewOnly:previewOnly completion:completion];
+    });
+}
+
+/// Writes a transformed whole-clip buffer to a temp CAF; preview
+/// returns its URL, Apply reads it back and replaces the clip audio
+/// in place (snapshotForUndo inside replaceEditedAudioData).
+- (void)finishTransformedBuffer:(AVAudioPCMBuffer *)buffer
+                         format:(AVAudioFormat *)format
+                    previewOnly:(BOOL)previewOnly
+                     completion:(void (^)(NSURL * _Nullable,
+                                          EZTTSManifestEntry * _Nullable,
+                                          NSError * _Nullable))completion {
+    NSString *tempName = [NSString stringWithFormat:@"effect_%@.caf", NSUUID.UUID.UUIDString];
+    NSURL *outputURL = [NSURL fileURLWithPath:
+        [NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
+    NSError *writeError = nil;
+    AVAudioFile *outputFile = [[AVAudioFile alloc] initForWriting:outputURL
+                                                         settings:format.settings
+                                                     commonFormat:format.commonFormat
+                                                      interleaved:format.isInterleaved
+                                                            error:&writeError];
+    if (!outputFile || ![outputFile writeFromBuffer:buffer error:&writeError]) {
+        completion(nil, nil, writeError ?:
+            [self errorWithCode:-32 message:NSLocalizedString(@"EZTTSEdit.CouldnTReadBackTheProcessed", nil)]);
+        return;
+    }
+    outputFile = nil; // close before reading back / handing to a player
+    if (previewOnly) { completion(outputURL, nil, nil); return; }
+    NSData *audioData = [NSData dataWithContentsOfURL:outputURL];
+    if (!audioData) {
+        completion(nil, nil,
+            [self errorWithCode:-32 message:NSLocalizedString(@"EZTTSEdit.CouldnTReadBackTheProcessed", nil)]);
+        return;
+    }
+    [self replaceEditedAudioData:audioData extension:@"caf"
+                      completion:^(EZTTSManifestEntry *entry, NSError *error) {
+        completion(nil, entry, error);
+    }];
+}
+
+#pragma mark - Overdub (record over the playing selection, then mix)
+
+- (void)setSmallButton:(UIButton *)button title:(NSString *)title {
+    UIButtonConfiguration *config = button.configuration;
+    config.title = title;
+    button.configuration = config;
+}
+
+- (void)handleOverdubRecordTapped {
+    if (self.overdubRecorder.isRecording) {
+        [self stopOverdubRecording];
+        return;
+    }
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    if (session.recordPermission == AVAudioSessionRecordPermissionUndetermined) {
+        __weak typeof(self) weakSelf = self;
+        [session requestRecordPermission:^(BOOL granted) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (granted) [weakSelf startOverdubRecording];
+                else [weakSelf showOverdubMicDenied];
+            });
+        }];
+        return;
+    }
+    if (session.recordPermission != AVAudioSessionRecordPermissionGranted) {
+        [self showOverdubMicDenied];
+        return;
+    }
+    [self startOverdubRecording];
+}
+
+/// Denied mic is a styled in-panel message, never a system alert.
+- (void)showOverdubMicDenied {
+    self.effectStatusLabel.text =
+        NSLocalizedString(@"ElevenLabsClone.MicrophoneDeniedMessage", nil);
+    [self.view setNeedsLayout];
+}
+
+- (void)startOverdubRecording {
+    [[EZMediaPlayerManager sharedManager] stop];
+    [self.previewPlayer stop];
+    self.previewPlayer = nil;
+    [self stopPlaybackTimer];
+
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    NSError *sessionError = nil;
+    [session setCategory:AVAudioSessionCategoryPlayAndRecord
+                    mode:AVAudioSessionModeDefault
+                 options:AVAudioSessionCategoryOptionDefaultToSpeaker
+                   error:&sessionError];
+    [session setActive:YES error:&sessionError];
+    if (sessionError) {
+        self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.PreviewFailed", nil);
+        [self.view setNeedsLayout];
+        return;
+    }
+
+    NSString *tempName = [NSString stringWithFormat:@"overdub_%@.caf", NSUUID.UUID.UUIDString];
+    NSURL *takeURL = [NSURL fileURLWithPath:
+        [NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
+    NSDictionary *settings = @{
+        AVFormatIDKey: @(kAudioFormatLinearPCM),
+        AVSampleRateKey: @48000,
+        AVNumberOfChannelsKey: @1,
+        AVLinearPCMBitDepthKey: @32,
+        AVLinearPCMIsFloatKey: @YES,
+        AVLinearPCMIsBigEndianKey: @NO,
+        AVEncoderAudioQualityKey: @(AVAudioQualityHigh),
+    };
+    NSError *recorderError = nil;
+    AVAudioRecorder *recorder = [[AVAudioRecorder alloc] initWithURL:takeURL
+                                                            settings:settings
+                                                               error:&recorderError];
+    AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:self.audioURL
+                                                                   error:&recorderError];
+    if (!recorder || !player || ![recorder prepareToRecord]) {
+        self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.PreviewFailed", nil);
+        [self.view setNeedsLayout];
+        return;
+    }
+
+    // The take is anchored to the markers as they stand now; moving
+    // them afterwards does not move where the take mixes in.
+    self.overdubStartFraction = self.rangeSelector.startFraction;
+    self.overdubEndFraction = self.rangeSelector.endFraction;
+    self.overdubSourceURL = self.audioURL;
+    self.overdubSourceGeneration = self.clipEditGeneration;
+    self.overdubTakeURL = nil;
+    self.overdubRecorder = recorder;
+    player.delegate = self;
+    player.enableRate = YES;
+    player.rate = 1.0;
+    player.currentTime = [self selectionStartTimeForPlayer:player];
+    [player prepareToPlay];
+    self.previewPlayer = player;
+
+    // Start both on the same clock tick so the take lines up with
+    // the selection start it was sung over.
+    NSTimeInterval delay = 0.15;
+    BOOL recording = [recorder recordAtTime:recorder.deviceCurrentTime + delay];
+    BOOL playing = [player playAtTime:player.deviceCurrentTime + delay];
+    if (!recording) recording = [recorder record];
+    if (!playing) playing = [player play];
+    if (!recording || !playing) {
+        [recorder stop];
+        [player stop];
+        self.overdubRecorder = nil;
+        self.previewPlayer = nil;
+        self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.PreviewFailed", nil);
+        [self.view setNeedsLayout];
+        return;
+    }
+
+    [self setSmallButton:self.overdubRecordButton
+                   title:NSLocalizedString(@"EZTTSEdit.Stop", nil)];
+    self.effectStatusLabel.text = [NSString stringWithFormat:
+        NSLocalizedString(@"EZTTSEdit.RecordingOverdub", nil), @"0:00"];
+    for (UIButton *chip in self.effectChips) chip.enabled = NO;
+    self.effectPreviewButton.enabled = NO;
+    [self updateEffectApplyEnabled];
+    [self startPlaybackTimer];
+    [self.overdubTimer invalidate];
+    self.overdubTimer = [NSTimer scheduledTimerWithTimeInterval:0.25
+                                                          target:self
+                                                        selector:@selector(overdubTimerFired:)
+                                                        userInfo:nil
+                                                         repeats:YES];
+    [[NSRunLoop mainRunLoop] addTimer:self.overdubTimer forMode:NSRunLoopCommonModes];
+    [self.view setNeedsLayout];
+}
+
+- (void)overdubTimerFired:(NSTimer *)timer {
+    if (!self.overdubRecorder.isRecording) return;
+    self.effectStatusLabel.text = [NSString stringWithFormat:
+        NSLocalizedString(@"EZTTSEdit.RecordingOverdub", nil),
+        [self formattedTime:self.overdubRecorder.currentTime]];
+}
+
+- (void)stopOverdubRecording {
+    AVAudioRecorder *recorder = self.overdubRecorder;
+    if (!recorder) return;
+    NSTimeInterval recorded = recorder.currentTime;
+    [recorder stop];
+    [self.overdubTimer invalidate];
+    self.overdubTimer = nil;
+    [self.previewPlayer pause];
+    [self stopPlaybackTimer];
+    [self updatePlayhead];
+    [self refreshTransportBar];
+    NSError *sessionError = nil;
+    EZActivatePlaybackAudioSession(&sessionError);
+    self.overdubRecorder = nil;
+
+    // A take under a tenth of a second is a stray tap, not a take.
+    self.overdubTakeURL = recorded > 0.1 ? recorder.url : nil;
+    [self setSmallButton:self.overdubRecordButton
+                   title:NSLocalizedString(@"EZTTSEdit.Record", nil)];
+    self.effectStatusLabel.text = self.overdubTakeURL
+        ? NSLocalizedString(@"EZTTSEdit.OverdubReady", nil)
+        : NSLocalizedString(@"EZTTSEdit.OverdubHint", nil);
+    for (UIButton *chip in self.effectChips) chip.enabled = YES;
+    self.effectPreviewButton.enabled = YES;
+    [self updateEffectApplyEnabled];
+    [self.view setNeedsLayout];
+}
+
+/// Mixes the recorded take into the clip at the markers it was
+/// recorded over (clamped to the selection end / clip end, linear
+/// resample to the clip rate, short edge fades on the take, region
+/// pulled down only if the sum would clip). Preview writes a temp
+/// file; Apply bakes in place on the undo stack.
+- (void)renderOverdubMixPreviewOnly:(BOOL)previewOnly
+                         completion:(void (^)(NSURL * _Nullable,
+                                              EZTTSManifestEntry * _Nullable,
+                                              NSError * _Nullable))completion {
+    NSURL *takeURL = self.overdubTakeURL;
+    NSURL *sourceURL = self.audioURL;
+    BOOL stale = !takeURL || ![self.overdubSourceURL isEqual:sourceURL] ||
+                 self.overdubSourceGeneration != self.clipEditGeneration;
+    if (stale) {
+        completion(nil, nil,
+            [self errorWithCode:-33 message:NSLocalizedString(@"EZTTSEdit.OverdubHint", nil)]);
+        return;
+    }
+    CGFloat startFraction = self.overdubStartFraction;
+    CGFloat endFraction = self.overdubEndFraction;
+    float level = [self effectSliderValueForKind:EZEffectKindOverdub row:0] / 100.0f;
+
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        NSError *openError = nil;
+        AVAudioFile *sourceFile = [[AVAudioFile alloc] initForReading:sourceURL error:&openError];
+        AVAudioFile *takeFile = [[AVAudioFile alloc] initForReading:takeURL error:&openError];
+        if (!sourceFile || !takeFile) { completion(nil, nil, openError); return; }
+        AVAudioFormat *format = sourceFile.processingFormat;
+        AVAudioFormat *takeFormat = takeFile.processingFormat;
+        AVAudioFrameCount frameCount = (AVAudioFrameCount)sourceFile.length;
+        AVAudioFrameCount takeFrames = (AVAudioFrameCount)takeFile.length;
+        AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format
+                                                                 frameCapacity:frameCount];
+        AVAudioPCMBuffer *takeBuffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:takeFormat
+                                                                     frameCapacity:takeFrames];
+        NSError *readError = nil;
+        if (!buffer || !takeBuffer ||
+            ![sourceFile readIntoBuffer:buffer error:&readError] ||
+            ![takeFile readIntoBuffer:takeBuffer error:&readError]) {
+            completion(nil, nil, readError ?:
+                [self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]);
+            return;
+        }
+        buffer.frameLength = frameCount;
+        takeBuffer.frameLength = takeFrames;
+        if (!buffer.floatChannelData || !takeBuffer.floatChannelData || frameCount == 0) {
+            completion(nil, nil,
+                [self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]);
+            return;
+        }
+        AVAudioFrameCount startFrame = (AVAudioFrameCount)round(frameCount *
+            MAX(0.0, MIN(1.0, startFraction)));
+        AVAudioFrameCount endFrame = MIN((AVAudioFrameCount)round(frameCount *
+            MAX(0.0, MIN(1.0, endFraction))), frameCount);
+        if (startFrame >= endFrame) { startFrame = 0; endFrame = frameCount; }
+        double rateRatio = format.sampleRate > 0
+            ? takeFormat.sampleRate / format.sampleRate : 1.0;
+        AVAudioFrameCount mixFrames = MIN(endFrame - startFrame,
+            (AVAudioFrameCount)(takeFrames / MAX(rateRatio, 0.01)));
+        AVAudioFrameCount fadeFrames = MIN((AVAudioFrameCount)(0.010 * format.sampleRate),
+                                           mixFrames / 2);
+        for (AVAudioFrameCount i = 0; i < mixFrames; i++) {
+            double takePosition = i * rateRatio;
+            AVAudioFrameCount takeIndex = MIN((AVAudioFrameCount)takePosition,
+                                              takeFrames - 1);
+            float fraction = (float)(takePosition - takeIndex);
+            AVAudioFrameCount nextIndex = MIN(takeIndex + 1, takeFrames - 1);
+            float fade = 1.0f;
+            if (fadeFrames > 0 && i < fadeFrames) {
+                fade = MIN(fade, 0.5f - 0.5f * cosf((float)M_PI * i / fadeFrames));
+            }
+            if (fadeFrames > 0 && i >= mixFrames - fadeFrames) {
+                fade = MIN(fade, 0.5f + 0.5f *
+                    cosf((float)M_PI * (i - (mixFrames - fadeFrames)) / fadeFrames));
+            }
+            for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
+                AVAudioChannelCount takeChannel = MIN(ch, takeFormat.channelCount - 1);
+                float sample = takeBuffer.floatChannelData[takeChannel][takeIndex] * (1.0f - fraction) +
+                               takeBuffer.floatChannelData[takeChannel][nextIndex] * fraction;
+                buffer.floatChannelData[ch][startFrame + i] += sample * level * fade;
+            }
+        }
+        float peak = 0;
+        for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
+            for (AVAudioFrameCount i = startFrame; i < startFrame + mixFrames; i++) {
+                peak = MAX(peak, fabsf(buffer.floatChannelData[ch][i]));
+            }
+        }
+        if (peak > 0.99f) {
+            float scale = 0.99f / peak;
+            for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
+                for (AVAudioFrameCount i = startFrame; i < startFrame + mixFrames; i++) {
+                    buffer.floatChannelData[ch][i] *= scale;
+                }
+            }
+        }
+        [self finishTransformedBuffer:buffer format:format
+                          previewOnly:previewOnly completion:completion];
+    });
+}
+
+- (void)setupNoiseSection {
     self.noiseSectionLabel = [self sectionHeaderLabel];
     self.noiseSectionLabel.text = NSLocalizedString(@"EZTTSEdit.NoiseRemoval", nil);
     [self.scrollView addSubview:self.noiseSectionLabel];
@@ -1834,110 +2798,6 @@ static UIColor *EZEditElectricBlue(void) {
     self.noiseCancelButton.hidden = NO;
     [self.noiseCancelButton addTarget:self action:@selector(handleNoiseCancelTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.noisePreviewRow addSubview:self.noiseCancelButton];
-}
-
-- (void)updatePitchValueLabel {
-    float semitones = self.pitchSlider.value / 100.0f;
-    self.pitchValueLabel.text = [NSString stringWithFormat:@"%+.1f st", semitones];
-}
-
-- (void)handlePitchSliderChanged:(UISlider *)slider {
-    [self updatePitchValueLabel];
-}
-
-- (void)handlePitchApplyTapped {
-    if (fabsf(self.pitchSlider.value) < 1) return; // no meaningful shift to apply
-    AVAudioUnitTimePitch *pitchUnit = [[AVAudioUnitTimePitch alloc] init];
-    pitchUnit.pitch = self.pitchSlider.value; // cents — tempo (rate) stays 1.0, untouched
-    pitchUnit.rate = 1.0;
-
-    [self beginEffectUI];
-    [self applyEffectNodes:@[pitchUnit] tailSeconds:0.2 frameScale:1.0
-            selectionStart:self.rangeSelector.startFraction
-              selectionEnd:self.rangeSelector.endFraction
-                completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
-        [self endExportUIWithEntry:newEntry error:error];
-    }];
-}
-
-- (void)handleReverbTapped {
-    AVAudioUnitReverb *reverb = [[AVAudioUnitReverb alloc] init];
-    [reverb loadFactoryPreset:AVAudioUnitReverbPresetMediumHall];
-    reverb.wetDryMix = 35;
-
-    self.auditionAfterEdit = YES;
-    [self beginEffectUI];
-    [self applyEffectNodes:@[reverb] tailSeconds:2.5 frameScale:1.0
-            selectionStart:self.rangeSelector.startFraction
-              selectionEnd:self.rangeSelector.endFraction
-                completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
-        [self endExportUIWithEntry:newEntry error:error];
-    }];
-}
-
-- (void)handleEchoTapped {
-    AVAudioUnitDelay *delay = [[AVAudioUnitDelay alloc] init];
-    delay.delayTime = 0.32;
-    delay.feedback = 32;
-    delay.lowPassCutoff = 15000;
-    delay.wetDryMix = 30;
-
-    self.auditionAfterEdit = YES;
-    [self beginEffectUI];
-    [self applyEffectNodes:@[delay] tailSeconds:2.0 frameScale:1.0
-            selectionStart:self.rangeSelector.startFraction
-              selectionEnd:self.rangeSelector.endFraction
-                completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
-        [self endExportUIWithEntry:newEntry error:error];
-    }];
-}
-
-- (void)handleEQTapped {
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZTTSEdit.ChooseAnEqPreset", nil)
-                                                                      message:nil
-                                                               preferredStyle:UIAlertControllerStyleActionSheet];
-    __weak typeof(self) weakSelf = self;
-    for (NSString *preset in @[@"Bass Boost", @"Treble Boost", @"Vocal Clarity"]) {
-        [sheet addAction:[UIAlertAction actionWithTitle:preset style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-            [weakSelf applyEQPreset:preset];
-        }]];
-    }
-    [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZTTSEdit.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:sheet animated:YES completion:nil];
-}
-
-- (void)applyEQPreset:(NSString *)preset {
-    AVAudioUnitEQ *eq = [[AVAudioUnitEQ alloc] initWithNumberOfBands:3];
-    AVAudioUnitEQFilterParameters *low = eq.bands[0];
-    AVAudioUnitEQFilterParameters *mid = eq.bands[1];
-    AVAudioUnitEQFilterParameters *high = eq.bands[2];
-
-    low.filterType = AVAudioUnitEQFilterTypeLowShelf;
-    low.frequency = 200;
-    low.bypass = NO;
-    mid.filterType = AVAudioUnitEQFilterTypeParametric;
-    mid.frequency = 1000;
-    mid.bandwidth = 1.0;
-    mid.bypass = NO;
-    high.filterType = AVAudioUnitEQFilterTypeHighShelf;
-    high.frequency = 6000;
-    high.bypass = NO;
-
-    if ([preset isEqualToString:@"Bass Boost"]) {
-        low.gain = 8; mid.gain = 0; high.gain = -2;
-    } else if ([preset isEqualToString:@"Treble Boost"]) {
-        low.gain = -2; mid.gain = 0; high.gain = 8;
-    } else { // Vocal Clarity
-        low.gain = -3; mid.gain = 4; high.gain = 3;
-    }
-
-    [self beginEffectUI];
-    [self applyEffectNodes:@[eq] tailSeconds:0.2 frameScale:1.0
-            selectionStart:self.rangeSelector.startFraction
-              selectionEnd:self.rangeSelector.endFraction
-                completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
-        [self endExportUIWithEntry:newEntry error:error];
-    }];
 }
 
 #pragma mark - Noise removal (noise profile + spectral subtraction)
@@ -2228,10 +3088,12 @@ static const NSUInteger kEZNoiseHop = 512;
     self.previewPlayer = nil;
     [self stopPlaybackTimer];
     [self refreshTransportBar];
-    self.applyPitchButton.enabled = NO;
-    self.reverbButton.enabled = NO;
-    self.echoButton.enabled = NO;
-    self.eqButton.enabled = NO;
+    for (UIButton *chip in self.effectChips) chip.enabled = NO;
+    for (UISlider *slider in self.effectSliders) slider.enabled = NO;
+    for (UIButton *preset in self.eqPresetButtons) preset.enabled = NO;
+    self.overdubRecordButton.enabled = NO;
+    self.effectPreviewButton.enabled = NO;
+    self.effectApplyButton.enabled = NO;
     [self beginExportUI];
 }
 
@@ -2250,6 +3112,7 @@ static const NSUInteger kEZNoiseHop = 512;
 /// isn't cut off; `frameScale` scales the rendered region's length for
 /// nodes that change duration (the speed bake renders region/rate frames
 /// and splices it in, shifting what follows); effects pass 1.0.
+/// Apply path kept for the speed bake: render and bake in place.
 - (void)applyEffectNodes:(NSArray<AVAudioUnit *> *)effectNodes
               tailSeconds:(NSTimeInterval)tailSeconds
                frameScale:(CGFloat)frameScale
@@ -2257,20 +3120,40 @@ static const NSUInteger kEZNoiseHop = 512;
              selectionEnd:(CGFloat)selectionEnd
                completion:(void (^)(EZTTSManifestEntry * _Nullable, NSError * _Nullable))completion
 {
+    [self renderEffectNodes:effectNodes tailSeconds:tailSeconds frameScale:frameScale
+             selectionStart:selectionStart selectionEnd:selectionEnd previewOnly:NO
+                 completion:^(NSURL *url, EZTTSManifestEntry *entry, NSError *error) {
+        completion(entry, error);
+    }];
+}
+
+/// previewOnly renders the identical selection compositing to a temp
+/// file and hands back its URL without touching the clip; otherwise
+/// the render replaces the clip audio in place (undo snapshot).
+- (void)renderEffectNodes:(NSArray<AVAudioUnit *> *)effectNodes
+              tailSeconds:(NSTimeInterval)tailSeconds
+               frameScale:(CGFloat)frameScale
+           selectionStart:(CGFloat)selectionStart
+             selectionEnd:(CGFloat)selectionEnd
+              previewOnly:(BOOL)previewOnly
+               completion:(void (^)(NSURL * _Nullable, EZTTSManifestEntry * _Nullable, NSError * _Nullable))completion
+{
     NSURL *sourceURL = self.audioURL;
+    void (^finish)(EZTTSManifestEntry *, NSError *) =
+        ^(EZTTSManifestEntry *entry, NSError *error) { completion(nil, entry, error); };
 
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
         NSError *openError;
         AVAudioFile *sourceFile = [[AVAudioFile alloc] initForReading:sourceURL error:&openError];
-        if (!sourceFile) { [self finishBackgroundWork:completion entry:nil error:openError]; return; }
+        if (!sourceFile) { [self finishBackgroundWork:finish entry:nil error:openError]; return; }
 
         AVAudioFormat *format = sourceFile.processingFormat;
         AVAudioFrameCount sourceFrameCount = (AVAudioFrameCount)sourceFile.length;
         AVAudioPCMBuffer *sourceBuffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:sourceFrameCount];
-        if (!sourceBuffer) { [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]]; return; }
+        if (!sourceBuffer) { [self finishBackgroundWork:finish entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]]; return; }
 
         NSError *readError;
-        if (![sourceFile readIntoBuffer:sourceBuffer error:&readError]) { [self finishBackgroundWork:completion entry:nil error:readError]; return; }
+        if (![sourceFile readIntoBuffer:sourceBuffer error:&readError]) { [self finishBackgroundWork:finish entry:nil error:readError]; return; }
         sourceBuffer.frameLength = sourceFrameCount;
 
         // Marked region, in frames. Full span (within a hair) keeps the
@@ -2286,12 +3169,12 @@ static const NSUInteger kEZNoiseHop = 512;
         AVAudioPCMBuffer *inputBuffer = sourceBuffer;
         if (partial) {
             if (!sourceBuffer.floatChannelData) {
-                [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]];
+                [self finishBackgroundWork:finish entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]];
                 return;
             }
             inputBuffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:regionFrames];
             if (!inputBuffer || !inputBuffer.floatChannelData) {
-                [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]];
+                [self finishBackgroundWork:finish entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]];
                 return;
             }
             for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
@@ -2319,11 +3202,11 @@ static const NSUInteger kEZNoiseHop = 512;
                                                     format:format
                                          maximumFrameCount:4096
                                                      error:&manualRenderError];
-        if (!enabled) { [self finishBackgroundWork:completion entry:nil error:manualRenderError]; return; }
+        if (!enabled) { [self finishBackgroundWork:finish entry:nil error:manualRenderError]; return; }
 
         [engine prepare];
         NSError *startError;
-        if (![engine startAndReturnError:&startError]) { [self finishBackgroundWork:completion entry:nil error:startError]; return; }
+        if (![engine startAndReturnError:&startError]) { [self finishBackgroundWork:finish entry:nil error:startError]; return; }
 
         [player scheduleBuffer:inputBuffer completionHandler:nil];
         [player play];
@@ -2344,7 +3227,7 @@ static const NSUInteger kEZNoiseHop = 512;
             effectedBuffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:totalFramesToRender];
             if (!effectedBuffer || !effectedBuffer.floatChannelData) {
                 [engine stop];
-                [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]];
+                [self finishBackgroundWork:finish entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]];
                 return;
             }
             effectedBuffer.frameLength = totalFramesToRender;
@@ -2364,7 +3247,7 @@ static const NSUInteger kEZNoiseHop = 512;
                                                 commonFormat:format.commonFormat
                                                  interleaved:format.isInterleaved
                                                        error:&writeSetupError];
-            if (!outputFile) { [engine stop]; [self finishBackgroundWork:completion entry:nil error:writeSetupError]; return; }
+            if (!outputFile) { [engine stop]; [self finishBackgroundWork:finish entry:nil error:writeSetupError]; return; }
         }
 
         AVAudioFrameCount framesRendered = 0;
@@ -2415,7 +3298,7 @@ static const NSUInteger kEZNoiseHop = 512;
         }
         [engine stop];
 
-        if (renderLoopError) { [self finishBackgroundWork:completion entry:nil error:renderLoopError]; return; }
+        if (renderLoopError) { [self finishBackgroundWork:finish entry:nil error:renderLoopError]; return; }
 
         if (partial) {
             // Composite: untouched audio outside the markers, effected
@@ -2428,7 +3311,7 @@ static const NSUInteger kEZNoiseHop = 512;
                 : sourceFrameCount - regionFrames + effectedFrames;
             AVAudioPCMBuffer *outputBuffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:outputFrames];
             if (!outputBuffer || !outputBuffer.floatChannelData) {
-                [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]];
+                [self finishBackgroundWork:finish entry:nil error:[self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]];
                 return;
             }
             outputBuffer.frameLength = outputFrames;
@@ -2481,18 +3364,26 @@ static const NSUInteger kEZNoiseHop = 512;
                                                 commonFormat:format.commonFormat
                                                  interleaved:format.isInterleaved
                                                        error:&writeSetupError];
-            if (!outputFile) { [self finishBackgroundWork:completion entry:nil error:writeSetupError]; return; }
+            if (!outputFile) { [self finishBackgroundWork:finish entry:nil error:writeSetupError]; return; }
             NSError *writeError;
             if (![outputFile writeFromBuffer:outputBuffer error:&writeError]) {
-                [self finishBackgroundWork:completion entry:nil error:writeError];
+                [self finishBackgroundWork:finish entry:nil error:writeError];
                 return;
             }
         }
 
-        NSData *audioData = [NSData dataWithContentsOfURL:outputURL];
-        if (!audioData) { [self finishBackgroundWork:completion entry:nil error:[self errorWithCode:-32 message:NSLocalizedString(@"EZTTSEdit.CouldnTReadBackTheProcessed", nil)]]; return; }
+        outputFile = nil; // close before reading back / preview playback
+        NSData *audioData = previewOnly ? nil : [NSData dataWithContentsOfURL:outputURL];
+        if (!previewOnly && !audioData) { [self finishBackgroundWork:finish entry:nil error:[self errorWithCode:-32 message:NSLocalizedString(@"EZTTSEdit.CouldnTReadBackTheProcessed", nil)]]; return; }
 
-        [self replaceEditedAudioData:audioData extension:@"caf" completion:completion];
+        if (previewOnly) {
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(outputURL, nil, nil); });
+            return;
+        }
+        [self replaceEditedAudioData:audioData extension:@"caf"
+                          completion:^(EZTTSManifestEntry *entry, NSError *error) {
+            completion(nil, entry, error);
+        }];
     });
 }
 
@@ -2668,22 +3559,59 @@ static const NSUInteger kEZNoiseHop = 512;
         y = CGRectGetMaxY(self.regenerateWithVoiceButton.frame) + 28;
     }
 
-    // Effects section
+    // Effects section: chip grid, then only the open effect's panel.
     self.effectsSectionLabel.frame = CGRectMake(margin, y, width, 16);
     y = CGRectGetMaxY(self.effectsSectionLabel.frame) + 8;
-    self.pitchValueLabel.frame = CGRectMake(margin, y, 70, 24);
-    self.pitchSlider.frame = CGRectMake(margin + 78, y, width - 78, 24);
-    y = CGRectGetMaxY(self.pitchSlider.frame) + 10;
-    self.applyPitchButton.frame = CGRectMake(margin, y, width, 32);
-    y = CGRectGetMaxY(self.applyPitchButton.frame) + 20;
+    CGFloat chipWidth = (width - 24) / 4.0;
+    CGFloat chipHeight = 64; // icon + two full-size title lines
+    for (NSUInteger i = 0; i < self.effectChips.count; i++) {
+        CGFloat chipX = margin + (i % 4) * (chipWidth + 8);
+        CGFloat chipY = y + (i / 4) * (chipHeight + 8);
+        self.effectChips[i].frame = CGRectMake(chipX, chipY, chipWidth, chipHeight);
+    }
+    y += chipHeight * 2 + 8 + 12;
+    if (self.effectPanel.hidden) {
+        CGSize hintSize = [self.effectsHintLabel sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)];
+        self.effectsHintLabel.frame = CGRectMake(margin, y, width, hintSize.height);
+        y = CGRectGetMaxY(self.effectsHintLabel.frame) + 28;
+    } else {
+        CGFloat panelWidth = width;
+        CGFloat innerWidth = panelWidth - 24;
+        CGFloat panelY = 12;
+        CGSize statusSize = [self.effectStatusLabel sizeThatFits:CGSizeMake(innerWidth, CGFLOAT_MAX)];
+        self.effectStatusLabel.frame = CGRectMake(12, panelY, innerWidth, statusSize.height);
+        panelY = CGRectGetMaxY(self.effectStatusLabel.frame) + 10;
+        NSInteger rows = [self effectSliderCountForKind:self.selectedEffect];
+        for (NSInteger row = 0; row < rows; row++) {
+            self.effectSliderNameLabels[row].frame =
+                CGRectMake(12, panelY, innerWidth - 104, 18);
+            self.effectSliderValueLabels[row].frame =
+                CGRectMake(12 + innerWidth - 100, panelY, 100, 18);
+            self.effectSliders[row].frame = CGRectMake(12, panelY + 18, innerWidth, 24);
+            panelY += 48;
+        }
+        if (self.selectedEffect == EZEffectKindEQ) {
+            CGFloat presetWidth = (innerWidth - 16) / 3.0;
+            for (NSInteger i = 0; i < 3; i++) {
+                self.eqPresetButtons[i].frame =
+                    CGRectMake(12 + i * (presetWidth + 8), panelY, presetWidth, 56);
+            }
+            panelY += 56 + 12;
+        }
+        if (self.selectedEffect == EZEffectKindOverdub) {
+            self.overdubRecordButton.frame = CGRectMake(12, panelY, innerWidth, 52);
+            panelY += 52 + 12;
+        }
+        CGFloat previewWidth = (innerWidth - 8) / 2.0;
+        self.effectPreviewButton.frame = CGRectMake(12, panelY, previewWidth, 52);
+        self.effectApplyButton.frame =
+            CGRectMake(12 + previewWidth + 8, panelY, previewWidth, 52);
+        panelY += 52 + 12;
+        self.effectPanel.frame = CGRectMake(margin, y, panelWidth, panelY);
+        y = CGRectGetMaxY(self.effectPanel.frame) + 28;
+    }
 
-    CGFloat effectButtonWidth = (width - 16) / 3.0;
     CGFloat effectButtonHeight = 56;
-    self.reverbButton.frame = CGRectMake(margin, y, effectButtonWidth, effectButtonHeight);
-    self.echoButton.frame = CGRectMake(margin + effectButtonWidth + 8, y, effectButtonWidth, effectButtonHeight);
-    self.eqButton.frame = CGRectMake(margin + (effectButtonWidth + 8) * 2, y, effectButtonWidth, effectButtonHeight);
-    y += effectButtonHeight + 28;
-
     self.noiseSectionLabel.frame = CGRectMake(margin, y, width, 16);
     y = CGRectGetMaxY(self.noiseSectionLabel.frame) + 8;
     CGSize statusSize = [self.noiseStatusLabel sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)];

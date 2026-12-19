@@ -2916,3 +2916,36 @@
 
 "EZCoinStore.Card.IncludesVIP" = "VIP-Automaten inklusive";
 "EZCoinStore.Card.IncludesSaleFormat" = "%ldX erste Periode • VIP-Automaten";
+
+"EZTTSEdit.Pitch" = "Tonhöhe";
+"EZTTSEdit.Filter" = "Filter";
+"EZTTSEdit.Reverse" = "Umkehren";
+"EZTTSEdit.Compressor" = "Kompressor";
+"EZTTSEdit.Overdub" = "Overdub";
+"EZTTSEdit.Preview" = "Vorschau";
+"EZTTSEdit.TapAnEffectToOpenItsControls" = "Tippe auf einen Effekt, um seine Regler zu öffnen.";
+"EZTTSEdit.WetMix" = "Effektanteil";
+"EZTTSEdit.RoomSize" = "Raumgröße";
+"EZTTSEdit.DelayTime" = "Verzögerungszeit";
+"EZTTSEdit.Feedback" = "Feedback";
+"EZTTSEdit.Bass" = "Bass";
+"EZTTSEdit.Mid" = "Mitten";
+"EZTTSEdit.Treble" = "Höhen";
+"EZTTSEdit.BassBoost" = "Bass-Boost";
+"EZTTSEdit.TrebleBoost" = "Höhen-Boost";
+"EZTTSEdit.VocalClarity" = "Stimmklarheit";
+"EZTTSEdit.HighPass" = "Hochpass";
+"EZTTSEdit.LowPass" = "Tiefpass";
+"EZTTSEdit.FilterHint" = "Links: Hochpass · Mitte: aus · Rechts: Tiefpass";
+"EZTTSEdit.ReverseHint" = "Kehrt das Audio zwischen den Markierungen um. Vorschau, dann Anwenden.";
+"EZTTSEdit.Threshold" = "Schwelle";
+"EZTTSEdit.Ratio" = "Verhältnis";
+"EZTTSEdit.MakeupGain" = "Make-up-Gain";
+"EZTTSEdit.Record" = "Aufnehmen";
+"EZTTSEdit.Stop" = "Stopp";
+"EZTTSEdit.RecordingLevel" = "Aufnahmepegel";
+"EZTTSEdit.OverdubHint" = "Tippe auf Aufnehmen und singe über den Clip, während er ab der Startmarkierung spielt. Kopfhörer sind am besten.";
+"EZTTSEdit.RecordingOverdub" = "Overdub-Aufnahme läuft… %@";
+"EZTTSEdit.OverdubReady" = "Aufnahme fertig. Mische anhören, Pegel anpassen, dann Anwenden — oder neu aufnehmen.";
+"EZTTSEdit.PreviewFailed" = "Vorschau fehlgeschlagen.";
+"EZTTSEdit.NoChangeToApply" = "Keine Änderung anzuwenden — die Mitte bedeutet kein Effekt.";
