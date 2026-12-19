@@ -616,8 +616,35 @@ static UIImage *Rendered(NSString *key, CGSize size, CGFloat gw, CGFloat gh, voi
     return i == NSNotFound ? -1 : (NSInteger)i;
 }
 
+/// Bundled symbol art (Resources/PickerArt/nitro-<name>.jpg.b64), decoded once.
+static UIImage *BundledSymbolImage(NRSymbol symbol) {
+    static NSMutableDictionary<NSNumber *, UIImage *> *images;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ images = [NSMutableDictionary dictionary]; });
+    NSNumber *key = @(symbol);
+    UIImage *image = images[key];
+    if (image) return image;
+    static NSArray<NSString *> *names;
+    names = @[@"cone", @"tire", @"wrench", @"fuel", @"helmet", @"trophy", @"speedo", @"car", @"flag", @"nitro"];
+    NSString *resource = [NSString stringWithFormat:@"nitro-%@.jpg", names[symbol]];
+    NSString *path = [NSBundle.mainBundle pathForResource:resource ofType:@"b64" inDirectory:@"PickerArt"];
+    NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
+    NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+    image = data.length ? [UIImage imageWithData:data] : nil;
+    if (image) images[key] = image;
+    return image;
+}
+
 + (UIImage *)imageForSymbol:(NRSymbol)symbol size:(CGSize)size {
     if (symbol < 0 || symbol >= NRSymbolCount) return nil;
+    UIImage *bundled = BundledSymbolImage(symbol);
+    if (bundled) {
+        return Rendered([NSString stringWithFormat:@"art%d", (int)symbol], size, 100, 100, ^(CGContextRef c) {
+            UIBezierPath *clip = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(1, 1, 98, 98) cornerRadius:12];
+            [clip addClip];
+            [bundled drawInRect:CGRectMake(0, 0, 100, 100)];
+        });
+    }
     return Rendered([NSString stringWithFormat:@"s%d", (int)symbol], size, 100, 100, ^(CGContextRef c) {
         switch (symbol) {
             case NRSymbolCone: DrawCone(c); break;
