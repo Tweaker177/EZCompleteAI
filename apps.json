@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.60",
+          "buildVersion": "7.2.60",
+          "date": "2026-12-19",
+          "localizedDescription": "## What's Changed\n* Commit review fixes for #691-#699 by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/700\n* Nitro Rally: supplied symbol art with dark backgrounds by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/702\n* Now Playing: previous/next track instead of 15s seek by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/703\n* Onboarding offers every dubbing language and preselects the picked one by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/704\n* Dubbing export gate copy: subscription wording by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/705\n\n\n**Full Changelog**: https://github.com/Tweaker177/EZCompleteAI/compare/7.2.59...7.2.60",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.60/EZCompleteUI-7.2.60-release.ipa",
+          "size": 16878466,
+          "sha256": "d2bccc6f0fb80632f383c43aeee3462ed22f165bd62ee53e5d9e616a4a29e406",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.59",
           "buildVersion": "7.2.59",
           "date": "2026-12-18",
