@@ -2914,5 +2914,5 @@
 "EZLedger.ExcludingOff" = "除外: オフ";
 "EZLedger.EmailCopied" = "メールをコピーしました";
 
-"EZCoinStore.Card.IncludesVIP" = "VIPマシン付き";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX 初回期間 • VIPマシン";
+"EZCoinStore.Card.IncludesVIP" = "全機能へのアクセス付き";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX 初回期間 • 全機能へのアクセス";

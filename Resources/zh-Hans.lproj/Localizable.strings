@@ -2914,5 +2914,5 @@
 "EZLedger.ExcludingOff" = "排除：关";
 "EZLedger.EmailCopied" = "邮箱已复制";
 
-"EZCoinStore.Card.IncludesVIP" = "包含 VIP 机台";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX 首期 • VIP 机台";
+"EZCoinStore.Card.IncludesVIP" = "包含所有功能的使用权限";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX 首期 • 所有功能的使用权限";

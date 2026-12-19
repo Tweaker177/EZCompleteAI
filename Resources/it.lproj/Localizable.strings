@@ -2914,5 +2914,5 @@
 "EZLedger.ExcludingOff" = "Esclusione: disattiva";
 "EZLedger.EmailCopied" = "Email copiata";
 
-"EZCoinStore.Card.IncludesVIP" = "Include slot VIP";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX primo periodo • Slot VIP";
+"EZCoinStore.Card.IncludesVIP" = "Include l'accesso a tutte le funzionalità";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX primo periodo • Accesso a tutte le funzionalità";

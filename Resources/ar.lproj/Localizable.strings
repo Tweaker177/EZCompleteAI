@@ -2914,5 +2914,5 @@
 "EZLedger.ExcludingOff" = "الاستبعاد: معطّل";
 "EZLedger.EmailCopied" = "تم نسخ البريد الإلكتروني";
 
-"EZCoinStore.Card.IncludesVIP" = "يشمل ماكينات VIP";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX الفترة الأولى • ماكينات VIP";
+"EZCoinStore.Card.IncludesVIP" = "يشمل الوصول إلى جميع الميزات";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX الفترة الأولى • الوصول إلى جميع الميزات";

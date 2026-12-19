@@ -1088,13 +1088,13 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     // One short includes line, nothing else.
     if (item.type == EZStoreItemTypeSubscription) {
         if (item.saleMultiplier > 1 && !item.isCurrentPlan) {
-            NSString *fmt = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesSaleFormat", nil, [NSBundle mainBundle], @"%ldX first period \u2022 VIP machines", @"Store card includes line during a sale; %ld is the multiplier");
+            NSString *fmt = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesSaleFormat", nil, [NSBundle mainBundle], @"%ldX first period \u2022 Access to all features", @"Store card includes line during a sale; %ld is the multiplier");
             self.subtitleLabel.text = [NSString stringWithFormat:fmt, (long)item.saleMultiplier];
         } else {
             NSString *firstLine = [item.subtitle componentsSeparatedByString:@"\n"].firstObject ?: @"";
             NSRange slash = [firstLine rangeOfString:@"/"];
             NSString *period = slash.location != NSNotFound ? [[firstLine substringFromIndex:slash.location] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] : @"";
-            NSString *vip = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesVIP", nil, [NSBundle mainBundle], @"Includes VIP machines", @"Store subscription card includes line");
+            NSString *vip = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesVIP", nil, [NSBundle mainBundle], @"Includes access to all features", @"Store subscription card includes line");
             self.subtitleLabel.text = period.length ? [NSString stringWithFormat:@"%@ \u2022 %@", period, vip] : vip;
         }
     } else {
@@ -3072,9 +3072,18 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     CGFloat amountH = EZStoreWrappedHeight(coinsLine, [UIFont systemFontOfSize:29 weight:UIFontWeightHeavy], textW, 36);
     NSString *includes = nil;
     if (item.type == EZStoreItemTypeSubscription) {
-        includes = item.saleMultiplier > 1 && !item.isCurrentPlan
-            ? [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesSaleFormat", nil, [NSBundle mainBundle], @"%ldX first period \u2022 VIP machines", @"Store card includes line during a sale; %ld is the multiplier"), (long)item.saleMultiplier]
-            : NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesVIP", nil, [NSBundle mainBundle], @"Includes VIP machines", @"Store subscription card includes line");
+        if (item.saleMultiplier > 1 && !item.isCurrentPlan) {
+            includes = [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesSaleFormat", nil, [NSBundle mainBundle], @"%ldX first period \u2022 Access to all features", @"Store card includes line during a sale; %ld is the multiplier"), (long)item.saleMultiplier];
+        } else {
+            // Measure the exact line the cell shows, period prefix
+            // included, so the longer includes copy wraps instead of
+            // clipping.
+            NSString *firstLine = [item.subtitle componentsSeparatedByString:@"\n"].firstObject ?: @"";
+            NSRange slash = [firstLine rangeOfString:@"/"];
+            NSString *period = slash.location != NSNotFound ? [[firstLine substringFromIndex:slash.location] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] : @"";
+            NSString *access = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesVIP", nil, [NSBundle mainBundle], @"Includes access to all features", @"Store subscription card includes line");
+            includes = period.length ? [NSString stringWithFormat:@"%@ \u2022 %@", period, access] : access;
+        }
     } else {
         NSArray<NSString *> *lines = [item.subtitle componentsSeparatedByString:@"\n"];
         includes = lines.count > 1 ? lines[1] : nil;

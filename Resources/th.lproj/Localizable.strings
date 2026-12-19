@@ -2914,5 +2914,5 @@
 "EZLedger.ExcludingOff" = "การยกเว้น: ปิด";
 "EZLedger.EmailCopied" = "คัดลอกอีเมลแล้ว";
 
-"EZCoinStore.Card.IncludesVIP" = "รวมเครื่อง VIP";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX งวดแรก • เครื่อง VIP";
+"EZCoinStore.Card.IncludesVIP" = "รวมการเข้าถึงทุกฟีเจอร์";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX งวดแรก • เข้าถึงทุกฟีเจอร์";

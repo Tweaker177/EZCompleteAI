@@ -2929,5 +2929,5 @@
 "EZLedger.ExcludingOff" = "Исключение: выкл.";
 "EZLedger.EmailCopied" = "Email скопирован";
 
-"EZCoinStore.Card.IncludesVIP" = "Включает VIP-слоты";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX первый период • VIP-слоты";
+"EZCoinStore.Card.IncludesVIP" = "Включает доступ ко всем функциям";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX первый период • Доступ ко всем функциям";

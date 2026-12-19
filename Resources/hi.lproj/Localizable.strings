@@ -2914,5 +2914,5 @@
 "EZLedger.ExcludingOff" = "बाहर करना: बंद";
 "EZLedger.EmailCopied" = "ईमेल कॉपी हो गया";
 
-"EZCoinStore.Card.IncludesVIP" = "VIP मशीनें शामिल";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX पहली अवधि • VIP मशीनें";
+"EZCoinStore.Card.IncludesVIP" = "सभी सुविधाओं तक पहुँच शामिल";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX पहली अवधि • सभी सुविधाओं तक पहुँच";

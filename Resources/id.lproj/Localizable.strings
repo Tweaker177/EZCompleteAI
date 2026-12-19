@@ -2929,5 +2929,5 @@
 "EZLedger.ExcludingOff" = "Mengecualikan: Nonaktif";
 "EZLedger.EmailCopied" = "Email disalin";
 
-"EZCoinStore.Card.IncludesVIP" = "Termasuk mesin VIP";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX periode pertama • Mesin VIP";
+"EZCoinStore.Card.IncludesVIP" = "Termasuk akses ke semua fitur";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX periode pertama • Akses ke semua fitur";
