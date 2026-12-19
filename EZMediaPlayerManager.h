@@ -46,10 +46,10 @@
 //
 // Changes from v1.0:
 //   - Items can carry a playback speed (Text to Speech clips remember one).
-//   - Added skip forward / back by a number of seconds and "previous" (restart
-//     the item, or go back to the one that played before it). The lock screen
-//     shows skip +/-15s for a single clip and previous/next once there is a
-//     list to move through.
+//   - Added skip forward / back by a number of seconds (in-app only) and
+//     "previous" (restart the item, or go back to the one that played
+//     before it). The lock screen shows previous/next track buttons, never
+//     +/-15s seek: seeking back cannot cross into the previous song.
 //
 // Changes from v1.2:
 //   - Added -replaceUpNext: and -removeItemWithIdentifier:.
