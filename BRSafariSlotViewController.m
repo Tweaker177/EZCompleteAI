@@ -1459,6 +1459,7 @@ static const int kSFPays[8][3] = {
 }
 
 - (void)beginSpin {
+    [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     _busy = YES;
     [_winGIF reset];
     [self updateControls];
@@ -2697,7 +2698,7 @@ static NSArray<UIColor *> *SFLineColors(void) {
         celebrated = YES;
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
-    if (!celebrated) [BRSlotChrome presentWinCountUpInView:self.view overView:self.machine title:NSLocalizedString(@"BRSlot.Win.Winner", nil) amount:payout];
+    [BRSlotChrome presentWinCountUpInView:self.view overView:self.machine title:NSLocalizedString(@"BRSlot.Win.Winner", nil) amount:payout];
     [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return SFNum(v); }];
     [self pulseWin];
     [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {

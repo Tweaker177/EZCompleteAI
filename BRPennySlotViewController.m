@@ -448,6 +448,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
 
 - (void)fireSpin {
     if (self.spinning) return;
+    [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     self.spinning = YES; self.spinButton.enabled = self.autoSpinActive; self.maxButton.enabled = self.customizeButton.enabled = NO; [self updateBonusLabel];
     [self.winOverlay removeFromSuperview]; self.winOverlay=nil; self.celebrating=NO; [self playTheme:@"brainrot-theme1"];
     [self clearLineHighlights];

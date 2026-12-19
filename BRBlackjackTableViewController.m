@@ -270,6 +270,7 @@ static const NSInteger kMaxManifestAttempts = 8;
 - (void)enqueueKeys:(NSArray<NSString *> *)keys caption:(NSString *)caption;
 - (void)flushQueue;
 - (BOOL)isIdle;
+- (NSUInteger)queuedCallCount;
 - (void)stop;
 @end
 
@@ -396,6 +397,10 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 - (BOOL)isIdle {
     return !_busy && _queue.count == 0;
+}
+
+- (NSUInteger)queuedCallCount {
+    return _queue.count;
 }
 
 - (void)enqueueKeys:(NSArray<NSString *> *)keys caption:(NSString *)caption {
@@ -965,8 +970,6 @@ static const NSInteger kMaxManifestAttempts = 8;
 
         [dealerRow.topAnchor constraintEqualToAnchor:self.timerLabel.bottomAnchor constant:16],
         [dealerRow.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
-        [dealerRow.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:8],
-        [dealerRow.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor constant:-8],
         [dealerInfo.topAnchor constraintEqualToAnchor:dealerRow.bottomAnchor constant:8],
         [dealerInfo.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
         [dealerInfo.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:24],
@@ -1007,6 +1010,16 @@ static const NSInteger kMaxManifestAttempts = 8;
         [self.placeBetButton.leadingAnchor constraintEqualToAnchor:self.betPanel.leadingAnchor],
         [self.placeBetButton.trailingAnchor constraintEqualToAnchor:self.betPanel.trailingAnchor],
     ]];
+    // Dealer-row side margins at 999, not required: at 9+ dealer
+    // cards the required card widths can exceed the safe width minus
+    // these margins on narrow screens, and centerX (required, above)
+    // is the constraint that must win that fight.
+    NSLayoutConstraint *dealerLeading = [dealerRow.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:8];
+    dealerLeading.priority = 999;
+    dealerLeading.active = YES;
+    NSLayoutConstraint *dealerTrailing = [dealerRow.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor constant:-8];
+    dealerTrailing.priority = 999;
+    dealerTrailing.active = YES;
     self.betPanel.hidden = YES;
     self.actionPanel.hidden = YES;
     [self setDisplayedBalance:0];
@@ -1076,6 +1089,11 @@ static const NSInteger kMaxManifestAttempts = 8;
 /// Sends a player action and redraws from the answer. Buttons stay disabled
 /// until the answer arrives so a double-tap can't send two actions.
 - (void)sendAction:(NSString *)action params:(NSDictionary *)extra {
+    [self sendAction:action params:extra completion:nil];
+}
+
+- (void)sendAction:(NSString *)action params:(NSDictionary *)extra
+        completion:(void (^)(NSDictionary *json, NSInteger status, NSString *error))completion {
     if (self.actionInFlight || self.leaving) return;
     self.actionInFlight = YES;
     [self refreshControls];
@@ -1094,6 +1112,7 @@ static const NSInteger kMaxManifestAttempts = 8;
                 [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {}];
             }
         }
+        if (completion) completion(json, status, error);
     }];
 }
 
@@ -1143,8 +1162,20 @@ static const NSInteger kMaxManifestAttempts = 8;
     // applyPendingResponseIfReady). Without this the cards and the
     // win/lose reveal land mid-sentence.
     if (self.tableState.count > 0 && ![self.announcer isIdle]) {
-        self.pendingResponse = json;
-        return;
+        // Narration never crosses a phase boundary, so a phase change
+        // cuts the playing call-outs instead of holding the new state
+        // behind them (announceChangesFrom:to: only runs once the
+        // queue has already drained, which is too late to cut anything).
+        NSString *currentPhase = BRBlackjackString(BRBlackjackDict(self.tableState[@"table"])[@"phase"]);
+        NSString *incomingPhase = BRBlackjackString(BRBlackjackDict(view[@"table"])[@"phase"]);
+        if ([incomingPhase isEqualToString:currentPhase]) {
+            self.pendingResponse = json;
+            return;
+        }
+        [self.announcer flushQueue];
+        // Any state held behind the narration just cut is older than
+        // this one; applying it later would rewind the table.
+        self.pendingResponse = nil;
     }
     [self applyView:view];
 }
@@ -1785,8 +1816,21 @@ static const NSInteger kMaxManifestAttempts = 8;
 #pragma mark Actions
 
 - (void)placeBetTapped {
-    [[NSUserDefaults standardUserDefaults] setInteger:self.pendingBet forKey:kLastBetKey];
-    [self sendAction:@"bet" params:@{ @"amount": @(self.pendingBet) }];
+    NSInteger amount = self.pendingBet;
+    [self sendAction:@"bet" params:@{ @"amount": @(amount) }
+          completion:^(NSDictionary *json, NSInteger status, NSString *error) {
+        // Remember the bet only once the server's returned state
+        // confirms it was placed; a rejected bet must not become
+        // the amount the panel opens on next hand.
+        NSDictionary *view = BRBlackjackDict(json[@"view"]);
+        for (NSDictionary *rawSeat in BRBlackjackArray(view[@"seats"])) {
+            NSDictionary *seat = BRBlackjackDict(rawSeat);
+            if (BRBlackjackBool(seat[@"is_me"]) && BRBlackjackInt(seat[@"bet"]) == amount) {
+                [[NSUserDefaults standardUserDefaults] setInteger:amount forKey:kLastBetKey];
+                break;
+            }
+        }
+    }];
 }
 
 - (void)hitTapped { [self guardedAction:@"hit"]; }
@@ -2129,6 +2173,13 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
     [calls addObject:@{ @"keys": keys, @"caption": caption }];
 }
 
+/// Compliments and quips: nice to hear, never worth evicting a seat
+/// total or the dealer's result from the capped queue (see the
+/// enqueue loop in announceChangesFrom:to:).
+- (void)queueOptionalCall:(NSMutableArray<NSDictionary *> *)calls keys:(NSArray<NSString *> *)keys caption:(NSString *)caption {
+    [calls addObject:@{ @"keys": keys, @"caption": caption, @"optional": @YES }];
+}
+
 /// Calls one hand: "Seat 3, soft 17", "You have 20", "Seat 2, bust", "You have blackjack".
 /// withSpeaker is NO for the second hand of a split, which only says its total.
 - (void)queueHandCall:(NSMutableArray<NSDictionary *> *)calls seat:(NSDictionary *)seat hand:(NSDictionary *)hand
@@ -2191,7 +2242,7 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
             NSString *displayName = BRBlackjackString(seat[@"display_name"]);
             NSString *prefix = mine ? @"" : (displayName.length ? [NSString stringWithFormat:BRBlackjackSpeech(@"BRBlackjack.Speech.NamePrefixFormat", @"%@: "), displayName]
                                                                  : [NSString stringWithFormat:BRBlackjackSpeech(@"BRBlackjack.Speech.SeatPrefix", @"Seat %ld: "), (long)seatNumber]);
-            [self queueCall:calls keys:pick[@"keys"] caption:[prefix stringByAppendingString:pick[@"caption"]]];
+            [self queueOptionalCall:calls keys:pick[@"keys"] caption:[prefix stringByAppendingString:pick[@"caption"]]];
         }
     }
 }
@@ -2297,7 +2348,7 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
                     @{ @"keys": @[@"dweak_quip2"], @"caption": BRBlackjackSpeech(@"BRBlackjack.Speech.DWeakQuip2", @"Have some faith.") },
                 ];
                 NSDictionary *pick = pool[arc4random_uniform((uint32_t)pool.count)];
-                [self queueCall:calls keys:pick[@"keys"] caption:pick[@"caption"]];
+                [self queueOptionalCall:calls keys:pick[@"keys"] caption:pick[@"caption"]];
             }
         }
     }
@@ -2406,7 +2457,7 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
             NSString *myResult = BRBlackjackString(mySeat[@"result"]);
             if ([myResult isEqualToString:@"push"] && [self.hardHitSeats containsObject:@(BRBlackjackInt(mySeat[@"seat_no"]))]) {
                 // Hit on sixteen or more and still only pushed.
-                [self queueCall:calls keys:@[@"pushclose_quip1"] caption:BRBlackjackSpeech(@"BRBlackjack.Speech.PushCloseQuip1", @"Well, that one was close.")];
+                [self queueOptionalCall:calls keys:@[@"pushclose_quip1"] caption:BRBlackjackSpeech(@"BRBlackjack.Speech.PushCloseQuip1", @"Well, that one was close.")];
                 situationalQuipped = YES;
             } else if ([myResult isEqualToString:@"push"]) {
                 NSArray<NSDictionary *> *pool = @[
@@ -2414,7 +2465,7 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
                     @{ @"keys": @[@"push_quip2"], @"caption": BRBlackjackSpeech(@"BRBlackjack.Speech.PushQuip2", @"It beats losing.") },
                 ];
                 NSDictionary *pick = pool[arc4random_uniform((uint32_t)pool.count)];
-                [self queueCall:calls keys:pick[@"keys"] caption:pick[@"caption"]];
+                [self queueOptionalCall:calls keys:pick[@"keys"] caption:pick[@"caption"]];
                 situationalQuipped = YES;
             } else if ([BRBlackjackString(mySeat[@"status"]) isEqualToString:@"stood"]) {
                 id myTotalValue = mySeat[@"total"];
@@ -2422,7 +2473,7 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
                 BOOL stoodLowWon   = [myResult isEqualToString:@"win"]  && myTotal > 0 && myTotal <= 16;
                 BOOL stoodHighLost = [myResult isEqualToString:@"lose"] && myTotal >= 19;
                 if (stoodLowWon || stoodHighLost) {
-                    [self queueCall:calls keys:@[@"luck_quip1"] caption:BRBlackjackSpeech(@"BRBlackjack.Speech.LuckQuip1", @"Can you believe it? Some luck, huh?")];
+                    [self queueOptionalCall:calls keys:@[@"luck_quip1"] caption:BRBlackjackSpeech(@"BRBlackjack.Speech.LuckQuip1", @"Can you believe it? Some luck, huh?")];
                     situationalQuipped = YES;
                 }
             }
@@ -2451,7 +2502,7 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
             NSString *displayName = BRBlackjackString(seat[@"display_name"]);
             NSString *prefix = BRBlackjackBool(seat[@"is_me"]) ? @"" : (displayName.length ? [NSString stringWithFormat:BRBlackjackSpeech(@"BRBlackjack.Speech.NamePrefixFormat", @"%@: "), displayName]
                                                                                            : [NSString stringWithFormat:BRBlackjackSpeech(@"BRBlackjack.Speech.SeatPrefix", @"Seat %ld: "), (long)BRBlackjackInt(seat[@"seat_no"]) + 1]);
-            [self queueCall:calls keys:pick[@"keys"] caption:[prefix stringByAppendingString:pick[@"caption"]]];
+            [self queueOptionalCall:calls keys:pick[@"keys"] caption:[prefix stringByAppendingString:pick[@"caption"]]];
             compliments += 1;
         }
         [self.stiffHitSeats removeAllObjects];
@@ -2459,7 +2510,13 @@ static NSString *BRBlackjackRankWord(NSInteger cardID) {
     }
 
     self.announcer.voiceEnabled = !self.dealerVoiceMuted && BRSlotSoundEnabled();
-    for (NSDictionary *call in calls) [self.announcer enqueueKeys:call[@"keys"] caption:call[@"caption"]];
+    for (NSDictionary *call in calls) {
+        // A compliment or quip enqueued into a full queue would evict
+        // the oldest queued call — a seat total or the dealer's
+        // result. Optional calls only go in when there is room.
+        if (BRBlackjackBool(call[@"optional"]) && [self.announcer queuedCallCount] >= kMaxQueuedCalls) continue;
+        [self.announcer enqueueKeys:call[@"keys"] caption:call[@"caption"]];
+    }
 }
 
 /// Tells the server a player chatted so the dealer can decide whether to reply
