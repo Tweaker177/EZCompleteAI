@@ -719,12 +719,51 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 
 @implementation EZDubbingViewController
 
++ (NSArray<NSDictionary<NSString *, NSString *> *> *)supportedLanguages {
+    return @[
+        @{ @"nameKey": @"EZDubbing.Spanish", @"code": @"es" },
+        @{ @"nameKey": @"EZDubbing.English", @"code": @"en" },
+        @{ @"nameKey": @"EZDubbing.French", @"code": @"fr" },
+        @{ @"nameKey": @"EZDubbing.German", @"code": @"de" },
+        @{ @"nameKey": @"EZDubbing.Italian", @"code": @"it" },
+        @{ @"nameKey": @"EZDubbing.Portuguese", @"code": @"pt" },
+        @{ @"nameKey": @"EZDubbing.Hindi", @"code": @"hi" },
+        @{ @"nameKey": @"EZDubbing.Japanese", @"code": @"ja" },
+        @{ @"nameKey": @"EZDubbing.Korean", @"code": @"ko" },
+        @{ @"nameKey": @"EZDubbing.Chinese", @"code": @"zh" },
+        @{ @"nameKey": @"EZDubbing.Arabic", @"code": @"ar" },
+        @{ @"nameKey": @"EZDubbing.Russian", @"code": @"ru" },
+    ];
+}
+
+- (NSString *)nameKeyForLanguageCode:(NSString *)code {
+    for (NSDictionary *item in [EZDubbingViewController supportedLanguages]) {
+        if ([item[@"code"] isEqualToString:code]) return item[@"nameKey"];
+    }
+    return nil;
+}
+
+- (void)setPreselectedLanguageCode:(NSString *)code {
+    _preselectedLanguageCode = [code copy];
+    // Only a supported code prepopulates; anything else leaves the
+    // current selection alone.
+    if (![self nameKeyForLanguageCode:code]) return;
+    self.language = code;
+    if (self.languageButton) {
+        [self.languageButton setTitle:NSLocalizedString([self nameKeyForLanguageCode:code], nil)
+                             forState:UIControlStateNormal];
+    }
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = NSLocalizedString(@"EZDubbing.Dubbing", nil);
     self.view.backgroundColor = [EZTheme chatBackgroundColor];
     self.jobs = @[];
-    self.language = @"es";
+    // A language picked in onboarding arrives preselected, so the
+    // screen is ready to record or upload; otherwise Spanish.
+    self.language = [self nameKeyForLanguageCode:self.preselectedLanguageCode]
+        ? self.preselectedLanguageCode : @"es";
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(close)];
 
     // Create / History tabs in the nav bar, mirroring Text to Speech and
@@ -754,7 +793,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     self.messageLabel.textColor = [EZTheme secondaryTextColor];
     self.chooseButton = [self pillButton:NSLocalizedString(@"EZDubbing.ChooseFile", nil) action:@selector(chooseFile) filled:YES];
     self.recordButton = [self pillButton:NSLocalizedString(@"EZDubbing.RecordVideo", nil) action:@selector(recordVideo) filled:NO];
-    self.languageButton = [self pillButton:NSLocalizedString(@"EZDubbing.Spanish", nil) action:@selector(chooseLanguage) filled:NO];
+    self.languageButton = [self pillButton:NSLocalizedString([self nameKeyForLanguageCode:self.language], nil) action:@selector(chooseLanguage) filled:NO];
     self.startButton = [self pillButton:NSLocalizedString(@"EZDubbing.CreateDub", nil) action:@selector(startDub) filled:YES];
     // The three steps sit together at the top in one compact column
     // inside a scroll view, so short/landscape screens scroll instead
@@ -1049,12 +1088,12 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 
 - (void)chooseLanguage {
-    NSArray *languages = @[@[NSLocalizedString(@"EZDubbing.Spanish", nil), @"es"], @[NSLocalizedString(@"EZDubbing.English", nil), @"en"], @[NSLocalizedString(@"EZDubbing.French", nil), @"fr"], @[NSLocalizedString(@"EZDubbing.German", nil), @"de"], @[NSLocalizedString(@"EZDubbing.Italian", nil), @"it"], @[NSLocalizedString(@"EZDubbing.Portuguese", nil), @"pt"], @[NSLocalizedString(@"EZDubbing.Hindi", nil), @"hi"], @[NSLocalizedString(@"EZDubbing.Japanese", nil), @"ja"], @[NSLocalizedString(@"EZDubbing.Korean", nil), @"ko"], @[NSLocalizedString(@"EZDubbing.Chinese", nil), @"zh"], @[NSLocalizedString(@"EZDubbing.Arabic", nil), @"ar"], @[NSLocalizedString(@"EZDubbing.Russian", nil), @"ru"]];
     UIAlertController *sheet = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZDubbing.TargetLanguage", nil) message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    for (NSArray *item in languages) {
-        [sheet addAction:[UIAlertAction actionWithTitle:item[0] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-            self.language = item[1];
-            [self.languageButton setTitle:item[0] forState:UIControlStateNormal];
+    for (NSDictionary *item in [EZDubbingViewController supportedLanguages]) {
+        NSString *name = NSLocalizedString(item[@"nameKey"], nil);
+        [sheet addAction:[UIAlertAction actionWithTitle:name style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            self.language = item[@"code"];
+            [self.languageButton setTitle:name forState:UIControlStateNormal];
         }]];
     }
     [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZDubbing.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];

@@ -48,6 +48,7 @@ typedef NS_ENUM(NSInteger, EZOnboardingStep) {
 @property (nonatomic, assign) EZOnboardingStep step;
 @property (nonatomic, assign) EZOnboardingFeature feature;
 @property (nonatomic, copy) NSString *followUpAnswer;
+@property (nonatomic, copy) NSString *followUpLanguageCode;
 @property (nonatomic, strong) UILabel *titleLabel;
 @property (nonatomic, strong) UILabel *bodyLabel;
 @property (nonatomic, strong) UIScrollView *scrollView;
@@ -104,6 +105,14 @@ typedef NS_ENUM(NSInteger, EZOnboardingStep) {
 // tailored follow-up (question key + answer keys). Every answer leads
 // into the same feature; the follow-up learns how the app is most
 // useful to this customer and personalizes the landing where it can.
+- (NSArray<NSString *> *)dubbingLanguageNameKeys {
+    NSMutableArray<NSString *> *keys = [NSMutableArray array];
+    for (NSDictionary *item in [EZDubbingViewController supportedLanguages]) {
+        [keys addObject:item[@"nameKey"]];
+    }
+    return keys;
+}
+
 - (NSArray<NSDictionary *> *)featureRows {
     return @[
         @{ @"title": @"EZOnboard.Option.MakeSong", @"icon": @"music.note",
@@ -129,8 +138,9 @@ typedef NS_ENUM(NSInteger, EZOnboardingStep) {
         @{ @"title": @"EZOnboard.Option.SpeakLanguage", @"icon": @"captions.bubble.fill",
            @"color": [UIColor colorWithRed:0.25 green:0.15 blue:0.40 alpha:1],
            @"followUp": @"EZOnboard.Language.Which",
-           @"answers": @[@"EZOnboard.Language.Spanish", @"EZOnboard.Language.French",
-                         @"EZOnboard.Language.Japanese"] },
+           // Every language the dubbing screen offers, from its own
+           // list — never a shorter onboarding-only subset.
+           @"answers": [self dubbingLanguageNameKeys] },
         @{ @"title": @"EZOnboard.Option.AskQuestion", @"icon": @"ellipsis.bubble.fill",
            @"color": [UIColor colorWithRed:0.05 green:0.26 blue:0.45 alpha:1],
            @"followUp": @"EZOnboard.Ask.Kind",
@@ -481,6 +491,12 @@ typedef NS_ENUM(NSInteger, EZOnboardingStep) {
     NSArray<NSString *> *answers = row[@"answers"];
     if (sender.tag >= 0 && sender.tag < (NSInteger)answers.count) {
         self.followUpAnswer = NSLocalizedString(answers[(NSUInteger)sender.tag], nil);
+        if (self.feature == EZOnboardingFeatureSpeakLanguage) {
+            // Carry the code, not the localized name, so the dubbing
+            // screen opens with exactly this language selected.
+            self.followUpLanguageCode =
+                [EZDubbingViewController supportedLanguages][(NSUInteger)sender.tag][@"code"];
+        }
     }
     self.step = EZOnboardingStepShow;
     [self refreshStepAnimated:YES];
@@ -511,10 +527,12 @@ typedef NS_ENUM(NSInteger, EZOnboardingStep) {
     __weak UIViewController *presenter = self.presentingViewController;
     EZOnboardingFeature feature = self.feature;
     NSString *answer = self.followUpAnswer;
+    NSString *languageCode = self.followUpLanguageCode;
     [self dismissViewControllerAnimated:YES completion:^{
         if (!presenter) return;
         [EZFirstRunTutorialViewController landInFeature:feature
                                                  answer:answer
+                                           languageCode:languageCode
                                               presenter:presenter];
     }];
 }
@@ -555,7 +573,7 @@ typedef NS_ENUM(NSInteger, EZOnboardingStep) {
 }
 
 + (void)landInFeature:(EZOnboardingFeature)feature answer:(NSString *)answer
-            presenter:(UIViewController *)presenter {
+         languageCode:(NSString *)languageCode presenter:(UIViewController *)presenter {
     switch (feature) {
         case EZOnboardingFeatureSong: {
             EZMusicViewController *music = [EZMusicViewController new];
@@ -578,10 +596,12 @@ typedef NS_ENUM(NSInteger, EZOnboardingStep) {
             [self presentInNav:[TextToSpeechViewController new]
                      presenter:presenter pageSheet:NO];
             break;
-        case EZOnboardingFeatureSpeakLanguage:
-            [self presentInNav:[EZDubbingViewController new]
-                     presenter:presenter pageSheet:NO];
+        case EZOnboardingFeatureSpeakLanguage: {
+            EZDubbingViewController *dubbing = [EZDubbingViewController new];
+            dubbing.preselectedLanguageCode = languageCode;
+            [self presentInNav:dubbing presenter:presenter pageSheet:NO];
             break;
+        }
         case EZOnboardingFeatureAskQuestion:
             // Chat is home; dismissing onboarding already lands them there.
             break;
