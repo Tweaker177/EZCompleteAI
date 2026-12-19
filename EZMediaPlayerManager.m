@@ -59,10 +59,11 @@
 //     finishes generating while it is playing, the lock screen is refreshed.
 //
 // Changes from v1.0 (continued):
-//   - Lock screen: skip forward/back 15s and previous track commands. iOS shows
-//     the track buttons only when previous or next is enabled, so they are
-//     enabled only when there actually is somewhere to go; a lone clip gets
-//     the +/-15s buttons instead.
+//   - Lock screen: previous/next track commands (no +/-15s skip buttons;
+//     seeking back 15s cannot cross into the previous song, which is what
+//     the back button is for). Previous restarts the item when it has
+//     played a few seconds, otherwise goes to the earlier item; next
+//     advances Up Next / the community playlist.
 
 #import "EZMediaPlayerManager.h"
 #import <AVFoundation/AVFoundation.h>
@@ -79,8 +80,6 @@ NSNotificationName const EZMediaPlayerDidUpdateNotification = @"EZMediaPlayerDid
 static void *kPlayerItemStatusContext = &kPlayerItemStatusContext;
 static void *kPlayerTimeControlContext = &kPlayerTimeControlContext;
 
-// Lock-screen skip buttons jump this many seconds.
-static const NSTimeInterval kEZMediaPlayerSkipSeconds = 15.0;
 // "Previous" restarts the item if it has played longer than this.
 static const NSTimeInterval kEZMediaPlayerRestartThreshold = 3.0;
 // How many earlier items "previous" can walk back through.
@@ -456,6 +455,17 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
 /// not a community song or the list gives no next song, and the caller
 /// stops as usual.
 - (BOOL)continueCommunityPlaylist {
+    return [self advanceCommunityPlaylistBy:1 recordingHistory:YES insertLeavingIntoQueue:NO];
+}
+
+/// Moves within the community list by `offset` songs (wrapping), minting
+/// the target's stream the same way auto-advance does. Used for next
+/// (+1, via -continueCommunityPlaylist) and for previous (-1) when there
+/// is no play history to go back through — e.g. the first song tapped in
+/// the list, where "back" should still reach the song before it.
+- (BOOL)advanceCommunityPlaylistBy:(NSInteger)offset
+                  recordingHistory:(BOOL)recordingHistory
+             insertLeavingIntoQueue:(BOOL)insertLeaving {
     NSString *identifier = self.currentItem.identifier;
     if (![identifier hasPrefix:@"community:"]) return NO;
     if (self.communityContinuationID) return YES;   // A stream is already being minted; don't stop underneath it.
@@ -466,8 +476,9 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
         if ([candidate isKindOfClass:[NSString class]] && [candidate isEqualToString:songID]) { index = i; break; }
     }
     if (index == NSNotFound || self.communitySongs.count < 2) return NO;
-    NSUInteger nextIndex = (index + 1) % self.communitySongs.count;
-    if (self.shuffleEnabled) {
+    NSInteger count = (NSInteger)self.communitySongs.count;
+    NSUInteger nextIndex = (NSUInteger)(((NSInteger)index + offset) % count + count) % (NSUInteger)count;
+    if (offset > 0 && self.shuffleEnabled) {
         // Auto-advance honors shuffle like manual Next does: a random
         // song that isn't the one that just ended.
         do {
@@ -500,7 +511,13 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
                                                                subtitle:artist
                                                                 fileURL:streamURL
                                                            durationHint:durationMs.doubleValue / 1000.0];
-        [strongSelf startItem:item recordingHistory:YES advancesQueue:YES];
+        EZMediaPlayerItem *leaving = strongSelf.currentItem;
+        [strongSelf startItem:item recordingHistory:recordingHistory advancesQueue:YES];
+        if (insertLeaving && leaving && ![leaving.identifier isEqualToString:item.identifier]) {
+            // The song we went back from is next in line again.
+            [strongSelf.queue insertObject:leaving atIndex:0];
+            [strongSelf publishChange];
+        }
         NSString *coverURL = [nextSong[@"image_url"] isKindOfClass:[NSString class]] ? nextSong[@"image_url"] : @"";
         if (coverURL.length) {
             [[BRRemoteImageLoader shared] loadImageFromURLString:coverURL
@@ -556,7 +573,14 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
 - (void)playPrevious {
     if (!self.currentItem) return;
     EZMediaPlayerItem *previous = self.history.lastObject;
-    if (self.currentTime > kEZMediaPlayerRestartThreshold || !previous) {
+    if (self.currentTime > kEZMediaPlayerRestartThreshold) {
+        [self seekToSeconds:0];
+        return;
+    }
+    if (!previous) {
+        // Nothing in history (first song tapped): go to the song before
+        // this one in the community list instead of just restarting.
+        if ([self advanceCommunityPlaylistBy:-1 recordingHistory:NO insertLeavingIntoQueue:YES]) return;
         [self seekToSeconds:0];
         return;
     }
@@ -842,23 +866,18 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
     [commandCenter.nextTrackCommand addTarget:self action:@selector(handleNextTrackCommand:)];
     [commandCenter.previousTrackCommand addTarget:self action:@selector(handlePreviousTrackCommand:)];
     [commandCenter.changePlaybackPositionCommand addTarget:self action:@selector(handleChangePositionCommand:)];
-    commandCenter.skipForwardCommand.preferredIntervals = @[@(kEZMediaPlayerSkipSeconds)];
-    commandCenter.skipBackwardCommand.preferredIntervals = @[@(kEZMediaPlayerSkipSeconds)];
-    [commandCenter.skipForwardCommand addTarget:self action:@selector(handleSkipCommand:)];
-    [commandCenter.skipBackwardCommand addTarget:self action:@selector(handleSkipCommand:)];
+    // No +/-15s skip buttons: iOS shows those instead of previous/next
+    // track whenever the skip commands are enabled, and a 15s seek back
+    // can never reach the previous song. Track buttons only.
+    commandCenter.skipForwardCommand.enabled = NO;
+    commandCenter.skipBackwardCommand.enabled = NO;
+    commandCenter.seekForwardCommand.enabled = NO;
+    commandCenter.seekBackwardCommand.enabled = NO;
 }
 
 - (MPRemoteCommandHandlerStatus)handlePreviousTrackCommand:(MPRemoteCommandEvent *)event {
     if (!self.currentItem) return MPRemoteCommandHandlerStatusNoActionableNowPlayingItem;
     dispatch_async(dispatch_get_main_queue(), ^{ [self playPrevious]; });
-    return MPRemoteCommandHandlerStatusSuccess;
-}
-
-- (MPRemoteCommandHandlerStatus)handleSkipCommand:(MPSkipIntervalCommandEvent *)event {
-    if (!self.currentItem) return MPRemoteCommandHandlerStatusNoActionableNowPlayingItem;
-    BOOL forward = (event.command == [MPRemoteCommandCenter sharedCommandCenter].skipForwardCommand);
-    NSTimeInterval interval = event.interval > 0 ? event.interval : kEZMediaPlayerSkipSeconds;
-    dispatch_async(dispatch_get_main_queue(), ^{ [self skipBySeconds:(forward ? interval : -interval)]; });
     return MPRemoteCommandHandlerStatusSuccess;
 }
 
@@ -892,7 +911,7 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
 }
 
 - (MPRemoteCommandHandlerStatus)handleNextTrackCommand:(MPRemoteCommandEvent *)event {
-    if (self.queue.count == 0) return MPRemoteCommandHandlerStatusNoActionableNowPlayingItem;
+    if (!self.currentItem) return MPRemoteCommandHandlerStatusNoActionableNowPlayingItem;
     dispatch_async(dispatch_get_main_queue(), ^{ [self playNext]; });
     return MPRemoteCommandHandlerStatusSuccess;
 }
@@ -916,12 +935,17 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
     commandCenter.togglePlayPauseCommand.enabled = hasItem;
     commandCenter.stopCommand.enabled = hasItem;
     commandCenter.changePlaybackPositionCommand.enabled = hasItem;
-    commandCenter.nextTrackCommand.enabled = (self.queue.count > 0);
-    // iOS swaps the skip buttons for track buttons whenever previous or next is
-    // enabled, so previous is only enabled when there is an earlier item.
-    commandCenter.previousTrackCommand.enabled = (self.history.count > 0);
-    commandCenter.skipForwardCommand.enabled = hasItem;
-    commandCenter.skipBackwardCommand.enabled = hasItem;
+    // Always offer track buttons while something is loaded: previous
+    // restarts the item (or goes back through history / the community
+    // list), next advances the queue / community list and stops at the
+    // true end. Skip-interval commands stay disabled so iOS never swaps
+    // these for +/-15s seek buttons.
+    commandCenter.nextTrackCommand.enabled = hasItem;
+    commandCenter.previousTrackCommand.enabled = hasItem;
+    commandCenter.skipForwardCommand.enabled = NO;
+    commandCenter.skipBackwardCommand.enabled = NO;
+    commandCenter.seekForwardCommand.enabled = NO;
+    commandCenter.seekBackwardCommand.enabled = NO;
 }
 
 - (void)updateNowPlayingInfo {
