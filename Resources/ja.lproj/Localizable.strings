@@ -2968,3 +2968,12 @@
 "EZMusicVideo.SavedInGallery" = "ギャラリーに保存済み";
 "EZMusicVideo.FileMissing" = "動画ファイルはこのデバイスにありません";
 "EZMusicVideo.StoppedChatChanged" = "[システム: 会話が変わったためミュージックビデオ依頼を停止しました。元のチャットで再送してください。]";
+"EZGallery.MakeGIF" = "GIFを作成";
+"EZGIF.FramesInTapOrder" = "%lu フレーム、タップした順番で";
+"EZGIF.SpeedSlow" = "遅い · 1秒/フレーム";
+"EZGIF.SpeedNormal" = "通常 · 0.5秒/フレーム";
+"EZGIF.SpeedFast" = "速い · 0.2秒/フレーム";
+"EZGIF.CouldNotMake" = "GIFを作成できませんでした";
+"EZGIF.NeedTwoImages" = "GIFを作るには2枚以上の画像を選んでください。";
+"EZGIF.MadeFromAttached" = "添付画像 %lu 枚からGIFを作成しました";
+"EZAttachMenu.MakeGIFFromAttached" = "添付画像から（2枚以上添付）";

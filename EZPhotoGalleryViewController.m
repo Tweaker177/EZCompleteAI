@@ -15,6 +15,7 @@
 #import "EZSupabaseConfig.h"
 #import "EZMusicService.h"
 #import "EZMusicVideoRenderer.h"
+#import "EZAnimatedGIFBuilder.h"
 #import "EZMusicLibraryManager.h"
 #import "EZMediaPlayerManager.h"
 #import "EZTheme.h"
@@ -3366,6 +3367,8 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 @property (nonatomic, assign) BOOL                   selectingPhotos;
 @property (nonatomic, strong) UIButton              *selectionTrashButton;
 @property (nonatomic, copy) NSArray<NSString *>     *musicVideoSourcePaths;
+@property (nonatomic, strong) NSMutableArray<NSString *> *orderedSelectionPaths;
+@property (nonatomic, strong) UIView                *gifSpeedOverlay;
 @property (nonatomic, assign) BOOL                   awaitingElevenVideoMusic;
 @property (nonatomic, strong) UIView                 *musicRenderingOverlay;
 @property (nonatomic, strong) UIVisualEffectView     *musicRenderingBlur;
@@ -3440,6 +3443,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     EZPinPhotoNavigationSheet(self.navigationController);
     self.columnCount = kDefaultColumns;
     self.filePaths   = [NSMutableArray array];
+    self.orderedSelectionPaths = [NSMutableArray array];
     self.thumbnailCache = EZGallerySharedThumbnailCache();
     self.videoDurationCache = [NSMutableDictionary dictionary];
     self.loadQueue = [[NSOperationQueue alloc] init];
@@ -3986,6 +3990,14 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 
 - (void)collectionView:(UICollectionView *)cv didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     if (self.selectingPhotos) {
+        // Tap order is the frame order for Make GIF (and the sequence for a
+        // music video): remember it here, since indexPathsForSelectedItems
+        // only knows grid position.
+        if ((NSUInteger)indexPath.item < self.filePaths.count) {
+            NSString *path = self.filePaths[(NSUInteger)indexPath.item];
+            [self.orderedSelectionPaths removeObject:path];
+            [self.orderedSelectionPaths addObject:path];
+        }
         [self updateSelectionControls];
         return;
     }
@@ -4052,6 +4064,9 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
 }
 
 - (void)collectionView:(UICollectionView *)collectionView didDeselectItemAtIndexPath:(NSIndexPath *)indexPath {
+    if ((NSUInteger)indexPath.item < self.filePaths.count) {
+        [self.orderedSelectionPaths removeObject:self.filePaths[(NSUInteger)indexPath.item]];
+    }
     if (self.selectingPhotos) [self updateSelectionControls];
 }
 
@@ -4123,6 +4138,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     }
 
     if (!self.selectingPhotos) {
+        [self.orderedSelectionPaths removeAllObjects];
         [self.collectionView.indexPathsForSelectedItems enumerateObjectsUsingBlock:^(NSIndexPath *path, NSUInteger idx, BOOL *stop) {
             [self.collectionView deselectItemAtIndexPath:path animated:NO];
         }];
@@ -4213,7 +4229,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     [overlay addSubview:dismissTarget];
 
     CGFloat cardWidth = MIN(360.0, CGRectGetWidth(overlay.bounds) - 32.0);
-    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, cardWidth, 390.0)];
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, cardWidth, 446.0)];
     card.center = CGPointMake(CGRectGetMidX(overlay.bounds), CGRectGetMidY(overlay.bounds));
     card.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
                             UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
@@ -4253,6 +4269,10 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
            @"color": [UIColor colorWithRed:0.38 green:0.72 blue:1.0 alpha:1.0],
            @"enabled": @(hasSelection), @"destructive": @NO,
            @"handler": ^{ [weakSelf dismissSelectionActionSheetWithCompletion:^{ [weakSelf shareSelectedTapped]; }]; } },
+        @{ @"title": NSLocalizedString(@"EZGallery.MakeGIF", nil), @"image": @"photo.stack.fill",
+           @"color": [UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:1.0],
+           @"enabled": @(self.selectedAttachableImagePaths.count >= 2), @"destructive": @NO,
+           @"handler": ^{ [weakSelf dismissSelectionActionSheetWithCompletion:^{ [weakSelf makeGIFTapped]; }]; } },
         @{ @"title": @"Make Music Video", @"image": @"film.stack.fill",
            @"color": [UIColor colorWithRed:0.74 green:0.52 blue:1.0 alpha:1.0],
            @"enabled": @(hasSelection), @"destructive": @NO,
@@ -4278,7 +4298,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     }
 
     UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem];
-    cancel.frame = CGRectMake(20, 325, cardWidth - 40, 44);
+    cancel.frame = CGRectMake(20, rowY + 9.0, cardWidth - 40, 44);
     cancel.backgroundColor = [UIColor colorWithRed:0.63 green:0.35 blue:1.0 alpha:0.88];
     cancel.layer.cornerRadius = 13.0;
     cancel.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
@@ -4298,10 +4318,28 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
 }
 
 - (NSArray<NSString *> *)selectedPhotoPaths {
-    NSArray<NSIndexPath *> *selected = [self.collectionView.indexPathsForSelectedItems sortedArrayUsingSelector:@selector(compare:)];
-    NSMutableArray<NSString *> *paths = [NSMutableArray arrayWithCapacity:selected.count];
-    for (NSIndexPath *indexPath in selected) {
-        if ((NSUInteger)indexPath.item < self.filePaths.count) [paths addObject:self.filePaths[(NSUInteger)indexPath.item]];
+    // Tap order first: Make GIF frames and music-video clips follow the
+    // order the user tapped, not grid position. Anything selected without
+    // a tap (programmatic) keeps grid order after the tapped items.
+    NSMutableSet<NSString *> *selectedPaths = [NSMutableSet set];
+    for (NSIndexPath *indexPath in self.collectionView.indexPathsForSelectedItems) {
+        if ((NSUInteger)indexPath.item < self.filePaths.count) {
+            [selectedPaths addObject:self.filePaths[(NSUInteger)indexPath.item]];
+        }
+    }
+    NSMutableArray<NSString *> *paths = [NSMutableArray arrayWithCapacity:selectedPaths.count];
+    for (NSString *path in self.orderedSelectionPaths) {
+        if ([selectedPaths containsObject:path]) {
+            [paths addObject:path];
+            [selectedPaths removeObject:path];
+        }
+    }
+    NSArray<NSIndexPath *> *rest = [self.collectionView.indexPathsForSelectedItems sortedArrayUsingSelector:@selector(compare:)];
+    for (NSIndexPath *indexPath in rest) {
+        if ((NSUInteger)indexPath.item < self.filePaths.count) {
+            NSString *path = self.filePaths[(NSUInteger)indexPath.item];
+            if ([selectedPaths containsObject:path]) [paths addObject:path];
+        }
     }
     return paths;
 }
@@ -4425,6 +4463,177 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     if (!paths.count) return;
     self.musicVideoSourcePaths = paths;
     [self presentMusicAudioPrompt];
+}
+
+// Make GIF: frames are the selected images in tap order. Speed first
+// (styled card, same language as the selection sheet), then build
+// on-device and save into the gallery like a music video.
+- (void)makeGIFTapped {
+    NSArray<NSString *> *paths = [self selectedAttachableImagePaths];
+    if (paths.count < 2) return;
+    if (self.gifSpeedOverlay) return;
+
+    UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.68];
+    overlay.alpha = 0.0;
+    self.gifSpeedOverlay = overlay;
+    [self.view addSubview:overlay];
+
+    UIControl *dismissTarget = [[UIControl alloc] initWithFrame:overlay.bounds];
+    dismissTarget.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [dismissTarget addTarget:self action:@selector(dismissGIFSpeedOverlay)
+             forControlEvents:UIControlEventTouchUpInside];
+    [overlay addSubview:dismissTarget];
+
+    CGFloat cardWidth = MIN(360.0, CGRectGetWidth(overlay.bounds) - 32.0);
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, cardWidth, 346.0)];
+    card.center = CGPointMake(CGRectGetMidX(overlay.bounds), CGRectGetMidY(overlay.bounds));
+    card.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
+                            UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+    card.backgroundColor = [UIColor colorWithRed:0.055 green:0.06 blue:0.13 alpha:1.0];
+    card.layer.cornerRadius = 24.0;
+    card.layer.borderWidth = 1.5;
+    card.layer.borderColor = [UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:0.72].CGColor;
+    [overlay addSubview:card];
+
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(20, 22, cardWidth - 40, 26)];
+    title.adjustsFontSizeToFitWidth = YES;
+    title.minimumScaleFactor = 0.5;
+    title.text = NSLocalizedString(@"EZGallery.MakeGIF", nil);
+    title.textAlignment = NSTextAlignmentCenter;
+    title.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
+    title.textColor = [UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:1.0];
+    [card addSubview:title];
+
+    UILabel *subtitle = [[UILabel alloc] initWithFrame:CGRectMake(24, 49, cardWidth - 48, 22)];
+    subtitle.adjustsFontSizeToFitWidth = YES;
+    subtitle.minimumScaleFactor = 0.5;
+    subtitle.text = [NSString stringWithFormat:NSLocalizedString(@"EZGIF.FramesInTapOrder", nil),
+                     (unsigned long)paths.count];
+    subtitle.textAlignment = NSTextAlignmentCenter;
+    subtitle.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+    subtitle.textColor = [UIColor colorWithWhite:0.70 alpha:1.0];
+    [card addSubview:subtitle];
+
+    __weak typeof(self) weakSelf = self;
+    NSArray<NSDictionary<NSString *, id> *> *speeds = @[
+        @{ @"title": NSLocalizedString(@"EZGIF.SpeedSlow", nil), @"image": @"tortoise.fill", @"delay": @1.0 },
+        @{ @"title": NSLocalizedString(@"EZGIF.SpeedNormal", nil), @"image": @"play.fill", @"delay": @0.5 },
+        @{ @"title": NSLocalizedString(@"EZGIF.SpeedFast", nil), @"image": @"hare.fill", @"delay": @0.2 },
+    ];
+    CGFloat rowY = 88.0;
+    for (NSDictionary<NSString *, id> *speed in speeds) {
+        NSTimeInterval delay = [speed[@"delay"] doubleValue];
+        UIButton *button = [self selectionActionButtonWithTitle:speed[@"title"]
+                                                           image:speed[@"image"]
+                                                           color:[UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:1.0]
+                                                     destructive:NO
+                                                         enabled:YES
+                                                         handler:^{
+            [weakSelf buildGIFWithPaths:paths frameDelay:delay];
+        }];
+        button.frame = CGRectMake(20, rowY, cardWidth - 40, 48);
+        [card addSubview:button];
+        rowY += 56.0;
+    }
+
+    UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem];
+    cancel.frame = CGRectMake(20, rowY + 9.0, cardWidth - 40, 44);
+    cancel.backgroundColor = [UIColor colorWithRed:0.63 green:0.35 blue:1.0 alpha:0.88];
+    cancel.layer.cornerRadius = 13.0;
+    cancel.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
+    cancel.tintColor = UIColor.whiteColor;
+    [cancel setTitle:NSLocalizedString(@"EZGallery.Cancel", nil) forState:UIControlStateNormal];
+    [cancel addTarget:self action:@selector(dismissGIFSpeedOverlay)
+      forControlEvents:UIControlEventTouchUpInside];
+    [card addSubview:cancel];
+
+    [UIView animateWithDuration:0.18 animations:^{ overlay.alpha = 1.0; }];
+}
+
+- (void)dismissGIFSpeedOverlay {
+    UIView *overlay = self.gifSpeedOverlay;
+    if (!overlay) return;
+    self.gifSpeedOverlay = nil;
+    [UIView animateWithDuration:0.16 animations:^{ overlay.alpha = 0.0; }
+                     completion:^(__unused BOOL finished) { [overlay removeFromSuperview]; }];
+}
+
+- (void)buildGIFWithPaths:(NSArray<NSString *> *)paths frameDelay:(NSTimeInterval)frameDelay {
+    [self dismissGIFSpeedOverlay];
+    __weak typeof(self) weakSelf = self;
+    [EZAnimatedGIFBuilder buildGIFWithImagePaths:paths
+                                      frameDelay:frameDelay
+                                    maxDimension:720.0
+                                 outputDirectory:[self attachmentsPath]
+                                      completion:^(NSURL *gifURL, NSError *error) {
+        typeof(self) self = weakSelf;
+        if (!self) return;
+        if (!gifURL) {
+            [self presentGIFErrorMessage:error.localizedDescription];
+            return;
+        }
+        self.selectingPhotos = NO;
+        [self loadFilePaths];
+        [self updateSelectionControls];
+        UIActivityViewController *share = [[UIActivityViewController alloc]
+            initWithActivityItems:@[gifURL] applicationActivities:nil];
+        share.popoverPresentationController.barButtonItem = self.selectionMenuButton;
+        [self presentViewController:share animated:YES completion:nil];
+    }];
+}
+
+// Styled error card in the gallery's own language; no system alert.
+- (void)presentGIFErrorMessage:(NSString *)message {
+    if (self.gifSpeedOverlay) return;
+    UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.68];
+    overlay.alpha = 0.0;
+    self.gifSpeedOverlay = overlay;
+    [self.view addSubview:overlay];
+
+    CGFloat cardWidth = MIN(360.0, CGRectGetWidth(overlay.bounds) - 32.0);
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, cardWidth, 210.0)];
+    card.center = CGPointMake(CGRectGetMidX(overlay.bounds), CGRectGetMidY(overlay.bounds));
+    card.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
+                            UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+    card.backgroundColor = [UIColor colorWithRed:0.055 green:0.06 blue:0.13 alpha:1.0];
+    card.layer.cornerRadius = 24.0;
+    card.layer.borderWidth = 1.5;
+    card.layer.borderColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.5].CGColor;
+    [overlay addSubview:card];
+
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(20, 22, cardWidth - 40, 26)];
+    title.adjustsFontSizeToFitWidth = YES;
+    title.minimumScaleFactor = 0.5;
+    title.text = NSLocalizedString(@"EZGIF.CouldNotMake", nil);
+    title.textAlignment = NSTextAlignmentCenter;
+    title.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
+    title.textColor = UIColor.whiteColor;
+    [card addSubview:title];
+
+    UILabel *body = [[UILabel alloc] initWithFrame:CGRectMake(24, 56, cardWidth - 48, 66)];
+    body.text = message.length ? message : NSLocalizedString(@"EZGIF.NeedTwoImages", nil);
+    body.textAlignment = NSTextAlignmentCenter;
+    body.numberOfLines = 3;
+    body.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
+    body.textColor = [UIColor colorWithWhite:0.72 alpha:1.0];
+    [card addSubview:body];
+
+    UIButton *ok = [UIButton buttonWithType:UIButtonTypeSystem];
+    ok.frame = CGRectMake(20, 140, cardWidth - 40, 44);
+    ok.backgroundColor = [UIColor colorWithRed:0.63 green:0.35 blue:1.0 alpha:0.88];
+    ok.layer.cornerRadius = 13.0;
+    ok.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
+    ok.tintColor = UIColor.whiteColor;
+    [ok setTitle:NSLocalizedString(@"EZGallery.Done", nil) forState:UIControlStateNormal];
+    [ok addTarget:self action:@selector(dismissGIFSpeedOverlay)
+      forControlEvents:UIControlEventTouchUpInside];
+    [card addSubview:ok];
+
+    [UIView animateWithDuration:0.18 animations:^{ overlay.alpha = 1.0; }];
 }
 
 - (void)dismissMusicAudioPromptWithCompletion:(void (^ _Nullable)(void))completion {

@@ -2983,3 +2983,12 @@
 "EZMusicVideo.SavedInGallery" = "Сохранено в галерее";
 "EZMusicVideo.FileMissing" = "Видеофайла больше нет на этом устройстве";
 "EZMusicVideo.StoppedChatChanged" = "[Система: Запрос музыкального видео остановлен, так как разговор изменился. Отправьте снова в исходном чате.]";
+"EZGallery.MakeGIF" = "Создать GIF";
+"EZGIF.FramesInTapOrder" = "%lu кадров, в порядке нажатий";
+"EZGIF.SpeedSlow" = "Медленно · 1 с на кадр";
+"EZGIF.SpeedNormal" = "Обычно · 0,5 с на кадр";
+"EZGIF.SpeedFast" = "Быстро · 0,2 с на кадр";
+"EZGIF.CouldNotMake" = "Не удалось создать GIF";
+"EZGIF.NeedTwoImages" = "Выберите минимум 2 изображения для GIF.";
+"EZGIF.MadeFromAttached" = "GIF создан из %lu прикреплённых изображений";
+"EZAttachMenu.MakeGIFFromAttached" = "Из прикреплённых изображений (прикрепите 2 или больше)";

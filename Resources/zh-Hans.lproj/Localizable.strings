@@ -2968,3 +2968,12 @@
 "EZMusicVideo.SavedInGallery" = "已保存到图库";
 "EZMusicVideo.FileMissing" = "视频文件已不在此设备上";
 "EZMusicVideo.StoppedChatChanged" = "[系统：对话已更改，音乐视频请求已停止。请在原对话中重新发送。]";
+"EZGallery.MakeGIF" = "制作 GIF";
+"EZGIF.FramesInTapOrder" = "%lu 帧，按你点选的顺序";
+"EZGIF.SpeedSlow" = "慢 · 每帧 1 秒";
+"EZGIF.SpeedNormal" = "正常 · 每帧 0.5 秒";
+"EZGIF.SpeedFast" = "快 · 每帧 0.2 秒";
+"EZGIF.CouldNotMake" = "无法制作 GIF";
+"EZGIF.NeedTwoImages" = "至少选择 2 张图片来制作 GIF。";
+"EZGIF.MadeFromAttached" = "已用 %lu 张附件图片制作 GIF";
+"EZAttachMenu.MakeGIFFromAttached" = "使用附件图片（附加 2 张或更多）";

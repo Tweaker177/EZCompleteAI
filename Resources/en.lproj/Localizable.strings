@@ -2984,3 +2984,12 @@
 "EZMusicVideo.SavedInGallery" = "Saved in your gallery";
 "EZMusicVideo.FileMissing" = "Video file no longer on this device";
 "EZMusicVideo.StoppedChatChanged" = "[System: Music video request stopped because the conversation changed. Please resend it in the original chat.]";
+"EZGallery.MakeGIF" = "Make GIF";
+"EZGIF.FramesInTapOrder" = "%lu frames, in the order you tapped them";
+"EZGIF.SpeedSlow" = "Slow · 1s per frame";
+"EZGIF.SpeedNormal" = "Normal · 0.5s per frame";
+"EZGIF.SpeedFast" = "Fast · 0.2s per frame";
+"EZGIF.CouldNotMake" = "Could not make GIF";
+"EZGIF.NeedTwoImages" = "Pick at least 2 images to make a GIF.";
+"EZGIF.MadeFromAttached" = "GIF made from %lu attached images";
+"EZAttachMenu.MakeGIFFromAttached" = "From attached images (attach 2 or more)";

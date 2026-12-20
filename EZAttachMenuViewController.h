@@ -20,6 +20,10 @@ typedef void (^EZAttachAction)(void);
 @property (nonatomic, copy, nullable) EZAttachAction onPhotoLibrary;
 @property (nonatomic, copy, nullable) EZAttachAction onGallery;
 @property (nonatomic, copy, nullable) EZAttachAction onVideo;
+/// Make a GIF from the images already attached to the composer, in
+/// attachment order. Only enabled when makeGIFEnabled is YES (>= 2).
+@property (nonatomic, copy, nullable) EZAttachAction onMakeGIF;
+@property (nonatomic, assign) BOOL makeGIFEnabled;
 
 @end
 

@@ -630,6 +630,7 @@
 #import "EZTTSLibraryManager.h"
 #import "EZMusicBubbleCell.h"
 #import "EZMusicVideoRenderer.h"
+#import "EZAnimatedGIFBuilder.h"
 #import "EZMusicVideoBubbleCell.h"
 #import "MemoriesViewController.h"
 #import "SupportRequestViewController.h"
@@ -3480,6 +3481,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     vc.onPhotoLibrary= ^{ [ws presentPhotoLibraryPicker]; };
     vc.onGallery     = ^{ [ws presentGalleryForChatAttachments]; };
     vc.onVideo       = ^{ [ws presentVideoPicker]; };
+    vc.makeGIFEnabled = self.pendingImagePaths.count >= 2;
+    vc.onMakeGIF     = ^{ [ws makeGIFFromAttachedImages]; };
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
     if (@available(iOS 15.0, *)) {
         UISheetPresentationController *sheet = nav.sheetPresentationController;
@@ -3488,6 +3491,34 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         sheet.prefersGrabberVisible = YES;
     }
     [self presentViewController:nav animated:YES completion:nil];
+}
+
+// Make GIF from the composer's attached images, in attachment order.
+// On-device, no coins. The GIF lands in the gallery and in the chat as an
+// image bubble; the source attachments stay attached.
+- (void)makeGIFFromAttachedImages {
+    NSArray<NSString *> *paths = [self.pendingImagePaths copy];
+    if (paths.count < 2) return;
+    __weak typeof(self) ws = self;
+    [EZAnimatedGIFBuilder buildGIFWithImagePaths:paths
+                                      frameDelay:0.5
+                                    maxDimension:720.0
+                                 outputDirectory:EZPhotoGalleryDirectory()
+                                      completion:^(NSURL *gifURL, NSError *error) {
+        typeof(self) self = ws;
+        if (!self) return;
+        if (!gifURL) {
+            [self appendToChat:[NSString stringWithFormat:@"[System: %@]",
+                error.localizedDescription ?: NSLocalizedString(@"EZGIF.CouldNotMake", nil)]];
+            return;
+        }
+        [self appendImageGridToChat:@[gifURL.path]
+                             prompt:[NSString stringWithFormat:
+                                 NSLocalizedString(@"EZGIF.MadeFromAttached", nil),
+                                 (unsigned long)paths.count]
+                            isError:NO
+                          errorText:nil];
+    }];
 }
 
 - (void)presentGalleryForChatAttachments {

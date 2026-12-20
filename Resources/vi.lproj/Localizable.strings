@@ -2968,3 +2968,12 @@
 "EZMusicVideo.SavedInGallery" = "Đã lưu vào thư viện";
 "EZMusicVideo.FileMissing" = "Tệp video không còn trên thiết bị này";
 "EZMusicVideo.StoppedChatChanged" = "[Hệ thống: Yêu cầu video nhạc đã dừng vì cuộc trò chuyện thay đổi. Gửi lại trong cuộc trò chuyện gốc.]";
+"EZGallery.MakeGIF" = "Tạo GIF";
+"EZGIF.FramesInTapOrder" = "%lu khung hình, theo thứ tự bạn đã chạm";
+"EZGIF.SpeedSlow" = "Chậm · 1 giây mỗi khung";
+"EZGIF.SpeedNormal" = "Thường · 0,5 giây mỗi khung";
+"EZGIF.SpeedFast" = "Nhanh · 0,2 giây mỗi khung";
+"EZGIF.CouldNotMake" = "Không thể tạo GIF";
+"EZGIF.NeedTwoImages" = "Chọn ít nhất 2 hình để tạo GIF.";
+"EZGIF.MadeFromAttached" = "Đã tạo GIF từ %lu hình đính kèm";
+"EZAttachMenu.MakeGIFFromAttached" = "Từ hình đính kèm (đính kèm 2 hình trở lên)";

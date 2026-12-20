@@ -2983,3 +2983,12 @@
 "EZMusicVideo.SavedInGallery" = "Tersimpan di galeri Anda";
 "EZMusicVideo.FileMissing" = "File video tidak lagi di perangkat ini";
 "EZMusicVideo.StoppedChatChanged" = "[Sistem: Permintaan video musik berhenti karena percakapan berubah. Kirim ulang di chat asli.]";
+"EZGallery.MakeGIF" = "Buat GIF";
+"EZGIF.FramesInTapOrder" = "%lu bingkai, sesuai urutan ketukanmu";
+"EZGIF.SpeedSlow" = "Lambat · 1 dtk per bingkai";
+"EZGIF.SpeedNormal" = "Normal · 0,5 dtk per bingkai";
+"EZGIF.SpeedFast" = "Cepat · 0,2 dtk per bingkai";
+"EZGIF.CouldNotMake" = "Tidak dapat membuat GIF";
+"EZGIF.NeedTwoImages" = "Pilih minimal 2 gambar untuk membuat GIF.";
+"EZGIF.MadeFromAttached" = "GIF dibuat dari %lu gambar terlampir";
+"EZAttachMenu.MakeGIFFromAttached" = "Dari gambar terlampir (lampirkan 2 atau lebih)";
