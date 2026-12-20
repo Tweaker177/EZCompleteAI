@@ -487,6 +487,9 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
     [card addSubview:titleLabel];
     if (vertical) {
         titleLabel.text = title;
+        // Game card titles sit centered on the card, so a short
+        // title lines up with the longer ones beside it.
+        titleLabel.textAlignment = NSTextAlignmentCenter;
         // Colored game cards take the picker's title weight too.
         titleLabel.font = color ? [UIFont systemFontOfSize:16 weight:UIFontWeightBlack]
                                 : [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
@@ -497,6 +500,7 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         // balanced in any language — and the font steps up a size
         // with the extra room. Single-word titles stay on one line.
         titleLabel.text = [self twoLineTitle:title];
+        titleLabel.textAlignment = NSTextAlignmentCenter;
         titleLabel.font = color ? [UIFont systemFontOfSize:17 weight:UIFontWeightBlack]
                                 : [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
         titleLabel.numberOfLines = 2;
@@ -519,6 +523,7 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
                                         : [EZTheme secondaryTextColor];
         subtitleLabel.numberOfLines = 2;
         subtitleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+        subtitleLabel.textAlignment = NSTextAlignmentCenter;
         subtitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
         [card addSubview:subtitleLabel];
     }
@@ -539,8 +544,10 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
             // the feature cards so the art stands out.
             [constraints addObject:[card.heightAnchor constraintGreaterThanOrEqualToConstant:136]];
         }
+        // Symmetric insets, so the centered title is centered on
+        // the card itself.
         [constraints addObjectsFromArray:@[
-            [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
+            [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:8],
             [titleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-8],
         ]];
         if (subtitleLabel) {
@@ -555,13 +562,24 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         }
         [NSLayoutConstraint activateConstraints:constraints];
     } else {
+        // The icon and title center on the card as one group, so
+        // every home button lines up the same way regardless of
+        // title length.
+        UILayoutGuide *group = [[UILayoutGuide alloc] init];
+        [card addLayoutGuide:group];
         NSMutableArray<NSLayoutConstraint *> *constraints = [@[
-            [iconView.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
+            [group.centerXAnchor constraintEqualToAnchor:card.centerXAnchor],
+            [group.leadingAnchor constraintEqualToAnchor:iconView.leadingAnchor],
+            [group.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
+            [iconView.leadingAnchor constraintGreaterThanOrEqualToAnchor:card.leadingAnchor constant:8],
             [iconView.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
             [iconView.widthAnchor constraintEqualToConstant:24],
             [iconView.heightAnchor constraintEqualToConstant:24],
             [titleLabel.leadingAnchor constraintEqualToAnchor:iconView.trailingAnchor constant:10],
-            [titleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-8],
+            [titleLabel.trailingAnchor constraintLessThanOrEqualToAnchor:card.trailingAnchor constant:-8],
+            // Room for the icon and margins, so a long title shrinks
+            // to fit instead of pushing the group off center.
+            [titleLabel.widthAnchor constraintLessThanOrEqualToAnchor:card.widthAnchor constant:-50],
         ] mutableCopy];
         if (subtitleLabel) {
             [constraints addObjectsFromArray:@[
@@ -851,9 +869,15 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
                 [label.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:8],
                 [label.trailingAnchor constraintLessThanOrEqualToAnchor:banner.trailingAnchor constant:-12],
             ]];
-            // Center the icon + label pair as one group.
+            // Center the icon + label pair as one group, whatever
+            // width the localized label comes out.
+            UILayoutGuide *group = [[UILayoutGuide alloc] init];
+            [banner addLayoutGuide:group];
             [NSLayoutConstraint activateConstraints:@[
-                [icon.leadingAnchor constraintEqualToAnchor:banner.centerXAnchor constant:-56],
+                [group.centerXAnchor constraintEqualToAnchor:banner.centerXAnchor],
+                [group.leadingAnchor constraintEqualToAnchor:icon.leadingAnchor],
+                [group.trailingAnchor constraintEqualToAnchor:label.trailingAnchor],
+                [icon.leadingAnchor constraintGreaterThanOrEqualToAnchor:banner.leadingAnchor constant:12],
             ]];
         }
         return cell;
