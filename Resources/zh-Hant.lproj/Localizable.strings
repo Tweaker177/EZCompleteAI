@@ -2965,3 +2965,21 @@
 "EZTTSEdit.OverdubReady" = "已錄好。預覽混音、調整電平後套用，或重新錄製。";
 "EZTTSEdit.PreviewFailed" = "預覽失敗。";
 "EZTTSEdit.NoChangeToApply" = "沒有可套用的變更 — 置中表示無效果。";
+
+"EZAttachMenu.AttachAudioFile" = "附加音訊檔案";
+"EZAttachMenu.AudioForMusicVideo" = "用於音樂影片或參考 — 不轉錄";
+"EZAttachMenu.AudioAttached" = "[系統：已附加音訊：%@ — 請求音樂影片或傳送]";
+"EZAttachMenu.AudioTooLarge" = "[系統：音訊太大 — 最大 100 MB]";
+"EZAttachMenu.AudioCouldNotRead" = "[系統：無法讀取該音訊檔案]";
+"EZMusicVideo.Title" = "音樂影片";
+"EZMusicVideo.Making" = "[系統：正在製作音樂影片…]";
+"EZMusicVideo.Ready" = "[系統：音樂影片已完成 — 已儲存到圖庫]";
+"EZMusicVideo.Failed" = "[系統：無法製作音樂影片：%@]";
+"EZMusicVideo.NoImages" = "找不到音樂影片所需的圖片。請附加圖片或從圖庫選擇，然後再試。";
+"EZMusicVideo.NoAudio" = "沒有附加或找到可用的音軌。請附加音訊檔案、從音樂庫選擇歌曲，或讓我生成音樂。";
+"EZMusicVideo.GeneratingMusic" = "[系統：正在為影片生成音樂（約 %ld 幣）…]";
+"EZMusicVideo.Play" = "播放音樂影片";
+"EZMusicVideo.Share" = "分享音樂影片";
+"EZMusicVideo.SavedInGallery" = "已儲存到圖庫";
+"EZMusicVideo.FileMissing" = "影片檔案已不在此裝置上";
+"EZMusicVideo.StoppedChatChanged" = "[系統：對話已更改，音樂影片請求已停止。請在原對話中重新傳送。]";

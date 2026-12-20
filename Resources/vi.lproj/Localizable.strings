@@ -2950,3 +2950,21 @@
 "EZTTSEdit.OverdubReady" = "Đã ghi xong. Nghe thử bản trộn, chỉnh mức, rồi Áp dụng — hoặc ghi lại.";
 "EZTTSEdit.PreviewFailed" = "Nghe thử thất bại.";
 "EZTTSEdit.NoChangeToApply" = "Không có thay đổi để áp dụng — ở giữa nghĩa là không hiệu ứng.";
+
+"EZAttachMenu.AttachAudioFile" = "Đính kèm tệp âm thanh";
+"EZAttachMenu.AudioForMusicVideo" = "Cho video nhạc hoặc tham chiếu — không chép lời";
+"EZAttachMenu.AudioAttached" = "[Hệ thống: Đã đính kèm âm thanh: %@ — yêu cầu video nhạc hoặc gửi]";
+"EZAttachMenu.AudioTooLarge" = "[Hệ thống: Âm thanh quá lớn — tối đa 100 MB]";
+"EZAttachMenu.AudioCouldNotRead" = "[Hệ thống: Không đọc được tệp âm thanh đó]";
+"EZMusicVideo.Title" = "Video nhạc";
+"EZMusicVideo.Making" = "[Hệ thống: Đang tạo video nhạc…]";
+"EZMusicVideo.Ready" = "[Hệ thống: Video nhạc đã sẵn sàng — đã lưu vào thư viện]";
+"EZMusicVideo.Failed" = "[Hệ thống: Không tạo được video nhạc: %@]";
+"EZMusicVideo.NoImages" = "Không tìm thấy những hình ảnh đó cho video nhạc. Đính kèm hình hoặc chọn từ thư viện rồi yêu cầu lại.";
+"EZMusicVideo.NoAudio" = "Không có bản âm thanh dùng được đính kèm hoặc tìm thấy. Đính kèm tệp âm thanh, chọn bài hát từ thư viện, hoặc yêu cầu tạo nhạc.";
+"EZMusicVideo.GeneratingMusic" = "[Hệ thống: Đang tạo nhạc cho video (khoảng %ld xu)…]";
+"EZMusicVideo.Play" = "Phát video nhạc";
+"EZMusicVideo.Share" = "Chia sẻ video nhạc";
+"EZMusicVideo.SavedInGallery" = "Đã lưu vào thư viện";
+"EZMusicVideo.FileMissing" = "Tệp video không còn trên thiết bị này";
+"EZMusicVideo.StoppedChatChanged" = "[Hệ thống: Yêu cầu video nhạc đã dừng vì cuộc trò chuyện thay đổi. Gửi lại trong cuộc trò chuyện gốc.]";

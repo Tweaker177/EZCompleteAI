@@ -2,6 +2,7 @@
 #import "helpers.h"
 #import <PDFKit/PDFKit.h>
 #import <ImageIO/ImageIO.h>
+#import <AVFoundation/AVFoundation.h>
 
 /// Text files are sent to the model in full up to this many characters
 /// (the same ceiling the GitHub tool uses). Over it, the model gets the
@@ -128,6 +129,25 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
         [all addObjectsFromArray:[self fileEntriesInRoot:root]];
     }
     return [all copy];
+}
+
+
+/// ", 3:24 audio" for audio files, so the model can pick a track for a
+/// music video by length as well as name. Empty for everything else;
+/// duration is read from the asset header, never decoded in full.
++ (NSString *)audioDurationSuffixForPath:(NSString *)path {
+    static NSSet<NSString *> *audioExtensions;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        audioExtensions = [NSSet setWithArray:@[@"mp3", @"m4a", @"aac", @"wav", @"aiff", @"aif", @"caf", @"flac", @"ogg", @"opus"]];
+    });
+    if (![audioExtensions containsObject:path.pathExtension.lowercaseString]) return @"";
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:path] options:nil];
+    Float64 seconds = CMTimeGetSeconds(asset.duration);
+    if (!isfinite(seconds) || seconds <= 0) return @", audio";
+    NSInteger total = (NSInteger)llround(seconds);
+    return [NSString stringWithFormat:@", %ld:%02ld audio",
+            (long)(total / 60), (long)(total % 60)];
 }
 
 #pragma mark - Result framing
@@ -343,7 +363,8 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
         query.length ? [NSString stringWithFormat:@" matching \"%@\"", query] : @""];
     NSUInteger limit = MIN(shown.count, kEZLocalFileMaxListEntries);
     for (NSUInteger i = 0; i < limit; i++) {
-        [body appendFormat:@"- %@ (%@ bytes)\n", shown[i][@"full"], shown[i][@"size"]];
+        [body appendFormat:@"- %@ (%@ bytes%@)\n", shown[i][@"full"], shown[i][@"size"],
+            [self audioDurationSuffixForPath:shown[i][@"path"]]];
     }
     if (shown.count > limit) {
         [body appendFormat:@"…and %lu more (list truncated).", (unsigned long)(shown.count - limit)];
@@ -382,7 +403,8 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
         if ([childAttrs[NSFileType] isEqualToString:NSFileTypeDirectory]) {
             [folders addObject:[NSString stringWithFormat:@"- %@/ (folder)", display]];
         } else if ([childAttrs[NSFileType] isEqualToString:NSFileTypeRegular]) {
-            [files addObject:[NSString stringWithFormat:@"- %@ (%@ bytes)", display, childAttrs[NSFileSize] ?: @0]];
+            [files addObject:[NSString stringWithFormat:@"- %@ (%@ bytes%@)", display,
+                childAttrs[NSFileSize] ?: @0, [self audioDurationSuffixForPath:child]]];
         }
     }
     NSUInteger total = folders.count + files.count;

@@ -2965,3 +2965,21 @@
 "EZTTSEdit.OverdubReady" = "녹음이 완료되었습니다. 믹스를 미리 듣고 레벨을 조절한 뒤 적용하거나 다시 녹음하세요.";
 "EZTTSEdit.PreviewFailed" = "미리 듣기에 실패했습니다.";
 "EZTTSEdit.NoChangeToApply" = "적용할 변경이 없습니다. 가운데는 효과 없음입니다.";
+
+"EZAttachMenu.AttachAudioFile" = "오디오 파일 첨부";
+"EZAttachMenu.AudioForMusicVideo" = "뮤직비디오 또는 참조용 — 전사 없음";
+"EZAttachMenu.AudioAttached" = "[시스템: 오디오 첨부됨: %@ — 뮤직비디오를 요청하거나 전송]";
+"EZAttachMenu.AudioTooLarge" = "[시스템: 오디오가 너무 큼 — 최대 100MB]";
+"EZAttachMenu.AudioCouldNotRead" = "[시스템: 해당 오디오 파일을 읽을 수 없음]";
+"EZMusicVideo.Title" = "뮤직비디오";
+"EZMusicVideo.Making" = "[시스템: 뮤직비디오 제작 중…]";
+"EZMusicVideo.Ready" = "[시스템: 뮤직비디오 완성 — 갤러리에 저장됨]";
+"EZMusicVideo.Failed" = "[시스템: 뮤직비디오를 만들 수 없음: %@]";
+"EZMusicVideo.NoImages" = "뮤직비디오용 이미지를 찾지 못했습니다. 이미지를 첨부하거나 갤러리에서 선택한 뒤 다시 요청하세요.";
+"EZMusicVideo.NoAudio" = "사용 가능한 오디오 트랙이 첨부되거나 발견되지 않았습니다. 오디오 파일을 첨부하거나 라이브러리에서 곡을 선택하거나 음악 생성을 요청하세요.";
+"EZMusicVideo.GeneratingMusic" = "[시스템: 비디오용 음악 생성 중 (약 %ld코인)…]";
+"EZMusicVideo.Play" = "뮤직비디오 재생";
+"EZMusicVideo.Share" = "뮤직비디오 공유";
+"EZMusicVideo.SavedInGallery" = "갤러리에 저장됨";
+"EZMusicVideo.FileMissing" = "비디오 파일이 더 이상 이 기기에 없음";
+"EZMusicVideo.StoppedChatChanged" = "[시스템: 대화가 바뀌어 뮤직비디오 요청이 중단됨. 원래 채팅에서 다시 보내세요.]";

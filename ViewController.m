@@ -629,6 +629,8 @@
 #import "EZSoundLibraryManager.h"
 #import "EZTTSLibraryManager.h"
 #import "EZMusicBubbleCell.h"
+#import "EZMusicVideoRenderer.h"
+#import "EZMusicVideoBubbleCell.h"
 #import "MemoriesViewController.h"
 #import "SupportRequestViewController.h"
 #import "BRGameModePickerViewController.h"
@@ -1125,6 +1127,10 @@ typedef NS_ENUM(NSInteger, EZAttachMode) {
     EZAttachModeNone,
     EZAttachModeWhisper,
     EZAttachModeAnalyze,
+    // Pending audio attachment for a music video / music reference.
+    // Deliberately separate from Whisper: attaching audio NEVER
+    // transcribes it. Transcribe stays its own explicit menu entry.
+    EZAttachModeAudio,
 };
 
 // Defined with the chat music code further down; needed earlier by thread restore.
@@ -1230,6 +1236,18 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // chatContext message instead of creating a new one each time.
 @property (nonatomic, strong) NSMutableArray<NSString *> *pendingImagePaths;
 @property (nonatomic, strong) NSString *pendingVideoPath; // one video for GPT-6.3 Astra video_read, consumed on send
+// One pending audio attachment (Attach Audio), consumed on send. Only
+// metadata (name/duration) goes to ez-chat; the file stays on device
+// until a music-video render (or an explicit reference generation)
+// uses it. Never routed to Whisper.
+@property (nonatomic, strong) NSString *pendingAudioPath;
+@property (nonatomic, strong) NSString *pendingAudioName;
+// This turn's captured attachments, kept across local-file tool rounds
+// (the model may list files first, then call create_music_video) and
+// cleared when a new user message starts.
+@property (nonatomic, strong) NSArray<NSString *> *ez_turnImagePaths;
+@property (nonatomic, strong) NSString *ez_turnAudioPath;
+@property (nonatomic, strong) NSString *ez_turnAudioName;
 @property (nonatomic) NSInteger ezVideoAttachGeneration; // stale compression completions are ignored
 @property (nonatomic, strong) NSString      *lastImagePrompt;      // last DALL-E prompt (for follow-ups)
 // @property (nonatomic, strong) NSString      *lastVideoPrompt;      // last Sora prompt (for memory indexing)
@@ -1380,6 +1398,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)persistImagePath:(NSString *)path prompt:(NSString *)prompt;
 - (void)performChatImageRequest:(NSDictionary *)imageRequest sourcePath:(NSString *)sourcePath;
 - (void)performChatMusicRequest:(NSDictionary *)musicRequest;
+- (void)performChatMusicVideoRequest:(NSDictionary *)request threadID:(NSString *)threadID;
 - (NSDictionary *)performChatTTSRequest:(NSDictionary *)ttsRequest clipID:(NSString *)clipID archived:(void (^)(NSString *entryUUID))archived;
 - (void)speakChatTextWithApple:(NSString *)text language:(NSString *)language clipID:(NSString *)clipID;
 - (void)speakChatTextWithElevenLabs:(NSString *)text voiceID:(NSString *)voiceID language:(NSString *)language clipID:(NSString *)clipID archived:(void (^)(NSString *entryUUID))archived;
@@ -2090,6 +2109,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     self.lastAIResponse     = nil;
     [self.pendingFiles removeAllObjects];
     [self.pendingImagePaths removeAllObjects];
+    self.pendingAudioPath = nil;
+    self.pendingAudioName = nil;
 
     [self.modelButton setTitle:([[NSUserDefaults standardUserDefaults] boolForKey:@"EZAutoModelEnabled"] ? NSLocalizedString(@".ModelAuto", nil) : [NSString stringWithFormat:NSLocalizedString(@".Model", nil), self.selectedModel])
                       forState:UIControlStateNormal];
@@ -2109,6 +2130,21 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         // Songs a chat model created are UI-only timeline events too. A failed
         // song has no card (its error line was a transient system message), so
         // only successful ones are rebuilt.
+        if ([role isEqualToString:@"_ui_musicvideo"]) {
+            NSString *videoPath = [msg[@"videoPath"] isKindOfClass:[NSString class]]
+                ? EZAttachmentPath(msg[@"videoPath"]) : nil;
+            if (![msg[@"isError"] boolValue] && videoPath.length > 0) {
+                [self.displayMessages addObject:@{
+                    @"role": @"musicvideo",
+                    @"title": msg[@"title"] ?: NSLocalizedString(@"EZMusicVideo.Title", nil),
+                    @"videoPath": videoPath,
+                    @"durationSeconds": msg[@"durationSeconds"] ?: @0,
+                    @"timestamp": msg[@"timestamp"] ?: NSLocalizedString(@".TimeUnavailable", nil),
+                }];
+            }
+            continue;
+        }
+
         if ([role isEqualToString:@"_ui_music"]) {
             NSString *songEntryID = [msg[@"entryID"] isKindOfClass:[NSString class]] ? msg[@"entryID"] : @"";
             if (![msg[@"isError"] boolValue] && songEntryID.length > 0) {
@@ -2679,6 +2715,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     [self.chatTableView registerClass:[EZCodeBlockCell class] forCellReuseIdentifier:@"EZCodeBlock"];
     [self.chatTableView registerClass:[EZImageGridCell class] forCellReuseIdentifier:@"EZImageGrid"];
     [self.chatTableView registerClass:[EZMusicBubbleCell class] forCellReuseIdentifier:@"EZMusic"];
+    [self.chatTableView registerClass:[EZMusicVideoBubbleCell class] forCellReuseIdentifier:@"EZMusicVideo"];
     [self.chatTableView registerClass:[EZAttachmentPreviewCell class] forCellReuseIdentifier:@"EZAttachment"];
     [self.view addSubview:self.chatTableView];
 
@@ -3437,6 +3474,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     EZAttachMenuViewController *vc = [[EZAttachMenuViewController alloc] init];
     __weak typeof(self) ws = self;
     vc.onWhisper     = ^{ [ws presentFilePickerForMode:EZAttachModeWhisper]; };
+    vc.onAudio       = ^{ [ws presentFilePickerForMode:EZAttachModeAudio]; };
     vc.onAnalyze     = ^{ [ws presentFilePickerForMode:EZAttachModeAnalyze]; };
     vc.onImageFiles  = ^{ [ws presentFilePickerForMode:EZAttachModeAnalyze forceTypes:@[UTTypeImage]]; };
     vc.onPhotoLibrary= ^{ [ws presentPhotoLibraryPicker]; };
@@ -3445,7 +3483,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
     if (@available(iOS 15.0, *)) {
         UISheetPresentationController *sheet = nav.sheetPresentationController;
-        sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent];
+        sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent,
+                          UISheetPresentationControllerDetent.largeDetent];
         sheet.prefersGrabberVisible = YES;
     }
     [self presentViewController:nav animated:YES completion:nil];
@@ -3477,6 +3516,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     NSArray *types;
     if (mode == EZAttachModeWhisper) {
         types = @[UTTypeAudio, UTTypeVideo, UTTypeMovie, UTTypeAudiovisualContent];
+    } else if (mode == EZAttachModeAudio) {
+        types = @[UTTypeAudio];
     } else {
         // Be explicit — UTTypeData catch-all breaks iOS 15 file picker
         types = @[UTTypePDF,
@@ -3484,6 +3525,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                   UTTypePlainText,
                   UTTypeRTF,
                   UTTypeHTML,
+                  UTTypeAudio,
                   UTTypeImage,
                   [UTType typeWithIdentifier:@"org.openxmlformats.wordprocessingml.document"],
                   [UTType typeWithIdentifier:@"com.microsoft.word.doc"],
@@ -3528,6 +3570,8 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 
     if (mode == EZAttachModeWhisper) {
         [self transcribeAudio:urls.firstObject];
+    } else if (mode == EZAttachModeAudio) {
+        [self attachAudioFile:urls.firstObject];
     } else {
         NSArray<NSURL *> *selection = urls.count > kEZMaximumImagesPerChatTurn
             ? [urls subarrayWithRange:NSMakeRange(0, kEZMaximumImagesPerChatTurn)] : urls;
@@ -3537,7 +3581,11 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         for (NSURL *fileURL in selection) {
             NSString *ext = fileURL.pathExtension.lowercaseString;
             BOOL isImage = [@[@"jpg",@"jpeg",@"png",@"gif",@"webp",@"heic"] containsObject:ext];
+            BOOL isAudio = [@[@"mp3",@"m4a",@"aac",@"wav",@"aiff",@"aif",@"caf",@"flac",@"ogg",@"opus"] containsObject:ext];
             if (isImage) [self attachImage:fileURL];
+            // Audio picked through Analyze becomes a pending audio
+            // attachment, never an automatic transcription.
+            else if (isAudio) [self attachAudioFile:fileURL];
             else [self analyzeFile:fileURL];
         }
     }
@@ -3632,6 +3680,42 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             }
         });
     }];
+}
+
+// Pending audio attachment: saved into EZAttachments and held for the
+// next send, where only its name/duration ride to ez-chat so the model
+// can choose it as a music video's track (or a music reference). The
+// bytes are never uploaded here and Whisper never runs on it.
+- (void)attachAudioFile:(NSURL *)fileURL {
+    if (!fileURL) return;
+    NSNumber *sizeValue = nil;
+    [fileURL getResourceValue:&sizeValue forKey:NSURLFileSizeKey error:nil];
+    if (sizeValue.unsignedLongLongValue > 100 * 1024 * 1024) {
+        [self appendToChat:NSLocalizedString(@"EZAttachMenu.AudioTooLarge", nil)];
+        return;
+    }
+    NSString *name = fileURL.lastPathComponent ?: @"audio.mp3";
+    // Copy off the main thread: a full song can be tens of MB.
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSData *data = [NSData dataWithContentsOfURL:fileURL];
+        NSString *saved = data.length ? EZAttachmentSave(data, name) : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            if (!saved.length) {
+                [strongSelf appendToChat:NSLocalizedString(@"EZAttachMenu.AudioCouldNotRead", nil)];
+                return;
+            }
+            strongSelf.pendingAudioPath = saved;
+            strongSelf.pendingAudioName = name;
+            NSMutableArray *att = [strongSelf.activeThread.attachmentPaths mutableCopy];
+            [att addObject:saved];
+            strongSelf.activeThread.attachmentPaths = [att copy];
+            [strongSelf appendToChat:[NSString stringWithFormat:
+                NSLocalizedString(@"EZAttachMenu.AudioAttached", nil), name]];
+        });
+    });
 }
 
 - (void)presentPhotoLibraryPicker {
@@ -4923,6 +5007,18 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
     // ── Image model intent check ──────────────────────────────────────────────
     BOOL isImageModel = !ezAutoEnabled && [self isGptImage1Family:self.selectedModel];
+    // A pending audio attachment (or an explicit music-video ask) is a
+    // chat-tool turn, never an image edit/generation.
+    if (self.pendingAudioPath.length > 0 ||
+        [text.lowercaseString containsString:@"music video"]) {
+        isImageModel = NO;
+        if ([self isGptImage1Family:self.selectedModel] ||
+            [self.selectedModel isEqualToString:@"gpt-image-1-edit"]) {
+            self.selectedModel = @"gpt-6-luna";
+            [self.modelButton setTitle:NSLocalizedString(@".ModelGpt6Luna", nil)
+                              forState:UIControlStateNormal];
+        }
+    }
     // Chat models now choose analysis/generation/editing with an actual tool
     // call. Keep the legacy classifier only for explicit image-model mode.
     if (isImageModel) {
@@ -5060,7 +5156,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             // The helper has the file text and current images, so those no
             // longer suppress a validated direct answer. Live web search is
             // the one remaining exception: the helper cannot invoke that tool.
-            if (result.shortCircuitAnswer.length > 0 && !self.webSearchEnabled && !self.pendingVideoPath.length) {
+            if (result.shortCircuitAnswer.length > 0 && !self.webSearchEnabled && !self.pendingVideoPath.length && !self.pendingAudioPath.length && ![text.lowercaseString containsString:@"music video"]) {
                 [self completeHelperDirectAnswer:result.shortCircuitAnswer
                                    originalPrompt:text
                                             token:jwtToken
@@ -5388,6 +5484,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
 - (void)callChatCompletions {
     // A new user message starts a fresh budget of GitHub tool steps.
+    self.ez_turnImagePaths = nil;
+    self.ez_turnAudioPath = nil;
+    self.ez_turnAudioName = nil;
     self.githubRoundCount = 0;
     self.localFileRoundCount = 0;
     self.convertRoundCount = 0;
@@ -5619,6 +5718,17 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     }
     NSString *capturedImageSource = self.chatImageSourcePath;
     [self.pendingImagePaths removeAllObjects];
+    // Keep this turn's attachments reachable across local-file tool
+    // rounds: the model may list the gallery first and only then call
+    // create_music_video with image_paths ["attached"] / audio
+    // "attached". Cleared by the next user message (callChatCompletions).
+    if (capturedAttachments.count > 0) self.ez_turnImagePaths = [capturedAttachments copy];
+    if (self.pendingAudioPath.length > 0) {
+        self.ez_turnAudioPath = self.pendingAudioPath;
+        self.ez_turnAudioName = self.pendingAudioName;
+        self.pendingAudioPath = nil;
+        self.pendingAudioName = nil;
+    }
 
     // Status for every model now lives in the in-chat thinking row (it
     // has been visible since the send tap). GPT-5/6-family models get
@@ -5764,6 +5874,26 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // Lets ez-chat offer the model its create_music tool. The server only ever
     // returns a music_request; it never generates or charges for a song.
     ezBody[@"music_tools"] = @YES;
+    // Lets ez-chat offer create_music_video. Rendering happens on
+    // device; generated music is priced by ez-music like a song.
+    ezBody[@"music_video_tools"] = @YES;
+    if (self.ez_turnImagePaths.count > 0) {
+        ezBody[@"attached_image_count"] = @(self.ez_turnImagePaths.count);
+    }
+    if (self.ez_turnAudioPath.length > 0 &&
+        [[NSFileManager defaultManager] fileExistsAtPath:self.ez_turnAudioPath]) {
+        // Metadata only: the model cannot hear the track and does not
+        // need to. No bytes, no transcript — Whisper stays opt-in.
+        AVURLAsset *audioAsset = [AVURLAsset URLAssetWithURL:
+            [NSURL fileURLWithPath:self.ez_turnAudioPath] options:nil];
+        Float64 audioSeconds = CMTimeGetSeconds(audioAsset.duration);
+        ezBody[@"audio_attachment"] = @{
+            @"name": self.ez_turnAudioName ?: self.ez_turnAudioPath.lastPathComponent ?: @"audio",
+            @"duration_seconds": @(isfinite(audioSeconds) && audioSeconds > 0
+                ? (NSInteger)llround(audioSeconds) : 0),
+            @"id": self.ez_turnAudioPath.lastPathComponent ?: @"",
+        };
+    }
     // Lets ez-chat offer the model its update_memory tool. The server only
     // ever returns a memory_request; the app applies it to the local memory
     // store. No coins are involved.
@@ -6092,6 +6222,32 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 [self ez_stampReactionEntriesShared:pendingReactionEntries];
                 [self saveActiveThread];
                 [self performChatMusicRequest:musicRequest];
+            });
+            return;
+        }
+
+        NSDictionary *musicVideoRequest = [json[@"music_video_request"] isKindOfClass:[NSDictionary class]]
+            ? json[@"music_video_request"] : nil;
+        if (musicVideoRequest) {
+            NSString *introReply = [json[@"reply"] isKindOfClass:[NSString class]] ? json[@"reply"] : @"";
+            dispatch_async(dispatch_get_main_queue(), ^{
+                id videoBalance = json[@"balance"];
+                if ([videoBalance respondsToSelector:@selector(integerValue)]) {
+                    [[EZEntitlementManager shared] applyKnownBalance:[videoBalance integerValue]];
+                }
+                [self updateCoinBalanceDisplay];
+                self.sendButton.enabled = YES;
+                if (![self.activeThread.threadID isEqualToString:capturedThreadID]) {
+                    [self appendToChat:NSLocalizedString(@"EZMusicVideo.StoppedChatChanged", nil)];
+                    return;
+                }
+                if (introReply.length > 0) {
+                    [self.chatContext addObject:@{@"role": @"assistant", @"content": introReply}];
+                    [self appendToChat:[NSString stringWithFormat:@"AI: %@", introReply]];
+                }
+                [self ez_stampReactionEntriesShared:pendingReactionEntries];
+                [self saveActiveThread];
+                [self performChatMusicVideoRequest:musicVideoRequest threadID:capturedThreadID];
             });
             return;
         }
@@ -7475,6 +7631,16 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             } else if ([msg[@"role"] isEqualToString:@"_ui_music"]) {
                 [result addObject:@{@"role": @"assistant",
                                     @"content": [self ez_chatMusicSummaryForEvent:msg]}];
+            } else if ([msg[@"role"] isEqualToString:@"_ui_musicvideo"]) {
+                BOOL failed = [msg[@"isError"] boolValue];
+                NSString *summary = failed
+                    ? [NSString stringWithFormat:@"Music video creation failed. Error: %@",
+                        msg[@"errorText"] ?: @"unknown"]
+                    : [NSString stringWithFormat:
+                        @"Music video \"%@\" was created on the device, is shown in chat with Play and Share, and is saved in the gallery as %@.",
+                        msg[@"title"] ?: @"Music Video",
+                        [msg[@"videoPath"] lastPathComponent] ?: @"music-video.mp4"];
+                [result addObject:@{@"role": @"assistant", @"content": summary}];
             }
             continue;
         }
@@ -9659,6 +9825,7 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
 
     __weak typeof(self) weakSelf = self;
     [[EZMusicService sharedService] fetchConfigWithCompletion:^(NSDictionary *config, NSError *configError) {
+        (void)configError;
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
         strongSelf.sendButton.enabled = YES;
@@ -9733,6 +9900,466 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
                                   requestedSeconds:seconds threadID:threadID timestamp:timestamp];
         }];
     }];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MARK: - Chat music video (create_music_video tool)
+// ─────────────────────────────────────────────────────────────────────────────
+// Flow: ez-chat returns a music_video_request -> this resolves the
+// images (this turn's attachments and/or gallery paths the model picked
+// with list_local_files) and the audio (attached file, a library song,
+// ElevenLabs-generated, or none) -> EZMusicVideoRenderer renders on
+// device into the gallery -> a playable card + _ui_musicvideo event.
+// Generated music is priced by ez-music (video_to_music reserves at the
+// music_config rate and refunds on failure; reference generation goes
+// through the same priced generate route as create_music). Attaching
+// audio never transcribes it.
+
+static NSInteger const kEZChatMusicVideoMaxImages = 20;
+static double const kEZChatMusicVideoMaxRenderSeconds = 300;
+
+- (void)ez_deliverMusicVideoEvent:(NSDictionary *)event toThread:(NSString *)threadID {
+    BOOL isError = [event[@"isError"] boolValue];
+    if ([self.activeThread.threadID isEqualToString:threadID]) {
+        if (isError) {
+            [self appendToChat:[NSString stringWithFormat:
+                NSLocalizedString(@"EZMusicVideo.Failed", nil),
+                event[@"errorText"] ?: @""]];
+        } else {
+            [self.displayMessages addObject:@{
+                @"role": @"musicvideo",
+                @"title": event[@"title"] ?: NSLocalizedString(@"EZMusicVideo.Title", nil),
+                @"videoPath": event[@"videoPath"] ?: @"",
+                @"durationSeconds": event[@"durationSeconds"] ?: @0,
+                @"timestamp": event[@"timestamp"] ?: EZThreadExportTimestampNow(),
+            }];
+            [self reloadAndScrollTable];
+            [self appendToChat:NSLocalizedString(@"EZMusicVideo.Ready", nil)];
+        }
+        [self.chatContext addObject:event];
+        [self saveActiveThread];
+        return;
+    }
+    EZChatThread *originalThread = threadID.length > 0 ? EZThreadLoad(threadID) : nil;
+    if (!originalThread) return;
+    NSMutableArray *context = [originalThread.chatContext mutableCopy] ?: [NSMutableArray array];
+    [context addObject:event];
+    originalThread.chatContext = [context copy];
+    EZThreadSave(originalThread, nil);
+}
+
+- (void)ez_failMusicVideoWithMessage:(NSString *)message
+                               title:(NSString *)title
+                            threadID:(NSString *)threadID {
+    [self ez_deliverMusicVideoEvent:@{
+        @"role": @"_ui_musicvideo",
+        @"title": title ?: @"",
+        @"videoPath": @"",
+        @"durationSeconds": @0,
+        @"isError": @YES,
+        @"errorText": message ?: @"",
+        @"timestamp": EZThreadExportTimestampNow(),
+        @"_uiOnly": @YES,
+    } toThread:threadID];
+}
+
+/// Renders with a resolved audio file and delivers the card. The audio
+/// file's own length defines the video (capped for encode time).
+- (void)ez_renderMusicVideoWithSources:(NSArray<NSString *> *)sources
+                              audioURL:(NSURL *)audioURL
+                            transition:(EZMusicVideoTransition)transition
+                       secondsPerImage:(double)secondsPerImage
+                                 title:(NSString *)title
+                              threadID:(NSString *)threadID {
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:audioURL options:nil];
+    Float64 audioSeconds = CMTimeGetSeconds(asset.duration);
+    NSInteger shownSeconds = isfinite(audioSeconds) && audioSeconds > 0
+        ? (NSInteger)llround(MIN(audioSeconds, kEZChatMusicVideoMaxRenderSeconds)) : 0;
+    __weak typeof(self) weakSelf = self;
+    [EZMusicVideoRenderer renderWithSourcePaths:sources
+                                       audioURL:audioURL
+                                     transition:transition
+                                secondsPerImage:secondsPerImage
+                             maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
+                                outputDirectory:EZPhotoGalleryDirectory()
+                                     completion:^(NSURL *videoURL, NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (!videoURL) {
+            [strongSelf ez_failMusicVideoWithMessage:error.localizedDescription
+                                               title:title threadID:threadID];
+            return;
+        }
+        [strongSelf ez_deliverMusicVideoEvent:@{
+            @"role": @"_ui_musicvideo",
+            @"title": title.length ? title : NSLocalizedString(@"EZMusicVideo.Title", nil),
+            @"videoPath": videoURL.path ?: @"",
+            @"durationSeconds": @(shownSeconds),
+            @"isError": @NO,
+            @"errorText": @"",
+            @"timestamp": EZThreadExportTimestampNow(),
+            @"_uiOnly": @YES,
+        } toThread:threadID];
+    }];
+}
+
+/// Generate path: render the visuals over silence, let ElevenLabs
+/// compose to the picture (priced by ez-music), then re-render with
+/// the returned track. The silent pass is deleted either way.
+- (void)ez_generateMusicForMusicVideoWithSources:(NSArray<NSString *> *)sources
+                                      transition:(EZMusicVideoTransition)transition
+                                 secondsPerImage:(double)secondsPerImage
+                                           title:(NSString *)title
+                                     musicPrompt:(NSString *)musicPrompt
+                                 durationSeconds:(NSInteger)durationSeconds
+                                        threadID:(NSString *)threadID {
+    NSInteger seconds = durationSeconds > 0
+        ? MAX(10, MIN(durationSeconds, 120)) : 60;
+    // Quote for the status line only; ez-music recomputes and reserves
+    // the real charge from the video it receives.
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService] fetchConfigWithCompletion:^(NSDictionary *config, NSError *configError) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        double coinsPerMinute = [config[@"coins_per_minute"] doubleValue];
+        NSInteger minimumCharge = [config[@"minimum_generation_charge"] integerValue];
+        NSInteger quotedCoins = coinsPerMinute > 0
+            ? MAX(minimumCharge, (NSInteger)ceil(seconds / 60.0 * coinsPerMinute)) : 0;
+        if (quotedCoins > 0) {
+            [strongSelf appendToChat:[NSString stringWithFormat:
+                NSLocalizedString(@"EZMusicVideo.GeneratingMusic", nil),
+                (long)quotedCoins]];
+        }
+        NSURL *silentURL = [EZMusicVideoRenderer silentWAVURLForSeconds:(NSUInteger)seconds];
+        [EZMusicVideoRenderer renderWithSourcePaths:sources
+                                           audioURL:silentURL
+                                         transition:transition
+                                    secondsPerImage:secondsPerImage
+                                 maxDurationSeconds:seconds
+                                    outputDirectory:NSTemporaryDirectory()
+                                         completion:^(NSURL *silentVideoURL, NSError *renderError) {
+            [[NSFileManager defaultManager] removeItemAtURL:silentURL error:nil];
+            __strong typeof(weakSelf) innerSelf = weakSelf;
+            if (!innerSelf) {
+                if (silentVideoURL) {
+                    [[NSFileManager defaultManager] removeItemAtURL:silentVideoURL error:nil];
+                }
+                return;
+            }
+            if (!silentVideoURL) {
+                [innerSelf ez_failMusicVideoWithMessage:renderError.localizedDescription
+                                                  title:title threadID:threadID];
+                return;
+            }
+            [[EZMusicService sharedService]
+                generateMusicForVideoURLs:@[silentVideoURL]
+                              description:(musicPrompt.length ? musicPrompt : nil)
+                               completion:^(NSData *audioData, NSError *musicError) {
+                [[NSFileManager defaultManager] removeItemAtURL:silentVideoURL error:nil];
+                __strong typeof(weakSelf) finalSelf = weakSelf;
+                if (!finalSelf) return;
+                if (!audioData.length) {
+                    NSString *serverCode = [musicError.userInfo[EZMusicServiceServerCodeKey]
+                        isKindOfClass:[NSString class]]
+                        ? musicError.userInfo[EZMusicServiceServerCodeKey] : @"";
+                    if ([serverCode isEqualToString:@"insufficient_coins"]) {
+                        [finalSelf presentCoinStoreForFeature:
+                            NSLocalizedString(@"EZCoinStore.Feature.AIMusic", @"AI music feature name")];
+                    }
+                    [finalSelf ez_failMusicVideoWithMessage:
+                        musicError.localizedDescription ?:
+                            NSLocalizedString(@"EZGallery.CouldnTGenerateMusicForThat", nil)
+                                                      title:title threadID:threadID];
+                    return;
+                }
+                [finalSelf updateCoinBalanceDisplay];
+                NSURL *audioURL = [NSURL fileURLWithPath:[NSTemporaryDirectory()
+                    stringByAppendingPathComponent:[NSString stringWithFormat:
+                        @"ez-video-music-%@.mp3", NSUUID.UUID.UUIDString]]];
+                [audioData writeToURL:audioURL atomically:YES];
+                [finalSelf ez_renderMusicVideoWithSources:sources
+                                                 audioURL:audioURL
+                                               transition:transition
+                                          secondsPerImage:secondsPerImage
+                                                    title:title
+                                                 threadID:threadID];
+            }];
+        }];
+    }];
+}
+
+/// Reference path: the attached/library clip guides a new priced song
+/// (style) or is kept and composed after (source), then that song
+/// becomes the video's track. Bytes go only to ez-music, at execution.
+- (void)ez_referenceMusicForMusicVideoWithSources:(NSArray<NSString *> *)sources
+                                         audioURL:(NSURL *)audioURL
+                                             mode:(NSString *)mode
+                                       transition:(EZMusicVideoTransition)transition
+                                  secondsPerImage:(double)secondsPerImage
+                                            title:(NSString *)title
+                                      musicPrompt:(NSString *)musicPrompt
+                                  durationSeconds:(NSInteger)durationSeconds
+                                         threadID:(NSString *)threadID {
+    NSInteger seconds = durationSeconds > 0
+        ? MAX(10, MIN(durationSeconds, kEZChatMusicMaxSeconds)) : 60;
+    NSString *prompt = musicPrompt.length ? musicPrompt
+        : @"Music in the style of the reference clip, matched to a photo music video.";
+    __weak typeof(self) weakSelf = self;
+    [[EZMusicService sharedService]
+        startGenerationWithPrompt:prompt
+                           lyrics:nil
+                     referenceURL:audioURL
+                    referenceMode:mode
+                            title:title
+                  durationSeconds:seconds
+                     variantCount:1
+                forceInstrumental:NO
+                       completion:^(NSString *generationID, NSArray<NSDictionary *> *entries,
+                                    NSInteger balance, NSError *startError) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (startError || !generationID.length) {
+            [strongSelf ez_failMusicVideoWithMessage:startError.localizedDescription
+                                               title:title threadID:threadID];
+            return;
+        }
+        [strongSelf updateCoinBalanceDisplay];
+        EZMusicPollToken *token = [[EZMusicService sharedService]
+            pollGenerationWithID:generationID
+                        progress:nil
+                      completion:^(NSArray<NSDictionary *> *finalEntries, NSError *pollError) {
+            __strong typeof(weakSelf) innerSelf = weakSelf;
+            if (!innerSelf) return;
+            NSDictionary *finished = nil;
+            NSString *failureText = nil;
+            for (NSDictionary *entry in finalEntries) {
+                if ([entry[@"status"] isEqual:@"complete"]) { finished = entry; break; }
+                if (!failureText && [entry[@"error_text"] isKindOfClass:[NSString class]]) {
+                    failureText = entry[@"error_text"];
+                }
+            }
+            NSString *entryID = [finished[@"id"] isKindOfClass:[NSString class]]
+                ? finished[@"id"] : @"";
+            if (!entryID.length) {
+                [innerSelf ez_failMusicVideoWithMessage:
+                    failureText ?: pollError.localizedDescription
+                                                  title:title threadID:threadID];
+                return;
+            }
+            [[EZMusicService sharedService] fetchPlaybackURLForEntryID:entryID
+                                                           forDownload:NO
+                                                            completion:^(NSURL *remoteURL, NSError *linkError) {
+                __strong typeof(weakSelf) finalSelf = weakSelf;
+                if (!finalSelf) return;
+                if (!remoteURL) {
+                    [finalSelf ez_failMusicVideoWithMessage:linkError.localizedDescription
+                                                      title:title threadID:threadID];
+                    return;
+                }
+                [[EZMusicLibraryManager sharedManager] retainSongFromRemoteURL:remoteURL
+                                                                          entry:finished
+                                                                     completion:^(NSURL *localURL, NSError *saveError) {
+                    __strong typeof(weakSelf) renderSelf = weakSelf;
+                    if (!renderSelf) return;
+                    if (!localURL) {
+                        [renderSelf ez_failMusicVideoWithMessage:saveError.localizedDescription
+                                                           title:title threadID:threadID];
+                        return;
+                    }
+                    [renderSelf ez_renderMusicVideoWithSources:sources
+                                                      audioURL:localURL
+                                                    transition:transition
+                                               secondsPerImage:secondsPerImage
+                                                         title:title
+                                                      threadID:threadID];
+                }];
+            }];
+        }];
+        // Keep the poll alive for the life of this screen, like chat songs.
+        if (!strongSelf.chatMusicPollTokens) {
+            strongSelf.chatMusicPollTokens = [NSMutableDictionary dictionary];
+        }
+        strongSelf.chatMusicPollTokens[generationID] = token;
+    }];
+}
+
+- (void)performChatMusicVideoRequest:(NSDictionary *)request threadID:(NSString *)threadID {
+    NSString *title = [request[@"title"] isKindOfClass:[NSString class]]
+        ? [request[@"title"] stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
+    if (title.length > 120) title = [title substringToIndex:120];
+    NSString *musicPrompt = [request[@"music_prompt"] isKindOfClass:[NSString class]]
+        ? [request[@"music_prompt"] stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
+    if (musicPrompt.length > 4100) musicPrompt = [musicPrompt substringToIndex:4100];
+    NSString *audioSource = [request[@"audio_source"] isKindOfClass:[NSString class]]
+        ? request[@"audio_source"] : @"generate";
+    NSString *audioMode = [request[@"audio_mode"] isKindOfClass:[NSString class]]
+        ? request[@"audio_mode"] : @"as_is";
+    NSInteger durationSeconds = [request[@"duration_seconds"] respondsToSelector:@selector(integerValue)]
+        ? [request[@"duration_seconds"] integerValue] : 0;
+    double secondsPerImage = [request[@"seconds_per_image"] respondsToSelector:@selector(doubleValue)]
+        ? [request[@"seconds_per_image"] doubleValue] : 0;
+    NSString *transitionName = [request[@"transition"] isKindOfClass:[NSString class]]
+        ? request[@"transition"] : @"auto";
+    EZMusicVideoTransition transition = EZMusicVideoTransitionAuto;
+    if ([transitionName isEqualToString:@"blend"]) transition = EZMusicVideoTransitionBlend;
+    else if ([transitionName isEqualToString:@"cube"]) transition = EZMusicVideoTransitionCube;
+    else if ([transitionName isEqualToString:@"flip"]) transition = EZMusicVideoTransitionFlip;
+    else if ([transitionName isEqualToString:@"curl"]) transition = EZMusicVideoTransitionCurl;
+
+    // Resolve images: "attached" is this turn's attachments in order;
+    // anything else must resolve inside the gallery/attachments roots
+    // through the same confinement list_local_files uses. Unresolvable
+    // entries drop; zero survivors is an error before any charge.
+    NSMutableArray<NSString *> *sources = [NSMutableArray array];
+    NSArray *imagePaths = [request[@"image_paths"] isKindOfClass:[NSArray class]]
+        ? request[@"image_paths"] : @[];
+    NSSet<NSString *> *visualExtensions = [NSSet setWithArray:@[
+        @"jpg", @"jpeg", @"png", @"heic", @"gif", @"webp", @"tiff", @"bmp",
+        @"mp4", @"mov", @"m4v"]];
+    for (id rawPath in imagePaths) {
+        if (sources.count >= (NSUInteger)kEZChatMusicVideoMaxImages) break;
+        if (![rawPath isKindOfClass:[NSString class]]) continue;
+        NSString *path = rawPath;
+        if ([path isEqualToString:@"attached"]) {
+            for (NSString *attachedPath in self.ez_turnImagePaths) {
+                if (sources.count >= (NSUInteger)kEZChatMusicVideoMaxImages) break;
+                if ([[NSFileManager defaultManager] fileExistsAtPath:attachedPath] &&
+                    ![sources containsObject:attachedPath]) {
+                    [sources addObject:attachedPath];
+                }
+            }
+            continue;
+        }
+        NSDictionary *located = [EZLocalFileTools locateFileForName:path];
+        NSString *absolute = [located[@"path"] isKindOfClass:[NSString class]]
+            ? located[@"path"] : nil;
+        NSString *display = [located[@"display"] isKindOfClass:[NSString class]]
+            ? located[@"display"] : @"";
+        BOOL inVisualRoot = [display hasPrefix:@"EZPhotoGallery/"] ||
+                            [display hasPrefix:@"EZAttachments/"];
+        if (absolute.length && inVisualRoot &&
+            [visualExtensions containsObject:absolute.pathExtension.lowercaseString] &&
+            ![sources containsObject:absolute]) {
+            [sources addObject:absolute];
+        }
+    }
+    if (!sources.count) {
+        [self ez_failMusicVideoWithMessage:NSLocalizedString(@"EZMusicVideo.NoImages", nil)
+                                     title:title threadID:threadID];
+        return;
+    }
+
+    [self appendToChat:NSLocalizedString(@"EZMusicVideo.Making", nil)];
+
+    if ([audioSource isEqualToString:@"generate"]) {
+        [self ez_generateMusicForMusicVideoWithSources:sources
+                                            transition:transition
+                                       secondsPerImage:secondsPerImage
+                                                 title:title
+                                           musicPrompt:musicPrompt
+                                       durationSeconds:durationSeconds
+                                              threadID:threadID];
+        return;
+    }
+    if ([audioSource isEqualToString:@"none"]) {
+        NSInteger seconds = durationSeconds > 0
+            ? MAX(10, MIN(durationSeconds, 120))
+            : MAX(10, MIN((NSInteger)llround(sources.count *
+                    (secondsPerImage > 0 ? secondsPerImage : 3.0)), 120));
+        [self ez_renderMusicVideoWithSources:sources
+                                    audioURL:[EZMusicVideoRenderer silentWAVURLForSeconds:(NSUInteger)seconds]
+                                  transition:transition
+                             secondsPerImage:secondsPerImage
+                                       title:title
+                                    threadID:threadID];
+        return;
+    }
+
+    // attached / library resolve to a local audio file first.
+    __weak typeof(self) weakSelf = self;
+    void (^withAudioURL)(NSURL *) = ^(NSURL *audioURL) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (!audioURL) {
+            [strongSelf ez_failMusicVideoWithMessage:
+                NSLocalizedString(@"EZMusicVideo.NoAudio", nil)
+                                               title:title threadID:threadID];
+            return;
+        }
+        if ([audioMode isEqualToString:@"reference_style"] ||
+            [audioMode isEqualToString:@"reference_source"]) {
+            [strongSelf ez_referenceMusicForMusicVideoWithSources:sources
+                                                         audioURL:audioURL
+                                                             mode:[audioMode isEqualToString:@"reference_source"]
+                                                                 ? @"source" : @"style"
+                                                       transition:transition
+                                                  secondsPerImage:secondsPerImage
+                                                            title:title
+                                                      musicPrompt:musicPrompt
+                                                  durationSeconds:durationSeconds
+                                                         threadID:threadID];
+            return;
+        }
+        [strongSelf ez_renderMusicVideoWithSources:sources
+                                          audioURL:audioURL
+                                        transition:transition
+                                   secondsPerImage:secondsPerImage
+                                             title:title
+                                          threadID:threadID];
+    };
+
+    if ([audioSource isEqualToString:@"attached"]) {
+        BOOL exists = self.ez_turnAudioPath.length > 0 &&
+            [[NSFileManager defaultManager] fileExistsAtPath:self.ez_turnAudioPath];
+        withAudioURL(exists ? [NSURL fileURLWithPath:self.ez_turnAudioPath] : nil);
+        return;
+    }
+
+    // library: a root-relative path, or a server song by entry id.
+    NSString *audioPath = [request[@"audio_path"] isKindOfClass:[NSString class]]
+        ? request[@"audio_path"] : @"";
+    if (audioPath.length) {
+        NSDictionary *located = [EZLocalFileTools locateFileForName:audioPath];
+        NSString *absolute = [located[@"path"] isKindOfClass:[NSString class]]
+            ? located[@"path"] : nil;
+        NSString *display = [located[@"display"] isKindOfClass:[NSString class]]
+            ? located[@"display"] : @"";
+        BOOL inAudioRoot = [display hasPrefix:@"EZMusic/"] ||
+                           [display hasPrefix:@"EZSounds/"] ||
+                           [display hasPrefix:@"EZAttachments/"];
+        withAudioURL(absolute.length && inAudioRoot
+            ? [NSURL fileURLWithPath:absolute] : nil);
+        return;
+    }
+    NSString *entryID = [request[@"music_entry_id"] isKindOfClass:[NSString class]]
+        ? request[@"music_entry_id"] : @"";
+    if (entryID.length) {
+        NSURL *localURL = [[EZMusicLibraryManager sharedManager] localSongURLForEntryID:entryID];
+        if (localURL) {
+            withAudioURL(localURL);
+            return;
+        }
+        [[EZMusicService sharedService] fetchPlaybackURLForEntryID:entryID
+                                                       forDownload:NO
+                                                        completion:^(NSURL *remoteURL, NSError *linkError) {
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            if (!remoteURL) {
+                withAudioURL(nil);
+                return;
+            }
+            [[EZMusicLibraryManager sharedManager]
+                retainSongFromRemoteURL:remoteURL
+                                  entry:@{@"id": entryID}
+                             completion:^(NSURL *downloadedURL, NSError *saveError) {
+                withAudioURL(downloadedURL);
+            }];
+        }];
+        return;
+    }
+    withAudioURL(nil);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -10707,6 +11334,16 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                         subtitle:msg[@"subtitle"] ?: NSLocalizedString(@".Ezcompleteai", nil)
                  durationSeconds:[msg[@"durationSeconds"] integerValue]
                          entryID:msg[@"entryID"] ?: @""
+            presentingController:self];
+        return cell;
+    }
+
+    if ([role isEqualToString:@"musicvideo"]) {
+        EZMusicVideoBubbleCell *cell = [tableView dequeueReusableCellWithIdentifier:@"EZMusicVideo"
+                                                                      forIndexPath:indexPath];
+        [cell configureWithTitle:msg[@"title"] ?: NSLocalizedString(@"EZMusicVideo.Title", nil)
+                       videoPath:msg[@"videoPath"] ?: @""
+                 durationSeconds:[msg[@"durationSeconds"] integerValue]
             presentingController:self];
         return cell;
     }

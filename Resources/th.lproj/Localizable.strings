@@ -2950,3 +2950,21 @@
 "EZTTSEdit.OverdubReady" = "บันทึกแล้ว ฟังมิกซ์ ปรับระดับ แล้วกดใช้ หรือบันทึกใหม่";
 "EZTTSEdit.PreviewFailed" = "ฟังตัวอย่างไม่สำเร็จ";
 "EZTTSEdit.NoChangeToApply" = "ไม่มีการเปลี่ยนแปลงให้ใช้ ตรงกลางหมายถึงไม่มีเอฟเฟกต์";
+
+"EZAttachMenu.AttachAudioFile" = "แนบไฟล์เสียง";
+"EZAttachMenu.AudioForMusicVideo" = "สำหรับมิวสิกวิดีโอหรืออ้างอิง — ไม่ถอดเสียง";
+"EZAttachMenu.AudioAttached" = "[ระบบ: แนบเสียงแล้ว: %@ — ขอมิวสิกวิดีโอหรือส่ง]";
+"EZAttachMenu.AudioTooLarge" = "[ระบบ: ไฟล์เสียงใหญ่เกินไป — สูงสุด 100 MB]";
+"EZAttachMenu.AudioCouldNotRead" = "[ระบบ: อ่านไฟล์เสียงนั้นไม่ได้]";
+"EZMusicVideo.Title" = "มิวสิกวิดีโอ";
+"EZMusicVideo.Making" = "[ระบบ: กำลังสร้างมิวสิกวิดีโอ…]";
+"EZMusicVideo.Ready" = "[ระบบ: มิวสิกวิดีโอพร้อม — บันทึกในแกลเลอรีแล้ว]";
+"EZMusicVideo.Failed" = "[ระบบ: สร้างมิวสิกวิดีโอไม่ได้: %@]";
+"EZMusicVideo.NoImages" = "ไม่พบรูปภาพเหล่านั้นสำหรับมิวสิกวิดีโอ แนบรูปหรือเลือกจากแกลเลอรีแล้วขออีกครั้ง";
+"EZMusicVideo.NoAudio" = "ไม่มีแทร็กเสียงที่ใช้ได้แนบมาหรือพบ แนบไฟล์เสียง เลือกเพลงจากคลัง หรือขอให้สร้างเพลง";
+"EZMusicVideo.GeneratingMusic" = "[ระบบ: กำลังสร้างเพลงสำหรับวิดีโอ (ประมาณ %ld เหรียญ)…]";
+"EZMusicVideo.Play" = "เล่นมิวสิกวิดีโอ";
+"EZMusicVideo.Share" = "แชร์มิวสิกวิดีโอ";
+"EZMusicVideo.SavedInGallery" = "บันทึกในแกลเลอรีแล้ว";
+"EZMusicVideo.FileMissing" = "ไฟล์วิดีโอไม่อยู่ในอุปกรณ์นี้แล้ว";
+"EZMusicVideo.StoppedChatChanged" = "[ระบบ: คำขอมิวสิกวิดีโอหยุดเพราะการสนทนาเปลี่ยน ส่งอีกครั้งในแชทเดิม]";

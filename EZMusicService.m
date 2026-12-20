@@ -346,6 +346,22 @@ static void EZMusicPrepareVideosForUpload(NSArray<NSURL *> *sourceURLs,
                               dataUsingEncoding:NSUTF8StringEncoding]];
         };
         field(@"action", @"video_to_music");
+        // Priced like a song: the server reserves coins at the
+        // music_config per-minute rate before calling the provider and
+        // refunds on failure. It re-derives the duration from the MP4
+        // itself; this field is only a fallback for unparseable files.
+        // The generation id makes a retried upload charge once.
+        field(@"generation_id", [[NSUUID UUID].UUIDString lowercaseString]);
+        Float64 totalSeconds = 0;
+        for (NSURL *url in preparedURLs) {
+            AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
+            Float64 seconds = CMTimeGetSeconds(asset.duration);
+            if (isfinite(seconds) && seconds > 0) totalSeconds += seconds;
+        }
+        if (totalSeconds > 0) {
+            field(@"duration_seconds",
+                  [NSString stringWithFormat:@"%ld", (long)llround(totalSeconds)]);
+        }
         NSString *trimmedDescription = [description stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         if (trimmedDescription.length) field(@"description", [trimmedDescription substringToIndex:MIN(trimmedDescription.length, 4100)]);
 
@@ -393,6 +409,12 @@ static void EZMusicPrepareVideosForUpload(NSArray<NSURL *> *sourceURLs,
                     resultError = EZMusicError(EZMusicServiceErrorBadResponse, @"The music service returned an unusable audio file. Please try again.", nil);
                 }
                 if (resultError) EZLogf(EZLogLevelWarning, @"Music", @"Video-to-music failed (HTTP %ld): %@", (long)status, resultError.localizedDescription);
+                // The priced route reports the post-charge balance.
+                NSString *balanceHeader = [response isKindOfClass:[NSHTTPURLResponse class]]
+                    ? ((NSHTTPURLResponse *)response).allHeaderFields[@"X-EZ-Balance"] : nil;
+                if (succeeded && balanceHeader.length) {
+                    [[EZEntitlementManager shared] applyKnownBalance:balanceHeader.integerValue];
+                }
                 for (NSURL *temporaryURL in temporaryURLs) [[NSFileManager defaultManager] removeItemAtURL:temporaryURL error:nil];
                 dispatch_async(dispatch_get_main_queue(), ^{ completion(succeeded ? data : nil, resultError); });
             }] resume];
