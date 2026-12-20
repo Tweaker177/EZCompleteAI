@@ -797,7 +797,13 @@ static NSString *timestampString(void) {
             }
             [self requestBackgroundAudioForSpeech:text completion:^(NSURL *backgroundURL, NSError *backgroundError) {
                 if (backgroundError || !backgroundURL) {
-                    [self showAlert:NSLocalizedString(@"TextToSpeech.BackgroundAudioEC1F", nil) message:backgroundError.localizedDescription ?: NSLocalizedString(@"TextToSpeech.CouldNotGenerateBackgroundAudioYour", nil)];
+                    // -999: the player declined the snowflake card (or
+                    // went to Get Coins); they already chose, so no
+                    // alert on top of that choice — the paid narration
+                    // still archives and plays dry below.
+                    if (backgroundError.code != -999) {
+                        [self showAlert:NSLocalizedString(@"TextToSpeech.BackgroundAudioEC1F", nil) message:backgroundError.localizedDescription ?: NSLocalizedString(@"TextToSpeech.CouldNotGenerateBackgroundAudioYour", nil)];
+                    }
                     NSData *dryData = [NSData dataWithContentsOfURL:fileURL];
                     if (dryData.length) [self archiveGeneratedAudio:dryData extension:fileURL.pathExtension prompt:text voiceID:self.selectedVoiceID];
                     [self playGeneratedTTSFile:fileURL];
@@ -844,7 +850,8 @@ static NSString *timestampString(void) {
     request.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
     [[[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
-        NSDictionary *json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        id parsedJSON = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        NSDictionary *json = [parsedJSON isKindOfClass:NSDictionary.class] ? parsedJSON : nil;
         if (error || http.statusCode != 200) {
             // The narration is already paid for and delivered by the time
             // this runs, so a short balance here must not read as a generic
@@ -867,7 +874,10 @@ static NSString *timestampString(void) {
                         } fallback:^{
                             completion(nil, coinError);
                         } declined:^{
-                            completion(nil, coinError);
+                            // Same -999 convention as the narration
+                            // charge: the caller stays silent instead of
+                            // alerting over the choice just made.
+                            completion(nil, [self ttsErrorWithCode:-999 description:coinMsg]);
                         }];
                     });
                     return;
@@ -877,7 +887,8 @@ static NSString *timestampString(void) {
             NSString *reason = [json[@"reason"] isKindOfClass:NSString.class] ? json[@"reason"] : @"Background audio generation failed.";
             completion(nil, error ?: [self ttsErrorWithCode:http.statusCode ?: -30 description:reason]); return;
         }
-        NSData *audio = [[NSData alloc] initWithBase64EncodedString:json[@"audio_b64"] options:0];
+        NSString *audioB64 = [json[@"audio_b64"] isKindOfClass:NSString.class] ? json[@"audio_b64"] : nil;
+        NSData *audio = audioB64.length ? [[NSData alloc] initWithBase64EncodedString:audioB64 options:0] : nil;
         if (!audio.length) { completion(nil, [self ttsErrorWithCode:-31 description:@"No background audio was returned."]); return; }
         NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"background_%@.mp3", timestampString()]]];
         NSError *writeError = nil; [audio writeToURL:url options:NSDataWritingAtomic error:&writeError];
@@ -1429,6 +1440,7 @@ static NSString *timestampString(void) {
         UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
         overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         overlay.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.55];
+        overlay.accessibilityViewIsModal = YES;
         [self.view addSubview:overlay];
 
         UIView *card = [[UIView alloc] init];
@@ -1452,6 +1464,14 @@ static NSString *timestampString(void) {
         titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
         [card addSubview:titleLabel];
 
+        // The message scrolls inside a height-capped card: a long error
+        // on a short screen must not push the OK button offscreen and
+        // leave the overlay blocking the whole screen.
+        UIScrollView *messageScroll = [[UIScrollView alloc] init];
+        messageScroll.translatesAutoresizingMaskIntoConstraints = NO;
+        messageScroll.alwaysBounceVertical = NO;
+        [card addSubview:messageScroll];
+
         UILabel *messageLabel = [[UILabel alloc] init];
         messageLabel.text = message;
         messageLabel.numberOfLines = 0;
@@ -1459,7 +1479,7 @@ static NSString *timestampString(void) {
         messageLabel.font = [UIFont systemFontOfSize:15];
         messageLabel.textColor = EZTTSNeonDimText();
         messageLabel.translatesAutoresizingMaskIntoConstraints = NO;
-        [card addSubview:messageLabel];
+        [messageScroll addSubview:messageLabel];
 
         UIButton *ok = [UIButton buttonWithType:UIButtonTypeSystem];
         ok.translatesAutoresizingMaskIntoConstraints = NO;
@@ -1469,22 +1489,38 @@ static NSString *timestampString(void) {
         ok.layer.cornerRadius = 12;
         [ok setTitleColor:[EZTheme userBubbleTextColor] forState:UIControlStateNormal];
         [card addSubview:ok];
+        // Weak: overlay -> card -> button -> action must not retain the
+        // overlay back into a cycle that outlives dismissal.
+        __weak UIView *weakOverlay = overlay;
         [ok addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
-            [UIView animateWithDuration:0.18 animations:^{ overlay.alpha = 0; }
-                             completion:^(__unused BOOL finished) { [overlay removeFromSuperview]; }];
+            [UIView animateWithDuration:0.18 animations:^{ weakOverlay.alpha = 0; }
+                             completion:^(__unused BOOL finished) { [weakOverlay removeFromSuperview]; }];
         }] forControlEvents:UIControlEventTouchUpInside];
 
+        // Wrap the message when it fits; cap at the safe area (and
+        // scroll) when it does not.
+        NSLayoutConstraint *fitHeight =
+            [messageScroll.heightAnchor constraintEqualToAnchor:messageLabel.heightAnchor];
+        fitHeight.priority = UILayoutPriorityDefaultHigh;
         [NSLayoutConstraint activateConstraints:@[
             [card.leadingAnchor constraintEqualToAnchor:overlay.leadingAnchor constant:28],
             [card.trailingAnchor constraintEqualToAnchor:overlay.trailingAnchor constant:-28],
             [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+            [card.topAnchor constraintGreaterThanOrEqualToAnchor:overlay.safeAreaLayoutGuide.topAnchor constant:16],
+            [card.bottomAnchor constraintLessThanOrEqualToAnchor:overlay.safeAreaLayoutGuide.bottomAnchor constant:-16],
             [titleLabel.topAnchor constraintEqualToAnchor:card.topAnchor constant:22],
             [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
             [titleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
-            [messageLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:10],
-            [messageLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
-            [messageLabel.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
-            [ok.topAnchor constraintEqualToAnchor:messageLabel.bottomAnchor constant:20],
+            [messageScroll.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:10],
+            [messageScroll.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
+            [messageScroll.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
+            fitHeight,
+            [messageLabel.topAnchor constraintEqualToAnchor:messageScroll.contentLayoutGuide.topAnchor],
+            [messageLabel.bottomAnchor constraintEqualToAnchor:messageScroll.contentLayoutGuide.bottomAnchor],
+            [messageLabel.leadingAnchor constraintEqualToAnchor:messageScroll.contentLayoutGuide.leadingAnchor],
+            [messageLabel.trailingAnchor constraintEqualToAnchor:messageScroll.contentLayoutGuide.trailingAnchor],
+            [messageLabel.widthAnchor constraintEqualToAnchor:messageScroll.frameLayoutGuide.widthAnchor],
+            [ok.topAnchor constraintEqualToAnchor:messageScroll.bottomAnchor constant:20],
             [ok.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
             [ok.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
             [ok.heightAnchor constraintEqualToConstant:46],
