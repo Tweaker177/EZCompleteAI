@@ -1460,6 +1460,7 @@
 "EZTTSLib.YourClipIsInTheFeatured" = "Votre clip est dans la file TTS à la une. Il apparaîtra dans la playlist une fois approuvé.";
 "EZTTSEdit.EditClip" = "Modifier le clip";
 "EZTTSEdit.CopyPrompt" = "Copier le prompt";
+"EZTTSEdit.PromptCopied" = "Copié";
 "EZTTSEdit.ExportClip" = "Exporter le clip";
 "EZTTSEdit.UndoLastEdit" = "Annuler la dernière modification";
 "EZTTSEdit.ThatClipSAudioFileCould" = "Le fichier audio de ce clip est introuvable sur le disque.";

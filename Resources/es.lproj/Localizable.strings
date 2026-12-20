@@ -1460,6 +1460,7 @@
 "EZTTSLib.YourClipIsInTheFeatured" = "Tu clip está en la cola de TTS destacados. Aparecerá en la lista una vez aprobado.";
 "EZTTSEdit.EditClip" = "Editar clip";
 "EZTTSEdit.CopyPrompt" = "Copiar prompt";
+"EZTTSEdit.PromptCopied" = "Copiado";
 "EZTTSEdit.ExportClip" = "Exportar clip";
 "EZTTSEdit.UndoLastEdit" = "Deshacer última edición";
 "EZTTSEdit.ThatClipSAudioFileCould" = "No se encontró en el disco el archivo de audio de ese clip.";

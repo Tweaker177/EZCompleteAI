@@ -1473,6 +1473,7 @@
 "EZTTSLib.YourClipIsInTheFeatured" = "Klip Anda ada di antrean TTS Unggulan. Klip akan muncul di playlist setelah disetujui.";
 "EZTTSEdit.EditClip" = "Edit Klip";
 "EZTTSEdit.CopyPrompt" = "Salin prompt";
+"EZTTSEdit.PromptCopied" = "Disalin";
 "EZTTSEdit.ExportClip" = "Ekspor klip";
 "EZTTSEdit.UndoLastEdit" = "Urungkan edit terakhir";
 "EZTTSEdit.ThatClipSAudioFileCould" = "File audio klip itu tidak ditemukan di disk.";

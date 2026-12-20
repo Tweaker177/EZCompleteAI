@@ -1473,6 +1473,7 @@
 "EZTTSLib.YourClipIsInTheFeatured" = "你的片段已在精選 TTS 佇列中。核准後會出現在播放清單中。";
 "EZTTSEdit.EditClip" = "編輯片段";
 "EZTTSEdit.CopyPrompt" = "複製提示";
+"EZTTSEdit.PromptCopied" = "已複製";
 "EZTTSEdit.ExportClip" = "匯出片段";
 "EZTTSEdit.UndoLastEdit" = "復原上次編輯";
 "EZTTSEdit.ThatClipSAudioFileCould" = "在磁碟上找不到該片段的音訊檔案。";

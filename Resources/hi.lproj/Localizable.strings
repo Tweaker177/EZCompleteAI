@@ -1458,6 +1458,7 @@
 "EZTTSLib.YourClipIsInTheFeatured" = "आपकी क्लिप Featured TTS कतार में है। स्वीकृत होने पर यह प्लेलिस्ट में दिखाई देगी।";
 "EZTTSEdit.EditClip" = "क्लिप संपादित करें";
 "EZTTSEdit.CopyPrompt" = "प्रॉम्प्ट कॉपी करें";
+"EZTTSEdit.PromptCopied" = "कॉपी हो गया";
 "EZTTSEdit.ExportClip" = "क्लिप निर्यात करें";
 "EZTTSEdit.UndoLastEdit" = "अंतिम संपादन पूर्ववत करें";
 "EZTTSEdit.ThatClipSAudioFileCould" = "उस क्लिप की ऑडियो फ़ाइल डिस्क पर नहीं मिली।";

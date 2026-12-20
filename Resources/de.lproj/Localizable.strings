@@ -1458,6 +1458,7 @@
 "EZTTSLib.YourClipIsInTheFeatured" = "Dein Clip ist in der Featured-TTS-Warteschlange. Er erscheint in der Playlist, sobald er genehmigt ist.";
 "EZTTSEdit.EditClip" = "Clip bearbeiten";
 "EZTTSEdit.CopyPrompt" = "Prompt kopieren";
+"EZTTSEdit.PromptCopied" = "Kopiert";
 "EZTTSEdit.ExportClip" = "Clip exportieren";
 "EZTTSEdit.UndoLastEdit" = "Letzte Bearbeitung rückgängig machen";
 "EZTTSEdit.ThatClipSAudioFileCould" = "Die Audiodatei dieses Clips konnte auf dem Datenträger nicht gefunden werden.";

@@ -1474,6 +1474,7 @@
 "EZTTSLib.YourClipIsInTheFeatured" = "Your clip is in the Featured TTS queue. It will appear on the playlist once it's approved.";
 "EZTTSEdit.EditClip" = "Edit Clip";
 "EZTTSEdit.CopyPrompt" = "Copy prompt";
+"EZTTSEdit.PromptCopied" = "Copied";
 "EZTTSEdit.ExportClip" = "Export clip";
 "EZTTSEdit.UndoLastEdit" = "Undo last edit";
 "EZTTSEdit.ThatClipSAudioFileCould" = "That clip's audio file could not be found on disk.";

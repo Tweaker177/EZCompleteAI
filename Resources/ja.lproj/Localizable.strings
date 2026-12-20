@@ -1458,6 +1458,7 @@
 "EZTTSLib.YourClipIsInTheFeatured" = "クリップはおすすめTTSキューに入っています。承認されるとプレイリストに表示されます。";
 "EZTTSEdit.EditClip" = "クリップを編集";
 "EZTTSEdit.CopyPrompt" = "プロンプトをコピー";
+"EZTTSEdit.PromptCopied" = "コピーしました";
 "EZTTSEdit.ExportClip" = "クリップを書き出す";
 "EZTTSEdit.UndoLastEdit" = "最後の編集を取り消す";
 "EZTTSEdit.ThatClipSAudioFileCould" = "そのクリップの音声ファイルがディスク上に見つかりませんでした。";

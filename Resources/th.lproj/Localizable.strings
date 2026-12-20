@@ -1458,6 +1458,7 @@
 "EZTTSLib.YourClipIsInTheFeatured" = "คลิปของคุณอยู่ในคิว TTS แนะนำ จะปรากฏในเพลย์ลิสต์เมื่อได้รับการอนุมัติ";
 "EZTTSEdit.EditClip" = "แก้ไขคลิป";
 "EZTTSEdit.CopyPrompt" = "คัดลอกพรอมต์";
+"EZTTSEdit.PromptCopied" = "คัดลอกแล้ว";
 "EZTTSEdit.ExportClip" = "ส่งออกคลิป";
 "EZTTSEdit.UndoLastEdit" = "เลิกทำการแก้ไขล่าสุด";
 "EZTTSEdit.ThatClipSAudioFileCould" = "ไม่พบไฟล์เสียงของคลิปนั้นบนดิสก์";
