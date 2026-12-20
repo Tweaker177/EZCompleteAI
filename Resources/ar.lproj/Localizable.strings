@@ -2950,3 +2950,21 @@
 "EZTTSEdit.OverdubReady" = "تم التسجيل. عاين المزيج، اضبط المستوى، ثم طبّق — أو سجّل من جديد.";
 "EZTTSEdit.PreviewFailed" = "تعذّرت المعاينة.";
 "EZTTSEdit.NoChangeToApply" = "لا يوجد تغيير لتطبيقه — المنتصف يعني لا تأثير.";
+
+"EZAttachMenu.AttachAudioFile" = "إرفاق ملف صوتي";
+"EZAttachMenu.AudioForMusicVideo" = "لفيديو موسيقي أو مرجع — بدون نسخ";
+"EZAttachMenu.AudioAttached" = "[النظام: تم إرفاق الصوت: %@ — اطلب فيديو موسيقيًا أو أرسل]";
+"EZAttachMenu.AudioTooLarge" = "[النظام: الصوت كبير جدًا — 100 ميغابايت كحد أقصى]";
+"EZAttachMenu.AudioCouldNotRead" = "[النظام: تعذّرت قراءة ملف الصوت]";
+"EZMusicVideo.Title" = "فيديو موسيقي";
+"EZMusicVideo.Making" = "[النظام: جارٍ إنشاء الفيديو الموسيقي…]";
+"EZMusicVideo.Ready" = "[النظام: الفيديو الموسيقي جاهز — حُفظ في معرضك]";
+"EZMusicVideo.Failed" = "[النظام: تعذّر إنشاء الفيديو الموسيقي: %@]";
+"EZMusicVideo.NoImages" = "لم أجد تلك الصور للفيديو الموسيقي. أرفق صورًا أو اختر من المعرض ثم اسأل مجددًا.";
+"EZMusicVideo.NoAudio" = "لم يتم إرفاق مسار صوتي صالح أو العثور عليه. أرفق ملفًا صوتيًا أو اختر أغنية من مكتبتك أو اطلب توليد الموسيقى.";
+"EZMusicVideo.GeneratingMusic" = "[النظام: جارٍ توليد موسيقى لفيديوك (حوالي %ld عملة)…]";
+"EZMusicVideo.Play" = "تشغيل الفيديو الموسيقي";
+"EZMusicVideo.Share" = "مشاركة الفيديو الموسيقي";
+"EZMusicVideo.SavedInGallery" = "محفوظ في معرضك";
+"EZMusicVideo.FileMissing" = "ملف الفيديو لم يعد على هذا الجهاز";
+"EZMusicVideo.StoppedChatChanged" = "[النظام: توقف طلب الفيديو الموسيقي لأن المحادثة تغيرت. أعد إرساله في المحادثة الأصلية.]";

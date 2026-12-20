@@ -2950,3 +2950,21 @@
 "EZTTSEdit.OverdubReady" = "टेक रिकॉर्ड हो गया। मिक्स सुनें, स्तर बदलें, फिर लागू करें — या फिर से रिकॉर्ड करें।";
 "EZTTSEdit.PreviewFailed" = "पूर्वावलोकन विफल रहा।";
 "EZTTSEdit.NoChangeToApply" = "लागू करने के लिए कोई बदलाव नहीं — बीच का मतलब कोई प्रभाव नहीं।";
+
+"EZAttachMenu.AttachAudioFile" = "ऑडियो फ़ाइल संलग्न करें";
+"EZAttachMenu.AudioForMusicVideo" = "म्यूज़िक वीडियो या संदर्भ के लिए — कोई ट्रांसक्रिप्शन नहीं";
+"EZAttachMenu.AudioAttached" = "[सिस्टम: ऑडियो संलग्न: %@ — म्यूज़िक वीडियो मांगें या भेजें]";
+"EZAttachMenu.AudioTooLarge" = "[सिस्टम: ऑडियो बहुत बड़ा — अधिकतम 100 MB]";
+"EZAttachMenu.AudioCouldNotRead" = "[सिस्टम: वह ऑडियो फ़ाइल पढ़ी नहीं जा सकी]";
+"EZMusicVideo.Title" = "म्यूज़िक वीडियो";
+"EZMusicVideo.Making" = "[सिस्टम: आपका म्यूज़िक वीडियो बन रहा है…]";
+"EZMusicVideo.Ready" = "[सिस्टम: म्यूज़िक वीडियो तैयार — आपकी गैलरी में सहेजा गया]";
+"EZMusicVideo.Failed" = "[सिस्टम: म्यूज़िक वीडियो नहीं बन सका: %@]";
+"EZMusicVideo.NoImages" = "म्यूज़िक वीडियो के लिए वे छवियाँ नहीं मिलीं। छवियाँ संलग्न करें या गैलरी से चुनें, फिर फिर पूछें।";
+"EZMusicVideo.NoAudio" = "कोई उपयोग योग्य ऑडियो ट्रैक संलग्न या नहीं मिला। ऑडियो फ़ाइल संलग्न करें, लाइब्रेरी से गाना चुनें, या संगीत बनाने को कहें।";
+"EZMusicVideo.GeneratingMusic" = "[सिस्टम: आपके वीडियो के लिए संगीत बन रहा है (लगभग %ld सिक्के)…]";
+"EZMusicVideo.Play" = "म्यूज़िक वीडियो चलाएं";
+"EZMusicVideo.Share" = "म्यूज़िक वीडियो साझा करें";
+"EZMusicVideo.SavedInGallery" = "आपकी गैलरी में सहेजा गया";
+"EZMusicVideo.FileMissing" = "वीडियो फ़ाइल अब इस डिवाइस पर नहीं है";
+"EZMusicVideo.StoppedChatChanged" = "[सिस्टम: बातचीत बदलने से म्यूज़िक वीडियो अनुरोध रुका। मूल चैट में फिर भेजें।]";

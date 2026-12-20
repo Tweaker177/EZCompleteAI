@@ -2965,3 +2965,21 @@
 "EZTTSEdit.OverdubReady" = "Kayıt hazır. Karışımı önizleyin, seviyeyi ayarlayın, sonra Uygulayın — ya da yeniden kaydedin.";
 "EZTTSEdit.PreviewFailed" = "Önizleme başarısız oldu.";
 "EZTTSEdit.NoChangeToApply" = "Uygulanacak değişiklik yok — orta, efekt yok demektir.";
+
+"EZAttachMenu.AttachAudioFile" = "Ses Dosyası Ekle";
+"EZAttachMenu.AudioForMusicVideo" = "Müzik videosu veya referans için — transkripsiyon yok";
+"EZAttachMenu.AudioAttached" = "[Sistem: Ses eklendi: %@ — müzik videosu iste veya gönder]";
+"EZAttachMenu.AudioTooLarge" = "[Sistem: Ses çok büyük — en fazla 100 MB]";
+"EZAttachMenu.AudioCouldNotRead" = "[Sistem: Ses dosyası okunamadı]";
+"EZMusicVideo.Title" = "Müzik Videosu";
+"EZMusicVideo.Making" = "[Sistem: Müzik videon oluşturuluyor…]";
+"EZMusicVideo.Ready" = "[Sistem: Müzik video hazır — galerine kaydedildi]";
+"EZMusicVideo.Failed" = "[Sistem: Müzik video oluşturulamadı: %@]";
+"EZMusicVideo.NoImages" = "Müzik video için o görselleri bulamadım. Görsel ekle veya galeriden seç, sonra tekrar iste.";
+"EZMusicVideo.NoAudio" = "Kullanılabilir bir ses parçası eklenmedi veya bulunamadı. Ses dosyası ekle, kitaplığından şarkı seç veya müziği üretmemi iste.";
+"EZMusicVideo.GeneratingMusic" = "[Sistem: Videon için müzik üretiliyor (yaklaşık %ld jeton)…]";
+"EZMusicVideo.Play" = "Müzik videoyu oynat";
+"EZMusicVideo.Share" = "Müzik videoyu paylaş";
+"EZMusicVideo.SavedInGallery" = "Galerine kaydedildi";
+"EZMusicVideo.FileMissing" = "Video dosyası artık bu cihazda değil";
+"EZMusicVideo.StoppedChatChanged" = "[Sistem: Konuşma değiştiği için müzik video isteği durduruldu. Asıl sohbette tekrar gönder.]";

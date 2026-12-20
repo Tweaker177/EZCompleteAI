@@ -8,6 +8,7 @@
 static NSArray<NSDictionary *> *EZAttachRows(void) {
     return @[
         @{ @"title": NSLocalizedString(@"EZAttachMenu.TranscribeAudioVideo", nil),   @"subtitle": NSLocalizedString(@"EZAttachMenu.WhisperTranscription", nil),         @"icon": @"waveform" },
+        @{ @"title": NSLocalizedString(@"EZAttachMenu.AttachAudioFile", nil),        @"subtitle": NSLocalizedString(@"EZAttachMenu.AudioForMusicVideo", nil),          @"icon": @"music.note" },
         @{ @"title": NSLocalizedString(@"EZAttachMenu.AnalyzePdfEpubTextFile", nil),  @"subtitle": NSLocalizedString(@"EZAttachMenu.ExtractsAndSummarizesText", nil),   @"icon": @"doc.text" },
         @{ @"title": NSLocalizedString(@"EZAttachMenu.AttachImageFromFiles", nil),    @"subtitle": NSLocalizedString(@"EZAttachMenu.VisionAnalysisOrImageEdit", nil),  @"icon": @"photo.on.rectangle" },
         @{ @"title": NSLocalizedString(@"EZAttachMenu.ChooseFromPhotoLibrary", nil),  @"subtitle": NSLocalizedString(@"EZAttachMenu.PickAPhotoFromYourLibrary", nil), @"icon": @"photo.stack" },
@@ -64,11 +65,12 @@ static NSArray<NSDictionary *> *EZAttachRows(void) {
     [self dismissViewControllerAnimated:YES completion:^{
         switch (ip.row) {
             case 0: if (self.onWhisper)     self.onWhisper();     break;
-            case 1: if (self.onAnalyze)     self.onAnalyze();     break;
-            case 2: if (self.onImageFiles)  self.onImageFiles();  break;
-            case 3: if (self.onPhotoLibrary) self.onPhotoLibrary(); break;
-            case 4: if (self.onGallery)      self.onGallery();      break;
-            case 5: if (self.onVideo)        self.onVideo();        break;
+            case 1: if (self.onAudio)       self.onAudio();       break;
+            case 2: if (self.onAnalyze)     self.onAnalyze();     break;
+            case 3: if (self.onImageFiles)  self.onImageFiles();  break;
+            case 4: if (self.onPhotoLibrary) self.onPhotoLibrary(); break;
+            case 5: if (self.onGallery)      self.onGallery();      break;
+            case 6: if (self.onVideo)        self.onVideo();        break;
         }
     }];
 }

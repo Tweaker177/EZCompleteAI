@@ -2952,3 +2952,21 @@
 "EZTTSEdit.OverdubReady" = "Toma grabada. Escucha la mezcla, ajusta el nivel y luego Aplica, o graba de nuevo.";
 "EZTTSEdit.PreviewFailed" = "La vista previa falló.";
 "EZTTSEdit.NoChangeToApply" = "No hay cambio que aplicar: el centro significa sin efecto.";
+
+"EZAttachMenu.AttachAudioFile" = "Adjuntar archivo de audio";
+"EZAttachMenu.AudioForMusicVideo" = "Para un video musical o referencia — sin transcripción";
+"EZAttachMenu.AudioAttached" = "[Sistema: Audio adjunto: %@ — pide un video musical o envía]";
+"EZAttachMenu.AudioTooLarge" = "[Sistema: Audio demasiado grande — máx. 100 MB]";
+"EZAttachMenu.AudioCouldNotRead" = "[Sistema: No se pudo leer ese archivo de audio]";
+"EZMusicVideo.Title" = "Video musical";
+"EZMusicVideo.Making" = "[Sistema: Creando tu video musical…]";
+"EZMusicVideo.Ready" = "[Sistema: Video musical listo — guardado en tu galería]";
+"EZMusicVideo.Failed" = "[Sistema: No se pudo crear el video musical: %@]";
+"EZMusicVideo.NoImages" = "No encontré esas imágenes para el video musical. Adjunta imágenes o elige de la galería y pregunta de nuevo.";
+"EZMusicVideo.NoAudio" = "No se adjuntó ni encontró una pista de audio usable. Adjunta un archivo de audio, elige una canción de tu biblioteca o pide generar la música.";
+"EZMusicVideo.GeneratingMusic" = "[Sistema: Generando música para tu video (unas %ld monedas)…]";
+"EZMusicVideo.Play" = "Reproducir video musical";
+"EZMusicVideo.Share" = "Compartir video musical";
+"EZMusicVideo.SavedInGallery" = "Guardado en tu galería";
+"EZMusicVideo.FileMissing" = "El archivo de video ya no está en este dispositivo";
+"EZMusicVideo.StoppedChatChanged" = "[Sistema: Solicitud de video musical detenida porque cambió la conversación. Reenvíala en el chat original.]";

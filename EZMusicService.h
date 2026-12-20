@@ -66,6 +66,9 @@ typedef NS_ENUM(NSInteger, EZMusicServiceErrorCode) {
 
 /// Sends rendered video(s) directly to the Video-to-Music route. Completion is
 /// the generated audio data, ready for the gallery to mux into its MP4.
+/// Priced server-side like a song (music_config coins per minute of
+/// video, reserved before the provider call, refunded on failure); the
+/// finished track also lands in the user's AI Music library.
 - (void)generateMusicForVideoURLs:(NSArray<NSURL *> *)videoURLs
                        description:(nullable NSString *)description
                         completion:(void (^)(NSData * _Nullable audioData, NSError * _Nullable error))completion;

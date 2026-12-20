@@ -2965,3 +2965,21 @@
 "EZTTSEdit.OverdubReady" = "Rekaman selesai. Pratinjau campuran, atur level, lalu Terapkan — atau rekam lagi.";
 "EZTTSEdit.PreviewFailed" = "Pratinjau gagal.";
 "EZTTSEdit.NoChangeToApply" = "Tidak ada perubahan untuk diterapkan — tengah berarti tanpa efek.";
+
+"EZAttachMenu.AttachAudioFile" = "Lampirkan File Audio";
+"EZAttachMenu.AudioForMusicVideo" = "Untuk video musik atau referensi — tanpa transkripsi";
+"EZAttachMenu.AudioAttached" = "[Sistem: Audio terlampir: %@ — minta video musik atau kirim]";
+"EZAttachMenu.AudioTooLarge" = "[Sistem: Audio terlalu besar — maks 100 MB]";
+"EZAttachMenu.AudioCouldNotRead" = "[Sistem: Tidak dapat membaca file audio itu]";
+"EZMusicVideo.Title" = "Video Musik";
+"EZMusicVideo.Making" = "[Sistem: Membuat video musik Anda…]";
+"EZMusicVideo.Ready" = "[Sistem: Video musik siap — tersimpan di galeri Anda]";
+"EZMusicVideo.Failed" = "[Sistem: Tidak dapat membuat video musik: %@]";
+"EZMusicVideo.NoImages" = "Saya tidak menemukan gambar itu untuk video musik. Lampirkan gambar atau pilih dari galeri, lalu tanya lagi.";
+"EZMusicVideo.NoAudio" = "Tidak ada trek audio yang dapat digunakan terlampir atau ditemukan. Lampirkan file audio, pilih lagu dari pustaka, atau minta musik dibuatkan.";
+"EZMusicVideo.GeneratingMusic" = "[Sistem: Membuat musik untuk video Anda (sekitar %ld koin)…]";
+"EZMusicVideo.Play" = "Putar video musik";
+"EZMusicVideo.Share" = "Bagikan video musik";
+"EZMusicVideo.SavedInGallery" = "Tersimpan di galeri Anda";
+"EZMusicVideo.FileMissing" = "File video tidak lagi di perangkat ini";
+"EZMusicVideo.StoppedChatChanged" = "[Sistem: Permintaan video musik berhenti karena percakapan berubah. Kirim ulang di chat asli.]";
