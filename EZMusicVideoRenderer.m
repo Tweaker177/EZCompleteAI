@@ -319,6 +319,7 @@ static EZMusicVideoTransitionStyle EZMusicVideoStyleForTransition(EZMusicVideoTr
                 return image;
             };
 
+            CGColorSpaceRef renderColorSpace = CGColorSpaceCreateDeviceRGB();
             NSInteger totalFrames = MAX(1, (NSInteger)ceil(seconds * fps));
             BOOL appendFailed = NO;
             NSUInteger writtenFrames = 0;
@@ -339,7 +340,7 @@ static EZMusicVideoTransitionStyle EZMusicVideoStyleForTransition(EZMusicVideoTr
                 }
                 CVPixelBufferLockBaseAddress(buffer, 0);
                 CGContextRef context = CGBitmapContextCreate(CVPixelBufferGetBaseAddress(buffer), outputWidth, outputHeight,
-                    8, CVPixelBufferGetBytesPerRow(buffer), CGColorSpaceCreateDeviceRGB(),
+                    8, CVPixelBufferGetBytesPerRow(buffer), renderColorSpace,
                     kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
                 CGContextSetRGBFillColor(context, 0, 0, 0, 1);
                 CGContextFillRect(context, CGRectMake(0, 0, outputWidth, outputHeight));
@@ -379,6 +380,7 @@ static EZMusicVideoTransitionStyle EZMusicVideoStyleForTransition(EZMusicVideoTr
                 writtenFrames += 1;
                 CVPixelBufferRelease(buffer);
             }
+            CGColorSpaceRelease(renderColorSpace);
             if (appendFailed || writtenFrames == 0) {
                 [writer cancelWriting];
                 fail(writer.error.localizedDescription ?: NSLocalizedString(@"EZGallery.CouldNotRenderTheSelectedMedia", nil)
