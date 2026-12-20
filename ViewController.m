@@ -4950,8 +4950,17 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                         (self.lastImageLocalPath.length > 0 &&
                          [[NSFileManager defaultManager] fileExistsAtPath:self.lastImageLocalPath]);
 
+        // A photo attached THIS turn is the subject of the request:
+        // a generate verdict here would drop its bytes and invent a
+        // lookalike from the prompt text, so it renders as a
+        // conditioned edit of the fresh attachment instead.
+        BOOL hasFreshAttachment = pendingImagePath.length > 0 &&
+            [[NSFileManager defaultManager] fileExistsAtPath:pendingImagePath];
         [self classifyImageIntent:text hasLocalImage:hasLocal
                        completion:^(NSString *intent) {
+            if (hasFreshAttachment && [intent isEqualToString:@"generate"]) {
+                intent = @"edit";
+            }
             self.sendButton.enabled = YES;
             if ([intent isEqualToString:@"reopen"] && hasLocal) {
                 [self exitImageEditModeIfNeeded];
@@ -5781,6 +5790,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // strict server-side === true checks reject. (The *_tools flags and
     // context_hints/web_search above already send @YES.)
     ezBody[@"image_source_available"] = capturedImageSource.length > 0 ? @YES : @NO;
+    // Fresh attachment THIS turn (capturedAttachments is the pending set
+    // at capture, before it was cleared) — distinct from
+    // image_source_available, which can be an older thread image.
+    // ez-chat uses this to coerce a text-only generate into a
+    // conditioned edit of the attached photo instead of inventing a
+    // lookalike from a scene description.
+    ezBody[@"has_attached_image"] = capturedAttachments.count > 0 ? @YES : @NO;
+    ezBody[@"attachment_count"] = @(capturedAttachments.count);
     if (capturedImageSource.length > 0) {
         // Stable, thread-scoped attachment ID: the persisted filename of
         // the source gathered from THIS thread above. The filename (not
@@ -6410,13 +6427,21 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // Keep billing/quality enforcement in the same pipeline as direct images.
     // Do not accept a renderer, price or source path supplied by a chat model.
     NSString *requestedFormat = [imageRequest[@"output_format"] isKindOfClass:[NSString class]] ? imageRequest[@"output_format"] : nil;
-    BOOL wantsGIF = [requestedFormat isEqualToString:@"gif"] && !isEdit;
+    // GIF edit is how an attached photo gets animated with its likeness
+    // intact — wantsGIF must not exclude edits, or the format is
+    // dropped here and the still-edit path silently returns a PNG.
+    BOOL wantsGIF = [requestedFormat isEqualToString:@"gif"];
     // GIF output exists only on the 2.6 models, so a chat GIF request
     // renders on 2.6 Flare — a fixed house choice like the 2.5 Flare
     // default below, never a renderer the chat model picked.
     NSString *imageModel = wantsGIF ? @"gpt-image-2.6-flare" : @"gpt-image-2.5-flare";
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     NSString *quality = [defaults stringForKey:@"imgQuality"] ?: @"auto";
+    // GIF pricing exists only at low/medium (ez-image rejects the rest,
+    // including auto for subscribers) — clamp so the entitlement check
+    // and the render agree instead of failing after the chat charge.
+    if (wantsGIF && ![quality isEqualToString:@"low"] &&
+        ![quality isEqualToString:@"medium"]) quality = @"medium";
     NSString *size = [defaults stringForKey:@"imgSize"] ?: @"1024x1024";
     NSInteger count = [defaults integerForKey:@"imgVariations"];
     if (count < 1 || count > 4) count = 1;
@@ -6453,6 +6478,12 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                        @"image_request action=%@ source_attachment_id=%@ resolved=true via=%@ bytes_forwarded=true",
                        action ?: @"(none)", sourceAttachmentID ?: @"(none)",
                        resolvedViaID ? @"id" : @"captured_fallback");
+                // Hand the requested format (gif included) to
+                // callImageEdit through the same one-shot override the
+                // generate branch uses; it consumes and clears it.
+                self.ez_chatImageFormatOverride =
+                    [@[@"png", @"jpeg", @"webp", @"gif"] containsObject:requestedFormat]
+                        ? requestedFormat : nil;
                 [self callImageEdit:prompt imagePath:editSourcePath model:imageModel preserveChatModel:YES];
             } else {
                 self.ez_chatImageFormatOverride = wantsGIF ? @"gif" : nil;
@@ -6498,6 +6529,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         [self handleAPIError:@"GIF output needs gpt-image-2.6-flare or gpt-image-2.6-sunburst. Switch the image model to a 2.6 model, or change the format in Image Settings."];
         return;
     }
+    if ([imgFormat isEqualToString:@"gif"] &&
+        ![imgQuality isEqualToString:@"low"] &&
+        ![imgQuality isEqualToString:@"medium"]) imgQuality = @"medium";
     NSString *imgExtension = [imgFormat isEqualToString:@"jpeg"] ? @"jpg" : imgFormat;
     NSInteger imgN = [d integerForKey:@"imgVariations"];
     if (imgN < 1 || imgN > 4) imgN = 1;
@@ -6683,6 +6717,10 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
 - (void)callImageEdit:(NSString *)prompt imagePath:(NSString *)imagePath
                model:(NSString *)imageModel preserveChatModel:(BOOL)preserveChatModel {
+    // Consume the one-shot chat format override up front so an early
+    // exit below can never leak it into a later unrelated request.
+    NSString *formatOverride = self.ez_chatImageFormatOverride;
+    self.ez_chatImageFormatOverride = nil;
     self.sendButton.enabled = NO;
     if (!imagePath) {
         self.sendButton.enabled = YES;
@@ -6712,7 +6750,16 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     NSString *editFmt  = [d stringForKey:@"imgFormat"]      ?: @"png";
     NSString *editBg   = [d stringForKey:@"imgBackground"]  ?: @"auto";
     NSString *editMod  = [d stringForKey:@"imgModeration"]  ?: @"low";
-    if ([editFmt isEqualToString:@"gif"]) editFmt = @"png"; // edits are stills — GIF is generate-only
+    if (formatOverride.length) editFmt = formatOverride;
+    // GIF edits animate the attached source (conditioned on its bytes);
+    // they need a 2.6 model. A gif left in settings on an older model
+    // still falls back to a still instead of erroring the edit.
+    BOOL editModelIs26 = [imageModel isEqualToString:@"gpt-image-2.6-flare"] ||
+                         [imageModel isEqualToString:@"gpt-image-2.6-sunburst"];
+    if ([editFmt isEqualToString:@"gif"] && !editModelIs26) editFmt = @"png";
+    if ([editFmt isEqualToString:@"gif"] &&
+        ![editQual isEqualToString:@"low"] &&
+        ![editQual isEqualToString:@"medium"]) editQual = @"medium";
     NSString *editExtension = [editFmt isEqualToString:@"jpeg"] ? @"jpg" : editFmt;
     NSInteger editN    = [d integerForKey:@"imgVariations"];
     if (editN < 1 || editN > 4) editN = 1;
