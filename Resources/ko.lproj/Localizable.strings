@@ -1476,6 +1476,7 @@
 "EZTTSEdit.PromptCopied" = "복사됨";
 "EZTTSEdit.ExportClip" = "클립 내보내기";
 "EZTTSEdit.UndoLastEdit" = "마지막 편집 취소";
+"EZTTSEdit.RedoLastEdit" = "마지막 편집 다시 실행";
 "EZTTSEdit.ThatClipSAudioFileCould" = "해당 클립의 오디오 파일을 디스크에서 찾을 수 없습니다.";
 "EZTTSEdit.CouldnTExportClip" = "클립을 내보내지 못했습니다";
 "EZTTSEdit.WaveformDragToSelectARange" = "파형 — 드래그해 범위 선택 · 핀치하여 확대";

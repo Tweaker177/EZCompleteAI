@@ -1477,6 +1477,7 @@
 "EZTTSEdit.PromptCopied" = "Copied";
 "EZTTSEdit.ExportClip" = "Export clip";
 "EZTTSEdit.UndoLastEdit" = "Undo last edit";
+"EZTTSEdit.RedoLastEdit" = "Redo last edit";
 "EZTTSEdit.ThatClipSAudioFileCould" = "That clip's audio file could not be found on disk.";
 "EZTTSEdit.CouldnTExportClip" = "Couldn't export clip";
 "EZTTSEdit.WaveformDragToSelectARange" = "WAVEFORM — DRAG TO SELECT A RANGE · PINCH TO ZOOM";

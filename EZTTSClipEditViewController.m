@@ -148,6 +148,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 // Speed
 @property (nonatomic, strong) UILabel *speedSectionLabel;
 @property (nonatomic, strong) UIBarButtonItem *undoButtonItem;
+@property (nonatomic, strong) UIBarButtonItem *redoButtonItem;
 @property (nonatomic, strong) UISlider *speedSlider;
 @property (nonatomic, strong) UILabel *speedValueLabel;
 @property (nonatomic, strong) UIButton *speedApplyButton;
@@ -390,8 +391,10 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 /// Every edit in this editor funnels through here. It now writes the
 /// DRAFT only: the library original is untouched until the user taps
 /// Save and picks Save as New or Overwrite Original. Unless the caller
-/// is Undo itself, the current working audio is snapshotted first so
-/// the edit can be walked back. Landing back on the original's exact
+/// is Undo/Redo itself, the current working audio is snapshotted first so
+/// the edit can be walked back, and a landed edit clears the redo stack
+/// (a fresh edit forks the history, so there is nothing to redo into).
+/// Landing back on the original's exact
 /// bytes (e.g. undoing the only edit) clears the draft — nothing is
 /// unsaved anymore.
 - (void)replaceEditedAudioData:(NSData *)data
@@ -443,6 +446,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
         self.audioURL = draftURL;
         self.hasUnsavedEdits = YES;
     }
+    if (snapshotForUndo) [self clearRedoSnapshots];
     self.clipEditGeneration++;
     EZTTSManifestEntry *working = [self workingEntryForAudioURL:self.audioURL
                                                      dataLength:data.length];
@@ -643,13 +647,13 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     self.previewPlayer = nil;
     [self stopPlaybackTimer];
     [self loadWaveform];
-    [self refreshUndoButton];
+    [self refreshUndoRedoButtons];
     [self updatePlayhead];
     [self refreshTransportBar];
     [self finishSaveWithError:nil];
 }
 
-/// Throw the draft (and its undo trail) away and return to the
+/// Throw the draft (and its undo/redo trail) away and return to the
 /// original. Only ever reached from the discard confirmation.
 - (void)discardUnsavedEdits {
     [self deleteDraft];
@@ -668,7 +672,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     self.previewPlayer = nil;
     [self stopPlaybackTimer];
     [self loadWaveform];
-    [self refreshUndoButton];
+    [self refreshUndoRedoButtons];
     [self updatePlayhead];
     [self refreshTransportBar];
     [self refreshSaveUI];
@@ -841,12 +845,15 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     if (handler) handler();
 }
 
-#pragma mark - Undo (draft edits)
+#pragma mark - Undo / Redo (draft edits)
 
-/// On-disk undo history for this clip: the audio as it was before each
-/// draft edit, oldest first, kept in a subfolder of the host library's
-/// root (both libraries index by manifest, so the extra folder is invisible
-/// to them). Survives leaving the editor; capped at kEZClipUndoMaxSnapshots.
+/// On-disk undo/redo history for this clip: the audio as it was before
+/// each draft edit (undo- snapshots, oldest first) and the audio Undo
+/// stepped away from (redo- snapshots, so Redo can step back into it),
+/// kept in a subfolder of the host library's root (both libraries index
+/// by manifest, so the extra folder is invisible to them). Survives
+/// leaving the editor; each stack is capped at kEZClipUndoMaxSnapshots.
+/// Any fresh edit clears the redo stack.
 - (NSURL *)undoDirectoryURLCreating:(BOOL)create {
     NSURL *root = self.soundEntry ? [EZSoundLibraryManager sharedManager].libraryRootURL
                                   : self.libraryRootURL;
@@ -863,7 +870,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     }
     return dir;
 }
-- (NSArray<NSURL *> *)undoSnapshotURLs {
+- (NSArray<NSURL *> *)snapshotURLsWithPrefix:(NSString *)prefix {
     NSURL *dir = [self undoDirectoryURLCreating:NO];
     if (!dir) return @[];
     NSArray<NSURL *> *files = [[NSFileManager defaultManager]
@@ -873,50 +880,83 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
                            error:nil];
     NSMutableArray<NSURL *> *snapshots = [NSMutableArray array];
     for (NSURL *file in files) {
-        if ([file.lastPathComponent hasPrefix:@"undo-"]) [snapshots addObject:file];
+        if ([file.lastPathComponent hasPrefix:prefix]) [snapshots addObject:file];
     }
     [snapshots sortUsingComparator:^NSComparisonResult(NSURL *a, NSURL *b) {
         NSDate *da = nil, *db = nil;
         [a getResourceValue:&da forKey:NSURLContentModificationDateKey error:nil];
         [b getResourceValue:&db forKey:NSURLContentModificationDateKey error:nil];
-        return [(da ?: [NSDate distantPast]) compare:(db ?: [NSDate distantPast])];
+        NSComparisonResult byDate =
+            [(da ?: [NSDate distantPast]) compare:(db ?: [NSDate distantPast])];
+        if (byDate != NSOrderedSame) return byDate;
+        // Names start with the millisecond timestamp, so they break
+        // same-moment ties in the order the snapshots were taken.
+        return [a.lastPathComponent compare:b.lastPathComponent];
     }];
     return snapshots;
 }
-- (void)snapshotCurrentAudioForUndo {
+- (NSArray<NSURL *> *)undoSnapshotURLs {
+    return [self snapshotURLsWithPrefix:@"undo-"];
+}
+- (NSArray<NSURL *> *)redoSnapshotURLs {
+    return [self snapshotURLsWithPrefix:@"redo-"];
+}
+/// Snapshots the current working audio onto the named stack and
+/// returns the snapshot file (nil if it could not be written), so a
+/// failed Undo/Redo can take its own snapshot back off the stack.
+- (NSURL *)snapshotCurrentAudioWithPrefix:(NSString *)prefix {
     NSURL *dir = [self undoDirectoryURLCreating:YES];
     NSData *data = self.audioURL ? [NSData dataWithContentsOfURL:self.audioURL] : nil;
     if (!dir || !data) {
-        EZLogf(EZLogLevelWarning, @"TTSLibrary", @"Undo snapshot skipped: current audio unreadable.");
-        return;
+        EZLogf(EZLogLevelWarning, @"TTSLibrary", @"%@snapshot skipped: current audio unreadable.", prefix);
+        return nil;
     }
     NSString *ext = self.audioURL.pathExtension.length > 0 ? self.audioURL.pathExtension : @"m4a";
-    NSString *name = [NSString stringWithFormat:@"undo-%lld.%@",
-                      (long long)([NSDate date].timeIntervalSince1970 * 1000.0), ext];
-    if (![data writeToURL:[dir URLByAppendingPathComponent:name] atomically:YES]) {
-        EZLogf(EZLogLevelWarning, @"TTSLibrary", @"Undo snapshot failed to write.");
-        return;
+    NSString *name = [NSString stringWithFormat:@"%@%lld-%@.%@", prefix,
+                      (long long)([NSDate date].timeIntervalSince1970 * 1000.0),
+                      [[NSUUID UUID].UUIDString substringToIndex:8], ext];
+    NSURL *snapshotURL = [dir URLByAppendingPathComponent:name];
+    if (![data writeToURL:snapshotURL atomically:YES]) {
+        EZLogf(EZLogLevelWarning, @"TTSLibrary", @"%@snapshot failed to write.", prefix);
+        return nil;
     }
-    NSArray<NSURL *> *snapshots = [self undoSnapshotURLs];
+    NSArray<NSURL *> *snapshots = [self snapshotURLsWithPrefix:prefix];
     while (snapshots.count > kEZClipUndoMaxSnapshots) {
         [[NSFileManager defaultManager] removeItemAtURL:snapshots.firstObject error:nil];
         snapshots = [snapshots subarrayWithRange:NSMakeRange(1, snapshots.count - 1)];
     }
+    return snapshotURL;
 }
-- (void)refreshUndoButton {
+- (void)snapshotCurrentAudioForUndo {
+    [self snapshotCurrentAudioWithPrefix:@"undo-"];
+}
+- (void)clearRedoSnapshots {
+    for (NSURL *file in [self redoSnapshotURLs]) {
+        [[NSFileManager defaultManager] removeItemAtURL:file error:nil];
+    }
+}
+- (void)refreshUndoRedoButtons {
     self.undoButtonItem.enabled = [self undoSnapshotURLs].count > 0;
+    self.redoButtonItem.enabled = [self redoSnapshotURLs].count > 0;
 }
-- (void)handleUndoTapped {
+/// Shared Undo/Redo step: snapshot the current audio onto the opposite
+/// stack, then land the newest snapshot from this stack. On failure
+/// the opposite snapshot comes back off and this stack is untouched,
+/// so the button can simply be tapped again.
+- (void)stepToLatestSnapshotFromUndoStack:(BOOL)fromUndoStack {
     if (self.overdubRecorder.isRecording) return;
-    NSArray<NSURL *> *snapshots = [self undoSnapshotURLs];
+    NSArray<NSURL *> *snapshots = fromUndoStack ? [self undoSnapshotURLs]
+                                                : [self redoSnapshotURLs];
     NSURL *latest = snapshots.lastObject;
-    if (!latest) { [self refreshUndoButton]; return; }
+    if (!latest) { [self refreshUndoRedoButtons]; return; }
     NSData *data = [NSData dataWithContentsOfURL:latest];
     if (!data) {
         [[NSFileManager defaultManager] removeItemAtURL:latest error:nil];
-        [self refreshUndoButton];
+        [self refreshUndoRedoButtons];
         return;
     }
+    NSURL *oppositeSnapshot =
+        [self snapshotCurrentAudioWithPrefix:fromUndoStack ? @"redo-" : @"undo-"];
     [self.previewPlayer stop];
     self.previewPlayer = nil;
     [self stopPlaybackTimer];
@@ -927,11 +967,21 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     NSString *ext = latest.pathExtension.length > 0 ? latest.pathExtension : @"m4a";
     [self replaceEditedAudioData:data extension:ext snapshotForUndo:NO
                       completion:^(EZTTSManifestEntry * _Nullable entry, NSError * _Nullable error) {
-        if (!error) [[NSFileManager defaultManager] removeItemAtURL:latest error:nil];
+        if (!error) {
+            [[NSFileManager defaultManager] removeItemAtURL:latest error:nil];
+        } else if (oppositeSnapshot) {
+            [[NSFileManager defaultManager] removeItemAtURL:oppositeSnapshot error:nil];
+        }
         self.speedSlider.enabled = YES;
         self.backgroundLevelSlider.enabled = YES;
         [self endExportUIWithEntry:entry error:error];
     }];
+}
+- (void)handleUndoTapped {
+    [self stepToLatestSnapshotFromUndoStack:YES];
+}
+- (void)handleRedoTapped {
+    [self stepToLatestSnapshotFromUndoStack:NO];
 }
 
 /// Stages the legacy playback-rate metadata ("playbackRate") with the
@@ -1076,8 +1126,14 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
                target:self
                action:@selector(handleUndoTapped)];
     self.undoButtonItem.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.UndoLastEdit", nil);
-    self.navigationItem.leftBarButtonItems = @[backButtonItem, self.undoButtonItem];
-    [self refreshUndoButton];
+    self.redoButtonItem = [[UIBarButtonItem alloc]
+        initWithImage:[UIImage systemImageNamed:@"arrow.uturn.forward"]
+                style:UIBarButtonItemStylePlain
+               target:self
+               action:@selector(handleRedoTapped)];
+    self.redoButtonItem.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.RedoLastEdit", nil);
+    self.navigationItem.leftBarButtonItems = @[backButtonItem, self.undoButtonItem, self.redoButtonItem];
+    [self refreshUndoRedoButtons];
 
     // "Unsaved edits" pill floating over the bottom of the editor
     // while the draft is dirty (also how a recovered draft announces
@@ -1705,7 +1761,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
             // staged with it and only persists on Save.
             self.pendingBackgroundLevel = @(slider.value);
             if (entry) self.entry = entry;
-            [self.previewPlayer stop]; self.previewPlayer = nil; [self stopPlaybackTimer]; [self loadWaveform]; [self refreshUndoButton]; [self updatePlayhead]; [self refreshTransportBar];
+            [self.previewPlayer stop]; self.previewPlayer = nil; [self stopPlaybackTimer]; [self loadWaveform]; [self refreshUndoRedoButtons]; [self updatePlayhead]; [self refreshTransportBar];
         }];
     }];
 }
@@ -2114,6 +2170,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     self.fadeInButton.enabled = NO;
     self.fadeOutButton.enabled = NO;
     self.undoButtonItem.enabled = NO;
+    self.redoButtonItem.enabled = NO;
     [self.exportSpinner startAnimating];
 }
 
@@ -2140,7 +2197,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
             self.auditionAfterEdit = NO;
             self.resetSelectionAfterEdit = NO;
             [self presentErrorAlert:error title:NSLocalizedString(@"EZTTSEdit.CouldnTCompleteThatEdit", nil)];
-            [self refreshUndoButton];
+            [self refreshUndoRedoButtons];
             return;
         }
         // Every edit lands in the draft: sync the screen with the
@@ -2171,7 +2228,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
         self.previewPlayer = nil;
         [self stopPlaybackTimer];
         [self loadWaveform];
-        [self refreshUndoButton];
+        [self refreshUndoRedoButtons];
         [self updatePlayhead];
         [self refreshTransportBar];
         if (self.auditionAfterEdit) {

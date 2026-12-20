@@ -1476,6 +1476,7 @@
 "EZTTSEdit.PromptCopied" = "已複製";
 "EZTTSEdit.ExportClip" = "匯出片段";
 "EZTTSEdit.UndoLastEdit" = "復原上次編輯";
+"EZTTSEdit.RedoLastEdit" = "重做上次編輯";
 "EZTTSEdit.ThatClipSAudioFileCould" = "在磁碟上找不到該片段的音訊檔案。";
 "EZTTSEdit.CouldnTExportClip" = "無法匯出片段";
 "EZTTSEdit.WaveformDragToSelectARange" = "波形 — 拖曳選取範圍 · 雙指縮放";

@@ -1463,6 +1463,7 @@
 "EZTTSEdit.PromptCopied" = "Copié";
 "EZTTSEdit.ExportClip" = "Exporter le clip";
 "EZTTSEdit.UndoLastEdit" = "Annuler la dernière modification";
+"EZTTSEdit.RedoLastEdit" = "Rétablir la dernière modification";
 "EZTTSEdit.ThatClipSAudioFileCould" = "Le fichier audio de ce clip est introuvable sur le disque.";
 "EZTTSEdit.CouldnTExportClip" = "Impossible d’exporter le clip";
 "EZTTSEdit.WaveformDragToSelectARange" = "FORME D’ONDE — FAITES GLISSER POUR SÉLECTIONNER UNE PLAGE · PINCEZ POUR ZOOMER";
