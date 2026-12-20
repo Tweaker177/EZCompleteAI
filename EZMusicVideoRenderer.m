@@ -9,6 +9,7 @@
 
 #import "EZMusicVideoRenderer.h"
 #import <AVFoundation/AVFoundation.h>
+#import <CoreText/CoreText.h>
 #import <ImageIO/ImageIO.h>
 #import <UIKit/UIKit.h>
 
@@ -160,6 +161,64 @@ static EZMusicVideoTransitionStyle EZMusicVideoStyleForTransition(EZMusicVideoTr
         case EZMusicVideoTransitionAuto:
         default: return (EZMusicVideoTransitionStyle)(sourceIndex % 4);
     }
+}
+
+// EZCompleteAI wordmark watermark, bottom-right: fades in over the opening
+// seconds, fades out, then returns for the ending and stays on the final
+// frame. Short videos just carry it throughout.
+static CGFloat EZMusicVideoWatermarkAlpha(Float64 timeline, Float64 totalSeconds) {
+    const Float64 segment = 2.5, fade = 0.4;
+    if (totalSeconds <= segment * 2.0) return 0.92;
+    if (timeline < segment) {
+        if (timeline < fade) return 0.92 * (timeline / fade);
+        if (timeline > segment - fade) return 0.92 * ((segment - timeline) / fade);
+        return 0.92;
+    }
+    Float64 remaining = totalSeconds - timeline;
+    if (remaining < segment) {
+        if (remaining > segment - fade) return 0.92 * ((segment - remaining) / fade);
+        return 0.92;
+    }
+    return 0.0;
+}
+
+static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFloat alpha) {
+    if (!context || alpha <= 0.01) return;
+    static CTLineRef line = NULL;
+    static CGFloat lineWidth = 0;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        CGFloat fontSize = 25.0;
+        CTFontRef font = CTFontCreateWithName(CFSTR("Helvetica-Bold"), fontSize, NULL);
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGFloat goldComponents[4] = {1.0, 0.78, 0.20, 1.0};
+        CGFloat whiteComponents[4] = {1.0, 1.0, 1.0, 1.0};
+        CGColorRef gold = CGColorCreate(space, goldComponents);
+        CGColorRef white = CGColorCreate(space, whiteComponents);
+        NSMutableAttributedString *text = [[NSMutableAttributedString alloc]
+            initWithString:@"EZCompleteAI"
+                attributes:@{(id)kCTFontAttributeName: (__bridge id)font,
+                             (id)kCTForegroundColorAttributeName: (__bridge id)white}];
+        [text addAttribute:(id)kCTForegroundColorAttributeName
+                     value:(__bridge id)gold range:NSMakeRange(0, 2)];
+        line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)text);
+        lineWidth = (CGFloat)CTLineGetTypographicBounds(line, NULL, NULL, NULL);
+        CGColorRelease(gold);
+        CGColorRelease(white);
+        CGColorSpaceRelease(space);
+        CFRelease(font);
+    });
+    if (!line) return;
+    CGContextSaveGState(context);
+    CGContextSetAlpha(context, alpha);
+    CGContextSetShadowWithColor(context, CGSizeMake(0, -1), 4.0,
+        [UIColor colorWithWhite:0 alpha:0.65].CGColor);
+    // Bitmap-context origin is bottom-left, so a small y is the bottom edge.
+    CGContextSetTextPosition(context,
+        CGRectGetMaxX(bounds) - lineWidth - 16.0,
+        CGRectGetMinY(bounds) + 18.0);
+    CTLineDraw(line, context);
+    CGContextRestoreGState(context);
 }
 
 @implementation EZMusicVideoRenderer
@@ -364,6 +423,8 @@ static EZMusicVideoTransitionStyle EZMusicVideoStyleForTransition(EZMusicVideoTr
                 } else {
                     EZDrawMusicVideoImage(context, image, canvas, isStillImage, motionProgress, sourceIndex, 1.0);
                 }
+                EZDrawMusicVideoWatermark(context, canvas,
+                    EZMusicVideoWatermarkAlpha(timeline, seconds));
                 CGContextRelease(context);
                 CVPixelBufferUnlockBaseAddress(buffer, 0);
                 CGImageRelease(image);
