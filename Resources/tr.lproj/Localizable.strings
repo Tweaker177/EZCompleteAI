@@ -1476,6 +1476,7 @@
 "EZTTSEdit.PromptCopied" = "Kopyalandı";
 "EZTTSEdit.ExportClip" = "Klibi dışa aktar";
 "EZTTSEdit.UndoLastEdit" = "Son düzenlemeyi geri al";
+"EZTTSEdit.RedoLastEdit" = "Son düzenlemeyi yinele";
 "EZTTSEdit.ThatClipSAudioFileCould" = "O klibin ses dosyası diskte bulunamadı.";
 "EZTTSEdit.CouldnTExportClip" = "Klip dışa aktarılamadı";
 "EZTTSEdit.WaveformDragToSelectARange" = "DALGA FORMU — ARALIK SEÇMEK İÇİN SÜRÜKLEYİN · YAKINLAŞTIRMAK İÇİN SIKIŞTIRIN";

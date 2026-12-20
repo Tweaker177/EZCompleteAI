@@ -1463,6 +1463,7 @@
 "EZTTSEdit.PromptCopied" = "Copiado";
 "EZTTSEdit.ExportClip" = "Exportar clip";
 "EZTTSEdit.UndoLastEdit" = "Deshacer última edición";
+"EZTTSEdit.RedoLastEdit" = "Rehacer última edición";
 "EZTTSEdit.ThatClipSAudioFileCould" = "No se encontró en el disco el archivo de audio de ese clip.";
 "EZTTSEdit.CouldnTExportClip" = "No se pudo exportar el clip";
 "EZTTSEdit.WaveformDragToSelectARange" = "FORMA DE ONDA — ARRASTRA PARA SELECCIONAR UN RANGO · PELLIZCA PARA ACERCAR";

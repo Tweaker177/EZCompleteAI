@@ -1461,6 +1461,7 @@
 "EZTTSEdit.PromptCopied" = "Copiato";
 "EZTTSEdit.ExportClip" = "Esporta clip";
 "EZTTSEdit.UndoLastEdit" = "Annulla ultima modifica";
+"EZTTSEdit.RedoLastEdit" = "Ripeti ultima modifica";
 "EZTTSEdit.ThatClipSAudioFileCould" = "File audio di quella clip non trovato sul disco.";
 "EZTTSEdit.CouldnTExportClip" = "Impossibile esportare la clip";
 "EZTTSEdit.WaveformDragToSelectARange" = "FORMA D'ONDA — TRASCINA PER SELEZIONARE UN INTERVALLO · PIZZICA PER INGRANDIRE";

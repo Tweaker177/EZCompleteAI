@@ -1461,6 +1461,7 @@
 "EZTTSEdit.PromptCopied" = "คัดลอกแล้ว";
 "EZTTSEdit.ExportClip" = "ส่งออกคลิป";
 "EZTTSEdit.UndoLastEdit" = "เลิกทำการแก้ไขล่าสุด";
+"EZTTSEdit.RedoLastEdit" = "ทำการแก้ไขล่าสุดอีกครั้ง";
 "EZTTSEdit.ThatClipSAudioFileCould" = "ไม่พบไฟล์เสียงของคลิปนั้นบนดิสก์";
 "EZTTSEdit.CouldnTExportClip" = "ส่งออกคลิปไม่ได้";
 "EZTTSEdit.WaveformDragToSelectARange" = "รูปคลื่น — ลากเพื่อเลือกช่วง · บีบเพื่อซูม";

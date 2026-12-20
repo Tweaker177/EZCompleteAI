@@ -1461,6 +1461,7 @@
 "EZTTSEdit.PromptCopied" = "कॉपी हो गया";
 "EZTTSEdit.ExportClip" = "क्लिप निर्यात करें";
 "EZTTSEdit.UndoLastEdit" = "अंतिम संपादन पूर्ववत करें";
+"EZTTSEdit.RedoLastEdit" = "अंतिम संपादन फिर से करें";
 "EZTTSEdit.ThatClipSAudioFileCould" = "उस क्लिप की ऑडियो फ़ाइल डिस्क पर नहीं मिली।";
 "EZTTSEdit.CouldnTExportClip" = "क्लिप निर्यात नहीं हो सकी";
 "EZTTSEdit.WaveformDragToSelectARange" = "वेवफ़ॉर्म — श्रेणी चुनने के लिए खींचें · ज़ूम के लिए पिंच करें";
