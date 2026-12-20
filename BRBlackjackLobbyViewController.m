@@ -57,7 +57,13 @@ static UIView *BRBlackjackCardBackdrop(NSString *name) {
         [colorFilter setValue:@0.03 forKey:kCIInputBrightnessKey];
         [colorFilter setValue:@1.05 forKey:kCIInputContrastKey];
         CIImage *colored = colorFilter.outputImage ? [colorFilter.outputImage imageByCroppingToRect:ci.extent] : blurred;
-        CGImageRef cg = colored ? [[CIContext context] createCGImage:colored fromRect:ci.extent] : NULL;
+        // iOS 15 on A9 hardware (iPhone8,2) crashes inside the default
+        // CIContext's GLContext path here in viewDidLoad; the backdrop
+        // is baked once and cached, so render it in software there.
+        CIContext *ciContext;
+        if (@available(iOS 16.0, *)) ciContext = [CIContext context];
+        else ciContext = [CIContext contextWithOptions:@{kCIContextUseSoftwareRenderer: @YES}];
+        CGImageRef cg = colored ? [ciContext createCGImage:colored fromRect:ci.extent] : NULL;
         if (cg) { image = [UIImage imageWithCGImage:cg scale:image.scale orientation:image.imageOrientation]; CGImageRelease(cg); }
         cache[name] = image;
     }
