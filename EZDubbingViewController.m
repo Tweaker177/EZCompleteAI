@@ -749,6 +749,10 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     // current selection alone.
     if (![self nameKeyForLanguageCode:code]) return;
     self.language = code;
+    // Remember the onboarding pick: if they don't dub right now, the
+    // next visit still opens on the language they chose.
+    [[NSUserDefaults standardUserDefaults] setObject:code
+                                              forKey:@"EZDubbingLanguageCode"];
     if (self.languageButton) {
         [self.languageButton setTitle:NSLocalizedString([self nameKeyForLanguageCode:code], nil)
                              forState:UIControlStateNormal];
@@ -761,9 +765,15 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     self.view.backgroundColor = [EZTheme chatBackgroundColor];
     self.jobs = @[];
     // A language picked in onboarding arrives preselected, so the
-    // screen is ready to record or upload; otherwise Spanish.
+    // screen is ready to record or upload; otherwise the last language
+    // they picked here, otherwise Spanish.
+    id savedLanguage = [[NSUserDefaults standardUserDefaults]
+        objectForKey:@"EZDubbingLanguageCode"];
+    NSString *savedCode = [savedLanguage isKindOfClass:[NSString class]]
+        ? savedLanguage : nil;
     self.language = [self nameKeyForLanguageCode:self.preselectedLanguageCode]
-        ? self.preselectedLanguageCode : @"es";
+        ? self.preselectedLanguageCode
+        : ([self nameKeyForLanguageCode:savedCode] ? savedCode : @"es");
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(close)];
 
     // Create / History tabs in the nav bar, mirroring Text to Speech and
@@ -1093,6 +1103,8 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         NSString *name = NSLocalizedString(item[@"nameKey"], nil);
         [sheet addAction:[UIAlertAction actionWithTitle:name style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
             self.language = item[@"code"];
+            [[NSUserDefaults standardUserDefaults] setObject:self.language
+                                                      forKey:@"EZDubbingLanguageCode"];
             [self.languageButton setTitle:name forState:UIControlStateNormal];
         }]];
     }

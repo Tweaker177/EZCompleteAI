@@ -144,6 +144,8 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
 // The song id whose continuation stream is being minted right now, or
 // nil. While set, an empty-queue -playNext waits instead of stopping.
 @property (nonatomic, copy, nullable) NSString *communityContinuationID;
+@property (nonatomic, assign) NSInteger communityContinuationOffset;
+@property (nonatomic, assign) NSUInteger communityContinuationGeneration;
 @property (nonatomic, strong) id timeObserver;
 @property (nonatomic, assign) BOOL commandsConfigured;
 // YES once the user (or the lock screen) paused on purpose. An interruption
@@ -441,7 +443,14 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
 }
 
 - (void)updateCommunityPlaylistSongs:(NSArray<NSDictionary *> *)songs {
-    self.communitySongs = [songs isKindOfClass:[NSArray class]] ? songs : nil;
+    if (![songs isKindOfClass:[NSArray class]]) { self.communitySongs = nil; return; }
+    // Elements come from parsed JSON; a non-dictionary entry would crash
+    // the subscript reads in -advanceCommunityPlaylistBy:.
+    NSMutableArray<NSDictionary *> *cleaned = [NSMutableArray arrayWithCapacity:songs.count];
+    for (id song in songs) {
+        if ([song isKindOfClass:[NSDictionary class]]) [cleaned addObject:song];
+    }
+    self.communitySongs = cleaned;
 }
 
 /// Rolls a finished (or skipped-past) community song into the next song
@@ -468,7 +477,15 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
              insertLeavingIntoQueue:(BOOL)insertLeaving {
     NSString *identifier = self.currentItem.identifier;
     if (![identifier hasPrefix:@"community:"]) return NO;
-    if (self.communityContinuationID) return YES;   // A stream is already being minted; don't stop underneath it.
+    if (self.communityContinuationID) {
+        // A stream is already being minted. Same direction: one step is
+        // already coming, don't stop underneath it. Opposite direction:
+        // the newer tap wins — supersede the in-flight mint (its
+        // completion sees the generation move and stands down).
+        if ((offset > 0) == (self.communityContinuationOffset > 0)) return YES;
+        self.communityContinuationGeneration += 1;
+        self.communityContinuationID = nil;
+    }
     NSString *songID = [identifier substringFromIndex:@"community:".length];
     NSUInteger index = NSNotFound;
     for (NSUInteger i = 0; i < self.communitySongs.count; i++) {
@@ -490,18 +507,31 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
     if (![nextRawID isKindOfClass:[NSString class]] || [nextRawID length] == 0) return NO;
     NSString *nextID = nextRawID;
     self.communityContinuationID = nextID;
+    self.communityContinuationOffset = offset;
+    NSUInteger generation = ++self.communityContinuationGeneration;
+    // Auto-advance starts from an item that already ended; a manual
+    // previous/next starts from one still loaded and recoverable. A
+    // failed mint may only unload the former.
+    double length = self.duration;
+    BOOL itemAlreadyEnded = (length > 0 && self.currentTime >= length - 1.0);
     __weak typeof(self) weakSelf = self;
     [[EZMusicService sharedService] registerCommunityPlayForSong:nextID
         completion:^(NSURL *streamURL, NSInteger playCount, NSError *error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
+        // A newer opposite-direction tap superseded this mint.
+        if (generation != strongSelf.communityContinuationGeneration) return;
         if ([strongSelf.communityContinuationID isEqualToString:nextID]) strongSelf.communityContinuationID = nil;
         // Whatever the user started while the stream was minted wins.
         if (![strongSelf.currentItem.identifier isEqualToString:identifier]) return;
         if (error || !streamURL) {
-            [strongSelf clearCurrentItemDeactivatingSession:YES];
+            // Transient failure: leave a still-loaded song playing so
+            // the user can retry; only an item that had already ended
+            // unloads, as auto-advance always has.
+            if (itemAlreadyEnded) [strongSelf clearCurrentItemDeactivatingSession:YES];
             return;
         }
+        BOOL pausedByUser = strongSelf.userRequestedPause;
         NSString *title = [nextSong[@"title"] isKindOfClass:[NSString class]] ? nextSong[@"title"] : @"";
         if (title.length == 0) title = @"Untitled song";
         NSString *artist = [nextSong[@"artist_credit"] isKindOfClass:[NSString class]] ? nextSong[@"artist_credit"] : @"";
@@ -513,6 +543,8 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
                                                            durationHint:durationMs.doubleValue / 1000.0];
         EZMediaPlayerItem *leaving = strongSelf.currentItem;
         [strongSelf startItem:item recordingHistory:recordingHistory advancesQueue:YES];
+        // Pausing while the stream minted must not be overridden.
+        if (pausedByUser) [strongSelf pause];
         if (insertLeaving && leaving && ![leaving.identifier isEqualToString:item.identifier]) {
             // The song we went back from is next in line again.
             [strongSelf.queue insertObject:leaving atIndex:0];
@@ -910,8 +942,22 @@ static const NSUInteger kEZMediaPlayerHistoryLimit = 20;
     return MPRemoteCommandHandlerStatusSuccess;
 }
 
+/// Whether Next has anywhere to go. At the true end the button stays
+/// visible (so iOS keeps showing track buttons) but must not unload
+/// the current item — an accidental lock-screen Next would lose the
+/// clip and its position. End-of-item advance still stops as before;
+/// that path calls -playNext directly, not this handler.
+- (BOOL)hasNextTrack {
+    if (!self.currentItem) return NO;
+    if (self.queue.count > 0) return YES;
+    if ([self.currentItem.identifier hasPrefix:@"community:"] &&
+        self.communitySongs.count >= 2) return YES;
+    return self.repeatMode == EZMediaRepeatModeAll &&
+           self.currentItemAdvancesQueue;
+}
+
 - (MPRemoteCommandHandlerStatus)handleNextTrackCommand:(MPRemoteCommandEvent *)event {
-    if (!self.currentItem) return MPRemoteCommandHandlerStatusNoActionableNowPlayingItem;
+    if (![self hasNextTrack]) return MPRemoteCommandHandlerStatusNoActionableNowPlayingItem;
     dispatch_async(dispatch_get_main_queue(), ^{ [self playNext]; });
     return MPRemoteCommandHandlerStatusSuccess;
 }
