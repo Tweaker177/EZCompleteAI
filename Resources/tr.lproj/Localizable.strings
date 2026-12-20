@@ -1473,6 +1473,7 @@
 "EZTTSLib.YourClipIsInTheFeatured" = "Klibiniz Öne Çıkan TTS kuyruğunda. Onaylandıktan sonra çalma listesinde görünecek.";
 "EZTTSEdit.EditClip" = "Klibi Düzenle";
 "EZTTSEdit.CopyPrompt" = "İstemi kopyala";
+"EZTTSEdit.PromptCopied" = "Kopyalandı";
 "EZTTSEdit.ExportClip" = "Klibi dışa aktar";
 "EZTTSEdit.UndoLastEdit" = "Son düzenlemeyi geri al";
 "EZTTSEdit.ThatClipSAudioFileCould" = "O klibin ses dosyası diskte bulunamadı.";

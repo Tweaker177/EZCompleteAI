@@ -1458,6 +1458,7 @@
 "EZTTSLib.YourClipIsInTheFeatured" = "La tua clip è nella coda TTS in evidenza. Apparirà nella playlist una volta approvata.";
 "EZTTSEdit.EditClip" = "Modifica clip";
 "EZTTSEdit.CopyPrompt" = "Copia prompt";
+"EZTTSEdit.PromptCopied" = "Copiato";
 "EZTTSEdit.ExportClip" = "Esporta clip";
 "EZTTSEdit.UndoLastEdit" = "Annulla ultima modifica";
 "EZTTSEdit.ThatClipSAudioFileCould" = "File audio di quella clip non trovato sul disco.";

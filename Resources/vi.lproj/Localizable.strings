@@ -1458,6 +1458,7 @@
 "EZTTSLib.YourClipIsInTheFeatured" = "Đoạn của bạn đang trong hàng chờ TTS Nổi bật. Nó sẽ xuất hiện trên danh sách phát sau khi được duyệt.";
 "EZTTSEdit.EditClip" = "Chỉnh sửa đoạn";
 "EZTTSEdit.CopyPrompt" = "Sao chép lời nhắc";
+"EZTTSEdit.PromptCopied" = "Đã sao chép";
 "EZTTSEdit.ExportClip" = "Xuất đoạn";
 "EZTTSEdit.UndoLastEdit" = "Hoàn tác chỉnh sửa cuối";
 "EZTTSEdit.ThatClipSAudioFileCould" = "Không tìm thấy tệp âm thanh của đoạn đó trên đĩa.";

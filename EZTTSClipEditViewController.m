@@ -72,6 +72,10 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 @property (nonatomic, strong) UILabel *promptLabel;
 @property (nonatomic, strong) UIImageView *promptDisclosureImage;
 @property (nonatomic, strong) UIButton *promptCopyButton;
+// "Copied" pill shown next to the copy button for a couple of seconds
+// after a tap; the button icon swaps to a checkmark for the same span.
+@property (nonatomic, strong) UILabel *promptCopiedLabel;
+@property (nonatomic, strong, nullable) NSTimer *promptCopiedTimer;
 @property (nonatomic) BOOL promptExpanded;
 
 // Waveform + range selection — at the top of the screen, directly under the prompt.
@@ -457,6 +461,20 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     self.promptCopyButton.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.CopyPrompt", nil);
     [self.promptCopyButton addTarget:self action:@selector(copyPromptTapped:) forControlEvents:UIControlEventTouchUpInside];
     [self.promptContainer addSubview:self.promptCopyButton];
+    // Hidden until a copy lands; styled in the editor's gold-on-navy
+    // language, never a system alert.
+    self.promptCopiedLabel = [[UILabel alloc] init];
+    self.promptCopiedLabel.text = NSLocalizedString(@"EZTTSEdit.PromptCopied", nil);
+    self.promptCopiedLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+    self.promptCopiedLabel.textColor = EZEditElectricBlue();
+    self.promptCopiedLabel.textAlignment = NSTextAlignmentCenter;
+    self.promptCopiedLabel.backgroundColor = [EZEditElectricBlue() colorWithAlphaComponent:0.16];
+    self.promptCopiedLabel.layer.cornerRadius = 12;
+    self.promptCopiedLabel.layer.masksToBounds = YES;
+    self.promptCopiedLabel.alpha = 0;
+    self.promptCopiedLabel.hidden = YES;
+    self.promptCopiedLabel.userInteractionEnabled = NO;
+    [self.promptContainer addSubview:self.promptCopiedLabel];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"square.and.arrow.up"]
                                                                                style:UIBarButtonItemStylePlain
                                                                               target:self
@@ -542,6 +560,50 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     UIPasteboard.generalPasteboard.string = self.entry.prompt ?: @"";
     UINotificationFeedbackGenerator *feedback = [[UINotificationFeedbackGenerator alloc] init];
     [feedback notificationOccurred:UINotificationFeedbackTypeSuccess];
+
+    // Visible confirmation: the icon becomes a checkmark and the
+    // "Copied" pill slides in beside it, then both revert after two
+    // seconds. A re-tap restarts the span instead of stacking timers.
+    [self.promptCopiedTimer invalidate];
+    [self.promptCopyButton.layer removeAllAnimations];
+    [self.promptCopiedLabel.layer removeAllAnimations];
+    [self.promptCopyButton setImage:[UIImage systemImageNamed:@"checkmark" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
+    self.promptCopyButton.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.PromptCopied", nil);
+    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification,
+                                    NSLocalizedString(@"EZTTSEdit.PromptCopied", nil));
+    self.promptCopiedLabel.hidden = NO;
+    self.promptCopiedLabel.alpha = 0;
+    self.promptCopiedLabel.transform = CGAffineTransformMakeTranslation(6, 0);
+    self.promptCopyButton.transform = CGAffineTransformMakeScale(0.7, 0.7);
+    [UIView animateWithDuration:0.35
+                          delay:0
+         usingSpringWithDamping:0.6
+          initialSpringVelocity:0.8
+                        options:UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
+        self.promptCopyButton.transform = CGAffineTransformIdentity;
+        self.promptCopiedLabel.alpha = 1;
+        self.promptCopiedLabel.transform = CGAffineTransformIdentity;
+    } completion:nil];
+    __weak typeof(self) weakSelf = self;
+    self.promptCopiedTimer = [NSTimer scheduledTimerWithTimeInterval:2.0
+                                                             repeats:NO
+                                                               block:^(NSTimer *timer) {
+        [weakSelf hidePromptCopiedFeedback];
+    }];
+}
+
+- (void)hidePromptCopiedFeedback {
+    self.promptCopiedTimer = nil;
+    [self.promptCopyButton setImage:[UIImage systemImageNamed:@"doc.on.doc" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
+    self.promptCopyButton.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.CopyPrompt", nil);
+    [UIView animateWithDuration:0.25 animations:^{
+        self.promptCopiedLabel.alpha = 0;
+    } completion:^(BOOL finished) {
+        // A re-tap during the fade removed this animation and showed
+        // the pill again; only hide it if the fade actually finished.
+        if (finished) self.promptCopiedLabel.hidden = YES;
+    }];
 }
 
 // The copy button sits inside the prompt container: its taps copy and
@@ -3464,6 +3526,10 @@ static const NSUInteger kEZNoiseHop = 512;
     self.promptLabel.frame = CGRectMake(12, 10, promptTextWidth, promptHeight - 20);
     self.promptDisclosureImage.frame = CGRectMake(width - 32, 8, 24, 24);
     self.promptCopyButton.frame = CGRectMake(width - 32, promptHeight - 30, 24, 24);
+    // The "Copied" pill sits just left of the copy button, sized to
+    // its localized text at full size — never squeezed or truncated.
+    CGFloat promptCopiedWidth = ceil([self.promptCopiedLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, 24)].width) + 16;
+    self.promptCopiedLabel.frame = CGRectMake(width - 32 - 6 - promptCopiedWidth, promptHeight - 30, promptCopiedWidth, 24);
     y = CGRectGetMaxY(self.promptContainer.frame) + 20;
 
     // Waveform section — first, right under the prompt.

@@ -1458,6 +1458,7 @@
 "EZTTSLib.YourClipIsInTheFeatured" = "مقطعك في قائمة انتظار TTS المميزة. وسيظهر في قائمة التشغيل بعد الموافقة عليه.";
 "EZTTSEdit.EditClip" = "تعديل المقطع";
 "EZTTSEdit.CopyPrompt" = "نسخ الموجّه";
+"EZTTSEdit.PromptCopied" = "تم النسخ";
 "EZTTSEdit.ExportClip" = "تصدير المقطع";
 "EZTTSEdit.UndoLastEdit" = "التراجع عن آخر تعديل";
 "EZTTSEdit.ThatClipSAudioFileCould" = "تعذّر العثور على ملف صوت ذلك المقطع على القرص.";
