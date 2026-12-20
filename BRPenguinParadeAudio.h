@@ -1,11 +1,11 @@
 // BRPenguinParadeAudio.h
 // EZCompleteUI — Penguin Parade 
 //
-// All music and sound effects are synthesized in code (no audio files): a
-// bouncy music-box and pizzicato waddle in C major pentatonic, penguin honks,
-// egg knocks, cracks and chick chirps. The scatter notes climb a pentatonic
-// scale, a drum roll builds from the second egg, and five eggs trigger an
-// alarm-and-bells celebration.
+// Music and most effects are synthesized in code: a bouncy music-box and
+// pizzicato waddle in C major pentatonic, penguin honks, egg knocks, cracks
+// and chick chirps. Each scatter egg hits the same bass stab, pitched up a
+// pentatonic step; a drum roll builds from the second egg, and five eggs
+// trigger an alarm-and-bells celebration.
 
 #import <Foundation/Foundation.h>
 
@@ -44,7 +44,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)playReelStop:(NSInteger)reelIndex;
 
 // Scatter build-up
-/// 0...4. Same bell each time, one pentatonic step higher per egg.
+/// 0...4. Same bass stab each time, one pentatonic step higher per egg.
 - (void)playScatterNoteAtIndex:(NSInteger)index;
 /// level 1...3. Call again with a higher level as more eggs land.
 - (void)startDrumRollLevel:(NSInteger)level;
