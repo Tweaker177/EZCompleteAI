@@ -2970,3 +2970,12 @@
 "EZMusicVideo.SavedInGallery" = "Enregistré dans votre galerie";
 "EZMusicVideo.FileMissing" = "Le fichier vidéo n'est plus sur cet appareil";
 "EZMusicVideo.StoppedChatChanged" = "[Système : Demande de clip musical arrêtée car la conversation a changé. Renvoyez-la dans la conversation d'origine.]";
+"EZGallery.MakeGIF" = "Créer un GIF";
+"EZGIF.FramesInTapOrder" = "%lu images, dans l'ordre de tes touches";
+"EZGIF.SpeedSlow" = "Lent · 1 s par image";
+"EZGIF.SpeedNormal" = "Normal · 0,5 s par image";
+"EZGIF.SpeedFast" = "Rapide · 0,2 s par image";
+"EZGIF.CouldNotMake" = "Impossible de créer le GIF";
+"EZGIF.NeedTwoImages" = "Choisis au moins 2 images pour créer un GIF.";
+"EZGIF.MadeFromAttached" = "GIF créé à partir de %lu images jointes";
+"EZAttachMenu.MakeGIFFromAttached" = "À partir des images jointes (joins-en 2 ou plus)";

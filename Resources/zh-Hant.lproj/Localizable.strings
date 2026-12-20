@@ -2983,3 +2983,12 @@
 "EZMusicVideo.SavedInGallery" = "已儲存到圖庫";
 "EZMusicVideo.FileMissing" = "影片檔案已不在此裝置上";
 "EZMusicVideo.StoppedChatChanged" = "[系統：對話已更改，音樂影片請求已停止。請在原對話中重新傳送。]";
+"EZGallery.MakeGIF" = "製作 GIF";
+"EZGIF.FramesInTapOrder" = "%lu 影格，依你點選的順序";
+"EZGIF.SpeedSlow" = "慢 · 每影格 1 秒";
+"EZGIF.SpeedNormal" = "正常 · 每影格 0.5 秒";
+"EZGIF.SpeedFast" = "快 · 每影格 0.2 秒";
+"EZGIF.CouldNotMake" = "無法製作 GIF";
+"EZGIF.NeedTwoImages" = "至少選擇 2 張圖片來製作 GIF。";
+"EZGIF.MadeFromAttached" = "已用 %lu 張附件圖片製作 GIF";
+"EZAttachMenu.MakeGIFFromAttached" = "使用附件圖片（附加 2 張或更多）";

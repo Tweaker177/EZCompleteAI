@@ -2983,3 +2983,12 @@
 "EZMusicVideo.SavedInGallery" = "갤러리에 저장됨";
 "EZMusicVideo.FileMissing" = "비디오 파일이 더 이상 이 기기에 없음";
 "EZMusicVideo.StoppedChatChanged" = "[시스템: 대화가 바뀌어 뮤직비디오 요청이 중단됨. 원래 채팅에서 다시 보내세요.]";
+"EZGallery.MakeGIF" = "GIF 만들기";
+"EZGIF.FramesInTapOrder" = "%lu 프레임, 탭한 순서대로";
+"EZGIF.SpeedSlow" = "느리게 · 프레임당 1초";
+"EZGIF.SpeedNormal" = "보통 · 프레임당 0.5초";
+"EZGIF.SpeedFast" = "빠르게 · 프레임당 0.2초";
+"EZGIF.CouldNotMake" = "GIF를 만들 수 없습니다";
+"EZGIF.NeedTwoImages" = "GIF를 만들려면 이미지를 2개 이상 선택하세요.";
+"EZGIF.MadeFromAttached" = "첨부 이미지 %lu개로 GIF를 만들었습니다";
+"EZAttachMenu.MakeGIFFromAttached" = "첨부 이미지로 (2개 이상 첨부)";

@@ -2968,3 +2968,12 @@
 "EZMusicVideo.SavedInGallery" = "आपकी गैलरी में सहेजा गया";
 "EZMusicVideo.FileMissing" = "वीडियो फ़ाइल अब इस डिवाइस पर नहीं है";
 "EZMusicVideo.StoppedChatChanged" = "[सिस्टम: बातचीत बदलने से म्यूज़िक वीडियो अनुरोध रुका। मूल चैट में फिर भेजें।]";
+"EZGallery.MakeGIF" = "GIF बनाएं";
+"EZGIF.FramesInTapOrder" = "%lu फ़्रेम, आपके टैप किए क्रम में";
+"EZGIF.SpeedSlow" = "धीमा · 1 सेकंड प्रति फ़्रेम";
+"EZGIF.SpeedNormal" = "सामान्य · 0.5 सेकंड प्रति फ़्रेम";
+"EZGIF.SpeedFast" = "तेज़ · 0.2 सेकंड प्रति फ़्रेम";
+"EZGIF.CouldNotMake" = "GIF नहीं बन सका";
+"EZGIF.NeedTwoImages" = "GIF बनाने के लिए कम से कम 2 छवियां चुनें।";
+"EZGIF.MadeFromAttached" = "%lu संलग्न छवियों से GIF बना";
+"EZAttachMenu.MakeGIFFromAttached" = "संलग्न छवियों से (2 या अधिक संलग्न करें)";

@@ -14,6 +14,7 @@ static NSArray<NSDictionary *> *EZAttachRows(void) {
         @{ @"title": NSLocalizedString(@"EZAttachMenu.ChooseFromPhotoLibrary", nil),  @"subtitle": NSLocalizedString(@"EZAttachMenu.PickAPhotoFromYourLibrary", nil), @"icon": @"photo.stack" },
         @{ @"title": NSLocalizedString(@"EZAttachMenu.AttachFromGallery", nil),        @"subtitle": NSLocalizedString(@"EZAttachMenu.SelectImagesAlreadyInEzGallery", nil), @"icon": @"square.grid.2x2" },
         @{ @"title": NSLocalizedString(@"EZAttachMenu.AskAboutAVideo", nil),          @"subtitle": NSLocalizedString(@"EZAttachMenu.Gpt63AstraWatchesIt", nil),          @"icon": @"play.rectangle" },
+        @{ @"title": NSLocalizedString(@"EZGallery.MakeGIF", nil),                    @"subtitle": NSLocalizedString(@"EZAttachMenu.MakeGIFFromAttached", nil),        @"icon": @"photo.stack.fill" },
     ];
 }
 
@@ -57,11 +58,23 @@ static NSArray<NSDictionary *> *EZAttachRows(void) {
     cell.detailTextLabel.textColor = [UIColor secondaryLabelColor];
     cell.imageView.image           = [UIImage systemImageNamed:row[@"icon"]];
     cell.imageView.tintColor       = [UIColor systemBlueColor];
+    BOOL isMakeGIFRow = ip.row == (NSInteger)EZAttachRows().count - 1;
+    BOOL rowEnabled = !isMakeGIFRow || self.makeGIFEnabled;
+    cell.selectionStyle = rowEnabled ? UITableViewCellSelectionStyleDefault
+                                     : UITableViewCellSelectionStyleNone;
+    cell.accessoryType = rowEnabled ? UITableViewCellAccessoryDisclosureIndicator
+                                    : UITableViewCellAccessoryNone;
+    cell.textLabel.textColor = rowEnabled ? [UIColor labelColor] : [UIColor tertiaryLabelColor];
+    cell.detailTextLabel.textColor = rowEnabled ? [UIColor secondaryLabelColor]
+                                                : [UIColor tertiaryLabelColor];
+    cell.imageView.tintColor = rowEnabled ? [UIColor systemBlueColor]
+                                          : [UIColor tertiaryLabelColor];
     return cell;
 }
 
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
     [tv deselectRowAtIndexPath:ip animated:YES];
+    if (ip.row == (NSInteger)EZAttachRows().count - 1 && !self.makeGIFEnabled) return;
     [self dismissViewControllerAnimated:YES completion:^{
         switch (ip.row) {
             case 0: if (self.onWhisper)     self.onWhisper();     break;
@@ -71,6 +84,7 @@ static NSArray<NSDictionary *> *EZAttachRows(void) {
             case 4: if (self.onPhotoLibrary) self.onPhotoLibrary(); break;
             case 5: if (self.onGallery)      self.onGallery();      break;
             case 6: if (self.onVideo)        self.onVideo();        break;
+            case 7: if (self.onMakeGIF)      self.onMakeGIF();      break;
         }
     }];
 }

@@ -2983,3 +2983,12 @@
 "EZMusicVideo.SavedInGallery" = "Galerine kaydedildi";
 "EZMusicVideo.FileMissing" = "Video dosyası artık bu cihazda değil";
 "EZMusicVideo.StoppedChatChanged" = "[Sistem: Konuşma değiştiği için müzik video isteği durduruldu. Asıl sohbette tekrar gönder.]";
+"EZGallery.MakeGIF" = "GIF Oluştur";
+"EZGIF.FramesInTapOrder" = "%lu kare, dokunduğun sırayla";
+"EZGIF.SpeedSlow" = "Yavaş · kare başına 1 sn";
+"EZGIF.SpeedNormal" = "Normal · kare başına 0,5 sn";
+"EZGIF.SpeedFast" = "Hızlı · kare başına 0,2 sn";
+"EZGIF.CouldNotMake" = "GIF oluşturulamadı";
+"EZGIF.NeedTwoImages" = "GIF oluşturmak için en az 2 görsel seç.";
+"EZGIF.MadeFromAttached" = "%lu ekli görselden GIF oluşturuldu";
+"EZAttachMenu.MakeGIFFromAttached" = "Ekli görsellerden (2 veya daha fazla ekle)";
