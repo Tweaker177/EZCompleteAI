@@ -2931,3 +2931,36 @@
 
 "EZCoinStore.Card.IncludesVIP" = "包含 VIP 機台";
 "EZCoinStore.Card.IncludesSaleFormat" = "%ldX 首期 • VIP 機台";
+
+"EZTTSEdit.Pitch" = "音高";
+"EZTTSEdit.Filter" = "濾波器";
+"EZTTSEdit.Reverse" = "反轉";
+"EZTTSEdit.Compressor" = "壓縮器";
+"EZTTSEdit.Overdub" = "疊錄";
+"EZTTSEdit.Preview" = "預覽";
+"EZTTSEdit.TapAnEffectToOpenItsControls" = "點按效果以開啟其控制項。";
+"EZTTSEdit.WetMix" = "效果混合";
+"EZTTSEdit.RoomSize" = "空間大小";
+"EZTTSEdit.DelayTime" = "延遲時間";
+"EZTTSEdit.Feedback" = "回授";
+"EZTTSEdit.Bass" = "低音";
+"EZTTSEdit.Mid" = "中音";
+"EZTTSEdit.Treble" = "高音";
+"EZTTSEdit.BassBoost" = "低音增強";
+"EZTTSEdit.TrebleBoost" = "高音增強";
+"EZTTSEdit.VocalClarity" = "人聲清晰";
+"EZTTSEdit.HighPass" = "高通";
+"EZTTSEdit.LowPass" = "低通";
+"EZTTSEdit.FilterHint" = "左：高通 · 中：關 · 右：低通";
+"EZTTSEdit.ReverseHint" = "反轉標記之間的音訊。先預覽，再套用。";
+"EZTTSEdit.Threshold" = "閾值";
+"EZTTSEdit.Ratio" = "壓縮比";
+"EZTTSEdit.MakeupGain" = "補償增益";
+"EZTTSEdit.Record" = "錄音";
+"EZTTSEdit.Stop" = "停止";
+"EZTTSEdit.RecordingLevel" = "錄音電平";
+"EZTTSEdit.OverdubHint" = "點按錄音，在片段從起始標記播放時跟著唱。戴耳機效果最佳。";
+"EZTTSEdit.RecordingOverdub" = "正在疊錄… %@";
+"EZTTSEdit.OverdubReady" = "已錄好。預覽混音、調整電平後套用，或重新錄製。";
+"EZTTSEdit.PreviewFailed" = "預覽失敗。";
+"EZTTSEdit.NoChangeToApply" = "沒有可套用的變更 — 置中表示無效果。";

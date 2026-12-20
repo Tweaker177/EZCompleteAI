@@ -2931,3 +2931,36 @@
 
 "EZCoinStore.Card.IncludesVIP" = "Termasuk mesin VIP";
 "EZCoinStore.Card.IncludesSaleFormat" = "%ldX periode pertama • Mesin VIP";
+
+"EZTTSEdit.Pitch" = "Nada";
+"EZTTSEdit.Filter" = "Filter";
+"EZTTSEdit.Reverse" = "Balik";
+"EZTTSEdit.Compressor" = "Kompresor";
+"EZTTSEdit.Overdub" = "Overdub";
+"EZTTSEdit.Preview" = "Pratinjau";
+"EZTTSEdit.TapAnEffectToOpenItsControls" = "Ketuk efek untuk membuka kontrolnya.";
+"EZTTSEdit.WetMix" = "Campuran efek";
+"EZTTSEdit.RoomSize" = "Ukuran ruangan";
+"EZTTSEdit.DelayTime" = "Waktu tunda";
+"EZTTSEdit.Feedback" = "Feedback";
+"EZTTSEdit.Bass" = "Bass";
+"EZTTSEdit.Mid" = "Mid";
+"EZTTSEdit.Treble" = "Treble";
+"EZTTSEdit.BassBoost" = "Penguat bass";
+"EZTTSEdit.TrebleBoost" = "Penguat treble";
+"EZTTSEdit.VocalClarity" = "Kejernihan vokal";
+"EZTTSEdit.HighPass" = "High-pass";
+"EZTTSEdit.LowPass" = "Low-pass";
+"EZTTSEdit.FilterHint" = "Kiri: high-pass · Tengah: mati · Kanan: low-pass";
+"EZTTSEdit.ReverseHint" = "Membalik audio di antara penanda. Pratinjau, lalu Terapkan.";
+"EZTTSEdit.Threshold" = "Ambang";
+"EZTTSEdit.Ratio" = "Rasio";
+"EZTTSEdit.MakeupGain" = "Gain makeup";
+"EZTTSEdit.Record" = "Rekam";
+"EZTTSEdit.Stop" = "Berhenti";
+"EZTTSEdit.RecordingLevel" = "Level rekaman";
+"EZTTSEdit.OverdubHint" = "Ketuk Rekam dan bernyanyi mengikuti klip saat diputar dari penanda awal. Headphone paling baik.";
+"EZTTSEdit.RecordingOverdub" = "Merekam overdub… %@";
+"EZTTSEdit.OverdubReady" = "Rekaman selesai. Pratinjau campuran, atur level, lalu Terapkan — atau rekam lagi.";
+"EZTTSEdit.PreviewFailed" = "Pratinjau gagal.";
+"EZTTSEdit.NoChangeToApply" = "Tidak ada perubahan untuk diterapkan — tengah berarti tanpa efek.";

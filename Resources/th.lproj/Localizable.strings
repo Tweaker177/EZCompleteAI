@@ -2916,3 +2916,36 @@
 
 "EZCoinStore.Card.IncludesVIP" = "รวมเครื่อง VIP";
 "EZCoinStore.Card.IncludesSaleFormat" = "%ldX งวดแรก • เครื่อง VIP";
+
+"EZTTSEdit.Pitch" = "ระดับเสียง";
+"EZTTSEdit.Filter" = "ฟิลเตอร์";
+"EZTTSEdit.Reverse" = "ย้อนกลับ";
+"EZTTSEdit.Compressor" = "คอมเพรสเซอร์";
+"EZTTSEdit.Overdub" = "บันทึกทับ";
+"EZTTSEdit.Preview" = "ฟังตัวอย่าง";
+"EZTTSEdit.TapAnEffectToOpenItsControls" = "แตะเอฟเฟกต์เพื่อเปิดตัวควบคุม";
+"EZTTSEdit.WetMix" = "สัดส่วนเอฟเฟกต์";
+"EZTTSEdit.RoomSize" = "ขนาดห้อง";
+"EZTTSEdit.DelayTime" = "เวลาเสียงสะท้อน";
+"EZTTSEdit.Feedback" = "ฟีดแบ็ก";
+"EZTTSEdit.Bass" = "เสียงเบส";
+"EZTTSEdit.Mid" = "เสียงกลาง";
+"EZTTSEdit.Treble" = "เสียงแหลม";
+"EZTTSEdit.BassBoost" = "เพิ่มเบส";
+"EZTTSEdit.TrebleBoost" = "เพิ่มเสียงแหลม";
+"EZTTSEdit.VocalClarity" = "ความชัดของเสียงร้อง";
+"EZTTSEdit.HighPass" = "ไฮพาส";
+"EZTTSEdit.LowPass" = "โลว์พาส";
+"EZTTSEdit.FilterHint" = "ซ้าย: ไฮพาส · กลาง: ปิด · ขวา: โลว์พาส";
+"EZTTSEdit.ReverseHint" = "ย้อนเสียงระหว่างเครื่องหมาย ฟังตัวอย่างแล้วกดใช้";
+"EZTTSEdit.Threshold" = "เกณฑ์";
+"EZTTSEdit.Ratio" = "อัตราส่วน";
+"EZTTSEdit.MakeupGain" = "เกนชดเชย";
+"EZTTSEdit.Record" = "บันทึก";
+"EZTTSEdit.Stop" = "หยุด";
+"EZTTSEdit.RecordingLevel" = "ระดับการบันทึก";
+"EZTTSEdit.OverdubHint" = "แตะบันทึกและร้องทับคลิปขณะเล่นจากเครื่องหมายเริ่มต้น ใช้หูฟังดีที่สุด";
+"EZTTSEdit.RecordingOverdub" = "กำลังบันทึกทับ… %@";
+"EZTTSEdit.OverdubReady" = "บันทึกแล้ว ฟังมิกซ์ ปรับระดับ แล้วกดใช้ หรือบันทึกใหม่";
+"EZTTSEdit.PreviewFailed" = "ฟังตัวอย่างไม่สำเร็จ";
+"EZTTSEdit.NoChangeToApply" = "ไม่มีการเปลี่ยนแปลงให้ใช้ ตรงกลางหมายถึงไม่มีเอฟเฟกต์";

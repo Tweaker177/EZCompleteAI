@@ -2931,3 +2931,36 @@
 
 "EZCoinStore.Card.IncludesVIP" = "Включает VIP-слоты";
 "EZCoinStore.Card.IncludesSaleFormat" = "%ldX первый период • VIP-слоты";
+
+"EZTTSEdit.Pitch" = "Высота тона";
+"EZTTSEdit.Filter" = "Фильтр";
+"EZTTSEdit.Reverse" = "Реверс";
+"EZTTSEdit.Compressor" = "Компрессор";
+"EZTTSEdit.Overdub" = "Наложение записи";
+"EZTTSEdit.Preview" = "Прослушать";
+"EZTTSEdit.TapAnEffectToOpenItsControls" = "Нажмите на эффект, чтобы открыть его настройки.";
+"EZTTSEdit.WetMix" = "Доля эффекта";
+"EZTTSEdit.RoomSize" = "Размер помещения";
+"EZTTSEdit.DelayTime" = "Время задержки";
+"EZTTSEdit.Feedback" = "Обратная связь";
+"EZTTSEdit.Bass" = "Низкие";
+"EZTTSEdit.Mid" = "Средние";
+"EZTTSEdit.Treble" = "Высокие";
+"EZTTSEdit.BassBoost" = "Усиление низких";
+"EZTTSEdit.TrebleBoost" = "Усиление высоких";
+"EZTTSEdit.VocalClarity" = "Чёткость вокала";
+"EZTTSEdit.HighPass" = "Фильтр верхних частот";
+"EZTTSEdit.LowPass" = "Фильтр нижних частот";
+"EZTTSEdit.FilterHint" = "Слева: фильтр верхних частот · Центр: выкл. · Справа: фильтр нижних частот";
+"EZTTSEdit.ReverseHint" = "Разворачивает аудио между маркерами. Прослушайте, затем примените.";
+"EZTTSEdit.Threshold" = "Порог";
+"EZTTSEdit.Ratio" = "Степень сжатия";
+"EZTTSEdit.MakeupGain" = "Компенсирующее усиление";
+"EZTTSEdit.Record" = "Записать";
+"EZTTSEdit.Stop" = "Стоп";
+"EZTTSEdit.RecordingLevel" = "Уровень записи";
+"EZTTSEdit.OverdubHint" = "Нажмите «Записать» и пойте поверх клипа, пока он играет от начальной метки. Лучше в наушниках.";
+"EZTTSEdit.RecordingOverdub" = "Идёт запись наложения… %@";
+"EZTTSEdit.OverdubReady" = "Запись готова. Прослушайте микс, настройте уровень и примените — или запишите заново.";
+"EZTTSEdit.PreviewFailed" = "Не удалось прослушать.";
+"EZTTSEdit.NoChangeToApply" = "Нет изменений для применения — центр означает отсутствие эффекта.";

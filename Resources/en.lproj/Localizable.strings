@@ -2932,3 +2932,36 @@
 
 "EZCoinStore.Card.IncludesVIP" = "Includes VIP machines";
 "EZCoinStore.Card.IncludesSaleFormat" = "%ldX first period • VIP machines";
+
+"EZTTSEdit.Pitch" = "Pitch";
+"EZTTSEdit.Filter" = "Filter";
+"EZTTSEdit.Reverse" = "Reverse";
+"EZTTSEdit.Compressor" = "Compressor";
+"EZTTSEdit.Overdub" = "Overdub";
+"EZTTSEdit.Preview" = "Preview";
+"EZTTSEdit.TapAnEffectToOpenItsControls" = "Tap an effect to open its controls.";
+"EZTTSEdit.WetMix" = "Wet mix";
+"EZTTSEdit.RoomSize" = "Room size";
+"EZTTSEdit.DelayTime" = "Delay time";
+"EZTTSEdit.Feedback" = "Feedback";
+"EZTTSEdit.Bass" = "Bass";
+"EZTTSEdit.Mid" = "Mid";
+"EZTTSEdit.Treble" = "Treble";
+"EZTTSEdit.BassBoost" = "Bass Boost";
+"EZTTSEdit.TrebleBoost" = "Treble Boost";
+"EZTTSEdit.VocalClarity" = "Vocal Clarity";
+"EZTTSEdit.HighPass" = "High-pass";
+"EZTTSEdit.LowPass" = "Low-pass";
+"EZTTSEdit.FilterHint" = "Left: high-pass · Center: off · Right: low-pass";
+"EZTTSEdit.ReverseHint" = "Reverses the audio between the markers. Preview, then Apply.";
+"EZTTSEdit.Threshold" = "Threshold";
+"EZTTSEdit.Ratio" = "Ratio";
+"EZTTSEdit.MakeupGain" = "Makeup gain";
+"EZTTSEdit.Record" = "Record";
+"EZTTSEdit.Stop" = "Stop";
+"EZTTSEdit.RecordingLevel" = "Recording level";
+"EZTTSEdit.OverdubHint" = "Tap Record and sing over the clip as it plays from the start marker. Headphones work best.";
+"EZTTSEdit.RecordingOverdub" = "Recording overdub… %@";
+"EZTTSEdit.OverdubReady" = "Take recorded. Preview the mix, adjust the level, then Apply — or record again.";
+"EZTTSEdit.PreviewFailed" = "Preview failed.";
+"EZTTSEdit.NoChangeToApply" = "No change to apply — center means no effect.";

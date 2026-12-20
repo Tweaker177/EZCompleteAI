@@ -2916,3 +2916,36 @@
 
 "EZCoinStore.Card.IncludesVIP" = "Bao gồm máy VIP";
 "EZCoinStore.Card.IncludesSaleFormat" = "%ldX kỳ đầu • Máy VIP";
+
+"EZTTSEdit.Pitch" = "Cao độ";
+"EZTTSEdit.Filter" = "Bộ lọc";
+"EZTTSEdit.Reverse" = "Đảo ngược";
+"EZTTSEdit.Compressor" = "Máy nén";
+"EZTTSEdit.Overdub" = "Ghi chồng";
+"EZTTSEdit.Preview" = "Nghe thử";
+"EZTTSEdit.TapAnEffectToOpenItsControls" = "Chạm vào hiệu ứng để mở các điều khiển của nó.";
+"EZTTSEdit.WetMix" = "Mức hiệu ứng";
+"EZTTSEdit.RoomSize" = "Kích thước phòng";
+"EZTTSEdit.DelayTime" = "Thời gian trễ";
+"EZTTSEdit.Feedback" = "Phản hồi";
+"EZTTSEdit.Bass" = "Âm trầm";
+"EZTTSEdit.Mid" = "Âm trung";
+"EZTTSEdit.Treble" = "Âm cao";
+"EZTTSEdit.BassBoost" = "Tăng âm trầm";
+"EZTTSEdit.TrebleBoost" = "Tăng âm cao";
+"EZTTSEdit.VocalClarity" = "Độ rõ giọng hát";
+"EZTTSEdit.HighPass" = "Thông cao";
+"EZTTSEdit.LowPass" = "Thông thấp";
+"EZTTSEdit.FilterHint" = "Trái: thông cao · Giữa: tắt · Phải: thông thấp";
+"EZTTSEdit.ReverseHint" = "Đảo ngược âm thanh giữa các dấu. Nghe thử rồi Áp dụng.";
+"EZTTSEdit.Threshold" = "Ngưỡng";
+"EZTTSEdit.Ratio" = "Tỷ lệ";
+"EZTTSEdit.MakeupGain" = "Khuếch đại bù";
+"EZTTSEdit.Record" = "Ghi âm";
+"EZTTSEdit.Stop" = "Dừng";
+"EZTTSEdit.RecordingLevel" = "Mức ghi âm";
+"EZTTSEdit.OverdubHint" = "Chạm Ghi âm và hát chồng lên clip khi nó phát từ dấu bắt đầu. Tai nghe là tốt nhất.";
+"EZTTSEdit.RecordingOverdub" = "Đang ghi chồng… %@";
+"EZTTSEdit.OverdubReady" = "Đã ghi xong. Nghe thử bản trộn, chỉnh mức, rồi Áp dụng — hoặc ghi lại.";
+"EZTTSEdit.PreviewFailed" = "Nghe thử thất bại.";
+"EZTTSEdit.NoChangeToApply" = "Không có thay đổi để áp dụng — ở giữa nghĩa là không hiệu ứng.";

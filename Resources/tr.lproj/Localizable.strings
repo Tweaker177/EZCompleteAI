@@ -2931,3 +2931,36 @@
 
 "EZCoinStore.Card.IncludesVIP" = "VIP makineler dahil";
 "EZCoinStore.Card.IncludesSaleFormat" = "%ldX ilk dönem • VIP makineler";
+
+"EZTTSEdit.Pitch" = "Perde";
+"EZTTSEdit.Filter" = "Filtre";
+"EZTTSEdit.Reverse" = "Tersine çevir";
+"EZTTSEdit.Compressor" = "Kompresör";
+"EZTTSEdit.Overdub" = "Üzerine kayıt";
+"EZTTSEdit.Preview" = "Önizleme";
+"EZTTSEdit.TapAnEffectToOpenItsControls" = "Kontrollerini açmak için bir efekte dokunun.";
+"EZTTSEdit.WetMix" = "Efekt karışımı";
+"EZTTSEdit.RoomSize" = "Oda boyutu";
+"EZTTSEdit.DelayTime" = "Gecikme süresi";
+"EZTTSEdit.Feedback" = "Geri besleme";
+"EZTTSEdit.Bass" = "Bas";
+"EZTTSEdit.Mid" = "Orta";
+"EZTTSEdit.Treble" = "Tiz";
+"EZTTSEdit.BassBoost" = "Bas artırma";
+"EZTTSEdit.TrebleBoost" = "Tiz artırma";
+"EZTTSEdit.VocalClarity" = "Vokal netliği";
+"EZTTSEdit.HighPass" = "Yüksek geçiren";
+"EZTTSEdit.LowPass" = "Alçak geçiren";
+"EZTTSEdit.FilterHint" = "Sol: yüksek geçiren · Orta: kapalı · Sağ: alçak geçiren";
+"EZTTSEdit.ReverseHint" = "İşaretler arasındaki sesi tersine çevirir. Önizleyin, sonra Uygulayın.";
+"EZTTSEdit.Threshold" = "Eşik";
+"EZTTSEdit.Ratio" = "Oran";
+"EZTTSEdit.MakeupGain" = "Telafi kazancı";
+"EZTTSEdit.Record" = "Kaydet";
+"EZTTSEdit.Stop" = "Durdur";
+"EZTTSEdit.RecordingLevel" = "Kayıt seviyesi";
+"EZTTSEdit.OverdubHint" = "Kaydet'e dokunun ve klip başlangıç işaretinden çalarken üzerine söyleyin. Kulaklık en iyisidir.";
+"EZTTSEdit.RecordingOverdub" = "Üzerine kayıt yapılıyor… %@";
+"EZTTSEdit.OverdubReady" = "Kayıt hazır. Karışımı önizleyin, seviyeyi ayarlayın, sonra Uygulayın — ya da yeniden kaydedin.";
+"EZTTSEdit.PreviewFailed" = "Önizleme başarısız oldu.";
+"EZTTSEdit.NoChangeToApply" = "Uygulanacak değişiklik yok — orta, efekt yok demektir.";

@@ -2916,3 +2916,36 @@
 
 "EZCoinStore.Card.IncludesVIP" = "يشمل ماكينات VIP";
 "EZCoinStore.Card.IncludesSaleFormat" = "%ldX الفترة الأولى • ماكينات VIP";
+
+"EZTTSEdit.Pitch" = "طبقة الصوت";
+"EZTTSEdit.Filter" = "فلتر";
+"EZTTSEdit.Reverse" = "عكس";
+"EZTTSEdit.Compressor" = "ضاغط";
+"EZTTSEdit.Overdub" = "تسجيل فوقي";
+"EZTTSEdit.Preview" = "معاينة";
+"EZTTSEdit.TapAnEffectToOpenItsControls" = "اضغط على تأثير لفتح عناصر التحكم الخاصة به.";
+"EZTTSEdit.WetMix" = "المزيج الرطب";
+"EZTTSEdit.RoomSize" = "حجم الغرفة";
+"EZTTSEdit.DelayTime" = "زمن التأخير";
+"EZTTSEdit.Feedback" = "التغذية الراجعة";
+"EZTTSEdit.Bass" = "الجهير";
+"EZTTSEdit.Mid" = "المتوسط";
+"EZTTSEdit.Treble" = "الحاد";
+"EZTTSEdit.BassBoost" = "تعزيز الجهير";
+"EZTTSEdit.TrebleBoost" = "تعزيز الحاد";
+"EZTTSEdit.VocalClarity" = "وضوح الصوت";
+"EZTTSEdit.HighPass" = "تمرير عالٍ";
+"EZTTSEdit.LowPass" = "تمرير منخفض";
+"EZTTSEdit.FilterHint" = "يسار: تمرير عالٍ · وسط: إيقاف · يمين: تمرير منخفض";
+"EZTTSEdit.ReverseHint" = "يعكس الصوت داخل العلامتين. عاين، ثم طبّق.";
+"EZTTSEdit.Threshold" = "العتبة";
+"EZTTSEdit.Ratio" = "النسبة";
+"EZTTSEdit.MakeupGain" = "كسب التعويض";
+"EZTTSEdit.Record" = "تسجيل";
+"EZTTSEdit.Stop" = "إيقاف";
+"EZTTSEdit.RecordingLevel" = "مستوى التسجيل";
+"EZTTSEdit.OverdubHint" = "اضغط تسجيل وغنِّ فوق المقطع أثناء تشغيله من علامة البداية. سماعات الرأس أفضل.";
+"EZTTSEdit.RecordingOverdub" = "جارٍ التسجيل فوق المقطع… %@";
+"EZTTSEdit.OverdubReady" = "تم التسجيل. عاين المزيج، اضبط المستوى، ثم طبّق — أو سجّل من جديد.";
+"EZTTSEdit.PreviewFailed" = "تعذّرت المعاينة.";
+"EZTTSEdit.NoChangeToApply" = "لا يوجد تغيير لتطبيقه — المنتصف يعني لا تأثير.";

@@ -2916,3 +2916,36 @@
 
 "EZCoinStore.Card.IncludesVIP" = "VIPマシン付き";
 "EZCoinStore.Card.IncludesSaleFormat" = "%ldX 初回期間 • VIPマシン";
+
+"EZTTSEdit.Pitch" = "ピッチ";
+"EZTTSEdit.Filter" = "フィルター";
+"EZTTSEdit.Reverse" = "逆再生";
+"EZTTSEdit.Compressor" = "コンプレッサー";
+"EZTTSEdit.Overdub" = "オーバーダブ";
+"EZTTSEdit.Preview" = "プレビュー";
+"EZTTSEdit.TapAnEffectToOpenItsControls" = "エフェクトをタップすると調整項目が開きます。";
+"EZTTSEdit.WetMix" = "ウェット量";
+"EZTTSEdit.RoomSize" = "部屋の大きさ";
+"EZTTSEdit.DelayTime" = "ディレイ時間";
+"EZTTSEdit.Feedback" = "フィードバック";
+"EZTTSEdit.Bass" = "低音";
+"EZTTSEdit.Mid" = "中音";
+"EZTTSEdit.Treble" = "高音";
+"EZTTSEdit.BassBoost" = "低音ブースト";
+"EZTTSEdit.TrebleBoost" = "高音ブースト";
+"EZTTSEdit.VocalClarity" = "ボーカルの明瞭さ";
+"EZTTSEdit.HighPass" = "ハイパス";
+"EZTTSEdit.LowPass" = "ローパス";
+"EZTTSEdit.FilterHint" = "左：ハイパス · 中央：オフ · 右：ローパス";
+"EZTTSEdit.ReverseHint" = "マーカー間の音声を逆再生します。プレビューしてから適用してください。";
+"EZTTSEdit.Threshold" = "しきい値";
+"EZTTSEdit.Ratio" = "レシオ";
+"EZTTSEdit.MakeupGain" = "メイクアップゲイン";
+"EZTTSEdit.Record" = "録音";
+"EZTTSEdit.Stop" = "停止";
+"EZTTSEdit.RecordingLevel" = "録音レベル";
+"EZTTSEdit.OverdubHint" = "録音をタップし、開始マーカーから再生されるクリップに合わせて歌ってください。ヘッドホンがおすすめです。";
+"EZTTSEdit.RecordingOverdub" = "オーバーダブ録音中… %@";
+"EZTTSEdit.OverdubReady" = "録音できました。ミックスをプレビューし、レベルを調整して適用するか、録り直してください。";
+"EZTTSEdit.PreviewFailed" = "プレビューに失敗しました。";
+"EZTTSEdit.NoChangeToApply" = "適用する変更はありません。中央はエフェクトなしです。";
