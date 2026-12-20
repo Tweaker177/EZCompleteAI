@@ -238,6 +238,33 @@ static AVAudioPCMBuffer *BufferFromTrack(BRTrack *t, AVAudioFormat *fmt, NSInteg
     return buffer;
 }
 
+
+/// The race-car samples ship as .b64 text like the Penguin/Mandarin scatter
+/// stabs (binaries cannot ride the repo's text push). Decode once to caches
+/// and build `count` players so successive hits can overlap; each player's
+/// rate is set from the pentatonic scale at play time.
+static NSArray<AVAudioPlayer *> *LoadRaceCarPlayers(NSString *base, NSInteger count) {
+    NSBundle *bundle = [NSBundle mainBundle];
+    NSString *b64Path = [bundle pathForResource:base ofType:@"b64" inDirectory:@"sounds"]
+        ?: [bundle pathForResource:base ofType:@"b64"];
+    NSData *encoded = b64Path ? [NSData dataWithContentsOfFile:b64Path] : nil;
+    NSData *mp3 = encoded ? [[NSData alloc] initWithBase64EncodedData:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+    if (!mp3.length) return nil;
+    NSString *cacheDir = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+    NSString *outPath = [cacheDir stringByAppendingPathComponent:[base stringByAppendingString:@".mp3"]];
+    if (![mp3 writeToFile:outPath atomically:YES]) return nil;
+    NSURL *url = [NSURL fileURLWithPath:outPath];
+    NSMutableArray<AVAudioPlayer *> *players = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
+    for (NSInteger i = 0; i < count; i++) {
+        AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil];
+        if (!player) return nil;
+        player.enableRate = YES;
+        [player prepareToPlay];
+        [players addObject:player];
+    }
+    return players;
+}
+
 #pragma mark - Composition
 
 /// Sawtooth-ish engine tone: the first `h` harmonics with 1/k weights.
@@ -676,6 +703,8 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
 @property (nonatomic, strong) NSArray<AVAudioPlayerNode *> *voices;
 @property (nonatomic, strong) AVAudioPlayerNode *themeNode;
 @property (nonatomic, strong) AVAudioPlayer *revPlayer;   // optional real sample: sounds/engine-rev.caf
+@property (nonatomic, strong) NSArray<AVAudioPlayer *> *raceCarHitPlayers;   // sounds/nr-racecar-hit.b64, one per canister step
+@property (nonatomic, strong) AVAudioPlayer *raceCarDriveByPlayer;          // sounds/nr-racecar-intro.b64
 @property (nonatomic) BOOL inBackground;
 @property (nonatomic, strong) NSDictionary<NSString *, AVAudioPCMBuffer *> *buffers;
 @property (nonatomic) NSInteger voiceCursor;
@@ -700,6 +729,8 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSMutableDictionary *b = [NSMutableDictionary dictionary];
+        NSArray<AVAudioPlayer *> *raceCarHitPlayers = LoadRaceCarPlayers(@"nr-racecar-hit", 5);
+        AVAudioPlayer *raceCarDriveByPlayer = LoadRaceCarPlayers(@"nr-racecar-intro", 1).firstObject;
         b[@"theme"] = RenderTheme(fmt, NO);
         b[@"turboTheme"] = RenderTheme(fmt, YES);
         b[@"spin"] = RenderSpinStart(fmt);
@@ -721,6 +752,8 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
             __strong typeof(weakSelf) self = weakSelf;
             if (!self || !self.preparing) return;
             self.buffers = b;
+            self.raceCarHitPlayers = raceCarHitPlayers;
+            self.raceCarDriveByPlayer = raceCarDriveByPlayer;
             [self buildEngine];
             self.preparing = NO;
             if (!self.engine) return;
@@ -777,6 +810,8 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
 - (void)silenceEffects {
     for (AVAudioPlayerNode *node in self.voices) [node stop];
     [self.revPlayer stop];
+    for (AVAudioPlayer *player in self.raceCarHitPlayers) [player stop];
+    [self.raceCarDriveByPlayer stop];
 }
 
 - (void)shutdown {
@@ -785,11 +820,13 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
     [self.themeNode stop];
     [self silenceEffects];
     self.revPlayer = nil;
+    self.raceCarHitPlayers = nil;
+    self.raceCarDriveByPlayer = nil;
     [self.engine stop];
     self.engine = nil; self.voices = nil; self.themeNode = nil;
 }
 
-- (void)setMuted:(BOOL)muted { _muted = muted; self.engine.mainMixerNode.outputVolume = muted ? 0 : 1; }
+- (void)setMuted:(BOOL)muted { _muted = muted; self.engine.mainMixerNode.outputVolume = muted ? 0 : 1; if (muted) { for (AVAudioPlayer *player in self.raceCarHitPlayers) [player stop]; [self.raceCarDriveByPlayer stop]; } }
 
 - (void)br_soundSettingChanged:(NSNotification *)note { BOOL enabled = BRSlotSoundEnabled(); self.muted = !enabled; if (!enabled) { [self stopTheme]; [self stopRev]; } }
 // Going to the background: silence EVERYTHING and stop the engine, so nothing
@@ -853,7 +890,34 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
 
 - (void)playSpinStart { [self playName:@"spin" volume:0.7]; }
 - (void)playReelStop:(NSInteger)reelIndex { [self playName:[NSString stringWithFormat:@"stop%ld", (long)MAX(0, MIN(4, reelIndex))] volume:0.7]; }
-- (void)playNitroNoteAtIndex:(NSInteger)index { [self playName:[NSString stringWithFormat:@"nitro%ld", (long)MAX(0, MIN(4, index))] volume:1.0]; }
+- (void)playNitroNoteAtIndex:(NSInteger)index {
+    index = MAX(0, MIN(4, index));
+    if (self.raceCarHitPlayers.count == 5 && BRSlotSoundEnabled() && !self.muted && !self.inBackground) {
+        // Same race-car rev burst each canister, pitched up the pentatonic
+        // scale by playback rate: +0/+2/+4/+7/+9 semitones. The synth zing
+        // below only plays if the sample failed to load.
+        static const int semitones[5] = { 0, 2, 4, 7, 9 };
+        AVAudioPlayer *player = self.raceCarHitPlayers[(NSUInteger)index];
+        [player stop];
+        player.currentTime = 0;
+        player.rate = powf(2.0f, semitones[index] / 12.0f);
+        player.volume = 0.85f;
+        [player play];
+        return;
+    }
+    [self playName:[NSString stringWithFormat:@"nitro%ld", (long)index] volume:1.0];
+}
+
+/// The longer race-car drive-by that opens and closes the free-spins race.
+/// Silent if the sample failed to load; the fanfare/revs still carry it.
+- (void)playRaceCarDriveBy {
+    if (!self.raceCarDriveByPlayer || !BRSlotSoundEnabled() || self.muted || self.inBackground) return;
+    [self.raceCarDriveByPlayer stop];
+    self.raceCarDriveByPlayer.currentTime = 0;
+    self.raceCarDriveByPlayer.rate = 1.0f;
+    self.raceCarDriveByPlayer.volume = 0.85f;
+    [self.raceCarDriveByPlayer play];
+}
 
 /// Engine rev. There is no synthesized fallback (it buzzed): if
 /// Resources/sounds/engine-rev.caf isn't in the bundle this is silent.
