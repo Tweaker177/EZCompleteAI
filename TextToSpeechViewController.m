@@ -825,6 +825,12 @@ static NSString *timestampString(void) {
 }
 
 - (void)requestBackgroundAudioForSpeech:(NSString *)speech completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
+    [self requestBackgroundAudioForSpeech:speech allowSnowflakeRescue:YES completion:completion];
+}
+
+- (void)requestBackgroundAudioForSpeech:(NSString *)speech
+                 allowSnowflakeRescue:(BOOL)allowSnowflakeRescue
+                             completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
     NSString *token = [EZAuthManager shared].accessToken;
     if (!token.length) { completion(nil, [self ttsErrorWithCode:401 description:@"Sign in to generate background audio."]); return; }
     NSMutableDictionary *body = [@{ @"action": @"background_audio", @"duration_seconds": @30,
@@ -840,6 +846,34 @@ static NSString *timestampString(void) {
         NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
         NSDictionary *json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
         if (error || http.statusCode != 200) {
+            // The narration is already paid for and delivered by the time
+            // this runs, so a short balance here must not read as a generic
+            // generation failure: quote the exact shortfall and offer the
+            // same snowflake rescue the TTS charge itself gets. The retry
+            // re-runs only the background bed, never the narration.
+            if (!error && http.statusCode == 402) {
+                NSNumber *balance = [json[@"balance"] isKindOfClass:NSNumber.class] ? json[@"balance"] : nil;
+                NSNumber *cost = [json[@"cost"] isKindOfClass:NSNumber.class] ? json[@"cost"] : nil;
+                NSString *coinMsg = (balance && cost)
+                    ? [NSString stringWithFormat:NSLocalizedString(@"EZTTS.NeedCoins", nil), cost, balance]
+                    : NSLocalizedString(@"EZTTS.InsufficientCoins", nil);
+                NSError *coinError = [self ttsErrorWithCode:402 description:coinMsg];
+                if (allowSnowflakeRescue && cost.integerValue > 0) {
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        [[EZRewardsManager shared] offerSnowflakeRedemptionForCost:cost.integerValue
+                                                                         presenter:self
+                                                                             retry:^{
+                            [self requestBackgroundAudioForSpeech:speech allowSnowflakeRescue:NO completion:completion];
+                        } fallback:^{
+                            completion(nil, coinError);
+                        } declined:^{
+                            completion(nil, coinError);
+                        }];
+                    });
+                    return;
+                }
+                completion(nil, coinError); return;
+            }
             NSString *reason = [json[@"reason"] isKindOfClass:NSString.class] ? json[@"reason"] : @"Background audio generation failed.";
             completion(nil, error ?: [self ttsErrorWithCode:http.statusCode ?: -30 description:reason]); return;
         }
@@ -1389,10 +1423,75 @@ static NSString *timestampString(void) {
 
 - (void)showAlert:(NSString *)title message:(NSString *)message {
     EZLogf(EZLogLevelInfo, @"UI", @"%@ — %@", title, message ?: @"");
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
-    [ac addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZTTS.OK", nil) style:UIAlertActionStyleDefault handler:nil]];
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self presentViewController:ac animated:YES completion:nil];
+        // App-styled card, matching the background-audio sheet on this
+        // screen — never a stock system alert.
+        UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
+        overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        overlay.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.55];
+        [self.view addSubview:overlay];
+
+        UIView *card = [[UIView alloc] init];
+        card.backgroundColor = EZTTSNeonPanel();
+        card.layer.cornerRadius = 20;
+        card.layer.borderWidth = 1.5;
+        card.layer.borderColor = EZTTSNeonMint().CGColor;
+        card.layer.shadowColor = EZTTSNeonMint().CGColor;
+        card.layer.shadowOpacity = 0.35;
+        card.layer.shadowOffset = CGSizeMake(0, 4);
+        card.layer.shadowRadius = 14;
+        card.translatesAutoresizingMaskIntoConstraints = NO;
+        [overlay addSubview:card];
+
+        UILabel *titleLabel = [[UILabel alloc] init];
+        titleLabel.text = title;
+        titleLabel.numberOfLines = 0;
+        titleLabel.textAlignment = NSTextAlignmentCenter;
+        titleLabel.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
+        titleLabel.textColor = EZTTSNeonText();
+        titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        [card addSubview:titleLabel];
+
+        UILabel *messageLabel = [[UILabel alloc] init];
+        messageLabel.text = message;
+        messageLabel.numberOfLines = 0;
+        messageLabel.textAlignment = NSTextAlignmentCenter;
+        messageLabel.font = [UIFont systemFontOfSize:15];
+        messageLabel.textColor = EZTTSNeonDimText();
+        messageLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        [card addSubview:messageLabel];
+
+        UIButton *ok = [UIButton buttonWithType:UIButtonTypeSystem];
+        ok.translatesAutoresizingMaskIntoConstraints = NO;
+        [ok setTitle:NSLocalizedString(@"EZTTS.OK", nil) forState:UIControlStateNormal];
+        ok.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+        ok.backgroundColor = EZTTSNeonPink();
+        ok.layer.cornerRadius = 12;
+        [ok setTitleColor:[EZTheme userBubbleTextColor] forState:UIControlStateNormal];
+        [card addSubview:ok];
+        [ok addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
+            [UIView animateWithDuration:0.18 animations:^{ overlay.alpha = 0; }
+                             completion:^(__unused BOOL finished) { [overlay removeFromSuperview]; }];
+        }] forControlEvents:UIControlEventTouchUpInside];
+
+        [NSLayoutConstraint activateConstraints:@[
+            [card.leadingAnchor constraintEqualToAnchor:overlay.leadingAnchor constant:28],
+            [card.trailingAnchor constraintEqualToAnchor:overlay.trailingAnchor constant:-28],
+            [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+            [titleLabel.topAnchor constraintEqualToAnchor:card.topAnchor constant:22],
+            [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+            [titleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+            [messageLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:10],
+            [messageLabel.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
+            [messageLabel.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
+            [ok.topAnchor constraintEqualToAnchor:messageLabel.bottomAnchor constant:20],
+            [ok.leadingAnchor constraintEqualToAnchor:titleLabel.leadingAnchor],
+            [ok.trailingAnchor constraintEqualToAnchor:titleLabel.trailingAnchor],
+            [ok.heightAnchor constraintEqualToConstant:46],
+            [ok.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-18],
+        ]];
+        overlay.alpha = 0;
+        [UIView animateWithDuration:0.2 animations:^{ overlay.alpha = 1; }];
     });
 }
 
