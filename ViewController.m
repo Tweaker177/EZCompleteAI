@@ -8231,6 +8231,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 }
 
 - (void)checkReplyForLocalFilePaths:(NSString *)reply {
+    if (!reply.length) return;
     NSString *docsDir = [NSSearchPathForDirectoriesInDomains(
         NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
     if (!docsDir) return;
@@ -8252,6 +8253,64 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             break;
         }
     }
+
+    // The local file tools hand the model root-relative paths
+    // ("EZPhotoGallery/IMG_1234.jpg") and the model writes one back
+    // when it wants to show that picture. Show those as an inline
+    // image card — never the QLPreview auto-open above, which stays
+    // for absolute /var/mobile paths only. The match ends at the
+    // image extension, so trailing punctuation ("...jpg.", "...jpg)")
+    // is never part of the path.
+    NSRegularExpression *relativeRegex = [NSRegularExpression
+        regularExpressionWithPattern:@"(?<![\\w/.-])((?:EZPhotoGallery|EZAttachments)/[^\\s\"'<>\\)\\]}]+?\\.(?:jpg|jpeg|png|gif|webp|heic|heif|bmp|tif|tiff))(?![\\w]|\\.[\\w])"
+                             options:NSRegularExpressionCaseInsensitive error:nil];
+    NSArray *relativeMatches = [relativeRegex matchesInString:reply
+                                                      options:0
+                                                        range:NSMakeRange(0, reply.length)];
+    if (!relativeMatches.count) return;
+    NSMutableArray<NSString *> *imagePaths = [NSMutableArray array];
+    NSMutableSet<NSString *> *seenPaths = [NSMutableSet set];
+    for (NSTextCheckingResult *match in relativeMatches) {
+        if (imagePaths.count >= 4) break;
+        NSString *relativePath = [reply substringWithRange:[match rangeAtIndex:1]];
+        // Containment-checked resolution, same addressing as the tools.
+        NSDictionary *located = [EZLocalFileTools locateFileForName:relativePath];
+        NSString *absolutePath = [located[@"path"] isKindOfClass:[NSString class]]
+            ? located[@"path"] : nil;
+        if (!absolutePath.length) continue;
+        NSString *key = [absolutePath stringByStandardizingPath];
+        if ([seenPaths containsObject:key]) continue;
+        [seenPaths addObject:key];
+        [imagePaths addObject:absolutePath];
+    }
+    if (!imagePaths.count) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        // Skip pictures the most recent image card already shows, so
+        // a reply naming the just-generated/just-shown image again
+        // does not stack a duplicate card under it.
+        NSMutableSet<NSString *> *alreadyShown = [NSMutableSet set];
+        for (NSDictionary *message in self.displayMessages.reverseObjectEnumerator) {
+            if (![message[@"role"] isEqualToString:@"imagegrid"]) continue;
+            for (id shownPath in [message[@"imagePaths"] isKindOfClass:[NSArray class]]
+                     ? message[@"imagePaths"] : @[]) {
+                if (![shownPath isKindOfClass:[NSString class]]) continue;
+                [alreadyShown addObject:[(NSString *)shownPath stringByStandardizingPath]];
+                NSString *resolved = EZAttachmentPath(shownPath);
+                if (resolved.length) [alreadyShown addObject:[resolved stringByStandardizingPath]];
+            }
+            break;
+        }
+        NSMutableArray<NSString *> *freshPaths = [NSMutableArray array];
+        for (NSString *imagePath in imagePaths) {
+            if (![alreadyShown containsObject:[imagePath stringByStandardizingPath]]) {
+                [freshPaths addObject:imagePath];
+            }
+        }
+        if (!freshPaths.count) return;
+        EZLogf(EZLogLevelInfo, @"ATTACH", @"Model referenced %lu gallery/attachment image(s) for display",
+               (unsigned long)freshPaths.count);
+        [self appendImageGridToChat:[freshPaths copy] prompt:@"" isError:NO errorText:nil];
+    });
 }
 
 - (void)reopenAttachmentFromMemory:(NSString *)keyword {
@@ -10595,12 +10654,24 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                     [blocks addObject:@{@"type": @"image_url",
                                         @"image_url": @{@"url": [NSString stringWithFormat:@"data:%@;base64,%@", item[@"mimeType"], b64]}}];
                 }
+                NSString *gallerySummary = [result[@"gallerySummary"] isKindOfClass:[NSString class]]
+                    ? result[@"gallerySummary"] : @"";
+                NSArray *galleryTags = [result[@"galleryTags"] isKindOfClass:[NSArray class]]
+                    ? result[@"galleryTags"] : @[];
+                NSString *galleryLine = @"";
+                if (gallerySummary.length || galleryTags.count) {
+                    galleryLine = [NSString stringWithFormat:@"\nGallery description:%@%@",
+                        gallerySummary.length ? [NSString stringWithFormat:@" \"%@\"", gallerySummary] : @"",
+                        galleryTags.count ? [NSString stringWithFormat:@" [tags: %@]",
+                            [galleryTags componentsJoinedByString:@", "]] : @""];
+                }
                 [blocks addObject:@{@"type": @"text",
                                     @"text": [NSString stringWithFormat:
-                                        @"[Local file result — read_local_file]\n[Local file: %@ — %@ bytes, %@%@]\nThe image itself is attached as image context.\n[End of local file result]",
+                                        @"[Local file result — read_local_file]\n[Local file: %@ — %@ bytes, %@%@]%@\nThe image itself is attached as image context.\n[End of local file result]",
                                         result[@"fileName"], result[@"byteSize"],
                                         [result[@"extension"] isKindOfClass:[NSString class]] ? [result[@"extension"] uppercaseString] : NSLocalizedString(@".Image", nil),
-                                        [result[@"dimensions"] isKindOfClass:[NSString class]] ? [NSString stringWithFormat:@", %@", result[@"dimensions"]] : @""]}];
+                                        [result[@"dimensions"] isKindOfClass:[NSString class]] ? [NSString stringWithFormat:@", %@", result[@"dimensions"]] : @"",
+                                        galleryLine]}];
                 [strongSelf.chatContext addObject:@{
                     @"role": @"user",
                     @"content": [blocks copy],

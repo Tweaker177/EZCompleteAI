@@ -33,6 +33,13 @@ extern NSNotificationName const EZPhotoGalleryManifestDidChangeNotification;
 /// important when a gallery action evaluates many possible reference images.
 - (NSDictionary<NSString *, NSDictionary<NSString *, id> *> *)manifestEntriesForPaths:(NSArray<NSString *> *)paths;
 
+/// Returns summary/tags/status keyed by the supplied full paths, but only
+/// for entries whose fingerprint still matches the file on disk — a
+/// description is never attached to a file that changed after analysis.
+/// Paths with no current entry are absent from the result. The manifest
+/// is read once for the whole batch.
+- (NSDictionary<NSString *, NSDictionary<NSString *, id> *> *)manifestDescriptionsForPaths:(NSArray<NSString *> *)paths;
+
 @end
 
 NS_ASSUME_NONNULL_END
