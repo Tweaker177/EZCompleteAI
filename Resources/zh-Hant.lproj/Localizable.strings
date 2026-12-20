@@ -2960,9 +2960,20 @@
 "EZTTSEdit.Record" = "錄音";
 "EZTTSEdit.Stop" = "停止";
 "EZTTSEdit.RecordingLevel" = "錄音電平";
-"EZTTSEdit.OverdubHint" = "點按錄音，在片段從起始標記播放時跟著唱。戴耳機效果最佳。";
+"EZTTSEdit.OverdubHint" = "設定切入時間或拖動開始標記，點按錄製，跟著片段唱。錄製會越過結尾繼續，直到你點按停止；套用會延長片段以容納。錄製段在套用前會儲存為草稿。建議使用耳機。";
 "EZTTSEdit.RecordingOverdub" = "正在疊錄… %@";
-"EZTTSEdit.OverdubReady" = "已錄好。預覽混音、調整電平後套用，或重新錄製。";
+"EZTTSEdit.OverdubReady" = "草稿已儲存。試聽混音、調整電平、再錄一段，或套用。";
+"EZTTSEdit.PunchIn" = "切入 %@";
+"EZTTSEdit.PunchOut" = "切出 %@";
+"EZTTSEdit.PunchInTitle" = "切入時間";
+"EZTTSEdit.PunchInHint" = "錄製從片段的這一確切時間開始——不必從零開始。使用秒（90.25）或分:秒（1:30.25）。清空則跟隨開始標記。";
+"EZTTSEdit.PunchOutTitle" = "切出時間";
+"EZTTSEdit.PunchOutHint" = "錄製會在這一確切時間自動停止。清空則錄到你點按停止為止——錄製可以越過片段結尾。";
+"EZTTSEdit.InvalidTime" = "該時間無效。使用秒（90.25）或分:秒（1:30.25）。";
+"EZTTSEdit.DraftTakes" = "已儲存草稿段: %ld";
+"EZTTSEdit.DeleteLastTake" = "刪除最後一段";
+"EZTTSEdit.DiscardDraft" = "放棄草稿";
+"EZTTSEdit.RecordingOverdubAt" = "錄製中… %@（%@）";
 "EZTTSEdit.PreviewFailed" = "預覽失敗。";
 "EZTTSEdit.NoChangeToApply" = "沒有可套用的變更 — 置中表示無效果。";
 

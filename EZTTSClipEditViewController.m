@@ -15,6 +15,7 @@
 #import "TextToSpeechViewController.h"
 #import "EZVoicePickerViewController.h"
 #import "EZWaveformRangeSelector.h"
+#import "BRTextInputSheetViewController.h"
 #import "WaveformView.h"
 #import "helpers.h"
 #import <AVFoundation/AVFoundation.h>
@@ -23,6 +24,11 @@
 static CGFloat const kEZMinSelectionFractionToShowActions = 0.02;
 static const Float64 kEZSceneBackgroundTailSeconds = 3.0;
 static NSUInteger const kEZClipUndoMaxSnapshots = 10;
+// A punch-in take may run well past the original clip end ("record
+// however long within reason"); 10 minutes a take and a punch-in at
+// most 10 minutes past the current end keep the mix buffer sane.
+static const NSTimeInterval kEZOverdubMaxTakeSeconds = 600.0;
+static const NSTimeInterval kEZOverdubMaxPunchPastEndSeconds = 600.0;
 
 // Accent name kept for the existing call sites; the value is now the
 // shared EZTheme gold so the editor matches the rest of the app.
@@ -180,14 +186,28 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *effectSliderValues;
 @property (nonatomic, strong, nullable) NSTimer *effectPreviewDebounceTimer;
 @property (nonatomic, assign) NSUInteger effectPreviewGeneration;
-// Overdub take: anchored to the markers it was recorded over.
+// Overdub draft: every punch-in take is saved to disk the moment it
+// stops (file + precise punch-in time + duration), so leaving the
+// editor never loses unapplied takes. A take is anchored to an
+// absolute time in the clip — it does not have to start at zero, and
+// it may run past the original end; Apply extends the clip to fit.
 @property (nonatomic, strong, nullable) AVAudioRecorder *overdubRecorder;
 @property (nonatomic, strong, nullable) NSTimer *overdubTimer;
-@property (nonatomic, strong, nullable) NSURL *overdubTakeURL;
-@property (nonatomic, strong, nullable) NSURL *overdubSourceURL;
-@property (nonatomic, assign) NSUInteger overdubSourceGeneration;
-@property (nonatomic, assign) CGFloat overdubStartFraction;
-@property (nonatomic, assign) CGFloat overdubEndFraction;
+@property (nonatomic, strong) NSMutableArray<NSDictionary *> *overdubDraftTakes;
+@property (nonatomic, assign) NSTimeInterval overdubPunchInTime;
+@property (nonatomic, assign) BOOL overdubPunchInEdited;
+@property (nonatomic, assign) NSTimeInterval overdubPunchOutTime; // < 0 = off
+@property (nonatomic, assign) NSTimeInterval overdubRecordingStartTime;
+@property (nonatomic, strong) UIButton *overdubPunchInButton;
+@property (nonatomic, strong) UIButton *overdubPunchOutButton;
+@property (nonatomic, strong) UIButton *overdubDeleteLastTakeButton;
+@property (nonatomic, strong) UIButton *overdubDiscardDraftButton;
+@property (nonatomic, strong) UILabel *overdubDraftLabel;
+// YES while an overdub mix preview plays: it may be longer than the
+// clip (takes past the end), so playback runs to the file's end
+// instead of stopping at the end marker.
+@property (nonatomic, assign) BOOL previewPlaysToEnd;
+@property (nonatomic, assign) NSTimeInterval overdubAuditionTime; // < 0 = none
 
 // Noise removal: profile captured from a selection, spectral subtraction
 // applied to the selection (or whole clip), previewed before applying.
@@ -1088,6 +1108,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     if ([self hasEditableBackgroundAudio]) [self setupBackgroundAudioSection];
     [self setupSpeedSection];
     if (!self.soundEntry) [self setupVoiceSection];
+    [self loadOverdubDraft];
     [self setupEffectsSection];
 
     [self loadWaveform];
@@ -1461,6 +1482,13 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     [self updateActionRowVisibility];
     [self updateEffectsSectionLabel];
     self.effectPreviewGeneration++;
+    // Until a precise punch-in time is typed, it follows the start
+    // marker, so dragging the marker is the quick way to set it.
+    if (self.selectedEffect == EZEffectKindOverdub &&
+        !self.overdubPunchInEdited && !self.overdubRecorder.isRecording) {
+        self.overdubPunchInTime = self.entry.duration * selector.startFraction;
+        [self refreshOverdubPanelUI];
+    }
 }
 
 /// YES when the markers cover less than (essentially) the whole clip, so
@@ -1564,9 +1592,27 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     // Anticipatory threshold: at 2x rate a 30 ms tick spans 60 ms of
     // audio, so stopping at end-0.01 sounds past the marker.
     NSTimeInterval lookahead = 0.03 * MAX(1.0, (double)player.rate) + 0.01;
-    if (self.overdubRecorder.isRecording && player.isPlaying &&
-        player.currentTime >= [self selectionEndTimeForPlayer:player] - lookahead) {
-        [self stopOverdubRecording];
+    if (self.overdubRecorder.isRecording) {
+        // The clip ending does not end the take: playback parks at
+        // the clip end and recording keeps going until Stop, the
+        // punch-out time, or the take cap.
+        if (player.isPlaying &&
+            player.currentTime >= player.duration - lookahead) {
+            [player pause];
+            player.currentTime = player.duration;
+        }
+        [self updatePlayhead];
+        [self refreshTransportBar];
+        return;
+    }
+    if (self.previewPlaysToEnd && player.isPlaying) {
+        if (player.currentTime >= player.duration - lookahead) {
+            [player pause];
+            player.currentTime = player.duration;
+            [self stopPlaybackTimer];
+        }
+        [self updatePlayhead];
+        [self refreshTransportBar];
         return;
     }
     if (player.isPlaying && player.currentTime >= [self selectionEndTimeForPlayer:player] - lookahead) {
@@ -2084,6 +2130,9 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
         for (UISlider *slider in self.effectSliders) slider.enabled = YES;
         for (UIButton *preset in self.eqPresetButtons) preset.enabled = YES;
         self.overdubRecordButton.enabled = YES;
+        self.overdubPunchInButton.enabled = YES;
+        self.overdubPunchOutButton.enabled = YES;
+        [self refreshOverdubPanelUI];
         self.effectPreviewButton.enabled = YES;
         [self updateEffectApplyEnabled];
         [self.exportSpinner stopAnimating];
@@ -2127,7 +2176,13 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
         [self refreshTransportBar];
         if (self.auditionAfterEdit) {
             self.auditionAfterEdit = NO;
-            [self startScrubPreviewFromFraction:self.rangeSelector.startFraction];
+            CGFloat auditionFraction = self.rangeSelector.startFraction;
+            if (self.overdubAuditionTime >= 0 && self.entry.duration > 0) {
+                auditionFraction = MAX(0.0, MIN(1.0,
+                    (CGFloat)(self.overdubAuditionTime / self.entry.duration)));
+                self.overdubAuditionTime = -1;
+            }
+            [self startScrubPreviewFromFraction:auditionFraction];
         }
     });
 }
@@ -2337,7 +2392,16 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 - (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
     if (player == self.previewPlayer) {
         if (self.overdubRecorder.isRecording) {
-            [self stopOverdubRecording];
+            // Clip finished under a still-running take; the take
+            // continues into the extension until the user stops it.
+            [self updatePlayhead];
+            [self refreshTransportBar];
+            return;
+        }
+        if (self.previewPlaysToEnd) {
+            [self stopPlaybackTimer];
+            [self updatePlayhead];
+            [self refreshTransportBar];
             return;
         }
         if (self.loopSelectionEnabled) {
@@ -2362,6 +2426,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 /// scrub-to-preview and the speed preview button. Only one preview is ever audible at a
 /// time; whichever control triggers this one takes over.
 - (void)startScrubPreviewFromFraction:(CGFloat)fraction {
+    self.previewPlaysToEnd = NO;
     // A clip may still be playing from History; the preview takes over.
     [[EZMediaPlayerManager sharedManager] stop];
     NSError *sessionError = nil;
@@ -2584,6 +2649,41 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
                        forControlEvents:UIControlEventTouchUpInside];
     [self.effectPanel addSubview:self.overdubRecordButton];
 
+    self.overdubPunchInButton = [self smallActionButtonWithTitle:@""
+                                                     systemImage:@"arrow.right.to.line"
+                                                           color:[UIColor systemRedColor]];
+    [self.overdubPunchInButton addTarget:self action:@selector(handleOverdubPunchInTapped)
+                        forControlEvents:UIControlEventTouchUpInside];
+    [self.effectPanel addSubview:self.overdubPunchInButton];
+    self.overdubPunchOutButton = [self smallActionButtonWithTitle:@""
+                                                      systemImage:@"arrow.left.to.line"
+                                                            color:[UIColor systemRedColor]];
+    [self.overdubPunchOutButton addTarget:self action:@selector(handleOverdubPunchOutTapped)
+                         forControlEvents:UIControlEventTouchUpInside];
+    [self.effectPanel addSubview:self.overdubPunchOutButton];
+    self.overdubDraftLabel = [[UILabel alloc] init];
+    self.overdubDraftLabel.font = [UIFont monospacedDigitSystemFontOfSize:13
+                                                                   weight:UIFontWeightRegular];
+    self.overdubDraftLabel.textColor = [UIColor secondaryLabelColor];
+    self.overdubDraftLabel.numberOfLines = 0;
+    [self.effectPanel addSubview:self.overdubDraftLabel];
+    self.overdubDeleteLastTakeButton =
+        [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.DeleteLastTake", nil)
+                             systemImage:@"arrow.uturn.backward"
+                                   color:[UIColor systemOrangeColor]];
+    [self.overdubDeleteLastTakeButton addTarget:self
+                                         action:@selector(handleOverdubDeleteLastTakeTapped)
+                               forControlEvents:UIControlEventTouchUpInside];
+    [self.effectPanel addSubview:self.overdubDeleteLastTakeButton];
+    self.overdubDiscardDraftButton =
+        [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.DiscardDraft", nil)
+                             systemImage:@"trash"
+                                   color:[UIColor systemRedColor]];
+    [self.overdubDiscardDraftButton addTarget:self
+                                       action:@selector(handleOverdubDiscardDraftTapped)
+                             forControlEvents:UIControlEventTouchUpInside];
+    [self.effectPanel addSubview:self.overdubDiscardDraftButton];
+
     self.effectPreviewButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Preview", nil)
                                                     systemImage:@"play.fill"
                                                           color:[UIColor systemGreenColor]];
@@ -2636,7 +2736,11 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
         case EZEffectKindReverse:
             self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.ReverseHint", nil); break;
         case EZEffectKindOverdub:
-            self.effectStatusLabel.text = self.overdubTakeURL
+            if (!self.overdubPunchInEdited && !self.overdubRecorder.isRecording) {
+                self.overdubPunchInTime =
+                    self.entry.duration * self.rangeSelector.startFraction;
+            }
+            self.effectStatusLabel.text = self.overdubDraftTakes.count > 0
                 ? NSLocalizedString(@"EZTTSEdit.OverdubReady", nil)
                 : NSLocalizedString(@"EZTTSEdit.OverdubHint", nil); break;
         case EZEffectKindEQ:
@@ -2656,7 +2760,14 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     for (UIButton *preset in self.eqPresetButtons) {
         preset.hidden = self.selectedEffect != EZEffectKindEQ;
     }
-    self.overdubRecordButton.hidden = self.selectedEffect != EZEffectKindOverdub;
+    BOOL overdubOpen = self.selectedEffect == EZEffectKindOverdub;
+    self.overdubRecordButton.hidden = !overdubOpen;
+    self.overdubPunchInButton.hidden = !overdubOpen;
+    self.overdubPunchOutButton.hidden = !overdubOpen;
+    self.overdubDraftLabel.hidden = !overdubOpen;
+    self.overdubDeleteLastTakeButton.hidden = !overdubOpen;
+    self.overdubDiscardDraftButton.hidden = !overdubOpen;
+    if (overdubOpen) [self refreshOverdubPanelUI];
     [self updateEffectSliderValueLabels];
     [self updateEffectApplyEnabled];
     [self.view setNeedsLayout];
@@ -2778,7 +2889,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 }
 
 - (void)updateEffectApplyEnabled {
-    BOOL enabled = self.selectedEffect != EZEffectKindOverdub || self.overdubTakeURL != nil;
+    BOOL enabled = self.selectedEffect != EZEffectKindOverdub || self.overdubDraftTakes.count > 0;
     if (self.overdubRecorder.isRecording) enabled = NO;
     self.effectApplyButton.enabled = enabled;
     self.effectApplyButton.alpha = enabled ? 1.0 : 0.4;
@@ -2813,7 +2924,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 
 - (void)scheduleEffectPreview {
     if (self.selectedEffect == EZEffectKindNone || self.overdubRecorder.isRecording) return;
-    if (self.selectedEffect == EZEffectKindOverdub && !self.overdubTakeURL) return;
+    if (self.selectedEffect == EZEffectKindOverdub && self.overdubDraftTakes.count == 0) return;
     [self.effectPreviewDebounceTimer invalidate];
     self.effectPreviewDebounceTimer =
         [NSTimer scheduledTimerWithTimeInterval:0.45
@@ -2925,10 +3036,23 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     player.delegate = self;
     player.enableRate = YES;
     player.rate = 1.0; // audition the effect itself, not the speed staging
-    // Preview renders carry the whole clip with only the selection
-    // effected (partial) or the whole clip effected (full span), so
-    // the markers bound playback exactly like any other preview.
-    player.currentTime = [self selectionStartTimeForPlayer:player];
+    if (self.selectedEffect == EZEffectKindOverdub &&
+        self.overdubDraftTakes.count > 0) {
+        // The mix may run past the original end; start at the first
+        // punch-in and play the whole rendered file.
+        NSTimeInterval earliest = DBL_MAX;
+        for (NSDictionary *take in self.overdubDraftTakes) {
+            earliest = MIN(earliest, [take[@"start"] doubleValue]);
+        }
+        player.currentTime = MAX(0, MIN(earliest, player.duration - 0.05));
+        self.previewPlaysToEnd = YES;
+    } else {
+        self.previewPlaysToEnd = NO;
+        // Preview renders carry the whole clip with only the selection
+        // effected (partial) or the whole clip effected (full span), so
+        // the markers bound playback exactly like any other preview.
+        player.currentTime = [self selectionStartTimeForPlayer:player];
+    }
     self.previewPlayer = player;
     [player play];
     [self startPlaybackTimer];
@@ -2941,9 +3065,11 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 - (void)renderEffectPreview {
     EZEffectKind kind = self.selectedEffect;
     if (kind == EZEffectKindNone || self.overdubRecorder.isRecording) return;
-    if (kind == EZEffectKindOverdub && !self.overdubTakeURL) {
-        // Nothing recorded yet: Preview plays the selection to sing over.
-        [self startScrubPreviewFromFraction:self.rangeSelector.startFraction];
+    if (kind == EZEffectKindOverdub && self.overdubDraftTakes.count == 0) {
+        // Nothing recorded yet: Preview plays from the punch-in point.
+        CGFloat fraction = self.entry.duration > 0
+            ? (CGFloat)(self.overdubPunchInTime / self.entry.duration) : 0;
+        [self startScrubPreviewFromFraction:MAX(0.0, MIN(1.0, fraction))];
         return;
     }
     NSUInteger generation = ++self.effectPreviewGeneration;
@@ -2990,7 +3116,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     self.effectPreviewDebounceTimer = nil;
     self.effectPreviewGeneration++;
 
-    if (kind == EZEffectKindOverdub && !self.overdubTakeURL) {
+    if (kind == EZEffectKindOverdub && self.overdubDraftTakes.count == 0) {
         self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.OverdubHint", nil);
         [self.view setNeedsLayout];
         return;
@@ -3008,16 +3134,27 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     }
 
     self.auditionAfterEdit = YES;
+    // An overdub Apply can lengthen the clip; markers reset to the
+    // new full range instead of pointing into the old timeline.
+    if (kind == EZEffectKindOverdub) self.resetSelectionAfterEdit = YES;
     [self beginEffectUI];
     __weak typeof(self) weakSelf = self;
     void (^finish)(NSURL *, EZTTSManifestEntry *, NSError *) =
         ^(NSURL *url, EZTTSManifestEntry *entry, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (!error && kind == EZEffectKindOverdub) {
-                // The take is baked in; a second Apply must not stack it.
-                weakSelf.overdubTakeURL = nil;
+                NSTimeInterval earliest = DBL_MAX;
+                for (NSDictionary *take in weakSelf.overdubDraftTakes) {
+                    earliest = MIN(earliest, [take[@"start"] doubleValue]);
+                }
+                weakSelf.overdubAuditionTime =
+                    earliest == DBL_MAX ? -1 : earliest;
+                // The draft is baked in; a second Apply must not
+                // stack it, so the saved draft is cleared with it.
+                [weakSelf clearOverdubDraft];
                 weakSelf.effectStatusLabel.text =
                     NSLocalizedString(@"EZTTSEdit.OverdubHint", nil);
+                [weakSelf refreshOverdubPanelUI];
                 [weakSelf.view setNeedsLayout];
             }
             [weakSelf endExportUIWithEntry:entry error:error];
@@ -3153,12 +3290,276 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     }];
 }
 
-#pragma mark - Overdub (record over the playing selection, then mix)
+#pragma mark - Overdub (punch-in takes saved as a draft, then mixed)
 
 - (void)setSmallButton:(UIButton *)button title:(NSString *)title {
     UIButtonConfiguration *config = button.configuration;
     config.title = title;
     button.configuration = config;
+}
+
+/// Precise timeline time for punch-in/out and take lists: m:ss.cc.
+- (NSString *)preciseTimeString:(NSTimeInterval)seconds {
+    NSInteger centiseconds = (NSInteger)llround(MAX(0, seconds) * 100.0);
+    NSInteger minutes = centiseconds / 6000;
+    NSInteger rest = centiseconds - minutes * 6000;
+    return [NSString stringWithFormat:@"%ld:%02ld.%02ld",
+        (long)minutes, (long)(rest / 100), (long)(rest % 100)];
+}
+
+/// Parses "90", "90.25", or "1:30.25" (comma decimal accepted too).
+/// Returns NO for anything else so a typo never moves a punch point.
+- (BOOL)parsePreciseTime:(NSString *)text seconds:(NSTimeInterval *)outSeconds {
+    NSString *clean = [[text stringByTrimmingCharactersInSet:
+        [NSCharacterSet whitespaceCharacterSet]]
+        stringByReplacingOccurrencesOfString:@"," withString:@"."];
+    if (clean.length == 0) return NO;
+    NSArray<NSString *> *parts = [clean componentsSeparatedByString:@":"];
+    if (parts.count > 2) return NO;
+    double total = 0;
+    for (NSUInteger i = 0; i < parts.count; i++) {
+        NSString *part = parts[i];
+        if (part.length == 0) return NO;
+        NSScanner *scanner = [NSScanner scannerWithString:part];
+        double value = 0;
+        if (![scanner scanDouble:&value] || !scanner.isAtEnd || value < 0) return NO;
+        BOOL isSecondsPart = i == parts.count - 1;
+        if (!isSecondsPart && value != floor(value)) return NO;
+        if (parts.count == 2 && isSecondsPart && value >= 60.0) return NO;
+        total = total * 60.0 + value;
+    }
+    if (outSeconds) *outSeconds = total;
+    return YES;
+}
+
+#pragma mark - Overdub draft model (saved takes, restored on reopen)
+
+/// On-disk draft for this clip, beside the undo history: take files
+/// plus draft.json ({punchIn, punchInEdited, punchOut, takes[]},
+/// each take {file, start, duration} in precise seconds). The
+/// libraries index by manifest, so the extra folder is invisible.
+- (NSURL *)overdubDraftDirectoryURLCreating:(BOOL)create {
+    NSURL *root = self.soundEntry ? [EZSoundLibraryManager sharedManager].libraryRootURL
+                                  : self.libraryRootURL;
+    if (!root || self.entry.uuid.length == 0) return nil;
+    NSURL *dir = [[root URLByAppendingPathComponent:@"EZClipDrafts" isDirectory:YES]
+        URLByAppendingPathComponent:self.entry.uuid isDirectory:YES];
+    if (create) {
+        [[NSFileManager defaultManager] createDirectoryAtURL:dir
+                                 withIntermediateDirectories:YES
+                                                  attributes:nil
+                                                       error:nil];
+    } else if (![[NSFileManager defaultManager] fileExistsAtPath:dir.path]) {
+        return nil;
+    }
+    return dir;
+}
+
+- (void)loadOverdubDraft {
+    self.overdubDraftTakes = [NSMutableArray array];
+    self.overdubPunchInTime = 0;
+    self.overdubPunchInEdited = NO;
+    self.overdubPunchOutTime = -1;
+    self.overdubAuditionTime = -1;
+    NSURL *dir = [self overdubDraftDirectoryURLCreating:NO];
+    NSData *data = dir ? [NSData dataWithContentsOfURL:
+        [dir URLByAppendingPathComponent:@"draft.json"]] : nil;
+    NSDictionary *draft = data
+        ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+    if (![draft isKindOfClass:[NSDictionary class]]) return;
+    if ([draft[@"punchIn"] isKindOfClass:[NSNumber class]]) {
+        self.overdubPunchInTime = MAX(0, [draft[@"punchIn"] doubleValue]);
+    }
+    self.overdubPunchInEdited = [draft[@"punchInEdited"] boolValue];
+    if ([draft[@"punchOut"] isKindOfClass:[NSNumber class]]) {
+        self.overdubPunchOutTime = [draft[@"punchOut"] doubleValue];
+    }
+    NSArray *takes = [draft[@"takes"] isKindOfClass:[NSArray class]]
+        ? draft[@"takes"] : @[];
+    for (id raw in takes) {
+        if (![raw isKindOfClass:[NSDictionary class]]) continue;
+        NSString *file = [raw[@"file"] isKindOfClass:[NSString class]]
+            ? raw[@"file"] : nil;
+        if (file.length == 0 || [file containsString:@"/"]) continue;
+        NSURL *takeURL = [dir URLByAppendingPathComponent:file];
+        if (![[NSFileManager defaultManager] fileExistsAtPath:takeURL.path]) continue;
+        [self.overdubDraftTakes addObject:@{
+            @"file": file,
+            @"start": @ (MAX(0, [raw[@"start"] doubleValue])),
+            @"duration": @ (MAX(0, [raw[@"duration"] doubleValue])),
+        }];
+    }
+}
+
+/// Writes the draft model after every change (take stopped/deleted,
+/// punch times edited), so a crash or leaving the editor loses
+/// nothing that was recorded.
+- (void)saveOverdubDraft {
+    NSURL *dir = [self overdubDraftDirectoryURLCreating:YES];
+    if (!dir) return;
+    NSDictionary *draft = @{
+        @"version": @1,
+        @"punchIn": @(self.overdubPunchInTime),
+        @"punchInEdited": @(self.overdubPunchInEdited),
+        @"punchOut": @(self.overdubPunchOutTime),
+        @"takes": self.overdubDraftTakes ?: @[],
+    };
+    NSData *data = [NSJSONSerialization dataWithJSONObject:draft options:0 error:nil];
+    [data writeToURL:[dir URLByAppendingPathComponent:@"draft.json"] atomically:YES];
+}
+
+/// Deletes the saved draft (after a successful Apply, or Discard).
+- (void)clearOverdubDraft {
+    NSURL *dir = [self overdubDraftDirectoryURLCreating:NO];
+    if (dir) {
+        for (NSDictionary *take in self.overdubDraftTakes) {
+            [[NSFileManager defaultManager] removeItemAtURL:
+                [dir URLByAppendingPathComponent:take[@"file"]] error:nil];
+        }
+        [[NSFileManager defaultManager] removeItemAtURL:
+            [dir URLByAppendingPathComponent:@"draft.json"] error:nil];
+    }
+    self.overdubDraftTakes = [NSMutableArray array];
+}
+
+- (void)refreshOverdubPanelUI {
+    if (!self.overdubPunchInButton) return;
+    [self setSmallButton:self.overdubPunchInButton title:[NSString stringWithFormat:
+        NSLocalizedString(@"EZTTSEdit.PunchIn", nil),
+        [self preciseTimeString:self.overdubPunchInTime]]];
+    NSString *punchOutText = self.overdubPunchOutTime >= 0
+        ? [self preciseTimeString:self.overdubPunchOutTime]
+        : NSLocalizedString(@"EZTTSEdit.Off", nil);
+    [self setSmallButton:self.overdubPunchOutButton title:[NSString stringWithFormat:
+        NSLocalizedString(@"EZTTSEdit.PunchOut", nil), punchOutText]];
+    if (self.overdubDraftTakes.count == 0) {
+        self.overdubDraftLabel.text = @"";
+    } else {
+        NSMutableString *text = [NSMutableString stringWithFormat:
+            NSLocalizedString(@"EZTTSEdit.DraftTakes", nil),
+            (long)self.overdubDraftTakes.count];
+        for (NSUInteger i = 0; i < self.overdubDraftTakes.count; i++) {
+            NSDictionary *take = self.overdubDraftTakes[i];
+            NSTimeInterval start = [take[@"start"] doubleValue];
+            NSTimeInterval duration = [take[@"duration"] doubleValue];
+            [text appendFormat:@"\n%lu. %@ + %@ → %@",
+                (unsigned long)(i + 1),
+                [self preciseTimeString:start],
+                [self preciseTimeString:duration],
+                [self preciseTimeString:start + duration]];
+        }
+        self.overdubDraftLabel.text = text;
+    }
+    BOOL hasTakes = self.overdubDraftTakes.count > 0;
+    BOOL recording = self.overdubRecorder.isRecording;
+    self.overdubDeleteLastTakeButton.enabled = hasTakes && !recording;
+    self.overdubDeleteLastTakeButton.alpha = hasTakes ? 1.0 : 0.4;
+    self.overdubDiscardDraftButton.enabled = hasTakes && !recording;
+    self.overdubDiscardDraftButton.alpha = hasTakes ? 1.0 : 0.4;
+    self.overdubPunchInButton.enabled = !recording;
+    self.overdubPunchOutButton.enabled = !recording;
+    [self updateEffectApplyEnabled];
+    [self.view setNeedsLayout];
+}
+
+- (void)handleOverdubPunchInTapped {
+    if (self.overdubRecorder.isRecording) return;
+    __weak typeof(self) weakSelf = self;
+    BRTextInputSheetViewController *sheet = [BRTextInputSheetViewController
+        sheetWithTitle:NSLocalizedString(@"EZTTSEdit.PunchInTitle", nil)
+              subtitle:NSLocalizedString(@"EZTTSEdit.PunchInHint", nil)
+           initialText:[self preciseTimeString:self.overdubPunchInTime]
+           placeholder:@"0:00.00"
+             multiline:NO
+        characterLimit:12
+            completion:^(BRTextInputSheetResult result, NSString * _Nullable text) {
+        if (result != BRTextInputSheetResultSaved) return;
+        NSString *trimmed = [text stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceCharacterSet]];
+        if (trimmed.length == 0) {
+            // Cleared: back to following the start marker.
+            weakSelf.overdubPunchInEdited = NO;
+            weakSelf.overdubPunchInTime =
+                weakSelf.entry.duration * weakSelf.rangeSelector.startFraction;
+        } else {
+            NSTimeInterval seconds = 0;
+            if (![weakSelf parsePreciseTime:trimmed seconds:&seconds]) {
+                weakSelf.effectStatusLabel.text =
+                    NSLocalizedString(@"EZTTSEdit.InvalidTime", nil);
+                [weakSelf.view setNeedsLayout];
+                return;
+            }
+            NSTimeInterval latest = weakSelf.entry.duration +
+                kEZOverdubMaxPunchPastEndSeconds;
+            weakSelf.overdubPunchInTime = MAX(0, MIN(seconds, latest));
+            weakSelf.overdubPunchInEdited = YES;
+        }
+        [weakSelf saveOverdubDraft];
+        [weakSelf refreshOverdubPanelUI];
+    }];
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)handleOverdubPunchOutTapped {
+    if (self.overdubRecorder.isRecording) return;
+    __weak typeof(self) weakSelf = self;
+    NSString *initial = self.overdubPunchOutTime >= 0
+        ? [self preciseTimeString:self.overdubPunchOutTime] : @"";
+    BRTextInputSheetViewController *sheet = [BRTextInputSheetViewController
+        sheetWithTitle:NSLocalizedString(@"EZTTSEdit.PunchOutTitle", nil)
+              subtitle:NSLocalizedString(@"EZTTSEdit.PunchOutHint", nil)
+           initialText:initial
+           placeholder:@"0:00.00"
+             multiline:NO
+        characterLimit:12
+            completion:^(BRTextInputSheetResult result, NSString * _Nullable text) {
+        if (result != BRTextInputSheetResultSaved) return;
+        NSString *trimmed = [text stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceCharacterSet]];
+        if (trimmed.length == 0) {
+            weakSelf.overdubPunchOutTime = -1; // record until Stop
+        } else {
+            NSTimeInterval seconds = 0;
+            if (![weakSelf parsePreciseTime:trimmed seconds:&seconds] ||
+                seconds <= weakSelf.overdubPunchInTime) {
+                weakSelf.effectStatusLabel.text =
+                    NSLocalizedString(@"EZTTSEdit.InvalidTime", nil);
+                [weakSelf.view setNeedsLayout];
+                return;
+            }
+            weakSelf.overdubPunchOutTime = MIN(seconds,
+                weakSelf.overdubPunchInTime + kEZOverdubMaxTakeSeconds);
+        }
+        [weakSelf saveOverdubDraft];
+        [weakSelf refreshOverdubPanelUI];
+    }];
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)handleOverdubDeleteLastTakeTapped {
+    if (self.overdubRecorder.isRecording ||
+        self.overdubDraftTakes.count == 0) return;
+    NSDictionary *take = self.overdubDraftTakes.lastObject;
+    NSURL *dir = [self overdubDraftDirectoryURLCreating:NO];
+    if (dir) {
+        [[NSFileManager defaultManager] removeItemAtURL:
+            [dir URLByAppendingPathComponent:take[@"file"]] error:nil];
+    }
+    [self.overdubDraftTakes removeLastObject];
+    [self saveOverdubDraft];
+    self.effectStatusLabel.text = self.overdubDraftTakes.count > 0
+        ? NSLocalizedString(@"EZTTSEdit.OverdubReady", nil)
+        : NSLocalizedString(@"EZTTSEdit.OverdubHint", nil);
+    [self refreshOverdubPanelUI];
+}
+
+- (void)handleOverdubDiscardDraftTapped {
+    if (self.overdubRecorder.isRecording) return;
+    [self clearOverdubDraft];
+    [self saveOverdubDraft]; // punch times survive a discard
+    self.effectStatusLabel.text =
+        NSLocalizedString(@"EZTTSEdit.OverdubHint", nil);
+    [self refreshOverdubPanelUI];
 }
 
 - (void)handleOverdubRecordTapped {
@@ -3191,10 +3592,15 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     [self.view setNeedsLayout];
 }
 
+/// Starts a punch-in take at the precise punch-in time — anywhere in
+/// the clip, or past its end. The clip plays from there for as long
+/// as it lasts; recording continues past the end until Stop, the
+/// punch-out time, or the 10-minute take cap.
 - (void)startOverdubRecording {
     [[EZMediaPlayerManager sharedManager] stop];
     [self.previewPlayer stop];
     self.previewPlayer = nil;
+    self.previewPlaysToEnd = NO;
     [self stopPlaybackTimer];
 
     AVAudioSession *session = [AVAudioSession sharedInstance];
@@ -3210,9 +3616,22 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
         return;
     }
 
-    NSString *tempName = [NSString stringWithFormat:@"overdub_%@.caf", NSUUID.UUID.UUIDString];
-    NSURL *takeURL = [NSURL fileURLWithPath:
-        [NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
+    NSTimeInterval punchIn = MAX(0, MIN(self.overdubPunchInTime,
+        self.entry.duration + kEZOverdubMaxPunchPastEndSeconds));
+    self.overdubPunchInTime = punchIn;
+    self.overdubRecordingStartTime = punchIn;
+
+    // The take records straight into the draft folder, so it is
+    // already saved the moment it stops.
+    NSURL *dir = [self overdubDraftDirectoryURLCreating:YES];
+    if (!dir) {
+        self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.PreviewFailed", nil);
+        [self.view setNeedsLayout];
+        return;
+    }
+    NSString *takeName = [NSString stringWithFormat:@"take-%lld.caf",
+        (long long)([NSDate date].timeIntervalSince1970 * 1000.0)];
+    NSURL *takeURL = [dir URLByAppendingPathComponent:takeName];
     NSDictionary *settings = @{
         AVFormatIDKey: @(kAudioFormatLinearPCM),
         AVSampleRateKey: @48000,
@@ -3226,39 +3645,41 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     AVAudioRecorder *recorder = [[AVAudioRecorder alloc] initWithURL:takeURL
                                                             settings:settings
                                                                error:&recorderError];
-    AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:self.audioURL
-                                                                   error:&recorderError];
-    if (!recorder || !player || ![recorder prepareToRecord]) {
+    // Playback only exists while the punch-in is inside the clip;
+    // past the end the take records over silence (the extension).
+    AVAudioPlayer *player = nil;
+    if (punchIn < self.entry.duration - 0.02) {
+        player = [[AVAudioPlayer alloc] initWithContentsOfURL:self.audioURL
+                                                        error:&recorderError];
+    }
+    if (!recorder || ![recorder prepareToRecord] ||
+        (punchIn < self.entry.duration - 0.02 && !player)) {
         self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.PreviewFailed", nil);
         [self.view setNeedsLayout];
         return;
     }
-
-    // The take is anchored to the markers as they stand now; moving
-    // them afterwards does not move where the take mixes in.
-    self.overdubStartFraction = self.rangeSelector.startFraction;
-    self.overdubEndFraction = self.rangeSelector.endFraction;
-    self.overdubSourceURL = self.audioURL;
-    self.overdubSourceGeneration = self.clipEditGeneration;
-    self.overdubTakeURL = nil;
     self.overdubRecorder = recorder;
-    player.delegate = self;
-    player.enableRate = YES;
-    player.rate = 1.0;
-    player.currentTime = [self selectionStartTimeForPlayer:player];
-    [player prepareToPlay];
-    self.previewPlayer = player;
+    if (player) {
+        player.delegate = self;
+        player.enableRate = YES;
+        player.rate = 1.0;
+        player.currentTime = punchIn;
+        [player prepareToPlay];
+        self.previewPlayer = player;
+    }
 
     // Start both on the same clock tick so the take lines up with
-    // the selection start it was sung over.
+    // the punch-in time it was sung over.
     NSTimeInterval delay = 0.15;
     BOOL recording = [recorder recordAtTime:recorder.deviceCurrentTime + delay];
-    BOOL playing = [player playAtTime:player.deviceCurrentTime + delay];
+    BOOL playing = player
+        ? [player playAtTime:player.deviceCurrentTime + delay] : YES;
     if (!recording) recording = [recorder record];
-    if (!playing) playing = [player play];
+    if (player && !playing) playing = [player play];
     if (!recording || !playing) {
         [recorder stop];
         [player stop];
+        [[NSFileManager defaultManager] removeItemAtURL:takeURL error:nil];
         self.overdubRecorder = nil;
         self.previewPlayer = nil;
         self.effectStatusLabel.text = NSLocalizedString(@"EZTTSEdit.PreviewFailed", nil);
@@ -3269,13 +3690,14 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     [self setSmallButton:self.overdubRecordButton
                    title:NSLocalizedString(@"EZTTSEdit.Stop", nil)];
     self.effectStatusLabel.text = [NSString stringWithFormat:
-        NSLocalizedString(@"EZTTSEdit.RecordingOverdub", nil), @"0:00"];
+        NSLocalizedString(@"EZTTSEdit.RecordingOverdubAt", nil),
+        [self preciseTimeString:0], [self preciseTimeString:punchIn]];
     for (UIButton *chip in self.effectChips) chip.enabled = NO;
     self.effectPreviewButton.enabled = NO;
-    [self updateEffectApplyEnabled];
+    [self refreshOverdubPanelUI];
     [self startPlaybackTimer];
     [self.overdubTimer invalidate];
-    self.overdubTimer = [NSTimer scheduledTimerWithTimeInterval:0.25
+    self.overdubTimer = [NSTimer scheduledTimerWithTimeInterval:0.1
                                                           target:self
                                                         selector:@selector(overdubTimerFired:)
                                                         userInfo:nil
@@ -3286,15 +3708,24 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 
 - (void)overdubTimerFired:(NSTimer *)timer {
     if (!self.overdubRecorder.isRecording) return;
+    NSTimeInterval elapsed = self.overdubRecorder.currentTime;
+    NSTimeInterval timeline = self.overdubRecordingStartTime + elapsed;
     self.effectStatusLabel.text = [NSString stringWithFormat:
-        NSLocalizedString(@"EZTTSEdit.RecordingOverdub", nil),
-        [self formattedTime:self.overdubRecorder.currentTime]];
+        NSLocalizedString(@"EZTTSEdit.RecordingOverdubAt", nil),
+        [self preciseTimeString:elapsed],
+        [self preciseTimeString:timeline]];
+    BOOL punchOutReached = self.overdubPunchOutTime >= 0 &&
+        timeline >= self.overdubPunchOutTime;
+    if (punchOutReached || elapsed >= kEZOverdubMaxTakeSeconds) {
+        [self stopOverdubRecording];
+    }
 }
 
 - (void)stopOverdubRecording {
     AVAudioRecorder *recorder = self.overdubRecorder;
     if (!recorder) return;
     NSTimeInterval recorded = recorder.currentTime;
+    NSURL *takeURL = recorder.url;
     [recorder stop];
     [self.overdubTimer invalidate];
     self.overdubTimer = nil;
@@ -3307,110 +3738,169 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     self.overdubRecorder = nil;
 
     // A take under a tenth of a second is a stray tap, not a take.
-    self.overdubTakeURL = recorded > 0.1 ? recorder.url : nil;
+    // Anything longer joins the saved draft at its punch-in time;
+    // recording again punches in another take instead of replacing.
+    if (recorded > 0.1) {
+        [self.overdubDraftTakes addObject:@{
+            @"file": takeURL.lastPathComponent,
+            @"start": @(self.overdubRecordingStartTime),
+            @"duration": @(recorded),
+        }];
+        [self saveOverdubDraft];
+    } else {
+        [[NSFileManager defaultManager] removeItemAtURL:takeURL error:nil];
+    }
     [self setSmallButton:self.overdubRecordButton
                    title:NSLocalizedString(@"EZTTSEdit.Record", nil)];
-    self.effectStatusLabel.text = self.overdubTakeURL
+    self.effectStatusLabel.text = self.overdubDraftTakes.count > 0
         ? NSLocalizedString(@"EZTTSEdit.OverdubReady", nil)
         : NSLocalizedString(@"EZTTSEdit.OverdubHint", nil);
     for (UIButton *chip in self.effectChips) chip.enabled = YES;
     self.effectPreviewButton.enabled = YES;
-    [self updateEffectApplyEnabled];
+    [self refreshOverdubPanelUI];
     [self.view setNeedsLayout];
 }
 
-/// Mixes the recorded take into the clip at the markers it was
-/// recorded over (clamped to the selection end / clip end, linear
-/// resample to the clip rate, short edge fades on the take, region
-/// pulled down only if the sum would clip). Preview writes a temp
-/// file; Apply bakes in place on the undo stack.
+/// Mixes every draft take into the clip at its precise punch-in
+/// time. Takes may run past the original end — the output buffer
+/// grows to the latest take end, so the applied clip's length
+/// becomes punch-in + take wherever that is longer than the
+/// original (silence fills any gap). Linear resample to the clip
+/// rate, short edge fades on each take, whole mix pulled down only
+/// if the sum would clip. Preview writes a temp file; Apply bakes
+/// in place on the undo stack and clears the draft.
 - (void)renderOverdubMixPreviewOnly:(BOOL)previewOnly
                          completion:(void (^)(NSURL * _Nullable,
                                               EZTTSManifestEntry * _Nullable,
                                               NSError * _Nullable))completion {
-    NSURL *takeURL = self.overdubTakeURL;
+    NSArray<NSDictionary *> *takes = [self.overdubDraftTakes copy];
+    NSURL *dir = [self overdubDraftDirectoryURLCreating:NO];
     NSURL *sourceURL = self.audioURL;
-    BOOL stale = !takeURL || ![self.overdubSourceURL isEqual:sourceURL] ||
-                 self.overdubSourceGeneration != self.clipEditGeneration;
-    if (stale) {
+    if (takes.count == 0 || !dir) {
         completion(nil, nil,
             [self errorWithCode:-33 message:NSLocalizedString(@"EZTTSEdit.OverdubHint", nil)]);
         return;
     }
-    CGFloat startFraction = self.overdubStartFraction;
-    CGFloat endFraction = self.overdubEndFraction;
     float level = [self effectSliderValueForKind:EZEffectKindOverdub row:0] / 100.0f;
 
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
         NSError *openError = nil;
         AVAudioFile *sourceFile = [[AVAudioFile alloc] initForReading:sourceURL error:&openError];
-        AVAudioFile *takeFile = [[AVAudioFile alloc] initForReading:takeURL error:&openError];
-        if (!sourceFile || !takeFile) { completion(nil, nil, openError); return; }
+        if (!sourceFile) { completion(nil, nil, openError); return; }
         AVAudioFormat *format = sourceFile.processingFormat;
-        AVAudioFormat *takeFormat = takeFile.processingFormat;
-        AVAudioFrameCount frameCount = (AVAudioFrameCount)sourceFile.length;
-        AVAudioFrameCount takeFrames = (AVAudioFrameCount)takeFile.length;
-        AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format
-                                                                 frameCapacity:frameCount];
-        AVAudioPCMBuffer *takeBuffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:takeFormat
-                                                                     frameCapacity:takeFrames];
-        NSError *readError = nil;
-        if (!buffer || !takeBuffer ||
-            ![sourceFile readIntoBuffer:buffer error:&readError] ||
-            ![takeFile readIntoBuffer:takeBuffer error:&readError]) {
-            completion(nil, nil, readError ?:
-                [self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]);
-            return;
-        }
-        buffer.frameLength = frameCount;
-        takeBuffer.frameLength = takeFrames;
-        if (!buffer.floatChannelData || !takeBuffer.floatChannelData || frameCount == 0) {
+        double sampleRate = format.sampleRate > 0 ? format.sampleRate : 44100;
+        AVAudioFrameCount sourceFrames = (AVAudioFrameCount)sourceFile.length;
+        if (sourceFrames == 0) {
             completion(nil, nil,
                 [self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]);
             return;
         }
-        AVAudioFrameCount startFrame = (AVAudioFrameCount)round(frameCount *
-            MAX(0.0, MIN(1.0, startFraction)));
-        AVAudioFrameCount endFrame = MIN((AVAudioFrameCount)round(frameCount *
-            MAX(0.0, MIN(1.0, endFraction))), frameCount);
-        if (startFrame >= endFrame) { startFrame = 0; endFrame = frameCount; }
-        double rateRatio = format.sampleRate > 0
-            ? takeFormat.sampleRate / format.sampleRate : 1.0;
-        AVAudioFrameCount mixFrames = MIN(endFrame - startFrame,
-            (AVAudioFrameCount)(takeFrames / MAX(rateRatio, 0.01)));
-        AVAudioFrameCount fadeFrames = MIN((AVAudioFrameCount)(0.010 * format.sampleRate),
-                                           mixFrames / 2);
-        for (AVAudioFrameCount i = 0; i < mixFrames; i++) {
-            double takePosition = i * rateRatio;
-            AVAudioFrameCount takeIndex = MIN((AVAudioFrameCount)takePosition,
-                                              takeFrames - 1);
-            float fraction = (float)(takePosition - takeIndex);
-            AVAudioFrameCount nextIndex = MIN(takeIndex + 1, takeFrames - 1);
-            float fade = 1.0f;
-            if (fadeFrames > 0 && i < fadeFrames) {
-                fade = MIN(fade, 0.5f - 0.5f * cosf((float)M_PI * i / fadeFrames));
+        // Read every take first and size the output to the latest
+        // take end, so the clip extends instead of clipping takes.
+        NSMutableArray<AVAudioPCMBuffer *> *takeBuffers = [NSMutableArray array];
+        NSMutableArray<NSNumber *> *takeStartFrames = [NSMutableArray array];
+        int64_t outputFrames64 = sourceFrames;
+        NSTimeInterval sourceDuration = sourceFrames / sampleRate;
+        for (NSDictionary *take in takes) {
+            NSURL *takeURL = [dir URLByAppendingPathComponent:take[@"file"]];
+            AVAudioFile *takeFile = [[AVAudioFile alloc] initForReading:takeURL
+                                                                 error:&openError];
+            if (!takeFile) { completion(nil, nil, openError); return; }
+            AVAudioFrameCount takeFrames = (AVAudioFrameCount)takeFile.length;
+            AVAudioPCMBuffer *takeBuffer = [[AVAudioPCMBuffer alloc]
+                initWithPCMFormat:takeFile.processingFormat
+                    frameCapacity:MAX(takeFrames, 1)];
+            NSError *readError = nil;
+            if (!takeBuffer ||
+                (takeFrames > 0 &&
+                 ![takeFile readIntoBuffer:takeBuffer error:&readError])) {
+                completion(nil, nil, readError ?:
+                    [self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]);
+                return;
             }
-            if (fadeFrames > 0 && i >= mixFrames - fadeFrames) {
-                fade = MIN(fade, 0.5f + 0.5f *
-                    cosf((float)M_PI * (i - (mixFrames - fadeFrames)) / fadeFrames));
-            }
-            for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
-                AVAudioChannelCount takeChannel = MIN(ch, takeFormat.channelCount - 1);
-                float sample = takeBuffer.floatChannelData[takeChannel][takeIndex] * (1.0f - fraction) +
-                               takeBuffer.floatChannelData[takeChannel][nextIndex] * fraction;
-                buffer.floatChannelData[ch][startFrame + i] += sample * level * fade;
+            takeBuffer.frameLength = takeFrames;
+            NSTimeInterval start = MAX(0, MIN([take[@"start"] doubleValue],
+                sourceDuration + kEZOverdubMaxPunchPastEndSeconds));
+            int64_t startFrame = llround(start * sampleRate);
+            double rateRatio = takeFile.processingFormat.sampleRate / sampleRate;
+            int64_t mixFrames = MIN((int64_t)(takeFrames / MAX(rateRatio, 0.01)),
+                (int64_t)llround(kEZOverdubMaxTakeSeconds * sampleRate));
+            outputFrames64 = MAX(outputFrames64, startFrame + mixFrames);
+            [takeBuffers addObject:takeBuffer];
+            [takeStartFrames addObject:@(startFrame)];
+        }
+        AVAudioFrameCount outputFrames = (AVAudioFrameCount)outputFrames64;
+        AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format
+                                                                 frameCapacity:outputFrames];
+        AVAudioPCMBuffer *sourceBuffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format
+                                                                       frameCapacity:sourceFrames];
+        NSError *readError = nil;
+        if (!buffer || !sourceBuffer ||
+            ![sourceFile readIntoBuffer:sourceBuffer error:&readError]) {
+            completion(nil, nil, readError ?:
+                [self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]);
+            return;
+        }
+        buffer.frameLength = outputFrames;
+        sourceBuffer.frameLength = sourceFrames;
+        if (!buffer.floatChannelData || !sourceBuffer.floatChannelData) {
+            completion(nil, nil,
+                [self errorWithCode:-30 message:NSLocalizedString(@"EZTTSEdit.CouldnTAllocateASourceBuffer", nil)]);
+            return;
+        }
+        for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
+            memset(buffer.floatChannelData[ch], 0,
+                   outputFrames * sizeof(float));
+            memcpy(buffer.floatChannelData[ch],
+                   sourceBuffer.floatChannelData[ch],
+                   sourceFrames * sizeof(float));
+        }
+        for (NSUInteger t = 0; t < takeBuffers.count; t++) {
+            AVAudioPCMBuffer *takeBuffer = takeBuffers[t];
+            AVAudioFormat *takeFormat = takeBuffer.format;
+            AVAudioFrameCount takeFrames = takeBuffer.frameLength;
+            if (takeFrames == 0 || !takeBuffer.floatChannelData) continue;
+            int64_t startFrame = [takeStartFrames[t] longLongValue];
+            double rateRatio = takeFormat.sampleRate / sampleRate;
+            int64_t mixFrames = MIN((int64_t)(takeFrames / MAX(rateRatio, 0.01)),
+                (int64_t)llround(kEZOverdubMaxTakeSeconds * sampleRate));
+            mixFrames = MIN(mixFrames, outputFrames64 - startFrame);
+            if (mixFrames <= 0) continue;
+            int64_t fadeFrames = MIN((int64_t)(0.010 * sampleRate), mixFrames / 2);
+            for (int64_t i = 0; i < mixFrames; i++) {
+                double takePosition = i * rateRatio;
+                AVAudioFrameCount takeIndex = MIN((AVAudioFrameCount)takePosition,
+                                                  takeFrames - 1);
+                float fraction = (float)(takePosition - takeIndex);
+                AVAudioFrameCount nextIndex = MIN(takeIndex + 1, takeFrames - 1);
+                float fade = 1.0f;
+                if (fadeFrames > 0 && i < fadeFrames) {
+                    fade = MIN(fade, 0.5f - 0.5f * cosf((float)M_PI * i / fadeFrames));
+                }
+                if (fadeFrames > 0 && i >= mixFrames - fadeFrames) {
+                    fade = MIN(fade, 0.5f + 0.5f *
+                        cosf((float)M_PI * (i - (mixFrames - fadeFrames)) / fadeFrames));
+                }
+                for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
+                    AVAudioChannelCount takeChannel =
+                        MIN(ch, takeFormat.channelCount - 1);
+                    float sample = takeBuffer.floatChannelData[takeChannel][takeIndex] * (1.0f - fraction) +
+                                   takeBuffer.floatChannelData[takeChannel][nextIndex] * fraction;
+                    buffer.floatChannelData[ch][startFrame + i] +=
+                        sample * level * fade;
+                }
             }
         }
         float peak = 0;
         for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
-            for (AVAudioFrameCount i = startFrame; i < startFrame + mixFrames; i++) {
+            for (AVAudioFrameCount i = 0; i < outputFrames; i++) {
                 peak = MAX(peak, fabsf(buffer.floatChannelData[ch][i]));
             }
         }
         if (peak > 0.99f) {
             float scale = 0.99f / peak;
             for (AVAudioChannelCount ch = 0; ch < format.channelCount; ch++) {
-                for (AVAudioFrameCount i = startFrame; i < startFrame + mixFrames; i++) {
+                for (AVAudioFrameCount i = 0; i < outputFrames; i++) {
                     buffer.floatChannelData[ch][i] *= scale;
                 }
             }
@@ -3762,6 +4252,10 @@ static const NSUInteger kEZNoiseHop = 512;
     for (UISlider *slider in self.effectSliders) slider.enabled = NO;
     for (UIButton *preset in self.eqPresetButtons) preset.enabled = NO;
     self.overdubRecordButton.enabled = NO;
+    self.overdubPunchInButton.enabled = NO;
+    self.overdubPunchOutButton.enabled = NO;
+    self.overdubDeleteLastTakeButton.enabled = NO;
+    self.overdubDiscardDraftButton.enabled = NO;
     self.effectPreviewButton.enabled = NO;
     self.effectApplyButton.enabled = NO;
     [self beginExportUI];
@@ -4273,8 +4767,25 @@ static const NSUInteger kEZNoiseHop = 512;
             panelY += 56 + 12;
         }
         if (self.selectedEffect == EZEffectKindOverdub) {
+            CGFloat punchWidth = (innerWidth - 8) / 2.0;
+            self.overdubPunchInButton.frame = CGRectMake(12, panelY, punchWidth, 52);
+            self.overdubPunchOutButton.frame =
+                CGRectMake(12 + punchWidth + 8, panelY, punchWidth, 52);
+            panelY += 52 + 12;
             self.overdubRecordButton.frame = CGRectMake(12, panelY, innerWidth, 52);
             panelY += 52 + 12;
+            if (self.overdubDraftTakes.count > 0) {
+                CGSize draftSize = [self.overdubDraftLabel
+                    sizeThatFits:CGSizeMake(innerWidth, CGFLOAT_MAX)];
+                self.overdubDraftLabel.frame =
+                    CGRectMake(12, panelY, innerWidth, draftSize.height);
+                panelY += draftSize.height + 12;
+                self.overdubDeleteLastTakeButton.frame =
+                    CGRectMake(12, panelY, punchWidth, 52);
+                self.overdubDiscardDraftButton.frame =
+                    CGRectMake(12 + punchWidth + 8, panelY, punchWidth, 52);
+                panelY += 52 + 12;
+            }
         }
         CGFloat previewWidth = (innerWidth - 8) / 2.0;
         self.effectPreviewButton.frame = CGRectMake(12, panelY, previewWidth, 52);

@@ -2945,9 +2945,20 @@
 "EZTTSEdit.Record" = "Registra";
 "EZTTSEdit.Stop" = "Ferma";
 "EZTTSEdit.RecordingLevel" = "Livello di registrazione";
-"EZTTSEdit.OverdubHint" = "Tocca Registra e canta sul clip mentre suona dal marcatore iniziale. Le cuffie sono l'ideale.";
+"EZTTSEdit.OverdubHint" = "Imposta un tempo di punch-in o trascina il marcatore di inizio, tocca Registra e canta sopra la clip. La registrazione continua oltre la fine finché non tocchi Stop, e Applica allunga la clip per farla stare. Le take si salvano come bozza finché non applichi. Meglio con le cuffie.";
 "EZTTSEdit.RecordingOverdub" = "Registrazione overdub… %@";
-"EZTTSEdit.OverdubReady" = "Registrazione pronta. Ascolta il mix, regola il livello, poi Applica — oppure registra di nuovo.";
+"EZTTSEdit.OverdubReady" = "Bozza salvata. Ascolta il mix, regola il livello, registra un'altra take o applica.";
+"EZTTSEdit.PunchIn" = "Punch-in %@";
+"EZTTSEdit.PunchOut" = "Punch-out %@";
+"EZTTSEdit.PunchInTitle" = "Tempo di punch-in";
+"EZTTSEdit.PunchInHint" = "La registrazione inizia esattamente a questo tempo nella clip — non deve iniziare da zero. Usa secondi (90.25) o minuti:secondi (1:30.25). Svuota il campo per seguire il marcatore di inizio.";
+"EZTTSEdit.PunchOutTitle" = "Tempo di punch-out";
+"EZTTSEdit.PunchOutHint" = "La registrazione si ferma automaticamente esattamente a questo tempo. Svuota il campo per registrare finché non tocchi Stop — la registrazione può andare oltre la fine della clip.";
+"EZTTSEdit.InvalidTime" = "Quel tempo non è valido. Usa secondi (90.25) o minuti:secondi (1:30.25).";
+"EZTTSEdit.DraftTakes" = "Take in bozza salvate: %ld";
+"EZTTSEdit.DeleteLastTake" = "Elimina ultima take";
+"EZTTSEdit.DiscardDraft" = "Scarta bozza";
+"EZTTSEdit.RecordingOverdubAt" = "Registrazione… %@ (a %@)";
 "EZTTSEdit.PreviewFailed" = "Anteprima non riuscita.";
 "EZTTSEdit.NoChangeToApply" = "Nessuna modifica da applicare — il centro significa nessun effetto.";
 

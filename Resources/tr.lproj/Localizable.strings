@@ -2960,9 +2960,20 @@
 "EZTTSEdit.Record" = "Kaydet";
 "EZTTSEdit.Stop" = "Durdur";
 "EZTTSEdit.RecordingLevel" = "Kayıt seviyesi";
-"EZTTSEdit.OverdubHint" = "Kaydet'e dokunun ve klip başlangıç işaretinden çalarken üzerine söyleyin. Kulaklık en iyisidir.";
+"EZTTSEdit.OverdubHint" = "Bir punch-in zamanı ayarlayın veya başlangıç işaretini sürükleyin, Kaydet'e dokunun ve klibin üzerine söyleyin. Kayıt, Durdur'a dokunana kadar sonun ötesinde devam eder ve Uygula klibi sığacak şekilde uzatır. Tekler uygulayana kadar taslak olarak kaydedilir. Kulaklık en iyisidir.";
 "EZTTSEdit.RecordingOverdub" = "Üzerine kayıt yapılıyor… %@";
-"EZTTSEdit.OverdubReady" = "Kayıt hazır. Karışımı önizleyin, seviyeyi ayarlayın, sonra Uygulayın — ya da yeniden kaydedin.";
+"EZTTSEdit.OverdubReady" = "Taslak kaydedildi. Miksı dinleyin, seviyeyi ayarlayın, başka bir tek kaydedin veya uygulayın.";
+"EZTTSEdit.PunchIn" = "Punch-in %@";
+"EZTTSEdit.PunchOut" = "Punch-out %@";
+"EZTTSEdit.PunchInTitle" = "Punch-in zamanı";
+"EZTTSEdit.PunchInHint" = "Kayıt, klipte tam bu zamanda başlar — sıfırdan başlamak zorunda değildir. Saniye (90.25) veya dakika:saniye (1:30.25) kullanın. Başlangıç işaretini izlemek için alanı temizleyin.";
+"EZTTSEdit.PunchOutTitle" = "Punch-out zamanı";
+"EZTTSEdit.PunchOutHint" = "Kayıt tam bu zamanda otomatik olarak durur. Durdur'a dokunana kadar kaydetmek için alanı temizleyin — kayıt klibin sonunu geçebilir.";
+"EZTTSEdit.InvalidTime" = "Bu zaman geçerli değil. Saniye (90.25) veya dakika:saniye (1:30.25) kullanın.";
+"EZTTSEdit.DraftTakes" = "Kaydedilen taslak tekler: %ld";
+"EZTTSEdit.DeleteLastTake" = "Son teki sil";
+"EZTTSEdit.DiscardDraft" = "Taslağı at";
+"EZTTSEdit.RecordingOverdubAt" = "Kaydediliyor… %@ (%@)";
 "EZTTSEdit.PreviewFailed" = "Önizleme başarısız oldu.";
 "EZTTSEdit.NoChangeToApply" = "Uygulanacak değişiklik yok — orta, efekt yok demektir.";
 

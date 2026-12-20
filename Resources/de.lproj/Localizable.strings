@@ -2945,9 +2945,20 @@
 "EZTTSEdit.Record" = "Aufnehmen";
 "EZTTSEdit.Stop" = "Stopp";
 "EZTTSEdit.RecordingLevel" = "Aufnahmepegel";
-"EZTTSEdit.OverdubHint" = "Tippe auf Aufnehmen und singe über den Clip, während er ab der Startmarkierung spielt. Kopfhörer sind am besten.";
+"EZTTSEdit.OverdubHint" = "Lege eine Punch-in-Zeit fest oder ziehe die Startmarkierung, tippe auf Aufnehmen und singe über den Clip. Die Aufnahme läuft über das Ende hinaus weiter, bis du auf Stopp tippst, und Anwenden verlängert den Clip passend. Takes werden als Entwurf gespeichert, bis du anwendest. Kopfhörer sind am besten.";
 "EZTTSEdit.RecordingOverdub" = "Overdub-Aufnahme läuft… %@";
-"EZTTSEdit.OverdubReady" = "Aufnahme fertig. Mische anhören, Pegel anpassen, dann Anwenden — oder neu aufnehmen.";
+"EZTTSEdit.OverdubReady" = "Entwurf gespeichert. Höre die Mischung an, passe den Pegel an, nimm einen weiteren Take auf oder wende an.";
+"EZTTSEdit.PunchIn" = "Punch-in %@";
+"EZTTSEdit.PunchOut" = "Punch-out %@";
+"EZTTSEdit.PunchInTitle" = "Punch-in-Zeit";
+"EZTTSEdit.PunchInHint" = "Die Aufnahme beginnt genau zu dieser Zeit im Clip – sie muss nicht bei null beginnen. Verwende Sekunden (90.25) oder Minuten:Sekunden (1:30.25). Leere das Feld, um der Startmarkierung zu folgen.";
+"EZTTSEdit.PunchOutTitle" = "Punch-out-Zeit";
+"EZTTSEdit.PunchOutHint" = "Die Aufnahme stoppt automatisch genau zu dieser Zeit. Leere das Feld, um aufzunehmen, bis du auf Stopp tippst – die Aufnahme kann über das Clipende hinauslaufen.";
+"EZTTSEdit.InvalidTime" = "Diese Zeit ist ungültig. Verwende Sekunden (90.25) oder Minuten:Sekunden (1:30.25).";
+"EZTTSEdit.DraftTakes" = "Entwurf-Takes gespeichert: %ld";
+"EZTTSEdit.DeleteLastTake" = "Letzten Take löschen";
+"EZTTSEdit.DiscardDraft" = "Entwurf verwerfen";
+"EZTTSEdit.RecordingOverdubAt" = "Aufnahme… %@ (bei %@)";
 "EZTTSEdit.PreviewFailed" = "Vorschau fehlgeschlagen.";
 "EZTTSEdit.NoChangeToApply" = "Keine Änderung anzuwenden — die Mitte bedeutet kein Effekt.";
 

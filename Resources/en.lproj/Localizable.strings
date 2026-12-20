@@ -2961,9 +2961,20 @@
 "EZTTSEdit.Record" = "Record";
 "EZTTSEdit.Stop" = "Stop";
 "EZTTSEdit.RecordingLevel" = "Recording level";
-"EZTTSEdit.OverdubHint" = "Tap Record and sing over the clip as it plays from the start marker. Headphones work best.";
+"EZTTSEdit.OverdubHint" = "Set a punch-in time or drag the start marker, tap Record, and sing over the clip. Recording keeps going past the end until you tap Stop, and Apply extends the clip to fit. Takes save as a draft until you Apply. Headphones work best.";
 "EZTTSEdit.RecordingOverdub" = "Recording overdub… %@";
-"EZTTSEdit.OverdubReady" = "Take recorded. Preview the mix, adjust the level, then Apply — or record again.";
+"EZTTSEdit.OverdubReady" = "Draft saved. Preview the mix, adjust the level, punch in another take, or Apply.";
+"EZTTSEdit.PunchIn" = "Punch in %@";
+"EZTTSEdit.PunchOut" = "Punch out %@";
+"EZTTSEdit.PunchInTitle" = "Punch-in time";
+"EZTTSEdit.PunchInHint" = "Recording starts at this exact time in the clip — it does not have to start at zero. Use seconds (90.25) or minutes:seconds (1:30.25). Clear the field to follow the start marker.";
+"EZTTSEdit.PunchOutTitle" = "Punch-out time";
+"EZTTSEdit.PunchOutHint" = "Recording stops automatically at this exact time. Clear the field to record until you tap Stop — recording can run past the end of the clip.";
+"EZTTSEdit.InvalidTime" = "That time doesn't parse. Use seconds (90.25) or minutes:seconds (1:30.25).";
+"EZTTSEdit.DraftTakes" = "Draft takes saved: %ld";
+"EZTTSEdit.DeleteLastTake" = "Delete last take";
+"EZTTSEdit.DiscardDraft" = "Discard draft";
+"EZTTSEdit.RecordingOverdubAt" = "Recording… %@ (at %@)";
 "EZTTSEdit.PreviewFailed" = "Preview failed.";
 "EZTTSEdit.NoChangeToApply" = "No change to apply — center means no effect.";
 

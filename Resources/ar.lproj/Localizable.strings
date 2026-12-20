@@ -2945,9 +2945,20 @@
 "EZTTSEdit.Record" = "تسجيل";
 "EZTTSEdit.Stop" = "إيقاف";
 "EZTTSEdit.RecordingLevel" = "مستوى التسجيل";
-"EZTTSEdit.OverdubHint" = "اضغط تسجيل وغنِّ فوق المقطع أثناء تشغيله من علامة البداية. سماعات الرأس أفضل.";
+"EZTTSEdit.OverdubHint" = "حدد وقت الدخول أو اسحب علامة البداية، ثم اضغط تسجيل وغنِّ فوق المقطع. يستمر التسجيل بعد النهاية حتى تضغط إيقاف، ويقوم تطبيق بتمديد المقطع ليناسب. تُحفظ اللقطات كمسودة حتى تطبق. سماعات الرأس أفضل.";
 "EZTTSEdit.RecordingOverdub" = "جارٍ التسجيل فوق المقطع… %@";
-"EZTTSEdit.OverdubReady" = "تم التسجيل. عاين المزيج، اضبط المستوى، ثم طبّق — أو سجّل من جديد.";
+"EZTTSEdit.OverdubReady" = "تم حفظ المسودة. عاين المزيج، اضبط المستوى، سجل لقطة أخرى، أو طبّق.";
+"EZTTSEdit.PunchIn" = "الدخول %@";
+"EZTTSEdit.PunchOut" = "الخروج %@";
+"EZTTSEdit.PunchInTitle" = "وقت الدخول";
+"EZTTSEdit.PunchInHint" = "يبدأ التسجيل في هذا الوقت بالضبط داخل المقطع — لا يجب أن يبدأ من الصفر. استخدم الثواني (90.25) أو الدقائق:الثواني (1:30.25). امسح الحقل لاتباع علامة البداية.";
+"EZTTSEdit.PunchOutTitle" = "وقت الخروج";
+"EZTTSEdit.PunchOutHint" = "يتوقف التسجيل تلقائيًا في هذا الوقت بالضبط. امسح الحقل للتسجيل حتى تضغط إيقاف — يمكن أن يتجاوز التسجيل نهاية المقطع.";
+"EZTTSEdit.InvalidTime" = "هذا الوقت غير صالح. استخدم الثواني (90.25) أو الدقائق:الثواني (1:30.25).";
+"EZTTSEdit.DraftTakes" = "لقطات المسودة المحفوظة: %ld";
+"EZTTSEdit.DeleteLastTake" = "حذف آخر لقطة";
+"EZTTSEdit.DiscardDraft" = "تجاهل المسودة";
+"EZTTSEdit.RecordingOverdubAt" = "جارٍ التسجيل… %@ (عند %@)";
 "EZTTSEdit.PreviewFailed" = "تعذّرت المعاينة.";
 "EZTTSEdit.NoChangeToApply" = "لا يوجد تغيير لتطبيقه — المنتصف يعني لا تأثير.";
 
