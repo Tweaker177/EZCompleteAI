@@ -2960,9 +2960,20 @@
 "EZTTSEdit.Record" = "녹음";
 "EZTTSEdit.Stop" = "정지";
 "EZTTSEdit.RecordingLevel" = "녹음 레벨";
-"EZTTSEdit.OverdubHint" = "녹음을 탭하고 시작 마커부터 재생되는 클립 위에 노래하세요. 헤드폰이 가장 좋습니다.";
+"EZTTSEdit.OverdubHint" = "펀치인 시간을 설정하거나 시작 마커를 드래그한 뒤 녹음을 눌러 클립 위에 노래하세요. 녹음은 중지를 누를 때까지 끝을 지나서도 계속되며, 적용하면 클립이 늘어나 맞춰집니다. 테이크는 적용할 때까지 초안으로 저장됩니다. 헤드폰이 가장 좋습니다.";
 "EZTTSEdit.RecordingOverdub" = "오버더빙 녹음 중… %@";
-"EZTTSEdit.OverdubReady" = "녹음이 완료되었습니다. 믹스를 미리 듣고 레벨을 조절한 뒤 적용하거나 다시 녹음하세요.";
+"EZTTSEdit.OverdubReady" = "초안이 저장되었습니다. 믹스를 미리 듣고, 레벨을 조정하고, 다른 테이크를 녹음하거나 적용하세요.";
+"EZTTSEdit.PunchIn" = "펀치인 %@";
+"EZTTSEdit.PunchOut" = "펀치아웃 %@";
+"EZTTSEdit.PunchInTitle" = "펀치인 시간";
+"EZTTSEdit.PunchInHint" = "녹음은 클립의 정확히 이 시간부터 시작합니다. 0부터 시작할 필요는 없습니다. 초(90.25) 또는 분:초(1:30.25)를 사용하세요. 비우면 시작 마커를 따릅니다.";
+"EZTTSEdit.PunchOutTitle" = "펀치아웃 시간";
+"EZTTSEdit.PunchOutHint" = "녹음은 정확히 이 시간에 자동으로 멈춥니다. 비우면 중지를 누를 때까지 녹음합니다. 녹음은 클립 끝을 지나서도 계속될 수 있습니다.";
+"EZTTSEdit.InvalidTime" = "그 시간은 유효하지 않습니다. 초(90.25) 또는 분:초(1:30.25)를 사용하세요.";
+"EZTTSEdit.DraftTakes" = "저장된 초안 테이크: %ld";
+"EZTTSEdit.DeleteLastTake" = "마지막 테이크 삭제";
+"EZTTSEdit.DiscardDraft" = "초안 버리기";
+"EZTTSEdit.RecordingOverdubAt" = "녹음 중… %@ (%@)";
 "EZTTSEdit.PreviewFailed" = "미리 듣기에 실패했습니다.";
 "EZTTSEdit.NoChangeToApply" = "적용할 변경이 없습니다. 가운데는 효과 없음입니다.";
 

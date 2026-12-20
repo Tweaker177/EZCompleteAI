@@ -2945,9 +2945,20 @@
 "EZTTSEdit.Record" = "บันทึก";
 "EZTTSEdit.Stop" = "หยุด";
 "EZTTSEdit.RecordingLevel" = "ระดับการบันทึก";
-"EZTTSEdit.OverdubHint" = "แตะบันทึกและร้องทับคลิปขณะเล่นจากเครื่องหมายเริ่มต้น ใช้หูฟังดีที่สุด";
+"EZTTSEdit.OverdubHint" = "ตั้งเวลา punch-in หรือลากเครื่องหมายเริ่มต้น แตะบันทึก แล้วร้องทับคลิป การบันทึกจะดำเนินต่อไปเลยจุดจบจนกว่าคุณจะแตะหยุด และใช้จะขยายคลิปให้พอดี เทคจะถูกบันทึกเป็นฉบับร่างจนกว่าคุณจะใช้ หูฟังดีที่สุด";
 "EZTTSEdit.RecordingOverdub" = "กำลังบันทึกทับ… %@";
-"EZTTSEdit.OverdubReady" = "บันทึกแล้ว ฟังมิกซ์ ปรับระดับ แล้วกดใช้ หรือบันทึกใหม่";
+"EZTTSEdit.OverdubReady" = "บันทึกฉบับร่างแล้ว ฟังมิกซ์ ปรับระดับ บันทึกเทคอื่น หรือใช้";
+"EZTTSEdit.PunchIn" = "Punch-in %@";
+"EZTTSEdit.PunchOut" = "Punch-out %@";
+"EZTTSEdit.PunchInTitle" = "เวลา punch-in";
+"EZTTSEdit.PunchInHint" = "การบันทึกเริ่มตรงเวลานี้ในคลิปพอดี ไม่จำเป็นต้องเริ่มจากศูนย์ ใช้วินาที (90.25) หรือนาที:วินาที (1:30.25) ล้างช่องเพื่อตามเครื่องหมายเริ่มต้น";
+"EZTTSEdit.PunchOutTitle" = "เวลา punch-out";
+"EZTTSEdit.PunchOutHint" = "การบันทึกจะหยุดอัตโนมัติตรงเวลานี้พอดี ล้างช่องเพื่อบันทึกจนกว่าคุณจะแตะหยุด การบันทึกสามารถเลยจุดจบของคลิปได้";
+"EZTTSEdit.InvalidTime" = "เวลานั้นไม่ถูกต้อง ใช้วินาที (90.25) หรือนาที:วินาที (1:30.25)";
+"EZTTSEdit.DraftTakes" = "เทคฉบับร่างที่บันทึกไว้: %ld";
+"EZTTSEdit.DeleteLastTake" = "ลบเทคล่าสุด";
+"EZTTSEdit.DiscardDraft" = "ทิ้งฉบับร่าง";
+"EZTTSEdit.RecordingOverdubAt" = "กำลังบันทึก… %@ (ที่ %@)";
 "EZTTSEdit.PreviewFailed" = "ฟังตัวอย่างไม่สำเร็จ";
 "EZTTSEdit.NoChangeToApply" = "ไม่มีการเปลี่ยนแปลงให้ใช้ ตรงกลางหมายถึงไม่มีเอฟเฟกต์";
 

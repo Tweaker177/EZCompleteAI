@@ -2960,9 +2960,20 @@
 "EZTTSEdit.Record" = "Rekam";
 "EZTTSEdit.Stop" = "Berhenti";
 "EZTTSEdit.RecordingLevel" = "Level rekaman";
-"EZTTSEdit.OverdubHint" = "Ketuk Rekam dan bernyanyi mengikuti klip saat diputar dari penanda awal. Headphone paling baik.";
+"EZTTSEdit.OverdubHint" = "Atur waktu punch-in atau seret penanda awal, ketuk Rekam, dan bernyanyilah di atas klip. Perekaman terus berjalan melewati akhir sampai Anda mengetuk Berhenti, dan Terapkan memanjangkan klip agar muat. Take tersimpan sebagai draf sampai Anda menerapkan. Headphone paling baik.";
 "EZTTSEdit.RecordingOverdub" = "Merekam overdub… %@";
-"EZTTSEdit.OverdubReady" = "Rekaman selesai. Pratinjau campuran, atur level, lalu Terapkan — atau rekam lagi.";
+"EZTTSEdit.OverdubReady" = "Draf tersimpan. Dengarkan mix, sesuaikan level, rekam take lain, atau terapkan.";
+"EZTTSEdit.PunchIn" = "Punch-in %@";
+"EZTTSEdit.PunchOut" = "Punch-out %@";
+"EZTTSEdit.PunchInTitle" = "Waktu punch-in";
+"EZTTSEdit.PunchInHint" = "Perekaman mulai tepat pada waktu ini di klip — tidak harus mulai dari nol. Gunakan detik (90.25) atau menit:detik (1:30.25). Kosongkan kolom untuk mengikuti penanda awal.";
+"EZTTSEdit.PunchOutTitle" = "Waktu punch-out";
+"EZTTSEdit.PunchOutHint" = "Perekaman berhenti otomatis tepat pada waktu ini. Kosongkan kolom untuk merekam sampai Anda mengetuk Berhenti — perekaman dapat melewati akhir klip.";
+"EZTTSEdit.InvalidTime" = "Waktu itu tidak valid. Gunakan detik (90.25) atau menit:detik (1:30.25).";
+"EZTTSEdit.DraftTakes" = "Take draf tersimpan: %ld";
+"EZTTSEdit.DeleteLastTake" = "Hapus take terakhir";
+"EZTTSEdit.DiscardDraft" = "Buang draf";
+"EZTTSEdit.RecordingOverdubAt" = "Merekam… %@ (di %@)";
 "EZTTSEdit.PreviewFailed" = "Pratinjau gagal.";
 "EZTTSEdit.NoChangeToApply" = "Tidak ada perubahan untuk diterapkan — tengah berarti tanpa efek.";
 

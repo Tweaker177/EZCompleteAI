@@ -2945,9 +2945,20 @@
 "EZTTSEdit.Record" = "Ghi âm";
 "EZTTSEdit.Stop" = "Dừng";
 "EZTTSEdit.RecordingLevel" = "Mức ghi âm";
-"EZTTSEdit.OverdubHint" = "Chạm Ghi âm và hát chồng lên clip khi nó phát từ dấu bắt đầu. Tai nghe là tốt nhất.";
+"EZTTSEdit.OverdubHint" = "Đặt thời gian punch-in hoặc kéo dấu bắt đầu, chạm Ghi và hát đè lên clip. Ghi âm tiếp tục qua điểm cuối cho đến khi bạn chạm Dừng, và Áp dụng sẽ kéo dài clip cho vừa. Các take được lưu dạng bản nháp cho đến khi bạn áp dụng. Tai nghe là tốt nhất.";
 "EZTTSEdit.RecordingOverdub" = "Đang ghi chồng… %@";
-"EZTTSEdit.OverdubReady" = "Đã ghi xong. Nghe thử bản trộn, chỉnh mức, rồi Áp dụng — hoặc ghi lại.";
+"EZTTSEdit.OverdubReady" = "Đã lưu bản nháp. Nghe thử bản mix, chỉnh mức, ghi take khác hoặc áp dụng.";
+"EZTTSEdit.PunchIn" = "Punch-in %@";
+"EZTTSEdit.PunchOut" = "Punch-out %@";
+"EZTTSEdit.PunchInTitle" = "Thời gian punch-in";
+"EZTTSEdit.PunchInHint" = "Ghi âm bắt đầu đúng tại thời gian này trong clip — không cần bắt đầu từ 0. Dùng giây (90.25) hoặc phút:giây (1:30.25). Xóa trường để theo dấu bắt đầu.";
+"EZTTSEdit.PunchOutTitle" = "Thời gian punch-out";
+"EZTTSEdit.PunchOutHint" = "Ghi âm tự dừng đúng tại thời gian này. Xóa trường để ghi đến khi bạn chạm Dừng — ghi âm có thể vượt qua cuối clip.";
+"EZTTSEdit.InvalidTime" = "Thời gian đó không hợp lệ. Dùng giây (90.25) hoặc phút:giây (1:30.25).";
+"EZTTSEdit.DraftTakes" = "Take nháp đã lưu: %ld";
+"EZTTSEdit.DeleteLastTake" = "Xóa take cuối";
+"EZTTSEdit.DiscardDraft" = "Bỏ bản nháp";
+"EZTTSEdit.RecordingOverdubAt" = "Đang ghi… %@ (tại %@)";
 "EZTTSEdit.PreviewFailed" = "Nghe thử thất bại.";
 "EZTTSEdit.NoChangeToApply" = "Không có thay đổi để áp dụng — ở giữa nghĩa là không hiệu ứng.";
 

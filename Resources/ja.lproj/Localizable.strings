@@ -2945,9 +2945,20 @@
 "EZTTSEdit.Record" = "録音";
 "EZTTSEdit.Stop" = "停止";
 "EZTTSEdit.RecordingLevel" = "録音レベル";
-"EZTTSEdit.OverdubHint" = "録音をタップし、開始マーカーから再生されるクリップに合わせて歌ってください。ヘッドホンがおすすめです。";
+"EZTTSEdit.OverdubHint" = "パンチイン時間を設定するか開始マーカーをドラッグし、録音をタップしてクリップに重ねて歌ってください。録音は停止をタップするまで終わりを過ぎても続き、適用するとクリップが伸びて収まります。テイクは適用するまで下書きとして保存されます。ヘッドホンが最適です。";
 "EZTTSEdit.RecordingOverdub" = "オーバーダブ録音中… %@";
-"EZTTSEdit.OverdubReady" = "録音できました。ミックスをプレビューし、レベルを調整して適用するか、録り直してください。";
+"EZTTSEdit.OverdubReady" = "下書きを保存しました。ミックスを試聴し、レベルを調整し、別のテイクを録音するか、適用してください。";
+"EZTTSEdit.PunchIn" = "パンチイン %@";
+"EZTTSEdit.PunchOut" = "パンチアウト %@";
+"EZTTSEdit.PunchInTitle" = "パンチイン時間";
+"EZTTSEdit.PunchInHint" = "録音はクリップのちょうどこの時間から始まります。ゼロから始める必要はありません。秒（90.25）または分:秒（1:30.25）で入力してください。空にすると開始マーカーに従います。";
+"EZTTSEdit.PunchOutTitle" = "パンチアウト時間";
+"EZTTSEdit.PunchOutHint" = "録音はちょうどこの時間に自動で止まります。空にすると停止をタップするまで録音します。録音はクリップの終わりを過ぎても続けられます。";
+"EZTTSEdit.InvalidTime" = "その時間は無効です。秒（90.25）または分:秒（1:30.25）で入力してください。";
+"EZTTSEdit.DraftTakes" = "保存済み下書きテイク: %ld";
+"EZTTSEdit.DeleteLastTake" = "最後のテイクを削除";
+"EZTTSEdit.DiscardDraft" = "下書きを破棄";
+"EZTTSEdit.RecordingOverdubAt" = "録音中… %@（%@）";
 "EZTTSEdit.PreviewFailed" = "プレビューに失敗しました。";
 "EZTTSEdit.NoChangeToApply" = "適用する変更はありません。中央はエフェクトなしです。";
 

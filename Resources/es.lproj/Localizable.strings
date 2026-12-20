@@ -2947,9 +2947,20 @@
 "EZTTSEdit.Record" = "Grabar";
 "EZTTSEdit.Stop" = "Detener";
 "EZTTSEdit.RecordingLevel" = "Nivel de grabación";
-"EZTTSEdit.OverdubHint" = "Toca Grabar y canta sobre el clip mientras suena desde el marcador inicial. Mejor con auriculares.";
+"EZTTSEdit.OverdubHint" = "Fija un tiempo de entrada o arrastra el marcador de inicio, toca Grabar y canta sobre el clip. La grabación sigue más allá del final hasta que toques Detener, y Aplicar alarga el clip para que quepa. Las tomas se guardan como borrador hasta que apliques. Mejor con auriculares.";
 "EZTTSEdit.RecordingOverdub" = "Grabando sobregrabación… %@";
-"EZTTSEdit.OverdubReady" = "Toma grabada. Escucha la mezcla, ajusta el nivel y luego Aplica, o graba de nuevo.";
+"EZTTSEdit.OverdubReady" = "Borrador guardado. Escucha la mezcla, ajusta el nivel, graba otra toma o aplica.";
+"EZTTSEdit.PunchIn" = "Entrada %@";
+"EZTTSEdit.PunchOut" = "Salida %@";
+"EZTTSEdit.PunchInTitle" = "Tiempo de entrada";
+"EZTTSEdit.PunchInHint" = "La grabación empieza en este momento exacto del clip; no tiene que empezar en cero. Usa segundos (90.25) o minutos:segundos (1:30.25). Borra el campo para seguir el marcador de inicio.";
+"EZTTSEdit.PunchOutTitle" = "Tiempo de salida";
+"EZTTSEdit.PunchOutHint" = "La grabación se detiene automáticamente en este momento exacto. Borra el campo para grabar hasta que toques Detener: la grabación puede pasar del final del clip.";
+"EZTTSEdit.InvalidTime" = "Ese tiempo no se entiende. Usa segundos (90.25) o minutos:segundos (1:30.25).";
+"EZTTSEdit.DraftTakes" = "Tomas en borrador guardadas: %ld";
+"EZTTSEdit.DeleteLastTake" = "Borrar última toma";
+"EZTTSEdit.DiscardDraft" = "Descartar borrador";
+"EZTTSEdit.RecordingOverdubAt" = "Grabando… %@ (en %@)";
 "EZTTSEdit.PreviewFailed" = "La vista previa falló.";
 "EZTTSEdit.NoChangeToApply" = "No hay cambio que aplicar: el centro significa sin efecto.";
 

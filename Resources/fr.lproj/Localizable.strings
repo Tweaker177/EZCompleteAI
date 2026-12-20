@@ -2947,9 +2947,20 @@
 "EZTTSEdit.Record" = "Enregistrer";
 "EZTTSEdit.Stop" = "Arrêter";
 "EZTTSEdit.RecordingLevel" = "Niveau d'enregistrement";
-"EZTTSEdit.OverdubHint" = "Touchez Enregistrer et chantez sur le clip pendant sa lecture depuis le marqueur de début. Un casque est préférable.";
+"EZTTSEdit.OverdubHint" = "Définis un temps d'entrée ou fais glisser le marqueur de début, touche Enregistrer et chante sur le clip. L'enregistrement continue après la fin jusqu'à ce que tu touches Arrêter, et Appliquer allonge le clip pour l'accueillir. Les prises sont sauvegardées en brouillon jusqu'à l'application. Casque recommandé.";
 "EZTTSEdit.RecordingOverdub" = "Enregistrement de l'overdub… %@";
-"EZTTSEdit.OverdubReady" = "Prise enregistrée. Écoutez le mix, ajustez le niveau, puis Appliquez — ou réenregistrez.";
+"EZTTSEdit.OverdubReady" = "Brouillon sauvegardé. Écoute le mix, ajuste le niveau, enregistre une autre prise ou applique.";
+"EZTTSEdit.PunchIn" = "Entrée %@";
+"EZTTSEdit.PunchOut" = "Sortie %@";
+"EZTTSEdit.PunchInTitle" = "Temps d'entrée";
+"EZTTSEdit.PunchInHint" = "L'enregistrement commence à ce moment exact du clip — il n'a pas à commencer à zéro. Utilise les secondes (90.25) ou minutes:secondes (1:30.25). Vide le champ pour suivre le marqueur de début.";
+"EZTTSEdit.PunchOutTitle" = "Temps de sortie";
+"EZTTSEdit.PunchOutHint" = "L'enregistrement s'arrête automatiquement à ce moment exact. Vide le champ pour enregistrer jusqu'à Arrêter — l'enregistrement peut dépasser la fin du clip.";
+"EZTTSEdit.InvalidTime" = "Ce temps est invalide. Utilise les secondes (90.25) ou minutes:secondes (1:30.25).";
+"EZTTSEdit.DraftTakes" = "Prises en brouillon sauvegardées : %ld";
+"EZTTSEdit.DeleteLastTake" = "Supprimer la dernière prise";
+"EZTTSEdit.DiscardDraft" = "Jeter le brouillon";
+"EZTTSEdit.RecordingOverdubAt" = "Enregistrement… %@ (à %@)";
 "EZTTSEdit.PreviewFailed" = "L'aperçu a échoué.";
 "EZTTSEdit.NoChangeToApply" = "Aucun changement à appliquer — le centre signifie aucun effet.";
 
