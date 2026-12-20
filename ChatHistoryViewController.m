@@ -487,6 +487,9 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
     [card addSubview:titleLabel];
     if (vertical) {
         titleLabel.text = title;
+        // Game card titles sit centered on the card, so a short
+        // title lines up with the longer ones beside it.
+        titleLabel.textAlignment = NSTextAlignmentCenter;
         // Colored game cards take the picker's title weight too.
         titleLabel.font = color ? [UIFont systemFontOfSize:16 weight:UIFontWeightBlack]
                                 : [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
@@ -519,6 +522,7 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
                                         : [EZTheme secondaryTextColor];
         subtitleLabel.numberOfLines = 2;
         subtitleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+        if (vertical) subtitleLabel.textAlignment = NSTextAlignmentCenter;
         subtitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
         [card addSubview:subtitleLabel];
     }
@@ -539,8 +543,10 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
             // the feature cards so the art stands out.
             [constraints addObject:[card.heightAnchor constraintGreaterThanOrEqualToConstant:136]];
         }
+        // Symmetric insets, so the centered title is centered on
+        // the card itself.
         [constraints addObjectsFromArray:@[
-            [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
+            [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:8],
             [titleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-8],
         ]];
         if (subtitleLabel) {
