@@ -2968,3 +2968,13 @@
 "EZMusicVideo.SavedInGallery" = "आपकी गैलरी में सहेजा गया";
 "EZMusicVideo.FileMissing" = "वीडियो फ़ाइल अब इस डिवाइस पर नहीं है";
 "EZMusicVideo.StoppedChatChanged" = "[सिस्टम: बातचीत बदलने से म्यूज़िक वीडियो अनुरोध रुका। मूल चैट में फिर भेजें।]";
+
+"EZTTSEdit.SaveEdits" = "बदलाव सहेजें";
+"EZTTSEdit.SaveAsNew" = "नया सहेजें";
+"EZTTSEdit.OverwriteOriginal" = "मूल पर अधिलेखित करें";
+"EZTTSEdit.UnsavedEdits" = "असहेजे बदलाव";
+"EZTTSEdit.UnsavedEditsMessage" = "आपके बदलाव अभी सहेजे नहीं गए हैं। सहेजें, छोड़ें, या संपादन जारी रखें?";
+"EZTTSEdit.CouldnTSaveEdits" = "बदलाव सहेजे नहीं जा सके";
+"EZTTSEdit.EditedTitleFormat" = "%@ (संपादित)";
+"EZTTSEdit.BackgroundAudio" = "पृष्ठभूमि ऑडियो";
+"EZTTSEdit.OK" = "ठीक है";

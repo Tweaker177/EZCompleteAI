@@ -2983,3 +2983,13 @@
 "EZMusicVideo.SavedInGallery" = "Galerine kaydedildi";
 "EZMusicVideo.FileMissing" = "Video dosyası artık bu cihazda değil";
 "EZMusicVideo.StoppedChatChanged" = "[Sistem: Konuşma değiştiği için müzik video isteği durduruldu. Asıl sohbette tekrar gönder.]";
+
+"EZTTSEdit.SaveEdits" = "Düzenlemeleri kaydet";
+"EZTTSEdit.SaveAsNew" = "Yeni olarak kaydet";
+"EZTTSEdit.OverwriteOriginal" = "Orijinalin üzerine yaz";
+"EZTTSEdit.UnsavedEdits" = "Kaydedilmemiş düzenlemeler";
+"EZTTSEdit.UnsavedEditsMessage" = "Düzenlemeleriniz henüz kaydedilmedi. Kaydedilsin mi, atılsın mı, düzenlemeye devam mı?";
+"EZTTSEdit.CouldnTSaveEdits" = "Düzenlemeler kaydedilemedi";
+"EZTTSEdit.EditedTitleFormat" = "%@ (düzenlendi)";
+"EZTTSEdit.BackgroundAudio" = "ARKA PLAN SESİ";
+"EZTTSEdit.OK" = "Tamam";

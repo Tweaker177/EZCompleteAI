@@ -2983,3 +2983,13 @@
 "EZMusicVideo.SavedInGallery" = "已儲存到圖庫";
 "EZMusicVideo.FileMissing" = "影片檔案已不在此裝置上";
 "EZMusicVideo.StoppedChatChanged" = "[系統：對話已更改，音樂影片請求已停止。請在原對話中重新傳送。]";
+
+"EZTTSEdit.SaveEdits" = "儲存編輯";
+"EZTTSEdit.SaveAsNew" = "另存為新檔案";
+"EZTTSEdit.OverwriteOriginal" = "覆寫原檔案";
+"EZTTSEdit.UnsavedEdits" = "未儲存的編輯";
+"EZTTSEdit.UnsavedEditsMessage" = "您的編輯尚未儲存。要儲存、放棄，還是繼續編輯？";
+"EZTTSEdit.CouldnTSaveEdits" = "無法儲存編輯";
+"EZTTSEdit.EditedTitleFormat" = "%@（已編輯）";
+"EZTTSEdit.BackgroundAudio" = "背景音訊";
+"EZTTSEdit.OK" = "好";

@@ -2968,3 +2968,13 @@
 "EZMusicVideo.SavedInGallery" = "محفوظ في معرضك";
 "EZMusicVideo.FileMissing" = "ملف الفيديو لم يعد على هذا الجهاز";
 "EZMusicVideo.StoppedChatChanged" = "[النظام: توقف طلب الفيديو الموسيقي لأن المحادثة تغيرت. أعد إرساله في المحادثة الأصلية.]";
+
+"EZTTSEdit.SaveEdits" = "حفظ التعديلات";
+"EZTTSEdit.SaveAsNew" = "حفظ كجديد";
+"EZTTSEdit.OverwriteOriginal" = "الكتابة فوق الأصل";
+"EZTTSEdit.UnsavedEdits" = "تعديلات غير محفوظة";
+"EZTTSEdit.UnsavedEditsMessage" = "لم تُحفظ تعديلاتك بعد. هل تحفظها أم تتجاهلها أم تتابع التحرير؟";
+"EZTTSEdit.CouldnTSaveEdits" = "تعذّر حفظ التعديلات";
+"EZTTSEdit.EditedTitleFormat" = "%@ (معدّل)";
+"EZTTSEdit.BackgroundAudio" = "الصوت في الخلفية";
+"EZTTSEdit.OK" = "حسنًا";

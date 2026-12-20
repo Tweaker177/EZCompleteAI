@@ -2983,3 +2983,13 @@
 "EZMusicVideo.SavedInGallery" = "Tersimpan di galeri Anda";
 "EZMusicVideo.FileMissing" = "File video tidak lagi di perangkat ini";
 "EZMusicVideo.StoppedChatChanged" = "[Sistem: Permintaan video musik berhenti karena percakapan berubah. Kirim ulang di chat asli.]";
+
+"EZTTSEdit.SaveEdits" = "Simpan editan";
+"EZTTSEdit.SaveAsNew" = "Simpan sebagai Baru";
+"EZTTSEdit.OverwriteOriginal" = "Timpa Asli";
+"EZTTSEdit.UnsavedEdits" = "Editan belum disimpan";
+"EZTTSEdit.UnsavedEditsMessage" = "Editan Anda belum disimpan. Simpan, buang, atau lanjutkan mengedit?";
+"EZTTSEdit.CouldnTSaveEdits" = "Tidak dapat menyimpan editan";
+"EZTTSEdit.EditedTitleFormat" = "%@ (Diedit)";
+"EZTTSEdit.BackgroundAudio" = "AUDIO LATAR";
+"EZTTSEdit.OK" = "OK";

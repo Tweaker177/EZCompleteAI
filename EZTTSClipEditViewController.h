@@ -5,18 +5,20 @@
 //  Expanded editing view for a single archived clip — or, via
 //  -initWithSoundEntry:, a generated sound from the Sounds library:
 //   - Waveform range tools: insert silence, trim to the selection,
-//     fade the selection in or out, and peak-normalize the selection (a full-clip normalize replaces the
-//     audio in place; a partial one offers save-as-new or overwrite).
-//   - Speed: playback-rate only, persisted per-entry, no regeneration.
-//   - Effects (pitch shift, reverb, echo, EQ presets): applied to the
-//     whole audio and always saved as a brand-new entry.
+//     fade the selection in or out, and peak-normalize the selection.
+//   - Speed: baked into the audio on Apply.
+//   - Effects (pitch, reverb, echo, EQ, filter, reverse, compressor,
+//     overdub): applied to the selection or the whole clip.
 //   - Change voice (TTS clips only): hands off to the compose screen,
 //     prefilled, for an actual regeneration (voice changes require new
 //     audio — nothing in this view fakes that).
 //   - Background scene level (TTS scene clips only).
-//  Save convention in both libraries: edits land as NEW entries and the
-//  original is never modified, except the explicit in-place normalize
-//  paths.
+//  Save convention in both libraries: edits go to an on-disk draft
+//  and nothing reaches the library until Save, which offers Save as
+//  New (fresh entry, original untouched) or Overwrite Original. The
+//  draft survives leaving the editor, so unsaved edits are
+//  recoverable until saved or explicitly discarded; leaving with
+//  unsaved edits asks Keep Editing / Save / Discard in a styled card.
 //
 
 #import <UIKit/UIKit.h>
