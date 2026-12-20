@@ -2970,3 +2970,13 @@
 "EZMusicVideo.SavedInGallery" = "Salvo na sua galeria";
 "EZMusicVideo.FileMissing" = "O arquivo de vídeo não está mais neste dispositivo";
 "EZMusicVideo.StoppedChatChanged" = "[Sistema: Pedido de vídeo musical interrompido porque a conversa mudou. Reenvie no chat original.]";
+
+"EZTTSEdit.SaveEdits" = "Salvar edições";
+"EZTTSEdit.SaveAsNew" = "Salvar como novo";
+"EZTTSEdit.OverwriteOriginal" = "Substituir o original";
+"EZTTSEdit.UnsavedEdits" = "Edições não salvas";
+"EZTTSEdit.UnsavedEditsMessage" = "Suas edições ainda não foram salvas. Salvar, descartar ou continuar editando?";
+"EZTTSEdit.CouldnTSaveEdits" = "Não foi possível salvar as edições";
+"EZTTSEdit.EditedTitleFormat" = "%@ (editado)";
+"EZTTSEdit.BackgroundAudio" = "ÁUDIO DE FUNDO";
+"EZTTSEdit.OK" = "OK";

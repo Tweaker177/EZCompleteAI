@@ -2983,3 +2983,13 @@
 "EZMusicVideo.SavedInGallery" = "Сохранено в галерее";
 "EZMusicVideo.FileMissing" = "Видеофайла больше нет на этом устройстве";
 "EZMusicVideo.StoppedChatChanged" = "[Система: Запрос музыкального видео остановлен, так как разговор изменился. Отправьте снова в исходном чате.]";
+
+"EZTTSEdit.SaveEdits" = "Сохранить изменения";
+"EZTTSEdit.SaveAsNew" = "Сохранить как новый";
+"EZTTSEdit.OverwriteOriginal" = "Перезаписать оригинал";
+"EZTTSEdit.UnsavedEdits" = "Несохранённые изменения";
+"EZTTSEdit.UnsavedEditsMessage" = "Ваши изменения ещё не сохранены. Сохранить, отменить или продолжить редактирование?";
+"EZTTSEdit.CouldnTSaveEdits" = "Не удалось сохранить изменения";
+"EZTTSEdit.EditedTitleFormat" = "%@ (отредактировано)";
+"EZTTSEdit.BackgroundAudio" = "ФОНОВЫЙ ЗВУК";
+"EZTTSEdit.OK" = "OK";

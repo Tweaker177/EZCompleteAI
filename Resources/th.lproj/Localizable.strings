@@ -2968,3 +2968,13 @@
 "EZMusicVideo.SavedInGallery" = "บันทึกในแกลเลอรีแล้ว";
 "EZMusicVideo.FileMissing" = "ไฟล์วิดีโอไม่อยู่ในอุปกรณ์นี้แล้ว";
 "EZMusicVideo.StoppedChatChanged" = "[ระบบ: คำขอมิวสิกวิดีโอหยุดเพราะการสนทนาเปลี่ยน ส่งอีกครั้งในแชทเดิม]";
+
+"EZTTSEdit.SaveEdits" = "บันทึกการแก้ไข";
+"EZTTSEdit.SaveAsNew" = "บันทึกเป็นรายการใหม่";
+"EZTTSEdit.OverwriteOriginal" = "เขียนทับต้นฉบับ";
+"EZTTSEdit.UnsavedEdits" = "การแก้ไขที่ยังไม่ได้บันทึก";
+"EZTTSEdit.UnsavedEditsMessage" = "การแก้ไขของคุณยังไม่ได้บันทึก จะบันทึก ทิ้ง หรือแก้ไขต่อ?";
+"EZTTSEdit.CouldnTSaveEdits" = "บันทึกการแก้ไขไม่ได้";
+"EZTTSEdit.EditedTitleFormat" = "%@ (แก้ไขแล้ว)";
+"EZTTSEdit.BackgroundAudio" = "เสียงพื้นหลัง";
+"EZTTSEdit.OK" = "ตกลง";

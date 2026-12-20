@@ -53,9 +53,31 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 /// for display and persistence, and all archiving goes through
 /// EZSoundLibraryManager (see the host-library seam below).
 @property (nonatomic, strong, nullable) EZSoundManifestEntry *soundEntry;
-/// The audio file being edited, resolved once at init and refreshed
-/// after an in-place replace swaps the file underneath the entry.
+/// The audio file being edited: the library original while clean, or
+/// the on-disk draft (EZClipDrafts/<uuid>/draft.<ext>) once an edit
+/// lands. Edits never touch the library until Save — Save as New
+/// archives a fresh entry, Overwrite Original replaces this one.
 @property (nonatomic, strong) NSURL *audioURL;
+/// The library file behind the entry being edited (the overwrite
+/// target; also what Discard returns to).
+@property (nonatomic, strong) NSURL *originalAudioURL;
+/// YES while the draft differs from the original. The draft survives
+/// leaving the editor (and relaunch), so unsaved edits are recoverable
+/// until they are saved, overwritten, or explicitly discarded.
+@property (nonatomic, assign) BOOL hasUnsavedEdits;
+@property (nonatomic, strong) UIBarButtonItem *saveButtonItem;
+@property (nonatomic, strong) UIBarButtonItem *exportButtonItem;
+@property (nonatomic, strong) UILabel *unsavedLabel;
+@property (nonatomic, strong, nullable) NSTimer *savedFeedbackTimer;
+/// Metadata edits staged with the draft, persisted only on Save.
+@property (nonatomic, strong, nullable) NSNumber *pendingBackgroundLevel;
+@property (nonatomic, strong, nullable) NSNumber *pendingPlaybackRate;
+@property (nonatomic, assign) BOOL saveInProgress;
+@property (nonatomic, assign) BOOL exitAfterSave;
+// Styled choice card (Save options / discard confirmation) — never a
+// system alert or action sheet.
+@property (nonatomic, strong, nullable) UIView *choiceOverlay;
+@property (nonatomic, strong, nullable) NSArray<void (^)(void)> *choiceHandlers;
 /// Root for scene-asset lookups (TTS clips only; nil for sounds).
 @property (nonatomic, strong, nullable) NSURL *libraryRootURL;
 
@@ -138,8 +160,9 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 
 // Effects — apply inside the green/red markers when a partial selection is
 // set (echo a single word), or to the whole clip when the markers span it.
-// In place like every other edit in this editor (the pre-edit audio is kept
-// on the undo stack, so any of them can be walked back).
+// Into the draft like every other edit in this editor (the pre-edit
+// audio is kept on the undo stack, so any of them can be walked back;
+// nothing reaches the library until Save).
 @property (nonatomic, strong) UILabel *effectsSectionLabel;
 @property (nonatomic, assign) EZEffectKind selectedEffect;
 @property (nonatomic, strong) NSArray<UIButton *> *effectChips;
@@ -183,7 +206,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 @property (nonatomic, strong, nullable) NSData *pendingNoiseData;
 @property (nonatomic, strong, nullable) NSURL *pendingNoiseURL;
 @property (nonatomic, strong, nullable) NSURL *pendingNoiseSourceURL;
-@property (nonatomic, assign) NSUInteger clipEditGeneration;   // bumps on every successful in-place edit
+@property (nonatomic, assign) NSUInteger clipEditGeneration;   // bumps on every successful draft edit
 @property (nonatomic, assign) NSUInteger pendingNoiseGeneration;
 
 @end
@@ -196,8 +219,9 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
         _entry = entry;
         _selectedVoiceID = entry.voiceID ?: @"";
         _selectedVoiceName = entry.voiceName;
-        _audioURL = [[EZTTSLibraryManager sharedManager] absoluteURLForEntry:entry];
+        _originalAudioURL = [[EZTTSLibraryManager sharedManager] absoluteURLForEntry:entry];
         _libraryRootURL = [[EZTTSLibraryManager sharedManager] libraryRootURL];
+        [self recoverDraftIfPresent];
     }
     return self;
 }
@@ -209,8 +233,9 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
         _entry = [self mirrorEntryForSoundEntry:entry];
         _selectedVoiceID = @"";
         _selectedVoiceName = nil;
-        _audioURL = [[EZSoundLibraryManager sharedManager] absoluteURLForEntry:entry];
+        _originalAudioURL = [[EZSoundLibraryManager sharedManager] absoluteURLForEntry:entry];
         _libraryRootURL = nil;
+        [self recoverDraftIfPresent];
     }
     return self;
 }
@@ -247,11 +272,108 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 
 
 
-/// Replaces the audio underneath the SAME entry — the save convention for
-/// every edit in this editor. The entry keeps its position, title, favorite
-/// flag, and metadata; self.audioURL is refreshed to the replacement file
-/// either way. Unless the caller is Undo itself, the current audio is
-/// snapshotted first so the edit can be walked back.
+#pragma mark - Draft edits (nothing saves until Save)
+
+/// Root of the host library (TTS or Sounds), whichever opened us.
+- (NSURL *)hostLibraryRootURL {
+    return self.soundEntry ? [EZSoundLibraryManager sharedManager].libraryRootURL
+                           : self.libraryRootURL;
+}
+
+/// On-disk draft for this clip: EZClipDrafts/<uuid>/draft.<ext> under
+/// the host library root (manifest-indexed, so invisible to the
+/// library). Writing every edit here — never to the library — is what
+/// makes unsaved edits recoverable across leaving the editor and
+/// relaunch, until Save/Overwrite commits them or Discard deletes them.
+- (NSURL *)draftDirectoryURLCreating:(BOOL)create {
+    NSURL *root = [self hostLibraryRootURL];
+    if (!root || self.entry.uuid.length == 0) return nil;
+    NSURL *dir = [[root URLByAppendingPathComponent:@"EZClipDrafts" isDirectory:YES]
+        URLByAppendingPathComponent:self.entry.uuid isDirectory:YES];
+    if (create) {
+        [[NSFileManager defaultManager] createDirectoryAtURL:dir
+                                 withIntermediateDirectories:YES
+                                                  attributes:nil
+                                                       error:nil];
+    } else if (![[NSFileManager defaultManager] fileExistsAtPath:dir.path]) {
+        return nil;
+    }
+    return dir;
+}
+- (NSURL *)existingDraftURL {
+    NSURL *dir = [self draftDirectoryURLCreating:NO];
+    if (!dir) return nil;
+    for (NSURL *file in [[NSFileManager defaultManager]
+             contentsOfDirectoryAtURL:dir includingPropertiesForKeys:nil options:0 error:nil]) {
+        if ([file.lastPathComponent hasPrefix:@"draft."]) return file;
+    }
+    return nil;
+}
+- (void)deleteDraft {
+    NSURL *dir = [self draftDirectoryURLCreating:NO];
+    if (dir) [[NSFileManager defaultManager] removeItemAtURL:dir error:nil];
+}
+
+/// Called from init: a leftover draft means the last session left with
+/// unsaved edits — reopen on them, still unsaved, instead of silently
+/// dropping or silently saving them.
+- (void)recoverDraftIfPresent {
+    NSURL *draft = [self existingDraftURL];
+    if (draft) {
+        _audioURL = draft;
+        _hasUnsavedEdits = YES;
+    } else {
+        _audioURL = _originalAudioURL;
+        _hasUnsavedEdits = NO;
+    }
+}
+
+/// The entry as the editor should display it for the working audio:
+/// same identity/metadata, duration/size measured from the draft.
+/// Nothing here is persisted — the manifest still describes the
+/// original until Save.
+- (EZTTSManifestEntry *)workingEntryForAudioURL:(NSURL *)url dataLength:(NSUInteger)dataLength {
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
+    NSTimeInterval duration = CMTimeGetSeconds(asset.duration);
+    if (!isfinite(duration) || duration < 0) duration = self.entry.duration;
+    return [[EZTTSManifestEntry alloc] initWithUUID:self.entry.uuid
+                                             created:self.entry.created
+                                            provider:self.entry.provider
+                                           voiceName:self.entry.voiceName
+                                             voiceID:self.entry.voiceID
+                                               model:self.entry.model
+                                              prompt:self.entry.prompt
+                                             preview:self.entry.preview
+                                            filename:self.entry.filename
+                                        relativePath:self.entry.relativePath
+                                            duration:duration
+                                          sampleRate:self.entry.sampleRate
+                                            fileSize:dataLength
+                                            favorite:self.entry.isFavorite
+                                                tags:self.entry.tags
+                                            metadata:self.entry.metadata];
+}
+
+- (void)refreshSaveUI {
+    self.saveButtonItem.enabled = self.hasUnsavedEdits && !self.saveInProgress;
+    if (self.hasUnsavedEdits) {
+        [self.savedFeedbackTimer invalidate];
+        self.savedFeedbackTimer = nil;
+        self.unsavedLabel.text = NSLocalizedString(@"EZTTSEdit.UnsavedEdits", nil);
+        self.unsavedLabel.hidden = NO;
+    } else if (!self.savedFeedbackTimer) {
+        self.unsavedLabel.hidden = YES;
+    }
+    [self.view setNeedsLayout];
+}
+
+/// Every edit in this editor funnels through here. It now writes the
+/// DRAFT only: the library original is untouched until the user taps
+/// Save and picks Save as New or Overwrite Original. Unless the caller
+/// is Undo itself, the current working audio is snapshotted first so
+/// the edit can be walked back. Landing back on the original's exact
+/// bytes (e.g. undoing the only edit) clears the draft — nothing is
+/// unsaved anymore.
 - (void)replaceEditedAudioData:(NSData *)data
                      extension:(NSString *)extension
                     completion:(void (^)(EZTTSManifestEntry * _Nullable, NSError * _Nullable))completion {
@@ -262,36 +384,447 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
                snapshotForUndo:(BOOL)snapshotForUndo
                     completion:(void (^)(EZTTSManifestEntry * _Nullable, NSError * _Nullable))completion {
     if (snapshotForUndo) [self snapshotCurrentAudioForUndo];
+    // Only read the original when sizes match — equality is the
+    // undo-to-original case, everything else is a draft write.
+    NSNumber *originalSize = nil;
+    [self.originalAudioURL getResourceValue:&originalSize
+                                     forKey:NSURLFileSizeKey error:nil];
+    NSData *originalData = (originalSize &&
+        originalSize.unsignedLongLongValue == data.length)
+        ? [NSData dataWithContentsOfURL:self.originalAudioURL] : nil;
+    NSError *writeError = nil;
+    if (originalData && [data isEqualToData:originalData]) {
+        [self deleteDraft];
+        self.audioURL = self.originalAudioURL;
+        self.hasUnsavedEdits = NO;
+        self.pendingBackgroundLevel = nil;
+        self.pendingPlaybackRate = nil;
+    } else {
+        NSURL *dir = [self draftDirectoryURLCreating:YES];
+        NSString *ext = extension.length > 0 ? extension : @"m4a";
+        NSURL *draftURL = dir ? [dir URLByAppendingPathComponent:
+            [NSString stringWithFormat:@"draft.%@", ext]] : nil;
+        if (!draftURL || ![data writeToURL:draftURL options:NSDataWritingAtomic error:&writeError]) {
+            if (!writeError) {
+                writeError = [self errorWithCode:-44
+                                         message:NSLocalizedString(@"EZTTSEdit.CouldnTSaveEdits", nil)];
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, writeError); });
+            return;
+        }
+        // One draft file per clip, whatever container the last edit used.
+        for (NSURL *file in [[NSFileManager defaultManager]
+                 contentsOfDirectoryAtURL:dir includingPropertiesForKeys:nil options:0 error:nil]) {
+            if ([file.lastPathComponent hasPrefix:@"draft."] &&
+                ![file.lastPathComponent isEqualToString:draftURL.lastPathComponent]) {
+                [[NSFileManager defaultManager] removeItemAtURL:file error:nil];
+            }
+        }
+        self.audioURL = draftURL;
+        self.hasUnsavedEdits = YES;
+    }
+    self.clipEditGeneration++;
+    EZTTSManifestEntry *working = [self workingEntryForAudioURL:self.audioURL
+                                                     dataLength:data.length];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self refreshSaveUI];
+        completion(working, nil);
+    });
+}
+
+#pragma mark - Save / discard
+
+- (void)saveTapped:(id)sender {
+    if (!self.hasUnsavedEdits || self.saveInProgress) return;
+    __weak typeof(self) weakSelf = self;
+    [self presentChoiceCardWithTitle:NSLocalizedString(@"EZTTSEdit.SaveEdits", nil)
+                             message:nil
+                             buttons:@[
+        @{@"title": NSLocalizedString(@"EZTTSEdit.SaveAsNew", nil),
+          @"primary": @YES,
+          @"handler": ^{ [weakSelf performSaveAsNew]; }},
+        @{@"title": NSLocalizedString(@"EZTTSEdit.OverwriteOriginal", nil),
+          @"handler": ^{ [weakSelf performOverwriteOriginal]; }},
+        @{@"title": NSLocalizedString(@"EZTTSEdit.Cancel", nil),
+          @"handler": ^{ weakSelf.exitAfterSave = NO; }},
+    ]];
+}
+
+/// Metadata as it should land on save: staged level/rate applied.
+/// Save-as-new drops the scene-layer links — the mix is baked into the
+/// draft, and pointing the new entry at the original's dry layers
+/// would let a later background remix silently undo every other edit.
+- (NSDictionary<NSString *, id> *)metadataForSaveAsNew:(BOOL)asNew {
+    NSMutableDictionary<NSString *, id> *meta =
+        [self.entry.metadata mutableCopy] ?: [NSMutableDictionary dictionary];
+    if (self.pendingBackgroundLevel) meta[@"sceneBackgroundLevel"] = self.pendingBackgroundLevel;
+    if (self.pendingPlaybackRate) meta[@"playbackRate"] = self.pendingPlaybackRate;
+    if (asNew) {
+        [meta removeObjectsForKeys:@[@"sceneNarrationPath", @"sceneBackgroundPath",
+                                     @"sceneBackgroundLevel"]];
+        NSString *baseTitle = [meta[@"title"] isKindOfClass:NSString.class] &&
+            [meta[@"title"] length] > 0 ? meta[@"title"]
+            : (self.entry.preview.length > 0 ? self.entry.preview : self.entry.prompt);
+        if (baseTitle.length > 0) {
+            meta[@"title"] = [NSString stringWithFormat:
+                NSLocalizedString(@"EZTTSEdit.EditedTitleFormat", nil), baseTitle];
+        }
+    }
+    return meta;
+}
+
+- (void)finishSaveWithError:(NSError *)error {
+    self.saveInProgress = NO;
+    [self.exportSpinner stopAnimating];
+    [self refreshSaveUI];
+    if (error) {
+        self.exitAfterSave = NO;
+        __weak typeof(self) weakSelf = self;
+        [self presentChoiceCardWithTitle:NSLocalizedString(@"EZTTSEdit.CouldnTSaveEdits", nil)
+                                 message:error.localizedDescription
+                                 buttons:@[
+            @{@"title": NSLocalizedString(@"EZTTSEdit.OK", nil), @"primary": @YES,
+              @"handler": ^{ (void)weakSelf; }},
+        ]];
+        return;
+    }
+    // Brief "Saved" pill where the unsaved pill sat.
+    self.unsavedLabel.text = NSLocalizedString(@"EZSounds.Saved", nil);
+    self.unsavedLabel.hidden = NO;
+    [self.savedFeedbackTimer invalidate];
+    __weak typeof(self) weakSelf = self;
+    self.savedFeedbackTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:NO
+        block:^(NSTimer *timer) {
+            weakSelf.savedFeedbackTimer = nil;
+            [weakSelf refreshSaveUI];
+        }];
+    [self.view setNeedsLayout];
+    if (self.exitAfterSave) {
+        self.exitAfterSave = NO;
+        [self leaveEditor];
+    }
+}
+
+/// Commit the draft as a brand-new library entry and keep editing
+/// THAT entry; the original is untouched.
+- (void)performSaveAsNew {
+    NSData *data = [NSData dataWithContentsOfURL:self.audioURL];
+    if (!data.length) {
+        [self finishSaveWithError:[self errorWithCode:-45
+            message:NSLocalizedString(@"EZTTSEdit.ThatClipSAudioFileCould", nil)]];
+        return;
+    }
+    self.saveInProgress = YES;
+    [self refreshSaveUI];
+    [self.exportSpinner startAnimating];
+    NSString *ext = self.audioURL.pathExtension.length > 0 ? self.audioURL.pathExtension : @"m4a";
+    NSDictionary<NSString *, id> *metadata = [self metadataForSaveAsNew:YES];
+    __weak typeof(self) weakSelf = self;
+    if (self.soundEntry) {
+        [[EZSoundLibraryManager sharedManager] saveAudioData:data
+                                                      prompt:self.entry.prompt ?: @""
+                                                    provider:self.entry.provider ?: @"import"
+                                                       model:self.entry.model
+                                                   extension:ext
+                                                    metadata:metadata
+                                                  completion:^(EZSoundManifestEntry *saved, NSError *error) {
+            if (!saved) { [weakSelf finishSaveWithError:error]; return; }
+            [weakSelf deleteDraft]; // under the original's uuid, before the swap
+            weakSelf.soundEntry = saved;
+            weakSelf.entry = [weakSelf mirrorEntryForSoundEntry:saved];
+            weakSelf.originalAudioURL =
+                [[EZSoundLibraryManager sharedManager] absoluteURLForEntry:saved];
+            [weakSelf adoptSavedAudio];
+        }];
+        return;
+    }
+    [[EZTTSLibraryManager sharedManager] saveAudioData:data
+                                                prompt:self.entry.prompt ?: @""
+                                             voiceName:self.entry.voiceName
+                                               voiceID:self.entry.voiceID
+                                              provider:self.entry.provider ?: @"import"
+                                                 model:self.entry.model
+                                             extension:ext
+                                              metadata:metadata
+                                            completion:^(EZTTSManifestEntry *saved, NSError *error) {
+        if (!saved) { [weakSelf finishSaveWithError:error]; return; }
+        [weakSelf deleteDraft]; // under the original's uuid, before the swap
+        weakSelf.entry = saved;
+        weakSelf.originalAudioURL =
+            [[EZTTSLibraryManager sharedManager] absoluteURLForEntry:saved];
+        [weakSelf adoptSavedAudio];
+    }];
+}
+
+/// Commit the draft over the original entry (same position, title,
+/// favorite). The pre-edit undo snapshots stay, so even an overwrite
+/// can be walked back from the editor.
+- (void)performOverwriteOriginal {
+    NSData *data = [NSData dataWithContentsOfURL:self.audioURL];
+    if (!data.length) {
+        [self finishSaveWithError:[self errorWithCode:-46
+            message:NSLocalizedString(@"EZTTSEdit.ThatClipSAudioFileCould", nil)]];
+        return;
+    }
+    self.saveInProgress = YES;
+    [self refreshSaveUI];
+    [self.exportSpinner startAnimating];
+    NSString *ext = self.audioURL.pathExtension.length > 0 ? self.audioURL.pathExtension : @"m4a";
+    __weak typeof(self) weakSelf = self;
+    void (^applyPendingMetadata)(void) = ^{
+        // Staged metadata lands only now, with the audio it describes.
+        if (weakSelf.pendingBackgroundLevel && !weakSelf.soundEntry) {
+            [[EZTTSLibraryManager sharedManager]
+                setSceneBackgroundLevel:weakSelf.pendingBackgroundLevel.floatValue
+                           forClipUUID:weakSelf.entry.uuid completion:nil];
+        }
+        if (weakSelf.pendingPlaybackRate) {
+            [weakSelf persistPlaybackRateNow:weakSelf.pendingPlaybackRate.floatValue];
+        }
+    };
     if (self.soundEntry) {
         [[EZSoundLibraryManager sharedManager] replaceAudioForSoundUUID:self.soundEntry.uuid
                                                                  withData:data
-                                                                extension:extension
+                                                                extension:ext
                                                                completion:^(EZSoundManifestEntry *updated, NSError *error) {
-            if (updated) {
-                self.clipEditGeneration++;
-                self.soundEntry = updated;
-                self.audioURL = [[EZSoundLibraryManager sharedManager] absoluteURLForEntry:updated];
-            }
-            completion(updated ? [self mirrorEntryForSoundEntry:updated] : nil, error);
+            if (!updated) { [weakSelf finishSaveWithError:error]; return; }
+            weakSelf.soundEntry = updated;
+            weakSelf.entry = [weakSelf mirrorEntryForSoundEntry:updated];
+            weakSelf.originalAudioURL =
+                [[EZSoundLibraryManager sharedManager] absoluteURLForEntry:updated];
+            applyPendingMetadata();
+            [weakSelf adoptSavedAudio];
         }];
         return;
     }
     [[EZTTSLibraryManager sharedManager] replaceAudioForClipUUID:self.entry.uuid
                                                           withData:data
-                                                         extension:extension
+                                                         extension:ext
                                                         completion:^(EZTTSManifestEntry *updated, NSError *error) {
-        if (updated) {
-            self.clipEditGeneration++;
-            self.audioURL = [[EZTTSLibraryManager sharedManager] absoluteURLForEntry:updated];
-        }
-        completion(updated, error);
+        if (!updated) { [weakSelf finishSaveWithError:error]; return; }
+        weakSelf.entry = updated;
+        weakSelf.originalAudioURL =
+            [[EZTTSLibraryManager sharedManager] absoluteURLForEntry:updated];
+        applyPendingMetadata();
+        [weakSelf adoptSavedAudio];
     }];
 }
 
-#pragma mark - Undo (in-place edits)
+/// After either save: the saved file is the new original, the draft
+/// and staged metadata are gone, and the editor is clean.
+- (void)adoptSavedAudio {
+    [self deleteDraft];
+    self.audioURL = self.originalAudioURL;
+    self.hasUnsavedEdits = NO;
+    self.pendingBackgroundLevel = nil;
+    self.pendingPlaybackRate = nil;
+    self.clipEditGeneration++;
+    [self.previewPlayer stop];
+    self.previewPlayer = nil;
+    [self stopPlaybackTimer];
+    [self loadWaveform];
+    [self refreshUndoButton];
+    [self updatePlayhead];
+    [self refreshTransportBar];
+    [self finishSaveWithError:nil];
+}
+
+/// Throw the draft (and its undo trail) away and return to the
+/// original. Only ever reached from the discard confirmation.
+- (void)discardUnsavedEdits {
+    [self deleteDraft];
+    NSURL *undoDir = [self undoDirectoryURLCreating:NO];
+    if (undoDir) [[NSFileManager defaultManager] removeItemAtURL:undoDir error:nil];
+    self.audioURL = self.originalAudioURL;
+    self.hasUnsavedEdits = NO;
+    self.pendingBackgroundLevel = nil;
+    self.pendingPlaybackRate = nil;
+    self.clipEditGeneration++;
+    NSData *originalData = self.originalAudioURL
+        ? [NSData dataWithContentsOfURL:self.originalAudioURL] : nil;
+    self.entry = [self workingEntryForAudioURL:self.originalAudioURL
+                                    dataLength:originalData.length];
+    [self.previewPlayer stop];
+    self.previewPlayer = nil;
+    [self stopPlaybackTimer];
+    [self loadWaveform];
+    [self refreshUndoButton];
+    [self updatePlayhead];
+    [self refreshTransportBar];
+    [self refreshSaveUI];
+}
+
+- (void)leaveEditor {
+    if (self.navigationController.viewControllers.count > 1) {
+        [self.navigationController popViewControllerAnimated:YES];
+    } else if (self.presentingViewController) {
+        [self dismissViewControllerAnimated:YES completion:nil];
+    }
+}
+
+/// Back button: leaving with unsaved edits asks first, in the app's
+/// own styled card — Keep Editing, Save (either kind, then leave), or
+/// Discard. The draft is on disk either way, so even a force-quit
+/// here recovers the edits next open; Discard is the only way they die.
+- (void)backTapped:(id)sender {
+    if (self.overdubRecorder.isRecording) [self stopOverdubRecording];
+    if (!self.hasUnsavedEdits) {
+        [self leaveEditor];
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [self presentChoiceCardWithTitle:NSLocalizedString(@"EZTTSEdit.UnsavedEdits", nil)
+                             message:NSLocalizedString(@"EZTTSEdit.UnsavedEditsMessage", nil)
+                             buttons:@[
+        @{@"title": NSLocalizedString(@"EZFileExplorer.Editor.KeepEditing", nil),
+          @"primary": @YES, @"handler": ^{ (void)weakSelf; }},
+        @{@"title": NSLocalizedString(@"EZTTSLib.Save", nil),
+          @"handler": ^{
+              weakSelf.exitAfterSave = YES;
+              [weakSelf saveTapped:nil];
+          }},
+        @{@"title": NSLocalizedString(@"EZFileExplorer.Editor.Discard", nil),
+          @"destructive": @YES,
+          @"handler": ^{
+              [weakSelf discardUnsavedEdits];
+              [weakSelf leaveEditor];
+          }},
+    ]];
+}
+
+#pragma mark - Styled choice card
+
+/// Dim + card + full-width buttons in the editor's gold-on-navy
+/// language. Buttons: dictionaries of title / primary / destructive /
+/// handler. Tapping the dim cancels (no handler runs).
+- (void)presentChoiceCardWithTitle:(NSString *)title
+                           message:(nullable NSString *)message
+                           buttons:(NSArray<NSDictionary *> *)buttons {
+    [self dismissChoiceCard];
+    NSMutableArray<void (^)(void)> *handlers = [NSMutableArray array];
+    for (NSDictionary *button in buttons) {
+        void (^handler)(void) = button[@"handler"];
+        [handlers addObject:handler ?: ^{ }];
+    }
+    self.choiceHandlers = handlers;
+
+    UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.55];
+    [overlay addGestureRecognizer:[[UITapGestureRecognizer alloc]
+        initWithTarget:self action:@selector(choiceOverlayTapped:)]];
+    self.choiceOverlay = overlay;
+
+    UIView *card = [[UIView alloc] init];
+    card.backgroundColor = [EZTheme cardColor];
+    card.layer.cornerRadius = 18;
+    card.layer.borderWidth = 1.0;
+    card.layer.borderColor = [EZEditElectricBlue() colorWithAlphaComponent:0.35].CGColor;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [overlay addSubview:card];
+
+    UILabel *titleLabel = [[UILabel alloc] init];
+    titleLabel.text = title;
+    titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    titleLabel.textColor = [EZTheme primaryTextColor];
+    titleLabel.textAlignment = NSTextAlignmentCenter;
+    titleLabel.numberOfLines = 0;
+    titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:titleLabel];
+
+    UILabel *messageLabel = [[UILabel alloc] init];
+    messageLabel.text = message;
+    messageLabel.font = [UIFont systemFontOfSize:14];
+    messageLabel.textColor = [EZTheme secondaryTextColor];
+    messageLabel.textAlignment = NSTextAlignmentCenter;
+    messageLabel.numberOfLines = 0;
+    messageLabel.hidden = message.length == 0;
+    messageLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:messageLabel];
+
+    UIStackView *stack = [[UIStackView alloc] init];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 10;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:stack];
+
+    [buttons enumerateObjectsUsingBlock:^(NSDictionary *spec, NSUInteger idx, BOOL *stop) {
+        UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+        button.tag = (NSInteger)idx;
+        BOOL primary = [spec[@"primary"] boolValue];
+        BOOL destructive = [spec[@"destructive"] boolValue];
+        UIButtonConfiguration *config = primary
+            ? [UIButtonConfiguration filledButtonConfiguration]
+            : [UIButtonConfiguration tintedButtonConfiguration];
+        config.title = spec[@"title"];
+        config.cornerStyle = UIButtonConfigurationCornerStyleLarge;
+        config.contentInsets = NSDirectionalEdgeInsetsMake(12, 16, 12, 16);
+        UIColor *accent = destructive ? [UIColor systemRedColor] : EZEditElectricBlue();
+        config.baseBackgroundColor = primary ? accent
+            : [accent colorWithAlphaComponent:0.16];
+        config.baseForegroundColor = primary ? [UIColor blackColor] : accent;
+        button.configuration = config;
+        button.titleLabel.numberOfLines = 0;
+        button.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+        button.titleLabel.textAlignment = NSTextAlignmentCenter;
+        [button addTarget:self action:@selector(choiceButtonTapped:)
+         forControlEvents:UIControlEventTouchUpInside];
+        [stack addArrangedSubview:button];
+    }];
+
+    NSLayoutConstraint *cardWidth =
+        [card.widthAnchor constraintEqualToConstant:340];
+    cardWidth.priority = UILayoutPriorityDefaultHigh;
+    [NSLayoutConstraint activateConstraints:@[
+        cardWidth,
+        [card.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+        [card.leadingAnchor constraintGreaterThanOrEqualToAnchor:overlay.leadingAnchor constant:28],
+        [card.trailingAnchor constraintLessThanOrEqualToAnchor:overlay.trailingAnchor constant:-28],
+        [card.widthAnchor constraintLessThanOrEqualToConstant:380],
+        [titleLabel.topAnchor constraintEqualToAnchor:card.topAnchor constant:20],
+        [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [titleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [messageLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor
+                                               constant:message.length > 0 ? 8 : 0],
+        [messageLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [messageLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [stack.topAnchor constraintEqualToAnchor:messageLabel.bottomAnchor constant:18],
+        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [stack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-20],
+    ]];
+
+    overlay.alpha = 0;
+    [self.view addSubview:overlay];
+    [UIView animateWithDuration:0.2 animations:^{ overlay.alpha = 1; }];
+}
+- (void)dismissChoiceCard {
+    [self.choiceOverlay removeFromSuperview];
+    self.choiceOverlay = nil;
+    self.choiceHandlers = nil;
+}
+- (void)choiceOverlayTapped:(UITapGestureRecognizer *)gesture {
+    if (gesture.view == self.choiceOverlay &&
+        [gesture locationInView:self.choiceOverlay].y >= 0 &&
+        gesture.view.subviews.count > 0 &&
+        !CGRectContainsPoint(gesture.view.subviews.firstObject.frame,
+                             [gesture locationInView:self.choiceOverlay])) {
+        self.exitAfterSave = NO;
+        [self dismissChoiceCard];
+    }
+}
+- (void)choiceButtonTapped:(UIButton *)button {
+    void (^handler)(void) = button.tag < (NSInteger)self.choiceHandlers.count
+        ? self.choiceHandlers[button.tag] : nil;
+    [self dismissChoiceCard];
+    if (handler) handler();
+}
+
+#pragma mark - Undo (draft edits)
 
 /// On-disk undo history for this clip: the audio as it was before each
-/// in-place edit, oldest first, kept in a subfolder of the host library's
+/// draft edit, oldest first, kept in a subfolder of the host library's
 /// root (both libraries index by manifest, so the extra folder is invisible
 /// to them). Survives leaving the editor; capped at kEZClipUndoMaxSnapshots.
 - (NSURL *)undoDirectoryURLCreating:(BOOL)create {
@@ -381,11 +914,23 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     }];
 }
 
+/// Stages the legacy playback-rate metadata ("playbackRate") with the
+/// draft while edits are unsaved — it lands on Save, and Discard drops
+/// it with the audio it describes. With a clean editor there is no
+/// draft to stage into, so it persists immediately as before.
+- (void)persistPlaybackRate:(float)rate {
+    if (self.hasUnsavedEdits) {
+        self.pendingPlaybackRate = @(rate);
+        return;
+    }
+    [self persistPlaybackRateNow:rate];
+}
+
 /// Persists the legacy playback-rate metadata ("playbackRate"). The editor
 /// now bakes speed into the audio itself (see handleSpeedApplyTapped)
 /// and keeps this cleared to 1.0 so list playback never applies a rate
 /// twice; the managers still honor it for clips saved before the bake.
-- (void)persistPlaybackRate:(float)rate {
+- (void)persistPlaybackRateNow:(float)rate {
     if (self.soundEntry) {
         [[EZSoundLibraryManager sharedManager] setPlaybackRate:rate
                                                   forSoundUUID:self.soundEntry.uuid
@@ -475,24 +1020,67 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     self.promptCopiedLabel.hidden = YES;
     self.promptCopiedLabel.userInteractionEnabled = NO;
     [self.promptContainer addSubview:self.promptCopiedLabel];
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"square.and.arrow.up"]
+    self.exportButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"square.and.arrow.up"]
                                                                                style:UIBarButtonItemStylePlain
                                                                               target:self
                                                                               action:@selector(exportTapped:)];
-    self.navigationItem.rightBarButtonItem.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.ExportClip", nil);
-    self.navigationItem.rightBarButtonItem.tintColor = EZEditElectricBlue();
+    self.exportButtonItem.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.ExportClip", nil);
+    self.exportButtonItem.tintColor = EZEditElectricBlue();
+    // Save is the only way edits reach the library; it stays disabled
+    // until the draft differs from the original.
+    self.saveButtonItem = [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZTTSLib.Save", nil)
+                                                           style:UIBarButtonItemStyleDone
+                                                          target:self
+                                                          action:@selector(saveTapped:)];
+    self.saveButtonItem.tintColor = EZEditElectricBlue();
+    self.navigationItem.rightBarButtonItems = @[self.saveButtonItem, self.exportButtonItem];
     self.navigationItem.standardAppearance = [EZTheme navigationBarAppearance];
     self.navigationItem.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
     self.navigationController.navigationBar.tintColor = [EZTheme goldColor];
-    self.navigationItem.leftItemsSupplementBackButton = YES;
+    // Custom back button (instead of the system one) so leaving with
+    // unsaved edits can ask Keep Editing / Save / Discard first. The
+    // edge-swipe pop is already disabled in viewWillAppear.
+    self.navigationItem.hidesBackButton = YES;
+    UIBarButtonItem *backButtonItem = [[UIBarButtonItem alloc]
+        initWithImage:[UIImage systemImageNamed:@"chevron.left"
+                              withConfiguration:[UIImageSymbolConfiguration
+                                  configurationWithPointSize:17 weight:UIImageSymbolWeightSemibold]]
+                style:UIBarButtonItemStylePlain
+               target:self
+               action:@selector(backTapped:)];
+    backButtonItem.accessibilityLabel = NSLocalizedString(@"EZTutorial.Back", nil);
+    backButtonItem.tintColor = EZEditElectricBlue();
     self.undoButtonItem = [[UIBarButtonItem alloc]
         initWithImage:[UIImage systemImageNamed:@"arrow.uturn.backward"]
                 style:UIBarButtonItemStylePlain
                target:self
                action:@selector(handleUndoTapped)];
     self.undoButtonItem.accessibilityLabel = NSLocalizedString(@"EZTTSEdit.UndoLastEdit", nil);
-    self.navigationItem.leftBarButtonItem = self.undoButtonItem;
+    self.navigationItem.leftBarButtonItems = @[backButtonItem, self.undoButtonItem];
     [self refreshUndoButton];
+
+    // "Unsaved edits" pill floating over the bottom of the editor
+    // while the draft is dirty (also how a recovered draft announces
+    // itself on open); flips to "Saved" briefly after a save.
+    self.unsavedLabel = [[UILabel alloc] init];
+    self.unsavedLabel.text = NSLocalizedString(@"EZTTSEdit.UnsavedEdits", nil);
+    self.unsavedLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    self.unsavedLabel.textColor = [UIColor blackColor];
+    self.unsavedLabel.textAlignment = NSTextAlignmentCenter;
+    self.unsavedLabel.backgroundColor = EZEditElectricBlue();
+    self.unsavedLabel.layer.cornerRadius = 14;
+    self.unsavedLabel.layer.masksToBounds = YES;
+    self.unsavedLabel.userInteractionEnabled = NO;
+    self.unsavedLabel.hidden = YES;
+    [self.view addSubview:self.unsavedLabel];
+    if (self.hasUnsavedEdits) {
+        // Recovered draft: duration/size on screen describe the draft,
+        // not the untouched original in the library.
+        NSData *draftData = [NSData dataWithContentsOfURL:self.audioURL];
+        self.entry = [self workingEntryForAudioURL:self.audioURL
+                                        dataLength:draftData.length];
+    }
+    [self refreshSaveUI];
 
     // Waveform sits directly under the prompt text now — it's the most important thing
     // on this screen, so it gets first billing.
@@ -632,9 +1220,27 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 }
 
 - (void)exportTappedNow {
-    NSURL *exportURL = self.soundEntry
-        ? [[EZSoundLibraryManager sharedManager] exportURLForSoundWithUUID:self.soundEntry.uuid]
-        : [[EZTTSLibraryManager sharedManager] exportURLForClipWithUUID:self.entry.uuid];
+    // Export what you hear: with unsaved edits that is the draft,
+    // copied out under the clip's own filename (never "draft.caf").
+    // Exporting does not save — the draft stays unsaved.
+    NSURL *exportURL = nil;
+    if (self.hasUnsavedEdits) {
+        NSString *name = self.entry.filename.length > 0
+            ? [self.entry.filename.stringByDeletingPathExtension
+                  stringByAppendingPathExtension:self.audioURL.pathExtension ?: @"m4a"]
+            : self.audioURL.lastPathComponent;
+        NSURL *tempURL = [NSURL fileURLWithPath:
+            [NSTemporaryDirectory() stringByAppendingPathComponent:name]];
+        [[NSFileManager defaultManager] removeItemAtURL:tempURL error:nil];
+        if ([[NSFileManager defaultManager] copyItemAtURL:self.audioURL
+                                                    toURL:tempURL error:nil]) {
+            exportURL = tempURL;
+        }
+    } else {
+        exportURL = self.soundEntry
+            ? [[EZSoundLibraryManager sharedManager] exportURLForSoundWithUUID:self.soundEntry.uuid]
+            : [[EZTTSLibraryManager sharedManager] exportURLForClipWithUUID:self.entry.uuid];
+    }
     if (!exportURL) {
         [self presentErrorAlert:[self errorWithCode:-43 message:NSLocalizedString(@"EZTTSEdit.ThatClipSAudioFileCould", nil)] title:NSLocalizedString(@"EZTTSEdit.CouldnTExportClip", nil)];
         return;
@@ -643,7 +1249,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
                                                                              applicationActivities:nil];
     // Required on iPad — presented as a popover there, anchored to the bar button.
     if (activityVC.popoverPresentationController) {
-        activityVC.popoverPresentationController.barButtonItem = self.navigationItem.rightBarButtonItem;
+        activityVC.popoverPresentationController.barButtonItem = self.exportButtonItem;
     }
     [self presentViewController:activityVC animated:YES completion:nil];
 }
@@ -1008,7 +1614,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 
 - (void)setupBackgroundAudioSection {
     self.backgroundSectionLabel = [self sectionHeaderLabel];
-    self.backgroundSectionLabel.text = NSLocalizedString(@"EZTTSEdit.BackgroundAudioSavesToThisClip", nil);
+    self.backgroundSectionLabel.text = NSLocalizedString(@"EZTTSEdit.BackgroundAudio", nil);
     [self.scrollView addSubview:self.backgroundSectionLabel];
     self.backgroundLevelLabel = [[UILabel alloc] init];
     self.backgroundLevelLabel.adjustsFontSizeToFitWidth = YES;
@@ -1047,12 +1653,13 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
             return;
         }
         [self replaceEditedAudioData:audioData extension:@"m4a" completion:^(EZTTSManifestEntry *entry, NSError *replaceError) {
-            if (replaceError) { slider.enabled = YES; [self.exportSpinner stopAnimating]; [self presentErrorAlert:replaceError title:NSLocalizedString(@"EZTTSEdit.CouldnTUpdateBackgroundAudio", nil)]; return; }
-            [[EZTTSLibraryManager sharedManager] setSceneBackgroundLevel:slider.value forClipUUID:self.entry.uuid completion:^(EZTTSManifestEntry *updated, NSError *metadataError) {
-                slider.enabled = YES; [self.exportSpinner stopAnimating];
-                if (metadataError) { [self presentErrorAlert:metadataError title:NSLocalizedString(@"EZTTSEdit.CouldnTSaveBackgroundLevel", nil)]; return; }
-                self.entry = updated; [self.previewPlayer stop]; self.previewPlayer = nil; [self stopPlaybackTimer]; [self loadWaveform]; [self refreshUndoButton]; [self updatePlayhead]; [self refreshTransportBar];
-            }];
+            slider.enabled = YES; [self.exportSpinner stopAnimating];
+            if (replaceError) { [self presentErrorAlert:replaceError title:NSLocalizedString(@"EZTTSEdit.CouldnTUpdateBackgroundAudio", nil)]; return; }
+            // The remix is a draft edit like any other: the level is
+            // staged with it and only persists on Save.
+            self.pendingBackgroundLevel = @(slider.value);
+            if (entry) self.entry = entry;
+            [self.previewPlayer stop]; self.previewPlayer = nil; [self stopPlaybackTimer]; [self loadWaveform]; [self refreshUndoButton]; [self updatePlayhead]; [self refreshTransportBar];
         }];
     }];
 }
@@ -1205,9 +1812,9 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 #pragma mark - Normalize (real peak analysis + gain applied only within the selection)
 
 - (void)handleNormalizeTapped {
-    // Every edit in this editor applies to this clip in place now (the
-    // pre-edit audio is snapshotted for Undo), so there is no save-as-new
-    // choice to offer — partial selections work exactly like full ones.
+    // Every edit in this editor lands in the draft (the pre-edit audio
+    // is snapshotted for Undo); Save offers Save as New or Overwrite
+    // Original — partial selections work exactly like full ones.
     [self performNormalizeStart:self.rangeSelector.startFraction
                             end:self.rangeSelector.endFraction];
 }
@@ -1487,9 +2094,10 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
             [self refreshUndoButton];
             return;
         }
-        // Every edit lands on this same clip now: sync the screen with the
-        // updated entry and redraw the waveform. No confirmation alert —
-        // the change is simply there, and Undo can walk it back.
+        // Every edit lands in the draft: sync the screen with the
+        // working entry and redraw the waveform. No confirmation —
+        // the change is simply there (unsaved until Save), and Undo
+        // can walk it back.
         if (entry) self.entry = entry;
         if (self.resetSelectionAfterEdit) {
             self.resetSelectionAfterEdit = NO;
@@ -3702,6 +4310,20 @@ static const NSUInteger kEZNoiseHop = 512;
     y += 28;
 
     self.scrollView.contentSize = CGSizeMake(self.view.bounds.size.width, y);
+
+    if (!self.unsavedLabel.hidden) {
+        CGFloat pillWidth = ceil([self.unsavedLabel sizeThatFits:
+            CGSizeMake(CGFLOAT_MAX, 28)].width) + 28;
+        self.unsavedLabel.frame = CGRectMake(
+            (self.view.bounds.size.width - pillWidth) / 2.0,
+            self.view.bounds.size.height - self.view.safeAreaInsets.bottom - 44,
+            pillWidth, 28);
+        [self.view bringSubviewToFront:self.unsavedLabel];
+    }
+    if (self.choiceOverlay) {
+        self.choiceOverlay.frame = self.view.bounds;
+        [self.view bringSubviewToFront:self.choiceOverlay];
+    }
 }
 
 @end

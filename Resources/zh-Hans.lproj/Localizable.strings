@@ -2968,3 +2968,13 @@
 "EZMusicVideo.SavedInGallery" = "已保存到图库";
 "EZMusicVideo.FileMissing" = "视频文件已不在此设备上";
 "EZMusicVideo.StoppedChatChanged" = "[系统：对话已更改，音乐视频请求已停止。请在原对话中重新发送。]";
+
+"EZTTSEdit.SaveEdits" = "保存编辑";
+"EZTTSEdit.SaveAsNew" = "另存为新文件";
+"EZTTSEdit.OverwriteOriginal" = "覆盖原文件";
+"EZTTSEdit.UnsavedEdits" = "未保存的编辑";
+"EZTTSEdit.UnsavedEditsMessage" = "您的编辑尚未保存。要保存、放弃，还是继续编辑？";
+"EZTTSEdit.CouldnTSaveEdits" = "无法保存编辑";
+"EZTTSEdit.EditedTitleFormat" = "%@（已编辑）";
+"EZTTSEdit.BackgroundAudio" = "背景音频";
+"EZTTSEdit.OK" = "好";

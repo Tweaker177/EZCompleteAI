@@ -2968,3 +2968,13 @@
 "EZMusicVideo.SavedInGallery" = "ギャラリーに保存済み";
 "EZMusicVideo.FileMissing" = "動画ファイルはこのデバイスにありません";
 "EZMusicVideo.StoppedChatChanged" = "[システム: 会話が変わったためミュージックビデオ依頼を停止しました。元のチャットで再送してください。]";
+
+"EZTTSEdit.SaveEdits" = "編集を保存";
+"EZTTSEdit.SaveAsNew" = "新規として保存";
+"EZTTSEdit.OverwriteOriginal" = "元のファイルを上書き";
+"EZTTSEdit.UnsavedEdits" = "未保存の編集";
+"EZTTSEdit.UnsavedEditsMessage" = "編集はまだ保存されていません。保存しますか、破棄しますか、それとも編集を続けますか？";
+"EZTTSEdit.CouldnTSaveEdits" = "編集を保存できませんでした";
+"EZTTSEdit.EditedTitleFormat" = "%@（編集済み）";
+"EZTTSEdit.BackgroundAudio" = "背景オーディオ";
+"EZTTSEdit.OK" = "OK";

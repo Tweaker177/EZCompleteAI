@@ -2968,3 +2968,13 @@
 "EZMusicVideo.SavedInGallery" = "Đã lưu vào thư viện";
 "EZMusicVideo.FileMissing" = "Tệp video không còn trên thiết bị này";
 "EZMusicVideo.StoppedChatChanged" = "[Hệ thống: Yêu cầu video nhạc đã dừng vì cuộc trò chuyện thay đổi. Gửi lại trong cuộc trò chuyện gốc.]";
+
+"EZTTSEdit.SaveEdits" = "Lưu chỉnh sửa";
+"EZTTSEdit.SaveAsNew" = "Lưu thành mới";
+"EZTTSEdit.OverwriteOriginal" = "Ghi đè bản gốc";
+"EZTTSEdit.UnsavedEdits" = "Chỉnh sửa chưa lưu";
+"EZTTSEdit.UnsavedEditsMessage" = "Chỉnh sửa của bạn chưa được lưu. Lưu, hủy bỏ, hay tiếp tục chỉnh sửa?";
+"EZTTSEdit.CouldnTSaveEdits" = "Không thể lưu chỉnh sửa";
+"EZTTSEdit.EditedTitleFormat" = "%@ (đã chỉnh sửa)";
+"EZTTSEdit.BackgroundAudio" = "ÂM THANH NỀN";
+"EZTTSEdit.OK" = "OK";

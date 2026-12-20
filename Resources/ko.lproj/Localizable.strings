@@ -2983,3 +2983,13 @@
 "EZMusicVideo.SavedInGallery" = "갤러리에 저장됨";
 "EZMusicVideo.FileMissing" = "비디오 파일이 더 이상 이 기기에 없음";
 "EZMusicVideo.StoppedChatChanged" = "[시스템: 대화가 바뀌어 뮤직비디오 요청이 중단됨. 원래 채팅에서 다시 보내세요.]";
+
+"EZTTSEdit.SaveEdits" = "편집 저장";
+"EZTTSEdit.SaveAsNew" = "새로 저장";
+"EZTTSEdit.OverwriteOriginal" = "원본 덮어쓰기";
+"EZTTSEdit.UnsavedEdits" = "저장되지 않은 편집";
+"EZTTSEdit.UnsavedEditsMessage" = "편집 내용이 아직 저장되지 않았습니다. 저장할까요, 버릴까요, 계속 편집할까요?";
+"EZTTSEdit.CouldnTSaveEdits" = "편집을 저장할 수 없습니다";
+"EZTTSEdit.EditedTitleFormat" = "%@ (편집됨)";
+"EZTTSEdit.BackgroundAudio" = "배경 오디오";
+"EZTTSEdit.OK" = "확인";
