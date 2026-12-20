@@ -12,6 +12,7 @@
 #import "EZEntitlementManager.h"
 #import "EZImageSettingsViewController.h"
 #import "EZPhotoGalleryAnalysisService.h"
+#import "EZImageAttachmentPreparer.h"
 #import "EZSupabaseConfig.h"
 #import "EZMusicService.h"
 #import "EZMusicVideoRenderer.h"
@@ -47,6 +48,9 @@ static NSInteger const kDefaultColumns  = 3;
 static NSString *const kGalleryImagePromptsKey = @"EZGalleryImagePrompts";
 static NSString *const kGalleryDigestCacheDefaultsKey = @"EZPhotoGalleryDigestCacheV1";
 static NSUInteger const kMaxImageEditSources = 4;
+// Combined raw-byte budget for one edit upload (sources + composite).
+// Base64 inflates by 4/3, so 18 MB raw stays under a 25 MB request body.
+static NSUInteger const kMaxImageEditPayloadBytes = 18 * 1024 * 1024;
 
 // The gallery is a working surface, not a transient picker.  Keep its sheet at
 // the top of the screen and require its explicit close control to dismiss it.
@@ -1731,22 +1735,66 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         [self startProcessingAnimation];
         __weak typeof(self) weakSelf = self;
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            NSMutableArray<NSString *> *encoded = [NSMutableArray array];
+            NSMutableArray<NSData *> *sourceData = [NSMutableArray array];
             for (UIImage *sourceImage in payloadSources) {
                 NSData *imageData = [weakSelf PNGDataForImage:sourceImage];
-                if (imageData.length > 0) {
-                    [encoded addObject:[imageData base64EncodedStringWithOptions:0]];
-                }
+                if (imageData.length > 0) [sourceData addObject:imageData];
             }
-            NSString *compatibility = nil;
+            NSData *compositeData = nil;
             if (payloadSources.count > 1) {
                 // Composite needs the source list; rebuild it from the
                 // snapshot rather than touching main-thread state here.
                 UIImage *composite = [weakSelf compositeImageForSources:payloadSources];
-                NSData *compositeData = [weakSelf PNGDataForImage:composite];
-                if (compositeData.length > 0) {
-                    compatibility = [compositeData base64EncodedStringWithOptions:0];
+                compositeData = [weakSelf PNGDataForImage:composite];
+                if (compositeData.length == 0) compositeData = nil;
+            }
+            // Four 2048px PNGs plus the composite can blow past 25 MB
+            // combined (base64 included) and OOM the server. When the
+            // total exceeds the budget, compress the whole set to JPEG
+            // under it — same preparer/budgeting the chat path uses.
+            // Under budget, the PNGs ship untouched.
+            NSMutableArray<NSData *> *payloadData = [sourceData mutableCopy];
+            if (compositeData) [payloadData addObject:compositeData];
+            NSUInteger totalBytes = 0;
+            for (NSData *data in payloadData) totalBytes += data.length;
+            if (totalBytes > kMaxImageEditPayloadBytes && payloadData.count > 0) {
+                NSMutableArray<NSString *> *extensions =
+                    [NSMutableArray arrayWithCapacity:payloadData.count];
+                for (NSUInteger i = 0; i < payloadData.count; i++) {
+                    [extensions addObject:@"png"];
                 }
+                NSUInteger budget = kMaxImageEditPayloadBytes;
+                while (budget >= 1024 * 1024) {
+                    NSArray<NSDictionary<NSString *, id> *> *prepared =
+                        [EZImageAttachmentPreparer preparedImagesFromData:payloadData
+                                                               extensions:extensions
+                                                    maximumTotalByteCount:budget
+                                                                    error:nil];
+                    if (prepared.count != payloadData.count) break;
+                    NSMutableArray<NSData *> *compressed =
+                        [NSMutableArray arrayWithCapacity:prepared.count];
+                    NSUInteger compressedTotal = 0;
+                    for (NSDictionary<NSString *, id> *item in prepared) {
+                        NSData *data = item[@"data"];
+                        [compressed addObject:data ?: [NSData data]];
+                        compressedTotal += data.length;
+                    }
+                    payloadData = compressed;
+                    if (compressedTotal <= kMaxImageEditPayloadBytes) break;
+                    budget /= 2;
+                }
+            }
+            NSMutableArray<NSString *> *encoded = [NSMutableArray array];
+            NSUInteger sourceCount = MIN(sourceData.count, payloadData.count);
+            for (NSUInteger i = 0; i < sourceCount; i++) {
+                if (payloadData[i].length > 0) {
+                    [encoded addObject:[payloadData[i] base64EncodedStringWithOptions:0]];
+                }
+            }
+            NSString *compatibility = nil;
+            if (compositeData && payloadData.count > sourceData.count &&
+                payloadData.lastObject.length > 0) {
+                compatibility = [payloadData.lastObject base64EncodedStringWithOptions:0];
             }
             dispatch_async(dispatch_get_main_queue(), ^{
                 typeof(self) self = weakSelf;
