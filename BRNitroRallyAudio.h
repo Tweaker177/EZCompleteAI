@@ -1,10 +1,12 @@
 // BRNitroRallyAudio.h
 // EZCompleteUI — Nitro Rally
 //
-// All music and sound effects are synthesized in code (no audio files): a
-// driving A-minor-pentatonic riff over a four-on-the-floor groove, engine
-// revs, tyre thumps, nitro zings that climb a pentatonic scale, a flag-drop
-// thud with flutter, and siren-and-bells for an all-flags jackpot.
+// Music and most effects are synthesized in code: a driving synthwave
+// groove, tyre thumps, a flag-drop thud with flutter, and siren-and-bells
+// for an all-flags jackpot. Two real race-car samples ride as .b64 text:
+// a short rev burst for each nitro canister (pitched up per canister,
+// replacing the old synth zing) and a longer drive-by that opens and
+// closes the free-spins race.
 
 #import <Foundation/Foundation.h>
 
@@ -33,8 +35,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)playReelStop:(NSInteger)reelIndex;
 
 // Nitro build-up
-/// 0...4. One pentatonic step higher per canister.
+/// 0...4. Race-car rev burst, one pentatonic step higher per canister.
 - (void)playNitroNoteAtIndex:(NSInteger)index;
+/// The longer race-car drive-by: free-spins race intro and exit.
+- (void)playRaceCarDriveBy;
 /// level 1...3. Plays Resources/sounds/engine-rev.caf (louder/higher per level); silent if the file is absent.
 - (void)startRevLevel:(NSInteger)level;
 - (void)stopRev;

@@ -1960,6 +1960,7 @@ static const int kNRPays[8][3] = {
     [intro addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(raceIntroTapped)]];
     [self.view addSubview:intro];
     self.raceIntroView = intro;
+    [self.audio playRaceCarDriveBy];   // the race car arrives before the announcement
 
     UIImageView *car = [[UIImageView alloc] initWithImage:[BRNitroRallyArt meterCarWithSize:CGSizeMake(96, 48)]];
     car.frame = CGRectMake(-110, midY, 96, 48);
@@ -2365,6 +2366,7 @@ static const int kNRPays[8][3] = {
     NSInteger progress = NRInteger(fs[@"race_progress"]);
     [self markRaceCheckpointsThroughProgress:progress];
     self.raceStatusLabel.text = NRLoc(@"BRSlot.NR.Race.Finish", NSLocalizedString(@"BRNitroRallySlot.Finish", nil));
+    [self.audio playRaceCarDriveBy];   // ...and drives off again at the exit
     [self.audio playFlagFanfare];
     BOOL rm = UIAccessibilityIsReduceMotionEnabled();
     if (!rm) {
