@@ -1541,6 +1541,7 @@
 "EZLedger.ErrorN" = "錯誤：%@\n";
 "EZLedger.PromptN" = "提示：%@\n";
 "EZLedger.RecentPurchases" = "最近購買";
+"EZLedger.TapEmailToCopyHint" = "點按電子郵件地址即可複製";
 "EZLedger.AllUsers" = "🌐 所有使用者";
 "EZLedger.LdTransactionsLoaded" = "已載入 %@ 筆交易";
 "EZLedger.NoCostDataYet" = "尚無成本資料";

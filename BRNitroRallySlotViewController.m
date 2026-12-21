@@ -2062,6 +2062,7 @@ static const int kNRPays[8][3] = {
     if (_raceIntroDone) return;
     _raceIntroDone = YES;
     [self.audio stopRev];
+    [self.audio stopRaceCarDriveBy];
     UIView *intro = self.raceIntroView;
     self.raceIntroView = nil;
     self.racePanel.alpha = 1;

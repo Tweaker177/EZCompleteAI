@@ -39,6 +39,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)playNitroNoteAtIndex:(NSInteger)index;
 /// The longer race-car drive-by: free-spins race intro and exit.
 - (void)playRaceCarDriveBy;
+/// Cuts the drive-by short (race intro skipped).
+- (void)stopRaceCarDriveBy;
 /// level 1...3. Plays Resources/sounds/engine-rev.caf (louder/higher per level); silent if the file is absent.
 - (void)startRevLevel:(NSInteger)level;
 - (void)stopRev;

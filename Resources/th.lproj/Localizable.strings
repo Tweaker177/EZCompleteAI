@@ -1526,6 +1526,7 @@
 "EZLedger.ErrorN" = "ข้อผิดพลาด: %@\n";
 "EZLedger.PromptN" = "พรอมต์: %@\n";
 "EZLedger.RecentPurchases" = "การซื้อล่าสุด";
+"EZLedger.TapEmailToCopyHint" = "แตะที่อยู่อีเมลเพื่อคัดลอก";
 "EZLedger.AllUsers" = "🌐 ผู้ใช้ทั้งหมด";
 "EZLedger.LdTransactionsLoaded" = "โหลดธุรกรรม %@ รายการแล้ว";
 "EZLedger.NoCostDataYet" = "ยังไม่มีข้อมูลค่าใช้จ่าย";

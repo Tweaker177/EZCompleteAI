@@ -8267,7 +8267,6 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     NSArray *relativeMatches = [relativeRegex matchesInString:reply
                                                       options:0
                                                         range:NSMakeRange(0, reply.length)];
-    if (!relativeMatches.count) return;
     NSMutableArray<NSString *> *imagePaths = [NSMutableArray array];
     NSMutableSet<NSString *> *seenPaths = [NSMutableSet set];
     for (NSTextCheckingResult *match in relativeMatches) {
@@ -8283,8 +8282,36 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         [seenPaths addObject:key];
         [imagePaths addObject:absolutePath];
     }
+    // Second pass for names the strict pattern cannot span — spaces and
+    // parentheses ("EZAttachments/My Photo (1).jpg", exactly what user
+    // attachments are called). The permissive match is safe because a
+    // candidate only shows when it resolves to a real contained file.
+    if (imagePaths.count < 4) {
+        NSRegularExpression *spacedRegex = [NSRegularExpression
+            regularExpressionWithPattern:@"(?<![\\w/.-])((?:EZPhotoGallery|EZAttachments)/[^\\n\"'<>]+?\\.(?:jpg|jpeg|png|gif|webp|heic|heif|bmp|tif|tiff))(?![\\w]|\\.[\\w])"
+                                 options:NSRegularExpressionCaseInsensitive error:nil];
+        for (NSTextCheckingResult *match in [spacedRegex matchesInString:reply
+                                                                  options:0
+                                                                    range:NSMakeRange(0, reply.length)]) {
+            if (imagePaths.count >= 4) break;
+            NSString *relativePath = [reply substringWithRange:[match rangeAtIndex:1]];
+            NSDictionary *located = [EZLocalFileTools locateFileForName:relativePath];
+            NSString *absolutePath = [located[@"path"] isKindOfClass:[NSString class]]
+                ? located[@"path"] : nil;
+            if (!absolutePath.length) continue;
+            NSString *key = [absolutePath stringByStandardizingPath];
+            if ([seenPaths containsObject:key]) continue;
+            [seenPaths addObject:key];
+            [imagePaths addObject:absolutePath];
+        }
+    }
     if (!imagePaths.count) return;
+    // The card belongs to the thread the reply landed in, even if the
+    // user switches threads before the main-queue block runs.
+    NSString *replyThreadID = [self.activeThread.threadID copy];
     dispatch_async(dispatch_get_main_queue(), ^{
+        if (replyThreadID.length &&
+            ![self.activeThread.threadID isEqualToString:replyThreadID]) return;
         // Skip pictures the most recent image card already shows, so
         // a reply naming the just-generated/just-shown image again
         // does not stack a duplicate card under it.

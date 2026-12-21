@@ -1526,6 +1526,7 @@
 "EZLedger.ErrorN" = "Lỗi: %@\n";
 "EZLedger.PromptN" = "Lời nhắc: %@\n";
 "EZLedger.RecentPurchases" = "Mua hàng gần đây";
+"EZLedger.TapEmailToCopyHint" = "Chạm vào địa chỉ email để sao chép";
 "EZLedger.AllUsers" = "🌐 Tất cả người dùng";
 "EZLedger.LdTransactionsLoaded" = "Đã tải %@ giao dịch";
 "EZLedger.NoCostDataYet" = "Chưa có dữ liệu chi phí";

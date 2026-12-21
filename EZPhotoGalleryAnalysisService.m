@@ -278,7 +278,12 @@ static BOOL gGalleryManifestRecoveryReported = NO;
             NSDictionary *result = data.length
                 ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
             NSString *summary = [result[@"summary"] isKindOfClass:[NSString class]] ? result[@"summary"] : nil;
-            if (summary.length > 220) summary = [summary substringToIndex:220];
+            if (summary.length > 220) {
+                // Whole composed sequences only: a UTF-16 cut can leave a
+                // lone surrogate that JSON encoding then refuses.
+                summary = [summary substringWithRange:
+                    [summary rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, 220)]];
+            }
             NSArray<NSString *> *tags = [self normalizedTags:result[@"tags"]];
             NSString *error = networkError.localizedDescription;
             if (!error.length && (http.statusCode < 200 || http.statusCode >= 300)) {
@@ -395,7 +400,12 @@ static BOOL gGalleryManifestRecoveryReported = NO;
                 ? assets[path.lastPathComponent] : nil;
             if (![entry[@"fingerprint"] isEqualToString:fingerprints[path]]) continue;
             NSString *summary = [entry[@"summary"] isKindOfClass:[NSString class]] ? entry[@"summary"] : @"";
-            if (summary.length > 220) summary = [summary substringToIndex:220];
+            if (summary.length > 220) {
+                // Whole composed sequences only: a UTF-16 cut can leave a
+                // lone surrogate that JSON encoding then refuses.
+                summary = [summary substringWithRange:
+                    [summary rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, 220)]];
+            }
             NSMutableArray<NSString *> *tags = [NSMutableArray array];
             if ([entry[@"tags"] isKindOfClass:[NSArray class]]) {
                 for (id tag in (NSArray *)entry[@"tags"]) {

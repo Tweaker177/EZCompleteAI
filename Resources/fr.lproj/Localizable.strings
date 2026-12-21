@@ -1528,6 +1528,7 @@
 "EZLedger.ErrorN" = "Erreur : %@\n";
 "EZLedger.PromptN" = "Prompt : %@\n";
 "EZLedger.RecentPurchases" = "Achats récents";
+"EZLedger.TapEmailToCopyHint" = "Touchez une adresse e-mail pour la copier";
 "EZLedger.AllUsers" = "🌐 Tous les utilisateurs";
 "EZLedger.LdTransactionsLoaded" = "%@ transactions chargées";
 "EZLedger.NoCostDataYet" = "Aucune donnée de coût pour l’instant";

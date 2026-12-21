@@ -252,7 +252,11 @@ static NSArray<AVAudioPlayer *> *LoadRaceCarPlayers(NSString *base, NSInteger co
     if (!mp3.length) return nil;
     NSString *cacheDir = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
     NSString *outPath = [cacheDir stringByAppendingPathComponent:[base stringByAppendingString:@".mp3"]];
-    if (![mp3 writeToFile:outPath atomically:YES]) return nil;
+    // Same bytes already cached from an earlier prepare: keep them
+    // instead of rewriting on every entry to the machine.
+    NSDictionary *cached = [[NSFileManager defaultManager] attributesOfItemAtPath:outPath error:nil];
+    if ([cached[NSFileSize] unsignedLongLongValue] != mp3.length &&
+        ![mp3 writeToFile:outPath atomically:YES]) return nil;
     NSURL *url = [NSURL fileURLWithPath:outPath];
     NSMutableArray<AVAudioPlayer *> *players = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
     for (NSInteger i = 0; i < count; i++) {
@@ -735,8 +739,12 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
         b[@"turboTheme"] = RenderTheme(fmt, YES);
         b[@"spin"] = RenderSpinStart(fmt);
         for (int i = 0; i < 5; i++) b[[NSString stringWithFormat:@"stop%d", i]] = RenderReelStop(fmt, i);
-        static const int nitroMidi[5] = { 81, 84, 86, 88, 91 };                // A5 C6 D6 E6 G6
-        for (int i = 0; i < 5; i++) b[[NSString stringWithFormat:@"nitro%d", i]] = RenderNitroNote(fmt, MidiHz(nitroMidi[i]));
+        // The synth zing is only the fallback for a missing sample;
+        // rendering it when the race-car players loaded is wasted work.
+        if (!raceCarHitPlayers) {
+            static const int nitroMidi[5] = { 81, 84, 86, 88, 91 };            // A5 C6 D6 E6 G6
+            for (int i = 0; i < 5; i++) b[[NSString stringWithFormat:@"nitro%d", i]] = RenderNitroNote(fmt, MidiHz(nitroMidi[i]));
+        }
         b[@"crash"] = RenderCrash(fmt);
         b[@"wildDrop"] = RenderWildDrop(fmt);
         b[@"flagFanfare"] = RenderFlagFanfare(fmt);
@@ -917,6 +925,11 @@ static AVAudioPCMBuffer *RenderMeterBoom(AVAudioFormat *fmt) {
     self.raceCarDriveByPlayer.rate = 1.0f;
     self.raceCarDriveByPlayer.volume = 0.85f;
     [self.raceCarDriveByPlayer play];
+}
+
+- (void)stopRaceCarDriveBy {
+    [self.raceCarDriveByPlayer stop];
+    self.raceCarDriveByPlayer.currentTime = 0;
 }
 
 /// Engine rev. There is no synthesized fallback (it buzzed): if

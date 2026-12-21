@@ -1065,7 +1065,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     // single tap copies the tapped address (with toast), double tap
     // opens mail. The single tap waits for the double tap to fail.
     _recentPurchasesLabel.userInteractionEnabled = YES;
-    _recentPurchasesLabel.accessibilityHint = @"Tap an email address to copy it";
+    _recentPurchasesLabel.accessibilityHint = NSLocalizedString(@"EZLedger.TapEmailToCopyHint", nil);
     UITapGestureRecognizer *purchaseEmailSingleTap = [[UITapGestureRecognizer alloc]
         initWithTarget:self action:@selector(copyRecentPurchaseEmailTapped:)];
     purchaseEmailSingleTap.numberOfTapsRequired = 1;
@@ -1261,7 +1261,8 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
                     attributes:hasEmail ? EZLedgerEmailLinkAttributes(12) : baseAttributes]];
             [purchasesText appendAttributedString:[[NSAttributedString alloc]
                 initWithString:[NSString stringWithFormat:@"\n    %@ coins · %@ · %@",
-                                formattedCoinCount([purchase[@"amount"] integerValue]),
+                                formattedCoinCount([purchase[@"amount"] respondsToSelector:@selector(integerValue)]
+                                    ? [purchase[@"amount"] integerValue] : 0),
                                 what, when ? [printer stringFromDate:when] : @""]
                     attributes:baseAttributes]];
         }

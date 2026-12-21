@@ -1541,6 +1541,7 @@
 "EZLedger.ErrorN" = "Kesalahan: %@\n";
 "EZLedger.PromptN" = "Prompt: %@\n";
 "EZLedger.RecentPurchases" = "Pembelian terbaru";
+"EZLedger.TapEmailToCopyHint" = "Ketuk alamat email untuk menyalinnya";
 "EZLedger.AllUsers" = "🌐 Semua Pengguna";
 "EZLedger.LdTransactionsLoaded" = "%@ transaksi dimuat";
 "EZLedger.NoCostDataYet" = "Belum ada data biaya";
