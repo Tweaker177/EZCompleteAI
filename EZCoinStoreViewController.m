@@ -2638,7 +2638,10 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
         return [NSString stringWithFormat:saleFormat, (long)multiplier];
     }
     NSString *saleSubtext = [self.activeSale[@"body"] isKindOfClass:[NSString class]] ? self.activeSale[@"body"] : nil;
-    return saleSubtext.length ? saleSubtext : NSLocalizedString(@"EZCoinStore.Promo.Subtitle", @"Promo banner subtitle");
+    // A live server sale with an empty body means headline + countdown
+    // only — no fallback paragraph under it.
+    if (self.activeSale) return saleSubtext ?: @"";
+    return NSLocalizedString(@"EZCoinStore.Promo.Subtitle", @"Promo banner subtitle");
 }
 
 - (CGFloat)promoTextHeightForText:(NSString *)text font:(UIFont *)font width:(CGFloat)width {
@@ -2652,14 +2655,16 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 // Full-size layout: 8 top + headline + 4 + subtext + (6 + 30 countdown) + 10 bottom.
 - (CGFloat)promoBannerHeight {
     CGFloat textWidth = MAX(0, self.view.bounds.size.width - 24);
+    NSString *subtext = [self promoSubtextText];
     CGFloat height = 8
         + [self promoTextHeightForText:[self promoHeadlineText]
                                   font:[UIFont boldSystemFontOfSize:kPromoBannerHeadlineFontSize]
-                                 width:textWidth]
-        + 4
-        + [self promoTextHeightForText:[self promoSubtextText]
-                                  font:[UIFont boldSystemFontOfSize:kPromoBannerSubtextFontSize]
                                  width:textWidth];
+    if (subtext.length) {
+        height += 4 + [self promoTextHeightForText:subtext
+                                              font:[UIFont boldSystemFontOfSize:kPromoBannerSubtextFontSize]
+                                             width:textWidth];
+    }
     if (dateFromISO8601String(self.activeSale[@"ends_at"])) height += 6 + 26;
     return height + 10;
 }
@@ -2724,10 +2729,13 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
     [self.promoBannerView addSubview:headlineLabel];
 
-    CGFloat subtextY = 8 + headlineHeight + 4;
-    CGFloat subtextHeight = [self promoTextHeightForText:[self promoSubtextText]
-                                                    font:[UIFont boldSystemFontOfSize:kPromoBannerSubtextFontSize]
-                                                   width:textWidth];
+    NSString *subtext = [self promoSubtextText];
+    CGFloat subtextY = 8 + headlineHeight + (subtext.length ? 4 : 0);
+    CGFloat subtextHeight = subtext.length
+        ? [self promoTextHeightForText:subtext
+                                  font:[UIFont boldSystemFontOfSize:kPromoBannerSubtextFontSize]
+                                 width:textWidth]
+        : 0;
     UILabel *subtextLabel = [[UILabel alloc]
 
         initWithFrame:CGRectMake(12, subtextY, textWidth, subtextHeight)];
@@ -5843,29 +5851,32 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     return [formatter stringFromDate:date];
 }
 
+- (void)removeDripManagerCard {
+    if (!self.dripCardView) return;
+    UIView *header = self.dripCardView.superview;
+    [self.dripCardView removeFromSuperview];
+    if (header) {
+        CGRect headerFrame = header.frame;
+        headerFrame.size.height -= self.dripCardHeightUsed;
+        header.frame = headerFrame;
+        if (header == self.headerView) self.tableView.tableHeaderView = header;
+    }
+    self.dripCardView = nil;
+    self.dripStackView = nil;
+    self.dripNextLabel = nil;
+    self.dripDetailLabel = nil;
+    self.dripEarlyLabel = nil;
+    self.dripStatusLabel = nil;
+    self.dripReleaseButton = nil;
+    self.dripCardHeightUsed = 0;
+}
+
 - (void)applyDripManagerStatus:(NSDictionary *)drip {
-    if (!jsonBool(drip, @"eligible")) {
-        // Eligibility revoked (or the account changed) under a presented
-        // store: take the card back out instead of leaving a live button
-        // the server will only refuse.
-        if (self.dripCardView) {
-            UIView *header = self.dripCardView.superview;
-            [self.dripCardView removeFromSuperview];
-            if (header) {
-                CGRect headerFrame = header.frame;
-                headerFrame.size.height -= self.dripCardHeightUsed;
-                header.frame = headerFrame;
-                if (header == self.headerView) self.tableView.tableHeaderView = header;
-            }
-            self.dripCardView = nil;
-            self.dripStackView = nil;
-            self.dripNextLabel = nil;
-            self.dripDetailLabel = nil;
-            self.dripEarlyLabel = nil;
-            self.dripStatusLabel = nil;
-            self.dripReleaseButton = nil;
-            self.dripCardHeightUsed = 0;
-        }
+    // No card at all unless there is an active drip to manage: an
+    // eligible account with no drip (or eligibility revoked under a
+    // presented store) gets no empty card and no disabled button.
+    if (!jsonBool(drip, @"eligible") || !jsonBool(drip, @"has_drip")) {
+        [self removeDripManagerCard];
         return;
     }
     if (!self.dripCardView) [self installDripManagerCard];
