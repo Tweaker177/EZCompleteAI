@@ -1336,6 +1336,12 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // ask) and consumed by the next callGptImage1:model: call, so a chat
 // request can pick a format without touching the stored setting.
 @property (nonatomic, copy) NSString *ez_chatImageFormatOverride;
+// One-shot size override set by a chat image request (the chat model
+// picks square/portrait/landscape per subject — an icon is square even
+// when Image Settings say portrait) and consumed by the next
+// callGptImage1:model: / callImageEdit: call, so a chat request can
+// pick a size without touching the stored imgSize setting.
+@property (nonatomic, copy) NSString *ez_chatImageSizeOverride;
 // Songs a chat model asked for that are still composing, keyed by generation
 // ID, so each one is polled exactly once. Created on first use.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, EZMusicPollToken *> *chatMusicPollTokens;
@@ -6598,7 +6604,23 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // and the render agree instead of failing after the chat charge.
     if (wantsGIF && ![quality isEqualToString:@"low"] &&
         ![quality isEqualToString:@"medium"]) quality = @"medium";
-    NSString *size = [defaults stringForKey:@"imgSize"] ?: @"1024x1024";
+    // The chat model picks the size per subject (icon/logo/avatar =
+    // square, wallpaper = portrait, banner = landscape) and ez-chat
+    // forwards it as image_request[@"size"]. Honor a valid value for
+    // this request only; absent/invalid (older server) falls back to
+    // the saved Image Settings size. The entitlement quantity below
+    // and the size handed to the entitlement check both use this
+    // effective size, so a non-square chat image is charged 1.25x
+    // exactly like a non-square direct one, and a square chat image
+    // is not charged the non-square premium just because the saved
+    // setting is portrait/landscape.
+    NSString *requestedSize = [imageRequest[@"size"] isKindOfClass:[NSString class]]
+        ? imageRequest[@"size"] : nil;
+    NSString *chatSizeOverride =
+        [@[@"1024x1024", @"1024x1536", @"1536x1024"] containsObject:requestedSize]
+            ? requestedSize : nil;
+    NSString *size = chatSizeOverride
+        ?: ([defaults stringForKey:@"imgSize"] ?: @"1024x1024");
     NSInteger count = [defaults integerForKey:@"imgVariations"];
     if (count < 1 || count > 4) count = 1;
     EZFeature feature = [quality isEqualToString:@"low"] ? EZFeatureImageLow
@@ -6640,9 +6662,11 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 self.ez_chatImageFormatOverride =
                     [@[@"png", @"jpeg", @"webp", @"gif"] containsObject:requestedFormat]
                         ? requestedFormat : nil;
+                self.ez_chatImageSizeOverride = chatSizeOverride;
                 [self callImageEdit:prompt imagePath:editSourcePath model:imageModel preserveChatModel:YES];
             } else {
                 self.ez_chatImageFormatOverride = wantsGIF ? @"gif" : nil;
+                self.ez_chatImageSizeOverride = chatSizeOverride;
                 [self callGptImage1:prompt model:imageModel];
             }
         });
@@ -6658,6 +6682,10 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 // Explicit model argument lets a chat tool render without changing the picker.
 
 - (void)callGptImage1:(NSString *)prompt model:(NSString *)imageModel {
+    // Consume the one-shot chat size override up front so an early
+    // exit below can never leak it into a later direct request.
+    NSString *sizeOverride = self.ez_chatImageSizeOverride;
+    self.ez_chatImageSizeOverride = nil;
     self.sendButton.enabled = NO;
     EZLog(EZLogLevelInfo, @"GPTIMAGE", @"Sending generation request via ez-image");
 
@@ -6666,6 +6694,12 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     NSString *imgSize    = [d stringForKey:@"imgSize"]       ?: @"1024x1024";
+    // One-shot size override from a chat image request, already
+    // consumed above so it can never leak into a later direct
+    // request or change the stored setting.
+    if ([@[@"1024x1024", @"1024x1536", @"1536x1024"] containsObject:sizeOverride]) {
+        imgSize = sizeOverride;
+    }
     NSString *imgQuality = [d stringForKey:@"imgQuality"]    ?: @"auto";
     NSString *imgFormat  = [d stringForKey:@"imgFormat"]     ?: @"png";
     // One-shot format override from a chat image request (a GIF ask),
@@ -6873,10 +6907,13 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
 - (void)callImageEdit:(NSString *)prompt imagePath:(NSString *)imagePath
                model:(NSString *)imageModel preserveChatModel:(BOOL)preserveChatModel {
-    // Consume the one-shot chat format override up front so an early
-    // exit below can never leak it into a later unrelated request.
+    // Consume the one-shot chat format/size overrides up front so an
+    // early exit below can never leak them into a later unrelated
+    // request.
     NSString *formatOverride = self.ez_chatImageFormatOverride;
     self.ez_chatImageFormatOverride = nil;
+    NSString *sizeOverride = self.ez_chatImageSizeOverride;
+    self.ez_chatImageSizeOverride = nil;
     self.sendButton.enabled = NO;
     if (!imagePath) {
         self.sendButton.enabled = YES;
@@ -6902,6 +6939,12 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     NSString *editSize = [d stringForKey:@"imgSize"]        ?: @"1024x1024";
+    // One-shot size override from a chat image request, already
+    // consumed above so it can never leak into a later direct edit
+    // or change the stored setting.
+    if ([@[@"1024x1024", @"1024x1536", @"1536x1024"] containsObject:sizeOverride]) {
+        editSize = sizeOverride;
+    }
     NSString *editQual = [d stringForKey:@"imgQuality"]     ?: @"auto";
     NSString *editFmt  = [d stringForKey:@"imgFormat"]      ?: @"png";
     NSString *editBg   = [d stringForKey:@"imgBackground"]  ?: @"auto";
