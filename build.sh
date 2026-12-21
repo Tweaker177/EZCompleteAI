@@ -72,6 +72,101 @@ PYEOF
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
+# slim_bundle <app-dir>
+#
+# Shave ~1.5 MB off the .deb/IPA without touching the repo assets or the
+# Xcode/App Store build: recompress the staged bundle's oversized art and
+# the one uncompressed PCM sample. Dimensions never change for slot/picker
+# art (JPEG quality 82 at the same size is indistinguishable at reel/card
+# size); the 450px home-button PNGs render at icon size, so 270px is still
+# full @3x. engine-rev.caf is 2.2 s of stereo float PCM (780 KB) — the same
+# sample as AAC in a .caf container is ~35 KB and AVAudioPlayer reads it
+# identically. Every step is fail-soft: a file that does not shrink, or a
+# tool that is missing, leaves the original bytes in place.
+# ─────────────────────────────────────────────────────────────────────────────
+slim_bundle() {
+    local app="$1"
+    echo "  Slimming staged bundle..."
+    python3 - "${app}" <<'PYEOF'
+import base64, os, subprocess, sys, tempfile
+
+app = sys.argv[1]
+saved = 0
+
+def run(cmd):
+    return subprocess.run(cmd, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+def shrink(path, produce):
+    """produce(tmp_path) writes a candidate; keep it only if smaller."""
+    global saved
+    before = os.path.getsize(path)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path),
+                               suffix=os.path.splitext(path)[1])
+    os.close(fd)
+    try:
+        if produce(tmp) and 0 < os.path.getsize(tmp) < before:
+            os.replace(tmp, path)
+            saved += before - os.path.getsize(path)
+            return True
+    except Exception:
+        pass
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    return False
+
+for root, _dirs, files in os.walk(app):
+    for name in files:
+        path = os.path.join(root, name)
+        lower = name.lower()
+        if lower.endswith('.b64'):
+            # Bundled art rides as base64 text; only recompress JPEG
+            # payloads (PNG payloads carry real alpha — leave them).
+            try:
+                raw = base64.b64decode(open(path, 'rb').read())
+            except Exception:
+                continue
+            if len(raw) <= 45000 or not raw.startswith(b'\xff\xd8'):
+                continue
+            def produce(tmp, raw=raw):
+                src = tmp + '.jpg'
+                try:
+                    open(src, 'wb').write(raw)
+                    out = tmp + '.out.jpg'
+                    if not run(['sips', '-s', 'format', 'jpeg',
+                                '-s', 'formatOptions', '82', src,
+                                '--out', out]):
+                        return False
+                    data = open(out, 'rb').read()
+                    if len(data) >= len(raw) * 0.92:
+                        return False
+                    open(tmp, 'wb').write(base64.b64encode(data))
+                    return True
+                finally:
+                    for extra in (src, tmp + '.out.jpg'):
+                        if os.path.exists(extra):
+                            os.remove(extra)
+            shrink(path, produce)
+        elif lower.endswith('.png') and 'appicon' not in lower \
+                and lower != 'heart.png':
+            # Home-screen button art: 450px sources shown at icon size.
+            def produce(tmp, path=path):
+                return run(['sips', '-Z', '270', path, '--out', tmp])
+            shrink(path, produce)
+        elif lower == 'engine-rev.caf':
+            def produce(tmp, path=path):
+                return (run(['afconvert', '-f', 'caff', '-d', 'aac',
+                             '-b', '128000', path, tmp])
+                        or run(['afconvert', '-f', 'caff', '-d', 'aac@44100',
+                                '-b', '128000', path, tmp]))
+            shrink(path, produce)
+
+print(f"  Slimmed staged bundle by {saved} bytes")
+PYEOF
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
 # 1. Compile + stage
 # ─────────────────────────────────────────────────────────────────────────────
 echo ""
@@ -84,6 +179,7 @@ make clean && make stage "${MAKE_BUILD_ARGS[@]}"
 echo ""
 echo "==> [2/5] Patching Info.plist..."
 patch_plist "${STAGED_PLIST}"
+slim_bundle "${STAGED_APP}"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 3. Save a copy of the patched app BEFORE make package wipes staging
@@ -172,7 +268,9 @@ if mic == 'MISSING' or speech == 'MISSING':
 PYEOF
 
 # Rebuild with dpkg-deb — always produces a valid Debian binary archive
-dpkg-deb --build --root-owner-group "${DEB_ROOT}" "${DEB}"
+# Explicit xz: dpkg-deb's default compression varies by host, and the
+# gzip default on some setups costs ~0.5 MB over xz on this bundle.
+dpkg-deb --build -Zxz -z9 --root-owner-group "${DEB_ROOT}" "${DEB}"
 echo "  ${DEB} ready"
 
 # Final validation
