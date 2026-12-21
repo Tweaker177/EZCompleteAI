@@ -1541,6 +1541,7 @@
 "EZLedger.ErrorN" = "Ошибка: %@\n";
 "EZLedger.PromptN" = "Запрос: %@\n";
 "EZLedger.RecentPurchases" = "Недавние покупки";
+"EZLedger.TapEmailToCopyHint" = "Нажмите на адрес электронной почты, чтобы скопировать его";
 "EZLedger.AllUsers" = "🌐 Все пользователи";
 "EZLedger.LdTransactionsLoaded" = "Загружено транзакций: %@";
 "EZLedger.NoCostDataYet" = "Данных о стоимости пока нет";

@@ -1526,6 +1526,7 @@
 "EZLedger.ErrorN" = "त्रुटि: %@\n";
 "EZLedger.PromptN" = "प्रॉम्प्ट: %@\n";
 "EZLedger.RecentPurchases" = "हाल की खरीद";
+"EZLedger.TapEmailToCopyHint" = "कॉपी करने के लिए ईमेल पते पर टैप करें";
 "EZLedger.AllUsers" = "🌐 सभी उपयोगकर्ता";
 "EZLedger.LdTransactionsLoaded" = "%@ लेनदेन लोड हुए";
 "EZLedger.NoCostDataYet" = "अभी लागत डेटा नहीं";

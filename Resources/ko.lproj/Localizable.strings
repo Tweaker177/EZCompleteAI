@@ -1541,6 +1541,7 @@
 "EZLedger.ErrorN" = "오류: %@\n";
 "EZLedger.PromptN" = "프롬프트: %@\n";
 "EZLedger.RecentPurchases" = "최근 구매";
+"EZLedger.TapEmailToCopyHint" = "이메일 주소를 탭하여 복사";
 "EZLedger.AllUsers" = "🌐 모든 사용자";
 "EZLedger.LdTransactionsLoaded" = "거래 %@건 불러옴";
 "EZLedger.NoCostDataYet" = "비용 데이터가 아직 없습니다";

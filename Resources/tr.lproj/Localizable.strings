@@ -1541,6 +1541,7 @@
 "EZLedger.ErrorN" = "Hata: %@\n";
 "EZLedger.PromptN" = "İstem: %@\n";
 "EZLedger.RecentPurchases" = "Son satın almalar";
+"EZLedger.TapEmailToCopyHint" = "Kopyalamak için bir e-posta adresine dokunun";
 "EZLedger.AllUsers" = "🌐 Tüm Kullanıcılar";
 "EZLedger.LdTransactionsLoaded" = "%@ işlem yüklendi";
 "EZLedger.NoCostDataYet" = "Henüz maliyet verisi yok";
