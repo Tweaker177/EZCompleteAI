@@ -1227,8 +1227,9 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                 return;
             }
             if (statusCode == 403) {
-                NSString *errKey = responseDict[@"error"] ?: @"";
-                NSString *reason = responseDict[@"reason"] ?: NSLocalizedString(@"ElevenLabsClone.AccessDenied", @"Access denied fallback message");
+                NSString *errKey = [responseDict[@"error"] isKindOfClass:NSString.class] ? responseDict[@"error"] : @"";
+                NSString *reason = [responseDict[@"reason"] isKindOfClass:NSString.class] ? responseDict[@"reason"]
+                    : NSLocalizedString(@"ElevenLabsClone.AccessDenied", @"Access denied fallback message");
                 NSString *title  = [errKey isEqualToString:@"clone_slot_limit"]
                                  ? NSLocalizedString(@"ElevenLabsClone.VoiceSlotFull", @"Voice clone slot limit title")
                                  : NSLocalizedString(@"ElevenLabsClone.NotAvailable", @"Unavailable alert title");
@@ -1236,8 +1237,11 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                 return;
             }
             if (statusCode < 200 || statusCode >= 300) {
-                NSString *msg = responseDict[@"error"] ?: responseDict[@"detail"]
-                             ?: NSLocalizedString(@"ElevenLabsClone.UploadFailed", @"Upload failure fallback message");
+                // `reason` is the human sentence; `detail` can be a
+                // provider dictionary and must never reach the alert.
+                NSString *msg = [responseDict[@"reason"] isKindOfClass:NSString.class] ? responseDict[@"reason"]
+                    : [responseDict[@"error"] isKindOfClass:NSString.class] ? responseDict[@"error"]
+                    : NSLocalizedString(@"ElevenLabsClone.UploadFailed", @"Upload failure fallback message");
                 [self showAlert:NSLocalizedString(@"ElevenLabsClone.CloneFailed", @"Clone failed alert title") message:msg];
                 return;
             }

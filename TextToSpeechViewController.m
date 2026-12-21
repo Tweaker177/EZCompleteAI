@@ -1154,12 +1154,15 @@ static NSString *timestampString(void) {
             // could not sign its first URL. Recover it instead of exposing an
             // error or creating another paid request.
             if (http.statusCode == 202 || http.statusCode == 503) {
+                NSString *recoverReason = [json[@"reason"] isKindOfClass:NSString.class] ? json[@"reason"] : nil;
                 recoverAndFinish([self ttsErrorWithCode:http.statusCode
-                                              description:json[@"reason"] ?: @"The generated audio is being recovered."]);
+                                              description:recoverReason ?: @"The generated audio is being recovered."]);
                 return;
             }
-            NSString *msg = data.length
-                ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]
+            // The server sends a human `reason` for every failure it
+            // knows about. Never show the raw response body: a provider
+            // outage once reached this alert as nested JSON.
+            NSString *msg = [json[@"reason"] isKindOfClass:NSString.class] ? json[@"reason"]
                 : NSLocalizedString(@"EZTTS.ServerError", nil);
             [self forgetPendingTTSRequest:requestID];
             completion(nil, nil, [NSError errorWithDomain:@"TTS" code:http.statusCode
