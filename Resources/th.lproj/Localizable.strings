@@ -2992,3 +2992,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@ (แก้ไขแล้ว)";
 "EZTTSEdit.BackgroundAudio" = "เสียงพื้นหลัง";
 "EZTTSEdit.OK" = "ตกลง";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "ตัวจัดการหยดเหรียญ";
+"EZCoinStore.Drip.NextFormat" = "หยดถัดไป: %@ เหรียญ ในวันที่ %@";
+"EZCoinStore.Drip.WeeklyFormat" = "%@ เหรียญทุกสัปดาห์";
+"EZCoinStore.Drip.RemainingFormat" = "เหลือ %@ เหรียญ";
+"EZCoinStore.Drip.EarlyFormat" = "รับล่วงหน้าได้: %ld จาก 4 สัปดาห์";
+"EZCoinStore.Drip.NoneEarlyFormat" = "ตอนนี้รับล่วงหน้าเพิ่มไม่ได้ หยดถัดไปคือวันที่ %@";
+"EZCoinStore.Drip.GetDripNow" = "รับตอนนี้";
+"EZCoinStore.Drip.ReleasedFormat" = "ปล่อย %@ เหรียญแล้ว ยอดคงเหลือใหม่: %@";
+"EZCoinStore.Drip.NoDrip" = "บัญชีนี้ไม่มีหยดรายปีที่ใช้งานอยู่";
+"EZCoinStore.Drip.Complete" = "ปล่อยครบทุกหยดแล้ว";
+"EZCoinStore.Drip.Error" = "ไม่สามารถปล่อยหยดนั้นได้ ลองอีกครั้ง";

@@ -3008,3 +3008,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@ (Edited)";
 "EZTTSEdit.BackgroundAudio" = "BACKGROUND AUDIO";
 "EZTTSEdit.OK" = "OK";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "Drip Manager";
+"EZCoinStore.Drip.NextFormat" = "Next drip: %@ coins on %@";
+"EZCoinStore.Drip.WeeklyFormat" = "%@ coins every week";
+"EZCoinStore.Drip.RemainingFormat" = "%@ coins remaining";
+"EZCoinStore.Drip.EarlyFormat" = "Early release available: %ld of 4 weeks";
+"EZCoinStore.Drip.NoneEarlyFormat" = "No more early drips right now. Next drip is on %@.";
+"EZCoinStore.Drip.GetDripNow" = "Get Drip Now";
+"EZCoinStore.Drip.ReleasedFormat" = "Released %@ coins. New balance: %@";
+"EZCoinStore.Drip.NoDrip" = "No active annual drip on this account.";
+"EZCoinStore.Drip.Complete" = "All drips released.";
+"EZCoinStore.Drip.Error" = "Couldn't release that drip. Try again.";

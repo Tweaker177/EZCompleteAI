@@ -2992,3 +2992,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@ (bearbeitet)";
 "EZTTSEdit.BackgroundAudio" = "HINTERGRUNDAUDIO";
 "EZTTSEdit.OK" = "OK";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "Auszahlungs-Manager";
+"EZCoinStore.Drip.NextFormat" = "Nächste Auszahlung: %@ Münzen am %@";
+"EZCoinStore.Drip.WeeklyFormat" = "%@ Münzen pro Woche";
+"EZCoinStore.Drip.RemainingFormat" = "%@ Münzen übrig";
+"EZCoinStore.Drip.EarlyFormat" = "Vorzeitige Auszahlung verfügbar: %ld von 4 Wochen";
+"EZCoinStore.Drip.NoneEarlyFormat" = "Keine weiteren vorzeitigen Auszahlungen. Nächste Auszahlung am %@.";
+"EZCoinStore.Drip.GetDripNow" = "Jetzt auszahlen";
+"EZCoinStore.Drip.ReleasedFormat" = "%@ Münzen ausgezahlt. Neuer Stand: %@";
+"EZCoinStore.Drip.NoDrip" = "Keine aktive jährliche Auszahlung auf diesem Konto.";
+"EZCoinStore.Drip.Complete" = "Alle Auszahlungen erfolgt.";
+"EZCoinStore.Drip.Error" = "Auszahlung fehlgeschlagen. Bitte erneut versuchen.";

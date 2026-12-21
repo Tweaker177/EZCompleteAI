@@ -3007,3 +3007,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@ (düzenlendi)";
 "EZTTSEdit.BackgroundAudio" = "ARKA PLAN SESİ";
 "EZTTSEdit.OK" = "Tamam";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "Damla Yöneticisi";
+"EZCoinStore.Drip.NextFormat" = "Sonraki damla: %@ jeton, %@";
+"EZCoinStore.Drip.WeeklyFormat" = "Her hafta %@ jeton";
+"EZCoinStore.Drip.RemainingFormat" = "%@ jeton kaldı";
+"EZCoinStore.Drip.EarlyFormat" = "Erken alma kullanılabilir: 4 haftadan %ld";
+"EZCoinStore.Drip.NoneEarlyFormat" = "Şu anda daha fazla erken damla yok. Sonraki damla %@.";
+"EZCoinStore.Drip.GetDripNow" = "Şimdi Al";
+"EZCoinStore.Drip.ReleasedFormat" = "%@ jeton serbest bırakıldı. Yeni bakiye: %@";
+"EZCoinStore.Drip.NoDrip" = "Bu hesapta aktif yıllık damla yok.";
+"EZCoinStore.Drip.Complete" = "Tüm damlalar serbest bırakıldı.";
+"EZCoinStore.Drip.Error" = "O damla serbest bırakılamadı. Tekrar deneyin.";

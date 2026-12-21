@@ -1426,6 +1426,17 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 @property (nonatomic, assign) BOOL            webStoreSlotVisible; // YES while the header is grown to fit webStoreButton
 @property (nonatomic, assign) CGFloat         webStoreSlotHeightUsed; // slot height added when shown, subtracted verbatim when hidden
 
+// Drip Manager (server-gated to Philip + Brian's testing accounts):
+// weekly annual-drip card appended to the header only when the server
+// says this account is eligible. Nil for everyone else.
+@property (nonatomic, strong) UIView          *dripCardView;
+@property (nonatomic, strong) UILabel         *dripNextLabel;
+@property (nonatomic, strong) UILabel         *dripDetailLabel;
+@property (nonatomic, strong) UILabel         *dripEarlyLabel;
+@property (nonatomic, strong) UILabel         *dripStatusLabel;
+@property (nonatomic, strong) UIButton        *dripReleaseButton;
+@property (nonatomic, assign) BOOL            dripReleaseInFlight;
+
 //@property (nonatomic, strong) NSTimer   *countdownTimer;         // Fires every second to tick the "Next: Xh Ym Xs" label
 
 // Seasonal theme + sale clock
@@ -1748,6 +1759,8 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
     [self refreshDailyCoinsStatus];
 
+    [self refreshDripManagerStatus];
+
 #if APPSTORE
     // StoreKit: register the transaction observer (unfinished transactions
     // from a previous session redeliver and verify here) and add the
@@ -1978,6 +1991,12 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     self.tableView          = nil;
     self.webStoreButton     = nil;
     self.webStoreSlotVisible = NO;
+    self.dripCardView       = nil;
+    self.dripNextLabel      = nil;
+    self.dripDetailLabel    = nil;
+    self.dripEarlyLabel     = nil;
+    self.dripStatusLabel    = nil;
+    self.dripReleaseButton  = nil;
 
     self.title = self.season.storeTitle ?: NSLocalizedString(@"EZCoinStore.Title", @"Coin store navigation title");
     self.navigationItem.title = @"";
@@ -1992,6 +2011,8 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     [self addDailyCoinsButton];
 
     [self refreshDailyCoinsStatus];
+
+    [self refreshDripManagerStatus];
 
     [self refreshBalance];
 
@@ -5760,6 +5781,207 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
     }];
 
+}
+
+// ── Drip Manager ──────────────────────────────────────────────────────────────
+// Weekly annual-drip schedule with self-serve early release of up to 4
+// upcoming weeks, for the accounts the server marks eligible (Philip,
+// plus Brian's own accounts for testing). The card exists only when the
+// server says eligible; the 4-week cap and the credit are enforced in
+// Postgres (release_next_drip), so this UI can only ever ask.
+
+- (void)dripManagerRequestWithAction:(NSString *)action
+                          completion:(void (^)(NSDictionary * _Nullable drip))completion {
+    NSString *token = [EZAuthManager shared].accessToken;
+    if (!token) { completion(nil); return; }
+    NSURL *url = [NSURL URLWithString:[kStoreSupabaseURL stringByAppendingString:@"/functions/v1/check-entitlement"]];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+    request.HTTPMethod = @"POST";
+    request.timeoutInterval = 15;
+    [request setValue:[NSString stringWithFormat:@"Bearer %@", token] forHTTPHeaderField:@"Authorization"];
+    [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+    [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    request.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"action": action} options:0 error:nil];
+    [[[NSURLSession sharedSession] dataTaskWithRequest:request
+        completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSDictionary *json = (!error && data)
+                ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+            NSDictionary *drip = [json[@"drip"] isKindOfClass:[NSDictionary class]] ? json[@"drip"] : nil;
+            completion(drip);
+        });
+    }] resume];
+}
+
+- (void)refreshDripManagerStatus {
+    [self dripManagerRequestWithAction:@"drip_status" completion:^(NSDictionary *drip) {
+        if (drip) [self applyDripManagerStatus:drip];
+    }];
+}
+
+- (NSString *)dripFormattedCoins:(NSInteger)coins {
+    NSNumberFormatter *formatter = [[NSNumberFormatter alloc] init];
+    formatter.numberStyle = NSNumberFormatterDecimalStyle;
+    return [formatter stringFromNumber:@(coins)] ?: [NSString stringWithFormat:@"%ld", (long)coins];
+}
+
+- (NSString *)dripFormattedDate:(NSDate *)date {
+    if (!date) return @"";
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    formatter.locale = [NSLocale currentLocale];
+    formatter.dateStyle = NSDateFormatterMediumStyle;
+    formatter.timeStyle = NSDateFormatterNoStyle;
+    return [formatter stringFromDate:date];
+}
+
+- (void)applyDripManagerStatus:(NSDictionary *)drip {
+    if (!jsonBool(drip, @"eligible")) return;
+    if (!self.dripCardView) [self installDripManagerCard];
+    if (!self.dripCardView) return;
+
+    BOOL hasDrip = jsonBool(drip, @"has_drip");
+    NSInteger nextAmount = jsonInteger(drip, @"next_drip_amount");
+    NSDate *nextDate = dateFromISO8601String(jsonString(drip, @"next_drip_at"));
+    NSInteger weeklyCoins = jsonInteger(drip, @"weekly_coins");
+    NSInteger remainingCoins = jsonInteger(drip, @"remaining_coins");
+    NSInteger earlyCount = jsonInteger(drip, @"early_releasable_count");
+    BOOL canRelease = jsonBool(drip, @"can_release_now") && !self.dripReleaseInFlight;
+
+    if (!hasDrip) {
+        self.dripNextLabel.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.NoDrip", nil, NSBundle.mainBundle, @"No active annual drip on this account.", @"Drip Manager empty state");
+        self.dripDetailLabel.text = @"";
+        self.dripEarlyLabel.text = @"";
+    } else if (!nextDate) {
+        self.dripNextLabel.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.Complete", nil, NSBundle.mainBundle, @"All drips released.", @"Drip Manager complete state");
+        self.dripDetailLabel.text = @"";
+        self.dripEarlyLabel.text = @"";
+    } else {
+        self.dripNextLabel.text = [NSString stringWithFormat:
+            NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.NextFormat", nil, NSBundle.mainBundle, @"Next drip: %@ coins on %@", @"Drip Manager next drip; amount then date"),
+            [self dripFormattedCoins:nextAmount], [self dripFormattedDate:nextDate]];
+        self.dripDetailLabel.text = [NSString stringWithFormat:@"%@ • %@",
+            [NSString stringWithFormat:
+                NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.WeeklyFormat", nil, NSBundle.mainBundle, @"%@ coins every week", @"Drip Manager weekly amount"),
+                [self dripFormattedCoins:weeklyCoins]],
+            [NSString stringWithFormat:
+                NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.RemainingFormat", nil, NSBundle.mainBundle, @"%@ coins remaining", @"Drip Manager remaining coins"),
+                [self dripFormattedCoins:remainingCoins]]];
+        self.dripEarlyLabel.text = earlyCount > 0
+            ? [NSString stringWithFormat:
+                NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.EarlyFormat", nil, NSBundle.mainBundle, @"Early release available: %ld of 4 weeks", @"Drip Manager early release count"),
+                (long)earlyCount]
+            : [NSString stringWithFormat:
+                NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.NoneEarlyFormat", nil, NSBundle.mainBundle, @"No more early drips right now. Next drip is on %@.", @"Drip Manager early cap reached; date"),
+                [self dripFormattedDate:nextDate]];
+    }
+    self.dripReleaseButton.enabled = canRelease;
+    self.dripReleaseButton.alpha = canRelease ? 1.0 : 0.45;
+}
+
+- (void)installDripManagerCard {
+    if (!self.headerView || !self.tableView) return;
+    CGFloat width = MAX(0, self.headerView.bounds.size.width - 32);
+    CGFloat cardHeight = 252;
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(16, self.headerView.bounds.size.height + 4, width, cardHeight)];
+    card.backgroundColor = EZStoreCardColor();
+    card.layer.cornerRadius = 16;
+    card.layer.borderWidth = 1.5;
+    card.layer.borderColor = [EZStoreGoldColor() colorWithAlphaComponent:0.65].CGColor;
+
+    UILabel *titleLabel = [[UILabel alloc] init];
+    titleLabel.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.Title", nil, NSBundle.mainBundle, @"Drip Manager", @"Drip Manager card title");
+    titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightHeavy];
+    titleLabel.textColor = EZStoreGoldColor();
+    titleLabel.textAlignment = NSTextAlignmentCenter;
+    titleLabel.numberOfLines = 0;
+
+    self.dripNextLabel = [[UILabel alloc] init];
+    self.dripNextLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    self.dripNextLabel.textColor = [UIColor whiteColor];
+    self.dripNextLabel.textAlignment = NSTextAlignmentCenter;
+    self.dripNextLabel.numberOfLines = 0;
+
+    self.dripDetailLabel = [[UILabel alloc] init];
+    self.dripDetailLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
+    self.dripDetailLabel.textColor = EZStoreMutedColor();
+    self.dripDetailLabel.textAlignment = NSTextAlignmentCenter;
+    self.dripDetailLabel.numberOfLines = 0;
+
+    self.dripEarlyLabel = [[UILabel alloc] init];
+    self.dripEarlyLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    self.dripEarlyLabel.textColor = EZStoreSkyColor();
+    self.dripEarlyLabel.textAlignment = NSTextAlignmentCenter;
+    self.dripEarlyLabel.numberOfLines = 0;
+
+    self.dripReleaseButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.dripReleaseButton setTitle:NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.GetDripNow", nil, NSBundle.mainBundle, @"Get Drip Now", @"Drip Manager early release button")
+                            forState:UIControlStateNormal];
+    [self.dripReleaseButton setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    self.dripReleaseButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
+    self.dripReleaseButton.titleLabel.textAlignment = NSTextAlignmentCenter;
+    self.dripReleaseButton.backgroundColor = EZStoreGoldColor();
+    self.dripReleaseButton.layer.cornerRadius = 12;
+    [self.dripReleaseButton addTarget:self action:@selector(dripReleaseTapped) forControlEvents:UIControlEventTouchUpInside];
+
+    self.dripStatusLabel = [[UILabel alloc] init];
+    self.dripStatusLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
+    self.dripStatusLabel.textColor = EZStoreGoldColor();
+    self.dripStatusLabel.textAlignment = NSTextAlignmentCenter;
+    self.dripStatusLabel.numberOfLines = 0;
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[
+        titleLabel, self.dripNextLabel, self.dripDetailLabel,
+        self.dripEarlyLabel, self.dripReleaseButton, self.dripStatusLabel]];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 8;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.topAnchor constraintEqualToAnchor:card.topAnchor constant:14],
+        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16],
+        [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16],
+        [self.dripReleaseButton.heightAnchor constraintEqualToConstant:48],
+    ]];
+
+    CGRect headerFrame = self.headerView.frame;
+    headerFrame.size.height += cardHeight + 16;
+    self.headerView.frame = headerFrame;
+    [self.headerView addSubview:card];
+    self.dripCardView = card;
+    self.tableView.tableHeaderView = self.headerView;
+}
+
+- (void)dripReleaseTapped {
+    if (self.dripReleaseInFlight) return;
+    self.dripReleaseInFlight = YES;
+    self.dripReleaseButton.enabled = NO;
+    self.dripReleaseButton.alpha = 0.45;
+    [self dripManagerRequestWithAction:@"drip_release" completion:^(NSDictionary *drip) {
+        self.dripReleaseInFlight = NO;
+        if (!drip) {
+            self.dripStatusLabel.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.Error", nil, NSBundle.mainBundle, @"Couldn't release that drip. Try again.", @"Drip Manager release error");
+            [self refreshDripManagerStatus];
+            return;
+        }
+        if (jsonBool(drip, @"released")) {
+            self.dripStatusLabel.text = [NSString stringWithFormat:
+                NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.ReleasedFormat", nil, NSBundle.mainBundle, @"Released %@ coins. New balance: %@", @"Drip Manager release confirmation; amount then balance"),
+                [self dripFormattedCoins:jsonInteger(drip, @"amount")],
+                [self dripFormattedCoins:jsonInteger(drip, @"balance")]];
+            [self applyDripManagerStatus:drip];
+            [self refreshBalance];
+        } else {
+            // Cap reached or schedule changed under us: show the truth
+            // from a fresh status read instead of guessing.
+            NSDate *nextDate = dateFromISO8601String(jsonString(drip, @"next_drip_at"));
+            self.dripStatusLabel.text = nextDate
+                ? [NSString stringWithFormat:
+                    NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.NoneEarlyFormat", nil, NSBundle.mainBundle, @"No more early drips right now. Next drip is on %@.", @"Drip Manager early cap reached; date"),
+                    [self dripFormattedDate:nextDate]]
+                : NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.Error", nil, NSBundle.mainBundle, @"Couldn't release that drip. Try again.", @"Drip Manager release error");
+            [self refreshDripManagerStatus];
+        }
+    }];
 }
 
 // ── Utility ───────────────────────────────────────────────────────────────────

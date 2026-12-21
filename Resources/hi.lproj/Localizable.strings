@@ -2992,3 +2992,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@ (संपादित)";
 "EZTTSEdit.BackgroundAudio" = "पृष्ठभूमि ऑडियो";
 "EZTTSEdit.OK" = "ठीक है";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "ड्रिप मैनेजर";
+"EZCoinStore.Drip.NextFormat" = "अगली ड्रिप: %@ कॉइन %@ को";
+"EZCoinStore.Drip.WeeklyFormat" = "हर हफ़्ते %@ कॉइन";
+"EZCoinStore.Drip.RemainingFormat" = "%@ कॉइन शेष";
+"EZCoinStore.Drip.EarlyFormat" = "जल्दी रिलीज़ उपलब्ध: 4 में से %ld हफ़्ते";
+"EZCoinStore.Drip.NoneEarlyFormat" = "अभी और जल्दी ड्रिप नहीं। अगली ड्रिप %@ को है।";
+"EZCoinStore.Drip.GetDripNow" = "अभी ड्रिप पाएं";
+"EZCoinStore.Drip.ReleasedFormat" = "%@ कॉइन रिलीज़ हुए। नया बैलेंस: %@";
+"EZCoinStore.Drip.NoDrip" = "इस खाते पर कोई सक्रिय वार्षिक ड्रिप नहीं है।";
+"EZCoinStore.Drip.Complete" = "सभी ड्रिप रिलीज़ हो गईं।";
+"EZCoinStore.Drip.Error" = "वह ड्रिप रिलीज़ नहीं हो सकी। फिर कोशिश करें।";

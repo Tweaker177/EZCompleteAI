@@ -2994,3 +2994,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@ (modifié)";
 "EZTTSEdit.BackgroundAudio" = "AUDIO D'ARRIÈRE-PLAN";
 "EZTTSEdit.OK" = "OK";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "Gestionnaire de versements";
+"EZCoinStore.Drip.NextFormat" = "Prochain versement : %@ pièces le %@";
+"EZCoinStore.Drip.WeeklyFormat" = "%@ pièces chaque semaine";
+"EZCoinStore.Drip.RemainingFormat" = "%@ pièces restantes";
+"EZCoinStore.Drip.EarlyFormat" = "Versement anticipé disponible : %ld sur 4 semaines";
+"EZCoinStore.Drip.NoneEarlyFormat" = "Plus de versement anticipé pour le moment. Prochain versement le %@.";
+"EZCoinStore.Drip.GetDripNow" = "Recevoir maintenant";
+"EZCoinStore.Drip.ReleasedFormat" = "%@ pièces versées. Nouveau solde : %@";
+"EZCoinStore.Drip.NoDrip" = "Aucun versement annuel actif sur ce compte.";
+"EZCoinStore.Drip.Complete" = "Tous les versements ont été effectués.";
+"EZCoinStore.Drip.Error" = "Impossible d'effectuer ce versement. Réessayez.";

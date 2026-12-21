@@ -3007,3 +3007,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@ (편집됨)";
 "EZTTSEdit.BackgroundAudio" = "배경 오디오";
 "EZTTSEdit.OK" = "확인";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "드립 매니저";
+"EZCoinStore.Drip.NextFormat" = "다음 드립: %@ 코인, %@";
+"EZCoinStore.Drip.WeeklyFormat" = "매주 %@ 코인";
+"EZCoinStore.Drip.RemainingFormat" = "%@ 코인 남음";
+"EZCoinStore.Drip.EarlyFormat" = "조기 수령 가능: 4주 중 %ld주";
+"EZCoinStore.Drip.NoneEarlyFormat" = "지금은 더 이상 조기 수령할 수 없습니다. 다음 드립은 %@입니다.";
+"EZCoinStore.Drip.GetDripNow" = "지금 받기";
+"EZCoinStore.Drip.ReleasedFormat" = "%@ 코인을 받았습니다. 새 잔액: %@";
+"EZCoinStore.Drip.NoDrip" = "이 계정에는 활성 연간 드립이 없습니다.";
+"EZCoinStore.Drip.Complete" = "모든 드립을 받았습니다.";
+"EZCoinStore.Drip.Error" = "그 드립을 받을 수 없었습니다. 다시 시도하세요.";
