@@ -587,6 +587,10 @@ static NSCache<NSString *, UIImage *> *EZCodeBlockThumbCache(void) {
     // Files/Mail/Messages etc. pastes the real file rather than a sentence
     // describing it. CSV falls through to the text-copy path below on
     // purpose — CSV content is genuinely useful to copy as plain text.
+    if (hasSavedFile && EZFileIsAnimatedGIF(_savedPath) && EZCopyImageFileToPasteboard(_savedPath)) {
+        [self _flashCopyConfirmation];
+        return;
+    }
     if (hasSavedFile && ([pathExt isEqualToString:@"pdf"] || [pathExt isEqualToString:@"rtf"])) {
         NSData *fileData = [NSData dataWithContentsOfFile:_savedPath];
         if (fileData) {
@@ -614,7 +618,8 @@ static NSCache<NSString *, UIImage *> *EZCodeBlockThumbCache(void) {
 - (void)_shareTapped {
     NSMutableArray *items = [NSMutableArray array];
     if (_savedPath.length && [[NSFileManager defaultManager] fileExistsAtPath:_savedPath]) {
-        [items addObject:[NSURL fileURLWithPath:_savedPath]];
+        id shareItem = EZShareItemForFilePath(_savedPath);
+        if (shareItem) [items addObject:shareItem];
     } else if (_codeContent.length) {
         [items addObject:_codeContent];
     }

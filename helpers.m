@@ -4255,6 +4255,80 @@ static NSObject *_attachmentSaveLock(void) {
     return lock;
 }
 
+
+// Vends an animated GIF's original bytes to the share sheet under the
+// GIF type identifier, so Messages, Mail, Files, Copy, and share
+// extensions receive the loop instead of a first-frame still.
+@interface EZAnimatedGIFActivityItemSource : NSObject <UIActivityItemSource>
+@property (nonatomic, strong) NSData *gifData;
+@property (nonatomic, copy) NSString *fileName;
+- (instancetype)initWithGIFData:(NSData *)gifData fileName:(NSString *)fileName;
+@end
+
+@implementation EZAnimatedGIFActivityItemSource
+- (instancetype)initWithGIFData:(NSData *)gifData fileName:(NSString *)fileName {
+    self = [super init];
+    if (self) { _gifData = gifData; _fileName = [fileName copy]; }
+    return self;
+}
+- (id)activityViewControllerPlaceholderItem:(UIActivityViewController *)activityViewController {
+    return _gifData ?: [NSData data];
+}
+- (id)activityViewController:(UIActivityViewController *)activityViewController
+        itemForActivityType:(UIActivityType)activityType {
+    return _gifData;
+}
+- (NSString *)activityViewController:(UIActivityViewController *)activityViewController
+    dataTypeIdentifierForActivityType:(UIActivityType)activityType {
+    return @"com.compuserve.gif";
+}
+- (NSString *)activityViewController:(UIActivityViewController *)activityViewController
+    attachmentNameForActivityType:(UIActivityType)activityType {
+    return _fileName.length ? _fileName : @"animation.gif";
+}
+@end
+
+BOOL EZFileIsAnimatedGIF(NSString *path) {
+    if (!path.length) return NO;
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    if (data.length < 6) return NO;
+    const unsigned char *bytes = data.bytes;
+    if (memcmp(bytes, "GIF8", 4) != 0) return NO;
+    CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL);
+    if (!source) return NO;
+    BOOL animated = CGImageSourceGetCount(source) > 1;
+    CFRelease(source);
+    return animated;
+}
+
+id EZShareItemForFilePath(NSString *path) {
+    if (!path.length || ![[NSFileManager defaultManager] fileExistsAtPath:path]) return nil;
+    if (EZFileIsAnimatedGIF(path)) {
+        NSData *data = [NSData dataWithContentsOfFile:path];
+        if (data.length) {
+            NSString *name = path.lastPathComponent;
+            if (![name.pathExtension.lowercaseString isEqualToString:@"gif"])
+                name = [[name stringByDeletingPathExtension] stringByAppendingPathExtension:@"gif"];
+            return [[EZAnimatedGIFActivityItemSource alloc] initWithGIFData:data fileName:name];
+        }
+    }
+    return [NSURL fileURLWithPath:path];
+}
+
+BOOL EZCopyImageFileToPasteboard(NSString *path) {
+    if (!path.length) return NO;
+    if (EZFileIsAnimatedGIF(path)) {
+        NSData *data = [NSData dataWithContentsOfFile:path];
+        if (!data.length) return NO;
+        [[UIPasteboard generalPasteboard] setItems:@[@{ @"com.compuserve.gif": data }]];
+        return YES;
+    }
+    UIImage *image = EZImageFromFilePath(path);
+    if (!image) return NO;
+    [UIPasteboard generalPasteboard].image = image;
+    return YES;
+}
+
 UIImage * _Nullable EZImageFromFilePath(NSString *path) {
     return EZImageFromFilePathWithMaxDimension(path, 0);
 }

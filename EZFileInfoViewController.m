@@ -5,6 +5,7 @@
 #import "EZFileItem.h"
 #import "EZEntitlementManager.h"
 #import "EZCoinStoreViewController.h"
+#import "helpers.h"
 
 #import <CommonCrypto/CommonDigest.h>
 
@@ -141,8 +142,9 @@ typedef NS_ENUM(NSInteger, EZFileInfoSection) {
 }
 
 - (void)ez_openInNow {
+    id shareItem = EZShareItemForFilePath(self.item.url.path) ?: (id)self.item.url;
     UIActivityViewController *avc = [[UIActivityViewController alloc]
-        initWithActivityItems:@[self.item.url] applicationActivities:nil];
+        initWithActivityItems:@[shareItem] applicationActivities:nil];
     avc.popoverPresentationController.barButtonItem = self.navigationItem.rightBarButtonItem;
     [self presentViewController:avc animated:YES completion:nil];
 }

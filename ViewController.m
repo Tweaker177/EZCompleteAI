@@ -3769,13 +3769,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     }
 }
 - (BOOL)ez_fileIsAnimatedGIF:(NSString *)path {
-    if (!path.length) return NO;
-    CGImageSourceRef source = CGImageSourceCreateWithURL(
-        (__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
-    if (!source) return NO;
-    BOOL animated = CGImageSourceGetCount(source) > 1;
-    CFRelease(source);
-    return animated;
+    return EZFileIsAnimatedGIF(path);
 }
 - (void)offerSaveToPhotos:(NSString *)path {
     if (!path.length) return;
@@ -9056,6 +9050,18 @@ static NSString *EZThreadExportTimestampNow(void) {
     return urls;
 }
 
+// Share items for the selected images: animated GIFs vend their
+// original bytes under the GIF type instead of a bare URL some
+// extensions flatten to the first frame.
+- (NSArray *)selectedThreadImageShareItems {
+    NSMutableArray *items = [NSMutableArray array];
+    for (NSURL *url in [self selectedThreadImageURLs]) {
+        id item = EZShareItemForFilePath(url.path);
+        if (item) [items addObject:item];
+    }
+    return items;
+}
+
 // Exporting a chat is a paid feature: any purchase unlocks it. Reading,
 // selecting, translating and deleting stay free — only the paths that
 // take the conversation out of the app pass through here.
@@ -9079,7 +9085,7 @@ static NSString *EZThreadExportTimestampNow(void) {
 
 - (void)shareSelectedThreadItemsNow {
     NSMutableArray *items = [NSMutableArray arrayWithObject:[self selectedThreadText] ?: @""];
-    [items addObjectsFromArray:[self selectedThreadImageURLs]];
+    [items addObjectsFromArray:[self selectedThreadImageShareItems]];
     UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:items applicationActivities:nil];
     if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) {
         share.popoverPresentationController.sourceView = self.threadSelectionBar;
@@ -9252,7 +9258,7 @@ static NSString *EZThreadExportTimestampNow(void) {
 
 - (void)performThreadExportFormat:(NSString *)format name:(NSString *)name {
     NSString *text = [self selectedThreadText];
-    NSArray *images = [self selectedThreadImageURLs];
+    NSArray *images = [self selectedThreadImageShareItems];
     NSData *data = nil;
     if ([format isEqualToString:@"pdf"]) {
         data = [self threadPDFDataWithSelectedMessages:[self selectedThreadMessages]
@@ -12801,7 +12807,10 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     if (incomingPath.length && [[NSFileManager defaultManager] fileExistsAtPath:incomingPath]) {
         [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"EZPendingExternalImageEditPath"];
         [self attachImage:[NSURL fileURLWithPath:incomingPath]];
-        [[NSFileManager defaultManager] removeItemAtPath:incomingPath error:nil];
+        // Only external-open handoffs are temp copies to clean up; a
+        // gallery/chat original must survive being edited.
+        if ([incomingPath hasPrefix:NSTemporaryDirectory()])
+            [[NSFileManager defaultManager] removeItemAtPath:incomingPath error:nil];
     } else {
     UIImage *image = notification.userInfo[@"image"];
     if (!image) return;
