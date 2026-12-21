@@ -1428,6 +1428,7 @@
 "EZGallery.SelectedMedia" = "所選媒體";
 "EZGallery.MakingMusicVideoNloopingVisualsSyncing" = "正在製作音樂影片…\n循環畫面 • 同步音訊";
 "EZGallery.MakeMusicVideo" = "製作音樂影片";
+"EZGallery.SyncVisualsToLyrics" = "讓畫面與歌詞同步";
 "EZGallery.AttachYourOwnTrackPickA" = "附加你自己的音軌、從 AI 音樂庫選一首歌，或讓 ElevenLabs 為完成的畫面作曲。";
 "EZGallery.AttachAudio" = "附加音訊";
 "EZGallery.GenerateSyncedMusic" = "生成同步音樂";

@@ -1413,6 +1413,7 @@
 "EZGallery.SelectedMedia" = "الوسائط المحددة";
 "EZGallery.MakingMusicVideoNloopingVisualsSyncing" = "جارٍ إنشاء فيديو موسيقي…\nتكرار المرئيات • مزامنة الصوت";
 "EZGallery.MakeMusicVideo" = "إنشاء فيديو موسيقي";
+"EZGallery.SyncVisualsToLyrics" = "مزامنة الصور مع كلمات الأغنية";
 "EZGallery.AttachYourOwnTrackPickA" = "أرفق مسارك الخاص، أو اختر أغنية من مكتبة موسيقى AI لديك، أو دع ElevenLabs يؤلف موسيقى تناسب المرئيات النهائية.";
 "EZGallery.AttachAudio" = "إرفاق صوت";
 "EZGallery.GenerateSyncedMusic" = "إنشاء موسيقى متزامنة";

@@ -1428,6 +1428,7 @@
 "EZGallery.SelectedMedia" = "SEÇİLEN MEDYA";
 "EZGallery.MakingMusicVideoNloopingVisualsSyncing" = "MÜZİK VİDEOSU OLUŞTURULUYOR…\nGörseller döngüde • ses senkronize ediliyor";
 "EZGallery.MakeMusicVideo" = "MÜZİK VİDEOSU OLUŞTUR";
+"EZGallery.SyncVisualsToLyrics" = "Görselleri şarkı sözleriyle eşleştir";
 "EZGallery.AttachYourOwnTrackPickA" = "Kendi parçanızı ekleyin, AI müzik kitaplığınızdan bir şarkı seçin veya ElevenLabs'in bitmiş görsellere uygun müzik bestelemesine izin verin.";
 "EZGallery.AttachAudio" = "Ses Ekle";
 "EZGallery.GenerateSyncedMusic" = "Senkronize Müzik Oluştur";

@@ -12,6 +12,10 @@
 #import <CoreText/CoreText.h>
 #import <ImageIO/ImageIO.h>
 #import <UIKit/UIKit.h>
+#import "EZAuthManager.h"
+#import "EZPhotoGalleryAnalysisService.h"
+#import "EZSupabaseConfig.h"
+#import "helpers.h"
 
 static NSError *EZMusicVideoError(NSString *message) {
     return [NSError errorWithDomain:@"EZMusicVideoRenderer" code:1 userInfo:@{
@@ -241,6 +245,23 @@ static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFlo
     NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"ez-silent-%@.wav", NSUUID.UUID.UUIDString]]]; [data writeToURL:url atomically:YES]; return url;
 }
 
++ (void)renderWithTimeline:(NSArray<NSDictionary *> *)timeline
+                  audioURL:(NSURL *)audioURL
+                transition:(EZMusicVideoTransition)transition
+        maxDurationSeconds:(double)maxDurationSeconds
+           outputDirectory:(NSString *)outputDirectory
+                completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
+    NSMutableArray<NSString *> *paths = [NSMutableArray array];
+    for (NSDictionary *entry in timeline) {
+        NSString *path = [entry[@"path"] isKindOfClass:[NSString class]] ? entry[@"path"] : nil;
+        if (path.length) [paths addObject:path];
+    }
+    [self ez_renderWithSourcePaths:paths timeline:timeline audioURL:audioURL
+                        transition:transition secondsPerImage:0
+                maxDurationSeconds:maxDurationSeconds
+                   outputDirectory:outputDirectory completion:completion];
+}
+
 + (void)renderWithSourcePaths:(NSArray<NSString *> *)paths
                      audioURL:(NSURL *)audioURL
                    transition:(EZMusicVideoTransition)transition
@@ -248,6 +269,20 @@ static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFlo
            maxDurationSeconds:(double)maxDurationSeconds
               outputDirectory:(NSString *)outputDirectory
                    completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
+    [self ez_renderWithSourcePaths:paths timeline:nil audioURL:audioURL
+                        transition:transition secondsPerImage:secondsPerImage
+                maxDurationSeconds:maxDurationSeconds
+                   outputDirectory:outputDirectory completion:completion];
+}
+
++ (void)ez_renderWithSourcePaths:(NSArray<NSString *> *)paths
+                        timeline:(NSArray<NSDictionary *> *)timeline
+                        audioURL:(NSURL *)audioURL
+                      transition:(EZMusicVideoTransition)transition
+                 secondsPerImage:(double)secondsPerImage
+              maxDurationSeconds:(double)maxDurationSeconds
+                 outputDirectory:(NSString *)outputDirectory
+                      completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
     if (!completion) return;
     if (!audioURL || !paths.count || !outputDirectory.length) {
         completion(nil, EZMusicVideoError(NSLocalizedString(@"EZGallery.CouldNotRenderTheSelectedMedia", nil)));
@@ -345,27 +380,89 @@ static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFlo
             }
             [writer startSessionAtSourceTime:kCMTimeZero];
 
-            NSMutableArray *generators = [NSMutableArray array];
+            // Normalize to contiguous timed entries. Uniform mode is a
+            // timeline of equal stills / natural clip lengths; lyric mode
+            // carries explicit starts. Gaps hold the previous source by
+            // stretching it to the next start; overlaps trim to it.
+            NSMutableArray<NSString *> *entryPaths = [NSMutableArray array];
             NSMutableArray<NSNumber *> *durations = [NSMutableArray array];
+            NSMutableArray<NSNumber *> *entryStarts = [NSMutableArray array];
+            NSMutableArray<NSNumber *> *entrySourceStarts = [NSMutableArray array];
+            if (timeline.count) {
+                NSMutableArray<NSDictionary *> *sorted = [NSMutableArray array];
+                for (NSDictionary *entry in timeline) {
+                    NSString *path = [entry[@"path"] isKindOfClass:[NSString class]] ? entry[@"path"] : nil;
+                    if (path.length && [[NSFileManager defaultManager] fileExistsAtPath:path]) {
+                        [sorted addObject:entry];
+                    }
+                }
+                [sorted sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+                    double av = [a[@"start_seconds"] respondsToSelector:@selector(doubleValue)] ? [a[@"start_seconds"] doubleValue] : 0;
+                    double bv = [b[@"start_seconds"] respondsToSelector:@selector(doubleValue)] ? [b[@"start_seconds"] doubleValue] : 0;
+                    return av < bv ? NSOrderedAscending : av > bv ? NSOrderedDescending : NSOrderedSame;
+                }];
+                double cursorStart = 0;
+                for (NSUInteger i = 0; i < sorted.count; i++) {
+                    NSDictionary *entry = sorted[i];
+                    double start = [entry[@"start_seconds"] respondsToSelector:@selector(doubleValue)]
+                        ? MAX(0.0, [entry[@"start_seconds"] doubleValue]) : cursorStart;
+                    if (i == 0) start = 0; // first visual holds from the top
+                    else start = MAX(start, cursorStart + 0.5);
+                    double duration = [entry[@"duration_seconds"] respondsToSelector:@selector(doubleValue)]
+                        ? [entry[@"duration_seconds"] doubleValue] : stillSeconds;
+                    duration = MAX(0.5, MIN(duration > 0 ? duration : stillSeconds, 30.0));
+                    if (i + 1 < sorted.count) {
+                        double nextStart = [sorted[i + 1][@"start_seconds"] respondsToSelector:@selector(doubleValue)]
+                            ? [sorted[i + 1][@"start_seconds"] doubleValue] : start + duration;
+                        if (nextStart > start + 0.5) duration = nextStart - start;
+                    }
+                    [entryPaths addObject:entry[@"path"]];
+                    [entryStarts addObject:@(start)];
+                    [durations addObject:@(duration)];
+                    double sourceStart = [entry[@"source_start_seconds"] respondsToSelector:@selector(doubleValue)]
+                        ? MAX(0.0, [entry[@"source_start_seconds"] doubleValue]) : 0;
+                    [entrySourceStarts addObject:@(sourceStart)];
+                    cursorStart = start;
+                }
+            }
+            if (!entryPaths.count) {
+                double cursorStart = 0;
+                for (NSString *path in paths) {
+                    BOOL video = [@[@"mov", @"mp4", @"m4v", @"avi"] containsObject:path.pathExtension.lowercaseString];
+                    Float64 duration = stillSeconds;
+                    if (video) {
+                        AVURLAsset *clip = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:path] options:nil];
+                        duration = MAX(0.5, MIN(CMTimeGetSeconds(clip.duration), 12.0));
+                        if (!isfinite(duration)) duration = stillSeconds;
+                    }
+                    [entryPaths addObject:path];
+                    [entryStarts addObject:@(cursorStart)];
+                    [durations addObject:@(duration)];
+                    [entrySourceStarts addObject:@0];
+                    cursorStart += duration;
+                }
+            }
+            double cycleDuration = 0;
+            for (NSUInteger i = 0; i < entryPaths.count; i++) {
+                cycleDuration = MAX(cycleDuration, entryStarts[i].doubleValue + durations[i].doubleValue);
+            }
+            if (cycleDuration <= 0) cycleDuration = stillSeconds;
+            NSMutableArray *generators = [NSMutableArray array];
             NSMutableArray<NSNumber *> *stillImageFlags = [NSMutableArray array];
-            for (NSString *path in paths) {
+            for (NSString *path in entryPaths) {
                 BOOL video = [@[@"mov", @"mp4", @"m4v", @"avi"] containsObject:path.pathExtension.lowercaseString];
                 AVAssetImageGenerator *generator = video
                     ? [[AVAssetImageGenerator alloc] initWithAsset:[AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:path] options:nil]]
                     : nil;
                 generator.appliesPreferredTrackTransform = YES;
                 [generators addObject:generator ?: (id)[NSNull null]];
-                Float64 duration = video ? CMTimeGetSeconds(generator.asset.duration) : stillSeconds;
-                [durations addObject:@(MAX(0.5, MIN(duration, 12.0)))];
-                // GIF/WebP animations already provide their own movement; the
-                // Ken Burns effect is reserved for genuinely still photos.
                 NSString *extension = path.pathExtension.lowercaseString;
                 BOOL stillImage = !video && ![@[@"gif", @"webp"] containsObject:extension];
                 [stillImageFlags addObject:@(stillImage)];
             }
 
             CGImageRef (^copyFrameForSource)(NSUInteger, Float64) = ^CGImageRef(NSUInteger sourceIndex, Float64 sourceTime) {
-                NSString *sourcePath = paths[sourceIndex];
+                NSString *sourcePath = entryPaths[sourceIndex];
                 AVAssetImageGenerator *sourceGenerator = (id)generators[sourceIndex];
                 if ((id)sourceGenerator != (id)[NSNull null]) {
                     return [sourceGenerator copyCGImageAtTime:CMTimeMakeWithSeconds(MAX(0.0, sourceTime), 600)
@@ -391,13 +488,17 @@ static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFlo
             BOOL appendFailed = NO;
             NSUInteger writtenFrames = 0;
             for (NSInteger frameIndex = 0; frameIndex < totalFrames; frameIndex++) {
-                Float64 timeline = frameIndex / (Float64)fps, cursor = 0;
-                NSUInteger sourceIndex = 0;
-                while (timeline >= cursor + durations[sourceIndex].doubleValue) {
-                    cursor += durations[sourceIndex].doubleValue;
-                    sourceIndex = (sourceIndex + 1) % paths.count;
+                Float64 timeline = frameIndex / (Float64)fps;
+                Float64 cycleTime = fmod(timeline, cycleDuration);
+                NSUInteger sourceIndex = entryPaths.count - 1;
+                for (NSUInteger i = 0; i < entryPaths.count; i++) {
+                    if (cycleTime < entryStarts[i].doubleValue + durations[i].doubleValue) {
+                        sourceIndex = i;
+                        break;
+                    }
                 }
-                Float64 sourceTime = timeline - cursor;
+                Float64 sourceTime = MAX(0.0, cycleTime - entryStarts[sourceIndex].doubleValue)
+                    + entrySourceStarts[sourceIndex].doubleValue;
                 Float64 sourceDuration = durations[sourceIndex].doubleValue;
                 CGImageRef image = copyFrameForSource(sourceIndex, sourceTime);
                 CVPixelBufferRef buffer = NULL;
@@ -412,15 +513,16 @@ static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFlo
                 CGContextSetRGBFillColor(context, 0, 0, 0, 1);
                 CGContextFillRect(context, CGRectMake(0, 0, outputWidth, outputHeight));
                 CGRect canvas = CGRectMake(0, 0, outputWidth, outputHeight);
-                CGFloat motionProgress = sourceDuration > 0.0 ? sourceTime / sourceDuration : 0.0;
+                CGFloat motionProgress = sourceDuration > 0.0 ? MIN(1.0, MAX(0.0, (sourceTime - entrySourceStarts[sourceIndex].doubleValue) / sourceDuration)) : 0.0;
                 BOOL isStillImage = stillImageFlags[sourceIndex].boolValue;
                 CGFloat transitionDuration = MIN(0.62, sourceDuration * 0.26);
-                BOOL hasTransition = paths.count > 1 && transitionDuration > 0.0 &&
-                    sourceTime >= sourceDuration - transitionDuration;
+                Float64 entryTime = sourceTime - entrySourceStarts[sourceIndex].doubleValue;
+                BOOL hasTransition = entryPaths.count > 1 && transitionDuration > 0.0 &&
+                    entryTime >= sourceDuration - transitionDuration;
                 if (hasTransition) {
-                    NSUInteger nextIndex = (sourceIndex + 1) % paths.count;
-                    CGFloat transitionProgress = (sourceTime - (sourceDuration - transitionDuration)) / transitionDuration;
-                    CGImageRef nextImage = copyFrameForSource(nextIndex, 0.0);
+                    NSUInteger nextIndex = (sourceIndex + 1) % entryPaths.count;
+                    CGFloat transitionProgress = (entryTime - (sourceDuration - transitionDuration)) / transitionDuration;
+                    CGImageRef nextImage = copyFrameForSource(nextIndex, entrySourceStarts[nextIndex].doubleValue);
                     if (nextImage) {
                         EZDrawMusicVideoTransition(context, image, isStillImage, motionProgress, sourceIndex,
                             nextImage, stillImageFlags[nextIndex].boolValue, 0.0, nextIndex, canvas,
@@ -533,6 +635,255 @@ static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFlo
                 }];
             }];
         });
+    }];
+}
+
+@end
+
+@implementation EZLyricMusicVideoPlanner
+
++ (void)ez_post:(NSString *)function body:(NSDictionary *)body
+     completion:(void (^)(NSDictionary * _Nullable))completion {
+    NSString *token = [EZAuthManager shared].accessToken;
+    if (!token.length) { completion(nil); return; }
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/functions/v1/%@", EZSupabaseURL, function]];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+    request.HTTPMethod = @"POST";
+    request.timeoutInterval = 180;
+    [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [request setValue:[NSString stringWithFormat:@"Bearer %@", token] forHTTPHeaderField:@"Authorization"];
+    request.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
+    [[[NSURLSession sharedSession] dataTaskWithRequest:request
+        completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            NSDictionary *json = data.length
+                ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+            completion([json isKindOfClass:[NSDictionary class]] ? json : nil);
+        }] resume];
+}
+
++ (NSArray<NSDictionary *> *)ez_segmentsFromLyrics:(NSString *)lyrics {
+    NSMutableArray *segments = [NSMutableArray array];
+    NSRegularExpression *regex = [NSRegularExpression
+        regularExpressionWithPattern:@"\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,3}))?\\]\\s*(.+)"
+        options:0 error:nil];
+    for (NSString *line in [lyrics componentsSeparatedByCharactersInSet:
+             [NSCharacterSet newlineCharacterSet]]) {
+        NSTextCheckingResult *match = [regex firstMatchInString:line options:0
+            range:NSMakeRange(0, line.length)];
+        if (!match) continue;
+        double start = [line substringWithRange:[match rangeAtIndex:1]].doubleValue * 60
+            + [line substringWithRange:[match rangeAtIndex:2]].doubleValue;
+        if ([match rangeAtIndex:3].location != NSNotFound) {
+            NSString *frac = [line substringWithRange:[match rangeAtIndex:3]];
+            start += frac.doubleValue / pow(10.0, (double)frac.length);
+        }
+        NSString *text = [[line substringWithRange:[match rangeAtIndex:4]]
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        if (text.length) [segments addObject:@{@"start": @(start), @"text": text}];
+    }
+    for (NSUInteger i = 0; i < segments.count; i++) {
+        double start = [segments[i][@"start"] doubleValue];
+        double end = i + 1 < segments.count ? [segments[i + 1][@"start"] doubleValue] : start + 4;
+        segments[i] = @{@"start": @(start), @"end": @(MAX(end, start + 0.5)),
+                        @"text": segments[i][@"text"]};
+    }
+    return segments;
+}
+
++ (NSArray<NSDictionary *> *)ez_candidatesWithPreferred:(NSArray<NSString *> *)preferred
+                                            absoluteMap:(NSMutableDictionary<NSString *, NSString *> *)absoluteMap {
+    NSSet *visual = [NSSet setWithArray:@[@"jpg", @"jpeg", @"png", @"heic", @"gif",
+        @"webp", @"tiff", @"bmp", @"mp4", @"mov", @"m4v"]];
+    NSMutableArray<NSString *> *paths = [NSMutableArray array];
+    for (NSString *path in preferred) {
+        if (path.length && [[NSFileManager defaultManager] fileExistsAtPath:path] &&
+            [visual containsObject:path.pathExtension.lowercaseString] &&
+            ![paths containsObject:path]) [paths addObject:path];
+    }
+    NSString *gallery = EZPhotoGalleryDirectory();
+    NSArray<NSString *> *names = [[NSFileManager defaultManager]
+        contentsOfDirectoryAtPath:gallery error:nil] ?: @[];
+    // Analyzed gallery media first: the model can only match what it can read.
+    NSMutableArray<NSString *> *galleryPaths = [NSMutableArray array];
+    for (NSString *name in names) {
+        NSString *path = [gallery stringByAppendingPathComponent:name];
+        if ([visual containsObject:path.pathExtension.lowercaseString] &&
+            ![paths containsObject:path]) [galleryPaths addObject:path];
+    }
+    NSDictionary *byPath = [[EZPhotoGalleryAnalysisService sharedService]
+        manifestDescriptionsForPaths:galleryPaths];
+    [galleryPaths sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        BOOL aKnown = byPath[a] != nil, bKnown = byPath[b] != nil;
+        if (aKnown != bKnown) return aKnown ? NSOrderedAscending : NSOrderedDescending;
+        return [b compare:a];
+    }];
+    for (NSString *path in galleryPaths) {
+        if (paths.count >= 60) break;
+        [paths addObject:path];
+    }
+    NSDictionary *allDescriptions = [[EZPhotoGalleryAnalysisService sharedService]
+        manifestDescriptionsForPaths:paths];
+    NSMutableArray *candidates = [NSMutableArray array];
+    for (NSString *path in paths) {
+        NSString *relative = [path hasPrefix:gallery]
+            ? [@"EZPhotoGallery/" stringByAppendingString:path.lastPathComponent]
+            : [@"EZAttachments/" stringByAppendingString:path.lastPathComponent];
+        if (absoluteMap[relative]) continue;
+        absoluteMap[relative] = path;
+        NSMutableDictionary *candidate = [NSMutableDictionary dictionaryWithDictionary:
+            @{@"path": relative, @"kind": [@[@"mp4", @"mov", @"m4v"]
+                containsObject:path.pathExtension.lowercaseString] ? @"video" : @"image"}];
+        NSDictionary *entry = allDescriptions[path];
+        if ([entry[@"summary"] isKindOfClass:[NSString class]]) candidate[@"summary"] = entry[@"summary"];
+        if ([entry[@"tags"] isKindOfClass:[NSArray class]]) candidate[@"tags"] = entry[@"tags"];
+        if ([candidate[@"kind"] isEqualToString:@"video"]) {
+            AVURLAsset *asset = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:path] options:nil];
+            Float64 seconds = CMTimeGetSeconds(asset.duration);
+            if (isfinite(seconds) && seconds > 0) candidate[@"duration_seconds"] = @(llround(seconds));
+            CGSize size = [asset tracksWithMediaType:AVMediaTypeVideo].firstObject.naturalSize;
+            if (size.width > 0) candidate[@"dimensions"] = [NSString stringWithFormat:@"%dx%d",
+                (int)size.width, (int)size.height];
+        } else {
+            CGImageSourceRef source = CGImageSourceCreateWithURL(
+                (__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+            if (source) {
+                NSDictionary *props = (__bridge_transfer NSDictionary *)
+                    CGImageSourceCopyPropertiesAtIndex(source, 0, NULL);
+                NSNumber *width = props[(id)kCGImagePropertyPixelWidth];
+                NSNumber *height = props[(id)kCGImagePropertyPixelHeight];
+                if (width && height) candidate[@"dimensions"] =
+                    [NSString stringWithFormat:@"%@x%@", width, height];
+                CFRelease(source);
+            }
+        }
+        [candidates addObject:candidate];
+    }
+    return candidates;
+}
+
++ (NSArray<NSDictionary *> *)ez_fallbackTimeline:(NSArray<NSDictionary *> *)segments
+                                      candidates:(NSArray<NSDictionary *> *)candidates
+                                     absoluteMap:(NSDictionary<NSString *, NSString *> *)absoluteMap {
+    if (!segments.count || !candidates.count) return nil;
+    NSMutableArray *timeline = [NSMutableArray array];
+    NSUInteger lastIndex = 0;
+    for (NSDictionary *segment in segments) {
+        NSString *text = [[segment[@"text"] isKindOfClass:[NSString class]]
+            ? segment[@"text"] : @"" lowercaseString];
+        NSInteger bestScore = -1;
+        NSUInteger bestIndex = lastIndex % candidates.count;
+        for (NSUInteger i = 0; i < candidates.count; i++) {
+            NSDictionary *candidate = candidates[i];
+            NSString *haystack = [[NSString stringWithFormat:@"%@ %@ %@",
+                candidate[@"summary"] ?: @"",
+                [candidate[@"tags"] isKindOfClass:[NSArray class]]
+                    ? [candidate[@"tags"] componentsJoinedByString:@" "] : @"",
+                candidate[@"path"] ?: @""] lowercaseString];
+            NSInteger score = 0;
+            for (NSString *word in [text componentsSeparatedByCharactersInSet:
+                     [NSCharacterSet alphanumericCharacterSet].invertedSet]) {
+                if (word.length > 3 && [haystack containsString:word]) score += 2;
+            }
+            if (i == lastIndex) score -= 1; // prefer a cut when scores tie
+            if (score > bestScore) { bestScore = score; bestIndex = i; }
+        }
+        lastIndex = bestIndex;
+        double start = [segment[@"start"] doubleValue];
+        double end = [segment[@"end"] doubleValue];
+        NSString *path = absoluteMap[candidates[bestIndex][@"path"]];
+        if (path) [timeline addObject:@{@"path": path, @"start_seconds": @(start),
+            @"duration_seconds": @(MAX(0.5, end - start)), @"lyric": segment[@"text"] ?: @""}];
+    }
+    return timeline.count ? timeline : nil;
+}
+
++ (void)ez_planWithSegments:(NSArray<NSDictionary *> *)segments
+                 candidates:(NSArray<NSDictionary *> *)candidates
+                absoluteMap:(NSDictionary<NSString *, NSString *> *)absoluteMap
+                 completion:(void (^)(NSArray<NSDictionary *> * _Nullable))completion {
+    if (!segments.count || !candidates.count) { completion(nil); return; }
+    NSDictionary *payload = @{@"lyric_segments": segments, @"candidates": candidates};
+    NSData *payloadData = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
+    NSString *payloadText = payloadData
+        ? [[NSString alloc] initWithData:payloadData encoding:NSUTF8StringEncoding] : @"";
+    NSString *prompt = [NSString stringWithFormat:
+        @"Plan a lyric-synced music video. Call create_music_video once with lyric_sync false, "
+        @"audio_source attached, image_paths containing the candidate paths you use, and a timeline "
+        @"placing each visual at the lyric moment it matches. Match meaning, mood, people, places and "
+        @"objects from candidate summaries/tags; use videos for motion/energy lines. Cover the song "
+        @"from 0 seconds with no gaps, each entry 1.5-8 seconds unless a lyric phrase needs longer, "
+        @"start_seconds exactly on segment starts where possible, duration_seconds until the next cut. "
+        @"Reuse a visual only for a repeated chorus. Only use candidate paths exactly as given.\n%@",
+        payloadText];
+    NSDictionary *body = @{
+        @"model": @"gpt-6-luna",
+        @"messages": @[@{@"role": @"user", @"content": prompt}],
+        @"estimated_tokens": @(prompt.length / 4 + 1200),
+        @"max_tokens": @4000,
+        @"music_video_tools": @YES,
+        @"prompt_preview": @"Lyric-synced music video plan",
+    };
+    [self ez_post:@"ez-chat" body:body completion:^(NSDictionary *json) {
+        NSDictionary *request = [json[@"music_video_request"] isKindOfClass:[NSDictionary class]]
+            ? json[@"music_video_request"] : nil;
+        NSArray *rawTimeline = [request[@"timeline"] isKindOfClass:[NSArray class]]
+            ? request[@"timeline"] : nil;
+        NSMutableArray *timeline = [NSMutableArray array];
+        for (NSDictionary *entry in rawTimeline) {
+            NSString *relative = [entry[@"path"] isKindOfClass:[NSString class]] ? entry[@"path"] : nil;
+            NSString *path = relative ? absoluteMap[relative] : nil;
+            if (!path) continue;
+            NSMutableDictionary *clean = [NSMutableDictionary dictionaryWithDictionary:@{
+                @"path": path,
+                @"start_seconds": entry[@"start_seconds"] ?: @0,
+                @"duration_seconds": entry[@"duration_seconds"] ?: @3,
+            }];
+            if ([entry[@"lyric"] isKindOfClass:[NSString class]]) clean[@"lyric"] = entry[@"lyric"];
+            if ([entry[@"source_start_seconds"] isKindOfClass:[NSNumber class]]) {
+                clean[@"source_start_seconds"] = entry[@"source_start_seconds"];
+            }
+            [timeline addObject:clean];
+        }
+        if (timeline.count >= 2) { completion(timeline); return; }
+        completion([self ez_fallbackTimeline:segments candidates:candidates absoluteMap:absoluteMap]);
+    }];
+}
+
++ (void)planTimelineForAudioURL:(NSURL *)audioURL
+                 preferredPaths:(NSArray<NSString *> *)preferredPaths
+                         lyrics:(NSString *)lyrics
+                     completion:(void (^)(NSArray<NSDictionary *> * _Nullable))completion {
+    NSMutableDictionary *absoluteMap = [NSMutableDictionary dictionary];
+    NSArray *candidates = [self ez_candidatesWithPreferred:preferredPaths absoluteMap:absoluteMap];
+    if (!candidates.count) { completion(nil); return; }
+    NSArray *segments = lyrics.length ? [self ez_segmentsFromLyrics:lyrics] : @[];
+    if (segments.count) {
+        [self ez_planWithSegments:segments candidates:candidates
+                      absoluteMap:absoluteMap completion:completion];
+        return;
+    }
+    NSData *audioData = audioURL ? [NSData dataWithContentsOfURL:audioURL] : nil;
+    // Whisper's upload ceiling; longer tracks fall back to uniform cuts.
+    if (!audioData.length || audioData.length > 24 * 1024 * 1024) { completion(nil); return; }
+    NSDictionary *body = @{
+        @"audio_b64": [audioData base64EncodedStringWithOptions:0],
+        @"filename": audioURL.lastPathComponent ?: @"track.m4a",
+        @"timestamps": @YES,
+    };
+    [self ez_post:@"ez-whisper" body:body completion:^(NSDictionary *json) {
+        NSArray *raw = [json[@"segments"] isKindOfClass:[NSArray class]] ? json[@"segments"] : nil;
+        NSMutableArray *timed = [NSMutableArray array];
+        for (NSDictionary *segment in raw) {
+            if (![segment[@"text"] isKindOfClass:[NSString class]]) continue;
+            NSString *text = [segment[@"text"] stringByTrimmingCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if (!text.length) continue;
+            [timed addObject:@{@"start": segment[@"start"] ?: @0,
+                               @"end": segment[@"end"] ?: @0, @"text": text}];
+        }
+        if (!timed.count) { completion(nil); return; }
+        [self ez_planWithSegments:timed candidates:candidates
+                      absoluteMap:absoluteMap completion:completion];
     }];
 }
 

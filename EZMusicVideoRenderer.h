@@ -27,6 +27,17 @@ typedef NS_ENUM(NSInteger, EZMusicVideoTransition) {
 /// `secondsPerImage` <= 0 means the 3-second default (clamped 1-6).
 /// Completion runs on the main queue with the finished MP4 in
 /// `outputDirectory`, or an error with a user-readable message.
+/// Timed timeline entries: @{path, start_seconds, duration_seconds,
+/// source_start_seconds?, lyric?}. Gaps hold the previous source; a
+/// timeline shorter than the audio cycles with its own durations.
++ (void)renderWithTimeline:(NSArray<NSDictionary *> *)timeline
+                  audioURL:(NSURL *)audioURL
+                transition:(EZMusicVideoTransition)transition
+        maxDurationSeconds:(double)maxDurationSeconds
+           outputDirectory:(NSString *)outputDirectory
+                completion:(void (^)(NSURL * _Nullable videoURL,
+                                     NSError * _Nullable error))completion;
+
 + (void)renderWithSourcePaths:(NSArray<NSString *> *)sourcePaths
                      audioURL:(NSURL *)audioURL
                    transition:(EZMusicVideoTransition)transition
@@ -40,6 +51,17 @@ typedef NS_ENUM(NSInteger, EZMusicVideoTransition) {
 /// (render visuals over silence, send to video-to-music, re-render).
 + (NSURL *)silentWAVURLForSeconds:(NSUInteger)seconds;
 
+@end
+
+/// Lyric-aware planning: timestamped transcription (ez-whisper) or
+/// user-supplied timestamped lyrics, matched by a chat model against
+/// gallery analysis summaries/tags and media metadata. Completion gets
+/// timeline entries for renderWithTimeline, or nil to fall back uniform.
+@interface EZLyricMusicVideoPlanner : NSObject
++ (void)planTimelineForAudioURL:(NSURL *)audioURL
+                 preferredPaths:(NSArray<NSString *> *)preferredPaths
+                         lyrics:(nullable NSString *)lyrics
+                     completion:(void (^)(NSArray<NSDictionary *> * _Nullable timeline))completion;
 @end
 
 NS_ASSUME_NONNULL_END

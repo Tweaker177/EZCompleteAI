@@ -1413,6 +1413,7 @@
 "EZGallery.SelectedMedia" = "สื่อที่เลือก";
 "EZGallery.MakingMusicVideoNloopingVisualsSyncing" = "กำลังสร้างมิวสิกวิดีโอ…\nวนภาพ • ซิงค์เสียง";
 "EZGallery.MakeMusicVideo" = "สร้างมิวสิกวิดีโอ";
+"EZGallery.SyncVisualsToLyrics" = "ซิงก์ภาพกับเนื้อเพลง";
 "EZGallery.AttachYourOwnTrackPickA" = "แนบแทร็กของคุณเอง เลือกเพลงจากคลังเพลง AI ของคุณ หรือให้ ElevenLabs แต่งเพลงให้เข้ากับภาพที่เสร็จแล้ว";
 "EZGallery.AttachAudio" = "แนบเสียง";
 "EZGallery.GenerateSyncedMusic" = "สร้างเพลงที่ซิงค์แล้ว";
