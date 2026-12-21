@@ -3021,3 +3021,13 @@
 "EZCoinStore.Drip.NoDrip" = "На этом аккаунте нет активной годовой выплаты.";
 "EZCoinStore.Drip.Complete" = "Все выплаты получены.";
 "EZCoinStore.Drip.Error" = "Не удалось получить выплату. Попробуйте ещё раз.";
+"EZCoinStore.Drip.PreviewLabel" = "Предпросмотр — монеты не двигаются";
+"EZCoinStore.Drip.MonthlyFormat" = "%@ монет каждый месяц";
+"EZCoinStore.Drip.SimulatedFormat" = "Симуляция: выпущено %@ • баланс %@";
+"EZCoinStore.Drip.Sooner" = "Получить монеты раньше?";
+"EZCoinStore.Drip.BackMonthly" = "Назад к ежемесячно";
+"EZCoinStore.Drip.ResetPreview" = "Сбросить предпросмотр";
+"EZCoinStore.Drip.AutoReplenishFormat" = "Автопополнение: %@ (%ld%% выигрышей)";
+"EZCoinStore.Drip.AutoOn" = "Вкл";
+"EZCoinStore.Drip.AutoOff" = "Выкл";
+"EZCoinStore.Drip.ReleasedPreviewFormat" = "Предпросмотр: выпущено %@ монет. Симулированный баланс: %@";

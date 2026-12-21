@@ -3006,3 +3006,13 @@
 "EZCoinStore.Drip.NoDrip" = "لا توجد دفعات سنوية نشطة في هذا الحساب.";
 "EZCoinStore.Drip.Complete" = "تم إفراج جميع الدفعات.";
 "EZCoinStore.Drip.Error" = "تعذر إفراج تلك الدفعة. حاول مرة أخرى.";
+"EZCoinStore.Drip.PreviewLabel" = "معاينة — لا تتحرك أي عملات";
+"EZCoinStore.Drip.MonthlyFormat" = "%@ عملة كل شهر";
+"EZCoinStore.Drip.SimulatedFormat" = "محاكاة: تم إصدار %@ • الرصيد %@";
+"EZCoinStore.Drip.Sooner" = "هل تريد عملاتك أبكر؟";
+"EZCoinStore.Drip.BackMonthly" = "العودة إلى الشهري";
+"EZCoinStore.Drip.ResetPreview" = "إعادة تعيين المعاينة";
+"EZCoinStore.Drip.AutoReplenishFormat" = "التجديد التلقائي: %@ (%ld%% من المكاسب)";
+"EZCoinStore.Drip.AutoOn" = "تشغيل";
+"EZCoinStore.Drip.AutoOff" = "إيقاف";
+"EZCoinStore.Drip.ReleasedPreviewFormat" = "تم إصدار %@ عملة في المعاينة. الرصيد المحاكى: %@";

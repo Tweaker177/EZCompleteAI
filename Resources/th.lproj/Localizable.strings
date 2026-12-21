@@ -3006,3 +3006,13 @@
 "EZCoinStore.Drip.NoDrip" = "บัญชีนี้ไม่มีหยดรายปีที่ใช้งานอยู่";
 "EZCoinStore.Drip.Complete" = "ปล่อยครบทุกหยดแล้ว";
 "EZCoinStore.Drip.Error" = "ไม่สามารถปล่อยหยดนั้นได้ ลองอีกครั้ง";
+"EZCoinStore.Drip.PreviewLabel" = "ตัวอย่าง — ไม่มีเหรียญเคลื่อนย้าย";
+"EZCoinStore.Drip.MonthlyFormat" = "%@ เหรียญทุกเดือน";
+"EZCoinStore.Drip.SimulatedFormat" = "จำลอง: ปล่อย %@ • ยอดคงเหลือ %@";
+"EZCoinStore.Drip.Sooner" = "รับเหรียญเร็วขึ้นไหม?";
+"EZCoinStore.Drip.BackMonthly" = "กลับไปรายเดือน";
+"EZCoinStore.Drip.ResetPreview" = "รีเซ็ตตัวอย่าง";
+"EZCoinStore.Drip.AutoReplenishFormat" = "เติมอัตโนมัติ: %@ (%ld%% ของรางวัล)";
+"EZCoinStore.Drip.AutoOn" = "เปิด";
+"EZCoinStore.Drip.AutoOff" = "ปิด";
+"EZCoinStore.Drip.ReleasedPreviewFormat" = "ตัวอย่างปล่อย %@ เหรียญ ยอดจำลอง: %@";

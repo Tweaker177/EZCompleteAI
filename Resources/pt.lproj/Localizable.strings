@@ -3008,3 +3008,13 @@
 "EZCoinStore.Drip.NoDrip" = "Nenhum crédito anual ativo nesta conta.";
 "EZCoinStore.Drip.Complete" = "Todos os créditos foram liberados.";
 "EZCoinStore.Drip.Error" = "Não foi possível liberar esse crédito. Tente novamente.";
+"EZCoinStore.Drip.PreviewLabel" = "Pré-visualização — nenhuma moeda se move";
+"EZCoinStore.Drip.MonthlyFormat" = "%@ moedas todo mês";
+"EZCoinStore.Drip.SimulatedFormat" = "Simulado: %@ liberadas • saldo %@";
+"EZCoinStore.Drip.Sooner" = "Quer suas moedas antes?";
+"EZCoinStore.Drip.BackMonthly" = "Voltar ao mensal";
+"EZCoinStore.Drip.ResetPreview" = "Redefinir pré-visualização";
+"EZCoinStore.Drip.AutoReplenishFormat" = "Reposição automática: %@ (%ld%% dos ganhos)";
+"EZCoinStore.Drip.AutoOn" = "Ativado";
+"EZCoinStore.Drip.AutoOff" = "Desativado";
+"EZCoinStore.Drip.ReleasedPreviewFormat" = "Pré-visualização: %@ moedas liberadas. Saldo simulado: %@";

@@ -3022,3 +3022,13 @@
 "EZCoinStore.Drip.NoDrip" = "No active annual drip on this account.";
 "EZCoinStore.Drip.Complete" = "All drips released.";
 "EZCoinStore.Drip.Error" = "Couldn't release that drip. Try again.";
+"EZCoinStore.Drip.PreviewLabel" = "Preview — no coins move";
+"EZCoinStore.Drip.MonthlyFormat" = "%@ coins every month";
+"EZCoinStore.Drip.SimulatedFormat" = "Simulated: %@ released • %@ balance";
+"EZCoinStore.Drip.Sooner" = "Get your coins sooner?";
+"EZCoinStore.Drip.BackMonthly" = "Back to monthly";
+"EZCoinStore.Drip.ResetPreview" = "Reset preview";
+"EZCoinStore.Drip.AutoReplenishFormat" = "Auto-replenish: %@ (%ld%% of wins)";
+"EZCoinStore.Drip.AutoOn" = "On";
+"EZCoinStore.Drip.AutoOff" = "Off";
+"EZCoinStore.Drip.ReleasedPreviewFormat" = "Preview released %@ coins. Simulated balance: %@";

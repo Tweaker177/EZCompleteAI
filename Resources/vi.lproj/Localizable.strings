@@ -3006,3 +3006,13 @@
 "EZCoinStore.Drip.NoDrip" = "Tài khoản này không có giọt hằng năm đang hoạt động.";
 "EZCoinStore.Drip.Complete" = "Đã nhận tất cả các giọt.";
 "EZCoinStore.Drip.Error" = "Không thể nhận giọt đó. Hãy thử lại.";
+"EZCoinStore.Drip.PreviewLabel" = "Xem trước — không có xu nào di chuyển";
+"EZCoinStore.Drip.MonthlyFormat" = "%@ xu mỗi tháng";
+"EZCoinStore.Drip.SimulatedFormat" = "Mô phỏng: đã phát %@ • số dư %@";
+"EZCoinStore.Drip.Sooner" = "Nhận xu sớm hơn?";
+"EZCoinStore.Drip.BackMonthly" = "Quay lại hàng tháng";
+"EZCoinStore.Drip.ResetPreview" = "Đặt lại xem trước";
+"EZCoinStore.Drip.AutoReplenishFormat" = "Tự động bổ sung: %@ (%ld%% tiền thắng)";
+"EZCoinStore.Drip.AutoOn" = "Bật";
+"EZCoinStore.Drip.AutoOff" = "Tắt";
+"EZCoinStore.Drip.ReleasedPreviewFormat" = "Xem trước đã phát %@ xu. Số dư mô phỏng: %@";

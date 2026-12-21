@@ -3021,3 +3021,13 @@
 "EZCoinStore.Drip.NoDrip" = "이 계정에는 활성 연간 드립이 없습니다.";
 "EZCoinStore.Drip.Complete" = "모든 드립을 받았습니다.";
 "EZCoinStore.Drip.Error" = "그 드립을 받을 수 없었습니다. 다시 시도하세요.";
+"EZCoinStore.Drip.PreviewLabel" = "미리보기 — 코인이 이동하지 않습니다";
+"EZCoinStore.Drip.MonthlyFormat" = "매월 %@ 코인";
+"EZCoinStore.Drip.SimulatedFormat" = "시뮬레이션: %@ 해제 • 잔액 %@";
+"EZCoinStore.Drip.Sooner" = "코인을 더 빨리 받으시겠어요?";
+"EZCoinStore.Drip.BackMonthly" = "월간으로 돌아가기";
+"EZCoinStore.Drip.ResetPreview" = "미리보기 초기화";
+"EZCoinStore.Drip.AutoReplenishFormat" = "자동 보충: %@ (승리금의 %ld%%)";
+"EZCoinStore.Drip.AutoOn" = "켜짐";
+"EZCoinStore.Drip.AutoOff" = "꺼짐";
+"EZCoinStore.Drip.ReleasedPreviewFormat" = "미리보기에서 %@ 코인 해제. 시뮬레이션 잔액: %@";

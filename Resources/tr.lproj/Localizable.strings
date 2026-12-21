@@ -3021,3 +3021,13 @@
 "EZCoinStore.Drip.NoDrip" = "Bu hesapta aktif yıllık damla yok.";
 "EZCoinStore.Drip.Complete" = "Tüm damlalar serbest bırakıldı.";
 "EZCoinStore.Drip.Error" = "O damla serbest bırakılamadı. Tekrar deneyin.";
+"EZCoinStore.Drip.PreviewLabel" = "Önizleme — jeton hareket etmez";
+"EZCoinStore.Drip.MonthlyFormat" = "Her ay %@ jeton";
+"EZCoinStore.Drip.SimulatedFormat" = "Simüle: %@ serbest • bakiye %@";
+"EZCoinStore.Drip.Sooner" = "Jetonlarını erken al?";
+"EZCoinStore.Drip.BackMonthly" = "Aylığa dön";
+"EZCoinStore.Drip.ResetPreview" = "Önizlemeyi sıfırla";
+"EZCoinStore.Drip.AutoReplenishFormat" = "Otomatik doldurma: %@ (kazançların %ld%%'i)";
+"EZCoinStore.Drip.AutoOn" = "Açık";
+"EZCoinStore.Drip.AutoOff" = "Kapalı";
+"EZCoinStore.Drip.ReleasedPreviewFormat" = "Önizleme %@ jeton serbest bıraktı. Simüle bakiye: %@";
