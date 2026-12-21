@@ -1,8 +1,9 @@
 // BRPenguinParadeAudio.h
 // EZCompleteUI — Penguin Parade 
 //
-// Music and most effects are synthesized in code: a bouncy music-box and
-// pizzicato waddle in C major pentatonic, penguin honks, egg knocks, cracks
+// The theme song streams from the shared-game-assets storage bucket and
+// caches on disk (the synthesized music-box waddle covers until it lands).
+// Effects are synthesized in code: penguin honks, egg knocks, cracks
 // and chick chirps. Each scatter egg hits the same bass stab, pitched up a
 // pentatonic step; a drum roll builds from the second egg, and five eggs
 // trigger an alarm-and-bells celebration.

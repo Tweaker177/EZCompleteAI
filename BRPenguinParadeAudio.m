@@ -611,6 +611,8 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 @property (nonatomic, strong) AVAudioPlayerNode *themeNode, *rollNode;
 @property (nonatomic, strong) NSDictionary<NSString *, AVAudioPCMBuffer *> *buffers;
 @property (nonatomic, strong) NSArray<AVAudioPlayer *> *scatterPlayers;
+@property (nonatomic, strong) AVAudioPlayer *themeTrackPlayer;
+@property (nonatomic) BOOL themeTrackLoading;
 @property (nonatomic) NSInteger voiceCursor;
 @property (nonatomic) BOOL ready, preparing, themeWanted, themeBonus, ducked, themePausedByBackground;
 @property (nonatomic) NSInteger rollLevel;
@@ -633,6 +635,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidEnterBackground:) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidBecomeActive:) name:UIApplicationDidBecomeActiveNotification object:nil];
     self.muted = !BRSlotSoundEnabled();
+    [self prepareThemeTrackIfNeeded];
     self.preparing = YES;
     self.format = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatFloat32 sampleRate:kSR channels:1 interleaved:NO];
     AVAudioFormat *fmt = self.format;
@@ -731,14 +734,14 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 - (void)shutdown {
     self.preparing = NO; self.ready = NO; self.themeWanted = NO;
     [[NSNotificationCenter defaultCenter] removeObserver:self];
-    [self.themeNode stop]; [self.rollNode stop];
+    [self.themeNode stop]; [self.rollNode stop]; [self.themeTrackPlayer stop];
     for (AVAudioPlayer *player in self.scatterPlayers) [player stop];
     for (AVAudioPlayerNode *node in self.voices) [node stop];
     [self.engine stop];
-    self.engine = nil; self.voices = nil; self.themeNode = nil; self.rollNode = nil; self.scatterPlayers = nil;
+    self.engine = nil; self.voices = nil; self.themeNode = nil; self.rollNode = nil; self.scatterPlayers = nil; self.themeTrackPlayer = nil;
 }
 
-- (void)setMuted:(BOOL)muted { _muted = muted; self.engine.mainMixerNode.outputVolume = muted ? 0 : 1; if (muted) for (AVAudioPlayer *player in self.scatterPlayers) [player stop]; }
+- (void)setMuted:(BOOL)muted { _muted = muted; self.engine.mainMixerNode.outputVolume = muted ? 0 : 1; if (muted) { for (AVAudioPlayer *player in self.scatterPlayers) [player stop]; [self.themeTrackPlayer pause]; } }
 
 - (void)br_soundSettingChanged:(NSNotification *)note { BOOL enabled = BRSlotSoundEnabled(); self.muted = !enabled; if (!enabled) { [self stopTheme]; [self stopDrumRoll]; } }
 // The app's audio background mode (kept for music) would otherwise keep
@@ -747,11 +750,15 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 - (void)br_appDidEnterBackground:(NSNotification *)note {
     self.themePausedByBackground = self.themeWanted;
     [self.themeNode pause];
+    [self.themeTrackPlayer pause];
     [self.rollNode pause];
     for (AVAudioPlayer *player in self.scatterPlayers) [player stop];
 }
 - (void)br_appDidBecomeActive:(NSNotification *)note {
-    if (self.themePausedByBackground && self.themeWanted && !self.muted) [self.themeNode play];
+    if (self.themePausedByBackground && self.themeWanted && !self.muted) {
+        if (self.themeTrackPlayer) [self.themeTrackPlayer play];
+        else [self.themeNode play];
+    }
     self.themePausedByBackground = NO;
 }
 - (void)playName:(NSString *)name volume:(float)volume {
@@ -766,9 +773,68 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 
 #pragma mark Music
 
+// Penguin Parade's theme song lives in the public shared-game-assets
+// storage bucket. It downloads once into Caches and loops from disk after
+// that; until the file lands (or if the download fails) the synthesized
+// music-box theme plays instead, then hands over when the track is ready.
+// Midnight Foundry keeps its synthesized theme.
+static NSString *const kBRPenguinThemeTrackURL = @"https://spuoimtqofhbdzosrbng.supabase.co/storage/v1/object/public/shared-game-assets/penguin-parade-theme.m4a";
+
+- (NSURL *)themeTrackCacheURL {
+    NSURL *caches = [[NSFileManager defaultManager] URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
+    return [caches URLByAppendingPathComponent:@"penguin-parade-theme.m4a"];
+}
+
+- (void)loadThemeTrackFromURL:(NSURL *)url {
+    NSError *error = nil;
+    AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:&error];
+    if (!player) return;
+    player.numberOfLoops = -1;
+    player.volume = self.ducked ? 0.15f : 0.45f;
+    [player prepareToPlay];
+    self.themeTrackPlayer = player;
+    if (self.themeWanted && !self.muted && BRSlotSoundEnabled()) {
+        [self.themeNode stop];
+        [player play];
+    }
+}
+
+- (void)prepareThemeTrackIfNeeded {
+    if (self.foundrySound || self.themeTrackPlayer || self.themeTrackLoading) return;
+    NSURL *cacheURL = [self themeTrackCacheURL];
+    NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:cacheURL.path error:nil];
+    if ([attrs[NSFileSize] unsignedLongLongValue] > 100000) {
+        [self loadThemeTrackFromURL:cacheURL];
+        if (self.themeTrackPlayer) return;
+        [[NSFileManager defaultManager] removeItemAtURL:cacheURL error:nil];
+    }
+    self.themeTrackLoading = YES;
+    __weak typeof(self) weakSelf = self;
+    NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:[NSURL URLWithString:kBRPenguinThemeTrackURL]
+        completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
+            __strong typeof(weakSelf) self = weakSelf;
+            if (!self) return;
+            self.themeTrackLoading = NO;
+            NSHTTPURLResponse *http = [response isKindOfClass:[NSHTTPURLResponse class]] ? (NSHTTPURLResponse *)response : nil;
+            if (error || !location || (http && http.statusCode != 200)) return;
+            [[NSFileManager defaultManager] removeItemAtURL:cacheURL error:nil];
+            if (![[NSFileManager defaultManager] moveItemAtURL:location toURL:cacheURL error:nil]) return;
+            dispatch_async(dispatch_get_main_queue(), ^{ [self loadThemeTrackFromURL:cacheURL]; });
+        }];
+    [task resume];
+}
+
 - (void)startThemeBonus:(BOOL)bonus {
     if (!BRSlotSoundEnabled()) return;
     self.themeWanted = YES; self.themeBonus = bonus;
+    [self prepareThemeTrackIfNeeded];
+    if (self.themeTrackPlayer) {
+        // The recorded theme keeps playing through the bonus; never restart it.
+        [self.themeNode stop];
+        self.themeTrackPlayer.volume = self.ducked ? 0.15f : 0.45f;
+        if (!self.themeTrackPlayer.isPlaying) [self.themeTrackPlayer play];
+        return;
+    }
     AVAudioPCMBuffer *buffer = self.buffers[bonus ? @"bonusTheme" : @"theme"];
     if (!self.ready || !buffer || !self.engine.isRunning) return;
     [self.themeNode stop];
@@ -777,11 +843,12 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     [self.themeNode play];
 }
 
-- (void)stopTheme { self.themeWanted = NO; [self.themeNode stop]; }
+- (void)stopTheme { self.themeWanted = NO; [self.themeNode stop]; [self.themeTrackPlayer pause]; }
 
 - (void)duckTheme:(BOOL)duck {
     self.ducked = duck;
     self.themeNode.volume = duck ? 0.1 : 0.3;
+    self.themeTrackPlayer.volume = duck ? 0.15f : 0.45f;
 }
 
 #pragma mark Effects
