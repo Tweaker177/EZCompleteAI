@@ -1754,7 +1754,16 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             // under it — same preparer/budgeting the chat path uses.
             // Under budget, the PNGs ship untouched.
             NSMutableArray<NSData *> *payloadData = [sourceData mutableCopy];
-            if (compositeData) [payloadData addObject:compositeData];
+            if (compositeData) {
+                [payloadData addObject:compositeData];
+            } else if (sourceData.firstObject) {
+                // No composite: the request body sends the first source
+                // twice (image_b64 for older deployments, plus
+                // images_b64), so budget for both copies. Counting it
+                // once let a single large PNG pass under the budget and
+                // ship at roughly twice it.
+                [payloadData addObject:sourceData.firstObject];
+            }
             NSUInteger totalBytes = 0;
             for (NSData *data in payloadData) totalBytes += data.length;
             if (totalBytes > kMaxImageEditPayloadBytes && payloadData.count > 0) {
@@ -1792,7 +1801,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                 }
             }
             NSString *compatibility = nil;
-            if (compositeData && payloadData.count > sourceData.count &&
+            if (payloadData.count > sourceData.count &&
                 payloadData.lastObject.length > 0) {
                 compatibility = [payloadData.lastObject base64EncodedStringWithOptions:0];
             }
