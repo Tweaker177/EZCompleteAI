@@ -235,32 +235,6 @@ static AVAudioPCMBuffer *BufferFromTrack(BRTrack *t, AVAudioFormat *fmt, NSInteg
     return buffer;
 }
 
-/// The scatter stab ships as .b64 text like the Safari animal calls
-/// (binaries cannot ride the repo's text push). Decode it once to caches
-/// and build one player per scatter step so successive hits can overlap;
-/// each player's rate is set from the pentatonic scale at play time.
-static NSArray<AVAudioPlayer *> *LoadScatterStabPlayers(NSString *base) {
-    NSBundle *bundle = [NSBundle mainBundle];
-    NSString *b64Path = [bundle pathForResource:base ofType:@"b64" inDirectory:@"sounds"]
-        ?: [bundle pathForResource:base ofType:@"b64"];
-    NSData *encoded = b64Path ? [NSData dataWithContentsOfFile:b64Path] : nil;
-    NSData *mp3 = encoded ? [[NSData alloc] initWithBase64EncodedData:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-    if (!mp3.length) return nil;
-    NSString *cacheDir = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
-    NSString *outPath = [cacheDir stringByAppendingPathComponent:[base stringByAppendingString:@".mp3"]];
-    if (![mp3 writeToFile:outPath atomically:YES]) return nil;
-    NSURL *url = [NSURL fileURLWithPath:outPath];
-    NSMutableArray<AVAudioPlayer *> *players = [NSMutableArray arrayWithCapacity:5];
-    for (int i = 0; i < 5; i++) {
-        AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil];
-        if (!player) return nil;
-        player.enableRate = YES;
-        [player prepareToPlay];
-        [players addObject:player];
-    }
-    return players;
-}
-
 #pragma mark - Composition
 
 typedef struct { double pos; int midi; double dur; } NoteEv;
@@ -471,7 +445,6 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 @property (nonatomic, strong) NSArray<AVAudioPlayerNode *> *voices;
 @property (nonatomic, strong) AVAudioPlayerNode *themeNode, *rollNode;
 @property (nonatomic, strong) NSDictionary<NSString *, AVAudioPCMBuffer *> *buffers;
-@property (nonatomic, strong) NSArray<AVAudioPlayer *> *scatterPlayers;
 @property (nonatomic) NSInteger voiceCursor;
 @property (nonatomic) BOOL ready, preparing, themeWanted, themeBonus, ducked, themePausedByBackground;
 @property (nonatomic) NSInteger rollLevel;
@@ -493,7 +466,6 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSMutableDictionary *b = [NSMutableDictionary dictionary];
-        NSArray<AVAudioPlayer *> *scatterPlayers = LoadScatterStabPlayers(@"gm-scatter-stab");
         b[@"theme"] = RenderTheme(fmt, NO);
         b[@"bonusTheme"] = RenderTheme(fmt, YES);
         b[@"spin"] = RenderSpinStart(fmt);
@@ -518,7 +490,6 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
             __strong typeof(weakSelf) self = weakSelf;
             if (!self || !self.preparing) return;
             self.buffers = b;
-            self.scatterPlayers = scatterPlayers;
             [self buildEngine];
             self.preparing = NO;
             if (!self.engine) return;
@@ -573,13 +544,12 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     self.preparing = NO; self.ready = NO; self.themeWanted = NO;
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [self.themeNode stop]; [self.rollNode stop];
-    for (AVAudioPlayer *player in self.scatterPlayers) [player stop];
     for (AVAudioPlayerNode *node in self.voices) [node stop];
     [self.engine stop];
-    self.engine = nil; self.voices = nil; self.themeNode = nil; self.rollNode = nil; self.scatterPlayers = nil;
+    self.engine = nil; self.voices = nil; self.themeNode = nil; self.rollNode = nil;
 }
 
-- (void)setMuted:(BOOL)muted { _muted = muted; self.engine.mainMixerNode.outputVolume = muted ? 0 : 1; if (muted) for (AVAudioPlayer *player in self.scatterPlayers) [player stop]; }
+- (void)setMuted:(BOOL)muted { _muted = muted; self.engine.mainMixerNode.outputVolume = muted ? 0 : 1; }
 
 - (void)br_soundSettingChanged:(NSNotification *)note { BOOL enabled = BRSlotSoundEnabled(); self.muted = !enabled; if (!enabled) { [self stopTheme]; [self stopDrumRoll]; } }
 // The app's audio background mode (kept for music) would otherwise keep
@@ -589,7 +559,6 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     self.themePausedByBackground = self.themeWanted;
     [self.themeNode pause];
     [self.rollNode pause];
-    for (AVAudioPlayer *player in self.scatterPlayers) [player stop];
 }
 - (void)br_appDidBecomeActive:(NSNotification *)note {
     if (self.themePausedByBackground && self.themeWanted && !self.muted) [self.themeNode play];
@@ -629,23 +598,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 
 - (void)playSpinStart { [self playName:@"spin" volume:0.7]; }
 - (void)playReelStop:(NSInteger)reelIndex { [self playName:[NSString stringWithFormat:@"stop%ld", (long)MAX(0, MIN(4, reelIndex))] volume:0.7]; }
-- (void)playScatterNoteAtIndex:(NSInteger)index {
-    index = MAX(0, MIN(4, index));
-    if (self.scatterPlayers.count == 5 && BRSlotSoundEnabled() && !self.muted) {
-        // Same synth stab each hat, pitched up a pentatonic scale by
-        // playback rate: +0/+2/+4/+7/+9 semitones.
-        static const int semitones[5] = { 0, 2, 4, 7, 9 };
-        AVAudioPlayer *player = self.scatterPlayers[(NSUInteger)index];
-        [player stop];
-        player.currentTime = 0;
-        player.rate = powf(2.0f, semitones[index] / 12.0f);
-        player.volume = 0.9f;
-        [player play];
-        return;
-    }
-    [self playName:[NSString stringWithFormat:@"scatter%ld", (long)index] volume:1.0];
-}
-
+- (void)playScatterNoteAtIndex:(NSInteger)index { [self playName:[NSString stringWithFormat:@"scatter%ld", (long)MAX(0, MIN(4, index))] volume:1.0]; }
 - (void)startDrumRollLevel:(NSInteger)level {
     if (!BRSlotSoundEnabled()) return;
     level = MAX(1, MIN(3, level));
