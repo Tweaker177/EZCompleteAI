@@ -195,6 +195,15 @@ static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFlo
         CGFloat whiteComponents[4] = {1.0, 1.0, 1.0, 1.0};
         CGColorRef gold = CGColorCreate(space, goldComponents);
         CGColorRef white = CGColorCreate(space, whiteComponents);
+        // A NULL in the attributes literal below would throw inside the
+        // render loop; no watermark beats a crashed paid render.
+        if (!font || !space || !gold || !white) {
+            if (gold) CGColorRelease(gold);
+            if (white) CGColorRelease(white);
+            if (space) CGColorSpaceRelease(space);
+            if (font) CFRelease(font);
+            return;
+        }
         NSMutableAttributedString *text = [[NSMutableAttributedString alloc]
             initWithString:@"EZCompleteAI"
                 attributes:@{(id)kCTFontAttributeName: (__bridge id)font,
@@ -202,7 +211,7 @@ static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFlo
         [text addAttribute:(id)kCTForegroundColorAttributeName
                      value:(__bridge id)gold range:NSMakeRange(0, 2)];
         line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)text);
-        lineWidth = (CGFloat)CTLineGetTypographicBounds(line, NULL, NULL, NULL);
+        lineWidth = line ? (CGFloat)CTLineGetTypographicBounds(line, NULL, NULL, NULL) : 0;
         CGColorRelease(gold);
         CGColorRelease(white);
         CGColorSpaceRelease(space);

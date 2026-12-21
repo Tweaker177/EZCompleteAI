@@ -175,8 +175,10 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
 /// what the manifest files themselves are. Empty for anything else,
 /// so callers can append it unconditionally to gallery lines.
 + (NSString *)galleryAnnotationForDisplayPath:(NSString *)displayPath
-                                   description:(NSDictionary *)description {
+                                   description:(NSDictionary *)description
+                                       compact:(BOOL)compact {
     if ([displayPath isEqualToString:@"EZPhotoGallery/gallery-manifest.json"]) {
+        if (compact) return @" — photo analysis manifest";
         return @" — photo analysis manifest: a summary and tags for each analyzed picture"
                @" (the same descriptions are shown inline when listing EZPhotoGallery,"
                @" and list_local_files queries search them)";
@@ -194,9 +196,16 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
         (summary.length == 0 && tags.count == 0)) {
         return @" — (not analyzed yet)";
     }
+    // A big listing repeats this on every line and the whole result is
+    // re-sent on each tool round, so past ~60 entries the summary is
+    // shortened and tags dropped; a narrower query gets the full text.
+    if (compact && summary.length > 80) {
+        NSRange range = [summary rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, 80)];
+        summary = [[summary substringWithRange:range] stringByAppendingString:@"…"];
+    }
     NSMutableString *annotation = [NSMutableString stringWithString:@" —"];
     if (summary.length) [annotation appendFormat:@" \"%@\"", summary];
-    if (tags.count) [annotation appendFormat:@" [tags: %@]", [tags componentsJoinedByString:@", "]];
+    if (!compact && tags.count) [annotation appendFormat:@" [tags: %@]", [tags componentsJoinedByString:@", "]];
     return [annotation copy];
 }
 
@@ -439,14 +448,19 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
         (unsigned long)shown.count, shown.count == 1 ? @"" : @"s",
         query.length ? [NSString stringWithFormat:@" matching \"%@\"", query] : @""];
     NSUInteger limit = MIN(shown.count, kEZLocalFileMaxListEntries);
+    BOOL compactAnnotations = query.length && limit > 60;
     for (NSUInteger i = 0; i < limit; i++) {
         [body appendFormat:@"- %@ (%@ bytes%@)%@\n", shown[i][@"full"], shown[i][@"size"],
             [self audioDurationSuffixForPath:shown[i][@"path"]],
             query.length ? [self galleryAnnotationForDisplayPath:shown[i][@"full"]
-                                                      description:descriptions[shown[i][@"path"]]] : @""];
+                                                      description:descriptions[shown[i][@"path"]]
+                                                          compact:compactAnnotations] : @""];
     }
     if (shown.count > limit) {
         [body appendFormat:@"…and %lu more (list truncated).\n", (unsigned long)(shown.count - limit)];
+    }
+    if (compactAnnotations) {
+        [body appendString:@"Descriptions shortened to save space; narrow the query for full text.\n"];
     }
     if (!query.length) {
         [body appendString:@"Gallery picture descriptions and tags live in "
@@ -513,7 +527,8 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
             [files addObject:[NSString stringWithFormat:@"- %@ (%@ bytes%@)%@", display,
                 childAttrs[NSFileSize] ?: @0, [self audioDurationSuffixForPath:child],
                 isGalleryRoot ? [self galleryAnnotationForDisplayPath:display
-                                                           description:descriptions[child]] : @""]];
+                                                           description:descriptions[child]
+                                                               compact:names.count > 60] : @""]];
         }
     }
     NSUInteger total = folders.count + files.count;
@@ -534,6 +549,9 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
     }
     if (total > kEZLocalFileMaxListEntries) {
         [body appendFormat:@"…and %lu more (list truncated).", (unsigned long)(total - kEZLocalFileMaxListEntries)];
+    }
+    if (isGalleryRoot && names.count > 60) {
+        [body appendString:@"Descriptions shortened to save space; use a query for full text."];
     }
     return [self textResult:header body:[body stringByTrimmingCharactersInSet:[NSCharacterSet newlineCharacterSet]]];
 }
