@@ -3005,3 +3005,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@ (отредактировано)";
 "EZTTSEdit.BackgroundAudio" = "ФОНОВЫЙ ЗВУК";
 "EZTTSEdit.OK" = "OK";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "Менеджер выплат";
+"EZCoinStore.Drip.NextFormat" = "Следующая выплата: %@ монет %@";
+"EZCoinStore.Drip.WeeklyFormat" = "%@ монет каждую неделю";
+"EZCoinStore.Drip.RemainingFormat" = "Осталось %@ монет";
+"EZCoinStore.Drip.EarlyFormat" = "Досрочная выплата доступна: %ld из 4 недель";
+"EZCoinStore.Drip.NoneEarlyFormat" = "Больше досрочных выплат пока нет. Следующая выплата %@.";
+"EZCoinStore.Drip.GetDripNow" = "Получить сейчас";
+"EZCoinStore.Drip.ReleasedFormat" = "Выплачено %@ монет. Новый баланс: %@";
+"EZCoinStore.Drip.NoDrip" = "На этом аккаунте нет активной годовой выплаты.";
+"EZCoinStore.Drip.Complete" = "Все выплаты получены.";
+"EZCoinStore.Drip.Error" = "Не удалось получить выплату. Попробуйте ещё раз.";

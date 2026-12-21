@@ -3005,3 +3005,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@ (Diedit)";
 "EZTTSEdit.BackgroundAudio" = "AUDIO LATAR";
 "EZTTSEdit.OK" = "OK";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "Pengelola Tetesan";
+"EZCoinStore.Drip.NextFormat" = "Tetesan berikutnya: %@ koin pada %@";
+"EZCoinStore.Drip.WeeklyFormat" = "%@ koin setiap minggu";
+"EZCoinStore.Drip.RemainingFormat" = "%@ koin tersisa";
+"EZCoinStore.Drip.EarlyFormat" = "Pencairan awal tersedia: %ld dari 4 minggu";
+"EZCoinStore.Drip.NoneEarlyFormat" = "Tidak ada tetesan awal lagi saat ini. Tetesan berikutnya pada %@.";
+"EZCoinStore.Drip.GetDripNow" = "Ambil Sekarang";
+"EZCoinStore.Drip.ReleasedFormat" = "%@ koin dicairkan. Saldo baru: %@";
+"EZCoinStore.Drip.NoDrip" = "Tidak ada tetesan tahunan aktif di akun ini.";
+"EZCoinStore.Drip.Complete" = "Semua tetesan sudah dicairkan.";
+"EZCoinStore.Drip.Error" = "Tidak dapat mencairkan tetesan itu. Coba lagi.";

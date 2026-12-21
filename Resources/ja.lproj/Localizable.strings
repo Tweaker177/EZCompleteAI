@@ -2990,3 +2990,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@（編集済み）";
 "EZTTSEdit.BackgroundAudio" = "背景オーディオ";
 "EZTTSEdit.OK" = "OK";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "ドリップマネージャー";
+"EZCoinStore.Drip.NextFormat" = "次回のドリップ：%@ コイン（%@）";
+"EZCoinStore.Drip.WeeklyFormat" = "毎週 %@ コイン";
+"EZCoinStore.Drip.RemainingFormat" = "残り %@ コイン";
+"EZCoinStore.Drip.EarlyFormat" = "早期受け取り可能：4週間中 %ld 週間分";
+"EZCoinStore.Drip.NoneEarlyFormat" = "今はこれ以上早期受け取りできません。次回は %@ です。";
+"EZCoinStore.Drip.GetDripNow" = "今すぐ受け取る";
+"EZCoinStore.Drip.ReleasedFormat" = "%@ コインを受け取りました。新しい残高：%@";
+"EZCoinStore.Drip.NoDrip" = "このアカウントには有効な年間ドリップがありません。";
+"EZCoinStore.Drip.Complete" = "すべてのドリップを受け取りました。";
+"EZCoinStore.Drip.Error" = "そのドリップを受け取れませんでした。もう一度お試しください。";

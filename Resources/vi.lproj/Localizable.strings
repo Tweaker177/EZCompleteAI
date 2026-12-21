@@ -2990,3 +2990,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@ (đã chỉnh sửa)";
 "EZTTSEdit.BackgroundAudio" = "ÂM THANH NỀN";
 "EZTTSEdit.OK" = "OK";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "Quản lý giọt xu";
+"EZCoinStore.Drip.NextFormat" = "Giọt tiếp theo: %@ xu vào %@";
+"EZCoinStore.Drip.WeeklyFormat" = "%@ xu mỗi tuần";
+"EZCoinStore.Drip.RemainingFormat" = "Còn %@ xu";
+"EZCoinStore.Drip.EarlyFormat" = "Nhận sớm khả dụng: %ld trong 4 tuần";
+"EZCoinStore.Drip.NoneEarlyFormat" = "Hiện không còn giọt nhận sớm. Giọt tiếp theo vào %@.";
+"EZCoinStore.Drip.GetDripNow" = "Nhận ngay";
+"EZCoinStore.Drip.ReleasedFormat" = "Đã nhận %@ xu. Số dư mới: %@";
+"EZCoinStore.Drip.NoDrip" = "Tài khoản này không có giọt hằng năm đang hoạt động.";
+"EZCoinStore.Drip.Complete" = "Đã nhận tất cả các giọt.";
+"EZCoinStore.Drip.Error" = "Không thể nhận giọt đó. Hãy thử lại.";

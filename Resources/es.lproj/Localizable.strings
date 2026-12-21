@@ -2992,3 +2992,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@ (editado)";
 "EZTTSEdit.BackgroundAudio" = "AUDIO DE FONDO";
 "EZTTSEdit.OK" = "Aceptar";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "Administrador de entregas";
+"EZCoinStore.Drip.NextFormat" = "Próxima entrega: %@ monedas el %@";
+"EZCoinStore.Drip.WeeklyFormat" = "%@ monedas cada semana";
+"EZCoinStore.Drip.RemainingFormat" = "%@ monedas restantes";
+"EZCoinStore.Drip.EarlyFormat" = "Liberación anticipada disponible: %ld de 4 semanas";
+"EZCoinStore.Drip.NoneEarlyFormat" = "No hay más entregas anticipadas por ahora. La próxima entrega es el %@.";
+"EZCoinStore.Drip.GetDripNow" = "Obtener entrega ahora";
+"EZCoinStore.Drip.ReleasedFormat" = "Se liberaron %@ monedas. Nuevo saldo: %@";
+"EZCoinStore.Drip.NoDrip" = "No hay una entrega anual activa en esta cuenta.";
+"EZCoinStore.Drip.Complete" = "Todas las entregas fueron liberadas.";
+"EZCoinStore.Drip.Error" = "No se pudo liberar esa entrega. Inténtalo de nuevo.";

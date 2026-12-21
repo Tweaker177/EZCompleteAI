@@ -2990,3 +2990,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@ (معدّل)";
 "EZTTSEdit.BackgroundAudio" = "الصوت في الخلفية";
 "EZTTSEdit.OK" = "حسنًا";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "مدير الدفعات";
+"EZCoinStore.Drip.NextFormat" = "الدفعة التالية: %@ عملة في %@";
+"EZCoinStore.Drip.WeeklyFormat" = "%@ عملة كل أسبوع";
+"EZCoinStore.Drip.RemainingFormat" = "%@ عملة متبقية";
+"EZCoinStore.Drip.EarlyFormat" = "الإفراج المبكر متاح: %ld من 4 أسابيع";
+"EZCoinStore.Drip.NoneEarlyFormat" = "لا مزيد من الدفعات المبكرة الآن. الدفعة التالية في %@.";
+"EZCoinStore.Drip.GetDripNow" = "احصل على الدفعة الآن";
+"EZCoinStore.Drip.ReleasedFormat" = "تم إفراج %@ عملة. الرصيد الجديد: %@";
+"EZCoinStore.Drip.NoDrip" = "لا توجد دفعات سنوية نشطة في هذا الحساب.";
+"EZCoinStore.Drip.Complete" = "تم إفراج جميع الدفعات.";
+"EZCoinStore.Drip.Error" = "تعذر إفراج تلك الدفعة. حاول مرة أخرى.";

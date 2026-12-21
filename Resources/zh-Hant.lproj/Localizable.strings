@@ -3005,3 +3005,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@（已編輯）";
 "EZTTSEdit.BackgroundAudio" = "背景音訊";
 "EZTTSEdit.OK" = "好";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "滴注管理器";
+"EZCoinStore.Drip.NextFormat" = "下一次滴注：%@ 金幣，%@";
+"EZCoinStore.Drip.WeeklyFormat" = "每週 %@ 金幣";
+"EZCoinStore.Drip.RemainingFormat" = "剩餘 %@ 金幣";
+"EZCoinStore.Drip.EarlyFormat" = "可提前領取：4 週中的 %ld 週";
+"EZCoinStore.Drip.NoneEarlyFormat" = "目前沒有更多可提前領取的滴注。下一次滴注在 %@。";
+"EZCoinStore.Drip.GetDripNow" = "立即領取";
+"EZCoinStore.Drip.ReleasedFormat" = "已領取 %@ 金幣。新餘額：%@";
+"EZCoinStore.Drip.NoDrip" = "此帳戶沒有有效的年度滴注。";
+"EZCoinStore.Drip.Complete" = "所有滴注均已領取。";
+"EZCoinStore.Drip.Error" = "無法領取該滴注。請重試。";

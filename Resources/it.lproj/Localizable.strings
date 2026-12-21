@@ -2990,3 +2990,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@ (modificato)";
 "EZTTSEdit.BackgroundAudio" = "AUDIO DI SOTTOFONDO";
 "EZTTSEdit.OK" = "OK";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "Gestione accrediti";
+"EZCoinStore.Drip.NextFormat" = "Prossimo accredito: %@ monete il %@";
+"EZCoinStore.Drip.WeeklyFormat" = "%@ monete ogni settimana";
+"EZCoinStore.Drip.RemainingFormat" = "%@ monete rimanenti";
+"EZCoinStore.Drip.EarlyFormat" = "Accredito anticipato disponibile: %ld di 4 settimane";
+"EZCoinStore.Drip.NoneEarlyFormat" = "Nessun altro accredito anticipato per ora. Prossimo accredito il %@.";
+"EZCoinStore.Drip.GetDripNow" = "Accredita ora";
+"EZCoinStore.Drip.ReleasedFormat" = "Accreditate %@ monete. Nuovo saldo: %@";
+"EZCoinStore.Drip.NoDrip" = "Nessun accredito annuale attivo su questo account.";
+"EZCoinStore.Drip.Complete" = "Tutti gli accrediti sono stati effettuati.";
+"EZCoinStore.Drip.Error" = "Impossibile effettuare l'accredito. Riprova.";

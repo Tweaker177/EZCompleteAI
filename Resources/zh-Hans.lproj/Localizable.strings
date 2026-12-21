@@ -2990,3 +2990,16 @@
 "EZTTSEdit.EditedTitleFormat" = "%@（已编辑）";
 "EZTTSEdit.BackgroundAudio" = "背景音频";
 "EZTTSEdit.OK" = "好";
+
+/* Drip Manager (weekly annual drip, early release) */
+"EZCoinStore.Drip.Title" = "滴注管理器";
+"EZCoinStore.Drip.NextFormat" = "下一次滴注：%@ 金币，%@";
+"EZCoinStore.Drip.WeeklyFormat" = "每周 %@ 金币";
+"EZCoinStore.Drip.RemainingFormat" = "剩余 %@ 金币";
+"EZCoinStore.Drip.EarlyFormat" = "可提前领取：4 周中的 %ld 周";
+"EZCoinStore.Drip.NoneEarlyFormat" = "目前没有更多可提前领取的滴注。下一次滴注在 %@。";
+"EZCoinStore.Drip.GetDripNow" = "立即领取";
+"EZCoinStore.Drip.ReleasedFormat" = "已领取 %@ 金币。新余额：%@";
+"EZCoinStore.Drip.NoDrip" = "此账户没有有效的年度滴注。";
+"EZCoinStore.Drip.Complete" = "所有滴注均已领取。";
+"EZCoinStore.Drip.Error" = "无法领取该滴注。请重试。";
