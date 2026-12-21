@@ -739,6 +739,32 @@ static UIImage *Rendered(NSString *key, CGSize size, CGFloat gw, CGFloat gh, voi
     return image;
 }
 
+
+/// Bundled symbol art (Resources/PickerArt/penguin-<name>.jpg.b64), decoded once.
+/// 3D Pixar-style tiles matching the picker cover art; drawn symbols stay as fallback.
+static UIImage *BundledSymbolImage(PGSymbol symbol) {
+    static NSMutableDictionary<NSNumber *, id> *images;
+    static NSArray<NSString *> *names;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        images = [NSMutableDictionary dictionary];
+        names = @[@"snowflake", @"fish", @"igloo", @"cocoa", @"seal", @"whale", @"chick", @"emperor", @"egg"];
+    });
+    if (symbol < 0 || symbol >= (PGSymbol)names.count) return nil;
+    NSNumber *key = @(symbol);
+    @synchronized (images) {
+        id cached = images[key];
+        if (cached) return cached == [NSNull null] ? nil : cached;
+        NSString *resource = [NSString stringWithFormat:@"penguin-%@.jpg", names[symbol]];
+        NSString *path = [NSBundle.mainBundle pathForResource:resource ofType:@"b64" inDirectory:@"PickerArt"];
+        NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
+        NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+        UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
+        images[key] = image ?: [NSNull null];
+        return image;
+    }
+}
+
 @implementation BRPenguinParadeArt
 
 + (NSString *)nameForSymbol:(PGSymbol)symbol {
@@ -758,7 +784,14 @@ static UIImage *Rendered(NSString *key, CGSize size, CGFloat gw, CGFloat gh, voi
 
 + (UIImage *)imageForSymbol:(PGSymbol)symbol size:(CGSize)size {
     if (symbol < 0 || symbol >= PGSymbolCount) return nil;
+    UIImage *bundled = BundledSymbolImage(symbol);
     return Rendered([NSString stringWithFormat:@"s%d", (int)symbol], size, 100, 100, ^(CGContextRef c) {
+        if (bundled) {
+            UIBezierPath *clip = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(1, 1, 98, 98) cornerRadius:12];
+            [clip addClip];
+            [bundled drawInRect:CGRectMake(0, 0, 100, 100)];
+            return;
+        }
         switch (symbol) {
             case PGSymbolSnowflake: DrawSnowflake(c); break;
             case PGSymbolFish: DrawFish(c); break;
