@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.62",
+          "buildVersion": "7.2.62",
+          "date": "2026-12-21",
+          "localizedDescription": "## What's Changed\n* Honor chat image_request size over saved imgSize by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/733\n* Trim sale banner text, hide empty Drip Manager by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/734\n* Penguin Parade: recorded theme song from storage bucket by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/735\n* Slim the .deb/IPA bundle by ~1.6 MB at build time by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/736\n\n\n**Full Changelog**: https://github.com/Tweaker177/EZCompleteAI/compare/7.2.62...V7.2.62",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/V7.2.62/EZCompleteUI-7.2.62-release.ipa",
+          "size": 16580444,
+          "sha256": "af1739f9eaffa996a50f8010902066b335f9a4e4f89fa66ca8d5e1aa9a87a161",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.61",
           "buildVersion": "7.2.61",
           "date": "2026-12-21",
