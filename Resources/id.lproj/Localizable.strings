@@ -343,6 +343,7 @@
 "EZCoinStore.Upsell.EnterpriseAnnualButtonPromo" = "$899.99/thn — Gratis 2 Bulan Lagi";
 "EZCoinStore.Upsell.AnnualTitleFormat" = "%@ Tahunan";
 "EZCoinStore.Upsell.MonthlyButtonFormat" = "%@/bln";
+"EZCoinStore.Upsell.WeeklyButtonFormat" = "%@/minggu";
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/thn — Hemat %@";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/thn — Gratis 2 Bulan Lagi";
 "EZCoinStore.Tier.BasicWeekly" = "Basic Mingguan";
@@ -1082,6 +1083,7 @@
 "ElevenLabsClone.CloneStorageMessage" = "Klonmu dibuat dengan koin. Langganan mencakup slot klon tambahan.";
 "ElevenLabsClone.CloneStorageMessageV2" = "Klonmu telah dibuat dan akan tetap tersedia selama tujuh hari ke depan. Pertahankan klonmu lebih lama dengan membeli langganan.";
 "EZCoinStore.Card.MonthlyButtonFormat" = "Bulanan %@";
+"EZCoinStore.Card.WeeklyButtonFormat" = "Mingguan %@";
 "EZCoinStore.Card.AnnualButtonFormat" = "Tahunan %@";
 "EZCoinStore.Card.AnnualSavingsFormat" = "Hemat %@/thn";
 "BRSlot.Picker.Starlight.Title" = "Starlight Odyssey";

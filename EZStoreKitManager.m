@@ -49,6 +49,7 @@ NSString *EZStoreKitProductIDForTier(NSString *tier) {
         map = @{
             @"basic_weekly":      @"com.i0stweak3r.ezcompleteui.sub.basic.weekly",
             @"basic":             @"com.i0stweak3r.ezcompleteui.sub.basic.monthly",
+            @"basic_annual":      @"com.i0stweak3r.ezcompleteui.sub.basic.annual",
             @"standard":          @"com.i0stweak3r.ezcompleteui.sub.standard.monthly",
             @"standard_annual":   @"com.i0stweak3r.ezcompleteui.sub.standard.annual",
             @"pro":               @"com.i0stweak3r.ezcompleteui.sub.pro.monthly",
@@ -121,7 +122,7 @@ NSString *EZStoreKitProductIDForTier(NSString *tier) {
         NSString *pid = EZStoreKitProductIDForTopUpPackage(pkg);
         if (pid) [all addObject:pid];
     }
-    for (NSString *tier in @[@"basic_weekly", @"basic", @"standard", @"standard_annual",
+    for (NSString *tier in @[@"basic_weekly", @"basic", @"basic_annual", @"standard", @"standard_annual",
                              @"pro", @"pro_annual", @"ultra", @"ultra_annual",
                              @"power", @"power_annual", @"enterprise", @"enterprise_annual"]) {
         NSString *pid = EZStoreKitProductIDForTier(tier);
@@ -473,7 +474,7 @@ static NSString *EZStoreKitProductIDForTierReverseLookup(NSString *productID) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         NSMutableDictionary *m = [NSMutableDictionary dictionary];
-        for (NSString *tier in @[@"basic_weekly", @"basic", @"standard", @"standard_annual",
+        for (NSString *tier in @[@"basic_weekly", @"basic", @"basic_annual", @"standard", @"standard_annual",
                                  @"pro", @"pro_annual", @"ultra", @"ultra_annual",
                                  @"power", @"power_annual", @"enterprise", @"enterprise_annual"]) {
             NSString *pid = EZStoreKitProductIDForTier(tier);

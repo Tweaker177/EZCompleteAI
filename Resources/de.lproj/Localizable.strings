@@ -309,6 +309,7 @@
 "EZCoinStore.Upsell.Or" = "oder";
 "EZCoinStore.Upsell.AnnualTitleFormat" = "%@ jährlich";
 "EZCoinStore.Upsell.MonthlyButtonFormat" = "%@/Monat";
+"EZCoinStore.Upsell.WeeklyButtonFormat" = "%@/Woche";
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/Jahr — %@ sparen";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/Jahr — 2 weitere Monate gratis";
 "EZCoinStore.Tier.BasicWeekly" = "Basic wöchentlich";
@@ -1063,6 +1064,7 @@
 "EZCoinStore.Upsell.EnterpriseAnnualButton" = "$899.99/Jahr — Spare $300";
 "EZCoinStore.Upsell.EnterpriseAnnualButtonPromo" = "$899.99/Jahr — 2 weitere Monate gratis";
 "EZCoinStore.Card.MonthlyButtonFormat" = "Monatlich %@";
+"EZCoinStore.Card.WeeklyButtonFormat" = "Wöchentlich %@";
 "EZCoinStore.Card.AnnualButtonFormat" = "Jährlich %@";
 "EZCoinStore.Card.AnnualSavingsFormat" = "Spare %@/Jahr";
 "EZImageGen.Status.Working" = "Arbeitet an deiner Anfrage…";

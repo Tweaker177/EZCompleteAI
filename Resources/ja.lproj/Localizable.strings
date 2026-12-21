@@ -309,6 +309,7 @@
 "EZCoinStore.Upsell.Or" = "または";
 "EZCoinStore.Upsell.AnnualTitleFormat" = "%@ 年間プラン";
 "EZCoinStore.Upsell.MonthlyButtonFormat" = "%@/月";
+"EZCoinStore.Upsell.WeeklyButtonFormat" = "%@/週";
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/年 — %@ お得";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/年 — さらに2か月無料";
 "EZCoinStore.Tier.BasicWeekly" = "Basic 週間プラン";
@@ -1063,6 +1064,7 @@
 "EZCoinStore.Upsell.EnterpriseAnnualButton" = "$899.99/年 — $300お得";
 "EZCoinStore.Upsell.EnterpriseAnnualButtonPromo" = "$899.99/年 — さらに2か月無料";
 "EZCoinStore.Card.MonthlyButtonFormat" = "月額 %@";
+"EZCoinStore.Card.WeeklyButtonFormat" = "週額 %@";
 "EZCoinStore.Card.AnnualButtonFormat" = "年額 %@";
 "EZCoinStore.Card.AnnualSavingsFormat" = "年間%@節約";
 "EZImageGen.Status.Working" = "リクエストを処理中…";

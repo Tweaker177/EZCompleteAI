@@ -343,6 +343,7 @@
 "EZCoinStore.Upsell.EnterpriseAnnualButtonPromo" = "$899.99/年 — 再送 2 個月免費";
 "EZCoinStore.Upsell.AnnualTitleFormat" = "%@ 年繳";
 "EZCoinStore.Upsell.MonthlyButtonFormat" = "%@/月";
+"EZCoinStore.Upsell.WeeklyButtonFormat" = "%@/週";
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/年 — 省 %@";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/年 — 再送 2 個月免費";
 "EZCoinStore.Tier.BasicWeekly" = "Basic 每週方案";
@@ -1082,6 +1083,7 @@
 "ElevenLabsClone.CloneStorageMessage" = "你已使用金幣建立克隆。訂閱包含額外的克隆槽位。";
 "ElevenLabsClone.CloneStorageMessageV2" = "你的克隆已建立，未來七天內可用。購買訂閱可更長時間保留克隆。";
 "EZCoinStore.Card.MonthlyButtonFormat" = "每月 %@";
+"EZCoinStore.Card.WeeklyButtonFormat" = "每週 %@";
 "EZCoinStore.Card.AnnualButtonFormat" = "每年 %@";
 "EZCoinStore.Card.AnnualSavingsFormat" = "每年省 %@";
 "BRSlot.Picker.Starlight.Title" = "Starlight Odyssey";

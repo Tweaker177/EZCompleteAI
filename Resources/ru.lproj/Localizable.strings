@@ -341,6 +341,7 @@
 "EZCoinStore.Upsell.EnterpriseAnnualButtonPromo" = "$899,99/год — Еще 2 месяца бесплатно";
 "EZCoinStore.Upsell.AnnualTitleFormat" = "Годовая подписка %@";
 "EZCoinStore.Upsell.MonthlyButtonFormat" = "%@/мес";
+"EZCoinStore.Upsell.WeeklyButtonFormat" = "%@/нед.";
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/год — Экономия %@";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/год — 2 Больше месяцев бесплатно";
 "EZCoinStore.Tier.BasicWeekly" = "Базовый еженедельно";
@@ -1082,6 +1083,7 @@
 "ElevenLabsClone.CloneStorageMessage" = "Твой клон был создан за монеты. Подписки включают дополнительные слоты для клонов.";
 "ElevenLabsClone.CloneStorageMessageV2" = "Твой клон создан и будет доступен в течение следующих семи дней. Сохрани свой клон дольше, оформив подписку.";
 "EZCoinStore.Card.MonthlyButtonFormat" = "Ежемесячно %@";
+"EZCoinStore.Card.WeeklyButtonFormat" = "Еженедельно %@";
 "EZCoinStore.Card.AnnualButtonFormat" = "Ежегодно %@";
 "EZCoinStore.Card.AnnualSavingsFormat" = "Экономь %@/год";
 "BRSlot.Picker.Starlight.Title" = "Starlight Odyssey";

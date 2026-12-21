@@ -309,6 +309,7 @@
 "EZCoinStore.Upsell.Or" = "hoặc";
 "EZCoinStore.Upsell.AnnualTitleFormat" = "%@ hằng năm";
 "EZCoinStore.Upsell.MonthlyButtonFormat" = "%@/tháng";
+"EZCoinStore.Upsell.WeeklyButtonFormat" = "%@/tuần";
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/năm — Tiết kiệm %@";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/năm — Miễn phí thêm 2 tháng";
 "EZCoinStore.Tier.BasicWeekly" = "Basic hằng tuần";
@@ -1063,6 +1064,7 @@
 "EZCoinStore.Upsell.EnterpriseAnnualButton" = "$899.99/năm — Tiết kiệm $300";
 "EZCoinStore.Upsell.EnterpriseAnnualButtonPromo" = "$899.99/năm — Miễn phí thêm 2 tháng";
 "EZCoinStore.Card.MonthlyButtonFormat" = "Hàng tháng %@";
+"EZCoinStore.Card.WeeklyButtonFormat" = "Hàng tuần %@";
 "EZCoinStore.Card.AnnualButtonFormat" = "Hàng năm %@";
 "EZCoinStore.Card.AnnualSavingsFormat" = "Tiết kiệm %@/năm";
 "EZImageGen.Status.Working" = "Đang xử lý yêu cầu của bạn…";

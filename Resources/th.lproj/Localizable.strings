@@ -309,6 +309,7 @@
 "EZCoinStore.Upsell.Or" = "หรือ";
 "EZCoinStore.Upsell.AnnualTitleFormat" = "%@ รายปี";
 "EZCoinStore.Upsell.MonthlyButtonFormat" = "%@/เดือน";
+"EZCoinStore.Upsell.WeeklyButtonFormat" = "%@/สัปดาห์";
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/ปี — ประหยัด %@";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/ปี — ฟรีเพิ่มอีก 2 เดือน";
 "EZCoinStore.Tier.BasicWeekly" = "Basic รายสัปดาห์";
@@ -1063,6 +1064,7 @@
 "EZCoinStore.Upsell.EnterpriseAnnualButton" = "$899.99/ปี — ประหยัด $300";
 "EZCoinStore.Upsell.EnterpriseAnnualButtonPromo" = "$899.99/ปี — ฟรีเพิ่มอีก 2 เดือน";
 "EZCoinStore.Card.MonthlyButtonFormat" = "รายเดือน %@";
+"EZCoinStore.Card.WeeklyButtonFormat" = "รายสัปดาห์ %@";
 "EZCoinStore.Card.AnnualButtonFormat" = "รายปี %@";
 "EZCoinStore.Card.AnnualSavingsFormat" = "ประหยัด %@/ปี";
 "EZImageGen.Status.Working" = "กำลังดำเนินการตามคำขอของคุณ…";
