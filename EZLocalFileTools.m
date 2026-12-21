@@ -1,4 +1,5 @@
 #import "EZLocalFileTools.h"
+#import "EZPhotoGalleryAnalysisService.h"
 #import "helpers.h"
 #import <PDFKit/PDFKit.h>
 #import <ImageIO/ImageIO.h>
@@ -148,6 +149,73 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
     NSInteger total = (NSInteger)llround(seconds);
     return [NSString stringWithFormat:@", %ld:%02ld audio",
             (long)(total / 60), (long)(total % 60)];
+}
+
+#pragma mark - Gallery descriptions
+
+/// Analysis-manifest descriptions for the gallery images among
+/// `entries` (fileEntries dictionaries), keyed by absolute path.
+/// One manifest read for the whole listing; entries outside
+/// EZPhotoGallery and non-images contribute nothing.
++ (NSDictionary<NSString *, NSDictionary *> *)galleryDescriptionsForEntries:(NSArray<NSDictionary *> *)entries {
+    NSMutableArray<NSString *> *paths = [NSMutableArray array];
+    for (NSDictionary *entry in entries) {
+        if ([entry[@"full"] hasPrefix:@"EZPhotoGallery/"] &&
+            [self isImageExtension:[entry[@"full"] pathExtension].lowercaseString]) {
+            [paths addObject:entry[@"path"]];
+        }
+    }
+    if (!paths.count) return @{};
+    return [[EZPhotoGalleryAnalysisService sharedService] manifestDescriptionsForPaths:paths];
+}
+
+/// The model-facing suffix describing one gallery file in a listing:
+/// the manifest summary/tags for an analyzed picture, a plain
+/// not-analyzed marker for one still queued or never analyzed, and
+/// what the manifest files themselves are. Empty for anything else,
+/// so callers can append it unconditionally to gallery lines.
++ (NSString *)galleryAnnotationForDisplayPath:(NSString *)displayPath
+                                   description:(NSDictionary *)description {
+    if ([displayPath isEqualToString:@"EZPhotoGallery/gallery-manifest.json"]) {
+        return @" — photo analysis manifest: a summary and tags for each analyzed picture"
+               @" (the same descriptions are shown inline when listing EZPhotoGallery,"
+               @" and list_local_files queries search them)";
+    }
+    if ([displayPath isEqualToString:@"EZPhotoGallery/gallery-manifest.backup.json"]) {
+        return @" — backup copy of the photo analysis manifest";
+    }
+    if (![displayPath hasPrefix:@"EZPhotoGallery/"] ||
+        ![self isImageExtension:displayPath.pathExtension.lowercaseString]) return @"";
+    NSString *summary = [description[@"summary"] isKindOfClass:[NSString class]]
+        ? description[@"summary"] : @"";
+    NSArray *tags = [description[@"tags"] isKindOfClass:[NSArray class]]
+        ? description[@"tags"] : @[];
+    if (![description[@"status"] isEqualToString:@"complete"] ||
+        (summary.length == 0 && tags.count == 0)) {
+        return @" — (not analyzed yet)";
+    }
+    NSMutableString *annotation = [NSMutableString stringWithString:@" —"];
+    if (summary.length) [annotation appendFormat:@" \"%@\"", summary];
+    if (tags.count) [annotation appendFormat:@" [tags: %@]", [tags componentsJoinedByString:@", "]];
+    return [annotation copy];
+}
+
+/// Whether a list query matches a gallery description's summary or
+/// tags (case-insensitive substring, same as the path match).
++ (BOOL)galleryDescription:(NSDictionary *)description matchesQuery:(NSString *)query {
+    if (![description[@"status"] isEqualToString:@"complete"]) return NO;
+    NSString *summary = [description[@"summary"] isKindOfClass:[NSString class]]
+        ? description[@"summary"] : @"";
+    if ([summary rangeOfString:query options:NSCaseInsensitiveSearch].location != NSNotFound) return YES;
+    if ([description[@"tags"] isKindOfClass:[NSArray class]]) {
+        for (id tag in (NSArray *)description[@"tags"]) {
+            if ([tag isKindOfClass:[NSString class]] &&
+                [(NSString *)tag rangeOfString:query options:NSCaseInsensitiveSearch].location != NSNotFound) {
+                return YES;
+            }
+        }
+    }
+    return NO;
 }
 
 #pragma mark - Result framing
@@ -341,13 +409,22 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
 + (NSDictionary *)runList:(NSDictionary *)request {
     NSString *path = [request[@"path"] isKindOfClass:[NSString class]]
         ? [request[@"path"] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] : nil;
-    if (path.length) return [self runListFolder:path];
-    NSString *query = [request[@"query"] isKindOfClass:[NSString class]] ? request[@"query"] : nil;
+    NSString *query = [request[@"query"] isKindOfClass:[NSString class]]
+        ? [request[@"query"] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] : nil;
+    if (path.length) return [self runListFolder:path query:query];
     NSArray<NSDictionary *> *entries = [self fileEntries];
+    // A query searches what gallery pictures show, not just their
+    // (often timestamp/UUID) file names: summaries and tags from the
+    // analysis manifest match too. No query, no descriptions — the
+    // everything-listing stays names-only and points at the manifest.
+    NSDictionary<NSString *, NSDictionary *> *descriptions = query.length
+        ? [self galleryDescriptionsForEntries:entries] : @{};
     NSMutableArray<NSDictionary *> *shown = [NSMutableArray array];
     for (NSDictionary *entry in entries) {
-        if (query.length && [entry[@"full"] rangeOfString:query
-                                                   options:NSCaseInsensitiveSearch].location == NSNotFound) continue;
+        if (query.length &&
+            [entry[@"full"] rangeOfString:query
+                                  options:NSCaseInsensitiveSearch].location == NSNotFound &&
+            ![self galleryDescription:descriptions[entry[@"path"]] matchesQuery:query]) continue;
         [shown addObject:entry];
     }
     NSString *header = query.length
@@ -363,11 +440,18 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
         query.length ? [NSString stringWithFormat:@" matching \"%@\"", query] : @""];
     NSUInteger limit = MIN(shown.count, kEZLocalFileMaxListEntries);
     for (NSUInteger i = 0; i < limit; i++) {
-        [body appendFormat:@"- %@ (%@ bytes%@)\n", shown[i][@"full"], shown[i][@"size"],
-            [self audioDurationSuffixForPath:shown[i][@"path"]]];
+        [body appendFormat:@"- %@ (%@ bytes%@)%@\n", shown[i][@"full"], shown[i][@"size"],
+            [self audioDurationSuffixForPath:shown[i][@"path"]],
+            query.length ? [self galleryAnnotationForDisplayPath:shown[i][@"full"]
+                                                      description:descriptions[shown[i][@"path"]]] : @""];
     }
     if (shown.count > limit) {
-        [body appendFormat:@"…and %lu more (list truncated).", (unsigned long)(shown.count - limit)];
+        [body appendFormat:@"…and %lu more (list truncated).\n", (unsigned long)(shown.count - limit)];
+    }
+    if (!query.length) {
+        [body appendString:@"Gallery picture descriptions and tags live in "
+                           @"EZPhotoGallery/gallery-manifest.json; listing EZPhotoGallery "
+                           @"shows them inline, and a list_local_files query searches them."];
     }
     return [self textResult:header body:[body stringByTrimmingCharactersInSet:[NSCharacterSet newlineCharacterSet]]];
 }
@@ -375,7 +459,7 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
 /// Lists one folder: a root ("EZMusic") or a subfolder inside one
 /// ("EZAttachments/notes"). Immediate contents only — folders first,
 /// so the model can browse the structure level by level.
-+ (NSDictionary *)runListFolder:(NSString *)path {
++ (NSDictionary *)runListFolder:(NSString *)path query:(NSString *)query {
     NSString *header = [NSString stringWithFormat:NSLocalizedString(@"EZLocalFileTools.ListLocalFiles", nil), path];
     NSString *rootName = nil;
     NSString *absolute = [self resolvedPathForRelativePath:path rootName:&rootName];
@@ -393,6 +477,24 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
     }
     NSArray<NSString *> *names = [[fm contentsOfDirectoryAtPath:absolute error:nil] ?: @[]
         sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)];
+    // The gallery root lists each picture with its analysis-manifest
+    // description inline, so recommending or picking one by content
+    // never depends on the file name. One manifest read per listing.
+    BOOL isGalleryRoot = [rootName isEqualToString:@"EZPhotoGallery"] &&
+        [[absolute stringByStandardizingPath] isEqualToString:
+            [[root[@"path"] stringByStandardizingPath] stringByResolvingSymlinksInPath]];
+    NSDictionary<NSString *, NSDictionary *> *descriptions = @{};
+    if (isGalleryRoot) {
+        NSMutableArray<NSDictionary *> *galleryEntries = [NSMutableArray array];
+        for (NSString *name in names) {
+            if ([name hasPrefix:@"."]) continue;
+            [galleryEntries addObject:@{
+                @"full": [@"EZPhotoGallery" stringByAppendingPathComponent:name],
+                @"path": [absolute stringByAppendingPathComponent:name],
+            }];
+        }
+        descriptions = [self galleryDescriptionsForEntries:galleryEntries];
+    }
     NSMutableArray<NSString *> *folders = [NSMutableArray array];
     NSMutableArray<NSString *> *files = [NSMutableArray array];
     for (NSString *name in names) {
@@ -400,15 +502,26 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
         NSString *child = [absolute stringByAppendingPathComponent:name];
         NSDictionary *childAttrs = [fm attributesOfItemAtPath:child error:nil];
         NSString *display = [self displayPathForAbsolutePath:child root:root];
-        if ([childAttrs[NSFileType] isEqualToString:NSFileTypeDirectory]) {
+        BOOL isDirectory = [childAttrs[NSFileType] isEqualToString:NSFileTypeDirectory];
+        if (!isDirectory && ![childAttrs[NSFileType] isEqualToString:NSFileTypeRegular]) continue;
+        if (query.length &&
+            [display rangeOfString:query options:NSCaseInsensitiveSearch].location == NSNotFound &&
+            ![self galleryDescription:descriptions[child] matchesQuery:query]) continue;
+        if (isDirectory) {
             [folders addObject:[NSString stringWithFormat:@"- %@/ (folder)", display]];
-        } else if ([childAttrs[NSFileType] isEqualToString:NSFileTypeRegular]) {
-            [files addObject:[NSString stringWithFormat:@"- %@ (%@ bytes%@)", display,
-                childAttrs[NSFileSize] ?: @0, [self audioDurationSuffixForPath:child]]];
+        } else {
+            [files addObject:[NSString stringWithFormat:@"- %@ (%@ bytes%@)%@", display,
+                childAttrs[NSFileSize] ?: @0, [self audioDurationSuffixForPath:child],
+                isGalleryRoot ? [self galleryAnnotationForDisplayPath:display
+                                                           description:descriptions[child]] : @""]];
         }
     }
     NSUInteger total = folders.count + files.count;
     if (!total) {
+        if (query.length) {
+            return [self textResult:header body:[NSString stringWithFormat:
+                @"Nothing in %@ matches \"%@\".", [self displayPathForAbsolutePath:absolute root:root], query]];
+        }
         return [self textResult:header body:[NSString stringWithFormat:
             NSLocalizedString(@"EZLocalFileTools.IsEmpty", nil), [self displayPathForAbsolutePath:absolute root:root]]];
     }
@@ -536,6 +649,20 @@ static NSArray<NSString *> *EZLocalFileRootNames(void) {
                   @"extension": [self isImageExtension:ext] ? ext : sniffedImageExt,
                   @"byteSize": @(byteSize) } mutableCopy];
         if (dimensions) imageResult[@"dimensions"] = dimensions;
+        if ([displayName hasPrefix:@"EZPhotoGallery/"]) {
+            NSDictionary *description = [[EZPhotoGalleryAnalysisService sharedService]
+                manifestDescriptionsForPaths:@[path]][path];
+            if ([description[@"status"] isEqualToString:@"complete"]) {
+                if ([description[@"summary"] isKindOfClass:[NSString class]] &&
+                    [description[@"summary"] length] > 0) {
+                    imageResult[@"gallerySummary"] = description[@"summary"];
+                }
+                if ([description[@"tags"] isKindOfClass:[NSArray class]] &&
+                    [description[@"tags"] count] > 0) {
+                    imageResult[@"galleryTags"] = description[@"tags"];
+                }
+            }
+        }
         return [imageResult copy];
     }
 

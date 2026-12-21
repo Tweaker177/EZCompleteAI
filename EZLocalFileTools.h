@@ -33,7 +33,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// Result dictionaries handed to the completion:
 ///   text:  @{ @"kind": @"text",  @"text": <framed result for the model> }
 ///   image: @{ @"kind": @"image", @"fileName": ..., @"data": NSData,
-///             @"extension": ..., @"byteSize": NSNumber }
+///             @"extension": ..., @"byteSize": NSNumber,
+///             @"gallerySummary": ..., @"galleryTags": [...] }
+/// Gallery images carry their analysis-manifest summary/tags when a
+/// completed, fingerprint-current entry exists; gallery listings show
+/// the same descriptions inline and list queries search them.
 /// The image case is returned raw so the caller can run the bytes
 /// through EZImageAttachmentPreparer and build a vision message with
 /// the existing attachment pipeline.

@@ -374,4 +374,46 @@ static BOOL gGalleryManifestRecoveryReported = NO;
     return entries ?: @{};
 }
 
+- (NSDictionary<NSString *,NSDictionary<NSString *,id> *> *)manifestDescriptionsForPaths:(NSArray<NSString *> *)paths {
+    if (paths.count == 0) return @{};
+    // Fingerprint every candidate first (one stat per path), then read
+    // the manifest once and keep only entries describing the exact
+    // bytes currently on disk.
+    NSMutableDictionary<NSString *, NSString *> *fingerprints = [NSMutableDictionary dictionary];
+    for (NSString *path in paths) {
+        if (![path isKindOfClass:[NSString class]] || path.length == 0) continue;
+        NSString *fingerprint = [self fingerprintForPath:path];
+        if (fingerprint.length) fingerprints[path] = fingerprint;
+    }
+    if (fingerprints.count == 0) return @{};
+    __block NSDictionary<NSString *, NSDictionary<NSString *, id> *> *descriptions = nil;
+    dispatch_sync(self.manifestQueue, ^{
+        NSDictionary *assets = [self manifestRootLocked][@"assets"];
+        NSMutableDictionary *result = [NSMutableDictionary dictionary];
+        for (NSString *path in fingerprints) {
+            NSDictionary *entry = [assets[path.lastPathComponent] isKindOfClass:[NSDictionary class]]
+                ? assets[path.lastPathComponent] : nil;
+            if (![entry[@"fingerprint"] isEqualToString:fingerprints[path]]) continue;
+            NSString *summary = [entry[@"summary"] isKindOfClass:[NSString class]] ? entry[@"summary"] : @"";
+            if (summary.length > 220) summary = [summary substringToIndex:220];
+            NSMutableArray<NSString *> *tags = [NSMutableArray array];
+            if ([entry[@"tags"] isKindOfClass:[NSArray class]]) {
+                for (id tag in (NSArray *)entry[@"tags"]) {
+                    if ([tag isKindOfClass:[NSString class]] && [(NSString *)tag length] > 0) {
+                        [tags addObject:tag];
+                    }
+                    if (tags.count == 12) break;
+                }
+            }
+            result[path] = @{
+                @"summary": summary,
+                @"tags": [tags copy],
+                @"status": [entry[@"status"] isKindOfClass:[NSString class]] ? entry[@"status"] : @"",
+            };
+        }
+        descriptions = [result copy];
+    });
+    return descriptions ?: @{};
+}
+
 @end
