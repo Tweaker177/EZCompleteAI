@@ -1430,6 +1430,8 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 // weekly annual-drip card appended to the header only when the server
 // says this account is eligible. Nil for everyone else.
 @property (nonatomic, strong) UIView          *dripCardView;
+@property (nonatomic, strong) UIStackView     *dripStackView;
+@property (nonatomic, assign) CGFloat         dripCardHeightUsed; // header growth from the card, subtracted verbatim on removal
 @property (nonatomic, strong) UILabel         *dripNextLabel;
 @property (nonatomic, strong) UILabel         *dripDetailLabel;
 @property (nonatomic, strong) UILabel         *dripEarlyLabel;
@@ -1992,6 +1994,8 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     self.webStoreButton     = nil;
     self.webStoreSlotVisible = NO;
     self.dripCardView       = nil;
+    self.dripStackView      = nil;
+    self.dripCardHeightUsed = 0;
     self.dripNextLabel      = nil;
     self.dripDetailLabel    = nil;
     self.dripEarlyLabel     = nil;
@@ -4441,7 +4445,12 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     NSString *monthlyButtonText = isBasicWeekly
         ? [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"EZCoinStore.Upsell.WeeklyButtonFormat", nil, [NSBundle mainBundle], @"%@/wk", @"Weekly option button in the annual upsell"), @"$4.99"]
         : [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.Upsell.MonthlyButtonFormat", @"Monthly option button"), config[@"monthlyPrice"]];
-    NSString *annualButtonText = self.isPromoActive
+    // The promo button copy ("2 More Months Free") is calibrated for the
+    // 25%-off annual tiers against a promo monthly signup. Basic Annual
+    // is 75% under monthly year-round, so it always takes the plain
+    // save-$X button, sale or not.
+    BOOL isBasicTier = isBasicWeekly || [monthlyTier isEqualToString:kTierBasic];
+    NSString *annualButtonText = (self.isPromoActive && !isBasicTier)
         ? [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.Upsell.AnnualButtonPromoFormat", @"Annual promotional option button"), config[@"annualPrice"]]
         : [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.Upsell.AnnualButtonFormat", @"Annual option button"), config[@"annualPrice"], config[@"savings"]];
 
@@ -5835,7 +5844,30 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 }
 
 - (void)applyDripManagerStatus:(NSDictionary *)drip {
-    if (!jsonBool(drip, @"eligible")) return;
+    if (!jsonBool(drip, @"eligible")) {
+        // Eligibility revoked (or the account changed) under a presented
+        // store: take the card back out instead of leaving a live button
+        // the server will only refuse.
+        if (self.dripCardView) {
+            UIView *header = self.dripCardView.superview;
+            [self.dripCardView removeFromSuperview];
+            if (header) {
+                CGRect headerFrame = header.frame;
+                headerFrame.size.height -= self.dripCardHeightUsed;
+                header.frame = headerFrame;
+                if (header == self.headerView) self.tableView.tableHeaderView = header;
+            }
+            self.dripCardView = nil;
+            self.dripStackView = nil;
+            self.dripNextLabel = nil;
+            self.dripDetailLabel = nil;
+            self.dripEarlyLabel = nil;
+            self.dripStatusLabel = nil;
+            self.dripReleaseButton = nil;
+            self.dripCardHeightUsed = 0;
+        }
+        return;
+    }
     if (!self.dripCardView) [self installDripManagerCard];
     if (!self.dripCardView) return;
 
@@ -5876,6 +5908,31 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     }
     self.dripReleaseButton.enabled = canRelease;
     self.dripReleaseButton.alpha = canRelease ? 1.0 : 0.45;
+    [self resizeDripManagerCardToFit];
+}
+
+// The card's labels wrap (longer in some locales, and the status line
+// appears after a release), so its height follows the stack instead of
+// the fixed 252 it installs with — text spilling past the card border
+// over the first store row is the failure this prevents.
+- (void)resizeDripManagerCardToFit {
+    if (!self.dripCardView || !self.dripStackView || !self.headerView) return;
+    CGFloat stackWidth = MAX(0, self.dripCardView.bounds.size.width - 32);
+    CGSize fit = [self.dripStackView systemLayoutSizeFittingSize:
+                      CGSizeMake(stackWidth, UILayoutFittingCompressedSize.height)
+            withHorizontalFittingPriority:UILayoutPriorityRequired
+                  verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
+    CGFloat needed = ceil(fit.height) + 28; // 14 top + 14 bottom
+    CGFloat delta = needed - self.dripCardView.frame.size.height;
+    if (fabs(delta) < 0.5) return;
+    CGRect cardFrame = self.dripCardView.frame;
+    cardFrame.size.height = needed;
+    self.dripCardView.frame = cardFrame;
+    CGRect headerFrame = self.headerView.frame;
+    headerFrame.size.height += delta;
+    self.headerView.frame = headerFrame;
+    self.dripCardHeightUsed += delta;
+    self.tableView.tableHeaderView = self.headerView;
 }
 
 - (void)installDripManagerCard {
@@ -5934,6 +5991,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
         self.dripEarlyLabel, self.dripReleaseButton, self.dripStatusLabel]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.spacing = 8;
+    self.dripStackView = stack;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     [card addSubview:stack];
     [NSLayoutConstraint activateConstraints:@[
@@ -5945,6 +6003,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
     CGRect headerFrame = self.headerView.frame;
     headerFrame.size.height += cardHeight + 16;
+    self.dripCardHeightUsed = cardHeight + 16;
     self.headerView.frame = headerFrame;
     [self.headerView addSubview:card];
     self.dripCardView = card;
@@ -5960,6 +6019,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
         self.dripReleaseInFlight = NO;
         if (!drip) {
             self.dripStatusLabel.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.Error", nil, NSBundle.mainBundle, @"Couldn't release that drip. Try again.", @"Drip Manager release error");
+            [self resizeDripManagerCardToFit];
             [self refreshDripManagerStatus];
             return;
         }
@@ -5969,6 +6029,10 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
                 [self dripFormattedCoins:jsonInteger(drip, @"amount")],
                 [self dripFormattedCoins:jsonInteger(drip, @"balance")]];
             [self applyDripManagerStatus:drip];
+            // The release response may not carry the full status field
+            // set apply reads; a fresh status keeps the button honest
+            // when more early weeks remain.
+            [self refreshDripManagerStatus];
             [self refreshBalance];
         } else {
             // Cap reached or schedule changed under us: show the truth
@@ -5979,6 +6043,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
                     NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.NoneEarlyFormat", nil, NSBundle.mainBundle, @"No more early drips right now. Next drip is on %@.", @"Drip Manager early cap reached; date"),
                     [self dripFormattedDate:nextDate]]
                 : NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.Error", nil, NSBundle.mainBundle, @"Couldn't release that drip. Try again.", @"Drip Manager release error");
+            [self resizeDripManagerCardToFit];
             [self refreshDripManagerStatus];
         }
     }];
