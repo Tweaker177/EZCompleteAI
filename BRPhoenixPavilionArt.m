@@ -591,6 +591,32 @@ static NSCache<NSString *, UIImage *> *ArtCache(void) {
     return cache;
 }
 
+/// Bundled symbol art (Resources/PickerArt/phoenix-<name>.jpg.b64), decoded once.
+static UIImage *BundledSymbolImage(PPSymbol symbol) {
+    static NSMutableDictionary<NSNumber *, id> *images;
+    static NSArray<NSString *> *names;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        images = [NSMutableDictionary dictionary];
+        names = @[@"envelope", @"tea", @"peony", @"pagoda", @"crane", @"ruyi", @"coins", @"phoenix", @"hat"];
+    });
+    if (symbol < 0 || symbol >= (PPSymbol)names.count) return nil;
+    NSNumber *key = @(symbol);
+    @synchronized (images) {
+        id cached = images[key];
+        if (cached) return cached == [NSNull null] ? nil : cached;
+        NSString *resource = [NSString stringWithFormat:@"phoenix-%@.jpg", names[symbol]];
+        NSString *path = [NSBundle.mainBundle pathForResource:resource ofType:@"b64" inDirectory:@"PickerArt"];
+        NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
+        NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+        UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
+        // Cache the miss too: a missing/corrupt asset falls back to the
+        // drawn symbol once, not with a disk read + decode per reel cell.
+        images[key] = image ?: [NSNull null];
+        return image;
+    }
+}
+
 @implementation BRPhoenixPavilionArt
 
 + (NSString *)nameForSymbol:(PPSymbol)symbol {
@@ -614,9 +640,16 @@ static NSCache<NSString *, UIImage *> *ArtCache(void) {
     UIImage *cached = [ArtCache() objectForKey:key];
     if (cached) return cached;
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
+    UIImage *bundled = BundledSymbolImage(symbol);
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         CGContextRef c = ctx.CGContext;
         CGContextScaleCTM(c, size.width / 100.0, size.height / 100.0);
+        if (bundled) {
+            UIBezierPath *clip = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(1, 1, 98, 98) cornerRadius:12];
+            [clip addClip];
+            [bundled drawInRect:CGRectMake(0, 0, 100, 100)];
+            return;
+        }
         switch (symbol) {
             case PPSymbolEnvelope: DrawEnvelope(c); break;
             case PPSymbolTea: DrawTea(c); break;
