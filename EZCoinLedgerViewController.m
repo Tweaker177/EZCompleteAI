@@ -199,6 +199,59 @@ static NSDictionary<NSAttributedStringKey, id> *EZLedgerEmailLinkAttributes(CGFl
     };
 }
 
+// Styled confirmation toast pinned above the safe-area bottom of the
+// window, so it stays put while the table scrolls underneath it.
+// Shared by ledger-row copy actions and recent-purchase email taps.
+static void EZLedgerShowCopiedToast(NSString *message, UIWindow *window) {
+    if (!window) return;
+    const NSInteger toastTag = 0xE21ED6;
+    [[window viewWithTag:toastTag] removeFromSuperview];
+
+    UIView *toast = [[UIView alloc] init];
+    toast.tag = toastTag;
+    toast.translatesAutoresizingMaskIntoConstraints = NO;
+    toast.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.92];
+    toast.layer.cornerRadius = 18;
+    toast.layer.borderWidth = 1;
+    toast.layer.borderColor = [[EZTheme goldColor] colorWithAlphaComponent:0.65].CGColor;
+    toast.layer.shadowColor = [UIColor blackColor].CGColor;
+    toast.layer.shadowOpacity = 0.35;
+    toast.layer.shadowRadius = 12;
+    toast.layer.shadowOffset = CGSizeMake(0, 4);
+    toast.alpha = 0;
+    toast.userInteractionEnabled = NO;
+
+    UILabel *label = [[UILabel alloc] init];
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    label.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    label.textColor = [UIColor whiteColor];
+    label.numberOfLines = 0;
+    label.textAlignment = NSTextAlignmentCenter;
+    label.text = [NSString stringWithFormat:@"✓ %@", message];
+    [toast addSubview:label];
+    [window addSubview:toast];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [label.topAnchor constraintEqualToAnchor:toast.topAnchor constant:11],
+        [label.bottomAnchor constraintEqualToAnchor:toast.bottomAnchor constant:-11],
+        [label.leadingAnchor constraintEqualToAnchor:toast.leadingAnchor constant:18],
+        [label.trailingAnchor constraintEqualToAnchor:toast.trailingAnchor constant:-18],
+        [toast.centerXAnchor constraintEqualToAnchor:window.centerXAnchor],
+        [toast.bottomAnchor constraintEqualToAnchor:window.safeAreaLayoutGuide.bottomAnchor constant:-24],
+        [toast.leadingAnchor constraintGreaterThanOrEqualToAnchor:window.leadingAnchor constant:24],
+        [toast.trailingAnchor constraintLessThanOrEqualToAnchor:window.trailingAnchor constant:-24],
+    ]];
+    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, message);
+
+    [UIView animateWithDuration:0.22 animations:^{ toast.alpha = 1; } completion:^(BOOL finished) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [UIView animateWithDuration:0.28 animations:^{ toast.alpha = 0; } completion:^(BOOL done) {
+                [toast removeFromSuperview];
+            }];
+        });
+    }];
+}
+
 // ── Efficiency color ──────────────────────────────────────────────────────────
 
 static UIColor *efficiencyColor(double costPer100) {
@@ -702,61 +755,9 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     [self showCopiedToast:NSLocalizedString(@"EZLedger.EmailCopied", nil)];
 }
 
-// Styled confirmation toast pinned above the safe-area bottom of the
-// window, so it stays put while the table scrolls underneath it.
+// Styled confirmation toast — shared implementation above.
 - (void)showCopiedToast:(NSString *)message {
-    UIWindow *window = self.window;
-    if (!window) return;
-    [self showCopiedToast:message inWindow:window];
-}
-
-- (void)showCopiedToast:(NSString *)message inWindow:(UIWindow *)window {
-    const NSInteger toastTag = 0xE21ED6;
-    [[window viewWithTag:toastTag] removeFromSuperview];
-
-    UIView *toast = [[UIView alloc] init];
-    toast.tag = toastTag;
-    toast.translatesAutoresizingMaskIntoConstraints = NO;
-    toast.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.92];
-    toast.layer.cornerRadius = 18;
-    toast.layer.borderWidth = 1;
-    toast.layer.borderColor = [[EZTheme goldColor] colorWithAlphaComponent:0.65].CGColor;
-    toast.layer.shadowColor = [UIColor blackColor].CGColor;
-    toast.layer.shadowOpacity = 0.35;
-    toast.layer.shadowRadius = 12;
-    toast.layer.shadowOffset = CGSizeMake(0, 4);
-    toast.alpha = 0;
-    toast.userInteractionEnabled = NO;
-
-    UILabel *label = [[UILabel alloc] init];
-    label.translatesAutoresizingMaskIntoConstraints = NO;
-    label.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
-    label.textColor = [UIColor whiteColor];
-    label.numberOfLines = 0;
-    label.textAlignment = NSTextAlignmentCenter;
-    label.text = [NSString stringWithFormat:@"✓ %@", message];
-    [toast addSubview:label];
-    [window addSubview:toast];
-
-    [NSLayoutConstraint activateConstraints:@[
-        [label.topAnchor constraintEqualToAnchor:toast.topAnchor constant:11],
-        [label.bottomAnchor constraintEqualToAnchor:toast.bottomAnchor constant:-11],
-        [label.leadingAnchor constraintEqualToAnchor:toast.leadingAnchor constant:18],
-        [label.trailingAnchor constraintEqualToAnchor:toast.trailingAnchor constant:-18],
-        [toast.centerXAnchor constraintEqualToAnchor:window.centerXAnchor],
-        [toast.bottomAnchor constraintEqualToAnchor:window.safeAreaLayoutGuide.bottomAnchor constant:-24],
-        [toast.leadingAnchor constraintGreaterThanOrEqualToAnchor:window.leadingAnchor constant:24],
-        [toast.trailingAnchor constraintLessThanOrEqualToAnchor:window.trailingAnchor constant:-24],
-    ]];
-    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, message);
-
-    [UIView animateWithDuration:0.22 animations:^{ toast.alpha = 1; } completion:^(BOOL finished) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [UIView animateWithDuration:0.28 animations:^{ toast.alpha = 0; } completion:^(BOOL done) {
-                [toast removeFromSuperview];
-            }];
-        });
-    }];
+    EZLedgerShowCopiedToast(message, self.window);
 }
 
 // Single tap on the prompt label — copies just the prompt text.
@@ -1010,6 +1011,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     UILabel *_activityValuesLabel;   // activity columns: the counts, right-aligned so the digits line up
     UILabel *_purchasesTitleLabel;
     UILabel *_recentPurchasesLabel;  // five most recent purchases (global, unfiltered)
+    NSArray<NSDictionary *> *_recentPurchaseEmails;  // @{range: NSValue, email: NSString} per tappable email
     NSInteger _lastTotalCalls;    // preserved so setFilterDescription:nil can restore the default subtitle
 }
 
@@ -1059,6 +1061,20 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
     _recentPurchasesLabel.numberOfLines = 0;
     _recentPurchasesLabel.adjustsFontSizeToFitWidth = NO;
     _recentPurchasesLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    // Emails are styled as links, so they must act like the ledger rows:
+    // single tap copies the tapped address (with toast), double tap
+    // opens mail. The single tap waits for the double tap to fail.
+    _recentPurchasesLabel.userInteractionEnabled = YES;
+    _recentPurchasesLabel.accessibilityHint = @"Tap an email address to copy it";
+    UITapGestureRecognizer *purchaseEmailSingleTap = [[UITapGestureRecognizer alloc]
+        initWithTarget:self action:@selector(copyRecentPurchaseEmailTapped:)];
+    purchaseEmailSingleTap.numberOfTapsRequired = 1;
+    UITapGestureRecognizer *purchaseEmailDoubleTap = [[UITapGestureRecognizer alloc]
+        initWithTarget:self action:@selector(mailRecentPurchaseEmailTapped:)];
+    purchaseEmailDoubleTap.numberOfTapsRequired = 2;
+    [purchaseEmailSingleTap requireGestureRecognizerToFail:purchaseEmailDoubleTap];
+    [_recentPurchasesLabel addGestureRecognizer:purchaseEmailSingleTap];
+    [_recentPurchasesLabel addGestureRecognizer:purchaseEmailDoubleTap];
 
     _driftLabel.hidden = YES;   // shown only when ledger and live balances disagree
 
@@ -1205,6 +1221,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
         NSDateFormatter *printer = [NSDateFormatter new];
         printer.dateFormat = @"MMM d, h:mm a";
         NSMutableAttributedString *purchasesText = [NSMutableAttributedString new];
+        NSMutableArray<NSDictionary *> *purchaseEmails = [NSMutableArray new];
         NSDictionary<NSAttributedStringKey, id> *baseAttributes = @{
             NSFontAttributeName: [UIFont systemFontOfSize:12 weight:UIFontWeightRegular],
             NSForegroundColorAttributeName: [UIColor colorWithWhite:0.85 alpha:1],
@@ -1233,6 +1250,12 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
                     initWithString:@"\n" attributes:baseAttributes]];
             }
             BOOL hasEmail = [email containsString:@"@"] && ![email containsString:@" "];
+            if (hasEmail) {
+                [purchaseEmails addObject:@{
+                    @"range": [NSValue valueWithRange:NSMakeRange(purchasesText.length, email.length)],
+                    @"email": email,
+                }];
+            }
             [purchasesText appendAttributedString:[[NSAttributedString alloc]
                 initWithString:email.length ? email : @"(unknown)"
                     attributes:hasEmail ? EZLedgerEmailLinkAttributes(12) : baseAttributes]];
@@ -1243,10 +1266,90 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
                     attributes:baseAttributes]];
         }
         _recentPurchasesLabel.attributedText = purchasesText;
+        _recentPurchaseEmails = [purchaseEmails copy];
     } else {
+        _recentPurchaseEmails = @[];
         _recentPurchasesLabel.attributedText = nil;
         _recentPurchasesLabel.text = NSLocalizedString(@"EZLedger.NoPurchasesYet", nil);
     }
+}
+
+// Which recent-purchase email (if any) sits under a tap point in the
+// purchases label. Hit-tests the laid-out attributed text so only the
+// blue underlined address itself is tappable, not the details line.
+- (NSString *)recentPurchaseEmailAtPoint:(CGPoint)point {
+    NSAttributedString *text = _recentPurchasesLabel.attributedText;
+    if (!text.length || !_recentPurchaseEmails.count) return nil;
+    NSTextStorage *storage = [[NSTextStorage alloc] initWithAttributedString:text];
+    NSLayoutManager *layoutManager = [NSLayoutManager new];
+    NSTextContainer *container = [[NSTextContainer alloc]
+        initWithSize:_recentPurchasesLabel.bounds.size];
+    container.lineFragmentPadding = 0;
+    container.lineBreakMode = _recentPurchasesLabel.lineBreakMode;
+    [layoutManager addTextContainer:container];
+    [storage addLayoutManager:layoutManager];
+    [layoutManager ensureLayoutForTextContainer:container];
+    // UILabel centers its text vertically when the frame is taller.
+    CGFloat textHeight = [layoutManager usedRectForTextContainer:container].size.height;
+    CGPoint adjusted = CGPointMake(point.x,
+        point.y - MAX(0, (_recentPurchasesLabel.bounds.size.height - textHeight) / 2));
+    NSUInteger index = [layoutManager characterIndexForPoint:adjusted
+                                              inTextContainer:container
+                     fractionOfDistanceBetweenInsertionPoints:NULL];
+    for (NSDictionary *entry in _recentPurchaseEmails) {
+        NSRange range = [entry[@"range"] rangeValue];
+        if (!NSLocationInRange(index, range)) continue;
+        NSRange glyphRange = [layoutManager glyphRangeForCharacterRange:range
+                                                       actualCharacterRange:NULL];
+        CGRect emailRect = [layoutManager boundingRectForGlyphRange:glyphRange
+                                                    inTextContainer:container];
+        // A little vertical slack so the 12pt line is an easy target.
+        if (CGRectContainsPoint(CGRectInset(emailRect, -4, -4), adjusted)) {
+            return entry[@"email"];
+        }
+    }
+    return nil;
+}
+
+// Single tap on a recent-purchase email — copies just that address,
+// same toast as tapping an email on a ledger row.
+- (void)copyRecentPurchaseEmailTapped:(UITapGestureRecognizer *)gesture {
+    NSString *email = [self recentPurchaseEmailAtPoint:
+        [gesture locationInView:_recentPurchasesLabel]];
+    if (!email.length) return;
+    [UIPasteboard generalPasteboard].string = email;
+    UIImpactFeedbackGenerator *haptic = [[UIImpactFeedbackGenerator alloc]
+        initWithStyle:UIImpactFeedbackStyleLight];
+    [haptic impactOccurred];
+    UIColor *originalColor = _recentPurchasesLabel.backgroundColor;
+    [UIView animateWithDuration:0.10 animations:^{
+        self->_recentPurchasesLabel.backgroundColor =
+            [[EZTheme goldColor] colorWithAlphaComponent:0.30];
+    } completion:^(BOOL finished) {
+        [UIView animateWithDuration:0.22 animations:^{
+            self->_recentPurchasesLabel.backgroundColor = originalColor;
+        }];
+    }];
+    EZLedgerShowCopiedToast(NSLocalizedString(@"EZLedger.EmailCopied", nil), self.window);
+}
+
+// Double tap on a recent-purchase email — opens mail to that buyer,
+// matching the double-tap behavior on ledger rows.
+- (void)mailRecentPurchaseEmailTapped:(UITapGestureRecognizer *)gesture {
+    NSString *email = [self recentPurchaseEmailAtPoint:
+        [gesture locationInView:_recentPurchasesLabel]];
+    if (!email.length) return;
+    NSURLComponents *components = [NSURLComponents new];
+    components.scheme = @"mailto";
+    components.path = email;
+    components.queryItems = @[
+        [NSURLQueryItem queryItemWithName:@"subject"
+                                    value:@"EZCompleteAI — about your purchase"],
+        [NSURLQueryItem queryItemWithName:@"body"
+                                    value:@"Hi,\n\nI'm following up about your recent purchase in EZCompleteAI.\n\nBest,"],
+    ];
+    NSURL *url = components.URL;
+    if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
 }
 
 // Updates the subtitle to show which filter is currently active.
