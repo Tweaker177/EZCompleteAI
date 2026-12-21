@@ -6642,7 +6642,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                         ? requestedFormat : nil;
                 [self callImageEdit:prompt imagePath:editSourcePath model:imageModel preserveChatModel:YES];
             } else {
-                self.ez_chatImageFormatOverride = wantsGIF ? @"gif" : nil;
+                self.ez_chatImageFormatOverride =
+                    [@[@"png", @"jpeg", @"webp", @"gif"] containsObject:requestedFormat]
+                        ? requestedFormat : nil;
                 [self callGptImage1:prompt model:imageModel];
             }
         });
