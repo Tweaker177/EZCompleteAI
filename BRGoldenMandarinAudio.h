@@ -1,11 +1,11 @@
 // BRGoldenMandarinAudio.h
 // EZCompleteUI — Golden Mandarin (金帽福运) slot
 //
-// Music and most effects are synthesized in code: plucked-string theme
-// (D-major pentatonic, guzheng/pipa flavored), bamboo flute, taiko, temple
-// blocks, gongs and bells. Each scatter hat hits the same synth stab,
-// pitched up a pentatonic step; a drum roll builds from the second hat, and
-// five hats trigger an alarm-and-bells celebration.
+// All music and sound effects are synthesized in code (no audio files):
+// plucked-string theme (D-major pentatonic, guzheng/pipa flavored), bamboo
+// flute, taiko, temple blocks, gongs and bells. The scatter notes climb a
+// pentatonic scale, a drum roll builds from the second hat, and five hats
+// trigger an alarm-and-bells celebration.
 
 #import <Foundation/Foundation.h>
 
@@ -40,7 +40,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)playReelStop:(NSInteger)reelIndex;
 
 // Scatter build-up
-/// 0...4. Same synth stab each time, one pentatonic step higher per hat.
+/// 0...4. Same bell each time, one pentatonic step higher per hat.
 - (void)playScatterNoteAtIndex:(NSInteger)index;
 /// level 1...3. Call again with a higher level as more hats land.
 - (void)startDrumRollLevel:(NSInteger)level;
