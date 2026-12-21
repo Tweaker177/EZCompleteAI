@@ -331,6 +331,7 @@
 "EZCoinStore.Upsell.EnterpriseAnnualButtonPromo" = "$899.99/ano — Mais 2 meses grátis";
 "EZCoinStore.Upsell.AnnualTitleFormat" = "%@ anual";
 "EZCoinStore.Upsell.MonthlyButtonFormat" = "%@/mês";
+"EZCoinStore.Upsell.WeeklyButtonFormat" = "%@/semana";
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/ano — Economize %@";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/ano — Mais 2 meses grátis";
 "EZCoinStore.Tier.BasicWeekly" = "Basic semanal";
@@ -1065,6 +1066,7 @@
 "ElevenLabsClone.CloneStorageMessage" = "Seu clone foi criado com moedas. As assinaturas incluem espaços adicionais para clones.";
 "ElevenLabsClone.CloneStorageMessageV2" = "Seu clone foi criado e ficará disponível pelos próximos sete dias. Mantenha seu clone por mais tempo comprando uma assinatura.";
 "EZCoinStore.Card.MonthlyButtonFormat" = "Mensal %@";
+"EZCoinStore.Card.WeeklyButtonFormat" = "Semanal %@";
 "EZCoinStore.Card.AnnualButtonFormat" = "Anual %@";
 "EZCoinStore.Card.AnnualSavingsFormat" = "Economize %@/ano";
 "EZImageGen.Status.Working" = "Trabalhando no seu pedido…";

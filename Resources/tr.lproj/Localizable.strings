@@ -343,6 +343,7 @@
 "EZCoinStore.Upsell.EnterpriseAnnualButtonPromo" = "$899.99/yıl — 2 Ay Daha Ücretsiz";
 "EZCoinStore.Upsell.AnnualTitleFormat" = "%@ Yıllık";
 "EZCoinStore.Upsell.MonthlyButtonFormat" = "%@/ay";
+"EZCoinStore.Upsell.WeeklyButtonFormat" = "%@/hafta";
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/yıl — %@ Tasarruf Edin";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/yıl — 2 Ay Daha Ücretsiz";
 "EZCoinStore.Tier.BasicWeekly" = "Temel Haftalık";
@@ -1082,6 +1083,7 @@
 "ElevenLabsClone.CloneStorageMessage" = "Klonun jetonlarla oluşturuldu. Abonelikler ek klon yuvaları içerir.";
 "ElevenLabsClone.CloneStorageMessageV2" = "Klonun oluşturuldu ve önümüzdeki yedi gün boyunca kullanılabilir olacak. Bir abonelik satın alarak klonunu daha uzun süre koru.";
 "EZCoinStore.Card.MonthlyButtonFormat" = "Aylık %@";
+"EZCoinStore.Card.WeeklyButtonFormat" = "Haftalık %@";
 "EZCoinStore.Card.AnnualButtonFormat" = "Yıllık %@";
 "EZCoinStore.Card.AnnualSavingsFormat" = "%@/yıl tasarruf et";
 "BRSlot.Picker.Starlight.Title" = "Starlight Odyssey";

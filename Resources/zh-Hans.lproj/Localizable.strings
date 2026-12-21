@@ -309,6 +309,7 @@
 "EZCoinStore.Upsell.Or" = "或";
 "EZCoinStore.Upsell.AnnualTitleFormat" = "%@ 年度版";
 "EZCoinStore.Upsell.MonthlyButtonFormat" = "%@/月";
+"EZCoinStore.Upsell.WeeklyButtonFormat" = "%@/周";
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/年 — 省 %@";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/年 — 再送 2 个月";
 "EZCoinStore.Tier.BasicWeekly" = "Basic 周度套餐";
@@ -1063,6 +1064,7 @@
 "EZCoinStore.Upsell.EnterpriseAnnualButton" = "$899.99/年 — 省 $300";
 "EZCoinStore.Upsell.EnterpriseAnnualButtonPromo" = "$899.99/年 — 额外免费 2 个月";
 "EZCoinStore.Card.MonthlyButtonFormat" = "每月 %@";
+"EZCoinStore.Card.WeeklyButtonFormat" = "每周 %@";
 "EZCoinStore.Card.AnnualButtonFormat" = "每年 %@";
 "EZCoinStore.Card.AnnualSavingsFormat" = "每年省 %@";
 "EZImageGen.Status.Working" = "正在处理你的请求…";

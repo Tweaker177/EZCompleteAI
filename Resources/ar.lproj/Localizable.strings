@@ -309,6 +309,7 @@
 "EZCoinStore.Upsell.Or" = "أو";
 "EZCoinStore.Upsell.AnnualTitleFormat" = "%@ سنوي";
 "EZCoinStore.Upsell.MonthlyButtonFormat" = "%@/شهريًا";
+"EZCoinStore.Upsell.WeeklyButtonFormat" = "%@/أسبوع";
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/سنويًا — وفر %@";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/سنويًا — شهران إضافيان مجانًا";
 "EZCoinStore.Tier.BasicWeekly" = "باقة Basic الأسبوعية";
@@ -1063,6 +1064,7 @@
 "EZCoinStore.Upsell.EnterpriseAnnualButton" = "$899.99/سنة — وفّر $300";
 "EZCoinStore.Upsell.EnterpriseAnnualButtonPromo" = "$899.99/سنة — شهران إضافيان مجانًا";
 "EZCoinStore.Card.MonthlyButtonFormat" = "شهريًا %@";
+"EZCoinStore.Card.WeeklyButtonFormat" = "أسبوعيًا %@";
 "EZCoinStore.Card.AnnualButtonFormat" = "سنويًا %@";
 "EZCoinStore.Card.AnnualSavingsFormat" = "وفّر %@/سنة";
 "EZImageGen.Status.Working" = "جارٍ العمل على طلبك…";

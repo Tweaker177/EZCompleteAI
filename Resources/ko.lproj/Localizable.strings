@@ -343,6 +343,7 @@
 "EZCoinStore.Upsell.EnterpriseAnnualButtonPromo" = "$899.99/년 — 2개월 추가 무료";
 "EZCoinStore.Upsell.AnnualTitleFormat" = "%@ 연간";
 "EZCoinStore.Upsell.MonthlyButtonFormat" = "%@/월";
+"EZCoinStore.Upsell.WeeklyButtonFormat" = "%@/주";
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/년 — %@ 절약";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/년 — 2개월 추가 무료";
 "EZCoinStore.Tier.BasicWeekly" = "베이직 주간";
@@ -1082,6 +1083,7 @@
 "ElevenLabsClone.CloneStorageMessage" = "코인으로 클론을 만들었습니다. 구독에는 추가 클론 슬롯이 포함됩니다.";
 "ElevenLabsClone.CloneStorageMessageV2" = "클론이 생성되어 앞으로 7일 동안 사용할 수 있습니다. 구독을 구매하면 클론을 더 오래 유지할 수 있습니다.";
 "EZCoinStore.Card.MonthlyButtonFormat" = "월간 %@";
+"EZCoinStore.Card.WeeklyButtonFormat" = "주간 %@";
 "EZCoinStore.Card.AnnualButtonFormat" = "연간 %@";
 "EZCoinStore.Card.AnnualSavingsFormat" = "연간 %@ 절약";
 "BRSlot.Picker.Starlight.Title" = "Starlight Odyssey";
