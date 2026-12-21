@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.61",
+          "buildVersion": "7.2.61",
+          "date": "2026-12-21",
+          "localizedDescription": "## What's Changed\n* Commit review #700-#705 fixes by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/706\n* Expand sound editor effects: overdub, reverse, filter, reverb/echo controls, compressor by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/707\n* Show Copied feedback on Edit Clip prompt copy by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/708\n* Condition image requests on the attached photo (GIF edits included) by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/709\n* Music videos from chat: create_music_video tool + pending audio attachments by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/710\n* Center all home button labels by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/712\n* Sound editor: edits stay in a recoverable draft until Save by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/713\n* Sound editor: punch-in recording past the clip end with saved draft takes by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/714\n* Sound editor: Redo button next to Undo by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/715\n* Replace Penguin and Mandarin scatter bells with pitched stabs by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/716\n* TTS: styled alerts + background-audio shortfall rescue by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/718\n* Gallery combine: compress sources under 25 MB before upload by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/719\n* Chat models can find, view and show gallery pictures by their manifest descriptions by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/720\n* Backdrop blur: software CIContext renderer on iOS 15 by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/721\n* Commit review 718-719: gallery duplicate-image budget, silent snowflake decline, capped alert height by @Tweaker177 in https://github.com/Tweaker177…",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.62/EZCompleteUI-7.2.61-release.ipa",
+          "size": 17195154,
+          "sha256": "934f6afa9afb184ed5ec325e7771419937491fe67502068037ea7b767761147f",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.60",
           "buildVersion": "7.2.60",
           "date": "2026-12-19",
