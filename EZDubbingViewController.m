@@ -1056,7 +1056,13 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         NSURL *url = nil;
         BOOL dubbed = NO;
         NSString *file = [sources[jobID][@"file"] isKindOfClass:NSString.class] ? sources[jobID][@"file"] : nil;
-        if (file.length) {
+        // Stored names must stay inside their folders: a file value with
+        // path separators (or a job id carrying them) could point the
+        // history source outside EZDubbingSources/EZDubbingOutputs.
+        if ([jobID rangeOfString:@"/"].location != NSNotFound ||
+            [jobID isEqualToString:@"."] || [jobID isEqualToString:@".."]) continue;
+        if (file.length && [file isEqualToString:file.lastPathComponent] &&
+            ![file isEqualToString:@"."] && ![file isEqualToString:@".."]) {
             NSURL *candidate = [[root URLByAppendingPathComponent:@"EZDubbingSources" isDirectory:YES] URLByAppendingPathComponent:file];
             if ([[NSFileManager defaultManager] fileExistsAtPath:candidate.path]) url = candidate;
         }
@@ -1136,6 +1142,12 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 // video-track copy, cost estimate. Recording only changes where the
 // file comes from, never how it is dubbed.
 - (void)handleSourceURL:(NSURL *)source {
+    // The camera-roll picker copies the full video into EZDubbingIncoming
+    // before handing it here, and this pipeline copies it again to
+    // current-<UUID> — that first copy is ours to delete once taken from,
+    // never a user file. Other sources are left untouched.
+    BOOL cameraRollIncoming = [source.lastPathComponent hasPrefix:@"camera-roll-"] &&
+        [source.path containsString:@"/EZDubbingIncoming/"];
     self.sourceFileName = source.lastPathComponent;
     self.busy = YES;
     // A new pick supersedes any copy still in flight — its landing is
@@ -1145,6 +1157,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     [EZDubbingAudioPreparer prepareURL:source completion:^(NSURL *wavURL, NSTimeInterval duration, NSError *error) {
         self.busy = NO;
         if (error || !wavURL) {
+            if (cameraRollIncoming) [[NSFileManager defaultManager] removeItemAtURL:source error:nil];
             self.messageLabel.text = NSLocalizedString(@"EZDubbing.21CoinsPer10SecondsPerLanguage", nil);
             [self alert:NSLocalizedString(@"EZDubbing.CouldNotPrepareAudio", nil) message:error.localizedDescription ?: NSLocalizedString(@"EZDubbing.PleaseChooseAnotherFile", nil)];
             return;
@@ -1175,6 +1188,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                 NSString *copyName = [[@"current-" stringByAppendingString:[[NSUUID UUID] UUIDString]] stringByAppendingPathExtension:extension];
                 NSURL *copyURL = [incoming URLByAppendingPathComponent:copyName];
                 BOOL copied = [[NSFileManager defaultManager] copyItemAtURL:picked toURL:copyURL error:nil];
+                if (cameraRollIncoming) [[NSFileManager defaultManager] removeItemAtURL:picked error:nil];
                 if (!copied) {
                     dispatch_async(dispatch_get_main_queue(), ^{
                         if (self.wavURL == wavURL) { self.videoCopyPending = NO; self.busy = NO; }
@@ -1230,6 +1244,8 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                     }
                 }];
             });
+        } else if (cameraRollIncoming) {
+            [[NSFileManager defaultManager] removeItemAtURL:source error:nil];
         }
         self.fileLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.1fSeconds", nil), source.lastPathComponent, duration];
         self.messageLabel.text = estimate;
@@ -1323,8 +1339,10 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     if (!self.sourceFileName.length) return nil;
     NSDictionary *sources = [self sourcesMap];
     for (NSDictionary *job in self.jobs) {
-        if (![job[@"status"] isEqualToString:@"complete"]) continue;
-        if (![job[@"target_language"] isEqualToString:self.language]) continue;
+        if (![job[@"status"] isKindOfClass:NSString.class] ||
+            ![job[@"status"] isEqualToString:@"complete"]) continue;
+        if (![job[@"target_language"] isKindOfClass:NSString.class] ||
+            ![job[@"target_language"] isEqualToString:self.language]) continue;
         NSString *name = [sources[job[@"id"]][@"name"] isKindOfClass:NSString.class] ? sources[job[@"id"]][@"name"] : nil;
         if ([name isEqualToString:self.sourceFileName])
             return [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.AlreadyDubbed", nil), EZDubbingLanguageName(self.language)];
@@ -1385,6 +1403,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     NSString *file = [pending[@"file"] isKindOfClass:NSString.class] ? pending[@"file"] : nil;
     NSString *user = [pending[@"user"] isKindOfClass:NSString.class] ? pending[@"user"] : nil;
     if (!jobID.length || !language.length || !file.length || ![file isEqualToString:file.lastPathComponent] || ![user isEqualToString:[EZAuthManager shared].userId]) {
+        self.submitting = NO;
         [self alert:NSLocalizedString(@"EZDubbing.RecoveryUnavailable", nil) message:NSLocalizedString(@"EZDubbing.TheSavedSubmissionIsInvalidOr", nil)]; return;
     }
     NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
@@ -1435,6 +1454,9 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                 if (savedDuration) self.duration = savedDuration.doubleValue;
                 self.fileLabel.text = self.sourceIsVideo ? NSLocalizedString(@"EZDubbing.PreparedAudioAndVideoRetainedAdd", nil) : NSLocalizedString(@"EZDubbing.PreparedAudioRetainedAddCoinsAnd", nil);
             }
+            // Clear submitting before the snowflake retry (which re-enters
+            // startDub) and before returning, or Create stays dead.
+            self.submitting = NO;
             self.messageLabel.text = NSLocalizedString(@"EZDubbing.NotEnoughCoinsNoCoinsWere", nil);
             // The prepared job is retained above, so snowflakes can cover
             // the estimated cost (21 coins per 10 seconds) and Create
@@ -1453,7 +1475,8 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
             }
             return;
         }
-        if (error || ![job[@"id"] isEqualToString:jobID]) {
+        if (error || ![job[@"id"] isKindOfClass:NSString.class] || ![job[@"id"] isEqualToString:jobID]) {
+            self.submitting = NO;
             self.messageLabel.text = NSLocalizedString(@"EZDubbing.SubmissionUnconfirmedRetryTheSameJob", nil);
             [self alert:NSLocalizedString(@"EZDubbing.SubmissionNotConfirmed", nil) message:error.localizedDescription ?: NSLocalizedString(@"EZDubbing.RetryTheSameJobToCheck", nil)];
             return;
@@ -1525,6 +1548,15 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 // cannot grow it without bound. Pruned jobs degrade to the compare
 // screen's "original isn't on this device" note.
 - (void)pruneRetainedSources {
+    // Backstop for camera-roll incoming copies orphaned by an app kill
+    // mid-pick: by the time a submission prunes, any camera-roll-*
+    // original has already been copied to current-<UUID> or superseded.
+    NSURL *incomingRoot = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    NSURL *incoming = [incomingRoot URLByAppendingPathComponent:@"EZDubbingIncoming" isDirectory:YES];
+    for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:incoming.path error:nil]) {
+        if ([name hasPrefix:@"camera-roll-"])
+            [[NSFileManager defaultManager] removeItemAtURL:[incoming URLByAppendingPathComponent:name] error:nil];
+    }
     NSDictionary *map = [self sourcesMap];
     if (map.count <= 30) return;
     NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];

@@ -2110,10 +2110,24 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
         // must rebuild the banner instead of keeping the old text.
         NSString *(^fingerprint)(NSDictionary *) = ^NSString *(NSDictionary *s) {
             NSMutableString *fp = [NSMutableString string];
-            for (NSString *key in @[@"id", @"title", @"body", @"multiplier", @"ends_at"]) {
+            for (NSString *key in @[@"id", @"title", @"body", @"multiplier", @"starts_at", @"ends_at"]) {
                 id v = s[key];
                 [fp appendFormat:@"|%@", ([v isKindOfClass:[NSString class]] ||
                     [v isKindOfClass:[NSNumber class]]) ? v : @""];
+            }
+            // Annual prices drive the upsell quotes; an edit to them
+            // alone must rebuild too. Sorted keys keep it stable.
+            NSDictionary *annualPrices = [s[@"annual_prices"] isKindOfClass:[NSDictionary class]]
+                ? s[@"annual_prices"] : nil;
+            NSMutableArray<NSString *> *annualKeys = [NSMutableArray array];
+            for (id key in annualPrices.allKeys) {
+                if ([key isKindOfClass:[NSString class]]) [annualKeys addObject:key];
+            }
+            for (NSString *key in [annualKeys sortedArrayUsingSelector:@selector(compare:)]) {
+                id v = annualPrices[key];
+                [fp appendFormat:@"|%@=%@", key,
+                    ([v isKindOfClass:[NSString class]] ||
+                     [v isKindOfClass:[NSNumber class]]) ? v : @""];
             }
             return fp;
         };
@@ -6006,7 +6020,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
             NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.AutoReplenishFormat", nil, NSBundle.mainBundle, @"Auto-replenish: %@ (%ld%% of wins)", @"Drip Manager auto-replenish toggle; state then percent"),
             state, (long)self.dripAutoReplenishPercent] forState:UIControlStateNormal];
     }
-    self.dripReleaseButton.hidden = preview && !weekly;
+    self.dripReleaseButton.hidden = !weekly;
     self.dripReleaseButton.enabled = canRelease;
     self.dripReleaseButton.alpha = canRelease ? 1.0 : 0.45;
     [self resizeDripManagerCardToFit];
@@ -6118,6 +6132,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     [self.dripPreviewResetButton setTitleColor:EZStoreGoldColor() forState:UIControlStateNormal];
     self.dripPreviewResetButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     self.dripPreviewResetButton.titleLabel.textAlignment = NSTextAlignmentCenter;
+    self.dripPreviewResetButton.titleLabel.numberOfLines = 0;
     self.dripPreviewResetButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
     self.dripPreviewResetButton.hidden = YES;
     [self.dripPreviewResetButton addTarget:self action:@selector(dripPreviewResetTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -6142,9 +6157,9 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
         [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16],
         [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16],
         [self.dripReleaseButton.heightAnchor constraintEqualToConstant:48],
-        [self.dripPreviewToggleButton.heightAnchor constraintEqualToConstant:44],
-        [self.dripAutoReplenishButton.heightAnchor constraintEqualToConstant:40],
-        [self.dripPreviewResetButton.heightAnchor constraintEqualToConstant:36],
+        [self.dripPreviewToggleButton.heightAnchor constraintGreaterThanOrEqualToConstant:44],
+        [self.dripAutoReplenishButton.heightAnchor constraintGreaterThanOrEqualToConstant:40],
+        [self.dripPreviewResetButton.heightAnchor constraintGreaterThanOrEqualToConstant:36],
     ]];
 
     CGRect headerFrame = self.headerView.frame;
@@ -6166,6 +6181,10 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
         if (drip) {
             self.dripStatusLabel.text = @"";
             [self applyDripManagerStatus:drip];
+        } else {
+            self.dripStatusLabel.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.Error", nil, NSBundle.mainBundle, @"Couldn't release that drip. Try again.", @"Drip Manager release error");
+            [self resizeDripManagerCardToFit];
+            [self refreshDripManagerStatus];
         }
     }];
 }

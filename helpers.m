@@ -4336,11 +4336,15 @@ static NSObject *_attachmentSaveLock(void) {
 
 BOOL EZFileIsAnimatedGIF(NSString *path) {
     if (!path.length) return NO;
-    NSData *data = [NSData dataWithContentsOfFile:path];
-    if (data.length < 6) return NO;
-    const unsigned char *bytes = data.bytes;
-    if (memcmp(bytes, "GIF8", 4) != 0) return NO;
-    CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL);
+    // Callers share any file type through here; read only the magic
+    // bytes instead of loading a whole video to learn it is not a GIF.
+    NSFileHandle *handle = [NSFileHandle fileHandleForReadingAtPath:path];
+    NSData *header = [handle readDataUpToLength:6 error:nil];
+    [handle closeFile];
+    if (header.length < 6) return NO;
+    if (memcmp(header.bytes, "GIF8", 4) != 0) return NO;
+    CGImageSourceRef source = CGImageSourceCreateWithURL(
+        (__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
     if (!source) return NO;
     BOOL animated = CGImageSourceGetCount(source) > 1;
     CFRelease(source);

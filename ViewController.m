@@ -7022,7 +7022,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         // to a PNG still on the selected edit model.
         imageModel = @"gpt-image-2.6-flare";
         editModelIs26 = YES;
-        if (!preserveChatModel) self.preEditModeModel = imageModel;
+        // Do not remember the routed GIF model as the still-edit model:
+        // preEditModeModel keeps the user's picked model for later edits.
     }
     if ([editFmt isEqualToString:@"gif"] &&
         ![editQual isEqualToString:@"low"] &&
@@ -7619,6 +7620,12 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         NSString *model = [self ez_effectivePreEditModeModel];
         if ([[[NSUserDefaults standardUserDefaults] stringForKey:@"imgFormat"]
                 isEqualToString:@"gif"]) {
+            // GIF edits route to a 2.6 model (callImageEdit); label the
+            // model that will actually render, not the remembered still one.
+            if (![model isEqualToString:@"gpt-image-2.6-flare"] &&
+                ![model isEqualToString:@"gpt-image-2.6-sunburst"]) {
+                model = @"gpt-image-2.6-flare";
+            }
             model = [model stringByAppendingString:@" \u2022 GIF"];
         }
         title = [NSString stringWithFormat:NSLocalizedString(@".ModelEditMode", nil), model];
@@ -9406,7 +9413,6 @@ static NSString *EZThreadExportTimestampNow(void) {
 
 - (void)performThreadExportFormat:(NSString *)format name:(NSString *)name {
     NSString *text = [self selectedThreadText];
-    NSArray *images = [self selectedThreadImageShareItems];
     NSData *data = nil;
     if ([format isEqualToString:@"pdf"]) {
         data = [self threadPDFDataWithSelectedMessages:[self selectedThreadMessages]
@@ -9424,7 +9430,8 @@ static NSString *EZThreadExportTimestampNow(void) {
         stringByAppendingPathComponent:[self threadExportFilenameFromName:name extension:format]]];
     [data writeToURL:url atomically:YES];
     NSMutableArray *items = [NSMutableArray arrayWithObject:url];
-    if ([format isEqualToString:@"txt"]) [items addObjectsFromArray:images];
+    // Image share items read every GIF's bytes; only txt carries them.
+    if ([format isEqualToString:@"txt"]) [items addObjectsFromArray:[self selectedThreadImageShareItems]];
     UIActivityViewController *share = [[UIActivityViewController alloc]
         initWithActivityItems:items applicationActivities:nil];
     if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) {

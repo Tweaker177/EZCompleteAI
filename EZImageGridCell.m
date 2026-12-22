@@ -207,8 +207,9 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
     // Hand over the original file when we have it: posting only the
     // decoded UIImage forced a JPEG re-encode downstream, flattening
     // an animated GIF to its first frame.
-    NSDictionary *info = self.filePath.length
-        ? @{ @"filePath": self.filePath } : @{ @"image": self.image };
+    NSMutableDictionary *info = [NSMutableDictionary dictionary];
+    if (self.filePath.length) info[@"filePath"] = self.filePath;
+    if (self.image) info[@"image"] = self.image;
     [[NSNotificationCenter defaultCenter] postNotificationName:EZAttachImageToChat
                                                         object:nil
                                                       userInfo:info];
@@ -216,9 +217,9 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
 }
 
 - (void)editTapped {
-    NSDictionary *info = self.filePath.length
-        ? @{ @"filePath": self.filePath, @"editMode": @YES }
-        : @{ @"image": self.image, @"editMode": @YES };
+    NSMutableDictionary *info = [NSMutableDictionary dictionaryWithObject:@YES forKey:@"editMode"];
+    if (self.filePath.length) info[@"filePath"] = self.filePath;
+    if (self.image) info[@"image"] = self.image;
     [[NSNotificationCenter defaultCenter] postNotificationName:EZEditImageInChat
                                                         object:nil
                                                       userInfo:info];

@@ -434,6 +434,27 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                     double bv = [b[@"start_seconds"] respondsToSelector:@selector(doubleValue)] ? [b[@"start_seconds"] doubleValue] : 0;
                     return av < bv ? NSOrderedAscending : av > bv ? NSOrderedDescending : NSOrderedSame;
                 }];
+                // Cap the timeline so a runaway plan cannot decode/render
+                // unbounded entries: drop the entry whose interval to the
+                // next cut is shortest (its predecessor stretches over it,
+                // preserving coverage) until 120 remain.
+                while (sorted.count > 120) {
+                    NSUInteger dropIndex = 1;
+                    double shortest = 1e30;
+                    for (NSUInteger i = 1; i < sorted.count; i++) {
+                        double thisStart = [sorted[i][@"start_seconds"] respondsToSelector:@selector(doubleValue)]
+                            ? [sorted[i][@"start_seconds"] doubleValue] : 0;
+                        double nextStart = i + 1 < sorted.count
+                            ? ([sorted[i + 1][@"start_seconds"] respondsToSelector:@selector(doubleValue)]
+                                ? [sorted[i + 1][@"start_seconds"] doubleValue] : thisStart)
+                            : seconds;
+                        if (nextStart - thisStart < shortest) {
+                            shortest = nextStart - thisStart;
+                            dropIndex = i;
+                        }
+                    }
+                    [sorted removeObjectAtIndex:dropIndex];
+                }
                 double cursorStart = 0;
                 for (NSUInteger i = 0; i < sorted.count; i++) {
                     NSDictionary *entry = sorted[i];
@@ -441,14 +462,19 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                         ? MAX(0.0, [entry[@"start_seconds"] doubleValue]) : cursorStart;
                     if (i == 0) start = 0; // first visual holds from the top
                     else start = MAX(start, cursorStart + 0.5);
+                    // A hallucinated start at/past the end of the song ends
+                    // the timeline instead of stretching past the audio.
+                    if (i > 0 && start >= seconds) break;
                     double duration = [entry[@"duration_seconds"] respondsToSelector:@selector(doubleValue)]
                         ? [entry[@"duration_seconds"] doubleValue] : stillSeconds;
                     duration = MAX(0.5, MIN(duration > 0 ? duration : stillSeconds, 30.0));
                     if (i + 1 < sorted.count) {
                         double nextStart = [sorted[i + 1][@"start_seconds"] respondsToSelector:@selector(doubleValue)]
                             ? [sorted[i + 1][@"start_seconds"] doubleValue] : start + duration;
+                        nextStart = MIN(nextStart, seconds);
                         if (nextStart > start + 0.5) duration = nextStart - start;
                     }
+                    duration = MIN(duration, seconds - start);
                     [entryPaths addObject:entry[@"path"]];
                     [entryStarts addObject:@(start)];
                     [durations addObject:@(duration)];
@@ -545,10 +571,9 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             // use the same upright decode per frame; the content decision
             // is judged once from the first frame, so all frames turn
             // together.
-            NSMutableArray *stillCache = [NSMutableArray array];
-            for (NSUInteger i = 0; i < entryPaths.count; i++) {
-                [stillCache addObject:[NSNull null]];
-            }
+            // Keyed by path so duplicate entries share one decoded still;
+            // each stored pointer owns one retain, released once below.
+            NSMutableDictionary<NSString *, NSValue *> *stillCache = [NSMutableDictionary dictionary];
             CGImageRef (^copyFrameForSource)(NSUInteger, Float64) = ^CGImageRef(NSUInteger sourceIndex, Float64 sourceTime) {
                 NSString *sourcePath = entryPaths[sourceIndex];
                 AVAssetImageGenerator *sourceGenerator = (id)generators[sourceIndex];
@@ -557,8 +582,8 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                                                      actualTime:nil error:nil];
                 }
                 if (stillImageFlags[sourceIndex].boolValue) {
-                    id cached = stillCache[sourceIndex];
-                    if (cached != [NSNull null]) {
+                    NSValue *cached = stillCache[sourcePath];
+                    if (cached) {
                         return CGImageRetain((CGImageRef)[cached pointerValue]);
                     }
                     CGImageRef image = [EZImageOrientation
@@ -566,7 +591,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                                     frameIndex:0
                                   maxPixelSize:1024];
                     if (image) {
-                        stillCache[sourceIndex] =
+                        stillCache[sourcePath] =
                             [NSValue valueWithPointer:(void *)image];
                         return CGImageRetain(image);
                     }
@@ -656,10 +681,8 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 CVPixelBufferRelease(buffer);
             }
             CGColorSpaceRelease(renderColorSpace);
-            for (id cached in stillCache) {
-                if (cached != [NSNull null]) {
-                    CGImageRelease((CGImageRef)[cached pointerValue]);
-                }
+            for (NSValue *cached in stillCache.allValues) {
+                CGImageRelease((CGImageRef)[cached pointerValue]);
             }
             if (appendFailed || writtenFrames == 0) {
                 [writer cancelWriting];
@@ -843,9 +866,16 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         NSMutableDictionary *candidate = [NSMutableDictionary dictionaryWithDictionary:
             @{@"path": relative, @"kind": [@[@"mp4", @"mov", @"m4v"]
                 containsObject:path.pathExtension.lowercaseString] ? @"video" : @"image"}];
-        NSDictionary *entry = allDescriptions[path];
+        NSDictionary *entry = [allDescriptions[path] isKindOfClass:[NSDictionary class]]
+            ? allDescriptions[path] : nil;
         if ([entry[@"summary"] isKindOfClass:[NSString class]]) candidate[@"summary"] = entry[@"summary"];
-        if ([entry[@"tags"] isKindOfClass:[NSArray class]]) candidate[@"tags"] = entry[@"tags"];
+        if ([entry[@"tags"] isKindOfClass:[NSArray class]]) {
+            NSMutableArray<NSString *> *tags = [NSMutableArray array];
+            for (id tag in entry[@"tags"]) {
+                if ([tag isKindOfClass:[NSString class]]) [tags addObject:tag];
+            }
+            candidate[@"tags"] = tags;
+        }
         if ([candidate[@"kind"] isEqualToString:@"video"]) {
             AVURLAsset *asset = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:path] options:nil];
             Float64 seconds = CMTimeGetSeconds(asset.duration);
@@ -877,18 +907,26 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
     if (!segments.count || !candidates.count) return nil;
     NSMutableArray *timeline = [NSMutableArray array];
     NSUInteger lastIndex = 0;
-    for (NSDictionary *segment in segments) {
+    for (id segmentValue in segments) {
+        if (![segmentValue isKindOfClass:[NSDictionary class]]) continue;
+        NSDictionary *segment = segmentValue;
         NSString *text = [[segment[@"text"] isKindOfClass:[NSString class]]
             ? segment[@"text"] : @"" lowercaseString];
         NSInteger bestScore = -1;
         NSUInteger bestIndex = lastIndex % candidates.count;
         for (NSUInteger i = 0; i < candidates.count; i++) {
+            if (![candidates[i] isKindOfClass:[NSDictionary class]]) continue;
             NSDictionary *candidate = candidates[i];
+            NSMutableArray<NSString *> *tags = [NSMutableArray array];
+            if ([candidate[@"tags"] isKindOfClass:[NSArray class]]) {
+                for (id tag in candidate[@"tags"]) {
+                    if ([tag isKindOfClass:[NSString class]]) [tags addObject:tag];
+                }
+            }
             NSString *haystack = [[NSString stringWithFormat:@"%@ %@ %@",
-                candidate[@"summary"] ?: @"",
-                [candidate[@"tags"] isKindOfClass:[NSArray class]]
-                    ? [candidate[@"tags"] componentsJoinedByString:@" "] : @"",
-                candidate[@"path"] ?: @""] lowercaseString];
+                [candidate[@"summary"] isKindOfClass:[NSString class]] ? candidate[@"summary"] : @"",
+                [tags componentsJoinedByString:@" "],
+                [candidate[@"path"] isKindOfClass:[NSString class]] ? candidate[@"path"] : @""] lowercaseString];
             NSInteger score = 0;
             for (NSString *word in [text componentsSeparatedByCharactersInSet:
                      [NSCharacterSet alphanumericCharacterSet].invertedSet]) {
@@ -898,11 +936,16 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             if (score > bestScore) { bestScore = score; bestIndex = i; }
         }
         lastIndex = bestIndex;
-        double start = [segment[@"start"] doubleValue];
-        double end = [segment[@"end"] doubleValue];
-        NSString *path = absoluteMap[candidates[bestIndex][@"path"]];
+        double start = [segment[@"start"] isKindOfClass:[NSNumber class]]
+            ? [segment[@"start"] doubleValue] : 0;
+        double end = [segment[@"end"] isKindOfClass:[NSNumber class]]
+            ? [segment[@"end"] doubleValue] : start;
+        id bestPath = [candidates[bestIndex] isKindOfClass:[NSDictionary class]]
+            ? candidates[bestIndex][@"path"] : nil;
+        NSString *path = [bestPath isKindOfClass:[NSString class]] ? absoluteMap[bestPath] : nil;
         if (path) [timeline addObject:@{@"path": path, @"start_seconds": @(start),
-            @"duration_seconds": @(MAX(0.5, end - start)), @"lyric": segment[@"text"] ?: @""}];
+            @"duration_seconds": @(MAX(0.5, end - start)),
+            @"lyric": [segment[@"text"] isKindOfClass:[NSString class]] ? segment[@"text"] : @""}];
     }
     return timeline.count ? timeline : nil;
 }
@@ -939,14 +982,18 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         NSArray *rawTimeline = [request[@"timeline"] isKindOfClass:[NSArray class]]
             ? request[@"timeline"] : nil;
         NSMutableArray *timeline = [NSMutableArray array];
-        for (NSDictionary *entry in rawTimeline) {
+        for (id entryValue in rawTimeline) {
+            if (![entryValue isKindOfClass:[NSDictionary class]]) continue;
+            NSDictionary *entry = entryValue;
             NSString *relative = [entry[@"path"] isKindOfClass:[NSString class]] ? entry[@"path"] : nil;
             NSString *path = relative ? absoluteMap[relative] : nil;
             if (!path) continue;
             NSMutableDictionary *clean = [NSMutableDictionary dictionaryWithDictionary:@{
                 @"path": path,
-                @"start_seconds": entry[@"start_seconds"] ?: @0,
-                @"duration_seconds": entry[@"duration_seconds"] ?: @3,
+                @"start_seconds": [entry[@"start_seconds"] isKindOfClass:[NSNumber class]]
+                    ? entry[@"start_seconds"] : @0,
+                @"duration_seconds": [entry[@"duration_seconds"] isKindOfClass:[NSNumber class]]
+                    ? entry[@"duration_seconds"] : @3,
             }];
             if ([entry[@"lyric"] isKindOfClass:[NSString class]]) clean[@"lyric"] = entry[@"lyric"];
             if ([entry[@"source_start_seconds"] isKindOfClass:[NSNumber class]]) {
@@ -963,18 +1010,25 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                  preferredPaths:(NSArray<NSString *> *)preferredPaths
                          lyrics:(NSString *)lyrics
                      completion:(void (^)(NSArray<NSDictionary *> * _Nullable))completion {
+    // ez_post completes on a URLSession background queue while the early
+    // nil paths fire inline; callers touch UIKit, so every completion
+    // hops to the main queue exactly once through this wrapper.
+    void (^mainCompletion)(NSArray<NSDictionary *> * _Nullable) =
+        ^(NSArray<NSDictionary *> * _Nullable timeline) {
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(timeline); });
+        };
     NSMutableDictionary *absoluteMap = [NSMutableDictionary dictionary];
     NSArray *candidates = [self ez_candidatesWithPreferred:preferredPaths absoluteMap:absoluteMap];
-    if (!candidates.count) { completion(nil); return; }
+    if (!candidates.count) { mainCompletion(nil); return; }
     NSArray *segments = lyrics.length ? [self ez_segmentsFromLyrics:lyrics] : @[];
     if (segments.count) {
         [self ez_planWithSegments:segments candidates:candidates
-                      absoluteMap:absoluteMap completion:completion];
+                      absoluteMap:absoluteMap completion:mainCompletion];
         return;
     }
     NSData *audioData = audioURL ? [NSData dataWithContentsOfURL:audioURL] : nil;
     // Whisper's upload ceiling; longer tracks fall back to uniform cuts.
-    if (!audioData.length || audioData.length > 24 * 1024 * 1024) { completion(nil); return; }
+    if (!audioData.length || audioData.length > 24 * 1024 * 1024) { mainCompletion(nil); return; }
     NSDictionary *body = @{
         @"audio_b64": [audioData base64EncodedStringWithOptions:0],
         @"filename": audioURL.lastPathComponent ?: @"track.m4a",
@@ -983,17 +1037,21 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
     [self ez_post:@"ez-whisper" body:body completion:^(NSDictionary *json) {
         NSArray *raw = [json[@"segments"] isKindOfClass:[NSArray class]] ? json[@"segments"] : nil;
         NSMutableArray *timed = [NSMutableArray array];
-        for (NSDictionary *segment in raw) {
+        for (id segmentValue in raw) {
+            if (![segmentValue isKindOfClass:[NSDictionary class]]) continue;
+            NSDictionary *segment = segmentValue;
             if (![segment[@"text"] isKindOfClass:[NSString class]]) continue;
             NSString *text = [segment[@"text"] stringByTrimmingCharactersInSet:
                 [NSCharacterSet whitespaceAndNewlineCharacterSet]];
             if (!text.length) continue;
-            [timed addObject:@{@"start": segment[@"start"] ?: @0,
-                               @"end": segment[@"end"] ?: @0, @"text": text}];
+            [timed addObject:@{@"start": [segment[@"start"] isKindOfClass:[NSNumber class]]
+                                   ? segment[@"start"] : @0,
+                               @"end": [segment[@"end"] isKindOfClass:[NSNumber class]]
+                                   ? segment[@"end"] : @0, @"text": text}];
         }
-        if (!timed.count) { completion(nil); return; }
+        if (!timed.count) { mainCompletion(nil); return; }
         [self ez_planWithSegments:timed candidates:candidates
-                      absoluteMap:absoluteMap completion:completion];
+                      absoluteMap:absoluteMap completion:mainCompletion];
     }];
 }
 
