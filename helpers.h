@@ -274,6 +274,18 @@ UIImage * _Nullable EZImageFromFilePath(NSString *path);
 // a screenful of full-size images — or one many-frame GIF, whose frames
 // all stay decoded in an animated UIImage — cannot stack up gigabytes.
 UIImage * _Nullable EZImageFromFilePathWithMaxDimension(NSString *path, CGFloat maxDimension);
+// YES when the file's bytes are a GIF with more than one frame, whatever
+// its filename says. Export paths check this so an animated GIF leaves
+// the app as a GIF instead of a flattened still.
+BOOL EZFileIsAnimatedGIF(NSString * _Nullable path);
+// Activity item for sharing the file at path. Animated GIFs come back as
+// an item source vending the original bytes under the GIF type (a bare
+// file URL lets some extensions infer a still from the first frame, and
+// a UIImage always flattens to one frame); anything else is its file URL.
+id _Nullable EZShareItemForFilePath(NSString * _Nullable path);
+// Copies the image file to the pasteboard. Animated GIFs copy as GIF
+// data so pasting keeps the animation; stills copy as images.
+BOOL EZCopyImageFileToPasteboard(NSString * _Nullable path);
 
 NSString *EZHelperStats(void);
 

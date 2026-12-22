@@ -20,6 +20,7 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
 
 @interface EZFullScreenImageVC : UIViewController
 @property (nonatomic, strong) UIImage *image;
+@property (nonatomic, copy) NSString *filePath;
 @property (nonatomic, strong) UIScrollView *scrollView;
 @property (nonatomic, strong) UIImageView  *imageView;
 @property (nonatomic, strong) UIVisualEffectView *toolbar;
@@ -203,16 +204,24 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
 - (void)dismissSelf { [self dismissViewControllerAnimated:YES completion:nil]; }
 
 - (void)askTapped {
+    // Hand over the original file when we have it: posting only the
+    // decoded UIImage forced a JPEG re-encode downstream, flattening
+    // an animated GIF to its first frame.
+    NSDictionary *info = self.filePath.length
+        ? @{ @"filePath": self.filePath } : @{ @"image": self.image };
     [[NSNotificationCenter defaultCenter] postNotificationName:EZAttachImageToChat
                                                         object:nil
-                                                      userInfo:@{ @"image": self.image }];
+                                                      userInfo:info];
     [self dismissSelf];
 }
 
 - (void)editTapped {
+    NSDictionary *info = self.filePath.length
+        ? @{ @"filePath": self.filePath, @"editMode": @YES }
+        : @{ @"image": self.image, @"editMode": @YES };
     [[NSNotificationCenter defaultCenter] postNotificationName:EZEditImageInChat
                                                         object:nil
-                                                      userInfo:@{ @"image": self.image, @"editMode": @YES }];
+                                                      userInfo:info];
     [self dismissSelf];
 }
 
@@ -232,9 +241,14 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
 }
 
 - (void)shareTapped:(UIButton *)btn {
-    if (!self.image) return;
+    if (!self.image && !self.filePath.length) return;
+    // Share the original file, never the decoded UIImage: the share
+    // sheet re-encodes a UIImage as a still, losing every GIF frame
+    // after the first (and Save to Files/Copy with it).
+    id shareItem = EZShareItemForFilePath(self.filePath) ?: (id)self.image;
+    if (!shareItem) return;
     UIActivityViewController *ac = [[UIActivityViewController alloc]
-        initWithActivityItems:@[self.image] applicationActivities:nil];
+        initWithActivityItems:@[shareItem] applicationActivities:nil];
     ac.popoverPresentationController.sourceView = btn;
     [self presentViewController:ac animated:YES completion:nil];
 }
@@ -513,6 +527,7 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
     if (!img || !self.presenter) return;
     EZFullScreenImageVC *fsvc = [EZFullScreenImageVC new];
     fsvc.image = img;
+    fsvc.filePath = self.currentPaths[(NSUInteger)idx];
     fsvc.modalPresentationStyle = UIModalPresentationFullScreen;
     fsvc.modalTransitionStyle   = UIModalTransitionStyleCrossDissolve;
     [self.presenter presentViewController:fsvc animated:YES completion:nil];
@@ -522,11 +537,9 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
     NSInteger idx = btn.tag;
     if (idx >= (NSInteger)self.currentPaths.count || !self.presenter) return;
     NSString *sharePath = self.currentPaths[(NSUInteger)idx];
-    // Share a GIF as its file so the animation survives; anything else
-    // shares as an image, as before.
-    id shareItem = [sharePath.pathExtension.lowercaseString isEqualToString:@"gif"]
-        ? (id)[NSURL fileURLWithPath:sharePath]
-        : (id)EZImageFromFilePath(sharePath);
+    // Share the original file so an animated GIF keeps its frames;
+    // EZShareItemForFilePath vends GIF bytes under the GIF type.
+    id shareItem = EZShareItemForFilePath(sharePath);
     if (!shareItem) return;
     UIActivityViewController *ac = [[UIActivityViewController alloc]
         initWithActivityItems:@[shareItem] applicationActivities:nil];
@@ -538,12 +551,8 @@ static CGFloat const kIGCCardPad     = 16.0;  // left/right margin from cell edg
     if (!self.presenter) return;
     NSMutableArray *images = [NSMutableArray array];
     for (NSString *path in self.currentPaths) {
-        if ([path.pathExtension.lowercaseString isEqualToString:@"gif"]) {
-            [images addObject:[NSURL fileURLWithPath:path]];
-            continue;
-        }
-        UIImage *img = EZImageFromFilePath(path);
-        if (img) [images addObject:img];
+        id item = EZShareItemForFilePath(path);
+        if (item) [images addObject:item];
     }
     if (images.count == 0) return;
     UIActivityViewController *ac = [[UIActivityViewController alloc]

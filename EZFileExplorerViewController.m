@@ -19,6 +19,7 @@
 #import <QuickLook/QuickLook.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "EZTheme.h"
+#import "helpers.h"
 #import "EZEntitlementManager.h"
 #import "EZCoinStoreViewController.h"
 
@@ -1349,8 +1350,9 @@ handler:^(__kindof UIAction *a) {
 }
 
 - (void)ez_shareItemNow:(EZFileItem *)item fromRect:(CGRect)rect {
+    id shareItem = EZShareItemForFilePath(item.url.path) ?: (id)item.url;
     UIActivityViewController *avc = [[UIActivityViewController alloc]
-        initWithActivityItems:@[item.url] applicationActivities:nil];
+        initWithActivityItems:@[shareItem] applicationActivities:nil];
     if (avc.popoverPresentationController) {
         avc.popoverPresentationController.sourceView = self.tableView;
         avc.popoverPresentationController.sourceRect =
@@ -2383,11 +2385,14 @@ handler:^(__kindof UIAction *a) {
 }
 
 - (void)ez_shareSelectionNow {
-    NSMutableArray<NSURL *> *urls = [NSMutableArray array];
-    for (EZFileItem *item in [self ez_selectedItems]) [urls addObject:item.url];
-    if (!urls.count) return;
+    NSMutableArray *items = [NSMutableArray array];
+    for (EZFileItem *item in [self ez_selectedItems]) {
+        id shareItem = EZShareItemForFilePath(item.url.path);
+        if (shareItem) [items addObject:shareItem];
+    }
+    if (!items.count) return;
     UIActivityViewController *avc = [[UIActivityViewController alloc]
-        initWithActivityItems:urls applicationActivities:nil];
+        initWithActivityItems:items applicationActivities:nil];
     if (avc.popoverPresentationController) {
         avc.popoverPresentationController.sourceView = self.view;
         avc.popoverPresentationController.sourceRect =

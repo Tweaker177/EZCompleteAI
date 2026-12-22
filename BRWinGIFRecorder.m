@@ -248,7 +248,8 @@
 
 - (void)shareWinFile:(NSURL *)url {
     if (!url || !self.host) return;
-    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[url] applicationActivities:nil];
+    id shareItem = EZShareItemForFilePath(url.path) ?: (id)url;
+    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[shareItem] applicationActivities:nil];
     share.popoverPresentationController.sourceView = self.gifButton;
     share.popoverPresentationController.sourceRect = self.gifButton.bounds;
     [self.host presentViewController:share animated:YES completion:nil];
