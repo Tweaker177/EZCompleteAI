@@ -1879,6 +1879,8 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 خطوط · مكافأة النواة المنصهرة";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 خطوط · مكافأة فقس البيض";
 "BRPenguinParadeSlot.Spin" = "لف";
+"BRPenguinParadeSlot.Music" = "الموسيقى";
+"BRPenguinParadeSlot.SoundFX" = "المؤثرات";
 "BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "الخطوط\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "الرهان / خط\n%ld";

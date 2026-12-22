@@ -1894,6 +1894,8 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 線 · 熔核獎勵";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 線 · 孵蛋獎勵";
 "BRPenguinParadeSlot.Spin" = "旋轉";
+"BRPenguinParadeSlot.Music" = "音樂";
+"BRPenguinParadeSlot.SoundFX" = "音效";
 "BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "線數\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "下注 / 線\n%ld";

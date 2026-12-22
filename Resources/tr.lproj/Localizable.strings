@@ -1894,6 +1894,8 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 HAT · ERİMİŞ ÇEKİRDEK BONUSU";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 HAT · YUMURTA ÇATLAMA BONUSU";
 "BRPenguinParadeSlot.Spin" = "ÇEVİR";
+"BRPenguinParadeSlot.Music" = "Müzik";
+"BRPenguinParadeSlot.SoundFX" = "Efektler";
 "BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "HAT\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "BAHİS / HAT\n%ld";

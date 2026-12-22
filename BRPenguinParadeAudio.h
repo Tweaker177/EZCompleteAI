@@ -1,8 +1,11 @@
 // BRPenguinParadeAudio.h
 // EZCompleteUI — Penguin Parade 
 //
-// The theme song streams from the shared-game-assets storage bucket and
-// caches on disk (the synthesized music-box waddle covers until it lands).
+// Two theme songs stream from the shared-game-assets storage bucket and
+// cache on disk (the synthesized music-box waddle covers until one
+// lands). They alternate: each entry into Penguin Parade starts the
+// track that did not play last, and when a track ends the other takes
+// over, so a long session hears both.
 // Effects are synthesized in code: penguin honks, egg knocks, cracks
 // and chick chirps. Each scatter egg hits the same bass stab, pitched up a
 // pentatonic step; a drum roll builds from the second egg, and five eggs
@@ -16,8 +19,15 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// YES once every sound has been synthesized and the engine is running.
 @property (nonatomic, readonly) BOOL ready;
-/// Mutes/unmutes everything without tearing the engine down.
+/// Mutes/unmutes everything without tearing the engine down. This is
+/// the global slot sound setting; it silences music and effects alike,
+/// whatever the two toggles below say.
 @property (nonatomic, assign) BOOL muted;
+/// Theme music only (the recorded tracks, or the synthesized theme
+/// covering for them). Default YES.
+@property (nonatomic, assign) BOOL musicEnabled;
+/// Spin/win/scatter and every other effect only. Default YES.
+@property (nonatomic, assign) BOOL soundEffectsEnabled;
 /// Called on the main queue when synthesis finishes.
 @property (nonatomic, copy, nullable) dispatch_block_t onReady;
 
