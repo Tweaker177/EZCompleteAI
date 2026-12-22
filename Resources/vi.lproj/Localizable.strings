@@ -1426,6 +1426,7 @@
 "EZGallery.SelectedMedia" = "PHƯƠNG TIỆN ĐÃ CHỌN";
 "EZGallery.MakingMusicVideoNloopingVisualsSyncing" = "ĐANG TẠO VIDEO ÂM NHẠC…\nLặp hình ảnh • đồng bộ âm thanh";
 "EZGallery.MakeMusicVideo" = "TẠO VIDEO ÂM NHẠC";
+"EZGallery.SyncVisualsToLyrics" = "Đồng bộ hình ảnh với lời bài hát";
 "EZGallery.AttachYourOwnTrackPickA" = "Đính kèm bản nhạc của bạn, chọn bài hát từ thư viện nhạc AI, hoặc để ElevenLabs soạn nhạc khớp với hình ảnh hoàn chỉnh.";
 "EZGallery.AttachAudio" = "Đính kèm âm thanh";
 "EZGallery.GenerateSyncedMusic" = "Tạo nhạc đồng bộ";

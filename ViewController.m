@@ -10251,23 +10251,34 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
 /// Renders with a resolved audio file and delivers the card. The audio
 /// file's own length defines the video (capped for encode time).
 - (void)ez_renderMusicVideoWithSources:(NSArray<NSString *> *)sources
+                              timeline:(NSArray<NSDictionary *> *)timeline
+                             lyricSync:(BOOL)lyricSync
+                                lyrics:(NSString *)lyrics
                               audioURL:(NSURL *)audioURL
                             transition:(EZMusicVideoTransition)transition
                        secondsPerImage:(double)secondsPerImage
                                  title:(NSString *)title
                               threadID:(NSString *)threadID {
+    if (lyricSync && !timeline.count) {
+        __weak typeof(self) weakSelf = self;
+        [EZLyricMusicVideoPlanner planTimelineForAudioURL:audioURL
+                                           preferredPaths:sources
+                                                   lyrics:lyrics
+                                               completion:^(NSArray<NSDictionary *> *planned) {
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            [strongSelf ez_renderMusicVideoWithSources:sources timeline:planned
+                lyricSync:NO lyrics:nil audioURL:audioURL transition:transition
+                secondsPerImage:secondsPerImage title:title threadID:threadID];
+        }];
+        return;
+    }
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:audioURL options:nil];
     Float64 audioSeconds = CMTimeGetSeconds(asset.duration);
     NSInteger shownSeconds = isfinite(audioSeconds) && audioSeconds > 0
         ? (NSInteger)llround(MIN(audioSeconds, kEZChatMusicVideoMaxRenderSeconds)) : 0;
     __weak typeof(self) weakSelf = self;
-    [EZMusicVideoRenderer renderWithSourcePaths:sources
-                                       audioURL:audioURL
-                                     transition:transition
-                                secondsPerImage:secondsPerImage
-                             maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
-                                outputDirectory:EZPhotoGalleryDirectory()
-                                     completion:^(NSURL *videoURL, NSError *error) {
+    void (^renderCompletion)(NSURL *, NSError *) = ^(NSURL *videoURL, NSError *error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
         if (!videoURL) {
@@ -10285,13 +10296,26 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             @"timestamp": EZThreadExportTimestampNow(),
             @"_uiOnly": @YES,
         } toThread:threadID];
-    }];
+    };
+    if (timeline.count) {
+        [EZMusicVideoRenderer renderWithTimeline:timeline audioURL:audioURL
+            transition:transition maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
+            outputDirectory:EZPhotoGalleryDirectory() completion:renderCompletion];
+    } else {
+        [EZMusicVideoRenderer renderWithSourcePaths:sources audioURL:audioURL
+            transition:transition secondsPerImage:secondsPerImage
+            maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
+            outputDirectory:EZPhotoGalleryDirectory() completion:renderCompletion];
+    }
 }
 
 /// Generate path: render the visuals over silence, let ElevenLabs
 /// compose to the picture (priced by ez-music), then re-render with
 /// the returned track. The silent pass is deleted either way.
 - (void)ez_generateMusicForMusicVideoWithSources:(NSArray<NSString *> *)sources
+                                        timeline:(NSArray<NSDictionary *> *)timeline
+                                       lyricSync:(BOOL)lyricSync
+                                          lyrics:(NSString *)lyrics
                                       transition:(EZMusicVideoTransition)transition
                                  secondsPerImage:(double)secondsPerImage
                                            title:(NSString *)title
@@ -10362,8 +10386,8 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                     stringByAppendingPathComponent:[NSString stringWithFormat:
                         @"ez-video-music-%@.mp3", NSUUID.UUID.UUIDString]]];
                 [audioData writeToURL:audioURL atomically:YES];
-                [finalSelf ez_renderMusicVideoWithSources:sources
-                                                 audioURL:audioURL
+                [finalSelf ez_renderMusicVideoWithSources:sources timeline:timeline
+                    lyricSync:lyricSync lyrics:lyrics audioURL:audioURL
                                                transition:transition
                                           secondsPerImage:secondsPerImage
                                                     title:title
@@ -10377,6 +10401,9 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
 /// (style) or is kept and composed after (source), then that song
 /// becomes the video's track. Bytes go only to ez-music, at execution.
 - (void)ez_referenceMusicForMusicVideoWithSources:(NSArray<NSString *> *)sources
+                                         timeline:(NSArray<NSDictionary *> *)timeline
+                                        lyricSync:(BOOL)lyricSync
+                                           lyrics:(NSString *)lyrics
                                          audioURL:(NSURL *)audioURL
                                              mode:(NSString *)mode
                                        transition:(EZMusicVideoTransition)transition
@@ -10451,8 +10478,8 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                                                            title:title threadID:threadID];
                         return;
                     }
-                    [renderSelf ez_renderMusicVideoWithSources:sources
-                                                      audioURL:localURL
+                    [renderSelf ez_renderMusicVideoWithSources:sources timeline:timeline
+                        lyricSync:lyricSync lyrics:lyrics audioURL:localURL
                                                     transition:transition
                                                secondsPerImage:secondsPerImage
                                                          title:title
@@ -10530,6 +10557,51 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             [sources addObject:absolute];
         }
     }
+    BOOL lyricSync = [request[@"lyric_sync"] respondsToSelector:@selector(boolValue)]
+        && [request[@"lyric_sync"] boolValue];
+    NSString *lyrics = [request[@"lyrics"] isKindOfClass:[NSString class]]
+        ? request[@"lyrics"] : nil;
+    if (lyrics.length > 20000) lyrics = [lyrics substringToIndex:20000];
+    // Timed timeline: same confinement as image_paths. "attached" entries
+    // consume this turn's attachments in order.
+    NSMutableArray<NSDictionary *> *timeline = [NSMutableArray array];
+    NSUInteger attachedCursor = 0;
+    NSArray *rawTimeline = [request[@"timeline"] isKindOfClass:[NSArray class]]
+        ? request[@"timeline"] : @[];
+    for (NSDictionary *entry in rawTimeline) {
+        if (timeline.count >= 120 || ![entry isKindOfClass:[NSDictionary class]]) continue;
+        NSString *path = [entry[@"path"] isKindOfClass:[NSString class]] ? entry[@"path"] : nil;
+        NSString *absolute = nil;
+        if ([path isEqualToString:@"attached"]) {
+            while (attachedCursor < self.ez_turnImagePaths.count && !absolute) {
+                NSString *candidate = self.ez_turnImagePaths[attachedCursor++];
+                if ([[NSFileManager defaultManager] fileExistsAtPath:candidate]) absolute = candidate;
+            }
+        } else if (path.length) {
+            NSDictionary *located = [EZLocalFileTools locateFileForName:path];
+            NSString *candidate = [located[@"path"] isKindOfClass:[NSString class]] ? located[@"path"] : nil;
+            NSString *display = [located[@"display"] isKindOfClass:[NSString class]] ? located[@"display"] : @"";
+            if (candidate.length && ([display hasPrefix:@"EZPhotoGallery/"] ||
+                [display hasPrefix:@"EZAttachments/"]) &&
+                [visualExtensions containsObject:candidate.pathExtension.lowercaseString]) {
+                absolute = candidate;
+            }
+        }
+        if (!absolute) continue;
+        NSMutableDictionary *clean = [NSMutableDictionary dictionaryWithDictionary:@{
+            @"path": absolute,
+            @"start_seconds": [entry[@"start_seconds"] isKindOfClass:[NSNumber class]]
+                ? entry[@"start_seconds"] : @0,
+            @"duration_seconds": [entry[@"duration_seconds"] isKindOfClass:[NSNumber class]]
+                ? entry[@"duration_seconds"] : @3,
+        }];
+        if ([entry[@"source_start_seconds"] isKindOfClass:[NSNumber class]]) {
+            clean[@"source_start_seconds"] = entry[@"source_start_seconds"];
+        }
+        if ([entry[@"lyric"] isKindOfClass:[NSString class]]) clean[@"lyric"] = entry[@"lyric"];
+        [timeline addObject:clean];
+        if (![sources containsObject:absolute]) [sources addObject:absolute];
+    }
     if (!sources.count) {
         [self ez_failMusicVideoWithMessage:NSLocalizedString(@"EZMusicVideo.NoImages", nil)
                                      title:title threadID:threadID];
@@ -10539,8 +10611,8 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
     [self appendToChat:NSLocalizedString(@"EZMusicVideo.Making", nil)];
 
     if ([audioSource isEqualToString:@"generate"]) {
-        [self ez_generateMusicForMusicVideoWithSources:sources
-                                            transition:transition
+        [self ez_generateMusicForMusicVideoWithSources:sources timeline:timeline
+            lyricSync:lyricSync lyrics:lyrics transition:transition
                                        secondsPerImage:secondsPerImage
                                                  title:title
                                            musicPrompt:musicPrompt
@@ -10553,8 +10625,9 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             ? MAX(10, MIN(durationSeconds, 120))
             : MAX(10, MIN((NSInteger)llround(sources.count *
                     (secondsPerImage > 0 ? secondsPerImage : 3.0)), 120));
-        [self ez_renderMusicVideoWithSources:sources
-                                    audioURL:[EZMusicVideoRenderer silentWAVURLForSeconds:(NSUInteger)seconds]
+        [self ez_renderMusicVideoWithSources:sources timeline:timeline
+            lyricSync:NO lyrics:nil
+            audioURL:[EZMusicVideoRenderer silentWAVURLForSeconds:(NSUInteger)seconds]
                                   transition:transition
                              secondsPerImage:secondsPerImage
                                        title:title
@@ -10575,8 +10648,8 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
         }
         if ([audioMode isEqualToString:@"reference_style"] ||
             [audioMode isEqualToString:@"reference_source"]) {
-            [strongSelf ez_referenceMusicForMusicVideoWithSources:sources
-                                                         audioURL:audioURL
+            [strongSelf ez_referenceMusicForMusicVideoWithSources:sources timeline:timeline
+                lyricSync:lyricSync lyrics:lyrics audioURL:audioURL
                                                              mode:[audioMode isEqualToString:@"reference_source"]
                                                                  ? @"source" : @"style"
                                                        transition:transition
@@ -10587,8 +10660,8 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                                                          threadID:threadID];
             return;
         }
-        [strongSelf ez_renderMusicVideoWithSources:sources
-                                          audioURL:audioURL
+        [strongSelf ez_renderMusicVideoWithSources:sources timeline:timeline
+            lyricSync:lyricSync lyrics:lyrics audioURL:audioURL
                                         transition:transition
                                    secondsPerImage:secondsPerImage
                                              title:title

@@ -1426,6 +1426,7 @@
 "EZGallery.SelectedMedia" = "चयनित मीडिया";
 "EZGallery.MakingMusicVideoNloopingVisualsSyncing" = "संगीत वीडियो बन रहा है…\nदृश्य लूप हो रहे हैं • ऑडियो सिंक हो रहा है";
 "EZGallery.MakeMusicVideo" = "संगीत वीडियो बनाएं";
+"EZGallery.SyncVisualsToLyrics" = "दृश्यों को गीत के बोलों से सिंक करें";
 "EZGallery.AttachYourOwnTrackPickA" = "अपना ट्रैक संलग्न करें, अपनी AI संगीत लाइब्रेरी से गाना चुनें, या ElevenLabs को तैयार दृश्यों से मेल खाता संगीत बनाने दें।";
 "EZGallery.AttachAudio" = "ऑडियो संलग्न करें";
 "EZGallery.GenerateSyncedMusic" = "सिंक किया संगीत बनाएं";

@@ -1426,6 +1426,7 @@
 "EZGallery.SelectedMedia" = "選択したメディア";
 "EZGallery.MakingMusicVideoNloopingVisualsSyncing" = "ミュージックビデオを作成中…\n映像をループ・音声を同期中";
 "EZGallery.MakeMusicVideo" = "ミュージックビデオを作成";
+"EZGallery.SyncVisualsToLyrics" = "歌詞に合わせて映像を同期";
 "EZGallery.AttachYourOwnTrackPickA" = "自分のトラックを添付するか、AI音楽ライブラリから曲を選ぶか、ElevenLabsに完成した映像に合った音楽を作曲させてください。";
 "EZGallery.AttachAudio" = "音声を添付";
 "EZGallery.GenerateSyncedMusic" = "同期した音楽を生成";

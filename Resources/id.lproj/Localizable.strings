@@ -1441,6 +1441,7 @@
 "EZGallery.SelectedMedia" = "MEDIA TERPILIH";
 "EZGallery.MakingMusicVideoNloopingVisualsSyncing" = "MEMBUAT VIDEO MUSIK…\nMengulang visual • menyinkronkan audio";
 "EZGallery.MakeMusicVideo" = "BUAT VIDEO MUSIK";
+"EZGallery.SyncVisualsToLyrics" = "Sinkronkan visual dengan lirik";
 "EZGallery.AttachYourOwnTrackPickA" = "Lampirkan trek Anda sendiri, pilih lagu dari pustaka musik AI Anda, atau biarkan ElevenLabs membuat musik yang sesuai dengan visual jadi.";
 "EZGallery.AttachAudio" = "Lampirkan Audio";
 "EZGallery.GenerateSyncedMusic" = "Buat Musik Tersinkron";

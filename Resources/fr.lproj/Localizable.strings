@@ -1428,6 +1428,7 @@
 "EZGallery.SelectedMedia" = "MÉDIA SÉLECTIONNÉ";
 "EZGallery.MakingMusicVideoNloopingVisualsSyncing" = "CRÉATION DU CLIP MUSICAL…\nVisuels en boucle • synchronisation audio";
 "EZGallery.MakeMusicVideo" = "CRÉER UN CLIP MUSICAL";
+"EZGallery.SyncVisualsToLyrics" = "Synchroniser les images avec les paroles";
 "EZGallery.AttachYourOwnTrackPickA" = "Joignez votre propre morceau, choisissez une chanson de votre bibliothèque de musique IA ou laissez ElevenLabs composer une musique adaptée aux visuels terminés.";
 "EZGallery.AttachAudio" = "Joindre un audio";
 "EZGallery.GenerateSyncedMusic" = "Générer une musique synchronisée";

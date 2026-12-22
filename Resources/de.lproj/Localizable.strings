@@ -1426,6 +1426,7 @@
 "EZGallery.SelectedMedia" = "AUSGEWÄHLTE MEDIEN";
 "EZGallery.MakingMusicVideoNloopingVisualsSyncing" = "MUSIKVIDEO WIRD ERSTELLT…\nVisuals werden geloopt • Audio wird synchronisiert";
 "EZGallery.MakeMusicVideo" = "MUSIKVIDEO ERSTELLEN";
+"EZGallery.SyncVisualsToLyrics" = "Bilder mit dem Text synchronisieren";
 "EZGallery.AttachYourOwnTrackPickA" = "Hänge deinen eigenen Track an, wähle einen Song aus deiner KI-Musikbibliothek oder lass ElevenLabs Musik passend zu den fertigen Visuals komponieren.";
 "EZGallery.AttachAudio" = "Audio anhängen";
 "EZGallery.GenerateSyncedMusic" = "Synchronisierte Musik erzeugen";

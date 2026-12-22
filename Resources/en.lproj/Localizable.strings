@@ -1442,6 +1442,7 @@
 "EZGallery.SelectedMedia" = "SELECTED MEDIA";
 "EZGallery.MakingMusicVideoNloopingVisualsSyncing" = "MAKING MUSIC VIDEO…\nLooping visuals • syncing audio";
 "EZGallery.MakeMusicVideo" = "MAKE MUSIC VIDEO";
+"EZGallery.SyncVisualsToLyrics" = "Sync visuals to lyrics";
 "EZGallery.AttachYourOwnTrackPickA" = "Attach your own track, pick a song from your AI music library, or let ElevenLabs compose music matched to the finished visuals.";
 "EZGallery.AttachAudio" = "Attach Audio";
 "EZGallery.GenerateSyncedMusic" = "Generate Synced Music";
