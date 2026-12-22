@@ -6209,6 +6209,32 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             }];
         }
 
+        NSDictionary *musicVideoRequest = [json[@"music_video_request"] isKindOfClass:[NSDictionary class]]
+            ? json[@"music_video_request"] : nil;
+        if (musicVideoRequest) {
+            NSString *introReply = [json[@"reply"] isKindOfClass:[NSString class]] ? json[@"reply"] : @"";
+            dispatch_async(dispatch_get_main_queue(), ^{
+                id videoBalance = json[@"balance"];
+                if ([videoBalance respondsToSelector:@selector(integerValue)]) {
+                    [[EZEntitlementManager shared] applyKnownBalance:[videoBalance integerValue]];
+                }
+                [self updateCoinBalanceDisplay];
+                self.sendButton.enabled = YES;
+                if (![self.activeThread.threadID isEqualToString:capturedThreadID]) {
+                    [self appendToChat:NSLocalizedString(@"EZMusicVideo.StoppedChatChanged", nil)];
+                    return;
+                }
+                if (introReply.length > 0) {
+                    [self.chatContext addObject:@{@"role": @"assistant", @"content": introReply}];
+                    [self appendToChat:[NSString stringWithFormat:@"AI: %@", introReply]];
+                }
+                [self ez_stampReactionEntriesShared:pendingReactionEntries];
+                [self saveActiveThread];
+                [self performChatMusicVideoRequest:musicVideoRequest threadID:capturedThreadID];
+            });
+            return;
+        }
+
         NSDictionary *imageRequest = [json[@"image_request"] isKindOfClass:[NSDictionary class]]
             ? json[@"image_request"] : nil;
         if (imageRequest) {
@@ -6260,32 +6286,6 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 [self ez_stampReactionEntriesShared:pendingReactionEntries];
                 [self saveActiveThread];
                 [self performChatMusicRequest:musicRequest];
-            });
-            return;
-        }
-
-        NSDictionary *musicVideoRequest = [json[@"music_video_request"] isKindOfClass:[NSDictionary class]]
-            ? json[@"music_video_request"] : nil;
-        if (musicVideoRequest) {
-            NSString *introReply = [json[@"reply"] isKindOfClass:[NSString class]] ? json[@"reply"] : @"";
-            dispatch_async(dispatch_get_main_queue(), ^{
-                id videoBalance = json[@"balance"];
-                if ([videoBalance respondsToSelector:@selector(integerValue)]) {
-                    [[EZEntitlementManager shared] applyKnownBalance:[videoBalance integerValue]];
-                }
-                [self updateCoinBalanceDisplay];
-                self.sendButton.enabled = YES;
-                if (![self.activeThread.threadID isEqualToString:capturedThreadID]) {
-                    [self appendToChat:NSLocalizedString(@"EZMusicVideo.StoppedChatChanged", nil)];
-                    return;
-                }
-                if (introReply.length > 0) {
-                    [self.chatContext addObject:@{@"role": @"assistant", @"content": introReply}];
-                    [self appendToChat:[NSString stringWithFormat:@"AI: %@", introReply]];
-                }
-                [self ez_stampReactionEntriesShared:pendingReactionEntries];
-                [self saveActiveThread];
-                [self performChatMusicVideoRequest:musicVideoRequest threadID:capturedThreadID];
             });
             return;
         }
