@@ -1143,6 +1143,11 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Audio oder Video · bis zu 10 Minuten";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 Coins pro 10 Sekunden, aufgerundet.";
 "EZDubbing.ChooseFile" = "Datei auswählen";
+"EZDubbing.Preview" = "Vorschau";
+"EZDubbing.AlreadyDubbed" = "Bereits synchronisiert auf %@";
+"EZDubbing.CameraRoll" = "Kamerarolle";
+"EZDubbing.NoHistoryVideos" = "Noch keine Videos im Verlauf auf diesem Gerät";
+"EZDubbing.ChooseVideoOrAudio" = "Wähle eine Video- oder Audiodatei";
 "EZDubbing.RecordVideo" = "Video aufnehmen";
 "EZDubbing.Or" = "Oder";
 "EZDubbing.CameraUnavailable" = "Kamera nicht verfügbar";

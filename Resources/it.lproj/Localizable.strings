@@ -1143,6 +1143,11 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Audio o video · fino a 10 minuti";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 monete ogni 10 secondi, arrotondato per eccesso.";
 "EZDubbing.ChooseFile" = "Scegli file";
+"EZDubbing.Preview" = "Anteprima";
+"EZDubbing.AlreadyDubbed" = "Già doppiato in %@";
+"EZDubbing.CameraRoll" = "Rullino foto";
+"EZDubbing.NoHistoryVideos" = "Ancora nessun video della cronologia su questo dispositivo";
+"EZDubbing.ChooseVideoOrAudio" = "Scegli un file video o audio";
 "EZDubbing.RecordVideo" = "Registra video";
 "EZDubbing.Or" = "O";
 "EZDubbing.CameraUnavailable" = "Fotocamera non disponibile";

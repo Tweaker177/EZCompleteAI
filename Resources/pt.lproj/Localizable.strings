@@ -1145,6 +1145,11 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Áudio ou vídeo · até 10 minutos";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 moedas por 10 segundos, arredondado para cima.";
 "EZDubbing.ChooseFile" = "Escolher arquivo";
+"EZDubbing.Preview" = "Pré-visualização";
+"EZDubbing.AlreadyDubbed" = "Já dublado para %@";
+"EZDubbing.CameraRoll" = "Rolo da Câmera";
+"EZDubbing.NoHistoryVideos" = "Ainda não há vídeos do histórico neste dispositivo";
+"EZDubbing.ChooseVideoOrAudio" = "Escolha um arquivo de vídeo ou áudio";
 "EZDubbing.RecordVideo" = "Gravar vídeo";
 "EZDubbing.Or" = "Ou";
 "EZDubbing.CameraUnavailable" = "Câmera indisponível";
