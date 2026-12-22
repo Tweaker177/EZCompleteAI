@@ -5959,8 +5959,13 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // ez-chat uses this to coerce a text-only generate into a
     // conditioned edit of the attached photo instead of inventing a
     // lookalike from a scene description.
-    ezBody[@"has_attached_image"] = capturedAttachments.count > 0 ? @YES : @NO;
-    ezBody[@"attachment_count"] = @(capturedAttachments.count);
+    // On a retry or tool follow-up round pendingImagePaths is already
+    // drained, but ez_turnImagePaths still holds this turn's attachments
+    // — derive from both so the conditioning flag doesn't drop mid-turn.
+    NSUInteger attachedCount = MAX(capturedAttachments.count,
+                                   self.ez_turnImagePaths.count);
+    ezBody[@"has_attached_image"] = attachedCount > 0 ? @YES : @NO;
+    ezBody[@"attachment_count"] = @(attachedCount);
     if (capturedImageSource.length > 0) {
         // Stable, thread-scoped attachment ID: the persisted filename of
         // the source gathered from THIS thread above. The filename (not
@@ -6692,7 +6697,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 self.ez_chatImageSizeOverride = chatSizeOverride;
                 [self callImageEdit:prompt imagePath:editSourcePath model:imageModel preserveChatModel:YES];
             } else {
-                self.ez_chatImageFormatOverride = wantsGIF ? @"gif" : nil;
+                self.ez_chatImageFormatOverride =
+                    [@[@"png", @"jpeg", @"webp", @"gif"] containsObject:requestedFormat]
+                        ? requestedFormat : nil;
                 self.ez_chatImageSizeOverride = chatSizeOverride;
                 [self callGPTImage:prompt model:imageModel];
             }
@@ -8228,6 +8235,11 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     self.lastImageLocalPath = nil;
     [self.pendingFiles removeAllObjects];
     [self.pendingImagePaths removeAllObjects];
+    self.pendingAudioPath = nil;
+    self.pendingAudioName = nil;
+    self.ez_turnAudioPath = nil;
+    self.ez_turnAudioName = nil;
+    self.ez_turnImagePaths = nil;
     [self startNewThread];
     [self updateThreadTitleLabel];
 }
@@ -10121,8 +10133,10 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
 
         // Quote only for the "not enough coins" check and the status line. The
         // server recomputes the real charge from its own rules.
-        double coinsPerMinute = [config[@"coins_per_minute"] doubleValue];
-        NSInteger minimumCharge = [config[@"minimum_generation_charge"] integerValue];
+        double coinsPerMinute = [config[@"coins_per_minute"] isKindOfClass:[NSNumber class]]
+            ? [config[@"coins_per_minute"] doubleValue] : 0;
+        NSInteger minimumCharge = [config[@"minimum_generation_charge"] isKindOfClass:[NSNumber class]]
+            ? [config[@"minimum_generation_charge"] integerValue] : 0;
         NSInteger quotedCoins = MAX(minimumCharge, (NSInteger)ceil(((double)seconds / 60.0) * coinsPerMinute));
         NSNumber *knownBalance = [EZEntitlementManager shared].coinBalance;
         if (knownBalance && knownBalance.integerValue < quotedCoins) {

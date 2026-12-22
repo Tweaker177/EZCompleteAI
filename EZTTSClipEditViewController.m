@@ -326,13 +326,26 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     if (!dir) return nil;
     for (NSURL *file in [[NSFileManager defaultManager]
              contentsOfDirectoryAtURL:dir includingPropertiesForKeys:nil options:0 error:nil]) {
-        if ([file.lastPathComponent hasPrefix:@"draft."]) return file;
+        // draft.json is the overdub take model sharing this directory —
+        // it is never the edit-draft audio.
+        if ([file.lastPathComponent hasPrefix:@"draft."] &&
+            ![file.lastPathComponent isEqualToString:@"draft.json"]) return file;
     }
     return nil;
 }
 - (void)deleteDraft {
+    // Remove only the edit-draft audio. The same directory holds the
+    // overdub draft (draft.json + take files), which has its own
+    // Discard — saving/discarding edits must not destroy saved takes.
     NSURL *dir = [self draftDirectoryURLCreating:NO];
-    if (dir) [[NSFileManager defaultManager] removeItemAtURL:dir error:nil];
+    if (!dir) return;
+    for (NSURL *file in [[NSFileManager defaultManager]
+             contentsOfDirectoryAtURL:dir includingPropertiesForKeys:nil options:0 error:nil]) {
+        if ([file.lastPathComponent hasPrefix:@"draft."] &&
+            ![file.lastPathComponent isEqualToString:@"draft.json"]) {
+            [[NSFileManager defaultManager] removeItemAtURL:file error:nil];
+        }
+    }
 }
 
 /// Called from init: a leftover draft means the last session left with
@@ -439,6 +452,7 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
         for (NSURL *file in [[NSFileManager defaultManager]
                  contentsOfDirectoryAtURL:dir includingPropertiesForKeys:nil options:0 error:nil]) {
             if ([file.lastPathComponent hasPrefix:@"draft."] &&
+                ![file.lastPathComponent isEqualToString:@"draft.json"] &&
                 ![file.lastPathComponent isEqualToString:draftURL.lastPathComponent]) {
                 [[NSFileManager defaultManager] removeItemAtURL:file error:nil];
             }
@@ -3424,12 +3438,17 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     NSDictionary *draft = data
         ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
     if (![draft isKindOfClass:[NSDictionary class]]) return;
-    if ([draft[@"punchIn"] isKindOfClass:[NSNumber class]]) {
-        self.overdubPunchInTime = MAX(0, [draft[@"punchIn"] doubleValue]);
+    NSTimeInterval maxPunch = MAX(0, self.entry.duration) + 600;
+    if ([draft[@"punchIn"] isKindOfClass:[NSNumber class]] &&
+        isfinite([draft[@"punchIn"] doubleValue])) {
+        self.overdubPunchInTime = MIN(maxPunch, MAX(0, [draft[@"punchIn"] doubleValue]));
     }
-    self.overdubPunchInEdited = [draft[@"punchInEdited"] boolValue];
-    if ([draft[@"punchOut"] isKindOfClass:[NSNumber class]]) {
-        self.overdubPunchOutTime = [draft[@"punchOut"] doubleValue];
+    self.overdubPunchInEdited = [draft[@"punchInEdited"] isKindOfClass:[NSNumber class]]
+        ? [draft[@"punchInEdited"] boolValue] : NO;
+    if ([draft[@"punchOut"] isKindOfClass:[NSNumber class]] &&
+        isfinite([draft[@"punchOut"] doubleValue])) {
+        double punchOut = [draft[@"punchOut"] doubleValue];
+        self.overdubPunchOutTime = punchOut < 0 ? -1 : MIN(maxPunch + 600, punchOut);
     }
     NSArray *takes = [draft[@"takes"] isKindOfClass:[NSArray class]]
         ? draft[@"takes"] : @[];
@@ -3440,10 +3459,16 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
         if (file.length == 0 || [file containsString:@"/"]) continue;
         NSURL *takeURL = [dir URLByAppendingPathComponent:file];
         if (![[NSFileManager defaultManager] fileExistsAtPath:takeURL.path]) continue;
+        double takeStart = [raw[@"start"] isKindOfClass:[NSNumber class]]
+            ? [raw[@"start"] doubleValue] : 0;
+        double takeDuration = [raw[@"duration"] isKindOfClass:[NSNumber class]]
+            ? [raw[@"duration"] doubleValue] : 0;
+        if (!isfinite(takeStart)) takeStart = 0;
+        if (!isfinite(takeDuration)) takeDuration = 0;
         [self.overdubDraftTakes addObject:@{
             @"file": file,
-            @"start": @ (MAX(0, [raw[@"start"] doubleValue])),
-            @"duration": @ (MAX(0, [raw[@"duration"] doubleValue])),
+            @"start": @(MIN(maxPunch, MAX(0, takeStart))),
+            @"duration": @(MIN(600, MAX(0, takeDuration))),
         }];
     }
 }
@@ -4459,7 +4484,7 @@ static const NSUInteger kEZNoiseHop = 512;
                        totalFramesToRender * sizeof(float));
             }
         } else {
-            NSString *tempName = [NSString stringWithFormat:@"effect_%.0f.caf", [[NSDate date] timeIntervalSince1970]];
+            NSString *tempName = [NSString stringWithFormat:@"effect_%@.caf", NSUUID.UUID.UUIDString];
             outputURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
             [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
             NSError *writeSetupError;
@@ -4576,7 +4601,7 @@ static const NSUInteger kEZNoiseHop = 512;
                 }
             }
 
-            NSString *tempName = [NSString stringWithFormat:@"effect_%.0f.caf", [[NSDate date] timeIntervalSince1970]];
+            NSString *tempName = [NSString stringWithFormat:@"effect_%@.caf", NSUUID.UUID.UUIDString];
             outputURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
             [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
             NSError *writeSetupError;
@@ -4595,6 +4620,9 @@ static const NSUInteger kEZNoiseHop = 512;
 
         outputFile = nil; // close before reading back / preview playback
         NSData *audioData = previewOnly ? nil : [NSData dataWithContentsOfURL:outputURL];
+        if (!previewOnly && outputURL) {
+            [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+        }
         if (!previewOnly && !audioData) { [self finishBackgroundWork:finish entry:nil error:[self errorWithCode:-32 message:NSLocalizedString(@"EZTTSEdit.CouldnTReadBackTheProcessed", nil)]]; return; }
 
         if (previewOnly) {
