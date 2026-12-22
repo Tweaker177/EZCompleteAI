@@ -587,6 +587,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                               maxPixelSize:1024];
             };
 
+            CGColorSpaceRef renderColorSpace = CGColorSpaceCreateDeviceRGB();
             NSInteger totalFrames = MAX(1, (NSInteger)ceil(seconds * fps));
             BOOL appendFailed = NO;
             NSUInteger writtenFrames = 0;
@@ -611,7 +612,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 }
                 CVPixelBufferLockBaseAddress(buffer, 0);
                 CGContextRef context = CGBitmapContextCreate(CVPixelBufferGetBaseAddress(buffer), outputWidth, outputHeight,
-                    8, CVPixelBufferGetBytesPerRow(buffer), CGColorSpaceCreateDeviceRGB(),
+                    8, CVPixelBufferGetBytesPerRow(buffer), renderColorSpace,
                     kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
                 CGContextSetRGBFillColor(context, 0, 0, 0, 1);
                 CGContextFillRect(context, CGRectMake(0, 0, outputWidth, outputHeight));
@@ -654,6 +655,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 writtenFrames += 1;
                 CVPixelBufferRelease(buffer);
             }
+            CGColorSpaceRelease(renderColorSpace);
             for (id cached in stillCache) {
                 if (cached != [NSNull null]) {
                     CGImageRelease((__bridge CGImageRef)[cached pointerValue]);
