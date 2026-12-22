@@ -533,6 +533,14 @@
 "EZFileExplorer.ExportPaywallTitle" = "Kauf erforderlich";
 "EZFileExplorer.ExportPaywallViewStore" = "Shop ansehen";
 "EZFileExplorer.Folder" = "Ordner";
+"EZFileExplorer.Folder.PhotoGallery" = "Fotogalerie";
+"EZFileExplorer.Folder.Chats" = "Chats";
+"EZFileExplorer.Folder.Inbox" = "Posteingang";
+"EZFileExplorer.Folder.VoiceLibrary" = "Sprachbibliothek";
+"EZFileExplorer.Folder.Sounds" = "Sounds";
+"EZFileExplorer.Folder.Music" = "Musik";
+"EZFileExplorer.Folder.Attachments" = "Anhänge";
+"EZFileExplorer.Folder.Games" = "Spiele";
 "EZFileExplorer.GetInfo" = "Info";
 "EZFileExplorer.Info.Bytes" = "%@ Byte";
 "EZFileExplorer.Info.Calculating" = "Wird berechnet…";

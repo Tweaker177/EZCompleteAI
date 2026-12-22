@@ -573,6 +573,14 @@
 "EZFileExplorer.ExportPaywallTitle" = "需要購買";
 "EZFileExplorer.ExportPaywallViewStore" = "查看商店";
 "EZFileExplorer.Folder" = "檔案夾";
+"EZFileExplorer.Folder.PhotoGallery" = "相簿";
+"EZFileExplorer.Folder.Chats" = "聊天";
+"EZFileExplorer.Folder.Inbox" = "收件匣";
+"EZFileExplorer.Folder.VoiceLibrary" = "語音庫";
+"EZFileExplorer.Folder.Sounds" = "聲音";
+"EZFileExplorer.Folder.Music" = "音樂";
+"EZFileExplorer.Folder.Attachments" = "附件";
+"EZFileExplorer.Folder.Games" = "遊戲";
 "EZFileExplorer.GetInfo" = "取得資訊";
 "EZFileExplorer.Info.Bytes" = "%@ 位元組";
 "EZFileExplorer.Info.Calculating" = "正在計算…";

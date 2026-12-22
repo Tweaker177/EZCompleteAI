@@ -573,6 +573,14 @@
 "EZFileExplorer.ExportPaywallTitle" = "Satın Alma Gerekli";
 "EZFileExplorer.ExportPaywallViewStore" = "Mağazayı Görüntüle";
 "EZFileExplorer.Folder" = "Klasör";
+"EZFileExplorer.Folder.PhotoGallery" = "Fotoğraf Galerisi";
+"EZFileExplorer.Folder.Chats" = "Sohbetler";
+"EZFileExplorer.Folder.Inbox" = "Gelen Kutusu";
+"EZFileExplorer.Folder.VoiceLibrary" = "Ses Kitaplığı";
+"EZFileExplorer.Folder.Sounds" = "Sesler";
+"EZFileExplorer.Folder.Music" = "Müzik";
+"EZFileExplorer.Folder.Attachments" = "Ekler";
+"EZFileExplorer.Folder.Games" = "Oyunlar";
 "EZFileExplorer.GetInfo" = "Bilgi";
 "EZFileExplorer.Info.Bytes" = "%@ bayt";
 "EZFileExplorer.Info.Calculating" = "Hesaplanıyor…";

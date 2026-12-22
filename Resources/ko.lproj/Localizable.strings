@@ -573,6 +573,14 @@
 "EZFileExplorer.ExportPaywallTitle" = "구매 필요";
 "EZFileExplorer.ExportPaywallViewStore" = "스토어 보기";
 "EZFileExplorer.Folder" = "폴더";
+"EZFileExplorer.Folder.PhotoGallery" = "사진 갤러리";
+"EZFileExplorer.Folder.Chats" = "채팅";
+"EZFileExplorer.Folder.Inbox" = "받은편지함";
+"EZFileExplorer.Folder.VoiceLibrary" = "음성 라이브러리";
+"EZFileExplorer.Folder.Sounds" = "사운드";
+"EZFileExplorer.Folder.Music" = "음악";
+"EZFileExplorer.Folder.Attachments" = "첨부 파일";
+"EZFileExplorer.Folder.Games" = "게임";
 "EZFileExplorer.GetInfo" = "정보 보기";
 "EZFileExplorer.Info.Bytes" = "%@바이트";
 "EZFileExplorer.Info.Calculating" = "계산 중…";

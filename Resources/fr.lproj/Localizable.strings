@@ -555,6 +555,14 @@
 "EZFileExplorer.ExportPaywallTitle" = "Achat requis";
 "EZFileExplorer.ExportPaywallViewStore" = "Voir la boutique";
 "EZFileExplorer.Folder" = "Dossier";
+"EZFileExplorer.Folder.PhotoGallery" = "Galerie photo";
+"EZFileExplorer.Folder.Chats" = "Discussions";
+"EZFileExplorer.Folder.Inbox" = "Boîte de réception";
+"EZFileExplorer.Folder.VoiceLibrary" = "Bibliothèque vocale";
+"EZFileExplorer.Folder.Sounds" = "Sons";
+"EZFileExplorer.Folder.Music" = "Musique";
+"EZFileExplorer.Folder.Attachments" = "Pièces jointes";
+"EZFileExplorer.Folder.Games" = "Jeux";
 "EZFileExplorer.GetInfo" = "Informations";
 "EZFileExplorer.Info.Bytes" = "%@ octets";
 "EZFileExplorer.Info.Calculating" = "Calcul…";

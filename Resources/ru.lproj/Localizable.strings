@@ -572,6 +572,14 @@
 "EZFileExplorer.ExportPaywallTitle" = "Требуется покупка";
 "EZFileExplorer.ExportPaywallViewStore" = "Открыть магазин";
 "EZFileExplorer.Folder" = "Папка";
+"EZFileExplorer.Folder.PhotoGallery" = "Фотогалерея";
+"EZFileExplorer.Folder.Chats" = "Чаты";
+"EZFileExplorer.Folder.Inbox" = "Входящие";
+"EZFileExplorer.Folder.VoiceLibrary" = "Голосовая библиотека";
+"EZFileExplorer.Folder.Sounds" = "Звуки";
+"EZFileExplorer.Folder.Music" = "Музыка";
+"EZFileExplorer.Folder.Attachments" = "Вложения";
+"EZFileExplorer.Folder.Games" = "Игры";
 "EZFileExplorer.GetInfo" = "Свойства";
 "EZFileExplorer.Info.Bytes" = "Байт: %@";
 "EZFileExplorer.Info.Calculating" = "Вычисление…";
