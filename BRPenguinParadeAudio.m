@@ -799,6 +799,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     _soundEffectsEnabled = soundEffectsEnabled;
     if (!soundEffectsEnabled) {
         for (AVAudioPlayer *player in self.scatterPlayers) [player stop];
+        for (AVAudioPlayerNode *node in self.voices) [node stop];
         [self stopDrumRoll];
     }
 }
@@ -832,12 +833,17 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     for (AVAudioPlayer *player in self.scatterPlayers) [player stop];
 }
 - (void)br_appDidBecomeActive:(NSNotification *)note {
-    if (self.themePausedByBackground && self.themeWanted && !self.muted && self.musicEnabled) {
-        AVAudioPlayer *player = [self currentThemeTrackPlayer];
-        if (player) [player play];
-        else [self.themeNode play];
-    }
+    BOOL wasPausedByBackground = self.themePausedByBackground;
     self.themePausedByBackground = NO;
+    if (self.themeWanted && !self.muted && self.musicEnabled) {
+        AVAudioPlayer *player = [self currentThemeTrackPlayer];
+        if (player) { if (!player.isPlaying) [player play]; }
+        // startThemeBonus: (not a bare node play) so a theme gated in
+        // the background actually schedules its buffer now; a synth
+        // theme already playing in the foreground is left alone.
+        else if (wasPausedByBackground || !self.themeNode.isPlaying)
+            [self startThemeBonus:self.themeBonus];
+    }
 }
 - (void)playName:(NSString *)name volume:(float)volume {
     if (!self.soundEffectsEnabled || self.muted || !BRSlotSoundEnabled()) return;
@@ -918,6 +924,7 @@ static NSString *const kBRPenguinThemeTrackIndexKey = @"BRPenguinParadeThemeTrac
 
 - (void)prepareThemeTracksIfNeeded {
     if (self.foundrySound) return;
+    if (!self.musicEnabled) return; // startThemeBonus: retries when music is on; don't consume the alternation choice
     if (!BRSlotSoundEnabled()) return; // startThemeBonus: retries when sound is on
     [self chooseEntryThemeTrackIfNeeded];
     for (NSInteger index = 0; index < 2; index++) [self prepareThemeTrackAtIndex:index];
@@ -978,7 +985,8 @@ static NSString *const kBRPenguinThemeTrackIndexKey = @"BRPenguinParadeThemeTrac
 /// load hands over), and if that download fails the track that just
 /// ended plays again instead of going silent.
 - (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
-    if (!flag) return;
+    // A failed finish (flag NO) falls through too: advance and cover
+    // with the next track or the synth theme instead of going dead.
     NSInteger finished = -1;
     for (NSInteger index = 0; index < 2; index++) {
         if ([self themeTrackPlayerAtIndex:index] == player) finished = index;
@@ -987,6 +995,7 @@ static NSString *const kBRPenguinThemeTrackIndexKey = @"BRPenguinParadeThemeTrac
     player.currentTime = 0;
     NSInteger next = 1 - finished;
     self.themeTrackIndex = next;
+    [self prepareThemeTrackAtIndex:next];
     if (![self canPlayTheme]) return;
     AVAudioPlayer *nextPlayer = [self themeTrackPlayerAtIndex:next];
     if (nextPlayer) {
@@ -998,12 +1007,13 @@ static NSString *const kBRPenguinThemeTrackIndexKey = @"BRPenguinParadeThemeTrac
             return;
         }
     }
-    [self prepareThemeTrackAtIndex:next];
     [self startSynthTheme];
 }
 
 - (void)startSynthTheme {
     if (!self.musicEnabled || self.muted || !BRSlotSoundEnabled()) return;
+    if (self.themePausedByBackground ||
+        UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
     AVAudioPCMBuffer *buffer = self.buffers[self.themeBonus ? @"bonusTheme" : @"theme"];
     if (!self.ready || !buffer || !self.engine.isRunning) return;
     [self.themeNode stop];
@@ -1016,6 +1026,10 @@ static NSString *const kBRPenguinThemeTrackIndexKey = @"BRPenguinParadeThemeTrac
     self.themeWanted = YES; self.themeBonus = bonus;
     [self prepareThemeTracksIfNeeded];
     if (!self.musicEnabled || self.muted || !BRSlotSoundEnabled()) return;
+    // Never start the theme on the lock screen (prepare/engine-change
+    // completions can land in the background); resume paths re-call.
+    if (self.themePausedByBackground ||
+        UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
     AVAudioPlayer *player = [self currentThemeTrackPlayer];
     if (player) {
         // The recorded theme keeps playing through the bonus; never restart it.

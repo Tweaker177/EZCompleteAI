@@ -675,9 +675,10 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
             isEqualToString:[[self class] ez_documentsURL].standardizedURL.path];
         NSMutableArray<EZFileItem *> *faced = [NSMutableArray arrayWithCapacity:items.count];
         for (EZFileItem *item in items) {
-            // Internal dot entries (.ez-trash above all) stay out of
-            // Documents — Trash has its own root on the home screen.
-            if (inDocuments && [item.name hasPrefix:@"."]) continue;
+            // Only the app's own trash folder stays out of Documents —
+            // Trash has its own root on the home screen. Other dot
+            // entries are the user's files and stay visible.
+            if (inDocuments && [item.name isEqualToString:kEZTrashFolderName]) continue;
             NSString *friendly = [self ez_appFolderDisplayNameForItem:item
                                                              inFolder:root]
                 ?: [self ez_dubbingDisplayNameForItem:item inFolder:root];
