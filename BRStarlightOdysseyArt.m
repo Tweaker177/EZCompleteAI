@@ -464,6 +464,32 @@ static NSCache<NSString *, UIImage *> *ArtCache(void) {
     return cache;
 }
 
+
+/// Bundled symbol art (Resources/PickerArt/starlight-<name>.jpg.b64), decoded once.
+/// Drawn symbols stay as fallback.
+static NSMutableDictionary<NSNumber *, id> *BundledSymbolImages;
+static UIImage *BundledSymbolImage(SOSymbol symbol) {
+    static NSArray<NSString *> *names;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        BundledSymbolImages = [NSMutableDictionary dictionary];
+        names = @[@"rocket", @"moon", @"satellite", @"helmet", @"planet", @"ufo", @"alien", @"galaxy", @"hat"];
+    });
+    if (symbol < 0 || symbol >= (SOSymbol)names.count) return nil;
+    NSNumber *key = @(symbol);
+    @synchronized (BundledSymbolImages) {
+        id cached = BundledSymbolImages[key];
+        if (cached) return cached == [NSNull null] ? nil : cached;
+        NSString *resource = [NSString stringWithFormat:@"starlight-%@.jpg", names[symbol]];
+        NSString *path = [NSBundle.mainBundle pathForResource:resource ofType:@"b64" inDirectory:@"PickerArt"];
+        NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
+        NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+        UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
+        BundledSymbolImages[key] = image ?: [NSNull null];
+        return image;
+    }
+}
+
 @implementation BRStarlightOdysseyArt
 
 + (NSString *)nameForSymbol:(SOSymbol)symbol {
@@ -490,6 +516,13 @@ static NSCache<NSString *, UIImage *> *ArtCache(void) {
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         CGContextRef c = ctx.CGContext;
         CGContextScaleCTM(c, size.width / 100.0, size.height / 100.0);
+        UIImage *bundled = BundledSymbolImage(symbol);
+        if (bundled) {
+            UIBezierPath *clip = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(1, 1, 98, 98) cornerRadius:12];
+            [clip addClip];
+            [bundled drawInRect:CGRectMake(0, 0, 100, 100)];
+            return;
+        }
         switch (symbol) {
             case SOSymbolRocket: DrawRocket(c); break;
             case SOSymbolMoon: DrawMoon(c); break;
