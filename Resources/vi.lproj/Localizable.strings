@@ -533,6 +533,14 @@
 "EZFileExplorer.ExportPaywallTitle" = "Cần mua";
 "EZFileExplorer.ExportPaywallViewStore" = "Xem cửa hàng";
 "EZFileExplorer.Folder" = "Thư mục";
+"EZFileExplorer.Folder.PhotoGallery" = "Thư viện ảnh";
+"EZFileExplorer.Folder.Chats" = "Trò chuyện";
+"EZFileExplorer.Folder.Inbox" = "Hộp thư đến";
+"EZFileExplorer.Folder.VoiceLibrary" = "Thư viện giọng nói";
+"EZFileExplorer.Folder.Sounds" = "Âm thanh";
+"EZFileExplorer.Folder.Music" = "Âm nhạc";
+"EZFileExplorer.Folder.Attachments" = "Tệp đính kèm";
+"EZFileExplorer.Folder.Games" = "Trò chơi";
 "EZFileExplorer.GetInfo" = "Thông tin";
 "EZFileExplorer.Info.Bytes" = "%@ byte";
 "EZFileExplorer.Info.Calculating" = "Đang tính…";

@@ -533,6 +533,14 @@
 "EZFileExplorer.ExportPaywallTitle" = "ต้องซื้อก่อน";
 "EZFileExplorer.ExportPaywallViewStore" = "ดูร้านค้า";
 "EZFileExplorer.Folder" = "โฟลเดอร์";
+"EZFileExplorer.Folder.PhotoGallery" = "แกลเลอรีรูปภาพ";
+"EZFileExplorer.Folder.Chats" = "แชท";
+"EZFileExplorer.Folder.Inbox" = "กล่องจดหมายเข้า";
+"EZFileExplorer.Folder.VoiceLibrary" = "คลังเสียง";
+"EZFileExplorer.Folder.Sounds" = "เสียง";
+"EZFileExplorer.Folder.Music" = "เพลง";
+"EZFileExplorer.Folder.Attachments" = "ไฟล์แนบ";
+"EZFileExplorer.Folder.Games" = "เกม";
 "EZFileExplorer.GetInfo" = "ข้อมูล";
 "EZFileExplorer.Info.Bytes" = "%@ ไบต์";
 "EZFileExplorer.Info.Calculating" = "กำลังคำนวณ…";
