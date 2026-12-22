@@ -628,6 +628,7 @@
 #import "EZMusicLibraryManager.h"
 #import "EZSoundLibraryManager.h"
 #import "EZTTSLibraryManager.h"
+#import "SSZipArchive/SSZipArchive.h"
 #import "EZMusicBubbleCell.h"
 #import "EZMusicVideoRenderer.h"
 #import "EZMusicVideoBubbleCell.h"
@@ -1175,6 +1176,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, strong) UIView        *threadSelectionBar;
 @property (nonatomic, strong) UILabel       *threadSelectionCountLabel;
 @property (nonatomic, strong) NSArray<UIButton *> *threadSelectionActionButtons;
+@property (nonatomic, strong) NSArray<NSDictionary *> *threadExportManifestCache;
+@property (nonatomic, strong) NSIndexSet *threadExportManifestCacheIndexes;
 @property (nonatomic, strong) UIView        *threadActionOverlay;
 @property (nonatomic, strong) UILabel       *threadCardDetailLabel;
 @property (nonatomic, strong) UIButton      *textToSpeechButton;
@@ -7022,8 +7025,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         // to a PNG still on the selected edit model.
         imageModel = @"gpt-image-2.6-flare";
         editModelIs26 = YES;
-        // Do not remember the routed GIF model as the still-edit model:
-        // preEditModeModel keeps the user's picked model for later edits.
+        if (!preserveChatModel) self.preEditModeModel = imageModel;
     }
     if ([editFmt isEqualToString:@"gif"] &&
         ![editQual isEqualToString:@"low"] &&
@@ -7620,12 +7622,6 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         NSString *model = [self ez_effectivePreEditModeModel];
         if ([[[NSUserDefaults standardUserDefaults] stringForKey:@"imgFormat"]
                 isEqualToString:@"gif"]) {
-            // GIF edits route to a 2.6 model (callImageEdit); label the
-            // model that will actually render, not the remembered still one.
-            if (![model isEqualToString:@"gpt-image-2.6-flare"] &&
-                ![model isEqualToString:@"gpt-image-2.6-sunburst"]) {
-                model = @"gpt-image-2.6-flare";
-            }
             model = [model stringByAppendingString:@" \u2022 GIF"];
         }
         title = [NSString stringWithFormat:NSLocalizedString(@".ModelEditMode", nil), model];
@@ -9086,14 +9082,12 @@ static NSString *EZThreadExportTimestampNow(void) {
 
 - (BOOL)isThreadExportableMessage:(NSDictionary *)message {
     NSString *role = message[@"role"] ?: @"";
-    if ([role isEqualToString:@"system"]) {
-        // System status lines and internal instructions are app plumbing, not
-        // part of a user's public thread.  This leaves a deliberate escape
-        // hatch for a future/user-created custom instruction row.
-        return [message[@"isUserAuthoredSystemMessage"] boolValue] ||
-               [message[@"isCustomInstruction"] boolValue];
-    }
-    return [@[ @"user", @"assistant", @"code", @"attachment", @"imagegrid" ] containsObject:role];
+    // System lines are part of the complete picture of the thread — tool
+    // calls, status and errors explain how the conversation actually went —
+    // so they export alongside everything else.
+    if ([role isEqualToString:@"system"]) return YES;
+    return [@[ @"user", @"assistant", @"code", @"attachment", @"imagegrid",
+               @"music", @"musicvideo" ] containsObject:role];
 }
 
 - (void)toggleThreadSelection {
@@ -9181,10 +9175,16 @@ static NSString *EZThreadExportTimestampNow(void) {
             [parts addObject:[NSString stringWithFormat:NSLocalizedString(@".ImageAdded", nil), when, [message[@"imagePath"] lastPathComponent] ?: @"attachment"]];
         } else if ([role isEqualToString:@"imagegrid"]) {
             [parts addObject:[NSString stringWithFormat:NSLocalizedString(@".GeneratedImagesAdded", nil), when, message[@"prompt"] ?: @""]];
+        } else if ([role isEqualToString:@"music"] || [role isEqualToString:@"musicvideo"]) {
+            [parts addObject:[NSString stringWithFormat:@"[%@ \u2022 %@]\n%@",
+                [role isEqualToString:@"music"] ? @"SONG" : @"MUSIC VIDEO", when,
+                [self threadExportMediaDescriptionForMessage:message]]];
         } else {
             NSString *speaker = [role isEqualToString:@"user"] ? @"YOU" :
                 ([role isEqualToString:@"system"] ? @"SYSTEM" : @"ASSISTANT");
             [parts addObject:[NSString stringWithFormat:NSLocalizedString(@".AddedN", nil), speaker, when, message[@"text"] ?: @""]];
+            NSString *media = [self threadExportMediaDescriptionForMessage:message];
+            if (media.length) [parts addObject:media];
         }
     }
     return [parts componentsJoinedByString:@"\n\n"];
@@ -9215,6 +9215,164 @@ static NSString *EZThreadExportTimestampNow(void) {
         if (item) [items addObject:item];
     }
     return items;
+}
+
+
+// MARK: - Thread export media manifest
+//
+// Audio can't live inside a PDF, so every export carries a manifest: a
+// short description of each song / sound / voice clip / music video in
+// place in the transcript, plus the original files themselves — attached
+// alongside the PDF/text, or inside the complete .zip bundle.
+
+- (NSString *)threadExportShortText:(NSString *)text limit:(NSUInteger)limit {
+    NSString *clean = [[text ?: @""
+        stringByReplacingOccurrencesOfString:@"\n" withString:@" "]
+        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (clean.length > limit)
+        clean = [[clean substringToIndex:limit] stringByAppendingString:@"\u2026"];
+    return clean;
+}
+
+/// One manifest entry per media file referenced by the selected messages.
+/// Keys: kind, title, detail, filename, path (may be missing on device),
+/// durationSeconds, when.
+- (NSArray<NSDictionary *> *)selectedThreadMediaManifest {
+    if (self.threadExportManifestCache &&
+        [self.threadExportManifestCacheIndexes isEqualToIndexSet:self.selectedThreadMessageIndexes])
+        return self.threadExportManifestCache;
+    NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    void (^add)(NSDictionary *) = ^(NSDictionary *entry) {
+        NSString *key = [NSString stringWithFormat:@"%@|%@",
+            entry[@"kind"] ?: @"", entry[@"path"] ?: entry[@"title"] ?: @""];
+        if ([seen containsObject:key]) return;
+        [seen addObject:key];
+        [entries addObject:entry];
+    };
+    for (NSDictionary *message in [self selectedThreadMessages]) {
+        NSString *role = message[@"role"] ?: @"";
+        NSString *when = message[@"timestamp"] ?: @"";
+        if ([role isEqualToString:@"music"]) {
+            NSString *entryID = [message[@"entryID"] isKindOfClass:[NSString class]]
+                ? message[@"entryID"] : @"";
+            NSURL *url = entryID.length
+                ? [[EZMusicLibraryManager sharedManager] localSongURLForEntryID:entryID] : nil;
+            NSDictionary *record = entryID.length
+                ? [[EZMusicLibraryManager sharedManager] localSongRecordForEntryID:entryID] : nil;
+            NSString *detail = [self threadExportShortText:
+                ([record[@"prompt"] isKindOfClass:[NSString class]] ? record[@"prompt"] : @"")
+                limit:160];
+            add(@{ @"kind": @"Song",
+                   @"title": message[@"title"] ?: @"Song",
+                   @"detail": detail,
+                   @"filename": url.lastPathComponent ?: @"",
+                   @"path": (url && [fm fileExistsAtPath:url.path]) ? url.path : @"",
+                   @"durationSeconds": message[@"durationSeconds"] ?: @0,
+                   @"source": entryID, @"when": when });
+        } else if ([role isEqualToString:@"musicvideo"]) {
+            NSString *path = [message[@"videoPath"] isKindOfClass:[NSString class]]
+                ? (EZAttachmentPath(message[@"videoPath"]) ?: message[@"videoPath"]) : @"";
+            add(@{ @"kind": @"Music video",
+                   @"title": message[@"title"] ?: @"Music video",
+                   @"detail": @"",
+                   @"filename": path.lastPathComponent ?: @"",
+                   @"path": [fm fileExistsAtPath:path] ? path : @"",
+                   @"durationSeconds": message[@"durationSeconds"] ?: @0,
+                   @"source": path, @"when": when });
+        }
+        NSString *ttsClipID = [message[@"ttsClipID"] isKindOfClass:[NSString class]]
+            ? message[@"ttsClipID"] : nil;
+        if (ttsClipID.length) {
+            EZTTSManifestEntry *clip = [[EZTTSLibraryManager sharedManager] clipWithUUID:ttsClipID];
+            NSString *path = clip
+                ? [[EZTTSLibraryManager sharedManager] absoluteURLForEntry:clip].path
+                : EZChatTTSClipPath(ttsClipID);
+            NSString *spoken = [message[@"ttsText"] isKindOfClass:[NSString class]]
+                ? message[@"ttsText"] : (clip.prompt ?: message[@"text"] ?: @"");
+            add(@{ @"kind": @"Voice clip",
+                   @"title": clip.voiceName.length ? clip.voiceName : @"Voice clip",
+                   @"detail": [self threadExportShortText:spoken limit:160],
+                   @"filename": path.lastPathComponent ?: @"",
+                   @"path": [fm fileExistsAtPath:path] ? path : @"",
+                   @"durationSeconds": @(clip ? (NSInteger)llround(clip.duration) : 0),
+                   @"source": ttsClipID, @"when": when });
+        }
+        NSString *soundEntryID = [message[@"soundEntryID"] isKindOfClass:[NSString class]]
+            ? message[@"soundEntryID"] : nil;
+        if (soundEntryID.length) {
+            EZSoundManifestEntry *sound =
+                [[EZSoundLibraryManager sharedManager] soundWithUUID:soundEntryID];
+            NSString *path = sound
+                ? [[EZSoundLibraryManager sharedManager] absoluteURLForEntry:sound].path : @"";
+            add(@{ @"kind": @"Sound",
+                   @"title": [self threadExportShortText:(sound.prompt ?: @"Sound") limit:80],
+                   @"detail": [self threadExportShortText:(sound.prompt ?: @"") limit:160],
+                   @"filename": path.lastPathComponent ?: @"",
+                   @"path": [fm fileExistsAtPath:path] ? path : @"",
+                   @"durationSeconds": @(sound ? (NSInteger)llround(sound.duration) : 0),
+                   @"source": soundEntryID, @"when": when });
+        }
+    }
+    self.threadExportManifestCache = [entries copy];
+    self.threadExportManifestCacheIndexes = [self.selectedThreadMessageIndexes copy];
+    return entries;
+}
+
+- (NSString *)threadExportManifestLine:(NSDictionary *)entry {
+    NSInteger seconds = [entry[@"durationSeconds"] integerValue];
+    NSMutableString *line = [NSMutableString stringWithFormat:@"%@: %@",
+        entry[@"kind"] ?: @"Audio", entry[@"title"] ?: @""];
+    if (seconds > 0)
+        [line appendFormat:@" (%ld:%02ld)", (long)(seconds / 60), (long)(seconds % 60)];
+    if ([entry[@"detail"] length]) [line appendFormat:@" \u2014 %@", entry[@"detail"]];
+    if ([entry[@"filename"] length])
+        [line appendFormat:@" [%@%@]", entry[@"filename"],
+            [entry[@"path"] length] ? @"" : @" \u2014 not on this device"];
+    return line;
+}
+
+/// Manifest lines for the media attached to one message, for the transcript.
+- (NSString *)threadExportMediaDescriptionForMessage:(NSDictionary *)message {
+    NSString *role = message[@"role"] ?: @"";
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    for (NSDictionary *entry in [self selectedThreadMediaManifest]) {
+        NSString *source = [role isEqualToString:@"music"] ? (message[@"entryID"] ?: @"")
+            : [role isEqualToString:@"musicvideo"]
+                ? (EZAttachmentPath(message[@"videoPath"] ?: @"") ?: (message[@"videoPath"] ?: @""))
+            : [message[@"ttsClipID"] length] ? message[@"ttsClipID"]
+            : [message[@"soundEntryID"] length] ? message[@"soundEntryID"] : @"";
+        BOOL match = source.length && [entry[@"source"] isEqualToString:source];
+        if (match) [lines addObject:[NSString stringWithFormat:@"\U0001F3B5 %@",
+                                        [self threadExportManifestLine:entry]]];
+    }
+    return [lines componentsJoinedByString:@"\n"];
+}
+
+- (NSString *)selectedThreadManifestText {
+    NSArray<NSDictionary *> *entries = [self selectedThreadMediaManifest];
+    if (!entries.count) return @"";
+    NSMutableString *text = [NSMutableString stringWithString:
+        @"Audio & video in this thread\n"
+         "The files below are attached with this export (or in the audio/ "
+         "folder of the complete bundle).\n\n"];
+    NSUInteger index = 1;
+    for (NSDictionary *entry in entries) {
+        [text appendFormat:@"%lu. %@%@\n", (unsigned long)index++,
+            [self threadExportManifestLine:entry],
+            [entry[@"when"] length]
+                ? [NSString stringWithFormat:@" \u2022 %@", entry[@"when"]] : @""];
+    }
+    return text;
+}
+
+/// Original media files that still exist on device, for attaching.
+- (NSArray<NSURL *> *)selectedThreadMediaURLs {
+    NSMutableArray<NSURL *> *urls = [NSMutableArray array];
+    for (NSDictionary *entry in [self selectedThreadMediaManifest])
+        if ([entry[@"path"] length]) [urls addObject:[NSURL fileURLWithPath:entry[@"path"]]];
+    return urls;
 }
 
 // Exporting a chat is a paid feature: any purchase unlocks it. Reading,
@@ -9313,7 +9471,7 @@ static NSString *EZThreadExportTimestampNow(void) {
             BOOL grid = [role isEqualToString:@"imagegrid"];
             BOOL code = [role isEqualToString:@"code"];
             BOOL userSide = [role isEqualToString:@"user"] || attachment;
-            NSString *speaker = [role isEqualToString:@"user"] ? @"You" : code ? @"Code" : attachment ? @"Image attached" : grid ? @"Generated images" : @"Assistant";
+            NSString *speaker = [role isEqualToString:@"user"] ? @"You" : code ? @"Code" : attachment ? @"Image attached" : grid ? @"Generated images" : [role isEqualToString:@"system"] ? @"System" : [role isEqualToString:@"music"] ? @"Song" : [role isEqualToString:@"musicvideo"] ? @"Music video" : @"Assistant";
             NSString *when = message[@"timestamp"] ?: NSLocalizedString(@".TimeUnavailable", nil);
             NSString *text = grid ? (message[@"prompt"] ?: @"") : (message[@"text"] ?: @"");
             NSArray *paths = grid ? message[@"imagePaths"] : attachment ? @[message[@"imagePath"] ?: @""] : @[];
@@ -9396,23 +9554,184 @@ static NSString *EZThreadExportTimestampNow(void) {
                 continue;
             }
 
-            CGFloat width = 360;
-            CGFloat x = userSide ? 216 : 36;
-            CGSize measured = [text boundingRectWithSize:CGSizeMake(width - 28, 260) options:NSStringDrawingUsesLineFragmentOrigin attributes:bodyAttrs context:nil].size;
-            CGFloat cardHeight = MAX(44, MIN(285, ceil(measured.height) + 36));
-            needSpace(cardHeight + 10);
-            CGRect card = CGRectMake(x, y, width, cardHeight);
-            UIColor *fill = userSide ? [UIColor colorWithRed:0.84 green:0.93 blue:1 alpha:1] : UIColor.whiteColor;
-            [fill setFill]; [[UIBezierPath bezierPathWithRoundedRect:card cornerRadius:14] fill];
-            [[NSString stringWithFormat:@"%@  •  Added %@", speaker, when] drawInRect:CGRectMake(x + 14, y + 9, width - 28, 14) withAttributes:metaAttrs];
-            [text drawInRect:CGRectMake(x + 14, y + 27, width - 28, cardHeight - 34) withAttributes:bodyAttrs];
-            y += cardHeight + 10;
+            if ([role isEqualToString:@"music"] || [role isEqualToString:@"musicvideo"]) {
+                text = [self threadExportMediaDescriptionForMessage:message];
+                if (!text.length)
+                    text = [NSString stringWithFormat:@"\U0001F3B5 %@: %@",
+                        speaker, message[@"title"] ?: @""];
+            } else {
+                NSString *media = [self threadExportMediaDescriptionForMessage:message];
+                if (media.length)
+                    text = text.length ? [text stringByAppendingFormat:@"\n\n%@", media] : media;
+            }
+            BOOL systemSide = [role isEqualToString:@"system"];
+            CGFloat width = systemSide ? 480 : 360;
+            CGFloat x = userSide ? 216 : systemSide ? 66 : 36;
+            // Paginate long messages instead of clipping them: the export
+            // is the complete picture of the thread, system lines included.
+            NSString *remaining = text.length ? text : @" ";
+            BOOL firstChunk = YES;
+            while (remaining.length) {
+                CGFloat available = 752 - y - 46;
+                if (available < 60) { startPage(); continue; }
+                NSUInteger fit = remaining.length;
+                CGSize measured = [remaining boundingRectWithSize:CGSizeMake(width - 28, CGFLOAT_MAX)
+                    options:NSStringDrawingUsesLineFragmentOrigin attributes:bodyAttrs context:nil].size;
+                if (ceil(measured.height) > available) {
+                    // Largest prefix that fits, cut at a line/space boundary.
+                    NSUInteger lo = 1, hi = remaining.length;
+                    while (lo < hi) {
+                        NSUInteger mid = (lo + hi + 1) / 2;
+                        CGFloat h = ceil([[remaining substringToIndex:mid]
+                            boundingRectWithSize:CGSizeMake(width - 28, CGFLOAT_MAX)
+                            options:NSStringDrawingUsesLineFragmentOrigin
+                            attributes:bodyAttrs context:nil].size.height);
+                        if (h <= available) lo = mid; else hi = mid - 1;
+                    }
+                    fit = lo;
+                    NSRange cut = [remaining rangeOfCharacterFromSet:
+                        [NSCharacterSet whitespaceAndNewlineCharacterSet]
+                        options:NSBackwardsSearch range:NSMakeRange(0, fit)];
+                    if (cut.location != NSNotFound && cut.location > fit / 2) fit = cut.location;
+                }
+                NSString *chunk = [remaining substringToIndex:fit];
+                CGFloat chunkHeight = ceil([chunk boundingRectWithSize:CGSizeMake(width - 28, CGFLOAT_MAX)
+                    options:NSStringDrawingUsesLineFragmentOrigin attributes:bodyAttrs context:nil].size.height);
+                CGFloat cardHeight = MAX(44, chunkHeight + 36);
+                CGRect card = CGRectMake(x, y, width, cardHeight);
+                UIColor *fill = userSide ? [UIColor colorWithRed:0.84 green:0.93 blue:1 alpha:1]
+                    : systemSide ? [UIColor colorWithWhite:0.90 alpha:1] : UIColor.whiteColor;
+                [fill setFill]; [[UIBezierPath bezierPathWithRoundedRect:card cornerRadius:14] fill];
+                [[NSString stringWithFormat:@"%@  •  %@%@",
+                    speaker, firstChunk ? @"Added " : @"continued • ", when]
+                    drawInRect:CGRectMake(x + 14, y + 9, width - 28, 14) withAttributes:metaAttrs];
+                [chunk drawInRect:CGRectMake(x + 14, y + 27, width - 28, cardHeight - 34) withAttributes:bodyAttrs];
+                y += cardHeight + 10;
+                remaining = [[remaining substringFromIndex:fit]
+                    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                firstChunk = NO;
+            }
+        }
+        NSString *manifest = [self selectedThreadManifestText];
+        if (manifest.length) {
+            startPage();
+            NSString *remaining = manifest;
+            while (remaining.length) {
+                CGFloat available = 752 - y;
+                NSUInteger fit = remaining.length;
+                CGFloat h = ceil([remaining boundingRectWithSize:CGSizeMake(540, CGFLOAT_MAX)
+                    options:NSStringDrawingUsesLineFragmentOrigin attributes:bodyAttrs context:nil].size.height);
+                if (h > available) {
+                    NSUInteger lo = 1, hi = remaining.length;
+                    while (lo < hi) {
+                        NSUInteger mid = (lo + hi + 1) / 2;
+                        CGFloat mh = ceil([[remaining substringToIndex:mid]
+                            boundingRectWithSize:CGSizeMake(540, CGFLOAT_MAX)
+                            options:NSStringDrawingUsesLineFragmentOrigin
+                            attributes:bodyAttrs context:nil].size.height);
+                        if (mh <= available) lo = mid; else hi = mid - 1;
+                    }
+                    fit = lo;
+                    NSRange cut = [remaining rangeOfCharacterFromSet:
+                        [NSCharacterSet newlineCharacterSet]
+                        options:NSBackwardsSearch range:NSMakeRange(0, fit)];
+                    if (cut.location != NSNotFound && cut.location > 0) fit = cut.location;
+                }
+                NSString *chunk = [remaining substringToIndex:fit];
+                [chunk drawInRect:CGRectMake(36, y, 540, available) withAttributes:bodyAttrs];
+                remaining = [[remaining substringFromIndex:fit]
+                    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                if (remaining.length) startPage();
+            }
         }
     }];
 }
 
+
+/// Complete bundle: thread PDF (system lines + media manifest page),
+/// plain-text transcript, manifest, and the original audio/video and
+/// image files, in one .zip.
+- (void)performThreadExportBundleWithName:(NSString *)name
+                                     text:(NSString *)text
+                                 manifest:(NSString *)manifest {
+    NSString *base = [[self threadExportFilenameFromName:name extension:@"zip"]
+        stringByDeletingPathExtension];
+    NSString *staging = [NSTemporaryDirectory()
+        stringByAppendingPathComponent:[NSString stringWithFormat:@"ez-thread-export-%@",
+            NSUUID.UUID.UUIDString]];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    [fm createDirectoryAtPath:staging withIntermediateDirectories:YES attributes:nil error:nil];
+
+    NSData *pdf = [self threadPDFDataWithSelectedMessages:[self selectedThreadMessages]
+        title:name.length ? name : NSLocalizedString(@".EzcompleteaiThread", nil)];
+    [pdf writeToFile:[staging stringByAppendingPathComponent:
+        [base stringByAppendingPathExtension:@"pdf"]] atomically:YES];
+    [[text dataUsingEncoding:NSUTF8StringEncoding]
+        writeToFile:[staging stringByAppendingPathComponent:
+            [base stringByAppendingPathExtension:@"txt"]] atomically:YES];
+    if (manifest.length)
+        [[manifest dataUsingEncoding:NSUTF8StringEncoding]
+            writeToFile:[staging stringByAppendingPathComponent:@"manifest.txt"] atomically:YES];
+
+    NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];
+    for (NSString *file in [fm contentsOfDirectoryAtPath:staging error:nil])
+        [entries addObject:@{ @"path": [staging stringByAppendingPathComponent:file],
+                              @"arc": file }];
+    NSMutableSet<NSString *> *usedNames = [NSMutableSet set];
+    void (^addFile)(NSString *, NSString *) = ^(NSString *path, NSString *folder) {
+        NSString *fileName = path.lastPathComponent;
+        NSString *arc = [folder stringByAppendingPathComponent:fileName];
+        NSUInteger suffix = 2;
+        while ([usedNames containsObject:arc]) {
+            arc = [folder stringByAppendingPathComponent:
+                [NSString stringWithFormat:@"%@-%lu.%@",
+                    fileName.stringByDeletingPathExtension, (unsigned long)suffix++,
+                    fileName.pathExtension]];
+        }
+        [usedNames addObject:arc];
+        [entries addObject:@{ @"path": path, @"arc": arc }];
+    };
+    for (NSURL *url in [self selectedThreadMediaURLs]) addFile(url.path, @"audio");
+    for (NSURL *url in [self selectedThreadImageURLs]) addFile(url.path, @"images");
+
+    NSURL *zipURL = [NSURL fileURLWithPath:[NSTemporaryDirectory()
+        stringByAppendingPathComponent:[base stringByAppendingPathExtension:@"zip"]]];
+    [fm removeItemAtURL:zipURL error:nil];
+    SSZipArchive *zip = [[SSZipArchive alloc] initWithPath:zipURL.path];
+    BOOL ok = [zip open];
+    if (ok) {
+        for (NSDictionary *entry in entries) {
+            if (![zip writeFileAtPath:entry[@"path"]
+                         withFileName:entry[@"arc"] withPassword:nil]) { ok = NO; break; }
+        }
+        if (![zip close]) ok = NO;
+    }
+    [fm removeItemAtPath:staging error:nil];
+    if (!ok) {
+        // Never lose the export to a zip failure: fall back to PDF + files.
+        [self performThreadExportFormat:@"pdf" name:name];
+        return;
+    }
+    UIActivityViewController *share = [[UIActivityViewController alloc]
+        initWithActivityItems:@[zipURL] applicationActivities:nil];
+    if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) {
+        share.popoverPresentationController.sourceView = self.threadSelectionBar;
+        share.popoverPresentationController.sourceRect = self.threadSelectionBar.bounds;
+    }
+    [self presentViewController:share animated:YES completion:nil];
+}
+
 - (void)performThreadExportFormat:(NSString *)format name:(NSString *)name {
     NSString *text = [self selectedThreadText];
+    NSString *manifest = [self selectedThreadManifestText];
+    if (manifest.length)
+        text = [text stringByAppendingFormat:@"\n\n\u2014\u2014\u2014\n\n%@", manifest];
+    NSArray *images = [self selectedThreadImageShareItems];
+    NSArray<NSURL *> *media = [self selectedThreadMediaURLs];
+    if ([format isEqualToString:@"zip"]) {
+        [self performThreadExportBundleWithName:name text:text manifest:manifest];
+        return;
+    }
     NSData *data = nil;
     if ([format isEqualToString:@"pdf"]) {
         data = [self threadPDFDataWithSelectedMessages:[self selectedThreadMessages]
@@ -9430,8 +9749,10 @@ static NSString *EZThreadExportTimestampNow(void) {
         stringByAppendingPathComponent:[self threadExportFilenameFromName:name extension:format]]];
     [data writeToURL:url atomically:YES];
     NSMutableArray *items = [NSMutableArray arrayWithObject:url];
-    // Image share items read every GIF's bytes; only txt carries them.
-    if ([format isEqualToString:@"txt"]) [items addObjectsFromArray:[self selectedThreadImageShareItems]];
+    if ([format isEqualToString:@"txt"]) [items addObjectsFromArray:images];
+    // Audio can't embed in the PDF/document, so the original files ride
+    // along as attachments; the manifest inside describes each one.
+    [items addObjectsFromArray:media];
     UIActivityViewController *share = [[UIActivityViewController alloc]
         initWithActivityItems:items applicationActivities:nil];
     if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) {
@@ -9448,6 +9769,8 @@ static NSString *EZThreadExportTimestampNow(void) {
         @[ NSLocalizedString(@".Pdf", nil), @"doc.richtext", NSLocalizedString(@".TextCardsAndImagesInOne", nil), @"pdf" ],
         @[ @"Rich Text", @"text.document", @"Editable .rtf document", @"rtf" ],
         @[ @"Text + images", @"photo.on.rectangle", @"Plain text plus the original image files", @"txt" ],
+        @[ NSLocalizedString(@".CompleteBundle", nil), @"archivebox",
+           NSLocalizedString(@".PdfManifestAudioAndImagesIn", nil), @"zip" ],
     ];
     UIStackView *stack = [UIStackView new];
     stack.translatesAutoresizingMaskIntoConstraints = NO;
@@ -11712,6 +12035,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                  durationSeconds:[msg[@"durationSeconds"] integerValue]
                          entryID:msg[@"entryID"] ?: @""
             presentingController:self];
+        [self configureThreadSelectionDotForCell:cell indexPath:indexPath];
         return cell;
     }
 
@@ -11722,6 +12046,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                        videoPath:msg[@"videoPath"] ?: @""
                  durationSeconds:[msg[@"durationSeconds"] integerValue]
             presentingController:self];
+        [self configureThreadSelectionDotForCell:cell indexPath:indexPath];
         return cell;
     }
 

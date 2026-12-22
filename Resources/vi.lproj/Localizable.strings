@@ -3032,3 +3032,6 @@
 "EZCoinStore.Drip.AutoOn" = "Bật";
 "EZCoinStore.Drip.AutoOff" = "Tắt";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "Xem trước đã phát %@ xu. Số dư mô phỏng: %@";
+
+".CompleteBundle" = "Gói đầy đủ";
+".PdfManifestAudioAndImagesIn" = "PDF, danh mục, âm thanh và hình ảnh trong một .zip";

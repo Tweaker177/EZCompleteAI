@@ -3034,3 +3034,6 @@
 "EZCoinStore.Drip.AutoOn" = "Ativado";
 "EZCoinStore.Drip.AutoOff" = "Desativado";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "Pré-visualização: %@ moedas liberadas. Saldo simulado: %@";
+
+".CompleteBundle" = "Pacote completo";
+".PdfManifestAudioAndImagesIn" = "PDF, manifesto, áudio e imagens em um .zip";

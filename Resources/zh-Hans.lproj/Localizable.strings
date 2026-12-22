@@ -3032,3 +3032,6 @@
 "EZCoinStore.Drip.AutoOn" = "开";
 "EZCoinStore.Drip.AutoOff" = "关";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "预览释放了 %@ 金币。模拟余额：%@";
+
+".CompleteBundle" = "完整包";
+".PdfManifestAudioAndImagesIn" = "PDF、清单、音频和图片打包为一个 .zip";

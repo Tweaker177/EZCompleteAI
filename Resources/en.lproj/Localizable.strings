@@ -3048,3 +3048,6 @@
 "EZCoinStore.Drip.AutoOn" = "On";
 "EZCoinStore.Drip.AutoOff" = "Off";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "Preview released %@ coins. Simulated balance: %@";
+
+".CompleteBundle" = "Complete bundle";
+".PdfManifestAudioAndImagesIn" = "PDF, manifest, audio and images in one .zip";

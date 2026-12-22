@@ -3047,3 +3047,6 @@
 "EZCoinStore.Drip.AutoOn" = "Вкл";
 "EZCoinStore.Drip.AutoOff" = "Выкл";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "Предпросмотр: выпущено %@ монет. Симулированный баланс: %@";
+
+".CompleteBundle" = "Полный пакет";
+".PdfManifestAudioAndImagesIn" = "PDF, манифест, аудио и изображения в одном .zip";
