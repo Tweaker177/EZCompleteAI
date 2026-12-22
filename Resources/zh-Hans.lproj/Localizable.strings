@@ -3006,3 +3006,13 @@
 "EZCoinStore.Drip.NoDrip" = "此账户没有有效的年度滴注。";
 "EZCoinStore.Drip.Complete" = "所有滴注均已领取。";
 "EZCoinStore.Drip.Error" = "无法领取该滴注。请重试。";
+"EZCoinStore.Drip.PreviewLabel" = "预览 — 金币不会移动";
+"EZCoinStore.Drip.MonthlyFormat" = "每月 %@ 金币";
+"EZCoinStore.Drip.SimulatedFormat" = "模拟：已释放 %@ • 余额 %@";
+"EZCoinStore.Drip.Sooner" = "想更早拿到金币吗？";
+"EZCoinStore.Drip.BackMonthly" = "返回每月";
+"EZCoinStore.Drip.ResetPreview" = "重置预览";
+"EZCoinStore.Drip.AutoReplenishFormat" = "自动补充：%@（奖金的 %ld%%）";
+"EZCoinStore.Drip.AutoOn" = "开";
+"EZCoinStore.Drip.AutoOff" = "关";
+"EZCoinStore.Drip.ReleasedPreviewFormat" = "预览释放了 %@ 金币。模拟余额：%@";

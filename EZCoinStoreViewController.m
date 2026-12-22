@@ -1426,9 +1426,8 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 @property (nonatomic, assign) BOOL            webStoreSlotVisible; // YES while the header is grown to fit webStoreButton
 @property (nonatomic, assign) CGFloat         webStoreSlotHeightUsed; // slot height added when shown, subtracted verbatim when hidden
 
-// Drip Manager (server-gated to Philip + Brian's testing accounts):
-// weekly annual-drip card appended to the header only when the server
-// says this account is eligible. Nil for everyone else.
+// Drip Manager (server-gated): annual-drip card appended to the header
+// only when the server says this account is eligible. Nil otherwise.
 @property (nonatomic, strong) UIView          *dripCardView;
 @property (nonatomic, strong) UIStackView     *dripStackView;
 @property (nonatomic, assign) CGFloat         dripCardHeightUsed; // header growth from the card, subtracted verbatim on removal
@@ -1437,6 +1436,14 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 @property (nonatomic, strong) UILabel         *dripEarlyLabel;
 @property (nonatomic, strong) UILabel         *dripStatusLabel;
 @property (nonatomic, strong) UIButton        *dripReleaseButton;
+@property (nonatomic, strong) UILabel         *dripPreviewLabel;
+@property (nonatomic, strong) UIButton        *dripPreviewToggleButton;
+@property (nonatomic, strong) UIButton        *dripPreviewResetButton;
+@property (nonatomic, strong) UIButton        *dripAutoReplenishButton;
+@property (nonatomic, assign) BOOL            dripPreviewMode;
+@property (nonatomic, assign) BOOL            dripPreviewWeekly;
+@property (nonatomic, assign) BOOL            dripAutoReplenishEnabled;
+@property (nonatomic, assign) NSInteger       dripAutoReplenishPercent;
 @property (nonatomic, assign) BOOL            dripReleaseInFlight;
 
 //@property (nonatomic, strong) NSTimer   *countdownTimer;         // Fires every second to tick the "Next: Xh Ym Xs" label
@@ -2001,6 +2008,10 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     self.dripEarlyLabel     = nil;
     self.dripStatusLabel    = nil;
     self.dripReleaseButton  = nil;
+    self.dripPreviewLabel   = nil;
+    self.dripPreviewToggleButton = nil;
+    self.dripPreviewResetButton  = nil;
+    self.dripAutoReplenishButton = nil;
 
     self.title = self.season.storeTitle ?: NSLocalizedString(@"EZCoinStore.Title", @"Coin store navigation title");
     self.navigationItem.title = @"";
@@ -5801,13 +5812,20 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 }
 
 // ── Drip Manager ──────────────────────────────────────────────────────────────
-// Weekly annual-drip schedule with self-serve early release of up to 4
-// upcoming weeks, for the accounts the server marks eligible (Philip,
-// plus Brian's own accounts for testing). The card exists only when the
-// server says eligible; the 4-week cap and the credit are enforced in
-// Postgres (release_next_drip), so this UI can only ever ask.
+// Annual-drip schedule with self-serve early release of up to 4
+// upcoming weeks, for the accounts the server marks eligible. The card
+// exists only when the server says eligible; the 4-week cap and the
+// credit are enforced server-side, so this UI can only ever ask. A
+// server-flagged preview mode renders the same card as a simulation:
+// no coins move and the real balance is never touched.
 
 - (void)dripManagerRequestWithAction:(NSString *)action
+                          completion:(void (^)(NSDictionary * _Nullable drip))completion {
+    [self dripManagerRequestWithAction:action parameters:nil completion:completion];
+}
+
+- (void)dripManagerRequestWithAction:(NSString *)action
+                          parameters:(NSDictionary * _Nullable)parameters
                           completion:(void (^)(NSDictionary * _Nullable drip))completion {
     NSString *token = [EZAuthManager shared].accessToken;
     if (!token) { completion(nil); return; }
@@ -5818,7 +5836,9 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     [request setValue:[NSString stringWithFormat:@"Bearer %@", token] forHTTPHeaderField:@"Authorization"];
     [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
     [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    request.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"action": action} options:0 error:nil];
+    NSMutableDictionary *body = [@{@"action": action} mutableCopy];
+    if (parameters) [body addEntriesFromDictionary:parameters];
+    request.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
     [[[NSURLSession sharedSession] dataTaskWithRequest:request
         completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -5868,6 +5888,12 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     self.dripEarlyLabel = nil;
     self.dripStatusLabel = nil;
     self.dripReleaseButton = nil;
+    self.dripPreviewLabel = nil;
+    self.dripPreviewToggleButton = nil;
+    self.dripPreviewResetButton = nil;
+    self.dripAutoReplenishButton = nil;
+    self.dripPreviewMode = NO;
+    self.dripPreviewWeekly = NO;
     self.dripCardHeightUsed = 0;
 }
 
@@ -5886,9 +5912,18 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     NSInteger nextAmount = jsonInteger(drip, @"next_drip_amount");
     NSDate *nextDate = dateFromISO8601String(jsonString(drip, @"next_drip_at"));
     NSInteger weeklyCoins = jsonInteger(drip, @"weekly_coins");
+    NSInteger monthlyCoins = jsonInteger(drip, @"monthly_coins");
     NSInteger remainingCoins = jsonInteger(drip, @"remaining_coins");
     NSInteger earlyCount = jsonInteger(drip, @"early_releasable_count");
-    BOOL canRelease = jsonBool(drip, @"can_release_now") && !self.dripReleaseInFlight;
+    BOOL preview = jsonBool(drip, @"test_mode");
+    BOOL weekly = [jsonString(drip, @"cadence") isEqualToString:@"weekly"]
+        || (preview && [jsonString(drip, @"test_view") isEqualToString:@"weekly"]);
+    self.dripPreviewMode = preview;
+    self.dripPreviewWeekly = preview && weekly;
+    self.dripAutoReplenishEnabled = jsonBool(drip, @"auto_replenish_enabled");
+    NSInteger autoPercent = jsonInteger(drip, @"auto_replenish_percent");
+    self.dripAutoReplenishPercent = autoPercent > 0 ? autoPercent : 2;
+    BOOL canRelease = weekly && jsonBool(drip, @"can_release_now") && !self.dripReleaseInFlight;
 
     if (!hasDrip) {
         self.dripNextLabel.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.NoDrip", nil, NSBundle.mainBundle, @"No active annual drip on this account.", @"Drip Manager empty state");
@@ -5902,14 +5937,19 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
         self.dripNextLabel.text = [NSString stringWithFormat:
             NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.NextFormat", nil, NSBundle.mainBundle, @"Next drip: %@ coins on %@", @"Drip Manager next drip; amount then date"),
             [self dripFormattedCoins:nextAmount], [self dripFormattedDate:nextDate]];
-        self.dripDetailLabel.text = [NSString stringWithFormat:@"%@ • %@",
-            [NSString stringWithFormat:
+        NSString *cadenceText = weekly
+            ? [NSString stringWithFormat:
                 NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.WeeklyFormat", nil, NSBundle.mainBundle, @"%@ coins every week", @"Drip Manager weekly amount"),
-                [self dripFormattedCoins:weeklyCoins]],
+                [self dripFormattedCoins:weeklyCoins]]
+            : [NSString stringWithFormat:
+                NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.MonthlyFormat", nil, NSBundle.mainBundle, @"%@ coins every month", @"Drip Manager monthly amount"),
+                [self dripFormattedCoins:monthlyCoins]];
+        self.dripDetailLabel.text = [NSString stringWithFormat:@"%@ • %@", cadenceText,
             [NSString stringWithFormat:
                 NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.RemainingFormat", nil, NSBundle.mainBundle, @"%@ coins remaining", @"Drip Manager remaining coins"),
                 [self dripFormattedCoins:remainingCoins]]];
-        self.dripEarlyLabel.text = earlyCount > 0
+        self.dripEarlyLabel.text = !weekly ? @""
+            : earlyCount > 0
             ? [NSString stringWithFormat:
                 NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.EarlyFormat", nil, NSBundle.mainBundle, @"Early release available: %ld of 4 weeks", @"Drip Manager early release count"),
                 (long)earlyCount]
@@ -5917,6 +5957,31 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
                 NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.NoneEarlyFormat", nil, NSBundle.mainBundle, @"No more early drips right now. Next drip is on %@.", @"Drip Manager early cap reached; date"),
                 [self dripFormattedDate:nextDate]];
     }
+    self.dripPreviewLabel.hidden = !preview;
+    if (preview) {
+        self.dripPreviewLabel.text = [NSString stringWithFormat:@"%@\n%@",
+            NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.PreviewLabel", nil, NSBundle.mainBundle, @"Preview — no coins move", @"Drip Manager preview label"),
+            [NSString stringWithFormat:
+                NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.SimulatedFormat", nil, NSBundle.mainBundle, @"Simulated: %@ released • %@ balance", @"Drip Manager simulated amounts; released then balance"),
+                [self dripFormattedCoins:jsonInteger(drip, @"simulated_released_coins")],
+                [self dripFormattedCoins:jsonInteger(drip, @"simulated_balance")]]];
+    }
+    self.dripPreviewToggleButton.hidden = !preview;
+    [self.dripPreviewToggleButton setTitle:(weekly
+        ? NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.BackMonthly", nil, NSBundle.mainBundle, @"Back to monthly", @"Drip Manager preview back to monthly")
+        : NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.Sooner", nil, NSBundle.mainBundle, @"Get your coins sooner?", @"Drip Manager preview weekly option"))
+                                  forState:UIControlStateNormal];
+    self.dripPreviewResetButton.hidden = !preview;
+    self.dripAutoReplenishButton.hidden = !(preview && weekly);
+    if (preview && weekly) {
+        NSString *state = self.dripAutoReplenishEnabled
+            ? NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.AutoOn", nil, NSBundle.mainBundle, @"On", @"Drip Manager auto-replenish on")
+            : NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.AutoOff", nil, NSBundle.mainBundle, @"Off", @"Drip Manager auto-replenish off");
+        [self.dripAutoReplenishButton setTitle:[NSString stringWithFormat:
+            NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.AutoReplenishFormat", nil, NSBundle.mainBundle, @"Auto-replenish: %@ (%ld%% of wins)", @"Drip Manager auto-replenish toggle; state then percent"),
+            state, (long)self.dripAutoReplenishPercent] forState:UIControlStateNormal];
+    }
+    self.dripReleaseButton.hidden = preview && !weekly;
     self.dripReleaseButton.enabled = canRelease;
     self.dripReleaseButton.alpha = canRelease ? 1.0 : 0.45;
     [self resizeDripManagerCardToFit];
@@ -5991,6 +6056,45 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     self.dripReleaseButton.layer.cornerRadius = 12;
     [self.dripReleaseButton addTarget:self action:@selector(dripReleaseTapped) forControlEvents:UIControlEventTouchUpInside];
 
+    self.dripPreviewLabel = [[UILabel alloc] init];
+    self.dripPreviewLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    self.dripPreviewLabel.textColor = EZStoreSkyColor();
+    self.dripPreviewLabel.textAlignment = NSTextAlignmentCenter;
+    self.dripPreviewLabel.numberOfLines = 0;
+    self.dripPreviewLabel.hidden = YES;
+
+    self.dripPreviewToggleButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.dripPreviewToggleButton setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    self.dripPreviewToggleButton.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+    self.dripPreviewToggleButton.titleLabel.textAlignment = NSTextAlignmentCenter;
+    self.dripPreviewToggleButton.titleLabel.numberOfLines = 0;
+    self.dripPreviewToggleButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+    self.dripPreviewToggleButton.backgroundColor = EZStoreSkyColor();
+    self.dripPreviewToggleButton.layer.cornerRadius = 12;
+    self.dripPreviewToggleButton.hidden = YES;
+    [self.dripPreviewToggleButton addTarget:self action:@selector(dripPreviewToggleTapped) forControlEvents:UIControlEventTouchUpInside];
+
+    self.dripAutoReplenishButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.dripAutoReplenishButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    self.dripAutoReplenishButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    self.dripAutoReplenishButton.titleLabel.textAlignment = NSTextAlignmentCenter;
+    self.dripAutoReplenishButton.titleLabel.numberOfLines = 0;
+    self.dripAutoReplenishButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+    self.dripAutoReplenishButton.backgroundColor = [EZStoreMutedColor() colorWithAlphaComponent:0.35];
+    self.dripAutoReplenishButton.layer.cornerRadius = 12;
+    self.dripAutoReplenishButton.hidden = YES;
+    [self.dripAutoReplenishButton addTarget:self action:@selector(dripAutoReplenishTapped) forControlEvents:UIControlEventTouchUpInside];
+
+    self.dripPreviewResetButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.dripPreviewResetButton setTitle:NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.ResetPreview", nil, NSBundle.mainBundle, @"Reset preview", @"Drip Manager preview reset")
+                                 forState:UIControlStateNormal];
+    [self.dripPreviewResetButton setTitleColor:EZStoreGoldColor() forState:UIControlStateNormal];
+    self.dripPreviewResetButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    self.dripPreviewResetButton.titleLabel.textAlignment = NSTextAlignmentCenter;
+    self.dripPreviewResetButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+    self.dripPreviewResetButton.hidden = YES;
+    [self.dripPreviewResetButton addTarget:self action:@selector(dripPreviewResetTapped) forControlEvents:UIControlEventTouchUpInside];
+
     self.dripStatusLabel = [[UILabel alloc] init];
     self.dripStatusLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
     self.dripStatusLabel.textColor = EZStoreGoldColor();
@@ -5998,8 +6102,9 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     self.dripStatusLabel.numberOfLines = 0;
 
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[
-        titleLabel, self.dripNextLabel, self.dripDetailLabel,
-        self.dripEarlyLabel, self.dripReleaseButton, self.dripStatusLabel]];
+        titleLabel, self.dripPreviewLabel, self.dripNextLabel, self.dripDetailLabel,
+        self.dripEarlyLabel, self.dripReleaseButton, self.dripPreviewToggleButton,
+        self.dripAutoReplenishButton, self.dripPreviewResetButton, self.dripStatusLabel]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.spacing = 8;
     self.dripStackView = stack;
@@ -6010,6 +6115,9 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
         [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16],
         [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16],
         [self.dripReleaseButton.heightAnchor constraintEqualToConstant:48],
+        [self.dripPreviewToggleButton.heightAnchor constraintEqualToConstant:44],
+        [self.dripAutoReplenishButton.heightAnchor constraintEqualToConstant:40],
+        [self.dripPreviewResetButton.heightAnchor constraintEqualToConstant:36],
     ]];
 
     CGRect headerFrame = self.headerView.frame;
@@ -6019,6 +6127,41 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     [self.headerView addSubview:card];
     self.dripCardView = card;
     self.tableView.tableHeaderView = self.headerView;
+}
+
+- (void)dripPreviewSetView:(NSString *)view {
+    if (self.dripReleaseInFlight) return;
+    self.dripReleaseInFlight = YES;
+    [self dripManagerRequestWithAction:@"drip_test_set_view"
+                            parameters:@{@"view": view}
+                            completion:^(NSDictionary *drip) {
+        self.dripReleaseInFlight = NO;
+        if (drip) {
+            self.dripStatusLabel.text = @"";
+            [self applyDripManagerStatus:drip];
+        }
+    }];
+}
+
+- (void)dripPreviewToggleTapped {
+    [self dripPreviewSetView:self.dripPreviewWeekly ? @"monthly" : @"weekly"];
+}
+
+- (void)dripPreviewResetTapped {
+    [self dripPreviewSetView:@"reset"];
+}
+
+- (void)dripAutoReplenishTapped {
+    if (self.dripReleaseInFlight) return;
+    self.dripReleaseInFlight = YES;
+    [self dripManagerRequestWithAction:@"drip_set_auto_replenish"
+                            parameters:@{@"enabled": @(!self.dripAutoReplenishEnabled),
+                                         @"percent": @(self.dripAutoReplenishPercent)}
+                            completion:^(NSDictionary *drip) {
+        self.dripReleaseInFlight = NO;
+        if (drip) [self applyDripManagerStatus:drip];
+        else [self refreshDripManagerStatus];
+    }];
 }
 
 - (void)dripReleaseTapped {
@@ -6035,16 +6178,22 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
             return;
         }
         if (jsonBool(drip, @"released")) {
-            self.dripStatusLabel.text = [NSString stringWithFormat:
-                NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.ReleasedFormat", nil, NSBundle.mainBundle, @"Released %@ coins. New balance: %@", @"Drip Manager release confirmation; amount then balance"),
-                [self dripFormattedCoins:jsonInteger(drip, @"amount")],
-                [self dripFormattedCoins:jsonInteger(drip, @"balance")]];
+            BOOL preview = self.dripPreviewMode || jsonBool(drip, @"test_mode");
+            self.dripStatusLabel.text = preview
+                ? [NSString stringWithFormat:
+                    NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.ReleasedPreviewFormat", nil, NSBundle.mainBundle, @"Preview released %@ coins. Simulated balance: %@", @"Drip Manager preview release confirmation; amount then simulated balance"),
+                    [self dripFormattedCoins:jsonInteger(drip, @"amount")],
+                    [self dripFormattedCoins:jsonInteger(drip, @"simulated_balance")]]
+                : [NSString stringWithFormat:
+                    NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.ReleasedFormat", nil, NSBundle.mainBundle, @"Released %@ coins. New balance: %@", @"Drip Manager release confirmation; amount then balance"),
+                    [self dripFormattedCoins:jsonInteger(drip, @"amount")],
+                    [self dripFormattedCoins:jsonInteger(drip, @"balance")]];
             [self applyDripManagerStatus:drip];
             // The release response may not carry the full status field
             // set apply reads; a fresh status keeps the button honest
             // when more early weeks remain.
             [self refreshDripManagerStatus];
-            [self refreshBalance];
+            if (!preview) [self refreshBalance];
         } else {
             // Cap reached or schedule changed under us: show the truth
             // from a fresh status read instead of guessing.

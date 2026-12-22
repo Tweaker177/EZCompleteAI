@@ -3006,3 +3006,13 @@
 "EZCoinStore.Drip.NoDrip" = "Nessun accredito annuale attivo su questo account.";
 "EZCoinStore.Drip.Complete" = "Tutti gli accrediti sono stati effettuati.";
 "EZCoinStore.Drip.Error" = "Impossibile effettuare l'accredito. Riprova.";
+"EZCoinStore.Drip.PreviewLabel" = "Anteprima — nessuna moneta si muove";
+"EZCoinStore.Drip.MonthlyFormat" = "%@ monete ogni mese";
+"EZCoinStore.Drip.SimulatedFormat" = "Simulato: %@ rilasciate • saldo %@";
+"EZCoinStore.Drip.Sooner" = "Vuoi le monete prima?";
+"EZCoinStore.Drip.BackMonthly" = "Torna a mensile";
+"EZCoinStore.Drip.ResetPreview" = "Reimposta anteprima";
+"EZCoinStore.Drip.AutoReplenishFormat" = "Rifornimento auto: %@ (%ld%% delle vincite)";
+"EZCoinStore.Drip.AutoOn" = "Attivo";
+"EZCoinStore.Drip.AutoOff" = "Disattivo";
+"EZCoinStore.Drip.ReleasedPreviewFormat" = "Anteprima: %@ monete rilasciate. Saldo simulato: %@";

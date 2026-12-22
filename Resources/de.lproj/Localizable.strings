@@ -3006,3 +3006,13 @@
 "EZCoinStore.Drip.NoDrip" = "Keine aktive jährliche Auszahlung auf diesem Konto.";
 "EZCoinStore.Drip.Complete" = "Alle Auszahlungen erfolgt.";
 "EZCoinStore.Drip.Error" = "Auszahlung fehlgeschlagen. Bitte erneut versuchen.";
+"EZCoinStore.Drip.PreviewLabel" = "Vorschau — keine Coins bewegen sich";
+"EZCoinStore.Drip.MonthlyFormat" = "%@ Coins jeden Monat";
+"EZCoinStore.Drip.SimulatedFormat" = "Simuliert: %@ freigegeben • Guthaben %@";
+"EZCoinStore.Drip.Sooner" = "Coins früher erhalten?";
+"EZCoinStore.Drip.BackMonthly" = "Zurück zu monatlich";
+"EZCoinStore.Drip.ResetPreview" = "Vorschau zurücksetzen";
+"EZCoinStore.Drip.AutoReplenishFormat" = "Auto-Auffüllen: %@ (%ld%% der Gewinne)";
+"EZCoinStore.Drip.AutoOn" = "Ein";
+"EZCoinStore.Drip.AutoOff" = "Aus";
+"EZCoinStore.Drip.ReleasedPreviewFormat" = "Vorschau: %@ Coins freigegeben. Simuliertes Guthaben: %@";
