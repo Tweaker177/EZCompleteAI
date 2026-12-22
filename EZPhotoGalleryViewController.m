@@ -3385,6 +3385,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 @property (nonatomic, strong) UIButton              *selectionTrashButton;
 @property (nonatomic, copy) NSArray<NSString *>     *musicVideoSourcePaths;
 @property (nonatomic, assign) BOOL                   awaitingElevenVideoMusic;
+@property (nonatomic, assign) BOOL                   musicVideoLyricSync;
 @property (nonatomic, strong) UIView                 *musicRenderingOverlay;
 @property (nonatomic, strong) UIVisualEffectView     *musicRenderingBlur;
 @property (nonatomic, strong) UIActivityIndicatorView *musicRenderingSpinner;
@@ -4446,6 +4447,8 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     NSArray<NSString *> *paths = [self selectedPhotoPaths];
     if (!paths.count) return;
     self.musicVideoSourcePaths = paths;
+    self.musicVideoLyricSync = [[NSUserDefaults standardUserDefaults] objectForKey:@"EZMusicVideoLyricSync"]
+        ? [[NSUserDefaults standardUserDefaults] boolForKey:@"EZMusicVideoLyricSync"] : YES;
     [self presentMusicAudioPrompt];
 }
 
@@ -4489,7 +4492,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     [overlay addSubview:dismissTarget];
 
     CGFloat cardWidth = MIN(360.0, CGRectGetWidth(overlay.bounds) - 32.0);
-    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, cardWidth, 402.0)];
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, cardWidth, 458.0)];
     card.center = CGPointMake(CGRectGetMidX(overlay.bounds), CGRectGetMidY(overlay.bounds));
     card.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
                             UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
@@ -4524,6 +4527,22 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     subtitle.textColor = [UIColor colorWithWhite:0.70 alpha:1.0];
     [card addSubview:subtitle];
 
+    UILabel *lyricLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 155, cardWidth - 90, 48)];
+    lyricLabel.text = NSLocalizedString(@"EZGallery.SyncVisualsToLyrics", nil);
+    lyricLabel.textColor = UIColor.whiteColor;
+    lyricLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    lyricLabel.numberOfLines = 2;
+    [card addSubview:lyricLabel];
+    UISwitch *lyricSwitch = [[UISwitch alloc] init];
+    lyricSwitch.on = self.musicVideoLyricSync;
+    lyricSwitch.center = CGPointMake(cardWidth - 48, 179);
+    [lyricSwitch addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
+        self.musicVideoLyricSync = lyricSwitch.on;
+        [[NSUserDefaults standardUserDefaults] setBool:lyricSwitch.on
+            forKey:@"EZMusicVideoLyricSync"];
+    }] forControlEvents:UIControlEventValueChanged];
+    [card addSubview:lyricSwitch];
+
     __weak typeof(self) weakSelf = self;
     UIButton *attach = [self selectionActionButtonWithTitle:NSLocalizedString(@"EZGallery.AttachAudio", nil)
                                                        image:@"music.note"
@@ -4538,7 +4557,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
             [weakSelf presentViewController:picker animated:YES completion:nil];
         }];
     }];
-    attach.frame = CGRectMake(20, 155, cardWidth - 40, 48);
+    attach.frame = CGRectMake(20, 211, cardWidth - 40, 48);
     [card addSubview:attach];
 
     UIButton *library = [self selectionActionButtonWithTitle:NSLocalizedString(@"EZGallery.AiMusicLibrary", nil)
@@ -4547,7 +4566,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
                                                     destructive:NO enabled:YES handler:^{
         [weakSelf dismissMusicAudioPromptWithCompletion:^{ [weakSelf presentSongLibraryPicker]; }];
     }];
-    library.frame = CGRectMake(20, 211, cardWidth - 40, 48);
+    library.frame = CGRectMake(20, 267, cardWidth - 40, 48);
     [card addSubview:library];
 
     UIButton *generate = [self selectionActionButtonWithTitle:NSLocalizedString(@"EZGallery.GenerateSyncedMusic", nil)
@@ -4556,11 +4575,11 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
                                                    destructive:NO enabled:YES handler:^{
         [weakSelf dismissMusicAudioPromptWithCompletion:^{ [weakSelf generateElevenMusicVideo]; }];
     }];
-    generate.frame = CGRectMake(20, 267, cardWidth - 40, 48);
+    generate.frame = CGRectMake(20, 323, cardWidth - 40, 48);
     [card addSubview:generate];
 
     UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem];
-    cancel.frame = CGRectMake(20, 327, cardWidth - 40, 44);
+    cancel.frame = CGRectMake(20, 383, cardWidth - 40, 44);
     cancel.backgroundColor = [UIColor colorWithRed:0.63 green:0.35 blue:1.0 alpha:0.88];
     cancel.layer.cornerRadius = 13.0;
     cancel.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
@@ -4649,6 +4668,31 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     if (!audioURL || !paths.count) return;
     [self startMusicRenderingOverlay];
     __weak typeof(self) weakSelf = self;
+    if (self.musicVideoLyricSync && !self.awaitingElevenVideoMusic) {
+        [EZLyricMusicVideoPlanner planTimelineForAudioURL:audioURL
+                                           preferredPaths:paths
+                                                   lyrics:nil
+                                               completion:^(NSArray<NSDictionary *> *timeline) {
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            if (!timeline.count) {
+                strongSelf.musicVideoLyricSync = NO;
+                [strongSelf renderMusicVideoWithAudioURL:audioURL sources:paths];
+                return;
+            }
+            [EZMusicVideoRenderer renderWithTimeline:timeline audioURL:audioURL
+                transition:EZMusicVideoTransitionAuto maxDurationSeconds:0
+                outputDirectory:[strongSelf attachmentsPath]
+                completion:^(NSURL *finalURL, NSError *error) {
+                    if (finalURL) {
+                        [weakSelf finishMusicVideoAtURL:finalURL temporaryURL:nil];
+                    } else {
+                        [weakSelf finishMusicVideoWithErrorMessage:error.localizedDescription cleanupURLs:@[]];
+                    }
+                }];
+        }];
+        return;
+    }
     [EZMusicVideoRenderer renderWithSourcePaths:paths
                                        audioURL:audioURL
                                      transition:EZMusicVideoTransitionAuto
