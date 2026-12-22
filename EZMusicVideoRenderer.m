@@ -239,7 +239,10 @@ static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFlo
     CTLineRef drawLine = line ? (CTLineRef)CFRetain(line) : NULL;
     CGFloat drawWidth = lineWidth, drawAscent = lineAscent, drawDescent = lineDescent;
     }
-    if (!drawLine || drawWidth <= 0) return;
+    if (!drawLine || drawWidth <= 0) {
+        if (drawLine) CFRelease(drawLine);
+        return;
+    }
     CGFloat margin = MAX(12.0, bounds.size.width * 0.03);
     CGFloat padX = fontSize * 0.45;
     CGFloat padY = fontSize * 0.28;
