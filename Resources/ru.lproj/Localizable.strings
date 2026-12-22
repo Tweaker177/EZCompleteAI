@@ -3050,3 +3050,8 @@
 
 ".CompleteBundle" = "Полный пакет";
 ".PdfManifestAudioAndImagesIn" = "PDF, манифест, аудио и изображения в одном .zip";
+".TurnDetails" = "Детали";
+".TurnDetailsOneStep" = "1 шаг";
+".TurnDetailsStepsFormat" = "%lu шагов";
+".ShowTurnDetails" = "Показать детали";
+".HideTurnDetails" = "Скрыть детали";

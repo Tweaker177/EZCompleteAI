@@ -3050,3 +3050,8 @@
 
 ".CompleteBundle" = "Paket lengkap";
 ".PdfManifestAudioAndImagesIn" = "PDF, manifes, audio, dan gambar dalam satu .zip";
+".TurnDetails" = "Detail";
+".TurnDetailsOneStep" = "1 langkah";
+".TurnDetailsStepsFormat" = "%lu langkah";
+".ShowTurnDetails" = "Tampilkan detail";
+".HideTurnDetails" = "Sembunyikan detail";
