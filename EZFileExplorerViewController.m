@@ -435,6 +435,36 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
     return ext.length ? [base stringByAppendingPathExtension:ext] : base;
 }
 
+/// Friendly face for the app's own folders in Documents: on disk they
+/// carry internal names (EZThreads, TTSLibrary, …) that mean nothing
+/// to a person. Display only — the path never changes, and Get Info
+/// still shows the real name and path. Returns nil for anything else
+/// (real names show there), including same-named folders elsewhere.
+- (nullable NSString *)ez_appFolderDisplayNameForItem:(EZFileItem *)item
+                                             inFolder:(NSURL *)folder {
+    if (!item.isDirectory) return nil;
+    if (![folder.standardizedURL.path
+            isEqualToString:[[self class] ez_documentsURL].standardizedURL.path]) {
+        return nil;
+    }
+    static NSDictionary<NSString *, NSString *> *keys;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        keys = @{
+            @"EZPhotoGallery": @"EZFileExplorer.Folder.PhotoGallery",
+            @"EZThreads":      @"EZFileExplorer.Folder.Chats",
+            @"Inbox":          @"EZFileExplorer.Folder.Inbox",
+            @"TTSLibrary":     @"EZFileExplorer.Folder.VoiceLibrary",
+            @"EZSounds":       @"EZFileExplorer.Folder.Sounds",
+            @"EZMusic":        @"EZFileExplorer.Folder.Music",
+            @"EZAttachments":  @"EZFileExplorer.Folder.Attachments",
+            @"BRGames":        @"EZFileExplorer.Folder.Games",
+        };
+    });
+    NSString *key = keys[item.name];
+    return key ? NSLocalizedString(key, @"App folder display name") : nil;
+}
+
 - (NSArray<EZFileItem *> *)ez_probeDeviceRoots {
     // Probed, never assumed: on a stock install all three fail the
     // readability check and the Device section simply never appears.
@@ -640,10 +670,16 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
         [self.spinner stopAnimating];
         [self.refreshControl endRefreshing];
         self.scanError = error;
+        BOOL inDocuments = [root.standardizedURL.path
+            isEqualToString:[[self class] ez_documentsURL].standardizedURL.path];
         NSMutableArray<EZFileItem *> *faced = [NSMutableArray arrayWithCapacity:items.count];
         for (EZFileItem *item in items) {
-            NSString *friendly = [self ez_dubbingDisplayNameForItem:item
-                                                           inFolder:root];
+            // Internal dot entries (.ez-trash above all) stay out of
+            // Documents — Trash has its own root on the home screen.
+            if (inDocuments && [item.name hasPrefix:@"."]) continue;
+            NSString *friendly = [self ez_appFolderDisplayNameForItem:item
+                                                             inFolder:root]
+                ?: [self ez_dubbingDisplayNameForItem:item inFolder:root];
             [faced addObject:friendly
                 ? [item itemWithDisplayNameOverride:friendly] : item];
         }
@@ -948,7 +984,7 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
     }
     EZFileExplorerViewController *next =
         [[EZFileExplorerViewController alloc] initWithRootURL:item.url
-                                                        title:nil
+                                                        title:title
                                                      readOnly:readOnly];
     // Trash is trash no matter how it was reached — deriving the flag
     // from the URL alone (not from the parent's flag) means opening

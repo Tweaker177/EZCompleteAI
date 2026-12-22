@@ -533,6 +533,14 @@
 "EZFileExplorer.ExportPaywallTitle" = "खरीद आवश्यक है";
 "EZFileExplorer.ExportPaywallViewStore" = "स्टोर देखें";
 "EZFileExplorer.Folder" = "फ़ोल्डर";
+"EZFileExplorer.Folder.PhotoGallery" = "फ़ोटो गैलरी";
+"EZFileExplorer.Folder.Chats" = "चैट";
+"EZFileExplorer.Folder.Inbox" = "इनबॉक्स";
+"EZFileExplorer.Folder.VoiceLibrary" = "आवाज़ लाइब्रेरी";
+"EZFileExplorer.Folder.Sounds" = "ध्वनियाँ";
+"EZFileExplorer.Folder.Music" = "संगीत";
+"EZFileExplorer.Folder.Attachments" = "अटैचमेंट";
+"EZFileExplorer.Folder.Games" = "गेम्स";
 "EZFileExplorer.GetInfo" = "जानकारी";
 "EZFileExplorer.Info.Bytes" = "%@ बाइट";
 "EZFileExplorer.Info.Calculating" = "गणना हो रही है…";

@@ -533,6 +533,14 @@
 "EZFileExplorer.ExportPaywallTitle" = "يلزم الشراء";
 "EZFileExplorer.ExportPaywallViewStore" = "عرض المتجر";
 "EZFileExplorer.Folder" = "مجلد";
+"EZFileExplorer.Folder.PhotoGallery" = "معرض الصور";
+"EZFileExplorer.Folder.Chats" = "الدردشات";
+"EZFileExplorer.Folder.Inbox" = "البريد الوارد";
+"EZFileExplorer.Folder.VoiceLibrary" = "مكتبة الصوت";
+"EZFileExplorer.Folder.Sounds" = "الأصوات";
+"EZFileExplorer.Folder.Music" = "الموسيقى";
+"EZFileExplorer.Folder.Attachments" = "المرفقات";
+"EZFileExplorer.Folder.Games" = "الألعاب";
 "EZFileExplorer.GetInfo" = "معلومات";
 "EZFileExplorer.Info.Bytes" = "%@ بايت";
 "EZFileExplorer.Info.Calculating" = "جارٍ الحساب…";
