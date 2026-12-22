@@ -7,9 +7,13 @@ release notes.
 
 ## Preview
 
-| Home | Photo Gallery | Slot Games | Rewards |
-| --- | --- | --- | --- |
-| <img src="https://games.ezcompleteai.com/readme/home.jpg" alt="EZCompleteAI home screen" width="220"> | <img src="https://games.ezcompleteai.com/readme/gallery.jpg" alt="Photo Gallery" width="220"> | <img src="https://games.ezcompleteai.com/readme/slots.jpg" alt="Slot Games picker" width="220"> | <img src="https://games.ezcompleteai.com/readme/rewards.jpg" alt="Winter Market rewards" width="220"> |
+| Home | Photo Gallery | Slot Games |
+| --- | --- | --- |
+| <img src="https://games.ezcompleteai.com/readme/home.jpg" alt="EZCompleteAI home screen" width="220"> | <img src="https://games.ezcompleteai.com/readme/gallery.jpg" alt="Photo Gallery" width="220"> | <img src="https://games.ezcompleteai.com/readme/slots.jpg" alt="Slot Games picker" width="220"> |
+
+| Rewards | File Explorer |
+| --- | --- |
+| <img src="https://games.ezcompleteai.com/readme/rewards.jpg" alt="Winter Market rewards" width="220"> | <img src="https://games.ezcompleteai.com/readme/files.jpg" alt="File Explorer" width="220"> |
 
 ## Website
 
