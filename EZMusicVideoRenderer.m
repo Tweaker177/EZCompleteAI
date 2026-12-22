@@ -200,6 +200,8 @@ static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFlo
     CGFloat fontSize = MAX(18.0, MIN(38.0, bounds.size.width * 0.046));
     static CTLineRef line = NULL;
     static CGFloat lineWidth = 0, lineAscent = 0, lineDescent = 0, cachedFontSize = 0;
+    CTLineRef drawLine = NULL;
+    CGFloat drawWidth = 0, drawAscent = 0, drawDescent = 0;
     @synchronized ([EZMusicVideoRenderer class]) {
         if (!line || fabs(cachedFontSize - fontSize) > 0.5) {
             CTFontRef font = CTFontCreateWithName(CFSTR("AvenirNext-DemiBoldItalic"), fontSize, NULL);
@@ -236,8 +238,8 @@ static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFlo
         }
     // Retain across the draw: a concurrent render at another aspect
     // could swap the cached line out from under this frame.
-    CTLineRef drawLine = line ? (CTLineRef)CFRetain(line) : NULL;
-    CGFloat drawWidth = lineWidth, drawAscent = lineAscent, drawDescent = lineDescent;
+    drawLine = line ? (CTLineRef)CFRetain(line) : NULL;
+    drawWidth = lineWidth; drawAscent = lineAscent; drawDescent = lineDescent;
     }
     if (!drawLine || drawWidth <= 0) {
         if (drawLine) CFRelease(drawLine);
