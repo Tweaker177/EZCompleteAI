@@ -28,7 +28,10 @@ typedef NS_ENUM(NSInteger, EZMusicVideoTransition) {
 /// Completion runs on the main queue with the finished MP4 in
 /// `outputDirectory`, or an error with a user-readable message.
 /// Timed timeline entries: @{path, start_seconds, duration_seconds,
-/// source_start_seconds?, lyric?}. Gaps hold the previous source; a
+/// source_start_seconds?, lyric?, lyric_start_seconds?,
+/// lyric_end_seconds?, captions?}. Lyric captions render bottom-center
+/// as sung, timed by lyric/caption start/end (absolute song time).
+/// Gaps hold the previous source; a
 /// timeline shorter than the audio cycles with its own durations.
 + (void)renderWithTimeline:(NSArray<NSDictionary *> *)timeline
                   audioURL:(NSURL *)audioURL
