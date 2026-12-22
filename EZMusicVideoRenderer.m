@@ -331,6 +331,10 @@ static NSArray<NSString *> *EZMusicVideoCaptionWrap(NSString *text,
             NSUInteger cut = piece.length - 1;
             while (cut > 1 && EZMusicVideoCaptionLineWidth(
                        [piece substringToIndex:cut], font) > maxWidth) cut--;
+            // Never split a composed character (emoji, accents) in half.
+            cut = [piece rangeOfComposedCharacterSequencesForRange:
+                NSMakeRange(0, cut)].length;
+            if (cut >= piece.length) cut = piece.length - 1;
             if (current.length) { [lines addObject:current]; current = @""; }
             [lines addObject:[piece substringToIndex:cut]];
             piece = [piece substringFromIndex:cut];
@@ -363,7 +367,7 @@ static void EZDrawMusicVideoCaption(CGContextRef context, CGRect bounds,
         CGFloat fontSize = MIN(36.0, MAX(26.0,
             MIN(bounds.size.width, bounds.size.height) * 0.0625));
         NSArray<NSString *> *lines = EZMusicVideoCaptionWrap(text, fontSize, maxTextWidth);
-        while (fontSize > 20.0 &&
+        while (fontSize > 14.0 &&
                (lines.count > 4 ||
                 lines.count * fontSize * 1.25 > bounds.size.height * 0.34)) {
             fontSize -= 2.0;
@@ -383,9 +387,14 @@ static void EZDrawMusicVideoCaption(CGContextRef context, CGRect bounds,
     }
     CGFloat pillWidth = MIN(bounds.size.width - 32.0, textWidth + 36.0);
     CGFloat pillHeight = lines.count * lineHeight + 22.0;
-    // Bottom-left origin: sit above the watermark line at the bottom edge.
+    // Bottom-left origin: sit above the watermark pill, whose top
+    // rises with canvas width (a fixed 54 overlapped it on square and
+    // landscape canvases).
+    CGFloat watermarkFont = MAX(18.0, MIN(38.0, bounds.size.width * 0.046));
+    CGFloat watermarkTop = MAX(12.0, bounds.size.width * 0.03) * 0.55 +
+        watermarkFont * 1.25 + watermarkFont * 0.56;
     CGRect pill = CGRectMake(CGRectGetMidX(bounds) - pillWidth / 2.0,
-                             CGRectGetMinY(bounds) + 54.0,
+                             CGRectGetMinY(bounds) + MAX(54.0, watermarkTop + 10.0),
                              pillWidth, pillHeight);
     CGContextSaveGState(context);
     CGContextSetAlpha(context, MIN(1.0, MAX(0.0, alpha)));
