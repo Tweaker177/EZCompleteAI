@@ -149,9 +149,42 @@
                                            (NSString *)kCVPixelBufferHeightKey: @(height) }];
     if (![writer canAddInput:input]) return;
     [writer addInput:input];
+    // The exported replay carries a machine music + SFX track (the
+    // in-app relive re-synthesizes cues live; the file gets the same
+    // timeline rendered offline into an AAC track).
+    NSTimeInterval duration = times.lastObject.doubleValue + 0.8;
+    NSTimeInterval celebrationAt = self.replayCelebrationAt;
+    AVAssetWriterInput *audioInput =
+        [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio
+                                           outputSettings:@{ AVFormatIDKey: @(kAudioFormatMPEG4AAC),
+                                                             AVSampleRateKey: @44100,
+                                                             AVNumberOfChannelsKey: @1,
+                                                             AVEncoderBitRateKey: @64000 }];
+    audioInput.expectsMediaDataInRealTime = NO;
+    BOOL hasAudio = [writer canAddInput:audioInput];
+    if (hasAudio) [writer addInput:audioInput];
     [writer startWriting];
     [writer startSessionAtSourceTime:kCMTimeZero];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSData *pcm = hasAudio ? [self replayAudioPCMWithDuration:duration
+                                                    celebrationAt:celebrationAt] : nil;
+        NSUInteger audioFrames = pcm.length / sizeof(float);
+        __block NSUInteger audioCursor = 0;
+        void (^appendAudioUntil)(NSTimeInterval) = ^(NSTimeInterval until) {
+            NSUInteger target = MIN(audioFrames, (NSUInteger)(until * 44100));
+            while (audioCursor < target) {
+                NSUInteger chunk = MIN((NSUInteger)4096, target - audioCursor);
+                while (!audioInput.readyForMoreMediaData) [NSThread sleepForTimeInterval:0.01];
+                CMSampleBufferRef sample = [self audioSampleBufferFromPCM:pcm
+                                                                frameOffset:audioCursor
+                                                                 frameCount:chunk];
+                if (sample) {
+                    [audioInput appendSampleBuffer:sample];
+                    CFRelease(sample);
+                }
+                audioCursor += chunk;
+            }
+        };
         CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
         for (NSUInteger i = 0; i < frames.count; i++) {
             while (!input.readyForMoreMediaData) [NSThread sleepForTimeInterval:0.01];
@@ -170,11 +203,14 @@
             }
             CVPixelBufferUnlockBaseAddress(buffer, 0);
             NSTimeInterval t = i < times.count ? times[i].doubleValue : i * 0.14;
+            appendAudioUntil(t);
             [adaptor appendPixelBuffer:buffer
                   withPresentationTime:CMTimeMakeWithSeconds(t, 600)];
             CVPixelBufferRelease(buffer);
         }
         CGColorSpaceRelease(rgb);
+        appendAudioUntil(duration);
+        if (hasAudio) [audioInput markAsFinished];
         [input markAsFinished];
         [writer finishWritingWithCompletionHandler:^{
             if (writer.status != AVAssetWriterStatusCompleted) return;
@@ -183,6 +219,163 @@
             dispatch_async(dispatch_get_main_queue(), ^{ self.replayURL = url; });
         }];
     });
+}
+
+
+#pragma mark - Exported replay audio track (machine music + SFX)
+
+/// The machine's real theme file when it has one on disk: Classic and
+/// Penny ship brainrot-theme1, Plunder its bonus song, Penguin caches
+/// its streamed tracks. The synthesized-theme machines return nil and
+/// get a per-machine synthesized loop below.
+- (NSURL *)replayThemeURL {
+    NSString *base = self.fileBaseName ?: @"";
+    NSString *name = nil;
+    if ([base hasPrefix:@"classic"] || [base hasPrefix:@"penny"]) name = @"brainrot-theme1";
+    else if ([base hasPrefix:@"plunder"]) name = @"pb_bonus_song";
+    if (name) {
+        NSURL *url = [[NSBundle mainBundle] URLForResource:name withExtension:@"mp3" subdirectory:@"sounds"];
+        return url ?: [[NSBundle mainBundle] URLForResource:name withExtension:@"mp3"];
+    }
+    if ([base hasPrefix:@"penguin"]) {
+        NSURL *caches = [[NSFileManager defaultManager] URLsForDirectory:NSCachesDirectory
+                                                                 inDomains:NSUserDomainMask].firstObject;
+        for (NSString *file in @[@"penguin-parade-theme.m4a", @"penguin-parade-theme-2.m4a"]) {
+            NSURL *url = [caches URLByAppendingPathComponent:file];
+            if ([[NSFileManager defaultManager] fileExistsAtPath:url.path]) return url;
+        }
+    }
+    return nil;
+}
+
+/// Renders the whole replay soundtrack offline as mono float PCM at
+/// 44.1kHz: machine music underneath (real theme file looped/trimmed,
+/// or a synthesized pentatonic loop keyed to the machine), with the
+/// spin whoosh, reel-stop clicks and win fanfare mixed on the same
+/// timeline the in-app relive plays them.
+- (NSData *)replayAudioPCMWithDuration:(NSTimeInterval)duration
+                         celebrationAt:(NSTimeInterval)celebrationAt {
+    const double rate = 44100;
+    NSUInteger total = (NSUInteger)MAX(1.0, duration * rate);
+    NSMutableData *data = [NSMutableData dataWithLength:total * sizeof(float)];
+    float *mix = data.mutableBytes;
+
+    // Music bed.
+    NSURL *themeURL = [self replayThemeURL];
+    BOOL musicRendered = NO;
+    if (themeURL) {
+        AVAudioFile *file = [[AVAudioFile alloc] initForReading:themeURL error:nil];
+        if (file && file.length > 0) {
+            AVAudioFrameCount want = (AVAudioFrameCount)MIN((double)file.length,
+                                                            file.processingFormat.sampleRate * (duration + 1));
+            AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:file.processingFormat
+                                                                      frameCapacity:want];
+            if ([file readIntoBuffer:buffer frameCount:want error:nil] && buffer.frameLength > 0) {
+                double srcRate = file.processingFormat.sampleRate;
+                NSUInteger channels = buffer.format.channelCount;
+                for (NSUInteger i = 0; i < total; i++) {
+                    double srcPos = fmod((double)i / rate * srcRate, (double)buffer.frameLength);
+                    NSUInteger idx = (NSUInteger)srcPos;
+                    double sample = 0;
+                    for (NSUInteger c = 0; c < channels; c++) sample += buffer.floatChannelData[c][idx];
+                    mix[i] += (float)(sample / MAX(1, (NSInteger)channels) * 0.30);
+                }
+                musicRendered = YES;
+            }
+        }
+    }
+    if (!musicRendered) {
+        // Synthesized loop, keyed per machine: root + tempo differ so
+        // Mandarin doesn't sound like Nitro.
+        NSString *base = self.fileBaseName ?: @"";
+        double root = 220; double step = 0.24;
+        if ([base hasPrefix:@"golden-mandarin"]) { root = 293.66; step = 0.27; }
+        else if ([base hasPrefix:@"phoenix"]) { root = 392; step = 0.27; }
+        else if ([base hasPrefix:@"lucky-gat"]) { root = 261.63; step = 0.25; }
+        else if ([base hasPrefix:@"safari"]) { root = 220; step = 0.22; }
+        else if ([base hasPrefix:@"starlight"]) { root = 220; step = 0.19; }
+        else if ([base hasPrefix:@"nitro"]) { root = 164.81; step = 0.17; }
+        else if ([base hasPrefix:@"penguin"]) { root = 523.25; step = 0.26; }
+        static const double scale[] = {1, 9.0/8, 5.0/4, 3.0/2, 5.0/3, 2, 3.0/2, 5.0/4};
+        NSUInteger stepFrames = (NSUInteger)(step * rate);
+        for (NSUInteger i = 0; i < total; i++) {
+            NSUInteger stepIndex = i / stepFrames;
+            double p = (double)(i % stepFrames) / stepFrames;
+            double hz = root * scale[stepIndex % 8];
+            double env = exp(-3.0 * p);
+            double note = sin(2 * M_PI * hz * i / rate) + 0.35 * sin(4 * M_PI * hz * i / rate);
+            double bass = sin(2 * M_PI * (root / 2) * i / rate) * 0.5;
+            mix[i] += (float)((note * env * 0.14) + bass * 0.05);
+        }
+    }
+
+    // SFX on the replay timeline (same cues as the in-app relive).
+    void (^addTone)(NSTimeInterval, double, double, double, double) =
+        ^(NSTimeInterval at, double fromHz, double toHz, double length, double noiseAmp) {
+            NSUInteger start = (NSUInteger)(at * rate);
+            NSUInteger count = (NSUInteger)(length * rate);
+            double phase = 0;
+            for (NSUInteger i = 0; i < count && start + i < total; i++) {
+                double p = (double)i / count;
+                double hz = fromHz + (toHz - fromHz) * p;
+                phase += 2 * M_PI * hz / rate;
+                double env = sin(M_PI * p);
+                double noise = noiseAmp * ((double)arc4random() / UINT32_MAX * 2 - 1) * (1 - p);
+                mix[start + i] += (float)((sin(phase) * 0.6 + noise) * env * 0.5);
+            }
+        };
+    addTone(0, 180, 720, 0.55, 0.35);                       // spin whoosh
+    NSTimeInterval spinEnd = celebrationAt > 0.5 ? celebrationAt : duration - 0.8;
+    for (NSInteger i = 0; i < 5; i++)                       // reel stops
+        addTone(spinEnd * (0.35 + 0.13 * i), 900 - i * 90, 500 - i * 60, 0.09, 0.15);
+    if (celebrationAt > 0) {                                // win fanfare
+        NSArray<NSNumber *> *notes = @[@523.25, @659.25, @783.99, @1046.5];
+        for (NSUInteger i = 0; i < notes.count; i++)
+            addTone(celebrationAt + i * 0.13, notes[i].doubleValue, notes[i].doubleValue, 0.32, 0);
+    }
+
+    // Fade the tail and soft-clip so music + fanfare never crackle.
+    NSUInteger fade = (NSUInteger)(0.6 * rate);
+    for (NSUInteger i = 0; i < total; i++) {
+        double sample = tanh(mix[i]);
+        if (i > total - fade) sample *= (double)(total - i) / fade;
+        mix[i] = (float)sample;
+    }
+    return data;
+}
+
+- (CMSampleBufferRef)audioSampleBufferFromPCM:(NSData *)pcm
+                                  frameOffset:(NSUInteger)frameOffset
+                                   frameCount:(NSUInteger)frameCount {
+    AudioStreamBasicDescription asbd = {0};
+    asbd.mSampleRate = 44100;
+    asbd.mFormatID = kAudioFormatLinearPCM;
+    asbd.mFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked;
+    asbd.mBytesPerPacket = sizeof(float);
+    asbd.mFramesPerPacket = 1;
+    asbd.mBytesPerFrame = sizeof(float);
+    asbd.mChannelsPerFrame = 1;
+    asbd.mBitsPerChannel = 32;
+    CMAudioFormatDescriptionRef format = NULL;
+    if (CMAudioFormatDescriptionCreate(kCFAllocatorDefault, &asbd, 0, NULL, 0, NULL, NULL, &format) != noErr)
+        return NULL;
+    size_t bytes = frameCount * sizeof(float);
+    void *copy = malloc(bytes);
+    memcpy(copy, (const float *)pcm.bytes + frameOffset, bytes);
+    CMBlockBufferRef block = NULL;
+    OSStatus status = CMBlockBufferCreateWithMemoryBlock(kCFAllocatorDefault, copy, bytes,
+                                                         kCFAllocatorMalloc, NULL, 0, bytes, 0, &block);
+    CMSampleBufferRef sample = NULL;
+    if (status == noErr) {
+        CMSampleTimingInfo timing = { CMTimeMake(1, 44100),
+                                      CMTimeMake((int64_t)frameOffset, 44100),
+                                      kCMTimeInvalid };
+        status = CMSampleBufferCreate(kCFAllocatorDefault, block, true, NULL, NULL, format,
+                                      (CMItemCount)frameCount, 1, &timing, 0, NULL, &sample);
+    }
+    if (block) CFRelease(block);
+    CFRelease(format);
+    return status == noErr ? sample : NULL;
 }
 
 #pragma mark - Replay playback (relive it)
@@ -227,8 +420,9 @@
 /// on the same timeline (spin whoosh, reel-stop clicks through the
 /// middle of the spin, win arpeggio as the celebration lands).
 /// iOS gives no way to record the app's own audio output, so the
-/// cues are re-synthesized here; the exported replay video is
-/// silent, the relive is not. Tap anywhere to close.
+/// cues are re-synthesized here, and the same music/SFX timeline is
+/// rendered into the exported replay video's audio track.
+/// Tap anywhere to close.
 - (void)replayTapped {
     UIView *hostView = self.host.viewIfLoaded;
     if (!hostView || self.replayFrames.count < 2) return;
