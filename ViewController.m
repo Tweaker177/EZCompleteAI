@@ -1178,6 +1178,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, strong) NSArray<UIButton *> *threadSelectionActionButtons;
 @property (nonatomic, strong) NSArray<NSDictionary *> *threadExportManifestCache;
 @property (nonatomic, strong) NSIndexSet *threadExportManifestCacheIndexes;
+@property (nonatomic, copy) NSString *threadExportManifestCacheKey;
 @property (nonatomic, strong) UIView        *threadActionOverlay;
 @property (nonatomic, strong) UILabel       *threadCardDetailLabel;
 @property (nonatomic, strong) UIButton      *textToSpeechButton;
@@ -1365,7 +1366,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)ez_beginTurnDetailsForNewTurn;
 - (void)ez_resumeTurnDetails;
 - (void)ez_endTurnDetails;
-- (void)ez_recordTurnStepText:(NSString *)text kind:(NSString *)kind timestamp:(NSString *)timestamp persist:(BOOL)persist;
+- (BOOL)ez_recordTurnStepText:(NSString *)text kind:(NSString *)kind timestamp:(NSString *)timestamp persist:(BOOL)persist;
 - (NSString *)ez_cleanTurnStepText:(NSString *)text;
 - (UITableViewCell *)ez_turnDetailsCellForMessage:(NSDictionary *)msg indexPath:(NSIndexPath *)indexPath;
 - (void)ez_attachCopyInteractionToCellIfNeeded:(UITableViewCell *)cell;
@@ -7060,7 +7061,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         // to a PNG still on the selected edit model.
         imageModel = @"gpt-image-2.6-flare";
         editModelIs26 = YES;
-        if (!preserveChatModel) self.preEditModeModel = imageModel;
+        // Do not remember the routed GIF model as the still-edit model:
+        // preEditModeModel keeps the user's picked model for later edits.
     }
     if ([editFmt isEqualToString:@"gif"] &&
         ![editQual isEqualToString:@"low"] &&
@@ -7657,6 +7659,12 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         NSString *model = [self ez_effectivePreEditModeModel];
         if ([[[NSUserDefaults standardUserDefaults] stringForKey:@"imgFormat"]
                 isEqualToString:@"gif"]) {
+            // GIF edits route to a 2.6 model (callImageEdit); label the
+            // model that will actually render, not the remembered still one.
+            if (![model isEqualToString:@"gpt-image-2.6-flare"] &&
+                ![model isEqualToString:@"gpt-image-2.6-sunburst"]) {
+                model = @"gpt-image-2.6-flare";
+            }
             model = [model stringByAppendingString:@" \u2022 GIF"];
         }
         title = [NSString stringWithFormat:NSLocalizedString(@".ModelEditMode", nil), model];
@@ -9264,20 +9272,43 @@ static NSString *EZThreadExportTimestampNow(void) {
 // alongside the PDF/text, or inside the complete .zip bundle.
 
 - (NSString *)threadExportShortText:(NSString *)text limit:(NSUInteger)limit {
-    NSString *clean = [[text ?: @""
+    if (![text isKindOfClass:[NSString class]]) text = @"";
+    NSString *clean = [[text
         stringByReplacingOccurrencesOfString:@"\n" withString:@" "]
         stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (clean.length > limit)
-        clean = [[clean substringToIndex:limit] stringByAppendingString:@"\u2026"];
+    if (clean.length > limit) {
+        NSUInteger cut = [clean rangeOfComposedCharacterSequencesForRange:
+            NSMakeRange(0, limit)].length;
+        clean = [[clean substringToIndex:cut] stringByAppendingString:@"\u2026"];
+    }
     return clean;
+}
+
+- (NSString *)threadExportString:(id)value {
+    return [value isKindOfClass:[NSString class]] ? value : @"";
 }
 
 /// One manifest entry per media file referenced by the selected messages.
 /// Keys: kind, title, detail, filename, path (may be missing on device),
 /// durationSeconds, when.
 - (NSArray<NSDictionary *> *)selectedThreadMediaManifest {
+    // The cache key covers the thread and the media identity of the
+    // selected messages, not just their indexes: the same indexes in
+    // another thread (or after a clip lands on a message) are a
+    // different manifest.
+    NSMutableString *cacheKey = [NSMutableString stringWithFormat:@"%@|",
+        self.activeThread.threadID ?: @""];
+    for (NSDictionary *message in [self selectedThreadMessages]) {
+        [cacheKey appendFormat:@"%@/%@/%@/%@/%@;",
+            [self threadExportString:message[@"role"]],
+            [self threadExportString:message[@"entryID"]],
+            [self threadExportString:message[@"videoPath"]],
+            [self threadExportString:message[@"ttsClipID"]],
+            [self threadExportString:message[@"soundEntryID"]]];
+    }
     if (self.threadExportManifestCache &&
-        [self.threadExportManifestCacheIndexes isEqualToIndexSet:self.selectedThreadMessageIndexes])
+        [self.threadExportManifestCacheIndexes isEqualToIndexSet:self.selectedThreadMessageIndexes] &&
+        [self.threadExportManifestCacheKey isEqualToString:cacheKey])
         return self.threadExportManifestCache;
     NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];
     NSMutableSet<NSString *> *seen = [NSMutableSet set];
@@ -9290,8 +9321,8 @@ static NSString *EZThreadExportTimestampNow(void) {
         [entries addObject:entry];
     };
     for (NSDictionary *message in [self selectedThreadMessages]) {
-        NSString *role = message[@"role"] ?: @"";
-        NSString *when = message[@"timestamp"] ?: @"";
+        NSString *role = [self threadExportString:message[@"role"]];
+        NSString *when = [self threadExportString:message[@"timestamp"]];
         if ([role isEqualToString:@"music"]) {
             NSString *entryID = [message[@"entryID"] isKindOfClass:[NSString class]]
                 ? message[@"entryID"] : @"";
@@ -9303,21 +9334,21 @@ static NSString *EZThreadExportTimestampNow(void) {
                 ([record[@"prompt"] isKindOfClass:[NSString class]] ? record[@"prompt"] : @"")
                 limit:160];
             add(@{ @"kind": @"Song",
-                   @"title": message[@"title"] ?: @"Song",
+                   @"title": [self threadExportString:message[@"title"]].length ? message[@"title"] : @"Song",
                    @"detail": detail,
                    @"filename": url.lastPathComponent ?: @"",
                    @"path": (url && [fm fileExistsAtPath:url.path]) ? url.path : @"",
-                   @"durationSeconds": message[@"durationSeconds"] ?: @0,
+                   @"durationSeconds": [message[@"durationSeconds"] isKindOfClass:[NSNumber class]] ? message[@"durationSeconds"] : @0,
                    @"source": entryID, @"when": when });
         } else if ([role isEqualToString:@"musicvideo"]) {
             NSString *path = [message[@"videoPath"] isKindOfClass:[NSString class]]
                 ? (EZAttachmentPath(message[@"videoPath"]) ?: message[@"videoPath"]) : @"";
             add(@{ @"kind": @"Music video",
-                   @"title": message[@"title"] ?: @"Music video",
+                   @"title": [self threadExportString:message[@"title"]].length ? message[@"title"] : @"Music video",
                    @"detail": @"",
                    @"filename": path.lastPathComponent ?: @"",
                    @"path": [fm fileExistsAtPath:path] ? path : @"",
-                   @"durationSeconds": message[@"durationSeconds"] ?: @0,
+                   @"durationSeconds": [message[@"durationSeconds"] isKindOfClass:[NSNumber class]] ? message[@"durationSeconds"] : @0,
                    @"source": path, @"when": when });
         }
         NSString *ttsClipID = [message[@"ttsClipID"] isKindOfClass:[NSString class]]
@@ -9355,32 +9386,38 @@ static NSString *EZThreadExportTimestampNow(void) {
     }
     self.threadExportManifestCache = [entries copy];
     self.threadExportManifestCacheIndexes = [self.selectedThreadMessageIndexes copy];
+    self.threadExportManifestCacheKey = [cacheKey copy];
     return entries;
 }
 
 - (NSString *)threadExportManifestLine:(NSDictionary *)entry {
-    NSInteger seconds = [entry[@"durationSeconds"] integerValue];
+    NSInteger seconds = [entry[@"durationSeconds"] isKindOfClass:[NSNumber class]]
+        ? [entry[@"durationSeconds"] integerValue] : 0;
     NSMutableString *line = [NSMutableString stringWithFormat:@"%@: %@",
         entry[@"kind"] ?: @"Audio", entry[@"title"] ?: @""];
     if (seconds > 0)
         [line appendFormat:@" (%ld:%02ld)", (long)(seconds / 60), (long)(seconds % 60)];
-    if ([entry[@"detail"] length]) [line appendFormat:@" \u2014 %@", entry[@"detail"]];
-    if ([entry[@"filename"] length])
+    if ([self threadExportString:entry[@"detail"]].length) [line appendFormat:@" \u2014 %@", entry[@"detail"]];
+    if ([self threadExportString:entry[@"filename"]].length)
         [line appendFormat:@" [%@%@]", entry[@"filename"],
-            [entry[@"path"] length] ? @"" : @" \u2014 not on this device"];
+            [self threadExportString:entry[@"path"]].length ? @"" : @" \u2014 not on this device"];
     return line;
 }
 
 /// Manifest lines for the media attached to one message, for the transcript.
 - (NSString *)threadExportMediaDescriptionForMessage:(NSDictionary *)message {
-    NSString *role = message[@"role"] ?: @"";
+    NSString *role = [self threadExportString:message[@"role"]];
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
     for (NSDictionary *entry in [self selectedThreadMediaManifest]) {
-        NSString *source = [role isEqualToString:@"music"] ? (message[@"entryID"] ?: @"")
+        NSString *videoPath = [self threadExportString:message[@"videoPath"]];
+        NSString *source = [role isEqualToString:@"music"]
+                ? [self threadExportString:message[@"entryID"]]
             : [role isEqualToString:@"musicvideo"]
-                ? (EZAttachmentPath(message[@"videoPath"] ?: @"") ?: (message[@"videoPath"] ?: @""))
-            : [message[@"ttsClipID"] length] ? message[@"ttsClipID"]
-            : [message[@"soundEntryID"] length] ? message[@"soundEntryID"] : @"";
+                ? (EZAttachmentPath(videoPath) ?: videoPath)
+            : [self threadExportString:message[@"ttsClipID"]].length
+                ? message[@"ttsClipID"]
+            : [self threadExportString:message[@"soundEntryID"]].length
+                ? message[@"soundEntryID"] : @"";
         BOOL match = source.length && [entry[@"source"] isEqualToString:source];
         if (match) [lines addObject:[NSString stringWithFormat:@"\U0001F3B5 %@",
                                         [self threadExportManifestLine:entry]]];
@@ -9399,7 +9436,7 @@ static NSString *EZThreadExportTimestampNow(void) {
     for (NSDictionary *entry in entries) {
         [text appendFormat:@"%lu. %@%@\n", (unsigned long)index++,
             [self threadExportManifestLine:entry],
-            [entry[@"when"] length]
+            [self threadExportString:entry[@"when"]].length
                 ? [NSString stringWithFormat:@" \u2022 %@", entry[@"when"]] : @""];
     }
     return text;
@@ -9409,7 +9446,7 @@ static NSString *EZThreadExportTimestampNow(void) {
 - (NSArray<NSURL *> *)selectedThreadMediaURLs {
     NSMutableArray<NSURL *> *urls = [NSMutableArray array];
     for (NSDictionary *entry in [self selectedThreadMediaManifest])
-        if ([entry[@"path"] length]) [urls addObject:[NSURL fileURLWithPath:entry[@"path"]]];
+        if ([self threadExportString:entry[@"path"]].length) [urls addObject:[NSURL fileURLWithPath:entry[@"path"]]];
     return urls;
 }
 
@@ -9632,6 +9669,9 @@ static NSString *EZThreadExportTimestampNow(void) {
                         options:NSBackwardsSearch range:NSMakeRange(0, fit)];
                     if (cut.location != NSNotFound && cut.location > fit / 2) fit = cut.location;
                 }
+                if (fit < remaining.length)
+                    fit = [remaining rangeOfComposedCharacterSequencesForRange:
+                        NSMakeRange(0, fit)].length;
                 NSString *chunk = [remaining substringToIndex:fit];
                 CGFloat chunkHeight = ceil([chunk boundingRectWithSize:CGSizeMake(width - 28, CGFLOAT_MAX)
                     options:NSStringDrawingUsesLineFragmentOrigin attributes:bodyAttrs context:nil].size.height);
@@ -9675,6 +9715,9 @@ static NSString *EZThreadExportTimestampNow(void) {
                         options:NSBackwardsSearch range:NSMakeRange(0, fit)];
                     if (cut.location != NSNotFound && cut.location > 0) fit = cut.location;
                 }
+                if (fit < remaining.length)
+                    fit = [remaining rangeOfComposedCharacterSequencesForRange:
+                        NSMakeRange(0, fit)].length;
                 NSString *chunk = [remaining substringToIndex:fit];
                 [chunk drawInRect:CGRectMake(36, y, 540, available) withAttributes:bodyAttrs];
                 remaining = [[remaining substringFromIndex:fit]
@@ -9734,29 +9777,37 @@ static NSString *EZThreadExportTimestampNow(void) {
 
     NSURL *zipURL = [NSURL fileURLWithPath:[NSTemporaryDirectory()
         stringByAppendingPathComponent:[base stringByAppendingPathExtension:@"zip"]]];
-    [fm removeItemAtURL:zipURL error:nil];
-    SSZipArchive *zip = [[SSZipArchive alloc] initWithPath:zipURL.path];
-    BOOL ok = [zip open];
-    if (ok) {
-        for (NSDictionary *entry in entries) {
-            if (![zip writeFileAtPath:entry[@"path"]
-                         withFileName:entry[@"arc"] withPassword:nil]) { ok = NO; break; }
+    // Compressing songs/videos can take seconds and hundreds of MB;
+    // never on the main thread, where it froze the app until done.
+    NSArray<NSDictionary *> *zipEntries = [entries copy];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSFileManager *bgFM = [NSFileManager defaultManager];
+        [bgFM removeItemAtURL:zipURL error:nil];
+        SSZipArchive *zip = [[SSZipArchive alloc] initWithPath:zipURL.path];
+        BOOL ok = [zip open];
+        if (ok) {
+            for (NSDictionary *entry in zipEntries) {
+                if (![zip writeFileAtPath:entry[@"path"]
+                             withFileName:entry[@"arc"] withPassword:nil]) { ok = NO; break; }
+            }
+            if (![zip close]) ok = NO;
         }
-        if (![zip close]) ok = NO;
-    }
-    [fm removeItemAtPath:staging error:nil];
-    if (!ok) {
-        // Never lose the export to a zip failure: fall back to PDF + files.
-        [self performThreadExportFormat:@"pdf" name:name];
-        return;
-    }
-    UIActivityViewController *share = [[UIActivityViewController alloc]
-        initWithActivityItems:@[zipURL] applicationActivities:nil];
-    if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) {
-        share.popoverPresentationController.sourceView = self.threadSelectionBar;
-        share.popoverPresentationController.sourceRect = self.threadSelectionBar.bounds;
-    }
-    [self presentViewController:share animated:YES completion:nil];
+        [bgFM removeItemAtPath:staging error:nil];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!ok) {
+                // Never lose the export to a zip failure: PDF + files.
+                [self performThreadExportFormat:@"pdf" name:name];
+                return;
+            }
+            UIActivityViewController *share = [[UIActivityViewController alloc]
+                initWithActivityItems:@[zipURL] applicationActivities:nil];
+            if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) {
+                share.popoverPresentationController.sourceView = self.threadSelectionBar;
+                share.popoverPresentationController.sourceRect = self.threadSelectionBar.bounds;
+            }
+            [self presentViewController:share animated:YES completion:nil];
+        });
+    });
 }
 
 - (void)performThreadExportFormat:(NSString *)format name:(NSString *)name {
@@ -9990,7 +10041,7 @@ static NSString *EZThreadExportTimestampNow(void) {
 /// three times was still one step. System/tool lines keep every
 /// occurrence, in order. Persisted steps land in the thread timeline
 /// at the moment they were shown, so restore order matches live order.
-- (void)ez_recordTurnStepText:(NSString *)text
+- (BOOL)ez_recordTurnStepText:(NSString *)text
                          kind:(NSString *)kind
                     timestamp:(NSString *)timestamp
                       persist:(BOOL)persist {
@@ -9998,9 +10049,9 @@ static NSString *EZThreadExportTimestampNow(void) {
         dispatch_async(dispatch_get_main_queue(), ^{
             [self ez_recordTurnStepText:text kind:kind timestamp:timestamp persist:persist];
         });
-        return;
+        return YES;
     }
-    if (![text isKindOfClass:[NSString class]] || text.length == 0) return;
+    if (![text isKindOfClass:[NSString class]] || text.length == 0) return NO;
     BOOL created = NO;
     NSInteger row = [self ez_turnDetailsRowCreatingIfNeeded:&created];
     NSDictionary *entry = self.displayMessages[(NSUInteger)row];
@@ -10012,11 +10063,13 @@ static NSString *EZThreadExportTimestampNow(void) {
             if ([step[@"kind"] isEqualToString:@"thinking"] &&
                 [step[@"text"] isEqualToString:text]) {
                 if (created) [self.chatTableView reloadData];
-                return;
+                return YES;
             }
         }
     }
-    if (steps.count >= 80) return;
+    // Past the cap the caller shows the line standalone; grouping must
+    // never silently swallow a step.
+    if (steps.count >= 80) return NO;
     NSString *ts = timestamp.length ? timestamp : @"";
     if (!ts.length) {
         static NSDateFormatter *fmt;
@@ -10049,7 +10102,7 @@ static NSString *EZThreadExportTimestampNow(void) {
         [self ez_scheduleSystemMessageSave];
     }
 
-    if (self.ez_restoringThread) return;
+    if (self.ez_restoringThread) return YES;
     if (created) {
         [self reloadAndScrollTable];
     } else if (row < [self.chatTableView numberOfRowsInSection:0]) {
@@ -10060,6 +10113,7 @@ static NSString *EZThreadExportTimestampNow(void) {
             [self scrollChatToBottom];
         }
     }
+    return YES;
 }
 
 /// Tap toggles the row between the collapsed chip and the full step
@@ -10209,8 +10263,11 @@ static NSString *EZThreadExportTimestampNow(void) {
     BOOL groupedStep = [role isEqualToString:@"system"] &&
                        self.ez_turnDetailsOpen && !isErrorLine &&
                        ![text containsString:@"[CODE:"];
-    if (groupedStep) {
-        [self ez_recordTurnStepText:text kind:@"turn" timestamp:_ts persist:NO];
+    BOOL groupedRecorded = NO;
+    if (groupedStep &&
+        (groupedRecorded = [self ez_recordTurnStepText:text kind:@"turn"
+                                             timestamp:_ts persist:NO])) {
+        // Grouped into the turn's details row.
     } else if ([text containsString:@"[CODE:"]) {
         [self addMessageSegments:text defaultRole:role];
     } else {
@@ -10243,7 +10300,7 @@ static NSString *EZThreadExportTimestampNow(void) {
         } mutableCopy];
         // Grouped steps carry their kind so a restore puts them back
         // into the turn's details row instead of replaying loose chips.
-        if (groupedStep) systemEvent[@"_kind"] = @"turn";
+        if (groupedRecorded) systemEvent[@"_kind"] = @"turn";
         [self.chatContext addObject:[systemEvent copy]];
         [self ez_scheduleSystemMessageSave];
     }
