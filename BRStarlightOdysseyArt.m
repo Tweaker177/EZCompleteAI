@@ -424,35 +424,56 @@ static void DrawGalaxy(CGContextRef c) {
     DrawSparkle(88, 84, 5.5, HX(0xBFD4FF, .95));
 }
 
-static void DrawHat(CGContextRef c) {
-    // The scatter: a golden warp star ringed by an orbit.
-    RadialFill(c, Disc(50, 50, 48), @[HX(0xFFF1A0, .65), HX(0xFFC83A, .28), HX(0xFF9A1F, 0)], CGPointMake(50, 50), 48);
+static void DrawHatPhase(CGContextRef c, CGFloat phase);
+static void DrawHat(CGContextRef c) { DrawHatPhase(c, 0); }
+
+/// The scatter: a borderless golden warp star, radiant and pulsing.
+/// `phase` 0..1 drives one seamless pulse cycle (glow, rays, slight swell).
+static void DrawHatPhase(CGContextRef c, CGFloat phase) {
+    CGFloat pulse = .5 + .5 * sin(phase * 2 * M_PI);
+    // Radiant halo, breathing with the pulse.
+    RadialFill(c, Disc(50, 50, 50), @[HX(0xFFFFFF, .55 + .35 * pulse), HX(0xFFF1A0, .75), HX(0xFFC83A, .35 + .25 * pulse), HX(0xFF9A1F, 0)], CGPointMake(50, 50), 50);
+    // Light rays fanning out behind the star, slowly turning.
+    CGContextSaveGState(c);
+    CGContextTranslateCTM(c, 50, 52);
+    CGContextRotateCTM(c, phase * M_PI / 6.0);
+    for (int i = 0; i < 12; i++) {
+        CGFloat a = i * M_PI / 6.0;
+        CGFloat len = (i % 2 == 0 ? 46 : 36) + 4 * pulse;
+        Line(cos(a) * 14, sin(a) * 14, cos(a) * len, sin(a) * len, HX(0xFFE98A, .16 + .30 * pulse), i % 2 == 0 ? 3.4 : 2.2);
+    }
+    CGContextRestoreGState(c);
     CGContextSaveGState(c);
     CGContextTranslateCTM(c, 50, 50);
     CGContextRotateCTM(c, -24 * M_PI / 180.0);
-    Stroke(Oval(-44, -12, 88, 24), HX(0x7FE9FF, .8), 1.6);
+    Stroke(Oval(-44, -12, 88, 24), HX(0x9FF0FF, .75 + .25 * pulse), 1.6 + .7 * pulse);
     CGContextRestoreGState(c);
+    // Star swells a touch at the top of the pulse. No border stroke.
+    CGContextSaveGState(c);
+    CGContextTranslateCTM(c, 50, 52);
+    CGFloat swell = 1.0 + .045 * pulse;
+    CGContextScaleCTM(c, swell, swell);
+    CGContextTranslateCTM(c, -50, -52);
     UIBezierPath *star = StarPath(50, 52, 38, 16, 5, 0);
-    LinearFill(c, star, @[HEX(0xFFF6B8), HEX(0xFFC83A), HEX(0xD98E10)], CGPointMake(30, 14), CGPointMake(70, 90));
-    Stroke([star copy], HEX(0x7A4A00), 1.6);
+    LinearFill(c, star, @[HEX(0xFFFFFF), HEX(0xFFF6B8), HEX(0xFFD94A), HEX(0xFFB81F)], CGPointMake(30, 14), CGPointMake(70, 90));
     UIBezierPath *facet = StarPath(50, 52, 24, 10, 5, 0);
-    LinearFill(c, facet, @[HEX(0xFFFFFF), HEX(0xFFE48F)], CGPointMake(36, 30), CGPointMake(64, 72));
+    LinearFill(c, facet, @[HEX(0xFFFFFF), HEX(0xFFFBD0)], CGPointMake(36, 30), CGPointMake(64, 72));
     for (int i = 0; i < 5; i++) {
         CGFloat a = (-90 + i * 72) * M_PI / 180.0;
-        Line(50, 52, 50 + cos(a) * 36, 52 + sin(a) * 36, HX(0x9A6A08, .45), .8);
+        Line(50, 52, 50 + cos(a) * 36, 52 + sin(a) * 36, HX(0xD98E10, .35), .8);
     }
-    RadialFill(c, Disc(50, 52, 6), @[HEX(0xFFFFFF), HEX(0x7FE9FF), HEX(0x2A86B8)], CGPointMake(48, 50), 8);
-    Stroke(Disc(50, 52, 6), HEX(0x7A4A00), .9);
+    RadialFill(c, Disc(50, 52, 6.5), @[HEX(0xFFFFFF), HEX(0xBFF4FF), HEX(0x4AC8F0)], CGPointMake(48, 50), 9);
+    CGContextRestoreGState(c);
     CGContextSaveGState(c);
     CGContextTranslateCTM(c, 50, 50);
     CGContextRotateCTM(c, -24 * M_PI / 180.0);
     UIBezierPath *front = [UIBezierPath bezierPathWithArcCenter:CGPointZero radius:1 startAngle:0 endAngle:M_PI clockwise:YES];
     [front applyTransform:CGAffineTransformMakeScale(44, 12)];
-    Stroke(front, HX(0xBFF4FF, .95), 1.8);
-    Fill(Disc(44, 0, 3), HEX(0xFFFFFF));
+    Stroke(front, HX(0xD8FAFF, .9 + .1 * pulse), 1.8 + .6 * pulse);
+    Fill(Disc(44, 0, 3 + .8 * pulse), HEX(0xFFFFFF));
     CGContextRestoreGState(c);
-    DrawSparkle(12, 18, 6.5, HX(0xFFFFFF, .95));
-    DrawSparkle(90, 80, 5.5, HX(0xFFF6C4, .95));
+    DrawSparkle(12, 18, 5.5 + 2 * pulse, HX(0xFFFFFF, .95));
+    DrawSparkle(90, 80, 4.5 + 2 * (1 - pulse), HX(0xFFF6C4, .95));
 }
 
 #pragma mark - Public API
@@ -486,6 +507,22 @@ static NSCache<NSString *, UIImage *> *ArtCache(void) {
     NSString *key = [NSString stringWithFormat:@"s%d-%.0fx%.0f", (int)symbol, size.width, size.height];
     UIImage *cached = [ArtCache() objectForKey:key];
     if (cached) return cached;
+    // The scatter pulses: hand UIImageView an animated image (the same
+    // mechanism a GIF decodes to) so it radiates wherever it lands.
+    if (symbol == SOSymbolHat && !UIAccessibilityIsReduceMotionEnabled()) {
+        NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:16];
+        UIGraphicsImageRenderer *fr = [[UIGraphicsImageRenderer alloc] initWithSize:size];
+        for (int i = 0; i < 16; i++) {
+            CGFloat phase = i / 16.0;
+            [frames addObject:[fr imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+                CGContextScaleCTM(ctx.CGContext, size.width / 100.0, size.height / 100.0);
+                DrawHatPhase(ctx.CGContext, phase);
+            }]];
+        }
+        UIImage *animated = [UIImage animatedImageWithImages:frames duration:1.6];
+        [ArtCache() setObject:animated forKey:key];
+        return animated;
+    }
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         CGContextRef c = ctx.CGContext;
@@ -511,6 +548,22 @@ static NSCache<NSString *, UIImage *> *ArtCache(void) {
     NSString *key = [NSString stringWithFormat:@"card-%.0fx%.0f", size.width, size.height];
     UIImage *cached = [ArtCache() objectForKey:key];
     if (cached) return cached;
+    // The scatter pulses: hand UIImageView an animated image (the same
+    // mechanism a GIF decodes to) so it radiates wherever it lands.
+    if (symbol == SOSymbolHat && !UIAccessibilityIsReduceMotionEnabled()) {
+        NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:16];
+        UIGraphicsImageRenderer *fr = [[UIGraphicsImageRenderer alloc] initWithSize:size];
+        for (int i = 0; i < 16; i++) {
+            CGFloat phase = i / 16.0;
+            [frames addObject:[fr imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+                CGContextScaleCTM(ctx.CGContext, size.width / 100.0, size.height / 100.0);
+                DrawHatPhase(ctx.CGContext, phase);
+            }]];
+        }
+        UIImage *animated = [UIImage animatedImageWithImages:frames duration:1.6];
+        [ArtCache() setObject:animated forKey:key];
+        return animated;
+    }
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         CGContextRef c = ctx.CGContext;
