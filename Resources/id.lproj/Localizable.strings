@@ -573,6 +573,14 @@
 "EZFileExplorer.ExportPaywallTitle" = "Pembelian Diperlukan";
 "EZFileExplorer.ExportPaywallViewStore" = "Lihat Toko";
 "EZFileExplorer.Folder" = "Folder";
+"EZFileExplorer.Folder.PhotoGallery" = "Galeri Foto";
+"EZFileExplorer.Folder.Chats" = "Obrolan";
+"EZFileExplorer.Folder.Inbox" = "Kotak Masuk";
+"EZFileExplorer.Folder.VoiceLibrary" = "Pustaka Suara";
+"EZFileExplorer.Folder.Sounds" = "Suara";
+"EZFileExplorer.Folder.Music" = "Musik";
+"EZFileExplorer.Folder.Attachments" = "Lampiran";
+"EZFileExplorer.Folder.Games" = "Game";
 "EZFileExplorer.GetInfo" = "Info";
 "EZFileExplorer.Info.Bytes" = "%@ byte";
 "EZFileExplorer.Info.Calculating" = "Menghitung…";

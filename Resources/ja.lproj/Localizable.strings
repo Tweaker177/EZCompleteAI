@@ -533,6 +533,14 @@
 "EZFileExplorer.ExportPaywallTitle" = "購入が必要です";
 "EZFileExplorer.ExportPaywallViewStore" = "ストアを見る";
 "EZFileExplorer.Folder" = "フォルダ";
+"EZFileExplorer.Folder.PhotoGallery" = "フォトギャラリー";
+"EZFileExplorer.Folder.Chats" = "チャット";
+"EZFileExplorer.Folder.Inbox" = "受信トレイ";
+"EZFileExplorer.Folder.VoiceLibrary" = "ボイスライブラリ";
+"EZFileExplorer.Folder.Sounds" = "サウンド";
+"EZFileExplorer.Folder.Music" = "ミュージック";
+"EZFileExplorer.Folder.Attachments" = "添付ファイル";
+"EZFileExplorer.Folder.Games" = "ゲーム";
 "EZFileExplorer.GetInfo" = "情報を見る";
 "EZFileExplorer.Info.Bytes" = "%@バイト";
 "EZFileExplorer.Info.Calculating" = "計算中…";
