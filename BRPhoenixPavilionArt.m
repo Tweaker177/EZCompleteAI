@@ -592,14 +592,16 @@ static NSCache<NSString *, UIImage *> *ArtCache(void) {
 }
 
 /// Bundled symbol art (Resources/PickerArt/phoenix-<name>.jpg.b64), decoded once.
+static NSMutableDictionary<NSNumber *, id> *BundledSymbolImages;
 static UIImage *BundledSymbolImage(PPSymbol symbol) {
-    static NSMutableDictionary<NSNumber *, id> *images;
+    NSMutableDictionary<NSNumber *, id> *images = BundledSymbolImages;
     static NSArray<NSString *> *names;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        images = [NSMutableDictionary dictionary];
+        BundledSymbolImages = [NSMutableDictionary dictionary];
         names = @[@"envelope", @"tea", @"peony", @"pagoda", @"crane", @"ruyi", @"coins", @"phoenix", @"hat"];
     });
+    images = BundledSymbolImages;
     if (symbol < 0 || symbol >= (PPSymbol)names.count) return nil;
     NSNumber *key = @(symbol);
     @synchronized (images) {
@@ -701,6 +703,11 @@ static UIImage *BundledSymbolImage(PPSymbol symbol) {
     return image;
 }
 
-+ (void)purgeCache { [ArtCache() removeAllObjects]; }
++ (void)purgeCache {
+    [ArtCache() removeAllObjects];
+    // The decoded bundled tiles are the big retention; purge must drop
+    // them too, not just the rendered-size cache.
+    @synchronized (BundledSymbolImages) { [BundledSymbolImages removeAllObjects]; }
+}
 
 @end

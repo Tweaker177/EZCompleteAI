@@ -255,8 +255,11 @@ static NSArray<AVAudioPlayer *> *LoadRaceCarPlayers(NSString *base, NSInteger co
     // Same bytes already cached from an earlier prepare: keep them
     // instead of rewriting on every entry to the machine.
     NSDictionary *cached = [[NSFileManager defaultManager] attributesOfItemAtPath:outPath error:nil];
-    if ([cached[NSFileSize] unsignedLongLongValue] != mp3.length &&
-        ![mp3 writeToFile:outPath atomically:YES]) return nil;
+    // Byte-compare, not size-only: a same-length updated sample in a
+    // later app version must replace the stale cached copy.
+    BOOL cacheCurrent = [cached[NSFileSize] unsignedLongLongValue] == mp3.length &&
+        [[NSData dataWithContentsOfFile:outPath] isEqualToData:mp3];
+    if (!cacheCurrent && ![mp3 writeToFile:outPath atomically:YES]) return nil;
     NSURL *url = [NSURL fileURLWithPath:outPath];
     NSMutableArray<AVAudioPlayer *> *players = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
     for (NSInteger i = 0; i < count; i++) {

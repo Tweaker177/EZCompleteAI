@@ -613,6 +613,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 @property (nonatomic, strong) NSArray<AVAudioPlayer *> *scatterPlayers;
 @property (nonatomic, strong) AVAudioPlayer *themeTrackPlayer;
 @property (nonatomic) BOOL themeTrackLoading;
+@property (nonatomic, strong) NSURLSessionDownloadTask *themeTrackTask;
 @property (nonatomic) NSInteger voiceCursor;
 @property (nonatomic) BOOL ready, preparing, themeWanted, themeBonus, ducked, themePausedByBackground;
 @property (nonatomic) NSInteger rollLevel;
@@ -635,6 +636,10 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidEnterBackground:) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidBecomeActive:) name:UIApplicationDidBecomeActiveNotification object:nil];
     self.muted = !BRSlotSoundEnabled();
+    // The recorded theme can start playing before buildEngine runs;
+    // set the session category first so it never plays under the
+    // SoloAmbient default (silent switch / interrupting other audio).
+    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
     [self prepareThemeTrackIfNeeded];
     self.preparing = YES;
     self.format = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatFloat32 sampleRate:kSR channels:1 interleaved:NO];
@@ -734,6 +739,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 - (void)shutdown {
     self.preparing = NO; self.ready = NO; self.themeWanted = NO;
     [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [self.themeTrackTask cancel]; self.themeTrackTask = nil; self.themeTrackLoading = NO;
     [self.themeNode stop]; [self.rollNode stop]; [self.themeTrackPlayer stop];
     for (AVAudioPlayer *player in self.scatterPlayers) [player stop];
     for (AVAudioPlayerNode *node in self.voices) [node stop];
@@ -741,9 +747,34 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     self.engine = nil; self.voices = nil; self.themeNode = nil; self.rollNode = nil; self.scatterPlayers = nil; self.themeTrackPlayer = nil;
 }
 
-- (void)setMuted:(BOOL)muted { _muted = muted; self.engine.mainMixerNode.outputVolume = muted ? 0 : 1; if (muted) { for (AVAudioPlayer *player in self.scatterPlayers) [player stop]; [self.themeTrackPlayer pause]; } }
+- (void)setMuted:(BOOL)muted {
+    _muted = muted;
+    self.engine.mainMixerNode.outputVolume = muted ? 0 : 1;
+    if (muted) {
+        for (AVAudioPlayer *player in self.scatterPlayers) [player stop];
+        [self.themeTrackPlayer pause];
+    } else if (self.themeWanted && !self.themePausedByBackground &&
+               self.themeTrackPlayer && !self.themeTrackPlayer.isPlaying) {
+        // Unmuting must resume the recorded theme; pausing it on mute
+        // otherwise silences it until the next startThemeBonus:.
+        [self.themeTrackPlayer play];
+    }
+}
 
-- (void)br_soundSettingChanged:(NSNotification *)note { BOOL enabled = BRSlotSoundEnabled(); self.muted = !enabled; if (!enabled) { [self stopTheme]; [self stopDrumRoll]; } }
+- (void)br_soundSettingChanged:(NSNotification *)note {
+    BOOL enabled = BRSlotSoundEnabled();
+    self.muted = !enabled;
+    if (!enabled) {
+        // Pause, don't stopTheme: themeWanted must survive so turning
+        // sound back on resumes the theme where it left off.
+        [self.themeNode pause];
+        [self.themeTrackPlayer pause];
+        [self stopDrumRoll];
+    } else if (self.themeWanted && !self.themePausedByBackground) {
+        if (self.themeTrackPlayer) { if (!self.themeTrackPlayer.isPlaying) [self.themeTrackPlayer play]; }
+        else [self.themeNode play];
+    }
+}
 // The app's audio background mode (kept for music) would otherwise keep
 // the slot theme looping on the lock screen. Pause the loops when the app
 // backgrounds, and resume the theme on return if it is still wanted.
@@ -785,27 +816,31 @@ static NSString *const kBRPenguinThemeTrackURL = @"https://spuoimtqofhbdzosrbng.
     return [caches URLByAppendingPathComponent:@"penguin-parade-theme.m4a"];
 }
 
-- (void)loadThemeTrackFromURL:(NSURL *)url {
+- (BOOL)loadThemeTrackFromURL:(NSURL *)url {
     NSError *error = nil;
     AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:&error];
-    if (!player) return;
+    if (!player || player.duration <= 0) return NO;
     player.numberOfLoops = -1;
     player.volume = self.ducked ? 0.15f : 0.45f;
     [player prepareToPlay];
     self.themeTrackPlayer = player;
-    if (self.themeWanted && !self.muted && BRSlotSoundEnabled()) {
-        [self.themeNode stop];
-        [player play];
+    // Never start playback from a download that finished while the app
+    // is backgrounded; br_appDidBecomeActive: resumes it on return.
+    if (self.themeWanted && !self.muted && !self.themePausedByBackground &&
+        UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
+        BRSlotSoundEnabled()) {
+        if ([player play]) [self.themeNode stop];
     }
+    return YES;
 }
 
 - (void)prepareThemeTrackIfNeeded {
     if (self.foundrySound || self.themeTrackPlayer || self.themeTrackLoading) return;
+    if (!BRSlotSoundEnabled()) return; // startThemeBonus: retries when sound is on
     NSURL *cacheURL = [self themeTrackCacheURL];
     NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:cacheURL.path error:nil];
     if ([attrs[NSFileSize] unsignedLongLongValue] > 100000) {
-        [self loadThemeTrackFromURL:cacheURL];
-        if (self.themeTrackPlayer) return;
+        if ([self loadThemeTrackFromURL:cacheURL]) return;
         [[NSFileManager defaultManager] removeItemAtURL:cacheURL error:nil];
     }
     self.themeTrackLoading = YES;
@@ -814,13 +849,23 @@ static NSString *const kBRPenguinThemeTrackURL = @"https://spuoimtqofhbdzosrbng.
         completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
             __strong typeof(weakSelf) self = weakSelf;
             if (!self) return;
-            self.themeTrackLoading = NO;
             NSHTTPURLResponse *http = [response isKindOfClass:[NSHTTPURLResponse class]] ? (NSHTTPURLResponse *)response : nil;
-            if (error || !location || (http && http.statusCode != 200)) return;
-            [[NSFileManager defaultManager] removeItemAtURL:cacheURL error:nil];
-            if (![[NSFileManager defaultManager] moveItemAtURL:location toURL:cacheURL error:nil]) return;
-            dispatch_async(dispatch_get_main_queue(), ^{ [self loadThemeTrackFromURL:cacheURL]; });
+            BOOL moved = NO;
+            if (!error && location && (!http || http.statusCode == 200)) {
+                [[NSFileManager defaultManager] removeItemAtURL:cacheURL error:nil];
+                moved = [[NSFileManager defaultManager] moveItemAtURL:location toURL:cacheURL error:nil];
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                self.themeTrackLoading = NO;
+                self.themeTrackTask = nil;
+                // A bad download must not stay cached: delete it so the
+                // next entry retries instead of looping on a corrupt file.
+                if (moved && ![self loadThemeTrackFromURL:cacheURL]) {
+                    [[NSFileManager defaultManager] removeItemAtURL:cacheURL error:nil];
+                }
+            });
         }];
+    self.themeTrackTask = task;
     [task resume];
 }
 
@@ -830,10 +875,13 @@ static NSString *const kBRPenguinThemeTrackURL = @"https://spuoimtqofhbdzosrbng.
     [self prepareThemeTrackIfNeeded];
     if (self.themeTrackPlayer) {
         // The recorded theme keeps playing through the bonus; never restart it.
-        [self.themeNode stop];
         self.themeTrackPlayer.volume = self.ducked ? 0.15f : 0.45f;
-        if (!self.themeTrackPlayer.isPlaying) [self.themeTrackPlayer play];
-        return;
+        if (self.themeTrackPlayer.isPlaying || [self.themeTrackPlayer play]) {
+            [self.themeNode stop];
+            return;
+        }
+        // Playback refused (interrupted/inactive session): fall through
+        // to the synthesized theme instead of going silent.
     }
     AVAudioPCMBuffer *buffer = self.buffers[bonus ? @"bonusTheme" : @"theme"];
     if (!self.ready || !buffer || !self.engine.isRunning) return;
