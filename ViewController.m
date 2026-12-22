@@ -10929,6 +10929,28 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             clean[@"source_start_seconds"] = entry[@"source_start_seconds"];
         }
         if ([entry[@"lyric"] isKindOfClass:[NSString class]]) clean[@"lyric"] = entry[@"lyric"];
+        if ([entry[@"lyric_start_seconds"] isKindOfClass:[NSNumber class]]) {
+            clean[@"lyric_start_seconds"] = entry[@"lyric_start_seconds"];
+        }
+        if ([entry[@"lyric_end_seconds"] isKindOfClass:[NSNumber class]]) {
+            clean[@"lyric_end_seconds"] = entry[@"lyric_end_seconds"];
+        }
+        if ([entry[@"captions"] isKindOfClass:[NSArray class]]) {
+            NSMutableArray *captions = [NSMutableArray array];
+            for (NSDictionary *caption in entry[@"captions"]) {
+                if (captions.count >= 300 ||
+                    ![caption isKindOfClass:[NSDictionary class]] ||
+                    ![caption[@"text"] isKindOfClass:[NSString class]] ||
+                    ![caption[@"start_seconds"] isKindOfClass:[NSNumber class]] ||
+                    ![caption[@"end_seconds"] isKindOfClass:[NSNumber class]]) continue;
+                [captions addObject:@{
+                    @"text": caption[@"text"],
+                    @"start_seconds": caption[@"start_seconds"],
+                    @"end_seconds": caption[@"end_seconds"],
+                }];
+            }
+            if (captions.count) clean[@"captions"] = captions;
+        }
         [timeline addObject:clean];
         if (![sources containsObject:absolute]) [sources addObject:absolute];
     }

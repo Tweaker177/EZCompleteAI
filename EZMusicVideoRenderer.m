@@ -272,6 +272,152 @@ static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFlo
     CGContextRestoreGState(context);
 }
 
+
+// Lyric captions: the sung line for this moment, bottom-center in a
+// translucent pill above the watermark. Caption timing is independent
+// of the visual timeline (one visual can span several lyric lines, and
+// the first visual may hold through an intro before singing starts),
+// so captions carry their own start/end from transcription or from
+// timestamped lyrics. Text wraps at full size, never truncates; only
+// a very long line steps the font down, and only until it fits.
+static NSString *EZMusicVideoCaptionText(NSString *raw) {
+    if (![raw isKindOfClass:[NSString class]]) return @"";
+    NSString *text = [raw stringByTrimmingCharactersInSet:
+        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    // Drop section markers ([Chorus], [Bridge]...) — structure, not sung.
+    while ([text hasPrefix:@"["]) {
+        NSRange close = [text rangeOfString:@"]"];
+        if (close.location == NSNotFound || close.location > 40) break;
+        text = [[text substringFromIndex:close.location + 1]
+            stringByTrimmingCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    }
+    return text;
+}
+
+static CGFloat EZMusicVideoCaptionLineWidth(NSString *line, CTFontRef font) {
+    if (!line.length || !font) return 0;
+    NSDictionary *attrs = @{(id)kCTFontAttributeName: (__bridge id)font};
+    NSAttributedString *text = [[NSAttributedString alloc]
+        initWithString:line attributes:attrs];
+    CTLineRef ctLine = CTLineCreateWithAttributedString(
+        (__bridge CFAttributedStringRef)text);
+    if (!ctLine) return 0;
+    CGFloat width = (CGFloat)CTLineGetTypographicBounds(ctLine, NULL, NULL, NULL);
+    CFRelease(ctLine);
+    return width;
+}
+
+static NSArray<NSString *> *EZMusicVideoCaptionWrap(NSString *text,
+                                                    CGFloat fontSize,
+                                                    CGFloat maxWidth) {
+    CTFontRef font = CTFontCreateWithName(CFSTR("Helvetica-Bold"), fontSize, NULL);
+    if (!font) return @[text];
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    NSString *current = @"";
+    for (NSString *word in [text componentsSeparatedByCharactersInSet:
+             [NSCharacterSet whitespaceCharacterSet]]) {
+        if (!word.length) continue;
+        NSString *piece = word;
+        // A single word wider than the pill splits by character rather
+        // than truncating.
+        while (EZMusicVideoCaptionLineWidth(piece, font) > maxWidth &&
+               piece.length > 1) {
+            NSUInteger cut = piece.length - 1;
+            while (cut > 1 && EZMusicVideoCaptionLineWidth(
+                       [piece substringToIndex:cut], font) > maxWidth) cut--;
+            if (current.length) { [lines addObject:current]; current = @""; }
+            [lines addObject:[piece substringToIndex:cut]];
+            piece = [piece substringFromIndex:cut];
+        }
+        NSString *candidate = current.length
+            ? [NSString stringWithFormat:@"%@ %@", current, piece] : piece;
+        if (current.length &&
+            EZMusicVideoCaptionLineWidth(candidate, font) > maxWidth) {
+            [lines addObject:current];
+            current = piece;
+        } else {
+            current = candidate;
+        }
+    }
+    if (current.length) [lines addObject:current];
+    CFRelease(font);
+    return lines.count ? lines : @[text];
+}
+
+static void EZDrawMusicVideoCaption(CGContextRef context, CGRect bounds,
+                                    NSString *rawText, CGFloat alpha,
+                                    NSMutableDictionary *layoutCache) {
+    NSString *text = EZMusicVideoCaptionText(rawText);
+    if (!context || !text.length || alpha <= 0.01) return;
+    NSString *cacheKey = [NSString stringWithFormat:@"%.0fx%.0f|%@",
+        bounds.size.width, bounds.size.height, text];
+    NSDictionary *layout = layoutCache[cacheKey];
+    if (!layout) {
+        CGFloat maxTextWidth = MAX(120.0, bounds.size.width - 76.0);
+        CGFloat fontSize = MIN(36.0, MAX(26.0,
+            MIN(bounds.size.width, bounds.size.height) * 0.0625));
+        NSArray<NSString *> *lines = EZMusicVideoCaptionWrap(text, fontSize, maxTextWidth);
+        while (fontSize > 20.0 &&
+               (lines.count > 4 ||
+                lines.count * fontSize * 1.25 > bounds.size.height * 0.34)) {
+            fontSize -= 2.0;
+            lines = EZMusicVideoCaptionWrap(text, fontSize, maxTextWidth);
+        }
+        layout = @{@"lines": lines, @"fontSize": @(fontSize)};
+        layoutCache[cacheKey] = layout;
+    }
+    NSArray<NSString *> *lines = layout[@"lines"];
+    CGFloat fontSize = [layout[@"fontSize"] doubleValue];
+    CTFontRef font = CTFontCreateWithName(CFSTR("Helvetica-Bold"), fontSize, NULL);
+    if (!font) return;
+    CGFloat lineHeight = fontSize * 1.25;
+    CGFloat textWidth = 0;
+    for (NSString *line in lines) {
+        textWidth = MAX(textWidth, EZMusicVideoCaptionLineWidth(line, font));
+    }
+    CGFloat pillWidth = MIN(bounds.size.width - 32.0, textWidth + 36.0);
+    CGFloat pillHeight = lines.count * lineHeight + 22.0;
+    // Bottom-left origin: sit above the watermark line at the bottom edge.
+    CGRect pill = CGRectMake(CGRectGetMidX(bounds) - pillWidth / 2.0,
+                             CGRectGetMinY(bounds) + 54.0,
+                             pillWidth, pillHeight);
+    CGContextSaveGState(context);
+    CGContextSetAlpha(context, MIN(1.0, MAX(0.0, alpha)));
+    CGPathRef pillPath = [UIBezierPath bezierPathWithRoundedRect:pill
+                                                    cornerRadius:16.0].CGPath;
+    CGContextAddPath(context, pillPath);
+    CGContextSetRGBFillColor(context, 0.02, 0.02, 0.05, 0.58);
+    CGContextFillPath(context);
+    CGContextAddPath(context, pillPath);
+    CGContextSetRGBStrokeColor(context, 1.0, 0.78, 0.20, 0.35);
+    CGContextSetLineWidth(context, 1.0);
+    CGContextStrokePath(context);
+    CGContextSetShadowWithColor(context, CGSizeMake(0, -1), 3.0,
+        [UIColor colorWithWhite:0 alpha:0.8].CGColor);
+    CGFloat ascent = CTFontGetAscent(font);
+    for (NSUInteger i = 0; i < lines.count; i++) {
+        NSString *line = lines[i];
+        NSDictionary *attrs = @{
+            (id)kCTFontAttributeName: (__bridge id)font,
+            (id)kCTForegroundColorAttributeName: (__bridge id)UIColor.whiteColor.CGColor,
+        };
+        NSAttributedString *attributed = [[NSAttributedString alloc]
+            initWithString:line attributes:attrs];
+        CTLineRef ctLine = CTLineCreateWithAttributedString(
+            (__bridge CFAttributedStringRef)attributed);
+        if (!ctLine) continue;
+        CGFloat width = (CGFloat)CTLineGetTypographicBounds(ctLine, NULL, NULL, NULL);
+        CGFloat baseline = CGRectGetMaxY(pill) - 11.0 - ascent - i * lineHeight;
+        CGContextSetTextPosition(context,
+            CGRectGetMidX(pill) - width / 2.0, baseline);
+        CTLineDraw(ctLine, context);
+        CFRelease(ctLine);
+    }
+    CGContextRestoreGState(context);
+    CFRelease(font);
+}
+
 // Canvas follows the prevailing input aspect: a landscape-majority set
 // renders landscape, portrait renders portrait, square renders square.
 // Sources are probed UPRIGHT (EXIF/content-corrected image size, video
@@ -456,6 +602,9 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             NSMutableArray<NSNumber *> *durations = [NSMutableArray array];
             NSMutableArray<NSNumber *> *entryStarts = [NSMutableArray array];
             NSMutableArray<NSNumber *> *entrySourceStarts = [NSMutableArray array];
+            // Caption segments ride the timeline (planner attaches the
+            // full segment list; direct entries may carry one lyric).
+            NSMutableArray<NSDictionary *> *captions = [NSMutableArray array];
             if (timeline.count) {
                 NSMutableArray<NSDictionary *> *sorted = [NSMutableArray array];
                 for (NSDictionary *entry in timeline) {
@@ -516,6 +665,41 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                     double sourceStart = [entry[@"source_start_seconds"] respondsToSelector:@selector(doubleValue)]
                         ? MAX(0.0, [entry[@"source_start_seconds"] doubleValue]) : 0;
                     [entrySourceStarts addObject:@(sourceStart)];
+                    NSArray *entryCaptions = [entry[@"captions"] isKindOfClass:[NSArray class]]
+                        ? entry[@"captions"] : nil;
+                    for (NSDictionary *caption in entryCaptions) {
+                        if (![caption isKindOfClass:[NSDictionary class]]) continue;
+                        NSString *captionText = EZMusicVideoCaptionText(
+                            [caption[@"text"] isKindOfClass:[NSString class]]
+                                ? caption[@"text"] : caption[@"lyric"]);
+                        if (!captionText.length) continue;
+                        id startValue = caption[@"start_seconds"] ?: caption[@"start"];
+                        id endValue = caption[@"end_seconds"] ?: caption[@"end"];
+                        double captionStart = [startValue respondsToSelector:@selector(doubleValue)]
+                            ? MAX(0.0, [startValue doubleValue]) : start;
+                        double captionEnd = [endValue respondsToSelector:@selector(doubleValue)]
+                            ? [endValue doubleValue] : captionStart + duration;
+                        if (captionEnd > captionStart) {
+                            [captions addObject:@{@"start": @(captionStart),
+                                @"end": @(captionEnd), @"text": captionText}];
+                        }
+                    }
+                    if (!entryCaptions.count) {
+                        NSString *lyric = EZMusicVideoCaptionText(entry[@"lyric"]);
+                        if (lyric.length) {
+                            double lyricStart = [entry[@"lyric_start_seconds"]
+                                    respondsToSelector:@selector(doubleValue)]
+                                ? MAX(0.0, [entry[@"lyric_start_seconds"] doubleValue]) : start;
+                            double lyricEnd = [entry[@"lyric_end_seconds"]
+                                    respondsToSelector:@selector(doubleValue)]
+                                ? [entry[@"lyric_end_seconds"] doubleValue]
+                                : lyricStart + duration;
+                            if (lyricEnd > lyricStart) {
+                                [captions addObject:@{@"start": @(lyricStart),
+                                    @"end": @(lyricEnd), @"text": lyric}];
+                            }
+                        }
+                    }
                     cursorStart = start;
                 }
             }
@@ -541,6 +725,11 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 cycleDuration = MAX(cycleDuration, entryStarts[i].doubleValue + durations[i].doubleValue);
             }
             if (cycleDuration <= 0) cycleDuration = stillSeconds;
+            [captions sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+                double av = [a[@"start"] doubleValue], bv = [b[@"start"] doubleValue];
+                return av < bv ? NSOrderedAscending : av > bv ? NSOrderedDescending : NSOrderedSame;
+            }];
+            NSMutableDictionary *captionLayoutCache = [NSMutableDictionary dictionary];
             NSMutableArray *generators = [NSMutableArray array];
             NSMutableArray<NSNumber *> *stillImageFlags = [NSMutableArray array];
             for (NSString *path in entryPaths) {
@@ -697,6 +886,23 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                     }
                 } else {
                     EZDrawMusicVideoImage(context, image, canvas, isStillImage, motionProgress, sourceIndex, 1.0);
+                }
+                // Captions follow absolute song time, not the visual
+                // cycle: a timeline shorter than the track loops its
+                // visuals but must not re-sing the opening lines.
+                for (NSDictionary *caption in captions) {
+                    double captionStart = [caption[@"start"] doubleValue];
+                    double captionEnd = [caption[@"end"] doubleValue];
+                    if (timeline < captionStart) break;
+                    if (timeline >= captionEnd) continue;
+                    double fade = MIN(0.18, (captionEnd - captionStart) / 3.0);
+                    double captionAlpha = fade > 0
+                        ? MIN(1.0, MIN((timeline - captionStart) / fade,
+                                       (captionEnd - timeline) / fade))
+                        : 1.0;
+                    EZDrawMusicVideoCaption(context, canvas, caption[@"text"],
+                        (CGFloat)MAX(0.0, captionAlpha), captionLayoutCache);
+                    break;
                 }
                 EZDrawMusicVideoWatermark(context, canvas,
                     EZMusicVideoWatermarkAlpha(timeline, seconds));
@@ -936,6 +1142,22 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
     return candidates;
 }
 
++ (NSArray<NSDictionary *> *)ez_captionsFromSegments:(NSArray<NSDictionary *> *)segments {
+    NSMutableArray *captions = [NSMutableArray array];
+    for (NSDictionary *segment in segments) {
+        NSString *text = EZMusicVideoCaptionText(segment[@"text"]);
+        double start = [segment[@"start"] respondsToSelector:@selector(doubleValue)]
+            ? MAX(0.0, [segment[@"start"] doubleValue]) : 0;
+        double end = [segment[@"end"] respondsToSelector:@selector(doubleValue)]
+            ? [segment[@"end"] doubleValue] : start + 4;
+        if (text.length && end > start) {
+            [captions addObject:@{@"start_seconds": @(start),
+                @"end_seconds": @(end), @"text": text}];
+        }
+    }
+    return captions;
+}
+
 + (NSArray<NSDictionary *> *)ez_fallbackTimeline:(NSArray<NSDictionary *> *)segments
                                       candidates:(NSArray<NSDictionary *> *)candidates
                                      absoluteMap:(NSDictionary<NSString *, NSString *> *)absoluteMap {
@@ -978,9 +1200,18 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         id bestPath = [candidates[bestIndex] isKindOfClass:[NSDictionary class]]
             ? candidates[bestIndex][@"path"] : nil;
         NSString *path = [bestPath isKindOfClass:[NSString class]] ? absoluteMap[bestPath] : nil;
-        if (path) [timeline addObject:@{@"path": path, @"start_seconds": @(start),
-            @"duration_seconds": @(MAX(0.5, end - start)),
-            @"lyric": [segment[@"text"] isKindOfClass:[NSString class]] ? segment[@"text"] : @""}];
+        if (path) {
+            NSMutableDictionary *entry = [NSMutableDictionary dictionaryWithDictionary:
+                @{@"path": path, @"start_seconds": @(start),
+                  @"duration_seconds": @(MAX(0.5, end - start)),
+                  @"lyric": [segment[@"text"] isKindOfClass:[NSString class]] ? segment[@"text"] : @"",
+                  @"lyric_start_seconds": @(start),
+                  @"lyric_end_seconds": @(MAX(end, start + 0.5))}];
+            if (!timeline.count) {
+                entry[@"captions"] = [self ez_captionsFromSegments:segments];
+            }
+            [timeline addObject:entry];
+        }
     }
     return timeline.count ? timeline : nil;
 }
@@ -1001,7 +1232,8 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         @"objects from candidate summaries/tags; use videos for motion/energy lines. Cover the song "
         @"from 0 seconds with no gaps, each entry 1.5-8 seconds unless a lyric phrase needs longer, "
         @"start_seconds exactly on segment starts where possible, duration_seconds until the next cut. "
-        @"Reuse a visual only for a repeated chorus. Only use candidate paths exactly as given.\n%@",
+        @"Reuse a visual only for a repeated chorus. Only use candidate paths exactly as given. "
+        @"Set each entry's lyric to the exact segment text sung at its start.\n%@",
         payloadText];
     NSDictionary *body = @{
         @"model": @"gpt-6-luna",
@@ -1031,6 +1263,27 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                     ? entry[@"duration_seconds"] : @3,
             }];
             if ([entry[@"lyric"] isKindOfClass:[NSString class]]) clean[@"lyric"] = entry[@"lyric"];
+            // Caption timing comes from the segments themselves, never
+            // from the model's guess: attach every segment once, and
+            // stamp the entry with the line sung at its start.
+            if (!timeline.count) clean[@"captions"] = [self ez_captionsFromSegments:segments];
+            double entryStart = [clean[@"start_seconds"] respondsToSelector:@selector(doubleValue)]
+                ? [clean[@"start_seconds"] doubleValue] : 0;
+            for (NSDictionary *segment in segments) {
+                double segmentStart = [segment[@"start"] respondsToSelector:@selector(doubleValue)]
+                    ? [segment[@"start"] doubleValue] : 0;
+                double segmentEnd = [segment[@"end"] respondsToSelector:@selector(doubleValue)]
+                    ? [segment[@"end"] doubleValue] : segmentStart;
+                if (entryStart >= segmentStart && entryStart < segmentEnd) {
+                    if (![clean[@"lyric"] isKindOfClass:[NSString class]] ||
+                        ![clean[@"lyric"] length]) {
+                        clean[@"lyric"] = segment[@"text"] ?: @"";
+                    }
+                    clean[@"lyric_start_seconds"] = @(segmentStart);
+                    clean[@"lyric_end_seconds"] = @(segmentEnd);
+                    break;
+                }
+            }
             if ([entry[@"source_start_seconds"] isKindOfClass:[NSNumber class]]) {
                 clean[@"source_start_seconds"] = entry[@"source_start_seconds"];
             }
