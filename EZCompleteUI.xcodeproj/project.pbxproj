@@ -158,6 +158,7 @@
 		A20000000000000000000050 /* EZMusicLibraryManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000050 /* EZMusicLibraryManager.m */; };
 		A20000000000000000000051 /* EZMusicBubbleCell.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000051 /* EZMusicBubbleCell.m */; };
 		A20000000000000000000901 /* EZMusicVideoRenderer.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000901 /* EZMusicVideoRenderer.m */; };
+		A20000000000000000000905 /* EZImageOrientation.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000905 /* EZImageOrientation.m */; };
 		A20000000000000000000903 /* EZMusicVideoBubbleCell.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000903 /* EZMusicVideoBubbleCell.m */; };
 		A20000000000000000000052 /* EZMediaPlayerManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000052 /* EZMediaPlayerManager.m */; };
 		A20000000000000000000053 /* EZMusicArtworkService.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000053 /* EZMusicArtworkService.m */; };
@@ -367,6 +368,8 @@
 		A10000000000000000000051 /* EZMusicBubbleCell.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZMusicBubbleCell.m; sourceTree = "<group>"; };
 		A10000000000000000000900 /* EZMusicVideoRenderer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EZMusicVideoRenderer.h; sourceTree = "<group>"; };
 		A10000000000000000000901 /* EZMusicVideoRenderer.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZMusicVideoRenderer.m; sourceTree = "<group>"; };
+		A10000000000000000000904 /* EZImageOrientation.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EZImageOrientation.h; sourceTree = "<group>"; };
+		A10000000000000000000905 /* EZImageOrientation.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZImageOrientation.m; sourceTree = "<group>"; };
 		A10000000000000000000902 /* EZMusicVideoBubbleCell.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EZMusicVideoBubbleCell.h; sourceTree = "<group>"; };
 		A10000000000000000000903 /* EZMusicVideoBubbleCell.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZMusicVideoBubbleCell.m; sourceTree = "<group>"; };
 		A10000000000000000000052 /* EZMediaPlayerManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZMediaPlayerManager.m; sourceTree = "<group>"; };
@@ -599,6 +602,8 @@
 				A10000000000000000000051 /* EZMusicBubbleCell.m */,
 				A10000000000000000000900 /* EZMusicVideoRenderer.h */,
 				A10000000000000000000901 /* EZMusicVideoRenderer.m */,
+				A10000000000000000000904 /* EZImageOrientation.h */,
+				A10000000000000000000905 /* EZImageOrientation.m */,
 				A10000000000000000000902 /* EZMusicVideoBubbleCell.h */,
 				A10000000000000000000903 /* EZMusicVideoBubbleCell.m */,
 				A10000000000000000000052 /* EZMediaPlayerManager.m */,
@@ -902,6 +907,7 @@
 				A20000000000000000000050 /* EZMusicLibraryManager.m in Sources */,
 				A20000000000000000000051 /* EZMusicBubbleCell.m in Sources */,
 				A20000000000000000000901 /* EZMusicVideoRenderer.m in Sources */,
+				A20000000000000000000905 /* EZImageOrientation.m in Sources */,
 				A20000000000000000000903 /* EZMusicVideoBubbleCell.m in Sources */,
 				A20000000000000000000052 /* EZMediaPlayerManager.m in Sources */,
 				A20000000000000000000053 /* EZMusicArtworkService.m in Sources */,
