@@ -141,26 +141,20 @@ static BOOL EZImageSettingRequiresSubscription(NSString *key, NSString *value) {
         });
     }];
 
-    // Same stale-value treatment for the 2.6-only settings: a GIF
-    // format picked under a 2.6 model falls back to PNG once the model
-    // no longer supports it, and an unrecognized complexity value
-    // falls back to high.
-    if (!supports26 && [[defaults stringForKey:@"imgFormat"] isEqualToString:@"gif"]) {
-        [defaults setObject:@"png" forKey:@"imgFormat"];
-        EZLogf(EZLogLevelInfo, @"IMGSET", @"Reset imgFormat (gif not valid for %@) → png", selectedModel);
-    }
+    // A saved GIF format stays selected even under a non-2.6 model: the
+    // render paths route a GIF request to a 2.6 model explicitly, so
+    // resetting it to PNG here would silently flatten an animated ask
+    // into a still. An unrecognized complexity value falls back to high.
     NSString *storedComplexity = [defaults stringForKey:@"imgComplexity"];
     if (storedComplexity.length > 0 &&
         ![@[@"high", @"medium", @"low"] containsObject:storedComplexity]) {
         [defaults setObject:@"high" forKey:@"imgComplexity"];
     }
 
-    NSArray<NSString *> *formatOptions = supports26
-        ? @[@"png", @"jpeg", @"webp", @"gif"]
-        : @[@"png", @"jpeg", @"webp"];
-    NSArray<NSString *> *formatLabels = supports26
-        ? @[@"PNG — lossless, transparency OK", @"JPEG — lossy, no transparency", @"WebP — modern, transparency OK", @"GIF — animated, 512 × 512"]
-        : @[@"PNG — lossless, transparency OK", @"JPEG — lossy, no transparency", @"WebP — modern, transparency OK"];
+    // GIF is always offered: choosing it routes the render to a 2.6 model
+    // (see callGPTImage/callImageEdit), whatever still model is selected.
+    NSArray<NSString *> *formatOptions = @[@"png", @"jpeg", @"webp", @"gif"];
+    NSArray<NSString *> *formatLabels = @[@"PNG — lossless, transparency OK", @"JPEG — lossy, no transparency", @"WebP — modern, transparency OK", @"GIF — animated, 512 × 512"];
 
     _sections = @[
         @{ @"title": @"Size",       @"key": @"imgSize",       @"default": @"1024x1024",
