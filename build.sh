@@ -88,7 +88,7 @@ slim_bundle() {
     local app="$1"
     echo "  Slimming staged bundle..."
     python3 - "${app}" <<'PYEOF'
-import base64, os, subprocess, sys, tempfile
+import base64, os, stat, subprocess, sys, tempfile
 
 app = sys.argv[1]
 saved = 0
@@ -100,12 +100,20 @@ def run(cmd):
 def shrink(path, produce):
     """produce(tmp_path) writes a candidate; keep it only if smaller."""
     global saved
-    before = os.path.getsize(path)
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path),
-                               suffix=os.path.splitext(path)[1])
+    try:
+        before = os.path.getsize(path)
+        mode = stat.S_IMODE(os.stat(path).st_mode)
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path),
+                                   suffix=os.path.splitext(path)[1])
+    except Exception:
+        return False
     os.close(fd)
     try:
         if produce(tmp) and 0 < os.path.getsize(tmp) < before:
+            # mkstemp creates 0600; the .deb repacks root-owned, so a
+            # slimmed file keeping that mode is unreadable by the app
+            # (mobile). Restore the staged file's original mode.
+            os.chmod(tmp, mode)
             os.replace(tmp, path)
             saved += before - os.path.getsize(path)
             return True
@@ -149,7 +157,7 @@ for root, _dirs, files in os.walk(app):
                             os.remove(extra)
             shrink(path, produce)
         elif lower.endswith('.png') and 'appicon' not in lower \
-                and lower != 'heart.png':
+                and lower not in ('heart.png', 'ezcoin.png'):
             # Home-screen button art: 450px sources shown at icon size.
             def produce(tmp, path=path):
                 return run(['sips', '-Z', '270', path, '--out', tmp])

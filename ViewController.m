@@ -8338,9 +8338,27 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                                                                     range:NSMakeRange(0, reply.length)]) {
             if (imagePaths.count >= 4) break;
             NSString *relativePath = [reply substringWithRange:[match rangeAtIndex:1]];
-            NSDictionary *located = [EZLocalFileTools locateFileForName:relativePath];
-            NSString *absolutePath = [located[@"path"] isKindOfClass:[NSString class]]
-                ? located[@"path"] : nil;
+            NSString *absolutePath = nil;
+            // A permissive match can span prose into a second real path
+            // ("EZPhotoGallery/old name and EZAttachments/real.jpg"):
+            // on a locate miss, retry from the last folder prefix inside
+            // the match instead of swallowing the real path with it.
+            for (NSString *candidate = relativePath; candidate.length;) {
+                NSDictionary *located = [EZLocalFileTools locateFileForName:candidate];
+                absolutePath = [located[@"path"] isKindOfClass:[NSString class]]
+                    ? located[@"path"] : nil;
+                if (absolutePath.length) break;
+                NSRange tail = NSMakeRange(NSNotFound, 0);
+                for (NSString *prefix in @[@"EZPhotoGallery/", @"EZAttachments/"]) {
+                    NSRange r = [candidate rangeOfString:prefix
+                        options:NSCaseInsensitiveSearch
+                          range:NSMakeRange(1, candidate.length - 1)];
+                    if (r.location != NSNotFound &&
+                        (tail.location == NSNotFound || r.location > tail.location)) tail = r;
+                }
+                if (tail.location == NSNotFound) break;
+                candidate = [candidate substringFromIndex:tail.location];
+            }
             if (!absolutePath.length) continue;
             NSString *key = [absolutePath stringByStandardizingPath];
             if ([seenPaths containsObject:key]) continue;

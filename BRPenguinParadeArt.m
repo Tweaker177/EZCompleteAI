@@ -742,14 +742,16 @@ static UIImage *Rendered(NSString *key, CGSize size, CGFloat gw, CGFloat gh, voi
 
 /// Bundled symbol art (Resources/PickerArt/penguin-<name>.jpg.b64), decoded once.
 /// 3D Pixar-style tiles matching the picker cover art; drawn symbols stay as fallback.
+static NSMutableDictionary<NSNumber *, id> *BundledSymbolImages;
 static UIImage *BundledSymbolImage(PGSymbol symbol) {
-    static NSMutableDictionary<NSNumber *, id> *images;
+    NSMutableDictionary<NSNumber *, id> *images = BundledSymbolImages;
     static NSArray<NSString *> *names;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        images = [NSMutableDictionary dictionary];
+        BundledSymbolImages = [NSMutableDictionary dictionary];
         names = @[@"snowflake", @"fish", @"igloo", @"cocoa", @"seal", @"whale", @"chick", @"emperor", @"egg"];
     });
+    images = BundledSymbolImages;
     if (symbol < 0 || symbol >= (PGSymbol)names.count) return nil;
     NSNumber *key = @(symbol);
     @synchronized (images) {
@@ -842,6 +844,11 @@ static UIImage *BundledSymbolImage(PGSymbol symbol) {
     return Rendered(@"snowcap", size, 400, 36, ^(CGContextRef c) { DrawSnowCap(c); });
 }
 
-+ (void)purgeCache { [ArtCache() removeAllObjects]; }
++ (void)purgeCache {
+    [ArtCache() removeAllObjects];
+    // The decoded bundled tiles are the big retention; purge must drop
+    // them too, not just the rendered-size cache.
+    @synchronized (BundledSymbolImages) { [BundledSymbolImages removeAllObjects]; }
+}
 
 @end

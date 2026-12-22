@@ -146,7 +146,8 @@ static BOOL jsonBool(NSDictionary *json, NSString *key) {
 
     id value = json[key];
 
-    return (value && value != (id)[NSNull null]) ? [value boolValue] : NO;
+    return ([value isKindOfClass:[NSNumber class]] || [value isKindOfClass:[NSString class]])
+        ? [value boolValue] : NO;
 
 }
 
@@ -154,7 +155,8 @@ static NSInteger jsonInteger(NSDictionary *json, NSString *key) {
 
     id value = json[key];
 
-    return (value && value != (id)[NSNull null]) ? [value integerValue] : 0;
+    return ([value isKindOfClass:[NSNumber class]] || [value isKindOfClass:[NSString class]])
+        ? [value integerValue] : 0;
 
 }
 
@@ -2092,10 +2094,19 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
     EZFetchActiveStoreSale(^(NSDictionary *sale) {
 
-        NSString *freshID = [sale[@"id"] isKindOfClass:[NSString class]] ? sale[@"id"] : @"";
-        NSString *shownID = [self.activeSale[@"id"] isKindOfClass:[NSString class]] ? self.activeSale[@"id"] : @"";
-
-        if ([freshID isEqualToString:shownID]) return;
+        // Compare the whole presented offer, not just the id: a sale
+        // edited under the same id (body cleared, multiplier changed)
+        // must rebuild the banner instead of keeping the old text.
+        NSString *(^fingerprint)(NSDictionary *) = ^NSString *(NSDictionary *s) {
+            NSMutableString *fp = [NSMutableString string];
+            for (NSString *key in @[@"id", @"title", @"body", @"multiplier", @"ends_at"]) {
+                id v = s[key];
+                [fp appendFormat:@"|%@", ([v isKindOfClass:[NSString class]] ||
+                    [v isKindOfClass:[NSNumber class]]) ? v : @""];
+            }
+            return fp;
+        };
+        if ([fingerprint(sale) isEqualToString:fingerprint(self.activeSale)]) return;
 
         self.activeSale = sale;
         self.isPromoActive = (sale != nil);
@@ -2637,7 +2648,9 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
         NSString *saleFormat = NSLocalizedStringWithDefaultValue(@"EZCoinStore.WebStore.SaleLineFormat", nil, NSBundle.mainBundle, @"%ldX COINS on every pack + your first subscription period", @"Sale terms line; %ld is the multiplier");
         return [NSString stringWithFormat:saleFormat, (long)multiplier];
     }
-    NSString *saleSubtext = [self.activeSale[@"body"] isKindOfClass:[NSString class]] ? self.activeSale[@"body"] : nil;
+    NSString *saleSubtext = [self.activeSale[@"body"] isKindOfClass:[NSString class]]
+        ? [self.activeSale[@"body"] stringByTrimmingCharactersInSet:
+              [NSCharacterSet whitespaceAndNewlineCharacterSet]] : nil;
     // A live server sale with an empty body means headline + countdown
     // only — no fallback paragraph under it.
     if (self.activeSale) return saleSubtext ?: @"";
@@ -5875,14 +5888,30 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     // No card at all unless there is an active drip to manage: an
     // eligible account with no drip (or eligibility revoked under a
     // presented store) gets no empty card and no disabled button.
-    if (!jsonBool(drip, @"eligible") || !jsonBool(drip, @"has_drip")) {
+    // Absent is not false: a partial response (the release reply may
+    // not carry the full status set) must not hide a live drip or wipe
+    // the release confirmation. Only an explicit has_drip/eligible
+    // false, with no drip evidence in the payload, removes the card.
+    BOOL hasDripField = drip[@"has_drip"] != nil && drip[@"has_drip"] != (id)[NSNull null];
+    BOOL hasDrip = hasDripField ? jsonBool(drip, @"has_drip")
+        : (jsonInteger(drip, @"remaining_coins") > 0 ||
+           jsonInteger(drip, @"next_drip_amount") > 0 ||
+           jsonString(drip, @"next_drip_at") != nil);
+    BOOL eligibleField = drip[@"eligible"] != nil && drip[@"eligible"] != (id)[NSNull null];
+    BOOL eligible = eligibleField ? jsonBool(drip, @"eligible") : hasDrip;
+    if (!eligible || !hasDrip) {
+        if (jsonBool(drip, @"released") && self.dripCardView) {
+            // Release confirmed but no status fields to apply; keep the
+            // card and its confirmation, the status refresh follows.
+            [self resizeDripManagerCardToFit];
+            return;
+        }
         [self removeDripManagerCard];
         return;
     }
     if (!self.dripCardView) [self installDripManagerCard];
     if (!self.dripCardView) return;
 
-    BOOL hasDrip = jsonBool(drip, @"has_drip");
     NSInteger nextAmount = jsonInteger(drip, @"next_drip_amount");
     NSDate *nextDate = dateFromISO8601String(jsonString(drip, @"next_drip_at"));
     NSInteger weeklyCoins = jsonInteger(drip, @"weekly_coins");
@@ -5890,11 +5919,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     NSInteger earlyCount = jsonInteger(drip, @"early_releasable_count");
     BOOL canRelease = jsonBool(drip, @"can_release_now") && !self.dripReleaseInFlight;
 
-    if (!hasDrip) {
-        self.dripNextLabel.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.NoDrip", nil, NSBundle.mainBundle, @"No active annual drip on this account.", @"Drip Manager empty state");
-        self.dripDetailLabel.text = @"";
-        self.dripEarlyLabel.text = @"";
-    } else if (!nextDate) {
+    if (!nextDate) {
         self.dripNextLabel.text = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Drip.Complete", nil, NSBundle.mainBundle, @"All drips released.", @"Drip Manager complete state");
         self.dripDetailLabel.text = @"";
         self.dripEarlyLabel.text = @"";
@@ -5928,7 +5953,8 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 // over the first store row is the failure this prevents.
 - (void)resizeDripManagerCardToFit {
     if (!self.dripCardView || !self.dripStackView || !self.headerView) return;
-    CGFloat stackWidth = MAX(0, self.dripCardView.bounds.size.width - 32);
+    CGFloat stackWidth = self.dripCardView.bounds.size.width - 32;
+    if (stackWidth < 100) return; // not laid out yet; measuring at ~0 balloons the header
     CGSize fit = [self.dripStackView systemLayoutSizeFittingSize:
                       CGSizeMake(stackWidth, UILayoutFittingCompressedSize.height)
             withHorizontalFittingPriority:UILayoutPriorityRequired
@@ -5951,6 +5977,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     CGFloat width = MAX(0, self.headerView.bounds.size.width - 32);
     CGFloat cardHeight = 252;
     UIView *card = [[UIView alloc] initWithFrame:CGRectMake(16, self.headerView.bounds.size.height + 4, width, cardHeight)];
+    card.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     card.backgroundColor = EZStoreCardColor();
     card.layer.cornerRadius = 16;
     card.layer.borderWidth = 1.5;

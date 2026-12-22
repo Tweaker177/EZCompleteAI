@@ -100,7 +100,7 @@ static float EZTTSSavedFloat(NSString *key, float fallback) {
             if (http.statusCode != 200) {
                 id errParsed = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
                 NSDictionary *errJson = [errParsed isKindOfClass:NSDictionary.class] ? errParsed : nil;
-                NSString *msg = [errJson[@"reason"] isKindOfClass:NSString.class] ? errJson[@"reason"] : @"Server error";
+                NSString *msg = ([errJson[@"reason"] isKindOfClass:NSString.class] && [errJson[@"reason"] length]) ? errJson[@"reason"] : @"Server error";
                 completion(nil, EZVoiceServiceError(5, @"Error", msg));
                 return;
             }

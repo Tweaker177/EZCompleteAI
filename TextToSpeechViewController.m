@@ -213,7 +213,8 @@ static NSString *timestampString(void) {
             return;
         }
         NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
-        NSDictionary *json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        id parsedJSONBody = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        NSDictionary *json = [parsedJSONBody isKindOfClass:NSDictionary.class] ? parsedJSONBody : nil;
         // A request can arrive while the original invocation is still writing
         // its private object. Retry briefly; this is free and never regenerates.
         if (http.statusCode == 202 && attempt < 6) {
@@ -225,7 +226,7 @@ static NSString *timestampString(void) {
         }
         NSString *assetURL = [json[@"audio_url"] isKindOfClass:[NSString class]] ? json[@"audio_url"] : nil;
         if (http.statusCode != 200 || assetURL.length == 0) {
-            NSString *message = [json[@"reason"] isKindOfClass:[NSString class]] ? json[@"reason"] :
+            NSString *message = ([json[@"reason"] isKindOfClass:[NSString class]] && [json[@"reason"] length]) ? json[@"reason"] :
                                 @"The generated audio could not be recovered.";
             completion(nil, nil, nil, [self ttsErrorWithCode:http.statusCode ?: -22 description:message]);
             return;
@@ -884,7 +885,7 @@ static NSString *timestampString(void) {
                 }
                 completion(nil, coinError); return;
             }
-            NSString *reason = [json[@"reason"] isKindOfClass:NSString.class] ? json[@"reason"] : @"Background audio generation failed.";
+            NSString *reason = ([json[@"reason"] isKindOfClass:NSString.class] && [json[@"reason"] length]) ? json[@"reason"] : @"Background audio generation failed.";
             completion(nil, error ?: [self ttsErrorWithCode:http.statusCode ?: -30 description:reason]); return;
         }
         NSString *audioB64 = [json[@"audio_b64"] isKindOfClass:NSString.class] ? json[@"audio_b64"] : nil;
@@ -1092,7 +1093,8 @@ static NSString *timestampString(void) {
         }
 
         NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
-        NSDictionary *json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        id parsedJSONBody = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        NSDictionary *json = [parsedJSONBody isKindOfClass:NSDictionary.class] ? parsedJSONBody : nil;
         if (http.statusCode == 402) {
             // Parse balance/cost from response if available
             NSString *coinMsg = NSLocalizedString(@"EZTTS.InsufficientCoins", nil);
@@ -1100,8 +1102,8 @@ static NSString *timestampString(void) {
                 NSDictionary *errJson = [NSJSONSerialization
                     JSONObjectWithData:data options:0 error:nil];
                 if ([errJson isKindOfClass:[NSDictionary class]]) {
-                    NSNumber *bal  = errJson[@"balance"];
-                    NSNumber *cost = errJson[@"cost"];
+                    NSNumber *bal  = [errJson[@"balance"] isKindOfClass:NSNumber.class] ? errJson[@"balance"] : nil;
+                    NSNumber *cost = [errJson[@"cost"] isKindOfClass:NSNumber.class] ? errJson[@"cost"] : nil;
                     if (bal && cost) {
                         coinMsg = [NSString stringWithFormat:
                             NSLocalizedString(@"EZTTS.NeedCoins", nil), cost, bal];
@@ -1154,7 +1156,7 @@ static NSString *timestampString(void) {
             // could not sign its first URL. Recover it instead of exposing an
             // error or creating another paid request.
             if (http.statusCode == 202 || http.statusCode == 503) {
-                NSString *recoverReason = [json[@"reason"] isKindOfClass:NSString.class] ? json[@"reason"] : nil;
+                NSString *recoverReason = ([json[@"reason"] isKindOfClass:NSString.class] && [json[@"reason"] length]) ? json[@"reason"] : nil;
                 recoverAndFinish([self ttsErrorWithCode:http.statusCode
                                               description:recoverReason ?: @"The generated audio is being recovered."]);
                 return;
@@ -1162,7 +1164,7 @@ static NSString *timestampString(void) {
             // The server sends a human `reason` for every failure it
             // knows about. Never show the raw response body: a provider
             // outage once reached this alert as nested JSON.
-            NSString *msg = [json[@"reason"] isKindOfClass:NSString.class] ? json[@"reason"]
+            NSString *msg = ([json[@"reason"] isKindOfClass:NSString.class] && [json[@"reason"] length]) ? json[@"reason"]
                 : NSLocalizedString(@"EZTTS.ServerError", nil);
             [self forgetPendingTTSRequest:requestID];
             completion(nil, nil, [NSError errorWithDomain:@"TTS" code:http.statusCode

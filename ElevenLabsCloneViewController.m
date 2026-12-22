@@ -1228,7 +1228,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             }
             if (statusCode == 403) {
                 NSString *errKey = [responseDict[@"error"] isKindOfClass:NSString.class] ? responseDict[@"error"] : @"";
-                NSString *reason = [responseDict[@"reason"] isKindOfClass:NSString.class] ? responseDict[@"reason"]
+                NSString *reason = ([responseDict[@"reason"] isKindOfClass:NSString.class] && [responseDict[@"reason"] length]) ? responseDict[@"reason"]
                     : NSLocalizedString(@"ElevenLabsClone.AccessDenied", @"Access denied fallback message");
                 NSString *title  = [errKey isEqualToString:@"clone_slot_limit"]
                                  ? NSLocalizedString(@"ElevenLabsClone.VoiceSlotFull", @"Voice clone slot limit title")
@@ -1239,16 +1239,16 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             if (statusCode < 200 || statusCode >= 300) {
                 // `reason` is the human sentence; `detail` can be a
                 // provider dictionary and must never reach the alert.
-                NSString *msg = [responseDict[@"reason"] isKindOfClass:NSString.class] ? responseDict[@"reason"]
-                    : [responseDict[@"error"] isKindOfClass:NSString.class] ? responseDict[@"error"]
+                NSString *msg = ([responseDict[@"reason"] isKindOfClass:NSString.class] && [responseDict[@"reason"] length]) ? responseDict[@"reason"]
+                    : ([responseDict[@"error"] isKindOfClass:NSString.class] && [responseDict[@"error"] length]) ? responseDict[@"error"]
                     : NSLocalizedString(@"ElevenLabsClone.UploadFailed", @"Upload failure fallback message");
                 [self showAlert:NSLocalizedString(@"ElevenLabsClone.CloneFailed", @"Clone failed alert title") message:msg];
                 return;
             }
 
-            NSString *voiceID     = responseDict[@"voice_id"];
-            NSInteger slotsUsed   = [responseDict[@"slots_used"]  integerValue];
-            NSInteger slotsLimit  = [responseDict[@"slots_limit"] integerValue];
+            NSString *voiceID     = [responseDict[@"voice_id"] isKindOfClass:NSString.class] ? responseDict[@"voice_id"] : nil;
+            NSInteger slotsUsed   = [responseDict[@"slots_used"] isKindOfClass:NSNumber.class] ? [responseDict[@"slots_used"] integerValue] : 0;
+            NSInteger slotsLimit  = [responseDict[@"slots_limit"] isKindOfClass:NSNumber.class] ? [responseDict[@"slots_limit"] integerValue] : 0;
 
             if (voiceID.length == 0) {
                 [self showAlert:NSLocalizedString(@"ElevenLabsClone.CloneFailed", @"Clone failed alert title") message:NSLocalizedString(@"ElevenLabsClone.NoVoiceID", @"Missing voice ID alert message")];
@@ -1620,8 +1620,10 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                 NSUInteger restoreAt = MIN(index, weakSelf.myVoices.count);
                 [weakSelf.myVoices insertObject:removed atIndex:restoreAt];
                 [weakSelf rebuildVoiceRows];
+                NSString *serverMsg = ([responseDict[@"reason"] isKindOfClass:NSString.class] && [responseDict[@"reason"] length]) ? responseDict[@"reason"]
+                    : ([responseDict[@"error"] isKindOfClass:NSString.class] && [responseDict[@"error"] length]) ? responseDict[@"error"] : nil;
                 NSString *msg = networkError.localizedDescription
-                    ?: responseDict[@"reason"] ?: responseDict[@"error"] ?: NSLocalizedString(@"ElevenLabsClone.DeleteFailedMessage", @"Delete failure fallback message");
+                    ?: serverMsg ?: NSLocalizedString(@"ElevenLabsClone.DeleteFailedMessage", @"Delete failure fallback message");
                 [weakSelf showAlert:NSLocalizedString(@"ElevenLabsClone.DeleteFailed", @"Delete failed alert title") message:msg];
                 EZLogf(EZLogLevelError, @"DEL", @"Delete voice %@ failed: %@", voiceID, msg);
             } else {
