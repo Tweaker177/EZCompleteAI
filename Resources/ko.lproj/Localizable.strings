@@ -1436,6 +1436,7 @@
 "EZGallery.SelectedMedia" = "선택한 미디어";
 "EZGallery.MakingMusicVideoNloopingVisualsSyncing" = "뮤직비디오 제작 중…\n영상 반복 • 오디오 동기화 중";
 "EZGallery.MakeMusicVideo" = "뮤직비디오 만들기";
+"EZGallery.SyncVisualsToLyrics" = "가사에 맞춰 이미지 동기화";
 "EZGallery.AttachYourOwnTrackPickA" = "직접 트랙을 첨부하거나 AI 음악 라이브러리에서 곡을 선택하거나 ElevenLabs가 완성된 영상에 맞는 음악을 작곡하게 하세요.";
 "EZGallery.AttachAudio" = "오디오 첨부";
 "EZGallery.GenerateSyncedMusic" = "동기화 음악 생성";
