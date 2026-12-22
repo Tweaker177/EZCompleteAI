@@ -6692,7 +6692,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 self.ez_chatImageSizeOverride = chatSizeOverride;
                 [self callImageEdit:prompt imagePath:editSourcePath model:imageModel preserveChatModel:YES];
             } else {
-                self.ez_chatImageFormatOverride = wantsGIF ? @"gif" : nil;
+                self.ez_chatImageFormatOverride =
+                    [@[@"png", @"jpeg", @"webp", @"gif"] containsObject:requestedFormat]
+                        ? requestedFormat : nil;
                 self.ez_chatImageSizeOverride = chatSizeOverride;
                 [self callGPTImage:prompt model:imageModel];
             }
