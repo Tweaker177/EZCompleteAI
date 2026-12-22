@@ -1299,11 +1299,11 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, strong) UITableViewCell *thinkingCell;
 @property (nonatomic, weak)   UILabel       *thinkingStatusLabel;
 @property (nonatomic, copy)   NSString      *thinkingStatusText;
-// Remembers which real image model (gpt-image-1/-1-mini/-1.5/-2/
-// chatgpt-image-latest) was selected before switching into edit mode, since
-// self.selectedModel becomes the literal string "gpt-image-1-edit" (a UI
-// mode flag) while editing — there'd otherwise be no way to know which real
-// model to actually send. Set only by enterImageEditModeFromCurrentSelection.
+// Remembers which real image model was selected before switching into edit
+// mode, since self.selectedModel becomes the literal string "image-edit" (a
+// UI mode flag, never a model sent to any API) while editing — there'd
+// otherwise be no way to know which real model to actually send. Set only by
+// enterImageEditModeFromCurrentSelection.
 @property (nonatomic, strong) NSString *preEditModeModel;
 // YES while chatHistoryDidSelectThread: is rebuilding displayMessages from
 // a saved thread. appendToChat: must not persist the system lines that
@@ -1336,6 +1336,12 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // ask) and consumed by the next callGptImage1:model: call, so a chat
 // request can pick a format without touching the stored setting.
 @property (nonatomic, copy) NSString *ez_chatImageFormatOverride;
+// One-shot size override set by a chat image request (the chat model
+// picks square/portrait/landscape per subject — an icon is square even
+// when Image Settings say portrait) and consumed by the next
+// callGptImage1:model: / callImageEdit: call, so a chat request can
+// pick a size without touching the stored imgSize setting.
+@property (nonatomic, copy) NSString *ez_chatImageSizeOverride;
 // Songs a chat model asked for that are still composing, keyed by generation
 // ID, so each one is polled exactly once. Created on first use.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, EZMusicPollToken *> *chatMusicPollTokens;
@@ -1433,7 +1439,10 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)resolveActiveForgetPromptConfirmed:(BOOL)confirmed;
 - (void)resolveGitHubApprovalConfirmed:(BOOL)confirmed;
 - (NSString *)ez_chatMusicSummaryForEvent:(NSDictionary *)event;
-- (void)callGptImage1:(NSString *)prompt model:(NSString *)imageModel;
+- (void)callGPTImage:(NSString *)prompt model:(NSString *)imageModel;
+- (NSString *)ez_effectivePreEditModeModel;
+- (BOOL)ez_promptRequestsGIF:(NSString *)prompt;
+- (void)ez_refreshModelButtonTitle;
 - (void)callImageEdit:(NSString *)prompt imagePath:(NSString *)imagePath
                model:(NSString *)imageModel preserveChatModel:(BOOL)preserveChatModel;
 - (void)callImageEdit:(NSString *)prompt imagePath:(NSString *)imagePath;
@@ -1453,7 +1462,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @interface ViewController (EZPrivateForward)
 - (void)scrollChatToBottom;
 - (void)transcribeAudio:(NSURL *)fileURL;
-- (BOOL)isGptImage1Family:(NSString *)model;
+- (BOOL)isGPTImageFamily:(NSString *)model;
 - (void)analyzeFile:(NSURL *)fileURL;
 - (void)setupKeyboardObservers;
 - (void)closeDrawer;
@@ -1852,7 +1861,12 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     } else if ([self.selectedModel isEqualToString:@"gpt-5.6-terra"]) {
         self.selectedModel = @"gpt-6.1-terra";
     } else if ([self.selectedModel isEqualToString:@"gpt-image-1"] ||
-               [self.selectedModel isEqualToString:@"gpt-image-1.5"] ||
+               [self.selectedModel isEqualToString:@"gpt-image-1-edit"]) {
+        // Plain gpt-image-1 is removed, and its old "-edit" mode flag was
+        // never a real model: a saved pick of either lands on the current
+        // default image model. Edit mode re-enters via attach/gallery.
+        self.selectedModel = @"gpt-image-2.5-flare";
+    } else if ([self.selectedModel isEqualToString:@"gpt-image-1.5"] ||
                [self.selectedModel isEqualToString:@"chatgpt-image-latest"]) {
         self.selectedModel = @"gpt-image-2";
     } else if ([self.selectedModel isEqualToString:@"gpt-4"] ||
@@ -2096,6 +2110,16 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 
     self.activeThread       = thread;
     self.selectedModel      = thread.modelName ?: self.selectedModel;
+    // Threads saved on the removed plain model or its old edit flag migrate
+    // the same way the saved default does — the flag must never come back
+    // as a raw "Model: gpt-image-1-edit" label or a stuck edit selection.
+    if ([self.selectedModel isEqualToString:@"gpt-image-1"] ||
+        [self.selectedModel isEqualToString:@"gpt-image-1-edit"]) {
+        self.selectedModel = @"gpt-image-2.5-flare";
+    } else if ([self.selectedModel isEqualToString:@"gpt-image-1.5"] ||
+               [self.selectedModel isEqualToString:@"chatgpt-image-latest"]) {
+        self.selectedModel = @"gpt-image-2";
+    }
     // Threads saved on GPT-4 migrate the same way the saved default does.
     if ([self.selectedModel isEqualToString:@"gpt-4o"] ||
         [self.selectedModel isEqualToString:@"gpt-4o-mini"] ||
@@ -2112,8 +2136,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     self.pendingAudioPath = nil;
     self.pendingAudioName = nil;
 
-    [self.modelButton setTitle:([[NSUserDefaults standardUserDefaults] boolForKey:@"EZAutoModelEnabled"] ? NSLocalizedString(@".ModelAuto", nil) : [NSString stringWithFormat:NSLocalizedString(@".Model", nil), self.selectedModel])
-                      forState:UIControlStateNormal];
+    [self ez_refreshModelButtonTitle];
 
     // Rebuild display messages from saved context
     for (NSDictionary *msg in self.chatContext) {
@@ -2795,8 +2818,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 
     // Model picker button
     self.modelButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.modelButton setTitle:([[NSUserDefaults standardUserDefaults] boolForKey:@"EZAutoModelEnabled"] ? NSLocalizedString(@".ModelAuto", nil) : [NSString stringWithFormat:NSLocalizedString(@".Model", nil), self.selectedModel])
-                      forState:UIControlStateNormal];
+    [self ez_refreshModelButtonTitle];
     [self.modelButton addTarget:self action:@selector(showModelPicker)
                 forControlEvents:UIControlEventTouchUpInside];
     self.modelButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -3299,10 +3321,12 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // MARK: - Image Generation Settings
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Presents a series of action sheets to configure gpt-image-1 generation params.
-/// Settings are persisted in NSUserDefaults and read in callGptImage1 / callImageEdit.
+/// Presents image generation settings. Settings are persisted in
+/// NSUserDefaults and read in callGPTImage / callImageEdit.
 - (void)showImageSettings {
     EZImageSettingsViewController *vc = [[EZImageSettingsViewController alloc] init];
+    vc.modelIdentifier = [self.selectedModel isEqualToString:@"image-edit"]
+        ? [self ez_effectivePreEditModeModel] : self.selectedModel;
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
     if (@available(iOS 15.0, *)) {
         UISheetPresentationController *sheet = nav.sheetPresentationController;
@@ -3763,13 +3787,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     }
 }
 - (BOOL)ez_fileIsAnimatedGIF:(NSString *)path {
-    if (!path.length) return NO;
-    CGImageSourceRef source = CGImageSourceCreateWithURL(
-        (__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
-    if (!source) return NO;
-    BOOL animated = CGImageSourceGetCount(source) > 1;
-    CFRelease(source);
-    return animated;
+    return EZFileIsAnimatedGIF(path);
 }
 - (void)offerSaveToPhotos:(NSString *)path {
     if (!path.length) return;
@@ -3905,7 +3923,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     // or generation from the actual prompt. Only Photo Detail's explicit
     // Edit with AI action enters edit mode immediately.
     if (![self modelSupportsVision:self.selectedModel] &&
-        ![self isGptImage1Family:self.selectedModel]
+        ![self isGPTImageFamily:self.selectedModel]
         ) {
         NSString *prev     = self.selectedModel;
         self.selectedModel = @"gpt-6-luna";
@@ -4813,8 +4831,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         [self.selectedModel isEqualToString:@"gpt-4-turbo"]) {
         feature = EZFeatureChatGPT4o;
     }
-    if ([self isGptImage1Family:self.selectedModel] ||
-        [self.selectedModel isEqualToString:@"gpt-image-1-edit"] ||
+    if ([self isGPTImageFamily:self.selectedModel] ||
+        [self.selectedModel isEqualToString:@"image-edit"] ||
         [self.selectedModel isEqualToString:@"dall-e-2-edit"]) {
         feature = EZFeatureImageMedium;
     }
@@ -4826,9 +4844,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // ── Entitlement check moved to callChatCompletions where we know the actual
     // token count from the assembled payload. For image/sora models we still
     // gate here since those don't go through callChatCompletions.
-    BOOL isChatModel = ![self isGptImage1Family:self.selectedModel]
+    BOOL isChatModel = ![self isGPTImageFamily:self.selectedModel]
         && ![self.selectedModel isEqualToString:@"dall-e-2-edit"]
-        && ![self.selectedModel isEqualToString:@"gpt-image-1-edit"]
+        && ![self.selectedModel isEqualToString:@"image-edit"]
         && ![self.selectedModel hasPrefix:@"sora-"];
 
     if (isChatModel) {
@@ -4846,8 +4864,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
     // Non-chat models — check entitlement now with flat cost.
     // For image models, pick the feature tier by quality setting and multiply by n.
-    if ([self isGptImage1Family:self.selectedModel] ||
-        [self.selectedModel isEqualToString:@"gpt-image-1-edit"] ||
+    if ([self isGPTImageFamily:self.selectedModel] ||
+        [self.selectedModel isEqualToString:@"image-edit"] ||
         [self.selectedModel isEqualToString:@"dall-e-2-edit"]) {
 
         NSUserDefaults *d  = [NSUserDefaults standardUserDefaults];
@@ -4855,6 +4873,16 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         NSString *size     = [d stringForKey:@"imgSize"]    ?: @"1024x1024";
         NSInteger n        = [d integerForKey:@"imgVariations"];
         if (n < 1) n = 1;
+
+        // A GIF ask (saved GIF format, or the prompt itself asks to
+        // animate) renders on a 2.6 model no matter which still model is
+        // selected — price the pre-check on that same routing, at the
+        // low/medium tiers GIF pricing exists for, so the check and the
+        // render can never disagree and strand the request as a still.
+        BOOL wantsGIF = [[d stringForKey:@"imgFormat"] isEqualToString:@"gif"] ||
+                        [self ez_promptRequestsGIF:text];
+        if (wantsGIF && ![quality isEqualToString:@"low"] &&
+            ![quality isEqualToString:@"medium"]) quality = @"medium";
 
         // Map quality → feature tier
         EZFeature imageFeature;
@@ -4871,9 +4899,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         CGFloat sizeMultiplier = [size isEqualToString:@"1024x1024"] ? 1.0 : 1.25;
         NSInteger quantity = (NSInteger)ceil(n * sizeMultiplier);
 
-        BOOL isEdit = [self.selectedModel isEqualToString:@"gpt-image-1-edit"] ||
+        BOOL isEdit = [self.selectedModel isEqualToString:@"image-edit"] ||
                       [self.selectedModel isEqualToString:@"dall-e-2-edit"];
-        NSString *apiModel = isEdit ? (self.preEditModeModel ?: @"gpt-image-1-mini") : self.selectedModel;
+        NSString *apiModel = isEdit ? [self ez_effectivePreEditModeModel] : self.selectedModel;
+        if (wantsGIF &&
+            ![apiModel isEqualToString:@"gpt-image-2.6-flare"] &&
+            ![apiModel isEqualToString:@"gpt-image-2.6-sunburst"]) {
+            apiModel = @"gpt-image-2.6-flare";
+        }
 
         EZLogf(EZLogLevelInfo, @"COINS",
                @"Image cost: feature=%@ n=%ld size=%@ sizeMultiplier=%.2f quantity=%ld isEdit=%d",
@@ -4990,7 +5023,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // every later prompt into edit. Without a pending source image, let the
     // image-intent router below choose generate, edit, or reopen instead.
     if (!ezAutoEnabled &&
-        [self.selectedModel isEqualToString:@"gpt-image-1-edit"] &&
+        [self.selectedModel isEqualToString:@"image-edit"] &&
         self.pendingImagePaths.count > 0) {
         [self callImageEdit:text imagePath:self.pendingImagePaths.lastObject ?: self.lastImageLocalPath];
         [self.pendingImagePaths removeAllObjects];
@@ -5006,14 +5039,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     }
 
     // ── Image model intent check ──────────────────────────────────────────────
-    BOOL isImageModel = !ezAutoEnabled && [self isGptImage1Family:self.selectedModel];
+    BOOL isImageModel = !ezAutoEnabled && [self isGPTImageFamily:self.selectedModel];
     // A pending audio attachment (or an explicit music-video ask) is a
     // chat-tool turn, never an image edit/generation.
     if (self.pendingAudioPath.length > 0 ||
         [text.lowercaseString containsString:@"music video"]) {
         isImageModel = NO;
-        if ([self isGptImage1Family:self.selectedModel] ||
-            [self.selectedModel isEqualToString:@"gpt-image-1-edit"]) {
+        if ([self isGPTImageFamily:self.selectedModel] ||
+            [self.selectedModel isEqualToString:@"image-edit"]) {
             self.selectedModel = @"gpt-6-luna";
             [self.modelButton setTitle:NSLocalizedString(@".ModelGpt6Luna", nil)
                               forState:UIControlStateNormal];
@@ -5080,7 +5113,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             } else {
                 EZLogf(EZLogLevelInfo, NSLocalizedString(@".Image", nil), @"Intent=generate");
                 [self exitImageEditModeIfNeeded];
-                if (![self isGptImage1Family:self.selectedModel]) {
+                if (![self isGPTImageFamily:self.selectedModel]) {
                     self.selectedModel = @"gpt-image-2.5-flare";
                     [self.modelButton setTitle:NSLocalizedString(@".ModelGptImage25Flare", nil) forState:UIControlStateNormal];
                 }
@@ -5106,11 +5139,11 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                                     self.lastImagePrompt, text];
                                 [self appendToChat:@"[System: Previous image context included ✓]"];
                             }
-                            [self callGptImage1:finalPrompt];
+                            [self callGPTImage:finalPrompt];
                         });
                     }];
                 } else {
-                    [self callGptImage1:text];
+                    [self callGPTImage:text];
                 }
             }
         }];
@@ -5754,7 +5787,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // Under Auto the send goes out as a chat turn (model "auto"), so a
     // stale image pick must not suppress the reaction share-back either.
     BOOL reactionModelIsImage = ![[NSUserDefaults standardUserDefaults] boolForKey:@"EZAutoModelEnabled"] &&
-        ([self isGptImage1Family:self.selectedModel]
+        ([self isGPTImageFamily:self.selectedModel]
          );
     if (!reactionModelIsImage) {
         NSMutableArray<NSDictionary *> *pending = [NSMutableArray array];
@@ -6511,7 +6544,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MARK: - GPT Image Text-to-Image Generation (gpt-image-1/1.5/mini/2/2.5)
+// MARK: - GPT Image Text-to-Image Generation
 // ─────────────────────────────────────────────────────────────────────────────
 
 - (void)performChatImageRequest:(NSDictionary *)imageRequest sourcePath:(NSString *)sourcePath {
@@ -6603,7 +6636,23 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // and the render agree instead of failing after the chat charge.
     if (wantsGIF && ![quality isEqualToString:@"low"] &&
         ![quality isEqualToString:@"medium"]) quality = @"medium";
-    NSString *size = [defaults stringForKey:@"imgSize"] ?: @"1024x1024";
+    // The chat model picks the size per subject (icon/logo/avatar =
+    // square, wallpaper = portrait, banner = landscape) and ez-chat
+    // forwards it as image_request[@"size"]. Honor a valid value for
+    // this request only; absent/invalid (older server) falls back to
+    // the saved Image Settings size. The entitlement quantity below
+    // and the size handed to the entitlement check both use this
+    // effective size, so a non-square chat image is charged 1.25x
+    // exactly like a non-square direct one, and a square chat image
+    // is not charged the non-square premium just because the saved
+    // setting is portrait/landscape.
+    NSString *requestedSize = [imageRequest[@"size"] isKindOfClass:[NSString class]]
+        ? imageRequest[@"size"] : nil;
+    NSString *chatSizeOverride =
+        [@[@"1024x1024", @"1024x1536", @"1536x1024"] containsObject:requestedSize]
+            ? requestedSize : nil;
+    NSString *size = chatSizeOverride
+        ?: ([defaults stringForKey:@"imgSize"] ?: @"1024x1024");
     NSInteger count = [defaults integerForKey:@"imgVariations"];
     if (count < 1 || count > 4) count = 1;
     EZFeature feature = [quality isEqualToString:@"low"] ? EZFeatureImageLow
@@ -6645,26 +6694,36 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 self.ez_chatImageFormatOverride =
                     [@[@"png", @"jpeg", @"webp", @"gif"] containsObject:requestedFormat]
                         ? requestedFormat : nil;
+                self.ez_chatImageSizeOverride = chatSizeOverride;
                 [self callImageEdit:prompt imagePath:editSourcePath model:imageModel preserveChatModel:YES];
             } else {
                 self.ez_chatImageFormatOverride =
                     [@[@"png", @"jpeg", @"webp", @"gif"] containsObject:requestedFormat]
-                        ? requestedFormat : (wantsGIF ? @"gif" : nil);
-                [self callGptImage1:prompt model:imageModel];
+                        ? requestedFormat : nil;
+                self.ez_chatImageSizeOverride = chatSizeOverride;
+                [self callGPTImage:prompt model:imageModel];
             }
         });
     }];
 }
 
-- (void)callGptImage1:(NSString *)prompt {
+- (void)callGPTImage:(NSString *)prompt {
     NSString *model = self.selectedModel;
-    if ([model isEqualToString:@"gpt-image-1-edit"]) model = self.preEditModeModel ?: @"gpt-image-1-mini";
-    [self callGptImage1:prompt model:model];
+    if ([model isEqualToString:@"image-edit"] ||
+        [model isEqualToString:@"gpt-image-1"] ||
+        [model isEqualToString:@"gpt-image-1-edit"]) {
+        model = [self ez_effectivePreEditModeModel];
+    }
+    [self callGPTImage:prompt model:model];
 }
 
 // Explicit model argument lets a chat tool render without changing the picker.
 
-- (void)callGptImage1:(NSString *)prompt model:(NSString *)imageModel {
+- (void)callGPTImage:(NSString *)prompt model:(NSString *)imageModel {
+    // Consume the one-shot chat size override up front so an early
+    // exit below can never leak it into a later direct request.
+    NSString *sizeOverride = self.ez_chatImageSizeOverride;
+    self.ez_chatImageSizeOverride = nil;
     self.sendButton.enabled = NO;
     EZLog(EZLogLevelInfo, @"GPTIMAGE", @"Sending generation request via ez-image");
 
@@ -6673,24 +6732,44 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     NSString *imgSize    = [d stringForKey:@"imgSize"]       ?: @"1024x1024";
+    // One-shot size override from a chat image request, already
+    // consumed above so it can never leak into a later direct
+    // request or change the stored setting.
+    if ([@[@"1024x1024", @"1024x1536", @"1536x1024"] containsObject:sizeOverride]) {
+        imgSize = sizeOverride;
+    }
     NSString *imgQuality = [d stringForKey:@"imgQuality"]    ?: @"auto";
     NSString *imgFormat  = [d stringForKey:@"imgFormat"]     ?: @"png";
     // One-shot format override from a chat image request (a GIF ask),
     // consumed here so it can never leak into a later direct request.
-    if (self.ez_chatImageFormatOverride.length) {
+    BOOL hasExplicitFormat = self.ez_chatImageFormatOverride.length > 0;
+    if (hasExplicitFormat) {
         imgFormat = self.ez_chatImageFormatOverride;
         self.ez_chatImageFormatOverride = nil;
     }
     NSString *imgBg      = [d stringForKey:@"imgBackground"] ?: @"auto";
     NSString *imgModel   = imageModel;
+    if ([imgModel isEqualToString:@"image-edit"] ||
+        [imgModel isEqualToString:@"gpt-image-1"] ||
+        [imgModel isEqualToString:@"gpt-image-1-edit"] || !imgModel.length) {
+        imgModel = @"gpt-image-2.5-flare"; // current default image model
+    }
+    // A prompt that asks for an animated GIF is a GIF request even when
+    // the saved format is still PNG — unless a chat request explicitly
+    // chose a still format for this render.
+    if (!hasExplicitFormat &&
+        ![imgFormat isEqualToString:@"gif"] &&
+        [self ez_promptRequestsGIF:prompt]) {
+        imgFormat = @"gif";
+    }
     BOOL isImage26 = [imgModel isEqualToString:@"gpt-image-2.6-flare"] ||
                      [imgModel isEqualToString:@"gpt-image-2.6-sunburst"];
-    // GIF output exists only on the 2.6 models — a GIF left selected
-    // from a 2.6 session is caught here, before any request runs,
-    // instead of being silently swapped for a PNG nobody asked for.
+    // GIF output exists only on the 2.6 models, so a GIF request routes
+    // to 2.6 Flare explicitly instead of erroring or silently becoming a
+    // still on whichever model happened to be selected.
     if ([imgFormat isEqualToString:@"gif"] && !isImage26) {
-        [self handleAPIError:@"GIF output needs gpt-image-2.6-flare or gpt-image-2.6-sunburst. Switch the image model to a 2.6 model, or change the format in Image Settings."];
-        return;
+        imgModel = @"gpt-image-2.6-flare";
+        isImage26 = YES;
     }
     if ([imgFormat isEqualToString:@"gif"] &&
         ![imgQuality isEqualToString:@"low"] &&
@@ -6870,27 +6949,28 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MARK: - Image Edit (gpt-image-1/1.5/mini/2/2.5-flare/2.5-sunburst)
+// MARK: - Image Edit
 // ─────────────────────────────────────────────────────────────────────────────
 
 - (void)callImageEdit:(NSString *)prompt imagePath:(NSString *)imagePath {
-    [self callImageEdit:prompt imagePath:imagePath model:self.preEditModeModel ?: @"gpt-image-1-mini"
+    [self callImageEdit:prompt imagePath:imagePath model:[self ez_effectivePreEditModeModel]
      preserveChatModel:NO];
 }
 
 - (void)callImageEdit:(NSString *)prompt imagePath:(NSString *)imagePath
                model:(NSString *)imageModel preserveChatModel:(BOOL)preserveChatModel {
-    // Consume the one-shot chat format override up front so an early
-    // exit below can never leak it into a later unrelated request.
+    // Consume the one-shot chat format/size overrides up front so an
+    // early exit below can never leak them into a later unrelated
+    // request.
     NSString *formatOverride = self.ez_chatImageFormatOverride;
     self.ez_chatImageFormatOverride = nil;
+    NSString *sizeOverride = self.ez_chatImageSizeOverride;
+    self.ez_chatImageSizeOverride = nil;
     self.sendButton.enabled = NO;
     if (!imagePath) {
         self.sendButton.enabled = YES;
         [self appendToChat:@"[Error: No image attached for editing]"]; return;
     }
-    [self appendToChat:[NSString stringWithFormat:
-        @"[System: Editing image with %@...]", imageModel]];
     EZLog(EZLogLevelInfo, @"IMGEDIT", @"Sending image edit request via ez-image");
 
     NSString *token = [EZAuthManager shared].accessToken;
@@ -6909,21 +6989,48 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     NSString *editSize = [d stringForKey:@"imgSize"]        ?: @"1024x1024";
+    // One-shot size override from a chat image request, already
+    // consumed above so it can never leak into a later direct edit
+    // or change the stored setting.
+    if ([@[@"1024x1024", @"1024x1536", @"1536x1024"] containsObject:sizeOverride]) {
+        editSize = sizeOverride;
+    }
     NSString *editQual = [d stringForKey:@"imgQuality"]     ?: @"auto";
     NSString *editFmt  = [d stringForKey:@"imgFormat"]      ?: @"png";
     NSString *editBg   = [d stringForKey:@"imgBackground"]  ?: @"auto";
     NSString *editMod  = [d stringForKey:@"imgModeration"]  ?: @"low";
     if (formatOverride.length) editFmt = formatOverride;
+    // A prompt that asks to animate the attached photo is a GIF edit even
+    // when the saved format is still PNG — unless a chat request
+    // explicitly chose a still format for this render.
+    if (!formatOverride.length && ![editFmt isEqualToString:@"gif"] &&
+        [self ez_promptRequestsGIF:prompt]) {
+        editFmt = @"gif";
+    }
+    // The mode flag and the removed plain model are never sent as a model.
+    if ([imageModel isEqualToString:@"image-edit"] ||
+        [imageModel isEqualToString:@"gpt-image-1"] ||
+        [imageModel isEqualToString:@"gpt-image-1-edit"] || !imageModel.length) {
+        imageModel = [self ez_effectivePreEditModeModel];
+    }
     // GIF edits animate the attached source (conditioned on its bytes);
-    // they need a 2.6 model. A gif left in settings on an older model
-    // still falls back to a still instead of erroring the edit.
+    // they need a 2.6 model.
     BOOL editModelIs26 = [imageModel isEqualToString:@"gpt-image-2.6-flare"] ||
                          [imageModel isEqualToString:@"gpt-image-2.6-sunburst"];
-    if ([editFmt isEqualToString:@"gif"] && !editModelIs26) editFmt = @"png";
+    if ([editFmt isEqualToString:@"gif"] && !editModelIs26) {
+        // Route the GIF to a 2.6 model instead of silently flattening it
+        // to a PNG still on the selected edit model.
+        imageModel = @"gpt-image-2.6-flare";
+        editModelIs26 = YES;
+        if (!preserveChatModel) self.preEditModeModel = imageModel;
+    }
     if ([editFmt isEqualToString:@"gif"] &&
         ![editQual isEqualToString:@"low"] &&
         ![editQual isEqualToString:@"medium"]) editQual = @"medium";
     NSString *editExtension = [editFmt isEqualToString:@"jpeg"] ? @"jpg" : editFmt;
+    [self appendToChat:[NSString stringWithFormat:
+        @"[System: Editing image with %@%@...]", imageModel,
+        [editFmt isEqualToString:@"gif"] ? @" \u2022 GIF" : @""]];
     NSInteger editN    = [d integerForKey:@"imgVariations"];
     if (editN < 1 || editN > 4) editN = 1;
 
@@ -6932,9 +7039,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     NSMutableDictionary *body = [@{
         @"action":        @"edit",
         @"client_request_id": [NSUUID UUID].UUIDString,
-        // Was hardcoded to gpt-image-1 regardless of what the user picked —
-        // now sends whatever enterImageEditModeFromCurrentSelection
-        // remembered as the real model active before edit mode started.
+        // The real model remembered by enterImageEditModeFromCurrentSelection
+        // (or 2.6 Flare for a GIF edit) — never the edit-mode flag itself.
         @"model":         imageModel,
         @"prompt":        prompt,
         @"image_b64":     b64Image,
@@ -7046,8 +7152,10 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 self.lastImagePrompt = prompt;
                 if (!preserveChatModel) {
-                    self.selectedModel = @"gpt-image-1-edit";
-                    [self.modelButton setTitle:[NSString stringWithFormat:NSLocalizedString(@".ModelEditMode", nil), imageModel]
+                    self.selectedModel = @"image-edit";
+                    NSString *editLabel = [editFmt isEqualToString:@"gif"]
+                        ? [imageModel stringByAppendingString:@" \u2022 GIF"] : imageModel;
+                    [self.modelButton setTitle:[NSString stringWithFormat:NSLocalizedString(@".ModelEditMode", nil), editLabel]
                                       forState:UIControlStateNormal];
                     [self appendToChat:NSLocalizedString(@".SystemEditCompleteStillInEdit", nil)];
                 }
@@ -7464,51 +7572,101 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Returns YES for any model that goes to /v1/images/generations (not chat)
-- (BOOL)isGptImage1Family:(NSString *)model {
+- (BOOL)isGPTImageFamily:(NSString *)model {
     return [model hasPrefix:@"gpt-image-"] || [model isEqualToString:@"chatgpt-image-latest"];
 }
 
-// Call this at every point that switches selectedModel to the
-// "gpt-image-1-edit" mode flag, instead of setting selectedModel/modelButton
-// directly — it's what makes callImageEdit/callGptImage1 actually use the
-// model the user had picked instead of always falling back to gpt-image-1.
+// The real model an edit renders on. A remembered pick that is empty, the
+// edit-mode flag, or the removed plain model resolves to the recommended
+// edit default instead of ever being sent or displayed as a model.
+- (NSString *)ez_effectivePreEditModeModel {
+    NSString *model = self.preEditModeModel;
+    if (!model.length ||
+        [model isEqualToString:@"image-edit"] ||
+        [model isEqualToString:@"gpt-image-1"] ||
+        [model isEqualToString:@"gpt-image-1-edit"]) {
+        return @"gpt-image-2.5-sunburst"; // recommended default for image editing
+    }
+    return model;
+}
+
+// Mirrors ez-chat's animated-ask detection for the direct image/edit paths,
+// which never pass through the chat tool: "animate this / make a GIF" is a
+// GIF request even when no GIF format was selected first. An explicit
+// still/static ask wins.
+- (BOOL)ez_promptRequestsGIF:(NSString *)prompt {
+    if (!prompt.length) return NO;
+    NSRegularExpression *still = [NSRegularExpression
+        regularExpressionWithPattern:@"\\b(still|static)\\s+(image|picture|photo)\\b|\\b(not|no|never|without|don't|do not)\\b[^.!?]{0,30}\\b(gif|animated|animation|animate)\\b"
+        options:NSRegularExpressionCaseInsensitive error:nil];
+    if ([still firstMatchInString:prompt options:0
+                            range:NSMakeRange(0, prompt.length)]) return NO;
+    NSRegularExpression *gif = [NSRegularExpression
+        regularExpressionWithPattern:@"\\b(gif|animated|animate|animation)\\b|\\b(make|get|set) it (move|moving)\\b"
+        options:NSRegularExpressionCaseInsensitive error:nil];
+    return [gif firstMatchInString:prompt options:0
+                             range:NSMakeRange(0, prompt.length)] != nil;
+}
+
+// One place renders the model button, so the edit-mode flag can never leak
+// into the label as a raw model name: edit mode shows the real model it
+// will render on, plus GIF when the saved format is GIF.
+- (void)ez_refreshModelButtonTitle {
+    NSString *title;
+    if ([[NSUserDefaults standardUserDefaults] boolForKey:@"EZAutoModelEnabled"]) {
+        title = NSLocalizedString(@".ModelAuto", nil);
+    } else if ([self.selectedModel isEqualToString:@"image-edit"]) {
+        NSString *model = [self ez_effectivePreEditModeModel];
+        if ([[[NSUserDefaults standardUserDefaults] stringForKey:@"imgFormat"]
+                isEqualToString:@"gif"]) {
+            model = [model stringByAppendingString:@" \u2022 GIF"];
+        }
+        title = [NSString stringWithFormat:NSLocalizedString(@".ModelEditMode", nil), model];
+    } else {
+        title = [NSString stringWithFormat:NSLocalizedString(@".Model", nil),
+                 self.selectedModel ?: @""];
+    }
+    [self.modelButton setTitle:title forState:UIControlStateNormal];
+}
+
+// Call this at every point that switches selectedModel to the "image-edit"
+// mode flag, instead of setting selectedModel/modelButton directly — it's
+// what makes callImageEdit/callGPTImage actually use the model the user had
+// picked.
 //
 // preEditModeModel is sticky: it only gets overwritten when the CURRENT
-// selection is a real edit-capable model. If the user switches to a chat
-// model (or any future non-edit-capable image model) and then attaches an
-// image without picking an image model again first, whatever was last
-// remembered carries over rather than resetting — e.g. "picked
-// gpt-image-1.5 for editing, switched to gpt-5 to chat, attached another
-// image" still edits with gpt-image-1.5. Falls back to gpt-image-1 only the
-// first time this is ever called with nothing remembered yet.
+// selection is a real edit-capable model (the 2.6 pair included, so picking
+// a GIF-capable model then attaching keeps that pick). If the user switches
+// to a chat model and then attaches an image without picking an image model
+// again first, whatever was last remembered carries over rather than
+// resetting.
 - (void)enterImageEditModeFromCurrentSelection {
     static NSSet<NSString *> *editCapableModels;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         editCapableModels = [NSSet setWithObjects:
-            @"gpt-image-1-mini",
-            @"gpt-image-2", @"gpt-image-2.5-flare", @"gpt-image-2.5-sunburst", nil];
+            @"gpt-image-1-mini", @"gpt-image-2",
+            @"gpt-image-2.5-flare", @"gpt-image-2.5-sunburst",
+            @"gpt-image-2.6-flare", @"gpt-image-2.6-sunburst", nil];
     });
     if ([editCapableModels containsObject:self.selectedModel]) {
         self.preEditModeModel = self.selectedModel;
-    } else if (self.preEditModeModel.length == 0) {
-        self.preEditModeModel = @"gpt-image-2.5-sunburst"; // recommended default for image editing
+    } else {
+        self.preEditModeModel = [self ez_effectivePreEditModeModel];
     }
-    self.selectedModel = @"gpt-image-1-edit";
-    [self.modelButton setTitle:[NSString stringWithFormat:NSLocalizedString(@".ModelEditMode", nil), self.preEditModeModel]
-                      forState:UIControlStateNormal];
+    self.selectedModel = @"image-edit";
+    [self ez_refreshModelButtonTitle];
 }
 
 // Return to the real image model once intent routing chose a non-edit action.
 // This prevents the edit-mode UI state from leaking into later generations or
 // image reopens after a previous edit has completed.
 - (void)exitImageEditModeIfNeeded {
-    if (![self.selectedModel isEqualToString:@"gpt-image-1-edit"]) return;
+    if (![self.selectedModel isEqualToString:@"image-edit"] &&
+        ![self.selectedModel isEqualToString:@"gpt-image-1-edit"]) return;
 
-    NSString *model = self.preEditModeModel.length ? self.preEditModeModel : @"gpt-image-2.5-sunburst";
-    self.selectedModel = model;
-    [self.modelButton setTitle:[NSString stringWithFormat:NSLocalizedString(@".Model", nil), model]
-                      forState:UIControlStateNormal];
+    self.selectedModel = [self ez_effectivePreEditModeModel];
+    [self ez_refreshModelButtonTitle];
 }
 
 - (BOOL)modelSupportsVision:(NSString *)model {
@@ -7521,8 +7679,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     if ([model hasPrefix:@"o3"])      return YES;
     if ([model hasPrefix:@"o4"])      return YES;
     NSSet *visionModels = [NSSet setWithObjects:
-        @"gpt-4o", @"gpt-4o-mini", @"gpt-4-turbo", @"gpt-4",
-        @"gpt-image-1", nil];
+        @"gpt-4o", @"gpt-4o-mini", @"gpt-4-turbo", @"gpt-4", nil];
     return [visionModels containsObject:model];
 }
 
@@ -8101,9 +8258,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     picker.autoEnabled = [[NSUserDefaults standardUserDefaults] boolForKey:@"EZAutoModelEnabled"];
     picker.onAutoToggled = ^(BOOL enabled) {
         [[NSUserDefaults standardUserDefaults] setBool:enabled forKey:@"EZAutoModelEnabled"];
-        [ws.modelButton setTitle:enabled ? NSLocalizedString(@".ModelAuto", nil)
-                                         : [NSString stringWithFormat:NSLocalizedString(@".Model", nil), ws.selectedModel]
-                        forState:UIControlStateNormal];
+        [ws ez_refreshModelButtonTitle];
         EZLogf(EZLogLevelInfo, @"APP", @"Auto model → %@", enabled ? @"on" : @"off");
     };
     picker.onModelSelected = ^(NSString *model) {
@@ -8111,7 +8266,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         [ws.modelButton setTitle:[NSString stringWithFormat:NSLocalizedString(@".Model", nil), model]
                         forState:UIControlStateNormal];
         [[NSUserDefaults standardUserDefaults] setObject:model forKey:@"selectedModel"];
-        ws.imageSettingsButton.hidden = ![ws isGptImage1Family:model];
+        ws.imageSettingsButton.hidden = ![ws isGPTImageFamily:model];
         EZLogf(EZLogLevelInfo, @"APP", @"Model → %@", model);
     };
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:picker];
@@ -8243,6 +8398,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 }
 
 - (void)checkReplyForLocalFilePaths:(NSString *)reply {
+    if (!reply.length) return;
     NSString *docsDir = [NSSearchPathForDirectoriesInDomains(
         NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
     if (!docsDir) return;
@@ -8264,6 +8420,109 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             break;
         }
     }
+
+    // The local file tools hand the model root-relative paths
+    // ("EZPhotoGallery/IMG_1234.jpg") and the model writes one back
+    // when it wants to show that picture. Show those as an inline
+    // image card — never the QLPreview auto-open above, which stays
+    // for absolute /var/mobile paths only. The match ends at the
+    // image extension, so trailing punctuation ("...jpg.", "...jpg)")
+    // is never part of the path.
+    NSRegularExpression *relativeRegex = [NSRegularExpression
+        regularExpressionWithPattern:@"(?<![\\w/.-])((?:EZPhotoGallery|EZAttachments)/[^\\s\"'<>\\)\\]}]+?\\.(?:jpg|jpeg|png|gif|webp|heic|heif|bmp|tif|tiff))(?![\\w]|\\.[\\w])"
+                             options:NSRegularExpressionCaseInsensitive error:nil];
+    NSArray *relativeMatches = [relativeRegex matchesInString:reply
+                                                      options:0
+                                                        range:NSMakeRange(0, reply.length)];
+    NSMutableArray<NSString *> *imagePaths = [NSMutableArray array];
+    NSMutableSet<NSString *> *seenPaths = [NSMutableSet set];
+    for (NSTextCheckingResult *match in relativeMatches) {
+        if (imagePaths.count >= 4) break;
+        NSString *relativePath = [reply substringWithRange:[match rangeAtIndex:1]];
+        // Containment-checked resolution, same addressing as the tools.
+        NSDictionary *located = [EZLocalFileTools locateFileForName:relativePath];
+        NSString *absolutePath = [located[@"path"] isKindOfClass:[NSString class]]
+            ? located[@"path"] : nil;
+        if (!absolutePath.length) continue;
+        NSString *key = [absolutePath stringByStandardizingPath];
+        if ([seenPaths containsObject:key]) continue;
+        [seenPaths addObject:key];
+        [imagePaths addObject:absolutePath];
+    }
+    // Second pass for names the strict pattern cannot span — spaces and
+    // parentheses ("EZAttachments/My Photo (1).jpg", exactly what user
+    // attachments are called). The permissive match is safe because a
+    // candidate only shows when it resolves to a real contained file.
+    if (imagePaths.count < 4) {
+        NSRegularExpression *spacedRegex = [NSRegularExpression
+            regularExpressionWithPattern:@"(?<![\\w/.-])((?:EZPhotoGallery|EZAttachments)/[^\\n\"'<>]+?\\.(?:jpg|jpeg|png|gif|webp|heic|heif|bmp|tif|tiff))(?![\\w]|\\.[\\w])"
+                                 options:NSRegularExpressionCaseInsensitive error:nil];
+        for (NSTextCheckingResult *match in [spacedRegex matchesInString:reply
+                                                                  options:0
+                                                                    range:NSMakeRange(0, reply.length)]) {
+            if (imagePaths.count >= 4) break;
+            NSString *relativePath = [reply substringWithRange:[match rangeAtIndex:1]];
+            NSString *absolutePath = nil;
+            // A permissive match can span prose into a second real path
+            // ("EZPhotoGallery/old name and EZAttachments/real.jpg"):
+            // on a locate miss, retry from the last folder prefix inside
+            // the match instead of swallowing the real path with it.
+            for (NSString *candidate = relativePath; candidate.length;) {
+                NSDictionary *located = [EZLocalFileTools locateFileForName:candidate];
+                absolutePath = [located[@"path"] isKindOfClass:[NSString class]]
+                    ? located[@"path"] : nil;
+                if (absolutePath.length) break;
+                NSRange tail = NSMakeRange(NSNotFound, 0);
+                for (NSString *prefix in @[@"EZPhotoGallery/", @"EZAttachments/"]) {
+                    NSRange r = [candidate rangeOfString:prefix
+                        options:NSCaseInsensitiveSearch
+                          range:NSMakeRange(1, candidate.length - 1)];
+                    if (r.location != NSNotFound &&
+                        (tail.location == NSNotFound || r.location > tail.location)) tail = r;
+                }
+                if (tail.location == NSNotFound) break;
+                candidate = [candidate substringFromIndex:tail.location];
+            }
+            if (!absolutePath.length) continue;
+            NSString *key = [absolutePath stringByStandardizingPath];
+            if ([seenPaths containsObject:key]) continue;
+            [seenPaths addObject:key];
+            [imagePaths addObject:absolutePath];
+        }
+    }
+    if (!imagePaths.count) return;
+    // The card belongs to the thread the reply landed in, even if the
+    // user switches threads before the main-queue block runs.
+    NSString *replyThreadID = [self.activeThread.threadID copy];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (replyThreadID.length &&
+            ![self.activeThread.threadID isEqualToString:replyThreadID]) return;
+        // Skip pictures the most recent image card already shows, so
+        // a reply naming the just-generated/just-shown image again
+        // does not stack a duplicate card under it.
+        NSMutableSet<NSString *> *alreadyShown = [NSMutableSet set];
+        for (NSDictionary *message in self.displayMessages.reverseObjectEnumerator) {
+            if (![message[@"role"] isEqualToString:@"imagegrid"]) continue;
+            for (id shownPath in [message[@"imagePaths"] isKindOfClass:[NSArray class]]
+                     ? message[@"imagePaths"] : @[]) {
+                if (![shownPath isKindOfClass:[NSString class]]) continue;
+                [alreadyShown addObject:[(NSString *)shownPath stringByStandardizingPath]];
+                NSString *resolved = EZAttachmentPath(shownPath);
+                if (resolved.length) [alreadyShown addObject:[resolved stringByStandardizingPath]];
+            }
+            break;
+        }
+        NSMutableArray<NSString *> *freshPaths = [NSMutableArray array];
+        for (NSString *imagePath in imagePaths) {
+            if (![alreadyShown containsObject:[imagePath stringByStandardizingPath]]) {
+                [freshPaths addObject:imagePath];
+            }
+        }
+        if (!freshPaths.count) return;
+        EZLogf(EZLogLevelInfo, @"ATTACH", @"Model referenced %lu gallery/attachment image(s) for display",
+               (unsigned long)freshPaths.count);
+        [self appendImageGridToChat:[freshPaths copy] prompt:@"" isError:NO errorText:nil];
+    });
 }
 
 - (void)reopenAttachmentFromMemory:(NSString *)keyword {
@@ -8939,6 +9198,18 @@ static NSString *EZThreadExportTimestampNow(void) {
     return urls;
 }
 
+// Share items for the selected images: animated GIFs vend their
+// original bytes under the GIF type instead of a bare URL some
+// extensions flatten to the first frame.
+- (NSArray *)selectedThreadImageShareItems {
+    NSMutableArray *items = [NSMutableArray array];
+    for (NSURL *url in [self selectedThreadImageURLs]) {
+        id item = EZShareItemForFilePath(url.path);
+        if (item) [items addObject:item];
+    }
+    return items;
+}
+
 // Exporting a chat is a paid feature: any purchase unlocks it. Reading,
 // selecting, translating and deleting stay free — only the paths that
 // take the conversation out of the app pass through here.
@@ -8962,7 +9233,7 @@ static NSString *EZThreadExportTimestampNow(void) {
 
 - (void)shareSelectedThreadItemsNow {
     NSMutableArray *items = [NSMutableArray arrayWithObject:[self selectedThreadText] ?: @""];
-    [items addObjectsFromArray:[self selectedThreadImageURLs]];
+    [items addObjectsFromArray:[self selectedThreadImageShareItems]];
     UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:items applicationActivities:nil];
     if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) {
         share.popoverPresentationController.sourceView = self.threadSelectionBar;
@@ -9135,7 +9406,7 @@ static NSString *EZThreadExportTimestampNow(void) {
 
 - (void)performThreadExportFormat:(NSString *)format name:(NSString *)name {
     NSString *text = [self selectedThreadText];
-    NSArray *images = [self selectedThreadImageURLs];
+    NSArray *images = [self selectedThreadImageShareItems];
     NSData *data = nil;
     if ([format isEqualToString:@"pdf"]) {
         data = [self threadPDFDataWithSelectedMessages:[self selectedThreadMessages]
@@ -10609,12 +10880,24 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                     [blocks addObject:@{@"type": @"image_url",
                                         @"image_url": @{@"url": [NSString stringWithFormat:@"data:%@;base64,%@", item[@"mimeType"], b64]}}];
                 }
+                NSString *gallerySummary = [result[@"gallerySummary"] isKindOfClass:[NSString class]]
+                    ? result[@"gallerySummary"] : @"";
+                NSArray *galleryTags = [result[@"galleryTags"] isKindOfClass:[NSArray class]]
+                    ? result[@"galleryTags"] : @[];
+                NSString *galleryLine = @"";
+                if (gallerySummary.length || galleryTags.count) {
+                    galleryLine = [NSString stringWithFormat:@"\nGallery description:%@%@",
+                        gallerySummary.length ? [NSString stringWithFormat:@" \"%@\"", gallerySummary] : @"",
+                        galleryTags.count ? [NSString stringWithFormat:@" [tags: %@]",
+                            [galleryTags componentsJoinedByString:@", "]] : @""];
+                }
                 [blocks addObject:@{@"type": @"text",
                                     @"text": [NSString stringWithFormat:
-                                        @"[Local file result — read_local_file]\n[Local file: %@ — %@ bytes, %@%@]\nThe image itself is attached as image context.\n[End of local file result]",
+                                        @"[Local file result — read_local_file]\n[Local file: %@ — %@ bytes, %@%@]%@\nThe image itself is attached as image context.\n[End of local file result]",
                                         result[@"fileName"], result[@"byteSize"],
                                         [result[@"extension"] isKindOfClass:[NSString class]] ? [result[@"extension"] uppercaseString] : NSLocalizedString(@".Image", nil),
-                                        [result[@"dimensions"] isKindOfClass:[NSString class]] ? [NSString stringWithFormat:@", %@", result[@"dimensions"]] : @""]}];
+                                        [result[@"dimensions"] isKindOfClass:[NSString class]] ? [NSString stringWithFormat:@", %@", result[@"dimensions"]] : @"",
+                                        galleryLine]}];
                 [strongSelf.chatContext addObject:@{
                     @"role": @"user",
                     @"content": [blocks copy],
@@ -12674,7 +12957,10 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     if (incomingPath.length && [[NSFileManager defaultManager] fileExistsAtPath:incomingPath]) {
         [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"EZPendingExternalImageEditPath"];
         [self attachImage:[NSURL fileURLWithPath:incomingPath]];
-        [[NSFileManager defaultManager] removeItemAtPath:incomingPath error:nil];
+        // Only external-open handoffs are temp copies to clean up; a
+        // gallery/chat original must survive being edited.
+        if ([incomingPath hasPrefix:NSTemporaryDirectory()])
+            [[NSFileManager defaultManager] removeItemAtPath:incomingPath error:nil];
     } else {
     UIImage *image = notification.userInfo[@"image"];
     if (!image) return;
@@ -12697,7 +12983,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     [[NSFileManager defaultManager] removeItemAtPath:dir error:nil];
     }
 
-    // Switch to edit mode — gpt-image-1-edit takes the direct path (see the
+    // Switch to edit mode — the image-edit flag takes the direct path (see the
     // "Image edit mode" dispatch in the send flow above) which uses
     // pendingImagePaths.lastObject. Do NOT use a generation model here or
     // the intent classifier will be called and will ignore pendingImagePaths.

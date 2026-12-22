@@ -2,13 +2,17 @@
 // EZCompleteUI
 //
 // Extracted from EZPhotoGalleryViewController (the gallery's Make Music
-// Video flow) so chat can render the same videos. Behavior is unchanged:
-// AVAssetWriter H.264, 480x854 at 12 fps, Ken Burns stills, GIF/WebP
+// Video flow) so chat can render the same videos.
+// AVAssetWriter H.264 at 12 fps on a canvas matching the prevailing
+// input aspect (480x854 portrait, 854x480 landscape, 720x720 square),
+// Ken Burns stills, GIF/WebP
 // frame stepping, video-clip sampling, 0.62s animated transitions, then
 // an AVMutableComposition mux of the rendered video with the audio.
 
 #import "EZMusicVideoRenderer.h"
+#import "EZImageOrientation.h"
 #import <AVFoundation/AVFoundation.h>
+#import <CoreText/CoreText.h>
 #import <ImageIO/ImageIO.h>
 #import <UIKit/UIKit.h>
 
@@ -162,6 +166,144 @@ static EZMusicVideoTransitionStyle EZMusicVideoStyleForTransition(EZMusicVideoTr
     }
 }
 
+// EZCompleteAI wordmark watermark, bottom-right: fades in over the opening
+// seconds, fades out, then returns for the ending and stays on the final
+// frame. Short videos just carry it throughout.
+static CGFloat EZMusicVideoWatermarkAlpha(Float64 timeline, Float64 totalSeconds) {
+    const Float64 segment = 2.5, fade = 0.4;
+    if (totalSeconds <= segment * 2.0) return 0.92;
+    if (timeline < segment) {
+        if (timeline < fade) return 0.92 * (timeline / fade);
+        if (timeline > segment - fade) return 0.92 * ((segment - timeline) / fade);
+        return 0.92;
+    }
+    Float64 remaining = totalSeconds - timeline;
+    if (remaining < segment) {
+        if (remaining > segment - fade) return 0.92 * ((segment - remaining) / fade);
+        return 0.92;
+    }
+    return 0.0;
+}
+
+static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFloat alpha) {
+    if (!context || alpha <= 0.01) return;
+    static CTLineRef line = NULL;
+    static CGFloat lineWidth = 0;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        CGFloat fontSize = 25.0;
+        CTFontRef font = CTFontCreateWithName(CFSTR("Helvetica-Bold"), fontSize, NULL);
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGFloat goldComponents[4] = {1.0, 0.78, 0.20, 1.0};
+        CGFloat whiteComponents[4] = {1.0, 1.0, 1.0, 1.0};
+        CGColorRef gold = CGColorCreate(space, goldComponents);
+        CGColorRef white = CGColorCreate(space, whiteComponents);
+        // A NULL in the attributes literal below would throw inside the
+        // render loop; no watermark beats a crashed paid render.
+        if (!font || !space || !gold || !white) {
+            if (gold) CGColorRelease(gold);
+            if (white) CGColorRelease(white);
+            if (space) CGColorSpaceRelease(space);
+            if (font) CFRelease(font);
+            return;
+        }
+        NSMutableAttributedString *text = [[NSMutableAttributedString alloc]
+            initWithString:@"EZCompleteAI"
+                attributes:@{(id)kCTFontAttributeName: (__bridge id)font,
+                             (id)kCTForegroundColorAttributeName: (__bridge id)white}];
+        [text addAttribute:(id)kCTForegroundColorAttributeName
+                     value:(__bridge id)gold range:NSMakeRange(0, 2)];
+        line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)text);
+        lineWidth = line ? (CGFloat)CTLineGetTypographicBounds(line, NULL, NULL, NULL) : 0;
+        CGColorRelease(gold);
+        CGColorRelease(white);
+        CGColorSpaceRelease(space);
+        CFRelease(font);
+    });
+    if (!line) return;
+    CGContextSaveGState(context);
+    CGContextSetAlpha(context, alpha);
+    CGContextSetShadowWithColor(context, CGSizeMake(0, -1), 4.0,
+        [UIColor colorWithWhite:0 alpha:0.65].CGColor);
+    // Bitmap-context origin is bottom-left, so a small y is the bottom edge.
+    CGContextSetTextPosition(context,
+        CGRectGetMaxX(bounds) - lineWidth - 16.0,
+        CGRectGetMinY(bounds) + 18.0);
+    CTLineDraw(line, context);
+    CGContextRestoreGState(context);
+}
+
+// Canvas follows the prevailing input aspect: a landscape-majority set
+// renders landscape, portrait renders portrait, square renders square.
+// Sources are probed UPRIGHT (EXIF/content-corrected image size, video
+// natural size with its preferred transform applied) — probing stored
+// pixels would miscount exactly the rotated photos this fixes. Majority
+// bucket wins; ties break by planned screen time, then median ratio. No
+// majority (mixed set) uses the median ratio, clamped 9:16..16:9.
+static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
+                                     NSArray<NSNumber *> *durations,
+                                     NSArray *generators) {
+    NSUInteger counts[3] = {0, 0, 0};          // portrait, square, landscape
+    double screenTime[3] = {0, 0, 0};
+    NSMutableArray<NSNumber *> *ratios = [NSMutableArray array];
+    for (NSUInteger i = 0; i < paths.count; i++) {
+        CGSize size = CGSizeZero;
+        id generator = generators[i];
+        if (generator != [NSNull null]) {
+            AVAssetTrack *track = [[(AVAssetImageGenerator *)generator asset]
+                tracksWithMediaType:AVMediaTypeVideo].firstObject;
+            if (track) {
+                size = CGSizeApplyAffineTransform(track.naturalSize,
+                                                  track.preferredTransform);
+                size = CGSizeMake(fabs(size.width), fabs(size.height));
+            }
+        } else {
+            CGImageRef probe = [EZImageOrientation
+                copyUprightImageAtPath:paths[i] frameIndex:0 maxPixelSize:512];
+            if (probe) {
+                size = CGSizeMake(CGImageGetWidth(probe), CGImageGetHeight(probe));
+                CGImageRelease(probe);
+            }
+        }
+        if (size.width <= 0 || size.height <= 0) continue;
+        double ratio = size.width / size.height;
+        [ratios addObject:@(ratio)];
+        NSUInteger bucket = ratio < 0.9 ? 0 : (ratio > 1.11 ? 2 : 1);
+        counts[bucket] += 1;
+        screenTime[bucket] += durations[i].doubleValue;
+    }
+    if (!ratios.count) return CGSizeMake(480, 854);
+    NSArray<NSNumber *> *sorted = [ratios sortedArrayUsingSelector:@selector(compare:)];
+    double median = sorted[sorted.count / 2].doubleValue;
+    if (sorted.count % 2 == 0) {
+        median = (sorted[sorted.count / 2 - 1].doubleValue + median) / 2.0;
+    }
+    NSUInteger winner = 0;
+    for (NSUInteger bucket = 1; bucket < 3; bucket++) {
+        if (counts[bucket] > counts[winner] ||
+            (counts[bucket] == counts[winner] &&
+             screenTime[bucket] > screenTime[winner])) {
+            winner = bucket;
+        }
+    }
+    if (counts[winner] * 2 > ratios.count) {
+        if (winner == 2) return CGSizeMake(854, 480);
+        if (winner == 1) return CGSizeMake(720, 720);
+        return CGSizeMake(480, 854);
+    }
+    double ratio = MIN(16.0 / 9.0, MAX(9.0 / 16.0, median));
+    NSInteger width, height;
+    if (ratio >= 1.0) {
+        height = 480;
+        width = MIN(854, (NSInteger)lround(480.0 * ratio));
+    } else {
+        width = 480;
+        height = MIN(854, (NSInteger)lround(480.0 / ratio));
+    }
+    // H.264 needs even dimensions.
+    return CGSizeMake(width - (width % 2), height - (height % 2));
+}
+
 @implementation EZMusicVideoRenderer
 
 + (NSURL *)silentWAVURLForSeconds:(NSUInteger)seconds {
@@ -236,8 +378,28 @@ static EZMusicVideoTransitionStyle EZMusicVideoStyleForTransition(EZMusicVideoTr
             // saved in the gallery directory, so a failed mux left a visible,
             // silent intermediate movie behind.
             NSInteger fps = 12;
-            NSInteger outputWidth = 480;
-            NSInteger outputHeight = 854;
+            NSMutableArray *generators = [NSMutableArray array];
+            NSMutableArray<NSNumber *> *durations = [NSMutableArray array];
+            NSMutableArray<NSNumber *> *stillImageFlags = [NSMutableArray array];
+            for (NSString *path in paths) {
+                BOOL video = [@[@"mov", @"mp4", @"m4v", @"avi"] containsObject:path.pathExtension.lowercaseString];
+                AVAssetImageGenerator *generator = video
+                    ? [[AVAssetImageGenerator alloc] initWithAsset:[AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:path] options:nil]]
+                    : nil;
+                generator.appliesPreferredTrackTransform = YES;
+                [generators addObject:generator ?: (id)[NSNull null]];
+                Float64 duration = video ? CMTimeGetSeconds(generator.asset.duration) : stillSeconds;
+                [durations addObject:@(MAX(0.5, MIN(duration, 12.0)))];
+                // GIF/WebP animations already provide their own movement; the
+                // Ken Burns effect is reserved for genuinely still photos.
+                NSString *extension = path.pathExtension.lowercaseString;
+                BOOL stillImage = !video && ![@[@"gif", @"webp"] containsObject:extension];
+                [stillImageFlags addObject:@(stillImage)];
+            }
+
+            CGSize canvasSize = EZMusicVideoCanvasSize(paths, durations, generators);
+            NSInteger outputWidth = (NSInteger)canvasSize.width;
+            NSInteger outputHeight = (NSInteger)canvasSize.height;
             NSURL *tempURL = [NSURL fileURLWithPath:[NSTemporaryDirectory()
                 stringByAppendingPathComponent:[NSString stringWithFormat:@"ez-video-render-%@.mp4", NSUUID.UUID.UUIDString]]];
             [[NSFileManager defaultManager] removeItemAtURL:tempURL error:nil];
@@ -277,25 +439,19 @@ static EZMusicVideoTransitionStyle EZMusicVideoStyleForTransition(EZMusicVideoTr
             }
             [writer startSessionAtSourceTime:kCMTimeZero];
 
-            NSMutableArray *generators = [NSMutableArray array];
-            NSMutableArray<NSNumber *> *durations = [NSMutableArray array];
-            NSMutableArray<NSNumber *> *stillImageFlags = [NSMutableArray array];
-            for (NSString *path in paths) {
-                BOOL video = [@[@"mov", @"mp4", @"m4v", @"avi"] containsObject:path.pathExtension.lowercaseString];
-                AVAssetImageGenerator *generator = video
-                    ? [[AVAssetImageGenerator alloc] initWithAsset:[AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:path] options:nil]]
-                    : nil;
-                generator.appliesPreferredTrackTransform = YES;
-                [generators addObject:generator ?: (id)[NSNull null]];
-                Float64 duration = video ? CMTimeGetSeconds(generator.asset.duration) : stillSeconds;
-                [durations addObject:@(MAX(0.5, MIN(duration, 12.0)))];
-                // GIF/WebP animations already provide their own movement; the
-                // Ken Burns effect is reserved for genuinely still photos.
-                NSString *extension = path.pathExtension.lowercaseString;
-                BOOL stillImage = !video && ![@[@"gif", @"webp"] containsObject:extension];
-                [stillImageFlags addObject:@(stillImage)];
+            // Stills decode once, upright, and are reused every frame they
+            // appear in. The old raw CGImageSourceCreateImageAtIndex decode
+            // ignored EXIF orientation, putting portrait photos sideways
+            // and EXIF-3 images upside down; EZImageOrientation bakes EXIF
+            // in, then applies its cached Vision content check for images
+            // whose pixels themselves are rotated. Animated GIF/WebP frames
+            // use the same upright decode per frame; the content decision
+            // is judged once from the first frame, so all frames turn
+            // together.
+            NSMutableArray *stillCache = [NSMutableArray array];
+            for (NSUInteger i = 0; i < paths.count; i++) {
+                [stillCache addObject:[NSNull null]];
             }
-
             CGImageRef (^copyFrameForSource)(NSUInteger, Float64) = ^CGImageRef(NSUInteger sourceIndex, Float64 sourceTime) {
                 NSString *sourcePath = paths[sourceIndex];
                 AVAssetImageGenerator *sourceGenerator = (id)generators[sourceIndex];
@@ -303,20 +459,35 @@ static EZMusicVideoTransitionStyle EZMusicVideoStyleForTransition(EZMusicVideoTr
                     return [sourceGenerator copyCGImageAtTime:CMTimeMakeWithSeconds(MAX(0.0, sourceTime), 600)
                                                      actualTime:nil error:nil];
                 }
+                if (stillImageFlags[sourceIndex].boolValue) {
+                    id cached = stillCache[sourceIndex];
+                    if (cached != [NSNull null]) {
+                        return CGImageRetain((__bridge CGImageRef)[cached pointerValue]);
+                    }
+                    CGImageRef image = [EZImageOrientation
+                        copyUprightImageAtPath:sourcePath
+                                    frameIndex:0
+                                  maxPixelSize:1024];
+                    if (image) {
+                        stillCache[sourceIndex] =
+                            [NSValue valueWithPointer:(__bridge void *)image];
+                        return CGImageRetain(image);
+                    }
+                    return nil;
+                }
                 CGImageSourceRef imageSource = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:sourcePath], NULL);
                 if (!imageSource) return nil;
                 size_t frameCount = CGImageSourceGetCount(imageSource);
-                if (frameCount == 0) {
-                    CFRelease(imageSource);
-                    return nil;
-                }
+                CFRelease(imageSource);
+                if (frameCount == 0) return nil;
                 Float64 sourceDuration = MAX(0.01, durations[sourceIndex].doubleValue);
                 size_t frame = frameCount > 1
                     ? (size_t)floor(fmod(sourceTime, sourceDuration) / sourceDuration * frameCount)
                     : 0;
-                CGImageRef image = CGImageSourceCreateImageAtIndex(imageSource, MIN(frame, frameCount - 1), NULL);
-                CFRelease(imageSource);
-                return image;
+                return [EZImageOrientation
+                    copyUprightImageAtPath:sourcePath
+                                frameIndex:MIN(frame, frameCount - 1)
+                              maxPixelSize:1024];
             };
 
             CGColorSpaceRef renderColorSpace = CGColorSpaceCreateDeviceRGB();
@@ -365,6 +536,8 @@ static EZMusicVideoTransitionStyle EZMusicVideoStyleForTransition(EZMusicVideoTr
                 } else {
                     EZDrawMusicVideoImage(context, image, canvas, isStillImage, motionProgress, sourceIndex, 1.0);
                 }
+                EZDrawMusicVideoWatermark(context, canvas,
+                    EZMusicVideoWatermarkAlpha(timeline, seconds));
                 CGContextRelease(context);
                 CVPixelBufferUnlockBaseAddress(buffer, 0);
                 CGImageRelease(image);
@@ -381,6 +554,11 @@ static EZMusicVideoTransitionStyle EZMusicVideoStyleForTransition(EZMusicVideoTr
                 CVPixelBufferRelease(buffer);
             }
             CGColorSpaceRelease(renderColorSpace);
+            for (id cached in stillCache) {
+                if (cached != [NSNull null]) {
+                    CGImageRelease((__bridge CGImageRef)[cached pointerValue]);
+                }
+            }
             if (appendFailed || writtenFrames == 0) {
                 [writer cancelWriting];
                 fail(writer.error.localizedDescription ?: NSLocalizedString(@"EZGallery.CouldNotRenderTheSelectedMedia", nil)
