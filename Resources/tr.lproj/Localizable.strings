@@ -3055,3 +3055,5 @@
 ".TurnDetailsStepsFormat" = "%lu adım";
 ".ShowTurnDetails" = "Ayrıntıları göster";
 ".HideTurnDetails" = "Ayrıntıları gizle";
+"BRSlot.Win.Replay" = "Tekrar";
+"BRSlot.Win.ReplayVideo" = "Tekrar Videosu (tam çevirme)";

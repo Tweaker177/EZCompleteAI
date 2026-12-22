@@ -3055,3 +3055,5 @@
 ".TurnDetailsStepsFormat" = "%lu 個步驟";
 ".ShowTurnDetails" = "顯示詳細資料";
 ".HideTurnDetails" = "隱藏詳細資料";
+"BRSlot.Win.Replay" = "重播";
+"BRSlot.Win.ReplayVideo" = "重播影片（完整旋轉）";

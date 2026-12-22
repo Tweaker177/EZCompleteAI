@@ -1483,6 +1483,7 @@ static const int kNRPays[8][3] = {
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     _busy = YES;
     [_winGIF reset];
+    [self.winGIF beginSpinCapture];
     [self updateControls];
     [self clearHighlights];
     [self removeWildBlocksAnimated:YES];

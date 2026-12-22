@@ -3055,3 +3055,5 @@
 ".TurnDetailsStepsFormat" = "%lu단계";
 ".ShowTurnDetails" = "세부 정보 표시";
 ".HideTurnDetails" = "세부 정보 숨기기";
+"BRSlot.Win.Replay" = "리플레이";
+"BRSlot.Win.ReplayVideo" = "리플레이 영상 (전체 스핀)";

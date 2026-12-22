@@ -1145,6 +1145,7 @@ static UIView *LGCardBackdrop(UIView *host) {
 }
 
 - (void)beginSpinFree:(BOOL)free {
+    [self.winGIF beginSpinCapture];
     _winGen++;                   // cancel any win presentation still playing
     _winFromSet = NO;
     [BRSlotCelebration dismissCelebrationsInView:self.view];

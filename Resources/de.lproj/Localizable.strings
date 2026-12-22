@@ -3040,3 +3040,5 @@
 ".TurnDetailsStepsFormat" = "%lu Schritte";
 ".ShowTurnDetails" = "Details anzeigen";
 ".HideTurnDetails" = "Details ausblenden";
+"BRSlot.Win.Replay" = "Wiederholung";
+"BRSlot.Win.ReplayVideo" = "Wiederholungsvideo (ganzer Spin)";

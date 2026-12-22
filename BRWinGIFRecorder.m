@@ -1,9 +1,11 @@
 #import "BRWinGIFRecorder.h"
 #import "EZTheme.h"
+#import "BRSlotChatBar.h"
 #import "helpers.h"
 #import <AVFoundation/AVFoundation.h>
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <objc/runtime.h>
 
 #define BRWinLoc(key, en) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, en, nil)
 
@@ -13,6 +15,18 @@
 @property (nonatomic, strong) UIButton *gifButton;
 @property (nonatomic, strong) NSURL *gifURL;
 @property (nonatomic, strong) NSURL *videoURL;
+// Full-spin replay capture (beginSpinCapture -> captureCelebration).
+@property (nonatomic, strong) NSMutableArray<NSData *> *replayFrames;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *replayTimes;
+@property (nonatomic, strong) NSTimer *replayTimer;
+@property (nonatomic, strong) NSDate *replayStart;
+@property (nonatomic, assign) NSTimeInterval replayCelebrationAt;
+@property (nonatomic, assign) BOOL replayFinalizing;
+@property (nonatomic, strong) NSURL *replayURL;
+@property (nonatomic, strong) UIButton *replayButton;
+@property (nonatomic, strong) UIView *replayOverlay;
+@property (nonatomic, strong) NSTimer *replayPlayTimer;
+@property (nonatomic, strong) AVAudioEngine *cueEngine;
 @end
 
 @implementation BRWinGIFRecorder
@@ -30,9 +44,303 @@
 - (void)reset {
     [self.gifButton removeFromSuperview];
     self.gifButton = nil;
+    [self.replayButton removeFromSuperview];
+    self.replayButton = nil;
+    [self stopReplayPlayback];
+    [self.replayTimer invalidate];
+    self.replayTimer = nil;
+    self.replayFrames = nil;
+    self.replayTimes = nil;
+    self.replayStart = nil;
+    self.replayFinalizing = NO;
+    self.replayURL = nil;
     self.gifURL = nil;
     self.videoURL = nil;
     self.gifFrames = nil;
+}
+
+#pragma mark - Full-spin replay capture
+
+/// Rolling capture from the spin press. ~7fps at 400pt wide, JPEG in
+/// memory, capped at 90 frames (~13s — longer bonus sequences keep
+/// their opening spin and stops; the celebration GIF still covers
+/// the tail). The first frame is taken synchronously, before the
+/// reels move, so the replay opens on the previous board exactly as
+/// the player saw it when they pressed SPIN.
+- (void)beginSpinCapture {
+    [self reset];
+    self.replayFrames = [NSMutableArray array];
+    self.replayTimes = [NSMutableArray array];
+    self.replayStart = [NSDate date];
+    self.replayCelebrationAt = 0;
+    [self replaySnapshot];
+    __weak typeof(self) weakSelf = self;
+    self.replayTimer = [NSTimer scheduledTimerWithTimeInterval:0.14 repeats:YES block:^(NSTimer *timer) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || self.replayFrames.count >= 90) { [timer invalidate]; return; }
+        [self replaySnapshot];
+    }];
+}
+
+- (void)replaySnapshot {
+    UIView *hostView = self.host.viewIfLoaded;
+    if (!hostView || !hostView.window) return;
+    // Never photograph our own Save/Replay pills into the replay.
+    BOOL gifHidden = self.gifButton.hidden, replayHidden = self.replayButton.hidden;
+    self.gifButton.hidden = YES;
+    self.replayButton.hidden = YES;
+    UIImage *frame = [self snapshotOfHostView:hostView targetWidth:400 scale:1.0];
+    self.gifButton.hidden = gifHidden;
+    self.replayButton.hidden = replayHidden;
+    NSData *jpeg = frame ? UIImageJPEGRepresentation(frame, 0.65) : nil;
+    if (!jpeg) return;
+    [self.replayFrames addObject:jpeg];
+    [self.replayTimes addObject:@(-[self.replayStart timeIntervalSinceNow])];
+}
+
+/// The celebration landed: keep rolling through it, then finalize.
+/// Called from captureCelebration; a no-op when no spin capture is
+/// rolling (free-spin session totals, hosts that never began one).
+- (void)finishSpinCaptureAfterCelebration {
+    if (self.replayFinalizing || self.replayFrames.count < 8) return;
+    self.replayFinalizing = YES;
+    self.replayCelebrationAt = -[self.replayStart timeIntervalSinceNow];
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.6 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || !self.replayFinalizing) return;
+        [self.replayTimer invalidate];
+        self.replayTimer = nil;
+        [self showReplayButton];
+        [self buildReplayVideo];
+    });
+}
+
+- (NSString *)replayFileName {
+    return [[self.fileBaseName stringByAppendingString:@"-replay"] stringByAppendingPathExtension:@"mp4"];
+}
+
+/// Encodes the captured frames at their real timestamps — the spin
+/// takes as long in the replay as it took on the machine, reel stops
+/// land when they landed — brands each frame, saves to the gallery.
+- (void)buildReplayVideo {
+    NSArray<NSData *> *frames = [self.replayFrames copy];
+    NSArray<NSNumber *> *times = [self.replayTimes copy];
+    if (frames.count < 8) return;
+    NSString *name = [self replayFileName];
+    NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:name]];
+    [[NSFileManager defaultManager] removeItemAtURL:url error:nil];
+    UIImage *first = [UIImage imageWithData:frames.firstObject];
+    NSInteger width = (NSInteger)CGImageGetWidth(first.CGImage) & ~1;
+    NSInteger height = (NSInteger)CGImageGetHeight(first.CGImage) & ~1;
+    if (!first || width < 2 || height < 2) return;
+    AVAssetWriter *writer = [[AVAssetWriter alloc] initWithURL:url fileType:AVFileTypeMPEG4 error:nil];
+    if (!writer) return;
+    AVAssetWriterInput *input = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo
+                                                                    outputSettings:@{ AVVideoCodecKey: AVVideoCodecTypeH264,
+                                                                                      AVVideoWidthKey: @(width),
+                                                                                      AVVideoHeightKey: @(height) }];
+    input.expectsMediaDataInRealTime = NO;
+    AVAssetWriterInputPixelBufferAdaptor *adaptor =
+        [[AVAssetWriterInputPixelBufferAdaptor alloc] initWithAssetWriterInput:input
+            sourcePixelBufferAttributes:@{ (NSString *)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
+                                           (NSString *)kCVPixelBufferWidthKey: @(width),
+                                           (NSString *)kCVPixelBufferHeightKey: @(height) }];
+    if (![writer canAddInput:input]) return;
+    [writer addInput:input];
+    [writer startWriting];
+    [writer startSessionAtSourceTime:kCMTimeZero];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+        for (NSUInteger i = 0; i < frames.count; i++) {
+            while (!input.readyForMoreMediaData) [NSThread sleepForTimeInterval:0.01];
+            UIImage *image = [self brandedWinFrame:[UIImage imageWithData:frames[i]]];
+            if (!image) continue;
+            CVPixelBufferRef buffer = NULL;
+            if (CVPixelBufferPoolCreatePixelBuffer(NULL, adaptor.pixelBufferPool, &buffer) != kCVReturnSuccess || !buffer) break;
+            CVPixelBufferLockBaseAddress(buffer, 0);
+            CGContextRef ctx = CGBitmapContextCreate(CVPixelBufferGetBaseAddress(buffer),
+                                                     (size_t)width, (size_t)height, 8,
+                                                     CVPixelBufferGetBytesPerRow(buffer), rgb,
+                                                     kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst);
+            if (ctx) {
+                CGContextDrawImage(ctx, CGRectMake(0, 0, width, height), image.CGImage);
+                CGContextRelease(ctx);
+            }
+            CVPixelBufferUnlockBaseAddress(buffer, 0);
+            NSTimeInterval t = i < times.count ? times[i].doubleValue : i * 0.14;
+            [adaptor appendPixelBuffer:buffer
+                  withPresentationTime:CMTimeMakeWithSeconds(t, 600)];
+            CVPixelBufferRelease(buffer);
+        }
+        CGColorSpaceRelease(rgb);
+        [input markAsFinished];
+        [writer finishWritingWithCompletionHandler:^{
+            if (writer.status != AVAssetWriterStatusCompleted) return;
+            NSData *data = [NSData dataWithContentsOfURL:url];
+            if (data) EZPhotoGallerySave(data, name);
+            dispatch_async(dispatch_get_main_queue(), ^{ self.replayURL = url; });
+        }];
+    });
+}
+
+#pragma mark - Replay playback (relive it)
+
+- (void)showReplayButton {
+    UIView *hostView = self.host.viewIfLoaded;
+    if (!hostView || !hostView.window) return;
+    [self.replayButton removeFromSuperview];
+    UIColor *gold = [EZTheme goldColor];
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setImage:[UIImage systemImageNamed:@"play.fill"] forState:UIControlStateNormal];
+    [button setTitle:[@" " stringByAppendingString:BRWinLoc(@"BRSlot.Win.Replay", @"Replay")] forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+    [button setTitleColor:gold forState:UIControlStateNormal];
+    button.tintColor = gold;
+    button.backgroundColor = [[UIColor colorWithRed:0.063 green:0.075 blue:0.122 alpha:1.0] colorWithAlphaComponent:0.92];
+    button.layer.cornerRadius = 22;
+    button.layer.borderWidth = 1;
+    button.layer.borderColor = [gold colorWithAlphaComponent:0.6].CGColor;
+    // Above the Save Win pill, clear of the reels' win line.
+    button.frame = CGRectMake((hostView.bounds.size.width - 210) / 2, hostView.bounds.size.height - 226, 210, 44);
+    button.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin;
+    [button addTarget:self action:@selector(replayTapped) forControlEvents:UIControlEventTouchUpInside];
+    [hostView addSubview:button];
+    self.replayButton = button;
+    button.alpha = 0;
+    [UIView animateWithDuration:0.3 animations:^{ button.alpha = 1; }];
+    __weak UIButton *weakButton = button;
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(15 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        if (weakSelf.replayButton && weakSelf.replayButton == weakButton) {
+            [UIView animateWithDuration:0.25 animations:^{ weakButton.alpha = 0; }
+                             completion:^(BOOL f) { [weakButton removeFromSuperview]; }];
+            weakSelf.replayButton = nil;
+        }
+    });
+}
+
+/// Plays the captured spin back full-screen at real speed: previous
+/// board, spin, stops, celebration — with the sound cues re-played
+/// on the same timeline (spin whoosh, reel-stop clicks through the
+/// middle of the spin, win arpeggio as the celebration lands).
+/// iOS gives no way to record the app's own audio output, so the
+/// cues are re-synthesized here; the exported replay video is
+/// silent, the relive is not. Tap anywhere to close.
+- (void)replayTapped {
+    UIView *hostView = self.host.viewIfLoaded;
+    if (!hostView || self.replayFrames.count < 2) return;
+    [self stopReplayPlayback];
+    UIView *overlay = [[UIView alloc] initWithFrame:hostView.bounds];
+    overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.94];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    UIImageView *imageView = [[UIImageView alloc] initWithFrame:overlay.bounds];
+    imageView.contentMode = UIViewContentModeScaleAspectFit;
+    imageView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    imageView.tag = 1;
+    [overlay addSubview:imageView];
+    UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(0, 24, overlay.bounds.size.width, 28)];
+    label.text = BRWinLoc(@"BRSlot.Win.Replay", @"Replay");
+    label.textAlignment = NSTextAlignmentCenter;
+    label.textColor = [EZTheme goldColor];
+    label.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
+    label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [overlay addSubview:label];
+    [overlay addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(stopReplayPlayback)]];
+    [hostView addSubview:overlay];
+    self.replayOverlay = overlay;
+    NSArray<NSData *> *frames = [self.replayFrames copy];
+    NSArray<NSNumber *> *times = [self.replayTimes copy];
+    NSTimeInterval celebrationAt = self.replayCelebrationAt;
+    NSDate *playStart = [NSDate date];
+    [self playCueWhoosh];
+    __block NSUInteger nextClick = 0;
+    __block BOOL fanfarePlayed = NO;
+    // Reel stops spread across the spin portion of the timeline.
+    NSTimeInterval spinEnd = celebrationAt > 0.5 ? celebrationAt : times.lastObject.doubleValue;
+    __weak typeof(self) weakSelf = self;
+    self.replayPlayTimer = [NSTimer scheduledTimerWithTimeInterval:0.03 repeats:YES block:^(NSTimer *timer) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || !self.replayOverlay) { [timer invalidate]; return; }
+        NSTimeInterval t = -[playStart timeIntervalSinceNow];
+        NSUInteger idx = 0;
+        while (idx + 1 < times.count && times[idx + 1].doubleValue <= t) idx++;
+        UIImageView *iv = [self.replayOverlay viewWithTag:1];
+        iv.image = [UIImage imageWithData:frames[idx]];
+        while (nextClick < 5 && t >= spinEnd * (0.35 + 0.13 * nextClick)) {
+            [self playCueClick:(NSInteger)nextClick];
+            nextClick++;
+        }
+        if (!fanfarePlayed && celebrationAt > 0 && t >= celebrationAt) {
+            fanfarePlayed = YES;
+            [self playCueFanfare];
+        }
+        if (t > times.lastObject.doubleValue + 0.8) [self stopReplayPlayback];
+    }];
+}
+
+- (void)stopReplayPlayback {
+    [self.replayPlayTimer invalidate];
+    self.replayPlayTimer = nil;
+    [self.replayOverlay removeFromSuperview];
+    self.replayOverlay = nil;
+    [self.cueEngine stop];
+    self.cueEngine = nil;
+}
+
+#pragma mark - Replay sound cues (synthesized)
+
+- (AVAudioPlayerNode *)cuePlayer {
+    if (!BRSlotSoundEnabled()) return nil;
+    if (!self.cueEngine) {
+        self.cueEngine = [[AVAudioEngine alloc] init];
+        AVAudioPlayerNode *node = [[AVAudioPlayerNode alloc] init];
+        [self.cueEngine attachNode:node];
+        [self.cueEngine connect:node to:self.cueEngine.mainMixerNode format:nil];
+        node.volume = 0.5;
+        [self.cueEngine startAndReturnError:nil];
+        // Stash the node on the engine via associated storage is
+        // overkill; one node per engine, found through outputNode
+        // connections is not public — keep it simple below.
+        objc_setAssociatedObject(self.cueEngine, "ezCueNode", node, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return objc_getAssociatedObject(self.cueEngine, "ezCueNode");
+}
+
+- (void)scheduleToneFrom:(double)fromHz to:(double)toHz duration:(double)duration noise:(double)noiseAmp {
+    AVAudioPlayerNode *node = [self cuePlayer];
+    if (!node) return;
+    AVAudioFormat *format = [node outputFormatForBus:0];
+    double rate = format.sampleRate > 0 ? format.sampleRate : 44100;
+    AVAudioFrameCount count = (AVAudioFrameCount)(rate * duration);
+    AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:count];
+    buffer.frameLength = count;
+    float *channel = buffer.floatChannelData[0];
+    double phase = 0;
+    for (AVAudioFrameCount i = 0; i < count; i++) {
+        double p = (double)i / count;
+        double hz = fromHz + (toHz - fromHz) * p;
+        phase += 2 * M_PI * hz / rate;
+        double env = sin(M_PI * p);
+        double noise = noiseAmp * ((double)arc4random() / UINT32_MAX * 2 - 1) * (1 - p);
+        channel[i] = (float)((sin(phase) * 0.6 + noise) * env);
+    }
+    [node scheduleBuffer:buffer completionHandler:nil];
+    if (!node.isPlaying) [node play];
+}
+
+- (void)playCueWhoosh { [self scheduleToneFrom:180 to:720 duration:0.55 noise:0.35]; }
+- (void)playCueClick:(NSInteger)index { [self scheduleToneFrom:900 - index * 90 to:500 - index * 60 duration:0.09 noise:0.15]; }
+- (void)playCueFanfare {
+    NSArray<NSNumber *> *notes = @[@523.25, @659.25, @783.99, @1046.5];
+    for (NSUInteger i = 0; i < notes.count; i++) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 0.13 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            [self scheduleToneFrom:notes[i].doubleValue to:notes[i].doubleValue duration:0.32 noise:0];
+        });
+    }
 }
 
 - (NSString *)gifFileName {
@@ -93,6 +401,7 @@
 }
 
 - (void)captureCelebration {
+    [self finishSpinCaptureAfterCelebration];
     [self.gifButton removeFromSuperview];
     self.gifButton = nil;
     self.gifURL = nil;
@@ -115,6 +424,10 @@
 - (UIImage *)celebrationSnapshot {
     UIView *hostView = self.host.viewIfLoaded;
     if (!hostView) return nil;
+    return [self snapshotOfHostView:hostView targetWidth:480 scale:UIScreen.mainScreen.scale];
+}
+
+- (UIImage *)snapshotOfHostView:(UIView *)hostView targetWidth:(CGFloat)targetWidth scale:(CGFloat)scale {
     CGSize full = hostView.bounds.size;
     if (full.width < 10 || full.height < 10) return nil;
     // Draw the LIVE view hierarchy. Going through a snapshot view —
@@ -125,11 +438,10 @@
     // either route. drawViewHierarchyInRect with afterScreenUpdates:YES
     // performs a real rendering pass of the current screen, emitter
     // particles included.
-    CGFloat targetWidth = 480;
-    CGFloat scale = targetWidth / full.width;
-    CGSize target = CGSizeMake(targetWidth, full.height * scale);
+    CGFloat ratio = targetWidth / full.width;
+    CGSize target = CGSizeMake(targetWidth, full.height * ratio);
     UIGraphicsImageRendererFormat *format = [[UIGraphicsImageRendererFormat alloc] init];
-    format.scale = UIScreen.mainScreen.scale;
+    format.scale = scale;
     format.opaque = YES;
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:target format:format];
     UIColor *bg = hostView.backgroundColor ?: UIColor.blackColor;
@@ -232,6 +544,11 @@
     UIAlertController *sheet = [UIAlertController alertControllerWithTitle:BRWinLoc(@"BRSlot.Win.SaveTitle", @"Save your win")
                                                                    message:nil
                                                             preferredStyle:UIAlertControllerStyleActionSheet];
+    if (self.replayURL) {
+        [sheet addAction:[UIAlertAction actionWithTitle:BRWinLoc(@"BRSlot.Win.ReplayVideo", @"Replay Video (full spin)")
+                                                   style:UIAlertActionStyleDefault
+                                                 handler:^(UIAlertAction *action) { [self shareWinFile:self.replayURL]; }]];
+    }
     [sheet addAction:[UIAlertAction actionWithTitle:BRWinLoc(@"BRSlot.Win.SaveGIF", @"GIF")
                                                style:UIAlertActionStyleDefault
                                              handler:^(UIAlertAction *action) { [self shareWinFile:self.gifURL]; }]];

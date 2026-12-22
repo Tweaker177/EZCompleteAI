@@ -3055,3 +3055,5 @@
 ".TurnDetailsStepsFormat" = "%lu шагов";
 ".ShowTurnDetails" = "Показать детали";
 ".HideTurnDetails" = "Скрыть детали";
+"BRSlot.Win.Replay" = "Повтор";
+"BRSlot.Win.ReplayVideo" = "Видео повтора (весь спин)";

@@ -491,6 +491,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     if (self.spinning) return;
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     if (!EZAuthManager.shared.isLoggedIn) { [self alert:NSLocalizedString(@"BRSlot.Error.SignInTitle", nil) message:NSLocalizedString(@"BRSlot.Error.SignInToSpin", nil)]; return; }
+    [self.winGIF beginSpinCapture];
     if (self.freeSpinsRemaining > 0) {
         self.spinning = YES; self.spinButton.enabled = self.autoSpinActive; self.customizeButton.enabled = NO;
         self.messageLabel.text = NSLocalizedString(@"BRSlot.Classic.SpinningFree", nil);

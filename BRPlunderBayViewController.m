@@ -546,6 +546,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     });
 }
 - (void)beginSpin {
+    [self.winGIF beginSpinCapture];
     self.slamRequested = NO; self.pendingSpinResult = nil; self.spinSettled = NO;
     self.messageLabel.text = NSLocalizedString(@"BRSlot.Spinning", nil); NSUInteger animationID = ++self.animationID;
     NSMutableArray *before = [NSMutableArray arrayWithCapacity:5];

@@ -18,7 +18,19 @@ NS_ASSUME_NONNULL_BEGIN
 /// Foundry) sets this before each capture.
 @property (nonatomic, copy) NSString *fileBaseName;
 
+/// Call the moment SPIN is pressed, before the reels move: starts a
+/// rolling frame capture of the whole spin — the previous board, the
+/// spin, every reel stop — so a big win can be relived from the press,
+/// not just from the celebration. Frames are discarded unless
+/// captureCelebration follows; a losing spin costs nothing but the
+/// snapshots themselves.
+- (void)beginSpinCapture;
+
 /// Start a capture: call at the moment the win celebration appears.
+/// If a spin capture is rolling it keeps rolling through the
+/// celebration, then finalizes as a replay: an in-app Replay button
+/// (frames + spin/stop/win sound cues) and a full-spin replay video
+/// saved to the gallery alongside the celebration GIF.
 - (void)captureCelebration;
 
 /// Remove the Save Win button and forget the built files (spin start,
