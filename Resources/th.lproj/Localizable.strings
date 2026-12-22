@@ -1143,6 +1143,8 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "เสียงหรือวิดีโอ · สูงสุด 10 นาที";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 เหรียญต่อ 10 วินาที ปัดขึ้น";
 "EZDubbing.ChooseFile" = "เลือกไฟล์";
+"EZDubbing.Preview" = "แสดงตัวอย่าง";
+"EZDubbing.AlreadyDubbed" = "พากย์เป็น%@แล้ว";
 "EZDubbing.CameraRoll" = "ม้วนฟิล์มกล้อง";
 "EZDubbing.NoHistoryVideos" = "ยังไม่มีวิดีโอประวัติในอุปกรณ์นี้";
 "EZDubbing.ChooseVideoOrAudio" = "เลือกไฟล์วิดีโอหรือเสียง";

@@ -1158,6 +1158,8 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Аудио или видео · до 10 минут";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 монета за 10 секунд, с округлением вверх.";
 "EZDubbing.ChooseFile" = "Выбрать файл";
+"EZDubbing.Preview" = "Предпросмотр";
+"EZDubbing.AlreadyDubbed" = "Уже дублировано на %@";
 "EZDubbing.CameraRoll" = "Фотоплёнка";
 "EZDubbing.NoHistoryVideos" = "На этом устройстве пока нет видео из истории";
 "EZDubbing.ChooseVideoOrAudio" = "Выберите видео- или аудиофайл";

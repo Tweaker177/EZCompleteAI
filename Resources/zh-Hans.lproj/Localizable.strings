@@ -1143,6 +1143,8 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "音频或视频 · 最长 10 分钟";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "每 10 秒 21 金币，向上取整。";
 "EZDubbing.ChooseFile" = "选择文件";
+"EZDubbing.Preview" = "预览";
+"EZDubbing.AlreadyDubbed" = "已配音为%@";
 "EZDubbing.CameraRoll" = "相机胶卷";
 "EZDubbing.NoHistoryVideos" = "此设备上尚无历史视频";
 "EZDubbing.ChooseVideoOrAudio" = "选择视频或音频文件";

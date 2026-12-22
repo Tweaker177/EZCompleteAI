@@ -704,6 +704,9 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 @property (nonatomic, strong) UIButton *historyButton;
 @property (nonatomic, strong) UITableView *historyPickerTable;
 @property (nonatomic, copy) NSArray<NSDictionary *> *historyEntries;
+@property (nonatomic, copy) NSString *sourceFileName;
+@property (nonatomic) BOOL submitting;
+@property (nonatomic, strong) UIButton *previewCreateButton;
 @property (nonatomic, strong) UIButton *languageButton;
 @property (nonatomic, strong) UIButton *startButton;
 @property (nonatomic, strong) UITableView *table;
@@ -1133,6 +1136,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 // video-track copy, cost estimate. Recording only changes where the
 // file comes from, never how it is dubbed.
 - (void)handleSourceURL:(NSURL *)source {
+    self.sourceFileName = source.lastPathComponent;
     self.busy = YES;
     // A new pick supersedes any copy still in flight — its landing is
     // rejected by the wavURL check below and its file is deleted there.
@@ -1250,6 +1254,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 
 - (void)startDub {
+    if (self.submitting || self.busy) return;
     if (![self pendingKey]) { [self alert:NSLocalizedString(@"EZDubbing.SignInRequired", nil) message:NSLocalizedString(@"EZDubbing.SignInBeforeCreatingADub", nil)]; return; }
     NSDictionary *pending = [self pending];
     if (pending) {
@@ -1262,20 +1267,93 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     if (!self.wavURL) { [self alert:NSLocalizedString(@"EZDubbing.ChooseAFile", nil) message:NSLocalizedString(@"EZDubbing.ChooseAudioOrVideoToDub", nil)]; return; }
     if (self.videoCopyPending) { [self alert:NSLocalizedString(@"EZDubbing.VideoStillPreparing", nil) message:NSLocalizedString(@"EZDubbing.TheVideoIsStillBeingPrepared", nil)]; return; }
     NSInteger estimate = (NSInteger)ceil(self.duration * 125.0 / 60.0);
-    UIAlertController *confirm = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZDubbing.CreateDubA6DF", nil) message:[NSString stringWithFormat:NSLocalizedString(@"EZDubbing.EstimatedCostLdCoinsForThe", nil), (long)estimate, EZDubbingLanguageName(self.language)] preferredStyle:UIAlertControllerStyleAlert];
-    [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZDubbing.Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
-    [confirm addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZDubbing.Create", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [self presentPreviewWithEstimate:estimate];
+}
+
+// Styled preview before anything is submitted: hear/see the source,
+// confirm language and cost, then create. The submitting flag plus the
+// disabled button make a double tap submit exactly once.
+- (void)presentPreviewWithEstimate:(NSInteger)estimate {
+    UIViewController *sheet = [[UIViewController alloc] init];
+    sheet.title = NSLocalizedString(@"EZDubbing.Preview", nil);
+    sheet.view.backgroundColor = [EZTheme chatBackgroundColor];
+    UILabel *detail = [self label:[NSString stringWithFormat:@"%@\n%@ · %@\n%@",
+        self.sourceFileName ?: @"",
+        EZDubbingLanguageName(self.language),
+        EZDubbingFormatTime(self.duration),
+        [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.EstimatedCostLdCoinsForThe", nil), (long)estimate, EZDubbingLanguageName(self.language)]] size:15];
+    detail.textAlignment = NSTextAlignmentCenter;
+    UIButton *play = [self pillButton:NSLocalizedString(@"EZCommunityQueue.PlayPreview", nil) action:@selector(previewPlay) filled:NO];
+    self.previewCreateButton = [self pillButton:NSLocalizedString(@"EZDubbing.CreateDub", nil) action:@selector(previewCreate) filled:YES];
+    self.previewCreateButton.enabled = !self.submitting;
+    NSMutableArray<UIView *> *rows = [NSMutableArray arrayWithArray:@[detail, play]];
+    NSString *already = [self alreadyDubbedNote];
+    if (already.length) {
+        UILabel *note = [self label:already size:14];
+        note.textAlignment = NSTextAlignmentCenter;
+        note.textColor = [EZTheme goldColor];
+        [rows addObject:note];
+    }
+    [rows addObject:self.previewCreateButton];
+    UIStackView *stack = [self stepStack:rows];
+    [sheet.view addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.topAnchor constraintEqualToAnchor:sheet.view.safeAreaLayoutGuide.topAnchor constant:20],
+        [stack.leadingAnchor constraintEqualToAnchor:sheet.view.leadingAnchor constant:16],
+        [stack.trailingAnchor constraintEqualToAnchor:sheet.view.trailingAnchor constant:-16],
+    ]];
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:sheet];
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    nav.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.tintColor = [EZTheme goldColor];
+    sheet.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
+                                                                                           target:self
+                                                                                           action:@selector(closeHistoryPicker)];
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
+- (void)previewPlay {
+    if (self.sourceCopyURL) [self presentPlayerWithURL:self.sourceCopyURL isVideo:YES];
+    else if (self.wavURL) [self presentPlayerWithURL:self.wavURL isVideo:NO];
+}
+
+// Same filename already completed into the selected language.
+- (NSString *)alreadyDubbedNote {
+    if (!self.sourceFileName.length) return nil;
+    NSDictionary *sources = [self sourcesMap];
+    for (NSDictionary *job in self.jobs) {
+        if (![job[@"status"] isEqualToString:@"complete"]) continue;
+        if (![job[@"target_language"] isEqualToString:self.language]) continue;
+        NSString *name = [sources[job[@"id"]][@"name"] isKindOfClass:NSString.class] ? sources[job[@"id"]][@"name"] : nil;
+        if ([name isEqualToString:self.sourceFileName])
+            return [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.AlreadyDubbed", nil), EZDubbingLanguageName(self.language)];
+    }
+    return nil;
+}
+
+- (void)previewCreate {
+    if (self.submitting || [self pending]) return;
+    self.submitting = YES;
+    self.previewCreateButton.enabled = NO;
+    [self dismissViewControllerAnimated:YES completion:^{
         NSString *key = [self pendingKey];
-        if (!key || [self pending]) { [self alert:NSLocalizedString(@"EZDubbing.UnableToStart", nil) message:NSLocalizedString(@"EZDubbing.CheckYourAccountAndAnyUnconfirmed", nil)]; return; }
+        if (!key || [self pending] || !self.wavURL) {
+            self.submitting = NO;
+            [self alert:NSLocalizedString(@"EZDubbing.UnableToStart", nil) message:NSLocalizedString(@"EZDubbing.CheckYourAccountAndAnyUnconfirmed", nil)];
+            return;
+        }
         NSString *jobID = NSUUID.UUID.UUIDString.lowercaseString;
         NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
         NSURL *folder = [root URLByAppendingPathComponent:@"EZDubbingPending" isDirectory:YES];
         NSError *error = nil;
         if (![[NSFileManager defaultManager] createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:@{NSFileProtectionKey: NSFileProtectionCompleteUntilFirstUserAuthentication} error:&error]) {
+            self.submitting = NO;
             [self alert:NSLocalizedString(@"EZDubbing.CouldNotSaveSubmission", nil) message:error.localizedDescription]; return;
         }
         NSURL *saved = [folder URLByAppendingPathComponent:[jobID stringByAppendingPathExtension:@"wav"]];
         if (![[NSFileManager defaultManager] moveItemAtURL:self.wavURL toURL:saved error:&error]) {
+            self.submitting = NO;
             [self alert:NSLocalizedString(@"EZDubbing.CouldNotSaveSubmission", nil) message:error.localizedDescription]; return;
         }
         self.wavURL = nil;
@@ -1287,19 +1365,18 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
             [[NSFileManager defaultManager] removeItemAtURL:sourceDest error:nil];
             if ([[NSFileManager defaultManager] moveItemAtURL:self.sourceCopyURL toURL:sourceDest error:nil]) {
                 NSMutableDictionary *map = [[self sourcesMap] mutableCopy] ?: [NSMutableDictionary dictionary];
-                map[jobID] = @{@"file": sourceName, @"kind": @"video"};
+                map[jobID] = @{@"file": sourceName, @"kind": @"video", @"name": self.sourceFileName ?: sourceName};
                 [self saveSourcesMap:map];
                 [self pruneRetainedSources];
             }
             self.sourceCopyURL = nil;
             self.sourceIsVideo = NO;
         }
-        NSDictionary *entry = @{@"id":jobID, @"language":self.language, @"file":saved.lastPathComponent, @"user": [EZAuthManager shared].userId, @"duration": @(self.duration)};
+        NSDictionary *entry = @{@"id":jobID, @"language":self.language, @"file":saved.lastPathComponent, @"user": [EZAuthManager shared].userId, @"duration": @(self.duration), @"name": self.sourceFileName ?: @""};
         [[NSUserDefaults standardUserDefaults] setObject:entry forKey:key];
         self.fileLabel.text = NSLocalizedString(@"EZDubbing.SubmissionSavedForRecovery", nil);
         [self submitPending:entry];
-    }]];
-    [self presentViewController:confirm animated:YES completion:nil];
+    }];
 }
 
 - (void)submitPending:(NSDictionary *)pending {
@@ -1395,7 +1472,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                 [[NSFileManager defaultManager] removeItemAtURL:sourceDest error:nil];
                 if ([[NSFileManager defaultManager] moveItemAtURL:wav toURL:sourceDest error:nil]) {
                     NSMutableDictionary *map = [[self sourcesMap] mutableCopy] ?: [NSMutableDictionary dictionary];
-                    map[jobID] = @{@"file": sourceName, @"kind": @"audio"};
+                    map[jobID] = @{@"file": sourceName, @"kind": @"audio", @"name": [pending[@"name"] isKindOfClass:NSString.class] && [pending[@"name"] length] ? pending[@"name"] : sourceName};
                     [self saveSourcesMap:map];
                     [self pruneRetainedSources];
                 } else {
@@ -1470,6 +1547,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 
 - (void)refresh {
+    self.submitting = NO;
     if (![EZAuthManager shared].isLoggedIn) { self.jobs = @[]; [self.table reloadData]; [self.table.refreshControl endRefreshing]; return; }
     NSString *user = [EZAuthManager shared].userId;
     [[EZDubbingService sharedService] fetchLibrary:^(NSArray<NSDictionary *> *jobs, NSError *error) {
@@ -1577,10 +1655,15 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     NSString *status = [job[@"status"] isKindOfClass:NSString.class] ? job[@"status"] : @"unknown";
     cell.textLabel.text = [NSString stringWithFormat:@"%@ · %@", EZDubbingLanguageName(language), EZDubbingStatusName(status)];
     NSString *created = [job[@"created_at"] isKindOfClass:NSString.class] ? job[@"created_at"] : @"";
-    cell.detailTextLabel.text = picking
-        ? [NSString stringWithFormat:@"%@ · %@", EZDubbingFriendlyDate(created),
-           NSLocalizedString([entry[@"dubbed"] boolValue] ? @"EZDubbing.Dubbed" : @"EZDubbing.Original", nil)]
-        : EZDubbingFriendlyDate(created);
+    NSString *recordedName = [self sourcesMap][job[@"id"]][@"name"];
+    if (![recordedName isKindOfClass:NSString.class]) recordedName = nil;
+    BOOL alreadyDubbed = [status isEqualToString:@"complete"];
+    NSMutableString *detailText = [NSMutableString string];
+    if (recordedName.length) [detailText appendFormat:@"%@ · ", recordedName];
+    [detailText appendString:EZDubbingFriendlyDate(created)];
+    if (picking) [detailText appendFormat:@" · %@", NSLocalizedString([entry[@"dubbed"] boolValue] ? @"EZDubbing.Dubbed" : @"EZDubbing.Original", nil)];
+    if (alreadyDubbed) [detailText appendFormat:@" · ✓ %@", NSLocalizedString(@"EZDubbing.Dubbed", nil)];
+    cell.detailTextLabel.text = detailText;
     cell.backgroundColor = UIColor.clearColor;
     cell.textLabel.textColor = [EZTheme primaryTextColor];
     cell.textLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];

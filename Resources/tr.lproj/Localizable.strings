@@ -1158,6 +1158,8 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Ses veya video · 10 dakikaya kadar";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "10 saniye başına 21 coin, yukarı yuvarlanır.";
 "EZDubbing.ChooseFile" = "Dosya Seç";
+"EZDubbing.Preview" = "Önizleme";
+"EZDubbing.AlreadyDubbed" = "Zaten %@ diline dublajlandı";
 "EZDubbing.CameraRoll" = "Film Rulosu";
 "EZDubbing.NoHistoryVideos" = "Bu cihazda henüz geçmiş videosu yok";
 "EZDubbing.ChooseVideoOrAudio" = "Bir video veya ses dosyası seçin";

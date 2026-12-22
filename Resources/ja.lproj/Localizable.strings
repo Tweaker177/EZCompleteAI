@@ -1143,6 +1143,8 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "音声または動画 · 最大10分";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "10秒あたり21コイン（切り上げ）。";
 "EZDubbing.ChooseFile" = "ファイルを選択";
+"EZDubbing.Preview" = "プレビュー";
+"EZDubbing.AlreadyDubbed" = "すでに%@に吹き替え済み";
 "EZDubbing.CameraRoll" = "カメラロール";
 "EZDubbing.NoHistoryVideos" = "このデバイスには履歴の動画がまだありません";
 "EZDubbing.ChooseVideoOrAudio" = "動画または音声ファイルを選択してください";
