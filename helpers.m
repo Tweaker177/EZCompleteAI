@@ -906,6 +906,52 @@ static NSString *_callHelperModelSync(NSString *systemPrompt,
 // Returns the absolute path to the current log file.
 // Exposed publicly (no `static`) so ViewController can show the log path in
 // the stats UI or offer to share the file.
+UIImage *EZBlurredBackdropImage(UIImage *image) {
+    if (!image || !image.CGImage) return image;
+    if (@available(iOS 16.0, *)) {
+        CIImage *ci = [CIImage imageWithCGImage:image.CGImage];
+        CIFilter *blurFilter = [CIFilter filterWithName:@"CIGaussianBlur"];
+        [blurFilter setValue:[ci imageByClampingToExtent] forKey:kCIInputImageKey];
+        [blurFilter setValue:@7 forKey:kCIInputRadiusKey];
+        CIImage *blurred = [blurFilter.outputImage imageByCroppingToRect:ci.extent];
+        CIFilter *colorFilter = [CIFilter filterWithName:@"CIColorControls"];
+        [colorFilter setValue:blurred forKey:kCIInputImageKey];
+        [colorFilter setValue:@1.35 forKey:kCIInputSaturationKey];
+        [colorFilter setValue:@0.03 forKey:kCIInputBrightnessKey];
+        [colorFilter setValue:@1.05 forKey:kCIInputContrastKey];
+        CIImage *colored = colorFilter.outputImage ? [colorFilter.outputImage imageByCroppingToRect:ci.extent] : blurred;
+        CGImageRef cg = colored ? [[CIContext context] createCGImage:colored fromRect:ci.extent] : NULL;
+        if (!cg) return image;
+        UIImage *result = [UIImage imageWithCGImage:cg scale:image.scale orientation:image.imageOrientation];
+        CGImageRelease(cg);
+        return result ?: image;
+    }
+    // iOS 15: no CIContext (see header). Downscale to ~1/6 in each
+    // dimension; the backdrop image view stretches it back to full
+    // screen with interpolation, which reads as a soft blur and keeps
+    // the colors. A second pass at the same small size deepens it.
+    // Peak extra memory is the tiny bitmap, not a full-size render.
+    CGSize size = image.size;
+    if (size.width < 2 || size.height < 2) return image;
+    CGSize small = CGSizeMake(MAX(2, round(size.width / 6.0)),
+                              MAX(2, round(size.height / 6.0)));
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 1;
+    format.opaque = YES;
+    UIImage *tiny = [[[UIGraphicsImageRenderer alloc] initWithSize:small format:format]
+        imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+            CGContextSetInterpolationQuality(ctx.CGContext, kCGInterpolationHigh);
+            [image drawInRect:CGRectMake(0, 0, small.width, small.height)];
+        }];
+    if (!tiny) return image;
+    UIImage *softened = [[[UIGraphicsImageRenderer alloc] initWithSize:small format:format]
+        imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+            CGContextSetInterpolationQuality(ctx.CGContext, kCGInterpolationHigh);
+            [tiny drawInRect:CGRectMake(0, 0, small.width, small.height)];
+        }];
+    return softened ?: tiny;
+}
+
 NSString *EZLogGetPath(void) {
     return [_documentsDirectory() stringByAppendingPathComponent:kSystemLogFileName];
 }

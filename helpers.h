@@ -36,6 +36,17 @@ NSString *EZBase64RedactedString(NSString *text);
 #define EZLogf(level, tag, fmt, ...) EZLog((level),(tag),[NSString stringWithFormat:(fmt),##__VA_ARGS__])
 void EZLogRotateIfNeeded(NSUInteger maxBytes);
 
+/// Lightly blurred, slightly saturated copy of picker art for use as a
+/// screen backdrop. On iOS 16+ this is the usual Core Image gaussian;
+/// on iOS 15 it must NOT touch CIContext at all: on A9 hardware
+/// (iPhone8,2, iOS 15.8.8) creating one -- even with
+/// kCIContextUseSoftwareRenderer -- still enters the GLContext path
+/// and segfaults under memory pressure in viewDidLoad (7.2.62 crash).
+/// The iOS 15 path approximates the blur on the CPU by downscaling
+/// hard and letting the image view scale it back up. Returns the
+/// original image if anything fails; never nil for non-nil input.
+UIImage * _Nullable EZBlurredBackdropImage(UIImage * _Nullable image);
+
 /// Activates an audio session suitable for audible app playback.  Call this
 /// immediately before AVAudioPlayer or AVSpeechSynthesizer playback so a
 /// previous recording/dictation session cannot leave output muted.

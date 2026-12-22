@@ -18,6 +18,7 @@
 //     (keys BRRoulette.*), with the English text as the default value.
 
 #import "BRRouletteLobbyViewController.h"
+#import "helpers.h"
 #import "BRRouletteAPI.h"
 #import "BRRouletteTableViewController.h"
 #import "EZCoinStoreViewController.h"
@@ -43,25 +44,9 @@ static UIView *BRRouletteCardBackdrop(NSString *name) {
         NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
         image = data.length ? [UIImage imageWithData:data] : nil;
         if (!image) return nil;
-        CIImage *ci = [CIImage imageWithCGImage:image.CGImage];
-        CIFilter *blurFilter = [CIFilter filterWithName:@"CIGaussianBlur"];
-        [blurFilter setValue:[ci imageByClampingToExtent] forKey:kCIInputImageKey];
-        [blurFilter setValue:@7 forKey:kCIInputRadiusKey];
-        CIImage *blurred = [blurFilter.outputImage imageByCroppingToRect:ci.extent];
-        CIFilter *colorFilter = [CIFilter filterWithName:@"CIColorControls"];
-        [colorFilter setValue:blurred forKey:kCIInputImageKey];
-        [colorFilter setValue:@1.35 forKey:kCIInputSaturationKey];
-        [colorFilter setValue:@0.03 forKey:kCIInputBrightnessKey];
-        [colorFilter setValue:@1.05 forKey:kCIInputContrastKey];
-        CIImage *colored = colorFilter.outputImage ? [colorFilter.outputImage imageByCroppingToRect:ci.extent] : blurred;
-        // iOS 15 on A9 hardware (iPhone8,2) crashes inside the default
-        // CIContext's GLContext path here in viewDidLoad; the backdrop
-        // is baked once and cached, so render it in software there.
-        CIContext *ciContext;
-        if (@available(iOS 16.0, *)) ciContext = [CIContext context];
-        else ciContext = [CIContext contextWithOptions:@{kCIContextUseSoftwareRenderer: @YES}];
-        CGImageRef cg = colored ? [ciContext createCGImage:colored fromRect:ci.extent] : NULL;
-        if (cg) { image = [UIImage imageWithCGImage:cg scale:image.scale orientation:image.imageOrientation]; CGImageRelease(cg); }
+        // Blur via the shared helper: iOS 15 must not create a
+        // CIContext here (GLContext segfault on A9 hardware).
+        image = EZBlurredBackdropImage(image) ?: image;
         cache[name] = image;
     }
     UIView *backdrop = [UIView new];
