@@ -1143,6 +1143,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "ऑडियो या वीडियो · 10 मिनट तक";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 कॉइन प्रति 10 सेकंड, ऊपर पूर्णांकित।";
 "EZDubbing.ChooseFile" = "फ़ाइल चुनें";
+"EZDubbing.CameraRoll" = "कैमरा रोल";
+"EZDubbing.NoHistoryVideos" = "इस डिवाइस पर अभी इतिहास के वीडियो नहीं हैं";
+"EZDubbing.ChooseVideoOrAudio" = "वीडियो या ऑडियो फ़ाइल चुनें";
 "EZDubbing.RecordVideo" = "वीडियो रिकॉर्ड करें";
 "EZDubbing.Or" = "या";
 "EZDubbing.CameraUnavailable" = "कैमरा उपलब्ध नहीं है";

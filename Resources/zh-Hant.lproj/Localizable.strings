@@ -1158,6 +1158,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "音訊或影片 · 最長 10 分鐘";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "每 10 秒 21 金幣，無條件進位。";
 "EZDubbing.ChooseFile" = "選擇檔案";
+"EZDubbing.CameraRoll" = "相機膠卷";
+"EZDubbing.NoHistoryVideos" = "此裝置上尚無歷史影片";
+"EZDubbing.ChooseVideoOrAudio" = "選擇影片或音訊檔案";
 "EZDubbing.RecordVideo" = "錄製影片";
 "EZDubbing.Or" = "或";
 "EZDubbing.CameraUnavailable" = "相機不可用";

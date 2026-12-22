@@ -1158,6 +1158,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Audio atau video · hingga 10 menit";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 koin per 10 detik, dibulatkan ke atas.";
 "EZDubbing.ChooseFile" = "Pilih File";
+"EZDubbing.CameraRoll" = "Rol Kamera";
+"EZDubbing.NoHistoryVideos" = "Belum ada video riwayat di perangkat ini";
+"EZDubbing.ChooseVideoOrAudio" = "Pilih file video atau audio";
 "EZDubbing.RecordVideo" = "Rekam Video";
 "EZDubbing.Or" = "Atau";
 "EZDubbing.CameraUnavailable" = "Kamera tidak tersedia";

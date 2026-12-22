@@ -1143,6 +1143,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Âm thanh hoặc video · tối đa 10 phút";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 xu mỗi 10 giây, làm tròn lên.";
 "EZDubbing.ChooseFile" = "Chọn tệp";
+"EZDubbing.CameraRoll" = "Cuộn camera";
+"EZDubbing.NoHistoryVideos" = "Chưa có video lịch sử trên thiết bị này";
+"EZDubbing.ChooseVideoOrAudio" = "Chọn tệp video hoặc âm thanh";
 "EZDubbing.RecordVideo" = "Quay video";
 "EZDubbing.Or" = "Hoặc";
 "EZDubbing.CameraUnavailable" = "Camera không khả dụng";

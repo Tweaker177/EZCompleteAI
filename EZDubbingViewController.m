@@ -5,6 +5,8 @@
 #import "EZEntitlementManager.h"
 #import "EZRewardsManager.h"
 #import "EZTheme.h"
+#import "EZPhotoGalleryViewController.h"
+#import <PhotosUI/PhotosUI.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <AVFoundation/AVFoundation.h>
 
@@ -692,11 +694,16 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 @end
 
-@interface EZDubbingViewController () <UIDocumentPickerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, UITableViewDataSource, UITableViewDelegate>
+@interface EZDubbingViewController () <UIDocumentPickerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, PHPickerViewControllerDelegate, UITableViewDataSource, UITableViewDelegate>
 @property (nonatomic, strong) UILabel *fileLabel;
 @property (nonatomic, strong) UILabel *messageLabel;
 @property (nonatomic, strong) UIButton *chooseButton;
 @property (nonatomic, strong) UIButton *recordButton;
+@property (nonatomic, strong) UIButton *cameraRollButton;
+@property (nonatomic, strong) UIButton *galleryButton;
+@property (nonatomic, strong) UIButton *historyButton;
+@property (nonatomic, strong) UITableView *historyPickerTable;
+@property (nonatomic, copy) NSArray<NSDictionary *> *historyEntries;
 @property (nonatomic, strong) UIButton *languageButton;
 @property (nonatomic, strong) UIButton *startButton;
 @property (nonatomic, strong) UITableView *table;
@@ -803,6 +810,9 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     self.messageLabel.textColor = [EZTheme secondaryTextColor];
     self.chooseButton = [self pillButton:NSLocalizedString(@"EZDubbing.ChooseFile", nil) action:@selector(chooseFile) filled:YES];
     self.recordButton = [self pillButton:NSLocalizedString(@"EZDubbing.RecordVideo", nil) action:@selector(recordVideo) filled:NO];
+    self.cameraRollButton = [self pillButton:NSLocalizedString(@"EZDubbing.CameraRoll", nil) action:@selector(chooseCameraRoll) filled:NO];
+    self.galleryButton = [self pillButton:NSLocalizedString(@"EZNav.PhotoGallery", nil) action:@selector(chooseGallery) filled:NO];
+    self.historyButton = [self pillButton:NSLocalizedString(@"EZDubbing.History", nil) action:@selector(chooseHistory) filled:NO];
     self.languageButton = [self pillButton:NSLocalizedString([self nameKeyForLanguageCode:self.language], nil) action:@selector(chooseLanguage) filled:NO];
     self.startButton = [self pillButton:NSLocalizedString(@"EZDubbing.CreateDub", nil) action:@selector(startDub) filled:YES];
     // The three steps sit together at the top in one compact column
@@ -821,7 +831,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     orLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
     orLabel.textColor = [EZTheme primaryTextColor];
     orLabel.textAlignment = NSTextAlignmentCenter;
-    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, orLabel, self.recordButton, self.fileLabel]];
+    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, self.cameraRollButton, self.galleryButton, self.historyButton, orLabel, self.recordButton, self.fileLabel]];
     [step1 setCustomSpacing:10 afterView:self.chooseButton];
     [step1 setCustomSpacing:10 afterView:orLabel];
     UIStackView *step2 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step2U00b7SelectLanguage", nil)], self.languageButton]];
@@ -902,6 +912,9 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     [button setTitle:title forState:UIControlStateNormal];
     button.titleLabel.font = [UIFont systemFontOfSize:24 weight:UIFontWeightBold];
+    button.titleLabel.adjustsFontSizeToFitWidth = YES;
+    button.titleLabel.minimumScaleFactor = 0.6;
+    button.titleLabel.numberOfLines = 1;
     button.layer.cornerRadius = 30;
     button.clipsToBounds = YES;
     if (filled) {
@@ -933,6 +946,9 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 - (void)setBusy:(BOOL)busy {
     _busy = busy;
     self.chooseButton.enabled = !busy;
+    self.cameraRollButton.enabled = !busy;
+    self.galleryButton.enabled = !busy;
+    self.historyButton.enabled = !busy;
     self.recordButton.enabled = !busy;
     self.languageButton.enabled = !busy;
     self.startButton.enabled = !busy;
@@ -962,6 +978,125 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     picker.delegate = self;
     picker.allowsMultipleSelection = NO;
     [self presentViewController:picker animated:YES completion:nil];
+}
+
+
+- (void)chooseCameraRoll {
+    PHPickerConfiguration *configuration = [[PHPickerConfiguration alloc] init];
+    configuration.filter = [PHPickerFilter videosFilter];
+    configuration.selectionLimit = 1;
+    PHPickerViewController *picker = [[PHPickerViewController alloc] initWithConfiguration:configuration];
+    picker.delegate = self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)picker:(PHPickerViewController *)picker didFinishPicking:(NSArray<PHPickerResult *> *)results {
+    [picker dismissViewControllerAnimated:YES completion:nil];
+    NSItemProvider *provider = results.firstObject.itemProvider;
+    if (!provider) return;
+    self.busy = YES;
+    self.messageLabel.text = NSLocalizedString(@"EZDubbing.PreparingAudio", nil);
+    // The provider's file URL dies with this callback, so copy the video
+    // into our own incoming folder first, then run the usual pipeline.
+    [provider loadFileRepresentationForTypeIdentifier:UTTypeMovie.identifier
+                                    completionHandler:^(NSURL *url, NSError *error) {
+        NSURL *copyURL = nil;
+        if (url) {
+            NSURL *appSupport = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+            NSURL *incoming = [appSupport URLByAppendingPathComponent:@"EZDubbingIncoming" isDirectory:YES];
+            [[NSFileManager defaultManager] createDirectoryAtURL:incoming withIntermediateDirectories:YES attributes:nil error:nil];
+            NSString *extension = url.pathExtension.length ? url.pathExtension : @"mov";
+            NSString *name = [[@"camera-roll-" stringByAppendingString:[[NSUUID UUID] UUIDString]] stringByAppendingPathExtension:extension];
+            copyURL = [incoming URLByAppendingPathComponent:name];
+            if (![[NSFileManager defaultManager] copyItemAtURL:url toURL:copyURL error:nil]) copyURL = nil;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.busy = NO;
+            if (copyURL) [self handleSourceURL:copyURL];
+            else [self alert:NSLocalizedString(@"EZDubbing.CouldNotPrepareAudio", nil)
+                     message:error.localizedDescription ?: NSLocalizedString(@"EZDubbing.PleaseChooseAnotherFile", nil)];
+        });
+    }];
+}
+
+- (void)chooseGallery {
+    EZPhotoGalleryViewController *gallery = [EZPhotoGalleryViewController new];
+    __weak typeof(self) weakSelf = self;
+    gallery.onSelectMediaURL = ^(NSURL *fileURL) {
+        typeof(self) self = weakSelf;
+        if (!self) return;
+        NSSet<NSString *> *media = [NSSet setWithArray:@[@"mov", @"mp4", @"m4v", @"avi", @"mp3", @"m4a", @"wav", @"aac", @"flac", @"ogg"]];
+        if ([media containsObject:fileURL.pathExtension.lowercaseString]) {
+            [self handleSourceURL:fileURL];
+        } else {
+            self.fileLabel.text = NSLocalizedString(@"EZDubbing.ChooseVideoOrAudio", nil);
+        }
+    };
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:gallery];
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    nav.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.tintColor = [EZTheme goldColor];
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
+// History as a source: previous jobs whose original (preferred) or dubbed
+// video is still on this device, so the same clip can be dubbed into
+// another language without finding the file again.
+- (void)chooseHistory {
+    NSURL *root = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    NSDictionary *sources = [self sourcesMap];
+    NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];
+    for (NSDictionary *job in self.jobs) {
+        NSString *jobID = [job[@"id"] isKindOfClass:NSString.class] ? job[@"id"] : nil;
+        if (!jobID.length) continue;
+        NSURL *url = nil;
+        BOOL dubbed = NO;
+        NSString *file = [sources[jobID][@"file"] isKindOfClass:NSString.class] ? sources[jobID][@"file"] : nil;
+        if (file.length) {
+            NSURL *candidate = [[root URLByAppendingPathComponent:@"EZDubbingSources" isDirectory:YES] URLByAppendingPathComponent:file];
+            if ([[NSFileManager defaultManager] fileExistsAtPath:candidate.path]) url = candidate;
+        }
+        if (!url) {
+            NSURL *candidate = [[root URLByAppendingPathComponent:@"EZDubbingOutputs" isDirectory:YES] URLByAppendingPathComponent:[jobID stringByAppendingPathExtension:@"mp4"]];
+            if ([[NSFileManager defaultManager] fileExistsAtPath:candidate.path]) { url = candidate; dubbed = YES; }
+        }
+        if (url) [entries addObject:@{@"job": job, @"url": url, @"dubbed": @(dubbed)}];
+    }
+    if (!entries.count) {
+        self.fileLabel.text = NSLocalizedString(@"EZDubbing.NoHistoryVideos", nil);
+        [self refresh];
+        return;
+    }
+    self.historyEntries = entries;
+    UIViewController *sheet = [[UIViewController alloc] init];
+    sheet.title = NSLocalizedString(@"EZDubbing.History", nil);
+    sheet.view.backgroundColor = [EZTheme chatBackgroundColor];
+    self.historyPickerTable = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    self.historyPickerTable.backgroundColor = UIColor.clearColor;
+    self.historyPickerTable.dataSource = self;
+    self.historyPickerTable.delegate = self;
+    self.historyPickerTable.translatesAutoresizingMaskIntoConstraints = NO;
+    [sheet.view addSubview:self.historyPickerTable];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.historyPickerTable.topAnchor constraintEqualToAnchor:sheet.view.safeAreaLayoutGuide.topAnchor],
+        [self.historyPickerTable.leadingAnchor constraintEqualToAnchor:sheet.view.leadingAnchor],
+        [self.historyPickerTable.trailingAnchor constraintEqualToAnchor:sheet.view.trailingAnchor],
+        [self.historyPickerTable.bottomAnchor constraintEqualToAnchor:sheet.view.bottomAnchor],
+    ]];
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:sheet];
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    nav.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.tintColor = [EZTheme goldColor];
+    sheet.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+                                                                                           target:self
+                                                                                           action:@selector(closeHistoryPicker)];
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
+- (void)closeHistoryPicker {
+    [self dismissViewControllerAnimated:YES completion:nil];
 }
 
 - (void)recordVideo {
@@ -1429,16 +1564,23 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath { return 76; }
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.jobs.count; }
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return tableView == self.historyPickerTable ? (NSInteger)self.historyEntries.count : (NSInteger)self.jobs.count;
+}
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"dub"];
     if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"dub"];
-    NSDictionary *job = self.jobs[(NSUInteger)indexPath.row];
+    BOOL picking = (tableView == self.historyPickerTable);
+    NSDictionary *entry = picking ? self.historyEntries[(NSUInteger)indexPath.row] : nil;
+    NSDictionary *job = picking ? entry[@"job"] : self.jobs[(NSUInteger)indexPath.row];
     NSString *language = [job[@"target_language"] isKindOfClass:NSString.class] ? job[@"target_language"] : @"?";
     NSString *status = [job[@"status"] isKindOfClass:NSString.class] ? job[@"status"] : @"unknown";
     cell.textLabel.text = [NSString stringWithFormat:@"%@ · %@", EZDubbingLanguageName(language), EZDubbingStatusName(status)];
     NSString *created = [job[@"created_at"] isKindOfClass:NSString.class] ? job[@"created_at"] : @"";
-    cell.detailTextLabel.text = EZDubbingFriendlyDate(created);
+    cell.detailTextLabel.text = picking
+        ? [NSString stringWithFormat:@"%@ · %@", EZDubbingFriendlyDate(created),
+           NSLocalizedString([entry[@"dubbed"] boolValue] ? @"EZDubbing.Dubbed" : @"EZDubbing.Original", nil)]
+        : EZDubbingFriendlyDate(created);
     cell.backgroundColor = UIColor.clearColor;
     cell.textLabel.textColor = [EZTheme primaryTextColor];
     cell.textLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
@@ -1454,12 +1596,20 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     cell.imageView.image = [UIImage systemImageNamed:@"waveform"
                                   withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:24 weight:UIFontWeightMedium]];
     NSString *jobID = [job[@"id"] isKindOfClass:NSString.class] ? job[@"id"] : nil;
-    if (jobID.length) [self loadThumbForJob:jobID intoCell:cell];
+    if (!picking && jobID.length) [self loadThumbForJob:jobID intoCell:cell];
     return cell;
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (tableView == self.historyPickerTable) {
+        NSURL *url = self.historyEntries[(NSUInteger)indexPath.row][@"url"];
+        [self dismissViewControllerAnimated:YES completion:^{
+            [self showDubTab:0];
+            if (url) [self handleSourceURL:url];
+        }];
+        return;
+    }
     if (self.busy) return;
     NSDictionary *job = self.jobs[(NSUInteger)indexPath.row];
     NSString *jobID = [job[@"id"] isKindOfClass:NSString.class] ? job[@"id"] : nil;

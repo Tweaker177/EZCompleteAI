@@ -1159,6 +1159,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "Audio or video · up to 10 minutes";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 coins per 10 seconds, rounded up.";
 "EZDubbing.ChooseFile" = "Choose File";
+"EZDubbing.CameraRoll" = "Camera Roll";
+"EZDubbing.NoHistoryVideos" = "No history videos on this device yet";
+"EZDubbing.ChooseVideoOrAudio" = "Pick a video or audio file";
 "EZDubbing.RecordVideo" = "Record Video";
 "EZDubbing.Or" = "Or";
 "EZDubbing.CameraUnavailable" = "Camera unavailable";

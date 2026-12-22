@@ -1143,6 +1143,9 @@
 "EZDubbing.AudioOrVideoU00b7UpTo" = "صوت أو فيديو · حتى 10 دقائق";
 "EZDubbing.21CoinsPer10SecondsRoundedUp" = "21 عملة لكل 10 ثوانٍ، مع التقريب لأعلى.";
 "EZDubbing.ChooseFile" = "اختيار ملف";
+"EZDubbing.CameraRoll" = "ألبوم الكاميرا";
+"EZDubbing.NoHistoryVideos" = "لا توجد مقاطع فيديو في السجل على هذا الجهاز بعد";
+"EZDubbing.ChooseVideoOrAudio" = "اختر ملف فيديو أو صوت";
 "EZDubbing.RecordVideo" = "تسجيل فيديو";
 "EZDubbing.Or" = "أو";
 "EZDubbing.CameraUnavailable" = "الكاميرا غير متاحة";
