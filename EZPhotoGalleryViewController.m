@@ -355,41 +355,6 @@ typedef NS_ENUM(NSInteger, EZShareGIFStyle) {
     EZShareGIFStyleMotionTransition,
 };
 
-// Supplying a naked file URL lets some activity extensions infer a static
-// image from its first frame. This item source explicitly advertises animated
-// GIF data so Messages, Mail, Files, and share extensions preserve the loop.
-@interface EZGIFActivityItemSource : NSObject <UIActivityItemSource>
-@property (nonatomic, strong) NSData *gifData;
-- (instancetype)initWithGIFData:(NSData *)gifData;
-@end
-
-@implementation EZGIFActivityItemSource
-- (instancetype)initWithGIFData:(NSData *)gifData {
-    self = [super init];
-    if (self) _gifData = gifData;
-    return self;
-}
-- (id)activityViewControllerPlaceholderItem:(UIActivityViewController *)activityViewController {
-    return _gifData ?: [NSData data];
-}
-- (id)activityViewController:(UIActivityViewController *)activityViewController
- itemForActivityType:(UIActivityType)activityType {
-    return _gifData;
-}
-- (NSString *)activityViewController:(UIActivityViewController *)activityViewController
- dataTypeIdentifierForActivityType:(UIActivityType)activityType {
-    return @"com.compuserve.gif";
-}
-- (NSString *)activityViewController:(UIActivityViewController *)activityViewController
- attachmentNameForActivityType:(UIActivityType)activityType {
-    return @"EZCompleteAI-animation.gif";
-}
-- (NSString *)activityViewController:(UIActivityViewController *)activityViewController
-             subjectForActivityType:(UIActivityType)activityType {
-    return @"EZCompleteAI";
-}
-@end
-
 static CGRect EZAspectFillRect(CGSize imageSize, CGRect bounds) {
     if (imageSize.width <= 0 || imageSize.height <= 0) return bounds;
     CGFloat scale = MAX(bounds.size.width / imageSize.width, bounds.size.height / imageSize.height);
@@ -814,19 +779,6 @@ static NSString *EZGalleryPromptForPath(NSString *path) {
 - (void)showImageSettings;
 - (void)showPhotoAtGalleryIndex:(NSUInteger)index animated:(BOOL)animated;
 @end
-
-// YES when the file at path is a GIF with more than one frame. The
-// save and share paths check this so an animated GIF leaves the app
-// as its original file instead of being flattened to a still.
-static BOOL EZFileIsAnimatedGIF(NSString *path) {
-    if (!path.length) return NO;
-    CGImageSourceRef source = CGImageSourceCreateWithURL(
-        (__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
-    if (!source) return NO;
-    BOOL animated = CGImageSourceGetCount(source) > 1;
-    CFRelease(source);
-    return animated;
-}
 
 @implementation EZPhotoDetailViewController {
     UIScrollView      *_scrollView;
@@ -2993,8 +2945,10 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     if (!_hasEditedImage && EZFileIsAnimatedGIF(self.filePath)) {
         // Branding re-renders the image as a still, which would flatten
         // the animation. Share the original file so the GIF stays a GIF.
+        id gifItem = EZShareItemForFilePath(self.filePath);
+        if (!gifItem) return;
         UIActivityViewController *share = [[UIActivityViewController alloc]
-            initWithActivityItems:@[[NSURL fileURLWithPath:self.filePath]]
+            initWithActivityItems:@[gifItem]
           applicationActivities:nil];
         share.popoverPresentationController.sourceView = _shareButton;
         [self presentViewController:share animated:YES completion:nil];
@@ -3026,12 +2980,11 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
         });
         return;
     }
-    // Keep the exact concrete file URL as the single activity item.  Do not
-    // decode the GIF to NSData/UIImage and do not inspect it through
-    // CGImageSource here: that validation was the source of a false negative
-    // and silently routed successful GIF requests to the branded JPEG path.
+    // Vend the GIF bytes under the GIF type so no extension infers a
+    // still from the first frame.
+    id gifItem = EZShareItemForFilePath(gifURL.path) ?: (id)gifURL;
     UIActivityViewController *share = [[UIActivityViewController alloc]
-        initWithActivityItems:@[gifURL] applicationActivities:nil];
+        initWithActivityItems:@[gifItem] applicationActivities:nil];
     share.popoverPresentationController.sourceView = _shareButton;
     [self presentViewController:share animated:YES completion:nil];
 }
@@ -3047,8 +3000,16 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
                                             handler:^(__kindof UIAction *action) {
             [self downloadTapped];
         }];
+        UIAction *copy = [UIAction actionWithTitle:NSLocalizedString(@"EZBubbleCell.Copy", nil)
+                                             image:[UIImage systemImageNamed:@"doc.on.doc"]
+                                        identifier:nil
+                                           handler:^(__kindof UIAction *action) {
+            // GIFs copy as GIF data, not a flattened still.
+            EZCopyImageFileToPasteboard(self.filePath);
+        }];
         UIMenu *menu = [self shareMenu];
-        return [UIMenu menuWithTitle:menu.title children:[menu.children arrayByAddingObject:save]];
+        return [UIMenu menuWithTitle:menu.title
+                            children:[menu.children arrayByAddingObjectsFromArray:@[save, copy]]];
     }];
 }
 
@@ -4408,9 +4369,13 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
 - (void)shareSelectedTapped {
     NSArray<NSString *> *paths = [self selectedPhotoPaths];
     if (!paths.count) return;
-    NSMutableArray<NSURL *> *urls = [NSMutableArray arrayWithCapacity:paths.count];
-    for (NSString *path in paths) [urls addObject:[NSURL fileURLWithPath:path]];
-    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:urls applicationActivities:nil];
+    NSMutableArray *items = [NSMutableArray arrayWithCapacity:paths.count];
+    for (NSString *path in paths) {
+        id item = EZShareItemForFilePath(path);
+        if (item) [items addObject:item];
+    }
+    if (!items.count) return;
+    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:items applicationActivities:nil];
     share.popoverPresentationController.barButtonItem = self.selectionMenuButton;
     [self presentViewController:share animated:YES completion:nil];
 }
