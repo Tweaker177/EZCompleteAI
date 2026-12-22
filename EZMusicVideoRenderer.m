@@ -170,70 +170,105 @@ static EZMusicVideoTransitionStyle EZMusicVideoStyleForTransition(EZMusicVideoTr
     }
 }
 
-// EZCompleteAI wordmark watermark, bottom-right: fades in over the opening
-// seconds, fades out, then returns for the ending and stays on the final
-// frame. Short videos just carry it throughout.
+// EZCompleteAI wordmark watermark, bottom-right on every canvas aspect:
+// full strength from the very first frame (so the thumbnail/poster frame
+// carries it too) through the opening seconds, fades out, then returns
+// for the ending and stays full on the final frame. Short videos carry
+// it throughout. Every render path (chat tool, gallery, lyric-synced,
+// generated/reference audio) funnels through this one frame loop, so
+// drawing it here covers them all.
 static CGFloat EZMusicVideoWatermarkAlpha(Float64 timeline, Float64 totalSeconds) {
-    const Float64 segment = 2.5, fade = 0.4;
-    if (totalSeconds <= segment * 2.0) return 0.92;
+    const Float64 segment = 4.0, fade = 0.5;
+    if (totalSeconds <= segment * 2.0) return 0.95;
     if (timeline < segment) {
-        if (timeline < fade) return 0.92 * (timeline / fade);
-        if (timeline > segment - fade) return 0.92 * ((segment - timeline) / fade);
-        return 0.92;
+        if (timeline > segment - fade) return 0.95 * ((segment - timeline) / fade);
+        return 0.95;
     }
     Float64 remaining = totalSeconds - timeline;
     if (remaining < segment) {
-        if (remaining > segment - fade) return 0.92 * ((segment - remaining) / fade);
-        return 0.92;
+        if (remaining > segment - fade) return 0.95 * ((segment - remaining) / fade);
+        return 0.95;
     }
     return 0.0;
 }
 
 static void EZDrawMusicVideoWatermark(CGContextRef context, CGRect bounds, CGFloat alpha) {
-    if (!context || alpha <= 0.01) return;
+    if (!context || alpha <= 0.01 || bounds.size.width <= 0) return;
+    // Scale with the canvas (480 portrait / 720 square / 854 landscape,
+    // plus mixed-aspect sizes) so the wordmark reads the same relative
+    // size in every orientation instead of shrinking on landscape.
+    CGFloat fontSize = MAX(18.0, MIN(38.0, bounds.size.width * 0.046));
     static CTLineRef line = NULL;
-    static CGFloat lineWidth = 0;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        CGFloat fontSize = 25.0;
-        CTFontRef font = CTFontCreateWithName(CFSTR("Helvetica-Bold"), fontSize, NULL);
-        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-        CGFloat goldComponents[4] = {1.0, 0.78, 0.20, 1.0};
-        CGFloat whiteComponents[4] = {1.0, 1.0, 1.0, 1.0};
-        CGColorRef gold = CGColorCreate(space, goldComponents);
-        CGColorRef white = CGColorCreate(space, whiteComponents);
-        // A NULL in the attributes literal below would throw inside the
-        // render loop; no watermark beats a crashed paid render.
-        if (!font || !space || !gold || !white) {
+    static CGFloat lineWidth = 0, lineAscent = 0, lineDescent = 0, cachedFontSize = 0;
+    @synchronized ([EZMusicVideoRenderer class]) {
+        if (!line || fabs(cachedFontSize - fontSize) > 0.5) {
+            CTFontRef font = CTFontCreateWithName(CFSTR("AvenirNext-DemiBoldItalic"), fontSize, NULL);
+            if (!font) font = CTFontCreateWithName(CFSTR("Helvetica-Bold"), fontSize, NULL);
+            CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+            CGFloat goldComponents[4] = {1.0, 0.78, 0.20, 1.0};
+            CGFloat whiteComponents[4] = {1.0, 1.0, 1.0, 1.0};
+            CGColorRef gold = space ? CGColorCreate(space, goldComponents) : NULL;
+            CGColorRef white = space ? CGColorCreate(space, whiteComponents) : NULL;
+            // A NULL in the attributes literal below would throw inside
+            // the render loop; no watermark beats a crashed paid render.
+            if (font && space && gold && white) {
+                NSMutableAttributedString *text = [[NSMutableAttributedString alloc]
+                    initWithString:@"EZCompleteAI"
+                        attributes:@{(id)kCTFontAttributeName: (__bridge id)font,
+                                     (id)kCTForegroundColorAttributeName: (__bridge id)white}];
+                [text addAttribute:(id)kCTForegroundColorAttributeName
+                             value:(__bridge id)gold range:NSMakeRange(0, 2)];
+                CTLineRef newLine = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)text);
+                if (newLine) {
+                    if (line) CFRelease(line);
+                    line = newLine;
+                    CGFloat ascent = 0, descent = 0;
+                    lineWidth = (CGFloat)CTLineGetTypographicBounds(line, &ascent, &descent, NULL);
+                    lineAscent = ascent;
+                    lineDescent = descent;
+                    cachedFontSize = fontSize;
+                }
+            }
             if (gold) CGColorRelease(gold);
             if (white) CGColorRelease(white);
             if (space) CGColorSpaceRelease(space);
             if (font) CFRelease(font);
-            return;
         }
-        NSMutableAttributedString *text = [[NSMutableAttributedString alloc]
-            initWithString:@"EZCompleteAI"
-                attributes:@{(id)kCTFontAttributeName: (__bridge id)font,
-                             (id)kCTForegroundColorAttributeName: (__bridge id)white}];
-        [text addAttribute:(id)kCTForegroundColorAttributeName
-                     value:(__bridge id)gold range:NSMakeRange(0, 2)];
-        line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)text);
-        lineWidth = line ? (CGFloat)CTLineGetTypographicBounds(line, NULL, NULL, NULL) : 0;
-        CGColorRelease(gold);
-        CGColorRelease(white);
-        CGColorSpaceRelease(space);
-        CFRelease(font);
-    });
-    if (!line) return;
+    // Retain across the draw: a concurrent render at another aspect
+    // could swap the cached line out from under this frame.
+    CTLineRef drawLine = line ? (CTLineRef)CFRetain(line) : NULL;
+    CGFloat drawWidth = lineWidth, drawAscent = lineAscent, drawDescent = lineDescent;
+    }
+    if (!drawLine || drawWidth <= 0) return;
+    CGFloat margin = MAX(12.0, bounds.size.width * 0.03);
+    CGFloat padX = fontSize * 0.45;
+    CGFloat padY = fontSize * 0.28;
+    // Italic glyphs lean past the measured advance; extra right room
+    // keeps the "AI" off the edge (same fix as dubbing/win clips).
+    CGFloat rightMargin = margin + (drawAscent + drawDescent) * 0.35;
+    CGFloat textX = CGRectGetMaxX(bounds) - drawWidth - rightMargin;
+    // Bitmap-context origin is bottom-left, so a small y is the bottom.
+    CGFloat baselineY = CGRectGetMinY(bounds) + margin * 0.55 + padY + drawDescent;
+    CGRect backing = CGRectMake(textX - padX,
+                                baselineY - drawDescent - padY,
+                                drawWidth + padX * 2.0,
+                                drawAscent + drawDescent + padY * 2.0);
     CGContextSaveGState(context);
+    // Dark backing pill, matching the dubbed-video watermark: white text
+    // alone disappears on bright photos.
     CGContextSetAlpha(context, alpha);
-    CGContextSetShadowWithColor(context, CGSizeMake(0, -1), 4.0,
+    CGPathRef pill = CGPathCreateWithRoundedRect(backing, fontSize * 0.35, fontSize * 0.35, NULL);
+    if (pill) {
+        CGContextAddPath(context, pill);
+        CGContextSetRGBFillColor(context, 0, 0, 0, 0.38);
+        CGContextFillPath(context);
+        CGPathRelease(pill);
+    }
+    CGContextSetShadowWithColor(context, CGSizeMake(0, -1), 3.0,
         [UIColor colorWithWhite:0 alpha:0.65].CGColor);
-    // Bitmap-context origin is bottom-left, so a small y is the bottom edge.
-    CGContextSetTextPosition(context,
-        CGRectGetMaxX(bounds) - lineWidth - 16.0,
-        CGRectGetMinY(bounds) + 18.0);
-    CTLineDraw(line, context);
+    CGContextSetTextPosition(context, textX, baselineY);
+    CTLineDraw(drawLine, context);
+    CFRelease(drawLine);
     CGContextRestoreGState(context);
 }
 
