@@ -3035,3 +3035,8 @@
 
 ".CompleteBundle" = "حزمة كاملة";
 ".PdfManifestAudioAndImagesIn" = "PDF والبيان والصوت والصور في ملف .zip واحد";
+".TurnDetails" = "التفاصيل";
+".TurnDetailsOneStep" = "خطوة واحدة";
+".TurnDetailsStepsFormat" = "%lu خطوات";
+".ShowTurnDetails" = "إظهار التفاصيل";
+".HideTurnDetails" = "إخفاء التفاصيل";

@@ -3035,3 +3035,8 @@
 
 ".CompleteBundle" = "完全バンドル";
 ".PdfManifestAudioAndImagesIn" = "PDF、マニフェスト、音声、画像を1つの.zipに";
+".TurnDetails" = "詳細";
+".TurnDetailsOneStep" = "1ステップ";
+".TurnDetailsStepsFormat" = "%luステップ";
+".ShowTurnDetails" = "詳細を表示";
+".HideTurnDetails" = "詳細を非表示";

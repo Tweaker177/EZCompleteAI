@@ -3037,3 +3037,8 @@
 
 ".CompleteBundle" = "Paquete completo";
 ".PdfManifestAudioAndImagesIn" = "PDF, manifiesto, audio e imágenes en un .zip";
+".TurnDetails" = "Detalles";
+".TurnDetailsOneStep" = "1 paso";
+".TurnDetailsStepsFormat" = "%lu pasos";
+".ShowTurnDetails" = "Mostrar detalles";
+".HideTurnDetails" = "Ocultar detalles";

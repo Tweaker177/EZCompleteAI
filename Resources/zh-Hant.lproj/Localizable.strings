@@ -3050,3 +3050,8 @@
 
 ".CompleteBundle" = "完整包";
 ".PdfManifestAudioAndImagesIn" = "PDF、清單、音訊和圖片打包為一個 .zip";
+".TurnDetails" = "詳細資料";
+".TurnDetailsOneStep" = "1 個步驟";
+".TurnDetailsStepsFormat" = "%lu 個步驟";
+".ShowTurnDetails" = "顯示詳細資料";
+".HideTurnDetails" = "隱藏詳細資料";

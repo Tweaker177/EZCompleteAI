@@ -3050,3 +3050,8 @@
 
 ".CompleteBundle" = "전체 번들";
 ".PdfManifestAudioAndImagesIn" = "PDF, 매니페스트, 오디오, 이미지를 하나의 .zip으로";
+".TurnDetails" = "세부 정보";
+".TurnDetailsOneStep" = "1단계";
+".TurnDetailsStepsFormat" = "%lu단계";
+".ShowTurnDetails" = "세부 정보 표시";
+".HideTurnDetails" = "세부 정보 숨기기";

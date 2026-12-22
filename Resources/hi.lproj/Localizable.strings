@@ -3035,3 +3035,8 @@
 
 ".CompleteBundle" = "पूरा बंडल";
 ".PdfManifestAudioAndImagesIn" = "PDF, मैनिफ़ेस्ट, ऑडियो और इमेज एक .zip में";
+".TurnDetails" = "विवरण";
+".TurnDetailsOneStep" = "1 चरण";
+".TurnDetailsStepsFormat" = "%lu चरण";
+".ShowTurnDetails" = "विवरण दिखाएँ";
+".HideTurnDetails" = "विवरण छिपाएँ";

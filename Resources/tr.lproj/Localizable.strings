@@ -3050,3 +3050,8 @@
 
 ".CompleteBundle" = "Tam paket";
 ".PdfManifestAudioAndImagesIn" = "PDF, bildirim, ses ve görseller tek .zip içinde";
+".TurnDetails" = "Ayrıntılar";
+".TurnDetailsOneStep" = "1 adım";
+".TurnDetailsStepsFormat" = "%lu adım";
+".ShowTurnDetails" = "Ayrıntıları göster";
+".HideTurnDetails" = "Ayrıntıları gizle";

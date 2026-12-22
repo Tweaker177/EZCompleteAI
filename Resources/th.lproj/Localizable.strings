@@ -3035,3 +3035,8 @@
 
 ".CompleteBundle" = "ชุดสมบูรณ์";
 ".PdfManifestAudioAndImagesIn" = "PDF รายการไฟล์ เสียง และรูปภาพใน .zip เดียว";
+".TurnDetails" = "รายละเอียด";
+".TurnDetailsOneStep" = "1 ขั้นตอน";
+".TurnDetailsStepsFormat" = "%lu ขั้นตอน";
+".ShowTurnDetails" = "แสดงรายละเอียด";
+".HideTurnDetails" = "ซ่อนรายละเอียด";
