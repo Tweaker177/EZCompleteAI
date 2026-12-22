@@ -3040,3 +3040,5 @@
 ".TurnDetailsStepsFormat" = "%luステップ";
 ".ShowTurnDetails" = "詳細を表示";
 ".HideTurnDetails" = "詳細を非表示";
+"BRSlot.Win.Replay" = "リプレイ";
+"BRSlot.Win.ReplayVideo" = "リプレイ動画（スピン全体）";

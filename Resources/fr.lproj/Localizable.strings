@@ -3042,3 +3042,5 @@
 ".TurnDetailsStepsFormat" = "%lu étapes";
 ".ShowTurnDetails" = "Afficher les détails";
 ".HideTurnDetails" = "Masquer les détails";
+"BRSlot.Win.Replay" = "Revoir";
+"BRSlot.Win.ReplayVideo" = "Vidéo du replay (tour complet)";

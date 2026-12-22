@@ -3040,3 +3040,5 @@
 ".TurnDetailsStepsFormat" = "%lu bước";
 ".ShowTurnDetails" = "Hiện chi tiết";
 ".HideTurnDetails" = "Ẩn chi tiết";
+"BRSlot.Win.Replay" = "Phát lại";
+"BRSlot.Win.ReplayVideo" = "Video phát lại (toàn bộ lượt quay)";

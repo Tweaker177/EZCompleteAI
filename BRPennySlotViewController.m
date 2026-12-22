@@ -470,6 +470,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     }];
 }
 - (void)beginSpin {
+    [self.winGIF beginSpinCapture];
     self.messageLabel.text = NSLocalizedString(@"BRSlot.Spinning", nil); NSUInteger animationID = ++self.animationID;
     NSMutableArray *before = [NSMutableArray arrayWithCapacity:5];
     for (NSArray<UIImageView *> *column in self.reels) { NSMutableArray *symbols = [NSMutableArray arrayWithCapacity:3]; for (UIImageView *tile in column) [symbols addObject:tile.accessibilityIdentifier ?: @"cherry"]; [before addObject:symbols]; }

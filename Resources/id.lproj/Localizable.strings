@@ -3055,3 +3055,5 @@
 ".TurnDetailsStepsFormat" = "%lu langkah";
 ".ShowTurnDetails" = "Tampilkan detail";
 ".HideTurnDetails" = "Sembunyikan detail";
+"BRSlot.Win.Replay" = "Putar Ulang";
+"BRSlot.Win.ReplayVideo" = "Video Putar Ulang (putaran penuh)";

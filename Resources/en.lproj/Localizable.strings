@@ -3056,3 +3056,5 @@
 ".TurnDetailsStepsFormat" = "%lu steps";
 ".ShowTurnDetails" = "Show details";
 ".HideTurnDetails" = "Hide details";
+"BRSlot.Win.Replay" = "Replay";
+"BRSlot.Win.ReplayVideo" = "Replay Video (full spin)";

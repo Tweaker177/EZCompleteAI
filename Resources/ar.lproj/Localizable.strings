@@ -3040,3 +3040,5 @@
 ".TurnDetailsStepsFormat" = "%lu خطوات";
 ".ShowTurnDetails" = "إظهار التفاصيل";
 ".HideTurnDetails" = "إخفاء التفاصيل";
+"BRSlot.Win.Replay" = "إعادة";
+"BRSlot.Win.ReplayVideo" = "فيديو الإعادة (الدورة كاملة)";

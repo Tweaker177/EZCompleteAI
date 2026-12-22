@@ -3040,3 +3040,5 @@
 ".TurnDetailsStepsFormat" = "%lu चरण";
 ".ShowTurnDetails" = "विवरण दिखाएँ";
 ".HideTurnDetails" = "विवरण छिपाएँ";
+"BRSlot.Win.Replay" = "रिप्ले";
+"BRSlot.Win.ReplayVideo" = "रिप्ले वीडियो (पूरा स्पिन)";
