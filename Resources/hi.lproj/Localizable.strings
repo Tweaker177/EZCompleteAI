@@ -1879,6 +1879,8 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 लाइनें · पिघला कोर बोनस";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 लाइनें · अंडा फूटने का बोनस";
 "BRPenguinParadeSlot.Spin" = "स्पिन";
+"BRPenguinParadeSlot.Music" = "संगीत";
+"BRPenguinParadeSlot.SoundFX" = "ध्वनि प्रभाव";
 "BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "लाइनें\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "दाँव / लाइन\n%ld";

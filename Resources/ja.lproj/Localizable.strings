@@ -1879,6 +1879,8 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9ライン · 溶融コアボーナス";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9ライン · 卵孵化ボーナス";
 "BRPenguinParadeSlot.Spin" = "スピン";
+"BRPenguinParadeSlot.Music" = "音楽";
+"BRPenguinParadeSlot.SoundFX" = "効果音";
 "BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "ライン\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "賭け金／ライン\n%ld";

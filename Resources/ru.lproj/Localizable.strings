@@ -1894,6 +1894,8 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 ЛИНИЙ · БОНУС РАСПЛАВЛЕННЫХ ЯДЕР";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 ЛИНИЙ · БОНУС ВЫЛУПЛЕНИЯ ЯИЦ";
 "BRPenguinParadeSlot.Spin" = "КРУТИТЬ";
+"BRPenguinParadeSlot.Music" = "Музыка";
+"BRPenguinParadeSlot.SoundFX" = "Эффекты";
 "BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "ЛИНИЙ\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "СТАВКА / ЛИНИЯ\n%ld";

@@ -1879,6 +1879,8 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 เส้น · โบนัสแกนหลอมเหลว";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 เส้น · โบนัสฟักไข่";
 "BRPenguinParadeSlot.Spin" = "หมุน";
+"BRPenguinParadeSlot.Music" = "เพลง";
+"BRPenguinParadeSlot.SoundFX" = "เอฟเฟกต์";
 "BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "เส้น\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "เดิมพัน / เส้น\n%ld";

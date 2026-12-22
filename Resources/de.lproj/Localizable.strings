@@ -1879,6 +1879,8 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 LINIEN · BONUS FÜR GESCHMOLZENE KERNE";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 LINIEN · EIERSCHLÜPF-BONUS";
 "BRPenguinParadeSlot.Spin" = "DREHEN";
+"BRPenguinParadeSlot.Music" = "Musik";
+"BRPenguinParadeSlot.SoundFX" = "Soundeffekte";
 "BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "LINIEN\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "EINSATZ / LINIE\n%ld";

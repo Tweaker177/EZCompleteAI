@@ -1895,6 +1895,8 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 LINES · MOLTEN CORE BONUS";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 LINES · EGG HATCH BONUS";
 "BRPenguinParadeSlot.Spin" = "SPIN";
+"BRPenguinParadeSlot.Music" = "Music";
+"BRPenguinParadeSlot.SoundFX" = "Sound FX";
 "BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "LINES\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "BET / LINE\n%ld";

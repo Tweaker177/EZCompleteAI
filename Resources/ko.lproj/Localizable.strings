@@ -1894,6 +1894,8 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9라인 · 용융 코어 보너스";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9라인 · 알 부화 보너스";
 "BRPenguinParadeSlot.Spin" = "스핀";
+"BRPenguinParadeSlot.Music" = "음악";
+"BRPenguinParadeSlot.SoundFX" = "효과음";
 "BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "라인\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "베팅 / 라인\n%ld";

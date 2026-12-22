@@ -1879,6 +1879,8 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 DÒNG · THƯỞNG LÕI NÓNG CHẢY";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 DÒNG · THƯỞNG NỞ TRỨNG";
 "BRPenguinParadeSlot.Spin" = "QUAY";
+"BRPenguinParadeSlot.Music" = "Nhạc";
+"BRPenguinParadeSlot.SoundFX" = "Hiệu ứng";
 "BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "DÒNG\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "CƯỢC / DÒNG\n%ld";

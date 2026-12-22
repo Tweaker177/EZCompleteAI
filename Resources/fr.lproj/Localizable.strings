@@ -1881,6 +1881,8 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 LIGNES · BONUS NOYAU EN FUSION";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 LIGNES · BONUS ÉCLOSION D'ŒUF";
 "BRPenguinParadeSlot.Spin" = "TOURNER";
+"BRPenguinParadeSlot.Music" = "Musique";
+"BRPenguinParadeSlot.SoundFX" = "Effets";
 "BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "LIGNES\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "MISE / LIGNE\n%ld";

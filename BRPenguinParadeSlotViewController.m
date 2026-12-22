@@ -41,6 +41,8 @@ static NSString *EZCommaBalance(NSInteger value) {
 #define PGLoc(key, en) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, en, nil)
 
 static NSString *const kPGMutedKey = @"BRPenguinParadeMuted";
+static NSString *const kPGMusicKey = @"BRPenguinParadeMusicEnabled";
+static NSString *const kPGSoundFXKey = @"BRPenguinParadeSoundFXEnabled";
 static NSString *const kPGLinesKey = @"BRPenguinParadeLines";
 static NSString *const kPGBetKey = @"BRPenguinParadeBetIndex";
 static NSString *const kPGVIPBetKey = @"BRPenguinParadeVIPBetIndex";
@@ -320,6 +322,7 @@ static UIImage *PGSnowImage(void) {
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIImageView *> *> *stripCells;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIView *> *> *highlights;
 @property (nonatomic, strong) UIButton *oddsButton, *betButton, *maxButton, *spinButton;
+@property (nonatomic, strong) UIButton *musicButton, *soundFXButton;
 @property (nonatomic, strong) CAGradientLayer *spinMidShadow;
 @property (nonatomic, strong) UIView *celebrationOverlay, *summaryOverlay, *pickOverlay;
 @property (nonatomic, strong) NSDictionary *result;
@@ -343,6 +346,7 @@ static UIImage *PGSnowImage(void) {
     BOOL _balanceChecked;               // _balance verified by the server (entry, settle, or bet change)
     NSInteger _freeRemaining, _bonusMult, _bonusTotal, _bonusLines, _bonusBet, _lastAwarded, _spinWager;
     BOOL _pickPending, _bonusMode, _busy, _spinFree, _leaving, _pickEnabled, _pickInFlight, _stripsBuilt, _reelsMoving, _forceBonusArmed, _autoSpin, _spinHoldConsumed;
+    BOOL _musicEnabled, _soundFXEnabled;
     NSUInteger _epoch;
     NSTimeInterval _celebrationEnd;
     NSUInteger _winGen;          // bumped when a new spin cancels the win presentation
@@ -388,9 +392,14 @@ static UIImage *PGSnowImage(void) {
     self.highlights = [NSMutableArray array];
     for (int r = 0; r < PG_REELS; r++) for (int row = 0; row < PG_ROWS; row++) _board[r][row] = PGFiller(NO);
 
+    // Music and effects default on; only a stored NO turns one off.
+    _musicEnabled = ![defaults objectForKey:[self slotDefaultsKey:kPGMusicKey]] || [defaults boolForKey:[self slotDefaultsKey:kPGMusicKey]];
+    _soundFXEnabled = ![defaults objectForKey:[self slotDefaultsKey:kPGSoundFXKey]] || [defaults boolForKey:[self slotDefaultsKey:kPGSoundFXKey]];
     [self buildUI];
     self.audio = self.midnightFoundry ? [[BRPenguinParadeAudio alloc] initForMidnightFoundry] : [BRPenguinParadeAudio new];
     self.audio.muted = [defaults boolForKey:[self slotDefaultsKey:kPGMutedKey]];
+    self.audio.musicEnabled = _musicEnabled;
+    self.audio.soundEffectsEnabled = _soundFXEnabled;
     [self.audio prepare];
     [self refreshLabels];
     [self updateControls];
@@ -643,6 +652,55 @@ static UIImage *PGSnowImage(void) {
     return button;
 }
 
+/// One of the two sound pills in the nav bar. Gold and lit when its
+/// half of the sound is on, dimmed with a slashed icon when off. The
+/// global slot sound setting still silences both, whatever these say.
+- (UIButton *)soundToggleButton:(NSString *)title action:(SEL)action {
+    UIButton *button = [self navButton:title action:action];
+    button.titleLabel.textAlignment = NSTextAlignmentCenter;
+    button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+    button.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 4);
+    button.accessibilityLabel = title;
+    return button;
+}
+
+- (void)refreshSoundToggleButtons {
+    struct { UIButton *button; BOOL on; NSString *onIcon; NSString *offIcon; } toggles[2] = {
+        { self.musicButton, _musicEnabled, @"music.note", @"music.note.slash" },
+        { self.soundFXButton, _soundFXEnabled, @"speaker.wave.2.fill", @"speaker.slash.fill" },
+    };
+    for (int i = 0; i < 2; i++) {
+        UIButton *button = toggles[i].button;
+        if (!button) continue;
+        // The slashed music note is newer than the deployment target;
+        // fall back to the plain note (dimmed) where it does not exist.
+        UIImage *symbol = [UIImage systemImageNamed:toggles[i].on ? toggles[i].onIcon : toggles[i].offIcon]
+            ?: [UIImage systemImageNamed:toggles[i].onIcon];
+        UIImage *icon = [symbol imageWithConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightBold]];
+        [button setImage:icon forState:UIControlStateNormal];
+        button.tintColor = toggles[i].on ? PGGold() : [UIColor colorWithWhite:1 alpha:.45];
+        [button setTitleColor:button.tintColor forState:UIControlStateNormal];
+        button.layer.borderColor = [PGTColor(0xBFE6FF, 0xFFC08A) colorWithAlphaComponent:toggles[i].on ? .55 : .25].CGColor;
+        button.backgroundColor = [PGTColor(0x9FD8FF, 0xFF9A5A) colorWithAlphaComponent:toggles[i].on ? .16 : .07];
+        button.accessibilityTraits = toggles[i].on ? UIAccessibilityTraitButton | UIAccessibilityTraitSelected : UIAccessibilityTraitButton;
+        [button sizeToFit];
+    }
+}
+
+- (void)musicToggleTapped {
+    _musicEnabled = !_musicEnabled;
+    [NSUserDefaults.standardUserDefaults setBool:_musicEnabled forKey:[self slotDefaultsKey:kPGMusicKey]];
+    self.audio.musicEnabled = _musicEnabled;
+    [self refreshSoundToggleButtons];
+}
+
+- (void)soundFXToggleTapped {
+    _soundFXEnabled = !_soundFXEnabled;
+    [NSUserDefaults.standardUserDefaults setBool:_soundFXEnabled forKey:[self slotDefaultsKey:kPGSoundFXKey]];
+    self.audio.soundEffectsEnabled = _soundFXEnabled;
+    [self refreshSoundToggleButtons];
+}
+
 - (UIButton *)controlButton:(NSString *)title color:(UIColor *)color action:(SEL)action {
     PGControlButton *button = [PGControlButton buttonWithType:UIButtonTypeSystem];
     button.translatesAutoresizingMaskIntoConstraints = NO;
@@ -708,7 +766,16 @@ static UIImage *PGSnowImage(void) {
 
     self.navigationItem.hidesBackButton = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:PGLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRPenguinParadeSlot.Brainrot", nil)) action:@selector(backTapped)]];
-    // Odds lives in the controls row, not the nav bar.
+    // Odds lives in the controls row, not the nav bar. The two sound
+    // pills sit opposite Back, clear of the portrait column and the
+    // landscape rails alike.
+    self.musicButton = [self soundToggleButton:NSLocalizedString(@"BRPenguinParadeSlot.Music", nil) action:@selector(musicToggleTapped)];
+    self.soundFXButton = [self soundToggleButton:NSLocalizedString(@"BRPenguinParadeSlot.SoundFX", nil) action:@selector(soundFXToggleTapped)];
+    [self refreshSoundToggleButtons];
+    self.navigationItem.rightBarButtonItems = @[
+        [[UIBarButtonItem alloc] initWithCustomView:self.soundFXButton],
+        [[UIBarButtonItem alloc] initWithCustomView:self.musicButton],
+    ];
 
     self.scroll = [UIScrollView new];
     // Reserve room for the chat bar pinned over the bottom of this screen,

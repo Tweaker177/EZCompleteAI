@@ -1894,6 +1894,8 @@
 "BRPenguinParadeSlot.9LinesMoltenCoreBonus" = "9 GARIS · BONUS INTI LELEH";
 "BRPenguinParadeSlot.9LinesEggHatchBonus" = "9 GARIS · BONUS PENETASAN TELUR";
 "BRPenguinParadeSlot.Spin" = "PUTAR";
+"BRPenguinParadeSlot.Music" = "Musik";
+"BRPenguinParadeSlot.SoundFX" = "Efek Suara";
 "BRPenguinParadeSlot.LdEzCoins" = "🪙 %@";
 "BRPenguinParadeSlot.LinesNLd" = "GARIS\n%ld";
 "BRPenguinParadeSlot.BetLineNLd" = "TARUHAN / GARIS\n%ld";
