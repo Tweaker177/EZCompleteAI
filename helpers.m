@@ -1118,7 +1118,7 @@ void EZLog(EZLogLevel level, NSString *tag, NSString *message) {
                          _timestampForDisplay(),
                          _logLevelString(level),
                          tag ?: @"GENERAL",
-                         _EZLogCappedMessage(message ?: @"")];
+                         _EZLogCappedMessage(EZLogTextByRemovingSystemPromptSections(message ?: @""))];
 #ifdef DEBUG
     NSLog(@"%@", logLine);
 #endif
@@ -1154,7 +1154,7 @@ void EZHelperLog(NSString *tag, NSString *message) {
     NSString *logLine = [NSString stringWithFormat:@"[%@] [%@] %@",
                          _timestampForDisplay(),
                          tag ?: @"HELPER",
-                         _EZLogCappedMessage(message ?: @"")];
+                         _EZLogCappedMessage(EZLogTextByRemovingSystemPromptSections(message ?: @""))];
 #ifdef DEBUG
     NSLog(@"%@", logLine);
 #endif
@@ -1174,6 +1174,123 @@ void EZHelperLogRotateIfNeeded(NSUInteger maxSizeBytes) {
     NSString *archivePath = [_documentsDirectory() stringByAppendingPathComponent:archiveName];
     [[NSFileManager defaultManager] moveItemAtPath:logPath toPath:archivePath error:nil];
     EZHelperLog(@"LOG", [NSString stringWithFormat:@"Rotated to %@", archiveName]);
+}
+
+NSString *EZLogTextByRemovingSystemPromptSections(NSString *text) {
+    if (!text.length) return text ?: @"";
+    NSString *result = text;
+    BOOL stripped = NO;
+    NSUInteger scanFrom = 0;
+    while (scanFrom < result.length) {
+        NSRange promptRange = [result rangeOfString:@"SYSTEM PROMPT:\n"
+                                            options:0
+                                              range:NSMakeRange(scanFrom,
+                                                  result.length - scanFrom)];
+        if (promptRange.location == NSNotFound) break;
+        // Only a section header counts: at the start of the text,
+        // right after a newline, or right after an entry header's
+        // "] " in a raw log file. A query that merely mentions the
+        // words mid-line is left alone, and so is a query section
+        // that quotes one (a HELPER/QUERY header already seen means
+        // this is inside announced content, not a legacy entry).
+        BOOL atSectionStart = promptRange.location == 0 ||
+            [result characterAtIndex:promptRange.location - 1] == '\n' ||
+            (promptRange.location >= 2 &&
+             [[result substringWithRange:
+                 NSMakeRange(promptRange.location - 2, 2)] isEqualToString:@"] "]);
+        NSString *before = [result substringToIndex:promptRange.location];
+        BOOL insideAnnounced = [before containsString:@"HELPER:"] ||
+                               [before containsString:@"\nQUERY:\n"] ||
+                               [before hasPrefix:@"QUERY:\n"];
+        if (!atSectionStart || insideAnnounced) {
+            scanFrom = NSMaxRange(promptRange);
+            continue;
+        }
+        NSUInteger searchFrom = NSMaxRange(promptRange);
+        NSRange rest = NSMakeRange(searchFrom, result.length - searchFrom);
+        NSRange nextHeader = NSMakeRange(NSNotFound, 0);
+        NSString *nextName = nil;
+        for (NSString *header in @[@"\n\nUSER MESSAGE:\n", @"\n\nQUERY:\n",
+                                   @"\n\nMEMORIES:\n", @"\n\nRESPONSE:\n",
+                                   @"\n\nHELPER:"]) {
+            NSRange found = [result rangeOfString:header options:0 range:rest];
+            if (found.location != NSNotFound &&
+                (nextHeader.location == NSNotFound ||
+                 found.location < nextHeader.location)) {
+                nextHeader = found;
+                nextName = header;
+            }
+        }
+        if (nextHeader.location == NSNotFound) {
+            // Nothing after the prompt (e.g. an entry truncated at the
+            // cap while still inside it): drop the prompt tail.
+            result = [result substringToIndex:promptRange.location];
+            stripped = YES;
+            break;
+        }
+        NSString *replacement = [nextName isEqualToString:@"\n\nUSER MESSAGE:\n"]
+            ? @"QUERY:\n"
+            : [nextName substringFromIndex:2];
+        result = [[result substringToIndex:promptRange.location]
+            stringByAppendingString:
+                [replacement stringByAppendingString:
+                    [result substringFromIndex:NSMaxRange(nextHeader)]]];
+        stripped = YES;
+        scanFrom = 0;
+    }
+    if (!stripped) return text;
+    return [result stringByTrimmingCharactersInSet:
+        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+}
+
+NSString *EZHelperDisplayNameForStageTag(NSString *stageTag) {
+    NSString *tag = stageTag ?: @"";
+    if ([tag isEqualToString:@"Stage1-Triage"])    return @"Triage helper";
+    if ([tag isEqualToString:@"Stage1b-Triage"])   return @"Triage re-evaluation helper";
+    if ([tag containsString:@"Validator"])         return @"Direct-answer validator helper";
+    if ([tag isEqualToString:@"Stage2-Ranker"])    return @"Memory search ranker helper";
+    if ([tag isEqualToString:@"Stage2-Search"])    return @"Memory search";
+    if ([tag hasPrefix:@"Stage3"])                 return @"Memory ranker helper";
+    if ([tag hasPrefix:@"Stage1b"])                return @"Triage re-evaluation helper";
+    if ([tag hasPrefix:@"Stage1"])                 return @"Triage helper";
+    return tag.length ? tag : @"Helper";
+}
+
+UIColor * _Nullable EZLogSectionColorForHeader(NSString *header) {
+    NSString *name = [[header stringByReplacingOccurrencesOfString:@":" withString:@""]
+        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]].uppercaseString;
+    if ([name isEqualToString:@"HELPER"])          return [UIColor systemOrangeColor];
+    if ([name isEqualToString:@"QUERY"])           return [UIColor systemBlueColor];
+    if ([name isEqualToString:@"USER MESSAGE"])    return [UIColor systemBlueColor];
+    if ([name isEqualToString:@"MEMORIES"])        return [UIColor systemPurpleColor];
+    if ([name isEqualToString:@"CONTEXT"])         return [UIColor systemTealColor];
+    if ([name isEqualToString:@"PROPOSED ANSWER"]) return [UIColor systemTealColor];
+    if ([name isEqualToString:@"RESPONSE"])        return [UIColor systemGreenColor];
+    if ([name isEqualToString:@"DECISION"])        return [UIColor systemOrangeColor];
+    if ([name isEqualToString:@"DETAILS"])         return [UIColor systemIndigoColor];
+    if ([name isEqualToString:@"METADATA"])        return [UIColor systemGrayColor];
+    return nil;
+}
+
+// Splits a helper prompt that carries the important-memories block
+// ("[Important memories ...]\n- fact\n\n[User message]\n<query>")
+// into its memories and the bare query, so the log can announce each
+// under its own section. Prompts without the block pass through as
+// the query with no memories.
+static void _splitHelperPrompt(NSString *prompt,
+                               NSString **outQuery,
+                               NSString **outMemories) {
+    NSString *query = prompt ?: @"";
+    NSString *memories = @"";
+    if ([query hasPrefix:@"[Important memories"]) {
+        NSRange marker = [query rangeOfString:@"\n\n[User message]\n"];
+        if (marker.location != NSNotFound) {
+            memories = [query substringToIndex:marker.location];
+            query = [query substringFromIndex:NSMaxRange(marker)];
+        }
+    }
+    if (outQuery) *outQuery = query;
+    if (outMemories) *outMemories = memories;
 }
 
 static NSString *_helperMetadataDescription(NSDictionary<NSString *, id> *metadata) {
@@ -1198,16 +1315,26 @@ static void _logHelperEntry(NSString *stageTag, NSString *body, NSDictionary<NSS
     EZHelperLog(stageTag, [payload stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]);
 }
 
+// One helper call, announced by helper / query / memories / response.
+// The standing system prompt (and its examples) is deliberately NOT
+// logged: it is identical on every call and used to bury the parts
+// that actually differ between runs.
 static void _logHelperAPICall(NSString *stageTag,
-                              NSString *systemPrompt,
-                              NSString *userMessage,
+                              NSString *query,
+                              NSString *memories,
+                              NSString *context,
                               NSString *responseText,
                               NSDictionary<NSString *, id> *metadata) {
     NSMutableString *body = [NSMutableString string];
-    [body appendString:@"SYSTEM PROMPT:\n"];
-    [body appendString:systemPrompt.length ? EZLogRedactedString(systemPrompt) : @"<empty>"];
-    [body appendString:@"\n\nUSER MESSAGE:\n"];
-    [body appendString:userMessage.length ? EZLogRedactedString(userMessage) : @"<empty>"];
+    [body appendFormat:@"HELPER: %@\n\n", EZHelperDisplayNameForStageTag(stageTag)];
+    [body appendString:@"QUERY:\n"];
+    [body appendString:query.length ? EZLogRedactedString(query) : @"<empty>"];
+    [body appendString:@"\n\nMEMORIES:\n"];
+    [body appendString:memories.length ? EZLogRedactedString(memories) : @"(none)"];
+    if (context.length) {
+        [body appendString:@"\n\nCONTEXT:\n"];
+        [body appendString:EZLogRedactedString(context)];
+    }
     [body appendString:@"\n\nRESPONSE:\n"];
     [body appendString:responseText.length ? EZLogRedactedString(responseText) : @"<empty>"];
     _logHelperEntry(stageTag, [body copy], metadata);
@@ -1216,7 +1343,8 @@ static void _logHelperAPICall(NSString *stageTag,
 static void _logHelperDecision(NSString *stageTag,
                                NSString *decision,
                                NSDictionary<NSString *, id> *details) {
-    NSMutableString *body = [NSMutableString stringWithFormat:@"DECISION: %@\n", decision ?: @"<unknown>"];
+    NSMutableString *body = [NSMutableString stringWithFormat:@"DECISION: %@\nHELPER: %@\n",
+        decision ?: @"<unknown>", EZHelperDisplayNameForStageTag(stageTag)];
     if (details.count > 0) {
         [body appendString:@"DETAILS:\n"];
         for (NSString *key in details) {
@@ -1797,7 +1925,7 @@ static NSString *_EZThreadSearchMemoryImpl(NSString *searchQuery, NSString *jwtT
     NSString *trimmed = [rankerResponse stringByTrimmingCharactersInSet:
                          [NSCharacterSet whitespaceAndNewlineCharacterSet]];
 
-    _logHelperAPICall(@"Stage2-Ranker", rankerSystemPrompt, rankerUserMessage, trimmed,
+    _logHelperAPICall(@"Stage2-Ranker", searchQuery, candidatesText, nil, trimmed,
                       @{@"candidate_count": @(candidateLines.count)});
 
     // Ranker failed or returned empty — use the top 3 keyword results as a fallback.
@@ -2668,7 +2796,8 @@ static NSString *_validatedThreadID(NSString *candidate, NSString *fallback) {
 static NSDictionary * _Nullable _runTriageHelper(NSString *userPrompt,
                                                  NSString * _Nullable recentTurnsText,
                                                  NSArray<NSString *> * _Nullable imageDataURLs,
-                                                 NSString *jwtToken) {
+                                                 NSString *jwtToken,
+                                                 BOOL isReevaluation) {
     // If recent turns were provided (Stage 1b re-evaluation), append them so
     // the model has the same context the user is currently seeing.
     NSMutableString *contextSection = [NSMutableString string];
@@ -2738,7 +2867,10 @@ static NSDictionary * _Nullable _runTriageHelper(NSString *userPrompt,
     NSString *userMessage = [NSString stringWithFormat:@"User prompt: \"%@\"%@",
                               userPrompt, contextSection];
     NSString *rawResponse = _callHelperModelSync(systemPrompt, userMessage, imageDataURLs, jwtToken, 350);
-    _logHelperAPICall(@"Stage1-Triage", systemPrompt, userMessage, rawResponse,
+    NSString *bareQuery = nil, *importantMemories = nil;
+    _splitHelperPrompt(userPrompt, &bareQuery, &importantMemories);
+    _logHelperAPICall(isReevaluation ? @"Stage1b-Triage" : @"Stage1-Triage",
+                      bareQuery, importantMemories, recentTurnsText, rawResponse,
                       @{@"via": @"ez-helper", @"max_tokens": @(350)});
     if (rawResponse.length == 0) return nil;
 
@@ -2780,7 +2912,11 @@ static NSDictionary * _Nullable _runDirectAnswerValidator(NSString *userPrompt,
         userPrompt, proposedAnswer];
 
     NSString *rawResponse = _callHelperModelSync(systemPrompt, userMessage, imageDataURLs, jwtToken, 220);
-    _logHelperAPICall(@"Stage1a-Validator", systemPrompt, userMessage, rawResponse,
+    NSString *bareQuery = nil, *importantMemories = nil;
+    _splitHelperPrompt(userPrompt, &bareQuery, &importantMemories);
+    _logHelperAPICall(@"Stage1a-Validator", bareQuery, importantMemories,
+                      [NSString stringWithFormat:@"PROPOSED ANSWER:\n%@", proposedAnswer ?: @""],
+                      rawResponse,
                       @{@"max_tokens": @(220)});
     if (rawResponse.length == 0) return nil;
 
@@ -2891,8 +3027,13 @@ static NSDictionary * _Nullable _runMemoryRanker(NSString *userPrompt,
     systemPrompt = [systemPrompt stringByReplacingOccurrencesOfString:@"up to 4 most relevant memory lines"
         withString:[NSString stringWithFormat:@"up to %ld most relevant memory lines", (long)MAX(1, _EZMemoryBudget())]];
     NSString *rawResponse = _callHelperModelSync(systemPrompt, userMessage, imageDataURLs, jwtToken, 600);
-    _logHelperAPICall(@"Stage3-Ranker", systemPrompt, userMessage, rawResponse,
-                      @{@"ranked_memories": rankedMemories ?: @""});
+    NSString *bareQuery = nil, *importantMemories = nil;
+    _splitHelperPrompt(userPrompt, &bareQuery, &importantMemories);
+    NSString *allMemories = importantMemories.length
+        ? [NSString stringWithFormat:@"%@\n\n%@", importantMemories, rankedMemories ?: @""]
+        : (rankedMemories ?: @"");
+    _logHelperAPICall(@"Stage3-Ranker", bareQuery, allMemories, recentTurnsText,
+                      rawResponse, nil);
     if (rawResponse.length == 0) return nil;
 
     NSData *data   = [_stripMarkdownFences(rawResponse) dataUsingEncoding:NSUTF8StringEncoding];
@@ -2961,7 +3102,6 @@ static void _analyzePromptForContextWithImagesImpl(NSString *userPrompt,
     NSCParameterAssert(completion);
     _triageUncertainTurnFetchCount();
     BOOL allowHelperDirectAnswers = _helperDirectAnswersEnabled();
-    EZLog(EZLogLevelInfo, @"TRIAGE", @"Stage 1 — initial triage...");
 
     // All pipeline work happens on a background thread so the UI stays responsive.
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
@@ -2986,13 +3126,25 @@ static void _analyzePromptForContextWithImagesImpl(NSString *userPrompt,
                importantBlockForHelpers, userPrompt]
             : userPrompt;
 
+        // Announce the run in the system log by query + memories, the
+        // same sections the helper log entries carry — no system
+        // prompt, no examples.
+        EZLogf(EZLogLevelInfo, @"TRIAGE",
+               @"Helper run\nQUERY:\n%@%@",
+               EZLogRedactedString(userPrompt ?: @""),
+               importantBlockForHelpers.length
+                   ? [NSString stringWithFormat:@"\n\nMEMORIES:\n%@",
+                      EZLogRedactedString(importantBlockForHelpers)]
+                   : @"");
+        EZLog(EZLogLevelInfo, @"TRIAGE", @"Stage 1 — initial triage...");
+
         // recentTurnsText is populated if triage returns UNCERTAIN and we
         // fetch turns for re-evaluation. It's then re-used in Stage 3 so
         // the ranker has the same context the re-eval used.
         __block NSString *recentTurnsText = @"";
 
         // ── STAGE 1: TRIAGE ──────────────────────────────────────────────────
-        NSDictionary *triageResult = _runTriageHelper(helperPrompt, nil, imageDataURLs, jwtToken);
+        NSDictionary *triageResult = _runTriageHelper(helperPrompt, nil, imageDataURLs, jwtToken, NO);
 
         if (!triageResult) {
             // Helper call failed (no network, bad key, etc.) — safe fallback:
@@ -3095,7 +3247,7 @@ static void _analyzePromptForContextWithImagesImpl(NSString *userPrompt,
             EZLog(EZLogLevelInfo, @"TRIAGE", @"Stage 1b — UNCERTAIN, fetching recent turns for re-evaluation...");
             recentTurnsText = _formatRecentTurns(chatKey ?: @"", kTriageUncertainTurnFetch);
 
-            NSDictionary *reEvalResult = _runTriageHelper(helperPrompt, recentTurnsText, imageDataURLs, jwtToken);
+            NSDictionary *reEvalResult = _runTriageHelper(helperPrompt, recentTurnsText, imageDataURLs, jwtToken, YES);
 
             if (reEvalResult) {
                 // Overwrite all the stage-1 variables with the re-eval values.
@@ -3200,7 +3352,12 @@ static void _analyzePromptForContextWithImagesImpl(NSString *userPrompt,
         }
 
         NSString *queryString = [searchQuery copy];
+        EZLogf(EZLogLevelInfo, @"TRIAGE",
+               @"Memory search\nQUERY:\n%@", EZLogRedactedString(queryString ?: @""));
         NSString *rankedMemories = EZThreadSearchMemory(queryString, jwtToken);
+        EZLogf(EZLogLevelInfo, @"TRIAGE",
+               @"MEMORIES:\n%@",
+               rankedMemories.length ? EZLogRedactedString(rankedMemories) : @"(none found)");
         _logHelperDecision(@"Stage2-Search",
                            rankedMemories.length > 0 ? @"MemoriesFound" : @"NoMemories",
                            @{@"search_query": queryString ?: @"",
