@@ -559,7 +559,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 if (stillImageFlags[sourceIndex].boolValue) {
                     id cached = stillCache[sourceIndex];
                     if (cached != [NSNull null]) {
-                        return CGImageRetain((__bridge CGImageRef)[cached pointerValue]);
+                        return CGImageRetain((CGImageRef)[cached pointerValue]);
                     }
                     CGImageRef image = [EZImageOrientation
                         copyUprightImageAtPath:sourcePath
@@ -567,7 +567,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                                   maxPixelSize:1024];
                     if (image) {
                         stillCache[sourceIndex] =
-                            [NSValue valueWithPointer:(__bridge void *)image];
+                            [NSValue valueWithPointer:(void *)image];
                         return CGImageRetain(image);
                     }
                     return nil;
@@ -658,7 +658,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             CGColorSpaceRelease(renderColorSpace);
             for (id cached in stillCache) {
                 if (cached != [NSNull null]) {
-                    CGImageRelease((__bridge CGImageRef)[cached pointerValue]);
+                    CGImageRelease((CGImageRef)[cached pointerValue]);
                 }
             }
             if (appendFailed || writtenFrames == 0) {
