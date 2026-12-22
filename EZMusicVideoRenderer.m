@@ -1021,6 +1021,163 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
 
 @implementation EZLyricMusicVideoPlanner
 
+
++ (NSArray<NSDictionary *> *)timeline:(NSArray<NSDictionary *> *)timeline
+              ensuringRequiredPaths:(NSArray<NSString *> *)requiredPaths
+                     availablePaths:(NSArray<NSString *> *)availablePaths {
+    NSMutableArray<NSMutableDictionary *> *entries = [NSMutableArray array];
+    for (id value in timeline) {
+        if (![value isKindOfClass:[NSDictionary class]]) continue;
+        NSDictionary *entry = value;
+        if (![entry[@"path"] isKindOfClass:[NSString class]] ||
+            ![entry[@"path"] length]) continue;
+        [entries addObject:[entry mutableCopy]];
+    }
+    if (!entries.count) return timeline ?: @[];
+    [entries sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+        double av = [a[@"start_seconds"] respondsToSelector:@selector(doubleValue)]
+            ? [a[@"start_seconds"] doubleValue] : 0;
+        double bv = [b[@"start_seconds"] respondsToSelector:@selector(doubleValue)]
+            ? [b[@"start_seconds"] doubleValue] : 0;
+        return av < bv ? NSOrderedAscending : av > bv ? NSOrderedDescending : NSOrderedSame;
+    }];
+    NSMutableArray<NSString *> *required = [NSMutableArray array];
+    for (id path in requiredPaths) {
+        if ([path isKindOfClass:[NSString class]] && [path length] &&
+            ![required containsObject:path]) [required addObject:path];
+    }
+    NSMutableArray<NSString *> *available = [NSMutableArray arrayWithArray:required];
+    for (id path in availablePaths) {
+        if ([path isKindOfClass:[NSString class]] && [path length] &&
+            ![available containsObject:path]) [available addObject:path];
+    }
+    for (NSDictionary *entry in entries) {
+        if (![available containsObject:entry[@"path"]]) [available addObject:entry[@"path"]];
+    }
+    NSCountedSet<NSString *> *(^counts)(void) = ^NSCountedSet<NSString *> *{
+        NSCountedSet<NSString *> *set = [NSCountedSet set];
+        for (NSDictionary *entry in entries) [set addObject:entry[@"path"]];
+        return set;
+    };
+    // 1. Every explicitly attached/selected visual appears, spread
+    // across the song: a missing one takes over a duplicate slot near
+    // its evenly-spaced position, or splits the longest entry.
+    NSMutableArray<NSString *> *missing = [NSMutableArray array];
+    NSCountedSet<NSString *> *present = counts();
+    for (NSString *path in required) {
+        if (![present countForObject:path]) [missing addObject:path];
+    }
+    NSUInteger missingTotal = missing.count;
+    for (NSUInteger m = 0; m < missing.count; m++) {
+        NSString *path = missing[m];
+        NSCountedSet<NSString *> *now = counts();
+        double ideal = entries.count * (double)(m + 1) / (double)(missingTotal + 1);
+        NSInteger victim = -1;
+        double victimScore = 1e30;
+        for (NSUInteger i = 0; i < entries.count; i++) {
+            NSString *entryPath = entries[i][@"path"];
+            NSUInteger uses = [now countForObject:entryPath];
+            BOOL replaceable = uses > 1 || ![required containsObject:entryPath];
+            if (!replaceable) continue;
+            double score = fabs((double)i - ideal) - (double)uses * 2.0;
+            if (i > 0 && [entries[i - 1][@"path"] isEqualToString:path]) score += 100;
+            if (i + 1 < entries.count &&
+                [entries[i + 1][@"path"] isEqualToString:path]) score += 100;
+            if (score < victimScore) { victimScore = score; victim = (NSInteger)i; }
+        }
+        if (victim >= 0) {
+            entries[victim][@"path"] = path;
+            [entries[victim] removeObjectForKey:@"source_start_seconds"];
+            continue;
+        }
+        // All slots are unique required visuals: split the longest.
+        NSUInteger splitIndex = 0;
+        double longest = -1;
+        for (NSUInteger i = 0; i < entries.count; i++) {
+            double duration = [entries[i][@"duration_seconds"]
+                respondsToSelector:@selector(doubleValue)]
+                ? [entries[i][@"duration_seconds"] doubleValue] : 3;
+            if (duration > longest) { longest = duration; splitIndex = i; }
+        }
+        NSMutableDictionary *original = entries[splitIndex];
+        double start = [original[@"start_seconds"] respondsToSelector:@selector(doubleValue)]
+            ? [original[@"start_seconds"] doubleValue] : 0;
+        double half = MAX(0.75, longest / 2.0);
+        original[@"duration_seconds"] = @(half);
+        NSMutableDictionary *inserted = [original mutableCopy];
+        inserted[@"path"] = path;
+        inserted[@"start_seconds"] = @(start + half);
+        inserted[@"duration_seconds"] = @(MAX(0.75, longest - half));
+        [inserted removeObjectForKey:@"source_start_seconds"];
+        [inserted removeObjectForKey:@"captions"];
+        [entries insertObject:inserted atIndex:splitIndex + 1];
+    }
+    // 2. No domination: cap any one visual (animated loops included)
+    // at a quarter of the cuts when unused candidates can take the
+    // excess slots; never below what the candidate pool forces.
+    NSUInteger cap = MAX((NSUInteger)2, (entries.count + 3) / 4);
+    if (available.count) {
+        NSUInteger forced = (entries.count + available.count - 1) / available.count;
+        cap = MAX(cap, forced);
+    }
+    NSMutableArray<NSString *> *unused = [NSMutableArray array];
+    NSCountedSet<NSString *> *afterRequired = counts();
+    for (NSString *path in available) {
+        if (![afterRequired countForObject:path]) [unused addObject:path];
+    }
+    NSUInteger unusedCursor = 0;
+    for (NSString *path in [afterRequired allObjects]) {
+        while ([counts() countForObject:path] > cap && unusedCursor < unused.count) {
+            // Replace the occurrence whose nearest same-visual
+            // neighbour is closest, leaving kept ones evenly spaced.
+            NSMutableArray<NSNumber *> *occurrences = [NSMutableArray array];
+            for (NSUInteger i = 0; i < entries.count; i++) {
+                if ([entries[i][@"path"] isEqualToString:path]) {
+                    [occurrences addObject:@(i)];
+                }
+            }
+            NSInteger victim = -1;
+            double tightest = 1e30;
+            for (NSUInteger k = 0; k < occurrences.count; k++) {
+                double gap = 1e30;
+                if (k > 0) gap = MIN(gap, occurrences[k].doubleValue -
+                    occurrences[k - 1].doubleValue);
+                if (k + 1 < occurrences.count) {
+                    gap = MIN(gap, occurrences[k + 1].doubleValue -
+                        occurrences[k].doubleValue);
+                }
+                if (gap < tightest) {
+                    tightest = gap;
+                    victim = occurrences[k].integerValue;
+                }
+            }
+            if (victim < 0) break;
+            entries[victim][@"path"] = unused[unusedCursor++];
+            [entries[victim] removeObjectForKey:@"source_start_seconds"];
+        }
+    }
+    // 3. No back-to-back repeats while another visual can take the cut.
+    for (NSUInteger i = 1; i < entries.count; i++) {
+        if (![entries[i][@"path"] isEqualToString:entries[i - 1][@"path"]]) continue;
+        NSCountedSet<NSString *> *now = counts();
+        NSString *replacement = nil;
+        for (NSString *path in available) {
+            if ([path isEqualToString:entries[i][@"path"]]) continue;
+            if (i + 1 < entries.count &&
+                [entries[i + 1][@"path"] isEqualToString:path]) continue;
+            if ([now countForObject:path] >= cap &&
+                [now countForObject:entries[i][@"path"]] <= cap) continue;
+            replacement = path;
+            break;
+        }
+        if (replacement) {
+            entries[i][@"path"] = replacement;
+            [entries[i] removeObjectForKey:@"source_start_seconds"];
+        }
+    }
+    return entries;
+}
+
 + (void)ez_post:(NSString *)function body:(NSDictionary *)body
      completion:(void (^)(NSDictionary * _Nullable))completion {
     NSString *token = [EZAuthManager shared].accessToken;
@@ -1079,6 +1236,8 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             [visual containsObject:path.pathExtension.lowercaseString] &&
             ![paths containsObject:path]) [paths addObject:path];
     }
+    // Explicitly attached/selected visuals: required in the timeline.
+    NSSet<NSString *> *requiredPaths = [NSSet setWithArray:paths];
     NSString *gallery = EZPhotoGalleryDirectory();
     NSArray<NSString *> *names = [[NSFileManager defaultManager]
         contentsOfDirectoryAtPath:gallery error:nil] ?: @[];
@@ -1112,6 +1271,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         NSMutableDictionary *candidate = [NSMutableDictionary dictionaryWithDictionary:
             @{@"path": relative, @"kind": [@[@"mp4", @"mov", @"m4v"]
                 containsObject:path.pathExtension.lowercaseString] ? @"video" : @"image"}];
+        if ([requiredPaths containsObject:path]) candidate[@"required"] = @YES;
+        if ([path.pathExtension.lowercaseString isEqualToString:@"gif"]) {
+            candidate[@"animated"] = @YES;
+        }
         NSDictionary *entry = [allDescriptions[path] isKindOfClass:[NSDictionary class]]
             ? allDescriptions[path] : nil;
         if ([entry[@"summary"] isKindOfClass:[NSString class]]) candidate[@"summary"] = entry[@"summary"];
@@ -1169,6 +1332,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
     if (!segments.count || !candidates.count) return nil;
     NSMutableArray *timeline = [NSMutableArray array];
     NSUInteger lastIndex = 0;
+    NSMutableDictionary<NSString *, NSNumber *> *usage = [NSMutableDictionary dictionary];
     for (id segmentValue in segments) {
         if (![segmentValue isKindOfClass:[NSDictionary class]]) continue;
         NSDictionary *segment = segmentValue;
@@ -1195,9 +1359,19 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 if (word.length > 3 && [haystack containsString:word]) score += 2;
             }
             if (i == lastIndex) score -= 1; // prefer a cut when scores tie
+            // Distribution: every reuse costs more than a keyword hit,
+            // so a few matching loops cannot take the whole song, and
+            // explicitly selected visuals get a head start.
+            NSString *candidatePath = [candidate[@"path"] isKindOfClass:[NSString class]]
+                ? candidate[@"path"] : @"";
+            score -= (NSInteger)usage[candidatePath].unsignedIntegerValue * 4;
+            if ([candidate[@"required"] boolValue]) score += 3;
             if (score > bestScore) { bestScore = score; bestIndex = i; }
         }
         lastIndex = bestIndex;
+        NSString *bestRelative = [candidates[bestIndex][@"path"]
+            isKindOfClass:[NSString class]] ? candidates[bestIndex][@"path"] : @"";
+        usage[bestRelative] = @(usage[bestRelative].unsignedIntegerValue + 1);
         double start = [segment[@"start"] isKindOfClass:[NSNumber class]]
             ? [segment[@"start"] doubleValue] : 0;
         double end = [segment[@"end"] isKindOfClass:[NSNumber class]]
@@ -1226,6 +1400,15 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 absoluteMap:(NSDictionary<NSString *, NSString *> *)absoluteMap
                  completion:(void (^)(NSArray<NSDictionary *> * _Nullable))completion {
     if (!segments.count || !candidates.count) { completion(nil); return; }
+    NSMutableArray<NSString *> *requiredAbsolute = [NSMutableArray array];
+    NSMutableArray<NSString *> *availableAbsolute = [NSMutableArray array];
+    for (NSDictionary *candidate in candidates) {
+        NSString *absolute = [candidate[@"path"] isKindOfClass:[NSString class]]
+            ? absoluteMap[candidate[@"path"]] : nil;
+        if (!absolute) continue;
+        [availableAbsolute addObject:absolute];
+        if ([candidate[@"required"] boolValue]) [requiredAbsolute addObject:absolute];
+    }
     NSDictionary *payload = @{@"lyric_segments": segments, @"candidates": candidates};
     NSData *payloadData = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
     NSString *payloadText = payloadData
@@ -1237,7 +1420,13 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         @"objects from candidate summaries/tags; use videos for motion/energy lines. Cover the song "
         @"from 0 seconds with no gaps, each entry 1.5-8 seconds unless a lyric phrase needs longer, "
         @"start_seconds exactly on segment starts where possible, duration_seconds until the next cut. "
-        @"Reuse a visual only for a repeated chorus. Only use candidate paths exactly as given. "
+        @"Candidates marked required were explicitly attached or selected by the user: EVERY "
+        @"required candidate must appear at least once, distributed across the whole song, "
+        @"never clustered together. Distribute all visuals evenly: no single visual may take "
+        @"more than a quarter of the entries, animated GIF loops get no extra share, and "
+        @"never place the same visual back to back. Reuse a visual only for a repeated "
+        @"chorus and only after every required candidate has appeared. Only use candidate "
+        @"paths exactly as given. "
         @"Set each entry's lyric to the exact segment text sung at its start.\n%@",
         payloadText];
     NSDictionary *body = @{
@@ -1294,8 +1483,17 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             }
             [timeline addObject:clean];
         }
-        if (timeline.count >= 2) { completion(timeline); return; }
-        completion([self ez_fallbackTimeline:segments candidates:candidates absoluteMap:absoluteMap]);
+        if (timeline.count >= 2) {
+            completion([self timeline:timeline
+                ensuringRequiredPaths:requiredAbsolute
+                       availablePaths:availableAbsolute]);
+            return;
+        }
+        NSArray<NSDictionary *> *fallback = [self ez_fallbackTimeline:segments
+            candidates:candidates absoluteMap:absoluteMap];
+        completion(fallback.count ? [self timeline:fallback
+            ensuringRequiredPaths:requiredAbsolute
+                   availablePaths:availableAbsolute] : fallback);
     }];
 }
 

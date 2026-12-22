@@ -61,6 +61,13 @@ typedef NS_ENUM(NSInteger, EZMusicVideoTransition) {
 /// gallery analysis summaries/tags and media metadata. Completion gets
 /// timeline entries for renderWithTimeline, or nil to fall back uniform.
 @interface EZLyricMusicVideoPlanner : NSObject
+/// Deterministic repair of a model-planned timeline: every required
+/// (explicitly attached/selected) visual appears at least once,
+/// distributed across the song, and no single visual (GIF loops
+/// included) dominates when other candidates are available.
++ (NSArray<NSDictionary *> *)timeline:(NSArray<NSDictionary *> *)timeline
+              ensuringRequiredPaths:(NSArray<NSString *> *)requiredPaths
+                     availablePaths:(NSArray<NSString *> *)availablePaths;
 + (void)planTimelineForAudioURL:(NSURL *)audioURL
                  preferredPaths:(NSArray<NSString *> *)preferredPaths
                          lyrics:(nullable NSString *)lyrics

@@ -10975,6 +10975,12 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
         } toThread:threadID];
     };
     if (timeline.count) {
+        // A chat-model timeline bypasses the lyric planner, so run the
+        // same deterministic repair here: every explicitly attached or
+        // named source appears, distributed, with no loop domination.
+        timeline = [EZLyricMusicVideoPlanner timeline:timeline
+                              ensuringRequiredPaths:sources
+                                     availablePaths:sources];
         [EZMusicVideoRenderer renderWithTimeline:timeline audioURL:audioURL
             transition:transition maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
             outputDirectory:EZPhotoGalleryDirectory() completion:renderCompletion];
