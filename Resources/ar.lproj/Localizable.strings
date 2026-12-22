@@ -3032,3 +3032,6 @@
 "EZCoinStore.Drip.AutoOn" = "تشغيل";
 "EZCoinStore.Drip.AutoOff" = "إيقاف";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "تم إصدار %@ عملة في المعاينة. الرصيد المحاكى: %@";
+
+".CompleteBundle" = "حزمة كاملة";
+".PdfManifestAudioAndImagesIn" = "PDF والبيان والصوت والصور في ملف .zip واحد";

@@ -3032,3 +3032,6 @@
 "EZCoinStore.Drip.AutoOn" = "เปิด";
 "EZCoinStore.Drip.AutoOff" = "ปิด";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "ตัวอย่างปล่อย %@ เหรียญ ยอดจำลอง: %@";
+
+".CompleteBundle" = "ชุดสมบูรณ์";
+".PdfManifestAudioAndImagesIn" = "PDF รายการไฟล์ เสียง และรูปภาพใน .zip เดียว";

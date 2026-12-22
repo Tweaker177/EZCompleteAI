@@ -3047,3 +3047,6 @@
 "EZCoinStore.Drip.AutoOn" = "Açık";
 "EZCoinStore.Drip.AutoOff" = "Kapalı";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "Önizleme %@ jeton serbest bıraktı. Simüle bakiye: %@";
+
+".CompleteBundle" = "Tam paket";
+".PdfManifestAudioAndImagesIn" = "PDF, bildirim, ses ve görseller tek .zip içinde";

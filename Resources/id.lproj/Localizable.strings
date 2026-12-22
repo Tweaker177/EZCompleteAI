@@ -3047,3 +3047,6 @@
 "EZCoinStore.Drip.AutoOn" = "Aktif";
 "EZCoinStore.Drip.AutoOff" = "Nonaktif";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "Pratinjau merilis %@ koin. Saldo simulasi: %@";
+
+".CompleteBundle" = "Paket lengkap";
+".PdfManifestAudioAndImagesIn" = "PDF, manifes, audio, dan gambar dalam satu .zip";

@@ -3032,3 +3032,6 @@
 "EZCoinStore.Drip.AutoOn" = "Ein";
 "EZCoinStore.Drip.AutoOff" = "Aus";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "Vorschau: %@ Coins freigegeben. Simuliertes Guthaben: %@";
+
+".CompleteBundle" = "Komplettpaket";
+".PdfManifestAudioAndImagesIn" = "PDF, Manifest, Audio und Bilder in einer .zip-Datei";

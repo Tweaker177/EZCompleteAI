@@ -3032,3 +3032,6 @@
 "EZCoinStore.Drip.AutoOn" = "オン";
 "EZCoinStore.Drip.AutoOff" = "オフ";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "プレビューで %@ コインを解放。シミュレーション残高: %@";
+
+".CompleteBundle" = "完全バンドル";
+".PdfManifestAudioAndImagesIn" = "PDF、マニフェスト、音声、画像を1つの.zipに";
