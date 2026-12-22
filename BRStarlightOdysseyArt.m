@@ -194,12 +194,33 @@ static void DrawMoon(CGContextRef c) {
         Stroke(Disc(cr[i][0], cr[i][1], cr[i][2]), HX(0x5A6488, .8), .8);
         Stroke([UIBezierPath bezierPathWithArcCenter:CGPointMake(cr[i][0], cr[i][1]) radius:cr[i][2] - .8 startAngle:M_PI * .95 endAngle:M_PI * 1.55 clockwise:YES], HX(0xFFFFFF, .7), 1.0);
     }
+    // Half-moon: the right half falls into shadow — deep space, not grey,
+    // with a curved terminator and stars showing through the dark side.
+    CGContextSaveGState(c);
+    [Disc(50, 50, 34) addClip];
+    UIBezierPath *shadow = [UIBezierPath bezierPath];
+    [shadow moveToPoint:CGPointMake(50, 16)];
+    [shadow addCurveToPoint:CGPointMake(50, 84) controlPoint1:CGPointMake(55, 34) controlPoint2:CGPointMake(55, 66)];
+    [shadow addArcWithCenter:CGPointMake(50, 50) radius:34 startAngle:M_PI / 2 endAngle:-M_PI / 2 clockwise:YES];
+    [shadow closePath];
+    LinearFill(c, shadow, @[HX(0x1B2450, .96), HX(0x070B26, .98)], CGPointMake(50, 50), CGPointMake(84, 50));
+    // Stars in the dark half.
+    CGFloat st[8][3] = { {62, 30, 1.3}, {74, 42, 1.0}, {66, 56, 1.5}, {78, 64, 1.1}, {58, 70, 1.0}, {72, 24, .9}, {82, 52, 1.2}, {60, 44, .8} };
+    for (int i = 0; i < 8; i++) Fill(Disc(st[i][0], st[i][1], st[i][2]), HX(0xFFFFFF, .9));
+    DrawSparkle(70, 36, 4, HX(0xBFD4FF, .95));
+    DrawSparkle(64, 64, 3.2, HX(0xFFFFFF, .9));
+    // Terminator glow where light meets dark.
+    UIBezierPath *term = [UIBezierPath bezierPath];
+    [term moveToPoint:CGPointMake(50, 16)];
+    [term addCurveToPoint:CGPointMake(50, 84) controlPoint1:CGPointMake(55, 34) controlPoint2:CGPointMake(55, 66)];
+    Stroke(term, HX(0xFFF3C4, .55), 1.6);
+    CGContextRestoreGState(c);
     // Small sleeping flag-pole: a gold pennant.
-    Line(70, 30, 70, 14, HEX(0xE9ECF5), 1.4);
+    Line(34, 26, 34, 10, HEX(0xE9ECF5), 1.4);
     UIBezierPath *flag = [UIBezierPath bezierPath];
-    [flag moveToPoint:CGPointMake(70, 14)];
-    [flag addLineToPoint:CGPointMake(82, 18)];
-    [flag addLineToPoint:CGPointMake(70, 22)];
+    [flag moveToPoint:CGPointMake(34, 10)];
+    [flag addLineToPoint:CGPointMake(46, 14)];
+    [flag addLineToPoint:CGPointMake(34, 18)];
     [flag closePath];
     Fill(flag, HEX(0xF2C14E));
     DrawTwinkles(0);
