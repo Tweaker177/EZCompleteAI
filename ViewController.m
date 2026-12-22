@@ -1314,6 +1314,14 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // emit many status lines in a burst, and each save serializes the whole
 // thread (vision entries carry base64), so bursts collapse into one write.
 @property (nonatomic, assign) BOOL ez_systemMessageSaveScheduled;
+// Turn details: while a turn is generating, its system/tool lines and
+// the thinking/status lines actually shown collect into one collapsible
+// "turndetails" display row for that turn instead of a stack of system
+// chips. Open from the user send (or a thinking/status surface showing)
+// until the turn's final reply/card/error lands; standalone system
+// lines outside a turn (Copied, saved, restored) stay visible chips.
+@property (nonatomic, assign) BOOL ez_turnDetailsOpen;
+@property (nonatomic, assign) NSInteger ez_turnDetailsRow;
 @property (nonatomic, copy) NSString *ez_systemMessageSaveThreadID;
 - (void)setupKeyboardObservers;
 
@@ -1351,6 +1359,14 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (NSUInteger)ez_indexOfLastRealChatContextEntry;
 - (void)ez_replaceLastUserChatContextEntryWithEntry:(NSDictionary *)entry;
 - (void)ez_scheduleSystemMessageSave;
+- (void)ez_beginTurnDetailsForNewTurn;
+- (void)ez_resumeTurnDetails;
+- (void)ez_endTurnDetails;
+- (void)ez_recordTurnStepText:(NSString *)text kind:(NSString *)kind timestamp:(NSString *)timestamp persist:(BOOL)persist;
+- (NSString *)ez_cleanTurnStepText:(NSString *)text;
+- (UITableViewCell *)ez_turnDetailsCellForMessage:(NSDictionary *)msg indexPath:(NSIndexPath *)indexPath;
+- (void)ez_attachCopyInteractionToCellIfNeeded:(UITableViewCell *)cell;
+- (void)configureThreadSelectionDotForCell:(UITableViewCell *)cell indexPath:(NSIndexPath *)indexPath;
 - (void)restoreImageGridCellsForThread:(NSString *)threadID;
 - (void)appendAttachmentBubble:(NSString *)imagePath;
 - (void)presentCoinStoreForFeature:(NSString * _Nullable)featureName;
@@ -1846,6 +1862,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     self.pendingImagePaths  = [NSMutableArray array];
     self.pendingFiles       = [NSMutableArray array];
     self.displayMessages    = [NSMutableArray array];
+    self.ez_turnDetailsRow  = -1;
     self.speechSynthesizer = [[AVSpeechSynthesizer alloc] init];
     self.selectedModel     = [[NSUserDefaults standardUserDefaults] stringForKey:@"selectedModel"]
                              ?: self.models[0];
@@ -2104,6 +2121,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     // only; appendToChat: must not persist them (or the "Thread restored"
     // line) as new timeline events.
     self.ez_restoringThread = YES;
+    [self ez_endTurnDetails];
     [self.chatContext removeAllObjects];
     [self.chatContext addObjectsFromArray:thread.chatContext];
     [self.displayMessages removeAllObjects];
@@ -2212,7 +2230,19 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         if ([role isEqualToString:@"_ui_system"]) {
             NSString *systemText = [msg[@"_text"] isKindOfClass:[NSString class]]
                 ? msg[@"_text"] : nil;
-            if (systemText.length > 0) {
+            NSString *stepKind = [msg[@"_kind"] isKindOfClass:[NSString class]]
+                ? msg[@"_kind"] : nil;
+            if (systemText.length > 0 &&
+                ([stepKind isEqualToString:@"turn"] ||
+                 [stepKind isEqualToString:@"thinking"])) {
+                // A step that was grouped live goes back into its turn's
+                // details row, in the same position, collapsed.
+                [self ez_recordTurnStepText:systemText
+                                       kind:stepKind
+                                  timestamp:[msg[@"_timestamp"] isKindOfClass:[NSString class]]
+                                      ? msg[@"_timestamp"] : @""
+                                    persist:NO];
+            } else if (systemText.length > 0) {
                 if ([systemText containsString:@"[CODE:"]) {
                     [self addMessageSegments:systemText defaultRole:@"system"];
                 } else {
@@ -2229,6 +2259,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
             continue;
         }
 
+        if ([role isEqualToString:@"user"]) self.ez_turnDetailsRow = -1;
         if (!text && [content isKindOfClass:[NSArray class]] && [role isEqualToString:@"user"]) {
             // Vision attachment (image_url + text blocks) — previously
             // skipped entirely on restore ("skip vision attachment blobs"),
@@ -2430,6 +2461,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         for (NSString *path in unaccountedFor) [self appendAttachmentBubble:path];
     }
 
+    [self ez_endTurnDetails];
     [self appendToChat:[NSString stringWithFormat:@"[System: Thread \"%@\" restored ✓]", thread.title]];
     self.ez_restoringThread = NO;
     [self scrollChatToBottom];
@@ -2735,6 +2767,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     self.chatTableView.translatesAutoresizingMaskIntoConstraints = NO;
     [self.chatTableView registerClass:[EZBubbleCell class]    forCellReuseIdentifier:@"EZBubble"];
     [self.chatTableView registerClass:[EZSystemCell class]    forCellReuseIdentifier:@"EZSystem"];
+    [self.chatTableView registerClass:[UITableViewCell class] forCellReuseIdentifier:@"EZTurnDetails"];
     [self.chatTableView registerClass:[EZCodeBlockCell class] forCellReuseIdentifier:@"EZCodeBlock"];
     [self.chatTableView registerClass:[EZImageGridCell class] forCellReuseIdentifier:@"EZImageGrid"];
     [self.chatTableView registerClass:[EZMusicBubbleCell class] forCellReuseIdentifier:@"EZMusic"];
@@ -3148,6 +3181,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     NSString *displayAnswer = [self processReplyWithCodeBlocks:answer savedPaths:codePaths];
     [self appendToChat:[NSString stringWithFormat:@"AI: %@", displayAnswer]];
     [self appendToChat:@"[System: Answered directly by helper model ⚡]"];
+    [self ez_endTurnDetails];
     [self saveActiveThread];
     [self checkReplyForLocalFilePaths:answer];
     [self updateCoinBalanceDisplay];
@@ -6528,6 +6562,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             // they are never sent twice, then let the save below persist
             // both the reply and the stamps.
             [self ez_stampReactionEntriesShared:pendingReactionEntries];
+            [self ez_endTurnDetails];
             [self saveActiveThread];
             [self checkReplyForLocalFilePaths:reply];
             [self updateCoinBalanceDisplay];
@@ -8181,6 +8216,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         }
 
         [self appendToChat:[NSString stringWithFormat:@"[API Error]: %@", display]];
+        [self ez_endTurnDetails];
     });
 }
 
@@ -8233,6 +8269,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
 - (void)_resetConversation {
     [self hideStatusBanner];
+    [self ez_endTurnDetails];
     [self.chatContext removeAllObjects];
     [self.displayMessages removeAllObjects];
     [self.chatTableView reloadData];
@@ -9093,7 +9130,7 @@ static NSString *EZThreadExportTimestampNow(void) {
         return [message[@"isUserAuthoredSystemMessage"] boolValue] ||
                [message[@"isCustomInstruction"] boolValue];
     }
-    return [@[ @"user", @"assistant", @"code", @"attachment", @"imagegrid" ] containsObject:role];
+    return [@[ @"user", @"assistant", @"code", @"attachment", @"imagegrid", @"turndetails" ] containsObject:role];
 }
 
 - (void)toggleThreadSelection {
@@ -9183,7 +9220,8 @@ static NSString *EZThreadExportTimestampNow(void) {
             [parts addObject:[NSString stringWithFormat:NSLocalizedString(@".GeneratedImagesAdded", nil), when, message[@"prompt"] ?: @""]];
         } else {
             NSString *speaker = [role isEqualToString:@"user"] ? @"YOU" :
-                ([role isEqualToString:@"system"] ? @"SYSTEM" : @"ASSISTANT");
+                (([role isEqualToString:@"system"] ||
+                  [role isEqualToString:@"turndetails"]) ? @"SYSTEM" : @"ASSISTANT");
             [parts addObject:[NSString stringWithFormat:NSLocalizedString(@".AddedN", nil), speaker, when, message[@"text"] ?: @""]];
         }
     }
@@ -9530,6 +9568,282 @@ static NSString *EZThreadExportTimestampNow(void) {
     [field becomeFirstResponder];
 }
 
+
+// ── Turn details ─────────────────────────────────────────────────────────
+// One collapsible row per turn holding every system/tool line and every
+// thinking/status line that was visible while that turn generated, in
+// the order they appeared. Collapsed it is a single centered chip
+// ("▸ Details · N steps"); tapping expands the full list in place and
+// tapping again collapses it. Steps persist in the thread timeline as
+// _ui_system events stamped _kind turn/thinking (see appendToChat: and
+// tickStatusBanner), so a restore rebuilds the same row, collapsed,
+// and thread export includes the steps as system lines. Threads saved
+// before this existed have no _kind stamps and replay as loose chips,
+// exactly as they did when they were written.
+
+- (void)ez_beginTurnDetailsForNewTurn {
+    self.ez_turnDetailsOpen = YES;
+    self.ez_turnDetailsRow = -1;
+}
+
+/// Thinking/status surfaces showing means a turn is generating (a tool
+/// round resuming after its intro bubble included) — collect into the
+/// same details row rather than starting a second one for the turn.
+- (void)ez_resumeTurnDetails {
+    if (!self.ez_turnDetailsOpen) {
+        self.ez_turnDetailsOpen = YES;
+        self.ez_turnDetailsRow = -1;
+    }
+}
+
+- (void)ez_endTurnDetails {
+    self.ez_turnDetailsOpen = NO;
+    self.ez_turnDetailsRow = -1;
+}
+
+/// Display form of a step: raw plumbing prefixes never reach the user,
+/// the same cleaning EZSystemCell applies to standalone chips.
+- (NSString *)ez_cleanTurnStepText:(NSString *)text {
+    NSString *display = [text isKindOfClass:[NSString class]] ? text : @"";
+    static NSArray<NSString *> *prefixes;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        prefixes = @[@"[System: ", @"[Error: ", @"[TTS Error: ", @"[TTS: ",
+                     @"[Dictation Error]: ", @"[Attached file: "];
+    });
+    for (NSString *prefix in prefixes) {
+        if ([display hasPrefix:prefix]) {
+            display = [display substringFromIndex:prefix.length];
+            if ([display hasSuffix:@"]"]) display = [display substringToIndex:display.length - 1];
+            if ([prefix containsString:@"Attached"]) display = [@"📎 " stringByAppendingString:display];
+            break;
+        }
+    }
+    return display;
+}
+
+/// The current turn's details row, creating it at the end of the
+/// display (right where the turn is generating) on first use. An
+/// existing row is found by the remembered index, falling back to a
+/// scan back to the last user bubble so a row inserted above it (an
+/// intro bubble, a card) never splits the turn into two details rows.
+- (NSInteger)ez_turnDetailsRowCreatingIfNeeded:(BOOL *)created {
+    if (created) *created = NO;
+    NSInteger row = self.ez_turnDetailsRow;
+    if (row >= 0 && row < (NSInteger)self.displayMessages.count &&
+        [self.displayMessages[(NSUInteger)row][@"role"] isEqualToString:@"turndetails"]) {
+        return row;
+    }
+    for (NSInteger i = (NSInteger)self.displayMessages.count - 1; i >= 0; i--) {
+        NSString *role = self.displayMessages[(NSUInteger)i][@"role"] ?: @"";
+        if ([role isEqualToString:@"turndetails"]) {
+            self.ez_turnDetailsRow = i;
+            return i;
+        }
+        if ([role isEqualToString:@"user"]) break;
+    }
+    static NSDateFormatter *fmt;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        fmt = [[NSDateFormatter alloc] init];
+        fmt.dateFormat = @"MMM d, h:mm a";
+    });
+    [self.displayMessages addObject:@{
+        @"role": @"turndetails",
+        @"steps": @[],
+        @"text": @"",
+        @"expanded": @NO,
+        @"timestamp": [fmt stringFromDate:[NSDate date]],
+        @"chatKey": self.activeThread.threadID ?: @"",
+        @"threadID": self.activeThread.threadID ?: @"",
+    }];
+    self.ez_turnDetailsRow = (NSInteger)self.displayMessages.count - 1;
+    if (created) *created = YES;
+    return self.ez_turnDetailsRow;
+}
+
+/// Appends one shown step to the turn's details row. Thinking/status
+/// lines dedupe by text — the banner cycles its set, and a line shown
+/// three times was still one step. System/tool lines keep every
+/// occurrence, in order. Persisted steps land in the thread timeline
+/// at the moment they were shown, so restore order matches live order.
+- (void)ez_recordTurnStepText:(NSString *)text
+                         kind:(NSString *)kind
+                    timestamp:(NSString *)timestamp
+                      persist:(BOOL)persist {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self ez_recordTurnStepText:text kind:kind timestamp:timestamp persist:persist];
+        });
+        return;
+    }
+    if (![text isKindOfClass:[NSString class]] || text.length == 0) return;
+    BOOL created = NO;
+    NSInteger row = [self ez_turnDetailsRowCreatingIfNeeded:&created];
+    NSDictionary *entry = self.displayMessages[(NSUInteger)row];
+    NSMutableArray<NSDictionary *> *steps =
+        [entry[@"steps"] isKindOfClass:[NSArray class]]
+            ? [entry[@"steps"] mutableCopy] : [NSMutableArray array];
+    if ([kind isEqualToString:@"thinking"]) {
+        for (NSDictionary *step in steps) {
+            if ([step[@"kind"] isEqualToString:@"thinking"] &&
+                [step[@"text"] isEqualToString:text]) {
+                if (created) [self.chatTableView reloadData];
+                return;
+            }
+        }
+    }
+    if (steps.count >= 80) return;
+    NSString *ts = timestamp.length ? timestamp : @"";
+    if (!ts.length) {
+        static NSDateFormatter *fmt;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            fmt = [[NSDateFormatter alloc] init];
+            fmt.dateFormat = @"MMM d, h:mm a";
+        });
+        ts = [fmt stringFromDate:[NSDate date]];
+    }
+    [steps addObject:@{ @"text": text, @"kind": kind ?: @"turn", @"timestamp": ts }];
+    NSMutableDictionary *updated = [entry mutableCopy];
+    updated[@"steps"] = [steps copy];
+    // Plain-text form for copy/export, kept current with the steps.
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    for (NSDictionary *step in steps) {
+        [lines addObject:[self ez_cleanTurnStepText:step[@"text"]]];
+    }
+    updated[@"text"] = [lines componentsJoinedByString:@"\n"];
+    self.displayMessages[(NSUInteger)row] = [updated copy];
+
+    if (persist && !self.ez_restoringThread && self.activeThread && self.chatContext) {
+        [self.chatContext addObject:@{
+            @"role": @"_ui_system",
+            @"_text": text,
+            @"_timestamp": ts,
+            @"_kind": kind ?: @"turn",
+            @"_uiOnly": @YES,
+        }];
+        [self ez_scheduleSystemMessageSave];
+    }
+
+    if (self.ez_restoringThread) return;
+    if (created) {
+        [self reloadAndScrollTable];
+    } else if (row < [self.chatTableView numberOfRowsInSection:0]) {
+        [self.chatTableView reloadRowsAtIndexPaths:@[
+            [NSIndexPath indexPathForRow:row inSection:0]]
+                                  withRowAnimation:UITableViewRowAnimationNone];
+        if (row == (NSInteger)self.displayMessages.count - 1) {
+            [self scrollChatToBottom];
+        }
+    }
+}
+
+/// Tap toggles the row between the collapsed chip and the full step
+/// list. In thread-selection mode the tap selects instead, like every
+/// other exportable row.
+- (void)ez_turnDetailsTapped:(UIButton *)sender {
+    UIView *walker = sender;
+    while (walker && ![walker isKindOfClass:[UITableViewCell class]]) {
+        walker = walker.superview;
+    }
+    UITableViewCell *cell = (UITableViewCell *)walker;
+    if (!cell) return;
+    NSIndexPath *indexPath = [self.chatTableView indexPathForCell:cell];
+    if (!indexPath || (NSUInteger)indexPath.row >= self.displayMessages.count) return;
+    if (self.threadSelectionActive) {
+        [self toggleThreadSelectionForRow:(NSUInteger)indexPath.row];
+        return;
+    }
+    NSDictionary *entry = self.displayMessages[(NSUInteger)indexPath.row];
+    if (![entry[@"role"] isEqualToString:@"turndetails"]) return;
+    NSMutableDictionary *updated = [entry mutableCopy];
+    updated[@"expanded"] = @(![entry[@"expanded"] boolValue]);
+    self.displayMessages[(NSUInteger)indexPath.row] = [updated copy];
+    [self.chatTableView reloadRowsAtIndexPaths:@[indexPath]
+                              withRowAnimation:UITableViewRowAnimationFade];
+}
+
+/// Styled like the system chip it replaces: card fill, gold hairline,
+/// centered header. The whole chip is the button, so tapping anywhere
+/// on it — header or expanded steps — collapses it again. Steps wrap
+/// at full size, never truncated.
+- (UITableViewCell *)ez_turnDetailsCellForMessage:(NSDictionary *)msg
+                                        indexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [self.chatTableView
+        dequeueReusableCellWithIdentifier:@"EZTurnDetails" forIndexPath:indexPath];
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    cell.backgroundColor = [UIColor clearColor];
+    for (UIView *sub in [cell.contentView.subviews copy]) {
+        if (sub.tag != kEZThreadSelectionDotTag) [sub removeFromSuperview];
+    }
+    NSArray<NSDictionary *> *steps =
+        [msg[@"steps"] isKindOfClass:[NSArray class]] ? msg[@"steps"] : @[];
+    BOOL expanded = [msg[@"expanded"] boolValue];
+
+    UIView *chip = [UIView new];
+    chip.backgroundColor = [[EZTheme cardColor] colorWithAlphaComponent:0.92];
+    chip.layer.cornerRadius = 14;
+    chip.layer.borderWidth = 0.5;
+    chip.layer.borderColor = [[EZTheme goldColor] colorWithAlphaComponent:0.35].CGColor;
+    chip.translatesAutoresizingMaskIntoConstraints = NO;
+    [cell.contentView addSubview:chip];
+
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    button.titleLabel.numberOfLines = 0;
+    button.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+    button.titleLabel.textAlignment = expanded ? NSTextAlignmentLeft : NSTextAlignmentCenter;
+    [button addTarget:self action:@selector(ez_turnDetailsTapped:)
+     forControlEvents:UIControlEventTouchUpInside];
+    [chip addSubview:button];
+
+    NSString *countText = steps.count == 1
+        ? NSLocalizedString(@".TurnDetailsOneStep", nil)
+        : [NSString stringWithFormat:NSLocalizedString(@".TurnDetailsStepsFormat", nil),
+                                     (unsigned long)steps.count];
+    NSString *header = [NSString stringWithFormat:@"%@ %@ · %@",
+                        expanded ? @"▾" : @"▸",
+                        NSLocalizedString(@".TurnDetails", nil), countText];
+    NSMutableAttributedString *title = [[NSMutableAttributedString alloc]
+        initWithString:header attributes:@{
+            NSFontAttributeName: [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold],
+            NSForegroundColorAttributeName: [EZTheme secondaryTextColor],
+        }];
+    if (expanded) {
+        for (NSDictionary *step in steps) {
+            NSString *icon = [step[@"kind"] isEqualToString:@"thinking"] ? @"💭" : @"⚙️";
+            NSString *line = [NSString stringWithFormat:@"\n%@ %@",
+                              icon, [self ez_cleanTurnStepText:step[@"text"]]];
+            [title appendAttributedString:[[NSAttributedString alloc]
+                initWithString:line attributes:@{
+                    NSFontAttributeName: [UIFont systemFontOfSize:12 weight:UIFontWeightMedium],
+                    NSForegroundColorAttributeName: [EZTheme secondaryTextColor],
+                }]];
+        }
+    }
+    [button setAttributedTitle:title forState:UIControlStateNormal];
+    button.accessibilityLabel = expanded
+        ? NSLocalizedString(@".HideTurnDetails", nil)
+        : NSLocalizedString(@".ShowTurnDetails", nil);
+
+    [NSLayoutConstraint activateConstraints:@[
+        [chip.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:4],
+        [chip.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-4],
+        [chip.centerXAnchor constraintEqualToAnchor:cell.contentView.centerXAnchor],
+        [chip.leadingAnchor constraintGreaterThanOrEqualToAnchor:cell.contentView.leadingAnchor constant:24],
+        [chip.trailingAnchor constraintLessThanOrEqualToAnchor:cell.contentView.trailingAnchor constant:-24],
+        [button.topAnchor constraintEqualToAnchor:chip.topAnchor constant:6],
+        [button.bottomAnchor constraintEqualToAnchor:chip.bottomAnchor constant:-6],
+        [button.leadingAnchor constraintEqualToAnchor:chip.leadingAnchor constant:12],
+        [button.trailingAnchor constraintEqualToAnchor:chip.trailingAnchor constant:-12],
+    ]];
+    [self ez_attachCopyInteractionToCellIfNeeded:cell];
+    [self configureThreadSelectionDotForCell:cell indexPath:indexPath];
+    return cell;
+}
+
 /// Primary append entry point. Detects role from prefix ("You: ", "AI: "),
 /// splits [CODE:] markers into separate code cells, and reloads the table.
 - (void)appendToChat:(NSString *)rawText {
@@ -9554,7 +9868,27 @@ static NSString *EZThreadExportTimestampNow(void) {
     NSString *_ck    = self.activeThread.threadID ?: @"";
     NSString *_tid   = self.activeThread.threadID ?: @"";
 
-    if ([text containsString:@"[CODE:"]) {
+    // A user send opens a new turn's details collection; the thinking
+    // and status surfaces resume it across tool rounds (see
+    // ez_resumeTurnDetails), and the final reply/card/error closes it.
+    if ([role isEqualToString:@"user"] && !self.ez_restoringThread) {
+        [self ez_beginTurnDetailsForNewTurn];
+    }
+    // System/tool lines shown while the turn generates belong in that
+    // turn's collapsible details, not in a stack of chips. Errors stay
+    // visible standalone — a failure must never hide behind a tap —
+    // and so do system lines outside a turn (Copied, saved, restored),
+    // which are confirmations the user just acted to see.
+    BOOL isErrorLine = [text hasPrefix:@"[Error:"] ||
+                       [text hasPrefix:@"[API Error]"] ||
+                       [text hasPrefix:@"[TTS Error:"] ||
+                       [text hasPrefix:@"[Dictation Error]"];
+    BOOL groupedStep = [role isEqualToString:@"system"] &&
+                       self.ez_turnDetailsOpen && !isErrorLine &&
+                       ![text containsString:@"[CODE:"];
+    if (groupedStep) {
+        [self ez_recordTurnStepText:text kind:@"turn" timestamp:_ts persist:NO];
+    } else if ([text containsString:@"[CODE:"]) {
         [self addMessageSegments:text defaultRole:role];
     } else {
         [self.displayMessages addObject:@{
@@ -9578,13 +9912,23 @@ static NSString *EZThreadExportTimestampNow(void) {
     // another copy of every line (plus a fresh "Thread restored" line).
     if ([role isEqualToString:@"system"] && !self.ez_restoringThread &&
         self.activeThread && self.chatContext && text.length > 0) {
-        [self.chatContext addObject:@{
+        NSMutableDictionary *systemEvent = [@{
             @"role": @"_ui_system",
             @"_text": text,
             @"_timestamp": _ts,
             @"_uiOnly": @YES,
-        }];
+        } mutableCopy];
+        // Grouped steps carry their kind so a restore puts them back
+        // into the turn's details row instead of replaying loose chips.
+        if (groupedStep) systemEvent[@"_kind"] = @"turn";
+        [self.chatContext addObject:[systemEvent copy]];
         [self ez_scheduleSystemMessageSave];
+    }
+    // A standalone error closes collection so the next confirmation
+    // stays visible; if generation somehow continues, the thinking
+    // surface resumes into this same turn's details row.
+    if ([role isEqualToString:@"system"] && isErrorLine) {
+        [self ez_endTurnDetails];
     }
 }
 
@@ -10061,6 +10405,7 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
                     break;
                 }
                 [strongSelf saveActiveThread];
+                [strongSelf ez_endTurnDetails];
                 [strongSelf ez_playChatSoundEntryID:entry.uuid data:audio loop:loop];
             }];
         });
@@ -10214,6 +10559,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
     BOOL isError = [event[@"isError"] boolValue];
     if ([self.activeThread.threadID isEqualToString:threadID]) {
         if (isError) {
+            [self ez_endTurnDetails];
             [self appendToChat:[NSString stringWithFormat:
                 NSLocalizedString(@"EZMusicVideo.Failed", nil),
                 event[@"errorText"] ?: @""]];
@@ -10227,6 +10573,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             }];
             [self reloadAndScrollTable];
             [self appendToChat:NSLocalizedString(@"EZMusicVideo.Ready", nil)];
+            [self ez_endTurnDetails];
         }
         [self.chatContext addObject:event];
         [self saveActiveThread];
@@ -11475,10 +11822,12 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 
     if ([self.activeThread.threadID isEqualToString:threadID]) {
         if (isError) {
+            [self ez_endTurnDetails];
             [self appendToChat:[NSString stringWithFormat:@"[System: %@]", event[@"errorText"] ?: @"The song couldn't be created."]];
         } else {
             [self.displayMessages addObject:EZChatMusicDisplayMessage(event)];
             [self reloadAndScrollTable];
+            [self ez_endTurnDetails];
         }
         [self.chatContext addObject:event];
         [self saveActiveThread];
@@ -11562,6 +11911,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 
     [self.displayMessages addObject:[entry copy]];
     [self reloadAndScrollTable];
+    [self ez_endTurnDetails];
 
     // Persist the visual event in the same ordered thread timeline as its
     // prompt/result. UserDefaults remains only as a backwards-compatible
@@ -11732,6 +12082,10 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         [self ez_attachTapToExpandToCellIfNeeded:cell];
         [self configureThreadSelectionDotForCell:cell indexPath:indexPath];
         return cell;
+    }
+
+    if ([role isEqualToString:@"turndetails"]) {
+        return [self ez_turnDetailsCellForMessage:msg indexPath:indexPath];
     }
 
     if ([role isEqualToString:@"code"]) {
@@ -12541,6 +12895,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 // are now thin wrappers kept for their existing call sites; behavior for
 // GPT-5 is unchanged.
 - (void)showStatusBannerWithMessages:(NSArray<NSString *> *)messages {
+    [self ez_resumeTurnDetails];
     // The status banner is the user-visible source of truth for a long
     // generation/reasoning operation.  Tie screen wakefulness to it instead
     // of the broad send action, whose many early-return paths could leave the
@@ -12600,6 +12955,10 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 - (void)tickStatusBanner {
     NSArray<NSString *> *m = self.statusBannerMessages.count ? self.statusBannerMessages : @[NSLocalizedString(@".Working", nil)];
     NSString *statusText = m[self.statusBannerPhase % m.count];
+    // Record the line actually shown, in order, into the turn's
+    // details — the same words the user just read while waiting.
+    // Cycling repeats are deduped in ez_recordTurnStepText:.
+    [self ez_recordTurnStepText:statusText kind:@"thinking" timestamp:nil persist:YES];
     if (self.statusBannerIsChatWait) {
         // Keep the current line on the view controller (the thinking
         // cell may be off-screen or not created yet; it reads this when
@@ -12641,6 +13000,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 // comes from the banner machinery (statusBannerMessages/tickStatusBanner);
 // this is only its presentation surface for chat waits.
 - (void)showThinkingPlaceholder {
+    [self ez_resumeTurnDetails];
     if (self.thinkingRowVisible) {
         [self scrollChatToBottom];
         return;

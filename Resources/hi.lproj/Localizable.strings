@@ -3032,3 +3032,8 @@
 "EZCoinStore.Drip.AutoOn" = "चालू";
 "EZCoinStore.Drip.AutoOff" = "बंद";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "पूर्वावलोकन में %@ कॉइन जारी। सिम्युलेटेड बैलेंस: %@";
+".TurnDetails" = "विवरण";
+".TurnDetailsOneStep" = "1 चरण";
+".TurnDetailsStepsFormat" = "%lu चरण";
+".ShowTurnDetails" = "विवरण दिखाएँ";
+".HideTurnDetails" = "विवरण छिपाएँ";

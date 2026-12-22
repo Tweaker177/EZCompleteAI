@@ -3047,3 +3047,8 @@
 "EZCoinStore.Drip.AutoOn" = "開";
 "EZCoinStore.Drip.AutoOff" = "關";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "預覽釋放了 %@ 金幣。模擬餘額：%@";
+".TurnDetails" = "詳細資料";
+".TurnDetailsOneStep" = "1 個步驟";
+".TurnDetailsStepsFormat" = "%lu 個步驟";
+".ShowTurnDetails" = "顯示詳細資料";
+".HideTurnDetails" = "隱藏詳細資料";

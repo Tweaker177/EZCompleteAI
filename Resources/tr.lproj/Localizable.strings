@@ -3047,3 +3047,8 @@
 "EZCoinStore.Drip.AutoOn" = "Açık";
 "EZCoinStore.Drip.AutoOff" = "Kapalı";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "Önizleme %@ jeton serbest bıraktı. Simüle bakiye: %@";
+".TurnDetails" = "Ayrıntılar";
+".TurnDetailsOneStep" = "1 adım";
+".TurnDetailsStepsFormat" = "%lu adım";
+".ShowTurnDetails" = "Ayrıntıları göster";
+".HideTurnDetails" = "Ayrıntıları gizle";

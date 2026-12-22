@@ -3034,3 +3034,8 @@
 "EZCoinStore.Drip.AutoOn" = "Activado";
 "EZCoinStore.Drip.AutoOff" = "Desactivado";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "Vista previa: %@ monedas liberadas. Saldo simulado: %@";
+".TurnDetails" = "Detalles";
+".TurnDetailsOneStep" = "1 paso";
+".TurnDetailsStepsFormat" = "%lu pasos";
+".ShowTurnDetails" = "Mostrar detalles";
+".HideTurnDetails" = "Ocultar detalles";

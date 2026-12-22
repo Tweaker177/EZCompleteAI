@@ -3048,3 +3048,8 @@
 "EZCoinStore.Drip.AutoOn" = "On";
 "EZCoinStore.Drip.AutoOff" = "Off";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "Preview released %@ coins. Simulated balance: %@";
+".TurnDetails" = "Details";
+".TurnDetailsOneStep" = "1 step";
+".TurnDetailsStepsFormat" = "%lu steps";
+".ShowTurnDetails" = "Show details";
+".HideTurnDetails" = "Hide details";

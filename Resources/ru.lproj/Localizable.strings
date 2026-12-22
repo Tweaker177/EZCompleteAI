@@ -3047,3 +3047,8 @@
 "EZCoinStore.Drip.AutoOn" = "Вкл";
 "EZCoinStore.Drip.AutoOff" = "Выкл";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "Предпросмотр: выпущено %@ монет. Симулированный баланс: %@";
+".TurnDetails" = "Детали";
+".TurnDetailsOneStep" = "1 шаг";
+".TurnDetailsStepsFormat" = "%lu шагов";
+".ShowTurnDetails" = "Показать детали";
+".HideTurnDetails" = "Скрыть детали";

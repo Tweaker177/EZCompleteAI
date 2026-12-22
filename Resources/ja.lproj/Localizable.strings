@@ -3032,3 +3032,8 @@
 "EZCoinStore.Drip.AutoOn" = "オン";
 "EZCoinStore.Drip.AutoOff" = "オフ";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "プレビューで %@ コインを解放。シミュレーション残高: %@";
+".TurnDetails" = "詳細";
+".TurnDetailsOneStep" = "1ステップ";
+".TurnDetailsStepsFormat" = "%luステップ";
+".ShowTurnDetails" = "詳細を表示";
+".HideTurnDetails" = "詳細を非表示";

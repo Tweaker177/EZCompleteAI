@@ -3032,3 +3032,8 @@
 "EZCoinStore.Drip.AutoOn" = "Bật";
 "EZCoinStore.Drip.AutoOff" = "Tắt";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "Xem trước đã phát %@ xu. Số dư mô phỏng: %@";
+".TurnDetails" = "Chi tiết";
+".TurnDetailsOneStep" = "1 bước";
+".TurnDetailsStepsFormat" = "%lu bước";
+".ShowTurnDetails" = "Hiện chi tiết";
+".HideTurnDetails" = "Ẩn chi tiết";

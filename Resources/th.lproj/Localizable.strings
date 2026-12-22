@@ -3032,3 +3032,8 @@
 "EZCoinStore.Drip.AutoOn" = "เปิด";
 "EZCoinStore.Drip.AutoOff" = "ปิด";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "ตัวอย่างปล่อย %@ เหรียญ ยอดจำลอง: %@";
+".TurnDetails" = "รายละเอียด";
+".TurnDetailsOneStep" = "1 ขั้นตอน";
+".TurnDetailsStepsFormat" = "%lu ขั้นตอน";
+".ShowTurnDetails" = "แสดงรายละเอียด";
+".HideTurnDetails" = "ซ่อนรายละเอียด";

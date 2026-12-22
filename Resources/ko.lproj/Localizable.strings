@@ -3047,3 +3047,8 @@
 "EZCoinStore.Drip.AutoOn" = "켜짐";
 "EZCoinStore.Drip.AutoOff" = "꺼짐";
 "EZCoinStore.Drip.ReleasedPreviewFormat" = "미리보기에서 %@ 코인 해제. 시뮬레이션 잔액: %@";
+".TurnDetails" = "세부 정보";
+".TurnDetailsOneStep" = "1단계";
+".TurnDetailsStepsFormat" = "%lu단계";
+".ShowTurnDetails" = "세부 정보 표시";
+".HideTurnDetails" = "세부 정보 숨기기";
