@@ -15,7 +15,9 @@
 #import "EZTheme.h"
 #import "EZEntitlementManager.h"
 #import "EZDubbingViewController.h"
+#if DEBUG
 #import "EZChordGuideViewController.h"
+#endif
 #import "EZAudioEditorViewController.h"
 #import "MemoriesViewController.h"
 #import "EZRewardsManager.h"
@@ -303,9 +305,12 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Dubbing", nil, [NSBundle mainBundle], @"Dubbing", nil),
            @"icon": @"captions.bubble.fill", @"action": @"dubbing",
            @"color": [UIColor colorWithRed:0.25 green:0.15 blue:0.40 alpha:1] },
+#if DEBUG
+        // Experimental prototype: debug builds only, never in release.
         @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.ChordGuide", nil, [NSBundle mainBundle], @"Chord Guide", nil),
            @"icon": @"music.note.list", @"action": @"chordGuide",
            @"color": [UIColor colorWithRed:0.36 green:0.22 blue:0.04 alpha:1] },
+#endif
         @{ @"title": NSLocalizedString(@"EZNav.Files", nil),
            @"icon": @"folder.fill", @"action": @"files",
            @"color": [UIColor colorWithRed:0.04 green:0.09 blue:0.22 alpha:1] },
@@ -374,6 +379,7 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         [self presentViewController:navigation animated:YES completion:nil];
         return;
     }
+#if DEBUG
     if ([action isEqualToString:@"chordGuide"]) {
         EZChordGuideViewController *guide = [[EZChordGuideViewController alloc] init];
         UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:guide];
@@ -383,6 +389,7 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         [self presentViewController:navigation animated:YES completion:nil];
         return;
     }
+#endif
     if ([action isEqualToString:@"audioEditor"]) {
         EZAudioEditorViewController *editor = [[EZAudioEditorViewController alloc] init];
         UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:editor];
