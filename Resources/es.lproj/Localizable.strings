@@ -3044,3 +3044,4 @@
 ".HideTurnDetails" = "Ocultar detalles";
 "BRSlot.Win.Replay" = "Repetición";
 "BRSlot.Win.ReplayVideo" = "Video de repetición (giro completo)";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ monedas para suscriptores activos";

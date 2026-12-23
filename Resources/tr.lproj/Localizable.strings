@@ -3057,3 +3057,4 @@
 ".HideTurnDetails" = "Ayrıntıları gizle";
 "BRSlot.Win.Replay" = "Tekrar";
 "BRSlot.Win.ReplayVideo" = "Tekrar Videosu (tam çevirme)";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "Aktif abonelere %@ jeton";

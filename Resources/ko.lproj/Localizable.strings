@@ -3057,3 +3057,4 @@
 ".HideTurnDetails" = "세부 정보 숨기기";
 "BRSlot.Win.Replay" = "리플레이";
 "BRSlot.Win.ReplayVideo" = "리플레이 영상 (전체 스핀)";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "활성 구독자 %@코인";

@@ -3042,3 +3042,4 @@
 ".HideTurnDetails" = "Ẩn chi tiết";
 "BRSlot.Win.Replay" = "Phát lại";
 "BRSlot.Win.ReplayVideo" = "Video phát lại (toàn bộ lượt quay)";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ xu cho người đăng ký đang hoạt động";

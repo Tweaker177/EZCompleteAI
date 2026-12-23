@@ -3057,3 +3057,4 @@
 ".HideTurnDetails" = "Sembunyikan detail";
 "BRSlot.Win.Replay" = "Putar Ulang";
 "BRSlot.Win.ReplayVideo" = "Video Putar Ulang (putaran penuh)";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ koin untuk pelanggan aktif";

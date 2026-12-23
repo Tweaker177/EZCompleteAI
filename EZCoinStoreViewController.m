@@ -749,6 +749,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 @property (nonatomic, assign) NSInteger        saleBaseCoins;  // coins before the multiplier, for the "Normally N coins" line
 
+@property (nonatomic, assign) NSInteger        subscriberCoins; // top-up amount for active subscribers (0 = same for everyone)
+
 @end
 
 @implementation EZStoreItem
@@ -851,7 +853,19 @@ static NSString *EZStoreIncludesLine(EZStoreItem *item) {
         return period.length ? [NSString stringWithFormat:@"%@ \u2022 %@", period, vip] : vip;
     }
     NSArray<NSString *> *lines = [item.subtitle componentsSeparatedByString:@"\n"];
-    return lines.count > 1 ? lines[1] : nil;
+    NSString *neverExpires = lines.count > 1 ? lines[1] : nil;
+    if (item.subscriberCoins > 0) {
+        // Underneath the amount: what an active subscriber gets for
+        // this pack (sale multiplier applies to that base too).
+        NSInteger multiplier = item.saleMultiplier > 1 ? item.saleMultiplier : 1;
+        NSNumberFormatter *formatter = [NSNumberFormatter new];
+        formatter.numberStyle = NSNumberFormatterDecimalStyle;
+        NSString *amount = [formatter stringFromNumber:@(item.subscriberCoins * multiplier)] ?: @"";
+        NSString *fmt = NSLocalizedStringWithDefaultValue(@"EZCoinStore.TopUp.ActiveSubscriberFormat", nil, [NSBundle mainBundle], @"%@ coins for active subscribers", @"Store top-up line under the amount; %@ is the coin amount active subscribers receive");
+        NSString *subscriberLine = [NSString stringWithFormat:fmt, amount];
+        return neverExpires.length ? [NSString stringWithFormat:@"%@ \u2022 %@", subscriberLine, neverExpires] : subscriberLine;
+    }
+    return neverExpires;
 }
 static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width, CGFloat minimum) {
     if (text.length == 0) return minimum;
@@ -2532,8 +2546,10 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     topup4.planOrPackageID = @"TOPUP_6250";
     topup4.type            = EZStoreItemTypeTopUp;
     topup4.coins           = isActive ? 7000 : 6000; // active subscribers get the subscription amount
+    topup4.subscriberCoins = 7000;
     topup4.accentColor     = [UIColor systemIndigoColor];
     [self applyPromoBadgeIfNeededToItem:topup4];
+    if (isActive && topup4.saleMultiplier <= 1) topup4.subtitle = [self saleAdjustedSubtitleForItem:topup4 multiplier:1];
     [items addObject:topup4];
 
     // Enterprise one-time top-up — mirrors the $99.99 Enterprise monthly tier.
@@ -2544,8 +2560,10 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     topup5.planOrPackageID = @"TOPUP_12500";
     topup5.type            = EZStoreItemTypeTopUp;
     topup5.coins           = isActive ? 15000 : 12500; // active subscribers get the subscription amount
+    topup5.subscriberCoins = 15000;
     topup5.accentColor     = [UIColor systemPinkColor];
     [self applyPromoBadgeIfNeededToItem:topup5];
+    if (isActive && topup5.saleMultiplier <= 1) topup5.subtitle = [self saleAdjustedSubtitleForItem:topup5 multiplier:1];
     [items addObject:topup5];
 
     // Store trim (trial): only the products that are also sold

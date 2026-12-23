@@ -3042,3 +3042,4 @@
 ".HideTurnDetails" = "ซ่อนรายละเอียด";
 "BRSlot.Win.Replay" = "เล่นซ้ำ";
 "BRSlot.Win.ReplayVideo" = "วิดีโอเล่นซ้ำ (สปินเต็ม)";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "ผู้สมัครที่ใช้งานอยู่ได้รับ %@ เหรียญ";
