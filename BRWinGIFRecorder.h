@@ -3,10 +3,10 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// Shared win-celebration recorder for the slot machines. While a big-win
-/// celebration plays it quietly takes five snapshots of the host view,
-/// stitches them into an animated GIF (auto-saved to the in-app gallery),
-/// and offers a Save Win button that shares the GIF or a short video
-/// rendered from the same frames. Extracted from Nitro Rally's proven
+/// celebration plays it quietly takes twelve snapshots of the host view,
+/// stitches them into an animated GIF and a short video (both
+/// auto-saved to the in-app gallery), and offers a Save Win button
+/// that shares either file. Extracted from Nitro Rally's proven
 /// implementation so every machine runs the same capture/save path.
 @interface BRWinGIFRecorder : NSObject
 

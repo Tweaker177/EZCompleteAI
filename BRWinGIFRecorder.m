@@ -26,6 +26,16 @@
 @property (nonatomic, assign) BOOL replayFinalizing;
 @property (nonatomic, assign) NSUInteger replayGeneration;
 @property (nonatomic, strong) NSURL *replayURL;
+// The last completed/pending win, kept apart from the rolling spin
+// capture: the next spin (free spins auto-start ~2.5s after a big
+// win) resets the rolling capture, and that reset used to wipe the
+// celebration frames before the player tapped Save -> Video, so the
+// video silently never built. These survive a spin reset.
+@property (nonatomic, strong) NSArray<UIImage *> *savedWinFrames;
+@property (nonatomic, strong) NSArray<NSData *> *savedReplayFrames;
+@property (nonatomic, strong) NSArray<NSNumber *> *savedReplayTimes;
+@property (nonatomic, assign) NSTimeInterval savedReplayCelebrationAt;
+@property (nonatomic, assign) NSUInteger savedReplayToken;
 @property (nonatomic, strong) UIButton *replayButton;
 @property (nonatomic, strong) UIView *replayOverlay;
 @property (nonatomic, strong) NSTimer *replayPlayTimer;
@@ -47,6 +57,12 @@
 }
 
 - (void)reset {
+    // A celebration was still finalizing when the next spin started
+    // (free spins): finalize that replay from copies now instead of
+    // letting the reset below discard it — that is how the replay
+    // video vanished entirely on free-spin big wins.
+    if (self.replayFinalizing && self.replayFrames.count >= 8)
+        [self stashAndBuildSavedReplay];
     // Invalidate any finalizer/build still in flight for the
     // previous capture so it cannot act on the next one.
     self.replayGeneration += 1;
@@ -61,15 +77,15 @@
     self.replayTimes = nil;
     self.replayStart = nil;
     self.replayFinalizing = NO;
-    self.replayURL = nil;
-    self.gifURL = nil;
-    self.videoURL = nil;
+    // gifURL/videoURL/replayURL and the saved* frames deliberately
+    // survive: they are the last win the player may still save.
+    // captureCelebration replaces them on the next big win.
     self.gifFrames = nil;
 }
 
 #pragma mark - Full-spin replay capture
 
-/// Rolling capture from the spin press. Up to ~7fps at 360pt wide,
+/// Rolling capture from the spin press. Up to ~7fps at 480pt wide,
 /// JPEG in memory, capped at 90 frames (~13s at full rate — longer
 /// bonus sequences keep their opening spin and stops; the
 /// celebration GIF still covers the tail). The first frame is taken
@@ -137,7 +153,7 @@
     BOOL gifHidden = self.gifButton.hidden, replayHidden = self.replayButton.hidden;
     self.gifButton.hidden = YES;
     self.replayButton.hidden = YES;
-    UIImage *frame = [self snapshotOfHostView:hostView targetWidth:360 scale:1.0];
+    UIImage *frame = [self snapshotOfHostView:hostView targetWidth:480 scale:1.0];
     self.gifButton.hidden = gifHidden;
     self.replayButton.hidden = replayHidden;
     NSTimeInterval cost = CACurrentMediaTime() - began;
@@ -149,7 +165,7 @@
     self.replayPendingEncodes += 1;
     __weak typeof(self) weakSelf = self;
     dispatch_async(self.replayEncodeQueue, ^{
-        NSData *jpeg = UIImageJPEGRepresentation(frame, 0.6);
+        NSData *jpeg = UIImageJPEGRepresentation(frame, 0.72);
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) self = weakSelf;
             // A reset/new spin zeroed the pending count and bumped
@@ -171,17 +187,14 @@
 /// rolling (free-spin session totals, hosts that never began one).
 - (void)finishSpinCaptureAfterCelebration {
     if (self.replayFinalizing) return;
-    if (self.replayFrames.count + self.replayPendingEncodes < 8) {
-        // Too fast to offer a replay; stop capturing instead of
-        // rolling on to the frame cap for one that never appears.
-        self.replayCapturing = NO;
-        return;
-    }
+    if (!self.replayStart) return; // no spin capture rolling
+    // No 8-frame floor here: a fast spin crosses it during the
+    // celebration tail. The floor is checked at finalize time.
     self.replayFinalizing = YES;
     self.replayCelebrationAt = -[self.replayStart timeIntervalSinceNow];
     NSUInteger generation = self.replayGeneration;
     __weak typeof(self) weakSelf = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.6 * NSEC_PER_SEC)),
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.4 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         __strong typeof(weakSelf) self = weakSelf;
         if (!self || generation != self.replayGeneration ||
@@ -211,8 +224,23 @@
         });
         return;
     }
+    if (self.replayFrames.count < 8) return;
+    [self stashAndBuildSavedReplay];
     [self showReplayButton];
-    [self buildReplayVideo];
+}
+
+/// Copy the rolling capture into the saved-win slots (immune to the
+/// next spin's reset) and build its video from the copies.
+- (void)stashAndBuildSavedReplay {
+    self.savedReplayFrames = [self.replayFrames copy];
+    self.savedReplayTimes = [self.replayTimes copy];
+    self.savedReplayCelebrationAt = self.replayCelebrationAt;
+    self.savedReplayToken += 1;
+    [self buildReplayVideoWithFrames:self.savedReplayFrames
+                               times:self.savedReplayTimes
+                       celebrationAt:self.savedReplayCelebrationAt
+                               token:self.savedReplayToken
+                        includeAudio:YES];
 }
 
 - (NSString *)replayFileName {
@@ -256,14 +284,16 @@
 /// Encodes the captured frames at their real timestamps — the spin
 /// takes as long in the replay as it took on the machine, reel stops
 /// land when they landed — brands each frame, saves to the gallery.
-- (void)buildReplayVideo {
-    NSArray<NSData *> *frames = [self.replayFrames copy];
+- (void)buildReplayVideoWithFrames:(NSArray<NSData *> *)frames
+                             times:(NSArray<NSNumber *> *)rawTimes
+                     celebrationAt:(NSTimeInterval)celebrationAt
+                             token:(NSUInteger)token
+                      includeAudio:(BOOL)includeAudio {
     NSTimeInterval mappedCelebration = 0;
-    NSArray<NSNumber *> *times = [self normalizedReplayTimes:[self.replayTimes copy]
-                                              celebrationAt:self.replayCelebrationAt
+    NSArray<NSNumber *> *times = [self normalizedReplayTimes:rawTimes
+                                              celebrationAt:celebrationAt
                                        mappedCelebrationAt:&mappedCelebration];
     if (frames.count < 8) return;
-    NSUInteger generation = self.replayGeneration;
     NSString *name = [self replayFileName];
     // Unique temp file per build: two builds sharing one path could
     // clobber each other, and a stale build must not resurrect its
@@ -279,15 +309,11 @@
     AVAssetWriter *writer = [[AVAssetWriter alloc] initWithURL:url fileType:AVFileTypeMPEG4 error:nil];
     if (!writer) return;
     AVAssetWriterInput *input = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo
-                                                                    outputSettings:@{ AVVideoCodecKey: AVVideoCodecTypeH264,
-                                                                                      AVVideoWidthKey: @(width),
-                                                                                      AVVideoHeightKey: @(height) }];
+                                                                    outputSettings:[self videoOutputSettingsWidth:width height:height]];
     input.expectsMediaDataInRealTime = NO;
     AVAssetWriterInputPixelBufferAdaptor *adaptor =
         [[AVAssetWriterInputPixelBufferAdaptor alloc] initWithAssetWriterInput:input
-            sourcePixelBufferAttributes:@{ (NSString *)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
-                                           (NSString *)kCVPixelBufferWidthKey: @(width),
-                                           (NSString *)kCVPixelBufferHeightKey: @(height) }];
+            sourcePixelBufferAttributes:[self pixelBufferAttributesWidth:width height:height]];
     if (![writer canAddInput:input]) return;
     [writer addInput:input];
     // The exported replay carries a machine music + SFX track (the
@@ -302,7 +328,7 @@
                                                              AVNumberOfChannelsKey: @1,
                                                              AVEncoderBitRateKey: @64000 }];
     audioInput.expectsMediaDataInRealTime = NO;
-    BOOL hasAudio = [writer canAddInput:audioInput];
+    BOOL hasAudio = includeAudio && [writer canAddInput:audioInput];
     if (hasAudio) [writer addInput:audioInput];
     if (![writer startWriting]) return;
     [writer startSessionAtSourceTime:kCMTimeZero];
@@ -346,6 +372,7 @@
             return YES;
         };
         CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+        NSUInteger appended = 0;
         for (NSUInteger i = 0; i < frames.count; i++) {
             if (!waitReady(input)) break;
             UIImage *image = [self brandedWinFrame:[UIImage imageWithData:frames[i]]];
@@ -364,21 +391,50 @@
             CVPixelBufferUnlockBaseAddress(buffer, 0);
             NSTimeInterval t = i < times.count ? times[i].doubleValue : i * 0.14;
             if (!appendAudioUntil(t)) { CVPixelBufferRelease(buffer); break; }
-            [adaptor appendPixelBuffer:buffer
-                  withPresentationTime:CMTimeMakeWithSeconds(t, 600)];
+            if ([adaptor appendPixelBuffer:buffer
+                      withPresentationTime:CMTimeMakeWithSeconds(t, 600)])
+                appended += 1;
             CVPixelBufferRelease(buffer);
         }
         CGColorSpaceRelease(rgb);
         if (!writerFailed) appendAudioUntil(duration);
-        if (writerFailed) { [writer cancelWriting]; return; }
+        if (writerFailed || appended < 8) {
+            [writer cancelWriting];
+            EZLogf(EZLogLevelError, @"WINREPLAY",
+                   @"Replay video failed (appended %lu/%lu, writer %@)",
+                   (unsigned long)appended, (unsigned long)frames.count,
+                   writer.error.localizedDescription ?: @"no error");
+            // The audio track is the usual suspect; one video-only
+            // retry beats no replay video at all.
+            if (includeAudio)
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (token == self.savedReplayToken)
+                        [self buildReplayVideoWithFrames:frames times:rawTimes
+                                           celebrationAt:celebrationAt
+                                                   token:token includeAudio:NO];
+                });
+            return;
+        }
         if (hasAudio) [audioInput markAsFinished];
         [input markAsFinished];
+        [writer endSessionAtSourceTime:CMTimeMakeWithSeconds(duration, 600)];
         [writer finishWritingWithCompletionHandler:^{
-            if (writer.status != AVAssetWriterStatusCompleted) return;
+            if (writer.status != AVAssetWriterStatusCompleted) {
+                EZLogf(EZLogLevelError, @"WINREPLAY",
+                       @"Replay video finish failed: %@",
+                       writer.error.localizedDescription ?: @"unknown");
+                return;
+            }
             NSData *data = [NSData dataWithContentsOfURL:url];
-            if (data) EZPhotoGallerySave(data, name);
+            NSString *saved = data ? EZPhotoGallerySave(data, name) : nil;
+            if (!saved)
+                EZLogf(EZLogLevelError, @"WINREPLAY",
+                       @"Replay video gallery save failed (%lu bytes)",
+                       (unsigned long)data.length);
             dispatch_async(dispatch_get_main_queue(), ^{
-                if (generation == self.replayGeneration) self.replayURL = url;
+                if (token != self.savedReplayToken) return;
+                self.replayURL = url;
+                if (self.host.viewIfLoaded.window) [self showReplayButton];
             });
         }];
     });
@@ -589,7 +645,7 @@
 /// Tap anywhere to close.
 - (void)replayTapped {
     UIView *hostView = self.host.viewIfLoaded;
-    if (!hostView || self.replayFrames.count < 2) return;
+    if (!hostView || self.savedReplayFrames.count < 2) return;
     [self stopReplayPlayback];
     UIView *overlay = [[UIView alloc] initWithFrame:hostView.bounds];
     overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.94];
@@ -609,10 +665,10 @@
     [overlay addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(stopReplayPlayback)]];
     [hostView addSubview:overlay];
     self.replayOverlay = overlay;
-    NSArray<NSData *> *frames = [self.replayFrames copy];
+    NSArray<NSData *> *frames = self.savedReplayFrames;
     NSTimeInterval celebrationAt = 0;
-    NSArray<NSNumber *> *times = [self normalizedReplayTimes:[self.replayTimes copy]
-                                              celebrationAt:self.replayCelebrationAt
+    NSArray<NSNumber *> *times = [self normalizedReplayTimes:self.savedReplayTimes
+                                              celebrationAt:self.savedReplayCelebrationAt
                                        mappedCelebrationAt:&celebrationAt];
     NSDate *playStart = [NSDate date];
     [self playCueWhoosh];
@@ -724,9 +780,31 @@
     return [self.fileBaseName stringByAppendingPathExtension:@"mp4"];
 }
 
-/// Big celebrations (BIG / HUGE / MEGA WIN and JACKPOT) quietly take five
-/// snapshots while they play — the winning board, the coin volcano, the
-/// banner — and stitch them into an animated GIF. When it is ready a
+/// Explicit H.264 settings: bare codec+size left bitrate/profile to
+/// defaults that produced oversized or unplayable files at win-frame
+/// dimensions. ~4 bits/pixel/frame at these sizes is generous.
+- (NSDictionary *)videoOutputSettingsWidth:(NSInteger)width height:(NSInteger)height {
+    NSInteger bitRate = MAX(800000, (NSInteger)(width * height * 4));
+    return @{ AVVideoCodecKey: AVVideoCodecTypeH264,
+              AVVideoWidthKey: @(width),
+              AVVideoHeightKey: @(height),
+              AVVideoCompressionPropertiesKey: @{
+                  AVVideoAverageBitRateKey: @(bitRate),
+                  AVVideoMaxKeyFrameIntervalKey: @12,
+                  AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel } };
+}
+
+- (NSDictionary *)pixelBufferAttributesWidth:(NSInteger)width height:(NSInteger)height {
+    return @{ (NSString *)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
+              (NSString *)kCVPixelBufferWidthKey: @(width),
+              (NSString *)kCVPixelBufferHeightKey: @(height),
+              (NSString *)kCVPixelBufferIOSurfacePropertiesKey: @{} };
+}
+
+/// Big celebrations (BIG / HUGE / MEGA WIN and JACKPOT) quietly take
+/// twelve snapshots while they play — the winning board, the coin
+/// volcano, the banner — and stitch them into an animated GIF and a
+/// video, both auto-saved to the gallery. When they are ready a
 /// Save Win button appears; the share sheet is how iOS saves it.
 /// The same brand treatment as the photo gallery's branded share — "EZ" in
 /// gold, the rest white, AvenirNext-DemiBoldItalic — drawn along the bottom
@@ -755,16 +833,21 @@
                                     CGPointMake(0, size.height), 0);
         CGGradientRelease(gradient);
         CGColorSpaceRelease(space);
+        // Size the wordmark by pixels, not points: frames now arrive
+        // at several scales (720px celebration, 480px replay) and a
+        // point-based size ballooned on the scale-1 frames.
+        CGFloat pixelWidth = size.width * frame.scale;
+        CGFloat fontSize = MAX(11.0, pixelWidth * 0.040) / frame.scale;
         NSDictionary *attributes = @{
             NSFontAttributeName: [UIFont fontWithName:@"AvenirNext-DemiBoldItalic"
-                                                  size:MAX(13.0, size.width * 0.040)] ?: [UIFont boldSystemFontOfSize:16],
+                                                  size:fontSize] ?: [UIFont boldSystemFontOfSize:16],
             NSForegroundColorAttributeName: [UIColor whiteColor],
             NSKernAttributeName: @(0.8)
         };
         NSMutableAttributedString *brand = [[NSMutableAttributedString alloc] initWithString:@"EZCompleteAI" attributes:attributes];
         [brand addAttribute:NSForegroundColorAttributeName value:[EZTheme goldColor] range:NSMakeRange(0, 2)];
         CGSize brandSize = brand.size;
-        CGFloat margin = MAX(10.0, size.width * 0.03);
+        CGFloat margin = MAX(8.0, pixelWidth * 0.03) / frame.scale;
         // The italic's last glyphs lean past the measured advance, so
         // the right side needs extra room or the "AI" clips at the edge.
         CGFloat rightMargin = margin + brandSize.height * 0.35;
@@ -779,17 +862,40 @@
     self.gifButton = nil;
     self.gifURL = nil;
     self.videoURL = nil;
+    self.replayURL = nil;
+    self.savedWinFrames = nil;
+    self.savedReplayFrames = nil;
+    self.savedReplayTimes = nil;
     NSMutableArray<UIImage *> *frames = [NSMutableArray array];
     self.gifFrames = frames;
-    NSArray<NSNumber *> *times = @[@0.05, @0.9, @1.8, @2.7, @3.6];
-    for (NSUInteger i = 0; i < times.count; i++) {
-        BOOL last = (i == times.count - 1);
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(times[i].doubleValue * NSEC_PER_SEC)),
+    NSUInteger generation = self.replayGeneration;
+    // Twelve frames at real 0.22s spacing. The old five frames 0.9s
+    // apart, played back at 0.55s, were a choppy slideshow whose
+    // last frame landed after the next free spin had already
+    // started (the attached Lucky Gat GIF ends on "Spinning...").
+    // 0.05 + 11*0.22 = 2.47s stays inside the celebration, and if a
+    // new spin interrupts sooner we build from what we have instead
+    // of photographing the next spin.
+    __block BOOL finished = NO;
+    void (^finish)(void) = ^{
+        if (finished) return;
+        finished = YES;
+        if (frames.count >= 2) {
+            self.savedWinFrames = [frames copy];
+            [self buildCelebrationGIFWithFrames:self.savedWinFrames];
+            [self buildAndSaveWinVideoWithFrames:self.savedWinFrames];
+        }
+    };
+    for (NSUInteger i = 0; i < 12; i++) {
+        BOOL last = (i == 11);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                     (int64_t)((0.05 + i * 0.22) * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
+            if (generation != self.replayGeneration) { finish(); return; }
             UIImage *frame = [self celebrationSnapshot];
             UIImage *branded = [self brandedWinFrame:frame];
             if (branded) [frames addObject:branded];
-            if (last && frames.count >= 2) [self buildCelebrationGIFWithFrames:frames];
+            if (last) finish();
         });
     }
 }
@@ -797,7 +903,18 @@
 - (UIImage *)celebrationSnapshot {
     UIView *hostView = self.host.viewIfLoaded;
     if (!hostView) return nil;
-    return [self snapshotOfHostView:hostView targetWidth:480 scale:UIScreen.mainScreen.scale];
+    // Never photograph our own Save/Replay pills into the win.
+    BOOL gifHidden = self.gifButton.hidden, replayHidden = self.replayButton.hidden;
+    self.gifButton.hidden = YES;
+    self.replayButton.hidden = YES;
+    // 720px wide at scale 1: a quarter of the old 1440px frame's
+    // pixels, so twelve snapshots cost less than five did, and GIF
+    // palette banding drops with the smaller frame.
+    CGFloat target = MIN(720.0, hostView.bounds.size.width * 2.0);
+    UIImage *frame = [self snapshotOfHostView:hostView targetWidth:target scale:1.0];
+    self.gifButton.hidden = gifHidden;
+    self.replayButton.hidden = replayHidden;
+    return frame;
 }
 
 - (UIImage *)snapshotOfHostView:(UIView *)hostView targetWidth:(CGFloat)targetWidth scale:(CGFloat)scale {
@@ -828,30 +945,38 @@
 
 - (void)buildCelebrationGIFWithFrames:(NSArray<UIImage *> *)frames {
     NSString *gifName = [self gifFileName];
-    NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:gifName]];
+    NSString *tempName = [NSString stringWithFormat:@"%@-%@.gif",
+        gifName.stringByDeletingPathExtension, NSUUID.UUID.UUIDString];
+    NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         CGImageDestinationRef dest = CGImageDestinationCreateWithURL((__bridge CFURLRef)url, (__bridge CFStringRef)UTTypeGIF.identifier, frames.count, NULL);
         if (!dest) return;
         NSDictionary *gifProps = @{(__bridge NSString *)kCGImagePropertyGIFDictionary: @{(__bridge NSString *)kCGImagePropertyGIFLoopCount: @0}};
         CGImageDestinationSetProperties(dest, (__bridge CFDictionaryRef)gifProps);
-        NSDictionary *frameProps = @{(__bridge NSString *)kCGImagePropertyGIFDictionary: @{(__bridge NSString *)kCGImagePropertyGIFDelayTime: @0.55}};
+        NSDictionary *frameProps = @{(__bridge NSString *)kCGImagePropertyGIFDictionary: @{(__bridge NSString *)kCGImagePropertyGIFDelayTime: @0.22}};
         for (UIImage *frame in frames) {
             CGImageDestinationAddImage(dest, frame.CGImage, (__bridge CFDictionaryRef)frameProps);
         }
         BOOL ok = CGImageDestinationFinalize(dest);
         CFRelease(dest);
-        if (!ok) return;
+        if (!ok) {
+            EZLogf(EZLogLevelError, @"WINGIF", @"GIF finalize failed (%lu frames)",
+                   (unsigned long)frames.count);
+            return;
+        }
         // The celebration GIF also lands in the in-app gallery
         // automatically, so a big win is kept there without the
         // player having to save it from the share sheet. Identical
         // bytes are deduplicated by the save helper.
         NSData *gifData = [NSData dataWithContentsOfURL:url];
-        if (gifData) EZPhotoGallerySave(gifData, gifName);
+        NSString *saved = gifData ? EZPhotoGallerySave(gifData, gifName) : nil;
+        if (!saved)
+            EZLogf(EZLogLevelError, @"WINGIF", @"GIF gallery save failed (%lu bytes)",
+                   (unsigned long)gifData.length);
         dispatch_async(dispatch_get_main_queue(), ^{
-            UIViewController *host = self.host;
-            if (!host || !host.viewIfLoaded.window) return;
+            if (self.savedWinFrames != frames) return; // newer win
             self.gifURL = url;
-            [self showGIFDownloadButton];
+            if (self.host.viewIfLoaded.window) [self showGIFDownloadButton];
         });
     });
 }
@@ -945,26 +1070,56 @@
     [self.host presentViewController:share animated:YES completion:nil];
 }
 
-- (void)shareWinVideo {
-    if (self.videoURL) { [self shareWinFile:self.videoURL]; return; }
-    NSArray<UIImage *> *frames = [self.gifFrames copy];
-    if (frames.count < 2) return;
+/// Build the celebration video eagerly, alongside the GIF, and
+/// auto-save it to the gallery. Building only on tap meant a free
+/// spin starting in between wiped the frames and Video silently
+/// did nothing — the file simply never existed anywhere.
+- (void)buildAndSaveWinVideoWithFrames:(NSArray<UIImage *> *)frames {
     NSString *videoName = [self videoFileName];
     [self buildWinVideoWithFrames:frames completion:^(NSURL *url) {
-        if (!url) return;
+        if (!url || self.savedWinFrames != frames) return;
         self.videoURL = url;
         NSData *data = [NSData dataWithContentsOfURL:url];
-        if (data) EZPhotoGallerySave(data, videoName);
+        NSString *saved = data ? EZPhotoGallerySave(data, videoName) : nil;
+        if (!saved)
+            EZLogf(EZLogLevelError, @"WINVIDEO",
+                   @"Video gallery save failed (%lu bytes)",
+                   (unsigned long)data.length);
+    }];
+}
+
+- (void)shareWinVideo {
+    if (self.videoURL) { [self shareWinFile:self.videoURL]; return; }
+    NSArray<UIImage *> *frames = self.savedWinFrames ?: [self.gifFrames copy];
+    if (frames.count < 2) {
+        [self showWinSaveFailed];
+        return;
+    }
+    [self buildWinVideoWithFrames:frames completion:^(NSURL *url) {
+        if (!url) { [self showWinSaveFailed]; return; }
+        self.videoURL = url;
+        NSData *data = [NSData dataWithContentsOfURL:url];
+        if (data) EZPhotoGallerySave(data, [self videoFileName]);
         [self shareWinFile:url];
     }];
 }
 
+/// Never fail silently: the Save pill says so and stays tappable.
+- (void)showWinSaveFailed {
+    if (!self.gifButton) [self showGIFDownloadButton];
+    [self.gifButton setTitle:[@" " stringByAppendingString:
+        NSLocalizedString(@"EZMemories.SaveFailed", nil)]
+                    forState:UIControlStateNormal];
+}
+
 /// Renders the captured celebration frames as a short H.264 video,
-/// each frame held for the same 0.55s it shows in the GIF.
+/// each frame held for the same 0.22s it shows in the GIF.
 - (void)buildWinVideoWithFrames:(NSArray<UIImage *> *)frames
                      completion:(void (^)(NSURL * _Nullable url))completion {
-    NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[self videoFileName]]];
-    [[NSFileManager defaultManager] removeItemAtURL:url error:nil];
+    NSString *tempName = [NSString stringWithFormat:@"%@-%@.mp4",
+        [self videoFileName].stringByDeletingPathExtension,
+        NSUUID.UUID.UUIDString];
+    NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
     CGImageRef first = frames.firstObject.CGImage;
     NSInteger width = (NSInteger)CGImageGetWidth(first) & ~1;
     NSInteger height = (NSInteger)CGImageGetHeight(first) & ~1;
@@ -972,21 +1127,18 @@
     AVAssetWriter *writer = [[AVAssetWriter alloc] initWithURL:url fileType:AVFileTypeMPEG4 error:nil];
     if (!writer) { if (completion) completion(nil); return; }
     AVAssetWriterInput *input = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo
-                                                                    outputSettings:@{ AVVideoCodecKey: AVVideoCodecTypeH264,
-                                                                                      AVVideoWidthKey: @(width),
-                                                                                      AVVideoHeightKey: @(height) }];
+                                                                    outputSettings:[self videoOutputSettingsWidth:width height:height]];
     input.expectsMediaDataInRealTime = NO;
     AVAssetWriterInputPixelBufferAdaptor *adaptor =
         [[AVAssetWriterInputPixelBufferAdaptor alloc] initWithAssetWriterInput:input
-            sourcePixelBufferAttributes:@{ (NSString *)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
-                                           (NSString *)kCVPixelBufferWidthKey: @(width),
-                                           (NSString *)kCVPixelBufferHeightKey: @(height) }];
+            sourcePixelBufferAttributes:[self pixelBufferAttributesWidth:width height:height]];
     if (![writer canAddInput:input]) { if (completion) completion(nil); return; }
     [writer addInput:input];
     if (![writer startWriting]) { if (completion) completion(nil); return; }
     [writer startSessionAtSourceTime:kCMTimeZero];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        CMTime frameDuration = CMTimeMake(55, 100);
+        CMTime frameDuration = CMTimeMake(22, 100);
+        NSUInteger appended = 0;
         CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
         for (NSUInteger i = 0; i < frames.count; i++) {
             // Bounded wait: a failed writer can leave
@@ -1018,14 +1170,34 @@
                 CGContextRelease(ctx);
             }
             CVPixelBufferUnlockBaseAddress(buffer, 0);
-            [adaptor appendPixelBuffer:buffer withPresentationTime:CMTimeMultiply(frameDuration, (int32_t)i)];
+            if ([adaptor appendPixelBuffer:buffer
+                      withPresentationTime:CMTimeMultiply(frameDuration, (int32_t)i)])
+                appended += 1;
             CVPixelBufferRelease(buffer);
         }
         CGColorSpaceRelease(rgb);
-        [input markAsFinished];
-        [writer finishWritingWithCompletionHandler:^{
+        if (appended < 2) {
+            [writer cancelWriting];
+            EZLogf(EZLogLevelError, @"WINVIDEO",
+                   @"Video append failed (%lu/%lu frames, writer %@)",
+                   (unsigned long)appended, (unsigned long)frames.count,
+                   writer.error.localizedDescription ?: @"no error");
             dispatch_async(dispatch_get_main_queue(), ^{
-                if (completion) completion(writer.status == AVAssetWriterStatusCompleted ? url : nil);
+                if (completion) completion(nil);
+            });
+            return;
+        }
+        [input markAsFinished];
+        [writer endSessionAtSourceTime:CMTimeMultiply(frameDuration,
+                                                       (int32_t)frames.count)];
+        [writer finishWritingWithCompletionHandler:^{
+            BOOL ok = writer.status == AVAssetWriterStatusCompleted;
+            if (!ok)
+                EZLogf(EZLogLevelError, @"WINVIDEO",
+                       @"Video finish failed: %@",
+                       writer.error.localizedDescription ?: @"unknown");
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (completion) completion(ok ? url : nil);
             });
         }];
     });
