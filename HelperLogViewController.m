@@ -252,6 +252,9 @@
     NSString *stage = entry.stageTag.length ? entry.stageTag : @"GENERAL";
     self.levelBadge.text = [NSString stringWithFormat:@" %@ ", stage.uppercaseString];
     self.levelBadge.backgroundColor = [self colorForStageTag:stage];
+    UIView *card = [self.contentView viewWithTag:999];
+    card.layer.borderColor = [[self colorForStageTag:stage]
+        colorWithAlphaComponent:0.45].CGColor;
 
     self.tagLabel.text       = entry.decision.length ? [NSString stringWithFormat:@"[%@]", entry.decision] : @"";
     self.timestampLabel.text = entry.timestamp ?: @"";
@@ -355,6 +358,35 @@
                 [UIFont monospacedSystemFontOfSize:13
                                             weight:UIFontWeightSemibold]
         } range:fullRange];
+    }
+
+#pragma mark - Section header coloring (HELPER / QUERY / MEMORIES / ...)
+
+    // Each section header line gets its section color, bold, on a
+    // tint of the same color, so a run scans as colored blocks
+    // instead of one wall of monospaced text.
+    static NSRegularExpression *sectionRX = nil;
+    static dispatch_once_t sectionOnce;
+    dispatch_once(&sectionOnce, ^{
+        sectionRX = [NSRegularExpression regularExpressionWithPattern:
+            @"^(HELPER|QUERY|USER MESSAGE|MEMORIES|CONTEXT|PROPOSED ANSWER|RESPONSE|DECISION|DETAILS|METADATA):.*$"
+            options:NSRegularExpressionAnchorsMatchLines error:nil];
+    });
+    for (NSTextCheckingResult *match in
+         [sectionRX matchesInString:body options:0
+                              range:NSMakeRange(0, body.length)]) {
+        NSString *line = [body substringWithRange:match.range];
+        NSRange colon = [line rangeOfString:@":"];
+        if (colon.location == NSNotFound) continue;
+        UIColor *color = EZLogSectionColorForHeader(
+            [line substringToIndex:colon.location + 1]);
+        if (!color) continue;
+        [attr addAttributes:@{
+            NSForegroundColorAttributeName : color,
+            NSBackgroundColorAttributeName : [color colorWithAlphaComponent:0.14],
+            NSFontAttributeName : [UIFont monospacedSystemFontOfSize:13
+                                                               weight:UIFontWeightBold]
+        } range:match.range];
     }
 
 #pragma mark - Validator pass/fail coloring
@@ -495,9 +527,8 @@ interaction:(UITextItemInteraction)interaction {
 // A "run" is one full call to analyzePromptForContext() in helpers.m — i.e.
 // everything logged while routing a single user message through the triage
 // pipeline, including the Stage 2/3 memory search + AI ranker steps if the
-// pipeline gets that far. Every run starts with a "Stage1-Verdict" entry,
-// since that's unconditionally the first thing _logHelperDecision writes for
-// any call that completes Stage 1 (see analyzePromptForContext).
+// pipeline gets that far. Every run starts with a "Stage1-Triage" entry,
+// the first helper call logged for the run (see analyzePromptForContext).
 // ─────────────────────────────────────────────────────────────────────────────
 typedef NS_ENUM(NSInteger, EZRunStatus) {
     EZRunStatusApproved,   // a Stage1/Stage1b validator approved a direct answer  → green
@@ -702,15 +733,15 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
         }
 
         // ── Group into pipeline runs ──────────────────────────────────────────
-        // "Stage1-Verdict" is unconditionally the first thing written to this
-        // log for any call to analyzePromptForContext() that gets past Stage 1
-        // (see helpers.m), so it's a reliable run boundary. Anything logged
-        // before the first Stage1-Verdict (stray/legacy lines) becomes its own
-        // leading run.
+        // "Stage1-Triage" is the first entry written for any call to
+        // analyzePromptForContext() (the helper call is logged before
+        // its verdict decision), so it's the run boundary. Anything
+        // logged before the first one (stray/legacy lines) becomes
+        // its own leading run.
         NSMutableArray<NSArray<EZLogEntry *> *> *runs = [NSMutableArray array];
         NSMutableArray<EZLogEntry *> *currentRun = nil;
         for (EZLogEntry *entry in entries) {
-            BOOL startsNewRun = [entry.stageTag isEqualToString:@"Stage1-Verdict"] || !currentRun;
+            BOOL startsNewRun = [entry.stageTag isEqualToString:@"Stage1-Triage"] || !currentRun;
             if (startsNewRun) {
                 if (currentRun.count) [runs addObject:[currentRun copy]];
                 currentRun = [NSMutableArray array];
@@ -781,7 +812,21 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
 
     entry.timestamp = timestamp ?: @"";
     entry.stageTag  = stageTag.length ? stageTag : @"GENERAL";
-    entry.body      = body.length ? body : line; // fallback to raw line
+    NSString *cleanBody = EZLogTextByRemovingSystemPromptSections(
+        body.length ? body : line);
+    // Legacy entries logged the standing system prompt (with its
+    // examples) instead of announcing the helper; after stripping
+    // it, announce which helper this was. New entries already start
+    // with HELPER: (or DECISION: + HELPER:).
+    if (cleanBody.length &&
+        ![cleanBody hasPrefix:@"HELPER:"] &&
+        ![cleanBody hasPrefix:@"DECISION:"]) {
+        cleanBody = [NSString stringWithFormat:@"HELPER: %@\n\n%@",
+                     EZHelperDisplayNameForStageTag(entry.stageTag), cleanBody];
+    }
+    entry.body = cleanBody.length ? cleanBody
+        : [NSString stringWithFormat:@"HELPER: %@\n\n(system prompt omitted)",
+           EZHelperDisplayNameForStageTag(entry.stageTag)];
 
     // ── Pull "DECISION: <value>" off the first line of the body, if present
     // (written by _logHelperDecision in helpers.m) ────────────────────────────
@@ -977,7 +1022,21 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
         [self showToast:NSLocalizedString(@"HelperLog.LogFileNotFound", nil)];
         return;
     }
-    NSURL *fileURL = [NSURL fileURLWithPath:path];
+    // Share the cleaned, announced entries the viewer shows (no
+    // legacy system prompts/examples), oldest run first.
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    for (NSArray<EZLogEntry *> *run in [self.allRuns reverseObjectEnumerator]) {
+        for (EZLogEntry *entry in run) {
+            [lines addObject:[NSString stringWithFormat:@"[%@] [%@] %@",
+                              entry.timestamp, entry.stageTag, entry.body]];
+        }
+    }
+    NSString *cleanPath = [NSTemporaryDirectory()
+        stringByAppendingPathComponent:@"ezui_helper.log"];
+    BOOL wrote = lines.count && [[lines componentsJoinedByString:@"\n\n"]
+        writeToFile:cleanPath atomically:YES
+           encoding:NSUTF8StringEncoding error:nil];
+    NSURL *fileURL = [NSURL fileURLWithPath:wrote ? cleanPath : path];
     UIActivityViewController *ac = [[UIActivityViewController alloc]
         initWithActivityItems:@[fileURL] applicationActivities:nil];
     ac.popoverPresentationController.barButtonItem = self.toolbarItems.firstObject;
