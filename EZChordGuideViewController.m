@@ -1,0 +1,1058 @@
+// EZChordGuideViewController.m
+// "How to play X on Y": on-device chord analysis (chroma template
+// matching + Viterbi smoothing — a prototype, not BTC/Basic Pitch
+// yet), optional Whisper lyrics, skill/comfort shaping, play-along
+// with speed + key transpose, PDF/text export. Analysis is free and
+// local; only the optional lyric transcription uses coins.
+
+#import "EZChordGuideViewController.h"
+#import "EZTheme.h"
+#import "EZAuthManager.h"
+#import "EZSupabaseConfig.h"
+#import <AVFoundation/AVFoundation.h>
+#import <Accelerate/Accelerate.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+
+static NSString *EZCG(NSString *key, NSString *fallback) {
+    return NSLocalizedStringWithDefaultValue(key, nil, [NSBundle mainBundle], fallback, nil);
+}
+static NSArray<NSString *> *EZNoteNames(void) {
+    return @[@"C", @"C#", @"D", @"D#", @"E", @"F", @"F#", @"G", @"G#", @"A", @"A#", @"B"];
+}
+// quality index: 0 maj, 1 min, 2 dom7, 3 maj7, 4 min7, 5 dim, 6 aug, 7 sus4
+static NSArray<NSString *> *EZQualitySuffixes(void) {
+    return @[@"", @"m", @"7", @"maj7", @"m7", @"dim", @"aug", @"sus4"];
+}
+static const int kEZQualityTones[8][4] = {
+    {0, 4, 7, -1}, {0, 3, 7, -1}, {0, 4, 7, 10},
+    {0, 4, 7, 11}, {0, 3, 7, 10}, {0, 3, 6, -1},
+    {0, 4, 8, -1}, {0, 5, 7, -1},
+};
+
+@interface EZChordGuideViewController () <UIDocumentPickerDelegate, UITextFieldDelegate>
+@property (nonatomic, strong) UIScrollView *scrollView;
+@property (nonatomic, strong) UIStackView *stack;
+@property (nonatomic, strong) UITextField *songField;
+@property (nonatomic, strong) UILabel *fileLabel;
+@property (nonatomic, strong) UILabel *statusLabel;
+@property (nonatomic, strong) UILabel *nowChordLabel;
+@property (nonatomic, strong) UITextView *guideView;
+@property (nonatomic, strong) UITextView *lyricsInput;
+@property (nonatomic, strong) UISegmentedControl *instrumentControl;
+@property (nonatomic, strong) UISegmentedControl *skillControl;
+@property (nonatomic, strong) UISegmentedControl *comfortControl;
+@property (nonatomic, strong) UISwitch *whisperSwitch;
+@property (nonatomic, strong) UISlider *speedSlider;
+@property (nonatomic, strong) UILabel *speedLabel;
+@property (nonatomic, strong) UIStepper *keyStepper;
+@property (nonatomic, strong) UILabel *keyLabel;
+@property (nonatomic, strong) UIButton *playButton;
+@property (nonatomic, strong) NSURL *audioURL;
+@property (nonatomic, strong) NSArray<NSDictionary *> *segments;   // start,end,root,quality,confidence
+@property (nonatomic, strong) NSArray<NSDictionary *> *lyricLines; // start,text
+@property (nonatomic, copy) NSString *detectedKey;
+@property (nonatomic, assign) double detectedTempo;
+@property (nonatomic, assign) double duration;
+@property (nonatomic, strong) AVAudioEngine *engine;
+@property (nonatomic, strong) AVAudioPlayerNode *playerNode;
+@property (nonatomic, strong) AVAudioUnitTimePitch *timePitch;
+@property (nonatomic, strong) AVAudioFile *playFile;
+@property (nonatomic, assign) BOOL playing;
+@property (nonatomic, assign) double playOffset;
+@property (nonatomic, assign) NSTimeInterval playStartedAt;
+@property (nonatomic, strong) NSTimer *tickTimer;
+@property (nonatomic, strong) AVAudioRecorder *recorder;
+@property (nonatomic, assign) BOOL analyzing;
+@end
+
+@implementation EZChordGuideViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = EZCG(@"EZChordGuide.Title", @"Chord Guide");
+    self.view.backgroundColor = [EZTheme backgroundColor];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
+        initWithTitle:EZCG(@"EZChordGuide.Export", @"Export")
+                style:UIBarButtonItemStylePlain target:self action:@selector(exportGuide)];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemClose target:self action:@selector(closeTapped)];
+
+    self.scrollView = [[UIScrollView alloc] initWithFrame:self.view.bounds];
+    self.scrollView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [self.view addSubview:self.scrollView];
+    self.stack = [[UIStackView alloc] init];
+    self.stack.axis = UILayoutConstraintAxisVertical;
+    self.stack.spacing = 12;
+    self.stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.scrollView addSubview:self.stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.stack.topAnchor constraintEqualToAnchor:self.scrollView.contentLayoutGuide.topAnchor constant:16],
+        [self.stack.bottomAnchor constraintEqualToAnchor:self.scrollView.contentLayoutGuide.bottomAnchor constant:-24],
+        [self.stack.leadingAnchor constraintEqualToAnchor:self.scrollView.frameLayoutGuide.leadingAnchor constant:16],
+        [self.stack.trailingAnchor constraintEqualToAnchor:self.scrollView.frameLayoutGuide.trailingAnchor constant:-16],
+    ]];
+
+    [self addLabel:EZCG(@"EZChordGuide.Intro",
+        @"Pick or record a song. Chords are detected on this device; add lyrics or transcribe them, then play along at your speed and key.")
+              size:15 color:[EZTheme secondaryTextColor]];
+
+    self.songField = [[UITextField alloc] init];
+    self.songField.placeholder = EZCG(@"EZChordGuide.SongName", @"Song name");
+    self.songField.textColor = [EZTheme primaryTextColor];
+    self.songField.backgroundColor = [EZTheme cardColor];
+    self.songField.layer.cornerRadius = 10;
+    self.songField.delegate = self;
+    self.songField.leftView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 12, 1)];
+    self.songField.leftViewMode = UITextFieldViewModeAlways;
+    [self.songField.heightAnchor constraintEqualToConstant:46].active = YES;
+    [self.stack addArrangedSubview:self.songField];
+
+    UIStackView *pickRow = [self rowStack];
+    [pickRow addArrangedSubview:[self button:EZCG(@"EZChordGuide.PickAudio", @"Pick Audio")
+                                      action:@selector(pickAudio)]];
+    [pickRow addArrangedSubview:[self button:EZCG(@"EZChordGuide.Record", @"Record")
+                                      action:@selector(toggleRecord)]];
+    [self.stack addArrangedSubview:pickRow];
+    self.fileLabel = [self addLabel:@"" size:13 color:[EZTheme secondaryTextColor]];
+
+    [self addLabel:EZCG(@"EZChordGuide.Instrument", @"Instrument") size:13 color:[EZTheme goldColor]];
+    self.instrumentControl = [[UISegmentedControl alloc] initWithItems:@[
+        EZCG(@"EZChordGuide.Guitar", @"Guitar"), EZCG(@"EZChordGuide.Piano", @"Piano"),
+        EZCG(@"EZChordGuide.Bass", @"Bass"), EZCG(@"EZChordGuide.Trumpet", @"Trumpet"),
+        EZCG(@"EZChordGuide.Ukulele", @"Ukulele"), EZCG(@"EZChordGuide.Violin", @"Violin")]];
+    self.instrumentControl.selectedSegmentIndex = 0;
+    [self styleSegmented:self.instrumentControl];
+    [self.instrumentControl addTarget:self action:@selector(settingsChanged)
+                     forControlEvents:UIControlEventValueChanged];
+    [self.stack addArrangedSubview:self.instrumentControl];
+
+    [self addLabel:EZCG(@"EZChordGuide.Skill", @"Skill level") size:13 color:[EZTheme goldColor]];
+    self.skillControl = [[UISegmentedControl alloc] initWithItems:@[
+        EZCG(@"EZChordGuide.Beginner", @"Beginner"),
+        EZCG(@"EZChordGuide.Intermediate", @"Intermediate"),
+        EZCG(@"EZChordGuide.Advanced", @"Advanced")]];
+    self.skillControl.selectedSegmentIndex = 0;
+    [self styleSegmented:self.skillControl];
+    [self.skillControl addTarget:self action:@selector(settingsChanged)
+                forControlEvents:UIControlEventValueChanged];
+    [self.stack addArrangedSubview:self.skillControl];
+
+    [self addLabel:EZCG(@"EZChordGuide.Comfort", @"Comfort") size:13 color:[EZTheme goldColor]];
+    self.comfortControl = [[UISegmentedControl alloc] initWithItems:@[
+        EZCG(@"EZChordGuide.EasyChords", @"Easy chords"),
+        EZCG(@"EZChordGuide.Original", @"Original"),
+        EZCG(@"EZChordGuide.Stretch", @"Stretch me")]];
+    self.comfortControl.selectedSegmentIndex = 0;
+    [self styleSegmented:self.comfortControl];
+    [self.comfortControl addTarget:self action:@selector(settingsChanged)
+                  forControlEvents:UIControlEventValueChanged];
+    [self.stack addArrangedSubview:self.comfortControl];
+
+    [self addLabel:EZCG(@"EZChordGuide.LyricsOptional", @"Lyrics (optional — paste them, or transcribe)")
+              size:13 color:[EZTheme goldColor]];
+    self.lyricsInput = [[UITextView alloc] init];
+    self.lyricsInput.backgroundColor = [EZTheme cardColor];
+    self.lyricsInput.textColor = [EZTheme primaryTextColor];
+    self.lyricsInput.layer.cornerRadius = 10;
+    self.lyricsInput.font = [UIFont systemFontOfSize:15];
+    [self.lyricsInput.heightAnchor constraintEqualToConstant:80].active = YES;
+    [self.stack addArrangedSubview:self.lyricsInput];
+
+    UIStackView *whisperRow = [self rowStack];
+    UILabel *whisperLabel = [[UILabel alloc] init];
+    whisperLabel.text = EZCG(@"EZChordGuide.TranscribeLyrics",
+        @"Transcribe lyrics from the audio (uses coins)");
+    whisperLabel.textColor = [EZTheme primaryTextColor];
+    whisperLabel.numberOfLines = 0;
+    whisperLabel.font = [UIFont systemFontOfSize:14];
+    self.whisperSwitch = [[UISwitch alloc] init];
+    self.whisperSwitch.onTintColor = [EZTheme goldColor];
+    [whisperRow addArrangedSubview:whisperLabel];
+    [whisperRow addArrangedSubview:self.whisperSwitch];
+    [self.stack addArrangedSubview:whisperRow];
+
+    UIButton *analyze = [self button:EZCG(@"EZChordGuide.MakeGuide", @"Make My Guide")
+                               action:@selector(analyzeTapped)];
+    [analyze setBackgroundImage:[EZTheme primaryGradientImage] forState:UIControlStateNormal];
+    [analyze setTitleColor:[EZTheme userBubbleTextColor] forState:UIControlStateNormal];
+    [self.stack addArrangedSubview:analyze];
+    self.statusLabel = [self addLabel:@"" size:13 color:[EZTheme secondaryTextColor]];
+
+    self.nowChordLabel = [self addLabel:@"" size:34 color:[EZTheme goldColor]];
+    self.nowChordLabel.textAlignment = NSTextAlignmentCenter;
+    self.nowChordLabel.font = [UIFont boldSystemFontOfSize:34];
+
+    UIStackView *playRow = [self rowStack];
+    self.playButton = [self button:EZCG(@"EZChordGuide.PlayAlong", @"Play Along")
+                            action:@selector(togglePlay)];
+    [playRow addArrangedSubview:self.playButton];
+    [playRow addArrangedSubview:[self button:EZCG(@"EZChordGuide.Restart", @"Restart")
+                                     action:@selector(restartPlay)]];
+    [self.stack addArrangedSubview:playRow];
+
+    self.speedLabel = [self addLabel:@"" size:13 color:[EZTheme secondaryTextColor]];
+    self.speedSlider = [[UISlider alloc] init];
+    self.speedSlider.minimumValue = 0.5;
+    self.speedSlider.maximumValue = 1.25;
+    self.speedSlider.value = 1.0;
+    self.speedSlider.minimumTrackTintColor = [EZTheme goldColor];
+    [self.speedSlider setThumbImage:[EZTheme sliderThumbImage] forState:UIControlStateNormal];
+    [self.speedSlider addTarget:self action:@selector(speedChanged)
+               forControlEvents:UIControlEventValueChanged];
+    [self.stack addArrangedSubview:self.speedSlider];
+    [self speedChanged];
+
+    UIStackView *keyRow = [self rowStack];
+    self.keyLabel = [[UILabel alloc] init];
+    self.keyLabel.textColor = [EZTheme primaryTextColor];
+    self.keyLabel.font = [UIFont systemFontOfSize:15];
+    self.keyStepper = [[UIStepper alloc] init];
+    self.keyStepper.minimumValue = -6;
+    self.keyStepper.maximumValue = 6;
+    self.keyStepper.stepValue = 1;
+    self.keyStepper.tintColor = [EZTheme goldColor];
+    [self.keyStepper addTarget:self action:@selector(keyChanged)
+              forControlEvents:UIControlEventValueChanged];
+    [keyRow addArrangedSubview:self.keyLabel];
+    [keyRow addArrangedSubview:self.keyStepper];
+    [self.stack addArrangedSubview:keyRow];
+    [self keyChanged];
+
+    self.guideView = [[UITextView alloc] init];
+    self.guideView.editable = NO;
+    self.guideView.backgroundColor = [EZTheme cardColor];
+    self.guideView.textColor = [EZTheme primaryTextColor];
+    self.guideView.layer.cornerRadius = 12;
+    self.guideView.font = [UIFont monospacedSystemFontOfSize:14 weight:UIFontWeightRegular];
+    self.guideView.textContainerInset = UIEdgeInsetsMake(14, 14, 14, 14);
+    [self.guideView.heightAnchor constraintEqualToConstant:520].active = YES;
+    [self.stack addArrangedSubview:self.guideView];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    if (self.isBeingDismissed || self.isMovingFromParentViewController) {
+        [self stopPlayback];
+        [self.tickTimer invalidate];
+    }
+}
+
+- (UILabel *)addLabel:(NSString *)text size:(CGFloat)size color:(UIColor *)color {
+    UILabel *label = [[UILabel alloc] init];
+    label.text = text;
+    label.font = [UIFont systemFontOfSize:size];
+    label.textColor = color;
+    label.numberOfLines = 0;
+    [self.stack addArrangedSubview:label];
+    return label;
+}
+
+- (UIStackView *)rowStack {
+    UIStackView *row = [[UIStackView alloc] init];
+    row.axis = UILayoutConstraintAxisHorizontal;
+    row.spacing = 10;
+    row.distribution = UIStackViewDistributionFillEqually;
+    row.alignment = UIStackViewAlignmentCenter;
+    return row;
+}
+
+- (UIButton *)button:(NSString *)title action:(SEL)action {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:title forState:UIControlStateNormal];
+    [button setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont boldSystemFontOfSize:16];
+    button.titleLabel.textAlignment = NSTextAlignmentCenter;
+    button.backgroundColor = [EZTheme cardColor];
+    button.layer.cornerRadius = 12;
+    button.layer.borderWidth = 1;
+    button.layer.borderColor = [EZTheme hairlineColor].CGColor;
+    [button.heightAnchor constraintEqualToConstant:50].active = YES;
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    return button;
+}
+
+- (void)styleSegmented:(UISegmentedControl *)control {
+    control.backgroundColor = [EZTheme cardColor];
+    [control setBackgroundImage:[EZTheme selectedSegmentGradientImage]
+                       forState:UIControlStateSelected barMetrics:UIBarMetricsDefault];
+    [control setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme secondaryTextColor]}
+                           forState:UIControlStateNormal];
+    [control setTitleTextAttributes:@{NSForegroundColorAttributeName: [EZTheme userBubbleTextColor]}
+                           forState:UIControlStateSelected];
+}
+
+- (void)closeTapped {
+    [self stopPlayback];
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (BOOL)textFieldShouldReturn:(UITextField *)textField {
+    [textField resignFirstResponder];
+    return YES;
+}
+
+#pragma mark - Input
+
+- (void)pickAudio {
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+        initForOpeningContentTypes:@[UTTypeAudio, UTTypeMovie] asCopy:YES];
+    picker.delegate = self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller
+    didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSURL *url = urls.firstObject;
+    if (!url) return;
+    [self setAudioURL:url];
+}
+
+- (void)setAudioURL:(NSURL *)url {
+    self.audioURL = url;
+    self.fileLabel.text = url.lastPathComponent;
+    if (!self.songField.text.length) {
+        self.songField.text = url.lastPathComponent.stringByDeletingPathExtension;
+    }
+    self.segments = nil;
+    self.lyricLines = nil;
+    self.guideView.text = @"";
+    [self stopPlayback];
+    self.playFile = nil;
+}
+
+- (void)toggleRecord {
+    if (self.recorder.isRecording) {
+        [self.recorder stop];
+        NSURL *url = self.recorder.url;
+        self.recorder = nil;
+        [self setAudioURL:url];
+        self.statusLabel.text = EZCG(@"EZChordGuide.Recorded", @"Recording saved — tap Make My Guide.");
+        return;
+    }
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    [session requestRecordPermission:^(BOOL granted) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!granted) {
+                self.statusLabel.text = EZCG(@"EZChordGuide.MicDenied",
+                    @"Microphone permission is off for EZCompleteAI in Settings.");
+                return;
+            }
+            [session setCategory:AVAudioSessionCategoryPlayAndRecord
+                            mode:AVAudioSessionModeDefault options:0 error:nil];
+            [session setActive:YES error:nil];
+            NSString *name = [NSString stringWithFormat:@"chord-guide-%@.m4a",
+                @((long)[NSDate date].timeIntervalSince1970)];
+            NSURL *url = [NSURL fileURLWithPath:
+                [NSTemporaryDirectory() stringByAppendingPathComponent:name]];
+            NSDictionary *settings = @{
+                AVFormatIDKey: @(kAudioFormatMPEG4AAC),
+                AVSampleRateKey: @44100, AVNumberOfChannelsKey: @1,
+            };
+            self.recorder = [[AVAudioRecorder alloc] initWithURL:url settings:settings error:nil];
+            [self.recorder record];
+            self.statusLabel.text = EZCG(@"EZChordGuide.Recording",
+                @"Recording… tap Record again to stop.");
+        });
+    }];
+}
+
+#pragma mark - Analysis (on-device chroma)
+
+- (void)analyzeTapped {
+    if (self.analyzing) return;
+    if (!self.audioURL) {
+        self.statusLabel.text = EZCG(@"EZChordGuide.PickFirst", @"Pick or record audio first.");
+        return;
+    }
+    [self.view endEditing:YES];
+    self.analyzing = YES;
+    self.statusLabel.text = EZCG(@"EZChordGuide.Analyzing", @"Listening for chords…");
+    NSURL *url = self.audioURL;
+    BOOL wantWhisper = self.whisperSwitch.isOn && !self.lyricsInput.text.length;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSDictionary *result = [self analyzeAudioURL:url];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.analyzing = NO;
+            if (!result) {
+                self.statusLabel.text = EZCG(@"EZChordGuide.AnalyzeFailed",
+                    @"Could not read that audio. Try an m4a, mp3, or wav file.");
+                return;
+            }
+            self.segments = result[@"segments"];
+            self.detectedKey = result[@"key"];
+            self.detectedTempo = [result[@"tempo"] doubleValue];
+            self.duration = [result[@"duration"] doubleValue];
+            if (self.lyricsInput.text.length) {
+                self.lyricLines = [self distributePastedLyrics:self.lyricsInput.text];
+                [self finishGuide];
+            } else if (wantWhisper) {
+                self.statusLabel.text = EZCG(@"EZChordGuide.Transcribing", @"Transcribing lyrics…");
+                [self transcribeLyricsForURL:url completion:^{
+                    [self finishGuide];
+                }];
+            } else {
+                self.lyricLines = @[];
+                [self finishGuide];
+            }
+        });
+    });
+}
+
+- (void)finishGuide {
+    self.statusLabel.text = EZCG(@"EZChordGuide.Done",
+        @"Guide ready. Chord detection is a prototype — trust your ear where it disagrees.");
+    [self rebuildGuide];
+}
+
+// Chroma per 0.25s -> template scores -> Viterbi smoothing.
+// Returns segments/key/tempo/duration, or nil if unreadable.
+- (NSDictionary *)analyzeAudioURL:(NSURL *)url {
+    NSError *error = nil;
+    AVAudioFile *file = [[AVAudioFile alloc] initForReading:url error:&error];
+    if (!file || file.length == 0) return nil;
+    AVAudioFormat *format = file.processingFormat;
+    double sampleRate = format.sampleRate;
+    AVAudioFrameCount totalFrames = (AVAudioFrameCount)MIN(file.length, (AVAudioFramePosition)(sampleRate * 900));
+    AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format
+                                                             frameCapacity:totalFrames];
+    if (![file readIntoBuffer:buffer error:&error]) return nil;
+    NSUInteger channels = format.channelCount;
+    NSUInteger frames = buffer.frameLength;
+    if (frames < sampleRate) return nil;
+    float *mono = malloc(sizeof(float) * frames);
+    for (NSUInteger i = 0; i < frames; i++) {
+        float sum = 0;
+        for (NSUInteger c = 0; c < channels; c++) sum += buffer.floatChannelData[c][i];
+        mono[i] = sum / channels;
+    }
+
+    const NSUInteger fftSize = 4096, hop = 2048;
+    vDSP_Length log2n = 12;
+    FFTSetup setup = vDSP_create_fftsetup(log2n, FFT_RADIX2);
+    float *window = malloc(sizeof(float) * fftSize);
+    vDSP_hann_window(window, fftSize, vDSP_HANN_NORM);
+    float *real = calloc(fftSize / 2, sizeof(float));
+    float *imag = calloc(fftSize / 2, sizeof(float));
+    float *windowed = malloc(sizeof(float) * fftSize);
+
+    double frameSeconds = (double)hop / sampleRate;
+    NSUInteger frameCount = (frames - fftSize) / hop;
+    // chroma[frame][12], energy[frame]
+    float *chroma = calloc(frameCount * 12, sizeof(float));
+    float *energy = calloc(frameCount, sizeof(float));
+    for (NSUInteger f = 0; f < frameCount; f++) {
+        float *src = mono + f * hop;
+        vDSP_vmul(src, 1, window, 1, windowed, 1, fftSize);
+        DSPSplitComplex split = {real, imag};
+        vDSP_ctoz((DSPComplex *)windowed, 2, &split, 1, fftSize / 2);
+        vDSP_fft_zrip(setup, &split, 1, log2n, FFT_FORWARD);
+        float e = 0;
+        for (NSUInteger bin = 2; bin < fftSize / 2; bin++) {
+            double freq = (double)bin * sampleRate / fftSize;
+            if (freq < 55 || freq > 4000) continue;
+            float mag = sqrtf(real[bin] * real[bin] + imag[bin] * imag[bin]);
+            if (mag <= 0) continue;
+            double midi = 69 + 12 * log2(freq / 440.0);
+            int pitchClass = ((int)lround(midi) % 12 + 12) % 12;
+            // Bass notes weigh more: roots live down low.
+            float weight = freq < 300 ? 1.6f : (freq < 1200 ? 1.0f : 0.5f);
+            chroma[f * 12 + pitchClass] += log1pf(mag) * weight;
+            e += mag;
+        }
+        energy[f] = e;
+    }
+    vDSP_destroy_fftsetup(setup);
+    free(window); free(real); free(imag); free(windowed); free(mono);
+
+    // Aggregate to 0.25s blocks.
+    NSUInteger blockFrames = MAX(1, (NSUInteger)lround(0.25 / frameSeconds));
+    NSUInteger blockCount = frameCount / blockFrames;
+    if (blockCount < 4) { free(chroma); free(energy); return nil; }
+    float *blocks = calloc(blockCount * 12, sizeof(float));
+    float *blockEnergy = calloc(blockCount, sizeof(float));
+    float totalChroma[12] = {0};
+    for (NSUInteger b = 0; b < blockCount; b++) {
+        for (NSUInteger f = b * blockFrames; f < (b + 1) * blockFrames && f < frameCount; f++) {
+            for (int pc = 0; pc < 12; pc++) blocks[b * 12 + pc] += chroma[f * 12 + pc];
+            blockEnergy[b] += energy[f];
+        }
+        float norm = 0;
+        for (int pc = 0; pc < 12; pc++) { norm += blocks[b * 12 + pc]; totalChroma[pc] += blocks[b * 12 + pc]; }
+        if (norm > 0) for (int pc = 0; pc < 12; pc++) blocks[b * 12 + pc] /= norm;
+    }
+    free(chroma); free(energy);
+
+    // Template scores for 12 roots x 8 qualities (+ no-chord = 96).
+    const int states = 97;
+    float *scores = calloc(blockCount * states, sizeof(float));
+    float maxEnergy = 0;
+    for (NSUInteger b = 0; b < blockCount; b++) maxEnergy = MAX(maxEnergy, blockEnergy[b]);
+    for (NSUInteger b = 0; b < blockCount; b++) {
+        for (int root = 0; root < 12; root++) {
+            for (int q = 0; q < 8; q++) {
+                float inChord = 0, outChord = 0;
+                BOOL member[12] = {0};
+                for (int t = 0; t < 4; t++) {
+                    int tone = kEZQualityTones[q][t];
+                    if (tone >= 0) member[(root + tone) % 12] = YES;
+                }
+                for (int pc = 0; pc < 12; pc++) {
+                    if (member[pc]) inChord += blocks[b * 12 + pc];
+                    else outChord += blocks[b * 12 + pc];
+                }
+                float score = inChord - 0.55f * outChord;
+                if (q >= 2) score -= 0.03f; // prefer plain triads on ties
+                scores[b * states + root * 8 + q] = score;
+            }
+        }
+        float quiet = maxEnergy > 0 ? 1.0f - blockEnergy[b] / maxEnergy : 0;
+        scores[b * states + 96] = quiet > 0.92f ? 0.25f : -0.4f;
+    }
+
+    // Viterbi with a switch penalty so chords hold instead of flickering.
+    const float switchPenalty = 0.16f;
+    float *dp = calloc(blockCount * states, sizeof(float));
+    short *back = calloc(blockCount * states, sizeof(short));
+    for (int s = 0; s < states; s++) dp[s] = scores[s];
+    for (NSUInteger b = 1; b < blockCount; b++) {
+        // best previous overall, for switch transitions
+        int bestPrev = 0;
+        for (int s = 1; s < states; s++)
+            if (dp[(b - 1) * states + s] > dp[(b - 1) * states + bestPrev]) bestPrev = s;
+        for (int s = 0; s < states; s++) {
+            float stay = dp[(b - 1) * states + s];
+            float jump = dp[(b - 1) * states + bestPrev] - switchPenalty;
+            if (stay >= jump) {
+                dp[b * states + s] = stay + scores[b * states + s];
+                back[b * states + s] = (short)s;
+            } else {
+                dp[b * states + s] = jump + scores[b * states + s];
+                back[b * states + s] = (short)bestPrev;
+            }
+        }
+    }
+    int *path = malloc(sizeof(int) * blockCount);
+    int last = 0;
+    for (int s = 1; s < states; s++)
+        if (dp[(blockCount - 1) * states + s] > dp[(blockCount - 1) * states + last]) last = s;
+    for (NSInteger b = (NSInteger)blockCount - 1; b >= 0; b--) {
+        path[b] = last;
+        last = back[b * states + last];
+    }
+
+    NSMutableArray *segments = [NSMutableArray array];
+    double blockSeconds = 0.25;
+    NSUInteger start = 0;
+    for (NSUInteger b = 1; b <= blockCount; b++) {
+        if (b == blockCount || path[b] != path[start]) {
+            int state = path[start];
+            if (state != 96 && (b - start) * blockSeconds >= 0.5) {
+                float conf = 0;
+                for (NSUInteger i = start; i < b; i++) conf += scores[i * states + state];
+                conf /= (b - start);
+                [segments addObject:@{
+                    @"start": @(start * blockSeconds),
+                    @"end": @(b * blockSeconds),
+                    @"root": @(state / 8), @"quality": @(state % 8),
+                    @"confidence": @(MAX(0.0f, MIN(1.0f, conf))),
+                }];
+            }
+            start = b;
+        }
+    }
+    free(blocks); free(scores); free(dp); free(back); free(path);
+    if (!segments.count) return nil;
+
+    // Key: Krumhansl-Schmuckler profiles against total chroma.
+    static const float majorProfile[12] = {6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88};
+    static const float minorProfile[12] = {6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17};
+    float bestScore = -1e9; int bestRoot = 0; BOOL bestMinor = NO;
+    for (int root = 0; root < 12; root++) {
+        float maj = 0, min = 0;
+        for (int pc = 0; pc < 12; pc++) {
+            maj += totalChroma[(root + pc) % 12] * majorProfile[pc];
+            min += totalChroma[(root + pc) % 12] * minorProfile[pc];
+        }
+        if (maj > bestScore) { bestScore = maj; bestRoot = root; bestMinor = NO; }
+        if (min > bestScore) { bestScore = min; bestRoot = root; bestMinor = YES; }
+    }
+    NSString *key = [NSString stringWithFormat:@"%@%@",
+        EZNoteNames()[bestRoot], bestMinor ? @"m" : @""];
+
+    // Tempo: autocorrelation of block-energy onsets, 60-180 BPM.
+    double tempo = 0;
+    {
+        NSUInteger n = blockCount;
+        float *onset = calloc(n, sizeof(float));
+        for (NSUInteger b = 1; b < n; b++)
+            onset[b] = MAX(0, blockEnergy[b] - blockEnergy[b - 1]);
+        double best = 0;
+        for (double bpm = 60; bpm <= 180; bpm += 1) {
+            NSUInteger lag = (NSUInteger)lround(60.0 / bpm / blockSeconds);
+            if (lag < 1 || lag >= n) continue;
+            double sum = 0;
+            for (NSUInteger b = lag; b < n; b++) sum += onset[b] * onset[b - lag];
+            if (sum > best) { best = sum; tempo = bpm; }
+        }
+        free(onset);
+    }
+    free(blockEnergy);
+
+    return @{
+        @"segments": segments, @"key": key, @"tempo": @(tempo),
+        @"duration": @(frames / sampleRate),
+    };
+}
+
+- (NSArray<NSDictionary *> *)distributePastedLyrics:(NSString *)text {
+    NSMutableArray *lines = [NSMutableArray array];
+    for (NSString *raw in [text componentsSeparatedByCharactersInSet:
+             [NSCharacterSet newlineCharacterSet]]) {
+        NSString *line = [raw stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceCharacterSet]];
+        if (line.length) [lines addObject:line];
+    }
+    if (!lines.count || !self.segments.count) return @[];
+    double start = [self.segments.firstObject[@"start"] doubleValue];
+    double end = [self.segments.lastObject[@"end"] doubleValue];
+    NSMutableArray *timed = [NSMutableArray array];
+    for (NSUInteger i = 0; i < lines.count; i++) {
+        double t = start + (end - start) * i / lines.count;
+        [timed addObject:@{@"start": @(t), @"text": lines[i]}];
+    }
+    return timed;
+}
+
+- (void)transcribeLyricsForURL:(NSURL *)url completion:(void (^)(void))completion {
+    NSData *data = [NSData dataWithContentsOfURL:url];
+    NSString *token = [EZAuthManager shared].accessToken;
+    if (!data.length || data.length > 24 * 1024 * 1024 || !token.length) {
+        self.lyricLines = @[];
+        completion();
+        return;
+    }
+    NSURL *endpoint = [NSURL URLWithString:
+        [NSString stringWithFormat:@"%@/functions/v1/ez-whisper", EZSupabaseURL]];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:endpoint];
+    request.HTTPMethod = @"POST";
+    request.timeoutInterval = 180;
+    [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [request setValue:[NSString stringWithFormat:@"Bearer %@", token]
+   forHTTPHeaderField:@"Authorization"];
+    request.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{
+        @"audio_b64": [data base64EncodedStringWithOptions:0],
+        @"filename": url.lastPathComponent ?: @"song.m4a",
+        @"timestamps": @YES,
+    } options:0 error:nil];
+    [[[NSURLSession sharedSession] dataTaskWithRequest:request
+        completionHandler:^(NSData *body, NSURLResponse *response, NSError *error) {
+            NSDictionary *json = body.length
+                ? [NSJSONSerialization JSONObjectWithData:body options:0 error:nil] : nil;
+            NSMutableArray *lines = [NSMutableArray array];
+            for (id seg in [json[@"segments"] isKindOfClass:[NSArray class]] ? json[@"segments"] : @[]) {
+                if (![seg isKindOfClass:[NSDictionary class]]) continue;
+                NSString *text = [seg[@"text"] isKindOfClass:[NSString class]]
+                    ? [seg[@"text"] stringByTrimmingCharactersInSet:
+                        [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
+                if (text.length) {
+                    [lines addObject:@{@"start": seg[@"start"] ?: @0, @"text": text}];
+                }
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                self.lyricLines = lines;
+                completion();
+            });
+        }] resume];
+}
+
+#pragma mark - Guide text
+
+- (NSInteger)transpose { return (NSInteger)self.keyStepper.value; }
+- (NSInteger)instrument { return self.instrumentControl.selectedSegmentIndex; }
+- (NSInteger)skill { return self.skillControl.selectedSegmentIndex; }
+- (NSInteger)comfort { return self.comfortControl.selectedSegmentIndex; }
+- (NSString *)instrumentName {
+    return [self.instrumentControl titleForSegmentAtIndex:self.instrument] ?: @"Guitar";
+}
+
+// Quality after skill/comfort shaping: easy/beginner simplifies
+// extensions to triads; stretch keeps everything detected.
+- (NSInteger)shapedQuality:(NSInteger)quality {
+    if (self.comfort == 2) return quality;
+    if (self.comfort == 0 || self.skill == 0) {
+        if (quality == 2 || quality == 3) return 0;
+        if (quality == 4) return 1;
+        if (quality == 5) return 1;
+        if (quality == 6 || quality == 7) return 0;
+    }
+    return quality;
+}
+
+- (NSString *)chordNameRoot:(NSInteger)root quality:(NSInteger)quality {
+    NSInteger r = ((root + self.transpose) % 12 + 12) % 12;
+    if (self.instrument == 3) r = (r + 2) % 12; // Bb trumpet written pitch
+    return [NSString stringWithFormat:@"%@%@",
+        EZNoteNames()[r], EZQualitySuffixes()[[self shapedQuality:quality]]];
+}
+
+- (NSString *)timeString:(double)seconds {
+    return [NSString stringWithFormat:@"%d:%02d",
+        (int)seconds / 60, (int)seconds % 60];
+}
+
+- (NSString *)fingeringForRoot:(NSInteger)root quality:(NSInteger)quality {
+    NSInteger r = ((root + self.transpose) % 12 + 12) % 12;
+    NSInteger q = [self shapedQuality:quality];
+    NSString *name = [self chordNameRoot:root quality:quality];
+    NSMutableArray *tones = [NSMutableArray array];
+    for (int t = 0; t < 4; t++) {
+        int tone = kEZQualityTones[q][t];
+        if (tone >= 0) [tones addObject:EZNoteNames()[(r + tone) % 12]];
+    }
+    NSString *toneList = [tones componentsJoinedByString:@"-"];
+    switch (self.instrument) {
+        case 0: { // guitar
+            static NSDictionary *shapes;
+            static dispatch_once_t once;
+            dispatch_once(&once, ^{
+                shapes = @{
+                    @"C": @"x32010", @"D": @"xx0232", @"E": @"022100", @"G": @"320003",
+                    @"A": @"x02220", @"Am": @"x02210", @"Em": @"022000", @"Dm": @"xx0231",
+                    @"Cadd9": @"x32033", @"G7": @"320001", @"D7": @"xx0212", @"A7": @"x02020",
+                    @"E7": @"020100", @"Bm": @"x24432 (barre)", @"F": @"133211 (barre)",
+                };
+            });
+            NSString *shape = shapes[name];
+            if (shape) return [NSString stringWithFormat:@"%@  %@", name, shape];
+            if (q == 1) {
+                NSInteger fret = (r - 9 + 12) % 12; // Am shape barre
+                return [NSString stringWithFormat:@"%@  Am-shape barre, fret %ld",
+                    name, (long)(fret == 0 ? 12 : fret)];
+            }
+            NSInteger fret = (r - 4 + 12) % 12; // E shape barre
+            return [NSString stringWithFormat:@"%@  E-shape barre, fret %ld",
+                name, (long)(fret == 0 ? 12 : fret)];
+        }
+        case 1: // piano
+            return [NSString stringWithFormat:@"%@  %@ (left hand %@)",
+                name, toneList, EZNoteNames()[r]];
+        case 2: // bass
+            return [NSString stringWithFormat:@"%@  root %@, fifth %@",
+                name, EZNoteNames()[r], EZNoteNames()[(r + 7) % 12]];
+        case 3: // trumpet (written)
+            return [NSString stringWithFormat:@"%@  arpeggio %@", name, toneList];
+        case 4: { // ukulele
+            static NSDictionary *shapes;
+            static dispatch_once_t once;
+            dispatch_once(&once, ^{
+                shapes = @{
+                    @"C": @"0003", @"D": @"2220", @"E": @"1402", @"F": @"2010",
+                    @"G": @"0232", @"A": @"2100", @"Am": @"2000", @"Em": @"0432",
+                    @"Dm": @"2210", @"G7": @"0212", @"C7": @"0001", @"A7": @"0100",
+                };
+            });
+            NSString *shape = shapes[name];
+            return shape ? [NSString stringWithFormat:@"%@  %@", name, shape]
+                         : [NSString stringWithFormat:@"%@  tones %@", name, toneList];
+        }
+        default: // violin
+            return [NSString stringWithFormat:@"%@  arpeggio %@, root on a strong beat",
+                name, toneList];
+    }
+}
+
+- (NSString *)guideText {
+    if (!self.segments.count) return @"";
+    NSString *song = self.songField.text.length ? self.songField.text
+        : EZCG(@"EZChordGuide.Untitled", @"Untitled Song");
+    NSMutableString *out = [NSMutableString string];
+    [out appendFormat:@"%@\n%@\n\n",
+        [NSString stringWithFormat:EZCG(@"EZChordGuide.HowToPlay", @"How to Play %@ on %@"),
+            song, [self instrumentName]],
+        [@"" stringByPaddingToLength:44 withString:@"=" startingAtIndex:0]];
+    [out appendFormat:@"%@: %@   %@ ~%.0f BPM   %@: %@\n",
+        EZCG(@"EZChordGuide.Key", @"Key"), self.detectedKey ?: @"?",
+        EZCG(@"EZChordGuide.Tempo", @"Tempo"), self.detectedTempo,
+        EZCG(@"EZChordGuide.Level", @"Level"),
+        [self.skillControl titleForSegmentAtIndex:self.skill]];
+    if (self.transpose != 0) {
+        [out appendFormat:@"%@: %+ld %@\n",
+            EZCG(@"EZChordGuide.Transposed", @"Transposed"),
+            (long)self.transpose, EZCG(@"EZChordGuide.Semitones", @"semitones")];
+    }
+    if (self.instrument == 3) {
+        [out appendFormat:@"%@\n", EZCG(@"EZChordGuide.TrumpetNote",
+            @"Chords below are written pitch for Bb trumpet (a whole step above concert).")];
+    }
+    // Unique chords + fingerings
+    NSMutableArray *seen = [NSMutableArray array];
+    for (NSDictionary *seg in self.segments) {
+        NSString *name = [self chordNameRoot:[seg[@"root"] integerValue]
+                                     quality:[seg[@"quality"] integerValue]];
+        if (![seen containsObject:name]) [seen addObject:name];
+    }
+    [out appendFormat:@"\n%@ (%lu)\n", EZCG(@"EZChordGuide.ChordsUsed", @"Chords used"),
+        (unsigned long)seen.count];
+    NSMutableSet *done = [NSMutableSet set];
+    for (NSDictionary *seg in self.segments) {
+        NSString *name = [self chordNameRoot:[seg[@"root"] integerValue]
+                                     quality:[seg[@"quality"] integerValue]];
+        if ([done containsObject:name]) continue;
+        [done addObject:name];
+        [out appendFormat:@"  %@\n", [self fingeringForRoot:[seg[@"root"] integerValue]
+                                                     quality:[seg[@"quality"] integerValue]]];
+    }
+    if (self.instrument == 0 && self.comfort == 0) {
+        NSInteger capo = [self suggestedCapo];
+        if (capo > 0) {
+            [out appendFormat:@"%@: %ld\n",
+                EZCG(@"EZChordGuide.CapoTip", @"Easier: capo"), (long)capo];
+        }
+    }
+    [out appendFormat:@"\n%@\n", [self practiceTip]];
+    [out appendFormat:@"\n%@\n%@\n",
+        EZCG(@"EZChordGuide.PlayAlongSection", @"Play Along"),
+        [@"" stringByPaddingToLength:44 withString:@"-" startingAtIndex:0]];
+
+    // Chord timeline with lyric lines interleaved at their times.
+    NSUInteger lyricIndex = 0;
+    NSString *previousChord = nil;
+    for (NSDictionary *seg in self.segments) {
+        double start = [seg[@"start"] doubleValue];
+        while (lyricIndex < self.lyricLines.count &&
+               [self.lyricLines[lyricIndex][@"start"] doubleValue] < start + 0.01) {
+            [out appendFormat:@"      %@\n", self.lyricLines[lyricIndex][@"text"]];
+            lyricIndex++;
+        }
+        NSString *name = [self chordNameRoot:[seg[@"root"] integerValue]
+                                     quality:[seg[@"quality"] integerValue]];
+        if (![name isEqualToString:previousChord]) {
+            [out appendFormat:@"[%@] %@\n", [self timeString:start], name];
+            previousChord = name;
+        }
+        while (lyricIndex < self.lyricLines.count &&
+               [self.lyricLines[lyricIndex][@"start"] doubleValue] <
+                   [seg[@"end"] doubleValue]) {
+            [out appendFormat:@"      %@\n", self.lyricLines[lyricIndex][@"text"]];
+            lyricIndex++;
+        }
+    }
+    while (lyricIndex < self.lyricLines.count) {
+        [out appendFormat:@"      %@\n", self.lyricLines[lyricIndex][@"text"]];
+        lyricIndex++;
+    }
+    [out appendFormat:@"\n%@\n", EZCG(@"EZChordGuide.AccuracyNote",
+        @"Prototype detection: chords and lyrics can be wrong, especially in dense mixes. Correct by ear.")];
+    return out;
+}
+
+- (NSInteger)suggestedCapo {
+    // Capo that turns the most unique chords into open shapes.
+    NSSet *open = [NSSet setWithObjects:@"C", @"D", @"E", @"G", @"A",
+                   @"Am", @"Em", @"Dm", nil];
+    NSMutableSet *unique = [NSMutableSet set];
+    for (NSDictionary *seg in self.segments) {
+        [unique addObject:@([seg[@"root"] integerValue] * 8 +
+                             [self shapedQuality:[seg[@"quality"] integerValue]])];
+    }
+    NSInteger bestCapo = 0, bestCount = -1;
+    for (NSInteger capo = 0; capo <= 5; capo++) {
+        NSInteger count = 0;
+        for (NSNumber *code in unique) {
+            NSInteger root = [code integerValue] / 8;
+            NSInteger q = [code integerValue] % 8;
+            NSInteger r = ((root + self.transpose - capo) % 12 + 12) % 12;
+            NSString *name = [NSString stringWithFormat:@"%@%@",
+                EZNoteNames()[r], EZQualitySuffixes()[q]];
+            if ([open containsObject:name]) count++;
+        }
+        if (count > bestCount) { bestCount = count; bestCapo = capo; }
+    }
+    return bestCapo;
+}
+
+- (NSString *)practiceTip {
+    if (self.skill == 0) {
+        return EZCG(@"EZChordGuide.TipBeginner",
+            @"Practice: one strum/note per chord change at 50% speed, then add rhythm.");
+    }
+    if (self.skill == 1) {
+        return EZCG(@"EZChordGuide.TipIntermediate",
+            @"Practice: loop each change at 75% speed; keep the rhythm hand moving.");
+    }
+    return EZCG(@"EZChordGuide.TipAdvanced",
+        @"Practice: add 9ths/13ths and inversions; anticipate changes by an eighth note.");
+}
+
+- (void)rebuildGuide {
+    self.guideView.text = [self guideText];
+}
+
+- (void)settingsChanged {
+    if (self.segments.count) [self rebuildGuide];
+}
+
+#pragma mark - Play along
+
+- (void)speedChanged {
+    self.speedLabel.text = [NSString stringWithFormat:@"%@  %.0f%%",
+        EZCG(@"EZChordGuide.Speed", @"Speed"), self.speedSlider.value * 100];
+    if (self.timePitch) self.timePitch.rate = self.speedSlider.value;
+}
+
+- (void)keyChanged {
+    NSInteger semis = [self transpose];
+    self.keyLabel.text = semis == 0
+        ? EZCG(@"EZChordGuide.KeyOriginal", @"Key: original")
+        : [NSString stringWithFormat:@"%@: %+ld %@",
+            EZCG(@"EZChordGuide.Key", @"Key"), (long)semis,
+            EZCG(@"EZChordGuide.Semitones", @"semitones")];
+    if (self.timePitch) self.timePitch.pitch = semis * 100;
+    if (self.segments.count) [self rebuildGuide];
+}
+
+- (BOOL)prepareEngine {
+    if (self.engine) return YES;
+    if (!self.audioURL) return NO;
+    NSError *error = nil;
+    self.playFile = [[AVAudioFile alloc] initForReading:self.audioURL error:&error];
+    if (!self.playFile) return NO;
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    [session setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeDefault
+                 options:0 error:nil];
+    [session setActive:YES error:nil];
+    self.engine = [[AVAudioEngine alloc] init];
+    self.playerNode = [[AVAudioPlayerNode alloc] init];
+    self.timePitch = [[AVAudioUnitTimePitch alloc] init];
+    self.timePitch.rate = self.speedSlider.value;
+    self.timePitch.pitch = [self transpose] * 100;
+    [self.engine attachNode:self.playerNode];
+    [self.engine attachNode:self.timePitch];
+    [self.engine connect:self.playerNode to:self.timePitch format:self.playFile.processingFormat];
+    [self.engine connect:self.timePitch to:self.engine.mainMixerNode
+                  format:self.playFile.processingFormat];
+    return [self.engine startAndReturnError:&error];
+}
+
+- (void)togglePlay {
+    if (self.playing) {
+        [self.playerNode pause];
+        self.playOffset = [self currentPlayTime];
+        self.playing = NO;
+        [self.playButton setTitle:EZCG(@"EZChordGuide.PlayAlong", @"Play Along")
+                         forState:UIControlStateNormal];
+        return;
+    }
+    if (!self.audioURL) {
+        self.statusLabel.text = EZCG(@"EZChordGuide.PickFirst", @"Pick or record audio first.");
+        return;
+    }
+    if (![self prepareEngine]) return;
+    [self scheduleFromOffset:self.playOffset];
+}
+
+- (void)scheduleFromOffset:(double)offset {
+    [self.playerNode stop];
+    double sampleRate = self.playFile.processingFormat.sampleRate;
+    AVAudioFramePosition startFrame = (AVAudioFramePosition)(offset * sampleRate);
+    AVAudioFrameCount count = (AVAudioFrameCount)MAX(0, self.playFile.length - startFrame);
+    if (count == 0) { offset = 0; startFrame = 0; count = (AVAudioFrameCount)self.playFile.length; }
+    __weak typeof(self) weakSelf = self;
+    [self.playerNode scheduleSegment:self.playFile startingFrame:startFrame
+                          frameCount:count atTime:nil
+                   completionCallbackType:AVAudioPlayerNodeCompletionDataPlayedBack
+                   completionHandler:^(AVAudioPlayerNodeCompletionCallbackType type) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (type == AVAudioPlayerNodeCompletionDataPlayedBack && weakSelf.playing) {
+                weakSelf.playing = NO;
+                weakSelf.playOffset = 0;
+                [weakSelf.playButton setTitle:EZCG(@"EZChordGuide.PlayAlong", @"Play Along")
+                                     forState:UIControlStateNormal];
+            }
+        });
+    }];
+    self.playOffset = offset;
+    self.playStartedAt = [NSDate date].timeIntervalSince1970;
+    [self.playerNode play];
+    self.playing = YES;
+    [self.playButton setTitle:EZCG(@"EZChordGuide.Pause", @"Pause")
+                     forState:UIControlStateNormal];
+    if (!self.tickTimer) {
+        self.tickTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 target:self
+            selector:@selector(tick) userInfo:nil repeats:YES];
+    }
+}
+
+- (double)currentPlayTime {
+    if (!self.playing) return self.playOffset;
+    double elapsed = ([NSDate date].timeIntervalSince1970 - self.playStartedAt) *
+        self.speedSlider.value;
+    return self.playOffset + elapsed;
+}
+
+- (void)restartPlay {
+    self.playOffset = 0;
+    if (self.audioURL && [self prepareEngine]) [self scheduleFromOffset:0];
+}
+
+- (void)stopPlayback {
+    [self.playerNode stop];
+    self.playing = NO;
+    self.playOffset = 0;
+}
+
+- (void)tick {
+    if (!self.playing || !self.segments.count) return;
+    double t = [self currentPlayTime];
+    for (NSDictionary *seg in self.segments) {
+        if (t >= [seg[@"start"] doubleValue] && t < [seg[@"end"] doubleValue]) {
+            self.nowChordLabel.text = [self chordNameRoot:[seg[@"root"] integerValue]
+                                                   quality:[seg[@"quality"] integerValue]];
+            return;
+        }
+    }
+}
+
+#pragma mark - Export
+
+- (void)exportGuide {
+    NSString *text = [self guideText];
+    if (!text.length) {
+        self.statusLabel.text = EZCG(@"EZChordGuide.MakeFirst", @"Make the guide first.");
+        return;
+    }
+    NSString *song = self.songField.text.length ? self.songField.text : @"Song";
+    NSString *base = [NSString stringWithFormat:@"How to Play %@ on %@",
+        song, [self instrumentName]];
+    NSString *safe = [[base componentsSeparatedByCharactersInSet:
+        [NSCharacterSet characterSetWithCharactersInString:@"/:"]]
+        componentsJoinedByString:@"-"];
+    NSURL *txtURL = [NSURL fileURLWithPath:[NSTemporaryDirectory()
+        stringByAppendingPathComponent:[safe stringByAppendingPathExtension:@"txt"]]];
+    NSURL *pdfURL = [NSURL fileURLWithPath:[NSTemporaryDirectory()
+        stringByAppendingPathComponent:[safe stringByAppendingPathExtension:@"pdf"]]];
+    [text writeToURL:txtURL atomically:YES encoding:NSUTF8StringEncoding error:nil];
+
+    UIGraphicsPDFRenderer *renderer = [[UIGraphicsPDFRenderer alloc]
+        initWithBounds:CGRectMake(0, 0, 612, 792)];
+    NSDictionary *attrs = @{
+        NSFontAttributeName: [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightRegular],
+        NSForegroundColorAttributeName: [UIColor blackColor],
+    };
+    NSArray<NSString *> *lines = [text componentsSeparatedByString:@"\n"];
+    [renderer writePDFToURL:pdfURL withActions:^(UIGraphicsPDFRendererContext *ctx) {
+        CGFloat y = 48;
+        [ctx beginPage];
+        for (NSString *line in lines) {
+            if (y > 792 - 60) { [ctx beginPage]; y = 48; }
+            [line drawAtPoint:CGPointMake(48, y) withAttributes:attrs];
+            y += 15;
+        }
+    }];
+    UIActivityViewController *share = [[UIActivityViewController alloc]
+        initWithActivityItems:@[pdfURL, txtURL] applicationActivities:nil];
+    share.popoverPresentationController.sourceView = self.view;
+    [self presentViewController:share animated:YES completion:nil];
+}
+
+@end
