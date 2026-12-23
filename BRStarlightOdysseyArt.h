@@ -13,7 +13,10 @@ NS_ASSUME_NONNULL_BEGIN
 @interface BRStarlightOdysseyArt : NSObject
 
 /// Cached, transparent-background illustration for a reel symbol.
+/// The Warp Star scatter pulses; pass animated:NO for strip fillers and
+/// other transient copies so only landed scatters carry the frame set.
 + (UIImage *)imageForSymbol:(SOSymbol)symbol size:(CGSize)size;
++ (UIImage *)imageForSymbol:(SOSymbol)symbol size:(CGSize)size animated:(BOOL)animated;
 
 /// Short English name, e.g. "Rocket".
 + (NSString *)nameForSymbol:(SOSymbol)symbol;

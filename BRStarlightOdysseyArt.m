@@ -502,7 +502,7 @@ static void DrawHatPhase(CGContextRef c, CGFloat phase) {
 static NSCache<NSString *, UIImage *> *ArtCache(void) {
     static NSCache *cache;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ cache = [NSCache new]; cache.countLimit = 40; });
+    dispatch_once(&once, ^{ cache = [NSCache new]; cache.countLimit = 24; cache.totalCostLimit = 8 * 1024 * 1024; });
     return cache;
 }
 
@@ -550,25 +550,35 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
 }
 
 + (UIImage *)imageForSymbol:(SOSymbol)symbol size:(CGSize)size {
+    return [self imageForSymbol:symbol size:size animated:YES];
+}
+
++ (UIImage *)imageForSymbol:(SOSymbol)symbol size:(CGSize)size animated:(BOOL)animated {
     if (symbol < 0 || symbol >= SOSymbolCount || size.width < 1 || size.height < 1) return nil;
-    NSString *key = [NSString stringWithFormat:@"s%d-%.0fx%.0f", (int)symbol, size.width, size.height];
+    BOOL pulse = animated && symbol == SOSymbolHat && !UIAccessibilityIsReduceMotionEnabled();
+    NSString *key = [NSString stringWithFormat:@"s%d-%.0fx%.0f%@", (int)symbol, size.width, size.height, pulse ? @"-anim" : @""];
     UIImage *cached = [ArtCache() objectForKey:key];
     if (cached) return cached;
     // The scatter pulses: hand UIImageView an animated image (the same
     // mechanism a GIF decodes to) so it radiates wherever it lands.
-    if (symbol == SOSymbolHat && !UIAccessibilityIsReduceMotionEnabled()) {
-        NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:16];
-        UIGraphicsImageRenderer *fr = [[UIGraphicsImageRenderer alloc] initWithSize:size];
-        for (int i = 0; i < 16; i++) {
-            CGFloat phase = i / 16.0;
+    // 12 frames at 2x instead of 16 at screen scale: a third of the
+    // decoded memory, and the slow sine pulse reads the same.
+    if (pulse) {
+        NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:12];
+        UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+        format.scale = MIN(format.scale, 2.0);
+        UIGraphicsImageRenderer *fr = [[UIGraphicsImageRenderer alloc] initWithSize:size format:format];
+        for (int i = 0; i < 12; i++) {
+            CGFloat phase = i / 12.0;
             [frames addObject:[fr imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
                 CGContextScaleCTM(ctx.CGContext, size.width / 100.0, size.height / 100.0);
                 DrawHatPhase(ctx.CGContext, phase);
             }]];
         }
-        UIImage *animated = [UIImage animatedImageWithImages:frames duration:1.6];
-        [ArtCache() setObject:animated forKey:key];
-        return animated;
+        UIImage *animatedImage = [UIImage animatedImageWithImages:frames duration:1.6];
+        NSUInteger cost = (NSUInteger)(size.width * size.height * format.scale * format.scale * 4 * frames.count);
+        [ArtCache() setObject:animatedImage forKey:key cost:cost];
+        return animatedImage;
     }
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
@@ -594,7 +604,8 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
             default: break;
         }
     }];
-    [ArtCache() setObject:image forKey:key];
+    CGFloat scale = image.scale;
+    [ArtCache() setObject:image forKey:key cost:(NSUInteger)(size.width * size.height * scale * scale * 4)];
     return image;
 }
 
@@ -602,24 +613,6 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
     NSString *key = [NSString stringWithFormat:@"card-%.0fx%.0f", size.width, size.height];
     UIImage *cached = [ArtCache() objectForKey:key];
     if (cached) return cached;
-    // The scatter pulses: hand UIImageView an animated image (the same
-    // mechanism a GIF decodes to) so it radiates wherever it lands.
-/*  I think this is a bad patch and isn't meant to be here.  there is no symbol that is passed to this nor a global variable named symbol so i am deleting so it compiles
- if (symbol == SOSymbolHat && !UIAccessibilityIsReduceMotionEnabled()) {
-        NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:16];
-        UIGraphicsImageRenderer *fr = [[UIGraphicsImageRenderer alloc] initWithSize:size];
-        for (int i = 0; i < 16; i++) {
-            CGFloat phase = i / 16.0;
-            [frames addObject:[fr imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
-                CGContextScaleCTM(ctx.CGContext, size.width / 100.0, size.height / 100.0);
-                DrawHatPhase(ctx.CGContext, phase);
-            }]];
-        }
-        UIImage *animated = [UIImage animatedImageWithImages:frames duration:1.6];
-        [ArtCache() setObject:animated forKey:key];
-        return animated;
-    }
- */
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         CGContextRef c = ctx.CGContext;
