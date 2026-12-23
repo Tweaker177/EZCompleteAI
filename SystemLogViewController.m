@@ -103,7 +103,15 @@
                                                     encoding:NSUTF8StringEncoding
                                                        error:nil];
         if (!raw) raw = @"(System log unavailable)";
-        NSArray<NSString *> *entries = [self entriesFromLogText:raw];
+        // Legacy entries could carry a standing system prompt (with
+        // examples); strip it per entry so the viewer announces
+        // helper/query/memories sections instead.
+        NSMutableArray<NSString *> *cleaned = [NSMutableArray array];
+        for (NSString *entry in [self entriesFromLogText:raw]) {
+            [cleaned addObject:EZLogTextByRemovingSystemPromptSections(entry)];
+        }
+        NSArray<NSString *> *entries = [cleaned copy];
+        raw = [entries componentsJoinedByString:@"\n"];
         dispatch_async(dispatch_get_main_queue(), ^{
             self.rawLog = raw;
             self.entries = entries;
@@ -151,43 +159,112 @@
     return terms;
 }
 
+// Colored rendering: entry headers by level/tag, and section
+// headers (HELPER / QUERY / MEMORIES / RESPONSE / ...) in the same
+// section colors the Helper Log uses, bold on a tint of the color.
+- (NSAttributedString *)attributedLogText:(NSString *)text {
+    NSMutableAttributedString *attr = [[NSMutableAttributedString alloc]
+        initWithString:text ?: @""
+            attributes:@{
+                NSFontAttributeName :
+                    [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightRegular],
+                NSForegroundColorAttributeName : [UIColor labelColor],
+            }];
+    NSUInteger location = 0;
+    for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
+        NSRange lineRange = NSMakeRange(location, line.length);
+        location += line.length + 1;
+        if (!line.length) continue;
+        // Section header?
+        NSRange colon = [line rangeOfString:@":"];
+        if (colon.location != NSNotFound && colon.location <= 15) {
+            UIColor *color = EZLogSectionColorForHeader(
+                [line substringToIndex:colon.location + 1]);
+            if (color) {
+                [attr addAttributes:@{
+                    NSForegroundColorAttributeName : color,
+                    NSBackgroundColorAttributeName :
+                        [color colorWithAlphaComponent:0.14],
+                    NSFontAttributeName :
+                        [UIFont monospacedSystemFontOfSize:13
+                                                    weight:UIFontWeightBold],
+                } range:lineRange];
+                continue;
+            }
+        }
+        // Entry header: [timestamp] [LEVEL] [TAG] message
+        if ([self lineStartsEntry:line]) {
+            UIColor *color = [UIColor systemBlueColor];
+            if ([line containsString:@"[ERROR]"] ||
+                [line containsString:@"[ERR  ]"]) {
+                color = [UIColor systemRedColor];
+            } else if ([line containsString:@"[WARN ]"] ||
+                       [line containsString:@"[WARNING]"]) {
+                color = [UIColor systemOrangeColor];
+            } else if ([line containsString:@"[TRIAGE]"] ||
+                       [line containsString:@"[MEMORY]"] ||
+                       [line containsString:@"[HELPERLOG]"]) {
+                color = [UIColor systemPurpleColor];
+            }
+            // Header is the first three bracketed fields:
+            // [timestamp] [LEVEL] [TAG]
+            NSUInteger headerLength = line.length;
+            NSUInteger searchFrom = 0;
+            for (NSInteger field = 0; field < 3; field++) {
+                NSRange close = [line rangeOfString:@"]" options:0
+                    range:NSMakeRange(searchFrom, line.length - searchFrom)];
+                if (close.location == NSNotFound) break;
+                headerLength = NSMaxRange(close);
+                searchFrom = headerLength;
+                if (searchFrom >= line.length) break;
+            }
+            [attr addAttributes:@{
+                NSForegroundColorAttributeName : color,
+                NSFontAttributeName :
+                    [UIFont monospacedSystemFontOfSize:13
+                                                weight:UIFontWeightSemibold],
+            } range:NSMakeRange(lineRange.location, headerLength)];
+        }
+    }
+    return attr;
+}
+
 // Same semantics as the admin ledger's filter: comma-separated terms,
 // a row matches when any term appears in it; with Exclude on, a row
 // matching any term is hidden instead.
 - (void)applyFilter {
     NSArray<NSString *> *terms = [self activeFilterTerms];
-    if (!terms.count || !self.entries) {
-        // Invalidate any filter still running in the background, or its
-        // stale result would pass the generation check and replace the
-        // restored full log.
-        self.filterGeneration++;
-        self.title = NSLocalizedString(@"SystemLog.SystemLog", nil);
-        self.textView.text = self.rawLog ?: @"";
-        [self scrollTextViewToBottom];
-        return;
-    }
     NSInteger generation = ++self.filterGeneration;
     NSArray<NSString *> *entries = self.entries;
+    NSString *rawLog = self.rawLog;
     BOOL exclude = self.excludesTerms;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        NSMutableArray<NSString *> *kept = [NSMutableArray array];
-        for (NSString *entry in entries) {
-            BOOL matches = NO;
-            for (NSString *term in terms) {
-                if ([entry rangeOfString:term
-                                  options:NSCaseInsensitiveSearch].location != NSNotFound) {
-                    matches = YES;
-                    break;
+        NSString *text = rawLog ?: @"";
+        NSUInteger keptCount = entries.count;
+        if (terms.count && entries) {
+            NSMutableArray<NSString *> *kept = [NSMutableArray array];
+            for (NSString *entry in entries) {
+                BOOL matches = NO;
+                for (NSString *term in terms) {
+                    if ([entry rangeOfString:term
+                                      options:NSCaseInsensitiveSearch].location != NSNotFound) {
+                        matches = YES;
+                        break;
+                    }
                 }
+                if (matches != exclude) [kept addObject:entry];
             }
-            if (matches != exclude) [kept addObject:entry];
+            text = [kept componentsJoinedByString:@"\n"];
+            keptCount = kept.count;
         }
-        NSString *text = [kept componentsJoinedByString:@"\n"];
+        NSAttributedString *attributed = [self attributedLogText:text];
         dispatch_async(dispatch_get_main_queue(), ^{
             if (generation != self.filterGeneration) return;
-            self.title = [NSString stringWithFormat:NSLocalizedString(@"SystemLog.SystemLogLuLu", nil),
-                (unsigned long)kept.count, (unsigned long)entries.count];
-            self.textView.text = text;
+            self.title = terms.count
+                ? [NSString stringWithFormat:NSLocalizedString(@"SystemLog.SystemLogLuLu", nil),
+                   (unsigned long)keptCount, (unsigned long)entries.count]
+                : NSLocalizedString(@"SystemLog.SystemLog", nil);
+            self.textView.attributedText = attributed;
             [self scrollTextViewToBottom];
         });
     });
@@ -216,7 +293,18 @@
         [self showAlertWithTitle:NSLocalizedString(@"SystemLog.LogMissing", nil) message:NSLocalizedString(@"SystemLog.SystemLogFileNotFound", nil)];
         return;
     }
-    NSURL *fileURL = [NSURL fileURLWithPath:path];
+    // Share the cleaned text the viewer shows (no legacy system
+    // prompts/examples), not the raw file.
+    NSString *cleaned = self.rawLog.length ? self.rawLog
+        : EZLogTextByRemovingSystemPromptSections(
+              [NSString stringWithContentsOfFile:path
+                                        encoding:NSUTF8StringEncoding
+                                           error:nil] ?: @"");
+    NSString *cleanPath = [NSTemporaryDirectory()
+        stringByAppendingPathComponent:@"ezui_system.log"];
+    [cleaned writeToFile:cleanPath atomically:YES
+                encoding:NSUTF8StringEncoding error:nil];
+    NSURL *fileURL = [NSURL fileURLWithPath:cleanPath];
     UIActivityViewController *ac = [[UIActivityViewController alloc]
         initWithActivityItems:@[fileURL] applicationActivities:nil];
     ac.popoverPresentationController.barButtonItem = self.navigationItem.rightBarButtonItems.firstObject;

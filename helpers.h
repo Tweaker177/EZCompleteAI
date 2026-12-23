@@ -56,6 +56,25 @@ NSString *EZHelperLogGetPath(void);
 void EZHelperLog(NSString *tag, NSString *message);
 void EZHelperLogRotateIfNeeded(NSUInteger maxBytes);
 
+/// Display/write cleanup for log text: removes a legacy
+/// "SYSTEM PROMPT:" section (including any EXAMPLES inside it) up to
+/// the next QUERY / USER MESSAGE / RESPONSE section, renaming a legacy
+/// USER MESSAGE header to QUERY. Helper entries announce the helper,
+/// the query and the memories instead of repeating the standing
+/// system prompt on every call.
+NSString *EZLogTextByRemovingSystemPromptSections(NSString *text);
+
+/// Human name for a helper pipeline stage tag, e.g. "Stage3-Ranker"
+/// becomes "Memory ranker helper". Used to announce which helper
+/// produced a log entry.
+NSString *EZHelperDisplayNameForStageTag(NSString *stageTag);
+
+/// Color for a log section header line ("HELPER:", "QUERY:",
+/// "MEMORIES:", "RESPONSE:", ...), or nil for an unrecognized header.
+/// Shared by the Helper Log and System Log so sections read the same
+/// in both viewers.
+UIColor * _Nullable EZLogSectionColorForHeader(NSString *header);
+
 typedef NS_ENUM(NSInteger, EZRoutingTier) {
     EZRoutingTierDirect       = 1,
     EZRoutingTierSimple       = 2,
