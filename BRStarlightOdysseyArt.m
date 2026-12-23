@@ -604,7 +604,8 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
     if (cached) return cached;
     // The scatter pulses: hand UIImageView an animated image (the same
     // mechanism a GIF decodes to) so it radiates wherever it lands.
-    if (symbol == SOSymbolHat && !UIAccessibilityIsReduceMotionEnabled()) {
+/*  I think this is a bad patch and isn't meant to be here.  there is no symbol that is passed to this nor a global variable named symbol so i am deleting so it compiles
+ if (symbol == SOSymbolHat && !UIAccessibilityIsReduceMotionEnabled()) {
         NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:16];
         UIGraphicsImageRenderer *fr = [[UIGraphicsImageRenderer alloc] initWithSize:size];
         for (int i = 0; i < 16; i++) {
@@ -618,6 +619,7 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
         [ArtCache() setObject:animated forKey:key];
         return animated;
     }
+ */
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         CGContextRef c = ctx.CGContext;
