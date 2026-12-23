@@ -3058,3 +3058,4 @@
 ".HideTurnDetails" = "Hide details";
 "BRSlot.Win.Replay" = "Replay";
 "BRSlot.Win.ReplayVideo" = "Replay Video (full spin)";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ coins for active subscribers";

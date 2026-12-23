@@ -3042,3 +3042,4 @@
 ".HideTurnDetails" = "隐藏详情";
 "BRSlot.Win.Replay" = "回放";
 "BRSlot.Win.ReplayVideo" = "回放视频（完整旋转）";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "活跃订阅者 %@ 金币";
