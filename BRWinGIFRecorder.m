@@ -18,7 +18,9 @@
 // Full-spin replay capture (beginSpinCapture -> captureCelebration).
 @property (nonatomic, strong) NSMutableArray<NSData *> *replayFrames;
 @property (nonatomic, strong) NSMutableArray<NSNumber *> *replayTimes;
-@property (nonatomic, strong) NSTimer *replayTimer;
+@property (nonatomic, assign) BOOL replayCapturing;
+@property (nonatomic, assign) NSUInteger replayPendingEncodes;
+@property (nonatomic, strong) dispatch_queue_t replayEncodeQueue;
 @property (nonatomic, strong) NSDate *replayStart;
 @property (nonatomic, assign) NSTimeInterval replayCelebrationAt;
 @property (nonatomic, assign) BOOL replayFinalizing;
@@ -38,6 +40,8 @@
     if (self) {
         _host = hostViewController;
         _fileBaseName = [fileBaseName copy];
+        _replayEncodeQueue = dispatch_queue_create("ez.winreplay.encode",
+                                                   DISPATCH_QUEUE_SERIAL);
     }
     return self;
 }
@@ -51,8 +55,8 @@
     [self.replayButton removeFromSuperview];
     self.replayButton = nil;
     [self stopReplayPlayback];
-    [self.replayTimer invalidate];
-    self.replayTimer = nil;
+    self.replayCapturing = NO;
+    self.replayPendingEncodes = 0;
     self.replayFrames = nil;
     self.replayTimes = nil;
     self.replayStart = nil;
@@ -65,53 +69,101 @@
 
 #pragma mark - Full-spin replay capture
 
-/// Rolling capture from the spin press. ~7fps at 400pt wide, JPEG in
-/// memory, capped at 90 frames (~13s — longer bonus sequences keep
-/// their opening spin and stops; the celebration GIF still covers
-/// the tail). The first frame is taken synchronously, before the
-/// reels move, so the replay opens on the previous board exactly as
-/// the player saw it when they pressed SPIN.
+/// Rolling capture from the spin press. Up to ~7fps at 360pt wide,
+/// JPEG in memory, capped at 90 frames (~13s at full rate — longer
+/// bonus sequences keep their opening spin and stops; the
+/// celebration GIF still covers the tail). The first frame is taken
+/// synchronously, before the reels move, so the replay opens on the
+/// previous board exactly as the player saw it when they pressed
+/// SPIN.
+///
+/// The snapshot itself is the expensive part: drawing the whole live
+/// hierarchy with afterScreenUpdates:YES on the main thread, every
+/// 0.14s, on every machine. At a fixed 7fps that blocked the runloop
+/// hard enough that every machine's reveal played in slow motion —
+/// the capture was eating the frames the reels needed. So the rate
+/// adapts to what a snapshot actually costs on this device: the
+/// next capture is scheduled at least 3x the last snapshot's cost
+/// later (capture never takes more than ~a quarter of the main
+/// thread), and the JPEG encode runs off the main thread entirely.
+/// On a fast phone this is still ~7fps; on a slow one the replay
+/// gets choppier instead of the spin getting slower.
 - (void)beginSpinCapture {
     [self reset];
     self.replayFrames = [NSMutableArray array];
     self.replayTimes = [NSMutableArray array];
     self.replayStart = [NSDate date];
     self.replayCelebrationAt = 0;
-    [self replaySnapshot];
-    __weak typeof(self) weakSelf = self;
-    self.replayTimer = [NSTimer scheduledTimerWithTimeInterval:0.14 repeats:YES block:^(NSTimer *timer) {
-        __strong typeof(weakSelf) self = weakSelf;
-        // Stop at the frame cap, past the longest replay we will
-        // ever offer, or once the machine leaves the screen —
-        // snapshot early-returns without a window, so without the
-        // window check this timer fired every 0.14s forever after
-        // leaving mid-spin, and a losing spin captured the full
-        // window with no stop path at all.
-        if (!self || self.replayFrames.count >= 90 ||
-            !self.host.viewIfLoaded.window ||
-            -[self.replayStart timeIntervalSinceNow] > 16) {
-            [timer invalidate];
-            if (self.replayTimer == timer) self.replayTimer = nil;
-            return;
-        }
-        [self replaySnapshot];
-    }];
+    self.replayCapturing = YES;
+    NSTimeInterval cost = [self replaySnapshot];
+    [self scheduleNextReplayCaptureAfterCost:cost
+                                  generation:self.replayGeneration];
 }
 
-- (void)replaySnapshot {
+- (void)scheduleNextReplayCaptureAfterCost:(NSTimeInterval)cost
+                                generation:(NSUInteger)generation {
+    NSTimeInterval delay = MAX(0.14, MIN(0.5, cost * 3.0));
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                 (int64_t)(delay * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) self = weakSelf;
+        // Stop at the frame cap, past the longest replay we will
+        // ever offer, or once the machine leaves the screen — a
+        // losing spin captures the full window with no other stop
+        // path, and leaving mid-spin must not keep photographing.
+        if (!self || generation != self.replayGeneration ||
+            !self.replayCapturing ||
+            self.replayFrames.count + self.replayPendingEncodes >= 90 ||
+            !self.host.viewIfLoaded.window ||
+            -[self.replayStart timeIntervalSinceNow] > 16) {
+            if (self && generation == self.replayGeneration)
+                self.replayCapturing = NO;
+            return;
+        }
+        NSTimeInterval nextCost = [self replaySnapshot];
+        [self scheduleNextReplayCaptureAfterCost:nextCost
+                                      generation:generation];
+    });
+}
+
+/// Takes one frame; returns how long the main-thread snapshot took,
+/// which is what the adaptive schedule above keys off.
+- (NSTimeInterval)replaySnapshot {
     UIView *hostView = self.host.viewIfLoaded;
-    if (!hostView || !hostView.window) return;
+    if (!hostView || !hostView.window) return 0;
+    NSTimeInterval began = CACurrentMediaTime();
     // Never photograph our own Save/Replay pills into the replay.
     BOOL gifHidden = self.gifButton.hidden, replayHidden = self.replayButton.hidden;
     self.gifButton.hidden = YES;
     self.replayButton.hidden = YES;
-    UIImage *frame = [self snapshotOfHostView:hostView targetWidth:400 scale:1.0];
+    UIImage *frame = [self snapshotOfHostView:hostView targetWidth:360 scale:1.0];
     self.gifButton.hidden = gifHidden;
     self.replayButton.hidden = replayHidden;
-    NSData *jpeg = frame ? UIImageJPEGRepresentation(frame, 0.65) : nil;
-    if (!jpeg) return;
-    [self.replayFrames addObject:jpeg];
-    [self.replayTimes addObject:@(-[self.replayStart timeIntervalSinceNow])];
+    NSTimeInterval cost = CACurrentMediaTime() - began;
+    if (!frame) return cost;
+    // Encode off the main thread, in capture order (serial queue);
+    // the timestamp is the moment the frame was taken, not encoded.
+    NSTimeInterval takenAt = -[self.replayStart timeIntervalSinceNow];
+    NSUInteger generation = self.replayGeneration;
+    self.replayPendingEncodes += 1;
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(self.replayEncodeQueue, ^{
+        NSData *jpeg = UIImageJPEGRepresentation(frame, 0.6);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self = weakSelf;
+            // A reset/new spin zeroed the pending count and bumped
+            // the generation; a stale encode must neither append
+            // to the new capture nor decrement its count.
+            if (!self || generation != self.replayGeneration) return;
+            if (self.replayPendingEncodes > 0)
+                self.replayPendingEncodes -= 1;
+            if (!jpeg || !self.replayFrames) return;
+            [self.replayFrames addObject:jpeg];
+            [self.replayTimes addObject:@(takenAt)];
+        });
+    });
+    return cost;
 }
 
 /// The celebration landed: keep rolling through it, then finalize.
@@ -119,11 +171,10 @@
 /// rolling (free-spin session totals, hosts that never began one).
 - (void)finishSpinCaptureAfterCelebration {
     if (self.replayFinalizing) return;
-    if (self.replayFrames.count < 8) {
+    if (self.replayFrames.count + self.replayPendingEncodes < 8) {
         // Too fast to offer a replay; stop capturing instead of
         // rolling on to the frame cap for one that never appears.
-        [self.replayTimer invalidate];
-        self.replayTimer = nil;
+        self.replayCapturing = NO;
         return;
     }
     self.replayFinalizing = YES;
@@ -135,11 +186,33 @@
         __strong typeof(weakSelf) self = weakSelf;
         if (!self || generation != self.replayGeneration ||
             !self.replayFinalizing) return;
-        [self.replayTimer invalidate];
-        self.replayTimer = nil;
-        [self showReplayButton];
-        [self buildReplayVideo];
+        self.replayCapturing = NO;
+        [self finalizeReplayCaptureGeneration:generation attempts:0];
     });
+}
+
+/// Encodes run off the main thread now, so the last frames may
+/// still be in flight when capture stops; wait briefly for them to
+/// land before copying the frame list, or the replay loses its
+/// tail (and a near-floor capture could build from <8 frames).
+- (void)finalizeReplayCaptureGeneration:(NSUInteger)generation
+                               attempts:(NSUInteger)attempts {
+    if (generation != self.replayGeneration || !self.replayFinalizing)
+        return;
+    if (self.replayPendingEncodes > 0 && attempts < 20) {
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                     (int64_t)(0.1 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self = weakSelf;
+            if (!self) return;
+            [self finalizeReplayCaptureGeneration:generation
+                                         attempts:attempts + 1];
+        });
+        return;
+    }
+    [self showReplayButton];
+    [self buildReplayVideo];
 }
 
 - (NSString *)replayFileName {
