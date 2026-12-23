@@ -334,7 +334,12 @@ static NSArray<NSString *> *EZMusicVideoCaptionWrap(NSString *text,
             // Never split a composed character (emoji, accents) in half.
             cut = [piece rangeOfComposedCharacterSequencesForRange:
                 NSMakeRange(0, cut)].length;
-            if (cut >= piece.length) cut = piece.length - 1;
+            if (cut >= piece.length) {
+                // One composed character wider than the pill: emit it
+                // whole (over-wide) rather than splitting it in half.
+                cut = [piece rangeOfComposedCharacterSequenceAtIndex:0].length;
+                if (cut >= piece.length) break;
+            }
             if (current.length) { [lines addObject:current]; current = @""; }
             [lines addObject:[piece substringToIndex:cut]];
             piece = [piece substringFromIndex:cut];
@@ -370,7 +375,7 @@ static void EZDrawMusicVideoCaption(CGContextRef context, CGRect bounds,
         while (fontSize > 14.0 &&
                (lines.count > 4 ||
                 lines.count * fontSize * 1.25 > bounds.size.height * 0.34)) {
-            fontSize -= 2.0;
+            fontSize = MAX(14.0, fontSize - 2.0);
             lines = EZMusicVideoCaptionWrap(text, fontSize, maxTextWidth);
         }
         layout = @{@"lines": lines, @"fontSize": @(fontSize)};

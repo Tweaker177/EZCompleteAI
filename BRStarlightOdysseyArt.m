@@ -201,7 +201,7 @@ static void DrawMoon(CGContextRef c) {
     UIBezierPath *shadow = [UIBezierPath bezierPath];
     [shadow moveToPoint:CGPointMake(50, 16)];
     [shadow addCurveToPoint:CGPointMake(50, 84) controlPoint1:CGPointMake(55, 34) controlPoint2:CGPointMake(55, 66)];
-    [shadow addArcWithCenter:CGPointMake(50, 50) radius:34 startAngle:M_PI / 2 endAngle:-M_PI / 2 clockwise:YES];
+    [shadow addArcWithCenter:CGPointMake(50, 50) radius:34 startAngle:M_PI / 2 endAngle:-M_PI / 2 clockwise:NO];
     [shadow closePath];
     LinearFill(c, shadow, @[HX(0x1B2450, .96), HX(0x070B26, .98)], CGPointMake(50, 50), CGPointMake(84, 50));
     // Stars in the dark half.
@@ -457,7 +457,10 @@ static void DrawHatPhase(CGContextRef c, CGFloat phase) {
     // Light rays fanning out behind the star, slowly turning.
     CGContextSaveGState(c);
     CGContextTranslateCTM(c, 50, 52);
-    CGContextRotateCTM(c, phase * M_PI / 6.0);
+    // 60 degrees per cycle: the 12 rays alternate long/short, so
+    // their pattern repeats every 60 degrees, not 30 — rotating
+    // 30 snapped long rays onto short ones at the loop wrap.
+    CGContextRotateCTM(c, phase * M_PI / 3.0);
     for (int i = 0; i < 12; i++) {
         CGFloat a = i * M_PI / 6.0;
         CGFloat len = (i % 2 == 0 ? 46 : 36) + 4 * pulse;
@@ -551,7 +554,8 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
 
 + (UIImage *)imageForSymbol:(SOSymbol)symbol size:(CGSize)size {
     if (symbol < 0 || symbol >= SOSymbolCount || size.width < 1 || size.height < 1) return nil;
-    NSString *key = [NSString stringWithFormat:@"s%d-%.0fx%.0f", (int)symbol, size.width, size.height];
+    NSString *key = [NSString stringWithFormat:@"s%d-%.0fx%.0f-%d", (int)symbol, size.width, size.height,
+        UIAccessibilityIsReduceMotionEnabled() ? 1 : 0];
     UIImage *cached = [ArtCache() objectForKey:key];
     if (cached) return cached;
     // The scatter pulses: hand UIImageView an animated image (the same
@@ -602,22 +606,6 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
     NSString *key = [NSString stringWithFormat:@"card-%.0fx%.0f", size.width, size.height];
     UIImage *cached = [ArtCache() objectForKey:key];
     if (cached) return cached;
-    // The scatter pulses: hand UIImageView an animated image (the same
-    // mechanism a GIF decodes to) so it radiates wherever it lands.
-    if (symbol == SOSymbolHat && !UIAccessibilityIsReduceMotionEnabled()) {
-        NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:16];
-        UIGraphicsImageRenderer *fr = [[UIGraphicsImageRenderer alloc] initWithSize:size];
-        for (int i = 0; i < 16; i++) {
-            CGFloat phase = i / 16.0;
-            [frames addObject:[fr imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
-                CGContextScaleCTM(ctx.CGContext, size.width / 100.0, size.height / 100.0);
-                DrawHatPhase(ctx.CGContext, phase);
-            }]];
-        }
-        UIImage *animated = [UIImage animatedImageWithImages:frames duration:1.6];
-        [ArtCache() setObject:animated forKey:key];
-        return animated;
-    }
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         CGContextRef c = ctx.CGContext;
@@ -647,6 +635,11 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
     return image;
 }
 
-+ (void)purgeCache { [ArtCache() removeAllObjects]; }
++ (void)purgeCache {
+    [ArtCache() removeAllObjects];
+    // The decoded bundled tiles are the big retention (~9 MB);
+    // a memory warning must drop them too, not just the renders.
+    @synchronized (BundledSymbolImages) { [BundledSymbolImages removeAllObjects]; }
+}
 
 @end

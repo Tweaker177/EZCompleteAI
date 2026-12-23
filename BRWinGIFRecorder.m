@@ -22,6 +22,7 @@
 @property (nonatomic, strong) NSDate *replayStart;
 @property (nonatomic, assign) NSTimeInterval replayCelebrationAt;
 @property (nonatomic, assign) BOOL replayFinalizing;
+@property (nonatomic, assign) NSUInteger replayGeneration;
 @property (nonatomic, strong) NSURL *replayURL;
 @property (nonatomic, strong) UIButton *replayButton;
 @property (nonatomic, strong) UIView *replayOverlay;
@@ -42,6 +43,9 @@
 }
 
 - (void)reset {
+    // Invalidate any finalizer/build still in flight for the
+    // previous capture so it cannot act on the next one.
+    self.replayGeneration += 1;
     [self.gifButton removeFromSuperview];
     self.gifButton = nil;
     [self.replayButton removeFromSuperview];
@@ -77,7 +81,19 @@
     __weak typeof(self) weakSelf = self;
     self.replayTimer = [NSTimer scheduledTimerWithTimeInterval:0.14 repeats:YES block:^(NSTimer *timer) {
         __strong typeof(weakSelf) self = weakSelf;
-        if (!self || self.replayFrames.count >= 90) { [timer invalidate]; return; }
+        // Stop at the frame cap, past the longest replay we will
+        // ever offer, or once the machine leaves the screen —
+        // snapshot early-returns without a window, so without the
+        // window check this timer fired every 0.14s forever after
+        // leaving mid-spin, and a losing spin captured the full
+        // window with no stop path at all.
+        if (!self || self.replayFrames.count >= 90 ||
+            !self.host.viewIfLoaded.window ||
+            -[self.replayStart timeIntervalSinceNow] > 16) {
+            [timer invalidate];
+            if (self.replayTimer == timer) self.replayTimer = nil;
+            return;
+        }
         [self replaySnapshot];
     }];
 }
@@ -102,14 +118,23 @@
 /// Called from captureCelebration; a no-op when no spin capture is
 /// rolling (free-spin session totals, hosts that never began one).
 - (void)finishSpinCaptureAfterCelebration {
-    if (self.replayFinalizing || self.replayFrames.count < 8) return;
+    if (self.replayFinalizing) return;
+    if (self.replayFrames.count < 8) {
+        // Too fast to offer a replay; stop capturing instead of
+        // rolling on to the frame cap for one that never appears.
+        [self.replayTimer invalidate];
+        self.replayTimer = nil;
+        return;
+    }
     self.replayFinalizing = YES;
     self.replayCelebrationAt = -[self.replayStart timeIntervalSinceNow];
+    NSUInteger generation = self.replayGeneration;
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.6 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         __strong typeof(weakSelf) self = weakSelf;
-        if (!self || !self.replayFinalizing) return;
+        if (!self || generation != self.replayGeneration ||
+            !self.replayFinalizing) return;
         [self.replayTimer invalidate];
         self.replayTimer = nil;
         [self showReplayButton];
@@ -121,15 +146,58 @@
     return [[self.fileBaseName stringByAppendingString:@"-replay"] stringByAppendingPathExtension:@"mp4"];
 }
 
+/// Frame times with wall-clock gaps collapsed: backgrounding the
+/// app mid-spin pauses the capture timer but not the clock, so raw
+/// times can carry a minutes-long hole (and the exported PCM and
+/// in-app playback scaled with it). Gaps over 0.42s collapse to
+/// 0.42s, the whole timeline is capped at ~15s, and the celebration
+/// moment is mapped onto the collapsed timeline.
+- (NSArray<NSNumber *> *)normalizedReplayTimes:(NSArray<NSNumber *> *)times
+                               celebrationAt:(NSTimeInterval)celebrationAt
+                        mappedCelebrationAt:(NSTimeInterval *)mappedCelebrationAt {
+    NSMutableArray<NSNumber *> *normalized =
+        [NSMutableArray arrayWithCapacity:times.count];
+    NSTimeInterval offset = 0, previous = 0, mapped = celebrationAt;
+    for (NSUInteger i = 0; i < times.count; i++) {
+        NSTimeInterval t = times[i].doubleValue;
+        if (i > 0 && t - previous > 0.42) offset += (t - previous) - 0.42;
+        if (celebrationAt >= previous && celebrationAt <= t)
+            mapped = celebrationAt - offset;
+        [normalized addObject:@(t - offset)];
+        previous = t;
+    }
+    if (celebrationAt > previous) mapped = celebrationAt - offset;
+    NSTimeInterval last = normalized.lastObject.doubleValue;
+    if (last > 15.2) {
+        double scale = 15.2 / last;
+        for (NSUInteger i = 0; i < normalized.count; i++)
+            normalized[i] = @(normalized[i].doubleValue * scale);
+        mapped *= scale;
+        last = 15.2;
+    }
+    if (mappedCelebrationAt)
+        *mappedCelebrationAt = MIN(MAX(mapped, 0), last);
+    return [normalized copy];
+}
+
 /// Encodes the captured frames at their real timestamps — the spin
 /// takes as long in the replay as it took on the machine, reel stops
 /// land when they landed — brands each frame, saves to the gallery.
 - (void)buildReplayVideo {
     NSArray<NSData *> *frames = [self.replayFrames copy];
-    NSArray<NSNumber *> *times = [self.replayTimes copy];
+    NSTimeInterval mappedCelebration = 0;
+    NSArray<NSNumber *> *times = [self normalizedReplayTimes:[self.replayTimes copy]
+                                              celebrationAt:self.replayCelebrationAt
+                                       mappedCelebrationAt:&mappedCelebration];
     if (frames.count < 8) return;
+    NSUInteger generation = self.replayGeneration;
     NSString *name = [self replayFileName];
-    NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:name]];
+    // Unique temp file per build: two builds sharing one path could
+    // clobber each other, and a stale build must not resurrect its
+    // URL into the next spin's Save sheet (generation check below).
+    NSString *tempName = [NSString stringWithFormat:@"%@-%@.mp4",
+        name.stringByDeletingPathExtension, NSUUID.UUID.UUIDString];
+    NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
     [[NSFileManager defaultManager] removeItemAtURL:url error:nil];
     UIImage *first = [UIImage imageWithData:frames.firstObject];
     NSInteger width = (NSInteger)CGImageGetWidth(first.CGImage) & ~1;
@@ -152,8 +220,8 @@
     // The exported replay carries a machine music + SFX track (the
     // in-app relive re-synthesizes cues live; the file gets the same
     // timeline rendered offline into an AAC track).
-    NSTimeInterval duration = times.lastObject.doubleValue + 0.8;
-    NSTimeInterval celebrationAt = self.replayCelebrationAt;
+    NSTimeInterval duration = MIN(times.lastObject.doubleValue + 0.8, 16.0);
+    NSTimeInterval celebrationAt = MIN(mappedCelebration, MAX(0, duration - 0.8));
     AVAssetWriterInput *audioInput =
         [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio
                                            outputSettings:@{ AVFormatIDKey: @(kAudioFormatMPEG4AAC),
@@ -163,18 +231,36 @@
     audioInput.expectsMediaDataInRealTime = NO;
     BOOL hasAudio = [writer canAddInput:audioInput];
     if (hasAudio) [writer addInput:audioInput];
-    [writer startWriting];
+    if (![writer startWriting]) return;
     [writer startSessionAtSourceTime:kCMTimeZero];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSData *pcm = hasAudio ? [self replayAudioPCMWithDuration:duration
                                                     celebrationAt:celebrationAt] : nil;
         NSUInteger audioFrames = pcm.length / sizeof(float);
         __block NSUInteger audioCursor = 0;
-        void (^appendAudioUntil)(NSTimeInterval) = ^(NSTimeInterval until) {
+        __block BOOL writerFailed = NO;
+        // Never spin forever waiting on a failed writer: if the
+        // writer fails (disk full, encoder error) readyForMoreMediaData
+        // can stay NO permanently, and the old loops retained self,
+        // the frames and the PCM on a global-queue thread for good.
+        BOOL (^waitReady)(AVAssetWriterInput *) = ^BOOL(AVAssetWriterInput *writerInput) {
+            NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:10];
+            while (!writerInput.readyForMoreMediaData) {
+                if (writer.status == AVAssetWriterStatusFailed ||
+                    writer.status == AVAssetWriterStatusCancelled ||
+                    [deadline timeIntervalSinceNow] < 0) {
+                    writerFailed = YES;
+                    return NO;
+                }
+                [NSThread sleepForTimeInterval:0.01];
+            }
+            return YES;
+        };
+        BOOL (^appendAudioUntil)(NSTimeInterval) = ^BOOL(NSTimeInterval until) {
             NSUInteger target = MIN(audioFrames, (NSUInteger)(until * 44100));
             while (audioCursor < target) {
                 NSUInteger chunk = MIN((NSUInteger)4096, target - audioCursor);
-                while (!audioInput.readyForMoreMediaData) [NSThread sleepForTimeInterval:0.01];
+                if (!waitReady(audioInput)) return NO;
                 CMSampleBufferRef sample = [self audioSampleBufferFromPCM:pcm
                                                                 frameOffset:audioCursor
                                                                  frameCount:chunk];
@@ -184,10 +270,11 @@
                 }
                 audioCursor += chunk;
             }
+            return YES;
         };
         CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
         for (NSUInteger i = 0; i < frames.count; i++) {
-            while (!input.readyForMoreMediaData) [NSThread sleepForTimeInterval:0.01];
+            if (!waitReady(input)) break;
             UIImage *image = [self brandedWinFrame:[UIImage imageWithData:frames[i]]];
             if (!image) continue;
             CVPixelBufferRef buffer = NULL;
@@ -203,20 +290,23 @@
             }
             CVPixelBufferUnlockBaseAddress(buffer, 0);
             NSTimeInterval t = i < times.count ? times[i].doubleValue : i * 0.14;
-            appendAudioUntil(t);
+            if (!appendAudioUntil(t)) { CVPixelBufferRelease(buffer); break; }
             [adaptor appendPixelBuffer:buffer
                   withPresentationTime:CMTimeMakeWithSeconds(t, 600)];
             CVPixelBufferRelease(buffer);
         }
         CGColorSpaceRelease(rgb);
-        appendAudioUntil(duration);
+        if (!writerFailed) appendAudioUntil(duration);
+        if (writerFailed) { [writer cancelWriting]; return; }
         if (hasAudio) [audioInput markAsFinished];
         [input markAsFinished];
         [writer finishWritingWithCompletionHandler:^{
             if (writer.status != AVAssetWriterStatusCompleted) return;
             NSData *data = [NSData dataWithContentsOfURL:url];
             if (data) EZPhotoGallerySave(data, name);
-            dispatch_async(dispatch_get_main_queue(), ^{ self.replayURL = url; });
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (generation == self.replayGeneration) self.replayURL = url;
+            });
         }];
     });
 }
@@ -255,6 +345,7 @@
 /// timeline the in-app relive plays them.
 - (NSData *)replayAudioPCMWithDuration:(NSTimeInterval)duration
                          celebrationAt:(NSTimeInterval)celebrationAt {
+    duration = MIN(duration, 16.0);
     const double rate = 44100;
     NSUInteger total = (NSUInteger)MAX(1.0, duration * rate);
     NSMutableData *data = [NSMutableData dataWithLength:total * sizeof(float)];
@@ -446,12 +537,15 @@
     [hostView addSubview:overlay];
     self.replayOverlay = overlay;
     NSArray<NSData *> *frames = [self.replayFrames copy];
-    NSArray<NSNumber *> *times = [self.replayTimes copy];
-    NSTimeInterval celebrationAt = self.replayCelebrationAt;
+    NSTimeInterval celebrationAt = 0;
+    NSArray<NSNumber *> *times = [self normalizedReplayTimes:[self.replayTimes copy]
+                                              celebrationAt:self.replayCelebrationAt
+                                       mappedCelebrationAt:&celebrationAt];
     NSDate *playStart = [NSDate date];
     [self playCueWhoosh];
     __block NSUInteger nextClick = 0;
     __block BOOL fanfarePlayed = NO;
+    __block NSInteger lastShownIdx = -1;
     // Reel stops spread across the spin portion of the timeline.
     NSTimeInterval spinEnd = celebrationAt > 0.5 ? celebrationAt : times.lastObject.doubleValue;
     __weak typeof(self) weakSelf = self;
@@ -461,8 +555,11 @@
         NSTimeInterval t = -[playStart timeIntervalSinceNow];
         NSUInteger idx = 0;
         while (idx + 1 < times.count && times[idx + 1].doubleValue <= t) idx++;
-        UIImageView *iv = [self.replayOverlay viewWithTag:1];
-        iv.image = [UIImage imageWithData:frames[idx]];
+        if ((NSInteger)idx != lastShownIdx) {
+            lastShownIdx = (NSInteger)idx;
+            UIImageView *iv = [self.replayOverlay viewWithTag:1];
+            iv.image = [UIImage imageWithData:frames[idx]];
+        }
         while (nextClick < 5 && t >= spinEnd * (0.35 + 0.13 * nextClick)) {
             [self playCueClick:(NSInteger)nextClick];
             nextClick++;
@@ -494,7 +591,10 @@
         [self.cueEngine attachNode:node];
         [self.cueEngine connect:node to:self.cueEngine.mainMixerNode format:nil];
         node.volume = 0.5;
-        [self.cueEngine startAndReturnError:nil];
+        if (![self.cueEngine startAndReturnError:nil]) {
+            self.cueEngine = nil;
+            return nil;
+        }
         // Stash the node on the engine via associated storage is
         // overkill; one node per engine, found through outputNode
         // connections is not public — keep it simple below.
@@ -511,6 +611,7 @@
     AVAudioFrameCount count = (AVAudioFrameCount)(rate * duration);
     AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:count];
     buffer.frameLength = count;
+    if (count == 0 || !buffer.floatChannelData || !buffer.floatChannelData[0]) return;
     float *channel = buffer.floatChannelData[0];
     double phase = 0;
     for (AVAudioFrameCount i = 0; i < count; i++) {
@@ -529,9 +630,14 @@
 - (void)playCueClick:(NSInteger)index { [self scheduleToneFrom:900 - index * 90 to:500 - index * 60 duration:0.09 noise:0.15]; }
 - (void)playCueFanfare {
     NSArray<NSNumber *> *notes = @[@523.25, @659.25, @783.99, @1046.5];
+    UIView *overlay = self.replayOverlay;
     for (NSUInteger i = 0; i < notes.count; i++) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 0.13 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
+            // Closing the replay mid-arpeggio must not resurrect
+            // the cue engine and play the remaining notes over
+            // the machine.
+            if (!overlay || self.replayOverlay != overlay) return;
             [self scheduleToneFrom:notes[i].doubleValue to:notes[i].doubleValue duration:0.32 noise:0];
         });
     }
@@ -804,13 +910,21 @@
                                            (NSString *)kCVPixelBufferHeightKey: @(height) }];
     if (![writer canAddInput:input]) { if (completion) completion(nil); return; }
     [writer addInput:input];
-    [writer startWriting];
+    if (![writer startWriting]) { if (completion) completion(nil); return; }
     [writer startSessionAtSourceTime:kCMTimeZero];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         CMTime frameDuration = CMTimeMake(55, 100);
         CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
         for (NSUInteger i = 0; i < frames.count; i++) {
-            while (!input.readyForMoreMediaData) [NSThread sleepForTimeInterval:0.01];
+            // Bounded wait: a failed writer can leave
+            // readyForMoreMediaData NO forever.
+            NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:10];
+            while (!input.readyForMoreMediaData &&
+                   writer.status != AVAssetWriterStatusFailed &&
+                   writer.status != AVAssetWriterStatusCancelled &&
+                   [deadline timeIntervalSinceNow] > 0)
+                [NSThread sleepForTimeInterval:0.01];
+            if (!input.readyForMoreMediaData) break;
             CVPixelBufferRef buffer = NULL;
             if (CVPixelBufferPoolCreatePixelBuffer(NULL, adaptor.pixelBufferPool, &buffer) != kCVReturnSuccess || !buffer) break;
             CVPixelBufferLockBaseAddress(buffer, 0);
