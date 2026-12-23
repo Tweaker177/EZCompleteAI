@@ -1764,15 +1764,25 @@ static NSInteger _memoryEntryLocalScore(NSDictionary *entry, NSString *query) {
 // EZMemoryBudget is stored by ViewController from ez-chat's context
 // hints (0 / 2 / 4 / 10). Absent = 4, today's standard depth. The cap
 // counts memory lines, not blank separators.
+//
+// The stored hint is a prediction made while answering the PREVIOUS
+// turn, and the router's memory_need question asks about remembered
+// facts about the user — not about concepts from earlier turns, which
+// is what this store actually holds. Task-shaped turns therefore
+// routinely store 0, and applying that 0 as a hard cap blanked every
+// following search: Stage 2 searched, the ranker picked an entry, the
+// cap discarded it, and the log said NoMemories. Triage has already
+// decided the current turn needs context and the ranker has already
+// filtered for relevance by the time the cap runs, so the floor is 1:
+// "none" now means at most the single best memory, never a blackout.
 static NSInteger _EZMemoryBudget(void) {
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     if ([d objectForKey:@"EZMemoryBudget"] == nil) return 4;
-    return MAX(0, [d integerForKey:@"EZMemoryBudget"]);
+    return MAX(1, [d integerForKey:@"EZMemoryBudget"]);
 }
 static NSString *_EZCapMemoryLines(NSString *block) {
     if (!block) return @"";
     NSInteger budget = _EZMemoryBudget();
-    if (budget == 0) return @"";
     if (block.length == 0) return block;
     NSArray<NSString *> *lines = [block componentsSeparatedByString:@"\n"];
     NSMutableArray<NSString *> *memories = [NSMutableArray array];
@@ -1785,7 +1795,7 @@ static NSString *_EZCapMemoryLines(NSString *block) {
             componentsJoinedByString:@"\n"];
 }
 
-static NSString *_EZThreadSearchMemoryImpl(NSString *searchQuery, NSString *jwtToken) {
+static NSString *_EZThreadSearchMemoryImpl(NSString *searchQuery, NSString *jwtToken, NSString *currentChatKey) {
     NSArray<NSDictionary *> *allEntries = _loadMemoryEntries();
     if (allEntries.count == 0) {
         EZLog(EZLogLevelInfo, @"MEMORY", @"Search: memory store is empty");
@@ -1801,9 +1811,18 @@ static NSString *_EZThreadSearchMemoryImpl(NSString *searchQuery, NSString *jwtT
     NSMutableArray<NSDictionary *> *scoredEntries = [NSMutableArray array];
     for (NSDictionary *entry in allEntries) {
         NSInteger score = _memoryEntryLocalScore(entry, searchQuery ?: @"");
+        // Same-chat entries are where prior-turn concepts live ("do the
+        // poker grind one now" refers to a concept named earlier in this
+        // thread, possibly in words the summary rephrased). Boost them
+        // past a single keyword hit so they reach the ranker; the ranker
+        // still returns 0 when none of them is actually relevant.
+        BOOL sameChat = currentChatKey.length > 0 &&
+            [_safeString(entry[@"chatKey"]) isEqualToString:currentChatKey];
+        if (sameChat) score += 12;
         [scoredEntries addObject:@{
             @"entry": entry,
-            @"score": @(score)
+            @"score": @(score),
+            @"sameChat": @(sameChat)
         }];
     }
 
@@ -1819,17 +1838,39 @@ static NSString *_EZThreadSearchMemoryImpl(NSString *searchQuery, NSString *jwtT
         return indexB > indexA ? NSOrderedDescending : NSOrderedAscending;
     }];
 
-    // Keep only the top N candidates.
-    NSInteger candidateCount  = MIN(kMemorySearchCandidateLimit, (NSInteger)scoredEntries.count);
-    NSArray  *topCandidates   = [scoredEntries subarrayWithRange:NSMakeRange(0, (NSUInteger)candidateCount)];
+    // Keep only the top N candidates that scored above zero. Zero-score
+    // entries used to fill the list up to the limit, so the ranker read
+    // a dozen lines of which most were unrelated recent summaries.
+    NSMutableArray<NSDictionary *> *topCandidates = [NSMutableArray array];
+    for (NSDictionary *scored in scoredEntries) {
+        if ([scored[@"score"] integerValue] <= 0) break;  // sorted descending
+        [topCandidates addObject:scored];
+        if ((NSInteger)topCandidates.count >= kMemorySearchCandidateLimit) break;
+    }
+
+    // Guarantee the best same-chat summaries a candidate slot
+    // even when keyword matches from other chats fill the list — a
+    // prior-turn reference is same-chat by definition. They displace
+    // the lowest-scoring candidates, never grow the list past the cap.
+    if (currentChatKey.length > 0) {
+        NSInteger guaranteed = 0;
+        for (NSDictionary *scored in scoredEntries) {
+            if (guaranteed >= 3) break;
+            if (![scored[@"sameChat"] boolValue]) continue;
+            guaranteed++;
+            if ([topCandidates containsObject:scored]) continue;
+            if ((NSInteger)topCandidates.count >= kMemorySearchCandidateLimit) {
+                [topCandidates removeLastObject];
+            }
+            [topCandidates addObject:scored];
+        }
+    }
 
     // v7.0 fix: bail early if NOTHING scored above zero — returning random
     // recent memories when there's no keyword overlap just pollutes the context.
-    BOOL anyPositive = NO;
-    for (NSDictionary *scored in topCandidates) {
-        if ([scored[@"score"] integerValue] > 0) { anyPositive = YES; break; }
-    }
-    if (!anyPositive) {
+    // (Same-chat entries score above zero by construction, so a thread
+    // with any summarized prior turn always reaches the ranker.)
+    if (topCandidates.count == 0) {
         EZLog(EZLogLevelInfo, @"MEMORY", @"Search: no keyword overlap found — returning empty result");
         return @"";
     }
@@ -1840,11 +1881,11 @@ static NSString *_EZThreadSearchMemoryImpl(NSString *searchQuery, NSString *jwtT
         NSDictionary *entry    = scored[@"entry"];
         NSString *timestamp    = _safeString(entry[@"timestamp"]);
         NSString *summary      = _safeString(entry[@"summary"]);
-        NSString *chatKey      = _safeString(entry[@"chatKey"]);
+        NSString *entryChatKey = _safeString(entry[@"chatKey"]);
         NSArray  *attachments  = _safeArray(entry[@"attachmentPaths"]);
 
-        NSString *keyTag = chatKey.length > 0
-            ? [NSString stringWithFormat:@" [chatKey=%@]", chatKey] : @"";
+        NSString *keyTag = entryChatKey.length > 0
+            ? [NSString stringWithFormat:@" [chatKey=%@]", entryChatKey] : @"";
 
         NSMutableString *attachTag = [NSMutableString string];
         for (id obj in attachments) {
@@ -1973,11 +2014,16 @@ NSString *EZThreadStoreDir(void) {
 // Converts a threadID into a safe file path by replacing characters that are
 // illegal or inconvenient in file names. Appends ".json" extension.
 //   "2025-04-14T09:30:00" → ".../EZThreads/2025-04-14T09-30-00.json"
-// Public entry point (helpers.h): the ranked block, capped to the
-// current Decisions memory budget. A budget of 0 returns @"" and the
-// callers treat that exactly like "no memories found".
+// Public entry points (helpers.h): the ranked block, capped to the
+// current Decisions memory budget (floored at 1 — see _EZMemoryBudget).
+// The InChat variant also boosts and guarantees candidate slots for
+// summaries from the current thread, where prior-turn concepts live.
+NSString *EZThreadSearchMemoryInChat(NSString *searchQuery, NSString *jwtToken, NSString *chatKey) {
+    return _EZCapMemoryLines(_EZThreadSearchMemoryImpl(searchQuery, jwtToken, chatKey));
+}
+
 NSString *EZThreadSearchMemory(NSString *searchQuery, NSString *jwtToken) {
-    return _EZCapMemoryLines(_EZThreadSearchMemoryImpl(searchQuery, jwtToken));
+    return EZThreadSearchMemoryInChat(searchQuery, jwtToken, nil);
 }
 
 static NSString *_threadFilePath(NSString *threadID) {
@@ -3354,7 +3400,7 @@ static void _analyzePromptForContextWithImagesImpl(NSString *userPrompt,
         NSString *queryString = [searchQuery copy];
         EZLogf(EZLogLevelInfo, @"TRIAGE",
                @"Memory search\nQUERY:\n%@", EZLogRedactedString(queryString ?: @""));
-        NSString *rankedMemories = EZThreadSearchMemory(queryString, jwtToken);
+        NSString *rankedMemories = EZThreadSearchMemoryInChat(queryString, jwtToken, chatKey);
         EZLogf(EZLogLevelInfo, @"TRIAGE",
                @"MEMORIES:\n%@",
                rankedMemories.length ? EZLogRedactedString(rankedMemories) : @"(none found)");
@@ -3362,6 +3408,8 @@ static void _analyzePromptForContextWithImagesImpl(NSString *userPrompt,
                            rankedMemories.length > 0 ? @"MemoriesFound" : @"NoMemories",
                            @{@"search_query": queryString ?: @"",
                              @"found": rankedMemories.length > 0 ? @"yes" : @"no",
+                             @"memory_budget": @(_EZMemoryBudget()),
+                             @"same_chat": chatKey.length > 0 ? @"yes" : @"no",
                              @"ranked_memories": rankedMemories ?: @""});
 
         if (rankedMemories.length == 0) {
@@ -3376,6 +3424,14 @@ static void _analyzePromptForContextWithImagesImpl(NSString *userPrompt,
 
         // ── STAGE 3: MEMORY RANKER ───────────────────────────────────────────
         EZLog(EZLogLevelInfo, @"TRIAGE", @"Stage 3 — memory ranker...");
+
+        // Direct NEEDS_CONTEXT never fetched recent turns (only the
+        // UNCERTAIN re-eval did), so the ranker judged prior-turn
+        // references like "the poker grind one" with no prior turns in
+        // view. Local thread read, no API call.
+        if (recentTurnsText.length == 0 && chatKey.length > 0) {
+            recentTurnsText = _formatRecentTurns(chatKey, MAX(3, kTriageUncertainTurnFetch));
+        }
 
         NSDictionary *rankerResult = _runMemoryRanker(helperPrompt, recentTurnsText, rankedMemories, imageDataURLs, jwtToken);
 
