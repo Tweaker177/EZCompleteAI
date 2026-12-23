@@ -1401,12 +1401,12 @@ static UIImage *SOParticleImage(BOOL coin) {
     [self stopReelLoops];
     CGFloat s = _cellSize;
     double stopAt[SO_REELS];
-    double t = 1.05;
+    double t = 0.7;
     int hatsBefore = 0;
     for (int r = 0; r < SO_REELS; r++) {
         if (r > 0) {
-            t += 0.45;
-            if (hatsBefore >= 2 && hatsBefore < SO_MAX_SCATTERS) t += 0.8;
+            t += 0.30;
+            if (hatsBefore >= 2 && hatsBefore < SO_MAX_SCATTERS) t += 0.65;
         }
         stopAt[r] = t;
         hatsBefore += _hatsOnReel[r];
@@ -1420,7 +1420,7 @@ static UIImage *SOParticleImage(BOOL coin) {
         CGRect end = CGRectMake(0, -s, s, start.size.height);
         CGRect over = CGRectOffset(end, 0, s * 0.12);
         strip.frame = start;
-        [UIView animateWithDuration:stopAt[r] delay:r * 0.05 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{
+        [UIView animateWithDuration:stopAt[r] delay:r * 0.035 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{
             strip.frame = over;
         } completion:^(BOOL finished) {
             [UIView animateWithDuration:0.12 delay:0 options:UIViewAnimationOptionCurveEaseInOut animations:^{ strip.frame = end; } completion:nil];
