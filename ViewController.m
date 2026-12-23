@@ -1179,6 +1179,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, strong) NSArray<NSDictionary *> *threadExportManifestCache;
 @property (nonatomic, strong) NSIndexSet *threadExportManifestCacheIndexes;
 @property (nonatomic, copy) NSString *threadExportManifestCacheKey;
+@property (nonatomic, assign) BOOL threadExportZipInFlight;
 @property (nonatomic, strong) UIView        *threadActionOverlay;
 @property (nonatomic, strong) UILabel       *threadCardDetailLabel;
 @property (nonatomic, strong) UIButton      *textToSpeechButton;
@@ -2236,17 +2237,21 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                 ? msg[@"_text"] : nil;
             NSString *stepKind = [msg[@"_kind"] isKindOfClass:[NSString class]]
                 ? msg[@"_kind"] : nil;
+            BOOL groupedOnRestore = NO;
             if (systemText.length > 0 &&
                 ([stepKind isEqualToString:@"turn"] ||
                  [stepKind isEqualToString:@"thinking"])) {
                 // A step that was grouped live goes back into its turn's
-                // details row, in the same position, collapsed.
-                [self ez_recordTurnStepText:systemText
+                // details row, in the same position, collapsed. Past
+                // the 80-step cap it falls through to a standalone
+                // chip instead of vanishing on restore.
+                groupedOnRestore = [self ez_recordTurnStepText:systemText
                                        kind:stepKind
                                   timestamp:[msg[@"_timestamp"] isKindOfClass:[NSString class]]
                                       ? msg[@"_timestamp"] : @""
                                     persist:NO];
-            } else if (systemText.length > 0) {
+            }
+            if (!groupedOnRestore && systemText.length > 0) {
                 if ([systemText containsString:@"[CODE:"]) {
                     [self addMessageSegments:systemText defaultRole:@"system"];
                 } else {
@@ -9601,9 +9606,14 @@ static NSString *EZThreadExportTimestampNow(void) {
                 NSMutableArray<NSString *> *lines = [NSMutableArray array];
                 for (NSString *rawLine in [text componentsSeparatedByString:@"\n"]) {
                     if (rawLine.length == 0) { [lines addObject:@" "]; continue; }
-                    for (NSUInteger offset = 0; offset < rawLine.length; offset += 78) {
+                    for (NSUInteger offset = 0; offset < rawLine.length; ) {
                         NSUInteger length = MIN((NSUInteger)78, rawLine.length - offset);
+                        // Never slice a composed character in half.
+                        length = [rawLine rangeOfComposedCharacterSequencesForRange:
+                            NSMakeRange(offset, length)].length;
+                        if (length == 0) length = 1;
                         [lines addObject:[rawLine substringWithRange:NSMakeRange(offset, length)]];
+                        offset += length;
                     }
                 }
                 if (lines.count == 0) [lines addObject:@" "];
@@ -9735,6 +9745,16 @@ static NSString *EZThreadExportTimestampNow(void) {
 - (void)performThreadExportBundleWithName:(NSString *)name
                                      text:(NSString *)text
                                  manifest:(NSString *)manifest {
+    // Compression is async now, so a double-tap could start two
+    // zips writing the same path and vend a truncated file. One
+    // bundle at a time; the action buttons dim until it lands.
+    if (self.threadExportZipInFlight) return;
+    self.threadExportZipInFlight = YES;
+    NSArray<UIButton *> *exportButtons = self.threadSelectionActionButtons;
+    for (UIButton *button in exportButtons) {
+        button.enabled = NO;
+        button.alpha = 0.38;
+    }
     NSString *base = [[self threadExportFilenameFromName:name extension:@"zip"]
         stringByDeletingPathExtension];
     NSString *staging = [NSTemporaryDirectory()
@@ -9780,6 +9800,7 @@ static NSString *EZThreadExportTimestampNow(void) {
     // Compressing songs/videos can take seconds and hundreds of MB;
     // never on the main thread, where it froze the app until done.
     NSArray<NSDictionary *> *zipEntries = [entries copy];
+    __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSFileManager *bgFM = [NSFileManager defaultManager];
         [bgFM removeItemAtURL:zipURL error:nil];
@@ -9794,6 +9815,13 @@ static NSString *EZThreadExportTimestampNow(void) {
         }
         [bgFM removeItemAtPath:staging error:nil];
         dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self = weakSelf;
+            if (!self) return;
+            self.threadExportZipInFlight = NO;
+            for (UIButton *button in exportButtons) {
+                button.enabled = YES;
+                button.alpha = 1.0;
+            }
             if (!ok) {
                 // Never lose the export to a zip failure: PDF + files.
                 [self performThreadExportFormat:@"pdf" name:name];
@@ -9801,11 +9829,25 @@ static NSString *EZThreadExportTimestampNow(void) {
             }
             UIActivityViewController *share = [[UIActivityViewController alloc]
                 initWithActivityItems:@[zipURL] applicationActivities:nil];
+            // The user may have dismissed selection or stacked
+            // another sheet while the zip ran: present from the
+            // topmost controller still in a window, anchored to
+            // the selection bar only while it is on screen.
+            UIViewController *presenter = self;
+            while (presenter.presentedViewController)
+                presenter = presenter.presentedViewController;
+            if (!presenter.view.window) return;
             if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) {
-                share.popoverPresentationController.sourceView = self.threadSelectionBar;
-                share.popoverPresentationController.sourceRect = self.threadSelectionBar.bounds;
+                UIView *anchor = self.threadSelectionBar.window
+                    ? self.threadSelectionBar : presenter.view;
+                share.popoverPresentationController.sourceView = anchor;
+                share.popoverPresentationController.sourceRect =
+                    anchor == presenter.view
+                        ? CGRectMake(CGRectGetMidX(anchor.bounds),
+                                     CGRectGetMidY(anchor.bounds), 1, 1)
+                        : anchor.bounds;
             }
-            [self presentViewController:share animated:YES completion:nil];
+            [presenter presentViewController:share animated:YES completion:nil];
         });
     });
 }
@@ -13362,7 +13404,47 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     // Record the line actually shown, in order, into the turn's
     // details — the same words the user just read while waiting.
     // Cycling repeats are deduped in ez_recordTurnStepText:.
-    [self ez_recordTurnStepText:statusText kind:@"thinking" timestamp:nil persist:YES];
+    BOOL recordedStep = [self ez_recordTurnStepText:statusText
+                                               kind:@"thinking"
+                                          timestamp:nil
+                                            persist:YES];
+    if (!recordedStep && statusText.length > 0 &&
+        !self.ez_restoringThread && self.activeThread && self.chatContext) {
+        // Past the 80-step cap the grouped record refuses the line;
+        // persist it standalone (no _kind, so restore shows a chip)
+        // instead of dropping it — once per distinct line this turn,
+        // since the banner cycles its set.
+        BOOL alreadyPersisted = NO;
+        for (NSDictionary *event in [self.chatContext reverseObjectEnumerator]) {
+            if (![event isKindOfClass:[NSDictionary class]]) continue;
+            NSString *eventRole = [event[@"role"] isKindOfClass:[NSString class]]
+                ? event[@"role"] : nil;
+            if ([eventRole isEqualToString:@"user"]) break;
+            NSString *eventText = [event[@"_text"] isKindOfClass:[NSString class]]
+                ? event[@"_text"] : nil;
+            if ([eventRole isEqualToString:@"_ui_system"] &&
+                ![event[@"_kind"] isKindOfClass:[NSString class]] &&
+                [eventText isEqualToString:statusText]) {
+                alreadyPersisted = YES;
+                break;
+            }
+        }
+        if (!alreadyPersisted) {
+            static NSDateFormatter *stepFmt;
+            static dispatch_once_t stepOnce;
+            dispatch_once(&stepOnce, ^{
+                stepFmt = [[NSDateFormatter alloc] init];
+                stepFmt.dateFormat = @"MMM d, h:mm a";
+            });
+            [self.chatContext addObject:@{
+                @"role": @"_ui_system",
+                @"_text": statusText,
+                @"_timestamp": [stepFmt stringFromDate:[NSDate date]],
+                @"_uiOnly": @YES,
+            }];
+            [self ez_scheduleSystemMessageSave];
+        }
+    }
     if (self.statusBannerIsChatWait) {
         // Keep the current line on the view controller (the thinking
         // cell may be off-screen or not created yet; it reads this when

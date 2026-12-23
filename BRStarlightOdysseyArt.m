@@ -201,7 +201,7 @@ static void DrawMoon(CGContextRef c) {
     UIBezierPath *shadow = [UIBezierPath bezierPath];
     [shadow moveToPoint:CGPointMake(50, 16)];
     [shadow addCurveToPoint:CGPointMake(50, 84) controlPoint1:CGPointMake(55, 34) controlPoint2:CGPointMake(55, 66)];
-    [shadow addArcWithCenter:CGPointMake(50, 50) radius:34 startAngle:M_PI / 2 endAngle:-M_PI / 2 clockwise:YES];
+    [shadow addArcWithCenter:CGPointMake(50, 50) radius:34 startAngle:M_PI / 2 endAngle:-M_PI / 2 clockwise:NO];
     [shadow closePath];
     LinearFill(c, shadow, @[HX(0x1B2450, .96), HX(0x070B26, .98)], CGPointMake(50, 50), CGPointMake(84, 50));
     // Stars in the dark half.
@@ -457,7 +457,10 @@ static void DrawHatPhase(CGContextRef c, CGFloat phase) {
     // Light rays fanning out behind the star, slowly turning.
     CGContextSaveGState(c);
     CGContextTranslateCTM(c, 50, 52);
-    CGContextRotateCTM(c, phase * M_PI / 6.0);
+    // 60 degrees per cycle: the 12 rays alternate long/short, so
+    // their pattern repeats every 60 degrees, not 30 — rotating
+    // 30 snapped long rays onto short ones at the loop wrap.
+    CGContextRotateCTM(c, phase * M_PI / 3.0);
     for (int i = 0; i < 12; i++) {
         CGFloat a = i * M_PI / 6.0;
         CGFloat len = (i % 2 == 0 ? 46 : 36) + 4 * pulse;
@@ -642,6 +645,11 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
     return image;
 }
 
-+ (void)purgeCache { [ArtCache() removeAllObjects]; }
++ (void)purgeCache {
+    [ArtCache() removeAllObjects];
+    // The decoded bundled tiles are the big retention (~9 MB);
+    // a memory warning must drop them too, not just the renders.
+    @synchronized (BundledSymbolImages) { [BundledSymbolImages removeAllObjects]; }
+}
 
 @end

@@ -491,7 +491,6 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     if (self.spinning) return;
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     if (!EZAuthManager.shared.isLoggedIn) { [self alert:NSLocalizedString(@"BRSlot.Error.SignInTitle", nil) message:NSLocalizedString(@"BRSlot.Error.SignInToSpin", nil)]; return; }
-    [self.winGIF beginSpinCapture];
     if (self.freeSpinsRemaining > 0) {
         self.spinning = YES; self.spinButton.enabled = self.autoSpinActive; self.customizeButton.enabled = NO;
         self.messageLabel.text = NSLocalizedString(@"BRSlot.Classic.SpinningFree", nil);
@@ -549,6 +548,11 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 }
 
 - (void)beginConfirmedSpinWithWager:(NSInteger)wager {
+    // Capture starts only once the spin is confirmed: beginning it in
+    // fireSpin meant an insufficient-balance rejection still reset
+    // (removing the previous win's Save/Replay pills) and then
+    // captured the idle machine behind the coin store.
+    [self.winGIF beginSpinCapture];
     [self stopWinCelebration];
     [self playTheme:@"brainrot-theme1"];
     self.placeholderAnimationID += 1;

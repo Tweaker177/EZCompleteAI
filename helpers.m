@@ -1690,10 +1690,12 @@ static NSString *_EZThreadSearchMemoryImpl(NSString *searchQuery, NSString *jwtT
         // still returns 0 when none of them is actually relevant.
         BOOL sameChat = currentChatKey.length > 0 &&
             [_safeString(entry[@"chatKey"]) isEqualToString:currentChatKey];
+        NSInteger rawScore = score;
         if (sameChat) score += 12;
         [scoredEntries addObject:@{
             @"entry": entry,
             @"score": @(score),
+            @"rawScore": @(rawScore),
             @"sameChat": @(sameChat)
         }];
     }
@@ -1732,7 +1734,19 @@ static NSString *_EZThreadSearchMemoryImpl(NSString *searchQuery, NSString *jwtT
             guaranteed++;
             if ([topCandidates containsObject:scored]) continue;
             if ((NSInteger)topCandidates.count >= kMemorySearchCandidateLimit) {
-                [topCandidates removeLastObject];
+                // Displace the lowest-ranked candidate that is not
+                // itself same-chat: guaranteed entries are appended
+                // last, so removeLastObject evicted the previously
+                // guaranteed (better) summary on the next pass.
+                BOOL displaced = NO;
+                for (NSInteger i = (NSInteger)topCandidates.count - 1; i >= 0; i--) {
+                    if (![topCandidates[(NSUInteger)i][@"sameChat"] boolValue]) {
+                        [topCandidates removeObjectAtIndex:(NSUInteger)i];
+                        displaced = YES;
+                        break;
+                    }
+                }
+                if (!displaced) continue;
             }
             [topCandidates addObject:scored];
         }
@@ -1842,11 +1856,17 @@ static NSString *_EZThreadSearchMemoryImpl(NSString *searchQuery, NSString *jwtT
                       @{@"candidate_count": @(candidateLines.count)});
 
     // Ranker failed or returned empty — use the top 3 keyword results as a fallback.
+    // Only lines with real keyword overlap qualify: same-chat entries
+    // reach the candidate list on the +12 boost alone, and injecting
+    // them unranked would present zero-relevance summaries as memories.
     if (trimmed.length == 0) {
         EZLog(EZLogLevelWarning, @"MEMORY", @"Stage 2 ranker failed — using Stage 1 keyword results");
-        NSInteger fallbackCount = MIN(3, (NSInteger)candidateLines.count);
-        return [[candidateLines subarrayWithRange:NSMakeRange(0, (NSUInteger)fallbackCount)]
-                    componentsJoinedByString:@"\n"];
+        NSMutableArray<NSString *> *fallback = [NSMutableArray array];
+        for (NSUInteger i = 0; i < candidateLines.count && fallback.count < 3; i++) {
+            if ([topCandidates[i][@"rawScore"] integerValue] > 0)
+                [fallback addObject:candidateLines[i]];
+        }
+        return [fallback componentsJoinedByString:@"\n"];
     }
 
     // A lone "0" means the ranker found nothing relevant.
