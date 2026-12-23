@@ -2038,7 +2038,7 @@ NSString *EZThreadStoreDir(void) {
 // current Decisions memory budget (floored at 1 — see _EZMemoryBudget).
 // The InChat variant also boosts and guarantees candidate slots for
 // summaries from the current thread, where prior-turn concepts live.
-NSString *EZThreadSearchMemoryInChat(NSString *searchQuery, NSString *jwtToken, NSString *chatKey) {
+NSString *EZThreadSearchMemoryInChat(NSString *searchQuery, NSString *jwtToken, NSString * _Nullable chatKey) {
     return _EZCapMemoryLines(_EZThreadSearchMemoryImpl(searchQuery, jwtToken, chatKey));
 }
 
