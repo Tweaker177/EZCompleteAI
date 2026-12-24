@@ -1534,10 +1534,12 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @interface ViewController (EZChatTTSPlayback) <AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate>
 @end
 
-// Promo announcement card: a stylized, server-driven announcement
-// (app_promos) with a wordmark header, title, body, one link button and
-// a dismiss. Deliberately not a UIAlertController: short-window offers
-// get the app's own look. Presented by ez_presentPromoAnnouncementIfNeeded.
+// Announcement card: a stylized, server-driven announcement with a
+// wordmark header, title, body, one primary button and a dismiss.
+// Deliberately not a UIAlertController: login offers (app_promos and
+// the store sale) get the app's own look. Presented by
+// ez_presentPromoAnnouncementIfNeeded and
+// ez_presentStoreSaleAnnouncementIfNeeded.
 @interface EZPromoCardViewController : UIViewController
 @property (nonatomic, copy) NSString *promoTitle;
 @property (nonatomic, copy) NSString *promoBody;
@@ -1546,6 +1548,9 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, strong) NSArray *promoTiers;
 @property (nonatomic, copy) NSString *promoID;
 @property (nonatomic, copy) void (^onLinkTapped)(void);
+// In-app primary action (e.g. open the store). When set, it runs after
+// the card dismisses instead of opening actionURL.
+@property (nonatomic, copy) void (^onPrimaryTapped)(void);
 @end
 
 @implementation EZPromoCardViewController
@@ -1557,6 +1562,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     UIView *card = [[UIView alloc] init];
     card.backgroundColor = [EZTheme cardColor];
     card.layer.cornerRadius = 20;
+    card.layer.borderWidth = 1;
+    card.layer.borderColor = [[EZTheme goldColor] colorWithAlphaComponent:0.35].CGColor;
     card.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:card];
 
@@ -1585,8 +1592,9 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     [primary setTitle:self.buttonTitle forState:UIControlStateNormal];
     [primary setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
     primary.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
-    primary.backgroundColor = [EZTheme goldColor];
+    [primary setBackgroundImage:[EZTheme primaryGradientImage] forState:UIControlStateNormal];
     primary.layer.cornerRadius = 12;
+    primary.clipsToBounds = YES;
     [primary addTarget:self action:@selector(primaryTapped) forControlEvents:UIControlEventTouchUpInside];
 
     UIButton *secondary = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -1600,7 +1608,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         id tier = self.promoTiers[(NSUInteger)i];
         if ([tier isKindOfClass:[NSDictionary class]]) [cardViews addObject:[self tierLabelForTier:tier index:i]];
     }
-    [cardViews addObjectsFromArray:@[bodyLabel, primary, secondary]];
+    if (self.promoBody.length) [cardViews addObject:bodyLabel];
+    [cardViews addObjectsFromArray:@[primary, secondary]];
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:cardViews];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.spacing = 12;
@@ -1641,9 +1650,11 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 
 - (void)primaryTapped {
     NSURL *url = self.actionURL;
+    void (^primaryAction)(void) = self.onPrimaryTapped;
     if (self.onLinkTapped) self.onLinkTapped();
     [self dismissViewControllerAnimated:YES completion:^{
-        if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
+        if (primaryAction) primaryAction();
+        else if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
     }];
 }
 
@@ -13260,15 +13271,27 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         NSString *title  = [sale[@"title"] isKindOfClass:[NSString class]] ? sale[@"title"] : nil;
         NSString *body   = [sale[@"body"] isKindOfClass:[NSString class]] ? sale[@"body"] : nil;
         if (title.length == 0) return;
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
-                                                                       message:body
-                                                                preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".ShopNow", nil) style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction *action) {
-            [self presentCoinStoreForFeature:nil];
-        }]];
-        [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".NotNow", nil) style:UIAlertActionStyleCancel handler:nil]];
-        [self presentViewController:alert animated:YES completion:nil];
+        // Annual sales ship an empty body; say what the sale is in the
+        // app's own words instead of leaving the card bare.
+        NSDictionary *annualPrices = [sale[@"annual_prices"] isKindOfClass:[NSDictionary class]]
+            ? sale[@"annual_prices"] : nil;
+        if (body.length == 0 && annualPrices.count) {
+            body = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Upsell.MessageAnnualSale", nil,
+                [NSBundle mainBundle],
+                @"Pay annually and save 75% compared with monthly billing.",
+                @"Pay yearly and save 75% vs monthly message while an annual sale is live");
+        }
+        // Styled announcement card, same as the promo card — never a
+        // stock UIAlertController for a login offer.
+        EZPromoCardViewController *card = [[EZPromoCardViewController alloc] init];
+        card.promoTitle = title;
+        card.promoBody = body;
+        card.buttonTitle = NSLocalizedString(@".ShopNow", nil);
+        __weak typeof(self) weakSelf = self;
+        card.onPrimaryTapped = ^{ [weakSelf presentCoinStoreForFeature:nil]; };
+        card.modalPresentationStyle = UIModalPresentationOverFullScreen;
+        card.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
+        [self presentViewController:card animated:YES completion:nil];
     });
 }
 
