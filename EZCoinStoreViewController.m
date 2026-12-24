@@ -274,7 +274,6 @@ static NSString *const kTierUltra    = @"ultra";
 
 static NSString *const kTierBasicWeekly = @"basic_weekly";
 
-static NSString *const kTierBasicAnnual = @"basic_annual";
 
 static NSString *const kTierPower = @"power";
 
@@ -1223,9 +1222,11 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
     } else if (item.type == EZStoreItemTypeSubscription) {
 
-        NSString *subscribeTitle = item.priceString.length > 0
-            ? item.priceString
-            : NSLocalizedString(@"EZCoinStore.Subscribe", @"Subscribe button title");
+        NSString *subscribeTitle = item.primaryTermButtonTitle.length > 0
+            ? item.primaryTermButtonTitle
+            : (item.priceString.length > 0
+                ? item.priceString
+                : NSLocalizedString(@"EZCoinStore.Subscribe", @"Subscribe button title"));
         [self.actionButton setTitle:subscribeTitle forState:UIControlStateNormal];
 
         self.actionButton.backgroundColor = EZStoreSkyColor();
@@ -4344,14 +4345,12 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
     }
 
-    // Basic, Standard, Pro, Ultra, Power, and Enterprise all offer an
+    // Standard, Pro, Ultra, Power, and Enterprise offer an
     // annual option at signup time via an upsell interstitial, rather
     // than as separate store rows (see buildItems). Everything else
     // proceeds straight to checkout as before.
     if (item.type == EZStoreItemTypeSubscription &&
-        ([item.planOrPackageID isEqualToString:kTierBasic]     ||
-         [item.planOrPackageID isEqualToString:kTierBasicWeekly] ||
-         [item.planOrPackageID isEqualToString:kTierStandard]  ||
+        ([item.planOrPackageID isEqualToString:kTierStandard]  ||
          [item.planOrPackageID isEqualToString:kTierPro]       ||
          [item.planOrPackageID isEqualToString:kTierUltra]     ||
          [item.planOrPackageID isEqualToString:kTierPower]     ||
@@ -4411,19 +4410,6 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 - (NSDictionary *)annualConfigForMonthlyTier:(NSString *)monthlyTier {
 
     NSDictionary *upsellConfig = @{
-        // Basic Annual is $15/year year-round (400 coins/month drip,
-        // auto-renews at $15 unless cancelled) — 75% under 12 x $5
-        // monthly, so the sale price and the regular price are the same.
-        // Both Basic card ids resolve to it: legacy monthly subscribers
-        // see the basic card, everyone else basic_weekly.
-        kTierBasic: @{
-            @"annualTier":  kTierBasicAnnual,
-            @"tierTitle": NSLocalizedString(@"EZCoinStore.Tier.Basic", @"Basic tier name"), @"monthlyPrice": @"$5.00", @"annualPrice": @"$15.00", @"savings": @"$45",
-        },
-        kTierBasicWeekly: @{
-            @"annualTier":  kTierBasicAnnual,
-            @"tierTitle": NSLocalizedString(@"EZCoinStore.Tier.Basic", @"Basic tier name"), @"monthlyPrice": @"$5.00", @"annualPrice": @"$15.00", @"savings": @"$45",
-        },
         kTierStandard: @{
             @"annualTier":  kTierStandardAnnual,
             @"tierTitle": NSLocalizedString(@"EZCoinStore.Tier.Standard", @"Standard tier name"), @"monthlyPrice": @"$10.00", @"annualPrice": @"$89.99", @"savings": @"$30",
@@ -4457,9 +4443,6 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     // prices return on their own when the window ends.
     NSDictionary *annualPrices = EZCachedActiveStoreSale()[@"annual_prices"];
     id salePrice = [annualPrices isKindOfClass:[NSDictionary class]] ? annualPrices[monthlyTier] : nil;
-    if (![salePrice isKindOfClass:[NSNumber class]] && [monthlyTier isEqualToString:kTierBasicWeekly]) {
-        salePrice = [annualPrices isKindOfClass:[NSDictionary class]] ? annualPrices[kTierBasic] : nil;
-    }
     if ([salePrice isKindOfClass:[NSNumber class]]) {
         double monthly = [[config[@"monthlyPrice"] stringByReplacingOccurrencesOfString:@"$" withString:@""] doubleValue];
         double yearly  = [salePrice doubleValue];
@@ -4505,22 +4488,12 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
     NSString *annualTier       = config[@"annualTier"];
     NSString *title = [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.Upsell.AnnualTitleFormat", @"Annual offer title"), config[@"tierTitle"]];
-    BOOL isBasicWeekly = [monthlyTier isEqualToString:kTierBasicWeekly];
-    NSString *monthlyButtonText = isBasicWeekly
-        ? [NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"EZCoinStore.Upsell.WeeklyButtonFormat", nil, [NSBundle mainBundle], @"%@/wk", @"Weekly option button in the annual upsell"), @"$4.99"]
-        : [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.Upsell.MonthlyButtonFormat", @"Monthly option button"), config[@"monthlyPrice"]];
-    // The promo button copy ("2 More Months Free") is calibrated for the
-    // 25%-off annual tiers against a promo monthly signup. Basic Annual
-    // is 75% under monthly year-round, so it always takes the plain
-    // save-$X button, sale or not.
-    BOOL isBasicTier = isBasicWeekly || [monthlyTier isEqualToString:kTierBasic];
-    NSString *annualButtonText = (self.isPromoActive && !isBasicTier)
+    NSString *monthlyButtonText = [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.Upsell.MonthlyButtonFormat", @"Monthly option button"), config[@"monthlyPrice"]];
+    NSString *annualButtonText = self.isPromoActive
         ? [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.Upsell.AnnualButtonPromoFormat", @"Annual promotional option button"), config[@"annualPrice"]]
         : [NSString stringWithFormat:NSLocalizedString(@"EZCoinStore.Upsell.AnnualButtonFormat", @"Annual option button"), config[@"annualPrice"], config[@"savings"]];
 
-    // Basic Annual saves 75% against monthly billing year-round, sale
-    // or not, so it always carries the 75% message.
-    BOOL saves75 = [config[@"annualSale"] boolValue] || [monthlyTier isEqualToString:kTierBasic] || isBasicWeekly;
+    BOOL saves75 = [config[@"annualSale"] boolValue];
     NSString *message = saves75
         ? NSLocalizedStringWithDefaultValue(@"EZCoinStore.Upsell.MessageAnnualSale", nil, [NSBundle mainBundle], @"Pay annually and save 75% compared with monthly billing.", @"Pay yearly and save 75% vs monthly message while an annual sale is live")
         : NSLocalizedString(@"EZCoinStore.Upsell.Message", @"Pay yearly and save 25% vs monthly message");
@@ -4531,8 +4504,6 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     // Enterprise's accent is black in buildItems, which wouldn't read
     // against this card's dark background, so it falls back to gold here.
     NSDictionary *tierAccents = @{
-        kTierBasic:     [UIColor systemBlueColor],
-        kTierBasicWeekly:[UIColor systemBlueColor],
         kTierStandard:  [UIColor systemPurpleColor],
         kTierPro:       [UIColor systemOrangeColor],
         kTierUltra:     [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0],
