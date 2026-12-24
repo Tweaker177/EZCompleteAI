@@ -836,7 +836,8 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 @property (nonatomic, copy) NSArray<NSDictionary *> *historyEntries;
 @property (nonatomic, copy) NSString *sourceFileName;
 @property (nonatomic) BOOL submitting;
-@property (nonatomic, strong) UIButton *previewCreateButton;
+@property (nonatomic, strong) UIActivityIndicatorView *activityIndicator;
+@property (nonatomic, strong) UIView *activityContainer;
 @property (nonatomic, strong) UIButton *languageButton;
 @property (nonatomic, strong) UIButton *startButton;
 @property (nonatomic, strong) UITableView *table;
@@ -947,6 +948,22 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     self.chooseButton = [self pillButton:NSLocalizedString(@"EZDubbing.ChooseFile", nil) action:@selector(chooseSource) filled:YES];
     self.languageButton = [self pillButton:NSLocalizedString([self nameKeyForLanguageCode:self.language], nil) action:@selector(chooseLanguage) filled:NO];
     self.startButton = [self pillButton:NSLocalizedString(@"EZDubbing.CreateDub", nil) action:@selector(startDub) filled:YES];
+    // Activity indicator shown while a dub is preparing/submitting, in
+    // its own row under Create Dub so the status label below it always
+    // has a visible "working" cue. Hidden (and collapsed by the stack)
+    // when idle.
+    self.activityContainer = [[UIView alloc] init];
+    self.activityContainer.hidden = YES;
+    [self.activityContainer.heightAnchor constraintEqualToConstant:44].active = YES;
+    self.activityIndicator = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    self.activityIndicator.color = [EZTheme goldColor];
+    self.activityIndicator.hidesWhenStopped = YES;
+    self.activityIndicator.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.activityContainer addSubview:self.activityIndicator];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.activityIndicator.centerXAnchor constraintEqualToAnchor:self.activityContainer.centerXAnchor],
+        [self.activityIndicator.centerYAnchor constraintEqualToAnchor:self.activityContainer.centerYAnchor],
+    ]];
     // The three steps sit together at the top in one compact column
     // inside a scroll view, so short/landscape screens scroll instead
     // of overlapping and no dead gap opens between steps.
@@ -960,18 +977,18 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     [createScroll addSubview:container];
     UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, self.fileLabel]];
     UIStackView *step2 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step2U00b7SelectLanguage", nil)], self.languageButton]];
-    UIStackView *step3 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step3", nil)], self.startButton, self.messageLabel]];
+    UIStackView *step3 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step3", nil)], self.startButton, self.activityContainer, self.messageLabel]];
     for (UIStackView *step in @[step1, step2, step3]) [container addSubview:step];
     [NSLayoutConstraint activateConstraints:@[
         // Breathing room under the nav bar so Step 1 never sits
         // clipped against it.
-        [step1.topAnchor constraintEqualToAnchor:container.topAnchor constant:16],
+        [step1.topAnchor constraintEqualToAnchor:container.topAnchor constant:24],
         [step1.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
         [step1.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
-        [step2.topAnchor constraintEqualToAnchor:step1.bottomAnchor constant:20],
+        [step2.topAnchor constraintEqualToAnchor:step1.bottomAnchor constant:36],
         [step2.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
         [step2.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
-        [step3.topAnchor constraintEqualToAnchor:step2.bottomAnchor constant:20],
+        [step3.topAnchor constraintEqualToAnchor:step2.bottomAnchor constant:36],
         [step3.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
         [step3.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
         [step3.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
@@ -1023,7 +1040,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 - (UIStackView *)stepStack:(NSArray<UIView *> *)views {
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:views];
     stack.axis = UILayoutConstraintAxisVertical;
-    stack.spacing = 8;
+    stack.spacing = 16;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     return stack;
 }
@@ -1082,6 +1099,22 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     self.chooseButton.enabled = !busy;
     self.languageButton.enabled = !busy;
     self.startButton.enabled = !busy;
+    [self updateActivityIndicator];
+}
+
+- (void)setSubmitting:(BOOL)submitting {
+    _submitting = submitting;
+    [self updateActivityIndicator];
+}
+
+// One indicator for every working state on this screen: preparing the
+// source, compressing video, and submitting/generating the dub.
+- (void)updateActivityIndicator {
+    if (!self.activityIndicator) return;
+    BOOL working = self.busy || self.submitting;
+    self.activityContainer.hidden = !working;
+    if (working) [self.activityIndicator startAnimating];
+    else [self.activityIndicator stopAnimating];
 }
 
 - (void)close { [self dismissViewControllerAnimated:YES completion:nil]; }
@@ -1405,7 +1438,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         } else if (cameraRollIncoming) {
             [[NSFileManager defaultManager] removeItemAtURL:source error:nil];
         }
-        self.fileLabel.text = [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.1fSeconds", nil), source.lastPathComponent, duration];
+        self.fileLabel.text = EZDubbingFormatTime(duration);
         self.messageLabel.text = estimate;
     }];
 }
@@ -1440,79 +1473,15 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     }
     if (!self.wavURL) { [self alert:NSLocalizedString(@"EZDubbing.ChooseAFile", nil) message:NSLocalizedString(@"EZDubbing.ChooseAudioOrVideoToDub", nil)]; return; }
     if (self.videoCopyPending) { [self alert:NSLocalizedString(@"EZDubbing.VideoStillPreparing", nil) message:NSLocalizedString(@"EZDubbing.TheVideoIsStillBeingPrepared", nil)]; return; }
-    NSInteger estimate = (NSInteger)ceil(self.duration * 125.0 / 60.0);
-    [self presentPreviewWithEstimate:estimate];
+    // No preview/confirm step: Step 3 creates the dub directly. The
+    // estimated cost already sits under the button in messageLabel.
+    [self createDub];
 }
 
-// Styled preview before anything is submitted: hear/see the source,
-// confirm language and cost, then create. The submitting flag plus the
-// disabled button make a double tap submit exactly once.
-- (void)presentPreviewWithEstimate:(NSInteger)estimate {
-    UIViewController *sheet = [[UIViewController alloc] init];
-    sheet.title = NSLocalizedString(@"EZDubbing.Preview", nil);
-    sheet.view.backgroundColor = [EZTheme chatBackgroundColor];
-    UILabel *detail = [self label:[NSString stringWithFormat:@"%@\n%@ · %@\n%@",
-        self.sourceFileName ?: @"",
-        EZDubbingLanguageName(self.language),
-        EZDubbingFormatTime(self.duration),
-        [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.EstimatedCostLdCoinsForThe", nil), (long)estimate, EZDubbingLanguageName(self.language)]] size:15];
-    detail.textAlignment = NSTextAlignmentCenter;
-    UIButton *play = [self pillButton:NSLocalizedString(@"EZCommunityQueue.PlayPreview", nil) action:@selector(previewPlay) filled:NO];
-    self.previewCreateButton = [self pillButton:NSLocalizedString(@"EZDubbing.CreateDub", nil) action:@selector(previewCreate) filled:YES];
-    self.previewCreateButton.enabled = !self.submitting;
-    NSMutableArray<UIView *> *rows = [NSMutableArray arrayWithArray:@[detail, play]];
-    NSString *already = [self alreadyDubbedNote];
-    if (already.length) {
-        UILabel *note = [self label:already size:14];
-        note.textAlignment = NSTextAlignmentCenter;
-        note.textColor = [EZTheme goldColor];
-        [rows addObject:note];
-    }
-    [rows addObject:self.previewCreateButton];
-    UIStackView *stack = [self stepStack:rows];
-    [sheet.view addSubview:stack];
-    [NSLayoutConstraint activateConstraints:@[
-        [stack.topAnchor constraintEqualToAnchor:sheet.view.safeAreaLayoutGuide.topAnchor constant:20],
-        [stack.leadingAnchor constraintEqualToAnchor:sheet.view.leadingAnchor constant:16],
-        [stack.trailingAnchor constraintEqualToAnchor:sheet.view.trailingAnchor constant:-16],
-    ]];
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:sheet];
-    nav.modalPresentationStyle = UIModalPresentationPageSheet;
-    nav.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
-    nav.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
-    nav.navigationBar.tintColor = [EZTheme goldColor];
-    sheet.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
-                                                                                           target:self
-                                                                                           action:@selector(closeHistoryPicker)];
-    [self presentViewController:nav animated:YES completion:nil];
-}
-
-- (void)previewPlay {
-    if (self.sourceCopyURL) [self presentPlayerWithURL:self.sourceCopyURL isVideo:YES];
-    else if (self.wavURL) [self presentPlayerWithURL:self.wavURL isVideo:NO];
-}
-
-// Same filename already completed into the selected language.
-- (NSString *)alreadyDubbedNote {
-    if (!self.sourceFileName.length) return nil;
-    NSDictionary *sources = [self sourcesMap];
-    for (NSDictionary *job in self.jobs) {
-        if (![job[@"status"] isKindOfClass:NSString.class] ||
-            ![job[@"status"] isEqualToString:@"complete"]) continue;
-        if (![job[@"target_language"] isKindOfClass:NSString.class] ||
-            ![job[@"target_language"] isEqualToString:self.language]) continue;
-        NSString *name = [sources[job[@"id"]][@"name"] isKindOfClass:NSString.class] ? sources[job[@"id"]][@"name"] : nil;
-        if ([name isEqualToString:self.sourceFileName])
-            return [NSString stringWithFormat:NSLocalizedString(@"EZDubbing.AlreadyDubbed", nil), EZDubbingLanguageName(self.language)];
-    }
-    return nil;
-}
-
-- (void)previewCreate {
+- (void)createDub {
     if (self.submitting || [self pending]) return;
     self.submitting = YES;
-    self.previewCreateButton.enabled = NO;
-    [self dismissViewControllerAnimated:YES completion:^{
+    {
         NSString *key = [self pendingKey];
         if (!key || [self pending] || !self.wavURL) {
             self.submitting = NO;
@@ -1552,7 +1521,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         [[NSUserDefaults standardUserDefaults] setObject:entry forKey:key];
         self.fileLabel.text = NSLocalizedString(@"EZDubbing.SubmissionSavedForRecovery", nil);
         [self submitPending:entry];
-    }];
+    }
 }
 
 - (void)submitPending:(NSDictionary *)pending {
