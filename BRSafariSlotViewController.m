@@ -1401,6 +1401,28 @@ static const int kSFPays[8][3] = {
 /// pick and free-spin sequences settle but are never skipped.
 - (void)slamStopAndRespin {
     if (!_busy) return;
+    if (_spinSettled && self.result && !_autoSpin && !_leaving && !_meterBusy && ![self hasFreeSpins] && _cameraTotal == 0) {
+        // Ordinary spin already settled: _busy here only covers the win
+        // presentation, so this tap is a respin, not a slam. Bumping
+        // _winGen cancels the pending presentation chain (presentWinsThen:
+        // and dropWildsThen: both check it), so afterSpin never runs for
+        // this spin; settle the balance/meter state it would have synced
+        // (syncSoon already ran in finishSpin) before firing.
+        _slamRespin = NO;
+        _winGen++;
+        _balance = SFInteger(self.result[@"balance"]) - SFInteger(self.result[@"meter_payout"]) - SFInteger(self.result[@"bonus_payout"]);
+        _balanceChecked = YES;
+        if (SFInteger(self.result[@"meter_size"]) > 0) _meterSize = SFInteger(self.result[@"meter_size"]);
+        if (self.result[@"meter_film"]) { _meterFilm = MAX(0, MIN(_meterSize, SFInteger(self.result[@"meter_film"]))); [self updateMeterAnimated:YES]; }
+        [BRSlotCelebration dismissCelebrationsInView:self.view];
+        [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
+        [self clearHighlights];
+        _busy = NO;
+        [self refreshLabels];
+        [self updateControls];
+        [self fireSpin];
+        return;
+    }
     _slamRespin = YES;
     if (self.result && !_spinSettled) [self slamSettleNow];
 }
@@ -1654,6 +1676,7 @@ static const int kSFPays[8][3] = {
     [self layoutReelsIfNeeded];
     NSInteger balance = SFInteger(self.result[@"balance"]);
     [EZEntitlementManager.shared applyKnownBalance:balance];
+    [EZRewardsManager.shared syncSoon];   // rewards: count this round and roll its item drop on the server
     if (_slamRespin && ![self hasFreeSpins] && _cameraTotal == 0) {
         // Ordinary spin tapped through: the reels have landed on the
         // final result. Show that result for a full second before
@@ -1665,6 +1688,7 @@ static const int kSFPays[8][3] = {
         [self updateControls];
         [self presentWinsThen:^{}];
         __weak typeof(self) weakSelf = self;
+        NSTimeInterval slamDeadline = NSDate.date.timeIntervalSince1970 + 1.0;   // dispatch_after suspends in the background; a stale hold must not fire a paid spin on return
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf || !strongSelf->_slamHold) return;
@@ -1676,7 +1700,7 @@ static const int kSFPays[8][3] = {
             [strongSelf clearHighlights];
             [strongSelf refreshLabels];
             [strongSelf updateControls];
-            if (!strongSelf->_leaving && strongSelf.view.window && !strongSelf.presentedViewController) [strongSelf fireSpin];
+            if (NSDate.date.timeIntervalSince1970 <= slamDeadline + 0.5 && !strongSelf->_leaving && strongSelf.view.window && !strongSelf.presentedViewController) [strongSelf fireSpin];
         });
         return;
     }
@@ -1687,7 +1711,6 @@ static const int kSFPays[8][3] = {
 }
 
 - (void)afterSpin {
-    [EZRewardsManager.shared syncSoon];
     _busy = NO;
     [self updateControls];
     if (_autoSpin) {
@@ -2304,6 +2327,7 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
     NSArray<NSArray<NSNumber *> *> *groups = [self wildGroups];
     if (groups.count == 0) { completion(); return; }
     NSUInteger epoch = _epoch;
+    NSUInteger winGen = _winGen;
     BOOL jackpot = SFBool(self.result[@"is_jackpot"]);
     [self setMessage:SFLoc(@"BRSlot.SF.WildsIncoming", @"☀️ THE SUN IS RISING!") highlight:YES];
     NSTimeInterval at = 0.15;
@@ -2311,6 +2335,7 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
         NSInteger start = groups[g][0].integerValue, count = groups[g][1].integerValue;
         BOOL last = (g == groups.count - 1);
         [self after:at do:^{
+            if (winGen != self->_winGen) return;
             CGRect target = [self blockFrameForGroupStart:start count:count];
             UIImageView *block = [[UIImageView alloc] initWithImage:[BRSafariArt sunBlockWithReels:count size:target.size]];
             block.contentMode = UIViewContentModeScaleToFill;
@@ -2330,6 +2355,7 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
                 block.frame = target;
             } completion:nil];
             [self after:0.38 do:^{                          // the landing: ring + cabinet knock
+                if (winGen != self->_winGen) return;
                 [self haptic:UIImpactFeedbackStyleHeavy];
                 UIView *ring = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
                 ring.center = CGPointMake(CGRectGetMidX(target), CGRectGetMaxY(target) - 10);
@@ -2346,7 +2372,7 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
         at += 0.55;
         if (last) {
             [self after:at + 0.35 do:^{
-                if (self->_epoch != epoch) return;
+                if (self->_epoch != epoch || winGen != self->_winGen) return;
                 [self.audio playSunFanfare];
                 if (jackpot) {
                     CABasicAnimation *shake = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
@@ -2354,7 +2380,7 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
                     [self.machine.layer addAnimation:shake forKey:@"nrShake"];
                 }
             }];
-            [self after:at + 0.95 do:completion];
+            [self after:at + 0.95 do:^{ if (winGen == self->_winGen) completion(); }];
         }
     }
 }

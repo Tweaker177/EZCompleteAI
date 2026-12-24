@@ -510,8 +510,8 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     if (self.spinHoldConsumed) { self.spinHoldConsumed = NO; return; }
     if (self.jackpotActive) { if (self.autoSpinActive) [self stopAutoSpin]; return; }
+    if (self.autoSpinActive && !self.autoSpinFromDriver && self.freeSpinsRemaining == 0) { [self stopAutoSpin]; return; }   // a tap while auto-spinning stops it; the spin in flight finishes
     if (self.spinning) { [self slamStop]; return; }
-    if (self.autoSpinActive && !self.autoSpinFromDriver && self.freeSpinsRemaining == 0) { [self stopAutoSpin]; return; }
     self.autoSpinFromDriver = NO;
     self.spinning = YES; self.maxButton.enabled = NO; [self updateBonusLabel]; // spin button stays enabled: a second tap slam-stops the spin
     [self.winOverlay removeFromSuperview]; self.winOverlay=nil; self.celebrating=NO;
@@ -702,14 +702,17 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
         // one here would cut it off after 0.45s. No win, no wait.
         if (self.slamRequested) {
             self.slamRequested = NO;
-            if (self.freeSpinsRemaining == 0 && !jackpot && !self.autoSpinActive) {
+            if (!wasFreeSpin && self.freeSpinsRemaining == 0 && !jackpot && !self.autoSpinActive) {
                 // Final result stays on screen a full second before the
                 // respin; extra taps during the hold are ignored.
                 self.slamHold = YES;
+                __weak typeof(self) weakSelf = self;
+                NSTimeInterval slamDeadline = NSDate.date.timeIntervalSince1970 + 1.0;   // dispatch_after suspends in the background; a stale hold must not fire a paid spin on return
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                    if (!self.slamHold) return;
-                    self.slamHold = NO;
-                    if (self.view.window && !self.presentedViewController && !self.spinning && !self.autoSpinActive && !self.jackpotActive) [self spin];
+                    __strong typeof(weakSelf) strongSelf = weakSelf;
+                    if (!strongSelf || !strongSelf.slamHold) return;
+                    strongSelf.slamHold = NO;
+                    if (NSDate.date.timeIntervalSince1970 <= slamDeadline + 0.5 && strongSelf.view.window && !strongSelf.presentedViewController && !strongSelf.spinning && !strongSelf.autoSpinActive && !strongSelf.jackpotActive) [strongSelf spin];
                 });
                 return;
             }
