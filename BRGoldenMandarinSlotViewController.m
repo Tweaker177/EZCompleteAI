@@ -15,7 +15,6 @@
 #import "BRGoldenMandarinSlotViewController.h"
 #import "helpers.h"
 #import "BRSlotChatBar.h"
-#import "BRWinGIFRecorder.h"
 #import "BRGoldenMandarinEngine.h"
 #import "BRGoldenMandarinArt.h"
 #import "BRGoldenMandarinAudio.h"
@@ -237,7 +236,6 @@ static UIView *GMCardBackdrop(UIView *host) {
 #pragma mark - Main screen
 
 @interface BRGoldenMandarinSlotViewController ()
-@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) BRGoldenMandarinAudio *audio;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
 @property (nonatomic, strong) GMGradientView *background;
@@ -281,7 +279,9 @@ static UIView *GMCardBackdrop(UIView *host) {
     BOOL _pickPending, _bonusMode, _busy, _spinFree, _leaving, _pickEnabled, _pickInFlight, _stripsBuilt, _reelsMoving, _forceBonusArmed, _autoSpin, _spinHoldConsumed;
     NSUInteger _epoch;
     NSTimeInterval _celebrationEnd;
-    NSUInteger _winGen;          // bumped when a new spin cancels the win presentation
+    NSUInteger _winGen;
+    BOOL _spinSettled, _slamRespin;   // tap SPIN mid-reveal: settle now, respin at once
+    NSInteger _spinsToBust;           // balance / wager at sit-down; recheck only near 1
     NSInteger _winFromBalance;   // balance before the settled win, for the count-up
     BOOL _winFromSet;
     CGFloat _cellSize;
@@ -925,6 +925,11 @@ static UIView *GMCardBackdrop(UIView *host) {
         button.enabled = idle;
         button.alpha = idle ? 1 : (self.landscapeLayoutActive ? 0.8 : 0.5);
     }
+    // SPIN stays live while busy: a tap slam-stops the reveal (once
+    // the server has answered) and respins; while auto-spinning it
+    // stops auto-spin instead.
+    self.spinButton.enabled = YES;
+    self.spinButton.alpha = 1;
     // While auto-spin runs, the spin button stays live so a tap can stop
     // it, and its title reads STOP.
     if (_autoSpin) { self.spinButton.enabled = YES; self.spinButton.alpha = 1; }
@@ -1067,7 +1072,8 @@ static UIView *GMCardBackdrop(UIView *host) {
 - (void)spinTapped {
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     if (_spinHoldConsumed) { _spinHoldConsumed = NO; return; }   // the release of the hold that started auto-spin
-    if (_autoSpin) { [self stopAutoSpin]; return; }              // a tap while auto-spinning stops it; the spin in flight finishes
+    if (_autoSpin) { [self stopAutoSpin]; return; }
+    if (_busy) { [self slamStopAndRespin]; return; }              // a tap while auto-spinning stops it; the spin in flight finishes
     [self fireSpin];
 }
 
@@ -1076,6 +1082,30 @@ static UIView *GMCardBackdrop(UIView *host) {
 /// (card pick / free spins) plays out, and resumes when the machine is
 /// idle again. It stops on a tap, on leaving, on a spin error, and
 /// when the balance cannot cover the bet.
+
+/// Tap SPIN while a spin is running: if the server has answered,
+/// land the reels now and respin at once (ordinary paid spin). If it
+/// has not, the flag makes revealResult: settle on entry. Bonus,
+/// pick and free-spin sequences settle but are never skipped.
+- (void)slamStopAndRespin {
+    if (!_busy) return;
+    _slamRespin = YES;
+    if (self.result && !_spinSettled) [self slamSettleNow];
+}
+
+- (void)slamSettleNow {
+    if (_spinSettled || !self.result) return;
+    for (UIView *strip in self.strips) {
+        [strip.layer removeAllAnimations];
+        CGRect frame = strip.frame;
+        frame.origin.y = -_cellSize;
+        strip.frame = frame;
+    }
+    for (int r = 0; r < GM_REELS; r++)
+        for (int row = 0; row < GM_ROWS; row++) _board[r][row] = _grid[r][row];
+    [self finishSpin];
+}
+
 - (void)spinHeld:(UILongPressGestureRecognizer *)press {
     if (press.state != UIGestureRecognizerStateBegan) return;
     if (_busy || _bonusMode || _freeRemaining > 0 || _pickPending || _autoSpin) return;
@@ -1125,6 +1155,22 @@ static UIView *GMCardBackdrop(UIView *host) {
         [self beginSpinFree:NO];
         return;
     }
+    // Sit-down balance: trust the server-confirmed cache and the
+    // spins-to-bust counter derived from it; only recheck over the
+    // network when the counter is near the minimum (<= 1 spin left)
+    // or no cached balance exists. The spin function still enforces
+    // affordability atomically.
+    NSNumber *cachedBalance = EZEntitlementManager.shared.coinBalance;
+    if (cachedBalance) {
+        _balance = cachedBalance.integerValue;
+        _spinsToBust = wager > 0 ? _balance / wager : 0;
+        if (_spinsToBust > 1) {
+            _balanceChecked = YES;
+            [self refreshLabels];
+            [self beginSpinFree:NO];
+            return;
+        }
+    }
     _busy = YES;
     [self updateControls];
     [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
@@ -1144,8 +1190,9 @@ static UIView *GMCardBackdrop(UIView *host) {
 }
 
 - (void)beginSpinFree:(BOOL)free {
-    [self.winGIF beginSpinCapture];
+
     _winGen++;                   // cancel any win presentation still playing
+    _spinSettled = NO; _slamRespin = NO; self.result = nil;
     _winFromSet = NO;
     [BRSlotCelebration dismissCelebrationsInView:self.view];
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
@@ -1223,6 +1270,7 @@ static UIView *GMCardBackdrop(UIView *host) {
 /// reel takes longer so the drum roll has time to build.
 - (void)revealResult:(NSDictionary *)result {
     self.result = result;
+    if (_slamRespin) { [self slamSettleNow]; return; }
     [EZRewardsManager.shared syncSoon];   // rewards: count this round and roll its item drop on the server
     [self stopReelLoops];
     CGFloat s = _cellSize;
@@ -1238,6 +1286,7 @@ static UIView *GMCardBackdrop(UIView *host) {
         hatsBefore += _hatsOnReel[r];
     }
     NSUInteger epoch = _epoch;
+    NSUInteger revealGen = _winGen;
     for (NSInteger r = 0; r < GM_REELS; r++) {
         NSInteger K = MAX(6, lround(stopAt[r] * 11.0));
         [self configureStripForReel:r final:_grid[r] old:_board[r] fillers:K];
@@ -1250,7 +1299,7 @@ static UIView *GMCardBackdrop(UIView *host) {
             strip.frame = over;
         } completion:^(BOOL finished) {
             [UIView animateWithDuration:0.12 delay:0 options:UIViewAnimationOptionCurveEaseInOut animations:^{ strip.frame = end; } completion:nil];
-            if (self->_epoch != epoch || self->_leaving) return;
+            if (self->_epoch != epoch || self->_leaving || revealGen != self->_winGen) return;
             [self reelDidStop:r];
         }];
     }
@@ -1287,11 +1336,13 @@ static UIView *GMCardBackdrop(UIView *host) {
         [self after:0.3 + here * 0.17 do:^{ [self celebrateHats:GM_MAX_SCATTERS]; }];
     }
     if (reel == GM_REELS - 1) {
-        [self after:(here ? 0.45 + here * 0.17 : 0.3) do:^{ [self finishSpin]; }];
+        NSUInteger finishGen = _winGen; [self after:(here ? 0.45 + here * 0.17 : 0.3) do:^{ if (finishGen == self->_winGen) [self finishSpin]; }];
     }
 }
 
 - (void)finishSpin {
+    if (_spinSettled) return;
+    _spinSettled = YES;
     [self.audio stopDrumRoll];
     _reelsMoving = NO;
     [self layoutReelsIfNeeded];
@@ -1329,6 +1380,17 @@ static UIView *GMCardBackdrop(UIView *host) {
         _busy = NO;
         [self updateControls];
     }
+    if (_slamRespin && !_busy) {
+        // Ordinary spin, tapped through: skip the win presentation
+        // and spin again now. Celebrations were not started yet.
+        _slamRespin = NO; _winGen++;
+        [BRSlotCelebration dismissCelebrationsInView:self.view];
+        [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
+        [self clearHighlights]; [self refreshLabels];
+        [self fireSpin];
+        return;
+    }
+    _slamRespin = NO;
     wait = MAX(0, _celebrationEnd - CACurrentMediaTime());
     NSUInteger winGen = _winGen;
     [self after:wait + 0.15 do:^{
@@ -1442,22 +1504,20 @@ static NSArray<UIColor *> *GMLineColors(void) {
     }
     if (GMBool(res[@"is_jackpot"])) {
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
-        [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
     } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
-        [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
     [BRSlotChrome presentWinCountUpInView:self.view overView:self.machine title:NSLocalizedString(@"BRSlot.Win.Winner", nil) amount:payout];
-    [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return GMNum(v); }];
-    [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
+    [self countLabel:self.winLabel from:0 to:payout duration:0.55 formatter:^NSString *(NSInteger v) { return GMNum(v); }];
+    [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.55 formatter:^NSString *(NSInteger v) {
         return [NSString stringWithFormat:GMLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRGoldenMandarinSlot.LdEzCoins", nil)), EZCommaBalance(v)];
     }];
     [self setMessage:[NSString stringWithFormat:GMLoc(@"BRSlot.GM.WonCoins", NSLocalizedString(@"BRGoldenMandarinSlot.WonLdCoins", nil)), (long)payout] highlight:YES];
 
     NSArray<UIColor *> *palette = GMLineColors();
-    NSTimeInterval per = _spinFree ? 1.15 : 1.5;
+    NSTimeInterval per = _spinFree ? 0.55 : 0.7;
     BOOL oneByOne = winners.count <= 3;
     for (NSUInteger i = 0; i < winners.count; i++) {
         NSDictionary *line = winners[i];
@@ -1485,7 +1545,7 @@ static NSArray<UIColor *> *GMLineColors(void) {
     if (!oneByOne) {
         for (UIView *mark in [self.highlights valueForKeyPath:@"@unionOfArrays.self"]) (void)mark;
     }
-    NSTimeInterval total = oneByOne ? MAX(2.0, winners.count * per + 0.3) : 2.6;
+    NSTimeInterval total = oneByOne ? MAX(0.9, winners.count * per + 0.2) : 1.2;
     [self after:total do:^{
         if (winGen != self->_winGen) return;
         if (self->_lastAwarded <= 0) [self clearHighlights];   // keep hats lit if a bonus follows
@@ -1958,9 +2018,5 @@ static NSArray<UIColor *> *GMLineColors(void) {
     if (_autoSpin) [self after:0.45 do:^{ [self autoSpinNext]; }];
 }
 
-- (BRWinGIFRecorder *)winGIF {
-    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"golden-mandarin-big-win"];
-    return _winGIF;
-}
 
 @end

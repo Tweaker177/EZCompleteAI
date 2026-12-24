@@ -18,7 +18,7 @@
 //     into the Field Journal; the multiplier rises with the animals collected (the multiplier equals the animal count: x2 at two up to x5 for all five)
 //     applied to everything the free spins won
 //   - hold SPIN for a second to auto-spin; big wins are snapshotted into a
-//     GIF + video via the shared BRWinGIFRecorder (Save Win button)
+
 // All art and music are generated in code (BRSafariArt / BRSafariAudio).
 
 #import "BRSafariSlotViewController.h"
@@ -31,7 +31,6 @@
 #import "EZAppErrorReporter.h"
 #import "EZCoinStoreViewController.h"
 #import "EZRewardsManager.h"
-#import "BRWinGIFRecorder.h"
 
 static NSString *EZCommaBalance(NSInteger value) {
     static NSNumberFormatter *formatter;
@@ -332,7 +331,6 @@ static const int kSFPays[8][3] = {
 @property (nonatomic, strong) UILabel *journalMultLabel, *journalStatusLabel, *journalWinLabel, *journalWinSplash;
 @property (nonatomic, copy) dispatch_block_t journalIntroThen;
 @property (nonatomic, assign) BOOL journalSkipRequested;
-@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @end
 
 @implementation BRSafariSlotViewController {
@@ -352,6 +350,9 @@ static const int kSFPays[8][3] = {
     BOOL _journalStamped[5];            // animals photographed so far in this bonus
     NSInteger _journalMult;
     NSUInteger _epoch;
+    NSUInteger _winGen;
+    BOOL _spinSettled, _slamRespin;
+    NSInteger _spinsToBust;
     CGFloat _cellSize;
 }
 
@@ -542,7 +543,7 @@ static const int kSFPays[8][3] = {
         self.journalIntroThen = nil;
         _autoSpin = NO;
         [self refreshSpinButtonTitle];
-        [_winGIF reset];
+
     }
 }
 
@@ -1285,8 +1286,8 @@ static const int kSFPays[8][3] = {
         button.alpha = idle ? 1 : 0.65;
     }
     // During auto-spin the spin button stays live so a tap can stop it.
-    self.spinButton.enabled = idle || _autoSpin;
-    self.spinButton.alpha = (idle || _autoSpin) ? 1 : 0.65;
+    self.spinButton.enabled = YES;   // live while busy: tap slam-stops + respins
+    self.spinButton.alpha = 1;
 }
 
 - (void)cycleBet {
@@ -1386,12 +1387,36 @@ static const int kSFPays[8][3] = {
 - (void)spinTapped {
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     if (_spinHoldConsumed) { _spinHoldConsumed = NO; return; }   // the release of the hold that started auto-spin
-    if (_autoSpin) { [self stopAutoSpin]; return; }              // any tap while auto-spinning stops it; the spin in flight finishes
-    if (_busy) return;
+    if (_autoSpin) { [self stopAutoSpin]; return; }
+    if (_busy) { [self slamStopAndRespin]; return; }
     [self fireSpin];
 }
 
 /// Holding SPIN for a second starts auto-spin; tapping SPIN again stops it.
+
+/// Tap SPIN while a spin is running: if the server has answered,
+/// land the reels now and respin at once (ordinary paid spin). If it
+/// has not, the flag makes revealResult: settle on entry. Bonus,
+/// pick and free-spin sequences settle but are never skipped.
+- (void)slamStopAndRespin {
+    if (!_busy) return;
+    _slamRespin = YES;
+    if (self.result && !_spinSettled) [self slamSettleNow];
+}
+
+- (void)slamSettleNow {
+    if (_spinSettled || !self.result) return;
+    for (UIView *strip in self.strips) {
+        [strip.layer removeAllAnimations];
+        CGRect frame = strip.frame;
+        frame.origin.y = -_cellSize;
+        strip.frame = frame;
+    }
+    for (int r = 0; r < SF_REELS; r++)
+        for (int row = 0; row < SF_ROWS; row++) _board[r][row] = _grid[r][row];
+    [self finishSpin];
+}
+
 - (void)spinHeld:(UILongPressGestureRecognizer *)press {
     if (press.state != UIGestureRecognizerStateBegan) return;
     if (_busy || _autoSpin) return;
@@ -1440,6 +1465,22 @@ static const int kSFPays[8][3] = {
         [self beginSpin];
         return;
     }
+    // Sit-down balance: trust the server-confirmed cache and the
+    // spins-to-bust counter derived from it; only recheck over the
+    // network when the counter is near the minimum (<= 1 spin left)
+    // or no cached balance exists. The spin function still enforces
+    // affordability atomically.
+    NSNumber *cachedBalance = EZEntitlementManager.shared.coinBalance;
+    if (cachedBalance) {
+        _balance = cachedBalance.integerValue;
+        _spinsToBust = wager > 0 ? _balance / wager : 0;
+        if (_spinsToBust > 1) {
+            _balanceChecked = YES;
+            [self refreshLabels];
+            [self beginSpin];
+            return;
+        }
+    }
     _busy = YES;
     [self updateControls];
     [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
@@ -1460,9 +1501,10 @@ static const int kSFPays[8][3] = {
 
 - (void)beginSpin {
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
+    _winGen++; _spinSettled = NO; _slamRespin = NO; self.result = nil;
     _busy = YES;
-    [_winGIF reset];
-    [self.winGIF beginSpinCapture];
+
+
     [self updateControls];
     [self clearHighlights];
     [self removeWildBlocksAnimated:YES];
@@ -1542,6 +1584,7 @@ static const int kSFPays[8][3] = {
 /// on throwaway symbols; the flags fall in over them once the reels are down.
 - (void)revealResult:(NSDictionary *)result {
     self.result = result;
+    if (_slamRespin) { [self slamSettleNow]; return; }
     [self stopReelLoops];
     CGFloat s = _cellSize;
     double stopAt[SF_REELS];
@@ -1556,6 +1599,7 @@ static const int kSFPays[8][3] = {
         before += _cameraOnReel[r];
     }
     NSUInteger epoch = _epoch;
+    NSUInteger revealGen = _winGen;
     for (NSInteger r = 0; r < SF_REELS; r++) {
         NSInteger K = MAX(6, lround(stopAt[r] * 11.0));
         int shown[SF_ROWS];
@@ -1570,7 +1614,7 @@ static const int kSFPays[8][3] = {
             strip.frame = over;
         } completion:^(BOOL finished) {
             [UIView animateWithDuration:0.12 delay:0 options:UIViewAnimationOptionCurveEaseInOut animations:^{ strip.frame = end; } completion:nil];
-            if (self->_epoch != epoch || self->_leaving) return;
+            if (self->_epoch != epoch || self->_leaving || revealGen != self->_winGen) return;
             [self reelDidStop:r];
         }];
     }
@@ -1598,15 +1642,25 @@ static const int kSFPays[8][3] = {
         k++;
     }
     if (reel == SF_REELS - 1) {
-        [self after:(here ? 0.45 + here * 0.17 : 0.3) do:^{ [self finishSpin]; }];
+        NSUInteger finishGen = _winGen; [self after:(here ? 0.45 + here * 0.17 : 0.3) do:^{ if (finishGen == self->_winGen) [self finishSpin]; }];
     }
 }
 
 - (void)finishSpin {
+    if (_spinSettled) return;
+    _spinSettled = YES;
     _reelsMoving = NO;
     [self layoutReelsIfNeeded];
     NSInteger balance = SFInteger(self.result[@"balance"]);
     [EZEntitlementManager.shared applyKnownBalance:balance];
+    if (_slamRespin && ![self hasFreeSpins] && _cameraTotal == 0) {
+        _slamRespin = NO; _winGen++;
+        _balance = balance; _balanceChecked = YES;
+        _busy = NO; [self updateControls]; [self refreshLabels];
+        [self fireSpin];
+        return;
+    }
+    _slamRespin = NO;
     [self dropWildsThen:^{
         [self presentWinsThen:^{ [self feedMeterThen:^{ [self playFreeSpinsThen:^{ [self afterSpin]; }]; }]; }];
     }];
@@ -2195,20 +2249,13 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
     [self after:0.9 do:^{
         if (bonus > 0 && [BRSlotCelebration celebrateBigWinInView:self.view payout:bonus totalBet:MAX(1, self->_spinWager)]) {
             [self.audio playSunFanfare];
-            [self.winGIF captureCelebration];
-            [self after:5.6 do:completion];
+            [self after:2.4 do:completion];
         } else {
             completion();
         }
     }];
 }
 
-#pragma mark - Win GIF
-
-- (BRWinGIFRecorder *)winGIF {
-    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"safari-big-win"];
-    return _winGIF;
-}
 
 #pragma mark Sun wilds
 
@@ -2668,6 +2715,7 @@ static NSArray<UIColor *> *SFLineColors(void) {
 }
 
 - (void)presentWinsThen:(dispatch_block_t)completion {
+    NSUInteger winGen = _winGen;
     NSDictionary *res = self.result;
     NSInteger payout = SFInteger(res[@"payout"]) - SFInteger(res[@"bonus_payout"]);   // the safari bonus lands at the end of the free spins
     NSInteger balance = SFInteger(res[@"balance"]) - SFInteger(res[@"meter_payout"]) - SFInteger(res[@"bonus_payout"]);   // meter prize lands with the finish-line burst
@@ -2684,31 +2732,29 @@ static NSArray<UIColor *> *SFLineColors(void) {
         } else {
             [self setMessage:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.NoWin", @"No win · −%ld coins"), (long)_spinWager] highlight:NO];
         }
-        [self after:0.2 do:completion];
+        [self after:0.2 do:^{ if (winGen == self->_winGen) completion(); }];
         return;
     }
     BOOL celebrated = NO;
     if (SFBool(res[@"is_jackpot"])) {
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
         [self.audio playJackpotCelebration];
-        [self.winGIF captureCelebration];
         celebrated = YES;
     } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
         [self.audio playSunFanfare];
-        [self.winGIF captureCelebration];
         celebrated = YES;
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
     [BRSlotChrome presentWinCountUpInView:self.view overView:self.machine title:NSLocalizedString(@"BRSlot.Win.Winner", nil) amount:payout];
-    [self countLabel:self.winLabel from:0 to:payout duration:0.9 formatter:^NSString *(NSInteger v) { return SFNum(v); }];
+    [self countLabel:self.winLabel from:0 to:payout duration:0.55 formatter:^NSString *(NSInteger v) { return SFNum(v); }];
     [self pulseWin];
-    [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.9 formatter:^NSString *(NSInteger v) {
+    [self countLabel:self.balanceLabel from:fromBalance to:balance duration:0.55 formatter:^NSString *(NSInteger v) {
         return [NSString stringWithFormat:SFLoc(@"BRSlot.Balance.Value", @"🪙 %@"), EZCommaBalance(v)];
     }];
     [self setMessage:[NSString stringWithFormat:SFLoc(@"BRSlot.SF.WonCoins", @"Won %ld coins!"), (long)payout] highlight:YES];
 
     NSArray<UIColor *> *palette = SFLineColors();
-    NSTimeInterval per = 1.5;
+    NSTimeInterval per = 0.7;
     BOOL oneByOne = winners.count <= 3;
     for (NSUInteger i = 0; i < winners.count; i++) {
         NSDictionary *line = winners[i];
@@ -2724,6 +2770,7 @@ static NSArray<UIColor *> *SFLineColors(void) {
                             SFNum(SFInteger(line[@"coins"]))];
         NSString *animal = [self animalForLine:line];
         void (^show)(void) = ^{
+            if (winGen != self->_winGen) return;
             if (oneByOne) { [self clearHighlights]; if (animal) [self.audio playAnimalCall:animal]; }
             for (NSInteger col = 0; col < matches && col < (NSInteger)rows.count; col++) {
                 NSInteger row = SFInteger(rows[col]);
@@ -2734,20 +2781,22 @@ static NSArray<UIColor *> *SFLineColors(void) {
         if (oneByOne) [self after:i * per do:show]; else show();
     }
     if (!oneByOne) [self playAnimalCallsForLines:winners];
-    NSTimeInterval total = oneByOne ? MAX(2.0, winners.count * per + 0.3) : 2.6;
-    if (celebrated) total = MAX(total, 5.6);
+    NSTimeInterval total = oneByOne ? MAX(0.9, winners.count * per + 0.2) : 1.2;
+    if (celebrated) total = MAX(total, 2.4);
     [self after:total do:^{
+        if (winGen != self->_winGen) return;
         [self clearHighlights];
         completion();
     }];
 }
 
 - (void)countLabel:(UILabel *)label from:(NSInteger)from to:(NSInteger)to duration:(NSTimeInterval)duration formatter:(NSString *(^)(NSInteger))formatter {
+    NSUInteger winGen = _winGen;
     NSInteger steps = MAX(1, (NSInteger)(duration * 30));
     for (NSInteger i = 1; i <= steps; i++) {
         double p = (double)i / steps, eased = 1 - (1 - p) * (1 - p);
         NSInteger value = from + (NSInteger)llround((to - from) * eased);
-        [self after:duration * p do:^{ label.text = formatter(value); }];
+        [self after:duration * p do:^{ if (winGen == self->_winGen) label.text = formatter(value); }];
     }
 }
 

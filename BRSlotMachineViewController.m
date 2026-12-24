@@ -8,7 +8,6 @@
 #import "BRAssetSourceSheetViewController.h"
 #import "BRAssetGenerationSheetViewController.h"
 #import "BRSlotChatBar.h"
-#import "BRWinGIFRecorder.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <AVFoundation/AVFoundation.h>
 #import <objc/runtime.h>
@@ -108,7 +107,6 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 @end
 
 @interface BRSlotMachineViewController () <UIImagePickerControllerDelegate, UINavigationControllerDelegate, UIDocumentPickerDelegate, AVAudioPlayerDelegate>
-@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIImageView *> *> *reels;
 @property (nonatomic, strong) UIView *machineView;
 @property (nonatomic, strong) UILabel *titleLabel;
@@ -130,7 +128,8 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 @property (nonatomic, strong) NSLayoutConstraint *machineTrailingConstraint;
 @property (nonatomic) NSInteger activeLineCount;
 @property (nonatomic) NSInteger betPerLine;
-@property (nonatomic) BOOL spinning;
+@property (nonatomic) BOOL spinning, slamRequested;
+@property (nonatomic) NSInteger spinsToBust;
 @property (nonatomic) BOOL autoSpinActive, spinHoldConsumed;
 @property (nonatomic) NSUInteger autoSpinToken;
 @property (nonatomic) NSInteger knownBalance;
@@ -436,6 +435,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     if (self.spinHoldConsumed) { self.spinHoldConsumed = NO; return; }   // the release of the hold that started auto-spin
     if (self.autoSpinActive) { [self stopAutoSpin]; return; }            // a tap while auto-spinning stops it; the spin in flight finishes
+    if (self.spinning) { self.slamRequested = YES; return; }             // tap while spinning: settle on answer, respin at once
     [self fireSpin];
 }
 
@@ -492,7 +492,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     if (!EZAuthManager.shared.isLoggedIn) { [self alert:NSLocalizedString(@"BRSlot.Error.SignInTitle", nil) message:NSLocalizedString(@"BRSlot.Error.SignInToSpin", nil)]; return; }
     if (self.freeSpinsRemaining > 0) {
-        self.spinning = YES; self.spinButton.enabled = self.autoSpinActive; self.customizeButton.enabled = NO;
+        self.spinning = YES; self.spinButton.enabled = YES; self.customizeButton.enabled = NO;
         self.messageLabel.text = NSLocalizedString(@"BRSlot.Classic.SpinningFree", nil);
         [self beginConfirmedSpinWithWager:0];
         return;
@@ -510,11 +510,22 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
             [self presentCoinStoreForSlotWager:wager balance:self.knownBalance];
             return;
         }
-        self.spinning = YES; self.spinButton.enabled = self.autoSpinActive; self.customizeButton.enabled = NO;
+        self.spinning = YES; self.spinButton.enabled = YES; self.customizeButton.enabled = NO;
         [self beginConfirmedSpinWithWager:wager];
         return;
     }
-    self.spinning = YES; self.spinButton.enabled = self.autoSpinActive; self.customizeButton.enabled = NO;
+    NSNumber *cachedBalance = EZEntitlementManager.shared.coinBalance;
+    if (cachedBalance) {
+        self.knownBalance = cachedBalance.integerValue;
+        self.spinsToBust = wager > 0 ? self.knownBalance / wager : 0;
+        if (self.spinsToBust > 1) {
+            self.balanceChecked = YES;
+            self.spinning = YES; self.spinButton.enabled = YES; self.customizeButton.enabled = NO;
+            [self beginConfirmedSpinWithWager:wager];
+            return;
+        }
+    }
+    self.spinning = YES; self.spinButton.enabled = YES; self.customizeButton.enabled = NO;
     [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
         self.knownBalance = balance; self.balanceChecked = YES;
         self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil), EZCommaBalance(balance)];
@@ -548,11 +559,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 }
 
 - (void)beginConfirmedSpinWithWager:(NSInteger)wager {
-    // Capture starts only once the spin is confirmed: beginning it in
-    // fireSpin meant an insufficient-balance rejection still reset
-    // (removing the previous win's Save/Replay pills) and then
-    // captured the idle machine behind the coin store.
-    [self.winGIF beginSpinCapture];
+
     [self stopWinCelebration];
     [self playTheme:@"brainrot-theme1"];
     self.placeholderAnimationID += 1;
@@ -565,22 +572,22 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 }
 
 - (void)animatePlaceholders { NSUInteger animationID = self.placeholderAnimationID; NSArray *symbols = BRSlotSymbols(); for (NSInteger tick = 0; tick < 5; tick++) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(tick * .12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ if (!self.spinning || self.placeholderAnimationID != animationID) return; for (NSArray *col in self.reels) for (UIImageView *v in col) [self setSymbol:symbols[arc4random_uniform((u_int32_t)symbols.count)] onView:v]; }); }
-- (void)reveal:(NSDictionary *)json { self.placeholderAnimationID += 1; NSArray *matrix = json[@"reels"]; if (matrix.count != 3) { [EZAppErrorReporter reportSource:@"classic" code:@"invalid_spin" message:@"Invalid spin result"]; [self finishWithError:NSLocalizedString(@"BRSlot.Error.InvalidSpin", nil)]; return; } for (NSInteger col = 0; col < 3; col++) { NSArray *column = matrix[col]; if (![column isKindOfClass:NSArray.class] || column.count != 3) { [EZAppErrorReporter reportSource:@"classic" code:@"invalid_spin" message:@"Invalid spin result"]; [self finishWithError:NSLocalizedString(@"BRSlot.Error.InvalidSpin", nil)]; return; } dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((.15 * col) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ for (NSInteger row = 0; row < 3; row++) [self setSymbol:column[row] onView:self.reels[col][row]]; }); }
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.58 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ NSInteger payout = [json[@"payout"] integerValue]; [EZRewardsManager.shared syncSoon]; NSInteger balance = [json[@"balance"] integerValue]; NSInteger net = [json[@"net"] integerValue]; BOOL jackpot = [json[@"is_jackpot"] boolValue]; id progressiveAmount = json[@"progressive_jackpot"]; if ([progressiveAmount isKindOfClass:NSNumber.class] && [progressiveAmount integerValue] > 0) [self updateProgressiveBanner:[progressiveAmount integerValue]];
+- (void)reveal:(NSDictionary *)json { self.placeholderAnimationID += 1; NSArray *matrix = json[@"reels"]; if (matrix.count != 3) { [EZAppErrorReporter reportSource:@"classic" code:@"invalid_spin" message:@"Invalid spin result"]; [self finishWithError:NSLocalizedString(@"BRSlot.Error.InvalidSpin", nil)]; return; } for (NSInteger col = 0; col < 3; col++) { NSArray *column = matrix[col]; if (![column isKindOfClass:NSArray.class] || column.count != 3) { [EZAppErrorReporter reportSource:@"classic" code:@"invalid_spin" message:@"Invalid spin result"]; [self finishWithError:NSLocalizedString(@"BRSlot.Error.InvalidSpin", nil)]; return; } dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((self.slamRequested ? 0 : .15 * col) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ for (NSInteger row = 0; row < 3; row++) [self setSymbol:column[row] onView:self.reels[col][row]]; }); }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((self.slamRequested ? 0 : .58) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ NSInteger payout = [json[@"payout"] integerValue]; [EZRewardsManager.shared syncSoon]; NSInteger balance = [json[@"balance"] integerValue]; NSInteger net = [json[@"net"] integerValue]; BOOL jackpot = [json[@"is_jackpot"] boolValue]; id progressiveAmount = json[@"progressive_jackpot"]; if ([progressiveAmount isKindOfClass:NSNumber.class] && [progressiveAmount integerValue] > 0) [self updateProgressiveBanner:[progressiveAmount integerValue]];
         BOOL isFreeSpin = [json[@"is_free_spin"] boolValue];
         if (isFreeSpin) self.freeSpinSessionTotal += payout;
         if (isFreeSpin) { self.freeSpinsRemaining = [json[@"free_spins_remaining"] integerValue]; [self saveBonusState]; [self updateFreeSpinsUI]; }
-        [self highlightWinningLines:json[@"winning_lines"]]; [EZEntitlementManager.shared applyKnownBalance:balance]; self.knownBalance = balance; self.balanceChecked = YES; self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil), EZCommaBalance(balance)]; long winLineCount = json[@"win_lines"] ? [json[@"win_lines"] integerValue] : 1; self.messageLabel.text = payout > 0 ? [NSString stringWithFormat:NSLocalizedString(winLineCount == 1 ? @"BRSlot.Win.LineResultOne" : @"BRSlot.Win.LineResult", nil), (long)payout, (long)net, winLineCount] : [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Win.NoWin", nil), (long)self.currentWager]; self.messageLabel.textColor = payout > 0 ? [UIColor colorWithRed:.3 green:1 blue:.58 alpha:1] : [UIColor colorWithWhite:.8 alpha:1]; if (payout > 0) { [self playTheme:@"brainrot-theme2"]; [self eruptCoinsForPayout:payout jackpot:jackpot]; if (jackpot || payout >= 20 * MAX(1, self.currentWager)) [self.winGIF captureCelebration]; } else { [self playLossSound]; [self playTheme:@"brainrot-theme1"]; }
+        [self highlightWinningLines:json[@"winning_lines"]]; [EZEntitlementManager.shared applyKnownBalance:balance]; self.knownBalance = balance; self.balanceChecked = YES; self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil), EZCommaBalance(balance)]; long winLineCount = json[@"win_lines"] ? [json[@"win_lines"] integerValue] : 1; self.messageLabel.text = payout > 0 ? [NSString stringWithFormat:NSLocalizedString(winLineCount == 1 ? @"BRSlot.Win.LineResultOne" : @"BRSlot.Win.LineResult", nil), (long)payout, (long)net, winLineCount] : [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Win.NoWin", nil), (long)self.currentWager]; self.messageLabel.textColor = payout > 0 ? [UIColor colorWithRed:.3 green:1 blue:.58 alpha:1] : [UIColor colorWithWhite:.8 alpha:1]; if (payout > 0) { [self playTheme:@"brainrot-theme2"]; [self eruptCoinsForPayout:payout jackpot:jackpot]; } else { [self playLossSound]; [self playTheme:@"brainrot-theme1"]; }
         if ([json[@"pity_bonus_granted"] boolValue]) { NSInteger pitySpins = [json[@"pity_spins"] integerValue]; self.freeSpinsRemaining = json[@"free_spins_remaining"] ? [json[@"free_spins_remaining"] integerValue] : self.freeSpinsRemaining + pitySpins; [self saveBonusState]; [self updateFreeSpinsUI]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self presentPitySpinsPopupWithCount:pitySpins]; }); }
         else if (!isFreeSpin && [json[@"free_spins_remaining"] integerValue] > 0) { self.freeSpinsRemaining = [json[@"free_spins_remaining"] integerValue]; [self saveBonusState]; [self updateFreeSpinsUI]; }
         else if (isFreeSpin && self.freeSpinsRemaining == 0 && self.freeSpinSessionTotal > 0) { NSInteger total = self.freeSpinSessionTotal; self.freeSpinSessionTotal = 0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.75 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self celebrateCompletedFreeSpinsWithTotal:total]; }); }
-        self.spinning = NO; self.spinButton.enabled = YES; self.customizeButton.enabled = YES; if (self.autoSpinActive) [self scheduleAutoSpinNext]; }); }
+        self.spinning = NO; self.spinButton.enabled = YES; self.customizeButton.enabled = YES; if (self.autoSpinActive) [self scheduleAutoSpinNext];
+        if (self.slamRequested) { self.slamRequested = NO; if (self.freeSpinsRemaining == 0 && !self.autoSpinActive) [self fireSpin]; } }); }
 
 - (void)celebrateCompletedFreeSpinsWithTotal:(NSInteger)total {
     [self stopWinCelebration];
     self.winningThemeActive = YES;
     [self playTheme:@"brainrot-theme2"];
-    if (total >= 20 * MAX(1, self.currentWager)) [self.winGIF captureCelebration];
     UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds]; overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; overlay.backgroundColor = [UIColor colorWithRed:1 green:.68 blue:.05 alpha:.16]; overlay.userInteractionEnabled = NO; self.winOverlay = overlay; [self.view addSubview:overlay];
     CGFloat cardY = CGRectGetMinY(self.view.safeAreaLayoutGuide.layoutFrame) + 10;
     UIView *card = [[UIView alloc] initWithFrame:CGRectMake(20, cardY, self.view.bounds.size.width - 40, 116)]; card.backgroundColor = [UIColor colorWithRed:.14 green:.025 blue:.25 alpha:.97]; card.layer.cornerRadius = 22; card.layer.borderWidth = 2; card.layer.borderColor = [UIColor colorWithRed:1 green:.82 blue:.12 alpha:1].CGColor; card.layer.shadowColor = UIColor.blackColor.CGColor; card.layer.shadowOpacity = .7; card.layer.shadowRadius = 16; card.layer.shadowOffset = CGSizeMake(0, 8); [overlay addSubview:card];
@@ -709,7 +716,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     NSInteger lineIndex = step % (NSInteger)lines.count;
     [self applyWinningLineHighlight:lines[lineIndex] colorIndex:lineIndex celebrate:YES];
     [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.55 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.65 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         [self showWinningLineStep:step + 1 ofLines:lines passes:passes celebrationID:celebrationID];
     });
 }
@@ -790,7 +797,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     [self stopWinCelebration];
     [self playTheme:@"brainrot-theme1"];
 }
-- (void)finishWithError:(NSString *)message { self.balanceChecked = NO; self.autoSpinActive = NO; self.autoSpinToken++; self.spinning = NO; self.spinButton.enabled = YES; self.customizeButton.enabled = YES; self.messageLabel.text = message; [self updateFreeSpinsUI]; [self refreshBalance]; }
+- (void)finishWithError:(NSString *)message { self.slamRequested = NO; self.balanceChecked = NO; self.autoSpinActive = NO; self.autoSpinToken++; self.spinning = NO; self.spinButton.enabled = YES; self.customizeButton.enabled = YES; self.messageLabel.text = message; [self updateFreeSpinsUI]; [self refreshBalance]; }
 
 - (void)setSymbol:(NSString *)symbol onView:(UIImageView *)view { view.accessibilityIdentifier = symbol; UIImage *custom = self.customImages[symbol]; if (custom) { [[view viewWithTag:77] removeFromSuperview]; view.image = custom; return; } view.image = nil; UILabel *old = [view viewWithTag:77]; [old removeFromSuperview]; UILabel *label = [UILabel new]; label.tag = 77; label.text = BRSlotFallbackSymbols()[symbol] ?: @"?"; label.font = [UIFont systemFontOfSize:[symbol isEqual:@"seven"] ? 52 : 38 weight:UIFontWeightBlack]; label.textColor = [symbol isEqual:@"seven"] ? [UIColor redColor] : [UIColor colorWithRed:.18 green:.1 blue:.28 alpha:1]; label.textAlignment = NSTextAlignmentCenter; label.frame = view.bounds; label.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; [view addSubview:label]; }
 
@@ -810,9 +817,5 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 - (void)redrawSymbols { for (NSArray *column in self.reels) for (UIImageView *v in column) [self setSymbol:v.accessibilityIdentifier ?: @"cherry" onView:v]; }
 - (void)showOdds { BRSlotOddsSheetViewController *sheet = [BRSlotOddsSheetViewController new]; sheet.symbolImages = self.customImages; [self presentViewController:sheet animated:YES completion:nil]; }
 - (void)alert:(NSString *)title message:(NSString *)message { UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert]; [a addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"BRSlot.OK", nil) style:UIAlertActionStyleDefault handler:nil]]; [self presentViewController:a animated:YES completion:nil]; }
-- (BRWinGIFRecorder *)winGIF {
-    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"classic-big-win"];
-    return _winGIF;
-}
 
 @end
