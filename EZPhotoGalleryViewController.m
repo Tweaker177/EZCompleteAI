@@ -4236,10 +4236,10 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     card.center = CGPointMake(CGRectGetMidX(overlay.bounds), CGRectGetMidY(overlay.bounds));
     card.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
                             UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
-    card.backgroundColor = [UIColor colorWithRed:0.055 green:0.06 blue:0.13 alpha:1.0];
+    card.backgroundColor = [EZTheme cardColor];
     card.layer.cornerRadius = 24.0;
-    card.layer.borderWidth = 1.5;
-    card.layer.borderColor = [UIColor colorWithRed:0.63 green:0.35 blue:1.0 alpha:0.72].CGColor;
+    card.layer.borderWidth = 1.0;
+    card.layer.borderColor = [[EZTheme goldColor] colorWithAlphaComponent:0.35].CGColor;
     [overlay addSubview:card];
 
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(20, 22, cardWidth - 40, 26)];
@@ -4248,7 +4248,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     title.text = NSLocalizedString(@"EZGallery.SelectedMedia", nil);
     title.textAlignment = NSTextAlignmentCenter;
     title.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
-    title.textColor = [UIColor colorWithRed:0.74 green:0.52 blue:1.0 alpha:1.0];
+    title.textColor = [EZTheme goldColor];
     [card addSubview:title];
 
     UILabel *subtitle = [[UILabel alloc] initWithFrame:CGRectMake(24, 49, cardWidth - 48, 22)];
@@ -4259,21 +4259,21 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
         : [NSString stringWithFormat:@"%lu items selected", (unsigned long)selectedCount];
     subtitle.textAlignment = NSTextAlignmentCenter;
     subtitle.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
-    subtitle.textColor = [UIColor colorWithWhite:0.70 alpha:1.0];
+    subtitle.textColor = [EZTheme secondaryTextColor];
     [card addSubview:subtitle];
 
     __weak typeof(self) weakSelf = self;
     NSArray<NSDictionary<NSString *, id> *> *actions = @[
         @{ @"title": @"Ask AI a Question", @"image": @"questionmark.bubble.fill",
-           @"color": [UIColor colorWithRed:0.10 green:0.92 blue:0.76 alpha:1.0],
+           @"color": [EZTheme goldColor],
            @"enabled": @(hasAttachableImages), @"destructive": @NO,
            @"handler": ^{ [weakSelf dismissSelectionActionSheetWithCompletion:^{ [weakSelf askAIAboutSelectedTapped]; }]; } },
         @{ @"title": @"Share", @"image": @"square.and.arrow.up",
-           @"color": [UIColor colorWithRed:0.38 green:0.72 blue:1.0 alpha:1.0],
+           @"color": [EZTheme goldColor],
            @"enabled": @(hasSelection), @"destructive": @NO,
            @"handler": ^{ [weakSelf dismissSelectionActionSheetWithCompletion:^{ [weakSelf shareSelectedTapped]; }]; } },
         @{ @"title": @"Make Music Video", @"image": @"film.stack.fill",
-           @"color": [UIColor colorWithRed:0.74 green:0.52 blue:1.0 alpha:1.0],
+           @"color": [EZTheme goldColor],
            @"enabled": @(hasSelection), @"destructive": @NO,
            @"handler": ^{ [weakSelf dismissSelectionActionSheetWithCompletion:^{ [weakSelf makeMusicVideoTapped]; }]; } },
         @{ @"title": NSLocalizedString(@"EZGallery.Delete", nil), @"image": @"trash.fill",
@@ -4298,10 +4298,12 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
 
     UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem];
     cancel.frame = CGRectMake(20, 325, cardWidth - 40, 44);
-    cancel.backgroundColor = [UIColor colorWithRed:0.63 green:0.35 blue:1.0 alpha:0.88];
+    [cancel setBackgroundImage:[EZTheme primaryGradientImage] forState:UIControlStateNormal];
     cancel.layer.cornerRadius = 13.0;
+    cancel.clipsToBounds = YES;
     cancel.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
-    cancel.tintColor = UIColor.whiteColor;
+    cancel.tintColor = [EZTheme userBubbleTextColor];
+    [cancel setTitleColor:[EZTheme userBubbleTextColor] forState:UIControlStateNormal];
     [cancel setTitle:NSLocalizedString(@"EZGallery.Cancel", nil) forState:UIControlStateNormal];
     [cancel addTarget:self action:@selector(dismissSelectionActionSheet)
       forControlEvents:UIControlEventTouchUpInside];
