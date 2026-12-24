@@ -26,6 +26,13 @@
 @property (nonatomic, strong) UIButton *recordButton;
 @property (nonatomic, strong) UILabel *timeLabel;
 @property (nonatomic, strong) UILabel *hintLabel;
+// YES from the record tap until recording actually starts (the mic
+// permission prompt sits in between): a second tap in that window
+// must not start a second recorder and leak the first timer.
+@property (nonatomic, assign) BOOL startPending;
+// YES once Stop/Cancel owns the dismissal, so viewWillDisappear
+// cleanup only runs for a dismissal nobody handled (swipe-down).
+@property (nonatomic, assign) BOOL finishing;
 @end
 
 @implementation EZAudioRecordViewController
@@ -80,11 +87,38 @@
     ]];
 }
 
+// Recording switches the shared session to PlayAndRecord; put it back
+// to plain playback so later playback in the app is not left routed
+// through the record configuration.
+- (void)restorePlaybackSession {
+    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback
+                                           error:nil];
+}
+
 - (void)cancelTapped {
+    self.finishing = YES;
     [self.timer invalidate];
+    self.timer = nil;
     [self.recorder stop];
+    self.recorder = nil;
     if (self.fileURL) [[NSFileManager defaultManager] removeItemAtURL:self.fileURL error:nil];
+    [self restorePlaybackSession];
     [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+// A swipe-dismiss mid-recording (or any dismissal Stop/Cancel did not
+// drive) must not leave the repeating timer running against a dead
+// controller, the recorder running, or the temp file orphaned.
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    if (self.finishing) return;
+    if (!self.isBeingDismissed && !self.navigationController.isBeingDismissed) return;
+    [self.timer invalidate];
+    self.timer = nil;
+    [self.recorder stop];
+    self.recorder = nil;
+    if (self.fileURL) [[NSFileManager defaultManager] removeItemAtURL:self.fileURL error:nil];
+    [self restorePlaybackSession];
 }
 
 - (void)recordTapped {
@@ -92,11 +126,14 @@
         [self stopRecording];
         return;
     }
+    if (self.startPending) return;
+    self.startPending = YES;
     AVAudioSession *session = [AVAudioSession sharedInstance];
     if (session.recordPermission == AVAudioSessionRecordPermissionUndetermined) {
         __weak typeof(self) weakSelf = self;
         [session requestRecordPermission:^(BOOL granted) {
             dispatch_async(dispatch_get_main_queue(), ^{
+                weakSelf.startPending = NO;
                 if (granted) [weakSelf startRecording];
                 else weakSelf.hintLabel.text = NSLocalizedString(@"EZAudioEditor.MicrophoneDenied", nil);
             });
@@ -104,9 +141,11 @@
         return;
     }
     if (session.recordPermission != AVAudioSessionRecordPermissionGranted) {
+        self.startPending = NO;
         self.hintLabel.text = NSLocalizedString(@"EZAudioEditor.MicrophoneDenied", nil);
         return;
     }
+    self.startPending = NO;
     [self startRecording];
 }
 
@@ -131,12 +170,19 @@
                                                    error:&error];
     if (!self.recorder || ![self.recorder record]) {
         self.hintLabel.text = NSLocalizedString(@"EZAudioEditor.ImportFailed", nil);
+        [self restorePlaybackSession];
         return;
     }
+    // No swipe-dismiss while recording: the sheet would dealloc this
+    // controller mid-take and the recording would be lost silently.
+    // Stop and Cancel remain the ways out.
+    self.isModalInPresentation = YES;
+    self.navigationController.isModalInPresentation = YES;
     [self.recordButton setImage:[UIImage systemImageNamed:@"stop.circle.fill"]
                        forState:UIControlStateNormal];
     self.hintLabel.text = NSLocalizedString(@"EZAudioEditor.StopRecording", nil);
     __weak typeof(self) weakSelf = self;
+    [self.timer invalidate];
     self.timer = [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES
                                                    block:^(NSTimer *timer) {
         NSTimeInterval elapsed = weakSelf.recorder.currentTime;
@@ -147,9 +193,12 @@
 }
 
 - (void)stopRecording {
+    self.finishing = YES;
     [self.timer invalidate];
+    self.timer = nil;
     [self.recorder stop];
     self.recorder = nil;
+    [self restorePlaybackSession];
     NSURL *fileURL = self.fileURL;
     void (^onFinish)(NSURL *) = self.onFinish;
     [self dismissViewControllerAnimated:YES completion:^{

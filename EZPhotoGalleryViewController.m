@@ -1923,10 +1923,14 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                     error.code == NSURLErrorDataNotAllowed ||
                     error.code == NSURLErrorBadServerResponse)));
             id earlyErrorValue = result[@"error"];
-            BOOL insufficientCoins = httpStatus == 402 ||
+            // A refunded failure that merely mentions insufficient
+            // coins is not a denial: it belongs to the refunded path
+            // below (balance refresh + undelivered sweep), not the store.
+            BOOL insufficientCoins = !self->_lastImageEditFailureRefunded &&
+                (httpStatus == 402 ||
                 [self isGalleryImageEditInsufficientCoinsValue:resultCode] ||
                 [self isGalleryImageEditInsufficientCoinsValue:earlyErrorValue] ||
-                [self isGalleryImageEditInsufficientCoinsValue:result[@"reason"]];
+                [self isGalleryImageEditInsufficientCoinsValue:result[@"reason"]]);
             if (insufficientCoins) {
                 // The balance can change between the entitlement preflight
                 // and ez-image charging the edit. Treat that denial the
