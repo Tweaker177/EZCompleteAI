@@ -496,6 +496,7 @@
 "EZChat.Paywall.ViewStore" = "ดูร้านค้า";
 "EZChat.SongPaywall.NotNow" = "ไว้ทีหลัง";
 "EZCoinStore.Feature.AIMusic" = "เพลง AI";
+"EZCoinStore.Feature.ImageEditing" = "การแก้ไขรูปภาพ";
 "EZMemory.Player.Play" = "เล่น";
 "EZMemory.Player.Pause" = "หยุดชั่วคราว";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -2151,6 +2152,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "ไฟล์ไม่มาถึง หากหักเหรียญแล้ว เสียงเป็นของคุณ — ลองอีกครั้งและจะฟรี";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "ดาวน์โหลดไฟล์แล้วแต่บันทึกไปยังคลังเสียงของคุณไม่ได้";
 "EZFeaturedSounds.Downloaded" = "ดาวน์โหลดแล้ว";
+"EZFeaturedSounds.DownloadPriceEach" = "เสียงละ %ld เหรียญ · สมาชิกฟรี";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "ฟรีสำหรับสมาชิก";
 "EZFileExplorer.SortButton" = "ปุ่มเรียงลำดับ";
 "EZFileExplorer.SelectButton" = "ปุ่มเลือก";
 "EZFileExplorer.EmptyTrashButton" = "ปุ่มล้างถังขยะ";
@@ -3043,3 +3046,19 @@
 "BRSlot.Win.Replay" = "เล่นซ้ำ";
 "BRSlot.Win.ReplayVideo" = "วิดีโอเล่นซ้ำ (สปินเต็ม)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "ผู้สมัครที่ใช้งานอยู่ได้รับ %@ เหรียญ";
+"EZDubbing.ChooseSource" = "เลือกแหล่งที่มา";
+"EZDubbing.SourceFilesDetail" = "เสียงหรือวิดีโอจากแอปไฟล์";
+"EZDubbing.SourceCameraRollDetail" = "วิดีโอจากคลังรูปภาพของคุณ";
+"EZDubbing.SourceGalleryDetail" = "เสียงหรือวิดีโอที่มีอยู่ในแกลเลอรี EZ";
+"EZDubbing.SourceHistoryDetail" = "พากย์วิดีโอก่อนหน้าอีกครั้ง";
+"EZDubbing.SourceRecordDetail" = "บันทึกวิดีโอใหม่เพื่อพากย์";
+"EZAttachMenu.DubAudioVideo" = "พากย์เสียง / วิดีโอ";
+"EZAttachMenu.DubAudioVideoDetail" = "เลือกเสียงหรือวิดีโอเพื่อพากย์";
+"EZAttachMenu.OpenAudioInSoundEditor" = "เปิดเสียงในตัวแก้ไขเสียง";
+"EZAttachMenu.OpenAudioInSoundEditorDetail" = "เลือกไฟล์เสียงเพื่อแก้ไข";
+"EZAudioEditor.RecordNewSound" = "บันทึกเสียงใหม่";
+"EZAudioEditor.RecordNewSoundDetail" = "บันทึกด้วยไมโครโฟน";
+"EZAudioEditor.TapToRecord" = "แตะเพื่อบันทึก";
+"EZAudioEditor.StopRecording" = "หยุดบันทึก";
+"EZAudioEditor.RecordingTitle" = "การบันทึก";
+"EZAudioEditor.MicrophoneDenied" = "การเข้าถึงไมโครโฟนปิดอยู่ เปิดในตั้งค่าเพื่อบันทึก";

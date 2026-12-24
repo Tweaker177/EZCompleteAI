@@ -739,6 +739,7 @@ static NSString * const kEmptyCellID = @"EZMemoryEmptyCell";
     self.searchBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     self.searchBar.placeholder = NSLocalizedString(@"EZMemories.Search", nil);
     self.searchBar.delegate = self;
+    EZInstallKeyboardDoneBar(self.searchBar.searchTextField);
     self.searchBar.showsCancelButton = NO;
     self.searchBar.barStyle          = UIBarStyleBlack;
     self.searchBar.tintColor         = [EZTheme goldColor];

@@ -238,6 +238,7 @@ static NSInteger EZSoundsEstimatedCost(NSInteger seconds) {
 
 - (void)addTextFieldWithText:(NSString *)text placeholder:(NSString *)placeholder {
     UITextField *field = [[UITextField alloc] init];
+    EZInstallKeyboardDoneBar(field);
     field.text = text;
     field.placeholder = placeholder;
     field.textColor = EZSoundsNeonText();
@@ -375,6 +376,7 @@ typedef NS_ENUM(NSInteger, EZSoundsTab) {
                                       UITextViewDelegate, UIGestureRecognizerDelegate,
                                       UIImagePickerControllerDelegate, UINavigationControllerDelegate,
                                       UIDocumentPickerDelegate>
+@property (nonatomic, strong) UILabel *headerTitleLabel;
 @property (nonatomic, strong) UISegmentedControl *tabControl;
 @property (nonatomic, strong) UIView *createPanel;
 @property (nonatomic, strong) UITableView *libraryTable;
@@ -420,17 +422,27 @@ typedef NS_ENUM(NSInteger, EZSoundsTab) {
     // Pin: a swipe down must not dismiss the Sounds sheet by accident;
     // the Done button (closeTapped, a programmatic dismiss) is the way out.
     self.navigationController.modalInPresentation = YES;
-    self.title = NSLocalizedString(@"EZSounds.Title", nil);
+    // No title in the navigation bar: Done, Audio Editor, and Featured
+    // already fill that row, and a title squeezed between navigation
+    // buttons neither fits nor reads. The title gets its own line
+    // under the bar (headerTitleLabel in buildUI), so the buttons have
+    // the whole row to spread out in.
     self.view.backgroundColor = EZSoundsNeonBackground();
     self.navigationItem.leftBarButtonItem =
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
                                                       target:self
                                                       action:@selector(closeTapped)];
+    UIBarButtonItem *buttonSpacer =
+        [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFixedSpace
+                                                      target:nil
+                                                      action:nil];
+    buttonSpacer.width = 24;
     self.navigationItem.rightBarButtonItems = @[
         [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZSounds.Featured", nil)
                                          style:UIBarButtonItemStylePlain
                                         target:self
                                         action:@selector(openFeaturedSounds)],
+        buttonSpacer,
         [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZAudioEditor.Title", nil)
                                          style:UIBarButtonItemStylePlain
                                         target:self
@@ -506,6 +518,16 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
 #pragma mark - UI construction
 
 - (void)buildUI {
+    // Title on its own line under the navigation buttons, full width,
+    // so it never truncates or squeezes in any locale.
+    self.headerTitleLabel = [[UILabel alloc] init];
+    self.headerTitleLabel.text = NSLocalizedString(@"EZSounds.Title", nil);
+    self.headerTitleLabel.font = [UIFont systemFontOfSize:30 weight:UIFontWeightBold];
+    self.headerTitleLabel.textColor = EZSoundsNeonText();
+    self.headerTitleLabel.numberOfLines = 0;
+    self.headerTitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.headerTitleLabel];
+
     // Segmented tabs — Create on the left and the screen opens on it
     // (user rule, 2026-12-01: creation screens lead with Create).
     self.tabControl = [[UISegmentedControl alloc] initWithItems:@[
@@ -529,7 +551,11 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
     [self buildLibraryPanel];
 
     [NSLayoutConstraint activateConstraints:@[
-        [self.tabControl.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:10],
+        [self.headerTitleLabel.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:6],
+        [self.headerTitleLabel.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
+        [self.headerTitleLabel.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
+
+        [self.tabControl.topAnchor constraintEqualToAnchor:self.headerTitleLabel.bottomAnchor constant:10],
         [self.tabControl.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
         [self.tabControl.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
 

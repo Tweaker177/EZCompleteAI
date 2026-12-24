@@ -133,6 +133,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
     (void)messageLabel; // used for layout side-effect
 
     self.messageTextView = [[UITextView alloc] initWithFrame:CGRectMake(16, y, contentWidth, 160)];
+    EZInstallKeyboardDoneBar(self.messageTextView);
     self.messageTextView.font                 = [UIFont systemFontOfSize:15];
     self.messageTextView.layer.cornerRadius   = 10;
     self.messageTextView.layer.borderWidth    = 1.0;

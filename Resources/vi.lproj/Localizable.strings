@@ -496,6 +496,7 @@
 "EZChat.Paywall.ViewStore" = "Xem cửa hàng";
 "EZChat.SongPaywall.NotNow" = "Để sau";
 "EZCoinStore.Feature.AIMusic" = "Nhạc AI";
+"EZCoinStore.Feature.ImageEditing" = "chỉnh sửa hình ảnh";
 "EZMemory.Player.Play" = "Phát";
 "EZMemory.Player.Pause" = "Tạm dừng";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -2151,6 +2152,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "Tệp không đến. Nếu đã tính xu, âm thanh là của bạn — thử lại và sẽ miễn phí.";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "Tệp đã tải xuống nhưng không thể lưu vào thư viện Âm thanh của bạn.";
 "EZFeaturedSounds.Downloaded" = "Đã tải xuống";
+"EZFeaturedSounds.DownloadPriceEach" = "%ld xu mỗi âm thanh · người đăng ký miễn phí";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "Miễn phí với gói đăng ký của bạn";
 "EZFileExplorer.SortButton" = "Nút sắp xếp";
 "EZFileExplorer.SelectButton" = "Nút chọn";
 "EZFileExplorer.EmptyTrashButton" = "Nút dọn thùng rác";
@@ -3043,3 +3046,19 @@
 "BRSlot.Win.Replay" = "Phát lại";
 "BRSlot.Win.ReplayVideo" = "Video phát lại (toàn bộ lượt quay)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ xu cho người đăng ký đang hoạt động";
+"EZDubbing.ChooseSource" = "Chọn nguồn";
+"EZDubbing.SourceFilesDetail" = "Âm thanh hoặc video từ ứng dụng Tệp";
+"EZDubbing.SourceCameraRollDetail" = "Video từ thư viện ảnh của bạn";
+"EZDubbing.SourceGalleryDetail" = "Âm thanh hoặc video đã có trong Thư viện EZ";
+"EZDubbing.SourceHistoryDetail" = "Lồng tiếng lại video trước";
+"EZDubbing.SourceRecordDetail" = "Quay video mới để lồng tiếng";
+"EZAttachMenu.DubAudioVideo" = "Lồng tiếng âm thanh / video";
+"EZAttachMenu.DubAudioVideoDetail" = "Chọn âm thanh hoặc video để lồng tiếng";
+"EZAttachMenu.OpenAudioInSoundEditor" = "Mở âm thanh trong trình chỉnh sửa âm thanh";
+"EZAttachMenu.OpenAudioInSoundEditorDetail" = "Chọn tệp âm thanh để chỉnh sửa";
+"EZAudioEditor.RecordNewSound" = "Ghi âm thanh mới";
+"EZAudioEditor.RecordNewSoundDetail" = "Ghi bằng micrô";
+"EZAudioEditor.TapToRecord" = "Chạm để ghi";
+"EZAudioEditor.StopRecording" = "Dừng ghi";
+"EZAudioEditor.RecordingTitle" = "Bản ghi";
+"EZAudioEditor.MicrophoneDenied" = "Quyền truy cập micrô đang tắt. Bật trong Cài đặt để ghi.";

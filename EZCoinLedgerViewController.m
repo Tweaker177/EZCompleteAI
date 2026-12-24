@@ -122,6 +122,7 @@
 //   - Whole file wrapped in #if DEBUG
 
 #import "EZCoinLedgerViewController.h"
+#import "helpers.h"
 #import "EZTheme.h"
 #import "EZAuthManager.h"
 
@@ -1535,6 +1536,7 @@ static NSInteger const kPageSize = 50;
     self.searchBar.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.searchBar.translatesAutoresizingMaskIntoConstraints = NO;
     self.searchBar.delegate           = self;
+    EZInstallKeyboardDoneBar(self.searchBar.searchTextField);
 
     // Status filter — uses the search bar's built-in scope bar rather than a
     // separate control. Filters client-side over whatever rows are already
@@ -1647,6 +1649,7 @@ static NSInteger const kPageSize = 50;
                   preferredStyle:UIAlertControllerStyleAlert];
 
     [secretAlert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        EZInstallKeyboardDoneBar(textField);
         textField.placeholder    = @"ADMIN_SECRET";
         textField.secureTextEntry = YES;
         textField.autocorrectionType = UITextAutocorrectionTypeNo;
@@ -1817,10 +1820,12 @@ static NSInteger const kPageSize = 50;
                   preferredStyle:UIAlertControllerStyleAlert];
 
     [inputAlert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        EZInstallKeyboardDoneBar(textField);
         textField.placeholder = isReversal ? NSLocalizedString(@"EZLedger.CoinsToRemoveEG100", nil) : NSLocalizedString(@"EZLedger.CoinsToGrantEG100", nil);
         textField.keyboardType = UIKeyboardTypeNumberPad;
     }];
     [inputAlert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        EZInstallKeyboardDoneBar(textField);
         textField.placeholder = NSLocalizedString(@"EZLedger.ReasonEGRefundForFailed", nil);
         textField.autocapitalizationType = UITextAutocapitalizationTypeSentences;
     }];
@@ -1977,6 +1982,7 @@ static NSInteger const kPageSize = 50;
                   preferredStyle:UIAlertControllerStyleAlert];
 
     [inputAlert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        EZInstallKeyboardDoneBar(textField);
         textField.placeholder = NSLocalizedString(@"EZLedger.NewDisplayName", nil);
         textField.autocapitalizationType = UITextAutocapitalizationTypeWords;
         textField.autocorrectionType = UITextAutocorrectionTypeNo;

@@ -204,6 +204,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
     searchBar.searchTextField.keyboardAppearance = UIKeyboardAppearanceDark;
     searchBar.searchTextField.layer.cornerRadius = 12;
     searchBar.searchTextField.clipsToBounds = YES;
+    EZInstallKeyboardDoneBar(searchBar.searchTextField);
     [self.headerView addSubview:searchBar];
 
     NSArray<NSString *> *chipTitles = @[ NSLocalizedString(@"EZTTSLib.All", nil), NSLocalizedString(@"EZTTSLib.Favorites", nil), NSLocalizedString(@"EZTTSLib.Recent", nil) ];
@@ -1059,6 +1060,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
                                                                    message:nil
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        EZInstallKeyboardDoneBar(textField);
         textField.text = current;
         textField.clearButtonMode = UITextFieldViewModeWhileEditing;
     }];
@@ -1110,11 +1112,13 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
                                                                    message:NSLocalizedString(@"EZTTSLib.YourClipGoesToTheReview", nil)
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        EZInstallKeyboardDoneBar(textField);
         textField.text = defaultTitle;
         textField.placeholder = NSLocalizedString(@"EZTTSLib.Title", nil);
         textField.clearButtonMode = UITextFieldViewModeWhileEditing;
     }];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        EZInstallKeyboardDoneBar(textField);
         textField.placeholder = NSLocalizedString(@"EZTTSLib.ArtistCreditBlankYourDisplayName", nil);
         textField.clearButtonMode = UITextFieldViewModeWhileEditing;
     }];

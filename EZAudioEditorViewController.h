@@ -14,6 +14,10 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @interface EZAudioEditorViewController : UIViewController
+// Import an audio file chosen elsewhere (e.g. chat Attach) into the
+// Sounds library and open it in the clip editor. Safe to call before
+// the view loads; the import runs when the hub appears.
+- (void)importAudioFileAtURL:(NSURL *)url;
 @end
 
 NS_ASSUME_NONNULL_END

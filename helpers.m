@@ -190,6 +190,24 @@ BOOL EZActivatePlaybackAudioSession(NSError * _Nullable * _Nullable error) {
     return YES;
 }
 
+void EZInstallKeyboardDoneBar(id input) {
+    if (![input respondsToSelector:@selector(setInputAccessoryView:)]) return;
+    if ([input respondsToSelector:@selector(inputAccessoryView)] &&
+        [input inputAccessoryView]) return;
+    UIToolbar *bar = [[UIToolbar alloc] initWithFrame:CGRectMake(0, 0, 320, 44)];
+    bar.barStyle = UIBarStyleBlack;
+    bar.tintColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
+    UIBarButtonItem *flex = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace
+                             target:nil action:nil];
+    UIBarButtonItem *done = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+                             target:input
+                             action:@selector(resignFirstResponder)];
+    bar.items = @[flex, done];
+    [input setInputAccessoryView:bar];
+}
+
 // Maximum tokens to allow the main GPT model to read from an injected thread.
 // Higher values = more context but more cost and latency.
 static const NSInteger kTier4MaxTokens = 2000;

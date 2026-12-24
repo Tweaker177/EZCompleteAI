@@ -555,6 +555,7 @@
 "EZChat.Paywall.ViewStore" = "View Store";
 "EZChat.SongPaywall.NotNow" = "Not Now";
 "EZCoinStore.Feature.AIMusic" = "AI music";
+"EZCoinStore.Feature.ImageEditing" = "image editing";
 "EZMemory.Player.Play" = "Play";
 "EZMemory.Player.Pause" = "Pause";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -2167,6 +2168,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "The file didn't arrive. If coins were charged, the sound is yours — try again and it will be free.";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "The file downloaded but couldn't be saved to your Sounds library.";
 "EZFeaturedSounds.Downloaded" = "Downloaded";
+"EZFeaturedSounds.DownloadPriceEach" = "%ld coins each · subscribers free";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "Free with your subscription";
 "EZFileExplorer.SortButton" = "Sort button";
 "EZFileExplorer.SelectButton" = "Select button";
 "EZFileExplorer.EmptyTrashButton" = "Empty Trash button";
@@ -3059,3 +3062,19 @@
 "BRSlot.Win.Replay" = "Replay";
 "BRSlot.Win.ReplayVideo" = "Replay Video (full spin)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ coins for active subscribers";
+"EZDubbing.ChooseSource" = "Choose Source";
+"EZDubbing.SourceFilesDetail" = "Audio or video from the Files app";
+"EZDubbing.SourceCameraRollDetail" = "Video from your photo library";
+"EZDubbing.SourceGalleryDetail" = "Audio or video already in EZ Gallery";
+"EZDubbing.SourceHistoryDetail" = "Dub a previous video again";
+"EZDubbing.SourceRecordDetail" = "Record a new video to dub";
+"EZAttachMenu.DubAudioVideo" = "Dub Audio / Video";
+"EZAttachMenu.DubAudioVideoDetail" = "Pick audio or video to dub";
+"EZAttachMenu.OpenAudioInSoundEditor" = "Open Audio in Sound Editor";
+"EZAttachMenu.OpenAudioInSoundEditorDetail" = "Pick an audio file to edit";
+"EZAudioEditor.RecordNewSound" = "Record New Sound";
+"EZAudioEditor.RecordNewSoundDetail" = "Record with the microphone";
+"EZAudioEditor.TapToRecord" = "Tap to record";
+"EZAudioEditor.StopRecording" = "Stop Recording";
+"EZAudioEditor.RecordingTitle" = "Recording";
+"EZAudioEditor.MicrophoneDenied" = "Microphone access is off. Enable it in Settings to record.";

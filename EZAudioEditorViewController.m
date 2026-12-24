@@ -11,6 +11,153 @@
 #import "EZTTSManifestEntry.h"
 #import "EZTTSClipEditViewController.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <AVFoundation/AVFoundation.h>
+
+// Record sheet for Record New Sound: one big button and a timer.
+// Stop hands the finished file back; Cancel discards it.
+@interface EZAudioRecordViewController : UIViewController
+@property (nonatomic, copy, nullable) void (^onFinish)(NSURL *fileURL);
+@end
+
+@interface EZAudioRecordViewController ()
+@property (nonatomic, strong, nullable) AVAudioRecorder *recorder;
+@property (nonatomic, strong, nullable) NSURL *fileURL;
+@property (nonatomic, strong, nullable) NSTimer *timer;
+@property (nonatomic, strong) UIButton *recordButton;
+@property (nonatomic, strong) UILabel *timeLabel;
+@property (nonatomic, strong) UILabel *hintLabel;
+@end
+
+@implementation EZAudioRecordViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = NSLocalizedString(@"EZAudioEditor.RecordNewSound", nil);
+    self.view.backgroundColor = [EZTheme chatBackgroundColor];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
+                             target:self action:@selector(cancelTapped)];
+
+    self.timeLabel = [[UILabel alloc] init];
+    self.timeLabel.text = @"0:00";
+    self.timeLabel.font = [UIFont monospacedDigitSystemFontOfSize:44 weight:UIFontWeightBold];
+    self.timeLabel.textColor = [EZTheme primaryTextColor];
+    self.timeLabel.textAlignment = NSTextAlignmentCenter;
+    self.timeLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.timeLabel];
+
+    self.recordButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.recordButton setImage:[UIImage systemImageNamed:@"record.circle.fill"]
+                       forState:UIControlStateNormal];
+    self.recordButton.tintColor = UIColor.systemRedColor;
+    self.recordButton.contentVerticalAlignment = UIControlContentVerticalAlignmentFill;
+    self.recordButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentFill;
+    self.recordButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.recordButton addTarget:self action:@selector(recordTapped)
+                forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:self.recordButton];
+
+    self.hintLabel = [[UILabel alloc] init];
+    self.hintLabel.text = NSLocalizedString(@"EZAudioEditor.TapToRecord", nil);
+    self.hintLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    self.hintLabel.textColor = [EZTheme secondaryTextColor];
+    self.hintLabel.textAlignment = NSTextAlignmentCenter;
+    self.hintLabel.numberOfLines = 0;
+    self.hintLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.hintLabel];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [self.timeLabel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [self.timeLabel.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor constant:-110],
+        [self.recordButton.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [self.recordButton.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
+        [self.recordButton.widthAnchor constraintEqualToConstant:96],
+        [self.recordButton.heightAnchor constraintEqualToConstant:96],
+        [self.hintLabel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [self.hintLabel.topAnchor constraintEqualToAnchor:self.recordButton.bottomAnchor constant:20],
+        [self.hintLabel.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.view.leadingAnchor constant:24],
+        [self.hintLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.view.trailingAnchor constant:-24],
+    ]];
+}
+
+- (void)cancelTapped {
+    [self.timer invalidate];
+    [self.recorder stop];
+    if (self.fileURL) [[NSFileManager defaultManager] removeItemAtURL:self.fileURL error:nil];
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)recordTapped {
+    if (self.recorder.isRecording) {
+        [self stopRecording];
+        return;
+    }
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    if (session.recordPermission == AVAudioSessionRecordPermissionUndetermined) {
+        __weak typeof(self) weakSelf = self;
+        [session requestRecordPermission:^(BOOL granted) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (granted) [weakSelf startRecording];
+                else weakSelf.hintLabel.text = NSLocalizedString(@"EZAudioEditor.MicrophoneDenied", nil);
+            });
+        }];
+        return;
+    }
+    if (session.recordPermission != AVAudioSessionRecordPermissionGranted) {
+        self.hintLabel.text = NSLocalizedString(@"EZAudioEditor.MicrophoneDenied", nil);
+        return;
+    }
+    [self startRecording];
+}
+
+- (void)startRecording {
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    [session setCategory:AVAudioSessionCategoryPlayAndRecord
+             withOptions:AVAudioSessionCategoryOptionDefaultToSpeaker
+                   error:nil];
+    [session setActive:YES error:nil];
+    NSString *name = [[@"recording-" stringByAppendingString:[[NSUUID UUID] UUIDString]]
+                      stringByAppendingPathExtension:@"m4a"];
+    self.fileURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:name]];
+    NSDictionary *settings = @{
+        AVFormatIDKey: @(kAudioFormatMPEG4AAC),
+        AVSampleRateKey: @44100,
+        AVNumberOfChannelsKey: @1,
+        AVEncoderAudioQualityKey: @(AVAudioQualityHigh),
+    };
+    NSError *error = nil;
+    self.recorder = [[AVAudioRecorder alloc] initWithURL:self.fileURL
+                                                settings:settings
+                                                   error:&error];
+    if (!self.recorder || ![self.recorder record]) {
+        self.hintLabel.text = NSLocalizedString(@"EZAudioEditor.ImportFailed", nil);
+        return;
+    }
+    [self.recordButton setImage:[UIImage systemImageNamed:@"stop.circle.fill"]
+                       forState:UIControlStateNormal];
+    self.hintLabel.text = NSLocalizedString(@"EZAudioEditor.StopRecording", nil);
+    __weak typeof(self) weakSelf = self;
+    self.timer = [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES
+                                                   block:^(NSTimer *timer) {
+        NSTimeInterval elapsed = weakSelf.recorder.currentTime;
+        NSInteger total = (NSInteger)elapsed;
+        weakSelf.timeLabel.text = [NSString stringWithFormat:@"%ld:%02ld",
+                                   (long)(total / 60), (long)(total % 60)];
+    }];
+}
+
+- (void)stopRecording {
+    [self.timer invalidate];
+    [self.recorder stop];
+    self.recorder = nil;
+    NSURL *fileURL = self.fileURL;
+    void (^onFinish)(NSURL *) = self.onFinish;
+    [self dismissViewControllerAnimated:YES completion:^{
+        if (fileURL && onFinish) onFinish(fileURL);
+    }];
+}
+
+@end
 
 @interface EZAudioEditorViewController () <UITableViewDataSource, UITableViewDelegate,
                                            UIDocumentPickerDelegate>
@@ -18,6 +165,7 @@
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, copy) NSArray<EZTTSManifestEntry *> *ttsEntries;
 @property (nonatomic, copy) NSArray<EZSoundManifestEntry *> *soundEntries;
+@property (nonatomic, strong, nullable) NSURL *pendingImportURL;
 @end
 
 @implementation EZAudioEditorViewController
@@ -71,6 +219,24 @@
     [self.tableView reloadData];
 }
 
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    if (self.pendingImportURL) {
+        NSURL *url = self.pendingImportURL;
+        self.pendingImportURL = nil;
+        [self importAudioFileAtURL:url];
+    }
+}
+
+- (void)importAudioFileAtURL:(NSURL *)url {
+    if (!url) return;
+    if (!self.isViewLoaded || !self.view.window) {
+        self.pendingImportURL = url;
+        return;
+    }
+    [self importPickedURL:url title:nil provider:@"import"];
+}
+
 - (void)closeTapped {
     [self dismissViewControllerAnimated:YES completion:nil];
 }
@@ -91,11 +257,44 @@
     [self presentViewController:picker animated:YES completion:nil];
 }
 
+- (void)recordNewSound {
+    EZAudioRecordViewController *recorder = [[EZAudioRecordViewController alloc] init];
+    __weak typeof(self) weakSelf = self;
+    recorder.onFinish = ^(NSURL *fileURL) {
+        NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+        formatter.dateStyle = NSDateFormatterMediumStyle;
+        formatter.timeStyle = NSDateFormatterShortStyle;
+        NSString *title = [NSString stringWithFormat:@"%@ %@",
+            NSLocalizedString(@"EZAudioEditor.RecordingTitle", nil),
+            [formatter stringFromDate:[NSDate date]]];
+        [weakSelf importPickedURL:fileURL title:title provider:@"recording"];
+    };
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:recorder];
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    nav.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.tintColor = [EZTheme goldColor];
+    if (@available(iOS 15.0, *)) {
+        UISheetPresentationController *sheet = nav.sheetPresentationController;
+        sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent,
+                          UISheetPresentationControllerDetent.largeDetent];
+        sheet.prefersGrabberVisible = YES;
+    }
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
 - (void)documentPicker:(UIDocumentPickerViewController *)controller
     didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSURL *url = urls.firstObject;
     if (!url) return;
-    NSString *name = url.lastPathComponent.length ? url.lastPathComponent : @"Imported audio";
+    [self importPickedURL:url title:nil provider:@"import"];
+}
+
+// One import pipeline for Files picks, chat Attach picks, and new
+// recordings: archive into the Sounds library, then open the editor.
+- (void)importPickedURL:(NSURL *)url title:(NSString *)title provider:(NSString *)provider {
+    NSString *name = title.length ? title
+        : (url.lastPathComponent.length ? url.lastPathComponent : @"Imported audio");
     NSString *ext = url.pathExtension.lowercaseString;
     [self showStatus:NSLocalizedString(@"EZAudioEditor.Importing", nil)];
     __weak typeof(self) weakSelf = self;
@@ -114,10 +313,10 @@
     [[EZSoundLibraryManager sharedManager]
         saveAudioData:data
                prompt:name
-             provider:@"import"
+             provider:provider
                 model:nil
             extension:ext.length ? ext : @"m4a"
-             metadata:@{@"title": name.stringByDeletingPathExtension,
+             metadata:@{@"title": title.length ? title : name.stringByDeletingPathExtension,
                         @"imported": @YES}
            completion:^(EZSoundManifestEntry *entry, NSError *error) {
         __strong typeof(weakSelf) self = weakSelf;
@@ -152,7 +351,7 @@
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    if (section == 0) return 1;
+    if (section == 0) return 2;
     if (section == 1) return MAX((NSInteger)self.ttsEntries.count, 1);
     return MAX((NSInteger)self.soundEntries.count, 1);
 }
@@ -178,9 +377,15 @@
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
 
     if (indexPath.section == 0) {
-        cell.textLabel.text = NSLocalizedString(@"EZAudioEditor.Import", nil);
-        cell.detailTextLabel.text = NSLocalizedString(@"EZAudioEditor.ImportDetail", nil);
-        cell.imageView.image = [UIImage systemImageNamed:@"square.and.arrow.down"];
+        if (indexPath.row == 0) {
+            cell.textLabel.text = NSLocalizedString(@"EZAudioEditor.Import", nil);
+            cell.detailTextLabel.text = NSLocalizedString(@"EZAudioEditor.ImportDetail", nil);
+            cell.imageView.image = [UIImage systemImageNamed:@"square.and.arrow.down"];
+        } else {
+            cell.textLabel.text = NSLocalizedString(@"EZAudioEditor.RecordNewSound", nil);
+            cell.detailTextLabel.text = NSLocalizedString(@"EZAudioEditor.RecordNewSoundDetail", nil);
+            cell.imageView.image = [UIImage systemImageNamed:@"record.circle"];
+        }
         cell.imageView.tintColor = [EZTheme goldColor];
         return cell;
     }
@@ -223,7 +428,8 @@
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (indexPath.section == 0) {
-        [self importAudio];
+        if (indexPath.row == 0) [self importAudio];
+        else [self recordNewSound];
         return;
     }
     EZTTSClipEditViewController *editor = nil;

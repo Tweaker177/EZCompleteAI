@@ -2,6 +2,7 @@
 // EZCompleteUI
 
 #import "EZInsuranceNotesEditorViewController.h"
+#import "helpers.h"
 
 @interface EZInsuranceNotesEditorViewController () <UITextViewDelegate>
 @property (nonatomic, copy) NSString *filename;
@@ -36,6 +37,7 @@
         initWithBarButtonSystemItem:UIBarButtonSystemItemSave target:self action:@selector(ez_saveTapped)];
 
     self.textView = [[UITextView alloc] init];
+    EZInstallKeyboardDoneBar(self.textView);
     self.textView.font = [UIFont systemFontOfSize:16];
     self.textView.text = self.existingNotes ?: @"";
     self.textView.translatesAutoresizingMaskIntoConstraints = NO;

@@ -536,6 +536,7 @@
 "EZChat.Paywall.ViewStore" = "查看商店";
 "EZChat.SongPaywall.NotNow" = "現在不要";
 "EZCoinStore.Feature.AIMusic" = "AI 音樂";
+"EZCoinStore.Feature.ImageEditing" = "圖片編輯";
 "EZMemory.Player.Play" = "播放";
 "EZMemory.Player.Pause" = "暫停";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -2166,6 +2167,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "檔案未到達。如果已扣除金幣，該聲音歸你所有 — 重試將免費。";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "檔案已下載，但無法儲存到你的 Sounds 庫。";
 "EZFeaturedSounds.Downloaded" = "已下載";
+"EZFeaturedSounds.DownloadPriceEach" = "每個 %ld 金幣 · 訂閱者免費";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "訂閱後免費";
 "EZFileExplorer.SortButton" = "排序按鈕";
 "EZFileExplorer.SelectButton" = "選擇按鈕";
 "EZFileExplorer.EmptyTrashButton" = "清空廢紙簍按鈕";
@@ -3058,3 +3061,19 @@
 "BRSlot.Win.Replay" = "重播";
 "BRSlot.Win.ReplayVideo" = "重播影片（完整旋轉）";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "活躍訂閱者 %@ 金幣";
+"EZDubbing.ChooseSource" = "選擇來源";
+"EZDubbing.SourceFilesDetail" = "來自「檔案」App 的音訊或影片";
+"EZDubbing.SourceCameraRollDetail" = "來自照片圖庫的影片";
+"EZDubbing.SourceGalleryDetail" = "EZ 圖庫中已有的音訊或影片";
+"EZDubbing.SourceHistoryDetail" = "再次配音之前的影片";
+"EZDubbing.SourceRecordDetail" = "錄製要配音的新影片";
+"EZAttachMenu.DubAudioVideo" = "配音音訊 / 影片";
+"EZAttachMenu.DubAudioVideoDetail" = "選擇要配音的音訊或影片";
+"EZAttachMenu.OpenAudioInSoundEditor" = "在聲音編輯器中打開音訊";
+"EZAttachMenu.OpenAudioInSoundEditorDetail" = "選擇要編輯的音訊檔案";
+"EZAudioEditor.RecordNewSound" = "錄製新聲音";
+"EZAudioEditor.RecordNewSoundDetail" = "使用麥克風錄製";
+"EZAudioEditor.TapToRecord" = "點按錄製";
+"EZAudioEditor.StopRecording" = "停止錄製";
+"EZAudioEditor.RecordingTitle" = "錄音";
+"EZAudioEditor.MicrophoneDenied" = "麥克風存取已關閉。在設定中開啟後才能錄製。";

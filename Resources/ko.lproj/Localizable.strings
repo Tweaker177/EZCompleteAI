@@ -536,6 +536,7 @@
 "EZChat.Paywall.ViewStore" = "스토어 보기";
 "EZChat.SongPaywall.NotNow" = "나중에";
 "EZCoinStore.Feature.AIMusic" = "AI 음악";
+"EZCoinStore.Feature.ImageEditing" = "이미지 편집";
 "EZMemory.Player.Play" = "재생";
 "EZMemory.Player.Pause" = "일시 정지";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -2166,6 +2167,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "파일이 도착하지 않았습니다. 코인이 청구되었다면 그 사운드는 당신의 것입니다 — 다시 시도하면 무료입니다.";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "파일은 다운로드됐지만 Sounds 라이브러리에 저장할 수 없었습니다.";
 "EZFeaturedSounds.Downloaded" = "다운로드됨";
+"EZFeaturedSounds.DownloadPriceEach" = "개당 %ld코인 · 구독자 무료";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "구독 시 무료";
 "EZFileExplorer.SortButton" = "정렬 버튼";
 "EZFileExplorer.SelectButton" = "선택 버튼";
 "EZFileExplorer.EmptyTrashButton" = "휴지통 비우기 버튼";
@@ -3058,3 +3061,19 @@
 "BRSlot.Win.Replay" = "리플레이";
 "BRSlot.Win.ReplayVideo" = "리플레이 영상 (전체 스핀)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "활성 구독자 %@코인";
+"EZDubbing.ChooseSource" = "소스 선택";
+"EZDubbing.SourceFilesDetail" = "파일 앱에서 오디오 또는 동영상";
+"EZDubbing.SourceCameraRollDetail" = "사진 보관함에서 동영상";
+"EZDubbing.SourceGalleryDetail" = "EZ 갤러리에 이미 있는 오디오 또는 동영상";
+"EZDubbing.SourceHistoryDetail" = "이전 동영상 다시 더빙";
+"EZDubbing.SourceRecordDetail" = "더빙할 새 동영상 녹화";
+"EZAttachMenu.DubAudioVideo" = "오디오 / 동영상 더빙";
+"EZAttachMenu.DubAudioVideoDetail" = "더빙할 오디오 또는 동영상 선택";
+"EZAttachMenu.OpenAudioInSoundEditor" = "사운드 편집기에서 오디오 열기";
+"EZAttachMenu.OpenAudioInSoundEditorDetail" = "편집할 오디오 파일 선택";
+"EZAudioEditor.RecordNewSound" = "새 사운드 녹음";
+"EZAudioEditor.RecordNewSoundDetail" = "마이크로 녹음";
+"EZAudioEditor.TapToRecord" = "녹음하려면 탭하세요";
+"EZAudioEditor.StopRecording" = "녹음 중지";
+"EZAudioEditor.RecordingTitle" = "녹음";
+"EZAudioEditor.MicrophoneDenied" = "마이크 접근이 꺼져 있습니다. 녹음하려면 설정에서 켜세요.";

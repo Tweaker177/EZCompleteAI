@@ -694,14 +694,97 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 }
 @end
 
+// Source picker behind the single Choose File pill, laid out like the
+// chat Attach sheet: one inset-grouped list, icon + title + subtitle +
+// chevron per row. The Create tab itself stays three giant pills;
+// every source lives in here instead of littering Step 1.
+@interface EZDubbingSourcePickerViewController : UITableViewController
+@property (nonatomic, copy, nullable) void (^onSelect)(NSInteger row);
+@end
+
+@implementation EZDubbingSourcePickerViewController
+
++ (NSArray<NSDictionary *> *)rows {
+    return @[
+        @{ @"title": NSLocalizedString(@"EZDubbing.ChooseFile", nil),
+           @"subtitle": NSLocalizedString(@"EZDubbing.SourceFilesDetail", nil),
+           @"icon": @"folder" },
+        @{ @"title": NSLocalizedString(@"EZDubbing.CameraRoll", nil),
+           @"subtitle": NSLocalizedString(@"EZDubbing.SourceCameraRollDetail", nil),
+           @"icon": @"photo.stack" },
+        @{ @"title": NSLocalizedString(@"EZNav.PhotoGallery", nil),
+           @"subtitle": NSLocalizedString(@"EZDubbing.SourceGalleryDetail", nil),
+           @"icon": @"square.grid.2x2" },
+        @{ @"title": NSLocalizedString(@"EZDubbing.History", nil),
+           @"subtitle": NSLocalizedString(@"EZDubbing.SourceHistoryDetail", nil),
+           @"icon": @"clock.arrow.circlepath" },
+        @{ @"title": NSLocalizedString(@"EZDubbing.RecordVideo", nil),
+           @"subtitle": NSLocalizedString(@"EZDubbing.SourceRecordDetail", nil),
+           @"icon": @"video" },
+    ];
+}
+
+- (instancetype)init {
+    return [super initWithStyle:UITableViewStyleInsetGrouped];
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = NSLocalizedString(@"EZDubbing.ChooseSource", nil);
+    self.view.backgroundColor = [EZTheme chatBackgroundColor];
+    self.tableView.backgroundColor = [EZTheme chatBackgroundColor];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
+                             target:self action:@selector(dismissPicker)];
+}
+
+- (void)dismissPicker {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
+    return 1;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return (NSInteger)[EZDubbingSourcePickerViewController rows].count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"DubSourceCell"];
+    if (!cell) {
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle
+                                      reuseIdentifier:@"DubSourceCell"];
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    }
+    NSDictionary *row = [EZDubbingSourcePickerViewController rows][(NSUInteger)indexPath.row];
+    cell.backgroundColor = [EZTheme cardColor];
+    cell.textLabel.text = row[@"title"];
+    cell.textLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
+    cell.textLabel.textColor = [EZTheme primaryTextColor];
+    cell.detailTextLabel.text = row[@"subtitle"];
+    cell.detailTextLabel.font = [UIFont systemFontOfSize:13];
+    cell.detailTextLabel.textColor = [EZTheme secondaryTextColor];
+    cell.imageView.image = [UIImage systemImageNamed:row[@"icon"]];
+    cell.imageView.tintColor = [EZTheme goldColor];
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    void (^onSelect)(NSInteger) = self.onSelect;
+    NSInteger row = indexPath.row;
+    [self dismissViewControllerAnimated:YES completion:^{
+        if (onSelect) onSelect(row);
+    }];
+}
+
+@end
+
 @interface EZDubbingViewController () <UIDocumentPickerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, PHPickerViewControllerDelegate, UITableViewDataSource, UITableViewDelegate>
 @property (nonatomic, strong) UILabel *fileLabel;
 @property (nonatomic, strong) UILabel *messageLabel;
 @property (nonatomic, strong) UIButton *chooseButton;
-@property (nonatomic, strong) UIButton *recordButton;
-@property (nonatomic, strong) UIButton *cameraRollButton;
-@property (nonatomic, strong) UIButton *galleryButton;
-@property (nonatomic, strong) UIButton *historyButton;
 @property (nonatomic, strong) UITableView *historyPickerTable;
 @property (nonatomic, copy) NSArray<NSDictionary *> *historyEntries;
 @property (nonatomic, copy) NSString *sourceFileName;
@@ -811,11 +894,10 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     self.messageLabel = [self label:NSLocalizedString(@"EZDubbing.21CoinsPer10SecondsRoundedUp", nil) size:13];
     self.messageLabel.textAlignment = NSTextAlignmentCenter;
     self.messageLabel.textColor = [EZTheme secondaryTextColor];
-    self.chooseButton = [self pillButton:NSLocalizedString(@"EZDubbing.ChooseFile", nil) action:@selector(chooseFile) filled:YES];
-    self.recordButton = [self pillButton:NSLocalizedString(@"EZDubbing.RecordVideo", nil) action:@selector(recordVideo) filled:NO];
-    self.cameraRollButton = [self pillButton:NSLocalizedString(@"EZDubbing.CameraRoll", nil) action:@selector(chooseCameraRoll) filled:NO];
-    self.galleryButton = [self pillButton:NSLocalizedString(@"EZNav.PhotoGallery", nil) action:@selector(chooseGallery) filled:NO];
-    self.historyButton = [self pillButton:NSLocalizedString(@"EZDubbing.History", nil) action:@selector(chooseHistory) filled:NO];
+    // One pill per step, nothing else: every source (Files, Camera
+    // Roll, Photo Gallery, History, Record Video) lives behind the
+    // Choose File pill's picker sheet.
+    self.chooseButton = [self pillButton:NSLocalizedString(@"EZDubbing.ChooseFile", nil) action:@selector(chooseSource) filled:YES];
     self.languageButton = [self pillButton:NSLocalizedString([self nameKeyForLanguageCode:self.language], nil) action:@selector(chooseLanguage) filled:NO];
     self.startButton = [self pillButton:NSLocalizedString(@"EZDubbing.CreateDub", nil) action:@selector(startDub) filled:YES];
     // The three steps sit together at the top in one compact column
@@ -829,19 +911,14 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     container.translatesAutoresizingMaskIntoConstraints = NO;
     self.createStack = container;
     [createScroll addSubview:container];
-    UILabel *orLabel = [[UILabel alloc] init];
-    orLabel.text = NSLocalizedString(@"EZDubbing.Or", nil);
-    orLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
-    orLabel.textColor = [EZTheme primaryTextColor];
-    orLabel.textAlignment = NSTextAlignmentCenter;
-    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, self.cameraRollButton, self.galleryButton, self.historyButton, orLabel, self.recordButton, self.fileLabel]];
-    [step1 setCustomSpacing:10 afterView:self.chooseButton];
-    [step1 setCustomSpacing:10 afterView:orLabel];
+    UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, self.fileLabel]];
     UIStackView *step2 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step2U00b7SelectLanguage", nil)], self.languageButton]];
     UIStackView *step3 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step3", nil)], self.startButton, self.messageLabel]];
     for (UIStackView *step in @[step1, step2, step3]) [container addSubview:step];
     [NSLayoutConstraint activateConstraints:@[
-        [step1.topAnchor constraintEqualToAnchor:container.topAnchor],
+        // Breathing room under the nav bar so Step 1 never sits
+        // clipped against it.
+        [step1.topAnchor constraintEqualToAnchor:container.topAnchor constant:16],
         [step1.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
         [step1.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
         [step2.topAnchor constraintEqualToAnchor:step1.bottomAnchor constant:20],
@@ -878,6 +955,13 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         [self.table.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
     ]];
     [self refresh];
+    // A file picked in chat Attach arrives ready to dub: run it
+    // through the same pipeline as a Step 1 pick.
+    if (self.preselectedSourceURL) {
+        NSURL *source = self.preselectedSourceURL;
+        self.preselectedSourceURL = nil;
+        [self handleSourceURL:source];
+    }
 }
 
 - (UILabel *)label:(NSString *)text size:(CGFloat)size {
@@ -949,10 +1033,6 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 - (void)setBusy:(BOOL)busy {
     _busy = busy;
     self.chooseButton.enabled = !busy;
-    self.cameraRollButton.enabled = !busy;
-    self.galleryButton.enabled = !busy;
-    self.historyButton.enabled = !busy;
-    self.recordButton.enabled = !busy;
     self.languageButton.enabled = !busy;
     self.startButton.enabled = !busy;
 }
@@ -974,6 +1054,37 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     NSString *key = [self pendingKey];
     id value = key ? [[NSUserDefaults standardUserDefaults] objectForKey:key] : nil;
     return [value isKindOfClass:NSDictionary.class] ? value : nil;
+}
+
+// Step 1's only pill: opens the Attach-style source picker. Picking a
+// row dismisses the sheet, then runs that source's existing flow.
+- (void)chooseSource {
+    EZDubbingSourcePickerViewController *picker = [[EZDubbingSourcePickerViewController alloc] init];
+    __weak typeof(self) weakSelf = self;
+    picker.onSelect = ^(NSInteger row) {
+        typeof(self) self = weakSelf;
+        if (!self) return;
+        switch (row) {
+            case 0: [self chooseFile]; break;
+            case 1: [self chooseCameraRoll]; break;
+            case 2: [self chooseGallery]; break;
+            case 3: [self chooseHistory]; break;
+            case 4: [self recordVideo]; break;
+            default: break;
+        }
+    };
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:picker];
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    nav.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.tintColor = [EZTheme goldColor];
+    if (@available(iOS 15.0, *)) {
+        UISheetPresentationController *sheet = nav.sheetPresentationController;
+        sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent,
+                          UISheetPresentationControllerDetent.largeDetent];
+        sheet.prefersGrabberVisible = YES;
+    }
+    [self presentViewController:nav animated:YES completion:nil];
 }
 
 - (void)chooseFile {

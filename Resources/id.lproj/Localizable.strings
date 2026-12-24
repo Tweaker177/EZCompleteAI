@@ -536,6 +536,7 @@
 "EZChat.Paywall.ViewStore" = "Lihat Toko";
 "EZChat.SongPaywall.NotNow" = "Nanti Saja";
 "EZCoinStore.Feature.AIMusic" = "Musik AI";
+"EZCoinStore.Feature.ImageEditing" = "pengeditan gambar";
 "EZMemory.Player.Play" = "Putar";
 "EZMemory.Player.Pause" = "Jeda";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -2166,6 +2167,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "File tidak tiba. Jika koin dikenakan, suara itu milikmu — coba lagi dan akan gratis.";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "File terunduh tetapi tidak dapat disimpan ke perpustakaan Sounds-mu.";
 "EZFeaturedSounds.Downloaded" = "Terunduh";
+"EZFeaturedSounds.DownloadPriceEach" = "%ld koin per suara · gratis untuk pelanggan";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "Gratis dengan langganan Anda";
 "EZFileExplorer.SortButton" = "Tombol urutkan";
 "EZFileExplorer.SelectButton" = "Tombol pilih";
 "EZFileExplorer.EmptyTrashButton" = "Tombol Kosongkan Sampah";
@@ -3058,3 +3061,19 @@
 "BRSlot.Win.Replay" = "Putar Ulang";
 "BRSlot.Win.ReplayVideo" = "Video Putar Ulang (putaran penuh)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ koin untuk pelanggan aktif";
+"EZDubbing.ChooseSource" = "Pilih Sumber";
+"EZDubbing.SourceFilesDetail" = "Audio atau video dari aplikasi File";
+"EZDubbing.SourceCameraRollDetail" = "Video dari pustaka foto Anda";
+"EZDubbing.SourceGalleryDetail" = "Audio atau video yang sudah ada di Galeri EZ";
+"EZDubbing.SourceHistoryDetail" = "Sulih suara video sebelumnya lagi";
+"EZDubbing.SourceRecordDetail" = "Rekam video baru untuk disulih suara";
+"EZAttachMenu.DubAudioVideo" = "Sulih Suara Audio / Video";
+"EZAttachMenu.DubAudioVideoDetail" = "Pilih audio atau video untuk disulih suara";
+"EZAttachMenu.OpenAudioInSoundEditor" = "Buka Audio di Editor Suara";
+"EZAttachMenu.OpenAudioInSoundEditorDetail" = "Pilih file audio untuk diedit";
+"EZAudioEditor.RecordNewSound" = "Rekam Suara Baru";
+"EZAudioEditor.RecordNewSoundDetail" = "Rekam dengan mikrofon";
+"EZAudioEditor.TapToRecord" = "Ketuk untuk merekam";
+"EZAudioEditor.StopRecording" = "Berhenti Merekam";
+"EZAudioEditor.RecordingTitle" = "Rekaman";
+"EZAudioEditor.MicrophoneDenied" = "Akses mikrofon mati. Aktifkan di Pengaturan untuk merekam.";

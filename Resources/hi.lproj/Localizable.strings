@@ -496,6 +496,7 @@
 "EZChat.Paywall.ViewStore" = "स्टोर देखें";
 "EZChat.SongPaywall.NotNow" = "अभी नहीं";
 "EZCoinStore.Feature.AIMusic" = "AI संगीत";
+"EZCoinStore.Feature.ImageEditing" = "इमेज एडिटिंग";
 "EZMemory.Player.Play" = "चलाएं";
 "EZMemory.Player.Pause" = "रोकें";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -2151,6 +2152,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "फ़ाइल नहीं आई। यदि कॉइन लिए गए, तो साउंड आपका है — फिर प्रयास करें और यह मुफ़्त होगा।";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "फ़ाइल डाउनलोड हुई लेकिन आपकी साउंड लाइब्रेरी में सहेजी नहीं जा सकी।";
 "EZFeaturedSounds.Downloaded" = "डाउनलोड हुआ";
+"EZFeaturedSounds.DownloadPriceEach" = "प्रत्येक %ld कॉइन · सब्सक्राइबरों के लिए मुफ़्त";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "आपकी सदस्यता के साथ मुफ़्त";
 "EZFileExplorer.SortButton" = "सॉर्ट बटन";
 "EZFileExplorer.SelectButton" = "चुनें बटन";
 "EZFileExplorer.EmptyTrashButton" = "ट्रैश खाली करें बटन";
@@ -3043,3 +3046,19 @@
 "BRSlot.Win.Replay" = "रिप्ले";
 "BRSlot.Win.ReplayVideo" = "रिप्ले वीडियो (पूरा स्पिन)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "सक्रिय ग्राहकों के लिए %@ सिक्के";
+"EZDubbing.ChooseSource" = "स्रोत चुनें";
+"EZDubbing.SourceFilesDetail" = "Files ऐप से ऑडियो या वीडियो";
+"EZDubbing.SourceCameraRollDetail" = "आपकी फोटो लाइब्रेरी से वीडियो";
+"EZDubbing.SourceGalleryDetail" = "EZ गैलरी में पहले से मौजूद ऑडियो या वीडियो";
+"EZDubbing.SourceHistoryDetail" = "पिछले वीडियो को फिर से डब करें";
+"EZDubbing.SourceRecordDetail" = "डब करने के लिए नया वीडियो रिकॉर्ड करें";
+"EZAttachMenu.DubAudioVideo" = "ऑडियो / वीडियो डब करें";
+"EZAttachMenu.DubAudioVideoDetail" = "डब करने के लिए ऑडियो या वीडियो चुनें";
+"EZAttachMenu.OpenAudioInSoundEditor" = "साउंड एडिटर में ऑडियो खोलें";
+"EZAttachMenu.OpenAudioInSoundEditorDetail" = "संपादित करने के लिए ऑडियो फ़ाइल चुनें";
+"EZAudioEditor.RecordNewSound" = "नई ध्वनि रिकॉर्ड करें";
+"EZAudioEditor.RecordNewSoundDetail" = "माइक्रोफ़ोन से रिकॉर्ड करें";
+"EZAudioEditor.TapToRecord" = "रिकॉर्ड करने के लिए टैप करें";
+"EZAudioEditor.StopRecording" = "रिकॉर्डिंग रोकें";
+"EZAudioEditor.RecordingTitle" = "रिकॉर्डिंग";
+"EZAudioEditor.MicrophoneDenied" = "माइक्रोफ़ोन एक्सेस बंद है। रिकॉर्ड करने के लिए सेटिंग्स में चालू करें।";

@@ -536,6 +536,7 @@
 "EZChat.Paywall.ViewStore" = "Mağazayı Görüntüle";
 "EZChat.SongPaywall.NotNow" = "Şimdi Değil";
 "EZCoinStore.Feature.AIMusic" = "Yapay zekâ müziği";
+"EZCoinStore.Feature.ImageEditing" = "görsel düzenleme";
 "EZMemory.Player.Play" = "Oynat";
 "EZMemory.Player.Pause" = "Duraklat";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -2166,6 +2167,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "Dosya gelmedi. Jeton alındıysa ses senindir — tekrar dene, ücretsiz olacak.";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "Dosya indirildi ancak Sounds kitaplığına kaydedilemedi.";
 "EZFeaturedSounds.Downloaded" = "İndirildi";
+"EZFeaturedSounds.DownloadPriceEach" = "Her biri %ld jeton · abonelere ücretsiz";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "Aboneliğinizle ücretsiz";
 "EZFileExplorer.SortButton" = "Sıralama düğmesi";
 "EZFileExplorer.SelectButton" = "Seç düğmesi";
 "EZFileExplorer.EmptyTrashButton" = "Çöpü Boşalt düğmesi";
@@ -3058,3 +3061,19 @@
 "BRSlot.Win.Replay" = "Tekrar";
 "BRSlot.Win.ReplayVideo" = "Tekrar Videosu (tam çevirme)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "Aktif abonelere %@ jeton";
+"EZDubbing.ChooseSource" = "Kaynak Seç";
+"EZDubbing.SourceFilesDetail" = "Dosyalar uygulamasından ses veya video";
+"EZDubbing.SourceCameraRollDetail" = "Fotoğraf arşivinizden video";
+"EZDubbing.SourceGalleryDetail" = "EZ Galerisi'nde zaten olan ses veya video";
+"EZDubbing.SourceHistoryDetail" = "Önceki bir videoyu tekrar seslendir";
+"EZDubbing.SourceRecordDetail" = "Seslendirilecek yeni bir video kaydet";
+"EZAttachMenu.DubAudioVideo" = "Ses / Video Seslendir";
+"EZAttachMenu.DubAudioVideoDetail" = "Seslendirilecek ses veya videoyu seç";
+"EZAttachMenu.OpenAudioInSoundEditor" = "Sesi Ses Düzenleyicide Aç";
+"EZAttachMenu.OpenAudioInSoundEditorDetail" = "Düzenlenecek ses dosyasını seç";
+"EZAudioEditor.RecordNewSound" = "Yeni Ses Kaydet";
+"EZAudioEditor.RecordNewSoundDetail" = "Mikrofonla kaydet";
+"EZAudioEditor.TapToRecord" = "Kaydetmek için dokun";
+"EZAudioEditor.StopRecording" = "Kaydı Durdur";
+"EZAudioEditor.RecordingTitle" = "Kayıt";
+"EZAudioEditor.MicrophoneDenied" = "Mikrofon erişimi kapalı. Kaydetmek için Ayarlar'dan açın.";

@@ -610,6 +610,8 @@
 #import "EZModelPickerViewController.h"
 #import "EZImageSettingsViewController.h"
 #import "EZAttachMenuViewController.h"
+#import "EZDubbingViewController.h"
+#import "EZAudioEditorViewController.h"
 #import "ViewController+EZKeepAwake.h"
 #import "ElevenLabsCloneViewController.h"
 #import "EZCoinStoreViewController.h"
@@ -747,6 +749,32 @@ static BOOL EZImageResultIsInterrupted(NSDictionary *result) {
     NSString *code = [result[@"code"] isKindOfClass:[NSString class]] ? result[@"code"] : @"";
     return [code isEqualToString:@"resume_deadline"] ||
            [code isEqualToString:@"image_interrupted"];
+}
+
+// ez-image denies an unaffordable render with HTTP 402 and
+// error/reason "Insufficient coins" (no code field). The streaming
+// layer preserves that status as HTTPStatus; the non-streaming
+// variations path (postToEZFunction) forwards only the JSON body, so
+// detection has to accept the status, a code, or either string field.
+// Mirrors the gallery editor's check in PR #791.
+static BOOL EZInsufficientCoinsValue(id value) {
+    if (![value isKindOfClass:[NSString class]]) return NO;
+    NSString *normalized = [(NSString *)value lowercaseString];
+    return [normalized isEqualToString:@"insufficient_coins"] ||
+           [normalized isEqualToString:@"not_enough_coins"] ||
+           ([normalized containsString:@"insufficient"] &&
+            [normalized containsString:@"coin"]) ||
+           ([normalized containsString:@"not enough"] &&
+            [normalized containsString:@"coin"]);
+}
+
+static BOOL EZImageResultIsInsufficientCoins(NSDictionary *result) {
+    if (![result isKindOfClass:[NSDictionary class]]) return NO;
+    if ([result[@"HTTPStatus"] respondsToSelector:@selector(integerValue)] &&
+        [result[@"HTTPStatus"] integerValue] == 402) return YES;
+    return EZInsufficientCoinsValue(result[@"code"]) ||
+           EZInsufficientCoinsValue(result[@"error"]) ||
+           EZInsufficientCoinsValue(result[@"reason"]);
 }
 
 static BOOL EZImageResultIsRefunded(NSDictionary *result) {
@@ -1132,6 +1160,10 @@ typedef NS_ENUM(NSInteger, EZAttachMode) {
     // Deliberately separate from Whisper: attaching audio NEVER
     // transcribes it. Transcribe stays its own explicit menu entry.
     EZAttachModeAudio,
+    // Pick audio/video and open it in Dubbing.
+    EZAttachModeDub,
+    // Pick audio and open it in the Sound Editor.
+    EZAttachModeSoundEditor,
 };
 
 // Defined with the chat music code further down; needed earlier by thread restore.
@@ -1355,6 +1387,13 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // callGptImage1:model: / callImageEdit: call, so a chat request can
 // pick a size without touching the stored imgSize setting.
 @property (nonatomic, copy) NSString *ez_chatImageSizeOverride;
+// One-shot searchable filename stem for a chat image request: the
+// chat model suggests a descriptive name for the finished image
+// (image_request suggested_filename, e.g. "red-fox-snowy-forest")
+// and the next callGPTImage:model: / callImageEdit: call consumes
+// it so the gallery file is named for its subject and findable by
+// search, instead of gptimage_1 / edit_1.
+@property (nonatomic, copy) NSString *ez_chatImageFilenameOverride;
 // Songs a chat model asked for that are still composing, keyed by generation
 // ID, so each one is polled exactly once. Created on first use.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, EZMusicPollToken *> *chatMusicPollTokens;
@@ -1411,6 +1450,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)handleAPIError:(NSString *)msg;
 - (void)showFriendlyImageFailure:(NSString *)message;
 - (void)presentImageQualityPaywall;
+- (void)presentImageInsufficientCoinsStore:(NSDictionary *)json;
 - (void)applyImageResultBalance:(NSDictionary *)json;
 - (void)checkReplyForLocalFilePaths:(NSString *)reply;
 - (NSArray *)sanitizedContextForAPI:(NSArray *)context
@@ -1463,6 +1503,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)callGPTImage:(NSString *)prompt model:(NSString *)imageModel;
 - (NSString *)ez_effectivePreEditModeModel;
 - (BOOL)ez_promptRequestsGIF:(NSString *)prompt;
+- (NSString *)ez_searchableImageFilenameStem:(NSString *)suggested prompt:(NSString *)prompt;
 - (void)ez_refreshModelButtonTitle;
 - (void)callImageEdit:(NSString *)prompt imagePath:(NSString *)imagePath
                model:(NSString *)imageModel preserveChatModel:(BOOL)preserveChatModel;
@@ -1811,6 +1852,18 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                     }
                     if (!alreadyLocal) {
                         NSString *name = remotePath.lastPathComponent.length ? remotePath.lastPathComponent : @"recovered-image.png";
+                        // Chat images are stored as
+                        // "<searchable-name>_<timestamp>_<i>.<ext>";
+                        // drop the uniqueness suffix so the recovered
+                        // gallery file keeps the clean searchable
+                        // name. EZPhotoGallerySave suffixes -2, -3
+                        // if that name is already taken.
+                        NSRegularExpression *storageSuffix = [NSRegularExpression
+                            regularExpressionWithPattern:@"_\\d{10,}_\\d+(\\.[A-Za-z0-9]+)$"
+                            options:0 error:nil];
+                        name = [storageSuffix stringByReplacingMatchesInString:name
+                            options:0 range:NSMakeRange(0, name.length)
+                            withTemplate:@"$1"];
                         NSString *savedPath = EZPhotoGallerySave(remoteData, name);
                         if (savedPath) {
                             [existingData addObject:remoteData];
@@ -1888,6 +1941,11 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         // never a real model: a saved pick of either lands on the current
         // default image model. Edit mode re-enters via attach/gallery.
         self.selectedModel = @"gpt-image-2.5-flare";
+    } else if ([self.selectedModel isEqualToString:@"image-edit"] ||
+               [self.selectedModel isEqualToString:@"dall-e-2-edit"]) {
+        // Edit-mode flags are not models. A saved/restored flag lands
+        // on the recommended edit model; attaching re-enters edit mode.
+        self.selectedModel = @"gpt-image-2.5-sunburst";
     } else if ([self.selectedModel isEqualToString:@"gpt-image-1.5"] ||
                [self.selectedModel isEqualToString:@"chatgpt-image-latest"]) {
         self.selectedModel = @"gpt-image-2";
@@ -2139,6 +2197,11 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     if ([self.selectedModel isEqualToString:@"gpt-image-1"] ||
         [self.selectedModel isEqualToString:@"gpt-image-1-edit"]) {
         self.selectedModel = @"gpt-image-2.5-flare";
+    } else if ([self.selectedModel isEqualToString:@"image-edit"] ||
+               [self.selectedModel isEqualToString:@"dall-e-2-edit"]) {
+        // Edit-mode flags are not models. A saved/restored flag lands
+        // on the recommended edit model; attaching re-enters edit mode.
+        self.selectedModel = @"gpt-image-2.5-sunburst";
     } else if ([self.selectedModel isEqualToString:@"gpt-image-1.5"] ||
                [self.selectedModel isEqualToString:@"chatgpt-image-latest"]) {
         self.selectedModel = @"gpt-image-2";
@@ -2893,6 +2956,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     inputWrapper.translatesAutoresizingMaskIntoConstraints = NO;
 
     self.messageTextField = [[UITextView alloc] init];
+    EZInstallKeyboardDoneBar(self.messageTextField);
     self.messageTextField.font                  = [UIFont systemFontOfSize:16];
     self.messageTextField.textColor             = [EZTheme primaryTextColor];
     self.messageTextField.tintColor             = [EZTheme goldColor];
@@ -3324,6 +3388,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     field.clearButtonMode = UITextFieldViewModeWhileEditing;
     field.returnKeyType = UIReturnKeyDone;
     field.autocapitalizationType = UITextAutocapitalizationTypeSentences;
+    EZInstallKeyboardDoneBar(field);
     [card addSubview:field];
     UIButton *cancel = [self threadActionButtonWithTitle:NSLocalizedString(@".Cancel", nil) symbol:@"xmark"
                                                     color:[UIColor colorWithWhite:0.78 alpha:1]];
@@ -3542,6 +3607,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     __weak typeof(self) ws = self;
     vc.onWhisper     = ^{ [ws presentFilePickerForMode:EZAttachModeWhisper]; };
     vc.onAudio       = ^{ [ws presentFilePickerForMode:EZAttachModeAudio]; };
+    vc.onDub         = ^{ [ws presentFilePickerForMode:EZAttachModeDub]; };
+    vc.onSoundEditor = ^{ [ws presentFilePickerForMode:EZAttachModeSoundEditor]; };
     vc.onAnalyze     = ^{ [ws presentFilePickerForMode:EZAttachModeAnalyze]; };
     vc.onImageFiles  = ^{ [ws presentFilePickerForMode:EZAttachModeAnalyze forceTypes:@[UTTypeImage]]; };
     vc.onPhotoLibrary= ^{ [ws presentPhotoLibraryPicker]; };
@@ -3554,6 +3621,32 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                           UISheetPresentationControllerDetent.largeDetent];
         sheet.prefersGrabberVisible = YES;
     }
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
+// Attach → Dub Audio / Video: the picked file opens in Dubbing
+// already preparing, so only language + Create Dub remain.
+- (void)openDubbingWithFileURL:(NSURL *)fileURL {
+    if (!fileURL) return;
+    EZDubbingViewController *dubbing = [[EZDubbingViewController alloc] init];
+    dubbing.preselectedSourceURL = fileURL;
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:dubbing];
+    nav.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.tintColor = [EZTheme goldColor];
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
+// Attach → Open Audio in Sound Editor: the picked file imports into
+// the Sounds library and opens in the clip editor.
+- (void)openSoundEditorWithFileURL:(NSURL *)fileURL {
+    if (!fileURL) return;
+    EZAudioEditorViewController *editor = [[EZAudioEditorViewController alloc] init];
+    [editor importAudioFileAtURL:fileURL];
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:editor];
+    nav.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.tintColor = [EZTheme goldColor];
     [self presentViewController:nav animated:YES completion:nil];
 }
 
@@ -3583,8 +3676,10 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     NSArray *types;
     if (mode == EZAttachModeWhisper) {
         types = @[UTTypeAudio, UTTypeVideo, UTTypeMovie, UTTypeAudiovisualContent];
-    } else if (mode == EZAttachModeAudio) {
+    } else if (mode == EZAttachModeAudio || mode == EZAttachModeSoundEditor) {
         types = @[UTTypeAudio];
+    } else if (mode == EZAttachModeDub) {
+        types = @[UTTypeAudio, UTTypeMovie];
     } else {
         // Be explicit — UTTypeData catch-all breaks iOS 15 file picker
         types = @[UTTypePDF,
@@ -3639,6 +3734,10 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         [self transcribeAudio:urls.firstObject];
     } else if (mode == EZAttachModeAudio) {
         [self attachAudioFile:urls.firstObject];
+    } else if (mode == EZAttachModeDub) {
+        [self openDubbingWithFileURL:urls.firstObject];
+    } else if (mode == EZAttachModeSoundEditor) {
+        [self openSoundEditorWithFileURL:urls.firstObject];
     } else {
         NSArray<NSURL *> *selection = urls.count > kEZMaximumImagesPerChatTurn
             ? [urls subarrayWithRange:NSMakeRange(0, kEZMaximumImagesPerChatTurn)] : urls;
@@ -4887,10 +4986,16 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // ── Entitlement check moved to callChatCompletions where we know the actual
     // token count from the assembled payload. For image/sora models we still
     // gate here since those don't go through callChatCompletions.
-    BOOL isChatModel = ![self isGPTImageFamily:self.selectedModel]
-        && ![self.selectedModel isEqualToString:@"dall-e-2-edit"]
-        && ![self.selectedModel isEqualToString:@"image-edit"]
-        && ![self.selectedModel hasPrefix:@"sora-"];
+    // Auto on means the server picks a chat model for this send, so a
+    // stale image/edit pick still sitting in selectedModel must not
+    // run the image entitlement preflight for a chat turn.
+    BOOL ezAutoSend = [[NSUserDefaults standardUserDefaults]
+        boolForKey:@"EZAutoModelEnabled"];
+    BOOL isChatModel = ezAutoSend
+        || (![self isGPTImageFamily:self.selectedModel]
+            && ![self.selectedModel isEqualToString:@"dall-e-2-edit"]
+            && ![self.selectedModel isEqualToString:@"image-edit"]
+            && ![self.selectedModel hasPrefix:@"sora-"]);
 
     if (isChatModel) {
         // Instant assistant-side feedback: the thinking row appears in
@@ -4972,9 +5077,10 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                         [self appendToChat:@"[Error: Please sign in to use EZCompleteAI]"];
                     } else if ([EZEntitlementManager isSubscriptionRequiredServerCode:reason]) {
                         [self presentImageQualityPaywall];
-                    } else if ([reason isEqualToString:@"Insufficient coins"] ||
+                    } else if (EZInsufficientCoinsValue(reason) ||
                                [reason isEqualToString:@"No account found"]) {
-                        [self presentCoinStoreForFeature:nil];
+                        [self presentCoinStoreForFeature:
+                            NSLocalizedString(@"EZUsage.ImageGeneration", nil)];
                     } else {
                         [self appendToChat:[NSString stringWithFormat:
                             @"[Error: %@]", reason ?: @"Access denied-please close app and log back in,"]];
@@ -5082,7 +5188,15 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     }
 
     // ── Image model intent check ──────────────────────────────────────────────
-    BOOL isImageModel = !ezAutoEnabled && [self isGPTImageFamily:self.selectedModel];
+    // Edit mode stays selected after a completed edit, with no pending
+    // source image. It must still route through the intent classifier
+    // below (edit the last image / generate / chat / reopen): treating
+    // only gpt-image-* as image models let the "image-edit" flag fall
+    // through to ez-chat as a chat model, which OpenAI rejects with
+    // "The model `image-edit` does not exist" (2026-12-24).
+    BOOL isImageModel = !ezAutoEnabled &&
+        ([self isGPTImageFamily:self.selectedModel] ||
+         [self.selectedModel isEqualToString:@"image-edit"]);
     // A pending audio attachment (or an explicit music-video ask) is a
     // chat-tool turn, never an image edit/generation.
     if (self.pendingAudioPath.length > 0 ||
@@ -5929,6 +6043,23 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
     // Build ez-chat request body
     NSMutableDictionary *ezBody = [NSMutableDictionary dictionary];
+    // Last line of defense: a non-chat identifier (the image-edit mode
+    // flag, an image model, whisper) must never reach ez-chat as the
+    // chat model — upstream rejects it as a model that does not exist.
+    // Luna plus the image tool is the chat route such a send meant.
+    if (!ezHasPendingVideo &&
+        ![defaults boolForKey:@"EZAutoModelEnabled"] &&
+        ([self.selectedModel isEqualToString:@"image-edit"] ||
+         [self.selectedModel isEqualToString:@"dall-e-2-edit"] ||
+         [self.selectedModel isEqualToString:@"whisper-1"] ||
+         [self isGPTImageFamily:self.selectedModel])) {
+        EZLogf(EZLogLevelWarning, @"API",
+               @"Non-chat model %@ reached ez-chat; routing to gpt-6-luna",
+               self.selectedModel);
+        self.selectedModel = @"gpt-6-luna";
+        [self.modelButton setTitle:NSLocalizedString(@".ModelGpt6Luna", nil)
+                          forState:UIControlStateNormal];
+    }
     // Video understanding is GPT-6.3 Astra only, whatever is picked.
     ezBody[@"model"]            = ezHasPendingVideo ? @"gpt-6.3-astra"
         : [defaults boolForKey:@"EZAutoModelEnabled"] ? @"auto" : self.selectedModel;
@@ -6180,12 +6311,15 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     return;
                 }
             }
-            // Insufficient coins — show store
-            if ([errMsg isEqualToString:@"Insufficient coins"] ||
-                [json[@"reason"] isEqualToString:@"Insufficient coins"]) {
+            // Insufficient coins — show store. featureTier is a raw
+            // billing identifier (chat_standard etc.), never UI copy.
+            if (EZImageResultIsInsufficientCoins(json) ||
+                EZInsufficientCoinsValue(errMsg)) {
                 dispatch_async(dispatch_get_main_queue(), ^{
+                    [self hideStatusBanner];
                     self.sendButton.enabled = YES;
-                    [self presentCoinStoreForFeature:featureTier];
+                    [self presentCoinStoreForFeature:
+                        NSLocalizedString(@"EZUsage.AIChat", nil)];
                 });
             } else {
                 [self handleAPIError:errMsg];
@@ -6697,6 +6831,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             ? requestedSize : nil;
     NSString *size = chatSizeOverride
         ?: ([defaults stringForKey:@"imgSize"] ?: @"1024x1024");
+    // The chat model suggests a searchable filename for the finished
+    // image; sanitized here (never trusted as a path) with a
+    // prompt-slug fallback, then handed to the render call below as
+    // a one-shot override like size/format.
+    NSString *suggestedFilename = [imageRequest[@"suggested_filename"] isKindOfClass:[NSString class]]
+        ? imageRequest[@"suggested_filename"] : nil;
+    NSString *filenameStem = [self ez_searchableImageFilenameStem:suggestedFilename
+                                                           prompt:prompt];
     NSInteger count = [defaults integerForKey:@"imgVariations"];
     if (count < 1 || count > 4) count = 1;
     EZFeature feature = [quality isEqualToString:@"low"] ? EZFeatureImageLow
@@ -6717,8 +6859,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 self.sendButton.enabled = YES;
                 if ([EZEntitlementManager isSubscriptionRequiredServerCode:reason]) {
                     [self presentImageQualityPaywall];
-                } else if ([reason isEqualToString:@"Insufficient coins"] || [reason isEqualToString:@"No account found"]) {
-                    [self presentCoinStoreForFeature:nil];
+                } else if (EZInsufficientCoinsValue(reason) || [reason isEqualToString:@"No account found"]) {
+                    [self presentCoinStoreForFeature:
+                        NSLocalizedString(@"EZUsage.ImageGeneration", nil)];
                 } else {
                     [self handleAPIError:reason ?: @"Image generation is not available."];
                 }
@@ -6739,12 +6882,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     [@[@"png", @"jpeg", @"webp", @"gif"] containsObject:requestedFormat]
                         ? requestedFormat : nil;
                 self.ez_chatImageSizeOverride = chatSizeOverride;
+                self.ez_chatImageFilenameOverride = filenameStem;
                 [self callImageEdit:prompt imagePath:editSourcePath model:imageModel preserveChatModel:YES];
             } else {
                 self.ez_chatImageFormatOverride =
                     [@[@"png", @"jpeg", @"webp", @"gif"] containsObject:requestedFormat]
                         ? requestedFormat : nil;
                 self.ez_chatImageSizeOverride = chatSizeOverride;
+                self.ez_chatImageFilenameOverride = filenameStem;
                 [self callGPTImage:prompt model:imageModel];
             }
         });
@@ -6768,6 +6913,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // exit below can never leak it into a later direct request.
     NSString *sizeOverride = self.ez_chatImageSizeOverride;
     self.ez_chatImageSizeOverride = nil;
+    // Same for the chat model's suggested searchable filename stem.
+    NSString *filenameStem = self.ez_chatImageFilenameOverride;
+    self.ez_chatImageFilenameOverride = nil;
     self.sendButton.enabled = NO;
     EZLog(EZLogLevelInfo, @"GPTIMAGE", @"Sending generation request via ez-image");
 
@@ -6843,6 +6991,11 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     NSString *storefront = [EZStoreKitManager storefrontCountryCode];
     if (storefront.length) body[@"storefront"] = storefront;
 
+    // Searchable name for the stored object too, so an image that
+    // has to be recovered from cloud storage later still lands in
+    // the gallery under its subject name. ez-image re-sanitizes it.
+    if (filenameStem.length) body[@"suggested_filename"] = filenameStem;
+
     // Complexity is a 2.6-only axis — how much the model plans before
     // drawing, independent of quality. Default high, the API's own
     // default when the key is omitted.
@@ -6883,6 +7036,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     [json[@"reason"] isKindOfClass:[NSString class]] ? json[@"reason"] : nil]) {
                 [self applyImageResultBalance:json];
                 [self presentImageQualityPaywall];
+                return;
+            }
+            // Balance changed after the entitlement preflight (the
+            // chat turn itself, another device, a variation count the
+            // preflight priced differently): ez-image's 402 is not a
+            // dead-end error bubble, it opens the coin store.
+            if (EZImageResultIsInsufficientCoins(json)) {
+                [self presentImageInsufficientCoinsStore:json];
                 return;
             }
             if (EZImageResultIsRefunded(json)) {
@@ -6930,8 +7091,18 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 if (!signedURL.length) continue;
                 NSData *imgData = [NSData dataWithContentsOfURL:[NSURL URLWithString:signedURL]];
                 if (!imgData) continue;
-                NSString *fname = [NSString stringWithFormat:@"gptimage_%lu.%@",
-                                   (unsigned long)savedPaths.count + 1, imgExtension];
+                // Chat-generated images save under the model's
+                // suggested searchable name (variations numbered);
+                // direct image-model requests keep gptimage_N.
+                // EZPhotoGallerySave suffixes -2, -3 on collisions.
+                NSString *fname = filenameStem.length
+                    ? [NSString stringWithFormat:@"%@%@.%@", filenameStem,
+                       images.count > 1
+                           ? [NSString stringWithFormat:@"-%lu",
+                              (unsigned long)savedPaths.count + 1] : @"",
+                       imgExtension]
+                    : [NSString stringWithFormat:@"gptimage_%lu.%@",
+                       (unsigned long)savedPaths.count + 1, imgExtension];
                 NSString *path = EZPhotoGallerySave(imgData, fname);
                 if (path) [savedPaths addObject:path];
                 CGFloat downloadProgress = 0.92 + (0.06 * ((CGFloat)(imageIndex + 1) / (CGFloat)images.count));
@@ -7010,6 +7181,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     self.ez_chatImageFormatOverride = nil;
     NSString *sizeOverride = self.ez_chatImageSizeOverride;
     self.ez_chatImageSizeOverride = nil;
+    // Same for the chat model's suggested searchable filename stem.
+    NSString *filenameStem = self.ez_chatImageFilenameOverride;
+    self.ez_chatImageFilenameOverride = nil;
     self.sendButton.enabled = NO;
     if (!imagePath) {
         self.sendButton.enabled = YES;
@@ -7102,6 +7276,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     NSString *storefront = [EZStoreKitManager storefrontCountryCode];
     if (storefront.length) body[@"storefront"] = storefront;
 
+    // Searchable name for the stored object too (see callGPTImage).
+    if (filenameStem.length) body[@"suggested_filename"] = filenameStem;
+
     // Complexity rides along on the 2.6 models (see callGptImage1).
     if ([imageModel isEqualToString:@"gpt-image-2.6-flare"] ||
         [imageModel isEqualToString:@"gpt-image-2.6-sunburst"]) {
@@ -7140,6 +7317,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     [json[@"reason"] isKindOfClass:[NSString class]] ? json[@"reason"] : nil]) {
                 [self applyImageResultBalance:json];
                 [self presentImageQualityPaywall];
+                return;
+            }
+            // Balance changed after the entitlement preflight (the
+            // chat turn itself, another device, a variation count the
+            // preflight priced differently): ez-image's 402 is not a
+            // dead-end error bubble, it opens the coin store.
+            if (EZImageResultIsInsufficientCoins(json)) {
+                [self presentImageInsufficientCoinsStore:json];
                 return;
             }
             if (EZImageResultIsRefunded(json)) {
@@ -7185,8 +7370,18 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 if (!signedURL.length) continue;
                 NSData *imgData = [NSData dataWithContentsOfURL:[NSURL URLWithString:signedURL]];
                 if (!imgData) continue;
-                NSString *fname = [NSString stringWithFormat:@"edit_%lu.%@",
-                                   (unsigned long)savedPaths.count + 1, editExtension];
+                // Chat-edited images save under the model's
+                // suggested searchable name (variations numbered);
+                // direct edits keep edit_N. EZPhotoGallerySave
+                // suffixes -2, -3 on collisions.
+                NSString *fname = filenameStem.length
+                    ? [NSString stringWithFormat:@"%@%@.%@", filenameStem,
+                       images.count > 1
+                           ? [NSString stringWithFormat:@"-%lu",
+                              (unsigned long)savedPaths.count + 1] : @"",
+                       editExtension]
+                    : [NSString stringWithFormat:@"edit_%lu.%@",
+                       (unsigned long)savedPaths.count + 1, editExtension];
                 NSString *path = EZPhotoGallerySave(imgData, fname);
                 if (path) [savedPaths addObject:path];
                 CGFloat downloadProgress = 0.92 + (0.06 * ((CGFloat)(imageIndex + 1) / (CGFloat)images.count));
@@ -7651,6 +7846,78 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         options:NSRegularExpressionCaseInsensitive error:nil];
     return [gif firstMatchInString:prompt options:0
                              range:NSMakeRange(0, prompt.length)] != nil;
+}
+
+/// Lowercase kebab-case slug from free text: accents folded, every
+/// run of non-alphanumerics becomes one hyphen, at most maxWords
+/// words and 60 characters (cut at a word boundary). Returns nil
+/// when nothing usable remains.
+- (NSString *)ez_imageFilenameSlug:(NSString *)text maxWords:(NSUInteger)maxWords {
+    if (!text.length) return nil;
+    NSString *folded = [text stringByFoldingWithOptions:NSDiacriticInsensitiveSearch
+                                                 locale:nil].lowercaseString;
+    NSMutableArray<NSString *> *words = [NSMutableArray array];
+    for (NSString *word in [folded componentsSeparatedByCharactersInSet:
+                            [[NSCharacterSet alphanumericCharacterSet] invertedSet]]) {
+        if (word.length) [words addObject:word];
+        if (words.count >= maxWords) break;
+    }
+    if (!words.count) return nil;
+    NSString *slug = [words componentsJoinedByString:@"-"];
+    if (slug.length > 60) {
+        slug = [slug substringToIndex:60];
+        NSRange lastHyphen = [slug rangeOfString:@"-" options:NSBackwardsSearch];
+        if (lastHyphen.location != NSNotFound && lastHyphen.location > 0) {
+            slug = [slug substringToIndex:lastHyphen.location];
+        }
+    }
+    return slug.length ? slug : nil;
+}
+
+/// Searchable filename stem (no extension) for a chat-generated or
+/// chat-edited image. The chat model's suggested_filename wins when
+/// it actually describes the subject; a missing or generic
+/// suggestion ("image", "generated-image", a bare number — an older
+/// server, or a model that ignored the field) falls back to a slug
+/// of the prompt's first content words, so the saved file is still
+/// findable by searching what it shows. Returns nil only when
+/// neither source yields anything, and the caller keeps its old
+/// gptimage_N / edit_N name.
+- (NSString *)ez_searchableImageFilenameStem:(NSString *)suggested prompt:(NSString *)prompt {
+    NSSet<NSString *> *generic = [NSSet setWithObjects:
+        @"image", @"images", @"generated-image", @"generated", @"picture",
+        @"photo", @"edit", @"edited-image", @"gptimage", @"untitled",
+        @"output", @"result", @"artwork", @"drawing", @"illustration", nil];
+    // A suggestion may arrive with an extension or path dressing
+    // despite instructions; only its stem is ever honored, and the
+    // slug pass below strips anything that is not a word character.
+    NSString *slug = [self ez_imageFilenameSlug:suggested.lastPathComponent.stringByDeletingPathExtension
+                                      maxWords:8];
+    if (slug.length && ![generic containsObject:slug] &&
+        [slug rangeOfCharacterFromSet:[NSCharacterSet letterCharacterSet]].location != NSNotFound) {
+        return slug;
+    }
+    // Prompt fallback: drop instruction/filler words so the name
+    // starts with the subject, not "please-draw-an-image-of".
+    NSSet<NSString *> *stopwords = [NSSet setWithObjects:
+        @"a", @"an", @"the", @"of", @"with", @"and", @"or", @"in", @"on",
+        @"at", @"to", @"for", @"please", @"draw", @"generate", @"create",
+        @"make", @"image", @"picture", @"photo", @"illustration",
+        @"drawing", @"render", @"edit", @"change", @"turn", @"into", nil];
+    NSMutableArray<NSString *> *contentWords = [NSMutableArray array];
+    NSString *folded = [prompt stringByFoldingWithOptions:NSDiacriticInsensitiveSearch
+                                                    locale:nil].lowercaseString;
+    for (NSString *word in [folded componentsSeparatedByCharactersInSet:
+                            [[NSCharacterSet alphanumericCharacterSet] invertedSet]]) {
+        if (word.length && ![stopwords containsObject:word]) {
+            [contentWords addObject:word];
+        }
+        if (contentWords.count >= 6) break;
+    }
+    slug = [self ez_imageFilenameSlug:[contentWords componentsJoinedByString:@" "]
+                             maxWords:6];
+    if (slug.length && ![generic containsObject:slug]) return slug;
+    return nil;
 }
 
 // One place renders the model button, so the edit-mode flag can never leak
@@ -8190,6 +8457,23 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                                             message:NSLocalizedString(@"EZSubscription.ImageSettingsRequired", nil)
                                        primaryTitle:NSLocalizedString(@"EZSubscription.ViewPlans", nil)
                                         featureName:NSLocalizedString(@"EZImageSettings.ImageSettings", nil)];
+    });
+}
+
+// ez-image refused the render for balance (402): apply the reported
+// balance, settle the banner/send state, say so in one localized line,
+// and open the coin store with its low-coins warning — the same
+// outcome the entitlement preflight produces, so a denial after the
+// preflight is never a dead end.
+- (void)presentImageInsufficientCoinsStore:(NSDictionary *)json {
+    [self applyImageResultBalance:json];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self hideStatusBanner];
+        self.sendButton.enabled = YES;
+        [self appendToChat:NSLocalizedString(@"EZDubbing.NotEnoughCoins", nil)];
+        [self updateCoinBalanceDisplay];
+        [self presentCoinStoreForFeature:
+            NSLocalizedString(@"EZUsage.ImageGeneration", nil)];
     });
 }
 
@@ -9490,7 +9774,7 @@ static NSString *EZThreadExportTimestampNow(void) {
 - (void)translateSelectedThreadItems {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@".TranslateSelection", nil)
         message:NSLocalizedString(@".ThisSendsTheSelectedTextTo", nil) preferredStyle:UIAlertControllerStyleAlert];
-    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) { field.placeholder = NSLocalizedString(@".LanguageForExampleSpanish", nil); }];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) { EZInstallKeyboardDoneBar(field); field.placeholder = NSLocalizedString(@".LanguageForExampleSpanish", nil); }];
     [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".Translate", nil) style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
         NSString *language = alert.textFields.firstObject.text.length ? alert.textFields.firstObject.text : NSLocalizedString(@".English", nil);
@@ -9954,6 +10238,7 @@ static NSString *EZThreadExportTimestampNow(void) {
     field.layer.cornerRadius = 13;
     field.leftView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 13, 1)];
     field.leftViewMode = UITextFieldViewModeAlways;
+    EZInstallKeyboardDoneBar(field);
     [card addSubview:field];
     UIButton *cancel = [self threadActionButtonWithTitle:NSLocalizedString(@".Cancel", nil) symbol:@"xmark"
                                                     color:[UIColor colorWithWhite:0.78 alpha:1]];
@@ -10751,10 +11036,16 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
                         [strongSelf performChatSoundRequest:soundRequest];
                     } fallback:^{
                         [strongSelf appendToChat:failureLine];
+                        [strongSelf presentCoinStoreForFeature:
+                            NSLocalizedString(@"EZSounds.Title", nil)];
                     }];
                     return;
                 }
                 [strongSelf appendToChat:failureLine];
+                if (http.statusCode == 402) {
+                    [strongSelf presentCoinStoreForFeature:
+                        NSLocalizedString(@"EZSounds.Title", nil)];
+                }
                 return;
             }
             NSString *b64 = [json[@"audio_b64"] isKindOfClass:NSString.class] ? json[@"audio_b64"] : nil;

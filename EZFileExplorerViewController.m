@@ -574,6 +574,7 @@ static NSString * const kEZFileExplorerFileOperationFinishedNotification =
     self.searchController.searchBar.tintColor = [EZTheme goldColor];
     self.searchController.searchBar.searchTextField.backgroundColor = [EZTheme cardColor];
     self.searchController.searchBar.searchTextField.textColor = [EZTheme primaryTextColor];
+    EZInstallKeyboardDoneBar(self.searchController.searchBar.searchTextField);
 
     if (self.mode == EZFileExplorerModeFolder) {
         UIBarButtonItem *sortItem = [[UIBarButtonItem alloc]
@@ -1483,6 +1484,7 @@ handler:^(__kindof UIAction *a) {
                          message:nil
                   preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        EZInstallKeyboardDoneBar(textField);
         textField.text = item.name;
         textField.clearButtonMode = UITextFieldViewModeWhileEditing;
         textField.autocapitalizationType = UITextAutocapitalizationTypeNone;
@@ -1833,6 +1835,7 @@ handler:^(__kindof UIAction *a) {
         alertControllerWithTitle:title message:nil
                   preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        EZInstallKeyboardDoneBar(textField);
         textField.text = suggestedName;
         textField.clearButtonMode = UITextFieldViewModeWhileEditing;
         textField.autocapitalizationType = UITextAutocapitalizationTypeNone;
@@ -2397,6 +2400,7 @@ handler:^(__kindof UIAction *a) {
                               NSLocalizedString(@"EZFileExplorer.PasswordPromptBody", nil)), item.displayName]
                   preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        EZInstallKeyboardDoneBar(textField);
         textField.secureTextEntry = YES;
         textField.placeholder = NSLocalizedString(@"EZFileExplorer.PasswordPlaceholder",
                                                   NSLocalizedString(@"EZFileExplorer.PasswordFieldPlaceholder", nil));

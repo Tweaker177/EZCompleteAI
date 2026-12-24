@@ -518,6 +518,7 @@
 "EZChat.Paywall.ViewStore" = "Ver loja";
 "EZChat.SongPaywall.NotNow" = "Agora não";
 "EZCoinStore.Feature.AIMusic" = "Música de IA";
+"EZCoinStore.Feature.ImageEditing" = "edição de imagens";
 "EZMemory.Player.Play" = "Reproduzir";
 "EZMemory.Player.Pause" = "Pausar";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -2153,6 +2154,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "O arquivo não chegou. Se moedas foram cobradas, o som é seu — tente novamente e será grátis.";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "O arquivo foi baixado, mas não pôde ser salvo na sua biblioteca de sons.";
 "EZFeaturedSounds.Downloaded" = "Baixado";
+"EZFeaturedSounds.DownloadPriceEach" = "%ld moedas cada · grátis para assinantes";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "Grátis com a sua assinatura";
 "EZFileExplorer.SortButton" = "Botão ordenar";
 "EZFileExplorer.SelectButton" = "Botão selecionar";
 "EZFileExplorer.EmptyTrashButton" = "Botão esvaziar lixeira";
@@ -3045,3 +3048,19 @@
 "BRSlot.Win.Replay" = "Replay";
 "BRSlot.Win.ReplayVideo" = "Vídeo do replay (giro completo)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ moedas para assinantes ativos";
+"EZDubbing.ChooseSource" = "Escolher fonte";
+"EZDubbing.SourceFilesDetail" = "Áudio ou vídeo do app Arquivos";
+"EZDubbing.SourceCameraRollDetail" = "Vídeo da sua biblioteca de fotos";
+"EZDubbing.SourceGalleryDetail" = "Áudio ou vídeo já na galeria EZ";
+"EZDubbing.SourceHistoryDetail" = "Dublar um vídeo anterior novamente";
+"EZDubbing.SourceRecordDetail" = "Gravar um novo vídeo para dublar";
+"EZAttachMenu.DubAudioVideo" = "Dublar áudio / vídeo";
+"EZAttachMenu.DubAudioVideoDetail" = "Escolha áudio ou vídeo para dublar";
+"EZAttachMenu.OpenAudioInSoundEditor" = "Abrir áudio no editor de som";
+"EZAttachMenu.OpenAudioInSoundEditorDetail" = "Escolha um arquivo de áudio para editar";
+"EZAudioEditor.RecordNewSound" = "Gravar novo som";
+"EZAudioEditor.RecordNewSoundDetail" = "Gravar com o microfone";
+"EZAudioEditor.TapToRecord" = "Toque para gravar";
+"EZAudioEditor.StopRecording" = "Parar gravação";
+"EZAudioEditor.RecordingTitle" = "Gravação";
+"EZAudioEditor.MicrophoneDenied" = "O acesso ao microfone está desligado. Ative nos Ajustes para gravar.";

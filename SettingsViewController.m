@@ -292,6 +292,7 @@
 
         CGFloat minTextViewHeight = 80.0;
         self.systemMsgView = [[UITextView alloc] initWithFrame:CGRectMake(20, y, w, minTextViewHeight)];
+        EZInstallKeyboardDoneBar(self.systemMsgView);
         self.systemMsgView.font          = [UIFont systemFontOfSize:14];
         self.systemMsgView.delegate      = self;
         self.systemMsgView.layer.cornerRadius  = 8;
@@ -894,6 +895,7 @@
 
     - (UITextField *)addField:(CGFloat)width y:(CGFloat *)y placeholder:(NSString *)placeholder {
         UITextField *field  = [[UITextField alloc] initWithFrame:CGRectMake(20, *y, width, 40)];
+        EZInstallKeyboardDoneBar(field);
         field.borderStyle   = UITextBorderStyleNone;
         field.backgroundColor = [EZTheme cardColor];
         field.textColor     = [EZTheme primaryTextColor];

@@ -9,6 +9,7 @@
 #import "EZPhotoGalleryViewController.h"
 #import "BRCustomGameCreatorViewController.h"
 #import "EZAuthManager.h"
+#import "EZCoinStoreViewController.h"
 #import "EZEntitlementManager.h"
 #import "EZImageSettingsViewController.h"
 #import "EZPhotoGalleryAnalysisService.h"
@@ -765,6 +766,8 @@ static NSString *EZGalleryPromptForPath(NSString *path) {
                              error:(NSString * _Nullable)errorMessage;
 - (void)showImageEditError:(NSString *)message;
 - (void)presentGalleryImageQualityPaywall;
+- (BOOL)isGalleryImageEditInsufficientCoinsValue:(id _Nullable)value;
+- (void)presentGalleryImageEditCoinStore;
 - (UIImage *)shareImageWithBranding;
 - (UIImage *)shareImageWithBrandingForImage:(UIImage *)image showOriginalCard:(BOOL)showOriginalCard;
 - (CGRect)originalCardRectInImageArea:(CGRect)imageArea border:(CGFloat)border;
@@ -1213,6 +1216,7 @@ static NSString *EZGalleryPromptForPath(NSString *path) {
     [_toolbar.contentView addSubview:promptContainer];
 
     _editPromptField = [[UITextView alloc] init];
+    EZInstallKeyboardDoneBar(_editPromptField);
     _editPromptField.backgroundColor = [UIColor clearColor];
     _editPromptField.textColor = [UIColor whiteColor];
     _editPromptField.tintColor = [UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:1.0];
@@ -1812,6 +1816,8 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                     [self stopProcessingAnimationWithCompletion:nil];
                     if ([EZEntitlementManager isSubscriptionRequiredServerCode:reason]) {
                         [self presentGalleryImageQualityPaywall];
+                    } else if ([self isGalleryImageEditInsufficientCoinsValue:reason]) {
+                        [self presentGalleryImageEditCoinStore];
                     } else {
                         [self showImageEditError:reason.length ? reason : @"Image edit is not available right now."];
                     }
@@ -1916,6 +1922,35 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                     error.code == NSURLErrorSecureConnectionFailed ||
                     error.code == NSURLErrorDataNotAllowed ||
                     error.code == NSURLErrorBadServerResponse)));
+            id earlyErrorValue = result[@"error"];
+            BOOL insufficientCoins = httpStatus == 402 ||
+                [self isGalleryImageEditInsufficientCoinsValue:resultCode] ||
+                [self isGalleryImageEditInsufficientCoinsValue:earlyErrorValue] ||
+                [self isGalleryImageEditInsufficientCoinsValue:result[@"reason"]];
+            if (insufficientCoins) {
+                // The balance can change between the entitlement preflight
+                // and ez-image charging the edit. Treat that denial the
+                // same as a preflight denial: settle the edit, keep the
+                // prompt in place, and open the coin store instead of
+                // leaving only an error label with no next step.
+                id deniedBalance = result[@"balance"];
+                if ([deniedBalance isKindOfClass:NSNumber.class] ||
+                    [deniedBalance isKindOfClass:NSString.class]) {
+                    [[EZEntitlementManager shared]
+                        applyKnownBalance:[deniedBalance integerValue]];
+                }
+                if (self->_imageEditUsageLogPending) {
+                    [[EZEntitlementManager shared]
+                        completeUsageLogWithImagesReturned:0
+                                                 errorText:@"insufficient_coins"];
+                    self->_imageEditUsageLogPending = NO;
+                }
+                self->_imageEditClientRequestID = nil;
+                [self setImageEditing:NO];
+                [self stopProcessingAnimationWithCompletion:nil];
+                [self presentGalleryImageEditCoinStore];
+                return;
+            }
             if (error) {
                 // Friendly localized copy only; the raw transport
                 // description never reaches the error label.
@@ -2667,6 +2702,55 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                                         message:NSLocalizedString(@"EZSubscription.ImageSettingsRequired", nil)
                                    primaryTitle:NSLocalizedString(@"EZSubscription.ViewPlans", nil)
                                     featureName:NSLocalizedString(@"EZImageSettings.ImageSettings", nil)];
+}
+
+- (BOOL)isGalleryImageEditInsufficientCoinsValue:(id)value {
+    if (![value isKindOfClass:NSString.class]) return NO;
+    NSString *normalized = [(NSString *)value lowercaseString];
+    return [normalized isEqualToString:@"insufficient_coins"] ||
+           [normalized isEqualToString:@"not_enough_coins"] ||
+           ([normalized containsString:@"insufficient"] &&
+            [normalized containsString:@"coin"]) ||
+           ([normalized containsString:@"not enough"] &&
+            [normalized containsString:@"coin"]);
+}
+
+// Insufficient balance is a dead end if it only paints the small error
+// label: open the coin store over the editor, with its low-coins banner,
+// so the user can top up and return to the same prompt and photo.
+- (void)presentGalleryImageEditCoinStore {
+    [self showImageEditError:NSLocalizedString(@"EZDubbing.NotEnoughCoins", nil)];
+    if (!self.view.window) return;
+
+    UIViewController *presenter = self;
+    while (presenter.presentedViewController &&
+           !presenter.presentedViewController.isBeingDismissed) {
+        presenter = presenter.presentedViewController;
+        UIViewController *presentedRoot = presenter;
+        if ([presenter isKindOfClass:UINavigationController.class]) {
+            presentedRoot = ((UINavigationController *)presenter).viewControllers.firstObject;
+        }
+        if ([presentedRoot isKindOfClass:EZCoinStoreViewController.class]) return;
+    }
+    if (presenter.presentedViewController) {
+        // A sheet is mid-dismissal; presenting now would be dropped.
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                     (int64_t)(0.35 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            [weakSelf presentGalleryImageEditCoinStore];
+        });
+        return;
+    }
+
+    EZCoinStoreViewController *store = [[EZCoinStoreViewController alloc] init];
+    store.showLowCoinsWarning = YES;
+    store.triggeringFeatureName =
+        NSLocalizedString(@"EZCoinStore.Feature.ImageEditing", nil);
+    UINavigationController *navigation =
+        [[UINavigationController alloc] initWithRootViewController:store];
+    navigation.modalPresentationStyle = UIModalPresentationFormSheet;
+    [presenter presentViewController:navigation animated:YES completion:nil];
 }
 
 - (void)showImageEditError:(NSString *)message {
@@ -4236,10 +4320,10 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     card.center = CGPointMake(CGRectGetMidX(overlay.bounds), CGRectGetMidY(overlay.bounds));
     card.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
                             UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
-    card.backgroundColor = [UIColor colorWithRed:0.055 green:0.06 blue:0.13 alpha:1.0];
+    card.backgroundColor = [EZTheme cardColor];
     card.layer.cornerRadius = 24.0;
-    card.layer.borderWidth = 1.5;
-    card.layer.borderColor = [UIColor colorWithRed:0.63 green:0.35 blue:1.0 alpha:0.72].CGColor;
+    card.layer.borderWidth = 1.0;
+    card.layer.borderColor = [[EZTheme goldColor] colorWithAlphaComponent:0.35].CGColor;
     [overlay addSubview:card];
 
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(20, 22, cardWidth - 40, 26)];
@@ -4248,7 +4332,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     title.text = NSLocalizedString(@"EZGallery.SelectedMedia", nil);
     title.textAlignment = NSTextAlignmentCenter;
     title.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
-    title.textColor = [UIColor colorWithRed:0.74 green:0.52 blue:1.0 alpha:1.0];
+    title.textColor = [EZTheme goldColor];
     [card addSubview:title];
 
     UILabel *subtitle = [[UILabel alloc] initWithFrame:CGRectMake(24, 49, cardWidth - 48, 22)];
@@ -4259,21 +4343,21 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
         : [NSString stringWithFormat:@"%lu items selected", (unsigned long)selectedCount];
     subtitle.textAlignment = NSTextAlignmentCenter;
     subtitle.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
-    subtitle.textColor = [UIColor colorWithWhite:0.70 alpha:1.0];
+    subtitle.textColor = [EZTheme secondaryTextColor];
     [card addSubview:subtitle];
 
     __weak typeof(self) weakSelf = self;
     NSArray<NSDictionary<NSString *, id> *> *actions = @[
         @{ @"title": @"Ask AI a Question", @"image": @"questionmark.bubble.fill",
-           @"color": [UIColor colorWithRed:0.10 green:0.92 blue:0.76 alpha:1.0],
+           @"color": [EZTheme goldColor],
            @"enabled": @(hasAttachableImages), @"destructive": @NO,
            @"handler": ^{ [weakSelf dismissSelectionActionSheetWithCompletion:^{ [weakSelf askAIAboutSelectedTapped]; }]; } },
         @{ @"title": @"Share", @"image": @"square.and.arrow.up",
-           @"color": [UIColor colorWithRed:0.38 green:0.72 blue:1.0 alpha:1.0],
+           @"color": [EZTheme goldColor],
            @"enabled": @(hasSelection), @"destructive": @NO,
            @"handler": ^{ [weakSelf dismissSelectionActionSheetWithCompletion:^{ [weakSelf shareSelectedTapped]; }]; } },
         @{ @"title": @"Make Music Video", @"image": @"film.stack.fill",
-           @"color": [UIColor colorWithRed:0.74 green:0.52 blue:1.0 alpha:1.0],
+           @"color": [EZTheme goldColor],
            @"enabled": @(hasSelection), @"destructive": @NO,
            @"handler": ^{ [weakSelf dismissSelectionActionSheetWithCompletion:^{ [weakSelf makeMusicVideoTapped]; }]; } },
         @{ @"title": NSLocalizedString(@"EZGallery.Delete", nil), @"image": @"trash.fill",
@@ -4298,10 +4382,12 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
 
     UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem];
     cancel.frame = CGRectMake(20, 325, cardWidth - 40, 44);
-    cancel.backgroundColor = [UIColor colorWithRed:0.63 green:0.35 blue:1.0 alpha:0.88];
+    [cancel setBackgroundImage:[EZTheme primaryGradientImage] forState:UIControlStateNormal];
     cancel.layer.cornerRadius = 13.0;
+    cancel.clipsToBounds = YES;
     cancel.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
-    cancel.tintColor = UIColor.whiteColor;
+    cancel.tintColor = [EZTheme userBubbleTextColor];
+    [cancel setTitleColor:[EZTheme userBubbleTextColor] forState:UIControlStateNormal];
     [cancel setTitle:NSLocalizedString(@"EZGallery.Cancel", nil) forState:UIControlStateNormal];
     [cancel addTarget:self action:@selector(dismissSelectionActionSheet)
       forControlEvents:UIControlEventTouchUpInside];
