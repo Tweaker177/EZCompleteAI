@@ -749,6 +749,32 @@ static BOOL EZImageResultIsInterrupted(NSDictionary *result) {
            [code isEqualToString:@"image_interrupted"];
 }
 
+// ez-image denies an unaffordable render with HTTP 402 and
+// error/reason "Insufficient coins" (no code field). The streaming
+// layer preserves that status as HTTPStatus; the non-streaming
+// variations path (postToEZFunction) forwards only the JSON body, so
+// detection has to accept the status, a code, or either string field.
+// Mirrors the gallery editor's check in PR #791.
+static BOOL EZInsufficientCoinsValue(id value) {
+    if (![value isKindOfClass:[NSString class]]) return NO;
+    NSString *normalized = [(NSString *)value lowercaseString];
+    return [normalized isEqualToString:@"insufficient_coins"] ||
+           [normalized isEqualToString:@"not_enough_coins"] ||
+           ([normalized containsString:@"insufficient"] &&
+            [normalized containsString:@"coin"]) ||
+           ([normalized containsString:@"not enough"] &&
+            [normalized containsString:@"coin"]);
+}
+
+static BOOL EZImageResultIsInsufficientCoins(NSDictionary *result) {
+    if (![result isKindOfClass:[NSDictionary class]]) return NO;
+    if ([result[@"HTTPStatus"] respondsToSelector:@selector(integerValue)] &&
+        [result[@"HTTPStatus"] integerValue] == 402) return YES;
+    return EZInsufficientCoinsValue(result[@"code"]) ||
+           EZInsufficientCoinsValue(result[@"error"]) ||
+           EZInsufficientCoinsValue(result[@"reason"]);
+}
+
 static BOOL EZImageResultIsRefunded(NSDictionary *result) {
     if (![result isKindOfClass:[NSDictionary class]]) return NO;
     id refunded = result[@"refunded"];
@@ -1411,6 +1437,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)handleAPIError:(NSString *)msg;
 - (void)showFriendlyImageFailure:(NSString *)message;
 - (void)presentImageQualityPaywall;
+- (void)presentImageInsufficientCoinsStore:(NSDictionary *)json;
 - (void)applyImageResultBalance:(NSDictionary *)json;
 - (void)checkReplyForLocalFilePaths:(NSString *)reply;
 - (NSArray *)sanitizedContextForAPI:(NSArray *)context
@@ -4972,9 +4999,10 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                         [self appendToChat:@"[Error: Please sign in to use EZCompleteAI]"];
                     } else if ([EZEntitlementManager isSubscriptionRequiredServerCode:reason]) {
                         [self presentImageQualityPaywall];
-                    } else if ([reason isEqualToString:@"Insufficient coins"] ||
+                    } else if (EZInsufficientCoinsValue(reason) ||
                                [reason isEqualToString:@"No account found"]) {
-                        [self presentCoinStoreForFeature:nil];
+                        [self presentCoinStoreForFeature:
+                            NSLocalizedString(@"EZUsage.ImageGeneration", nil)];
                     } else {
                         [self appendToChat:[NSString stringWithFormat:
                             @"[Error: %@]", reason ?: @"Access denied-please close app and log back in,"]];
@@ -6180,12 +6208,15 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     return;
                 }
             }
-            // Insufficient coins — show store
-            if ([errMsg isEqualToString:@"Insufficient coins"] ||
-                [json[@"reason"] isEqualToString:@"Insufficient coins"]) {
+            // Insufficient coins — show store. featureTier is a raw
+            // billing identifier (chat_standard etc.), never UI copy.
+            if (EZImageResultIsInsufficientCoins(json) ||
+                EZInsufficientCoinsValue(errMsg)) {
                 dispatch_async(dispatch_get_main_queue(), ^{
+                    [self hideStatusBanner];
                     self.sendButton.enabled = YES;
-                    [self presentCoinStoreForFeature:featureTier];
+                    [self presentCoinStoreForFeature:
+                        NSLocalizedString(@"EZUsage.AIChat", nil)];
                 });
             } else {
                 [self handleAPIError:errMsg];
@@ -6717,8 +6748,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 self.sendButton.enabled = YES;
                 if ([EZEntitlementManager isSubscriptionRequiredServerCode:reason]) {
                     [self presentImageQualityPaywall];
-                } else if ([reason isEqualToString:@"Insufficient coins"] || [reason isEqualToString:@"No account found"]) {
-                    [self presentCoinStoreForFeature:nil];
+                } else if (EZInsufficientCoinsValue(reason) || [reason isEqualToString:@"No account found"]) {
+                    [self presentCoinStoreForFeature:
+                        NSLocalizedString(@"EZUsage.ImageGeneration", nil)];
                 } else {
                     [self handleAPIError:reason ?: @"Image generation is not available."];
                 }
@@ -6883,6 +6915,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     [json[@"reason"] isKindOfClass:[NSString class]] ? json[@"reason"] : nil]) {
                 [self applyImageResultBalance:json];
                 [self presentImageQualityPaywall];
+                return;
+            }
+            // Balance changed after the entitlement preflight (the
+            // chat turn itself, another device, a variation count the
+            // preflight priced differently): ez-image's 402 is not a
+            // dead-end error bubble, it opens the coin store.
+            if (EZImageResultIsInsufficientCoins(json)) {
+                [self presentImageInsufficientCoinsStore:json];
                 return;
             }
             if (EZImageResultIsRefunded(json)) {
@@ -7140,6 +7180,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     [json[@"reason"] isKindOfClass:[NSString class]] ? json[@"reason"] : nil]) {
                 [self applyImageResultBalance:json];
                 [self presentImageQualityPaywall];
+                return;
+            }
+            // Balance changed after the entitlement preflight (the
+            // chat turn itself, another device, a variation count the
+            // preflight priced differently): ez-image's 402 is not a
+            // dead-end error bubble, it opens the coin store.
+            if (EZImageResultIsInsufficientCoins(json)) {
+                [self presentImageInsufficientCoinsStore:json];
                 return;
             }
             if (EZImageResultIsRefunded(json)) {
@@ -8190,6 +8238,23 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                                             message:NSLocalizedString(@"EZSubscription.ImageSettingsRequired", nil)
                                        primaryTitle:NSLocalizedString(@"EZSubscription.ViewPlans", nil)
                                         featureName:NSLocalizedString(@"EZImageSettings.ImageSettings", nil)];
+    });
+}
+
+// ez-image refused the render for balance (402): apply the reported
+// balance, settle the banner/send state, say so in one localized line,
+// and open the coin store with its low-coins warning — the same
+// outcome the entitlement preflight produces, so a denial after the
+// preflight is never a dead end.
+- (void)presentImageInsufficientCoinsStore:(NSDictionary *)json {
+    [self applyImageResultBalance:json];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self hideStatusBanner];
+        self.sendButton.enabled = YES;
+        [self appendToChat:NSLocalizedString(@"EZDubbing.NotEnoughCoins", nil)];
+        [self updateCoinBalanceDisplay];
+        [self presentCoinStoreForFeature:
+            NSLocalizedString(@"EZUsage.ImageGeneration", nil)];
     });
 }
 
@@ -10751,10 +10816,16 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
                         [strongSelf performChatSoundRequest:soundRequest];
                     } fallback:^{
                         [strongSelf appendToChat:failureLine];
+                        [strongSelf presentCoinStoreForFeature:
+                            NSLocalizedString(@"EZSounds.Title", nil)];
                     }];
                     return;
                 }
                 [strongSelf appendToChat:failureLine];
+                if (http.statusCode == 402) {
+                    [strongSelf presentCoinStoreForFeature:
+                        NSLocalizedString(@"EZSounds.Title", nil)];
+                }
                 return;
             }
             NSString *b64 = [json[@"audio_b64"] isKindOfClass:NSString.class] ? json[@"audio_b64"] : nil;
