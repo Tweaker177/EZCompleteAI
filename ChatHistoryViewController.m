@@ -144,9 +144,9 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
     [wordmark sizeToFit];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:wordmark];
 
-    // Brain opens Memories, gift box opens Winter Rewards, gift to
-    // the left of the brain. No close button: New Chat, a restored
-    // thread, or any feature card leaves the drawer.
+    // Left to right: brain opens Memories, gift box opens Winter
+    // Rewards, X closes the drawer back to the active chat.
+    // rightBarButtonItems runs right-to-left, so X comes first here.
     UIBarButtonItem *memoriesItem = [[UIBarButtonItem alloc]
         initWithImage:[UIImage systemImageNamed:@"brain.head.profile"]
                 style:UIBarButtonItemStylePlain
@@ -154,9 +154,17 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
                action:@selector(openMemories)];
     memoriesItem.tintColor = [EZTheme goldColor];
     memoriesItem.accessibilityLabel = NSLocalizedString(@"EZNav.Memories", nil);
+    UIBarButtonItem *closeItem = [[UIBarButtonItem alloc]
+        initWithImage:[UIImage systemImageNamed:@"xmark"]
+                style:UIBarButtonItemStylePlain
+               target:self
+               action:@selector(closeDrawerTapped)];
+    closeItem.tintColor = [EZTheme goldColor];
+    closeItem.accessibilityLabel = NSLocalizedString(@"EZNav.Close", nil);
     self.navigationItem.rightBarButtonItems = @[
-        memoriesItem,
+        closeItem,
         [EZRewardsManager.shared barButtonItemPresentingFrom:self],
+        memoriesItem,
     ];
 
     [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:kCellID];
@@ -349,6 +357,11 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         }
     }
     return matches;
+}
+
+- (void)closeDrawerTapped {
+    // Back to the chat that was already open — no new chat, no reload.
+    if (self.closeHandler) self.closeHandler();
 }
 
 - (void)openMemories {
