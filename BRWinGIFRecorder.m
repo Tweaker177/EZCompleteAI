@@ -328,7 +328,7 @@
     // in-app relive re-synthesizes cues live; the file gets the same
     // timeline rendered offline into an AAC track).
     NSTimeInterval duration = MIN(times.lastObject.doubleValue + 0.8, 16.0);
-    NSTimeInterval celebrationAt = MIN(mappedCelebration, MAX(0, duration - 0.8));
+    NSTimeInterval clampedCelebration = MIN(mappedCelebration, MAX(0, duration - 0.8));
     AVAssetWriterInput *audioInput =
         [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio
                                            outputSettings:@{ AVFormatIDKey: @(kAudioFormatMPEG4AAC),
@@ -342,7 +342,7 @@
     [writer startSessionAtSourceTime:kCMTimeZero];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSData *pcm = hasAudio ? [self replayAudioPCMWithDuration:duration
-                                                    celebrationAt:celebrationAt] : nil;
+                                                    celebrationAt:clampedCelebration] : nil;
         NSUInteger audioFrames = pcm.length / sizeof(float);
         __block NSUInteger audioCursor = 0;
         __block BOOL writerFailed = NO;
