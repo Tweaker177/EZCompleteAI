@@ -10,6 +10,7 @@
 //   subtitle, the text field itself, and an optional character counter.
 
 #import "BRTextInputSheetViewController.h"
+#import "helpers.h"
 
 @interface BRTextInputSheetViewController () <UITextViewDelegate>
 
@@ -194,6 +195,7 @@
     fieldContainer.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.08].CGColor;
 
     self.textView = [[UITextView alloc] init];
+    EZInstallKeyboardDoneBar(self.textView);
     self.textView.backgroundColor = [UIColor clearColor];
     self.textView.textColor = [UIColor whiteColor];
     self.textView.font = [UIFont systemFontOfSize:16.0];

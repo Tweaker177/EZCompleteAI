@@ -11,6 +11,7 @@
 //   only appears once a preview exists.
 
 #import "BRAssetGenerationSheetViewController.h"
+#import "helpers.h"
 
 static const NSInteger kPromptCharacterLimit = 300;
 
@@ -238,6 +239,7 @@ static const NSInteger kPromptCharacterLimit = 300;
     fieldContainer.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.08].CGColor;
 
     self.promptTextView = [[UITextView alloc] init];
+    EZInstallKeyboardDoneBar(self.promptTextView);
     self.promptTextView.backgroundColor = [UIColor clearColor];
     self.promptTextView.textColor = [UIColor whiteColor];
     self.promptTextView.font = [UIFont systemFontOfSize:16.0];

@@ -2893,6 +2893,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     inputWrapper.translatesAutoresizingMaskIntoConstraints = NO;
 
     self.messageTextField = [[UITextView alloc] init];
+    EZInstallKeyboardDoneBar(self.messageTextField);
     self.messageTextField.font                  = [UIFont systemFontOfSize:16];
     self.messageTextField.textColor             = [EZTheme primaryTextColor];
     self.messageTextField.tintColor             = [EZTheme goldColor];
@@ -3324,6 +3325,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     field.clearButtonMode = UITextFieldViewModeWhileEditing;
     field.returnKeyType = UIReturnKeyDone;
     field.autocapitalizationType = UITextAutocapitalizationTypeSentences;
+    EZInstallKeyboardDoneBar(field);
     [card addSubview:field];
     UIButton *cancel = [self threadActionButtonWithTitle:NSLocalizedString(@".Cancel", nil) symbol:@"xmark"
                                                     color:[UIColor colorWithWhite:0.78 alpha:1]];
@@ -9490,7 +9492,7 @@ static NSString *EZThreadExportTimestampNow(void) {
 - (void)translateSelectedThreadItems {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@".TranslateSelection", nil)
         message:NSLocalizedString(@".ThisSendsTheSelectedTextTo", nil) preferredStyle:UIAlertControllerStyleAlert];
-    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) { field.placeholder = NSLocalizedString(@".LanguageForExampleSpanish", nil); }];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) { EZInstallKeyboardDoneBar(field); field.placeholder = NSLocalizedString(@".LanguageForExampleSpanish", nil); }];
     [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@".Translate", nil) style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
         NSString *language = alert.textFields.firstObject.text.length ? alert.textFields.firstObject.text : NSLocalizedString(@".English", nil);
@@ -9954,6 +9956,7 @@ static NSString *EZThreadExportTimestampNow(void) {
     field.layer.cornerRadius = 13;
     field.leftView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 13, 1)];
     field.leftViewMode = UITextFieldViewModeAlways;
+    EZInstallKeyboardDoneBar(field);
     [card addSubview:field];
     UIButton *cancel = [self threadActionButtonWithTitle:NSLocalizedString(@".Cancel", nil) symbol:@"xmark"
                                                     color:[UIColor colorWithWhite:0.78 alpha:1]];

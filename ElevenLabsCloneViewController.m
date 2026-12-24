@@ -474,6 +474,7 @@ static NSString * const kEZElevenLabsURL         =
 
 - (UITextField *)makeTextField:(NSString *)placeholder frame:(CGRect)frame {
     UITextField *tf = [[UITextField alloc] initWithFrame:frame];
+    EZInstallKeyboardDoneBar(tf);
     tf.borderStyle = UITextBorderStyleRoundedRect;
     tf.backgroundColor = [EZTheme cardColor];
     tf.textColor = [EZTheme primaryTextColor];

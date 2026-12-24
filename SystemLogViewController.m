@@ -37,6 +37,7 @@
     self.searchBar.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.searchBar.translatesAutoresizingMaskIntoConstraints = NO;
     self.searchBar.delegate = self;
+    EZInstallKeyboardDoneBar(self.searchBar.searchTextField);
     [self.view addSubview:self.searchBar];
 
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
