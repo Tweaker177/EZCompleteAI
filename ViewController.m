@@ -610,6 +610,8 @@
 #import "EZModelPickerViewController.h"
 #import "EZImageSettingsViewController.h"
 #import "EZAttachMenuViewController.h"
+#import "EZDubbingViewController.h"
+#import "EZAudioEditorViewController.h"
 #import "ViewController+EZKeepAwake.h"
 #import "ElevenLabsCloneViewController.h"
 #import "EZCoinStoreViewController.h"
@@ -1132,6 +1134,10 @@ typedef NS_ENUM(NSInteger, EZAttachMode) {
     // Deliberately separate from Whisper: attaching audio NEVER
     // transcribes it. Transcribe stays its own explicit menu entry.
     EZAttachModeAudio,
+    // Pick audio/video and open it in Dubbing.
+    EZAttachModeDub,
+    // Pick audio and open it in the Sound Editor.
+    EZAttachModeSoundEditor,
 };
 
 // Defined with the chat music code further down; needed earlier by thread restore.
@@ -3542,6 +3548,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     __weak typeof(self) ws = self;
     vc.onWhisper     = ^{ [ws presentFilePickerForMode:EZAttachModeWhisper]; };
     vc.onAudio       = ^{ [ws presentFilePickerForMode:EZAttachModeAudio]; };
+    vc.onDub         = ^{ [ws presentFilePickerForMode:EZAttachModeDub]; };
+    vc.onSoundEditor = ^{ [ws presentFilePickerForMode:EZAttachModeSoundEditor]; };
     vc.onAnalyze     = ^{ [ws presentFilePickerForMode:EZAttachModeAnalyze]; };
     vc.onImageFiles  = ^{ [ws presentFilePickerForMode:EZAttachModeAnalyze forceTypes:@[UTTypeImage]]; };
     vc.onPhotoLibrary= ^{ [ws presentPhotoLibraryPicker]; };
@@ -3554,6 +3562,32 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                           UISheetPresentationControllerDetent.largeDetent];
         sheet.prefersGrabberVisible = YES;
     }
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
+// Attach → Dub Audio / Video: the picked file opens in Dubbing
+// already preparing, so only language + Create Dub remain.
+- (void)openDubbingWithFileURL:(NSURL *)fileURL {
+    if (!fileURL) return;
+    EZDubbingViewController *dubbing = [[EZDubbingViewController alloc] init];
+    dubbing.preselectedSourceURL = fileURL;
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:dubbing];
+    nav.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.tintColor = [EZTheme goldColor];
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
+// Attach → Open Audio in Sound Editor: the picked file imports into
+// the Sounds library and opens in the clip editor.
+- (void)openSoundEditorWithFileURL:(NSURL *)fileURL {
+    if (!fileURL) return;
+    EZAudioEditorViewController *editor = [[EZAudioEditorViewController alloc] init];
+    [editor importAudioFileAtURL:fileURL];
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:editor];
+    nav.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.tintColor = [EZTheme goldColor];
     [self presentViewController:nav animated:YES completion:nil];
 }
 
@@ -3583,8 +3617,10 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     NSArray *types;
     if (mode == EZAttachModeWhisper) {
         types = @[UTTypeAudio, UTTypeVideo, UTTypeMovie, UTTypeAudiovisualContent];
-    } else if (mode == EZAttachModeAudio) {
+    } else if (mode == EZAttachModeAudio || mode == EZAttachModeSoundEditor) {
         types = @[UTTypeAudio];
+    } else if (mode == EZAttachModeDub) {
+        types = @[UTTypeAudio, UTTypeMovie];
     } else {
         // Be explicit — UTTypeData catch-all breaks iOS 15 file picker
         types = @[UTTypePDF,
@@ -3639,6 +3675,10 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         [self transcribeAudio:urls.firstObject];
     } else if (mode == EZAttachModeAudio) {
         [self attachAudioFile:urls.firstObject];
+    } else if (mode == EZAttachModeDub) {
+        [self openDubbingWithFileURL:urls.firstObject];
+    } else if (mode == EZAttachModeSoundEditor) {
+        [self openSoundEditorWithFileURL:urls.firstObject];
     } else {
         NSArray<NSURL *> *selection = urls.count > kEZMaximumImagesPerChatTurn
             ? [urls subarrayWithRange:NSMakeRange(0, kEZMaximumImagesPerChatTurn)] : urls;
