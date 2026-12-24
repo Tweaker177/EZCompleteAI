@@ -1355,6 +1355,13 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // callGptImage1:model: / callImageEdit: call, so a chat request can
 // pick a size without touching the stored imgSize setting.
 @property (nonatomic, copy) NSString *ez_chatImageSizeOverride;
+// One-shot searchable filename stem for a chat image request: the
+// chat model suggests a descriptive name for the finished image
+// (image_request suggested_filename, e.g. "red-fox-snowy-forest")
+// and the next callGPTImage:model: / callImageEdit: call consumes
+// it so the gallery file is named for its subject and findable by
+// search, instead of gptimage_1 / edit_1.
+@property (nonatomic, copy) NSString *ez_chatImageFilenameOverride;
 // Songs a chat model asked for that are still composing, keyed by generation
 // ID, so each one is polled exactly once. Created on first use.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, EZMusicPollToken *> *chatMusicPollTokens;
@@ -1463,6 +1470,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)callGPTImage:(NSString *)prompt model:(NSString *)imageModel;
 - (NSString *)ez_effectivePreEditModeModel;
 - (BOOL)ez_promptRequestsGIF:(NSString *)prompt;
+- (NSString *)ez_searchableImageFilenameStem:(NSString *)suggested prompt:(NSString *)prompt;
 - (void)ez_refreshModelButtonTitle;
 - (void)callImageEdit:(NSString *)prompt imagePath:(NSString *)imagePath
                model:(NSString *)imageModel preserveChatModel:(BOOL)preserveChatModel;
@@ -1811,6 +1819,18 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                     }
                     if (!alreadyLocal) {
                         NSString *name = remotePath.lastPathComponent.length ? remotePath.lastPathComponent : @"recovered-image.png";
+                        // Chat images are stored as
+                        // "<searchable-name>_<timestamp>_<i>.<ext>";
+                        // drop the uniqueness suffix so the recovered
+                        // gallery file keeps the clean searchable
+                        // name. EZPhotoGallerySave suffixes -2, -3
+                        // if that name is already taken.
+                        NSRegularExpression *storageSuffix = [NSRegularExpression
+                            regularExpressionWithPattern:@"_\\d{10,}_\\d+(\\.[A-Za-z0-9]+)$"
+                            options:0 error:nil];
+                        name = [storageSuffix stringByReplacingMatchesInString:name
+                            options:0 range:NSMakeRange(0, name.length)
+                            withTemplate:@"$1"];
                         NSString *savedPath = EZPhotoGallerySave(remoteData, name);
                         if (savedPath) {
                             [existingData addObject:remoteData];
@@ -6697,6 +6717,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             ? requestedSize : nil;
     NSString *size = chatSizeOverride
         ?: ([defaults stringForKey:@"imgSize"] ?: @"1024x1024");
+    // The chat model suggests a searchable filename for the finished
+    // image; sanitized here (never trusted as a path) with a
+    // prompt-slug fallback, then handed to the render call below as
+    // a one-shot override like size/format.
+    NSString *suggestedFilename = [imageRequest[@"suggested_filename"] isKindOfClass:[NSString class]]
+        ? imageRequest[@"suggested_filename"] : nil;
+    NSString *filenameStem = [self ez_searchableImageFilenameStem:suggestedFilename
+                                                           prompt:prompt];
     NSInteger count = [defaults integerForKey:@"imgVariations"];
     if (count < 1 || count > 4) count = 1;
     EZFeature feature = [quality isEqualToString:@"low"] ? EZFeatureImageLow
@@ -6739,12 +6767,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     [@[@"png", @"jpeg", @"webp", @"gif"] containsObject:requestedFormat]
                         ? requestedFormat : nil;
                 self.ez_chatImageSizeOverride = chatSizeOverride;
+                self.ez_chatImageFilenameOverride = filenameStem;
                 [self callImageEdit:prompt imagePath:editSourcePath model:imageModel preserveChatModel:YES];
             } else {
                 self.ez_chatImageFormatOverride =
                     [@[@"png", @"jpeg", @"webp", @"gif"] containsObject:requestedFormat]
                         ? requestedFormat : nil;
                 self.ez_chatImageSizeOverride = chatSizeOverride;
+                self.ez_chatImageFilenameOverride = filenameStem;
                 [self callGPTImage:prompt model:imageModel];
             }
         });
@@ -6768,6 +6798,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // exit below can never leak it into a later direct request.
     NSString *sizeOverride = self.ez_chatImageSizeOverride;
     self.ez_chatImageSizeOverride = nil;
+    // Same for the chat model's suggested searchable filename stem.
+    NSString *filenameStem = self.ez_chatImageFilenameOverride;
+    self.ez_chatImageFilenameOverride = nil;
     self.sendButton.enabled = NO;
     EZLog(EZLogLevelInfo, @"GPTIMAGE", @"Sending generation request via ez-image");
 
@@ -6842,6 +6875,11 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // reply may carry the web store link (US only, decided server-side).
     NSString *storefront = [EZStoreKitManager storefrontCountryCode];
     if (storefront.length) body[@"storefront"] = storefront;
+
+    // Searchable name for the stored object too, so an image that
+    // has to be recovered from cloud storage later still lands in
+    // the gallery under its subject name. ez-image re-sanitizes it.
+    if (filenameStem.length) body[@"suggested_filename"] = filenameStem;
 
     // Complexity is a 2.6-only axis — how much the model plans before
     // drawing, independent of quality. Default high, the API's own
@@ -6930,8 +6968,18 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 if (!signedURL.length) continue;
                 NSData *imgData = [NSData dataWithContentsOfURL:[NSURL URLWithString:signedURL]];
                 if (!imgData) continue;
-                NSString *fname = [NSString stringWithFormat:@"gptimage_%lu.%@",
-                                   (unsigned long)savedPaths.count + 1, imgExtension];
+                // Chat-generated images save under the model's
+                // suggested searchable name (variations numbered);
+                // direct image-model requests keep gptimage_N.
+                // EZPhotoGallerySave suffixes -2, -3 on collisions.
+                NSString *fname = filenameStem.length
+                    ? [NSString stringWithFormat:@"%@%@.%@", filenameStem,
+                       images.count > 1
+                           ? [NSString stringWithFormat:@"-%lu",
+                              (unsigned long)savedPaths.count + 1] : @"",
+                       imgExtension]
+                    : [NSString stringWithFormat:@"gptimage_%lu.%@",
+                       (unsigned long)savedPaths.count + 1, imgExtension];
                 NSString *path = EZPhotoGallerySave(imgData, fname);
                 if (path) [savedPaths addObject:path];
                 CGFloat downloadProgress = 0.92 + (0.06 * ((CGFloat)(imageIndex + 1) / (CGFloat)images.count));
@@ -7010,6 +7058,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     self.ez_chatImageFormatOverride = nil;
     NSString *sizeOverride = self.ez_chatImageSizeOverride;
     self.ez_chatImageSizeOverride = nil;
+    // Same for the chat model's suggested searchable filename stem.
+    NSString *filenameStem = self.ez_chatImageFilenameOverride;
+    self.ez_chatImageFilenameOverride = nil;
     self.sendButton.enabled = NO;
     if (!imagePath) {
         self.sendButton.enabled = YES;
@@ -7102,6 +7153,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     NSString *storefront = [EZStoreKitManager storefrontCountryCode];
     if (storefront.length) body[@"storefront"] = storefront;
 
+    // Searchable name for the stored object too (see callGPTImage).
+    if (filenameStem.length) body[@"suggested_filename"] = filenameStem;
+
     // Complexity rides along on the 2.6 models (see callGptImage1).
     if ([imageModel isEqualToString:@"gpt-image-2.6-flare"] ||
         [imageModel isEqualToString:@"gpt-image-2.6-sunburst"]) {
@@ -7185,8 +7239,18 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 if (!signedURL.length) continue;
                 NSData *imgData = [NSData dataWithContentsOfURL:[NSURL URLWithString:signedURL]];
                 if (!imgData) continue;
-                NSString *fname = [NSString stringWithFormat:@"edit_%lu.%@",
-                                   (unsigned long)savedPaths.count + 1, editExtension];
+                // Chat-edited images save under the model's
+                // suggested searchable name (variations numbered);
+                // direct edits keep edit_N. EZPhotoGallerySave
+                // suffixes -2, -3 on collisions.
+                NSString *fname = filenameStem.length
+                    ? [NSString stringWithFormat:@"%@%@.%@", filenameStem,
+                       images.count > 1
+                           ? [NSString stringWithFormat:@"-%lu",
+                              (unsigned long)savedPaths.count + 1] : @"",
+                       editExtension]
+                    : [NSString stringWithFormat:@"edit_%lu.%@",
+                       (unsigned long)savedPaths.count + 1, editExtension];
                 NSString *path = EZPhotoGallerySave(imgData, fname);
                 if (path) [savedPaths addObject:path];
                 CGFloat downloadProgress = 0.92 + (0.06 * ((CGFloat)(imageIndex + 1) / (CGFloat)images.count));
@@ -7651,6 +7715,78 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         options:NSRegularExpressionCaseInsensitive error:nil];
     return [gif firstMatchInString:prompt options:0
                              range:NSMakeRange(0, prompt.length)] != nil;
+}
+
+/// Lowercase kebab-case slug from free text: accents folded, every
+/// run of non-alphanumerics becomes one hyphen, at most maxWords
+/// words and 60 characters (cut at a word boundary). Returns nil
+/// when nothing usable remains.
+- (NSString *)ez_imageFilenameSlug:(NSString *)text maxWords:(NSUInteger)maxWords {
+    if (!text.length) return nil;
+    NSString *folded = [text stringByFoldingWithOptions:NSDiacriticInsensitiveSearch
+                                                 locale:nil].lowercaseString;
+    NSMutableArray<NSString *> *words = [NSMutableArray array];
+    for (NSString *word in [folded componentsSeparatedByCharactersInSet:
+                            [[NSCharacterSet alphanumericCharacterSet] invertedSet]]) {
+        if (word.length) [words addObject:word];
+        if (words.count >= maxWords) break;
+    }
+    if (!words.count) return nil;
+    NSString *slug = [words componentsJoinedByString:@"-"];
+    if (slug.length > 60) {
+        slug = [slug substringToIndex:60];
+        NSRange lastHyphen = [slug rangeOfString:@"-" options:NSBackwardsSearch];
+        if (lastHyphen.location != NSNotFound && lastHyphen.location > 0) {
+            slug = [slug substringToIndex:lastHyphen.location];
+        }
+    }
+    return slug.length ? slug : nil;
+}
+
+/// Searchable filename stem (no extension) for a chat-generated or
+/// chat-edited image. The chat model's suggested_filename wins when
+/// it actually describes the subject; a missing or generic
+/// suggestion ("image", "generated-image", a bare number — an older
+/// server, or a model that ignored the field) falls back to a slug
+/// of the prompt's first content words, so the saved file is still
+/// findable by searching what it shows. Returns nil only when
+/// neither source yields anything, and the caller keeps its old
+/// gptimage_N / edit_N name.
+- (NSString *)ez_searchableImageFilenameStem:(NSString *)suggested prompt:(NSString *)prompt {
+    NSSet<NSString *> *generic = [NSSet setWithObjects:
+        @"image", @"images", @"generated-image", @"generated", @"picture",
+        @"photo", @"edit", @"edited-image", @"gptimage", @"untitled",
+        @"output", @"result", @"artwork", @"drawing", @"illustration", nil];
+    // A suggestion may arrive with an extension or path dressing
+    // despite instructions; only its stem is ever honored, and the
+    // slug pass below strips anything that is not a word character.
+    NSString *slug = [self ez_imageFilenameSlug:suggested.lastPathComponent.stringByDeletingPathExtension
+                                      maxWords:8];
+    if (slug.length && ![generic containsObject:slug] &&
+        [slug rangeOfCharacterFromSet:[NSCharacterSet letterCharacterSet]].location != NSNotFound) {
+        return slug;
+    }
+    // Prompt fallback: drop instruction/filler words so the name
+    // starts with the subject, not "please-draw-an-image-of".
+    NSSet<NSString *> *stopwords = [NSSet setWithObjects:
+        @"a", @"an", @"the", @"of", @"with", @"and", @"or", @"in", @"on",
+        @"at", @"to", @"for", @"please", @"draw", @"generate", @"create",
+        @"make", @"image", @"picture", @"photo", @"illustration",
+        @"drawing", @"render", @"edit", @"change", @"turn", @"into", nil];
+    NSMutableArray<NSString *> *contentWords = [NSMutableArray array];
+    NSString *folded = [prompt stringByFoldingWithOptions:NSDiacriticInsensitiveSearch
+                                                    locale:nil].lowercaseString;
+    for (NSString *word in [folded componentsSeparatedByCharactersInSet:
+                            [[NSCharacterSet alphanumericCharacterSet] invertedSet]]) {
+        if (word.length && ![stopwords containsObject:word]) {
+            [contentWords addObject:word];
+        }
+        if (contentWords.count >= 6) break;
+    }
+    slug = [self ez_imageFilenameSlug:[contentWords componentsJoinedByString:@" "]
+                             maxWords:6];
+    if (slug.length && ![generic containsObject:slug]) return slug;
+    return nil;
 }
 
 // One place renders the model button, so the edit-mode flag can never leak
