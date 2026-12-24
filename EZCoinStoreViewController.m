@@ -854,7 +854,10 @@ static NSString *EZStoreIncludesLine(EZStoreItem *item) {
     }
     NSArray<NSString *> *lines = [item.subtitle componentsSeparatedByString:@"\n"];
     NSString *neverExpires = lines.count > 1 ? lines[1] : nil;
-    if (item.subscriberCoins > 0) {
+    // Only when it differs from the amount on the card: an active
+    // subscriber already sees their amount as the headline, and
+    // repeating it underneath is duplicate text.
+    if (item.subscriberCoins > 0 && item.subscriberCoins != item.coins) {
         // Underneath the amount: what an active subscriber gets for
         // this pack (sale multiplier applies to that base too).
         NSInteger multiplier = item.saleMultiplier > 1 ? item.saleMultiplier : 1;
