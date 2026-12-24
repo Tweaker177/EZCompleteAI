@@ -496,6 +496,7 @@
 "EZChat.Paywall.ViewStore" = "ストアを見る";
 "EZChat.SongPaywall.NotNow" = "後で";
 "EZCoinStore.Feature.AIMusic" = "AI音楽";
+"EZCoinStore.Feature.ImageEditing" = "画像編集";
 "EZMemory.Player.Play" = "再生";
 "EZMemory.Player.Pause" = "一時停止";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";

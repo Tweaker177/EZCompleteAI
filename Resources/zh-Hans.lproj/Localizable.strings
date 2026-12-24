@@ -496,6 +496,7 @@
 "EZChat.Paywall.ViewStore" = "查看商店";
 "EZChat.SongPaywall.NotNow" = "暂不";
 "EZCoinStore.Feature.AIMusic" = "AI音乐";
+"EZCoinStore.Feature.ImageEditing" = "图片编辑";
 "EZMemory.Player.Play" = "播放";
 "EZMemory.Player.Pause" = "暂停";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";

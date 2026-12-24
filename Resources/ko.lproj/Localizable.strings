@@ -536,6 +536,7 @@
 "EZChat.Paywall.ViewStore" = "스토어 보기";
 "EZChat.SongPaywall.NotNow" = "나중에";
 "EZCoinStore.Feature.AIMusic" = "AI 음악";
+"EZCoinStore.Feature.ImageEditing" = "이미지 편집";
 "EZMemory.Player.Play" = "재생";
 "EZMemory.Player.Pause" = "일시 정지";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";

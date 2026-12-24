@@ -496,6 +496,7 @@
 "EZChat.Paywall.ViewStore" = "عرض المتجر";
 "EZChat.SongPaywall.NotNow" = "ليس الآن";
 "EZCoinStore.Feature.AIMusic" = "موسيقى بالذكاء الاصطناعي";
+"EZCoinStore.Feature.ImageEditing" = "تحرير الصور";
 "EZMemory.Player.Play" = "تشغيل";
 "EZMemory.Player.Pause" = "إيقاف مؤقت";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";

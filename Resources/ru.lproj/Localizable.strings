@@ -535,6 +535,7 @@
 "EZChat.Paywall.ViewStore" = "Открыть магазин";
 "EZChat.SongPaywall.NotNow" = "Не сейчас";
 "EZCoinStore.Feature.AIMusic" = "Музыка ИИ";
+"EZCoinStore.Feature.ImageEditing" = "редактирование изображений";
 "EZMemory.Player.Play" = "Воспроизвести";
 "EZMemory.Player.Pause" = "Пауза";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";

@@ -496,6 +496,7 @@
 "EZChat.Paywall.ViewStore" = "Vai allo store";
 "EZChat.SongPaywall.NotNow" = "Non ora";
 "EZCoinStore.Feature.AIMusic" = "Musica IA";
+"EZCoinStore.Feature.ImageEditing" = "modifica delle immagini";
 "EZMemory.Player.Play" = "Riproduci";
 "EZMemory.Player.Pause" = "Pausa";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";

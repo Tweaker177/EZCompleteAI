@@ -496,6 +496,7 @@
 "EZChat.Paywall.ViewStore" = "Xem cửa hàng";
 "EZChat.SongPaywall.NotNow" = "Để sau";
 "EZCoinStore.Feature.AIMusic" = "Nhạc AI";
+"EZCoinStore.Feature.ImageEditing" = "chỉnh sửa hình ảnh";
 "EZMemory.Player.Play" = "Phát";
 "EZMemory.Player.Pause" = "Tạm dừng";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
