@@ -536,6 +536,7 @@
 "EZChat.Paywall.ViewStore" = "Mağazayı Görüntüle";
 "EZChat.SongPaywall.NotNow" = "Şimdi Değil";
 "EZCoinStore.Feature.AIMusic" = "Yapay zekâ müziği";
+"EZCoinStore.Feature.ImageEditing" = "görsel düzenleme";
 "EZMemory.Player.Play" = "Oynat";
 "EZMemory.Player.Pause" = "Duraklat";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";

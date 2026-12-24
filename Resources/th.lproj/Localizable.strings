@@ -496,6 +496,7 @@
 "EZChat.Paywall.ViewStore" = "ดูร้านค้า";
 "EZChat.SongPaywall.NotNow" = "ไว้ทีหลัง";
 "EZCoinStore.Feature.AIMusic" = "เพลง AI";
+"EZCoinStore.Feature.ImageEditing" = "การแก้ไขรูปภาพ";
 "EZMemory.Player.Play" = "เล่น";
 "EZMemory.Player.Pause" = "หยุดชั่วคราว";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";

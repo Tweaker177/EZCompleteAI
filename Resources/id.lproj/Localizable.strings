@@ -536,6 +536,7 @@
 "EZChat.Paywall.ViewStore" = "Lihat Toko";
 "EZChat.SongPaywall.NotNow" = "Nanti Saja";
 "EZCoinStore.Feature.AIMusic" = "Musik AI";
+"EZCoinStore.Feature.ImageEditing" = "pengeditan gambar";
 "EZMemory.Player.Play" = "Putar";
 "EZMemory.Player.Pause" = "Jeda";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";

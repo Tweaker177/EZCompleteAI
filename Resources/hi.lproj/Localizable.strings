@@ -496,6 +496,7 @@
 "EZChat.Paywall.ViewStore" = "स्टोर देखें";
 "EZChat.SongPaywall.NotNow" = "अभी नहीं";
 "EZCoinStore.Feature.AIMusic" = "AI संगीत";
+"EZCoinStore.Feature.ImageEditing" = "इमेज एडिटिंग";
 "EZMemory.Player.Play" = "चलाएं";
 "EZMemory.Player.Pause" = "रोकें";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
