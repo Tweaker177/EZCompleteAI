@@ -2375,7 +2375,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     layer.renderMode = kCAEmitterLayerAdditive;
     CAEmitterCell *star = [CAEmitterCell emitterCell];
     star.contents = (id)[self brs_starImage].CGImage;
-    star.birthRate = 90;
+    star.birthRate = 45;
     star.lifetime = 1.4;
     star.lifetimeRange = 0.4;
     star.velocity = 230;
@@ -2389,7 +2389,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     star.spinRange = 4;
     CAEmitterCell *spark = [CAEmitterCell emitterCell];
     spark.contents = (id)[self brs_sparkImage].CGImage;
-    spark.birthRate = 150;
+    spark.birthRate = 75;
     spark.lifetime = 1.1;
     spark.lifetimeRange = 0.3;
     spark.velocity = 285;
@@ -2412,7 +2412,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     layer.emitterMode = kCAEmitterLayerOutline;
     CAEmitterCell *coin = [CAEmitterCell emitterCell];
     coin.contents = (id)[self brs_coinImage].CGImage;
-    coin.birthRate = mega ? 170 : 120;
+    coin.birthRate = mega ? 90 : 65;
     coin.lifetime = 2.6;
     coin.lifetimeRange = 0.5;
     coin.velocity = 560;
@@ -2459,7 +2459,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
         CAEmitterLayer *volcano = [self brs_coinVolcanoAt:CGPointMake(size.width / 2, size.height * 0.97)
                                                     width:MIN(150, size.width * 0.42) mega:mega];
         [overlay.layer addSublayer:volcano];
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((mega ? 3.0 : 2.2) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((mega ? 2.2 : 1.6) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             volcano.birthRate = 0;
         });
         NSArray<NSValue *> *spots = mega
@@ -2513,7 +2513,11 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     sub.layer.shadowOpacity = 0.5;
     sub.layer.shadowRadius = 5;
     sub.layer.shadowOffset = CGSizeMake(0, 2);
-    UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0, size.height * 0.30, size.width, CGRectGetMaxY(sub.frame))];
+    // High on the screen, clear of the reels and controls: the
+    // banner used to sit over the board for the whole celebration,
+    // hiding the reveal it was celebrating. The overlay already
+    // passes touches through; this keeps it out of the way visually.
+    UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0, size.height * 0.14, size.width, CGRectGetMaxY(sub.frame))];
     // Full-width in either orientation, even if rotated mid-celebration.
     banner.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
     banner.userInteractionEnabled = NO;
@@ -2527,7 +2531,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
         banner.alpha = 1;
     } completion:nil];
 
-    NSTimeInterval total = reduceMotion ? 1.8 : (mega ? 6.5 : 5.2);
+    NSTimeInterval total = reduceMotion ? 1.8 : (mega ? 5.2 : 4.2);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(total * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         [UIView animateWithDuration:0.35 animations:^{ overlay.alpha = 0; } completion:^(BOOL finished) {
             [overlay removeFromSuperview];

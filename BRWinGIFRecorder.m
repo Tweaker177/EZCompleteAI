@@ -36,6 +36,7 @@
 @property (nonatomic, strong) NSArray<NSNumber *> *savedReplayTimes;
 @property (nonatomic, assign) NSTimeInterval savedReplayCelebrationAt;
 @property (nonatomic, assign) NSUInteger savedReplayToken;
+@property (nonatomic, assign) NSUInteger savedWinToken;
 @property (nonatomic, strong) UIButton *replayButton;
 @property (nonatomic, strong) UIView *replayOverlay;
 @property (nonatomic, strong) NSTimer *replayPlayTimer;
@@ -85,7 +86,7 @@
 
 #pragma mark - Full-spin replay capture
 
-/// Rolling capture from the spin press. Up to ~7fps at 480pt wide,
+/// Rolling capture from the spin press. Up to ~4fps at 360pt wide,
 /// JPEG in memory, capped at 90 frames (~13s at full rate — longer
 /// bonus sequences keep their opening spin and stops; the
 /// celebration GIF still covers the tail). The first frame is taken
@@ -99,11 +100,11 @@
 /// hard enough that every machine's reveal played in slow motion —
 /// the capture was eating the frames the reels needed. So the rate
 /// adapts to what a snapshot actually costs on this device: the
-/// next capture is scheduled at least 3x the last snapshot's cost
-/// later (capture never takes more than ~a quarter of the main
-/// thread), and the JPEG encode runs off the main thread entirely.
-/// On a fast phone this is still ~7fps; on a slow one the replay
-/// gets choppier instead of the spin getting slower.
+/// next capture is scheduled at least 6x the last snapshot's cost
+/// later (capture stays under ~a seventh of the main thread), and
+/// the JPEG encode runs off the main thread entirely. The replay
+/// gets choppier on a slow phone instead of the reveal and the
+/// spin button getting slower.
 - (void)beginSpinCapture {
     [self reset];
     self.replayFrames = [NSMutableArray array];
@@ -118,7 +119,7 @@
 
 - (void)scheduleNextReplayCaptureAfterCost:(NSTimeInterval)cost
                                 generation:(NSUInteger)generation {
-    NSTimeInterval delay = MAX(0.14, MIN(0.5, cost * 3.0));
+    NSTimeInterval delay = MAX(0.22, MIN(0.85, cost * 6.0));
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
                                  (int64_t)(delay * NSEC_PER_SEC)),
@@ -153,7 +154,7 @@
     BOOL gifHidden = self.gifButton.hidden, replayHidden = self.replayButton.hidden;
     self.gifButton.hidden = YES;
     self.replayButton.hidden = YES;
-    UIImage *frame = [self snapshotOfHostView:hostView targetWidth:480 scale:1.0];
+    UIImage *frame = [self snapshotOfHostView:hostView targetWidth:360 scale:1.0];
     self.gifButton.hidden = gifHidden;
     self.replayButton.hidden = replayHidden;
     NSTimeInterval cost = CACurrentMediaTime() - began;
@@ -194,7 +195,7 @@
     self.replayCelebrationAt = -[self.replayStart timeIntervalSinceNow];
     NSUInteger generation = self.replayGeneration;
     __weak typeof(self) weakSelf = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.4 * NSEC_PER_SEC)),
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         __strong typeof(weakSelf) self = weakSelf;
         if (!self || generation != self.replayGeneration ||
@@ -224,7 +225,10 @@
         });
         return;
     }
-    if (self.replayFrames.count < 8) return;
+    if (self.replayFrames.count < 8) {
+        self.replayFinalizing = NO;
+        return;
+    }
     [self stashAndBuildSavedReplay];
     [self showReplayButton];
 }
@@ -232,6 +236,10 @@
 /// Copy the rolling capture into the saved-win slots (immune to the
 /// next spin's reset) and build its video from the copies.
 - (void)stashAndBuildSavedReplay {
+    // The capture is stashed now; the next spin's reset must not
+    // treat it as still finalizing and encode the replay a second
+    // time over the next reveal.
+    self.replayFinalizing = NO;
     self.savedReplayFrames = [self.replayFrames copy];
     self.savedReplayTimes = [self.replayTimes copy];
     self.savedReplayCelebrationAt = self.replayCelebrationAt;
@@ -802,7 +810,7 @@
 }
 
 /// Big celebrations (BIG / HUGE / MEGA WIN and JACKPOT) quietly take
-/// twelve snapshots while they play — the winning board, the coin
+/// ten snapshots while they play — the winning board, the coin
 /// volcano, the banner — and stitch them into an animated GIF and a
 /// video, both auto-saved to the gallery. When they are ready a
 /// Save Win button appears; the share sheet is how iOS saves it.
@@ -866,35 +874,51 @@
     self.savedWinFrames = nil;
     self.savedReplayFrames = nil;
     self.savedReplayTimes = nil;
+    // Invalidate any replay/win build still finishing for the
+    // previous celebration so it cannot restore that win's files
+    // or pills over this one.
+    self.savedReplayToken += 1;
+    self.savedWinToken += 1;
+    NSUInteger winToken = self.savedWinToken;
     NSMutableArray<UIImage *> *frames = [NSMutableArray array];
     self.gifFrames = frames;
     NSUInteger generation = self.replayGeneration;
-    // Twelve frames at real 0.22s spacing. The old five frames 0.9s
-    // apart, played back at 0.55s, were a choppy slideshow whose
-    // last frame landed after the next free spin had already
-    // started (the attached Lucky Gat GIF ends on "Spinning...").
-    // 0.05 + 11*0.22 = 2.47s stays inside the celebration, and if a
+    // Ten frames at real 0.28s spacing, branded off the main
+    // thread below. Snapshot + branding together every 0.22s was
+    // enough main-thread work to make the celebration itself and
+    // the next reveal stutter and the spin button feel dead.
+    // 0.05 + 9*0.28 = 2.57s stays inside the celebration, and if a
     // new spin interrupts sooner we build from what we have instead
     // of photographing the next spin.
     __block BOOL finished = NO;
     void (^finish)(void) = ^{
         if (finished) return;
         finished = YES;
-        if (frames.count >= 2) {
-            self.savedWinFrames = [frames copy];
-            [self buildCelebrationGIFWithFrames:self.savedWinFrames];
-            [self buildAndSaveWinVideoWithFrames:self.savedWinFrames];
-        }
+        if (frames.count < 2) return;
+        NSArray<UIImage *> *rawFrames = [frames copy];
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSMutableArray<UIImage *> *branded = [NSMutableArray arrayWithCapacity:rawFrames.count];
+            for (UIImage *frame in rawFrames) {
+                UIImage *marked = [self brandedWinFrame:frame];
+                if (marked) [branded addObject:marked];
+            }
+            NSArray<UIImage *> *saved = [branded copy];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (winToken != self.savedWinToken || saved.count < 2) return;
+                self.savedWinFrames = saved;
+                [self buildCelebrationGIFWithFrames:saved];
+                [self buildAndSaveWinVideoWithFrames:saved];
+            });
+        });
     };
-    for (NSUInteger i = 0; i < 12; i++) {
-        BOOL last = (i == 11);
+    for (NSUInteger i = 0; i < 10; i++) {
+        BOOL last = (i == 9);
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
-                                     (int64_t)((0.05 + i * 0.22) * NSEC_PER_SEC)),
+                                     (int64_t)((0.05 + i * 0.28) * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             if (generation != self.replayGeneration) { finish(); return; }
             UIImage *frame = [self celebrationSnapshot];
-            UIImage *branded = [self brandedWinFrame:frame];
-            if (branded) [frames addObject:branded];
+            if (frame) [frames addObject:frame];
             if (last) finish();
         });
     }
@@ -907,10 +931,10 @@
     BOOL gifHidden = self.gifButton.hidden, replayHidden = self.replayButton.hidden;
     self.gifButton.hidden = YES;
     self.replayButton.hidden = YES;
-    // 720px wide at scale 1: a quarter of the old 1440px frame's
-    // pixels, so twelve snapshots cost less than five did, and GIF
-    // palette banding drops with the smaller frame.
-    CGFloat target = MIN(720.0, hostView.bounds.size.width * 2.0);
+    // 600px wide at scale 1: enough for the GIF/video, and each
+    // hierarchy draw costs materially less than the 720px frame
+    // while the celebration is animating over the reels.
+    CGFloat target = MIN(600.0, hostView.bounds.size.width * 2.0);
     UIImage *frame = [self snapshotOfHostView:hostView targetWidth:target scale:1.0];
     self.gifButton.hidden = gifHidden;
     self.replayButton.hidden = replayHidden;
@@ -953,7 +977,7 @@
         if (!dest) return;
         NSDictionary *gifProps = @{(__bridge NSString *)kCGImagePropertyGIFDictionary: @{(__bridge NSString *)kCGImagePropertyGIFLoopCount: @0}};
         CGImageDestinationSetProperties(dest, (__bridge CFDictionaryRef)gifProps);
-        NSDictionary *frameProps = @{(__bridge NSString *)kCGImagePropertyGIFDictionary: @{(__bridge NSString *)kCGImagePropertyGIFDelayTime: @0.22}};
+        NSDictionary *frameProps = @{(__bridge NSString *)kCGImagePropertyGIFDictionary: @{(__bridge NSString *)kCGImagePropertyGIFDelayTime: @0.28}};
         for (UIImage *frame in frames) {
             CGImageDestinationAddImage(dest, frame.CGImage, (__bridge CFDictionaryRef)frameProps);
         }
@@ -1113,7 +1137,7 @@
 }
 
 /// Renders the captured celebration frames as a short H.264 video,
-/// each frame held for the same 0.22s it shows in the GIF.
+/// each frame held for the same 0.28s it shows in the GIF.
 - (void)buildWinVideoWithFrames:(NSArray<UIImage *> *)frames
                      completion:(void (^)(NSURL * _Nullable url))completion {
     NSString *tempName = [NSString stringWithFormat:@"%@-%@.mp4",
@@ -1137,7 +1161,7 @@
     if (![writer startWriting]) { if (completion) completion(nil); return; }
     [writer startSessionAtSourceTime:kCMTimeZero];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        CMTime frameDuration = CMTimeMake(22, 100);
+        CMTime frameDuration = CMTimeMake(28, 100);
         NSUInteger appended = 0;
         CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
         for (NSUInteger i = 0; i < frames.count; i++) {
