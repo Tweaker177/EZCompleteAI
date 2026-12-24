@@ -176,8 +176,8 @@
     // No swipe-dismiss while recording: the sheet would dealloc this
     // controller mid-take and the recording would be lost silently.
     // Stop and Cancel remain the ways out.
-    self.isModalInPresentation = YES;
-    self.navigationController.isModalInPresentation = YES;
+    self.modalInPresentation = YES;
+    self.navigationController.modalInPresentation = YES;
     [self.recordButton setImage:[UIImage systemImageNamed:@"stop.circle.fill"]
                        forState:UIControlStateNormal];
     self.hintLabel.text = NSLocalizedString(@"EZAudioEditor.StopRecording", nil);
