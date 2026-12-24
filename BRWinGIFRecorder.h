@@ -3,7 +3,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// Shared win-celebration recorder for the slot machines. While a big-win
-/// celebration plays it quietly takes twelve snapshots of the host view,
+/// celebration plays it quietly takes ten snapshots of the host view,
 /// stitches them into an animated GIF and a short video (both
 /// auto-saved to the in-app gallery), and offers a Save Win button
 /// that shares either file. Extracted from Nitro Rally's proven
