@@ -2167,6 +2167,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "檔案未到達。如果已扣除金幣，該聲音歸你所有 — 重試將免費。";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "檔案已下載，但無法儲存到你的 Sounds 庫。";
 "EZFeaturedSounds.Downloaded" = "已下載";
+"EZFeaturedSounds.DownloadPriceEach" = "每個 %ld 金幣 · 訂閱者免費";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "訂閱後免費";
 "EZFileExplorer.SortButton" = "排序按鈕";
 "EZFileExplorer.SelectButton" = "選擇按鈕";
 "EZFileExplorer.EmptyTrashButton" = "清空廢紙簍按鈕";

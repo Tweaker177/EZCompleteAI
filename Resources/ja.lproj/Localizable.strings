@@ -2152,6 +2152,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "ファイルが届きませんでした。コインが課金されていた場合、そのサウンドはあなたのものです — 再試行すれば無料です。";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "ファイルはダウンロードされましたが、Soundsライブラリに保存できませんでした。";
 "EZFeaturedSounds.Downloaded" = "ダウンロード済み";
+"EZFeaturedSounds.DownloadPriceEach" = "1つ %ld コイン · 加入者は無料";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "サブスクリプションで無料";
 "EZFileExplorer.SortButton" = "並べ替えボタン";
 "EZFileExplorer.SelectButton" = "選択ボタン";
 "EZFileExplorer.EmptyTrashButton" = "ゴミ箱を空にするボタン";

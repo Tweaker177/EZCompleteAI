@@ -2152,6 +2152,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "ไฟล์ไม่มาถึง หากหักเหรียญแล้ว เสียงเป็นของคุณ — ลองอีกครั้งและจะฟรี";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "ดาวน์โหลดไฟล์แล้วแต่บันทึกไปยังคลังเสียงของคุณไม่ได้";
 "EZFeaturedSounds.Downloaded" = "ดาวน์โหลดแล้ว";
+"EZFeaturedSounds.DownloadPriceEach" = "เสียงละ %ld เหรียญ · สมาชิกฟรี";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "ฟรีสำหรับสมาชิก";
 "EZFileExplorer.SortButton" = "ปุ่มเรียงลำดับ";
 "EZFileExplorer.SelectButton" = "ปุ่มเลือก";
 "EZFileExplorer.EmptyTrashButton" = "ปุ่มล้างถังขยะ";

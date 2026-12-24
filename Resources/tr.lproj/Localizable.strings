@@ -2167,6 +2167,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "Dosya gelmedi. Jeton alındıysa ses senindir — tekrar dene, ücretsiz olacak.";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "Dosya indirildi ancak Sounds kitaplığına kaydedilemedi.";
 "EZFeaturedSounds.Downloaded" = "İndirildi";
+"EZFeaturedSounds.DownloadPriceEach" = "Her biri %ld jeton · abonelere ücretsiz";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "Aboneliğinizle ücretsiz";
 "EZFileExplorer.SortButton" = "Sıralama düğmesi";
 "EZFileExplorer.SelectButton" = "Seç düğmesi";
 "EZFileExplorer.EmptyTrashButton" = "Çöpü Boşalt düğmesi";
