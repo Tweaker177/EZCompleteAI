@@ -1017,8 +1017,11 @@ static UIImage *SOParticleImage(BOOL coin) {
         else if (i < 4 + K) symbol = SOFiller(YES);
         else symbol = old[i - (4 + K)];
         // Only the final three pulse; fillers and the outgoing board are
-        // transient, so they take the static frame.
-        cell.image = [BRStarlightOdysseyArt imageForSymbol:(SOSymbol)symbol size:imageSize animated:(i >= 1 && i <= 3)];
+        // transient, so they take the static frame. Reassigning the
+        // same cached animated image restarts the Warp Star pulse,
+        // so only touch the image when it actually changes.
+        UIImage *image = [BRStarlightOdysseyArt imageForSymbol:(SOSymbol)symbol size:imageSize animated:(i >= 1 && i <= 3)];
+        if (cell.image != image) cell.image = image;
     }
     strip.frame = CGRectMake(0, -s, s, total * s);
 }
@@ -1047,7 +1050,8 @@ static UIImage *SOParticleImage(BOOL coin) {
             cell.hidden = NO;
             cell.transform = CGAffineTransformIdentity;
             cell.frame = CGRectMake(inset, i * s + inset, imageSize.width, imageSize.height);
-            cell.image = [BRStarlightOdysseyArt imageForSymbol:(SOSymbol)pattern[i % P] size:imageSize animated:NO];
+            UIImage *image = [BRStarlightOdysseyArt imageForSymbol:(SOSymbol)pattern[i % P] size:imageSize animated:NO];
+            if (cell.image != image) cell.image = image;
         }
         strip.frame = CGRectMake(0, -(CGFloat)P * s, s, total * s);
         CABasicAnimation *loop = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"];
@@ -1555,8 +1559,15 @@ static NSArray<UIColor *> *SOLineColors(void) {
 
 - (void)clearHighlights {
     for (NSInteger r = 0; r < SO_REELS; r++) {
-        for (UIView *mark in self.highlights[r]) { mark.hidden = YES; [mark.layer removeAllAnimations]; }
-        for (UIImageView *cell in self.stripCells[r]) { [cell.layer removeAllAnimations]; cell.transform = CGAffineTransformIdentity; }
+        for (UIView *mark in self.highlights[r]) { mark.hidden = YES; [mark.layer removeAnimationForKey:@"gmPulse"]; }
+        // Remove only the win-celebration animations. Removing every
+        // animation also killed the Warp Star's animated-image pulse
+        // on landed scatters, leaving it frozen after the first win.
+        for (UIImageView *cell in self.stripCells[r]) {
+            [cell.layer removeAnimationForKey:@"winSizePulse"];
+            [cell.layer removeAnimationForKey:@"winYRock"];
+            cell.transform = CGAffineTransformIdentity;
+        }
     }
 }
 

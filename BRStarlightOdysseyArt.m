@@ -505,7 +505,7 @@ static void DrawHatPhase(CGContextRef c, CGFloat phase) {
 static NSCache<NSString *, UIImage *> *ArtCache(void) {
     static NSCache *cache;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ cache = [NSCache new]; cache.countLimit = 24; cache.totalCostLimit = 8 * 1024 * 1024; });
+    dispatch_once(&once, ^{ cache = [NSCache new]; cache.countLimit = 40; cache.totalCostLimit = 8 * 1024 * 1024; });
     return cache;
 }
 
@@ -571,11 +571,38 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
         UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
         format.scale = MIN(format.scale, 2.0);
         UIGraphicsImageRenderer *fr = [[UIGraphicsImageRenderer alloc] initWithSize:size format:format];
+        // Pulse the bundled Warp Star tile itself. The drawn star
+        // used to replace the tile artwork the moment a scatter
+        // landed, so the landed symbol changed art and read as the
+        // pulse having broken; baking a breathing halo and swell
+        // around the tile keeps the same symbol, pulsing.
+        UIImage *tile = BundledSymbolImage(symbol);
         for (int i = 0; i < 12; i++) {
             CGFloat phase = i / 12.0;
             [frames addObject:[fr imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
-                CGContextScaleCTM(ctx.CGContext, size.width / 100.0, size.height / 100.0);
-                DrawHatPhase(ctx.CGContext, phase);
+                CGContextRef c = ctx.CGContext;
+                CGContextScaleCTM(c, size.width / 100.0, size.height / 100.0);
+                if (!tile) {
+                    DrawHatPhase(c, phase);
+                    return;
+                }
+                CGFloat pulseAmount = .5 + .5 * sin(phase * 2 * M_PI);
+                RadialFill(c, Disc(50, 50, 50),
+                           @[HX(0xFFFFFF, .35 + .35 * pulseAmount),
+                             HX(0xFFC83A, .30 + .30 * pulseAmount),
+                             HX(0xFF9A1F, 0)],
+                           CGPointMake(50, 50), 50);
+                CGFloat swell = .96 + .04 * pulseAmount;
+                CGFloat side = 98 * swell;
+                CGRect tileRect = CGRectMake(50 - side / 2, 50 - side / 2, side, side);
+                CGContextSaveGState(c);
+                [[UIBezierPath bezierPathWithRoundedRect:tileRect cornerRadius:12 * swell] addClip];
+                [tile drawInRect:tileRect];
+                CGContextRestoreGState(c);
+                Stroke([UIBezierPath bezierPathWithRoundedRect:tileRect cornerRadius:12 * swell],
+                       HX(0xFFE98A, .35 + .45 * pulseAmount), 1.2 + 1.1 * pulseAmount);
+                DrawSparkle(12, 18, 5.5 + 2 * pulseAmount, HX(0xFFFFFF, .95));
+                DrawSparkle(90, 80, 4.5 + 2 * (1 - pulseAmount), HX(0xFFF6C4, .95));
             }]];
         }
         UIImage *animatedImage = [UIImage animatedImageWithImages:frames duration:1.6];
