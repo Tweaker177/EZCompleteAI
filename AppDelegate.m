@@ -66,6 +66,19 @@ static NSString *const kEZShareManifestName = @"pending-image-import.plist";
 - (UISceneConfiguration *)application:(UIApplication *)application
     configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession
                                    options:(UISceneConnectionOptions *)options {
+    // Only the application role gets our scene delegate. When an external
+    // display connects (AirPlay mirroring, cable), the system also offers a
+    // noninteractive external-display scene; assigning SceneDelegate to it
+    // made the app build a second login/chat window on that display, which
+    // replaces the mirror with an empty blue background. Declining to
+    // provide a delegate for any other role is how the app opts out, and
+    // the system then mirrors the primary display as expected.
+    if (![connectingSceneSession.role
+            isEqualToString:UIWindowSceneSessionRoleApplication]) {
+        return [[UISceneConfiguration alloc]
+            initWithName:nil
+             sessionRole:connectingSceneSession.role];
+    }
     UISceneConfiguration *configuration =
         [[UISceneConfiguration alloc] initWithName:@"Default Configuration"
                                        sessionRole:connectingSceneSession.role];
