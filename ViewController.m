@@ -1915,6 +1915,11 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         // never a real model: a saved pick of either lands on the current
         // default image model. Edit mode re-enters via attach/gallery.
         self.selectedModel = @"gpt-image-2.5-flare";
+    } else if ([self.selectedModel isEqualToString:@"image-edit"] ||
+               [self.selectedModel isEqualToString:@"dall-e-2-edit"]) {
+        // Edit-mode flags are not models. A saved/restored flag lands
+        // on the recommended edit model; attaching re-enters edit mode.
+        self.selectedModel = @"gpt-image-2.5-sunburst";
     } else if ([self.selectedModel isEqualToString:@"gpt-image-1.5"] ||
                [self.selectedModel isEqualToString:@"chatgpt-image-latest"]) {
         self.selectedModel = @"gpt-image-2";
@@ -2166,6 +2171,11 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     if ([self.selectedModel isEqualToString:@"gpt-image-1"] ||
         [self.selectedModel isEqualToString:@"gpt-image-1-edit"]) {
         self.selectedModel = @"gpt-image-2.5-flare";
+    } else if ([self.selectedModel isEqualToString:@"image-edit"] ||
+               [self.selectedModel isEqualToString:@"dall-e-2-edit"]) {
+        // Edit-mode flags are not models. A saved/restored flag lands
+        // on the recommended edit model; attaching re-enters edit mode.
+        self.selectedModel = @"gpt-image-2.5-sunburst";
     } else if ([self.selectedModel isEqualToString:@"gpt-image-1.5"] ||
                [self.selectedModel isEqualToString:@"chatgpt-image-latest"]) {
         self.selectedModel = @"gpt-image-2";
@@ -4914,10 +4924,16 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // ── Entitlement check moved to callChatCompletions where we know the actual
     // token count from the assembled payload. For image/sora models we still
     // gate here since those don't go through callChatCompletions.
-    BOOL isChatModel = ![self isGPTImageFamily:self.selectedModel]
-        && ![self.selectedModel isEqualToString:@"dall-e-2-edit"]
-        && ![self.selectedModel isEqualToString:@"image-edit"]
-        && ![self.selectedModel hasPrefix:@"sora-"];
+    // Auto on means the server picks a chat model for this send, so a
+    // stale image/edit pick still sitting in selectedModel must not
+    // run the image entitlement preflight for a chat turn.
+    BOOL ezAutoSend = [[NSUserDefaults standardUserDefaults]
+        boolForKey:@"EZAutoModelEnabled"];
+    BOOL isChatModel = ezAutoSend
+        || (![self isGPTImageFamily:self.selectedModel]
+            && ![self.selectedModel isEqualToString:@"dall-e-2-edit"]
+            && ![self.selectedModel isEqualToString:@"image-edit"]
+            && ![self.selectedModel hasPrefix:@"sora-"]);
 
     if (isChatModel) {
         // Instant assistant-side feedback: the thinking row appears in
@@ -5110,7 +5126,15 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     }
 
     // ── Image model intent check ──────────────────────────────────────────────
-    BOOL isImageModel = !ezAutoEnabled && [self isGPTImageFamily:self.selectedModel];
+    // Edit mode stays selected after a completed edit, with no pending
+    // source image. It must still route through the intent classifier
+    // below (edit the last image / generate / chat / reopen): treating
+    // only gpt-image-* as image models let the "image-edit" flag fall
+    // through to ez-chat as a chat model, which OpenAI rejects with
+    // "The model `image-edit` does not exist" (2026-12-24).
+    BOOL isImageModel = !ezAutoEnabled &&
+        ([self isGPTImageFamily:self.selectedModel] ||
+         [self.selectedModel isEqualToString:@"image-edit"]);
     // A pending audio attachment (or an explicit music-video ask) is a
     // chat-tool turn, never an image edit/generation.
     if (self.pendingAudioPath.length > 0 ||
@@ -5957,6 +5981,23 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
     // Build ez-chat request body
     NSMutableDictionary *ezBody = [NSMutableDictionary dictionary];
+    // Last line of defense: a non-chat identifier (the image-edit mode
+    // flag, an image model, whisper) must never reach ez-chat as the
+    // chat model — upstream rejects it as a model that does not exist.
+    // Luna plus the image tool is the chat route such a send meant.
+    if (!ezHasPendingVideo &&
+        ![defaults boolForKey:@"EZAutoModelEnabled"] &&
+        ([self.selectedModel isEqualToString:@"image-edit"] ||
+         [self.selectedModel isEqualToString:@"dall-e-2-edit"] ||
+         [self.selectedModel isEqualToString:@"whisper-1"] ||
+         [self isGPTImageFamily:self.selectedModel])) {
+        EZLogf(EZLogLevelWarning, @"API",
+               @"Non-chat model %@ reached ez-chat; routing to gpt-6-luna",
+               self.selectedModel);
+        self.selectedModel = @"gpt-6-luna";
+        [self.modelButton setTitle:NSLocalizedString(@".ModelGpt6Luna", nil)
+                          forState:UIControlStateNormal];
+    }
     // Video understanding is GPT-6.3 Astra only, whatever is picked.
     ezBody[@"model"]            = ezHasPendingVideo ? @"gpt-6.3-astra"
         : [defaults boolForKey:@"EZAutoModelEnabled"] ? @"auto" : self.selectedModel;
