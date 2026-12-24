@@ -267,7 +267,7 @@ void EZImportantMemoryDeleteAtIndex(NSUInteger index);
 NSString *loadMemoryContext(NSInteger maxEntries);
 NSArray<NSDictionary *> *EZMemoryLoadAll(void);
 NSString *EZThreadSearchMemory(NSString *query, NSString *apiKey);
-NSString *EZThreadSearchMemoryInChat(NSString *query, NSString *apiKey, NSString *chatKey);
+NSString *EZThreadSearchMemoryInChat(NSString *query, NSString *apiKey, NSString * _Nullable chatKey);
 BOOL clearMemoryLog(void);
 
 NSString *EZThreadStoreDir(void);
