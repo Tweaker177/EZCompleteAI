@@ -428,6 +428,13 @@ typedef NS_ENUM(NSInteger, EZSoundsTab) {
     // under the bar (headerTitleLabel in buildUI), so the buttons have
     // the whole row to spread out in.
     self.view.backgroundColor = EZSoundsNeonBackground();
+    // No nav-bar title (below), so name the back button explicitly or
+    // pushed screens (Audio Editor, Featured) just read "Back".
+    self.navigationItem.backBarButtonItem =
+        [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"EZSounds.Title", nil)
+                                         style:UIBarButtonItemStylePlain
+                                        target:nil
+                                        action:nil];
     self.navigationItem.leftBarButtonItem =
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
                                                       target:self

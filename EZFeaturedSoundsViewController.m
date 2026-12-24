@@ -43,7 +43,10 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
     self.priceLabel.textColor = [EZTheme secondaryTextColor];
     self.priceLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     [self.view addSubview:self.priceLabel];
-    [self updatePriceLabel];
+    // Hidden until the first successful load: priceCoins/isSubscriber
+    // are only guesses before that, and a subscriber must never be
+    // shown a per-download price (or a failed load leave the guess up).
+    self.priceLabel.hidden = YES;
 
     self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -153,6 +156,7 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
             weakSelf.priceCoins = priceCoins;
             weakSelf.isSubscriber = subscriber;
             [weakSelf updatePriceLabel];
+            weakSelf.priceLabel.hidden = NO;
             weakSelf.emptyLabel.hidden = weakSelf.sounds.count > 0;
             [weakSelf.tableView reloadData];
         });

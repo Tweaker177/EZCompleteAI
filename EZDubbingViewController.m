@@ -634,9 +634,12 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 // fullscreen player left off. The other side pauses — two soundtracks
 // at once helps nobody.
 - (void)playPaneFullWidth:(EZDubbingPaneView *)pane {
+    if (self.presentedViewController) return;
     EZDubbingPaneView *other = (pane == _originalPane) ? _dubbedPane : _originalPane;
     [other pause];
-    [_bothButton setTitle:NSLocalizedString(@"EZDubbing.PlayBoth", nil)
+    // This pane keeps playing (fullscreen, then back here), so the
+    // button must offer Pause, not Play Both.
+    [_bothButton setTitle:NSLocalizedString(@"EZDubbing.PauseBoth", nil)
                   forState:UIControlStateNormal];
     EZDubbingActivatePlaybackSession();
     AVPlayerViewController *fullscreen = [[AVPlayerViewController alloc] init];
@@ -835,6 +838,10 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 @property (nonatomic, strong) UITableView *historyPickerTable;
 @property (nonatomic, copy) NSArray<NSDictionary *> *historyEntries;
 @property (nonatomic, copy) NSString *sourceFileName;
+// YES after the already-dubbed warning has been shown for the current
+// file+language: the next Create tap is the confirmation. Reset when
+// the file or language changes.
+@property (nonatomic) BOOL duplicateDubConfirmed;
 @property (nonatomic) BOOL submitting;
 @property (nonatomic, strong) UIActivityIndicatorView *activityIndicator;
 @property (nonatomic, strong) UIView *activityContainer;
@@ -1139,6 +1146,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 // Step 1's only pill: opens the Attach-style source picker. Picking a
 // row dismisses the sheet, then runs that source's existing flow.
 - (void)chooseSource {
+    if (self.presentedViewController) return;
     EZDubbingSourcePickerViewController *picker = [[EZDubbingSourcePickerViewController alloc] init];
     __weak typeof(self) weakSelf = self;
     picker.onSelect = ^(NSInteger row) {
@@ -1340,6 +1348,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     BOOL cameraRollIncoming = [source.lastPathComponent hasPrefix:@"camera-roll-"] &&
         [source.path containsString:@"/EZDubbingIncoming/"];
     self.sourceFileName = source.lastPathComponent;
+    self.duplicateDubConfirmed = NO;
     self.busy = YES;
     // A new pick supersedes any copy still in flight — its landing is
     // rejected by the wavURL check below and its file is deleted there.
@@ -1438,17 +1447,23 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         } else if (cameraRollIncoming) {
             [[NSFileManager defaultManager] removeItemAtURL:source error:nil];
         }
-        self.fileLabel.text = EZDubbingFormatTime(duration);
+        self.fileLabel.text = self.sourceFileName.length
+            ? [NSString stringWithFormat:@"%@ · %@",
+               self.sourceFileName, EZDubbingFormatTime(duration)]
+            : EZDubbingFormatTime(duration);
         self.messageLabel.text = estimate;
+        self.messageLabel.textColor = [EZTheme secondaryTextColor];
     }];
 }
 
 - (void)chooseLanguage {
+    if (self.presentedViewController) return;
     UIAlertController *sheet = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"EZDubbing.TargetLanguage", nil) message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     for (NSDictionary *item in [EZDubbingViewController supportedLanguages]) {
         NSString *name = NSLocalizedString(item[@"nameKey"], nil);
         [sheet addAction:[UIAlertAction actionWithTitle:name style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
             self.language = item[@"code"];
+            self.duplicateDubConfirmed = NO;
             [[NSUserDefaults standardUserDefaults] setObject:self.language
                                                       forKey:@"EZDubbingLanguageCode"];
             [self.languageButton setTitle:name forState:UIControlStateNormal];
@@ -1458,6 +1473,38 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     sheet.popoverPresentationController.sourceView = self.languageButton;
     sheet.popoverPresentationController.sourceRect = self.languageButton.bounds;
     [self presentViewController:sheet animated:YES completion:nil];
+}
+
+// "Already dubbed into <language>" when history holds a completed
+// dub of this file into the selected language, else nil. The file
+// name is the recorded source name (sourcesMap) or a name field on
+// the job itself when the server sends one.
+- (NSString *)alreadyDubbedNote {
+    if (!self.sourceFileName.length || !self.language.length) return nil;
+    NSDictionary *sources = [self sourcesMap];
+    for (NSDictionary *job in self.jobs) {
+        if (![job isKindOfClass:NSDictionary.class]) continue;
+        NSString *status = [job[@"status"] isKindOfClass:NSString.class]
+            ? job[@"status"] : nil;
+        NSString *language = [job[@"target_language"] isKindOfClass:NSString.class]
+            ? job[@"target_language"] : nil;
+        if (![status isEqualToString:@"complete"] ||
+            ![language isEqualToString:self.language]) continue;
+        NSString *jobID = [job[@"id"] isKindOfClass:NSString.class] ? job[@"id"] : nil;
+        id sourceEntry = jobID ? sources[jobID] : nil;
+        NSString *recordedName = [sourceEntry isKindOfClass:NSDictionary.class]
+            ? sourceEntry[@"name"] : nil;
+        if (![recordedName isKindOfClass:NSString.class]) {
+            recordedName = [job[@"name"] isKindOfClass:NSString.class]
+                ? job[@"name"] : nil;
+        }
+        if ([recordedName isEqualToString:self.sourceFileName]) {
+            return [NSString stringWithFormat:
+                NSLocalizedString(@"EZDubbing.AlreadyDubbed", nil),
+                EZDubbingLanguageName(self.language)];
+        }
+    }
+    return nil;
 }
 
 - (void)startDub {
@@ -1473,6 +1520,17 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     }
     if (!self.wavURL) { [self alert:NSLocalizedString(@"EZDubbing.ChooseAFile", nil) message:NSLocalizedString(@"EZDubbing.ChooseAudioOrVideoToDub", nil)]; return; }
     if (self.videoCopyPending) { [self alert:NSLocalizedString(@"EZDubbing.VideoStillPreparing", nil) message:NSLocalizedString(@"EZDubbing.TheVideoIsStillBeingPrepared", nil)]; return; }
+    // Re-dubbing the same file into the same language spends the
+    // coins again for an identical result. messageLabel is transient
+    // (preparing/compressing/estimate overwrite it), so the warning
+    // gates here instead: first tap shows it, second tap confirms.
+    NSString *alreadyDubbedNote = [self alreadyDubbedNote];
+    if (alreadyDubbedNote && !self.duplicateDubConfirmed) {
+        self.duplicateDubConfirmed = YES;
+        self.messageLabel.text = alreadyDubbedNote;
+        self.messageLabel.textColor = [EZTheme goldColor];
+        return;
+    }
     // No preview/confirm step: Step 3 creates the dub directly. The
     // estimated cost already sits under the button in messageLabel.
     [self createDub];

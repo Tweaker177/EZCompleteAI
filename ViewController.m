@@ -1418,6 +1418,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)offerToOpenLocalFile:(NSString *)path;
 - (void)classifyImageIntent:(NSString *)prompt
               hasLocalImage:(BOOL)hasLocalImage
+              defaultToChat:(BOOL)defaultToChat
                  completion:(void(^)(NSString *intent))completion;
 // - (void)callSora:(NSString *)prompt;   // SORA — see comment block near its implementation
 - (BOOL)modelSupportsVision:(NSString *)model;
@@ -5105,9 +5106,10 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     self.sendButton.enabled = YES;
                     if ([reason isEqualToString:@"Not logged in"]) {
                         [self appendToChat:@"[Error: Please sign in to use EZCompleteAI]"];
-                    } else if ([reason isEqualToString:@"Insufficient coins"] ||
+                    } else if (EZInsufficientCoinsValue(reason) ||
                                [reason isEqualToString:@"No account found"]) {
-                        [self presentCoinStoreForFeature:nil];
+                        [self presentCoinStoreForFeature:
+                            NSLocalizedString(@"EZUsage.AIChat", nil)];
                     } else {
                         [self appendToChat:[NSString stringWithFormat:
                             @"[Error: %@]", reason ?: @"Access denied-please reopen app and log in."]];
@@ -5242,7 +5244,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         // conditioned edit of the fresh attachment instead.
         BOOL hasFreshAttachment = pendingImagePath.length > 0 &&
             [[NSFileManager defaultManager] fileExistsAtPath:pendingImagePath];
+        // "image-edit" here is the sticky edit-mode flag left selected
+        // after a completed edit, not an explicit image-model pick.
+        // An ambiguous prompt (or a classifier hiccup) in that state
+        // must default to chat, never to a charged generation.
+        BOOL stickyEditMode = [self.selectedModel isEqualToString:@"image-edit"] &&
+                              !hasFreshAttachment;
         [self classifyImageIntent:text hasLocalImage:hasLocal
+                    defaultToChat:stickyEditMode
                        completion:^(NSString *intent) {
             if (hasFreshAttachment && [intent isEqualToString:@"generate"]) {
                 intent = @"edit";
@@ -6261,6 +6270,20 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                                                              options:0 error:&jsonErr];
         if (jsonErr || !json) { [self handleAPIError:@"Could not parse API response"]; return; }
 
+        // A denial can arrive as reason/code/status only, with no
+        // error field — check before the error gate or it falls
+        // through and is handled as a (missing) reply.
+        if (EZImageResultIsInsufficientCoins(json)) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self hideStatusBanner];
+                self.sendButton.enabled = YES;
+                [self appendToChat:NSLocalizedString(@"EZDubbing.NotEnoughCoins", nil)];
+                [self ez_endTurnDetails];
+                [self presentCoinStoreForFeature:
+                    NSLocalizedString(@"EZUsage.AIChat", nil)];
+            });
+            return;
+        }
         id errObj = json[@"error"];
         if (errObj && ![errObj isKindOfClass:[NSNull class]]) {
             NSString *errMsg = [errObj isKindOfClass:[NSString class]] ? errObj : @"API error";
@@ -6311,19 +6334,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     return;
                 }
             }
-            // Insufficient coins — show store. featureTier is a raw
-            // billing identifier (chat_standard etc.), never UI copy.
-            if (EZImageResultIsInsufficientCoins(json) ||
-                EZInsufficientCoinsValue(errMsg)) {
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    [self hideStatusBanner];
-                    self.sendButton.enabled = YES;
-                    [self presentCoinStoreForFeature:
-                        NSLocalizedString(@"EZUsage.AIChat", nil)];
-                });
-            } else {
-                [self handleAPIError:errMsg];
-            }
+            [self handleAPIError:errMsg];
             return;
         }
 
@@ -7019,6 +7030,16 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             [self showFriendlyImageFailure:EZFriendlyImageTransportMessage(error)];
             return;
         }
+        // A denial can arrive as reason/code/status only, with no
+        // error field — check before the error gate or it falls
+        // through to the no-image path. A refunded payload that
+        // merely mentions insufficient coins stays on the refunded
+        // path below, not the store.
+        if (EZImageResultIsInsufficientCoins(json) &&
+            !EZImageResultIsRefunded(json)) {
+            [self presentImageInsufficientCoinsStore:json];
+            return;
+        }
         id errObj = json[@"error"];
         if (errObj && ![errObj isKindOfClass:[NSNull class]]) {
             if ([json[@"code"] isKindOfClass:[NSString class]] &&
@@ -7036,14 +7057,6 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     [json[@"reason"] isKindOfClass:[NSString class]] ? json[@"reason"] : nil]) {
                 [self applyImageResultBalance:json];
                 [self presentImageQualityPaywall];
-                return;
-            }
-            // Balance changed after the entitlement preflight (the
-            // chat turn itself, another device, a variation count the
-            // preflight priced differently): ez-image's 402 is not a
-            // dead-end error bubble, it opens the coin store.
-            if (EZImageResultIsInsufficientCoins(json)) {
-                [self presentImageInsufficientCoinsStore:json];
                 return;
             }
             if (EZImageResultIsRefunded(json)) {
@@ -7300,6 +7313,16 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             [self showFriendlyImageFailure:EZFriendlyImageTransportMessage(error)];
             return;
         }
+        // A denial can arrive as reason/code/status only, with no
+        // error field — check before the error gate or it falls
+        // through to the no-image path. A refunded payload that
+        // merely mentions insufficient coins stays on the refunded
+        // path below, not the store.
+        if (EZImageResultIsInsufficientCoins(json) &&
+            !EZImageResultIsRefunded(json)) {
+            [self presentImageInsufficientCoinsStore:json];
+            return;
+        }
         id errObj = json[@"error"];
         if (errObj && ![errObj isKindOfClass:[NSNull class]]) {
             if ([json[@"code"] isKindOfClass:[NSString class]] &&
@@ -7317,14 +7340,6 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     [json[@"reason"] isKindOfClass:[NSString class]] ? json[@"reason"] : nil]) {
                 [self applyImageResultBalance:json];
                 [self presentImageQualityPaywall];
-                return;
-            }
-            // Balance changed after the entitlement preflight (the
-            // chat turn itself, another device, a variation count the
-            // preflight priced differently): ez-image's 402 is not a
-            // dead-end error bubble, it opens the coin store.
-            if (EZImageResultIsInsufficientCoins(json)) {
-                [self presentImageInsufficientCoinsStore:json];
                 return;
             }
             if (EZImageResultIsRefunded(json)) {
@@ -8481,7 +8496,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 // or refresh it when the payload carried none (e.g. after a refund).
 - (void)applyImageResultBalance:(NSDictionary *)json {
     id balanceObj = json[@"balance"];
-    if (balanceObj && ![balanceObj isKindOfClass:[NSNull class]]) {
+    if ([balanceObj isKindOfClass:[NSNumber class]] ||
+        [balanceObj isKindOfClass:[NSString class]]) {
         [[EZEntitlementManager shared] applyKnownBalance:[balanceObj integerValue]];
         dispatch_async(dispatch_get_main_queue(), ^{ [self updateCoinBalanceDisplay]; });
     } else {
@@ -8631,6 +8647,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
 - (void)classifyImageIntent:(NSString *)prompt
               hasLocalImage:(BOOL)hasLocalImage
+              defaultToChat:(BOOL)defaultToChat
                  completion:(void(^)(NSString *intent))completion {
 
     NSString *lower = prompt.lowercaseString;
@@ -8696,14 +8713,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     if (!hasLocalImage) {
         // With no source image, recognizable text work should never become a
         // drawing just because an image model was left selected.
-        dispatch_async(dispatch_get_main_queue(), ^{ completion(textScore > 0 ? @"chat" : @"generate"); });
+        dispatch_async(dispatch_get_main_queue(), ^{ completion((textScore > 0 || defaultToChat) ? @"chat" : @"generate"); });
         return;
     }
 
     // Tier 2 — ambiguous: use ez-helper for classification
     NSString *token = [EZAuthManager shared].accessToken;
     if (!token) {
-        dispatch_async(dispatch_get_main_queue(), ^{ completion(@"generate"); });
+        dispatch_async(dispatch_get_main_queue(), ^{ completion(defaultToChat ? @"chat" : @"generate"); });
         return;
     }
 
@@ -8726,10 +8743,13 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                             stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         EZLogf(EZLogLevelInfo, NSLocalizedString(@".Image", nil), NSLocalizedString(@".Tier2Classifier", nil), prompt, result);
 
-        NSString *intent = @"generate";
+        // An empty/unrecognized helper reply is a failure, not a
+        // generate verdict — in sticky edit mode it defaults to chat.
+        NSString *intent = defaultToChat ? @"chat" : @"generate";
         if ([result isEqualToString:@"REOPEN"]) intent = @"reopen";
         else if ([result isEqualToString:@"EDIT"]) intent = @"edit";
         else if ([result isEqualToString:@"CHAT"]) intent = @"chat";
+        else if ([result isEqualToString:@"GENERATE"]) intent = @"generate";
         dispatch_async(dispatch_get_main_queue(), ^{ completion(intent); });
     }];
 }
@@ -13941,6 +13961,13 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     UIViewController *presenter = self;
     while (presenter.presentedViewController && !presenter.presentedViewController.isBeingDismissed) {
         presenter = presenter.presentedViewController;
+        // A denial landing while the store is already open must not
+        // stack a second store on top of it.
+        UIViewController *presentedRoot = presenter;
+        if ([presenter isKindOfClass:UINavigationController.class]) {
+            presentedRoot = ((UINavigationController *)presenter).viewControllers.firstObject;
+        }
+        if ([presentedRoot isKindOfClass:EZCoinStoreViewController.class]) return;
     }
     if (presenter.presentedViewController) {
         __weak typeof(self) weakSelf = self;
