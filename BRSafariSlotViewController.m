@@ -351,7 +351,7 @@ static const int kSFPays[8][3] = {
     NSInteger _journalMult;
     NSUInteger _epoch;
     NSUInteger _winGen;
-    BOOL _spinSettled, _slamRespin;
+    BOOL _spinSettled, _slamRespin, _slamHold;   // tap SPIN mid-reveal: settle, hold result 1s, respin
     NSInteger _spinsToBust;
     CGFloat _cellSize;
 }
@@ -1385,6 +1385,7 @@ static const int kSFPays[8][3] = {
 #pragma mark Spinning
 
 - (void)spinTapped {
+    if (_slamHold) return;   // final result is showing; taps do not restart it
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     if (_spinHoldConsumed) { _spinHoldConsumed = NO; return; }   // the release of the hold that started auto-spin
     if (_autoSpin) { [self stopAutoSpin]; return; }
@@ -1395,7 +1396,7 @@ static const int kSFPays[8][3] = {
 /// Holding SPIN for a second starts auto-spin; tapping SPIN again stops it.
 
 /// Tap SPIN while a spin is running: if the server has answered,
-/// land the reels now and respin at once (ordinary paid spin). If it
+/// land the reels now, hold the final result 1s, then respin (ordinary paid spin). If it
 /// has not, the flag makes revealResult: settle on entry. Bonus,
 /// pick and free-spin sequences settle but are never skipped.
 - (void)slamStopAndRespin {
@@ -1654,10 +1655,29 @@ static const int kSFPays[8][3] = {
     NSInteger balance = SFInteger(self.result[@"balance"]);
     [EZEntitlementManager.shared applyKnownBalance:balance];
     if (_slamRespin && ![self hasFreeSpins] && _cameraTotal == 0) {
-        _slamRespin = NO; _winGen++;
-        _balance = balance; _balanceChecked = YES;
-        _busy = NO; [self updateControls]; [self refreshLabels];
-        [self fireSpin];
+        // Ordinary spin tapped through: the reels have landed on the
+        // final result. Show that result for a full second before
+        // respinning; extra taps during the hold are ignored, so the
+        // spin never looks like it restarted and robbed the result.
+        _slamRespin = NO;
+        _slamHold = YES;
+        _busy = YES;
+        [self updateControls];
+        [self presentWinsThen:^{}];
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf || !strongSelf->_slamHold) return;
+            strongSelf->_slamHold = NO;
+            strongSelf->_busy = NO;
+            strongSelf->_winGen++;
+            [BRSlotCelebration dismissCelebrationsInView:strongSelf.view];
+            [BRSlotChrome finishAndDismissWinCountUpInView:strongSelf.view];
+            [strongSelf clearHighlights];
+            [strongSelf refreshLabels];
+            [strongSelf updateControls];
+            if (!strongSelf->_leaving && strongSelf.view.window && !strongSelf.presentedViewController) [strongSelf fireSpin];
+        });
         return;
     }
     _slamRespin = NO;

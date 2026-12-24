@@ -128,7 +128,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 @property (nonatomic, strong) NSLayoutConstraint *machineTrailingConstraint;
 @property (nonatomic) NSInteger activeLineCount;
 @property (nonatomic) NSInteger betPerLine;
-@property (nonatomic) BOOL spinning, slamRequested;
+@property (nonatomic) BOOL spinning, slamRequested, slamHold;
 @property (nonatomic) NSInteger spinsToBust;
 @property (nonatomic) BOOL autoSpinActive, spinHoldConsumed;
 @property (nonatomic) NSUInteger autoSpinToken;
@@ -417,8 +417,8 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 }
 - (void)updateProgressiveBanner:(NSInteger)amount { if (amount <= 0) return; self.pendingProgressiveJackpot = amount; if (!self.progressiveBannerAnimating) { self.progressiveJackpot = amount; [self startProgressiveBannerCycle]; } }
 - (void)startProgressiveBannerCycle { if (self.jackpotBanner.bounds.size.width < 2) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self startProgressiveBannerCycle]; }); return; } self.progressiveBannerAnimating = YES; if (self.pendingProgressiveJackpot > 0) self.progressiveJackpot = self.pendingProgressiveJackpot; self.jackpotBannerLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Classic.Jackpot", nil), (long)self.progressiveJackpot]; [self.jackpotBannerLabel sizeToFit]; self.jackpotBannerLabel.transform = CGAffineTransformIdentity; CGFloat distance = self.jackpotBanner.bounds.size.width + self.jackpotBannerLabel.bounds.size.width; self.jackpotBannerLabel.center = CGPointMake(self.jackpotBanner.bounds.size.width + self.jackpotBannerLabel.bounds.size.width / 2, self.jackpotBanner.bounds.size.height / 2); [self refreshProgressiveJackpot]; [UIView animateWithDuration:MAX(7, distance / 30) delay:0 options:UIViewAnimationOptionCurveLinear animations:^{ self.jackpotBannerLabel.transform = CGAffineTransformMakeTranslation(-distance, 0); } completion:^(BOOL finished) { if (!finished) return; [self startProgressiveBannerCycle]; }]; }
-- (void)cycleBetPerLine { if (self.spinning || self.freeSpinsRemaining > 0) return; self.betPerLine = self.betPerLine % 5 + 1; [NSUserDefaults.standardUserDefaults setInteger:self.betPerLine forKey:@"BRSlotClassicBetPerLine"]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; }
-- (void)maxBet { if (self.spinning || self.freeSpinsRemaining > 0) return; self.activeLineCount = 5; self.betPerLine = 5; [NSUserDefaults.standardUserDefaults setInteger:self.activeLineCount forKey:@"BRSlotClassicLines"]; [NSUserDefaults.standardUserDefaults setInteger:self.betPerLine forKey:@"BRSlotClassicBetPerLine"]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; [self spin]; }
+- (void)cycleBetPerLine { if (self.spinning || self.slamHold || self.freeSpinsRemaining > 0) return; self.betPerLine = self.betPerLine % 5 + 1; [NSUserDefaults.standardUserDefaults setInteger:self.betPerLine forKey:@"BRSlotClassicBetPerLine"]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; }
+- (void)maxBet { if (self.spinning || self.slamHold || self.freeSpinsRemaining > 0) return; self.activeLineCount = 5; self.betPerLine = 5; [NSUserDefaults.standardUserDefaults setInteger:self.activeLineCount forKey:@"BRSlotClassicLines"]; [NSUserDefaults.standardUserDefaults setInteger:self.betPerLine forKey:@"BRSlotClassicBetPerLine"]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; [self spin]; }
 
 // Silent balance verification: refreshes the cached balance the spin path
 // trusts. Runs on screen entry paths and whenever the bet changes; never
@@ -432,10 +432,11 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 }
 
 - (void)spin {
+    if (self.slamHold) return;   // final result is showing; taps do not restart it
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     if (self.spinHoldConsumed) { self.spinHoldConsumed = NO; return; }   // the release of the hold that started auto-spin
     if (self.autoSpinActive) { [self stopAutoSpin]; return; }            // a tap while auto-spinning stops it; the spin in flight finishes
-    if (self.spinning) { self.slamRequested = YES; return; }             // tap while spinning: settle on answer, respin at once
+    if (self.spinning) { self.slamRequested = YES; return; }             // tap while spinning: settle, hold result 1s, respin
     [self fireSpin];
 }
 
@@ -445,7 +446,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 /// error, and when the balance cannot cover the bet.
 - (void)spinHeld:(UILongPressGestureRecognizer *)press {
     if (press.state != UIGestureRecognizerStateBegan) return;
-    if (self.spinning || self.autoSpinActive) return;
+    if (self.spinning || self.slamHold || self.autoSpinActive) return;
     self.spinHoldConsumed = YES;
     self.autoSpinActive = YES;
     [self updateFreeSpinsUI];
@@ -582,7 +583,19 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
         else if (!isFreeSpin && [json[@"free_spins_remaining"] integerValue] > 0) { self.freeSpinsRemaining = [json[@"free_spins_remaining"] integerValue]; [self saveBonusState]; [self updateFreeSpinsUI]; }
         else if (isFreeSpin && self.freeSpinsRemaining == 0 && self.freeSpinSessionTotal > 0) { NSInteger total = self.freeSpinSessionTotal; self.freeSpinSessionTotal = 0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.75 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self celebrateCompletedFreeSpinsWithTotal:total]; }); }
         self.spinning = NO; self.spinButton.enabled = YES; self.customizeButton.enabled = YES; if (self.autoSpinActive) [self scheduleAutoSpinNext];
-        if (self.slamRequested) { self.slamRequested = NO; if (self.freeSpinsRemaining == 0 && !self.autoSpinActive) [self fireSpin]; } }); }
+        if (self.slamRequested) {
+            self.slamRequested = NO;
+            if (!isFreeSpin && self.freeSpinsRemaining == 0 && !self.autoSpinActive) {
+                // Final result stays on screen a full second before the
+                // respin; extra taps during the hold are ignored.
+                self.slamHold = YES;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    if (!self.slamHold) return;
+                    self.slamHold = NO;
+                    if (self.view.window && !self.presentedViewController && !self.spinning && !self.autoSpinActive) [self fireSpin];
+                });
+            }
+        } }); }
 
 - (void)celebrateCompletedFreeSpinsWithTotal:(NSInteger)total {
     [self stopWinCelebration];
@@ -797,7 +810,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     [self stopWinCelebration];
     [self playTheme:@"brainrot-theme1"];
 }
-- (void)finishWithError:(NSString *)message { self.slamRequested = NO; self.balanceChecked = NO; self.autoSpinActive = NO; self.autoSpinToken++; self.spinning = NO; self.spinButton.enabled = YES; self.customizeButton.enabled = YES; self.messageLabel.text = message; [self updateFreeSpinsUI]; [self refreshBalance]; }
+- (void)finishWithError:(NSString *)message { self.slamRequested = NO; self.slamHold = NO; self.balanceChecked = NO; self.autoSpinActive = NO; self.autoSpinToken++; self.spinning = NO; self.spinButton.enabled = YES; self.customizeButton.enabled = YES; self.messageLabel.text = message; [self updateFreeSpinsUI]; [self refreshBalance]; }
 
 - (void)setSymbol:(NSString *)symbol onView:(UIImageView *)view { view.accessibilityIdentifier = symbol; UIImage *custom = self.customImages[symbol]; if (custom) { [[view viewWithTag:77] removeFromSuperview]; view.image = custom; return; } view.image = nil; UILabel *old = [view viewWithTag:77]; [old removeFromSuperview]; UILabel *label = [UILabel new]; label.tag = 77; label.text = BRSlotFallbackSymbols()[symbol] ?: @"?"; label.font = [UIFont systemFontOfSize:[symbol isEqual:@"seven"] ? 52 : 38 weight:UIFontWeightBlack]; label.textColor = [symbol isEqual:@"seven"] ? [UIColor redColor] : [UIColor colorWithRed:.18 green:.1 blue:.28 alpha:1]; label.textAlignment = NSTextAlignmentCenter; label.frame = view.bounds; label.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; [view addSubview:label]; }
 
