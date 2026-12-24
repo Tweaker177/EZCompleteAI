@@ -37,6 +37,7 @@
 //     On success, clears recovery state and returns to sign-in with a confirmation.
 
 #import "LoginViewController.h"
+#import "helpers.h"
 #import "AppDelegate.h"
 #import "EZAuthManager.h"
 #import "EZTheme.h"
@@ -895,6 +896,7 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
 
 - (UITextField *)makeTextField:(NSString *)placeholder secure:(BOOL)secure {
     UITextField *textField = [[UITextField alloc] init];
+    EZInstallKeyboardDoneBar(textField);
     textField.attributedPlaceholder = [[NSAttributedString alloc]
         initWithString:placeholder
             attributes:@{ NSForegroundColorAttributeName: [[EZTheme secondaryTextColor] colorWithAlphaComponent:0.7] }];

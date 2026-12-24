@@ -234,6 +234,7 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
     self.searchBar.autoresizingMask    = UIViewAutoresizingFlexibleWidth;
     self.searchBar.placeholder         = NSLocalizedStringWithDefaultValue(@"EZNav.SearchPlaceholder", nil, [NSBundle mainBundle], @"Search chats & features", nil);
     self.searchBar.delegate            = self;
+    EZInstallKeyboardDoneBar(self.searchBar.searchTextField);
     self.searchBar.showsCancelButton   = NO;
     self.searchBar.barStyle            = UIBarStyleBlack;
     self.searchBar.tintColor           = [EZTheme goldColor];

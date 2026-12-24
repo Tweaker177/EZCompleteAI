@@ -29,6 +29,7 @@
 //                 swipe-to-delete actions.
 
 #import "BRCommunityAdminViewController.h"
+#import "helpers.h"
 
 /// In-memory model for one row returned by admin_list_games.
 @interface BRAdminGameRecord : NSObject
@@ -142,6 +143,7 @@
         // Build the code entry row lazily the first time.
         if (!self.codeField) {
             self.codeField = [[UITextField alloc] init];
+            EZInstallKeyboardDoneBar(self.codeField);
             self.codeField.placeholder       = NSLocalizedString(@"BRCommunityAdmin.EnterAdminCode", nil);
             self.codeField.secureTextEntry   = YES;
             self.codeField.returnKeyType     = UIReturnKeyDone;

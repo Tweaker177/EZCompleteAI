@@ -8,6 +8,7 @@
 // A signed-in user can delete their own comments (swipe a row).
 
 #import "EZMusicCommentsViewController.h"
+#import "helpers.h"
 #import "EZMusicService.h"
 #import "EZTheme.h"
 
@@ -143,6 +144,7 @@ static NSString *EZCommentsString(id value) {
     [self.view addSubview:self.composerBar];
 
     self.composerField = [UITextField new];
+    EZInstallKeyboardDoneBar(self.composerField);
     self.composerField.translatesAutoresizingMaskIntoConstraints = NO;
     self.composerField.placeholder = EZMusicText(@"EZMusic.Comments.Placeholder", @"Add a comment...");
     self.composerField.font = [UIFont systemFontOfSize:15];

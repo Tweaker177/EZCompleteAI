@@ -652,6 +652,7 @@ static NSString * const kLogEmptyCellID = @"EZLogEmptyCell";
     self.searchBar = [[UISearchBar alloc] init];
     self.searchBar.placeholder  = NSLocalizedString(@"HelperLog.FilterLog", nil);
     self.searchBar.delegate     = self;
+    EZInstallKeyboardDoneBar(self.searchBar.searchTextField);
     self.searchBar.autocorrectionType    = UITextAutocorrectionTypeNo;
     self.searchBar.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.navigationItem.titleView = self.searchBar; // embed in nav bar to save vertical space

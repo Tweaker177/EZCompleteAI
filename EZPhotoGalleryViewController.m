@@ -1213,6 +1213,7 @@ static NSString *EZGalleryPromptForPath(NSString *path) {
     [_toolbar.contentView addSubview:promptContainer];
 
     _editPromptField = [[UITextView alloc] init];
+    EZInstallKeyboardDoneBar(_editPromptField);
     _editPromptField.backgroundColor = [UIColor clearColor];
     _editPromptField.textColor = [UIColor whiteColor];
     _editPromptField.tintColor = [UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:1.0];

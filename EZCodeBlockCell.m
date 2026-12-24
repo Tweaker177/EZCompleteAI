@@ -167,6 +167,7 @@ static NSCache<NSString *, UIImage *> *EZCodeBlockThumbCache(void) {
     [header addSubview:_copyBtn];
 
     _codeView                       = [[UITextView alloc] init];
+    EZInstallKeyboardDoneBar(_codeView);
     _codeView.editable              = NO;
     _codeView.selectable            = YES;
     _codeView.delegate              = self;

@@ -4,6 +4,7 @@
 //
 
 #import "EZVoicePickerViewController.h"
+#import "helpers.h"
 #import "EZTheme.h"
 #import "EZTTSVoiceService.h"
 #import <AVFoundation/AVFoundation.h>
@@ -66,6 +67,7 @@ static char kEZVoicePreviewVoiceKey;
     self.searchController.searchBar.tintColor = [EZTheme goldColor];
     self.searchController.searchBar.searchTextField.backgroundColor = [EZTheme cardColor];
     self.searchController.searchBar.searchTextField.textColor = [EZTheme primaryTextColor];
+    EZInstallKeyboardDoneBar(self.searchController.searchBar.searchTextField);
 
     self.emptyStateLabel = [[UILabel alloc] init];
     self.emptyStateLabel.adjustsFontSizeToFitWidth = YES;

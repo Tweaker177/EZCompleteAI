@@ -238,6 +238,7 @@ static NSInteger EZSoundsEstimatedCost(NSInteger seconds) {
 
 - (void)addTextFieldWithText:(NSString *)text placeholder:(NSString *)placeholder {
     UITextField *field = [[UITextField alloc] init];
+    EZInstallKeyboardDoneBar(field);
     field.text = text;
     field.placeholder = placeholder;
     field.textColor = EZSoundsNeonText();

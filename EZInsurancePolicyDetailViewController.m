@@ -237,6 +237,7 @@
 
 - (UITextField *)ez_textFieldWithPlaceholder:(NSString *)placeholder secure:(BOOL)secure {
     UITextField *field = [[UITextField alloc] init];
+    EZInstallKeyboardDoneBar(field);
     field.placeholder = placeholder;
     field.borderStyle = UITextBorderStyleRoundedRect;
     field.secureTextEntry = secure;
@@ -925,6 +926,7 @@
             // don't want a stray tap launching a file download while
             // you're mid-edit.
             UITextField *nameField = [[UITextField alloc] init];
+            EZInstallKeyboardDoneBar(nameField);
             nameField.text = filename;
             nameField.font = [UIFont systemFontOfSize:15];
             nameField.borderStyle = UITextBorderStyleRoundedRect;
@@ -1329,6 +1331,7 @@
                                                                      message:message
                                                               preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        EZInstallKeyboardDoneBar(textField);
         textField.placeholder = NSLocalizedString(@"EZInsurancePolicyDetail.PolicyPassword", nil);
         textField.secureTextEntry = YES;
     }];

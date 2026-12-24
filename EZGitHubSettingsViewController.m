@@ -4,6 +4,7 @@
 // See EZGitHubSettingsViewController.h.
 
 #import "EZGitHubSettingsViewController.h"
+#import "helpers.h"
 #import "EZGitHubService.h"
 #import <SafariServices/SafariServices.h>
 
@@ -111,6 +112,7 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
     [self.connectStack addArrangedSubview:create];
 
     self.tokenField = [UITextField new];
+    EZInstallKeyboardDoneBar(self.tokenField);
     self.tokenField.borderStyle = UITextBorderStyleRoundedRect;
     self.tokenField.placeholder = NSLocalizedString(@"EZGitHubSettings.GithubPat", nil);
     self.tokenField.secureTextEntry = YES;

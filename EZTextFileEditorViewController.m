@@ -2,6 +2,7 @@
 // EZCompleteUI
 
 #import "EZTextFileEditorViewController.h"
+#import "helpers.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -163,6 +164,7 @@ typedef NS_ENUM(NSInteger, EZEditorReadOnlyReason) {
     [self.view addSubview:self.bannerView];
 
     self.textView = [[UITextView alloc] init];
+    EZInstallKeyboardDoneBar(self.textView);
     self.textView.translatesAutoresizingMaskIntoConstraints = NO;
     self.textView.font = [UIFont monospacedSystemFontOfSize:13
                                                      weight:UIFontWeightRegular];

@@ -365,6 +365,7 @@ static NSString *timestampString(void) {
 
     // TextView
     self.textView = [[UITextView alloc] initWithFrame:CGRectZero];
+    EZInstallKeyboardDoneBar(self.textView);
     self.textView.font = [UIFont systemFontOfSize:16];
     self.textView.layer.cornerRadius = 12;
     self.textView.layer.borderWidth = 1.5;
@@ -692,6 +693,7 @@ static NSString *timestampString(void) {
     detail.translatesAutoresizingMaskIntoConstraints = NO;
     [card addSubview:detail];
     UITextView *promptField = [[UITextView alloc] init];
+    EZInstallKeyboardDoneBar(promptField);
     promptField.text = self.backgroundAudioPrompt ?: @"";
     promptField.font = [UIFont systemFontOfSize:16];
     promptField.backgroundColor = EZTTSNeonField();

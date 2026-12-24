@@ -52,6 +52,16 @@ UIImage * _Nullable EZBlurredBackdropImage(UIImage * _Nullable image);
 /// previous recording/dictation session cannot leave output muted.
 BOOL EZActivatePlaybackAudioSession(NSError * _Nullable * _Nullable error);
 
+/// Installs the standard Done bar above the keyboard for a text field
+/// or text view, so every keyboard in the app can be dismissed with
+/// the check/Done button — multi-line views (Return inserts a
+/// newline), number pads (no Return key at all), and single-line
+/// fields whose Return key has no delegate action otherwise trap the
+/// keyboard over the buttons underneath. The system Done item is
+/// localized by iOS, so no strings are needed. An input that already
+/// has an accessory view keeps it.
+void EZInstallKeyboardDoneBar(id _Nullable input);
+
 NSString *EZHelperLogGetPath(void);
 void EZHelperLog(NSString *tag, NSString *message);
 void EZHelperLogRotateIfNeeded(NSUInteger maxBytes);
