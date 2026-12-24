@@ -18,6 +18,12 @@
     willConnectToSession:(UISceneSession *)session
                  options:(UISceneConnectionOptions *)connectionOptions {
     if (![scene isKindOfClass:[UIWindowScene class]]) return;
+    // Never build a window for a non-application scene (external display):
+    // a window there replaces screen mirroring with that window's content
+    // instead of mirroring the phone. Declining leaves the system to
+    // mirror the primary display. AppDelegate already withholds this
+    // delegate from such scenes; this guard keeps it true regardless.
+    if (![session.role isEqualToString:UIWindowSceneSessionRoleApplication]) return;
     UIWindowScene *windowScene = (UIWindowScene *)scene;
 
     self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
@@ -50,6 +56,7 @@
 }
 
 - (void)sceneDidBecomeActive:(UIScene *)scene {
+    if (![scene.session.role isEqualToString:UIWindowSceneSessionRoleApplication]) return;
     // Short delay so ViewController.viewDidLoad is guaranteed to have run.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
@@ -59,6 +66,7 @@
 }
 
 - (void)sceneDidEnterBackground:(UIScene *)scene {
+    if (![scene.session.role isEqualToString:UIWindowSceneSessionRoleApplication]) return;
     UIApplication *application = [UIApplication sharedApplication];
     __block UIBackgroundTaskIdentifier bgTask = UIBackgroundTaskInvalid;
     bgTask = [application beginBackgroundTaskWithExpirationHandler:^{
