@@ -2166,6 +2166,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "File tidak tiba. Jika koin dikenakan, suara itu milikmu — coba lagi dan akan gratis.";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "File terunduh tetapi tidak dapat disimpan ke perpustakaan Sounds-mu.";
 "EZFeaturedSounds.Downloaded" = "Terunduh";
+"EZFeaturedSounds.DownloadPriceEach" = "%ld koin per suara · gratis untuk pelanggan";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "Gratis dengan langganan Anda";
 "EZFileExplorer.SortButton" = "Tombol urutkan";
 "EZFileExplorer.SelectButton" = "Tombol pilih";
 "EZFileExplorer.EmptyTrashButton" = "Tombol Kosongkan Sampah";

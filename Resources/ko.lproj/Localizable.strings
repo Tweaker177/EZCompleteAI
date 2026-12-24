@@ -2166,6 +2166,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "파일이 도착하지 않았습니다. 코인이 청구되었다면 그 사운드는 당신의 것입니다 — 다시 시도하면 무료입니다.";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "파일은 다운로드됐지만 Sounds 라이브러리에 저장할 수 없었습니다.";
 "EZFeaturedSounds.Downloaded" = "다운로드됨";
+"EZFeaturedSounds.DownloadPriceEach" = "개당 %ld코인 · 구독자 무료";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "구독 시 무료";
 "EZFileExplorer.SortButton" = "정렬 버튼";
 "EZFileExplorer.SelectButton" = "선택 버튼";
 "EZFileExplorer.EmptyTrashButton" = "휴지통 비우기 버튼";

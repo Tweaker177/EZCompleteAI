@@ -2151,6 +2151,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "لم يصل الملف. إذا خُصمت عملات، فالصوت لك — حاول مرة أخرى وسيكون مجانيًا.";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "تم تنزيل الملف لكن تعذر حفظه في مكتبة الأصوات.";
 "EZFeaturedSounds.Downloaded" = "تم التنزيل";
+"EZFeaturedSounds.DownloadPriceEach" = "%ld عملة لكل صوت · مجانًا للمشتركين";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "مجانًا مع اشتراكك";
 "EZFileExplorer.SortButton" = "زر الفرز";
 "EZFileExplorer.SelectButton" = "زر التحديد";
 "EZFileExplorer.EmptyTrashButton" = "زر إفراغ المهملات";

@@ -2151,6 +2151,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "फ़ाइल नहीं आई। यदि कॉइन लिए गए, तो साउंड आपका है — फिर प्रयास करें और यह मुफ़्त होगा।";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "फ़ाइल डाउनलोड हुई लेकिन आपकी साउंड लाइब्रेरी में सहेजी नहीं जा सकी।";
 "EZFeaturedSounds.Downloaded" = "डाउनलोड हुआ";
+"EZFeaturedSounds.DownloadPriceEach" = "प्रत्येक %ld कॉइन · सब्सक्राइबरों के लिए मुफ़्त";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "आपकी सदस्यता के साथ मुफ़्त";
 "EZFileExplorer.SortButton" = "सॉर्ट बटन";
 "EZFileExplorer.SelectButton" = "चुनें बटन";
 "EZFileExplorer.EmptyTrashButton" = "ट्रैश खाली करें बटन";

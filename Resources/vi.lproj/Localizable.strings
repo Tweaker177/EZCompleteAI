@@ -2151,6 +2151,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "Tệp không đến. Nếu đã tính xu, âm thanh là của bạn — thử lại và sẽ miễn phí.";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "Tệp đã tải xuống nhưng không thể lưu vào thư viện Âm thanh của bạn.";
 "EZFeaturedSounds.Downloaded" = "Đã tải xuống";
+"EZFeaturedSounds.DownloadPriceEach" = "%ld xu mỗi âm thanh · người đăng ký miễn phí";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "Miễn phí với gói đăng ký của bạn";
 "EZFileExplorer.SortButton" = "Nút sắp xếp";
 "EZFileExplorer.SelectButton" = "Nút chọn";
 "EZFileExplorer.EmptyTrashButton" = "Nút dọn thùng rác";

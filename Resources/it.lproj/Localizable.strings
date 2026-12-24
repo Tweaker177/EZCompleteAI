@@ -2151,6 +2151,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "Il file non è arrivato. Se sono state addebitate monete, il suono è tuo — riprova e sarà gratis.";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "Il file è stato scaricato ma non è stato salvato nella tua libreria suoni.";
 "EZFeaturedSounds.Downloaded" = "Scaricato";
+"EZFeaturedSounds.DownloadPriceEach" = "%ld monete ciascuno · gratis per gli abbonati";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "Gratis con il tuo abbonamento";
 "EZFileExplorer.SortButton" = "Pulsante ordina";
 "EZFileExplorer.SelectButton" = "Pulsante seleziona";
 "EZFileExplorer.EmptyTrashButton" = "Pulsante svuota cestino";

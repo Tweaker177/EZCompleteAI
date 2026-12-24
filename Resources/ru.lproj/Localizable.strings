@@ -2166,6 +2166,8 @@
 "EZFeaturedSounds.TheFileDidnTArriveIf" = "Файл не пришёл. Если монеты были списаны, звук ваш — попробуйте снова, и это будет бесплатно.";
 "EZFeaturedSounds.TheFileDownloadedButCouldnT" = "Файл загрузился, но не удалось сохранить его в вашу библиотеку Sounds.";
 "EZFeaturedSounds.Downloaded" = "Загружено";
+"EZFeaturedSounds.DownloadPriceEach" = "%ld монет за каждый · подписчикам бесплатно";
+"EZFeaturedSounds.DownloadsFreeSubscriber" = "Бесплатно по подписке";
 "EZFileExplorer.SortButton" = "Кнопка сортировки";
 "EZFileExplorer.SelectButton" = "Кнопка выбора";
 "EZFileExplorer.EmptyTrashButton" = "Кнопка «Очистить корзину»";

@@ -14,6 +14,7 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
 
 @interface EZFeaturedSoundsViewController () <UITableViewDataSource, UITableViewDelegate>
 @property (nonatomic, strong) UITableView *tableView;
+@property (nonatomic, strong) UILabel *priceLabel;
 @property (nonatomic, strong) UILabel *emptyLabel;
 @property (nonatomic, copy) NSArray<NSDictionary *> *sounds;
 @property (nonatomic, assign) NSInteger priceCoins;
@@ -33,6 +34,16 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
     self.sounds = @[];
     self.priceCoins = 10;
     self.downloadingIDs = [NSMutableSet set];
+
+    // The download price is stated once here, not repeated as an
+    // amount on every row's download button.
+    self.priceLabel = [[UILabel alloc] init];
+    self.priceLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.priceLabel.numberOfLines = 0;
+    self.priceLabel.textColor = [EZTheme secondaryTextColor];
+    self.priceLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    [self.view addSubview:self.priceLabel];
+    [self updatePriceLabel];
 
     self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -58,7 +69,10 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
     [self.view addSubview:self.emptyLabel];
 
     [NSLayoutConstraint activateConstraints:@[
-        [self.tableView.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+        [self.priceLabel.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:8],
+        [self.priceLabel.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
+        [self.priceLabel.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
+        [self.tableView.topAnchor constraintEqualToAnchor:self.priceLabel.bottomAnchor constant:8],
         [self.tableView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [self.tableView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
         [self.tableView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
@@ -86,6 +100,13 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
 
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)updatePriceLabel {
+    self.priceLabel.text = self.isSubscriber
+        ? NSLocalizedString(@"EZFeaturedSounds.DownloadsFreeSubscriber", nil)
+        : [NSString stringWithFormat:NSLocalizedString(@"EZFeaturedSounds.DownloadPriceEach", nil),
+                                     (long)self.priceCoins];
 }
 
 - (void)openQueue {
@@ -131,6 +152,7 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
             weakSelf.sounds = sounds ?: @[];
             weakSelf.priceCoins = priceCoins;
             weakSelf.isSubscriber = subscriber;
+            [weakSelf updatePriceLabel];
             weakSelf.emptyLabel.hidden = weakSelf.sounds.count > 0;
             [weakSelf.tableView reloadData];
         });
@@ -200,7 +222,7 @@ static NSString * const kEZFeaturedSoundPlayerPrefix = @"ezfeaturedsound:";
     if ([self.downloadingIDs containsObject:soundID]) label = @"Saving…";
     else if (owned) label = @"↓ Owned";
     else if (self.isSubscriber) label = @"↓ Free";
-    else label = [NSString stringWithFormat:@"↓ %ld", (long)self.priceCoins];
+    else label = [@"↓ " stringByAppendingString:NSLocalizedString(@".Download", nil)];
     [download setTitle:label forState:UIControlStateNormal];
     [download setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
     download.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
