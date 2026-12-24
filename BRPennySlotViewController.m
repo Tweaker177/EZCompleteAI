@@ -100,7 +100,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
 @property (nonatomic, copy) NSDictionary<NSString *, UIImage *> *customImages;
 @property (nonatomic) NSInteger lines, betIndex, freeSpinsRemaining, knownBalance;
 @property (nonatomic) NSInteger freeSpinSessionTotal; // Coins won across the current free-spin run; celebrated when the run ends, mirroring the Classic machine
-@property (nonatomic) BOOL spinning, celebrating, balanceChecked, slamRequested;
+@property (nonatomic) BOOL spinning, celebrating, balanceChecked, slamRequested, slamHold;
 @property (nonatomic) NSInteger spinsToBust;
 @property (nonatomic) BOOL autoSpinActive, spinHoldConsumed;
 @property (nonatomic) NSUInteger autoSpinToken;
@@ -310,8 +310,8 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     glyph.textAlignment = NSTextAlignmentCenter; glyph.frame = tile.bounds; glyph.autoresizingMask = UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; [tile addSubview:glyph];
 }
 - (NSInteger)betPerLine { return PennyBets()[self.betIndex].integerValue; }
-- (void)cycleBet { if (self.spinning || self.freeSpinsRemaining) return; self.betIndex = (self.betIndex+1)%PennyBets().count; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:@"BRPennySlotBetIndex"]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil),(long)self.betPerLine] forState:UIControlStateNormal]; [self checkBalanceSilently]; }
-- (void)maxBet { if (self.spinning) return; if (self.freeSpinsRemaining == 0) { self.lines=9; self.betIndex=PennyBets().count-1; [NSUserDefaults.standardUserDefaults setInteger:self.lines forKey:@"BRPennySlotLines"]; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:@"BRPennySlotBetIndex"]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil),(long)self.betPerLine] forState:UIControlStateNormal]; } [self checkBalanceSilently]; [self spin]; }
+- (void)cycleBet { if (self.spinning || self.slamHold || self.freeSpinsRemaining) return; self.betIndex = (self.betIndex+1)%PennyBets().count; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:@"BRPennySlotBetIndex"]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil),(long)self.betPerLine] forState:UIControlStateNormal]; [self checkBalanceSilently]; }
+- (void)maxBet { if (self.spinning || self.slamHold) return; if (self.freeSpinsRemaining == 0) { self.lines=9; self.betIndex=PennyBets().count-1; [NSUserDefaults.standardUserDefaults setInteger:self.lines forKey:@"BRPennySlotLines"]; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:@"BRPennySlotBetIndex"]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Control.BetPerLineValue", nil),(long)self.betPerLine] forState:UIControlStateNormal]; } [self checkBalanceSilently]; [self spin]; }
 
 // Silent balance verification: refreshes the cached balance the spin path
 // trusts. Runs on screen entry paths and whenever the bet changes; never
@@ -387,10 +387,11 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     }];
 }
 - (void)spin {
+    if (self.slamHold) return;   // final result is showing; taps do not restart it
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     if (self.spinHoldConsumed) { self.spinHoldConsumed = NO; return; }   // the release of the hold that started auto-spin
     if (self.autoSpinActive) { [self stopAutoSpin]; return; }            // a tap while auto-spinning stops it; the spin in flight finishes
-    if (self.spinning) { self.slamRequested = YES; return; }             // tap while spinning: settle on answer, respin at once
+    if (self.spinning) { self.slamRequested = YES; return; }             // tap while spinning: settle, hold result 1s, respin
     [self fireSpin];
 }
 
@@ -400,7 +401,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
 /// error, and when the balance cannot cover the bet.
 - (void)spinHeld:(UILongPressGestureRecognizer *)press {
     if (press.state != UIGestureRecognizerStateBegan) return;
-    if (self.spinning || self.autoSpinActive) return;
+    if (self.spinning || self.slamHold || self.autoSpinActive) return;
     self.spinHoldConsumed = YES;
     self.autoSpinActive = YES;
     [self refreshSpinButtonTitle];
@@ -517,7 +518,19 @@ static UIImage *PennyEZCoinSymbolImage(void) {
         NSInteger spinBet = MAX([result[@"wager"] integerValue], [result[@"lines"] integerValue] * [result[@"bet_per_line"] integerValue]);
         if (payout < 20 * MAX(1, spinBet)) { if (BRSlotSoundEnabled()) { [self.lossPlayer stop]; self.lossPlayer.currentTime=0; [self.lossPlayer play]; } [self playTheme:@"brainrot-theme1"]; }
         self.spinning=NO; self.spinButton.enabled=self.maxButton.enabled=self.customizeButton.enabled=YES; [self updateBonusLabel]; if (self.autoSpinActive) [self scheduleAutoSpinNext];
-        if (self.slamRequested) { self.slamRequested = NO; if (!wasFreeSpin && self.freeSpinsRemaining == 0 && !self.autoSpinActive) [self fireSpin]; }
+        if (self.slamRequested) {
+            self.slamRequested = NO;
+            if (!wasFreeSpin && self.freeSpinsRemaining == 0 && !self.autoSpinActive) {
+                // Final result stays on screen a full second before the
+                // respin; extra taps during the hold are ignored.
+                self.slamHold = YES;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    if (!self.slamHold) return;
+                    self.slamHold = NO;
+                    if (self.view.window && !self.presentedViewController && !self.spinning && !self.autoSpinActive) [self fireSpin];
+                });
+            }
+        }
         if (balance==0 && self.freeSpinsRemaining==0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(.5*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ [self showCoinStore]; });
         if (wasFreeSpin && self.freeSpinsRemaining==0 && self.freeSpinSessionTotal>0) { NSInteger total=self.freeSpinSessionTotal; self.freeSpinSessionTotal=0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(.75*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ [self showFreeSpinsComplete:total]; }); }
     });
@@ -542,7 +555,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     UIColor *tint=[UIColor colorWithRed:[rgb[0] doubleValue]*.28+.72 green:[rgb[1] doubleValue]*.28+.72 blue:[rgb[2] doubleValue]*.28+.72 alpha:1];
     for (NSArray *coord in coords) { UIImageView *tile=self.reels[[coord[0] integerValue]][[coord[1] integerValue]]; tile.layer.borderWidth=3; tile.layer.borderColor=border.CGColor; tile.backgroundColor=tint; if (!celebrate) continue; dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)([coord[0] integerValue]*.13*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ [UIView animateWithDuration:.22 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{ tile.transform=CGAffineTransformMakeScale(1.22,1.22); } completion:^(__unused BOOL done){ [UIView animateWithDuration:.5 delay:0 usingSpringWithDamping:.5 initialSpringVelocity:.35 options:0 animations:^{ tile.transform=CGAffineTransformIdentity; } completion:nil]; }]; }); }
 }
-- (void)finishWithError:(NSString *)message { self.slamRequested = NO; ++self.animationID; self.balanceChecked = NO; self.autoSpinActive = NO; self.autoSpinToken++; [self refreshSpinButtonTitle]; [self clearLineHighlights]; if (self.preSpinBoard.count == 5) { for (NSInteger col=0;col<5;col++) for (NSInteger row=0;row<3;row++) [self setSymbol:self.preSpinBoard[col][row] onTile:self.reels[col][row]]; self.preSpinBoard=nil; } self.spinning=NO; self.spinButton.enabled=self.maxButton.enabled=self.customizeButton.enabled=YES; [self updateBonusLabel]; self.messageLabel.text=message; self.messageLabel.textColor=UIColor.systemOrangeColor; }
+- (void)finishWithError:(NSString *)message { self.slamRequested = NO; self.slamHold = NO; ++self.animationID; self.balanceChecked = NO; self.autoSpinActive = NO; self.autoSpinToken++; [self refreshSpinButtonTitle]; [self clearLineHighlights]; if (self.preSpinBoard.count == 5) { for (NSInteger col=0;col<5;col++) for (NSInteger row=0;row<3;row++) [self setSymbol:self.preSpinBoard[col][row] onTile:self.reels[col][row]]; self.preSpinBoard=nil; } self.spinning=NO; self.spinButton.enabled=self.maxButton.enabled=self.customizeButton.enabled=YES; [self updateBonusLabel]; self.messageLabel.text=message; self.messageLabel.textColor=UIColor.systemOrangeColor; }
 - (void)showCoinStore {
     if (self.presentedViewController) return;
     EZCoinStoreViewController *store=[EZCoinStoreViewController new]; store.showLowCoinsWarning=YES; store.triggeringFeatureName=NSLocalizedString(@"BRSlot.Penny.StoreFeature", nil);

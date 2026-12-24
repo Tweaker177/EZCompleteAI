@@ -68,7 +68,7 @@ static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(b
 @property (nonatomic, strong) AVAudioFile *boomFile;
 @property (nonatomic, strong) NSArray<NSArray<NSString *> *> *preSpinBoard;
 @property (nonatomic) NSInteger betIndex, freeSpinsRemaining, freeSpinSessionTotal, scatterStep;
-@property (nonatomic) BOOL spinning, celebrating, jackpotActive, inBonus, slamRequested, spinSettled, bonusLightsRunning;
+@property (nonatomic) BOOL spinning, celebrating, jackpotActive, inBonus, slamRequested, slamHold, spinSettled, bonusLightsRunning;
 @property (nonatomic, strong) NSDictionary *pendingSpinResult;
 @property (nonatomic) NSUInteger autoSpinToken;
 @property (nonatomic) NSInteger autoSpinChoice, autoSpinsRemaining, knownBalance;
@@ -350,8 +350,8 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
 }
 - (NSArray<NSNumber *> *)betLadder { return self.vipMode ? PlunderVIPBets() : PlunderBets(); }
 - (NSInteger)betCoins { return [self betLadder][self.betIndex].integerValue; }
-- (void)cycleBet { if (self.spinning || self.jackpotActive || self.freeSpinsRemaining) return; self.betIndex = (self.betIndex+1)%[self betLadder].count; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:self.vipMode ? @"BRPlunderBayVIPBetIndex" : @"BRPlunderBayBetIndex"]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Plunder.BetValue", nil),(long)self.betCoins] forState:UIControlStateNormal]; [self checkBalanceSilently]; }
-- (void)maxBet { if (self.spinning || self.jackpotActive) return; if (self.freeSpinsRemaining == 0) { self.betIndex = (NSInteger)[self betLadder].count-1; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:self.vipMode ? @"BRPlunderBayVIPBetIndex" : @"BRPlunderBayBetIndex"]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Plunder.BetValue", nil),(long)self.betCoins] forState:UIControlStateNormal]; [self checkBalanceSilently]; } [self spin]; }
+- (void)cycleBet { if (self.spinning || self.slamHold || self.jackpotActive || self.freeSpinsRemaining) return; self.betIndex = (self.betIndex+1)%[self betLadder].count; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:self.vipMode ? @"BRPlunderBayVIPBetIndex" : @"BRPlunderBayBetIndex"]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Plunder.BetValue", nil),(long)self.betCoins] forState:UIControlStateNormal]; [self checkBalanceSilently]; }
+- (void)maxBet { if (self.spinning || self.slamHold || self.jackpotActive) return; if (self.freeSpinsRemaining == 0) { self.betIndex = (NSInteger)[self betLadder].count-1; [NSUserDefaults.standardUserDefaults setInteger:self.betIndex forKey:self.vipMode ? @"BRPlunderBayVIPBetIndex" : @"BRPlunderBayBetIndex"]; [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Plunder.BetValue", nil),(long)self.betCoins] forState:UIControlStateNormal]; [self checkBalanceSilently]; } [self spin]; }
 // Silent balance verification: refreshes the cached balance the spin path
 // trusts. Runs on screen entry paths and whenever the bet changes; never
 // blocks a spin and never puts a "checking" message on screen.
@@ -375,7 +375,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
 /// the spin action swallows that one tap instead of stopping the new run.
 - (void)spinHeld:(UILongPressGestureRecognizer *)gesture {
     if (gesture.state != UIGestureRecognizerStateBegan) return;
-    if (self.autoSpinActive || self.spinning || self.jackpotActive || self.freeSpinsRemaining > 0) return;
+    if (self.autoSpinActive || self.spinning || self.slamHold || self.jackpotActive || self.freeSpinsRemaining > 0) return;
     self.spinHoldConsumed = YES;
     self.autoSpinActive = YES; self.autoSpinsRemaining = self.autoSpinChoice; [self updateAutoButton];
     [self fireAutoSpin];
@@ -506,6 +506,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     }];
 }
 - (void)spin {
+    if (self.slamHold) return;   // final result is showing; taps do not restart it
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     if (self.spinHoldConsumed) { self.spinHoldConsumed = NO; return; }
     if (self.jackpotActive) { if (self.autoSpinActive) [self stopAutoSpin]; return; }
@@ -701,7 +702,17 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
         // one here would cut it off after 0.45s. No win, no wait.
         if (self.slamRequested) {
             self.slamRequested = NO;
-            if (self.freeSpinsRemaining == 0 && !jackpot && !self.autoSpinActive) { [self spin]; return; }
+            if (self.freeSpinsRemaining == 0 && !jackpot && !self.autoSpinActive) {
+                // Final result stays on screen a full second before the
+                // respin; extra taps during the hold are ignored.
+                self.slamHold = YES;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    if (!self.slamHold) return;
+                    self.slamHold = NO;
+                    if (self.view.window && !self.presentedViewController && !self.spinning && !self.autoSpinActive && !self.jackpotActive) [self spin];
+                });
+                return;
+            }
         }
         if (!winLines.count) { [self scheduleBonusAutoSpin]; [self schedulePaidAutoSpin]; }
 }
@@ -728,7 +739,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     UIColor *border=[UIColor colorWithRed:[rgb[0] doubleValue] green:[rgb[1] doubleValue] blue:[rgb[2] doubleValue] alpha:1];
     for (NSArray *coord in coords) { UIImageView *tile=self.reels[[coord[0] integerValue]][[coord[1] integerValue]]; tile.layer.borderWidth=3; tile.layer.borderColor=border.CGColor; if (!celebrate) continue; dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)([coord[0] integerValue]*.13*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ [UIView animateWithDuration:.22 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{ tile.transform=CGAffineTransformMakeScale(1.22,1.22); } completion:^(__unused BOOL done){ [UIView animateWithDuration:.5 delay:0 usingSpringWithDamping:.5 initialSpringVelocity:.35 options:0 animations:^{ tile.transform=CGAffineTransformIdentity; } completion:nil]; }]; }); }
 }
-- (void)finishWithError:(NSString *)message { ++self.animationID; self.balanceChecked = NO; [self stopAutoSpin]; [self stopDrumRoll]; [self stopReelsSound]; self.pendingSpinResult = nil; self.slamRequested = NO; [self clearLineHighlights]; if (self.preSpinBoard.count == 5) { for (NSInteger col=0;col<5;col++) for (NSInteger row=0;row<3;row++) [self setSymbol:self.preSpinBoard[col][row] onTile:self.reels[col][row]]; self.preSpinBoard=nil; } self.spinning=NO; self.spinButton.enabled=self.maxButton.enabled=YES; [self updateBonusLabel]; self.messageLabel.text=message; self.messageLabel.textColor=UIColor.systemOrangeColor; }
+- (void)finishWithError:(NSString *)message { ++self.animationID; self.balanceChecked = NO; [self stopAutoSpin]; [self stopDrumRoll]; [self stopReelsSound]; self.pendingSpinResult = nil; self.slamRequested = NO; self.slamHold = NO; [self clearLineHighlights]; if (self.preSpinBoard.count == 5) { for (NSInteger col=0;col<5;col++) for (NSInteger row=0;row<3;row++) [self setSymbol:self.preSpinBoard[col][row] onTile:self.reels[col][row]]; self.preSpinBoard=nil; } self.spinning=NO; self.spinButton.enabled=self.maxButton.enabled=YES; [self updateBonusLabel]; self.messageLabel.text=message; self.messageLabel.textColor=UIColor.systemOrangeColor; }
 - (void)showCoinStore {
     if (self.presentedViewController) return;
     EZCoinStoreViewController *store=[EZCoinStoreViewController new]; store.showLowCoinsWarning=YES; store.triggeringFeatureName=NSLocalizedString(@"BRSlot.Plunder.StoreFeature", nil);
