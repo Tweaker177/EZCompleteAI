@@ -7,7 +7,6 @@
 #import "EZAppErrorReporter.h"
 #import "EZCoinStoreViewController.h"
 #import "BRSlotChatBar.h"
-#import "BRWinGIFRecorder.h"
 #import <AVFoundation/AVFoundation.h>
 #import <objc/message.h>
 
@@ -46,7 +45,6 @@ static NSInteger PlunderInteger(id value) { return [value respondsToSelector:@se
 static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(boolValue)] ? [value boolValue] : NO; }
 
 @interface BRPlunderBayViewController () <AVAudioPlayerDelegate>
-@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) NSMutableArray<NSArray<UIImageView *> *> *reels;
 @property (nonatomic, strong) UIScrollView *scrollView;
 @property (nonatomic, strong) UIView *contentView;
@@ -75,6 +73,7 @@ static BOOL PlunderBool(id value) { return [value respondsToSelector:@selector(b
 @property (nonatomic) NSUInteger autoSpinToken;
 @property (nonatomic) NSInteger autoSpinChoice, autoSpinsRemaining, knownBalance;
 @property (nonatomic) BOOL balanceChecked, autoSpinActive, autoSpinFromDriver;
+@property (nonatomic) NSInteger spinsToBust;
 @property (nonatomic) BOOL spinHoldConsumed;
 @property (nonatomic) NSUInteger autoSpinPaidToken;
 @property (nonatomic) NSUInteger animationID, lineCelebrationID;
@@ -525,6 +524,12 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
         if (self.knownBalance < wager) { [self finishWithError:[NSString stringWithFormat:NSLocalizedString(@"BRSlot.Plunder.NeedCoins", nil),(long)wager]]; [self showCoinStore]; return; }
         [self beginSpin]; return;
     }
+    NSNumber *cachedBalance = EZEntitlementManager.shared.coinBalance;
+    if (cachedBalance) {
+        self.knownBalance = cachedBalance.integerValue;
+        self.spinsToBust = wager > 0 ? self.knownBalance / wager : 0;
+        if (self.spinsToBust > 1) { self.balanceChecked = YES; [self beginSpin]; return; }
+    }
     [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
         self.knownBalance = balance; self.balanceChecked = YES;
         self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil), EZCommaBalance(balance)];
@@ -546,7 +551,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     });
 }
 - (void)beginSpin {
-    [self.winGIF beginSpinCapture];
+
     self.slamRequested = NO; self.pendingSpinResult = nil; self.spinSettled = NO;
     self.messageLabel.text = NSLocalizedString(@"BRSlot.Spinning", nil); NSUInteger animationID = ++self.animationID;
     NSMutableArray *before = [NSMutableArray arrayWithCapacity:5];
@@ -682,19 +687,22 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
         BOOL showSessionTotal = wasFreeSpin && self.freeSpinsRemaining == 0 && self.freeSpinSessionTotal > 0;
         if (jackpot) {
             [self showJackpot:payout pauseForFreeSpinSummary:showSessionTotal];
-            [self.winGIF captureCelebration];
         } else {
-            if (payout > 0 && [BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:totalBet]) [self.winGIF captureCelebration];
+            if (payout > 0) [BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:totalBet];
             if (payout || awarded) [self showWin:payout awarded:awarded];
         }
         self.pendingSpinResult = nil;
         self.spinning=NO; self.spinButton.enabled=self.maxButton.enabled=YES; [self updateBonusLabel];
         NSTimeInterval presentationDelay = jackpot ? 7.05 : 0;
         if (balance==0 && self.freeSpinsRemaining==0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((presentationDelay + .5)*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ if (self.view.window) [self showCoinStore]; });
-        if (showSessionTotal) { NSInteger total=self.freeSpinSessionTotal; self.freeSpinSessionTotal=0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((presentationDelay + .75)*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ if (self.view.window) { [self showFreeSpinsComplete:total]; if (total >= 20 * totalBet) [self.winGIF captureCelebration]; } }); }
+        if (showSessionTotal) { NSInteger total=self.freeSpinSessionTotal; self.freeSpinSessionTotal=0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((presentationDelay + .75)*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ if (self.view.window) { [self showFreeSpinsComplete:total]; } }); }
         // A win's line celebration is still running at this point, and
         // it schedules the next spin itself when it finishes — starting
         // one here would cut it off after 0.45s. No win, no wait.
+        if (self.slamRequested) {
+            self.slamRequested = NO;
+            if (self.freeSpinsRemaining == 0 && !jackpot && !self.autoSpinActive) { [self spin]; return; }
+        }
         if (!winLines.count) { [self scheduleBonusAutoSpin]; [self schedulePaidAutoSpin]; }
 }
 - (void)clearLineHighlights { self.lineCelebrationID++; for (NSArray *col in self.reels) for (UIImageView *tile in col) { [tile.layer removeAllAnimations]; tile.transform=CGAffineTransformIdentity; tile.layer.borderWidth=0; tile.layer.borderColor=nil; } }
@@ -712,7 +720,7 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     NSInteger lineIndex = step % (NSInteger)lines.count;
     [self applyWinLine:lines[lineIndex] index:lineIndex celebrate:YES];
     [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(1.55*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ [self celebrateWinLines:lines step:step+1 passes:passes celebrationID:celebrationID]; });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.65*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ [self celebrateWinLines:lines step:step+1 passes:passes celebrationID:celebrationID]; });
 }
 - (void)applyWinLine:(NSArray *)coords index:(NSInteger)index celebrate:(BOOL)celebrate {
     NSArray *palette=@[ @[@1.0,@0.77,@0.08], @[@1.0,@0.25,@0.55], @[@0.15,@0.85,@1.0], @[@0.35,@1.0,@0.55], @[@0.72,@0.45,@1.0] ];
@@ -1007,10 +1015,6 @@ static void BRHideSharedBarBackground(UIBarButtonItem *item) {
     text.text=NSLocalizedString(@"BRSlot.Plunder.OddsText", nil);
     [NSLayoutConstraint activateConstraints:@[[text.topAnchor constraintEqualToAnchor:sheet.view.safeAreaLayoutGuide.topAnchor],[text.leadingAnchor constraintEqualToAnchor:sheet.view.leadingAnchor],[text.trailingAnchor constraintEqualToAnchor:sheet.view.trailingAnchor],[text.bottomAnchor constraintEqualToAnchor:sheet.view.safeAreaLayoutGuide.bottomAnchor]]];
     [self presentViewController:sheet animated:YES completion:nil];
-}
-- (BRWinGIFRecorder *)winGIF {
-    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"plunder-bay-big-win"];
-    return _winGIF;
 }
 
 @end

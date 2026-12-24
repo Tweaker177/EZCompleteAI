@@ -2071,7 +2071,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 - (void)holdThenFadeOut {
     // Let the landed amount actually be read before it goes.
     __weak typeof(self) weakSelf = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.75 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         typeof(self) self = weakSelf;
         if (!self || !self.superview || self->_dismissing) return;
         [UIView animateWithDuration:.4 animations:^{ self.alpha = 0; } completion:^(__unused BOOL done) {
@@ -2178,9 +2178,10 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 
 + (NSTimeInterval)winCountUpDurationForAmount:(NSInteger)amount {
     if (amount <= 0) return 0;
-    // ~2.2s for a small win, ~2.9s at 100, ~3.7s at 1,000, capped so
-    // a jackpot still lands in under four seconds.
-    return MIN(3.8, 1.4 + log10((double)amount + 1) * .75);
+    // Fast land on every win: ~0.6s small, ~0.9s at 1,000, capped
+    // near a second so the count-up never holds up the next spin.
+    // The celebration around it still plays; a SPIN tap finishes it.
+    return MIN(1.15, 0.45 + log10((double)amount + 1) * .35);
 }
 
 + (CGRect)winCountUpFrameInView:(UIView *)hostView overView:(UIView *)reelsView {
@@ -2264,8 +2265,8 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     [overlay addSubview:card];
     [hostView addSubview:overlay];
     card.transform = CGAffineTransformMakeScale(.55, .55); card.alpha = 0;
-    [UIView animateWithDuration:.45 delay:0 usingSpringWithDamping:.55 initialSpringVelocity:.8 options:0 animations:^{ card.alpha = 1; card.transform = CGAffineTransformIdentity; } completion:nil];
-    NSTimeInterval hold = [self winCountUpDurationForAmount:amount] + 1.6;
+    [UIView animateWithDuration:.28 delay:0 usingSpringWithDamping:.55 initialSpringVelocity:.8 options:0 animations:^{ card.alpha = 1; card.transform = CGAffineTransformIdentity; } completion:nil];
+    NSTimeInterval hold = [self winCountUpDurationForAmount:amount] + 0.75;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(hold * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         [UIView animateWithDuration:.3 animations:^{ overlay.alpha = 0; } completion:^(__unused BOOL done) { [overlay removeFromSuperview]; }];
     });
