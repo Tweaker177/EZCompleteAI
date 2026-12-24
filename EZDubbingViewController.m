@@ -9,6 +9,7 @@
 #import <PhotosUI/PhotosUI.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <AVFoundation/AVFoundation.h>
+#import <AVKit/AVKit.h>
 
 
 static NSString *EZDubbingFormatTime(NSTimeInterval seconds) {
@@ -265,13 +266,16 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 @property (nonatomic, strong) AVPlayer *player;
 @property (nonatomic) BOOL isVideo;
 @property (nonatomic, copy) void (^onEnded)(void);
+@property (nonatomic, copy) void (^onVideoTap)(EZDubbingPaneView *pane);
 - (instancetype)initWithTitle:(NSString *)title url:(NSURL *)url isVideo:(BOOL)isVideo;
 - (void)playFromStart;
 - (void)pause;
 - (BOOL)isPlaying;
+- (void)refreshPlayIcon;
 @end
 
 @implementation EZDubbingPaneView {
+    UIView *_stage;
     AVPlayerLayer *_layer;
     UIButton *_playButton;
     UISlider *_slider;
@@ -295,6 +299,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     heading.translatesAutoresizingMaskIntoConstraints = NO;
     [self addSubview:heading];
     UIView *stage = [[UIView alloc] init];
+    _stage = stage;
     stage.backgroundColor = UIColor.blackColor;
     stage.translatesAutoresizingMaskIntoConstraints = NO;
     [self addSubview:stage];
@@ -305,6 +310,23 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         _layer = [AVPlayerLayer playerLayerWithPlayer:_player];
         _layer.videoGravity = AVLayerVideoGravityResizeAspect;
         [stage.layer addSublayer:_layer];
+        // Side-by-side panes are too narrow to actually watch: tapping
+        // the picture opens that video full-width and plays it there.
+        stage.userInteractionEnabled = YES;
+        [stage addGestureRecognizer:[[UITapGestureRecognizer alloc]
+            initWithTarget:self action:@selector(videoTapped)]];
+        UIImageView *expand = [[UIImageView alloc]
+            initWithImage:[UIImage systemImageNamed:@"arrow.up.left.and.arrow.down.right"]];
+        expand.tintColor = UIColor.whiteColor;
+        expand.alpha = 0.85;
+        expand.translatesAutoresizingMaskIntoConstraints = NO;
+        [stage addSubview:expand];
+        [NSLayoutConstraint activateConstraints:@[
+            [expand.topAnchor constraintEqualToAnchor:stage.topAnchor constant:8],
+            [expand.trailingAnchor constraintEqualToAnchor:stage.trailingAnchor constant:-8],
+            [expand.widthAnchor constraintEqualToConstant:18],
+            [expand.heightAnchor constraintEqualToConstant:18],
+        ]];
     } else {
         UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"waveform"]];
         icon.tintColor = [EZTheme goldColor];
@@ -376,16 +398,15 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    if (_layer) {
-        // Stage sits below the heading; find it as the black subview.
-        for (UIView *sub in self.subviews) {
-            if (sub.backgroundColor == UIColor.blackColor) { _layer.frame = sub.bounds; break; }
-        }
-    }
+    if (_layer) _layer.frame = _stage.bounds;
 }
 
 - (void)refreshPlayIcon {
     [_playButton setImage:[UIImage systemImageNamed:_player.rate > 0 ? @"pause.fill" : @"play.fill"] forState:UIControlStateNormal];
+}
+
+- (void)videoTapped {
+    if (self.onVideoTap) self.onVideoTap(self);
 }
 
 - (void)togglePlay {
@@ -576,6 +597,12 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     };
     _originalPane.onEnded = paneEnded;
     _dubbedPane.onEnded = paneEnded;
+    void (^videoTap)(EZDubbingPaneView *) = ^(EZDubbingPaneView *pane) {
+        __strong typeof(weakCompare) compare = weakCompare;
+        if (compare) [compare playPaneFullWidth:pane];
+    };
+    _originalPane.onVideoTap = videoTap;
+    _dubbedPane.onVideoTap = videoTap;
     _bothButton.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:_bothButton];
 
@@ -599,6 +626,26 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     } else {
         [stack.bottomAnchor constraintEqualToAnchor:_bothButton.topAnchor constant:-12].active = YES;
     }
+}
+
+// Tapping a video pane plays that one full-width. The fullscreen
+// player shares the pane's AVPlayer, so it picks up at the exact
+// position the pane was at and the pane resumes from wherever the
+// fullscreen player left off. The other side pauses — two soundtracks
+// at once helps nobody.
+- (void)playPaneFullWidth:(EZDubbingPaneView *)pane {
+    EZDubbingPaneView *other = (pane == _originalPane) ? _dubbedPane : _originalPane;
+    [other pause];
+    [_bothButton setTitle:NSLocalizedString(@"EZDubbing.PlayBoth", nil)
+                  forState:UIControlStateNormal];
+    EZDubbingActivatePlaybackSession();
+    AVPlayerViewController *fullscreen = [[AVPlayerViewController alloc] init];
+    fullscreen.player = pane.player;
+    fullscreen.videoGravity = AVLayerVideoGravityResizeAspect;
+    [self presentViewController:fullscreen animated:YES completion:^{
+        [pane.player play];
+        [pane refreshPlayIcon];
+    }];
 }
 
 - (void)toggleBoth {
