@@ -1433,8 +1433,8 @@ static UIImage *SOParticleImage(BOOL coin) {
 /// reel takes longer so the drum roll has time to build.
 - (void)revealResult:(NSDictionary *)result {
     self.result = result;
-    if (_slamRespin) { [self slamSettleNow]; return; }
     [EZRewardsManager.shared syncSoon];   // rewards: count this round and roll its item drop on the server
+    if (_slamRespin) { [self slamSettleNow]; return; }
     [self stopReelLoops];
     CGFloat s = _cellSize;
     double stopAt[SO_REELS];
@@ -1559,6 +1559,7 @@ static UIImage *SOParticleImage(BOOL coin) {
         [self updateControls];
         [self presentWinsThen:^{}];
         __weak typeof(self) weakSelf = self;
+        NSTimeInterval slamDeadline = NSDate.date.timeIntervalSince1970 + 1.0;   // dispatch_after suspends in the background; a stale hold must not fire a paid spin on return
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf || !strongSelf->_slamHold) return;
@@ -1570,7 +1571,7 @@ static UIImage *SOParticleImage(BOOL coin) {
             [strongSelf clearHighlights];
             [strongSelf refreshLabels];
             [strongSelf updateControls];
-            if (!strongSelf->_leaving && strongSelf.view.window && !strongSelf.presentedViewController) [strongSelf fireSpin];
+            if (NSDate.date.timeIntervalSince1970 <= slamDeadline + 0.5 && !strongSelf->_leaving && strongSelf.view.window && !strongSelf.presentedViewController) [strongSelf fireSpin];
         });
         return;
     }
