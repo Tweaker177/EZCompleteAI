@@ -1,0 +1,27 @@
+.DS_Store
+.deb
+.ipa
+*.ipa
+*.zip
+.theos
+.bak
+*.bak*
+*.ts
+.cache
+.git
+/packages/
+/junkcopies/
+*[0-9].*
+[0-9]*.*
+* copy*
+*previous*
+*Previous*
+/ViewControllerprev.m
+/ViewControllerWithBrainRot.m
+/EZCoinPotView.h alias
+/files/
+/files 2/
+/patch.py
+/supabase/*
+make_icon_theme.py
+*.py
