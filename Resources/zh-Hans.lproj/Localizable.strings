@@ -3120,3 +3120,17 @@
 "EZChordGuide.TipIntermediate" = "选择或录制歌曲。和弦在此设备上检测。";
 "EZChordGuide.TipAdvanced" = "选择或录制歌曲。和弦在此设备上检测。";
 "EZChordGuide.AccuracyNote" = "选择或录制歌曲。和弦在此设备上检测。";
+"EZChordGuide.MenuGuide" = "指南";
+"EZChordGuide.MenuTuner" = "吉他调音器";
+"EZChordGuide.MenuWorkshop" = "和弦工坊";
+"EZChordGuide.TunerIntro" = "点一根弦听它的声音，然后弹你自己的弦。向上或向下调，直到锁定。";
+"EZChordGuide.ReferenceTone" = "播放参考音";
+"EZChordGuide.TunerListening" = "弹你的弦…";
+"EZChordGuide.TuneUp" = "调高 ↑";
+"EZChordGuide.TuneDown" = "调低 ↓";
+"EZChordGuide.InTune" = "已调准 — 锁定";
+"EZChordGuide.Cents" = "音分";
+"EZChordGuide.WorkshopIntro" = "选择和弦，查看吉他指法，然后扫弦或逐音聆听。";
+"EZChordGuide.Strum" = "扫弦";
+"EZChordGuide.Arpeggio" = "琶音";
+"EZChordGuide.Fingering" = "指法";

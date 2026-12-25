@@ -3136,3 +3136,17 @@
 "EZChordGuide.TipIntermediate" = "Practice: loop each change at 75% speed; keep the rhythm hand moving.";
 "EZChordGuide.TipAdvanced" = "Practice: add 9ths/13ths and inversions; anticipate changes by an eighth note.";
 "EZChordGuide.AccuracyNote" = "Prototype detection: chords and lyrics can be wrong, especially in dense mixes. Correct by ear.";
+"EZChordGuide.MenuGuide" = "Guide";
+"EZChordGuide.MenuTuner" = "Guitar Tuner";
+"EZChordGuide.MenuWorkshop" = "Chord Workshop";
+"EZChordGuide.TunerIntro" = "Tap a string to hear it, then play yours. Tune up or down until it locks in.";
+"EZChordGuide.ReferenceTone" = "Play Reference";
+"EZChordGuide.TunerListening" = "Play your string…";
+"EZChordGuide.TuneUp" = "Tune up ↑";
+"EZChordGuide.TuneDown" = "Tune down ↓";
+"EZChordGuide.InTune" = "In tune — locked";
+"EZChordGuide.Cents" = "cents";
+"EZChordGuide.WorkshopIntro" = "Pick a chord, see the guitar fingering, then strum it or hear it note by note.";
+"EZChordGuide.Strum" = "Strum";
+"EZChordGuide.Arpeggio" = "Arpeggio";
+"EZChordGuide.Fingering" = "Fingering";

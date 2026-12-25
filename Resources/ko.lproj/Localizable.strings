@@ -3135,3 +3135,17 @@
 "EZChordGuide.TipIntermediate" = "곡을 선택하거나 녹음하세요. 코드는 이 기기에서 감지됩니다.";
 "EZChordGuide.TipAdvanced" = "곡을 선택하거나 녹음하세요. 코드는 이 기기에서 감지됩니다.";
 "EZChordGuide.AccuracyNote" = "곡을 선택하거나 녹음하세요. 코드는 이 기기에서 감지됩니다.";
+"EZChordGuide.MenuGuide" = "가이드";
+"EZChordGuide.MenuTuner" = "기타 튜너";
+"EZChordGuide.MenuWorkshop" = "코드 워크숍";
+"EZChordGuide.TunerIntro" = "줄을 눌러 소리를 듣고, 자신의 줄을 연주하세요. 고정될 때까지 올리거나 내리세요.";
+"EZChordGuide.ReferenceTone" = "기준음 재생";
+"EZChordGuide.TunerListening" = "자신의 줄을 연주하세요…";
+"EZChordGuide.TuneUp" = "올리기 ↑";
+"EZChordGuide.TuneDown" = "내리기 ↓";
+"EZChordGuide.InTune" = "조율됨 — 고정";
+"EZChordGuide.Cents" = "센트";
+"EZChordGuide.WorkshopIntro" = "코드를 고르고 기타 운지를 본 뒤, 스트럼하거나 음 하나씩 들어보세요.";
+"EZChordGuide.Strum" = "스트럼";
+"EZChordGuide.Arpeggio" = "아르페지오";
+"EZChordGuide.Fingering" = "운지";

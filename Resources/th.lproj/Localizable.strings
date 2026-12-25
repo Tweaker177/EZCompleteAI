@@ -3120,3 +3120,17 @@
 "EZChordGuide.TipIntermediate" = "เลือกหรือบันทึกเพลง คอร์ดจะถูกตรวจจับบนอุปกรณ์นี้";
 "EZChordGuide.TipAdvanced" = "เลือกหรือบันทึกเพลง คอร์ดจะถูกตรวจจับบนอุปกรณ์นี้";
 "EZChordGuide.AccuracyNote" = "เลือกหรือบันทึกเพลง คอร์ดจะถูกตรวจจับบนอุปกรณ์นี้";
+"EZChordGuide.MenuGuide" = "คู่มือ";
+"EZChordGuide.MenuTuner" = "เครื่องตั้งสายกีตาร์";
+"EZChordGuide.MenuWorkshop" = "เวิร์กช็อปคอร์ด";
+"EZChordGuide.TunerIntro" = "แตะสายเพื่อฟัง แล้วเล่นสายของคุณ ปรับขึ้นหรือลงจนล็อก";
+"EZChordGuide.ReferenceTone" = "เล่นเสียงอ้างอิง";
+"EZChordGuide.TunerListening" = "เล่นสายของคุณ…";
+"EZChordGuide.TuneUp" = "ปรับขึ้น ↑";
+"EZChordGuide.TuneDown" = "ปรับลง ↓";
+"EZChordGuide.InTune" = "ตรงแล้ว — ล็อก";
+"EZChordGuide.Cents" = "เซนต์";
+"EZChordGuide.WorkshopIntro" = "เลือกคอร์ด ดูการวางนิ้วกีตาร์ แล้วดีดหรือฟังทีละโน้ต";
+"EZChordGuide.Strum" = "ดีด";
+"EZChordGuide.Arpeggio" = "อาร์เพจจิโอ";
+"EZChordGuide.Fingering" = "การวางนิ้ว";

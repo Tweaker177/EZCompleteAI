@@ -3120,3 +3120,17 @@
 "EZChordGuide.TipIntermediate" = "Scegli o registra un brano. Gli accordi sono rilevati su questo dispositivo.";
 "EZChordGuide.TipAdvanced" = "Scegli o registra un brano. Gli accordi sono rilevati su questo dispositivo.";
 "EZChordGuide.AccuracyNote" = "Scegli o registra un brano. Gli accordi sono rilevati su questo dispositivo.";
+"EZChordGuide.MenuGuide" = "Guida";
+"EZChordGuide.MenuTuner" = "Accordatore per chitarra";
+"EZChordGuide.MenuWorkshop" = "Laboratorio di accordi";
+"EZChordGuide.TunerIntro" = "Tocca una corda per ascoltarla, poi suona la tua. Accordala in alto o in basso finché non si blocca.";
+"EZChordGuide.ReferenceTone" = "Riproduci riferimento";
+"EZChordGuide.TunerListening" = "Suona la tua corda…";
+"EZChordGuide.TuneUp" = "Accorda in alto ↑";
+"EZChordGuide.TuneDown" = "Accorda in basso ↓";
+"EZChordGuide.InTune" = "Accordata — bloccata";
+"EZChordGuide.Cents" = "centesimi";
+"EZChordGuide.WorkshopIntro" = "Scegli un accordo, guarda la diteggiatura per chitarra, poi strimpellalo o ascoltalo nota per nota.";
+"EZChordGuide.Strum" = "Strimpella";
+"EZChordGuide.Arpeggio" = "Arpeggio";
+"EZChordGuide.Fingering" = "Diteggiatura";
