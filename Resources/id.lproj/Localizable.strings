@@ -3135,3 +3135,4 @@
 "EZChordGuide.TipIntermediate" = "Pilih atau rekam lagu. Akor dideteksi di perangkat ini.";
 "EZChordGuide.TipAdvanced" = "Pilih atau rekam lagu. Akor dideteksi di perangkat ini.";
 "EZChordGuide.AccuracyNote" = "Pilih atau rekam lagu. Akor dideteksi di perangkat ini.";
+"EZChordGuide.PlaybackFailed" = "File audio itu tidak dapat diputar. Pilih atau rekam lagi.";

@@ -3135,3 +3135,4 @@
 "EZChordGuide.TipIntermediate" = "곡을 선택하거나 녹음하세요. 코드는 이 기기에서 감지됩니다.";
 "EZChordGuide.TipAdvanced" = "곡을 선택하거나 녹음하세요. 코드는 이 기기에서 감지됩니다.";
 "EZChordGuide.AccuracyNote" = "곡을 선택하거나 녹음하세요. 코드는 이 기기에서 감지됩니다.";
+"EZChordGuide.PlaybackFailed" = "그 오디오 파일을 재생할 수 없습니다. 다시 선택하거나 녹음하세요.";

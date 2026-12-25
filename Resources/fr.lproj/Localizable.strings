@@ -3122,3 +3122,4 @@
 "EZChordGuide.TipIntermediate" = "Choisissez ou enregistrez une chanson. Les accords sont détectés sur cet appareil.";
 "EZChordGuide.TipAdvanced" = "Choisissez ou enregistrez une chanson. Les accords sont détectés sur cet appareil.";
 "EZChordGuide.AccuracyNote" = "Choisissez ou enregistrez une chanson. Les accords sont détectés sur cet appareil.";
+"EZChordGuide.PlaybackFailed" = "Impossible de lire ce fichier audio. Choisis-le ou enregistre-le à nouveau.";

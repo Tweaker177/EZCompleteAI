@@ -3120,3 +3120,4 @@
 "EZChordGuide.TipIntermediate" = "Scegli o registra un brano. Gli accordi sono rilevati su questo dispositivo.";
 "EZChordGuide.TipAdvanced" = "Scegli o registra un brano. Gli accordi sono rilevati su questo dispositivo.";
 "EZChordGuide.AccuracyNote" = "Scegli o registra un brano. Gli accordi sono rilevati su questo dispositivo.";
+"EZChordGuide.PlaybackFailed" = "Impossibile riprodurre quel file audio. Sceglilo o registralo di nuovo.";

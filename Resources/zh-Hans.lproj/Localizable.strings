@@ -3120,3 +3120,4 @@
 "EZChordGuide.TipIntermediate" = "选择或录制歌曲。和弦在此设备上检测。";
 "EZChordGuide.TipAdvanced" = "选择或录制歌曲。和弦在此设备上检测。";
 "EZChordGuide.AccuracyNote" = "选择或录制歌曲。和弦在此设备上检测。";
+"EZChordGuide.PlaybackFailed" = "无法播放该音频文件。请重新选择或录制。";

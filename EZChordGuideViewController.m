@@ -317,8 +317,7 @@ static const int kEZQualityTones[8][4] = {
     self.segments = nil;
     self.lyricLines = nil;
     self.guideView.text = @"";
-    [self stopPlayback];
-    self.playFile = nil;
+    [self teardownEngine];
 }
 
 - (void)toggleRecord {
@@ -912,16 +911,42 @@ static const int kEZQualityTones[8][4] = {
     if (self.segments.count) [self rebuildGuide];
 }
 
+- (void)teardownEngine {
+    [self.playerNode stop];
+    [self.engine stop];
+    self.playerNode = nil;
+    self.timePitch = nil;
+    self.engine = nil;
+    self.playFile = nil;
+    self.playing = NO;
+    self.playOffset = 0;
+    [self.playButton setTitle:EZCG(@"EZChordGuide.PlayAlong", @"Play Along")
+                     forState:UIControlStateNormal];
+}
+
 - (BOOL)prepareEngine {
-    if (self.engine) return YES;
     if (!self.audioURL) return NO;
-    NSError *error = nil;
-    self.playFile = [[AVAudioFile alloc] initForReading:self.audioURL error:&error];
-    if (!self.playFile) return NO;
+    // Always reclaim the session for playback: after recording it is still
+    // PlayAndRecord, which routes play-along to the earpiece.
     AVAudioSession *session = [AVAudioSession sharedInstance];
     [session setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeDefault
                  options:0 error:nil];
     [session setActive:YES error:nil];
+    if (self.engine && !self.playFile) [self teardownEngine];
+    if (self.engine && self.playFile) {
+        if (self.engine.isRunning) return YES;
+        NSError *restartError = nil;
+        if ([self.engine startAndReturnError:&restartError]) return YES;
+        [self teardownEngine]; // dead engine: rebuild below instead of no-oping forever
+    }
+    NSError *error = nil;
+    AVAudioFile *file = [[AVAudioFile alloc] initForReading:self.audioURL error:&error];
+    if (!file || file.length <= 0) {
+        self.statusLabel.text = EZCG(@"EZChordGuide.PlaybackFailed",
+            @"Couldn't play that audio file. Pick or record it again.");
+        return NO;
+    }
+    self.playFile = file;
     self.engine = [[AVAudioEngine alloc] init];
     self.playerNode = [[AVAudioPlayerNode alloc] init];
     self.timePitch = [[AVAudioUnitTimePitch alloc] init];
@@ -929,10 +954,17 @@ static const int kEZQualityTones[8][4] = {
     self.timePitch.pitch = [self transpose] * 100;
     [self.engine attachNode:self.playerNode];
     [self.engine attachNode:self.timePitch];
-    [self.engine connect:self.playerNode to:self.timePitch format:self.playFile.processingFormat];
-    [self.engine connect:self.timePitch to:self.engine.mainMixerNode
-                  format:self.playFile.processingFormat];
-    return [self.engine startAndReturnError:&error];
+    [self.engine connect:self.playerNode to:self.timePitch format:file.processingFormat];
+    // nil format lets the mixer negotiate its hardware format; forcing the
+    // file format here can make the engine refuse to start.
+    [self.engine connect:self.timePitch to:self.engine.mainMixerNode format:nil];
+    if (![self.engine startAndReturnError:&error]) {
+        [self teardownEngine];
+        self.statusLabel.text = EZCG(@"EZChordGuide.PlaybackFailed",
+            @"Couldn't play that audio file. Pick or record it again.");
+        return NO;
+    }
+    return YES;
 }
 
 - (void)togglePlay {
@@ -953,11 +985,13 @@ static const int kEZQualityTones[8][4] = {
 }
 
 - (void)scheduleFromOffset:(double)offset {
+    if (!self.playFile || self.playFile.length <= 0) return;
     [self.playerNode stop];
     double sampleRate = self.playFile.processingFormat.sampleRate;
-    AVAudioFramePosition startFrame = (AVAudioFramePosition)(offset * sampleRate);
-    AVAudioFrameCount count = (AVAudioFrameCount)MAX(0, self.playFile.length - startFrame);
-    if (count == 0) { offset = 0; startFrame = 0; count = (AVAudioFrameCount)self.playFile.length; }
+    if (sampleRate <= 0) return;
+    AVAudioFramePosition startFrame = (AVAudioFramePosition)(MAX(0.0, offset) * sampleRate);
+    if (startFrame >= self.playFile.length) { offset = 0; startFrame = 0; }
+    AVAudioFrameCount count = (AVAudioFrameCount)(self.playFile.length - startFrame);
     __weak typeof(self) weakSelf = self;
     [self.playerNode scheduleSegment:self.playFile startingFrame:startFrame
                           frameCount:count atTime:nil
@@ -993,13 +1027,19 @@ static const int kEZQualityTones[8][4] = {
 
 - (void)restartPlay {
     self.playOffset = 0;
-    if (self.audioURL && [self prepareEngine]) [self scheduleFromOffset:0];
+    if (!self.audioURL) {
+        self.statusLabel.text = EZCG(@"EZChordGuide.PickFirst", @"Pick or record audio first.");
+        return;
+    }
+    if ([self prepareEngine]) [self scheduleFromOffset:0];
 }
 
 - (void)stopPlayback {
     [self.playerNode stop];
     self.playing = NO;
     self.playOffset = 0;
+    [self.playButton setTitle:EZCG(@"EZChordGuide.PlayAlong", @"Play Along")
+                     forState:UIControlStateNormal];
 }
 
 - (void)tick {
