@@ -2998,7 +2998,7 @@
 "EZMusicVideo.NoImages" = "Không tìm thấy những hình ảnh đó cho video nhạc. Đính kèm hình hoặc chọn từ thư viện rồi yêu cầu lại.";
 "EZMusicVideo.NoAudio" = "Không có bản âm thanh dùng được đính kèm hoặc tìm thấy. Đính kèm tệp âm thanh, chọn bài hát từ thư viện, hoặc yêu cầu tạo nhạc.";
 "EZMusicVideo.GeneratingMusic" = "[Hệ thống: Đang tạo nhạc cho video (khoảng %ld xu)…]";
-"EZMusicVideo.GeneratingImages" = "[System: Đang tạo %ld hình còn thiếu cho video của bạn với giá theo lô…]";
+"EZMusicVideo.GeneratingImages" = "[System: Đang tạo %ld hình còn thiếu cho video của bạn…]";
 "EZMusicVideo.Play" = "Phát video nhạc";
 "EZMusicVideo.Share" = "Chia sẻ video nhạc";
 "EZMusicVideo.SavedInGallery" = "Đã lưu vào thư viện";

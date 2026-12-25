@@ -3014,7 +3014,7 @@
 "EZMusicVideo.NoImages" = "I couldn't find those images for the music video. Attach images or pick from the gallery, then ask again.";
 "EZMusicVideo.NoAudio" = "No usable audio track was attached or found, so I can't use it for the music video. Attach an audio file, pick a song from your library, or ask me to generate the music.";
 "EZMusicVideo.GeneratingMusic" = "[System: Generating music for your video (about %ld coins)…]";
-"EZMusicVideo.GeneratingImages" = "[System: Generating %ld missing images for your video at the batch rate…]";
+"EZMusicVideo.GeneratingImages" = "[System: Generating %ld missing images for your video…]";
 "EZMusicVideo.Play" = "Play music video";
 "EZMusicVideo.Share" = "Share music video";
 "EZMusicVideo.SavedInGallery" = "Saved in your gallery";

@@ -3000,7 +3000,7 @@
 "EZMusicVideo.NoImages" = "No encontré esas imágenes para el video musical. Adjunta imágenes o elige de la galería y pregunta de nuevo.";
 "EZMusicVideo.NoAudio" = "No se adjuntó ni encontró una pista de audio usable. Adjunta un archivo de audio, elige una canción de tu biblioteca o pide generar la música.";
 "EZMusicVideo.GeneratingMusic" = "[Sistema: Generando música para tu video (unas %ld monedas)…]";
-"EZMusicVideo.GeneratingImages" = "[System: Generando %ld imágenes faltantes para tu video a precio por lote…]";
+"EZMusicVideo.GeneratingImages" = "[System: Generando %ld imágenes faltantes para tu video…]";
 "EZMusicVideo.Play" = "Reproducir video musical";
 "EZMusicVideo.Share" = "Compartir video musical";
 "EZMusicVideo.SavedInGallery" = "Guardado en tu galería";

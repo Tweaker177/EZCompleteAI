@@ -1397,7 +1397,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // Songs a chat model asked for that are still composing, keyed by generation
 // ID, so each one is polled exactly once. Created on first use.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, EZMusicPollToken *> *chatMusicPollTokens;
-// Descriptions (path -> generation prompt) for batch-generated
+// Descriptions (path -> generation prompt) for generated
 // music-video visuals, so the lyric planner can match them before
 // gallery analysis has seen the files.
 @property (nonatomic, strong) NSDictionary<NSString *, NSString *> *ez_musicVideoDescriptions;
@@ -11691,16 +11691,19 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
 }
 
 
-/// Batch-generates the music-video visuals the gallery does not have.
-/// One ez-image request with processing "batch": every prompt is an
-/// OpenAI Batch line at half the standard image price, charged per
-/// delivered image (partial delivery refunds the rest server-side).
+/// Generates the music-video visuals the gallery does not have.
 /// Most users have an empty gallery, so this is the normal path, not
-/// a fallback. A batch can take minutes: the first POST observes for
-/// a while, then status polls continue here, with an idempotent
-/// re-POST (same client_request_id) to respawn a dead worker -- the
-/// server resumes the same upstream batch, never a second charge.
-/// Completion on the main queue with gallery paths in prompt order.
+/// a fallback. Each missing visual is its own STANDARD ez-image
+/// request (one prompt, n=1), run in parallel with a concurrency
+/// cap -- never the OpenAI Batch API, whose turnaround is up to
+/// 24 hours while a user is waiting on their video. Each image
+/// carries its own client_request_id, so a pending poll or a
+/// transient retry reuses the same id and can never charge twice
+/// for one image. Partial delivery is kept: images that succeed
+/// are used, failures just mean stills stretch. Insufficient coins
+/// stops launching new requests and is reported so the caller can
+/// open the store. Completion on the main queue, paths in prompt
+/// order.
 - (void)ez_generateMusicVideoImagesWithPrompts:(NSArray<NSString *> *)prompts
                                     completion:(void (^)(NSArray<NSString *> *paths,
                                                          NSDictionary<NSString *, NSString *> *descriptions,
@@ -11718,97 +11721,20 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             @"no signage, no posters, no album artwork, no watermark.",
             prompt]];
     }
-    NSString *clientRequestID = [NSUUID UUID].UUIDString;
-    NSDictionary *body = @{
-        @"action": @"generate",
-        @"processing": @"batch",
-        @"client_request_id": clientRequestID,
-        @"model": @"gpt-image-2.5-flare",
-        @"prompts": fullPrompts,
-        @"prompt": fullPrompts.firstObject ?: @"",
-        @"n": @(fullPrompts.count),
-        @"size": @"1536x1024",
-        @"quality": @"medium",
-        @"output_format": @"jpeg",
-        @"background": @"opaque",
-        @"moderation": @"low",
-        @"suggested_filename": @"music-video-scene",
-    };
-    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:20 * 60];
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:15 * 60];
+    NSMutableArray *results = [NSMutableArray array];
+    for (NSUInteger i = 0; i < fullPrompts.count; i++) {
+        [results addObject:[NSNull null]];
+    }
+    NSMutableDictionary<NSString *, NSString *> *descriptions =
+        [NSMutableDictionary dictionary];
+    __block NSInteger nextIndex = 0;
+    __block NSInteger active = 0;
+    __block BOOL insufficient = NO;
+    __block NSString *firstError = nil;
+    __block BOOL finished = NO;
     __weak typeof(self) weakSelf = self;
-    __block void (^poll)(NSInteger);
-    void (^finishWithJSON)(NSDictionary *, NSInteger) =
-        ^(NSDictionary *json, NSInteger status) {
-        __strong typeof(weakSelf) strongSelf = weakSelf;
-        if (!strongSelf) return;
-        NSArray *images = [json[@"images"] isKindOfClass:[NSArray class]]
-            ? json[@"images"] : @[];
-        if (images.count) {
-            id balance = json[@"balance"];
-            if ([balance isKindOfClass:[NSNumber class]]) {
-                [[EZEntitlementManager shared]
-                    applyKnownBalance:[balance integerValue]];
-            }
-            dispatch_async(
-                dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-                NSMutableArray<NSDictionary *> *sorted =
-                    [NSMutableArray array];
-                for (id entry in images) {
-                    if ([entry isKindOfClass:[NSDictionary class]]) {
-                        [sorted addObject:entry];
-                    }
-                }
-                [sorted sortUsingComparator:
-                    ^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
-                    NSInteger ai = [a[@"index"] isKindOfClass:[NSNumber class]]
-                        ? [a[@"index"] integerValue] : 0;
-                    NSInteger bi = [b[@"index"] isKindOfClass:[NSNumber class]]
-                        ? [b[@"index"] integerValue] : 0;
-                    return ai < bi ? NSOrderedAscending
-                        : ai > bi ? NSOrderedDescending : NSOrderedSame;
-                }];
-                NSMutableArray<NSString *> *paths = [NSMutableArray array];
-                NSMutableDictionary<NSString *, NSString *> *descriptions =
-                    [NSMutableDictionary dictionary];
-                for (NSDictionary *entry in sorted) {
-                    NSString *urlString =
-                        [entry[@"url"] isKindOfClass:[NSString class]]
-                        ? entry[@"url"] : nil;
-                    if (!urlString.length) continue;
-                    NSData *data = [NSData dataWithContentsOfURL:
-                        [NSURL URLWithString:urlString]];
-                    if (!data.length) continue;
-                    NSInteger index =
-                        [entry[@"index"] isKindOfClass:[NSNumber class]]
-                        ? [entry[@"index"] integerValue] : (NSInteger)paths.count;
-                    NSString *saved = EZPhotoGallerySave(data,
-                        [NSString stringWithFormat:
-                            @"music-video-scene-%ld.jpg", (long)(index + 1)]);
-                    if (saved.length && ![paths containsObject:saved]) {
-                        [paths addObject:saved];
-                        if (index >= 0 &&
-                            index < (NSInteger)prompts.count) {
-                            descriptions[saved] = prompts[index];
-                        }
-                    }
-                }
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    completion(paths, descriptions, NO,
-                        paths.count ? nil
-                            : NSLocalizedString(@"EZMusicVideo.NoImages", nil));
-                });
-            });
-            return;
-        }
-        BOOL insufficient = status == 402 ||
-            EZImageResultIsInsufficientCoins(json);
-        NSString *errorText =
-            [json[@"error"] isKindOfClass:[NSString class]]
-            ? json[@"error"] : nil;
-        completion(@[], @{}, insufficient,
-            errorText.length ? errorText
-                : NSLocalizedString(@"EZMusicVideo.NoImages", nil));
-    };
+
     void (^post)(NSDictionary *, void (^)(NSDictionary *, NSInteger)) =
         ^(NSDictionary *postBody,
           void (^done)(NSDictionary *, NSInteger)) {
@@ -11851,47 +11777,174 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             }] resume];
         }];
     };
-    poll = ^(NSInteger attempt) {
-        if ([NSDate date].timeIntervalSince1970 >
-            deadline.timeIntervalSince1970) {
-            completion(@[], @{}, NO,
-                NSLocalizedString(@"EZMusicVideo.NoImages", nil));
+
+    __block void (^launch)(void);
+    __block void (^itemDone)(void);
+    itemDone = ^{
+        active--;
+        if (finished) return;
+        BOOL moreToLaunch = nextIndex < (NSInteger)fullPrompts.count &&
+            !insufficient &&
+            [NSDate date].timeIntervalSince1970 <
+                deadline.timeIntervalSince1970;
+        if (active > 0 || moreToLaunch) {
+            launch();
             return;
         }
-        // Every fourth poll re-POSTs the identical request: reserve is
-        // idempotent on client_request_id, so this only respawns a
-        // dead worker onto the same upstream batch.
-        BOOL repost = attempt > 0 && attempt % 4 == 0;
-        post(repost ? body : @{@"action": @"status",
-                               @"client_request_id": clientRequestID},
-            ^(NSDictionary *json, NSInteger status) {
-            NSString *state = [json[@"status"] isKindOfClass:[NSString class]]
-                ? json[@"status"] : @"";
-            if ([state isEqualToString:@"pending"] ||
-                [json[@"code"] isEqualToString:@"still_pending"] ||
-                status == 202) {
-                dispatch_after(
-                    dispatch_time(DISPATCH_TIME_NOW,
-                        (int64_t)(15 * NSEC_PER_SEC)),
-                    dispatch_get_main_queue(), ^{
-                    poll(attempt + 1);
-                });
-                return;
+        finished = YES;
+        NSMutableArray<NSString *> *paths = [NSMutableArray array];
+        for (id entry in results) {
+            if ([entry isKindOfClass:[NSString class]] &&
+                ![paths containsObject:entry]) {
+                [paths addObject:entry];
             }
-            finishWithJSON(json, status);
-        });
-    };
-    post(body, ^(NSDictionary *json, NSInteger status) {
-        NSString *state = [json[@"status"] isKindOfClass:[NSString class]]
-            ? json[@"status"] : @"";
-        if ([state isEqualToString:@"pending"] ||
-            [json[@"code"] isEqualToString:@"still_pending"] ||
-            status == 202) {
-            poll(1);
-            return;
         }
-        finishWithJSON(json, status);
-    });
+        completion(paths, descriptions, insufficient,
+            paths.count ? nil
+                : (firstError.length ? firstError
+                    : NSLocalizedString(@"EZMusicVideo.NoImages", nil)));
+    };
+
+    void (^startItem)(NSInteger) = ^(NSInteger index) {
+        NSString *clientRequestID = [NSUUID UUID].UUIDString;
+        NSDictionary *body = @{
+            @"action": @"generate",
+            @"client_request_id": clientRequestID,
+            @"model": @"gpt-image-2.5-flare",
+            @"prompt": fullPrompts[index],
+            @"n": @1,
+            @"size": @"1536x1024",
+            @"quality": @"medium",
+            @"output_format": @"jpeg",
+            @"background": @"opaque",
+            @"moderation": @"low",
+            @"suggested_filename": @"music-video-scene",
+        };
+        __block NSInteger retries = 0;
+        __block void (^attempt)(NSDictionary *, NSInteger);
+        attempt = ^(NSDictionary *postBody, NSInteger pollCount) {
+            post(postBody, ^(NSDictionary *json, NSInteger status) {
+                NSString *state =
+                    [json[@"status"] isKindOfClass:[NSString class]]
+                    ? json[@"status"] : @"";
+                if ([state isEqualToString:@"pending"] ||
+                    [json[@"code"] isEqualToString:@"still_pending"] ||
+                    status == 202) {
+                    if ([NSDate date].timeIntervalSince1970 >
+                        deadline.timeIntervalSince1970) {
+                        if (!firstError.length) {
+                            firstError = NSLocalizedString(
+                                @"EZMusicVideo.NoImages", nil);
+                        }
+                        itemDone();
+                        return;
+                    }
+                    // Poll status; every fourth poll re-POSTs the
+                    // identical request to respawn a dead worker --
+                    // reserve is idempotent on client_request_id.
+                    dispatch_after(
+                        dispatch_time(DISPATCH_TIME_NOW,
+                            (int64_t)(10 * NSEC_PER_SEC)),
+                        dispatch_get_main_queue(), ^{
+                        BOOL repost = pollCount > 0 && pollCount % 4 == 0;
+                        attempt(repost ? body
+                            : @{@"action": @"status",
+                                @"client_request_id": clientRequestID},
+                            pollCount + 1);
+                    });
+                    return;
+                }
+                NSArray *images =
+                    [json[@"images"] isKindOfClass:[NSArray class]]
+                    ? json[@"images"] : @[];
+                NSDictionary *entry =
+                    [images.firstObject isKindOfClass:[NSDictionary class]]
+                    ? images.firstObject : nil;
+                NSString *urlString =
+                    [entry[@"url"] isKindOfClass:[NSString class]]
+                    ? entry[@"url"] : nil;
+                if (urlString.length) {
+                    id balance = json[@"balance"];
+                    if ([balance isKindOfClass:[NSNumber class]]) {
+                        [[EZEntitlementManager shared]
+                            applyKnownBalance:[balance integerValue]];
+                    }
+                    dispatch_async(
+                        dispatch_get_global_queue(
+                            QOS_CLASS_USER_INITIATED, 0), ^{
+                        NSData *data = [NSData dataWithContentsOfURL:
+                            [NSURL URLWithString:urlString]];
+                        NSString *saved = data.length
+                            ? EZPhotoGallerySave(data,
+                                [NSString stringWithFormat:
+                                    @"music-video-scene-%ld.jpg",
+                                    (long)(index + 1)])
+                            : nil;
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            if (saved.length) {
+                                results[index] = saved;
+                                descriptions[saved] = prompts[index];
+                            } else if (!firstError.length) {
+                                firstError = NSLocalizedString(
+                                    @"EZMusicVideo.NoImages", nil);
+                            }
+                            itemDone();
+                        });
+                    });
+                    return;
+                }
+                if (status == 402 ||
+                    EZImageResultIsInsufficientCoins(json)) {
+                    insufficient = YES;
+                    itemDone();
+                    return;
+                }
+                // One retry on a transient failure, same request id.
+                if ((status == 0 || status >= 500) && retries < 1 &&
+                    [NSDate date].timeIntervalSince1970 <
+                        deadline.timeIntervalSince1970) {
+                    retries++;
+                    dispatch_after(
+                        dispatch_time(DISPATCH_TIME_NOW,
+                            (int64_t)(5 * NSEC_PER_SEC)),
+                        dispatch_get_main_queue(), ^{
+                        attempt(body, 0);
+                    });
+                    return;
+                }
+                if (!firstError.length) {
+                    NSString *errorText =
+                        [json[@"error"] isKindOfClass:[NSString class]]
+                        ? json[@"error"] : nil;
+                    firstError = errorText.length ? errorText
+                        : NSLocalizedString(@"EZMusicVideo.NoImages", nil);
+                }
+                itemDone();
+            });
+        };
+        attempt(body, 0);
+    };
+
+    launch = ^{
+        // Eight at a time: parallel enough that 60 visuals land in
+        // a few waves, bounded so rate limits and memory stay sane.
+        while (active < 8 &&
+               nextIndex < (NSInteger)fullPrompts.count &&
+               !insufficient &&
+               [NSDate date].timeIntervalSince1970 <
+                   deadline.timeIntervalSince1970) {
+            active++;
+            startItem(nextIndex++);
+        }
+        if (active == 0 && !finished) {
+            // Deadline hit before anything launched.
+            finished = YES;
+            completion(@[], @{}, insufficient,
+                NSLocalizedString(@"EZMusicVideo.NoImages", nil));
+        }
+    };
+    (void)weakSelf;
+    launch();
 }
 
 - (void)performChatMusicVideoRequest:(NSDictionary *)request threadID:(NSString *)threadID {
@@ -12228,10 +12281,11 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
         @"estimated_seconds": @(estimatedSeconds),
         @"generated_image_count": @0,
         @"generated_image_paths": @[],
-        @"generated_processing": promptsToGenerate.count ? @"batch" : @"",
+        @"generated_processing": promptsToGenerate.count ? @"standard-parallel" : @"",
         @"repeat_policy": @"no repeats except repeated lyric line",
     } mutableCopy];
-    // Generate the shortfall first (batch rate), then dispatch.
+    // Generate the shortfall first (parallel standard requests),
+    // then dispatch.
     // Generation failure with some visuals on hand still makes the
     // video -- stills stretch, nothing repeats. With no visuals at
     // all it is the only failure left, and insufficient coins opens

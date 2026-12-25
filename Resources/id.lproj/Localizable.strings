@@ -3013,7 +3013,7 @@
 "EZMusicVideo.NoImages" = "Saya tidak menemukan gambar itu untuk video musik. Lampirkan gambar atau pilih dari galeri, lalu tanya lagi.";
 "EZMusicVideo.NoAudio" = "Tidak ada trek audio yang dapat digunakan terlampir atau ditemukan. Lampirkan file audio, pilih lagu dari pustaka, atau minta musik dibuatkan.";
 "EZMusicVideo.GeneratingMusic" = "[Sistem: Membuat musik untuk video Anda (sekitar %ld koin)…]";
-"EZMusicVideo.GeneratingImages" = "[System: Membuat %ld gambar yang kurang untuk videomu dengan tarif batch…]";
+"EZMusicVideo.GeneratingImages" = "[System: Membuat %ld gambar yang kurang untuk videomu…]";
 "EZMusicVideo.Play" = "Putar video musik";
 "EZMusicVideo.Share" = "Bagikan video musik";
 "EZMusicVideo.SavedInGallery" = "Tersimpan di galeri Anda";

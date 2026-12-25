@@ -3013,7 +3013,7 @@
 "EZMusicVideo.NoImages" = "뮤직비디오용 이미지를 찾지 못했습니다. 이미지를 첨부하거나 갤러리에서 선택한 뒤 다시 요청하세요.";
 "EZMusicVideo.NoAudio" = "사용 가능한 오디오 트랙이 첨부되거나 발견되지 않았습니다. 오디오 파일을 첨부하거나 라이브러리에서 곡을 선택하거나 음악 생성을 요청하세요.";
 "EZMusicVideo.GeneratingMusic" = "[시스템: 비디오용 음악 생성 중 (약 %ld코인)…]";
-"EZMusicVideo.GeneratingImages" = "[System: 동영상에 부족한 이미지 %ld장을 배치 요금으로 생성 중…]";
+"EZMusicVideo.GeneratingImages" = "[System: 동영상에 부족한 이미지 %ld장을 생성 중…]";
 "EZMusicVideo.Play" = "뮤직비디오 재생";
 "EZMusicVideo.Share" = "뮤직비디오 공유";
 "EZMusicVideo.SavedInGallery" = "갤러리에 저장됨";

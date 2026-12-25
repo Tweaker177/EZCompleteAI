@@ -2998,7 +2998,7 @@
 "EZMusicVideo.NoImages" = "म्यूज़िक वीडियो के लिए वे छवियाँ नहीं मिलीं। छवियाँ संलग्न करें या गैलरी से चुनें, फिर फिर पूछें।";
 "EZMusicVideo.NoAudio" = "कोई उपयोग योग्य ऑडियो ट्रैक संलग्न या नहीं मिला। ऑडियो फ़ाइल संलग्न करें, लाइब्रेरी से गाना चुनें, या संगीत बनाने को कहें।";
 "EZMusicVideo.GeneratingMusic" = "[सिस्टम: आपके वीडियो के लिए संगीत बन रहा है (लगभग %ld सिक्के)…]";
-"EZMusicVideo.GeneratingImages" = "[System: आपके वीडियो के लिए %ld गुम छवियाँ बैच दर पर बनाई जा रही हैं…]";
+"EZMusicVideo.GeneratingImages" = "[System: आपके वीडियो के लिए %ld गुम छवियाँ बनाई जा रही हैं…]";
 "EZMusicVideo.Play" = "म्यूज़िक वीडियो चलाएं";
 "EZMusicVideo.Share" = "म्यूज़िक वीडियो साझा करें";
 "EZMusicVideo.SavedInGallery" = "आपकी गैलरी में सहेजा गया";
