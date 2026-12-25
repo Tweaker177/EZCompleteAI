@@ -3128,3 +3128,17 @@
 "EZChordGuide.TipAdvanced" = "Elige o graba una canción. Los acordes se detectan en este dispositivo.";
 "EZChordGuide.AccuracyNote" = "Elige o graba una canción. Los acordes se detectan en este dispositivo.";
 "EZChordGuide.PlaybackFailed" = "No se pudo reproducir ese audio. Intenta elegir el archivo otra vez.";
+"EZChordGuide.MenuGuide" = "Guía";
+"EZChordGuide.MenuTuner" = "Afinador de guitarra";
+"EZChordGuide.MenuWorkshop" = "Taller de acordes";
+"EZChordGuide.TunerIntro" = "Toca una cuerda para oírla y luego toca la tuya. Afina hacia arriba o abajo hasta que quede fijada.";
+"EZChordGuide.ReferenceTone" = "Tocar referencia";
+"EZChordGuide.TunerListening" = "Toca tu cuerda…";
+"EZChordGuide.TuneUp" = "Afina hacia arriba ↑";
+"EZChordGuide.TuneDown" = "Afina hacia abajo ↓";
+"EZChordGuide.InTune" = "Afinada — fijada";
+"EZChordGuide.Cents" = "centésimas";
+"EZChordGuide.WorkshopIntro" = "Elige un acorde, mira la digitación de guitarra y luego rasguea o escúchalo nota por nota.";
+"EZChordGuide.Strum" = "Rasguear";
+"EZChordGuide.Arpeggio" = "Arpegio";
+"EZChordGuide.Fingering" = "Digitación";

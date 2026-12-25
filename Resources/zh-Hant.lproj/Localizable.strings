@@ -3141,3 +3141,17 @@
 "EZChordGuide.TipAdvanced" = "選擇或錄製歌曲。和弦在此裝置上偵測。";
 "EZChordGuide.AccuracyNote" = "選擇或錄製歌曲。和弦在此裝置上偵測。";
 "EZChordGuide.PlaybackFailed" = "無法播放該音訊。請嘗試重新選擇檔案。";
+"EZChordGuide.MenuGuide" = "指南";
+"EZChordGuide.MenuTuner" = "吉他調音器";
+"EZChordGuide.MenuWorkshop" = "和弦工坊";
+"EZChordGuide.TunerIntro" = "點一根弦聽它的聲音，然後彈你自己的弦。向上或向下調，直到鎖定。";
+"EZChordGuide.ReferenceTone" = "播放參考音";
+"EZChordGuide.TunerListening" = "彈你的弦…";
+"EZChordGuide.TuneUp" = "調高 ↑";
+"EZChordGuide.TuneDown" = "調低 ↓";
+"EZChordGuide.InTune" = "已調準 — 鎖定";
+"EZChordGuide.Cents" = "音分";
+"EZChordGuide.WorkshopIntro" = "選擇和弦，查看吉他指法，然後掃弦或逐音聆聽。";
+"EZChordGuide.Strum" = "掃弦";
+"EZChordGuide.Arpeggio" = "琶音";
+"EZChordGuide.Fingering" = "指法";

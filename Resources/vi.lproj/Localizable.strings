@@ -3126,3 +3126,17 @@
 "EZChordGuide.TipAdvanced" = "Chọn hoặc ghi bài hát. Hợp âm được nhận diện trên thiết bị này.";
 "EZChordGuide.AccuracyNote" = "Chọn hoặc ghi bài hát. Hợp âm được nhận diện trên thiết bị này.";
 "EZChordGuide.PlaybackFailed" = "Không thể phát âm thanh đó. Hãy thử chọn lại tệp.";
+"EZChordGuide.MenuGuide" = "Hướng dẫn";
+"EZChordGuide.MenuTuner" = "Lên dây guitar";
+"EZChordGuide.MenuWorkshop" = "Xưởng hợp âm";
+"EZChordGuide.TunerIntro" = "Chạm vào dây để nghe, rồi gảy dây của bạn. Lên hoặc xuống cho đến khi khóa.";
+"EZChordGuide.ReferenceTone" = "Phát âm chuẩn";
+"EZChordGuide.TunerListening" = "Gảy dây của bạn…";
+"EZChordGuide.TuneUp" = "Lên dây ↑";
+"EZChordGuide.TuneDown" = "Xuống dây ↓";
+"EZChordGuide.InTune" = "Đúng dây — đã khóa";
+"EZChordGuide.Cents" = "cent";
+"EZChordGuide.WorkshopIntro" = "Chọn hợp âm, xem thế bấm guitar, rồi quạt hoặc nghe từng nốt.";
+"EZChordGuide.Strum" = "Quạt";
+"EZChordGuide.Arpeggio" = "Arpeggio";
+"EZChordGuide.Fingering" = "Thế bấm";
