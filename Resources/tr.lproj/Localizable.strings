@@ -537,6 +537,7 @@
 "EZChat.SongPaywall.NotNow" = "Şimdi Değil";
 "EZCoinStore.Feature.AIMusic" = "Yapay zekâ müziği";
 "EZCoinStore.Feature.ImageEditing" = "görsel düzenleme";
+"EZCoinStore.Feature.ImageGeneration" = "görsel oluşturma";
 "EZMemory.Player.Play" = "Oynat";
 "EZMemory.Player.Pause" = "Duraklat";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -3012,6 +3013,7 @@
 "EZMusicVideo.NoImages" = "Müzik video için o görselleri bulamadım. Görsel ekle veya galeriden seç, sonra tekrar iste.";
 "EZMusicVideo.NoAudio" = "Kullanılabilir bir ses parçası eklenmedi veya bulunamadı. Ses dosyası ekle, kitaplığından şarkı seç veya müziği üretmemi iste.";
 "EZMusicVideo.GeneratingMusic" = "[Sistem: Videon için müzik üretiliyor (yaklaşık %ld jeton)…]";
+"EZMusicVideo.GeneratingImages" = "[System: Videon için eksik %ld görsel toplu fiyatla oluşturuluyor…]";
 "EZMusicVideo.Play" = "Müzik videoyu oynat";
 "EZMusicVideo.Share" = "Müzik videoyu paylaş";
 "EZMusicVideo.SavedInGallery" = "Galerine kaydedildi";

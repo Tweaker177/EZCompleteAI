@@ -497,6 +497,7 @@
 "EZChat.SongPaywall.NotNow" = "後で";
 "EZCoinStore.Feature.AIMusic" = "AI音楽";
 "EZCoinStore.Feature.ImageEditing" = "画像編集";
+"EZCoinStore.Feature.ImageGeneration" = "画像生成";
 "EZMemory.Player.Play" = "再生";
 "EZMemory.Player.Pause" = "一時停止";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -2997,6 +2998,7 @@
 "EZMusicVideo.NoImages" = "ミュージックビデオ用の画像が見つかりませんでした。画像を添付するかギャラリーから選んで、もう一度依頼してください。";
 "EZMusicVideo.NoAudio" = "使用できるオーディオトラックが添付または見つかりませんでした。オーディオファイルを添付するか、ライブラリから曲を選ぶか、音楽生成を依頼してください。";
 "EZMusicVideo.GeneratingMusic" = "[システム: 動画用の音楽を生成中（約%ldコイン）…]";
+"EZMusicVideo.GeneratingImages" = "[System: 動画に不足している画像%ld枚をバッチ料金で生成中…]";
 "EZMusicVideo.Play" = "ミュージックビデオを再生";
 "EZMusicVideo.Share" = "ミュージックビデオを共有";
 "EZMusicVideo.SavedInGallery" = "ギャラリーに保存済み";

@@ -3,8 +3,8 @@
 //
 // On-device music-video renderer extracted from the gallery so chat's
 // create_music_video tool and the gallery's Make Music Video flow share
-// one encoder. Sources (stills, GIF/WebP, video clips) loop until the
-// audio ends; stills get a Ken Burns move and animated transitions
+// one encoder. Sources (stills, GIF/WebP, video clips) never repeat
+// or loop: stills stretch and the last visual holds until the audio ends; stills get a Ken Burns move and animated transitions
 // (blend / cube / flip / curl-away) run between sources. Output is a
 // 480x854 H.264 MP4 written into the caller's directory (the gallery).
 
@@ -32,7 +32,8 @@ typedef NS_ENUM(NSInteger, EZMusicVideoTransition) {
 /// lyric_end_seconds?, captions?}. Lyric captions render bottom-center
 /// as sung, timed by lyric/caption start/end (absolute song time).
 /// Gaps hold the previous source; a
-/// timeline shorter than the audio cycles with its own durations.
+/// timeline shorter than the audio stretches its last visual to the
+/// end -- visuals never cycle back to the start.
 + (void)renderWithTimeline:(NSArray<NSDictionary *> *)timeline
                   audioURL:(NSURL *)audioURL
                 transition:(EZMusicVideoTransition)transition
@@ -94,6 +95,14 @@ typedef NS_ENUM(NSInteger, EZMusicVideoTransition) {
 @interface EZLyricMusicVideoPlanner : NSObject
 + (void)planTimelineForAudioURL:(NSURL *)audioURL
                  preferredPaths:(NSArray<NSString *> *)preferredPaths
+                         lyrics:(nullable NSString *)lyrics
+                     completion:(void (^)(NSArray<NSDictionary *> * _Nullable timeline))completion;
+/// Same, with caller-known descriptions (path -> summary) for visuals
+/// that have no gallery analysis yet -- batch-generated music-video
+/// images, whose generation prompt is their description.
++ (void)planTimelineForAudioURL:(NSURL *)audioURL
+                 preferredPaths:(NSArray<NSString *> *)preferredPaths
+                   descriptions:(nullable NSDictionary<NSString *, NSString *> *)descriptions
                          lyrics:(nullable NSString *)lyrics
                      completion:(void (^)(NSArray<NSDictionary *> * _Nullable timeline))completion;
 @end

@@ -536,6 +536,7 @@
 "EZChat.SongPaywall.NotNow" = "Не сейчас";
 "EZCoinStore.Feature.AIMusic" = "Музыка ИИ";
 "EZCoinStore.Feature.ImageEditing" = "редактирование изображений";
+"EZCoinStore.Feature.ImageGeneration" = "создание изображений";
 "EZMemory.Player.Play" = "Воспроизвести";
 "EZMemory.Player.Pause" = "Пауза";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -3012,6 +3013,7 @@
 "EZMusicVideo.NoImages" = "Не удалось найти эти изображения для музыкального видео. Прикрепите изображения или выберите из галереи и попросите снова.";
 "EZMusicVideo.NoAudio" = "Подходящая аудиодорожка не прикреплена и не найдена. Прикрепите аудиофайл, выберите песню из библиотеки или попросите сгенерировать музыку.";
 "EZMusicVideo.GeneratingMusic" = "[Система: Генерируется музыка для видео (около %ld монет)…]";
+"EZMusicVideo.GeneratingImages" = "[System: Создание недостающих изображений для видео: %ld, по пакетному тарифу…]";
 "EZMusicVideo.Play" = "Воспроизвести музыкальное видео";
 "EZMusicVideo.Share" = "Поделиться музыкальным видео";
 "EZMusicVideo.SavedInGallery" = "Сохранено в галерее";

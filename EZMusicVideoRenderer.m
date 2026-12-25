@@ -852,6 +852,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                         if (nextStart > start + 0.5) duration = nextStart - start;
                     }
                     duration = MIN(duration, seconds - start);
+                    // Last visual holds to the end of the track: a
+                    // timeline shorter than the audio stretches, it
+                    // never cycles back and repeats artwork.
+                    if (i + 1 == sorted.count) duration = seconds - start;
                     [entryPaths addObject:entry[@"path"]];
                     [entryStarts addObject:@(start)];
                     [durations addObject:@(duration)];
@@ -897,10 +901,12 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 }
             }
             if (!entryPaths.count) {
-                // Stretch stills (to the 6s ceiling) rather than looping a
-                // small set over a long track: repeats read as filler.
+                // Stretch stills rather than looping a small set over
+                // a long track: repeating artwork reads as filler.
+                // No ceiling -- a short set holds longer per image
+                // (generation normally fills the shortfall first).
                 if (paths.count && stillSeconds * paths.count < seconds) {
-                    stillSeconds = MIN(6.0, seconds / paths.count);
+                    stillSeconds = seconds / paths.count;
                 }
                 double cursorStart = 0;
                 for (NSString *path in paths) {
@@ -1040,7 +1046,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             NSUInteger writtenFrames = 0;
             for (NSInteger frameIndex = 0; frameIndex < totalFrames; frameIndex++) {
                 Float64 timeline = frameIndex / (Float64)fps;
-                Float64 cycleTime = fmod(timeline, cycleDuration);
+                // Never cycle: past the planned timeline the last
+                // visual holds (its duration was stretched to the
+                // track end above; this clamp covers clip timelines).
+                Float64 cycleTime = MIN(timeline, MAX(0.0, cycleDuration - 0.001));
                 NSUInteger sourceIndex = entryPaths.count - 1;
                 for (NSUInteger i = 0; i < entryPaths.count; i++) {
                     if (cycleTime < entryStarts[i].doubleValue + durations[i].doubleValue) {
@@ -1068,10 +1077,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 BOOL isStillImage = stillImageFlags[sourceIndex].boolValue;
                 CGFloat transitionDuration = MIN(0.62, sourceDuration * 0.26);
                 Float64 entryTime = sourceTime - entrySourceStarts[sourceIndex].doubleValue;
-                BOOL hasTransition = entryPaths.count > 1 && transitionDuration > 0.0 &&
+                BOOL hasTransition = sourceIndex + 1 < entryPaths.count && transitionDuration > 0.0 &&
                     entryTime >= sourceDuration - transitionDuration;
                 if (hasTransition) {
-                    NSUInteger nextIndex = (sourceIndex + 1) % entryPaths.count;
+                    NSUInteger nextIndex = sourceIndex + 1;
                     CGFloat transitionProgress = (entryTime - (sourceDuration - transitionDuration)) / transitionDuration;
                     CGImageRef nextImage = copyFrameForSource(nextIndex, entrySourceStarts[nextIndex].doubleValue);
                     if (nextImage) {
@@ -1085,9 +1094,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 } else {
                     EZDrawMusicVideoImage(context, image, canvas, isStillImage, motionProgress, sourceIndex, 1.0);
                 }
-                // Captions follow absolute song time, not the visual
-                // cycle: a timeline shorter than the track loops its
-                // visuals but must not re-sing the opening lines.
+                // Captions follow absolute song time.
                 for (NSDictionary *caption in captions) {
                     double captionStart = [caption[@"start"] doubleValue];
                     double captionEnd = [caption[@"end"] doubleValue];
@@ -1265,6 +1272,8 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
 }
 
 + (NSArray<NSDictionary *> *)ez_candidatesWithPreferred:(NSArray<NSString *> *)preferred
+                                           descriptions:(NSDictionary<NSString *, NSString *> *)descriptions
+                                              maxCount:(NSUInteger)maxCount
                                             absoluteMap:(NSMutableDictionary<NSString *, NSString *> *)absoluteMap {
     NSSet *visual = [NSSet setWithArray:@[@"jpg", @"jpeg", @"png", @"heic", @"gif",
         @"webp", @"tiff", @"bmp", @"mp4", @"mov", @"m4v"]];
@@ -1292,7 +1301,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         return [b compare:a];
     }];
     for (NSString *path in galleryPaths) {
-        if (paths.count >= 60) break;
+        if (paths.count >= maxCount) break;
         // Gallery fill must never carry visible text / album artwork;
         // preferred (user- or model-picked) paths were filtered by the
         // caller, and user-selected gallery sources stay as chosen.
@@ -1314,6 +1323,11 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         NSDictionary *entry = [allDescriptions[path] isKindOfClass:[NSDictionary class]]
             ? allDescriptions[path] : nil;
         if ([entry[@"summary"] isKindOfClass:[NSString class]]) candidate[@"summary"] = entry[@"summary"];
+        // Caller-known description (a generated image's prompt) when
+        // gallery analysis has not seen the file yet.
+        if (!candidate[@"summary"] && [descriptions[path] isKindOfClass:[NSString class]]) {
+            candidate[@"summary"] = descriptions[path];
+        }
         if ([entry[@"tags"] isKindOfClass:[NSArray class]]) {
             NSMutableArray<NSString *> *tags = [NSMutableArray array];
             for (id tag in entry[@"tags"]) {
@@ -1366,17 +1380,30 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                                       candidates:(NSArray<NSDictionary *> *)candidates
                                      absoluteMap:(NSDictionary<NSString *, NSString *> *)absoluteMap {
     if (!segments.count || !candidates.count) return nil;
+    // No repeating artwork: each candidate is used at most once. When
+    // there are fewer candidates than lyric segments, consecutive
+    // segments are grouped under one visual (it holds longer) instead
+    // of cycling back through images already shown.
+    NSUInteger entryCount = MIN(candidates.count, segments.count);
     NSMutableArray *timeline = [NSMutableArray array];
-    NSMutableDictionary<NSNumber *, NSNumber *> *useCounts = [NSMutableDictionary dictionary];
-    NSUInteger lastIndex = 0;
-    for (id segmentValue in segments) {
-        if (![segmentValue isKindOfClass:[NSDictionary class]]) continue;
-        NSDictionary *segment = segmentValue;
-        NSString *text = [[segment[@"text"] isKindOfClass:[NSString class]]
-            ? segment[@"text"] : @"" lowercaseString];
+    NSMutableIndexSet *used = [NSMutableIndexSet indexSet];
+    for (NSUInteger group = 0; group < entryCount; group++) {
+        NSUInteger firstSegment = group * segments.count / entryCount;
+        NSUInteger nextFirst = (group + 1) * segments.count / entryCount;
+        if (nextFirst <= firstSegment) nextFirst = firstSegment + 1;
+        NSMutableString *groupText = [NSMutableString string];
+        for (NSUInteger si = firstSegment; si < MIN(nextFirst, segments.count); si++) {
+            id seg = segments[si];
+            if ([seg isKindOfClass:[NSDictionary class]] &&
+                [seg[@"text"] isKindOfClass:[NSString class]]) {
+                [groupText appendFormat:@" %@",
+                    [seg[@"text"] lowercaseString]];
+            }
+        }
         NSInteger bestScore = -1;
-        NSUInteger bestIndex = lastIndex % candidates.count;
+        NSUInteger bestIndex = NSNotFound;
         for (NSUInteger i = 0; i < candidates.count; i++) {
+            if ([used containsIndex:i]) continue;
             if (![candidates[i] isKindOfClass:[NSDictionary class]]) continue;
             NSDictionary *candidate = candidates[i];
             NSMutableArray<NSString *> *tags = [NSMutableArray array];
@@ -1390,22 +1417,31 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 [tags componentsJoinedByString:@" "],
                 [candidate[@"path"] isKindOfClass:[NSString class]] ? candidate[@"path"] : @""] lowercaseString];
             NSInteger score = 0;
-            for (NSString *word in [text componentsSeparatedByCharactersInSet:
+            for (NSString *word in [groupText componentsSeparatedByCharactersInSet:
                      [NSCharacterSet alphanumericCharacterSet].invertedSet]) {
                 if (word.length > 3 && [haystack containsString:word]) score += 2;
             }
-            if (i == lastIndex) score -= 1; // prefer a cut when scores tie
-            // Repeats only when nothing unused fits: each prior use
-            // costs more than any lyric-word match can earn back.
-            score -= [useCounts[@(i)] integerValue] * 100;
+            // Prefer earlier candidates on ties (preferred/generated
+            // order is the song order the caller chose).
             if (score > bestScore) { bestScore = score; bestIndex = i; }
         }
-        lastIndex = bestIndex;
-        useCounts[@(bestIndex)] = @([useCounts[@(bestIndex)] integerValue] + 1);
+        if (bestIndex == NSNotFound) break;
+        [used addIndex:bestIndex];
+        NSDictionary *segment = [segments[firstSegment] isKindOfClass:[NSDictionary class]]
+            ? segments[firstSegment] : @{};
         double start = [segment[@"start"] isKindOfClass:[NSNumber class]]
             ? [segment[@"start"] doubleValue] : 0;
-        double end = [segment[@"end"] isKindOfClass:[NSNumber class]]
-            ? [segment[@"end"] doubleValue] : start;
+        double end = start;
+        if (nextFirst < segments.count &&
+            [segments[nextFirst] isKindOfClass:[NSDictionary class]] &&
+            [segments[nextFirst][@"start"] isKindOfClass:[NSNumber class]]) {
+            end = [segments[nextFirst][@"start"] doubleValue];
+        } else {
+            NSDictionary *last = [segments.lastObject isKindOfClass:[NSDictionary class]]
+                ? segments.lastObject : @{};
+            end = [last[@"end"] isKindOfClass:[NSNumber class]]
+                ? [last[@"end"] doubleValue] : start + 4;
+        }
         id bestPath = [candidates[bestIndex] isKindOfClass:[NSDictionary class]]
             ? candidates[bestIndex][@"path"] : nil;
         NSString *path = [bestPath isKindOfClass:[NSString class]] ? absoluteMap[bestPath] : nil;
@@ -1441,7 +1477,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         @"objects from candidate summaries/tags; use videos for motion/energy lines. Cover the song "
         @"from 0 seconds with no gaps, each entry 1.5-8 seconds unless a lyric phrase needs longer, "
         @"start_seconds exactly on segment starts where possible, duration_seconds until the next cut. "
-        @"Reuse a visual only for a repeated chorus or lyric motif, never as filler and never back to back; use as many unique candidates as the song needs. "
+        @"NO REPEATING ARTWORK: use each candidate at most once, except that the same visual may return only where the exact lyric line repeats. Never reuse as filler and never back to back; if candidates are fewer than lyric moments, make fewer, longer entries (each visual holds) instead of repeating one. "
         @"NEVER use a candidate whose summary/tags mention visible text, words, lettering, a logo, signage, a poster, or album/cover artwork. "
         @"A dark lyric subject is not dark-looking imagery: do not default to night/darkness or relationship/breakup/sunset pictures unless the lyric says so. "
         @"Prefer real photographs of real people over generic AI-generated stand-ins. Only use candidate paths exactly as given. "
@@ -1499,6 +1535,29 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             if ([entry[@"source_start_seconds"] isKindOfClass:[NSNumber class]]) {
                 clean[@"source_start_seconds"] = entry[@"source_start_seconds"];
             }
+            // Deterministic no-repeat guard (the prompt asks, this
+            // enforces): a visual returns only where its exact lyric
+            // line repeats an earlier line it illustrated. Dropped
+            // entries leave the previous visual holding longer.
+            NSString *lyricKey = [[clean[@"lyric"] isKindOfClass:[NSString class]]
+                ? clean[@"lyric"] : @""
+                stringByTrimmingCharactersInSet:
+                    [NSCharacterSet whitespaceAndNewlineCharacterSet]].lowercaseString;
+            BOOL repeatAllowed = NO;
+            BOOL seenBefore = NO;
+            for (NSDictionary *prior in timeline) {
+                if (![prior[@"path"] isEqualToString:path]) continue;
+                seenBefore = YES;
+                NSString *priorKey = [[prior[@"lyric"] isKindOfClass:[NSString class]]
+                    ? prior[@"lyric"] : @""
+                    stringByTrimmingCharactersInSet:
+                        [NSCharacterSet whitespaceAndNewlineCharacterSet]].lowercaseString;
+                if (lyricKey.length && [lyricKey isEqualToString:priorKey]) {
+                    repeatAllowed = YES;
+                }
+            }
+            if (seenBefore && !repeatAllowed) continue;
+            if ([[timeline.lastObject[@"path"] isEqualToString:path]]) continue;
             [timeline addObject:clean];
         }
         if (timeline.count >= 2) { completion(timeline); return; }
@@ -1510,6 +1569,15 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                  preferredPaths:(NSArray<NSString *> *)preferredPaths
                          lyrics:(NSString *)lyrics
                      completion:(void (^)(NSArray<NSDictionary *> * _Nullable))completion {
+    [self planTimelineForAudioURL:audioURL preferredPaths:preferredPaths
+                     descriptions:nil lyrics:lyrics completion:completion];
+}
+
++ (void)planTimelineForAudioURL:(NSURL *)audioURL
+                 preferredPaths:(NSArray<NSString *> *)preferredPaths
+                   descriptions:(NSDictionary<NSString *, NSString *> *)descriptions
+                         lyrics:(NSString *)lyrics
+                     completion:(void (^)(NSArray<NSDictionary *> * _Nullable))completion {
     // ez_post completes on a URLSession background queue while the early
     // nil paths fire inline; callers touch UIKit, so every completion
     // hops to the main queue exactly once through this wrapper.
@@ -1518,7 +1586,20 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             dispatch_async(dispatch_get_main_queue(), ^{ completion(timeline); });
         };
     NSMutableDictionary *absoluteMap = [NSMutableDictionary dictionary];
-    NSArray *candidates = [self ez_candidatesWithPreferred:preferredPaths absoluteMap:absoluteMap];
+    // Enough candidates to cover the track at ~3s each, never more:
+    // gallery fill beyond that only tempts unrelated picks, and the
+    // preferred (picked/generated) order stays first.
+    AVURLAsset *asset = audioURL ? [AVURLAsset URLAssetWithURL:audioURL options:nil] : nil;
+    Float64 audioSeconds = asset ? CMTimeGetSeconds(asset.duration) : 0;
+    NSUInteger maxCandidates = 60;
+    if (isfinite(audioSeconds) && audioSeconds > 0) {
+        maxCandidates = MAX((NSUInteger)preferredPaths.count,
+            MIN((NSUInteger)60, (NSUInteger)ceil(audioSeconds / 3.0)));
+    }
+    NSArray *candidates = [self ez_candidatesWithPreferred:preferredPaths
+                                              descriptions:descriptions
+                                                  maxCount:maxCandidates
+                                               absoluteMap:absoluteMap];
     if (!candidates.count) { mainCompletion(nil); return; }
     NSArray *segments = lyrics.length ? [self ez_segmentsFromLyrics:lyrics] : @[];
     if (segments.count) {

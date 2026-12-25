@@ -497,6 +497,7 @@
 "EZChat.SongPaywall.NotNow" = "ไว้ทีหลัง";
 "EZCoinStore.Feature.AIMusic" = "เพลง AI";
 "EZCoinStore.Feature.ImageEditing" = "การแก้ไขรูปภาพ";
+"EZCoinStore.Feature.ImageGeneration" = "การสร้างภาพ";
 "EZMemory.Player.Play" = "เล่น";
 "EZMemory.Player.Pause" = "หยุดชั่วคราว";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -2997,6 +2998,7 @@
 "EZMusicVideo.NoImages" = "ไม่พบรูปภาพเหล่านั้นสำหรับมิวสิกวิดีโอ แนบรูปหรือเลือกจากแกลเลอรีแล้วขออีกครั้ง";
 "EZMusicVideo.NoAudio" = "ไม่มีแทร็กเสียงที่ใช้ได้แนบมาหรือพบ แนบไฟล์เสียง เลือกเพลงจากคลัง หรือขอให้สร้างเพลง";
 "EZMusicVideo.GeneratingMusic" = "[ระบบ: กำลังสร้างเพลงสำหรับวิดีโอ (ประมาณ %ld เหรียญ)…]";
+"EZMusicVideo.GeneratingImages" = "[System: กำลังสร้างภาพที่ขาด %ld ภาพสำหรับวิดีโอของคุณในราคาแบบแบทช์…]";
 "EZMusicVideo.Play" = "เล่นมิวสิกวิดีโอ";
 "EZMusicVideo.Share" = "แชร์มิวสิกวิดีโอ";
 "EZMusicVideo.SavedInGallery" = "บันทึกในแกลเลอรีแล้ว";
