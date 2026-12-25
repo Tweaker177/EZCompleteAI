@@ -331,7 +331,7 @@ static NSNumber *EZMVLogNumber(id value) {
     NSUInteger budget = 255 - [suffix lengthOfBytesUsingEncoding:
         NSUTF8StringEncoding];
     NSMutableString *capped = [NSMutableString string];
-    NSUInteger used = 0;
+    __block NSUInteger used = 0;
     [base enumerateSubstringsInRange:NSMakeRange(0, base.length)
                              options:NSStringEnumerationByComposedCharacterSequences
                           usingBlock:^(NSString *substring, NSRange range,
