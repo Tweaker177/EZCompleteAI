@@ -3122,4 +3122,4 @@
 "EZChordGuide.TipIntermediate" = "Elige o graba una canción. Los acordes se detectan en este dispositivo.";
 "EZChordGuide.TipAdvanced" = "Elige o graba una canción. Los acordes se detectan en este dispositivo.";
 "EZChordGuide.AccuracyNote" = "Elige o graba una canción. Los acordes se detectan en este dispositivo.";
-"EZChordGuide.PlaybackFailed" = "No se pudo reproducir ese archivo de audio. Elígelo o grábalo de nuevo.";
+"EZChordGuide.PlaybackFailed" = "No se pudo reproducir ese audio. Intenta elegir el archivo otra vez.";

@@ -3120,4 +3120,4 @@
 "EZChordGuide.TipIntermediate" = "曲を選ぶか録音してください。コードはこの端末で検出されます。";
 "EZChordGuide.TipAdvanced" = "曲を選ぶか録音してください。コードはこの端末で検出されます。";
 "EZChordGuide.AccuracyNote" = "曲を選ぶか録音してください。コードはこの端末で検出されます。";
-"EZChordGuide.PlaybackFailed" = "その音声ファイルを再生できませんでした。選び直すか、録音し直してください。";
+"EZChordGuide.PlaybackFailed" = "その音声を再生できませんでした。ファイルをもう一度選択してみてください。";

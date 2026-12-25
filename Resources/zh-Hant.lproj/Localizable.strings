@@ -3135,4 +3135,4 @@
 "EZChordGuide.TipIntermediate" = "選擇或錄製歌曲。和弦在此裝置上偵測。";
 "EZChordGuide.TipAdvanced" = "選擇或錄製歌曲。和弦在此裝置上偵測。";
 "EZChordGuide.AccuracyNote" = "選擇或錄製歌曲。和弦在此裝置上偵測。";
-"EZChordGuide.PlaybackFailed" = "無法播放該音訊檔案。請重新選擇或錄製。";
+"EZChordGuide.PlaybackFailed" = "無法播放該音訊。請嘗試重新選擇檔案。";

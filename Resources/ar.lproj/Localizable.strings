@@ -3120,4 +3120,4 @@
 "EZChordGuide.TipIntermediate" = "اختر أغنية أو سجّلها. يتم اكتشاف الأوتار على هذا الجهاز.";
 "EZChordGuide.TipAdvanced" = "اختر أغنية أو سجّلها. يتم اكتشاف الأوتار على هذا الجهاز.";
 "EZChordGuide.AccuracyNote" = "اختر أغنية أو سجّلها. يتم اكتشاف الأوتار على هذا الجهاز.";
-"EZChordGuide.PlaybackFailed" = "تعذر تشغيل ملف الصوت هذا. اختره أو سجّله مرة أخرى.";
+"EZChordGuide.PlaybackFailed" = "تعذّر تشغيل هذا الصوت. حاول اختيار الملف مرة أخرى.";
