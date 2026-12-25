@@ -5,7 +5,6 @@
 // with speed + key transpose, PDF/text export. Analysis is free and
 // local; only the optional lyric transcription uses coins.
 
-#if DEBUG
 #import "EZChordGuideViewController.h"
 #import "EZTheme.h"
 #import "EZAuthManager.h"
@@ -1947,5 +1946,3 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 }
 
 @end
-
-#endif // DEBUG
