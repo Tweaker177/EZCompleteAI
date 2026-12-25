@@ -557,14 +557,18 @@ static const int kEZQualityTones[8][4] = {
         mono[i] = sum / channels;
     }
 
-    const NSUInteger fftSize = 4096, hop = 2048;
-    vDSP_Length log2n = 12;
+    // 8192: at 4096 a bin is ~11 Hz wide, wider than a semitone
+    // below ~180 Hz, so bass roots rounded into the wrong pitch
+    // class. Hop stays 2048 so block timing is unchanged.
+    const NSUInteger fftSize = 8192, hop = 2048;
+    vDSP_Length log2n = 13;
     FFTSetup setup = vDSP_create_fftsetup(log2n, FFT_RADIX2);
     float *window = malloc(sizeof(float) * fftSize);
     vDSP_hann_window(window, fftSize, vDSP_HANN_NORM);
     float *real = calloc(fftSize / 2, sizeof(float));
     float *imag = calloc(fftSize / 2, sizeof(float));
     float *windowed = malloc(sizeof(float) * fftSize);
+    float *mags = malloc(sizeof(float) * (fftSize / 2));
 
     double frameSeconds = (double)hop / sampleRate;
     NSUInteger frameCount = (frames - fftSize) / hop;
@@ -578,11 +582,18 @@ static const int kEZQualityTones[8][4] = {
         vDSP_ctoz((DSPComplex *)windowed, 2, &split, 1, fftSize / 2);
         vDSP_fft_zrip(setup, &split, 1, log2n, FFT_FORWARD);
         float e = 0;
-        for (NSUInteger bin = 2; bin < fftSize / 2; bin++) {
+        for (NSUInteger bin = 0; bin < fftSize / 2; bin++)
+            mags[bin] = sqrtf(real[bin] * real[bin] + imag[bin] * imag[bin]);
+        for (NSUInteger bin = 2; bin + 1 < fftSize / 2; bin++) {
             double freq = (double)bin * sampleRate / fftSize;
             if (freq < 55 || freq > 4000) continue;
-            float mag = sqrtf(real[bin] * real[bin] + imag[bin] * imag[bin]);
+            float mag = mags[bin];
             if (mag <= 0) continue;
+            // Spectral peaks only. Summing every bin let leakage and
+            // the noise floor vote in every pitch class, and higher
+            // pitch classes own more bins per octave, so diffuse
+            // mixes drifted toward A#/B regardless of the song.
+            if (mag <= mags[bin - 1] || mag < mags[bin + 1]) continue;
             double midi = 69 + 12 * log2(freq / 440.0);
             int pitchClass = ((int)lround(midi) % 12 + 12) % 12;
             // Bass notes weigh more: roots live down low.
@@ -593,7 +604,7 @@ static const int kEZQualityTones[8][4] = {
         energy[f] = e;
     }
     vDSP_destroy_fftsetup(setup);
-    free(window); free(real); free(imag); free(windowed); free(mono);
+    free(window); free(real); free(imag); free(windowed); free(mags); free(mono);
 
     // Aggregate to 0.25s blocks.
     NSUInteger blockFrames = MAX(1, (NSUInteger)lround(0.25 / frameSeconds));
@@ -608,8 +619,13 @@ static const int kEZQualityTones[8][4] = {
             blockEnergy[b] += energy[f];
         }
         float norm = 0;
-        for (int pc = 0; pc < 12; pc++) { norm += blocks[b * 12 + pc]; totalChroma[pc] += blocks[b * 12 + pc]; }
-        if (norm > 0) for (int pc = 0; pc < 12; pc++) blocks[b * 12 + pc] /= norm;
+        for (int pc = 0; pc < 12; pc++) norm += blocks[b * 12 + pc];
+        if (norm > 0) {
+            for (int pc = 0; pc < 12; pc++) blocks[b * 12 + pc] /= norm;
+            // Key chroma sums normalized blocks: every 0.25s votes
+            // equally instead of the loudest section owning the key.
+            for (int pc = 0; pc < 12; pc++) totalChroma[pc] += blocks[b * 12 + pc];
+        }
     }
     free(chroma); free(energy);
 
@@ -694,21 +710,51 @@ static const int kEZQualityTones[8][4] = {
     free(blocks); free(scores); free(dp); free(back); free(path);
     if (!segments.count) return nil;
 
-    // Key: Krumhansl-Schmuckler profiles against total chroma.
+    // Key: Krumhansl-Schmuckler profiles against total chroma,
+    // scored by Pearson correlation. A raw dot product is biased:
+    // the minor profile sums higher than the major one, so diffuse
+    // full-mix chroma scored "minor" almost regardless of the song
+    // (C major and Eb major both came out A#m, Bb came out Dm).
     static const float majorProfile[12] = {6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88};
     static const float minorProfile[12] = {6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17};
-    float bestScore = -1e9; int bestRoot = 0; BOOL bestMinor = NO;
-    for (int root = 0; root < 12; root++) {
-        float maj = 0, min = 0;
-        for (int pc = 0; pc < 12; pc++) {
-            maj += totalChroma[(root + pc) % 12] * majorProfile[pc];
-            min += totalChroma[(root + pc) % 12] * minorProfile[pc];
-        }
-        if (maj > bestScore) { bestScore = maj; bestRoot = root; bestMinor = NO; }
-        if (min > bestScore) { bestScore = min; bestRoot = root; bestMinor = YES; }
+    float chromaMean = 0;
+    for (int pc = 0; pc < 12; pc++) chromaMean += totalChroma[pc];
+    chromaMean /= 12;
+    float chromaVar = 0;
+    for (int pc = 0; pc < 12; pc++) {
+        float d = totalChroma[pc] - chromaMean;
+        chromaVar += d * d;
     }
-    NSString *key = [NSString stringWithFormat:@"%@%@",
-        EZNoteNames()[bestRoot], bestMinor ? @"m" : @""];
+    float bestScore = -2; int bestRoot = 0; BOOL bestMinor = NO;
+    for (int root = 0; root < 12; root++) {
+        const float *profiles[2] = {majorProfile, minorProfile};
+        for (int minor = 0; minor < 2; minor++) {
+            const float *profile = profiles[minor];
+            float profileMean = 0;
+            for (int pc = 0; pc < 12; pc++) profileMean += profile[pc];
+            profileMean /= 12;
+            float cov = 0, profileVar = 0;
+            for (int pc = 0; pc < 12; pc++) {
+                float pd = profile[pc] - profileMean;
+                cov += (totalChroma[(root + pc) % 12] - chromaMean) * pd;
+                profileVar += pd * pd;
+            }
+            float denom = sqrtf(chromaVar * profileVar);
+            float score = denom > 0 ? cov / denom : -2;
+            if (score > bestScore) {
+                bestScore = score; bestRoot = root; bestMinor = minor == 1;
+            }
+        }
+    }
+    // Conventional enharmonic key names: Eb/Bb/Ab, not D#/A#/G#.
+    static NSString *const majorKeyNames[12] = {
+        @"C", @"Db", @"D", @"Eb", @"E", @"F",
+        @"F#", @"G", @"Ab", @"A", @"Bb", @"B"};
+    static NSString *const minorKeyNames[12] = {
+        @"Cm", @"C#m", @"Dm", @"Ebm", @"Em", @"Fm",
+        @"F#m", @"Gm", @"G#m", @"Am", @"Bbm", @"Bm"};
+    NSString *key = bestMinor ? minorKeyNames[bestRoot]
+                              : majorKeyNames[bestRoot];
 
     // Tempo: autocorrelation of block-energy onsets, 60-180 BPM.
     double tempo = 0;
