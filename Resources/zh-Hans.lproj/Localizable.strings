@@ -3009,6 +3009,11 @@
 "EZMusicVideo.SavedInGallery" = "已保存到图库";
 "EZMusicVideo.FileMissing" = "视频文件已不在此设备上";
 "EZMusicVideo.StoppedChatChanged" = "[系统：对话已更改，音乐视频请求已停止。请在原对话中重新发送。]";
+"EZMusicVideo.ViewLog" = "查看场景日志";
+"EZMusicVideo.SceneLog" = "场景日志";
+"EZMusicVideo.ScenePrompts" = "场景提示词";
+"EZMusicVideo.NoSceneLog" = "此视频没有保存场景日志。";
+"EZMusicVideo.ShareLog" = "分享场景日志";
 
 "EZTTSEdit.SaveEdits" = "保存编辑";
 "EZTTSEdit.SaveAsNew" = "另存为新文件";

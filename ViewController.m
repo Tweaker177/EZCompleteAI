@@ -11451,6 +11451,20 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
 
 static double const kEZChatMusicVideoMaxRenderSeconds = 300;
 
+// Generated-scene image settings, shared by the generation request
+// and the persisted input log so the log can never claim settings
+// the request did not use.
+static NSString *const kEZMusicVideoImageModel = @"gpt-image-2.5-flare";
+static NSString *const kEZMusicVideoImageQuality = @"medium";
+static NSString *const kEZMusicVideoImageSize = @"1536x1024";
+static NSString *const kEZMusicVideoImageFormat = @"jpeg";
+static NSString *const kEZMusicVideoImageBackground = @"opaque";
+static NSString *const kEZMusicVideoImageModeration = @"low";
+static NSString *const kEZMusicVideoPromptSuffix =
+    @"Photorealistic cinematic music-video still. "
+    @"Absolutely no text, no words, no letters, no logos, "
+    @"no signage, no posters, no album artwork, no watermark.";
+
 /// Root-relative form for the persisted music-video input log: the
 /// exact gallery/attachment path the model picked, never a sandbox
 /// absolute path that changes between installs.
@@ -11837,10 +11851,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
     NSMutableArray<NSString *> *fullPrompts = [NSMutableArray array];
     for (NSString *prompt in prompts) {
         [fullPrompts addObject:[NSString stringWithFormat:
-            @"%@ Photorealistic cinematic music-video still. "
-            @"Absolutely no text, no words, no letters, no logos, "
-            @"no signage, no posters, no album artwork, no watermark.",
-            prompt]];
+            @"%@ %@", prompt, kEZMusicVideoPromptSuffix]];
     }
     // The deadline scales with the shortfall: at eight parallel
     // requests a large set needs many waves, and a fixed 15 minutes
@@ -11937,14 +11948,14 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
         NSDictionary *body = @{
             @"action": @"generate",
             @"client_request_id": clientRequestID,
-            @"model": @"gpt-image-2.5-flare",
+            @"model": kEZMusicVideoImageModel,
             @"prompt": fullPrompts[index],
             @"n": @1,
-            @"size": @"1536x1024",
-            @"quality": @"medium",
-            @"output_format": @"jpeg",
-            @"background": @"opaque",
-            @"moderation": @"low",
+            @"size": kEZMusicVideoImageSize,
+            @"quality": kEZMusicVideoImageQuality,
+            @"output_format": kEZMusicVideoImageFormat,
+            @"background": kEZMusicVideoImageBackground,
+            @"moderation": kEZMusicVideoImageModeration,
             @"suggested_filename": @"music-video-scene",
         };
         __block NSInteger retries = 0;
@@ -12414,6 +12425,19 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             @"lyric": [entry[@"lyric"] isKindOfClass:[NSString class]] ? entry[@"lyric"] : @"",
         }];
     }
+    // promptsToGenerate is filled model-first, then with synthesized
+    // remainder prompts; record which is which so a scene can be
+    // traced to who wrote its prompt.
+    NSMutableArray *generatePromptSources = [NSMutableArray array];
+    {
+        NSInteger modelPromptCount = MIN(
+            (NSInteger)modelGeneratePrompts.count,
+            (NSInteger)promptsToGenerate.count);
+        for (NSInteger i = 0; i < (NSInteger)promptsToGenerate.count; i++) {
+            [generatePromptSources addObject:
+                i < modelPromptCount ? @"model" : @"synthesized"];
+        }
+    }
     NSMutableDictionary *inputLog = [@{
         @"title": title ?: @"",
         @"artist": artist ?: @"",
@@ -12436,6 +12460,22 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
         @"excluded_visible_text": excludedVisibleText,
         @"timeline_requested": requestedTimeline,
         @"generate_prompts_requested": modelGeneratePrompts,
+        @"generate_prompts_used": promptsToGenerate,
+        @"generate_prompt_sources": generatePromptSources,
+        @"generate_prompt_suffix": promptsToGenerate.count
+            ? kEZMusicVideoPromptSuffix : @"",
+        @"generated_image_model": promptsToGenerate.count
+            ? kEZMusicVideoImageModel : @"",
+        @"generated_image_quality": promptsToGenerate.count
+            ? kEZMusicVideoImageQuality : @"",
+        @"generated_image_size": promptsToGenerate.count
+            ? kEZMusicVideoImageSize : @"",
+        @"generated_image_format": promptsToGenerate.count
+            ? kEZMusicVideoImageFormat : @"",
+        @"generated_image_background": promptsToGenerate.count
+            ? kEZMusicVideoImageBackground : @"",
+        @"generated_image_moderation": promptsToGenerate.count
+            ? kEZMusicVideoImageModeration : @"",
         @"needed_images": @(neededImages),
         @"estimated_seconds": @(estimatedSeconds),
         @"generated_image_count": @0,
@@ -13633,6 +13673,8 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         [cell configureWithTitle:msg[@"title"] ?: NSLocalizedString(@"EZMusicVideo.Title", nil)
                        videoPath:msg[@"videoPath"] ?: @""
                  durationSeconds:[msg[@"durationSeconds"] integerValue]
+                        inputLog:[msg[@"inputLog"] isKindOfClass:[NSDictionary class]]
+                            ? msg[@"inputLog"] : @{}
             presentingController:self];
         [self configureThreadSelectionDotForCell:cell indexPath:indexPath];
         return cell;

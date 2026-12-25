@@ -3009,6 +3009,11 @@
 "EZMusicVideo.SavedInGallery" = "محفوظ في معرضك";
 "EZMusicVideo.FileMissing" = "ملف الفيديو لم يعد على هذا الجهاز";
 "EZMusicVideo.StoppedChatChanged" = "[النظام: توقف طلب الفيديو الموسيقي لأن المحادثة تغيرت. أعد إرساله في المحادثة الأصلية.]";
+"EZMusicVideo.ViewLog" = "عرض سجل المشاهد";
+"EZMusicVideo.SceneLog" = "سجل المشاهد";
+"EZMusicVideo.ScenePrompts" = "مطالبات المشاهد";
+"EZMusicVideo.NoSceneLog" = "لم يتم حفظ سجل مشاهد لهذا الفيديو.";
+"EZMusicVideo.ShareLog" = "مشاركة سجل المشاهد";
 
 "EZTTSEdit.SaveEdits" = "حفظ التعديلات";
 "EZTTSEdit.SaveAsNew" = "حفظ كجديد";

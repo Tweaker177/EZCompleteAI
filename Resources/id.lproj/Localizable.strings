@@ -3024,6 +3024,11 @@
 "EZMusicVideo.SavedInGallery" = "Tersimpan di galeri Anda";
 "EZMusicVideo.FileMissing" = "File video tidak lagi di perangkat ini";
 "EZMusicVideo.StoppedChatChanged" = "[Sistem: Permintaan video musik berhenti karena percakapan berubah. Kirim ulang di chat asli.]";
+"EZMusicVideo.ViewLog" = "Lihat log adegan";
+"EZMusicVideo.SceneLog" = "Log Adegan";
+"EZMusicVideo.ScenePrompts" = "Prompt adegan";
+"EZMusicVideo.NoSceneLog" = "Tidak ada log adegan yang tersimpan untuk video ini.";
+"EZMusicVideo.ShareLog" = "Bagikan log adegan";
 
 "EZTTSEdit.SaveEdits" = "Simpan editan";
 "EZTTSEdit.SaveAsNew" = "Simpan sebagai Baru";

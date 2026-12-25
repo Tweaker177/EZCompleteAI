@@ -3011,6 +3011,11 @@
 "EZMusicVideo.SavedInGallery" = "Enregistré dans votre galerie";
 "EZMusicVideo.FileMissing" = "Le fichier vidéo n'est plus sur cet appareil";
 "EZMusicVideo.StoppedChatChanged" = "[Système : Demande de clip musical arrêtée car la conversation a changé. Renvoyez-la dans la conversation d'origine.]";
+"EZMusicVideo.ViewLog" = "Voir le journal des scènes";
+"EZMusicVideo.SceneLog" = "Journal des scènes";
+"EZMusicVideo.ScenePrompts" = "Invites de scène";
+"EZMusicVideo.NoSceneLog" = "Aucun journal de scènes n'a été enregistré pour cette vidéo.";
+"EZMusicVideo.ShareLog" = "Partager le journal des scènes";
 
 "EZTTSEdit.SaveEdits" = "Enregistrer les modifications";
 "EZTTSEdit.SaveAsNew" = "Enregistrer comme nouveau";
