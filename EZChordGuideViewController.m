@@ -309,7 +309,7 @@ static const int kEZQualityTones[8][4] = {
 }
 
 - (void)setAudioURL:(NSURL *)url {
-    self.audioURL = url;
+    _audioURL = url;
     self.fileLabel.text = url.lastPathComponent;
     if (!self.songField.text.length) {
         self.songField.text = url.lastPathComponent.stringByDeletingPathExtension;
@@ -1049,7 +1049,7 @@ static const int kEZQualityTones[8][4] = {
             [line drawAtPoint:CGPointMake(48, y) withAttributes:attrs];
             y += 15;
         }
-    }];
+    } error:nil];
     UIActivityViewController *share = [[UIActivityViewController alloc]
         initWithActivityItems:@[pdfURL, txtURL] applicationActivities:nil];
     share.popoverPresentationController.sourceView = self.view;
