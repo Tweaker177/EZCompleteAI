@@ -11341,7 +11341,6 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
 // through the same priced generate route as create_music). Attaching
 // audio never transcribes it.
 
-static NSInteger const kEZChatMusicVideoMaxImages = 60;
 static double const kEZChatMusicVideoMaxRenderSeconds = 300;
 
 /// Root-relative form for the persisted music-video input log: the
@@ -12002,12 +12001,10 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
         @"jpg", @"jpeg", @"png", @"heic", @"gif", @"webp", @"tiff", @"bmp",
         @"mp4", @"mov", @"m4v"]];
     for (id rawPath in imagePaths) {
-        if (sources.count >= (NSUInteger)kEZChatMusicVideoMaxImages) break;
         if (![rawPath isKindOfClass:[NSString class]]) continue;
         NSString *path = rawPath;
         if ([path isEqualToString:@"attached"]) {
             for (NSString *attachedPath in self.ez_turnImagePaths) {
-                if (sources.count >= (NSUInteger)kEZChatMusicVideoMaxImages) break;
                 if ([[NSFileManager defaultManager] fileExistsAtPath:attachedPath] &&
                     ![sources containsObject:attachedPath]) {
                     [sources addObject:attachedPath];
@@ -12048,7 +12045,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
     NSArray *rawTimeline = [request[@"timeline"] isKindOfClass:[NSArray class]]
         ? request[@"timeline"] : @[];
     for (NSDictionary *entry in rawTimeline) {
-        if (timeline.count >= 180 || ![entry isKindOfClass:[NSDictionary class]]) continue;
+        if (![entry isKindOfClass:[NSDictionary class]]) continue;
         NSString *path = [entry[@"path"] isKindOfClass:[NSString class]] ? entry[@"path"] : nil;
         NSString *absolute = nil;
         if ([path isEqualToString:@"attached"]) {
@@ -12153,7 +12150,6 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                 [modelGeneratePrompts addObject:
                     prompt.length > 1000 ? [prompt substringToIndex:1000] : prompt];
             }
-            if (modelGeneratePrompts.count >= (NSUInteger)kEZChatMusicVideoMaxImages) break;
         }
     }
     double estimatedSeconds = 0;
@@ -12186,7 +12182,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
     if (secondsPerImage <= 0) secondsPerImage = 4;
     secondsPerImage = MAX(1.0, MIN(6.0, secondsPerImage));
     NSInteger neededImages = (NSInteger)ceil(estimatedSeconds / secondsPerImage);
-    neededImages = MAX(1, MIN(kEZChatMusicVideoMaxImages, neededImages));
+    neededImages = MAX(1, neededImages);
     NSInteger shortfall = neededImages - (NSInteger)sources.count;
     NSMutableArray<NSString *> *promptsToGenerate = [NSMutableArray array];
     if (shortfall > 0) {
@@ -12248,10 +12244,22 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
     // Exact title for the on-video card: the model's title, else the
     // track's own file name (never an invented title or artist).
     if (!title.length) {
-        NSString *audioName = [request[@"audio_path"] isKindOfClass:[NSString class]]
-            ? [request[@"audio_path"] lastPathComponent] : @"";
-        if (!audioName.length && self.ez_turnAudioPath.length) {
-            audioName = self.ez_turnAudioPath.lastPathComponent;
+        // Only the selected source may name the title card: an
+        // unrelated attachment must never title a library or
+        // generated track.
+        NSString *audioName = @"";
+        if ([audioSource isEqualToString:@"attached"]) {
+            audioName = self.ez_turnAudioPath.lastPathComponent ?: @"";
+        } else if ([audioSource isEqualToString:@"library"]) {
+            if ([request[@"audio_path"] isKindOfClass:[NSString class]] &&
+                [request[@"audio_path"] length]) {
+                audioName = [request[@"audio_path"] lastPathComponent];
+            } else if ([request[@"music_entry_id"] isKindOfClass:[NSString class]] &&
+                       [request[@"music_entry_id"] length]) {
+                NSURL *localURL = [[EZMusicLibraryManager sharedManager]
+                    localSongURLForEntryID:request[@"music_entry_id"]];
+                audioName = localURL.lastPathComponent ?: @"";
+            }
         }
         title = audioName.stringByDeletingPathExtension ?: @"";
     }
