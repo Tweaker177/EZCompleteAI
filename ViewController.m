@@ -11948,8 +11948,16 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             @"suggested_filename": @"music-video-scene",
         };
         __block NSInteger retries = 0;
+        // Recursive poll/retry without a retain cycle: attempt only
+        // weakly references itself. Each invocation takes a strong
+        // local copy, and the in-flight completion (then the
+        // dispatch_after block) retains that copy, so the chain
+        // stays alive exactly until a terminal path releases it.
         __block void (^attempt)(NSDictionary *, NSInteger);
+        __block __weak void (^weakAttempt)(NSDictionary *, NSInteger);
         attempt = ^(NSDictionary *postBody, NSInteger pollCount) {
+            void (^strongAttempt)(NSDictionary *, NSInteger) =
+                weakAttempt;
             post(postBody, ^(NSDictionary *json, NSInteger status) {
                 NSString *state =
                     [json[@"status"] isKindOfClass:[NSString class]]
@@ -11974,7 +11982,8 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                             (int64_t)(10 * NSEC_PER_SEC)),
                         dispatch_get_main_queue(), ^{
                         BOOL repost = pollCount > 0 && pollCount % 4 == 0;
-                        attempt(repost ? body
+                        if (!strongAttempt) { itemDone(); return; }
+                        strongAttempt(repost ? body
                             : @{@"action": @"status",
                                 @"client_request_id": clientRequestID},
                             pollCount + 1);
@@ -12035,7 +12044,8 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                         dispatch_time(DISPATCH_TIME_NOW,
                             (int64_t)(5 * NSEC_PER_SEC)),
                         dispatch_get_main_queue(), ^{
-                        attempt(body, 0);
+                        if (!strongAttempt) { itemDone(); return; }
+                        strongAttempt(body, 0);
                     });
                     return;
                 }
@@ -12049,6 +12059,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                 itemDone();
             });
         };
+        weakAttempt = attempt;
         attempt(body, 0);
     };
 
