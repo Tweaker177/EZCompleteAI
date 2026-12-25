@@ -3142,3 +3142,17 @@
 "EZChordGuide.Strum" = "Gratte";
 "EZChordGuide.Arpeggio" = "Arpège";
 "EZChordGuide.Fingering" = "Doigté";
+"EZChordGuide.MenuHistory" = "Historique";
+"EZChordGuide.HistoryIntro" = "Les chansons que vous transcrivez sont enregistrées ici avec leur audio, pour rouvrir un guide sans l’analyser à nouveau.";
+"EZChordGuide.HistoryEmpty" = "Aucun guide enregistré pour le moment. Créez un guide et il apparaîtra ici.";
+"EZChordGuide.HistoryOpen" = "Ouvrir";
+"EZChordGuide.HistoryDelete" = "Supprimer";
+"EZChordGuide.HistoryConfirmDelete" = "Supprimer le guide";
+"EZChordGuide.HistoryCancel" = "Annuler";
+"EZChordGuide.HistoryDeleteMessage" = "Supprimer « %@ » et son audio enregistré ?";
+"EZChordGuide.HistoryLoaded" = "Guide enregistré chargé — audio et accords restaurés.";
+"EZChordGuide.HistoryLoadFailed" = "Impossible de charger ce guide enregistré.";
+"EZChordGuide.HistorySaveFailed" = "Le guide est prêt, mais il n’a pas pu être enregistré dans l’historique.";
+"EZChordGuide.HistorySaved" = "Enregistré dans l’historique.";
+"EZChordGuide.HistorySavedAudio" = "Audio enregistré";
+"EZChordGuide.HistoryDeleteFailed" = "Impossible de supprimer ce guide enregistré.";

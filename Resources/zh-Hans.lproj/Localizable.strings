@@ -3140,3 +3140,17 @@
 "EZChordGuide.Strum" = "扫弦";
 "EZChordGuide.Arpeggio" = "琶音";
 "EZChordGuide.Fingering" = "指法";
+"EZChordGuide.MenuHistory" = "历史记录";
+"EZChordGuide.HistoryIntro" = "你转录的歌曲会连同音频保存在这里，这样无需重新分析即可再次打开指南。";
+"EZChordGuide.HistoryEmpty" = "尚无已保存的指南。创建指南后，它会显示在这里。";
+"EZChordGuide.HistoryOpen" = "打开";
+"EZChordGuide.HistoryDelete" = "删除";
+"EZChordGuide.HistoryConfirmDelete" = "删除指南";
+"EZChordGuide.HistoryCancel" = "取消";
+"EZChordGuide.HistoryDeleteMessage" = "删除“%@”及其保存的音频吗？";
+"EZChordGuide.HistoryLoaded" = "已载入保存的指南 — 音频和和弦已恢复。";
+"EZChordGuide.HistoryLoadFailed" = "无法载入该保存的指南。";
+"EZChordGuide.HistorySaveFailed" = "指南已准备好，但无法保存到历史记录。";
+"EZChordGuide.HistorySaved" = "已保存到历史记录。";
+"EZChordGuide.HistorySavedAudio" = "已保存的音频";
+"EZChordGuide.HistoryDeleteFailed" = "无法删除该保存的指南。";

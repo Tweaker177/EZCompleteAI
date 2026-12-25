@@ -3155,3 +3155,17 @@
 "EZChordGuide.Strum" = "스트럼";
 "EZChordGuide.Arpeggio" = "아르페지오";
 "EZChordGuide.Fingering" = "운지";
+"EZChordGuide.MenuHistory" = "기록";
+"EZChordGuide.HistoryIntro" = "전사한 곡은 오디오와 함께 여기에 저장되므로 다시 분석하지 않고 가이드를 다시 열 수 있습니다.";
+"EZChordGuide.HistoryEmpty" = "저장된 가이드가 아직 없습니다. 가이드를 만들면 여기에 표시됩니다.";
+"EZChordGuide.HistoryOpen" = "열기";
+"EZChordGuide.HistoryDelete" = "삭제";
+"EZChordGuide.HistoryConfirmDelete" = "가이드 삭제";
+"EZChordGuide.HistoryCancel" = "취소";
+"EZChordGuide.HistoryDeleteMessage" = "“%@”와 저장된 오디오를 삭제할까요?";
+"EZChordGuide.HistoryLoaded" = "저장된 가이드를 불러왔습니다 — 오디오와 코드가 복원되었습니다.";
+"EZChordGuide.HistoryLoadFailed" = "그 저장된 가이드를 불러올 수 없습니다.";
+"EZChordGuide.HistorySaveFailed" = "가이드는 준비되었지만 기록에 저장할 수 없습니다.";
+"EZChordGuide.HistorySaved" = "기록에 저장했습니다.";
+"EZChordGuide.HistorySavedAudio" = "저장된 오디오";
+"EZChordGuide.HistoryDeleteFailed" = "그 저장된 가이드를 삭제할 수 없습니다.";

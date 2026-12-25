@@ -2,8 +2,9 @@
 // "How to play X on Y": on-device chord analysis (chroma template
 // matching + Viterbi smoothing — a prototype, not BTC/Basic Pitch
 // yet), optional Whisper lyrics, skill/comfort shaping, play-along
-// with speed + key transpose, PDF/text export. Analysis is free and
-// local; only the optional lyric transcription uses coins.
+// with speed + key transpose, PDF/text export, and a History tab
+// that saves each guide with its audio for reopening. Analysis is
+// free and local; only the optional lyric transcription uses coins.
 
 #import "EZChordGuideViewController.h"
 #import "EZTheme.h"
@@ -29,7 +30,7 @@ static const int kEZQualityTones[8][4] = {
     {0, 4, 8, -1}, {0, 5, 7, -1},
 };
 
-@interface EZChordGuideViewController () <UIDocumentPickerDelegate, UITextFieldDelegate, UIPickerViewDelegate, UIPickerViewDataSource>
+@interface EZChordGuideViewController () <UIDocumentPickerDelegate, UITextFieldDelegate, UITextViewDelegate, UIPickerViewDelegate, UIPickerViewDataSource>
 @property (nonatomic, strong) UIScrollView *scrollView;
 @property (nonatomic, strong) UIStackView *stack;
 @property (nonatomic, strong) UITextField *songField;
@@ -66,11 +67,20 @@ static const int kEZQualityTones[8][4] = {
 @property (nonatomic, strong) NSTimer *tickTimer;
 @property (nonatomic, strong) AVAudioRecorder *recorder;
 @property (nonatomic, assign) BOOL analyzing;
-// Tuner + Chord Workshop
-@property (nonatomic, strong) UISegmentedControl *menuControl;
+@property (nonatomic, assign) NSUInteger analysisGeneration;
+// Menu, Tuner, Chord Workshop, History
+@property (nonatomic, strong) NSArray<UIButton *> *menuButtons;
+@property (nonatomic, assign) NSInteger selectedTab;
 @property (nonatomic, strong) NSArray<UIView *> *guideSubviews;
 @property (nonatomic, strong) UIStackView *tunerStack;
 @property (nonatomic, strong) UIStackView *workshopStack;
+@property (nonatomic, strong) UIStackView *historyStack;
+@property (nonatomic, strong) UIStackView *historyListStack;
+@property (nonatomic, strong) UILabel *historyStatusLabel;
+@property (nonatomic, strong) NSArray<NSDictionary *> *historyEntries;
+@property (nonatomic, copy) NSString *pendingDeleteHistoryID;
+@property (nonatomic, copy) NSString *currentHistoryID;
+@property (nonatomic, assign) BOOL historySaveScheduled;
 @property (nonatomic, strong) NSArray<UIButton *> *stringButtons;
 @property (nonatomic, strong) UILabel *tunerNoteLabel;
 @property (nonatomic, strong) UILabel *tunerDirectionLabel;
@@ -127,6 +137,8 @@ static const int kEZQualityTones[8][4] = {
     self.songField.backgroundColor = [EZTheme cardColor];
     self.songField.layer.cornerRadius = 10;
     self.songField.delegate = self;
+    [self.songField addTarget:self action:@selector(songFieldChanged)
+             forControlEvents:UIControlEventEditingChanged];
     self.songField.leftView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 12, 1)];
     self.songField.leftViewMode = UITextFieldViewModeAlways;
     [self.songField.heightAnchor constraintEqualToConstant:46].active = YES;
@@ -181,6 +193,7 @@ static const int kEZQualityTones[8][4] = {
     self.lyricsInput.textColor = [EZTheme primaryTextColor];
     self.lyricsInput.layer.cornerRadius = 10;
     self.lyricsInput.font = [UIFont systemFontOfSize:15];
+    self.lyricsInput.delegate = self;
     [self.lyricsInput.heightAnchor constraintEqualToConstant:80].active = YES;
     [self.stack addArrangedSubview:self.lyricsInput];
 
@@ -284,6 +297,7 @@ static const int kEZQualityTones[8][4] = {
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
     if (self.isBeingDismissed || self.isMovingFromParentViewController) {
+        [self flushScheduledHistorySave];
         [self stopPlayback];
         [self stopTuner];
         [self.hitPlayer stop];
@@ -341,6 +355,7 @@ static const int kEZQualityTones[8][4] = {
 }
 
 - (void)closeTapped {
+    [self flushScheduledHistorySave];
     [self stopPlayback];
     [self stopTuner];
     [self.hitPlayer stop];
@@ -361,6 +376,14 @@ static const int kEZQualityTones[8][4] = {
     return YES;
 }
 
+- (void)songFieldChanged {
+    [self scheduleHistorySave];
+}
+
+- (void)textViewDidChange:(UITextView *)textView {
+    if (textView == self.lyricsInput) [self scheduleHistorySave];
+}
+
 #pragma mark - Input
 
 - (void)pickAudio {
@@ -378,6 +401,13 @@ static const int kEZQualityTones[8][4] = {
 }
 
 - (void)setAudioURL:(NSURL *)url {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                             selector:@selector(saveCurrentGuideToHistory)
+                                               object:nil];
+    self.historySaveScheduled = NO;
+    self.currentHistoryID = nil;
+    self.analysisGeneration++;
+    self.analyzing = NO;
     _audioURL = url;
     self.fileLabel.text = url.lastPathComponent;
     if (!self.songField.text.length) {
@@ -449,6 +479,7 @@ static const int kEZQualityTones[8][4] = {
     self.analyzing = YES;
     self.statusLabel.text = EZCG(@"EZChordGuide.Analyzing", @"Listening for chords…");
     NSURL *url = self.audioURL;
+    NSUInteger generation = ++self.analysisGeneration;
     BOOL wantWhisper = self.whisperSwitch.isOn && !self.lyricsInput.text.length;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSDictionary *result = [self analyzeAudioURL:url];
@@ -456,6 +487,7 @@ static const int kEZQualityTones[8][4] = {
             // A different file picked mid-analysis supersedes this
             // run; applying its result (or transcribing its audio)
             // would charge for a file the user already replaced.
+            if (generation != self.analysisGeneration) return;
             if (![url isEqual:self.audioURL]) {
                 self.analyzing = NO;
                 return;
@@ -479,6 +511,7 @@ static const int kEZQualityTones[8][4] = {
                 // transcription while the first was still running.
                 self.statusLabel.text = EZCG(@"EZChordGuide.Transcribing", @"Transcribing lyrics…");
                 [self transcribeLyricsForURL:url completion:^{
+                    if (generation != self.analysisGeneration) return;
                     if (![url isEqual:self.audioURL]) {
                         self.analyzing = NO;
                         return;
@@ -498,6 +531,7 @@ static const int kEZQualityTones[8][4] = {
     self.statusLabel.text = EZCG(@"EZChordGuide.Done",
         @"Guide ready. Chord detection is a prototype — trust your ear where it disagrees.");
     [self rebuildGuide];
+    [self saveCurrentGuideToHistory];
 }
 
 // Chroma per 0.25s -> template scores -> Viterbi smoothing.
@@ -1004,6 +1038,7 @@ static const int kEZQualityTones[8][4] = {
 
 - (void)settingsChanged {
     if (self.segments.count) [self rebuildGuide];
+    [self scheduleHistorySave];
 }
 
 #pragma mark - Play along
@@ -1019,6 +1054,7 @@ static const int kEZQualityTones[8][4] = {
     }
     self.playbackRate = self.speedSlider.value;
     if (self.timePitch) self.timePitch.rate = self.speedSlider.value;
+    [self scheduleHistorySave];
 }
 
 - (void)keyChanged {
@@ -1030,6 +1066,7 @@ static const int kEZQualityTones[8][4] = {
             EZCG(@"EZChordGuide.Semitones", @"semitones")];
     if (self.timePitch) self.timePitch.pitch = semis * 100;
     if (self.segments.count) [self rebuildGuide];
+    [self scheduleHistorySave];
 }
 
 - (void)showPlaybackFailed {
@@ -1148,9 +1185,9 @@ static const int kEZQualityTones[8][4] = {
 - (void)engineConfigurationChanged:(NSNotification *)note {
     if (note.object == self.tunerEngine) {
         [self stopTuner];
-        if (self.menuControl.selectedSegmentIndex == 1 && self.view.window) {
+        if (self.selectedTab == 1 && self.view.window) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                if (self.menuControl.selectedSegmentIndex == 1) {
+                if (self.selectedTab == 1) {
                     [self beginTunerEngine];
                 }
             });
@@ -1297,16 +1334,37 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 
 - (void)buildTunerAndWorkshop {
     self.guideSubviews = [self.stack.arrangedSubviews copy];
-    self.menuControl = [[UISegmentedControl alloc] initWithItems:@[
+    self.historyEntries = @[];
+    // Four full tab names do not fit one segmented row in every
+    // locale without truncating, so the tabs are a two-by-two grid
+    // whose labels can wrap to a second line at full size.
+    NSArray<NSString *> *tabTitles = @[
         EZCG(@"EZChordGuide.MenuGuide", @"Guide"),
         EZCG(@"EZChordGuide.MenuTuner", @"Guitar Tuner"),
-        EZCG(@"EZChordGuide.MenuWorkshop", @"Chord Workshop")]];
-    self.menuControl.selectedSegmentIndex = 0;
-    self.menuControl.apportionsSegmentWidthsByContent = YES;
-    [self styleSegmented:self.menuControl];
-    [self.menuControl addTarget:self action:@selector(menuChanged)
-               forControlEvents:UIControlEventValueChanged];
-    [self.stack insertArrangedSubview:self.menuControl atIndex:0];
+        EZCG(@"EZChordGuide.MenuWorkshop", @"Chord Workshop"),
+        EZCG(@"EZChordGuide.MenuHistory", @"History")];
+    NSMutableArray<UIButton *> *menuButtons = [NSMutableArray array];
+    UIStackView *menuStack = [self sectionStack];
+    menuStack.spacing = 10;
+    for (NSInteger row = 0; row < 2; row++) {
+        UIStackView *rowStack = [self rowStack];
+        for (NSInteger col = 0; col < 2; col++) {
+            NSInteger index = row * 2 + col;
+            UIButton *button = [self button:tabTitles[index]
+                                     action:@selector(menuButtonTapped:)];
+            button.tag = index;
+            button.titleLabel.numberOfLines = 2;
+            button.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+            button.titleLabel.font = [UIFont boldSystemFontOfSize:15];
+            [rowStack addArrangedSubview:button];
+            [menuButtons addObject:button];
+        }
+        [menuStack addArrangedSubview:rowStack];
+    }
+    self.menuButtons = menuButtons;
+    self.selectedTab = 0;
+    [self updateMenuButtons];
+    [self.stack insertArrangedSubview:menuStack atIndex:0];
 
     // --- Guitar Tuner ---
     self.tunerStack = [self sectionStack];
@@ -1397,13 +1455,43 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     self.workshopStack.hidden = YES;
     [self.stack addArrangedSubview:self.workshopStack];
     [self updateWorkshop];
+
+    // --- History ---
+    self.historyStack = [self sectionStack];
+    [self labelInStack:self.historyStack
+                  text:EZCG(@"EZChordGuide.HistoryIntro",
+                      @"Songs you transcribe are saved here with their audio, so you can reopen a guide without analyzing it again.")
+                  size:15 color:[EZTheme secondaryTextColor]];
+    self.historyStatusLabel = [self labelInStack:self.historyStack text:@""
+                                            size:14 color:[EZTheme secondaryTextColor]];
+    self.historyListStack = [self sectionStack];
+    [self.historyStack addArrangedSubview:self.historyListStack];
+    self.historyStack.hidden = YES;
+    [self.stack addArrangedSubview:self.historyStack];
 }
 
-- (void)menuChanged {
-    NSInteger tab = self.menuControl.selectedSegmentIndex;
+- (void)updateMenuButtons {
+    for (UIButton *button in self.menuButtons) {
+        BOOL selected = (button.tag == self.selectedTab);
+        [button setBackgroundImage:selected ? [EZTheme primaryGradientImage] : nil
+                          forState:UIControlStateNormal];
+        button.backgroundColor = selected ? [UIColor clearColor] : [EZTheme cardColor];
+        [button setTitleColor:selected ? [EZTheme userBubbleTextColor]
+                                       : [EZTheme goldColor]
+                     forState:UIControlStateNormal];
+    }
+}
+
+- (void)menuButtonTapped:(UIButton *)sender {
+    [self selectTab:sender.tag];
+}
+
+- (void)selectTab:(NSInteger)tab {
+    if (tab < 0 || tab > 3) return;
     [self.view endEditing:YES];
-    if (tab != 0) {
-        // Guide audio must not keep running behind the Tuner/Workshop
+    if (tab != 0 && self.selectedTab == 0) {
+        [self flushScheduledHistorySave];
+        // Guide audio must not keep running behind the other tabs
         // (its controls are hidden, and play-along would bleed into
         // the tuner microphone).
         if (self.recorder.isRecording) {
@@ -1414,9 +1502,12 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         }
         if (self.playing) [self togglePlay];
     }
+    self.selectedTab = tab;
+    [self updateMenuButtons];
     for (UIView *view in self.guideSubviews) view.hidden = (tab != 0);
     self.tunerStack.hidden = (tab != 1);
     self.workshopStack.hidden = (tab != 2);
+    self.historyStack.hidden = (tab != 3);
     if (tab != 1) [self stopTuner];
     if (tab == 0) {
         self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
@@ -1426,6 +1517,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     } else {
         self.navigationItem.rightBarButtonItem = nil;
     }
+    if (tab == 3) [self refreshHistory];
     self.scrollView.contentOffset = CGPointZero;
 }
 
@@ -1572,7 +1664,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
             // Permission callbacks are async even when already
             // granted; the user may have left the Tuner tab (or the
             // screen) by the time this lands.
-            if (weakSelf.menuControl.selectedSegmentIndex != 1 ||
+            if (weakSelf.selectedTab != 1 ||
                 !weakSelf.view.window) return;
             [weakSelf beginTunerEngine];
         });
@@ -1581,7 +1673,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 
 - (void)beginTunerEngine {
     if (self.tunerEngine.isRunning) return;
-    if (self.menuControl.selectedSegmentIndex != 1 || !self.view.window) return;
+    if (self.selectedTab != 1 || !self.view.window) return;
     [self stopTuner];
     AVAudioSession *session = [AVAudioSession sharedInstance];
     NSError *error = nil;
@@ -1891,6 +1983,646 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 - (void)workshopStrum { [self workshopPlayWithStagger:0.045]; }
 - (void)workshopArpeggio { [self workshopPlayWithStagger:0.24]; }
 
+
+#pragma mark - History
+
+- (dispatch_queue_t)historyQueue {
+    static dispatch_queue_t queue;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        queue = dispatch_queue_create("com.i0stweak3r.ezcompleteai.chord-history",
+                                      DISPATCH_QUEUE_SERIAL);
+    });
+    return queue;
+}
+
+- (NSURL *)historyDirectoryURL {
+    NSURL *documents = [[NSFileManager defaultManager]
+        URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
+    return [documents URLByAppendingPathComponent:@"EZChordGuides" isDirectory:YES];
+}
+
+- (BOOL)isValidHistoryID:(NSString *)historyID {
+    return historyID.length &&
+        [[NSUUID alloc] initWithUUIDString:historyID] != nil;
+}
+
+- (NSURL *)historyEntryURLForID:(NSString *)historyID {
+    return [[self historyDirectoryURL] URLByAppendingPathComponent:historyID
+                                                      isDirectory:YES];
+}
+
+- (NSDictionary *)historyDictionaryAtURL:(NSURL *)url {
+    NSData *data = [NSData dataWithContentsOfURL:url];
+    if (!data.length) return nil;
+    id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    return [json isKindOfClass:[NSDictionary class]] ? json : nil;
+}
+
+- (BOOL)writeHistoryDictionary:(NSDictionary *)dictionary toURL:(NSURL *)url {
+    if (![NSJSONSerialization isValidJSONObject:dictionary]) return NO;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:dictionary
+                                                   options:0 error:nil];
+    return data.length &&
+        [data writeToURL:url options:NSDataWritingAtomic error:nil];
+}
+
+- (BOOL)historyNumber:(id)value doubleValue:(double *)outValue {
+    if (![value isKindOfClass:[NSNumber class]]) return NO;
+    double number = [value doubleValue];
+    if (!isfinite(number)) return NO;
+    if (outValue) *outValue = number;
+    return YES;
+}
+
+- (NSInteger)historyInteger:(id)value fallback:(NSInteger)fallback
+                        min:(NSInteger)min max:(NSInteger)max {
+    double number = 0;
+    if (![self historyNumber:value doubleValue:&number]) return fallback;
+    return MAX(min, MIN(max, (NSInteger)lround(number)));
+}
+
+// The History list reads only this small metadata file per entry.
+// The full guide (segments, lyrics, audio) is parsed on open.
+- (NSDictionary *)historyMetadataForID:(NSString *)historyID {
+    NSURL *url = [[self historyEntryURLForID:historyID]
+        URLByAppendingPathComponent:@"metadata.json"];
+    NSDictionary *raw = [self historyDictionaryAtURL:url];
+    double createdAt = 0;
+    if (!raw || ![self historyNumber:raw[@"createdAt"] doubleValue:&createdAt] ||
+        createdAt <= 0) {
+        return nil;
+    }
+    NSString *title = [raw[@"title"] isKindOfClass:[NSString class]]
+        ? [raw[@"title"] stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
+    if (!title.length) title = EZCG(@"EZChordGuide.Untitled", @"Untitled Song");
+    NSString *key = [raw[@"detectedKey"] isKindOfClass:[NSString class]]
+        ? raw[@"detectedKey"] : @"";
+    double tempo = 0;
+    double duration = 0;
+    [self historyNumber:raw[@"detectedTempo"] doubleValue:&tempo];
+    [self historyNumber:raw[@"duration"] doubleValue:&duration];
+    return @{
+        @"id": historyID,
+        @"createdAt": @(createdAt),
+        @"title": title,
+        @"instrument": @([self historyInteger:raw[@"instrument"]
+                                      fallback:0 min:0 max:5]),
+        @"detectedKey": key,
+        @"detectedTempo": @(MAX(0, tempo)),
+        @"duration": @(MAX(0, duration)),
+    };
+}
+
+- (NSDictionary *)historyGuideForID:(NSString *)historyID {
+    NSURL *entryURL = [self historyEntryURLForID:historyID];
+    NSDictionary *raw = [self historyDictionaryAtURL:
+        [entryURL URLByAppendingPathComponent:@"guide.json"]];
+    double version = 0;
+    if (!raw || ![self historyNumber:raw[@"version"] doubleValue:&version] ||
+        version != 1) {
+        return nil;
+    }
+    if (![raw[@"segments"] isKindOfClass:[NSArray class]]) return nil;
+    NSMutableArray<NSDictionary *> *segments = [NSMutableArray array];
+    for (id item in raw[@"segments"]) {
+        if (![item isKindOfClass:[NSDictionary class]]) continue;
+        double start = 0, end = 0, root = 0, quality = 0, confidence = 0;
+        if (![self historyNumber:item[@"start"] doubleValue:&start] ||
+            ![self historyNumber:item[@"end"] doubleValue:&end] ||
+            ![self historyNumber:item[@"root"] doubleValue:&root] ||
+            ![self historyNumber:item[@"quality"] doubleValue:&quality] ||
+            start < 0 || end <= start ||
+            root < 0 || root > 11 || quality < 0 || quality > 7) {
+            continue;
+        }
+        [self historyNumber:item[@"confidence"] doubleValue:&confidence];
+        [segments addObject:@{
+            @"start": @(start), @"end": @(end),
+            @"root": @((NSInteger)lround(root)),
+            @"quality": @((NSInteger)lround(quality)),
+            @"confidence": @(MAX(0, MIN(1, confidence))),
+        }];
+    }
+    if (!segments.count) return nil;
+
+    NSMutableArray<NSDictionary *> *lyricLines = [NSMutableArray array];
+    if ([raw[@"lyricLines"] isKindOfClass:[NSArray class]]) {
+        for (id item in raw[@"lyricLines"]) {
+            if (![item isKindOfClass:[NSDictionary class]] ||
+                ![item[@"text"] isKindOfClass:[NSString class]]) {
+                continue;
+            }
+            double start = 0;
+            if (![self historyNumber:item[@"start"] doubleValue:&start] ||
+                start < 0) {
+                continue;
+            }
+            [lyricLines addObject:@{@"start": @(start), @"text": item[@"text"]}];
+        }
+    }
+
+    NSString *audioFileName = [raw[@"audioFileName"] isKindOfClass:[NSString class]]
+        ? raw[@"audioFileName"].lastPathComponent : @"";
+    if (!audioFileName.length || [audioFileName isEqualToString:@"."] ||
+        [audioFileName isEqualToString:@".."]) {
+        return nil;
+    }
+    NSURL *audioURL = [entryURL URLByAppendingPathComponent:audioFileName];
+    NSDictionary *attributes = [[NSFileManager defaultManager]
+        attributesOfItemAtPath:audioURL.path error:nil];
+    NSNumber *fileSize = attributes[NSFileSize];
+    if (![fileSize isKindOfClass:[NSNumber class]] ||
+        fileSize.unsignedLongLongValue == 0) {
+        return nil;
+    }
+    AVAudioFile *audioFile = [[AVAudioFile alloc] initForReading:audioURL error:nil];
+    if (!audioFile || audioFile.length == 0) return nil;
+
+    NSString *title = [raw[@"title"] isKindOfClass:[NSString class]]
+        ? [raw[@"title"] stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
+    if (!title.length) title = EZCG(@"EZChordGuide.Untitled", @"Untitled Song");
+    NSString *key = [raw[@"detectedKey"] isKindOfClass:[NSString class]]
+        ? raw[@"detectedKey"] : @"";
+    NSString *lyricsInput = [raw[@"lyricsInput"] isKindOfClass:[NSString class]]
+        ? raw[@"lyricsInput"] : @"";
+    double tempo = 0, duration = 0, speed = 1;
+    [self historyNumber:raw[@"detectedTempo"] doubleValue:&tempo];
+    [self historyNumber:raw[@"duration"] doubleValue:&duration];
+    [self historyNumber:raw[@"speed"] doubleValue:&speed];
+    return @{
+        @"id": historyID,
+        @"title": title,
+        @"instrument": @([self historyInteger:raw[@"instrument"]
+                                      fallback:0 min:0 max:5]),
+        @"skill": @([self historyInteger:raw[@"skill"] fallback:0 min:0 max:2]),
+        @"comfort": @([self historyInteger:raw[@"comfort"] fallback:0 min:0 max:2]),
+        @"transpose": @([self historyInteger:raw[@"transpose"]
+                                     fallback:0 min:-6 max:6]),
+        @"speed": @(MAX(0.5, MIN(1.25, speed))),
+        @"detectedKey": key,
+        @"detectedTempo": @(MAX(0, tempo)),
+        @"duration": @(MAX(0, duration)),
+        @"lyricsInput": lyricsInput,
+        @"whisper": @([raw[@"whisper"] isKindOfClass:[NSNumber class]] &&
+                      [raw[@"whisper"] boolValue]),
+        @"segments": segments,
+        @"lyricLines": lyricLines,
+        @"audioURL": audioURL,
+    };
+}
+
+- (void)scheduleHistorySave {
+    if (!self.currentHistoryID.length || !self.segments.count) return;
+    self.historySaveScheduled = YES;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                             selector:@selector(saveCurrentGuideToHistory)
+                                               object:nil];
+    [self performSelector:@selector(saveCurrentGuideToHistory)
+               withObject:nil afterDelay:0.8];
+}
+
+- (void)flushScheduledHistorySave {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                             selector:@selector(saveCurrentGuideToHistory)
+                                               object:nil];
+    if (!self.historySaveScheduled) return;
+    self.historySaveScheduled = NO;
+    [self saveCurrentGuideToHistory];
+}
+
+- (void)saveCurrentGuideToHistory {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                             selector:@selector(saveCurrentGuideToHistory)
+                                               object:nil];
+    self.historySaveScheduled = NO;
+    NSURL *sourceURL = self.audioURL;
+    if (!sourceURL || !self.segments.count) return;
+
+    NSString *existingID = [self isValidHistoryID:self.currentHistoryID]
+        ? self.currentHistoryID : nil;
+    NSString *historyID = existingID ?: [NSUUID UUID].UUIDString;
+    BOOL updating = existingID.length > 0;
+    NSString *title = [self.songField.text
+        stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (!title.length) title = EZCG(@"EZChordGuide.Untitled", @"Untitled Song");
+    NSString *extension = sourceURL.pathExtension.lowercaseString;
+    if (!extension.length || extension.length > 10 ||
+        [extension rangeOfCharacterFromSet:
+            [NSCharacterSet alphanumericCharacterSet].invertedSet].location != NSNotFound) {
+        extension = @"m4a";
+    }
+    NSString *audioFileName = [@"audio." stringByAppendingString:extension];
+    NSDictionary *guide = @{
+        @"version": @1,
+        @"title": title,
+        @"instrument": @([self instrument]),
+        @"skill": @([self skill]),
+        @"comfort": @([self comfort]),
+        @"transpose": @([self transpose]),
+        @"speed": @(self.speedSlider.value),
+        @"detectedKey": self.detectedKey ?: @"",
+        @"detectedTempo": @(self.detectedTempo),
+        @"duration": @(self.duration),
+        @"lyricsInput": self.lyricsInput.text ?: @"",
+        @"whisper": @(self.whisperSwitch.isOn),
+        @"segments": [self.segments copy],
+        @"lyricLines": self.lyricLines ? [self.lyricLines copy] : @[],
+        @"audioFileName": audioFileName,
+    };
+    NSMutableDictionary *metadata = [@{
+        @"createdAt": @([NSDate date].timeIntervalSince1970),
+        @"title": title,
+        @"instrument": @([self instrument]),
+        @"detectedKey": self.detectedKey ?: @"",
+        @"detectedTempo": @(self.detectedTempo),
+        @"duration": @(self.duration),
+    } mutableCopy];
+    NSURL *entryURL = [self historyEntryURLForID:historyID];
+    __weak typeof(self) weakSelf = self;
+    dispatch_async([self historyQueue], ^{
+        NSFileManager *fileManager = [NSFileManager defaultManager];
+        BOOL success = [fileManager createDirectoryAtURL:entryURL
+                             withIntermediateDirectories:YES
+                                              attributes:nil error:nil];
+        if (success && updating) {
+            NSDictionary *existing = [self historyDictionaryAtURL:
+                [entryURL URLByAppendingPathComponent:@"metadata.json"]];
+            double createdAt = 0;
+            if ([self historyNumber:existing[@"createdAt"]
+                            doubleValue:&createdAt] && createdAt > 0) {
+                metadata[@"createdAt"] = @(createdAt);
+            }
+        }
+        NSURL *audioURL = [entryURL URLByAppendingPathComponent:audioFileName];
+        if (success && ![sourceURL.path isEqualToString:audioURL.path]) {
+            NSURL *temporaryURL = [entryURL URLByAppendingPathComponent:
+                [NSString stringWithFormat:@"audio-%@.%@",
+                    [NSUUID UUID].UUIDString, extension]];
+            success = [fileManager copyItemAtURL:sourceURL
+                                           toURL:temporaryURL error:nil];
+            if (success && [fileManager fileExistsAtPath:audioURL.path]) {
+                success = [fileManager removeItemAtURL:audioURL error:nil];
+            }
+            if (success) {
+                success = [fileManager moveItemAtURL:temporaryURL
+                                               toURL:audioURL error:nil];
+            }
+            if (!success) [fileManager removeItemAtURL:temporaryURL error:nil];
+        }
+        if (success) {
+            success = [self writeHistoryDictionary:guide toURL:
+                [entryURL URLByAppendingPathComponent:@"guide.json"]];
+        }
+        // Metadata goes last: its presence means the entry is complete.
+        if (success) {
+            success = [self writeHistoryDictionary:metadata toURL:
+                [entryURL URLByAppendingPathComponent:@"metadata.json"]];
+        }
+        if (success) {
+            for (NSString *name in [fileManager
+                     contentsOfDirectoryAtPath:entryURL.path error:nil]) {
+                if (([name hasPrefix:@"audio."] || [name hasPrefix:@"audio-"]) &&
+                    ![name isEqualToString:audioFileName]) {
+                    [fileManager removeItemAtURL:
+                        [entryURL URLByAppendingPathComponent:name] error:nil];
+                }
+            }
+        } else if (!updating) {
+            [fileManager removeItemAtURL:entryURL error:nil];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            BOOL sameAudio = [strongSelf.audioURL.path
+                isEqualToString:sourceURL.path];
+            if (success && sameAudio) {
+                strongSelf.currentHistoryID = historyID;
+                if (!updating && strongSelf.selectedTab == 0 &&
+                    !strongSelf.analyzing) {
+                    strongSelf.statusLabel.text = [NSString stringWithFormat:@"%@\n%@",
+                        EZCG(@"EZChordGuide.Done",
+                            @"Guide ready. Chord detection is a prototype — trust your ear where it disagrees."),
+                        EZCG(@"EZChordGuide.HistorySaved", @"Saved to History.")];
+                }
+                NSString *currentTitle = [strongSelf.songField.text
+                    stringByTrimmingCharactersInSet:
+                        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                if (!currentTitle.length) {
+                    currentTitle = EZCG(@"EZChordGuide.Untitled", @"Untitled Song");
+                }
+                if (![currentTitle isEqualToString:title] ||
+                    [strongSelf instrument] != [guide[@"instrument"] integerValue] ||
+                    [strongSelf skill] != [guide[@"skill"] integerValue] ||
+                    [strongSelf comfort] != [guide[@"comfort"] integerValue] ||
+                    [strongSelf transpose] != [guide[@"transpose"] integerValue] ||
+                    fabs(strongSelf.speedSlider.value -
+                         [guide[@"speed"] doubleValue]) > 0.001 ||
+                    ![(strongSelf.lyricsInput.text ?: @"") isEqualToString:
+                        guide[@"lyricsInput"]]) {
+                    [strongSelf scheduleHistorySave];
+                }
+            } else if (!success && sameAudio && !strongSelf.analyzing) {
+                strongSelf.statusLabel.text =
+                    EZCG(@"EZChordGuide.HistorySaveFailed",
+                        @"Guide ready, but it could not be saved to History.");
+            }
+            if (success && strongSelf.selectedTab == 3) {
+                [strongSelf refreshHistory];
+            }
+        });
+    });
+}
+
+- (void)refreshHistory {
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];
+        NSURL *directory = [weakSelf historyDirectoryURL];
+        NSArray<NSURL *> *contents = [[NSFileManager defaultManager]
+            contentsOfDirectoryAtURL:directory
+          includingPropertiesForKeys:@[NSURLIsDirectoryKey]
+                             options:NSDirectoryEnumerationSkipsHiddenFiles
+                               error:nil];
+        for (NSURL *url in contents) {
+            NSNumber *isDirectory = nil;
+            [url getResourceValue:&isDirectory
+                           forKey:NSURLIsDirectoryKey error:nil];
+            if (!isDirectory.boolValue) continue;
+            NSString *historyID = url.lastPathComponent;
+            if (![weakSelf isValidHistoryID:historyID]) continue;
+            NSDictionary *metadata = [weakSelf historyMetadataForID:historyID];
+            if (metadata) [entries addObject:metadata];
+        }
+        [entries sortUsingComparator:^NSComparisonResult(NSDictionary *a,
+                                                         NSDictionary *b) {
+            return [b[@"createdAt"] compare:a[@"createdAt"]];
+        }];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            strongSelf.historyEntries = entries;
+            [strongSelf renderHistoryEntries];
+        });
+    });
+}
+
+- (NSString *)historyInstrumentName:(NSInteger)instrument {
+    NSArray<NSString *> *keys = @[
+        @"EZChordGuide.Guitar", @"EZChordGuide.Piano", @"EZChordGuide.Bass",
+        @"EZChordGuide.Trumpet", @"EZChordGuide.Ukulele", @"EZChordGuide.Violin"];
+    NSArray<NSString *> *fallbacks = @[
+        @"Guitar", @"Piano", @"Bass", @"Trumpet", @"Ukulele", @"Violin"];
+    NSInteger index = MAX(0, MIN(5, instrument));
+    return EZCG(keys[index], fallbacks[index]);
+}
+
+- (void)renderHistoryEntries {
+    for (UIView *view in [self.historyListStack.arrangedSubviews copy]) {
+        [self.historyListStack removeArrangedSubview:view];
+        [view removeFromSuperview];
+    }
+    self.historyStatusLabel.text = self.historyEntries.count ? @"" :
+        EZCG(@"EZChordGuide.HistoryEmpty",
+            @"No saved guides yet. Make a guide and it will appear here.");
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    formatter.dateStyle = NSDateFormatterMediumStyle;
+    formatter.timeStyle = NSDateFormatterShortStyle;
+    formatter.locale = [NSLocale currentLocale];
+
+    for (NSUInteger index = 0; index < self.historyEntries.count; index++) {
+        NSDictionary *entry = self.historyEntries[index];
+        UIView *card = [[UIView alloc] init];
+        card.backgroundColor = [EZTheme cardColor];
+        card.layer.cornerRadius = 12;
+        card.layer.borderWidth = 1;
+        card.layer.borderColor = [EZTheme hairlineColor].CGColor;
+        UIStackView *cardStack = [self sectionStack];
+        cardStack.translatesAutoresizingMaskIntoConstraints = NO;
+        [card addSubview:cardStack];
+        [NSLayoutConstraint activateConstraints:@[
+            [cardStack.topAnchor constraintEqualToAnchor:card.topAnchor constant:14],
+            [cardStack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-14],
+            [cardStack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:14],
+            [cardStack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14],
+        ]];
+        UILabel *titleLabel = [self labelInStack:cardStack text:entry[@"title"]
+                                            size:17 color:[EZTheme primaryTextColor]];
+        titleLabel.font = [UIFont boldSystemFontOfSize:17];
+        NSMutableArray<NSString *> *details = [NSMutableArray arrayWithObject:
+            [self historyInstrumentName:[entry[@"instrument"] integerValue]]];
+        if ([entry[@"detectedKey"] length]) [details addObject:entry[@"detectedKey"]];
+        if ([entry[@"detectedTempo"] doubleValue] > 0) {
+            [details addObject:[NSString stringWithFormat:@"%.0f BPM",
+                [entry[@"detectedTempo"] doubleValue]]];
+        }
+        if ([entry[@"duration"] doubleValue] > 0) {
+            [details addObject:[self timeString:[entry[@"duration"] doubleValue]]];
+        }
+        [self labelInStack:cardStack
+                      text:[details componentsJoinedByString:@" · "]
+                      size:13 color:[EZTheme secondaryTextColor]];
+        NSDate *created = [NSDate dateWithTimeIntervalSince1970:
+            [entry[@"createdAt"] doubleValue]];
+        [self labelInStack:cardStack text:[formatter stringFromDate:created]
+                      size:13 color:[EZTheme secondaryTextColor]];
+
+        if ([self.pendingDeleteHistoryID isEqualToString:entry[@"id"]]) {
+            [self labelInStack:cardStack
+                          text:[NSString stringWithFormat:
+                              EZCG(@"EZChordGuide.HistoryDeleteMessage",
+                                  @"Delete “%@” and its saved audio?"),
+                              entry[@"title"]]
+                          size:14 color:[EZTheme primaryTextColor]];
+            UIStackView *row = [self rowStack];
+            UIButton *confirm = [self button:
+                EZCG(@"EZChordGuide.HistoryConfirmDelete", @"Delete Guide")
+                                      action:@selector(historyConfirmDeleteTapped:)];
+            confirm.tag = (NSInteger)index;
+            [confirm setTitleColor:[UIColor systemRedColor]
+                          forState:UIControlStateNormal];
+            [row addArrangedSubview:confirm];
+            UIButton *cancel = [self button:
+                EZCG(@"EZChordGuide.HistoryCancel", @"Cancel")
+                                     action:@selector(historyCancelDeleteTapped:)];
+            cancel.tag = (NSInteger)index;
+            [row addArrangedSubview:cancel];
+            for (UIButton *button in row.arrangedSubviews) {
+                button.titleLabel.numberOfLines = 2;
+                button.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+                button.titleLabel.font = [UIFont boldSystemFontOfSize:15];
+            }
+            [cardStack addArrangedSubview:row];
+        } else {
+            UIStackView *row = [self rowStack];
+            UIButton *open = [self button:
+                EZCG(@"EZChordGuide.HistoryOpen", @"Open")
+                                   action:@selector(historyOpenTapped:)];
+            open.tag = (NSInteger)index;
+            [open setBackgroundImage:[EZTheme primaryGradientImage]
+                            forState:UIControlStateNormal];
+            [open setTitleColor:[EZTheme userBubbleTextColor]
+                       forState:UIControlStateNormal];
+            [row addArrangedSubview:open];
+            UIButton *delete = [self button:
+                EZCG(@"EZChordGuide.HistoryDelete", @"Delete")
+                                     action:@selector(historyDeleteTapped:)];
+            delete.tag = (NSInteger)index;
+            [delete setTitleColor:[UIColor systemRedColor]
+                         forState:UIControlStateNormal];
+            [row addArrangedSubview:delete];
+            for (UIButton *button in row.arrangedSubviews) {
+                button.titleLabel.numberOfLines = 2;
+                button.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+                button.titleLabel.font = [UIFont boldSystemFontOfSize:15];
+            }
+            [cardStack addArrangedSubview:row];
+        }
+        [self.historyListStack addArrangedSubview:card];
+    }
+}
+
+- (void)historyOpenTapped:(UIButton *)sender {
+    if (sender.tag < 0 || sender.tag >= (NSInteger)self.historyEntries.count) return;
+    NSString *historyID = self.historyEntries[sender.tag][@"id"];
+    self.historyStatusLabel.text = @"";
+    __weak typeof(self) weakSelf = self;
+    dispatch_async([self historyQueue], ^{
+        NSDictionary *guide = [weakSelf historyGuideForID:historyID];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            if (!guide) {
+                strongSelf.historyStatusLabel.text =
+                    EZCG(@"EZChordGuide.HistoryLoadFailed",
+                        @"Could not load that saved guide.");
+                return;
+            }
+            [strongSelf applyHistoryGuide:guide];
+        });
+    });
+}
+
+- (void)applyHistoryGuide:(NSDictionary *)guide {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                             selector:@selector(saveCurrentGuideToHistory)
+                                               object:nil];
+    self.historySaveScheduled = NO;
+    self.analysisGeneration++;
+    self.analyzing = NO;
+    [self stopPlayback];
+    [self stopTuner];
+    [self.hitPlayer stop];
+    [self.recorder stop];
+    self.recorder = nil;
+    self.segments = nil;
+    self.lyricLines = nil;
+    self.currentHistoryID = guide[@"id"];
+    _audioURL = guide[@"audioURL"];
+    self.songField.text = guide[@"title"];
+    self.fileLabel.text = EZCG(@"EZChordGuide.HistorySavedAudio", @"Saved audio");
+    self.instrumentControl.selectedSegmentIndex = [guide[@"instrument"] integerValue];
+    self.skillControl.selectedSegmentIndex = [guide[@"skill"] integerValue];
+    self.comfortControl.selectedSegmentIndex = [guide[@"comfort"] integerValue];
+    self.lyricsInput.text = guide[@"lyricsInput"];
+    self.detectedKey = [guide[@"detectedKey"] length] ? guide[@"detectedKey"] : nil;
+    self.detectedTempo = [guide[@"detectedTempo"] doubleValue];
+    self.duration = [guide[@"duration"] doubleValue];
+    self.speedSlider.value = [guide[@"speed"] floatValue];
+    self.keyStepper.value = [guide[@"transpose"] doubleValue];
+    [self speedChanged];
+    [self keyChanged];
+    self.segments = guide[@"segments"];
+    self.lyricLines = guide[@"lyricLines"];
+    self.whisperSwitch.on = !self.lyricsInput.text.length &&
+        !self.lyricLines.count && [guide[@"whisper"] boolValue];
+    self.nowChordLabel.text = @"";
+    [self rebuildGuide];
+    self.statusLabel.text = EZCG(@"EZChordGuide.HistoryLoaded",
+        @"Saved guide loaded — audio and chords restored.");
+    [self selectTab:0];
+}
+
+- (void)historyDeleteTapped:(UIButton *)sender {
+    if (sender.tag < 0 || sender.tag >= (NSInteger)self.historyEntries.count) return;
+    self.pendingDeleteHistoryID = self.historyEntries[sender.tag][@"id"];
+    [self renderHistoryEntries];
+}
+
+- (void)historyCancelDeleteTapped:(UIButton *)sender {
+    self.pendingDeleteHistoryID = nil;
+    [self renderHistoryEntries];
+}
+
+- (void)historyConfirmDeleteTapped:(UIButton *)sender {
+    if (sender.tag < 0 || sender.tag >= (NSInteger)self.historyEntries.count) return;
+    NSString *historyID = self.historyEntries[sender.tag][@"id"];
+    self.pendingDeleteHistoryID = nil;
+    NSURL *entryURL = [self historyEntryURLForID:historyID];
+    BOOL deletingCurrent = [self.currentHistoryID isEqualToString:historyID];
+    NSURL *currentAudioURL = self.audioURL;
+    NSString *entryPrefix = [entryURL.path stringByAppendingString:@"/"];
+    BOOL currentAudioInside = deletingCurrent &&
+        [currentAudioURL.path hasPrefix:entryPrefix];
+    __weak typeof(self) weakSelf = self;
+    dispatch_async([self historyQueue], ^{
+        NSFileManager *fileManager = [NSFileManager defaultManager];
+        NSURL *temporaryAudioURL = nil;
+        BOOL success = YES;
+        if (currentAudioInside) {
+            NSString *extension = currentAudioURL.pathExtension.length
+                ? currentAudioURL.pathExtension : @"m4a";
+            temporaryAudioURL = [NSURL fileURLWithPath:
+                [NSTemporaryDirectory() stringByAppendingPathComponent:
+                    [NSString stringWithFormat:@"chord-history-%@.%@",
+                        [NSUUID UUID].UUIDString, extension]]];
+            success = [fileManager copyItemAtURL:currentAudioURL
+                                           toURL:temporaryAudioURL error:nil];
+        }
+        if (success) {
+            success = [fileManager removeItemAtURL:entryURL error:nil];
+        }
+        if (!success && temporaryAudioURL) {
+            [fileManager removeItemAtURL:temporaryAudioURL error:nil];
+            temporaryAudioURL = nil;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            if (success) {
+                NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];
+                for (NSDictionary *entry in strongSelf.historyEntries) {
+                    if (![entry[@"id"] isEqualToString:historyID]) {
+                        [entries addObject:entry];
+                    }
+                }
+                strongSelf.historyEntries = entries;
+                if (deletingCurrent) {
+                    [NSObject cancelPreviousPerformRequestsWithTarget:strongSelf
+                        selector:@selector(saveCurrentGuideToHistory) object:nil];
+                    strongSelf.historySaveScheduled = NO;
+                    strongSelf.currentHistoryID = nil;
+                    if (temporaryAudioURL) {
+                        strongSelf.analysisGeneration++;
+                        strongSelf.analyzing = NO;
+                        strongSelf->_audioURL = temporaryAudioURL;
+                        strongSelf.fileLabel.text =
+                            EZCG(@"EZChordGuide.HistorySavedAudio", @"Saved audio");
+                    }
+                }
+            }
+            [strongSelf renderHistoryEntries];
+            if (!success) {
+                strongSelf.historyStatusLabel.text =
+                    EZCG(@"EZChordGuide.HistoryDeleteFailed",
+                        @"Could not delete that saved guide.");
+            }
+        });
+    });
+}
 
 #pragma mark - Export
 

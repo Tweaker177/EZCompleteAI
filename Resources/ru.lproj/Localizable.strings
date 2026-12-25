@@ -3155,3 +3155,17 @@
 "EZChordGuide.Strum" = "Бой";
 "EZChordGuide.Arpeggio" = "Арпеджио";
 "EZChordGuide.Fingering" = "Аппликатура";
+"EZChordGuide.MenuHistory" = "История";
+"EZChordGuide.HistoryIntro" = "Транскрибированные песни сохраняются здесь вместе с аудио, чтобы вы могли снова открыть руководство без повторного анализа.";
+"EZChordGuide.HistoryEmpty" = "Сохранённых руководств пока нет. Создайте руководство, и оно появится здесь.";
+"EZChordGuide.HistoryOpen" = "Открыть";
+"EZChordGuide.HistoryDelete" = "Удалить";
+"EZChordGuide.HistoryConfirmDelete" = "Удалить руководство";
+"EZChordGuide.HistoryCancel" = "Отмена";
+"EZChordGuide.HistoryDeleteMessage" = "Удалить «%@» и сохранённое аудио?";
+"EZChordGuide.HistoryLoaded" = "Сохранённое руководство загружено — аудио и аккорды восстановлены.";
+"EZChordGuide.HistoryLoadFailed" = "Не удалось загрузить это сохранённое руководство.";
+"EZChordGuide.HistorySaveFailed" = "Руководство готово, но его не удалось сохранить в историю.";
+"EZChordGuide.HistorySaved" = "Сохранено в историю.";
+"EZChordGuide.HistorySavedAudio" = "Сохранённое аудио";
+"EZChordGuide.HistoryDeleteFailed" = "Не удалось удалить это сохранённое руководство.";

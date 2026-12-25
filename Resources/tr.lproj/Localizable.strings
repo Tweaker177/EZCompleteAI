@@ -3155,3 +3155,17 @@
 "EZChordGuide.Strum" = "Tıngırdat";
 "EZChordGuide.Arpeggio" = "Arpej";
 "EZChordGuide.Fingering" = "Parmak konumu";
+"EZChordGuide.MenuHistory" = "Geçmiş";
+"EZChordGuide.HistoryIntro" = "Transkripsiyonunu yaptığınız şarkılar sesleriyle birlikte burada saklanır, böylece bir kılavuzu yeniden analiz etmeden açabilirsiniz.";
+"EZChordGuide.HistoryEmpty" = "Henüz kaydedilmiş kılavuz yok. Bir kılavuz oluşturun, burada görünsün.";
+"EZChordGuide.HistoryOpen" = "Aç";
+"EZChordGuide.HistoryDelete" = "Sil";
+"EZChordGuide.HistoryConfirmDelete" = "Kılavuzu Sil";
+"EZChordGuide.HistoryCancel" = "İptal";
+"EZChordGuide.HistoryDeleteMessage" = "“%@” ve kaydedilmiş sesi silinsin mi?";
+"EZChordGuide.HistoryLoaded" = "Kaydedilmiş kılavuz yüklendi — ses ve akorlar geri yüklendi.";
+"EZChordGuide.HistoryLoadFailed" = "Bu kaydedilmiş kılavuz yüklenemedi.";
+"EZChordGuide.HistorySaveFailed" = "Kılavuz hazır, ancak Geçmişe kaydedilemedi.";
+"EZChordGuide.HistorySaved" = "Geçmişe kaydedildi.";
+"EZChordGuide.HistorySavedAudio" = "Kaydedilmiş ses";
+"EZChordGuide.HistoryDeleteFailed" = "Bu kaydedilmiş kılavuz silinemedi.";

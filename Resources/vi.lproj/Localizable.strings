@@ -3140,3 +3140,17 @@
 "EZChordGuide.Strum" = "Quạt";
 "EZChordGuide.Arpeggio" = "Arpeggio";
 "EZChordGuide.Fingering" = "Thế bấm";
+"EZChordGuide.MenuHistory" = "Lịch sử";
+"EZChordGuide.HistoryIntro" = "Các bài hát bạn chép lời được lưu tại đây cùng âm thanh, để bạn mở lại hướng dẫn mà không cần phân tích lại.";
+"EZChordGuide.HistoryEmpty" = "Chưa có hướng dẫn đã lưu. Tạo một hướng dẫn và nó sẽ xuất hiện tại đây.";
+"EZChordGuide.HistoryOpen" = "Mở";
+"EZChordGuide.HistoryDelete" = "Xóa";
+"EZChordGuide.HistoryConfirmDelete" = "Xóa hướng dẫn";
+"EZChordGuide.HistoryCancel" = "Hủy";
+"EZChordGuide.HistoryDeleteMessage" = "Xóa “%@” và âm thanh đã lưu của nó?";
+"EZChordGuide.HistoryLoaded" = "Đã tải hướng dẫn đã lưu — âm thanh và hợp âm đã được khôi phục.";
+"EZChordGuide.HistoryLoadFailed" = "Không thể tải hướng dẫn đã lưu đó.";
+"EZChordGuide.HistorySaveFailed" = "Hướng dẫn đã sẵn sàng, nhưng không thể lưu vào Lịch sử.";
+"EZChordGuide.HistorySaved" = "Đã lưu vào Lịch sử.";
+"EZChordGuide.HistorySavedAudio" = "Âm thanh đã lưu";
+"EZChordGuide.HistoryDeleteFailed" = "Không thể xóa hướng dẫn đã lưu đó.";
