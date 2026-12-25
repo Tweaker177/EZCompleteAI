@@ -6272,8 +6272,11 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
         // A denial can arrive as reason/code/status only, with no
         // error field — check before the error gate or it falls
-        // through and is handled as a (missing) reply.
-        if (EZImageResultIsInsufficientCoins(json)) {
+        // through and is handled as a (missing) reply. A refunded
+        // payload that merely mentions insufficient coins stays on
+        // the error path below, not the store (as in the image paths).
+        if (EZImageResultIsInsufficientCoins(json) &&
+            !EZImageResultIsRefunded(json)) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 [self hideStatusBanner];
                 self.sendButton.enabled = YES;
