@@ -2124,7 +2124,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     }
 
     NSString *audioFileName = [raw[@"audioFileName"] isKindOfClass:[NSString class]]
-        ? raw[@"audioFileName"].lastPathComponent : @"";
+        ? [(NSString *)raw[@"audioFileName"] lastPathComponent] : @"";
     if (!audioFileName.length || [audioFileName isEqualToString:@"."] ||
         [audioFileName isEqualToString:@".."]) {
         return nil;
