@@ -1397,6 +1397,10 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // Songs a chat model asked for that are still composing, keyed by generation
 // ID, so each one is polled exactly once. Created on first use.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, EZMusicPollToken *> *chatMusicPollTokens;
+// Descriptions (path -> generation prompt) for generated
+// music-video visuals, so the lyric planner can match them before
+// gallery analysis has seen the files.
+@property (nonatomic, strong) NSDictionary<NSString *, NSString *> *ez_musicVideoDescriptions;
 
 // Private helpers added since previous interface
 - (BOOL)ez_chatContextHasRealEntry;
@@ -1467,6 +1471,28 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)performChatImageRequest:(NSDictionary *)imageRequest sourcePath:(NSString *)sourcePath;
 - (void)performChatMusicRequest:(NSDictionary *)musicRequest;
 - (void)performChatMusicVideoRequest:(NSDictionary *)request threadID:(NSString *)threadID;
+- (void)ez_dispatchMusicVideoWithSources:(NSArray<NSString *> *)sources
+                                timeline:(NSArray<NSDictionary *> *)timeline
+                               lyricSync:(BOOL)lyricSync
+                                  lyrics:(NSString *)lyrics
+                             audioSource:(NSString *)audioSource
+                               audioMode:(NSString *)audioMode
+                              transition:(EZMusicVideoTransition)transition
+                         secondsPerImage:(double)secondsPerImage
+                                   title:(NSString *)title
+                                  artist:(NSString *)artist
+                                inputLog:(NSDictionary *)inputLog
+                             musicPrompt:(NSString *)musicPrompt
+                         durationSeconds:(NSInteger)durationSeconds
+                                 request:(NSDictionary *)request
+                                threadID:(NSString *)threadID;
+- (NSString *)ez_musicVideoLogPath:(NSString *)absolutePath;
+- (NSString *)ez_musicVideoInputLogText:(id)inputLog;
+- (void)ez_generateMusicVideoImagesWithPrompts:(NSArray<NSString *> *)prompts
+                                    completion:(void (^)(NSArray<NSString *> *paths,
+                                                         NSDictionary<NSString *, NSString *> *descriptions,
+                                                         BOOL insufficientCoins,
+                                                         NSString *errorText))completion;
 - (NSDictionary *)performChatTTSRequest:(NSDictionary *)ttsRequest clipID:(NSString *)clipID archived:(void (^)(NSString *entryUUID))archived;
 - (void)speakChatTextWithApple:(NSString *)text language:(NSString *)language clipID:(NSString *)clipID;
 - (void)speakChatTextWithElevenLabs:(NSString *)text voiceID:(NSString *)voiceID language:(NSString *)language clipID:(NSString *)clipID archived:(void (^)(NSString *entryUUID))archived;
@@ -2255,9 +2281,20 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
             NSString *videoPath = [msg[@"videoPath"] isKindOfClass:[NSString class]]
                 ? EZAttachmentPath(msg[@"videoPath"]) : nil;
             if (![msg[@"isError"] boolValue] && videoPath.length > 0) {
+                NSString *restoredTitle = msg[@"title"] ?: NSLocalizedString(@"EZMusicVideo.Title", nil);
+                NSString *restoredArtist = [msg[@"artist"] isKindOfClass:[NSString class]]
+                    ? msg[@"artist"] : @"";
+                if (restoredArtist.length &&
+                    ![restoredTitle containsString:restoredArtist]) {
+                    restoredTitle = [NSString stringWithFormat:@"%@ \u2014 %@",
+                        restoredTitle, restoredArtist];
+                }
                 [self.displayMessages addObject:@{
                     @"role": @"musicvideo",
-                    @"title": msg[@"title"] ?: NSLocalizedString(@"EZMusicVideo.Title", nil),
+                    @"title": restoredTitle,
+                    @"artist": restoredArtist,
+                    @"inputLog": [msg[@"inputLog"] isKindOfClass:[NSDictionary class]]
+                        ? msg[@"inputLog"] : @{},
                     @"videoPath": videoPath,
                     @"durationSeconds": msg[@"durationSeconds"] ?: @0,
                     @"timestamp": msg[@"timestamp"] ?: NSLocalizedString(@".TimeUnavailable", nil),
@@ -8144,6 +8181,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                                     @"content": [self ez_chatMusicSummaryForEvent:msg]}];
             } else if ([msg[@"role"] isEqualToString:@"_ui_musicvideo"]) {
                 BOOL failed = [msg[@"isError"] boolValue];
+                NSString *logText = [self ez_musicVideoInputLogText:msg[@"inputLog"]];
                 NSString *summary = failed
                     ? [NSString stringWithFormat:@"Music video creation failed. Error: %@",
                         msg[@"errorText"] ?: @"unknown"]
@@ -8151,6 +8189,10 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                         @"Music video \"%@\" was created on the device, is shown in chat with Play and Share, and is saved in the gallery as %@.",
                         msg[@"title"] ?: @"Music Video",
                         [msg[@"videoPath"] lastPathComponent] ?: @"music-video.mp4"];
+                if (logText.length) {
+                    summary = [summary stringByAppendingFormat:
+                        @" Exact create_music_video input used: %@", logText];
+                }
                 [result addObject:@{@"role": @"assistant", @"content": summary}];
             }
             continue;
@@ -9668,7 +9710,7 @@ static NSString *EZThreadExportTimestampNow(void) {
                 ? (EZAttachmentPath(message[@"videoPath"]) ?: message[@"videoPath"]) : @"";
             add(@{ @"kind": @"Music video",
                    @"title": [self threadExportString:message[@"title"]].length ? message[@"title"] : @"Music video",
-                   @"detail": @"",
+                   @"detail": [self ez_musicVideoInputLogText:message[@"inputLog"]],
                    @"filename": path.lastPathComponent ?: @"",
                    @"path": [fm fileExistsAtPath:path] ? path : @"",
                    @"durationSeconds": [message[@"durationSeconds"] isKindOfClass:[NSNumber class]] ? message[@"durationSeconds"] : @0,
@@ -11299,8 +11341,33 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
 // through the same priced generate route as create_music). Attaching
 // audio never transcribes it.
 
-static NSInteger const kEZChatMusicVideoMaxImages = 20;
+static NSInteger const kEZChatMusicVideoMaxImages = 60;
 static double const kEZChatMusicVideoMaxRenderSeconds = 300;
+
+/// Root-relative form for the persisted music-video input log: the
+/// exact gallery/attachment path the model picked, never a sandbox
+/// absolute path that changes between installs.
+- (NSString *)ez_musicVideoLogPath:(NSString *)absolutePath {
+    NSString *gallery = EZPhotoGalleryDirectory();
+    if ([absolutePath hasPrefix:gallery]) {
+        return [@"EZPhotoGallery/" stringByAppendingString:absolutePath.lastPathComponent];
+    }
+    return absolutePath.lastPathComponent ?: @"";
+}
+
+/// The exact validated create_music_video input (plus the final
+/// planned timeline when lyric sync replanned it), as one JSON line.
+/// Persisted on the thread event so the user and the next model turn
+/// can see precisely what was used -- title, artist, audio, lyric
+/// sync, every image path -- instead of guessing from the result.
+- (NSString *)ez_musicVideoInputLogText:(id)inputLog {
+    if (![inputLog isKindOfClass:[NSDictionary class]] ||
+        ![(NSDictionary *)inputLog count]) return @"";
+    NSData *data = [NSJSONSerialization dataWithJSONObject:inputLog
+        options:NSJSONWritingSortedKeys error:nil];
+    if (!data.length) return @"";
+    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"";
+}
 
 - (void)ez_deliverMusicVideoEvent:(NSDictionary *)event toThread:(NSString *)threadID {
     BOOL isError = [event[@"isError"] boolValue];
@@ -11311,9 +11378,18 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                 NSLocalizedString(@"EZMusicVideo.Failed", nil),
                 event[@"errorText"] ?: @""]];
         } else {
+            NSString *shownTitle = event[@"title"] ?: NSLocalizedString(@"EZMusicVideo.Title", nil);
+            NSString *shownArtist = [event[@"artist"] isKindOfClass:[NSString class]]
+                ? event[@"artist"] : @"";
+            if (shownArtist.length) {
+                shownTitle = [NSString stringWithFormat:@"%@ \u2014 %@", shownTitle, shownArtist];
+            }
             [self.displayMessages addObject:@{
                 @"role": @"musicvideo",
-                @"title": event[@"title"] ?: NSLocalizedString(@"EZMusicVideo.Title", nil),
+                @"title": shownTitle,
+                @"artist": shownArtist,
+                @"inputLog": [event[@"inputLog"] isKindOfClass:[NSDictionary class]]
+                    ? event[@"inputLog"] : @{},
                 @"videoPath": event[@"videoPath"] ?: @"",
                 @"durationSeconds": event[@"durationSeconds"] ?: @0,
                 @"timestamp": event[@"timestamp"] ?: EZThreadExportTimestampNow(),
@@ -11336,10 +11412,14 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
 
 - (void)ez_failMusicVideoWithMessage:(NSString *)message
                                title:(NSString *)title
+                            artist:(NSString *)artist
+                            inputLog:(NSDictionary *)inputLog
                             threadID:(NSString *)threadID {
     [self ez_deliverMusicVideoEvent:@{
         @"role": @"_ui_musicvideo",
         @"title": title ?: @"",
+        @"artist": artist ?: @"",
+        @"inputLog": inputLog ?: @{},
         @"videoPath": @"",
         @"durationSeconds": @0,
         @"isError": @YES,
@@ -11359,18 +11439,38 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                             transition:(EZMusicVideoTransition)transition
                        secondsPerImage:(double)secondsPerImage
                                  title:(NSString *)title
+                              artist:(NSString *)artist
+                              inputLog:(NSDictionary *)inputLog
                               threadID:(NSString *)threadID {
     if (lyricSync && !timeline.count) {
         __weak typeof(self) weakSelf = self;
         [EZLyricMusicVideoPlanner planTimelineForAudioURL:audioURL
                                            preferredPaths:sources
+                                             descriptions:self.ez_musicVideoDescriptions
                                                    lyrics:lyrics
                                                completion:^(NSArray<NSDictionary *> *planned) {
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
+            NSMutableDictionary *plannedLog = [inputLog mutableCopy] ?: [NSMutableDictionary dictionary];
+            NSMutableArray *plannedEntries = [NSMutableArray array];
+            for (NSDictionary *entry in planned ?: @[]) {
+                if (![entry isKindOfClass:[NSDictionary class]]) continue;
+                [plannedEntries addObject:@{
+                    @"path": [strongSelf ez_musicVideoLogPath:entry[@"path"] ?: @""],
+                    @"start_seconds": [entry[@"start_seconds"] isKindOfClass:[NSNumber class]]
+                        ? entry[@"start_seconds"] : @0,
+                    @"duration_seconds": [entry[@"duration_seconds"] isKindOfClass:[NSNumber class]]
+                        ? entry[@"duration_seconds"] : @0,
+                    @"lyric": [entry[@"lyric"] isKindOfClass:[NSString class]]
+                        ? entry[@"lyric"] : @"",
+                }];
+            }
+            plannedLog[@"planned_timeline"] = plannedEntries;
+            plannedLog[@"planned_timeline_count"] = @(plannedEntries.count);
             [strongSelf ez_renderMusicVideoWithSources:sources timeline:planned
                 lyricSync:NO lyrics:nil audioURL:audioURL transition:transition
-                secondsPerImage:secondsPerImage title:title threadID:threadID];
+                secondsPerImage:secondsPerImage title:title artist:artist
+                inputLog:[plannedLog copy] threadID:threadID];
         }];
         return;
     }
@@ -11384,12 +11484,14 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
         if (!strongSelf) return;
         if (!videoURL) {
             [strongSelf ez_failMusicVideoWithMessage:error.localizedDescription
-                                               title:title threadID:threadID];
+                                               title:title artist:artist inputLog:inputLog threadID:threadID];
             return;
         }
         [strongSelf ez_deliverMusicVideoEvent:@{
             @"role": @"_ui_musicvideo",
             @"title": title.length ? title : NSLocalizedString(@"EZMusicVideo.Title", nil),
+            @"artist": artist ?: @"",
+            @"inputLog": inputLog ?: @{},
             @"videoPath": videoURL.path ?: @"",
             @"durationSeconds": @(shownSeconds),
             @"isError": @NO,
@@ -11401,12 +11503,14 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
     if (timeline.count) {
         [EZMusicVideoRenderer renderWithTimeline:timeline audioURL:audioURL
             transition:transition maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
-            outputDirectory:EZPhotoGalleryDirectory() completion:renderCompletion];
+            outputDirectory:EZPhotoGalleryDirectory() title:title artist:artist
+            completion:renderCompletion];
     } else {
         [EZMusicVideoRenderer renderWithSourcePaths:sources audioURL:audioURL
             transition:transition secondsPerImage:secondsPerImage
             maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
-            outputDirectory:EZPhotoGalleryDirectory() completion:renderCompletion];
+            outputDirectory:EZPhotoGalleryDirectory() title:title artist:artist
+            completion:renderCompletion];
     }
 }
 
@@ -11420,6 +11524,8 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                                       transition:(EZMusicVideoTransition)transition
                                  secondsPerImage:(double)secondsPerImage
                                            title:(NSString *)title
+                                     artist:(NSString *)artist
+                                     inputLog:(NSDictionary *)inputLog
                                      musicPrompt:(NSString *)musicPrompt
                                  durationSeconds:(NSInteger)durationSeconds
                                         threadID:(NSString *)threadID {
@@ -11458,7 +11564,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             }
             if (!silentVideoURL) {
                 [innerSelf ez_failMusicVideoWithMessage:renderError.localizedDescription
-                                                  title:title threadID:threadID];
+                                                  title:title artist:artist inputLog:inputLog threadID:threadID];
                 return;
             }
             [[EZMusicService sharedService]
@@ -11479,7 +11585,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                     [finalSelf ez_failMusicVideoWithMessage:
                         musicError.localizedDescription ?:
                             NSLocalizedString(@"EZGallery.CouldnTGenerateMusicForThat", nil)
-                                                      title:title threadID:threadID];
+                                                      title:title artist:artist inputLog:inputLog threadID:threadID];
                     return;
                 }
                 [finalSelf updateCoinBalanceDisplay];
@@ -11491,7 +11597,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                     lyricSync:lyricSync lyrics:lyrics audioURL:audioURL
                                                transition:transition
                                           secondsPerImage:secondsPerImage
-                                                    title:title
+                                                    title:title artist:artist inputLog:inputLog
                                                  threadID:threadID];
             }];
         }];
@@ -11510,6 +11616,8 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                                        transition:(EZMusicVideoTransition)transition
                                   secondsPerImage:(double)secondsPerImage
                                             title:(NSString *)title
+                                      artist:(NSString *)artist
+                                      inputLog:(NSDictionary *)inputLog
                                       musicPrompt:(NSString *)musicPrompt
                                   durationSeconds:(NSInteger)durationSeconds
                                          threadID:(NSString *)threadID {
@@ -11533,7 +11641,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
         if (!strongSelf) return;
         if (startError || !generationID.length) {
             [strongSelf ez_failMusicVideoWithMessage:startError.localizedDescription
-                                               title:title threadID:threadID];
+                                               title:title artist:artist inputLog:inputLog threadID:threadID];
             return;
         }
         [strongSelf updateCoinBalanceDisplay];
@@ -11556,7 +11664,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             if (!entryID.length) {
                 [innerSelf ez_failMusicVideoWithMessage:
                     failureText ?: pollError.localizedDescription
-                                                  title:title threadID:threadID];
+                                                  title:title artist:artist inputLog:inputLog threadID:threadID];
                 return;
             }
             [[EZMusicService sharedService] fetchPlaybackURLForEntryID:entryID
@@ -11566,7 +11674,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                 if (!finalSelf) return;
                 if (!remoteURL) {
                     [finalSelf ez_failMusicVideoWithMessage:linkError.localizedDescription
-                                                      title:title threadID:threadID];
+                                                      title:title artist:artist inputLog:inputLog threadID:threadID];
                     return;
                 }
                 [[EZMusicLibraryManager sharedManager] retainSongFromRemoteURL:remoteURL
@@ -11576,14 +11684,14 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                     if (!renderSelf) return;
                     if (!localURL) {
                         [renderSelf ez_failMusicVideoWithMessage:saveError.localizedDescription
-                                                           title:title threadID:threadID];
+                                                           title:title artist:artist inputLog:inputLog threadID:threadID];
                         return;
                     }
                     [renderSelf ez_renderMusicVideoWithSources:sources timeline:timeline
                         lyricSync:lyricSync lyrics:lyrics audioURL:localURL
                                                     transition:transition
                                                secondsPerImage:secondsPerImage
-                                                         title:title
+                                                         title:title artist:artist inputLog:inputLog
                                                       threadID:threadID];
                 }];
             }];
@@ -11596,11 +11704,272 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
     }];
 }
 
+
+/// Generates the music-video visuals the gallery does not have.
+/// Most users have an empty gallery, so this is the normal path, not
+/// a fallback. Each missing visual is its own STANDARD ez-image
+/// request (one prompt, n=1), run in parallel with a concurrency
+/// cap -- never the OpenAI Batch API, whose turnaround is up to
+/// 24 hours while a user is waiting on their video. Each image
+/// carries its own client_request_id, so a pending poll or a
+/// transient retry reuses the same id and can never charge twice
+/// for one image. Partial delivery is kept: images that succeed
+/// are used, failures just mean stills stretch. Insufficient coins
+/// stops launching new requests and is reported so the caller can
+/// open the store. Completion on the main queue, paths in prompt
+/// order.
+- (void)ez_generateMusicVideoImagesWithPrompts:(NSArray<NSString *> *)prompts
+                                    completion:(void (^)(NSArray<NSString *> *paths,
+                                                         NSDictionary<NSString *, NSString *> *descriptions,
+                                                         BOOL insufficientCoins,
+                                                         NSString *errorText))completion {
+    if (!prompts.count) {
+        completion(@[], @{}, NO, nil);
+        return;
+    }
+    NSMutableArray<NSString *> *fullPrompts = [NSMutableArray array];
+    for (NSString *prompt in prompts) {
+        [fullPrompts addObject:[NSString stringWithFormat:
+            @"%@ Photorealistic cinematic music-video still. "
+            @"Absolutely no text, no words, no letters, no logos, "
+            @"no signage, no posters, no album artwork, no watermark.",
+            prompt]];
+    }
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:15 * 60];
+    NSMutableArray *results = [NSMutableArray array];
+    for (NSUInteger i = 0; i < fullPrompts.count; i++) {
+        [results addObject:[NSNull null]];
+    }
+    NSMutableDictionary<NSString *, NSString *> *descriptions =
+        [NSMutableDictionary dictionary];
+    __block NSInteger nextIndex = 0;
+    __block NSInteger active = 0;
+    __block BOOL insufficient = NO;
+    __block NSString *firstError = nil;
+    __block BOOL finished = NO;
+    __weak typeof(self) weakSelf = self;
+
+    void (^post)(NSDictionary *, void (^)(NSDictionary *, NSInteger)) =
+        ^(NSDictionary *postBody,
+          void (^done)(NSDictionary *, NSInteger)) {
+        [[EZAuthManager shared] getValidAccessToken:
+            ^(NSString *token, NSError *tokenError) {
+            if (!token.length) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    done(@{@"error": NSLocalizedString(
+                        @"EZMusicVideo.NoImages", nil)}, 401);
+                });
+                return;
+            }
+            NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:
+                @"%@/functions/v1/ez-image", EZSupabaseURL]];
+            NSMutableURLRequest *request =
+                [NSMutableURLRequest requestWithURL:url];
+            request.HTTPMethod = @"POST";
+            request.timeoutInterval = 330;
+            [request setValue:@"application/json"
+                forHTTPHeaderField:@"Content-Type"];
+            [request setValue:EZSupabaseAnonKey
+                forHTTPHeaderField:@"apikey"];
+            [request setValue:[NSString stringWithFormat:@"Bearer %@", token]
+                forHTTPHeaderField:@"Authorization"];
+            request.HTTPBody = [NSJSONSerialization
+                dataWithJSONObject:postBody options:0 error:nil];
+            [[[NSURLSession sharedSession] dataTaskWithRequest:request
+                completionHandler:
+                ^(NSData *data, NSURLResponse *response,
+                  NSError *networkError) {
+                NSInteger status =
+                    [(NSHTTPURLResponse *)response statusCode];
+                NSDictionary *json = data.length
+                    ? [NSJSONSerialization JSONObjectWithData:data
+                        options:0 error:nil] : nil;
+                if (![json isKindOfClass:[NSDictionary class]]) json = @{};
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    done(json, networkError ? 0 : status);
+                });
+            }] resume];
+        }];
+    };
+
+    __block void (^launch)(void);
+    __block void (^itemDone)(void);
+    itemDone = ^{
+        active--;
+        if (finished) return;
+        BOOL moreToLaunch = nextIndex < (NSInteger)fullPrompts.count &&
+            !insufficient &&
+            [NSDate date].timeIntervalSince1970 <
+                deadline.timeIntervalSince1970;
+        if (active > 0 || moreToLaunch) {
+            launch();
+            return;
+        }
+        finished = YES;
+        NSMutableArray<NSString *> *paths = [NSMutableArray array];
+        for (id entry in results) {
+            if ([entry isKindOfClass:[NSString class]] &&
+                ![paths containsObject:entry]) {
+                [paths addObject:entry];
+            }
+        }
+        completion(paths, descriptions, insufficient,
+            paths.count ? nil
+                : (firstError.length ? firstError
+                    : NSLocalizedString(@"EZMusicVideo.NoImages", nil)));
+    };
+
+    void (^startItem)(NSInteger) = ^(NSInteger index) {
+        NSString *clientRequestID = [NSUUID UUID].UUIDString;
+        NSDictionary *body = @{
+            @"action": @"generate",
+            @"client_request_id": clientRequestID,
+            @"model": @"gpt-image-2.5-flare",
+            @"prompt": fullPrompts[index],
+            @"n": @1,
+            @"size": @"1536x1024",
+            @"quality": @"medium",
+            @"output_format": @"jpeg",
+            @"background": @"opaque",
+            @"moderation": @"low",
+            @"suggested_filename": @"music-video-scene",
+        };
+        __block NSInteger retries = 0;
+        __block void (^attempt)(NSDictionary *, NSInteger);
+        attempt = ^(NSDictionary *postBody, NSInteger pollCount) {
+            post(postBody, ^(NSDictionary *json, NSInteger status) {
+                NSString *state =
+                    [json[@"status"] isKindOfClass:[NSString class]]
+                    ? json[@"status"] : @"";
+                if ([state isEqualToString:@"pending"] ||
+                    [json[@"code"] isEqualToString:@"still_pending"] ||
+                    status == 202) {
+                    if ([NSDate date].timeIntervalSince1970 >
+                        deadline.timeIntervalSince1970) {
+                        if (!firstError.length) {
+                            firstError = NSLocalizedString(
+                                @"EZMusicVideo.NoImages", nil);
+                        }
+                        itemDone();
+                        return;
+                    }
+                    // Poll status; every fourth poll re-POSTs the
+                    // identical request to respawn a dead worker --
+                    // reserve is idempotent on client_request_id.
+                    dispatch_after(
+                        dispatch_time(DISPATCH_TIME_NOW,
+                            (int64_t)(10 * NSEC_PER_SEC)),
+                        dispatch_get_main_queue(), ^{
+                        BOOL repost = pollCount > 0 && pollCount % 4 == 0;
+                        attempt(repost ? body
+                            : @{@"action": @"status",
+                                @"client_request_id": clientRequestID},
+                            pollCount + 1);
+                    });
+                    return;
+                }
+                NSArray *images =
+                    [json[@"images"] isKindOfClass:[NSArray class]]
+                    ? json[@"images"] : @[];
+                NSDictionary *entry =
+                    [images.firstObject isKindOfClass:[NSDictionary class]]
+                    ? images.firstObject : nil;
+                NSString *urlString =
+                    [entry[@"url"] isKindOfClass:[NSString class]]
+                    ? entry[@"url"] : nil;
+                if (urlString.length) {
+                    id balance = json[@"balance"];
+                    if ([balance isKindOfClass:[NSNumber class]]) {
+                        [[EZEntitlementManager shared]
+                            applyKnownBalance:[balance integerValue]];
+                    }
+                    dispatch_async(
+                        dispatch_get_global_queue(
+                            QOS_CLASS_USER_INITIATED, 0), ^{
+                        NSData *data = [NSData dataWithContentsOfURL:
+                            [NSURL URLWithString:urlString]];
+                        NSString *saved = data.length
+                            ? EZPhotoGallerySave(data,
+                                [NSString stringWithFormat:
+                                    @"music-video-scene-%ld.jpg",
+                                    (long)(index + 1)])
+                            : nil;
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            if (saved.length) {
+                                results[index] = saved;
+                                descriptions[saved] = prompts[index];
+                            } else if (!firstError.length) {
+                                firstError = NSLocalizedString(
+                                    @"EZMusicVideo.NoImages", nil);
+                            }
+                            itemDone();
+                        });
+                    });
+                    return;
+                }
+                if (status == 402 ||
+                    EZImageResultIsInsufficientCoins(json)) {
+                    insufficient = YES;
+                    itemDone();
+                    return;
+                }
+                // One retry on a transient failure, same request id.
+                if ((status == 0 || status >= 500) && retries < 1 &&
+                    [NSDate date].timeIntervalSince1970 <
+                        deadline.timeIntervalSince1970) {
+                    retries++;
+                    dispatch_after(
+                        dispatch_time(DISPATCH_TIME_NOW,
+                            (int64_t)(5 * NSEC_PER_SEC)),
+                        dispatch_get_main_queue(), ^{
+                        attempt(body, 0);
+                    });
+                    return;
+                }
+                if (!firstError.length) {
+                    NSString *errorText =
+                        [json[@"error"] isKindOfClass:[NSString class]]
+                        ? json[@"error"] : nil;
+                    firstError = errorText.length ? errorText
+                        : NSLocalizedString(@"EZMusicVideo.NoImages", nil);
+                }
+                itemDone();
+            });
+        };
+        attempt(body, 0);
+    };
+
+    launch = ^{
+        // Eight at a time: parallel enough that 60 visuals land in
+        // a few waves, bounded so rate limits and memory stay sane.
+        while (active < 8 &&
+               nextIndex < (NSInteger)fullPrompts.count &&
+               !insufficient &&
+               [NSDate date].timeIntervalSince1970 <
+                   deadline.timeIntervalSince1970) {
+            active++;
+            startItem(nextIndex++);
+        }
+        if (active == 0 && !finished) {
+            // Deadline hit before anything launched.
+            finished = YES;
+            completion(@[], @{}, insufficient,
+                NSLocalizedString(@"EZMusicVideo.NoImages", nil));
+        }
+    };
+    (void)weakSelf;
+    launch();
+}
+
 - (void)performChatMusicVideoRequest:(NSDictionary *)request threadID:(NSString *)threadID {
     NSString *title = [request[@"title"] isKindOfClass:[NSString class]]
         ? [request[@"title"] stringByTrimmingCharactersInSet:
             [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
     if (title.length > 120) title = [title substringToIndex:120];
+    NSString *artist = [request[@"artist"] isKindOfClass:[NSString class]]
+        ? [request[@"artist"] stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
+    if (artist.length > 120) artist = [artist substringToIndex:120];
     NSString *musicPrompt = [request[@"music_prompt"] isKindOfClass:[NSString class]]
         ? [request[@"music_prompt"] stringByTrimmingCharactersInSet:
             [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
@@ -11626,6 +11995,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
     // through the same confinement list_local_files uses. Unresolvable
     // entries drop; zero survivors is an error before any charge.
     NSMutableArray<NSString *> *sources = [NSMutableArray array];
+    NSMutableArray<NSString *> *excludedVisibleText = [NSMutableArray array];
     NSArray *imagePaths = [request[@"image_paths"] isKindOfClass:[NSArray class]]
         ? request[@"image_paths"] : @[];
     NSSet<NSString *> *visualExtensions = [NSSet setWithArray:@[
@@ -11655,7 +12025,15 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
         if (absolute.length && inVisualRoot &&
             [visualExtensions containsObject:absolute.pathExtension.lowercaseString] &&
             ![sources containsObject:absolute]) {
-            [sources addObject:absolute];
+            // No visible-text images in a music video: lettering/logos/
+            // album artwork read as another release's title. Images the
+            // user attached this turn are their explicit choice and are
+            // never filtered here.
+            if ([EZMusicVideoRenderer imagePathLikelyHasVisibleText:absolute]) {
+                [excludedVisibleText addObject:display.length ? display : path];
+            } else {
+                [sources addObject:absolute];
+            }
         }
     }
     BOOL lyricSync = [request[@"lyric_sync"] respondsToSelector:@selector(boolValue)]
@@ -11670,7 +12048,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
     NSArray *rawTimeline = [request[@"timeline"] isKindOfClass:[NSArray class]]
         ? request[@"timeline"] : @[];
     for (NSDictionary *entry in rawTimeline) {
-        if (timeline.count >= 120 || ![entry isKindOfClass:[NSDictionary class]]) continue;
+        if (timeline.count >= 180 || ![entry isKindOfClass:[NSDictionary class]]) continue;
         NSString *path = [entry[@"path"] isKindOfClass:[NSString class]] ? entry[@"path"] : nil;
         NSString *absolute = nil;
         if ([path isEqualToString:@"attached"]) {
@@ -11689,6 +12067,11 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             }
         }
         if (!absolute) continue;
+        if (![path isEqualToString:@"attached"] &&
+            [EZMusicVideoRenderer imagePathLikelyHasVisibleText:absolute]) {
+            [excludedVisibleText addObject:path ?: @""];
+            continue;
+        }
         NSMutableDictionary *clean = [NSMutableDictionary dictionaryWithDictionary:@{
             @"path": absolute,
             @"start_seconds": [entry[@"start_seconds"] isKindOfClass:[NSNumber class]]
@@ -11725,19 +12108,283 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
         [timeline addObject:clean];
         if (![sources containsObject:absolute]) [sources addObject:absolute];
     }
-    if (!sources.count) {
-        [self ez_failMusicVideoWithMessage:NSLocalizedString(@"EZMusicVideo.NoImages", nil)
-                                     title:title threadID:threadID];
+
+    // No repeating artwork in a model-supplied timeline either: a
+    // visual returns only where its exact lyric line repeats.
+    {
+        NSMutableArray<NSDictionary *> *deduped = [NSMutableArray array];
+        for (NSDictionary *entry in timeline) {
+            NSString *path = entry[@"path"];
+            NSString *lyricKey = [[entry[@"lyric"] isKindOfClass:[NSString class]]
+                ? entry[@"lyric"] : @""
+                stringByTrimmingCharactersInSet:
+                    [NSCharacterSet whitespaceAndNewlineCharacterSet]].lowercaseString;
+            BOOL seen = NO;
+            BOOL repeatAllowed = NO;
+            for (NSDictionary *prior in deduped) {
+                if (![prior[@"path"] isEqualToString:path]) continue;
+                seen = YES;
+                NSString *priorKey = [[prior[@"lyric"] isKindOfClass:[NSString class]]
+                    ? prior[@"lyric"] : @""
+                    stringByTrimmingCharactersInSet:
+                        [NSCharacterSet whitespaceAndNewlineCharacterSet]].lowercaseString;
+                if (lyricKey.length && [lyricKey isEqualToString:priorKey]) {
+                    repeatAllowed = YES;
+                }
+            }
+            if (seen && !repeatAllowed) continue;
+            if ([deduped.lastObject[@"path"] isEqualToString:path]) continue;
+            [deduped addObject:entry];
+        }
+        timeline = deduped;
+    }
+    // Missing visuals are generated, never repeated and never a dead
+    // end: most users have zero gallery images. Work out how many
+    // unique visuals the track needs, take the model's generate
+    // prompts for the shortfall, and synthesize any remainder from
+    // the lyrics/title so an empty gallery still gets a full video.
+    NSMutableArray<NSString *> *modelGeneratePrompts = [NSMutableArray array];
+    if ([request[@"generate_prompts"] isKindOfClass:[NSArray class]]) {
+        for (id raw in request[@"generate_prompts"]) {
+            if (![raw isKindOfClass:[NSString class]]) continue;
+            NSString *prompt = [raw stringByTrimmingCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if (prompt.length && ![modelGeneratePrompts containsObject:prompt]) {
+                [modelGeneratePrompts addObject:
+                    prompt.length > 1000 ? [prompt substringToIndex:1000] : prompt];
+            }
+            if (modelGeneratePrompts.count >= (NSUInteger)kEZChatMusicVideoMaxImages) break;
+        }
+    }
+    double estimatedSeconds = 0;
+    if ([audioSource isEqualToString:@"generate"] ||
+        [audioSource isEqualToString:@"none"] ||
+        [audioMode isEqualToString:@"reference_style"] ||
+        [audioMode isEqualToString:@"reference_source"]) {
+        estimatedSeconds = durationSeconds > 0 ? durationSeconds : 60;
+    } else if ([audioSource isEqualToString:@"attached"] &&
+               self.ez_turnAudioPath.length) {
+        AVURLAsset *asset = [AVURLAsset URLAssetWithURL:
+            [NSURL fileURLWithPath:self.ez_turnAudioPath] options:nil];
+        Float64 seconds = CMTimeGetSeconds(asset.duration);
+        if (isfinite(seconds) && seconds > 0) estimatedSeconds = seconds;
+    } else if ([request[@"audio_path"] isKindOfClass:[NSString class]] &&
+               [request[@"audio_path"] length]) {
+        NSDictionary *located =
+            [EZLocalFileTools locateFileForName:request[@"audio_path"]];
+        NSString *absolute = [located[@"path"] isKindOfClass:[NSString class]]
+            ? located[@"path"] : nil;
+        if (absolute.length) {
+            AVURLAsset *asset = [AVURLAsset URLAssetWithURL:
+                [NSURL fileURLWithPath:absolute] options:nil];
+            Float64 seconds = CMTimeGetSeconds(asset.duration);
+            if (isfinite(seconds) && seconds > 0) estimatedSeconds = seconds;
+        }
+    }
+    if (estimatedSeconds <= 0) estimatedSeconds = 240;
+    estimatedSeconds = MIN(estimatedSeconds, kEZChatMusicVideoMaxRenderSeconds);
+    if (secondsPerImage <= 0) secondsPerImage = 4;
+    secondsPerImage = MAX(1.0, MIN(6.0, secondsPerImage));
+    NSInteger neededImages = (NSInteger)ceil(estimatedSeconds / secondsPerImage);
+    neededImages = MAX(1, MIN(kEZChatMusicVideoMaxImages, neededImages));
+    NSInteger shortfall = neededImages - (NSInteger)sources.count;
+    NSMutableArray<NSString *> *promptsToGenerate = [NSMutableArray array];
+    if (shortfall > 0) {
+        for (NSString *prompt in modelGeneratePrompts) {
+            if ((NSInteger)promptsToGenerate.count >= shortfall) break;
+            [promptsToGenerate addObject:prompt];
+        }
+        if ((NSInteger)promptsToGenerate.count < shortfall) {
+            // Synthesize the remainder: lyric lines in order (or the
+            // title/theme), each with a different scene treatment so
+            // no two generated visuals are alike.
+            NSMutableArray<NSString *> *themes = [NSMutableArray array];
+            for (NSString *line in [lyrics componentsSeparatedByString:@"\n"]) {
+                NSString *clean = [line stringByTrimmingCharactersInSet:
+                    [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                NSRegularExpression *stamp = [NSRegularExpression
+                    regularExpressionWithPattern:@"^\\[[0-9:.]+\\]\\s*"
+                    options:0 error:nil];
+                clean = [stamp stringByReplacingMatchesInString:clean
+                    options:0 range:NSMakeRange(0, clean.length)
+                    withTemplate:@""];
+                if (clean.length > 3 && ![themes containsObject:clean]) {
+                    [themes addObject:clean];
+                }
+            }
+            if (!themes.count && musicPrompt.length) [themes addObject:musicPrompt];
+            if (!themes.count) {
+                [themes addObject:title.length ? title
+                    : NSLocalizedString(@"EZMusicVideo.Title", nil)];
+            }
+            NSArray<NSString *> *treatments = @[
+                @"wide establishing shot, morning light",
+                @"close portrait, shallow depth of field",
+                @"street-level scene, late afternoon",
+                @"interior scene, window light",
+                @"landscape, golden hour",
+                @"night street, neon reflections, no signs",
+                @"over-the-shoulder view, soft overcast light",
+                @"aerial view, long shadows",
+                @"rainy window, city bokeh behind",
+                @"quiet room, single practical light",
+                @"coastal scene, wind and moving clouds",
+                @"forest path, dappled sunlight",
+            ];
+            NSInteger sceneIndex = (NSInteger)promptsToGenerate.count;
+            while ((NSInteger)promptsToGenerate.count < shortfall) {
+                NSString *theme = themes[sceneIndex % (NSInteger)themes.count];
+                NSString *treatment =
+                    treatments[sceneIndex % (NSInteger)treatments.count];
+                [promptsToGenerate addObject:[NSString stringWithFormat:
+                    @"A distinct scene inspired by \"%@\" -- %@. "
+                    @"Tasteful and metaphorical, a different moment "
+                    @"from every other scene in this video.",
+                    theme, treatment]];
+                sceneIndex++;
+            }
+        }
+    }
+    // Exact title for the on-video card: the model's title, else the
+    // track's own file name (never an invented title or artist).
+    if (!title.length) {
+        NSString *audioName = [request[@"audio_path"] isKindOfClass:[NSString class]]
+            ? [request[@"audio_path"] lastPathComponent] : @"";
+        if (!audioName.length && self.ez_turnAudioPath.length) {
+            audioName = self.ez_turnAudioPath.lastPathComponent;
+        }
+        title = audioName.stringByDeletingPathExtension ?: @"";
+    }
+    NSMutableArray *requestedPaths = [NSMutableArray array];
+    for (id rawPath in imagePaths) {
+        if ([rawPath isKindOfClass:[NSString class]]) [requestedPaths addObject:rawPath];
+    }
+    NSMutableArray *resolvedPaths = [NSMutableArray array];
+    for (NSString *source in sources) [resolvedPaths addObject:[self ez_musicVideoLogPath:source]];
+    NSMutableArray *requestedTimeline = [NSMutableArray array];
+    for (NSDictionary *entry in timeline) {
+        [requestedTimeline addObject:@{
+            @"path": [self ez_musicVideoLogPath:entry[@"path"] ?: @""],
+            @"start_seconds": entry[@"start_seconds"] ?: @0,
+            @"duration_seconds": entry[@"duration_seconds"] ?: @0,
+            @"lyric": [entry[@"lyric"] isKindOfClass:[NSString class]] ? entry[@"lyric"] : @"",
+        }];
+    }
+    NSMutableDictionary *inputLog = [@{
+        @"title": title ?: @"",
+        @"artist": artist ?: @"",
+        @"audio_source": audioSource ?: @"",
+        @"audio_path": [request[@"audio_path"] isKindOfClass:[NSString class]]
+            ? request[@"audio_path"] : @"",
+        @"music_entry_id": [request[@"music_entry_id"] isKindOfClass:[NSString class]]
+            ? request[@"music_entry_id"] : @"",
+        @"audio_mode": audioMode ?: @"",
+        @"music_prompt": musicPrompt ?: @"",
+        @"duration_seconds": @(durationSeconds),
+        @"transition": transitionName ?: @"auto",
+        @"seconds_per_image": @(secondsPerImage),
+        @"lyric_sync": @(lyricSync),
+        @"lyrics_supplied": @(lyrics.length > 0),
+        @"image_paths_requested": requestedPaths,
+        @"resolved_sources": resolvedPaths,
+        @"image_count": @(sources.count),
+        @"excluded_visible_text": excludedVisibleText,
+        @"timeline_requested": requestedTimeline,
+        @"generate_prompts_requested": modelGeneratePrompts,
+        @"needed_images": @(neededImages),
+        @"estimated_seconds": @(estimatedSeconds),
+        @"generated_image_count": @0,
+        @"generated_image_paths": @[],
+        @"generated_processing": promptsToGenerate.count ? @"standard-parallel" : @"",
+        @"repeat_policy": @"no repeats except repeated lyric line",
+    } mutableCopy];
+    // Generate the shortfall first (parallel standard requests),
+    // then dispatch.
+    // Generation failure with some visuals on hand still makes the
+    // video -- stills stretch, nothing repeats. With no visuals at
+    // all it is the only failure left, and insufficient coins opens
+    // the store instead of a dead end.
+    __weak typeof(self) weakSelf = self;
+    void (^proceed)(void) = ^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (!sources.count) {
+            [strongSelf ez_failMusicVideoWithMessage:
+                NSLocalizedString(@"EZMusicVideo.NoImages", nil)
+                title:title artist:artist inputLog:inputLog threadID:threadID];
+            return;
+        }
+        [strongSelf appendToChat:NSLocalizedString(@"EZMusicVideo.Making", nil)];
+        [strongSelf ez_dispatchMusicVideoWithSources:sources
+            timeline:timeline lyricSync:lyricSync lyrics:lyrics
+            audioSource:audioSource audioMode:audioMode
+            transition:transition secondsPerImage:secondsPerImage
+            title:title artist:artist inputLog:inputLog
+            musicPrompt:musicPrompt durationSeconds:durationSeconds
+            request:request threadID:threadID];
+    };
+    if (!promptsToGenerate.count) {
+        proceed();
         return;
     }
+    [self appendToChat:[NSString stringWithFormat:
+        NSLocalizedString(@"EZMusicVideo.GeneratingImages", nil),
+        (long)promptsToGenerate.count]];
+    [self ez_generateMusicVideoImagesWithPrompts:promptsToGenerate
+        completion:^(NSArray<NSString *> *paths,
+                     NSDictionary<NSString *, NSString *> *descriptions,
+                     BOOL insufficientCoins, NSString *errorText) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        for (NSString *path in paths) {
+            if (![sources containsObject:path]) [sources addObject:path];
+        }
+        strongSelf.ez_musicVideoDescriptions = descriptions;
+        NSMutableArray *generatedPaths = [NSMutableArray array];
+        for (NSString *path in paths) {
+            [generatedPaths addObject:[strongSelf ez_musicVideoLogPath:path]];
+        }
+        inputLog[@"generated_image_count"] = @(paths.count);
+        inputLog[@"generated_image_paths"] = generatedPaths;
+        inputLog[@"image_count"] = @(sources.count);
+        NSMutableArray *allResolved = [NSMutableArray array];
+        for (NSString *source in sources) {
+            [allResolved addObject:[strongSelf ez_musicVideoLogPath:source]];
+        }
+        inputLog[@"resolved_sources"] = allResolved;
+        if (insufficientCoins) {
+            [strongSelf presentCoinStoreForFeature:
+                NSLocalizedString(@"EZCoinStore.Feature.ImageGeneration", nil)];
+        }
+        proceed();
+    }];
+    return;
+}
 
-    [self appendToChat:NSLocalizedString(@"EZMusicVideo.Making", nil)];
+- (void)ez_dispatchMusicVideoWithSources:(NSArray<NSString *> *)sources
+                                timeline:(NSArray<NSDictionary *> *)timeline
+                               lyricSync:(BOOL)lyricSync
+                                  lyrics:(NSString *)lyrics
+                             audioSource:(NSString *)audioSource
+                               audioMode:(NSString *)audioMode
+                              transition:(EZMusicVideoTransition)transition
+                         secondsPerImage:(double)secondsPerImage
+                                   title:(NSString *)title
+                                  artist:(NSString *)artist
+                                inputLog:(NSDictionary *)inputLog
+                             musicPrompt:(NSString *)musicPrompt
+                         durationSeconds:(NSInteger)durationSeconds
+                                 request:(NSDictionary *)request
+                                threadID:(NSString *)threadID {
+    NSString *transitionName = [request[@"transition"] isKindOfClass:[NSString class]]
+        ? request[@"transition"] : @"auto";
+    (void)transitionName;
 
     if ([audioSource isEqualToString:@"generate"]) {
         [self ez_generateMusicForMusicVideoWithSources:sources timeline:timeline
             lyricSync:lyricSync lyrics:lyrics transition:transition
                                        secondsPerImage:secondsPerImage
-                                                 title:title
+                                                 title:title artist:artist inputLog:inputLog
                                            musicPrompt:musicPrompt
                                        durationSeconds:durationSeconds
                                               threadID:threadID];
@@ -11753,7 +12400,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             audioURL:[EZMusicVideoRenderer silentWAVURLForSeconds:(NSUInteger)seconds]
                                   transition:transition
                              secondsPerImage:secondsPerImage
-                                       title:title
+                                       title:title artist:artist inputLog:inputLog
                                     threadID:threadID];
         return;
     }
@@ -11766,7 +12413,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
         if (!audioURL) {
             [strongSelf ez_failMusicVideoWithMessage:
                 NSLocalizedString(@"EZMusicVideo.NoAudio", nil)
-                                               title:title threadID:threadID];
+                                               title:title artist:artist inputLog:inputLog threadID:threadID];
             return;
         }
         if ([audioMode isEqualToString:@"reference_style"] ||
@@ -11777,7 +12424,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
                                                                  ? @"source" : @"style"
                                                        transition:transition
                                                   secondsPerImage:secondsPerImage
-                                                            title:title
+                                                            title:title artist:artist inputLog:inputLog
                                                       musicPrompt:musicPrompt
                                                   durationSeconds:durationSeconds
                                                          threadID:threadID];
@@ -11787,7 +12434,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             lyricSync:lyricSync lyrics:lyrics audioURL:audioURL
                                         transition:transition
                                    secondsPerImage:secondsPerImage
-                                             title:title
+                                             title:title artist:artist inputLog:inputLog
                                           threadID:threadID];
     };
 

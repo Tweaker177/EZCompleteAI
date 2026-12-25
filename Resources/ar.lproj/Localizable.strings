@@ -497,6 +497,7 @@
 "EZChat.SongPaywall.NotNow" = "ليس الآن";
 "EZCoinStore.Feature.AIMusic" = "موسيقى بالذكاء الاصطناعي";
 "EZCoinStore.Feature.ImageEditing" = "تحرير الصور";
+"EZCoinStore.Feature.ImageGeneration" = "إنشاء الصور";
 "EZMemory.Player.Play" = "تشغيل";
 "EZMemory.Player.Pause" = "إيقاف مؤقت";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -2997,6 +2998,7 @@
 "EZMusicVideo.NoImages" = "لم أجد تلك الصور للفيديو الموسيقي. أرفق صورًا أو اختر من المعرض ثم اسأل مجددًا.";
 "EZMusicVideo.NoAudio" = "لم يتم إرفاق مسار صوتي صالح أو العثور عليه. أرفق ملفًا صوتيًا أو اختر أغنية من مكتبتك أو اطلب توليد الموسيقى.";
 "EZMusicVideo.GeneratingMusic" = "[النظام: جارٍ توليد موسيقى لفيديوك (حوالي %ld عملة)…]";
+"EZMusicVideo.GeneratingImages" = "[System: جارٍ إنشاء %ld صورة مفقودة للفيديو…]";
 "EZMusicVideo.Play" = "تشغيل الفيديو الموسيقي";
 "EZMusicVideo.Share" = "مشاركة الفيديو الموسيقي";
 "EZMusicVideo.SavedInGallery" = "محفوظ في معرضك";

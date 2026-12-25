@@ -537,6 +537,7 @@
 "EZChat.SongPaywall.NotNow" = "現在不要";
 "EZCoinStore.Feature.AIMusic" = "AI 音樂";
 "EZCoinStore.Feature.ImageEditing" = "圖片編輯";
+"EZCoinStore.Feature.ImageGeneration" = "圖片生成";
 "EZMemory.Player.Play" = "播放";
 "EZMemory.Player.Pause" = "暫停";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -3012,6 +3013,7 @@
 "EZMusicVideo.NoImages" = "找不到音樂影片所需的圖片。請附加圖片或從圖庫選擇，然後再試。";
 "EZMusicVideo.NoAudio" = "沒有附加或找到可用的音軌。請附加音訊檔案、從音樂庫選擇歌曲，或讓我生成音樂。";
 "EZMusicVideo.GeneratingMusic" = "[系統：正在為影片生成音樂（約 %ld 幣）…]";
+"EZMusicVideo.GeneratingImages" = "[System: 正在為你的影片生成 %ld 張缺少的圖片…]";
 "EZMusicVideo.Play" = "播放音樂影片";
 "EZMusicVideo.Share" = "分享音樂影片";
 "EZMusicVideo.SavedInGallery" = "已儲存到圖庫";

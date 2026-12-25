@@ -497,6 +497,7 @@
 "EZChat.SongPaywall.NotNow" = "Nicht jetzt";
 "EZCoinStore.Feature.AIMusic" = "KI-Musik";
 "EZCoinStore.Feature.ImageEditing" = "Bildbearbeitung";
+"EZCoinStore.Feature.ImageGeneration" = "Bilderstellung";
 "EZMemory.Player.Play" = "Abspielen";
 "EZMemory.Player.Pause" = "Pause";
 "EZMemory.Player.SongFallback" = "🔊EZCompleteAI🔊";
@@ -2997,6 +2998,7 @@
 "EZMusicVideo.NoImages" = "Ich konnte diese Bilder für das Musikvideo nicht finden. Hänge Bilder an oder wähle aus der Galerie und frage erneut.";
 "EZMusicVideo.NoAudio" = "Keine verwendbare Audiospur angehängt oder gefunden. Hänge eine Audiodatei an, wähle einen Song aus deiner Bibliothek oder lass die Musik generieren.";
 "EZMusicVideo.GeneratingMusic" = "[System: Musik für dein Video wird generiert (ca. %ld Münzen)…]";
+"EZMusicVideo.GeneratingImages" = "[System: %ld fehlende Bilder für dein Video werden erstellt…]";
 "EZMusicVideo.Play" = "Musikvideo abspielen";
 "EZMusicVideo.Share" = "Musikvideo teilen";
 "EZMusicVideo.SavedInGallery" = "In deiner Galerie gespeichert";
