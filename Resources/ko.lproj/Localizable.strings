@@ -3029,6 +3029,8 @@
 "EZMusicVideo.ScenePrompts" = "장면 프롬프트";
 "EZMusicVideo.NoSceneLog" = "이 동영상에 저장된 장면 로그가 없습니다.";
 "EZMusicVideo.ShareLog" = "장면 로그 공유";
+"EZMusicVideo.RequestedByModel" = " -- 모델이 요청함";
+"EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix(모든 프롬프트에 추가됨): %@";
 
 "EZTTSEdit.SaveEdits" = "편집 저장";
 "EZTTSEdit.SaveAsNew" = "새로 저장";

@@ -3014,6 +3014,8 @@
 "EZMusicVideo.ScenePrompts" = "Szenen-Prompts";
 "EZMusicVideo.NoSceneLog" = "Für dieses Video wurde kein Szenenprotokoll gespeichert.";
 "EZMusicVideo.ShareLog" = "Szenenprotokoll teilen";
+"EZMusicVideo.RequestedByModel" = " -- vom Modell angefordert";
+"EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (an jeden Prompt angehängt): %@";
 
 "EZTTSEdit.SaveEdits" = "Änderungen speichern";
 "EZTTSEdit.SaveAsNew" = "Als neu speichern";

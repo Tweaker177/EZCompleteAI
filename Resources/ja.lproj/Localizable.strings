@@ -3014,6 +3014,8 @@
 "EZMusicVideo.ScenePrompts" = "シーンプロンプト";
 "EZMusicVideo.NoSceneLog" = "この動画のシーンレポートは保存されていません。";
 "EZMusicVideo.ShareLog" = "シーンレポートを共有";
+"EZMusicVideo.RequestedByModel" = " -- モデルがリクエスト";
+"EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix（すべてのプロンプトに追加）: %@";
 
 "EZTTSEdit.SaveEdits" = "編集を保存";
 "EZTTSEdit.SaveAsNew" = "新規として保存";

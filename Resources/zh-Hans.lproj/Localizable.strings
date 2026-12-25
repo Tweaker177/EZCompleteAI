@@ -3014,6 +3014,8 @@
 "EZMusicVideo.ScenePrompts" = "场景提示词";
 "EZMusicVideo.NoSceneLog" = "此视频没有保存场景日志。";
 "EZMusicVideo.ShareLog" = "分享场景日志";
+"EZMusicVideo.RequestedByModel" = " -- 由模型请求";
+"EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix（附加到每个提示词）: %@";
 
 "EZTTSEdit.SaveEdits" = "保存编辑";
 "EZTTSEdit.SaveAsNew" = "另存为新文件";

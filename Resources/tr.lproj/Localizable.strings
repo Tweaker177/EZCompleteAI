@@ -3029,6 +3029,8 @@
 "EZMusicVideo.ScenePrompts" = "Sahne istemleri";
 "EZMusicVideo.NoSceneLog" = "Bu video için sahne günlüğü kaydedilmedi.";
 "EZMusicVideo.ShareLog" = "Sahne günlüğünü paylaş";
+"EZMusicVideo.RequestedByModel" = " -- model tarafından istendi";
+"EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (her isteme eklenir): %@";
 
 "EZTTSEdit.SaveEdits" = "Düzenlemeleri kaydet";
 "EZTTSEdit.SaveAsNew" = "Yeni olarak kaydet";
