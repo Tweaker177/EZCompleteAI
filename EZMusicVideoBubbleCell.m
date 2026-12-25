@@ -27,6 +27,10 @@ static NSArray *EZMVLogArray(id value) {
     return [value isKindOfClass:[NSArray class]] ? value : @[];
 }
 
+static NSNumber *EZMVLogNumber(id value) {
+    return [value isKindOfClass:[NSNumber class]] ? value : @0;
+}
+
 @interface EZMusicVideoLogViewController : UIViewController
 - (instancetype)initWithTitle:(NSString *)title inputLog:(NSDictionary *)inputLog;
 @end
@@ -35,6 +39,7 @@ static NSArray *EZMVLogArray(id value) {
     NSString *_videoTitle;
     NSDictionary *_inputLog;
     NSString *_logText;
+    UITextView *_textView;
     UIButton *_copyButton;
     UIButton *_shareButton;
 }
@@ -44,15 +49,18 @@ static NSArray *EZMVLogArray(id value) {
     if (!self) return nil;
     _videoTitle = [title copy] ?: @"";
     _inputLog = [inputLog copy] ?: @{};
-    _logText = [[self buildLogText] copy];
+    // The log text can run to hundreds of prompts plus a JSON copy
+    // of the whole log; building it here froze the tap on the main
+    // thread. viewDidLoad builds it off-main instead.
     self.modalPresentationStyle = UIModalPresentationPageSheet;
     return self;
 }
 
-- (NSString *)buildLogText {
+- (NSString *)buildLogTextWithTitle:(NSString *)videoTitle
+                           inputLog:(NSDictionary *)inputLog {
     NSMutableString *text = [NSMutableString string];
-    if (_videoTitle.length) [text appendFormat:@"%@\n\n", _videoTitle];
-    if (!_inputLog.count) {
+    if (videoTitle.length) [text appendFormat:@"%@\n\n", videoTitle];
+    if (!inputLog.count) {
         [text appendString:NSLocalizedString(@"EZMusicVideo.NoSceneLog", nil)];
         return text;
     }
@@ -71,7 +79,7 @@ static NSArray *EZMVLogArray(id value) {
         @"generated_image_moderation", @"repeat_policy",
     ];
     for (NSString *key in summaryKeys) {
-        id value = _inputLog[key];
+        id value = inputLog[key];
         if (!value || value == [NSNull null]) continue;
         if ([value isKindOfClass:[NSString class]] &&
             ![value length]) continue;
@@ -80,16 +88,17 @@ static NSArray *EZMVLogArray(id value) {
 
     // Scene prompts: the exact prompts generation used when recorded;
     // older logs only kept what the model requested, so say which.
-    NSArray *usedPrompts = EZMVLogArray(_inputLog[@"generate_prompts_used"]);
+    NSArray *usedPrompts = EZMVLogArray(inputLog[@"generate_prompts_used"]);
     NSArray *requestedPrompts =
-        EZMVLogArray(_inputLog[@"generate_prompts_requested"]);
+        EZMVLogArray(inputLog[@"generate_prompts_requested"]);
     NSArray *prompts = usedPrompts.count ? usedPrompts : requestedPrompts;
-    NSArray *origins = EZMVLogArray(_inputLog[@"generate_prompt_sources"]);
+    NSArray *origins = EZMVLogArray(inputLog[@"generate_prompt_sources"]);
     if (prompts.count) {
         [text appendFormat:@"\n%@ (%lu)%@\n",
             NSLocalizedString(@"EZMusicVideo.ScenePrompts", nil),
             (unsigned long)prompts.count,
-            usedPrompts.count ? @"" : @" -- requested by model"];
+            usedPrompts.count ? @""
+                : NSLocalizedString(@"EZMusicVideo.RequestedByModel", nil)];
         NSUInteger index = 0;
         for (id raw in prompts) {
             index++;
@@ -100,21 +109,22 @@ static NSArray *EZMVLogArray(id value) {
                     ? [NSString stringWithFormat:@" [%@]", origin] : @"",
                 EZMVLogString(raw)];
         }
-        NSString *suffix = EZMVLogString(_inputLog[@"generate_prompt_suffix"]);
+        NSString *suffix = EZMVLogString(inputLog[@"generate_prompt_suffix"]);
         if (suffix.length) {
-            [text appendFormat:
-                @"\ngenerate_prompt_suffix (appended to every prompt): %@\n",
+            NSString *note = [NSString stringWithFormat:
+                NSLocalizedString(@"EZMusicVideo.PromptSuffixNote", nil),
                 suffix];
+            [text appendFormat:@"\n%@\n", note];
         }
     }
 
-    NSString *lyrics = EZMVLogString(_inputLog[@"lyrics"]);
+    NSString *lyrics = EZMVLogString(inputLog[@"lyrics"]);
     if (lyrics.length) [text appendFormat:@"\nlyrics:\n%@\n", lyrics];
 
-    NSArray *timeline = EZMVLogArray(_inputLog[@"planned_timeline"]);
+    NSArray *timeline = EZMVLogArray(inputLog[@"planned_timeline"]);
     NSString *timelineKey = @"planned_timeline";
     if (!timeline.count) {
-        timeline = EZMVLogArray(_inputLog[@"timeline_requested"]);
+        timeline = EZMVLogArray(inputLog[@"timeline_requested"]);
         timelineKey = @"timeline_requested";
     }
     if (timeline.count) {
@@ -127,14 +137,14 @@ static NSArray *EZMVLogArray(id value) {
             NSDictionary *entry = raw;
             [text appendFormat:@"%lu. %@s +%@s %@ %@\n",
                 (unsigned long)index,
-                entry[@"start_seconds"] ?: @0,
-                entry[@"duration_seconds"] ?: @0,
+                EZMVLogNumber(entry[@"start_seconds"]),
+                EZMVLogNumber(entry[@"duration_seconds"]),
                 EZMVLogString(entry[@"lyric"]),
                 EZMVLogString(entry[@"path"]).lastPathComponent ?: @""];
         }
     }
 
-    NSArray *resolved = EZMVLogArray(_inputLog[@"resolved_sources"]);
+    NSArray *resolved = EZMVLogArray(inputLog[@"resolved_sources"]);
     if (resolved.count) {
         [text appendFormat:@"\nresolved_sources (%lu)\n",
             (unsigned long)resolved.count];
@@ -146,7 +156,7 @@ static NSArray *EZMVLogArray(id value) {
         }
     }
 
-    NSArray *excluded = EZMVLogArray(_inputLog[@"excluded_visible_text"]);
+    NSArray *excluded = EZMVLogArray(inputLog[@"excluded_visible_text"]);
     if (excluded.count) {
         [text appendFormat:@"\nexcluded_visible_text (%lu)\n",
             (unsigned long)excluded.count];
@@ -155,7 +165,7 @@ static NSArray *EZMVLogArray(id value) {
         }
     }
 
-    NSData *json = [NSJSONSerialization dataWithJSONObject:_inputLog
+    NSData *json = [NSJSONSerialization dataWithJSONObject:inputLog
         options:NSJSONWritingPrettyPrinted | NSJSONWritingSortedKeys
           error:nil];
     if (json.length) {
@@ -214,7 +224,8 @@ static NSArray *EZMVLogArray(id value) {
     [self.view addSubview:titleLabel];
 
     UITextView *textView = [[UITextView alloc] init];
-    textView.text = _logText;
+    _textView = textView;
+    textView.text = _videoTitle;
     textView.editable = NO;
     textView.selectable = YES;
     textView.font = [UIFont systemFontOfSize:14];
@@ -250,6 +261,37 @@ static NSArray *EZMVLogArray(id value) {
         [textView.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
         [textView.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-16],
     ]];
+    [self buildLogTextInBackground];
+}
+
+// Builds the log text off the main thread and fills it in when
+// ready. Copy/Share tapped first build it on demand instead (see
+// ensureLogText), so neither ever waits on or misses the text.
+- (void)buildLogTextInBackground {
+    NSString *title = _videoTitle;
+    NSDictionary *inputLog = _inputLog;
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSString *text = [weakSelf buildLogTextWithTitle:title
+                                                inputLog:inputLog];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf || strongSelf->_logText) return;
+            strongSelf->_logText = [text copy];
+            strongSelf->_inputLog = nil;
+            strongSelf->_textView.text = strongSelf->_logText;
+        });
+    });
+}
+
+- (NSString *)ensureLogText {
+    if (!_logText) {
+        _logText = [[self buildLogTextWithTitle:_videoTitle
+                                       inputLog:_inputLog] copy];
+        _inputLog = nil;
+        _textView.text = _logText;
+    }
+    return _logText;
 }
 
 - (void)closeTapped {
@@ -257,13 +299,14 @@ static NSArray *EZMVLogArray(id value) {
 }
 
 - (void)copyTapped {
-    [UIPasteboard generalPasteboard].string = _logText;
+    [UIPasteboard generalPasteboard].string = [self ensureLogText];
     [_copyButton setImage:[UIImage systemImageNamed:@"checkmark"]
                  forState:UIControlStateNormal];
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
         (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
         [strongSelf->_copyButton
             setImage:[UIImage systemImageNamed:@"doc.on.doc"]
             forState:UIControlStateNormal];
@@ -271,18 +314,45 @@ static NSArray *EZMVLogArray(id value) {
 }
 
 - (void)shareTapped {
+    NSString *logText = [self ensureLogText];
     NSString *base = _videoTitle.length ? _videoTitle : @"music-video";
     NSCharacterSet *unsafe = [NSCharacterSet
         characterSetWithCharactersInString:@"/\\:?%*|\"<>"];
     base = [[base componentsSeparatedByCharactersInSet:unsafe]
         componentsJoinedByString:@"-"];
-    NSString *name = [NSString stringWithFormat:@"%@-scene-log.txt", base];
+    base = [base stringByTrimmingCharactersInSet:
+        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (!base.length) base = @"music-video";
+    // Cap the whole component at the 255-byte filename limit,
+    // composed-character-safe, and make it unique per export so
+    // concurrent shares never overwrite each other's file.
+    NSString *suffix = [NSString stringWithFormat:@"-scene-log-%@.txt",
+        [NSUUID UUID].UUIDString];
+    NSUInteger budget = 255 - [suffix lengthOfBytesUsingEncoding:
+        NSUTF8StringEncoding];
+    NSMutableString *capped = [NSMutableString string];
+    NSUInteger used = 0;
+    [base enumerateSubstringsInRange:NSMakeRange(0, base.length)
+                             options:NSStringEnumerationByComposedCharacterSequences
+                          usingBlock:^(NSString *substring, NSRange range,
+                                       NSRange enclosingRange, BOOL *stop) {
+        NSUInteger bytes = [substring lengthOfBytesUsingEncoding:
+            NSUTF8StringEncoding];
+        if (used + bytes > budget) { *stop = YES; return; }
+        used += bytes;
+        [capped appendString:substring];
+    }];
+    if (!capped.length) [capped appendString:@"music-video"];
+    NSString *name = [capped stringByAppendingString:suffix];
     NSURL *url = [NSURL fileURLWithPath:
         [NSTemporaryDirectory() stringByAppendingPathComponent:name]];
-    if (![_logText writeToURL:url atomically:YES
-                      encoding:NSUTF8StringEncoding error:nil]) return;
+    // If the file write fails, share the text itself rather than
+    // silently doing nothing.
+    NSArray *items = [logText writeToURL:url atomically:YES
+                                encoding:NSUTF8StringEncoding error:nil]
+        ? @[url] : @[logText];
     UIActivityViewController *share = [[UIActivityViewController alloc]
-        initWithActivityItems:@[url] applicationActivities:nil];
+        initWithActivityItems:items applicationActivities:nil];
     share.popoverPresentationController.sourceView = _shareButton;
     share.popoverPresentationController.sourceRect = _shareButton.bounds;
     [self presentViewController:share animated:YES completion:nil];
@@ -297,6 +367,8 @@ static NSArray *EZMVLogArray(id value) {
     UILabel *_subtitleLabel;
     UIButton *_shareButton;
     UIButton *_logButton;
+    NSLayoutConstraint *_subtitleTrailingToLog;
+    NSLayoutConstraint *_subtitleTrailingToContainer;
     NSString *_cardTitle;
     NSDictionary *_inputLog;
     NSString *_videoPath;
@@ -401,7 +473,6 @@ static NSArray *EZMVLogArray(id value) {
 
         [_subtitleLabel.topAnchor constraintEqualToAnchor:_titleLabel.bottomAnchor constant:4],
         [_subtitleLabel.leadingAnchor constraintEqualToAnchor:_titleLabel.leadingAnchor],
-        [_subtitleLabel.trailingAnchor constraintEqualToAnchor:_logButton.leadingAnchor constant:-8],
         [_subtitleLabel.bottomAnchor constraintLessThanOrEqualToAnchor:container.bottomAnchor constant:-12],
 
         [_shareButton.topAnchor constraintEqualToAnchor:container.topAnchor constant:8],
@@ -419,6 +490,13 @@ static NSArray *EZMVLogArray(id value) {
         [_logButton.widthAnchor constraintEqualToConstant:36],
         [_logButton.heightAnchor constraintEqualToConstant:36],
     ]];
+    // The subtitle gives up the log button's width only when the
+    // button is actually there; configure swaps these.
+    _subtitleTrailingToLog = [_subtitleLabel.trailingAnchor
+        constraintEqualToAnchor:_logButton.leadingAnchor constant:-8];
+    _subtitleTrailingToContainer = [_subtitleLabel.trailingAnchor
+        constraintEqualToAnchor:container.trailingAnchor constant:-12];
+    _subtitleTrailingToLog.active = YES;
     return self;
 }
 
@@ -431,6 +509,8 @@ static NSArray *EZMVLogArray(id value) {
     _inputLog = [inputLog isKindOfClass:[NSDictionary class]]
         ? [inputLog copy] : @{};
     _logButton.hidden = !_inputLog.count;
+    _subtitleTrailingToLog.active = !_logButton.hidden;
+    _subtitleTrailingToContainer.active = _logButton.hidden;
     _videoPath = [videoPath copy];
     _presentingController = presentingController;
     _titleLabel.text = title.length ? title : NSLocalizedString(@"EZMusicVideo.Title", nil);

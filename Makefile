@@ -10,7 +10,7 @@ include $(THEOS)/makefiles/common.mk
 APPLICATION_NAME = EZCompleteUI
 
 EZCompleteUI_FRAMEWORKS = UIKit Foundation AVFoundation CoreMIDI Speech QuickLook \
-UniformTypeIdentifiers PDFKit QuickLookThumbnailing Security PhotosUI QuartzCore SafariServices ImageIO UserNotifications MediaPlayer AVKit Vision LinkPresentation
+UniformTypeIdentifiers PDFKit QuickLookThumbnailing Security PhotosUI QuartzCore SafariServices ImageIO UserNotifications MediaPlayer AVKit Accelerate Vision LinkPresentation
 
 EZCompleteUI_CFLAGS = -fobjc-arc -Wno-deprecated -Wno-deprecated-declarations -Wno-error \
     -DHAVE_ARC4RANDOM_BUF -DHAVE_INTTYPES_H -DHAVE_PKCRYPT -DHAVE_STDINT_H -DHAVE_WZAES -DHAVE_ZLIB -DZLIB_COMPAT \

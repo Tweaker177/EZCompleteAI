@@ -3014,6 +3014,8 @@
 "EZMusicVideo.ScenePrompts" = "مطالبات المشاهد";
 "EZMusicVideo.NoSceneLog" = "لم يتم حفظ سجل مشاهد لهذا الفيديو.";
 "EZMusicVideo.ShareLog" = "مشاركة سجل المشاهد";
+"EZMusicVideo.RequestedByModel" = " -- طلبها النموذج";
+"EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (تُضاف إلى كل موجّه): %@";
 
 "EZTTSEdit.SaveEdits" = "حفظ التعديلات";
 "EZTTSEdit.SaveAsNew" = "حفظ كجديد";

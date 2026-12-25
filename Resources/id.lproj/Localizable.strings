@@ -3029,6 +3029,8 @@
 "EZMusicVideo.ScenePrompts" = "Prompt adegan";
 "EZMusicVideo.NoSceneLog" = "Tidak ada log adegan yang tersimpan untuk video ini.";
 "EZMusicVideo.ShareLog" = "Bagikan log adegan";
+"EZMusicVideo.RequestedByModel" = " -- diminta oleh model";
+"EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (ditambahkan ke setiap prompt): %@";
 
 "EZTTSEdit.SaveEdits" = "Simpan editan";
 "EZTTSEdit.SaveAsNew" = "Simpan sebagai Baru";

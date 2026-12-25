@@ -3014,6 +3014,8 @@
 "EZMusicVideo.ScenePrompts" = "सीन प्रॉम्प्ट";
 "EZMusicVideo.NoSceneLog" = "इस वीडियो के लिए कोई सीन लॉग सहेजा नहीं गया था।";
 "EZMusicVideo.ShareLog" = "सीन लॉग साझा करें";
+"EZMusicVideo.RequestedByModel" = " -- मॉडल द्वारा अनुरोधित";
+"EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (हर प्रॉम्प्ट में जोड़ा गया): %@";
 
 "EZTTSEdit.SaveEdits" = "बदलाव सहेजें";
 "EZTTSEdit.SaveAsNew" = "नया सहेजें";

@@ -3014,6 +3014,8 @@
 "EZMusicVideo.ScenePrompts" = "พรอมป์ฉาก";
 "EZMusicVideo.NoSceneLog" = "ไม่มีบันทึกฉากที่บันทึกไว้สำหรับวิดีโอนี้";
 "EZMusicVideo.ShareLog" = "แชร์บันทึกฉาก";
+"EZMusicVideo.RequestedByModel" = " -- โมเดลเป็นผู้ขอ";
+"EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (ต่อท้ายทุกพรอมต์): %@";
 
 "EZTTSEdit.SaveEdits" = "บันทึกการแก้ไข";
 "EZTTSEdit.SaveAsNew" = "บันทึกเป็นรายการใหม่";

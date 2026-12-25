@@ -3029,6 +3029,8 @@
 "EZMusicVideo.ScenePrompts" = "Промпты сцен";
 "EZMusicVideo.NoSceneLog" = "Журнал сцен для этого видео не сохранён.";
 "EZMusicVideo.ShareLog" = "Поделиться журналом сцен";
+"EZMusicVideo.RequestedByModel" = " -- запрошены моделью";
+"EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (добавляется к каждому запросу): %@";
 
 "EZTTSEdit.SaveEdits" = "Сохранить изменения";
 "EZTTSEdit.SaveAsNew" = "Сохранить как новый";
