@@ -3700,7 +3700,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
            initialText:self.pendingMusicVideoLyrics
            placeholder:NSLocalizedString(@"EZAttachMenu.PasteLyricsPlaceholder", nil)
              multiline:YES
-        characterLimit:0
+        characterLimit:20000
             completion:^(BRTextInputSheetResult result, NSString * _Nullable text) {
         if (result != BRTextInputSheetResultSaved) return;
         NSString *lyrics = [text stringByTrimmingCharactersInSet:
@@ -5236,7 +5236,16 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         [lowercaseText containsString:@"lyrics video"] ||
         [lowercaseText containsString:@"slideshow video"];
     if (isMusicVideoTurn) {
-        self.ez_turnMusicVideoLyrics = self.pendingMusicVideoLyrics;
+        // Same bound the model-lyrics path applies: pasted lyrics are
+        // re-sent every tool round and persisted in the input log, so
+        // an unbounded paste inflates every round's upload and charge.
+        NSString *pastedLyrics = self.pendingMusicVideoLyrics;
+        if (pastedLyrics.length > 20000) {
+            pastedLyrics = [pastedLyrics substringWithRange:
+                [pastedLyrics rangeOfComposedCharacterSequencesForRange:
+                    NSMakeRange(0, 20000)]];
+        }
+        self.ez_turnMusicVideoLyrics = pastedLyrics;
         self.pendingMusicVideoLyrics = nil;
         self.ez_musicVideoContextOnly = YES;
     }
@@ -5278,7 +5287,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // Edit mode remains visible after a completed edit, but it must not force
     // every later prompt into edit. Without a pending source image, let the
     // image-intent router below choose generate, edit, or reopen instead.
-    if (!ezAutoEnabled &&
+    if (!ezAutoEnabled && !self.ez_musicVideoContextOnly &&
         [self.selectedModel isEqualToString:@"image-edit"] &&
         self.pendingImagePaths.count > 0) {
         [self callImageEdit:text imagePath:self.pendingImagePaths.lastObject ?: self.lastImageLocalPath];
@@ -5287,7 +5296,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     }
 
     // ── Legacy dall-e-2-edit fallback ────────────────────────────────────────
-    if (!ezAutoEnabled && [self.selectedModel isEqualToString:@"dall-e-2-edit"]) {
+    if (!ezAutoEnabled && !self.ez_musicVideoContextOnly &&
+        [self.selectedModel isEqualToString:@"dall-e-2-edit"]) {
         [self enterImageEditModeFromCurrentSelection];
         [self callImageEdit:text imagePath:self.pendingImagePaths.lastObject ?: self.lastImageLocalPath];
         [self.pendingImagePaths removeAllObjects];
@@ -11832,7 +11842,13 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
             @"no signage, no posters, no album artwork, no watermark.",
             prompt]];
     }
-    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:15 * 60];
+    // The deadline scales with the shortfall: at eight parallel
+    // requests a large set needs many waves, and a fixed 15 minutes
+    // silently stopped launching (and abandoned pending polls) after
+    // part of the set was already paid for.
+    NSTimeInterval generationBudget = MAX(15 * 60,
+        ceil(fullPrompts.count / 8.0) * 150);
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:generationBudget];
     NSMutableArray *results = [NSMutableArray array];
     for (NSUInteger i = 0; i < fullPrompts.count; i++) {
         [results addObject:[NSNull null]];
@@ -12037,8 +12053,8 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
     };
 
     launch = ^{
-        // Eight at a time: parallel enough that 60 visuals land in
-        // a few waves, bounded so rate limits and memory stay sane.
+        // Eight at a time: parallel enough that a large set lands in
+        // waves, bounded so rate limits and memory stay sane.
         while (active < 8 &&
                nextIndex < (NSInteger)fullPrompts.count &&
                !insufficient &&

@@ -84,6 +84,7 @@ static const int kEZQualityTones[8][4] = {
 @property (nonatomic, assign) NSInteger tunerLockCount;
 @property (nonatomic, assign) BOOL tunerLocked;
 @property (nonatomic, assign) NSTimeInterval referenceUntil;
+@property (nonatomic, assign) NSTimeInterval lastTunerReadingAt;
 @property (nonatomic, strong) AVAudioPlayer *hitPlayer;
 @property (nonatomic, strong) UIPickerView *workshopPicker;
 @property (nonatomic, strong) UILabel *workshopChordLabel;
@@ -146,6 +147,7 @@ static const int kEZQualityTones[8][4] = {
         EZCG(@"EZChordGuide.Bass", @"Bass"), EZCG(@"EZChordGuide.Trumpet", @"Trumpet"),
         EZCG(@"EZChordGuide.Ukulele", @"Ukulele"), EZCG(@"EZChordGuide.Violin", @"Violin")]];
     self.instrumentControl.selectedSegmentIndex = 0;
+    self.instrumentControl.apportionsSegmentWidthsByContent = YES;
     [self styleSegmented:self.instrumentControl];
     [self.instrumentControl addTarget:self action:@selector(settingsChanged)
                      forControlEvents:UIControlEventValueChanged];
@@ -182,6 +184,25 @@ static const int kEZQualityTones[8][4] = {
     self.lyricsInput.font = [UIFont systemFontOfSize:15];
     [self.lyricsInput.heightAnchor constraintEqualToConstant:80].active = YES;
     [self.stack addArrangedSubview:self.lyricsInput];
+
+    // Every keyboard gets a Done dismiss; the lyrics text view has no
+    // Return-to-dismiss, so without this it traps the form.
+    UIToolbar *doneBar = [[UIToolbar alloc]
+        initWithFrame:CGRectMake(0, 0, 0, 44)];
+    doneBar.items = @[
+        [[UIBarButtonItem alloc]
+            initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace
+                                 target:nil action:nil],
+        [[UIBarButtonItem alloc]
+            initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+                                 target:self
+                                 action:@selector(keyboardDoneTapped)],
+    ];
+    [doneBar sizeToFit];
+    self.songField.inputAccessoryView = doneBar;
+    self.lyricsInput.inputAccessoryView = doneBar;
+    self.scrollView.keyboardDismissMode =
+        UIScrollViewKeyboardDismissModeInteractive;
 
     UIStackView *whisperRow = [self rowStack];
     UILabel *whisperLabel = [[UILabel alloc] init];
@@ -267,7 +288,12 @@ static const int kEZQualityTones[8][4] = {
         [self stopPlayback];
         [self stopTuner];
         [self.hitPlayer stop];
+        [self.recorder stop];
+        self.recorder = nil;
         [self.tickTimer invalidate];
+        [[AVAudioSession sharedInstance] setActive:NO
+            withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
+                  error:nil];
     }
 }
 
@@ -319,7 +345,16 @@ static const int kEZQualityTones[8][4] = {
     [self stopPlayback];
     [self stopTuner];
     [self.hitPlayer stop];
+    [self.recorder stop];
+    self.recorder = nil;
+    [[AVAudioSession sharedInstance] setActive:NO
+        withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
+              error:nil];
     [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)keyboardDoneTapped {
+    [self.view endEditing:YES];
 }
 
 - (BOOL)textFieldShouldReturn:(UITextField *)textField {
@@ -371,6 +406,9 @@ static const int kEZQualityTones[8][4] = {
     AVAudioSession *session = [AVAudioSession sharedInstance];
     [session requestRecordPermission:^(BOOL granted) {
         dispatch_async(dispatch_get_main_queue(), ^{
+            // The callback can land after the screen is gone; never
+            // start recording on a dismissed controller.
+            if (self.isBeingDismissed || !self.view.window) return;
             if (!granted) {
                 self.statusLabel.text = EZCG(@"EZChordGuide.MicDenied",
                     @"Microphone permission is off for EZCompleteAI in Settings.");
@@ -388,7 +426,12 @@ static const int kEZQualityTones[8][4] = {
                 AVSampleRateKey: @44100, AVNumberOfChannelsKey: @1,
             };
             self.recorder = [[AVAudioRecorder alloc] initWithURL:url settings:settings error:nil];
-            [self.recorder record];
+            if (!self.recorder || ![self.recorder record]) {
+                self.recorder = nil;
+                self.statusLabel.text = EZCG(@"EZChordGuide.MicDenied",
+                    @"Microphone permission is off for EZCompleteAI in Settings.");
+                return;
+            }
             self.statusLabel.text = EZCG(@"EZChordGuide.Recording",
                 @"Recording… tap Record again to stop.");
         });
@@ -411,8 +454,15 @@ static const int kEZQualityTones[8][4] = {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSDictionary *result = [self analyzeAudioURL:url];
         dispatch_async(dispatch_get_main_queue(), ^{
-            self.analyzing = NO;
+            // A different file picked mid-analysis supersedes this
+            // run; applying its result (or transcribing its audio)
+            // would charge for a file the user already replaced.
+            if (![url isEqual:self.audioURL]) {
+                self.analyzing = NO;
+                return;
+            }
             if (!result) {
+                self.analyzing = NO;
                 self.statusLabel.text = EZCG(@"EZChordGuide.AnalyzeFailed",
                     @"Could not read that audio. Try an m4a, mp3, or wav file.");
                 return;
@@ -425,8 +475,15 @@ static const int kEZQualityTones[8][4] = {
                 self.lyricLines = [self distributePastedLyrics:self.lyricsInput.text];
                 [self finishGuide];
             } else if (wantWhisper) {
+                // analyzing stays YES until finishGuide: clearing it
+                // here let a second tap fire a second coin-charged
+                // transcription while the first was still running.
                 self.statusLabel.text = EZCG(@"EZChordGuide.Transcribing", @"Transcribing lyrics…");
                 [self transcribeLyricsForURL:url completion:^{
+                    if (![url isEqual:self.audioURL]) {
+                        self.analyzing = NO;
+                        return;
+                    }
                     [self finishGuide];
                 }];
             } else {
@@ -438,6 +495,7 @@ static const int kEZQualityTones[8][4] = {
 }
 
 - (void)finishGuide {
+    self.analyzing = NO;
     self.statusLabel.text = EZCG(@"EZChordGuide.Done",
         @"Guide ready. Chord detection is a prototype — trust your ear where it disagrees.");
     [self rebuildGuide];
@@ -454,11 +512,12 @@ static const int kEZQualityTones[8][4] = {
     AVAudioFrameCount totalFrames = (AVAudioFrameCount)MIN(file.length, (AVAudioFramePosition)(sampleRate * 900));
     AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format
                                                              frameCapacity:totalFrames];
-    if (![file readIntoBuffer:buffer error:&error]) return nil;
+    if (!buffer || ![file readIntoBuffer:buffer error:&error]) return nil;
     NSUInteger channels = format.channelCount;
     NSUInteger frames = buffer.frameLength;
     if (frames < sampleRate) return nil;
     float *mono = malloc(sizeof(float) * frames);
+    if (!mono) return nil;
     for (NSUInteger i = 0; i < frames; i++) {
         float sum = 0;
         for (NSUInteger c = 0; c < channels; c++) sum += buffer.floatChannelData[c][i];
@@ -663,45 +722,62 @@ static const int kEZQualityTones[8][4] = {
 }
 
 - (void)transcribeLyricsForURL:(NSURL *)url completion:(void (^)(void))completion {
-    NSData *data = [NSData dataWithContentsOfURL:url];
     NSString *token = [EZAuthManager shared].accessToken;
-    if (!data.length || data.length > 24 * 1024 * 1024 || !token.length) {
-        self.lyricLines = @[];
-        completion();
-        return;
-    }
-    NSURL *endpoint = [NSURL URLWithString:
-        [NSString stringWithFormat:@"%@/functions/v1/ez-whisper", EZSupabaseURL]];
-    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:endpoint];
-    request.HTTPMethod = @"POST";
-    request.timeoutInterval = 180;
-    [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [request setValue:[NSString stringWithFormat:@"Bearer %@", token]
-   forHTTPHeaderField:@"Authorization"];
-    request.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{
-        @"audio_b64": [data base64EncodedStringWithOptions:0],
-        @"filename": url.lastPathComponent ?: @"song.m4a",
-        @"timestamps": @YES,
-    } options:0 error:nil];
-    [[[NSURLSession sharedSession] dataTaskWithRequest:request
-        completionHandler:^(NSData *body, NSURLResponse *response, NSError *error) {
-            NSDictionary *json = body.length
-                ? [NSJSONSerialization JSONObjectWithData:body options:0 error:nil] : nil;
-            NSMutableArray *lines = [NSMutableArray array];
-            for (id seg in [json[@"segments"] isKindOfClass:[NSArray class]] ? json[@"segments"] : @[]) {
-                if (![seg isKindOfClass:[NSDictionary class]]) continue;
-                NSString *text = [seg[@"text"] isKindOfClass:[NSString class]]
-                    ? [seg[@"text"] stringByTrimmingCharactersInSet:
-                        [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
-                if (text.length) {
-                    [lines addObject:@{@"start": seg[@"start"] ?: @0, @"text": text}];
-                }
-            }
+    // Size-check from file attributes and read/encode off the main
+    // thread: a large movie pick used to be read whole (and base64'd)
+    // on main before the 24 MB guard ever ran.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSDictionary *attrs = [[NSFileManager defaultManager]
+            attributesOfItemAtPath:url.path error:nil];
+        unsigned long long fileSize = [attrs[NSFileSize] unsignedLongLongValue];
+        NSData *data = (fileSize > 0 && fileSize <= 24 * 1024 * 1024)
+            ? [NSData dataWithContentsOfURL:url] : nil;
+        if (!data.length || !token.length) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                self.lyricLines = lines;
+                self.lyricLines = @[];
                 completion();
             });
-        }] resume];
+            return;
+        }
+        NSURL *endpoint = [NSURL URLWithString:
+            [NSString stringWithFormat:@"%@/functions/v1/ez-whisper", EZSupabaseURL]];
+        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:endpoint];
+        request.HTTPMethod = @"POST";
+        request.timeoutInterval = 180;
+        [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+        [request setValue:[NSString stringWithFormat:@"Bearer %@", token]
+       forHTTPHeaderField:@"Authorization"];
+        request.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{
+            @"audio_b64": [data base64EncodedStringWithOptions:0],
+            @"filename": url.lastPathComponent ?: @"song.m4a",
+            @"timestamps": @YES,
+        } options:0 error:nil];
+        [[[NSURLSession sharedSession] dataTaskWithRequest:request
+            completionHandler:^(NSData *body, NSURLResponse *response, NSError *error) {
+                id parsed = body.length
+                    ? [NSJSONSerialization JSONObjectWithData:body options:0 error:nil] : nil;
+                NSDictionary *json = [parsed isKindOfClass:[NSDictionary class]]
+                    ? parsed : @{};
+                NSMutableArray *lines = [NSMutableArray array];
+                for (id seg in [json[@"segments"] isKindOfClass:[NSArray class]] ? json[@"segments"] : @[]) {
+                    if (![seg isKindOfClass:[NSDictionary class]]) continue;
+                    NSString *text = [seg[@"text"] isKindOfClass:[NSString class]]
+                        ? [seg[@"text"] stringByTrimmingCharactersInSet:
+                            [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
+                    // start is messaged doubleValue later; an NSNull
+                    // (or string/dict) stored verbatim is a crash.
+                    NSNumber *start = [seg[@"start"] isKindOfClass:[NSNumber class]]
+                        ? seg[@"start"] : @0;
+                    if (text.length) {
+                        [lines addObject:@{@"start": start, @"text": text}];
+                    }
+                }
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    self.lyricLines = lines;
+                    completion();
+                });
+            }] resume];
+    });
 }
 
 #pragma mark - Guide text
@@ -1053,13 +1129,35 @@ static const int kEZQualityTones[8][4] = {
 - (void)audioSessionInterrupted:(NSNotification *)note {
     NSNumber *type = note.userInfo[AVAudioSessionInterruptionTypeKey];
     if (type.unsignedIntegerValue != AVAudioSessionInterruptionTypeBegan) return;
+    if (self.tunerEngine) {
+        // The engine stops itself; leaving the UI claiming to listen
+        // over a dead engine strands the user until they re-tap.
+        [self stopTuner];
+        self.tunerDirectionLabel.text =
+            EZCG(@"EZChordGuide.TunerListening", @"Play your string…");
+        self.tunerDirectionLabel.textColor = [EZTheme primaryTextColor];
+    }
     if (!self.playing) return;
     self.playOffset = [self currentPlayTime];
     self.playing = NO;
+    // The scheduled segment does not survive an interruption; the
+    // next Play tap must reschedule, not resume silence.
+    self.playbackScheduled = NO;
     [self updatePlayButtonTitle];
 }
 
 - (void)engineConfigurationChanged:(NSNotification *)note {
+    if (note.object == self.tunerEngine) {
+        [self stopTuner];
+        if (self.menuControl.selectedSegmentIndex == 1 && self.view.window) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (self.menuControl.selectedSegmentIndex == 1) {
+                    [self beginTunerEngine];
+                }
+            });
+        }
+        return;
+    }
     if (note.object != self.engine) return;
     if (self.playing) self.playOffset = [self currentPlayTime];
     self.playing = NO;
@@ -1205,6 +1303,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         EZCG(@"EZChordGuide.MenuTuner", @"Guitar Tuner"),
         EZCG(@"EZChordGuide.MenuWorkshop", @"Chord Workshop")]];
     self.menuControl.selectedSegmentIndex = 0;
+    self.menuControl.apportionsSegmentWidthsByContent = YES;
     [self styleSegmented:self.menuControl];
     [self.menuControl addTarget:self action:@selector(menuChanged)
                forControlEvents:UIControlEventValueChanged];
@@ -1255,6 +1354,14 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     [self.tunerStack addArrangedSubview:
         [self button:EZCG(@"EZChordGuide.ReferenceTone", @"Play Reference")
               action:@selector(playReferenceTone)]];
+    // E2 is the default string; show it selected so Play Reference
+    // before any tap is not a mystery tone.
+    UIButton *firstString = buttons.firstObject;
+    firstString.backgroundColor = [EZTheme goldColor];
+    [firstString setTitleColor:[EZTheme userBubbleTextColor]
+                      forState:UIControlStateNormal];
+    self.tunerNoteLabel.text = [NSString stringWithFormat:@"%@ · %.1f Hz",
+        EZTunerStringNames()[0], kEZTunerFrequencies[0]];
     self.tunerStack.hidden = YES;
     [self.stack addArrangedSubview:self.tunerStack];
 
@@ -1295,6 +1402,19 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 
 - (void)menuChanged {
     NSInteger tab = self.menuControl.selectedSegmentIndex;
+    [self.view endEditing:YES];
+    if (tab != 0) {
+        // Guide audio must not keep running behind the Tuner/Workshop
+        // (its controls are hidden, and play-along would bleed into
+        // the tuner microphone).
+        if (self.recorder.isRecording) {
+            [self.recorder stop];
+            NSURL *url = self.recorder.url;
+            self.recorder = nil;
+            [self setAudioURL:url];
+        }
+        if (self.playing) [self togglePlay];
+    }
     for (UIView *view in self.guideSubviews) view.hidden = (tab != 0);
     self.tunerStack.hidden = (tab != 1);
     self.workshopStack.hidden = (tab != 2);
@@ -1385,9 +1505,17 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     }
     free(mix);
     AVAudioSession *session = [AVAudioSession sharedInstance];
-    [session setCategory:AVAudioSessionCategoryPlayAndRecord
-                    mode:AVAudioSessionModeDefault
-                 options:AVAudioSessionCategoryOptionDefaultToSpeaker error:nil];
+    if (self.tunerEngine.isRunning) {
+        // Keep the microphone route alive for the reference tone.
+        [session setCategory:AVAudioSessionCategoryPlayAndRecord
+                        mode:AVAudioSessionModeDefault
+                     options:AVAudioSessionCategoryOptionDefaultToSpeaker error:nil];
+    } else {
+        // A Workshop strum must not leave the whole app in
+        // PlayAndRecord after the screen closes.
+        [session setCategory:AVAudioSessionCategoryPlayback
+                        mode:AVAudioSessionModeDefault options:0 error:nil];
+    }
     [session setActive:YES error:nil];
     [self.hitPlayer stop];
     self.hitPlayer = [[AVAudioPlayer alloc] initWithData:data error:nil];
@@ -1423,7 +1551,10 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 - (void)playReferenceTone {
     // Ignore the microphone while the reference hit rings through the
     // speaker, or the tuner would lock onto its own tone.
-    self.referenceUntil = [NSDate date].timeIntervalSince1970 + 1.4;
+    // The pluck renders 3s and is still ~14% of peak at 1.4s, loud
+    // enough through the speaker to false-lock the tuner on its own
+    // reference; gate the microphone past the audible tail.
+    self.referenceUntil = [NSDate date].timeIntervalSince1970 + 2.6;
     [self playPlucks:@[@(kEZTunerFrequencies[self.tunerString])] stagger:0];
 }
 
@@ -1439,6 +1570,11 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                         @"Microphone permission is off for EZCompleteAI in Settings.");
                 return;
             }
+            // Permission callbacks are async even when already
+            // granted; the user may have left the Tuner tab (or the
+            // screen) by the time this lands.
+            if (weakSelf.menuControl.selectedSegmentIndex != 1 ||
+                !weakSelf.view.window) return;
             [weakSelf beginTunerEngine];
         });
     }];
@@ -1446,21 +1582,42 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 
 - (void)beginTunerEngine {
     if (self.tunerEngine.isRunning) return;
+    if (self.menuControl.selectedSegmentIndex != 1 || !self.view.window) return;
+    [self stopTuner];
     AVAudioSession *session = [AVAudioSession sharedInstance];
-    [session setCategory:AVAudioSessionCategoryPlayAndRecord
-                    mode:AVAudioSessionModeDefault
-                 options:AVAudioSessionCategoryOptionDefaultToSpeaker error:nil];
-    [session setActive:YES error:nil];
+    NSError *error = nil;
+    if (![session setCategory:AVAudioSessionCategoryPlayAndRecord
+                         mode:AVAudioSessionModeDefault
+                      options:AVAudioSessionCategoryOptionDefaultToSpeaker
+                        error:&error] ||
+        ![session setActive:YES error:&error]) {
+        self.tunerDirectionLabel.text =
+            EZCG(@"EZChordGuide.MicDenied",
+                @"Microphone permission is off for EZCompleteAI in Settings.");
+        return;
+    }
     self.tunerEngine = [[AVAudioEngine alloc] init];
     AVAudioInputNode *input = self.tunerEngine.inputNode;
     AVAudioFormat *format = [input outputFormatForBus:0];
+    if (format.sampleRate <= 0 || format.channelCount == 0) {
+        self.tunerEngine = nil;
+        self.tunerDirectionLabel.text =
+            EZCG(@"EZChordGuide.MicDenied",
+                @"Microphone permission is off for EZCompleteAI in Settings.");
+        return;
+    }
     __weak typeof(self) weakSelf = self;
     [input installTapOnBus:0 bufferSize:8192 format:format
                      block:^(AVAudioPCMBuffer *buffer, AVAudioTime *when) {
         [weakSelf analyzeTunerBuffer:buffer];
     }];
     [self.tunerEngine prepare];
-    [self.tunerEngine startAndReturnError:nil];
+    if (![self.tunerEngine startAndReturnError:&error]) {
+        [self stopTuner];
+        self.tunerDirectionLabel.text =
+            EZCG(@"EZChordGuide.MicDenied",
+                @"Microphone permission is off for EZCompleteAI in Settings.");
+    }
 }
 
 - (void)stopTuner {
@@ -1489,7 +1646,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         energy += (double)x[i] * x[i];
     }
     double rms = sqrt(energy / (double)count);
-    if (rms < 0.008) { free(x); return; }
+    if (rms < 0.008) { free(x); [self clearStaleTunerReading]; return; }
     NSUInteger minLag = (NSUInteger)(sampleRate / 420.0);
     NSUInteger maxLag = MIN(count / 2, (NSUInteger)(sampleRate / 55.0));
     double best = 0;
@@ -1508,7 +1665,11 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         if (corr[lag] > best) { best = corr[lag]; bestLag = lag; }
     }
     free(x);
-    if (best < 0.82 || bestLag == 0) { free(corr); return; }
+    if (best < 0.82 || bestLag == 0) {
+        free(corr);
+        [self clearStaleTunerReading];
+        return;
+    }
     NSUInteger lag = bestLag;
     for (NSUInteger candidate = minLag + 1; candidate < bestLag; candidate++) {
         if (corr[candidate] >= best * 0.92 &&
@@ -1530,13 +1691,35 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     double cents = 1200.0 * log2(frequency / target);
     while (cents > 600) cents -= 1200;
     while (cents < -600) cents += 1200;
-    if (fabs(cents) > 220) return; // some other string/note, not this one
+    if (fabs(cents) > 220) { // some other string/note, not this one
+        [self clearStaleTunerReading];
+        return;
+    }
     dispatch_async(dispatch_get_main_queue(), ^{
         [self showTunerCents:cents];
     });
 }
 
+// Silence or an unpitched buffer must not leave "In tune — locked"
+// parked forever, and lock buffers must not accumulate across gaps.
+- (void)clearStaleTunerReading {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!self.tunerHasCents) return;
+        if ([NSDate date].timeIntervalSince1970 -
+                self.lastTunerReadingAt < 0.6) return;
+        self.tunerHasCents = NO;
+        self.tunerLockCount = 0;
+        self.tunerLocked = NO;
+        self.tunerNeedle.value = 0;
+        self.tunerCentsLabel.text = @"";
+        self.tunerDirectionLabel.text =
+            EZCG(@"EZChordGuide.TunerListening", @"Play your string…");
+        self.tunerDirectionLabel.textColor = [EZTheme primaryTextColor];
+    });
+}
+
 - (void)showTunerCents:(double)cents {
+    self.lastTunerReadingAt = [NSDate date].timeIntervalSince1970;
     if (!self.tunerHasCents || fabs(cents - self.tunerCents) > 60) {
         self.tunerCents = cents;
     } else {
@@ -1563,6 +1746,10 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         self.tunerDirectionLabel.text =
             EZCG(@"EZChordGuide.InTune", @"In tune — locked");
         self.tunerDirectionLabel.textColor = [EZTheme goldColor];
+    } else if (fabs(shown) <= 5) {
+        self.tunerDirectionLabel.text =
+            EZCG(@"EZChordGuide.InTune", @"In tune — locked");
+        self.tunerDirectionLabel.textColor = [EZTheme primaryTextColor];
     } else if (shown < 0) {
         self.tunerDirectionLabel.text =
             EZCG(@"EZChordGuide.TuneUp", @"Tune up ↑");
@@ -1621,15 +1808,45 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         }
         return frets;
     }
-    BOOL minorFamily = (quality == 1 || quality == 4 || quality == 5);
-    if (minorFamily) {
+    // Per-quality barre templates: two generic shapes fingered and
+    // strummed plain major/minor for 7/maj7/m7/dim/aug/sus4 while the
+    // tone list named the picked quality. Minor family roots on the
+    // A string (Am shape), the rest on low E (E shape); every shape's
+    // pitch classes match kEZQualityTones for its quality.
+    if (quality == 1 || quality == 4 || quality == 5) {
         NSInteger fret = (root - 9 + 12) % 12;
         if (fret == 0) fret = 12;
-        return @[@(-1), @(fret), @(fret + 2), @(fret + 2), @(fret + 1), @(fret)];
+        switch (quality) {
+            case 4:  // m7:  x f f+2 f   f+1 f
+                return @[@(-1), @(fret), @(fret + 2), @(fret),
+                         @(fret + 1), @(fret)];
+            case 5:  // dim: x f f+1 f+2 f+1 x
+                return @[@(-1), @(fret), @(fret + 1), @(fret + 2),
+                         @(fret + 1), @(-1)];
+            default: // min: x f f+2 f+2 f+1 f
+                return @[@(-1), @(fret), @(fret + 2), @(fret + 2),
+                         @(fret + 1), @(fret)];
+        }
     }
     NSInteger fret = (root - 4 + 12) % 12;
     if (fret == 0) fret = 12;
-    return @[@(fret), @(fret + 2), @(fret + 2), @(fret + 1), @(fret), @(fret)];
+    switch (quality) {
+        case 2:  // dom7: f f+2 f   f+1 f f
+            return @[@(fret), @(fret + 2), @(fret), @(fret + 1),
+                     @(fret), @(fret)];
+        case 3:  // maj7: f f+2 f+1 f+1 f f
+            return @[@(fret), @(fret + 2), @(fret + 1), @(fret + 1),
+                     @(fret), @(fret)];
+        case 6:  // aug:  f x   f+2 f+1 f+1 f
+            return @[@(fret), @(-1), @(fret + 2), @(fret + 1),
+                     @(fret + 1), @(fret)];
+        case 7:  // sus4: f f+2 f+2 f+2 f f
+            return @[@(fret), @(fret + 2), @(fret + 2), @(fret + 2),
+                     @(fret), @(fret)];
+        default: // maj:  f f+2 f+2 f+1 f f
+            return @[@(fret), @(fret + 2), @(fret + 2), @(fret + 1),
+                     @(fret), @(fret)];
+    }
 }
 
 - (void)updateWorkshop {
@@ -1712,8 +1929,19 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
             y += 15;
         }
     } error:nil];
+    NSMutableArray *items = [NSMutableArray array];
+    for (NSURL *url in @[pdfURL, txtURL]) {
+        if ([[NSFileManager defaultManager] fileExistsAtPath:url.path]) {
+            [items addObject:url];
+        }
+    }
+    if (!items.count) {
+        self.statusLabel.text = EZCG(@"EZChordGuide.AnalyzeFailed",
+            @"Could not read that audio. Try an m4a, mp3, or wav file.");
+        return;
+    }
     UIActivityViewController *share = [[UIActivityViewController alloc]
-        initWithActivityItems:@[pdfURL, txtURL] applicationActivities:nil];
+        initWithActivityItems:items applicationActivities:nil];
     share.popoverPresentationController.sourceView = self.view;
     [self presentViewController:share animated:YES completion:nil];
 }
