@@ -811,27 +811,6 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                     double bv = [b[@"start_seconds"] respondsToSelector:@selector(doubleValue)] ? [b[@"start_seconds"] doubleValue] : 0;
                     return av < bv ? NSOrderedAscending : av > bv ? NSOrderedDescending : NSOrderedSame;
                 }];
-                // Cap the timeline so a runaway plan cannot decode/render
-                // unbounded entries: drop the entry whose interval to the
-                // next cut is shortest (its predecessor stretches over it,
-                // preserving coverage) until 180 remain.
-                while (sorted.count > 180) {
-                    NSUInteger dropIndex = 1;
-                    double shortest = 1e30;
-                    for (NSUInteger i = 1; i < sorted.count; i++) {
-                        double thisStart = [sorted[i][@"start_seconds"] respondsToSelector:@selector(doubleValue)]
-                            ? [sorted[i][@"start_seconds"] doubleValue] : 0;
-                        double nextStart = i + 1 < sorted.count
-                            ? ([sorted[i + 1][@"start_seconds"] respondsToSelector:@selector(doubleValue)]
-                                ? [sorted[i + 1][@"start_seconds"] doubleValue] : thisStart)
-                            : seconds;
-                        if (nextStart - thisStart < shortest) {
-                            shortest = nextStart - thisStart;
-                            dropIndex = i;
-                        }
-                    }
-                    [sorted removeObjectAtIndex:dropIndex];
-                }
                 double cursorStart = 0;
                 for (NSUInteger i = 0; i < sorted.count; i++) {
                     NSDictionary *entry = sorted[i];
@@ -1591,10 +1570,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
     // preferred (picked/generated) order stays first.
     AVURLAsset *asset = audioURL ? [AVURLAsset URLAssetWithURL:audioURL options:nil] : nil;
     Float64 audioSeconds = asset ? CMTimeGetSeconds(asset.duration) : 0;
-    NSUInteger maxCandidates = 60;
+    NSUInteger maxCandidates = preferredPaths.count;
     if (isfinite(audioSeconds) && audioSeconds > 0) {
         maxCandidates = MAX((NSUInteger)preferredPaths.count,
-            MIN((NSUInteger)60, (NSUInteger)ceil(audioSeconds / 3.0)));
+            (NSUInteger)ceil(audioSeconds / 3.0));
     }
     NSArray *candidates = [self ez_candidatesWithPreferred:preferredPaths
                                               descriptions:descriptions
