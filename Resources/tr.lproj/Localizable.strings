@@ -3024,6 +3024,11 @@
 "EZMusicVideo.SavedInGallery" = "Galerine kaydedildi";
 "EZMusicVideo.FileMissing" = "Video dosyası artık bu cihazda değil";
 "EZMusicVideo.StoppedChatChanged" = "[Sistem: Konuşma değiştiği için müzik video isteği durduruldu. Asıl sohbette tekrar gönder.]";
+"EZMusicVideo.ViewLog" = "Sahne günlüğünü gör";
+"EZMusicVideo.SceneLog" = "Sahne Günlüğü";
+"EZMusicVideo.ScenePrompts" = "Sahne istemleri";
+"EZMusicVideo.NoSceneLog" = "Bu video için sahne günlüğü kaydedilmedi.";
+"EZMusicVideo.ShareLog" = "Sahne günlüğünü paylaş";
 
 "EZTTSEdit.SaveEdits" = "Düzenlemeleri kaydet";
 "EZTTSEdit.SaveAsNew" = "Yeni olarak kaydet";

@@ -3011,6 +3011,11 @@
 "EZMusicVideo.SavedInGallery" = "Guardado en tu galería";
 "EZMusicVideo.FileMissing" = "El archivo de video ya no está en este dispositivo";
 "EZMusicVideo.StoppedChatChanged" = "[Sistema: Solicitud de video musical detenida porque cambió la conversación. Reenvíala en el chat original.]";
+"EZMusicVideo.ViewLog" = "Ver registro de escenas";
+"EZMusicVideo.SceneLog" = "Registro de escenas";
+"EZMusicVideo.ScenePrompts" = "Indicaciones de escena";
+"EZMusicVideo.NoSceneLog" = "No se guardó ningún registro de escenas para este video.";
+"EZMusicVideo.ShareLog" = "Compartir registro de escenas";
 
 "EZTTSEdit.SaveEdits" = "Guardar cambios";
 "EZTTSEdit.SaveAsNew" = "Guardar como nuevo";

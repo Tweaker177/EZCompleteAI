@@ -3009,6 +3009,11 @@
 "EZMusicVideo.SavedInGallery" = "आपकी गैलरी में सहेजा गया";
 "EZMusicVideo.FileMissing" = "वीडियो फ़ाइल अब इस डिवाइस पर नहीं है";
 "EZMusicVideo.StoppedChatChanged" = "[सिस्टम: बातचीत बदलने से म्यूज़िक वीडियो अनुरोध रुका। मूल चैट में फिर भेजें।]";
+"EZMusicVideo.ViewLog" = "सीन लॉग देखें";
+"EZMusicVideo.SceneLog" = "सीन लॉग";
+"EZMusicVideo.ScenePrompts" = "सीन प्रॉम्प्ट";
+"EZMusicVideo.NoSceneLog" = "इस वीडियो के लिए कोई सीन लॉग सहेजा नहीं गया था।";
+"EZMusicVideo.ShareLog" = "सीन लॉग साझा करें";
 
 "EZTTSEdit.SaveEdits" = "बदलाव सहेजें";
 "EZTTSEdit.SaveAsNew" = "नया सहेजें";

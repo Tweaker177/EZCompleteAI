@@ -3009,6 +3009,11 @@
 "EZMusicVideo.SavedInGallery" = "ギャラリーに保存済み";
 "EZMusicVideo.FileMissing" = "動画ファイルはこのデバイスにありません";
 "EZMusicVideo.StoppedChatChanged" = "[システム: 会話が変わったためミュージックビデオ依頼を停止しました。元のチャットで再送してください。]";
+"EZMusicVideo.ViewLog" = "シーンレポートを見る";
+"EZMusicVideo.SceneLog" = "シーンレポート";
+"EZMusicVideo.ScenePrompts" = "シーンプロンプト";
+"EZMusicVideo.NoSceneLog" = "この動画のシーンレポートは保存されていません。";
+"EZMusicVideo.ShareLog" = "シーンレポートを共有";
 
 "EZTTSEdit.SaveEdits" = "編集を保存";
 "EZTTSEdit.SaveAsNew" = "新規として保存";

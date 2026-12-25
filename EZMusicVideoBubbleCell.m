@@ -12,12 +12,293 @@
 #import <AVFoundation/AVFoundation.h>
 #import <AVKit/AVKit.h>
 
+// ── Scene-log viewer ─────────────────────────────────────────────────
+// Readable rendering of the persisted input log: summary fields, every
+// scene prompt numbered (with model/synthesized origin when recorded),
+// lyrics, timeline, resolved sources, then the full log as pretty
+// JSON. Copy and Share move only this text -- never the video, never
+// the whole thread.
+
+static NSString *EZMVLogString(id value) {
+    return [value isKindOfClass:[NSString class]] ? value : @"";
+}
+
+static NSArray *EZMVLogArray(id value) {
+    return [value isKindOfClass:[NSArray class]] ? value : @[];
+}
+
+@interface EZMusicVideoLogViewController : UIViewController
+- (instancetype)initWithTitle:(NSString *)title inputLog:(NSDictionary *)inputLog;
+@end
+
+@implementation EZMusicVideoLogViewController {
+    NSString *_videoTitle;
+    NSDictionary *_inputLog;
+    NSString *_logText;
+    UIButton *_copyButton;
+    UIButton *_shareButton;
+}
+
+- (instancetype)initWithTitle:(NSString *)title inputLog:(NSDictionary *)inputLog {
+    self = [super initWithNibName:nil bundle:nil];
+    if (!self) return nil;
+    _videoTitle = [title copy] ?: @"";
+    _inputLog = [inputLog copy] ?: @{};
+    _logText = [[self buildLogText] copy];
+    self.modalPresentationStyle = UIModalPresentationPageSheet;
+    return self;
+}
+
+- (NSString *)buildLogText {
+    NSMutableString *text = [NSMutableString string];
+    if (_videoTitle.length) [text appendFormat:@"%@\n\n", _videoTitle];
+    if (!_inputLog.count) {
+        [text appendString:NSLocalizedString(@"EZMusicVideo.NoSceneLog", nil)];
+        return text;
+    }
+
+    // Summary: the exact recorded fields, in a stable order, only
+    // when present. Field names stay as recorded -- this is a log.
+    NSArray<NSString *> *summaryKeys = @[
+        @"title", @"artist", @"audio_source", @"audio_path",
+        @"audio_mode", @"music_prompt", @"duration_seconds",
+        @"estimated_seconds", @"transition", @"seconds_per_image",
+        @"lyric_sync", @"lyrics_supplied", @"needed_images",
+        @"image_count", @"generated_image_count",
+        @"generated_processing", @"generated_image_model",
+        @"generated_image_quality", @"generated_image_size",
+        @"generated_image_format", @"generated_image_background",
+        @"generated_image_moderation", @"repeat_policy",
+    ];
+    for (NSString *key in summaryKeys) {
+        id value = _inputLog[key];
+        if (!value || value == [NSNull null]) continue;
+        if ([value isKindOfClass:[NSString class]] &&
+            ![value length]) continue;
+        [text appendFormat:@"%@: %@\n", key, value];
+    }
+
+    // Scene prompts: the exact prompts generation used when recorded;
+    // older logs only kept what the model requested, so say which.
+    NSArray *usedPrompts = EZMVLogArray(_inputLog[@"generate_prompts_used"]);
+    NSArray *requestedPrompts =
+        EZMVLogArray(_inputLog[@"generate_prompts_requested"]);
+    NSArray *prompts = usedPrompts.count ? usedPrompts : requestedPrompts;
+    NSArray *origins = EZMVLogArray(_inputLog[@"generate_prompt_sources"]);
+    if (prompts.count) {
+        [text appendFormat:@"\n%@ (%lu)%@\n",
+            NSLocalizedString(@"EZMusicVideo.ScenePrompts", nil),
+            (unsigned long)prompts.count,
+            usedPrompts.count ? @"" : @" -- requested by model"];
+        NSUInteger index = 0;
+        for (id raw in prompts) {
+            index++;
+            NSString *origin = index - 1 < origins.count
+                ? EZMVLogString(origins[index - 1]) : @"";
+            [text appendFormat:@"\n%lu.%@ %@\n", (unsigned long)index,
+                origin.length
+                    ? [NSString stringWithFormat:@" [%@]", origin] : @"",
+                EZMVLogString(raw)];
+        }
+        NSString *suffix = EZMVLogString(_inputLog[@"generate_prompt_suffix"]);
+        if (suffix.length) {
+            [text appendFormat:
+                @"\ngenerate_prompt_suffix (appended to every prompt): %@\n",
+                suffix];
+        }
+    }
+
+    NSString *lyrics = EZMVLogString(_inputLog[@"lyrics"]);
+    if (lyrics.length) [text appendFormat:@"\nlyrics:\n%@\n", lyrics];
+
+    NSArray *timeline = EZMVLogArray(_inputLog[@"planned_timeline"]);
+    NSString *timelineKey = @"planned_timeline";
+    if (!timeline.count) {
+        timeline = EZMVLogArray(_inputLog[@"timeline_requested"]);
+        timelineKey = @"timeline_requested";
+    }
+    if (timeline.count) {
+        [text appendFormat:@"\n%@ (%lu)\n", timelineKey,
+            (unsigned long)timeline.count];
+        NSUInteger index = 0;
+        for (id raw in timeline) {
+            if (![raw isKindOfClass:[NSDictionary class]]) continue;
+            index++;
+            NSDictionary *entry = raw;
+            [text appendFormat:@"%lu. %@s +%@s %@ %@\n",
+                (unsigned long)index,
+                entry[@"start_seconds"] ?: @0,
+                entry[@"duration_seconds"] ?: @0,
+                EZMVLogString(entry[@"lyric"]),
+                EZMVLogString(entry[@"path"]).lastPathComponent ?: @""];
+        }
+    }
+
+    NSArray *resolved = EZMVLogArray(_inputLog[@"resolved_sources"]);
+    if (resolved.count) {
+        [text appendFormat:@"\nresolved_sources (%lu)\n",
+            (unsigned long)resolved.count];
+        NSUInteger index = 0;
+        for (id raw in resolved) {
+            index++;
+            [text appendFormat:@"%lu. %@\n", (unsigned long)index,
+                EZMVLogString(raw)];
+        }
+    }
+
+    NSArray *excluded = EZMVLogArray(_inputLog[@"excluded_visible_text"]);
+    if (excluded.count) {
+        [text appendFormat:@"\nexcluded_visible_text (%lu)\n",
+            (unsigned long)excluded.count];
+        for (id raw in excluded) {
+            [text appendFormat:@"- %@\n", EZMVLogString(raw)];
+        }
+    }
+
+    NSData *json = [NSJSONSerialization dataWithJSONObject:_inputLog
+        options:NSJSONWritingPrettyPrinted | NSJSONWritingSortedKeys
+          error:nil];
+    if (json.length) {
+        NSString *jsonText =
+            [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
+        if (jsonText.length) {
+            [text appendFormat:@"\ninput_log (JSON)\n%@\n", jsonText];
+        }
+    }
+    return text;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [EZTheme backgroundColor];
+
+    UIButton *closeButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [closeButton setTitle:NSLocalizedString(@"EZNav.Close", nil)
+                 forState:UIControlStateNormal];
+    [closeButton setTitleColor:[EZTheme goldColor]
+                      forState:UIControlStateNormal];
+    closeButton.titleLabel.font = [UIFont boldSystemFontOfSize:16];
+    closeButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [closeButton addTarget:self action:@selector(closeTapped)
+          forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:closeButton];
+
+    _copyButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [_copyButton setImage:[UIImage systemImageNamed:@"doc.on.doc"]
+                 forState:UIControlStateNormal];
+    _copyButton.tintColor = [EZTheme goldColor];
+    _copyButton.accessibilityLabel = NSLocalizedString(@".Copy", nil);
+    _copyButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [_copyButton addTarget:self action:@selector(copyTapped)
+          forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:_copyButton];
+
+    _shareButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [_shareButton setImage:[UIImage systemImageNamed:@"square.and.arrow.up"]
+                  forState:UIControlStateNormal];
+    _shareButton.tintColor = [EZTheme goldColor];
+    _shareButton.accessibilityLabel =
+        NSLocalizedString(@"EZMusicVideo.ShareLog", nil);
+    _shareButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [_shareButton addTarget:self action:@selector(shareTapped)
+           forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:_shareButton];
+
+    UILabel *titleLabel = [[UILabel alloc] init];
+    titleLabel.text = NSLocalizedString(@"EZMusicVideo.SceneLog", nil);
+    titleLabel.font = [UIFont boldSystemFontOfSize:24];
+    titleLabel.textColor = [EZTheme primaryTextColor];
+    titleLabel.textAlignment = NSTextAlignmentCenter;
+    titleLabel.numberOfLines = 0;
+    titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:titleLabel];
+
+    UITextView *textView = [[UITextView alloc] init];
+    textView.text = _logText;
+    textView.editable = NO;
+    textView.selectable = YES;
+    textView.font = [UIFont systemFontOfSize:14];
+    textView.textColor = [EZTheme primaryTextColor];
+    textView.backgroundColor = [EZTheme cardColor];
+    textView.layer.cornerRadius = 10;
+    textView.textContainerInset = UIEdgeInsetsMake(12, 12, 12, 12);
+    textView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:textView];
+
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [closeButton.topAnchor constraintEqualToAnchor:safe.topAnchor constant:8],
+        [closeButton.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
+        [closeButton.heightAnchor constraintEqualToConstant:40],
+
+        [_shareButton.topAnchor constraintEqualToAnchor:safe.topAnchor constant:8],
+        [_shareButton.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
+        [_shareButton.widthAnchor constraintEqualToConstant:40],
+        [_shareButton.heightAnchor constraintEqualToConstant:40],
+
+        [_copyButton.topAnchor constraintEqualToAnchor:safe.topAnchor constant:8],
+        [_copyButton.trailingAnchor constraintEqualToAnchor:_shareButton.leadingAnchor constant:-8],
+        [_copyButton.widthAnchor constraintEqualToConstant:40],
+        [_copyButton.heightAnchor constraintEqualToConstant:40],
+
+        [titleLabel.topAnchor constraintEqualToAnchor:closeButton.bottomAnchor constant:8],
+        [titleLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
+        [titleLabel.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
+
+        [textView.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:12],
+        [textView.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
+        [textView.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
+        [textView.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-16],
+    ]];
+}
+
+- (void)closeTapped {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)copyTapped {
+    [UIPasteboard generalPasteboard].string = _logText;
+    [_copyButton setImage:[UIImage systemImageNamed:@"checkmark"]
+                 forState:UIControlStateNormal];
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+        (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        [strongSelf->_copyButton
+            setImage:[UIImage systemImageNamed:@"doc.on.doc"]
+            forState:UIControlStateNormal];
+    });
+}
+
+- (void)shareTapped {
+    NSString *base = _videoTitle.length ? _videoTitle : @"music-video";
+    NSCharacterSet *unsafe = [NSCharacterSet
+        characterSetWithCharactersInString:@"/\\:?%*|\"<>"];
+    base = [[base componentsSeparatedByCharactersInSet:unsafe]
+        componentsJoinedByString:@"-"];
+    NSString *name = [NSString stringWithFormat:@"%@-scene-log.txt", base];
+    NSURL *url = [NSURL fileURLWithPath:
+        [NSTemporaryDirectory() stringByAppendingPathComponent:name]];
+    if (![_logText writeToURL:url atomically:YES
+                      encoding:NSUTF8StringEncoding error:nil]) return;
+    UIActivityViewController *share = [[UIActivityViewController alloc]
+        initWithActivityItems:@[url] applicationActivities:nil];
+    share.popoverPresentationController.sourceView = _shareButton;
+    share.popoverPresentationController.sourceRect = _shareButton.bounds;
+    [self presentViewController:share animated:YES completion:nil];
+}
+
+@end
+
 @implementation EZMusicVideoBubbleCell {
     UIImageView *_thumbnailView;
     UIImageView *_playBadge;
     UILabel *_titleLabel;
     UILabel *_subtitleLabel;
     UIButton *_shareButton;
+    UIButton *_logButton;
+    NSString *_cardTitle;
+    NSDictionary *_inputLog;
     NSString *_videoPath;
     __weak UIViewController *_presentingController;
 }
@@ -86,6 +367,17 @@
          forControlEvents:UIControlEventTouchUpInside];
     [container addSubview:playButton];
 
+    _logButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [_logButton setImage:[UIImage systemImageNamed:@"list.bullet.rectangle"]
+                forState:UIControlStateNormal];
+    _logButton.tintColor = [EZTheme goldColor];
+    _logButton.accessibilityLabel =
+        NSLocalizedString(@"EZMusicVideo.ViewLog", nil);
+    _logButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [_logButton addTarget:self action:@selector(logTapped)
+         forControlEvents:UIControlEventTouchUpInside];
+    [container addSubview:_logButton];
+
     [NSLayoutConstraint activateConstraints:@[
         [container.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:4],
         [container.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-4],
@@ -109,7 +401,7 @@
 
         [_subtitleLabel.topAnchor constraintEqualToAnchor:_titleLabel.bottomAnchor constant:4],
         [_subtitleLabel.leadingAnchor constraintEqualToAnchor:_titleLabel.leadingAnchor],
-        [_subtitleLabel.trailingAnchor constraintEqualToAnchor:_titleLabel.trailingAnchor],
+        [_subtitleLabel.trailingAnchor constraintEqualToAnchor:_logButton.leadingAnchor constant:-8],
         [_subtitleLabel.bottomAnchor constraintLessThanOrEqualToAnchor:container.bottomAnchor constant:-12],
 
         [_shareButton.topAnchor constraintEqualToAnchor:container.topAnchor constant:8],
@@ -121,6 +413,11 @@
         [playButton.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
         [playButton.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
         [playButton.trailingAnchor constraintEqualToAnchor:_shareButton.leadingAnchor],
+
+        [_logButton.bottomAnchor constraintEqualToAnchor:container.bottomAnchor constant:-8],
+        [_logButton.trailingAnchor constraintEqualToAnchor:container.trailingAnchor constant:-10],
+        [_logButton.widthAnchor constraintEqualToConstant:36],
+        [_logButton.heightAnchor constraintEqualToConstant:36],
     ]];
     return self;
 }
@@ -128,7 +425,12 @@
 - (void)configureWithTitle:(NSString *)title
                  videoPath:(NSString *)videoPath
            durationSeconds:(NSInteger)durationSeconds
+                  inputLog:(NSDictionary *)inputLog
       presentingController:(UIViewController *)presentingController {
+    _cardTitle = [title copy] ?: @"";
+    _inputLog = [inputLog isKindOfClass:[NSDictionary class]]
+        ? [inputLog copy] : @{};
+    _logButton.hidden = !_inputLog.count;
     _videoPath = [videoPath copy];
     _presentingController = presentingController;
     _titleLabel.text = title.length ? title : NSLocalizedString(@"EZMusicVideo.Title", nil);
@@ -177,6 +479,15 @@
     [_presentingController presentViewController:controller animated:YES completion:^{
         [player play];
     }];
+}
+
+- (void)logTapped {
+    if (!_inputLog.count || !_presentingController) return;
+    EZMusicVideoLogViewController *viewer =
+        [[EZMusicVideoLogViewController alloc] initWithTitle:_cardTitle
+                                                    inputLog:_inputLog];
+    [_presentingController presentViewController:viewer
+                                        animated:YES completion:nil];
 }
 
 - (void)shareTapped {

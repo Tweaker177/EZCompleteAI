@@ -3024,6 +3024,11 @@
 "EZMusicVideo.SavedInGallery" = "已儲存到圖庫";
 "EZMusicVideo.FileMissing" = "影片檔案已不在此裝置上";
 "EZMusicVideo.StoppedChatChanged" = "[系統：對話已更改，音樂影片請求已停止。請在原對話中重新傳送。]";
+"EZMusicVideo.ViewLog" = "查看場景日誌";
+"EZMusicVideo.SceneLog" = "場景日誌";
+"EZMusicVideo.ScenePrompts" = "場景提示詞";
+"EZMusicVideo.NoSceneLog" = "此影片沒有儲存場景日誌。";
+"EZMusicVideo.ShareLog" = "分享場景日誌";
 
 "EZTTSEdit.SaveEdits" = "儲存編輯";
 "EZTTSEdit.SaveAsNew" = "另存為新檔案";

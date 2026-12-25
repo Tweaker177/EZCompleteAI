@@ -3024,6 +3024,11 @@
 "EZMusicVideo.SavedInGallery" = "Сохранено в галерее";
 "EZMusicVideo.FileMissing" = "Видеофайла больше нет на этом устройстве";
 "EZMusicVideo.StoppedChatChanged" = "[Система: Запрос музыкального видео остановлен, так как разговор изменился. Отправьте снова в исходном чате.]";
+"EZMusicVideo.ViewLog" = "Посмотреть журнал сцен";
+"EZMusicVideo.SceneLog" = "Журнал сцен";
+"EZMusicVideo.ScenePrompts" = "Промпты сцен";
+"EZMusicVideo.NoSceneLog" = "Журнал сцен для этого видео не сохранён.";
+"EZMusicVideo.ShareLog" = "Поделиться журналом сцен";
 
 "EZTTSEdit.SaveEdits" = "Сохранить изменения";
 "EZTTSEdit.SaveAsNew" = "Сохранить как новый";

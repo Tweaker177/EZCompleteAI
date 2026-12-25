@@ -3025,6 +3025,11 @@
 "EZMusicVideo.SavedInGallery" = "Saved in your gallery";
 "EZMusicVideo.FileMissing" = "Video file no longer on this device";
 "EZMusicVideo.StoppedChatChanged" = "[System: Music video request stopped because the conversation changed. Please resend it in the original chat.]";
+"EZMusicVideo.ViewLog" = "View scene log";
+"EZMusicVideo.SceneLog" = "Scene Log";
+"EZMusicVideo.ScenePrompts" = "Scene prompts";
+"EZMusicVideo.NoSceneLog" = "No scene log was saved for this video.";
+"EZMusicVideo.ShareLog" = "Share scene log";
 
 "EZTTSEdit.SaveEdits" = "Save edits";
 "EZTTSEdit.SaveAsNew" = "Save as New";

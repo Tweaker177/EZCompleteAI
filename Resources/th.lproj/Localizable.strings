@@ -3009,6 +3009,11 @@
 "EZMusicVideo.SavedInGallery" = "บันทึกในแกลเลอรีแล้ว";
 "EZMusicVideo.FileMissing" = "ไฟล์วิดีโอไม่อยู่ในอุปกรณ์นี้แล้ว";
 "EZMusicVideo.StoppedChatChanged" = "[ระบบ: คำขอมิวสิกวิดีโอหยุดเพราะการสนทนาเปลี่ยน ส่งอีกครั้งในแชทเดิม]";
+"EZMusicVideo.ViewLog" = "ดูบันทึกฉาก";
+"EZMusicVideo.SceneLog" = "บันทึกฉาก";
+"EZMusicVideo.ScenePrompts" = "พรอมป์ฉาก";
+"EZMusicVideo.NoSceneLog" = "ไม่มีบันทึกฉากที่บันทึกไว้สำหรับวิดีโอนี้";
+"EZMusicVideo.ShareLog" = "แชร์บันทึกฉาก";
 
 "EZTTSEdit.SaveEdits" = "บันทึกการแก้ไข";
 "EZTTSEdit.SaveAsNew" = "บันทึกเป็นรายการใหม่";

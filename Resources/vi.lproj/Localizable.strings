@@ -3009,6 +3009,11 @@
 "EZMusicVideo.SavedInGallery" = "Đã lưu vào thư viện";
 "EZMusicVideo.FileMissing" = "Tệp video không còn trên thiết bị này";
 "EZMusicVideo.StoppedChatChanged" = "[Hệ thống: Yêu cầu video nhạc đã dừng vì cuộc trò chuyện thay đổi. Gửi lại trong cuộc trò chuyện gốc.]";
+"EZMusicVideo.ViewLog" = "Xem nhật ký cảnh";
+"EZMusicVideo.SceneLog" = "Nhật ký cảnh";
+"EZMusicVideo.ScenePrompts" = "Prompt cảnh";
+"EZMusicVideo.NoSceneLog" = "Không có nhật ký cảnh nào được lưu cho video này.";
+"EZMusicVideo.ShareLog" = "Chia sẻ nhật ký cảnh";
 
 "EZTTSEdit.SaveEdits" = "Lưu chỉnh sửa";
 "EZTTSEdit.SaveAsNew" = "Lưu thành mới";
