@@ -1572,8 +1572,13 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
     Float64 audioSeconds = asset ? CMTimeGetSeconds(asset.duration) : 0;
     NSUInteger maxCandidates = preferredPaths.count;
     if (isfinite(audioSeconds) && audioSeconds > 0) {
+        // The render itself stops at 300s, so sizing candidates off a
+        // longer track only inflates the paid planner prompt (every
+        // candidate carries summary/tags) for coverage that can
+        // never be used.
+        double plannedSeconds = MIN(audioSeconds, 300.0);
         maxCandidates = MAX((NSUInteger)preferredPaths.count,
-            (NSUInteger)ceil(audioSeconds / 3.0));
+            (NSUInteger)ceil(plannedSeconds / 3.0));
     }
     NSArray *candidates = [self ez_candidatesWithPreferred:preferredPaths
                                               descriptions:descriptions
