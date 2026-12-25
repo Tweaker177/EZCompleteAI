@@ -437,6 +437,113 @@ static void EZDrawMusicVideoCaption(CGContextRef context, CGRect bounds,
     CFRelease(font);
 }
 
+
+// Song title card: exact title (+ artist when known) centered in the
+// upper third on a navy/gold pill, shown with the watermark's timing
+// (opening seconds and ending, full on first/last frames) so a viewer
+// always knows what song this is -- the watermark alone never said.
+// Text wraps at full size via the caption wrapper; never truncates.
+static void EZDrawMusicVideoTitleCard(CGContextRef context, CGRect bounds,
+                                      NSString *title, NSString *artist,
+                                      CGFloat alpha) {
+    NSString *cleanTitle = [title isKindOfClass:[NSString class]]
+        ? [title stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
+    NSString *cleanArtist = [artist isKindOfClass:[NSString class]]
+        ? [artist stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
+    if (!context || alpha <= 0.01 || (!cleanTitle.length && !cleanArtist.length)) return;
+    CGFloat maxTextWidth = MAX(120.0, bounds.size.width - 76.0);
+    CGFloat titleFontSize = MIN(44.0, MAX(30.0,
+        MIN(bounds.size.width, bounds.size.height) * 0.075));
+    NSArray<NSString *> *titleLines = cleanTitle.length
+        ? EZMusicVideoCaptionWrap(cleanTitle, titleFontSize, maxTextWidth) : @[];
+    while (titleFontSize > 18.0 && titleLines.count > 3) {
+        titleFontSize = MAX(18.0, titleFontSize - 2.0);
+        titleLines = EZMusicVideoCaptionWrap(cleanTitle, titleFontSize, maxTextWidth);
+    }
+    CGFloat artistFontSize = MAX(18.0, titleFontSize * 0.62);
+    NSArray<NSString *> *artistLines = cleanArtist.length
+        ? EZMusicVideoCaptionWrap(cleanArtist, artistFontSize, maxTextWidth) : @[];
+    CTFontRef titleFont = CTFontCreateWithName(CFSTR("Helvetica-Bold"), titleFontSize, NULL);
+    CTFontRef artistFont = CTFontCreateWithName(CFSTR("Helvetica"), artistFontSize, NULL);
+    if (!titleFont || !artistFont) {
+        if (titleFont) CFRelease(titleFont);
+        if (artistFont) CFRelease(artistFont);
+        return;
+    }
+    CGFloat titleLineHeight = titleFontSize * 1.25;
+    CGFloat artistLineHeight = artistFontSize * 1.25;
+    CGFloat textWidth = 0;
+    for (NSString *line in titleLines) {
+        textWidth = MAX(textWidth, EZMusicVideoCaptionLineWidth(line, titleFont));
+    }
+    for (NSString *line in artistLines) {
+        textWidth = MAX(textWidth, EZMusicVideoCaptionLineWidth(line, artistFont));
+    }
+    CGFloat gap = (titleLines.count && artistLines.count) ? 8.0 : 0.0;
+    CGFloat pillWidth = MIN(bounds.size.width - 32.0, textWidth + 44.0);
+    CGFloat pillHeight = titleLines.count * titleLineHeight +
+        artistLines.count * artistLineHeight + gap + 30.0;
+    // Upper third, clear of lyric captions and the watermark at bottom.
+    CGFloat pillTop = CGRectGetMaxY(bounds) - MAX(36.0, bounds.size.height * 0.10);
+    CGRect pill = CGRectMake(CGRectGetMidX(bounds) - pillWidth / 2.0,
+                             pillTop - pillHeight, pillWidth, pillHeight);
+    CGContextSaveGState(context);
+    CGContextSetAlpha(context, MIN(1.0, MAX(0.0, alpha)));
+    CGPathRef pillPath = [UIBezierPath bezierPathWithRoundedRect:pill
+                                                    cornerRadius:18.0].CGPath;
+    CGContextAddPath(context, pillPath);
+    CGContextSetRGBFillColor(context, 0.02, 0.02, 0.05, 0.66);
+    CGContextFillPath(context);
+    CGContextAddPath(context, pillPath);
+    CGContextSetRGBStrokeColor(context, 1.0, 0.78, 0.20, 0.55);
+    CGContextSetLineWidth(context, 1.5);
+    CGContextStrokePath(context);
+    CGContextSetShadowWithColor(context, CGSizeMake(0, -1), 3.0,
+        [UIColor colorWithWhite:0 alpha:0.8].CGColor);
+    CGFloat cursorTop = CGRectGetMaxY(pill) - 15.0;
+    for (NSUInteger i = 0; i < titleLines.count; i++) {
+        NSString *line = titleLines[i];
+        NSDictionary *attrs = @{
+            (id)kCTFontAttributeName: (__bridge id)titleFont,
+            (id)kCTForegroundColorAttributeName: (__bridge id)UIColor.whiteColor.CGColor,
+        };
+        NSAttributedString *attributed = [[NSAttributedString alloc]
+            initWithString:line attributes:attrs];
+        CTLineRef ctLine = CTLineCreateWithAttributedString(
+            (__bridge CFAttributedStringRef)attributed);
+        if (!ctLine) continue;
+        CGFloat width = (CGFloat)CTLineGetTypographicBounds(ctLine, NULL, NULL, NULL);
+        CGContextSetTextPosition(context, CGRectGetMidX(pill) - width / 2.0,
+            cursorTop - CTFontGetAscent(titleFont) - i * titleLineHeight);
+        CTLineDraw(ctLine, context);
+        CFRelease(ctLine);
+    }
+    cursorTop -= titleLines.count * titleLineHeight + gap;
+    for (NSUInteger i = 0; i < artistLines.count; i++) {
+        NSString *line = artistLines[i];
+        NSDictionary *attrs = @{
+            (id)kCTFontAttributeName: (__bridge id)artistFont,
+            (id)kCTForegroundColorAttributeName:
+                (__bridge id)[UIColor colorWithRed:1.0 green:0.78 blue:0.20 alpha:1.0].CGColor,
+        };
+        NSAttributedString *attributed = [[NSAttributedString alloc]
+            initWithString:line attributes:attrs];
+        CTLineRef ctLine = CTLineCreateWithAttributedString(
+            (__bridge CFAttributedStringRef)attributed);
+        if (!ctLine) continue;
+        CGFloat width = (CGFloat)CTLineGetTypographicBounds(ctLine, NULL, NULL, NULL);
+        CGContextSetTextPosition(context, CGRectGetMidX(pill) - width / 2.0,
+            cursorTop - CTFontGetAscent(artistFont) - i * artistLineHeight);
+        CTLineDraw(ctLine, context);
+        CFRelease(ctLine);
+    }
+    CGContextRestoreGState(context);
+    CFRelease(titleFont);
+    CFRelease(artistFont);
+}
+
 // Canvas follows the prevailing input aspect: a landscape-majority set
 // renders landscape, portrait renders portrait, square renders square.
 // Sources are probed UPRIGHT (EXIF/content-corrected image size, video
@@ -525,6 +632,19 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         maxDurationSeconds:(double)maxDurationSeconds
            outputDirectory:(NSString *)outputDirectory
                 completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
+    [self renderWithTimeline:timeline audioURL:audioURL transition:transition
+        maxDurationSeconds:maxDurationSeconds outputDirectory:outputDirectory
+                     title:nil artist:nil completion:completion];
+}
+
++ (void)renderWithTimeline:(NSArray<NSDictionary *> *)timeline
+                  audioURL:(NSURL *)audioURL
+                transition:(EZMusicVideoTransition)transition
+        maxDurationSeconds:(double)maxDurationSeconds
+           outputDirectory:(NSString *)outputDirectory
+                     title:(NSString *)title
+                    artist:(NSString *)artist
+                completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
     NSMutableArray<NSString *> *paths = [NSMutableArray array];
     for (NSDictionary *entry in timeline) {
         NSString *path = [entry[@"path"] isKindOfClass:[NSString class]] ? entry[@"path"] : nil;
@@ -533,7 +653,8 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
     [self ez_renderWithSourcePaths:paths timeline:timeline audioURL:audioURL
                         transition:transition secondsPerImage:0
                 maxDurationSeconds:maxDurationSeconds
-                   outputDirectory:outputDirectory completion:completion];
+                   outputDirectory:outputDirectory title:title artist:artist
+                        completion:completion];
 }
 
 + (void)renderWithSourcePaths:(NSArray<NSString *> *)paths
@@ -543,10 +664,61 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
            maxDurationSeconds:(double)maxDurationSeconds
               outputDirectory:(NSString *)outputDirectory
                    completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
+    [self renderWithSourcePaths:paths audioURL:audioURL transition:transition
+              secondsPerImage:secondsPerImage maxDurationSeconds:maxDurationSeconds
+              outputDirectory:outputDirectory title:nil artist:nil
+                   completion:completion];
+}
+
++ (void)renderWithSourcePaths:(NSArray<NSString *> *)paths
+                     audioURL:(NSURL *)audioURL
+                   transition:(EZMusicVideoTransition)transition
+              secondsPerImage:(double)secondsPerImage
+           maxDurationSeconds:(double)maxDurationSeconds
+              outputDirectory:(NSString *)outputDirectory
+                     title:(NSString *)title
+                    artist:(NSString *)artist
+                completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
     [self ez_renderWithSourcePaths:paths timeline:nil audioURL:audioURL
                         transition:transition secondsPerImage:secondsPerImage
                 maxDurationSeconds:maxDurationSeconds
-                   outputDirectory:outputDirectory completion:completion];
+                   outputDirectory:outputDirectory title:title artist:artist
+                        completion:completion];
+}
+
++ (BOOL)imagePathLikelyHasVisibleText:(NSString *)path {
+    if (!path.length) return NO;
+    NSString *name = path.lastPathComponent.lowercaseString;
+    for (NSString *hint in @[@"album", @"cover-art", @"cover_art", @"poster",
+                             @"logo", @"title-card", @"title_card"]) {
+        if ([name containsString:hint]) return YES;
+    }
+    NSDictionary *descriptions = [[EZPhotoGalleryAnalysisService sharedService]
+        manifestDescriptionsForPaths:@[path]];
+    NSDictionary *entry = [descriptions[path] isKindOfClass:[NSDictionary class]]
+        ? descriptions[path] : nil;
+    if (!entry) return NO;
+    NSMutableString *haystack = [NSMutableString string];
+    if ([entry[@"summary"] isKindOfClass:[NSString class]]) {
+        [haystack appendFormat:@"%@ ", entry[@"summary"]];
+    }
+    if ([entry[@"tags"] isKindOfClass:[NSArray class]]) {
+        for (id tag in entry[@"tags"]) {
+            if ([tag isKindOfClass:[NSString class]]) [haystack appendFormat:@"%@ ", tag];
+        }
+    }
+    NSString *text = haystack.lowercaseString;
+    // "no text" / "text-free" describe the absence we want, not a hit.
+    for (NSString *negation in @[@"no visible text", @"no text", @"text-free",
+                                 @"text free", @"without text"]) {
+        text = [text stringByReplacingOccurrencesOfString:negation withString:@" "];
+    }
+    NSRegularExpression *regex = [NSRegularExpression
+        regularExpressionWithPattern:
+            @"\\b(text|words?|lettering|typography|logo|signage|poster|captions?|watermark|album cover|cover art|album artwork|single artwork|title card|written|sign reading|reads)\b"
+        options:0 error:nil];
+    return regex && [regex firstMatchInString:text options:0
+        range:NSMakeRange(0, text.length)] != nil;
 }
 
 + (void)ez_renderWithSourcePaths:(NSArray<NSString *> *)paths
@@ -556,6 +728,8 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                  secondsPerImage:(double)secondsPerImage
               maxDurationSeconds:(double)maxDurationSeconds
                  outputDirectory:(NSString *)outputDirectory
+                           title:(NSString *)title
+                          artist:(NSString *)artist
                       completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
     if (!completion) return;
     if (!audioURL || !paths.count || !outputDirectory.length) {
@@ -640,8 +814,8 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 // Cap the timeline so a runaway plan cannot decode/render
                 // unbounded entries: drop the entry whose interval to the
                 // next cut is shortest (its predecessor stretches over it,
-                // preserving coverage) until 120 remain.
-                while (sorted.count > 120) {
+                // preserving coverage) until 180 remain.
+                while (sorted.count > 180) {
                     NSUInteger dropIndex = 1;
                     double shortest = 1e30;
                     for (NSUInteger i = 1; i < sorted.count; i++) {
@@ -723,6 +897,11 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 }
             }
             if (!entryPaths.count) {
+                // Stretch stills (to the 6s ceiling) rather than looping a
+                // small set over a long track: repeats read as filler.
+                if (paths.count && stillSeconds * paths.count < seconds) {
+                    stillSeconds = MIN(6.0, seconds / paths.count);
+                }
                 double cursorStart = 0;
                 for (NSString *path in paths) {
                     BOOL video = [@[@"mov", @"mp4", @"m4v", @"avi"] containsObject:path.pathExtension.lowercaseString];
@@ -923,6 +1102,8 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                         (CGFloat)MAX(0.0, captionAlpha), captionLayoutCache);
                     break;
                 }
+                EZDrawMusicVideoTitleCard(context, canvas, title, artist,
+                    EZMusicVideoWatermarkAlpha(timeline, seconds));
                 EZDrawMusicVideoWatermark(context, canvas,
                     EZMusicVideoWatermarkAlpha(timeline, seconds));
                 CGContextRelease(context);
@@ -1112,6 +1293,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
     }];
     for (NSString *path in galleryPaths) {
         if (paths.count >= 60) break;
+        // Gallery fill must never carry visible text / album artwork;
+        // preferred (user- or model-picked) paths were filtered by the
+        // caller, and user-selected gallery sources stay as chosen.
+        if ([EZMusicVideoRenderer imagePathLikelyHasVisibleText:path]) continue;
         [paths addObject:path];
     }
     NSDictionary *allDescriptions = [[EZPhotoGalleryAnalysisService sharedService]
@@ -1182,6 +1367,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                                      absoluteMap:(NSDictionary<NSString *, NSString *> *)absoluteMap {
     if (!segments.count || !candidates.count) return nil;
     NSMutableArray *timeline = [NSMutableArray array];
+    NSMutableDictionary<NSNumber *, NSNumber *> *useCounts = [NSMutableDictionary dictionary];
     NSUInteger lastIndex = 0;
     for (id segmentValue in segments) {
         if (![segmentValue isKindOfClass:[NSDictionary class]]) continue;
@@ -1209,9 +1395,13 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 if (word.length > 3 && [haystack containsString:word]) score += 2;
             }
             if (i == lastIndex) score -= 1; // prefer a cut when scores tie
+            // Repeats only when nothing unused fits: each prior use
+            // costs more than any lyric-word match can earn back.
+            score -= [useCounts[@(i)] integerValue] * 100;
             if (score > bestScore) { bestScore = score; bestIndex = i; }
         }
         lastIndex = bestIndex;
+        useCounts[@(bestIndex)] = @([useCounts[@(bestIndex)] integerValue] + 1);
         double start = [segment[@"start"] isKindOfClass:[NSNumber class]]
             ? [segment[@"start"] doubleValue] : 0;
         double end = [segment[@"end"] isKindOfClass:[NSNumber class]]
@@ -1251,7 +1441,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         @"objects from candidate summaries/tags; use videos for motion/energy lines. Cover the song "
         @"from 0 seconds with no gaps, each entry 1.5-8 seconds unless a lyric phrase needs longer, "
         @"start_seconds exactly on segment starts where possible, duration_seconds until the next cut. "
-        @"Reuse a visual only for a repeated chorus. Only use candidate paths exactly as given. "
+        @"Reuse a visual only for a repeated chorus or lyric motif, never as filler and never back to back; use as many unique candidates as the song needs. "
+        @"NEVER use a candidate whose summary/tags mention visible text, words, lettering, a logo, signage, a poster, or album/cover artwork. "
+        @"A dark lyric subject is not dark-looking imagery: do not default to night/darkness or relationship/breakup/sunset pictures unless the lyric says so. "
+        @"Prefer real photographs of real people over generic AI-generated stand-ins. Only use candidate paths exactly as given. "
         @"Set each entry's lyric to the exact segment text sung at its start.\n%@",
         payloadText];
     NSDictionary *body = @{
