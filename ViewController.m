@@ -12529,6 +12529,44 @@ static NSString *const kEZMusicVideoPromptSuffix =
         for (NSString *path in paths) {
             [generatedPaths addObject:[strongSelf ez_musicVideoLogPath:path]];
         }
+        // generate_prompts_used/sources were recorded before
+        // generation; trim them to the prompts that actually
+        // produced a kept path so a partial failure does not claim
+        // scenes that never made it. descriptions maps each kept
+        // path to its prompt; duplicate prompt strings are matched
+        // by count, keeping the original order and source pairing.
+        {
+            NSMutableDictionary<NSString *, NSNumber *> *keptCounts =
+                [NSMutableDictionary dictionary];
+            for (NSString *path in paths) {
+                NSString *prompt = descriptions[path];
+                if (![prompt isKindOfClass:[NSString class]]) continue;
+                keptCounts[prompt] = @(keptCounts[prompt].integerValue + 1);
+            }
+            NSArray *recordedPrompts =
+                [inputLog[@"generate_prompts_used"] isKindOfClass:[NSArray class]]
+                    ? inputLog[@"generate_prompts_used"] : @[];
+            NSArray *recordedSources =
+                [inputLog[@"generate_prompt_sources"] isKindOfClass:[NSArray class]]
+                    ? inputLog[@"generate_prompt_sources"] : @[];
+            NSMutableArray *usedPrompts = [NSMutableArray array];
+            NSMutableArray *usedSources = [NSMutableArray array];
+            for (NSUInteger i = 0; i < recordedPrompts.count; i++) {
+                NSString *prompt = recordedPrompts[i];
+                if (![prompt isKindOfClass:[NSString class]] ||
+                    keptCounts[prompt].integerValue <= 0) {
+                    continue;
+                }
+                keptCounts[prompt] =
+                    @(keptCounts[prompt].integerValue - 1);
+                [usedPrompts addObject:prompt];
+                if (i < recordedSources.count) {
+                    [usedSources addObject:recordedSources[i]];
+                }
+            }
+            inputLog[@"generate_prompts_used"] = usedPrompts;
+            inputLog[@"generate_prompt_sources"] = usedSources;
+        }
         inputLog[@"generated_image_count"] = @(paths.count);
         inputLog[@"generated_image_paths"] = generatedPaths;
         inputLog[@"image_count"] = @(sources.count);

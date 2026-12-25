@@ -80,6 +80,16 @@ static const int kEZQualityTones[8][4] = {
 @property (nonatomic, strong) NSArray<NSDictionary *> *historyEntries;
 @property (nonatomic, copy) NSString *pendingDeleteHistoryID;
 @property (nonatomic, copy) NSString *currentHistoryID;
+// Assigned at the first save attempt and reused on retry, so a
+// failed first save is retried by later edits instead of being
+// stranded with no ID. Distinct from historySaveSuppressed, which
+// means the user deleted this guide's entry on purpose.
+@property (nonatomic, copy) NSString *pendingHistoryID;
+@property (nonatomic, assign) BOOL historySaveSuppressed;
+@property (nonatomic, assign) BOOL historySaveInFlight;
+@property (nonatomic, assign) BOOL historySaveQueued;
+@property (nonatomic, copy) NSString *historyActionInFlightID;
+@property (nonatomic, strong) NSMutableSet<NSString *> *deletedHistoryIDs;
 @property (nonatomic, assign) BOOL historySaveScheduled;
 @property (nonatomic, strong) NSArray<UIButton *> *stringButtons;
 @property (nonatomic, strong) UILabel *tunerNoteLabel;
@@ -225,6 +235,8 @@ static const int kEZQualityTones[8][4] = {
     whisperLabel.font = [UIFont systemFontOfSize:14];
     self.whisperSwitch = [[UISwitch alloc] init];
     self.whisperSwitch.onTintColor = [EZTheme goldColor];
+    [self.whisperSwitch addTarget:self action:@selector(whisperChanged)
+                 forControlEvents:UIControlEventValueChanged];
     [whisperRow addArrangedSubview:whisperLabel];
     [whisperRow addArrangedSubview:self.whisperSwitch];
     [self.stack addArrangedSubview:whisperRow];
@@ -380,6 +392,10 @@ static const int kEZQualityTones[8][4] = {
     [self scheduleHistorySave];
 }
 
+- (void)whisperChanged {
+    [self scheduleHistorySave];
+}
+
 - (void)textViewDidChange:(UITextView *)textView {
     if (textView == self.lyricsInput) [self scheduleHistorySave];
 }
@@ -406,6 +422,9 @@ static const int kEZQualityTones[8][4] = {
                                                object:nil];
     self.historySaveScheduled = NO;
     self.currentHistoryID = nil;
+    self.pendingHistoryID = nil;
+    self.historySaveSuppressed = NO;
+    self.historySaveQueued = NO;
     self.analysisGeneration++;
     self.analyzing = NO;
     _audioURL = url;
@@ -531,7 +550,7 @@ static const int kEZQualityTones[8][4] = {
     self.statusLabel.text = EZCG(@"EZChordGuide.Done",
         @"Guide ready. Chord detection is a prototype — trust your ear where it disagrees.");
     [self rebuildGuide];
-    [self saveCurrentGuideToHistory];
+    [self saveCurrentGuideToHistoryExplicit:YES];
 }
 
 // Chroma per 0.25s -> template scores -> Viterbi smoothing.
@@ -549,6 +568,10 @@ static const int kEZQualityTones[8][4] = {
     NSUInteger channels = format.channelCount;
     NSUInteger frames = buffer.frameLength;
     if (frames < sampleRate) return nil;
+    // Low-sample-rate audio (8 kHz for 1s is 8000 frames) passes
+    // the check above but is shorter than one FFT window; the
+    // frameCount subtraction below would underflow NSUInteger.
+    if (frames <= 8192) return nil;
     float *mono = malloc(sizeof(float) * frames);
     if (!mono) return nil;
     for (NSUInteger i = 0; i < frames; i++) {
@@ -564,17 +587,41 @@ static const int kEZQualityTones[8][4] = {
     vDSP_Length log2n = 13;
     FFTSetup setup = vDSP_create_fftsetup(log2n, FFT_RADIX2);
     float *window = malloc(sizeof(float) * fftSize);
-    vDSP_hann_window(window, fftSize, vDSP_HANN_NORM);
     float *real = calloc(fftSize / 2, sizeof(float));
     float *imag = calloc(fftSize / 2, sizeof(float));
     float *windowed = malloc(sizeof(float) * fftSize);
     float *mags = malloc(sizeof(float) * (fftSize / 2));
+    if (!setup || !window || !real || !imag || !windowed || !mags) {
+        if (setup) vDSP_destroy_fftsetup(setup);
+        free(window); free(real); free(imag); free(windowed); free(mags);
+        free(mono);
+        return nil;
+    }
+    vDSP_hann_window(window, fftSize, vDSP_HANN_NORM);
 
     double frameSeconds = (double)hop / sampleRate;
     NSUInteger frameCount = (frames - fftSize) / hop;
+    if (!frameCount) {
+        vDSP_destroy_fftsetup(setup);
+        free(window); free(real); free(imag); free(windowed); free(mags);
+        free(mono);
+        return nil;
+    }
+    // Only bins in 55-4000 Hz (plus one neighbor each side for the
+    // peak check) are ever read; don't sqrt the rest of the spectrum.
+    NSUInteger binLow = (NSUInteger)MAX(1.0,
+        floor(55.0 * fftSize / sampleRate) - 1);
+    NSUInteger binHigh = (NSUInteger)MIN((double)(fftSize / 2 - 1),
+        ceil(4000.0 * fftSize / sampleRate) + 1);
     // chroma[frame][12], energy[frame]
     float *chroma = calloc(frameCount * 12, sizeof(float));
     float *energy = calloc(frameCount, sizeof(float));
+    if (!chroma || !energy) {
+        vDSP_destroy_fftsetup(setup);
+        free(window); free(real); free(imag); free(windowed); free(mags);
+        free(mono); free(chroma); free(energy);
+        return nil;
+    }
     for (NSUInteger f = 0; f < frameCount; f++) {
         float *src = mono + f * hop;
         vDSP_vmul(src, 1, window, 1, windowed, 1, fftSize);
@@ -582,7 +629,7 @@ static const int kEZQualityTones[8][4] = {
         vDSP_ctoz((DSPComplex *)windowed, 2, &split, 1, fftSize / 2);
         vDSP_fft_zrip(setup, &split, 1, log2n, FFT_FORWARD);
         float e = 0;
-        for (NSUInteger bin = 0; bin < fftSize / 2; bin++)
+        for (NSUInteger bin = binLow; bin <= binHigh; bin++)
             mags[bin] = sqrtf(real[bin] * real[bin] + imag[bin] * imag[bin]);
         for (NSUInteger bin = 2; bin + 1 < fftSize / 2; bin++) {
             double freq = (double)bin * sampleRate / fftSize;
@@ -613,18 +660,27 @@ static const int kEZQualityTones[8][4] = {
     float *blocks = calloc(blockCount * 12, sizeof(float));
     float *blockEnergy = calloc(blockCount, sizeof(float));
     float totalChroma[12] = {0};
+    float maxEnergy = 0;
     for (NSUInteger b = 0; b < blockCount; b++) {
         for (NSUInteger f = b * blockFrames; f < (b + 1) * blockFrames && f < frameCount; f++) {
             for (int pc = 0; pc < 12; pc++) blocks[b * 12 + pc] += chroma[f * 12 + pc];
             blockEnergy[b] += energy[f];
         }
+        maxEnergy = MAX(maxEnergy, blockEnergy[b]);
+    }
+    for (NSUInteger b = 0; b < blockCount; b++) {
         float norm = 0;
         for (int pc = 0; pc < 12; pc++) norm += blocks[b * 12 + pc];
         if (norm > 0) {
             for (int pc = 0; pc < 12; pc++) blocks[b * 12 + pc] /= norm;
-            // Key chroma sums normalized blocks: every 0.25s votes
-            // equally instead of the loudest section owning the key.
-            for (int pc = 0; pc < 12; pc++) totalChroma[pc] += blocks[b * 12 + pc];
+            // Key chroma sums normalized blocks weighted by
+            // compressed energy: near-silent blocks (intro hiss,
+            // gaps) used to vote as loudly as the chorus, but the
+            // loudest section still cannot own the key outright.
+            float vote = maxEnergy > 0
+                ? sqrtf(blockEnergy[b] / maxEnergy) : 0;
+            for (int pc = 0; pc < 12; pc++)
+                totalChroma[pc] += blocks[b * 12 + pc] * vote;
         }
     }
     free(chroma); free(energy);
@@ -632,8 +688,6 @@ static const int kEZQualityTones[8][4] = {
     // Template scores for 12 roots x 8 qualities (+ no-chord = 96).
     const int states = 97;
     float *scores = calloc(blockCount * states, sizeof(float));
-    float maxEnergy = 0;
-    for (NSUInteger b = 0; b < blockCount; b++) maxEnergy = MAX(maxEnergy, blockEnergy[b]);
     for (NSUInteger b = 0; b < blockCount; b++) {
         for (int root = 0; root < 12; root++) {
             for (int q = 0; q < 8; q++) {
@@ -1525,6 +1579,9 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         [button setTitleColor:selected ? [EZTheme userBubbleTextColor]
                                        : [EZTheme goldColor]
                      forState:UIControlStateNormal];
+        button.accessibilityTraits = selected
+            ? (button.accessibilityTraits | UIAccessibilityTraitSelected)
+            : (button.accessibilityTraits & ~UIAccessibilityTraitSelected);
     }
 }
 
@@ -2059,6 +2116,15 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 }
 
 - (NSDictionary *)historyDictionaryAtURL:(NSURL *)url {
+    // A guide/metadata file is small; refuse to load an unbounded
+    // file into memory if one is ever corrupted or replaced.
+    NSDictionary *attributes = [[NSFileManager defaultManager]
+        attributesOfItemAtPath:url.path error:nil];
+    NSNumber *fileSize = attributes[NSFileSize];
+    if ([fileSize isKindOfClass:[NSNumber class]] &&
+        fileSize.unsignedLongLongValue > 32 * 1024 * 1024) {
+        return nil;
+    }
     NSData *data = [NSData dataWithContentsOfURL:url];
     if (!data.length) return nil;
     id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
@@ -2085,7 +2151,9 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                         min:(NSInteger)min max:(NSInteger)max {
     double number = 0;
     if (![self historyNumber:value doubleValue:&number]) return fallback;
-    return MAX(min, MIN(max, (NSInteger)lround(number)));
+    // Clamp in double first: lround(1e308) is undefined behavior.
+    number = MAX((double)min, MIN((double)max, number));
+    return (NSInteger)lround(number);
 }
 
 // The History list reads only this small metadata file per entry.
@@ -2096,7 +2164,8 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     NSDictionary *raw = [self historyDictionaryAtURL:url];
     double createdAt = 0;
     if (!raw || ![self historyNumber:raw[@"createdAt"] doubleValue:&createdAt] ||
-        createdAt <= 0) {
+        createdAt < 946684800 ||
+        createdAt > [NSDate date].timeIntervalSince1970 + 7 * 86400) {
         return nil;
     }
     NSString *title = [raw[@"title"] isKindOfClass:[NSString class]]
@@ -2116,8 +2185,8 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         @"instrument": @([self historyInteger:raw[@"instrument"]
                                       fallback:0 min:0 max:5]),
         @"detectedKey": key,
-        @"detectedTempo": @(MAX(0, tempo)),
-        @"duration": @(MAX(0, duration)),
+        @"detectedTempo": @(MAX(0, MIN(400, tempo))),
+        @"duration": @(MAX(0, MIN(86400, duration))),
     };
 }
 
@@ -2209,8 +2278,8 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                                      fallback:0 min:-6 max:6]),
         @"speed": @(MAX(0.5, MIN(1.25, speed))),
         @"detectedKey": key,
-        @"detectedTempo": @(MAX(0, tempo)),
-        @"duration": @(MAX(0, duration)),
+        @"detectedTempo": @(MAX(0, MIN(400, tempo))),
+        @"duration": @(MAX(0, MIN(86400, duration))),
         @"lyricsInput": lyricsInput,
         @"whisper": @([raw[@"whisper"] isKindOfClass:[NSNumber class]] &&
                       [raw[@"whisper"] boolValue]),
@@ -2220,8 +2289,50 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     };
 }
 
+// Identity of the audio source a saved entry was copied from
+// (path + size + mtime), persisted in guide.json so a metadata-only
+// edit can tell the saved copy is already current instead of
+// re-copying the whole audio file on every debounced save.
+- (NSDictionary *)historySourceIdentityForURL:(NSURL *)url {
+    NSDictionary *attributes = [[NSFileManager defaultManager]
+        attributesOfItemAtPath:url.path error:nil];
+    NSNumber *fileSize = attributes[NSFileSize];
+    NSDate *modified = attributes[NSFileModificationDate];
+    if (![fileSize isKindOfClass:[NSNumber class]] ||
+        ![modified isKindOfClass:[NSDate class]]) {
+        return nil;
+    }
+    return @{
+        @"path": url.path ?: @"",
+        @"size": fileSize,
+        @"mtimeMs": @(llround(modified.timeIntervalSince1970 * 1000)),
+    };
+}
+
+- (BOOL)historySourceIdentity:(NSDictionary *)a
+              matchesIdentity:(NSDictionary *)b {
+    if (![a isKindOfClass:[NSDictionary class]] ||
+        ![b isKindOfClass:[NSDictionary class]]) {
+        return NO;
+    }
+    return [a[@"path"] isKindOfClass:[NSString class]] &&
+        [a[@"path"] isEqualToString:b[@"path"]] &&
+        [a[@"size"] isKindOfClass:[NSNumber class]] &&
+        [a[@"size"] isEqualToNumber:b[@"size"]] &&
+        [a[@"mtimeMs"] isKindOfClass:[NSNumber class]] &&
+        [a[@"mtimeMs"] isEqualToNumber:b[@"mtimeMs"]];
+}
+
+- (BOOL)historyIDWasDeleted:(NSString *)historyID {
+    if (!historyID) return NO;
+    @synchronized (self) {
+        return [self.deletedHistoryIDs containsObject:historyID];
+    }
+}
+
 - (void)scheduleHistorySave {
-    if (!self.currentHistoryID.length || !self.segments.count) return;
+    if (self.historySaveSuppressed || !self.segments.count) return;
+    if (!self.currentHistoryID.length && !self.pendingHistoryID.length) return;
     self.historySaveScheduled = YES;
     [NSObject cancelPreviousPerformRequestsWithTarget:self
                                              selector:@selector(saveCurrentGuideToHistory)
@@ -2240,17 +2351,42 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 }
 
 - (void)saveCurrentGuideToHistory {
+    [self saveCurrentGuideToHistoryExplicit:NO];
+}
+
+// Explicit saves (a guide was just made) clear the user-deleted
+// suppression and assign the pending ID; scheduled saves only run
+// for an entry that already exists or is already pending retry.
+- (void)saveCurrentGuideToHistoryExplicit:(BOOL)explicitSave {
     [NSObject cancelPreviousPerformRequestsWithTarget:self
                                              selector:@selector(saveCurrentGuideToHistory)
                                                object:nil];
     self.historySaveScheduled = NO;
+    if (explicitSave) self.historySaveSuppressed = NO;
+    if (self.historySaveSuppressed) return;
     NSURL *sourceURL = self.audioURL;
     if (!sourceURL || !self.segments.count) return;
+    if (self.historySaveInFlight) {
+        // Coalesce: one follow-up save with the latest state when
+        // the in-flight one lands, instead of concurrent saves
+        // racing the same entry (or minting duplicate entries).
+        self.historySaveQueued = YES;
+        return;
+    }
 
     NSString *existingID = [self isValidHistoryID:self.currentHistoryID]
         ? self.currentHistoryID : nil;
-    NSString *historyID = existingID ?: [NSUUID UUID].UUIDString;
-    BOOL updating = existingID.length > 0;
+    if (!existingID && [self isValidHistoryID:self.pendingHistoryID]) {
+        existingID = self.pendingHistoryID;
+    }
+    if (!existingID) {
+        if (!explicitSave) return;
+        self.pendingHistoryID = [NSUUID UUID].UUIDString;
+        existingID = self.pendingHistoryID;
+    }
+    NSString *historyID = existingID;
+    if ([self historyIDWasDeleted:historyID]) return;
+    BOOL updating = [historyID isEqualToString:self.currentHistoryID];
     NSString *title = [self.songField.text
         stringByTrimmingCharactersInSet:
             [NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -2262,7 +2398,9 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         extension = @"m4a";
     }
     NSString *audioFileName = [@"audio." stringByAppendingString:extension];
-    NSDictionary *guide = @{
+    NSDictionary *sourceIdentity =
+        [self historySourceIdentityForURL:sourceURL];
+    NSMutableDictionary *guide = [@{
         @"version": @1,
         @"title": title,
         @"instrument": @([self instrument]),
@@ -2278,7 +2416,8 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         @"segments": [self.segments copy],
         @"lyricLines": self.lyricLines ? [self.lyricLines copy] : @[],
         @"audioFileName": audioFileName,
-    };
+    } mutableCopy];
+    if (sourceIdentity) guide[@"sourceIdentity"] = sourceIdentity;
     NSMutableDictionary *metadata = [@{
         @"createdAt": @([NSDate date].timeIntervalSince1970),
         @"title": title,
@@ -2288,13 +2427,18 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         @"duration": @(self.duration),
     } mutableCopy];
     NSURL *entryURL = [self historyEntryURLForID:historyID];
+    self.historySaveInFlight = YES;
     __weak typeof(self) weakSelf = self;
     dispatch_async([self historyQueue], ^{
         NSFileManager *fileManager = [NSFileManager defaultManager];
-        BOOL success = [fileManager createDirectoryAtURL:entryURL
+        // Deleted while this save sat in the queue: do not resurrect.
+        BOOL success = ![self historyIDWasDeleted:historyID];
+        if (success) {
+            success = [fileManager createDirectoryAtURL:entryURL
                              withIntermediateDirectories:YES
                                               attributes:nil error:nil];
-        if (success && updating) {
+        }
+        if (success) {
             NSDictionary *existing = [self historyDictionaryAtURL:
                 [entryURL URLByAppendingPathComponent:@"metadata.json"]];
             double createdAt = 0;
@@ -2304,24 +2448,67 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
             }
         }
         NSURL *audioURL = [entryURL URLByAppendingPathComponent:audioFileName];
-        if (success && ![sourceURL.path isEqualToString:audioURL.path]) {
+        NSURL *backupURL = nil;
+        BOOL audioReplaced = NO;
+        // Skip the copy when the saved audio already came from this
+        // exact source file: a settings/title/lyrics edit then
+        // writes only the JSON instead of the whole audio again.
+        BOOL audioCurrent = [sourceURL.path isEqualToString:audioURL.path];
+        if (success && !audioCurrent && sourceIdentity) {
+            NSDictionary *existingGuide = [self historyDictionaryAtURL:
+                [entryURL URLByAppendingPathComponent:@"guide.json"]];
+            NSDictionary *savedIdentity = existingGuide[@"sourceIdentity"];
+            NSDictionary *audioAttributes = [fileManager
+                attributesOfItemAtPath:audioURL.path error:nil];
+            NSNumber *audioSize = audioAttributes[NSFileSize];
+            audioCurrent =
+                [self historySourceIdentity:sourceIdentity
+                            matchesIdentity:savedIdentity] &&
+                [audioSize isKindOfClass:[NSNumber class]] &&
+                audioSize.unsignedLongLongValue > 0;
+        }
+        if (success && !audioCurrent) {
             NSURL *temporaryURL = [entryURL URLByAppendingPathComponent:
                 [NSString stringWithFormat:@"audio-%@.%@",
                     [NSUUID UUID].UUIDString, extension]];
             success = [fileManager copyItemAtURL:sourceURL
                                            toURL:temporaryURL error:nil];
+            // Keep the old audio under a backup name until the new
+            // entry is fully written; a failure below restores it
+            // instead of leaving the entry with no (or partial) audio.
             if (success && [fileManager fileExistsAtPath:audioURL.path]) {
-                success = [fileManager removeItemAtURL:audioURL error:nil];
+                backupURL = [entryURL URLByAppendingPathComponent:
+                    [NSString stringWithFormat:@"audio-backup-%@.%@",
+                        [NSUUID UUID].UUIDString, extension]];
+                success = [fileManager moveItemAtURL:audioURL
+                                               toURL:backupURL error:nil];
+                if (!success) backupURL = nil;
             }
             if (success) {
                 success = [fileManager moveItemAtURL:temporaryURL
                                                toURL:audioURL error:nil];
+                audioReplaced = success;
             }
             if (!success) [fileManager removeItemAtURL:temporaryURL error:nil];
         }
+        // Same for guide.json: if the metadata write fails after
+        // the guide landed, the restored old audio must not be
+        // paired with the new guide's source identity (a later
+        // save would then wrongly skip re-copying the audio).
+        NSURL *guideURL = [entryURL URLByAppendingPathComponent:@"guide.json"];
+        NSURL *guideBackupURL = nil;
+        if (success && backupURL &&
+            [fileManager fileExistsAtPath:guideURL.path]) {
+            guideBackupURL = [entryURL URLByAppendingPathComponent:
+                @"guide-backup.json"];
+            [fileManager removeItemAtURL:guideBackupURL error:nil];
+            if (![fileManager copyItemAtURL:guideURL
+                                      toURL:guideBackupURL error:nil]) {
+                guideBackupURL = nil;
+            }
+        }
         if (success) {
-            success = [self writeHistoryDictionary:guide toURL:
-                [entryURL URLByAppendingPathComponent:@"guide.json"]];
+            success = [self writeHistoryDictionary:guide toURL:guideURL];
         }
         // Metadata goes last: its presence means the entry is complete.
         if (success) {
@@ -2329,6 +2516,9 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                 [entryURL URLByAppendingPathComponent:@"metadata.json"]];
         }
         if (success) {
+            if (guideBackupURL) {
+                [fileManager removeItemAtURL:guideBackupURL error:nil];
+            }
             for (NSString *name in [fileManager
                      contentsOfDirectoryAtPath:entryURL.path error:nil]) {
                 if (([name hasPrefix:@"audio."] || [name hasPrefix:@"audio-"]) &&
@@ -2337,16 +2527,36 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                         [entryURL URLByAppendingPathComponent:name] error:nil];
                 }
             }
-        } else if (!updating) {
+        } else if (backupURL) {
+            if (audioReplaced) {
+                [fileManager removeItemAtURL:audioURL error:nil];
+            }
+            [fileManager moveItemAtURL:backupURL toURL:audioURL error:nil];
+            if (guideBackupURL) {
+                [fileManager removeItemAtURL:guideURL error:nil];
+                [fileManager moveItemAtURL:guideBackupURL
+                                     toURL:guideURL error:nil];
+            }
+        } else if (![fileManager fileExistsAtPath:
+                        [entryURL URLByAppendingPathComponent:@"metadata.json"].path]) {
+            // Incomplete first save: remove the partial entry. The
+            // pending ID is kept, so the next edit retries the save.
             [fileManager removeItemAtURL:entryURL error:nil];
         }
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
+            strongSelf.historySaveInFlight = NO;
+            BOOL queued = strongSelf.historySaveQueued;
+            strongSelf.historySaveQueued = NO;
             BOOL sameAudio = [strongSelf.audioURL.path
                 isEqualToString:sourceURL.path];
-            if (success && sameAudio) {
+            if (success && sameAudio &&
+                ![strongSelf historyIDWasDeleted:historyID]) {
                 strongSelf.currentHistoryID = historyID;
+                if ([strongSelf.pendingHistoryID isEqualToString:historyID]) {
+                    strongSelf.pendingHistoryID = nil;
+                }
                 if (!updating && strongSelf.selectedTab == 0 &&
                     !strongSelf.analyzing) {
                     strongSelf.statusLabel.text = [NSString stringWithFormat:@"%@\n%@",
@@ -2360,13 +2570,16 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                 if (!currentTitle.length) {
                     currentTitle = EZCG(@"EZChordGuide.Untitled", @"Untitled Song");
                 }
-                if (![currentTitle isEqualToString:title] ||
+                if (queued ||
+                    ![currentTitle isEqualToString:title] ||
                     [strongSelf instrument] != [guide[@"instrument"] integerValue] ||
                     [strongSelf skill] != [guide[@"skill"] integerValue] ||
                     [strongSelf comfort] != [guide[@"comfort"] integerValue] ||
                     [strongSelf transpose] != [guide[@"transpose"] integerValue] ||
                     fabs(strongSelf.speedSlider.value -
                          [guide[@"speed"] doubleValue]) > 0.001 ||
+                    strongSelf.whisperSwitch.isOn !=
+                        [guide[@"whisper"] boolValue] ||
                     ![(strongSelf.lyricsInput.text ?: @"") isEqualToString:
                         guide[@"lyricsInput"]]) {
                     [strongSelf scheduleHistorySave];
@@ -2375,6 +2588,9 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                 strongSelf.statusLabel.text =
                     EZCG(@"EZChordGuide.HistorySaveFailed",
                         @"Guide ready, but it could not be saved to History.");
+                // The pending ID stays assigned, so the next edit
+                // (or a queued save) retries instead of stranding it.
+                if (queued) [strongSelf scheduleHistorySave];
             }
             if (success && strongSelf.selectedTab == 3) {
                 [strongSelf refreshHistory];
@@ -2384,11 +2600,19 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 }
 
 - (void)refreshHistory {
+    // Capture on the main thread; the sweep below must never delete
+    // the entry currently open or pending its first save.
+    NSString *protectedCurrentID = self.currentHistoryID;
+    NSString *protectedPendingID = self.pendingHistoryID;
     __weak typeof(self) weakSelf = self;
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    // On the serial history queue, not a global queue: a refresh
+    // can no longer interleave with a save/open/delete and bring a
+    // just-deleted card back.
+    dispatch_async([self historyQueue], ^{
         NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];
         NSURL *directory = [weakSelf historyDirectoryURL];
-        NSArray<NSURL *> *contents = [[NSFileManager defaultManager]
+        NSFileManager *fileManager = [NSFileManager defaultManager];
+        NSArray<NSURL *> *contents = [fileManager
             contentsOfDirectoryAtURL:directory
           includingPropertiesForKeys:@[NSURLIsDirectoryKey]
                              options:NSDirectoryEnumerationSkipsHiddenFiles
@@ -2400,6 +2624,27 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
             if (!isDirectory.boolValue) continue;
             NSString *historyID = url.lastPathComponent;
             if (![weakSelf isValidHistoryID:historyID]) continue;
+            NSURL *metadataURL =
+                [url URLByAppendingPathComponent:@"metadata.json"];
+            if (![fileManager fileExistsAtPath:metadataURL.path]) {
+                // Orphan from an incomplete save (metadata is
+                // written last, so its absence means the entry
+                // never completed). Sweep it, unless it is the
+                // guide currently open or awaiting its first save.
+                if (![historyID isEqualToString:protectedCurrentID] &&
+                    ![historyID isEqualToString:protectedPendingID]) {
+                    [fileManager removeItemAtURL:url error:nil];
+                }
+                continue;
+            }
+            // Stale temp/backup audio from an interrupted save.
+            for (NSString *name in [fileManager
+                     contentsOfDirectoryAtPath:url.path error:nil]) {
+                if ([name hasPrefix:@"audio-"]) {
+                    [fileManager removeItemAtURL:
+                        [url URLByAppendingPathComponent:name] error:nil];
+                }
+            }
             NSDictionary *metadata = [weakSelf historyMetadataForID:historyID];
             if (metadata) [entries addObject:metadata];
         }
@@ -2410,7 +2655,14 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
-            strongSelf.historyEntries = entries;
+            // A delete that landed while this refresh ran wins.
+            NSMutableArray<NSDictionary *> *live = [NSMutableArray array];
+            for (NSDictionary *entry in entries) {
+                if (![strongSelf historyIDWasDeleted:entry[@"id"]]) {
+                    [live addObject:entry];
+                }
+            }
+            strongSelf.historyEntries = live;
             [strongSelf renderHistoryEntries];
         });
     });
@@ -2500,6 +2752,8 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                 button.titleLabel.numberOfLines = 2;
                 button.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
                 button.titleLabel.font = [UIFont boldSystemFontOfSize:15];
+                button.enabled = ![self.historyActionInFlightID
+                    isEqualToString:entry[@"id"]];
             }
             [cardStack addArrangedSubview:row];
         } else {
@@ -2524,6 +2778,8 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                 button.titleLabel.numberOfLines = 2;
                 button.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
                 button.titleLabel.font = [UIFont boldSystemFontOfSize:15];
+                button.enabled = ![self.historyActionInFlightID
+                    isEqualToString:entry[@"id"]];
             }
             [cardStack addArrangedSubview:row];
         }
@@ -2534,6 +2790,9 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 - (void)historyOpenTapped:(UIButton *)sender {
     if (sender.tag < 0 || sender.tag >= (NSInteger)self.historyEntries.count) return;
     NSString *historyID = self.historyEntries[sender.tag][@"id"];
+    if ([self.historyActionInFlightID isEqualToString:historyID]) return;
+    self.historyActionInFlightID = historyID;
+    [self renderHistoryEntries];
     self.historyStatusLabel.text = @"";
     __weak typeof(self) weakSelf = self;
     dispatch_async([self historyQueue], ^{
@@ -2541,7 +2800,12 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
-            if (!guide) {
+            if ([strongSelf.historyActionInFlightID
+                    isEqualToString:historyID]) {
+                strongSelf.historyActionInFlightID = nil;
+            }
+            if (!guide || [strongSelf historyIDWasDeleted:historyID]) {
+                [strongSelf renderHistoryEntries];
                 strongSelf.historyStatusLabel.text =
                     EZCG(@"EZChordGuide.HistoryLoadFailed",
                         @"Could not load that saved guide.");
@@ -2557,6 +2821,9 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                                              selector:@selector(saveCurrentGuideToHistory)
                                                object:nil];
     self.historySaveScheduled = NO;
+    self.pendingHistoryID = nil;
+    self.historySaveSuppressed = NO;
+    self.historySaveQueued = NO;
     self.analysisGeneration++;
     self.analyzing = NO;
     [self stopPlayback];
@@ -2594,6 +2861,8 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 
 - (void)historyDeleteTapped:(UIButton *)sender {
     if (sender.tag < 0 || sender.tag >= (NSInteger)self.historyEntries.count) return;
+    if ([self.historyActionInFlightID
+            isEqualToString:self.historyEntries[sender.tag][@"id"]]) return;
     self.pendingDeleteHistoryID = self.historyEntries[sender.tag][@"id"];
     [self renderHistoryEntries];
 }
@@ -2606,7 +2875,10 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 - (void)historyConfirmDeleteTapped:(UIButton *)sender {
     if (sender.tag < 0 || sender.tag >= (NSInteger)self.historyEntries.count) return;
     NSString *historyID = self.historyEntries[sender.tag][@"id"];
+    if ([self.historyActionInFlightID isEqualToString:historyID]) return;
+    self.historyActionInFlightID = historyID;
     self.pendingDeleteHistoryID = nil;
+    [self renderHistoryEntries];
     NSURL *entryURL = [self historyEntryURLForID:historyID];
     BOOL deletingCurrent = [self.currentHistoryID isEqualToString:historyID];
     NSURL *currentAudioURL = self.audioURL;
@@ -2638,7 +2910,17 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
+            if ([strongSelf.historyActionInFlightID
+                    isEqualToString:historyID]) {
+                strongSelf.historyActionInFlightID = nil;
+            }
             if (success) {
+                @synchronized (strongSelf) {
+                    if (!strongSelf.deletedHistoryIDs) {
+                        strongSelf.deletedHistoryIDs = [NSMutableSet set];
+                    }
+                    [strongSelf.deletedHistoryIDs addObject:historyID];
+                }
                 NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];
                 for (NSDictionary *entry in strongSelf.historyEntries) {
                     if (![entry[@"id"] isEqualToString:historyID]) {
@@ -2646,17 +2928,33 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                     }
                 }
                 strongSelf.historyEntries = entries;
-                if (deletingCurrent) {
+                // Re-check against the guide open NOW, not the one
+                // open when Delete was tapped: an Open that landed
+                // meanwhile must not leave currentHistoryID (or the
+                // audio URL) pointing into the deleted directory.
+                BOOL deletingCurrentNow =
+                    [strongSelf.currentHistoryID isEqualToString:historyID] ||
+                    [strongSelf.pendingHistoryID isEqualToString:historyID];
+                if (deletingCurrentNow || deletingCurrent) {
                     [NSObject cancelPreviousPerformRequestsWithTarget:strongSelf
                         selector:@selector(saveCurrentGuideToHistory) object:nil];
                     strongSelf.historySaveScheduled = NO;
+                    strongSelf.historySaveQueued = NO;
                     strongSelf.currentHistoryID = nil;
+                    strongSelf.pendingHistoryID = nil;
+                    // The user deleted this entry on purpose; later
+                    // edits must not silently re-save it. Making the
+                    // guide again is the explicit way back.
+                    strongSelf.historySaveSuppressed = YES;
                     if (temporaryAudioURL) {
                         strongSelf.analysisGeneration++;
                         strongSelf.analyzing = NO;
                         strongSelf->_audioURL = temporaryAudioURL;
                         strongSelf.fileLabel.text =
                             EZCG(@"EZChordGuide.HistorySavedAudio", @"Saved audio");
+                    } else if ([strongSelf.audioURL.path
+                                   hasPrefix:entryPrefix]) {
+                        strongSelf->_audioURL = nil;
                     }
                 }
             }

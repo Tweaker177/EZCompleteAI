@@ -3016,6 +3016,8 @@
 "EZMusicVideo.ScenePrompts" = "Indicaciones de escena";
 "EZMusicVideo.NoSceneLog" = "No se guardó ningún registro de escenas para este video.";
 "EZMusicVideo.ShareLog" = "Compartir registro de escenas";
+"EZMusicVideo.RequestedByModel" = " -- solicitadas por el modelo";
+"EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (añadido a cada prompt): %@";
 
 "EZTTSEdit.SaveEdits" = "Guardar cambios";
 "EZTTSEdit.SaveAsNew" = "Guardar como nuevo";

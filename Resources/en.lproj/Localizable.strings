@@ -3030,6 +3030,8 @@
 "EZMusicVideo.ScenePrompts" = "Scene prompts";
 "EZMusicVideo.NoSceneLog" = "No scene log was saved for this video.";
 "EZMusicVideo.ShareLog" = "Share scene log";
+"EZMusicVideo.RequestedByModel" = " -- requested by model";
+"EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (appended to every prompt): %@";
 
 "EZTTSEdit.SaveEdits" = "Save edits";
 "EZTTSEdit.SaveAsNew" = "Save as New";

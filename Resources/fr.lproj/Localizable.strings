@@ -3016,6 +3016,8 @@
 "EZMusicVideo.ScenePrompts" = "Invites de scène";
 "EZMusicVideo.NoSceneLog" = "Aucun journal de scènes n'a été enregistré pour cette vidéo.";
 "EZMusicVideo.ShareLog" = "Partager le journal des scènes";
+"EZMusicVideo.RequestedByModel" = " -- demandées par le modèle";
+"EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (ajouté à chaque prompt) : %@";
 
 "EZTTSEdit.SaveEdits" = "Enregistrer les modifications";
 "EZTTSEdit.SaveAsNew" = "Enregistrer comme nouveau";

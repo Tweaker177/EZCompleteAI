@@ -3014,6 +3014,8 @@
 "EZMusicVideo.ScenePrompts" = "Prompt cảnh";
 "EZMusicVideo.NoSceneLog" = "Không có nhật ký cảnh nào được lưu cho video này.";
 "EZMusicVideo.ShareLog" = "Chia sẻ nhật ký cảnh";
+"EZMusicVideo.RequestedByModel" = " -- do mô hình yêu cầu";
+"EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (thêm vào mọi prompt): %@";
 
 "EZTTSEdit.SaveEdits" = "Lưu chỉnh sửa";
 "EZTTSEdit.SaveAsNew" = "Lưu thành mới";
