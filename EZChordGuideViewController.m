@@ -59,6 +59,9 @@ static const int kEZQualityTones[8][4] = {
 @property (nonatomic, strong) AVAudioUnitTimePitch *timePitch;
 @property (nonatomic, strong) AVAudioFile *playFile;
 @property (nonatomic, assign) BOOL playing;
+@property (nonatomic, assign) BOOL playbackScheduled;
+@property (nonatomic, assign) NSUInteger playbackGeneration;
+@property (nonatomic, assign) double playbackRate;
 @property (nonatomic, assign) double playOffset;
 @property (nonatomic, assign) NSTimeInterval playStartedAt;
 @property (nonatomic, strong) NSTimer *tickTimer;
@@ -228,6 +231,12 @@ static const int kEZQualityTones[8][4] = {
     self.guideView.textContainerInset = UIEdgeInsetsMake(14, 14, 14, 14);
     [self.guideView.heightAnchor constraintEqualToConstant:520].active = YES;
     [self.stack addArrangedSubview:self.guideView];
+
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center addObserver:self selector:@selector(audioSessionInterrupted:)
+                   name:AVAudioSessionInterruptionNotification object:nil];
+    [center addObserver:self selector:@selector(engineConfigurationChanged:)
+                   name:AVAudioEngineConfigurationChangeNotification object:nil];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
@@ -317,8 +326,11 @@ static const int kEZQualityTones[8][4] = {
     self.segments = nil;
     self.lyricLines = nil;
     self.guideView.text = @"";
+    self.nowChordLabel.text = @"";
+    // The engine graph is built for the previous file's format; tear it
+    // down so Play Along rebuilds it for this file instead of silently
+    // scheduling a nil/stale file on the old graph.
     [self stopPlayback];
-    self.playFile = nil;
 }
 
 - (void)toggleRecord {
@@ -898,6 +910,13 @@ static const int kEZQualityTones[8][4] = {
 - (void)speedChanged {
     self.speedLabel.text = [NSString stringWithFormat:@"%@  %.0f%%",
         EZCG(@"EZChordGuide.Speed", @"Speed"), self.speedSlider.value * 100];
+    if (self.playing) {
+        // Rebase at the old rate so the chord clock does not jump when
+        // the slider moves mid-song.
+        self.playOffset = [self currentPlayTime];
+        self.playStartedAt = [NSDate date].timeIntervalSince1970;
+    }
+    self.playbackRate = self.speedSlider.value;
     if (self.timePitch) self.timePitch.rate = self.speedSlider.value;
 }
 
@@ -912,27 +931,116 @@ static const int kEZQualityTones[8][4] = {
     if (self.segments.count) [self rebuildGuide];
 }
 
+- (void)showPlaybackFailed {
+    self.statusLabel.text = EZCG(@"EZChordGuide.PlaybackFailed",
+        @"Could not play that audio. Try picking the file again.");
+}
+
+- (void)updatePlayButtonTitle {
+    [self.playButton setTitle:self.playing
+        ? EZCG(@"EZChordGuide.Pause", @"Pause")
+        : EZCG(@"EZChordGuide.PlayAlong", @"Play Along")
+                     forState:UIControlStateNormal];
+}
+
+- (void)startTickTimer {
+    if (!self.tickTimer) {
+        self.tickTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 target:self
+            selector:@selector(tick) userInfo:nil repeats:YES];
+    }
+}
+
+// Full teardown: the graph is built for one file's format, so a new
+// file (or a failed start) must not reuse it.
+- (void)stopPlayback {
+    self.playbackGeneration++;
+    [self.playerNode stop];
+    [self.engine stop];
+    self.engine = nil;
+    self.playerNode = nil;
+    self.timePitch = nil;
+    self.playFile = nil;
+    self.playing = NO;
+    self.playbackScheduled = NO;
+    self.playOffset = 0;
+    [self.tickTimer invalidate];
+    self.tickTimer = nil;
+    [self updatePlayButtonTitle];
+}
+
 - (BOOL)prepareEngine {
-    if (self.engine) return YES;
     if (!self.audioURL) return NO;
-    NSError *error = nil;
-    self.playFile = [[AVAudioFile alloc] initForReading:self.audioURL error:&error];
-    if (!self.playFile) return NO;
     AVAudioSession *session = [AVAudioSession sharedInstance];
-    [session setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeDefault
-                 options:0 error:nil];
-    [session setActive:YES error:nil];
+    NSError *error = nil;
+    if (![session setCategory:AVAudioSessionCategoryPlayback
+                         mode:AVAudioSessionModeDefault options:0 error:&error] ||
+        ![session setActive:YES error:&error]) {
+        [self showPlaybackFailed];
+        return NO;
+    }
+    if (self.engine && self.playFile &&
+        [self.playFile.url isEqual:self.audioURL]) {
+        // Same file: reuse the graph, but an interruption or route
+        // change may have stopped the engine underneath us.
+        if (!self.engine.isRunning &&
+            ![self.engine startAndReturnError:&error]) {
+            double offset = self.playOffset;
+            [self stopPlayback];
+            self.playOffset = offset;
+            [self showPlaybackFailed];
+            return NO;
+        }
+        return YES;
+    }
+    [self stopPlayback];
+    self.playFile = [[AVAudioFile alloc] initForReading:self.audioURL error:&error];
+    if (!self.playFile || self.playFile.length == 0) {
+        self.playFile = nil;
+        [self showPlaybackFailed];
+        return NO;
+    }
     self.engine = [[AVAudioEngine alloc] init];
     self.playerNode = [[AVAudioPlayerNode alloc] init];
     self.timePitch = [[AVAudioUnitTimePitch alloc] init];
-    self.timePitch.rate = self.speedSlider.value;
+    self.playbackRate = self.speedSlider.value;
+    self.timePitch.rate = self.playbackRate;
     self.timePitch.pitch = [self transpose] * 100;
     [self.engine attachNode:self.playerNode];
     [self.engine attachNode:self.timePitch];
-    [self.engine connect:self.playerNode to:self.timePitch format:self.playFile.processingFormat];
-    [self.engine connect:self.timePitch to:self.engine.mainMixerNode
-                  format:self.playFile.processingFormat];
-    return [self.engine startAndReturnError:&error];
+    [self.engine connect:self.playerNode to:self.timePitch
+                   format:self.playFile.processingFormat];
+    // Let the mixer pick its own input format; forcing the file's
+    // format on the mixer connection can keep the engine from starting
+    // for files whose rate/channel count differ from the hardware.
+    [self.engine connect:self.timePitch to:self.engine.mainMixerNode format:nil];
+    if (![self.engine startAndReturnError:&error]) {
+        [self stopPlayback];
+        [self showPlaybackFailed];
+        return NO;
+    }
+    return YES;
+}
+
+// An interruption (call, Siri) or a route change stops the engine
+// underneath the UI; sync the button/offset instead of leaving
+// "Pause" up over silence.
+- (void)audioSessionInterrupted:(NSNotification *)note {
+    NSNumber *type = note.userInfo[AVAudioSessionInterruptionTypeKey];
+    if (type.unsignedIntegerValue != AVAudioSessionInterruptionTypeBegan) return;
+    if (!self.playing) return;
+    self.playOffset = [self currentPlayTime];
+    self.playing = NO;
+    [self updatePlayButtonTitle];
+}
+
+- (void)engineConfigurationChanged:(NSNotification *)note {
+    if (note.object != self.engine) return;
+    if (self.playing) self.playOffset = [self currentPlayTime];
+    self.playing = NO;
+    // Scheduled buffers do not survive a configuration change; the
+    // next Play Along tap reschedules from the saved offset.
+    self.playbackScheduled = NO;
+    [self updatePlayButtonTitle];
 }
 
 - (void)togglePlay {
@@ -940,8 +1048,7 @@ static const int kEZQualityTones[8][4] = {
         [self.playerNode pause];
         self.playOffset = [self currentPlayTime];
         self.playing = NO;
-        [self.playButton setTitle:EZCG(@"EZChordGuide.PlayAlong", @"Play Along")
-                         forState:UIControlStateNormal];
+        [self updatePlayButtonTitle];
         return;
     }
     if (!self.audioURL) {
@@ -949,57 +1056,82 @@ static const int kEZQualityTones[8][4] = {
         return;
     }
     if (![self prepareEngine]) return;
+    if (self.playbackScheduled) {
+        // Paused mid-song with the segment still scheduled: resume it
+        // instead of stopping and rescheduling from the pause point.
+        self.playStartedAt = [NSDate date].timeIntervalSince1970;
+        [self.playerNode play];
+        self.playing = YES;
+        [self updatePlayButtonTitle];
+        [self startTickTimer];
+        [self tick];
+        return;
+    }
     [self scheduleFromOffset:self.playOffset];
 }
 
 - (void)scheduleFromOffset:(double)offset {
-    [self.playerNode stop];
+    if (!self.playFile || self.playFile.length == 0 ||
+        !self.playerNode || !self.engine.isRunning) {
+        [self showPlaybackFailed];
+        return;
+    }
     double sampleRate = self.playFile.processingFormat.sampleRate;
+    double fileDuration = sampleRate > 0 ? self.playFile.length / sampleRate : 0;
+    if (offset < 0 || offset >= fileDuration) offset = 0;
     AVAudioFramePosition startFrame = (AVAudioFramePosition)(offset * sampleRate);
-    AVAudioFrameCount count = (AVAudioFrameCount)MAX(0, self.playFile.length - startFrame);
-    if (count == 0) { offset = 0; startFrame = 0; count = (AVAudioFrameCount)self.playFile.length; }
+    AVAudioFrameCount count =
+        (AVAudioFrameCount)MAX(0, self.playFile.length - startFrame);
+    if (count == 0) {
+        [self showPlaybackFailed];
+        return;
+    }
+    // Stopping the node fires the previous segment's completion; the
+    // generation check keeps that stale callback from flipping the
+    // state of the segment scheduled here.
+    NSUInteger generation = ++self.playbackGeneration;
+    [self.playerNode stop];
     __weak typeof(self) weakSelf = self;
     [self.playerNode scheduleSegment:self.playFile startingFrame:startFrame
                           frameCount:count atTime:nil
                    completionCallbackType:AVAudioPlayerNodeCompletionDataPlayedBack
                    completionHandler:^(AVAudioPlayerNodeCompletionCallbackType type) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (type == AVAudioPlayerNodeCompletionDataPlayedBack && weakSelf.playing) {
+            if (generation != weakSelf.playbackGeneration) return;
+            if (type == AVAudioPlayerNodeCompletionDataPlayedBack) {
                 weakSelf.playing = NO;
+                weakSelf.playbackScheduled = NO;
                 weakSelf.playOffset = 0;
-                [weakSelf.playButton setTitle:EZCG(@"EZChordGuide.PlayAlong", @"Play Along")
-                                     forState:UIControlStateNormal];
+                weakSelf.nowChordLabel.text = @"";
+                [weakSelf updatePlayButtonTitle];
             }
         });
     }];
     self.playOffset = offset;
+    self.playbackRate = self.speedSlider.value;
+    self.timePitch.rate = self.playbackRate;
     self.playStartedAt = [NSDate date].timeIntervalSince1970;
     [self.playerNode play];
     self.playing = YES;
-    [self.playButton setTitle:EZCG(@"EZChordGuide.Pause", @"Pause")
-                     forState:UIControlStateNormal];
-    if (!self.tickTimer) {
-        self.tickTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 target:self
-            selector:@selector(tick) userInfo:nil repeats:YES];
-    }
+    self.playbackScheduled = YES;
+    [self updatePlayButtonTitle];
+    [self startTickTimer];
+    [self tick];
 }
 
 - (double)currentPlayTime {
     if (!self.playing) return self.playOffset;
-    double elapsed = ([NSDate date].timeIntervalSince1970 - self.playStartedAt) *
-        self.speedSlider.value;
+    double rate = self.playbackRate > 0 ? self.playbackRate : self.speedSlider.value;
+    double elapsed = ([NSDate date].timeIntervalSince1970 - self.playStartedAt) * rate;
     return self.playOffset + elapsed;
 }
 
 - (void)restartPlay {
-    self.playOffset = 0;
-    if (self.audioURL && [self prepareEngine]) [self scheduleFromOffset:0];
-}
-
-- (void)stopPlayback {
-    [self.playerNode stop];
-    self.playing = NO;
-    self.playOffset = 0;
+    if (!self.audioURL) {
+        self.statusLabel.text = EZCG(@"EZChordGuide.PickFirst", @"Pick or record audio first.");
+        return;
+    }
+    if ([self prepareEngine]) [self scheduleFromOffset:0];
 }
 
 - (void)tick {

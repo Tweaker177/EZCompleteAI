@@ -3120,3 +3120,4 @@
 "EZChordGuide.TipIntermediate" = "Chọn hoặc ghi bài hát. Hợp âm được nhận diện trên thiết bị này.";
 "EZChordGuide.TipAdvanced" = "Chọn hoặc ghi bài hát. Hợp âm được nhận diện trên thiết bị này.";
 "EZChordGuide.AccuracyNote" = "Chọn hoặc ghi bài hát. Hợp âm được nhận diện trên thiết bị này.";
+"EZChordGuide.PlaybackFailed" = "Không thể phát âm thanh đó. Hãy thử chọn lại tệp.";

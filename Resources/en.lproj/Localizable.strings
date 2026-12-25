@@ -3136,3 +3136,4 @@
 "EZChordGuide.TipIntermediate" = "Practice: loop each change at 75% speed; keep the rhythm hand moving.";
 "EZChordGuide.TipAdvanced" = "Practice: add 9ths/13ths and inversions; anticipate changes by an eighth note.";
 "EZChordGuide.AccuracyNote" = "Prototype detection: chords and lyrics can be wrong, especially in dense mixes. Correct by ear.";
+"EZChordGuide.PlaybackFailed" = "Could not play that audio. Try picking the file again.";

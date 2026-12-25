@@ -3135,3 +3135,4 @@
 "EZChordGuide.TipIntermediate" = "Şarkı seçin veya kaydedin. Akorlar bu cihazda algılanır.";
 "EZChordGuide.TipAdvanced" = "Şarkı seçin veya kaydedin. Akorlar bu cihazda algılanır.";
 "EZChordGuide.AccuracyNote" = "Şarkı seçin veya kaydedin. Akorlar bu cihazda algılanır.";
+"EZChordGuide.PlaybackFailed" = "Bu ses çalınamadı. Dosyayı yeniden seçmeyi deneyin.";

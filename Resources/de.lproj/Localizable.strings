@@ -3120,3 +3120,4 @@
 "EZChordGuide.TipIntermediate" = "Song wählen oder aufnehmen. Akkorde werden auf diesem Gerät erkannt.";
 "EZChordGuide.TipAdvanced" = "Song wählen oder aufnehmen. Akkorde werden auf diesem Gerät erkannt.";
 "EZChordGuide.AccuracyNote" = "Song wählen oder aufnehmen. Akkorde werden auf diesem Gerät erkannt.";
+"EZChordGuide.PlaybackFailed" = "Diese Audiodatei konnte nicht abgespielt werden. Wähle die Datei erneut aus.";
