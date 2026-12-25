@@ -736,7 +736,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         completion(nil, EZMusicVideoError(NSLocalizedString(@"EZGallery.CouldNotRenderTheSelectedMedia", nil)));
         return;
     }
-    double stillSeconds = secondsPerImage > 0 ? MIN(6.0, MAX(1.0, secondsPerImage)) : 3.0;
+    __block double stillSeconds = secondsPerImage > 0 ? MIN(6.0, MAX(1.0, secondsPerImage)) : 3.0;
     // Exactly one completion, whichever path wins; late failures after a
     // success (or a second failure) must not re-enter the caller.
     __block BOOL finished = NO;
@@ -1536,7 +1536,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 }
             }
             if (seenBefore && !repeatAllowed) continue;
-            if ([[timeline.lastObject[@"path"] isEqualToString:path]]) continue;
+            if ([timeline.lastObject[@"path"] isEqualToString:path]) continue;
             [timeline addObject:clean];
         }
         if (timeline.count >= 2) { completion(timeline); return; }
