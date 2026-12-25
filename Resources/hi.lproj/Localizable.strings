@@ -3121,3 +3121,17 @@
 "EZChordGuide.TipAdvanced" = "गाना चुनें या रिकॉर्ड करें। कॉर्ड इस डिवाइस पर पहचाने जाते हैं।";
 "EZChordGuide.AccuracyNote" = "गाना चुनें या रिकॉर्ड करें। कॉर्ड इस डिवाइस पर पहचाने जाते हैं।";
 "EZChordGuide.PlaybackFailed" = "वह ऑडियो नहीं चल सका। फ़ाइल फिर से चुनकर देखें।";
+"EZChordGuide.MenuGuide" = "गाइड";
+"EZChordGuide.MenuTuner" = "गिटार ट्यूनर";
+"EZChordGuide.MenuWorkshop" = "कॉर्ड वर्कशॉप";
+"EZChordGuide.TunerIntro" = "तार सुनने के लिए उसे छुएँ, फिर अपना बजाएँ। ऊपर या नीचे ट्यून करें जब तक लॉक न हो जाए।";
+"EZChordGuide.ReferenceTone" = "रेफरेंस बजाएँ";
+"EZChordGuide.TunerListening" = "अपना तार बजाएँ…";
+"EZChordGuide.TuneUp" = "ऊपर ट्यून करें ↑";
+"EZChordGuide.TuneDown" = "नीचे ट्यून करें ↓";
+"EZChordGuide.InTune" = "ट्यून में है — लॉक";
+"EZChordGuide.Cents" = "सेंट";
+"EZChordGuide.WorkshopIntro" = "कॉर्ड चुनें, गिटार की उँगली स्थिति देखें, फिर स्ट्रम करें या नोट-दर-नोट सुनें।";
+"EZChordGuide.Strum" = "स्ट्रम";
+"EZChordGuide.Arpeggio" = "आर्पेजियो";
+"EZChordGuide.Fingering" = "उँगली स्थिति";

@@ -3136,3 +3136,17 @@
 "EZChordGuide.TipAdvanced" = "Şarkı seçin veya kaydedin. Akorlar bu cihazda algılanır.";
 "EZChordGuide.AccuracyNote" = "Şarkı seçin veya kaydedin. Akorlar bu cihazda algılanır.";
 "EZChordGuide.PlaybackFailed" = "Bu ses çalınamadı. Dosyayı yeniden seçmeyi deneyin.";
+"EZChordGuide.MenuGuide" = "Rehber";
+"EZChordGuide.MenuTuner" = "Gitar Akort Aleti";
+"EZChordGuide.MenuWorkshop" = "Akor Atölyesi";
+"EZChordGuide.TunerIntro" = "Duymak için bir tele dokun, sonra kendininkini çal. Kilitlenene kadar yukarı veya aşağı akort et.";
+"EZChordGuide.ReferenceTone" = "Referansı Çal";
+"EZChordGuide.TunerListening" = "Telini çal…";
+"EZChordGuide.TuneUp" = "Yukarı akort et ↑";
+"EZChordGuide.TuneDown" = "Aşağı akort et ↓";
+"EZChordGuide.InTune" = "Akortlu — kilitlendi";
+"EZChordGuide.Cents" = "sent";
+"EZChordGuide.WorkshopIntro" = "Bir akor seç, gitar parmak konumunu gör, sonra tıngırdat veya nota nota dinle.";
+"EZChordGuide.Strum" = "Tıngırdat";
+"EZChordGuide.Arpeggio" = "Arpej";
+"EZChordGuide.Fingering" = "Parmak konumu";

@@ -3121,3 +3121,17 @@
 "EZChordGuide.TipAdvanced" = "Song wählen oder aufnehmen. Akkorde werden auf diesem Gerät erkannt.";
 "EZChordGuide.AccuracyNote" = "Song wählen oder aufnehmen. Akkorde werden auf diesem Gerät erkannt.";
 "EZChordGuide.PlaybackFailed" = "Diese Audiodatei konnte nicht abgespielt werden. Wähle die Datei erneut aus.";
+"EZChordGuide.MenuGuide" = "Anleitung";
+"EZChordGuide.MenuTuner" = "Gitarrenstimmgerät";
+"EZChordGuide.MenuWorkshop" = "Akkord-Werkstatt";
+"EZChordGuide.TunerIntro" = "Tippe eine Saite an, um sie zu hören, und spiele dann deine. Stimme höher oder tiefer, bis sie einrastet.";
+"EZChordGuide.ReferenceTone" = "Referenz abspielen";
+"EZChordGuide.TunerListening" = "Spiele deine Saite…";
+"EZChordGuide.TuneUp" = "Höher stimmen ↑";
+"EZChordGuide.TuneDown" = "Tiefer stimmen ↓";
+"EZChordGuide.InTune" = "Gestimmt — eingerastet";
+"EZChordGuide.Cents" = "Cent";
+"EZChordGuide.WorkshopIntro" = "Wähle einen Akkord, sieh dir den Gitarrengriff an und schlage ihn an oder höre ihn Note für Note.";
+"EZChordGuide.Strum" = "Anschlagen";
+"EZChordGuide.Arpeggio" = "Arpeggio";
+"EZChordGuide.Fingering" = "Griff";

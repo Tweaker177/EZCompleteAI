@@ -3123,3 +3123,17 @@
 "EZChordGuide.TipAdvanced" = "Escolha ou grave uma música. Os acordes são detectados neste dispositivo.";
 "EZChordGuide.AccuracyNote" = "Escolha ou grave uma música. Os acordes são detectados neste dispositivo.";
 "EZChordGuide.PlaybackFailed" = "Não foi possível reproduzir esse áudio. Tente escolher o arquivo novamente.";
+"EZChordGuide.MenuGuide" = "Guia";
+"EZChordGuide.MenuTuner" = "Afinador de violão";
+"EZChordGuide.MenuWorkshop" = "Oficina de acordes";
+"EZChordGuide.TunerIntro" = "Toque numa corda para ouvi-la e depois toque a sua. Afine para cima ou para baixo até travar.";
+"EZChordGuide.ReferenceTone" = "Tocar referência";
+"EZChordGuide.TunerListening" = "Toque sua corda…";
+"EZChordGuide.TuneUp" = "Afine para cima ↑";
+"EZChordGuide.TuneDown" = "Afine para baixo ↓";
+"EZChordGuide.InTune" = "Afinada — travada";
+"EZChordGuide.Cents" = "cents";
+"EZChordGuide.WorkshopIntro" = "Escolha um acorde, veja a digitação no violão e depois toque ou ouça nota por nota.";
+"EZChordGuide.Strum" = "Rasguear";
+"EZChordGuide.Arpeggio" = "Arpejo";
+"EZChordGuide.Fingering" = "Digitação";

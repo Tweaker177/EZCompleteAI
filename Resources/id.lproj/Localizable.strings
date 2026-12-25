@@ -3136,3 +3136,17 @@
 "EZChordGuide.TipAdvanced" = "Pilih atau rekam lagu. Akor dideteksi di perangkat ini.";
 "EZChordGuide.AccuracyNote" = "Pilih atau rekam lagu. Akor dideteksi di perangkat ini.";
 "EZChordGuide.PlaybackFailed" = "Audio itu tidak dapat diputar. Coba pilih berkasnya lagi.";
+"EZChordGuide.MenuGuide" = "Panduan";
+"EZChordGuide.MenuTuner" = "Penyetem Gitar";
+"EZChordGuide.MenuWorkshop" = "Bengkel Akor";
+"EZChordGuide.TunerIntro" = "Ketuk senar untuk mendengarnya, lalu mainkan senarmu. Setem naik atau turun sampai terkunci.";
+"EZChordGuide.ReferenceTone" = "Putar Referensi";
+"EZChordGuide.TunerListening" = "Mainkan senarmu…";
+"EZChordGuide.TuneUp" = "Setem naik ↑";
+"EZChordGuide.TuneDown" = "Setem turun ↓";
+"EZChordGuide.InTune" = "Selaras — terkunci";
+"EZChordGuide.Cents" = "sen";
+"EZChordGuide.WorkshopIntro" = "Pilih akor, lihat penjarian gitar, lalu genjreng atau dengarkan nada demi nada.";
+"EZChordGuide.Strum" = "Genjreng";
+"EZChordGuide.Arpeggio" = "Arpeggio";
+"EZChordGuide.Fingering" = "Penjarian";

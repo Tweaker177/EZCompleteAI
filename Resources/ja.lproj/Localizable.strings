@@ -3121,3 +3121,17 @@
 "EZChordGuide.TipAdvanced" = "曲を選ぶか録音してください。コードはこの端末で検出されます。";
 "EZChordGuide.AccuracyNote" = "曲を選ぶか録音してください。コードはこの端末で検出されます。";
 "EZChordGuide.PlaybackFailed" = "その音声を再生できませんでした。ファイルをもう一度選択してみてください。";
+"EZChordGuide.MenuGuide" = "ガイド";
+"EZChordGuide.MenuTuner" = "ギターチューナー";
+"EZChordGuide.MenuWorkshop" = "コード・ワークショップ";
+"EZChordGuide.TunerIntro" = "弦をタップして音を聞き、自分の弦を弾いてください。ロックするまで上げ下げして合わせます。";
+"EZChordGuide.ReferenceTone" = "基準音を再生";
+"EZChordGuide.TunerListening" = "自分の弦を弾いて…";
+"EZChordGuide.TuneUp" = "上げる ↑";
+"EZChordGuide.TuneDown" = "下げる ↓";
+"EZChordGuide.InTune" = "合っています — ロック";
+"EZChordGuide.Cents" = "セント";
+"EZChordGuide.WorkshopIntro" = "コードを選んでギターの運指を見て、ストロークするか一音ずつ聞いてください。";
+"EZChordGuide.Strum" = "ストローク";
+"EZChordGuide.Arpeggio" = "アルペジオ";
+"EZChordGuide.Fingering" = "運指";

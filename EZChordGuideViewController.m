@@ -30,7 +30,7 @@ static const int kEZQualityTones[8][4] = {
     {0, 4, 8, -1}, {0, 5, 7, -1},
 };
 
-@interface EZChordGuideViewController () <UIDocumentPickerDelegate, UITextFieldDelegate>
+@interface EZChordGuideViewController () <UIDocumentPickerDelegate, UITextFieldDelegate, UIPickerViewDelegate, UIPickerViewDataSource>
 @property (nonatomic, strong) UIScrollView *scrollView;
 @property (nonatomic, strong) UIStackView *stack;
 @property (nonatomic, strong) UITextField *songField;
@@ -67,6 +67,27 @@ static const int kEZQualityTones[8][4] = {
 @property (nonatomic, strong) NSTimer *tickTimer;
 @property (nonatomic, strong) AVAudioRecorder *recorder;
 @property (nonatomic, assign) BOOL analyzing;
+// Tuner + Chord Workshop
+@property (nonatomic, strong) UISegmentedControl *menuControl;
+@property (nonatomic, strong) NSArray<UIView *> *guideSubviews;
+@property (nonatomic, strong) UIStackView *tunerStack;
+@property (nonatomic, strong) UIStackView *workshopStack;
+@property (nonatomic, strong) NSArray<UIButton *> *stringButtons;
+@property (nonatomic, strong) UILabel *tunerNoteLabel;
+@property (nonatomic, strong) UILabel *tunerDirectionLabel;
+@property (nonatomic, strong) UILabel *tunerCentsLabel;
+@property (nonatomic, strong) UISlider *tunerNeedle;
+@property (nonatomic, assign) NSInteger tunerString;
+@property (nonatomic, strong) AVAudioEngine *tunerEngine;
+@property (nonatomic, assign) double tunerCents;
+@property (nonatomic, assign) BOOL tunerHasCents;
+@property (nonatomic, assign) NSInteger tunerLockCount;
+@property (nonatomic, assign) BOOL tunerLocked;
+@property (nonatomic, assign) NSTimeInterval referenceUntil;
+@property (nonatomic, strong) AVAudioPlayer *hitPlayer;
+@property (nonatomic, strong) UIPickerView *workshopPicker;
+@property (nonatomic, strong) UILabel *workshopChordLabel;
+@property (nonatomic, strong) UILabel *workshopFingeringLabel;
 @end
 
 @implementation EZChordGuideViewController
@@ -237,12 +258,15 @@ static const int kEZQualityTones[8][4] = {
                    name:AVAudioSessionInterruptionNotification object:nil];
     [center addObserver:self selector:@selector(engineConfigurationChanged:)
                    name:AVAudioEngineConfigurationChangeNotification object:nil];
+    [self buildTunerAndWorkshop];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
     if (self.isBeingDismissed || self.isMovingFromParentViewController) {
         [self stopPlayback];
+        [self stopTuner];
+        [self.hitPlayer stop];
         [self.tickTimer invalidate];
     }
 }
@@ -293,6 +317,8 @@ static const int kEZQualityTones[8][4] = {
 
 - (void)closeTapped {
     [self stopPlayback];
+    [self stopTuner];
+    [self.hitPlayer stop];
     [self dismissViewControllerAnimated:YES completion:nil];
 }
 
@@ -1145,6 +1171,510 @@ static const int kEZQualityTones[8][4] = {
         }
     }
 }
+
+#pragma mark - Menu, Guitar Tuner, Chord Workshop
+
+static NSArray<NSString *> *EZTunerStringNames(void) {
+    return @[@"E2", @"A2", @"D3", @"G3", @"B3", @"E4"];
+}
+static const double kEZTunerFrequencies[6] = {82.41, 110.00, 146.83, 196.00, 246.94, 329.63};
+static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
+
+- (UILabel *)labelInStack:(UIStackView *)stack text:(NSString *)text
+                     size:(CGFloat)size color:(UIColor *)color {
+    UILabel *label = [[UILabel alloc] init];
+    label.text = text;
+    label.font = [UIFont systemFontOfSize:size];
+    label.textColor = color;
+    label.numberOfLines = 0;
+    [stack addArrangedSubview:label];
+    return label;
+}
+
+- (UIStackView *)sectionStack {
+    UIStackView *stack = [[UIStackView alloc] init];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 12;
+    return stack;
+}
+
+- (void)buildTunerAndWorkshop {
+    self.guideSubviews = [self.stack.arrangedSubviews copy];
+    self.menuControl = [[UISegmentedControl alloc] initWithItems:@[
+        EZCG(@"EZChordGuide.MenuGuide", @"Guide"),
+        EZCG(@"EZChordGuide.MenuTuner", @"Guitar Tuner"),
+        EZCG(@"EZChordGuide.MenuWorkshop", @"Chord Workshop")]];
+    self.menuControl.selectedSegmentIndex = 0;
+    [self styleSegmented:self.menuControl];
+    [self.menuControl addTarget:self action:@selector(menuChanged)
+               forControlEvents:UIControlEventValueChanged];
+    [self.stack insertArrangedSubview:self.menuControl atIndex:0];
+
+    // --- Guitar Tuner ---
+    self.tunerStack = [self sectionStack];
+    [self labelInStack:self.tunerStack
+                  text:EZCG(@"EZChordGuide.TunerIntro",
+                      @"Tap a string to hear it, then play yours. Tune up or down until it locks in.")
+                  size:15 color:[EZTheme secondaryTextColor]];
+    NSMutableArray<UIButton *> *buttons = [NSMutableArray array];
+    for (NSInteger row = 0; row < 2; row++) {
+        UIStackView *rowStack = [self rowStack];
+        for (NSInteger col = 0; col < 3; col++) {
+            NSInteger index = row * 3 + col;
+            UIButton *button = [self button:EZTunerStringNames()[index]
+                                     action:@selector(tunerStringTapped:)];
+            button.tag = index;
+            [button.heightAnchor constraintEqualToConstant:64].active = YES;
+            [rowStack addArrangedSubview:button];
+            [buttons addObject:button];
+        }
+        [self.tunerStack addArrangedSubview:rowStack];
+    }
+    self.stringButtons = buttons;
+    self.tunerNoteLabel = [self labelInStack:self.tunerStack text:@""
+                                        size:44 color:[EZTheme goldColor]];
+    self.tunerNoteLabel.font = [UIFont boldSystemFontOfSize:44];
+    self.tunerNoteLabel.textAlignment = NSTextAlignmentCenter;
+    self.tunerDirectionLabel = [self labelInStack:self.tunerStack text:@""
+                                             size:22 color:[EZTheme primaryTextColor]];
+    self.tunerDirectionLabel.font = [UIFont boldSystemFontOfSize:22];
+    self.tunerDirectionLabel.textAlignment = NSTextAlignmentCenter;
+    self.tunerNeedle = [[UISlider alloc] init];
+    self.tunerNeedle.minimumValue = -50;
+    self.tunerNeedle.maximumValue = 50;
+    self.tunerNeedle.value = 0;
+    self.tunerNeedle.userInteractionEnabled = NO;
+    self.tunerNeedle.minimumTrackTintColor = [EZTheme goldColor];
+    self.tunerNeedle.maximumTrackTintColor = [EZTheme cardColor];
+    [self.tunerNeedle setThumbImage:[EZTheme sliderThumbImage]
+                           forState:UIControlStateNormal];
+    [self.tunerStack addArrangedSubview:self.tunerNeedle];
+    self.tunerCentsLabel = [self labelInStack:self.tunerStack text:@""
+                                         size:15 color:[EZTheme secondaryTextColor]];
+    self.tunerCentsLabel.textAlignment = NSTextAlignmentCenter;
+    [self.tunerStack addArrangedSubview:
+        [self button:EZCG(@"EZChordGuide.ReferenceTone", @"Play Reference")
+              action:@selector(playReferenceTone)]];
+    self.tunerStack.hidden = YES;
+    [self.stack addArrangedSubview:self.tunerStack];
+
+    // --- Chord Workshop ---
+    self.workshopStack = [self sectionStack];
+    [self labelInStack:self.workshopStack
+                  text:EZCG(@"EZChordGuide.WorkshopIntro",
+                      @"Pick a chord, see the guitar fingering, then strum it or hear it note by note.")
+                  size:15 color:[EZTheme secondaryTextColor]];
+    self.workshopPicker = [[UIPickerView alloc] init];
+    self.workshopPicker.delegate = self;
+    self.workshopPicker.dataSource = self;
+    self.workshopPicker.backgroundColor = [EZTheme cardColor];
+    self.workshopPicker.layer.cornerRadius = 12;
+    [self.workshopPicker.heightAnchor constraintEqualToConstant:150].active = YES;
+    [self.workshopStack addArrangedSubview:self.workshopPicker];
+    self.workshopChordLabel = [self labelInStack:self.workshopStack text:@""
+                                            size:40 color:[EZTheme goldColor]];
+    self.workshopChordLabel.font = [UIFont boldSystemFontOfSize:40];
+    self.workshopChordLabel.textAlignment = NSTextAlignmentCenter;
+    self.workshopFingeringLabel = [self labelInStack:self.workshopStack text:@""
+                                                size:18 color:[EZTheme primaryTextColor]];
+    self.workshopFingeringLabel.font =
+        [UIFont monospacedSystemFontOfSize:18 weight:UIFontWeightSemibold];
+    self.workshopFingeringLabel.textAlignment = NSTextAlignmentCenter;
+    UIStackView *playRow = [self rowStack];
+    [playRow addArrangedSubview:
+        [self button:EZCG(@"EZChordGuide.Strum", @"Strum")
+              action:@selector(workshopStrum)]];
+    [playRow addArrangedSubview:
+        [self button:EZCG(@"EZChordGuide.Arpeggio", @"Arpeggio")
+              action:@selector(workshopArpeggio)]];
+    [self.workshopStack addArrangedSubview:playRow];
+    self.workshopStack.hidden = YES;
+    [self.stack addArrangedSubview:self.workshopStack];
+    [self updateWorkshop];
+}
+
+- (void)menuChanged {
+    NSInteger tab = self.menuControl.selectedSegmentIndex;
+    for (UIView *view in self.guideSubviews) view.hidden = (tab != 0);
+    self.tunerStack.hidden = (tab != 1);
+    self.workshopStack.hidden = (tab != 2);
+    if (tab != 1) [self stopTuner];
+    if (tab == 0) {
+        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
+            initWithTitle:EZCG(@"EZChordGuide.Export", @"Export")
+                    style:UIBarButtonItemStylePlain target:self
+                   action:@selector(exportGuide)];
+    } else {
+        self.navigationItem.rightBarButtonItem = nil;
+    }
+    self.scrollView.contentOffset = CGPointZero;
+}
+
+#pragma mark Synthesized guitar hits (Karplus-Strong)
+
+// One plucked string: a short pick burst circulating in a delay line
+// with frequency-dependent damping, plus a gentle body low-pass.
+- (void)renderPluck:(float *)mix frames:(NSUInteger)frames start:(NSUInteger)start
+          frequency:(double)frequency sampleRate:(double)sampleRate gain:(float)gain {
+    NSUInteger period = (NSUInteger)lround(sampleRate / frequency);
+    if (period < 2 || start >= frames) return;
+    float *line = calloc(period, sizeof(float));
+    if (!line) return;
+    unsigned int seed = (unsigned int)(frequency * 1000.0) + 12345;
+    for (NSUInteger i = 0; i < period; i++) {
+        seed = seed * 1664525u + 1013904223u;
+        line[i] = ((float)((seed >> 9) & 0x7FFF) / 16383.5f) - 1.0f;
+    }
+    // Brighter strings ring longer; bass strings decay faster.
+    double decay = 0.996 - MIN(0.004, 60.0 / frequency * 0.001);
+    NSUInteger index = 0;
+    float body = 0;
+    for (NSUInteger n = start; n < frames; n++) {
+        float current = line[index];
+        float next = line[(index + 1) % period];
+        float filtered = (float)(decay * 0.5 * (current + next));
+        line[index] = filtered;
+        body += 0.18f * (current - body);
+        double t = (double)(n - start) / sampleRate;
+        float envelope = (float)exp(-t * 1.4);
+        mix[n] += gain * envelope * (0.75f * current + 0.45f * body);
+        index = (index + 1) % period;
+    }
+    free(line);
+}
+
+- (void)playPlucks:(NSArray<NSNumber *> *)frequencies stagger:(double)stagger {
+    if (!frequencies.count) return;
+    double sampleRate = 44100;
+    double seconds = 3.0 + stagger * (double)frequencies.count;
+    NSUInteger frames = (NSUInteger)(seconds * sampleRate);
+    float *mix = calloc(frames, sizeof(float));
+    if (!mix) return;
+    float gain = 0.85f / sqrtf((float)frequencies.count);
+    for (NSUInteger i = 0; i < frequencies.count; i++) {
+        [self renderPluck:mix frames:frames
+                    start:(NSUInteger)(stagger * (double)i * sampleRate)
+                frequency:[frequencies[i] doubleValue]
+               sampleRate:sampleRate gain:gain];
+    }
+    float peak = 0;
+    for (NSUInteger n = 0; n < frames; n++) peak = MAX(peak, fabsf(mix[n]));
+    float scale = peak > 0.001f ? 0.92f / peak : 1.0f;
+    NSMutableData *data = [NSMutableData dataWithLength:44 + frames * 2];
+    unsigned char *bytes = data.mutableBytes;
+    memcpy(bytes, "RIFF", 4);
+    unsigned int chunkSize = (unsigned int)(36 + frames * 2);
+    memcpy(bytes + 4, &chunkSize, 4);
+    memcpy(bytes + 8, "WAVEfmt ", 8);
+    unsigned int fmtSize = 16, rate = (unsigned int)sampleRate, byteRate = rate * 2;
+    unsigned short format = 1, channels = 1, blockAlign = 2, bits = 16;
+    memcpy(bytes + 16, &fmtSize, 4);
+    memcpy(bytes + 20, &format, 2);
+    memcpy(bytes + 22, &channels, 2);
+    memcpy(bytes + 24, &rate, 4);
+    memcpy(bytes + 28, &byteRate, 4);
+    memcpy(bytes + 32, &blockAlign, 2);
+    memcpy(bytes + 34, &bits, 2);
+    memcpy(bytes + 36, "data", 4);
+    unsigned int dataSize = (unsigned int)(frames * 2);
+    memcpy(bytes + 40, &dataSize, 4);
+    short *samples = (short *)(bytes + 44);
+    for (NSUInteger n = 0; n < frames; n++) {
+        float value = MAX(-1.0f, MIN(1.0f, mix[n] * scale));
+        samples[n] = (short)lroundf(value * 32767.0f);
+    }
+    free(mix);
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    [session setCategory:AVAudioSessionCategoryPlayAndRecord
+                    mode:AVAudioSessionModeDefault
+                 options:AVAudioSessionCategoryOptionDefaultToSpeaker error:nil];
+    [session setActive:YES error:nil];
+    [self.hitPlayer stop];
+    self.hitPlayer = [[AVAudioPlayer alloc] initWithData:data error:nil];
+    [self.hitPlayer play];
+}
+
+#pragma mark Tuner
+
+- (void)tunerStringTapped:(UIButton *)sender {
+    self.tunerString = sender.tag;
+    for (UIButton *button in self.stringButtons) {
+        BOOL selected = (button == sender);
+        button.backgroundColor = selected ? [EZTheme goldColor] : [EZTheme cardColor];
+        [button setTitleColor:selected ? [EZTheme userBubbleTextColor]
+                                       : [EZTheme goldColor]
+                     forState:UIControlStateNormal];
+    }
+    self.tunerHasCents = NO;
+    self.tunerLockCount = 0;
+    self.tunerLocked = NO;
+    self.tunerNoteLabel.text = [NSString stringWithFormat:@"%@ · %.1f Hz",
+        EZTunerStringNames()[self.tunerString],
+        kEZTunerFrequencies[self.tunerString]];
+    self.tunerDirectionLabel.text =
+        EZCG(@"EZChordGuide.TunerListening", @"Play your string…");
+    self.tunerDirectionLabel.textColor = [EZTheme primaryTextColor];
+    self.tunerCentsLabel.text = @"";
+    self.tunerNeedle.value = 0;
+    [self playReferenceTone];
+    [self startTunerListening];
+}
+
+- (void)playReferenceTone {
+    // Ignore the microphone while the reference hit rings through the
+    // speaker, or the tuner would lock onto its own tone.
+    self.referenceUntil = [NSDate date].timeIntervalSince1970 + 1.4;
+    [self playPlucks:@[@(kEZTunerFrequencies[self.tunerString])] stagger:0];
+}
+
+- (void)startTunerListening {
+    if (self.tunerEngine.isRunning) return;
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    __weak typeof(self) weakSelf = self;
+    [session requestRecordPermission:^(BOOL granted) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!granted) {
+                weakSelf.tunerDirectionLabel.text =
+                    EZCG(@"EZChordGuide.MicDenied",
+                        @"Microphone permission is off for EZCompleteAI in Settings.");
+                return;
+            }
+            [weakSelf beginTunerEngine];
+        });
+    }];
+}
+
+- (void)beginTunerEngine {
+    if (self.tunerEngine.isRunning) return;
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    [session setCategory:AVAudioSessionCategoryPlayAndRecord
+                    mode:AVAudioSessionModeDefault
+                 options:AVAudioSessionCategoryOptionDefaultToSpeaker error:nil];
+    [session setActive:YES error:nil];
+    self.tunerEngine = [[AVAudioEngine alloc] init];
+    AVAudioInputNode *input = self.tunerEngine.inputNode;
+    AVAudioFormat *format = [input outputFormatForBus:0];
+    __weak typeof(self) weakSelf = self;
+    [input installTapOnBus:0 bufferSize:8192 format:format
+                     block:^(AVAudioPCMBuffer *buffer, AVAudioTime *when) {
+        [weakSelf analyzeTunerBuffer:buffer];
+    }];
+    [self.tunerEngine prepare];
+    [self.tunerEngine startAndReturnError:nil];
+}
+
+- (void)stopTuner {
+    if (!self.tunerEngine) return;
+    [self.tunerEngine.inputNode removeTapOnBus:0];
+    [self.tunerEngine stop];
+    self.tunerEngine = nil;
+}
+
+// Normalized autocorrelation on a decimated buffer; the first strong
+// peak wins so harmonics do not pull the reading an octave up.
+- (void)analyzeTunerBuffer:(AVAudioPCMBuffer *)buffer {
+    if ([NSDate date].timeIntervalSince1970 < self.referenceUntil) return;
+    if (!buffer.floatChannelData || buffer.frameLength < 4096) return;
+    const float *samples = buffer.floatChannelData[0];
+    NSUInteger count = buffer.frameLength / 2;
+    double sampleRate = buffer.format.sampleRate / 2.0;
+    float *x = malloc(count * sizeof(float));
+    if (!x) return;
+    double mean = 0;
+    for (NSUInteger i = 0; i < count; i++) mean += samples[i * 2];
+    mean /= (double)count;
+    double energy = 0;
+    for (NSUInteger i = 0; i < count; i++) {
+        x[i] = (float)(samples[i * 2] - mean);
+        energy += (double)x[i] * x[i];
+    }
+    double rms = sqrt(energy / (double)count);
+    if (rms < 0.008) { free(x); return; }
+    NSUInteger minLag = (NSUInteger)(sampleRate / 420.0);
+    NSUInteger maxLag = MIN(count / 2, (NSUInteger)(sampleRate / 55.0));
+    double best = 0;
+    NSUInteger bestLag = 0;
+    double *corr = calloc(maxLag + 2, sizeof(double));
+    if (!corr) { free(x); return; }
+    for (NSUInteger lag = minLag; lag <= maxLag; lag++) {
+        double sum = 0, e1 = 0, e2 = 0;
+        NSUInteger n = count - lag;
+        for (NSUInteger i = 0; i < n; i++) {
+            sum += (double)x[i] * x[i + lag];
+            e1 += (double)x[i] * x[i];
+            e2 += (double)x[i + lag] * x[i + lag];
+        }
+        corr[lag] = (e1 > 0 && e2 > 0) ? sum / sqrt(e1 * e2) : 0;
+        if (corr[lag] > best) { best = corr[lag]; bestLag = lag; }
+    }
+    free(x);
+    if (best < 0.82 || bestLag == 0) { free(corr); return; }
+    NSUInteger lag = bestLag;
+    for (NSUInteger candidate = minLag + 1; candidate < bestLag; candidate++) {
+        if (corr[candidate] >= best * 0.92 &&
+            corr[candidate] >= corr[candidate - 1] &&
+            corr[candidate] >= corr[candidate + 1]) {
+            lag = candidate;
+            break;
+        }
+    }
+    double shift = 0;
+    if (lag > minLag && lag < maxLag) {
+        double a = corr[lag - 1], b = corr[lag], c = corr[lag + 1];
+        double denom = a - 2 * b + c;
+        if (fabs(denom) > 0.000001) shift = 0.5 * (a - c) / denom;
+    }
+    free(corr);
+    double frequency = sampleRate / ((double)lag + shift);
+    double target = kEZTunerFrequencies[self.tunerString];
+    double cents = 1200.0 * log2(frequency / target);
+    while (cents > 600) cents -= 1200;
+    while (cents < -600) cents += 1200;
+    if (fabs(cents) > 220) return; // some other string/note, not this one
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self showTunerCents:cents];
+    });
+}
+
+- (void)showTunerCents:(double)cents {
+    if (!self.tunerHasCents || fabs(cents - self.tunerCents) > 60) {
+        self.tunerCents = cents;
+    } else {
+        self.tunerCents += 0.35 * (cents - self.tunerCents);
+    }
+    self.tunerHasCents = YES;
+    double shown = self.tunerCents;
+    self.tunerNeedle.value = (float)MAX(-50.0, MIN(50.0, shown));
+    self.tunerCentsLabel.text = [NSString stringWithFormat:@"%+.0f %@",
+        shown, EZCG(@"EZChordGuide.Cents", @"cents")];
+    if (fabs(shown) <= 5) {
+        self.tunerLockCount++;
+    } else {
+        self.tunerLockCount = 0;
+        if (fabs(shown) > 12) self.tunerLocked = NO;
+    }
+    if (self.tunerLockCount >= 5) {
+        if (!self.tunerLocked) {
+            self.tunerLocked = YES;
+            UINotificationFeedbackGenerator *haptic =
+                [[UINotificationFeedbackGenerator alloc] init];
+            [haptic notificationOccurred:UINotificationFeedbackTypeSuccess];
+        }
+        self.tunerDirectionLabel.text =
+            EZCG(@"EZChordGuide.InTune", @"In tune — locked");
+        self.tunerDirectionLabel.textColor = [EZTheme goldColor];
+    } else if (shown < 0) {
+        self.tunerDirectionLabel.text =
+            EZCG(@"EZChordGuide.TuneUp", @"Tune up ↑");
+        self.tunerDirectionLabel.textColor = [EZTheme primaryTextColor];
+    } else {
+        self.tunerDirectionLabel.text =
+            EZCG(@"EZChordGuide.TuneDown", @"Tune down ↓");
+        self.tunerDirectionLabel.textColor = [EZTheme primaryTextColor];
+    }
+}
+
+#pragma mark Chord Workshop
+
+- (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)pickerView {
+    return 2;
+}
+
+- (NSInteger)pickerView:(UIPickerView *)pickerView
+    numberOfRowsInComponent:(NSInteger)component {
+    return component == 0 ? 12 : 8;
+}
+
+- (NSAttributedString *)pickerView:(UIPickerView *)pickerView
+             attributedTitleForRow:(NSInteger)row
+                      forComponent:(NSInteger)component {
+    NSString *title = component == 0 ? EZNoteNames()[row]
+        : @[@"maj", @"min", @"7", @"maj7", @"m7", @"dim", @"aug", @"sus4"][row];
+    return [[NSAttributedString alloc] initWithString:title attributes:@{
+        NSForegroundColorAttributeName: [EZTheme primaryTextColor],
+        NSFontAttributeName: [UIFont boldSystemFontOfSize:20],
+    }];
+}
+
+- (void)pickerView:(UIPickerView *)pickerView didSelectRow:(NSInteger)row
+       inComponent:(NSInteger)component {
+    [self updateWorkshop];
+}
+
+// Frets low E to high E, -1 = muted. Open shapes where they exist,
+// otherwise an E-shape or Am-shape barre.
+- (NSArray<NSNumber *> *)workshopFretsForRoot:(NSInteger)root quality:(NSInteger)quality {
+    NSString *name = [NSString stringWithFormat:@"%@%@",
+        EZNoteNames()[root], EZQualitySuffixes()[quality]];
+    NSDictionary<NSString *, NSString *> *shapes = @{
+        @"C": @"x32010", @"D": @"xx0232", @"E": @"022100", @"G": @"320003",
+        @"A": @"x02220", @"Am": @"x02210", @"Em": @"022000", @"Dm": @"xx0231",
+        @"Cadd9": @"x32033", @"G7": @"320001", @"D7": @"xx0212", @"A7": @"x02020",
+        @"E7": @"020100", @"Bm": @"x24432", @"F": @"133211",
+    };
+    NSString *shape = shapes[name];
+    NSMutableArray<NSNumber *> *frets = [NSMutableArray array];
+    if (shape) {
+        for (NSUInteger i = 0; i < shape.length; i++) {
+            unichar c = [shape characterAtIndex:i];
+            [frets addObject:(c == 'x' ? @(-1) : @(c - '0'))];
+        }
+        return frets;
+    }
+    BOOL minorFamily = (quality == 1 || quality == 4 || quality == 5);
+    if (minorFamily) {
+        NSInteger fret = (root - 9 + 12) % 12;
+        if (fret == 0) fret = 12;
+        return @[@(-1), @(fret), @(fret + 2), @(fret + 2), @(fret + 1), @(fret)];
+    }
+    NSInteger fret = (root - 4 + 12) % 12;
+    if (fret == 0) fret = 12;
+    return @[@(fret), @(fret + 2), @(fret + 2), @(fret + 1), @(fret), @(fret)];
+}
+
+- (void)updateWorkshop {
+    NSInteger root = [self.workshopPicker selectedRowInComponent:0];
+    NSInteger quality = [self.workshopPicker selectedRowInComponent:1];
+    if (root < 0) root = 0;
+    if (quality < 0) quality = 0;
+    NSString *name = [NSString stringWithFormat:@"%@%@",
+        EZNoteNames()[root], EZQualitySuffixes()[quality]];
+    self.workshopChordLabel.text = name;
+    NSArray<NSNumber *> *frets = [self workshopFretsForRoot:root quality:quality];
+    NSMutableString *shape = [NSMutableString string];
+    for (NSNumber *fret in frets) {
+        if ([fret integerValue] < 0) [shape appendString:@"x"];
+        else [shape appendFormat:@"%ld", (long)[fret integerValue]];
+        [shape appendString:@" "];
+    }
+    NSMutableArray *tones = [NSMutableArray array];
+    for (int t = 0; t < 4; t++) {
+        int tone = kEZQualityTones[quality][t];
+        if (tone >= 0) [tones addObject:EZNoteNames()[(root + tone) % 12]];
+    }
+    self.workshopFingeringLabel.text = [NSString stringWithFormat:@"%@ %@  ·  %@",
+        EZCG(@"EZChordGuide.Fingering", @"Fingering"), shape,
+        [tones componentsJoinedByString:@"-"]];
+}
+
+- (void)workshopPlayWithStagger:(double)stagger {
+    NSInteger root = [self.workshopPicker selectedRowInComponent:0];
+    NSInteger quality = [self.workshopPicker selectedRowInComponent:1];
+    NSArray<NSNumber *> *frets = [self workshopFretsForRoot:MAX(0, root)
+                                                     quality:MAX(0, quality)];
+    NSMutableArray<NSNumber *> *frequencies = [NSMutableArray array];
+    for (NSUInteger string = 0; string < frets.count; string++) {
+        NSInteger fret = [frets[string] integerValue];
+        if (fret < 0) continue;
+        double midi = kEZOpenStringMIDI[string] + fret;
+        [frequencies addObject:@(440.0 * pow(2.0, (midi - 69.0) / 12.0))];
+    }
+    [self playPlucks:frequencies stagger:stagger];
+}
+
+- (void)workshopStrum { [self workshopPlayWithStagger:0.045]; }
+- (void)workshopArpeggio { [self workshopPlayWithStagger:0.24]; }
+
 
 #pragma mark - Export
 

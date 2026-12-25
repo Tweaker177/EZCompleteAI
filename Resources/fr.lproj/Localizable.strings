@@ -3123,3 +3123,17 @@
 "EZChordGuide.TipAdvanced" = "Choisissez ou enregistrez une chanson. Les accords sont détectés sur cet appareil.";
 "EZChordGuide.AccuracyNote" = "Choisissez ou enregistrez une chanson. Les accords sont détectés sur cet appareil.";
 "EZChordGuide.PlaybackFailed" = "Impossible de lire cet audio. Essayez de choisir le fichier à nouveau.";
+"EZChordGuide.MenuGuide" = "Guide";
+"EZChordGuide.MenuTuner" = "Accordeur de guitare";
+"EZChordGuide.MenuWorkshop" = "Atelier d'accords";
+"EZChordGuide.TunerIntro" = "Touche une corde pour l'entendre, puis joue la tienne. Accorde vers le haut ou le bas jusqu'à ce qu'elle se verrouille.";
+"EZChordGuide.ReferenceTone" = "Jouer la référence";
+"EZChordGuide.TunerListening" = "Joue ta corde…";
+"EZChordGuide.TuneUp" = "Accorder plus haut ↑";
+"EZChordGuide.TuneDown" = "Accorder plus bas ↓";
+"EZChordGuide.InTune" = "Accordée — verrouillée";
+"EZChordGuide.Cents" = "cents";
+"EZChordGuide.WorkshopIntro" = "Choisis un accord, vois le doigté de guitare, puis gratte-le ou écoute-le note par note.";
+"EZChordGuide.Strum" = "Gratte";
+"EZChordGuide.Arpeggio" = "Arpège";
+"EZChordGuide.Fingering" = "Doigté";

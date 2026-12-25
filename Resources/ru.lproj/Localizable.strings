@@ -3136,3 +3136,17 @@
 "EZChordGuide.TipAdvanced" = "Выберите или запишите песню. Аккорды определяются на этом устройстве.";
 "EZChordGuide.AccuracyNote" = "Выберите или запишите песню. Аккорды определяются на этом устройстве.";
 "EZChordGuide.PlaybackFailed" = "Не удалось воспроизвести это аудио. Попробуйте выбрать файл ещё раз.";
+"EZChordGuide.MenuGuide" = "Гид";
+"EZChordGuide.MenuTuner" = "Гитарный тюнер";
+"EZChordGuide.MenuWorkshop" = "Мастерская аккордов";
+"EZChordGuide.TunerIntro" = "Нажмите струну, чтобы услышать её, затем сыграйте свою. Настраивайте выше или ниже, пока не зафиксируется.";
+"EZChordGuide.ReferenceTone" = "Эталонный тон";
+"EZChordGuide.TunerListening" = "Сыграйте свою струну…";
+"EZChordGuide.TuneUp" = "Выше ↑";
+"EZChordGuide.TuneDown" = "Ниже ↓";
+"EZChordGuide.InTune" = "Настроено — зафиксировано";
+"EZChordGuide.Cents" = "центов";
+"EZChordGuide.WorkshopIntro" = "Выберите аккорд, посмотрите аппликатуру и ударьте по струнам или послушайте по нотам.";
+"EZChordGuide.Strum" = "Бой";
+"EZChordGuide.Arpeggio" = "Арпеджио";
+"EZChordGuide.Fingering" = "Аппликатура";

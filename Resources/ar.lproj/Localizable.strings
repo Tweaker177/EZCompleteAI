@@ -3121,3 +3121,17 @@
 "EZChordGuide.TipAdvanced" = "اختر أغنية أو سجّلها. يتم اكتشاف الأوتار على هذا الجهاز.";
 "EZChordGuide.AccuracyNote" = "اختر أغنية أو سجّلها. يتم اكتشاف الأوتار على هذا الجهاز.";
 "EZChordGuide.PlaybackFailed" = "تعذّر تشغيل هذا الصوت. حاول اختيار الملف مرة أخرى.";
+"EZChordGuide.MenuGuide" = "الدليل";
+"EZChordGuide.MenuTuner" = "موالف الغيتار";
+"EZChordGuide.MenuWorkshop" = "ورشة الأكوردات";
+"EZChordGuide.TunerIntro" = "انقر وترًا لسماعه ثم اعزف وترك. وافقه صعودًا أو هبوطًا حتى يثبت.";
+"EZChordGuide.ReferenceTone" = "تشغيل المرجع";
+"EZChordGuide.TunerListening" = "اعزف وترك…";
+"EZChordGuide.TuneUp" = "ارفع الضبط ↑";
+"EZChordGuide.TuneDown" = "اخفض الضبط ↓";
+"EZChordGuide.InTune" = "مضبوط — ثابت";
+"EZChordGuide.Cents" = "سنت";
+"EZChordGuide.WorkshopIntro" = "اختر أكوردًا وشاهد وضع الأصابع على الغيتار ثم اعزفه أو اسمعه نغمة بنغمة.";
+"EZChordGuide.Strum" = "عزف";
+"EZChordGuide.Arpeggio" = "أربيجو";
+"EZChordGuide.Fingering" = "وضع الأصابع";
