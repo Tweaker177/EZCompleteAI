@@ -410,9 +410,11 @@ static const int kEZQualityTones[8][4] = {
     self.analyzing = NO;
     _audioURL = url;
     self.fileLabel.text = url.lastPathComponent;
-    if (!self.songField.text.length) {
-        self.songField.text = url.lastPathComponent.stringByDeletingPathExtension;
-    }
+    // A newly picked/recorded song is a new guide: always take its
+    // name. Keeping the previous song's title made every History
+    // entry carry the first song's name, so new entries looked like
+    // they had replaced the ones before them.
+    self.songField.text = url.lastPathComponent.stringByDeletingPathExtension;
     self.segments = nil;
     self.lyricLines = nil;
     self.guideView.text = @"";
@@ -2246,6 +2248,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     self.historySaveScheduled = NO;
     NSURL *sourceURL = self.audioURL;
     if (!sourceURL || !self.segments.count) return;
+    NSUInteger saveGeneration = self.analysisGeneration;
 
     NSString *existingID = [self isValidHistoryID:self.currentHistoryID]
         ? self.currentHistoryID : nil;
@@ -2343,8 +2346,12 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
-            BOOL sameAudio = [strongSelf.audioURL.path
-                isEqualToString:sourceURL.path];
+            // Generation, not just path: picking a new song bumps it
+            // even when the picker reuses the same file path, so a
+            // late save for the old song can never claim the new
+            // guide's identity and overwrite its History entry.
+            BOOL sameAudio = saveGeneration == strongSelf.analysisGeneration &&
+                [strongSelf.audioURL.path isEqualToString:sourceURL.path];
             if (success && sameAudio) {
                 strongSelf.currentHistoryID = historyID;
                 if (!updating && strongSelf.selectedTab == 0 &&
@@ -2385,7 +2392,12 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 
 - (void)refreshHistory {
     __weak typeof(self) weakSelf = self;
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    // Same serial queue as saves and deletes: a refresh queued after
+    // a save reads the finished entry, and refreshes apply in order
+    // instead of a stale snapshot overwriting a newer list (which
+    // made entries that were just there disappear). There is no cap
+    // on saved guides; every entry directory is listed.
+    dispatch_async([self historyQueue], ^{
         NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];
         NSURL *directory = [weakSelf historyDirectoryURL];
         NSArray<NSURL *> *contents = [[NSFileManager defaultManager]
