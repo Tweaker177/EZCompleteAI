@@ -2989,6 +2989,11 @@
 "EZAttachMenu.AttachAudioFile" = "ऑडियो फ़ाइल संलग्न करें";
 "EZAttachMenu.AudioForMusicVideo" = "म्यूज़िक वीडियो या संदर्भ के लिए — कोई ट्रांसक्रिप्शन नहीं";
 "EZAttachMenu.AudioAttached" = "[सिस्टम: ऑडियो संलग्न: %@ — म्यूज़िक वीडियो मांगें या भेजें]";
+"EZAttachMenu.PasteLyrics" = "गीत के बोल चिपकाएँ";
+"EZAttachMenu.PasteLyricsDetail" = "म्यूज़िक वीडियो के लिए — बिल्कुल वैसे ही उपयोग होंगे";
+"EZAttachMenu.PasteLyricsSubtitle" = "इस म्यूज़िक वीडियो के सटीक बोल चिपकाएँ। योजना इन बोलों और आपकी गैलरी से बनेगी, चैट इतिहास से नहीं।";
+"EZAttachMenu.PasteLyricsPlaceholder" = "गीत के बोल यहाँ चिपकाएँ";
+"EZAttachMenu.LyricsAttached" = "[सिस्टम: बोल संलग्न हैं — म्यूज़िक वीडियो माँगें या भेजें]";
 "EZAttachMenu.AudioTooLarge" = "[सिस्टम: ऑडियो बहुत बड़ा — अधिकतम 100 MB]";
 "EZAttachMenu.AudioCouldNotRead" = "[सिस्टम: वह ऑडियो फ़ाइल पढ़ी नहीं जा सकी]";
 "EZMusicVideo.Title" = "म्यूज़िक वीडियो";

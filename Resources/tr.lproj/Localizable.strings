@@ -3004,6 +3004,11 @@
 "EZAttachMenu.AttachAudioFile" = "Ses Dosyası Ekle";
 "EZAttachMenu.AudioForMusicVideo" = "Müzik videosu veya referans için — transkripsiyon yok";
 "EZAttachMenu.AudioAttached" = "[Sistem: Ses eklendi: %@ — müzik videosu iste veya gönder]";
+"EZAttachMenu.PasteLyrics" = "Şarkı Sözlerini Yapıştır";
+"EZAttachMenu.PasteLyricsDetail" = "Müzik videosu için — aynen kullanılır";
+"EZAttachMenu.PasteLyricsSubtitle" = "Bu müzik videosunun tam şarkı sözlerini yapıştırın. Planlama sohbet geçmişinden değil, bu sözlerden ve galerinizden yapılır.";
+"EZAttachMenu.PasteLyricsPlaceholder" = "Şarkı sözlerini buraya yapıştırın";
+"EZAttachMenu.LyricsAttached" = "[Sistem: Şarkı sözleri eklendi — müzik videosu isteyin veya gönderin]";
 "EZAttachMenu.AudioTooLarge" = "[Sistem: Ses çok büyük — en fazla 100 MB]";
 "EZAttachMenu.AudioCouldNotRead" = "[Sistem: Ses dosyası okunamadı]";
 "EZMusicVideo.Title" = "Müzik Videosu";

@@ -3004,6 +3004,11 @@
 "EZAttachMenu.AttachAudioFile" = "Прикрепить аудиофайл";
 "EZAttachMenu.AudioForMusicVideo" = "Для музыкального видео или референса — без транскрипции";
 "EZAttachMenu.AudioAttached" = "[Система: Аудио прикреплено: %@ — попросите музыкальное видео или отправьте]";
+"EZAttachMenu.PasteLyrics" = "Вставить текст песни";
+"EZAttachMenu.PasteLyricsDetail" = "Для музыкального видео — используется без изменений";
+"EZAttachMenu.PasteLyricsSubtitle" = "Вставьте точный текст этой песни. Планирование использует этот текст и вашу галерею, а не историю чата.";
+"EZAttachMenu.PasteLyricsPlaceholder" = "Вставьте текст песни сюда";
+"EZAttachMenu.LyricsAttached" = "[Система: Текст прикреплён — попросите музыкальное видео или отправьте]";
 "EZAttachMenu.AudioTooLarge" = "[Система: Аудио слишком большое — макс. 100 МБ]";
 "EZAttachMenu.AudioCouldNotRead" = "[Система: Не удалось прочитать аудиофайл]";
 "EZMusicVideo.Title" = "Музыкальное видео";

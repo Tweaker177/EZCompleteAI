@@ -3004,6 +3004,11 @@
 "EZAttachMenu.AttachAudioFile" = "附加音訊檔案";
 "EZAttachMenu.AudioForMusicVideo" = "用於音樂影片或參考 — 不轉錄";
 "EZAttachMenu.AudioAttached" = "[系統：已附加音訊：%@ — 請求音樂影片或傳送]";
+"EZAttachMenu.PasteLyrics" = "貼上歌詞";
+"EZAttachMenu.PasteLyricsDetail" = "用於音樂影片 — 按貼上內容原樣使用";
+"EZAttachMenu.PasteLyricsSubtitle" = "貼上這支音樂影片的準確歌詞。規劃會使用這些歌詞和你的圖庫，而不是聊天記錄。";
+"EZAttachMenu.PasteLyricsPlaceholder" = "在此貼上歌詞";
+"EZAttachMenu.LyricsAttached" = "[系統：歌詞已附加 — 請要求製作音樂影片或傳送]";
 "EZAttachMenu.AudioTooLarge" = "[系統：音訊太大 — 最大 100 MB]";
 "EZAttachMenu.AudioCouldNotRead" = "[系統：無法讀取該音訊檔案]";
 "EZMusicVideo.Title" = "音樂影片";

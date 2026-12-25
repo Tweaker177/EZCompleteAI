@@ -3004,6 +3004,11 @@
 "EZAttachMenu.AttachAudioFile" = "Lampirkan File Audio";
 "EZAttachMenu.AudioForMusicVideo" = "Untuk video musik atau referensi — tanpa transkripsi";
 "EZAttachMenu.AudioAttached" = "[Sistem: Audio terlampir: %@ — minta video musik atau kirim]";
+"EZAttachMenu.PasteLyrics" = "Tempel Lirik";
+"EZAttachMenu.PasteLyricsDetail" = "Untuk video musik — digunakan persis seperti ditempel";
+"EZAttachMenu.PasteLyricsSubtitle" = "Tempel lirik persis untuk video musik ini. Perencanaan memakai lirik ini dan galeri Anda, bukan riwayat chat.";
+"EZAttachMenu.PasteLyricsPlaceholder" = "Tempel lirik lagu di sini";
+"EZAttachMenu.LyricsAttached" = "[Sistem: Lirik terlampir — minta video musik atau kirim]";
 "EZAttachMenu.AudioTooLarge" = "[Sistem: Audio terlalu besar — maks 100 MB]";
 "EZAttachMenu.AudioCouldNotRead" = "[Sistem: Tidak dapat membaca file audio itu]";
 "EZMusicVideo.Title" = "Video Musik";

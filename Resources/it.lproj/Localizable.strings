@@ -2989,6 +2989,11 @@
 "EZAttachMenu.AttachAudioFile" = "Allega file audio";
 "EZAttachMenu.AudioForMusicVideo" = "Per un video musicale o riferimento — nessuna trascrizione";
 "EZAttachMenu.AudioAttached" = "[Sistema: Audio allegato: %@ — chiedi un video musicale o invia]";
+"EZAttachMenu.PasteLyrics" = "Incolla il testo";
+"EZAttachMenu.PasteLyricsDetail" = "Per il video musicale — usato esattamente così";
+"EZAttachMenu.PasteLyricsSubtitle" = "Incolla il testo esatto per questo video musicale. La pianificazione usa questo testo e la tua galleria, non la cronologia chat.";
+"EZAttachMenu.PasteLyricsPlaceholder" = "Incolla qui il testo della canzone";
+"EZAttachMenu.LyricsAttached" = "[Sistema: Testo allegato — chiedi un video musicale o invia]";
 "EZAttachMenu.AudioTooLarge" = "[Sistema: Audio troppo grande — max 100 MB]";
 "EZAttachMenu.AudioCouldNotRead" = "[Sistema: Impossibile leggere quel file audio]";
 "EZMusicVideo.Title" = "Video musicale";

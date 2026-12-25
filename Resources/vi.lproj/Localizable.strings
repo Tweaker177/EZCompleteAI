@@ -2989,6 +2989,11 @@
 "EZAttachMenu.AttachAudioFile" = "Đính kèm tệp âm thanh";
 "EZAttachMenu.AudioForMusicVideo" = "Cho video nhạc hoặc tham chiếu — không chép lời";
 "EZAttachMenu.AudioAttached" = "[Hệ thống: Đã đính kèm âm thanh: %@ — yêu cầu video nhạc hoặc gửi]";
+"EZAttachMenu.PasteLyrics" = "Dán lời bài hát";
+"EZAttachMenu.PasteLyricsDetail" = "Cho video nhạc — dùng đúng như đã dán";
+"EZAttachMenu.PasteLyricsSubtitle" = "Dán lời chính xác cho video nhạc này. Việc lập kế hoạch dùng lời này và thư viện của bạn, không dùng lịch sử trò chuyện.";
+"EZAttachMenu.PasteLyricsPlaceholder" = "Dán lời bài hát tại đây";
+"EZAttachMenu.LyricsAttached" = "[Hệ thống: Đã đính kèm lời — yêu cầu video nhạc hoặc gửi]";
 "EZAttachMenu.AudioTooLarge" = "[Hệ thống: Âm thanh quá lớn — tối đa 100 MB]";
 "EZAttachMenu.AudioCouldNotRead" = "[Hệ thống: Không đọc được tệp âm thanh đó]";
 "EZMusicVideo.Title" = "Video nhạc";
