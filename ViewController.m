@@ -610,6 +610,7 @@
 #import "EZModelPickerViewController.h"
 #import "EZImageSettingsViewController.h"
 #import "EZAttachMenuViewController.h"
+#import "BRTextInputSheetViewController.h"
 #import "EZDubbingViewController.h"
 #import "EZAudioEditorViewController.h"
 #import "ViewController+EZKeepAwake.h"
@@ -1279,12 +1280,23 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // uses it. Never routed to Whisper.
 @property (nonatomic, strong) NSString *pendingAudioPath;
 @property (nonatomic, strong) NSString *pendingAudioName;
+// Exact lyrics pasted through Attach -> Paste Lyrics, consumed by the
+// next send. They are explicit turn data, never recovered from chat
+// history or memories.
+@property (nonatomic, copy) NSString *pendingMusicVideoLyrics;
 // This turn's captured attachments, kept across local-file tool rounds
 // (the model may list files first, then call create_music_video) and
 // cleared when a new user message starts.
 @property (nonatomic, strong) NSArray<NSString *> *ez_turnImagePaths;
 @property (nonatomic, strong) NSString *ez_turnAudioPath;
 @property (nonatomic, strong) NSString *ez_turnAudioName;
+@property (nonatomic, copy) NSString *ez_turnMusicVideoLyrics;
+// A music-video turn is planned from the current request, pasted
+// lyrics, attached audio, and gallery access -- not prior chat
+// history. The API copy starts at this turn's user entry; tool-round
+// entries appended after it still ride along.
+@property (nonatomic, assign) BOOL ez_musicVideoContextOnly;
+@property (nonatomic, assign) NSInteger ez_musicVideoContextStartIndex;
 @property (nonatomic) NSInteger ezVideoAttachGeneration; // stale compression completions are ignored
 @property (nonatomic, strong) NSString      *lastImagePrompt;      // last DALL-E prompt (for follow-ups)
 // @property (nonatomic, strong) NSString      *lastVideoPrompt;      // last Sora prompt (for memory indexing)
@@ -2259,6 +2271,10 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     [self.pendingImagePaths removeAllObjects];
     self.pendingAudioPath = nil;
     self.pendingAudioName = nil;
+    self.pendingMusicVideoLyrics = nil;
+    self.ez_turnMusicVideoLyrics = nil;
+    self.ez_musicVideoContextOnly = NO;
+    self.ez_musicVideoContextStartIndex = NSNotFound;
 
     [self ez_refreshModelButtonTitle];
 
@@ -3656,6 +3672,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     __weak typeof(self) ws = self;
     vc.onWhisper     = ^{ [ws presentFilePickerForMode:EZAttachModeWhisper]; };
     vc.onAudio       = ^{ [ws presentFilePickerForMode:EZAttachModeAudio]; };
+    vc.onLyrics      = ^{ [ws presentPasteLyricsSheet]; };
     vc.onDub         = ^{ [ws presentFilePickerForMode:EZAttachModeDub]; };
     vc.onSoundEditor = ^{ [ws presentFilePickerForMode:EZAttachModeSoundEditor]; };
     vc.onAnalyze     = ^{ [ws presentFilePickerForMode:EZAttachModeAnalyze]; };
@@ -3671,6 +3688,29 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         sheet.prefersGrabberVisible = YES;
     }
     [self presentViewController:nav animated:YES completion:nil];
+}
+
+// Attach -> Paste Lyrics: exact lyrics for the next music-video send.
+// Saving an empty sheet clears any lyrics already attached.
+- (void)presentPasteLyricsSheet {
+    __weak typeof(self) ws = self;
+    BRTextInputSheetViewController *sheet = [BRTextInputSheetViewController
+        sheetWithTitle:NSLocalizedString(@"EZAttachMenu.PasteLyrics", nil)
+              subtitle:NSLocalizedString(@"EZAttachMenu.PasteLyricsSubtitle", nil)
+           initialText:self.pendingMusicVideoLyrics
+           placeholder:NSLocalizedString(@"EZAttachMenu.PasteLyricsPlaceholder", nil)
+             multiline:YES
+        characterLimit:0
+            completion:^(BRTextInputSheetResult result, NSString * _Nullable text) {
+        if (result != BRTextInputSheetResultSaved) return;
+        NSString *lyrics = [text stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        ws.pendingMusicVideoLyrics = lyrics.length ? lyrics : nil;
+        if (lyrics.length) {
+            [ws appendToChat:NSLocalizedString(@"EZAttachMenu.LyricsAttached", nil)];
+        }
+    }];
+    [self presentViewController:sheet animated:YES completion:nil];
 }
 
 // Attach → Dub Audio / Video: the picked file opens in Dubbing
@@ -5186,6 +5226,20 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
     self.lastUserPrompt = text;
     NSString *requestThreadID = [self.activeThread.threadID copy];
+    self.ez_turnMusicVideoLyrics = nil;
+    self.ez_musicVideoContextOnly = NO;
+    self.ez_musicVideoContextStartIndex = NSNotFound;
+    NSString *lowercaseText = text.lowercaseString;
+    BOOL isMusicVideoTurn = self.pendingMusicVideoLyrics.length > 0 ||
+        [lowercaseText containsString:@"music video"] ||
+        [lowercaseText containsString:@"lyric video"] ||
+        [lowercaseText containsString:@"lyrics video"] ||
+        [lowercaseText containsString:@"slideshow video"];
+    if (isMusicVideoTurn) {
+        self.ez_turnMusicVideoLyrics = self.pendingMusicVideoLyrics;
+        self.pendingMusicVideoLyrics = nil;
+        self.ez_musicVideoContextOnly = YES;
+    }
 
     // Inject pending file context — every file attached since the last
     // send, not just the most recent one (previously pendingFileContext/
@@ -5204,6 +5258,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     }
 
     [self.chatContext addObject:@{@"role": @"user", @"content": fullPrompt}];
+    if (self.ez_musicVideoContextOnly) {
+        self.ez_musicVideoContextStartIndex = (NSInteger)self.chatContext.count - 1;
+    }
 
     // ── Guard: Whisper is transcription-only, not a chat model ───────────────
     if ([self.selectedModel isEqualToString:@"whisper-1"]) {
@@ -5250,6 +5307,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // A pending audio attachment (or an explicit music-video ask) is a
     // chat-tool turn, never an image edit/generation.
     if (self.pendingAudioPath.length > 0 ||
+        self.ez_musicVideoContextOnly ||
         [text.lowercaseString containsString:@"music video"]) {
         isImageModel = NO;
         if ([self isGPTImageFamily:self.selectedModel] ||
@@ -5373,6 +5431,14 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // }
 
     // ── Chat / reasoning models ───────────────────────────────────────────────
+    // Music-video planning needs the current request, pasted lyrics,
+    // attached audio, and gallery access. It does not need memories or
+    // another thread grafted onto this one, so skip triage entirely;
+    // callChatCompletions also limits the API copy to this turn.
+    if (self.ez_musicVideoContextOnly) {
+        [self callChatCompletions];
+        return;
+    }
     // Give the helper the same current-turn attachment material it needs to
     // safely short-circuit: extracted file text is already in fullPrompt, and
     // prepared images are sent as vision data URLs. These are the same prepared
@@ -5796,7 +5862,17 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     }
 
     NSString *userPreferences = [defaults stringForKey:@"modelPreferences"];
-    NSArray *cleanContext = [self sanitizedContextForAPI:self.chatContext
+    NSArray *contextForAPI = self.chatContext;
+    if (self.ez_musicVideoContextOnly &&
+        self.ez_musicVideoContextStartIndex != NSNotFound &&
+        self.ez_musicVideoContextStartIndex >= 0 &&
+        self.ez_musicVideoContextStartIndex < (NSInteger)self.chatContext.count) {
+        contextForAPI = [self.chatContext subarrayWithRange:
+            NSMakeRange((NSUInteger)self.ez_musicVideoContextStartIndex,
+                        self.chatContext.count -
+                            (NSUInteger)self.ez_musicVideoContextStartIndex)];
+    }
+    NSArray *cleanContext = [self sanitizedContextForAPI:contextForAPI
                                      modelSupportsVision:[self modelSupportsVision:self.selectedModel]
                                          useResponsesAPI:useResponsesAPI];
 
@@ -5857,6 +5933,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         }
     }
     NSInteger inputEstimate  = contentCharCount / 4;
+    if (self.ez_turnMusicVideoLyrics.length > 0) {
+        inputEstimate += (NSInteger)(self.ez_turnMusicVideoLyrics.length / 4);
+    }
     NSInteger outputEstimate = isGPT5 ? 1500 : 800;
     NSInteger totalEstimate  = inputEstimate + outputEstimate;
 
@@ -6003,7 +6082,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     BOOL reactionModelIsImage = ![[NSUserDefaults standardUserDefaults] boolForKey:@"EZAutoModelEnabled"] &&
         ([self isGPTImageFamily:self.selectedModel]
          );
-    if (!reactionModelIsImage) {
+    if (!reactionModelIsImage && !self.ez_musicVideoContextOnly) {
         NSMutableArray<NSDictionary *> *pending = [NSMutableArray array];
         NSMutableString *reactionNote = [NSMutableString string];
         for (NSDictionary *contextEntry in self.chatContext) {
@@ -6121,7 +6200,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     ezBody[@"model"]            = ezHasPendingVideo ? @"gpt-6.3-astra"
         : [defaults boolForKey:@"EZAutoModelEnabled"] ? @"auto" : self.selectedModel;
     if (ezHasPendingVideo) ezBody[@"video_tools"] = @YES;
-    ezBody[@"context_hints"]    = @YES;
+    ezBody[@"context_hints"]    = self.ez_musicVideoContextOnly ? @NO : @YES;
     ezBody[@"messages"]         = cleanContext;
     ezBody[@"estimated_tokens"] = @(totalEstimate);
     ezBody[@"max_tokens"]        = @(maxCompletionTokens);
@@ -6158,10 +6237,20 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             @"id": self.ez_turnAudioPath.lastPathComponent ?: @"",
         };
     }
+    if (self.ez_musicVideoContextOnly) {
+        ezBody[@"music_video_context_only"] = @YES;
+    }
+    if (self.ez_turnMusicVideoLyrics.length > 0) {
+        // Exact user-pasted lyrics. ez-chat puts them in the tool
+        // instructions and deterministically stamps them onto the
+        // create_music_video request, so the planner receives the
+        // same text even if the model omits or edits its copy.
+        ezBody[@"music_video_lyrics"] = self.ez_turnMusicVideoLyrics;
+    }
     // Lets ez-chat offer the model its update_memory tool. The server only
     // ever returns a memory_request; the app applies it to the local memory
     // store. No coins are involved.
-    ezBody[@"memory_tools"] = @YES;
+    ezBody[@"memory_tools"] = self.ez_musicVideoContextOnly ? @NO : @YES;
     // Lets ez-chat offer the model its create_sound tool. The server only
     // ever returns a sound_request; the app runs it through the same
     // ez-elevenlabs generate_sound call the Sounds screen makes, which is
@@ -6207,7 +6296,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         ezBody[@"image_source_id"] = capturedImageSource.lastPathComponent;
     }
     if (userPreferences.length > 0) ezBody[@"user_preferences"] = userPreferences;
-    if (useWebSearch)           ezBody[@"web_search"] = @YES;
+    if (useWebSearch && !self.ez_musicVideoContextOnly) ezBody[@"web_search"] = @YES;
     NSString *previewText = capturedPrompt;
     if (self.githubRoundCount > 0 || self.localFileRoundCount > 0 || self.convertRoundCount > 0) {
         // Tool follow-up round: this charge pays for the model step that
@@ -8440,6 +8529,11 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 /// attachment cannot fill the System Log with megabytes of Base64.
 - (NSDictionary *)loggableChatRequestBody:(NSDictionary *)body {
     NSMutableDictionary *logBody = [body mutableCopy] ?: [NSMutableDictionary dictionary];
+    if ([body[@"music_video_lyrics"] isKindOfClass:NSString.class]) {
+        logBody[@"music_video_lyrics"] = [NSString stringWithFormat:
+            @"<pasted lyrics omitted: %lu chars>",
+            (unsigned long)[body[@"music_video_lyrics"] length]];
+    }
     NSArray *messages = [body[@"messages"] isKindOfClass:NSArray.class] ? body[@"messages"] : nil;
     if (!messages) return [logBody copy];
 
@@ -8646,6 +8740,10 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     [self.pendingImagePaths removeAllObjects];
     self.pendingAudioPath = nil;
     self.pendingAudioName = nil;
+    self.pendingMusicVideoLyrics = nil;
+    self.ez_turnMusicVideoLyrics = nil;
+    self.ez_musicVideoContextOnly = NO;
+    self.ez_musicVideoContextStartIndex = NSNotFound;
     self.ez_turnAudioPath = nil;
     self.ez_turnAudioName = nil;
     self.ez_turnImagePaths = nil;
@@ -12037,7 +12135,18 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
         && [request[@"lyric_sync"] boolValue];
     NSString *lyrics = [request[@"lyrics"] isKindOfClass:[NSString class]]
         ? request[@"lyrics"] : nil;
-    if (lyrics.length > 20000) lyrics = [lyrics substringToIndex:20000];
+    // Pasted lyrics win verbatim over whatever the model echoed back.
+    if (self.ez_turnMusicVideoLyrics.length > 0) {
+        lyrics = self.ez_turnMusicVideoLyrics;
+        NSString *prompt = self.lastUserPrompt.lowercaseString ?: @"";
+        if (![prompt containsString:@"no lyric sync"] &&
+            ![prompt containsString:@"without lyric sync"] &&
+            ![prompt containsString:@"plain slideshow"]) {
+            lyricSync = YES;
+        }
+    } else if (lyrics.length > 20000) {
+        lyrics = [lyrics substringToIndex:20000];
+    }
     // Timed timeline: same confinement as image_paths. "attached" entries
     // consume this turn's attachments in order.
     NSMutableArray<NSDictionary *> *timeline = [NSMutableArray array];
@@ -12293,6 +12402,7 @@ static double const kEZChatMusicVideoMaxRenderSeconds = 300;
         @"seconds_per_image": @(secondsPerImage),
         @"lyric_sync": @(lyricSync),
         @"lyrics_supplied": @(lyrics.length > 0),
+        @"lyrics": lyrics ?: @"",
         @"image_paths_requested": requestedPaths,
         @"resolved_sources": resolvedPaths,
         @"image_count": @(sources.count),

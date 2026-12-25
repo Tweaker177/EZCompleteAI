@@ -9,6 +9,7 @@ static NSArray<NSDictionary *> *EZAttachRows(void) {
     return @[
         @{ @"title": NSLocalizedString(@"EZAttachMenu.TranscribeAudioVideo", nil),   @"subtitle": NSLocalizedString(@"EZAttachMenu.WhisperTranscription", nil),         @"icon": @"waveform" },
         @{ @"title": NSLocalizedString(@"EZAttachMenu.AttachAudioFile", nil),        @"subtitle": NSLocalizedString(@"EZAttachMenu.AudioForMusicVideo", nil),          @"icon": @"music.note" },
+        @{ @"title": NSLocalizedString(@"EZAttachMenu.PasteLyrics", nil),            @"subtitle": NSLocalizedString(@"EZAttachMenu.PasteLyricsDetail", nil),          @"icon": @"text.quote" },
         @{ @"title": NSLocalizedString(@"EZAttachMenu.DubAudioVideo", nil),          @"subtitle": NSLocalizedString(@"EZAttachMenu.DubAudioVideoDetail", nil),        @"icon": @"music.mic" },
         @{ @"title": NSLocalizedString(@"EZAttachMenu.OpenAudioInSoundEditor", nil), @"subtitle": NSLocalizedString(@"EZAttachMenu.OpenAudioInSoundEditorDetail", nil), @"icon": @"slider.horizontal.3" },
         @{ @"title": NSLocalizedString(@"EZAttachMenu.AnalyzePdfEpubTextFile", nil),  @"subtitle": NSLocalizedString(@"EZAttachMenu.ExtractsAndSummarizesText", nil),   @"icon": @"doc.text" },
@@ -68,13 +69,14 @@ static NSArray<NSDictionary *> *EZAttachRows(void) {
         switch (ip.row) {
             case 0: if (self.onWhisper)     self.onWhisper();     break;
             case 1: if (self.onAudio)       self.onAudio();       break;
-            case 2: if (self.onDub)         self.onDub();         break;
-            case 3: if (self.onSoundEditor) self.onSoundEditor(); break;
-            case 4: if (self.onAnalyze)     self.onAnalyze();     break;
-            case 5: if (self.onImageFiles)  self.onImageFiles();  break;
-            case 6: if (self.onPhotoLibrary) self.onPhotoLibrary(); break;
-            case 7: if (self.onGallery)      self.onGallery();      break;
-            case 8: if (self.onVideo)        self.onVideo();        break;
+            case 2: if (self.onLyrics)      self.onLyrics();      break;
+            case 3: if (self.onDub)         self.onDub();         break;
+            case 4: if (self.onSoundEditor) self.onSoundEditor(); break;
+            case 5: if (self.onAnalyze)     self.onAnalyze();     break;
+            case 6: if (self.onImageFiles)  self.onImageFiles();  break;
+            case 7: if (self.onPhotoLibrary) self.onPhotoLibrary(); break;
+            case 8: if (self.onGallery)      self.onGallery();      break;
+            case 9: if (self.onVideo)        self.onVideo();        break;
         }
     }];
 }

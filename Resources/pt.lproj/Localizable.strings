@@ -2991,6 +2991,11 @@
 "EZAttachMenu.AttachAudioFile" = "Anexar arquivo de áudio";
 "EZAttachMenu.AudioForMusicVideo" = "Para um vídeo musical ou referência — sem transcrição";
 "EZAttachMenu.AudioAttached" = "[Sistema: Áudio anexado: %@ — peça um vídeo musical ou envie]";
+"EZAttachMenu.PasteLyrics" = "Colar a letra";
+"EZAttachMenu.PasteLyricsDetail" = "Para o vídeo musical — usada exatamente como colada";
+"EZAttachMenu.PasteLyricsSubtitle" = "Cole a letra exata deste vídeo musical. O planejamento usa esta letra e sua galeria, não o histórico do chat.";
+"EZAttachMenu.PasteLyricsPlaceholder" = "Cole a letra da música aqui";
+"EZAttachMenu.LyricsAttached" = "[Sistema: Letra anexada — peça um vídeo musical ou envie]";
 "EZAttachMenu.AudioTooLarge" = "[Sistema: Áudio muito grande — máx. 100 MB]";
 "EZAttachMenu.AudioCouldNotRead" = "[Sistema: Não foi possível ler esse arquivo de áudio]";
 "EZMusicVideo.Title" = "Vídeo musical";

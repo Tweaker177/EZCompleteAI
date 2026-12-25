@@ -2989,6 +2989,11 @@
 "EZAttachMenu.AttachAudioFile" = "إرفاق ملف صوتي";
 "EZAttachMenu.AudioForMusicVideo" = "لفيديو موسيقي أو مرجع — بدون نسخ";
 "EZAttachMenu.AudioAttached" = "[النظام: تم إرفاق الصوت: %@ — اطلب فيديو موسيقيًا أو أرسل]";
+"EZAttachMenu.PasteLyrics" = "لصق كلمات الأغنية";
+"EZAttachMenu.PasteLyricsDetail" = "للفيديو الموسيقي — تُستخدم كما هي";
+"EZAttachMenu.PasteLyricsSubtitle" = "الصق الكلمات الدقيقة لهذا الفيديو الموسيقي. سيتم التخطيط من هذه الكلمات ومعرض الصور، وليس من سجل المحادثة.";
+"EZAttachMenu.PasteLyricsPlaceholder" = "الصق كلمات الأغنية هنا";
+"EZAttachMenu.LyricsAttached" = "[النظام: تم إرفاق كلمات الأغنية — اطلب فيديو موسيقيًا أو أرسل]";
 "EZAttachMenu.AudioTooLarge" = "[النظام: الصوت كبير جدًا — 100 ميغابايت كحد أقصى]";
 "EZAttachMenu.AudioCouldNotRead" = "[النظام: تعذّرت قراءة ملف الصوت]";
 "EZMusicVideo.Title" = "فيديو موسيقي";

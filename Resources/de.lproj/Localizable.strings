@@ -2989,6 +2989,11 @@
 "EZAttachMenu.AttachAudioFile" = "Audiodatei anhängen";
 "EZAttachMenu.AudioForMusicVideo" = "Für ein Musikvideo oder als Referenz — keine Transkription";
 "EZAttachMenu.AudioAttached" = "[System: Audio angehängt: %@ — bitte um ein Musikvideo oder sende]";
+"EZAttachMenu.PasteLyrics" = "Songtext einfügen";
+"EZAttachMenu.PasteLyricsDetail" = "Für das Musikvideo — wird exakt verwendet";
+"EZAttachMenu.PasteLyricsSubtitle" = "Füge den genauen Songtext für dieses Musikvideo ein. Geplant wird aus diesem Text und deiner Galerie, nicht aus dem Chatverlauf.";
+"EZAttachMenu.PasteLyricsPlaceholder" = "Songtext hier einfügen";
+"EZAttachMenu.LyricsAttached" = "[System: Songtext angehängt — bitte um ein Musikvideo oder sende]";
 "EZAttachMenu.AudioTooLarge" = "[System: Audio zu groß — max. 100 MB]";
 "EZAttachMenu.AudioCouldNotRead" = "[System: Audiodatei konnte nicht gelesen werden]";
 "EZMusicVideo.Title" = "Musikvideo";

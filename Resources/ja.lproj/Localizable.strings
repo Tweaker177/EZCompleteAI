@@ -2989,6 +2989,11 @@
 "EZAttachMenu.AttachAudioFile" = "オーディオファイルを添付";
 "EZAttachMenu.AudioForMusicVideo" = "ミュージックビデオや参照用 — 文字起こしなし";
 "EZAttachMenu.AudioAttached" = "[システム: オーディオ添付: %@ — ミュージックビデオを依頼するか送信]";
+"EZAttachMenu.PasteLyrics" = "歌詞を貼り付け";
+"EZAttachMenu.PasteLyricsDetail" = "ミュージックビデオ用 — そのまま使用";
+"EZAttachMenu.PasteLyricsSubtitle" = "このミュージックビデオの正確な歌詞を貼り付けてください。チャット履歴ではなく、この歌詞とギャラリーから計画します。";
+"EZAttachMenu.PasteLyricsPlaceholder" = "歌詞をここに貼り付け";
+"EZAttachMenu.LyricsAttached" = "[システム: 歌詞を添付しました — ミュージックビデオを依頼するか送信してください]";
 "EZAttachMenu.AudioTooLarge" = "[システム: オーディオが大きすぎます — 最大100 MB]";
 "EZAttachMenu.AudioCouldNotRead" = "[システム: そのオーディオファイルを読めませんでした]";
 "EZMusicVideo.Title" = "ミュージックビデオ";

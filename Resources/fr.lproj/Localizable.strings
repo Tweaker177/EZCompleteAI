@@ -2991,6 +2991,11 @@
 "EZAttachMenu.AttachAudioFile" = "Joindre un fichier audio";
 "EZAttachMenu.AudioForMusicVideo" = "Pour un clip musical ou une référence — sans transcription";
 "EZAttachMenu.AudioAttached" = "[Système : Audio joint : %@ — demandez un clip musical ou envoyez]";
+"EZAttachMenu.PasteLyrics" = "Coller les paroles";
+"EZAttachMenu.PasteLyricsDetail" = "Pour le clip musical — utilisées telles quelles";
+"EZAttachMenu.PasteLyricsSubtitle" = "Collez les paroles exactes de ce clip musical. La planification utilise ces paroles et votre galerie, pas l’historique du chat.";
+"EZAttachMenu.PasteLyricsPlaceholder" = "Collez les paroles ici";
+"EZAttachMenu.LyricsAttached" = "[Système : Paroles jointes — demandez un clip musical ou envoyez]";
 "EZAttachMenu.AudioTooLarge" = "[Système : Audio trop volumineux — 100 Mo max]";
 "EZAttachMenu.AudioCouldNotRead" = "[Système : Impossible de lire ce fichier audio]";
 "EZMusicVideo.Title" = "Clip musical";

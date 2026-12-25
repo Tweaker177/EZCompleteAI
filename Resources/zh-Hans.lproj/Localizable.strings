@@ -2989,6 +2989,11 @@
 "EZAttachMenu.AttachAudioFile" = "附加音频文件";
 "EZAttachMenu.AudioForMusicVideo" = "用于音乐视频或参考 — 不转录";
 "EZAttachMenu.AudioAttached" = "[系统：已附加音频：%@ — 请求音乐视频或发送]";
+"EZAttachMenu.PasteLyrics" = "粘贴歌词";
+"EZAttachMenu.PasteLyricsDetail" = "用于音乐视频 — 按粘贴内容原样使用";
+"EZAttachMenu.PasteLyricsSubtitle" = "粘贴这支音乐视频的准确歌词。规划将使用这些歌词和你的图库，而不是聊天记录。";
+"EZAttachMenu.PasteLyricsPlaceholder" = "在此粘贴歌词";
+"EZAttachMenu.LyricsAttached" = "[系统：歌词已附加 — 请要求制作音乐视频或发送]";
 "EZAttachMenu.AudioTooLarge" = "[系统：音频太大 — 最大 100 MB]";
 "EZAttachMenu.AudioCouldNotRead" = "[系统：无法读取该音频文件]";
 "EZMusicVideo.Title" = "音乐视频";

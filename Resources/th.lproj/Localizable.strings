@@ -2989,6 +2989,11 @@
 "EZAttachMenu.AttachAudioFile" = "แนบไฟล์เสียง";
 "EZAttachMenu.AudioForMusicVideo" = "สำหรับมิวสิกวิดีโอหรืออ้างอิง — ไม่ถอดเสียง";
 "EZAttachMenu.AudioAttached" = "[ระบบ: แนบเสียงแล้ว: %@ — ขอมิวสิกวิดีโอหรือส่ง]";
+"EZAttachMenu.PasteLyrics" = "วางเนื้อเพลง";
+"EZAttachMenu.PasteLyricsDetail" = "สำหรับมิวสิกวิดีโอ — ใช้ตามที่วางทุกประการ";
+"EZAttachMenu.PasteLyricsSubtitle" = "วางเนื้อเพลงที่ถูกต้องสำหรับมิวสิกวิดีโอนี้ การวางแผนใช้เนื้อเพลงนี้และแกลเลอรีของคุณ ไม่ใช้ประวัติแชท";
+"EZAttachMenu.PasteLyricsPlaceholder" = "วางเนื้อเพลงที่นี่";
+"EZAttachMenu.LyricsAttached" = "[ระบบ: แนบเนื้อเพลงแล้ว — ขอมิวสิกวิดีโอหรือส่ง]";
 "EZAttachMenu.AudioTooLarge" = "[ระบบ: ไฟล์เสียงใหญ่เกินไป — สูงสุด 100 MB]";
 "EZAttachMenu.AudioCouldNotRead" = "[ระบบ: อ่านไฟล์เสียงนั้นไม่ได้]";
 "EZMusicVideo.Title" = "มิวสิกวิดีโอ";
