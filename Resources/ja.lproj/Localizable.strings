@@ -3140,3 +3140,17 @@
 "EZChordGuide.Strum" = "ストローク";
 "EZChordGuide.Arpeggio" = "アルペジオ";
 "EZChordGuide.Fingering" = "運指";
+"EZChordGuide.MenuHistory" = "履歴";
+"EZChordGuide.HistoryIntro" = "文字起こしした曲は音声と一緒にここに保存されるので、再解析せずにガイドを再び開けます。";
+"EZChordGuide.HistoryEmpty" = "保存されたガイドはまだありません。ガイドを作成するとここに表示されます。";
+"EZChordGuide.HistoryOpen" = "開く";
+"EZChordGuide.HistoryDelete" = "削除";
+"EZChordGuide.HistoryConfirmDelete" = "ガイドを削除";
+"EZChordGuide.HistoryCancel" = "キャンセル";
+"EZChordGuide.HistoryDeleteMessage" = "「%@」と保存された音声を削除しますか？";
+"EZChordGuide.HistoryLoaded" = "保存されたガイドを読み込みました — 音声とコードを復元しました。";
+"EZChordGuide.HistoryLoadFailed" = "その保存されたガイドを読み込めませんでした。";
+"EZChordGuide.HistorySaveFailed" = "ガイドは準備できましたが、履歴に保存できませんでした。";
+"EZChordGuide.HistorySaved" = "履歴に保存しました。";
+"EZChordGuide.HistorySavedAudio" = "保存された音声";
+"EZChordGuide.HistoryDeleteFailed" = "その保存されたガイドを削除できませんでした。";

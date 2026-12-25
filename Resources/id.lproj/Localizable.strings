@@ -3155,3 +3155,17 @@
 "EZChordGuide.Strum" = "Genjreng";
 "EZChordGuide.Arpeggio" = "Arpeggio";
 "EZChordGuide.Fingering" = "Penjarian";
+"EZChordGuide.MenuHistory" = "Riwayat";
+"EZChordGuide.HistoryIntro" = "Lagu yang Anda transkripsikan disimpan di sini beserta audionya, sehingga Anda dapat membuka kembali panduan tanpa menganalisisnya lagi.";
+"EZChordGuide.HistoryEmpty" = "Belum ada panduan tersimpan. Buat panduan dan panduan itu akan muncul di sini.";
+"EZChordGuide.HistoryOpen" = "Buka";
+"EZChordGuide.HistoryDelete" = "Hapus";
+"EZChordGuide.HistoryConfirmDelete" = "Hapus Panduan";
+"EZChordGuide.HistoryCancel" = "Batal";
+"EZChordGuide.HistoryDeleteMessage" = "Hapus “%@” dan audio tersimpannya?";
+"EZChordGuide.HistoryLoaded" = "Panduan tersimpan dimuat — audio dan akor dipulihkan.";
+"EZChordGuide.HistoryLoadFailed" = "Tidak dapat memuat panduan tersimpan itu.";
+"EZChordGuide.HistorySaveFailed" = "Panduan siap, tetapi tidak dapat disimpan ke Riwayat.";
+"EZChordGuide.HistorySaved" = "Disimpan ke Riwayat.";
+"EZChordGuide.HistorySavedAudio" = "Audio tersimpan";
+"EZChordGuide.HistoryDeleteFailed" = "Tidak dapat menghapus panduan tersimpan itu.";

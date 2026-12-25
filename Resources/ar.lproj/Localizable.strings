@@ -3140,3 +3140,17 @@
 "EZChordGuide.Strum" = "عزف";
 "EZChordGuide.Arpeggio" = "أربيجو";
 "EZChordGuide.Fingering" = "وضع الأصابع";
+"EZChordGuide.MenuHistory" = "السجل";
+"EZChordGuide.HistoryIntro" = "تُحفظ الأغاني التي تنسخها هنا مع الصوت، حتى تتمكن من إعادة فتح الدليل دون تحليله مرة أخرى.";
+"EZChordGuide.HistoryEmpty" = "لا توجد أدلة محفوظة بعد. أنشئ دليلًا وسيظهر هنا.";
+"EZChordGuide.HistoryOpen" = "فتح";
+"EZChordGuide.HistoryDelete" = "حذف";
+"EZChordGuide.HistoryConfirmDelete" = "حذف الدليل";
+"EZChordGuide.HistoryCancel" = "إلغاء";
+"EZChordGuide.HistoryDeleteMessage" = "حذف “%@” والصوت المحفوظ معه؟";
+"EZChordGuide.HistoryLoaded" = "تم تحميل الدليل المحفوظ — تمت استعادة الصوت والأكوردات.";
+"EZChordGuide.HistoryLoadFailed" = "تعذر تحميل هذا الدليل المحفوظ.";
+"EZChordGuide.HistorySaveFailed" = "الدليل جاهز، لكن تعذر حفظه في السجل.";
+"EZChordGuide.HistorySaved" = "تم الحفظ في السجل.";
+"EZChordGuide.HistorySavedAudio" = "الصوت المحفوظ";
+"EZChordGuide.HistoryDeleteFailed" = "تعذر حذف هذا الدليل المحفوظ.";

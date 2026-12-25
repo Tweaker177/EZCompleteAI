@@ -3140,3 +3140,17 @@
 "EZChordGuide.Strum" = "ดีด";
 "EZChordGuide.Arpeggio" = "อาร์เพจจิโอ";
 "EZChordGuide.Fingering" = "การวางนิ้ว";
+"EZChordGuide.MenuHistory" = "ประวัติ";
+"EZChordGuide.HistoryIntro" = "เพลงที่คุณถอดเสียงจะถูกบันทึกไว้ที่นี่พร้อมเสียง เพื่อให้คุณเปิดคู่มืออีกครั้งได้โดยไม่ต้องวิเคราะห์ใหม่";
+"EZChordGuide.HistoryEmpty" = "ยังไม่มีคู่มือที่บันทึกไว้ สร้างคู่มือแล้วจะปรากฏที่นี่";
+"EZChordGuide.HistoryOpen" = "เปิด";
+"EZChordGuide.HistoryDelete" = "ลบ";
+"EZChordGuide.HistoryConfirmDelete" = "ลบคู่มือ";
+"EZChordGuide.HistoryCancel" = "ยกเลิก";
+"EZChordGuide.HistoryDeleteMessage" = "ลบ “%@” และเสียงที่บันทึกไว้หรือไม่?";
+"EZChordGuide.HistoryLoaded" = "โหลดคู่มือที่บันทึกไว้แล้ว — คืนค่าเสียงและคอร์ดแล้ว";
+"EZChordGuide.HistoryLoadFailed" = "โหลดคู่มือที่บันทึกไว้นั้นไม่ได้";
+"EZChordGuide.HistorySaveFailed" = "คู่มือพร้อมแล้ว แต่บันทึกไปยังประวัติไม่ได้";
+"EZChordGuide.HistorySaved" = "บันทึกไปยังประวัติแล้ว";
+"EZChordGuide.HistorySavedAudio" = "เสียงที่บันทึกไว้";
+"EZChordGuide.HistoryDeleteFailed" = "ลบคู่มือที่บันทึกไว้นั้นไม่ได้";
