@@ -1613,18 +1613,21 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         NSForegroundColorAttributeName: [EZTheme primaryTextColor],
         NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightBold] }]];
     wordmark.attributedText = mark;
+    wordmark.textAlignment = NSTextAlignmentCenter;
 
     UILabel *titleLabel = [[UILabel alloc] init];
     titleLabel.text = self.promoTitle;
     titleLabel.textColor = [EZTheme primaryTextColor];
     titleLabel.font = [UIFont systemFontOfSize:21 weight:UIFontWeightBold];
     titleLabel.numberOfLines = 0;
+    titleLabel.textAlignment = NSTextAlignmentCenter;
 
     UILabel *bodyLabel = [[UILabel alloc] init];
     bodyLabel.text = self.promoBody;
     bodyLabel.textColor = [EZTheme secondaryTextColor];
     bodyLabel.font = [UIFont systemFontOfSize:15];
     bodyLabel.numberOfLines = 0;
+    bodyLabel.textAlignment = NSTextAlignmentCenter;
 
     UIButton *primary = [UIButton buttonWithType:UIButtonTypeSystem];
     [primary setTitle:self.buttonTitle forState:UIControlStateNormal];
@@ -1681,6 +1684,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     UILabel *tierLabel = [[UILabel alloc] init];
     tierLabel.attributedText = text;
     tierLabel.numberOfLines = 1;
+    tierLabel.textAlignment = NSTextAlignmentCenter;
     tierLabel.adjustsFontSizeToFitWidth = YES;
     tierLabel.minimumScaleFactor = 0.7;
     return tierLabel;
