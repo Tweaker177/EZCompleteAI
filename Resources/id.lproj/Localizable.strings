@@ -3096,6 +3096,8 @@
 "EZNav.ChordGuide" = "Panduan Akor";
 "EZChordGuide.Title" = "Panduan Akor";
 "EZChordGuide.Export" = "Ekspor";
+"EZChordGuide.PreparingMIDI" = "Menyiapkan panduan dan MIDI…";
+"EZChordGuide.MIDIExportNote" = "Ekspor menyertakan file MIDI dasar dengan nada dan drum terdeteksi. Ini transkripsi prototipe — koreksi dengan telinga.";
 "EZChordGuide.Intro" = "Pilih atau rekam lagu. Akor dideteksi di perangkat ini.";
 "EZChordGuide.SongName" = "Nama lagu";
 "EZChordGuide.PickAudio" = "Pilih Audio";

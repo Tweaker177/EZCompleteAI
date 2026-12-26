@@ -3096,6 +3096,8 @@
 "EZNav.ChordGuide" = "Akor Rehberi";
 "EZChordGuide.Title" = "Akor Rehberi";
 "EZChordGuide.Export" = "Dışa Aktar";
+"EZChordGuide.PreparingMIDI" = "Kılavuz ve MIDI hazırlanıyor…";
+"EZChordGuide.MIDIExportNote" = "Dışa aktarma, algılanan notalar ve davullarla temel bir MIDI dosyası içerir. Prototip transkripsiyondur — kulağınızla düzeltin.";
 "EZChordGuide.Intro" = "Şarkı seçin veya kaydedin. Akorlar bu cihazda algılanır.";
 "EZChordGuide.SongName" = "Şarkı adı";
 "EZChordGuide.PickAudio" = "Ses Seç";

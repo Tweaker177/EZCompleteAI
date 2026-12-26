@@ -3083,6 +3083,8 @@
 "EZNav.ChordGuide" = "Guide d'accords";
 "EZChordGuide.Title" = "Guide d'accords";
 "EZChordGuide.Export" = "Exporter";
+"EZChordGuide.PreparingMIDI" = "Préparation du guide et du MIDI…";
+"EZChordGuide.MIDIExportNote" = "L’export inclut un fichier MIDI basique avec notes et batterie détectées. Transcription prototype — corrigez à l’oreille.";
 "EZChordGuide.Intro" = "Choisissez ou enregistrez une chanson. Les accords sont détectés sur cet appareil.";
 "EZChordGuide.SongName" = "Nom de la chanson";
 "EZChordGuide.PickAudio" = "Choisir l'audio";

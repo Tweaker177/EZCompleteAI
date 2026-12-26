@@ -3081,6 +3081,8 @@
 "EZNav.ChordGuide" = "コードガイド";
 "EZChordGuide.Title" = "コードガイド";
 "EZChordGuide.Export" = "書き出す";
+"EZChordGuide.PreparingMIDI" = "ガイドとMIDIを準備しています…";
+"EZChordGuide.MIDIExportNote" = "エクスポートには検出した音とドラムの基本MIDIファイルが含まれます。試作の採譜です。耳で直してください。";
 "EZChordGuide.Intro" = "曲を選ぶか録音してください。コードはこの端末で検出されます。";
 "EZChordGuide.SongName" = "曲名";
 "EZChordGuide.PickAudio" = "音声を選ぶ";
