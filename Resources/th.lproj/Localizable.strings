@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "ไม่พบรูปภาพเหล่านั้นสำหรับมิวสิกวิดีโอ แนบรูปหรือเลือกจากแกลเลอรีแล้วขออีกครั้ง";
 "EZMusicVideo.NoAudio" = "ไม่มีแทร็กเสียงที่ใช้ได้แนบมาหรือพบ แนบไฟล์เสียง เลือกเพลงจากคลัง หรือขอให้สร้างเพลง";
 "EZMusicVideo.GeneratingMusic" = "[ระบบ: กำลังสร้างเพลงสำหรับวิดีโอ (ประมาณ %ld เหรียญ)…]";
-"EZMusicVideo.GeneratingImages" = "[System: กำลังสร้างภาพที่ขาด %ld ภาพสำหรับวิดีโอของคุณ…]";
+"EZMusicVideo.GeneratingImages" = "[System: กำลังสร้างฉากแอนิเมชัน %ld ฉากสำหรับวิดีโอของคุณ…]";
 "EZMusicVideo.Play" = "เล่นมิวสิกวิดีโอ";
 "EZMusicVideo.Share" = "แชร์มิวสิกวิดีโอ";
 "EZMusicVideo.SavedInGallery" = "บันทึกในแกลเลอรีแล้ว";
