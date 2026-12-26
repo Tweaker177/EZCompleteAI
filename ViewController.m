@@ -6234,6 +6234,12 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // Lets ez-chat offer create_music_video. Rendering happens on
     // device; generated music is priced by ez-music like a song.
     ezBody[@"music_video_tools"] = @YES;
+    // This build generates a few reusable animated GIF scenes for a
+    // music video (held/repeated at repeated lyrics) instead of a
+    // still per few seconds, so ez-chat may use the simplified
+    // lyric-first instructions. Older builds omit the flag and keep
+    // the old instruction set their filler logic depends on.
+    ezBody[@"music_video_gif_scenes"] = @YES;
     if (self.ez_turnImagePaths.count > 0) {
         ezBody[@"attached_image_count"] = @(self.ez_turnImagePaths.count);
     }
@@ -11455,17 +11461,29 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
 
 static double const kEZChatMusicVideoMaxRenderSeconds = 300;
 
-// Generated-scene image settings, shared by the generation request
-// and the persisted input log so the log can never claim settings
-// the request did not use.
-static NSString *const kEZMusicVideoImageModel = @"gpt-image-2.5-flare";
+// Generated-scene settings, shared by the generation request and
+// the persisted input log so the log can never claim settings the
+// request did not use. Scenes are animated GIF loops (GIF output
+// exists only on the 2.6 models), held and reused across the song --
+// a few scenes carry the whole video instead of a still every few
+// seconds. The suffix carries only the factual no-text constraint;
+// look, style and interpretation belong to the scene prompt, which
+// comes from the exact lyric moment.
+static NSString *const kEZMusicVideoImageModel = @"gpt-image-2.6-flare";
 static NSString *const kEZMusicVideoImageQuality = @"medium";
+static NSString *const kEZMusicVideoImageComplexity = @"medium";
 static NSString *const kEZMusicVideoImageSize = @"1536x1024";
-static NSString *const kEZMusicVideoImageFormat = @"jpeg";
+static NSString *const kEZMusicVideoImageFormat = @"gif";
 static NSString *const kEZMusicVideoImageBackground = @"opaque";
 static NSString *const kEZMusicVideoImageModeration = @"low";
+static NSInteger const kEZMusicVideoGIFrameCount = 9;
+static NSInteger const kEZMusicVideoGIFrameDurationMs = 200;
+// Distinct generated scenes per video. Sections repeat (choruses
+// return), so scenes are reused at repeated lyrics and held between
+// cuts; more scenes than this is the old slideshow spend pattern.
+static NSInteger const kEZMusicVideoMaxGeneratedScenes = 8;
 static NSString *const kEZMusicVideoPromptSuffix =
-    @"Photorealistic cinematic music-video still. "
+    @"Animated looping scene. "
     @"Absolutely no text, no words, no letters, no logos, "
     @"no signage, no posters, no album artwork, no watermark.";
 
@@ -11839,7 +11857,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
 /// carries its own client_request_id, so a pending poll or a
 /// transient retry reuses the same id and can never charge twice
 /// for one image. Partial delivery is kept: images that succeed
-/// are used, failures just mean stills stretch. Insufficient coins
+/// are used, failures just mean scenes hold longer. Insufficient coins
 /// stops launching new requests and is reported so the caller can
 /// open the store. Completion on the main queue, paths in prompt
 /// order.
@@ -11957,6 +11975,9 @@ static NSString *const kEZMusicVideoPromptSuffix =
             @"n": @1,
             @"size": kEZMusicVideoImageSize,
             @"quality": kEZMusicVideoImageQuality,
+            @"complexity": kEZMusicVideoImageComplexity,
+            @"frame_count": @(kEZMusicVideoGIFrameCount),
+            @"frame_duration_ms": @(kEZMusicVideoGIFrameDurationMs),
             @"output_format": kEZMusicVideoImageFormat,
             @"background": kEZMusicVideoImageBackground,
             @"moderation": kEZMusicVideoImageModeration,
@@ -12028,7 +12049,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
                         NSString *saved = data.length
                             ? EZPhotoGallerySave(data,
                                 [NSString stringWithFormat:
-                                    @"music-video-scene-%ld.jpg",
+                                    @"music-video-scene-%ld.gif",
                                     (long)(index + 1)])
                             : nil;
                         dispatch_async(dispatch_get_main_queue(), ^{
@@ -12114,7 +12135,22 @@ static NSString *const kEZMusicVideoPromptSuffix =
             [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
     if (musicPrompt.length > 4100) musicPrompt = [musicPrompt substringToIndex:4100];
     NSString *audioSource = [request[@"audio_source"] isKindOfClass:[NSString class]]
-        ? request[@"audio_source"] : @"generate";
+        ? request[@"audio_source"] : @"";
+    // An attached song is the track. The model does not get to swap
+    // it for a library pick, silence, or a generated song; reference
+    // modes still use the attachment as their reference. An absent
+    // or invalid source defaults to the attachment when there is
+    // one, never to paid generation.
+    BOOL hasAttachedAudio = self.ez_turnAudioPath.length > 0 &&
+        [[NSFileManager defaultManager] fileExistsAtPath:self.ez_turnAudioPath];
+    if (hasAttachedAudio &&
+        ![request[@"audio_mode"] isEqual:@"reference_style"] &&
+        ![request[@"audio_mode"] isEqual:@"reference_source"]) {
+        audioSource = @"attached";
+    } else if (![@[@"attached", @"library", @"generate", @"none"]
+                   containsObject:audioSource]) {
+        audioSource = hasAttachedAudio ? @"attached" : @"none";
+    }
     NSString *audioMode = [request[@"audio_mode"] isKindOfClass:[NSString class]]
         ? request[@"audio_mode"] : @"as_is";
     NSInteger durationSeconds = [request[@"duration_seconds"] respondsToSelector:@selector(integerValue)]
@@ -12286,11 +12322,11 @@ static NSString *const kEZMusicVideoPromptSuffix =
         }
         timeline = deduped;
     }
-    // Missing visuals are generated, never repeated and never a dead
-    // end: most users have zero gallery images. Work out how many
-    // unique visuals the track needs, take the model's generate
-    // prompts for the shortfall, and synthesize any remainder from
-    // the lyrics/title so an empty gallery still gets a full video.
+    // A few animated scenes carry the video: generated GIFs (and
+    // gallery GIFs/videos) hold and return at repeated lyrics
+    // instead of a unique still every few seconds. The model's
+    // generate prompts are the distinct scenes it planned from the
+    // lyric moments; nothing is synthesized to fill the duration.
     NSMutableArray<NSString *> *modelGeneratePrompts = [NSMutableArray array];
     if ([request[@"generate_prompts"] isKindOfClass:[NSArray class]]) {
         for (id raw in request[@"generate_prompts"]) {
@@ -12328,70 +12364,89 @@ static NSString *const kEZMusicVideoPromptSuffix =
             if (isfinite(seconds) && seconds > 0) estimatedSeconds = seconds;
         }
     }
-    if (estimatedSeconds <= 0) estimatedSeconds = 240;
-    estimatedSeconds = MIN(estimatedSeconds, kEZChatMusicVideoMaxRenderSeconds);
+    // Unknown duration stays unknown in the log; it no longer
+    // invents a track length that drives paid generation.
+    if (estimatedSeconds > 0) {
+        estimatedSeconds = MIN(estimatedSeconds, kEZChatMusicVideoMaxRenderSeconds);
+    }
     if (secondsPerImage <= 0) secondsPerImage = 4;
     secondsPerImage = MAX(1.0, MIN(6.0, secondsPerImage));
-    NSInteger neededImages = (NSInteger)ceil(estimatedSeconds / secondsPerImage);
-    neededImages = MAX(1, neededImages);
-    NSInteger shortfall = neededImages - (NSInteger)sources.count;
+    // Generated scenes plus visuals already on hand stay a small
+    // set. An older server may still send a prompt per few seconds;
+    // keep an evenly spaced subset across the song so the story arc
+    // survives without paying for the slideshow.
+    NSInteger sceneBudget = MAX(0, kEZMusicVideoMaxGeneratedScenes -
+        MIN((NSInteger)sources.count, kEZMusicVideoMaxGeneratedScenes));
     NSMutableArray<NSString *> *promptsToGenerate = [NSMutableArray array];
-    if (shortfall > 0) {
-        for (NSString *prompt in modelGeneratePrompts) {
-            if ((NSInteger)promptsToGenerate.count >= shortfall) break;
-            [promptsToGenerate addObject:prompt];
-        }
-        if ((NSInteger)promptsToGenerate.count < shortfall) {
-            // Synthesize the remainder: lyric lines in order (or the
-            // title/theme), each with a different scene treatment so
-            // no two generated visuals are alike.
-            NSMutableArray<NSString *> *themes = [NSMutableArray array];
-            for (NSString *line in [lyrics componentsSeparatedByString:@"\n"]) {
-                NSString *clean = [line stringByTrimmingCharactersInSet:
-                    [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-                NSRegularExpression *stamp = [NSRegularExpression
-                    regularExpressionWithPattern:@"^\\[[0-9:.]+\\]\\s*"
-                    options:0 error:nil];
-                clean = [stamp stringByReplacingMatchesInString:clean
-                    options:0 range:NSMakeRange(0, clean.length)
-                    withTemplate:@""];
-                if (clean.length > 3 && ![themes containsObject:clean]) {
-                    [themes addObject:clean];
+    if (sceneBudget > 0 && modelGeneratePrompts.count) {
+        if ((NSInteger)modelGeneratePrompts.count <= sceneBudget) {
+            [promptsToGenerate addObjectsFromArray:modelGeneratePrompts];
+        } else {
+            for (NSInteger i = 0; i < sceneBudget; i++) {
+                NSInteger index = sceneBudget == 1 ? 0
+                    : (NSInteger)llround((double)i *
+                        (modelGeneratePrompts.count - 1) / (sceneBudget - 1));
+                NSString *prompt = modelGeneratePrompts[index];
+                if (![promptsToGenerate containsObject:prompt]) {
+                    [promptsToGenerate addObject:prompt];
                 }
-            }
-            if (!themes.count && musicPrompt.length) [themes addObject:musicPrompt];
-            if (!themes.count) {
-                [themes addObject:title.length ? title
-                    : NSLocalizedString(@"EZMusicVideo.Title", nil)];
-            }
-            NSArray<NSString *> *treatments = @[
-                @"wide establishing shot, morning light",
-                @"close portrait, shallow depth of field",
-                @"street-level scene, late afternoon",
-                @"interior scene, window light",
-                @"landscape, golden hour",
-                @"night street, neon reflections, no signs",
-                @"over-the-shoulder view, soft overcast light",
-                @"aerial view, long shadows",
-                @"rainy window, city bokeh behind",
-                @"quiet room, single practical light",
-                @"coastal scene, wind and moving clouds",
-                @"forest path, dappled sunlight",
-            ];
-            NSInteger sceneIndex = (NSInteger)promptsToGenerate.count;
-            while ((NSInteger)promptsToGenerate.count < shortfall) {
-                NSString *theme = themes[sceneIndex % (NSInteger)themes.count];
-                NSString *treatment =
-                    treatments[sceneIndex % (NSInteger)treatments.count];
-                [promptsToGenerate addObject:[NSString stringWithFormat:
-                    @"A distinct scene inspired by \"%@\" -- %@. "
-                    @"Tasteful and metaphorical, a different moment "
-                    @"from every other scene in this video.",
-                    theme, treatment]];
-                sceneIndex++;
             }
         }
     }
+    if (!sources.count && !promptsToGenerate.count) {
+        // No visuals and no planned scenes (empty gallery is the
+        // normal case): one scene per lyric section start, or an
+        // evenly spaced set of unique lyric lines when the lyrics
+        // carry no section breaks. The prompt is the exact lyric
+        // moment -- no invented theme, treatment, or look. A
+        // repeated chorus line is one scene, reused on its return.
+        NSMutableArray<NSString *> *sectionLines = [NSMutableArray array];
+        NSMutableArray<NSString *> *uniqueLines = [NSMutableArray array];
+        BOOL atSectionStart = YES;
+        for (NSString *line in [lyrics componentsSeparatedByString:@"\n"]) {
+            NSString *clean = [line stringByTrimmingCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            NSRegularExpression *stamp = [NSRegularExpression
+                regularExpressionWithPattern:@"^\\[[0-9:.]+\\]\\s*"
+                options:0 error:nil];
+            clean = [stamp stringByReplacingMatchesInString:clean
+                options:0 range:NSMakeRange(0, clean.length)
+                withTemplate:@""];
+            if (!clean.length) { atSectionStart = YES; continue; }
+            if (clean.length > 3 && ![uniqueLines containsObject:clean]) {
+                [uniqueLines addObject:clean];
+                if (atSectionStart) [sectionLines addObject:clean];
+            }
+            atSectionStart = NO;
+        }
+        NSArray<NSString *> *sceneLines = sectionLines.count > 1
+            ? sectionLines : uniqueLines;
+        NSMutableArray<NSString *> *pickedLines = [NSMutableArray array];
+        if ((NSInteger)sceneLines.count <= kEZMusicVideoMaxGeneratedScenes) {
+            [pickedLines addObjectsFromArray:sceneLines];
+        } else {
+            for (NSInteger i = 0; i < kEZMusicVideoMaxGeneratedScenes; i++) {
+                NSInteger index = (NSInteger)llround((double)i *
+                    (sceneLines.count - 1) /
+                    (kEZMusicVideoMaxGeneratedScenes - 1));
+                if (![pickedLines containsObject:sceneLines[index]]) {
+                    [pickedLines addObject:sceneLines[index]];
+                }
+            }
+        }
+        for (NSString *line in pickedLines) {
+            [promptsToGenerate addObject:[NSString stringWithFormat:
+                @"The exact moment in these lyrics: \"%@\"", line]];
+        }
+        if (!promptsToGenerate.count) {
+            NSString *seed = musicPrompt.length ? musicPrompt
+                : (title.length ? title
+                    : NSLocalizedString(@"EZMusicVideo.Title", nil));
+            [promptsToGenerate addObject:seed];
+        }
+    }
+    NSInteger neededImages = (NSInteger)sources.count +
+        (NSInteger)promptsToGenerate.count;
     // Exact title for the on-video card: the model's title, else the
     // track's own file name (never an invented title or artist).
     if (!title.length) {
@@ -12480,17 +12535,23 @@ static NSString *const kEZMusicVideoPromptSuffix =
             ? kEZMusicVideoImageBackground : @"",
         @"generated_image_moderation": promptsToGenerate.count
             ? kEZMusicVideoImageModeration : @"",
+        @"generated_image_complexity": promptsToGenerate.count
+            ? kEZMusicVideoImageComplexity : @"",
+        @"generated_gif_frame_count": promptsToGenerate.count
+            ? @(kEZMusicVideoGIFrameCount) : @0,
+        @"generated_gif_frame_duration_ms": promptsToGenerate.count
+            ? @(kEZMusicVideoGIFrameDurationMs) : @0,
         @"needed_images": @(neededImages),
         @"estimated_seconds": @(estimatedSeconds),
         @"generated_image_count": @0,
         @"generated_image_paths": @[],
         @"generated_processing": promptsToGenerate.count ? @"standard-parallel" : @"",
-        @"repeat_policy": @"no repeats except repeated lyric line",
+        @"repeat_policy": @"few animated scenes, held and reused at repeated lyrics",
     } mutableCopy];
     // Generate the shortfall first (parallel standard requests),
     // then dispatch.
     // Generation failure with some visuals on hand still makes the
-    // video -- stills stretch, nothing repeats. With no visuals at
+    // video -- scenes hold longer and return at repeated lyrics. With no visuals at
     // all it is the only failure left, and insufficient coins opens
     // the store instead of a dead end.
     __weak typeof(self) weakSelf = self;
@@ -12515,6 +12576,35 @@ static NSString *const kEZMusicVideoPromptSuffix =
     if (!promptsToGenerate.count) {
         proceed();
         return;
+    }
+    // Validate the track before the first paid scene: an attached or
+    // library song that no longer resolves fails free here instead
+    // of after generation. A server song by entry id downloads at
+    // dispatch, so it cannot be preflighted locally.
+    if ([audioSource isEqualToString:@"attached"] && !hasAttachedAudio) {
+        [self ez_failMusicVideoWithMessage:
+            NSLocalizedString(@"EZMusicVideo.NoAudio", nil)
+            title:title artist:artist inputLog:inputLog threadID:threadID];
+        return;
+    }
+    if ([audioSource isEqualToString:@"library"] &&
+        [request[@"audio_path"] isKindOfClass:[NSString class]] &&
+        [request[@"audio_path"] length]) {
+        NSDictionary *located =
+            [EZLocalFileTools locateFileForName:request[@"audio_path"]];
+        NSString *absolute = [located[@"path"] isKindOfClass:[NSString class]]
+            ? located[@"path"] : nil;
+        NSString *display = [located[@"display"] isKindOfClass:[NSString class]]
+            ? located[@"display"] : @"";
+        BOOL inAudioRoot = [display hasPrefix:@"EZMusic/"] ||
+                           [display hasPrefix:@"EZSounds/"] ||
+                           [display hasPrefix:@"EZAttachments/"];
+        if (!absolute.length || !inAudioRoot) {
+            [self ez_failMusicVideoWithMessage:
+                NSLocalizedString(@"EZMusicVideo.NoAudio", nil)
+                title:title artist:artist inputLog:inputLog threadID:threadID];
+            return;
+        }
     }
     [self appendToChat:[NSString stringWithFormat:
         NSLocalizedString(@"EZMusicVideo.GeneratingImages", nil),
