@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.66",
+          "buildVersion": "7.2.66",
+          "date": "2026-12-26",
+          "localizedDescription": "## What's Changed\n* Play Along works on the first tap after picking or recording by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/824\n* Play Along at the file sample rate, not the session rate by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/825\n* Instrument pill picker and one guide variation control by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/826\n* Center announcement card content by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/827\n\n\n**Full Changelog**: https://github.com/Tweaker177/EZCompleteAI/compare/7.2.65...v7.2.66",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/v7.2.66/EZCompleteUI-7.2.66-release.ipa",
+          "size": 17554455,
+          "sha256": "834af983643ce5a846810ce07f2f84b76ab77a1aef64388e3f69d295b9c3e9db",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.65",
           "buildVersion": "7.2.65",
           "date": "2026-12-26",
