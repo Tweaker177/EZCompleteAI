@@ -3161,3 +3161,17 @@
 "EZChordGuide.HistorySaved" = "已保存到历史记录。";
 "EZChordGuide.HistorySavedAudio" = "已保存的音频";
 "EZChordGuide.HistoryDeleteFailed" = "无法删除该保存的指南。";
+"EZChordGuide.RecordStop" = "■ 停止";
+"EZChordGuide.RecordResume" = "▶ 继续";
+"EZChordGuide.RecordingNow" = "● 正在录音";
+"EZChordGuide.RecordingPaused" = "❚❚ 已暂停";
+"EZChordGuide.RecordStarting" = "正在开始…";
+"EZChordGuide.RecordInputLevel" = "输入电平";
+"EZChordGuide.RecordLevelTooQuiet" = "太小 — 靠近一些或演奏得更响";
+"EZChordGuide.RecordLevelGood" = "电平良好";
+"EZChordGuide.RecordLevelTooLoud" = "太大 — 远离一些或演奏得更轻";
+"EZChordGuide.RecordLevelClipping" = "削波 — 远离一些或演奏得更轻";
+"EZChordGuide.RecordSavingTo" = "正在保存到 recorded_audio/%@";
+"EZChordGuide.RecordSavedTo" = "已保存到 recorded_audio/%@ · %@";
+"EZChordGuide.RecordFailed" = "无法开始录音。请检查麦克风权限后重试。";
+"EZChordGuide.UntitledRecording" = "未命名录音";

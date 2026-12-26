@@ -3161,3 +3161,17 @@
 "EZChordGuide.HistorySaved" = "Đã lưu vào Lịch sử.";
 "EZChordGuide.HistorySavedAudio" = "Âm thanh đã lưu";
 "EZChordGuide.HistoryDeleteFailed" = "Không thể xóa hướng dẫn đã lưu đó.";
+"EZChordGuide.RecordStop" = "■ Dừng";
+"EZChordGuide.RecordResume" = "▶ Tiếp tục";
+"EZChordGuide.RecordingNow" = "● Đang ghi";
+"EZChordGuide.RecordingPaused" = "❚❚ Đã tạm dừng";
+"EZChordGuide.RecordStarting" = "Đang bắt đầu…";
+"EZChordGuide.RecordInputLevel" = "Mức đầu vào";
+"EZChordGuide.RecordLevelTooQuiet" = "Quá nhỏ — lại gần hơn hoặc chơi lớn hơn";
+"EZChordGuide.RecordLevelGood" = "Mức tốt";
+"EZChordGuide.RecordLevelTooLoud" = "Quá lớn — ra xa hơn hoặc chơi nhẹ hơn";
+"EZChordGuide.RecordLevelClipping" = "Bị vỡ tiếng — ra xa hơn hoặc chơi nhẹ hơn";
+"EZChordGuide.RecordSavingTo" = "Đang lưu vào recorded_audio/%@";
+"EZChordGuide.RecordSavedTo" = "Đã lưu vào recorded_audio/%@ · %@";
+"EZChordGuide.RecordFailed" = "Không thể bắt đầu ghi. Kiểm tra quyền micrô rồi thử lại.";
+"EZChordGuide.UntitledRecording" = "Bản ghi chưa có tiêu đề";

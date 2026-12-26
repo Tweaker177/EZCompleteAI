@@ -3161,3 +3161,17 @@
 "EZChordGuide.HistorySaved" = "इतिहास में सहेजा गया।";
 "EZChordGuide.HistorySavedAudio" = "सहेजा गया ऑडियो";
 "EZChordGuide.HistoryDeleteFailed" = "वह सहेजा गया गाइड हटाया नहीं जा सका।";
+"EZChordGuide.RecordStop" = "■ रोकें";
+"EZChordGuide.RecordResume" = "▶ फिर शुरू करें";
+"EZChordGuide.RecordingNow" = "● रिकॉर्डिंग हो रही है";
+"EZChordGuide.RecordingPaused" = "❚❚ रुका हुआ";
+"EZChordGuide.RecordStarting" = "शुरू हो रहा है…";
+"EZChordGuide.RecordInputLevel" = "इनपुट स्तर";
+"EZChordGuide.RecordLevelTooQuiet" = "बहुत धीमा — पास आएँ या ज़ोर से बजाएँ";
+"EZChordGuide.RecordLevelGood" = "अच्छा स्तर";
+"EZChordGuide.RecordLevelTooLoud" = "बहुत तेज़ — दूर जाएँ या धीरे बजाएँ";
+"EZChordGuide.RecordLevelClipping" = "क्लिपिंग — दूर जाएँ या धीरे बजाएँ";
+"EZChordGuide.RecordSavingTo" = "recorded_audio/%@ में सहेजा जा रहा है";
+"EZChordGuide.RecordSavedTo" = "recorded_audio/%@ · %@ में सहेजा गया";
+"EZChordGuide.RecordFailed" = "रिकॉर्डिंग शुरू नहीं हो सकी। माइक्रोफ़ोन अनुमति जाँचकर फिर कोशिश करें।";
+"EZChordGuide.UntitledRecording" = "बिना शीर्षक रिकॉर्डिंग";

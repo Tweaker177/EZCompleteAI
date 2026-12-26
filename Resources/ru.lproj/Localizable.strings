@@ -3176,3 +3176,17 @@
 "EZChordGuide.HistorySaved" = "Сохранено в историю.";
 "EZChordGuide.HistorySavedAudio" = "Сохранённое аудио";
 "EZChordGuide.HistoryDeleteFailed" = "Не удалось удалить это сохранённое руководство.";
+"EZChordGuide.RecordStop" = "■ Стоп";
+"EZChordGuide.RecordResume" = "▶ Продолжить";
+"EZChordGuide.RecordingNow" = "● Идёт запись";
+"EZChordGuide.RecordingPaused" = "❚❚ Пауза";
+"EZChordGuide.RecordStarting" = "Запуск…";
+"EZChordGuide.RecordInputLevel" = "Уровень входа";
+"EZChordGuide.RecordLevelTooQuiet" = "Слишком тихо — подойдите ближе или играйте громче";
+"EZChordGuide.RecordLevelGood" = "Хороший уровень";
+"EZChordGuide.RecordLevelTooLoud" = "Слишком громко — отойдите или играйте тише";
+"EZChordGuide.RecordLevelClipping" = "Клиппинг — отойдите или играйте тише";
+"EZChordGuide.RecordSavingTo" = "Сохранение в recorded_audio/%@";
+"EZChordGuide.RecordSavedTo" = "Сохранено в recorded_audio/%@ · %@";
+"EZChordGuide.RecordFailed" = "Не удалось начать запись. Проверьте разрешение на микрофон и попробуйте снова.";
+"EZChordGuide.UntitledRecording" = "Запись без названия";

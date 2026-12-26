@@ -3177,3 +3177,17 @@
 "EZChordGuide.HistorySaved" = "Saved to History.";
 "EZChordGuide.HistorySavedAudio" = "Saved audio";
 "EZChordGuide.HistoryDeleteFailed" = "Could not delete that saved guide.";
+"EZChordGuide.RecordStop" = "■ Stop";
+"EZChordGuide.RecordResume" = "▶ Resume";
+"EZChordGuide.RecordingNow" = "● Recording";
+"EZChordGuide.RecordingPaused" = "❚❚ Paused";
+"EZChordGuide.RecordStarting" = "Starting…";
+"EZChordGuide.RecordInputLevel" = "Input level";
+"EZChordGuide.RecordLevelTooQuiet" = "Too quiet — move closer or play louder";
+"EZChordGuide.RecordLevelGood" = "Good level";
+"EZChordGuide.RecordLevelTooLoud" = "Too loud — move back or play softer";
+"EZChordGuide.RecordLevelClipping" = "Clipping — move back or play softer";
+"EZChordGuide.RecordSavingTo" = "Saving to recorded_audio/%@";
+"EZChordGuide.RecordSavedTo" = "Saved to recorded_audio/%@ · %@";
+"EZChordGuide.RecordFailed" = "Recording could not start. Check microphone permission and try again.";
+"EZChordGuide.UntitledRecording" = "Untitled Recording";

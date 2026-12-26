@@ -3161,3 +3161,17 @@
 "EZChordGuide.HistorySaved" = "Im Verlauf gespeichert.";
 "EZChordGuide.HistorySavedAudio" = "Gespeichertes Audio";
 "EZChordGuide.HistoryDeleteFailed" = "Dieser gespeicherte Guide konnte nicht gelöscht werden.";
+"EZChordGuide.RecordStop" = "■ Stopp";
+"EZChordGuide.RecordResume" = "▶ Fortsetzen";
+"EZChordGuide.RecordingNow" = "● Aufnahme läuft";
+"EZChordGuide.RecordingPaused" = "❚❚ Pausiert";
+"EZChordGuide.RecordStarting" = "Wird gestartet…";
+"EZChordGuide.RecordInputLevel" = "Eingangspegel";
+"EZChordGuide.RecordLevelTooQuiet" = "Zu leise — näher herangehen oder lauter spielen";
+"EZChordGuide.RecordLevelGood" = "Guter Pegel";
+"EZChordGuide.RecordLevelTooLoud" = "Zu laut — weiter weg gehen oder leiser spielen";
+"EZChordGuide.RecordLevelClipping" = "Übersteuert — weiter weg gehen oder leiser spielen";
+"EZChordGuide.RecordSavingTo" = "Speichern in recorded_audio/%@";
+"EZChordGuide.RecordSavedTo" = "Gespeichert in recorded_audio/%@ · %@";
+"EZChordGuide.RecordFailed" = "Die Aufnahme konnte nicht gestartet werden. Mikrofonberechtigung prüfen und erneut versuchen.";
+"EZChordGuide.UntitledRecording" = "Unbenannte Aufnahme";

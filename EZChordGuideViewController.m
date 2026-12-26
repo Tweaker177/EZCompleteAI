@@ -30,7 +30,7 @@ static const int kEZQualityTones[8][4] = {
     {0, 4, 8, -1}, {0, 5, 7, -1},
 };
 
-@interface EZChordGuideViewController () <UIDocumentPickerDelegate, UITextFieldDelegate, UITextViewDelegate, UIPickerViewDelegate, UIPickerViewDataSource>
+@interface EZChordGuideViewController () <UIDocumentPickerDelegate, UITextFieldDelegate, UITextViewDelegate, UIPickerViewDelegate, UIPickerViewDataSource, AVAudioRecorderDelegate>
 @property (nonatomic, strong) UIScrollView *scrollView;
 @property (nonatomic, strong) UIStackView *stack;
 @property (nonatomic, strong) UITextField *songField;
@@ -66,6 +66,24 @@ static const int kEZQualityTones[8][4] = {
 @property (nonatomic, assign) NSTimeInterval playStartedAt;
 @property (nonatomic, strong) NSTimer *tickTimer;
 @property (nonatomic, strong) AVAudioRecorder *recorder;
+@property (nonatomic, strong) UIButton *pickAudioButton;
+@property (nonatomic, strong) UIButton *recordButton;
+@property (nonatomic, strong) UIButton *analyzeButton;
+@property (nonatomic, strong) UIView *recordingPanel;
+@property (nonatomic, strong) UILabel *recordingStateLabel;
+@property (nonatomic, strong) UILabel *recordingTimerLabel;
+@property (nonatomic, strong) UIProgressView *recordingLevelView;
+@property (nonatomic, strong) UILabel *recordingLevelLabel;
+@property (nonatomic, strong) UILabel *recordingFileLabel;
+@property (nonatomic, strong) UIButton *recordPauseButton;
+@property (nonatomic, strong) NSTimer *recordTimer;
+@property (nonatomic, assign) BOOL recordStartPending;
+@property (nonatomic, assign) BOOL recordPaused;
+@property (nonatomic, assign) NSUInteger recordStartGeneration;
+@property (nonatomic, copy) NSString *recordingTitle;
+@property (nonatomic, copy) NSString *recordingFileTitle;
+@property (nonatomic, assign) float recordingPeakDB;
+@property (nonatomic, assign) float recordingDisplayLevel;
 @property (nonatomic, assign) BOOL analyzing;
 @property (nonatomic, assign) NSUInteger analysisGeneration;
 // Menu, Tuner, Chord Workshop, History
@@ -155,12 +173,103 @@ static const int kEZQualityTones[8][4] = {
     [self.stack addArrangedSubview:self.songField];
 
     UIStackView *pickRow = [self rowStack];
-    [pickRow addArrangedSubview:[self button:EZCG(@"EZChordGuide.PickAudio", @"Pick Audio")
-                                      action:@selector(pickAudio)]];
-    [pickRow addArrangedSubview:[self button:EZCG(@"EZChordGuide.Record", @"Record")
-                                      action:@selector(toggleRecord)]];
+    self.pickAudioButton = [self button:EZCG(@"EZChordGuide.PickAudio", @"Pick Audio")
+                                 action:@selector(pickAudio)];
+    [pickRow addArrangedSubview:self.pickAudioButton];
+    self.recordButton = [self button:EZCG(@"EZChordGuide.Record", @"Record")
+                              action:@selector(toggleRecord)];
+    [pickRow addArrangedSubview:self.recordButton];
     [self.stack addArrangedSubview:pickRow];
     self.fileLabel = [self addLabel:@"" size:13 color:[EZTheme secondaryTextColor]];
+
+    // Recording is never silent or invisible: while it runs (or is
+    // paused) this panel stays under the Record button with a pulsing
+    // state, elapsed time, live input level, the exact destination
+    // filename, and Pause/Resume + Stop controls.
+    self.recordingPanel = [[UIView alloc] init];
+    self.recordingPanel.backgroundColor = [EZTheme cardColor];
+    self.recordingPanel.layer.cornerRadius = 14;
+    self.recordingPanel.layer.borderWidth = 1;
+    self.recordingPanel.layer.borderColor =
+        [UIColor systemRedColor].CGColor;
+    self.recordingPanel.hidden = YES;
+    UIStackView *recordingStack = [[UIStackView alloc] init];
+    recordingStack.axis = UILayoutConstraintAxisVertical;
+    recordingStack.spacing = 10;
+    recordingStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.recordingPanel addSubview:recordingStack];
+    [NSLayoutConstraint activateConstraints:@[
+        [recordingStack.topAnchor
+            constraintEqualToAnchor:self.recordingPanel.topAnchor constant:14],
+        [recordingStack.bottomAnchor
+            constraintEqualToAnchor:self.recordingPanel.bottomAnchor constant:-14],
+        [recordingStack.leadingAnchor
+            constraintEqualToAnchor:self.recordingPanel.leadingAnchor constant:14],
+        [recordingStack.trailingAnchor
+            constraintEqualToAnchor:self.recordingPanel.trailingAnchor constant:-14],
+    ]];
+    UIStackView *recordingStateRow = [self rowStack];
+    self.recordingStateLabel = [[UILabel alloc] init];
+    self.recordingStateLabel.font = [UIFont boldSystemFontOfSize:20];
+    self.recordingStateLabel.textColor = [UIColor systemRedColor];
+    self.recordingStateLabel.numberOfLines = 0;
+    [recordingStateRow addArrangedSubview:self.recordingStateLabel];
+    self.recordingTimerLabel = [[UILabel alloc] init];
+    self.recordingTimerLabel.font =
+        [UIFont monospacedDigitSystemFontOfSize:24 weight:UIFontWeightBold];
+    self.recordingTimerLabel.textColor = [EZTheme primaryTextColor];
+    self.recordingTimerLabel.textAlignment = NSTextAlignmentRight;
+    self.recordingTimerLabel.text = @"0:00.0";
+    [recordingStateRow addArrangedSubview:self.recordingTimerLabel];
+    [recordingStack addArrangedSubview:recordingStateRow];
+
+    UILabel *inputLevelLabel = [[UILabel alloc] init];
+    inputLevelLabel.text = EZCG(@"EZChordGuide.RecordInputLevel",
+                                @"Input level");
+    inputLevelLabel.font = [UIFont boldSystemFontOfSize:13];
+    inputLevelLabel.textColor = [EZTheme goldColor];
+    [recordingStack addArrangedSubview:inputLevelLabel];
+    self.recordingLevelView =
+        [[UIProgressView alloc] initWithProgressViewStyle:
+            UIProgressViewStyleDefault];
+    self.recordingLevelView.trackTintColor = [EZTheme hairlineColor];
+    self.recordingLevelView.progressTintColor = [UIColor systemGreenColor];
+    self.recordingLevelView.progress = 0;
+    [self.recordingLevelView.heightAnchor
+        constraintEqualToConstant:12].active = YES;
+    [recordingStack addArrangedSubview:self.recordingLevelView];
+    self.recordingLevelLabel = [[UILabel alloc] init];
+    self.recordingLevelLabel.font = [UIFont systemFontOfSize:15];
+    self.recordingLevelLabel.textColor = [EZTheme primaryTextColor];
+    self.recordingLevelLabel.numberOfLines = 0;
+    [recordingStack addArrangedSubview:self.recordingLevelLabel];
+    self.recordingFileLabel = [[UILabel alloc] init];
+    self.recordingFileLabel.font = [UIFont systemFontOfSize:13];
+    self.recordingFileLabel.textColor = [EZTheme secondaryTextColor];
+    self.recordingFileLabel.numberOfLines = 0;
+    [recordingStack addArrangedSubview:self.recordingFileLabel];
+
+    UIStackView *recordingButtonRow = [self rowStack];
+    self.recordPauseButton =
+        [self button:[@"❚❚ " stringByAppendingString:
+                         EZCG(@"EZChordGuide.Pause", @"Pause")]
+              action:@selector(pauseResumeGuideRecording)];
+    self.recordPauseButton.titleLabel.numberOfLines = 2;
+    self.recordPauseButton.titleLabel.lineBreakMode =
+        NSLineBreakByWordWrapping;
+    [recordingButtonRow addArrangedSubview:self.recordPauseButton];
+    UIButton *recordStopButton =
+        [self button:EZCG(@"EZChordGuide.RecordStop", @"■ Stop")
+              action:@selector(stopGuideRecording)];
+    recordStopButton.backgroundColor = [UIColor systemRedColor];
+    [recordStopButton setTitleColor:[UIColor whiteColor]
+                           forState:UIControlStateNormal];
+    recordStopButton.titleLabel.numberOfLines = 2;
+    recordStopButton.titleLabel.lineBreakMode =
+        NSLineBreakByWordWrapping;
+    [recordingButtonRow addArrangedSubview:recordStopButton];
+    [recordingStack addArrangedSubview:recordingButtonRow];
+    [self.stack addArrangedSubview:self.recordingPanel];
 
     [self addLabel:EZCG(@"EZChordGuide.Instrument", @"Instrument") size:13 color:[EZTheme goldColor]];
     self.instrumentControl = [[UISegmentedControl alloc] initWithItems:@[
@@ -241,11 +350,13 @@ static const int kEZQualityTones[8][4] = {
     [whisperRow addArrangedSubview:self.whisperSwitch];
     [self.stack addArrangedSubview:whisperRow];
 
-    UIButton *analyze = [self button:EZCG(@"EZChordGuide.MakeGuide", @"Make My Guide")
+    self.analyzeButton = [self button:EZCG(@"EZChordGuide.MakeGuide", @"Make My Guide")
                                action:@selector(analyzeTapped)];
-    [analyze setBackgroundImage:[EZTheme primaryGradientImage] forState:UIControlStateNormal];
-    [analyze setTitleColor:[EZTheme userBubbleTextColor] forState:UIControlStateNormal];
-    [self.stack addArrangedSubview:analyze];
+    [self.analyzeButton setBackgroundImage:[EZTheme primaryGradientImage]
+                                  forState:UIControlStateNormal];
+    [self.analyzeButton setTitleColor:[EZTheme userBubbleTextColor]
+                             forState:UIControlStateNormal];
+    [self.stack addArrangedSubview:self.analyzeButton];
     self.statusLabel = [self addLabel:@"" size:13 color:[EZTheme secondaryTextColor]];
 
     self.nowChordLabel = [self addLabel:@"" size:34 color:[EZTheme goldColor]];
@@ -313,8 +424,9 @@ static const int kEZQualityTones[8][4] = {
         [self stopPlayback];
         [self stopTuner];
         [self.hitPlayer stop];
-        [self.recorder stop];
-        self.recorder = nil;
+        // Closing finalizes the take into recorded_audio instead of
+        // abandoning it in a temporary file.
+        [self finishGuideRecordingLoadAsCurrent:NO];
         [self.tickTimer invalidate];
         [[AVAudioSession sharedInstance] setActive:NO
             withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
@@ -345,6 +457,10 @@ static const int kEZQualityTones[8][4] = {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     [button setTitle:title forState:UIControlStateNormal];
     [button setTitleColor:[EZTheme goldColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor whiteColor]
+                 forState:UIControlStateHighlighted];
+    [button setTitleColor:[EZTheme secondaryTextColor]
+                 forState:UIControlStateDisabled];
     button.titleLabel.font = [UIFont boldSystemFontOfSize:16];
     button.titleLabel.textAlignment = NSTextAlignmentCenter;
     button.backgroundColor = [EZTheme cardColor];
@@ -353,7 +469,29 @@ static const int kEZQualityTones[8][4] = {
     button.layer.borderColor = [EZTheme hairlineColor].CGColor;
     [button.heightAnchor constraintEqualToConstant:50].active = YES;
     [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    // A press must be visible before the action lands: the button
+    // visibly depresses on touch-down and springs back on release.
+    [button addTarget:self action:@selector(buttonTouchDown:)
+     forControlEvents:UIControlEventTouchDown];
+    [button addTarget:self action:@selector(buttonTouchUp:)
+     forControlEvents:(UIControlEventTouchUpInside |
+                       UIControlEventTouchUpOutside |
+                       UIControlEventTouchCancel)];
     return button;
+}
+
+- (void)buttonTouchDown:(UIButton *)sender {
+    [UIView animateWithDuration:0.08 animations:^{
+        sender.transform = CGAffineTransformMakeScale(0.97, 0.97);
+        sender.alpha = 0.82;
+    }];
+}
+
+- (void)buttonTouchUp:(UIButton *)sender {
+    [UIView animateWithDuration:0.14 animations:^{
+        sender.transform = CGAffineTransformIdentity;
+        sender.alpha = sender.enabled ? 1.0 : 0.45;
+    }];
 }
 
 - (void)styleSegmented:(UISegmentedControl *)control {
@@ -371,8 +509,7 @@ static const int kEZQualityTones[8][4] = {
     [self stopPlayback];
     [self stopTuner];
     [self.hitPlayer stop];
-    [self.recorder stop];
-    self.recorder = nil;
+    [self finishGuideRecordingLoadAsCurrent:NO];
     [[AVAudioSession sharedInstance] setActive:NO
         withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
               error:nil];
@@ -403,6 +540,7 @@ static const int kEZQualityTones[8][4] = {
 #pragma mark - Input
 
 - (void)pickAudio {
+    if ([self guideRecordingActive]) return;
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
         initForOpeningContentTypes:@[UTTypeAudio, UTTypeMovie] asCopy:YES];
     picker.delegate = self;
@@ -417,6 +555,14 @@ static const int kEZQualityTones[8][4] = {
 }
 
 - (void)setAudioURL:(NSURL *)url {
+    [self setAudioURL:url
+          displayName:url.lastPathComponent
+            songTitle:url.lastPathComponent.stringByDeletingPathExtension];
+}
+
+- (void)setAudioURL:(NSURL *)url
+        displayName:(NSString *)displayName
+          songTitle:(NSString *)songTitle {
     [NSObject cancelPreviousPerformRequestsWithTarget:self
                                              selector:@selector(saveCurrentGuideToHistory)
                                                object:nil];
@@ -428,12 +574,12 @@ static const int kEZQualityTones[8][4] = {
     self.analysisGeneration++;
     self.analyzing = NO;
     _audioURL = url;
-    self.fileLabel.text = url.lastPathComponent;
+    self.fileLabel.text = displayName;
     // A newly picked/recorded song is a new guide: always take its
     // name. Keeping the previous song's title made every History
     // entry carry the first song's name, so new entries looked like
     // they had replaced the ones before them.
-    self.songField.text = url.lastPathComponent.stringByDeletingPathExtension;
+    self.songField.text = songTitle;
     self.segments = nil;
     self.lyricLines = nil;
     self.guideView.text = @"";
@@ -444,54 +590,458 @@ static const int kEZQualityTones[8][4] = {
     [self stopPlayback];
 }
 
+#pragma mark - Guide recording
+
+- (BOOL)guideRecordingActive {
+    return self.recordStartPending || self.recorder != nil;
+}
+
+- (NSString *)formattedRecordingTime:(NSTimeInterval)seconds {
+    if (!isfinite(seconds) || seconds < 0) seconds = 0;
+    NSInteger whole = (NSInteger)floor(seconds);
+    NSInteger tenths = (NSInteger)floor((seconds - whole) * 10.0);
+    if (tenths > 9) tenths = 9;
+    return [NSString stringWithFormat:@"%ld:%02ld.%ld",
+        (long)(whole / 60), (long)(whole % 60), (long)tenths];
+}
+
+- (NSString *)sanitizedRecordingTitle:(NSString *)title {
+    NSString *trimmed =
+        [title stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (!trimmed.length) return @"";
+    NSCharacterSet *unsafe =
+        [NSCharacterSet characterSetWithCharactersInString:@"/:\\?%*|\"<>"];
+    NSArray<NSString *> *parts =
+        [trimmed componentsSeparatedByCharactersInSet:unsafe];
+    NSString *clean = [parts componentsJoinedByString:@" "];
+    clean = [[clean componentsSeparatedByCharactersInSet:
+                 [NSCharacterSet whitespaceAndNewlineCharacterSet]]
+                componentsJoinedByString:@" "];
+    while ([clean containsString:@"  "]) {
+        clean = [clean stringByReplacingOccurrencesOfString:@"  "
+                                                 withString:@" "];
+    }
+    clean = [clean stringByTrimmingCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    // The date/time suffix still has to fit in a filesystem filename;
+    // the full title remains in the song field and History.
+    if (clean.length > 100) {
+        NSRange range = [clean rangeOfComposedCharacterSequencesForRange:
+                            NSMakeRange(0, 100)];
+        clean = [[clean substringWithRange:range]
+            stringByTrimmingCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    }
+    return clean;
+}
+
+- (nullable NSURL *)newGuideRecordingURLForTitle:(NSString *)title
+                                            date:(NSDate *)date {
+    NSURL *documents = [[NSFileManager defaultManager]
+        URLsForDirectory:NSDocumentDirectory
+               inDomains:NSUserDomainMask].firstObject;
+    if (!documents) return nil;
+    NSURL *folder = [documents URLByAppendingPathComponent:@"recorded_audio"
+                                                isDirectory:YES];
+    NSError *error = nil;
+    if (![[NSFileManager defaultManager]
+            createDirectoryAtURL:folder
+     withIntermediateDirectories:YES
+                      attributes:nil
+                           error:&error]) {
+        return nil;
+    }
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    formatter.locale = [NSLocale currentLocale];
+    formatter.dateStyle = NSDateFormatterMediumStyle;
+    formatter.timeStyle = NSDateFormatterShortStyle;
+    NSString *stamp = [formatter stringFromDate:date];
+    stamp = [stamp stringByReplacingOccurrencesOfString:@"/"
+                                             withString:@"-"];
+    stamp = [stamp stringByReplacingOccurrencesOfString:@":"
+                                             withString:@"."];
+    NSString *baseTitle = title.length ? title :
+        EZCG(@"EZChordGuide.UntitledRecording", @"Untitled Recording");
+    NSString *base = [NSString stringWithFormat:@"%@ — %@",
+                         baseTitle, stamp];
+    NSURL *url = [[folder URLByAppendingPathComponent:base]
+                     URLByAppendingPathExtension:@"m4a"];
+    NSInteger suffix = 2;
+    while ([[NSFileManager defaultManager] fileExistsAtPath:url.path]) {
+        NSString *uniqueBase =
+            [NSString stringWithFormat:@"%@ %ld", base, (long)suffix++];
+        url = [[folder URLByAppendingPathComponent:uniqueBase]
+                  URLByAppendingPathExtension:@"m4a"];
+    }
+    return url;
+}
+
+- (void)updateGuideRecordingUI {
+    BOOL starting = self.recordStartPending;
+    BOOL recording = self.recorder.isRecording;
+    BOOL paused = self.recorder != nil && self.recordPaused;
+    BOOL active = starting || self.recorder != nil;
+
+    self.recordingPanel.hidden = !active;
+    self.pickAudioButton.enabled = !active;
+    self.pickAudioButton.alpha = active ? 0.45 : 1.0;
+    self.analyzeButton.enabled = !active;
+    self.analyzeButton.alpha = active ? 0.45 : 1.0;
+    self.playButton.enabled = !active;
+    self.playButton.alpha = active ? 0.45 : 1.0;
+    self.songField.enabled = !active;
+    self.navigationItem.rightBarButtonItem.enabled = !active;
+
+    self.recordButton.enabled = !starting;
+    self.recordButton.alpha = starting ? 0.45 : 1.0;
+    [self.recordButton setBackgroundImage:nil
+                                 forState:UIControlStateNormal];
+    if (starting) {
+        [self.recordButton
+            setTitle:EZCG(@"EZChordGuide.RecordStarting", @"Starting…")
+            forState:UIControlStateNormal];
+        self.recordButton.backgroundColor = [EZTheme cardColor];
+        [self.recordButton setTitleColor:[EZTheme goldColor]
+                                forState:UIControlStateNormal];
+        self.recordingStateLabel.text =
+            EZCG(@"EZChordGuide.RecordStarting", @"Starting…");
+        self.recordingStateLabel.textColor = [EZTheme goldColor];
+    } else if (recording) {
+        [self.recordButton
+            setTitle:EZCG(@"EZChordGuide.RecordStop", @"■ Stop")
+            forState:UIControlStateNormal];
+        self.recordButton.backgroundColor = [UIColor systemRedColor];
+        [self.recordButton setTitleColor:[UIColor whiteColor]
+                                forState:UIControlStateNormal];
+        self.recordingStateLabel.text =
+            EZCG(@"EZChordGuide.RecordingNow", @"● Recording");
+        self.recordingStateLabel.textColor = [UIColor systemRedColor];
+    } else if (paused) {
+        [self.recordButton
+            setTitle:EZCG(@"EZChordGuide.RecordResume", @"▶ Resume")
+            forState:UIControlStateNormal];
+        self.recordButton.backgroundColor = [EZTheme goldColor];
+        [self.recordButton setTitleColor:[EZTheme userBubbleTextColor]
+                                forState:UIControlStateNormal];
+        self.recordingStateLabel.text =
+            EZCG(@"EZChordGuide.RecordingPaused", @"❚❚ Paused");
+        self.recordingStateLabel.textColor = [EZTheme goldColor];
+    } else {
+        [self.recordButton
+            setTitle:EZCG(@"EZChordGuide.Record", @"Record")
+            forState:UIControlStateNormal];
+        self.recordButton.backgroundColor = [EZTheme cardColor];
+        [self.recordButton setTitleColor:[EZTheme goldColor]
+                                forState:UIControlStateNormal];
+    }
+
+    [self.recordPauseButton
+        setTitle:(paused
+            ? EZCG(@"EZChordGuide.RecordResume", @"▶ Resume")
+            : [@"❚❚ " stringByAppendingString:
+                  EZCG(@"EZChordGuide.Pause", @"Pause")])
+        forState:UIControlStateNormal];
+    self.recordPauseButton.enabled = recording || paused;
+    self.recordPauseButton.alpha =
+        self.recordPauseButton.enabled ? 1.0 : 0.45;
+
+    [self.recordingStateLabel.layer removeAllAnimations];
+    self.recordingStateLabel.alpha = 1.0;
+    if (recording) {
+        [UIView animateWithDuration:0.55
+                              delay:0
+                            options:(UIViewAnimationOptionAutoreverse |
+                                     UIViewAnimationOptionRepeat |
+                                     UIViewAnimationOptionAllowUserInteraction)
+                         animations:^{
+            self.recordingStateLabel.alpha = 0.35;
+        } completion:nil];
+    }
+    if (self.recorder) {
+        self.recordingTimerLabel.text =
+            [self formattedRecordingTime:self.recorder.currentTime];
+        NSString *saving = [NSString stringWithFormat:
+            EZCG(@"EZChordGuide.RecordSavingTo",
+                 @"Saving to recorded_audio/%@"),
+            self.recorder.url.lastPathComponent];
+        self.recordingFileLabel.text = saving;
+        self.fileLabel.text = saving;
+    }
+}
+
+- (void)startGuideRecordingTimer {
+    [self.recordTimer invalidate];
+    self.recordTimer =
+        [NSTimer scheduledTimerWithTimeInterval:0.1
+                                         target:self
+                                       selector:@selector(guideRecordingTick)
+                                       userInfo:nil
+                                        repeats:YES];
+    [[NSRunLoop mainRunLoop] addTimer:self.recordTimer
+                              forMode:NSRunLoopCommonModes];
+    [self guideRecordingTick];
+}
+
+- (void)guideRecordingTick {
+    if (!self.recorder) return;
+    self.recordingTimerLabel.text =
+        [self formattedRecordingTime:self.recorder.currentTime];
+    if (!self.recorder.isRecording) return;
+    [self.recorder updateMeters];
+    float average = [self.recorder averagePowerForChannel:0];
+    float peak = [self.recorder peakPowerForChannel:0];
+    if (!isfinite(average)) average = -160.0f;
+    if (!isfinite(peak)) peak = -160.0f;
+    // Peak-hold with decay: the meter answers "how loud was that
+    // hit?" without flickering back to zero between strums.
+    self.recordingPeakDB = MAX(peak, self.recordingPeakDB - 1.5f);
+    float normalized = (self.recordingPeakDB + 60.0f) / 60.0f;
+    normalized = MAX(0.0f, MIN(1.0f, normalized));
+    self.recordingDisplayLevel =
+        MAX(normalized, self.recordingDisplayLevel * 0.82f);
+    [self.recordingLevelView setProgress:self.recordingDisplayLevel
+                                animated:NO];
+    self.recordingLevelView.accessibilityValue =
+        [NSString stringWithFormat:@"%ld%%",
+            (long)lroundf(self.recordingDisplayLevel * 100.0f)];
+
+    NSString *levelText = nil;
+    UIColor *levelColor = nil;
+    if (peak >= -1.0f) {
+        levelText = EZCG(@"EZChordGuide.RecordLevelClipping",
+            @"Clipping — move back or play softer");
+        levelColor = [UIColor systemRedColor];
+    } else if (average > -12.0f || peak > -3.0f) {
+        levelText = EZCG(@"EZChordGuide.RecordLevelTooLoud",
+            @"Too loud — move back or play softer");
+        levelColor = [UIColor systemOrangeColor];
+    } else if (peak < -24.0f) {
+        levelText = EZCG(@"EZChordGuide.RecordLevelTooQuiet",
+            @"Too quiet — move closer or play louder");
+        levelColor = [EZTheme goldColor];
+    } else {
+        levelText = EZCG(@"EZChordGuide.RecordLevelGood",
+            @"Good level");
+        levelColor = [UIColor systemGreenColor];
+    }
+    self.recordingLevelLabel.text =
+        [NSString stringWithFormat:@"%@ · %.0f dB", levelText,
+            MAX(-60.0f, peak)];
+    self.recordingLevelLabel.textColor = levelColor;
+    self.recordingLevelView.progressTintColor = levelColor;
+}
+
 - (void)toggleRecord {
+    if (self.recordStartPending) return;
     if (self.recorder.isRecording) {
-        [self.recorder stop];
-        NSURL *url = self.recorder.url;
-        self.recorder = nil;
-        [self setAudioURL:url];
-        self.statusLabel.text = EZCG(@"EZChordGuide.Recorded", @"Recording saved — tap Make My Guide.");
+        [self finishGuideRecordingLoadAsCurrent:YES];
         return;
     }
+    if (self.recorder && self.recordPaused) {
+        [self pauseResumeGuideRecording];
+        return;
+    }
+    [self.view endEditing:YES];
+    [self stopPlayback];
+    [self stopTuner];
+    [self.hitPlayer stop];
+    self.recordStartPending = YES;
+    NSUInteger startGeneration = ++self.recordStartGeneration;
+    self.recordingTitle =
+        [self.songField.text stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    self.recordingFileTitle =
+        [self sanitizedRecordingTitle:self.recordingTitle];
+    self.recordingTimerLabel.text = @"0:00.0";
+    self.recordingLevelView.progress = 0;
+    self.recordingDisplayLevel = 0;
+    self.recordingPeakDB = -160.0f;
+    self.recordingLevelLabel.text = @"";
+    self.recordingFileLabel.text = @"";
+    [self updateGuideRecordingUI];
+
     AVAudioSession *session = [AVAudioSession sharedInstance];
+    __weak typeof(self) weakSelf = self;
     [session requestRecordPermission:^(BOOL granted) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            // The callback can land after the screen is gone; never
-            // start recording on a dismissed controller.
-            if (self.isBeingDismissed || !self.view.window) return;
-            if (!granted) {
-                self.statusLabel.text = EZCG(@"EZChordGuide.MicDenied",
-                    @"Microphone permission is off for EZCompleteAI in Settings.");
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            // The callback can land after the screen/tab changed;
+            // never start recording behind another surface.
+            if (startGeneration != strongSelf.recordStartGeneration ||
+                strongSelf.isBeingDismissed ||
+                !strongSelf.view.window ||
+                strongSelf.selectedTab != 0) {
+                strongSelf.recordStartPending = NO;
+                [strongSelf updateGuideRecordingUI];
                 return;
             }
-            [session setCategory:AVAudioSessionCategoryPlayAndRecord
-                            mode:AVAudioSessionModeDefault options:0 error:nil];
-            [session setActive:YES error:nil];
-            NSString *name = [NSString stringWithFormat:@"chord-guide-%@.m4a",
-                @((long)[NSDate date].timeIntervalSince1970)];
-            NSURL *url = [NSURL fileURLWithPath:
-                [NSTemporaryDirectory() stringByAppendingPathComponent:name]];
+            if (!granted) {
+                strongSelf.recordStartPending = NO;
+                [strongSelf updateGuideRecordingUI];
+                strongSelf.statusLabel.text =
+                    EZCG(@"EZChordGuide.MicDenied",
+                        @"Microphone permission is off for EZCompleteAI in Settings.");
+                return;
+            }
+            NSError *error = nil;
+            if (![session setCategory:AVAudioSessionCategoryPlayAndRecord
+                                 mode:AVAudioSessionModeDefault
+                              options:AVAudioSessionCategoryOptionDefaultToSpeaker
+                                error:&error] ||
+                ![session setActive:YES error:&error]) {
+                strongSelf.recordStartPending = NO;
+                [strongSelf updateGuideRecordingUI];
+                strongSelf.statusLabel.text =
+                    EZCG(@"EZChordGuide.RecordFailed",
+                        @"Recording could not start. Check microphone permission and try again.");
+                return;
+            }
+            NSURL *url = [strongSelf
+                newGuideRecordingURLForTitle:strongSelf.recordingFileTitle
+                                        date:[NSDate date]];
             NSDictionary *settings = @{
                 AVFormatIDKey: @(kAudioFormatMPEG4AAC),
-                AVSampleRateKey: @44100, AVNumberOfChannelsKey: @1,
+                AVSampleRateKey: @44100,
+                AVNumberOfChannelsKey: @1,
+                AVEncoderBitRateKey: @128000,
+                AVEncoderAudioQualityKey: @(AVAudioQualityHigh),
             };
-            self.recorder = [[AVAudioRecorder alloc] initWithURL:url settings:settings error:nil];
-            if (!self.recorder || ![self.recorder record]) {
-                self.recorder = nil;
-                self.statusLabel.text = EZCG(@"EZChordGuide.MicDenied",
-                    @"Microphone permission is off for EZCompleteAI in Settings.");
+            AVAudioRecorder *recorder = url
+                ? [[AVAudioRecorder alloc] initWithURL:url
+                                              settings:settings
+                                                 error:&error]
+                : nil;
+            recorder.delegate = strongSelf;
+            recorder.meteringEnabled = YES;
+            if (!recorder || ![recorder prepareToRecord] ||
+                ![recorder record]) {
+                strongSelf.recordStartPending = NO;
+                strongSelf.recorder = nil;
+                strongSelf.recordPaused = NO;
+                [strongSelf updateGuideRecordingUI];
+                strongSelf.statusLabel.text =
+                    EZCG(@"EZChordGuide.RecordFailed",
+                        @"Recording could not start. Check microphone permission and try again.");
                 return;
             }
-            self.statusLabel.text = EZCG(@"EZChordGuide.Recording",
-                @"Recording… tap Record again to stop.");
+            strongSelf.recorder = recorder;
+            strongSelf.recordPaused = NO;
+            strongSelf.recordStartPending = NO;
+            strongSelf.recordingPeakDB = -160.0f;
+            strongSelf.recordingDisplayLevel = 0;
+            [strongSelf updateGuideRecordingUI];
+            [strongSelf startGuideRecordingTimer];
+            strongSelf.statusLabel.text =
+                EZCG(@"EZChordGuide.RecordingNow", @"● Recording");
         });
     }];
+}
+
+- (void)pauseResumeGuideRecording {
+    if (!self.recorder) return;
+    if (self.recorder.isRecording) {
+        [self.recorder pause];
+        self.recordPaused = YES;
+        [self.recordTimer invalidate];
+        self.recordTimer = nil;
+        [self guideRecordingTick];
+        self.recordingLevelLabel.text =
+            EZCG(@"EZChordGuide.RecordingPaused", @"❚❚ Paused");
+        self.recordingLevelLabel.textColor = [EZTheme goldColor];
+        self.statusLabel.text =
+            EZCG(@"EZChordGuide.RecordingPaused", @"❚❚ Paused");
+    } else if (self.recordPaused) {
+        NSError *error = nil;
+        AVAudioSession *session = [AVAudioSession sharedInstance];
+        if (![session setCategory:AVAudioSessionCategoryPlayAndRecord
+                             mode:AVAudioSessionModeDefault
+                          options:AVAudioSessionCategoryOptionDefaultToSpeaker
+                            error:&error] ||
+            ![session setActive:YES error:&error] ||
+            ![self.recorder record]) {
+            self.statusLabel.text =
+                EZCG(@"EZChordGuide.RecordFailed",
+                    @"Recording could not start. Check microphone permission and try again.");
+            return;
+        }
+        self.recordPaused = NO;
+        self.recordingPeakDB = -160.0f;
+        self.recordingDisplayLevel = 0;
+        [self startGuideRecordingTimer];
+        self.statusLabel.text =
+            EZCG(@"EZChordGuide.RecordingNow", @"● Recording");
+    }
+    [self updateGuideRecordingUI];
+}
+
+- (void)stopGuideRecording {
+    [self finishGuideRecordingLoadAsCurrent:YES];
+}
+
+- (void)finishGuideRecordingLoadAsCurrent:(BOOL)loadAsCurrent {
+    self.recordStartGeneration++;
+    if (!self.recorder) {
+        self.recordStartPending = NO;
+        self.recordPaused = NO;
+        [self.recordTimer invalidate];
+        self.recordTimer = nil;
+        [self updateGuideRecordingUI];
+        return;
+    }
+    AVAudioRecorder *recorder = self.recorder;
+    NSURL *url = recorder.url;
+    NSTimeInterval duration = recorder.currentTime;
+    NSString *title = self.recordingTitle;
+    [recorder stop];
+    recorder.delegate = nil;
+    self.recorder = nil;
+    self.recordPaused = NO;
+    self.recordStartPending = NO;
+    [self.recordTimer invalidate];
+    self.recordTimer = nil;
+    [self updateGuideRecordingUI];
+
+    NSDictionary *attributes =
+        [[NSFileManager defaultManager] attributesOfItemAtPath:url.path
+                                                         error:nil];
+    unsigned long long fileSize = [attributes fileSize];
+    if (!loadAsCurrent) return;
+    if (!url || duration <= 0 || fileSize == 0) {
+        self.statusLabel.text =
+            EZCG(@"EZChordGuide.RecordFailed",
+                @"Recording could not start. Check microphone permission and try again.");
+        return;
+    }
+    NSString *songTitle = title.length ? title :
+        EZCG(@"EZChordGuide.UntitledRecording", @"Untitled Recording");
+    NSString *saved = [NSString stringWithFormat:
+        EZCG(@"EZChordGuide.RecordSavedTo",
+             @"Saved to recorded_audio/%@ · %@"),
+        url.lastPathComponent,
+        [self formattedRecordingTime:duration]];
+    [self setAudioURL:url displayName:saved songTitle:songTitle];
+    self.statusLabel.text =
+        EZCG(@"EZChordGuide.Recorded",
+             @"Recording saved — tap Make My Guide.");
+}
+
+- (void)audioRecorderEncodeErrorDidOccur:(AVAudioRecorder *)recorder
+                                   error:(NSError *)error {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (recorder != self.recorder) return;
+        [self finishGuideRecordingLoadAsCurrent:YES];
+        self.statusLabel.text =
+            EZCG(@"EZChordGuide.RecordFailed",
+                @"Recording could not start. Check microphone permission and try again.");
+    });
 }
 
 #pragma mark - Analysis (on-device chroma)
 
 - (void)analyzeTapped {
-    if (self.analyzing) return;
+    if (self.analyzing || [self guideRecordingActive]) return;
     if (!self.audioURL) {
         self.statusLabel.text = EZCG(@"EZChordGuide.PickFirst", @"Pick or record audio first.");
         return;
@@ -1267,6 +1817,12 @@ static const int kEZQualityTones[8][4] = {
 - (void)audioSessionInterrupted:(NSNotification *)note {
     NSNumber *type = note.userInfo[AVAudioSessionInterruptionTypeKey];
     if (type.unsignedIntegerValue != AVAudioSessionInterruptionTypeBegan) return;
+    if (self.recorder.isRecording) {
+        // Pause the take and say so; Resume continues the same file
+        // from the same elapsed time instead of silently losing the
+        // interruption gap or claiming to still be recording.
+        [self pauseResumeGuideRecording];
+    }
     if (self.tunerEngine) {
         // The engine stops itself; leaving the UI claiming to listen
         // over a dead engine strands the user until they re-tap.
@@ -1306,6 +1862,7 @@ static const int kEZQualityTones[8][4] = {
 }
 
 - (void)togglePlay {
+    if ([self guideRecordingActive]) return;
     if (self.playing) {
         [self.playerNode pause];
         self.playOffset = [self currentPlayTime];
@@ -1599,11 +2156,8 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         // Guide audio must not keep running behind the other tabs
         // (its controls are hidden, and play-along would bleed into
         // the tuner microphone).
-        if (self.recorder.isRecording) {
-            [self.recorder stop];
-            NSURL *url = self.recorder.url;
-            self.recorder = nil;
-            [self setAudioURL:url];
+        if (self.recorder || self.recordStartPending) {
+            [self finishGuideRecordingLoadAsCurrent:YES];
         }
         if (self.playing) [self togglePlay];
     }
@@ -2840,8 +3394,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     [self stopPlayback];
     [self stopTuner];
     [self.hitPlayer stop];
-    [self.recorder stop];
-    self.recorder = nil;
+    [self finishGuideRecordingLoadAsCurrent:NO];
     self.segments = nil;
     self.lyricLines = nil;
     self.currentHistoryID = guide[@"id"];
@@ -2982,6 +3535,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 #pragma mark - Export
 
 - (void)exportGuide {
+    if ([self guideRecordingActive]) return;
     NSString *text = [self guideText];
     if (!text.length) {
         self.statusLabel.text = EZCG(@"EZChordGuide.MakeFirst", @"Make the guide first.");
