@@ -3176,3 +3176,17 @@
 "EZChordGuide.HistorySaved" = "기록에 저장했습니다.";
 "EZChordGuide.HistorySavedAudio" = "저장된 오디오";
 "EZChordGuide.HistoryDeleteFailed" = "그 저장된 가이드를 삭제할 수 없습니다.";
+"EZChordGuide.RecordStop" = "■ 정지";
+"EZChordGuide.RecordResume" = "▶ 계속";
+"EZChordGuide.RecordingNow" = "● 녹음 중";
+"EZChordGuide.RecordingPaused" = "❚❚ 일시정지됨";
+"EZChordGuide.RecordStarting" = "시작 중…";
+"EZChordGuide.RecordInputLevel" = "입력 레벨";
+"EZChordGuide.RecordLevelTooQuiet" = "너무 작음 — 가까이 가거나 더 크게 연주하세요";
+"EZChordGuide.RecordLevelGood" = "좋은 레벨";
+"EZChordGuide.RecordLevelTooLoud" = "너무 큼 — 멀어지거나 더 부드럽게 연주하세요";
+"EZChordGuide.RecordLevelClipping" = "클리핑 — 멀어지거나 더 부드럽게 연주하세요";
+"EZChordGuide.RecordSavingTo" = "recorded_audio/%@에 저장 중";
+"EZChordGuide.RecordSavedTo" = "recorded_audio/%@ · %@에 저장됨";
+"EZChordGuide.RecordFailed" = "녹음을 시작할 수 없습니다. 마이크 권한을 확인하고 다시 시도하세요.";
+"EZChordGuide.UntitledRecording" = "제목 없는 녹음";

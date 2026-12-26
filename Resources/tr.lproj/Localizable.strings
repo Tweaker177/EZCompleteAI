@@ -3176,3 +3176,17 @@
 "EZChordGuide.HistorySaved" = "Geçmişe kaydedildi.";
 "EZChordGuide.HistorySavedAudio" = "Kaydedilmiş ses";
 "EZChordGuide.HistoryDeleteFailed" = "Bu kaydedilmiş kılavuz silinemedi.";
+"EZChordGuide.RecordStop" = "■ Durdur";
+"EZChordGuide.RecordResume" = "▶ Devam et";
+"EZChordGuide.RecordingNow" = "● Kaydediliyor";
+"EZChordGuide.RecordingPaused" = "❚❚ Duraklatıldı";
+"EZChordGuide.RecordStarting" = "Başlatılıyor…";
+"EZChordGuide.RecordInputLevel" = "Giriş seviyesi";
+"EZChordGuide.RecordLevelTooQuiet" = "Çok sessiz — yaklaşın veya daha yüksek çalın";
+"EZChordGuide.RecordLevelGood" = "İyi seviye";
+"EZChordGuide.RecordLevelTooLoud" = "Çok yüksek — uzaklaşın veya daha yumuşak çalın";
+"EZChordGuide.RecordLevelClipping" = "Kırpılma — uzaklaşın veya daha yumuşak çalın";
+"EZChordGuide.RecordSavingTo" = "recorded_audio/%@ konumuna kaydediliyor";
+"EZChordGuide.RecordSavedTo" = "recorded_audio/%@ · %@ konumuna kaydedildi";
+"EZChordGuide.RecordFailed" = "Kayıt başlatılamadı. Mikrofon iznini kontrol edip tekrar deneyin.";
+"EZChordGuide.UntitledRecording" = "Başlıksız Kayıt";

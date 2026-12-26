@@ -3161,3 +3161,17 @@
 "EZChordGuide.HistorySaved" = "履歴に保存しました。";
 "EZChordGuide.HistorySavedAudio" = "保存された音声";
 "EZChordGuide.HistoryDeleteFailed" = "その保存されたガイドを削除できませんでした。";
+"EZChordGuide.RecordStop" = "■ 停止";
+"EZChordGuide.RecordResume" = "▶ 再開";
+"EZChordGuide.RecordingNow" = "● 録音中";
+"EZChordGuide.RecordingPaused" = "❚❚ 一時停止中";
+"EZChordGuide.RecordStarting" = "開始中…";
+"EZChordGuide.RecordInputLevel" = "入力レベル";
+"EZChordGuide.RecordLevelTooQuiet" = "小さすぎます — 近づくか、もっと大きく演奏してください";
+"EZChordGuide.RecordLevelGood" = "良いレベル";
+"EZChordGuide.RecordLevelTooLoud" = "大きすぎます — 離れるか、もっと静かに演奏してください";
+"EZChordGuide.RecordLevelClipping" = "クリッピング — 離れるか、もっと静かに演奏してください";
+"EZChordGuide.RecordSavingTo" = "recorded_audio/%@ に保存中";
+"EZChordGuide.RecordSavedTo" = "recorded_audio/%@ · %@ に保存しました";
+"EZChordGuide.RecordFailed" = "録音を開始できませんでした。マイクの許可を確認して、もう一度お試しください。";
+"EZChordGuide.UntitledRecording" = "無題の録音";

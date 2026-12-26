@@ -3176,3 +3176,17 @@
 "EZChordGuide.HistorySaved" = "Disimpan ke Riwayat.";
 "EZChordGuide.HistorySavedAudio" = "Audio tersimpan";
 "EZChordGuide.HistoryDeleteFailed" = "Tidak dapat menghapus panduan tersimpan itu.";
+"EZChordGuide.RecordStop" = "■ Berhenti";
+"EZChordGuide.RecordResume" = "▶ Lanjutkan";
+"EZChordGuide.RecordingNow" = "● Merekam";
+"EZChordGuide.RecordingPaused" = "❚❚ Dijeda";
+"EZChordGuide.RecordStarting" = "Memulai…";
+"EZChordGuide.RecordInputLevel" = "Level masukan";
+"EZChordGuide.RecordLevelTooQuiet" = "Terlalu pelan — mendekat atau main lebih keras";
+"EZChordGuide.RecordLevelGood" = "Level bagus";
+"EZChordGuide.RecordLevelTooLoud" = "Terlalu keras — menjauh atau main lebih lembut";
+"EZChordGuide.RecordLevelClipping" = "Clipping — menjauh atau main lebih lembut";
+"EZChordGuide.RecordSavingTo" = "Menyimpan ke recorded_audio/%@";
+"EZChordGuide.RecordSavedTo" = "Tersimpan di recorded_audio/%@ · %@";
+"EZChordGuide.RecordFailed" = "Perekaman tidak dapat dimulai. Periksa izin mikrofon lalu coba lagi.";
+"EZChordGuide.UntitledRecording" = "Rekaman Tanpa Judul";

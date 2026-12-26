@@ -3161,3 +3161,17 @@
 "EZChordGuide.HistorySaved" = "تم الحفظ في السجل.";
 "EZChordGuide.HistorySavedAudio" = "الصوت المحفوظ";
 "EZChordGuide.HistoryDeleteFailed" = "تعذر حذف هذا الدليل المحفوظ.";
+"EZChordGuide.RecordStop" = "■ إيقاف";
+"EZChordGuide.RecordResume" = "▶ استئناف";
+"EZChordGuide.RecordingNow" = "● جارٍ التسجيل";
+"EZChordGuide.RecordingPaused" = "❚❚ متوقف مؤقتًا";
+"EZChordGuide.RecordStarting" = "جارٍ البدء…";
+"EZChordGuide.RecordInputLevel" = "مستوى الإدخال";
+"EZChordGuide.RecordLevelTooQuiet" = "هادئ جدًا — اقترب أو اعزف بصوت أعلى";
+"EZChordGuide.RecordLevelGood" = "مستوى جيد";
+"EZChordGuide.RecordLevelTooLoud" = "عالٍ جدًا — ابتعد أو اعزف بهدوء أكثر";
+"EZChordGuide.RecordLevelClipping" = "تشويش — ابتعد أو اعزف بهدوء أكثر";
+"EZChordGuide.RecordSavingTo" = "يتم الحفظ في recorded_audio/%@";
+"EZChordGuide.RecordSavedTo" = "تم الحفظ في recorded_audio/%@ · %@";
+"EZChordGuide.RecordFailed" = "تعذر بدء التسجيل. تحقق من إذن الميكروفون وحاول مرة أخرى.";
+"EZChordGuide.UntitledRecording" = "تسجيل بدون عنوان";

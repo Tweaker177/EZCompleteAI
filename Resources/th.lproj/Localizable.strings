@@ -3161,3 +3161,17 @@
 "EZChordGuide.HistorySaved" = "บันทึกไปยังประวัติแล้ว";
 "EZChordGuide.HistorySavedAudio" = "เสียงที่บันทึกไว้";
 "EZChordGuide.HistoryDeleteFailed" = "ลบคู่มือที่บันทึกไว้นั้นไม่ได้";
+"EZChordGuide.RecordStop" = "■ หยุด";
+"EZChordGuide.RecordResume" = "▶ ดำเนินต่อ";
+"EZChordGuide.RecordingNow" = "● กำลังบันทึก";
+"EZChordGuide.RecordingPaused" = "❚❚ หยุดชั่วคราว";
+"EZChordGuide.RecordStarting" = "กำลังเริ่ม…";
+"EZChordGuide.RecordInputLevel" = "ระดับอินพุต";
+"EZChordGuide.RecordLevelTooQuiet" = "เบาเกินไป — ขยับเข้าใกล้หรือเล่นดังขึ้น";
+"EZChordGuide.RecordLevelGood" = "ระดับดี";
+"EZChordGuide.RecordLevelTooLoud" = "ดังเกินไป — ขยับออกหรือเล่นเบาลง";
+"EZChordGuide.RecordLevelClipping" = "เสียงแตก — ขยับออกหรือเล่นเบาลง";
+"EZChordGuide.RecordSavingTo" = "กำลังบันทึกไปที่ recorded_audio/%@";
+"EZChordGuide.RecordSavedTo" = "บันทึกไปที่ recorded_audio/%@ · %@ แล้ว";
+"EZChordGuide.RecordFailed" = "เริ่มบันทึกไม่ได้ ตรวจสอบสิทธิ์ไมโครโฟนแล้วลองอีกครั้ง";
+"EZChordGuide.UntitledRecording" = "บันทึกเสียงไม่มีชื่อ";

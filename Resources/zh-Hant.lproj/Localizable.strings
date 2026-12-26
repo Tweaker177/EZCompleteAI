@@ -3176,3 +3176,17 @@
 "EZChordGuide.HistorySaved" = "已保存到歷史記錄。";
 "EZChordGuide.HistorySavedAudio" = "已保存的音訊";
 "EZChordGuide.HistoryDeleteFailed" = "無法刪除該保存的指南。";
+"EZChordGuide.RecordStop" = "■ 停止";
+"EZChordGuide.RecordResume" = "▶ 繼續";
+"EZChordGuide.RecordingNow" = "● 正在錄音";
+"EZChordGuide.RecordingPaused" = "❚❚ 已暫停";
+"EZChordGuide.RecordStarting" = "正在開始…";
+"EZChordGuide.RecordInputLevel" = "輸入電平";
+"EZChordGuide.RecordLevelTooQuiet" = "太小 — 靠近一些或演奏得更響";
+"EZChordGuide.RecordLevelGood" = "電平良好";
+"EZChordGuide.RecordLevelTooLoud" = "太大 — 遠離一些或演奏得更輕";
+"EZChordGuide.RecordLevelClipping" = "削波 — 遠離一些或演奏得更輕";
+"EZChordGuide.RecordSavingTo" = "正在儲存到 recorded_audio/%@";
+"EZChordGuide.RecordSavedTo" = "已儲存到 recorded_audio/%@ · %@";
+"EZChordGuide.RecordFailed" = "無法開始錄音。請檢查麥克風權限後重試。";
+"EZChordGuide.UntitledRecording" = "未命名錄音";
