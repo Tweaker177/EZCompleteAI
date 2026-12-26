@@ -1797,12 +1797,28 @@ static const int kEZQualityTones[8][4] = {
     self.timePitch.pitch = [self transpose] * 100;
     [self.engine attachNode:self.playerNode];
     [self.engine attachNode:self.timePitch];
+    // Both legs must carry the file's sample rate explicitly.
+    // Connecting timePitch -> mixer with format:nil leaves the
+    // unit's output bus at whatever rate it was created with (the
+    // session/hardware rate, e.g. 44.1 kHz), so a 48 kHz song is
+    // rendered as if its samples were 44.1 kHz: slower and about
+    // 1.5 semitones low at Key: original, masked by transposing
+    // +1. The mirror case (44.1 kHz file, 48 kHz route) plays
+    // sharp and fast. With the file rate on both legs, the mixer
+    // does the sample-rate conversion to the hardware. Stereo (or
+    // the file's own channel count when higher) so a mono
+    // recording does not force a mono mixer input; the player
+    // node adds channels when scheduling file segments.
+    AVAudioFormat *fileFormat = self.playFile.processingFormat;
+    AVAudioFormat *graphFormat = [[AVAudioFormat alloc]
+        initStandardFormatWithSampleRate:fileFormat.sampleRate
+                                channels:(AVAudioChannelCount)MAX(2u,
+                                    fileFormat.channelCount)];
+    if (!graphFormat) graphFormat = fileFormat;
     [self.engine connect:self.playerNode to:self.timePitch
-                   format:self.playFile.processingFormat];
-    // Let the mixer pick its own input format; forcing the file's
-    // format on the mixer connection can keep the engine from starting
-    // for files whose rate/channel count differ from the hardware.
-    [self.engine connect:self.timePitch to:self.engine.mainMixerNode format:nil];
+                   format:graphFormat];
+    [self.engine connect:self.timePitch to:self.engine.mainMixerNode
+                   format:graphFormat];
     if (![self.engine startAndReturnError:&error]) {
         [self stopPlayback];
         [self showPlaybackFailed];
