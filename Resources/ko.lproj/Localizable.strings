@@ -1508,6 +1508,8 @@
 "EZTTSEdit.Loop" = "반복";
 "EZTTSEdit.Off" = "끔";
 "EZTTSEdit.Selection" = "선택: %@ – %@ (%@)";
+"EZTTSEdit.SetStartMarker" = "시작 마커 설정";
+"EZTTSEdit.SetEndMarker" = "끝 마커 설정";
 "EZTTSEdit.BackgroundAudioSavesToThisClip" = "배경 오디오 — 이 클립에 저장";
 "EZTTSEdit.CouldNotRenderTheNewBackground" = "새 배경 레벨을 렌더링하지 못했습니다.";
 "EZTTSEdit.CouldnTUpdateBackgroundAudio" = "배경 오디오를 업데이트하지 못했습니다";

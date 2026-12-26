@@ -1508,6 +1508,8 @@
 "EZTTSEdit.Loop" = "循環";
 "EZTTSEdit.Off" = "關";
 "EZTTSEdit.Selection" = "選取：%@ – %@ (%@)";
+"EZTTSEdit.SetStartMarker" = "設定開始標記";
+"EZTTSEdit.SetEndMarker" = "設定結束標記";
 "EZTTSEdit.BackgroundAudioSavesToThisClip" = "背景音訊 — 儲存到此片段";
 "EZTTSEdit.CouldNotRenderTheNewBackground" = "無法算繪新的背景電平。";
 "EZTTSEdit.CouldnTUpdateBackgroundAudio" = "無法更新背景音訊";

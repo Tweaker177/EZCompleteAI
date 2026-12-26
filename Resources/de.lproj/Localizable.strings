@@ -1493,6 +1493,8 @@
 "EZTTSEdit.Loop" = "Loop";
 "EZTTSEdit.Off" = "Aus";
 "EZTTSEdit.Selection" = "Auswahl: %@ – %@ (%@)";
+"EZTTSEdit.SetStartMarker" = "Startmarke setzen";
+"EZTTSEdit.SetEndMarker" = "Endmarke setzen";
 "EZTTSEdit.BackgroundAudioSavesToThisClip" = "HINTERGRUNDAUDIO — WIRD IN DIESEM CLIP GESPEICHERT";
 "EZTTSEdit.CouldNotRenderTheNewBackground" = "Der neue Hintergrundpegel konnte nicht gerendert werden.";
 "EZTTSEdit.CouldnTUpdateBackgroundAudio" = "Hintergrundaudio konnte nicht aktualisiert werden";

@@ -1493,6 +1493,8 @@
 "EZTTSEdit.Loop" = "लूप";
 "EZTTSEdit.Off" = "बंद";
 "EZTTSEdit.Selection" = "चयन: %@ – %@ (%@)";
+"EZTTSEdit.SetStartMarker" = "प्रारंभ चिह्न लगाएँ";
+"EZTTSEdit.SetEndMarker" = "अंत चिह्न लगाएँ";
 "EZTTSEdit.BackgroundAudioSavesToThisClip" = "पृष्ठभूमि ऑडियो — इस क्लिप में सहेजता है";
 "EZTTSEdit.CouldNotRenderTheNewBackground" = "नया पृष्ठभूमि स्तर रेंडर नहीं हो सका।";
 "EZTTSEdit.CouldnTUpdateBackgroundAudio" = "पृष्ठभूमि ऑडियो अपडेट नहीं हो सका";

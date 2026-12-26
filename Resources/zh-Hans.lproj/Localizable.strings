@@ -1493,6 +1493,8 @@
 "EZTTSEdit.Loop" = "循环";
 "EZTTSEdit.Off" = "关";
 "EZTTSEdit.Selection" = "选择：%@ – %@ (%@)";
+"EZTTSEdit.SetStartMarker" = "设置开始标记";
+"EZTTSEdit.SetEndMarker" = "设置结束标记";
 "EZTTSEdit.BackgroundAudioSavesToThisClip" = "背景音频 — 保存到此片段";
 "EZTTSEdit.CouldNotRenderTheNewBackground" = "无法渲染新的背景电平。";
 "EZTTSEdit.CouldnTUpdateBackgroundAudio" = "无法更新背景音频";

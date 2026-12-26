@@ -1493,6 +1493,8 @@
 "EZTTSEdit.Loop" = "Loop";
 "EZTTSEdit.Off" = "Disattivato";
 "EZTTSEdit.Selection" = "Selezione: %@ – %@ (%@)";
+"EZTTSEdit.SetStartMarker" = "Segna inizio";
+"EZTTSEdit.SetEndMarker" = "Segna fine";
 "EZTTSEdit.BackgroundAudioSavesToThisClip" = "AUDIO DI SOTTOFONDO — SALVA IN QUESTA CLIP";
 "EZTTSEdit.CouldNotRenderTheNewBackground" = "Impossibile renderizzare il nuovo livello di sottofondo.";
 "EZTTSEdit.CouldnTUpdateBackgroundAudio" = "Impossibile aggiornare l'audio di sottofondo";

@@ -1493,6 +1493,8 @@
 "EZTTSEdit.Loop" = "Lặp";
 "EZTTSEdit.Off" = "Tắt";
 "EZTTSEdit.Selection" = "Vùng chọn: %@ – %@ (%@)";
+"EZTTSEdit.SetStartMarker" = "Đánh dấu đầu";
+"EZTTSEdit.SetEndMarker" = "Đánh dấu cuối";
 "EZTTSEdit.BackgroundAudioSavesToThisClip" = "ÂM THANH NỀN — LƯU VÀO ĐOẠN NÀY";
 "EZTTSEdit.CouldNotRenderTheNewBackground" = "Không thể kết xuất mức nền mới.";
 "EZTTSEdit.CouldnTUpdateBackgroundAudio" = "Không thể cập nhật âm thanh nền";

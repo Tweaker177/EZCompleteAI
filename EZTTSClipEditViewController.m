@@ -132,6 +132,11 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 @property (nonatomic, strong) UIButton *fadeInButton;
 @property (nonatomic, strong) UIButton *fadeOutButton;
 @property (nonatomic, strong) UIButton *loopButton;
+// Snap the green/red marker to the playhead — dragging a marker to an
+// exact spot heard during playback is guesswork; these set it exactly
+// where the playhead sits.
+@property (nonatomic, strong) UIButton *setStartMarkerButton;
+@property (nonatomic, strong) UIButton *setEndMarkerButton;
 // Loop mode: previews loop the current selection, and the range selector
 // draws a bar across the top connecting the handles.
 @property (nonatomic, assign) BOOL loopSelectionEnabled;
@@ -1424,6 +1429,20 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     [self.loopButton addTarget:self action:@selector(handleLoopTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:self.loopButton];
 
+    // Marker buttons stay visible like Loop: setting a marker at the
+    // playhead is how a selection gets made in the first place, so
+    // they cannot hide until a selection already exists. Green/red
+    // match the markers they move.
+    self.setStartMarkerButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.SetStartMarker", nil) systemImage:@"arrow.right.to.line" color:[UIColor systemGreenColor]];
+    self.setStartMarkerButton.hidden = NO;
+    [self.setStartMarkerButton addTarget:self action:@selector(handleSetStartMarkerTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.scrollView addSubview:self.setStartMarkerButton];
+
+    self.setEndMarkerButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.SetEndMarker", nil) systemImage:@"arrow.left.to.line" color:[UIColor systemRedColor]];
+    self.setEndMarkerButton.hidden = NO;
+    [self.setEndMarkerButton addTarget:self action:@selector(handleSetEndMarkerTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.scrollView addSubview:self.setEndMarkerButton];
+
     self.exportSpinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
     self.exportSpinner.hidesWhenStopped = YES;
     [self.scrollView addSubview:self.exportSpinner];
@@ -1599,6 +1618,48 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     config.baseBackgroundColor = [EZEditElectricBlue() colorWithAlphaComponent:self.loopSelectionEnabled ? 0.50 : 0.16];
     self.loopButton.configuration = config;
     self.loopButton.accessibilityValue = self.loopSelectionEnabled ? @"On" : NSLocalizedString(@"EZTTSEdit.Off", nil);
+}
+
+/// Where the playhead sits, as a clip fraction. The player's clock is
+/// the truth while one exists; before any preview the parked playhead
+/// on the waveform is.
+- (CGFloat)playheadFraction {
+    AVAudioPlayer *player = self.previewPlayer;
+    if (player && player.duration > 0) {
+        return MAX(0.0, MIN(1.0, (CGFloat)(player.currentTime / player.duration)));
+    }
+    return MAX(0.0, MIN(1.0, self.editWaveformView.progress));
+}
+
+/// Snap a marker to the playhead. Playback pauses in place first, so
+/// the marker lands on the exact spot that was just heard — the way a
+/// noise-only section gets bracketed for Capture Noise: play to where
+/// the noise starts, Set Start Marker, play to where it ends, Set End
+/// Marker. The range selector's own clamping keeps the markers from
+/// crossing, and the usual range-changed updates (selection label,
+/// action row, effects header, overdub punch-in) all follow.
+- (void)setMarkerAtPlayhead:(BOOL)isStart {
+    if (self.overdubRecorder.isRecording) return;
+    [self pausePreview];
+    CGFloat fraction = [self playheadFraction];
+    if (isStart) {
+        self.rangeSelector.startFraction = fraction;
+    } else {
+        self.rangeSelector.endFraction = fraction;
+    }
+    [self handleRangeChanged:self.rangeSelector];
+    [self updatePlayhead];
+    [self refreshTransportBar];
+    UINotificationFeedbackGenerator *feedback = [[UINotificationFeedbackGenerator alloc] init];
+    [feedback notificationOccurred:UINotificationFeedbackTypeSuccess];
+}
+
+- (void)handleSetStartMarkerTapped {
+    [self setMarkerAtPlayhead:YES];
+}
+
+- (void)handleSetEndMarkerTapped {
+    [self setMarkerAtPlayhead:NO];
 }
 
 - (void)startPlaybackTimer {
@@ -4726,7 +4787,15 @@ static const NSUInteger kEZNoiseHop = 512;
     self.rangeSelector.frame = self.editWaveformView.frame;
     y = CGRectGetMaxY(self.editWaveformView.frame) + 6;
     self.selectionTimeLabel.frame = CGRectMake(margin, y, width, 16);
-    y = CGRectGetMaxY(self.selectionTimeLabel.frame) + 12;
+    y = CGRectGetMaxY(self.selectionTimeLabel.frame) + 8;
+
+    // Marker row: two half-width buttons, start left / end right, the
+    // same shape as the fade row below.
+    CGFloat markerButtonWidth = (width - 8) / 2.0;
+    CGFloat markerButtonHeight = 56;
+    self.setStartMarkerButton.frame = CGRectMake(margin, y, markerButtonWidth, markerButtonHeight);
+    self.setEndMarkerButton.frame = CGRectMake(margin + markerButtonWidth + 8, y, markerButtonWidth, markerButtonHeight);
+    y = CGRectGetMaxY(self.setStartMarkerButton.frame) + 12;
 
     // Action row widths follow the localized titles at full size —
     // equal quarters wrapped long labels mid-word (de

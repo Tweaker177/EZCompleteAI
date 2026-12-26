@@ -1493,6 +1493,8 @@
 "EZTTSEdit.Loop" = "تكرار";
 "EZTTSEdit.Off" = "إيقاف";
 "EZTTSEdit.Selection" = "التحديد: %@ – %@ (%@)";
+"EZTTSEdit.SetStartMarker" = "تعيين علامة البداية";
+"EZTTSEdit.SetEndMarker" = "تعيين علامة النهاية";
 "EZTTSEdit.BackgroundAudioSavesToThisClip" = "الصوت الخلفي — يُحفظ في هذا المقطع";
 "EZTTSEdit.CouldNotRenderTheNewBackground" = "تعذّر عرض مستوى الخلفية الجديد.";
 "EZTTSEdit.CouldnTUpdateBackgroundAudio" = "تعذّر تحديث الصوت الخلفي";

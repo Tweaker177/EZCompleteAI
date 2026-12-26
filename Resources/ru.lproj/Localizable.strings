@@ -1508,6 +1508,8 @@
 "EZTTSEdit.Loop" = "Зациклить";
 "EZTTSEdit.Off" = "Выкл.";
 "EZTTSEdit.Selection" = "Выбор: %@ – %@ (%@)";
+"EZTTSEdit.SetStartMarker" = "Метка начала";
+"EZTTSEdit.SetEndMarker" = "Метка конца";
 "EZTTSEdit.BackgroundAudioSavesToThisClip" = "ФОНОВОЕ АУДИО — СОХРАНЯЕТСЯ В ЭТОТ КЛИП";
 "EZTTSEdit.CouldNotRenderTheNewBackground" = "Не удалось отрисовать новый уровень фона.";
 "EZTTSEdit.CouldnTUpdateBackgroundAudio" = "Не удалось обновить фоновое аудио";

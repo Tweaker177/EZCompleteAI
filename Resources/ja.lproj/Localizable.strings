@@ -1493,6 +1493,8 @@
 "EZTTSEdit.Loop" = "ループ";
 "EZTTSEdit.Off" = "オフ";
 "EZTTSEdit.Selection" = "選択範囲: %@ – %@ (%@)";
+"EZTTSEdit.SetStartMarker" = "開始マーカーを設定";
+"EZTTSEdit.SetEndMarker" = "終了マーカーを設定";
 "EZTTSEdit.BackgroundAudioSavesToThisClip" = "背景音声 — このクリップに保存";
 "EZTTSEdit.CouldNotRenderTheNewBackground" = "新しい背景レベルをレンダリングできませんでした。";
 "EZTTSEdit.CouldnTUpdateBackgroundAudio" = "背景音声を更新できませんでした";

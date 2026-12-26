@@ -16,6 +16,11 @@ typedef NS_ENUM(NSInteger, EZActiveHandle) {
 
 @interface EZWaveformRangeSelector ()
 @property (nonatomic, assign) EZActiveHandle activeHandle;
+/// Distance from the grabbed handle's center to the touch that grabbed
+/// it. Dragging keeps this offset, so a marker grabbed off-center (the
+/// zoomed grab radius is 30pt) does not jump under the finger on the
+/// first move.
+@property (nonatomic, assign) CGFloat grabOffset;
 @end
 
 @implementation EZWaveformRangeSelector
@@ -87,6 +92,7 @@ typedef NS_ENUM(NSInteger, EZActiveHandle) {
     // belongs to the host's pan gesture, not a handle jump.
     if (self.visibleWindowLength < 0.999 && MIN(distToStart, distToEnd) > 30.0) return NO;
     self.activeHandle = (distToStart <= distToEnd) ? EZActiveHandleStart : EZActiveHandleEnd;
+    self.grabOffset = touchX - (self.activeHandle == EZActiveHandleStart ? startX : endX);
 
     [self sendActionsForControlEvents:UIControlEventEditingDidBegin];
     return YES;
@@ -96,7 +102,7 @@ typedef NS_ENUM(NSInteger, EZActiveHandle) {
     CGFloat width = self.bounds.size.width;
     if (width <= 0) return NO;
 
-    CGFloat fraction = [self fractionForX:[touch locationInView:self].x width:width];
+    CGFloat fraction = [self fractionForX:[touch locationInView:self].x - self.grabOffset width:width];
 
     if (self.activeHandle == EZActiveHandleStart) {
         self.startFraction = fraction;
@@ -151,31 +157,36 @@ typedef NS_ENUM(NSInteger, EZActiveHandle) {
     }
 
     if (startX >= -20.0 && startX <= width + 20.0) {
-        [self drawHandleAtX:startX color:self.startHandleColor height:height];
+        [self drawHandleAtX:startX color:self.startHandleColor width:width height:height];
     }
     if (endX >= -20.0 && endX <= width + 20.0) {
-        [self drawHandleAtX:endX color:self.endHandleColor height:height];
+        [self drawHandleAtX:endX color:self.endHandleColor width:width height:height];
     }
 }
 
 /// A thin vertical line plus small rounded grip tabs at the top and bottom — brackets
 /// the waveform the way a trim handle does in a real audio editor, rather than reading
 /// as just a plain colored bar.
-- (void)drawHandleAtX:(CGFloat)x color:(UIColor *)color height:(CGFloat)height {
+- (void)drawHandleAtX:(CGFloat)x color:(UIColor *)color width:(CGFloat)width height:(CGFloat)height {
     CGFloat lineWidth = kEZHandleWidth;
     CGFloat tabWidth = 14.0;
     CGFloat tabHeight = 9.0;
 
     [color setFill];
 
+    // The line stays at the marker's exact x; the grip tabs clamp
+    // inside the bounds so a marker at the very start or end of the
+    // clip shows a whole handle instead of a half-clipped one.
+    CGFloat tabCenterX = MAX(tabWidth / 2.0, MIN(width - tabWidth / 2.0, x));
+
     UIBezierPath *line = [UIBezierPath bezierPathWithRect:CGRectMake(x - lineWidth / 2.0, 0, lineWidth, height)];
     [line fill];
 
-    UIBezierPath *topTab = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(x - tabWidth / 2.0, 0, tabWidth, tabHeight)
+    UIBezierPath *topTab = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(tabCenterX - tabWidth / 2.0, 0, tabWidth, tabHeight)
                                                         cornerRadius:3.0];
     [topTab fill];
 
-    UIBezierPath *bottomTab = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(x - tabWidth / 2.0, height - tabHeight, tabWidth, tabHeight)
+    UIBezierPath *bottomTab = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(tabCenterX - tabWidth / 2.0, height - tabHeight, tabWidth, tabHeight)
                                                            cornerRadius:3.0];
     [bottomTab fill];
 }

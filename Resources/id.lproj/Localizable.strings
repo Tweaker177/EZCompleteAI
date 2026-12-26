@@ -1508,6 +1508,8 @@
 "EZTTSEdit.Loop" = "Ulang";
 "EZTTSEdit.Off" = "Mati";
 "EZTTSEdit.Selection" = "Pilihan: %@ – %@ (%@)";
+"EZTTSEdit.SetStartMarker" = "Tandai Awal";
+"EZTTSEdit.SetEndMarker" = "Tandai Akhir";
 "EZTTSEdit.BackgroundAudioSavesToThisClip" = "AUDIO LATAR — TERSIMPAN KE KLIP INI";
 "EZTTSEdit.CouldNotRenderTheNewBackground" = "Tidak dapat merender level latar baru.";
 "EZTTSEdit.CouldnTUpdateBackgroundAudio" = "Tidak dapat memperbarui audio latar";

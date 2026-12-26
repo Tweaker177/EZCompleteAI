@@ -1508,6 +1508,8 @@
 "EZTTSEdit.Loop" = "Döngü";
 "EZTTSEdit.Off" = "Kapalı";
 "EZTTSEdit.Selection" = "Seçim: %@ – %@ (%@)";
+"EZTTSEdit.SetStartMarker" = "Başlangıcı işaretle";
+"EZTTSEdit.SetEndMarker" = "Bitişi işaretle";
 "EZTTSEdit.BackgroundAudioSavesToThisClip" = "ARKA PLAN SESİ — BU KLİBE KAYDEDİLİR";
 "EZTTSEdit.CouldNotRenderTheNewBackground" = "Yeni arka plan seviyesi işlenemedi.";
 "EZTTSEdit.CouldnTUpdateBackgroundAudio" = "Arka plan sesi güncellenemedi";

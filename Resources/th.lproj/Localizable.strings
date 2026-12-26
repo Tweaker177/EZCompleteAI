@@ -1493,6 +1493,8 @@
 "EZTTSEdit.Loop" = "วนซ้ำ";
 "EZTTSEdit.Off" = "ปิด";
 "EZTTSEdit.Selection" = "ส่วนที่เลือก: %@ – %@ (%@)";
+"EZTTSEdit.SetStartMarker" = "ตั้งเครื่องหมายเริ่ม";
+"EZTTSEdit.SetEndMarker" = "ตั้งเครื่องหมายจบ";
 "EZTTSEdit.BackgroundAudioSavesToThisClip" = "เสียงพื้นหลัง — บันทึกลงในคลิปนี้";
 "EZTTSEdit.CouldNotRenderTheNewBackground" = "เรนเดอร์ระดับเสียงพื้นหลังใหม่ไม่ได้";
 "EZTTSEdit.CouldnTUpdateBackgroundAudio" = "อัปเดตเสียงพื้นหลังไม่ได้";

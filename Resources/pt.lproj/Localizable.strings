@@ -1495,6 +1495,8 @@
 "EZTTSEdit.Loop" = "Loop";
 "EZTTSEdit.Off" = "Desligado";
 "EZTTSEdit.Selection" = "Seleção: %@ – %@ (%@)";
+"EZTTSEdit.SetStartMarker" = "Marcar início";
+"EZTTSEdit.SetEndMarker" = "Marcar fim";
 "EZTTSEdit.BackgroundAudioSavesToThisClip" = "ÁUDIO DE FUNDO — SALVA NESTE CLIPE";
 "EZTTSEdit.CouldNotRenderTheNewBackground" = "Não foi possível renderizar o novo nível de fundo.";
 "EZTTSEdit.CouldnTUpdateBackgroundAudio" = "Não foi possível atualizar o áudio de fundo";
