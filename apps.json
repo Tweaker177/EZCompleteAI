@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.65",
+          "buildVersion": "7.2.65",
+          "date": "2026-12-26",
+          "localizedDescription": "## What's Changed\n* Add screenshot preview to README by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/738\n* Drip Manager preview mode by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/739\n* Route GIF edits to a GIF-capable image model by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/740\n* Preserve animated GIFs on every export path by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/741\n* Music videos: upright images, canvas follows prevailing aspect by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/742\n* Fix commit review findings from #728-#738 by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/744\n* Friendly folder names in file explorer by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/745\n* Add file explorer screenshot to README preview by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/746\n* Dubbing: camera roll, gallery, and history sources with preview by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/747\n* Honor chat image format on generate, not just GIF by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/748\n* Commit review #706-716 fixes by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/749\n* Lyric-synced music videos by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/750\n* Backdrop blur: no CIContext at all on iOS 15 by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/751\n* Penguin Parade: alternate two theme tracks, separate Music and Sound FX toggles by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/752\n* Fix music video renderer pointer casts by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/753\n* Check music video handoff before image by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/754\n* Fix commit review findings from #739-#754 by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/755\n* Mak…",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.65/EZCompleteUI-7.2.65-release.ipa",
+          "size": 17548237,
+          "sha256": "f42ced3ea390824d4a7a98b06deea68d96a526904070d24c4bf8805df76e418c",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.62",
           "buildVersion": "7.2.62",
           "date": "2026-12-21",
