@@ -3097,8 +3097,10 @@
 "EZChordGuide.Intermediate" = "ปานกลาง";
 "EZChordGuide.Advanced" = "ขั้นสูง";
 "EZChordGuide.Comfort" = "ความสบาย";
+"EZChordGuide.Variation" = "รูปแบบคู่มือ";
 "EZChordGuide.EasyChords" = "คอร์ดง่าย";
 "EZChordGuide.Original" = "ต้นฉบับ";
+"EZChordGuide.SkilledCreative" = "ชำนาญและสร้างสรรค์";
 "EZChordGuide.Stretch" = "ท้าทายฉัน";
 "EZChordGuide.LyricsOptional" = "Lyrics (optional — paste them, or transcribe)";
 "EZChordGuide.TranscribeLyrics" = "Transcribe lyrics from the audio (uses coins)";

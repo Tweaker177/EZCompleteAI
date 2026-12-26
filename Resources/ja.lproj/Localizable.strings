@@ -3097,8 +3097,10 @@
 "EZChordGuide.Intermediate" = "中級";
 "EZChordGuide.Advanced" = "上級";
 "EZChordGuide.Comfort" = "難易度";
+"EZChordGuide.Variation" = "ガイドのバリエーション";
 "EZChordGuide.EasyChords" = "簡単コード";
 "EZChordGuide.Original" = "原曲通り";
+"EZChordGuide.SkilledCreative" = "上級・クリエイティブ";
 "EZChordGuide.Stretch" = "挑戦";
 "EZChordGuide.LyricsOptional" = "Lyrics (optional — paste them, or transcribe)";
 "EZChordGuide.TranscribeLyrics" = "Transcribe lyrics from the audio (uses coins)";

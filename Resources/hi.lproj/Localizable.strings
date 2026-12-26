@@ -3097,8 +3097,10 @@
 "EZChordGuide.Intermediate" = "मध्यम";
 "EZChordGuide.Advanced" = "उन्नत";
 "EZChordGuide.Comfort" = "आराम";
+"EZChordGuide.Variation" = "गाइड का रूप";
 "EZChordGuide.EasyChords" = "आसान कॉर्ड";
 "EZChordGuide.Original" = "मूल";
+"EZChordGuide.SkilledCreative" = "कुशल और रचनात्मक";
 "EZChordGuide.Stretch" = "चुनौती दो";
 "EZChordGuide.LyricsOptional" = "Lyrics (optional — paste them, or transcribe)";
 "EZChordGuide.TranscribeLyrics" = "Transcribe lyrics from the audio (uses coins)";

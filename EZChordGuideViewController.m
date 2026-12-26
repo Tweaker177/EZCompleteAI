@@ -1,7 +1,8 @@
 // EZChordGuideViewController.m
 // "How to play X on Y": on-device chord analysis (chroma template
 // matching + Viterbi smoothing — a prototype, not BTC/Basic Pitch
-// yet), optional Whisper lyrics, skill/comfort shaping, play-along
+// yet), optional Whisper lyrics, easy/original/skilled variation
+// shaping, play-along
 // with speed + key transpose, PDF/text export, and a History tab
 // that saves each guide with its audio for reopening. Analysis is
 // free and local; only the optional lyric transcription uses coins.
@@ -30,6 +31,77 @@ static const int kEZQualityTones[8][4] = {
     {0, 4, 8, -1}, {0, 5, 7, -1},
 };
 
+// Instrument picker behind the single Instrument pill, laid out like
+// the dubbing source picker: one inset-grouped list, checkmark on the
+// current instrument. No system action sheet.
+@interface EZChordInstrumentPickerViewController : UITableViewController
+@property (nonatomic, strong) NSArray<NSString *> *titles;
+@property (nonatomic, assign) NSInteger selectedIndex;
+@property (nonatomic, copy, nullable) void (^onSelect)(NSInteger index);
+@end
+
+@implementation EZChordInstrumentPickerViewController
+
+- (instancetype)init {
+    return [super initWithStyle:UITableViewStyleInsetGrouped];
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = EZCG(@"EZChordGuide.Instrument", @"Instrument");
+    self.view.backgroundColor = [EZTheme backgroundColor];
+    self.tableView.backgroundColor = [EZTheme backgroundColor];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
+                             target:self action:@selector(dismissPicker)];
+}
+
+- (void)dismissPicker {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
+    return 1;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView
+ numberOfRowsInSection:(NSInteger)section {
+    return (NSInteger)self.titles.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView
+         cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell =
+        [tableView dequeueReusableCellWithIdentifier:@"EZChordInstrumentCell"];
+    if (!cell) {
+        cell = [[UITableViewCell alloc]
+            initWithStyle:UITableViewCellStyleDefault
+          reuseIdentifier:@"EZChordInstrumentCell"];
+    }
+    cell.backgroundColor = [EZTheme cardColor];
+    cell.textLabel.text = self.titles[(NSUInteger)indexPath.row];
+    cell.textLabel.font =
+        [UIFont systemFontOfSize:17 weight:UIFontWeightMedium];
+    cell.textLabel.textColor = [EZTheme primaryTextColor];
+    cell.accessoryType = indexPath.row == self.selectedIndex
+        ? UITableViewCellAccessoryCheckmark
+        : UITableViewCellAccessoryNone;
+    cell.tintColor = [EZTheme goldColor];
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView
+    didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    void (^onSelect)(NSInteger) = self.onSelect;
+    NSInteger index = indexPath.row;
+    [self dismissViewControllerAnimated:YES completion:^{
+        if (onSelect) onSelect(index);
+    }];
+}
+
+@end
+
 @interface EZChordGuideViewController () <UIDocumentPickerDelegate, UITextFieldDelegate, UITextViewDelegate, UIPickerViewDelegate, UIPickerViewDataSource, AVAudioRecorderDelegate>
 @property (nonatomic, strong) UIScrollView *scrollView;
 @property (nonatomic, strong) UIStackView *stack;
@@ -39,9 +111,9 @@ static const int kEZQualityTones[8][4] = {
 @property (nonatomic, strong) UILabel *nowChordLabel;
 @property (nonatomic, strong) UITextView *guideView;
 @property (nonatomic, strong) UITextView *lyricsInput;
-@property (nonatomic, strong) UISegmentedControl *instrumentControl;
-@property (nonatomic, strong) UISegmentedControl *skillControl;
-@property (nonatomic, strong) UISegmentedControl *comfortControl;
+@property (nonatomic, strong) UIButton *instrumentButton;
+@property (nonatomic, assign) NSInteger selectedInstrument;
+@property (nonatomic, strong) UISegmentedControl *variationControl;
 @property (nonatomic, strong) UISwitch *whisperSwitch;
 @property (nonatomic, strong) UISlider *speedSlider;
 @property (nonatomic, strong) UILabel *speedLabel;
@@ -271,39 +343,56 @@ static const int kEZQualityTones[8][4] = {
     [recordingStack addArrangedSubview:recordingButtonRow];
     [self.stack addArrangedSubview:self.recordingPanel];
 
+    // Instrument is one dubbing-style pill (60pt, full-oval ends,
+    // outlined so it reads as a choice, not an action) showing the
+    // current instrument; tapping it opens the instrument picker
+    // sheet. Six segmented names never fit one row anyway.
     [self addLabel:EZCG(@"EZChordGuide.Instrument", @"Instrument") size:13 color:[EZTheme goldColor]];
-    self.instrumentControl = [[UISegmentedControl alloc] initWithItems:@[
-        EZCG(@"EZChordGuide.Guitar", @"Guitar"), EZCG(@"EZChordGuide.Piano", @"Piano"),
-        EZCG(@"EZChordGuide.Bass", @"Bass"), EZCG(@"EZChordGuide.Trumpet", @"Trumpet"),
-        EZCG(@"EZChordGuide.Ukulele", @"Ukulele"), EZCG(@"EZChordGuide.Violin", @"Violin")]];
-    self.instrumentControl.selectedSegmentIndex = 0;
-    self.instrumentControl.apportionsSegmentWidthsByContent = YES;
-    [self styleSegmented:self.instrumentControl];
-    [self.instrumentControl addTarget:self action:@selector(settingsChanged)
-                     forControlEvents:UIControlEventValueChanged];
-    [self.stack addArrangedSubview:self.instrumentControl];
+    self.selectedInstrument = 0;
+    self.instrumentButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.instrumentButton setTitle:[self instrumentName]
+                           forState:UIControlStateNormal];
+    [self.instrumentButton setTitleColor:[EZTheme primaryTextColor]
+                                forState:UIControlStateNormal];
+    [self.instrumentButton setTitleColor:[EZTheme secondaryTextColor]
+                                forState:UIControlStateDisabled];
+    self.instrumentButton.titleLabel.font =
+        [UIFont systemFontOfSize:24 weight:UIFontWeightBold];
+    self.instrumentButton.titleLabel.adjustsFontSizeToFitWidth = YES;
+    self.instrumentButton.titleLabel.minimumScaleFactor = 0.6;
+    self.instrumentButton.titleLabel.numberOfLines = 1;
+    self.instrumentButton.titleLabel.textAlignment = NSTextAlignmentCenter;
+    self.instrumentButton.backgroundColor = [EZTheme cardColor];
+    self.instrumentButton.layer.cornerRadius = 30;
+    self.instrumentButton.layer.borderWidth = 2;
+    self.instrumentButton.layer.borderColor = [EZTheme goldColor].CGColor;
+    self.instrumentButton.clipsToBounds = YES;
+    [self.instrumentButton.heightAnchor constraintEqualToConstant:60].active = YES;
+    [self.instrumentButton addTarget:self action:@selector(chooseInstrument)
+                    forControlEvents:UIControlEventTouchUpInside];
+    [self.instrumentButton addTarget:self action:@selector(buttonTouchDown:)
+                    forControlEvents:UIControlEventTouchDown];
+    [self.instrumentButton addTarget:self action:@selector(buttonTouchUp:)
+                    forControlEvents:(UIControlEventTouchUpInside |
+                                      UIControlEventTouchUpOutside |
+                                      UIControlEventTouchCancel)];
+    [self.stack addArrangedSubview:self.instrumentButton];
 
-    [self addLabel:EZCG(@"EZChordGuide.Skill", @"Skill level") size:13 color:[EZTheme goldColor]];
-    self.skillControl = [[UISegmentedControl alloc] initWithItems:@[
-        EZCG(@"EZChordGuide.Beginner", @"Beginner"),
-        EZCG(@"EZChordGuide.Intermediate", @"Intermediate"),
-        EZCG(@"EZChordGuide.Advanced", @"Advanced")]];
-    self.skillControl.selectedSegmentIndex = 0;
-    [self styleSegmented:self.skillControl];
-    [self.skillControl addTarget:self action:@selector(settingsChanged)
-                forControlEvents:UIControlEventValueChanged];
-    [self.stack addArrangedSubview:self.skillControl];
-
-    [self addLabel:EZCG(@"EZChordGuide.Comfort", @"Comfort") size:13 color:[EZTheme goldColor]];
-    self.comfortControl = [[UISegmentedControl alloc] initWithItems:@[
+    // Skill level and comfort were two controls asking the same
+    // question; one guide variation replaces both: Easy simplifies
+    // to triads, Original keeps the detected chords, Skilled &
+    // creative keeps every extension and adds creative practice.
+    [self addLabel:EZCG(@"EZChordGuide.Variation", @"Guide variation") size:13 color:[EZTheme goldColor]];
+    self.variationControl = [[UISegmentedControl alloc] initWithItems:@[
         EZCG(@"EZChordGuide.EasyChords", @"Easy chords"),
         EZCG(@"EZChordGuide.Original", @"Original"),
-        EZCG(@"EZChordGuide.Stretch", @"Stretch me")]];
-    self.comfortControl.selectedSegmentIndex = 0;
-    [self styleSegmented:self.comfortControl];
-    [self.comfortControl addTarget:self action:@selector(settingsChanged)
-                  forControlEvents:UIControlEventValueChanged];
-    [self.stack addArrangedSubview:self.comfortControl];
+        EZCG(@"EZChordGuide.SkilledCreative", @"Skilled & creative")]];
+    self.variationControl.selectedSegmentIndex = 0;
+    self.variationControl.apportionsSegmentWidthsByContent = YES;
+    [self styleSegmented:self.variationControl];
+    [self.variationControl addTarget:self action:@selector(settingsChanged)
+                    forControlEvents:UIControlEventValueChanged];
+    [self.stack addArrangedSubview:self.variationControl];
 
     [self addLabel:EZCG(@"EZChordGuide.LyricsOptional", @"Lyrics (optional — paste them, or transcribe)")
               size:13 color:[EZTheme goldColor]];
@@ -691,6 +780,10 @@ static const int kEZQualityTones[8][4] = {
     self.playButton.enabled = !active;
     self.playButton.alpha = active ? 0.45 : 1.0;
     self.songField.enabled = !active;
+    self.instrumentButton.enabled = !active;
+    self.instrumentButton.alpha = active ? 0.45 : 1.0;
+    self.variationControl.enabled = !active;
+    self.variationControl.alpha = active ? 0.45 : 1.0;
     self.navigationItem.rightBarButtonItem.enabled = !active;
 
     self.recordButton.enabled = !starting;
@@ -1468,15 +1561,68 @@ static const int kEZQualityTones[8][4] = {
 #pragma mark - Guide text
 
 - (NSInteger)transpose { return (NSInteger)self.keyStepper.value; }
-- (NSInteger)instrument { return self.instrumentControl.selectedSegmentIndex; }
-- (NSInteger)skill { return self.skillControl.selectedSegmentIndex; }
-- (NSInteger)comfort { return self.comfortControl.selectedSegmentIndex; }
+- (NSInteger)instrument {
+    return MAX(0, MIN(5, self.selectedInstrument));
+}
+- (NSInteger)variation {
+    return MAX(0, MIN(2, self.variationControl.selectedSegmentIndex));
+}
+// Legacy skill/comfort values derive from the one variation control
+// (Easy = beginner/easy, Original = intermediate/original, Skilled &
+// creative = advanced/stretch), so saved guides keep both fields for
+// older builds and the shaping below reads the same as before.
+- (NSInteger)skill { return [self variation]; }
+- (NSInteger)comfort { return [self variation]; }
+- (NSArray<NSString *> *)instrumentNames {
+    return @[
+        EZCG(@"EZChordGuide.Guitar", @"Guitar"),
+        EZCG(@"EZChordGuide.Piano", @"Piano"),
+        EZCG(@"EZChordGuide.Bass", @"Bass"),
+        EZCG(@"EZChordGuide.Trumpet", @"Trumpet"),
+        EZCG(@"EZChordGuide.Ukulele", @"Ukulele"),
+        EZCG(@"EZChordGuide.Violin", @"Violin")];
+}
 - (NSString *)instrumentName {
-    return [self.instrumentControl titleForSegmentAtIndex:self.instrument] ?: @"Guitar";
+    return [self instrumentNames][(NSUInteger)[self instrument]];
+}
+- (NSString *)variationName {
+    return [self.variationControl
+        titleForSegmentAtIndex:[self variation]] ?: @"";
 }
 
-// Quality after skill/comfort shaping: easy/beginner simplifies
-// extensions to triads; stretch keeps everything detected.
+- (void)chooseInstrument {
+    if (self.presentedViewController || [self guideRecordingActive]) return;
+    EZChordInstrumentPickerViewController *picker =
+        [[EZChordInstrumentPickerViewController alloc] init];
+    picker.titles = [self instrumentNames];
+    picker.selectedIndex = [self instrument];
+    __weak typeof(self) weakSelf = self;
+    picker.onSelect = ^(NSInteger index) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        strongSelf.selectedInstrument = MAX(0, MIN(5, index));
+        [strongSelf.instrumentButton
+            setTitle:[strongSelf instrumentName]
+            forState:UIControlStateNormal];
+        [strongSelf settingsChanged];
+    };
+    UINavigationController *nav =
+        [[UINavigationController alloc] initWithRootViewController:picker];
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    nav.navigationBar.standardAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
+    nav.navigationBar.tintColor = [EZTheme goldColor];
+    if (@available(iOS 15.0, *)) {
+        UISheetPresentationController *sheet = nav.sheetPresentationController;
+        sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent,
+                          UISheetPresentationControllerDetent.largeDetent];
+        sheet.prefersGrabberVisible = YES;
+    }
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
+// Quality after variation shaping: Easy simplifies extensions to
+// triads; Original and Skilled & creative keep everything detected.
 - (NSInteger)shapedQuality:(NSInteger)quality {
     if (self.comfort == 2) return quality;
     if (self.comfort == 0 || self.skill == 0) {
@@ -1573,8 +1719,8 @@ static const int kEZQualityTones[8][4] = {
     [out appendFormat:@"%@: %@   %@ ~%.0f BPM   %@: %@\n",
         EZCG(@"EZChordGuide.Key", @"Key"), self.detectedKey ?: @"?",
         EZCG(@"EZChordGuide.Tempo", @"Tempo"), self.detectedTempo,
-        EZCG(@"EZChordGuide.Level", @"Level"),
-        [self.skillControl titleForSegmentAtIndex:self.skill]];
+        EZCG(@"EZChordGuide.Variation", @"Guide variation"),
+        [self variationName]];
     if (self.transpose != 0) {
         [out appendFormat:@"%@: %+ld %@\n",
             EZCG(@"EZChordGuide.Transposed", @"Transposed"),
@@ -2740,6 +2886,8 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         @"title": title,
         @"instrument": @([self historyInteger:raw[@"instrument"]
                                       fallback:0 min:0 max:5]),
+        @"variation": @([self historyInteger:raw[@"variation"]
+                                     fallback:-1 min:-1 max:2]),
         @"detectedKey": key,
         @"detectedTempo": @(MAX(0, MIN(400, tempo))),
         @"duration": @(MAX(0, MIN(86400, duration))),
@@ -2823,13 +2971,27 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     [self historyNumber:raw[@"detectedTempo"] doubleValue:&tempo];
     [self historyNumber:raw[@"duration"] doubleValue:&duration];
     [self historyNumber:raw[@"speed"] doubleValue:&speed];
+    NSInteger legacySkill =
+        [self historyInteger:raw[@"skill"] fallback:0 min:0 max:2];
+    NSInteger legacyComfort =
+        [self historyInteger:raw[@"comfort"] fallback:0 min:0 max:2];
+    // Guides saved before the variation control carry skill/comfort:
+    // stretch or advanced was the skilled end, easy/beginner the easy
+    // end (that combination simplified), everything else original.
+    NSInteger variation = [self historyInteger:raw[@"variation"]
+                                      fallback:-1 min:-1 max:2];
+    if (variation < 0) {
+        variation = (legacyComfort == 2 || legacySkill == 2) ? 2
+            : (legacyComfort == 0 || legacySkill == 0) ? 0 : 1;
+    }
     return @{
         @"id": historyID,
         @"title": title,
         @"instrument": @([self historyInteger:raw[@"instrument"]
                                       fallback:0 min:0 max:5]),
-        @"skill": @([self historyInteger:raw[@"skill"] fallback:0 min:0 max:2]),
-        @"comfort": @([self historyInteger:raw[@"comfort"] fallback:0 min:0 max:2]),
+        @"variation": @(variation),
+        @"skill": @(legacySkill),
+        @"comfort": @(legacyComfort),
         @"transpose": @([self historyInteger:raw[@"transpose"]
                                      fallback:0 min:-6 max:6]),
         @"speed": @(MAX(0.5, MIN(1.25, speed))),
@@ -2961,6 +3123,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         @"version": @1,
         @"title": title,
         @"instrument": @([self instrument]),
+        @"variation": @([self variation]),
         @"skill": @([self skill]),
         @"comfort": @([self comfort]),
         @"transpose": @([self transpose]),
@@ -2979,6 +3142,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         @"createdAt": @([NSDate date].timeIntervalSince1970),
         @"title": title,
         @"instrument": @([self instrument]),
+        @"variation": @([self variation]),
         @"detectedKey": self.detectedKey ?: @"",
         @"detectedTempo": @(self.detectedTempo),
         @"duration": @(self.duration),
@@ -3136,6 +3300,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                     [strongSelf instrument] != [guide[@"instrument"] integerValue] ||
                     [strongSelf skill] != [guide[@"skill"] integerValue] ||
                     [strongSelf comfort] != [guide[@"comfort"] integerValue] ||
+                    [strongSelf variation] != [guide[@"variation"] integerValue] ||
                     [strongSelf transpose] != [guide[@"transpose"] integerValue] ||
                     fabs(strongSelf.speedSlider.value -
                          [guide[@"speed"] doubleValue]) > 0.001 ||
@@ -3234,13 +3399,17 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 }
 
 - (NSString *)historyInstrumentName:(NSInteger)instrument {
+    return [self instrumentNames][(NSUInteger)MAX(0, MIN(5, instrument))];
+}
+
+- (NSString *)historyVariationName:(NSInteger)variation {
     NSArray<NSString *> *keys = @[
-        @"EZChordGuide.Guitar", @"EZChordGuide.Piano", @"EZChordGuide.Bass",
-        @"EZChordGuide.Trumpet", @"EZChordGuide.Ukulele", @"EZChordGuide.Violin"];
+        @"EZChordGuide.EasyChords", @"EZChordGuide.Original",
+        @"EZChordGuide.SkilledCreative"];
     NSArray<NSString *> *fallbacks = @[
-        @"Guitar", @"Piano", @"Bass", @"Trumpet", @"Ukulele", @"Violin"];
-    NSInteger index = MAX(0, MIN(5, instrument));
-    return EZCG(keys[index], fallbacks[index]);
+        @"Easy chords", @"Original", @"Skilled & creative"];
+    NSInteger index = MAX(0, MIN(2, variation));
+    return EZCG(keys[(NSUInteger)index], fallbacks[(NSUInteger)index]);
 }
 
 - (void)renderHistoryEntries {
@@ -3277,6 +3446,10 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         titleLabel.font = [UIFont boldSystemFontOfSize:17];
         NSMutableArray<NSString *> *details = [NSMutableArray arrayWithObject:
             [self historyInstrumentName:[entry[@"instrument"] integerValue]]];
+        if ([entry[@"variation"] integerValue] >= 0) {
+            [details addObject:[self historyVariationName:
+                [entry[@"variation"] integerValue]]];
+        }
         if ([entry[@"detectedKey"] length]) [details addObject:entry[@"detectedKey"]];
         if ([entry[@"detectedTempo"] doubleValue] > 0) {
             [details addObject:[NSString stringWithFormat:@"%.0f BPM",
@@ -3401,9 +3574,11 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     _audioURL = guide[@"audioURL"];
     self.songField.text = guide[@"title"];
     self.fileLabel.text = EZCG(@"EZChordGuide.HistorySavedAudio", @"Saved audio");
-    self.instrumentControl.selectedSegmentIndex = [guide[@"instrument"] integerValue];
-    self.skillControl.selectedSegmentIndex = [guide[@"skill"] integerValue];
-    self.comfortControl.selectedSegmentIndex = [guide[@"comfort"] integerValue];
+    self.selectedInstrument = [guide[@"instrument"] integerValue];
+    [self.instrumentButton setTitle:[self instrumentName]
+                           forState:UIControlStateNormal];
+    self.variationControl.selectedSegmentIndex =
+        [guide[@"variation"] integerValue];
     self.lyricsInput.text = guide[@"lyricsInput"];
     self.detectedKey = [guide[@"detectedKey"] length] ? guide[@"detectedKey"] : nil;
     self.detectedTempo = [guide[@"detectedTempo"] doubleValue];

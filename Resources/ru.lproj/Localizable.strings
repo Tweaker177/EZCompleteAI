@@ -3112,8 +3112,10 @@
 "EZChordGuide.Intermediate" = "Средний";
 "EZChordGuide.Advanced" = "Продвинутый";
 "EZChordGuide.Comfort" = "Сложность";
+"EZChordGuide.Variation" = "Вариант руководства";
 "EZChordGuide.EasyChords" = "Лёгкие аккорды";
 "EZChordGuide.Original" = "Оригинал";
+"EZChordGuide.SkilledCreative" = "Умело и творчески";
 "EZChordGuide.Stretch" = "Сложнее";
 "EZChordGuide.LyricsOptional" = "Lyrics (optional — paste them, or transcribe)";
 "EZChordGuide.TranscribeLyrics" = "Transcribe lyrics from the audio (uses coins)";

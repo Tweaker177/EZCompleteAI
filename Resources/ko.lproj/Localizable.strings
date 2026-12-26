@@ -3112,8 +3112,10 @@
 "EZChordGuide.Intermediate" = "중급";
 "EZChordGuide.Advanced" = "고급";
 "EZChordGuide.Comfort" = "편안함";
+"EZChordGuide.Variation" = "가이드 변형";
 "EZChordGuide.EasyChords" = "쉬운 코드";
 "EZChordGuide.Original" = "원곡";
+"EZChordGuide.SkilledCreative" = "숙련·창의적";
 "EZChordGuide.Stretch" = "도전";
 "EZChordGuide.LyricsOptional" = "Lyrics (optional — paste them, or transcribe)";
 "EZChordGuide.TranscribeLyrics" = "Transcribe lyrics from the audio (uses coins)";

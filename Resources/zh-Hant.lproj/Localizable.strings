@@ -3112,8 +3112,10 @@
 "EZChordGuide.Intermediate" = "中級";
 "EZChordGuide.Advanced" = "高級";
 "EZChordGuide.Comfort" = "難度";
+"EZChordGuide.Variation" = "指南版本";
 "EZChordGuide.EasyChords" = "簡單和弦";
 "EZChordGuide.Original" = "原版";
+"EZChordGuide.SkilledCreative" = "熟練與創意";
 "EZChordGuide.Stretch" = "挑戰我";
 "EZChordGuide.LyricsOptional" = "Lyrics (optional — paste them, or transcribe)";
 "EZChordGuide.TranscribeLyrics" = "Transcribe lyrics from the audio (uses coins)";

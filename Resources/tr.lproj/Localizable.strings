@@ -3112,8 +3112,10 @@
 "EZChordGuide.Intermediate" = "Orta";
 "EZChordGuide.Advanced" = "İleri";
 "EZChordGuide.Comfort" = "Rahatlık";
+"EZChordGuide.Variation" = "Kılavuz varyasyonu";
 "EZChordGuide.EasyChords" = "Kolay akorlar";
 "EZChordGuide.Original" = "Orijinal";
+"EZChordGuide.SkilledCreative" = "Usta ve yaratıcı";
 "EZChordGuide.Stretch" = "Zorla beni";
 "EZChordGuide.LyricsOptional" = "Lyrics (optional — paste them, or transcribe)";
 "EZChordGuide.TranscribeLyrics" = "Transcribe lyrics from the audio (uses coins)";

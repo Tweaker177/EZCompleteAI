@@ -3112,8 +3112,10 @@
 "EZChordGuide.Intermediate" = "Menengah";
 "EZChordGuide.Advanced" = "Mahir";
 "EZChordGuide.Comfort" = "Kenyamanan";
+"EZChordGuide.Variation" = "Variasi panduan";
 "EZChordGuide.EasyChords" = "Akor mudah";
 "EZChordGuide.Original" = "Asli";
+"EZChordGuide.SkilledCreative" = "Mahir & kreatif";
 "EZChordGuide.Stretch" = "Tantang saya";
 "EZChordGuide.LyricsOptional" = "Lyrics (optional — paste them, or transcribe)";
 "EZChordGuide.TranscribeLyrics" = "Transcribe lyrics from the audio (uses coins)";
