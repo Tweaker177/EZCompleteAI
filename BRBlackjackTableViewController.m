@@ -276,6 +276,8 @@ static const NSInteger kMaxManifestAttempts = 8;
     BOOL _stopped;
     BOOL _currentHadAudio;
     NSUInteger _flushGeneration;
+    NSUInteger _callGeneration;   // invalidates a clip/speech watchdog once its call moves on
+    BOOL _ignoreSpeechCallback;   // a watchdog-cancelled utterance must not advance the next call
     NSInteger _manifestAttempts;
     AVAudioPlayer *_player;
     AVSpeechSynthesizer *_appleVoice;   // fallback when the dealer's clips aren't available
@@ -298,9 +300,23 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 - (void)setVoiceEnabled:(BOOL)voiceEnabled {
     if (_voiceEnabled && !voiceEnabled) {
+        BOOL wasPlayingClip = _player != nil;
         [_player stop];
         _player = nil;
         [_appleVoice stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
+        _voiceEnabled = voiceEnabled;
+        if (wasPlayingClip && _busy && !_stopped) {
+            // Stopping a player never calls its delegate, so without this
+            // the announcer stayed busy forever after muting mid-clip --
+            // and while it is busy the table holds every new same-phase
+            // state behind it, so the screen froze at the last shown
+            // state. Advance past the cut clip; the rest of the call
+            // plays out as silent captions. (Apple-voice speech needs
+            // no help here: its cancel callback advances the queue.)
+            _currentIndex += 1;
+            [self playCurrentKey];
+        }
+        return;
     }
     _voiceEnabled = voiceEnabled;
 }
@@ -439,15 +455,36 @@ static const NSInteger kMaxManifestAttempts = 8;
     utterance.rate = AVSpeechUtteranceDefaultSpeechRate;
     _currentHadAudio = YES;
     if (self.speakingHandler) self.speakingHandler(YES);
+    _ignoreSpeechCallback = NO;
+    NSUInteger generation = ++_callGeneration;
+    // Watchdog: if the synthesizer never calls back (interruption, a
+    // voice that cannot load), the announcer would stay busy forever
+    // and the table would hold every new state behind it -- the
+    // screen froze even though the game kept settling. The limit
+    // scales with the caption so a real utterance is never cut.
+    NSTimeInterval limit = MAX(12.0, (NSTimeInterval)spoken.length * 0.15 + 4.0);
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(limit * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || self->_stopped || !self->_busy || generation != self->_callGeneration) return;
+        self->_ignoreSpeechCallback = YES;
+        [self->_appleVoice stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
+        if (self.speakingHandler) self.speakingHandler(NO);
+        [self playNextCallAfter:0.3];
+    });
     [_appleVoice speakUtterance:utterance];
 }
 
 - (void)speechSynthesizer:(AVSpeechSynthesizer *)synthesizer didFinishSpeechUtterance:(AVSpeechUtterance *)utterance {
+    if (_ignoreSpeechCallback) { _ignoreSpeechCallback = NO; return; }
+    _callGeneration += 1; // the watchdog for this utterance is done
     if (self.speakingHandler) self.speakingHandler(NO);
     [self playNextCallAfter:0.3];
 }
 
 - (void)speechSynthesizer:(AVSpeechSynthesizer *)synthesizer didCancelSpeechUtterance:(AVSpeechUtterance *)utterance {
+    if (_ignoreSpeechCallback) { _ignoreSpeechCallback = NO; return; }
+    _callGeneration += 1;
     if (self.speakingHandler) self.speakingHandler(NO);
     [self playNextCallAfter:0.3]; // muted mid-call: carry on silently with captions
 }
@@ -492,10 +529,38 @@ static const NSInteger kMaxManifestAttempts = 8;
     _player = player;
     if (!_currentHadAudio && self.speakingHandler) self.speakingHandler(YES);
     _currentHadAudio = YES;
+    NSUInteger generation = ++_callGeneration;
+    // Watchdog: a clip that starts but never finishes (audio-session
+    // interruption, route change) never calls the delegate either,
+    // with the same frozen-table result as a clip that cannot start.
+    // A clip cannot legitimately play past its own duration, so
+    // duration plus a breath is a safe bound.
+    NSTimeInterval limit = player.duration + 2.0;
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(limit * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || self->_stopped || !self->_busy || generation != self->_callGeneration) return;
+        if (self->_player != player) return;
+        [player stop];
+        self->_player = nil;
+        self->_currentIndex += 1;
+        [self playCurrentKey];
+    });
 }
 
 - (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
     if (player != _player) return;
+    _callGeneration += 1; // the watchdog for this clip is done
+    _currentIndex += 1;
+    [self playCurrentKey];
+}
+
+- (void)audioPlayerDecodeErrorDidOccur:(AVAudioPlayer *)player error:(NSError *)error {
+    if (player != _player) return;
+    // A decode error never calls audioPlayerDidFinishPlaying: -- skip
+    // the word like a missing clip instead of staying busy forever.
+    _callGeneration += 1;
+    _player = nil;
     _currentIndex += 1;
     [self playCurrentKey];
 }
@@ -506,6 +571,7 @@ static const NSInteger kMaxManifestAttempts = 8;
 /// while the newest state waited behind it.
 - (void)flushQueue {
     _flushGeneration += 1;
+    _callGeneration += 1;
     [_queue removeAllObjects];
     [_player stop];
     _player = nil;
@@ -518,6 +584,7 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 - (void)stop {
     _stopped = YES;
+    _callGeneration += 1;
     [_queue removeAllObjects];
     [_player stop];
     _player = nil;
