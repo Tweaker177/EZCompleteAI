@@ -3096,6 +3096,8 @@
 "EZNav.ChordGuide" = "코드 가이드";
 "EZChordGuide.Title" = "코드 가이드";
 "EZChordGuide.Export" = "내보내기";
+"EZChordGuide.PreparingMIDI" = "가이드와 MIDI 준비 중…";
+"EZChordGuide.MIDIExportNote" = "내보내기에는 감지된 음과 드럼이 담긴 기본 MIDI 파일이 포함됩니다. 프로토타입 채보이니 귀로 수정하세요.";
 "EZChordGuide.Intro" = "곡을 선택하거나 녹음하세요. 코드는 이 기기에서 감지됩니다.";
 "EZChordGuide.SongName" = "곡 이름";
 "EZChordGuide.PickAudio" = "오디오 선택";

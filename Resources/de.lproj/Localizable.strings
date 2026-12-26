@@ -3081,6 +3081,8 @@
 "EZNav.ChordGuide" = "Akkord-Guide";
 "EZChordGuide.Title" = "Akkord-Guide";
 "EZChordGuide.Export" = "Exportieren";
+"EZChordGuide.PreparingMIDI" = "Anleitung und MIDI werden vorbereitet…";
+"EZChordGuide.MIDIExportNote" = "Der Export enthält eine einfache MIDI-Datei mit erkannten Noten und Drums. Prototyp-Transkription — nach Gehör korrigieren.";
 "EZChordGuide.Intro" = "Song wählen oder aufnehmen. Akkorde werden auf diesem Gerät erkannt.";
 "EZChordGuide.SongName" = "Songname";
 "EZChordGuide.PickAudio" = "Audio wählen";

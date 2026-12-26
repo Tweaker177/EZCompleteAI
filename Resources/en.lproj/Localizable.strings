@@ -3097,6 +3097,8 @@
 "EZNav.ChordGuide" = "Chord Guide";
 "EZChordGuide.Title" = "Chord Guide";
 "EZChordGuide.Export" = "Export";
+"EZChordGuide.PreparingMIDI" = "Preparing guide and MIDI…";
+"EZChordGuide.MIDIExportNote" = "Export includes a basic MIDI file with detected notes and drums. It is a prototype transcription — correct it by ear.";
 "EZChordGuide.Intro" = "Pick or record a song. Chords are detected on this device; add lyrics or transcribe them, then play along at your speed and key.";
 "EZChordGuide.SongName" = "Song name";
 "EZChordGuide.PickAudio" = "Pick Audio";

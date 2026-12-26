@@ -3081,6 +3081,8 @@
 "EZNav.ChordGuide" = "和弦指南";
 "EZChordGuide.Title" = "和弦指南";
 "EZChordGuide.Export" = "导出";
+"EZChordGuide.PreparingMIDI" = "正在准备指南和 MIDI…";
+"EZChordGuide.MIDIExportNote" = "导出包含带检测音符和鼓的基本 MIDI 文件。这是原型转录，请凭听觉修正。";
 "EZChordGuide.Intro" = "选择或录制歌曲。和弦在此设备上检测。";
 "EZChordGuide.SongName" = "歌名";
 "EZChordGuide.PickAudio" = "选择音频";
