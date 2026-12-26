@@ -1853,12 +1853,38 @@ static const int kEZQualityTones[8][4] = {
         return;
     }
     if (note.object != self.engine) return;
-    if (self.playing) self.playOffset = [self currentPlayTime];
+    BOOL wasPlaying = self.playing;
+    if (wasPlaying) self.playOffset = [self currentPlayTime];
     self.playing = NO;
-    // Scheduled buffers do not survive a configuration change; the
-    // next Play Along tap reschedules from the saved offset.
+    // Scheduled buffers do not survive a configuration change.
     self.playbackScheduled = NO;
     [self updatePlayButtonTitle];
+    if (!wasPlaying || !self.audioURL) return;
+    // The first Play Along on a freshly picked/recorded song is
+    // exactly when this fires: prepareEngine switches the session
+    // to Playback (from PlayAndRecord after recording, or from
+    // whatever the app last used), the route/hardware format
+    // changes under the just-started engine, and the engine stops
+    // itself — so the first tap played silence and only a second
+    // pick/tap, after the route had settled, ever made sound.
+    // Recover in place instead of stranding the user: restart the
+    // engine and reschedule from the saved offset. The generation
+    // check keeps this from resurrecting playback the user has
+    // already replaced (new pick, close) or restarted by hand.
+    double offset = self.playOffset;
+    NSUInteger generation = self.playbackGeneration;
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || generation != strongSelf.playbackGeneration ||
+            strongSelf.playing || !strongSelf.engine ||
+            !strongSelf.audioURL) {
+            return;
+        }
+        if ([strongSelf prepareEngine]) {
+            [strongSelf scheduleFromOffset:offset];
+        }
+    });
 }
 
 - (void)togglePlay {
@@ -1891,7 +1917,7 @@ static const int kEZQualityTones[8][4] = {
 
 - (void)scheduleFromOffset:(double)offset {
     if (!self.playFile || self.playFile.length == 0 ||
-        !self.playerNode || !self.engine.isRunning) {
+        !self.playerNode || !self.engine) {
         [self showPlaybackFailed];
         return;
     }
@@ -1929,6 +1955,20 @@ static const int kEZQualityTones[8][4] = {
     self.playOffset = offset;
     self.playbackRate = self.speedSlider.value;
     self.timePitch.rate = self.playbackRate;
+    // A configuration change can stop the engine between
+    // prepareEngine and here (the fresh-pick first tap); scheduling
+    // on a stopped engine is fine, so start it now instead of
+    // failing a tap the user already made.
+    if (!self.engine.isRunning) {
+        NSError *error = nil;
+        if (![self.engine startAndReturnError:&error]) {
+            self.playing = NO;
+            self.playbackScheduled = NO;
+            [self updatePlayButtonTitle];
+            [self showPlaybackFailed];
+            return;
+        }
+    }
     self.playStartedAt = [NSDate date].timeIntervalSince1970;
     [self.playerNode play];
     self.playing = YES;
