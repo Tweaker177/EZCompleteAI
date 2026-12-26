@@ -3099,8 +3099,10 @@
 "EZChordGuide.Intermediate" = "Intermédiaire";
 "EZChordGuide.Advanced" = "Avancé";
 "EZChordGuide.Comfort" = "Confort";
+"EZChordGuide.Variation" = "Variation du guide";
 "EZChordGuide.EasyChords" = "Accords faciles";
 "EZChordGuide.Original" = "Original";
+"EZChordGuide.SkilledCreative" = "Confirmé et créatif";
 "EZChordGuide.Stretch" = "Me pousser";
 "EZChordGuide.LyricsOptional" = "Lyrics (optional — paste them, or transcribe)";
 "EZChordGuide.TranscribeLyrics" = "Transcribe lyrics from the audio (uses coins)";

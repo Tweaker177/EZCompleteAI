@@ -3097,8 +3097,10 @@
 "EZChordGuide.Intermediate" = "中级";
 "EZChordGuide.Advanced" = "高级";
 "EZChordGuide.Comfort" = "难度";
+"EZChordGuide.Variation" = "指南版本";
 "EZChordGuide.EasyChords" = "简单和弦";
 "EZChordGuide.Original" = "原版";
+"EZChordGuide.SkilledCreative" = "熟练与创意";
 "EZChordGuide.Stretch" = "挑战我";
 "EZChordGuide.LyricsOptional" = "Lyrics (optional — paste them, or transcribe)";
 "EZChordGuide.TranscribeLyrics" = "Transcribe lyrics from the audio (uses coins)";

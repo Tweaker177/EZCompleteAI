@@ -3097,8 +3097,10 @@
 "EZChordGuide.Intermediate" = "Trung cấp";
 "EZChordGuide.Advanced" = "Nâng cao";
 "EZChordGuide.Comfort" = "Thoải mái";
+"EZChordGuide.Variation" = "Biến thể hướng dẫn";
 "EZChordGuide.EasyChords" = "Hợp âm dễ";
 "EZChordGuide.Original" = "Nguyên bản";
+"EZChordGuide.SkilledCreative" = "Thành thạo & sáng tạo";
 "EZChordGuide.Stretch" = "Thử thách tôi";
 "EZChordGuide.LyricsOptional" = "Lyrics (optional — paste them, or transcribe)";
 "EZChordGuide.TranscribeLyrics" = "Transcribe lyrics from the audio (uses coins)";

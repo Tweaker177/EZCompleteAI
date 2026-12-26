@@ -3097,8 +3097,10 @@
 "EZChordGuide.Intermediate" = "Intermedio";
 "EZChordGuide.Advanced" = "Avanzato";
 "EZChordGuide.Comfort" = "Comfort";
+"EZChordGuide.Variation" = "Variazione della guida";
 "EZChordGuide.EasyChords" = "Accordi facili";
 "EZChordGuide.Original" = "Originale";
+"EZChordGuide.SkilledCreative" = "Esperto e creativo";
 "EZChordGuide.Stretch" = "Spingimi";
 "EZChordGuide.LyricsOptional" = "Lyrics (optional — paste them, or transcribe)";
 "EZChordGuide.TranscribeLyrics" = "Transcribe lyrics from the audio (uses coins)";

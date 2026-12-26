@@ -3113,8 +3113,10 @@
 "EZChordGuide.Intermediate" = "Intermediate";
 "EZChordGuide.Advanced" = "Advanced";
 "EZChordGuide.Comfort" = "Comfort";
+"EZChordGuide.Variation" = "Guide variation";
 "EZChordGuide.EasyChords" = "Easy chords";
 "EZChordGuide.Original" = "Original";
+"EZChordGuide.SkilledCreative" = "Skilled & creative";
 "EZChordGuide.Stretch" = "Stretch me";
 "EZChordGuide.LyricsOptional" = "Lyrics (optional — paste them, or transcribe)";
 "EZChordGuide.TranscribeLyrics" = "Transcribe lyrics from the audio (uses coins)";

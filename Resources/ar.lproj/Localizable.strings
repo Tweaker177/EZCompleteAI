@@ -3097,8 +3097,10 @@
 "EZChordGuide.Intermediate" = "متوسط";
 "EZChordGuide.Advanced" = "متقدم";
 "EZChordGuide.Comfort" = "الراحة";
+"EZChordGuide.Variation" = "نسخة الدليل";
 "EZChordGuide.EasyChords" = "أوتار سهلة";
 "EZChordGuide.Original" = "الأصلي";
+"EZChordGuide.SkilledCreative" = "ماهر ومبدع";
 "EZChordGuide.Stretch" = "تحدَّني";
 "EZChordGuide.LyricsOptional" = "Lyrics (optional — paste them, or transcribe)";
 "EZChordGuide.TranscribeLyrics" = "Transcribe lyrics from the audio (uses coins)";
