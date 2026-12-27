@@ -397,7 +397,7 @@
 "BRSlot.Navigation.Odds" = "विषम";
 "BRSlot.Classic.Heading" = "🧠 ब्रेनरोट स्लॉट 🧠";
 "BRSlot.Balance.Loading" = "🪙 —";
-"BRSlot.Classic.JackpotLoading" = "  प्रगतिशील जैकपॉट • केवल अधिकतम दांव • तक जीतें - सिक्के  ";
+"BRSlot.Classic.JackpotLoading" = "🏆 प्रगतिशील जैकपॉट —";
 "BRSlot.Classic.Description" = "पांच भुगतान लाइनें • सर्वर-सत्यापित परिणाम";
 "BRSlot.Control.Lines" = "पंक्तियाँ";
 "BRSlot.Control.BetPerLine" = "शर्त/लाइन";
@@ -423,7 +423,7 @@
 "BRSlot.Penny.LoungeTitle" = "पेनी स्लॉट लाउंज";
 "BRSlot.Classic.FreeSpin" = "🎁 मुफ़्त स्पिन (%ld बाएँ)";
 "BRSlot.FreeSpin.NoWager" = "घर पर - कोई सिक्का दांव पर नहीं लगाया गया";
-"BRSlot.Classic.Jackpot" = "  प्रगतिशील जैकपॉट • केवल अधिकतम दांव (25) • %ld सिक्के तक जीतें • दावा करने के लिए ट्रिपल 🧠  ";
+"BRSlot.Classic.Jackpot" = "🏆 प्रगतिशील जैकपॉट %@";
 "BRSlot.Error.SignInTitle" = "साइन इन करना आवश्यक है";
 "BRSlot.Error.SignInToSpin" = "ईज़ी कॉइन्स के साथ स्पिन करने के लिए साइन इन करें।";
 "BRSlot.Classic.SpinningFree" = "अपनी स्वतंत्र स्पिन घुमाते हुए...";
@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "म्यूज़िक वीडियो के लिए वे छवियाँ नहीं मिलीं। छवियाँ संलग्न करें या गैलरी से चुनें, फिर फिर पूछें।";
 "EZMusicVideo.NoAudio" = "कोई उपयोग योग्य ऑडियो ट्रैक संलग्न या नहीं मिला। ऑडियो फ़ाइल संलग्न करें, लाइब्रेरी से गाना चुनें, या संगीत बनाने को कहें।";
 "EZMusicVideo.GeneratingMusic" = "[सिस्टम: आपके वीडियो के लिए संगीत बन रहा है (लगभग %ld सिक्के)…]";
-"EZMusicVideo.GeneratingImages" = "[System: आपके वीडियो के लिए %ld एनिमेटेड दृश्य बनाए जा रहे हैं…]";
+"EZMusicVideo.GeneratingImages" = "[System: आपके वीडियो के लिए %ld गुम छवियाँ बनाई जा रही हैं…]";
 "EZMusicVideo.Play" = "म्यूज़िक वीडियो चलाएं";
 "EZMusicVideo.Share" = "म्यूज़िक वीडियो साझा करें";
 "EZMusicVideo.SavedInGallery" = "आपकी गैलरी में सहेजा गया";
@@ -3081,8 +3081,6 @@
 "EZNav.ChordGuide" = "कॉर्ड गाइड";
 "EZChordGuide.Title" = "कॉर्ड गाइड";
 "EZChordGuide.Export" = "निर्यात";
-"EZChordGuide.PreparingMIDI" = "गाइड और MIDI तैयार हो रहे हैं…";
-"EZChordGuide.MIDIExportNote" = "निर्यात में पहचाने गए नोट्स और ड्रम वाली बुनियादी MIDI फ़ाइल शामिल है। यह प्रोटोटाइप ट्रांसक्रिप्शन है — कान से ठीक करें।";
 "EZChordGuide.Intro" = "गाना चुनें या रिकॉर्ड करें। कॉर्ड इस डिवाइस पर पहचाने जाते हैं।";
 "EZChordGuide.SongName" = "गाने का नाम";
 "EZChordGuide.PickAudio" = "ऑडियो चुनें";

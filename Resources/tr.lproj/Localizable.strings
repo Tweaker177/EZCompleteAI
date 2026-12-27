@@ -437,7 +437,7 @@
 "BRSlot.Navigation.Odds" = "ORANLAR";
 "BRSlot.Classic.Heading" = "🧠  BRAINROT SLOTS  🧠";
 "BRSlot.Balance.Loading" = "🪙 —";
-"BRSlot.Classic.JackpotLoading" = "  AŞAMALI İKRAMİYE • YALNIZCA MAKSİMUM BAHİS • — COINE KADAR KAZANIN  ";
+"BRSlot.Classic.JackpotLoading" = "🏆 AŞAMALI İKRAMİYE —";
 "BRSlot.Classic.Description" = "Beş ödeme çizgisi • sunucu tarafından doğrulanan sonuçlar";
 "BRSlot.Control.Lines" = "ÇİZGİLER";
 "BRSlot.Control.BetPerLine" = "BAHİS / ÇİZGİ";
@@ -463,7 +463,7 @@
 "BRSlot.Penny.LoungeTitle" = "Penny Slots Salonu";
 "BRSlot.Classic.FreeSpin" = "🎁  ÜCRETSİZ DÖNÜŞ (%ld KALDI)";
 "BRSlot.FreeSpin.NoWager" = "İkramımız — bahis için coin kullanılmadı";
-"BRSlot.Classic.Jackpot" = "  AŞAMALI İKRAMİYE • YALNIZCA MAKSİMUM BAHİS (25) • %ld COINE KADAR KAZANIN • KAZANMAK İÇİN ÜÇLÜ 🧠  ";
+"BRSlot.Classic.Jackpot" = "🏆 AŞAMALI İKRAMİYE %@";
 "BRSlot.Error.SignInTitle" = "Oturum açma gerekli";
 "BRSlot.Error.SignInToSpin" = "EZ Coinlerle döndürmek için oturum açın.";
 "BRSlot.Classic.SpinningFree" = "Ücretsiz dönüşünüz döndürülüyor…";
@@ -3018,7 +3018,7 @@
 "EZMusicVideo.NoImages" = "Müzik video için o görselleri bulamadım. Görsel ekle veya galeriden seç, sonra tekrar iste.";
 "EZMusicVideo.NoAudio" = "Kullanılabilir bir ses parçası eklenmedi veya bulunamadı. Ses dosyası ekle, kitaplığından şarkı seç veya müziği üretmemi iste.";
 "EZMusicVideo.GeneratingMusic" = "[Sistem: Videon için müzik üretiliyor (yaklaşık %ld jeton)…]";
-"EZMusicVideo.GeneratingImages" = "[System: Videon için %ld animasyonlu sahne oluşturuluyor…]";
+"EZMusicVideo.GeneratingImages" = "[System: Videon için eksik %ld görsel oluşturuluyor…]";
 "EZMusicVideo.Play" = "Müzik videoyu oynat";
 "EZMusicVideo.Share" = "Müzik videoyu paylaş";
 "EZMusicVideo.SavedInGallery" = "Galerine kaydedildi";
@@ -3096,8 +3096,6 @@
 "EZNav.ChordGuide" = "Akor Rehberi";
 "EZChordGuide.Title" = "Akor Rehberi";
 "EZChordGuide.Export" = "Dışa Aktar";
-"EZChordGuide.PreparingMIDI" = "Kılavuz ve MIDI hazırlanıyor…";
-"EZChordGuide.MIDIExportNote" = "Dışa aktarma, algılanan notalar ve davullarla temel bir MIDI dosyası içerir. Prototip transkripsiyondur — kulağınızla düzeltin.";
 "EZChordGuide.Intro" = "Şarkı seçin veya kaydedin. Akorlar bu cihazda algılanır.";
 "EZChordGuide.SongName" = "Şarkı adı";
 "EZChordGuide.PickAudio" = "Ses Seç";

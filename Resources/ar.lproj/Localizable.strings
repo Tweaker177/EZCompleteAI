@@ -397,7 +397,7 @@
 "BRSlot.Navigation.Odds" = "احتمالات";
 "BRSlot.Classic.Heading" = "🧠 فتحات الدماغ 🧠";
 "BRSlot.Balance.Loading" = "🪙 —";
-"BRSlot.Classic.JackpotLoading" = "  الجائزة الكبرى التقدمية • الحد الأقصى للرهان فقط • اربح ما يصل إلى — عملات معدنية  ";
+"BRSlot.Classic.JackpotLoading" = "🏆 الجائزة الكبرى التقدمية —";
 "BRSlot.Classic.Description" = "خمسة خطوط الدفع • نتائج التحقق من الخادم";
 "BRSlot.Control.Lines" = "خطوط";
 "BRSlot.Control.BetPerLine" = "الرهان / الخط";
@@ -423,7 +423,7 @@
 "BRSlot.Penny.LoungeTitle" = "صالة فتحات بيني";
 "BRSlot.Classic.FreeSpin" = "🎁 دورة مجانية (%ld متبقي)";
 "BRSlot.FreeSpin.NoWager" = "على المنزل – لم يتم المراهنة بأي عملات معدنية";
-"BRSlot.Classic.Jackpot" = "  الجائزة الكبرى التقدمية • الحد الأقصى للرهان (25) فقط • اربح ما يصل إلى %ld من العملات • ثلاثية 🧠 للمطالبة  ";
+"BRSlot.Classic.Jackpot" = "🏆 الجائزة الكبرى التقدمية %@";
 "BRSlot.Error.SignInTitle" = "تسجيل الدخول مطلوب";
 "BRSlot.Error.SignInToSpin" = "قم بتسجيل الدخول لتدور باستخدام عملات EZ.";
 "BRSlot.Classic.SpinningFree" = "تدوير دورتك المجانية...";
@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "لم أجد تلك الصور للفيديو الموسيقي. أرفق صورًا أو اختر من المعرض ثم اسأل مجددًا.";
 "EZMusicVideo.NoAudio" = "لم يتم إرفاق مسار صوتي صالح أو العثور عليه. أرفق ملفًا صوتيًا أو اختر أغنية من مكتبتك أو اطلب توليد الموسيقى.";
 "EZMusicVideo.GeneratingMusic" = "[النظام: جارٍ توليد موسيقى لفيديوك (حوالي %ld عملة)…]";
-"EZMusicVideo.GeneratingImages" = "[System: جارٍ إنشاء %ld مشهد متحرك للفيديو…]";
+"EZMusicVideo.GeneratingImages" = "[System: جارٍ إنشاء %ld صورة مفقودة للفيديو…]";
 "EZMusicVideo.Play" = "تشغيل الفيديو الموسيقي";
 "EZMusicVideo.Share" = "مشاركة الفيديو الموسيقي";
 "EZMusicVideo.SavedInGallery" = "محفوظ في معرضك";
@@ -3081,8 +3081,6 @@
 "EZNav.ChordGuide" = "دليل الأوتار";
 "EZChordGuide.Title" = "دليل الأوتار";
 "EZChordGuide.Export" = "تصدير";
-"EZChordGuide.PreparingMIDI" = "جارٍ تجهيز الدليل وملف MIDI…";
-"EZChordGuide.MIDIExportNote" = "يتضمن التصدير ملف MIDI أساسيًا بالنغمات والطبول المكتشفة. إنه نسخ تجريبي — صحّحه بسمعك.";
 "EZChordGuide.Intro" = "اختر أغنية أو سجّلها. يتم اكتشاف الأوتار على هذا الجهاز.";
 "EZChordGuide.SongName" = "اسم الأغنية";
 "EZChordGuide.PickAudio" = "اختيار الصوت";

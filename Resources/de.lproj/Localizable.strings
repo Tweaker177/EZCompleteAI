@@ -397,7 +397,7 @@
 "BRSlot.Navigation.Odds" = "Chancen";
 "BRSlot.Classic.Heading" = "🧠 BRAINROT SLOTS 🧠";
 "BRSlot.Balance.Loading" = "🪙 —";
-"BRSlot.Classic.JackpotLoading" = "  PROGRESSIVER JACKPOT • NUR MAXIMALER EINSATZ • GEWINNEN SIE BIS ZU – MÜNZEN  ";
+"BRSlot.Classic.JackpotLoading" = "🏆 PROGRESSIVER JACKPOT —";
 "BRSlot.Classic.Description" = "Fünf Gewinnlinien • Serververifizierte Ergebnisse";
 "BRSlot.Control.Lines" = "LINIEN";
 "BRSlot.Control.BetPerLine" = "EINSATZ/LINIE";
@@ -423,7 +423,7 @@
 "BRSlot.Penny.LoungeTitle" = "Penny Slots Lounge";
 "BRSlot.Classic.FreeSpin" = "🎁 KOSTENLOSER SPIN (%ld LINKS)";
 "BRSlot.FreeSpin.NoWager" = "Auf das Haus – es werden keine Münzen eingesetzt";
-"BRSlot.Classic.Jackpot" = "  PROGRESSIVER JACKPOT • NUR MAX. EINSATZ (25) • GEWINNEN SIE BIS ZU %ld MÜNZEN • VERDREIFACHEN SIE 🧠, UM SIE ZU BEanspruchen  ";
+"BRSlot.Classic.Jackpot" = "🏆 PROGRESSIVER JACKPOT %@";
 "BRSlot.Error.SignInTitle" = "Anmeldung erforderlich";
 "BRSlot.Error.SignInToSpin" = "Melden Sie sich an, um mit EZ Coins zu drehen.";
 "BRSlot.Classic.SpinningFree" = "Drehen Sie Ihr Freispiel…";
@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "Ich konnte diese Bilder für das Musikvideo nicht finden. Hänge Bilder an oder wähle aus der Galerie und frage erneut.";
 "EZMusicVideo.NoAudio" = "Keine verwendbare Audiospur angehängt oder gefunden. Hänge eine Audiodatei an, wähle einen Song aus deiner Bibliothek oder lass die Musik generieren.";
 "EZMusicVideo.GeneratingMusic" = "[System: Musik für dein Video wird generiert (ca. %ld Münzen)…]";
-"EZMusicVideo.GeneratingImages" = "[System: %ld animierte Szenen für dein Video werden erstellt…]";
+"EZMusicVideo.GeneratingImages" = "[System: %ld fehlende Bilder für dein Video werden erstellt…]";
 "EZMusicVideo.Play" = "Musikvideo abspielen";
 "EZMusicVideo.Share" = "Musikvideo teilen";
 "EZMusicVideo.SavedInGallery" = "In deiner Galerie gespeichert";
@@ -3081,8 +3081,6 @@
 "EZNav.ChordGuide" = "Akkord-Guide";
 "EZChordGuide.Title" = "Akkord-Guide";
 "EZChordGuide.Export" = "Exportieren";
-"EZChordGuide.PreparingMIDI" = "Anleitung und MIDI werden vorbereitet…";
-"EZChordGuide.MIDIExportNote" = "Der Export enthält eine einfache MIDI-Datei mit erkannten Noten und Drums. Prototyp-Transkription — nach Gehör korrigieren.";
 "EZChordGuide.Intro" = "Song wählen oder aufnehmen. Akkorde werden auf diesem Gerät erkannt.";
 "EZChordGuide.SongName" = "Songname";
 "EZChordGuide.PickAudio" = "Audio wählen";

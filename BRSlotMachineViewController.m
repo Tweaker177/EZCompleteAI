@@ -147,8 +147,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 @property (nonatomic, strong) UIView *jackpotBanner;
 @property (nonatomic, strong) UILabel *jackpotBannerLabel;
 @property (nonatomic) NSInteger progressiveJackpot;
-@property (nonatomic) NSInteger pendingProgressiveJackpot;
-@property (nonatomic) BOOL progressiveBannerAnimating;
+@property (nonatomic, strong) NSTimer *jackpotRefreshTimer;
 @property (nonatomic, strong) NSDictionary<NSString *, UIImage *> *importedThemeImages;
 @property (nonatomic, strong) UIImage *importedRoomImage;
 @property (nonatomic, copy) NSString *importedThemeTitle;
@@ -196,7 +195,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     [self updateFreeSpinsUI];
 }
 
-- (void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated]; if (!self.musicPlayer.isPlaying) [self playTheme:@"brainrot-theme1"]; [self refreshProgressiveJackpot]; [self refreshBalance]; if (!self.chatBar) { self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:@"brainrot-classic"]; self.chatBar.hostViewController = self; [self.chatBar attachToView:self.view]; } [self.chatBar start]; }
+- (void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated]; if (!self.musicPlayer.isPlaying) [self playTheme:@"brainrot-theme1"]; [self refreshProgressiveJackpot]; if (!self.jackpotRefreshTimer) self.jackpotRefreshTimer = [NSTimer scheduledTimerWithTimeInterval:30 target:self selector:@selector(refreshProgressiveJackpot) userInfo:nil repeats:YES]; [self refreshBalance]; if (!self.chatBar) { self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:@"brainrot-classic"]; self.chatBar.hostViewController = self; [self.chatBar attachToView:self.view]; } [self.chatBar start]; }
 - (void)viewDidLayoutSubviews { [super viewDidLayoutSubviews];
     BOOL landscape = CGRectGetWidth(self.view.bounds) > CGRectGetHeight(self.view.bounds);
     if (landscape) {
@@ -215,8 +214,8 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
             // No squeezing in the rails: a fixed landscape title size,
             // and every label wraps to another line at full size
             // instead of shrinking (balance included, over the betting
-            // controls). The jackpot pill is a scrolling marquee, so
-            // its long text is never truncated either way.
+            // controls). The jackpot sits still in the left rail and
+            // wraps at full size; the balance stays over the controls.
             self.titleLabel.font = [UIFont systemFontOfSize:18 weight:UIFontWeightBlack];
             self.titleLabel.numberOfLines = 0;
             self.titleLabel.adjustsFontSizeToFitWidth = NO;
@@ -224,6 +223,8 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
             self.messageLabel.numberOfLines = 0;
             self.messageLabel.lineBreakMode = NSLineBreakByWordWrapping;
             self.jackpotBannerLabel.numberOfLines = 0;
+            self.jackpotBannerLabel.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightBlack];
+            self.balanceLabel.textAlignment = NSTextAlignmentCenter;
             self.balanceLabel.numberOfLines = 2;
             self.balanceLabel.adjustsFontSizeToFitWidth = NO;
             self.balanceLabel.lineBreakMode = NSLineBreakByWordWrapping;
@@ -253,6 +254,8 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
             self.messageLabel.numberOfLines = 2;
             self.messageLabel.lineBreakMode = NSLineBreakByTruncatingTail;
             self.jackpotBannerLabel.numberOfLines = 1;
+            self.jackpotBannerLabel.font = [UIFont monospacedSystemFontOfSize:16 weight:UIFontWeightBlack];
+            self.balanceLabel.textAlignment = NSTextAlignmentRight;
             self.balanceLabel.numberOfLines = 1;
             self.balanceLabel.adjustsFontSizeToFitWidth = YES;
             self.balanceLabel.minimumScaleFactor = .6;
@@ -284,16 +287,16 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
         self.machineTrailingConstraint.constant = -inset;
     }
 }
-- (void)viewWillDisappear:(BOOL)animated { [super viewWillDisappear:animated]; self.autoSpinActive = NO; self.autoSpinToken++; [self clearWinningLineHighlights]; if (self.isMovingFromParentViewController || self.navigationController.isBeingDismissed) { [self.musicPlayer stop]; self.musicPlayer = nil; [self.chatBar stop]; } }
+- (void)viewWillDisappear:(BOOL)animated { [super viewWillDisappear:animated]; [self.jackpotRefreshTimer invalidate]; self.jackpotRefreshTimer = nil; self.autoSpinActive = NO; self.autoSpinToken++; [self clearWinningLineHighlights]; if (self.isMovingFromParentViewController || self.navigationController.isBeingDismissed) { [self.musicPlayer stop]; self.musicPlayer = nil; [self.chatBar stop]; } }
 
 - (void)buildUI {
     if (self.importedRoomImage) { UIImageView *room = [[UIImageView alloc] initWithImage:self.importedRoomImage]; room.frame = self.view.bounds; room.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; room.contentMode = UIViewContentModeScaleAspectFill; room.alpha = .22; [self.view insertSubview:room atIndex:0]; }
     UILabel *title = [UILabel new]; title.text = self.importedThemeTitle.length ? [NSString stringWithFormat:@"\U0001F9E0  %@  \U0001F9E0", self.importedThemeTitle.uppercaseString] : NSLocalizedString(@"BRSlot.Classic.Heading", nil);
     title.font = [UIFont systemFontOfSize:24 weight:UIFontWeightBlack]; title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .55; title.textColor = [UIColor colorWithRed:1 green:.78 blue:.18 alpha:1];
     title.textAlignment = NSTextAlignmentCenter; title.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:title]; self.titleLabel = title;
-    self.balanceLabel = [UILabel new]; self.balanceLabel.text = NSLocalizedString(@"BRSlot.Balance.Loading", nil); self.balanceLabel.font = [UIFont monospacedDigitSystemFontOfSize:17 weight:UIFontWeightBold]; self.balanceLabel.textColor = UIColor.whiteColor; self.balanceLabel.textAlignment = NSTextAlignmentCenter; self.balanceLabel.adjustsFontSizeToFitWidth = YES; self.balanceLabel.minimumScaleFactor = .6; self.balanceLabel.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:self.balanceLabel];
+    self.balanceLabel = [UILabel new]; self.balanceLabel.text = NSLocalizedString(@"BRSlot.Balance.Loading", nil); self.balanceLabel.font = [UIFont monospacedDigitSystemFontOfSize:17 weight:UIFontWeightBold]; self.balanceLabel.textColor = UIColor.whiteColor; self.balanceLabel.textAlignment = NSTextAlignmentRight; self.balanceLabel.shadowColor = [UIColor colorWithWhite:0 alpha:.85]; self.balanceLabel.shadowOffset = CGSizeMake(0, 1); self.balanceLabel.adjustsFontSizeToFitWidth = YES; self.balanceLabel.minimumScaleFactor = .6; self.balanceLabel.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:self.balanceLabel];
     self.jackpotBanner = [UIView new]; self.jackpotBanner.backgroundColor = [UIColor colorWithRed:.52 green:.08 blue:.34 alpha:1]; self.jackpotBanner.layer.cornerRadius = 10; self.jackpotBanner.layer.borderWidth = 1; self.jackpotBanner.layer.borderColor = [UIColor colorWithRed:1 green:.76 blue:.14 alpha:.9].CGColor; self.jackpotBanner.clipsToBounds = YES; self.jackpotBanner.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:self.jackpotBanner];
-    self.jackpotBannerLabel = [UILabel new]; self.jackpotBannerLabel.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightBlack]; self.jackpotBannerLabel.textColor = [UIColor colorWithRed:1 green:.84 blue:.2 alpha:1]; self.jackpotBannerLabel.text = NSLocalizedString(@"BRSlot.Classic.JackpotLoading", nil); self.jackpotBannerLabel.adjustsFontSizeToFitWidth = YES; self.jackpotBannerLabel.minimumScaleFactor = .6; self.jackpotBannerLabel.translatesAutoresizingMaskIntoConstraints = NO; [self.jackpotBanner addSubview:self.jackpotBannerLabel];
+    self.jackpotBannerLabel = [UILabel new]; self.jackpotBannerLabel.font = [UIFont monospacedSystemFontOfSize:16 weight:UIFontWeightBlack]; self.jackpotBannerLabel.textAlignment = NSTextAlignmentCenter; self.jackpotBannerLabel.textColor = [UIColor colorWithRed:1 green:.84 blue:.2 alpha:1]; self.jackpotBannerLabel.text = NSLocalizedString(@"BRSlot.Classic.JackpotLoading", nil); self.jackpotBannerLabel.adjustsFontSizeToFitWidth = YES; self.jackpotBannerLabel.minimumScaleFactor = .65; self.jackpotBannerLabel.translatesAutoresizingMaskIntoConstraints = NO; [self.jackpotBanner addSubview:self.jackpotBannerLabel];
 
     UIView *machine = [UIView new]; machine.backgroundColor = [UIColor colorWithRed:.28 green:.08 blue:.42 alpha:1]; machine.layer.cornerRadius = 24; machine.layer.borderWidth = 3; machine.layer.borderColor = [UIColor colorWithRed:1 green:.7 blue:.12 alpha:1].CGColor; machine.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:machine]; self.machineView = machine;
     UIView *lever = [UIView new]; lever.backgroundColor = [UIColor colorWithRed:.10 green:.03 blue:.18 alpha:1]; lever.layer.cornerRadius = 17; lever.layer.borderWidth = 2; lever.layer.borderColor = [UIColor colorWithRed:1 green:.72 blue:.12 alpha:1].CGColor; lever.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:lever];
@@ -325,14 +328,17 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     [NSLayoutConstraint activateConstraints:@[
       [machine.heightAnchor constraintEqualToAnchor:machine.widthAnchor multiplier:1.0],
       [lever.leadingAnchor constraintEqualToAnchor:machine.trailingAnchor constant:-14], [lever.centerYAnchor constraintEqualToAnchor:machine.centerYAnchor], [lever.widthAnchor constraintEqualToConstant:34], [lever.heightAnchor constraintEqualToConstant:108],
-      [self.jackpotBannerLabel.centerYAnchor constraintEqualToAnchor:self.jackpotBanner.centerYAnchor]
+      [self.jackpotBannerLabel.centerYAnchor constraintEqualToAnchor:self.jackpotBanner.centerYAnchor], [self.jackpotBannerLabel.centerXAnchor constraintEqualToAnchor:self.jackpotBanner.centerXAnchor],
+      [self.jackpotBannerLabel.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.jackpotBanner.leadingAnchor constant:10], [self.jackpotBannerLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.jackpotBanner.trailingAnchor constant:-10]
     ]];
-    // Portrait: the original layout, verbatim.
+    // Portrait: jackpot pill static and centred where the balance
+    // used to sit, right under the title; the balance moves down to
+    // just above the top-right reel, right-aligned with that reel.
     self.portraitConstraints = @[
       [title.topAnchor constraintEqualToAnchor:safe.topAnchor constant:18], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:12], [title.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-12],
-      [self.balanceLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:9], [self.balanceLabel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-      [self.jackpotBanner.topAnchor constraintEqualToAnchor:self.balanceLabel.bottomAnchor constant:12], [self.jackpotBanner.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:18], [self.jackpotBanner.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-18], [self.jackpotBanner.heightAnchor constraintEqualToConstant:30],
-      [machine.topAnchor constraintEqualToAnchor:self.jackpotBanner.bottomAnchor constant:14], self.machineLeadingConstraint, self.machineTrailingConstraint,
+      [self.jackpotBanner.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:9], [self.jackpotBanner.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:18], [self.jackpotBanner.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-18], [self.jackpotBanner.heightAnchor constraintEqualToConstant:34],
+      [self.balanceLabel.topAnchor constraintEqualToAnchor:self.jackpotBanner.bottomAnchor constant:6], [self.balanceLabel.trailingAnchor constraintEqualToAnchor:machine.trailingAnchor constant:-15], [self.balanceLabel.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:18],
+      [machine.topAnchor constraintEqualToAnchor:self.balanceLabel.bottomAnchor constant:6], self.machineLeadingConstraint, self.machineTrailingConstraint,
       [self.messageLabel.topAnchor constraintEqualToAnchor:machine.bottomAnchor constant:16], [self.messageLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:20], [self.messageLabel.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-20],
       [self.customizeButton.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:4], [self.customizeButton.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
       [controls.topAnchor constraintEqualToAnchor:self.customizeButton.bottomAnchor constant:7], [controls.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:18], [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-18], [controls.heightAnchor constraintEqualToConstant:53],
@@ -350,7 +356,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     self.landscapeConstraints = @[
       [title.topAnchor constraintEqualToAnchor:safe.topAnchor constant:8], [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8], [title.widthAnchor constraintEqualToConstant:140],
       [self.balanceLabel.bottomAnchor constraintEqualToAnchor:controls.topAnchor constant:-8], [self.balanceLabel.leadingAnchor constraintEqualToAnchor:controls.leadingAnchor], [self.balanceLabel.trailingAnchor constraintEqualToAnchor:controls.trailingAnchor], [self.balanceLabel.topAnchor constraintGreaterThanOrEqualToAnchor:safe.topAnchor constant:4],
-      [self.jackpotBanner.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:10], [self.jackpotBanner.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.jackpotBanner.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.jackpotBanner.heightAnchor constraintEqualToConstant:44],
+      [self.jackpotBanner.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:10], [self.jackpotBanner.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.jackpotBanner.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.jackpotBanner.heightAnchor constraintEqualToConstant:56],
       [self.messageLabel.topAnchor constraintEqualToAnchor:self.jackpotBanner.bottomAnchor constant:10], [self.messageLabel.leadingAnchor constraintEqualToAnchor:title.leadingAnchor], [self.messageLabel.trailingAnchor constraintEqualToAnchor:title.trailingAnchor], [self.messageLabel.bottomAnchor constraintEqualToAnchor:self.customizeButton.topAnchor constant:-4],
       [self.customizeButton.centerXAnchor constraintEqualToAnchor:title.centerXAnchor], [self.customizeButton.widthAnchor constraintEqualToAnchor:title.widthAnchor], [self.customizeButton.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-52],
       [machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-19], [machine.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor constant:-20], self.machineWidthConstraint,
@@ -415,8 +421,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     self.perLineButton.alpha = bonusLocked ? .45 : 1;
     if (self.autoSpinActive) [self.spinButton setTitle:NSLocalizedStringWithDefaultValue(@"BRSlot.Classic.AutoSpin.Stop", nil, NSBundle.mainBundle, @"STOP", nil) forState:UIControlStateNormal];
 }
-- (void)updateProgressiveBanner:(NSInteger)amount { if (amount <= 0) return; self.pendingProgressiveJackpot = amount; if (!self.progressiveBannerAnimating) { self.progressiveJackpot = amount; [self startProgressiveBannerCycle]; } }
-- (void)startProgressiveBannerCycle { if (self.jackpotBanner.bounds.size.width < 2) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self startProgressiveBannerCycle]; }); return; } self.progressiveBannerAnimating = YES; if (self.pendingProgressiveJackpot > 0) self.progressiveJackpot = self.pendingProgressiveJackpot; self.jackpotBannerLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Classic.Jackpot", nil), (long)self.progressiveJackpot]; [self.jackpotBannerLabel sizeToFit]; self.jackpotBannerLabel.transform = CGAffineTransformIdentity; CGFloat distance = self.jackpotBanner.bounds.size.width + self.jackpotBannerLabel.bounds.size.width; self.jackpotBannerLabel.center = CGPointMake(self.jackpotBanner.bounds.size.width + self.jackpotBannerLabel.bounds.size.width / 2, self.jackpotBanner.bounds.size.height / 2); [self refreshProgressiveJackpot]; [UIView animateWithDuration:MAX(7, distance / 30) delay:0 options:UIViewAnimationOptionCurveLinear animations:^{ self.jackpotBannerLabel.transform = CGAffineTransformMakeTranslation(-distance, 0); } completion:^(BOOL finished) { if (!finished) return; [self startProgressiveBannerCycle]; }]; }
+- (void)updateProgressiveBanner:(NSInteger)amount { if (amount <= 0) return; self.progressiveJackpot = amount; self.jackpotBannerLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Classic.Jackpot", nil), EZCommaBalance(amount)]; }
 - (void)cycleBetPerLine { if (self.spinning || self.slamHold || self.freeSpinsRemaining > 0) return; self.betPerLine = self.betPerLine % 5 + 1; [NSUserDefaults.standardUserDefaults setInteger:self.betPerLine forKey:@"BRSlotClassicBetPerLine"]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; }
 - (void)maxBet { if (self.spinning || self.slamHold || self.freeSpinsRemaining > 0) return; self.activeLineCount = 5; self.betPerLine = 5; [NSUserDefaults.standardUserDefaults setInteger:self.activeLineCount forKey:@"BRSlotClassicLines"]; [NSUserDefaults.standardUserDefaults setInteger:self.betPerLine forKey:@"BRSlotClassicBetPerLine"]; [self setPerLineButtonTitle:self.perLineButton]; [self checkBalanceSilently]; [self spin]; }
 
