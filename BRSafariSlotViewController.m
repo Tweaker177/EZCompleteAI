@@ -32,6 +32,8 @@
 #import "EZCoinStoreViewController.h"
 #import "EZRewardsManager.h"
 
+#import "BRWinGIFRecorder.h"
+
 static NSString *EZCommaBalance(NSInteger value) {
     static NSNumberFormatter *formatter;
     static dispatch_once_t once;
@@ -331,6 +333,7 @@ static const int kSFPays[8][3] = {
 @property (nonatomic, strong) UILabel *journalMultLabel, *journalStatusLabel, *journalWinLabel, *journalWinSplash;
 @property (nonatomic, copy) dispatch_block_t journalIntroThen;
 @property (nonatomic, assign) BOOL journalSkipRequested;
+@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @end
 
 @implementation BRSafariSlotViewController {
@@ -543,7 +546,7 @@ static const int kSFPays[8][3] = {
         self.journalIntroThen = nil;
         _autoSpin = NO;
         [self refreshSpinButtonTitle];
-
+        [_winGIF reset];
     }
 }
 
@@ -1526,8 +1529,7 @@ static const int kSFPays[8][3] = {
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     _winGen++; _spinSettled = NO; _slamRespin = NO; self.result = nil;
     _busy = YES;
-
-
+    [_winGIF reset];
     [self updateControls];
     [self clearHighlights];
     [self removeWildBlocksAnimated:YES];
@@ -2292,6 +2294,7 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
     [self after:0.9 do:^{
         if (bonus > 0 && [BRSlotCelebration celebrateBigWinInView:self.view payout:bonus totalBet:MAX(1, self->_spinWager)]) {
             [self.audio playSunFanfare];
+            [self.winGIF captureCelebration];
             [self after:2.4 do:completion];
         } else {
             completion();
@@ -2299,6 +2302,11 @@ static SFSymbol SFAnimalSymbolAt(NSInteger i) {
     }];
 }
 
+
+- (BRWinGIFRecorder *)winGIF {
+    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"safari-big-win"];
+    return _winGIF;
+}
 
 #pragma mark Sun wilds
 
@@ -2785,9 +2793,11 @@ static NSArray<UIColor *> *SFLineColors(void) {
     if (SFBool(res[@"is_jackpot"])) {
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
         [self.audio playJackpotCelebration];
+        [self.winGIF captureCelebration];
         celebrated = YES;
     } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
         [self.audio playSunFanfare];
+        [self.winGIF captureCelebration];
         celebrated = YES;
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];

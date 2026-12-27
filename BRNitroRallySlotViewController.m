@@ -23,6 +23,7 @@
 
 #import "BRNitroRallySlotViewController.h"
 #import "BRSlotChatBar.h"
+#import "BRWinGIFRecorder.h"
 #import "BRNitroRallyArt.h"
 #import "BRNitroRallyAudio.h"
 #import "EZAuthManager.h"
@@ -282,6 +283,7 @@ static const int kNRPays[8][3] = {
 #pragma mark - Main screen
 
 @interface BRNitroRallySlotViewController ()
+@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) BRNitroRallyAudio *audio;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
 @property (nonatomic, strong) NRGradientView *background;
@@ -557,7 +559,7 @@ static const int kNRPays[8][3] = {
         if (self.raceStakesCard) [self.raceStakesCard removeFromSuperview];
         _autoSpin = NO;
         [self refreshSpinButtonTitle];
-
+        [_winGIF reset];
     }
 }
 
@@ -1524,8 +1526,7 @@ static const int kNRPays[8][3] = {
     [BRSlotCelebration dismissCelebrationsInView:self.view];
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     _busy = YES;
-
-
+    [_winGIF reset];
     [self updateControls];
     [self clearHighlights];
     [self removeWildBlocksAnimated:YES];
@@ -2586,6 +2587,7 @@ static const int kNRPays[8][3] = {
     [self after:0.9 do:^{
         if (bonus > 0 && [BRSlotCelebration celebrateBigWinInView:self.view payout:bonus totalBet:MAX(1, self->_spinWager)]) {
             [self.audio playFlagFanfare];
+            [self.winGIF captureCelebration];
             [self after:2.4 do:completion];
         } else {
             completion();
@@ -3078,9 +3080,11 @@ static NSArray<UIColor *> *NRLineColors(void) {
     if (NRBool(res[@"is_jackpot"])) {
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
         [self.audio playJackpotCelebration];
+        [self.winGIF captureCelebration];
         celebrated = YES;
     } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
         [self.audio playFlagFanfare];
+        [self.winGIF captureCelebration];
         celebrated = YES;
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
@@ -3192,5 +3196,10 @@ static NSArray<UIColor *> *NRLineColors(void) {
     [self after:duration + 5.6 do:^{ [emitter removeFromSuperlayer]; }];
 }
 
+
+- (BRWinGIFRecorder *)winGIF {
+    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"nitro-rally-big-win"];
+    return _winGIF;
+}
 
 @end
