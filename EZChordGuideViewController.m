@@ -3,7 +3,7 @@
 // matching + Viterbi smoothing — a prototype, not BTC/Basic Pitch
 // yet), optional Whisper lyrics, easy/original/skilled variation
 // shaping, play-along
-// with speed + key transpose, PDF/text export, and a History tab
+// with speed + key transpose, PDF/text/MIDI export, and a History tab
 // that saves each guide with its audio for reopening. Analysis is
 // free and local; only the optional lyric transcription uses coins.
 
@@ -30,6 +30,157 @@ static const int kEZQualityTones[8][4] = {
     {0, 4, 7, 11}, {0, 3, 7, 10}, {0, 3, 6, -1},
     {0, 4, 8, -1}, {0, 5, 7, -1},
 };
+
+// Basic audio-to-MIDI: per-frame note salience (fundamental plus
+// weighted harmonics, with octave/fifth suppression so a note's
+// overtones do not spawn duplicate notes above it) segmented into
+// note events, and band-onset drum hits (kick/snare/hat) classified
+// by which frequency band jumped. A prototype transcription, not
+// Basic Pitch: dense mixes will contain wrong and missing notes.
+static int EZCompareFloats(const void *a, const void *b) {
+    float x = *(const float *)a, y = *(const float *)b;
+    return x < y ? -1 : (x > y ? 1 : 0);
+}
+
+static NSArray<NSDictionary *> *EZMidiNoteEvents(
+        const float *salience, const float *fundamental,
+        NSUInteger frameCount, NSUInteger noteCount, int firstNote,
+        double frameSeconds, double offsetSeconds) {
+    float *adjusted = calloc(frameCount * noteCount, sizeof(float));
+    unsigned char *active = calloc(frameCount * noteCount, 1);
+    float *frameMax = calloc(frameCount, sizeof(float));
+    if (!adjusted || !active || !frameMax) {
+        free(adjusted); free(active); free(frameMax);
+        return @[];
+    }
+    float globalMax = 0;
+    for (NSUInteger f = 0; f < frameCount; f++) {
+        for (NSUInteger i = 0; i < noteCount; i++) {
+            float value = salience[f * noteCount + i];
+            // The fundamental must carry the salience: a candidate
+            // whose energy is only harmonics of other notes is a
+            // subharmonic ghost, not a played note.
+            if (fundamental[f * noteCount + i] <= 0.38f * value) value = 0;
+            else {
+                if (i >= 12) value -= 0.65f * salience[f * noteCount + i - 12];
+                if (i >= 19) value -= 0.30f * salience[f * noteCount + i - 19];
+                value = MAX(0, value);
+            }
+            adjusted[f * noteCount + i] = value;
+            frameMax[f] = MAX(frameMax[f], value);
+            globalMax = MAX(globalMax, value);
+        }
+    }
+    if (globalMax <= 0) {
+        free(adjusted); free(active); free(frameMax);
+        return @[];
+    }
+    for (NSUInteger f = 0; f < frameCount; f++) {
+        float threshold = MAX(0.20f * frameMax[f], 0.045f * globalMax);
+        for (NSUInteger i = 0; i < noteCount; i++) {
+            float value = adjusted[f * noteCount + i];
+            if (value <= threshold) continue;
+            // Local maximum across semitones: spectral leakage
+            // otherwise lights up both neighbors of every note.
+            if (i > 0 && value < adjusted[f * noteCount + i - 1]) continue;
+            if (i + 1 < noteCount &&
+                value < adjusted[f * noteCount + i + 1]) continue;
+            active[f * noteCount + i] = 1;
+        }
+    }
+    NSMutableArray<NSDictionary *> *events = [NSMutableArray array];
+    for (NSUInteger i = 0; i < noteCount; i++) {
+        NSUInteger f = 0;
+        while (f < frameCount) {
+            if (!active[f * noteCount + i]) { f++; continue; }
+            NSUInteger start = f;
+            float peak = 0;
+            while (f < frameCount &&
+                   (active[f * noteCount + i] ||
+                    (f + 1 < frameCount && active[(f + 1) * noteCount + i]))) {
+                peak = MAX(peak, adjusted[f * noteCount + i]);
+                f++;
+            }
+            double seconds = (f - start) * frameSeconds;
+            if (seconds >= 0.09) {
+                NSInteger velocity = (NSInteger)lround(
+                    40 + 70 * peak / globalMax);
+                [events addObject:@{
+                    @"start": @(start * frameSeconds + offsetSeconds),
+                    @"end": @(f * frameSeconds + offsetSeconds),
+                    @"note": @(firstNote + (int)i),
+                    @"velocity": @(MAX(1, MIN(127, velocity))),
+                }];
+            }
+        }
+    }
+    free(adjusted); free(active); free(frameMax);
+    [events sortUsingComparator:^NSComparisonResult(
+            NSDictionary *a, NSDictionary *b) {
+        double sa = [a[@"start"] doubleValue];
+        double sb = [b[@"start"] doubleValue];
+        if (sa != sb) return sa < sb ? NSOrderedAscending : NSOrderedDescending;
+        return [a[@"note"] compare:b[@"note"]];
+    }];
+    return events;
+}
+
+static NSArray<NSDictionary *> *EZMidiDrumEvents(
+        const float *bands, NSUInteger frameCount,
+        double frameSeconds, double offsetSeconds) {
+    // bands[f][0..2] = RMS in low (kick), mid (snare body), and
+    // high (hat/snare noise) ranges. Onsets are band-energy jumps,
+    // normalized per band so a quiet hat can still register beside
+    // a loud kick; classification is by which bands jumped.
+    float *onset = calloc(frameCount * 3, sizeof(float));
+    float *column = malloc(sizeof(float) * frameCount);
+    if (!onset || !column) { free(onset); free(column); return @[]; }
+    float scale[3] = {0, 0, 0};
+    for (int b = 0; b < 3; b++) {
+        for (NSUInteger f = 0; f < frameCount; f++) {
+            float jump = f ? bands[f * 3 + b] - bands[(f - 1) * 3 + b] : 0;
+            onset[f * 3 + b] = MAX(0, jump);
+            column[f] = onset[f * 3 + b];
+        }
+        qsort(column, frameCount, sizeof(float), EZCompareFloats);
+        scale[b] = column[(NSUInteger)(0.99 * (frameCount - 1))];
+    }
+    free(column);
+    NSMutableArray<NSDictionary *> *events = [NSMutableArray array];
+    NSInteger lastHit = -100;
+    for (NSUInteger f = 1; f + 1 < frameCount; f++) {
+        float norm[3], score = 0;
+        for (int b = 0; b < 3; b++) {
+            norm[b] = scale[b] > 0 ? onset[f * 3 + b] / scale[b] : 0;
+            score = MAX(score, norm[b]);
+        }
+        if (score <= 0.35f) continue;
+        float prev = 0, next = 0;
+        for (int b = 0; b < 3; b++) {
+            if (scale[b] > 0) {
+                prev = MAX(prev, onset[(f - 1) * 3 + b] / scale[b]);
+                next = MAX(next, onset[(f + 1) * 3 + b] / scale[b]);
+            }
+        }
+        if (score < prev || score < next) continue;
+        if ((NSInteger)f - lastHit <= 3) continue;
+        lastHit = (NSInteger)f;
+        // Kick owns the low band; a snare jumps mid and high
+        // together; a hat jumps high alone.
+        int note = 42;
+        if (norm[0] >= norm[1] && norm[0] >= norm[2]) note = 36;
+        else if (norm[1] > 0.12f) note = 38;
+        NSInteger velocity = (NSInteger)lround(
+            50 + 60 * MIN(score, 1.2f) / 1.2f);
+        [events addObject:@{
+            @"start": @(f * frameSeconds + offsetSeconds),
+            @"note": @(note),
+            @"velocity": @(MAX(1, MIN(127, velocity))),
+        }];
+    }
+    free(onset);
+    return events;
+}
 
 // Instrument picker behind the single Instrument pill, laid out like
 // the dubbing source picker: one inset-grouped list, checkmark on the
@@ -157,6 +308,7 @@ static const int kEZQualityTones[8][4] = {
 @property (nonatomic, assign) float recordingPeakDB;
 @property (nonatomic, assign) float recordingDisplayLevel;
 @property (nonatomic, assign) BOOL analyzing;
+@property (nonatomic, assign) BOOL exportingGuide;
 @property (nonatomic, assign) NSUInteger analysisGeneration;
 // Menu, Tuner, Chord Workshop, History
 @property (nonatomic, strong) NSArray<UIButton *> *menuButtons;
@@ -1252,19 +1404,28 @@ static const int kEZQualityTones[8][4] = {
         free(mono);
         return nil;
     }
-    // Only bins in 55-4000 Hz (plus one neighbor each side for the
-    // peak check) are ever read; don't sqrt the rest of the spectrum.
+    // Bins in 55-12000 Hz (plus one neighbor each side for the peak
+    // check): chroma reads up to 4000, MIDI note salience reads
+    // harmonics, and drum bands read the high range for hats.
     NSUInteger binLow = (NSUInteger)MAX(1.0,
         floor(55.0 * fftSize / sampleRate) - 1);
     NSUInteger binHigh = (NSUInteger)MIN((double)(fftSize / 2 - 1),
-        ceil(4000.0 * fftSize / sampleRate) + 1);
+        ceil(12000.0 * fftSize / sampleRate) + 1);
     // chroma[frame][12], energy[frame]
     float *chroma = calloc(frameCount * 12, sizeof(float));
     float *energy = calloc(frameCount, sizeof(float));
-    if (!chroma || !energy) {
+    // MIDI transcription state per frame: note salience and
+    // fundamental magnitude for notes 41-84, plus drum band RMS.
+    const int midiFirstNote = 41;
+    const NSUInteger midiNoteCount = 44;
+    float *noteSalience = calloc(frameCount * midiNoteCount, sizeof(float));
+    float *noteFundamental = calloc(frameCount * midiNoteCount, sizeof(float));
+    float *drumBands = calloc(frameCount * 3, sizeof(float));
+    if (!chroma || !energy || !noteSalience || !noteFundamental || !drumBands) {
         vDSP_destroy_fftsetup(setup);
         free(window); free(real); free(imag); free(windowed); free(mags);
         free(mono); free(chroma); free(energy);
+        free(noteSalience); free(noteFundamental); free(drumBands);
         return nil;
     }
     for (NSUInteger f = 0; f < frameCount; f++) {
@@ -1276,6 +1437,38 @@ static const int kEZQualityTones[8][4] = {
         float e = 0;
         for (NSUInteger bin = binLow; bin <= binHigh; bin++)
             mags[bin] = sqrtf(real[bin] * real[bin] + imag[bin] * imag[bin]);
+        {
+            double bandSum[3] = {0, 0, 0};
+            NSUInteger bandCount[3] = {0, 0, 0};
+            for (NSUInteger bin = binLow; bin <= binHigh; bin++) {
+                double freq = (double)bin * sampleRate / fftSize;
+                int band = freq < 150 ? 0 : (freq < 2500 ? 1 :
+                            (freq >= 6000 ? 2 : -1));
+                if (band < 0) continue;
+                bandSum[band] += (double)mags[bin] * mags[bin];
+                bandCount[band]++;
+            }
+            for (int band = 0; band < 3; band++)
+                drumBands[f * 3 + band] = bandCount[band]
+                    ? sqrtf((float)(bandSum[band] / bandCount[band])) : 0;
+            static const float harmonicWeights[4] = {1, 0.5f, 0.33f, 0.25f};
+            for (NSUInteger i = 0; i < midiNoteCount; i++) {
+                double f0 = 440.0 * pow(2.0,
+                    (midiFirstNote + (int)i - 69) / 12.0);
+                float salience = 0;
+                for (int h = 1; h <= 4; h++) {
+                    NSUInteger bin = (NSUInteger)lround(
+                        f0 * h * fftSize / sampleRate);
+                    if (bin < 1 || bin + 1 >= fftSize / 2) continue;
+                    float mag = MAX(mags[bin - 1],
+                                    MAX(mags[bin], mags[bin + 1]));
+                    salience += harmonicWeights[h - 1] * mag;
+                    if (h == 1)
+                        noteFundamental[f * midiNoteCount + i] = mag;
+                }
+                noteSalience[f * midiNoteCount + i] = salience;
+            }
+        }
         for (NSUInteger bin = 2; bin + 1 < fftSize / 2; bin++) {
             double freq = (double)bin * sampleRate / fftSize;
             if (freq < 55 || freq > 4000) continue;
@@ -1297,6 +1490,18 @@ static const int kEZQualityTones[8][4] = {
     }
     vDSP_destroy_fftsetup(setup);
     free(window); free(real); free(imag); free(windowed); free(mags); free(mono);
+
+    // Frame times are window starts; a sound registers as it
+    // reaches the window center, so event times shift by roughly
+    // half a window to line up with the audio.
+    NSArray<NSDictionary *> *midiNotes = EZMidiNoteEvents(
+        noteSalience, noteFundamental, frameCount, midiNoteCount,
+        midiFirstNote, frameSeconds,
+        (fftSize / 2 - hop / 2) / sampleRate);
+    NSArray<NSDictionary *> *midiDrums = EZMidiDrumEvents(
+        drumBands, frameCount, frameSeconds,
+        (fftSize / 2) / sampleRate);
+    free(noteSalience); free(noteFundamental); free(drumBands);
 
     // Aggregate to 0.25s blocks.
     NSUInteger blockFrames = MAX(1, (NSUInteger)lround(0.25 / frameSeconds));
@@ -1477,6 +1682,7 @@ static const int kEZQualityTones[8][4] = {
     return @{
         @"segments": segments, @"key": key, @"tempo": @(tempo),
         @"duration": @(frames / sampleRate),
+        @"midiNotes": midiNotes, @"midiDrums": midiDrums,
     };
 }
 
@@ -1789,6 +1995,8 @@ static const int kEZQualityTones[8][4] = {
     }
     [out appendFormat:@"\n%@\n", EZCG(@"EZChordGuide.AccuracyNote",
         @"Prototype detection: chords and lyrics can be wrong, especially in dense mixes. Correct by ear.")];
+    [out appendFormat:@"%@\n", EZCG(@"EZChordGuide.MIDIExportNote",
+        @"Export includes a basic MIDI file with detected notes and drums. It is a prototype transcription — correct it by ear.")];
     return out;
 }
 
@@ -3765,8 +3973,175 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 
 #pragma mark - Export
 
+- (void)appendVLQ:(NSUInteger)value toData:(NSMutableData *)data {
+    unsigned char bytes[5];
+    int count = 0;
+    bytes[count++] = value & 0x7F;
+    value >>= 7;
+    while (value) {
+        bytes[count++] = 0x80 | (value & 0x7F);
+        value >>= 7;
+    }
+    for (int i = count - 1; i >= 0; i--)
+        [data appendBytes:&bytes[i] length:1];
+}
+
+- (void)appendBigEndian:(NSUInteger)value
+                 length:(NSUInteger)length
+                 toData:(NSMutableData *)data {
+    for (NSInteger i = (NSInteger)length - 1; i >= 0; i--) {
+        unsigned char byte = (value >> (i * 8)) & 0xFF;
+        [data appendBytes:&byte length:1];
+    }
+}
+
+// One track from tick-sorted events. Each event is a dictionary
+// with tick, bytes (NSData of the status/data bytes after the
+// delta), and order (note-offs sort before note-ons at a tick).
+- (NSData *)midiTrackWithName:(NSString *)name
+                       events:(NSArray<NSDictionary *> *)events {
+    NSMutableData *track = [NSMutableData data];
+    NSData *nameData = [name dataUsingEncoding:NSUTF8StringEncoding];
+    [self appendVLQ:0 toData:track];
+    unsigned char nameMeta[2] = {0xFF, 0x03};
+    [track appendBytes:nameMeta length:2];
+    [self appendVLQ:nameData.length toData:track];
+    [track appendData:nameData];
+    NSArray<NSDictionary *> *sorted = [events sortedArrayUsingComparator:
+        ^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+            NSUInteger ta = [a[@"tick"] unsignedIntegerValue];
+            NSUInteger tb = [b[@"tick"] unsignedIntegerValue];
+            if (ta != tb) return ta < tb ? NSOrderedAscending
+                                         : NSOrderedDescending;
+            return [a[@"order"] compare:b[@"order"]];
+        }];
+    NSUInteger lastTick = 0;
+    for (NSDictionary *event in sorted) {
+        NSUInteger tick = [event[@"tick"] unsignedIntegerValue];
+        [self appendVLQ:tick - lastTick toData:track];
+        lastTick = tick;
+        [track appendData:event[@"bytes"]];
+    }
+    [self appendVLQ:0 toData:track];
+    unsigned char endMeta[3] = {0xFF, 0x2F, 0x00};
+    [track appendBytes:endMeta length:3];
+    NSMutableData *chunk = [NSMutableData data];
+    [chunk appendData:[@"MTrk" dataUsingEncoding:NSASCIIStringEncoding]];
+    [self appendBigEndian:track.length length:4 toData:chunk];
+    [chunk appendData:track];
+    return chunk;
+}
+
+// Standard MIDI File, format 1: conductor track (tempo, lyrics),
+// detected notes on channel 1, detected drums on channel 10.
+// Seconds convert through the detected tempo, so the file plays
+// in time with the audio at that tempo in a DAW. The guide's key
+// transpose applies to notes, never to drums.
+- (NSData *)midiDataForNotes:(NSArray<NSDictionary *> *)notes
+                       drums:(NSArray<NSDictionary *> *)drums
+                       tempo:(double)tempo
+                   transpose:(NSInteger)transpose
+                      lyrics:(NSArray<NSDictionary *> *)lyrics
+                        song:(NSString *)song {
+    if (!notes.count && !drums.count) return nil;
+    double bpm = tempo >= 30 && tempo <= 300 ? tempo : 120;
+    const double ticksPerSecond = bpm / 60.0 * 480;
+    NSMutableArray<NSDictionary *> *conductor = [NSMutableArray array];
+    NSUInteger microsPerBeat = (NSUInteger)lround(60000000.0 / bpm);
+    unsigned char tempoBytes[6] = {0xFF, 0x51, 0x03,
+        (unsigned char)(microsPerBeat >> 16),
+        (unsigned char)(microsPerBeat >> 8),
+        (unsigned char)microsPerBeat};
+    [conductor addObject:@{@"tick": @0, @"order": @0,
+        @"bytes": [NSData dataWithBytes:tempoBytes length:6]}];
+    unsigned char timeBytes[7] = {0xFF, 0x58, 0x04, 0x04, 0x02, 0x24, 0x08};
+    [conductor addObject:@{@"tick": @0, @"order": @1,
+        @"bytes": [NSData dataWithBytes:timeBytes length:7]}];
+    for (NSDictionary *line in lyrics) {
+        NSString *text = [line[@"text"] isKindOfClass:[NSString class]]
+            ? line[@"text"] : nil;
+        if (!text.length) continue;
+        NSData *textData = [text dataUsingEncoding:NSUTF8StringEncoding];
+        NSMutableData *lyric = [NSMutableData data];
+        unsigned char lyricMeta[2] = {0xFF, 0x05};
+        [lyric appendBytes:lyricMeta length:2];
+        [self appendVLQ:textData.length toData:lyric];
+        [lyric appendData:textData];
+        NSUInteger tick = (NSUInteger)lround(
+            MAX(0, [line[@"start"] doubleValue]) * ticksPerSecond);
+        [conductor addObject:@{@"tick": @(tick), @"order": @2,
+                               @"bytes": lyric}];
+    }
+    NSMutableArray<NSDictionary *> *noteEvents = [NSMutableArray array];
+    unsigned char programBytes[2] = {0xC0, 0x00};
+    [noteEvents addObject:@{@"tick": @0, @"order": @0,
+        @"bytes": [NSData dataWithBytes:programBytes length:2]}];
+    for (NSDictionary *event in notes) {
+        NSInteger note = [event[@"note"] integerValue] + transpose;
+        if (note < 0 || note > 127) continue;
+        NSInteger velocity = MAX(1, MIN(127,
+            [event[@"velocity"] integerValue]));
+        double start = MAX(0, [event[@"start"] doubleValue]);
+        double end = MAX(start + 0.05, [event[@"end"] doubleValue]);
+        unsigned char onBytes[3] = {0x90, (unsigned char)note,
+                                    (unsigned char)velocity};
+        unsigned char offBytes[3] = {0x80, (unsigned char)note, 0};
+        [noteEvents addObject:@{
+            @"tick": @((NSUInteger)lround(start * ticksPerSecond)),
+            @"order": @2,
+            @"bytes": [NSData dataWithBytes:onBytes length:3]}];
+        [noteEvents addObject:@{
+            @"tick": @((NSUInteger)lround(end * ticksPerSecond)),
+            @"order": @1,
+            @"bytes": [NSData dataWithBytes:offBytes length:3]}];
+    }
+    NSMutableArray<NSDictionary *> *drumEvents = [NSMutableArray array];
+    for (NSDictionary *event in drums) {
+        NSInteger note = [event[@"note"] integerValue];
+        if (note < 0 || note > 127) continue;
+        NSInteger velocity = MAX(1, MIN(127,
+            [event[@"velocity"] integerValue]));
+        double start = MAX(0, [event[@"start"] doubleValue]);
+        unsigned char onBytes[3] = {0x99, (unsigned char)note,
+                                    (unsigned char)velocity};
+        unsigned char offBytes[3] = {0x89, (unsigned char)note, 0};
+        [drumEvents addObject:@{
+            @"tick": @((NSUInteger)lround(start * ticksPerSecond)),
+            @"order": @2,
+            @"bytes": [NSData dataWithBytes:onBytes length:3]}];
+        [drumEvents addObject:@{
+            @"tick": @((NSUInteger)lround(
+                (start + 0.12) * ticksPerSecond)),
+            @"order": @1,
+            @"bytes": [NSData dataWithBytes:offBytes length:3]}];
+    }
+    NSMutableData *data = [NSMutableData data];
+    [data appendData:[@"MThd" dataUsingEncoding:NSASCIIStringEncoding]];
+    [self appendBigEndian:6 length:4 toData:data];
+    [self appendBigEndian:1 length:2 toData:data];   // format 1
+    [self appendBigEndian:3 length:2 toData:data];   // tracks
+    [self appendBigEndian:480 length:2 toData:data]; // ticks per beat
+    [data appendData:[self midiTrackWithName:song events:conductor]];
+    [data appendData:[self midiTrackWithName:@"Notes" events:noteEvents]];
+    [data appendData:[self midiTrackWithName:@"Drums" events:drumEvents]];
+    return data;
+}
+
+- (void)presentExportItems:(NSArray<NSURL *> *)items {
+    if (!items.count) {
+        self.statusLabel.text = EZCG(@"EZChordGuide.AnalyzeFailed",
+            @"Could not read that audio. Try an m4a, mp3, or wav file.");
+        return;
+    }
+    if (!self.view.window) return;
+    UIActivityViewController *share = [[UIActivityViewController alloc]
+        initWithActivityItems:items applicationActivities:nil];
+    share.popoverPresentationController.sourceView = self.view;
+    [self presentViewController:share animated:YES completion:nil];
+}
+
 - (void)exportGuide {
-    if ([self guideRecordingActive]) return;
+    if ([self guideRecordingActive] || self.exportingGuide) return;
     NSString *text = [self guideText];
     if (!text.length) {
         self.statusLabel.text = EZCG(@"EZChordGuide.MakeFirst", @"Make the guide first.");
@@ -3782,6 +4157,13 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         stringByAppendingPathComponent:[safe stringByAppendingPathExtension:@"txt"]]];
     NSURL *pdfURL = [NSURL fileURLWithPath:[NSTemporaryDirectory()
         stringByAppendingPathComponent:[safe stringByAppendingPathExtension:@"pdf"]]];
+    NSString *midiBase = [[song componentsSeparatedByCharactersInSet:
+        [NSCharacterSet characterSetWithCharactersInString:@"/:"]]
+        componentsJoinedByString:@"-"];
+    NSURL *midiURL = [NSURL fileURLWithPath:[NSTemporaryDirectory()
+        stringByAppendingPathComponent:
+            [[midiBase stringByAppendingString:@" - Notes and Drums"]
+                stringByAppendingPathExtension:@"mid"]]];
     [text writeToURL:txtURL atomically:YES encoding:NSUTF8StringEncoding error:nil];
 
     UIGraphicsPDFRenderer *renderer = [[UIGraphicsPDFRenderer alloc]
@@ -3800,21 +4182,45 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
             y += 15;
         }
     } error:nil];
-    NSMutableArray *items = [NSMutableArray array];
+    NSMutableArray<NSURL *> *items = [NSMutableArray array];
     for (NSURL *url in @[pdfURL, txtURL]) {
         if ([[NSFileManager defaultManager] fileExistsAtPath:url.path]) {
             [items addObject:url];
         }
     }
-    if (!items.count) {
-        self.statusLabel.text = EZCG(@"EZChordGuide.AnalyzeFailed",
-            @"Could not read that audio. Try an m4a, mp3, or wav file.");
+    // The MIDI file is optional and additive: it is transcribed
+    // from the guide's audio (so History guides get one too, with
+    // no stored events to go stale), and if transcription finds
+    // nothing the guide still exports exactly as before.
+    NSURL *audioURL = self.audioURL;
+    if (!audioURL) {
+        [self presentExportItems:items];
         return;
     }
-    UIActivityViewController *share = [[UIActivityViewController alloc]
-        initWithActivityItems:items applicationActivities:nil];
-    share.popoverPresentationController.sourceView = self.view;
-    [self presentViewController:share animated:YES completion:nil];
+    self.exportingGuide = YES;
+    self.statusLabel.text = EZCG(@"EZChordGuide.PreparingMIDI",
+        @"Preparing guide and MIDI…");
+    double tempo = self.detectedTempo;
+    NSInteger transpose = [self transpose];
+    NSArray<NSDictionary *> *lyrics = self.lyricLines ?: @[];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSDictionary *result = [self analyzeAudioURL:audioURL];
+        NSData *midi = [self midiDataForNotes:result[@"midiNotes"] ?: @[]
+                                        drums:result[@"midiDrums"] ?: @[]
+                                        tempo:tempo
+                                    transpose:transpose
+                                       lyrics:lyrics
+                                         song:song];
+        BOOL wroteMIDI = midi &&
+            [midi writeToURL:midiURL atomically:YES];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.exportingGuide = NO;
+            self.statusLabel.text = EZCG(@"EZChordGuide.Done",
+                @"Guide ready. Chord detection is a prototype — trust your ear where it disagrees.");
+            if (wroteMIDI) [items addObject:midiURL];
+            [self presentExportItems:items];
+        });
+    });
 }
 
 @end

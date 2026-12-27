@@ -3081,6 +3081,8 @@
 "EZNav.ChordGuide" = "कॉर्ड गाइड";
 "EZChordGuide.Title" = "कॉर्ड गाइड";
 "EZChordGuide.Export" = "निर्यात";
+"EZChordGuide.PreparingMIDI" = "गाइड और MIDI तैयार हो रहे हैं…";
+"EZChordGuide.MIDIExportNote" = "निर्यात में पहचाने गए नोट्स और ड्रम वाली बुनियादी MIDI फ़ाइल शामिल है। यह प्रोटोटाइप ट्रांसक्रिप्शन है — कान से ठीक करें।";
 "EZChordGuide.Intro" = "गाना चुनें या रिकॉर्ड करें। कॉर्ड इस डिवाइस पर पहचाने जाते हैं।";
 "EZChordGuide.SongName" = "गाने का नाम";
 "EZChordGuide.PickAudio" = "ऑडियो चुनें";

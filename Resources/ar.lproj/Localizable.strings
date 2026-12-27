@@ -3081,6 +3081,8 @@
 "EZNav.ChordGuide" = "دليل الأوتار";
 "EZChordGuide.Title" = "دليل الأوتار";
 "EZChordGuide.Export" = "تصدير";
+"EZChordGuide.PreparingMIDI" = "جارٍ تجهيز الدليل وملف MIDI…";
+"EZChordGuide.MIDIExportNote" = "يتضمن التصدير ملف MIDI أساسيًا بالنغمات والطبول المكتشفة. إنه نسخ تجريبي — صحّحه بسمعك.";
 "EZChordGuide.Intro" = "اختر أغنية أو سجّلها. يتم اكتشاف الأوتار على هذا الجهاز.";
 "EZChordGuide.SongName" = "اسم الأغنية";
 "EZChordGuide.PickAudio" = "اختيار الصوت";

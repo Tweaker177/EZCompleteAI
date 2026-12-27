@@ -3081,6 +3081,8 @@
 "EZNav.ChordGuide" = "คู่มือคอร์ด";
 "EZChordGuide.Title" = "คู่มือคอร์ด";
 "EZChordGuide.Export" = "ส่งออก";
+"EZChordGuide.PreparingMIDI" = "กำลังเตรียมคู่มือและ MIDI…";
+"EZChordGuide.MIDIExportNote" = "การส่งออกมีไฟล์ MIDI พื้นฐานพร้อมโน้ตและกลองที่ตรวจพบ เป็นการถอดเสียงต้นแบบ — แก้ด้วยหูของคุณ";
 "EZChordGuide.Intro" = "เลือกหรือบันทึกเพลง คอร์ดจะถูกตรวจจับบนอุปกรณ์นี้";
 "EZChordGuide.SongName" = "ชื่อเพลง";
 "EZChordGuide.PickAudio" = "เลือกเสียง";

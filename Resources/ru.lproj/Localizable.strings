@@ -3096,6 +3096,8 @@
 "EZNav.ChordGuide" = "Гид по аккордам";
 "EZChordGuide.Title" = "Гид по аккордам";
 "EZChordGuide.Export" = "Экспорт";
+"EZChordGuide.PreparingMIDI" = "Подготовка руководства и MIDI…";
+"EZChordGuide.MIDIExportNote" = "Экспорт включает базовый MIDI-файл с найденными нотами и барабанами. Это прототип расшифровки — исправляйте на слух.";
 "EZChordGuide.Intro" = "Выберите или запишите песню. Аккорды определяются на этом устройстве.";
 "EZChordGuide.SongName" = "Название песни";
 "EZChordGuide.PickAudio" = "Выбрать аудио";

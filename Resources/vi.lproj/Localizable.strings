@@ -3081,6 +3081,8 @@
 "EZNav.ChordGuide" = "Hướng dẫn hợp âm";
 "EZChordGuide.Title" = "Hướng dẫn hợp âm";
 "EZChordGuide.Export" = "Xuất";
+"EZChordGuide.PreparingMIDI" = "Đang chuẩn bị hướng dẫn và MIDI…";
+"EZChordGuide.MIDIExportNote" = "Xuất bao gồm tệp MIDI cơ bản với nốt và trống đã phát hiện. Đây là bản chép nguyên mẫu — hãy sửa bằng tai.";
 "EZChordGuide.Intro" = "Chọn hoặc ghi bài hát. Hợp âm được nhận diện trên thiết bị này.";
 "EZChordGuide.SongName" = "Tên bài hát";
 "EZChordGuide.PickAudio" = "Chọn âm thanh";
