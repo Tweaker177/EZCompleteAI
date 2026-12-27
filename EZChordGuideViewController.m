@@ -14,6 +14,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <Accelerate/Accelerate.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <Speech/Speech.h>
 
 static NSString *EZCG(NSString *key, NSString *fallback) {
     return NSLocalizedStringWithDefaultValue(key, nil, [NSBundle mainBundle], fallback, nil);
@@ -123,6 +124,8 @@ static const int kEZQualityTones[8][4] = {
 @property (nonatomic, strong) NSURL *audioURL;
 @property (nonatomic, strong) NSArray<NSDictionary *> *segments;   // start,end,root,quality,confidence
 @property (nonatomic, strong) NSArray<NSDictionary *> *lyricLines; // start,text
+@property (nonatomic, strong) SFSpeechRecognizer *lyricAlignRecognizer;
+@property (nonatomic, strong) SFSpeechRecognitionTask *lyricAlignTask;
 @property (nonatomic, copy) NSString *detectedKey;
 @property (nonatomic, assign) double detectedTempo;
 @property (nonatomic, assign) double duration;
@@ -1167,8 +1170,21 @@ static const int kEZQualityTones[8][4] = {
             self.detectedTempo = [result[@"tempo"] doubleValue];
             self.duration = [result[@"duration"] doubleValue];
             if (self.lyricsInput.text.length) {
-                self.lyricLines = [self distributePastedLyrics:self.lyricsInput.text];
-                [self finishGuide];
+                // Pasted lines carry no timing, and spreading them
+                // evenly from the first chord puts the first line
+                // over the intro and every line after it on the
+                // wrong chord. Align them to the audio instead
+                // (on-device, no coins); analyzing stays YES until
+                // finishGuide, same as the Whisper path.
+                [self alignPastedLyrics:self.lyricsInput.text url:url
+                             completion:^{
+                    if (generation != self.analysisGeneration) return;
+                    if (![url isEqual:self.audioURL]) {
+                        self.analyzing = NO;
+                        return;
+                    }
+                    [self finishGuide];
+                }];
             } else if (wantWhisper) {
                 // analyzing stays YES until finishGuide: clearing it
                 // here let a second tap fire a second coin-charged
@@ -1480,23 +1496,367 @@ static const int kEZQualityTones[8][4] = {
     };
 }
 
-- (NSArray<NSDictionary *> *)distributePastedLyrics:(NSString *)text {
-    NSMutableArray *lines = [NSMutableArray array];
+// Pasted lyrics parsed into sung lines and section headers.
+// A header ("[verse 1]") is not sung: it used to consume one
+// distribution slot, shifting every real line one slot later.
+// A leading LRC timestamp ("[0:24] Jenny...") is kept as the
+// line's explicit start.
+- (NSArray<NSDictionary *> *)parsePastedLyrics:(NSString *)text {
+    NSMutableArray *parsed = [NSMutableArray array];
     for (NSString *raw in [text componentsSeparatedByCharactersInSet:
              [NSCharacterSet newlineCharacterSet]]) {
         NSString *line = [raw stringByTrimmingCharactersInSet:
             [NSCharacterSet whitespaceCharacterSet]];
-        if (line.length) [lines addObject:line];
+        if (!line.length) continue;
+        double explicitStart = -1;
+        if ([line hasPrefix:@"["]) {
+            NSRange close = [line rangeOfString:@"]"];
+            if (close.location != NSNotFound && close.location > 1) {
+                NSString *inside = [line substringWithRange:
+                    NSMakeRange(1, close.location - 1)];
+                NSArray *parts = [inside componentsSeparatedByString:@":"];
+                if (parts.count == 2 &&
+                    [parts[0] rangeOfCharacterFromSet:
+                        [[NSCharacterSet decimalDigitCharacterSet]
+                            invertedSet]].location == NSNotFound &&
+                    [parts[1] doubleValue] >= 0 &&
+                    [parts[1] rangeOfCharacterFromSet:
+                        [[NSCharacterSet characterSetWithCharactersInString:
+                            @"0123456789."] invertedSet]].location ==
+                        NSNotFound) {
+                    explicitStart = [parts[0] doubleValue] * 60 +
+                        [parts[1] doubleValue];
+                    line = [[line substringFromIndex:close.location + 1]
+                        stringByTrimmingCharactersInSet:
+                            [NSCharacterSet whitespaceCharacterSet]];
+                    if (!line.length) continue;
+                }
+            }
+        }
+        // Bracketed section labels only: a parenthesized line is
+        // usually a sung backing vocal, not a header.
+        BOOL header = explicitStart < 0 &&
+            [line hasPrefix:@"["] && [line hasSuffix:@"]"];
+        NSMutableDictionary *entry = [@{@"text": line,
+            @"header": @(header)} mutableCopy];
+        if (explicitStart >= 0) entry[@"start"] = @(explicitStart);
+        [parsed addObject:entry];
     }
-    if (!lines.count || !self.segments.count) return @[];
-    double start = [self.segments.firstObject[@"start"] doubleValue];
-    double end = [self.segments.lastObject[@"end"] doubleValue];
+    return parsed;
+}
+
+// A lyric that starts on a chord change belongs to that chord.
+// Recognition timestamps lag the onset a little and Whisper
+// segment starts run a little early, so a start within 0.6s of
+// a segment boundary is pulled onto the boundary instead of
+// landing under the neighbouring chord.
+- (double)snapLyricStartToChordChange:(double)t {
+    double best = t, bestDistance = 0.6;
+    for (NSDictionary *seg in self.segments) {
+        double start = [seg[@"start"] doubleValue];
+        double distance = fabs(t - start);
+        if (distance <= bestDistance) {
+            bestDistance = distance;
+            best = start;
+        }
+    }
+    return best;
+}
+
+// Assemble timed lyric lines from parsed entries and one start
+// time per sung line. Headers ride at the next sung line's time
+// (or the previous line's, when trailing) and print above it.
+- (NSArray<NSDictionary *> *)lyricLinesFromParsed:(NSArray<NSDictionary *> *)parsed
+                                       sungTimes:(NSArray<NSNumber *> *)sungTimes {
     NSMutableArray *timed = [NSMutableArray array];
-    for (NSUInteger i = 0; i < lines.count; i++) {
-        double t = start + (end - start) * i / lines.count;
-        [timed addObject:@{@"start": @(t), @"text": lines[i]}];
+    NSUInteger sungIndex = 0;
+    double lastTime = sungTimes.count ? [sungTimes.firstObject doubleValue] : 0;
+    for (NSDictionary *entry in parsed) {
+        double t;
+        if ([entry[@"header"] boolValue]) {
+            t = sungIndex < sungTimes.count
+                ? [sungTimes[sungIndex] doubleValue] : lastTime;
+        } else {
+            t = sungIndex < sungTimes.count
+                ? [sungTimes[sungIndex] doubleValue] : lastTime;
+            sungIndex++;
+            lastTime = t;
+        }
+        [timed addObject:@{@"start": @([self snapLyricStartToChordChange:t]),
+                            @"text": entry[@"text"]}];
     }
     return timed;
+}
+
+// Fill missing sung-line times by interpolation between matched
+// neighbours, extrapolating past the ends at the matched spacing
+// (a 6s line stays 6s; the intro before the first matched line
+// stays empty instead of collecting the first lines).
+- (NSArray<NSNumber *> *)filledSungTimes:(NSArray *)matched
+                              fallback:(double)fallbackSpacing {
+    NSUInteger count = matched.count;
+    NSMutableArray *times = [matched mutableCopy];
+    NSMutableArray *spacings = [NSMutableArray array];
+    NSInteger first = -1, last = -1;
+    for (NSUInteger i = 0; i < count; i++) {
+        if (matched[i] == [NSNull null]) continue;
+        if (first < 0) first = (NSInteger)i;
+        if (last >= 0) {
+            double dt = [matched[i] doubleValue] -
+                [matched[last] doubleValue];
+            [spacings addObject:@(dt / (i - (NSUInteger)last))];
+        }
+        last = (NSInteger)i;
+    }
+    if (first < 0) return nil;
+    double spacing = fallbackSpacing;
+    if (spacings.count) {
+        [spacings sortUsingSelector:@selector(compare:)];
+        spacing = [spacings[spacings.count / 2] doubleValue];
+    }
+    if (spacing <= 0) spacing = fallbackSpacing > 0 ? fallbackSpacing : 3;
+    for (NSInteger i = first - 1; i >= 0; i--)
+        times[i] = @([times[i + 1] doubleValue] - spacing);
+    for (NSUInteger i = (NSUInteger)first; i < count; i++) {
+        if (times[i] != [NSNull null]) continue;
+        NSUInteger j = i;
+        while (j < count && matched[j] == [NSNull null]) j++;
+        if (j < count) {
+            double a = [times[i - 1] doubleValue];
+            double b = [matched[j] doubleValue];
+            times[i] = @(a + (b - a) / (j - i + 1));
+        } else {
+            times[i] = @([times[i - 1] doubleValue] + spacing);
+        }
+    }
+    double end = self.segments.count
+        ? [self.segments.lastObject[@"end"] doubleValue] : 0;
+    for (NSUInteger i = 0; i < count; i++)
+        times[i] = @(MAX(0, MIN(end, [times[i] doubleValue])));
+    return times;
+}
+
+- (NSArray<NSString *> *)normalizedLyricTokens:(NSString *)text {
+    NSMutableArray *tokens = [NSMutableArray array];
+    NSCharacterSet *keep = [NSCharacterSet alphanumericCharacterSet];
+    for (NSString *word in [text.lowercaseString
+             componentsSeparatedByCharactersInSet:
+                 [NSCharacterSet whitespaceAndNewlineCharacterSet]]) {
+        NSString *token = [[word componentsSeparatedByCharactersInSet:
+            [keep invertedSet]] componentsJoinedByString:@""];
+        if (token.length) [tokens addObject:token];
+    }
+    return tokens;
+}
+
+// Match each sung line, in order, to recognized words and take
+// the first matched word's timestamp as the line start. Returns
+// nil when too little matched to trust.
+- (NSArray<NSNumber *> *)sungTimesMatchingWords:(NSArray<NSDictionary *> *)words
+                                         parsed:(NSArray<NSDictionary *> *)parsed
+                                       fallback:(double)fallbackSpacing {
+    NSMutableArray *matched = [NSMutableArray array];
+    NSUInteger cursor = 0, matchedCount = 0;
+    for (NSDictionary *entry in parsed) {
+        if ([entry[@"header"] boolValue]) continue;
+        if (entry[@"start"]) {
+            [matched addObject:entry[@"start"]];
+            matchedCount++;
+            continue;
+        }
+        NSArray<NSString *> *tokens =
+            [self normalizedLyricTokens:entry[@"text"]];
+        NSInteger bestScore = 0, bestPos = -1;
+        NSUInteger bestEnd = cursor;
+        if (tokens.count) {
+            NSUInteger limit = MIN(words.count, cursor + 60);
+            for (NSUInteger p = cursor; p < limit; p++) {
+                if (![words[p][@"token"] isEqualToString:tokens.firstObject])
+                    continue;
+                NSInteger score = 0;
+                NSUInteger q = p;
+                NSUInteger window = MIN(words.count, p + tokens.count + 4);
+                for (NSString *token in tokens) {
+                    for (NSUInteger r = q; r < window; r++) {
+                        if ([words[r][@"token"] isEqualToString:token]) {
+                            q = r + 1;
+                            score++;
+                            break;
+                        }
+                    }
+                }
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestPos = (NSInteger)p;
+                    bestEnd = q;
+                }
+                if (score == (NSInteger)tokens.count) break;
+            }
+        }
+        BOOL trust = bestPos >= 0 &&
+            (bestScore >= 2 ||
+             (tokens.count == 1 && tokens.firstObject.length >= 4));
+        if (trust) {
+            [matched addObject:words[bestPos][@"start"]];
+            matchedCount++;
+            cursor = bestEnd;
+        } else {
+            [matched addObject:[NSNull null]];
+        }
+    }
+    if (!matchedCount) return nil;
+    return [self filledSungTimes:matched fallback:fallbackSpacing];
+}
+
+// Fallback when alignment is unavailable: sung lines spread over
+// the chord timeline, headers not consuming a slot.
+- (NSArray<NSDictionary *> *)distributeParsedLyrics:(NSArray<NSDictionary *> *)parsed {
+    NSUInteger sung = 0;
+    for (NSDictionary *entry in parsed)
+        if (![entry[@"header"] boolValue]) sung++;
+    if (!sung || !self.segments.count) return @[];
+    double start = [self.segments.firstObject[@"start"] doubleValue];
+    double end = [self.segments.lastObject[@"end"] doubleValue];
+    NSMutableArray *times = [NSMutableArray array];
+    NSUInteger i = 0;
+    for (NSDictionary *entry in parsed) {
+        if ([entry[@"header"] boolValue]) continue;
+        [times addObject:entry[@"start"] ?:
+            @(start + (end - start) * i / sung)];
+        i++;
+    }
+    return [self lyricLinesFromParsed:parsed sungTimes:times];
+}
+
+// Align pasted lyrics to the recording with on-device speech
+// recognition: free, nothing leaves the device, and the vocal
+// entry (after any intro) anchors the lines to the chords they
+// are actually sung over. Any failure falls back to spreading
+// the sung lines over the timeline.
+- (void)alignPastedLyrics:(NSString *)text url:(NSURL *)url
+               completion:(void (^)(void))completion {
+    NSArray<NSDictionary *> *parsed = [self parsePastedLyrics:text];
+    NSUInteger sung = 0, explicit = 0;
+    for (NSDictionary *entry in parsed) {
+        if ([entry[@"header"] boolValue]) continue;
+        sung++;
+        if (entry[@"start"]) explicit++;
+    }
+    double start = self.segments.count
+        ? [self.segments.firstObject[@"start"] doubleValue] : 0;
+    double end = self.segments.count
+        ? [self.segments.lastObject[@"end"] doubleValue] : 0;
+    double fallbackSpacing = sung ? (end - start) / sung : 3;
+    void (^fallback)(void) = ^{
+        self.lyricLines = [self distributeParsedLyrics:parsed];
+        completion();
+    };
+    if (!sung || !self.segments.count) { fallback(); return; }
+    if (explicit * 2 >= sung) {
+        NSMutableArray *matched = [NSMutableArray array];
+        for (NSDictionary *entry in parsed) {
+            if ([entry[@"header"] boolValue]) continue;
+            [matched addObject:entry[@"start"] ?: [NSNull null]];
+        }
+        NSArray *times = [self filledSungTimes:matched
+                                      fallback:fallbackSpacing];
+        if (times) {
+            self.lyricLines = [self lyricLinesFromParsed:parsed
+                                               sungTimes:times];
+            completion();
+            return;
+        }
+        fallback();
+        return;
+    }
+    void (^run)(void) = ^{
+        SFSpeechRecognizer *recognizer = [[SFSpeechRecognizer alloc]
+            initWithLocale:[NSLocale currentLocale]];
+        if (!recognizer)
+            recognizer = [[SFSpeechRecognizer alloc]
+                initWithLocale:[NSLocale localeWithLocaleIdentifier:@"en-US"]];
+        if (!recognizer || !recognizer.isAvailable ||
+            !recognizer.supportsOnDeviceRecognition) {
+            fallback();
+            return;
+        }
+        SFSpeechURLRecognitionRequest *request =
+            [[SFSpeechURLRecognitionRequest alloc] initWithURL:url];
+        request.requiresOnDeviceRecognition = YES;
+        request.shouldReportPartialResults = YES;
+        NSMutableArray *context = [NSMutableArray array];
+        for (NSDictionary *entry in parsed) {
+            if ([entry[@"header"] boolValue]) continue;
+            [context addObject:entry[@"text"]];
+            if (context.count >= 100) break;
+        }
+        request.contextualStrings = context;
+        __block BOOL finished = NO;
+        __block NSArray<NSDictionary *> *bestWords = @[];
+        void (^finish)(void) = ^{
+            if (finished) return;
+            finished = YES;
+            [self.lyricAlignTask cancel];
+            self.lyricAlignTask = nil;
+            self.lyricAlignRecognizer = nil;
+            NSArray *times = [self sungTimesMatchingWords:bestWords
+                                                   parsed:parsed
+                                                 fallback:fallbackSpacing];
+            if (times) {
+                self.lyricLines = [self lyricLinesFromParsed:parsed
+                                                   sungTimes:times];
+                completion();
+            } else {
+                fallback();
+            }
+        };
+        self.lyricAlignRecognizer = recognizer;
+        self.lyricAlignTask = [recognizer
+            recognitionTaskWithRequest:request
+            resultHandler:^(SFSpeechRecognitionResult *result,
+                            NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (finished) return;
+                if (result) {
+                    NSMutableArray *words = [NSMutableArray array];
+                    for (SFTranscriptionSegment *segment in
+                             result.bestTranscription.segments) {
+                        for (NSString *token in
+                                 [self normalizedLyricTokens:segment.substring])
+                            [words addObject:@{@"token": token,
+                                                @"start": @(segment.timestamp)}];
+                    }
+                    if (words.count >= bestWords.count) bestWords = words;
+                }
+                if (error || result.isFinal) finish();
+            });
+        }];
+        // Watchdog: a hung recognition must not hang the guide.
+        // Partial words collected by then still align the lines
+        // they cover; the rest extrapolate at matched spacing.
+        double watchdog = MAX(60, MIN(self.duration + 60, 300));
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+            (int64_t)(watchdog * NSEC_PER_SEC)),
+            dispatch_get_main_queue(), ^{ finish(); });
+    };
+    if ([SFSpeechRecognizer authorizationStatus] ==
+            SFSpeechRecognizerAuthorizationStatusAuthorized) {
+        run();
+    } else if ([SFSpeechRecognizer authorizationStatus] ==
+            SFSpeechRecognizerAuthorizationStatusNotDetermined) {
+        [SFSpeechRecognizer requestAuthorization:
+            ^(SFSpeechRecognizerAuthorizationStatus status) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (status ==
+                        SFSpeechRecognizerAuthorizationStatusAuthorized)
+                    run();
+                else
+                    fallback();
+            });
+        }];
+    } else {
+        fallback();
+    }
 }
 
 - (void)transcribeLyricsForURL:(NSURL *)url completion:(void (^)(void))completion {
@@ -1551,7 +1911,13 @@ static const int kEZQualityTones[8][4] = {
                     }
                 }
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    self.lyricLines = lines;
+                    NSMutableArray *snapped = [NSMutableArray array];
+                    for (NSDictionary *line in lines)
+                        [snapped addObject:@{
+                            @"start": @([self snapLyricStartToChordChange:
+                                [line[@"start"] doubleValue]]),
+                            @"text": line[@"text"]}];
+                    self.lyricLines = snapped;
                     completion();
                 });
             }] resume];
@@ -1766,7 +2132,7 @@ static const int kEZQualityTones[8][4] = {
     for (NSDictionary *seg in self.segments) {
         double start = [seg[@"start"] doubleValue];
         while (lyricIndex < self.lyricLines.count &&
-               [self.lyricLines[lyricIndex][@"start"] doubleValue] < start + 0.01) {
+               [self.lyricLines[lyricIndex][@"start"] doubleValue] < start - 0.01) {
             [out appendFormat:@"      %@\n", self.lyricLines[lyricIndex][@"text"]];
             lyricIndex++;
         }
