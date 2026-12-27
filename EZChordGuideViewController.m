@@ -287,6 +287,12 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 @property (nonatomic, assign) double playbackRate;
 @property (nonatomic, assign) double playOffset;
 @property (nonatomic, assign) NSTimeInterval playStartedAt;
+// Wall time of the user's last Play/Restart tap, and whether an
+// audio-session interruption is in progress. The configuration-
+// change recovery below may only auto-resume a tap the user just
+// made, never a route loss or interruption mid-song.
+@property (nonatomic, assign) NSTimeInterval lastPlayTapAt;
+@property (nonatomic, assign) BOOL playbackInterrupted;
 @property (nonatomic, strong) NSTimer *tickTimer;
 @property (nonatomic, strong) AVAudioRecorder *recorder;
 @property (nonatomic, strong) UIButton *pickAudioButton;
@@ -2186,7 +2192,16 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 // "Pause" up over silence.
 - (void)audioSessionInterrupted:(NSNotification *)note {
     NSNumber *type = note.userInfo[AVAudioSessionInterruptionTypeKey];
+    if (type.unsignedIntegerValue == AVAudioSessionInterruptionTypeEnded) {
+        self.playbackInterrupted = NO;
+        return;
+    }
     if (type.unsignedIntegerValue != AVAudioSessionInterruptionTypeBegan) return;
+    // Set before the playing check: a configuration change may have
+    // already flipped playing to NO with a recovery queued, and that
+    // recovery must not restart playback (or surface a failure)
+    // during the call.
+    self.playbackInterrupted = YES;
     if (self.recorder.isRecording) {
         // Pause the take and say so; Resume continues the same file
         // from the same elapsed time instead of silently losing the
@@ -2230,6 +2245,15 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     self.playbackScheduled = NO;
     [self updatePlayButtonTitle];
     if (!wasPlaying || !self.audioURL) return;
+    // Only the fresh-tap case below may auto-resume. The same
+    // notification fires when headphones are unplugged or a
+    // Bluetooth route drops mid-song, and resuming then blasts the
+    // song from the speaker; it also accompanies interruptions.
+    // Those stay paused, as before, for the user to resume.
+    if (self.playbackInterrupted ||
+        [NSDate date].timeIntervalSince1970 - self.lastPlayTapAt > 3.0) {
+        return;
+    }
     // The first Play Along on a freshly picked/recorded song is
     // exactly when this fires: prepareEngine switches the session
     // to Playback (from PlayAndRecord after recording, or from
@@ -2248,7 +2272,13 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf || generation != strongSelf.playbackGeneration ||
             strongSelf.playing || !strongSelf.engine ||
-            !strongSelf.audioURL) {
+            !strongSelf.audioURL || strongSelf.playbackInterrupted ||
+            strongSelf.selectedTab != 0 || !strongSelf.view.window ||
+            [UIApplication sharedApplication].applicationState !=
+                UIApplicationStateActive) {
+            // Tab switched, backgrounded, or interrupted in the gap:
+            // stay paused instead of playing behind another tab or
+            // on the lock screen.
             return;
         }
         if ([strongSelf prepareEngine]) {
@@ -2270,6 +2300,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         self.statusLabel.text = EZCG(@"EZChordGuide.PickFirst", @"Pick or record audio first.");
         return;
     }
+    self.lastPlayTapAt = [NSDate date].timeIntervalSince1970;
     if (![self prepareEngine]) return;
     if (self.playbackScheduled) {
         // Paused mid-song with the segment still scheduled: resume it
@@ -2360,6 +2391,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         self.statusLabel.text = EZCG(@"EZChordGuide.PickFirst", @"Pick or record audio first.");
         return;
     }
+    self.lastPlayTapAt = [NSDate date].timeIntervalSince1970;
     if ([self prepareEngine]) [self scheduleFromOffset:0];
 }
 
@@ -3239,14 +3271,17 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         [self historyInteger:raw[@"skill"] fallback:0 min:0 max:2];
     NSInteger legacyComfort =
         [self historyInteger:raw[@"comfort"] fallback:0 min:0 max:2];
-    // Guides saved before the variation control carry skill/comfort:
-    // stretch or advanced was the skilled end, easy/beginner the easy
-    // end (that combination simplified), everything else original.
+    // Guides saved before the variation control carry skill/comfort.
+    // Derive the variation that reproduces the old shaping exactly:
+    // stretch kept every extension, otherwise easy or beginner
+    // simplified to triads (advanced + easy simplified too, so the
+    // easy end wins over advanced), everything else was original.
     NSInteger variation = [self historyInteger:raw[@"variation"]
                                       fallback:-1 min:-1 max:2];
     if (variation < 0) {
-        variation = (legacyComfort == 2 || legacySkill == 2) ? 2
-            : (legacyComfort == 0 || legacySkill == 0) ? 0 : 1;
+        variation = legacyComfort == 2 ? 2
+            : (legacyComfort == 0 || legacySkill == 0) ? 0
+            : legacySkill == 2 ? 2 : 1;
     }
     return @{
         @"id": historyID,
