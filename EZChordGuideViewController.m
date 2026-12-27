@@ -272,6 +272,11 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 @property (nonatomic, strong) UIStepper *keyStepper;
 @property (nonatomic, strong) UILabel *keyLabel;
 @property (nonatomic, strong) UIButton *playButton;
+@property (nonatomic, strong) UILabel *playbackCurrentTimeLabel;
+@property (nonatomic, strong) UILabel *playbackDurationLabel;
+@property (nonatomic, strong) UISlider *playbackPositionSlider;
+@property (nonatomic, assign) BOOL scrubbingPlayback;
+@property (nonatomic, assign) double playbackDuration;
 @property (nonatomic, strong) NSURL *audioURL;
 @property (nonatomic, strong) NSArray<NSDictionary *> *segments;   // start,end,root,quality,confidence
 @property (nonatomic, strong) NSArray<NSDictionary *> *lyricLines; // start,text
@@ -621,6 +626,52 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
                                      action:@selector(restartPlay)]];
     [self.stack addArrangedSubview:playRow];
 
+    // The guide is written in timestamps, so Play Along always shows
+    // where it is in the song: current time, total time, and a
+    // scrubber to jump straight to a section that needs practice.
+    UIStackView *playbackTimeRow = [self rowStack];
+    self.playbackCurrentTimeLabel = [[UILabel alloc] init];
+    self.playbackCurrentTimeLabel.font =
+        [UIFont monospacedDigitSystemFontOfSize:14
+                                         weight:UIFontWeightSemibold];
+    self.playbackCurrentTimeLabel.textColor = [EZTheme primaryTextColor];
+    self.playbackCurrentTimeLabel.text = @"0:00";
+    [playbackTimeRow addArrangedSubview:self.playbackCurrentTimeLabel];
+    self.playbackDurationLabel = [[UILabel alloc] init];
+    self.playbackDurationLabel.font =
+        [UIFont monospacedDigitSystemFontOfSize:14
+                                         weight:UIFontWeightRegular];
+    self.playbackDurationLabel.textColor = [EZTheme secondaryTextColor];
+    self.playbackDurationLabel.textAlignment = NSTextAlignmentRight;
+    self.playbackDurationLabel.text = @"0:00";
+    [playbackTimeRow addArrangedSubview:self.playbackDurationLabel];
+    [self.stack addArrangedSubview:playbackTimeRow];
+
+    self.playbackPositionSlider = [[UISlider alloc] init];
+    self.playbackPositionSlider.minimumValue = 0;
+    self.playbackPositionSlider.maximumValue = 1;
+    self.playbackPositionSlider.value = 0;
+    self.playbackPositionSlider.continuous = YES;
+    self.playbackPositionSlider.minimumTrackTintColor = [EZTheme goldColor];
+    self.playbackPositionSlider.maximumTrackTintColor =
+        [EZTheme hairlineColor];
+    [self.playbackPositionSlider setThumbImage:[EZTheme sliderThumbImage]
+                                      forState:UIControlStateNormal];
+    self.playbackPositionSlider.accessibilityLabel =
+        EZCG(@"EZChordGuide.PlayAlong", @"Play Along");
+    [self.playbackPositionSlider addTarget:self
+                                    action:@selector(playbackScrubChanged)
+                          forControlEvents:UIControlEventValueChanged];
+    [self.playbackPositionSlider addTarget:self
+                                    action:@selector(playbackScrubEnded)
+                          forControlEvents:(UIControlEventTouchUpInside |
+                                            UIControlEventTouchUpOutside)];
+    [self.playbackPositionSlider addTarget:self
+                                    action:@selector(playbackScrubCancelled)
+                          forControlEvents:UIControlEventTouchCancel];
+    [self.stack addArrangedSubview:self.playbackPositionSlider];
+    [self updatePlaybackPositionUI];
+
     self.speedLabel = [self addLabel:@"" size:13 color:[EZTheme secondaryTextColor]];
     self.speedSlider = [[UISlider alloc] init];
     self.speedSlider.minimumValue = 0.5;
@@ -832,12 +883,15 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     self.songField.text = songTitle;
     self.segments = nil;
     self.lyricLines = nil;
+    self.duration = 0;
+    self.playbackDuration = 0;
     self.guideView.text = @"";
     self.nowChordLabel.text = @"";
     // The engine graph is built for the previous file's format; tear it
     // down so Play Along rebuilds it for this file instead of silently
     // scheduling a nil/stale file on the old graph.
     [self stopPlayback];
+    [self loadPlaybackDurationForURL:url];
 }
 
 #pragma mark - Guide recording
@@ -940,6 +994,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     self.analyzeButton.alpha = active ? 0.45 : 1.0;
     self.playButton.enabled = !active;
     self.playButton.alpha = active ? 0.45 : 1.0;
+    [self updatePlaybackPositionUI];
     self.songField.enabled = !active;
     self.instrumentButton.enabled = !active;
     self.instrumentButton.alpha = active ? 0.45 : 1.0;
@@ -1327,6 +1382,10 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             self.detectedKey = result[@"key"];
             self.detectedTempo = [result[@"tempo"] doubleValue];
             self.duration = [result[@"duration"] doubleValue];
+            if (self.playbackDuration <= 0) {
+                self.playbackDuration = self.duration;
+            }
+            [self updatePlaybackPositionUI];
             if (self.lyricsInput.text.length) {
                 // Pasted lines carry no timing, and spreading them
                 // evenly from the first chord puts the first line
@@ -2421,6 +2480,152 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 
 #pragma mark - Play along
 
+- (NSString *)formattedPlaybackTime:(double)seconds {
+    if (!isfinite(seconds) || seconds < 0) seconds = 0;
+    NSInteger whole = (NSInteger)floor(seconds);
+    if (whole >= 3600) {
+        return [NSString stringWithFormat:@"%ld:%02ld:%02ld",
+            (long)(whole / 3600), (long)((whole % 3600) / 60),
+            (long)(whole % 60)];
+    }
+    return [NSString stringWithFormat:@"%ld:%02ld",
+        (long)(whole / 60), (long)(whole % 60)];
+}
+
+- (double)knownPlaybackDuration {
+    // Once the file is open its frame count is exact; asset/history
+    // durations are only the pre-play estimate for the scrubber.
+    if (self.playFile && self.playFile.processingFormat.sampleRate > 0) {
+        return self.playFile.length /
+            self.playFile.processingFormat.sampleRate;
+    }
+    double duration = self.playbackDuration;
+    if (!isfinite(duration) || duration < 0) return 0;
+    return duration;
+}
+
+- (void)loadPlaybackDurationForURL:(NSURL *)url {
+    if (!url) return;
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
+    __weak typeof(self) weakSelf = self;
+    [asset loadValuesAsynchronouslyForKeys:@[@"duration"]
+                         completionHandler:^{
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf || ![url isEqual:strongSelf.audioURL]) return;
+            NSError *error = nil;
+            if ([asset statusOfValueForKey:@"duration" error:&error] !=
+                    AVKeyValueStatusLoaded) {
+                return;
+            }
+            double seconds = CMTimeGetSeconds(asset.duration);
+            if (!isfinite(seconds) || seconds <= 0) return;
+            strongSelf.playbackDuration =
+                MAX(strongSelf.playbackDuration, seconds);
+            [strongSelf updatePlaybackPositionUI];
+        });
+    }];
+}
+
+- (void)updateNowChordForTime:(double)time {
+    for (NSDictionary *seg in self.segments) {
+        if (time >= [seg[@"start"] doubleValue] &&
+            time < [seg[@"end"] doubleValue]) {
+            self.nowChordLabel.text =
+                [self chordNameRoot:[seg[@"root"] integerValue]
+                            quality:[seg[@"quality"] integerValue]];
+            return;
+        }
+    }
+    self.nowChordLabel.text = @"";
+}
+
+- (void)updatePlaybackPositionUI {
+    if (!self.playbackPositionSlider) return;
+    double duration = [self knownPlaybackDuration];
+    double position = self.scrubbingPlayback
+        ? self.playbackPositionSlider.value
+        : [self currentPlayTime];
+    if (!isfinite(position) || position < 0) position = 0;
+    if (duration > 0) position = MIN(position, duration);
+    self.playbackCurrentTimeLabel.text =
+        [self formattedPlaybackTime:position];
+    self.playbackDurationLabel.text =
+        [self formattedPlaybackTime:duration];
+    self.playbackPositionSlider.maximumValue =
+        (float)MAX(duration, 1.0);
+    if (!self.scrubbingPlayback) {
+        self.playbackPositionSlider.value = (float)position;
+    }
+    BOOL enabled = self.audioURL && duration > 0 &&
+        ![self guideRecordingActive];
+    self.playbackPositionSlider.enabled = enabled;
+    self.playbackPositionSlider.alpha = enabled ? 1.0 : 0.45;
+    self.playbackPositionSlider.accessibilityValue =
+        [NSString stringWithFormat:@"%@ / %@",
+            self.playbackCurrentTimeLabel.text,
+            self.playbackDurationLabel.text];
+}
+
+- (void)playbackScrubChanged {
+    if (!self.audioURL || [self guideRecordingActive]) return;
+    self.scrubbingPlayback = YES;
+    double target = self.playbackPositionSlider.value;
+    // Preview the timestamp and chord under the thumb while dragging;
+    // the audio itself seeks once, on release, instead of rescheduling
+    // the player node for every movement.
+    [self updatePlaybackPositionUI];
+    [self updateNowChordForTime:target];
+    // VoiceOver/switch adjustments change the value without a touch
+    // to end, so commit those immediately instead of stranding the
+    // scrubber in its preview state.
+    if (!self.playbackPositionSlider.isTracking) {
+        [self playbackScrubEnded];
+    }
+}
+
+- (void)playbackScrubCancelled {
+    self.scrubbingPlayback = NO;
+    [self updatePlaybackPositionUI];
+    [self updateNowChordForTime:[self currentPlayTime]];
+}
+
+- (void)playbackScrubEnded {
+    if (!self.scrubbingPlayback) return;
+    self.scrubbingPlayback = NO;
+    if (!self.audioURL || [self guideRecordingActive]) {
+        [self updatePlaybackPositionUI];
+        return;
+    }
+    double duration = [self knownPlaybackDuration];
+    double target = self.playbackPositionSlider.value;
+    if (!isfinite(target) || target < 0) target = 0;
+    if (duration > 0) {
+        // Seeking to the very end plays the last moment instead of
+        // wrapping back to the start.
+        target = MIN(target, MAX(0, duration - 0.05));
+    }
+    if (self.playing) {
+        if ([self prepareEngine]) {
+            [self scheduleFromOffset:target];
+        } else {
+            self.playOffset = target;
+            [self updatePlaybackPositionUI];
+            [self updateNowChordForTime:target];
+        }
+        return;
+    }
+    // Paused or not started yet: park at the new position. A paused
+    // scheduled segment still holds the old position, so drop it;
+    // the next Play tap schedules from here.
+    self.playbackGeneration++;
+    [self.playerNode stop];
+    self.playbackScheduled = NO;
+    self.playOffset = target;
+    [self updatePlaybackPositionUI];
+    [self updateNowChordForTime:target];
+}
+
 - (void)speedChanged {
     self.speedLabel.text = [NSString stringWithFormat:@"%@  %.0f%%",
         EZCG(@"EZChordGuide.Speed", @"Speed"), self.speedSlider.value * 100];
@@ -2461,8 +2666,11 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 
 - (void)startTickTimer {
     if (!self.tickTimer) {
-        self.tickTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 target:self
-            selector:@selector(tick) userInfo:nil repeats:YES];
+        self.tickTimer = [[NSTimer alloc]
+            initWithFireDate:[NSDate date] interval:0.1 target:self
+                    selector:@selector(tick) userInfo:nil repeats:YES];
+        [[NSRunLoop mainRunLoop] addTimer:self.tickTimer
+                                  forMode:NSRunLoopCommonModes];
     }
 }
 
@@ -2482,6 +2690,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     [self.tickTimer invalidate];
     self.tickTimer = nil;
     [self updatePlayButtonTitle];
+    [self updatePlaybackPositionUI];
 }
 
 - (BOOL)prepareEngine {
@@ -2503,18 +2712,33 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             double offset = self.playOffset;
             [self stopPlayback];
             self.playOffset = offset;
+            [self updatePlaybackPositionUI];
             [self showPlaybackFailed];
             return NO;
         }
+        [self updatePlaybackPositionUI];
         return YES;
     }
+    // Rebuilding the graph tears playback down; keep a position the
+    // user scrubbed to before ever pressing Play.
+    double requestedOffset = self.playOffset;
     [self stopPlayback];
     self.playFile = [[AVAudioFile alloc] initForReading:self.audioURL error:&error];
     if (!self.playFile || self.playFile.length == 0) {
         self.playFile = nil;
+        self.playOffset = requestedOffset;
+        [self updatePlaybackPositionUI];
         [self showPlaybackFailed];
         return NO;
     }
+    if (self.playFile.processingFormat.sampleRate > 0) {
+        self.playbackDuration = self.playFile.length /
+            self.playFile.processingFormat.sampleRate;
+        if (requestedOffset >= self.playbackDuration) {
+            requestedOffset = MAX(0, self.playbackDuration - 0.05);
+        }
+    }
+    self.playOffset = requestedOffset;
     self.engine = [[AVAudioEngine alloc] init];
     self.playerNode = [[AVAudioPlayerNode alloc] init];
     self.timePitch = [[AVAudioUnitTimePitch alloc] init];
@@ -2547,9 +2771,12 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
                    format:graphFormat];
     if (![self.engine startAndReturnError:&error]) {
         [self stopPlayback];
+        self.playOffset = requestedOffset;
+        [self updatePlaybackPositionUI];
         [self showPlaybackFailed];
         return NO;
     }
+    [self updatePlaybackPositionUI];
     return YES;
 }
 
@@ -2589,6 +2816,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     // next Play tap must reschedule, not resume silence.
     self.playbackScheduled = NO;
     [self updatePlayButtonTitle];
+    [self updatePlaybackPositionUI];
 }
 
 - (void)engineConfigurationChanged:(NSNotification *)note {
@@ -2610,6 +2838,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     // Scheduled buffers do not survive a configuration change.
     self.playbackScheduled = NO;
     [self updatePlayButtonTitle];
+    [self updatePlaybackPositionUI];
     if (!wasPlaying || !self.audioURL) return;
     // Only the fresh-tap case below may auto-resume. The same
     // notification fires when headphones are unplugged or a
@@ -2660,6 +2889,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         self.playOffset = [self currentPlayTime];
         self.playing = NO;
         [self updatePlayButtonTitle];
+        [self updatePlaybackPositionUI];
         return;
     }
     if (!self.audioURL) {
@@ -2690,7 +2920,10 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     }
     double sampleRate = self.playFile.processingFormat.sampleRate;
     double fileDuration = sampleRate > 0 ? self.playFile.length / sampleRate : 0;
-    if (offset < 0 || offset >= fileDuration) offset = 0;
+    self.playbackDuration = fileDuration;
+    if (!isfinite(offset) || offset < 0 || offset >= fileDuration) {
+        offset = 0;
+    }
     AVAudioFramePosition startFrame = (AVAudioFramePosition)(offset * sampleRate);
     AVAudioFrameCount count =
         (AVAudioFrameCount)MAX(0, self.playFile.length - startFrame);
@@ -2713,9 +2946,12 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             if (type == AVAudioPlayerNodeCompletionDataPlayedBack) {
                 weakSelf.playing = NO;
                 weakSelf.playbackScheduled = NO;
-                weakSelf.playOffset = 0;
+                // Leave the timer at the end; Play from there wraps
+                // to the start in scheduleFromOffset:.
+                weakSelf.playOffset = [weakSelf knownPlaybackDuration];
                 weakSelf.nowChordLabel.text = @"";
                 [weakSelf updatePlayButtonTitle];
+                [weakSelf updatePlaybackPositionUI];
             }
         });
     }];
@@ -2732,6 +2968,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             self.playing = NO;
             self.playbackScheduled = NO;
             [self updatePlayButtonTitle];
+            [self updatePlaybackPositionUI];
             [self showPlaybackFailed];
             return;
         }
@@ -2746,10 +2983,18 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 }
 
 - (double)currentPlayTime {
-    if (!self.playing) return self.playOffset;
-    double rate = self.playbackRate > 0 ? self.playbackRate : self.speedSlider.value;
-    double elapsed = ([NSDate date].timeIntervalSince1970 - self.playStartedAt) * rate;
-    return self.playOffset + elapsed;
+    double position = self.playOffset;
+    if (self.playing) {
+        double rate = self.playbackRate > 0
+            ? self.playbackRate : self.speedSlider.value;
+        double elapsed =
+            ([NSDate date].timeIntervalSince1970 - self.playStartedAt) * rate;
+        position += elapsed;
+    }
+    if (!isfinite(position) || position < 0) return 0;
+    double duration = [self knownPlaybackDuration];
+    if (duration > 0) position = MIN(position, duration);
+    return position;
 }
 
 - (void)restartPlay {
@@ -2762,14 +3007,11 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 }
 
 - (void)tick {
-    if (!self.playing || !self.segments.count) return;
+    if (!self.playing) return;
     double t = [self currentPlayTime];
-    for (NSDictionary *seg in self.segments) {
-        if (t >= [seg[@"start"] doubleValue] && t < [seg[@"end"] doubleValue]) {
-            self.nowChordLabel.text = [self chordNameRoot:[seg[@"root"] integerValue]
-                                                   quality:[seg[@"quality"] integerValue]];
-            return;
-        }
+    if (!self.scrubbingPlayback) {
+        [self updatePlaybackPositionUI];
+        [self updateNowChordForTime:t];
     }
 }
 
@@ -4248,6 +4490,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     self.detectedKey = [guide[@"detectedKey"] length] ? guide[@"detectedKey"] : nil;
     self.detectedTempo = [guide[@"detectedTempo"] doubleValue];
     self.duration = [guide[@"duration"] doubleValue];
+    self.playbackDuration = MAX(0, self.duration);
     self.speedSlider.value = [guide[@"speed"] floatValue];
     self.keyStepper.value = [guide[@"transpose"] doubleValue];
     [self speedChanged];
@@ -4258,6 +4501,8 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         !self.lyricLines.count && [guide[@"whisper"] boolValue];
     self.nowChordLabel.text = @"";
     [self rebuildGuide];
+    [self updatePlaybackPositionUI];
+    [self loadPlaybackDurationForURL:self.audioURL];
     self.statusLabel.text = EZCG(@"EZChordGuide.HistoryLoaded",
         @"Saved guide loaded — audio and chords restored.");
     [self selectTab:0];
