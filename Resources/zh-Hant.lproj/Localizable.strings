@@ -3072,6 +3072,11 @@
 ".TurnDetailsStepsFormat" = "%lu 個步驟";
 ".ShowTurnDetails" = "顯示詳細資料";
 ".HideTurnDetails" = "隱藏詳細資料";
+"BRSlot.Win.Save" = "儲存勝利";
+"BRSlot.Win.SaveTitle" = "儲存你的勝利";
+"BRSlot.Win.SaveGIF" = "GIF";
+"BRSlot.Win.SaveVideo" = "影片";
+"BRSlot.Win.Cancel" = "取消";
 "BRSlot.Win.Replay" = "重播";
 "BRSlot.Win.ReplayVideo" = "重播影片（完整旋轉）";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "活躍訂閱者 %@ 金幣";

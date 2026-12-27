@@ -3073,6 +3073,11 @@
 ".TurnDetailsStepsFormat" = "%lu steps";
 ".ShowTurnDetails" = "Show details";
 ".HideTurnDetails" = "Hide details";
+"BRSlot.Win.Save" = "Save Win";
+"BRSlot.Win.SaveTitle" = "Save your win";
+"BRSlot.Win.SaveGIF" = "GIF";
+"BRSlot.Win.SaveVideo" = "Video";
+"BRSlot.Win.Cancel" = "Cancel";
 "BRSlot.Win.Replay" = "Replay";
 "BRSlot.Win.ReplayVideo" = "Replay Video (full spin)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ coins for active subscribers";

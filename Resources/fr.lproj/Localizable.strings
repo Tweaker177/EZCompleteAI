@@ -3059,6 +3059,11 @@
 ".TurnDetailsStepsFormat" = "%lu étapes";
 ".ShowTurnDetails" = "Afficher les détails";
 ".HideTurnDetails" = "Masquer les détails";
+"BRSlot.Win.Save" = "Enregistrer le gain";
+"BRSlot.Win.SaveTitle" = "Enregistrez votre gain";
+"BRSlot.Win.SaveGIF" = "GIF";
+"BRSlot.Win.SaveVideo" = "Vidéo";
+"BRSlot.Win.Cancel" = "Annuler";
 "BRSlot.Win.Replay" = "Revoir";
 "BRSlot.Win.ReplayVideo" = "Vidéo du replay (tour complet)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ pièces pour les abonnés actifs";

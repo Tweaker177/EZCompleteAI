@@ -3057,6 +3057,11 @@
 ".TurnDetailsStepsFormat" = "%lu bước";
 ".ShowTurnDetails" = "Hiện chi tiết";
 ".HideTurnDetails" = "Ẩn chi tiết";
+"BRSlot.Win.Save" = "Lưu chiến thắng";
+"BRSlot.Win.SaveTitle" = "Lưu chiến thắng của bạn";
+"BRSlot.Win.SaveGIF" = "GIF";
+"BRSlot.Win.SaveVideo" = "Video";
+"BRSlot.Win.Cancel" = "Hủy";
 "BRSlot.Win.Replay" = "Phát lại";
 "BRSlot.Win.ReplayVideo" = "Video phát lại (toàn bộ lượt quay)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ xu cho người đăng ký đang hoạt động";

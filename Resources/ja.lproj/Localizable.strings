@@ -3057,6 +3057,11 @@
 ".TurnDetailsStepsFormat" = "%luステップ";
 ".ShowTurnDetails" = "詳細を表示";
 ".HideTurnDetails" = "詳細を非表示";
+"BRSlot.Win.Save" = "勝利を保存";
+"BRSlot.Win.SaveTitle" = "勝利を保存";
+"BRSlot.Win.SaveGIF" = "GIF";
+"BRSlot.Win.SaveVideo" = "動画";
+"BRSlot.Win.Cancel" = "キャンセル";
 "BRSlot.Win.Replay" = "リプレイ";
 "BRSlot.Win.ReplayVideo" = "リプレイ動画（スピン全体）";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "有効な定期購読者は%@コイン";

@@ -3072,6 +3072,11 @@
 ".TurnDetailsStepsFormat" = "%lu шагов";
 ".ShowTurnDetails" = "Показать детали";
 ".HideTurnDetails" = "Скрыть детали";
+"BRSlot.Win.Save" = "Сохранить выигрыш";
+"BRSlot.Win.SaveTitle" = "Сохраните выигрыш";
+"BRSlot.Win.SaveGIF" = "GIF";
+"BRSlot.Win.SaveVideo" = "Видео";
+"BRSlot.Win.Cancel" = "Отмена";
 "BRSlot.Win.Replay" = "Повтор";
 "BRSlot.Win.ReplayVideo" = "Видео повтора (весь спин)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ монет для активных подписчиков";

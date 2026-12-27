@@ -8,6 +8,7 @@
 #import "BRAssetSourceSheetViewController.h"
 #import "BRAssetGenerationSheetViewController.h"
 #import "BRSlotChatBar.h"
+#import "BRWinGIFRecorder.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <AVFoundation/AVFoundation.h>
 
@@ -81,6 +82,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
 @end
 
 @interface BRPennySlotViewController () <AVAudioPlayerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, UIDocumentPickerDelegate>
+@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) NSMutableArray<NSArray<UIImageView *> *> *reels;
 @property (nonatomic, strong) UIScrollView *scrollView;
 @property (nonatomic, strong) UIView *contentView, *machineView;
@@ -516,7 +518,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
         // and its response carries no "bet_coins", so the real bet is
         // the shape the spin played at: lines x bet_per_line.
         NSInteger spinBet = MAX([result[@"wager"] integerValue], [result[@"lines"] integerValue] * [result[@"bet_per_line"] integerValue]);
-        if (payout < 20 * MAX(1, spinBet)) { if (BRSlotSoundEnabled()) { [self.lossPlayer stop]; self.lossPlayer.currentTime=0; [self.lossPlayer play]; } [self playTheme:@"brainrot-theme1"]; }
+        if (payout >= 20 * MAX(1, spinBet)) [self.winGIF captureCelebration]; else { if (BRSlotSoundEnabled()) { [self.lossPlayer stop]; self.lossPlayer.currentTime=0; [self.lossPlayer play]; } [self playTheme:@"brainrot-theme1"]; }
         self.spinning=NO; self.spinButton.enabled=self.maxButton.enabled=self.customizeButton.enabled=YES; [self updateBonusLabel]; if (self.autoSpinActive) [self scheduleAutoSpinNext];
         if (self.slamRequested) {
             self.slamRequested = NO;
@@ -535,7 +537,7 @@ static UIImage *PennyEZCoinSymbolImage(void) {
             }
         }
         if (balance==0 && self.freeSpinsRemaining==0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(.5*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ [self showCoinStore]; });
-        if (wasFreeSpin && self.freeSpinsRemaining==0 && self.freeSpinSessionTotal>0) { NSInteger total=self.freeSpinSessionTotal; self.freeSpinSessionTotal=0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(.75*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ [self showFreeSpinsComplete:total]; }); }
+        if (wasFreeSpin && self.freeSpinsRemaining==0 && self.freeSpinSessionTotal>0) { NSInteger total=self.freeSpinSessionTotal; self.freeSpinSessionTotal=0; dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(.75*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ [self showFreeSpinsComplete:total]; if (total >= 20 * MAX(1, spinBet)) [self.winGIF captureCelebration]; }); }
     });
 }
 - (void)clearLineHighlights { self.lineCelebrationID++; for (NSArray *col in self.reels) for (UIImageView *tile in col) { [tile.layer removeAllAnimations]; tile.transform=CGAffineTransformIdentity; tile.backgroundColor=UIColor.whiteColor; tile.layer.borderWidth=0; tile.layer.borderColor=nil; } }
@@ -596,6 +598,11 @@ static UIImage *PennyEZCoinSymbolImage(void) {
     text.text=@"PENNY SLOTS PAYOUTS\n\n3, 4, or 5 consecutive symbols from the left on an active line pay per coin bet on that line:\n\n🍒 Cherry       8× / 19× / 55×\n▰ Bar          12× / 34× / 110×\n▰▰ Double Bar  19× / 55× / 172×\n▰▰▰ Triple Bar 27× / 80× / 258×\n🔔 Bell        43× / 123× / 430×\n♦ Diamond     74× / 221× / 738×\n7 Seven      154× / 492× / 1476×\n🧠 Brain      308× / 923× / 3075×\n\n🪙 EZCoin is a scatter anywhere on the board: exactly 3 = 5 free spins, exactly 4 = 15, 5 or more = 25. Free spins keep your active lines and bet; every line win pays 2×. Scatters during free spins add more. Theoretical long-run RTP is about 93%; results vary.";
     [NSLayoutConstraint activateConstraints:@[[text.topAnchor constraintEqualToAnchor:sheet.view.safeAreaLayoutGuide.topAnchor],[text.leadingAnchor constraintEqualToAnchor:sheet.view.leadingAnchor],[text.trailingAnchor constraintEqualToAnchor:sheet.view.trailingAnchor],[text.bottomAnchor constraintEqualToAnchor:sheet.view.safeAreaLayoutGuide.bottomAnchor]]];
     [self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (BRWinGIFRecorder *)winGIF {
+    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"penny-big-win"];
+    return _winGIF;
 }
 
 @end

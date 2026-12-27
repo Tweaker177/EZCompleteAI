@@ -3072,6 +3072,11 @@
 ".TurnDetailsStepsFormat" = "%lu단계";
 ".ShowTurnDetails" = "세부 정보 표시";
 ".HideTurnDetails" = "세부 정보 숨기기";
+"BRSlot.Win.Save" = "승리 저장";
+"BRSlot.Win.SaveTitle" = "승리 저장하기";
+"BRSlot.Win.SaveGIF" = "GIF";
+"BRSlot.Win.SaveVideo" = "동영상";
+"BRSlot.Win.Cancel" = "취소";
 "BRSlot.Win.Replay" = "리플레이";
 "BRSlot.Win.ReplayVideo" = "리플레이 영상 (전체 스핀)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "활성 구독자 %@코인";

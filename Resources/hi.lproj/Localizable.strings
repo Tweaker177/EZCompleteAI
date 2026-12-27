@@ -3057,6 +3057,11 @@
 ".TurnDetailsStepsFormat" = "%lu चरण";
 ".ShowTurnDetails" = "विवरण दिखाएँ";
 ".HideTurnDetails" = "विवरण छिपाएँ";
+"BRSlot.Win.Save" = "जीत सहेजें";
+"BRSlot.Win.SaveTitle" = "अपनी जीत सहेजें";
+"BRSlot.Win.SaveGIF" = "GIF";
+"BRSlot.Win.SaveVideo" = "वीडियो";
+"BRSlot.Win.Cancel" = "रद्द करें";
 "BRSlot.Win.Replay" = "रिप्ले";
 "BRSlot.Win.ReplayVideo" = "रिप्ले वीडियो (पूरा स्पिन)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "सक्रिय ग्राहकों के लिए %@ सिक्के";

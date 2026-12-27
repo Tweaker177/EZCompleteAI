@@ -3072,6 +3072,11 @@
 ".TurnDetailsStepsFormat" = "%lu langkah";
 ".ShowTurnDetails" = "Tampilkan detail";
 ".HideTurnDetails" = "Sembunyikan detail";
+"BRSlot.Win.Save" = "Simpan Kemenangan";
+"BRSlot.Win.SaveTitle" = "Simpan kemenanganmu";
+"BRSlot.Win.SaveGIF" = "GIF";
+"BRSlot.Win.SaveVideo" = "Video";
+"BRSlot.Win.Cancel" = "Batal";
 "BRSlot.Win.Replay" = "Putar Ulang";
 "BRSlot.Win.ReplayVideo" = "Video Putar Ulang (putaran penuh)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ koin untuk pelanggan aktif";
