@@ -5,13 +5,59 @@ APP_NAME="EZCompleteUI"
 STAGED_APP=".theos/_/Applications/${APP_NAME}.app"
 STAGED_PLIST="${STAGED_APP}/Info.plist"
 SAVED_APP="/tmp/${APP_NAME}_patched.app"
-BUILD_MODE="${1:-debug}"
 export XDG_CACHE_HOME="${PWD}/.cache"
 mkdir -p "${XDG_CACHE_HOME}/clang/ModuleCache"
 
+# Usage:
+#   ./build.sh [debug|release]           full build from a clean tree
+#   ./build.sh [debug|release] resume    pick up where the last attempt
+#                                        stopped: finished steps are
+#                                        skipped, and compiling (if it is
+#                                        still needed) is incremental --
+#                                        make only rebuilds the files
+#                                        that changed or never finished,
+#                                        because resume never runs
+#                                        `make clean`
+#   ./build.sh [debug|release] package   never compile; just rebuild the
+#                                        IPA/.deb from the app bundle the
+#                                        last attempt already produced
+#
+# Resume/package work even for an attempt made before this script learned
+# to checkpoint: what is already on disk (saved app, staged app, a valid
+# IPA) is inspected and only the missing steps run. A checkpoint file
+# (.cache/build-resume.state) records mode/step for attempts from now on,
+# so a debug bundle is never silently packaged as a release one.
+#
 # Local builds are deliberately Debug by default so the developer keeps the
 # in-app diagnostics and debug-only tools. A public-facing artifact must be
 # requested explicitly: ./build.sh release
+BUILD_MODE="debug"
+MODE_EXPLICIT=0
+RESUME=0
+PACKAGE_ONLY=0
+for arg in "$@"; do
+    case "${arg}" in
+        debug|release)
+            BUILD_MODE="${arg}"
+            MODE_EXPLICIT=1
+            ;;
+        resume)
+            RESUME=1
+            ;;
+        package|package-only|repackage)
+            RESUME=1
+            PACKAGE_ONLY=1
+            ;;
+        clean)
+            RESUME=0
+            PACKAGE_ONLY=0
+            ;;
+        *)
+            echo "Usage: ./build.sh [debug|release] [resume|package]" >&2
+            exit 64
+            ;;
+    esac
+done
 case "${BUILD_MODE}" in
     debug)
         MAKE_BUILD_ARGS=(FINALPACKAGE=0 DEBUG=1 debug=1)
@@ -19,12 +65,102 @@ case "${BUILD_MODE}" in
     release)
         MAKE_BUILD_ARGS=(FINALPACKAGE=1 DEBUG=0 debug=0)
         ;;
-    *)
-        echo "Usage: ./build.sh [debug|release]" >&2
-        exit 64
-        ;;
 esac
-echo "==> Build mode: ${BUILD_MODE}"
+echo "==> Build mode: ${BUILD_MODE}$([ "${PACKAGE_ONLY}" = 1 ] && echo ' (package only, no compile)' || ([ "${RESUME}" = 1 ] && echo ' (resume)'))"
+
+STATE_FILE="${XDG_CACHE_HOME}/build-resume.state"
+CURRENT_STEP="starting"
+on_failure() {
+    local status=$?
+    echo "" >&2
+    echo "==> Build stopped during: ${CURRENT_STEP}" >&2
+    df -h . /tmp 2>/dev/null | sed 's/^/    /' >&2 || true
+    if [ "${PACKAGE_ONLY}" = 1 ]; then
+        echo "==> Fix the cause, then rerun: ./build.sh ${BUILD_MODE} package" >&2
+    else
+        echo "==> Fix the cause, then rerun: ./build.sh ${BUILD_MODE} resume" >&2
+        echo "    (resume skips finished steps and recompiles only what changed)" >&2
+    fi
+    exit "${status}"
+}
+trap on_failure ERR
+
+# Checkpoint: mode + furthest completed step (staged|saved|ipa|deb).
+STATE_MODE=""
+STATE_STEP=""
+if [ -f "${STATE_FILE}" ]; then
+    STATE_MODE=$(sed -n 's/^mode=//p' "${STATE_FILE}" | head -1)
+    STATE_STEP=$(sed -n 's/^step=//p' "${STATE_FILE}" | head -1)
+fi
+write_state() {
+    mkdir -p "$(dirname "${STATE_FILE}")"
+    printf 'mode=%s\nstep=%s\n' "${BUILD_MODE}" "$1" > "${STATE_FILE}" 2>/dev/null || true
+}
+if [ "${RESUME}" = 0 ]; then
+    rm -f "${STATE_FILE}"
+    STATE_MODE=""
+    STATE_STEP=""
+fi
+
+# clone_copy <src> <dst>: APFS clone when possible (near-zero extra disk,
+# which matters when the last attempt died for lack of room), plain copy
+# otherwise.
+clone_copy() {
+    rm -rf "$2"
+    cp -Rc "$1" "$2" 2>/dev/null || { rm -rf "$2"; cp -r "$1" "$2"; }
+}
+
+# app_usable <app-dir> [patched]: bundle has a non-empty executable and a
+# readable Info.plist; with "patched", the injected usage keys must be in.
+app_usable() {
+    python3 - "$1" "${APP_NAME}" "${2:-}" <<'PYEOF'
+import os, plistlib, sys
+app, name, patched = sys.argv[1], sys.argv[2], sys.argv[3]
+exe = os.path.join(app, name)
+if not (os.path.isfile(exe) and os.path.getsize(exe) > 0):
+    sys.exit(1)
+try:
+    with open(os.path.join(app, 'Info.plist'), 'rb') as f:
+        d = plistlib.load(f)
+except Exception:
+    sys.exit(1)
+if patched and 'NSMicrophoneUsageDescription' not in d:
+    sys.exit(1)
+PYEOF
+}
+
+# sources_newer_than <file>: any source/resource/Makefile input touched
+# after <file> (the linked executable) means the bundle on disk no longer
+# matches the tree, so resume must let make rebuild what changed.
+sources_newer_than() {
+    python3 - "$1" <<'PYEOF'
+import os, sys
+try:
+    stamp = os.path.getmtime(sys.argv[1])
+except OSError:
+    sys.exit(0)
+skip = {'.theos', '.cache', '.git', 'Payload', 'packages'}
+for root, dirs, files in os.walk('.'):
+    dirs[:] = [d for d in dirs if d not in skip]
+    for name in files:
+        if name in ('Makefile', 'control', 'ent.plist') or \
+                name.endswith(('.m', '.h', '.c')) or \
+                root.startswith('./Resources'):
+            try:
+                if os.path.getmtime(os.path.join(root, name)) > stamp:
+                    sys.exit(0)
+            except OSError:
+                pass
+sys.exit(1)
+PYEOF
+}
+
+# same_file_count <a> <b>: a saved copy interrupted by a full disk has
+# fewer files than the staged bundle it was copied from.
+same_file_count() {
+    [ "$(find "$1" -type f 2>/dev/null | wc -l)" = \
+      "$(find "$2" -type f 2>/dev/null | wc -l)" ]
+}
 
 # IPA files do not carry Theos's useful +debug package suffix. Put the bundle
 # version and requested build mode directly in the filename so GitHub assets
@@ -175,48 +311,149 @@ PYEOF
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 1. Compile + stage
+# 1-3. Compile + stage, patch, save -- or skip whatever already finished
+#
+# Decision, in order:
+#   * A usable saved app (patched, complete, sources untouched since it
+#     was linked, same mode) means compilation already succeeded: go
+#     straight to packaging. This is the ran-out-of-room case.
+#   * Otherwise compile. A full build cleans first; resume does not, so
+#     make's own dependency tracking recompiles only changed/unfinished
+#     files and relinks -- a compile error fixed in one file does not
+#     rebuild the other two hundred.
+#   * package mode never compiles: with no usable bundle it stops and
+#     says so instead of silently starting a compile.
 # ─────────────────────────────────────────────────────────────────────────────
-echo ""
-echo "==> [1/5] Compiling..."
-make clean && make stage "${MAKE_BUILD_ARGS[@]}"
+SKIP_COMPILE=0
+if [ "${RESUME}" = 1 ] && app_usable "${SAVED_APP}" patched; then
+    if [ "${PACKAGE_ONLY}" = 1 ]; then
+        # Package mode never compiles, so every mismatch below is a
+        # warning here instead of a reason to rebuild.
+        if [ -n "${STATE_MODE}" ] && [ "${STATE_MODE}" != "${BUILD_MODE}" ]; then
+            echo "==> WARNING: saved app is a ${STATE_MODE} build, packaging as ${BUILD_MODE} anyway."
+        elif [ -z "${STATE_MODE}" ] && [ "${MODE_EXPLICIT}" = 1 ]; then
+            echo "==> WARNING: no checkpoint, so the saved app's mode cannot be"
+            echo "    verified; packaging it as ${BUILD_MODE} as requested."
+        fi
+        if sources_newer_than "${SAVED_APP}/${APP_NAME}"; then
+            echo "==> WARNING: sources changed since the saved app was built;"
+            echo "    packaging it as-is because package mode never compiles."
+        fi
+        SKIP_COMPILE=1
+    elif [ -n "${STATE_MODE}" ] && [ "${STATE_MODE}" != "${BUILD_MODE}" ]; then
+        echo "==> Saved app is a ${STATE_MODE} build, not ${BUILD_MODE}; recompiling incrementally."
+    elif [ -z "${STATE_MODE}" ] && [ "${MODE_EXPLICIT}" = 1 ]; then
+        # No checkpoint (attempt predates checkpointing) and a mode was
+        # named: cannot prove the saved bundle is that mode, so let make
+        # decide incrementally rather than package the wrong flavor.
+        echo "==> No checkpoint for the saved app; verifying ${BUILD_MODE} incrementally."
+    elif sources_newer_than "${SAVED_APP}/${APP_NAME}"; then
+        if [ "${PACKAGE_ONLY}" = 1 ]; then
+            echo "==> WARNING: sources changed since the saved app was built;"
+            echo "    packaging it as-is because package mode never compiles."
+            SKIP_COMPILE=1
+        else
+            echo "==> Sources changed since the saved app was built; recompiling what changed."
+        fi
+    elif app_usable "${STAGED_APP}" && ! same_file_count "${SAVED_APP}" "${STAGED_APP}"; then
+        echo "==> Saved app looks like an interrupted copy; rebuilding it (incremental stage)."
+    else
+        SKIP_COMPILE=1
+    fi
+fi
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 2. Patch staged plist
-# ─────────────────────────────────────────────────────────────────────────────
-echo ""
-echo "==> [2/5] Patching Info.plist..."
-patch_plist "${STAGED_PLIST}"
-slim_bundle "${STAGED_APP}"
+if [ "${SKIP_COMPILE}" = 1 ]; then
+    echo ""
+    echo "==> [1-3/5] Compilation already finished -- reusing ${SAVED_APP}"
+elif [ "${PACKAGE_ONLY}" = 1 ] && app_usable "${STAGED_APP}"; then
+    # Staged but never saved (died between stage and save): patch/slim/
+    # save the existing bundle, still without compiling.
+    echo ""
+    echo "==> [1/5] Package only -- reusing staged bundle, no compile."
+    CURRENT_STEP="patching Info.plist"
+    echo ""
+    echo "==> [2/5] Patching Info.plist..."
+    patch_plist "${STAGED_PLIST}"
+    slim_bundle "${STAGED_APP}"
+    CURRENT_STEP="saving patched app bundle"
+    echo ""
+    echo "==> [3/5] Saving patched app bundle..."
+    clone_copy "${STAGED_APP}" "${SAVED_APP}"
+    echo "  Saved to ${SAVED_APP}"
+    write_state saved
+elif [ "${PACKAGE_ONLY}" = 1 ]; then
+    echo "ERROR: package mode needs an already-built app bundle, and neither" >&2
+    echo "  ${SAVED_APP} nor ${STAGED_APP} is usable." >&2
+    echo "  Run ./build.sh ${BUILD_MODE} resume to compile incrementally first." >&2
+    exit 1
+else
+    echo ""
+    if [ "${RESUME}" = 1 ]; then
+        CURRENT_STEP="compiling (incremental)"
+        echo "==> [1/5] Compiling incrementally (no make clean)..."
+        make stage "${MAKE_BUILD_ARGS[@]}"
+    else
+        CURRENT_STEP="compiling (clean)"
+        echo "==> [1/5] Compiling..."
+        make clean && make stage "${MAKE_BUILD_ARGS[@]}"
+    fi
+    write_state staged
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 3. Save a copy of the patched app BEFORE make package wipes staging
-# ─────────────────────────────────────────────────────────────────────────────
-echo ""
-echo "==> [3/5] Saving patched app bundle..."
-rm -rf "${SAVED_APP}"
-cp -r "${STAGED_APP}" "${SAVED_APP}"
-echo "  Saved to ${SAVED_APP}"
+    CURRENT_STEP="patching Info.plist"
+    echo ""
+    echo "==> [2/5] Patching Info.plist..."
+    patch_plist "${STAGED_PLIST}"
+    slim_bundle "${STAGED_APP}"
+
+    # Save a copy of the patched app BEFORE make package wipes staging
+    CURRENT_STEP="saving patched app bundle"
+    echo ""
+    echo "==> [3/5] Saving patched app bundle..."
+    clone_copy "${STAGED_APP}" "${SAVED_APP}"
+    echo "  Saved to ${SAVED_APP}"
+    write_state saved
+fi
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 4. Build IPA from saved patched app
 # ─────────────────────────────────────────────────────────────────────────────
 echo ""
-echo "==> [4/5] Building IPA..."
-rm -rf Payload
-mkdir -p Payload
-cp -r "${SAVED_APP}" "Payload/${APP_NAME}.app"
-# zip updates an existing archive but does not remove files that disappeared
-# from Payload.  Start fresh so an old case-variant such as
-# en.lproj/localizable.strings cannot survive alongside Localizable.strings.
-rm -f "${IPA_NAME}"
-zip -r9 "${IPA_NAME}" Payload > /dev/null
-if unzip -Z1 "${IPA_NAME}" | grep -qx "Payload/${APP_NAME}.app/en.lproj/localizable.strings"; then
-    echo "ERROR: stale en.lproj/localizable.strings found in IPA"
-    exit 1
+CURRENT_STEP="building IPA"
+# A valid IPA from the previous attempt (checkpoint says so, or it is
+# newer than the saved bundle and passes a zip integrity test) is kept;
+# a partial zip from a full disk fails the test and is rebuilt. The new
+# archive is written beside the old one and moved into place only when
+# complete, so a failed zip never destroys a good IPA.
+IPA_DONE=0
+if [ "${SKIP_COMPILE}" = 1 ] && [ -f "${IPA_NAME}" ] \
+        && unzip -tqq "${IPA_NAME}" > /dev/null 2>&1 \
+        && unzip -Z1 "${IPA_NAME}" | grep -qx "Payload/${APP_NAME}.app/Info.plist"; then
+    if [ "${STATE_STEP}" = "ipa" ] || [ "${STATE_STEP}" = "deb" ] \
+            || [ "${IPA_NAME}" -nt "${SAVED_APP}/${APP_NAME}" ]; then
+        IPA_DONE=1
+    fi
 fi
-rm -rf Payload
-echo "  ${IPA_NAME} ready"
+if [ "${IPA_DONE}" = 1 ]; then
+    echo "==> [4/5] IPA already built -- keeping ${IPA_NAME}"
+else
+    echo "==> [4/5] Building IPA..."
+    rm -rf Payload
+    mkdir -p Payload
+    clone_copy "${SAVED_APP}" "Payload/${APP_NAME}.app"
+    # zip updates an existing archive but does not remove files that disappeared
+    # from Payload.  Start fresh so an old case-variant such as
+    # en.lproj/localizable.strings cannot survive alongside Localizable.strings.
+    rm -f "${IPA_NAME}.partial"
+    zip -r9 "${IPA_NAME}.partial" Payload > /dev/null
+    if unzip -Z1 "${IPA_NAME}.partial" | grep -qx "Payload/${APP_NAME}.app/en.lproj/localizable.strings"; then
+        echo "ERROR: stale en.lproj/localizable.strings found in IPA"
+        exit 1
+    fi
+    mv -f "${IPA_NAME}.partial" "${IPA_NAME}"
+    rm -rf Payload
+    echo "  ${IPA_NAME} ready"
+fi
+write_state ipa
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 5. Build .deb
@@ -227,7 +464,10 @@ echo "  ${IPA_NAME} ready"
 # dpkg-deb --build which produces a guaranteed-valid Debian archive.
 # ─────────────────────────────────────────────────────────────────────────────
 echo ""
+CURRENT_STEP="building .deb (make package)"
 echo "==> [5/5] Building .deb..."
+# make package re-stages from the existing objects; it does not recompile
+# anything that is already built, in resume and full builds alike.
 make package "${MAKE_BUILD_ARGS[@]}"
 
 DEB=$(ls -t packages/*.deb 2>/dev/null | head -1)
@@ -237,6 +477,7 @@ if [ -z "${DEB}" ]; then
 fi
 echo "  Theos built: ${DEB}"
 echo "  Repacking with patched plist..."
+CURRENT_STEP="repacking .deb"
 
 WORK="$(mktemp -d)"
 trap "rm -rf '${WORK}'" EXIT
@@ -252,7 +493,7 @@ dpkg-deb --control "${DEB}" "${DEB_ROOT}/DEBIAN"
 rm -rf "${DEB_ROOT}/Applications"
 rm -rf "${DEB_ROOT}/var/jb/Applications/${APP_NAME}.app"
 mkdir -p "${DEB_ROOT}/var/jb/Applications"
-cp -r "${SAVED_APP}" "${DEB_ROOT}/var/jb/Applications/${APP_NAME}.app"
+clone_copy "${SAVED_APP}" "${DEB_ROOT}/var/jb/Applications/${APP_NAME}.app"
 
 # Make sure DEBIAN scripts are executable
 chmod 755 "${DEB_ROOT}/DEBIAN/"* 2>/dev/null || true
@@ -278,8 +519,11 @@ PYEOF
 # Rebuild with dpkg-deb — always produces a valid Debian binary archive
 # Explicit xz: dpkg-deb's default compression varies by host, and the
 # gzip default on some setups costs ~0.5 MB over xz on this bundle.
-dpkg-deb --build -Zxz -z9 --root-owner-group "${DEB_ROOT}" "${DEB}"
+CURRENT_STEP="repacking .deb"
+dpkg-deb --build -Zxz -z9 --root-owner-group "${DEB_ROOT}" "${DEB}.partial"
+mv -f "${DEB}.partial" "${DEB}"
 echo "  ${DEB} ready"
+write_state deb
 
 # Final validation
 echo "  Validating deb..."
@@ -289,6 +533,8 @@ dpkg-deb --info "${DEB}" | grep -E "Package|Version|Architecture|Installed-Size"
 # Cleanup + Summary
 # ─────────────────────────────────────────────────────────────────────────────
 rm -rf "${SAVED_APP}"
+rm -f "${STATE_FILE}"
+trap - ERR
 
 VERSION=$(python3 <<'PY'
 import pathlib, plistlib, sys
