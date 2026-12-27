@@ -174,6 +174,30 @@ BOOL EZThreadTitleIsInternalPlaceholder(NSString *title) {
     return title.length > 0 && EZThreadTitleIsInternalMarker(title);
 }
 
+NSString *EZThreadDerivedTitle(NSString *text) {
+    // One line: a title carrying the message's newlines spends its
+    // two display lines on the first short line and truncates the rest.
+    NSArray<NSString *> *words = [text componentsSeparatedByCharactersInSet:
+        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSMutableArray<NSString *> *kept = [NSMutableArray array];
+    for (NSString *word in words) {
+        if (word.length > 0) [kept addObject:word];
+    }
+    NSString *oneLine = [kept componentsJoinedByString:@" "];
+    if (oneLine.length <= 60) return oneLine;
+    // Cut at the last word boundary inside the limit, on composed
+    // character boundaries, so the ellipsis never slices a word or
+    // an emoji in half.
+    NSRange composed = [oneLine rangeOfComposedCharacterSequencesForRange:
+        NSMakeRange(0, 60)];
+    NSString *cut = [oneLine substringToIndex:composed.length];
+    NSRange space = [cut rangeOfString:@" " options:NSBackwardsSearch];
+    if (space.location != NSNotFound && space.location > 0) {
+        cut = [cut substringToIndex:space.location];
+    }
+    return [cut stringByAppendingString:@"\u2026"];
+}
+
 BOOL EZActivatePlaybackAudioSession(NSError * _Nullable * _Nullable error) {
     AVAudioSession *session = [AVAudioSession sharedInstance];
     NSError *sessionError = nil;
@@ -499,10 +523,7 @@ static BOOL _helperDirectAnswersEnabled(void) {
                 }
             }
             if (text.length > 0) {
-                // Truncate long first messages so the thread list stays tidy.
-                thread.title = text.length > 60
-                    ? [[text substringToIndex:60] stringByAppendingString:@"…"]
-                    : text;
+                thread.title = EZThreadDerivedTitle(text);
                 thread.displayText = thread.title;
                 break;
             }

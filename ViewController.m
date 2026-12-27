@@ -2190,9 +2190,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
             // Internal markers and attachment placeholders are not titles.
             if (text.length == 0 || [text hasPrefix:@"["] ||
                 EZThreadTitleIsInternalPlaceholder(text)) continue;
-            self.activeThread.title = text.length > 60
-                ? [[text substringToIndex:60] stringByAppendingString:@"\u2026"]
-                : text;
+            self.activeThread.title = EZThreadDerivedTitle(text);
             break;
         }
     }
@@ -2890,6 +2888,11 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     self.threadTitleLabel.font            = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
     self.threadTitleLabel.textColor       = [UIColor secondaryLabelColor];
     self.threadTitleLabel.textAlignment   = NSTextAlignmentLeft;
+    // A long title wraps to a second line at full size instead of
+    // truncating mid-title on one line beside the coin balance.
+    self.threadTitleLabel.numberOfLines   = 2;
+    self.threadTitleLabel.lineBreakMode   = NSLineBreakByWordWrapping;
+    self.threadTitleLabel.adjustsFontSizeToFitWidth = NO;
     self.threadTitleLabel.userInteractionEnabled = YES;
     self.threadTitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
     UITapGestureRecognizer *titleTap = [[UITapGestureRecognizer alloc]
@@ -3112,10 +3115,22 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     self.containerBottomConstraint =
         [self.inputContainer.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor];
 
+    // The row under the header sits below whichever is lower: the coin
+    // balance or a two-line thread title. The coin equality yields
+    // (lower priority) when the title wraps to its second line.
+    NSLayoutConstraint *topStackBelowCoin =
+        [topStack.topAnchor constraintEqualToAnchor:self.coinBalanceLabel.bottomAnchor constant:4];
+    topStackBelowCoin.priority = UILayoutPriorityDefaultHigh;
+    NSLayoutConstraint *topStackBelowTitle =
+        [topStack.topAnchor constraintEqualToAnchor:self.threadTitleLabel.bottomAnchor constant:4];
+    topStackBelowTitle.priority = UILayoutPriorityDefaultHigh - 1;
+
     [NSLayoutConstraint activateConstraints:@[
         [self.coinBalanceLabel.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:5],
         [self.coinBalanceLabel.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-12],
-        [topStack.topAnchor constraintEqualToAnchor:self.coinBalanceLabel.bottomAnchor constant:4],
+        topStackBelowCoin,
+        topStackBelowTitle,
+        [topStack.topAnchor constraintGreaterThanOrEqualToAnchor:self.threadTitleLabel.bottomAnchor constant:4],
         [topStack.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:12],
         [topStack.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-12],
         [self.threadTitleLabel.topAnchor    constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:5],
