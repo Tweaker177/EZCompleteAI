@@ -75,15 +75,6 @@ static void sf_glow(CGContextRef c, CGFloat cx, CGFloat cy, CGFloat r, sfc h, CG
     CGGradientRelease(g);
 }
 
-/// Radial two-colour fill, drawn across the current clip.
-static void sf_rad(CGContextRef c, CGFloat cx, CGFloat cy, CGFloat r, sfc inner, sfc outer) {
-    CGFloat comps[8] = { SF_R(inner), SF_G(inner), SF_B(inner), 1, SF_R(outer), SF_G(outer), SF_B(outer), 1 };
-    CGFloat locs[2] = { 0, 1 };
-    CGGradientRef g = CGGradientCreateWithColorComponents(sf_space(), comps, locs, 2);
-    CGContextDrawRadialGradient(c, g, CGPointMake(cx, cy), 0, CGPointMake(cx, cy), r, kCGGradientDrawsAfterEndLocation);
-    CGGradientRelease(g);
-}
-
 static void sf_rr_lin(CGContextRef c, CGFloat x, CGFloat y, CGFloat w, CGFloat h, CGFloat r, sfc a, sfc b, sfc rim, CGFloat line) {
     sfc cols[2] = { a, b };
     CGContextSaveGState(c);
@@ -112,55 +103,11 @@ static void sf_line(CGContextRef c, CGFloat x0, CGFloat y0, CGFloat x1, CGFloat 
     CGContextStrokePath(c);
 }
 
-/// Polyline along a circle (degrees, y down). Avoids CGContextAddArc.
-static void sf_arcline(CGContextRef c, CGFloat cx, CGFloat cy, CGFloat r, CGFloat d0, CGFloat d1, sfc h, CGFloat w) {
-    sf_stroke(c, h, 1, w);
-    CGContextSetLineCap(c, kCGLineCapButt);
-    int steps = 28;
-    for (int i = 0; i <= steps; i++) {
-        CGFloat a = (d0 + (d1 - d0) * i / steps) * M_PI / 180.0;
-        CGFloat x = cx + r * cos(a), y = cy + r * sin(a);
-        if (i == 0) CGContextMoveToPoint(c, x, y); else CGContextAddLineToPoint(c, x, y);
-    }
-    CGContextStrokePath(c);
-}
-
-/// Shared glossy plate for the reel symbols.
-static void sf_plate(CGContextRef c, sfc top, sfc bottom, sfc rim) {
-    sf_rr_lin(c, 5, 5, 90, 90, 19, top, bottom, rim, 3);
-    CGContextSaveGState(c);
-    sf_rr(c, 5, 5, 90, 90, 19); CGContextClip(c);
-    CGFloat comps[8] = { 1, 1, 1, 0.20, 1, 1, 1, 0 }, locs[2] = { 0, 1 };
-    CGGradientRef g = CGGradientCreateWithColorComponents(sf_space(), comps, locs, 2);
-    CGContextDrawLinearGradient(c, g, CGPointMake(0, 5), CGPointMake(0, 48), 0);
-    CGGradientRelease(g);
-    CGContextRestoreGState(c);
-    sf_rr(c, 9, 9, 82, 82, 16); sf_stroke(c, 0xFFFFFF, 0.14, 1); CGContextStrokePath(c);
-}
-
-static void sf_hex(CGFloat *out, CGFloat cx, CGFloat cy, CGFloat r, CGFloat startDeg) {
-    for (int i = 0; i < 6; i++) {
-        CGFloat a = (startDeg + 60 * i) * M_PI / 180.0;
-        out[i * 2] = cx + r * cos(a); out[i * 2 + 1] = cy + r * sin(a);
-    }
-}
-
-static void sf_spark(CGContextRef c, CGFloat cx, CGFloat cy, CGFloat r, sfc h, CGFloat a) {
-    CGFloat p[16] = { cx, cy - r, cx + r * .22, cy - r * .22, cx + r, cy, cx + r * .22, cy + r * .22,
-                      cx, cy + r, cx - r * .22, cy + r * .22, cx - r, cy, cx - r * .22, cy - r * .22 };
-    sf_fill(c, h, a); sf_poly(c, p, 8); CGContextFillPath(c);
-}
-
 #pragma mark - Shared shapes and shading
 
 static void sf_ell(CGContextRef c, CGFloat cx, CGFloat cy, CGFloat rx, CGFloat ry, sfc h, CGFloat a) {
     sf_fill(c, h, a);
     CGContextFillEllipseInRect(c, CGRectMake(cx - rx, cy - ry, rx * 2, ry * 2));
-}
-static void sf_tri(CGContextRef c, CGFloat x0, CGFloat y0, CGFloat x1, CGFloat y1, CGFloat x2, CGFloat y2, sfc fill, sfc rim, CGFloat line) {
-    CGFloat p[6] = { x0, y0, x1, y1, x2, y2 };
-    sf_poly(c, p, 3); sf_fill(c, fill, 1); CGContextFillPath(c);
-    if (line > 0) { sf_poly(c, p, 3); sf_stroke(c, rim, 1, line); CGContextStrokePath(c); }
 }
 /// Quadratic curved stroke through three points.
 static void sf_curve(CGContextRef c, CGFloat x0, CGFloat y0, CGFloat x1, CGFloat y1, CGFloat x2, CGFloat y2, sfc h, CGFloat a, CGFloat w) {
