@@ -436,7 +436,7 @@
 "BRSlot.Navigation.Odds" = "СТАВКИ";
 "BRSlot.Classic.Heading" = "🧠 СЛОТЫ BRAINROT 🧠";
 "BRSlot.Balance.Loading" = "🪙 —";
-"BRSlot.Classic.JackpotLoading" = "  ПРОГРЕССИВНЫЙ ДЖЕКПОТ • ТОЛЬКО МАКСИМАЛЬНАЯ СТАВКА • ВЫИГРАЙ ДО — МОНЕТОВ  ";
+"BRSlot.Classic.JackpotLoading" = "🏆 ПРОГРЕССИВНЫЙ ДЖЕКПОТ —";
 "BRSlot.Classic.Description" = "Пять линий выплат • результаты, проверенные сервером";
 "BRSlot.Control.Lines" = "ЛИНИИ";
 "BRSlot.Control.BetPerLine" = "СТАВКА/ЛИНИЯ";
@@ -462,7 +462,7 @@
 "BRSlot.Penny.LoungeTitle" = "Пенни Слоты Лаундж";
 "BRSlot.Classic.FreeSpin" = "🎁 БЕСПЛАТНОЕ ВРАЩЕНИЕ (ОСТАЛОСЬ %ld)";
 "BRSlot.FreeSpin.NoWager" = "На дом — монеты не ставятся";
-"BRSlot.Classic.Jackpot" = "  ПРОГРЕССИВНЫЙ ДЖЕКПОТ • ТОЛЬКО МАКСИМАЛЬНАЯ СТАВКА (25) • ВЫИГРАЙТЕ ДО %ld МОНЕТ • ТРОЙНОЙ 🧠 ДЛЯ ЗАЯВКИ  ";
+"BRSlot.Classic.Jackpot" = "🏆 ПРОГРЕССИВНЫЙ ДЖЕКПОТ %@";
 "BRSlot.Error.SignInTitle" = "Требуется вход";
 "BRSlot.Error.SignInToSpin" = "Войдите в систему, чтобы вращать с помощью EZ Coins.";
 "BRSlot.Classic.SpinningFree" = "Вращение бесплатного вращения…";
@@ -3018,7 +3018,7 @@
 "EZMusicVideo.NoImages" = "Не удалось найти эти изображения для музыкального видео. Прикрепите изображения или выберите из галереи и попросите снова.";
 "EZMusicVideo.NoAudio" = "Подходящая аудиодорожка не прикреплена и не найдена. Прикрепите аудиофайл, выберите песню из библиотеки или попросите сгенерировать музыку.";
 "EZMusicVideo.GeneratingMusic" = "[Система: Генерируется музыка для видео (около %ld монет)…]";
-"EZMusicVideo.GeneratingImages" = "[System: Создание анимированных сцен для видео: %ld…]";
+"EZMusicVideo.GeneratingImages" = "[System: Создание недостающих изображений для видео: %ld…]";
 "EZMusicVideo.Play" = "Воспроизвести музыкальное видео";
 "EZMusicVideo.Share" = "Поделиться музыкальным видео";
 "EZMusicVideo.SavedInGallery" = "Сохранено в галерее";
@@ -3096,8 +3096,6 @@
 "EZNav.ChordGuide" = "Гид по аккордам";
 "EZChordGuide.Title" = "Гид по аккордам";
 "EZChordGuide.Export" = "Экспорт";
-"EZChordGuide.PreparingMIDI" = "Подготовка руководства и MIDI…";
-"EZChordGuide.MIDIExportNote" = "Экспорт включает базовый MIDI-файл с найденными нотами и барабанами. Это прототип расшифровки — исправляйте на слух.";
 "EZChordGuide.Intro" = "Выберите или запишите песню. Аккорды определяются на этом устройстве.";
 "EZChordGuide.SongName" = "Название песни";
 "EZChordGuide.PickAudio" = "Выбрать аудио";

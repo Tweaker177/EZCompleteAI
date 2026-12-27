@@ -437,7 +437,7 @@
 "BRSlot.Navigation.Odds" = "PELUANG";
 "BRSlot.Classic.Heading" = "🧠  BRAINROT SLOTS  🧠";
 "BRSlot.Balance.Loading" = "🪙 —";
-"BRSlot.Classic.JackpotLoading" = "  JACKPOT PROGRESIF • HANYA TARUHAN MAKS • MENANGKAN HINGGA — KOIN  ";
+"BRSlot.Classic.JackpotLoading" = "🏆 JACKPOT PROGRESIF —";
 "BRSlot.Classic.Description" = "Lima garis pembayaran • hasil terverifikasi server";
 "BRSlot.Control.Lines" = "GARIS";
 "BRSlot.Control.BetPerLine" = "TARUHAN / GARIS";
@@ -463,7 +463,7 @@
 "BRSlot.Penny.LoungeTitle" = "Penny Slots Lounge";
 "BRSlot.Classic.FreeSpin" = "🎁  PUTARAN GRATIS (SISA %ld)";
 "BRSlot.FreeSpin.NoWager" = "Ditanggung rumah — tidak ada koin yang dipertaruhkan";
-"BRSlot.Classic.Jackpot" = "  JACKPOT PROGRESIF • HANYA TARUHAN MAKS (25) • MENANGKAN HINGGA %ld KOIN • 🧠 TIGA KALI UNTUK MENGKLAIM  ";
+"BRSlot.Classic.Jackpot" = "🏆 JACKPOT PROGRESIF %@";
 "BRSlot.Error.SignInTitle" = "Masuk diperlukan";
 "BRSlot.Error.SignInToSpin" = "Masuk untuk berputar dengan Koin EZ.";
 "BRSlot.Classic.SpinningFree" = "Memutar putaran gratis Anda…";
@@ -3018,7 +3018,7 @@
 "EZMusicVideo.NoImages" = "Saya tidak menemukan gambar itu untuk video musik. Lampirkan gambar atau pilih dari galeri, lalu tanya lagi.";
 "EZMusicVideo.NoAudio" = "Tidak ada trek audio yang dapat digunakan terlampir atau ditemukan. Lampirkan file audio, pilih lagu dari pustaka, atau minta musik dibuatkan.";
 "EZMusicVideo.GeneratingMusic" = "[Sistem: Membuat musik untuk video Anda (sekitar %ld koin)…]";
-"EZMusicVideo.GeneratingImages" = "[System: Membuat %ld adegan animasi untuk videomu…]";
+"EZMusicVideo.GeneratingImages" = "[System: Membuat %ld gambar yang kurang untuk videomu…]";
 "EZMusicVideo.Play" = "Putar video musik";
 "EZMusicVideo.Share" = "Bagikan video musik";
 "EZMusicVideo.SavedInGallery" = "Tersimpan di galeri Anda";
@@ -3096,8 +3096,6 @@
 "EZNav.ChordGuide" = "Panduan Akor";
 "EZChordGuide.Title" = "Panduan Akor";
 "EZChordGuide.Export" = "Ekspor";
-"EZChordGuide.PreparingMIDI" = "Menyiapkan panduan dan MIDI…";
-"EZChordGuide.MIDIExportNote" = "Ekspor menyertakan file MIDI dasar dengan nada dan drum terdeteksi. Ini transkripsi prototipe — koreksi dengan telinga.";
 "EZChordGuide.Intro" = "Pilih atau rekam lagu. Akor dideteksi di perangkat ini.";
 "EZChordGuide.SongName" = "Nama lagu";
 "EZChordGuide.PickAudio" = "Pilih Audio";

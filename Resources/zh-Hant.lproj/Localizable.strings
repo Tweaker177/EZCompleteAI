@@ -437,7 +437,7 @@
 "BRSlot.Navigation.Odds" = "賠率";
 "BRSlot.Classic.Heading" = "🧠  BRAINROT SLOTS  🧠";
 "BRSlot.Balance.Loading" = "🪙 —";
-"BRSlot.Classic.JackpotLoading" = "  累進大獎 • 僅限最大投注 • 最高可贏 — 金幣  ";
+"BRSlot.Classic.JackpotLoading" = "🏆 累進大獎 —";
 "BRSlot.Classic.Description" = "五條賠付線 • 伺服器驗證結果";
 "BRSlot.Control.Lines" = "線數";
 "BRSlot.Control.BetPerLine" = "每線投注";
@@ -463,7 +463,7 @@
 "BRSlot.Penny.LoungeTitle" = "便士老虎機休息室";
 "BRSlot.Classic.FreeSpin" = "🎁  免費旋轉（剩 %ld 次）";
 "BRSlot.FreeSpin.NoWager" = "本店招待 — 無需投注金幣";
-"BRSlot.Classic.Jackpot" = "  累進大獎 • 僅限最大投注 (25) • 最高可贏 %ld 金幣 • 三個 🧠 即可奪得  ";
+"BRSlot.Classic.Jackpot" = "🏆 累進大獎 %@";
 "BRSlot.Error.SignInTitle" = "需要登入";
 "BRSlot.Error.SignInToSpin" = "登入以使用 EZ 金幣旋轉。";
 "BRSlot.Classic.SpinningFree" = "正在旋轉你的免費旋轉…";
@@ -3018,7 +3018,7 @@
 "EZMusicVideo.NoImages" = "找不到音樂影片所需的圖片。請附加圖片或從圖庫選擇，然後再試。";
 "EZMusicVideo.NoAudio" = "沒有附加或找到可用的音軌。請附加音訊檔案、從音樂庫選擇歌曲，或讓我生成音樂。";
 "EZMusicVideo.GeneratingMusic" = "[系統：正在為影片生成音樂（約 %ld 幣）…]";
-"EZMusicVideo.GeneratingImages" = "[System: 正在為你的影片生成 %ld 個動畫場景…]";
+"EZMusicVideo.GeneratingImages" = "[System: 正在為你的影片生成 %ld 張缺少的圖片…]";
 "EZMusicVideo.Play" = "播放音樂影片";
 "EZMusicVideo.Share" = "分享音樂影片";
 "EZMusicVideo.SavedInGallery" = "已儲存到圖庫";
@@ -3096,8 +3096,6 @@
 "EZNav.ChordGuide" = "和弦指南";
 "EZChordGuide.Title" = "和弦指南";
 "EZChordGuide.Export" = "匯出";
-"EZChordGuide.PreparingMIDI" = "正在準備指南和 MIDI…";
-"EZChordGuide.MIDIExportNote" = "匯出包含帶偵測音符和鼓的基本 MIDI 檔案。這是原型轉錄，請憑聽覺修正。";
 "EZChordGuide.Intro" = "選擇或錄製歌曲。和弦在此裝置上偵測。";
 "EZChordGuide.SongName" = "歌名";
 "EZChordGuide.PickAudio" = "選擇音訊";

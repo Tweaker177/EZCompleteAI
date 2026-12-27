@@ -397,7 +397,7 @@
 "BRSlot.Navigation.Odds" = "tỷ lệ cược";
 "BRSlot.Classic.Heading" = "🧠 TRÒ CHƠI NÃO 🧠";
 "BRSlot.Balance.Loading" = "🪙 —";
-"BRSlot.Classic.JackpotLoading" = "  GIẢI ĐỘC ĐẮC TIẾN ĐỘ • CHỈ CƯỢC TỐI ĐA • THẮNG LÊN TỚI — XU  ";
+"BRSlot.Classic.JackpotLoading" = "🏆 GIẢI ĐỘC ĐẮC TIẾN ĐỘ —";
 "BRSlot.Classic.Description" = "Năm dòng thanh toán • kết quả được máy chủ xác minh";
 "BRSlot.Control.Lines" = "DÒNG";
 "BRSlot.Control.BetPerLine" = "CƯỢC / DÒNG";
@@ -423,7 +423,7 @@
 "BRSlot.Penny.LoungeTitle" = "Phòng chờ Penny Slots";
 "BRSlot.Classic.FreeSpin" = "🎁 VÒNG QUAY MIỄN PHÍ (%ld TRÁI)";
 "BRSlot.FreeSpin.NoWager" = "Trên nhà cái – không cần đặt cược xu";
-"BRSlot.Classic.Jackpot" = "  JACKPOT TIẾN ĐỘ • CHỈ CƯỢC TỐI ĐA (25) • KIẾM ĐƯỢC TỐI ĐA %ld COIN • Gấp ba 🧠 ĐỂ YÊU CẦU  ";
+"BRSlot.Classic.Jackpot" = "🏆 GIẢI ĐỘC ĐẮC TIẾN ĐỘ %@";
 "BRSlot.Error.SignInTitle" = "Yêu cầu đăng nhập";
 "BRSlot.Error.SignInToSpin" = "Đăng nhập để quay bằng EZ Coins.";
 "BRSlot.Classic.SpinningFree" = "Đang quay vòng quay miễn phí của bạn…";
@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "Không tìm thấy những hình ảnh đó cho video nhạc. Đính kèm hình hoặc chọn từ thư viện rồi yêu cầu lại.";
 "EZMusicVideo.NoAudio" = "Không có bản âm thanh dùng được đính kèm hoặc tìm thấy. Đính kèm tệp âm thanh, chọn bài hát từ thư viện, hoặc yêu cầu tạo nhạc.";
 "EZMusicVideo.GeneratingMusic" = "[Hệ thống: Đang tạo nhạc cho video (khoảng %ld xu)…]";
-"EZMusicVideo.GeneratingImages" = "[System: Đang tạo %ld cảnh hoạt hình cho video của bạn…]";
+"EZMusicVideo.GeneratingImages" = "[System: Đang tạo %ld hình còn thiếu cho video của bạn…]";
 "EZMusicVideo.Play" = "Phát video nhạc";
 "EZMusicVideo.Share" = "Chia sẻ video nhạc";
 "EZMusicVideo.SavedInGallery" = "Đã lưu vào thư viện";
@@ -3081,8 +3081,6 @@
 "EZNav.ChordGuide" = "Hướng dẫn hợp âm";
 "EZChordGuide.Title" = "Hướng dẫn hợp âm";
 "EZChordGuide.Export" = "Xuất";
-"EZChordGuide.PreparingMIDI" = "Đang chuẩn bị hướng dẫn và MIDI…";
-"EZChordGuide.MIDIExportNote" = "Xuất bao gồm tệp MIDI cơ bản với nốt và trống đã phát hiện. Đây là bản chép nguyên mẫu — hãy sửa bằng tai.";
 "EZChordGuide.Intro" = "Chọn hoặc ghi bài hát. Hợp âm được nhận diện trên thiết bị này.";
 "EZChordGuide.SongName" = "Tên bài hát";
 "EZChordGuide.PickAudio" = "Chọn âm thanh";

@@ -397,7 +397,7 @@
 "BRSlot.Navigation.Odds" = "オッズ";
 "BRSlot.Classic.Heading" = "🧠 ブレインロットスロット 🧠";
 "BRSlot.Balance.Loading" = "🪙 —";
-"BRSlot.Classic.JackpotLoading" = "  プログレッシブ ジャックポット • 最大ベットのみ • 最大 — コインを獲得  ";
+"BRSlot.Classic.JackpotLoading" = "🏆 プログレッシブ ジャックポット —";
 "BRSlot.Classic.Description" = "5 つのペイライン • サーバー検証済みの結果";
 "BRSlot.Control.Lines" = "ライン";
 "BRSlot.Control.BetPerLine" = "ベット/ライン";
@@ -423,7 +423,7 @@
 "BRSlot.Penny.LoungeTitle" = "ペニー スロッツ ラウンジ";
 "BRSlot.Classic.FreeSpin" = "🎁 フリースピン (%ld 残り)";
 "BRSlot.FreeSpin.NoWager" = "ハウスではコインは賭けられません";
-"BRSlot.Classic.Jackpot" = "  プログレッシブ ジャックポット • 最大ベット (25) のみ • 最大 %ld コインを獲得 • 獲得するには 3 倍 🧠  ";
+"BRSlot.Classic.Jackpot" = "🏆 プログレッシブ ジャックポット %@";
 "BRSlot.Error.SignInTitle" = "サインインが必要です";
 "BRSlot.Error.SignInToSpin" = "EZ コインでスピンするにはサインインしてください。";
 "BRSlot.Classic.SpinningFree" = "フリースピンを回しています…";
@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "ミュージックビデオ用の画像が見つかりませんでした。画像を添付するかギャラリーから選んで、もう一度依頼してください。";
 "EZMusicVideo.NoAudio" = "使用できるオーディオトラックが添付または見つかりませんでした。オーディオファイルを添付するか、ライブラリから曲を選ぶか、音楽生成を依頼してください。";
 "EZMusicVideo.GeneratingMusic" = "[システム: 動画用の音楽を生成中（約%ldコイン）…]";
-"EZMusicVideo.GeneratingImages" = "[System: 動画用のアニメーションシーン%ld件を生成中…]";
+"EZMusicVideo.GeneratingImages" = "[System: 動画に不足している画像%ld枚を生成中…]";
 "EZMusicVideo.Play" = "ミュージックビデオを再生";
 "EZMusicVideo.Share" = "ミュージックビデオを共有";
 "EZMusicVideo.SavedInGallery" = "ギャラリーに保存済み";
@@ -3081,8 +3081,6 @@
 "EZNav.ChordGuide" = "コードガイド";
 "EZChordGuide.Title" = "コードガイド";
 "EZChordGuide.Export" = "書き出す";
-"EZChordGuide.PreparingMIDI" = "ガイドとMIDIを準備しています…";
-"EZChordGuide.MIDIExportNote" = "エクスポートには検出した音とドラムの基本MIDIファイルが含まれます。試作の採譜です。耳で直してください。";
 "EZChordGuide.Intro" = "曲を選ぶか録音してください。コードはこの端末で検出されます。";
 "EZChordGuide.SongName" = "曲名";
 "EZChordGuide.PickAudio" = "音声を選ぶ";

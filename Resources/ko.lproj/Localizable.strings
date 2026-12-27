@@ -437,7 +437,7 @@
 "BRSlot.Navigation.Odds" = "배당";
 "BRSlot.Classic.Heading" = "🧠  BRAINROT SLOTS  🧠";
 "BRSlot.Balance.Loading" = "🪙 —";
-"BRSlot.Classic.JackpotLoading" = "  프로그레시브 잭팟 • 최대 베팅만 • 최대 — 코인까지 획득  ";
+"BRSlot.Classic.JackpotLoading" = "🏆 프로그레시브 잭팟 —";
 "BRSlot.Classic.Description" = "5개의 페이라인 • 서버에서 검증된 결과";
 "BRSlot.Control.Lines" = "라인";
 "BRSlot.Control.BetPerLine" = "라인당 베팅";
@@ -463,7 +463,7 @@
 "BRSlot.Penny.LoungeTitle" = "페니 슬롯 라운지";
 "BRSlot.Classic.FreeSpin" = "🎁  무료 스핀 (%ld회 남음)";
 "BRSlot.FreeSpin.NoWager" = "무료 제공 — 코인을 걸지 않습니다";
-"BRSlot.Classic.Jackpot" = "  프로그레시브 잭팟 • 최대 베팅(25)만 • 최대 %ld 코인까지 획득 • 🧠 3개를 맞춰 획득  ";
+"BRSlot.Classic.Jackpot" = "🏆 프로그레시브 잭팟 %@";
 "BRSlot.Error.SignInTitle" = "로그인 필요";
 "BRSlot.Error.SignInToSpin" = "EZ 코인으로 스핀하려면 로그인하세요.";
 "BRSlot.Classic.SpinningFree" = "무료 스핀을 돌리는 중…";
@@ -3018,7 +3018,7 @@
 "EZMusicVideo.NoImages" = "뮤직비디오용 이미지를 찾지 못했습니다. 이미지를 첨부하거나 갤러리에서 선택한 뒤 다시 요청하세요.";
 "EZMusicVideo.NoAudio" = "사용 가능한 오디오 트랙이 첨부되거나 발견되지 않았습니다. 오디오 파일을 첨부하거나 라이브러리에서 곡을 선택하거나 음악 생성을 요청하세요.";
 "EZMusicVideo.GeneratingMusic" = "[시스템: 비디오용 음악 생성 중 (약 %ld코인)…]";
-"EZMusicVideo.GeneratingImages" = "[System: 동영상용 애니메이션 장면 %ld개를 생성 중…]";
+"EZMusicVideo.GeneratingImages" = "[System: 동영상에 부족한 이미지 %ld장을 생성 중…]";
 "EZMusicVideo.Play" = "뮤직비디오 재생";
 "EZMusicVideo.Share" = "뮤직비디오 공유";
 "EZMusicVideo.SavedInGallery" = "갤러리에 저장됨";
@@ -3096,8 +3096,6 @@
 "EZNav.ChordGuide" = "코드 가이드";
 "EZChordGuide.Title" = "코드 가이드";
 "EZChordGuide.Export" = "내보내기";
-"EZChordGuide.PreparingMIDI" = "가이드와 MIDI 준비 중…";
-"EZChordGuide.MIDIExportNote" = "내보내기에는 감지된 음과 드럼이 담긴 기본 MIDI 파일이 포함됩니다. 프로토타입 채보이니 귀로 수정하세요.";
 "EZChordGuide.Intro" = "곡을 선택하거나 녹음하세요. 코드는 이 기기에서 감지됩니다.";
 "EZChordGuide.SongName" = "곡 이름";
 "EZChordGuide.PickAudio" = "오디오 선택";

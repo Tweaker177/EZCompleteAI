@@ -397,7 +397,7 @@
 "BRSlot.Navigation.Odds" = "ODDS";
 "BRSlot.Classic.Heading" = "🧠脑残老虎机🧠";
 "BRSlot.Balance.Loading" = "🪙 —";
-"BRSlot.Classic.JackpotLoading" = "  累积奖金 • 仅限最大投注 • 赢取 — 硬币  ";
+"BRSlot.Classic.JackpotLoading" = "🏆 累积奖金 —";
 "BRSlot.Classic.Description" = "5 条支付线 • 服务器验证的结果";
 "BRSlot.Control.Lines" = "线路";
 "BRSlot.Control.BetPerLine" = "下注/投注线";
@@ -423,7 +423,7 @@
 "BRSlot.Penny.LoungeTitle" = "便士老虎机休息室";
 "BRSlot.Classic.FreeSpin" = "🎁 免费旋转（还剩 %ld）";
 "BRSlot.FreeSpin.NoWager" = "在房子上 - 没有硬币下注";
-"BRSlot.Classic.Jackpot" = "  累积奖金 • 仅限最大投注 (25) • 赢取高达 %ld 个硬币 • 三倍🧠 领取  ";
+"BRSlot.Classic.Jackpot" = "🏆 累积奖金 %@";
 "BRSlot.Error.SignInTitle" = "需要登录";
 "BRSlot.Error.SignInToSpin" = "登录即可使用 EZ Coins 旋转。";
 "BRSlot.Classic.SpinningFree" = "旋转你的自由旋转……";
@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "找不到音乐视频所需的图片。请附加图片或从图库选择，然后再试。";
 "EZMusicVideo.NoAudio" = "没有附加或找到可用的音轨。请附加音频文件、从音乐库选择歌曲，或让我生成音乐。";
 "EZMusicVideo.GeneratingMusic" = "[系统：正在为视频生成音乐（约 %ld 币）…]";
-"EZMusicVideo.GeneratingImages" = "[System: 正在为你的视频生成 %ld 个动画场景…]";
+"EZMusicVideo.GeneratingImages" = "[System: 正在为你的视频生成 %ld 张缺少的图片…]";
 "EZMusicVideo.Play" = "播放音乐视频";
 "EZMusicVideo.Share" = "分享音乐视频";
 "EZMusicVideo.SavedInGallery" = "已保存到图库";
@@ -3081,8 +3081,6 @@
 "EZNav.ChordGuide" = "和弦指南";
 "EZChordGuide.Title" = "和弦指南";
 "EZChordGuide.Export" = "导出";
-"EZChordGuide.PreparingMIDI" = "正在准备指南和 MIDI…";
-"EZChordGuide.MIDIExportNote" = "导出包含带检测音符和鼓的基本 MIDI 文件。这是原型转录，请凭听觉修正。";
 "EZChordGuide.Intro" = "选择或录制歌曲。和弦在此设备上检测。";
 "EZChordGuide.SongName" = "歌名";
 "EZChordGuide.PickAudio" = "选择音频";

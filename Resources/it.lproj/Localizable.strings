@@ -397,7 +397,7 @@
 "BRSlot.Navigation.Odds" = "PROBABILITA'";
 "BRSlot.Classic.Heading" = "🧠 SLOT BRAINROT 🧠";
 "BRSlot.Balance.Loading" = "🪙 —";
-"BRSlot.Classic.JackpotLoading" = "  JACKPOT PROGRESSIVO • SOLO PUNTATA MASSIMA • VINCERE FINO A — MONETE  ";
+"BRSlot.Classic.JackpotLoading" = "🏆 JACKPOT PROGRESSIVO —";
 "BRSlot.Classic.Description" = "Cinque linee di pagamento • risultati verificati dal server";
 "BRSlot.Control.Lines" = "LINEE";
 "BRSlot.Control.BetPerLine" = "PUNTATA/LINEA";
@@ -423,7 +423,7 @@
 "BRSlot.Penny.LoungeTitle" = "Sala Penny Slots";
 "BRSlot.Classic.FreeSpin" = "🎁 GIRO GRATUITO (%ld SINISTRO)";
 "BRSlot.FreeSpin.NoWager" = "Offre la casa: nessuna moneta scommessa";
-"BRSlot.Classic.Jackpot" = "  JACKPOT PROGRESSIVO • SOLO PUNTATA MASSIMA (25) • VINCI FINO A %ld MONETE • TRIPLA 🧠 PER RICHIEDERE  ";
+"BRSlot.Classic.Jackpot" = "🏆 JACKPOT PROGRESSIVO %@";
 "BRSlot.Error.SignInTitle" = "È richiesto l'accesso";
 "BRSlot.Error.SignInToSpin" = "Accedi per girare con EZ Coins.";
 "BRSlot.Classic.SpinningFree" = "Girando il tuo giro gratuito...";
@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "Non ho trovato quelle immagini per il video musicale. Allega immagini o scegli dalla galleria, poi riprova.";
 "EZMusicVideo.NoAudio" = "Nessuna traccia audio utilizzabile allegata o trovata. Allega un file audio, scegli un brano dalla libreria o chiedi di generare la musica.";
 "EZMusicVideo.GeneratingMusic" = "[Sistema: Generazione di musica per il video (circa %ld monete)…]";
-"EZMusicVideo.GeneratingImages" = "[System: Generazione di %ld scene animate per il tuo video…]";
+"EZMusicVideo.GeneratingImages" = "[System: Generazione di %ld immagini mancanti per il tuo video…]";
 "EZMusicVideo.Play" = "Riproduci video musicale";
 "EZMusicVideo.Share" = "Condividi video musicale";
 "EZMusicVideo.SavedInGallery" = "Salvato nella galleria";
@@ -3081,8 +3081,6 @@
 "EZNav.ChordGuide" = "Guida accordi";
 "EZChordGuide.Title" = "Guida accordi";
 "EZChordGuide.Export" = "Esporta";
-"EZChordGuide.PreparingMIDI" = "Preparazione della guida e del MIDI…";
-"EZChordGuide.MIDIExportNote" = "L’esportazione include un file MIDI di base con note e batteria rilevate. Trascrizione prototipo — correggila a orecchio.";
 "EZChordGuide.Intro" = "Scegli o registra un brano. Gli accordi sono rilevati su questo dispositivo.";
 "EZChordGuide.SongName" = "Nome brano";
 "EZChordGuide.PickAudio" = "Scegli audio";

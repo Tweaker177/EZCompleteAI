@@ -397,7 +397,7 @@
 "BRSlot.Navigation.Odds" = "อัตราต่อรอง";
 "BRSlot.Classic.Heading" = "🧠 สล็อตเบรนร็อต 🧠";
 "BRSlot.Balance.Loading" = "🪙 —";
-"BRSlot.Classic.JackpotLoading" = "  แจ็คพอตแบบก้าวหน้า • เดิมพันสูงสุดเท่านั้น • ชนะมากถึง — เหรียญ  ";
+"BRSlot.Classic.JackpotLoading" = "🏆 แจ็คพอตแบบก้าวหน้า —";
 "BRSlot.Classic.Description" = "ห้าช่องจ่ายเงิน • ผลลัพธ์ที่เซิร์ฟเวอร์ตรวจสอบแล้ว";
 "BRSlot.Control.Lines" = "เส้น";
 "BRSlot.Control.BetPerLine" = "เดิมพัน / ไลน์";
@@ -423,7 +423,7 @@
 "BRSlot.Penny.LoungeTitle" = "เพนนีสล็อตเลานจ์";
 "BRSlot.Classic.FreeSpin" = "🎁 หมุนฟรี (% ซ้าย)";
 "BRSlot.FreeSpin.NoWager" = "ในบ้าน — ไม่มีการเดิมพันเหรียญ";
-"BRSlot.Classic.Jackpot" = "  แจ็คพอตแบบก้าวหน้า • เดิมพันสูงสุด (25) เท่านั้น • รับรางวัลมากถึง % เหรียญ • สามเท่า 🧠 เพื่อขอรับสิทธิ์  ";
+"BRSlot.Classic.Jackpot" = "🏆 แจ็คพอตแบบก้าวหน้า %@";
 "BRSlot.Error.SignInTitle" = "ต้องลงชื่อเข้าใช้";
 "BRSlot.Error.SignInToSpin" = "ลงชื่อเข้าใช้เพื่อหมุนด้วย EZ Coins";
 "BRSlot.Classic.SpinningFree" = "หมุนฟรีสปินของคุณ...";
@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "ไม่พบรูปภาพเหล่านั้นสำหรับมิวสิกวิดีโอ แนบรูปหรือเลือกจากแกลเลอรีแล้วขออีกครั้ง";
 "EZMusicVideo.NoAudio" = "ไม่มีแทร็กเสียงที่ใช้ได้แนบมาหรือพบ แนบไฟล์เสียง เลือกเพลงจากคลัง หรือขอให้สร้างเพลง";
 "EZMusicVideo.GeneratingMusic" = "[ระบบ: กำลังสร้างเพลงสำหรับวิดีโอ (ประมาณ %ld เหรียญ)…]";
-"EZMusicVideo.GeneratingImages" = "[System: กำลังสร้างฉากแอนิเมชัน %ld ฉากสำหรับวิดีโอของคุณ…]";
+"EZMusicVideo.GeneratingImages" = "[System: กำลังสร้างภาพที่ขาด %ld ภาพสำหรับวิดีโอของคุณ…]";
 "EZMusicVideo.Play" = "เล่นมิวสิกวิดีโอ";
 "EZMusicVideo.Share" = "แชร์มิวสิกวิดีโอ";
 "EZMusicVideo.SavedInGallery" = "บันทึกในแกลเลอรีแล้ว";
@@ -3081,8 +3081,6 @@
 "EZNav.ChordGuide" = "คู่มือคอร์ด";
 "EZChordGuide.Title" = "คู่มือคอร์ด";
 "EZChordGuide.Export" = "ส่งออก";
-"EZChordGuide.PreparingMIDI" = "กำลังเตรียมคู่มือและ MIDI…";
-"EZChordGuide.MIDIExportNote" = "การส่งออกมีไฟล์ MIDI พื้นฐานพร้อมโน้ตและกลองที่ตรวจพบ เป็นการถอดเสียงต้นแบบ — แก้ด้วยหูของคุณ";
 "EZChordGuide.Intro" = "เลือกหรือบันทึกเพลง คอร์ดจะถูกตรวจจับบนอุปกรณ์นี้";
 "EZChordGuide.SongName" = "ชื่อเพลง";
 "EZChordGuide.PickAudio" = "เลือกเสียง";

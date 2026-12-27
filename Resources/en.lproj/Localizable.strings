@@ -445,7 +445,7 @@
 "BRSlot.Navigation.Odds" = "ODDS";
 "BRSlot.Classic.Heading" = "🧠  BRAINROT SLOTS  🧠";
 "BRSlot.Balance.Loading" = "🪙 —";
-"BRSlot.Classic.JackpotLoading" = "  PROGRESSIVE JACKPOT • MAX BET ONLY • WIN UP TO — COINS  ";
+"BRSlot.Classic.JackpotLoading" = "🏆 PROGRESSIVE JACKPOT —";
 "BRSlot.Classic.Description" = "Five paylines • server-verified outcomes";
 "BRSlot.Control.Lines" = "LINES";
 "BRSlot.Control.BetPerLine" = "BET / LINE";
@@ -471,7 +471,7 @@
 "BRSlot.Penny.LoungeTitle" = "Penny Slots Lounge";
 "BRSlot.Classic.FreeSpin" = "🎁  FREE SPIN (%ld LEFT)";
 "BRSlot.FreeSpin.NoWager" = "On the house — no coins wagered";
-"BRSlot.Classic.Jackpot" = "  PROGRESSIVE JACKPOT • MAX BET (25) ONLY • WIN UP TO %ld COINS • TRIPLE 🧠 TO CLAIM  ";
+"BRSlot.Classic.Jackpot" = "🏆 PROGRESSIVE JACKPOT %@";
 "BRSlot.Error.SignInTitle" = "Sign in required";
 "BRSlot.Error.SignInToSpin" = "Sign in to spin with EZ Coins.";
 "BRSlot.Classic.SpinningFree" = "Spinning your free spin…";
@@ -3019,7 +3019,7 @@
 "EZMusicVideo.NoImages" = "I couldn't find those images for the music video. Attach images or pick from the gallery, then ask again.";
 "EZMusicVideo.NoAudio" = "No usable audio track was attached or found, so I can't use it for the music video. Attach an audio file, pick a song from your library, or ask me to generate the music.";
 "EZMusicVideo.GeneratingMusic" = "[System: Generating music for your video (about %ld coins)…]";
-"EZMusicVideo.GeneratingImages" = "[System: Generating %ld animated scenes for your video…]";
+"EZMusicVideo.GeneratingImages" = "[System: Generating %ld missing images for your video…]";
 "EZMusicVideo.Play" = "Play music video";
 "EZMusicVideo.Share" = "Share music video";
 "EZMusicVideo.SavedInGallery" = "Saved in your gallery";
@@ -3097,8 +3097,6 @@
 "EZNav.ChordGuide" = "Chord Guide";
 "EZChordGuide.Title" = "Chord Guide";
 "EZChordGuide.Export" = "Export";
-"EZChordGuide.PreparingMIDI" = "Preparing guide and MIDI…";
-"EZChordGuide.MIDIExportNote" = "Export includes a basic MIDI file with detected notes and drums. It is a prototype transcription — correct it by ear.";
 "EZChordGuide.Intro" = "Pick or record a song. Chords are detected on this device; add lyrics or transcribe them, then play along at your speed and key.";
 "EZChordGuide.SongName" = "Song name";
 "EZChordGuide.PickAudio" = "Pick Audio";
