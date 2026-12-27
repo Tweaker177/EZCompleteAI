@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "找不到音乐视频所需的图片。请附加图片或从图库选择，然后再试。";
 "EZMusicVideo.NoAudio" = "没有附加或找到可用的音轨。请附加音频文件、从音乐库选择歌曲，或让我生成音乐。";
 "EZMusicVideo.GeneratingMusic" = "[系统：正在为视频生成音乐（约 %ld 币）…]";
-"EZMusicVideo.GeneratingImages" = "[System: 正在为你的视频生成 %ld 张缺少的图片…]";
+"EZMusicVideo.GeneratingImages" = "[System: 正在为你的视频生成 %ld 个动画场景…]";
 "EZMusicVideo.Play" = "播放音乐视频";
 "EZMusicVideo.Share" = "分享音乐视频";
 "EZMusicVideo.SavedInGallery" = "已保存到图库";

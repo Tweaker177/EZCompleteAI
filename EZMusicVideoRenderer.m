@@ -27,6 +27,36 @@ static NSError *EZMusicVideoError(NSString *message) {
     }];
 }
 
+/// One full loop of an animated GIF/WebP in seconds, from its own
+/// frame delays. A scene held for a whole section loops at its
+/// natural speed instead of stretching one play across the hold.
+/// Returns 0 when the file carries no usable timing.
+static Float64 EZMusicVideoAnimatedLoopSeconds(NSString *path) {
+    CGImageSourceRef source = CGImageSourceCreateWithURL(
+        (__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+    if (!source) return 0;
+    size_t frameCount = CGImageSourceGetCount(source);
+    Float64 total = 0;
+    for (size_t i = 0; i < frameCount; i++) {
+        NSDictionary *props = (__bridge_transfer NSDictionary *)
+            CGImageSourceCopyPropertiesAtIndex(source, i, NULL);
+        NSDictionary *gif = [props[(id)kCGImagePropertyGIFDictionary]
+            isKindOfClass:[NSDictionary class]]
+            ? props[(id)kCGImagePropertyGIFDictionary] : nil;
+        NSNumber *delay = [gif[(id)kCGImagePropertyGIFUnclampedDelayTime]
+            isKindOfClass:[NSNumber class]]
+            ? gif[(id)kCGImagePropertyGIFUnclampedDelayTime]
+            : ([gif[(id)kCGImagePropertyGIFDelayTime]
+                isKindOfClass:[NSNumber class]]
+                ? gif[(id)kCGImagePropertyGIFDelayTime] : nil);
+        // Browsers clamp sub-20ms delays; a missing delay is the
+        // common 100ms default.
+        total += delay ? MAX(0.02, delay.doubleValue) : 0.1;
+    }
+    CFRelease(source);
+    return frameCount > 1 && total > 0 ? total : 0;
+}
+
 static CGRect EZMusicVideoAspectFitRect(CGSize imageSize, CGRect bounds) {
     if (imageSize.width <= 0 || imageSize.height <= 0) return bounds;
     CGFloat scale = MIN(bounds.size.width / imageSize.width, bounds.size.height / imageSize.height);
@@ -915,16 +945,31 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             NSMutableDictionary *captionLayoutCache = [NSMutableDictionary dictionary];
             NSMutableArray *generators = [NSMutableArray array];
             NSMutableArray<NSNumber *> *stillImageFlags = [NSMutableArray array];
+            NSMutableArray<NSNumber *> *loopSeconds = [NSMutableArray array];
             for (NSString *path in entryPaths) {
                 BOOL video = [@[@"mov", @"mp4", @"m4v", @"avi"] containsObject:path.pathExtension.lowercaseString];
+                AVURLAsset *clipAsset = video
+                    ? [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:path] options:nil]
+                    : nil;
                 AVAssetImageGenerator *generator = video
-                    ? [[AVAssetImageGenerator alloc] initWithAsset:[AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:path] options:nil]]
+                    ? [[AVAssetImageGenerator alloc] initWithAsset:clipAsset]
                     : nil;
                 generator.appliesPreferredTrackTransform = YES;
                 [generators addObject:generator ?: (id)[NSNull null]];
                 NSString *extension = path.pathExtension.lowercaseString;
                 BOOL stillImage = !video && ![@[@"gif", @"webp"] containsObject:extension];
                 [stillImageFlags addObject:@(stillImage)];
+                // Motion sources loop at natural speed for however
+                // long the entry holds (a chorus scene returning, a
+                // section-length hold); stills have no loop.
+                Float64 loop = 0;
+                if (video) {
+                    Float64 clipSeconds = CMTimeGetSeconds(clipAsset.duration);
+                    if (isfinite(clipSeconds) && clipSeconds > 0) loop = clipSeconds;
+                } else if (!stillImage) {
+                    loop = EZMusicVideoAnimatedLoopSeconds(path);
+                }
+                [loopSeconds addObject:@(loop)];
             }
 
             CGSize canvasSize = EZMusicVideoCanvasSize(entryPaths, durations, generators);
@@ -985,7 +1030,11 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 NSString *sourcePath = entryPaths[sourceIndex];
                 AVAssetImageGenerator *sourceGenerator = (id)generators[sourceIndex];
                 if ((id)sourceGenerator != (id)[NSNull null]) {
-                    return [sourceGenerator copyCGImageAtTime:CMTimeMakeWithSeconds(MAX(0.0, sourceTime), 600)
+                    Float64 loop = loopSeconds[sourceIndex].doubleValue;
+                    Float64 clipTime = loop > 0
+                        ? fmod(MAX(0.0, sourceTime), loop)
+                        : MAX(0.0, sourceTime);
+                    return [sourceGenerator copyCGImageAtTime:CMTimeMakeWithSeconds(clipTime, 600)
                                                      actualTime:nil error:nil];
                 }
                 if (stillImageFlags[sourceIndex].boolValue) {
@@ -1009,7 +1058,9 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 size_t frameCount = CGImageSourceGetCount(imageSource);
                 CFRelease(imageSource);
                 if (frameCount == 0) return nil;
-                Float64 sourceDuration = MAX(0.01, durations[sourceIndex].doubleValue);
+                Float64 loop = loopSeconds[sourceIndex].doubleValue;
+                Float64 sourceDuration = MAX(0.01, loop > 0 ? loop
+                    : durations[sourceIndex].doubleValue);
                 size_t frame = frameCount > 1
                     ? (size_t)floor(fmod(sourceTime, sourceDuration) / sourceDuration * frameCount)
                     : 0;
@@ -1277,6 +1328,12 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
     [galleryPaths sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
         BOOL aKnown = byPath[a] != nil, bKnown = byPath[b] != nil;
         if (aKnown != bKnown) return aKnown ? NSOrderedAscending : NSOrderedDescending;
+        // Existing motion carries a music video better than a still:
+        // gallery GIFs and videos come before stills at equal knowledge.
+        NSSet *motion = [NSSet setWithArray:@[@"gif", @"webp", @"mp4", @"mov", @"m4v"]];
+        BOOL aMotion = [motion containsObject:a.pathExtension.lowercaseString];
+        BOOL bMotion = [motion containsObject:b.pathExtension.lowercaseString];
+        if (aMotion != bMotion) return aMotion ? NSOrderedAscending : NSOrderedDescending;
         return [b compare:a];
     }];
     for (NSString *path in galleryPaths) {
@@ -1298,7 +1355,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         absoluteMap[relative] = path;
         NSMutableDictionary *candidate = [NSMutableDictionary dictionaryWithDictionary:
             @{@"path": relative, @"kind": [@[@"mp4", @"mov", @"m4v"]
-                containsObject:path.pathExtension.lowercaseString] ? @"video" : @"image"}];
+                containsObject:path.pathExtension.lowercaseString] ? @"video"
+                : [@[@"gif", @"webp"]
+                    containsObject:path.pathExtension.lowercaseString]
+                    ? @"gif" : @"image"}];
         NSDictionary *entry = [allDescriptions[path] isKindOfClass:[NSDictionary class]]
             ? allDescriptions[path] : nil;
         if ([entry[@"summary"] isKindOfClass:[NSString class]]) candidate[@"summary"] = entry[@"summary"];
@@ -1450,16 +1510,20 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
     NSString *payloadText = payloadData
         ? [[NSString alloc] initWithData:payloadData encoding:NSUTF8StringEncoding] : @"";
     NSString *prompt = [NSString stringWithFormat:
-        @"Plan a lyric-synced music video. Call create_music_video once with lyric_sync false, "
-        @"audio_source attached, image_paths containing the candidate paths you use, and a timeline "
-        @"placing each visual at the lyric moment it matches. Match meaning, mood, people, places and "
-        @"objects from candidate summaries/tags; use videos for motion/energy lines. Cover the song "
-        @"from 0 seconds with no gaps, each entry 1.5-8 seconds unless a lyric phrase needs longer, "
-        @"start_seconds exactly on segment starts where possible, duration_seconds until the next cut. "
-        @"NO REPEATING ARTWORK: use each candidate at most once, except that the same visual may return only where the exact lyric line repeats. Never reuse as filler and never back to back; if candidates are fewer than lyric moments, make fewer, longer entries (each visual holds) instead of repeating one. "
-        @"NEVER use a candidate whose summary/tags mention visible text, words, lettering, a logo, signage, a poster, or album/cover artwork. "
-        @"A dark lyric subject is not dark-looking imagery: do not default to night/darkness or relationship/breakup/sunset pictures unless the lyric says so. "
-        @"Prefer real photographs of real people over generic AI-generated stand-ins. Only use candidate paths exactly as given. "
+        @"Plan a lyric-synced music video from the lyric segments and visual candidates below. "
+        @"Call create_music_video once with lyric_sync false, audio_source attached, "
+        @"image_paths containing the candidate paths you use, and a timeline placing each "
+        @"visual at the lyric moment it illustrates. "
+        @"The exact lyric moment comes first: match what the line itself says. Theme or vibe "
+        @"is background continuity only, never a reason to pick an unrelated visual. "
+        @"Use a few visuals and let each hold for its section; a visual returns where its "
+        @"lyric line repeats (the chorus coming back reuses its scene), and never back to "
+        @"back. Prefer gif/video candidates where the line has motion in it. "
+        @"Cover the song from 0 seconds with no gaps, start_seconds on segment starts, "
+        @"duration_seconds until the next cut. "
+        @"NEVER use a candidate whose summary/tags mention visible text, words, lettering, "
+        @"a logo, signage, a poster, or album/cover artwork. "
+        @"Only use candidate paths exactly as given. "
         @"Set each entry's lyric to the exact segment text sung at its start.\n%@",
         payloadText];
     NSDictionary *body = @{
@@ -1565,21 +1629,12 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             dispatch_async(dispatch_get_main_queue(), ^{ completion(timeline); });
         };
     NSMutableDictionary *absoluteMap = [NSMutableDictionary dictionary];
-    // Enough candidates to cover the track at ~3s each, never more:
-    // gallery fill beyond that only tempts unrelated picks, and the
-    // preferred (picked/generated) order stays first.
-    AVURLAsset *asset = audioURL ? [AVURLAsset URLAssetWithURL:audioURL options:nil] : nil;
-    Float64 audioSeconds = asset ? CMTimeGetSeconds(asset.duration) : 0;
-    NSUInteger maxCandidates = preferredPaths.count;
-    if (isfinite(audioSeconds) && audioSeconds > 0) {
-        // The render itself stops at 300s, so sizing candidates off a
-        // longer track only inflates the paid planner prompt (every
-        // candidate carries summary/tags) for coverage that can
-        // never be used.
-        double plannedSeconds = MIN(audioSeconds, 300.0);
-        maxCandidates = MAX((NSUInteger)preferredPaths.count,
-            (NSUInteger)ceil(plannedSeconds / 3.0));
-    }
+    // A few held scenes carry the song, so the planner needs a
+    // small candidate set: everything preferred (picked/generated)
+    // plus gallery fill to a dozen. Sizing candidates off track
+    // duration only inflated the paid planner prompt and tempted
+    // unrelated theme picks.
+    NSUInteger maxCandidates = MAX((NSUInteger)preferredPaths.count, 12);
     NSArray *candidates = [self ez_candidatesWithPreferred:preferredPaths
                                               descriptions:descriptions
                                                   maxCount:maxCandidates

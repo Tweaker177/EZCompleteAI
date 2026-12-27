@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "ミュージックビデオ用の画像が見つかりませんでした。画像を添付するかギャラリーから選んで、もう一度依頼してください。";
 "EZMusicVideo.NoAudio" = "使用できるオーディオトラックが添付または見つかりませんでした。オーディオファイルを添付するか、ライブラリから曲を選ぶか、音楽生成を依頼してください。";
 "EZMusicVideo.GeneratingMusic" = "[システム: 動画用の音楽を生成中（約%ldコイン）…]";
-"EZMusicVideo.GeneratingImages" = "[System: 動画に不足している画像%ld枚を生成中…]";
+"EZMusicVideo.GeneratingImages" = "[System: 動画用のアニメーションシーン%ld件を生成中…]";
 "EZMusicVideo.Play" = "ミュージックビデオを再生";
 "EZMusicVideo.Share" = "ミュージックビデオを共有";
 "EZMusicVideo.SavedInGallery" = "ギャラリーに保存済み";
