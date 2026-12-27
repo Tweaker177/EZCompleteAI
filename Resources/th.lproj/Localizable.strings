@@ -3057,6 +3057,11 @@
 ".TurnDetailsStepsFormat" = "%lu ขั้นตอน";
 ".ShowTurnDetails" = "แสดงรายละเอียด";
 ".HideTurnDetails" = "ซ่อนรายละเอียด";
+"BRSlot.Win.Save" = "บันทึกชัยชนะ";
+"BRSlot.Win.SaveTitle" = "บันทึกชัยชนะของคุณ";
+"BRSlot.Win.SaveGIF" = "GIF";
+"BRSlot.Win.SaveVideo" = "วิดีโอ";
+"BRSlot.Win.Cancel" = "ยกเลิก";
 "BRSlot.Win.Replay" = "เล่นซ้ำ";
 "BRSlot.Win.ReplayVideo" = "วิดีโอเล่นซ้ำ (สปินเต็ม)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "ผู้สมัครที่ใช้งานอยู่ได้รับ %@ เหรียญ";

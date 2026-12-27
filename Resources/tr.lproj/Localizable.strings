@@ -3072,6 +3072,11 @@
 ".TurnDetailsStepsFormat" = "%lu adım";
 ".ShowTurnDetails" = "Ayrıntıları göster";
 ".HideTurnDetails" = "Ayrıntıları gizle";
+"BRSlot.Win.Save" = "Kazancı Kaydet";
+"BRSlot.Win.SaveTitle" = "Kazancını kaydet";
+"BRSlot.Win.SaveGIF" = "GIF";
+"BRSlot.Win.SaveVideo" = "Video";
+"BRSlot.Win.Cancel" = "İptal";
 "BRSlot.Win.Replay" = "Tekrar";
 "BRSlot.Win.ReplayVideo" = "Tekrar Videosu (tam çevirme)";
 "EZCoinStore.TopUp.ActiveSubscriberFormat" = "Aktif abonelere %@ jeton";
