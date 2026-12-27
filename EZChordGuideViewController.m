@@ -272,11 +272,6 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 @property (nonatomic, strong) UIStepper *keyStepper;
 @property (nonatomic, strong) UILabel *keyLabel;
 @property (nonatomic, strong) UIButton *playButton;
-@property (nonatomic, strong) UILabel *playbackCurrentTimeLabel;
-@property (nonatomic, strong) UILabel *playbackDurationLabel;
-@property (nonatomic, strong) UISlider *playbackPositionSlider;
-@property (nonatomic, assign) BOOL scrubbingPlayback;
-@property (nonatomic, assign) double playbackDuration;
 @property (nonatomic, strong) NSURL *audioURL;
 @property (nonatomic, strong) NSArray<NSDictionary *> *segments;   // start,end,root,quality,confidence
 @property (nonatomic, strong) NSArray<NSDictionary *> *lyricLines; // start,text
@@ -626,52 +621,6 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
                                      action:@selector(restartPlay)]];
     [self.stack addArrangedSubview:playRow];
 
-    // The guide is written in timestamps, so Play Along always shows
-    // where it is in the song: current time, total time, and a
-    // scrubber to jump straight to a section that needs practice.
-    UIStackView *playbackTimeRow = [self rowStack];
-    self.playbackCurrentTimeLabel = [[UILabel alloc] init];
-    self.playbackCurrentTimeLabel.font =
-        [UIFont monospacedDigitSystemFontOfSize:14
-                                         weight:UIFontWeightSemibold];
-    self.playbackCurrentTimeLabel.textColor = [EZTheme primaryTextColor];
-    self.playbackCurrentTimeLabel.text = @"0:00";
-    [playbackTimeRow addArrangedSubview:self.playbackCurrentTimeLabel];
-    self.playbackDurationLabel = [[UILabel alloc] init];
-    self.playbackDurationLabel.font =
-        [UIFont monospacedDigitSystemFontOfSize:14
-                                         weight:UIFontWeightRegular];
-    self.playbackDurationLabel.textColor = [EZTheme secondaryTextColor];
-    self.playbackDurationLabel.textAlignment = NSTextAlignmentRight;
-    self.playbackDurationLabel.text = @"0:00";
-    [playbackTimeRow addArrangedSubview:self.playbackDurationLabel];
-    [self.stack addArrangedSubview:playbackTimeRow];
-
-    self.playbackPositionSlider = [[UISlider alloc] init];
-    self.playbackPositionSlider.minimumValue = 0;
-    self.playbackPositionSlider.maximumValue = 1;
-    self.playbackPositionSlider.value = 0;
-    self.playbackPositionSlider.continuous = YES;
-    self.playbackPositionSlider.minimumTrackTintColor = [EZTheme goldColor];
-    self.playbackPositionSlider.maximumTrackTintColor =
-        [EZTheme hairlineColor];
-    [self.playbackPositionSlider setThumbImage:[EZTheme sliderThumbImage]
-                                      forState:UIControlStateNormal];
-    self.playbackPositionSlider.accessibilityLabel =
-        EZCG(@"EZChordGuide.PlayAlong", @"Play Along");
-    [self.playbackPositionSlider addTarget:self
-                                    action:@selector(playbackScrubChanged)
-                          forControlEvents:UIControlEventValueChanged];
-    [self.playbackPositionSlider addTarget:self
-                                    action:@selector(playbackScrubEnded)
-                          forControlEvents:(UIControlEventTouchUpInside |
-                                            UIControlEventTouchUpOutside)];
-    [self.playbackPositionSlider addTarget:self
-                                    action:@selector(playbackScrubCancelled)
-                          forControlEvents:UIControlEventTouchCancel];
-    [self.stack addArrangedSubview:self.playbackPositionSlider];
-    [self updatePlaybackPositionUI];
-
     self.speedLabel = [self addLabel:@"" size:13 color:[EZTheme secondaryTextColor]];
     self.speedSlider = [[UISlider alloc] init];
     self.speedSlider.minimumValue = 0.5;
@@ -883,15 +832,12 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     self.songField.text = songTitle;
     self.segments = nil;
     self.lyricLines = nil;
-    self.duration = 0;
-    self.playbackDuration = 0;
     self.guideView.text = @"";
     self.nowChordLabel.text = @"";
     // The engine graph is built for the previous file's format; tear it
     // down so Play Along rebuilds it for this file instead of silently
     // scheduling a nil/stale file on the old graph.
     [self stopPlayback];
-    [self loadPlaybackDurationForURL:url];
 }
 
 #pragma mark - Guide recording
@@ -994,7 +940,6 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     self.analyzeButton.alpha = active ? 0.45 : 1.0;
     self.playButton.enabled = !active;
     self.playButton.alpha = active ? 0.45 : 1.0;
-    [self updatePlaybackPositionUI];
     self.songField.enabled = !active;
     self.instrumentButton.enabled = !active;
     self.instrumentButton.alpha = active ? 0.45 : 1.0;
@@ -1382,10 +1327,6 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             self.detectedKey = result[@"key"];
             self.detectedTempo = [result[@"tempo"] doubleValue];
             self.duration = [result[@"duration"] doubleValue];
-            if (self.playbackDuration <= 0) {
-                self.playbackDuration = self.duration;
-            }
-            [self updatePlaybackPositionUI];
             if (self.lyricsInput.text.length) {
                 // Pasted lines carry no timing, and spreading them
                 // evenly from the first chord puts the first line
@@ -2283,6 +2224,295 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         (int)seconds / 60, (int)seconds % 60];
 }
 
+// Guitar voicings: every chord gets the same candidate set — an open
+// shape where one exists, an E/Em-shape barre (root on the low E
+// string) and an A/Am-shape barre (root on the A string) — instead of
+// the old rule that only plain minor triads could use the A string
+// and everything else (m7 included) was forced onto the low E string,
+// which produced jumps like Gmaj7 fret 3 -> Dm7 fret 10 -> Am7 fret 5
+// when Dm7 sits at fret 5 in Am shape, right where Am7 already is.
+// A barre at fret 0 is the open shape itself, so it is written as its
+// fingering digits rather than jumping to fret 12.
+- (NSDictionary<NSString *, NSString *> *)guitarOpenShapes {
+    static NSDictionary<NSString *, NSString *> *shapes;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        shapes = @{
+            @"C": @"x32010", @"D": @"xx0232", @"E": @"022100", @"G": @"320003",
+            @"A": @"x02220", @"Am": @"x02210", @"Em": @"022000", @"Dm": @"xx0231",
+            @"Cadd9": @"x32033", @"G7": @"320001", @"D7": @"xx0212", @"A7": @"x02020",
+            @"E7": @"020100", @"B7": @"x21202", @"C7": @"x32310",
+            @"Bm": @"x24432", @"F": @"133211",
+            @"Am7": @"x02010", @"Em7": @"020000", @"Dm7": @"xx0211",
+            @"Cmaj7": @"x32000", @"Gmaj7": @"320002", @"Amaj7": @"x02120",
+            @"Dmaj7": @"xx0222", @"Emaj7": @"021100", @"Fmaj7": @"xx3210",
+            @"Dsus4": @"xx0233", @"Asus4": @"x02230", @"Esus4": @"022200",
+        };
+    });
+    return shapes;
+}
+
+- (void)addGuitarCandidateLabel:(NSString *)label
+                          frets:(NSArray<NSNumber *> *)frets
+                             to:(NSMutableArray<NSDictionary *> *)candidates
+                           seen:(NSMutableSet<NSString *> *)seen {
+    NSMutableString *key = [NSMutableString string];
+    NSInteger position = 0;
+    BOOL open = NO;
+    for (NSNumber *fret in frets) {
+        [key appendFormat:@"%ld,", (long)[fret integerValue]];
+        if ([fret integerValue] == 0) open = YES;
+        if ([fret integerValue] > 0 &&
+            (position == 0 || [fret integerValue] < position)) {
+            position = [fret integerValue];
+        }
+    }
+    if ([seen containsObject:key]) return;
+    [seen addObject:key];
+    [candidates addObject:@{
+        @"label": label,
+        @"frets": frets,
+        @"position": @(position),
+        @"open": @(open),
+    }];
+}
+
+// root is the displayed root (transpose already applied), quality is
+// the shaped quality. Every candidate's pitch classes match the
+// quality tones; open shapes may omit the fifth.
+- (NSArray<NSDictionary *> *)guitarVoicingCandidatesForRoot:(NSInteger)root
+                                                    quality:(NSInteger)quality
+                                                       name:(NSString *)name {
+    // Fret offsets from the barre fret, low E to high E; -1 = muted.
+    static const int kEShapeOffsets[8][6] = {
+        {0, 2, 2, 1, 0, 0},   // maj
+        {0, 2, 2, 0, 0, 0},   // min
+        {0, 2, 0, 1, 0, 0},   // dom7
+        {0, 2, 1, 1, 0, 0},   // maj7
+        {0, 2, 0, 0, 0, 0},   // min7
+        {0, 1, 2, 0, -1, -1}, // dim
+        {0, -1, 2, 1, 1, 0},  // aug
+        {0, 2, 2, 2, 0, 0},   // sus4
+    };
+    static const int kAShapeOffsets[8][6] = {
+        {-1, 0, 2, 2, 2, 0},  // maj
+        {-1, 0, 2, 2, 1, 0},  // min
+        {-1, 0, 2, 0, 2, 0},  // dom7
+        {-1, 0, 2, 1, 2, 0},  // maj7
+        {-1, 0, 2, 0, 1, 0},  // min7
+        {-1, 0, 1, 2, 1, -1}, // dim
+        {-1, -1, -1, -1, -1, -1}, // aug: no A shape, E shape only
+        {-1, 0, 2, 2, 3, 0},  // sus4
+    };
+    NSMutableArray<NSDictionary *> *candidates = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    NSString *openShape = [self guitarOpenShapes][name];
+    if (openShape) {
+        NSMutableArray<NSNumber *> *frets = [NSMutableArray array];
+        for (NSUInteger i = 0; i < openShape.length; i++) {
+            unichar c = [openShape characterAtIndex:i];
+            [frets addObject:(c == 'x' ? @(-1) : @(c - '0'))];
+        }
+        [self addGuitarCandidateLabel:openShape frets:frets
+                                   to:candidates seen:seen];
+    }
+    BOOL minorFamily = (quality == 1 || quality == 4);
+    for (int family = 0; family < 2; family++) {
+        if (family == 1 && quality == 6) continue; // aug stays E shape
+        NSInteger fret = family == 0 ? (root - 4 + 12) % 12
+                                     : (root - 9 + 12) % 12;
+        NSMutableArray<NSNumber *> *frets = [NSMutableArray array];
+        for (int string = 0; string < 6; string++) {
+            int offset = family == 0 ? kEShapeOffsets[quality][string]
+                                     : kAShapeOffsets[quality][string];
+            [frets addObject:(offset < 0 ? @(-1) : @(fret + offset))];
+        }
+        NSString *label;
+        if (fret == 0) {
+            NSMutableString *digits = [NSMutableString string];
+            for (NSNumber *f in frets) {
+                if ([f integerValue] < 0) [digits appendString:@"x"];
+                else [digits appendFormat:@"%ld", (long)[f integerValue]];
+            }
+            label = digits;
+        } else {
+            NSString *shapeName = family == 0
+                ? (minorFamily ? @"Em-shape" : @"E-shape")
+                : (minorFamily ? @"Am-shape" : @"A-shape");
+            label = [NSString stringWithFormat:@"%@ barre, fret %ld",
+                        shapeName, (long)fret];
+        }
+        [self addGuitarCandidateLabel:label frets:frets
+                                   to:candidates seen:seen];
+    }
+    return candidates;
+}
+
+// Standing cost of one voicing before hand movement between chords.
+// Easy prefers open shapes; Original and Skilled & creative prefer
+// barre continuity (the way the recording was most likely played),
+// with a slight pull toward lower positions either way.
+- (double)guitarVoicingCost:(NSDictionary *)candidate {
+    if ([candidate[@"open"] boolValue]) {
+        NSInteger variation = [self variation];
+        return variation == 0 ? 0.0 : (variation == 1 ? 2.5 : 3.5);
+    }
+    double cost = [candidate[@"position"] doubleValue] * 0.15;
+    if ([self variation] == 0) cost += 1.5;
+    return cost;
+}
+
+// One voicing per unique chord, chosen together so the hand moves as
+// little as possible across the song's actual chord changes instead
+// of each chord being fingered in isolation. Transition weights grow
+// with how often a change occurs but cap out, so a chorus repeating
+// more times does not flip the whole set to open shapes. Coordinate
+// descent from structured and deterministic random starts keeps the
+// result out of local optima (a lone high barre dragging its
+// neighbours up the neck with it).
+- (NSDictionary<NSString *, NSString *> *)guitarVoicingsForGuide {
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    NSMutableDictionary<NSString *, NSNumber *> *indexByName =
+        [NSMutableDictionary dictionary];
+    NSMutableArray<NSArray<NSDictionary *> *> *candidatesByChord =
+        [NSMutableArray array];
+    for (NSDictionary *seg in self.segments) {
+        NSInteger root = [seg[@"root"] integerValue];
+        NSInteger quality = [seg[@"quality"] integerValue];
+        NSString *name = [self chordNameRoot:root quality:quality];
+        if (indexByName[name]) continue;
+        indexByName[name] = @(names.count);
+        [names addObject:name];
+        NSInteger r = ((root + self.transpose) % 12 + 12) % 12;
+        [candidatesByChord addObject:
+            [self guitarVoicingCandidatesForRoot:r
+                                         quality:[self shapedQuality:quality]
+                                            name:name]];
+    }
+    NSUInteger count = names.count;
+    if (!count) return @{};
+    NSMutableArray<NSMutableDictionary<NSNumber *, NSNumber *> *> *counts =
+        [NSMutableArray array];
+    for (NSUInteger i = 0; i < count; i++) {
+        [counts addObject:[NSMutableDictionary dictionary]];
+    }
+    NSString *previous = nil;
+    for (NSDictionary *seg in self.segments) {
+        NSString *name = [self chordNameRoot:[seg[@"root"] integerValue]
+                                     quality:[seg[@"quality"] integerValue]];
+        if (previous && ![name isEqualToString:previous]) {
+            NSNumber *from = indexByName[previous];
+            NSNumber *to = indexByName[name];
+            counts[[from unsignedIntegerValue]][to] =
+                @([counts[[from unsignedIntegerValue]][to] integerValue] + 1);
+            counts[[to unsignedIntegerValue]][from] =
+                @([counts[[to unsignedIntegerValue]][from] integerValue] + 1);
+        }
+        previous = name;
+    }
+    NSMutableArray<NSArray<NSDictionary *> *> *neighbours =
+        [NSMutableArray array];
+    NSMutableArray<NSArray<NSNumber *> *> *positions = [NSMutableArray array];
+    NSMutableArray<NSArray<NSNumber *> *> *costs = [NSMutableArray array];
+    for (NSUInteger i = 0; i < count; i++) {
+        NSMutableArray<NSDictionary *> *list = [NSMutableArray array];
+        for (NSNumber *other in counts[i]) {
+            double weight = MIN(1.0,
+                0.5 * sqrt([counts[i][other] doubleValue]));
+            [list addObject:@{@"index": other, @"weight": @(weight)}];
+        }
+        [neighbours addObject:list];
+        NSMutableArray<NSNumber *> *pos = [NSMutableArray array];
+        NSMutableArray<NSNumber *> *cost = [NSMutableArray array];
+        for (NSDictionary *candidate in candidatesByChord[i]) {
+            [pos addObject:candidate[@"position"]];
+            [cost addObject:@([self guitarVoicingCost:candidate])];
+        }
+        [positions addObject:pos];
+        [costs addObject:cost];
+    }
+    NSArray<NSNumber *> *bestChoice = nil;
+    double bestTotal = 1e100;
+    unsigned int rng = 42;
+    for (int restart = 0; restart < 67; restart++) {
+        NSMutableArray<NSNumber *> *choice = [NSMutableArray array];
+        for (NSUInteger i = 0; i < count; i++) {
+            NSUInteger pick = 0;
+            if (restart < 3) {
+                double bestValue = 1e100;
+                for (NSUInteger c = 0; c < candidatesByChord[i].count; c++) {
+                    double value;
+                    if (restart == 0) {
+                        value = [costs[i][c] doubleValue];
+                    } else if (restart == 1) {
+                        value = [positions[i][c] doubleValue];
+                    } else {
+                        NSDictionary *candidate = candidatesByChord[i][c];
+                        value = ([candidate[@"open"] boolValue] ? 0.0 : 100.0) +
+                            [positions[i][c] doubleValue];
+                    }
+                    if (value < bestValue) { bestValue = value; pick = c; }
+                }
+            } else {
+                rng = rng * 1664525u + 1013904223u;
+                pick = (rng >> 16) % candidatesByChord[i].count;
+            }
+            [choice addObject:@(pick)];
+        }
+        for (int pass = 0; pass < 16; pass++) {
+            BOOL changed = NO;
+            for (NSUInteger i = 0; i < count; i++) {
+                NSUInteger best = [choice[i] unsignedIntegerValue];
+                double bestValue = 1e100;
+                for (NSUInteger c = 0; c < candidatesByChord[i].count; c++) {
+                    double value = [costs[i][c] doubleValue];
+                    for (NSDictionary *neighbour in neighbours[i]) {
+                        NSUInteger other =
+                            [neighbour[@"index"] unsignedIntegerValue];
+                        NSUInteger otherPick =
+                            [choice[other] unsignedIntegerValue];
+                        value += [neighbour[@"weight"] doubleValue] *
+                            fabs([positions[i][c] doubleValue] -
+                                 [positions[other][otherPick] doubleValue]);
+                    }
+                    if (value < bestValue) { bestValue = value; best = c; }
+                }
+                if (best != [choice[i] unsignedIntegerValue]) {
+                    choice[i] = @(best);
+                    changed = YES;
+                }
+            }
+            if (!changed) break;
+        }
+        double total = 0;
+        for (NSUInteger i = 0; i < count; i++) {
+            NSUInteger pick = [choice[i] unsignedIntegerValue];
+            total += [costs[i][pick] doubleValue];
+            for (NSDictionary *neighbour in neighbours[i]) {
+                NSUInteger other = [neighbour[@"index"] unsignedIntegerValue];
+                if (other <= i) continue;
+                NSUInteger otherPick = [choice[other] unsignedIntegerValue];
+                total += [neighbour[@"weight"] doubleValue] *
+                    fabs([positions[i][pick] doubleValue] -
+                         [positions[other][otherPick] doubleValue]);
+            }
+        }
+        if (total < bestTotal - 1e-9) {
+            bestTotal = total;
+            bestChoice = [choice copy];
+        }
+    }
+    NSMutableDictionary<NSString *, NSString *> *voicings =
+        [NSMutableDictionary dictionary];
+    for (NSUInteger i = 0; i < count; i++) {
+        NSUInteger pick = [bestChoice[i] unsignedIntegerValue];
+        NSDictionary *candidate = candidatesByChord[i][pick];
+        voicings[names[i]] = [NSString stringWithFormat:@"%@  %@",
+                                 names[i], candidate[@"label"]];
+    }
+    return voicings;
+}
+
 - (NSString *)fingeringForRoot:(NSInteger)root quality:(NSInteger)quality {
     NSInteger r = ((root + self.transpose) % 12 + 12) % 12;
     NSInteger q = [self shapedQuality:quality];
@@ -2294,27 +2524,18 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     }
     NSString *toneList = [tones componentsJoinedByString:@"-"];
     switch (self.instrument) {
-        case 0: { // guitar
-            static NSDictionary *shapes;
-            static dispatch_once_t once;
-            dispatch_once(&once, ^{
-                shapes = @{
-                    @"C": @"x32010", @"D": @"xx0232", @"E": @"022100", @"G": @"320003",
-                    @"A": @"x02220", @"Am": @"x02210", @"Em": @"022000", @"Dm": @"xx0231",
-                    @"Cadd9": @"x32033", @"G7": @"320001", @"D7": @"xx0212", @"A7": @"x02020",
-                    @"E7": @"020100", @"Bm": @"x24432 (barre)", @"F": @"133211 (barre)",
-                };
-            });
-            NSString *shape = shapes[name];
-            if (shape) return [NSString stringWithFormat:@"%@  %@", name, shape];
-            if (q == 1) {
-                NSInteger fret = (r - 9 + 12) % 12; // Am shape barre
-                return [NSString stringWithFormat:@"%@  Am-shape barre, fret %ld",
-                    name, (long)(fret == 0 ? 12 : fret)];
+        case 0: { // guitar: cheapest single voicing; the guide list
+                  // itself picks voicings together by hand movement
+                  // (guitarVoicingsForGuide).
+            NSArray<NSDictionary *> *candidates =
+                [self guitarVoicingCandidatesForRoot:r quality:q name:name];
+            NSDictionary *best = nil;
+            double bestCost = 1e100;
+            for (NSDictionary *candidate in candidates) {
+                double cost = [self guitarVoicingCost:candidate];
+                if (cost < bestCost) { bestCost = cost; best = candidate; }
             }
-            NSInteger fret = (r - 4 + 12) % 12; // E shape barre
-            return [NSString stringWithFormat:@"%@  E-shape barre, fret %ld",
-                name, (long)(fret == 0 ? 12 : fret)];
+            return [NSString stringWithFormat:@"%@  %@", name, best[@"label"]];
         }
         case 1: // piano
             return [NSString stringWithFormat:@"%@  %@ (left hand %@)",
@@ -2376,14 +2597,18 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     }
     [out appendFormat:@"\n%@ (%lu)\n", EZCG(@"EZChordGuide.ChordsUsed", @"Chords used"),
         (unsigned long)seen.count];
+    NSDictionary<NSString *, NSString *> *voicings =
+        self.instrument == 0 ? [self guitarVoicingsForGuide] : nil;
     NSMutableSet *done = [NSMutableSet set];
     for (NSDictionary *seg in self.segments) {
         NSString *name = [self chordNameRoot:[seg[@"root"] integerValue]
                                      quality:[seg[@"quality"] integerValue]];
         if ([done containsObject:name]) continue;
         [done addObject:name];
-        [out appendFormat:@"  %@\n", [self fingeringForRoot:[seg[@"root"] integerValue]
-                                                     quality:[seg[@"quality"] integerValue]]];
+        NSString *fingering = voicings[name];
+        [out appendFormat:@"  %@\n", fingering ?:
+            [self fingeringForRoot:[seg[@"root"] integerValue]
+                           quality:[seg[@"quality"] integerValue]]];
     }
     if (self.instrument == 0 && self.comfort == 0) {
         NSInteger capo = [self suggestedCapo];
@@ -2480,152 +2705,6 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 
 #pragma mark - Play along
 
-- (NSString *)formattedPlaybackTime:(double)seconds {
-    if (!isfinite(seconds) || seconds < 0) seconds = 0;
-    NSInteger whole = (NSInteger)floor(seconds);
-    if (whole >= 3600) {
-        return [NSString stringWithFormat:@"%ld:%02ld:%02ld",
-            (long)(whole / 3600), (long)((whole % 3600) / 60),
-            (long)(whole % 60)];
-    }
-    return [NSString stringWithFormat:@"%ld:%02ld",
-        (long)(whole / 60), (long)(whole % 60)];
-}
-
-- (double)knownPlaybackDuration {
-    // Once the file is open its frame count is exact; asset/history
-    // durations are only the pre-play estimate for the scrubber.
-    if (self.playFile && self.playFile.processingFormat.sampleRate > 0) {
-        return self.playFile.length /
-            self.playFile.processingFormat.sampleRate;
-    }
-    double duration = self.playbackDuration;
-    if (!isfinite(duration) || duration < 0) return 0;
-    return duration;
-}
-
-- (void)loadPlaybackDurationForURL:(NSURL *)url {
-    if (!url) return;
-    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
-    __weak typeof(self) weakSelf = self;
-    [asset loadValuesAsynchronouslyForKeys:@[@"duration"]
-                         completionHandler:^{
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf || ![url isEqual:strongSelf.audioURL]) return;
-            NSError *error = nil;
-            if ([asset statusOfValueForKey:@"duration" error:&error] !=
-                    AVKeyValueStatusLoaded) {
-                return;
-            }
-            double seconds = CMTimeGetSeconds(asset.duration);
-            if (!isfinite(seconds) || seconds <= 0) return;
-            strongSelf.playbackDuration =
-                MAX(strongSelf.playbackDuration, seconds);
-            [strongSelf updatePlaybackPositionUI];
-        });
-    }];
-}
-
-- (void)updateNowChordForTime:(double)time {
-    for (NSDictionary *seg in self.segments) {
-        if (time >= [seg[@"start"] doubleValue] &&
-            time < [seg[@"end"] doubleValue]) {
-            self.nowChordLabel.text =
-                [self chordNameRoot:[seg[@"root"] integerValue]
-                            quality:[seg[@"quality"] integerValue]];
-            return;
-        }
-    }
-    self.nowChordLabel.text = @"";
-}
-
-- (void)updatePlaybackPositionUI {
-    if (!self.playbackPositionSlider) return;
-    double duration = [self knownPlaybackDuration];
-    double position = self.scrubbingPlayback
-        ? self.playbackPositionSlider.value
-        : [self currentPlayTime];
-    if (!isfinite(position) || position < 0) position = 0;
-    if (duration > 0) position = MIN(position, duration);
-    self.playbackCurrentTimeLabel.text =
-        [self formattedPlaybackTime:position];
-    self.playbackDurationLabel.text =
-        [self formattedPlaybackTime:duration];
-    self.playbackPositionSlider.maximumValue =
-        (float)MAX(duration, 1.0);
-    if (!self.scrubbingPlayback) {
-        self.playbackPositionSlider.value = (float)position;
-    }
-    BOOL enabled = self.audioURL && duration > 0 &&
-        ![self guideRecordingActive];
-    self.playbackPositionSlider.enabled = enabled;
-    self.playbackPositionSlider.alpha = enabled ? 1.0 : 0.45;
-    self.playbackPositionSlider.accessibilityValue =
-        [NSString stringWithFormat:@"%@ / %@",
-            self.playbackCurrentTimeLabel.text,
-            self.playbackDurationLabel.text];
-}
-
-- (void)playbackScrubChanged {
-    if (!self.audioURL || [self guideRecordingActive]) return;
-    self.scrubbingPlayback = YES;
-    double target = self.playbackPositionSlider.value;
-    // Preview the timestamp and chord under the thumb while dragging;
-    // the audio itself seeks once, on release, instead of rescheduling
-    // the player node for every movement.
-    [self updatePlaybackPositionUI];
-    [self updateNowChordForTime:target];
-    // VoiceOver/switch adjustments change the value without a touch
-    // to end, so commit those immediately instead of stranding the
-    // scrubber in its preview state.
-    if (!self.playbackPositionSlider.isTracking) {
-        [self playbackScrubEnded];
-    }
-}
-
-- (void)playbackScrubCancelled {
-    self.scrubbingPlayback = NO;
-    [self updatePlaybackPositionUI];
-    [self updateNowChordForTime:[self currentPlayTime]];
-}
-
-- (void)playbackScrubEnded {
-    if (!self.scrubbingPlayback) return;
-    self.scrubbingPlayback = NO;
-    if (!self.audioURL || [self guideRecordingActive]) {
-        [self updatePlaybackPositionUI];
-        return;
-    }
-    double duration = [self knownPlaybackDuration];
-    double target = self.playbackPositionSlider.value;
-    if (!isfinite(target) || target < 0) target = 0;
-    if (duration > 0) {
-        // Seeking to the very end plays the last moment instead of
-        // wrapping back to the start.
-        target = MIN(target, MAX(0, duration - 0.05));
-    }
-    if (self.playing) {
-        if ([self prepareEngine]) {
-            [self scheduleFromOffset:target];
-        } else {
-            self.playOffset = target;
-            [self updatePlaybackPositionUI];
-            [self updateNowChordForTime:target];
-        }
-        return;
-    }
-    // Paused or not started yet: park at the new position. A paused
-    // scheduled segment still holds the old position, so drop it;
-    // the next Play tap schedules from here.
-    self.playbackGeneration++;
-    [self.playerNode stop];
-    self.playbackScheduled = NO;
-    self.playOffset = target;
-    [self updatePlaybackPositionUI];
-    [self updateNowChordForTime:target];
-}
-
 - (void)speedChanged {
     self.speedLabel.text = [NSString stringWithFormat:@"%@  %.0f%%",
         EZCG(@"EZChordGuide.Speed", @"Speed"), self.speedSlider.value * 100];
@@ -2666,11 +2745,8 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 
 - (void)startTickTimer {
     if (!self.tickTimer) {
-        self.tickTimer = [[NSTimer alloc]
-            initWithFireDate:[NSDate date] interval:0.1 target:self
-                    selector:@selector(tick) userInfo:nil repeats:YES];
-        [[NSRunLoop mainRunLoop] addTimer:self.tickTimer
-                                  forMode:NSRunLoopCommonModes];
+        self.tickTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 target:self
+            selector:@selector(tick) userInfo:nil repeats:YES];
     }
 }
 
@@ -2690,7 +2766,6 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     [self.tickTimer invalidate];
     self.tickTimer = nil;
     [self updatePlayButtonTitle];
-    [self updatePlaybackPositionUI];
 }
 
 - (BOOL)prepareEngine {
@@ -2712,33 +2787,18 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             double offset = self.playOffset;
             [self stopPlayback];
             self.playOffset = offset;
-            [self updatePlaybackPositionUI];
             [self showPlaybackFailed];
             return NO;
         }
-        [self updatePlaybackPositionUI];
         return YES;
     }
-    // Rebuilding the graph tears playback down; keep a position the
-    // user scrubbed to before ever pressing Play.
-    double requestedOffset = self.playOffset;
     [self stopPlayback];
     self.playFile = [[AVAudioFile alloc] initForReading:self.audioURL error:&error];
     if (!self.playFile || self.playFile.length == 0) {
         self.playFile = nil;
-        self.playOffset = requestedOffset;
-        [self updatePlaybackPositionUI];
         [self showPlaybackFailed];
         return NO;
     }
-    if (self.playFile.processingFormat.sampleRate > 0) {
-        self.playbackDuration = self.playFile.length /
-            self.playFile.processingFormat.sampleRate;
-        if (requestedOffset >= self.playbackDuration) {
-            requestedOffset = MAX(0, self.playbackDuration - 0.05);
-        }
-    }
-    self.playOffset = requestedOffset;
     self.engine = [[AVAudioEngine alloc] init];
     self.playerNode = [[AVAudioPlayerNode alloc] init];
     self.timePitch = [[AVAudioUnitTimePitch alloc] init];
@@ -2771,12 +2831,9 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
                    format:graphFormat];
     if (![self.engine startAndReturnError:&error]) {
         [self stopPlayback];
-        self.playOffset = requestedOffset;
-        [self updatePlaybackPositionUI];
         [self showPlaybackFailed];
         return NO;
     }
-    [self updatePlaybackPositionUI];
     return YES;
 }
 
@@ -2816,7 +2873,6 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     // next Play tap must reschedule, not resume silence.
     self.playbackScheduled = NO;
     [self updatePlayButtonTitle];
-    [self updatePlaybackPositionUI];
 }
 
 - (void)engineConfigurationChanged:(NSNotification *)note {
@@ -2838,7 +2894,6 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     // Scheduled buffers do not survive a configuration change.
     self.playbackScheduled = NO;
     [self updatePlayButtonTitle];
-    [self updatePlaybackPositionUI];
     if (!wasPlaying || !self.audioURL) return;
     // Only the fresh-tap case below may auto-resume. The same
     // notification fires when headphones are unplugged or a
@@ -2889,7 +2944,6 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         self.playOffset = [self currentPlayTime];
         self.playing = NO;
         [self updatePlayButtonTitle];
-        [self updatePlaybackPositionUI];
         return;
     }
     if (!self.audioURL) {
@@ -2920,10 +2974,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     }
     double sampleRate = self.playFile.processingFormat.sampleRate;
     double fileDuration = sampleRate > 0 ? self.playFile.length / sampleRate : 0;
-    self.playbackDuration = fileDuration;
-    if (!isfinite(offset) || offset < 0 || offset >= fileDuration) {
-        offset = 0;
-    }
+    if (offset < 0 || offset >= fileDuration) offset = 0;
     AVAudioFramePosition startFrame = (AVAudioFramePosition)(offset * sampleRate);
     AVAudioFrameCount count =
         (AVAudioFrameCount)MAX(0, self.playFile.length - startFrame);
@@ -2946,12 +2997,9 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             if (type == AVAudioPlayerNodeCompletionDataPlayedBack) {
                 weakSelf.playing = NO;
                 weakSelf.playbackScheduled = NO;
-                // Leave the timer at the end; Play from there wraps
-                // to the start in scheduleFromOffset:.
-                weakSelf.playOffset = [weakSelf knownPlaybackDuration];
+                weakSelf.playOffset = 0;
                 weakSelf.nowChordLabel.text = @"";
                 [weakSelf updatePlayButtonTitle];
-                [weakSelf updatePlaybackPositionUI];
             }
         });
     }];
@@ -2968,7 +3016,6 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             self.playing = NO;
             self.playbackScheduled = NO;
             [self updatePlayButtonTitle];
-            [self updatePlaybackPositionUI];
             [self showPlaybackFailed];
             return;
         }
@@ -2983,18 +3030,10 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 }
 
 - (double)currentPlayTime {
-    double position = self.playOffset;
-    if (self.playing) {
-        double rate = self.playbackRate > 0
-            ? self.playbackRate : self.speedSlider.value;
-        double elapsed =
-            ([NSDate date].timeIntervalSince1970 - self.playStartedAt) * rate;
-        position += elapsed;
-    }
-    if (!isfinite(position) || position < 0) return 0;
-    double duration = [self knownPlaybackDuration];
-    if (duration > 0) position = MIN(position, duration);
-    return position;
+    if (!self.playing) return self.playOffset;
+    double rate = self.playbackRate > 0 ? self.playbackRate : self.speedSlider.value;
+    double elapsed = ([NSDate date].timeIntervalSince1970 - self.playStartedAt) * rate;
+    return self.playOffset + elapsed;
 }
 
 - (void)restartPlay {
@@ -3007,11 +3046,14 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 }
 
 - (void)tick {
-    if (!self.playing) return;
+    if (!self.playing || !self.segments.count) return;
     double t = [self currentPlayTime];
-    if (!self.scrubbingPlayback) {
-        [self updatePlaybackPositionUI];
-        [self updateNowChordForTime:t];
+    for (NSDictionary *seg in self.segments) {
+        if (t >= [seg[@"start"] doubleValue] && t < [seg[@"end"] doubleValue]) {
+            self.nowChordLabel.text = [self chordNameRoot:[seg[@"root"] integerValue]
+                                                   quality:[seg[@"quality"] integerValue]];
+            return;
+        }
     }
 }
 
@@ -3588,65 +3630,26 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     [self updateWorkshop];
 }
 
-// Frets low E to high E, -1 = muted. Open shapes where they exist,
-// otherwise an E-shape or Am-shape barre.
+// Frets low E to high E, -1 = muted. Same candidate set as the guide
+// (open shape, E/Em-shape barre, A/Am-shape barre); a single picked
+// chord lands on the lowest position, open shapes preferred, so
+// Cmaj7 is the open shape or A shape at fret 3 rather than E shape
+// at fret 8, and m7 chords are no longer forced onto the low E
+// string.
 - (NSArray<NSNumber *> *)workshopFretsForRoot:(NSInteger)root quality:(NSInteger)quality {
     NSString *name = [NSString stringWithFormat:@"%@%@",
         EZNoteNames()[root], EZQualitySuffixes()[quality]];
-    NSDictionary<NSString *, NSString *> *shapes = @{
-        @"C": @"x32010", @"D": @"xx0232", @"E": @"022100", @"G": @"320003",
-        @"A": @"x02220", @"Am": @"x02210", @"Em": @"022000", @"Dm": @"xx0231",
-        @"Cadd9": @"x32033", @"G7": @"320001", @"D7": @"xx0212", @"A7": @"x02020",
-        @"E7": @"020100", @"Bm": @"x24432", @"F": @"133211",
-    };
-    NSString *shape = shapes[name];
-    NSMutableArray<NSNumber *> *frets = [NSMutableArray array];
-    if (shape) {
-        for (NSUInteger i = 0; i < shape.length; i++) {
-            unichar c = [shape characterAtIndex:i];
-            [frets addObject:(c == 'x' ? @(-1) : @(c - '0'))];
-        }
-        return frets;
+    NSArray<NSDictionary *> *candidates =
+        [self guitarVoicingCandidatesForRoot:root quality:quality name:name];
+    NSDictionary *best = nil;
+    double bestValue = 1e100;
+    for (NSDictionary *candidate in candidates) {
+        double value = [candidate[@"position"] doubleValue] -
+            ([candidate[@"open"] boolValue] ? 0.5 : 0.0);
+        if (value < bestValue) { bestValue = value; best = candidate; }
     }
-    // Per-quality barre templates: two generic shapes fingered and
-    // strummed plain major/minor for 7/maj7/m7/dim/aug/sus4 while the
-    // tone list named the picked quality. Minor family roots on the
-    // A string (Am shape), the rest on low E (E shape); every shape's
-    // pitch classes match kEZQualityTones for its quality.
-    if (quality == 1 || quality == 4 || quality == 5) {
-        NSInteger fret = (root - 9 + 12) % 12;
-        if (fret == 0) fret = 12;
-        switch (quality) {
-            case 4:  // m7:  x f f+2 f   f+1 f
-                return @[@(-1), @(fret), @(fret + 2), @(fret),
-                         @(fret + 1), @(fret)];
-            case 5:  // dim: x f f+1 f+2 f+1 x
-                return @[@(-1), @(fret), @(fret + 1), @(fret + 2),
-                         @(fret + 1), @(-1)];
-            default: // min: x f f+2 f+2 f+1 f
-                return @[@(-1), @(fret), @(fret + 2), @(fret + 2),
-                         @(fret + 1), @(fret)];
-        }
-    }
-    NSInteger fret = (root - 4 + 12) % 12;
-    if (fret == 0) fret = 12;
-    switch (quality) {
-        case 2:  // dom7: f f+2 f   f+1 f f
-            return @[@(fret), @(fret + 2), @(fret), @(fret + 1),
-                     @(fret), @(fret)];
-        case 3:  // maj7: f f+2 f+1 f+1 f f
-            return @[@(fret), @(fret + 2), @(fret + 1), @(fret + 1),
-                     @(fret), @(fret)];
-        case 6:  // aug:  f x   f+2 f+1 f+1 f
-            return @[@(fret), @(-1), @(fret + 2), @(fret + 1),
-                     @(fret + 1), @(fret)];
-        case 7:  // sus4: f f+2 f+2 f+2 f f
-            return @[@(fret), @(fret + 2), @(fret + 2), @(fret + 2),
-                     @(fret), @(fret)];
-        default: // maj:  f f+2 f+2 f+1 f f
-            return @[@(fret), @(fret + 2), @(fret + 2), @(fret + 1),
-                     @(fret), @(fret)];
-    }
+    NSArray<NSNumber *> *frets = best[@"frets"];
+    return frets;
 }
 
 - (void)updateWorkshop {
@@ -4490,7 +4493,6 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     self.detectedKey = [guide[@"detectedKey"] length] ? guide[@"detectedKey"] : nil;
     self.detectedTempo = [guide[@"detectedTempo"] doubleValue];
     self.duration = [guide[@"duration"] doubleValue];
-    self.playbackDuration = MAX(0, self.duration);
     self.speedSlider.value = [guide[@"speed"] floatValue];
     self.keyStepper.value = [guide[@"transpose"] doubleValue];
     [self speedChanged];
@@ -4501,8 +4503,6 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         !self.lyricLines.count && [guide[@"whisper"] boolValue];
     self.nowChordLabel.text = @"";
     [self rebuildGuide];
-    [self updatePlaybackPositionUI];
-    [self loadPlaybackDurationForURL:self.audioURL];
     self.statusLabel.text = EZCG(@"EZChordGuide.HistoryLoaded",
         @"Saved guide loaded — audio and chords restored.");
     [self selectTab:0];
