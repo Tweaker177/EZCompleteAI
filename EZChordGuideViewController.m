@@ -2283,6 +2283,295 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         (int)seconds / 60, (int)seconds % 60];
 }
 
+// Guitar voicings: every chord gets the same candidate set — an open
+// shape where one exists, an E/Em-shape barre (root on the low E
+// string) and an A/Am-shape barre (root on the A string) — instead of
+// the old rule that only plain minor triads could use the A string
+// and everything else (m7 included) was forced onto the low E string,
+// which produced jumps like Gmaj7 fret 3 -> Dm7 fret 10 -> Am7 fret 5
+// when Dm7 sits at fret 5 in Am shape, right where Am7 already is.
+// A barre at fret 0 is the open shape itself, so it is written as its
+// fingering digits rather than jumping to fret 12.
+- (NSDictionary<NSString *, NSString *> *)guitarOpenShapes {
+    static NSDictionary<NSString *, NSString *> *shapes;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        shapes = @{
+            @"C": @"x32010", @"D": @"xx0232", @"E": @"022100", @"G": @"320003",
+            @"A": @"x02220", @"Am": @"x02210", @"Em": @"022000", @"Dm": @"xx0231",
+            @"Cadd9": @"x32033", @"G7": @"320001", @"D7": @"xx0212", @"A7": @"x02020",
+            @"E7": @"020100", @"B7": @"x21202", @"C7": @"x32310",
+            @"Bm": @"x24432", @"F": @"133211",
+            @"Am7": @"x02010", @"Em7": @"020000", @"Dm7": @"xx0211",
+            @"Cmaj7": @"x32000", @"Gmaj7": @"320002", @"Amaj7": @"x02120",
+            @"Dmaj7": @"xx0222", @"Emaj7": @"021100", @"Fmaj7": @"xx3210",
+            @"Dsus4": @"xx0233", @"Asus4": @"x02230", @"Esus4": @"022200",
+        };
+    });
+    return shapes;
+}
+
+- (void)addGuitarCandidateLabel:(NSString *)label
+                          frets:(NSArray<NSNumber *> *)frets
+                             to:(NSMutableArray<NSDictionary *> *)candidates
+                           seen:(NSMutableSet<NSString *> *)seen {
+    NSMutableString *key = [NSMutableString string];
+    NSInteger position = 0;
+    BOOL open = NO;
+    for (NSNumber *fret in frets) {
+        [key appendFormat:@"%ld,", (long)[fret integerValue]];
+        if ([fret integerValue] == 0) open = YES;
+        if ([fret integerValue] > 0 &&
+            (position == 0 || [fret integerValue] < position)) {
+            position = [fret integerValue];
+        }
+    }
+    if ([seen containsObject:key]) return;
+    [seen addObject:key];
+    [candidates addObject:@{
+        @"label": label,
+        @"frets": frets,
+        @"position": @(position),
+        @"open": @(open),
+    }];
+}
+
+// root is the displayed root (transpose already applied), quality is
+// the shaped quality. Every candidate's pitch classes match the
+// quality tones; open shapes may omit the fifth.
+- (NSArray<NSDictionary *> *)guitarVoicingCandidatesForRoot:(NSInteger)root
+                                                    quality:(NSInteger)quality
+                                                       name:(NSString *)name {
+    // Fret offsets from the barre fret, low E to high E; -1 = muted.
+    static const int kEShapeOffsets[8][6] = {
+        {0, 2, 2, 1, 0, 0},   // maj
+        {0, 2, 2, 0, 0, 0},   // min
+        {0, 2, 0, 1, 0, 0},   // dom7
+        {0, 2, 1, 1, 0, 0},   // maj7
+        {0, 2, 0, 0, 0, 0},   // min7
+        {0, 1, 2, 0, -1, -1}, // dim
+        {0, -1, 2, 1, 1, 0},  // aug
+        {0, 2, 2, 2, 0, 0},   // sus4
+    };
+    static const int kAShapeOffsets[8][6] = {
+        {-1, 0, 2, 2, 2, 0},  // maj
+        {-1, 0, 2, 2, 1, 0},  // min
+        {-1, 0, 2, 0, 2, 0},  // dom7
+        {-1, 0, 2, 1, 2, 0},  // maj7
+        {-1, 0, 2, 0, 1, 0},  // min7
+        {-1, 0, 1, 2, 1, -1}, // dim
+        {-1, -1, -1, -1, -1, -1}, // aug: no A shape, E shape only
+        {-1, 0, 2, 2, 3, 0},  // sus4
+    };
+    NSMutableArray<NSDictionary *> *candidates = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    NSString *openShape = [self guitarOpenShapes][name];
+    if (openShape) {
+        NSMutableArray<NSNumber *> *frets = [NSMutableArray array];
+        for (NSUInteger i = 0; i < openShape.length; i++) {
+            unichar c = [openShape characterAtIndex:i];
+            [frets addObject:(c == 'x' ? @(-1) : @(c - '0'))];
+        }
+        [self addGuitarCandidateLabel:openShape frets:frets
+                                   to:candidates seen:seen];
+    }
+    BOOL minorFamily = (quality == 1 || quality == 4);
+    for (int family = 0; family < 2; family++) {
+        if (family == 1 && quality == 6) continue; // aug stays E shape
+        NSInteger fret = family == 0 ? (root - 4 + 12) % 12
+                                     : (root - 9 + 12) % 12;
+        NSMutableArray<NSNumber *> *frets = [NSMutableArray array];
+        for (int string = 0; string < 6; string++) {
+            int offset = family == 0 ? kEShapeOffsets[quality][string]
+                                     : kAShapeOffsets[quality][string];
+            [frets addObject:(offset < 0 ? @(-1) : @(fret + offset))];
+        }
+        NSString *label;
+        if (fret == 0) {
+            NSMutableString *digits = [NSMutableString string];
+            for (NSNumber *f in frets) {
+                if ([f integerValue] < 0) [digits appendString:@"x"];
+                else [digits appendFormat:@"%ld", (long)[f integerValue]];
+            }
+            label = digits;
+        } else {
+            NSString *shapeName = family == 0
+                ? (minorFamily ? @"Em-shape" : @"E-shape")
+                : (minorFamily ? @"Am-shape" : @"A-shape");
+            label = [NSString stringWithFormat:@"%@ barre, fret %ld",
+                        shapeName, (long)fret];
+        }
+        [self addGuitarCandidateLabel:label frets:frets
+                                   to:candidates seen:seen];
+    }
+    return candidates;
+}
+
+// Standing cost of one voicing before hand movement between chords.
+// Easy prefers open shapes; Original and Skilled & creative prefer
+// barre continuity (the way the recording was most likely played),
+// with a slight pull toward lower positions either way.
+- (double)guitarVoicingCost:(NSDictionary *)candidate {
+    if ([candidate[@"open"] boolValue]) {
+        NSInteger variation = [self variation];
+        return variation == 0 ? 0.0 : (variation == 1 ? 2.5 : 3.5);
+    }
+    double cost = [candidate[@"position"] doubleValue] * 0.15;
+    if ([self variation] == 0) cost += 1.5;
+    return cost;
+}
+
+// One voicing per unique chord, chosen together so the hand moves as
+// little as possible across the song's actual chord changes instead
+// of each chord being fingered in isolation. Transition weights grow
+// with how often a change occurs but cap out, so a chorus repeating
+// more times does not flip the whole set to open shapes. Coordinate
+// descent from structured and deterministic random starts keeps the
+// result out of local optima (a lone high barre dragging its
+// neighbours up the neck with it).
+- (NSDictionary<NSString *, NSString *> *)guitarVoicingsForGuide {
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    NSMutableDictionary<NSString *, NSNumber *> *indexByName =
+        [NSMutableDictionary dictionary];
+    NSMutableArray<NSArray<NSDictionary *> *> *candidatesByChord =
+        [NSMutableArray array];
+    for (NSDictionary *seg in self.segments) {
+        NSInteger root = [seg[@"root"] integerValue];
+        NSInteger quality = [seg[@"quality"] integerValue];
+        NSString *name = [self chordNameRoot:root quality:quality];
+        if (indexByName[name]) continue;
+        indexByName[name] = @(names.count);
+        [names addObject:name];
+        NSInteger r = ((root + self.transpose) % 12 + 12) % 12;
+        [candidatesByChord addObject:
+            [self guitarVoicingCandidatesForRoot:r
+                                         quality:[self shapedQuality:quality]
+                                            name:name]];
+    }
+    NSUInteger count = names.count;
+    if (!count) return @{};
+    NSMutableArray<NSMutableDictionary<NSNumber *, NSNumber *> *> *counts =
+        [NSMutableArray array];
+    for (NSUInteger i = 0; i < count; i++) {
+        [counts addObject:[NSMutableDictionary dictionary]];
+    }
+    NSString *previous = nil;
+    for (NSDictionary *seg in self.segments) {
+        NSString *name = [self chordNameRoot:[seg[@"root"] integerValue]
+                                     quality:[seg[@"quality"] integerValue]];
+        if (previous && ![name isEqualToString:previous]) {
+            NSNumber *from = indexByName[previous];
+            NSNumber *to = indexByName[name];
+            counts[[from unsignedIntegerValue]][to] =
+                @([counts[[from unsignedIntegerValue]][to] integerValue] + 1);
+            counts[[to unsignedIntegerValue]][from] =
+                @([counts[[to unsignedIntegerValue]][from] integerValue] + 1);
+        }
+        previous = name;
+    }
+    NSMutableArray<NSArray<NSDictionary *> *> *neighbours =
+        [NSMutableArray array];
+    NSMutableArray<NSArray<NSNumber *> *> *positions = [NSMutableArray array];
+    NSMutableArray<NSArray<NSNumber *> *> *costs = [NSMutableArray array];
+    for (NSUInteger i = 0; i < count; i++) {
+        NSMutableArray<NSDictionary *> *list = [NSMutableArray array];
+        for (NSNumber *other in counts[i]) {
+            double weight = MIN(1.0,
+                0.5 * sqrt([counts[i][other] doubleValue]));
+            [list addObject:@{@"index": other, @"weight": @(weight)}];
+        }
+        [neighbours addObject:list];
+        NSMutableArray<NSNumber *> *pos = [NSMutableArray array];
+        NSMutableArray<NSNumber *> *cost = [NSMutableArray array];
+        for (NSDictionary *candidate in candidatesByChord[i]) {
+            [pos addObject:candidate[@"position"]];
+            [cost addObject:@([self guitarVoicingCost:candidate])];
+        }
+        [positions addObject:pos];
+        [costs addObject:cost];
+    }
+    NSArray<NSNumber *> *bestChoice = nil;
+    double bestTotal = 1e100;
+    unsigned int rng = 42;
+    for (int restart = 0; restart < 67; restart++) {
+        NSMutableArray<NSNumber *> *choice = [NSMutableArray array];
+        for (NSUInteger i = 0; i < count; i++) {
+            NSUInteger pick = 0;
+            if (restart < 3) {
+                double bestValue = 1e100;
+                for (NSUInteger c = 0; c < candidatesByChord[i].count; c++) {
+                    double value;
+                    if (restart == 0) {
+                        value = [costs[i][c] doubleValue];
+                    } else if (restart == 1) {
+                        value = [positions[i][c] doubleValue];
+                    } else {
+                        NSDictionary *candidate = candidatesByChord[i][c];
+                        value = ([candidate[@"open"] boolValue] ? 0.0 : 100.0) +
+                            [positions[i][c] doubleValue];
+                    }
+                    if (value < bestValue) { bestValue = value; pick = c; }
+                }
+            } else {
+                rng = rng * 1664525u + 1013904223u;
+                pick = (rng >> 16) % candidatesByChord[i].count;
+            }
+            [choice addObject:@(pick)];
+        }
+        for (int pass = 0; pass < 16; pass++) {
+            BOOL changed = NO;
+            for (NSUInteger i = 0; i < count; i++) {
+                NSUInteger best = [choice[i] unsignedIntegerValue];
+                double bestValue = 1e100;
+                for (NSUInteger c = 0; c < candidatesByChord[i].count; c++) {
+                    double value = [costs[i][c] doubleValue];
+                    for (NSDictionary *neighbour in neighbours[i]) {
+                        NSUInteger other =
+                            [neighbour[@"index"] unsignedIntegerValue];
+                        NSUInteger otherPick =
+                            [choice[other] unsignedIntegerValue];
+                        value += [neighbour[@"weight"] doubleValue] *
+                            fabs([positions[i][c] doubleValue] -
+                                 [positions[other][otherPick] doubleValue]);
+                    }
+                    if (value < bestValue) { bestValue = value; best = c; }
+                }
+                if (best != [choice[i] unsignedIntegerValue]) {
+                    choice[i] = @(best);
+                    changed = YES;
+                }
+            }
+            if (!changed) break;
+        }
+        double total = 0;
+        for (NSUInteger i = 0; i < count; i++) {
+            NSUInteger pick = [choice[i] unsignedIntegerValue];
+            total += [costs[i][pick] doubleValue];
+            for (NSDictionary *neighbour in neighbours[i]) {
+                NSUInteger other = [neighbour[@"index"] unsignedIntegerValue];
+                if (other <= i) continue;
+                NSUInteger otherPick = [choice[other] unsignedIntegerValue];
+                total += [neighbour[@"weight"] doubleValue] *
+                    fabs([positions[i][pick] doubleValue] -
+                         [positions[other][otherPick] doubleValue]);
+            }
+        }
+        if (total < bestTotal - 1e-9) {
+            bestTotal = total;
+            bestChoice = [choice copy];
+        }
+    }
+    NSMutableDictionary<NSString *, NSString *> *voicings =
+        [NSMutableDictionary dictionary];
+    for (NSUInteger i = 0; i < count; i++) {
+        NSUInteger pick = [bestChoice[i] unsignedIntegerValue];
+        NSDictionary *candidate = candidatesByChord[i][pick];
+        voicings[names[i]] = [NSString stringWithFormat:@"%@  %@",
+                                 names[i], candidate[@"label"]];
+    }
+    return voicings;
+}
+
 - (NSString *)fingeringForRoot:(NSInteger)root quality:(NSInteger)quality {
     NSInteger r = ((root + self.transpose) % 12 + 12) % 12;
     NSInteger q = [self shapedQuality:quality];
@@ -2294,27 +2583,18 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     }
     NSString *toneList = [tones componentsJoinedByString:@"-"];
     switch (self.instrument) {
-        case 0: { // guitar
-            static NSDictionary *shapes;
-            static dispatch_once_t once;
-            dispatch_once(&once, ^{
-                shapes = @{
-                    @"C": @"x32010", @"D": @"xx0232", @"E": @"022100", @"G": @"320003",
-                    @"A": @"x02220", @"Am": @"x02210", @"Em": @"022000", @"Dm": @"xx0231",
-                    @"Cadd9": @"x32033", @"G7": @"320001", @"D7": @"xx0212", @"A7": @"x02020",
-                    @"E7": @"020100", @"Bm": @"x24432 (barre)", @"F": @"133211 (barre)",
-                };
-            });
-            NSString *shape = shapes[name];
-            if (shape) return [NSString stringWithFormat:@"%@  %@", name, shape];
-            if (q == 1) {
-                NSInteger fret = (r - 9 + 12) % 12; // Am shape barre
-                return [NSString stringWithFormat:@"%@  Am-shape barre, fret %ld",
-                    name, (long)(fret == 0 ? 12 : fret)];
+        case 0: { // guitar: cheapest single voicing; the guide list
+                  // itself picks voicings together by hand movement
+                  // (guitarVoicingsForGuide).
+            NSArray<NSDictionary *> *candidates =
+                [self guitarVoicingCandidatesForRoot:r quality:q name:name];
+            NSDictionary *best = nil;
+            double bestCost = 1e100;
+            for (NSDictionary *candidate in candidates) {
+                double cost = [self guitarVoicingCost:candidate];
+                if (cost < bestCost) { bestCost = cost; best = candidate; }
             }
-            NSInteger fret = (r - 4 + 12) % 12; // E shape barre
-            return [NSString stringWithFormat:@"%@  E-shape barre, fret %ld",
-                name, (long)(fret == 0 ? 12 : fret)];
+            return [NSString stringWithFormat:@"%@  %@", name, best[@"label"]];
         }
         case 1: // piano
             return [NSString stringWithFormat:@"%@  %@ (left hand %@)",
@@ -2376,14 +2656,18 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     }
     [out appendFormat:@"\n%@ (%lu)\n", EZCG(@"EZChordGuide.ChordsUsed", @"Chords used"),
         (unsigned long)seen.count];
+    NSDictionary<NSString *, NSString *> *voicings =
+        self.instrument == 0 ? [self guitarVoicingsForGuide] : nil;
     NSMutableSet *done = [NSMutableSet set];
     for (NSDictionary *seg in self.segments) {
         NSString *name = [self chordNameRoot:[seg[@"root"] integerValue]
                                      quality:[seg[@"quality"] integerValue]];
         if ([done containsObject:name]) continue;
         [done addObject:name];
-        [out appendFormat:@"  %@\n", [self fingeringForRoot:[seg[@"root"] integerValue]
-                                                     quality:[seg[@"quality"] integerValue]]];
+        NSString *fingering = voicings[name];
+        [out appendFormat:@"  %@\n", fingering ?:
+            [self fingeringForRoot:[seg[@"root"] integerValue]
+                           quality:[seg[@"quality"] integerValue]]];
     }
     if (self.instrument == 0 && self.comfort == 0) {
         NSInteger capo = [self suggestedCapo];
@@ -3588,65 +3872,26 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     [self updateWorkshop];
 }
 
-// Frets low E to high E, -1 = muted. Open shapes where they exist,
-// otherwise an E-shape or Am-shape barre.
+// Frets low E to high E, -1 = muted. Same candidate set as the guide
+// (open shape, E/Em-shape barre, A/Am-shape barre); a single picked
+// chord lands on the lowest position, open shapes preferred, so
+// Cmaj7 is the open shape or A shape at fret 3 rather than E shape
+// at fret 8, and m7 chords are no longer forced onto the low E
+// string.
 - (NSArray<NSNumber *> *)workshopFretsForRoot:(NSInteger)root quality:(NSInteger)quality {
     NSString *name = [NSString stringWithFormat:@"%@%@",
         EZNoteNames()[root], EZQualitySuffixes()[quality]];
-    NSDictionary<NSString *, NSString *> *shapes = @{
-        @"C": @"x32010", @"D": @"xx0232", @"E": @"022100", @"G": @"320003",
-        @"A": @"x02220", @"Am": @"x02210", @"Em": @"022000", @"Dm": @"xx0231",
-        @"Cadd9": @"x32033", @"G7": @"320001", @"D7": @"xx0212", @"A7": @"x02020",
-        @"E7": @"020100", @"Bm": @"x24432", @"F": @"133211",
-    };
-    NSString *shape = shapes[name];
-    NSMutableArray<NSNumber *> *frets = [NSMutableArray array];
-    if (shape) {
-        for (NSUInteger i = 0; i < shape.length; i++) {
-            unichar c = [shape characterAtIndex:i];
-            [frets addObject:(c == 'x' ? @(-1) : @(c - '0'))];
-        }
-        return frets;
+    NSArray<NSDictionary *> *candidates =
+        [self guitarVoicingCandidatesForRoot:root quality:quality name:name];
+    NSDictionary *best = nil;
+    double bestValue = 1e100;
+    for (NSDictionary *candidate in candidates) {
+        double value = [candidate[@"position"] doubleValue] -
+            ([candidate[@"open"] boolValue] ? 0.5 : 0.0);
+        if (value < bestValue) { bestValue = value; best = candidate; }
     }
-    // Per-quality barre templates: two generic shapes fingered and
-    // strummed plain major/minor for 7/maj7/m7/dim/aug/sus4 while the
-    // tone list named the picked quality. Minor family roots on the
-    // A string (Am shape), the rest on low E (E shape); every shape's
-    // pitch classes match kEZQualityTones for its quality.
-    if (quality == 1 || quality == 4 || quality == 5) {
-        NSInteger fret = (root - 9 + 12) % 12;
-        if (fret == 0) fret = 12;
-        switch (quality) {
-            case 4:  // m7:  x f f+2 f   f+1 f
-                return @[@(-1), @(fret), @(fret + 2), @(fret),
-                         @(fret + 1), @(fret)];
-            case 5:  // dim: x f f+1 f+2 f+1 x
-                return @[@(-1), @(fret), @(fret + 1), @(fret + 2),
-                         @(fret + 1), @(-1)];
-            default: // min: x f f+2 f+2 f+1 f
-                return @[@(-1), @(fret), @(fret + 2), @(fret + 2),
-                         @(fret + 1), @(fret)];
-        }
-    }
-    NSInteger fret = (root - 4 + 12) % 12;
-    if (fret == 0) fret = 12;
-    switch (quality) {
-        case 2:  // dom7: f f+2 f   f+1 f f
-            return @[@(fret), @(fret + 2), @(fret), @(fret + 1),
-                     @(fret), @(fret)];
-        case 3:  // maj7: f f+2 f+1 f+1 f f
-            return @[@(fret), @(fret + 2), @(fret + 1), @(fret + 1),
-                     @(fret), @(fret)];
-        case 6:  // aug:  f x   f+2 f+1 f+1 f
-            return @[@(fret), @(-1), @(fret + 2), @(fret + 1),
-                     @(fret + 1), @(fret)];
-        case 7:  // sus4: f f+2 f+2 f+2 f f
-            return @[@(fret), @(fret + 2), @(fret + 2), @(fret + 2),
-                     @(fret), @(fret)];
-        default: // maj:  f f+2 f+2 f+1 f f
-            return @[@(fret), @(fret + 2), @(fret + 2), @(fret + 1),
-                     @(fret), @(fret)];
-    }
+    NSArray<NSNumber *> *frets = best[@"frets"];
+    return frets;
 }
 
 - (void)updateWorkshop {
