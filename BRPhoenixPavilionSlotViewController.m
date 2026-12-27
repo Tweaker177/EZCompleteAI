@@ -15,6 +15,7 @@
 #import "BRPhoenixPavilionSlotViewController.h"
 #import "helpers.h"
 #import "BRSlotChatBar.h"
+#import "BRWinGIFRecorder.h"
 #import "BRPhoenixPavilionEngine.h"
 #import "BRPhoenixPavilionArt.h"
 #import "BRPhoenixPavilionAudio.h"
@@ -238,6 +239,7 @@ static UIView *PPCardBackdrop(UIView *host) {
 #pragma mark - Main screen
 
 @interface BRPhoenixPavilionSlotViewController ()
+@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) BRPhoenixPavilionAudio *audio;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
 @property (nonatomic, strong) PPGradientView *background;
@@ -1569,8 +1571,10 @@ static NSArray<UIColor *> *PPLineColors(void) {
     }
     if (PPBool(res[@"is_jackpot"])) {
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
+        [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
     } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
+        [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
@@ -2083,5 +2087,10 @@ static NSArray<UIColor *> *PPLineColors(void) {
     if (_autoSpin) [self after:0.45 do:^{ [self autoSpinNext]; }];
 }
 
+
+- (BRWinGIFRecorder *)winGIF {
+    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"phoenix-pavilion-big-win"];
+    return _winGIF;
+}
 
 @end

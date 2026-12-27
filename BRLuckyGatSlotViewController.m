@@ -15,6 +15,7 @@
 #import "BRLuckyGatSlotViewController.h"
 #import "helpers.h"
 #import "BRSlotChatBar.h"
+#import "BRWinGIFRecorder.h"
 #import "BRLuckyGatEngine.h"
 #import "BRLuckyGatArt.h"
 #import "BRLuckyGatAudio.h"
@@ -236,6 +237,7 @@ static UIView *LGCardBackdrop(UIView *host) {
 #pragma mark - Main screen
 
 @interface BRLuckyGatSlotViewController ()
+@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) BRLuckyGatAudio *audio;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
 @property (nonatomic, strong) LGGradientView *background;
@@ -1523,8 +1525,10 @@ static NSArray<UIColor *> *LGLineColors(void) {
     }
     if (LGBool(res[@"is_jackpot"])) {
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
+        [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
     } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
+        [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
@@ -2042,5 +2046,10 @@ static NSArray<UIColor *> *LGLineColors(void) {
     if (_autoSpin) [self after:0.45 do:^{ [self autoSpinNext]; }];
 }
 
+
+- (BRWinGIFRecorder *)winGIF {
+    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"lucky-gat-big-win"];
+    return _winGIF;
+}
 
 @end

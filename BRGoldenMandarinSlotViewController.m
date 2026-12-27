@@ -15,6 +15,7 @@
 #import "BRGoldenMandarinSlotViewController.h"
 #import "helpers.h"
 #import "BRSlotChatBar.h"
+#import "BRWinGIFRecorder.h"
 #import "BRGoldenMandarinEngine.h"
 #import "BRGoldenMandarinArt.h"
 #import "BRGoldenMandarinAudio.h"
@@ -236,6 +237,7 @@ static UIView *GMCardBackdrop(UIView *host) {
 #pragma mark - Main screen
 
 @interface BRGoldenMandarinSlotViewController ()
+@property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) BRGoldenMandarinAudio *audio;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
 @property (nonatomic, strong) GMGradientView *background;
@@ -1522,8 +1524,10 @@ static NSArray<UIColor *> *GMLineColors(void) {
     }
     if (GMBool(res[@"is_jackpot"])) {
         [BRSlotCelebration celebrateJackpotInView:self.view payout:payout totalBet:MAX(1, lines * bet)];
+        [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
     } else if ([BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:MAX(1, lines * bet)]) {
+        [self.winGIF captureCelebration];
         [self.audio playBonusFanfare];
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
@@ -2036,5 +2040,10 @@ static NSArray<UIColor *> *GMLineColors(void) {
     if (_autoSpin) [self after:0.45 do:^{ [self autoSpinNext]; }];
 }
 
+
+- (BRWinGIFRecorder *)winGIF {
+    if (!_winGIF) _winGIF = [[BRWinGIFRecorder alloc] initWithHostViewController:self fileBaseName:@"golden-mandarin-big-win"];
+    return _winGIF;
+}
 
 @end
