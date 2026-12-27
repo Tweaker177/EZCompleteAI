@@ -292,6 +292,10 @@ void EZThreadRename(NSString *threadID, NSString *newTitle,
 /// YES when a title is an internal placeholder (prompt wrapper or an
 /// "Attachment: <UUID>" filename) rather than a name anyone chose.
 BOOL EZThreadTitleIsInternalPlaceholder(NSString * _Nullable title);
+/// Title derived from a first user message: whitespace collapsed to one
+/// line, then cut at a word boundary (never mid-word or mid-character)
+/// with an ellipsis when it runs long.
+NSString *EZThreadDerivedTitle(NSString * _Nullable text);
 EZChatThread * _Nullable EZThreadLoad(NSString *threadID);
 NSArray<EZChatThread *> *EZThreadList(void);
 BOOL EZThreadDelete(NSString *threadID);
