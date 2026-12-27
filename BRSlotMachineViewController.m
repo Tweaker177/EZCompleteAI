@@ -140,6 +140,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 @property (nonatomic, strong) NSDictionary<NSString *, UIImage *> *customImages;
 @property (nonatomic, strong) AVAudioPlayer *musicPlayer;
 @property (nonatomic, strong) AVAudioPlayer *lossPlayer;
+@property (nonatomic) BOOL musicPausedByBackground;
 @property (nonatomic, strong) UIView *winOverlay;
 @property (nonatomic) BOOL winningThemeActive;
 @property (nonatomic) NSUInteger placeholderAnimationID;
@@ -181,6 +182,8 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     // wagering while they are not looking at the machine.
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationWillResignActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidEnterBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_appDidBecomeActive) name:UIApplicationDidBecomeActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(br_slotSoundSettingChanged) name:BRSlotSoundSettingChangedNotification object:nil];
     // One title per page: the big in-view heading is this screen's only title; no nav-bar duplicate.
     self.view.backgroundColor = [UIColor colorWithRed:0.045 green:0.025 blue:0.09 alpha:1];
@@ -196,7 +199,17 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     [self updateFreeSpinsUI];
 }
 
-- (void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated]; if (!self.musicPlayer.isPlaying) [self playTheme:@"brainrot-theme1"]; [self refreshProgressiveJackpot]; [self refreshBalance]; if (!self.chatBar) { self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:@"brainrot-classic"]; self.chatBar.hostViewController = self; [self.chatBar attachToView:self.view]; } [self.chatBar start]; }
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    // Resume a win theme paused by backgrounding while this machine was
+    // covered, so it can finish and end the celebration; otherwise the
+    // looping theme takes over.
+    if (!self.musicPlayer.isPlaying) {
+        if (self.winningThemeActive && self.musicPlayer && BRSlotSoundEnabled()) [self.musicPlayer play];
+        else [self playTheme:@"brainrot-theme1"];
+    }
+    [self refreshProgressiveJackpot]; [self refreshBalance]; if (!self.chatBar) { self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:@"brainrot-classic"]; self.chatBar.hostViewController = self; [self.chatBar attachToView:self.view]; } [self.chatBar start];
+}
 - (void)viewDidLayoutSubviews { [super viewDidLayoutSubviews];
     BOOL landscape = CGRectGetWidth(self.view.bounds) > CGRectGetHeight(self.view.bounds);
     if (landscape) {
@@ -773,9 +786,32 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 }
 
 - (void)br_slotSoundSettingChanged { if (BRSlotSoundEnabled()) return; [self.musicPlayer stop]; self.musicPlayer = nil; [self.lossPlayer stop]; }
+// The Playback audio session (and the app's audio background mode, kept
+// for music) would otherwise keep the classic theme looping on the lock
+// screen. Pause the music when the app backgrounds and resume it on
+// return if this machine is still on screen, matching the other slots.
+- (void)br_appDidEnterBackground {
+    self.musicPausedByBackground = self.musicPlayer.isPlaying;
+    [self.musicPlayer pause];
+    [self.lossPlayer stop];
+}
+- (void)br_appDidBecomeActive {
+    if (!self.musicPausedByBackground) return;
+    self.musicPausedByBackground = NO;
+    if (!self.view.window || !BRSlotSoundEnabled()) return;
+    [self.musicPlayer play];
+}
 - (void)playTheme:(NSString *)name {
     if (!BRSlotSoundEnabled()) return;
-    if ([self.musicPlayer.url.lastPathComponent isEqualToString:[name stringByAppendingString:@".mp3"]]) return;
+    // A spin result can land after the app has backgrounded; set the
+    // theme up but hold playback until the app is active again, so the
+    // win theme still finishes (and ends the celebration) on return.
+    BOOL appActive = UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+    if ([self.musicPlayer.url.lastPathComponent isEqualToString:[name stringByAppendingString:@".mp3"]]) {
+        if (!appActive) self.musicPausedByBackground = YES;
+        else if (!self.musicPlayer.isPlaying) [self.musicPlayer play];
+        return;
+    }
     NSURL *url = [[NSBundle mainBundle] URLForResource:name withExtension:@"mp3" subdirectory:@"sounds"];
     if (!url) url = [[NSBundle mainBundle] URLForResource:name withExtension:@"mp3"];
     if (!url) return;
@@ -783,10 +819,12 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
     self.musicPlayer = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil];
     self.musicPlayer.delegate = self;
     self.musicPlayer.numberOfLoops = [name isEqualToString:@"brainrot-theme2"] ? 0 : -1;
-    self.musicPlayer.volume = .32; [self.musicPlayer prepareToPlay]; [self.musicPlayer play];
+    self.musicPlayer.volume = .32; [self.musicPlayer prepareToPlay];
+    if (appActive) [self.musicPlayer play];
+    else self.musicPausedByBackground = YES;
 }
 
-- (void)playLossSound { if (!BRSlotSoundEnabled()) return; [self.lossPlayer stop]; self.lossPlayer.currentTime = 0; [self.lossPlayer play]; }
+- (void)playLossSound { if (!BRSlotSoundEnabled() || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return; [self.lossPlayer stop]; self.lossPlayer.currentTime = 0; [self.lossPlayer play]; }
 
 - (void)eruptCoinsForPayout:(NSInteger)payout jackpot:(BOOL)jackpot {
     [self stopWinCelebration];
