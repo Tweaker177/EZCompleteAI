@@ -280,6 +280,11 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 @property (nonatomic, strong) NSURL *audioURL;
 @property (nonatomic, strong) NSArray<NSDictionary *> *segments;   // start,end,root,quality,confidence
 @property (nonatomic, strong) NSArray<NSDictionary *> *lyricLines; // start,text
+// YES only when the lyric timing came from recognized, explicit, or
+// transcribed vocal times. An even spread with no anchors is not
+// evidence that vocals start after an intro, so guideText must not
+// label one from it.
+@property (nonatomic, assign) BOOL lyricTimingAnchored;
 @property (nonatomic, strong) SFSpeechRecognizer *lyricAlignRecognizer;
 @property (nonatomic, strong) SFSpeechRecognitionTask *lyricAlignTask;
 @property (nonatomic, copy) NSString *detectedKey;
@@ -894,6 +899,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     self.songField.text = songTitle;
     self.segments = nil;
     self.lyricLines = nil;
+    self.lyricTimingAnchored = NO;
     self.duration = 0;
     self.playbackDuration = 0;
     self.guideView.text = @"";
@@ -1011,7 +1017,8 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     self.instrumentButton.alpha = active ? 0.45 : 1.0;
     self.variationControl.enabled = !active;
     self.variationControl.alpha = active ? 0.45 : 1.0;
-    self.navigationItem.rightBarButtonItem.enabled = !active;
+    self.navigationItem.rightBarButtonItem.enabled =
+        !active && !self.exportingGuide;
 
     self.recordButton.enabled = !starting;
     self.recordButton.alpha = starting ? 0.45 : 1.0;
@@ -1891,8 +1898,16 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 // recognized word time, or an explicit LRC time) pulls its line
 // to the slot it was sung on, and a gap is absorbed as skipped
 // slots right before the next anchored line, where the
-// instrumental bars actually are. With no anchors at all, a
-// weak even-spread prior over slots is all there is to go on.
+// instrumental bars actually are. Unanchored lines between
+// anchors interpolate between them, lines before the first
+// anchor extrapolate backwards at the anchored line rate (so a
+// real intro stays an intro), and lines after the last anchor
+// spread over the remaining timeline at whichever is wider, the
+// anchored rate or the remaining-timeline spread, instead of
+// compressing into consecutive slots when recognition stopped
+// partway through the song. With no anchors at all there is no
+// vocal-entry evidence, so the lines are assigned directly to
+// evenly spaced slots from the first slot to the last.
 - (NSArray<NSNumber *> *)sungTimesAssigningAnchors:(NSArray *)anchors
                                            weights:(NSArray<NSNumber *> *)weights {
     NSUInteger count = anchors.count;
@@ -1921,21 +1936,113 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     }
     NSUInteger slots = slotStarts.count;
     if (!slots) return nil;
+    // Direct even assignment: the no-anchor result, and also the
+    // fallback if a DP allocation fails, so a memory failure can
+    // never silently clear the lyrics.
+    NSArray<NSNumber *> *(^evenTimes)(void) = ^{
+        NSMutableArray<NSNumber *> *times =
+            [NSMutableArray arrayWithCapacity:count];
+        for (NSUInteger i = 0; i < count; i++) {
+            NSUInteger slot = count > 1
+                ? (NSUInteger)lround((double)i * (slots - 1) / (count - 1))
+                : 0;
+            if (slot >= slots) slot = slots - 1;
+            [times addObject:slotStarts[slot]];
+        }
+        return times;
+    };
     BOOL anyAnchor = NO;
     for (id anchor in anchors)
         if (anchor != [NSNull null]) { anyAnchor = YES; break; }
+    if (!anyAnchor) return evenTimes();
+
+    // Expected slot per line, used as the prior for unanchored
+    // lines. Anchored lines get the slot containing their anchor.
+    double *expected = malloc(sizeof(double) * count);
+    if (!expected) return evenTimes();
+    NSMutableArray<NSNumber *> *rates = [NSMutableArray array];
+    NSInteger firstAnchored = -1, lastAnchored = -1;
+    double firstSlot = 0, lastSlot = 0;
+    NSInteger previousLine = -1;
+    double previousSlot = 0;
+    for (NSUInteger i = 0; i < count; i++) {
+        expected[i] = 0;
+        id anchor = anchors[i];
+        if (anchor == [NSNull null]) continue;
+        double a = [anchor doubleValue];
+        NSUInteger slot = slots - 1;
+        for (NSUInteger j = 0; j < slots; j++) {
+            if (a < [slotEnds[j] doubleValue]) { slot = j; break; }
+        }
+        expected[i] = (double)slot;
+        if (firstAnchored < 0) {
+            firstAnchored = (NSInteger)i;
+            firstSlot = (double)slot;
+        }
+        lastAnchored = (NSInteger)i;
+        lastSlot = (double)slot;
+        if (previousLine >= 0 && (NSInteger)i > previousLine) {
+            [rates addObject:@(((double)slot - previousSlot) /
+                               ((double)i - (double)previousLine))];
+        }
+        previousLine = (NSInteger)i;
+        previousSlot = (double)slot;
+    }
+    // Median anchored spacing, so one instrumental gap between
+    // two anchors does not set the rate for the whole song.
+    double rate = 1.0;
+    if (rates.count) {
+        [rates sortUsingSelector:@selector(compare:)];
+        rate = MAX(0.5, [rates[rates.count / 2] doubleValue]);
+    }
+    previousLine = -1;
+    previousSlot = 0;
+    for (NSUInteger i = 0; i < count; i++) {
+        if (anchors[i] == [NSNull null]) continue;
+        if (previousLine >= 0) {
+            for (NSInteger k = previousLine + 1; k < (NSInteger)i; k++) {
+                expected[k] = previousSlot +
+                    (expected[i] - previousSlot) *
+                    ((double)k - (double)previousLine) /
+                    ((double)i - (double)previousLine);
+            }
+        }
+        previousLine = (NSInteger)i;
+        previousSlot = expected[i];
+    }
+    for (NSInteger i = 0; i < firstAnchored; i++)
+        expected[i] = MAX(0, firstSlot - (firstAnchored - i) * rate);
+    if (lastAnchored >= 0 && lastAnchored < (NSInteger)count - 1) {
+        double spread = ((double)slots - 1 - lastSlot) /
+            ((double)count - 1 - (double)lastAnchored);
+        double step = MAX(rate, spread);
+        for (NSUInteger i = (NSUInteger)lastAnchored + 1; i < count; i++)
+            expected[i] = MIN((double)slots - 1,
+                              lastSlot + ((double)i - lastAnchored) * step);
+    }
+
+    if (slots > NSUIntegerMax / count ||
+        count * slots > NSUIntegerMax / sizeof(double)) {
+        free(expected);
+        return evenTimes();
+    }
     double *dp = malloc(sizeof(double) * count * slots);
     int *back = malloc(sizeof(int) * count * slots);
     double *prefix = malloc(sizeof(double) * slots);
     int *prefixArg = malloc(sizeof(int) * slots);
     if (!dp || !back || !prefix || !prefixArg) {
         free(dp); free(back); free(prefix); free(prefixArg);
-        return nil;
+        free(expected);
+        return evenTimes();
     }
+    // Each skipped slot costs this much. It must stay below the
+    // unanchored prior's pull toward the expected slot, or
+    // trailing lines compress into consecutive slots again.
+    const double skipCost = 0.35;
     for (NSUInteger i = 0; i < count; i++) {
         if (i > 0) {
             for (NSUInteger j = 0; j < slots; j++) {
-                double value = dp[(i - 1) * slots + j] - 0.9 * (double)j;
+                double value = dp[(i - 1) * slots + j] - skipCost * (double)j;
                 if (j == 0 || value < prefix[j - 1]) {
                     prefix[j] = value;
                     prefixArg[j] = (int)j;
@@ -1949,20 +2056,36 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             double node = 0;
             id anchor = anchors[i];
             if (anchor != [NSNull null]) {
-                double d = ([slotStarts[j] doubleValue] -
-                            [anchor doubleValue]) / bar;
+                // Slot-interval distance: zero anywhere inside the
+                // slot the anchor was sung in, then the distance
+                // to the nearest edge. The linear term and the
+                // outside constant make landing in the neighbouring
+                // slot cost more than a skipped slot saves, so an
+                // anchor in the second half of a slot, or exactly
+                // on its end boundary, still takes that slot.
+                double a = [anchor doubleValue];
+                double start = [slotStarts[j] doubleValue];
+                double end = [slotEnds[j] doubleValue];
+                double d = 0, asymmetry = 1.0;
+                BOOL outside = NO;
+                if (a < start) {
+                    d = (start - a) / bar;
+                    asymmetry = 1.5;
+                    outside = YES;
+                } else if (a >= end) {
+                    d = (a - end) / bar;
+                    outside = YES;
+                }
                 double weight = i < weights.count
                     ? [weights[i] doubleValue] : 3.0;
-                node = weight * MIN(d * d, 9.0) * (d > 0 ? 1.5 : 1.0);
-            } else if (!anyAnchor) {
-                double expected = count > 1
-                    ? (double)i * (slots - 1) / (count - 1) : 0;
-                double d = (double)j - expected;
-                node = 0.02 * MIN(d * d, 100.0);
+                node = weight * MIN(d + 2.0 * d * d, 10.0) * asymmetry +
+                    (outside ? 0.2 * weight : 0);
+            } else {
+                double d = (double)j - expected[i];
+                node = 0.12 * MIN(d * d, 64.0);
             }
             if (i == 0) {
-                dp[j] = node + (anyAnchor ? 0
-                    : 0.02 * MIN((double)j * j, 100.0));
+                dp[j] = node;
                 back[j] = -1;
                 continue;
             }
@@ -1976,7 +2099,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
                 bestK = (int)j - 1;
             }
             if (j >= 2) {
-                double skip = 0.9 * ((double)j - 1) + prefix[j - 2];
+                double skip = skipCost * ((double)j - 1) + prefix[j - 2];
                 if (skip < best) {
                     best = skip;
                     bestK = prefixArg[j - 2];
@@ -2004,13 +2127,14 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             // An anchor inside the assigned slot is the line's
             // real start (mid-bar entry, recognition lag); one
             // outside it was pulled to this slot on purpose.
-            if (a > start && a < end) t = a;
+            if (a >= start && a < end) t = a;
         }
         times[(NSUInteger)i] = @(t);
         slot = back[(NSUInteger)i * slots + (NSUInteger)slot];
         if (slot < 0) slot = 0;
     }
     free(dp); free(back); free(prefix); free(prefixArg);
+    free(expected);
     return times;
 }
 
@@ -2061,8 +2185,15 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         return nil;
     }
     NSUInteger cols = rCount + 1;
+    // The cell cap above bounds this allocation; on failure the
+    // explicit anchors still stand and the caller falls back to
+    // an even assignment for the rest, never to no lyrics.
     float *dp = malloc(sizeof(float) * (pCount + 1) * cols);
-    if (!dp) return nil;
+    if (!dp) {
+        for (id anchor in anchors)
+            if (anchor != [NSNull null]) return anchors;
+        return nil;
+    }
     for (NSUInteger i = 0; i <= pCount; i++) dp[i * cols] = -2.0f * i;
     for (NSUInteger j = 0; j <= rCount; j++) dp[j] = -1.0f * j;
     for (NSUInteger i = 1; i <= pCount; i++) {
@@ -2085,7 +2216,17 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         BOOL equal = [pasted[(NSUInteger)i - 1]
             isEqualToString:words[(NSUInteger)j - 1][@"token"]];
         float here = dp[(NSUInteger)i * cols + (NSUInteger)j];
+        // A repeated chorus recognized once ties between matching
+        // the first pasted occurrence and the last one. Gapping
+        // this pasted token on a tie hands the recognized words
+        // to the earliest pasted occurrence instead of letting
+        // the final chorus steal the first chorus's anchors.
         if (equal && here == dp[(NSUInteger)(i - 1) * cols +
+                                (NSUInteger)(j - 1)] + 3.0f &&
+            here == dp[(NSUInteger)(i - 1) * cols +
+                       (NSUInteger)j] - 2.0f) {
+            i--;
+        } else if (equal && here == dp[(NSUInteger)(i - 1) * cols +
                                 (NSUInteger)(j - 1)] + 3.0f) {
             matchedTime[(NSUInteger)i - 1] =
                 words[(NSUInteger)j - 1][@"start"];
@@ -2102,10 +2243,32 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         [NSMutableArray arrayWithCapacity:sungIndex];
     NSMutableArray<NSNumber *> *lineTokens =
         [NSMutableArray arrayWithCapacity:sungIndex];
+    NSMutableArray<NSNumber *> *lineDistinctive =
+        [NSMutableArray arrayWithCapacity:sungIndex];
     for (NSUInteger line = 0; line < sungIndex; line++) {
         [lineMatched addObject:@0];
         [lineTokens addObject:@0];
+        [lineDistinctive addObject:@NO];
     }
+    // Words that appear in nearly every song cannot anchor a
+    // line on their own: a recognizer hallucination or a common
+    // word from a neighbouring line matches them anywhere. A
+    // matched token outside this set, at least three letters
+    // long, is distinctive enough to carry an anchor.
+    static NSSet<NSString *> *commonTokens = nil;
+    static dispatch_once_t commonOnce;
+    dispatch_once(&commonOnce, ^{
+        commonTokens = [NSSet setWithObjects:
+            @"i", @"you", @"me", @"my", @"we", @"the", @"a", @"an",
+            @"and", @"or", @"but", @"oh", @"ooh", @"yeah", @"know",
+            @"dont", @"cant", @"wont", @"im", @"youre", @"its",
+            @"it", @"is", @"are", @"was", @"be", @"to", @"of",
+            @"in", @"on", @"for", @"with", @"that", @"this",
+            @"all", @"so", @"just", @"like", @"do", @"did",
+            @"have", @"has", @"will", @"would", @"can", @"could",
+            @"there", @"here", @"what", @"when", @"where", @"who",
+            @"how", @"not", @"no", @"yes", nil];
+    });
     NSMutableArray *lineAnchor = [anchors mutableCopy];
     for (NSUInteger t = 0; t < pCount; t++) {
         NSUInteger line = [pastedLine[t] unsignedIntegerValue];
@@ -2113,6 +2276,9 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         double time = [matchedTime[t] doubleValue];
         if (time < 0) continue;
         lineMatched[line] = @(lineMatched[line].unsignedIntegerValue + 1);
+        if (pasted[t].length >= 3 &&
+            ![commonTokens containsObject:pasted[t]])
+            lineDistinctive[line] = @YES;
         if (lineAnchor[line] == [NSNull null]) {
             double start = time -
                 0.35 * [pastedOffset[t] doubleValue];
@@ -2129,9 +2295,18 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         }
         NSUInteger matched = lineMatched[line].unsignedIntegerValue;
         NSUInteger total = lineTokens[line].unsignedIntegerValue;
+        // Trust needs a distinctive matched token plus either a
+        // meaningful fraction of the line matched (at least a
+        // quarter, at least two tokens) or a single distinctive
+        // token carrying a very short line. Common words alone
+        // -- "I know", "oh I know" -- never anchor, however many
+        // of them matched, and two matched tokens in a long line
+        // are not enough either; neighbouring anchors carry
+        // those lines by interpolation instead.
         BOOL trust = lineAnchor[line] != [NSNull null] &&
-            (matched >= 2 ||
-             (matched == 1 && total <= 2));
+            lineDistinctive[line].boolValue &&
+            ((matched >= 2 && matched * 4 >= total) ||
+             (matched == 1 && total <= 3));
         if (trust && [lineAnchor[line] doubleValue] > previous) {
             anchors[line] = lineAnchor[line];
             previous = [lineAnchor[line] doubleValue];
@@ -2157,6 +2332,24 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     }
     NSUInteger alignGeneration = self.analysisGeneration;
     void (^assign)(NSArray *) = ^(NSArray *anchors) {
+        // A new song / History guide superseded this alignment
+        // while recognition ran: never overwrite its lyrics with
+        // this song's, and never run the assignment against the
+        // new song's segments. The caller's generation check
+        // drops the completion.
+        if (alignGeneration != self.analysisGeneration ||
+            ![url isEqual:self.audioURL]) {
+            completion();
+            return;
+        }
+        if (!anchors) {
+            NSMutableArray *nulls = [NSMutableArray array];
+            for (NSDictionary *entry in parsed) {
+                if ([entry[@"header"] boolValue]) continue;
+                [nulls addObject:entry[@"start"] ?: [NSNull null]];
+            }
+            anchors = nulls;
+        }
         NSMutableArray *weights = [NSMutableArray array];
         NSUInteger index = 0;
         for (NSDictionary *entry in parsed) {
@@ -2168,14 +2361,13 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         }
         NSArray *times = [self sungTimesAssigningAnchors:anchors
                                                  weights:weights];
-        // A new song / History guide superseded this alignment while
-        // recognition ran: never overwrite its lyrics with this
-        // song's. The caller's generation check drops completion.
-        if (alignGeneration == self.analysisGeneration &&
-            [url isEqual:self.audioURL])
-            self.lyricLines = times
-                ? [self lyricLinesFromParsed:parsed sungTimes:times]
-                : @[];
+        BOOL anyAnchor = NO;
+        for (id anchor in anchors)
+            if (anchor != [NSNull null]) { anyAnchor = YES; break; }
+        self.lyricTimingAnchored = anyAnchor && times != nil;
+        self.lyricLines = times
+            ? [self lyricLinesFromParsed:parsed sungTimes:times]
+            : @[];
         completion();
     };
     void (^fallback)(void) = ^{
@@ -2188,6 +2380,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     };
     if (!sung || !self.segments.count) {
         self.lyricLines = @[];
+        self.lyricTimingAnchored = NO;
         completion();
         return;
     }
@@ -2195,6 +2388,11 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     self.statusLabel.text = EZCG(@"EZChordGuide.AligningLyrics",
         @"Aligning lyrics…");
     void (^run)(void) = ^{
+        if (alignGeneration != self.analysisGeneration ||
+            ![url isEqual:self.audioURL]) {
+            completion();
+            return;
+        }
         SFSpeechRecognizer *recognizer = [[SFSpeechRecognizer alloc]
             initWithLocale:[NSLocale currentLocale]];
         if (!recognizer || !recognizer.supportsOnDeviceRecognition) {
@@ -2236,13 +2434,38 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         void (^finish)(void) = ^{
             if (finished) return;
             finished = YES;
+            // A stale finish (watchdog or a late result for a
+            // superseded song) must not cancel the newer song's
+            // recognition task, which now lives in the same
+            // properties.
+            if (alignGeneration != self.analysisGeneration ||
+                ![url isEqual:self.audioURL]) {
+                completion();
+                return;
+            }
             [self.lyricAlignTask cancel];
             self.lyricAlignTask = nil;
             self.lyricAlignRecognizer = nil;
-            NSArray *anchors = [self anchorsMatchingWords:bestWords
-                                                   parsed:parsed];
-            if (anchors) assign(anchors);
-            else fallback();
+            // The token alignment is the one expensive step here
+            // and it reads only the captured words and parsed
+            // lyrics, so it runs off the main thread; the
+            // assignment itself stays on main with the segments.
+            NSArray<NSDictionary *> *words = bestWords;
+            dispatch_async(dispatch_get_global_queue(
+                QOS_CLASS_USER_INITIATED, 0), ^{
+                NSArray *anchors = [self anchorsMatchingWords:words
+                                                       parsed:parsed];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (alignGeneration != self.analysisGeneration ||
+                        ![url isEqual:self.audioURL]) {
+                        completion();
+                    } else if (anchors) {
+                        assign(anchors);
+                    } else {
+                        fallback();
+                    }
+                });
+            });
         };
         self.lyricAlignRecognizer = recognizer;
         self.lyricAlignTask = [recognizer
@@ -2288,11 +2511,18 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         [SFSpeechRecognizer requestAuthorization:
             ^(SFSpeechRecognizerAuthorizationStatus status) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                if (status ==
-                        SFSpeechRecognizerAuthorizationStatusAuthorized)
+                // The prompt can outlive the song that asked: a
+                // stale grant must not start recognition for the
+                // old audio over the new song's alignment.
+                if (alignGeneration != self.analysisGeneration ||
+                    ![url isEqual:self.audioURL]) {
+                    completion();
+                } else if (status ==
+                        SFSpeechRecognizerAuthorizationStatusAuthorized) {
                     run();
-                else
+                } else {
                     fallback();
+                }
             });
         }];
     } else {
@@ -2359,6 +2589,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
                                 [line[@"start"] doubleValue]]),
                             @"text": line[@"text"]}];
                     self.lyricLines = snapped;
+                    self.lyricTimingAnchored = snapped.count > 0;
                     completion();
                 });
             }] resume];
@@ -2857,7 +3088,12 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     // timeline with the words apparently starting at zero. The
     // timeline then starts at the vocal entry chord.
     NSUInteger firstSegment = 0;
-    if (self.lyricLines.count) {
+    // Only label an intro when the first lyric time came from
+    // recognized, explicit, or transcribed vocals. An even
+    // spread with no anchors starts at the first chord anyway,
+    // and anything before an estimated first line is not
+    // evidence that vocals start there.
+    if (self.lyricLines.count && self.lyricTimingAnchored) {
         double firstLyric =
             [self.lyricLines.firstObject[@"start"] doubleValue];
         NSMutableArray<NSString *> *intro = [NSMutableArray array];
@@ -2867,17 +3103,17 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
                 [self chordNameRoot:[seg[@"root"] integerValue]
                             quality:[seg[@"quality"] integerValue]]];
         }
-        if (intro.count >= 2 &&
+        if (intro.count >= 1 &&
             intro.count < self.segments.count) {
             NSUInteger period = 0;
-            for (NSUInteger p = 2; p * 2 <= intro.count; p++) {
+            for (NSUInteger p = 1; p * 2 <= intro.count; p++) {
                 BOOL repeats = YES;
                 for (NSUInteger i = p; i < intro.count; i++)
                     if (![intro[i] isEqualToString:intro[i % p]])
                         repeats = NO;
                 if (repeats) { period = p; break; }
             }
-            if (period && intro.count % period == 0) {
+            if (period >= 2 && intro.count % period == 0) {
                 NSArray *cycle = [intro subarrayWithRange:
                     NSMakeRange(0, period)];
                 [out appendFormat:@"%@\n",
@@ -2889,9 +3125,17 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             } else {
                 NSMutableArray<NSString *> *listed =
                     [NSMutableArray array];
-                for (NSString *name in intro)
-                    if (![name isEqualToString:listed.lastObject])
-                        [listed addObject:name];
+                if (period == 1) {
+                    // A single repeated chord: list every repeat
+                    // ("Intro: C – C") so the count survives
+                    // instead of collapsing to one chord, and a
+                    // one-chord intro lists that chord once.
+                    [listed addObjectsFromArray:intro];
+                } else {
+                    for (NSString *name in intro)
+                        if (![name isEqualToString:listed.lastObject])
+                            [listed addObject:name];
+                }
                 [out appendFormat:@"%@\n",
                     [NSString stringWithFormat:
                         EZCG(@"EZChordGuide.IntroChords", @"Intro: %@"),
@@ -3744,10 +3988,16 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     self.historyStack.hidden = (tab != 3);
     if (tab != 1) [self stopTuner];
     if (tab == 0) {
-        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
+        UIBarButtonItem *exportItem = [[UIBarButtonItem alloc]
             initWithTitle:EZCG(@"EZChordGuide.Export", @"Export")
                     style:UIBarButtonItemStylePlain target:self
                    action:@selector(exportGuide)];
+        // Re-tapping Guide rebuilds this button; it must come
+        // back disabled while recording or exporting, not
+        // enabled-but-dead.
+        exportItem.enabled = ![self guideRecordingActive] &&
+            !self.exportingGuide;
+        self.navigationItem.rightBarButtonItem = exportItem;
     } else {
         self.navigationItem.rightBarButtonItem = nil;
     }
@@ -4396,6 +4646,12 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                       [raw[@"whisper"] boolValue]),
         @"segments": segments,
         @"lyricLines": lyricLines,
+        // Guides saved before this flag existed have no vocal-
+        // timing evidence on record, so they do not get an
+        // intro label until they are analyzed again.
+        @"lyricTimingAnchored":
+            @([raw[@"lyricTimingAnchored"] isKindOfClass:[NSNumber class]] &&
+              [raw[@"lyricTimingAnchored"] boolValue]),
         @"audioURL": audioURL,
     };
 }
@@ -4528,6 +4784,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         @"whisper": @(self.whisperSwitch.isOn),
         @"segments": [self.segments copy],
         @"lyricLines": self.lyricLines ? [self.lyricLines copy] : @[],
+        @"lyricTimingAnchored": @(self.lyricTimingAnchored),
         @"audioFileName": audioFileName,
     } mutableCopy];
     if (sourceIdentity) guide[@"sourceIdentity"] = sourceIdentity;
@@ -4968,6 +5225,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     [self finishGuideRecordingLoadAsCurrent:NO];
     self.segments = nil;
     self.lyricLines = nil;
+    self.lyricTimingAnchored = NO;
     self.currentHistoryID = guide[@"id"];
     _audioURL = guide[@"audioURL"];
     self.songField.text = guide[@"title"];
@@ -4988,6 +5246,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     [self keyChanged];
     self.segments = guide[@"segments"];
     self.lyricLines = guide[@"lyricLines"];
+    self.lyricTimingAnchored = [guide[@"lyricTimingAnchored"] boolValue];
     self.whisperSwitch.on = !self.lyricsInput.text.length &&
         !self.lyricLines.count && [guide[@"whisper"] boolValue];
     self.nowChordLabel.text = @"";
@@ -5356,6 +5615,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         return;
     }
     self.exportingGuide = YES;
+    self.navigationItem.rightBarButtonItem.enabled = NO;
     self.statusLabel.text = EZCG(@"EZChordGuide.PreparingMIDI",
         @"Preparing guide and MIDI…");
     double tempo = self.detectedTempo;
@@ -5381,6 +5641,8 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
             [midi writeToURL:midiURL atomically:YES];
         dispatch_async(dispatch_get_main_queue(), ^{
             self.exportingGuide = NO;
+            self.navigationItem.rightBarButtonItem.enabled =
+                ![self guideRecordingActive];
             if (exportGeneration != self.analysisGeneration ||
                 ![audioURL isEqual:self.audioURL]) return;
             self.statusLabel.text = EZCG(@"EZChordGuide.Done",

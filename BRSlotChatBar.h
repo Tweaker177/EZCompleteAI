@@ -35,6 +35,10 @@ void BRSlotSetSoundEnabled(BOOL enabled);
 /// The signed-in player's lifetime VIP points (from the profile
 /// response), for VIP unlock displays like the slot picker.
 @property (nonatomic, readonly) NSInteger profileVipPoints;
+/// YES once a profile payload has actually reported the player's VIP
+/// points. Until then profileVipPoints is still its starting zero, which
+/// must not be read as a verified balance of zero points.
+@property (nonatomic, readonly) BOOL profileVipPointsLoaded;
 
 /// Loads an avatar photo and hands back a thumbnail decoded at the
 /// display size (a square-cover render at points × screen scale), cached
