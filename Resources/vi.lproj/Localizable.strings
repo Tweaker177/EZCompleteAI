@@ -3192,3 +3192,7 @@
 "EZChordGuide.IntroRepeat" = "Intro — chơi các hợp âm này %ld lần: %@";
 "EZChordGuide.IntroChords" = "Intro: %@";
 "EZChordGuide.AligningLyrics" = "Đang căn lời bài hát…";
+"BRSlot.NR.Pays.VIP" = "\n• VIP — cược tối đa 275 mỗi dòng (2,475 mỗi lượt quay) và trả thưởng dòng cao hơn máy thường: mọi thắng dòng đều được tăng so với các giá trị trong bảng trên, trong khi đồng hồ nitro vẫn trả 4–5 lần tổng cược của bạn.";
+"BRSlot.Picker.VIP.CheckingDetail" = "Đang kiểm tra điểm VIP của bạn…";
+"BRSlot.Picker.VIP.CheckingTitle" = "Đang kiểm tra điểm VIP của bạn";
+"BRSlot.Picker.VIP.CheckingMessage" = "Điểm VIP của bạn vẫn đang tải. Hãy chờ một chút rồi chạm lại.";
