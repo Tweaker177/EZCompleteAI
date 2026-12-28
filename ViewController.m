@@ -3257,16 +3257,50 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 
 // ── UITextViewDelegate — expanding input ─────────────────────────────────────
 
+// Sizes the composer to the text it holds instead of a fixed height,
+// so the line being typed is never pushed below the visible area.
+// Past the cap the text view scrolls internally and the caret is
+// scrolled back into view after every change.
+- (void)ez_updateMessageInputHeightAnimated:(BOOL)animated {
+    UITextView *textView = self.messageTextField;
+    if (!textView || !self.messageInputHeightConstraint) return;
+    if (CGRectGetWidth(textView.bounds) <= 0) return;
+    NSLayoutManager *layoutManager = textView.layoutManager;
+    NSTextContainer *textContainer = textView.textContainer;
+    [layoutManager ensureLayoutForTextContainer:textContainer];
+    CGRect usedRect = [layoutManager usedRectForTextContainer:textContainer];
+    CGFloat fittingHeight = CGRectGetHeight(usedRect)
+        + textView.textContainerInset.top
+        + textView.textContainerInset.bottom;
+    CGFloat maxHeight = MAX(120.0, MIN(220.0, CGRectGetHeight(self.view.bounds) * 0.35));
+    CGFloat targetHeight = MIN(maxHeight, MAX(56.0, ceil(fittingHeight)));
+    void (^scrollCaretIntoView)(void) = ^{
+        if (textView.selectedRange.location != NSNotFound) {
+            [textView scrollRangeToVisible:textView.selectedRange];
+        }
+    };
+    if (fabs(self.messageInputHeightConstraint.constant - targetHeight) < 0.5) {
+        scrollCaretIntoView();
+        return;
+    }
+    self.messageInputHeightConstraint.constant = targetHeight;
+    if (animated) {
+        [UIView animateWithDuration:0.2
+                              delay:0
+             usingSpringWithDamping:0.85
+              initialSpringVelocity:0.3
+                            options:UIViewAnimationOptionBeginFromCurrentState
+                         animations:^{ [self.view layoutIfNeeded]; }
+                         completion:^(BOOL finished) { scrollCaretIntoView(); }];
+    } else {
+        [self.view layoutIfNeeded];
+        scrollCaretIntoView();
+    }
+}
+
 - (void)textViewDidBeginEditing:(UITextView *)textView {
     if (textView != self.messageTextField) return;
-    self.messageInputHeightConstraint.constant = 120.0;  //was 136
-    [UIView animateWithDuration:0.25
-                          delay:0
-         usingSpringWithDamping:0.85
-          initialSpringVelocity:0.3
-                        options:UIViewAnimationOptionBeginFromCurrentState
-                     animations:^{ [self.view layoutIfNeeded]; }
-                     completion:nil];
+    [self ez_updateMessageInputHeightAnimated:YES];
 }
 
 - (void)textViewDidEndEditing:(UITextView *)textView {
@@ -3286,6 +3320,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     // Show/hide placeholder
     UILabel *ph = (UILabel *)[textView viewWithTag:9001];
     ph.hidden = textView.text.length > 0;
+    [self ez_updateMessageInputHeightAnimated:YES];
 }
 
 // Return key inserts a newline. Send button is the only send trigger.
@@ -3300,6 +3335,9 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     // Keep placeholder in sync when text is set programmatically
     UILabel *ph = (UILabel *)[self.messageTextField viewWithTag:9001];
     if (ph) ph.hidden = text.length > 0;
+    if (self.messageTextField.isFirstResponder) {
+        [self ez_updateMessageInputHeightAnimated:YES];
+    }
 }
 
 - (void)dismissKeyboard {
@@ -8718,8 +8756,22 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     CGRect kbFrame  = [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
     double duration = [notification.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
     BOOL isHiding   = [notification.name isEqualToString:UIKeyboardWillHideNotification];
-    self.containerBottomConstraint.constant = isHiding
-        ? 0 : -(kbFrame.size.height - self.view.safeAreaInsets.bottom);
+    if (isHiding) {
+        self.containerBottomConstraint.constant = 0;
+    } else {
+        // The keyboard frame covers the keyboard only. The Done bar is
+        // an input accessory view sitting above it, so its height has
+        // to be added or the composer slides underneath the bar and
+        // the line being typed is hidden behind it.
+        CGFloat accessoryHeight = 0;
+        if (self.messageTextField.isFirstResponder) {
+            accessoryHeight = CGRectGetHeight(self.messageTextField.inputAccessoryView.bounds);
+        }
+        CGRect kbInView = [self.view convertRect:kbFrame fromView:nil];
+        CGFloat overlap = MAX(0, CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(kbInView));
+        self.containerBottomConstraint.constant =
+            -(overlap + accessoryHeight - self.view.safeAreaInsets.bottom);
+    }
     [UIView animateWithDuration:duration animations:^{ [self.view layoutIfNeeded]; }];
 }
 
