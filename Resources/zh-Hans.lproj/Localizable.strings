@@ -3184,3 +3184,6 @@
 "EZChordGuide.RecordSavedTo" = "已保存到 recorded_audio/%@ · %@";
 "EZChordGuide.RecordFailed" = "无法开始录音。请检查麦克风权限后重试。";
 "EZChordGuide.UntitledRecording" = "未命名录音";
+"EZChordGuide.IntroRepeat" = "前奏 — 把这些和弦弹 %ld 遍：%@";
+"EZChordGuide.IntroChords" = "前奏：%@";
+"EZChordGuide.AligningLyrics" = "正在对齐歌词…";

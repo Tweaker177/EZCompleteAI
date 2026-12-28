@@ -3184,3 +3184,6 @@
 "EZChordGuide.RecordSavedTo" = "Đã lưu vào recorded_audio/%@ · %@";
 "EZChordGuide.RecordFailed" = "Không thể bắt đầu ghi. Kiểm tra quyền micrô rồi thử lại.";
 "EZChordGuide.UntitledRecording" = "Bản ghi chưa có tiêu đề";
+"EZChordGuide.IntroRepeat" = "Intro — chơi các hợp âm này %ld lần: %@";
+"EZChordGuide.IntroChords" = "Intro: %@";
+"EZChordGuide.AligningLyrics" = "Đang căn lời bài hát…";
