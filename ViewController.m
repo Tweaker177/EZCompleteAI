@@ -12683,18 +12683,64 @@ static NSString *const kEZMusicVideoPromptSuffix =
     if (estimatedSeconds > 0) {
         estimatedSeconds = MIN(estimatedSeconds, kEZChatMusicVideoMaxRenderSeconds);
     }
-    if (secondsPerImage <= 0) secondsPerImage = 4;
-    secondsPerImage = MAX(1.0, MIN(6.0, secondsPerImage));
+    // Pacing ceiling: shots run about 3.5 seconds and no visual
+    // holds past four, whatever the model asked for.
+    if (secondsPerImage <= 0) secondsPerImage = 3.5;
+    secondsPerImage = MAX(1.0, MIN(4.0, secondsPerImage));
+    // The track that can be timed before generation, resolved
+    // here so the whole-video shot plan -- not the model's guess
+    // at how many visuals a song needs -- decides which scenes
+    // are missing. A model that picked seven visuals and sent
+    // zero prompts used to leave the planner stretching them
+    // across the whole track.
+    NSURL *preflightAudioURL = nil;
+    BOOL trackIsAsIs = ![audioMode isEqualToString:@"reference_style"] &&
+        ![audioMode isEqualToString:@"reference_source"];
+    if (lyricSync && trackIsAsIs) {
+        if ([audioSource isEqualToString:@"attached"] && hasAttachedAudio) {
+            preflightAudioURL = [NSURL fileURLWithPath:self.ez_turnAudioPath];
+        } else if ([audioSource isEqualToString:@"library"]) {
+            if ([request[@"audio_path"] isKindOfClass:[NSString class]] &&
+                [request[@"audio_path"] length]) {
+                NSDictionary *located = [EZLocalFileTools
+                    locateFileForName:request[@"audio_path"]];
+                NSString *absolute = [located[@"path"]
+                    isKindOfClass:[NSString class]] ? located[@"path"] : nil;
+                if (absolute.length) {
+                    preflightAudioURL = [NSURL fileURLWithPath:absolute];
+                }
+            } else if ([request[@"music_entry_id"] isKindOfClass:[NSString class]] &&
+                       [request[@"music_entry_id"] length]) {
+                preflightAudioURL = [[EZMusicLibraryManager sharedManager]
+                    localSongURLForEntryID:request[@"music_entry_id"]];
+            }
+        }
+    }
+    NSString *generationPromptText =
+        self.lastUserPrompt.lowercaseString ?: @"";
+    BOOL generationOptedOut =
+        [generationPromptText containsString:@"don't generate"] ||
+        [generationPromptText containsString:@"don’t generate"] ||
+        [generationPromptText containsString:@"do not generate"] ||
+        [generationPromptText containsString:@"no generation"] ||
+        [generationPromptText containsString:@"no generated"] ||
+        [generationPromptText containsString:@"no new images"] ||
+        [generationPromptText containsString:@"only use my gallery"] ||
+        [generationPromptText containsString:@"only gallery"] ||
+        [generationPromptText containsString:@"only existing"] ||
+        [generationPromptText containsString:@"existing images only"] ||
+        [generationPromptText containsString:@"existing visuals only"];
     // Animated scenes carry the video and stills fill between
     // them, so only animated visuals already on hand count toward
     // the scene set. Counting every picked still against it let
     // seven existing visuals (four old GIF scenes and three
     // stills) leave a one-scene budget, and when the model sent
     // no prompts at all nothing generated and the old scenes
-    // stretched across a whole song. A supplied timeline is
-    // repaired as-is; generated scenes are never inserted into
-    // it, so generating beside one pays for scenes that appear
-    // nowhere in the video. The reference photo is in the sources
+    // stretched across a whole song. A supplied timeline goes
+    // through the same shot plan: its dense stretches ask for
+    // nothing, and scenes generated for its uncovered moments
+    // are inserted by the same repair that paces a planned
+    // timeline. The reference photo is in the sources
     // so it appears in the video, but it is a still and must not
     // eat a scene slot.
     NSInteger existingAnimatedSources = 0;
@@ -12713,13 +12759,13 @@ static NSString *const kEZMusicVideoPromptSuffix =
     // song does not pay for eight. Unknown duration invents no
     // paid scenes beyond what the model planned.
     NSInteger desiredAnimatedScenes = 0;
-    if (!timeline.count && !sources.count) {
+    if (!sources.count) {
         // No stills to fill between scenes either: the full set.
         desiredAnimatedScenes = kEZMusicVideoMaxGeneratedScenes;
-    } else if (!timeline.count && estimatedSeconds > 0) {
+    } else if (estimatedSeconds > 0) {
         desiredAnimatedScenes = MIN(kEZMusicVideoMaxGeneratedScenes,
             MAX(1, (NSInteger)ceil(estimatedSeconds / 24.0)));
-    } else if (!timeline.count) {
+    } else {
         desiredAnimatedScenes = MIN(kEZMusicVideoMaxGeneratedScenes,
             existingAnimatedSources +
                 (NSInteger)modelGeneratePrompts.count);
@@ -12750,25 +12796,16 @@ static NSString *const kEZMusicVideoPromptSuffix =
     // song, the same form the empty-gallery path below uses.
     // A plain-words opt-out in the user's own message stops
     // this: only-existing-visuals requests never pay for scenes.
-    NSInteger synthesizedSceneCount = 0;
+    __block NSInteger synthesizedSceneCount = 0;
     {
-        NSString *promptText = self.lastUserPrompt.lowercaseString ?: @"";
-        BOOL generationOptedOut =
-            [promptText containsString:@"don't generate"] ||
-            [promptText containsString:@"don’t generate"] ||
-            [promptText containsString:@"do not generate"] ||
-            [promptText containsString:@"no generation"] ||
-            [promptText containsString:@"no generated"] ||
-            [promptText containsString:@"no new images"] ||
-            [promptText containsString:@"only use my gallery"] ||
-            [promptText containsString:@"only gallery"] ||
-            [promptText containsString:@"only existing"] ||
-            [promptText containsString:@"existing images only"] ||
-            [promptText containsString:@"existing visuals only"];
         NSInteger shortfall = sceneBudget -
             (NSInteger)promptsToGenerate.count;
+        // When the track can be timed first, the shot plan below
+        // decides the missing scenes from timed lyric moments;
+        // this untimed line spread is only for tracks that do
+        // not exist yet (generated/reference music).
         if (shortfall > 0 && lyricSync && lyrics.length &&
-            !generationOptedOut) {
+            !generationOptedOut && !preflightAudioURL) {
             NSMutableArray<NSString *> *uniqueLines =
                 [NSMutableArray array];
             for (NSString *line in
@@ -12978,6 +13015,10 @@ static NSString *const kEZMusicVideoPromptSuffix =
         @"desired_animated_scenes": @(desiredAnimatedScenes),
         @"existing_animated_sources": @(existingAnimatedSources),
         @"synthesized_scene_count": @(synthesizedSceneCount),
+        @"shot_plan_needed_cuts": @0,
+        @"shot_plan_covered_cuts": @0,
+        @"shot_plan_uncovered_cuts": @0,
+        @"shot_plan_generation_lyrics": @[],
         @"estimated_seconds": @(estimatedSeconds),
         @"generated_image_count": @0,
         @"generated_image_paths": @[],
@@ -13018,7 +13059,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
             musicPrompt:musicPrompt durationSeconds:durationSeconds
             request:request threadID:threadID];
     };
-    if (!promptsToGenerate.count) {
+    if (!promptsToGenerate.count && !preflightAudioURL) {
         proceed();
         return;
     }
@@ -13205,29 +13246,6 @@ static NSString *const kEZMusicVideoPromptSuffix =
     // ride along so timing is never prepared twice. A generated or
     // reference track does not exist yet, so its timing is prepared
     // when it lands and a failure there surfaces the same way.
-    NSURL *preflightAudioURL = nil;
-    BOOL trackIsAsIs = ![audioMode isEqualToString:@"reference_style"] &&
-        ![audioMode isEqualToString:@"reference_source"];
-    if (lyricSync && trackIsAsIs) {
-        if ([audioSource isEqualToString:@"attached"] && hasAttachedAudio) {
-            preflightAudioURL = [NSURL fileURLWithPath:self.ez_turnAudioPath];
-        } else if ([audioSource isEqualToString:@"library"]) {
-            if ([request[@"audio_path"] isKindOfClass:[NSString class]] &&
-                [request[@"audio_path"] length]) {
-                NSDictionary *located = [EZLocalFileTools
-                    locateFileForName:request[@"audio_path"]];
-                NSString *absolute = [located[@"path"]
-                    isKindOfClass:[NSString class]] ? located[@"path"] : nil;
-                if (absolute.length) {
-                    preflightAudioURL = [NSURL fileURLWithPath:absolute];
-                }
-            } else if ([request[@"music_entry_id"] isKindOfClass:[NSString class]] &&
-                       [request[@"music_entry_id"] length]) {
-                preflightAudioURL = [[EZMusicLibraryManager sharedManager]
-                    localSongURLForEntryID:request[@"music_entry_id"]];
-            }
-        }
-    }
     if (preflightAudioURL) {
         [EZLyricMusicVideoPlanner
             prepareLyricSegmentsForAudioURL:preflightAudioURL
@@ -13246,8 +13264,132 @@ static NSString *const kEZMusicVideoPromptSuffix =
                 return;
             }
             preparedSegments = segments;
-            startGeneration();
+            // Plan the whole video from the timed segments before
+            // any paid scene: every ~3.5-second slot is matched
+            // to a relevant existing visual, and only slots
+            // nothing honestly covers become generation prompts
+            // for their exact lyric moment. This runs even when
+            // the model sent zero prompts -- that silence used to
+            // mean no generation and stretched holds.
+            {
+                double planDuration = estimatedSeconds;
+                if (planDuration <= 0) {
+                    for (NSDictionary *segment in segments) {
+                        double end = [segment[@"end"]
+                                respondsToSelector:@selector(doubleValue)]
+                            ? [segment[@"end"] doubleValue] : 0;
+                        planDuration = MAX(planDuration, end);
+                    }
+                }
+                if (timeline.count) {
+                    // A supplied timeline's own cuts are the plan;
+                    // model prompts beside it would pay for scenes
+                    // its dense stretches never show. Only its
+                    // uncovered moments generate.
+                    [promptsToGenerate removeAllObjects];
+                }
+                NSInteger planBudget = generationOptedOut ? 0
+                    : MAX(0, sceneBudget -
+                          (NSInteger)promptsToGenerate.count);
+                NSDictionary *shotPlan = [EZLyricMusicVideoPlanner
+                    shotPlanForSegments:segments
+                               duration:planDuration
+                         preferredPaths:sources
+                           descriptions:nil
+                       suppliedTimeline:timeline
+                       generationBudget:planBudget +
+                           (NSInteger)promptsToGenerate.count];
+                inputLog[@"shot_plan_needed_cuts"] =
+                    shotPlan[@"needed_cuts"] ?: @0;
+                inputLog[@"shot_plan_covered_cuts"] =
+                    shotPlan[@"covered_cuts"] ?: @0;
+                inputLog[@"shot_plan_uncovered_cuts"] =
+                    shotPlan[@"uncovered_cuts"] ?: @0;
+                NSArray<NSString *> *planPrompts =
+                    [shotPlan[@"generation_prompts"]
+                        isKindOfClass:[NSArray class]]
+                    ? shotPlan[@"generation_prompts"] : @[];
+                NSArray<NSString *> *planLyrics =
+                    [shotPlan[@"generation_lyrics"]
+                        isKindOfClass:[NSArray class]]
+                    ? shotPlan[@"generation_lyrics"] : @[];
+                NSMutableArray<NSString *> *usedPlanLyrics =
+                    [NSMutableArray array];
+                NSInteger modelPromptCount =
+                    (NSInteger)promptsToGenerate.count;
+                for (NSUInteger i = 0;
+                     i < planPrompts.count && planBudget > 0; i++) {
+                    NSString *lyric = i < planLyrics.count
+                        ? planLyrics[i] : @"";
+                    BOOL alreadyPlanned = NO;
+                    for (NSString *planned in promptsToGenerate) {
+                        if (lyric.length &&
+                            [planned containsString:lyric]) {
+                            alreadyPlanned = YES;
+                            break;
+                        }
+                    }
+                    if (alreadyPlanned) continue;
+                    [promptsToGenerate addObject:planPrompts[i]];
+                    [usedPlanLyrics addObject:lyric];
+                    synthesizedSceneCount++;
+                    planBudget--;
+                }
+                inputLog[@"shot_plan_generation_lyrics"] =
+                    usedPlanLyrics;
+                inputLog[@"synthesized_scene_count"] =
+                    @(synthesizedSceneCount);
+                inputLog[@"generate_prompts_used"] =
+                    [promptsToGenerate copy];
+                NSMutableArray *promptSources = [NSMutableArray array];
+                for (NSInteger i = 0;
+                     i < (NSInteger)promptsToGenerate.count; i++) {
+                    [promptSources addObject:
+                        i < modelPromptCount ? @"model" : @"synthesized"];
+                }
+                inputLog[@"generate_prompt_sources"] = promptSources;
+                if (promptsToGenerate.count) {
+                    inputLog[@"generate_prompt_suffix"] =
+                        kEZMusicVideoPromptSuffix;
+                    inputLog[@"generated_image_model"] =
+                        kEZMusicVideoImageModel;
+                    inputLog[@"generated_image_quality"] =
+                        kEZMusicVideoImageQuality;
+                    inputLog[@"generated_image_size"] =
+                        kEZMusicVideoImageSize;
+                    inputLog[@"generated_image_format"] =
+                        kEZMusicVideoImageFormat;
+                    inputLog[@"generated_image_background"] =
+                        kEZMusicVideoImageBackground;
+                    inputLog[@"generated_image_moderation"] =
+                        kEZMusicVideoImageModeration;
+                    inputLog[@"generated_image_complexity"] =
+                        kEZMusicVideoImageComplexity;
+                    inputLog[@"generated_gif_frame_count"] =
+                        @(kEZMusicVideoGIFrameCount);
+                    inputLog[@"generated_gif_frame_duration_ms"] =
+                        @(kEZMusicVideoGIFrameDurationMs);
+                    inputLog[@"generated_processing"] =
+                        @"standard-parallel";
+                }
+                NSInteger planNeeded = [shotPlan[@"needed_cuts"]
+                    respondsToSelector:@selector(integerValue)]
+                    ? [shotPlan[@"needed_cuts"] integerValue] : 0;
+                if (planNeeded >
+                    [inputLog[@"needed_images"] integerValue]) {
+                    inputLog[@"needed_images"] = @(planNeeded);
+                }
+            }
+            if (promptsToGenerate.count) {
+                startGeneration();
+            } else {
+                proceed();
+            }
         }];
+        return;
+    }
+    if (!promptsToGenerate.count) {
+        proceed();
         return;
     }
     // No local track to time yet: at minimum the auth token must be

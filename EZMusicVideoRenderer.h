@@ -3,8 +3,8 @@
 //
 // On-device music-video renderer extracted from the gallery so chat's
 // create_music_video tool and the gallery's Make Music Video flow share
-// one encoder. Sources (stills, GIF/WebP, video clips) never repeat
-// or loop: stills stretch and the last visual holds until the audio ends; stills get a Ken Burns move and animated transitions
+// one encoder. No visual holds longer than about four seconds when
+// another visual exists to cut to; stills get a Ken Burns move and animated transitions
 // (blend / cube / flip / curl-away) run between sources. Output is a
 // 480x854 H.264 MP4 written into the caller's directory (the gallery).
 
@@ -24,16 +24,16 @@ typedef NS_ENUM(NSInteger, EZMusicVideoTransition) {
 
 /// Renders `sourcePaths` (absolute paths) over `audioURL`. The audio
 /// track defines the length, capped at `maxDurationSeconds` when > 0.
-/// `secondsPerImage` <= 0 means the 3-second default (clamped 1-6).
+/// `secondsPerImage` <= 0 means the 3.5-second default (clamped 1-4).
 /// Completion runs on the main queue with the finished MP4 in
 /// `outputDirectory`, or an error with a user-readable message.
 /// Timed timeline entries: @{path, start_seconds, duration_seconds,
 /// source_start_seconds?, lyric?, lyric_start_seconds?,
 /// lyric_end_seconds?, captions?}. Lyric captions render bottom-center
 /// as sung, timed by lyric/caption start/end (absolute song time).
-/// Gaps hold the previous source; a
-/// timeline shorter than the audio stretches its last visual to the
-/// end -- visuals never cycle back to the start.
+/// Gaps hold the previous source up to the four-second ceiling;
+/// a longer hold is subdivided with other visuals from the timeline
+/// rather than stretched to the end of the track.
 + (void)renderWithTimeline:(NSArray<NSDictionary *> *)timeline
                   audioURL:(NSURL *)audioURL
                 transition:(EZMusicVideoTransition)transition
@@ -115,6 +115,23 @@ typedef NS_ENUM(NSInteger, EZMusicVideoTransition) {
 /// preparedSegments from the preflight to reuse its timing; pass nil
 /// to prepare timing here. A visual is never redistributed onto a
 /// lyric line it does not illustrate.
+/// Whole-video shot plan, built from timed lyric segments BEFORE
+/// any paid scene generation: the track is cut into slots of about
+/// 3.5 seconds (never over four), each slot is matched to the most
+/// relevant existing visual (picked/generated first, then gallery
+/// stills, GIFs and video snippets by summary/tag match to the line
+/// sung in that slot), and slots no existing visual honestly covers
+/// come back as generation prompts for their exact lyric moment,
+/// spread across the song and capped at generationBudget. Returns
+/// @{slots, generation_prompts, generation_lyrics, needed_cuts,
+/// covered_cuts, uncovered_cuts}. A supplied timeline's cuts count
+/// as coverage, so a dense supplied timeline asks for nothing.
++ (NSDictionary *)shotPlanForSegments:(NSArray<NSDictionary *> *)segments
+                             duration:(double)duration
+                       preferredPaths:(NSArray<NSString *> *)preferredPaths
+                         descriptions:(nullable NSDictionary<NSString *, NSString *> *)descriptions
+                     suppliedTimeline:(nullable NSArray<NSDictionary *> *)suppliedTimeline
+                     generationBudget:(NSInteger)generationBudget;
 + (void)planTimelineForAudioURL:(NSURL *)audioURL
                  preferredPaths:(NSArray<NSString *> *)preferredPaths
                    descriptions:(nullable NSDictionary<NSString *, NSString *> *)descriptions
