@@ -643,13 +643,22 @@ static NSString *DMComma(NSInteger v) {
     BOOL big = payout > 0 && [BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:bet];
     if (big || DMBool(result[@"is_jackpot"])) [self.winGIF captureCelebration];
 
-    // Hold further spins while a count-up is on screen.
+    // Every payout gets the shared WINNER count-up the other machines
+    // show. A free-spins award carries its own titled count-up instead,
+    // so the two never stack. Hold further spins while a big-win or
+    // bonus count-up is on screen; an ordinary win's count-up does not
+    // block SPIN, which finishes and dismisses it.
     NSTimeInterval hold = 0;
     if (awarded) hold = [self showCountUp:[NSString stringWithFormat:DMString(@"BRSlot.Diamond.BonusTitle", @"%ld FREE SPINS"), (long)awarded] amount:payout];
-    else if (big) hold = [BRSlotChrome winCountUpDurationForAmount:payout] + 2.1;
+    else if (payout > 0) {
+        [BRSlotChrome presentWinCountUpInView:self.view overView:self.machineView title:NSLocalizedString(@"BRSlot.Win.Winner", nil) amount:payout];
+        if (big) hold = [BRSlotChrome winCountUpDurationForAmount:payout] + 2.1;
+    }
     if (bonusOver && total > 0) {
+        // Let this spin's own count-up land before the haul replaces it.
         NSTimeInterval wait = hold;
-        hold += [BRSlotChrome winCountUpDurationForAmount:total] + 2.1;
+        if (!wait && payout > 0 && !awarded) wait = [BRSlotChrome winCountUpDurationForAmount:payout] + .75;
+        hold = wait + [BRSlotChrome winCountUpDurationForAmount:total] + 2.1;
         DMAfter(wait, ^{ if (self.view.window) [self showCountUp:DMString(@"BRSlot.Diamond.BonusDone", @"BONUS HAUL") amount:total]; });
     }
     self.showingBigWin = hold > 0;
@@ -661,7 +670,9 @@ static NSString *DMComma(NSInteger v) {
     if (hold > 0) {
         DMAfter(MAX(hold, lineTime), ^{ self.showingBigWin = NO; [self updateControls]; [self scheduleNextSpin]; });
     } else {
-        DMAfter(lineTime, ^{ if (self.celebrationID == celebration) [self scheduleNextSpin]; });
+        // Automatic spins still let an ordinary count-up finish landing.
+        NSTimeInterval countTime = payout > 0 ? [BRSlotChrome winCountUpDurationForAmount:payout] : 0;
+        DMAfter(MAX(lineTime, countTime), ^{ if (self.celebrationID == celebration) [self scheduleNextSpin]; });
     }
     if (balance < self.betCoins && self.freeSpins == 0) {
         [self stopAutoSpin];
