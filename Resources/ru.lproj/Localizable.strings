@@ -3018,7 +3018,7 @@
 "EZMusicVideo.NoImages" = "Не удалось найти эти изображения для музыкального видео. Прикрепите изображения или выберите из галереи и попросите снова.";
 "EZMusicVideo.NoAudio" = "Подходящая аудиодорожка не прикреплена и не найдена. Прикрепите аудиофайл, выберите песню из библиотеки или попросите сгенерировать музыку.";
 "EZMusicVideo.GeneratingMusic" = "[Система: Генерируется музыка для видео (около %ld монет)…]";
-"EZMusicVideo.GeneratingImages" = "[System: Создание недостающих изображений для видео: %ld…]";
+"EZMusicVideo.GeneratingImages" = "[System: Создание анимированных сцен для видео: %ld…]";
 "EZMusicVideo.Play" = "Воспроизвести музыкальное видео";
 "EZMusicVideo.Share" = "Поделиться музыкальным видео";
 "EZMusicVideo.SavedInGallery" = "Сохранено в галерее";
@@ -3137,6 +3137,8 @@
 "EZChordGuide.AnalyzeFailed" = "Could not read that audio. Try an m4a, mp3, or wav file.";
 "EZChordGuide.Transcribing" = "Transcribing lyrics…";
 "EZChordGuide.Done" = "Выберите или запишите песню. Аккорды определяются на этом устройстве.";
+"EZChordGuide.PreparingMIDI" = "Подготовка руководства и MIDI…";
+"EZChordGuide.MIDIExportNote" = "Экспорт включает базовый MIDI-файл с найденными нотами и барабанами. Это прототип расшифровки — исправляйте на слух.";
 "EZChordGuide.Recorded" = "Recording saved — tap Make My Guide.";
 "EZChordGuide.Recording" = "Recording… tap Record again to stop.";
 "EZChordGuide.MicDenied" = "Microphone permission is off for EZCompleteAI in Settings.";

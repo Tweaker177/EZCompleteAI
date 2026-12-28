@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "ไม่พบรูปภาพเหล่านั้นสำหรับมิวสิกวิดีโอ แนบรูปหรือเลือกจากแกลเลอรีแล้วขออีกครั้ง";
 "EZMusicVideo.NoAudio" = "ไม่มีแทร็กเสียงที่ใช้ได้แนบมาหรือพบ แนบไฟล์เสียง เลือกเพลงจากคลัง หรือขอให้สร้างเพลง";
 "EZMusicVideo.GeneratingMusic" = "[ระบบ: กำลังสร้างเพลงสำหรับวิดีโอ (ประมาณ %ld เหรียญ)…]";
-"EZMusicVideo.GeneratingImages" = "[System: กำลังสร้างภาพที่ขาด %ld ภาพสำหรับวิดีโอของคุณ…]";
+"EZMusicVideo.GeneratingImages" = "[System: กำลังสร้างฉากแอนิเมชัน %ld ฉากสำหรับวิดีโอของคุณ…]";
 "EZMusicVideo.Play" = "เล่นมิวสิกวิดีโอ";
 "EZMusicVideo.Share" = "แชร์มิวสิกวิดีโอ";
 "EZMusicVideo.SavedInGallery" = "บันทึกในแกลเลอรีแล้ว";
@@ -3122,6 +3122,8 @@
 "EZChordGuide.AnalyzeFailed" = "Could not read that audio. Try an m4a, mp3, or wav file.";
 "EZChordGuide.Transcribing" = "Transcribing lyrics…";
 "EZChordGuide.Done" = "เลือกหรือบันทึกเพลง คอร์ดจะถูกตรวจจับบนอุปกรณ์นี้";
+"EZChordGuide.PreparingMIDI" = "กำลังเตรียมคู่มือและ MIDI…";
+"EZChordGuide.MIDIExportNote" = "การส่งออกมีไฟล์ MIDI พื้นฐานพร้อมโน้ตและกลองที่ตรวจพบ เป็นการถอดเสียงต้นแบบ — แก้ด้วยหูของคุณ";
 "EZChordGuide.Recorded" = "Recording saved — tap Make My Guide.";
 "EZChordGuide.Recording" = "Recording… tap Record again to stop.";
 "EZChordGuide.MicDenied" = "Microphone permission is off for EZCompleteAI in Settings.";
