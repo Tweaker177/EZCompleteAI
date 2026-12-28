@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "म्यूज़िक वीडियो के लिए वे छवियाँ नहीं मिलीं। छवियाँ संलग्न करें या गैलरी से चुनें, फिर फिर पूछें।";
 "EZMusicVideo.NoAudio" = "कोई उपयोग योग्य ऑडियो ट्रैक संलग्न या नहीं मिला। ऑडियो फ़ाइल संलग्न करें, लाइब्रेरी से गाना चुनें, या संगीत बनाने को कहें।";
 "EZMusicVideo.GeneratingMusic" = "[सिस्टम: आपके वीडियो के लिए संगीत बन रहा है (लगभग %ld सिक्के)…]";
-"EZMusicVideo.GeneratingImages" = "[System: आपके वीडियो के लिए %ld गुम छवियाँ बनाई जा रही हैं…]";
+"EZMusicVideo.GeneratingImages" = "[System: आपके वीडियो के लिए %ld एनिमेटेड दृश्य बनाए जा रहे हैं…]";
 "EZMusicVideo.Play" = "म्यूज़िक वीडियो चलाएं";
 "EZMusicVideo.Share" = "म्यूज़िक वीडियो साझा करें";
 "EZMusicVideo.SavedInGallery" = "आपकी गैलरी में सहेजा गया";
@@ -3122,6 +3122,8 @@
 "EZChordGuide.AnalyzeFailed" = "Could not read that audio. Try an m4a, mp3, or wav file.";
 "EZChordGuide.Transcribing" = "Transcribing lyrics…";
 "EZChordGuide.Done" = "गाना चुनें या रिकॉर्ड करें। कॉर्ड इस डिवाइस पर पहचाने जाते हैं।";
+"EZChordGuide.PreparingMIDI" = "गाइड और MIDI तैयार हो रहे हैं…";
+"EZChordGuide.MIDIExportNote" = "निर्यात में पहचाने गए नोट्स और ड्रम वाली बुनियादी MIDI फ़ाइल शामिल है। यह प्रोटोटाइप ट्रांसक्रिप्शन है — कान से ठीक करें।";
 "EZChordGuide.Recorded" = "Recording saved — tap Make My Guide.";
 "EZChordGuide.Recording" = "Recording… tap Record again to stop.";
 "EZChordGuide.MicDenied" = "Microphone permission is off for EZCompleteAI in Settings.";

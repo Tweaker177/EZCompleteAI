@@ -225,6 +225,8 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
             self.messageLabel.numberOfLines = 0;
             self.messageLabel.lineBreakMode = NSLineBreakByWordWrapping;
             self.jackpotBannerLabel.numberOfLines = 0;
+            self.jackpotBannerLabel.adjustsFontSizeToFitWidth = NO;
+            self.jackpotBannerLabel.lineBreakMode = NSLineBreakByWordWrapping;
             self.jackpotBannerLabel.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightBlack];
             self.balanceLabel.textAlignment = NSTextAlignmentCenter;
             self.balanceLabel.numberOfLines = 2;
@@ -256,6 +258,9 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
             self.messageLabel.numberOfLines = 2;
             self.messageLabel.lineBreakMode = NSLineBreakByTruncatingTail;
             self.jackpotBannerLabel.numberOfLines = 1;
+            self.jackpotBannerLabel.adjustsFontSizeToFitWidth = YES;
+            self.jackpotBannerLabel.minimumScaleFactor = .65;
+            self.jackpotBannerLabel.lineBreakMode = NSLineBreakByTruncatingTail;
             self.jackpotBannerLabel.font = [UIFont monospacedSystemFontOfSize:16 weight:UIFontWeightBlack];
             self.balanceLabel.textAlignment = NSTextAlignmentRight;
             self.balanceLabel.numberOfLines = 1;
@@ -289,7 +294,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
         self.machineTrailingConstraint.constant = -inset;
     }
 }
-- (void)viewWillDisappear:(BOOL)animated { [super viewWillDisappear:animated]; [self.jackpotRefreshTimer invalidate]; self.jackpotRefreshTimer = nil; self.autoSpinActive = NO; self.autoSpinToken++; [self clearWinningLineHighlights]; if (self.isMovingFromParentViewController || self.navigationController.isBeingDismissed) { [self.musicPlayer stop]; self.musicPlayer = nil; [self.chatBar stop]; } }
+- (void)viewWillDisappear:(BOOL)animated { [super viewWillDisappear:animated]; [self.jackpotRefreshTimer invalidate]; self.jackpotRefreshTimer = nil; self.autoSpinActive = NO; self.autoSpinToken++; [_winGIF reset]; [self clearWinningLineHighlights]; if (self.isMovingFromParentViewController || self.navigationController.isBeingDismissed) { [self.musicPlayer stop]; self.musicPlayer = nil; [self.chatBar stop]; } }
 
 - (void)buildUI {
     if (self.importedRoomImage) { UIImageView *room = [[UIImageView alloc] initWithImage:self.importedRoomImage]; room.frame = self.view.bounds; room.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; room.contentMode = UIViewContentModeScaleAspectFill; room.alpha = .22; [self.view insertSubview:room atIndex:0]; }
@@ -378,7 +383,7 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
 - (void)backTapped { [self.navigationController popViewControllerAnimated:YES]; }
 
 - (void)refreshBalance { [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) { if (!self.spinning) { self.knownBalance = balance; self.balanceChecked = YES; } self.balanceLabel.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Balance.Value", nil), EZCommaBalance(balance)]; }]; [self refreshProgressiveJackpot]; }
-- (void)refreshProgressiveJackpot { if (!EZAuthManager.shared.isLoggedIn) return; [[EZAuthManager shared] getValidAccessToken:^(NSString *token, NSError *error) { if (!token) return; NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[EZSupabaseURL stringByAppendingString:@"/functions/v1/ez-slot-spin"]]]; r.HTTPMethod = @"POST"; [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"]; [r setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"]; [r setValue:[NSString stringWithFormat:@"Bearer %@", token] forHTTPHeaderField:@"Authorization"]; r.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{ @"action": @"jackpot_status" } options:0 error:nil]; [[[NSURLSession sharedSession] dataTaskWithRequest:r completionHandler:^(NSData *data, NSURLResponse *response, NSError *networkError) { NSDictionary *json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil; dispatch_async(dispatch_get_main_queue(), ^{ id amount = json[@"progressive_jackpot"]; if ([amount isKindOfClass:NSNumber.class] && [amount integerValue] > 0) [self updateProgressiveBanner:[amount integerValue]]; self.freeSpinsRemaining = [json[@"free_spins_remaining"] integerValue]; [self restoreBonusStateIfNeeded]; [self updateFreeSpinsUI]; }); }] resume]; }]; }
+- (void)refreshProgressiveJackpot { if (!EZAuthManager.shared.isLoggedIn) return; [[EZAuthManager shared] getValidAccessToken:^(NSString *token, NSError *error) { if (!token) return; NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[EZSupabaseURL stringByAppendingString:@"/functions/v1/ez-slot-spin"]]]; r.HTTPMethod = @"POST"; [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"]; [r setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"]; [r setValue:[NSString stringWithFormat:@"Bearer %@", token] forHTTPHeaderField:@"Authorization"]; r.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{ @"action": @"jackpot_status" } options:0 error:nil]; [[[NSURLSession sharedSession] dataTaskWithRequest:r completionHandler:^(NSData *data, NSURLResponse *response, NSError *networkError) { NSDictionary *json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil; dispatch_async(dispatch_get_main_queue(), ^{ if (![json isKindOfClass:NSDictionary.class]) return; id amount = json[@"progressive_jackpot"]; if ([amount isKindOfClass:NSNumber.class] && [amount integerValue] > 0) [self updateProgressiveBanner:[amount integerValue]]; id freeSpins = json[@"free_spins_remaining"]; self.freeSpinsRemaining = [freeSpins isKindOfClass:NSNumber.class] ? [freeSpins integerValue] : 0; [self restoreBonusStateIfNeeded]; [self updateFreeSpinsUI]; }); }] resume]; }]; }
 
 #pragma mark Bonus bet-shape persistence
 

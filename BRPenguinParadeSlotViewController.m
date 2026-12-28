@@ -588,6 +588,7 @@ static UIImage *PGSnowImage(void) {
     if (self.isMovingFromParentViewController || self.isBeingDismissed) {
         _leaving = YES;
         _autoSpin = NO;
+        [_winGIF reset];
         _epoch++;
         [self stopPenguinWalk];
         [self.audio shutdown];

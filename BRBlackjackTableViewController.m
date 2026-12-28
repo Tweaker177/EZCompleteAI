@@ -300,19 +300,32 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 - (void)setVoiceEnabled:(BOOL)voiceEnabled {
     if (_voiceEnabled && !voiceEnabled) {
-        BOOL wasPlayingClip = _player != nil;
+        // _player outlives a finished clip, so its presence alone
+        // does not mean a clip is playing: muting during Apple
+        // voice (or the breath after a clip) used to advance the
+        // queue a second time and drop a call / mark idle mid-call.
+        BOOL wasPlayingClip = _player.isPlaying;
+        BOOL wasSpeaking = _appleVoice.isSpeaking;
         [_player stop];
         _player = nil;
+        if (wasSpeaking) _ignoreSpeechCallback = YES;
         [_appleVoice stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
         _voiceEnabled = voiceEnabled;
-        if (wasPlayingClip && _busy && !_stopped) {
+        if (wasSpeaking && _busy && !_stopped) {
+            // Do not rely on the cancel callback whose absence is
+            // exactly what the speech watchdog exists for; advance
+            // now and ignore that callback if it does arrive.
+            _callGeneration += 1;
+            if (self.speakingHandler) self.speakingHandler(NO);
+            [self playNextCallAfter:0.3];
+        } else if (wasPlayingClip && _busy && !_stopped) {
             // Stopping a player never calls its delegate, so without this
             // the announcer stayed busy forever after muting mid-clip --
             // and while it is busy the table holds every new same-phase
             // state behind it, so the screen froze at the last shown
             // state. Advance past the cut clip; the rest of the call
-            // plays out as silent captions. (Apple-voice speech needs
-            // no help here: its cancel callback advances the queue.)
+            // plays out as silent captions.
+            _callGeneration += 1;
             _currentIndex += 1;
             [self playCurrentKey];
         }
@@ -550,6 +563,7 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 - (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
     if (player != _player) return;
+    _player = nil;
     _callGeneration += 1; // the watchdog for this clip is done
     _currentIndex += 1;
     [self playCurrentKey];

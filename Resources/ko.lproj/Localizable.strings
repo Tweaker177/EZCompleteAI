@@ -3018,7 +3018,7 @@
 "EZMusicVideo.NoImages" = "뮤직비디오용 이미지를 찾지 못했습니다. 이미지를 첨부하거나 갤러리에서 선택한 뒤 다시 요청하세요.";
 "EZMusicVideo.NoAudio" = "사용 가능한 오디오 트랙이 첨부되거나 발견되지 않았습니다. 오디오 파일을 첨부하거나 라이브러리에서 곡을 선택하거나 음악 생성을 요청하세요.";
 "EZMusicVideo.GeneratingMusic" = "[시스템: 비디오용 음악 생성 중 (약 %ld코인)…]";
-"EZMusicVideo.GeneratingImages" = "[System: 동영상에 부족한 이미지 %ld장을 생성 중…]";
+"EZMusicVideo.GeneratingImages" = "[System: 동영상용 애니메이션 장면 %ld개를 생성 중…]";
 "EZMusicVideo.Play" = "뮤직비디오 재생";
 "EZMusicVideo.Share" = "뮤직비디오 공유";
 "EZMusicVideo.SavedInGallery" = "갤러리에 저장됨";
@@ -3137,6 +3137,8 @@
 "EZChordGuide.AnalyzeFailed" = "Could not read that audio. Try an m4a, mp3, or wav file.";
 "EZChordGuide.Transcribing" = "Transcribing lyrics…";
 "EZChordGuide.Done" = "곡을 선택하거나 녹음하세요. 코드는 이 기기에서 감지됩니다.";
+"EZChordGuide.PreparingMIDI" = "가이드와 MIDI 준비 중…";
+"EZChordGuide.MIDIExportNote" = "내보내기에는 감지된 음과 드럼이 담긴 기본 MIDI 파일이 포함됩니다. 프로토타입 채보이니 귀로 수정하세요.";
 "EZChordGuide.Recorded" = "Recording saved — tap Make My Guide.";
 "EZChordGuide.Recording" = "Recording… tap Record again to stop.";
 "EZChordGuide.MicDenied" = "Microphone permission is off for EZCompleteAI in Settings.";

@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "لم أجد تلك الصور للفيديو الموسيقي. أرفق صورًا أو اختر من المعرض ثم اسأل مجددًا.";
 "EZMusicVideo.NoAudio" = "لم يتم إرفاق مسار صوتي صالح أو العثور عليه. أرفق ملفًا صوتيًا أو اختر أغنية من مكتبتك أو اطلب توليد الموسيقى.";
 "EZMusicVideo.GeneratingMusic" = "[النظام: جارٍ توليد موسيقى لفيديوك (حوالي %ld عملة)…]";
-"EZMusicVideo.GeneratingImages" = "[System: جارٍ إنشاء %ld صورة مفقودة للفيديو…]";
+"EZMusicVideo.GeneratingImages" = "[System: جارٍ إنشاء %ld مشهد متحرك للفيديو…]";
 "EZMusicVideo.Play" = "تشغيل الفيديو الموسيقي";
 "EZMusicVideo.Share" = "مشاركة الفيديو الموسيقي";
 "EZMusicVideo.SavedInGallery" = "محفوظ في معرضك";
@@ -3122,6 +3122,8 @@
 "EZChordGuide.AnalyzeFailed" = "Could not read that audio. Try an m4a, mp3, or wav file.";
 "EZChordGuide.Transcribing" = "Transcribing lyrics…";
 "EZChordGuide.Done" = "اختر أغنية أو سجّلها. يتم اكتشاف الأوتار على هذا الجهاز.";
+"EZChordGuide.PreparingMIDI" = "جارٍ تجهيز الدليل وملف MIDI…";
+"EZChordGuide.MIDIExportNote" = "يتضمن التصدير ملف MIDI أساسيًا بالنغمات والطبول المكتشفة. إنه نسخ تجريبي — صحّحه بسمعك.";
 "EZChordGuide.Recorded" = "Recording saved — tap Make My Guide.";
 "EZChordGuide.Recording" = "Recording… tap Record again to stop.";
 "EZChordGuide.MicDenied" = "Microphone permission is off for EZCompleteAI in Settings.";
