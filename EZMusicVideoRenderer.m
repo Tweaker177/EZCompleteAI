@@ -1344,6 +1344,47 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         }] resume];
 }
 
+/// Audio bytes Whisper can actually accept for lyric timing. A song
+/// attached as a WAV routinely exceeds Whisper's upload ceiling, and
+/// returning no timing for it left the planned timeline empty and the
+/// video on uniform cuts with no captions. Oversized or unsupported
+/// audio is converted to M4A first; only a conversion failure (or a
+/// converted file still over the ceiling) yields nil.
++ (void)ez_whisperAudioForURL:(NSURL *)audioURL
+                   completion:(void (^)(NSData * _Nullable, NSString *))completion {
+    static NSUInteger const kEZWhisperUploadCeiling = 24 * 1024 * 1024;
+    NSSet<NSString *> *accepted = [NSSet setWithArray:@[
+        @"flac", @"m4a", @"mp3", @"mp4", @"mpeg",
+        @"mpga", @"oga", @"ogg", @"wav", @"webm"]];
+    NSNumber *size = nil;
+    [audioURL getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
+    if (size && size.unsignedLongLongValue <= kEZWhisperUploadCeiling &&
+        [accepted containsObject:audioURL.pathExtension.lowercaseString]) {
+        NSData *data = [NSData dataWithContentsOfURL:audioURL];
+        completion(data.length ? data : nil,
+                   audioURL.lastPathComponent ?: @"track.m4a");
+        return;
+    }
+    AVAssetExportSession *export = [[AVAssetExportSession alloc]
+        initWithAsset:[AVAsset assetWithURL:audioURL]
+           presetName:AVAssetExportPresetAppleM4A];
+    if (!export) { completion(nil, @"track.m4a"); return; }
+    NSString *name = [NSString stringWithFormat:@"ez-whisper-timing-%@.m4a",
+        NSUUID.UUID.UUIDString];
+    NSURL *outURL = [NSURL fileURLWithPath:
+        [NSTemporaryDirectory() stringByAppendingPathComponent:name]];
+    export.outputURL = outURL;
+    export.outputFileType = AVFileTypeAppleM4A;
+    [export exportAsynchronouslyWithCompletionHandler:^{
+        NSData *data = export.status == AVAssetExportSessionStatusCompleted
+            ? [NSData dataWithContentsOfURL:outURL] : nil;
+        [[NSFileManager defaultManager] removeItemAtURL:outURL error:nil];
+        completion(data.length && data.length <= kEZWhisperUploadCeiling
+                       ? data : nil,
+                   name);
+    }];
+}
+
 + (NSArray<NSDictionary *> *)ez_segmentsFromLyrics:(NSString *)lyrics {
     NSMutableArray *segments = [NSMutableArray array];
     NSRegularExpression *regex = [NSRegularExpression
@@ -2213,15 +2254,16 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                          duration:duration completion:mainCompletion];
         return;
     }
-    NSData *audioData = audioURL ? [NSData dataWithContentsOfURL:audioURL] : nil;
-    // Whisper's upload ceiling; longer tracks fall back to uniform cuts.
-    if (!audioData.length || audioData.length > 24 * 1024 * 1024) { mainCompletion(nil); return; }
-    NSDictionary *body = @{
-        @"audio_b64": [audioData base64EncodedStringWithOptions:0],
-        @"filename": audioURL.lastPathComponent ?: @"track.m4a",
-        @"timestamps": @YES,
-    };
-    [self ez_post:@"ez-whisper" body:body completion:^(NSDictionary *json) {
+    if (!audioURL) { mainCompletion(nil); return; }
+    [self ez_whisperAudioForURL:audioURL
+                     completion:^(NSData *audioData, NSString *filename) {
+        if (!audioData.length) { mainCompletion(nil); return; }
+        NSDictionary *body = @{
+            @"audio_b64": [audioData base64EncodedStringWithOptions:0],
+            @"filename": filename ?: @"track.m4a",
+            @"timestamps": @YES,
+        };
+        [self ez_post:@"ez-whisper" body:body completion:^(NSDictionary *json) {
         NSArray *raw = [json[@"segments"] isKindOfClass:[NSArray class]] ? json[@"segments"] : nil;
         NSMutableArray *timed = [NSMutableArray array];
         for (id segmentValue in raw) {
@@ -2247,6 +2289,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         [self ez_planWithSegments:segments candidates:candidates
                       absoluteMap:absoluteMap preferredPaths:preferredRelative
                          duration:duration completion:mainCompletion];
+        }];
     }];
 }
 
