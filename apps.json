@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.67",
+          "buildVersion": "7.2.67",
+          "date": "2026-12-28",
+          "localizedDescription": "## What's Changed\n* Add basic audio-to-MIDI export to Chord Guide by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/828\n* Commit review fixes for #824-#827 by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/829\n* Blackjack: announcer can never stay busy forever and freeze the table by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/830\n* Music video: few animated GIF scenes, lyric-first, no slideshow filler by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/831\n* Wrap chat title to a second line instead of truncating by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/832\n* Chord Guide: align pasted lyrics to the audio, not spread from the first chord by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/833\n* Classic slots: static jackpot where the balance was, balance above the top-right reel by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/834\n* build.sh: resume and package-only modes by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/836\n* Remove unused Safari drawing helpers by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/837\n* Chord Guide: Play Along timer and scrubber by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/838\n* Restore the 7.2.50 big-win replay on every machine by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/839\n* Chord Guide: choose guitar voicings by hand movement, not E shape by default by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/840\n* Commit review 828-840 fixes by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/841\n* Chord Guide: assign lyric lines to chord slots and label the intro by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/843\n* Nitro Rally VIP by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/844\n* Nitro Rally VIP: label the machine VIP in gold by @Tweaker177 in https://github.com/Tweaker177/EZCom…",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.68/EZCompleteUI-7.2.67-release.ipa",
+          "size": 18376749,
+          "sha256": "7eb25c479938daf42be9ab2854cb58d2dfa2aa8f7f860742e1f1ee9516f6a1b4",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.66",
           "buildVersion": "7.2.66",
           "date": "2026-12-26",
