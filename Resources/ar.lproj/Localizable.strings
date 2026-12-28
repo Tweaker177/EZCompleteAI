@@ -3182,3 +3182,6 @@
 "EZChordGuide.RecordSavedTo" = "تم الحفظ في recorded_audio/%@ · %@";
 "EZChordGuide.RecordFailed" = "تعذر بدء التسجيل. تحقق من إذن الميكروفون وحاول مرة أخرى.";
 "EZChordGuide.UntitledRecording" = "تسجيل بدون عنوان";
+"EZChordGuide.IntroRepeat" = "المقدمة — اعزف هذه الأوتار %ld مرات: %@";
+"EZChordGuide.IntroChords" = "المقدمة: %@";
+"EZChordGuide.AligningLyrics" = "جارٍ محاذاة كلمات الأغنية…";

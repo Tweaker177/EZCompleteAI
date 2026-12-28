@@ -3182,3 +3182,6 @@
 "EZChordGuide.RecordSavedTo" = "บันทึกไปที่ recorded_audio/%@ · %@ แล้ว";
 "EZChordGuide.RecordFailed" = "เริ่มบันทึกไม่ได้ ตรวจสอบสิทธิ์ไมโครโฟนแล้วลองอีกครั้ง";
 "EZChordGuide.UntitledRecording" = "บันทึกเสียงไม่มีชื่อ";
+"EZChordGuide.IntroRepeat" = "อินโทร — เล่นคอร์ดเหล่านี้ %ld ครั้ง: %@";
+"EZChordGuide.IntroChords" = "อินโทร: %@";
+"EZChordGuide.AligningLyrics" = "กำลังจัดเนื้อเพลงให้ตรง…";

@@ -3197,3 +3197,6 @@
 "EZChordGuide.RecordSavedTo" = "已儲存到 recorded_audio/%@ · %@";
 "EZChordGuide.RecordFailed" = "無法開始錄音。請檢查麥克風權限後重試。";
 "EZChordGuide.UntitledRecording" = "未命名錄音";
+"EZChordGuide.IntroRepeat" = "前奏 — 把這些和弦彈 %ld 遍：%@";
+"EZChordGuide.IntroChords" = "前奏：%@";
+"EZChordGuide.AligningLyrics" = "正在對齊歌詞…";

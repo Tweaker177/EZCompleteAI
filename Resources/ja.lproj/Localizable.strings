@@ -3182,3 +3182,6 @@
 "EZChordGuide.RecordSavedTo" = "recorded_audio/%@ · %@ に保存しました";
 "EZChordGuide.RecordFailed" = "録音を開始できませんでした。マイクの許可を確認して、もう一度お試しください。";
 "EZChordGuide.UntitledRecording" = "無題の録音";
+"EZChordGuide.IntroRepeat" = "イントロ — このコードを%ld回弾く: %@";
+"EZChordGuide.IntroChords" = "イントロ: %@";
+"EZChordGuide.AligningLyrics" = "歌詞を合わせています…";

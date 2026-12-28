@@ -3197,3 +3197,6 @@
 "EZChordGuide.RecordSavedTo" = "Tersimpan di recorded_audio/%@ · %@";
 "EZChordGuide.RecordFailed" = "Perekaman tidak dapat dimulai. Periksa izin mikrofon lalu coba lagi.";
 "EZChordGuide.UntitledRecording" = "Rekaman Tanpa Judul";
+"EZChordGuide.IntroRepeat" = "Intro — mainkan akor ini %ld kali: %@";
+"EZChordGuide.IntroChords" = "Intro: %@";
+"EZChordGuide.AligningLyrics" = "Menyelaraskan lirik…";

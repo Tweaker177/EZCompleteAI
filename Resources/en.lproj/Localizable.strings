@@ -3198,3 +3198,6 @@
 "EZChordGuide.RecordSavedTo" = "Saved to recorded_audio/%@ · %@";
 "EZChordGuide.RecordFailed" = "Recording could not start. Check microphone permission and try again.";
 "EZChordGuide.UntitledRecording" = "Untitled Recording";
+"EZChordGuide.IntroRepeat" = "Intro — play these chords %ld times: %@";
+"EZChordGuide.IntroChords" = "Intro: %@";
+"EZChordGuide.AligningLyrics" = "Aligning lyrics…";

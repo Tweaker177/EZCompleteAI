@@ -3197,3 +3197,6 @@
 "EZChordGuide.RecordSavedTo" = "Сохранено в recorded_audio/%@ · %@";
 "EZChordGuide.RecordFailed" = "Не удалось начать запись. Проверьте разрешение на микрофон и попробуйте снова.";
 "EZChordGuide.UntitledRecording" = "Запись без названия";
+"EZChordGuide.IntroRepeat" = "Вступление — сыграйте эти аккорды %ld раз: %@";
+"EZChordGuide.IntroChords" = "Вступление: %@";
+"EZChordGuide.AligningLyrics" = "Выравнивание текста…";

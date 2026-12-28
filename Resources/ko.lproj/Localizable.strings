@@ -3197,3 +3197,6 @@
 "EZChordGuide.RecordSavedTo" = "recorded_audio/%@ · %@에 저장됨";
 "EZChordGuide.RecordFailed" = "녹음을 시작할 수 없습니다. 마이크 권한을 확인하고 다시 시도하세요.";
 "EZChordGuide.UntitledRecording" = "제목 없는 녹음";
+"EZChordGuide.IntroRepeat" = "인트로 — 이 코드를 %ld번 연주: %@";
+"EZChordGuide.IntroChords" = "인트로: %@";
+"EZChordGuide.AligningLyrics" = "가사 맞추는 중…";
