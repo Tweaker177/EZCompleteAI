@@ -2591,6 +2591,11 @@
 "BRSlot.Picker.SafariVIP.LockedDetail" = "Заблокировано — VIP-автоматы открываются на Silver: 50 000 VIP-очков.";
 "BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver и выше";
 "BRSlot.Picker.SafariVIP.LockedMessage" = "VIP-автоматы открываются при 50 000 VIP-очков. У вас %@.";
+"BRSlot.Picker.NitroVIP.Title" = "Nitro Rally VIP";
+"BRSlot.Picker.NitroVIP.Detail" = "Ралли, первый класс. Ставки до 275 на линию и более щедрые выплаты по линиям для Silver и выше.";
+"BRSlot.Picker.NitroVIP.LockedDetail" = "Заблокировано — VIP-автоматы открываются на Silver: 50 000 VIP-очков.";
+"BRSlot.Picker.NitroVIP.LockedTitle" = "VIP — Silver и выше";
+"BRSlot.Picker.NitroVIP.LockedMessage" = "VIP-автоматы открываются при 50 000 VIP-очков. У вас %@.";
 "BRSlot.LG.Pays.Hat" = "Скаттер · 3 = 5–8 бесплатных вращений · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× ставка на линию)";
 "BRSlot.LG.Pays" = "ВЫПЛАТЫ";

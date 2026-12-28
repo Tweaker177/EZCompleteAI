@@ -2578,6 +2578,11 @@
 "BRSlot.Picker.SafariVIP.LockedDetail" = "Verrouillé — les machines VIP s'ouvrent à Silver : 50 000 points VIP.";
 "BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver et plus";
 "BRSlot.Picker.SafariVIP.LockedMessage" = "Les machines VIP se débloquent à 50 000 points VIP. Vous avez %@.";
+"BRSlot.Picker.NitroVIP.Title" = "Nitro Rally VIP";
+"BRSlot.Picker.NitroVIP.Detail" = "Le rallye, en première classe. Mises jusqu'à 275 par ligne et gains par ligne plus élevés pour Silver et plus.";
+"BRSlot.Picker.NitroVIP.LockedDetail" = "Verrouillé — les machines VIP s'ouvrent à Silver : 50 000 points VIP.";
+"BRSlot.Picker.NitroVIP.LockedTitle" = "VIP — Silver et plus";
+"BRSlot.Picker.NitroVIP.LockedMessage" = "Les machines VIP se débloquent à 50 000 points VIP. Vous avez %@.";
 "BRSlot.LG.Pays.Hat" = "Scatter · 3 = 5–8 tours gratuits · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× mise par ligne)";
 "BRSlot.LG.Pays" = "GAINS";
