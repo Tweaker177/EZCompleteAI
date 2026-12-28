@@ -13,6 +13,7 @@
 // All art and sound are generated in code (BRLuckyGatArt / Audio).
 
 #import "BRLuckyGatSlotViewController.h"
+#import "BRGameArtStore.h"
 #import "helpers.h"
 #import "BRSlotChatBar.h"
 #import "BRWinGIFRecorder.h"
@@ -202,12 +203,9 @@ static UIView *LGCardBackdrop(UIView *host) {
     static BOOL backdropImageLoaded;
     UIImage *image = cachedBackdropImage;
     if (!backdropImageLoaded) {
-    backdropImageLoaded = YES;
-    NSString *path = [NSBundle.mainBundle pathForResource:@"gat.jpg" ofType:@"b64" inDirectory:@"PickerArt"];
-    NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
-    NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-    image = data.length ? [UIImage imageWithData:data] : nil;
+    image = [BRGameArtStore imageNamed:@"gat"];
     if (!image) return nil;
+    backdropImageLoaded = YES;
     // Blur via the shared helper: iOS 15 must not create a
     // CIContext here (GLContext segfault on A9 hardware).
     image = EZBlurredBackdropImage(image) ?: image;

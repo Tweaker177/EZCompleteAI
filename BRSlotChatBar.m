@@ -14,6 +14,7 @@
 //     of the lounge host's.
 
 #import "BRSlotChatBar.h"
+#import "BRGameArtStore.h"
 #import "helpers.h"
 #import "EZAuthManager.h"
 #import "EZSupabaseConfig.h"
@@ -90,10 +91,7 @@ static UIImage *BRChatBundledArtImage(NSString *name) {
     if (cache[name]) return cache[name];
     UIImage *image = [UIImage imageNamed:name];
     if (!image) {
-        NSString *path = [[NSBundle mainBundle] pathForResource:name ofType:@"b64"];
-        NSData *encoded = path ? [NSData dataWithContentsOfFile:path] : nil;
-        NSData *jpeg = encoded ? [[NSData alloc] initWithBase64EncodedData:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-        image = jpeg ? [UIImage imageWithData:jpeg] : nil;
+        image = [BRGameArtStore imageNamed:name];
     }
     if (image) cache[name] = image;
     return image;

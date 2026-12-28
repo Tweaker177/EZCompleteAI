@@ -6,6 +6,7 @@
 // friendly alien, a spiral galaxy (top pay) and the golden warp star scatter.
 
 #import "BRStarlightOdysseyArt.h"
+#import "BRGameArtStore.h"
 
 #pragma mark - Drawing helpers
 
@@ -524,13 +525,11 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
     NSNumber *key = @(symbol);
     @synchronized (BundledSymbolImages) {
         id cached = BundledSymbolImages[key];
-        if (cached) return cached == [NSNull null] ? nil : cached;
-        NSString *resource = [NSString stringWithFormat:@"starlight-%@.jpg", names[symbol]];
-        NSString *path = [NSBundle.mainBundle pathForResource:resource ofType:@"b64" inDirectory:@"PickerArt"];
-        NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
-        NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-        UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
-        BundledSymbolImages[key] = image ?: [NSNull null];
+        if ([cached isKindOfClass:[UIImage class]]) return cached;
+        UIImage *image = [BRGameArtStore imageNamed:[NSString stringWithFormat:@"starlight-%@", names[symbol]]];
+        // A miss is not cached: the art may still be downloading on
+        // first play, and the next render picks it up once it lands.
+        if (image) BundledSymbolImages[key] = image;
         return image;
     }
 }

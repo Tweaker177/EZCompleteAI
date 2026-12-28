@@ -69,6 +69,7 @@
 //     haptics use total stake (both hands) so doubles and splits are correct.
 
 #import "BRBlackjackTableViewController.h"
+#import "BRGameArtStore.h"
 #import "helpers.h"
 #import <AVFoundation/AVFoundation.h>
 #import "BRBlackjackAPI.h"
@@ -90,10 +91,7 @@ static UIView *BRBlackjackTableBackdrop(NSString *name) {
     dispatch_once(&once, ^{ cache = [NSMutableDictionary dictionary]; });
     UIImage *image = cache[name];
     if (!image) {
-        NSString *path = [NSBundle.mainBundle pathForResource:[name stringByAppendingString:@".jpg"] ofType:@"b64" inDirectory:@"PickerArt"];
-        NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
-        NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-        image = data.length ? [UIImage imageWithData:data] : nil;
+        image = [BRGameArtStore imageNamed:name];
         if (!image) return nil;
         // Blur via the shared helper: iOS 15 must not create a
         // CIContext here (GLContext segfault on A9 hardware).
@@ -162,17 +160,10 @@ static NSString *BRBlackjackSuitText(NSInteger cardID) {
     return suits[(NSUInteger)(cardID / 13) % 4];
 }
 
-/// The EZ card back art, decoded once from its bundled .b64.
+/// The EZ card back art, via the game art store (bundled, cached on
+/// disk, or downloaded on first use).
 static UIImage *BRBlackjackCardBackImage(void) {
-    static UIImage *image;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSString *path = [NSBundle.mainBundle pathForResource:@"cardback.jpg" ofType:@"b64" inDirectory:@"PickerArt"];
-        NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
-        NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-        image = data.length ? [UIImage imageWithData:data] : nil;
-    });
-    return image;
+    return [BRGameArtStore imageNamed:@"cardback"];
 }
 
 /// A small white playing card. cardID < 0 draws the face-down hole card.

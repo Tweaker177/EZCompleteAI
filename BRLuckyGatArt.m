@@ -7,6 +7,7 @@
 // card back.
 
 #import "BRLuckyGatArt.h"
+#import "BRGameArtStore.h"
 #import "BRLuckyGatDraw.h"
 
 static void LGDrawGlyph(NSString *text, CGRect rect, CGFloat size, UIColor *color) {
@@ -51,10 +52,7 @@ static UIImage *LGTileImage(LGSymbol symbol) {
     NSString *key = [@"tile-" stringByAppendingString:name];
     UIImage *cached = [LGArtCache() objectForKey:key];
     if (cached) return cached;
-    NSString *path = [[NSBundle mainBundle] pathForResource:name ofType:@"b64"];
-    NSData *encoded = path ? [NSData dataWithContentsOfFile:path] : nil;
-    NSData *jpg = encoded ? [[NSData alloc] initWithBase64EncodedData:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-    UIImage *image = jpg ? [UIImage imageWithData:jpg] : nil;
+    UIImage *image = [BRGameArtStore imageNamed:name];
     if (image) [LGArtCache() setObject:image forKey:key];
     return image;
 }

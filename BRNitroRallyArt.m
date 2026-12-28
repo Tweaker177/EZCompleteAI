@@ -6,6 +6,7 @@
 // (single cell and stretched multi-reel blocks) and the nitro scatter.
 
 #import "BRNitroRallyArt.h"
+#import "BRGameArtStore.h"
 
 #pragma mark - Drawing helpers
 
@@ -629,15 +630,11 @@ static UIImage *BundledSymbolImage(NRSymbol symbol) {
     NSNumber *key = @(symbol);
     @synchronized (images) {
         id cached = images[key];
-        if (cached) return cached == [NSNull null] ? nil : cached;
-        NSString *resource = [NSString stringWithFormat:@"nitro-%@.jpg", names[symbol]];
-        NSString *path = [NSBundle.mainBundle pathForResource:resource ofType:@"b64" inDirectory:@"PickerArt"];
-        NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
-        NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-        UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
-        // Cache the miss too: a missing/corrupt asset falls back to the
-        // drawn symbol once, not with a disk read + decode per reel cell.
-        images[key] = image ?: [NSNull null];
+        if ([cached isKindOfClass:[UIImage class]]) return cached;
+        UIImage *image = [BRGameArtStore imageNamed:[NSString stringWithFormat:@"nitro-%@", names[symbol]]];
+        // A miss is not cached: the art may still be downloading on
+        // first play, and the next render picks it up once it lands.
+        if (image) images[key] = image;
         return image;
     }
 }

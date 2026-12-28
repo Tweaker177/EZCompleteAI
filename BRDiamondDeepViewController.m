@@ -1,4 +1,5 @@
 #import "BRDiamondDeepViewController.h"
+#import "BRGameArtStore.h"
 #import "helpers.h"
 #import "EZAuthManager.h"
 #import "EZRewardsManager.h"
@@ -60,10 +61,7 @@ static NSString *DMComma(NSInteger v) {
 #pragma mark - Symbol art
 
 + (UIImage *)bundledArtNamed:(NSString *)name {
-    NSString *path = [NSBundle.mainBundle pathForResource:[name stringByAppendingString:@".jpg"] ofType:@"b64" inDirectory:@"PickerArt"];
-    NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
-    NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-    return data.length ? [UIImage imageWithData:data] : nil;
+    return [BRGameArtStore imageNamed:name];
 }
 
 + (UIImage *)imageForSymbol:(NSString *)symbol {
@@ -72,10 +70,15 @@ static NSString *DMComma(NSInteger v) {
     dispatch_once(&once, ^{ cache = [NSMutableDictionary dictionary]; });
     if (cache[symbol]) return cache[symbol];
     UIImage *image = [self bundledArtNamed:[@"diamond-" stringByAppendingString:symbol]]
-        ?: [UIImage imageNamed:[@"mine_" stringByAppendingString:symbol]]
-        ?: [self drawSymbol:symbol];
-    cache[symbol] = image;
-    return image;
+        ?: [UIImage imageNamed:[@"mine_" stringByAppendingString:symbol]];
+    if (image) {
+        cache[symbol] = image;
+        return image;
+    }
+    // Art still downloading on first play: drawn fallback for now,
+    // deliberately not cached so the real tile replaces it once the
+    // download lands and the grid redraws.
+    return [self drawSymbol:symbol];
 }
 
 + (UIImage *)drawSymbol:(NSString *)symbol {

@@ -2,6 +2,7 @@
 // EZCompleteUI — Safari slot
 
 #import "BRSafariArt.h"
+#import "BRGameArtStore.h"
 #import "BRSafariDraw.h"
 
 static NSCache<NSString *, UIImage *> *ArtCache(void) {
@@ -64,10 +65,7 @@ static UIImage *SFTileImage(SFSymbol symbol) {
     NSString *key = [@"tile-" stringByAppendingString:name];
     UIImage *cached = [ArtCache() objectForKey:key];
     if (cached) return cached;
-    NSString *path = [[NSBundle mainBundle] pathForResource:name ofType:@"b64"];
-    NSData *encoded = path ? [NSData dataWithContentsOfFile:path] : nil;
-    NSData *jpg = encoded ? [[NSData alloc] initWithBase64EncodedData:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-    UIImage *image = jpg ? [UIImage imageWithData:jpg] : nil;
+    UIImage *image = [BRGameArtStore imageNamed:name];
     if (image) [ArtCache() setObject:image forKey:key];
     return image;
 }

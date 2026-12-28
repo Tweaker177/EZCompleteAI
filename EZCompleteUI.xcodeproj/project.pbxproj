@@ -126,6 +126,7 @@
 		A20000000000000000000033 /* BRGameResultViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000033 /* BRGameResultViewController.m */; };
 		A20000000000000000000034 /* BRAssetGenerationSheetViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000034 /* BRAssetGenerationSheetViewController.m */; };
 		A20000000000000000000035 /* BRRemoteImageLoader.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000035 /* BRRemoteImageLoader.m */; };
+		A200000000000000000000F0 /* BRGameArtStore.m in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000F0 /* BRGameArtStore.m */; };
 		A20000000000000000000036 /* EZTTSLibraryManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000036 /* EZTTSLibraryManager.m */; };
 		A20000000000000000000037 /* EZTTSManifestEntry.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000037 /* EZTTSManifestEntry.m */; };
 		A20000000000000000000038 /* EZTTSLibraryViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000038 /* EZTTSLibraryViewController.m */; };
@@ -320,6 +321,8 @@
 		A10000000000000000000033 /* BRGameResultViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRGameResultViewController.m; sourceTree = "<group>"; };
 		A10000000000000000000034 /* BRAssetGenerationSheetViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRAssetGenerationSheetViewController.m; sourceTree = "<group>"; };
 		A10000000000000000000035 /* BRRemoteImageLoader.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRRemoteImageLoader.m; sourceTree = "<group>"; };
+		A100000000000000000000F0 /* BRGameArtStore.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BRGameArtStore.m; sourceTree = "<group>"; };
+		A100000000000000000000F1 /* BRGameArtStore.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BRGameArtStore.h; sourceTree = "<group>"; };
 		A10000000000000000000036 /* EZTTSLibraryManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZTTSLibraryManager.m; sourceTree = "<group>"; };
 		A10000000000000000000037 /* EZTTSManifestEntry.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZTTSManifestEntry.m; sourceTree = "<group>"; };
 		A10000000000000000000038 /* EZTTSLibraryViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZTTSLibraryViewController.m; sourceTree = "<group>"; };
@@ -557,6 +560,8 @@
 				A10000000000000000000033 /* BRGameResultViewController.m */,
 				A10000000000000000000034 /* BRAssetGenerationSheetViewController.m */,
 				A10000000000000000000035 /* BRRemoteImageLoader.m */,
+				A100000000000000000000F0 /* BRGameArtStore.m */,
+				A100000000000000000000F1 /* BRGameArtStore.h */,
 				A10000000000000000000036 /* EZTTSLibraryManager.m */,
 				A10000000000000000000037 /* EZTTSManifestEntry.m */,
 				A10000000000000000000038 /* EZTTSLibraryViewController.m */,
@@ -863,6 +868,7 @@
 				A20000000000000000000034 /* BRAssetGenerationSheetViewController.m in Sources */,
 				8C09ACF030AF8CDD00F964F8 /* EZGitHubService.m in Sources */,
 				A20000000000000000000035 /* BRRemoteImageLoader.m in Sources */,
+				A200000000000000000000F0 /* BRGameArtStore.m in Sources */,
 				A20000000000000000000036 /* EZTTSLibraryManager.m in Sources */,
 				A20000000000000000000037 /* EZTTSManifestEntry.m in Sources */,
 				A20000000000000000000038 /* EZTTSLibraryViewController.m in Sources */,

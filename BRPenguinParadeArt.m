@@ -6,6 +6,7 @@
 // plus the egg-hatch bonus art (penguin, speckled egg, shell halves, hatchling).
 
 #import "BRPenguinParadeArt.h"
+#import "BRGameArtStore.h"
 
 #pragma mark - Drawing helpers
 
@@ -756,13 +757,11 @@ static UIImage *BundledSymbolImage(PGSymbol symbol) {
     NSNumber *key = @(symbol);
     @synchronized (images) {
         id cached = images[key];
-        if (cached) return cached == [NSNull null] ? nil : cached;
-        NSString *resource = [NSString stringWithFormat:@"penguin-%@.jpg", names[symbol]];
-        NSString *path = [NSBundle.mainBundle pathForResource:resource ofType:@"b64" inDirectory:@"PickerArt"];
-        NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
-        NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-        UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
-        images[key] = image ?: [NSNull null];
+        if ([cached isKindOfClass:[UIImage class]]) return cached;
+        UIImage *image = [BRGameArtStore imageNamed:[NSString stringWithFormat:@"penguin-%@", names[symbol]]];
+        // A miss is not cached: the art may still be downloading on
+        // first play, and the next render picks it up once it lands.
+        if (image) images[key] = image;
         return image;
     }
 }
