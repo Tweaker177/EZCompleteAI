@@ -143,9 +143,13 @@ skip = {'.theos', '.cache', '.git', 'Payload', 'packages'}
 for root, dirs, files in os.walk('.'):
     dirs[:] = [d for d in dirs if d not in skip]
     for name in files:
-        if name in ('Makefile', 'control', 'ent.plist') or \
-                name.endswith(('.m', '.h', '.c')) or \
-                root.startswith('./Resources'):
+        if name in ('Makefile', 'control', 'ent.plist', 'build.sh',
+                    'EZCompleteUI.entitlements') or \
+                name.endswith(('.m', '.h', '.c', '.png', '.jpg',
+                               '.jpeg', '.b64')) or \
+                '.b64.part' in name or \
+                root.startswith('./Resources') or \
+                root.startswith('./ShareExtension'):
             try:
                 if os.path.getmtime(os.path.join(root, name)) > stamp:
                     sys.exit(0)
@@ -156,10 +160,23 @@ PYEOF
 }
 
 # same_file_count <a> <b>: a saved copy interrupted by a full disk has
-# fewer files than the staged bundle it was copied from.
+# fewer files than the staged bundle it was copied from, or the same
+# count with a file truncated mid-copy -- compare total bytes too.
 same_file_count() {
-    [ "$(find "$1" -type f 2>/dev/null | wc -l)" = \
-      "$(find "$2" -type f 2>/dev/null | wc -l)" ]
+    python3 - "$1" "$2" <<'PYEOF'
+import os, sys
+def totals(root):
+    count = size = 0
+    for dirpath, _dirs, files in os.walk(root):
+        for name in files:
+            try:
+                size += os.path.getsize(os.path.join(dirpath, name))
+                count += 1
+            except OSError:
+                pass
+    return count, size
+sys.exit(0 if totals(sys.argv[1]) == totals(sys.argv[2]) else 1)
+PYEOF
 }
 
 # IPA files do not carry Theos's useful +debug package suffix. Put the bundle
@@ -466,27 +483,47 @@ write_state ipa
 echo ""
 CURRENT_STEP="building .deb (make package)"
 echo "==> [5/5] Building .deb..."
-# make package re-stages from the existing objects; it does not recompile
-# anything that is already built, in resume and full builds alike.
-make package "${MAKE_BUILD_ARGS[@]}"
-
-DEB=$(ls -t packages/*.deb 2>/dev/null | head -1)
-if [ -z "${DEB}" ]; then
-    echo "ERROR: No .deb found in packages/ after make package"
-    exit 1
-fi
-echo "  Theos built: ${DEB}"
-echo "  Repacking with patched plist..."
-CURRENT_STEP="repacking .deb"
-
 WORK="$(mktemp -d)"
 trap "rm -rf '${WORK}'" EXIT
-
-# Extract the full deb contents using dpkg-deb (reliable, no ar needed)
 DEB_ROOT="${WORK}/deb_root"
 mkdir -p "${DEB_ROOT}"
-dpkg-deb --extract "${DEB}" "${DEB_ROOT}"
-dpkg-deb --control "${DEB}" "${DEB_ROOT}/DEBIAN"
+if [ "${PACKAGE_ONLY}" = 1 ]; then
+    # Package mode never compiles, and make package re-stages and
+    # recompiles anything stale -- it could do a full compile, or
+    # fail on one, despite a usable saved app. The staged app was
+    # discarded for the saved copy anyway; only the control
+    # metadata is needed, and it is right here.
+    mkdir -p packages "${DEB_ROOT}/DEBIAN"
+    cp control "${DEB_ROOT}/DEBIAN/control"
+    DEB="packages/$(python3 - <<'PY'
+fields = {}
+for line in open('control'):
+    if ': ' in line:
+        key, value = line.rstrip('\n').split(': ', 1)
+        fields.setdefault(key, value)
+print('%s_%s_%s.deb' % (fields.get('Package', 'ezcompleteui'),
+                        fields.get('Version', '1.0'),
+                        fields.get('Architecture', 'iphoneos-arm64')))
+PY
+)"
+    echo "  Package only: building ${DEB} from the saved app, no make."
+else
+    # make package re-stages from the existing objects; it does not
+    # recompile anything that is already built, in resume and full
+    # builds alike.
+    make package "${MAKE_BUILD_ARGS[@]}"
+    DEB=$(ls -t packages/*.deb 2>/dev/null | head -1)
+    if [ -z "${DEB}" ]; then
+        echo "ERROR: No .deb found in packages/ after make package"
+        exit 1
+    fi
+    echo "  Theos built: ${DEB}"
+    # Extract the full deb contents using dpkg-deb (reliable, no ar needed)
+    dpkg-deb --extract "${DEB}" "${DEB_ROOT}"
+    dpkg-deb --control "${DEB}" "${DEB_ROOT}/DEBIAN"
+fi
+echo "  Repacking with patched plist..."
+CURRENT_STEP="repacking .deb"
 
 # Rootless jailbreaks (Dopamine, palera1n) install to /var/jb/Applications
 # Remove any /Applications path Theos may have staged and use correct rootless path
