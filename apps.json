@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.69",
+          "buildVersion": "7.2.69",
+          "date": "2026-12-28",
+          "localizedDescription": "## What's Changed\n* Diamond Deep: show the shared WINNER count-up on every payout by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/855\n* Diamond Deep: WINNER count-up on every payout, scatter hits climb the pentatonic scale by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/856\n* Commit review 849-854 fixes by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/858\n* Music video: generate the scene shortfall and pace cuts instead of stretching holds by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/860\n* Music video: plan the whole track in 3.5-second shots, generate uncovered moments, cap holds at four seconds by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/861\n* Diamond Deep: blackout flood revel with brainrot theme, count-up after by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/862\n\n\n**Full Changelog**: https://github.com/Tweaker177/EZCompleteAI/compare/7.2.68...7.2.69",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.69/EZCompleteUI-7.2.69-release.ipa",
+          "size": 11292788,
+          "sha256": "aa2b22b05e9f111ce0ead9efb280c862bb9cadce4039b1ec9573be5d779f0669",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.67",
           "buildVersion": "7.2.67",
           "date": "2026-12-28",
