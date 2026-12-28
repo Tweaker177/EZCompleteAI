@@ -52,7 +52,7 @@ static NSString *DMComma(NSInteger v) {
 @property (nonatomic, strong) NSArray<NSArray<NSString *> *> *preSpinBoard;
 @property (nonatomic, strong) NSDictionary *pendingResult;
 @property (nonatomic) NSInteger betIndex, freeSpins, bonusTotal, knownBalance, autoRemaining, scatterStep;
-@property (nonatomic) BOOL spinning, slamRequested, settled, balanceChecked, autoActive, holdConsumed, showingBigWin;
+@property (nonatomic) BOOL spinning, slamRequested, settled, balanceChecked, autoActive, holdConsumed, showingBigWin, testMode;
 @property (nonatomic) NSUInteger animationID, celebrationID, scheduleToken;
 @end
 
@@ -484,6 +484,9 @@ static NSString *DMComma(NSInteger v) {
         if (self.spinning) return;
         if (error) { self.messageLabel.text = error; return; }
         self.freeSpins = DMInteger(result[@"free_spins_remaining"]);
+        self.testMode = DMBool(result[@"test_mode"]);
+        if (self.testMode && self.freeSpins == 0)
+            self.messageLabel.text = NSLocalizedString(@"EZSettings.SlotTestMode", nil);
         if (self.freeSpins > 0) {
             NSUInteger found = [DMBets() indexOfObject:@(DMInteger(result[@"bet_coins"]))];
             if (found != NSNotFound) self.betIndex = found;
@@ -502,7 +505,7 @@ static NSString *DMComma(NSInteger v) {
     [self.winOverlay removeFromSuperview];
     self.winOverlay = nil;
     [self clearHighlights];
-    if (self.freeSpins == 0 && self.balanceChecked && self.knownBalance < self.betCoins) {
+    if (!self.testMode && self.freeSpins == 0 && self.balanceChecked && self.knownBalance < self.betCoins) {
         [self failWith:[NSString stringWithFormat:DMString(@"BRSlot.Diamond.NeedCoins", @"You need %ld coins to spin."), (long)self.betCoins]];
         [self showCoinStore];
         return;
@@ -615,9 +618,10 @@ static NSString *DMComma(NSInteger v) {
     NSInteger payout = DMInteger(result[@"payout"]), balance = DMInteger(result[@"balance"]);
     NSInteger awarded = DMInteger(result[@"free_spins_awarded"]);
     BOOL wasFree = DMBool(result[@"was_free_spin"]);
+    self.testMode = DMBool(result[@"test_mode"]);
     NSInteger bet = MAX(1, DMInteger(result[@"bet_coins"]));
     self.freeSpins = DMInteger(result[@"free_spins_remaining"]);
-    if (wasFree) self.bonusTotal += payout;
+    if (wasFree && !self.testMode) self.bonusTotal += payout;
     [EZEntitlementManager.shared applyKnownBalance:balance];
     [self showBalance:balance];
     self.pendingResult = nil;
@@ -633,6 +637,9 @@ static NSString *DMComma(NSInteger v) {
     } else {
         self.messageLabel.text = DMString(@"BRSlot.Diamond.NoWin", @"No ore this time.");
     }
+    if (self.testMode)
+        self.messageLabel.text = [NSString stringWithFormat:@"%@ • %@",
+            NSLocalizedString(@"EZSettings.SlotTestMode", nil), self.messageLabel.text ?: @""];
     self.messageLabel.textColor = (payout || awarded) ? UIColor.systemYellowColor : [UIColor colorWithWhite:.8 alpha:1];
     if (payout > 0) [self playSound:@"coins" loop:NO volume:.7];
 
@@ -663,7 +670,7 @@ static NSString *DMComma(NSInteger v) {
     } else {
         DMAfter(lineTime, ^{ if (self.celebrationID == celebration) [self scheduleNextSpin]; });
     }
-    if (balance < self.betCoins && self.freeSpins == 0) {
+    if (!self.testMode && balance < self.betCoins && self.freeSpins == 0) {
         [self stopAutoSpin];
         if (balance == 0) DMAfter(MAX(hold, 1), ^{ if (self.view.window) [self showCoinStore]; });
     }
