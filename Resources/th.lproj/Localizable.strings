@@ -2576,6 +2576,11 @@
 "BRSlot.Picker.SafariVIP.LockedDetail" = "ล็อก — เครื่อง VIP เปิดที่ Silver: คะแนน VIP 50,000";
 "BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver ขึ้นไป";
 "BRSlot.Picker.SafariVIP.LockedMessage" = "เครื่อง VIP ปลดล็อกที่คะแนน VIP 50,000 คุณมี %@";
+"BRSlot.Picker.NitroVIP.Title" = "Nitro Rally VIP";
+"BRSlot.Picker.NitroVIP.Detail" = "แรลลีชั้นหนึ่ง เดิมพันสูงสุด 275 ต่อไลน์และจ่ายไลน์มากขึ้นสำหรับ Silver ขึ้นไป";
+"BRSlot.Picker.NitroVIP.LockedDetail" = "ล็อก — เครื่อง VIP เปิดที่ Silver: คะแนน VIP 50,000";
+"BRSlot.Picker.NitroVIP.LockedTitle" = "VIP — Silver ขึ้นไป";
+"BRSlot.Picker.NitroVIP.LockedMessage" = "เครื่อง VIP ปลดล็อกที่คะแนน VIP 50,000 คุณมี %@";
 "BRSlot.LG.Pays.Hat" = "สแคตเตอร์ · 3 = 5–8 ฟรีสปิน · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× เดิมพันต่อไลน์)";
 "BRSlot.LG.Pays" = "การจ่ายเงิน";

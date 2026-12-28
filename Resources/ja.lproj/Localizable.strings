@@ -2576,6 +2576,11 @@
 "BRSlot.Picker.SafariVIP.LockedDetail" = "ロック中 — VIPマシンはSilverで開きます：VIPポイント50,000。";
 "BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver以上";
 "BRSlot.Picker.SafariVIP.LockedMessage" = "VIPマシンはVIPポイント50,000で解放されます。あなたは %@ です。";
+"BRSlot.Picker.NitroVIP.Title" = "Nitro Rally VIP";
+"BRSlot.Picker.NitroVIP.Detail" = "ファーストクラスのラリー。Silver以上は1ライン最大275ベット、より豪華なライン配当。";
+"BRSlot.Picker.NitroVIP.LockedDetail" = "ロック中 — VIPマシンはSilverで開きます：VIPポイント50,000。";
+"BRSlot.Picker.NitroVIP.LockedTitle" = "VIP — Silver以上";
+"BRSlot.Picker.NitroVIP.LockedMessage" = "VIPマシンはVIPポイント50,000で解放されます。あなたは %@ です。";
 "BRSlot.LG.Pays.Hat" = "スキャッター · 3 = フリースピン5–8 · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× ラインごとのベット)";
 "BRSlot.LG.Pays" = "配当";

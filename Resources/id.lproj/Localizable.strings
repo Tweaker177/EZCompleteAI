@@ -2591,6 +2591,11 @@
 "BRSlot.Picker.SafariVIP.LockedDetail" = "Terkunci — mesin VIP terbuka di Silver: 50.000 poin VIP.";
 "BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver ke atas";
 "BRSlot.Picker.SafariVIP.LockedMessage" = "Mesin VIP terbuka pada 50.000 poin VIP. Kamu punya %@.";
+"BRSlot.Picker.NitroVIP.Title" = "Nitro Rally VIP";
+"BRSlot.Picker.NitroVIP.Detail" = "Ralinya, kelas satu. Taruhan hingga 275 per garis dan pembayaran garis yang lebih kaya untuk Silver ke atas.";
+"BRSlot.Picker.NitroVIP.LockedDetail" = "Terkunci — mesin VIP terbuka di Silver: 50.000 poin VIP.";
+"BRSlot.Picker.NitroVIP.LockedTitle" = "VIP — Silver ke atas";
+"BRSlot.Picker.NitroVIP.LockedMessage" = "Mesin VIP terbuka pada 50.000 poin VIP. Kamu punya %@.";
 "BRSlot.LG.Pays.Hat" = "Scatter · 3 = 5–8 putaran gratis · 4 = 14–16 · 5 = 25–30";
 "BRSlot.LG.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× taruhan per garis)";
 "BRSlot.LG.Pays" = "BAYARAN";
