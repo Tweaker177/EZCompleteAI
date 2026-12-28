@@ -1876,61 +1876,136 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     return timed;
 }
 
-// Fill missing sung-line times by interpolation between matched
-// neighbours, extrapolating past the ends at the matched spacing
-// (a 6s line stays 6s; the intro before the first matched line
-// stays empty instead of collecting the first lines).
-- (NSArray<NSNumber *> *)filledSungTimes:(NSArray *)matched
-                              fallback:(double)fallbackSpacing {
-    NSUInteger count = matched.count;
-    NSMutableArray *times = [matched mutableCopy];
-    NSMutableArray *spacings = [NSMutableArray array];
-    NSInteger first = -1, last = -1;
+// Assign each sung line to a chord slot (a segment start, with
+// long held chords split at the median segment length) instead
+// of spreading lines evenly over the timeline. Even spreading
+// smeared every instrumental gap -- the intro, a turnaround bar
+// between sections -- across all the lines, so each line landed
+// a little later than the last until it sat under the wrong
+// chord. Here lines prefer consecutive slots, an anchor (a
+// recognized word time, or an explicit LRC time) pulls its line
+// to the slot it was sung on, and a gap is absorbed as skipped
+// slots right before the next anchored line, where the
+// instrumental bars actually are. With no anchors at all, a
+// weak even-spread prior over slots is all there is to go on.
+- (NSArray<NSNumber *> *)sungTimesAssigningAnchors:(NSArray *)anchors
+                                           weights:(NSArray<NSNumber *> *)weights {
+    NSUInteger count = anchors.count;
+    if (!count || !self.segments.count) return nil;
+    NSMutableArray<NSNumber *> *durations = [NSMutableArray array];
+    for (NSDictionary *seg in self.segments) {
+        double d = [seg[@"end"] doubleValue] - [seg[@"start"] doubleValue];
+        if (d > 0) [durations addObject:@(d)];
+    }
+    if (!durations.count) return nil;
+    [durations sortUsingSelector:@selector(compare:)];
+    double bar = [durations[durations.count / 2] doubleValue];
+    bar = MAX(0.75, MIN(8.0, bar));
+    NSMutableArray<NSNumber *> *slotStarts = [NSMutableArray array];
+    NSMutableArray<NSNumber *> *slotEnds = [NSMutableArray array];
+    for (NSDictionary *seg in self.segments) {
+        double start = [seg[@"start"] doubleValue];
+        double end = [seg[@"end"] doubleValue];
+        if (end <= start) continue;
+        NSInteger pieces = (NSInteger)lround((end - start) / bar);
+        pieces = MAX(1, MIN(16, pieces));
+        for (NSInteger p = 0; p < pieces; p++) {
+            [slotStarts addObject:@(start + (end - start) * p / pieces)];
+            [slotEnds addObject:@(start + (end - start) * (p + 1) / pieces)];
+        }
+    }
+    NSUInteger slots = slotStarts.count;
+    if (!slots) return nil;
+    BOOL anyAnchor = NO;
+    for (id anchor in anchors)
+        if (anchor != [NSNull null]) { anyAnchor = YES; break; }
+    double *dp = malloc(sizeof(double) * count * slots);
+    int *back = malloc(sizeof(int) * count * slots);
+    double *prefix = malloc(sizeof(double) * slots);
+    int *prefixArg = malloc(sizeof(int) * slots);
+    if (!dp || !back || !prefix || !prefixArg) {
+        free(dp); free(back); free(prefix); free(prefixArg);
+        return nil;
+    }
     for (NSUInteger i = 0; i < count; i++) {
-        if (matched[i] == [NSNull null]) continue;
-        if (first < 0) first = (NSInteger)i;
-        if (last >= 0) {
-            double dt = [matched[i] doubleValue] -
-                [matched[last] doubleValue];
-            [spacings addObject:@(dt / (i - (NSUInteger)last))];
+        if (i > 0) {
+            for (NSUInteger j = 0; j < slots; j++) {
+                double value = dp[(i - 1) * slots + j] - 0.9 * (double)j;
+                if (j == 0 || value < prefix[j - 1]) {
+                    prefix[j] = value;
+                    prefixArg[j] = (int)j;
+                } else {
+                    prefix[j] = prefix[j - 1];
+                    prefixArg[j] = prefixArg[j - 1];
+                }
+            }
         }
-        last = (NSInteger)i;
-    }
-    if (first < 0) return nil;
-    double spacing = fallbackSpacing;
-    if (spacings.count) {
-        [spacings sortUsingSelector:@selector(compare:)];
-        spacing = [spacings[spacings.count / 2] doubleValue];
-    }
-    if (spacing <= 0) spacing = fallbackSpacing > 0 ? fallbackSpacing : 3;
-    for (NSInteger i = first - 1; i >= 0; i--)
-        times[i] = @([times[i + 1] doubleValue] - spacing);
-    double end = self.segments.count
-        ? [self.segments.lastObject[@"end"] doubleValue] : 0;
-    for (NSUInteger i = (NSUInteger)first; i < count; i++) {
-        if (times[i] != [NSNull null]) continue;
-        NSUInteger j = i;
-        while (j < count && matched[j] == [NSNull null]) j++;
-        if (j < count) {
-            double a = [times[i - 1] doubleValue];
-            double b = [matched[j] doubleValue];
-            times[i] = @(a + (b - a) / (j - i + 1));
-        } else {
-            // Trailing unmatched lines: on-device recognition stops
-            // around a minute in, so a long song's later lines are
-            // all unmatched here. Extrapolating at matched spacing
-            // then clamping piles them all on the final timestamp;
-            // spread them over the remaining timeline instead.
-            double a = [times[i - 1] doubleValue];
-            NSUInteger trailing = count - i;
-            double step = spacing;
-            if (end > a && a + spacing * trailing > end)
-                step = (end - a) / (trailing + 1);
-            times[i] = @(a + step);
+        for (NSUInteger j = 0; j < slots; j++) {
+            double node = 0;
+            id anchor = anchors[i];
+            if (anchor != [NSNull null]) {
+                double d = ([slotStarts[j] doubleValue] -
+                            [anchor doubleValue]) / bar;
+                double weight = i < weights.count
+                    ? [weights[i] doubleValue] : 3.0;
+                node = weight * MIN(d * d, 9.0) * (d > 0 ? 1.5 : 1.0);
+            } else if (!anyAnchor) {
+                double expected = count > 1
+                    ? (double)i * (slots - 1) / (count - 1) : 0;
+                double d = (double)j - expected;
+                node = 0.02 * MIN(d * d, 100.0);
+            }
+            if (i == 0) {
+                dp[j] = node + (anyAnchor ? 0
+                    : 0.02 * MIN((double)j * j, 100.0));
+                back[j] = -1;
+                continue;
+            }
+            // Step costs: consecutive slot free, same slot (two
+            // lines in one bar) a little, each skipped slot
+            // (instrumental bar) a little more.
+            double best = dp[(i - 1) * slots + j] + 0.8;
+            int bestK = (int)j;
+            if (j >= 1 && dp[(i - 1) * slots + j - 1] < best) {
+                best = dp[(i - 1) * slots + j - 1];
+                bestK = (int)j - 1;
+            }
+            if (j >= 2) {
+                double skip = 0.9 * ((double)j - 1) + prefix[j - 2];
+                if (skip < best) {
+                    best = skip;
+                    bestK = prefixArg[j - 2];
+                }
+            }
+            dp[i * slots + j] = best + node;
+            back[i * slots + j] = bestK;
         }
     }
-    for (NSUInteger i = 0; i < count; i++)
-        times[i] = @(MAX(0, MIN(end, [times[i] doubleValue])));
+    NSUInteger last = 0;
+    for (NSUInteger j = 1; j < slots; j++)
+        if (dp[(count - 1) * slots + j] < dp[(count - 1) * slots + last])
+            last = j;
+    NSMutableArray<NSNumber *> *times =
+        [NSMutableArray arrayWithCapacity:count];
+    for (NSUInteger i = 0; i < count; i++) [times addObject:@0];
+    NSInteger slot = (NSInteger)last;
+    for (NSInteger i = (NSInteger)count - 1; i >= 0; i--) {
+        double start = [slotStarts[(NSUInteger)slot] doubleValue];
+        double end = [slotEnds[(NSUInteger)slot] doubleValue];
+        double t = start;
+        id anchor = anchors[(NSUInteger)i];
+        if (anchor != [NSNull null]) {
+            double a = [anchor doubleValue];
+            // An anchor inside the assigned slot is the line's
+            // real start (mid-bar entry, recognition lag); one
+            // outside it was pulled to this slot on purpose.
+            if (a > start && a < end) t = a;
+        }
+        times[(NSUInteger)i] = @(t);
+        slot = back[(NSUInteger)i * slots + (NSUInteger)slot];
+        if (slot < 0) slot = 0;
+    }
+    free(dp); free(back); free(prefix); free(prefixArg);
     return times;
 }
 
@@ -1947,92 +2022,125 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     return tokens;
 }
 
-// Match each sung line, in order, to recognized words and take
-// the first matched word's timestamp as the line start. Returns
-// nil when too little matched to trust.
-- (NSArray<NSNumber *> *)sungTimesMatchingWords:(NSArray<NSDictionary *> *)words
-                                         parsed:(NSArray<NSDictionary *> *)parsed
-                                       fallback:(double)fallbackSpacing {
-    NSMutableArray *matched = [NSMutableArray array];
-    NSUInteger cursor = 0, matchedCount = 0;
+// Force-align the pasted tokens to the recognized words as one
+// sequence (not line by line): a repeated "Jenny" or a common
+// first word cannot steal an earlier line's position, and words
+// the recognizer hallucinates over the intro are gapped instead
+// of anchoring the first line at zero. Returns one anchor per
+// sung line (NSNull when a line matched too little to trust),
+// or nil when nothing matched at all.
+- (NSArray *)anchorsMatchingWords:(NSArray<NSDictionary *> *)words
+                           parsed:(NSArray<NSDictionary *> *)parsed {
+    NSMutableArray<NSString *> *pasted = [NSMutableArray array];
+    NSMutableArray<NSNumber *> *pastedLine = [NSMutableArray array];
+    NSMutableArray<NSNumber *> *pastedOffset = [NSMutableArray array];
+    NSMutableArray *anchors = [NSMutableArray array];
+    NSUInteger sungIndex = 0;
     for (NSDictionary *entry in parsed) {
         if ([entry[@"header"] boolValue]) continue;
-        if (entry[@"start"]) {
-            [matched addObject:entry[@"start"]];
-            matchedCount++;
-            continue;
-        }
+        [anchors addObject:entry[@"start"] ?: [NSNull null]];
         NSArray<NSString *> *tokens =
             [self normalizedLyricTokens:entry[@"text"]];
-        NSInteger bestScore = 0, bestPos = -1;
-        NSUInteger bestEnd = cursor;
-        if (tokens.count) {
-            NSUInteger limit = MIN(words.count, cursor + 60);
-            for (NSUInteger p = cursor; p < limit; p++) {
-                if (![words[p][@"token"] isEqualToString:tokens.firstObject])
-                    continue;
-                NSInteger score = 0;
-                NSUInteger q = p;
-                NSUInteger window = MIN(words.count, p + tokens.count + 4);
-                for (NSString *token in tokens) {
-                    for (NSUInteger r = q; r < window; r++) {
-                        if ([words[r][@"token"] isEqualToString:token]) {
-                            q = r + 1;
-                            score++;
-                            break;
-                        }
-                    }
-                }
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestPos = (NSInteger)p;
-                    bestEnd = q;
-                }
-                if (score == (NSInteger)tokens.count) break;
-            }
+        for (NSUInteger t = 0; t < tokens.count; t++) {
+            [pasted addObject:tokens[t]];
+            [pastedLine addObject:@(sungIndex)];
+            [pastedOffset addObject:@(t)];
         }
-        BOOL trust = bestPos >= 0 &&
-            (bestScore >= 2 ||
-             (tokens.count == 1 && tokens.firstObject.length >= 4));
-        if (trust) {
-            [matched addObject:words[bestPos][@"start"]];
-            matchedCount++;
-            cursor = bestEnd;
+        sungIndex++;
+    }
+    NSUInteger pCount = pasted.count, rCount = words.count;
+    if (!pCount || !rCount ||
+        (double)(pCount + 1) * (rCount + 1) > 6000000) {
+        for (id anchor in anchors)
+            if (anchor != [NSNull null]) return anchors;
+        return nil;
+    }
+    NSUInteger cols = rCount + 1;
+    float *dp = malloc(sizeof(float) * (pCount + 1) * cols);
+    if (!dp) return nil;
+    for (NSUInteger i = 0; i <= pCount; i++) dp[i * cols] = -2.0f * i;
+    for (NSUInteger j = 0; j <= rCount; j++) dp[j] = -1.0f * j;
+    for (NSUInteger i = 1; i <= pCount; i++) {
+        for (NSUInteger j = 1; j <= rCount; j++) {
+            BOOL equal = [pasted[i - 1]
+                isEqualToString:words[j - 1][@"token"]];
+            float diagonal = dp[(i - 1) * cols + j - 1] +
+                (equal ? 3.0f : -2.0f);
+            float missing = dp[(i - 1) * cols + j] - 2.0f;
+            float extra = dp[i * cols + j - 1] - 1.0f;
+            dp[i * cols + j] = MAX(diagonal, MAX(missing, extra));
+        }
+    }
+    NSMutableArray<NSNumber *> *matchedTime =
+        [NSMutableArray arrayWithCapacity:pCount];
+    for (NSUInteger i = 0; i < pCount; i++)
+        [matchedTime addObject:@(-1)];
+    NSInteger i = (NSInteger)pCount, j = (NSInteger)rCount;
+    while (i > 0 && j > 0) {
+        BOOL equal = [pasted[(NSUInteger)i - 1]
+            isEqualToString:words[(NSUInteger)j - 1][@"token"]];
+        float here = dp[(NSUInteger)i * cols + (NSUInteger)j];
+        if (equal && here == dp[(NSUInteger)(i - 1) * cols +
+                                (NSUInteger)(j - 1)] + 3.0f) {
+            matchedTime[(NSUInteger)i - 1] =
+                words[(NSUInteger)j - 1][@"start"];
+            i--; j--;
+        } else if (here == dp[(NSUInteger)(i - 1) * cols +
+                              (NSUInteger)j] - 2.0f) {
+            i--;
         } else {
-            [matched addObject:[NSNull null]];
+            j--;
         }
     }
-    if (!matchedCount) return nil;
-    return [self filledSungTimes:matched fallback:fallbackSpacing];
-}
-
-// Fallback when alignment is unavailable: sung lines spread over
-// the chord timeline, headers not consuming a slot.
-- (NSArray<NSDictionary *> *)distributeParsedLyrics:(NSArray<NSDictionary *> *)parsed {
-    NSUInteger sung = 0;
-    for (NSDictionary *entry in parsed)
-        if (![entry[@"header"] boolValue]) sung++;
-    if (!sung || !self.segments.count) return @[];
-    double start = [self.segments.firstObject[@"start"] doubleValue];
-    double end = [self.segments.lastObject[@"end"] doubleValue];
-    NSMutableArray *times = [NSMutableArray array];
-    NSUInteger i = 0;
-    for (NSDictionary *entry in parsed) {
-        if ([entry[@"header"] boolValue]) continue;
-        double t = entry[@"start"] ? [entry[@"start"] doubleValue]
-            : start + (end - start) * i / sung;
-        if (!isfinite(t)) t = start;
-        [times addObject:@(MAX(start, MIN(end, t)))];
-        i++;
+    free(dp);
+    NSMutableArray<NSNumber *> *lineMatched =
+        [NSMutableArray arrayWithCapacity:sungIndex];
+    NSMutableArray<NSNumber *> *lineTokens =
+        [NSMutableArray arrayWithCapacity:sungIndex];
+    for (NSUInteger line = 0; line < sungIndex; line++) {
+        [lineMatched addObject:@0];
+        [lineTokens addObject:@0];
     }
-    return [self lyricLinesFromParsed:parsed sungTimes:times];
+    NSMutableArray *lineAnchor = [anchors mutableCopy];
+    for (NSUInteger t = 0; t < pCount; t++) {
+        NSUInteger line = [pastedLine[t] unsignedIntegerValue];
+        lineTokens[line] = @(lineTokens[line].unsignedIntegerValue + 1);
+        double time = [matchedTime[t] doubleValue];
+        if (time < 0) continue;
+        lineMatched[line] = @(lineMatched[line].unsignedIntegerValue + 1);
+        if (lineAnchor[line] == [NSNull null]) {
+            double start = time -
+                0.35 * [pastedOffset[t] doubleValue];
+            lineAnchor[line] = @(MAX(0, start));
+        }
+    }
+    NSUInteger trusted = 0;
+    double previous = -1;
+    for (NSUInteger line = 0; line < sungIndex; line++) {
+        if (anchors[line] != [NSNull null]) {
+            trusted++;
+            previous = [anchors[line] doubleValue];
+            continue;
+        }
+        NSUInteger matched = lineMatched[line].unsignedIntegerValue;
+        NSUInteger total = lineTokens[line].unsignedIntegerValue;
+        BOOL trust = lineAnchor[line] != [NSNull null] &&
+            (matched >= 2 ||
+             (matched == 1 && total <= 2));
+        if (trust && [lineAnchor[line] doubleValue] > previous) {
+            anchors[line] = lineAnchor[line];
+            previous = [lineAnchor[line] doubleValue];
+            trusted++;
+        }
+    }
+    return trusted ? anchors : nil;
 }
 
 // Align pasted lyrics to the recording with on-device speech
 // recognition: free, nothing leaves the device, and the vocal
 // entry (after any intro) anchors the lines to the chords they
-// are actually sung over. Any failure falls back to spreading
-// the sung lines over the timeline.
+// are actually sung over. Any failure falls back to assigning
+// the lines to chord slots with no anchors.
 - (void)alignPastedLyrics:(NSString *)text url:(NSURL *)url
                completion:(void (^)(void))completion {
     NSArray<NSDictionary *> *parsed = [self parsePastedLyrics:text];
@@ -2042,41 +2150,45 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         sung++;
         if (entry[@"start"]) explicit++;
     }
-    double start = self.segments.count
-        ? [self.segments.firstObject[@"start"] doubleValue] : 0;
-    double end = self.segments.count
-        ? [self.segments.lastObject[@"end"] doubleValue] : 0;
-    double fallbackSpacing = sung ? (end - start) / sung : 3;
     NSUInteger alignGeneration = self.analysisGeneration;
-    void (^fallback)(void) = ^{
+    void (^assign)(NSArray *) = ^(NSArray *anchors) {
+        NSMutableArray *weights = [NSMutableArray array];
+        NSUInteger index = 0;
+        for (NSDictionary *entry in parsed) {
+            if ([entry[@"header"] boolValue]) continue;
+            BOOL explicitLine = entry[@"start"] != nil &&
+                anchors && anchors[index] != [NSNull null];
+            [weights addObject:@(explicitLine ? 6.0 : 3.0)];
+            index++;
+        }
+        NSArray *times = [self sungTimesAssigningAnchors:anchors
+                                                 weights:weights];
         // A new song / History guide superseded this alignment while
         // recognition ran: never overwrite its lyrics with this
         // song's. The caller's generation check drops completion.
         if (alignGeneration == self.analysisGeneration &&
             [url isEqual:self.audioURL])
-            self.lyricLines = [self distributeParsedLyrics:parsed];
+            self.lyricLines = times
+                ? [self lyricLinesFromParsed:parsed sungTimes:times]
+                : @[];
         completion();
     };
-    if (!sung || !self.segments.count) { fallback(); return; }
-    if (explicit * 2 >= sung) {
-        NSMutableArray *matched = [NSMutableArray array];
+    void (^fallback)(void) = ^{
+        NSMutableArray *anchors = [NSMutableArray array];
         for (NSDictionary *entry in parsed) {
             if ([entry[@"header"] boolValue]) continue;
-            [matched addObject:entry[@"start"] ?: [NSNull null]];
+            [anchors addObject:entry[@"start"] ?: [NSNull null]];
         }
-        NSArray *times = [self filledSungTimes:matched
-                                      fallback:fallbackSpacing];
-        if (times) {
-            if (alignGeneration == self.analysisGeneration &&
-                [url isEqual:self.audioURL])
-                self.lyricLines = [self lyricLinesFromParsed:parsed
-                                                   sungTimes:times];
-            completion();
-            return;
-        }
-        fallback();
+        assign(anchors);
+    };
+    if (!sung || !self.segments.count) {
+        self.lyricLines = @[];
+        completion();
         return;
     }
+    if (explicit * 2 >= sung) { fallback(); return; }
+    self.statusLabel.text = EZCG(@"EZChordGuide.AligningLyrics",
+        @"Aligning lyrics…");
     void (^run)(void) = ^{
         SFSpeechRecognizer *recognizer = [[SFSpeechRecognizer alloc]
             initWithLocale:[NSLocale currentLocale]];
@@ -2094,11 +2206,23 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             [[SFSpeechURLRecognitionRequest alloc] initWithURL:url];
         request.requiresOnDeviceRecognition = YES;
         request.shouldReportPartialResults = YES;
+        // Distinctive words only: handing the recognizer every
+        // full lyric line biases it toward reporting those lines
+        // over the intro, and long contextual lists can fail the
+        // request outright, silently dropping to the fallback.
         NSMutableArray *context = [NSMutableArray array];
+        NSMutableSet *seen = [NSMutableSet set];
         for (NSDictionary *entry in parsed) {
             if ([entry[@"header"] boolValue]) continue;
-            [context addObject:entry[@"text"]];
-            if (context.count >= 100) break;
+            for (NSString *token in
+                     [self normalizedLyricTokens:entry[@"text"]]) {
+                if (token.length >= 4 && ![seen containsObject:token]) {
+                    [seen addObject:token];
+                    [context addObject:token];
+                    if (context.count >= 50) break;
+                }
+            }
+            if (context.count >= 50) break;
         }
         request.contextualStrings = context;
         __block BOOL finished = NO;
@@ -2110,18 +2234,10 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             [self.lyricAlignTask cancel];
             self.lyricAlignTask = nil;
             self.lyricAlignRecognizer = nil;
-            NSArray *times = [self sungTimesMatchingWords:bestWords
-                                                   parsed:parsed
-                                                 fallback:fallbackSpacing];
-            if (times) {
-                if (alignGeneration == self.analysisGeneration &&
-                    [url isEqual:self.audioURL])
-                    self.lyricLines = [self lyricLinesFromParsed:parsed
-                                                       sungTimes:times];
-                completion();
-            } else {
-                fallback();
-            }
+            NSArray *anchors = [self anchorsMatchingWords:bestWords
+                                                   parsed:parsed];
+            if (anchors) assign(anchors);
+            else fallback();
         };
         self.lyricAlignRecognizer = recognizer;
         self.lyricAlignTask = [recognizer
@@ -2152,8 +2268,8 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             });
         }];
         // Watchdog: a hung recognition must not hang the guide.
-        // Partial words collected by then still align the lines
-        // they cover; the rest extrapolate at matched spacing.
+        // Partial words collected by then still anchor the lines
+        // they cover; the rest take consecutive chord slots.
         double watchdog = MAX(60, MIN(self.duration + 60, 300));
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
             (int64_t)(watchdog * NSEC_PER_SEC)),
@@ -2730,10 +2846,62 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         EZCG(@"EZChordGuide.PlayAlongSection", @"Play Along"),
         [@"" stringByPaddingToLength:44 withString:@"-" startingAtIndex:0]];
 
+    // A chord-only intro before the first lyric collapses to one
+    // line ("Intro — play these chords two times: Gmaj7 – Dm7 –
+    // Am7 – Em7") instead of repeating the progression in the
+    // timeline with the words apparently starting at zero. The
+    // timeline then starts at the vocal entry chord.
+    NSUInteger firstSegment = 0;
+    if (self.lyricLines.count) {
+        double firstLyric =
+            [self.lyricLines.firstObject[@"start"] doubleValue];
+        NSMutableArray<NSString *> *intro = [NSMutableArray array];
+        for (NSDictionary *seg in self.segments) {
+            if ([seg[@"end"] doubleValue] > firstLyric + 0.01) break;
+            [intro addObject:
+                [self chordNameRoot:[seg[@"root"] integerValue]
+                            quality:[seg[@"quality"] integerValue]]];
+        }
+        if (intro.count >= 2 &&
+            intro.count < self.segments.count) {
+            NSUInteger period = 0;
+            for (NSUInteger p = 2; p * 2 <= intro.count; p++) {
+                BOOL repeats = YES;
+                for (NSUInteger i = p; i < intro.count; i++)
+                    if (![intro[i] isEqualToString:intro[i % p]])
+                        repeats = NO;
+                if (repeats) { period = p; break; }
+            }
+            if (period && intro.count % period == 0) {
+                NSArray *cycle = [intro subarrayWithRange:
+                    NSMakeRange(0, period)];
+                [out appendFormat:@"%@\n",
+                    [NSString stringWithFormat:
+                        EZCG(@"EZChordGuide.IntroRepeat",
+                             @"Intro — play these chords %ld times: %@"),
+                        (long)(intro.count / period),
+                        [cycle componentsJoinedByString:@" – "]]];
+            } else {
+                NSMutableArray<NSString *> *listed =
+                    [NSMutableArray array];
+                for (NSString *name in intro)
+                    if (![name isEqualToString:listed.lastObject])
+                        [listed addObject:name];
+                [out appendFormat:@"%@\n",
+                    [NSString stringWithFormat:
+                        EZCG(@"EZChordGuide.IntroChords", @"Intro: %@"),
+                        [listed componentsJoinedByString:@" – "]]];
+            }
+            firstSegment = intro.count;
+        }
+    }
+
     // Chord timeline with lyric lines interleaved at their times.
     NSUInteger lyricIndex = 0;
     NSString *previousChord = nil;
-    for (NSDictionary *seg in self.segments) {
+    for (NSUInteger segmentIndex = firstSegment;
+         segmentIndex < self.segments.count; segmentIndex++) {
+        NSDictionary *seg = self.segments[segmentIndex];
         double start = [seg[@"start"] doubleValue];
         while (lyricIndex < self.lyricLines.count &&
                [self.lyricLines[lyricIndex][@"start"] doubleValue] < start - 0.01) {

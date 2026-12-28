@@ -3199,3 +3199,6 @@
 "EZChordGuide.RecordSavedTo" = "recorded_audio/%@ · %@ konumuna kaydedildi";
 "EZChordGuide.RecordFailed" = "Kayıt başlatılamadı. Mikrofon iznini kontrol edip tekrar deneyin.";
 "EZChordGuide.UntitledRecording" = "Başlıksız Kayıt";
+"EZChordGuide.IntroRepeat" = "Giriş — bu akorları %ld kez çal: %@";
+"EZChordGuide.IntroChords" = "Giriş: %@";
+"EZChordGuide.AligningLyrics" = "Şarkı sözleri hizalanıyor…";
