@@ -856,6 +856,7 @@ typedef void (^EZGrantCoinsHandler)(NSString *userId, NSString *email);
         @"brainrot_slots":                    @"🎰 Brainrot Classic",
         @"brainrot_penny_slots":              @"🎰 EZCoin Penny Slots",
         @"brainrot_plunder_slots":            @"🎰 Plunder Bay",
+        @"brainrot_diamond_slots":            @"🎰 Diamond Deep",
         @"brainrot_golden_mandarin_slots":    @"🎰 Golden Mandarin",
         @"brainrot_lucky_gat_slots":          @"🎰 Lucky Gat",
         @"brainrot_phoenix_pavilion_slots":   @"🎰 Phoenix Pavilion",

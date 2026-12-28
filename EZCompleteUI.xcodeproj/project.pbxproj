@@ -45,6 +45,7 @@
 		8C09ADF20000000000000007 /* BRLuckyGatEngine.c in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADF20000000000000008 /* BRLuckyGatEngine.c */; };
 		8C09ACEB30AF8CDD00F964F8 /* BRGoldenMandarinSlotViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACBA30AF880500F964F8 /* BRGoldenMandarinSlotViewController.m */; };
 		8C09ACEC30AF8CDD00F964F8 /* BRPlunderBayViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACB530AF880400F964F8 /* BRPlunderBayViewController.m */; };
+		8CD1A00230AF8CDD00F964F8 /* BRDiamondDeepViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8CD1A00130AF880400F964F8 /* BRDiamondDeepViewController.m */; };
 		8C09ACED30AF8CDD00F964F8 /* BRPhoenixPavilionArt.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACA730AF880200F964F8 /* BRPhoenixPavilionArt.m */; };
 		8C09ACEE30AF8CDD00F964F8 /* BRPhoenixPavilionSlotViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACA930AF880200F964F8 /* BRPhoenixPavilionSlotViewController.m */; };
 		8C09ACEF30AF8CDD00F964F8 /* EZFileInfoViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACBD30AF880500F964F8 /* EZFileInfoViewController.m */; };
@@ -224,6 +225,7 @@
 		8C09ACB330AF880300F964F8 /* BRStarlightOdysseyAudio.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRStarlightOdysseyAudio.m; sourceTree = "<group>"; };
 		8C09ACB430AF880400F964F8 /* EZAppErrorReporter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZAppErrorReporter.m; sourceTree = "<group>"; };
 		8C09ACB530AF880400F964F8 /* BRPlunderBayViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRPlunderBayViewController.m; sourceTree = "<group>"; };
+		8CD1A00130AF880400F964F8 /* BRDiamondDeepViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRDiamondDeepViewController.m; sourceTree = "<group>"; };
 		8C09ACB630AF880400F964F8 /* BRPenguinParadeSlotViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRPenguinParadeSlotViewController.m; sourceTree = "<group>"; };
 		8C09ADCB5345110FBED0E2B4 /* BRMidnightFoundryArt.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRMidnightFoundryArt.m; sourceTree = "<group>"; };
 		8C09ACB730AF880400F964F8 /* BRPenguinParadeEngine.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = BRPenguinParadeEngine.c; sourceTree = "<group>"; };
@@ -467,6 +469,7 @@
 				8C09ACBC30AF880500F964F8 /* BRPhoenixPavilionEngine.c */,
 				8C09ACA930AF880200F964F8 /* BRPhoenixPavilionSlotViewController.m */,
 				8C09ACB530AF880400F964F8 /* BRPlunderBayViewController.m */,
+				8CD1A00130AF880400F964F8 /* BRDiamondDeepViewController.m */,
 				8C09ACA530AF880100F964F8 /* BRSlotChatBar.m */,
 				8C09ADCB5345110FBED0E2D0 /* BRWinGIFRecorder.m */,
 				8C09ADCB5345110FBED0E2E6 /* EZCommunityTTSQueueViewController.m */,
@@ -851,6 +854,7 @@
 				A20000000000000000000030 /* BRCustomGameCreatorViewController.m in Sources */,
 				A20000000000000000000031 /* BRAssetSourceSheetViewController.m in Sources */,
 				8C09ACEC30AF8CDD00F964F8 /* BRPlunderBayViewController.m in Sources */,
+				8CD1A00230AF8CDD00F964F8 /* BRDiamondDeepViewController.m in Sources */,
 				8C09AD1A30AF8FFB00F964F8 /* mz_crypt.c in Sources */,
 				A20000000000000000000032 /* BRTextInputSheetViewController.m in Sources */,
 				8C09ACF530AF8CDD00F964F8 /* EZGitHubSettingsViewController.m in Sources */,
