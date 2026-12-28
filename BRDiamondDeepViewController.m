@@ -19,7 +19,7 @@
 #define DMString(key, def) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, def, nil)
 static NSString *const kDMBetKey = @"BRDiamondDeepBetIndex";
 static const NSInteger kDMReels = 7;
-static const NSInteger kDMFloodCount = 18;          // same-symbol flood celebration threshold
+static const NSInteger kDMFloodCount = 18;          // winning indexes for one symbol, wilds included
 static const NSTimeInterval kDMFloodDuration = 2.2; // grow, spin, flash, then fade to the paylines
 static const NSTimeInterval kDMFloodFadeStart = 1.65;
 static const NSInteger kDMHeights[7] = {2, 3, 5, 5, 5, 3, 2};
@@ -643,7 +643,7 @@ static NSString *DMComma(NSInteger v) {
     self.spinning = NO;
 
     NSArray *lines = [self winningCellsFrom:result[@"winning_lines"]];
-    NSDictionary *flood = [self symbolFloodFromReels:result[@"reels"] lines:lines];
+    NSDictionary *flood = [self symbolFloodFromReels:result[@"reels"] winningLines:result[@"winning_lines"]];
     if (awarded) {
         [self playSound:@"bells" loop:NO volume:.9];
         [self playSound:@"bonus_song" loop:YES volume:.32];
@@ -685,10 +685,10 @@ static NSString *DMComma(NSInteger v) {
     self.showingBigWin = hold > 0;
     [self updateControls];
     NSUInteger celebration = ++self.celebrationID;
-    // Eighteen or more of one symbol: that symbol grows from its outer
-    // winning tile to cover the board, spins, flashes, and fades into
-    // the payline cycle. The count-up runs over it; the lines wait for
-    // the fade.
+    // Eighteen or more winning indexes for one symbol, wilds included:
+    // that symbol grows from its outer winning tile to the size of the
+    // diamond board, spins, flashes, and fades into the payline cycle.
+    // The count-up runs over it; the lines wait for the fade.
     if (flood) [self presentSymbolFlood:flood lines:lines celebration:celebration];
     else if (lines.count) [self celebrate:lines index:0 celebration:celebration];
     // Show a few lines before the next automatic spin, without sitting through all 30.
@@ -737,38 +737,86 @@ static NSString *DMComma(NSInteger v) {
     return lines;
 }
 
-// Eighteen or more of the same symbol on the final board earns the flood
-// celebration. Returns the symbol, its count, and the outer winning tile
-// it grows from: the winning-line occurrence farthest from board center,
-// falling back to the outermost occurrence when no line names one (a
-// scatter flood pays anywhere, so it may have no line cells).
-- (NSDictionary *)symbolFloodFromReels:(id)reels lines:(NSArray *)lines {
+// The flood celebration counts winning indexes, not raw symbols on the
+// board: for each symbol, the distinct grid cells in that symbol's
+// winning lines. Wild cells in those lines count toward the symbol they
+// completed, so ten rubies plus eight wilds in ruby wins is eighteen.
+// Wilds that took part in any win also count as their own symbol, and
+// scatters count when they award. At eighteen or more, that symbol
+// grows from its outer winning tile to the size of the diamond board.
+- (NSDictionary *)symbolFloodFromReels:(id)reels winningLines:(id)payload {
     if (![reels isKindOfClass:NSArray.class] || [reels count] != (NSUInteger)kDMReels) return nil;
-    NSMutableDictionary<NSString *, NSNumber *> *counts = [NSMutableDictionary dictionary];
-    for (NSArray *column in reels) {
-        if (![column isKindOfClass:NSArray.class]) return nil;
-        for (id symbol in column) if ([symbol isKindOfClass:NSString.class])
-            counts[symbol] = @(counts[symbol].integerValue + 1);
+    for (NSArray *column in reels) if (![column isKindOfClass:NSArray.class]) return nil;
+    NSMutableDictionary<NSString *, NSMutableSet<NSString *> *> *winning =
+        [NSMutableDictionary dictionary];
+    for (NSString *symbol in DMSymbols()) winning[symbol] = [NSMutableSet set];
+    if ([payload isKindOfClass:NSArray.class]) {
+        for (id win in payload) {
+            if (![win isKindOfClass:NSDictionary.class] ||
+                ![win[@"cells"] isKindOfClass:NSArray.class]) continue;
+            NSMutableArray<NSArray *> *cells = [NSMutableArray array];
+            for (id cell in win[@"cells"]) {
+                if (![cell isKindOfClass:NSArray.class] || [cell count] != 2) continue;
+                NSInteger col = DMInteger(cell[0]), row = DMInteger(cell[1]);
+                if (col >= 0 && col < kDMReels && row >= 0 && row < kDMHeights[col] &&
+                    row < (NSInteger)[reels[col] count])
+                    [cells addObject:@[@(col), @(row)]];
+            }
+            if (!cells.count) continue;
+            NSString *symbol = [win[@"symbol"] isKindOfClass:NSString.class] ? win[@"symbol"] : nil;
+            if (!symbol || !winning[symbol] || [symbol isEqualToString:@"wild"] ||
+                [symbol isEqualToString:@"scatter"]) {
+                // Older payloads without a symbol: the first non-wild
+                // cell in the run names the symbol the wilds completed.
+                symbol = nil;
+                for (NSArray *cell in cells) {
+                    id landed = reels[[cell[0] integerValue]][[cell[1] integerValue]];
+                    if ([landed isKindOfClass:NSString.class] &&
+                        ![landed isEqualToString:@"wild"] &&
+                        ![landed isEqualToString:@"scatter"]) { symbol = landed; break; }
+                }
+            }
+            if (!symbol || !winning[symbol]) continue;
+            for (NSArray *cell in cells) {
+                NSInteger col = [cell[0] integerValue], row = [cell[1] integerValue];
+                NSString *key = [NSString stringWithFormat:@"%ld,%ld", (long)col, (long)row];
+                [winning[symbol] addObject:key];
+                if ([reels[col][row] isEqual:@"wild"]) [winning[@"wild"] addObject:key];
+            }
+        }
+    }
+    NSInteger scatters = 0;
+    for (NSArray *column in reels)
+        for (id symbol in column) if ([symbol isEqual:@"scatter"]) scatters++;
+    if (scatters >= 3) {
+        for (NSInteger col = 0; col < kDMReels; col++)
+            for (NSInteger row = 0; row < (NSInteger)[reels[col] count] && row < kDMHeights[col]; row++)
+                if ([reels[col][row] isEqual:@"scatter"])
+                    [winning[@"scatter"] addObject:
+                        [NSString stringWithFormat:@"%ld,%ld", (long)col, (long)row]];
     }
     NSString *best = nil;
     NSInteger bestCount = 0;
     for (NSString *symbol in DMSymbols()) {
-        if (counts[symbol].integerValue > bestCount) { best = symbol; bestCount = counts[symbol].integerValue; }
+        if ((NSInteger)winning[symbol].count > bestCount) {
+            best = symbol;
+            bestCount = (NSInteger)winning[symbol].count;
+        }
     }
     if (!best || bestCount < kDMFloodCount) return nil;
-    NSMutableSet<NSString *> *winning = [NSMutableSet set];
-    for (NSArray *line in lines) for (NSArray *cell in line)
-        [winning addObject:[NSString stringWithFormat:@"%ld,%ld", (long)[cell[0] integerValue], (long)[cell[1] integerValue]]];
+    // Grow from the outer winning tile that actually shows the symbol,
+    // so a ruby flood never starts on a dynamite tile.
     NSInteger bestCol = 0, bestRow = 0;
     CGFloat bestScore = -1;
     for (NSInteger col = 0; col < kDMReels; col++) {
         NSArray *column = reels[col];
         for (NSInteger row = 0; row < (NSInteger)column.count && row < kDMHeights[col]; row++) {
             if (![column[row] isEqual:best]) continue;
+            NSString *key = [NSString stringWithFormat:@"%ld,%ld", (long)col, (long)row];
+            if (![winning[best] containsObject:key]) continue;
             CGFloat dx = col - (kDMReels - 1) / 2.0;
             CGFloat dy = row - (kDMHeights[col] - 1) / 2.0;
-            BOOL inLine = [winning containsObject:[NSString stringWithFormat:@"%ld,%ld", (long)col, (long)row]];
-            CGFloat score = (inLine ? 100 : 0) + dx * dx + dy * dy;
+            CGFloat score = dx * dx + dy * dy;
             if (score > bestScore) { bestScore = score; bestCol = col; bestRow = row; }
         }
     }
