@@ -313,6 +313,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 @property (nonatomic, strong) UILabel *recordingLevelLabel;
 @property (nonatomic, strong) UILabel *recordingFileLabel;
 @property (nonatomic, strong) UIButton *recordPauseButton;
+@property (nonatomic, strong) UIButton *recordStopButton;
 @property (nonatomic, strong) NSTimer *recordTimer;
 @property (nonatomic, assign) BOOL recordStartPending;
 @property (nonatomic, assign) BOOL recordPaused;
@@ -499,16 +500,18 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     self.recordPauseButton.titleLabel.lineBreakMode =
         NSLineBreakByWordWrapping;
     [recordingButtonRow addArrangedSubview:self.recordPauseButton];
-    UIButton *recordStopButton =
+    self.recordStopButton =
         [self button:EZCG(@"EZChordGuide.RecordStop", @"■ Stop")
               action:@selector(stopGuideRecording)];
-    recordStopButton.backgroundColor = [UIColor systemRedColor];
-    [recordStopButton setTitleColor:[UIColor whiteColor]
-                           forState:UIControlStateNormal];
-    recordStopButton.titleLabel.numberOfLines = 2;
-    recordStopButton.titleLabel.lineBreakMode =
+    self.recordStopButton.backgroundColor = [UIColor systemRedColor];
+    [self.recordStopButton setTitleColor:[UIColor whiteColor]
+                                forState:UIControlStateNormal];
+    self.recordStopButton.titleLabel.numberOfLines = 2;
+    self.recordStopButton.titleLabel.lineBreakMode =
         NSLineBreakByWordWrapping;
-    [recordingButtonRow addArrangedSubview:recordStopButton];
+    self.recordStopButton.enabled = NO;
+    self.recordStopButton.alpha = 0.45;
+    [recordingButtonRow addArrangedSubview:self.recordStopButton];
     [recordingStack addArrangedSubview:recordingButtonRow];
     [self.stack addArrangedSubview:self.recordingPanel];
 
@@ -1062,6 +1065,8 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     self.recordPauseButton.enabled = recording || paused;
     self.recordPauseButton.alpha =
         self.recordPauseButton.enabled ? 1.0 : 0.45;
+    self.recordStopButton.enabled = active;
+    self.recordStopButton.alpha = active ? 1.0 : 0.45;
 
     [self.recordingStateLabel.layer removeAllAnimations];
     self.recordingStateLabel.alpha = 1.0;
@@ -3724,6 +3729,16 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     self.selectedTab = tab;
     [self updateMenuButtons];
     for (UIView *view in self.guideSubviews) view.hidden = (tab != 0);
+    // The recording panel is a Guide subview, but it is conditional:
+    // returning to Guide (including opening a History entry, which
+    // ends in selectTab:0) must not resurrect it when nothing is
+    // recording. Re-derive its state instead of unhiding it with
+    // the rest of the Guide surface.
+    if (tab == 0) {
+        [self updateGuideRecordingUI];
+    } else {
+        self.recordingPanel.hidden = YES;
+    }
     self.tunerStack.hidden = (tab != 1);
     self.workshopStack.hidden = (tab != 2);
     self.historyStack.hidden = (tab != 3);
