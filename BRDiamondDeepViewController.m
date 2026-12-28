@@ -11,8 +11,8 @@
 #import <AVFoundation/AVFoundation.h>
 
 // Client half of ez-diamond-spin. The server owns the reels, the lines and
-// every coin; this screen only renders what it is told. Art is drawn in code;
-// drop mine_<symbol>.png into the bundle to replace any symbol. Sounds look
+// every coin; this screen only renders what it is told. Symbol art ships as
+// base64 JPEG text in Resources/PickerArt, with drawn symbols as fallback. Sounds look
 // for dm_<name> first and fall back to the Plunder Bay pb_<name> files.
 
 #define DMString(key, def) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, def, nil)
@@ -23,7 +23,7 @@ static const NSInteger kDMHeights[7] = {2, 3, 5, 5, 5, 3, 2};
 static NSArray<NSString *> *DMSymbols(void) {
     return @[@"diamond", @"ruby", @"emerald", @"sapphire", @"gold", @"minecart", @"lantern", @"pickaxe", @"wild", @"scatter"];
 }
-static NSArray<NSNumber *> *DMBets(void) { return @[@10, @20, @50, @100]; }
+static NSArray<NSNumber *> *DMBets(void) { return @[@10, @20, @50, @100, @200, @500, @1000]; }
 static NSInteger DMInteger(id v) { return [v respondsToSelector:@selector(integerValue)] ? [v integerValue] : 0; }
 static BOOL DMBool(id v) { return [v respondsToSelector:@selector(boolValue)] ? [v boolValue] : NO; }
 static UIColor *DMRGB(CGFloat r, CGFloat g, CGFloat b) { return [UIColor colorWithRed:r green:g blue:b alpha:1]; }
@@ -40,6 +40,7 @@ static NSString *DMComma(NSInteger v) {
 @property (nonatomic, strong) NSArray<NSArray<UIImageView *> *> *reels;
 @property (nonatomic, strong) UIView *machineView;
 @property (nonatomic, strong) CAShapeLayer *frameLayer;
+@property (nonatomic, strong) UIImageView *backdropView;
 @property (nonatomic, strong) CAGradientLayer *backdropLayer;
 @property (nonatomic, strong) UILabel *titleLabel, *balanceLabel, *bonusLabel, *messageLabel;
 @property (nonatomic, strong) UIButton *backButton, *betButton, *oddsButton, *maxButton, *spinButton;
@@ -58,12 +59,21 @@ static NSString *DMComma(NSInteger v) {
 
 #pragma mark - Symbol art
 
++ (UIImage *)bundledArtNamed:(NSString *)name {
+    NSString *path = [NSBundle.mainBundle pathForResource:[name stringByAppendingString:@".jpg"] ofType:@"b64" inDirectory:@"PickerArt"];
+    NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
+    NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+    return data.length ? [UIImage imageWithData:data] : nil;
+}
+
 + (UIImage *)imageForSymbol:(NSString *)symbol {
     static NSMutableDictionary<NSString *, UIImage *> *cache;
     static dispatch_once_t once;
     dispatch_once(&once, ^{ cache = [NSMutableDictionary dictionary]; });
     if (cache[symbol]) return cache[symbol];
-    UIImage *image = [UIImage imageNamed:[@"mine_" stringByAppendingString:symbol]] ?: [self drawSymbol:symbol];
+    UIImage *image = [self bundledArtNamed:[@"diamond-" stringByAppendingString:symbol]]
+        ?: [UIImage imageNamed:[@"mine_" stringByAppendingString:symbol]]
+        ?: [self drawSymbol:symbol];
     cache[symbol] = image;
     return image;
 }
@@ -212,9 +222,15 @@ static NSString *DMComma(NSInteger v) {
 
 - (void)buildUI {
     self.view.backgroundColor = UIColor.blackColor;
+    self.backdropView = [[UIImageView alloc] initWithImage:[BRDiamondDeepViewController bundledArtNamed:@"diamond-backdrop"]];
+    self.backdropView.contentMode = UIViewContentModeScaleAspectFill;
+    self.backdropView.clipsToBounds = YES;
+    [self.view addSubview:self.backdropView];
     self.backdropLayer = [CAGradientLayer layer];
-    self.backdropLayer.colors = @[(id)DMRGB(.02, .03, .08).CGColor, (id)DMRGB(.07, .12, .24).CGColor, (id)DMRGB(.12, .06, .03).CGColor];
-    [self.view.layer insertSublayer:self.backdropLayer atIndex:0];
+    self.backdropLayer.colors = @[(id)[UIColor colorWithRed:.01 green:.02 blue:.06 alpha:.58].CGColor,
+                                  (id)[UIColor colorWithRed:.02 green:.05 blue:.12 alpha:.42].CGColor,
+                                  (id)[UIColor colorWithRed:.05 green:.03 blue:.01 alpha:.68].CGColor];
+    [self.view.layer insertSublayer:self.backdropLayer above:self.backdropView.layer];
 
     self.titleLabel = [self label:DMString(@"BRSlot.Diamond.Heading", @"💎 Diamond Deep") size:30 color:DMIce()];
     self.balanceLabel = [self label:NSLocalizedString(@"BRSlot.Balance.Loading", nil) size:16 color:UIColor.whiteColor];
@@ -253,7 +269,7 @@ static NSString *DMComma(NSInteger v) {
     self.backButton = [self button:NSLocalizedString(@"BRSlot.Navigation.Back", nil) color:[UIColor colorWithWhite:0 alpha:.6] action:@selector(backTapped)];
     self.betButton = [self button:@"" color:DMRGB(.08, .34, .52) action:@selector(cycleBet)];
     self.oddsButton = [self button:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:DMRGB(.25, .18, .35) action:@selector(showOdds)];
-    self.maxButton = [self button:[NSString stringWithFormat:DMString(@"BRSlot.Diamond.MaxBet", @"Max bet %ld"), (long)DMBets().lastObject.integerValue] color:DMRGB(.45, .28, .08) action:@selector(maxBet)];
+    self.maxButton = [self button:[NSString stringWithFormat:DMString(@"BRSlot.Diamond.MaxBet", @"Max bet %@"), DMComma(DMBets().lastObject.integerValue)] color:DMRGB(.45, .28, .08) action:@selector(maxBet)];
     self.spinButton = [self button:NSLocalizedString(@"BRSlot.Control.Spin", nil) color:DMRGB(.05, .45, .70) action:@selector(spinTapped)];
     self.spinButton.titleLabel.font = [UIFont systemFontOfSize:21 weight:UIFontWeightBlack];
     UILongPressGestureRecognizer *hold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)];
@@ -264,6 +280,7 @@ static NSString *DMComma(NSInteger v) {
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    self.backdropView.frame = self.view.bounds;
     self.backdropLayer.frame = self.view.bounds;
     CGRect safe = UIEdgeInsetsInsetRect(self.view.bounds, self.view.safeAreaInsets);
     safe.size.height -= 44;   // room for the chat bar
@@ -342,7 +359,7 @@ static NSString *DMComma(NSInteger v) {
 }
 
 - (void)updateControls {
-    [self.betButton setTitle:[NSString stringWithFormat:DMString(@"BRSlot.Diamond.Bet", @"Bet %ld"), (long)self.betCoins] forState:UIControlStateNormal];
+    [self.betButton setTitle:[NSString stringWithFormat:DMString(@"BRSlot.Diamond.Bet", @"Bet %@"), DMComma(self.betCoins)] forState:UIControlStateNormal];
     BOOL canBet = !self.spinning && !self.showingBigWin && self.freeSpins == 0 && !self.autoActive;
     self.betButton.enabled = self.maxButton.enabled = canBet;
     NSString *spin = NSLocalizedString(@"BRSlot.Control.Spin", nil);
