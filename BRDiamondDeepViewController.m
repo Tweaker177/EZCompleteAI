@@ -680,6 +680,11 @@ static NSString *DMComma(NSInteger v) {
 
     NSArray *lines = [self winningCellsFrom:result[@"winning_lines"]];
     NSDictionary *flood = [self symbolFloodFromReels:result[@"reels"] winningLines:result[@"winning_lines"]];
+    // A pickaxe in a winning payline rings the supplied pickaxe
+    // sample once with the count-up reveal below, however many
+    // pickaxe lines the spin made, so on a flood win it waits out
+    // the blackout like the coins instead of playing under it.
+    BOOL pickaxeWin = [self hasPickaxeLine:result[@"reels"] winningLines:result[@"winning_lines"]];
     if (awarded) {
         [self playSound:@"bells" loop:NO volume:.9];
         // With a flood, brainrot-theme2 takes over for the celebration
@@ -737,6 +742,7 @@ static NSString *DMComma(NSInteger v) {
         winHold = wait + [BRSlotChrome winCountUpDurationForAmount:total] + 2.1;
     }
     dispatch_block_t presentWin = ^{
+        if (pickaxeWin) [self playSound:@"pickaxe" loop:NO volume:.8];
         if (flood) [BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:bet];
         if (awarded) [self showCountUp:[NSString stringWithFormat:DMString(@"BRSlot.Diamond.BonusTitle", @"%ld FREE SPINS"), (long)awarded] amount:payout];
         else if (payout > 0)
@@ -834,6 +840,29 @@ static NSString *DMComma(NSInteger v) {
         if (cells.count) [lines addObject:cells];
     }
     return lines;
+}
+
+// Whether a pickaxe took part in a winning payline: the line names
+// the pickaxe as its symbol, or a pickaxe tile sits in the line's own
+// cells. A pickaxe that merely landed on the board without a line
+// through it does not ring.
+- (BOOL)hasPickaxeLine:(id)reels winningLines:(id)payload {
+    if (![reels isKindOfClass:NSArray.class] || [reels count] != (NSUInteger)kDMReels ||
+        ![payload isKindOfClass:NSArray.class]) return NO;
+    for (id win in payload) {
+        if (![win isKindOfClass:NSDictionary.class]) continue;
+        if ([win[@"symbol"] isEqual:@"pickaxe"]) return YES;
+        if (![win[@"cells"] isKindOfClass:NSArray.class]) continue;
+        for (id cell in win[@"cells"]) {
+            if (![cell isKindOfClass:NSArray.class] || [cell count] != 2) continue;
+            NSInteger col = DMInteger(cell[0]), row = DMInteger(cell[1]);
+            if (col < 0 || col >= kDMReels || row < 0 || row >= kDMHeights[col] ||
+                ![reels[col] isKindOfClass:NSArray.class] ||
+                row >= (NSInteger)[reels[col] count]) continue;
+            if ([reels[col][row] isEqual:@"pickaxe"]) return YES;
+        }
+    }
+    return NO;
 }
 
 // The flood celebration counts winning indexes, not raw symbols on the
@@ -1176,7 +1205,7 @@ static NSString *DMComma(NSInteger v) {
 - (void)setupAudio {
     [AVAudioSession.sharedInstance setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
     self.players = [NSMutableDictionary dictionary];
-    for (NSString *name in @[@"whoosh", @"slot_reels", @"boom", @"bells", @"coins", @"bonus_song"]) {
+    for (NSString *name in @[@"whoosh", @"slot_reels", @"boom", @"bells", @"coins", @"bonus_song", @"pickaxe"]) {
         NSURL *url = nil;
         for (NSString *prefix in @[@"dm_", @"pb_"]) {
             for (NSString *ext in @[@"mp3", @"caf"]) {
@@ -1185,7 +1214,27 @@ static NSString *DMComma(NSInteger v) {
                           ?: [NSBundle.mainBundle URLForResource:file withExtension:ext];
             }
         }
-        AVAudioPlayer *player = url ? [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil] : nil;
+        // Sounds with no bundled audio file ride as base64 text
+        // (dm_pickaxe.mp3.b64 is the supplied pickaxe sample exactly
+        // as sent, untrimmed and at its original pitch) and decode
+        // here; the player then behaves like every other sound.
+        NSData *data = nil;
+        if (!url) {
+            for (NSString *prefix in @[@"dm_", @"pb_"]) {
+                NSString *file = [prefix stringByAppendingFormat:@"%@.mp3", name];
+                NSURL *b64URL = [NSBundle.mainBundle URLForResource:file withExtension:@"b64" subdirectory:@"sounds"]
+                    ?: [NSBundle.mainBundle URLForResource:file withExtension:@"b64"];
+                NSString *b64 = b64URL ? [NSString stringWithContentsOfURL:b64URL
+                    encoding:NSUTF8StringEncoding error:nil] : nil;
+                if (b64) {
+                    data = [[NSData alloc] initWithBase64EncodedString:b64
+                        options:NSDataBase64DecodingIgnoreUnknownCharacters];
+                    if (data) break;
+                }
+            }
+        }
+        AVAudioPlayer *player = url ? [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil]
+            : (data ? [[AVAudioPlayer alloc] initWithData:data error:nil] : nil);
         if (player) {
             // Scatter hits pitch this player up the pentatonic scale;
             // enableRate only takes effect when set before prepareToPlay.
