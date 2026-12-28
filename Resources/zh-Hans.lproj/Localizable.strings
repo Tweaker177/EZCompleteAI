@@ -3192,3 +3192,7 @@
 "EZChordGuide.IntroRepeat" = "前奏 — 把这些和弦弹 %ld 遍：%@";
 "EZChordGuide.IntroChords" = "前奏：%@";
 "EZChordGuide.AligningLyrics" = "正在对齐歌词…";
+"BRSlot.NR.Pays.VIP" = "\n• VIP — 每线最高 275（每次旋转 2,475），线路赔付比普通机器更丰厚：每条线路的奖金都会在上表数值的基础上上调，而硝基计量表仍赔付总投注的 4–5 倍。";
+"BRSlot.Picker.VIP.CheckingDetail" = "正在检查您的 VIP 积分…";
+"BRSlot.Picker.VIP.CheckingTitle" = "正在检查您的 VIP 积分";
+"BRSlot.Picker.VIP.CheckingMessage" = "您的 VIP 积分仍在加载中。请稍等片刻再点按。";

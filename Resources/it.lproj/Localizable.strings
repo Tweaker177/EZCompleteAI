@@ -3192,3 +3192,7 @@
 "EZChordGuide.IntroRepeat" = "Intro — suona questi accordi %ld volte: %@";
 "EZChordGuide.IntroChords" = "Intro: %@";
 "EZChordGuide.AligningLyrics" = "Allineamento del testo…";
+"BRSlot.NR.Pays.VIP" = "\n• VIP — puntate fino a 275 per linea (2.475 per giro) e pagamenti di linea più ricchi rispetto alla slot normale: ogni vincita di linea è aumentata rispetto ai valori nella tabella sopra, mentre il misuratore nitro paga sempre 4–5 volte la puntata totale.";
+"BRSlot.Picker.VIP.CheckingDetail" = "Verifica dei tuoi punti VIP…";
+"BRSlot.Picker.VIP.CheckingTitle" = "Verifica dei tuoi punti VIP";
+"BRSlot.Picker.VIP.CheckingMessage" = "I tuoi punti VIP si stanno ancora caricando. Attendi un momento e tocca di nuovo.";

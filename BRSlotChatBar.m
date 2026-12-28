@@ -1004,6 +1004,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 @property (nonatomic, copy) NSString *profileStatus;
 @property (nonatomic, copy) NSString *profileAvatarURL;
 @property (nonatomic) NSInteger profileVipPoints;
+@property (nonatomic) BOOL profileVipPointsLoaded;
 @end
 
 @implementation BRSlotChatBar
@@ -1564,7 +1565,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
         dispatch_async(dispatch_get_main_queue(), ^{ completion(image); });
     }] resume];
 }
-- (void)fetchOwnProfile { [self request:@{ @"action": @"profile" } completion:^(NSDictionary *json, NSString *error) { if (error || !json) return; NSDictionary *profile = [json[@"profile"] isKindOfClass:NSDictionary.class] ? json[@"profile"] : nil; if (!profile) return; self.hasProfile = YES; self.profileName = BRChatString(profile[@"display_name"]); self.profileStatus = BRChatString(profile[@"status"]); self.musicEnabled = BRChatBool(profile[@"music_enabled"]); NSInteger vipPoints = BRChatInteger(profile[@"vip_points"]); if (vipPoints != self.profileVipPoints) { self.profileVipPoints = vipPoints; [NSNotificationCenter.defaultCenter postNotificationName:BRSlotProfileDidUpdateNotification object:self]; } NSString *avatarURL = BRChatString(profile[@"avatar_url"]); if (![BRChatAvatarIdentity(avatarURL) isEqualToString:BRChatAvatarIdentity(self.profileAvatarURL)]) { self.profileAvatarURL = avatarURL; [NSNotificationCenter.defaultCenter postNotificationName:BRSlotProfileDidUpdateNotification object:self]; } }]; }
+- (void)fetchOwnProfile { [self request:@{ @"action": @"profile" } completion:^(NSDictionary *json, NSString *error) { if (error || !json) return; NSDictionary *profile = [json[@"profile"] isKindOfClass:NSDictionary.class] ? json[@"profile"] : nil; if (!profile) return; self.hasProfile = YES; self.profileName = BRChatString(profile[@"display_name"]); self.profileStatus = BRChatString(profile[@"status"]); self.musicEnabled = BRChatBool(profile[@"music_enabled"]); if ([profile[@"vip_points"] isKindOfClass:NSNumber.class]) { NSInteger vipPoints = BRChatInteger(profile[@"vip_points"]); BOOL pointsChanged = vipPoints != self.profileVipPoints || !self.profileVipPointsLoaded; self.profileVipPoints = vipPoints; self.profileVipPointsLoaded = YES; if (pointsChanged) [NSNotificationCenter.defaultCenter postNotificationName:BRSlotProfileDidUpdateNotification object:self]; } NSString *avatarURL = BRChatString(profile[@"avatar_url"]); if (![BRChatAvatarIdentity(avatarURL) isEqualToString:BRChatAvatarIdentity(self.profileAvatarURL)]) { self.profileAvatarURL = avatarURL; [NSNotificationCenter.defaultCenter postNotificationName:BRSlotProfileDidUpdateNotification object:self]; } }]; }
 - (void)showProfileEditor {
     if (self.profileName.length) { [self editProfile]; return; }
     // A bar that never started (the game picker's logic owner) has not seen

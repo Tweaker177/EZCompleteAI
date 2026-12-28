@@ -3207,3 +3207,7 @@
 "EZChordGuide.IntroRepeat" = "Giriş — bu akorları %ld kez çal: %@";
 "EZChordGuide.IntroChords" = "Giriş: %@";
 "EZChordGuide.AligningLyrics" = "Şarkı sözleri hizalanıyor…";
+"BRSlot.NR.Pays.VIP" = "\n• VIP — hat başına 275'e kadar bahis (çevirme başına 2.475) ve normal makineden daha zengin hat ödemeleri: her hat kazancı yukarıdaki tablodaki değerlerden artırılır, nitro sayacı ise toplam bahsinizin 4–5 katını ödemeye devam eder.";
+"BRSlot.Picker.VIP.CheckingDetail" = "VIP puanların kontrol ediliyor…";
+"BRSlot.Picker.VIP.CheckingTitle" = "VIP puanların kontrol ediliyor";
+"BRSlot.Picker.VIP.CheckingMessage" = "VIP puanların hâlâ yükleniyor. Bir an bekleyip tekrar dokun.";
