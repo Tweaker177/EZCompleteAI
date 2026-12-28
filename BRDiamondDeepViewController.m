@@ -199,6 +199,11 @@ static NSString *DMComma(NSInteger v) {
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
+    // Reassert the playback session on every entry: recording or chat
+    // audio elsewhere can leave a record category behind, which
+    // routes the machine to the earpiece instead of the speaker.
+    [AVAudioSession.sharedInstance setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+    [AVAudioSession.sharedInstance setActive:YES error:nil];
     [self refreshState];
     if (!self.chatBar) {
         self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:@"diamond-deep"];
@@ -640,6 +645,7 @@ static NSString *DMComma(NSInteger v) {
         [UIView animateWithDuration:.3 delay:0 usingSpringWithDamping:.45 initialSpringVelocity:.4 options:0
                          animations:^{ tile.transform = CGAffineTransformIdentity; } completion:nil];
     }
+    [self playSound:@"reel_stop" loop:NO volume:.5];
     // Same boom for every shaft scatter, one pentatonic step higher for
     // each successive hit this spin, staggered when a column lands more
     // than one so every hit is heard climbing.
@@ -681,7 +687,6 @@ static NSString *DMComma(NSInteger v) {
     NSArray *lines = [self winningCellsFrom:result[@"winning_lines"]];
     NSDictionary *flood = [self symbolFloodFromReels:result[@"reels"] winningLines:result[@"winning_lines"]];
     if (awarded) {
-        [self playSound:@"bells" loop:NO volume:.9];
         // With a flood, brainrot-theme2 takes over for the celebration
         // and the bonus song resumes when it ends; without one the
         // bonus song starts right away, as before.
@@ -693,8 +698,6 @@ static NSString *DMComma(NSInteger v) {
         self.messageLabel.text = DMString(@"BRSlot.Diamond.NoWin", @"No ore this time.");
     }
     self.messageLabel.textColor = (payout || awarded) ? UIColor.systemYellowColor : [UIColor colorWithWhite:.8 alpha:1];
-    if (payout > 0) [self playSound:@"coins" loop:NO volume:.7];
-
     BOOL bonusOver = wasFree && self.freeSpins == 0;
     NSInteger total = self.bonusTotal;
     if (bonusOver) { self.bonusTotal = 0; [self stopSound:@"bonus_song"]; }
@@ -737,6 +740,12 @@ static NSString *DMComma(NSInteger v) {
         winHold = wait + [BRSlotChrome winCountUpDurationForAmount:total] + 2.1;
     }
     dispatch_block_t presentWin = ^{
+        // Bells and coins ring with the count-up reveal, never under
+        // the flood blackout. A flood already rang its own bells as
+        // the symbol started growing, so the award bells only ring
+        // here when there was no flood. Same order as the web page.
+        if (awarded && !flood) [self playSound:@"bells" loop:NO volume:.9];
+        if (payout > 0) [self playSound:@"coins" loop:NO volume:.7];
         if (flood) [BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:bet];
         if (awarded) [self showCountUp:[NSString stringWithFormat:DMString(@"BRSlot.Diamond.BonusTitle", @"%ld FREE SPINS"), (long)awarded] amount:payout];
         else if (payout > 0)
@@ -1175,8 +1184,9 @@ static NSString *DMComma(NSInteger v) {
 
 - (void)setupAudio {
     [AVAudioSession.sharedInstance setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+    [AVAudioSession.sharedInstance setActive:YES error:nil];
     self.players = [NSMutableDictionary dictionary];
-    for (NSString *name in @[@"whoosh", @"slot_reels", @"boom", @"bells", @"coins", @"bonus_song"]) {
+    for (NSString *name in @[@"whoosh", @"slot_reels", @"reel_stop", @"boom", @"bells", @"coins", @"bonus_song"]) {
         NSURL *url = nil;
         for (NSString *prefix in @[@"dm_", @"pb_"]) {
             for (NSString *ext in @[@"mp3", @"caf"]) {
@@ -1263,6 +1273,11 @@ static NSString *DMComma(NSInteger v) {
 }
 - (void)stopSound:(NSString *)name { [self.players[name] stop]; }
 - (void)stopAllSounds { for (AVAudioPlayer *p in self.players.allValues) [p stop]; }
-- (void)soundSettingChanged { if (!BRSlotSoundEnabled()) [self stopAllSounds]; }
+- (void)soundSettingChanged {
+    if (!BRSlotSoundEnabled()) { [self stopAllSounds]; return; }
+    if (!self.view.window) return;
+    if (self.floodView) [self playFloodMusic];
+    else if (self.freeSpins > 0) [self playSound:@"bonus_song" loop:YES volume:.32];
+}
 
 @end
