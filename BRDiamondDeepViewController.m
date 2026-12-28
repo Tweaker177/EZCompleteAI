@@ -19,6 +19,9 @@
 #define DMString(key, def) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, def, nil)
 static NSString *const kDMBetKey = @"BRDiamondDeepBetIndex";
 static const NSInteger kDMReels = 7;
+static const NSInteger kDMFloodCount = 18;          // same-symbol flood celebration threshold
+static const NSTimeInterval kDMFloodDuration = 2.2; // grow, spin, flash, then fade to the paylines
+static const NSTimeInterval kDMFloodFadeStart = 1.65;
 static const NSInteger kDMHeights[7] = {2, 3, 5, 5, 5, 3, 2};
 
 static NSArray<NSString *> *DMSymbols(void) {
@@ -46,6 +49,10 @@ static NSString *DMComma(NSInteger v) {
 @property (nonatomic, strong) UILabel *titleLabel, *balanceLabel, *bonusLabel, *messageLabel;
 @property (nonatomic, strong) UIButton *backButton, *betButton, *oddsButton, *maxButton, *spinButton;
 @property (nonatomic, strong) UIView *winOverlay;
+@property (nonatomic, strong) UIView *floodView;
+@property (nonatomic, strong) NSArray *floodLines;
+@property (nonatomic) NSUInteger floodCelebration;
+@property (nonatomic) BOOL floodLinesStarted;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
 @property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, AVAudioPlayer *> *players;
@@ -175,6 +182,9 @@ static NSString *DMComma(NSInteger v) {
     self.scheduleToken++;
     [self stopAutoSpin];
     [self stopAllSounds];
+    [self.floodView removeFromSuperview];
+    self.floodView = nil;
+    self.floodLinesStarted = YES;
     if (self.isMovingFromParentViewController || self.isBeingDismissed || self.navigationController.isBeingDismissed) {
         [_winGIF reset];
         [self.chatBar stop];
@@ -410,6 +420,8 @@ static NSString *DMComma(NSInteger v) {
 - (void)spinTapped {
     // The release that ends a long press also fires this; swallow it.
     if (self.holdConsumed) { self.holdConsumed = NO; return; }
+    // Tapping SPIN skips the symbol flood straight to the paylines.
+    if (self.floodView) { [self finishSymbolFlood]; return; }
     if (self.autoActive) { [self stopAutoSpin]; return; }
     if (self.spinning) { [self slamStop]; return; }
     [self spin];
@@ -559,8 +571,8 @@ static NSString *DMComma(NSInteger v) {
 - (void)reveal:(NSDictionary *)result {
     self.pendingResult = result;
     self.preSpinBoard = nil;
-    if (self.slamRequested) { [self settleNow]; return; }
     self.scatterStep = 0;
+    if (self.slamRequested) { [self settleNow]; return; }
     NSUInteger revealID = ++self.animationID;
     [self shuffleTick:revealID fromColumn:0];
     for (NSInteger col = 0; col < kDMReels; col++) {
@@ -579,7 +591,6 @@ static NSString *DMComma(NSInteger v) {
 - (void)landColumn:(NSInteger)col symbols:(NSArray<NSString *> *)symbols {
     NSArray<UIImageView *> *tiles = self.reels[col];
     BOOL full = [NSSet setWithArray:symbols].count == 1;
-    BOOL scatter = [symbols containsObject:@"scatter"];
     for (NSInteger row = 0; row < (NSInteger)tiles.count; row++) {
         UIImageView *tile = tiles[row];
         [tile.layer removeAllAnimations];
@@ -593,7 +604,15 @@ static NSString *DMComma(NSInteger v) {
         [UIView animateWithDuration:.3 delay:0 usingSpringWithDamping:.45 initialSpringVelocity:.4 options:0
                          animations:^{ tile.transform = CGAffineTransformIdentity; } completion:nil];
     }
-    if (scatter) { self.scatterStep++; [self playSound:@"boom" loop:NO volume:.35]; }
+    // Same boom for every shaft scatter, one pentatonic step higher for
+    // each successive hit this spin, staggered when a column lands more
+    // than one so every hit is heard climbing.
+    NSInteger hits = 0;
+    for (NSString *symbol in symbols) if ([symbol isEqualToString:@"scatter"]) hits++;
+    for (NSInteger hit = 0; hit < hits; hit++) {
+        NSInteger step = self.scatterStep++;
+        DMAfter(hit * .17, ^{ [self playScatterHitAtStep:step]; });
+    }
 }
 
 - (void)settleNow {
@@ -624,6 +643,7 @@ static NSString *DMComma(NSInteger v) {
     self.spinning = NO;
 
     NSArray *lines = [self winningCellsFrom:result[@"winning_lines"]];
+    NSDictionary *flood = [self symbolFloodFromReels:result[@"reels"] lines:lines];
     if (awarded) {
         [self playSound:@"bells" loop:NO volume:.9];
         [self playSound:@"bonus_song" loop:YES volume:.32];
@@ -643,25 +663,42 @@ static NSString *DMComma(NSInteger v) {
     BOOL big = payout > 0 && [BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:bet];
     if (big || DMBool(result[@"is_jackpot"])) [self.winGIF captureCelebration];
 
-    // Hold further spins while a count-up is on screen.
+    // Every payout gets the shared WINNER count-up the other machines
+    // show. A free-spins award carries its own titled count-up instead,
+    // so the two never stack. Hold further spins while a big-win or
+    // bonus count-up is on screen; an ordinary win's count-up does not
+    // block SPIN, which finishes and dismisses it.
     NSTimeInterval hold = 0;
     if (awarded) hold = [self showCountUp:[NSString stringWithFormat:DMString(@"BRSlot.Diamond.BonusTitle", @"%ld FREE SPINS"), (long)awarded] amount:payout];
-    else if (big) hold = [BRSlotChrome winCountUpDurationForAmount:payout] + 2.1;
+    else if (payout > 0) {
+        [BRSlotChrome presentWinCountUpInView:self.view overView:self.machineView title:NSLocalizedString(@"BRSlot.Win.Winner", nil) amount:payout];
+        if (big) hold = [BRSlotChrome winCountUpDurationForAmount:payout] + 2.1;
+    }
     if (bonusOver && total > 0) {
+        // Let this spin's own count-up land before the haul replaces it.
         NSTimeInterval wait = hold;
-        hold += [BRSlotChrome winCountUpDurationForAmount:total] + 2.1;
+        if (!wait && payout > 0 && !awarded) wait = [BRSlotChrome winCountUpDurationForAmount:payout] + .75;
+        hold = wait + [BRSlotChrome winCountUpDurationForAmount:total] + 2.1;
         DMAfter(wait, ^{ if (self.view.window) [self showCountUp:DMString(@"BRSlot.Diamond.BonusDone", @"BONUS HAUL") amount:total]; });
     }
+    if (flood) hold = MAX(hold, kDMFloodDuration);
     self.showingBigWin = hold > 0;
     [self updateControls];
     NSUInteger celebration = ++self.celebrationID;
-    if (lines.count) [self celebrate:lines index:0 celebration:celebration];
+    // Eighteen or more of one symbol: that symbol grows from its outer
+    // winning tile to cover the board, spins, flashes, and fades into
+    // the payline cycle. The count-up runs over it; the lines wait for
+    // the fade.
+    if (flood) [self presentSymbolFlood:flood lines:lines celebration:celebration];
+    else if (lines.count) [self celebrate:lines index:0 celebration:celebration];
     // Show a few lines before the next automatic spin, without sitting through all 30.
-    NSTimeInterval lineTime = MIN((NSInteger)lines.count, 4) * .6;
+    NSTimeInterval lineTime = (flood ? kDMFloodFadeStart : 0) + MIN((NSInteger)lines.count, 4) * .6;
     if (hold > 0) {
         DMAfter(MAX(hold, lineTime), ^{ self.showingBigWin = NO; [self updateControls]; [self scheduleNextSpin]; });
     } else {
-        DMAfter(lineTime, ^{ if (self.celebrationID == celebration) [self scheduleNextSpin]; });
+        // Automatic spins still let an ordinary count-up finish landing.
+        NSTimeInterval countTime = payout > 0 ? [BRSlotChrome winCountUpDurationForAmount:payout] : 0;
+        DMAfter(MAX(lineTime, countTime), ^{ if (self.celebrationID == celebration) [self scheduleNextSpin]; });
     }
     if (balance < self.betCoins && self.freeSpins == 0) {
         [self stopAutoSpin];
@@ -700,6 +737,103 @@ static NSString *DMComma(NSInteger v) {
     return lines;
 }
 
+// Eighteen or more of the same symbol on the final board earns the flood
+// celebration. Returns the symbol, its count, and the outer winning tile
+// it grows from: the winning-line occurrence farthest from board center,
+// falling back to the outermost occurrence when no line names one (a
+// scatter flood pays anywhere, so it may have no line cells).
+- (NSDictionary *)symbolFloodFromReels:(id)reels lines:(NSArray *)lines {
+    if (![reels isKindOfClass:NSArray.class] || [reels count] != (NSUInteger)kDMReels) return nil;
+    NSMutableDictionary<NSString *, NSNumber *> *counts = [NSMutableDictionary dictionary];
+    for (NSArray *column in reels) {
+        if (![column isKindOfClass:NSArray.class]) return nil;
+        for (id symbol in column) if ([symbol isKindOfClass:NSString.class])
+            counts[symbol] = @(counts[symbol].integerValue + 1);
+    }
+    NSString *best = nil;
+    NSInteger bestCount = 0;
+    for (NSString *symbol in DMSymbols()) {
+        if (counts[symbol].integerValue > bestCount) { best = symbol; bestCount = counts[symbol].integerValue; }
+    }
+    if (!best || bestCount < kDMFloodCount) return nil;
+    NSMutableSet<NSString *> *winning = [NSMutableSet set];
+    for (NSArray *line in lines) for (NSArray *cell in line)
+        [winning addObject:[NSString stringWithFormat:@"%ld,%ld", (long)[cell[0] integerValue], (long)[cell[1] integerValue]]];
+    NSInteger bestCol = 0, bestRow = 0;
+    CGFloat bestScore = -1;
+    for (NSInteger col = 0; col < kDMReels; col++) {
+        NSArray *column = reels[col];
+        for (NSInteger row = 0; row < (NSInteger)column.count && row < kDMHeights[col]; row++) {
+            if (![column[row] isEqual:best]) continue;
+            CGFloat dx = col - (kDMReels - 1) / 2.0;
+            CGFloat dy = row - (kDMHeights[col] - 1) / 2.0;
+            BOOL inLine = [winning containsObject:[NSString stringWithFormat:@"%ld,%ld", (long)col, (long)row]];
+            CGFloat score = (inLine ? 100 : 0) + dx * dx + dy * dy;
+            if (score > bestScore) { bestScore = score; bestCol = col; bestRow = row; }
+        }
+    }
+    return @{ @"symbol": best, @"count": @(bestCount), @"col": @(bestCol), @"row": @(bestRow) };
+}
+
+- (void)presentSymbolFlood:(NSDictionary *)flood lines:(NSArray *)lines celebration:(NSUInteger)celebration {
+    [self.floodView removeFromSuperview];
+    UIImageView *tile = self.reels[[flood[@"col"] integerValue]][[flood[@"row"] integerValue]];
+    UIView *overlay = [[UIView alloc] initWithFrame:self.machineView.bounds];
+    overlay.userInteractionEnabled = NO;
+    overlay.clipsToBounds = YES;
+    overlay.layer.cornerRadius = 18;
+    UIImageView *hero = [[UIImageView alloc] initWithImage:[BRDiamondDeepViewController imageForSymbol:(NSString *)flood[@"symbol"]]];
+    hero.contentMode = UIViewContentModeScaleAspectFill;
+    hero.clipsToBounds = YES;
+    hero.layer.cornerRadius = 12;
+    hero.bounds = tile.bounds;
+    hero.center = tile.center;
+    UIView *flash = [[UIView alloc] initWithFrame:overlay.bounds];
+    flash.backgroundColor = UIColor.whiteColor;
+    flash.alpha = 0;
+    flash.userInteractionEnabled = NO;
+    [overlay addSubview:hero];
+    [overlay addSubview:flash];
+    [self.machineView addSubview:overlay];
+    self.floodView = overlay;
+    self.floodLines = lines;
+    self.floodCelebration = celebration;
+    self.floodLinesStarted = NO;
+    [self playSound:@"bells" loop:NO volume:.8];
+    CGRect board = overlay.bounds;
+    CGPoint boardCenter = CGPointMake(CGRectGetMidX(board), CGRectGetMidY(board));
+    [UIView animateKeyframesWithDuration:kDMFloodDuration delay:0 options:0 animations:^{
+        // Grow from the outer winning tile to the whole board while
+        // spinning one full turn, landing upright at board size.
+        [UIView addKeyframeWithRelativeStartTime:0 relativeDuration:.62 animations:^{
+            hero.bounds = board;
+            hero.center = boardCenter;
+            hero.transform = CGAffineTransformMakeRotation(M_PI * 2);
+        }];
+        [UIView addKeyframeWithRelativeStartTime:.55 relativeDuration:.12 animations:^{ flash.alpha = .85; }];
+        [UIView addKeyframeWithRelativeStartTime:.67 relativeDuration:.10 animations:^{ flash.alpha = 0; }];
+        // Fade out over the board so the paylines show through.
+        [UIView addKeyframeWithRelativeStartTime:.75 relativeDuration:.25 animations:^{ overlay.alpha = 0; }];
+    } completion:^(BOOL finished) {
+        if (self.floodView == overlay) { [overlay removeFromSuperview]; self.floodView = nil; }
+    }];
+    DMAfter(kDMFloodFadeStart, ^{ if (self.floodView == overlay) [self startFloodPaylines]; });
+}
+
+- (void)startFloodPaylines {
+    if (self.floodLinesStarted) return;
+    self.floodLinesStarted = YES;
+    if (self.floodLines.count && self.celebrationID == self.floodCelebration)
+        [self celebrate:self.floodLines index:0 celebration:self.floodCelebration];
+}
+
+// SPIN tap during the flood: drop the overlay and go straight to paylines.
+- (void)finishSymbolFlood {
+    [self.floodView removeFromSuperview];
+    self.floodView = nil;
+    [self startFloodPaylines];
+}
+
 - (void)celebrate:(NSArray<NSArray *> *)lines index:(NSUInteger)index celebration:(NSUInteger)celebration {
     if (self.celebrationID != celebration || !self.view.window) return;
     NSArray *palette = @[DMGold(), DMIce(), DMRGB(1, .3, .6), DMRGB(.4, 1, .55), DMRGB(.75, .5, 1)];
@@ -718,6 +852,10 @@ static NSString *DMComma(NSInteger v) {
 
 - (void)clearHighlights {
     self.celebrationID++;
+    [self.floodView removeFromSuperview];
+    self.floodView = nil;
+    self.floodLines = nil;
+    self.floodLinesStarted = NO;
     for (NSArray<UIImageView *> *col in self.reels) for (UIImageView *tile in col) {
         [tile.layer removeAllAnimations];
         tile.transform = CGAffineTransformIdentity;
@@ -803,7 +941,13 @@ static NSString *DMComma(NSInteger v) {
             }
         }
         AVAudioPlayer *player = url ? [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil] : nil;
-        if (player) { [player prepareToPlay]; self.players[name] = player; }
+        if (player) {
+            // Scatter hits pitch this player up the pentatonic scale;
+            // enableRate only takes effect when set before prepareToPlay.
+            if ([name isEqualToString:@"boom"]) player.enableRate = YES;
+            [player prepareToPlay];
+            self.players[name] = player;
+        }
     }
 }
 
@@ -813,6 +957,20 @@ static NSString *DMComma(NSInteger v) {
     if (loop && p.isPlaying) return;
     p.numberOfLoops = loop ? -1 : 0;
     p.volume = volume;
+    p.currentTime = 0;
+    [p play];
+}
+// Each successive shaft scatter this spin rings the same boom one major
+// pentatonic step higher (0, 2, 4, 7, 9 semitones, then the next octave).
+- (void)playScatterHitAtStep:(NSInteger)step {
+    if (!BRSlotSoundEnabled() || !self.view.window || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
+    AVAudioPlayer *p = self.players[@"boom"];
+    if (!p) return;
+    static const NSInteger scale[5] = { 0, 2, 4, 7, 9 };
+    NSInteger semitones = scale[step % 5] + 12 * (step / 5);
+    p.numberOfLoops = 0;
+    p.volume = .35;
+    p.rate = powf(2.0f, (float)semitones / 12.0f);
     p.currentTime = 0;
     [p play];
 }
