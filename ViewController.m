@@ -8759,18 +8759,17 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     if (isHiding) {
         self.containerBottomConstraint.constant = 0;
     } else {
-        // The keyboard frame covers the keyboard only. The Done bar is
-        // an input accessory view sitting above it, so its height has
-        // to be added or the composer slides underneath the bar and
-        // the line being typed is hidden behind it.
-        CGFloat accessoryHeight = 0;
-        if (self.messageTextField.isFirstResponder) {
-            accessoryHeight = CGRectGetHeight(self.messageTextField.inputAccessoryView.bounds);
-        }
+        // UIKeyboardFrameEnd already includes the input accessory
+        // view (the Done bar) in its height, so the overlap alone
+        // lifts the composer exactly to the top of the bar. Adding
+        // the bar height again left a bar-sized gap above it. The
+        // lift is floored at zero so a partial overlap (interactive
+        // dismissal, hardware keyboard) cannot push the composer
+        // below the safe area.
         CGRect kbInView = [self.view convertRect:kbFrame fromView:nil];
         CGFloat overlap = MAX(0, CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(kbInView));
         self.containerBottomConstraint.constant =
-            -(overlap + accessoryHeight - self.view.safeAreaInsets.bottom);
+            -MAX(0, overlap - self.view.safeAreaInsets.bottom);
     }
     [UIView animateWithDuration:duration animations:^{ [self.view layoutIfNeeded]; }];
 }
@@ -12471,17 +12470,25 @@ static NSString *const kEZMusicVideoPromptSuffix =
     }
     BOOL lyricSync = [request[@"lyric_sync"] respondsToSelector:@selector(boolValue)]
         && [request[@"lyric_sync"] boolValue];
+    // Known lyrics (pasted or from the library) turn lyric sync on
+    // by default, but any plain-words opt-out in the user's own
+    // message wins over that default.
+    NSString *lyricPrompt = self.lastUserPrompt.lowercaseString ?: @"";
+    BOOL lyricSyncOptedOut =
+        [lyricPrompt containsString:@"no lyric sync"] ||
+        [lyricPrompt containsString:@"without lyric sync"] ||
+        [lyricPrompt containsString:@"no captions"] ||
+        [lyricPrompt containsString:@"without captions"] ||
+        [lyricPrompt containsString:@"no lyrics on screen"] ||
+        [lyricPrompt containsString:@"don't show lyrics"] ||
+        [lyricPrompt containsString:@"do not show lyrics"] ||
+        [lyricPrompt containsString:@"plain slideshow"];
     NSString *lyrics = [request[@"lyrics"] isKindOfClass:[NSString class]]
         ? request[@"lyrics"] : nil;
     // Pasted lyrics win verbatim over whatever the model echoed back.
     if (self.ez_turnMusicVideoLyrics.length > 0) {
         lyrics = self.ez_turnMusicVideoLyrics;
-        NSString *prompt = self.lastUserPrompt.lowercaseString ?: @"";
-        if (![prompt containsString:@"no lyric sync"] &&
-            ![prompt containsString:@"without lyric sync"] &&
-            ![prompt containsString:@"plain slideshow"]) {
-            lyricSync = YES;
-        }
+        if (!lyricSyncOptedOut) lyricSync = YES;
     } else if (lyrics.length > 20000) {
         lyrics = [lyrics substringToIndex:20000];
     }
@@ -12525,12 +12532,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
         if (libraryLyrics.length) {
             lyrics = libraryLyrics.length > 20000
                 ? [libraryLyrics substringToIndex:20000] : libraryLyrics;
-            NSString *prompt = self.lastUserPrompt.lowercaseString ?: @"";
-            if (![prompt containsString:@"no lyric sync"] &&
-                ![prompt containsString:@"without lyric sync"] &&
-                ![prompt containsString:@"plain slideshow"]) {
-                lyricSync = YES;
-            }
+            if (!lyricSyncOptedOut) lyricSync = YES;
         }
     }
     // Timed timeline: same confinement as image_paths. "attached" entries
@@ -12993,8 +12995,12 @@ static NSString *const kEZMusicVideoPromptSuffix =
             }
             NSString *name = referencePath.lastPathComponent.lowercaseString;
             NSString *stem = name.stringByDeletingPathExtension;
+            // Full filename, or a long distinctive stem: a short
+            // generic stem ("image", "photo") appearing anywhere in
+            // the prompt must not authorize an arbitrary gallery
+            // photo as an uploaded likeness reference.
             if ([promptText containsString:name] ||
-                (stem.length >= 4 && [promptText containsString:stem])) {
+                (stem.length >= 8 && [promptText containsString:stem])) {
                 continue;
             }
             referenceAllowed = NO;

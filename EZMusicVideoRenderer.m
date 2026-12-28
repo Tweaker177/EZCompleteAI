@@ -414,11 +414,17 @@ static NSArray<NSDictionary *> *EZMusicVideoNormalizedCaptions(
         double sungSeconds = MAX(2.5, MIN(15.0, 2.0 + (double)words * 0.7));
         double end = [caption[@"end"] doubleValue];
         if (!isfinite(end) || end <= start) end = start + sungSeconds;
-        end = MIN(end, start + sungSeconds);
-        if (i + 1 < sorted.count) {
-            double nextStart = [sorted[i + 1][@"start"] doubleValue];
-            if (nextStart > start) end = MIN(end, nextStart);
+        double nextStart = i + 1 < sorted.count
+            ? [sorted[i + 1][@"start"] doubleValue] : -1;
+        // Trust a real timed end (a held line keeps its caption);
+        // the sung-length estimate only caps a caption that would
+        // otherwise freeze across a long instrumental gap.
+        if (end > start + sungSeconds &&
+            (nextStart < 0 || nextStart - start > 20.0) &&
+            end - start > 20.0) {
+            end = start + sungSeconds;
         }
+        if (nextStart > start) end = MIN(end, nextStart);
         if (trackSeconds > 0) end = MIN(end, trackSeconds);
         if (end > start) {
             [captions addObject:@{@"start": @(start), @"end": @(end),
@@ -2062,8 +2068,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             lineStarts[li] = @(start);
         }
         if (trackEnd > 0 && start > trackEnd - 0.05) {
-            start = MAX(previous >= 0 ? previous + 0.05 : 0,
-                        trackEnd - 0.05);
+            // Never march past the end of the track: trailing
+            // lines share the final moment instead of each being
+            // forced 0.05s beyond its predecessor and the audio.
+            start = MAX(0.0, trackEnd - 0.05);
             lineStarts[li] = @(start);
         }
         previous = start;
@@ -2075,8 +2083,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             ? lineStarts[li + 1].doubleValue
             : MAX(lastEnd, start + 1);
         if (trackEnd > 0) end = MIN(end, trackEnd);
+        double alignedEnd = MAX(end, start + 0.05);
+        if (trackEnd > 0) alignedEnd = MIN(alignedEnd, trackEnd);
         [aligned addObject:@{@"start": @(start),
-                             @"end": @(MAX(end, start + 0.05)),
+                             @"end": @(alignedEnd),
                              @"text": lines[li]}];
     }
     return aligned.count ? aligned : nil;
@@ -2450,6 +2460,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                     isKindOfClass:[NSString class]] ? candidate[@"path"] : nil;
                 NSString *absolute = relative ? absoluteMap[relative] : nil;
                 if (!absolute || [shownPaths containsObject:absolute]) continue;
+                // Only a visual the user picked or a scene generated
+                // for this video may hold the intro; an arbitrary
+                // unused gallery picture was never chosen for it.
+                if (![preferredPaths containsObject:relative]) continue;
                 if ([candidate[@"kind"] isEqualToString:@"image"]) {
                     introCandidate = candidate;
                     break;

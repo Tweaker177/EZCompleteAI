@@ -16,7 +16,11 @@ static NSString * const BRGameArtBaseURL = @"https://spuoimtqofhbdzosrbng.supaba
 + (NSCache<NSString *, UIImage *> *)memoryCache {
     static NSCache<NSString *, UIImage *> *cache;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ cache = [[NSCache alloc] init]; });
+    dispatch_once(&once, ^{
+        cache = [[NSCache alloc] init];
+        // All 104 pieces decoded at once is tens of MB; bound it.
+        cache.totalCostLimit = 48 * 1024 * 1024;
+    });
     return cache;
 }
 
@@ -63,22 +67,41 @@ static NSString * const BRGameArtBaseURL = @"https://spuoimtqofhbdzosrbng.supaba
     return raw.length ? [UIImage imageWithData:raw] : nil;
 }
 
++ (void)cacheImage:(UIImage *)image forKey:(NSString *)key {
+    NSUInteger cost = (NSUInteger)(image.size.width * image.scale *
+                                   image.size.height * image.scale * 4);
+    [[self memoryCache] setObject:image forKey:key cost:cost];
+}
+
++ (BOOL)hasLocalArtForKey:(NSString *)key {
+    if ([[self memoryCache] objectForKey:key]) return YES;
+    if ([[NSFileManager defaultManager]
+            fileExistsAtPath:[self cachePathForKey:key]]) return YES;
+    NSBundle *bundle = NSBundle.mainBundle;
+    return [bundle pathForResource:[key stringByAppendingString:@".jpg"]
+                            ofType:@"b64" inDirectory:@"PickerArt"] != nil ||
+           [bundle pathForResource:key ofType:@"b64"] != nil;
+}
+
 + (nullable UIImage *)imageNamed:(NSString *)name {
     if (!name.length) return nil;
     NSString *key = [self keyForName:name];
     UIImage *cached = [[self memoryCache] objectForKey:key];
     if (cached) return cached;
-    @synchronized (self) {
-        if ([[self inFlight] containsObject:key]) return nil;
-        NSDate *failed = [self lastFailure][key];
-        if (failed && [failed timeIntervalSinceNow] > -30) return nil;
-    }
+    // Local copies win over the download gates: art already on
+    // disk or in the bundle is never hidden by an in-flight or
+    // recently failed download of the same name.
     NSData *disk = [NSData dataWithContentsOfFile:[self cachePathForKey:key]];
     UIImage *image = disk.length ? [UIImage imageWithData:disk] : nil;
     if (!image) image = [self bundledImageForKey:key];
     if (image) {
-        [[self memoryCache] setObject:image forKey:key];
+        [self cacheImage:image forKey:key];
         return image;
+    }
+    @synchronized (self) {
+        if ([[self inFlight] containsObject:key]) return nil;
+        NSDate *failed = [self lastFailure][key];
+        if (failed && [failed timeIntervalSinceNow] > -30) return nil;
     }
     [self downloadKey:key extension:@"jpg"];
     return nil;
@@ -102,13 +125,18 @@ static NSString * const BRGameArtBaseURL = @"https://spuoimtqofhbdzosrbng.supaba
             [self downloadKey:key extension:@"png"];
             return;
         }
-        @synchronized (self) {
-            [[self inFlight] removeObject:key];
-            if (!image) [self lastFailure][key] = [NSDate date];
+        if (!image) {
+            @synchronized (self) {
+                [[self inFlight] removeObject:key];
+                [self lastFailure][key] = [NSDate date];
+            }
+            return;
         }
-        if (!image) return;
+        // Save and cache before clearing in-flight, so a lookup in
+        // between cannot start a duplicate download.
         [data writeToFile:[self cachePathForKey:key] atomically:YES];
-        [[self memoryCache] setObject:image forKey:key];
+        [self cacheImage:image forKey:key];
+        @synchronized (self) { [[self inFlight] removeObject:key]; }
         dispatch_async(dispatch_get_main_queue(), ^{
             [NSNotificationCenter.defaultCenter postNotificationName:BRGameArtStoreDidDownloadNotification
                                                               object:nil
@@ -118,8 +146,12 @@ static NSString * const BRGameArtBaseURL = @"https://spuoimtqofhbdzosrbng.supaba
 }
 
 + (void)prefetchAllArt {
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
+    // No dispatch_once: a first prefetch that ran offline must be
+    // retryable when the picker opens again. The in-flight set
+    // and the 30-second failure gate already deduplicate, and the
+    // existence check keeps this off the decode path entirely, so
+    // opening the picker never synchronously reads all 104 pieces.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         NSArray<NSString *> *names = @[
         @"blackjack", @"cardback", @"classic", @"diamond-backdrop", @"diamond-diamond", @"diamond-emerald",
         @"diamond-gold", @"diamond-lantern", @"diamond-minecart", @"diamond-pickaxe", @"diamond-ruby",
@@ -138,7 +170,12 @@ static NSString * const BRGameArtBaseURL = @"https://spuoimtqofhbdzosrbng.supaba
         @"plunder_map", @"plunder_parrot", @"plunder_rum", @"plunder_scatter", @"plunder_wild", @"sf_binoculars",
         @"sf_boar", @"sf_camera", @"sf_elephant", @"sf_giraffe", @"sf_hat", @"sf_leopard", @"sf_monkey", @"sf_sun",
         @"sf_tree"];
-        for (NSString *name in names) [self imageNamed:name];
+        for (NSString *name in names) {
+            NSString *key = [self keyForName:name];
+            if (![self hasLocalArtForKey:key]) {
+                [self imageNamed:name];
+            }
+        }
     });
 }
 
