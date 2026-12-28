@@ -14,10 +14,19 @@
 // Client half of ez-diamond-spin. The server owns the reels, the lines and
 // every coin; this screen only renders what it is told. Symbol art ships as
 // base64 JPEG text in Resources/PickerArt, with drawn symbols as fallback. Sounds look
-// for dm_<name> first and fall back to the Plunder Bay pb_<name> files.
+// for dm_<name> first and fall back to the Plunder Bay pb_<name> files. The two
+// recorded diamond-mining theme tracks stream from the shared-game-assets
+// bucket and cache on disk, alternating entry to entry and at each track's
+// end; the bonus song takes over during free spins and brainrot-theme2
+// during a flood, and the theme resumes after either.
 
 #define DMString(key, def) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, def, nil)
 static NSString *const kDMBetKey = @"BRDiamondDeepBetIndex";
+static NSString *const kDMThemeIndexKey = @"BRDiamondDeepThemeIndex";
+static NSArray<NSString *> *DMThemeURLs(void) {
+    return @[@"https://spuoimtqofhbdzosrbng.supabase.co/storage/v1/object/public/shared-game-assets/diamond-deep-theme.m4a",
+             @"https://spuoimtqofhbdzosrbng.supabase.co/storage/v1/object/public/shared-game-assets/diamond-deep-theme-2.m4a"];
+}
 static const NSInteger kDMReels = 7;
 static const NSInteger kDMFloodCount = 18;          // winning indexes for one symbol, wilds included
 // Flood sequence: the symbol grows and spins for 0.9s while everything
@@ -71,6 +80,10 @@ static NSString *DMComma(NSInteger v) {
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
 @property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, AVAudioPlayer *> *players;
+@property (nonatomic, strong) NSMutableDictionary<NSNumber *, AVAudioPlayer *> *themePlayers;
+@property (nonatomic, strong) NSMutableSet<NSNumber *> *themeLoading;
+@property (nonatomic) NSInteger themeIndex;
+@property (nonatomic) BOOL themeChosen;
 @property (nonatomic, strong) NSArray<NSArray<NSString *> *> *preSpinBoard;
 @property (nonatomic, strong) NSDictionary *pendingResult;
 @property (nonatomic) NSInteger betIndex, freeSpins, bonusTotal, knownBalance, autoRemaining, scatterStep;
@@ -211,7 +224,7 @@ static NSString *DMComma(NSInteger v) {
         [self.chatBar attachToView:self.view];
     }
     [self.chatBar start];
-    if (self.freeSpins > 0) [self playSound:@"bonus_song" loop:YES volume:.32];
+    [self syncMusic];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
@@ -220,6 +233,7 @@ static NSString *DMComma(NSInteger v) {
     self.scheduleToken++;
     [self stopAutoSpin];
     [self stopAllSounds];
+    [self pauseThemeMusic];
     [self removeFloodOverlay];
     self.floodDeferredWin = nil;
     self.floodWinPresented = YES;
@@ -237,10 +251,12 @@ static NSString *DMComma(NSInteger v) {
     self.scheduleToken++;
     [self stopAutoSpin];
     [self stopAllSounds];
+    [self pauseThemeMusic];
 }
 - (void)appDidBecomeActive {
-    if (!self.view.window || self.freeSpins == 0 || self.floodView) return;
-    [self playSound:@"bonus_song" loop:YES volume:.32];
+    if (!self.view.window) return;
+    [self syncMusic];
+    if (self.freeSpins == 0 || self.floodView) return;
     [self scheduleNextSpin];
 }
 
@@ -540,8 +556,8 @@ static NSString *DMComma(NSInteger v) {
         if (self.freeSpins > 0) {
             NSUInteger found = [DMBets() indexOfObject:@(DMInteger(result[@"bet_coins"]))];
             if (found != NSNotFound) self.betIndex = found;
-            [self playSound:@"bonus_song" loop:YES volume:.32];
         }
+        [self syncMusic];
         [self updateControls];
         [self scheduleNextSpin];
     }];
@@ -690,7 +706,7 @@ static NSString *DMComma(NSInteger v) {
         // With a flood, brainrot-theme2 takes over for the celebration
         // and the bonus song resumes when it ends; without one the
         // bonus song starts right away, as before.
-        if (!flood) [self playSound:@"bonus_song" loop:YES volume:.32];
+        if (!flood) [self syncMusic];
         self.messageLabel.text = [NSString stringWithFormat:DMString(@"BRSlot.Diamond.Awarded", @"⛏️ %ld FREE SPINS! +%ld coins"), (long)awarded, (long)payout];
     } else if (payout > 0) {
         self.messageLabel.text = [NSString stringWithFormat:DMString(@"BRSlot.Diamond.Won", @"Won %ld coins on %ld lines"), (long)payout, (long)lines.count];
@@ -700,7 +716,7 @@ static NSString *DMComma(NSInteger v) {
     self.messageLabel.textColor = (payout || awarded) ? UIColor.systemYellowColor : [UIColor colorWithWhite:.8 alpha:1];
     BOOL bonusOver = wasFree && self.freeSpins == 0;
     NSInteger total = self.bonusTotal;
-    if (bonusOver) { self.bonusTotal = 0; [self stopSound:@"bonus_song"]; }
+    if (bonusOver) { self.bonusTotal = 0; [self stopSound:@"bonus_song"]; [self syncMusic]; }
 
     NSUInteger celebration = ++self.celebrationID;
     BOOL reduceMotion = UIAccessibilityIsReduceMotionEnabled();
@@ -1047,10 +1063,10 @@ static NSString *DMComma(NSInteger v) {
     dispatch_block_t deferredWin = self.floodDeferredWin;
     self.floodDeferredWin = nil;
     if (deferredWin) deferredWin();
-    // The theme keeps playing through the count-up. If it already
-    // ended, or never started, the bonus song carries on instead.
-    if (self.freeSpins > 0 && !self.players[@"brainrot_theme2"].isPlaying)
-        [self playSound:@"bonus_song" loop:YES volume:.32];
+    // The flood song keeps playing through the count-up. If it already
+    // ended, or never started, the bonus song or the machine theme
+    // carries on instead, whichever fits the free spins left.
+    [self syncMusic];
 }
 
 // Drops the blackout and hero and hands the controls back. The
@@ -1239,6 +1255,8 @@ static NSString *DMComma(NSInteger v) {
     [AVAudioSession.sharedInstance setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
     [AVAudioSession.sharedInstance setActive:YES error:nil];
     self.players = [NSMutableDictionary dictionary];
+    self.themePlayers = [NSMutableDictionary dictionary];
+    self.themeLoading = [NSMutableSet set];
     for (NSString *name in @[@"whoosh", @"slot_reels", @"reel_stop", @"boom", @"bells", @"coins", @"bonus_song"]) {
         NSURL *url = nil;
         for (NSString *prefix in @[@"dm_", @"pb_"]) {
@@ -1272,6 +1290,117 @@ static NSString *DMComma(NSInteger v) {
     }
 }
 
+#pragma mark - Theme music
+
+// Two recorded diamond-mining tracks. Each entry starts the track that
+// did not play last, and when a track ends the other takes over, so a
+// long session hears both. They download once into Caches and play
+// from disk after that; until the chosen track lands the machine is
+// quiet rather than substituting another machine's music.
+- (void)chooseThemeTrackIfNeeded {
+    if (self.themeChosen) return;
+    self.themeChosen = YES;
+    NSNumber *last = [NSUserDefaults.standardUserDefaults objectForKey:kDMThemeIndexKey];
+    self.themeIndex = last ? (MAX(0, last.integerValue) + 1) % (NSInteger)DMThemeURLs().count : 0;
+    [NSUserDefaults.standardUserDefaults setInteger:self.themeIndex forKey:kDMThemeIndexKey];
+}
+
+- (NSURL *)themeCacheURLAtIndex:(NSInteger)index {
+    NSURL *caches = [[NSFileManager defaultManager] URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
+    return [caches URLByAppendingPathComponent:DMThemeURLs()[(NSUInteger)index].lastPathComponent];
+}
+
+- (BOOL)loadThemeTrackAtIndex:(NSInteger)index fromURL:(NSURL *)url {
+    AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil];
+    if (!player || player.duration <= 5) return NO;
+    player.delegate = self;
+    player.numberOfLoops = 0;   // the delegate hands over to the other track
+    player.volume = .28;
+    [player prepareToPlay];
+    self.themePlayers[@(index)] = player;
+    if (index == self.themeIndex) [self syncMusic];
+    return YES;
+}
+
+- (void)prepareThemeTracks {
+    [self chooseThemeTrackIfNeeded];
+    for (NSInteger index = 0; index < (NSInteger)DMThemeURLs().count; index++) {
+        if (self.themePlayers[@(index)] || [self.themeLoading containsObject:@(index)]) continue;
+        NSURL *cacheURL = [self themeCacheURLAtIndex:index];
+        NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:cacheURL.path error:nil];
+        if ([attrs[NSFileSize] unsignedLongLongValue] > 100000) {
+            if ([self loadThemeTrackAtIndex:index fromURL:cacheURL]) continue;
+            [[NSFileManager defaultManager] removeItemAtURL:cacheURL error:nil];
+        }
+        [self.themeLoading addObject:@(index)];
+        __weak typeof(self) weakSelf = self;
+        NSURLSessionDownloadTask *task = [[NSURLSession sharedSession]
+            downloadTaskWithURL:[NSURL URLWithString:DMThemeURLs()[(NSUInteger)index]]
+            completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
+                __strong typeof(weakSelf) self = weakSelf;
+                if (!self) return;
+                NSHTTPURLResponse *http = [response isKindOfClass:[NSHTTPURLResponse class]] ? (NSHTTPURLResponse *)response : nil;
+                BOOL moved = NO;
+                if (!error && location && (!http || http.statusCode == 200)) {
+                    [[NSFileManager defaultManager] removeItemAtURL:cacheURL error:nil];
+                    moved = [[NSFileManager defaultManager] moveItemAtURL:location toURL:cacheURL error:nil];
+                }
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [self.themeLoading removeObject:@(index)];
+                    // A bad download must not stay cached: delete it so
+                    // the next entry retries instead of staying silent.
+                    if (moved && [self loadThemeTrackAtIndex:index fromURL:cacheURL]) return;
+                    if (moved) [[NSFileManager defaultManager] removeItemAtURL:cacheURL error:nil];
+                    // The chosen track could not land; if the other one
+                    // is already here, play it rather than staying quiet.
+                    if (index == self.themeIndex) {
+                        NSInteger other = 1 - index;
+                        if (self.themePlayers[@(other)]) {
+                            self.themeIndex = other;
+                            [NSUserDefaults.standardUserDefaults setInteger:other forKey:kDMThemeIndexKey];
+                            [self syncMusic];
+                        }
+                    }
+                });
+            }];
+        [task resume];
+    }
+}
+
+- (void)pauseThemeMusic {
+    for (AVAudioPlayer *player in self.themePlayers.allValues) [player pause];
+}
+
+// The one place that decides what music plays: brainrot-theme2 owns a
+// flood and its count-up, the bonus song owns free spins, and the
+// diamond theme plays the rest of the time the machine is in front of
+// the player with sound on. Pausing keeps each track's place, so
+// returning from the bonus or the background resumes mid-track.
+- (void)syncMusic {
+    AVAudioPlayer *theme = self.themePlayers[@(self.themeIndex)];
+    BOOL canPlay = BRSlotSoundEnabled() && self.view.window &&
+        UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+    if (!canPlay || self.floodView || self.players[@"brainrot_theme2"].isPlaying) {
+        [self pauseThemeMusic];
+        // Still fetch the tracks while the flood song plays, so the
+        // theme is ready the moment it hands back.
+        if (canPlay) [self prepareThemeTracks];
+        return;
+    }
+    if (self.freeSpins > 0) {
+        [self pauseThemeMusic];
+        [self prepareThemeTracks];
+        [self playSound:@"bonus_song" loop:YES volume:.32];
+        return;
+    }
+    [self stopSound:@"bonus_song"];
+    [self prepareThemeTracks];
+    theme = self.themePlayers[@(self.themeIndex)];
+    for (AVAudioPlayer *player in self.themePlayers.allValues)
+        if (player != theme) [player pause];
+    if (theme && !theme.isPlaying) [theme play];
+}
+
 // The flood's music: brainrot-theme2 from the moment the symbol starts
 // growing, loud enough to be the moment, continuing through the
 // count-up. It takes over from the bonus song, which resumes when the
@@ -1280,8 +1409,9 @@ static NSString *DMComma(NSInteger v) {
     AVAudioPlayer *theme = self.players[@"brainrot_theme2"];
     BOOL canPlay = theme != nil && BRSlotSoundEnabled() && self.view.window &&
         UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+    [self pauseThemeMusic];
     if (!canPlay) {
-        // No theme to take over with: the bonus song carries on.
+        // No flood song to take over with: the bonus song carries on.
         if (self.freeSpins > 0) [self playSound:@"bonus_song" loop:YES volume:.32];
         return;
     }
@@ -1291,14 +1421,31 @@ static NSString *DMComma(NSInteger v) {
 
 - (void)stopFloodMusic {
     [self.players[@"brainrot_theme2"] stop];
-    if (self.freeSpins > 0 && self.view.window)
-        [self playSound:@"bonus_song" loop:YES volume:.32];
+    [self syncMusic];
 }
 
 - (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
-    if (player != self.players[@"brainrot_theme2"]) return;
-    if (self.freeSpins > 0 && self.view.window)
-        [self playSound:@"bonus_song" loop:YES volume:.32];
+    if (player == self.players[@"brainrot_theme2"]) {
+        [self syncMusic];
+        return;
+    }
+    // A theme track ended: hand over to the other one. If it has not
+    // landed yet, replay the finished track rather than going silent;
+    // its download hands over when it arrives, and if that download
+    // fails the fallback in prepareThemeTracks switches back here.
+    for (NSNumber *index in self.themePlayers.allKeys) {
+        if (self.themePlayers[index] != player) continue;
+        NSInteger finished = index.integerValue;
+        NSInteger next = (finished + 1) % (NSInteger)DMThemeURLs().count;
+        self.themeIndex = next;
+        [NSUserDefaults.standardUserDefaults setInteger:next forKey:kDMThemeIndexKey];
+        if (!self.themePlayers[@(next)]) {
+            player.currentTime = 0;
+            [player play];
+        }
+        [self syncMusic];
+        return;
+    }
 }
 
 - (void)playSound:(NSString *)name loop:(BOOL)loop volume:(float)volume {
@@ -1327,10 +1474,10 @@ static NSString *DMComma(NSInteger v) {
 - (void)stopSound:(NSString *)name { [self.players[name] stop]; }
 - (void)stopAllSounds { for (AVAudioPlayer *p in self.players.allValues) [p stop]; }
 - (void)soundSettingChanged {
-    if (!BRSlotSoundEnabled()) { [self stopAllSounds]; return; }
+    if (!BRSlotSoundEnabled()) { [self stopAllSounds]; [self pauseThemeMusic]; return; }
     if (!self.view.window) return;
     if (self.floodView) [self playFloodMusic];
-    else if (self.freeSpins > 0) [self playSound:@"bonus_song" loop:YES volume:.32];
+    else [self syncMusic];
 }
 
 @end
