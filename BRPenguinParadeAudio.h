@@ -1,11 +1,12 @@
 // BRPenguinParadeAudio.h
 // EZCompleteUI — Penguin Parade 
 //
-// Two theme songs stream from the shared-game-assets storage bucket and
-// cache on disk (the synthesized music-box waddle covers until one
-// lands). They alternate: each entry into Penguin Parade starts the
+// Recorded theme songs stream from the shared-game-assets storage
+// bucket and cache on disk (the synthesized theme covers until one
+// lands). Penguin Parade has two that alternate: each entry starts the
 // track that did not play last, and when a track ends the other takes
-// over, so a long session hears both.
+// over, so a long session hears both. Midnight Foundry has one track
+// that restarts itself at the end.
 // Effects are synthesized in code: penguin honks, egg knocks, cracks
 // and chick chirps. Each scatter egg hits the same bass stab, pitched up a
 // pentatonic step; a drum roll builds from the second egg, and five eggs
@@ -32,7 +33,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) dispatch_block_t onReady;
 
 /// The Midnight Foundry variant: same engine, industrial sound set
-/// (foundry theme, impacts and fanfares instead of the music box).
+/// (recorded foundry theme, impacts and fanfares instead of the
+/// music box).
 - (instancetype)initForMidnightFoundry;
 
 /// Starts background synthesis and brings up the audio engine. Safe to call

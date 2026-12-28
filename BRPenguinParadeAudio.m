@@ -857,15 +857,19 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 
 #pragma mark Music
 
-// Penguin Parade has two theme songs in the public shared-game-assets
-// storage bucket. Both download once into Caches and play from disk
-// after that; until the chosen track lands (or if its download fails)
-// the synthesized music-box theme plays instead, then hands over when
-// the track is ready. Entries alternate tracks — the last-played index
-// persists, so the next entry starts the other one — and when a track
-// ends the other takes over instead of looping the same song.
-// Midnight Foundry keeps its synthesized theme.
-static NSArray<NSString *> *BRPenguinThemeTrackURLs(void) {
+// Penguin Parade has two theme songs and Midnight Foundry has one in
+// the public shared-game-assets storage bucket. They download once
+// into Caches and play from disk after that; until the chosen track
+// lands (or if its download fails) the synthesized theme plays
+// instead, then hands over when the track is ready. Penguin entries
+// alternate tracks — the last-played index persists, so the next
+// entry starts the other one — and when a track ends the other takes
+// over instead of looping the same song. The single Foundry track
+// restarts itself at the end. Either way the recorded theme keeps
+// playing through the bonus; the bonus synth only covers until the
+// track lands.
+static NSArray<NSString *> *BRThemeTrackURLs(BOOL foundry) {
+    if (foundry) return @[@"https://spuoimtqofhbdzosrbng.supabase.co/storage/v1/object/public/shared-game-assets/midnight-foundry-theme.m4a"];
     return @[@"https://spuoimtqofhbdzosrbng.supabase.co/storage/v1/object/public/shared-game-assets/penguin-parade-theme.m4a",
              @"https://spuoimtqofhbdzosrbng.supabase.co/storage/v1/object/public/shared-game-assets/penguin-parade-theme-2.m4a"];
 }
@@ -874,10 +878,18 @@ static NSString *const kBRPenguinThemeTrackIndexKey = @"BRPenguinParadeThemeTrac
 /// Picks this entry's track: the one that did not play last. Runs once
 /// per entry; bonus transitions and resumes keep the same track.
 - (void)chooseEntryThemeTrackIfNeeded {
-    if (self.foundrySound || self.themeTrackChosen) return;
+    if (self.themeTrackChosen) return;
     self.themeTrackChosen = YES;
+    if (self.foundrySound) { self.themeTrackIndex = 0; return; }
     NSNumber *last = [NSUserDefaults.standardUserDefaults objectForKey:kBRPenguinThemeTrackIndexKey];
     self.themeTrackIndex = last ? (MAX(0, last.integerValue) + 1) % 2 : 0;
+}
+
+/// Persisting the last-played index only matters for the alternating
+/// Penguin tracks; the Foundry track is always index 0.
+- (void)rememberThemeTrackIndex:(NSInteger)index {
+    if (!self.foundrySound)
+        [NSUserDefaults.standardUserDefaults setInteger:index forKey:kBRPenguinThemeTrackIndexKey];
 }
 
 - (AVAudioPlayer *)themeTrackPlayerAtIndex:(NSInteger)index {
@@ -900,34 +912,38 @@ static NSString *const kBRPenguinThemeTrackIndexKey = @"BRPenguinParadeThemeTrac
 
 - (NSURL *)themeTrackCacheURLAtIndex:(NSInteger)index {
     NSURL *caches = [[NSFileManager defaultManager] URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
-    return [caches URLByAppendingPathComponent:BRPenguinThemeTrackURLs()[(NSUInteger)index].lastPathComponent];
+    return [caches URLByAppendingPathComponent:BRThemeTrackURLs(self.foundrySound)[(NSUInteger)index].lastPathComponent];
 }
 
 - (BOOL)loadThemeTrackAtIndex:(NSInteger)index fromURL:(NSURL *)url {
     NSError *error = nil;
     AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:&error];
     if (!player || player.duration <= 0) return NO;
-    player.numberOfLoops = 0;   // the delegate switches tracks at the end
+    player.numberOfLoops = 0;   // the delegate switches or restarts at the end
     player.delegate = self;
     player.volume = self.ducked ? 0.15f : 0.45f;
     [player prepareToPlay];
-    if (!self.themeTrackPlayers) self.themeTrackPlayers = [@[NSNull.null, NSNull.null] mutableCopy];
+    if (!self.themeTrackPlayers) {
+        self.themeTrackPlayers = [NSMutableArray array];
+        for (NSUInteger i = 0; i < BRThemeTrackURLs(self.foundrySound).count; i++)
+            [self.themeTrackPlayers addObject:NSNull.null];
+    }
     self.themeTrackPlayers[(NSUInteger)index] = player;
     // Never start playback from a download that finished while the app
     // is backgrounded; br_appDidBecomeActive: resumes it on return.
     if (index == self.themeTrackIndex && [self canPlayTheme] && [player play]) {
-        [NSUserDefaults.standardUserDefaults setInteger:index forKey:kBRPenguinThemeTrackIndexKey];
+        [self rememberThemeTrackIndex:index];
         [self.themeNode stop];
     }
     return YES;
 }
 
 - (void)prepareThemeTracksIfNeeded {
-    if (self.foundrySound) return;
     if (!self.musicEnabled) return; // startThemeBonus: retries when music is on; don't consume the alternation choice
     if (!BRSlotSoundEnabled()) return; // startThemeBonus: retries when sound is on
     [self chooseEntryThemeTrackIfNeeded];
-    for (NSInteger index = 0; index < 2; index++) [self prepareThemeTrackAtIndex:index];
+    NSInteger count = (NSInteger)BRThemeTrackURLs(self.foundrySound).count;
+    for (NSInteger index = 0; index < count; index++) [self prepareThemeTrackAtIndex:index];
 }
 
 - (void)prepareThemeTrackAtIndex:(NSInteger)index {
@@ -942,7 +958,7 @@ static NSString *const kBRPenguinThemeTrackIndexKey = @"BRPenguinParadeThemeTrac
     }
     [self.themeTrackLoadingIndexes addObject:@(index)];
     __weak typeof(self) weakSelf = self;
-    NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:[NSURL URLWithString:BRPenguinThemeTrackURLs()[(NSUInteger)index]]
+    NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:[NSURL URLWithString:BRThemeTrackURLs(self.foundrySound)[(NSUInteger)index]]
         completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
             __strong typeof(weakSelf) self = weakSelf;
             if (!self) return;
@@ -962,13 +978,13 @@ static NSString *const kBRPenguinThemeTrackIndexKey = @"BRPenguinParadeThemeTrac
                 // The chosen track could not land. If the other one is
                 // already here, play it rather than staying on the
                 // synthesized theme; the next entry retries this one.
-                if (index == self.themeTrackIndex) {
+                if (index == self.themeTrackIndex && BRThemeTrackURLs(self.foundrySound).count > 1) {
                     NSInteger other = 1 - index;
                     AVAudioPlayer *player = [self themeTrackPlayerAtIndex:other];
                     if (player) {
                         self.themeTrackIndex = other;
                         if ([self canPlayTheme] && [player play]) {
-                            [NSUserDefaults.standardUserDefaults setInteger:other forKey:kBRPenguinThemeTrackIndexKey];
+                            [self rememberThemeTrackIndex:other];
                             [self.themeNode stop];
                         }
                     }
@@ -980,20 +996,22 @@ static NSString *const kBRPenguinThemeTrackIndexKey = @"BRPenguinParadeThemeTrac
     [task resume];
 }
 
-/// A track ended: hand over to the other one. If it has not landed
-/// yet the synthesized theme covers until its download finishes (the
+/// A track ended: hand over to the other Penguin track, or restart
+/// the single Foundry track. If the other track has not landed yet
+/// the synthesized theme covers until its download finishes (the
 /// load hands over), and if that download fails the track that just
 /// ended plays again instead of going silent.
 - (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
     // A failed finish (flag NO) falls through too: advance and cover
     // with the next track or the synth theme instead of going dead.
     NSInteger finished = -1;
-    for (NSInteger index = 0; index < 2; index++) {
+    NSInteger count = (NSInteger)BRThemeTrackURLs(self.foundrySound).count;
+    for (NSInteger index = 0; index < count; index++) {
         if ([self themeTrackPlayerAtIndex:index] == player) finished = index;
     }
     if (finished < 0 || finished != self.themeTrackIndex) return;
     player.currentTime = 0;
-    NSInteger next = 1 - finished;
+    NSInteger next = count > 1 ? 1 - finished : finished;
     self.themeTrackIndex = next;
     [self prepareThemeTrackAtIndex:next];
     if (![self canPlayTheme]) return;
@@ -1002,7 +1020,7 @@ static NSString *const kBRPenguinThemeTrackIndexKey = @"BRPenguinParadeThemeTrac
         nextPlayer.currentTime = 0;
         nextPlayer.volume = self.ducked ? 0.15f : 0.45f;
         if ([nextPlayer play]) {
-            [NSUserDefaults.standardUserDefaults setInteger:next forKey:kBRPenguinThemeTrackIndexKey];
+            [self rememberThemeTrackIndex:next];
             [self.themeNode stop];
             return;
         }
@@ -1035,7 +1053,7 @@ static NSString *const kBRPenguinThemeTrackIndexKey = @"BRPenguinParadeThemeTrac
         // The recorded theme keeps playing through the bonus; never restart it.
         player.volume = self.ducked ? 0.15f : 0.45f;
         if (player.isPlaying || [player play]) {
-            [NSUserDefaults.standardUserDefaults setInteger:self.themeTrackIndex forKey:kBRPenguinThemeTrackIndexKey];
+            [self rememberThemeTrackIndex:self.themeTrackIndex];
             [self.themeNode stop];
             return;
         }
