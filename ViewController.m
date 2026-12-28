@@ -12184,7 +12184,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
                         dispatch_async(
                             dispatch_get_global_queue(
                                 QOS_CLASS_USER_INITIATED, 0), ^{
-                            NSString *saved = extension
+                            __block NSString *saved = extension
                                 ? EZPhotoGallerySave(data,
                                     [NSString stringWithFormat:
                                         @"music-video-scene-%ld.%@",
