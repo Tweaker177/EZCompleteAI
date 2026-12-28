@@ -74,10 +74,10 @@ static NSString *DMComma(NSInteger v) {
 @property (nonatomic, strong) NSArray<NSArray<NSString *> *> *preSpinBoard;
 @property (nonatomic, strong) NSDictionary *pendingResult;
 @property (nonatomic) NSInteger betIndex, freeSpins, bonusTotal, knownBalance, autoRemaining, scatterStep;
-// The scatter sting rings for about a second while hits land 0.17s
-// apart, so it gets a small pool: successive hits overlap and climb
-// instead of cutting each other off on one shared player.
-@property (nonatomic, strong) NSMutableArray<AVAudioPlayer *> *scatterPlayers;
+// The scatter sting rings for about a second and a half while hits
+// land 0.17s apart, so each pitch step gets two players: successive
+// hits overlap and climb instead of cutting each other off.
+@property (nonatomic, strong) NSMutableArray<NSMutableArray<AVAudioPlayer *> *> *scatterPlayers;
 @property (nonatomic) NSUInteger scatterPlayerIndex;
 @property (nonatomic) BOOL spinning, slamRequested, settled, balanceChecked, autoActive, holdConsumed, showingBigWin;
 @property (nonatomic) NSUInteger animationID, celebrationID, scheduleToken;
@@ -645,9 +645,10 @@ static NSString *DMComma(NSInteger v) {
         [UIView animateWithDuration:.3 delay:0 usingSpringWithDamping:.45 initialSpringVelocity:.4 options:0
                          animations:^{ tile.transform = CGAffineTransformIdentity; } completion:nil];
     }
-    // Same boom for every shaft scatter, one pentatonic step higher for
-    // each successive hit this spin, staggered when a column lands more
-    // than one so every hit is heard climbing.
+    // The supplied sting for every shaft scatter, one pentatonic step
+    // higher for each successive hit this spin inside the same octave,
+    // staggered when a column lands more than one so every hit is
+    // heard climbing.
     NSInteger hits = 0;
     for (NSString *symbol in symbols) if ([symbol isEqualToString:@"scatter"]) hits++;
     for (NSInteger hit = 0; hit < hits; hit++) {
@@ -1254,58 +1255,71 @@ static NSString *DMComma(NSInteger v) {
 }
 // The supplied diamond-mining scatter sting, bundled as base64 text
 // like the symbol art (the snapshot push is text only) and decoded on
-// first use. Pool players also live in the players dictionary, so
-// stopAllSounds and the sound setting silence them like every other
-// sound here. The old boom stays loaded as the fallback if the sting
-// is ever missing from the bundle.
+// first use. The first hit is the sample exactly as supplied, full
+// length and original pitch; successive hits use pitch-shifted
+// renders of that same sample at the pentatonic steps above it, all
+// inside the same octave and all the same full length, so climbing
+// never speeds the sting up or cuts its tail off. Pool players also
+// live in the players dictionary, so stopAllSounds and the sound
+// setting silence them like every other sound here. The old boom
+// stays loaded as the fallback if the sting is ever missing from the
+// bundle.
 - (void)setupScatterPlayers {
     self.scatterPlayers = [NSMutableArray array];
-    NSURL *url = [NSBundle.mainBundle URLForResource:@"dm_scatter.mp3" withExtension:@"b64" subdirectory:@"sounds"]
-        ?: [NSBundle.mainBundle URLForResource:@"dm_scatter.mp3" withExtension:@"b64"];
-    NSString *b64 = url ? [NSString stringWithContentsOfURL:url encoding:NSUTF8StringEncoding error:nil] : nil;
-    NSData *data = b64 ? [[NSData alloc] initWithBase64EncodedString:b64
-        options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-    for (NSInteger i = 0; data && i < 6; i++) {
-        AVAudioPlayer *sting = [[AVAudioPlayer alloc] initWithData:data error:nil];
-        if (!sting) break;
-        // Scatter hits pitch these players up the pentatonic scale;
-        // enableRate only takes effect when set before prepareToPlay.
-        sting.enableRate = YES;
-        sting.numberOfLoops = 0;
-        sting.volume = .7;
-        [sting prepareToPlay];
-        [self.scatterPlayers addObject:sting];
-        self.players[[NSString stringWithFormat:@"scatter%ld", (long)i]] = sting;
+    NSArray<NSString *> *files = @[@"dm_scatter.mp3", @"dm_scatter_s2.mp3",
+        @"dm_scatter_s4.mp3", @"dm_scatter_s7.mp3", @"dm_scatter_s9.mp3"];
+    NSData *original = nil;
+    for (NSUInteger step = 0; step < files.count; step++) {
+        NSURL *url = [NSBundle.mainBundle URLForResource:files[step] withExtension:@"b64" subdirectory:@"sounds"]
+            ?: [NSBundle.mainBundle URLForResource:files[step] withExtension:@"b64"];
+        NSString *b64 = url ? [NSString stringWithContentsOfURL:url encoding:NSUTF8StringEncoding error:nil] : nil;
+        NSData *data = b64 ? [[NSData alloc] initWithBase64EncodedString:b64
+            options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+        if (step == 0) original = data;
+        // A missing shifted render falls back to the original sample at
+        // its own pitch rather than going silent.
+        data = data ?: original;
+        NSMutableArray<AVAudioPlayer *> *pool = [NSMutableArray array];
+        for (NSInteger i = 0; data && i < 2; i++) {
+            AVAudioPlayer *sting = [[AVAudioPlayer alloc] initWithData:data error:nil];
+            if (!sting) break;
+            sting.numberOfLoops = 0;
+            sting.volume = .7;
+            [sting prepareToPlay];
+            [pool addObject:sting];
+            self.players[[NSString stringWithFormat:@"scatter%lu_%ld", (unsigned long)step, (long)i]] = sting;
+        }
+        [self.scatterPlayers addObject:pool];
     }
+    if (!original) [self.scatterPlayers removeAllObjects];
 }
-// Each successive shaft scatter this spin rings the supplied sting one
-// major pentatonic step higher (0, 2, 4, 7, 9 semitones, then the next
-// octave). AVAudioPlayer rate tops out at 2.0, so hits past the octave
-// hold that top pitch instead of asking for a rate it cannot play.
+// Each successive shaft scatter this spin rings the sting one major
+// pentatonic step higher than the last (0, 2, 4, 7, 9 semitones),
+// staying inside the sample's own octave: hits past the fifth hold
+// the top step instead of climbing into the next octave.
 - (void)playScatterHitAtStep:(NSInteger)step {
     if (!BRSlotSoundEnabled() || !self.view.window || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
     if (!self.scatterPlayers) [self setupScatterPlayers];
-    static const NSInteger scale[5] = { 0, 2, 4, 7, 9 };
-    NSInteger semitones = scale[step % 5] + 12 * (step / 5);
-    float rate = MIN(2.0f, powf(2.0f, (float)semitones / 12.0f));
     AVAudioPlayer *p = nil;
-    if (self.scatterPlayers.count) {
-        // Round-robin the pool, preferring a player that is not still
-        // ringing the previous hit.
-        for (NSUInteger i = 0; i < self.scatterPlayers.count; i++) {
-            AVAudioPlayer *candidate = self.scatterPlayers[(self.scatterPlayerIndex + i) % self.scatterPlayers.count];
+    NSArray<AVAudioPlayer *> *pool = self.scatterPlayers.count
+        ? self.scatterPlayers[MIN(MAX(step, 0), (NSInteger)self.scatterPlayers.count - 1)] : nil;
+    if (pool.count) {
+        // Prefer a player that is not still ringing the previous hit.
+        for (NSUInteger i = 0; i < pool.count; i++) {
+            AVAudioPlayer *candidate = pool[(self.scatterPlayerIndex + i) % pool.count];
             if (!candidate.isPlaying) { p = candidate; break; }
         }
-        p = p ?: self.scatterPlayers[self.scatterPlayerIndex % self.scatterPlayers.count];
+        p = p ?: pool[self.scatterPlayerIndex % pool.count];
         self.scatterPlayerIndex++;
         p.volume = .7;
     } else {
         p = self.players[@"boom"];
         if (!p) return;
+        static const NSInteger scale[5] = { 0, 2, 4, 7, 9 };
+        p.rate = powf(2.0f, (float)scale[MIN(MAX(step, 0), 4)] / 12.0f);
         p.volume = .35;
     }
     p.numberOfLoops = 0;
-    p.rate = rate;
     p.currentTime = 0;
     [p play];
 }
