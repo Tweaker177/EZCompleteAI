@@ -3208,3 +3208,7 @@
 "EZChordGuide.IntroRepeat" = "Intro — play these chords %ld times: %@";
 "EZChordGuide.IntroChords" = "Intro: %@";
 "EZChordGuide.AligningLyrics" = "Aligning lyrics…";
+"BRSlot.NR.Pays.VIP" = "\n• VIP — bets to 275 a line (2,475 a spin) and richer line pays than the normal machine: every line win is scaled up from the values in the table above, while the nitro meter still pays 4–5× your total bet.";
+"BRSlot.Picker.VIP.CheckingDetail" = "Checking your VIP points…";
+"BRSlot.Picker.VIP.CheckingTitle" = "Checking your VIP points";
+"BRSlot.Picker.VIP.CheckingMessage" = "Your VIP points are still loading. Give it a moment and tap again.";
