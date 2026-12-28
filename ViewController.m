@@ -1501,6 +1501,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (NSString *)ez_musicVideoLogPath:(NSString *)absolutePath;
 - (NSString *)ez_musicVideoInputLogText:(id)inputLog;
 - (void)ez_generateMusicVideoImagesWithPrompts:(NSArray<NSString *> *)prompts
+                          referenceImagePath:(NSString *)referenceImagePath
                                     completion:(void (^)(NSArray<NSString *> *paths,
                                                          NSDictionary<NSString *, NSString *> *descriptions,
                                                          BOOL insufficientCoins,
@@ -11877,6 +11878,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
 /// open the store. Completion on the main queue, paths in prompt
 /// order.
 - (void)ez_generateMusicVideoImagesWithPrompts:(NSArray<NSString *> *)prompts
+                          referenceImagePath:(NSString *)referenceImagePath
                                     completion:(void (^)(NSArray<NSString *> *paths,
                                                          NSDictionary<NSString *, NSString *> *descriptions,
                                                          BOOL insufficientCoins,
@@ -11885,10 +11887,37 @@ static NSString *const kEZMusicVideoPromptSuffix =
         completion(@[], @{}, NO, nil);
         return;
     }
+    // A reference photo means the scenes must depict that exact
+    // person: each scene is an ez-image EDIT conditioned on the
+    // photo's bytes, never a text-only generation that invents a
+    // lookalike stranger. The photo is downscaled once and its
+    // base64 rides every scene request.
+    NSString *referenceB64 = nil;
+    if (referenceImagePath.length) {
+        UIImage *reference = [UIImage imageWithContentsOfFile:referenceImagePath];
+        if (reference) {
+            CGFloat longest = MAX(reference.size.width, reference.size.height);
+            if (longest > 1024) {
+                CGFloat scale = 1024 / longest;
+                CGSize size = CGSizeMake(MAX(1, reference.size.width * scale),
+                                         MAX(1, reference.size.height * scale));
+                UIGraphicsBeginImageContextWithOptions(size, NO, 1.0);
+                [reference drawInRect:CGRectMake(0, 0, size.width, size.height)];
+                reference = UIGraphicsGetImageFromCurrentImageContext() ?: reference;
+                UIGraphicsEndImageContext();
+            }
+            NSData *png = UIImagePNGRepresentation(reference);
+            if (png.length) referenceB64 = [png base64EncodedStringWithOptions:0];
+        }
+    }
     NSMutableArray<NSString *> *fullPrompts = [NSMutableArray array];
     for (NSString *prompt in prompts) {
         [fullPrompts addObject:[NSString stringWithFormat:
-            @"%@ %@", prompt, kEZMusicVideoPromptSuffix]];
+            @"%@%@ %@", referenceB64.length
+                ? @"The exact same person as the reference photo, with "
+                  @"their exact likeness, face and identity preserved: "
+                : @"",
+            prompt, kEZMusicVideoPromptSuffix]];
     }
     // The deadline scales with the shortfall: at eight parallel
     // requests a large set needs many waves, and a fixed 15 minutes
@@ -11982,8 +12011,8 @@ static NSString *const kEZMusicVideoPromptSuffix =
 
     void (^startItem)(NSInteger) = ^(NSInteger index) {
         NSString *clientRequestID = [NSUUID UUID].UUIDString;
-        NSDictionary *body = @{
-            @"action": @"generate",
+        NSMutableDictionary *body = [@{
+            @"action": referenceB64.length ? @"edit" : @"generate",
             @"client_request_id": clientRequestID,
             @"model": kEZMusicVideoImageModel,
             @"prompt": fullPrompts[index],
@@ -11997,7 +12026,8 @@ static NSString *const kEZMusicVideoPromptSuffix =
             @"background": kEZMusicVideoImageBackground,
             @"moderation": kEZMusicVideoImageModeration,
             @"suggested_filename": @"music-video-scene",
-        };
+        } mutableCopy];
+        if (referenceB64.length) body[@"image_b64"] = referenceB64;
         __block NSInteger retries = 0;
         // Recursive poll/retry without a retain cycle: attempt only
         // weakly references itself. Each invocation takes a strong
@@ -12224,6 +12254,53 @@ static NSString *const kEZMusicVideoPromptSuffix =
             }
         }
     }
+    // Reference photo for generated scenes: when the user asks for
+    // scenes of themselves or the person in an attached/gallery
+    // photo, ez-chat names it in reference_image_paths and every
+    // generated scene is conditioned on it (see
+    // ez_generateMusicVideoImagesWithPrompts:referenceImagePath:).
+    // Same confinement as image_paths; stills only. The real photo
+    // also joins the sources so it appears in the video itself.
+    NSMutableArray<NSString *> *referencePaths = [NSMutableArray array];
+    NSMutableArray<NSString *> *requestedReferencePaths = [NSMutableArray array];
+    NSArray *rawReferencePaths =
+        [request[@"reference_image_paths"] isKindOfClass:[NSArray class]]
+        ? request[@"reference_image_paths"] : @[];
+    NSSet<NSString *> *stillExtensions = [NSSet setWithArray:@[
+        @"jpg", @"jpeg", @"png", @"heic", @"webp", @"tiff", @"bmp"]];
+    for (id rawPath in rawReferencePaths) {
+        if (![rawPath isKindOfClass:[NSString class]]) continue;
+        NSString *path = rawPath;
+        [requestedReferencePaths addObject:path];
+        if ([path isEqualToString:@"attached"]) {
+            for (NSString *attachedPath in self.ez_turnImagePaths) {
+                if ([[NSFileManager defaultManager] fileExistsAtPath:attachedPath] &&
+                    [stillExtensions containsObject:
+                        attachedPath.pathExtension.lowercaseString] &&
+                    ![referencePaths containsObject:attachedPath]) {
+                    [referencePaths addObject:attachedPath];
+                }
+            }
+            continue;
+        }
+        NSDictionary *located = [EZLocalFileTools locateFileForName:path];
+        NSString *absolute = [located[@"path"] isKindOfClass:[NSString class]]
+            ? located[@"path"] : nil;
+        NSString *display = [located[@"display"] isKindOfClass:[NSString class]]
+            ? located[@"display"] : @"";
+        if (absolute.length &&
+            ([display hasPrefix:@"EZPhotoGallery/"] ||
+             [display hasPrefix:@"EZAttachments/"]) &&
+            [stillExtensions containsObject:absolute.pathExtension.lowercaseString] &&
+            ![referencePaths containsObject:absolute]) {
+            [referencePaths addObject:absolute];
+        }
+    }
+    for (NSString *referencePath in referencePaths) {
+        if (![sources containsObject:referencePath]) {
+            [sources addObject:referencePath];
+        }
+    }
     BOOL lyricSync = [request[@"lyric_sync"] respondsToSelector:@selector(boolValue)]
         && [request[@"lyric_sync"] boolValue];
     NSString *lyrics = [request[@"lyrics"] isKindOfClass:[NSString class]]
@@ -12393,9 +12470,16 @@ static NSString *const kEZMusicVideoPromptSuffix =
     // A supplied timeline is rendered as-is; generated scenes are
     // never inserted into it, so generating beside one pays for
     // scenes that appear nowhere in the video.
+    // The reference photo is in the sources so it appears in the
+    // video, but it is not a generated scene and must not eat one
+    // of the scene slots the user asked for.
+    NSInteger nonReferenceSources = 0;
+    for (NSString *source in sources) {
+        if (![referencePaths containsObject:source]) nonReferenceSources++;
+    }
     NSInteger sceneBudget = timeline.count ? 0
         : MAX(0, kEZMusicVideoMaxGeneratedScenes -
-        MIN((NSInteger)sources.count, kEZMusicVideoMaxGeneratedScenes));
+        MIN(nonReferenceSources, kEZMusicVideoMaxGeneratedScenes));
     NSMutableArray<NSString *> *promptsToGenerate = [NSMutableArray array];
     if (sceneBudget > 0 && modelGeneratePrompts.count) {
         if ((NSInteger)modelGeneratePrompts.count <= sceneBudget) {
@@ -12494,6 +12578,10 @@ static NSString *const kEZMusicVideoPromptSuffix =
     }
     NSMutableArray *resolvedPaths = [NSMutableArray array];
     for (NSString *source in sources) [resolvedPaths addObject:[self ez_musicVideoLogPath:source]];
+    NSMutableArray *resolvedReferencePaths = [NSMutableArray array];
+    for (NSString *referencePath in referencePaths) {
+        [resolvedReferencePaths addObject:[self ez_musicVideoLogPath:referencePath]];
+    }
     NSMutableArray *requestedTimeline = [NSMutableArray array];
     for (NSDictionary *entry in timeline) {
         [requestedTimeline addObject:@{
@@ -12533,6 +12621,8 @@ static NSString *const kEZMusicVideoPromptSuffix =
         @"lyrics_supplied": @(lyrics.length > 0),
         @"lyrics": lyrics ?: @"",
         @"image_paths_requested": requestedPaths,
+        @"reference_image_paths_requested": requestedReferencePaths,
+        @"reference_image_paths": resolvedReferencePaths,
         @"resolved_sources": resolvedPaths,
         @"image_count": @(sources.count),
         @"excluded_visible_text": excludedVisibleText,
@@ -12663,6 +12753,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
         NSLocalizedString(@"EZMusicVideo.GeneratingImages", nil),
         (long)promptsToGenerate.count]];
     [self ez_generateMusicVideoImagesWithPrompts:promptsToGenerate
+        referenceImagePath:referencePaths.firstObject
         completion:^(NSArray<NSString *> *paths,
                      NSDictionary<NSString *, NSString *> *descriptions,
                      BOOL insufficientCoins, NSString *errorText) {
