@@ -74,6 +74,11 @@ static NSString *DMComma(NSInteger v) {
 @property (nonatomic, strong) NSArray<NSArray<NSString *> *> *preSpinBoard;
 @property (nonatomic, strong) NSDictionary *pendingResult;
 @property (nonatomic) NSInteger betIndex, freeSpins, bonusTotal, knownBalance, autoRemaining, scatterStep;
+// The scatter sting rings for about a second while hits land 0.17s
+// apart, so it gets a small pool: successive hits overlap and climb
+// instead of cutting each other off on one shared player.
+@property (nonatomic, strong) NSMutableArray<AVAudioPlayer *> *scatterPlayers;
+@property (nonatomic) NSUInteger scatterPlayerIndex;
 @property (nonatomic) BOOL spinning, slamRequested, settled, balanceChecked, autoActive, holdConsumed, showingBigWin;
 @property (nonatomic) NSUInteger animationID, celebrationID, scheduleToken;
 @end
@@ -1247,17 +1252,60 @@ static NSString *DMComma(NSInteger v) {
     p.currentTime = 0;
     [p play];
 }
-// Each successive shaft scatter this spin rings the same boom one major
-// pentatonic step higher (0, 2, 4, 7, 9 semitones, then the next octave).
+// The supplied diamond-mining scatter sting, bundled as base64 text
+// like the symbol art (the snapshot push is text only) and decoded on
+// first use. Pool players also live in the players dictionary, so
+// stopAllSounds and the sound setting silence them like every other
+// sound here. The old boom stays loaded as the fallback if the sting
+// is ever missing from the bundle.
+- (void)setupScatterPlayers {
+    self.scatterPlayers = [NSMutableArray array];
+    NSURL *url = [NSBundle.mainBundle URLForResource:@"dm_scatter.mp3" withExtension:@"b64" subdirectory:@"sounds"]
+        ?: [NSBundle.mainBundle URLForResource:@"dm_scatter.mp3" withExtension:@"b64"];
+    NSString *b64 = url ? [NSString stringWithContentsOfURL:url encoding:NSUTF8StringEncoding error:nil] : nil;
+    NSData *data = b64 ? [[NSData alloc] initWithBase64EncodedString:b64
+        options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+    for (NSInteger i = 0; data && i < 6; i++) {
+        AVAudioPlayer *sting = [[AVAudioPlayer alloc] initWithData:data error:nil];
+        if (!sting) break;
+        // Scatter hits pitch these players up the pentatonic scale;
+        // enableRate only takes effect when set before prepareToPlay.
+        sting.enableRate = YES;
+        sting.numberOfLoops = 0;
+        sting.volume = .7;
+        [sting prepareToPlay];
+        [self.scatterPlayers addObject:sting];
+        self.players[[NSString stringWithFormat:@"scatter%ld", (long)i]] = sting;
+    }
+}
+// Each successive shaft scatter this spin rings the supplied sting one
+// major pentatonic step higher (0, 2, 4, 7, 9 semitones, then the next
+// octave). AVAudioPlayer rate tops out at 2.0, so hits past the octave
+// hold that top pitch instead of asking for a rate it cannot play.
 - (void)playScatterHitAtStep:(NSInteger)step {
     if (!BRSlotSoundEnabled() || !self.view.window || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-    AVAudioPlayer *p = self.players[@"boom"];
-    if (!p) return;
+    if (!self.scatterPlayers) [self setupScatterPlayers];
     static const NSInteger scale[5] = { 0, 2, 4, 7, 9 };
     NSInteger semitones = scale[step % 5] + 12 * (step / 5);
+    float rate = MIN(2.0f, powf(2.0f, (float)semitones / 12.0f));
+    AVAudioPlayer *p = nil;
+    if (self.scatterPlayers.count) {
+        // Round-robin the pool, preferring a player that is not still
+        // ringing the previous hit.
+        for (NSUInteger i = 0; i < self.scatterPlayers.count; i++) {
+            AVAudioPlayer *candidate = self.scatterPlayers[(self.scatterPlayerIndex + i) % self.scatterPlayers.count];
+            if (!candidate.isPlaying) { p = candidate; break; }
+        }
+        p = p ?: self.scatterPlayers[self.scatterPlayerIndex % self.scatterPlayers.count];
+        self.scatterPlayerIndex++;
+        p.volume = .7;
+    } else {
+        p = self.players[@"boom"];
+        if (!p) return;
+        p.volume = .35;
+    }
     p.numberOfLoops = 0;
-    p.volume = .35;
-    p.rate = powf(2.0f, (float)semitones / 12.0f);
+    p.rate = rate;
     p.currentTime = 0;
     [p play];
 }
