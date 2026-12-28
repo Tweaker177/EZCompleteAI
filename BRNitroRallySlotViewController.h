@@ -14,6 +14,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// EZ Coins; this screen renders what it is told. Art and sound are generated
 /// in code, so there are no asset files.
 @interface BRNitroRallySlotViewController : UIViewController
+/// VIP machine (Silver+, 50,000 VIP points): extra bet rungs to 275 a line
+/// (2,475 a spin) and richer line pays. Set before the view loads.
+@property (nonatomic, assign) BOOL vipMode;
 @end
 
 NS_ASSUME_NONNULL_END

@@ -2584,6 +2584,11 @@
 "BRSlot.Picker.SafariVIP.LockedDetail" = "Locked — VIP machines open at Silver: 50,000 VIP points.";
 "BRSlot.Picker.SafariVIP.LockedTitle" = "VIP — Silver and up";
 "BRSlot.Picker.SafariVIP.LockedMessage" = "VIP machines unlock at 50,000 VIP points. You have %@.";
+"BRSlot.Picker.NitroVIP.Title" = "Nitro Rally VIP";
+"BRSlot.Picker.NitroVIP.Detail" = "The rally, first class. Bets up to 275 a line and richer line pays for Silver and up.";
+"BRSlot.Picker.NitroVIP.LockedDetail" = "Locked — VIP machines open at Silver: 50,000 VIP points.";
+"BRSlot.Picker.NitroVIP.LockedTitle" = "VIP — Silver and up";
+"BRSlot.Picker.NitroVIP.LockedMessage" = "VIP machines unlock at 50,000 VIP points. You have %@.";
 "BRSlot.Picker.Safari.Detail" = "Five reels, nine lines. Sun wilds rise over whole reels, animals call out their wins, and Photo Safari free spins multiply with every animal you photograph.";
 "BRSlot.LG.Pays.Title" = "Lucky Gat Pays";
 "BRSlot.LG.SignIn" = "Please sign in to play Lucky Gat.";

@@ -59,12 +59,14 @@ static NSString *EZCommaBalance(NSInteger value) {
 static NSString *const kNRMutedKey = @"BRNitroRallyMuted";
 static NSString *const kNRLinesKey = @"BRNitroRallyLines";
 static NSString *const kNRBetKey = @"BRNitroRallyBetIndex";
+static NSString *const kNRVIPBetKey = @"BRNitroRallyVIPBetIndex";
 static NSString *const kNRMeterKey = @"BRNitroRallyMeterNitro";   // display cache only; the server owns the real count
 static const NSInteger kNRLoopPeriod = 8;        // cells in the seamless blur loop
 static const CGFloat kNRLoopSpeed = 22.0;        // cells per second while blurring
 static const CGFloat kNRCarW = 54, kNRCarH = 27;
 
 static NSArray<NSNumber *> *NRBets(void) { return @[@1, @5, @10, @15, @25]; }
+static NSArray<NSNumber *> *NRVIPBets(void) { return @[@1, @5, @10, @15, @25, @50, @75, @125, @175, @275]; }
 
 static UIColor *NRC(uint32_t hex) {
     return [UIColor colorWithRed:((hex >> 16) & 0xFF) / 255.0 green:((hex >> 8) & 0xFF) / 255.0 blue:(hex & 0xFF) / 255.0 alpha:1];
@@ -378,7 +380,8 @@ static const int kNRPays[8][3] = {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(ez_stopAutoSpinOnBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     _lines = NR_MAX_LINES; // lines fixed at max; no lines picker
-    _betIndex = [[defaults objectForKey:kNRBetKey] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)NRBets().count - 1, [defaults integerForKey:kNRBetKey])) : 0;
+    NSString *betKey = self.vipMode ? kNRVIPBetKey : kNRBetKey;
+    _betIndex = [[defaults objectForKey:betKey] isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)[self activeBets].count - 1, [defaults integerForKey:betKey])) : 0;
     _meterSize = 50;
     _meterNitro = MAX(0, MIN(_meterSize, [defaults integerForKey:kNRMeterKey]));
     self.reelViews = [NSMutableArray array];
@@ -1261,7 +1264,8 @@ static const int kNRPays[8][3] = {
 
 #pragma mark State and labels
 
-- (NSArray<NSNumber *> *)activeBets { return NRBets(); }
+- (NSArray<NSNumber *> *)activeBets { return self.vipMode ? NRVIPBets() : NRBets(); }
+- (NSString *)betDefaultsKey { return self.vipMode ? kNRVIPBetKey : kNRBetKey; }
 - (NSInteger)betPerLine { return [self activeBets][_betIndex].integerValue; }
 
 - (void)refreshLabels {
@@ -1308,7 +1312,7 @@ static const int kNRPays[8][3] = {
 - (void)cycleBet {
     if (_busy) return;
     _betIndex = (_betIndex + 1) % (NSInteger)[self activeBets].count;
-    [NSUserDefaults.standardUserDefaults setInteger:_betIndex forKey:kNRBetKey];
+    [NSUserDefaults.standardUserDefaults setInteger:_betIndex forKey:[self betDefaultsKey]];
     [self refreshLabels];
     [self checkBalanceSilently];
 }
@@ -1318,7 +1322,7 @@ static const int kNRPays[8][3] = {
     _lines = NR_MAX_LINES;
     _betIndex = (NSInteger)[self activeBets].count - 1;
     [NSUserDefaults.standardUserDefaults setInteger:_lines forKey:kNRLinesKey];
-    [NSUserDefaults.standardUserDefaults setInteger:_betIndex forKey:kNRBetKey];
+    [NSUserDefaults.standardUserDefaults setInteger:_betIndex forKey:[self betDefaultsKey]];
     [self refreshLabels];
     [self checkBalanceSilently];
     [self spinTapped];
@@ -1542,7 +1546,7 @@ static const int kNRPays[8][3] = {
     [self haptic:UIImpactFeedbackStyleMedium];
 
     NSUInteger epoch = _epoch;
-    [self request:@{@"lines": @(lines), @"bet_per_line": @(bet)} completion:^(NSDictionary *result, NSString *error, NSInteger status) {
+    [self request:@{@"lines": @(lines), @"bet_per_line": @(bet), @"vip": @(self.vipMode)} completion:^(NSDictionary *result, NSString *error, NSInteger status) {
         if (self->_epoch != epoch || self->_leaving) return;
         if (error || ![self parseResult:result]) {
             [self failSpin:error ?: NRLoc(@"BRSlot.NR.BadResponse", @"Unexpected response. Your balance is unchanged.") status:status];
