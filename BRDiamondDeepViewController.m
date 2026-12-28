@@ -1077,6 +1077,11 @@ static NSString *DMComma(NSInteger v) {
     UIColor *color = palette[index % palette.count];
     for (NSArray *cell in lines[index % lines.count]) {
         UIImageView *tile = self.reels[[cell[0] integerValue]][[cell[1] integerValue]];
+        // A dynamite wild that took part in this winning line has fired:
+        // black smoke curls up off it, twirling into the air. Once per
+        // line, on its first showing, not on every cycle repeat.
+        if (index < lines.count && [tile.accessibilityIdentifier isEqualToString:@"wild"])
+            [self emitDynamiteSmokeFromTile:tile];
         tile.alpha = 1;
         tile.layer.borderWidth = 3;
         tile.layer.borderColor = color.CGColor;
@@ -1084,6 +1089,52 @@ static NSString *DMComma(NSInteger v) {
                          completion:^(BOOL done) { [UIView animateWithDuration:.25 animations:^{ tile.transform = CGAffineTransformIdentity; }]; }];
     }
     DMAfter(.6, ^{ [self celebrate:lines index:index + 1 celebration:celebration]; });
+}
+
+// Black smoke off a fired dynamite: a short train of soft puffs that
+// rise off the top of the tile, swelling, fading and twirling as they
+// climb, alternating their curl so the column corkscrews.
+- (void)emitDynamiteSmokeFromTile:(UIImageView *)tile {
+    if (UIAccessibilityIsReduceMotionEnabled()) return;
+    CGFloat cell = tile.bounds.size.width;
+    if (cell <= 0) return;
+    for (NSInteger puff = 0; puff < 6; puff++) {
+        CGFloat size = cell * (.30 + puff * .06);
+        UIView *smoke = [[UIView alloc] initWithFrame:CGRectMake(0, 0, size, size)];
+        smoke.tag = 777;
+        smoke.userInteractionEnabled = NO;
+        smoke.backgroundColor = [UIColor colorWithWhite:.04 alpha:.62];
+        smoke.layer.cornerRadius = size / 2;
+        smoke.layer.shadowColor = UIColor.blackColor.CGColor;
+        smoke.layer.shadowOpacity = .55;
+        smoke.layer.shadowRadius = size * .35;
+        smoke.layer.shadowOffset = CGSizeZero;
+        CGPoint start = CGPointMake(tile.center.x, tile.center.y - cell * .34);
+        smoke.center = start;
+        smoke.alpha = 0;
+        smoke.transform = CGAffineTransformMakeScale(.55, .55);
+        [self.machineView addSubview:smoke];
+        CGFloat sway = cell * .38 * (puff % 2 ? -1 : 1);
+        CGFloat rise = cell * 2.3;
+        [UIView animateKeyframesWithDuration:1.7 delay:puff * .11
+                                     options:UIViewKeyframeAnimationOptionCalculationModeLinear
+                                  animations:^{
+            [UIView addKeyframeWithRelativeStartTime:0 relativeDuration:.18 animations:^{
+                smoke.alpha = .85;
+                smoke.center = CGPointMake(start.x + sway * .35, start.y - rise * .16);
+                smoke.transform = CGAffineTransformRotate(CGAffineTransformMakeScale(.85, .85), 1.1);
+            }];
+            [UIView addKeyframeWithRelativeStartTime:.18 relativeDuration:.32 animations:^{
+                smoke.center = CGPointMake(start.x - sway * .55, start.y - rise * .48);
+                smoke.transform = CGAffineTransformRotate(CGAffineTransformMakeScale(1.25, 1.25), 2.9);
+            }];
+            [UIView addKeyframeWithRelativeStartTime:.5 relativeDuration:.5 animations:^{
+                smoke.alpha = 0;
+                smoke.center = CGPointMake(start.x + sway * .3, start.y - rise);
+                smoke.transform = CGAffineTransformRotate(CGAffineTransformMakeScale(1.9, 1.9), 5.6);
+            }];
+        } completion:^(BOOL done) { [smoke removeFromSuperview]; }];
+    }
 }
 
 - (void)clearHighlights {
@@ -1096,6 +1147,8 @@ static NSString *DMComma(NSInteger v) {
     // A new spin, or a failed one, ends the celebration music; the
     // bonus song resumes if free spins remain.
     [self stopFloodMusic];
+    for (UIView *smoke in [self.machineView.subviews copy])
+        if (smoke.tag == 777) { [smoke.layer removeAllAnimations]; [smoke removeFromSuperview]; }
     for (NSArray<UIImageView *> *col in self.reels) for (UIImageView *tile in col) {
         [tile.layer removeAllAnimations];
         tile.transform = CGAffineTransformIdentity;
