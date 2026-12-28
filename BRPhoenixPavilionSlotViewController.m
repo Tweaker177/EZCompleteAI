@@ -444,6 +444,7 @@ static UIView *PPCardBackdrop(UIView *host) {
     if (self.isMovingFromParentViewController || self.isBeingDismissed) {
         _leaving = YES;
         _autoSpin = NO;
+        [_winGIF reset];
         _epoch++;
         [self.audio shutdown];
         [self.chatBar stop];

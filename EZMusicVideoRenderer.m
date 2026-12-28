@@ -57,6 +57,35 @@ static Float64 EZMusicVideoAnimatedLoopSeconds(NSString *path) {
     return frameCount > 1 && total > 0 ? total : 0;
 }
 
+/// Cumulative end time of each animated frame, from its own delay,
+/// so a hold frame holds instead of every frame getting an equal
+/// share of the loop. Empty when the file carries no timing.
+static NSArray<NSNumber *> *EZMusicVideoAnimatedFrameEnds(NSString *path) {
+    CGImageSourceRef source = CGImageSourceCreateWithURL(
+        (__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+    if (!source) return @[];
+    size_t frameCount = CGImageSourceGetCount(source);
+    NSMutableArray<NSNumber *> *ends = [NSMutableArray array];
+    Float64 total = 0;
+    for (size_t i = 0; i < frameCount; i++) {
+        NSDictionary *props = (__bridge_transfer NSDictionary *)
+            CGImageSourceCopyPropertiesAtIndex(source, i, NULL);
+        NSDictionary *gif = [props[(id)kCGImagePropertyGIFDictionary]
+            isKindOfClass:[NSDictionary class]]
+            ? props[(id)kCGImagePropertyGIFDictionary] : nil;
+        NSNumber *delay = [gif[(id)kCGImagePropertyGIFUnclampedDelayTime]
+            isKindOfClass:[NSNumber class]]
+            ? gif[(id)kCGImagePropertyGIFUnclampedDelayTime]
+            : ([gif[(id)kCGImagePropertyGIFDelayTime]
+                isKindOfClass:[NSNumber class]]
+                ? gif[(id)kCGImagePropertyGIFDelayTime] : nil);
+        total += delay ? MAX(0.02, delay.doubleValue) : 0.1;
+        [ends addObject:@(total)];
+    }
+    CFRelease(source);
+    return frameCount > 1 ? ends : @[];
+}
+
 static CGRect EZMusicVideoAspectFitRect(CGSize imageSize, CGRect bounds) {
     if (imageSize.width <= 0 || imageSize.height <= 0) return bounds;
     CGFloat scale = MIN(bounds.size.width / imageSize.width, bounds.size.height / imageSize.height);
@@ -1026,6 +1055,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             // Keyed by path so duplicate entries share one decoded still;
             // each stored pointer owns one retain, released once below.
             NSMutableDictionary<NSString *, NSValue *> *stillCache = [NSMutableDictionary dictionary];
+            NSMutableDictionary<NSString *, NSArray<NSNumber *> *> *animatedEndsCache = [NSMutableDictionary dictionary];
             CGImageRef (^copyFrameForSource)(NSUInteger, Float64) = ^CGImageRef(NSUInteger sourceIndex, Float64 sourceTime) {
                 NSString *sourcePath = entryPaths[sourceIndex];
                 AVAssetImageGenerator *sourceGenerator = (id)generators[sourceIndex];
@@ -1053,21 +1083,55 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                     }
                     return nil;
                 }
-                CGImageSourceRef imageSource = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:sourcePath], NULL);
-                if (!imageSource) return nil;
-                size_t frameCount = CGImageSourceGetCount(imageSource);
-                CFRelease(imageSource);
-                if (frameCount == 0) return nil;
+                NSArray<NSNumber *> *frameEnds = animatedEndsCache[sourcePath];
+                if (!frameEnds) {
+                    frameEnds = EZMusicVideoAnimatedFrameEnds(sourcePath);
+                    animatedEndsCache[sourcePath] = frameEnds;
+                }
+                size_t frameCount = frameEnds.count;
+                if (frameCount == 0) {
+                    CGImageSourceRef imageSource = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:sourcePath], NULL);
+                    if (!imageSource) return nil;
+                    frameCount = CGImageSourceGetCount(imageSource);
+                    CFRelease(imageSource);
+                    if (frameCount == 0) return nil;
+                }
                 Float64 loop = loopSeconds[sourceIndex].doubleValue;
                 Float64 sourceDuration = MAX(0.01, loop > 0 ? loop
                     : durations[sourceIndex].doubleValue);
-                size_t frame = frameCount > 1
-                    ? (size_t)floor(fmod(sourceTime, sourceDuration) / sourceDuration * frameCount)
-                    : 0;
-                return [EZImageOrientation
+                Float64 timeInLoop = fmod(MAX(0.0, sourceTime), sourceDuration);
+                size_t frame = 0;
+                if (frameEnds.count > 1 && loop > 0) {
+                    frame = frameEnds.count - 1;
+                    for (NSUInteger i = 0; i < frameEnds.count; i++) {
+                        if (timeInLoop < frameEnds[i].doubleValue) {
+                            frame = i;
+                            break;
+                        }
+                    }
+                } else if (frameCount > 1) {
+                    frame = (size_t)floor(timeInLoop / sourceDuration * frameCount);
+                }
+                frame = MIN(frame, frameCount - 1);
+                // Animated frames decode once and are reused every
+                // loop, like stills; re-decoding the same frames on
+                // every output frame dominated long renders.
+                NSString *cacheKey = [NSString stringWithFormat:
+                    @"%@#%lu", sourcePath, (unsigned long)frame];
+                NSValue *cachedFrame = stillCache[cacheKey];
+                if (cachedFrame) {
+                    return CGImageRetain((CGImageRef)[cachedFrame pointerValue]);
+                }
+                CGImageRef image = [EZImageOrientation
                     copyUprightImageAtPath:sourcePath
-                                frameIndex:MIN(frame, frameCount - 1)
+                                frameIndex:frame
                               maxPixelSize:1024];
+                if (image) {
+                    stillCache[cacheKey] =
+                        [NSValue valueWithPointer:(void *)image];
+                    return CGImageRetain(image);
+                }
+                return nil;
             };
 
             CGColorSpaceRef renderColorSpace = CGColorSpaceCreateDeviceRGB();
@@ -1532,6 +1596,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         @"estimated_tokens": @(prompt.length / 4 + 1200),
         @"max_tokens": @4000,
         @"music_video_tools": @YES,
+        @"music_video_gif_scenes": @YES,
         @"prompt_preview": @"Lyric-synced music video plan",
     };
     [self ez_post:@"ez-chat" body:body completion:^(NSDictionary *json) {
