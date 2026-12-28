@@ -3192,3 +3192,7 @@
 "EZChordGuide.IntroRepeat" = "المقدمة — اعزف هذه الأوتار %ld مرات: %@";
 "EZChordGuide.IntroChords" = "المقدمة: %@";
 "EZChordGuide.AligningLyrics" = "جارٍ محاذاة كلمات الأغنية…";
+"BRSlot.NR.Pays.VIP" = "\n• VIP — رهانات حتى 275 لكل خط (2,475 لكل دورة) ومدفوعات خطوط أغنى من الماكينة العادية: كل فوز على خط يُرفع عن القيم في الجدول أعلاه، بينما لا يزال عداد النيترو يدفع 4–5× إجمالي رهانك.";
+"BRSlot.Picker.VIP.CheckingDetail" = "جارٍ التحقق من نقاط VIP الخاصة بك…";
+"BRSlot.Picker.VIP.CheckingTitle" = "جارٍ التحقق من نقاط VIP";
+"BRSlot.Picker.VIP.CheckingMessage" = "لا تزال نقاط VIP الخاصة بك قيد التحميل. انتظر لحظة ثم انقر مرة أخرى.";

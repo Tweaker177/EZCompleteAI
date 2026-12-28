@@ -294,7 +294,8 @@ static NSArray<NSArray<NSNumber *> *> *BRWinLinePalette(void) {
         self.machineTrailingConstraint.constant = -inset;
     }
 }
-- (void)viewWillDisappear:(BOOL)animated { [super viewWillDisappear:animated]; [self.jackpotRefreshTimer invalidate]; self.jackpotRefreshTimer = nil; self.autoSpinActive = NO; self.autoSpinToken++; [_winGIF reset]; [self clearWinningLineHighlights]; if (self.isMovingFromParentViewController || self.navigationController.isBeingDismissed) { [self.musicPlayer stop]; self.musicPlayer = nil; [self.chatBar stop]; } }
+// The win recorder only resets when actually leaving, like the other machines: presenting the store or another full-screen sheet over a celebration must not kill the capture or take the Save Win pill away.
+- (void)viewWillDisappear:(BOOL)animated { [super viewWillDisappear:animated]; [self.jackpotRefreshTimer invalidate]; self.jackpotRefreshTimer = nil; self.autoSpinActive = NO; self.autoSpinToken++; [self clearWinningLineHighlights]; if (self.isMovingFromParentViewController || self.isBeingDismissed || self.navigationController.isBeingDismissed) { [_winGIF reset]; [self.musicPlayer stop]; self.musicPlayer = nil; [self.chatBar stop]; } }
 
 - (void)buildUI {
     if (self.importedRoomImage) { UIImageView *room = [[UIImageView alloc] initWithImage:self.importedRoomImage]; room.frame = self.view.bounds; room.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; room.contentMode = UIViewContentModeScaleAspectFill; room.alpha = .22; [self.view insertSubview:room atIndex:0]; }

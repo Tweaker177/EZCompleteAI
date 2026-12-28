@@ -281,6 +281,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     NSInteger _manifestAttempts;
     AVAudioPlayer *_player;
     AVSpeechSynthesizer *_appleVoice;   // fallback when the dealer's clips aren't available
+    AVSpeechUtterance *_currentUtterance;   // the utterance in flight, so a stale callback can be told from its successor's
     BOOL _voiceEnabled;
 }
 
@@ -300,15 +301,24 @@ static const NSInteger kMaxManifestAttempts = 8;
 
 - (void)setVoiceEnabled:(BOOL)voiceEnabled {
     if (_voiceEnabled && !voiceEnabled) {
-        // _player outlives a finished clip, so its presence alone
-        // does not mean a clip is playing: muting during Apple
-        // voice (or the breath after a clip) used to advance the
-        // queue a second time and drop a call / mark idle mid-call.
-        BOOL wasPlayingClip = _player.isPlaying;
-        BOOL wasSpeaking = _appleVoice.isSpeaking;
+        // Presence is the in-flight test, not isPlaying / isSpeaking:
+        // _player is cleared the moment a clip finishes, fails to
+        // decode, or is cut by the watchdog, and _currentUtterance is
+        // cleared the same way, so either one still being set means
+        // its call has not advanced yet. During an audio interruption
+        // the player exists but isPlaying is NO (and a paused
+        // utterance reports not speaking), so testing playback state
+        // took neither advance branch below, the watchdog then found
+        // _player already nil and stood down, and the announcer
+        // stayed busy forever with the table frozen behind it.
+        BOOL wasPlayingClip = _player != nil;
+        BOOL wasSpeaking = _currentUtterance != nil;
         [_player stop];
         _player = nil;
-        if (wasSpeaking) _ignoreSpeechCallback = YES;
+        if (wasSpeaking) {
+            _ignoreSpeechCallback = YES;
+            _currentUtterance = nil;
+        }
         [_appleVoice stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
         _voiceEnabled = voiceEnabled;
         if (wasSpeaking && _busy && !_stopped) {
@@ -469,6 +479,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     _currentHadAudio = YES;
     if (self.speakingHandler) self.speakingHandler(YES);
     _ignoreSpeechCallback = NO;
+    _currentUtterance = utterance;
     NSUInteger generation = ++_callGeneration;
     // Watchdog: if the synthesizer never calls back (interruption, a
     // voice that cannot load), the announcer would stay busy forever
@@ -481,6 +492,7 @@ static const NSInteger kMaxManifestAttempts = 8;
         __strong typeof(weakSelf) self = weakSelf;
         if (!self || self->_stopped || !self->_busy || generation != self->_callGeneration) return;
         self->_ignoreSpeechCallback = YES;
+        self->_currentUtterance = nil;
         [self->_appleVoice stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
         if (self.speakingHandler) self.speakingHandler(NO);
         [self playNextCallAfter:0.3];
@@ -489,6 +501,12 @@ static const NSInteger kMaxManifestAttempts = 8;
 }
 
 - (void)speechSynthesizer:(AVSpeechSynthesizer *)synthesizer didFinishSpeechUtterance:(AVSpeechUtterance *)utterance {
+    // A callback for an utterance the watchdog, a mute, or a flush
+    // already moved past must not advance the call that replaced
+    // it: the ignore flag alone could not tell the two apart once
+    // the next utterance reset it, so identity decides.
+    if (utterance != _currentUtterance) return;
+    _currentUtterance = nil;
     if (_ignoreSpeechCallback) { _ignoreSpeechCallback = NO; return; }
     _callGeneration += 1; // the watchdog for this utterance is done
     if (self.speakingHandler) self.speakingHandler(NO);
@@ -496,6 +514,8 @@ static const NSInteger kMaxManifestAttempts = 8;
 }
 
 - (void)speechSynthesizer:(AVSpeechSynthesizer *)synthesizer didCancelSpeechUtterance:(AVSpeechUtterance *)utterance {
+    if (utterance != _currentUtterance) return;
+    _currentUtterance = nil;
     if (_ignoreSpeechCallback) { _ignoreSpeechCallback = NO; return; }
     _callGeneration += 1;
     if (self.speakingHandler) self.speakingHandler(NO);
@@ -589,6 +609,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     [_queue removeAllObjects];
     [_player stop];
     _player = nil;
+    _currentUtterance = nil;
     _appleVoice.delegate = nil; // its cancel callback must not dequeue the new phase's calls
     [_appleVoice stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
     _currentKeys = nil;
@@ -602,6 +623,7 @@ static const NSInteger kMaxManifestAttempts = 8;
     [_queue removeAllObjects];
     [_player stop];
     _player = nil;
+    _currentUtterance = nil;
     _appleVoice.delegate = nil;
     [_appleVoice stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
     _busy = NO;

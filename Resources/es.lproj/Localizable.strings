@@ -3194,3 +3194,7 @@
 "EZChordGuide.IntroRepeat" = "Intro — toca estos acordes %ld veces: %@";
 "EZChordGuide.IntroChords" = "Intro: %@";
 "EZChordGuide.AligningLyrics" = "Alineando la letra…";
+"BRSlot.NR.Pays.VIP" = "\n• VIP — apuestas de hasta 275 por línea (2.475 por giro) y pagos por línea más altos que en la máquina normal: cada premio por línea se aumenta respecto a los valores de la tabla anterior, mientras que el medidor de nitro sigue pagando de 4 a 5 veces tu apuesta total.";
+"BRSlot.Picker.VIP.CheckingDetail" = "Comprobando tus puntos VIP…";
+"BRSlot.Picker.VIP.CheckingTitle" = "Comprobando tus puntos VIP";
+"BRSlot.Picker.VIP.CheckingMessage" = "Tus puntos VIP aún se están cargando. Espera un momento y toca de nuevo.";

@@ -1409,10 +1409,6 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 // Songs a chat model asked for that are still composing, keyed by generation
 // ID, so each one is polled exactly once. Created on first use.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, EZMusicPollToken *> *chatMusicPollTokens;
-// Descriptions (path -> generation prompt) for generated
-// music-video visuals, so the lyric planner can match them before
-// gallery analysis has seen the files.
-@property (nonatomic, strong) NSDictionary<NSString *, NSString *> *ez_musicVideoDescriptions;
 
 // Private helpers added since previous interface
 - (BOOL)ez_chatContextHasRealEntry;
@@ -1487,6 +1483,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                                 timeline:(NSArray<NSDictionary *> *)timeline
                                lyricSync:(BOOL)lyricSync
                                   lyrics:(NSString *)lyrics
+                            descriptions:(NSDictionary<NSString *, NSString *> *)descriptions
+                        preparedSegments:(NSArray<NSDictionary *> *)preparedSegments
                              audioSource:(NSString *)audioSource
                                audioMode:(NSString *)audioMode
                               transition:(EZMusicVideoTransition)transition
@@ -1501,7 +1499,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (NSString *)ez_musicVideoLogPath:(NSString *)absolutePath;
 - (NSString *)ez_musicVideoInputLogText:(id)inputLog;
 - (void)ez_generateMusicVideoImagesWithPrompts:(NSArray<NSString *> *)prompts
-                          referenceImagePath:(NSString *)referenceImagePath
+                         referenceImagePaths:(NSArray<NSString *> *)referenceImagePaths
                                     completion:(void (^)(NSArray<NSString *> *paths,
                                                          NSDictionary<NSString *, NSString *> *descriptions,
                                                          BOOL insufficientCoins,
@@ -11507,11 +11505,22 @@ static NSString *const kEZMusicVideoPromptSuffix =
 /// exact gallery/attachment path the model picked, never a sandbox
 /// absolute path that changes between installs.
 - (NSString *)ez_musicVideoLogPath:(NSString *)absolutePath {
-    NSString *gallery = EZPhotoGalleryDirectory();
-    if ([absolutePath hasPrefix:gallery]) {
-        return [@"EZPhotoGallery/" stringByAppendingString:absolutePath.lastPathComponent];
+    // Root-relative identity (the path below Documents), so two
+    // files sharing a basename in different folders stay distinct
+    // in the log and in planner candidate identities.
+    NSString *standard = absolutePath.stringByStandardizingPath ?: @"";
+    NSRange documents = [standard rangeOfString:@"/Documents/"
+        options:NSBackwardsSearch];
+    if (documents.location != NSNotFound) {
+        return [standard substringFromIndex:
+            documents.location + documents.length];
     }
-    return absolutePath.lastPathComponent ?: @"";
+    NSString *parent = standard.stringByDeletingLastPathComponent
+        .lastPathComponent;
+    return parent.length
+        ? [NSString stringWithFormat:@"%@/%@", parent,
+              standard.lastPathComponent]
+        : standard.lastPathComponent ?: @"";
 }
 
 /// The exact validated create_music_video input (plus the final
@@ -11594,6 +11603,8 @@ static NSString *const kEZMusicVideoPromptSuffix =
                               timeline:(NSArray<NSDictionary *> *)timeline
                              lyricSync:(BOOL)lyricSync
                                 lyrics:(NSString *)lyrics
+                          descriptions:(NSDictionary<NSString *, NSString *> *)descriptions
+                      preparedSegments:(NSArray<NSDictionary *> *)preparedSegments
                               audioURL:(NSURL *)audioURL
                             transition:(EZMusicVideoTransition)transition
                        secondsPerImage:(double)secondsPerImage
@@ -11601,18 +11612,34 @@ static NSString *const kEZMusicVideoPromptSuffix =
                               artist:(NSString *)artist
                               inputLog:(NSDictionary *)inputLog
                               threadID:(NSString *)threadID {
-    if (lyricSync && !timeline.count) {
+    if (lyricSync) {
+        // Lyric sync was asked for, so the timeline is planned or --
+        // when the model supplied one -- repaired through the same
+        // lyric alignment, never rendered as-is past the planner.
+        // A planning failure is reported as a failure; it does not
+        // silently degrade to uniform cuts presented as success.
         __weak typeof(self) weakSelf = self;
         [EZLyricMusicVideoPlanner planTimelineForAudioURL:audioURL
                                            preferredPaths:sources
-                                             descriptions:self.ez_musicVideoDescriptions
+                                             descriptions:descriptions
                                                    lyrics:lyrics
-                                               completion:^(NSArray<NSDictionary *> *planned) {
+                                         preparedSegments:preparedSegments
+                                         suppliedTimeline:timeline
+                                       maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
+                                               completion:^(NSArray<NSDictionary *> *planned,
+                                                            NSError *planError) {
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
+            if (!planned.count) {
+                [strongSelf ez_failMusicVideoWithMessage:
+                    planError.localizedDescription ?:
+                        NSLocalizedString(@"EZGallery.PleaseTryADifferentAudioFile", nil)
+                    title:title artist:artist inputLog:inputLog threadID:threadID];
+                return;
+            }
             NSMutableDictionary *plannedLog = [inputLog mutableCopy] ?: [NSMutableDictionary dictionary];
             NSMutableArray *plannedEntries = [NSMutableArray array];
-            for (NSDictionary *entry in planned ?: @[]) {
+            for (NSDictionary *entry in planned) {
                 if (![entry isKindOfClass:[NSDictionary class]]) continue;
                 [plannedEntries addObject:@{
                     @"path": [strongSelf ez_musicVideoLogPath:entry[@"path"] ?: @""],
@@ -11627,7 +11654,8 @@ static NSString *const kEZMusicVideoPromptSuffix =
             plannedLog[@"planned_timeline"] = plannedEntries;
             plannedLog[@"planned_timeline_count"] = @(plannedEntries.count);
             [strongSelf ez_renderMusicVideoWithSources:sources timeline:planned
-                lyricSync:NO lyrics:nil audioURL:audioURL transition:transition
+                lyricSync:NO lyrics:nil descriptions:descriptions
+                preparedSegments:nil audioURL:audioURL transition:transition
                 secondsPerImage:secondsPerImage title:title artist:artist
                 inputLog:[plannedLog copy] threadID:threadID];
         }];
@@ -11680,6 +11708,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
                                         timeline:(NSArray<NSDictionary *> *)timeline
                                        lyricSync:(BOOL)lyricSync
                                           lyrics:(NSString *)lyrics
+                                    descriptions:(NSDictionary<NSString *, NSString *> *)descriptions
                                       transition:(EZMusicVideoTransition)transition
                                  secondsPerImage:(double)secondsPerImage
                                            title:(NSString *)title
@@ -11752,8 +11781,13 @@ static NSString *const kEZMusicVideoPromptSuffix =
                     stringByAppendingPathComponent:[NSString stringWithFormat:
                         @"ez-video-music-%@.mp3", NSUUID.UUID.UUIDString]]];
                 [audioData writeToURL:audioURL atomically:YES];
+                // The generated track did not exist at preflight
+                // time, so its lyric timing is prepared in the
+                // render planning call; a failure there surfaces
+                // instead of rendering uniform cuts.
                 [finalSelf ez_renderMusicVideoWithSources:sources timeline:timeline
-                    lyricSync:lyricSync lyrics:lyrics audioURL:audioURL
+                    lyricSync:lyricSync lyrics:lyrics descriptions:descriptions
+                    preparedSegments:nil audioURL:audioURL
                                                transition:transition
                                           secondsPerImage:secondsPerImage
                                                     title:title artist:artist inputLog:inputLog
@@ -11770,6 +11804,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
                                          timeline:(NSArray<NSDictionary *> *)timeline
                                         lyricSync:(BOOL)lyricSync
                                            lyrics:(NSString *)lyrics
+                                     descriptions:(NSDictionary<NSString *, NSString *> *)descriptions
                                          audioURL:(NSURL *)audioURL
                                              mode:(NSString *)mode
                                        transition:(EZMusicVideoTransition)transition
@@ -11846,8 +11881,16 @@ static NSString *const kEZMusicVideoPromptSuffix =
                                                            title:title artist:artist inputLog:inputLog threadID:threadID];
                         return;
                     }
+                    // Known lyrics for the finished song come from
+                    // its saved record when none were supplied, so
+                    // they are never re-transcribed for their words.
+                    NSString *renderLyrics = lyrics.length ? lyrics
+                        : [[EZMusicLibraryManager sharedManager]
+                            lyricsForEntry:finished];
                     [renderSelf ez_renderMusicVideoWithSources:sources timeline:timeline
-                        lyricSync:lyricSync lyrics:lyrics audioURL:localURL
+                        lyricSync:lyricSync lyrics:renderLyrics
+                        descriptions:descriptions preparedSegments:nil
+                        audioURL:localURL
                                                     transition:transition
                                                secondsPerImage:secondsPerImage
                                                          title:title artist:artist inputLog:inputLog
@@ -11878,7 +11921,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
 /// open the store. Completion on the main queue, paths in prompt
 /// order.
 - (void)ez_generateMusicVideoImagesWithPrompts:(NSArray<NSString *> *)prompts
-                          referenceImagePath:(NSString *)referenceImagePath
+                         referenceImagePaths:(NSArray<NSString *> *)referenceImagePaths
                                     completion:(void (^)(NSArray<NSString *> *paths,
                                                          NSDictionary<NSString *, NSString *> *descriptions,
                                                          BOOL insufficientCoins,
@@ -11889,12 +11932,15 @@ static NSString *const kEZMusicVideoPromptSuffix =
     }
     // A reference photo means the scenes must depict that exact
     // person: each scene is an ez-image EDIT conditioned on the
-    // photo's bytes, never a text-only generation that invents a
-    // lookalike stranger. The photo is downscaled once and its
-    // base64 rides every scene request.
-    NSString *referenceB64 = nil;
-    if (referenceImagePath.length) {
+    // photos' bytes, never a text-only generation that invents a
+    // lookalike stranger. Every named reference is validated and
+    // encoded before the first paid request; a reference that
+    // cannot be encoded fails the request loudly here instead of
+    // silently generating unconditioned scenes.
+    NSMutableArray<NSString *> *referenceB64s = [NSMutableArray array];
+    for (NSString *referenceImagePath in referenceImagePaths) {
         UIImage *reference = [UIImage imageWithContentsOfFile:referenceImagePath];
+        NSString *encoded = nil;
         if (reference) {
             CGFloat longest = MAX(reference.size.width, reference.size.height);
             if (longest > 1024) {
@@ -11907,9 +11953,16 @@ static NSString *const kEZMusicVideoPromptSuffix =
                 UIGraphicsEndImageContext();
             }
             NSData *png = UIImagePNGRepresentation(reference);
-            if (png.length) referenceB64 = [png base64EncodedStringWithOptions:0];
+            if (png.length) encoded = [png base64EncodedStringWithOptions:0];
         }
+        if (!encoded.length) {
+            completion(@[], @{}, NO,
+                NSLocalizedString(@"EZMusicVideo.NoImages", nil));
+            return;
+        }
+        [referenceB64s addObject:encoded];
     }
+    NSString *referenceB64 = referenceB64s.firstObject;
     NSMutableArray<NSString *> *fullPrompts = [NSMutableArray array];
     for (NSString *prompt in prompts) {
         [fullPrompts addObject:[NSString stringWithFormat:
@@ -12003,9 +12056,12 @@ static NSString *const kEZMusicVideoPromptSuffix =
                 [paths addObject:entry];
             }
         }
+        // Partial failure is reported too: the caller records how
+        // many scenes were asked for versus delivered, instead of a
+        // short set passing as the whole plan.
         completion(paths, descriptions, insufficient,
-            paths.count ? nil
-                : (firstError.length ? firstError
+            firstError.length ? firstError
+                : (paths.count == fullPrompts.count ? nil
                     : NSLocalizedString(@"EZMusicVideo.NoImages", nil)));
     };
 
@@ -12027,7 +12083,12 @@ static NSString *const kEZMusicVideoPromptSuffix =
             @"moderation": kEZMusicVideoImageModeration,
             @"suggested_filename": @"music-video-scene",
         } mutableCopy];
-        if (referenceB64.length) body[@"image_b64"] = referenceB64;
+        if (referenceB64.length) {
+            // image_b64 for older deployments, images_b64 carries
+            // every named reference photo.
+            body[@"image_b64"] = referenceB64;
+            body[@"images_b64"] = referenceB64s;
+        }
         __block NSInteger retries = 0;
         // Recursive poll/retry without a retain cycle: attempt only
         // weakly references itself. Each invocation takes a strong
@@ -12086,28 +12147,83 @@ static NSString *const kEZMusicVideoPromptSuffix =
                         [[EZEntitlementManager shared]
                             applyKnownBalance:[balance integerValue]];
                     }
-                    dispatch_async(
-                        dispatch_get_global_queue(
-                            QOS_CLASS_USER_INITIATED, 0), ^{
-                        NSData *data = [NSData dataWithContentsOfURL:
-                            [NSURL URLWithString:urlString]];
-                        NSString *saved = data.length
-                            ? EZPhotoGallerySave(data,
-                                [NSString stringWithFormat:
-                                    @"music-video-scene-%ld.gif",
-                                    (long)(index + 1)])
-                            : nil;
-                        dispatch_async(dispatch_get_main_queue(), ^{
-                            if (saved.length) {
-                                results[index] = saved;
-                                descriptions[saved] = prompts[index];
-                            } else if (!firstError.length) {
-                                firstError = NSLocalizedString(
-                                    @"EZMusicVideo.NoImages", nil);
+                    // Scene bytes are validated before they are
+                    // kept: HTTP status, non-empty body, and an
+                    // actual decodable image (magic bytes decide
+                    // the saved extension). An error page or a
+                    // truncated download must not enter the gallery
+                    // as a scene that renders black.
+                    NSURL *sceneURL = [NSURL URLWithString:urlString];
+                    [[[NSURLSession sharedSession]
+                        dataTaskWithURL:sceneURL
+                        completionHandler:^(NSData *data,
+                                            NSURLResponse *sceneResponse,
+                                            NSError *downloadError) {
+                        NSInteger sceneStatus =
+                            [(NSHTTPURLResponse *)sceneResponse statusCode];
+                        NSString *extension = nil;
+                        if (!downloadError && sceneStatus >= 200 &&
+                            sceneStatus < 300 && data.length > 16) {
+                            const unsigned char *bytes = data.bytes;
+                            if (memcmp(bytes, "GIF8", 4) == 0) {
+                                extension = @"gif";
+                            } else if (bytes[0] == 0x89 &&
+                                       memcmp(bytes + 1, "PNG", 3) == 0) {
+                                extension = @"png";
+                            } else if (bytes[0] == 0xFF && bytes[1] == 0xD8) {
+                                extension = @"jpg";
+                            } else if (memcmp(bytes, "RIFF", 4) == 0 &&
+                                       memcmp(bytes + 8, "WEBP", 4) == 0) {
+                                extension = @"webp";
                             }
-                            itemDone();
+                            if (extension &&
+                                ![UIImage imageWithData:data]) {
+                                extension = nil;
+                            }
+                        }
+                        dispatch_async(
+                            dispatch_get_global_queue(
+                                QOS_CLASS_USER_INITIATED, 0), ^{
+                            NSString *saved = extension
+                                ? EZPhotoGallerySave(data,
+                                    [NSString stringWithFormat:
+                                        @"music-video-scene-%ld.%@",
+                                        (long)(index + 1), extension])
+                                : nil;
+                            dispatch_async(dispatch_get_main_queue(), ^{
+                                if (saved.length &&
+                                    [results containsObject:saved]) {
+                                    // Identical bytes for a distinct
+                                    // lyric scene: the gallery save
+                                    // deduped it into the earlier
+                                    // scene's file, which would lose
+                                    // this scene's prompt and place.
+                                    // Keep a distinct copy so both
+                                    // lyric scenes exist.
+                                    NSString *copyPath =
+                                        [EZPhotoGalleryDirectory()
+                                            stringByAppendingPathComponent:
+                                                [NSString stringWithFormat:
+                                                    @"music-video-scene-%ld-%@.%@",
+                                                    (long)(index + 1),
+                                                    NSUUID.UUID.UUIDString,
+                                                    extension]];
+                                    if ([data writeToFile:copyPath
+                                               atomically:YES]) {
+                                        saved = copyPath;
+                                    }
+                                }
+                                if (saved.length) {
+                                    results[index] = saved;
+                                    descriptions[saved] = prompts[index];
+                                } else if (!firstError.length) {
+                                    firstError = NSLocalizedString(
+                                        @"EZMusicVideo.NoImages", nil);
+                                }
+                                itemDone();
+                            });
                         });
-                    });
+                    }] resume];
                     return;
                 }
                 if (status == 402 ||
@@ -12258,7 +12374,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
     // scenes of themselves or the person in an attached/gallery
     // photo, ez-chat names it in reference_image_paths and every
     // generated scene is conditioned on it (see
-    // ez_generateMusicVideoImagesWithPrompts:referenceImagePath:).
+    // ez_generateMusicVideoImagesWithPrompts:referenceImagePaths:).
     // Same confinement as image_paths; stills only. The real photo
     // also joins the sources so it appears in the video itself.
     NSMutableArray<NSString *> *referencePaths = [NSMutableArray array];
@@ -12317,6 +12433,54 @@ static NSString *const kEZMusicVideoPromptSuffix =
     } else if (lyrics.length > 20000) {
         lyrics = [lyrics substringToIndex:20000];
     }
+    // A library song's saved lyrics are known lyrics: they go to
+    // the planner with the same precedence as supplied lyrics (the
+    // displayed words; Whisper supplies timing only), instead of
+    // the song being re-transcribed for words the app already has.
+    // Pasted lyrics above still win verbatim.
+    if (!lyrics.length && [audioSource isEqualToString:@"library"]) {
+        NSString *libraryLyrics = @"";
+        NSString *entryID = [request[@"music_entry_id"] isKindOfClass:[NSString class]]
+            ? request[@"music_entry_id"] : @"";
+        if (entryID.length) {
+            libraryLyrics = [[EZMusicLibraryManager sharedManager]
+                lyricsForEntry:@{@"id": entryID}];
+        } else if ([request[@"audio_path"] isKindOfClass:[NSString class]] &&
+                   [request[@"audio_path"] length]) {
+            // Match the picked file to its saved record by file
+            // name, only when exactly one record carries that name.
+            NSString *pickedName =
+                [request[@"audio_path"] lastPathComponent];
+            NSString *matchedLyrics = nil;
+            BOOL ambiguous = NO;
+            for (NSString *candidateID in
+                     [[EZMusicLibraryManager sharedManager]
+                         localSongEntryIDs]) {
+                NSDictionary *record = [[EZMusicLibraryManager sharedManager]
+                    localSongRecordForEntryID:candidateID];
+                NSString *recordName = [record[@"path"]
+                    isKindOfClass:[NSString class]]
+                    ? [record[@"path"] lastPathComponent] : @"";
+                if (![recordName isEqualToString:pickedName]) continue;
+                if (matchedLyrics) ambiguous = YES;
+                matchedLyrics = [record[@"lyrics"]
+                    isKindOfClass:[NSString class]] ? record[@"lyrics"] : @"";
+            }
+            if (!ambiguous && matchedLyrics.length) {
+                libraryLyrics = matchedLyrics;
+            }
+        }
+        if (libraryLyrics.length) {
+            lyrics = libraryLyrics.length > 20000
+                ? [libraryLyrics substringToIndex:20000] : libraryLyrics;
+            NSString *prompt = self.lastUserPrompt.lowercaseString ?: @"";
+            if (![prompt containsString:@"no lyric sync"] &&
+                ![prompt containsString:@"without lyric sync"] &&
+                ![prompt containsString:@"plain slideshow"]) {
+                lyricSync = YES;
+            }
+        }
+    }
     // Timed timeline: same confinement as image_paths. "attached" entries
     // consume this turn's attachments in order.
     NSMutableArray<NSDictionary *> *timeline = [NSMutableArray array];
@@ -12368,11 +12532,15 @@ static NSString *const kEZMusicVideoPromptSuffix =
         if ([entry[@"captions"] isKindOfClass:[NSArray class]]) {
             NSMutableArray *captions = [NSMutableArray array];
             for (NSDictionary *caption in entry[@"captions"]) {
-                if (captions.count >= 300 ||
-                    ![caption isKindOfClass:[NSDictionary class]] ||
+                // No count cap: captions outside the rendered range
+                // are trimmed, the rest all ride along and the
+                // renderer deduplicates and clamps them.
+                if (![caption isKindOfClass:[NSDictionary class]] ||
                     ![caption[@"text"] isKindOfClass:[NSString class]] ||
                     ![caption[@"start_seconds"] isKindOfClass:[NSNumber class]] ||
-                    ![caption[@"end_seconds"] isKindOfClass:[NSNumber class]]) continue;
+                    ![caption[@"end_seconds"] isKindOfClass:[NSNumber class]] ||
+                    [caption[@"start_seconds"] doubleValue] >
+                        kEZChatMusicVideoMaxRenderSeconds) continue;
                 [captions addObject:@{
                     @"text": caption[@"text"],
                     @"start_seconds": caption[@"start_seconds"],
@@ -12664,18 +12832,27 @@ static NSString *const kEZMusicVideoPromptSuffix =
     // all it is the only failure left, and insufficient coins opens
     // the store instead of a dead end.
     __weak typeof(self) weakSelf = self;
+    // Per-request scene descriptions and preflighted lyric timing,
+    // carried in locals -- never shared view-controller state that a
+    // second request could overwrite mid-flight.
+    __block NSDictionary<NSString *, NSString *> *sceneDescriptions = nil;
+    __block NSArray<NSDictionary *> *preparedSegments = nil;
+    __block NSString *generationError = nil;
     void (^proceed)(void) = ^{
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
         if (!sources.count) {
             [strongSelf ez_failMusicVideoWithMessage:
-                NSLocalizedString(@"EZMusicVideo.NoImages", nil)
+                generationError.length ? generationError
+                    : NSLocalizedString(@"EZMusicVideo.NoImages", nil)
                 title:title artist:artist inputLog:inputLog threadID:threadID];
             return;
         }
         [strongSelf appendToChat:NSLocalizedString(@"EZMusicVideo.Making", nil)];
         [strongSelf ez_dispatchMusicVideoWithSources:sources
             timeline:timeline lyricSync:lyricSync lyrics:lyrics
+            descriptions:sceneDescriptions
+            preparedSegments:preparedSegments
             audioSource:audioSource audioMode:audioMode
             transition:transition secondsPerImage:secondsPerImage
             title:title artist:artist inputLog:inputLog
@@ -12749,11 +12926,42 @@ static NSString *const kEZMusicVideoPromptSuffix =
             return;
         }
     }
-    [self appendToChat:[NSString stringWithFormat:
+    // Reference conditioning uploads a photo's bytes, so it is
+    // restricted to photos the user attached this turn or named in
+    // their own message. A gallery photo the model picked on its
+    // own is never uploaded as a likeness reference, and a named
+    // reference that did not resolve fails here -- before any paid
+    // scene -- instead of generating unconditioned scenes.
+    if (requestedReferencePaths.count) {
+        NSString *promptText = self.lastUserPrompt.lowercaseString ?: @"";
+        BOOL referenceAllowed = referencePaths.count > 0;
+        for (NSString *referencePath in referencePaths) {
+            if ([self.ez_turnImagePaths containsObject:referencePath]) {
+                continue;
+            }
+            NSString *name = referencePath.lastPathComponent.lowercaseString;
+            NSString *stem = name.stringByDeletingPathExtension;
+            if ([promptText containsString:name] ||
+                (stem.length >= 4 && [promptText containsString:stem])) {
+                continue;
+            }
+            referenceAllowed = NO;
+        }
+        if (!referenceAllowed) {
+            [self ez_failMusicVideoWithMessage:
+                NSLocalizedString(@"EZMusicVideo.NoImages", nil)
+                title:title artist:artist inputLog:inputLog threadID:threadID];
+            return;
+        }
+    }
+    void (^startGeneration)(void) = ^{
+    __strong typeof(weakSelf) generationSelf = weakSelf;
+    if (!generationSelf) return;
+    [generationSelf appendToChat:[NSString stringWithFormat:
         NSLocalizedString(@"EZMusicVideo.GeneratingImages", nil),
         (long)promptsToGenerate.count]];
-    [self ez_generateMusicVideoImagesWithPrompts:promptsToGenerate
-        referenceImagePath:referencePaths.firstObject
+    [generationSelf ez_generateMusicVideoImagesWithPrompts:promptsToGenerate
+        referenceImagePaths:referencePaths
         completion:^(NSArray<NSString *> *paths,
                      NSDictionary<NSString *, NSString *> *descriptions,
                      BOOL insufficientCoins, NSString *errorText) {
@@ -12762,7 +12970,11 @@ static NSString *const kEZMusicVideoPromptSuffix =
         for (NSString *path in paths) {
             if (![sources containsObject:path]) [sources addObject:path];
         }
-        strongSelf.ez_musicVideoDescriptions = descriptions;
+        sceneDescriptions = descriptions;
+        generationError = errorText;
+        inputLog[@"generated_image_failures"] =
+            @((NSInteger)promptsToGenerate.count - (NSInteger)paths.count);
+        inputLog[@"generated_image_error"] = errorText ?: @"";
         NSMutableArray *generatedPaths = [NSMutableArray array];
         for (NSString *path in paths) {
             [generatedPaths addObject:[strongSelf ez_musicVideoLogPath:path]];
@@ -12819,6 +13031,78 @@ static NSString *const kEZMusicVideoPromptSuffix =
         }
         proceed();
     }];
+    };
+    // Preflight before the first paid scene: when the track is the
+    // attached/library song as-is and lyric sync was asked for,
+    // resolve the audio, refresh the token, and prepare the lyric
+    // timing (Whisper timing aligned onto supplied/library lyrics)
+    // now. A timing failure fails free here and surfaces to the
+    // user, instead of paid scenes being generated for a video
+    // that then degrades to uniform cuts. The prepared segments
+    // ride along so timing is never prepared twice. A generated or
+    // reference track does not exist yet, so its timing is prepared
+    // when it lands and a failure there surfaces the same way.
+    NSURL *preflightAudioURL = nil;
+    BOOL trackIsAsIs = ![audioMode isEqualToString:@"reference_style"] &&
+        ![audioMode isEqualToString:@"reference_source"];
+    if (lyricSync && trackIsAsIs) {
+        if ([audioSource isEqualToString:@"attached"] && hasAttachedAudio) {
+            preflightAudioURL = [NSURL fileURLWithPath:self.ez_turnAudioPath];
+        } else if ([audioSource isEqualToString:@"library"]) {
+            if ([request[@"audio_path"] isKindOfClass:[NSString class]] &&
+                [request[@"audio_path"] length]) {
+                NSDictionary *located = [EZLocalFileTools
+                    locateFileForName:request[@"audio_path"]];
+                NSString *absolute = [located[@"path"]
+                    isKindOfClass:[NSString class]] ? located[@"path"] : nil;
+                if (absolute.length) {
+                    preflightAudioURL = [NSURL fileURLWithPath:absolute];
+                }
+            } else if ([request[@"music_entry_id"] isKindOfClass:[NSString class]] &&
+                       [request[@"music_entry_id"] length]) {
+                preflightAudioURL = [[EZMusicLibraryManager sharedManager]
+                    localSongURLForEntryID:request[@"music_entry_id"]];
+            }
+        }
+    }
+    if (preflightAudioURL) {
+        [EZLyricMusicVideoPlanner
+            prepareLyricSegmentsForAudioURL:preflightAudioURL
+                                     lyrics:lyrics
+                         maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
+                                 completion:^(NSArray<NSDictionary *> *segments,
+                                              NSError *prepareError) {
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            if (!segments.count) {
+                [strongSelf ez_failMusicVideoWithMessage:
+                    prepareError.localizedDescription ?:
+                        NSLocalizedString(@"EZGallery.PleaseTryADifferentAudioFile", nil)
+                    title:title artist:artist inputLog:inputLog
+                    threadID:threadID];
+                return;
+            }
+            preparedSegments = segments;
+            startGeneration();
+        }];
+        return;
+    }
+    // No local track to time yet: at minimum the auth token must be
+    // valid before paid scenes launch.
+    [[EZAuthManager shared] getValidAccessToken:
+        ^(NSString *token, NSError *tokenError) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (!token.length) {
+            [strongSelf ez_failMusicVideoWithMessage:
+                tokenError.localizedDescription ?:
+                    NSLocalizedString(@"EZMusicVideo.NoImages", nil)
+                title:title artist:artist inputLog:inputLog
+                threadID:threadID];
+            return;
+        }
+        startGeneration();
+    }];
     return;
 }
 
@@ -12826,6 +13110,8 @@ static NSString *const kEZMusicVideoPromptSuffix =
                                 timeline:(NSArray<NSDictionary *> *)timeline
                                lyricSync:(BOOL)lyricSync
                                   lyrics:(NSString *)lyrics
+                            descriptions:(NSDictionary<NSString *, NSString *> *)descriptions
+                        preparedSegments:(NSArray<NSDictionary *> *)preparedSegments
                              audioSource:(NSString *)audioSource
                                audioMode:(NSString *)audioMode
                               transition:(EZMusicVideoTransition)transition
@@ -12843,7 +13129,8 @@ static NSString *const kEZMusicVideoPromptSuffix =
 
     if ([audioSource isEqualToString:@"generate"]) {
         [self ez_generateMusicForMusicVideoWithSources:sources timeline:timeline
-            lyricSync:lyricSync lyrics:lyrics transition:transition
+            lyricSync:lyricSync lyrics:lyrics descriptions:descriptions
+            transition:transition
                                        secondsPerImage:secondsPerImage
                                                  title:title artist:artist inputLog:inputLog
                                            musicPrompt:musicPrompt
@@ -12857,7 +13144,8 @@ static NSString *const kEZMusicVideoPromptSuffix =
             : MAX(10, MIN((NSInteger)llround(sources.count *
                     (secondsPerImage > 0 ? secondsPerImage : 3.0)), 120));
         [self ez_renderMusicVideoWithSources:sources timeline:timeline
-            lyricSync:NO lyrics:nil
+            lyricSync:NO lyrics:nil descriptions:descriptions
+            preparedSegments:nil
             audioURL:[EZMusicVideoRenderer silentWAVURLForSeconds:(NSUInteger)seconds]
                                   transition:transition
                              secondsPerImage:secondsPerImage
@@ -12880,7 +13168,8 @@ static NSString *const kEZMusicVideoPromptSuffix =
         if ([audioMode isEqualToString:@"reference_style"] ||
             [audioMode isEqualToString:@"reference_source"]) {
             [strongSelf ez_referenceMusicForMusicVideoWithSources:sources timeline:timeline
-                lyricSync:lyricSync lyrics:lyrics audioURL:audioURL
+                lyricSync:lyricSync lyrics:lyrics descriptions:descriptions
+                audioURL:audioURL
                                                              mode:[audioMode isEqualToString:@"reference_source"]
                                                                  ? @"source" : @"style"
                                                        transition:transition
@@ -12892,7 +13181,8 @@ static NSString *const kEZMusicVideoPromptSuffix =
             return;
         }
         [strongSelf ez_renderMusicVideoWithSources:sources timeline:timeline
-            lyricSync:lyricSync lyrics:lyrics audioURL:audioURL
+            lyricSync:lyricSync lyrics:lyrics descriptions:descriptions
+            preparedSegments:preparedSegments audioURL:audioURL
                                         transition:transition
                                    secondsPerImage:secondsPerImage
                                              title:title artist:artist inputLog:inputLog

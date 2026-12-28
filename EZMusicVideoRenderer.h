@@ -92,7 +92,38 @@ typedef NS_ENUM(NSInteger, EZMusicVideoTransition) {
 /// user-supplied timestamped lyrics, matched by a chat model against
 /// gallery analysis summaries/tags and media metadata. Completion gets
 /// timeline entries for renderWithTimeline, or nil to fall back uniform.
+/// The error-reporting variants below are for callers that asked for
+/// lyric sync explicitly: a timing or planning failure is surfaced as
+/// an error instead of silently degrading to uniform cuts.
 @interface EZLyricMusicVideoPlanner : NSObject
+/// Preflight lyric timing before any paid scene generation: resolves
+/// the audio, refreshes the auth token, converts/trims oversized or
+/// over-long audio to the rendered range, runs Whisper for timing
+/// only, and aligns supplied lyrics onto that timing (supplied words
+/// always win; transcription words are never substituted). Fully or
+/// partly timestamped supplied lyrics need no transcription. The
+/// returned segments can be handed to the planning call so timing is
+/// never paid for or waited on twice.
++ (void)prepareLyricSegmentsForAudioURL:(NSURL *)audioURL
+                                 lyrics:(nullable NSString *)lyrics
+                     maxDurationSeconds:(double)maxDurationSeconds
+                             completion:(void (^)(NSArray<NSDictionary *> * _Nullable segments,
+                                                  NSError * _Nullable error))completion;
+/// Plans (or repairs a model-supplied timeline through the same
+/// lyric alignment and repair a planned timeline gets, so a supplied
+/// timeline with lyric sync never bypasses either). Pass
+/// preparedSegments from the preflight to reuse its timing; pass nil
+/// to prepare timing here. A visual is never redistributed onto a
+/// lyric line it does not illustrate.
++ (void)planTimelineForAudioURL:(NSURL *)audioURL
+                 preferredPaths:(NSArray<NSString *> *)preferredPaths
+                   descriptions:(nullable NSDictionary<NSString *, NSString *> *)descriptions
+                         lyrics:(nullable NSString *)lyrics
+               preparedSegments:(nullable NSArray<NSDictionary *> *)preparedSegments
+               suppliedTimeline:(nullable NSArray<NSDictionary *> *)suppliedTimeline
+             maxDurationSeconds:(double)maxDurationSeconds
+                     completion:(void (^)(NSArray<NSDictionary *> * _Nullable timeline,
+                                          NSError * _Nullable error))completion;
 + (void)planTimelineForAudioURL:(NSURL *)audioURL
                  preferredPaths:(NSArray<NSString *> *)preferredPaths
                          lyrics:(nullable NSString *)lyrics

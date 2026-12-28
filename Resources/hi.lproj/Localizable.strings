@@ -3192,3 +3192,7 @@
 "EZChordGuide.IntroRepeat" = "इंट्रो — ये कॉर्ड %ld बार बजाएँ: %@";
 "EZChordGuide.IntroChords" = "इंट्रो: %@";
 "EZChordGuide.AligningLyrics" = "गीत के बोल मिलाए जा रहे हैं…";
+"BRSlot.NR.Pays.VIP" = "\n• VIP — प्रति लाइन 275 तक दांव (प्रति स्पिन 2,475) और सामान्य मशीन से अधिक लाइन भुगतान: हर लाइन जीत ऊपर की तालिका के मानों से बढ़ाकर दी जाती है, जबकि नाइट्रो मीटर अब भी आपके कुल दांव का 4–5× देता है।";
+"BRSlot.Picker.VIP.CheckingDetail" = "आपके VIP अंक जांचे जा रहे हैं…";
+"BRSlot.Picker.VIP.CheckingTitle" = "आपके VIP अंक जांचे जा रहे हैं";
+"BRSlot.Picker.VIP.CheckingMessage" = "आपके VIP अंक अभी लोड हो रहे हैं। एक पल रुकें और फिर से टैप करें।";

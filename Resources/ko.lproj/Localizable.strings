@@ -3207,3 +3207,7 @@
 "EZChordGuide.IntroRepeat" = "인트로 — 이 코드를 %ld번 연주: %@";
 "EZChordGuide.IntroChords" = "인트로: %@";
 "EZChordGuide.AligningLyrics" = "가사 맞추는 중…";
+"BRSlot.NR.Pays.VIP" = "\n• VIP — 라인당 최대 275(스핀당 2,475), 일반 머신보다 높은 라인 페이: 모든 라인 당첨은 위 표의 값에서 상향 조정되며, 니트로 미터는 여전히 총 베팅의 4–5배를 지급합니다.";
+"BRSlot.Picker.VIP.CheckingDetail" = "VIP 포인트 확인 중…";
+"BRSlot.Picker.VIP.CheckingTitle" = "VIP 포인트 확인 중";
+"BRSlot.Picker.VIP.CheckingMessage" = "VIP 포인트를 아직 불러오는 중입니다. 잠시 기다렸다가 다시 탭하세요.";

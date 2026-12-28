@@ -237,6 +237,8 @@ static const int kNRPays[8][3] = {
     footer.font = [UIFont systemFontOfSize:13];
     footer.text = NRLoc(@"BRSlot.NR.Pays.Rules",
         @"HOW TO PLAY\n\n• 9 paylines. Matching symbols pay left to right from reel 1: 3, 4 or 5 in a row. Prizes multiply your bet per line.\n• FLAG WILDS substitute for every symbol except nitro. Sometimes whole reels turn into flags and drop in; neighbouring wild reels join into one big flag. A line that starts with 3 or more flags pays as the race car.\n• NITRO canisters pay nothing on their own, but every one that lands (on any spin) flies into the meter above the reels and pushes your car toward the finish line.\n• When the car crosses the line the meter pays 4 to 5 times your total bet, then starts over. It remembers its level between visits.\n• FREE SPINS RACE: land 3, 4 or 5 nitros on one paid spin to win 10, 15 or 25 free spins. Free spins can land more nitros and retrigger.\n• Flag wilds fall far more often in free spins, and every free spin is a race: flag reels and nitros move your car forward, and every 5 spaces raises the multiplier — ×2, ×3, ×4, up to ×5. The multiplier applies to everything the free spins win.\n• Hold SPIN for a second to start auto-spin. Tap SPIN again to stop.\n• Spins and payouts are decided on the server.");
+    if (self.vipMode) footer.text = [footer.text stringByAppendingString:NRLoc(@"BRSlot.NR.Pays.VIP",
+        @"\n• VIP — bets to 275 a line (2,475 a spin) and richer line pays than the normal machine: every line win is scaled up from the values in the table above, while the nitro meter still pays 4–5× your total bet.")];
     CGSize fit = [footer sizeThatFits:CGSizeMake(UIScreen.mainScreen.bounds.size.width - 40, CGFLOAT_MAX)];
     UIView *wrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, fit.height + 40)];
     footer.frame = CGRectMake(20, 12, UIScreen.mainScreen.bounds.size.width - 40, fit.height);
@@ -1557,7 +1559,9 @@ static const int kNRPays[8][3] = {
     [self haptic:UIImpactFeedbackStyleMedium];
 
     NSUInteger epoch = _epoch;
-    [self request:@{@"lines": @(lines), @"bet_per_line": @(bet), @"vip": @(self.vipMode)} completion:^(NSDictionary *result, NSString *error, NSInteger status) {
+    NSMutableDictionary *spinBody = [@{@"lines": @(lines), @"bet_per_line": @(bet)} mutableCopy];
+    if (self.vipMode) spinBody[@"vip"] = @YES;
+    [self request:spinBody completion:^(NSDictionary *result, NSString *error, NSInteger status) {
         if (self->_epoch != epoch || self->_leaving) return;
         if (error || ![self parseResult:result]) {
             [self failSpin:error ?: NRLoc(@"BRSlot.NR.BadResponse", @"Unexpected response. Your balance is unchanged.") status:status];
@@ -1975,13 +1979,18 @@ static const int kNRPays[8][3] = {
 /// replay is display-only and can never re-credit (balance already final).
 - (NSString *)pendingRaceKey {
     NSString *uid = EZAuthManager.shared.userId;
-    return uid.length ? [@"BRNitroRally.pendingRace." stringByAppendingString:uid] : nil;
+    if (!uid.length) return nil;
+    // Normal and VIP races persist under separate keys (the normal key is
+    // the pre-VIP one), so an unfinished race only ever resumes on the
+    // machine that settled it, under that machine's title.
+    NSString *key = [@"BRNitroRally.pendingRace." stringByAppendingString:uid];
+    return self.vipMode ? [key stringByAppendingString:@".vip"] : key;
 }
 
 - (void)savePendingRaceAtIndex:(NSInteger)index {
     NSString *key = [self pendingRaceKey];
     if (!key || !self.result || ![self hasFreeSpinsRace]) return;
-    NSDictionary *saved = @{ @"result": self.result, @"index": @(index), @"wager": @(_spinWager) };
+    NSDictionary *saved = @{ @"result": self.result, @"index": @(index), @"wager": @(_spinWager), @"vip": @(self.vipMode) };
     if (![NSJSONSerialization isValidJSONObject:saved]) return;
     [NSUserDefaults.standardUserDefaults setObject:saved forKey:key];
 }
@@ -1999,6 +2008,9 @@ static const int kNRPays[8][3] = {
     NSDictionary *saved = key ? [NSUserDefaults.standardUserDefaults dictionaryForKey:key] : nil;
     NSDictionary *result = [saved[@"result"] isKindOfClass:NSDictionary.class] ? saved[@"result"] : nil;
     if (!result) return;
+    // A race tagged for the other machine stays saved for that machine;
+    // untagged saves predate the tag and resume where they are found.
+    if (saved[@"vip"] && NRBool(saved[@"vip"]) != self.vipMode) return;
     self.result = result;
     if (![self hasFreeSpinsRace]) { [self clearPendingRace]; return; }
     NSArray *spins = self.freeSpinsBlock[@"spins"];

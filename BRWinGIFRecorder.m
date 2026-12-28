@@ -268,11 +268,22 @@
     UIView *hostView = self.host.viewIfLoaded;
     if (!hostView) return;
     UIView *overlay = [[UIView alloc] initWithFrame:hostView.bounds];
-    overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
     overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth |
         UIViewAutoresizingFlexibleHeight;
-    [overlay addGestureRecognizer:[[UITapGestureRecognizer alloc]
+    // The dismiss tap lives on a backdrop BEHIND the card, never on
+    // the overlay that contains it: a recognizer on the container
+    // also receives touches that land on the card's buttons, cancels
+    // their touch, and dismisses the sheet instead of saving. With
+    // the backdrop as a sibling under the card, taps outside the
+    // card hit the backdrop and dismiss, while taps on the card and
+    // its GIF / Video / Cancel buttons reach only the card.
+    UIView *backdrop = [[UIView alloc] initWithFrame:overlay.bounds];
+    backdrop.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
+    backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth |
+        UIViewAutoresizingFlexibleHeight;
+    [backdrop addGestureRecognizer:[[UITapGestureRecognizer alloc]
         initWithTarget:self action:@selector(saveSheetDismissTapped)]];
+    [overlay addSubview:backdrop];
     UIColor *gold = [EZTheme goldColor];
     CGFloat cardWidth = MIN(320, hostView.bounds.size.width - 48);
     UIView *card = [[UIView alloc] initWithFrame:CGRectMake(
