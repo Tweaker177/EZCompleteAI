@@ -3003,7 +3003,7 @@
 "EZMusicVideo.NoImages" = "Không tìm thấy những hình ảnh đó cho video nhạc. Đính kèm hình hoặc chọn từ thư viện rồi yêu cầu lại.";
 "EZMusicVideo.NoAudio" = "Không có bản âm thanh dùng được đính kèm hoặc tìm thấy. Đính kèm tệp âm thanh, chọn bài hát từ thư viện, hoặc yêu cầu tạo nhạc.";
 "EZMusicVideo.GeneratingMusic" = "[Hệ thống: Đang tạo nhạc cho video (khoảng %ld xu)…]";
-"EZMusicVideo.GeneratingImages" = "[System: Đang tạo %ld hình còn thiếu cho video của bạn…]";
+"EZMusicVideo.GeneratingImages" = "[System: Đang tạo %ld cảnh hoạt hình cho video của bạn…]";
 "EZMusicVideo.Play" = "Phát video nhạc";
 "EZMusicVideo.Share" = "Chia sẻ video nhạc";
 "EZMusicVideo.SavedInGallery" = "Đã lưu vào thư viện";
@@ -3122,6 +3122,8 @@
 "EZChordGuide.AnalyzeFailed" = "Could not read that audio. Try an m4a, mp3, or wav file.";
 "EZChordGuide.Transcribing" = "Transcribing lyrics…";
 "EZChordGuide.Done" = "Chọn hoặc ghi bài hát. Hợp âm được nhận diện trên thiết bị này.";
+"EZChordGuide.PreparingMIDI" = "Đang chuẩn bị hướng dẫn và MIDI…";
+"EZChordGuide.MIDIExportNote" = "Xuất bao gồm tệp MIDI cơ bản với nốt và trống đã phát hiện. Đây là bản chép nguyên mẫu — hãy sửa bằng tai.";
 "EZChordGuide.Recorded" = "Recording saved — tap Make My Guide.";
 "EZChordGuide.Recording" = "Recording… tap Record again to stop.";
 "EZChordGuide.MicDenied" = "Microphone permission is off for EZCompleteAI in Settings.";
