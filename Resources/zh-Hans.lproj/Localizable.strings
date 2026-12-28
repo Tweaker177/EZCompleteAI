@@ -2178,6 +2178,16 @@
 "EZGitHubSettings.AllowChangesBranchesCommitsPullRequests" = "允许更改（分支、提交、拉取请求）";
 "EZGitHubSettings.DisconnectGithub" = "断开 GitHub";
 "EZGitHubSettings.NotConnected" = "未连接";
+"EZGitHubSettings.ConnectedAs" = "已以 @%@ 身份连接";
+"EZGitHubSettings.ConnectedToGithub" = "已连接到 GitHub";
+"EZGitHubSettings.NotConnectedTokenExpired" = "未连接 — 令牌已过期";
+"EZGitHubSettings.ReconnectGithub" = "重新连接 GitHub";
+"EZGitHubSettings.TokenExpiresOn" = "令牌将于 %@ 过期";
+"EZGitHubSettings.CouldntVerifyToken" = "目前无法向 GitHub 验证已保存的令牌。";
+"EZGitHubSettings.SavedTokenExpiredOn" = "@%@ 的已保存令牌已于 %@ 过期。粘贴新令牌以重新连接。";
+"EZGitHubSettings.SavedTokenExpired" = "@%@ 的已保存令牌已过期。粘贴新令牌以重新连接。";
+"EZGitHubSettings.SavedTokenRejected" = "GitHub 拒绝了 @%@ 的已保存令牌，说明它已过期或已被撤销。粘贴新令牌以重新连接。";
+"EZGitHubSettings.PasteNewTokenToReconnect" = "粘贴新令牌以重新连接。";
 "EZGitHubSettings.CouldnTCheckGithubStatus" = "无法检查 GitHub 状态";
 "EZGitHubSettings.PasteYourGithubTokenFirst" = "请先粘贴你的 GitHub 令牌。";
 "EZGitHubSettings.CouldnTConnect" = "无法连接";

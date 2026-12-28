@@ -2178,6 +2178,16 @@
 "EZGitHubSettings.AllowChangesBranchesCommitsPullRequests" = "Cho phép thay đổi (nhánh, commit, pull request)";
 "EZGitHubSettings.DisconnectGithub" = "Ngắt kết nối GitHub";
 "EZGitHubSettings.NotConnected" = "Chưa kết nối";
+"EZGitHubSettings.ConnectedAs" = "Đã kết nối với tên @%@";
+"EZGitHubSettings.ConnectedToGithub" = "Đã kết nối với GitHub";
+"EZGitHubSettings.NotConnectedTokenExpired" = "Chưa kết nối — mã thông báo đã hết hạn";
+"EZGitHubSettings.ReconnectGithub" = "Kết nối lại GitHub";
+"EZGitHubSettings.TokenExpiresOn" = "Mã thông báo hết hạn vào %@";
+"EZGitHubSettings.CouldntVerifyToken" = "Hiện không thể xác minh mã thông báo đã lưu với GitHub.";
+"EZGitHubSettings.SavedTokenExpiredOn" = "Mã thông báo đã lưu cho @%@ đã hết hạn vào %@. Dán mã thông báo mới để kết nối lại.";
+"EZGitHubSettings.SavedTokenExpired" = "Mã thông báo đã lưu cho @%@ đã hết hạn. Dán mã thông báo mới để kết nối lại.";
+"EZGitHubSettings.SavedTokenRejected" = "GitHub đã từ chối mã thông báo đã lưu cho @%@, nghĩa là mã đã hết hạn hoặc bị thu hồi. Dán mã thông báo mới để kết nối lại.";
+"EZGitHubSettings.PasteNewTokenToReconnect" = "Dán mã thông báo mới để kết nối lại.";
 "EZGitHubSettings.CouldnTCheckGithubStatus" = "Không thể kiểm tra trạng thái GitHub";
 "EZGitHubSettings.PasteYourGithubTokenFirst" = "Dán mã thông báo GitHub của bạn trước.";
 "EZGitHubSettings.CouldnTConnect" = "Không thể kết nối";

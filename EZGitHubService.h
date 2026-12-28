@@ -53,11 +53,19 @@ typedef NS_ENUM(NSInteger, EZGitHubServiceErrorCode) {
                                    NSString * _Nullable tokenExpiresAt,
                                    NSError * _Nullable error))completion;
 
-/// Whether this account has a saved GitHub token, which login it belongs to
-/// and whether the user has allowed the chat models to propose changes.
+/// Whether GitHub still accepts this account's saved token, which login it
+/// belongs to and whether the user has allowed the chat models to propose
+/// changes. `tokenState` is @"none" (no saved token), @"valid", @"expired",
+/// @"invalid" (GitHub rejected it: expired or revoked), or @"unknown"
+/// (GitHub could not be asked, so the saved token may still be fine); it is
+/// nil only when an older server did not report it. `connected` is NO when
+/// the token is expired or invalid even though a token is still saved.
+/// `tokenExpiresAt` is an ISO date string when GitHub reported an expiry.
 - (void)fetchStatusWithCompletion:(void (^)(BOOL connected,
                                             NSString * _Nullable login,
                                             BOOL allowWrites,
+                                            NSString * _Nullable tokenState,
+                                            NSString * _Nullable tokenExpiresAt,
                                             NSError * _Nullable error))completion;
 
 /// Turns the models' write actions (branches, commits, pull requests,

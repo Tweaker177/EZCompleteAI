@@ -194,14 +194,17 @@ static NSError *EZGitHubErrorForResponse(NSInteger status, NSDictionary *json) {
     }];
 }
 
-- (void)fetchStatusWithCompletion:(void (^)(BOOL, NSString *, BOOL, NSError *))completion {
+- (void)fetchStatusWithCompletion:(void (^)(BOOL, NSString *, BOOL, NSString *, NSString *, NSError *))completion {
     [self postBody:@{@"op": @"status"} retriesLeft:1 didReauthenticate:NO
         completion:^(NSInteger status, NSDictionary *json, NSHTTPURLResponse *response, NSError *error) {
-        if (error) { completion(NO, nil, NO, error); return; }
+        if (error) { completion(NO, nil, NO, nil, nil, error); return; }
         NSError *failure = EZGitHubErrorForResponse(status, json);
-        if (failure) { completion(NO, nil, NO, failure); return; }
+        if (failure) { completion(NO, nil, NO, nil, nil, failure); return; }
         NSString *login = [json[@"login"] isKindOfClass:[NSString class]] ? json[@"login"] : nil;
-        completion(EZGitHubBool(json[@"connected"]), login, EZGitHubBool(json[@"allow_writes"]), nil);
+        NSString *tokenState = [json[@"token_state"] isKindOfClass:[NSString class]] ? json[@"token_state"] : nil;
+        NSString *tokenExpiresAt = [json[@"token_expires_at"] isKindOfClass:[NSString class]] ? json[@"token_expires_at"] : nil;
+        completion(EZGitHubBool(json[@"connected"]), login, EZGitHubBool(json[@"allow_writes"]),
+                   tokenState, tokenExpiresAt, nil);
     }];
 }
 

@@ -2193,6 +2193,16 @@
 "EZGitHubSettings.AllowChangesBranchesCommitsPullRequests" = "Разрешить изменения (ветки, коммиты, pull request)";
 "EZGitHubSettings.DisconnectGithub" = "Отключить GitHub";
 "EZGitHubSettings.NotConnected" = "Не подключено";
+"EZGitHubSettings.ConnectedAs" = "Подключено как @%@";
+"EZGitHubSettings.ConnectedToGithub" = "Подключено к GitHub";
+"EZGitHubSettings.NotConnectedTokenExpired" = "Не подключено — срок действия токена истёк";
+"EZGitHubSettings.ReconnectGithub" = "Подключить GitHub снова";
+"EZGitHubSettings.TokenExpiresOn" = "Срок действия токена истекает %@";
+"EZGitHubSettings.CouldntVerifyToken" = "Сейчас не удалось проверить сохранённый токен в GitHub.";
+"EZGitHubSettings.SavedTokenExpiredOn" = "Срок действия сохранённого токена для @%@ истёк %@. Вставьте новый токен, чтобы подключиться снова.";
+"EZGitHubSettings.SavedTokenExpired" = "Срок действия сохранённого токена для @%@ истёк. Вставьте новый токен, чтобы подключиться снова.";
+"EZGitHubSettings.SavedTokenRejected" = "GitHub отклонил сохранённый токен для @%@: срок его действия истёк или он был отозван. Вставьте новый токен, чтобы подключиться снова.";
+"EZGitHubSettings.PasteNewTokenToReconnect" = "Вставьте новый токен, чтобы подключиться снова.";
 "EZGitHubSettings.CouldnTCheckGithubStatus" = "Не удалось проверить статус GitHub";
 "EZGitHubSettings.PasteYourGithubTokenFirst" = "Сначала вставьте ваш токен GitHub.";
 "EZGitHubSettings.CouldnTConnect" = "Не удалось подключиться";

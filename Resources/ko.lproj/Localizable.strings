@@ -2193,6 +2193,16 @@
 "EZGitHubSettings.AllowChangesBranchesCommitsPullRequests" = "변경 허용 (브랜치, 커밋, 풀 리퀘스트)";
 "EZGitHubSettings.DisconnectGithub" = "GitHub 연결 해제";
 "EZGitHubSettings.NotConnected" = "연결되지 않음";
+"EZGitHubSettings.ConnectedAs" = "@%@(으)로 연결됨";
+"EZGitHubSettings.ConnectedToGithub" = "GitHub에 연결됨";
+"EZGitHubSettings.NotConnectedTokenExpired" = "연결되지 않음 — 토큰 만료됨";
+"EZGitHubSettings.ReconnectGithub" = "GitHub 다시 연결";
+"EZGitHubSettings.TokenExpiresOn" = "토큰 만료일: %@";
+"EZGitHubSettings.CouldntVerifyToken" = "지금 GitHub에서 저장된 토큰을 확인할 수 없습니다.";
+"EZGitHubSettings.SavedTokenExpiredOn" = "@%@의 저장된 토큰이 %@에 만료되었습니다. 다시 연결하려면 새 토큰을 붙여넣으세요.";
+"EZGitHubSettings.SavedTokenExpired" = "@%@의 저장된 토큰이 만료되었습니다. 다시 연결하려면 새 토큰을 붙여넣으세요.";
+"EZGitHubSettings.SavedTokenRejected" = "GitHub에서 @%@의 저장된 토큰을 거부했습니다. 만료되었거나 취소된 토큰입니다. 다시 연결하려면 새 토큰을 붙여넣으세요.";
+"EZGitHubSettings.PasteNewTokenToReconnect" = "다시 연결하려면 새 토큰을 붙여넣으세요.";
 "EZGitHubSettings.CouldnTCheckGithubStatus" = "GitHub 상태를 확인할 수 없음";
 "EZGitHubSettings.PasteYourGithubTokenFirst" = "먼저 GitHub 토큰을 붙여넣으세요.";
 "EZGitHubSettings.CouldnTConnect" = "연결할 수 없음";

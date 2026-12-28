@@ -2178,6 +2178,16 @@
 "EZGitHubSettings.AllowChangesBranchesCommitsPullRequests" = "変更を許可（ブランチ、コミット、プルリクエスト）";
 "EZGitHubSettings.DisconnectGithub" = "GitHub接続を解除";
 "EZGitHubSettings.NotConnected" = "未接続";
+"EZGitHubSettings.ConnectedAs" = "@%@ として接続中";
+"EZGitHubSettings.ConnectedToGithub" = "GitHub に接続中";
+"EZGitHubSettings.NotConnectedTokenExpired" = "未接続 — トークンの期限切れ";
+"EZGitHubSettings.ReconnectGithub" = "GitHub に再接続";
+"EZGitHubSettings.TokenExpiresOn" = "トークンの有効期限は %@";
+"EZGitHubSettings.CouldntVerifyToken" = "保存されたトークンを今 GitHub で確認できませんでした。";
+"EZGitHubSettings.SavedTokenExpiredOn" = "@%@ の保存されたトークンは %@ に期限切れになりました。再接続するには新しいトークンを貼り付けてください。";
+"EZGitHubSettings.SavedTokenExpired" = "@%@ の保存されたトークンは期限切れです。再接続するには新しいトークンを貼り付けてください。";
+"EZGitHubSettings.SavedTokenRejected" = "GitHub が @%@ の保存されたトークンを拒否しました。期限切れか取り消されています。再接続するには新しいトークンを貼り付けてください。";
+"EZGitHubSettings.PasteNewTokenToReconnect" = "再接続するには新しいトークンを貼り付けてください。";
 "EZGitHubSettings.CouldnTCheckGithubStatus" = "GitHubのステータスを確認できませんでした";
 "EZGitHubSettings.PasteYourGithubTokenFirst" = "まずGitHubトークンを貼り付けてください。";
 "EZGitHubSettings.CouldnTConnect" = "接続できませんでした";

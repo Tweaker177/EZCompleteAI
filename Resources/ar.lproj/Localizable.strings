@@ -2178,6 +2178,16 @@
 "EZGitHubSettings.AllowChangesBranchesCommitsPullRequests" = "السماح بالتغييرات (الفروع، الالتزامات، طلبات السحب)";
 "EZGitHubSettings.DisconnectGithub" = "فصل GitHub";
 "EZGitHubSettings.NotConnected" = "غير متصل";
+"EZGitHubSettings.ConnectedAs" = "متصل باسم @%@";
+"EZGitHubSettings.ConnectedToGithub" = "متصل بـ GitHub";
+"EZGitHubSettings.NotConnectedTokenExpired" = "غير متصل — انتهت صلاحية الرمز";
+"EZGitHubSettings.ReconnectGithub" = "إعادة الاتصال بـ GitHub";
+"EZGitHubSettings.TokenExpiresOn" = "تنتهي صلاحية الرمز في %@";
+"EZGitHubSettings.CouldntVerifyToken" = "تعذّر التحقق من الرمز المحفوظ لدى GitHub الآن.";
+"EZGitHubSettings.SavedTokenExpiredOn" = "انتهت صلاحية الرمز المحفوظ لـ @%@ في %@. الصق رمزًا جديدًا لإعادة الاتصال.";
+"EZGitHubSettings.SavedTokenExpired" = "انتهت صلاحية الرمز المحفوظ لـ @%@. الصق رمزًا جديدًا لإعادة الاتصال.";
+"EZGitHubSettings.SavedTokenRejected" = "رفض GitHub الرمز المحفوظ لـ @%@، فقد انتهت صلاحيته أو تم إلغاؤه. الصق رمزًا جديدًا لإعادة الاتصال.";
+"EZGitHubSettings.PasteNewTokenToReconnect" = "الصق رمزًا جديدًا لإعادة الاتصال.";
 "EZGitHubSettings.CouldnTCheckGithubStatus" = "تعذر التحقق من حالة GitHub";
 "EZGitHubSettings.PasteYourGithubTokenFirst" = "الصق رمز GitHub أولًا.";
 "EZGitHubSettings.CouldnTConnect" = "تعذر الاتصال";

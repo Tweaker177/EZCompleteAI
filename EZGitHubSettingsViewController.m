@@ -16,6 +16,7 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
 @property (nonatomic, strong) UIActivityIndicatorView *spinner;
 
 @property (nonatomic, strong) UILabel *statusLabel;
+@property (nonatomic, strong) UILabel *statusDetailLabel;
 
 // Shown while not connected.
 @property (nonatomic, strong) UIStackView *connectStack;
@@ -75,6 +76,14 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
                                      color:[UIColor labelColor]];
     [self.stack addArrangedSubview:self.statusLabel];
 
+    // One line under the status for the facts behind it: when the token
+    // expires, or that the saved token expired and a new one is needed.
+    self.statusDetailLabel = [self labelWithText:@""
+                                            font:[UIFont systemFontOfSize:13]
+                                           color:[UIColor secondaryLabelColor]];
+    self.statusDetailLabel.hidden = YES;
+    [self.stack addArrangedSubview:self.statusDetailLabel];
+
     [self.stack addArrangedSubview:[self labelWithText:
         @"Connect GitHub so the chat models can read your repositories: browse files, search code, "
          "review pull requests, and save a repo as a zip. Your token is stored encrypted on the server "
@@ -89,7 +98,10 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
     self.spinner.hidesWhenStopped = YES;
     [self.stack addArrangedSubview:self.spinner];
 
-    [self applyConnected:NO login:nil allowWrites:NO];
+    // Until the status check answers, show neither section rather than
+    // claiming "Not connected" (or "Connected") before GitHub has been asked.
+    self.connectStack.hidden = YES;
+    self.connectedStack.hidden = YES;
     [self reload];
 }
 
@@ -199,31 +211,109 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
     self.tokenField.enabled = !busy;
 }
 
-- (void)applyConnected:(BOOL)connected login:(NSString *)login allowWrites:(BOOL)allowWrites {
-    self.connectStack.hidden = connected;
-    self.connectedStack.hidden = !connected;
+/// A human date ("Jan 1, 2027") in the user's locale and time zone from the
+/// server's ISO expiry string, or nil when it cannot be parsed. Raw ISO
+/// timestamps never reach the screen.
+- (NSString *)humanDateFromTokenExpiry:(NSString *)tokenExpiresAt {
+    if (tokenExpiresAt.length == 0) return nil;
+    NSDate *date = nil;
+    NSISO8601DateFormatter *iso = [NSISO8601DateFormatter new];
+    iso.formatOptions = NSISO8601DateFormatWithInternetDateTime | NSISO8601DateFormatWithFractionalSeconds;
+    date = [iso dateFromString:tokenExpiresAt];
+    if (!date) {
+        iso.formatOptions = NSISO8601DateFormatWithInternetDateTime;
+        date = [iso dateFromString:tokenExpiresAt];
+    }
+    if (!date) {
+        // GitHub's raw header form, in case an older server passes it through.
+        NSDateFormatter *header = [NSDateFormatter new];
+        header.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+        header.timeZone = [NSTimeZone timeZoneWithAbbreviation:@"UTC"];
+        header.dateFormat = @"yyyy-MM-dd HH:mm:ss 'UTC'";
+        date = [header dateFromString:tokenExpiresAt];
+    }
+    if (!date) return nil;
+    NSDateFormatter *human = [NSDateFormatter new];
+    human.dateStyle = NSDateFormatterMediumStyle;
+    human.timeStyle = NSDateFormatterNoStyle;
+    return [human stringFromDate:date];
+}
+
+- (void)applyConnected:(BOOL)connected
+                 login:(NSString *)login
+           allowWrites:(BOOL)allowWrites
+            tokenState:(NSString *)tokenState
+        tokenExpiresAt:(NSString *)tokenExpiresAt {
+    // A saved token GitHub rejects is not a connection, however recently it
+    // worked: say the token expired, say not connected, and show the
+    // reconnect form instead of the connected controls.
+    BOOL tokenExpired = [tokenState isEqualToString:@"expired"];
+    BOOL tokenRejected = tokenExpired || [tokenState isEqualToString:@"invalid"];
+    BOOL showConnected = connected && !tokenRejected;
+    self.connectStack.hidden = showConnected;
+    self.connectedStack.hidden = !showConnected;
     self.writesSwitch.on = allowWrites;
-    if (connected) {
+    [self.connectButton setTitle:NSLocalizedString(tokenRejected
+                                                       ? @"EZGitHubSettings.ReconnectGithub"
+                                                       : @"EZGitHubSettings.ConnectGithub", nil)
+                        forState:UIControlStateNormal];
+
+    NSString *expiryDate = [self humanDateFromTokenExpiry:tokenExpiresAt];
+    NSString *detail = nil;
+    self.statusLabel.textColor = [UIColor labelColor];
+    if (showConnected) {
         self.statusLabel.text = login.length
-            ? [NSString stringWithFormat:@"Connected as @%@", login] : @"Connected to GitHub";
+            ? [NSString stringWithFormat:NSLocalizedString(@"EZGitHubSettings.ConnectedAs", nil), login]
+            : NSLocalizedString(@"EZGitHubSettings.ConnectedToGithub", nil);
+        if ([tokenState isEqualToString:@"unknown"]) {
+            detail = NSLocalizedString(@"EZGitHubSettings.CouldntVerifyToken", nil);
+        } else if (expiryDate.length > 0) {
+            detail = [NSString stringWithFormat:NSLocalizedString(@"EZGitHubSettings.TokenExpiresOn", nil),
+                      expiryDate];
+        }
+    } else if (tokenRejected) {
+        self.statusLabel.text = NSLocalizedString(@"EZGitHubSettings.NotConnectedTokenExpired", nil);
+        self.statusLabel.textColor = [UIColor systemOrangeColor];
+        if (tokenExpired && login.length > 0 && expiryDate.length > 0) {
+            detail = [NSString stringWithFormat:NSLocalizedString(@"EZGitHubSettings.SavedTokenExpiredOn", nil),
+                      login, expiryDate];
+        } else if (tokenExpired && login.length > 0) {
+            detail = [NSString stringWithFormat:NSLocalizedString(@"EZGitHubSettings.SavedTokenExpired", nil),
+                      login];
+        } else if (login.length > 0) {
+            // No stored expiry to check against, so GitHub's rejection means
+            // the token expired or was revoked; the detail says both.
+            detail = [NSString stringWithFormat:NSLocalizedString(@"EZGitHubSettings.SavedTokenRejected", nil),
+                      login];
+        } else {
+            detail = NSLocalizedString(@"EZGitHubSettings.PasteNewTokenToReconnect", nil);
+        }
     } else {
         self.statusLabel.text = NSLocalizedString(@"EZGitHubSettings.NotConnected", nil);
     }
+    self.statusDetailLabel.text = detail;
+    self.statusDetailLabel.hidden = detail.length == 0;
 }
 
 - (void)reload {
     self.busy = YES;
     __weak typeof(self) weakSelf = self;
-    [[EZGitHubService sharedService] fetchStatusWithCompletion:^(BOOL connected, NSString *login, BOOL allowWrites, NSError *error) {
+    [[EZGitHubService sharedService] fetchStatusWithCompletion:^(BOOL connected, NSString *login, BOOL allowWrites, NSString *tokenState, NSString *tokenExpiresAt, NSError *error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
         strongSelf.busy = NO;
         if (error) {
             strongSelf.statusLabel.text = NSLocalizedString(@"EZGitHubSettings.CouldnTCheckGithubStatus", nil);
+            // A failed first check must not leave a dead screen with neither
+            // section showing; the connect form is the way out.
+            if (strongSelf.connectStack.hidden && strongSelf.connectedStack.hidden) {
+                strongSelf.connectStack.hidden = NO;
+            }
             [strongSelf showMessage:error.localizedDescription title:NSLocalizedString(@"EZGitHubSettings.Github", nil)];
             return;
         }
-        [strongSelf applyConnected:connected login:login allowWrites:allowWrites];
+        [strongSelf applyConnected:connected login:login allowWrites:allowWrites
+                        tokenState:tokenState tokenExpiresAt:tokenExpiresAt];
     }];
 }
 
@@ -260,7 +350,10 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
             return;
         }
         strongSelf.tokenField.text = @"";   // the token is never kept on the device
-        [strongSelf applyConnected:YES login:login allowWrites:NO];
+        // Reload rather than assuming: reconnecting preserves the saved
+        // allow-writes choice on the server, and the status check reports
+        // the new token's expiry for the detail line.
+        [strongSelf reload];
         if (expiresAt.length > 0) {
             [strongSelf showMessage:[NSString stringWithFormat:NSLocalizedString(@"EZGitHubSettings.ThisTokenExpiresReconnectWithA", nil), expiresAt]
                               title:@"GitHub connected"];
@@ -303,7 +396,8 @@ static NSString * const kEZGitHubNewTokenURL = @"https://github.com/settings/per
                 [strongSelf showMessage:error.localizedDescription title:NSLocalizedString(@"EZGitHubSettings.CouldnTDisconnect", nil)];
                 return;
             }
-            [strongSelf applyConnected:NO login:nil allowWrites:NO];
+            [strongSelf applyConnected:NO login:nil allowWrites:NO
+                            tokenState:@"none" tokenExpiresAt:nil];
         }];
     }]];
     [self presentViewController:confirm animated:YES completion:nil];

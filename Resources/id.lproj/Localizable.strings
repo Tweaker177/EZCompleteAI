@@ -2193,6 +2193,16 @@
 "EZGitHubSettings.AllowChangesBranchesCommitsPullRequests" = "Izinkan perubahan (branch, commit, pull request)";
 "EZGitHubSettings.DisconnectGithub" = "Putuskan GitHub";
 "EZGitHubSettings.NotConnected" = "Tidak terhubung";
+"EZGitHubSettings.ConnectedAs" = "Terhubung sebagai @%@";
+"EZGitHubSettings.ConnectedToGithub" = "Terhubung ke GitHub";
+"EZGitHubSettings.NotConnectedTokenExpired" = "Tidak terhubung — token kedaluwarsa";
+"EZGitHubSettings.ReconnectGithub" = "Hubungkan ulang GitHub";
+"EZGitHubSettings.TokenExpiresOn" = "Token kedaluwarsa pada %@";
+"EZGitHubSettings.CouldntVerifyToken" = "Token tersimpan belum dapat diverifikasi ke GitHub saat ini.";
+"EZGitHubSettings.SavedTokenExpiredOn" = "Token tersimpan untuk @%@ kedaluwarsa pada %@. Tempel token baru untuk menghubungkan ulang.";
+"EZGitHubSettings.SavedTokenExpired" = "Token tersimpan untuk @%@ telah kedaluwarsa. Tempel token baru untuk menghubungkan ulang.";
+"EZGitHubSettings.SavedTokenRejected" = "GitHub menolak token tersimpan untuk @%@, jadi token itu telah kedaluwarsa atau dicabut. Tempel token baru untuk menghubungkan ulang.";
+"EZGitHubSettings.PasteNewTokenToReconnect" = "Tempel token baru untuk menghubungkan ulang.";
 "EZGitHubSettings.CouldnTCheckGithubStatus" = "Tidak dapat memeriksa status GitHub";
 "EZGitHubSettings.PasteYourGithubTokenFirst" = "Tempel token GitHub-mu dulu.";
 "EZGitHubSettings.CouldnTConnect" = "Tidak dapat terhubung";
