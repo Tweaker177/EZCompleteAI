@@ -146,6 +146,7 @@ static NSString *DMComma(NSInteger v) {
     [nc addObserver:self selector:@selector(appWillResign) name:UIApplicationWillResignActiveNotification object:nil];
     [nc addObserver:self selector:@selector(appDidBecomeActive) name:UIApplicationDidBecomeActiveNotification object:nil];
     [nc addObserver:self selector:@selector(soundSettingChanged) name:BRSlotSoundSettingChangedNotification object:nil];
+    [nc addObserver:self selector:@selector(gameArtDownloaded:) name:BRGameArtStoreDidDownloadNotification object:nil];
     NSNumber *saved = [NSUserDefaults.standardUserDefaults objectForKey:kDMBetKey];
     self.betIndex = [saved isKindOfClass:NSNumber.class] ? MAX(0, MIN((NSInteger)DMBets().count - 1, saved.integerValue)) : 1;
     [self buildUI];
@@ -155,6 +156,23 @@ static NSString *DMComma(NSInteger v) {
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self.navigationController setNavigationBarHidden:YES animated:animated];
+    // The backdrop is built once in buildUI; if its art was still
+    // downloading on first entry, pick it up on re-entry.
+    if (!self.backdropView.image) {
+        self.backdropView.image =
+            [BRDiamondDeepViewController bundledArtNamed:@"diamond-backdrop"];
+    }
+}
+
+// First play on a fresh install: the backdrop art downloads in
+// the background, so swap it in when it lands instead of leaving
+// the plain gradient for the whole visit.
+- (void)gameArtDownloaded:(NSNotification *)notification {
+    if (![notification.userInfo[@"name"] isEqualToString:@"diamond-backdrop"]) return;
+    if (!self.backdropView.image) {
+        self.backdropView.image =
+            [BRDiamondDeepViewController bundledArtNamed:@"diamond-backdrop"];
+    }
 }
 
 - (void)viewDidAppear:(BOOL)animated {
