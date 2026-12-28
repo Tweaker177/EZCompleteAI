@@ -12390,7 +12390,11 @@ static NSString *const kEZMusicVideoPromptSuffix =
     // set. An older server may still send a prompt per few seconds;
     // keep an evenly spaced subset across the song so the story arc
     // survives without paying for the slideshow.
-    NSInteger sceneBudget = MAX(0, kEZMusicVideoMaxGeneratedScenes -
+    // A supplied timeline is rendered as-is; generated scenes are
+    // never inserted into it, so generating beside one pays for
+    // scenes that appear nowhere in the video.
+    NSInteger sceneBudget = timeline.count ? 0
+        : MAX(0, kEZMusicVideoMaxGeneratedScenes -
         MIN((NSInteger)sources.count, kEZMusicVideoMaxGeneratedScenes));
     NSMutableArray<NSString *> *promptsToGenerate = [NSMutableArray array];
     if (sceneBudget > 0 && modelGeneratePrompts.count) {
@@ -12603,6 +12607,30 @@ static NSString *const kEZMusicVideoPromptSuffix =
         return;
     }
     if ([audioSource isEqualToString:@"library"] &&
+        !([request[@"audio_path"] isKindOfClass:[NSString class]] &&
+          [request[@"audio_path"] length]) &&
+        !([request[@"music_entry_id"] isKindOfClass:[NSString class]] &&
+          [request[@"music_entry_id"] length])) {
+        // Library with neither a path nor an entry id can only fail
+        // at dispatch, after the scenes are paid for.
+        [self ez_failMusicVideoWithMessage:
+            NSLocalizedString(@"EZMusicVideo.NoAudio", nil)
+            title:title artist:artist inputLog:inputLog threadID:threadID];
+        return;
+    }
+    if ([audioSource isEqualToString:@"attached"] && hasAttachedAudio) {
+        AVURLAsset *attachedAsset = [AVURLAsset URLAssetWithURL:
+            [NSURL fileURLWithPath:self.ez_turnAudioPath] options:nil];
+        Float64 attachedSeconds = CMTimeGetSeconds(attachedAsset.duration);
+        if (![attachedAsset tracksWithMediaType:AVMediaTypeAudio].count ||
+            !isfinite(attachedSeconds) || attachedSeconds <= 0) {
+            [self ez_failMusicVideoWithMessage:
+                NSLocalizedString(@"EZMusicVideo.NoAudio", nil)
+                title:title artist:artist inputLog:inputLog threadID:threadID];
+            return;
+        }
+    }
+    if ([audioSource isEqualToString:@"library"] &&
         [request[@"audio_path"] isKindOfClass:[NSString class]] &&
         [request[@"audio_path"] length]) {
         NSDictionary *located =
@@ -12615,6 +12643,16 @@ static NSString *const kEZMusicVideoPromptSuffix =
                            [display hasPrefix:@"EZSounds/"] ||
                            [display hasPrefix:@"EZAttachments/"];
         if (!absolute.length || !inAudioRoot) {
+            [self ez_failMusicVideoWithMessage:
+                NSLocalizedString(@"EZMusicVideo.NoAudio", nil)
+                title:title artist:artist inputLog:inputLog threadID:threadID];
+            return;
+        }
+        AVURLAsset *libraryAsset = [AVURLAsset URLAssetWithURL:
+            [NSURL fileURLWithPath:absolute] options:nil];
+        Float64 librarySeconds = CMTimeGetSeconds(libraryAsset.duration);
+        if (![libraryAsset tracksWithMediaType:AVMediaTypeAudio].count ||
+            !isfinite(librarySeconds) || librarySeconds <= 0) {
             [self ez_failMusicVideoWithMessage:
                 NSLocalizedString(@"EZMusicVideo.NoAudio", nil)
                 title:title artist:artist inputLog:inputLog threadID:threadID];

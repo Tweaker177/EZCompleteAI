@@ -529,6 +529,7 @@ static UIImage *SOParticleImage(BOOL coin) {
     if (self.isMovingFromParentViewController || self.isBeingDismissed) {
         _leaving = YES;
         _autoSpin = NO;
+        [_winGIF reset];
         _epoch++;
         [self stopSkyAnimations];
         [self.audio shutdown];
