@@ -559,8 +559,8 @@ static NSString *DMComma(NSInteger v) {
 - (void)reveal:(NSDictionary *)result {
     self.pendingResult = result;
     self.preSpinBoard = nil;
-    if (self.slamRequested) { [self settleNow]; return; }
     self.scatterStep = 0;
+    if (self.slamRequested) { [self settleNow]; return; }
     NSUInteger revealID = ++self.animationID;
     [self shuffleTick:revealID fromColumn:0];
     for (NSInteger col = 0; col < kDMReels; col++) {
@@ -579,7 +579,6 @@ static NSString *DMComma(NSInteger v) {
 - (void)landColumn:(NSInteger)col symbols:(NSArray<NSString *> *)symbols {
     NSArray<UIImageView *> *tiles = self.reels[col];
     BOOL full = [NSSet setWithArray:symbols].count == 1;
-    BOOL scatter = [symbols containsObject:@"scatter"];
     for (NSInteger row = 0; row < (NSInteger)tiles.count; row++) {
         UIImageView *tile = tiles[row];
         [tile.layer removeAllAnimations];
@@ -593,7 +592,15 @@ static NSString *DMComma(NSInteger v) {
         [UIView animateWithDuration:.3 delay:0 usingSpringWithDamping:.45 initialSpringVelocity:.4 options:0
                          animations:^{ tile.transform = CGAffineTransformIdentity; } completion:nil];
     }
-    if (scatter) { self.scatterStep++; [self playSound:@"boom" loop:NO volume:.35]; }
+    // Same boom for every shaft scatter, one pentatonic step higher for
+    // each successive hit this spin, staggered when a column lands more
+    // than one so every hit is heard climbing.
+    NSInteger hits = 0;
+    for (NSString *symbol in symbols) if ([symbol isEqualToString:@"scatter"]) hits++;
+    for (NSInteger hit = 0; hit < hits; hit++) {
+        NSInteger step = self.scatterStep++;
+        DMAfter(hit * .17, ^{ [self playScatterHitAtStep:step]; });
+    }
 }
 
 - (void)settleNow {
@@ -814,7 +821,13 @@ static NSString *DMComma(NSInteger v) {
             }
         }
         AVAudioPlayer *player = url ? [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil] : nil;
-        if (player) { [player prepareToPlay]; self.players[name] = player; }
+        if (player) {
+            // Scatter hits pitch this player up the pentatonic scale;
+            // enableRate only takes effect when set before prepareToPlay.
+            if ([name isEqualToString:@"boom"]) player.enableRate = YES;
+            [player prepareToPlay];
+            self.players[name] = player;
+        }
     }
 }
 
@@ -824,6 +837,20 @@ static NSString *DMComma(NSInteger v) {
     if (loop && p.isPlaying) return;
     p.numberOfLoops = loop ? -1 : 0;
     p.volume = volume;
+    p.currentTime = 0;
+    [p play];
+}
+// Each successive shaft scatter this spin rings the same boom one major
+// pentatonic step higher (0, 2, 4, 7, 9 semitones, then the next octave).
+- (void)playScatterHitAtStep:(NSInteger)step {
+    if (!BRSlotSoundEnabled() || !self.view.window || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
+    AVAudioPlayer *p = self.players[@"boom"];
+    if (!p) return;
+    static const NSInteger scale[5] = { 0, 2, 4, 7, 9 };
+    NSInteger semitones = scale[step % 5] + 12 * (step / 5);
+    p.numberOfLoops = 0;
+    p.volume = .35;
+    p.rate = powf(2.0f, (float)semitones / 12.0f);
     p.currentTime = 0;
     [p play];
 }
