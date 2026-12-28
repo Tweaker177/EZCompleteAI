@@ -323,6 +323,9 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 @property (nonatomic, assign) float recordingDisplayLevel;
 @property (nonatomic, assign) BOOL analyzing;
 @property (nonatomic, assign) BOOL exportingGuide;
+@property (nonatomic, strong) NSArray<NSDictionary *> *cachedMidiNotes;
+@property (nonatomic, strong) NSArray<NSDictionary *> *cachedMidiDrums;
+@property (nonatomic, strong) NSURL *cachedMidiURL;
 @property (nonatomic, assign) NSUInteger analysisGeneration;
 // Menu, Tuner, Chord Workshop, History
 @property (nonatomic, strong) NSArray<UIButton *> *menuButtons;
@@ -874,6 +877,11 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     self.historySaveQueued = NO;
     self.analysisGeneration++;
     self.analyzing = NO;
+    [self.lyricAlignTask cancel];
+    self.lyricAlignTask = nil;
+    self.cachedMidiNotes = nil;
+    self.cachedMidiDrums = nil;
+    self.cachedMidiURL = nil;
     _audioURL = url;
     self.fileLabel.text = displayName;
     // A newly picked/recorded song is a new guide: always take its
@@ -1379,6 +1387,9 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
                 return;
             }
             self.segments = result[@"segments"];
+            self.cachedMidiNotes = result[@"midiNotes"];
+            self.cachedMidiDrums = result[@"midiDrums"];
+            self.cachedMidiURL = url;
             self.detectedKey = result[@"key"];
             self.detectedTempo = [result[@"tempo"] doubleValue];
             self.duration = [result[@"duration"] doubleValue];
@@ -1853,7 +1864,13 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             sungIndex++;
             lastTime = t;
         }
-        [timed addObject:@{@"start": @([self snapLyricStartToChordChange:t]),
+        if (!isfinite(t) || t < 0) t = lastTime;
+        double snapped = [self snapLyricStartToChordChange:t];
+        // Starts must never run backwards: guideText interleaves in
+        // order, so a decreasing start prints its line late.
+        if (![entry[@"header"] boolValue])
+            lastTime = MAX(lastTime, snapped);
+        [timed addObject:@{@"start": @(MAX(snapped, lastTime)),
                             @"text": entry[@"text"]}];
     }
     return timed;
@@ -2133,6 +2150,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         sung++;
         if (entry[@"start"]) explicit++;
     }
+    NSUInteger alignGeneration = self.analysisGeneration;
     void (^assign)(NSArray *) = ^(NSArray *anchors) {
         NSMutableArray *weights = [NSMutableArray array];
         NSUInteger index = 0;
@@ -2145,9 +2163,14 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         }
         NSArray *times = [self sungTimesAssigningAnchors:anchors
                                                  weights:weights];
-        self.lyricLines = times
-            ? [self lyricLinesFromParsed:parsed sungTimes:times]
-            : @[];
+        // A new song / History guide superseded this alignment while
+        // recognition ran: never overwrite its lyrics with this
+        // song's. The caller's generation check drops completion.
+        if (alignGeneration == self.analysisGeneration &&
+            [url isEqual:self.audioURL])
+            self.lyricLines = times
+                ? [self lyricLinesFromParsed:parsed sungTimes:times]
+                : @[];
         completion();
     };
     void (^fallback)(void) = ^{
@@ -2169,9 +2192,11 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     void (^run)(void) = ^{
         SFSpeechRecognizer *recognizer = [[SFSpeechRecognizer alloc]
             initWithLocale:[NSLocale currentLocale]];
-        if (!recognizer)
-            recognizer = [[SFSpeechRecognizer alloc]
+        if (!recognizer || !recognizer.supportsOnDeviceRecognition) {
+            SFSpeechRecognizer *english = [[SFSpeechRecognizer alloc]
                 initWithLocale:[NSLocale localeWithLocaleIdentifier:@"en-US"]];
+            if (english.supportsOnDeviceRecognition) recognizer = english;
+        }
         if (!recognizer || !recognizer.isAvailable ||
             !recognizer.supportsOnDeviceRecognition) {
             fallback();
@@ -2202,6 +2227,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         request.contextualStrings = context;
         __block BOOL finished = NO;
         __block NSArray<NSDictionary *> *bestWords = @[];
+        __block NSTimeInterval lastPartialRebuild = 0;
         void (^finish)(void) = ^{
             if (finished) return;
             finished = YES;
@@ -2220,7 +2246,14 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
                             NSError *error) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (finished) return;
-                if (result) {
+                // Partial results arrive constantly and rebuilding
+                // the whole word list each time is O(n^2) on the
+                // main queue; coarse rebuilds still insure against
+                // a hung task, and the final result always rebuilds.
+                NSTimeInterval now = [NSDate date].timeIntervalSince1970;
+                if (result && (error || result.isFinal ||
+                               now - lastPartialRebuild >= 1.5)) {
+                    lastPartialRebuild = now;
                     NSMutableArray *words = [NSMutableArray array];
                     for (SFTranscriptionSegment *segment in
                              result.bestTranscription.segments) {
@@ -3077,7 +3110,14 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         if ([self prepareEngine]) {
             [self scheduleFromOffset:target];
         } else {
+            // prepareEngine failed before scheduling: park paused at
+            // the target instead of leaving playing=YES with the old
+            // start time, which made the clock jump past the target
+            // while the button still said Pause.
+            self.playing = NO;
+            self.playbackScheduled = NO;
             self.playOffset = target;
+            [self updatePlayButtonTitle];
             [self updatePlaybackPositionUI];
             [self updateNowChordForTime:target];
         }
@@ -3365,6 +3405,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         return;
     }
     self.lastPlayTapAt = [NSDate date].timeIntervalSince1970;
+    self.playbackInterrupted = NO;
     if (![self prepareEngine]) return;
     if (self.playbackScheduled) {
         // Paused mid-song with the segment still scheduled: resume it
@@ -3471,6 +3512,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         return;
     }
     self.lastPlayTapAt = [NSDate date].timeIntervalSince1970;
+    self.playbackInterrupted = NO;
     if ([self prepareEngine]) [self scheduleFromOffset:0];
 }
 
@@ -4900,6 +4942,11 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     self.historySaveQueued = NO;
     self.analysisGeneration++;
     self.analyzing = NO;
+    [self.lyricAlignTask cancel];
+    self.lyricAlignTask = nil;
+    self.cachedMidiNotes = nil;
+    self.cachedMidiDrums = nil;
+    self.cachedMidiURL = nil;
     [self stopPlayback];
     [self stopTuner];
     [self.hitPlayer stop];
@@ -5049,6 +5096,9 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
 #pragma mark - Export
 
 - (void)appendVLQ:(NSUInteger)value toData:(NSMutableData *)data {
+    // MIDI delta-times are at most 4 bytes; cap instead of writing
+    // past the stack buffer on an out-of-range tick.
+    if (value > 0x0FFFFFFF) value = 0x0FFFFFFF;
     unsigned char bytes[5];
     int count = 0;
     bytes[count++] = value & 0x7F;
@@ -5142,8 +5192,10 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         [lyric appendBytes:lyricMeta length:2];
         [self appendVLQ:textData.length toData:lyric];
         [lyric appendData:textData];
+        double lyricStart = [line[@"start"] doubleValue];
+        if (!isfinite(lyricStart)) lyricStart = 0;
         NSUInteger tick = (NSUInteger)lround(
-            MAX(0, [line[@"start"] doubleValue]) * ticksPerSecond);
+            MAX(0, MIN(86400, lyricStart)) * ticksPerSecond);
         [conductor addObject:@{@"tick": @(tick), @"order": @2,
                                @"bytes": lyric}];
     }
@@ -5156,8 +5208,12 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         if (note < 0 || note > 127) continue;
         NSInteger velocity = MAX(1, MIN(127,
             [event[@"velocity"] integerValue]));
-        double start = MAX(0, [event[@"start"] doubleValue]);
-        double end = MAX(start + 0.05, [event[@"end"] doubleValue]);
+        double start = [event[@"start"] doubleValue];
+        double end = [event[@"end"] doubleValue];
+        if (!isfinite(start)) start = 0;
+        if (!isfinite(end)) end = start + 0.05;
+        start = MAX(0, MIN(86400, start));
+        end = MAX(start + 0.05, MIN(86400, end));
         unsigned char onBytes[3] = {0x90, (unsigned char)note,
                                     (unsigned char)velocity};
         unsigned char offBytes[3] = {0x80, (unsigned char)note, 0};
@@ -5176,7 +5232,9 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         if (note < 0 || note > 127) continue;
         NSInteger velocity = MAX(1, MIN(127,
             [event[@"velocity"] integerValue]));
-        double start = MAX(0, [event[@"start"] doubleValue]);
+        double start = [event[@"start"] doubleValue];
+        if (!isfinite(start)) start = 0;
+        start = MAX(0, MIN(86400, start));
         unsigned char onBytes[3] = {0x99, (unsigned char)note,
                                     (unsigned char)velocity};
         unsigned char offBytes[3] = {0x89, (unsigned char)note, 0};
@@ -5228,6 +5286,12 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     NSString *safe = [[base componentsSeparatedByCharactersInSet:
         [NSCharacterSet characterSetWithCharactersInString:@"/:"]]
         componentsJoinedByString:@"-"];
+    // A very long title would exceed the 255-byte filename limit
+    // and the export files would silently never be written.
+    if (safe.length > 80)
+        safe = [safe substringToIndex:
+            [safe rangeOfComposedCharacterSequencesForRange:
+                NSMakeRange(0, 80)].length];
     NSURL *txtURL = [NSURL fileURLWithPath:[NSTemporaryDirectory()
         stringByAppendingPathComponent:[safe stringByAppendingPathExtension:@"txt"]]];
     NSURL *pdfURL = [NSURL fileURLWithPath:[NSTemporaryDirectory()
@@ -5235,6 +5299,10 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     NSString *midiBase = [[song componentsSeparatedByCharactersInSet:
         [NSCharacterSet characterSetWithCharactersInString:@"/:"]]
         componentsJoinedByString:@"-"];
+    if (midiBase.length > 80)
+        midiBase = [midiBase substringToIndex:
+            [midiBase rangeOfComposedCharacterSequencesForRange:
+                NSMakeRange(0, 80)].length];
     NSURL *midiURL = [NSURL fileURLWithPath:[NSTemporaryDirectory()
         stringByAppendingPathComponent:
             [[midiBase stringByAppendingString:@" - Notes and Drums"]
@@ -5278,10 +5346,18 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     double tempo = self.detectedTempo;
     NSInteger transpose = [self transpose];
     NSArray<NSDictionary *> *lyrics = self.lyricLines ?: @[];
+    NSUInteger exportGeneration = self.analysisGeneration;
+    // Reuse the events the guide analysis already computed; only a
+    // History guide (no cached events for this audio) re-analyzes.
+    NSArray<NSDictionary *> *cachedNotes =
+        [self.cachedMidiURL isEqual:audioURL] ? self.cachedMidiNotes : nil;
+    NSArray<NSDictionary *> *cachedDrums =
+        [self.cachedMidiURL isEqual:audioURL] ? self.cachedMidiDrums : nil;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        NSDictionary *result = [self analyzeAudioURL:audioURL];
-        NSData *midi = [self midiDataForNotes:result[@"midiNotes"] ?: @[]
-                                        drums:result[@"midiDrums"] ?: @[]
+        NSDictionary *result = cachedNotes ? nil
+            : [self analyzeAudioURL:audioURL];
+        NSData *midi = [self midiDataForNotes:cachedNotes ?: result[@"midiNotes"] ?: @[]
+                                        drums:cachedDrums ?: result[@"midiDrums"] ?: @[]
                                         tempo:tempo
                                     transpose:transpose
                                        lyrics:lyrics
@@ -5290,6 +5366,8 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
             [midi writeToURL:midiURL atomically:YES];
         dispatch_async(dispatch_get_main_queue(), ^{
             self.exportingGuide = NO;
+            if (exportGeneration != self.analysisGeneration ||
+                ![audioURL isEqual:self.audioURL]) return;
             self.statusLabel.text = EZCG(@"EZChordGuide.Done",
                 @"Guide ready. Chord detection is a prototype — trust your ear where it disagrees.");
             if (wroteMIDI) [items addObject:midiURL];

@@ -3018,7 +3018,7 @@
 "EZMusicVideo.NoImages" = "Saya tidak menemukan gambar itu untuk video musik. Lampirkan gambar atau pilih dari galeri, lalu tanya lagi.";
 "EZMusicVideo.NoAudio" = "Tidak ada trek audio yang dapat digunakan terlampir atau ditemukan. Lampirkan file audio, pilih lagu dari pustaka, atau minta musik dibuatkan.";
 "EZMusicVideo.GeneratingMusic" = "[Sistem: Membuat musik untuk video Anda (sekitar %ld koin)…]";
-"EZMusicVideo.GeneratingImages" = "[System: Membuat %ld gambar yang kurang untuk videomu…]";
+"EZMusicVideo.GeneratingImages" = "[System: Membuat %ld adegan animasi untuk videomu…]";
 "EZMusicVideo.Play" = "Putar video musik";
 "EZMusicVideo.Share" = "Bagikan video musik";
 "EZMusicVideo.SavedInGallery" = "Tersimpan di galeri Anda";
@@ -3137,6 +3137,8 @@
 "EZChordGuide.AnalyzeFailed" = "Could not read that audio. Try an m4a, mp3, or wav file.";
 "EZChordGuide.Transcribing" = "Transcribing lyrics…";
 "EZChordGuide.Done" = "Pilih atau rekam lagu. Akor dideteksi di perangkat ini.";
+"EZChordGuide.PreparingMIDI" = "Menyiapkan panduan dan MIDI…";
+"EZChordGuide.MIDIExportNote" = "Ekspor menyertakan file MIDI dasar dengan nada dan drum terdeteksi. Ini transkripsi prototipe — koreksi dengan telinga.";
 "EZChordGuide.Recorded" = "Recording saved — tap Make My Guide.";
 "EZChordGuide.Recording" = "Recording… tap Record again to stop.";
 "EZChordGuide.MicDenied" = "Microphone permission is off for EZCompleteAI in Settings.";

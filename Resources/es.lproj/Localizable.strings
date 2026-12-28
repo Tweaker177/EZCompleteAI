@@ -3005,7 +3005,7 @@
 "EZMusicVideo.NoImages" = "No encontré esas imágenes para el video musical. Adjunta imágenes o elige de la galería y pregunta de nuevo.";
 "EZMusicVideo.NoAudio" = "No se adjuntó ni encontró una pista de audio usable. Adjunta un archivo de audio, elige una canción de tu biblioteca o pide generar la música.";
 "EZMusicVideo.GeneratingMusic" = "[Sistema: Generando música para tu video (unas %ld monedas)…]";
-"EZMusicVideo.GeneratingImages" = "[System: Generando %ld imágenes faltantes para tu video…]";
+"EZMusicVideo.GeneratingImages" = "[System: Generando %ld escenas animadas para tu video…]";
 "EZMusicVideo.Play" = "Reproducir video musical";
 "EZMusicVideo.Share" = "Compartir video musical";
 "EZMusicVideo.SavedInGallery" = "Guardado en tu galería";
@@ -3124,6 +3124,8 @@
 "EZChordGuide.AnalyzeFailed" = "Could not read that audio. Try an m4a, mp3, or wav file.";
 "EZChordGuide.Transcribing" = "Transcribing lyrics…";
 "EZChordGuide.Done" = "Elige o graba una canción. Los acordes se detectan en este dispositivo.";
+"EZChordGuide.PreparingMIDI" = "Preparando la guía y el MIDI…";
+"EZChordGuide.MIDIExportNote" = "La exportación incluye un archivo MIDI básico con notas y batería detectadas. Es una transcripción prototipo: corrígela de oído.";
 "EZChordGuide.Recorded" = "Recording saved — tap Make My Guide.";
 "EZChordGuide.Recording" = "Recording… tap Record again to stop.";
 "EZChordGuide.MicDenied" = "Microphone permission is off for EZCompleteAI in Settings.";
