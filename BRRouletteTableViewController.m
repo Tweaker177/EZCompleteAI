@@ -35,6 +35,7 @@
 //     (keys BRRoulette.*), with the English text as the default value.
 
 #import "BRRouletteTableViewController.h"
+#import "BRGameArtStore.h"
 #import "helpers.h"
 #import "BRRouletteAPI.h"
 #import "BRRouletteAudio.h"
@@ -57,10 +58,7 @@ static UIView *BRRouletteTableBackdrop(NSString *name) {
     dispatch_once(&once, ^{ cache = [NSMutableDictionary dictionary]; });
     UIImage *image = cache[name];
     if (!image) {
-        NSString *path = [NSBundle.mainBundle pathForResource:[name stringByAppendingString:@".jpg"] ofType:@"b64" inDirectory:@"PickerArt"];
-        NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
-        NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-        image = data.length ? [UIImage imageWithData:data] : nil;
+        image = [BRGameArtStore imageNamed:name];
         if (!image) return nil;
         // Blur via the shared helper: iOS 15 must not create a
         // CIContext here (GLContext segfault on A9 hardware).

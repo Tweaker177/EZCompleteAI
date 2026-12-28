@@ -21,6 +21,7 @@
 //     Blackjack — see kindAtIndex:.
 
 #import "BRSlotGamePickerViewController.h"
+#import "BRGameArtStore.h"
 #import "BRSlotMachineViewController.h"
 #import "EZRewardsManager.h"
 #import "BRPennySlotViewController.h"
@@ -87,10 +88,7 @@ static UIImage *BRSlotPickerHeroArt(BRSlotPickerCardKind kind) {
     dispatch_once(&once, ^{ cache = [[NSCache alloc] init]; });
     UIImage *cached = [cache objectForKey:name];
     if (cached) return cached;
-    NSString *path = [NSBundle.mainBundle pathForResource:[name stringByAppendingString:@".jpg"] ofType:@"b64" inDirectory:@"PickerArt"];
-    NSString *encoded = path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
-    NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-    UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
+    UIImage *image = [BRGameArtStore imageNamed:name];
     if (image) [cache setObject:image forKey:name];
     return image;
 }
@@ -857,7 +855,7 @@ static UIColor *BRSlotPickerDarken(UIColor *color, CGFloat amount) {
     }
     self.casinoPausedByBackground = NO;
 }
-- (void)viewDidLoad { [super viewDidLoad]; [self setupCasinoAmbience]; self.navigationController.modalInPresentation=YES; /* Pin the slot flow: a swipe down must not dismiss the picker or a game mid-session; the Back button is the way out. */ self.loungeHelper=[[BRSlotChatBar alloc] initWithRoomID:@"brainrot-classic"]; self.loungeHelper.hostViewController=self; [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(profileDidUpdate) name:BRSlotProfileDidUpdateNotification object:nil]; /* One title per page: the SLOT GAMES header below is this screen's only title; no nav-bar duplicate. */ self.view.backgroundColor=[UIColor colorWithRed:.04 green:.02 blue:.09 alpha:1]; CAGradientLayer *bgGradient=[CAGradientLayer layer]; bgGradient.colors=@[(id)[UIColor colorWithRed:.07 green:.03 blue:.16 alpha:1].CGColor,(id)[UIColor colorWithRed:.03 green:.01 blue:.07 alpha:1].CGColor]; [self.view.layer insertSublayer:bgGradient atIndex:0]; self.backgroundGradient=bgGradient; CAGradientLayer *bgGlow=[CAGradientLayer layer]; bgGlow.type=kCAGradientLayerRadial; bgGlow.colors=@[(id)[UIColor colorWithRed:.45 green:.25 blue:.95 alpha:.30].CGColor,(id)[UIColor colorWithRed:.45 green:.25 blue:.95 alpha:0].CGColor]; bgGlow.startPoint=CGPointMake(.5,.5); bgGlow.endPoint=CGPointMake(1,1); [self.view.layer insertSublayer:bgGlow atIndex:1]; self.backgroundGlow=bgGlow; self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc] initWithCustomView:[self navigationButton]]; /* Right-bar array order is rightmost-first: visually gift box, trophy, sound, profile. */ self.navigationItem.rightBarButtonItems=@[[[UIBarButtonItem alloc] initWithCustomView:(self.profileAvatarButton=[self profileButton])],[[UIBarButtonItem alloc] initWithCustomView:(self.soundButton=[self soundToggleButton])],[[UIBarButtonItem alloc] initWithCustomView:[self winsButton]],[EZRewardsManager.shared barButtonItemPresentingFrom:self]]; self.importableGames=BRGameLibrary.shared.allRecords;
+- (void)viewDidLoad { [super viewDidLoad]; [self setupCasinoAmbience]; self.navigationController.modalInPresentation=YES; /* Pin the slot flow: a swipe down must not dismiss the picker or a game mid-session; the Back button is the way out. */ self.loungeHelper=[[BRSlotChatBar alloc] initWithRoomID:@"brainrot-classic"]; self.loungeHelper.hostViewController=self; [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(profileDidUpdate) name:BRSlotProfileDidUpdateNotification object:nil]; [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(gameArtDidDownload) name:BRGameArtStoreDidDownloadNotification object:nil]; [BRGameArtStore prefetchAllArt]; /* One title per page: the SLOT GAMES header below is this screen's only title; no nav-bar duplicate. */ self.view.backgroundColor=[UIColor colorWithRed:.04 green:.02 blue:.09 alpha:1]; CAGradientLayer *bgGradient=[CAGradientLayer layer]; bgGradient.colors=@[(id)[UIColor colorWithRed:.07 green:.03 blue:.16 alpha:1].CGColor,(id)[UIColor colorWithRed:.03 green:.01 blue:.07 alpha:1].CGColor]; [self.view.layer insertSublayer:bgGradient atIndex:0]; self.backgroundGradient=bgGradient; CAGradientLayer *bgGlow=[CAGradientLayer layer]; bgGlow.type=kCAGradientLayerRadial; bgGlow.colors=@[(id)[UIColor colorWithRed:.45 green:.25 blue:.95 alpha:.30].CGColor,(id)[UIColor colorWithRed:.45 green:.25 blue:.95 alpha:0].CGColor]; bgGlow.startPoint=CGPointMake(.5,.5); bgGlow.endPoint=CGPointMake(1,1); [self.view.layer insertSublayer:bgGlow atIndex:1]; self.backgroundGlow=bgGlow; self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc] initWithCustomView:[self navigationButton]]; /* Right-bar array order is rightmost-first: visually gift box, trophy, sound, profile. */ self.navigationItem.rightBarButtonItems=@[[[UIBarButtonItem alloc] initWithCustomView:(self.profileAvatarButton=[self profileButton])],[[UIBarButtonItem alloc] initWithCustomView:(self.soundButton=[self soundToggleButton])],[[UIBarButtonItem alloc] initWithCustomView:[self winsButton]],[EZRewardsManager.shared barButtonItemPresentingFrom:self]]; self.importableGames=BRGameLibrary.shared.allRecords;
     BRSlotPickerHeroView *hero=[[BRSlotPickerHeroView alloc] initWithTitle:NSLocalizedString(@"BRSlot.Picker.Header", nil) tagline:NSLocalizedStringWithDefaultValue(@"BRSlot.Picker.Tagline", nil, NSBundle.mainBundle, @"SPIN \u2022 EXPLORE \u2022 WIN", nil)]; hero.translatesAutoresizingMaskIntoConstraints=NO; [self.view addSubview:hero];
     UICollectionViewFlowLayout *layout=[UICollectionViewFlowLayout new]; layout.minimumLineSpacing=13; layout.minimumInteritemSpacing=13; layout.sectionInset=UIEdgeInsetsMake(12,18,24,18); self.collectionView=[[UICollectionView alloc] initWithFrame:CGRectZero collectionViewLayout:layout]; self.collectionView.backgroundColor=UIColor.clearColor; self.collectionView.dataSource=self; self.collectionView.delegate=self; self.collectionView.alwaysBounceVertical=YES; self.collectionView.translatesAutoresizingMaskIntoConstraints=NO; [self.collectionView registerClass:BRSlotPickerCard.class forCellWithReuseIdentifier:@"SlotCard"]; [self.view addSubview:self.collectionView];
     [NSLayoutConstraint activateConstraints:@[[hero.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],[hero.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],[hero.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],[hero.heightAnchor constraintEqualToConstant:104],[self.collectionView.topAnchor constraintEqualToAnchor:hero.bottomAnchor constant:10],[self.collectionView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],[self.collectionView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],[self.collectionView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor]]]; }
@@ -874,6 +872,13 @@ static UIColor *BRSlotPickerDarken(UIColor *color, CGFloat amount) {
 - (void)showWinnersBoard { [self.loungeHelper showWinnersBoard]; }
 - (void)showProfileEditor { [self.loungeHelper showProfileEditor]; }
 - (void)profileDidUpdate { [self refreshProfileAvatarButton]; [self.collectionView reloadData]; }
+// First-play art downloads land one file at a time; coalesce the
+// reloads so a fresh install does not reload the grid per image.
+- (void)gameArtDidDownload {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(reloadForDownloadedArt) object:nil];
+    [self performSelector:@selector(reloadForDownloadedArt) withObject:nil afterDelay:0.5];
+}
+- (void)reloadForDownloadedArt { [self.collectionView reloadData]; }
 // VIP gating distinguishes "points not loaded yet" from a verified total:
 // profileVipPoints starts at zero before the profile fetch returns, and a
 // Silver player must never be told they have zero points or see their VIP

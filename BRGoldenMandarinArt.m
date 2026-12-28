@@ -7,6 +7,7 @@
 // dragon, and the golden official's hat that serves as the scatter.
 
 #import "BRGoldenMandarinArt.h"
+#import "BRGameArtStore.h"
 
 #pragma mark - Drawing helpers
 
@@ -596,10 +597,7 @@ static UIImage *GMTileImage(GMSymbol symbol) {
     if (GMTileCache()[name]) return GMTileCache()[name];
     UIImage *image = [UIImage imageNamed:name];
     if (!image) {
-        NSString *path = [[NSBundle mainBundle] pathForResource:name ofType:@"b64"];
-        NSData *encoded = path ? [NSData dataWithContentsOfFile:path] : nil;
-        NSData *png = encoded ? [[NSData alloc] initWithBase64EncodedData:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-        image = png ? [UIImage imageWithData:png] : nil;
+        image = [BRGameArtStore imageNamed:name];
     }
     if (image) GMTileCache()[name] = image;
     return image;

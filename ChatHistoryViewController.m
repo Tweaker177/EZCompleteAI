@@ -11,6 +11,7 @@
 //   rows did, plus gameBlackjack / gameRoulette for the two lobbies.
 
 #import "ChatHistoryViewController.h"
+#import "BRGameArtStore.h"
 #import "helpers.h"
 #import "EZTheme.h"
 #import "EZEntitlementManager.h"
@@ -71,13 +72,7 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
     dispatch_once(&once, ^{ cache = [[NSCache alloc] init]; });
     UIImage *cached = [cache objectForKey:name];
     if (cached) return cached;
-    NSString *path = [NSBundle.mainBundle pathForResource:[name stringByAppendingString:@".jpg"]
-                                                   ofType:@"b64" inDirectory:@"PickerArt"];
-    NSString *encoded = path ? [NSString stringWithContentsOfFile:path
-                                                         encoding:NSUTF8StringEncoding error:nil] : nil;
-    NSData *data = encoded.length ? [[NSData alloc] initWithBase64EncodedString:encoded
-        options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-    UIImage *image = data.length ? [UIImage imageWithData:data] : nil;
+    UIImage *image = [BRGameArtStore imageNamed:name];
     if (image) [cache setObject:image forKey:name];
     return image;
 }
@@ -123,6 +118,7 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(gameArtDidDownload) name:BRGameArtStoreDidDownloadNotification object:nil];
 
     // Wordmark in place of the centered nav title, styled like the
     // design mockup: "EZ" in gold, the rest in white, at the leading
@@ -211,6 +207,14 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
     }];
     [self reload];
 }
+
+// First-play art downloads land one file at a time; coalesce the
+// reloads so a fresh install does not reload the drawer per image.
+- (void)gameArtDidDownload {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(reloadForDownloadedArt) object:nil];
+    [self performSelector:@selector(reloadForDownloadedArt) withObject:nil afterDelay:0.5];
+}
+- (void)reloadForDownloadedArt { [self.tableView reloadData]; }
 
 - (void)reload {
     NSUInteger generation = ++self.reloadGeneration;
