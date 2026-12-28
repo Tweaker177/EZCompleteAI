@@ -3186,3 +3186,6 @@
 "EZChordGuide.RecordSavedTo" = "Enregistré dans recorded_audio/%@ · %@";
 "EZChordGuide.RecordFailed" = "Impossible de démarrer l’enregistrement. Vérifiez l’autorisation du microphone et réessayez.";
 "EZChordGuide.UntitledRecording" = "Enregistrement sans titre";
+"EZChordGuide.IntroRepeat" = "Intro — joue ces accords %ld fois : %@";
+"EZChordGuide.IntroChords" = "Intro : %@";
+"EZChordGuide.AligningLyrics" = "Alignement des paroles…";

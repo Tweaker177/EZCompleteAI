@@ -3184,3 +3184,6 @@
 "EZChordGuide.RecordSavedTo" = "Gespeichert in recorded_audio/%@ · %@";
 "EZChordGuide.RecordFailed" = "Die Aufnahme konnte nicht gestartet werden. Mikrofonberechtigung prüfen und erneut versuchen.";
 "EZChordGuide.UntitledRecording" = "Unbenannte Aufnahme";
+"EZChordGuide.IntroRepeat" = "Intro — spiele diese Akkorde %ld-mal: %@";
+"EZChordGuide.IntroChords" = "Intro: %@";
+"EZChordGuide.AligningLyrics" = "Songtext wird ausgerichtet…";
