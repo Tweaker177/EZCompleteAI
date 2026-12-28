@@ -3207,3 +3207,7 @@
 "EZChordGuide.IntroRepeat" = "Вступление — сыграйте эти аккорды %ld раз: %@";
 "EZChordGuide.IntroChords" = "Вступление: %@";
 "EZChordGuide.AligningLyrics" = "Выравнивание текста…";
+"BRSlot.NR.Pays.VIP" = "\n• VIP — ставки до 275 за линию (2 475 за спин) и более щедрые выплаты по линиям, чем на обычном автомате: каждый выигрыш по линии увеличен относительно значений в таблице выше, а нитро-счётчик по-прежнему платит 4–5× от общей ставки.";
+"BRSlot.Picker.VIP.CheckingDetail" = "Проверяем ваши VIP-очки…";
+"BRSlot.Picker.VIP.CheckingTitle" = "Проверяем ваши VIP-очки";
+"BRSlot.Picker.VIP.CheckingMessage" = "Ваши VIP-очки ещё загружаются. Подождите немного и нажмите ещё раз.";
