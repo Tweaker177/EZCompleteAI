@@ -2365,7 +2365,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         NSMutableSet<NSNumber *> *unfillableGaps = [NSMutableSet set];
         while (unused.count && entries.count && targetEnd > 0) {
             NSUInteger gapIndex = NSNotFound;
-            double gapStart = 0, gapEnd = 0, widest = 15.0;
+            double gapStart = 0, gapEnd = 0, widestExcess = 0;
             for (NSUInteger i = 0; i < entries.count; i++) {
                 double start = [entries[i][@"start_seconds"]
                     respondsToSelector:@selector(doubleValue)]
@@ -2379,8 +2379,24 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                         respondsToSelector:@selector(doubleValue)]
                         ? [entries[i + 1][@"start_seconds"] doubleValue] : end;
                 }
-                if (end - start > widest) {
-                    widest = end - start;
+                // Pacing ceiling, not a fifteen-second floor for
+                // even trying: a still holds about four seconds
+                // and an animated scene about six before a cut is
+                // due. The old fifteen-second threshold left
+                // nine-to-fifteen-second holds untouched by
+                // design, and longer ones survived whenever the
+                // single midpoint cut found no match.
+                NSString *entryPath = [entries[i][@"path"]
+                    isKindOfClass:[NSString class]]
+                    ? entries[i][@"path"] : @"";
+                NSString *extension =
+                    entryPath.pathExtension.lowercaseString;
+                BOOL animated = [@[@"gif", @"webp", @"mp4", @"mov",
+                    @"m4v"] containsObject:extension];
+                double maxHold = animated ? 6.0 : 4.0;
+                double excess = (end - start) - maxHold;
+                if (excess > widestExcess) {
+                    widestExcess = excess;
                     gapIndex = i;
                     gapStart = start;
                     gapEnd = end;
@@ -2388,10 +2404,12 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             }
             if (gapIndex == NSNotFound) break;
             // Cut on the lyric line nearest the gap's midpoint,
-            // keeping a real hold on both sides of the cut. No line
-            // starts inside the gap (an instrumental stretch), so
-            // there is no lyric to sync a cut to: leave the hold and
-            // try the next gap.
+            // keeping a real hold on both sides of the cut. When
+            // no line starts inside the gap -- one long aligned
+            // line or an instrumental stretch -- cut at the
+            // midpoint of the line being sung there instead, so
+            // the fill visual is still matched to that line
+            // rather than the hold surviving whole.
             double midpoint = (gapStart + gapEnd) / 2.0;
             double cut = midpoint;
             NSDictionary *cutSegment = nil;
@@ -2400,12 +2418,28 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 double segmentStart = [segment[@"start"]
                     respondsToSelector:@selector(doubleValue)]
                     ? [segment[@"start"] doubleValue] : 0;
-                if (segmentStart < gapStart + 3.0 ||
-                    segmentStart > gapEnd - 3.0) continue;
+                if (segmentStart < gapStart + 2.0 ||
+                    segmentStart > gapEnd - 2.0) continue;
                 if (fabs(segmentStart - midpoint) < nearestDistance) {
                     nearestDistance = fabs(segmentStart - midpoint);
                     cut = segmentStart;
                     cutSegment = segment;
+                }
+            }
+            if (!cutSegment) {
+                for (NSDictionary *segment in segments) {
+                    double segmentStart = [segment[@"start"]
+                        respondsToSelector:@selector(doubleValue)]
+                        ? [segment[@"start"] doubleValue] : 0;
+                    double segmentEnd = [segment[@"end"]
+                        respondsToSelector:@selector(doubleValue)]
+                        ? [segment[@"end"] doubleValue] : segmentStart;
+                    if (midpoint >= segmentStart &&
+                        midpoint < segmentEnd) {
+                        cutSegment = segment;
+                        cut = midpoint;
+                        break;
+                    }
                 }
             }
             if (!cutSegment) {
@@ -2681,7 +2715,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         @"or illustrates, at that line's segment start; never move a scene to a line "
         @"it does not illustrate just to fill time. Fill the lines between scenes "
         @"with gallery stills matched to the lyric being sung on those lines, so no "
-        @"single visual holds for a long stretch of the song. "
+        @"single visual holds for a long stretch of the song: cut about every "
+        @"four seconds, a still never holds past about four seconds and an "
+        @"animated scene never past about six, and use as many distinct "
+        @"candidates as that pacing takes instead of stretching a few. "
         @"A visual returns where its "
         @"lyric line repeats (the chorus coming back reuses its scene), and never back to "
         @"back. Prefer gif/video candidates where the line has motion in it. "
@@ -2909,12 +2946,29 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         });
     };
     NSMutableDictionary *absoluteMap = [NSMutableDictionary dictionary];
-    // Everything preferred (picked/generated scenes) plus gallery
-    // stills to fill between them: eight GIF scenes alone cannot
-    // carry a three-minute song without long stuck holds, so the
-    // candidate set always carries a dozen gallery pictures beyond
-    // the preferred scenes for the planner and the gap fill.
-    NSUInteger maxCandidates = (NSUInteger)preferredPaths.count + 12;
+    // Everything preferred (picked/generated scenes) plus enough
+    // gallery stills to pace the song between them. A fixed dozen
+    // fill pictures capped a 170-second song at nineteen
+    // candidates total, so even perfect planning averaged nine
+    // seconds a visual before any hold stretched. Size the pool
+    // to the lyric lines that need cuts (prepared segments when
+    // preflight ran, supplied lyric lines otherwise), bounded so
+    // the planner payload stays readable.
+    NSUInteger pacingLines = preparedSegments.count;
+    if (!pacingLines && lyrics.length) {
+        for (NSString *line in
+                 [lyrics componentsSeparatedByString:@"\n"]) {
+            if ([line stringByTrimmingCharactersInSet:
+                    [NSCharacterSet
+                        whitespaceAndNewlineCharacterSet]].length) {
+                pacingLines++;
+            }
+        }
+    }
+    NSUInteger maxCandidates = MAX(
+        (NSUInteger)preferredPaths.count + 12,
+        MIN(pacingLines,
+            (NSUInteger)preferredPaths.count + 36));
     NSArray *candidates = [self ez_candidatesWithPreferred:preferredPaths
                                               descriptions:descriptions
                                                   maxCount:maxCandidates
