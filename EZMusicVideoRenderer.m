@@ -1188,20 +1188,28 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 } else {
                     EZDrawMusicVideoImage(context, image, canvas, isStillImage, motionProgress, sourceIndex, 1.0);
                 }
-                // Captions follow absolute song time.
+                // Captions follow absolute song time. The latest
+                // starting active caption wins: transcription segments
+                // can overlap or carry an end far past the next line,
+                // and taking the first active one froze the same two
+                // sentences on screen for the rest of the song.
+                NSDictionary *activeCaption = nil;
                 for (NSDictionary *caption in captions) {
                     double captionStart = [caption[@"start"] doubleValue];
-                    double captionEnd = [caption[@"end"] doubleValue];
+                    double captionEnd = MIN([caption[@"end"] doubleValue], seconds);
                     if (timeline < captionStart) break;
-                    if (timeline >= captionEnd) continue;
+                    if (timeline < captionEnd) activeCaption = caption;
+                }
+                if (activeCaption) {
+                    double captionStart = [activeCaption[@"start"] doubleValue];
+                    double captionEnd = MIN([activeCaption[@"end"] doubleValue], seconds);
                     double fade = MIN(0.18, (captionEnd - captionStart) / 3.0);
                     double captionAlpha = fade > 0
                         ? MIN(1.0, MIN((timeline - captionStart) / fade,
                                        (captionEnd - timeline) / fade))
                         : 1.0;
-                    EZDrawMusicVideoCaption(context, canvas, caption[@"text"],
+                    EZDrawMusicVideoCaption(context, canvas, activeCaption[@"text"],
                         (CGFloat)MAX(0.0, captionAlpha), captionLayoutCache);
-                    break;
                 }
                 EZDrawMusicVideoTitleCard(context, canvas, title, artist,
                     EZMusicVideoWatermarkAlpha(timeline, seconds));
@@ -1464,19 +1472,465 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
 }
 
 + (NSArray<NSDictionary *> *)ez_captionsFromSegments:(NSArray<NSDictionary *> *)segments {
-    NSMutableArray *captions = [NSMutableArray array];
+    NSMutableArray<NSDictionary *> *sorted = [NSMutableArray array];
     for (NSDictionary *segment in segments) {
+        if ([segment isKindOfClass:[NSDictionary class]]) [sorted addObject:segment];
+    }
+    [sorted sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+        double av = [a[@"start"] respondsToSelector:@selector(doubleValue)]
+            ? [a[@"start"] doubleValue] : 0;
+        double bv = [b[@"start"] respondsToSelector:@selector(doubleValue)]
+            ? [b[@"start"] doubleValue] : 0;
+        return av < bv ? NSOrderedAscending : av > bv ? NSOrderedDescending : NSOrderedSame;
+    }];
+    NSMutableArray *captions = [NSMutableArray array];
+    for (NSUInteger i = 0; i < sorted.count; i++) {
+        NSDictionary *segment = sorted[i];
         NSString *text = EZMusicVideoCaptionText(segment[@"text"]);
         double start = [segment[@"start"] respondsToSelector:@selector(doubleValue)]
             ? MAX(0.0, [segment[@"start"] doubleValue]) : 0;
         double end = [segment[@"end"] respondsToSelector:@selector(doubleValue)]
             ? [segment[@"end"] doubleValue] : start + 4;
+        // A segment whose end runs past the next line must not cover
+        // it: the next sung line replaces this caption at its start.
+        if (i + 1 < sorted.count) {
+            double nextStart = [sorted[i + 1][@"start"] respondsToSelector:@selector(doubleValue)]
+                ? [sorted[i + 1][@"start"] doubleValue] : 0;
+            if (nextStart > start) end = MIN(end, nextStart);
+        }
         if (text.length && end > start) {
             [captions addObject:@{@"start_seconds": @(start),
                 @"end_seconds": @(end), @"text": text}];
         }
     }
     return captions;
+}
+
++ (NSString *)ez_normalizedLyric:(NSString *)lyric {
+    if (![lyric isKindOfClass:[NSString class]]) return @"";
+    NSMutableString *clean = [NSMutableString string];
+    for (NSString *word in [lyric.lowercaseString componentsSeparatedByCharactersInSet:
+             [NSCharacterSet alphanumericCharacterSet].invertedSet]) {
+        if (word.length) [clean appendFormat:@"%@ ", word];
+    }
+    return [clean stringByTrimmingCharactersInSet:
+        [NSCharacterSet whitespaceCharacterSet]];
+}
+
++ (NSInteger)ez_scoreCandidate:(NSDictionary *)candidate againstText:(NSString *)text {
+    NSMutableArray<NSString *> *tags = [NSMutableArray array];
+    if ([candidate[@"tags"] isKindOfClass:[NSArray class]]) {
+        for (id tag in candidate[@"tags"]) {
+            if ([tag isKindOfClass:[NSString class]]) [tags addObject:tag];
+        }
+    }
+    NSString *haystack = [[NSString stringWithFormat:@"%@ %@ %@",
+        [candidate[@"summary"] isKindOfClass:[NSString class]] ? candidate[@"summary"] : @"",
+        [tags componentsJoinedByString:@" "],
+        [candidate[@"path"] isKindOfClass:[NSString class]] ? candidate[@"path"] : @""]
+        lowercaseString];
+    NSInteger score = 0;
+    for (NSString *word in [text.lowercaseString componentsSeparatedByCharactersInSet:
+             [NSCharacterSet alphanumericCharacterSet].invertedSet]) {
+        if (word.length > 3 && [haystack containsString:word]) score += 2;
+    }
+    return score;
+}
+
+/// Supplied lyrics win over transcription text. Whisper is used for
+/// timing only: its word sequence is aligned to the supplied lyric
+/// words in order, and each supplied line takes the start time of
+/// its first aligned word. Captions and scene prompts therefore
+/// carry the real lyric line, never a mishearing, while every
+/// timestamp still comes from the audio.
++ (NSArray<NSDictionary *> *)ez_alignSuppliedLyrics:(NSString *)lyrics
+                                  toTimedSegments:(NSArray<NSDictionary *> *)timed {
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    for (NSString *rawLine in [lyrics componentsSeparatedByCharactersInSet:
+             [NSCharacterSet newlineCharacterSet]]) {
+        NSString *line = [rawLine stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceCharacterSet]];
+        if (!line.length) continue;
+        // Section headers are not sung lines.
+        if ([line hasPrefix:@"["] && [line hasSuffix:@"]"] &&
+            [line rangeOfString:@":"].location == NSNotFound) continue;
+        [lines addObject:line];
+    }
+    if (!lines.count || !timed.count) return timed;
+    // Timed words: Whisper segment times interpolated across the
+    // words inside each segment.
+    NSMutableArray<NSString *> *timedWords = [NSMutableArray array];
+    NSMutableArray<NSNumber *> *timedTimes = [NSMutableArray array];
+    double lastEnd = 0;
+    for (NSDictionary *segment in timed) {
+        double start = [segment[@"start"] respondsToSelector:@selector(doubleValue)]
+            ? [segment[@"start"] doubleValue] : 0;
+        double end = [segment[@"end"] respondsToSelector:@selector(doubleValue)]
+            ? [segment[@"end"] doubleValue] : start;
+        if (end <= start) end = start + 1;
+        lastEnd = MAX(lastEnd, end);
+        NSArray<NSString *> *words = [[self ez_normalizedLyric:segment[@"text"]]
+            componentsSeparatedByString:@" "];
+        for (NSUInteger i = 0; i < words.count; i++) {
+            if (!words[i].length) continue;
+            [timedWords addObject:words[i]];
+            [timedTimes addObject:@(start + (end - start) *
+                (double)i / (double)MAX(words.count, 1))];
+        }
+    }
+    NSMutableArray<NSString *> *suppliedWords = [NSMutableArray array];
+    NSMutableArray<NSNumber *> *suppliedLine = [NSMutableArray array];
+    for (NSUInteger li = 0; li < lines.count; li++) {
+        for (NSString *word in [[self ez_normalizedLyric:lines[li]]
+                 componentsSeparatedByString:@" "]) {
+            if (!word.length) continue;
+            [suppliedWords addObject:word];
+            [suppliedLine addObject:@(li)];
+        }
+    }
+    NSUInteger n = suppliedWords.count, m = timedWords.count;
+    if (!n || !m || n > 4000 || m > 4000) return timed;
+    // Sequence alignment: exact word match rewards, a substituted
+    // (misheard) word costs less than skipping either side, so the
+    // two word streams stay in lockstep through repeats.
+    NSUInteger width = m + 1;
+    int *score = calloc((n + 1) * width, sizeof(int));
+    char *choice = calloc((n + 1) * width, sizeof(char));
+    if (!score || !choice) { free(score); free(choice); return timed; }
+    for (NSUInteger i = 1; i <= n; i++) {
+        score[i * width] = score[(i - 1) * width] - 2;
+        choice[i * width] = 'U';
+    }
+    for (NSUInteger j = 1; j <= m; j++) {
+        score[j] = score[j - 1] - 1;
+        choice[j] = 'L';
+    }
+    for (NSUInteger i = 1; i <= n; i++) {
+        for (NSUInteger j = 1; j <= m; j++) {
+            BOOL equal = [suppliedWords[i - 1] isEqualToString:timedWords[j - 1]];
+            int diag = score[(i - 1) * width + (j - 1)] + (equal ? 3 : -2);
+            int up = score[(i - 1) * width + j] - 2;
+            int left = score[i * width + (j - 1)] - 1;
+            if (diag >= up && diag >= left) {
+                score[i * width + j] = diag; choice[i * width + j] = 'D';
+            } else if (up >= left) {
+                score[i * width + j] = up; choice[i * width + j] = 'U';
+            } else {
+                score[i * width + j] = left; choice[i * width + j] = 'L';
+            }
+        }
+    }
+    NSMutableArray<NSNumber *> *lineStarts = [NSMutableArray array];
+    for (NSUInteger li = 0; li < lines.count; li++) {
+        [lineStarts addObject:@(-1)];
+    }
+    NSUInteger i = n, j = m;
+    while (i > 0 && j > 0) {
+        char step = choice[i * width + j];
+        if (step == 'D') {
+            NSUInteger li = suppliedLine[i - 1].unsignedIntegerValue;
+            // Backtracking walks backwards, so the last write for a
+            // line is its first aligned word.
+            lineStarts[li] = timedTimes[j - 1];
+            i--; j--;
+        } else if (step == 'U') {
+            i--;
+        } else {
+            j--;
+        }
+    }
+    free(score); free(choice);
+    // Lines with no aligned word interpolate between their timed
+    // neighbours; starts stay monotonic in song order.
+    double previous = -1;
+    for (NSUInteger li = 0; li < lines.count; li++) {
+        double start = lineStarts[li].doubleValue;
+        if (start < 0) {
+            double next = -1;
+            NSUInteger nextIndex = li;
+            for (NSUInteger k = li + 1; k < lines.count; k++) {
+                if (lineStarts[k].doubleValue >= 0) {
+                    next = lineStarts[k].doubleValue; nextIndex = k; break;
+                }
+            }
+            if (previous >= 0 && next >= 0 && nextIndex > li) {
+                start = previous + (next - previous) /
+                    (double)(nextIndex - (li - 1));
+            } else if (next >= 0) {
+                start = MAX(0.0, next - 3.0 * (double)(nextIndex - li));
+            } else if (previous >= 0) {
+                start = previous + 3.0;
+            } else {
+                return timed;
+            }
+            lineStarts[li] = @(start);
+        }
+        if (previous >= 0 && start <= previous) {
+            start = previous + 0.05;
+            lineStarts[li] = @(start);
+        }
+        previous = start;
+    }
+    NSMutableArray<NSDictionary *> *aligned = [NSMutableArray array];
+    for (NSUInteger li = 0; li < lines.count; li++) {
+        double start = lineStarts[li].doubleValue;
+        double end = li + 1 < lines.count
+            ? lineStarts[li + 1].doubleValue
+            : MAX(lastEnd, start + 1);
+        [aligned addObject:@{@"start": @(start),
+                             @"end": @(MAX(end, start + 0.5)),
+                             @"text": lines[li]}];
+    }
+    return aligned.count ? aligned : timed;
+}
+
+/// Deterministic repair of a planned timeline. The planner model is
+/// asked to cover the song and use the picked/generated visuals, but
+/// nothing enforced either: a plan could place every scene in the
+/// first half minute, leave the last GIF looping for the remaining
+/// two minutes, and drop the gallery pictures the user asked for.
+/// This snaps entries to the lyric segment they name, inserts any
+/// preferred visual the plan omitted at the lyric line it matches,
+/// fills long holds with gallery stills matched to the line sung at
+/// the cut, and stamps durations/captions from the segments
+/// themselves. A scene is never moved to a line it does not
+/// illustrate just to fill time.
++ (NSArray<NSDictionary *> *)ez_repairTimeline:(NSArray<NSDictionary *> *)timeline
+                                      segments:(NSArray<NSDictionary *> *)segments
+                                    candidates:(NSArray<NSDictionary *> *)candidates
+                                   absoluteMap:(NSDictionary<NSString *, NSString *> *)absoluteMap
+                                preferredPaths:(NSSet<NSString *> *)preferredPaths
+                                      duration:(double)duration {
+    if (!timeline.count) return timeline;
+    NSMutableArray<NSMutableDictionary *> *entries = [NSMutableArray array];
+    for (NSDictionary *entry in timeline) {
+        if ([entry isKindOfClass:[NSDictionary class]] &&
+            [entry[@"path"] isKindOfClass:[NSString class]]) {
+            [entries addObject:[entry mutableCopy]];
+        }
+    }
+    if (!entries.count) return timeline;
+    double lastSegmentEnd = 0;
+    for (NSDictionary *segment in segments) {
+        double end = [segment[@"end"] respondsToSelector:@selector(doubleValue)]
+            ? [segment[@"end"] doubleValue] : 0;
+        lastSegmentEnd = MAX(lastSegmentEnd, end);
+    }
+    double targetEnd = MAX(duration, lastSegmentEnd);
+    // Snap an entry to the segment its lyric names (closest match when
+    // the line repeats), so a scene generated for a later line is not
+    // shown over an earlier one.
+    for (NSMutableDictionary *entry in entries) {
+        NSString *key = [self ez_normalizedLyric:entry[@"lyric"]];
+        if (!key.length) continue;
+        double entryStart = [entry[@"start_seconds"] respondsToSelector:@selector(doubleValue)]
+            ? [entry[@"start_seconds"] doubleValue] : 0;
+        NSDictionary *best = nil;
+        double bestDistance = DBL_MAX;
+        for (NSDictionary *segment in segments) {
+            if (![[self ez_normalizedLyric:segment[@"text"]] isEqualToString:key]) continue;
+            double start = [segment[@"start"] respondsToSelector:@selector(doubleValue)]
+                ? [segment[@"start"] doubleValue] : 0;
+            if (fabs(start - entryStart) < bestDistance) {
+                bestDistance = fabs(start - entryStart);
+                best = segment;
+            }
+        }
+        if (best) entry[@"start_seconds"] = best[@"start"] ?: @0;
+    }
+    // Insert preferred visuals the plan omitted: pictures the user
+    // asked for and scenes already paid for must appear, not sit in
+    // the candidate list while generated stand-ins carry the video.
+    NSMutableSet<NSString *> *usedPaths = [NSMutableSet set];
+    for (NSDictionary *entry in entries) [usedPaths addObject:entry[@"path"]];
+    NSMutableArray<NSDictionary *> *missing = [NSMutableArray array];
+    for (NSDictionary *candidate in candidates) {
+        NSString *relative = [candidate[@"path"] isKindOfClass:[NSString class]]
+            ? candidate[@"path"] : nil;
+        NSString *absolute = relative ? absoluteMap[relative] : nil;
+        if (relative && absolute && [preferredPaths containsObject:relative] &&
+            ![usedPaths containsObject:absolute]) {
+            [missing addObject:candidate];
+        }
+    }
+    for (NSUInteger m = 0; m < missing.count; m++) {
+        NSDictionary *candidate = missing[m];
+        NSDictionary *bestSegment = nil;
+        NSInteger bestScore = 0;
+        for (NSDictionary *segment in segments) {
+            NSInteger score = [self ez_scoreCandidate:candidate
+                                          againstText:segment[@"text"] ?: @""];
+            if (score > bestScore) { bestScore = score; bestSegment = segment; }
+        }
+        double start;
+        if (bestSegment) {
+            start = [bestSegment[@"start"] respondsToSelector:@selector(doubleValue)]
+                ? [bestSegment[@"start"] doubleValue] : 0;
+        } else {
+            // No lyric match (a picture of the user, say): place it
+            // on the earliest lyric line that has no visual yet, in
+            // song order, so it appears on a real line instead of
+            // being spread by the clock or stacked at the top.
+            NSMutableSet<NSNumber *> *takenStarts = [NSMutableSet set];
+            for (NSDictionary *entry in entries) {
+                double taken = [entry[@"start_seconds"]
+                    respondsToSelector:@selector(doubleValue)]
+                    ? [entry[@"start_seconds"] doubleValue] : 0;
+                [takenStarts addObject:@(llround(taken * 10))];
+            }
+            NSDictionary *openSegment = nil;
+            for (NSDictionary *segment in segments) {
+                double segmentStart = [segment[@"start"]
+                    respondsToSelector:@selector(doubleValue)]
+                    ? [segment[@"start"] doubleValue] : 0;
+                if (![takenStarts containsObject:@(llround(segmentStart * 10))]) {
+                    openSegment = segment;
+                    break;
+                }
+            }
+            if (!openSegment) openSegment = segments.firstObject;
+            start = [openSegment[@"start"] respondsToSelector:@selector(doubleValue)]
+                ? [openSegment[@"start"] doubleValue] : 0;
+            bestSegment = openSegment;
+        }
+        [entries addObject:[NSMutableDictionary dictionaryWithDictionary:@{
+            @"path": absoluteMap[candidate[@"path"]],
+            @"start_seconds": @(MAX(0.0, start)),
+            @"duration_seconds": @3,
+            @"lyric": [bestSegment[@"text"] isKindOfClass:[NSString class]]
+                ? bestSegment[@"text"] : @"",
+        }]];
+    }
+    [entries sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+        double av = [a[@"start_seconds"] respondsToSelector:@selector(doubleValue)]
+            ? [a[@"start_seconds"] doubleValue] : 0;
+        double bv = [b[@"start_seconds"] respondsToSelector:@selector(doubleValue)]
+            ? [b[@"start_seconds"] doubleValue] : 0;
+        return av < bv ? NSOrderedAscending : av > bv ? NSOrderedDescending : NSOrderedSame;
+    }];
+    // Gap fill: a handful of generated GIF scenes cannot carry a
+    // whole song by holding. Wherever one visual would sit on screen
+    // for a long stretch, cut in an unused candidate — gallery
+    // stills first, matched to the lyric sung at the cut — so the
+    // scenes spread across the track with pictures between them
+    // instead of one GIF looping for minutes.
+    {
+        NSMutableSet<NSString *> *shownPaths = [NSMutableSet set];
+        for (NSDictionary *entry in entries) {
+            if ([entry[@"path"] isKindOfClass:[NSString class]]) {
+                [shownPaths addObject:entry[@"path"]];
+            }
+        }
+        NSMutableArray<NSDictionary *> *unused = [NSMutableArray array];
+        for (NSDictionary *candidate in candidates) {
+            NSString *relative = [candidate[@"path"] isKindOfClass:[NSString class]]
+                ? candidate[@"path"] : nil;
+            NSString *absolute = relative ? absoluteMap[relative] : nil;
+            if (absolute && ![shownPaths containsObject:absolute]) {
+                [unused addObject:candidate];
+            }
+        }
+        while (unused.count && entries.count && targetEnd > 0) {
+            NSUInteger gapIndex = NSNotFound;
+            double gapStart = 0, gapEnd = 0, widest = 15.0;
+            for (NSUInteger i = 0; i < entries.count; i++) {
+                double start = [entries[i][@"start_seconds"]
+                    respondsToSelector:@selector(doubleValue)]
+                    ? [entries[i][@"start_seconds"] doubleValue] : 0;
+                double end = targetEnd;
+                if (i + 1 < entries.count) {
+                    end = [entries[i + 1][@"start_seconds"]
+                        respondsToSelector:@selector(doubleValue)]
+                        ? [entries[i + 1][@"start_seconds"] doubleValue] : end;
+                }
+                if (end - start > widest) {
+                    widest = end - start;
+                    gapIndex = i;
+                    gapStart = start;
+                    gapEnd = end;
+                }
+            }
+            if (gapIndex == NSNotFound) break;
+            // Cut on the lyric line nearest the gap's midpoint,
+            // keeping a real hold on both sides of the cut. No line
+            // starts inside the gap (an instrumental stretch), so
+            // there is no lyric to sync a cut to: leave the hold.
+            double midpoint = (gapStart + gapEnd) / 2.0;
+            double cut = midpoint;
+            NSDictionary *cutSegment = nil;
+            double nearestDistance = DBL_MAX;
+            for (NSDictionary *segment in segments) {
+                double segmentStart = [segment[@"start"]
+                    respondsToSelector:@selector(doubleValue)]
+                    ? [segment[@"start"] doubleValue] : 0;
+                if (segmentStart < gapStart + 3.0 ||
+                    segmentStart > gapEnd - 3.0) continue;
+                if (fabs(segmentStart - midpoint) < nearestDistance) {
+                    nearestDistance = fabs(segmentStart - midpoint);
+                    cut = segmentStart;
+                    cutSegment = segment;
+                }
+            }
+            if (!cutSegment) break;
+            NSString *cutText = [cutSegment[@"text"] isKindOfClass:[NSString class]]
+                ? cutSegment[@"text"] : @"";
+            NSDictionary *best = nil;
+            NSInteger bestScore = NSIntegerMin;
+            for (NSDictionary *candidate in unused) {
+                NSInteger score = [self ez_scoreCandidate:candidate
+                                              againstText:cutText];
+                // Stills fill between scenes; another GIF only when
+                // no still is left or it matches the line far better.
+                if ([candidate[@"kind"] isEqualToString:@"image"]) score += 3;
+                if (score > bestScore) { bestScore = score; best = candidate; }
+            }
+            if (!best) break;
+            [unused removeObject:best];
+            [entries insertObject:[NSMutableDictionary dictionaryWithDictionary:@{
+                @"path": absoluteMap[best[@"path"]],
+                @"start_seconds": @(cut),
+                @"duration_seconds": @3,
+                @"lyric": cutText,
+            }] atIndex:gapIndex + 1];
+        }
+    }
+    // Durations run to the next cut; lyric stamps and the full caption
+    // list come from the segments, never the model's guess.
+    NSArray *captions = [self ez_captionsFromSegments:segments];
+    for (NSUInteger i = 0; i < entries.count; i++) {
+        NSMutableDictionary *entry = entries[i];
+        double start = [entry[@"start_seconds"] respondsToSelector:@selector(doubleValue)]
+            ? MAX(0.0, [entry[@"start_seconds"] doubleValue]) : 0;
+        if (i == 0) start = 0;
+        entry[@"start_seconds"] = @(start);
+        double end;
+        if (i + 1 < entries.count) {
+            double nextStart = [entries[i + 1][@"start_seconds"]
+                respondsToSelector:@selector(doubleValue)]
+                ? [entries[i + 1][@"start_seconds"] doubleValue] : start + 3;
+            end = MAX(nextStart, start + 0.5);
+        } else {
+            end = targetEnd > start ? targetEnd : start + 3;
+        }
+        entry[@"duration_seconds"] = @(end - start);
+        for (NSDictionary *segment in segments) {
+            double segmentStart = [segment[@"start"] respondsToSelector:@selector(doubleValue)]
+                ? [segment[@"start"] doubleValue] : 0;
+            double segmentEnd = [segment[@"end"] respondsToSelector:@selector(doubleValue)]
+                ? [segment[@"end"] doubleValue] : segmentStart;
+            if (start >= segmentStart && start < segmentEnd) {
+                if ([segment[@"text"] isKindOfClass:[NSString class]]) {
+                    entry[@"lyric"] = segment[@"text"];
+                }
+                entry[@"lyric_start_seconds"] = @(segmentStart);
+                entry[@"lyric_end_seconds"] = @(segmentEnd);
+                break;
+            }
+        }
+        [entry removeObjectForKey:@"captions"];
+        if (i == 0 && captions.count) entry[@"captions"] = captions;
+    }
+    return entries;
 }
 
 + (NSArray<NSDictionary *> *)ez_fallbackTimeline:(NSArray<NSDictionary *> *)segments
@@ -1567,9 +2021,21 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
 + (void)ez_planWithSegments:(NSArray<NSDictionary *> *)segments
                  candidates:(NSArray<NSDictionary *> *)candidates
                 absoluteMap:(NSDictionary<NSString *, NSString *> *)absoluteMap
+             preferredPaths:(NSSet<NSString *> *)preferredPaths
+                   duration:(double)duration
                  completion:(void (^)(NSArray<NSDictionary *> * _Nullable))completion {
     if (!segments.count || !candidates.count) { completion(nil); return; }
-    NSDictionary *payload = @{@"lyric_segments": segments, @"candidates": candidates};
+    NSMutableArray *payloadCandidates = [NSMutableArray array];
+    for (NSDictionary *candidate in candidates) {
+        NSMutableDictionary *copy = [candidate mutableCopy];
+        if ([preferredPaths containsObject:candidate[@"path"] ?: @""]) {
+            copy[@"preferred"] = @YES;
+        }
+        [payloadCandidates addObject:copy];
+    }
+    NSDictionary *payload = @{@"lyric_segments": segments,
+        @"candidates": payloadCandidates,
+        @"track_duration_seconds": @(duration)};
     NSData *payloadData = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
     NSString *payloadText = payloadData
         ? [[NSString alloc] initWithData:payloadData encoding:NSUTF8StringEncoding] : @"";
@@ -1580,11 +2046,19 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         @"visual at the lyric moment it illustrates. "
         @"The exact lyric moment comes first: match what the line itself says. Theme or vibe "
         @"is background continuity only, never a reason to pick an unrelated visual. "
-        @"Use a few visuals and let each hold for its section; a visual returns where its "
+        @"Place each gif/video scene on the specific lyric line it was generated for "
+        @"or illustrates, at that line's segment start; never move a scene to a line "
+        @"it does not illustrate just to fill time. Fill the lines between scenes "
+        @"with gallery stills matched to the lyric being sung on those lines, so no "
+        @"single visual holds for a long stretch of the song. "
+        @"A visual returns where its "
         @"lyric line repeats (the chorus coming back reuses its scene), and never back to "
         @"back. Prefer gif/video candidates where the line has motion in it. "
-        @"Cover the song from 0 seconds with no gaps, start_seconds on segment starts, "
-        @"duration_seconds until the next cut. "
+        @"Cover the whole track (track_duration_seconds) from 0 seconds with no gaps, "
+        @"start_seconds on segment starts, duration_seconds until the next cut; the last "
+        @"visual must not start in the first stretch and hold for the rest of the song. "
+        @"Candidates marked preferred were picked or generated for this video: use every "
+        @"preferred candidate at least once. "
         @"NEVER use a candidate whose summary/tags mention visible text, words, lettering, "
         @"a logo, signage, a poster, or album/cover artwork. "
         @"Only use candidate paths exactly as given. "
@@ -1668,8 +2142,18 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             if ([timeline.lastObject[@"path"] isEqualToString:path]) continue;
             [timeline addObject:clean];
         }
-        if (timeline.count >= 2) { completion(timeline); return; }
-        completion([self ez_fallbackTimeline:segments candidates:candidates absoluteMap:absoluteMap]);
+        if (timeline.count >= 2) {
+            completion([self ez_repairTimeline:timeline segments:segments
+                                    candidates:candidates absoluteMap:absoluteMap
+                                preferredPaths:preferredPaths duration:duration]);
+            return;
+        }
+        NSArray *fallback = [self ez_fallbackTimeline:segments
+                                           candidates:candidates
+                                          absoluteMap:absoluteMap];
+        completion([self ez_repairTimeline:fallback segments:segments
+                                candidates:candidates absoluteMap:absoluteMap
+                            preferredPaths:preferredPaths duration:duration]);
     }];
 }
 
@@ -1694,21 +2178,39 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             dispatch_async(dispatch_get_main_queue(), ^{ completion(timeline); });
         };
     NSMutableDictionary *absoluteMap = [NSMutableDictionary dictionary];
-    // A few held scenes carry the song, so the planner needs a
-    // small candidate set: everything preferred (picked/generated)
-    // plus gallery fill to a dozen. Sizing candidates off track
-    // duration only inflated the paid planner prompt and tempted
-    // unrelated theme picks.
-    NSUInteger maxCandidates = MAX((NSUInteger)preferredPaths.count, 12);
+    // Everything preferred (picked/generated scenes) plus gallery
+    // stills to fill between them: eight GIF scenes alone cannot
+    // carry a three-minute song without long stuck holds, so the
+    // candidate set always carries a dozen gallery pictures beyond
+    // the preferred scenes for the planner and the gap fill.
+    NSUInteger maxCandidates = (NSUInteger)preferredPaths.count + 12;
     NSArray *candidates = [self ez_candidatesWithPreferred:preferredPaths
                                               descriptions:descriptions
                                                   maxCount:maxCandidates
                                                absoluteMap:absoluteMap];
     if (!candidates.count) { mainCompletion(nil); return; }
+    // The planner must know the track length: lyric segments can end
+    // long before the audio does, and a plan covering only the
+    // segments leaves the last visual holding for the remainder.
+    double duration = 0;
+    if (audioURL) {
+        AVURLAsset *asset = [AVURLAsset URLAssetWithURL:audioURL options:nil];
+        Float64 seconds = CMTimeGetSeconds(asset.duration);
+        if (isfinite(seconds) && seconds > 0) duration = seconds;
+    }
+    NSString *gallery = EZPhotoGalleryDirectory();
+    NSMutableSet<NSString *> *preferredRelative = [NSMutableSet set];
+    for (NSString *path in preferredPaths) {
+        if (!path.length) continue;
+        [preferredRelative addObject:[path hasPrefix:gallery]
+            ? [@"EZPhotoGallery/" stringByAppendingString:path.lastPathComponent]
+            : [@"EZAttachments/" stringByAppendingString:path.lastPathComponent]];
+    }
     NSArray *segments = lyrics.length ? [self ez_segmentsFromLyrics:lyrics] : @[];
     if (segments.count) {
         [self ez_planWithSegments:segments candidates:candidates
-                      absoluteMap:absoluteMap completion:mainCompletion];
+                      absoluteMap:absoluteMap preferredPaths:preferredRelative
+                         duration:duration completion:mainCompletion];
         return;
     }
     NSData *audioData = audioURL ? [NSData dataWithContentsOfURL:audioURL] : nil;
@@ -1735,8 +2237,16 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                                    ? segment[@"end"] : @0, @"text": text}];
         }
         if (!timed.count) { mainCompletion(nil); return; }
-        [self ez_planWithSegments:timed candidates:candidates
-                      absoluteMap:absoluteMap completion:mainCompletion];
+        // Known lyrics are never re-transcribed for their words:
+        // Whisper supplied timing only, aligned onto the supplied
+        // lines. Without supplied lyrics, the transcription text
+        // is all there is.
+        NSArray *segments = lyrics.length
+            ? [self ez_alignSuppliedLyrics:lyrics toTimedSegments:timed]
+            : timed;
+        [self ez_planWithSegments:segments candidates:candidates
+                      absoluteMap:absoluteMap preferredPaths:preferredRelative
+                         duration:duration completion:mainCompletion];
     }];
 }
 

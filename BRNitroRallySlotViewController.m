@@ -202,6 +202,7 @@ static const int kNRPays[8][3] = {
 
 @interface NRPaytableViewController : UIViewController <UITableViewDataSource, UITableViewDelegate>
 @property (nonatomic, strong) UITableView *table;
+@property (nonatomic) BOOL vipMode;
 @end
 
 @implementation NRPaytableViewController
@@ -216,7 +217,7 @@ static const int kNRPays[8][3] = {
     }
     UILabel *title = [UILabel new];
     title.translatesAutoresizingMaskIntoConstraints = NO;
-    title.text = NRLoc(@"BRSlot.NR.Pays.Title", NSLocalizedString(@"BRNitroRallySlot.NitroRallyPays", nil));
+    title.text = self.vipMode ? [NRLoc(@"BRSlot.NR.Pays.Title", NSLocalizedString(@"BRNitroRallySlot.NitroRallyPays", nil)) stringByAppendingString:@" VIP"] : NRLoc(@"BRSlot.NR.Pays.Title", NSLocalizedString(@"BRNitroRallySlot.NitroRallyPays", nil));
     title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightHeavy];
     title.textColor = NRGold();
     title.textAlignment = NSTextAlignmentCenter;
@@ -710,8 +711,10 @@ static const int kNRPays[8][3] = {
     titleExtrusion.translatesAutoresizingMaskIntoConstraints = NO;
     titleExtrusion.textAlignment = NSTextAlignmentCenter;
     titleExtrusion.numberOfLines = 1;
-    titleExtrusion.attributedText = [[NSAttributedString alloc] initWithString:@"NITRO RALLY" attributes:@{
-        NSFontAttributeName: NRItalic(38, UIFontWeightBlack),
+    NSString *machineTitle = self.vipMode ? @"NITRO RALLY VIP" : @"NITRO RALLY";
+    CGFloat titleSize = self.vipMode ? 32 : 38;
+    titleExtrusion.attributedText = [[NSAttributedString alloc] initWithString:machineTitle attributes:@{
+        NSFontAttributeName: NRItalic(titleSize, UIFontWeightBlack),
         NSForegroundColorAttributeName: NRC(0x5A0A10), NSStrokeColorAttributeName: NRC(0x5A0A10), NSStrokeWidthAttributeName: @-4}];
     titleExtrusion.adjustsFontSizeToFitWidth = YES; titleExtrusion.minimumScaleFactor = .6;
     titleExtrusion.userInteractionEnabled = NO;
@@ -720,9 +723,14 @@ static const int kNRPays[8][3] = {
     title.translatesAutoresizingMaskIntoConstraints = NO;
     title.textAlignment = NSTextAlignmentCenter;
     title.numberOfLines = 1;
-    title.attributedText = [[NSAttributedString alloc] initWithString:@"NITRO RALLY" attributes:@{
-        NSFontAttributeName: NRItalic(38, UIFontWeightBlack),
+    NSMutableAttributedString *titleText = [[NSMutableAttributedString alloc] initWithString:machineTitle attributes:@{
+        NSFontAttributeName: NRItalic(titleSize, UIFontWeightBlack),
         NSForegroundColorAttributeName: NRC(0xFFFFFF), NSStrokeColorAttributeName: NRC(0xE8262E), NSStrokeWidthAttributeName: @-3}];
+    if (self.vipMode) {
+        [titleText addAttributes:@{NSForegroundColorAttributeName: NRGold(), NSStrokeColorAttributeName: NRC(0x7A4A00)}
+                           range:NSMakeRange(machineTitle.length - 3, 3)];
+    }
+    title.attributedText = titleText;
     title.adjustsFontSizeToFitWidth = YES; title.minimumScaleFactor = .6;
     title.layer.shadowColor = NRC(0xFF6A3C).CGColor;
     title.layer.shadowOpacity = .75; title.layer.shadowRadius = 10; title.layer.shadowOffset = CGSizeZero;
@@ -736,9 +744,11 @@ static const int kNRPays[8][3] = {
     self.subtitleLabel = subtitle;
     subtitle.translatesAutoresizingMaskIntoConstraints = NO;
     subtitle.textAlignment = NSTextAlignmentCenter;
-    subtitle.attributedText = [[NSAttributedString alloc] initWithString:NSLocalizedString(@"BRNitroRallySlot.9LinesFlagWildsNitroMeter", nil) attributes:@{
+    NSString *subtitleText = NSLocalizedString(@"BRNitroRallySlot.9LinesFlagWildsNitroMeter", nil);
+    if (self.vipMode) subtitleText = [@"VIP \u00b7 " stringByAppendingString:subtitleText];
+    subtitle.attributedText = [[NSAttributedString alloc] initWithString:subtitleText attributes:@{
         NSFontAttributeName: [UIFont systemFontOfSize:12 weight:UIFontWeightHeavy],
-        NSForegroundColorAttributeName: [UIColor colorWithRed:1 green:.96 blue:.86 alpha:.95], NSKernAttributeName: @1}];
+        NSForegroundColorAttributeName: self.vipMode ? NRGold() : [UIColor colorWithRed:1 green:.96 blue:.86 alpha:.95], NSKernAttributeName: @1}];
     subtitle.adjustsFontSizeToFitWidth = YES;
     subtitle.minimumScaleFactor = .7;
     // The landscape left rail is 140pt wide; let the title and
@@ -830,7 +840,7 @@ static const int kNRPays[8][3] = {
     self.machine.backgroundColor = NRC(0x1A1D36);
     self.machine.layer.cornerRadius = 22;
     self.machine.layer.borderWidth = 4;
-    self.machine.layer.borderColor = NRC(0xE8262E).CGColor;
+    self.machine.layer.borderColor = (self.vipMode ? NRGold() : NRC(0xE8262E)).CGColor;
     self.machine.layer.shadowColor = NRC(0xFF6A3C).CGColor;
     self.machine.layer.shadowRadius = 18;
     self.machine.layer.shadowOffset = CGSizeZero;
@@ -1342,6 +1352,7 @@ static const int kNRPays[8][3] = {
 
 - (void)showPays {
     NRPaytableViewController *pays = [NRPaytableViewController new];
+    pays.vipMode = self.vipMode;
     pays.modalPresentationStyle = UIModalPresentationPageSheet;
     [self presentViewController:pays animated:YES completion:nil];
 }
