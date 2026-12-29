@@ -1033,7 +1033,15 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 }
 
 - (void)textViewDidChange:(UITextView *)textView {
-    if (textView == self.lyricsInput) [self scheduleHistorySave];
+    if (textView == self.lyricsInput) {
+        [self scheduleHistorySave];
+        return;
+    }
+    if (textView == self.guideView && self.guideEditing) {
+        self.customGuideText = textView.text ?: @"";
+        self.customGuideTextTranspose = [self transpose];
+        [self scheduleHistorySave];
+    }
 }
 
 #pragma mark - Input
@@ -3518,10 +3526,6 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     self.statusLabel.text = EZCG(@"EZChordGuide.Editing", @"Editing guide. Tap the lock when finished.");
 }
 
-- (void)textViewDidChange:(UITextView *)textView {
-    if (textView != self.guideView || !self.guideEditing) return;
-    self.customGuideText = textView.text ?: @"";
-}
 
 - (void)rebuildGuide {
     self.guideView.text = self.customGuideText.length
