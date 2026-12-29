@@ -17,8 +17,9 @@
 // for dm_<name> first and fall back to the Plunder Bay pb_<name> files. The two
 // recorded diamond-mining theme tracks stream from the shared-game-assets
 // bucket and cache on disk: the first is the normal-play track and the
-// second is the free-spins track. Brainrot-theme2 takes over during a
-// flood, and whichever assigned track fits the spin state resumes after it.
+// second is the free-spins track. The synthesized celebration jingle
+// the web game plays takes over during a flood, and whichever assigned
+// track fits the spin state resumes after it.
 
 #define DMString(key, def) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, def, nil)
 static NSString *const kDMBetKey = @"BRDiamondDeepBetIndex";
@@ -722,8 +723,8 @@ static NSString *DMComma(NSInteger v) {
     // the blackout like the coins instead of playing under it.
     BOOL cartWin = [self hasSymbolLine:@"minecart" reels:result[@"reels"] winningLines:result[@"winning_lines"]];
     if (awarded) {
-        // With a flood, brainrot-theme2 takes over for the celebration
-        // and the free-spins track resumes when it ends; without one
+        // With a flood, the celebration jingle takes over and the
+        // free-spins track resumes when it ends; without one
         // the free-spins track starts right away.
         if (!flood) [self syncMusic];
         self.messageLabel.text = [NSString stringWithFormat:DMString(@"BRSlot.Diamond.Awarded", @"⛏️ %ld FREE SPINS! +%ld coins"), (long)awarded, (long)payout];
@@ -802,8 +803,8 @@ static NSString *DMComma(NSInteger v) {
     [self updateControls];
     // Eighteen or more winning indexes for one symbol, wilds included:
     // that symbol grows from its outer winning tile while everything
-    // else blacks out, revels alone for a few seconds to the brainrot
-    // theme, then fades into the payline cycle and the count-up.
+    // else blacks out, revels alone for a few seconds to the
+    // celebration jingle, then fades into the payline cycle and count-up.
     if (flood) [self presentSymbolFlood:flood lines:lines celebration:celebration
                             duration:floodDuration fadeStart:floodFadeStart
                          deferredWin:presentWin winHold:winHold];
@@ -1367,18 +1368,26 @@ static NSString *DMComma(NSInteger v) {
             self.players[name] = player;
         }
     }
-    // The big-win song Penny and Classic play, held for the flood
-    // celebration. It lives in the players dictionary so stopAllSounds
-    // and the sound setting silence it like every other sound here.
-    NSURL *themeURL = [NSBundle.mainBundle URLForResource:@"brainrot-theme2" withExtension:@"mp3" subdirectory:@"sounds"]
-        ?: [NSBundle.mainBundle URLForResource:@"brainrot-theme2" withExtension:@"mp3"];
-    AVAudioPlayer *theme = themeURL ? [[AVAudioPlayer alloc] initWithContentsOfURL:themeURL error:nil] : nil;
-    if (theme) {
-        theme.delegate = self;
-        theme.numberOfLoops = 0;
-        theme.volume = .5;
-        [theme prepareToPlay];
-        self.players[@"brainrot_theme2"] = theme;
+    // The synthesized celebration jingle the web game plays for the
+    // flood, rendered from that same arrangement (same lead and bass
+    // notes at 140 BPM, kick, snare and hats, sustained ending) and
+    // bundled as base64 text like the pickaxe and cart samples, since
+    // snapshot pushes are text only. It lives in the players
+    // dictionary so stopAllSounds and the sound setting silence it
+    // like every other sound here.
+    NSURL *jingleURL = [NSBundle.mainBundle URLForResource:@"dm_flood_jingle.mp3" withExtension:@"b64" subdirectory:@"sounds"]
+        ?: [NSBundle.mainBundle URLForResource:@"dm_flood_jingle.mp3" withExtension:@"b64"];
+    NSString *jingleB64 = jingleURL ? [NSString stringWithContentsOfURL:jingleURL
+        encoding:NSUTF8StringEncoding error:nil] : nil;
+    NSData *jingleData = jingleB64 ? [[NSData alloc] initWithBase64EncodedString:jingleB64
+        options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
+    AVAudioPlayer *jingle = jingleData ? [[AVAudioPlayer alloc] initWithData:jingleData error:nil] : nil;
+    if (jingle) {
+        jingle.delegate = self;
+        jingle.numberOfLoops = 0;
+        jingle.volume = .5;
+        [jingle prepareToPlay];
+        self.players[@"flood_jingle"] = jingle;
     }
 }
 
@@ -1449,8 +1458,8 @@ static NSString *DMComma(NSInteger v) {
     for (AVAudioPlayer *player in self.themePlayers.allValues) [player pause];
 }
 
-// The one place that decides what music plays: brainrot-theme2 owns a
-// flood and its count-up, the second diamond track owns free spins,
+// The one place that decides what music plays: the celebration jingle
+// owns a flood and its count-up, the second diamond track owns free spins,
 // and the first diamond track plays during normal play while the
 // machine is in front of the player with sound on. Pausing keeps each
 // assigned track's place, so returning from free spins, a flood, or
@@ -1458,11 +1467,11 @@ static NSString *DMComma(NSInteger v) {
 - (void)syncMusic {
     BOOL canPlay = BRSlotSoundEnabled() && self.view.window &&
         UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
-    BOOL floodMusicOwns = self.players[@"brainrot_theme2"].isPlaying ||
-        (self.floodView && self.players[@"brainrot_theme2"] != nil);
+    BOOL floodMusicOwns = self.players[@"flood_jingle"].isPlaying ||
+        (self.floodView && self.players[@"flood_jingle"] != nil);
     if (!canPlay || floodMusicOwns) {
         [self pauseThemeMusic];
-        // Still fetch both assigned tracks while brainrot plays, so
+        // Still fetch both assigned tracks while the jingle plays, so
         // the right one is ready the moment it hands back.
         if (canPlay) [self prepareThemeTracks];
         return;
@@ -1474,31 +1483,31 @@ static NSString *DMComma(NSInteger v) {
     if (theme && !theme.isPlaying) [theme play];
 }
 
-// The flood's music: brainrot-theme2 from the moment the symbol starts
-// growing, loud enough to be the moment, continuing through the
-// count-up. It takes over from either assigned diamond track, and
-// that track resumes when brainrot ends.
+// The flood's music: the synthesized celebration jingle from the
+// moment the symbol starts growing, loud enough to be the moment,
+// continuing through the count-up. It takes over from either assigned
+// diamond track, and that track resumes when the jingle ends.
 - (void)playFloodMusic {
-    AVAudioPlayer *theme = self.players[@"brainrot_theme2"];
-    BOOL canPlay = theme != nil && BRSlotSoundEnabled() && self.view.window &&
+    AVAudioPlayer *jingle = self.players[@"flood_jingle"];
+    BOOL canPlay = jingle != nil && BRSlotSoundEnabled() && self.view.window &&
         UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
     if (!canPlay) {
-        // No flood song to take over with: the assigned normal-play
+        // No jingle to take over with: the assigned normal-play
         // or free-spins track carries on instead.
         [self syncMusic];
         return;
     }
     [self pauseThemeMusic];
-    [self playSound:@"brainrot_theme2" loop:NO volume:.5];
+    [self playSound:@"flood_jingle" loop:NO volume:.5];
 }
 
 - (void)stopFloodMusic {
-    [self.players[@"brainrot_theme2"] stop];
+    [self.players[@"flood_jingle"] stop];
     [self syncMusic];
 }
 
 - (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
-    if (player == self.players[@"brainrot_theme2"]) [self syncMusic];
+    if (player == self.players[@"flood_jingle"]) [self syncMusic];
 }
 
 - (void)playSound:(NSString *)name loop:(BOOL)loop volume:(float)volume {
