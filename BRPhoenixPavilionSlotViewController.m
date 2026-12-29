@@ -50,8 +50,6 @@ static const CGFloat kPPLoopSpeed = 22.0;        // cells per second while blurr
 
 static NSArray<NSNumber *> *PPBets(void) { return @[@1, @2, @5, @10]; }
 static NSArray<NSNumber *> *PPVIPBets(void) { return @[@1, @2, @5, @10, @25, @50]; }
-/// Line counts the LINES button steps through (the server accepts any 1...25).
-static NSArray<NSNumber *> *PPLineChoices(void) { return @[@1, @5, @10, @15, @20, @25]; }
 static NSArray<NSString *> *PPSymbolNames(void) {
     return @[@"envelope", @"tea", @"peony", @"pagoda", @"crane", @"ruyi", @"coins", @"phoenix", @"hat"];
 }
@@ -189,7 +187,7 @@ static UIView *PPCardBackdrop(UIView *host) {
     footer.textColor = [UIColor colorWithWhite:1 alpha:.82];
     footer.font = [UIFont systemFontOfSize:13];
     footer.text = PPLoc(@"BRSlot.PP.Pays.Rules",
-        @"HOW TO PLAY\n\n• 25 paylines (choose how many to play). Matching symbols pay left to right from reel 1: 3, 4 or 5 in a row. Prizes multiply your bet per line.\n• Golden Hats are scatters and pay anywhere. A spin never shows more than five.\n• 3 hats = 5–8 free spins, 4 hats = 14–16, 5 hats = 25–30.\n• Before free spins begin, pick one of three face-down cards. It hides ×2, ×3 or ×5, and that multiplies every line win in the bonus.\n• Hats during free spins add more spins (up to 100 banked).\n• Free spins cost nothing. Spins and payouts are decided on the server.");
+        @"HOW TO PLAY\n\n• 25 paylines. Matching symbols pay left to right from reel 1: 3, 4 or 5 in a row. Prizes multiply your bet per line.\n• Golden Hats are scatters and pay anywhere. A spin never shows more than five.\n• 3 hats = 5–8 free spins, 4 hats = 14–16, 5 hats = 25–30.\n• Before free spins begin, pick one of three face-down cards. It hides ×2, ×3 or ×5, and that multiplies every line win in the bonus.\n• Hats during free spins add more spins (up to 100 banked).\n• Free spins cost nothing. Spins and payouts are decided on the server.");
     CGSize fit = [footer sizeThatFits:CGSizeMake(UIScreen.mainScreen.bounds.size.width - 40, CGFLOAT_MAX)];
     UIView *wrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, fit.height + 40)];
     footer.frame = CGRectMake(20, 12, UIScreen.mainScreen.bounds.size.width - 40, fit.height);

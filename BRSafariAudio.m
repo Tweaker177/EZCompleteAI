@@ -228,14 +228,7 @@ static inline double SawLike(double phase, int h) {
     return s;
 }
 
-#pragma mark - Synthwave theme
-
-// Night-drive electro/synthwave: four-on-the-floor kick, claps, off-beat open
-// hats, a pulsing octave-bounce saw bass, a pumping supersaw pad, a 16th-note
-// arpeggio and a singing synth lead, in F minor (Fm | Db | Bbm | C). No
-// guitars, nothing plucked-and-bell-like, so it sounds nothing like the other slots.
-
-static inline double Clip(double x) { return tanh(x); }
+#pragma mark - Theme
 
 static void AddHat(BRTrack *t, double start, double amp, double dur) {
     NSInteger s0 = (NSInteger)(start * kSR), n = (NSInteger)(dur * kSR);
@@ -331,6 +324,25 @@ static AVAudioPCMBuffer *RenderTheme(AVAudioFormat *fmt, BOOL turbo) {
     AddEcho(&t, step * 3.0, 0.18f);
     FoldTail(&t, loopFrames);
     Normalize(&t, 0.88f);
+    return BufferFromTrack(&t, fmt, loopFrames);
+}
+
+/// Anticipation log-drum roll, looped while the last reels land after two or
+/// more cameras are showing. Level raises the hit rate (14/20/28 per second).
+static AVAudioPCMBuffer *RenderDrumRoll(AVAudioFormat *fmt, int hitsPerSecond) {
+    double loopSec = 0.5;
+    BRTrack t = TrackMake(loopSec + 0.2);
+    int hits = (int)round(hitsPerSecond * loopSec);
+    for (int i = 0; i < hits; i++) {
+        double when = (double)i / hits * loopSec;
+        double accent = (i % 4 == 0) ? 1.0 : (i % 2 == 0 ? 0.8 : 0.65);
+        AddTom(&t, when, 150, 0.5 * accent, 0.09);
+        AddWood(&t, when, 900, 0.22 * accent);
+        AddNoise(&t, when, 0.05, 0.3 * accent, 0.02, 0.3);
+    }
+    NSInteger loopFrames = (NSInteger)(loopSec * kSR);
+    FoldTail(&t, loopFrames);
+    Normalize(&t, 0.8f);
     return BufferFromTrack(&t, fmt, loopFrames);
 }
 
@@ -538,6 +550,8 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
 @property (nonatomic, strong) AVAudioFormat *format;
 @property (nonatomic, strong) NSArray<AVAudioPlayerNode *> *voices;
 @property (nonatomic, strong) AVAudioPlayerNode *themeNode;
+@property (nonatomic, strong) AVAudioPlayerNode *rollNode;
+@property (nonatomic) NSInteger rollLevel;
 @property (nonatomic, strong) NSMutableDictionary *animalPlayers;   // optional real samples: sounds/sf-*.caf
 @property (nonatomic) BOOL inBackground;
 @property (nonatomic, strong) NSDictionary<NSString *, AVAudioPCMBuffer *> *buffers;
@@ -573,6 +587,8 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
         b[@"sunFanfare"] = RenderSunFanfare(fmt);
         b[@"jackpot"] = RenderJackpot(fmt);
         b[@"nearMiss"] = RenderNearMiss(fmt);
+        static const int rolls[3] = { 14, 20, 28 };
+        for (int i = 0; i < 3; i++) b[[NSString stringWithFormat:@"roll%d", i + 1]] = RenderDrumRoll(fmt, rolls[i]);
         b[@"winSmall"] = RenderWin(fmt, 4, NO);
         b[@"winMedium"] = RenderWin(fmt, 8, YES);
         b[@"winBig"] = RenderWin(fmt, 14, YES);
@@ -609,6 +625,9 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
     [engine attachNode:self.themeNode];
     [engine connect:self.themeNode to:engine.mainMixerNode format:self.format];
     self.themeNode.volume = 0.3;
+    self.rollNode = [AVAudioPlayerNode new];
+    [engine attachNode:self.rollNode];
+    [engine connect:self.rollNode to:engine.mainMixerNode format:self.format];
     engine.mainMixerNode.outputVolume = self.muted ? 0 : 1;
     self.voices = voices;
     self.engine = engine;
@@ -637,6 +656,8 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
 /// Stops every one-shot voice (stop also discards anything scheduled on it)
 /// and any animal call.
 - (void)silenceEffects {
+    [self.rollNode stop];
+    self.rollLevel = 0;
     for (AVAudioPlayerNode *node in self.voices) [node stop];
     [self stopAnimalCalls];
 }
@@ -648,12 +669,12 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
     [self silenceEffects];
     self.animalPlayers = nil;
     [self.engine stop];
-    self.engine = nil; self.voices = nil; self.themeNode = nil;
+    self.engine = nil; self.voices = nil; self.themeNode = nil; self.rollNode = nil;
 }
 
 - (void)setMuted:(BOOL)muted { _muted = muted; self.engine.mainMixerNode.outputVolume = muted ? 0 : 1; }
 
-- (void)br_soundSettingChanged:(NSNotification *)note { BOOL enabled = BRSlotSoundEnabled(); self.muted = !enabled; if (!enabled) { [self stopTheme]; [self stopAnimalCalls]; } }
+- (void)br_soundSettingChanged:(NSNotification *)note { BOOL enabled = BRSlotSoundEnabled(); self.muted = !enabled; if (!enabled) { [self stopTheme]; [self stopDrumRoll]; [self stopAnimalCalls]; } }
 // Going to the background: silence EVERYTHING and stop the engine, so nothing
 // queued can replay when the session is re-activated. Theme restarts on return.
 - (void)br_appDidEnterBackground:(NSNotification *)note {
@@ -716,6 +737,27 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
 - (void)playSpinStart { [self playName:@"spin" volume:0.7]; }
 - (void)playReelStop:(NSInteger)reelIndex { [self playName:[NSString stringWithFormat:@"stop%ld", (long)MAX(0, MIN(4, reelIndex))] volume:0.7]; }
 - (void)playShutterAtIndex:(NSInteger)index { [self playName:[NSString stringWithFormat:@"shutter%ld", (long)MAX(0, MIN(4, index))] volume:1.0]; }
+
+/// Anticipation roll while the remaining reels land with two or more cameras
+/// showing; level 1-3 grows with each camera after the second.
+- (void)startDrumRollLevel:(NSInteger)level {
+    if (!BRSlotSoundEnabled()) return;
+    level = MAX(1, MIN(3, level));
+    AVAudioPCMBuffer *buffer = self.buffers[[NSString stringWithFormat:@"roll%ld", (long)level]];
+    if (!self.ready || self.inBackground || !buffer || !self.engine.isRunning) return;
+    self.rollLevel = level;
+    [self duckTheme:YES];
+    [self.rollNode stop];
+    self.rollNode.volume = 0.42 + 0.2 * level;
+    [self.rollNode scheduleBuffer:buffer atTime:nil options:AVAudioPlayerNodeBufferLoops completionHandler:nil];
+    [self.rollNode play];
+}
+
+- (void)stopDrumRoll {
+    self.rollLevel = 0;
+    [self.rollNode stop];
+    [self duckTheme:NO];
+}
 
 /// Optional animal calls: Resources/sounds/sf-<animal>.(caf|mp3|m4a|wav).
 /// Silent if the file isn't in the bundle.

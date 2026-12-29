@@ -34,6 +34,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// 0...4. One pentatonic step higher per camera.
 - (void)playShutterAtIndex:(NSInteger)index;
 - (void)playNearMissSigh;
+/// Anticipation log-drum roll from the second camera until the spin settles.
+- (void)startDrumRollLevel:(NSInteger)level;
+- (void)stopDrumRoll;
 /// A camera flying off the reels into the film meter; `index` raises the pitch.
 - (void)playFilmWhooshAtIndex:(NSInteger)index;
 - (void)playMeterCharge;
