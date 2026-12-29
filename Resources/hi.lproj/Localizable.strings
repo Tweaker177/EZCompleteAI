@@ -2889,6 +2889,19 @@
 "EZAudioEditor.NoFX" = "अभी कोई साउंड नहीं";
 "EZAudioEditor.Importing" = "आयात हो रहा है…";
 "EZAudioEditor.ImportFailed" = "वह ऑडियो आयात नहीं हो सका।";
+"EZAudioEditor.ImportVideoPhotos" = "Photos से वीडियो आयात करें";
+"EZAudioEditor.ImportVideoPhotosDetail" = "कैमरा रोल वीडियो से ऑडियो निकालें";
+"EZAudioEditor.ImportVideoFiles" = "Files से वीडियो आयात करें";
+"EZAudioEditor.ImportVideoFilesDetail" = "वीडियो फ़ाइल से ऑडियो निकालें";
+"EZAudioEditor.LoadingVideo" = "वीडियो लोड हो रहा है…";
+"EZAudioEditor.ExtractingAudio" = "ऑडियो निकाला जा रहा है…";
+"EZAudioEditor.ExtractingAudioPercent" = "ऑडियो निकाला जा रहा है… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "उस वीडियो में कोई ऑडियो ट्रैक नहीं है।";
+"EZAudioEditor.VideoUnsupported" = "वह वीडियो प्रारूप समर्थित नहीं है।";
+"EZAudioEditor.VideoImportFailed" = "उस वीडियो से ऑडियो नहीं निकाला जा सका।";
+"EZAudioEditor.ImportCancelled" = "आयात रद्द किया गया।";
+"EZAudioEditor.Cancel" = "रद्द करें";
+"EZAudioEditor.VideoAudioTitle" = "वीडियो ऑडियो";
 
 "EZTTSEdit.NoiseRemoval" = "शोर हटाना";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "केवल शोर वाला ऑडियो चुनकर कैप्चर करें।";

@@ -2904,6 +2904,19 @@
 "EZAudioEditor.NoFX" = "Belum ada suara";
 "EZAudioEditor.Importing" = "Mengimpor…";
 "EZAudioEditor.ImportFailed" = "Tidak dapat mengimpor audio itu.";
+"EZAudioEditor.ImportVideoPhotos" = "Impor Video dari Foto";
+"EZAudioEditor.ImportVideoPhotosDetail" = "Ekstrak audio dari video di rol kamera";
+"EZAudioEditor.ImportVideoFiles" = "Impor Video dari File";
+"EZAudioEditor.ImportVideoFilesDetail" = "Ekstrak audio dari file video";
+"EZAudioEditor.LoadingVideo" = "Memuat video…";
+"EZAudioEditor.ExtractingAudio" = "Mengekstrak audio…";
+"EZAudioEditor.ExtractingAudioPercent" = "Mengekstrak audio… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "Video itu tidak memiliki trek audio.";
+"EZAudioEditor.VideoUnsupported" = "Format video itu tidak didukung.";
+"EZAudioEditor.VideoImportFailed" = "Tidak dapat mengekstrak audio dari video itu.";
+"EZAudioEditor.ImportCancelled" = "Impor dibatalkan.";
+"EZAudioEditor.Cancel" = "Batal";
+"EZAudioEditor.VideoAudioTitle" = "Audio video";
 
 "EZTTSEdit.NoiseRemoval" = "PENGHAPUSAN DERAU";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Pilih audio yang hanya berisi derau, lalu tangkap.";

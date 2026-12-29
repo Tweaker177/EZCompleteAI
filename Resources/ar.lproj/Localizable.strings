@@ -2889,6 +2889,19 @@
 "EZAudioEditor.NoFX" = "لا توجد أصوات بعد";
 "EZAudioEditor.Importing" = "جارٍ الاستيراد…";
 "EZAudioEditor.ImportFailed" = "تعذّر استيراد هذا الصوت.";
+"EZAudioEditor.ImportVideoPhotos" = "استيراد فيديو من الصور";
+"EZAudioEditor.ImportVideoPhotosDetail" = "استخراج الصوت من فيديو في ألبوم الكاميرا";
+"EZAudioEditor.ImportVideoFiles" = "استيراد فيديو من الملفات";
+"EZAudioEditor.ImportVideoFilesDetail" = "استخراج الصوت من ملف فيديو";
+"EZAudioEditor.LoadingVideo" = "جارٍ تحميل الفيديو…";
+"EZAudioEditor.ExtractingAudio" = "جارٍ استخراج الصوت…";
+"EZAudioEditor.ExtractingAudioPercent" = "جارٍ استخراج الصوت… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "لا يحتوي هذا الفيديو على مسار صوتي.";
+"EZAudioEditor.VideoUnsupported" = "تنسيق الفيديو هذا غير مدعوم.";
+"EZAudioEditor.VideoImportFailed" = "تعذّر استخراج الصوت من هذا الفيديو.";
+"EZAudioEditor.ImportCancelled" = "تم إلغاء الاستيراد.";
+"EZAudioEditor.Cancel" = "إلغاء";
+"EZAudioEditor.VideoAudioTitle" = "صوت الفيديو";
 
 "EZTTSEdit.NoiseRemoval" = "إزالة الضوضاء";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "حدد صوتًا يحتوي على ضوضاء فقط ثم التقطه.";

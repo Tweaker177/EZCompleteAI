@@ -2889,6 +2889,19 @@
 "EZAudioEditor.NoFX" = "ยังไม่มีเสียง";
 "EZAudioEditor.Importing" = "กำลังนำเข้า…";
 "EZAudioEditor.ImportFailed" = "นำเข้าเสียงนั้นไม่ได้";
+"EZAudioEditor.ImportVideoPhotos" = "นำเข้าวิดีโอจากรูปภาพ";
+"EZAudioEditor.ImportVideoPhotosDetail" = "แยกเสียงออกจากวิดีโอในม้วนฟิล์ม";
+"EZAudioEditor.ImportVideoFiles" = "นำเข้าวิดีโอจากไฟล์";
+"EZAudioEditor.ImportVideoFilesDetail" = "แยกเสียงออกจากไฟล์วิดีโอ";
+"EZAudioEditor.LoadingVideo" = "กำลังโหลดวิดีโอ…";
+"EZAudioEditor.ExtractingAudio" = "กำลังแยกเสียง…";
+"EZAudioEditor.ExtractingAudioPercent" = "กำลังแยกเสียง… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "วิดีโอนั้นไม่มีแทร็กเสียง";
+"EZAudioEditor.VideoUnsupported" = "รูปแบบวิดีโอนั้นไม่รองรับ";
+"EZAudioEditor.VideoImportFailed" = "แยกเสียงจากวิดีโอนั้นไม่ได้";
+"EZAudioEditor.ImportCancelled" = "ยกเลิกการนำเข้าแล้ว";
+"EZAudioEditor.Cancel" = "ยกเลิก";
+"EZAudioEditor.VideoAudioTitle" = "เสียงจากวิดีโอ";
 
 "EZTTSEdit.NoiseRemoval" = "การลดเสียงรบกวน";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "เลือกเสียงที่มีแต่เสียงรบกวนแล้วจับตัวอย่าง";

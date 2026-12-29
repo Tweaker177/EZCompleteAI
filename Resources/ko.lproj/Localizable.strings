@@ -2904,6 +2904,19 @@
 "EZAudioEditor.NoFX" = "아직 사운드가 없습니다";
 "EZAudioEditor.Importing" = "가져오는 중…";
 "EZAudioEditor.ImportFailed" = "해당 오디오를 가져올 수 없습니다.";
+"EZAudioEditor.ImportVideoPhotos" = "사진에서 동영상 가져오기";
+"EZAudioEditor.ImportVideoPhotosDetail" = "카메라 롤 동영상에서 오디오 추출";
+"EZAudioEditor.ImportVideoFiles" = "파일에서 동영상 가져오기";
+"EZAudioEditor.ImportVideoFilesDetail" = "동영상 파일에서 오디오 추출";
+"EZAudioEditor.LoadingVideo" = "동영상 불러오는 중…";
+"EZAudioEditor.ExtractingAudio" = "오디오 추출 중…";
+"EZAudioEditor.ExtractingAudioPercent" = "오디오 추출 중… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "해당 동영상에는 오디오 트랙이 없습니다.";
+"EZAudioEditor.VideoUnsupported" = "해당 동영상 형식은 지원되지 않습니다.";
+"EZAudioEditor.VideoImportFailed" = "해당 동영상에서 오디오를 추출할 수 없습니다.";
+"EZAudioEditor.ImportCancelled" = "가져오기가 취소되었습니다.";
+"EZAudioEditor.Cancel" = "취소";
+"EZAudioEditor.VideoAudioTitle" = "동영상 오디오";
 
 "EZTTSEdit.NoiseRemoval" = "노이즈 제거";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "노이즈만 있는 부분을 선택해 캡처하세요.";

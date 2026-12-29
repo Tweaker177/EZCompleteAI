@@ -2889,6 +2889,19 @@
 "EZAudioEditor.NoFX" = "暂无声音";
 "EZAudioEditor.Importing" = "正在导入…";
 "EZAudioEditor.ImportFailed" = "无法导入该音频。";
+"EZAudioEditor.ImportVideoPhotos" = "从照片导入视频";
+"EZAudioEditor.ImportVideoPhotosDetail" = "提取相机胶卷视频中的音频";
+"EZAudioEditor.ImportVideoFiles" = "从文件导入视频";
+"EZAudioEditor.ImportVideoFilesDetail" = "提取视频文件中的音频";
+"EZAudioEditor.LoadingVideo" = "正在加载视频…";
+"EZAudioEditor.ExtractingAudio" = "正在提取音频…";
+"EZAudioEditor.ExtractingAudioPercent" = "正在提取音频… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "该视频没有音轨。";
+"EZAudioEditor.VideoUnsupported" = "不支持该视频格式。";
+"EZAudioEditor.VideoImportFailed" = "无法从该视频中提取音频。";
+"EZAudioEditor.ImportCancelled" = "已取消导入。";
+"EZAudioEditor.Cancel" = "取消";
+"EZAudioEditor.VideoAudioTitle" = "视频音频";
 
 "EZTTSEdit.NoiseRemoval" = "降噪";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "选择只有噪声的音频并捕获。";

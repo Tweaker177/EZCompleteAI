@@ -2904,6 +2904,19 @@
 "EZAudioEditor.NoFX" = "Пока нет звуков";
 "EZAudioEditor.Importing" = "Импорт…";
 "EZAudioEditor.ImportFailed" = "Не удалось импортировать это аудио.";
+"EZAudioEditor.ImportVideoPhotos" = "Импортировать видео из «Фото»";
+"EZAudioEditor.ImportVideoPhotosDetail" = "Извлечь аудио из видео в фотоплёнке";
+"EZAudioEditor.ImportVideoFiles" = "Импортировать видео из «Файлов»";
+"EZAudioEditor.ImportVideoFilesDetail" = "Извлечь аудио из видеофайла";
+"EZAudioEditor.LoadingVideo" = "Загрузка видео…";
+"EZAudioEditor.ExtractingAudio" = "Извлечение аудио…";
+"EZAudioEditor.ExtractingAudioPercent" = "Извлечение аудио… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "В этом видео нет аудиодорожки.";
+"EZAudioEditor.VideoUnsupported" = "Этот формат видео не поддерживается.";
+"EZAudioEditor.VideoImportFailed" = "Не удалось извлечь аудио из этого видео.";
+"EZAudioEditor.ImportCancelled" = "Импорт отменён.";
+"EZAudioEditor.Cancel" = "Отмена";
+"EZAudioEditor.VideoAudioTitle" = "Аудио из видео";
 
 "EZTTSEdit.NoiseRemoval" = "УДАЛЕНИЕ ШУМА";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Выберите участок только с шумом и захватите его.";

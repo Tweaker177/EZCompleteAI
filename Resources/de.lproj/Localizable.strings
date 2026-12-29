@@ -2889,6 +2889,19 @@
 "EZAudioEditor.NoFX" = "Noch keine Sounds";
 "EZAudioEditor.Importing" = "Importieren…";
 "EZAudioEditor.ImportFailed" = "Dieses Audio konnte nicht importiert werden.";
+"EZAudioEditor.ImportVideoPhotos" = "Video aus Fotos importieren";
+"EZAudioEditor.ImportVideoPhotosDetail" = "Audio aus einem Video der Fotomediathek extrahieren";
+"EZAudioEditor.ImportVideoFiles" = "Video aus Dateien importieren";
+"EZAudioEditor.ImportVideoFilesDetail" = "Audio aus einer Videodatei extrahieren";
+"EZAudioEditor.LoadingVideo" = "Video wird geladen…";
+"EZAudioEditor.ExtractingAudio" = "Audio wird extrahiert…";
+"EZAudioEditor.ExtractingAudioPercent" = "Audio wird extrahiert… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "Dieses Video hat keine Audiospur.";
+"EZAudioEditor.VideoUnsupported" = "Dieses Videoformat wird nicht unterstützt.";
+"EZAudioEditor.VideoImportFailed" = "Audio konnte aus diesem Video nicht extrahiert werden.";
+"EZAudioEditor.ImportCancelled" = "Import abgebrochen.";
+"EZAudioEditor.Cancel" = "Abbrechen";
+"EZAudioEditor.VideoAudioTitle" = "Video-Audio";
 
 "EZTTSEdit.NoiseRemoval" = "RAUSCHUNTERDRÜCKUNG";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Nur-Rauschen-Audio auswählen und erfassen.";

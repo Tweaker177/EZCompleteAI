@@ -2,9 +2,10 @@
 //  EZAudioEditorViewController.h
 //  EZCompleteUI
 //
-//  Standalone audio editor hub: import audio from Files, or pick a
-//  clip from TTS history / the Sound FX library. Every source opens
-//  in EZTTSClipEditViewController, where edits stay in a recoverable
+//  Standalone audio editor hub: import audio from Files, extract
+//  the audio from a video in Photos or Files, record a new sound,
+//  or pick a clip from TTS history / the Sound FX library. Every
+//  source opens in EZTTSClipEditViewController, where edits stay in a recoverable
 //  draft until Save (Save as New or Overwrite Original). Imported
 //  audio archives into the Sounds library.
 //
