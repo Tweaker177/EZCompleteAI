@@ -716,7 +716,12 @@ static NSString *DMComma(NSInteger v) {
     // sample once with the count-up reveal below, however many
     // pickaxe lines the spin made, so on a flood win it waits out
     // the blackout like the coins instead of playing under it.
-    BOOL pickaxeWin = [self hasPickaxeLine:result[@"reels"] winningLines:result[@"winning_lines"]];
+    BOOL pickaxeWin = [self hasSymbolLine:@"pickaxe" reels:result[@"reels"] winningLines:result[@"winning_lines"]];
+    // A mine cart in a winning payline rolls the supplied cart
+    // sample once with the count-up reveal below, however many
+    // cart lines the spin made, so on a flood win it waits out
+    // the blackout like the coins instead of playing under it.
+    BOOL cartWin = [self hasSymbolLine:@"minecart" reels:result[@"reels"] winningLines:result[@"winning_lines"]];
     if (awarded) {
         // With a flood, brainrot-theme2 takes over for the celebration
         // and the bonus song resumes when it ends; without one the
@@ -779,6 +784,7 @@ static NSString *DMComma(NSInteger v) {
         if (payout > 0) [self playSound:@"coins" loop:NO volume:.7];
         if (dynamiteCannon) [self playSound:@"cannon" loop:NO volume:.9];
         if (pickaxeWin) [self playSound:@"pickaxe" loop:NO volume:.8];
+        if (cartWin) [self playSound:@"cart" loop:NO volume:.9];
         if (flood) [BRSlotCelebration celebrateBigWinInView:self.view payout:payout totalBet:bet];
         if (awarded) [self showCountUp:[NSString stringWithFormat:DMString(@"BRSlot.Diamond.BonusTitle", @"%ld FREE SPINS"), (long)awarded] amount:payout];
         else if (payout > 0)
@@ -901,16 +907,17 @@ static NSString *DMComma(NSInteger v) {
     return NO;
 }
 
-// Whether a pickaxe took part in a winning payline: the line names
-// the pickaxe as its symbol, or a pickaxe tile sits in the line's own
-// cells. A pickaxe that merely landed on the board without a line
-// through it does not ring.
-- (BOOL)hasPickaxeLine:(id)reels winningLines:(id)payload {
+// Whether a symbol took part in a winning payline: the line names
+// it as its symbol, or one of its tiles sits in the line's own
+// cells. A tile that merely landed on the board without a line
+// through it does not count. A line completed by dynamite wilds
+// still names the symbol it paid as, so it counts too.
+- (BOOL)hasSymbolLine:(NSString *)symbol reels:(id)reels winningLines:(id)payload {
     if (![reels isKindOfClass:NSArray.class] || [reels count] != (NSUInteger)kDMReels ||
         ![payload isKindOfClass:NSArray.class]) return NO;
     for (id win in payload) {
         if (![win isKindOfClass:NSDictionary.class]) continue;
-        if ([win[@"symbol"] isEqual:@"pickaxe"]) return YES;
+        if ([win[@"symbol"] isEqual:symbol]) return YES;
         if (![win[@"cells"] isKindOfClass:NSArray.class]) continue;
         for (id cell in win[@"cells"]) {
             if (![cell isKindOfClass:NSArray.class] || [cell count] != 2) continue;
@@ -918,7 +925,7 @@ static NSString *DMComma(NSInteger v) {
             if (col < 0 || col >= kDMReels || row < 0 || row >= kDMHeights[col] ||
                 ![reels[col] isKindOfClass:NSArray.class] ||
                 row >= (NSInteger)[reels[col] count]) continue;
-            if ([reels[col][row] isEqual:@"pickaxe"]) return YES;
+            if ([reels[col][row] isEqual:symbol]) return YES;
         }
     }
     return NO;
@@ -1322,7 +1329,7 @@ static NSString *DMComma(NSInteger v) {
     self.themeLoading = [NSMutableSet set];
     // "cannon" resolves through the pb_ prefix to Plunder Bay's
     // pb_cannon sample, the same file that machine fires.
-    for (NSString *name in @[@"whoosh", @"slot_reels", @"reel_stop", @"boom", @"bells", @"coins", @"bonus_song", @"cannon", @"pickaxe"]) {
+    for (NSString *name in @[@"whoosh", @"slot_reels", @"reel_stop", @"boom", @"bells", @"coins", @"bonus_song", @"cannon", @"pickaxe", @"cart"]) {
         NSURL *url = nil;
         for (NSString *prefix in @[@"dm_", @"pb_"]) {
             for (NSString *ext in @[@"mp3", @"caf"]) {
@@ -1332,8 +1339,9 @@ static NSString *DMComma(NSInteger v) {
             }
         }
         // Sounds with no bundled audio file ride as base64 text
-        // (dm_pickaxe.mp3.b64 is the supplied pickaxe sample exactly
-        // as sent, untrimmed and at its original pitch) and decode
+        // (dm_pickaxe.mp3.b64 and dm_cart.mp3.b64 are the supplied
+        // samples exactly as sent, untrimmed and at their original
+        // pitch) and decode
         // here; the player then behaves like every other sound.
         NSData *data = nil;
         if (!url) {
