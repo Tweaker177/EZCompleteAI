@@ -1132,7 +1132,7 @@
 
     - (void)refreshGitHubButton {
         __weak typeof(self) weakSelf = self;
-        [[EZGitHubService sharedService] fetchStatusWithCompletion:^(BOOL connected, NSString *login, BOOL allowWrites, NSError *error) {
+        [[EZGitHubService sharedService] fetchStatusWithCompletion:^(BOOL connected, NSString *login, BOOL allowWrites, NSString *tokenState, NSString *tokenExpiresAt, NSError *error) {
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf || error) return;
             [strongSelf.githubButton setTitle:(connected ? NSLocalizedString(@"EZSettings.ManageGithub", nil) : NSLocalizedString(@"EZSettings.ConnectGithub", nil))
