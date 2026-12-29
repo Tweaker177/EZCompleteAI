@@ -1232,6 +1232,7 @@
 "EZDubbing.VideoRebuildFailedPlayingTheDubbed" = "동영상 재구성에 실패했습니다 — 대신 더빙된 오디오를 재생합니다.";
 "EZRewards.Rewards" = "보상";
 "EZRewards.Coins" = "%@코인";
+"EZRewards.Snowflakes" = "%@ 눈송이";
 "EZRewards.LdGivingLikePack" = "%ld 좋아요 주기 팩%@";
 "EZRewards.LdReceivingLikePack" = "%ld 좋아요 받기 팩%@";
 "EZRewards.ForLdMin" = "%@(%ld분 동안)";

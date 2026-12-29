@@ -1232,6 +1232,7 @@
 "EZDubbing.VideoRebuildFailedPlayingTheDubbed" = "Video yeniden oluşturma başarısız — bunun yerine dublajlı ses çalınıyor.";
 "EZRewards.Rewards" = "Ödüller";
 "EZRewards.Coins" = "%@ coin";
+"EZRewards.Snowflakes" = "%@ kar tanesi";
 "EZRewards.LdGivingLikePack" = "%ld verme beğeni paketi%@";
 "EZRewards.LdReceivingLikePack" = "%ld alma beğeni paketi%@";
 "EZRewards.ForLdMin" = "%@ / %ld dk.";

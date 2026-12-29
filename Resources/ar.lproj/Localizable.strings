@@ -1217,6 +1217,7 @@
 "EZDubbing.VideoRebuildFailedPlayingTheDubbed" = "فشلت إعادة بناء الفيديو — سيتم تشغيل الصوت المدبلج بدلًا من ذلك.";
 "EZRewards.Rewards" = "المكافآت";
 "EZRewards.Coins" = "%@ عملة";
+"EZRewards.Snowflakes" = "%@ ندف ثلج";
 "EZRewards.LdGivingLikePack" = "%ld حزمة إعجاب للإعطاء%@";
 "EZRewards.LdReceivingLikePack" = "%ld حزمة إعجاب للتلقي%@";
 "EZRewards.ForLdMin" = "%@ لمدة %ld دقيقة";

@@ -1232,6 +1232,7 @@
 "EZDubbing.VideoRebuildFailedPlayingTheDubbed" = "影片重建失敗 — 改為播放配音音訊。";
 "EZRewards.Rewards" = "獎勵";
 "EZRewards.Coins" = "%@ 金幣";
+"EZRewards.Snowflakes" = "%@ 雪花";
 "EZRewards.LdGivingLikePack" = "%ld 個贈送按讚包%@";
 "EZRewards.LdReceivingLikePack" = "%ld 個接收按讚包%@";
 "EZRewards.ForLdMin" = "%@，持續 %ld 分鐘";

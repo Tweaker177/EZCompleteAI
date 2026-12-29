@@ -1217,6 +1217,7 @@
 "EZDubbing.VideoRebuildFailedPlayingTheDubbed" = "Video-Neuerstellung fehlgeschlagen – stattdessen wird das synchronisierte Audio abgespielt.";
 "EZRewards.Rewards" = "Belohnungen";
 "EZRewards.Coins" = "%@ Coins";
+"EZRewards.Snowflakes" = "%@ Schneeflocken";
 "EZRewards.LdGivingLikePack" = "%ld Like-Paket zum Verschenken%@";
 "EZRewards.LdReceivingLikePack" = "%ld Like-Paket zum Erhalten%@";
 "EZRewards.ForLdMin" = "%@ für %ld Min.";

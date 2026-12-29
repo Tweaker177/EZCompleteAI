@@ -1217,6 +1217,7 @@
 "EZDubbing.VideoRebuildFailedPlayingTheDubbed" = "動画の再構築に失敗しました — 代わりに吹き替え音声を再生します。";
 "EZRewards.Rewards" = "報酬";
 "EZRewards.Coins" = "%@ コイン";
+"EZRewards.Snowflakes" = "%@ 雪の結晶";
 "EZRewards.LdGivingLikePack" = "%ld いいねギフトパック%@";
 "EZRewards.LdReceivingLikePack" = "%ld いいね受取パック%@";
 "EZRewards.ForLdMin" = "%@（%ld分間）";

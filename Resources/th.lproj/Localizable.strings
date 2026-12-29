@@ -1217,6 +1217,7 @@
 "EZDubbing.VideoRebuildFailedPlayingTheDubbed" = "การสร้างวิดีโอใหม่ล้มเหลว — กำลังเล่นเสียงที่พากย์แทน";
 "EZRewards.Rewards" = "รางวัล";
 "EZRewards.Coins" = "%@ เหรียญ";
+"EZRewards.Snowflakes" = "%@ เกล็ดหิมะ";
 "EZRewards.LdGivingLikePack" = "แพ็กไลก์สำหรับให้ %ld แพ็ก%@";
 "EZRewards.LdReceivingLikePack" = "แพ็กไลก์สำหรับรับ %ld แพ็ก%@";
 "EZRewards.ForLdMin" = "%@ เป็นเวลา %ld นาที";
