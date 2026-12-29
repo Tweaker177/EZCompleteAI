@@ -15,6 +15,7 @@
 #import <Accelerate/Accelerate.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <Speech/Speech.h>
+#import <float.h>
 
 static NSString *EZCG(NSString *key, NSString *fallback) {
     return NSLocalizedStringWithDefaultValue(key, nil, [NSBundle mainBundle], fallback, nil);
@@ -387,6 +388,9 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, strong) UILabel *nowChordLabel;
 @property (nonatomic, strong) UITextView *guideView;
+@property (nonatomic, strong) UIButton *guideLockButton;
+@property (nonatomic, assign) BOOL guideEditing;
+@property (nonatomic, copy) NSString *customGuideText;
 @property (nonatomic, strong) UITextView *lyricsInput;
 @property (nonatomic, strong) UIButton *instrumentButton;
 @property (nonatomic, assign) NSInteger selectedInstrument;
@@ -877,7 +881,24 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     [self.stack addArrangedSubview:keyRow];
     [self keyChanged];
 
+    UIStackView *guideHeader = [self rowStack];
+    UILabel *guideHeaderLabel = [[UILabel alloc] init];
+    guideHeaderLabel.text = EZCG(@"EZChordGuide.GuideOutput", @"Musical guide");
+    guideHeaderLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    guideHeaderLabel.textColor = [EZTheme primaryTextColor];
+    [guideHeader addArrangedSubview:guideHeaderLabel];
+    [guideHeader addArrangedSubview:[[UIView alloc] init]];
+    self.guideLockButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.guideLockButton.tintColor = [EZTheme goldColor];
+    self.guideLockButton.accessibilityLabel = EZCG(@"EZChordGuide.UnlockGuide", @"Unlock guide for editing");
+    [self.guideLockButton setImage:[UIImage systemImageNamed:@"lock.fill"] forState:UIControlStateNormal];
+    [self.guideLockButton addTarget:self action:@selector(toggleGuideEditing)
+                   forControlEvents:UIControlEventTouchUpInside];
+    [guideHeader addArrangedSubview:self.guideLockButton];
+    [self.stack addArrangedSubview:guideHeader];
+
     self.guideView = [[UITextView alloc] init];
+    self.guideView.delegate = self;
     self.guideView.editable = NO;
     self.guideView.backgroundColor = [EZTheme cardColor];
     self.guideView.textColor = [EZTheme primaryTextColor];
@@ -1612,8 +1633,89 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     });
 }
 
+- (NSArray<NSDictionary *> *)segmentsApplyingRepeatedVersePrior:(NSArray<NSDictionary *> *)sourceSegments {
+    if (sourceSegments.count < 4 || self.lyricLines.count < 4) return sourceSegments;
+
+    NSMutableArray<NSDictionary *> *headers = [NSMutableArray array];
+    for (NSDictionary *line in self.lyricLines) {
+        NSString *text = [line[@"text"] isKindOfClass:[NSString class]]
+            ? [line[@"text"] stringByTrimmingCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
+        if (text.length < 3 || ![text hasPrefix:@"["] || ![text hasSuffix:@"]"]) continue;
+        NSString *label = [[text substringWithRange:NSMakeRange(1, text.length - 2)] lowercaseString];
+        if ([label rangeOfString:@"verse"].location == NSNotFound) continue;
+        [headers addObject:@{@"label": label, @"start": line[@"start"] ?: @0}];
+    }
+    if (headers.count < 2) return sourceSegments;
+
+    NSDictionary *verseOne = nil;
+    NSDictionary *verseTwo = nil;
+    for (NSDictionary *header in headers) {
+        NSString *label = header[@"label"];
+        BOOL isFirst = [label rangeOfString:@"1"].location != NSNotFound ||
+            [label rangeOfString:@"one"].location != NSNotFound;
+        BOOL isSecond = [label rangeOfString:@"2"].location != NSNotFound ||
+            [label rangeOfString:@"two"].location != NSNotFound;
+        if (isFirst && !verseOne) verseOne = header;
+        if (isSecond && !verseTwo) verseTwo = header;
+    }
+    if (!verseOne || !verseTwo) {
+        verseOne = headers.firstObject;
+        verseTwo = headers[1];
+    }
+    double firstStart = [verseOne[@"start"] doubleValue];
+    double secondStart = [verseTwo[@"start"] doubleValue];
+    if (secondStart <= firstStart) return sourceSegments;
+    double firstEnd = DBL_MAX;
+    double secondEnd = self.duration > 0 ? self.duration : DBL_MAX;
+    for (NSDictionary *header in headers) {
+        double t = [header[@"start"] doubleValue];
+        if (t > firstStart + 0.01) firstEnd = MIN(firstEnd, t);
+        if (t > secondStart + 0.01) secondEnd = MIN(secondEnd, t);
+    }
+    if (firstEnd <= firstStart || secondEnd <= secondStart) return sourceSegments;
+
+    NSMutableArray<NSNumber *> *firstIndices = [NSMutableArray array];
+    NSMutableArray<NSNumber *> *secondIndices = [NSMutableArray array];
+    for (NSUInteger i = 0; i < sourceSegments.count; i++) {
+        NSDictionary *segment = sourceSegments[i];
+        double t = [segment[@"start"] doubleValue];
+        if (t >= firstStart && t < firstEnd) [firstIndices addObject:@(i)];
+        if (t >= secondStart && t < secondEnd) [secondIndices addObject:@(i)];
+    }
+    if (firstIndices.count < 2 || firstIndices.count != secondIndices.count ||
+        firstIndices.count > 32) return sourceSegments;
+
+    NSMutableArray<NSDictionary *> *corrected = [sourceSegments mutableCopy];
+    for (NSUInteger i = 0; i < firstIndices.count; i++) {
+        NSUInteger firstIndex = firstIndices[i].unsignedIntegerValue;
+        NSUInteger secondIndex = secondIndices[i].unsignedIntegerValue;
+        NSDictionary *first = sourceSegments[firstIndex];
+        NSDictionary *second = sourceSegments[secondIndex];
+        NSInteger firstRoot = [first[@"root"] integerValue];
+        NSInteger firstQuality = [first[@"quality"] integerValue];
+        if (firstRoot == [second[@"root"] integerValue] &&
+            firstQuality == [second[@"quality"] integerValue]) continue;
+        double firstConfidence = [first[@"confidence"] doubleValue];
+        double secondConfidence = [second[@"confidence"] doubleValue];
+        if (secondConfidence > firstConfidence + 0.12) continue;
+        NSMutableDictionary *replacement = [second mutableCopy];
+        replacement[@"root"] = @(firstRoot);
+        replacement[@"quality"] = @(firstQuality);
+        replacement[@"progressionPrior"] = @YES;
+        corrected[secondIndex] = replacement;
+    }
+    return corrected;
+}
+
 - (void)finishGuide {
     self.analyzing = NO;
+    self.customGuideText = nil;
+    self.guideEditing = NO;
+    self.guideView.editable = NO;
+    [self.guideView resignFirstResponder];
+    [self updateGuideLockButton];
+    self.segments = [self segmentsApplyingRepeatedVersePrior:self.segments];
     self.statusLabel.text = EZCG(@"EZChordGuide.Done",
         @"Guide ready. Chord detection is a prototype — trust your ear where it disagrees.");
     [self rebuildGuide];
@@ -3192,6 +3294,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 }
 
 - (NSString *)guideText {
+    if (self.customGuideText.length) return self.customGuideText;
     if (!self.segments.count) return @"";
     NSString *song = self.songField.text.length ? self.songField.text
         : EZCG(@"EZChordGuide.Untitled", @"Untitled Song");
@@ -3385,8 +3488,45 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         @"Practice: add 9ths/13ths and inversions; anticipate changes by an eighth note.");
 }
 
+- (void)updateGuideLockButton {
+    BOOL unlocked = self.guideEditing;
+    NSString *symbol = unlocked ? @"lock.open" : @"lock.fill";
+    NSString *label = unlocked
+        ? EZCG(@"EZChordGuide.LockGuide", @"Lock guide and save edits")
+        : EZCG(@"EZChordGuide.UnlockGuide", @"Unlock guide for editing");
+    [self.guideLockButton setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
+    self.guideLockButton.accessibilityLabel = label;
+    self.guideLockButton.accessibilityHint = label;
+}
+
+- (void)toggleGuideEditing {
+    if (!self.segments.count) return;
+    if (self.guideEditing) {
+        [self.guideView resignFirstResponder];
+        self.customGuideText = self.guideView.text ?: @"";
+        self.guideEditing = NO;
+        self.guideView.editable = NO;
+        [self updateGuideLockButton];
+        [self scheduleHistorySave];
+        self.statusLabel.text = EZCG(@"EZChordGuide.EditsLocked", @"Guide edits locked and saved.");
+        return;
+    }
+    self.guideEditing = YES;
+    self.guideView.editable = YES;
+    [self updateGuideLockButton];
+    [self.guideView becomeFirstResponder];
+    self.statusLabel.text = EZCG(@"EZChordGuide.Editing", @"Editing guide. Tap the lock when finished.");
+}
+
+- (void)textViewDidChange:(UITextView *)textView {
+    if (textView != self.guideView || !self.guideEditing) return;
+    self.customGuideText = textView.text ?: @"";
+}
+
 - (void)rebuildGuide {
-    self.guideView.text = [self guideText];
+    self.guideView.text = self.customGuideText.length
+        ? self.customGuideText : [self guideText];
+    [self updateGuideLockButton];
 }
 
 - (void)settingsChanged {
@@ -4815,6 +4955,8 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                       [raw[@"whisper"] boolValue]),
         @"segments": segments,
         @"lyricLines": lyricLines,
+        @"customGuideText": [raw[@"customGuideText"] isKindOfClass:[NSString class]]
+            ? raw[@"customGuideText"] : @"",
         // Guides saved before this flag existed have no vocal-
         // timing evidence on record, so they do not get an
         // intro label until they are analyzed again.
@@ -4953,6 +5095,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         @"whisper": @(self.whisperSwitch.isOn),
         @"segments": [self.segments copy],
         @"lyricLines": self.lyricLines ? [self.lyricLines copy] : @[],
+        @"customGuideText": self.customGuideText ?: @"",
         @"lyricTimingAnchored": @(self.lyricTimingAnchored),
         @"audioFileName": audioFileName,
     } mutableCopy];
@@ -5415,6 +5558,10 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     [self keyChanged];
     self.segments = guide[@"segments"];
     self.lyricLines = guide[@"lyricLines"];
+    self.customGuideText = [guide[@"customGuideText"] isKindOfClass:[NSString class]]
+        ? guide[@"customGuideText"] : nil;
+    self.guideEditing = NO;
+    self.guideView.editable = NO;
     self.lyricTimingAnchored = [guide[@"lyricTimingAnchored"] boolValue];
     self.whisperSwitch.on = !self.lyricsInput.text.length &&
         !self.lyricLines.count && [guide[@"whisper"] boolValue];
