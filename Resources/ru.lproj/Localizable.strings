@@ -2321,6 +2321,7 @@
 "EZRewards.Boosts" = "БУСТЫ";
 "EZRewards.TasksTierLd" = "ЗАДАНИЯ  ·  УРОВЕНЬ %ld";
 "EZRewards.Tasks" = "ЗАДАНИЯ";
+"EZRewards.Give10Likes" = "Поставь 10 лайков";
 "EZShareTrim.TrimClip" = "Обрезать клип";
 "EZShareTrim.CouldnTTrimClip" = "Не удалось обрезать клип";
 "EZShareTrim.ThatClipSAudioCouldNot" = "Аудио этого клипа не удалось прочитать.";

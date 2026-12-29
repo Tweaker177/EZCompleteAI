@@ -2308,6 +2308,7 @@
 "EZRewards.Boosts" = "BOOSTS";
 "EZRewards.TasksTierLd" = "TÂCHES  ·  NIVEAU %ld";
 "EZRewards.Tasks" = "TÂCHES";
+"EZRewards.Give10Likes" = "Donne 10 mentions J’aime";
 "EZShareTrim.TrimClip" = "Rogner le clip";
 "EZShareTrim.CouldnTTrimClip" = "Impossible de rogner le clip";
 "EZShareTrim.ThatClipSAudioCouldNot" = "L'audio de ce clip n'a pas pu être lu.";

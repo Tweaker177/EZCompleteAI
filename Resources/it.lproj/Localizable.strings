@@ -2306,6 +2306,7 @@
 "EZRewards.Boosts" = "BOOST";
 "EZRewards.TasksTierLd" = "ATTIVITÀ  ·  LIVELLO %ld";
 "EZRewards.Tasks" = "ATTIVITÀ";
+"EZRewards.Give10Likes" = "Metti 10 Mi piace";
 "EZShareTrim.TrimClip" = "Taglia clip";
 "EZShareTrim.CouldnTTrimClip" = "Impossibile tagliare la clip";
 "EZShareTrim.ThatClipSAudioCouldNot" = "L'audio di quella clip non è stato letto.";

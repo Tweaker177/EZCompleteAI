@@ -2306,6 +2306,7 @@
 "EZRewards.Boosts" = "บูสต์";
 "EZRewards.TasksTierLd" = "ภารกิจ  ·  ระดับ %ld";
 "EZRewards.Tasks" = "ภารกิจ";
+"EZRewards.Give10Likes" = "กดถูกใจ 10 ครั้ง";
 "EZShareTrim.TrimClip" = "ตัดคลิป";
 "EZShareTrim.CouldnTTrimClip" = "ตัดคลิปไม่ได้";
 "EZShareTrim.ThatClipSAudioCouldNot" = "อ่านเสียงของคลิปนั้นไม่ได้";

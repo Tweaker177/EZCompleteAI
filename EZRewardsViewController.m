@@ -469,7 +469,10 @@ static NSDate *RVParseDate(NSString *s) {
     top.axis = UILayoutConstraintAxisHorizontal;
     top.spacing = 8;
     top.alignment = UIStackViewAlignmentFirstBaseline;
-    UILabel *title = [self labelWithText:RVString(task[@"title"]) size:15 weight:UIFontWeightSemibold
+    NSString *taskTitle = [RVString(task[@"id"]) isEqualToString:@"likes10"]
+        ? NSLocalizedStringWithDefaultValue(@"EZRewards.Give10Likes", nil, NSBundle.mainBundle, @"Give 10 likes", nil)
+        : RVString(task[@"title"]);
+    UILabel *title = [self labelWithText:taskTitle size:15 weight:UIFontWeightSemibold
                                    color:claimed ? EZTheme.secondaryTextColor : EZTheme.primaryTextColor];
     UILabel *count = [self labelWithText:[NSString stringWithFormat:@"%@ / %@", RVFormat(progress), RVFormat(target)]
                                     size:13 weight:UIFontWeightMedium color:EZTheme.secondaryTextColor];

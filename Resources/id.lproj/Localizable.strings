@@ -2321,6 +2321,7 @@
 "EZRewards.Boosts" = "BOOST";
 "EZRewards.TasksTierLd" = "TUGAS  ·  TINGKAT %ld";
 "EZRewards.Tasks" = "TUGAS";
+"EZRewards.Give10Likes" = "Berikan 10 suka";
 "EZShareTrim.TrimClip" = "Potong Klip";
 "EZShareTrim.CouldnTTrimClip" = "Tidak dapat memotong klip";
 "EZShareTrim.ThatClipSAudioCouldNot" = "Audio klip itu tidak dapat dibaca.";

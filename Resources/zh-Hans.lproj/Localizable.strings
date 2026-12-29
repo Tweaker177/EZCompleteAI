@@ -2306,6 +2306,7 @@
 "EZRewards.Boosts" = "加成";
 "EZRewards.TasksTierLd" = "任务  ·  等级 %ld";
 "EZRewards.Tasks" = "任务";
+"EZRewards.Give10Likes" = "送出 10 个赞";
 "EZShareTrim.TrimClip" = "修剪片段";
 "EZShareTrim.CouldnTTrimClip" = "无法修剪片段";
 "EZShareTrim.ThatClipSAudioCouldNot" = "该片段的音频无法读取。";

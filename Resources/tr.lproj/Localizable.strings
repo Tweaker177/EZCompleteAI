@@ -2321,6 +2321,7 @@
 "EZRewards.Boosts" = "BOOSTLAR";
 "EZRewards.TasksTierLd" = "GÖREVLER  ·  KADEME %ld";
 "EZRewards.Tasks" = "GÖREVLER";
+"EZRewards.Give10Likes" = "10 beğeni ver";
 "EZShareTrim.TrimClip" = "Klibi Kırp";
 "EZShareTrim.CouldnTTrimClip" = "Klip kırpılamadı";
 "EZShareTrim.ThatClipSAudioCouldNot" = "Bu klibin sesi okunamadı.";

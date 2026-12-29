@@ -2321,6 +2321,7 @@
 "EZRewards.Boosts" = "부스트";
 "EZRewards.TasksTierLd" = "작업  ·  티어 %ld";
 "EZRewards.Tasks" = "작업";
+"EZRewards.Give10Likes" = "좋아요 10개 보내기";
 "EZShareTrim.TrimClip" = "클립 다듬기";
 "EZShareTrim.CouldnTTrimClip" = "클립을 다듬을 수 없음";
 "EZShareTrim.ThatClipSAudioCouldNot" = "그 클립의 오디오를 읽을 수 없었습니다.";
