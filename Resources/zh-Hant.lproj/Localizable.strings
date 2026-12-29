@@ -3217,6 +3217,11 @@
 "EZChordGuide.IntroRepeat" = "前奏 — 把這些和弦彈 %ld 遍：%@";
 "EZChordGuide.IntroChords" = "前奏：%@";
 "EZChordGuide.AligningLyrics" = "正在對齊歌詞…";
+"EZChordGuide.GuideOutput" = "音樂指南";
+"EZChordGuide.UnlockGuide" = "解鎖指南以進行編輯";
+"EZChordGuide.LockGuide" = "鎖定指南並儲存編輯";
+"EZChordGuide.Editing" = "正在編輯指南。完成後點按鎖圖示。";
+"EZChordGuide.EditsLockedPending" = "指南已鎖定。";
 "BRSlot.NR.Pays.VIP" = "\n• VIP — 每線最高 275（每次旋轉 2,475），線路賠付比普通機器更豐厚：每條線路的獎金都會在上表數值的基礎上上調，而硝基計量表仍賠付總投注的 4–5 倍。";
 "BRSlot.Picker.VIP.CheckingDetail" = "正在檢查您的 VIP 積分…";
 "BRSlot.Picker.VIP.CheckingTitle" = "正在檢查您的 VIP 積分";

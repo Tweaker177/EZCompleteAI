@@ -3202,6 +3202,11 @@
 "EZChordGuide.IntroRepeat" = "イントロ — このコードを%ld回弾く: %@";
 "EZChordGuide.IntroChords" = "イントロ: %@";
 "EZChordGuide.AligningLyrics" = "歌詞を合わせています…";
+"EZChordGuide.GuideOutput" = "音楽ガイド";
+"EZChordGuide.UnlockGuide" = "編集のためにガイドのロックを解除";
+"EZChordGuide.LockGuide" = "ガイドをロックして編集を保存";
+"EZChordGuide.Editing" = "ガイドを編集中です。終わったらロックをタップしてください。";
+"EZChordGuide.EditsLockedPending" = "ガイドをロックしました。";
 "BRSlot.NR.Pays.VIP" = "\n• VIP — 1ライン最大275（1スピン2,475）、通常マシンより高いラインペイ：すべてのライン勝利は上表の値から上乗せされ、ニトロメーターは引き続き総ベットの4〜5倍を支払います。";
 "BRSlot.Picker.VIP.CheckingDetail" = "VIPポイントを確認中…";
 "BRSlot.Picker.VIP.CheckingTitle" = "VIPポイントを確認中";

@@ -658,6 +658,10 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
 - (void)silenceEffects {
     [self.rollNode stop];
     self.rollLevel = 0;
+    // The roll is gone, so its duck goes with it; otherwise the
+    // theme comes back at ducked volume after a background,
+    // interruption or configuration change.
+    [self duckTheme:NO];
     for (AVAudioPlayerNode *node in self.voices) [node stop];
     [self stopAnimalCalls];
 }
@@ -743,6 +747,9 @@ static AVAudioPCMBuffer *RenderStamp(AVAudioFormat *fmt) {
 - (void)startDrumRollLevel:(NSInteger)level {
     if (!BRSlotSoundEnabled()) return;
     level = MAX(1, MIN(3, level));
+    // Same level already rolling: restarting would reset the loop
+    // phase on every reel for no change in sound.
+    if (level == self.rollLevel && self.rollNode.isPlaying) return;
     AVAudioPCMBuffer *buffer = self.buffers[[NSString stringWithFormat:@"roll%ld", (long)level]];
     if (!self.ready || self.inBackground || !buffer || !self.engine.isRunning) return;
     self.rollLevel = level;

@@ -3202,6 +3202,11 @@
 "EZChordGuide.IntroRepeat" = "อินโทร — เล่นคอร์ดเหล่านี้ %ld ครั้ง: %@";
 "EZChordGuide.IntroChords" = "อินโทร: %@";
 "EZChordGuide.AligningLyrics" = "กำลังจัดเนื้อเพลงให้ตรง…";
+"EZChordGuide.GuideOutput" = "คู่มือดนตรี";
+"EZChordGuide.UnlockGuide" = "ปลดล็อกคู่มือเพื่อแก้ไข";
+"EZChordGuide.LockGuide" = "ล็อกคู่มือและบันทึกการแก้ไข";
+"EZChordGuide.Editing" = "กำลังแก้ไขคู่มือ แตะที่ล็อกเมื่อเสร็จ";
+"EZChordGuide.EditsLockedPending" = "ล็อกคู่มือแล้ว";
 "BRSlot.NR.Pays.VIP" = "\n• VIP — เดิมพันสูงสุด 275 ต่อไลน์ (2,475 ต่อสปิน) และจ่ายไลน์มากกว่เครื่องปกติ: รางวัลทุกไลน์จะเพิ่มขึ้นจากค่าในตารางด้านบน ขณะที่มิเตอร์ไนโตรยังคงจ่าย 4–5 เท่าของเดิมพันทั้งหมด";
 "BRSlot.Picker.VIP.CheckingDetail" = "กำลังตรวจสอบคะแนน VIP ของคุณ…";
 "BRSlot.Picker.VIP.CheckingTitle" = "กำลังตรวจสอบคะแนน VIP ของคุณ";
