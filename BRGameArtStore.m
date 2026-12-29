@@ -155,7 +155,7 @@ static NSString * const BRGameArtBaseURL = @"https://spuoimtqofhbdzosrbng.supaba
         NSArray<NSString *> *names = @[
         @"blackjack", @"cardback", @"classic", @"diamond-backdrop", @"diamond-diamond", @"diamond-emerald",
         @"diamond-gold", @"diamond-lantern", @"diamond-minecart", @"diamond-pickaxe", @"diamond-ruby",
-        @"diamond-sapphire", @"diamond-scatter", @"diamond-wild", @"diamond", @"foundry", @"gat", @"mandarin",
+        @"diamond-sapphire", @"diamond-scatter-crystal", @"diamond-wild", @"diamond", @"foundry", @"gat", @"mandarin",
         @"nitro-car", @"nitro-cone", @"nitro-flag", @"nitro-fuel", @"nitro-helmet", @"nitro-nitro", @"nitro-speedo",
         @"nitro-tire", @"nitro-trophy", @"nitro-wrench", @"nitro", @"penguin-chick", @"penguin-cocoa",
         @"penguin-egg", @"penguin-emperor", @"penguin-fish", @"penguin-igloo", @"penguin-seal", @"penguin-snowflake",

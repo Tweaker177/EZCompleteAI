@@ -108,7 +108,13 @@ static NSString *DMComma(NSInteger v) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{ cache = [NSMutableDictionary dictionary]; });
     if (cache[symbol]) return cache[symbol];
-    UIImage *image = [self bundledArtNamed:[@"diamond-" stringByAppendingString:symbol]]
+    // The scatter tile carries a distinct art name so installs that
+    // cached the old mine-shaft tile under Caches/GameArt pick up
+    // the crystal mine entrance instead of serving the stale copy.
+    NSString *artName = [symbol isEqualToString:@"scatter"]
+        ? @"diamond-scatter-crystal"
+        : [@"diamond-" stringByAppendingString:symbol];
+    UIImage *image = [self bundledArtNamed:artName]
         ?: [UIImage imageNamed:[@"mine_" stringByAppendingString:symbol]];
     if (image) {
         cache[symbol] = image;
