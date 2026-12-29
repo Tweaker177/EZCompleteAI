@@ -266,6 +266,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 @property (nonatomic, strong) UIButton *guideLockButton;
 @property (nonatomic, assign) BOOL guideEditing;
 @property (nonatomic, copy) NSString *customGuideText;
+@property (nonatomic, assign) NSInteger customGuideTextTranspose;
 @property (nonatomic, strong) UITextView *lyricsInput;
 @property (nonatomic, strong) UIButton *instrumentButton;
 @property (nonatomic, assign) NSInteger selectedInstrument;
@@ -873,6 +874,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         [self scheduleHistorySave];
     } else if (textView == self.guideView && self.guideEditing) {
         self.customGuideText = textView.text ?: @"";
+        self.customGuideTextTranspose = [self transpose];
         [self scheduleHistorySave];
     }
 }
@@ -931,6 +933,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     self.duration = 0;
     self.playbackDuration = 0;
     self.customGuideText = nil;
+    self.customGuideTextTranspose = [self transpose];
     self.guideEditing = NO;
     [self.guideView resignFirstResponder];
     self.guideView.editable = NO;
@@ -3146,8 +3149,63 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     }
 }
 
+- (NSString *)guideTextByTransposingChordSymbols:(NSString *)text semitones:(NSInteger)semitones {
+    if (!text.length || semitones == 0) return text ?: @"";
+    NSArray<NSString *> *notes = EZNoteNames();
+    NSMutableSet<NSString *> *knownChords = [NSMutableSet set];
+    for (NSDictionary *segment in self.segments) {
+        [knownChords addObject:[self chordNameRoot:[segment[@"root"] integerValue]
+                                          quality:[segment[@"quality"] integerValue]]];
+    }
+    NSString *pattern = @"(?<![A-Za-z0-9])([A-G])([#b]?)(maj7|m7|sus4|dim|aug|7|m)?(?:/([A-G])([#b]?))?(?![A-Za-z0-9])";
+    NSRegularExpression *regex = [NSRegularExpression regularExpressionWithPattern:pattern options:0 error:nil];
+    NSArray<NSTextCheckingResult *> *matches = [regex matchesInString:text options:0 range:NSMakeRange(0, text.length)];
+    NSMutableString *result = [text mutableCopy];
+    for (NSTextCheckingResult *match in matches.reverseObjectEnumerator) {
+        NSString *root = [text substringWithRange:[match rangeAtIndex:1]];
+        NSString *accidental = [text substringWithRange:[match rangeAtIndex:2]];
+        NSRange qualityRange = [match rangeAtIndex:3];
+        NSString *quality = qualityRange.location == NSNotFound ? @"" : [text substringWithRange:qualityRange];
+        NSString *original = [root stringByAppendingFormat:@"%@%@", accidental, quality];
+        if (!quality.length && ![knownChords containsObject:original]) continue;
+        NSInteger pitch = 0;
+        switch ([root characterAtIndex:0]) {
+            case 'C': pitch=0; break; case 'D': pitch=2; break; case 'E': pitch=4; break;
+            case 'F': pitch=5; break; case 'G': pitch=7; break; case 'A': pitch=9; break;
+            case 'B': pitch=11; break; default: continue;
+        }
+        if ([accidental isEqualToString:@"#"]) pitch++;
+        else if ([accidental isEqualToString:@"b"]) pitch--;
+        pitch=((pitch+semitones)%12+12)%12;
+        NSMutableString *replacement=[NSMutableString stringWithString:notes[(NSUInteger)pitch]];
+        [replacement appendString:quality];
+        NSRange bassRange=[match rangeAtIndex:4];
+        if (bassRange.location!=NSNotFound) {
+            NSString *bass=[text substringWithRange:bassRange];
+            NSRange baRange=[match rangeAtIndex:5];
+            NSString *ba=baRange.location==NSNotFound?@"":[text substringWithRange:baRange];
+            NSInteger bp=0;
+            switch ([bass characterAtIndex:0]) {
+                case 'C':bp=0;break; case 'D':bp=2;break; case 'E':bp=4;break;
+                case 'F':bp=5;break; case 'G':bp=7;break; case 'A':bp=9;break;
+                case 'B':bp=11;break; default:bp=0;break;
+            }
+            if ([ba isEqualToString:@"#"]) bp++;
+            else if ([ba isEqualToString:@"b"]) bp--;
+            bp=((bp+semitones)%12+12)%12;
+            [replacement appendFormat:@"/%@",notes[(NSUInteger)bp]];
+        }
+        [result replaceCharactersInRange:match.range withString:replacement];
+    }
+    return result;
+}
+
 - (NSString *)guideText {
-    if (self.customGuideText != nil) return self.customGuideText;
+    if (self.customGuideText != nil) {
+        NSInteger delta = [self transpose] - self.customGuideTextTranspose;
+        return delta == 0 ? self.customGuideText
+            : [self guideTextByTransposingChordSymbols:self.customGuideText semitones:delta];
+    }
     if (!self.segments.count) return @"";
     NSString *song = self.songField.text.length ? self.songField.text
         : EZCG(@"EZChordGuide.Untitled", @"Untitled Song");
@@ -4798,8 +4856,10 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
                       [raw[@"whisper"] boolValue]),
         @"segments": segments,
         @"lyricLines": lyricLines,
-        @"customGuideText": [raw[@"customGuideText"] isKindOfClass:[NSString class]]
+        @"customGuideText": [raw[@"customGuideText"] isKindOfClass:[NSString class]] &&
+            [raw[@"customGuideText"] length] > 0
             ? raw[@"customGuideText"] : [NSNull null],
+        @"customGuideTextTranspose": @([self historyInteger:raw[@"customGuideTextTranspose"] fallback:[raw[@"transpose"] integerValue] min:-6 max:6]),
         // Guides saved before this flag existed have no vocal-
         // timing evidence on record, so they do not get an
         // intro label until they are analyzed again.
@@ -4941,7 +5001,10 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
         @"lyricTimingAnchored": @(self.lyricTimingAnchored),
         @"audioFileName": audioFileName,
     } mutableCopy];
-    if (self.customGuideText != nil) guide[@"customGuideText"] = self.customGuideText;
+    if (self.customGuideText != nil) {
+        guide[@"customGuideText"] = self.customGuideText;
+        guide[@"customGuideTextTranspose"] = @(self.customGuideTextTranspose);
+    }
     if (sourceIdentity) guide[@"sourceIdentity"] = sourceIdentity;
     NSMutableDictionary *metadata = [@{
         @"createdAt": @([NSDate date].timeIntervalSince1970),
@@ -5405,6 +5468,7 @@ static const int kEZOpenStringMIDI[6] = {40, 45, 50, 55, 59, 64};
     self.lyricLines = guide[@"lyricLines"];
     self.customGuideText = [guide[@"customGuideText"] isKindOfClass:[NSString class]]
         ? guide[@"customGuideText"] : nil;
+    self.customGuideTextTranspose = [guide[@"customGuideTextTranspose"] respondsToSelector:@selector(integerValue)] ? [guide[@"customGuideTextTranspose"] integerValue] : [guide[@"transpose"] integerValue];
     self.guideEditing = NO;
     self.guideView.editable = NO;
     self.lyricTimingAnchored = [guide[@"lyricTimingAnchored"] boolValue];
