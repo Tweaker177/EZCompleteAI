@@ -3217,6 +3217,11 @@
 "EZChordGuide.IntroRepeat" = "Intro — mainkan akor ini %ld kali: %@";
 "EZChordGuide.IntroChords" = "Intro: %@";
 "EZChordGuide.AligningLyrics" = "Menyelaraskan lirik…";
+"EZChordGuide.GuideOutput" = "Panduan musik";
+"EZChordGuide.UnlockGuide" = "Buka kunci panduan untuk mengedit";
+"EZChordGuide.LockGuide" = "Kunci panduan dan simpan editan";
+"EZChordGuide.Editing" = "Mengedit panduan. Ketuk kunci saat selesai.";
+"EZChordGuide.EditsLockedPending" = "Panduan terkunci.";
 "BRSlot.NR.Pays.VIP" = "\n• VIP — taruhan hingga 275 per garis (2.475 per putaran) dan pembayaran garis lebih besar daripada mesin biasa: setiap kemenangan garis dinaikkan dari nilai pada tabel di atas, sementara meteran nitro tetap membayar 4–5× total taruhanmu.";
 "BRSlot.Picker.VIP.CheckingDetail" = "Memeriksa poin VIP-mu…";
 "BRSlot.Picker.VIP.CheckingTitle" = "Memeriksa poin VIP-mu";

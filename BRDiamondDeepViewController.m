@@ -71,6 +71,14 @@ static NSString *DMComma(NSInteger v) {
 @property (nonatomic, strong) UIButton *backButton, *betButton, *oddsButton, *maxButton, *spinButton;
 @property (nonatomic, strong) UIView *winOverlay;
 @property (nonatomic, strong) UIView *floodView;
+@property (nonatomic, strong) UIView *floodBlackout, *floodHeroClip, *floodFlash;
+@property (nonatomic, strong) UIImageView *floodHero;
+// The domination track was genuinely playing and got paused by a
+// resign or the sound setting turning off, so it can resume at its
+// paused position instead of restarting or staying silent.
+@property (nonatomic) BOOL floodMusicInterrupted;
+@property (nonatomic) BOOL floodMusicStarted;
+@property (nonatomic, strong) NSDate *floodPresentedAt;
 @property (nonatomic, strong) NSArray *floodLines;
 @property (nonatomic) NSUInteger floodCelebration;
 @property (nonatomic) BOOL floodLinesStarted;
@@ -228,8 +236,7 @@ static NSString *DMComma(NSInteger v) {
     // Reassert the playback session on every entry: recording or chat
     // audio elsewhere can leave a record category behind, which
     // routes the machine to the earpiece instead of the speaker.
-    [AVAudioSession.sharedInstance setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
-    [AVAudioSession.sharedInstance setActive:YES error:nil];
+    [self reassertAudioSession];
     [self refreshState];
     if (!self.chatBar) {
         self.chatBar = [[BRSlotChatBar alloc] initWithRoomID:@"diamond-deep"];
@@ -245,6 +252,7 @@ static NSString *DMComma(NSInteger v) {
     [self.navigationController setNavigationBarHidden:NO animated:animated];
     self.scheduleToken++;
     [self stopAutoSpin];
+    self.floodMusicInterrupted = NO;
     [self stopAllSounds];
     [self pauseThemeMusic];
     [self removeFloodOverlay];
@@ -263,11 +271,17 @@ static NSString *DMComma(NSInteger v) {
 - (void)appWillResign {
     self.scheduleToken++;
     [self stopAutoSpin];
+    // Pause the domination track where it stands rather than stopping
+    // it, so returning mid-flood (or mid-count-up) resumes the supplied
+    // track at the same spot instead of leaving the flood silent.
+    [self pauseFloodMusicForInterruption];
     [self stopAllSounds];
     [self pauseThemeMusic];
 }
 - (void)appDidBecomeActive {
     if (!self.view.window) return;
+    [self reassertAudioSession];
+    [self resumeFloodMusicAllowLateStart:NO];
     [self syncMusic];
     if (self.freeSpins == 0 || self.floodView) return;
     [self scheduleNextSpin];
@@ -398,6 +412,7 @@ static NSString *DMComma(NSInteger v) {
         area = CGRectMake(x + 6, y + 150, w - 12, CGRectGetMinY(self.messageLabel.frame) - y - 154);
     }
     [self layoutCabinetInRect:area];
+    [self layoutFloodOverlay];
 }
 
 - (void)layoutCabinetInRect:(CGRect)area {
@@ -1051,6 +1066,34 @@ static NSString *DMComma(NSInteger v) {
     return @{ @"symbol": best, @"count": @(bestCount), @"col": @(bestCol), @"row": @(bestRow) };
 }
 
+// Re-frames the flood overlay on the current board: called when the
+// flood is presented and from viewDidLayoutSubviews, so rotating or
+// resizing mid-flood keeps the blackout, hero and flash clipped to
+// the diamond instead of stranded at the old board frame. The hero
+// keeps its animation transform; only its bounds and center move.
+- (void)layoutFloodOverlay {
+    if (!self.floodView) return;
+    self.floodView.frame = self.view.bounds;
+    CGRect boardFrame = [self.machineView convertRect:self.machineView.bounds toView:self.view];
+    void (^place)(UIView *) = ^(UIView *part) {
+        if (!part) return;
+        part.frame = boardFrame;
+        CAShapeLayer *mask = (CAShapeLayer *)part.layer.mask;
+        mask.frame = self.machineView.bounds;
+        // No board outline yet: an empty mask hides the part rather
+        // than showing an unmasked rectangle over the screen.
+        mask.path = self.frameLayer.path ?: [UIBezierPath bezierPath].CGPath;
+    };
+    place(self.floodBlackout);
+    place(self.floodHeroClip);
+    place(self.floodFlash);
+    if (self.floodHero) {
+        self.floodHero.bounds = CGRectMake(0, 0, boardFrame.size.width, boardFrame.size.height);
+        self.floodHero.center = CGPointMake(CGRectGetMidX(self.floodHeroClip.bounds),
+                                            CGRectGetMidY(self.floodHeroClip.bounds));
+    }
+}
+
 - (void)presentSymbolFlood:(NSDictionary *)flood lines:(NSArray *)lines celebration:(NSUInteger)celebration
                   duration:(NSTimeInterval)duration fadeStart:(NSTimeInterval)fadeStart
                deferredWin:(dispatch_block_t)deferredWin winHold:(NSTimeInterval)winHold {
@@ -1070,7 +1113,9 @@ static NSString *DMComma(NSInteger v) {
     CAShapeLayer * (^diamondMask)(void) = ^{
         CAShapeLayer *mask = [CAShapeLayer layer];
         mask.frame = self.machineView.bounds;
-        mask.path = self.frameLayer.path;
+        // A nil board outline must never leave an unmasked rectangle:
+        // an empty path masks the part away entirely.
+        mask.path = self.frameLayer.path ?: [UIBezierPath bezierPath].CGPath;
         return mask;
     };
     UIView *blackout = [[UIView alloc] initWithFrame:boardFrame];
@@ -1096,6 +1141,13 @@ static NSString *DMComma(NSInteger v) {
     [overlay addSubview:flash];
     [self.view addSubview:overlay];
     self.floodView = overlay;
+    self.floodBlackout = blackout;
+    self.floodHeroClip = heroClip;
+    self.floodHero = hero;
+    self.floodFlash = flash;
+    self.floodPresentedAt = [NSDate date];
+    self.floodMusicStarted = NO;
+    [self layoutFloodOverlay];
     self.floodLines = lines;
     self.floodCelebration = celebration;
     self.floodLinesStarted = NO;
@@ -1204,6 +1256,10 @@ static NSString *DMComma(NSInteger v) {
     [self.floodView.layer removeAllAnimations];
     [self.floodView removeFromSuperview];
     self.floodView = nil;
+    self.floodBlackout = nil;
+    self.floodHeroClip = nil;
+    self.floodHero = nil;
+    self.floodFlash = nil;
     self.backButton.enabled = YES;
     self.oddsButton.enabled = YES;
     self.chatBar.userInteractionEnabled = YES;
@@ -1300,6 +1356,10 @@ static NSString *DMComma(NSInteger v) {
     // A new spin, or a failed one, ends the celebration music; the
     // assigned normal-play or free-spins track resumes.
     [self stopFloodMusic];
+    // The cart sample rings for about six seconds; a new spin cuts it
+    // (and the pickaxe) instead of letting it roll over the reels.
+    [self stopSound:@"cart"];
+    [self stopSound:@"pickaxe"];
     for (UIView *smoke in [self.machineView.subviews copy])
         if (smoke.tag == 777) { [smoke.layer removeAllAnimations]; [smoke removeFromSuperview]; }
     for (NSArray<UIImageView *> *col in self.reels) for (UIImageView *tile in col) {
@@ -1523,6 +1583,63 @@ static NSString *DMComma(NSInteger v) {
     for (AVAudioPlayer *player in self.themePlayers.allValues) [player pause];
 }
 
+- (void)reassertAudioSession {
+    [AVAudioSession.sharedInstance setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+    [AVAudioSession.sharedInstance setActive:YES error:nil];
+}
+
+// Resigning or turning sound off mid-flood pauses the domination
+// track in place; stopAllSounds then leaves it alone (see below).
+- (void)pauseFloodMusicForInterruption {
+    AVAudioPlayer *track = self.players[@"domination"];
+    if (track.isPlaying) {
+        [track pause];
+        self.floodMusicInterrupted = YES;
+    }
+}
+
+// Resumes the domination track without resetting its position, so
+// the kick stays synced to the hero. With allowLateStart, a flood
+// that began while sound was off starts the track at the point the
+// hero has already reached instead of replaying the intro under a
+// grown hero. Returns NO when there is nothing to resume, leaving
+// the assigned theme to syncMusic.
+- (BOOL)resumeFloodMusicAllowLateStart:(BOOL)allowLateStart {
+    AVAudioPlayer *track = self.players[@"domination"];
+    if (!track || !BRSlotSoundEnabled() || !self.view.window ||
+        UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return NO;
+    if (track.isPlaying) { [self pauseThemeMusic]; return YES; }
+    BOOL interrupted = self.floodMusicInterrupted;
+    NSTimeInterval lateStart = 0;
+    if (interrupted) {
+        // Only resume into a flood or its count-up still on screen;
+        // a celebration that ended while paused stays ended.
+        if (!self.floodView && !self.showingBigWin) {
+            self.floodMusicInterrupted = NO;
+            return NO;
+        }
+    } else {
+        if (!allowLateStart || self.floodMusicStarted || !self.floodView || !self.floodPresentedAt) return NO;
+        lateStart = MAX(0, -[self.floodPresentedAt timeIntervalSinceNow]);
+        if (track.duration > 0 && lateStart >= track.duration) return NO;
+    }
+    [self reassertAudioSession];
+    [self pauseThemeMusic];
+    [self.players[@"whoosh"] stop];
+    track.numberOfLoops = 0;
+    track.volume = .85;
+    // A paused track keeps its position untouched; a late start
+    // seeks to where the hero already is.
+    if (!interrupted) track.currentTime = lateStart;
+    if (![track play]) {
+        self.floodMusicInterrupted = NO;
+        return NO;
+    }
+    self.floodMusicInterrupted = NO;
+    self.floodMusicStarted = YES;
+    return YES;
+}
+
 // The one place that decides what music plays: the domination track
 // owns a flood and its count-up, the second diamond track owns free spins,
 // and the first diamond track plays during normal play while the
@@ -1532,8 +1649,13 @@ static NSString *DMComma(NSInteger v) {
 - (void)syncMusic {
     BOOL canPlay = BRSlotSoundEnabled() && self.view.window &&
         UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+    // Ownership requires the track to be playing, or paused mid-play
+    // by an interruption during this flood or its count-up. An
+    // allocated-but-never-started (or finished) player owns nothing,
+    // so the theme is never suppressed by a silent flood.
     BOOL floodMusicOwns = self.players[@"domination"].isPlaying ||
-        (self.floodView && self.players[@"domination"] != nil);
+        (self.floodMusicInterrupted && self.players[@"domination"] != nil &&
+         (self.floodView || self.showingBigWin));
     if (!canPlay || floodMusicOwns) {
         [self pauseThemeMusic];
         // Still fetch both assigned tracks while the domination track plays, so
@@ -1566,16 +1688,24 @@ static NSString *DMComma(NSInteger v) {
     // The domination track owns this moment: no spin whoosh layered
     // over its whoosh-remix intro.
     [self.players[@"whoosh"] stop];
+    self.floodMusicInterrupted = NO;
+    self.floodMusicStarted = YES;
     [self playSound:@"domination" loop:NO volume:.85];
 }
 
 - (void)stopFloodMusic {
+    self.floodMusicInterrupted = NO;
+    self.floodMusicStarted = NO;
+    self.floodPresentedAt = nil;
     [self.players[@"domination"] stop];
     [self syncMusic];
 }
 
 - (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
-    if (player == self.players[@"domination"]) [self syncMusic];
+    if (player == self.players[@"domination"]) {
+        self.floodMusicInterrupted = NO;
+        [self syncMusic];
+    }
 }
 
 - (void)playSound:(NSString *)name loop:(BOOL)loop volume:(float)volume {
@@ -1658,12 +1788,25 @@ static NSString *DMComma(NSInteger v) {
     [p play];
 }
 - (void)stopSound:(NSString *)name { [self.players[name] stop]; }
-- (void)stopAllSounds { for (AVAudioPlayer *p in self.players.allValues) [p stop]; }
+- (void)stopAllSounds {
+    for (NSString *name in self.players) {
+        // A domination track paused by an interruption keeps its
+        // position for the resume; everything else stops.
+        if (self.floodMusicInterrupted && [name isEqualToString:@"domination"]) continue;
+        [self.players[name] stop];
+    }
+}
 - (void)soundSettingChanged {
-    if (!BRSlotSoundEnabled()) { [self stopAllSounds]; [self pauseThemeMusic]; return; }
+    if (!BRSlotSoundEnabled()) {
+        [self pauseFloodMusicForInterruption];
+        [self stopAllSounds];
+        [self pauseThemeMusic];
+        return;
+    }
     if (!self.view.window) return;
-    if (self.floodView) [self playFloodMusic];
-    else [self syncMusic];
+    // Turning sound on mid-flood resumes the track where the hero
+    // is; it never restarts the intro under a grown hero.
+    if (![self resumeFloodMusicAllowLateStart:YES]) [self syncMusic];
 }
 
 @end

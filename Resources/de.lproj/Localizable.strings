@@ -3202,6 +3202,11 @@
 "EZChordGuide.IntroRepeat" = "Intro — spiele diese Akkorde %ld-mal: %@";
 "EZChordGuide.IntroChords" = "Intro: %@";
 "EZChordGuide.AligningLyrics" = "Songtext wird ausgerichtet…";
+"EZChordGuide.GuideOutput" = "Musikalische Anleitung";
+"EZChordGuide.UnlockGuide" = "Anleitung zum Bearbeiten entsperren";
+"EZChordGuide.LockGuide" = "Anleitung sperren und Änderungen speichern";
+"EZChordGuide.Editing" = "Anleitung wird bearbeitet. Zum Beenden auf das Schloss tippen.";
+"EZChordGuide.EditsLockedPending" = "Anleitung gesperrt.";
 "BRSlot.NR.Pays.VIP" = "\n• VIP — Einsätze bis 275 pro Linie (2.475 pro Dreh) und reichere Liniengewinne als am normalen Automaten: Jeder Liniengewinn wird gegenüber den Werten in der Tabelle oben erhöht, während der Nitro-Zähler weiterhin das 4–5-Fache deines Gesamteinsatzes zahlt.";
 "BRSlot.Picker.VIP.CheckingDetail" = "Deine VIP-Punkte werden geprüft…";
 "BRSlot.Picker.VIP.CheckingTitle" = "VIP-Punkte werden geprüft";

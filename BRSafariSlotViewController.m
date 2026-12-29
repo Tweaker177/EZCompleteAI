@@ -1670,7 +1670,13 @@ static const int kSFPays[8][3] = {
     // while the remaining reels take longer to land (see revealResult:).
     if (total >= 2 && total < SF_MAX_CAMERA && reel < SF_REELS - 1) {
         NSInteger level = MIN(3, total - 1);
-        [self after:(here ? 0.3 + here * 0.1 : 0) do:^{ [self.audio startDrumRollLevel:level]; }];
+        NSUInteger rollGen = _winGen;
+        [self after:(here ? 0.3 + here * 0.1 : 0) do:^{
+            // A slam-settle (or a newer spin) in the delay must not
+            // leave the roll starting over a settled board.
+            if (!self->_spinSettled && rollGen == self->_winGen)
+                [self.audio startDrumRollLevel:level];
+        }];
     }
     if (total == SF_MAX_CAMERA && here > 0) [self.audio stopDrumRoll];
     if (reel == SF_REELS - 1) {

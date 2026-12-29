@@ -895,7 +895,10 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     [self.guideLockButton setImage:[UIImage systemImageNamed:@"lock.fill"] forState:UIControlStateNormal];
     [self.guideLockButton addTarget:self action:@selector(toggleGuideEditing)
                    forControlEvents:UIControlEventTouchUpInside];
+    [self.guideLockButton.widthAnchor constraintGreaterThanOrEqualToConstant:44].active = YES;
+    [self.guideLockButton.heightAnchor constraintGreaterThanOrEqualToConstant:44].active = YES;
     [guideHeader addArrangedSubview:self.guideLockButton];
+    [self updateGuideLockButton];
     [self.stack addArrangedSubview:guideHeader];
 
     self.guideView = [[UITextView alloc] init];
@@ -1702,8 +1705,8 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         if (t >= firstStart && t < firstEnd) [firstIndices addObject:@(i)];
         if (t >= secondStart && t < secondEnd) [secondIndices addObject:@(i)];
     }
-    if (firstIndices.count < 2 || firstIndices.count != secondIndices.count ||
-        firstIndices.count > 32) return sourceSegments;
+    if (firstIndices.count < 2 || firstIndices.count != secondIndices.count)
+        return sourceSegments;
 
     NSMutableArray<NSDictionary *> *corrected = [sourceSegments mutableCopy];
     for (NSUInteger i = 0; i < firstIndices.count; i++) {
@@ -3516,6 +3519,9 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     [self.guideLockButton setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
     self.guideLockButton.accessibilityLabel = label;
     self.guideLockButton.accessibilityHint = label;
+    BOOL hasGuide = self.segments.count > 0;
+    self.guideLockButton.enabled = hasGuide;
+    self.guideLockButton.alpha = hasGuide ? 1.0 : 0.35;
 }
 
 - (void)toggleGuideEditing {
@@ -3526,7 +3532,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         self.guideView.editable = NO;
         [self updateGuideLockButton];
         [self scheduleHistorySave];
-        self.statusLabel.text = EZCG(@"EZChordGuide.EditsLockedPending", @"Guide locked. Saving edits to History…");
+        self.statusLabel.text = EZCG(@"EZChordGuide.EditsLockedPending", @"Guide locked.");
         return;
     }
     self.guideEditing = YES;
@@ -3537,7 +3543,12 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 }
 
 - (void)rebuildGuide {
-    self.guideView.text = [self guideText];
+    NSString *text = [self guideText];
+    // Reassigning identical text while editing resets the cursor and
+    // discards the undo stack, so leave the text view alone then.
+    if (!(self.guideEditing && [self.guideView.text isEqualToString:text])) {
+        self.guideView.text = text;
+    }
     [self updateGuideLockButton];
 }
 
