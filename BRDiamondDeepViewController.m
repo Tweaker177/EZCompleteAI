@@ -17,9 +17,9 @@
 // for dm_<name> first and fall back to the Plunder Bay pb_<name> files. The two
 // recorded diamond-mining theme tracks stream from the shared-game-assets
 // bucket and cache on disk: the first is the normal-play track and the
-// second is the free-spins track. The synthesized celebration jingle
-// the web game plays takes over during a flood, and whichever assigned
-// track fits the spin state resumes after it.
+// second is the free-spins track. The supplied domination track
+// takes over during a flood, and whichever assigned track fits the
+// spin state resumes after it ends or a new spin starts.
 
 #define DMString(key, def) NSLocalizedStringWithDefaultValue(key, nil, NSBundle.mainBundle, def, nil)
 static NSString *const kDMBetKey = @"BRDiamondDeepBetIndex";
@@ -30,15 +30,17 @@ static NSArray<NSString *> *DMThemeURLs(void) {
              @"https://spuoimtqofhbdzosrbng.supabase.co/storage/v1/object/public/shared-game-assets/diamond-deep-theme-2.m4a"];
 }
 static const NSInteger kDMReels = 7;
-static const NSInteger kDMFloodCount = 18;          // winning indexes for one symbol, wilds included
-// Flood sequence: the symbol grows and spins for 0.9s while everything
-// else blacks out, revels alone on the blackout until 4.2s, then fades
-// over 0.6s into the paylines, and only then does the count-up run.
+static const NSInteger kDMFloodCount = 18;          // of one winning symbol on the entire board, wilds in its wins included
+// Flood sequence: the domination track starts at the trigger and
+// the symbol grows through its whoosh-remix intro, reaching full
+// size filling the diamond exactly on the kick at 4.30s, revels
+// pulsing until 5.8s, then fades over 0.6s into the paylines and
+// count-up while the track plays on.
 // Reduced motion holds the blackout still until 1.8s, then the same fade.
-static const NSTimeInterval kDMFloodGrowDuration = 0.9;
+static const NSTimeInterval kDMFloodGrowDuration = 4.3;   // full size lands on the domination track kick at 4.30s
 static const NSTimeInterval kDMFloodFadeDuration = 0.6;
-static const NSTimeInterval kDMFloodFadeStart = 4.2;
-static const NSTimeInterval kDMFloodDuration = 4.8;
+static const NSTimeInterval kDMFloodFadeStart = 5.8;
+static const NSTimeInterval kDMFloodDuration = 6.4;
 static const NSTimeInterval kDMFloodReducedFadeStart = 1.8;
 static const NSTimeInterval kDMFloodReducedDuration = 2.4;
 static const NSInteger kDMHeights[7] = {2, 3, 5, 5, 5, 3, 2};
@@ -729,7 +731,7 @@ static NSString *DMComma(NSInteger v) {
     // the blackout like the coins instead of playing under it.
     BOOL cartWin = [self hasSymbolLine:@"minecart" reels:result[@"reels"] winningLines:result[@"winning_lines"]];
     if (awarded) {
-        // With a flood, the celebration jingle takes over and the
+        // With a flood, the domination track takes over and the
         // free-spins track resumes when it ends; without one
         // the free-spins track starts right away.
         if (!flood) [self syncMusic];
@@ -807,10 +809,11 @@ static NSString *DMComma(NSInteger v) {
     NSTimeInterval hold = floodDuration + winHold;
     self.showingBigWin = hold > 0;
     [self updateControls];
-    // Eighteen or more winning indexes for one symbol, wilds included:
-    // that symbol grows from its outer winning tile while everything
-    // else blacks out, revels alone for a few seconds to the
-    // celebration jingle, then fades into the payline cycle and count-up.
+    // Eighteen or more of a winning symbol on the entire board, or a
+    // seven-of-a-kind payline: that symbol grows from its outer
+    // winning tile and fills the diamond board while the board blacks
+    // out around it, revels there for a few seconds to the celebration
+    // track, then fades into the payline cycle and count-up.
     if (flood) [self presentSymbolFlood:flood lines:lines celebration:celebration
                             duration:floodDuration fadeStart:floodFadeStart
                          deferredWin:presentWin winHold:winHold];
@@ -937,19 +940,27 @@ static NSString *DMComma(NSInteger v) {
     return NO;
 }
 
-// The flood celebration counts winning indexes, not raw symbols on the
-// board: for each symbol, the distinct grid cells in that symbol's
-// winning lines. Wild cells in those lines count toward the symbol they
-// completed, so ten rubies plus eight wilds in ruby wins is eighteen.
-// Wilds that took part in any win also count as their own symbol, and
-// scatters count when they award. At eighteen or more, that symbol
-// grows from its outer winning tile to the size of the diamond board.
+// The domination celebration counts a winning symbol across the
+// entire board, not only the cells a payline run reached from one
+// side: every cell showing the symbol counts, plus the dynamite
+// wilds inside that symbol's winning lines. At eighteen or more the
+// symbol takes over the diamond board. A seven-of-a-kind payline
+// (all seven cells of a line, wilds included) triggers it too,
+// however few of the symbol are on the board. The symbol must be
+// taking part in a win; eighteen of a symbol that won nothing does
+// not celebrate. Scatters count when they award free spins.
 - (NSDictionary *)symbolFloodFromReels:(id)reels winningLines:(id)payload {
     if (![reels isKindOfClass:NSArray.class] || [reels count] != (NSUInteger)kDMReels) return nil;
     for (NSArray *column in reels) if (![column isKindOfClass:NSArray.class]) return nil;
     NSMutableDictionary<NSString *, NSMutableSet<NSString *> *> *winning =
         [NSMutableDictionary dictionary];
-    for (NSString *symbol in DMSymbols()) winning[symbol] = [NSMutableSet set];
+    NSMutableDictionary<NSString *, NSMutableSet<NSString *> *> *wildsInWin =
+        [NSMutableDictionary dictionary];
+    NSMutableSet<NSString *> *seven = [NSMutableSet set];
+    for (NSString *symbol in DMSymbols()) {
+        winning[symbol] = [NSMutableSet set];
+        wildsInWin[symbol] = [NSMutableSet set];
+    }
     if ([payload isKindOfClass:NSArray.class]) {
         for (id win in payload) {
             if (![win isKindOfClass:NSDictionary.class] ||
@@ -977,11 +988,15 @@ static NSString *DMComma(NSInteger v) {
                 }
             }
             if (!symbol || !winning[symbol]) continue;
+            if (cells.count >= (NSUInteger)kDMReels) [seven addObject:symbol];
             for (NSArray *cell in cells) {
                 NSInteger col = [cell[0] integerValue], row = [cell[1] integerValue];
                 NSString *key = [NSString stringWithFormat:@"%ld,%ld", (long)col, (long)row];
                 [winning[symbol] addObject:key];
-                if ([reels[col][row] isEqual:@"wild"]) [winning[@"wild"] addObject:key];
+                if ([reels[col][row] isEqual:@"wild"]) {
+                    [winning[@"wild"] addObject:key];
+                    [wildsInWin[symbol] addObject:key];
+                }
             }
         }
     }
@@ -995,15 +1010,28 @@ static NSString *DMComma(NSInteger v) {
                     [winning[@"scatter"] addObject:
                         [NSString stringWithFormat:@"%ld,%ld", (long)col, (long)row]];
     }
+    // Entire-board count for each symbol that took part in a win.
+    NSMutableDictionary<NSString *, NSNumber *> *counts = [NSMutableDictionary dictionary];
+    for (NSString *symbol in DMSymbols()) {
+        if (!winning[symbol].count) { counts[symbol] = @0; continue; }
+        NSInteger count = (NSInteger)wildsInWin[symbol].count;
+        for (NSArray *column in reels)
+            for (id landed in column) if ([landed isEqual:symbol]) count++;
+        counts[symbol] = @(count);
+    }
     NSString *best = nil;
     NSInteger bestCount = 0;
     for (NSString *symbol in DMSymbols()) {
-        if ((NSInteger)winning[symbol].count > bestCount) {
-            best = symbol;
-            bestCount = (NSInteger)winning[symbol].count;
+        NSInteger count = counts[symbol].integerValue;
+        if (count >= kDMFloodCount && count > bestCount) { best = symbol; bestCount = count; }
+    }
+    if (!best) {
+        for (NSString *symbol in DMSymbols()) {
+            NSInteger count = counts[symbol].integerValue;
+            if ([seven containsObject:symbol] && count > bestCount) { best = symbol; bestCount = count; }
         }
     }
-    if (!best || bestCount < kDMFloodCount) return nil;
+    if (!best) return nil;
     // Grow from the outer winning tile that actually shows the symbol,
     // so a ruby flood never starts on a dynamite tile.
     NSInteger bestCol = 0, bestRow = 0;
@@ -1029,39 +1057,42 @@ static NSString *DMComma(NSInteger v) {
     [self removeFloodOverlay];
     BOOL reduceMotion = UIAccessibilityIsReduceMotionEnabled();
     UIImageView *tile = self.reels[[flood[@"col"] integerValue]][[flood[@"row"] integerValue]];
-    // The blackout covers the whole screen, chat bar, balance and
-    // controls included, with only the hero symbol above it. It takes
-    // no touches itself, so SPIN stays tappable to skip; the other
-    // controls are disabled below so nothing fires blind under it.
+    // The celebration stays inside the diamond board: the blackout
+    // and the hero are masked to the board's own gem-cut outline, so
+    // the symbol fills the diamond as one big image with no rounded
+    // icon border and never spills over the rest of the screen. The
+    // overlay itself takes no touches, so SPIN stays tappable to
+    // skip; the other controls are disabled below.
+    CGRect boardFrame = [self.machineView convertRect:self.machineView.bounds toView:self.view];
     UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
     overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     overlay.userInteractionEnabled = NO;
-    UIView *blackout = [[UIView alloc] initWithFrame:overlay.bounds];
-    blackout.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    CAShapeLayer * (^diamondMask)(void) = ^{
+        CAShapeLayer *mask = [CAShapeLayer layer];
+        mask.frame = self.machineView.bounds;
+        mask.path = self.frameLayer.path;
+        return mask;
+    };
+    UIView *blackout = [[UIView alloc] initWithFrame:boardFrame];
     blackout.backgroundColor = UIColor.blackColor;
     blackout.alpha = 0;
     blackout.userInteractionEnabled = NO;
+    blackout.layer.mask = diamondMask();
+    UIView *heroClip = [[UIView alloc] initWithFrame:boardFrame];
+    heroClip.userInteractionEnabled = NO;
+    heroClip.layer.mask = diamondMask();
     UIImageView *hero = [[UIImageView alloc] initWithImage:[BRDiamondDeepViewController imageForSymbol:(NSString *)flood[@"symbol"]]];
     hero.contentMode = UIViewContentModeScaleAspectFill;
-    // Unclipped so the white shadow reads as a glow around the symbol.
-    hero.clipsToBounds = NO;
-    hero.layer.cornerRadius = 16;
-    hero.layer.shadowColor = UIColor.whiteColor.CGColor;
-    hero.layer.shadowOpacity = .9;
-    hero.layer.shadowRadius = 34;
-    hero.layer.shadowOffset = CGSizeZero;
-    hero.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
-                            UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
-    CGRect tileFrame = [tile convertRect:tile.bounds toView:self.view];
-    hero.bounds = CGRectMake(0, 0, tileFrame.size.width, tileFrame.size.height);
-    hero.center = CGPointMake(CGRectGetMidX(tileFrame), CGRectGetMidY(tileFrame));
-    UIView *flash = [[UIView alloc] initWithFrame:overlay.bounds];
-    flash.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    hero.clipsToBounds = YES;
+    hero.frame = heroClip.bounds;
+    [heroClip addSubview:hero];
+    UIView *flash = [[UIView alloc] initWithFrame:boardFrame];
     flash.backgroundColor = UIColor.whiteColor;
     flash.alpha = 0;
     flash.userInteractionEnabled = NO;
+    flash.layer.mask = diamondMask();
     [overlay addSubview:blackout];
-    [overlay addSubview:hero];
+    [overlay addSubview:heroClip];
     [overlay addSubview:flash];
     [self.view addSubview:overlay];
     self.floodView = overlay;
@@ -1077,31 +1108,52 @@ static NSString *DMComma(NSInteger v) {
     [self playSound:@"bells" loop:NO volume:.8];
     [self playFloodMusic];
 
-    CGFloat side = MIN(MAX(self.machineView.bounds.size.width, self.machineView.bounds.size.height),
-                       MIN(self.view.bounds.size.width, self.view.bounds.size.height) * .96);
-    CGPoint screenCenter = CGPointMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds));
+    CGRect tileFrame = [tile convertRect:tile.bounds toView:self.view];
+    CGFloat dx = CGRectGetMidX(tileFrame) - CGRectGetMidX(boardFrame);
+    CGFloat dy = CGRectGetMidY(tileFrame) - CGRectGetMidY(boardFrame);
+    CGFloat startScale = MAX(.02, tileFrame.size.width / MAX(1, boardFrame.size.width));
+    // A little past board size, so the spin and pulses never reveal
+    // an edge inside the diamond mask.
+    CGFloat grownScale = 1.18;
+    hero.transform = CGAffineTransformConcat(CGAffineTransformMakeScale(startScale, startScale),
+                                             CGAffineTransformMakeTranslation(dx, dy));
+    if (reduceMotion) hero.alpha = 0;
     NSTimeInterval grow = reduceMotion ? .4 : kDMFloodGrowDuration;
     [UIView animateKeyframesWithDuration:duration delay:0 options:0 animations:^{
-        // Grow from the outer winning tile to board size or larger,
-        // centered on screen, spinning one full turn and landing
-        // upright, while everything else blacks out behind it.
-        // Reduced motion grows gently with no spin at all.
-        [UIView addKeyframeWithRelativeStartTime:0 relativeDuration:grow / duration animations:^{
-            blackout.alpha = 1;
-            hero.bounds = CGRectMake(0, 0, side, side);
-            hero.center = screenCenter;
-            if (!reduceMotion) hero.transform = CGAffineTransformMakeRotation(M_PI * 2);
-        }];
-        if (!reduceMotion) {
+        if (reduceMotion) {
+            // No spin and no flashing: the hero fades in filling the
+            // diamond, holds, and fades out with the blackout.
+            [UIView addKeyframeWithRelativeStartTime:0 relativeDuration:grow / duration animations:^{
+                blackout.alpha = 1;
+                hero.alpha = 1;
+                hero.transform = CGAffineTransformMakeScale(grownScale, grownScale);
+            }];
+        } else {
+            // Grow from the outer winning tile to fill the diamond,
+            // spinning one full turn in quarter turns so the rotation
+            // is visible (a single 2pi transform is the identity and
+            // never turns), while the board blacks out behind it.
+            for (NSInteger quarter = 1; quarter <= 4; quarter++) {
+                CGFloat fraction = quarter / 4.0;
+                [UIView addKeyframeWithRelativeStartTime:(grow * (quarter - 1) / 4) / duration
+                                        relativeDuration:(grow / 4) / duration animations:^{
+                    blackout.alpha = fraction;
+                    CGFloat scale = startScale + (grownScale - startScale) * fraction;
+                    CGAffineTransform spin = CGAffineTransformMakeRotation(M_PI_2 * quarter);
+                    CGAffineTransform sized = CGAffineTransformConcat(CGAffineTransformMakeScale(scale, scale), spin);
+                    hero.transform = CGAffineTransformConcat(sized,
+                        CGAffineTransformMakeTranslation(dx * (1 - fraction), dy * (1 - fraction)));
+                }];
+            }
             // Revel: a scale and flash pulse about every 0.6s, well
             // under two a second, while the blackout holds.
             for (NSTimeInterval pulse = kDMFloodGrowDuration; pulse + .3 < fadeStart; pulse += .6) {
                 [UIView addKeyframeWithRelativeStartTime:pulse / duration relativeDuration:.3 / duration animations:^{
-                    hero.transform = CGAffineTransformMakeScale(1.07, 1.07);
+                    hero.transform = CGAffineTransformMakeScale(grownScale * 1.07, grownScale * 1.07);
                     flash.alpha = .32;
                 }];
                 [UIView addKeyframeWithRelativeStartTime:(pulse + .3) / duration relativeDuration:.3 / duration animations:^{
-                    hero.transform = CGAffineTransformIdentity;
+                    hero.transform = CGAffineTransformMakeScale(grownScale * .99, grownScale * .99);
                     flash.alpha = 0;
                 }];
             }
@@ -1374,26 +1426,33 @@ static NSString *DMComma(NSInteger v) {
             self.players[name] = player;
         }
     }
-    // The synthesized celebration jingle the web game plays for the
-    // flood, rendered from that same arrangement (same lead and bass
-    // notes at 140 BPM, kick, snare and hats, sustained ending) and
-    // bundled as base64 text like the pickaxe and cart samples, since
-    // snapshot pushes are text only. It lives in the players
+    // The supplied domination track, bundled as base64 text in parts
+    // like the pickaxe and cart samples, since snapshot pushes are
+    // text only and each part stays under the per-file limit. It
+    // starts the moment a flood triggers; its whoosh-remix intro
+    // plays while the symbol grows and the kick at 4.30s lands as
+    // the symbol reaches full size. It lives in the players
     // dictionary so stopAllSounds and the sound setting silence it
     // like every other sound here.
-    NSURL *jingleURL = [NSBundle.mainBundle URLForResource:@"dm_flood_jingle.mp3" withExtension:@"b64" subdirectory:@"sounds"]
-        ?: [NSBundle.mainBundle URLForResource:@"dm_flood_jingle.mp3" withExtension:@"b64"];
-    NSString *jingleB64 = jingleURL ? [NSString stringWithContentsOfURL:jingleURL
-        encoding:NSUTF8StringEncoding error:nil] : nil;
-    NSData *jingleData = jingleB64 ? [[NSData alloc] initWithBase64EncodedString:jingleB64
+    NSMutableString *dominationB64 = [NSMutableString string];
+    for (NSInteger part = 1; part <= 6; part++) {
+        NSString *file = [NSString stringWithFormat:@"dm_domination.mp3.b64.part%ld", (long)part];
+        NSURL *partURL = [NSBundle.mainBundle URLForResource:file withExtension:nil subdirectory:@"sounds"]
+            ?: [NSBundle.mainBundle URLForResource:file withExtension:nil];
+        NSString *chunk = partURL ? [NSString stringWithContentsOfURL:partURL
+            encoding:NSUTF8StringEncoding error:nil] : nil;
+        if (!chunk) { dominationB64 = nil; break; }
+        [dominationB64 appendString:chunk];
+    }
+    NSData *dominationData = dominationB64 ? [[NSData alloc] initWithBase64EncodedString:dominationB64
         options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
-    AVAudioPlayer *jingle = jingleData ? [[AVAudioPlayer alloc] initWithData:jingleData error:nil] : nil;
-    if (jingle) {
-        jingle.delegate = self;
-        jingle.numberOfLoops = 0;
-        jingle.volume = .5;
-        [jingle prepareToPlay];
-        self.players[@"flood_jingle"] = jingle;
+    AVAudioPlayer *domination = dominationData ? [[AVAudioPlayer alloc] initWithData:dominationData error:nil] : nil;
+    if (domination) {
+        domination.delegate = self;
+        domination.numberOfLoops = 0;
+        domination.volume = .85;
+        [domination prepareToPlay];
+        self.players[@"domination"] = domination;
     }
 }
 
@@ -1464,7 +1523,7 @@ static NSString *DMComma(NSInteger v) {
     for (AVAudioPlayer *player in self.themePlayers.allValues) [player pause];
 }
 
-// The one place that decides what music plays: the celebration jingle
+// The one place that decides what music plays: the domination track
 // owns a flood and its count-up, the second diamond track owns free spins,
 // and the first diamond track plays during normal play while the
 // machine is in front of the player with sound on. Pausing keeps each
@@ -1473,11 +1532,11 @@ static NSString *DMComma(NSInteger v) {
 - (void)syncMusic {
     BOOL canPlay = BRSlotSoundEnabled() && self.view.window &&
         UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
-    BOOL floodMusicOwns = self.players[@"flood_jingle"].isPlaying ||
-        (self.floodView && self.players[@"flood_jingle"] != nil);
+    BOOL floodMusicOwns = self.players[@"domination"].isPlaying ||
+        (self.floodView && self.players[@"domination"] != nil);
     if (!canPlay || floodMusicOwns) {
         [self pauseThemeMusic];
-        // Still fetch both assigned tracks while the jingle plays, so
+        // Still fetch both assigned tracks while the domination track plays, so
         // the right one is ready the moment it hands back.
         if (canPlay) [self prepareThemeTracks];
         return;
@@ -1489,31 +1548,34 @@ static NSString *DMComma(NSInteger v) {
     if (theme && !theme.isPlaying) [theme play];
 }
 
-// The flood's music: the synthesized celebration jingle from the
+// The flood's music: the synthesized domination track from the
 // moment the symbol starts growing, loud enough to be the moment,
 // continuing through the count-up. It takes over from either assigned
-// diamond track, and that track resumes when the jingle ends.
+// diamond track, and that track resumes when the track ends.
 - (void)playFloodMusic {
-    AVAudioPlayer *jingle = self.players[@"flood_jingle"];
-    BOOL canPlay = jingle != nil && BRSlotSoundEnabled() && self.view.window &&
+    AVAudioPlayer *track = self.players[@"domination"];
+    BOOL canPlay = track != nil && BRSlotSoundEnabled() && self.view.window &&
         UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
     if (!canPlay) {
-        // No jingle to take over with: the assigned normal-play
+        // No domination track to take over with: the assigned normal-play
         // or free-spins track carries on instead.
         [self syncMusic];
         return;
     }
     [self pauseThemeMusic];
-    [self playSound:@"flood_jingle" loop:NO volume:.5];
+    // The domination track owns this moment: no spin whoosh layered
+    // over its whoosh-remix intro.
+    [self.players[@"whoosh"] stop];
+    [self playSound:@"domination" loop:NO volume:.85];
 }
 
 - (void)stopFloodMusic {
-    [self.players[@"flood_jingle"] stop];
+    [self.players[@"domination"] stop];
     [self syncMusic];
 }
 
 - (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
-    if (player == self.players[@"flood_jingle"]) [self syncMusic];
+    if (player == self.players[@"domination"]) [self syncMusic];
 }
 
 - (void)playSound:(NSString *)name loop:(BOOL)loop volume:(float)volume {
