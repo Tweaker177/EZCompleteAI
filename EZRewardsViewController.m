@@ -236,6 +236,7 @@ static NSDate *RVParseDate(NSString *s) {
     [box addArrangedSubview:[self labelWithText:RVString(campaign[@"name"]) size:26 weight:UIFontWeightBold color:EZTheme.primaryTextColor]];
     NSString *tagline = RVString(campaign[@"tagline"]);
     if (tagline.length) [box addArrangedSubview:[self labelWithText:tagline size:15 weight:UIFontWeightRegular color:EZTheme.secondaryTextColor]];
+    [box addArrangedSubview:[self labelWithText:NSLocalizedStringWithDefaultValue(@"EZRewards.ShareWinReward", nil, NSBundle.mainBundle, @"Share a big win on the website: your first approved share earns 100 coins, a 5-minute lucky charm, and a likes-received powerup.", nil) size:14 weight:UIFontWeightRegular color:EZTheme.secondaryTextColor]];
     NSDate *ends = RVParseDate(RVString(campaign[@"ends_at"]));
     if (ends) {
         NSInteger days = (NSInteger)ceil([ends timeIntervalSinceNow] / 86400.0);
