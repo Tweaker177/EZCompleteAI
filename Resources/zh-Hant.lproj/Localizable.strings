@@ -2193,6 +2193,16 @@
 "EZGitHubSettings.AllowChangesBranchesCommitsPullRequests" = "允許更改（分支、提交、拉取請求）";
 "EZGitHubSettings.DisconnectGithub" = "斷開 GitHub";
 "EZGitHubSettings.NotConnected" = "未連線";
+"EZGitHubSettings.ConnectedAs" = "已以 @%@ 身分連線";
+"EZGitHubSettings.ConnectedToGithub" = "已連線到 GitHub";
+"EZGitHubSettings.NotConnectedTokenExpired" = "未連線 — 權杖已過期";
+"EZGitHubSettings.ReconnectGithub" = "重新連線 GitHub";
+"EZGitHubSettings.TokenExpiresOn" = "權杖將於 %@ 過期";
+"EZGitHubSettings.CouldntVerifyToken" = "目前無法向 GitHub 驗證已儲存的權杖。";
+"EZGitHubSettings.SavedTokenExpiredOn" = "@%@ 的已儲存權杖已於 %@ 過期。貼上新權杖以重新連線。";
+"EZGitHubSettings.SavedTokenExpired" = "@%@ 的已儲存權杖已過期。貼上新權杖以重新連線。";
+"EZGitHubSettings.SavedTokenRejected" = "GitHub 拒絕了 @%@ 的已儲存權杖，表示它已過期或已被撤銷。貼上新權杖以重新連線。";
+"EZGitHubSettings.PasteNewTokenToReconnect" = "貼上新權杖以重新連線。";
 "EZGitHubSettings.CouldnTCheckGithubStatus" = "無法檢查 GitHub 狀態";
 "EZGitHubSettings.PasteYourGithubTokenFirst" = "請先貼上你的 GitHub 令牌。";
 "EZGitHubSettings.CouldnTConnect" = "無法連線";

@@ -2180,6 +2180,16 @@
 "EZGitHubSettings.AllowChangesBranchesCommitsPullRequests" = "Autoriser les modifications (branches, commits, pull requests)";
 "EZGitHubSettings.DisconnectGithub" = "Déconnecter GitHub";
 "EZGitHubSettings.NotConnected" = "Non connecté";
+"EZGitHubSettings.ConnectedAs" = "Connecté en tant que @%@";
+"EZGitHubSettings.ConnectedToGithub" = "Connecté à GitHub";
+"EZGitHubSettings.NotConnectedTokenExpired" = "Non connecté — jeton expiré";
+"EZGitHubSettings.ReconnectGithub" = "Reconnecter GitHub";
+"EZGitHubSettings.TokenExpiresOn" = "Le jeton expire le %@";
+"EZGitHubSettings.CouldntVerifyToken" = "Impossible de vérifier le jeton enregistré auprès de GitHub pour le moment.";
+"EZGitHubSettings.SavedTokenExpiredOn" = "Le jeton enregistré pour @%@ a expiré le %@. Collez un nouveau jeton pour vous reconnecter.";
+"EZGitHubSettings.SavedTokenExpired" = "Le jeton enregistré pour @%@ a expiré. Collez un nouveau jeton pour vous reconnecter.";
+"EZGitHubSettings.SavedTokenRejected" = "GitHub a rejeté le jeton enregistré pour @%@ : il a expiré ou a été révoqué. Collez un nouveau jeton pour vous reconnecter.";
+"EZGitHubSettings.PasteNewTokenToReconnect" = "Collez un nouveau jeton pour vous reconnecter.";
 "EZGitHubSettings.CouldnTCheckGithubStatus" = "Impossible de vérifier l'état de GitHub";
 "EZGitHubSettings.PasteYourGithubTokenFirst" = "Collez d'abord votre jeton GitHub.";
 "EZGitHubSettings.CouldnTConnect" = "Impossible de se connecter";

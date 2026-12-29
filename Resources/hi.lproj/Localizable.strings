@@ -2178,6 +2178,16 @@
 "EZGitHubSettings.AllowChangesBranchesCommitsPullRequests" = "परिवर्तनों की अनुमति दें (ब्रांच, कमिट, पुल रिक्वेस्ट)";
 "EZGitHubSettings.DisconnectGithub" = "GitHub डिस्कनेक्ट करें";
 "EZGitHubSettings.NotConnected" = "कनेक्ट नहीं है";
+"EZGitHubSettings.ConnectedAs" = "@%@ के रूप में कनेक्ट है";
+"EZGitHubSettings.ConnectedToGithub" = "GitHub से कनेक्ट है";
+"EZGitHubSettings.NotConnectedTokenExpired" = "कनेक्ट नहीं है — टोकन की अवधि समाप्त हो गई है";
+"EZGitHubSettings.ReconnectGithub" = "GitHub फिर से कनेक्ट करें";
+"EZGitHubSettings.TokenExpiresOn" = "टोकन की अवधि %@ को समाप्त होती है";
+"EZGitHubSettings.CouldntVerifyToken" = "अभी GitHub के साथ सहेजे गए टोकन की जाँच नहीं हो सकी।";
+"EZGitHubSettings.SavedTokenExpiredOn" = "@%@ के लिए सहेजे गए टोकन की अवधि %@ को समाप्त हो गई। फिर से कनेक्ट करने के लिए नया टोकन चिपकाएँ।";
+"EZGitHubSettings.SavedTokenExpired" = "@%@ के लिए सहेजे गए टोकन की अवधि समाप्त हो गई है। फिर से कनेक्ट करने के लिए नया टोकन चिपकाएँ।";
+"EZGitHubSettings.SavedTokenRejected" = "GitHub ने @%@ के लिए सहेजा गया टोकन अस्वीकार कर दिया, इसलिए उसकी अवधि समाप्त हो गई है या उसे रद्द कर दिया गया है। फिर से कनेक्ट करने के लिए नया टोकन चिपकाएँ।";
+"EZGitHubSettings.PasteNewTokenToReconnect" = "फिर से कनेक्ट करने के लिए नया टोकन चिपकाएँ।";
 "EZGitHubSettings.CouldnTCheckGithubStatus" = "GitHub स्थिति जाँच नहीं सके";
 "EZGitHubSettings.PasteYourGithubTokenFirst" = "पहले अपना GitHub टोकन पेस्ट करें।";
 "EZGitHubSettings.CouldnTConnect" = "कनेक्ट नहीं हो सका";

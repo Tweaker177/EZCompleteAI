@@ -2178,6 +2178,16 @@
 "EZGitHubSettings.AllowChangesBranchesCommitsPullRequests" = "อนุญาตการเปลี่ยนแปลง (สาขา คอมมิต คำขอดึง)";
 "EZGitHubSettings.DisconnectGithub" = "ยกเลิกการเชื่อมต่อ GitHub";
 "EZGitHubSettings.NotConnected" = "ไม่ได้เชื่อมต่อ";
+"EZGitHubSettings.ConnectedAs" = "เชื่อมต่อในชื่อ @%@";
+"EZGitHubSettings.ConnectedToGithub" = "เชื่อมต่อกับ GitHub แล้ว";
+"EZGitHubSettings.NotConnectedTokenExpired" = "ไม่ได้เชื่อมต่อ — โทเคนหมดอายุ";
+"EZGitHubSettings.ReconnectGithub" = "เชื่อมต่อ GitHub อีกครั้ง";
+"EZGitHubSettings.TokenExpiresOn" = "โทเคนหมดอายุวันที่ %@";
+"EZGitHubSettings.CouldntVerifyToken" = "ไม่สามารถตรวจสอบโทเคนที่บันทึกไว้กับ GitHub ได้ในขณะนี้";
+"EZGitHubSettings.SavedTokenExpiredOn" = "โทเคนที่บันทึกไว้สำหรับ @%@ หมดอายุเมื่อ %@ วางโทเคนใหม่เพื่อเชื่อมต่ออีกครั้ง";
+"EZGitHubSettings.SavedTokenExpired" = "โทเคนที่บันทึกไว้สำหรับ @%@ หมดอายุแล้ว วางโทเคนใหม่เพื่อเชื่อมต่ออีกครั้ง";
+"EZGitHubSettings.SavedTokenRejected" = "GitHub ปฏิเสธโทเคนที่บันทึกไว้สำหรับ @%@ แสดงว่าโทเคนหมดอายุหรือถูกเพิกถอน วางโทเคนใหม่เพื่อเชื่อมต่ออีกครั้ง";
+"EZGitHubSettings.PasteNewTokenToReconnect" = "วางโทเคนใหม่เพื่อเชื่อมต่ออีกครั้ง";
 "EZGitHubSettings.CouldnTCheckGithubStatus" = "ตรวจสอบสถานะ GitHub ไม่ได้";
 "EZGitHubSettings.PasteYourGithubTokenFirst" = "วางโทเค็น GitHub ของคุณก่อน";
 "EZGitHubSettings.CouldnTConnect" = "เชื่อมต่อไม่ได้";

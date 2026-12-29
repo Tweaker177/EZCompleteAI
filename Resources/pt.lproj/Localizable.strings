@@ -2180,6 +2180,16 @@
 "EZGitHubSettings.AllowChangesBranchesCommitsPullRequests" = "Permitir alterações (branches, commits, pull requests)";
 "EZGitHubSettings.DisconnectGithub" = "Desconectar GitHub";
 "EZGitHubSettings.NotConnected" = "Não conectado";
+"EZGitHubSettings.ConnectedAs" = "Conectado como @%@";
+"EZGitHubSettings.ConnectedToGithub" = "Conectado ao GitHub";
+"EZGitHubSettings.NotConnectedTokenExpired" = "Não conectado — token expirado";
+"EZGitHubSettings.ReconnectGithub" = "Reconectar o GitHub";
+"EZGitHubSettings.TokenExpiresOn" = "O token expira em %@";
+"EZGitHubSettings.CouldntVerifyToken" = "Não foi possível verificar o token salvo no GitHub agora.";
+"EZGitHubSettings.SavedTokenExpiredOn" = "O token salvo de @%@ expirou em %@. Cole um novo token para reconectar.";
+"EZGitHubSettings.SavedTokenExpired" = "O token salvo de @%@ expirou. Cole um novo token para reconectar.";
+"EZGitHubSettings.SavedTokenRejected" = "O GitHub rejeitou o token salvo de @%@, portanto ele expirou ou foi revogado. Cole um novo token para reconectar.";
+"EZGitHubSettings.PasteNewTokenToReconnect" = "Cole um novo token para reconectar.";
 "EZGitHubSettings.CouldnTCheckGithubStatus" = "Não foi possível verificar o status do GitHub";
 "EZGitHubSettings.PasteYourGithubTokenFirst" = "Cole primeiro seu token do GitHub.";
 "EZGitHubSettings.CouldnTConnect" = "Não foi possível conectar";

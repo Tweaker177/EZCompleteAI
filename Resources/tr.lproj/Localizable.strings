@@ -2193,6 +2193,16 @@
 "EZGitHubSettings.AllowChangesBranchesCommitsPullRequests" = "Değişikliklere izin ver (branch, commit, pull request)";
 "EZGitHubSettings.DisconnectGithub" = "GitHub Bağlantısını Kes";
 "EZGitHubSettings.NotConnected" = "Bağlı değil";
+"EZGitHubSettings.ConnectedAs" = "@%@ olarak bağlı";
+"EZGitHubSettings.ConnectedToGithub" = "GitHub'a bağlı";
+"EZGitHubSettings.NotConnectedTokenExpired" = "Bağlı değil — belirtecin süresi doldu";
+"EZGitHubSettings.ReconnectGithub" = "GitHub'a yeniden bağlan";
+"EZGitHubSettings.TokenExpiresOn" = "Belirtecin süresi %@ tarihinde doluyor";
+"EZGitHubSettings.CouldntVerifyToken" = "Kaydedilen belirteç şu anda GitHub ile doğrulanamadı.";
+"EZGitHubSettings.SavedTokenExpiredOn" = "@%@ için kaydedilen belirtecin süresi %@ tarihinde doldu. Yeniden bağlanmak için yeni bir belirteç yapıştırın.";
+"EZGitHubSettings.SavedTokenExpired" = "@%@ için kaydedilen belirtecin süresi doldu. Yeniden bağlanmak için yeni bir belirteç yapıştırın.";
+"EZGitHubSettings.SavedTokenRejected" = "GitHub, @%@ için kaydedilen belirteci reddetti; süresi dolmuş veya iptal edilmiş. Yeniden bağlanmak için yeni bir belirteç yapıştırın.";
+"EZGitHubSettings.PasteNewTokenToReconnect" = "Yeniden bağlanmak için yeni bir belirteç yapıştırın.";
 "EZGitHubSettings.CouldnTCheckGithubStatus" = "GitHub durumu kontrol edilemedi";
 "EZGitHubSettings.PasteYourGithubTokenFirst" = "Önce GitHub tokenını yapıştır.";
 "EZGitHubSettings.CouldnTConnect" = "Bağlanılamadı";
