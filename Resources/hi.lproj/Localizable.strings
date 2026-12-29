@@ -1245,7 +1245,7 @@
 "EZSettings.SignOut" = "🚪 साइन आउट करें";
 "EZSettings.InviteFriends" = "🎁 दोस्तों को आमंत्रित करें";
 "EZSettings.YourReferralCode" = "आपका रेफरल कोड: …";
-"EZSettings.FriendsWhoSignUpWithYour" = "आपके कोड से साइन अप करने वाले दोस्तों को 200 मुफ़्त कॉइन मिलते हैं — और आपको भी।";
+"EZSettings.FriendsWhoSignUpWithYour" = "आपके कोड से साइन अप करने वाले दोस्तों को 200 मुफ़्त कॉइन, एक लकी चार्म, एक पावरअप और 25 स्नोफ़्लेक मिलते हैं — और आपको भी।";
 "EZSettings.TapTheCardToShareIt" = "कार्ड को उस पर अपने कोड के साथ साझा करने के लिए उस पर टैप करें।";
 "EZSettings.CopyMyReferralCode" = "📋 मेरा रेफरल कोड कॉपी करें";
 "EZSettings.ShareEzcompleteai" = "📤 EZCompleteAI साझा करें";
@@ -2306,6 +2306,8 @@
 "EZRewards.Boosts" = "बूस्ट";
 "EZRewards.TasksTierLd" = "कार्य  ·  स्तर %ld";
 "EZRewards.Tasks" = "कार्य";
+"EZRewards.Give10Likes" = "10 लाइक दें";
+"EZRewards.WinOver50000" = "50,000 से अधिक सिक्के जीतें";
 "EZShareTrim.TrimClip" = "क्लिप ट्रिम करें";
 "EZShareTrim.CouldnTTrimClip" = "क्लिप ट्रिम नहीं हो सकी";
 "EZShareTrim.ThatClipSAudioCouldNot" = "उस क्लिप का ऑडियो नहीं पढ़ा जा सका।";
@@ -3212,3 +3214,4 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "आपके VIP अंक जांचे जा रहे हैं…";
 "BRSlot.Picker.VIP.CheckingTitle" = "आपके VIP अंक जांचे जा रहे हैं";
 "BRSlot.Picker.VIP.CheckingMessage" = "आपके VIP अंक अभी लोड हो रहे हैं। एक पल रुकें और फिर से टैप करें।";
+"EZRewards.ShareWinReward" = "वेबसाइट पर बड़ी जीत साझा करें: पहली स्वीकृत साझा जीत पर 25 सिक्के, 5 मिनट का लकी चार्म और लाइक्स-रिसीव्ड पावरअप मिलता है।";

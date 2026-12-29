@@ -1260,7 +1260,7 @@
 "EZSettings.SignOut" = "🚪 Keluar";
 "EZSettings.InviteFriends" = "🎁 Undang Teman";
 "EZSettings.YourReferralCode" = "Kode referral-mu: …";
-"EZSettings.FriendsWhoSignUpWithYour" = "Teman yang mendaftar dengan kodemu mendapat 200 koin gratis — begitu juga kamu.";
+"EZSettings.FriendsWhoSignUpWithYour" = "Teman yang mendaftar dengan kodemu mendapat 200 koin gratis, jimat keberuntungan, powerup, dan 25 keping salju — begitu juga kamu.";
 "EZSettings.TapTheCardToShareIt" = "Ketuk kartu untuk membagikannya dengan kodemu.";
 "EZSettings.CopyMyReferralCode" = "📋 Salin Kode Referral Saya";
 "EZSettings.ShareEzcompleteai" = "📤 Bagikan EZCompleteAI";
@@ -2321,6 +2321,8 @@
 "EZRewards.Boosts" = "BOOST";
 "EZRewards.TasksTierLd" = "TUGAS  ·  TINGKAT %ld";
 "EZRewards.Tasks" = "TUGAS";
+"EZRewards.Give10Likes" = "Berikan 10 suka";
+"EZRewards.WinOver50000" = "Menangkan lebih dari 50.000 koin";
 "EZShareTrim.TrimClip" = "Potong Klip";
 "EZShareTrim.CouldnTTrimClip" = "Tidak dapat memotong klip";
 "EZShareTrim.ThatClipSAudioCouldNot" = "Audio klip itu tidak dapat dibaca.";
@@ -3227,3 +3229,4 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "Memeriksa poin VIP-mu…";
 "BRSlot.Picker.VIP.CheckingTitle" = "Memeriksa poin VIP-mu";
 "BRSlot.Picker.VIP.CheckingMessage" = "Poin VIP-mu masih dimuat. Tunggu sebentar lalu ketuk lagi.";
+"EZRewards.ShareWinReward" = "Bagikan kemenangan besar di situs web: bagikan pertama yang disetujui memberi 25 koin, jimat keberuntungan 5 menit, dan powerup suka diterima.";

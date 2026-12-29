@@ -53,7 +53,7 @@ static NSString *const kEZPendingReferralKey     = @"EZPendingReferralCode";
     NSMutableString *message = [NSMutableString stringWithString:
         @"I'm using EZCompleteAI — a multi-model AI chat app with image, music and voice tools."];
     if (code.length) {
-        [message appendFormat:@" Sign up with my referral code %@ and we BOTH get 200 free coins.", code];
+        [message appendFormat:@" Sign up with my referral code %@ and we BOTH get 200 free coins, a lucky charm, a powerup and 25 snowflakes.", code];
     }
     if ([self isJailbreakInstall]) {
         [message appendFormat:@" Get it from this repo: %@", kEZJailbreakRepoURL];

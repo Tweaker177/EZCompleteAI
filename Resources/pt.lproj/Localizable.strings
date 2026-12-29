@@ -1247,7 +1247,7 @@
 "EZSettings.SignOut" = "🚪 Sair";
 "EZSettings.InviteFriends" = "🎁 Convidar amigos";
 "EZSettings.YourReferralCode" = "Seu código de indicação: …";
-"EZSettings.FriendsWhoSignUpWithYour" = "Amigos que se cadastrarem com seu código ganham 200 moedas grátis — e você também.";
+"EZSettings.FriendsWhoSignUpWithYour" = "Amigos que se cadastrarem com seu código ganham 200 moedas grátis, um amuleto da sorte, um powerup e 25 flocos de neve — e você também.";
 "EZSettings.TapTheCardToShareIt" = "Toque no cartão para compartilhá-lo com seu código.";
 "EZSettings.CopyMyReferralCode" = "📋 Copiar meu código de indicação";
 "EZSettings.ShareEzcompleteai" = "📤 Compartilhar EZCompleteAI";
@@ -2308,6 +2308,8 @@
 "EZRewards.Boosts" = "IMPULSOS";
 "EZRewards.TasksTierLd" = "TAREFAS  ·  NÍVEL %ld";
 "EZRewards.Tasks" = "TAREFAS";
+"EZRewards.Give10Likes" = "Dê 10 curtidas";
+"EZRewards.WinOver50000" = "Ganhe mais de 50.000 moedas";
 "EZShareTrim.TrimClip" = "Cortar clipe";
 "EZShareTrim.CouldnTTrimClip" = "Não foi possível cortar o clipe";
 "EZShareTrim.ThatClipSAudioCouldNot" = "O áudio desse clipe não pôde ser lido.";
@@ -3214,3 +3216,4 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "Verificando seus pontos VIP…";
 "BRSlot.Picker.VIP.CheckingTitle" = "Verificando seus pontos VIP";
 "BRSlot.Picker.VIP.CheckingMessage" = "Seus pontos VIP ainda estão carregando. Aguarde um momento e toque novamente.";
+"EZRewards.ShareWinReward" = "Compartilhe uma grande vitória no site: o primeiro compartilhamento aprovado rende 25 moedas, um amuleto da sorte de 5 minutos e um powerup de curtidas recebidas.";

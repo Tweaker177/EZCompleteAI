@@ -1261,7 +1261,7 @@
 "EZSettings.SignOut" = "🚪 Sign Out";
 "EZSettings.InviteFriends" = "🎁 Invite Friends";
 "EZSettings.YourReferralCode" = "Your referral code: …";
-"EZSettings.FriendsWhoSignUpWithYour" = "Friends who sign up with your code get 200 free coins — and so do you.";
+"EZSettings.FriendsWhoSignUpWithYour" = "Friends who sign up with your code get 200 free coins, a lucky charm, a powerup and 25 snowflakes — and so do you.";
 "EZSettings.TapTheCardToShareIt" = "Tap the card to share it with your code on it.";
 "EZSettings.CopyMyReferralCode" = "📋 Copy My Referral Code";
 "EZSettings.ShareEzcompleteai" = "📤 Share EZCompleteAI";
@@ -2322,6 +2322,8 @@
 "EZRewards.Boosts" = "BOOSTS";
 "EZRewards.TasksTierLd" = "TASKS  ·  TIER %ld";
 "EZRewards.Tasks" = "TASKS";
+"EZRewards.Give10Likes" = "Give 10 likes";
+"EZRewards.WinOver50000" = "Win over 50,000 coins";
 "EZShareTrim.TrimClip" = "Trim Clip";
 "EZShareTrim.CouldnTTrimClip" = "Couldn't trim clip";
 "EZShareTrim.ThatClipSAudioCouldNot" = "That clip's audio could not be read.";
@@ -3228,3 +3230,4 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "Checking your VIP points…";
 "BRSlot.Picker.VIP.CheckingTitle" = "Checking your VIP points";
 "BRSlot.Picker.VIP.CheckingMessage" = "Your VIP points are still loading. Give it a moment and tap again.";
+"EZRewards.ShareWinReward" = "Share a big win on the website: your first approved share earns 25 coins, a 5-minute lucky charm, and a likes-received powerup.";

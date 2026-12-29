@@ -1245,7 +1245,7 @@
 "EZSettings.SignOut" = "🚪 Đăng xuất";
 "EZSettings.InviteFriends" = "🎁 Mời bạn bè";
 "EZSettings.YourReferralCode" = "Mã giới thiệu của bạn: …";
-"EZSettings.FriendsWhoSignUpWithYour" = "Bạn bè đăng ký bằng mã của bạn nhận 200 xu miễn phí — và bạn cũng vậy.";
+"EZSettings.FriendsWhoSignUpWithYour" = "Bạn bè đăng ký bằng mã của bạn nhận 200 xu miễn phí, một bùa may mắn, một vật phẩm tăng sức mạnh và 25 bông tuyết — và bạn cũng vậy.";
 "EZSettings.TapTheCardToShareIt" = "Chạm vào thẻ để chia sẻ thẻ có mã của bạn.";
 "EZSettings.CopyMyReferralCode" = "📋 Sao chép mã giới thiệu của tôi";
 "EZSettings.ShareEzcompleteai" = "📤 Chia sẻ EZCompleteAI";
@@ -2306,6 +2306,8 @@
 "EZRewards.Boosts" = "TĂNG CƯỜNG";
 "EZRewards.TasksTierLd" = "NHIỆM VỤ  ·  CẤP %ld";
 "EZRewards.Tasks" = "NHIỆM VỤ";
+"EZRewards.Give10Likes" = "Thả 10 lượt thích";
+"EZRewards.WinOver50000" = "Thắng hơn 50.000 xu";
 "EZShareTrim.TrimClip" = "Cắt clip";
 "EZShareTrim.CouldnTTrimClip" = "Không thể cắt clip";
 "EZShareTrim.ThatClipSAudioCouldNot" = "Không thể đọc âm thanh của clip đó.";
@@ -3212,3 +3214,4 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "Đang kiểm tra điểm VIP của bạn…";
 "BRSlot.Picker.VIP.CheckingTitle" = "Đang kiểm tra điểm VIP của bạn";
 "BRSlot.Picker.VIP.CheckingMessage" = "Điểm VIP của bạn vẫn đang tải. Hãy chờ một chút rồi chạm lại.";
+"EZRewards.ShareWinReward" = "Chia sẻ chiến thắng lớn trên trang web: lần chia sẻ được duyệt đầu tiên nhận 25 xu, bùa may mắn 5 phút và vật phẩm tăng lượt thích nhận được.";

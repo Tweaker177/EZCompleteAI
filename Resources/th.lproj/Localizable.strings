@@ -1245,7 +1245,7 @@
 "EZSettings.SignOut" = "🚪 ออกจากระบบ";
 "EZSettings.InviteFriends" = "🎁 เชิญเพื่อน";
 "EZSettings.YourReferralCode" = "รหัสแนะนำของคุณ: …";
-"EZSettings.FriendsWhoSignUpWithYour" = "เพื่อนที่สมัครด้วยรหัสของคุณจะได้รับ 200 เหรียญฟรี — และคุณก็เช่นกัน";
+"EZSettings.FriendsWhoSignUpWithYour" = "เพื่อนที่สมัครด้วยรหัสของคุณจะได้รับ 200 เหรียญฟรี เครื่องรางนำโชค พาวเวอร์อัพ และเกล็ดหิมะ 25 ชิ้น — และคุณก็เช่นกัน";
 "EZSettings.TapTheCardToShareIt" = "แตะการ์ดเพื่อแชร์พร้อมรหัสของคุณบนการ์ด";
 "EZSettings.CopyMyReferralCode" = "📋 คัดลอกรหัสแนะนำของฉัน";
 "EZSettings.ShareEzcompleteai" = "📤 แชร์ EZCompleteAI";
@@ -2306,6 +2306,8 @@
 "EZRewards.Boosts" = "บูสต์";
 "EZRewards.TasksTierLd" = "ภารกิจ  ·  ระดับ %ld";
 "EZRewards.Tasks" = "ภารกิจ";
+"EZRewards.Give10Likes" = "กดถูกใจ 10 ครั้ง";
+"EZRewards.WinOver50000" = "ชนะมากกว่า 50,000 เหรียญ";
 "EZShareTrim.TrimClip" = "ตัดคลิป";
 "EZShareTrim.CouldnTTrimClip" = "ตัดคลิปไม่ได้";
 "EZShareTrim.ThatClipSAudioCouldNot" = "อ่านเสียงของคลิปนั้นไม่ได้";
@@ -3212,3 +3214,4 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "กำลังตรวจสอบคะแนน VIP ของคุณ…";
 "BRSlot.Picker.VIP.CheckingTitle" = "กำลังตรวจสอบคะแนน VIP ของคุณ";
 "BRSlot.Picker.VIP.CheckingMessage" = "คะแนน VIP ของคุณยังโหลดอยู่ รอสักครู่แล้วแตะอีกครั้ง";
+"EZRewards.ShareWinReward" = "แชร์ชัยชนะครั้งใหญ่บนเว็บไซต์: การแชร์ที่อนุมัติครั้งแรกจะได้รับ 25 เหรียญ เครื่องรางนำโชค 5 นาที และพาวเวอร์อัพไลก์ที่ได้รับ";
