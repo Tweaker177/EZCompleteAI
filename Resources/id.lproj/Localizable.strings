@@ -1232,6 +1232,7 @@
 "EZDubbing.VideoRebuildFailedPlayingTheDubbed" = "Pembangunan ulang video gagal — memutar audio hasil dubbing sebagai gantinya.";
 "EZRewards.Rewards" = "Hadiah";
 "EZRewards.Coins" = "%@ koin";
+"EZRewards.Snowflakes" = "%@ kepingan salju";
 "EZRewards.LdGivingLikePack" = "%ld paket like untuk memberi%@";
 "EZRewards.LdReceivingLikePack" = "%ld paket like untuk menerima%@";
 "EZRewards.ForLdMin" = "%@ selama %ld mnt";

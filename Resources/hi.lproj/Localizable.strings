@@ -1217,6 +1217,7 @@
 "EZDubbing.VideoRebuildFailedPlayingTheDubbed" = "वीडियो फिर से बनाना विफल रहा — इसके बजाय डब किया गया ऑडियो चलाया जा रहा है।";
 "EZRewards.Rewards" = "पुरस्कार";
 "EZRewards.Coins" = "%@ कॉइन";
+"EZRewards.Snowflakes" = "%@ स्नोफ्लेक";
 "EZRewards.LdGivingLikePack" = "%ld देने वाला लाइक पैक%@";
 "EZRewards.LdReceivingLikePack" = "%ld पाने वाला लाइक पैक%@";
 "EZRewards.ForLdMin" = "%2$ld मिनट के लिए %1$@";

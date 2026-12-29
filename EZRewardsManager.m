@@ -613,6 +613,8 @@ static UIImage *RWSparkImage(void) {
     NSInteger receiving = RWInt(packs[@"receiving"]);
     if (giving > 0) [parts addObject:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.LdGivingLikePack", nil), (long)giving, giving == 1 ? @"" : @"s"]];
     if (receiving > 0) [parts addObject:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.LdReceivingLikePack", nil), (long)receiving, receiving == 1 ? @"" : @"s"]];
+    NSInteger snowflakes = RWInt(RWDict(reward[@"items"])[@"flake"]);
+    if (snowflakes > 0) [parts addObject:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.Snowflakes", nil), [formatter stringFromNumber:@(snowflakes)]]];
     NSDictionary *boosts = RWDict(reward[@"boost"]);
     for (NSString *key in [boosts.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
         NSString *name = RWString(RWDict(RWDict(catalog)[key])[@"name"]);

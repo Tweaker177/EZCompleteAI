@@ -1232,6 +1232,7 @@
 "EZDubbing.VideoRebuildFailedPlayingTheDubbed" = "Пересборка видео не удалась — вместо этого воспроизводится дублированное аудио.";
 "EZRewards.Rewards" = "Награды";
 "EZRewards.Coins" = "%@ монет";
+"EZRewards.Snowflakes" = "%@ снежинок";
 "EZRewards.LdGivingLikePack" = "%ld пакет лайков для дарения%@";
 "EZRewards.LdReceivingLikePack" = "%ld пакет лайков для получения%@";
 "EZRewards.ForLdMin" = "%@ на %ld мин.";

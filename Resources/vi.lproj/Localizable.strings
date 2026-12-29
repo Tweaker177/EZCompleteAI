@@ -1217,6 +1217,7 @@
 "EZDubbing.VideoRebuildFailedPlayingTheDubbed" = "Dựng lại video thất bại — sẽ phát âm thanh lồng tiếng thay thế.";
 "EZRewards.Rewards" = "Phần thưởng";
 "EZRewards.Coins" = "%@ xu";
+"EZRewards.Snowflakes" = "%@ bông tuyết";
 "EZRewards.LdGivingLikePack" = "%ld gói lượt thích để tặng%@";
 "EZRewards.LdReceivingLikePack" = "%ld gói lượt thích để nhận%@";
 "EZRewards.ForLdMin" = "%@ trong %ld phút";

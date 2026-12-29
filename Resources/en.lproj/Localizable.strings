@@ -1233,6 +1233,7 @@
 "EZDubbing.VideoRebuildFailedPlayingTheDubbed" = "Video rebuild failed — playing the dubbed audio instead.";
 "EZRewards.Rewards" = "Rewards";
 "EZRewards.Coins" = "%@ coins";
+"EZRewards.Snowflakes" = "%@ snowflakes";
 "EZRewards.LdGivingLikePack" = "%ld giving like pack%@";
 "EZRewards.LdReceivingLikePack" = "%ld receiving like pack%@";
 "EZRewards.ForLdMin" = "%@ for %ld min";

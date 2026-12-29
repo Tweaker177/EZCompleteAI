@@ -1219,6 +1219,7 @@
 "EZDubbing.VideoRebuildFailedPlayingTheDubbed" = "Échec de la reconstruction vidéo — lecture de l'audio doublé à la place.";
 "EZRewards.Rewards" = "Récompenses";
 "EZRewards.Coins" = "%@ pièces";
+"EZRewards.Snowflakes" = "%@ flocons de neige";
 "EZRewards.LdGivingLikePack" = "%ld pack%@ de likes à donner";
 "EZRewards.LdReceivingLikePack" = "%ld pack%@ de likes à recevoir";
 "EZRewards.ForLdMin" = "%@ pendant %ld min";
