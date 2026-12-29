@@ -19,6 +19,131 @@
 static NSString *EZCG(NSString *key, NSString *fallback) {
     return NSLocalizedStringWithDefaultValue(key, nil, [NSBundle mainBundle], fallback, nil);
 }
+
+// The Play Along scrubber must not read as another settings slider:
+// the speed slider directly below it is a gold track with a round
+// gold knob, so the scrubber is a tick ruler with a white playhead
+// handle instead — an I-beam bar flanked by chevrons pointing both
+// ways, the universal "drag me forwards or backwards" shape. No
+// gold track at all; ticks already played light up ice blue, the
+// rest stay faint, and the chevrons turn gold only while a finger
+// is on the handle.
+static const CGFloat kEZScrubberThumbWidth = 46.0;
+
+@interface EZChordScrubberRulerView : UIView
+@property (nonatomic, assign) double progress;  // 0...1
+@end
+
+@implementation EZChordScrubberRulerView
+- (void)setProgress:(double)progress {
+    double clamped = MIN(1.0, MAX(0.0, progress));
+    if (fabs(clamped - _progress) < 0.001) return;
+    _progress = clamped;
+    [self setNeedsDisplay];
+}
+- (void)drawRect:(CGRect)rect {
+    CGContextRef ctx = UIGraphicsGetCurrentContext();
+    // The slider thumb center travels inset by half the thumb width
+    // at each end, so the ruler spans that same travel and the lit
+    // ticks always end exactly under the playhead bar.
+    CGFloat inset = kEZScrubberThumbWidth / 2.0;
+    CGFloat left = inset;
+    CGFloat right = CGRectGetWidth(rect) - inset;
+    if (right <= left) return;
+    CGFloat midY = CGRectGetMidY(rect);
+    CGFloat playheadX = left + (right - left) * (CGFloat)self.progress;
+    CGContextSetLineCap(ctx, kCGLineCapRound);
+    // Faint baseline the ticks hang from.
+    CGContextSetStrokeColorWithColor(ctx,
+        [[UIColor whiteColor] colorWithAlphaComponent:0.14].CGColor);
+    CGContextSetLineWidth(ctx, 1.0);
+    CGContextMoveToPoint(ctx, left, midY);
+    CGContextAddLineToPoint(ctx, right, midY);
+    CGContextStrokePath(ctx);
+    UIColor *played = [UIColor colorWithRed:0.55 green:0.85 blue:1.0 alpha:0.95];
+    UIColor *upcoming = [[UIColor whiteColor] colorWithAlphaComponent:0.30];
+    CGFloat spacing = 8.0;
+    NSInteger tick = 0;
+    for (CGFloat x = left; x <= right + 0.5; x += spacing, tick++) {
+        BOOL major = (tick % 5 == 0);
+        CGFloat half = major ? 9.0 : 5.0;
+        CGContextSetStrokeColorWithColor(ctx,
+            (x <= playheadX ? played : upcoming).CGColor);
+        CGContextSetLineWidth(ctx, major ? 2.0 : 1.5);
+        CGContextMoveToPoint(ctx, x, midY - half);
+        CGContextAddLineToPoint(ctx, x, midY + half);
+        CGContextStrokePath(ctx);
+    }
+}
+@end
+
+static UIImage *EZChordScrubberThumbImage(BOOL highlighted) {
+    CGSize size = CGSizeMake(kEZScrubberThumbWidth, 40.0);
+    UIGraphicsImageRendererFormat *format =
+        [UIGraphicsImageRendererFormat defaultFormat];
+    format.opaque = NO;
+    UIGraphicsImageRenderer *renderer =
+        [[UIGraphicsImageRenderer alloc] initWithSize:size format:format];
+    return [renderer imageWithActions:
+        ^(UIGraphicsImageRendererContext *rendererContext) {
+        CGContextRef ctx = rendererContext.CGContext;
+        CGFloat midX = size.width / 2.0;
+        CGFloat midY = size.height / 2.0;
+        UIColor *chevronColor = highlighted
+            ? [EZTheme goldColor]
+            : [UIColor colorWithRed:0.55 green:0.85 blue:1.0 alpha:1.0];
+        // Chevrons pointing outwards, away from the bar: drag either
+        // way to scrub.
+        CGContextSetStrokeColorWithColor(ctx, chevronColor.CGColor);
+        CGContextSetLineWidth(ctx, 3.5);
+        CGContextSetLineCap(ctx, kCGLineCapRound);
+        CGContextSetLineJoin(ctx, kCGLineJoinRound);
+        CGContextMoveToPoint(ctx, midX - 13.0, midY - 8.0);
+        CGContextAddLineToPoint(ctx, midX - 20.0, midY);
+        CGContextAddLineToPoint(ctx, midX - 13.0, midY + 8.0);
+        CGContextStrokePath(ctx);
+        CGContextMoveToPoint(ctx, midX + 13.0, midY - 8.0);
+        CGContextAddLineToPoint(ctx, midX + 20.0, midY);
+        CGContextAddLineToPoint(ctx, midX + 13.0, midY + 8.0);
+        CGContextStrokePath(ctx);
+        // The playhead itself: a tall white I-beam, nothing like the
+        // round knob on the speed slider below.
+        CGContextSetFillColorWithColor(ctx, [UIColor whiteColor].CGColor);
+        UIBezierPath *bar = [UIBezierPath
+            bezierPathWithRoundedRect:CGRectMake(midX - 2.5, 3.0, 5.0,
+                                                 size.height - 6.0)
+                         cornerRadius:2.5];
+        [bar fill];
+        UIBezierPath *topCap = [UIBezierPath
+            bezierPathWithRoundedRect:CGRectMake(midX - 7.0, 3.0, 14.0, 4.0)
+                         cornerRadius:2.0];
+        [topCap fill];
+        UIBezierPath *bottomCap = [UIBezierPath
+            bezierPathWithRoundedRect:CGRectMake(midX - 7.0,
+                                                 size.height - 7.0,
+                                                 14.0, 4.0)
+                         cornerRadius:2.0];
+        [bottomCap fill];
+    }];
+}
+
+static UIImage *EZChordScrubberClearTrackImage(void) {
+    static UIImage *image; static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        UIGraphicsImageRendererFormat *format =
+            [UIGraphicsImageRendererFormat defaultFormat];
+        format.opaque = NO;
+        UIGraphicsImageRenderer *renderer =
+            [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(1, 1)
+                                                   format:format];
+        image = [renderer imageWithActions:
+            ^(UIGraphicsImageRendererContext *rendererContext) {
+            [[UIColor clearColor] setFill];
+            UIRectFill(CGRectMake(0, 0, 1, 1));
+        }];
+    });
+    return image;
+}
 static NSArray<NSString *> *EZNoteNames(void) {
     return @[@"C", @"C#", @"D", @"D#", @"E", @"F", @"F#", @"G", @"G#", @"A", @"A#", @"B"];
 }
@@ -275,6 +400,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
 @property (nonatomic, strong) UILabel *playbackCurrentTimeLabel;
 @property (nonatomic, strong) UILabel *playbackDurationLabel;
 @property (nonatomic, strong) UISlider *playbackPositionSlider;
+@property (nonatomic, strong) EZChordScrubberRulerView *playbackRulerView;
 @property (nonatomic, assign) BOOL scrubbingPlayback;
 @property (nonatomic, assign) double playbackDuration;
 @property (nonatomic, strong) NSURL *audioURL;
@@ -658,16 +784,56 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     [playbackTimeRow addArrangedSubview:self.playbackDurationLabel];
     [self.stack addArrangedSubview:playbackTimeRow];
 
+    // Scrubber over its tick ruler, deliberately unlike the gold
+    // speed slider below: no track fill at all, the ruler carries
+    // the position, and the handle is a playhead bar with chevrons.
+    UIView *scrubberContainer = [[UIView alloc] init];
+    [scrubberContainer.heightAnchor constraintEqualToConstant:44.0].active = YES;
+    self.playbackRulerView = [[EZChordScrubberRulerView alloc] init];
+    self.playbackRulerView.backgroundColor = [UIColor clearColor];
+    self.playbackRulerView.opaque = NO;
+    self.playbackRulerView.userInteractionEnabled = NO;
+    self.playbackRulerView.translatesAutoresizingMaskIntoConstraints = NO;
+    [scrubberContainer addSubview:self.playbackRulerView];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.playbackRulerView.leadingAnchor
+            constraintEqualToAnchor:scrubberContainer.leadingAnchor],
+        [self.playbackRulerView.trailingAnchor
+            constraintEqualToAnchor:scrubberContainer.trailingAnchor],
+        [self.playbackRulerView.topAnchor
+            constraintEqualToAnchor:scrubberContainer.topAnchor],
+        [self.playbackRulerView.bottomAnchor
+            constraintEqualToAnchor:scrubberContainer.bottomAnchor],
+    ]];
     self.playbackPositionSlider = [[UISlider alloc] init];
     self.playbackPositionSlider.minimumValue = 0;
     self.playbackPositionSlider.maximumValue = 1;
     self.playbackPositionSlider.value = 0;
     self.playbackPositionSlider.continuous = YES;
-    self.playbackPositionSlider.minimumTrackTintColor = [EZTheme goldColor];
-    self.playbackPositionSlider.maximumTrackTintColor =
-        [EZTheme hairlineColor];
-    [self.playbackPositionSlider setThumbImage:[EZTheme sliderThumbImage]
-                                      forState:UIControlStateNormal];
+    [self.playbackPositionSlider
+        setMinimumTrackImage:EZChordScrubberClearTrackImage()
+                    forState:UIControlStateNormal];
+    [self.playbackPositionSlider
+        setMaximumTrackImage:EZChordScrubberClearTrackImage()
+                    forState:UIControlStateNormal];
+    [self.playbackPositionSlider
+        setThumbImage:EZChordScrubberThumbImage(NO)
+             forState:UIControlStateNormal];
+    [self.playbackPositionSlider
+        setThumbImage:EZChordScrubberThumbImage(YES)
+             forState:UIControlStateHighlighted];
+    self.playbackPositionSlider.translatesAutoresizingMaskIntoConstraints = NO;
+    [scrubberContainer addSubview:self.playbackPositionSlider];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.playbackPositionSlider.leadingAnchor
+            constraintEqualToAnchor:scrubberContainer.leadingAnchor],
+        [self.playbackPositionSlider.trailingAnchor
+            constraintEqualToAnchor:scrubberContainer.trailingAnchor],
+        [self.playbackPositionSlider.centerYAnchor
+            constraintEqualToAnchor:scrubberContainer.centerYAnchor],
+        [self.playbackPositionSlider.heightAnchor
+            constraintEqualToAnchor:scrubberContainer.heightAnchor],
+    ]];
     self.playbackPositionSlider.accessibilityLabel =
         EZCG(@"EZChordGuide.PlayAlong", @"Play Along");
     [self.playbackPositionSlider addTarget:self
@@ -680,7 +846,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     [self.playbackPositionSlider addTarget:self
                                     action:@selector(playbackScrubCancelled)
                           forControlEvents:UIControlEventTouchCancel];
-    [self.stack addArrangedSubview:self.playbackPositionSlider];
+    [self.stack addArrangedSubview:scrubberContainer];
     [self updatePlaybackPositionUI];
 
     self.speedLabel = [self addLabel:@"" size:13 color:[EZTheme secondaryTextColor]];
@@ -3307,10 +3473,13 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     if (!self.scrubbingPlayback) {
         self.playbackPositionSlider.value = (float)position;
     }
+    self.playbackRulerView.progress =
+        duration > 0 ? position / duration : 0;
     BOOL enabled = self.audioURL && duration > 0 &&
         ![self guideRecordingActive];
     self.playbackPositionSlider.enabled = enabled;
     self.playbackPositionSlider.alpha = enabled ? 1.0 : 0.45;
+    self.playbackRulerView.alpha = enabled ? 1.0 : 0.45;
     self.playbackPositionSlider.accessibilityValue =
         [NSString stringWithFormat:@"%@ / %@",
             self.playbackCurrentTimeLabel.text,
