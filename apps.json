@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.70",
+          "buildVersion": "7.2.70",
+          "date": "2026-12-29",
+          "localizedDescription": "## What's Changed\n* Classic slots: pause theme music when the app backgrounds by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/863\n* Diamond Deep: audio parity with the web page by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/864\n* Diamond Deep: black smoke twirls up off fired dynamite wilds by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/869\n* Diamond Deep: recorded diamond-mining theme tracks by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/872\n* Diamond Deep: supplied scatter sting by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/873\n* Diamond Deep: cannon for multi-dynamite paylines and pickaxe sample on pickaxe paylines by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/878\n* Chord Guide: playhead scrubber over a tick ruler, unlike the speed slider by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/871\n* GitHub settings: say token expired and not connected when GitHub rejects the saved token by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/877\n* Fix SettingsViewController compile error from fetchStatus signature change by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/879\n* Resolve compiler warnings: Safari anticipation roll was missing, dead line-choice helpers removed by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/880\n* Diamond Deep: one theme track for normal play, the other for free spins by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/881\n* Diamond Deep: supplied mine-cart sample rolls on cart winning paylines by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/883\n* Diamond Deep: restore the synthesized celebration jingle for the flood by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/884\n* Diamond Deep: crystal mine entrance scatter tile by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/885\n* Make chord guides editable and re…",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.70/EZCompleteUI-7.2.70-release.ipa",
+          "size": 12233099,
+          "sha256": "7d09cccfb3a78533200d3245bb9f7beb8c98db0938782e692376ff950cccb169",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.69",
           "buildVersion": "7.2.69",
           "date": "2026-12-28",
