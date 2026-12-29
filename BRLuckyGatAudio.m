@@ -29,31 +29,6 @@ static BRTrack TrackMake(double seconds) {
     return t;
 }
 
-/// Plucked string by additive synthesis: exact pitch, brighter attack, upper
-/// partials dying faster. `tau` is the fundamental's decay time in seconds.
-static void AddPluck(BRTrack *t, double start, double freq, double amp, double tau, int harmonics, double dur) {
-    NSInteger s0 = (NSInteger)(start * kSR);
-    NSInteger n = (NSInteger)(dur * kSR);
-    if (s0 < 0 || s0 >= t->frames) return;
-    if (s0 + n > t->frames) n = t->frames - s0;
-    for (int h = 1; h <= harmonics; h++) {
-        double f = freq * h * (1.0 + 0.0003 * h * h);
-        if (f > 12000) break;
-        double a = amp / pow(h, 1.15);
-        double rate = (1.0 / tau) * (1.0 + 0.9 * (h - 1));
-        double w = 2.0 * M_PI * f / kSR;
-        double ph = 0.3 * h;
-        double decay = exp(-rate / kSR), level = 1.0;
-        for (NSInteger i = 0; i < n; i++) {
-            double env = level * (i < 90 ? (double)i / 90.0 : 1.0);
-            t->data[s0 + i] += (float)(sin(ph + w * i) * a * env);
-            level *= decay;
-        }
-    }
-    for (NSInteger i = 0; i < 160 && s0 + i < t->frames; i++)                  // finger click
-        t->data[s0 + i] += NoiseNext(&t->noise) * (float)(amp * 0.18 * exp(-(double)i / 40.0));
-}
-
 /// Struck bell: inharmonic partials with a slow shimmer.
 static void AddBell(BRTrack *t, double start, double freq, double amp, double decay) {
     static const double ratio[5] = { 1.0, 2.756, 5.404, 8.933, 13.34 };

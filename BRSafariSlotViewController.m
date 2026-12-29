@@ -1666,6 +1666,13 @@ static const int kSFPays[8][3] = {
         }];
         k++;
     }
+    // The log-drum roll starts with the second camera and grows with each one after,
+    // while the remaining reels take longer to land (see revealResult:).
+    if (total >= 2 && total < SF_MAX_CAMERA && reel < SF_REELS - 1) {
+        NSInteger level = MIN(3, total - 1);
+        [self after:(here ? 0.3 + here * 0.1 : 0) do:^{ [self.audio startDrumRollLevel:level]; }];
+    }
+    if (total == SF_MAX_CAMERA && here > 0) [self.audio stopDrumRoll];
     if (reel == SF_REELS - 1) {
         NSUInteger finishGen = _winGen; [self after:(here ? 0.45 + here * 0.17 : 0.3) do:^{ if (finishGen == self->_winGen) [self finishSpin]; }];
     }
@@ -1674,6 +1681,9 @@ static const int kSFPays[8][3] = {
 - (void)finishSpin {
     if (_spinSettled) return;
     _spinSettled = YES;
+    [self.audio stopDrumRoll];
+    // Two cameras is one short of the Photo Safari: the near-miss sigh.
+    if (_cameraTotal == 2 && ![self hasFreeSpins]) [self.audio playNearMissSigh];
     _reelsMoving = NO;
     [self layoutReelsIfNeeded];
     NSInteger balance = SFInteger(self.result[@"balance"]);

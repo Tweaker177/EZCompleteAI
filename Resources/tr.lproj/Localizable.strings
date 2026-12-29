@@ -837,7 +837,7 @@
 "BRSlot.PP.Pays" = "ÖDEMELER";
 "BRSlot.PP.Pays.Hat" = "Scatter · 3 = 5–8 ücretsiz dönüş · 4 = 14–16 · 5 = 25–30";
 "BRSlot.PP.Pays.Row" = "3×  %ld    4×  %ld    5×  %ld   (× hat başına bahis)";
-"BRSlot.PP.Pays.Rules" = "NASIL OYNANIR\n\n• 25 ödeme hattı (kaç tane oynayacağını seç). Aynı semboller 1. makaradan başlayarak soldan sağa öder: art arda 3, 4 veya 5. Ödüller hat başına bahsinizi çarpar.\n• Altın şapkalar scatter’dır ve her yerde öder. Bir dönüş asla beşten fazlasını göstermez.\n• 3 şapka = 5–8 ücretsiz dönüş, 4 şapka = 14–16, 5 şapka = 25–30.\n• Ücretsiz dönüşler başlamadan önce üç kapalı karttan birini seçin. Kart ×2, ×3 veya ×5 gizler ve bu, bonustaki her hat kazancını çarpar.\n• Ücretsiz dönüşler sırasında gelen şapkalar daha fazla dönüş ekler (en fazla 100 birikir).\n• Ücretsiz dönüşler ücretsizdir. Dönüşler ve ödemeler sunucuda kararlaştırılır.";
+"BRSlot.PP.Pays.Rules" = "NASIL OYNANIR\n\n• 25 ödeme hattı. Aynı semboller 1. makaradan başlayarak soldan sağa öder: art arda 3, 4 veya 5. Ödüller hat başına bahsinizi çarpar.\n• Altın şapkalar scatter’dır ve her yerde öder. Bir dönüş asla beşten fazlasını göstermez.\n• 3 şapka = 5–8 ücretsiz dönüş, 4 şapka = 14–16, 5 şapka = 25–30.\n• Ücretsiz dönüşler başlamadan önce üç kapalı karttan birini seçin. Kart ×2, ×3 veya ×5 gizler ve bu, bonustaki her hat kazancını çarpar.\n• Ücretsiz dönüşler sırasında gelen şapkalar daha fazla dönüş ekler (en fazla 100 birikir).\n• Ücretsiz dönüşler ücretsizdir. Dönüşler ve ödemeler sunucuda kararlaştırılır.";
 "BRSlot.PP.Pays.Title" = "Phoenix Pavilion Ödemeleri";
 "BRSlot.PP.Pick.Prompt" = "Bir kart seçin. Biri, her ücretsiz dönüş için çarpanınızı gizliyor.";
 "BRSlot.PP.Pick.Result" = "Çarpanınız: ×%ld";
