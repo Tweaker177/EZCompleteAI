@@ -3093,6 +3093,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "इस गीत-पंक्ति के पल के लिए नए सीन का वर्णन करें…";
 "EZMusicVideo.GeneratingScene" = "आपका नया सीन बनाया जा रहा है…";
 "EZMusicVideo.SceneReplaced" = "सीन बदल दिया गया। अपने बदलावों के साथ वीडियो फिर से बनाने के लिए वीडियो फिर से रेंडर करें पर टैप करें।";
+"EZMusicVideo.GenerationOptedOutEdit" = "[सिस्टम: आपने नई छवियाँ न बनाने को कहा था, इसलिए मैंने नया दृश्य नहीं बनाया। उस कट के लिए अपनी गैलरी या फ़ाइलों से मौजूदा छवि चुनें, या उस सीमा के बिना फिर पूछें।]";
+"EZMusicVideo.EditAlreadyWorking" = "[सिस्टम: मैं इस वीडियो के दृश्य संपादन पर पहले से काम कर रहा हूँ। इसके पूरा होने की प्रतीक्षा करें, फिर अगला बदलाव माँगें।]";
+"EZMusicVideo.DiscardEditsTitle" = "अपने दृश्य संपादन छोड़ दें?";
+"EZMusicVideo.DiscardEditsMessage" = "आपके पास दृश्य संपादन हैं जो अभी फिर से रेंडर नहीं हुए हैं। अभी बंद करने से वे खो जाएँगे, बनाए गए दृश्य भी।";
+"EZMusicVideo.KeepEditing" = "संपादन जारी रखें";
+"EZMusicVideo.DiscardEdits" = "संपादन छोड़ें";
+"EZMusicVideo.CopyingScene" = "आपकी दृश्य फ़ाइल कॉपी हो रही है…";
+"EZMusicVideo.SceneCopyFailed" = "वह फ़ाइल आपकी गैलरी में कॉपी नहीं हो सकी। उसे फिर चुनने का प्रयास करें।";
+"EZMusicVideo.RerenderFailedNoDetail" = "वीडियो फिर से रेंडर नहीं हो सका। आपके संपादन अभी भी यहाँ हैं — फिर प्रयास करें।";
+"EZMusicVideo.EditNoVideoToEdit" = "इस चैट में संपादन के लिए दृश्य लॉग वाला कोई म्यूज़िक वीडियो अभी नहीं है।";
+"EZMusicVideo.EditCutOutOfRange" = "उस वीडियो में %ld कट हैं, इसलिए कट %ld मौजूद नहीं है।";
+"EZMusicVideo.EditNoLyricMatch" = "उस वीडियो के किसी कट के बोल में \"%@\" नहीं है।";
+"EZMusicVideo.EditNoCutNamed" = "दृश्य संपादन के लिए कोई कट नहीं बताया गया।";
+"EZMusicVideo.EditNoReplacementNamed" = "संपादन के लिए कोई प्रतिस्थापन छवि या दृश्य विवरण नहीं बताया गया।";
+"EZAttachMenu.CopyingVideo" = "[सिस्टम: वीडियो कॉपी हो रहा है…]";
+"EZAttachMenu.VideoCouldNotRead" = "[सिस्टम: वह वीडियो पढ़ा नहीं जा सका]";
+"EZAttachMenu.VideoCouldNotSave" = "[सिस्टम: वह वीडियो सहेजा नहीं जा सका]";
 
 "EZTTSEdit.SaveEdits" = "बदलाव सहेजें";
 "EZTTSEdit.SaveAsNew" = "नया सहेजें";

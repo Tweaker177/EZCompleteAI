@@ -1299,6 +1299,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, assign) BOOL ez_musicVideoContextOnly;
 @property (nonatomic, assign) NSInteger ez_musicVideoContextStartIndex;
 @property (nonatomic) NSInteger ezVideoAttachGeneration; // stale compression completions are ignored
+@property (nonatomic, assign) BOOL ezMusicVideoEditInFlight; // one model scene edit at a time: generation/render are paid
 @property (nonatomic, strong) NSString      *lastImagePrompt;      // last DALL-E prompt (for follow-ups)
 // @property (nonatomic, strong) NSString      *lastVideoPrompt;      // last Sora prompt (for memory indexing)
 // ^ SORA — commented out with the rest below. Note: grepping the rest of this
@@ -3921,7 +3922,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     p.delegate = self; [self presentViewController:p animated:YES completion:nil];
 }
 - (void)ez_finishAttachVideoData:(NSData *)data name:(NSString *)name {
-    if (!data.length) { [self appendToChat:@"[Error: Could not read video]"]; return; }
+    if (!data.length) { [self appendToChat:NSLocalizedString(@"EZAttachMenu.VideoCouldNotRead", nil)]; return; }
     if (data.length > 25 * 1024 * 1024) {
         [self appendToChat:NSLocalizedString(@"EZAttachMenu.VideoTooLarge25Mb", nil)];
         return;
@@ -3929,7 +3930,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSString *saved = EZAttachmentSave(data, name ?: @"video.mp4");
     if (!saved.length) {
         self.pendingVideoPath = nil;
-        [self appendToChat:@"[Error: Could not save video]"];
+        [self appendToChat:NSLocalizedString(@"EZAttachMenu.VideoCouldNotSave", nil)];
         return;
     }
     self.pendingVideoPath = saved;
@@ -3948,6 +3949,32 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 // first so a purchaser is never told to buy again on stale state; the
 // send gate and ez-chat both re-check, so this popup is the early,
 // honest warning rather than the only enforcement.
+- (void)ez_presentVideoPurchaseGateAttempt:(NSInteger)attempt {
+    if (!self.pendingVideoPath.length) return;
+    if ([EZEntitlementManager shared].hasEverPurchased) return;
+    if (!self.view.window) {
+        // Gallery sheet still dismissing; retry for a bounded
+        // window (10 x 0.6s) so the card is actually seen, then
+        // stop: the send gate and ez-chat still re-check, so a
+        // card that never landed is not the only enforcement.
+        // Retries never re-refresh entitlement.
+        if (attempt >= 10) return;
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+            (int64_t)(0.6 * NSEC_PER_SEC)),
+            dispatch_get_main_queue(), ^{
+                [weakSelf ez_presentVideoPurchaseGateAttempt:attempt + 1];
+            });
+        return;
+    }
+    [[EZEntitlementManager shared]
+        presentPurchaseGatePaywallFromPresenter:self
+                                          title:NSLocalizedString(@"EZChat.Paywall.Title", nil)
+                                        message:NSLocalizedString(@"EZChat.Paywall.VideoMessage", nil)
+                                   primaryTitle:NSLocalizedString(@"EZChat.Paywall.ViewStore", nil)
+                                    featureName:@"GPT-6.3 Astra"];
+}
+
 - (void)ez_showVideoPurchaseGateIfNeeded {
     if (!self.pendingVideoPath.length) return;
     if ([EZEntitlementManager shared].hasEverPurchased) return;
@@ -3955,25 +3982,8 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     [[EZEntitlementManager shared] refreshSubscriptionStatusWithCompletion:
         ^(__unused BOOL refreshed, __unused NSInteger balance) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                __strong typeof(weakSelf) self = weakSelf;
-                if (!self || !self.pendingVideoPath.length) return;
-                if ([EZEntitlementManager shared].hasEverPurchased) return;
-                if (!self.view.window) {
-                    // Gallery sheet still dismissing; retry once the
-                    // chat is on screen so the card is actually seen.
-                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
-                        (int64_t)(0.6 * NSEC_PER_SEC)),
-                        dispatch_get_main_queue(), ^{
-                            [self ez_showVideoPurchaseGateIfNeeded];
-                        });
-                    return;
-                }
-                [[EZEntitlementManager shared]
-                    presentPurchaseGatePaywallFromPresenter:self
-                                                      title:NSLocalizedString(@"EZChat.Paywall.Title", nil)
-                                                    message:NSLocalizedString(@"EZChat.Paywall.VideoMessage", nil)
-                                               primaryTitle:NSLocalizedString(@"EZChat.Paywall.ViewStore", nil)
-                                                featureName:@"GPT-6.3 Astra"];
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                [strongSelf ez_presentVideoPurchaseGateAttempt:0];
             });
         }];
 }
@@ -3981,17 +3991,45 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 // Gallery videos keep their original file: attachVideo: consumes and
 // deletes the URL it is handed, so hand it a temp copy instead.
 - (void)ez_attachGalleryVideoPath:(NSString *)path {
+    // Size first, on metadata only: an unreadable/empty pick fails
+    // here instead of after a whole-file copy. No size rejection:
+    // attachVideo: compresses and applies its own send cap.
+    NSDictionary *attributes = [[NSFileManager defaultManager]
+        attributesOfItemAtPath:path error:nil];
+    if (![attributes[NSFileSize] unsignedLongLongValue]) {
+        [self appendToChat:NSLocalizedString(
+            @"EZAttachMenu.VideoCouldNotRead", nil)];
+        return;
+    }
     NSString *tmp = [NSTemporaryDirectory() stringByAppendingPathComponent:
         [NSString stringWithFormat:@"%@-%@", NSUUID.UUID.UUIDString,
             path.lastPathComponent ?: @"video.mp4"]];
-    NSError *copyError = nil;
-    if (![[NSFileManager defaultManager] copyItemAtPath:path
-                                                 toPath:tmp
-                                                  error:&copyError]) {
-        [self appendToChat:@"[Error: Could not read video]"];
-        return;
-    }
-    [self attachVideo:[NSURL fileURLWithPath:tmp]];
+    NSInteger generation = ++self.ezVideoAttachGeneration;
+    [self appendToChat:NSLocalizedString(
+        @"EZAttachMenu.CopyingVideo", nil)];
+    // Copy off the main thread: a gallery video can be hundreds of
+    // MB and the synchronous copy froze chat until it finished.
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        BOOL copied = [[NSFileManager defaultManager]
+            copyItemAtPath:path toPath:tmp error:nil];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            if (generation != strongSelf.ezVideoAttachGeneration) {
+                // A newer attachment superseded this copy.
+                [[NSFileManager defaultManager]
+                    removeItemAtPath:tmp error:nil];
+                return;
+            }
+            if (!copied) {
+                [strongSelf appendToChat:NSLocalizedString(
+                    @"EZAttachMenu.VideoCouldNotRead", nil)];
+                return;
+            }
+            [strongSelf attachVideo:[NSURL fileURLWithPath:tmp]];
+        });
+    });
 }
 
 - (BOOL)ez_isVideoAttachmentPath:(NSString *)path {
@@ -4013,7 +4051,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSInteger generation = ++self.ezVideoAttachGeneration;
     if (!fileSize) {
         [[NSFileManager defaultManager] removeItemAtURL:fileURL error:nil];
-        [self appendToChat:@"[Error: Could not read video]"];
+        [self appendToChat:NSLocalizedString(@"EZAttachMenu.VideoCouldNotRead", nil)];
         return;
     }
     if (fileSize <= 5 * 1024 * 1024) {
@@ -4052,7 +4090,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             } else if (fileSize > 25 * 1024 * 1024) {
                 [self appendToChat:NSLocalizedString(@"EZAttachMenu.VideoTooLarge25Mb", nil)];
             } else {
-                [self appendToChat:@"[Error: Could not read video]"];
+                [self appendToChat:NSLocalizedString(@"EZAttachMenu.VideoCouldNotRead", nil)];
             }
         });
     }];
@@ -11674,6 +11712,24 @@ static NSString *const kEZMusicVideoPromptSuffix =
     return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"";
 }
 
+/// Plain-words generation opt-out in the user's own message, shared
+/// by create_music_video and the model scene-edit path so an edit
+/// can never pay for a scene the user said not to generate.
+- (BOOL)ez_musicVideoGenerationOptedOut {
+    NSString *text = self.lastUserPrompt.lowercaseString ?: @"";
+    return [text containsString:@"don't generate"] ||
+        [text containsString:@"don’t generate"] ||
+        [text containsString:@"do not generate"] ||
+        [text containsString:@"no generation"] ||
+        [text containsString:@"no generated"] ||
+        [text containsString:@"no new images"] ||
+        [text containsString:@"only use my gallery"] ||
+        [text containsString:@"only gallery"] ||
+        [text containsString:@"only existing"] ||
+        [text containsString:@"existing images only"] ||
+        [text containsString:@"existing visuals only"];
+}
+
 /// Absolute path for a root-relative log path ("EZPhotoGallery/x.gif"),
 /// confined under Documents. A stale absolute path from an older log
 /// is reduced to its part below Documents first, so it still resolves
@@ -13085,20 +13141,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
             }
         }
     }
-    NSString *generationPromptText =
-        self.lastUserPrompt.lowercaseString ?: @"";
-    BOOL generationOptedOut =
-        [generationPromptText containsString:@"don't generate"] ||
-        [generationPromptText containsString:@"don’t generate"] ||
-        [generationPromptText containsString:@"do not generate"] ||
-        [generationPromptText containsString:@"no generation"] ||
-        [generationPromptText containsString:@"no generated"] ||
-        [generationPromptText containsString:@"no new images"] ||
-        [generationPromptText containsString:@"only use my gallery"] ||
-        [generationPromptText containsString:@"only gallery"] ||
-        [generationPromptText containsString:@"only existing"] ||
-        [generationPromptText containsString:@"existing images only"] ||
-        [generationPromptText containsString:@"existing visuals only"];
+    BOOL generationOptedOut = [self ez_musicVideoGenerationOptedOut];
     // Animated scenes carry the video and stills fill between
     // them, so only animated visuals already on hand count toward
     // the scene set. Counting every picked still against it let
@@ -13932,6 +13975,16 @@ static NSString *const kEZMusicVideoPromptSuffix =
 /// Every failure is a Failed chat line, never a silent no-op.
 - (void)performChatMusicVideoEditRequest:(NSDictionary *)request
                                 threadID:(NSString *)threadID {
+    // One model scene edit at a time: generation and re-render are
+    // paid/slow, and a second concurrent request would pay twice
+    // and race the first edit's delivered log. The flag clears in
+    // the fail block, the opt-out line, and on delivery below.
+    if (self.ezMusicVideoEditInFlight) {
+        [self appendToChat:NSLocalizedString(
+            @"EZMusicVideo.EditAlreadyWorking", nil)];
+        return;
+    }
+    self.ezMusicVideoEditInFlight = YES;
     NSNumber *cutIndex = [request[@"cut_index"] isKindOfClass:[NSNumber class]]
         ? request[@"cut_index"] : nil;
     NSString *lyricMatch = [request[@"lyric_match"] isKindOfClass:[NSString class]]
@@ -13980,13 +14033,14 @@ static NSString *const kEZMusicVideoPromptSuffix =
     void (^fail)(NSString *) = ^(NSString *message) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
+        strongSelf.ezMusicVideoEditInFlight = NO;
         [strongSelf ez_failMusicVideoWithMessage:message
                                            title:title artist:artist
                                         inputLog:sourceLog ?: @{}
                                         threadID:threadID];
     };
     if (!sourceLog) {
-        fail(@"there is no music video with a scene log in this chat to edit yet");
+        fail(NSLocalizedString(@"EZMusicVideo.EditNoVideoToEdit", nil));
         return;
     }
 
@@ -14101,13 +14155,13 @@ static NSString *const kEZMusicVideoPromptSuffix =
     if (selectedIndex == NSNotFound) {
         fail(cutIndex
             ? [NSString stringWithFormat:
-                @"that video has %lu cuts, so cut %@ does not exist",
-                (unsigned long)cuts.count, cutIndex]
+                NSLocalizedString(@"EZMusicVideo.EditCutOutOfRange", nil),
+                (long)cuts.count, (long)cutIndex.integerValue]
             : (lyricMatch.length
                 ? [NSString stringWithFormat:
-                    @"no cut in that video has a lyric containing \"%@\"",
+                    NSLocalizedString(@"EZMusicVideo.EditNoLyricMatch", nil),
                     lyricMatch]
-                : @"no cut was named for the scene edit"));
+                : NSLocalizedString(@"EZMusicVideo.EditNoCutNamed", nil)));
         return;
     }
 
@@ -14218,6 +14272,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
                     ? (NSInteger)llround(MIN(audioSeconds, kEZChatMusicVideoMaxRenderSeconds))
                     : ([sourceEvent[@"durationSeconds"] respondsToSelector:@selector(integerValue)]
                         ? [sourceEvent[@"durationSeconds"] integerValue] : 0);
+                deliverSelf.ezMusicVideoEditInFlight = NO;
                 [deliverSelf ez_deliverMusicVideoEvent:@{
                     @"role": @"_ui_musicvideo",
                     @"title": title.length ? title
@@ -14242,6 +14297,15 @@ static NSString *const kEZMusicVideoPromptSuffix =
         return;
     }
     if (generatePrompt.length) {
+        if ([self ez_musicVideoGenerationOptedOut]) {
+            // The user said not to generate in this very message;
+            // never pay for a scene anyway. An existing gallery or
+            // Files pick can still replace the cut.
+            self.ezMusicVideoEditInFlight = NO;
+            [self appendToChat:NSLocalizedString(
+                @"EZMusicVideo.GenerationOptedOutEdit", nil)];
+            return;
+        }
         // Paid generation the user asked the model for: the chat
         // line says a scene is being generated before it starts.
         [self appendToChat:[NSString stringWithFormat:
@@ -14266,7 +14330,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
         }];
         return;
     }
-    fail(@"no replacement image or scene prompt was named for the edit");
+    fail(NSLocalizedString(@"EZMusicVideo.EditNoReplacementNamed", nil));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
