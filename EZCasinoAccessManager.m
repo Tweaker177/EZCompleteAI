@@ -98,8 +98,12 @@
               if (!error && data.length) {
                   id parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
                   if ([parsed isKindOfClass:NSDictionary.class]) {
-                      id allowed = parsed[@"casino_allowed"];
-                      if ([allowed isKindOfClass:NSNumber.class]) blocked = !allowed.boolValue;
+                      NSDictionary *payload = (NSDictionary *)parsed;
+                      id allowed = payload[@"casino_allowed"];
+                      if ([allowed isKindOfClass:NSNumber.class]) {
+                          NSNumber *allowedNumber = (NSNumber *)allowed;
+                          blocked = !allowedNumber.boolValue;
+                      }
                   }
               }
               dispatch_async(dispatch_get_main_queue(), ^{
