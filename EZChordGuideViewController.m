@@ -2975,7 +2975,12 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
                     for (NSNumber *wordStart in wordStarts) {
                         double w = [wordStart doubleValue];
                         if (w >= segStart - 0.25 && w <= segEnd + 0.25) {
-                            onset = MAX(segStart, w);
+                            // Clamp to the segment end: the 0.25s
+                            // tolerance can put the first word past
+                            // segEnd, and an onset beyond it made
+                            // the per-line spread below run
+                            // backwards (segEnd - onset < 0).
+                            onset = MIN(segEnd, MAX(segStart, w));
                             break;
                         }
                         if (w > segEnd + 0.25) break;
@@ -3047,7 +3052,13 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
                                                   @"text": line[@"text"]}];
                         }
                         self.lyricLines = snapped;
-                        self.lyricTimingAnchored = snapped.count > 0;
+                        // Degenerate timestamps with no known
+                        // duration to spread over (the fallthrough
+                        // above) are not anchored timing: claiming
+                        // anchored here invented a 0:00 vocal entry
+                        // from timestamps that prove nothing.
+                        self.lyricTimingAnchored =
+                            snapped.count > 0 && !degenerate;
                     }
                     completion();
                 });

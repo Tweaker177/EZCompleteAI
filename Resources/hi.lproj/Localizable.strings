@@ -1263,7 +1263,7 @@
 "EZSettings.SignOut" = "🚪 साइन आउट करें";
 "EZSettings.InviteFriends" = "🎁 दोस्तों को आमंत्रित करें";
 "EZSettings.YourReferralCode" = "आपका रेफरल कोड: …";
-"EZSettings.FriendsWhoSignUpWithYour" = "आपके कोड से साइन अप करने वाले दोस्तों को 200 मुफ़्त कॉइन मिलते हैं — और आपको भी।";
+"EZSettings.FriendsWhoSignUpWithYour" = "आपके कोड से साइन अप करने वाले दोस्तों को 200 मुफ़्त कॉइन, एक लकी चार्म, एक पावरअप और 25 स्नोफ़्लेक मिलते हैं — और आपको भी।";
 "EZSettings.TapTheCardToShareIt" = "कार्ड को उस पर अपने कोड के साथ साझा करने के लिए उस पर टैप करें।";
 "EZSettings.CopyMyReferralCode" = "📋 मेरा रेफरल कोड कॉपी करें";
 "EZSettings.ShareEzcompleteai" = "📤 EZCompleteAI साझा करें";
@@ -2324,6 +2324,8 @@
 "EZRewards.Boosts" = "बूस्ट";
 "EZRewards.TasksTierLd" = "कार्य  ·  स्तर %ld";
 "EZRewards.Tasks" = "कार्य";
+"EZRewards.Give10Likes" = "10 लाइक दें";
+"EZRewards.WinOver50000" = "50,000 से अधिक सिक्के जीतें";
 "EZShareTrim.TrimClip" = "क्लिप ट्रिम करें";
 "EZShareTrim.CouldnTTrimClip" = "क्लिप ट्रिम नहीं हो सकी";
 "EZShareTrim.ThatClipSAudioCouldNot" = "उस क्लिप का ऑडियो नहीं पढ़ा जा सका।";
@@ -2907,6 +2909,19 @@
 "EZAudioEditor.NoFX" = "अभी कोई साउंड नहीं";
 "EZAudioEditor.Importing" = "आयात हो रहा है…";
 "EZAudioEditor.ImportFailed" = "वह ऑडियो आयात नहीं हो सका।";
+"EZAudioEditor.ImportVideoPhotos" = "Photos से वीडियो आयात करें";
+"EZAudioEditor.ImportVideoPhotosDetail" = "कैमरा रोल वीडियो से ऑडियो निकालें";
+"EZAudioEditor.ImportVideoFiles" = "Files से वीडियो आयात करें";
+"EZAudioEditor.ImportVideoFilesDetail" = "वीडियो फ़ाइल से ऑडियो निकालें";
+"EZAudioEditor.LoadingVideo" = "वीडियो लोड हो रहा है…";
+"EZAudioEditor.ExtractingAudio" = "ऑडियो निकाला जा रहा है…";
+"EZAudioEditor.ExtractingAudioPercent" = "ऑडियो निकाला जा रहा है… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "उस वीडियो में कोई ऑडियो ट्रैक नहीं है।";
+"EZAudioEditor.VideoUnsupported" = "वह वीडियो प्रारूप समर्थित नहीं है।";
+"EZAudioEditor.VideoImportFailed" = "उस वीडियो से ऑडियो नहीं निकाला जा सका।";
+"EZAudioEditor.ImportCancelled" = "आयात रद्द किया गया।";
+"EZAudioEditor.Cancel" = "रद्द करें";
+"EZAudioEditor.VideoAudioTitle" = "वीडियो ऑडियो";
 
 "EZTTSEdit.NoiseRemoval" = "शोर हटाना";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "केवल शोर वाला ऑडियो चुनकर कैप्चर करें।";
@@ -3230,6 +3245,7 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "आपके VIP अंक जांचे जा रहे हैं…";
 "BRSlot.Picker.VIP.CheckingTitle" = "आपके VIP अंक जांचे जा रहे हैं";
 "BRSlot.Picker.VIP.CheckingMessage" = "आपके VIP अंक अभी लोड हो रहे हैं। एक पल रुकें और फिर से टैप करें।";
+"EZRewards.ShareWinReward" = "वेबसाइट पर बड़ी जीत साझा करें: पहली स्वीकृत साझा जीत पर 25 सिक्के, 5 मिनट का लकी चार्म और लाइक्स-रिसीव्ड पावरअप मिलता है।";
 "EZMedia.SaveToGalleryAndPhotos" = "गैलरी और फ़ोटो में सहेजें";
 "EZMedia.SavedVideo" = "वीडियो सहेजा गया";
 "EZMedia.SavedToGalleryAndPhotos" = "गैलरी और फ़ोटो में सहेजा गया।";

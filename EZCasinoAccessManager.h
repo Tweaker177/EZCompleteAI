@@ -17,9 +17,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Checks casino availability for the current network region. Calls back
 /// on the main queue. When blocked, presents the styled explanation card
-/// from `presenter` and calls back NO. Network failure fails open for
-/// presentation; the server-side debit gate still applies to accounts
-/// already flagged.
+/// from `presenter` and calls back NO. Concurrent checks coalesce into
+/// one request (double-taps cannot stack cards or duplicate the entry),
+/// a checking spinner shows while it runs, and an allowed result is
+/// cached for the session. Only a genuine network failure fails open
+/// for presentation; an HTTP error or a malformed reply is retried once
+/// and then treated as not allowed, never silently as allowed. The
+/// server-side debit gate still applies to accounts already flagged.
 + (void)checkCasinoAccessFromPresenter:(UIViewController *)presenter
                             completion:(void (^)(BOOL allowed))completion;
 

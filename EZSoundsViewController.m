@@ -1901,11 +1901,18 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
     [EZFileConvertTools saveVideoToGalleryAndPhotosAtURL:url
                                               completion:^(NSString *galleryPath, NSError *error) {
         sender.enabled = YES;
-        NSString *title = error ? NSLocalizedString(@"EZSounds.ErrorTitle", nil)
-                                : NSLocalizedString(@"EZMedia.SavedVideo", nil);
+        BOOL photosOnly = error.code == EZMediaSavePhotosOnlyErrorCode &&
+                          [error.domain isEqualToString:@"EZMediaTools"];
+        NSString *title = (error && !photosOnly)
+            ? NSLocalizedString(@"EZSounds.ErrorTitle", nil)
+            : NSLocalizedString(@"EZMedia.SavedVideo", nil);
         NSString *message = nil;
         if (!error) {
             message = NSLocalizedString(@"EZMedia.SavedToGalleryAndPhotos", nil);
+        } else if (photosOnly) {
+            // Saved to Photos; only the gallery copy failed.
+            message = error.localizedDescription
+                ?: NSLocalizedString(@"EZMedia.CouldNotSaveVideo", nil);
         } else if (galleryPath) {
             message = [NSString stringWithFormat:
                 NSLocalizedString(@"EZMedia.SavedToGalleryOnly", nil),
