@@ -427,24 +427,41 @@ NSInteger const EZMediaSavePhotosOnlyErrorCode = -11;
             [composition addMutableTrackWithMediaType:AVMediaTypeVideo
                                      preferredTrackID:kCMPersistentTrackID_Invalid];
         CMTimeRange videoRange = clampedRange(videoTrack);
+        AVAssetTrack *originalAudio = [[videoAsset tracksWithMediaType:AVMediaTypeAudio] firstObject];
+        CMTimeRange audioRange = originalAudio
+            ? clampedRange(originalAudio) : kCMTimeRangeInvalid;
+        BOOL hasAudioRange = originalAudio &&
+            CMTIME_IS_NUMERIC(audioRange.start) &&
+            CMTIME_COMPARE_INLINE(audioRange.duration, >, kCMTimeZero);
+        // Insert each track at its own offset relative to the earlier
+        // of the two starts, not both at zero: when an edit list or a
+        // late-starting track shifts one range, zeroing both shifts
+        // audio against video by that difference.
+        CMTime minStart = CMTIME_IS_NUMERIC(videoRange.start)
+            ? videoRange.start : (hasAudioRange ? audioRange.start : kCMTimeZero);
+        if (hasAudioRange && CMTIME_IS_NUMERIC(videoRange.start) &&
+            CMTIME_COMPARE_INLINE(audioRange.start, <, minStart)) {
+            minStart = audioRange.start;
+        }
+        CMTime videoOffset = CMTIME_IS_NUMERIC(videoRange.start)
+            ? CMTimeSubtract(videoRange.start, minStart) : kCMTimeZero;
+        CMTime videoEnd = CMTimeAdd(videoOffset, videoRange.duration);
         if (CMTIME_COMPARE_INLINE(videoRange.duration, <=, kCMTimeZero)) {
             insertError = [self mediaError:-4
                 message:NSLocalizedString(@"EZMedia.CouldNotReadVideoOrSound", nil)];
         } else {
             [videoOut insertTimeRange:videoRange
-                              ofTrack:videoTrack atTime:kCMTimeZero error:&insertError];
+                              ofTrack:videoTrack atTime:videoOffset error:&insertError];
         }
         videoOut.preferredTransform = videoTrack.preferredTransform;
-        AVAssetTrack *originalAudio = [[videoAsset tracksWithMediaType:AVMediaTypeAudio] firstObject];
-        if (!insertError && originalAudio) {
-            CMTimeRange audioRange = clampedRange(originalAudio);
-            if (CMTIME_COMPARE_INLINE(audioRange.duration, >, kCMTimeZero)) {
-                AVMutableCompositionTrack *audioOut =
-                    [composition addMutableTrackWithMediaType:AVMediaTypeAudio
-                                             preferredTrackID:kCMPersistentTrackID_Invalid];
-                [audioOut insertTimeRange:audioRange
-                                  ofTrack:originalAudio atTime:kCMTimeZero error:&insertError];
-            }
+        if (!insertError && hasAudioRange) {
+            AVMutableCompositionTrack *audioOut =
+                [composition addMutableTrackWithMediaType:AVMediaTypeAudio
+                                         preferredTrackID:kCMPersistentTrackID_Invalid];
+            [audioOut insertTimeRange:audioRange
+                              ofTrack:originalAudio
+                               atTime:CMTimeSubtract(audioRange.start, minStart)
+                                error:&insertError];
         }
         AVMutableAudioMix *audioMix = [AVMutableAudioMix audioMix];
         if (!insertError) {
@@ -462,10 +479,14 @@ NSInteger const EZMediaSavePhotosOnlyErrorCode = -11;
                 insertError = [self mediaError:-5
                     message:NSLocalizedString(@"EZMedia.CouldNotReadSound", nil)];
             }
-            CMTime cursor = kCMTimeZero;
-            while (!insertError && CMTIME_COMPARE_INLINE(cursor, <, duration)) {
+            // The bed accompanies the video, so it runs from the
+            // video's offset to the video's end in composition time —
+            // looping to the full asset duration left an audio-only
+            // tail whenever the video range ended early.
+            CMTime cursor = videoOffset;
+            while (!insertError && CMTIME_COMPARE_INLINE(cursor, <, videoEnd)) {
                 CMTime part = CMTimeMinimum(soundRange.duration,
-                                            CMTimeSubtract(duration, cursor));
+                                            CMTimeSubtract(videoEnd, cursor));
                 if (CMTIME_COMPARE_INLINE(part, <=, kCMTimeZero)) {
                     insertError = [self mediaError:-5
                         message:NSLocalizedString(@"EZMedia.CouldNotReadSound", nil)];
@@ -478,12 +499,12 @@ NSInteger const EZMediaSavePhotosOnlyErrorCode = -11;
             if (!insertError) {
                 AVMutableAudioMixInputParameters *bedMix =
                     [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:bedOut];
-                [bedMix setVolume:0.7f atTime:kCMTimeZero];
-                Float64 total = CMTimeGetSeconds(duration);
-                if (total > 2.5) {
+                [bedMix setVolume:0.7f atTime:videoOffset];
+                if (CMTimeGetSeconds(videoRange.duration) > 2.5) {
                     [bedMix setVolumeRampFromStartVolume:0.7f toEndVolume:0.0f
                                                timeRange:CMTimeRangeMake(
-                                                   CMTimeMakeWithSeconds(total - 2.0, 600),
+                                                   CMTimeSubtract(videoEnd,
+                                                       CMTimeMakeWithSeconds(2.0, 600)),
                                                    CMTimeMakeWithSeconds(2.0, 600))];
                 }
                 audioMix.inputParameters = @[bedMix];

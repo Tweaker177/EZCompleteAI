@@ -57,26 +57,48 @@ static NSString *EZMVDocumentsDirectory(void) {
         NSUserDomainMask, YES).firstObject ?: @"";
 }
 
-/// Resolves a log path (root-relative below Documents, as persisted)
-/// to an existing absolute path, or nil when the file is gone. A
-/// stale absolute path from another install still resolves by
-/// basename in the gallery / attachments folders.
+/// Resolves a log path to an existing absolute path confined under
+/// Documents, or nil when the file is gone or the path would escape
+/// Documents. A stale absolute path from another install resolves
+/// by its part below Documents; an absolute path outside Documents
+/// and any ".." escape are rejected outright. A bare filename (no
+/// directory part) may still be found in the gallery / attachments
+/// folders, where older logs recorded names only -- a path that
+/// names a folder never falls back to a same-named file elsewhere.
 static NSString * _Nullable EZMVResolveLogPath(NSString *path) {
     if (![path isKindOfClass:[NSString class]] || !path.length) return nil;
+    NSString *documents = EZMVDocumentsDirectory().stringByStandardizingPath;
+    if (!documents.length) return nil;
+    NSString *relative = path.stringByStandardizingPath;
+    NSRange marker = [relative rangeOfString:@"/Documents/"
+        options:NSBackwardsSearch];
+    if (marker.location != NSNotFound) {
+        relative = [relative substringFromIndex:
+            marker.location + marker.length];
+    }
+    if (!relative.length || [relative hasPrefix:@"/"] ||
+        [relative isEqualToString:@".."] ||
+        [relative hasPrefix:@"../"] ||
+        [relative containsString:@"/../"]) {
+        return nil;
+    }
     NSFileManager *files = [NSFileManager defaultManager];
-    NSString *documents = EZMVDocumentsDirectory();
-    NSMutableArray<NSString *> *candidates = [NSMutableArray array];
-    if ([path hasPrefix:@"/"]) [candidates addObject:path];
-    NSString *relative = [path hasPrefix:@"/"] ? path.lastPathComponent : path;
-    [candidates addObject:[documents stringByAppendingPathComponent:relative]];
-    [candidates addObject:[EZPhotoGalleryDirectory()
-        stringByAppendingPathComponent:path.lastPathComponent]];
-    [candidates addObject:[[documents stringByAppendingPathComponent:@"EZAttachments"]
-        stringByAppendingPathComponent:path.lastPathComponent]];
+    NSMutableArray<NSString *> *candidates = [NSMutableArray arrayWithObject:
+        [documents stringByAppendingPathComponent:relative]];
+    if (![relative containsString:@"/"]) {
+        [candidates addObject:[EZPhotoGalleryDirectory()
+            stringByAppendingPathComponent:relative]];
+        [candidates addObject:[[documents
+            stringByAppendingPathComponent:@"EZAttachments"]
+            stringByAppendingPathComponent:relative]];
+    }
+    NSString *prefix = [documents stringByAppendingString:@"/"];
     for (NSString *candidate in candidates) {
+        NSString *standard = candidate.stringByStandardizingPath;
+        if (![standard hasPrefix:prefix]) continue;
         BOOL isDirectory = NO;
-        if ([files fileExistsAtPath:candidate isDirectory:&isDirectory] &&
-            !isDirectory) return candidate;
+        if ([files fileExistsAtPath:standard isDirectory:&isDirectory] &&
+            !isDirectory) return standard;
     }
     return nil;
 }
@@ -194,9 +216,12 @@ static void EZMVLoadThumbnail(NSString *path, double videoTime,
 }
 
 /// Full-size animated image for a GIF: authored frame delays summed
-/// into the loop duration. Very long GIFs are sampled evenly to at
-/// most 120 decoded frames (downsampled to 1024px) so one scene
-/// cannot stack up gigabytes; ordinary GIFs play frame-exact.
+/// into the loop duration. Decoded frames are byte-budgeted: at
+/// 1024px a square frame decodes to 1024*1024*4 = 4 MiB, so the old
+/// flat 120-frame cap could hold 120*4 MiB = 480 MiB for one scene.
+/// A 64 MiB total budget caps that frame size at 16 frames; smaller
+/// frames keep proportionally more (up to 120), sampled evenly over
+/// the loop so the animation and its duration are preserved.
 static UIImage * _Nullable EZMVAnimatedGIFImage(NSString *path) {
     CGImageSourceRef source = CGImageSourceCreateWithURL(
         (__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
@@ -216,7 +241,26 @@ static UIImage * _Nullable EZMVAnimatedGIFImage(NSString *path) {
         double seconds = delay ? delay.doubleValue : 0.1;
         totalDelay += seconds > 0.001 ? seconds : 0.1;
     }
-    size_t stride = count > 120 ? (count + 119) / 120 : 1;
+    NSDictionary *firstProperties = (__bridge_transfer NSDictionary *)
+        CGImageSourceCopyPropertiesAtIndex(source, 0, NULL);
+    id widthValue = firstProperties[
+        (NSString *)kCGImagePropertyPixelWidth];
+    id heightValue = firstProperties[
+        (NSString *)kCGImagePropertyPixelHeight];
+    double pixelWidth = [widthValue isKindOfClass:[NSNumber class]]
+        ? [widthValue doubleValue] : 0;
+    double pixelHeight = [heightValue isKindOfClass:[NSNumber class]]
+        ? [heightValue doubleValue] : 0;
+    if (!(pixelWidth > 0) || !(pixelHeight > 0)) {
+        pixelWidth = pixelHeight = 1024;
+    }
+    double scale = MIN(1.0, 1024.0 / MAX(pixelWidth, pixelHeight));
+    double bytesPerFrame = MAX(1.0,
+        pixelWidth * scale * pixelHeight * scale * 4.0);
+    size_t maxFrames = (size_t)MAX(2.0, MIN(120.0,
+        floor(64.0 * 1024 * 1024 / bytesPerFrame)));
+    size_t stride = count > maxFrames
+        ? (count + maxFrames - 1) / maxFrames : 1;
     NSDictionary *options = @{
         (NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
         (NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
@@ -894,7 +938,7 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
 
 @interface EZMusicVideoLogViewController : UIViewController
     <UITableViewDataSource, UITableViewDelegate,
-     UIDocumentPickerDelegate>
+     UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate>
 - (instancetype)initWithTitle:(NSString *)title
                     videoPath:(NSString *)videoPath
                      inputLog:(NSDictionary *)inputLog
@@ -920,6 +964,8 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
     UIButton *_rerenderButton;
     UILabel *_errorLabel;
     UIView *_progressOverlay;
+    UILabel *_progressLabel;
+    UIView *_discardOverlay;
     NSLayoutConstraint *_contentBottomToBar;
     NSLayoutConstraint *_contentBottomToSafe;
     // Editable timeline: mutable copies of the log's entries (or a
@@ -931,6 +977,7 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
     NSMutableArray<NSDictionary *> *_sceneEdits;
     BOOL _dirty;
     BOOL _rendering;
+    BOOL _copying;
     NSUInteger _pendingReplaceIndex;
     BOOL _pendingEverywhere;
 }
@@ -968,23 +1015,40 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
 - (NSMutableArray<NSMutableDictionary *> *)buildCutsFromInputLog:(NSDictionary *)inputLog {
     NSMutableArray<NSMutableDictionary *> *cuts = [NSMutableArray array];
     double secondsPerImage = EZMVEntryDouble(inputLog, @"seconds_per_image", 0);
-    if (secondsPerImage <= 0) secondsPerImage = 3.5;
+    if (!isfinite(secondsPerImage) || secondsPerImage <= 0) {
+        secondsPerImage = 3.5;
+    }
+    // Same 1-4s pacing the model path enforces; a logged value
+    // outside it must not stretch or shred the rebuilt timeline.
+    secondsPerImage = MAX(1.0, MIN(4.0, secondsPerImage));
+    // Render ceiling: 300s at the 1s minimum pacing is at most 300
+    // cuts, however large the logged total or timeline claims to be.
+    const double maxTotalSeconds = 300;
+    const NSUInteger maxCuts = 300;
 
     double cursor = 0;
     for (id raw in EZMVLogArray(inputLog[@"planned_timeline"])) {
         if (![raw isKindOfClass:[NSDictionary class]]) continue;
-        NSString *path = EZMVLogString(((NSDictionary *)raw)[@"path"]);
-        if (!path.length) continue;
+        if (cuts.count >= maxCuts || cursor >= maxTotalSeconds) break;
         NSMutableDictionary *entry = [raw mutableCopy];
+        // A planned entry with a missing/empty path stays as a
+        // missing-file row (Replace can fix it; re-render names it)
+        // instead of silently dropping that stretch of the song.
+        if (![entry[@"path"] isKindOfClass:[NSString class]]) {
+            entry[@"path"] = @"";
+        }
         double start = EZMVEntryDouble(entry, @"start_seconds", cursor);
-        double duration = EZMVEntryDouble(entry, @"duration_seconds", secondsPerImage);
-        if (![entry[@"start_seconds"] isKindOfClass:[NSNumber class]]) {
-            entry[@"start_seconds"] = @(start);
+        double duration = EZMVEntryDouble(entry, @"duration_seconds",
+            secondsPerImage);
+        if (!isfinite(start) || start < 0) start = cursor;
+        if (!isfinite(duration) || duration <= 0) {
+            duration = secondsPerImage;
         }
-        if (![entry[@"duration_seconds"] isKindOfClass:[NSNumber class]]) {
-            entry[@"duration_seconds"] = @(duration);
-        }
-        cursor = MAX(cursor, start + MAX(duration, 0));
+        if (start >= maxTotalSeconds) break;
+        duration = MIN(duration, maxTotalSeconds - start);
+        entry[@"start_seconds"] = @(start);
+        entry[@"duration_seconds"] = @(duration);
+        cursor = MAX(cursor, start + duration);
         [cuts addObject:entry];
     }
     if (cuts.count) return cuts;
@@ -1005,10 +1069,15 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
     if (!sources.count) return cuts;
 
     double total = EZMVEntryDouble(inputLog, @"estimated_seconds", 0);
-    if (total <= 0) total = EZMVEntryDouble(inputLog, @"duration_seconds", 0);
-    NSUInteger count = sources.count;
+    if (!isfinite(total) || total <= 0) {
+        total = EZMVEntryDouble(inputLog, @"duration_seconds", 0);
+    }
+    if (!isfinite(total) || total < 0) total = 0;
+    total = MIN(total, maxTotalSeconds);
+    NSUInteger count = MIN(sources.count, maxCuts);
     if (total > 0) {
-        count = (NSUInteger)MAX(1.0, ceil(total / secondsPerImage));
+        count = MIN(maxCuts,
+            (NSUInteger)MAX(1.0, ceil(total / secondsPerImage)));
     }
     for (NSUInteger i = 0; i < count; i++) {
         double start = i * secondsPerImage;
@@ -1325,6 +1394,15 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
     [self buildLogTextInBackground];
 }
 
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    // Swipe-to-dismiss attempts while modalInPresentation is on
+    // (dirty edits, rendering, copying) land here so the styled
+    // discard confirmation can answer instead of silence.
+    self.presentationController.delegate = self;
+    [self updateModalInPresentation];
+}
+
 - (void)segmentChanged {
     [self applySegmentVisibility];
 }
@@ -1346,12 +1424,19 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
 }
 
 - (void)updateRerenderButton {
-    _rerenderButton.enabled = _cuts.count > 0 && !_rendering;
+    _rerenderButton.enabled = _cuts.count > 0 && !_rendering && !_copying;
     _rerenderButton.alpha = _rerenderButton.enabled ? 1 : 0.45;
     // Unsaved edits get the emphasized treatment: a bright border
     // over the gold fill until the re-render lands.
     _rerenderButton.layer.borderColor = [UIColor whiteColor].CGColor;
     _rerenderButton.layer.borderWidth = _dirty ? 2 : 0;
+}
+
+/// Swipe-dismiss is blocked while there is anything to lose or
+/// anything in flight; the discard confirmation (close button or
+/// swipe attempt) is the only way out with unsaved edits.
+- (void)updateModalInPresentation {
+    self.modalInPresentation = _dirty || _rendering || _copying;
 }
 
 // Builds the log text off the main thread and fills it in when
@@ -1450,7 +1535,7 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
 // ── Replace flow ─────────────────────────────────────────────────────
 
 - (void)replaceTappedForIndex:(NSUInteger)index {
-    if (index >= _cuts.count || _rendering) return;
+    if (index >= _cuts.count || _rendering || _copying) return;
     [self showInlineError:nil];
     EZMusicVideoReplaceSheetViewController *sheet =
         [[EZMusicVideoReplaceSheetViewController alloc]
@@ -1513,11 +1598,19 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
     BOOL everywhere = _pendingEverywhere;
     [controller dismissViewControllerAnimated:YES completion:^{
         if (!picked) return;
+        // Size first, on metadata only: an unreadable/empty pick
+        // fails here instead of after a whole-file copy. No size
+        // rejection: the copy runs in the background with progress.
+        NSDictionary *attributes = [[NSFileManager defaultManager]
+            attributesOfItemAtPath:picked.path error:nil];
+        if (![attributes[NSFileSize] unsignedLongLongValue]) {
+            [self showInlineError:NSLocalizedString(
+                @"EZMusicVideo.SceneCopyFailed", nil)];
+            return;
+        }
         // Copy into the gallery under a unique name so the cut
         // keeps pointing at a file the app owns.
         NSString *directory = EZPhotoGalleryDirectory();
-        [[NSFileManager defaultManager] createDirectoryAtPath:directory
-            withIntermediateDirectories:YES attributes:nil error:nil];
         NSString *base = picked.path.lastPathComponent.stringByDeletingPathExtension;
         if (!base.length) base = @"scene";
         NSString *extension = picked.path.pathExtension;
@@ -1525,15 +1618,31 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
             base, [NSUUID UUID].UUIDString,
             extension.length ? [@"." stringByAppendingString:extension] : @""];
         NSString *destination = [directory stringByAppendingPathComponent:name];
-        NSError *copyError = nil;
-        BOOL copied = [[NSFileManager defaultManager]
-            copyItemAtPath:picked.path toPath:destination error:&copyError];
-        if (copied) {
-            [self applyReplacementPath:destination
-                               toIndex:index everywhere:everywhere];
-        } else {
-            [self showInlineError:copyError.localizedDescription ?: @""];
-        }
+        [self setCopying:YES];
+        __weak typeof(self) weakSelf = self;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            [[NSFileManager defaultManager] createDirectoryAtPath:directory
+                withIntermediateDirectories:YES attributes:nil error:nil];
+            BOOL copied = [[NSFileManager defaultManager]
+                copyItemAtPath:picked.path toPath:destination error:nil];
+            if (!copied) {
+                [[NSFileManager defaultManager]
+                    removeItemAtPath:destination error:nil];
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) return;
+                [strongSelf setCopying:NO];
+                if (copied) {
+                    [strongSelf applyReplacementPath:destination
+                                             toIndex:index
+                                          everywhere:everywhere];
+                } else {
+                    [strongSelf showInlineError:NSLocalizedString(
+                        @"EZMusicVideo.SceneCopyFailed", nil)];
+                }
+            });
+        });
     }];
 }
 
@@ -1571,6 +1680,7 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
             stringFromDate:[NSDate date]],
     }];
     _dirty = YES;
+    [self updateModalInPresentation];
     [self showInlineError:nil];
     [self updateRerenderButton];
     [_tableView reloadData];
@@ -1597,6 +1707,7 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
             spinner.color = [EZTheme goldColor];
             [spinner startAnimating];
             UILabel *label = [[UILabel alloc] init];
+            _progressLabel = label;
             label.text = NSLocalizedString(@"EZMusicVideo.ReRendering", nil);
             label.font = [UIFont boldSystemFontOfSize:17];
             label.textColor = [EZTheme primaryTextColor];
@@ -1619,13 +1730,37 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
             [_progressOverlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
             [_progressOverlay.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
         ]];
+        _progressLabel.text =
+            NSLocalizedString(@"EZMusicVideo.ReRendering", nil);
         // The renderer has no cancellation, so the overlay blocks
         // interaction (including Close) until it finishes.
-        self.modalInPresentation = YES;
-    } else {
+    } else if (!_copying) {
         [_progressOverlay removeFromSuperview];
-        self.modalInPresentation = NO;
+    } else {
+        _progressLabel.text =
+            NSLocalizedString(@"EZMusicVideo.CopyingScene", nil);
     }
+    [self updateModalInPresentation];
+    [self updateRerenderButton];
+}
+
+/// Background scene-file copy: same blocking progress overlay as
+/// rendering, with its own label, until the copy lands or fails.
+- (void)setCopying:(BOOL)copying {
+    _copying = copying;
+    if (copying) {
+        // Build/show the overlay through the rendering path's
+        // layout, then swap the label to the copy text.
+        BOOL wasRendering = _rendering;
+        [self setRendering:YES];
+        _rendering = wasRendering;
+        _progressLabel.text =
+            NSLocalizedString(@"EZMusicVideo.CopyingScene", nil);
+    } else if (!_rendering) {
+        [_progressOverlay removeFromSuperview];
+    }
+    [self updateModalInPresentation];
+    [self updateRerenderButton];
 }
 
 - (NSURL * _Nullable)fallbackAudioURL {
@@ -1646,7 +1781,7 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
 }
 
 - (void)rerenderTapped {
-    if (!_cuts.count || _rendering) return;
+    if (!_cuts.count || _rendering || _copying) return;
     [self showInlineError:nil];
 
     // Every cut must resolve before encoding starts; name the first
@@ -1696,12 +1831,12 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
             if (!innerSelf) return;
             [innerSelf setRendering:NO];
             if (!videoURL) {
-                NSString *message = NSLocalizedString(
-                    @"EZMusicVideo.RerenderFailed", nil);
-                if (error.localizedDescription.length) {
-                    message = [message stringByAppendingFormat:@"\n%@",
-                        error.localizedDescription];
-                }
+                NSString *message = error.localizedDescription.length
+                    ? [NSString stringWithFormat:NSLocalizedString(
+                        @"EZMusicVideo.RerenderFailed", nil),
+                        error.localizedDescription]
+                    : NSLocalizedString(
+                        @"EZMusicVideo.RerenderFailedNoDetail", nil);
                 [innerSelf showInlineError:message];
                 return;
             }
@@ -1757,6 +1892,7 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
         ? (NSInteger)llround(seconds) : 0;
 
     _dirty = NO;
+    [self updateModalInPresentation];
     EZMVRerenderHandler handler = _rerenderHandler;
     NSDictionary *logCopy = [updatedLog copy];
     NSString *videoPath = videoURL.path ?: @"";
@@ -1766,6 +1902,110 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
 }
 
 - (void)closeTapped {
+    if (_rendering || _copying) return;
+    if (_dirty) {
+        [self showDiscardConfirmation];
+        return;
+    }
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+/// Swipe attempt while modalInPresentation blocks dismissal: with
+/// unsaved edits it gets the same confirmation as Close; while
+/// rendering/copying the progress overlay already says why.
+- (void)presentationControllerDidAttemptToDismiss:
+    (UIPresentationController *)presentationController {
+    if (_dirty && !_rendering && !_copying) {
+        [self showDiscardConfirmation];
+    }
+}
+
+/// Styled discard confirmation (never a stock alert): unsaved scene
+/// edits -- including paid generated scenes -- are only lost when
+/// the user picks Discard here.
+- (void)showDiscardConfirmation {
+    if (_discardOverlay) return;
+    UIView *overlay = [[UIView alloc] init];
+    overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
+    overlay.translatesAutoresizingMaskIntoConstraints = NO;
+    _discardOverlay = overlay;
+
+    UIView *card = [[UIView alloc] init];
+    card.backgroundColor = [EZTheme backgroundColor];
+    card.layer.cornerRadius = 16;
+    card.layer.borderColor = [EZTheme hairlineColor].CGColor;
+    card.layer.borderWidth = 1;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [overlay addSubview:card];
+
+    UILabel *titleLabel = [[UILabel alloc] init];
+    titleLabel.text = NSLocalizedString(
+        @"EZMusicVideo.DiscardEditsTitle", nil);
+    titleLabel.font = [UIFont boldSystemFontOfSize:19];
+    titleLabel.textColor = [EZTheme primaryTextColor];
+    titleLabel.textAlignment = NSTextAlignmentCenter;
+    titleLabel.numberOfLines = 0;
+
+    UILabel *messageLabel = [[UILabel alloc] init];
+    messageLabel.text = NSLocalizedString(
+        @"EZMusicVideo.DiscardEditsMessage", nil);
+    messageLabel.font = [UIFont systemFontOfSize:15];
+    messageLabel.textColor = [EZTheme secondaryTextColor];
+    messageLabel.textAlignment = NSTextAlignmentCenter;
+    messageLabel.numberOfLines = 0;
+
+    UIButton *keepButton = EZMVGoldButton(NSLocalizedString(
+        @"EZMusicVideo.KeepEditing", nil), YES);
+    [keepButton addTarget:self action:@selector(keepEditingTapped)
+         forControlEvents:UIControlEventTouchUpInside];
+    [keepButton.heightAnchor constraintEqualToConstant:52].active = YES;
+
+    UIButton *discardButton = EZMVGoldButton(NSLocalizedString(
+        @"EZMusicVideo.DiscardEdits", nil), NO);
+    [discardButton setTitleColor:
+        [UIColor colorWithRed:1 green:0.45 blue:0.4 alpha:1]
+        forState:UIControlStateNormal];
+    [discardButton addTarget:self action:@selector(discardEditsTapped)
+            forControlEvents:UIControlEventTouchUpInside];
+    [discardButton.heightAnchor constraintEqualToConstant:52].active = YES;
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[
+        titleLabel, messageLabel, keepButton, discardButton]];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 12;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:stack];
+
+    [self.view addSubview:overlay];
+    [NSLayoutConstraint activateConstraints:@[
+        [overlay.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [overlay.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [overlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [overlay.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [card.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+        [card.leadingAnchor constraintGreaterThanOrEqualToAnchor:
+            overlay.leadingAnchor constant:24],
+        [card.trailingAnchor constraintLessThanOrEqualToAnchor:
+            overlay.trailingAnchor constant:-24],
+        [card.widthAnchor constraintLessThanOrEqualToConstant:420],
+        [stack.topAnchor constraintEqualToAnchor:card.topAnchor constant:20],
+        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [stack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-20],
+    ]];
+}
+
+- (void)keepEditingTapped {
+    [_discardOverlay removeFromSuperview];
+    _discardOverlay = nil;
+}
+
+- (void)discardEditsTapped {
+    [_discardOverlay removeFromSuperview];
+    _discardOverlay = nil;
+    _dirty = NO;
+    [self updateModalInPresentation];
     [self dismissViewControllerAnimated:YES completion:nil];
 }
 
