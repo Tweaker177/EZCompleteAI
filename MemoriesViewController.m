@@ -501,7 +501,9 @@
                    (unsigned long)attachmentNames.count - 1]
                 : attachmentNames.firstObject;
             self.attachmentNameLabel.hidden = NO;
-            self.attachmentNameHeightConstraint.constant = 51;
+            self.attachmentNameHeightConstraint.constant =
+                (attachmentNames.count > 1 ||
+                 attachmentNames.firstObject.length > 42) ? 51 : 17;
         }
     } else {
         self.attachmentBadge.hidden       = YES;
