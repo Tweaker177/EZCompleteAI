@@ -3231,3 +3231,7 @@
 "EZMedia.NoSoundsYet" = "暂无声音。请先在声音中创建。";
 "EZMedia.CouldNotConvertGIF" = "无法转换 GIF";
 "EZMedia.CouldNotAddSound" = "无法添加声音";
+
+"EZCasino.Blocked.Title" = "此处不提供赌场游戏";
+"EZCasino.Blocked.Body" = "华盛顿州法律不允许使用购买的金币玩赌场风格游戏，因此您在华盛顿州期间，老虎机、二十一点和轮盘赌将被关闭。EZCompleteAI 的其他功能均可正常使用，您的金币也很安全。";
+"EZCasino.Blocked.Button" = "知道了";

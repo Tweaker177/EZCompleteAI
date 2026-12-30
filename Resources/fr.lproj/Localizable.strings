@@ -3233,3 +3233,7 @@
 "EZMedia.NoSoundsYet" = "Aucun son pour le moment. Créez-en un dans Sons.";
 "EZMedia.CouldNotConvertGIF" = "Impossible de convertir le GIF";
 "EZMedia.CouldNotAddSound" = "Impossible d'ajouter le son";
+
+"EZCasino.Blocked.Title" = "Les jeux de casino ne sont pas disponibles ici";
+"EZCasino.Blocked.Body" = "La loi de l'État de Washington n'autorise pas les jeux de casino avec des pièces achetées : les machines à sous, le blackjack et la roulette sont donc désactivés pendant votre séjour à Washington. Tout le reste d'EZCompleteAI fonctionne toujours et vos pièces sont en sécurité.";
+"EZCasino.Blocked.Button" = "Compris";

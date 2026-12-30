@@ -3231,3 +3231,7 @@
 "EZMedia.NoSoundsYet" = "Chưa có âm thanh. Tạo trong Âm thanh trước.";
 "EZMedia.CouldNotConvertGIF" = "Không chuyển được GIF";
 "EZMedia.CouldNotAddSound" = "Không thêm được âm thanh";
+
+"EZCasino.Blocked.Title" = "Trò chơi casino không khả dụng tại đây";
+"EZCasino.Blocked.Body" = "Luật Washington không cho phép trò chơi kiểu casino bằng xu đã mua, vì vậy máy đánh bạc, blackjack và roulette sẽ tắt khi bạn ở Washington. Mọi tính năng khác của EZCompleteAI vẫn hoạt động và xu của bạn vẫn an toàn.";
+"EZCasino.Blocked.Button" = "Đã hiểu";

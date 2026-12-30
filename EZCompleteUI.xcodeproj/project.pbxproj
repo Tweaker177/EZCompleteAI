@@ -103,6 +103,7 @@
 		A20000000000000000000014 /* UIViewController+EZViewDidLayoutSwizzle.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000014 /* UIViewController+EZViewDidLayoutSwizzle.m */; };
 		A20000000000000000000015 /* WaveformView.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000015 /* WaveformView.m */; };
 		A20000000000000000000016 /* EZAuthManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000016 /* EZAuthManager.m */; };
+		A2000000000000000000EF03 /* EZCasinoAccessManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000EF03 /* EZCasinoAccessManager.m */; };
 		A20000000000000000000017 /* EZEntitlementManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000017 /* EZEntitlementManager.m */; };
 		A20000000000000000000018 /* LoginViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000018 /* LoginViewController.m */; };
 		A20000000000000000000019 /* HelperLogViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000019 /* HelperLogViewController.m */; };
@@ -298,6 +299,8 @@
 		A10000000000000000000014 /* UIViewController+EZViewDidLayoutSwizzle.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "UIViewController+EZViewDidLayoutSwizzle.m"; sourceTree = "<group>"; };
 		A10000000000000000000015 /* WaveformView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = WaveformView.m; sourceTree = "<group>"; };
 		A10000000000000000000016 /* EZAuthManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZAuthManager.m; sourceTree = "<group>"; };
+		A1000000000000000000EF03 /* EZCasinoAccessManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZCasinoAccessManager.m; sourceTree = "<group>"; };
+		A1000000000000000000EF04 /* EZCasinoAccessManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EZCasinoAccessManager.h; sourceTree = "<group>"; };
 		A10000000000000000000017 /* EZEntitlementManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EZEntitlementManager.m; sourceTree = "<group>"; };
 		A10000000000000000000018 /* LoginViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LoginViewController.m; sourceTree = "<group>"; };
 		A10000000000000000000019 /* HelperLogViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HelperLogViewController.m; sourceTree = "<group>"; };
@@ -535,6 +538,8 @@
 				A10000000000000000000014 /* UIViewController+EZViewDidLayoutSwizzle.m */,
 				A10000000000000000000015 /* WaveformView.m */,
 				A10000000000000000000016 /* EZAuthManager.m */,
+				A1000000000000000000EF03 /* EZCasinoAccessManager.m */,
+				A1000000000000000000EF04 /* EZCasinoAccessManager.h */,
 				A10000000000000000000017 /* EZEntitlementManager.m */,
 				A10000000000000000000018 /* LoginViewController.m */,
 				A10000000000000000000019 /* HelperLogViewController.m */,
@@ -824,6 +829,7 @@
 				8C09AD1630AF8FFB00F964F8 /* mz_strm.c in Sources */,
 				A20000000000000000000015 /* WaveformView.m in Sources */,
 				A20000000000000000000016 /* EZAuthManager.m in Sources */,
+				A2000000000000000000EF03 /* EZCasinoAccessManager.m in Sources */,
 				A20000000000000000000017 /* EZEntitlementManager.m in Sources */,
 				8C09ACFF30AF8DF400F964F8 /* EZFileExplorerViewController.m in Sources */,
 				A20000000000000000000018 /* LoginViewController.m in Sources */,

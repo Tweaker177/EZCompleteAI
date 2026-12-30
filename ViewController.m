@@ -640,6 +640,7 @@
 #import "BRGameModePickerViewController.h"
 #import "BRSlotMachineViewController.h"
 #import "BRSlotGamePickerViewController.h"
+#import "EZCasinoAccessManager.h"
 #import "BRBlackjackLobbyViewController.h"
 #import "BRRouletteLobbyViewController.h"
 #import "EZBubbleCell.h"
@@ -15668,9 +15669,18 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 }
 
 - (void)presentGameController:(UIViewController *)gameController {
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:gameController];
-    nav.modalPresentationStyle = UIModalPresentationPageSheet;
-    [self presentViewController:nav animated:NO completion:nil];
+    // Every casino surface (slot picker, blackjack, roulette) enters here,
+    // so the Washington region gate lives at this one point. Blocked users
+    // get the styled explanation card and the game is never presented.
+    __weak typeof(self) weakSelf = self;
+    [EZCasinoAccessManager checkCasinoAccessFromPresenter:self completion:^(BOOL allowed) {
+        if (!allowed) return;
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self) return;
+        UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:gameController];
+        nav.modalPresentationStyle = UIModalPresentationPageSheet;
+        [self presentViewController:nav animated:NO completion:nil];
+    }];
 }
 
 - (void)presentCoinStoreForFeature:(NSString * _Nullable)featureName {

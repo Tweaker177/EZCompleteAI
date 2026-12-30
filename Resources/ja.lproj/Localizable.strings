@@ -3231,3 +3231,7 @@
 "EZMedia.NoSoundsYet" = "サウンドはまだありません。先にサウンドで作成してください。";
 "EZMedia.CouldNotConvertGIF" = "GIFを変換できませんでした";
 "EZMedia.CouldNotAddSound" = "サウンドを追加できませんでした";
+
+"EZCasino.Blocked.Title" = "カジノゲームはここでは利用できません";
+"EZCasino.Blocked.Body" = "ワシントン州法では、購入したコインで遊ぶカジノ形式のゲームは認められていないため、ワシントン州にいる間はスロット、ブラックジャック、ルーレットがオフになります。EZCompleteAIのその他の機能はすべて使え、コインも安全です。";
+"EZCasino.Blocked.Button" = "了解";
