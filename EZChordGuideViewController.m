@@ -2671,7 +2671,12 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         // however long the instrumental intro actually was. A
         // sung line needs roughly a second; require that much
         // room since the previous trusted line (or the start).
-        double anchorTime = [lineAnchor[line] doubleValue];
+        // lineAnchor holds NSNull for a line nothing matched;
+        // NSNull does not respond to doubleValue, so reading it
+        // unguarded crashed guide preparation on any pasted
+        // lyric line the recognizer did not match.
+        double anchorTime = lineAnchor[line] != [NSNull null]
+            ? [lineAnchor[line] doubleValue] : -1;
         double roomStart = previousLine >= 0 ? previous : 0;
         NSUInteger linesSince = previousLine >= 0
             ? line - (NSUInteger)previousLine : line;
