@@ -21,6 +21,7 @@
 #import "EZTTSClipEditViewController.h"
 #import "EZAudioEditorViewController.h"
 #import "EZTTSManifestEntry.h"
+#import "EZFileConvertTools.h"
 
 // ── Neon arcade palette (mirrors TextToSpeechViewController) ────────────────
 // Palette names kept for the existing call sites; every value now
@@ -1770,11 +1771,23 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
                                                       target:self
                                                       action:@selector(dismissVideoPreview:)];
-    playerVC.navigationItem.rightBarButtonItem =
+    UIBarButtonItem *shareItem =
         [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"square.and.arrow.up"]
                                          style:UIBarButtonItemStylePlain
                                         target:self
                                         action:@selector(sharePreviewedVideo:)];
+    shareItem.accessibilityLabel = NSLocalizedString(@"EZSounds.Share", nil);
+    // Explicit Save: the share sheet's Save Video was the only route
+    // and it fails silently when Photos permission was never granted,
+    // so the exported video appeared unsavable. This saves to the
+    // in-app gallery and Photos and reports exactly what happened.
+    UIBarButtonItem *saveItem =
+        [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.down.to.line"]
+                                         style:UIBarButtonItemStylePlain
+                                        target:self
+                                        action:@selector(savePreviewedVideo:)];
+    saveItem.accessibilityLabel = NSLocalizedString(@"EZMedia.SaveToGalleryAndPhotos", nil);
+    playerVC.navigationItem.rightBarButtonItems = @[shareItem, saveItem];
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:playerVC];
     [self presentViewController:nav animated:YES completion:^{ [player play]; }];
 }
@@ -1801,6 +1814,38 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
                                         applicationActivities:nil];
     activity.popoverPresentationController.barButtonItem = sender;
     [host presentViewController:activity animated:YES completion:nil];
+}
+
+- (void)savePreviewedVideo:(UIBarButtonItem *)sender {
+    NSURL *url = self.previewedVideoURL;
+    if (!url) return;
+    sender.enabled = NO;
+    __weak typeof(self) weakSelf = self;
+    [EZFileConvertTools saveVideoToGalleryAndPhotosAtURL:url
+                                              completion:^(NSString *galleryPath, NSError *error) {
+        sender.enabled = YES;
+        NSString *title = error ? NSLocalizedString(@"EZSounds.ErrorTitle", nil)
+                                : NSLocalizedString(@"EZMedia.SavedVideo", nil);
+        NSString *message = nil;
+        if (!error) {
+            message = NSLocalizedString(@"EZMedia.SavedToGalleryAndPhotos", nil);
+        } else if (galleryPath) {
+            message = [NSString stringWithFormat:
+                NSLocalizedString(@"EZMedia.SavedToGalleryOnly", nil),
+                error.localizedDescription ?: @""];
+        } else {
+            message = error.localizedDescription
+                ?: NSLocalizedString(@"EZSounds.GenericError", nil);
+        }
+        // Present on the preview host so the result is visible without
+        // dismissing the player first.
+        UIViewController *host = weakSelf.presentedViewController;
+        EZNeonSheet *sheet = [EZNeonSheet sheetInHostView:(host.view ?: [weakSelf sheetHostView])
+                                                 centered:YES];
+        [sheet setTitle:title message:message];
+        [sheet addButtonWithTitle:@"OK" destructive:NO handler:nil];
+        [sheet present];
+    }];
 }
 
 #pragma mark - Use as TTS Background

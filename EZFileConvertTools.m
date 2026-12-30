@@ -3,6 +3,9 @@
 #import <AVFoundation/AVFoundation.h>
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <Photos/Photos.h>
+#import <CoreVideo/CoreVideo.h>
+#import "helpers.h"
 
 @implementation EZFileConvertTools
 
@@ -235,6 +238,348 @@
                                         target:@"m4a"
                                     outputPath:outputPath
                                      imageData:nil];
+}
+
+#pragma mark - Video / GIF / sound helpers
+
++ (NSError *)mediaError:(NSInteger)code message:(NSString *)message {
+    return [NSError errorWithDomain:@"EZMediaTools" code:code
+                           userInfo:@{NSLocalizedDescriptionKey: message}];
+}
+
++ (NSURL *)temporaryMediaURLWithPrefix:(NSString *)prefix extension:(NSString *)extension {
+    NSString *name = [NSString stringWithFormat:@"%@-%@.%@", prefix,
+                      NSUUID.UUID.UUIDString, extension];
+    return [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:name]];
+}
+
++ (void)saveVideoToGalleryAndPhotosAtURL:(NSURL *)videoURL
+                              completion:(void (^)(NSString * _Nullable, NSError * _Nullable))completion {
+    if (!completion) return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSFileManager *fm = [NSFileManager defaultManager];
+        if (!videoURL || ![fm fileExistsAtPath:videoURL.path]) {
+            NSError *error = [self mediaError:-1 message:NSLocalizedString(@"EZMedia.VideoFileMissing", nil)];
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, error); });
+            return;
+        }
+        // In-app gallery copy first, streamed by the file manager so a
+        // large export is never read into memory. A unique name keeps
+        // repeated saves from overwriting each other.
+        NSString *galleryDir = EZPhotoGalleryDirectory();
+        [fm createDirectoryAtPath:galleryDir withIntermediateDirectories:YES
+                       attributes:nil error:nil];
+        NSString *base = videoURL.lastPathComponent.stringByDeletingPathExtension;
+        if (!base.length) base = @"video";
+        NSString *ext = videoURL.pathExtension.lowercaseString;
+        if (!ext.length) ext = @"mp4";
+        NSString *galleryPath = [galleryDir stringByAppendingPathComponent:
+            [NSString stringWithFormat:@"%@.%@", base, ext]];
+        NSUInteger suffix = 2;
+        while ([fm fileExistsAtPath:galleryPath]) {
+            galleryPath = [galleryDir stringByAppendingPathComponent:
+                [NSString stringWithFormat:@"%@ %lu.%@", base, (unsigned long)suffix++, ext]];
+        }
+        NSError *copyError = nil;
+        BOOL copied = [fm copyItemAtPath:videoURL.path toPath:galleryPath error:&copyError];
+        NSString *savedGalleryPath = copied ? galleryPath : nil;
+
+        // Photos next, with add-only authorization requested explicitly
+        // instead of relying on the share sheet's Save Video, which
+        // fails silently when permission was never granted.
+        void (^finish)(NSError *) = ^(NSError *photosError) {
+            NSError *error = photosError;
+            if (!copied && !error) error = copyError;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                completion(savedGalleryPath, error);
+            });
+        };
+        PHAuthorizationStatus status = [PHPhotoLibrary authorizationStatusForAccessLevel:PHAccessLevelAddOnly];
+        void (^performSave)(void) = ^{
+            [[PHPhotoLibrary sharedPhotoLibrary] performChanges:^{
+                [PHAssetCreationRequest creationRequestForAssetFromVideoAtFileURL:videoURL];
+            } completionHandler:^(BOOL success, NSError *error) {
+                finish(success ? nil : (error ?: [self mediaError:-2
+                    message:NSLocalizedString(@"EZMedia.CouldNotSaveToPhotos", nil)]));
+            }];
+        };
+        if (status == PHAuthorizationStatusAuthorized ||
+            status == PHAuthorizationStatusLimited) {
+            performSave();
+        } else if (status == PHAuthorizationStatusNotDetermined) {
+            [PHPhotoLibrary requestAuthorizationForAccessLevel:PHAccessLevelAddOnly
+                                                       handler:^(PHAuthorizationStatus newStatus) {
+                if (newStatus == PHAuthorizationStatusAuthorized ||
+                    newStatus == PHAuthorizationStatusLimited) {
+                    performSave();
+                } else {
+                    finish([self mediaError:-3
+                        message:NSLocalizedString(@"EZMedia.PhotosPermissionNeeded", nil)]);
+                }
+            }];
+        } else {
+            finish([self mediaError:-3
+                message:NSLocalizedString(@"EZMedia.PhotosPermissionNeeded", nil)]);
+        }
+    });
+}
+
++ (void)addSoundAtURL:(NSURL *)soundURL
+          toVideoAtURL:(NSURL *)videoURL
+            completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
+    if (!completion) return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        AVURLAsset *videoAsset = [AVURLAsset URLAssetWithURL:videoURL options:nil];
+        AVURLAsset *soundAsset = [AVURLAsset URLAssetWithURL:soundURL options:nil];
+        AVAssetTrack *videoTrack = [[videoAsset tracksWithMediaType:AVMediaTypeVideo] firstObject];
+        AVAssetTrack *soundTrack = [[soundAsset tracksWithMediaType:AVMediaTypeAudio] firstObject];
+        CMTime duration = videoAsset.duration;
+        BOOL durationOK = CMTIME_IS_NUMERIC(duration) &&
+                          CMTIME_COMPARE_INLINE(duration, >, kCMTimeZero);
+        if (!videoTrack || !soundTrack || !durationOK ||
+            !CMTIME_COMPARE_INLINE(soundAsset.duration, >, kCMTimeZero)) {
+            NSError *error = [self mediaError:-4
+                message:NSLocalizedString(@"EZMedia.CouldNotReadVideoOrSound", nil)];
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, error); });
+            return;
+        }
+        AVMutableComposition *composition = [AVMutableComposition composition];
+        NSError *insertError = nil;
+        AVMutableCompositionTrack *videoOut =
+            [composition addMutableTrackWithMediaType:AVMediaTypeVideo
+                                     preferredTrackID:kCMPersistentTrackID_Invalid];
+        [videoOut insertTimeRange:CMTimeRangeMake(kCMTimeZero, duration)
+                          ofTrack:videoTrack atTime:kCMTimeZero error:&insertError];
+        videoOut.preferredTransform = videoTrack.preferredTransform;
+        AVAssetTrack *originalAudio = [[videoAsset tracksWithMediaType:AVMediaTypeAudio] firstObject];
+        if (!insertError && originalAudio) {
+            AVMutableCompositionTrack *audioOut =
+                [composition addMutableTrackWithMediaType:AVMediaTypeAudio
+                                         preferredTrackID:kCMPersistentTrackID_Invalid];
+            [audioOut insertTimeRange:CMTimeRangeMake(kCMTimeZero, duration)
+                              ofTrack:originalAudio atTime:kCMTimeZero error:&insertError];
+        }
+        AVMutableAudioMix *audioMix = [AVMutableAudioMix audioMix];
+        if (!insertError) {
+            AVMutableCompositionTrack *bedOut =
+                [composition addMutableTrackWithMediaType:AVMediaTypeAudio
+                                         preferredTrackID:kCMPersistentTrackID_Invalid];
+            CMTime cursor = kCMTimeZero;
+            while (!insertError && CMTIME_COMPARE_INLINE(cursor, <, duration)) {
+                CMTime part = CMTimeMinimum(soundAsset.duration,
+                                            CMTimeSubtract(duration, cursor));
+                if (CMTIME_COMPARE_INLINE(part, <=, kCMTimeZero)) {
+                    insertError = [self mediaError:-5
+                        message:NSLocalizedString(@"EZMedia.CouldNotReadSound", nil)];
+                    break;
+                }
+                [bedOut insertTimeRange:CMTimeRangeMake(kCMTimeZero, part)
+                                ofTrack:soundTrack atTime:cursor error:&insertError];
+                cursor = CMTimeAdd(cursor, part);
+            }
+            if (!insertError) {
+                AVMutableAudioMixInputParameters *bedMix =
+                    [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:bedOut];
+                [bedMix setVolume:0.7f atTime:kCMTimeZero];
+                Float64 total = CMTimeGetSeconds(duration);
+                if (total > 2.5) {
+                    [bedMix setVolumeRampFromStartVolume:0.7f toEndVolume:0.0f
+                                               timeRange:CMTimeRangeMake(
+                                                   CMTimeMakeWithSeconds(total - 2.0, 600),
+                                                   CMTimeMakeWithSeconds(2.0, 600))];
+                }
+                audioMix.inputParameters = @[bedMix];
+            }
+        }
+        if (insertError) {
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, insertError); });
+            return;
+        }
+        NSURL *outURL = [self temporaryMediaURLWithPrefix:@"video-with-sound" extension:@"mp4"];
+        AVAssetExportSession *exporter =
+            [[AVAssetExportSession alloc] initWithAsset:composition
+                                             presetName:AVAssetExportPresetHighestQuality];
+        exporter.outputURL = outURL;
+        exporter.outputFileType = AVFileTypeMPEG4;
+        exporter.audioMix = audioMix;
+        exporter.shouldOptimizeForNetworkUse = YES;
+        [exporter exportAsynchronouslyWithCompletionHandler:^{
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (exporter.status == AVAssetExportSessionStatusCompleted) {
+                    completion(outURL, nil);
+                } else {
+                    [[NSFileManager defaultManager] removeItemAtURL:outURL error:nil];
+                    completion(nil, exporter.error ?: [self mediaError:-6
+                        message:NSLocalizedString(@"EZMedia.CouldNotExportVideo", nil)]);
+                }
+            });
+        }];
+    });
+}
+
++ (void)convertGIFToVideoAtURL:(NSURL *)gifURL
+                    completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
+    if (!completion) return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSData *data = gifURL ? [NSData dataWithContentsOfURL:gifURL] : nil;
+        CGImageSourceRef source = data.length
+            ? CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL) : NULL;
+        size_t frameCount = source ? CGImageSourceGetCount(source) : 0;
+        if (!source || frameCount == 0) {
+            if (source) CFRelease(source);
+            NSError *error = [self mediaError:-7
+                message:NSLocalizedString(@"EZMedia.CouldNotReadGIF", nil)];
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, error); });
+            return;
+        }
+        // Frame delays exactly as authored; a missing or zero delay
+        // uses the common 0.1s GIF default rather than freezing.
+        NSMutableArray<NSNumber *> *delays = [NSMutableArray array];
+        CGImageRef first = CGImageSourceCreateImageAtIndex(source, 0, NULL);
+        size_t width = first ? CGImageGetWidth(first) : 0;
+        size_t height = first ? CGImageGetHeight(first) : 0;
+        if (first) CFRelease(first);
+        for (size_t i = 0; i < frameCount; i++) {
+            NSDictionary *props = (__bridge_transfer NSDictionary *)
+                CGImageSourceCopyPropertiesAtIndex(source, i, NULL);
+            NSDictionary *gif = props[(NSString *)kCGImagePropertyGIFDictionary];
+            double delay = [gif[(NSString *)kCGImagePropertyGIFUnclampedDelayTime] doubleValue];
+            if (delay <= 0) delay = [gif[(NSString *)kCGImagePropertyGIFDelayTime] doubleValue];
+            if (delay <= 0) delay = 0.1;
+            [delays addObject:@(delay)];
+        }
+        // H.264 needs even dimensions; round down by at most one pixel.
+        width = MAX((size_t)2, width & ~(size_t)1);
+        height = MAX((size_t)2, height & ~(size_t)1);
+
+        NSURL *outURL = [self temporaryMediaURLWithPrefix:@"gif-video" extension:@"mp4"];
+        NSError *writerError = nil;
+        AVAssetWriter *writer = [[AVAssetWriter alloc] initWithURL:outURL
+                                                          fileType:AVFileTypeMPEG4
+                                                             error:&writerError];
+        NSDictionary *settings = @{
+            AVVideoCodecKey: AVVideoCodecTypeH264,
+            AVVideoWidthKey: @(width),
+            AVVideoHeightKey: @(height),
+        };
+        AVAssetWriterInput *input =
+            [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo
+                                               outputSettings:settings];
+        input.expectsMediaDataInRealTime = NO;
+        NSDictionary *bufferAttrs = @{
+            (NSString *)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
+            (NSString *)kCVPixelBufferWidthKey: @(width),
+            (NSString *)kCVPixelBufferHeightKey: @(height),
+        };
+        AVAssetWriterInputPixelBufferAdaptor *adaptor =
+            [AVAssetWriterInputPixelBufferAdaptor
+                assetWriterInputPixelBufferAdaptorWithAssetWriterInput:input
+                                           sourcePixelBufferAttributes:bufferAttrs];
+        if (!writer || ![writer canAddInput:input]) {
+            CFRelease(source);
+            NSError *error = writerError ?: [self mediaError:-8
+                message:NSLocalizedString(@"EZMedia.CouldNotExportVideo", nil)];
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, error); });
+            return;
+        }
+        [writer addInput:input];
+        [writer startWriting];
+        [writer startSessionAtSourceTime:kCMTimeZero];
+
+        // Composite each frame onto a persistent canvas so partial /
+        // transparent GIF frames keep what earlier frames drew.
+        CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+        CGContextRef canvas = CGBitmapContextCreate(NULL, width, height, 8, width * 4,
+                                                    colorSpace,
+                                                    kCGImageAlphaPremultipliedFirst |
+                                                    kCGBitmapByteOrder32Little);
+        CGColorSpaceRelease(colorSpace);
+        double cursor = 0;
+        BOOL ok = canvas != NULL;
+        for (size_t i = 0; ok && i < frameCount; i++) {
+            @autoreleasepool {
+                CGImageRef frame = CGImageSourceCreateImageAtIndex(source, i, NULL);
+                if (!frame) { ok = NO; break; }
+                CGContextDrawImage(canvas, CGRectMake(0, 0, width, height), frame);
+                CFRelease(frame);
+                CGImageRef composited = CGBitmapContextCreateImage(canvas);
+                CVPixelBufferRef buffer = NULL;
+                if (composited) {
+                    CVReturn result = CVPixelBufferPoolCreatePixelBuffer(
+                        NULL, adaptor.pixelBufferPool, &buffer);
+                    if (result == kCVReturnSuccess && buffer) {
+                        CVPixelBufferLockBaseAddress(buffer, 0);
+                        void *base = CVPixelBufferGetBaseAddress(buffer);
+                        size_t bytesPerRow = CVPixelBufferGetBytesPerRow(buffer);
+                        CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+                        CGContextRef ctx = CGBitmapContextCreate(
+                            base, width, height, 8, bytesPerRow, cs,
+                            kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+                        if (ctx) {
+                            CGContextDrawImage(ctx, CGRectMake(0, 0, width, height), composited);
+                            CGContextRelease(ctx);
+                        } else {
+                            ok = NO;
+                        }
+                        CGColorSpaceRelease(cs);
+                        CVPixelBufferUnlockBaseAddress(buffer, 0);
+                    } else {
+                        ok = NO;
+                    }
+                    CFRelease(composited);
+                } else {
+                    ok = NO;
+                }
+                if (ok && buffer) {
+                    while (!input.isReadyForMoreMediaData) {
+                        [NSThread sleepForTimeInterval:0.01];
+                    }
+                    ok = [adaptor appendPixelBuffer:buffer
+                                 withPresentationTime:CMTimeMakeWithSeconds(cursor, 600)];
+                }
+                if (buffer) CVPixelBufferRelease(buffer);
+                cursor += delays[i].doubleValue;
+            }
+        }
+        if (canvas) CGContextRelease(canvas);
+        CFRelease(source);
+        if (!ok) {
+            [writer cancelWriting];
+            [[NSFileManager defaultManager] removeItemAtURL:outURL error:nil];
+            NSError *error = writer.error ?: [self mediaError:-9
+                message:NSLocalizedString(@"EZMedia.CouldNotExportVideo", nil)];
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, error); });
+            return;
+        }
+        // Hold the last frame for its authored delay.
+        [writer endSessionAtSourceTime:CMTimeMakeWithSeconds(cursor, 600)];
+        [input markAsFinished];
+        [writer finishWritingWithCompletionHandler:^{
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (writer.status == AVAssetWriterStatusCompleted) {
+                    completion(outURL, nil);
+                } else {
+                    [[NSFileManager defaultManager] removeItemAtURL:outURL error:nil];
+                    completion(nil, writer.error ?: [self mediaError:-10
+                        message:NSLocalizedString(@"EZMedia.CouldNotExportVideo", nil)]);
+                }
+            });
+        }];
+    });
+}
+
++ (void)addSoundAtURL:(NSURL *)soundURL
+           toGIFAtURL:(NSURL *)gifURL
+           completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
+    if (!completion) return;
+    [self convertGIFToVideoAtURL:gifURL completion:^(NSURL *videoURL, NSError *error) {
+        if (!videoURL) { completion(nil, error); return; }
+        [self addSoundAtURL:soundURL toVideoAtURL:videoURL
+                 completion:^(NSURL *outputURL, NSError *muxError) {
+            [[NSFileManager defaultManager] removeItemAtURL:videoURL error:nil];
+            completion(outputURL, muxError);
+        }];
+    }];
 }
 
 @end
