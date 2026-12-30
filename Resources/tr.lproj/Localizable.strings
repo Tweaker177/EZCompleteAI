@@ -534,6 +534,8 @@
 "EZMusic.Toast.Remix" = "Remix yüklendi — istediğiniz her şeyi düzenleyin, ardından Oluştur'a dokunun";
 "EZMusic.Toast.RenameFailed" = "Yeniden adlandırılamadı. Tekrar deneyin.";
 "EZChat.Paywall.Title" = "Satın alma gerekli";
+"EZChat.Stop" = "Durdur";
+"EZChat.Stopped" = "[Sistem: Durduruldu. Yukarıdaki kısmi sonuçlar korundu — nasıl düzelteceğimi söyle.]";
 "EZChat.Paywall.PaidModelMessage" = "%@ ücretli bir modeldir. Kilidini açmak için satın alma yapın, ardından bu konuşmaya dönün.";
 "EZChat.Paywall.VideoMessage" = "Video sorularını GPT-6.3 Astra yanıtlar. Kilidini açmak için bir satın alma yapın, ardından sorunuzu gönderin — videonuz ekli kalır.";
 "EZChat.SongPaywall.Message" = "Ücretsiz şarkınızı yaptınız. Şarkı oluşturmaya devam etmek için herhangi bir satın alma yapın, ardından tekrar isteyin.";

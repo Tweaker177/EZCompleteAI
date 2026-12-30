@@ -494,6 +494,8 @@
 "EZMusic.Toast.Remix" = "Đã tải bản phối lại — chỉnh sửa tùy ý rồi nhấn Tạo";
 "EZMusic.Toast.RenameFailed" = "Không đổi tên được. Hãy thử lại.";
 "EZChat.Paywall.Title" = "Cần mua";
+"EZChat.Stop" = "Dừng";
+"EZChat.Stopped" = "[Hệ thống: Đã dừng. Kết quả một phần ở trên được giữ lại — hãy cho tôi biết cách điều chỉnh.]";
 "EZChat.Paywall.PaidModelMessage" = "%@ là mô hình trả phí. Mua để mở khóa rồi quay lại cuộc trò chuyện này.";
 "EZChat.Paywall.VideoMessage" = "Câu hỏi về video được GPT-6.3 Astra trả lời. Hãy mua hàng để mở khóa, rồi gửi câu hỏi của bạn — video của bạn vẫn được đính kèm.";
 "EZChat.SongPaywall.Message" = "Bạn đã tạo bài hát miễn phí của mình. Mua bất kỳ thứ gì để tiếp tục tạo bài hát, rồi hỏi lại nhé.";

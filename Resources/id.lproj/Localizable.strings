@@ -534,6 +534,8 @@
 "EZMusic.Toast.Remix" = "Remix dimuat — ubah apa saja, lalu ketuk Buat";
 "EZMusic.Toast.RenameFailed" = "Tidak dapat mengganti nama. Coba lagi.";
 "EZChat.Paywall.Title" = "Pembelian diperlukan";
+"EZChat.Stop" = "Berhenti";
+"EZChat.Stopped" = "[Sistem: Dihentikan. Hasil sebagian di atas tetap disimpan — beri tahu saya cara memperbaikinya.]";
 "EZChat.Paywall.PaidModelMessage" = "%@ adalah model berbayar. Lakukan pembelian untuk membukanya, lalu kembali ke utas ini.";
 "EZChat.Paywall.VideoMessage" = "Pertanyaan video dijawab oleh GPT-6.3 Astra. Lakukan pembelian untuk membukanya, lalu kirim pertanyaan Anda — video Anda tetap terlampir.";
 "EZChat.SongPaywall.Message" = "Anda sudah membuat lagu gratis Anda. Lakukan pembelian apa pun untuk terus membuat lagu, lalu minta lagi.";
