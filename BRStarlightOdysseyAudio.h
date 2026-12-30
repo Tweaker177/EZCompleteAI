@@ -1,11 +1,15 @@
 // BRStarlightOdysseyAudio.h
 // EZCompleteUI — Starlight Odyssey slot
 //
-// All music and sound effects are synthesized in code (no audio files): an
-// analog-style synth arpeggio (A minor pentatonic) over a pulsing bass, pad and
-// drum machine, with laser sweeps, blips and glassy chimes. The scatter notes
-// climb a pentatonic scale, a drum roll builds from the second warp star, and
-// five stars trigger a klaxon-and-chimes celebration.
+// The music and sound effects are synthesized in code: an analog-style synth
+// arpeggio (A minor pentatonic) over a pulsing bass, pad and drum machine,
+// with laser sweeps, blips and glassy chimes. The scatter notes climb a
+// pentatonic scale, a drum roll builds from the second warp star, and five
+// stars trigger a klaxon-and-chimes celebration. The one recorded sound is
+// the moon-hit recording that plays when a moon line lands four or five
+// across; it rides as base64 text in Resources/sounds
+// (so_moon_hit.mp3.b64.part1/2/3), exactly as supplied, and decodes on
+// first use.
 
 #import <Foundation/Foundation.h>
 
@@ -54,6 +58,12 @@ NS_ASSUME_NONNULL_BEGIN
 // Wins
 /// ratio = payout / total bet.
 - (void)playWinForPayoutRatio:(double)ratio;
+/// The supplied moon-hit recording, layered over the usual win sounds when
+/// a moon line lands four or five across. Ducks the theme while it plays
+/// and restarts cleanly if it retriggers over itself. If the recording is
+/// ever missing from the bundle this is silent and the win sounds that
+/// already played carry the moment on their own.
+- (void)playMoonHit;
 
 // Hat shuffle bonus
 - (void)playCardFlip;

@@ -10,7 +10,8 @@
 //   - five hats fire an alarm with ringing bells, confetti and a shaking cabinet
 //   - 3+ hats open a three-card pick; the server decides what each card hides
 //   - free spins then play themselves with every win multiplied
-// All art and sound are generated in code (BRStarlightOdysseyArt / Audio).
+// All art and sound are generated in code (BRStarlightOdysseyArt / Audio),
+// except the supplied moon-hit recording on a four- or five-moon line.
 
 #import <UIKit/UIKit.h>
 #import "BRStarlightOdysseySlotViewController.h"
@@ -1708,6 +1709,16 @@ static NSArray<UIColor *> *SOLineColors(void) {
         [self.audio playBonusFanfare];
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
+    // A moon line of four or five plays the supplied recording over the
+    // fanfare and win sound above, once for the spin however many moon
+    // lines landed. Nothing is replaced or removed.
+    BOOL moonHit = NO;
+    for (id entry in winners) {
+        if (![entry isKindOfClass:NSDictionary.class]) continue;
+        NSDictionary *line = entry;
+        if ([line[@"symbol"] isEqual:@"moon"] && SOInteger(line[@"matches"]) >= 4) { moonHit = YES; break; }
+    }
+    if (moonHit) [self.audio playMoonHit];
     [BRSlotChrome presentWinCountUpInView:self.view overView:self.machine title:NSLocalizedString(@"BRSlot.Win.Winner", nil) amount:payout];
     [self countLabel:self.winLabel from:0 to:payout duration:0.55 formatter:^NSString *(NSInteger v) { return SONum(v); }];
     [self countLabel:self.balanceLabel from:fromBalance to:shownBalance duration:0.55 formatter:^NSString *(NSInteger v) {
