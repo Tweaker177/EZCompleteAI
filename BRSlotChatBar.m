@@ -257,7 +257,8 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     self.cardCenterYConstraint.constant = 0;
     [self.view layoutIfNeeded];
     CGRect kb = [self.view convertRect:self.keyboardFrame fromView:nil];
-    CGFloat kbTop = CGRectGetMinY(kb);
+    // The Done bar sits above the reported keyboard frame.
+    CGFloat kbTop = CGRectGetMinY(kb) - EZKeyboardAccessoryHeight(self.view);
     CGFloat safeTop = self.view.safeAreaInsets.top + 8;
     CGFloat topLimit = CGRectGetMinY(self.cardView.frame) - safeTop;
     if (topLimit < 0) topLimit = 0;
@@ -1300,8 +1301,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     id rawFrame = info[UIKeyboardFrameEndUserInfoKey];
     if (![rawFrame isKindOfClass:NSValue.class]) return;
     CGRect keyboardFrame = [(NSValue *)rawFrame CGRectValue];
-    CGRect converted = [self.view convertRect:keyboardFrame fromView:nil];
-    CGFloat overlap = MAX(0, CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(converted));
+    CGFloat overlap = EZKeyboardOverlapInView(self.view, keyboardFrame);
     id rawDuration = info[UIKeyboardAnimationDurationUserInfoKey];
     NSTimeInterval duration = [rawDuration isKindOfClass:NSNumber.class] ? [(NSNumber *)rawDuration doubleValue] : .25;
     [UIView animateWithDuration:duration animations:^{
@@ -1647,8 +1647,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 - (void)keyboardWillChange:(NSNotification *)notification {
     if (!self.expanded) return;
     CGRect endFrame = [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    CGRect keyboard = [self.superview convertRect:endFrame fromView:nil];
-    CGFloat overlap = MAX(0, CGRectGetHeight(self.superview.bounds) - CGRectGetMinY(keyboard));
+    CGFloat overlap = EZKeyboardOverlapInView(self.superview, endFrame);
     self.bottomConstraint.constant = overlap > 0 ? -(overlap - self.superview.safeAreaInsets.bottom + 6) : -6;
     self.heightConstraint.constant = [self expandedPanelHeightForKeyboardOverlap:overlap];
     NSTimeInterval duration = [notification.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
