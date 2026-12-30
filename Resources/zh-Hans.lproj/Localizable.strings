@@ -495,6 +495,7 @@
 "EZMusic.Toast.RenameFailed" = "重命名失败。请重试。";
 "EZChat.Paywall.Title" = "需要购买";
 "EZChat.Paywall.PaidModelMessage" = "%@是付费模型。购买后即可解锁，然后返回此对话。";
+"EZChat.Paywall.VideoMessage" = "视频问题由 GPT-6.3 Astra 回答。购买以解锁，然后发送你的问题——你的视频仍会保持附件状态。";
 "EZChat.SongPaywall.Message" = "您已创建了免费歌曲。任意购买后即可继续创作歌曲，然后再试一次。";
 "EZChat.Paywall.ViewStore" = "查看商店";
 "EZChat.SongPaywall.NotNow" = "暂不";

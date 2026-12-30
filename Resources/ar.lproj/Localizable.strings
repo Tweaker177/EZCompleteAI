@@ -495,6 +495,7 @@
 "EZMusic.Toast.RenameFailed" = "تعذرت إعادة التسمية. حاول مرة أخرى.";
 "EZChat.Paywall.Title" = "يلزم الشراء";
 "EZChat.Paywall.PaidModelMessage" = "%@ نموذج مدفوع. قم بعملية شراء لفتحه، ثم عد إلى هذه المحادثة.";
+"EZChat.Paywall.VideoMessage" = "تُجاب أسئلة الفيديو بواسطة GPT-6.3 Astra. قم بعملية شراء لفتحه، ثم أرسل سؤالك — سيبقى الفيديو مرفقًا.";
 "EZChat.SongPaywall.Message" = "لقد أنشأت أغنيتك المجانية. قم بأي عملية شراء لمواصلة إنشاء الأغاني، ثم حاول مجددًا.";
 "EZChat.Paywall.ViewStore" = "عرض المتجر";
 "EZChat.SongPaywall.NotNow" = "ليس الآن";

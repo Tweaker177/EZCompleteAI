@@ -4694,7 +4694,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
 
     if (self.chatAttachmentSelectionMode) {
         self.selectingPhotos = YES;
-        NSUInteger selectedCount = self.selectedAttachableImagePaths.count;
+        NSUInteger selectedCount = self.selectedAskAIPaths.count;
         self.selectButton = [[UIBarButtonItem alloc]
             initWithTitle:NSLocalizedString(@"EZGallery.Cancel", nil) style:UIBarButtonItemStylePlain
             target:self action:@selector(closeTapped)];
@@ -4783,7 +4783,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
 
     NSUInteger selectedCount = self.collectionView.indexPathsForSelectedItems.count;
     BOOL hasSelection = selectedCount > 0;
-    BOOL hasAttachableImages = self.selectedAttachableImagePaths.count > 0;
+    BOOL hasAskableMedia = self.selectedAskAIPaths.count > 0;
 
     UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
     overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -4833,7 +4833,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     NSArray<NSDictionary<NSString *, id> *> *actions = @[
         @{ @"title": @"Ask AI a Question", @"image": @"questionmark.bubble.fill",
            @"color": [EZTheme goldColor],
-           @"enabled": @(hasAttachableImages), @"destructive": @NO,
+           @"enabled": @(hasAskableMedia), @"destructive": @NO,
            @"handler": ^{ [weakSelf dismissSelectionActionSheetWithCompletion:^{ [weakSelf askAIAboutSelectedTapped]; }]; } },
         @{ @"title": @"Share", @"image": @"square.and.arrow.up",
            @"color": [EZTheme goldColor],
@@ -4894,29 +4894,31 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     return paths;
 }
 
-// Videos can be selected alongside photos to make a music video or share, but
-// chat vision requests only accept image files. Keep the selected order so the
-// attachment bubbles and the model see the same order as the gallery.
-- (NSArray<NSString *> *)selectedAttachableImagePaths {
-    static NSSet<NSString *> *imageExtensions;
+// Ask AI accepts images and videos: images ride the vision path and a
+// video is read by GPT-6.3 Astra in chat, so a video selection must not
+// grey the action out. Keep the selected order so the attachment bubbles
+// and the model see the same order as the gallery.
+- (NSArray<NSString *> *)selectedAskAIPaths {
+    static NSSet<NSString *> *askableExtensions;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        imageExtensions = [NSSet setWithArray:@[
-            @"jpg", @"jpeg", @"png", @"heic", @"gif", @"webp", @"tiff", @"bmp"
+        askableExtensions = [NSSet setWithArray:@[
+            @"jpg", @"jpeg", @"png", @"heic", @"gif", @"webp", @"tiff", @"bmp",
+            @"mp4", @"mov", @"m4v"
         ]];
     });
 
-    NSMutableArray<NSString *> *imagePaths = [NSMutableArray array];
+    NSMutableArray<NSString *> *askablePaths = [NSMutableArray array];
     for (NSString *path in [self selectedPhotoPaths]) {
-        if ([imageExtensions containsObject:path.pathExtension.lowercaseString]) {
-            [imagePaths addObject:path];
+        if ([askableExtensions containsObject:path.pathExtension.lowercaseString]) {
+            [askablePaths addObject:path];
         }
     }
-    return imagePaths;
+    return askablePaths;
 }
 
 - (void)askAIAboutSelectedTapped {
-    NSArray<NSString *> *paths = [self selectedAttachableImagePaths];
+    NSArray<NSString *> *paths = [self selectedAskAIPaths];
     if (!paths.count) return;
 
     [[NSNotificationCenter defaultCenter]
@@ -4925,13 +4927,13 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
                     userInfo:@{ @"filePaths": paths }];
 
     // Return directly to the composer. The notification is handled
-    // synchronously, so every selected image is attached before the gallery
+    // synchronously, so every selected item is attached before the gallery
     // sheet goes away.
     [self.navigationController dismissViewControllerAnimated:YES completion:nil];
 }
 
 - (void)attachSelectedToChatTapped {
-    if (self.selectedAttachableImagePaths.count == 0) return;
+    if (self.selectedAskAIPaths.count == 0) return;
     [self askAIAboutSelectedTapped];
 }
 

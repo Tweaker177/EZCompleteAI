@@ -3936,6 +3936,67 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     [self appendToChat:[NSString stringWithFormat:
         NSLocalizedString(@"EZAttachMenu.VideoAttachedAskQuestion", nil),
         name ?: @"video"]];
+    // The video is visibly attached first; only then tell a user with
+    // no purchase on record that sending it needs one. Video questions
+    // are read by GPT-6.3 Astra, a purchase-gated model, so the gate
+    // applies whatever model is picked in the composer.
+    [self ez_showVideoPurchaseGateIfNeeded];
+}
+
+// Styled purchase popup for an attached video, shown once the user is
+// back in chat looking at the attachment. Entitlement is refreshed
+// first so a purchaser is never told to buy again on stale state; the
+// send gate and ez-chat both re-check, so this popup is the early,
+// honest warning rather than the only enforcement.
+- (void)ez_showVideoPurchaseGateIfNeeded {
+    if (!self.pendingVideoPath.length) return;
+    if ([EZEntitlementManager shared].hasEverPurchased) return;
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared] refreshSubscriptionStatusWithCompletion:
+        ^(__unused BOOL refreshed, __unused NSInteger balance) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) self = weakSelf;
+                if (!self || !self.pendingVideoPath.length) return;
+                if ([EZEntitlementManager shared].hasEverPurchased) return;
+                if (!self.view.window) {
+                    // Gallery sheet still dismissing; retry once the
+                    // chat is on screen so the card is actually seen.
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                        (int64_t)(0.6 * NSEC_PER_SEC)),
+                        dispatch_get_main_queue(), ^{
+                            [self ez_showVideoPurchaseGateIfNeeded];
+                        });
+                    return;
+                }
+                [[EZEntitlementManager shared]
+                    presentPurchaseGatePaywallFromPresenter:self
+                                                      title:NSLocalizedString(@"EZChat.Paywall.Title", nil)
+                                                    message:NSLocalizedString(@"EZChat.Paywall.VideoMessage", nil)
+                                               primaryTitle:NSLocalizedString(@"EZChat.Paywall.ViewStore", nil)
+                                                featureName:@"GPT-6.3 Astra"];
+            });
+        }];
+}
+
+// Gallery videos keep their original file: attachVideo: consumes and
+// deletes the URL it is handed, so hand it a temp copy instead.
+- (void)ez_attachGalleryVideoPath:(NSString *)path {
+    NSString *tmp = [NSTemporaryDirectory() stringByAppendingPathComponent:
+        [NSString stringWithFormat:@"%@-%@", NSUUID.UUID.UUIDString,
+            path.lastPathComponent ?: @"video.mp4"]];
+    NSError *copyError = nil;
+    if (![[NSFileManager defaultManager] copyItemAtPath:path
+                                                 toPath:tmp
+                                                  error:&copyError]) {
+        [self appendToChat:@"[Error: Could not read video]"];
+        return;
+    }
+    [self attachVideo:[NSURL fileURLWithPath:tmp]];
+}
+
+- (BOOL)ez_isVideoAttachmentPath:(NSString *)path {
+    return [@[@"mp4", @"mov", @"m4v"]
+        containsObject:path.pathExtension.lowercaseString];
 }
 // Compress before sending (720p, audio preserved) so uploads/storage stay
 // small; fall back to the original if export fails or isn't smaller.
@@ -5037,12 +5098,17 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
 - (void)showPurchaseRequiredForSelectedModel {
     NSString *model = self.selectedModel;
+    // A pending video is read by GPT-6.3 Astra whatever model is
+    // picked, so name the video rather than the composer selection.
+    BOOL videoGate = self.pendingVideoPath.length > 0;
     [[EZEntitlementManager shared]
         presentPurchaseGatePaywallFromPresenter:self
                                           title:NSLocalizedString(@"EZChat.Paywall.Title", @"Paywall title")
-                                        message:[NSString stringWithFormat:NSLocalizedString(@"EZChat.Paywall.PaidModelMessage", @"Paid model paywall message"), model]
+                                        message:videoGate
+            ? NSLocalizedString(@"EZChat.Paywall.VideoMessage", @"Video paywall message")
+            : [NSString stringWithFormat:NSLocalizedString(@"EZChat.Paywall.PaidModelMessage", @"Paid model paywall message"), model]
                                    primaryTitle:NSLocalizedString(@"EZChat.Paywall.ViewStore", @"View store button")
-                                    featureName:model];
+                                    featureName:videoGate ? @"GPT-6.3 Astra" : model];
 }
 
 // Denial warning for the two-free-songs paywall in chat: the styled
@@ -5058,7 +5124,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
 - (void)handleSend {
     if (!self.sendButton.enabled || self.messageTextField.text.length == 0) return;
-    if (![self selectedModelRequiresPurchase]) {
+    if (![self selectedModelRequiresPurchase] && !self.pendingVideoPath.length) {
         [self handleSendAfterModelPurchaseGate];
         return;
     }
@@ -16627,11 +16693,20 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     id incomingPaths = notification.userInfo[@"filePaths"];
     if ([incomingPaths isKindOfClass:[NSArray class]]) {
         NSUInteger attachedCount = 0;
+        BOOL videoAttached = NO;
         for (id value in (NSArray *)incomingPaths) {
             if (![value isKindOfClass:[NSString class]]) continue;
             NSString *path = (NSString *)value;
             if (!path.length || ![[NSFileManager defaultManager] fileExistsAtPath:path]) continue;
-            [self attachImage:[NSURL fileURLWithPath:path]];
+            if ([self ez_isVideoAttachmentPath:path]) {
+                // One video per message (Astra reads it); extra videos
+                // in the selection are left for their own question.
+                if (videoAttached) continue;
+                videoAttached = YES;
+                [self ez_attachGalleryVideoPath:path];
+            } else {
+                [self attachImage:[NSURL fileURLWithPath:path]];
+            }
             attachedCount += 1;
         }
         if (attachedCount > 0) [self.messageTextField becomeFirstResponder];
@@ -16642,7 +16717,11 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         ? notification.userInfo[@"filePath"] : nil;
     if (incomingPath.length && [[NSFileManager defaultManager] fileExistsAtPath:incomingPath]) {
         [[NSUserDefaults standardUserDefaults] removeObjectForKey:kPendingExternalImageAskPath];
-        [self attachImage:[NSURL fileURLWithPath:incomingPath]];
+        if ([self ez_isVideoAttachmentPath:incomingPath]) {
+            [self ez_attachGalleryVideoPath:incomingPath];
+        } else {
+            [self attachImage:[NSURL fileURLWithPath:incomingPath]];
+        }
         [self.messageTextField becomeFirstResponder];
         return;
     }

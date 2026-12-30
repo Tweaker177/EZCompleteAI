@@ -535,6 +535,7 @@
 "EZMusic.Toast.RenameFailed" = "이름을 바꿀 수 없습니다. 다시 시도하세요.";
 "EZChat.Paywall.Title" = "구매 필요";
 "EZChat.Paywall.PaidModelMessage" = "%@ 모델은 유료입니다. 구매하여 잠금 해제한 뒤 이 스레드로 돌아오세요.";
+"EZChat.Paywall.VideoMessage" = "동영상 질문은 GPT-6.3 Astra가 답변합니다. 구매하여 잠금을 해제한 뒤 질문을 보내세요. 동영상은 첨부된 상태로 유지됩니다.";
 "EZChat.SongPaywall.Message" = "무료 노래를 이미 만드셨습니다. 계속 노래를 만들려면 구매한 뒤 다시 요청하세요.";
 "EZChat.Paywall.ViewStore" = "스토어 보기";
 "EZChat.SongPaywall.NotNow" = "나중에";

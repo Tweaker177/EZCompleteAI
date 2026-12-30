@@ -535,6 +535,7 @@
 "EZMusic.Toast.RenameFailed" = "Tidak dapat mengganti nama. Coba lagi.";
 "EZChat.Paywall.Title" = "Pembelian diperlukan";
 "EZChat.Paywall.PaidModelMessage" = "%@ adalah model berbayar. Lakukan pembelian untuk membukanya, lalu kembali ke utas ini.";
+"EZChat.Paywall.VideoMessage" = "Pertanyaan video dijawab oleh GPT-6.3 Astra. Lakukan pembelian untuk membukanya, lalu kirim pertanyaan Anda — video Anda tetap terlampir.";
 "EZChat.SongPaywall.Message" = "Anda sudah membuat lagu gratis Anda. Lakukan pembelian apa pun untuk terus membuat lagu, lalu minta lagi.";
 "EZChat.Paywall.ViewStore" = "Lihat Toko";
 "EZChat.SongPaywall.NotNow" = "Nanti Saja";

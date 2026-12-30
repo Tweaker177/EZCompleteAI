@@ -517,6 +517,7 @@
 "EZMusic.Toast.RenameFailed" = "No se pudo renombrar. Inténtalo de nuevo.";
 "EZChat.Paywall.Title" = "Compra requerida";
 "EZChat.Paywall.PaidModelMessage" = "%@ es un modelo de pago. Haz una compra para desbloquearlo y vuelve a este hilo.";
+"EZChat.Paywall.VideoMessage" = "Las preguntas sobre videos las responde GPT-6.3 Astra. Haz una compra para desbloquearlo y luego envía tu pregunta: tu video seguirá adjunto.";
 "EZChat.SongPaywall.Message" = "Ya creaste tu canción gratuita. Haz cualquier compra para seguir creando canciones y vuelve a intentarlo.";
 "EZChat.Paywall.ViewStore" = "Ver tienda";
 "EZChat.SongPaywall.NotNow" = "Ahora no";
