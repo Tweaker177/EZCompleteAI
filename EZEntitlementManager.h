@@ -177,6 +177,54 @@ typedef NS_ENUM(NSInteger, EZFeature) {
                                    primaryTitle:(nullable NSString *)primaryTitle
                                     featureName:(nullable NSString *)featureName;
 
+/// What kind of audio an export gate is deciding on. The server owns
+/// the rule (check-entitlement action "check_export"): edited audio of
+/// any kind and generated sounds/songs export only after a purchase;
+/// an unedited TTS clip exports free up to 15 seconds, and longer
+/// unedited TTS needs a purchase too.
+typedef NS_ENUM(NSInteger, EZExportKind) {
+    EZExportKindTTS,
+    EZExportKindSound,
+    EZExportKindMusic,
+};
+
+/// Server-decided export gate: asks check-entitlement whether this
+/// export may proceed (the purchase record is checked server-side,
+/// never from the cached flag alone when the server is reachable),
+/// then runs `proceed`, or shows the styled paywall card with
+/// `message`. Offline, a previously server-verified purchase and the
+/// free short-unedited-TTS case still proceed; anything else fails
+/// closed with a check-your-connection card. Main queue only.
+- (void)requireExportGateForKind:(EZExportKind)kind
+                          edited:(BOOL)edited
+                 durationSeconds:(double)durationSeconds
+                       presenter:(UIViewController *)presenter
+                         message:(NSString *)message
+                     featureName:(nullable NSString *)featureName
+                         proceed:(void (^)(void))proceed;
+
+/// Whether a library entry counts as edited for the export gate: the
+/// explicit metadata flag new saves write, a combined clip, a legacy
+/// "(Edited)" title, or leftover editor draft/undo files under the
+/// host library root (pre-flag overwrites). `metadata`/`provider`/
+/// `uuid` come from the manifest entry; `libraryRootURL` is the host
+/// library's root (TTSLibrary or EZSounds).
++ (BOOL)exportEntryIsEditedWithMetadata:(nullable NSDictionary<NSString *, id> *)metadata
+                               provider:(nullable NSString *)provider
+                                   uuid:(nullable NSString *)uuid
+                         libraryRootURL:(nullable NSURL *)libraryRootURL;
+
+/// Export gate for file-explorer style surfaces: classifies each URL
+/// by library folder (TTSLibrary / EZSounds / EZMusic), looks the
+/// manifest entry up by filename for edited/duration, and applies
+/// the same server-decided rule as requireExportGateForKind:….
+/// Returns YES when the gate applies and the decision continues
+/// asynchronously (`proceed` runs only on allow); NO when nothing
+/// in `urls` is gated audio and the caller may share at once.
+- (BOOL)requireExportGateForFileURLs:(NSArray<NSURL *> *)urls
+                           presenter:(UIViewController *)presenter
+                             proceed:(void (^)(void))proceed;
+
 /// Whether a server error/reason value is the subscription-required denial
 /// (machine code or its human-readable form), so image generation can show
 /// the paywall instead of a raw error string.

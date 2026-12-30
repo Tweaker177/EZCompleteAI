@@ -119,7 +119,7 @@
     if (!path.length) return NO;
     NSURL *documents = [[NSFileManager defaultManager] URLsForDirectory:NSDocumentDirectory
                                                               inDomains:NSUserDomainMask].firstObject;
-    for (NSString *folder in @[@"EZMusic", @"EZSounds"]) {
+    for (NSString *folder in @[@"EZMusic", @"EZSounds", @"TTSLibrary"]) {
         NSString *root = [documents URLByAppendingPathComponent:folder isDirectory:YES].standardizedURL.path;
         if (root.length && ([path isEqualToString:root] || [path hasPrefix:[root stringByAppendingString:@"/"]])) {
             return YES;

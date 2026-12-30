@@ -674,6 +674,13 @@ static NSError *EZLibraryError(EZTTSLibraryErrorCode code, NSString *description
         if (attrs) fileSize = [attrs fileSize];
 
         EZTTSManifestEntry *updated = [oldEntry copy];
+        // In-place replacement is an editor save: mark it edited so
+        // the export gate locks it on every surface, not just in
+        // the editor.
+        NSMutableDictionary *meta =
+            [updated.metadata mutableCopy] ?: [NSMutableDictionary dictionary];
+        meta[@"edited"] = @YES;
+        updated.metadata = meta;
         updated.filename = filename;
         updated.relativePath = relativePath;
         updated.duration = duration;
