@@ -495,6 +495,10 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 - (NSDictionary<NSString *, id> *)metadataForSaveAsNew:(BOOL)asNew {
     NSMutableDictionary<NSString *, id> *meta =
         [self.entry.metadata mutableCopy] ?: [NSMutableDictionary dictionary];
+    // Saved editor output is edited audio wherever it is exported
+    // from later (library swipe, file explorer) — the export gate
+    // reads this flag; overwrite marks it in the library managers.
+    meta[@"edited"] = @YES;
     if (self.pendingBackgroundLevel) meta[@"sceneBackgroundLevel"] = self.pendingBackgroundLevel;
     if (self.pendingPlaybackRate) meta[@"playbackRate"] = self.pendingPlaybackRate;
     if (asNew) {
@@ -1294,18 +1298,40 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 /// Export = the share sheet with the clip's export file, the same
 /// hand-off the library's Share action uses (friendly filename, out of
 /// the library folder). Works for TTS clips and generated sounds.
-/// Exporting from the editor is a paid feature: any purchase unlocks it.
-/// Editing and preview stay free.
+/// Export gate, same rule as every other export surface (library
+/// swipe, file explorer): edited audio needs a purchase, an unedited
+/// TTS clip is free up to 15 seconds and needs a purchase past that,
+/// and sounds need a purchase. The server decides; editing and
+/// preview stay free.
 - (void)exportTapped:(id)sender {
+    BOOL edited = self.hasUnsavedEdits ||
+        [EZEntitlementManager exportEntryIsEditedWithMetadata:self.entry.metadata
+                                                     provider:self.entry.provider
+                                                         uuid:self.entry.uuid
+                                               libraryRootURL:[self hostLibraryRootURL]];
+    // Measure what would actually export (the draft when unsaved),
+    // not the original entry's duration.
+    double duration = self.entry.duration;
+    if (self.audioURL) {
+        double measured = CMTimeGetSeconds(
+            [AVURLAsset URLAssetWithURL:self.audioURL options:nil].duration);
+        if (isfinite(measured) && measured > 0) duration = measured;
+    }
+    NSString *message = edited
+        ? NSLocalizedString(@"EZPurchaseGate.EditedExportMessage", nil)
+        : (self.soundEntry
+            ? NSLocalizedString(@"EZPurchaseGate.SoundExportMessage", nil)
+            : NSLocalizedString(@"EZPurchaseGate.LongTTSExportMessage", nil));
     __weak typeof(self) weakSelf = self;
     [[EZEntitlementManager shared]
-        requirePurchaseGate:EZPurchaseGateRequirementEverPurchased
-                  presenter:self
-                      title:NSLocalizedString(@"EZPurchaseGate.Title", nil)
-                    message:NSLocalizedString(@"EZPurchaseGate.SoundExportMessage", nil)
-               primaryTitle:nil
-                featureName:NSLocalizedString(@"EZAudioEditor.Title", nil)
-                    proceed:^{
+        requireExportGateForKind:(self.soundEntry ? EZExportKindSound
+                                                   : EZExportKindTTS)
+                          edited:edited
+                 durationSeconds:duration
+                       presenter:self
+                         message:message
+                     featureName:NSLocalizedString(@"EZAudioEditor.Title", nil)
+                         proceed:^{
         [weakSelf exportTappedNow];
     }];
 }

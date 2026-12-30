@@ -27,6 +27,7 @@
 #import "EZMediaPlayerManager.h"
 #import "EZCommunityTTSViewController.h"
 #import "EZMusicService.h"
+#import "EZEntitlementManager.h"
 #import "helpers.h"
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
@@ -990,6 +991,7 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
                                                 provider:@"combined"
                                                    model:nil
                                                extension:@"m4a"
+                                                metadata:@{@"edited": @YES}
                                               completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
@@ -1244,6 +1246,31 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
 }
 
 - (void)presentShareSheetForEntry:(EZTTSManifestEntry *)entry sourceView:(UIView *)sourceView {
+    // Same export rule as the editor: edited clips need a purchase,
+    // unedited clips are free up to 15 seconds, longer needs a
+    // purchase. The server decides — exiting the editor and swiping
+    // Share here is not a way around it.
+    BOOL edited = [EZEntitlementManager
+        exportEntryIsEditedWithMetadata:entry.metadata
+                               provider:entry.provider
+                                   uuid:entry.uuid
+                         libraryRootURL:[EZTTSLibraryManager sharedManager].libraryRootURL];
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requireExportGateForKind:EZExportKindTTS
+                          edited:edited
+                 durationSeconds:entry.duration
+                       presenter:self
+                         message:(edited
+                             ? NSLocalizedString(@"EZPurchaseGate.EditedExportMessage", nil)
+                             : NSLocalizedString(@"EZPurchaseGate.LongTTSExportMessage", nil))
+                     featureName:NSLocalizedString(@"EZTTSLib.Share", nil)
+                         proceed:^{
+        [weakSelf presentShareSheetNowForEntry:entry sourceView:sourceView];
+    }];
+}
+
+- (void)presentShareSheetNowForEntry:(EZTTSManifestEntry *)entry sourceView:(UIView *)sourceView {
     NSURL *exportURL = [[EZTTSLibraryManager sharedManager] exportURLForClipWithUUID:entry.uuid];
     if (!exportURL) {
         NSError *missing = [NSError errorWithDomain:@"EZTTSLibraryViewController"

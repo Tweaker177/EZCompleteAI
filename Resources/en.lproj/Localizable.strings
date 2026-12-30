@@ -542,7 +542,10 @@
 "EZPurchaseGate.Title" = "Purchase Required";
 "EZPurchaseGate.ViewStore" = "View Store";
 "EZPurchaseGate.DubbingExportMessage" = "Exporting dubbed audio and video is a paid feature. Any subscription unlocks it — subscribe today for as little as $5.";
-"EZPurchaseGate.SoundExportMessage" = "Exporting from the sound editor is a paid feature. Any purchase unlocks it.";
+"EZPurchaseGate.SoundExportMessage" = "Exporting sounds is a paid feature. Any purchase unlocks it.";
+"EZPurchaseGate.EditedExportMessage" = "Exporting edited audio is a paid feature. Any purchase unlocks it.";
+"EZPurchaseGate.LongTTSExportMessage" = "Exporting text-to-speech clips longer than 15 seconds is a paid feature. Any purchase unlocks it. Unedited clips up to 15 seconds export free.";
+"EZPurchaseGate.ExportCheckFailedMessage" = "Couldn't verify export access. Check your connection and try again.";
 "EZPurchaseGate.ChatExportMessage" = "Exporting chats is a paid feature. Any purchase unlocks it.";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Song title";

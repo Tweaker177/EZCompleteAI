@@ -37,6 +37,8 @@
 #import "EZEntitlementManager.h"
 #import "EZAuthManager.h"
 #import "EZCoinStoreViewController.h"
+#import "EZTTSLibraryManager.h"
+#import "EZSoundLibraryManager.h"
 #import "EZTheme.h"
 #import <UIKit/UIKit.h>
 
@@ -539,6 +541,185 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
                                                     featureName:featureName];
         });
     }];
+}
+
++ (BOOL)exportEntryIsEditedWithMetadata:(NSDictionary<NSString *, id> *)metadata
+                               provider:(NSString *)provider
+                                   uuid:(NSString *)uuid
+                         libraryRootURL:(NSURL *)libraryRootURL {
+    if ([metadata[@"edited"] respondsToSelector:@selector(boolValue)] &&
+        [metadata[@"edited"] boolValue]) return YES;
+    if ([provider isEqualToString:@"combined"]) return YES;
+    NSString *title = [metadata[@"title"] isKindOfClass:NSString.class]
+        ? metadata[@"title"] : nil;
+    if ([title containsString:@"(Edited)"]) return YES;
+    // Pre-flag saves: an overwrite kept its undo snapshots and an
+    // unsaved draft sits in EZClipDrafts — either means the editor
+    // has touched this entry, so it exports as edited.
+    if (libraryRootURL && uuid.length > 0) {
+        NSFileManager *fm = [NSFileManager defaultManager];
+        for (NSString *folder in @[@"EZClipUndo", @"EZClipDrafts"]) {
+            NSURL *dir = [[libraryRootURL URLByAppendingPathComponent:folder
+                                                           isDirectory:YES]
+                URLByAppendingPathComponent:uuid isDirectory:YES];
+            NSArray<NSString *> *files =
+                [fm contentsOfDirectoryAtPath:dir.path error:nil];
+            for (NSString *file in files) {
+                if ([file hasPrefix:@"undo-"] || [file hasPrefix:@"draft."])
+                    return YES;
+            }
+        }
+    }
+    return NO;
+}
+
+- (void)requireExportGateForKind:(EZExportKind)kind
+                          edited:(BOOL)edited
+                 durationSeconds:(double)durationSeconds
+                       presenter:(UIViewController *)presenter
+                         message:(NSString *)message
+                     featureName:(NSString *)featureName
+                         proceed:(void (^)(void))proceed {
+    if (self.purchaseGateCheckInFlight || self.purchaseGateOverlay) return;
+    BOOL freeShortTTS = kind == EZExportKindTTS && !edited &&
+        durationSeconds > 0 && durationSeconds <= 15.0;
+    NSString *kindString = kind == EZExportKindTTS ? @"tts"
+        : (kind == EZExportKindSound ? @"sound" : @"music");
+    self.purchaseGateCheckInFlight = YES;
+    __weak UIViewController *weakPresenter = presenter;
+    __weak typeof(self) weakSelf = self;
+    [self postEntitlementBody:@{
+        @"action": @"check_export",
+        @"kind": kindString,
+        @"edited": @(edited),
+        @"duration_seconds": @(durationSeconds),
+    } completion:^(NSDictionary *json, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            strongSelf.purchaseGateCheckInFlight = NO;
+            UIViewController *strongPresenter = weakPresenter;
+            if (!strongPresenter) return;
+            id allowedValue = json[@"allowed"];
+            if (!error && [allowedValue respondsToSelector:@selector(boolValue)]) {
+                [strongSelf applyResponseFields:json];
+                if ([allowedValue boolValue]) {
+                    if (proceed) proceed();
+                    return;
+                }
+                [strongSelf presentPurchaseGatePaywallFromPresenter:strongPresenter
+                                                              title:NSLocalizedString(@"EZPurchaseGate.Title", nil)
+                                                            message:message
+                                                       primaryTitle:nil
+                                                        featureName:featureName];
+                return;
+            }
+            // Server unreachable (or signed out): the free case and a
+            // purchase the server already verified on an earlier
+            // response still export; everything else fails closed
+            // instead of trusting the cached flag to open the gate.
+            if (freeShortTTS || strongSelf.hasEverPurchased) {
+                if (proceed) proceed();
+                return;
+            }
+            [strongSelf presentPurchaseGatePaywallFromPresenter:strongPresenter
+                                                          title:NSLocalizedString(@"EZPurchaseGate.Title", nil)
+                                                        message:NSLocalizedString(@"EZPurchaseGate.ExportCheckFailedMessage", nil)
+                                                   primaryTitle:nil
+                                                    featureName:featureName];
+        });
+    }];
+}
+
+- (BOOL)requireExportGateForFileURLs:(NSArray<NSURL *> *)urls
+                           presenter:(UIViewController *)presenter
+                             proceed:(void (^)(void))proceed {
+    static NSSet<NSString *> *audioExtensions;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        audioExtensions = [NSSet setWithObjects:
+            @"mp3", @"m4a", @"wav", @"caf", @"aac", @"flac", @"ogg", nil];
+    });
+    // Pick the strictest gated item: one purchase-required file in a
+    // multi-share gates the whole share; a lone short unedited TTS
+    // clip still goes through the (free) server decision.
+    BOOL found = NO, foundRequiresPurchase = NO;
+    EZExportKind kind = EZExportKindSound;
+    BOOL edited = NO;
+    double duration = 0;
+    for (NSURL *url in urls) {
+        NSArray<NSString *> *parts = url.standardizedURL.pathComponents;
+        BOOL isTTS = [parts containsObject:@"TTSLibrary"];
+        BOOL isSound = [parts containsObject:@"EZSounds"];
+        BOOL isMusic = [parts containsObject:@"EZMusic"];
+        if (!isTTS && !isSound && !isMusic) continue;
+        BOOL isDirectory = NO;
+        [[NSFileManager defaultManager] fileExistsAtPath:url.path
+                                             isDirectory:&isDirectory];
+        if (!isDirectory &&
+            ![audioExtensions containsObject:url.pathExtension.lowercaseString])
+            continue; // manifest/waveform/cache files are not audio export
+        EZExportKind itemKind = isTTS ? EZExportKindTTS
+            : (isSound ? EZExportKindSound : EZExportKindMusic);
+        BOOL itemEdited = isDirectory; // a whole library folder exports everything in it
+        double itemDuration = 0;
+        if (isTTS && !isDirectory) {
+            EZTTSManifestEntry *entry = nil;
+            for (EZTTSManifestEntry *candidate in
+                     [[EZTTSLibraryManager sharedManager] allClipsSortedByDateDescending]) {
+                if ([candidate.filename isEqualToString:url.lastPathComponent]) {
+                    entry = candidate; break;
+                }
+            }
+            if (entry) {
+                itemEdited = [EZEntitlementManager
+                    exportEntryIsEditedWithMetadata:entry.metadata
+                                           provider:entry.provider
+                                               uuid:entry.uuid
+                                     libraryRootURL:[EZTTSLibraryManager sharedManager].libraryRootURL];
+                itemDuration = entry.duration;
+            } else {
+                itemEdited = YES; // unknown provenance fails closed
+            }
+        } else if (isSound && !isDirectory) {
+            for (EZSoundManifestEntry *candidate in
+                     [[EZSoundLibraryManager sharedManager] allSoundsSortedByDateDescending]) {
+                if ([candidate.filename isEqualToString:url.lastPathComponent]) {
+                    itemEdited = [EZEntitlementManager
+                        exportEntryIsEditedWithMetadata:candidate.metadata
+                                               provider:candidate.provider
+                                                   uuid:candidate.uuid
+                                         libraryRootURL:[EZSoundLibraryManager sharedManager].libraryRootURL];
+                    itemDuration = candidate.duration;
+                    break;
+                }
+            }
+        }
+        BOOL requiresPurchase = itemEdited || itemKind != EZExportKindTTS ||
+            itemDuration <= 0 || itemDuration > 15.0;
+        if (!found || (requiresPurchase && !foundRequiresPurchase)) {
+            found = YES;
+            foundRequiresPurchase = requiresPurchase;
+            kind = itemKind;
+            edited = itemEdited;
+            duration = itemDuration;
+            if (requiresPurchase) break;
+        }
+    }
+    if (!found) return NO;
+    NSString *message = edited
+        ? NSLocalizedString(@"EZPurchaseGate.EditedExportMessage", nil)
+        : (kind == EZExportKindTTS
+            ? NSLocalizedString(@"EZPurchaseGate.LongTTSExportMessage", nil)
+            : NSLocalizedString(@"EZPurchaseGate.SoundExportMessage", nil));
+    [self requireExportGateForKind:kind
+                            edited:edited
+                   durationSeconds:duration
+                         presenter:presenter
+                           message:message
+                       featureName:nil
+                           proceed:proceed];
+    return YES;
 }
 
 + (BOOL)isSubscriptionRequiredServerCode:(NSString *)code {

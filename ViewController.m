@@ -5034,35 +5034,23 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
 - (void)showPurchaseRequiredForSelectedModel {
     NSString *model = self.selectedModel;
-    UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:NSLocalizedString(@"EZChat.Paywall.Title", @"Paywall title")
-                         message:[NSString stringWithFormat:NSLocalizedString(@"EZChat.Paywall.PaidModelMessage", @"Paid model paywall message"), model]
-                  preferredStyle:UIAlertControllerStyleAlert];
-    __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZChat.Paywall.ViewStore", @"View store button")
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(__unused UIAlertAction *action) {
-        [weakSelf presentCoinStoreForFeature:nil];
-    }]];
-    [self presentViewController:alert animated:YES completion:nil];
+    [[EZEntitlementManager shared]
+        presentPurchaseGatePaywallFromPresenter:self
+                                          title:NSLocalizedString(@"EZChat.Paywall.Title", @"Paywall title")
+                                        message:[NSString stringWithFormat:NSLocalizedString(@"EZChat.Paywall.PaidModelMessage", @"Paid model paywall message"), model]
+                                   primaryTitle:NSLocalizedString(@"EZChat.Paywall.ViewStore", @"View store button")
+                                    featureName:model];
 }
 
-// Denial warning for the one-free-song paywall in chat, then the coin store.
+// Denial warning for the two-free-songs paywall in chat: the styled
+// paywall card (never a system alert), routing to the coin store.
 - (void)showSongPurchaseRequiredAlert {
-    UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:NSLocalizedString(@"EZChat.Paywall.Title", @"Paywall title")
-                         message:NSLocalizedString(@"EZChat.SongPaywall.Message", @"Song paywall message")
-                  preferredStyle:UIAlertControllerStyleAlert];
-    __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZChat.Paywall.ViewStore", @"View store button")
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(__unused UIAlertAction *action) {
-        [weakSelf presentCoinStoreForFeature:NSLocalizedString(@"EZCoinStore.Feature.AIMusic", @"AI music feature name")];
-    }]];
-    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZChat.SongPaywall.NotNow", @"Not now button")
-                                              style:UIAlertActionStyleCancel
-                                            handler:nil]];
-    [self presentViewController:alert animated:YES completion:nil];
+    [[EZEntitlementManager shared]
+        presentPurchaseGatePaywallFromPresenter:self
+                                          title:NSLocalizedString(@"EZChat.Paywall.Title", @"Paywall title")
+                                        message:NSLocalizedString(@"EZChat.SongPaywall.Message", @"Song paywall message")
+                                   primaryTitle:NSLocalizedString(@"EZChat.Paywall.ViewStore", @"View store button")
+                                    featureName:NSLocalizedString(@"EZCoinStore.Feature.AIMusic", @"AI music feature name")];
 }
 
 - (void)handleSend {

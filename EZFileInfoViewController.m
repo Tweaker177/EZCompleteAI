@@ -102,43 +102,16 @@ typedef NS_ENUM(NSInteger, EZFileInfoSection) {
 
 #pragma mark - Actions
 
-/// The info screen's Open In is a share by another name, so an
-/// EZMusic / EZSounds file takes the same purchase check as the
-/// explorer's Share before the sheet opens.
+/// The info screen's Open In is a share by another name, so library
+/// audio takes the same server-decided export gate as the explorer's
+/// Share before the sheet opens.
 - (void)ez_openInTapped {
-    if (!self.item.isPurchaseGatedContent || [EZEntitlementManager shared].hasEverPurchased) {
-        [self ez_openInNow];
-        return;
-    }
     __weak typeof(self) weakSelf = self;
-    [[EZEntitlementManager shared] refreshSubscriptionStatusWithCompletion:^(__unused BOOL refreshed, __unused NSInteger balance) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            if ([EZEntitlementManager shared].hasEverPurchased) {
-                [strongSelf ez_openInNow];
-                return;
-            }
-            UIAlertController *alert = [UIAlertController
-                alertControllerWithTitle:NSLocalizedString(@"EZFileExplorer.ExportPaywallTitle", @"Purchase Required")
-                                 message:NSLocalizedString(@"EZFileExplorer.ExportPaywallMessage", @"Exporting songs and sounds is a paid feature. Any purchase unlocks it.")
-                          preferredStyle:UIAlertControllerStyleAlert];
-            [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZFileExplorer.ExportPaywallViewStore", @"View Store")
-                                                      style:UIAlertActionStyleDefault
-                                                    handler:^(__unused UIAlertAction *action) {
-                EZCoinStoreViewController *store = [[EZCoinStoreViewController alloc] init];
-                store.showLowCoinsWarning = YES;
-                store.triggeringFeatureName = @"Song and sound export";
-                UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:store];
-                navigation.modalPresentationStyle = UIModalPresentationFormSheet;
-                [strongSelf presentViewController:navigation animated:YES completion:nil];
-            }]];
-            [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZFileExplorer.Cancel", @"Cancel")
-                                                      style:UIAlertActionStyleCancel
-                                                    handler:nil]];
-            [strongSelf presentViewController:alert animated:YES completion:nil];
-        });
-    }];
+    BOOL gated = self.item.url && [[EZEntitlementManager shared]
+        requireExportGateForFileURLs:@[self.item.url]
+                           presenter:self
+                             proceed:^{ [weakSelf ez_openInNow]; }];
+    if (!gated) [self ez_openInNow];
 }
 
 - (void)ez_openInNow {

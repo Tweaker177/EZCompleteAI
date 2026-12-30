@@ -483,7 +483,10 @@
 "EZPurchaseGate.Title" = "Cần mua";
 "EZPurchaseGate.ViewStore" = "Xem cửa hàng";
 "EZPurchaseGate.DubbingExportMessage" = "Xuất âm thanh và video đã lồng tiếng là tính năng trả phí. Bất kỳ gói đăng ký nào cũng mở khóa — đăng ký ngay hôm nay chỉ từ $5.";
-"EZPurchaseGate.SoundExportMessage" = "Xuất từ trình chỉnh sửa âm thanh là tính năng trả phí. Bất kỳ giao dịch mua nào cũng mở khóa.";
+"EZPurchaseGate.SoundExportMessage" = "Xuất âm thanh là tính năng trả phí. Bất kỳ giao dịch mua nào cũng mở khóa.";
+"EZPurchaseGate.EditedExportMessage" = "Xuất âm thanh đã chỉnh sửa là tính năng trả phí. Bất kỳ giao dịch mua nào cũng mở khóa.";
+"EZPurchaseGate.LongTTSExportMessage" = "Xuất clip chuyển văn bản thành giọng nói dài hơn 15 giây là tính năng trả phí. Bất kỳ giao dịch mua nào cũng mở khóa. Clip chưa chỉnh sửa tối đa 15 giây được xuất miễn phí.";
+"EZPurchaseGate.ExportCheckFailedMessage" = "Không thể xác minh quyền xuất. Kiểm tra kết nối và thử lại.";
 "EZPurchaseGate.ChatExportMessage" = "Xuất cuộc trò chuyện là tính năng trả phí. Bất kỳ giao dịch mua nào cũng mở khóa.";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Tên bài hát";

@@ -523,7 +523,10 @@
 "EZPurchaseGate.Title" = "需要購買";
 "EZPurchaseGate.ViewStore" = "查看商店";
 "EZPurchaseGate.DubbingExportMessage" = "匯出配音音訊和影片是付費功能。任何訂閱即可解鎖——立即訂閱，僅需 $5 起。";
-"EZPurchaseGate.SoundExportMessage" = "從聲音編輯器匯出是付費功能。任何購買即可解鎖。";
+"EZPurchaseGate.SoundExportMessage" = "匯出聲音是付費功能。任何購買即可解鎖。";
+"EZPurchaseGate.EditedExportMessage" = "匯出已編輯的音訊是付費功能。任何購買即可解鎖。";
+"EZPurchaseGate.LongTTSExportMessage" = "匯出超過15秒的文字轉語音片段是付費功能。任何購買即可解鎖。未編輯的15秒以內片段可免費匯出。";
+"EZPurchaseGate.ExportCheckFailedMessage" = "無法驗證匯出權限。請檢查連線後重試。";
 "EZPurchaseGate.ChatExportMessage" = "匯出聊天是付費功能。任何購買即可解鎖。";
 "EZMusic.Prompt.Title" = "提示詞";
 "EZMusic.Rename.Placeholder" = "歌曲標題";

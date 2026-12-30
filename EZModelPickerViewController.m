@@ -126,22 +126,14 @@ static BOOL EZModelRequiresSubscription(NSString *model) {
 }
 
 - (void)showSubscriptionRequiredAlertForModel:(NSString *)model {
-    UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:EZLocalized(@"EZSubscription.RequiredTitle")
-                         message:[NSString stringWithFormat:
-                                  EZLocalized(@"EZSubscription.ModelRequiredFormat"),
-                                  model]
-                  preferredStyle:UIAlertControllerStyleAlert];
-    __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:EZLocalized(@"EZSubscription.ViewPlans")
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(__unused UIAlertAction *action) {
-        __strong typeof(weakSelf) self = weakSelf;
-        if (!self) return;
-        [self.navigationController pushViewController:[[EZCoinStoreViewController alloc] init]
-                                             animated:YES];
-    }]];
-    [self presentViewController:alert animated:YES completion:nil];
+    [[EZEntitlementManager shared]
+        presentPurchaseGatePaywallFromPresenter:self
+                                          title:EZLocalized(@"EZSubscription.RequiredTitle")
+                                        message:[NSString stringWithFormat:
+                                                 EZLocalized(@"EZSubscription.ModelRequiredFormat"),
+                                                 model]
+                                   primaryTitle:EZLocalized(@"EZSubscription.ViewPlans")
+                                    featureName:model];
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv {

@@ -1528,6 +1528,29 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
 }
 
 - (void)shareEntry:(EZSoundManifestEntry *)entry {
+    // Same export rule as the editor: sounds export only after a
+    // purchase (edited ones included), decided server-side.
+    BOOL edited = [EZEntitlementManager
+        exportEntryIsEditedWithMetadata:entry.metadata
+                               provider:entry.provider
+                                   uuid:entry.uuid
+                         libraryRootURL:[EZSoundLibraryManager sharedManager].libraryRootURL];
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requireExportGateForKind:EZExportKindSound
+                          edited:edited
+                 durationSeconds:entry.duration
+                       presenter:self
+                         message:(edited
+                             ? NSLocalizedString(@"EZPurchaseGate.EditedExportMessage", nil)
+                             : NSLocalizedString(@"EZPurchaseGate.SoundExportMessage", nil))
+                     featureName:NSLocalizedString(@"EZSounds.Export", nil)
+                         proceed:^{
+        [weakSelf shareEntryNow:entry];
+    }];
+}
+
+- (void)shareEntryNow:(EZSoundManifestEntry *)entry {
     NSURL *url = [[EZSoundLibraryManager sharedManager] exportURLForSoundWithUUID:entry.uuid];
     if (!url) return;
     UIActivityViewController *activity = [[UIActivityViewController alloc] initWithActivityItems:@[url]
@@ -1562,6 +1585,29 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
 #pragma mark - Add to Video
 
 - (void)beginAddToVideoForEntry:(EZSoundManifestEntry *)entry {
+    // Putting the sound into a shareable video is export by another
+    // name — same server-decided purchase gate as Share.
+    BOOL edited = [EZEntitlementManager
+        exportEntryIsEditedWithMetadata:entry.metadata
+                               provider:entry.provider
+                                   uuid:entry.uuid
+                         libraryRootURL:[EZSoundLibraryManager sharedManager].libraryRootURL];
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requireExportGateForKind:EZExportKindSound
+                          edited:edited
+                 durationSeconds:entry.duration
+                       presenter:self
+                         message:(edited
+                             ? NSLocalizedString(@"EZPurchaseGate.EditedExportMessage", nil)
+                             : NSLocalizedString(@"EZPurchaseGate.SoundExportMessage", nil))
+                     featureName:NSLocalizedString(@"EZSounds.Export", nil)
+                         proceed:^{
+        [weakSelf beginAddToVideoNowForEntry:entry];
+    }];
+}
+
+- (void)beginAddToVideoNowForEntry:(EZSoundManifestEntry *)entry {
     self.pendingVideoEntry = entry;
     EZNeonSheet *sheet = [EZNeonSheet sheetInHostView:[self sheetHostView] centered:NO];
     sheet.dismissOnBackdropTap = YES;
@@ -1801,6 +1847,23 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
 }
 
 - (void)sharePreviewedVideo:(UIBarButtonItem *)sender {
+    // The preview is a library sound muxed into a video: sharing or
+    // saving it out is an edited-sound export, gated like the sound
+    // itself (server decides).
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requireExportGateForKind:EZExportKindSound
+                          edited:YES
+                 durationSeconds:0
+                       presenter:self
+                         message:NSLocalizedString(@"EZPurchaseGate.EditedExportMessage", nil)
+                     featureName:NSLocalizedString(@"EZSounds.Title", nil)
+                         proceed:^{
+        [weakSelf sharePreviewedVideoNow:sender];
+    }];
+}
+
+- (void)sharePreviewedVideoNow:(UIBarButtonItem *)sender {
     NSURL *url = self.previewedVideoURL;
     UIViewController *host = self.presentedViewController;
     if (!url || !host) return;
@@ -1817,6 +1880,20 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
 }
 
 - (void)savePreviewedVideo:(UIBarButtonItem *)sender {
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requireExportGateForKind:EZExportKindSound
+                          edited:YES
+                 durationSeconds:0
+                       presenter:self
+                         message:NSLocalizedString(@"EZPurchaseGate.EditedExportMessage", nil)
+                     featureName:NSLocalizedString(@"EZSounds.Title", nil)
+                         proceed:^{
+        [weakSelf savePreviewedVideoNow:sender];
+    }];
+}
+
+- (void)savePreviewedVideoNow:(UIBarButtonItem *)sender {
     NSURL *url = self.previewedVideoURL;
     if (!url) return;
     sender.enabled = NO;

@@ -38,6 +38,7 @@
 #import "EZMusicService.h"
 #import "EZMusicLibraryManager.h"
 #import "EZMusicArtworkService.h"
+#import "EZEntitlementManager.h"
 
 @implementation EZMusicBubbleCell {
     UIImageView *_artworkView;
@@ -338,6 +339,22 @@
 }
 
 - (void)shareTapped {
+    // Sharing the song file out of chat is the same export the Music
+    // screen paywalls — gate it the same way (server decides).
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requireExportGateForKind:EZExportKindMusic
+                          edited:NO
+                 durationSeconds:_durationSeconds
+                       presenter:[self topPresenter]
+                         message:NSLocalizedString(@"EZPurchaseGate.SoundExportMessage", nil)
+                     featureName:NSLocalizedString(@"EZCoinStore.Feature.AIMusic", nil)
+                         proceed:^{
+        [weakSelf shareTappedNow];
+    }];
+}
+
+- (void)shareTappedNow {
     __weak typeof(self) weakSelf = self;
     [self withLocalFile:^(NSURL *fileURL) {
         __strong typeof(weakSelf) strongSelf = weakSelf;

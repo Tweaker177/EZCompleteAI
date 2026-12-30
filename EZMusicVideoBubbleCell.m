@@ -9,6 +9,7 @@
 
 #import "EZMusicVideoBubbleCell.h"
 #import "EZTheme.h"
+#import "EZEntitlementManager.h"
 #import <AVFoundation/AVFoundation.h>
 #import <AVKit/AVKit.h>
 
@@ -573,6 +574,22 @@ static NSNumber *EZMVLogNumber(id value) {
 - (void)shareTapped {
     if (!_videoPath.length ||
         ![[NSFileManager defaultManager] fileExistsAtPath:_videoPath]) return;
+    // The video carries the song: sharing it out is a music export,
+    // gated like every other song export (server decides).
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requireExportGateForKind:EZExportKindMusic
+                          edited:NO
+                 durationSeconds:0
+                       presenter:_presentingController
+                         message:NSLocalizedString(@"EZPurchaseGate.SoundExportMessage", nil)
+                     featureName:NSLocalizedString(@"EZCoinStore.Feature.AIMusic", nil)
+                         proceed:^{
+        [weakSelf shareTappedNow];
+    }];
+}
+
+- (void)shareTappedNow {
     UIActivityViewController *share = [[UIActivityViewController alloc]
         initWithActivityItems:@[[NSURL fileURLWithPath:_videoPath]]
           applicationActivities:nil];

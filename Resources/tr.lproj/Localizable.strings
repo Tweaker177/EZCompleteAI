@@ -523,7 +523,10 @@
 "EZPurchaseGate.Title" = "Satın Alma Gerekli";
 "EZPurchaseGate.ViewStore" = "Mağazayı Gör";
 "EZPurchaseGate.DubbingExportMessage" = "Dublajlı ses ve videoyu dışa aktarmak ücretli bir özelliktir. Herhangi bir abonelik kilidini açar — bugün yalnızca $5'ten başlayan fiyatlarla abone olun.";
-"EZPurchaseGate.SoundExportMessage" = "Ses düzenleyiciden dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma, kilidini açar.";
+"EZPurchaseGate.SoundExportMessage" = "Sesleri dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma, kilidini açar.";
+"EZPurchaseGate.EditedExportMessage" = "Düzenlenmiş sesi dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma, kilidini açar.";
+"EZPurchaseGate.LongTTSExportMessage" = "15 saniyeden uzun metinden konuşmaya kliplerini dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma, kilidini açar. Düzenlenmemiş 15 saniyeye kadar klipler ücretsiz dışa aktarılır.";
+"EZPurchaseGate.ExportCheckFailedMessage" = "Dışa aktarma erişimi doğrulanamadı. Bağlantınızı kontrol edip tekrar deneyin.";
 "EZPurchaseGate.ChatExportMessage" = "Sohbetleri dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma, kilidini açar.";
 "EZMusic.Prompt.Title" = "İstem";
 "EZMusic.Rename.Placeholder" = "Şarkı başlığı";

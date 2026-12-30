@@ -483,7 +483,10 @@
 "EZPurchaseGate.Title" = "ต้องซื้อ";
 "EZPurchaseGate.ViewStore" = "ดูร้านค้า";
 "EZPurchaseGate.DubbingExportMessage" = "การส่งออกเสียงและวิดีโอที่พากย์เป็นฟีเจอร์แบบชำระเงิน การสมัครสมาชิกใด ๆ จะปลดล็อกให้ — สมัครวันนี้เริ่มต้นเพียง $5";
-"EZPurchaseGate.SoundExportMessage" = "การส่งออกจากโปรแกรมแก้ไขเสียงเป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ จะปลดล็อกให้";
+"EZPurchaseGate.SoundExportMessage" = "การส่งออกเสียงเป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ จะปลดล็อกให้";
+"EZPurchaseGate.EditedExportMessage" = "การส่งออกเสียงที่แก้ไขแล้วเป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ จะปลดล็อกให้";
+"EZPurchaseGate.LongTTSExportMessage" = "การส่งออกคลิปแปลงข้อความเป็นเสียงที่ยาวกว่า 15 วินาทีเป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ จะปลดล็อกให้ คลิปที่ไม่ได้แก้ไขและยาวไม่เกิน 15 วินาทีส่งออกได้ฟรี";
+"EZPurchaseGate.ExportCheckFailedMessage" = "ไม่สามารถยืนยันสิทธิ์การส่งออกได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง";
 "EZPurchaseGate.ChatExportMessage" = "การส่งออกแชทเป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ จะปลดล็อกให้";
 "EZMusic.Prompt.Title" = "พรอมป์";
 "EZMusic.Rename.Placeholder" = "ชื่อเพลง";
