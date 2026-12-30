@@ -522,15 +522,19 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 
 #pragma mark - Player
 
-@interface BRStarlightOdysseyAudio () <AVAudioPlayerDelegate>
+@interface BRStarlightOdysseyAudio ()
 @property (nonatomic, strong) AVAudioEngine *engine;
-@property (nonatomic, strong) AVAudioPlayer *shuttlePlayer;
 @property (nonatomic, strong) AVAudioFormat *format;
 @property (nonatomic, strong) NSArray<AVAudioPlayerNode *> *voices;
 @property (nonatomic, strong) AVAudioPlayerNode *themeNode, *rollNode;
 @property (nonatomic, strong) NSDictionary<NSString *, AVAudioPCMBuffer *> *buffers;
+@property (nonatomic, strong) AVAudioPlayer *rocketLaunchPlayer;
+@property (nonatomic) BOOL rocketLaunchDucking, rocketLaunchPausedByBackground;
+@property (nonatomic) NSUInteger rocketLaunchGeneration;
+- (void)applyThemeVolume;
+- (void)scheduleRocketLaunchEndCheck;
 @property (nonatomic) NSInteger voiceCursor;
-@property (nonatomic) BOOL ready, preparing, themeWanted, themeBonus, ducked, themePausedByBackground, shuttleDucking, shuttlePausedByBackground;
+@property (nonatomic) BOOL ready, preparing, themeWanted, themeBonus, ducked, themePausedByBackground;
 @property (nonatomic) NSInteger rollLevel;
 @end
 
@@ -625,33 +629,35 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 - (void)shutdown {
     self.preparing = NO; self.ready = NO; self.themeWanted = NO;
     [[NSNotificationCenter defaultCenter] removeObserver:self];
-    [self.shuttlePlayer stop];
-    self.shuttlePlayer = nil;
-    self.shuttleDucking = NO; self.shuttlePausedByBackground = NO;
     [self.themeNode stop]; [self.rollNode stop];
     for (AVAudioPlayerNode *node in self.voices) [node stop];
     [self.engine stop];
     self.engine = nil; self.voices = nil; self.themeNode = nil; self.rollNode = nil;
+    self.rocketLaunchGeneration++;
+    [self.rocketLaunchPlayer stop];
+    self.rocketLaunchPlayer = nil;
+    self.rocketLaunchDucking = NO; self.rocketLaunchPausedByBackground = NO;
 }
 
 - (void)setMuted:(BOOL)muted {
     _muted = muted;
     self.engine.mainMixerNode.outputVolume = muted ? 0 : 1;
-    // The shuttle plays through its own AVAudioPlayer, outside the engine
-    // mixer the mute switch silences, so muting stops it outright rather
-    // than letting it ring on (and unmuting never resumes it stale).
-    if (muted && self.shuttlePlayer) {
-        [self.shuttlePlayer pause];
-        self.shuttlePlayer.currentTime = 0;
-        self.shuttleDucking = NO; self.shuttlePausedByBackground = NO;
+    // The rocket launch plays through its own AVAudioPlayer, outside the
+    // engine mixer the mute switch silences, so muting stops it outright
+    // rather than letting it ring on (and unmuting never resumes it stale).
+    if (muted && self.rocketLaunchPlayer) {
+        self.rocketLaunchGeneration++;
+        [self.rocketLaunchPlayer pause];
+        self.rocketLaunchPlayer.currentTime = 0;
+        self.rocketLaunchDucking = NO; self.rocketLaunchPausedByBackground = NO;
         [self applyThemeVolume];
     }
 }
 
 /// The theme sits at 0.3, ducked to 0.1 while the drum roll builds or the
-/// shuttle launch plays over it.
+/// rocket-launch recording plays over it.
 - (void)applyThemeVolume {
-    self.themeNode.volume = (self.ducked || self.shuttleDucking) ? 0.1 : 0.3;
+    self.themeNode.volume = (self.ducked || self.rocketLaunchDucking) ? 0.1 : 0.3;
 }
 
 - (void)playName:(NSString *)name volume:(float)volume {
@@ -680,19 +686,26 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 // the slot theme looping on the lock screen. Pause the loops when the app
 // backgrounds, and resume the theme on return if it is still wanted.
 - (void)br_appDidEnterBackground:(NSNotification *)note {
+    // The rocket launch pauses with the theme instead of playing on over
+    // the lock screen, and picks up where it left off on return.
+    self.rocketLaunchPausedByBackground = self.rocketLaunchPlayer.isPlaying;
+    if (self.rocketLaunchPausedByBackground) [self.rocketLaunchPlayer pause];
     self.themePausedByBackground = self.themeWanted;
     [self.themeNode pause];
     [self.rollNode pause];
-    // The launch pauses with the theme instead of playing on over the lock
-    // screen, and picks up where it left off on return.
-    self.shuttlePausedByBackground = self.shuttlePlayer.isPlaying;
-    if (self.shuttlePausedByBackground) [self.shuttlePlayer pause];
 }
 - (void)br_appDidBecomeActive:(NSNotification *)note {
+    if (self.rocketLaunchPausedByBackground) {
+        if (!self.muted && [self.rocketLaunchPlayer play]) {
+            [self scheduleRocketLaunchEndCheck];
+        } else {
+            self.rocketLaunchDucking = NO;
+            [self applyThemeVolume];
+        }
+    }
+    self.rocketLaunchPausedByBackground = NO;
     if (self.themePausedByBackground && self.themeWanted && !self.muted) [self.themeNode play];
     self.themePausedByBackground = NO;
-    if (self.shuttlePausedByBackground && !self.muted) [self.shuttlePlayer play];
-    self.shuttlePausedByBackground = NO;
 }
 
 - (void)duckTheme:(BOOL)duck {
@@ -726,18 +739,22 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 
 - (void)playCrash { [self playName:@"crash" volume:1.0]; }
 - (void)playBonusFanfare { [self playName:@"fanfare" volume:1.0]; }
+- (void)playAlarmCelebration { [self playName:@"alarm" volume:1.0]; }
+- (void)playNearMissSigh { [self playName:@"nearMiss" volume:0.7]; }
 
-// The supplied shuttle-launch recording has no bundled audio file, so it
-// rides as base64 text in two parts (so_shuttle_launch.mp3.b64.part1/2,
-// the sample exactly as sent, untrimmed and at its original pitch and
-// level) and decodes here on first use, like Diamond Deep's supplied
+// The supplied rocket-launch recording has no bundled audio file, so it
+// rides as base64 text in three parts (so_rocket_launch.mp3.b64.part1/2/3,
+// the recording exactly as supplied, untrimmed and at its original pitch
+// and level) and decodes here on first use, like Diamond Deep's supplied
 // samples. It plays through its own AVAudioPlayer, so the mute switch,
-// backgrounding and shutdown above all stop it explicitly.
-- (AVAudioPlayer *)shuttlePlayerLoaded {
-    if (self.shuttlePlayer) return self.shuttlePlayer;
+// backgrounding and shutdown above all stop it explicitly. There is no
+// synthesized fallback: this layers over the fanfare and win sounds, so
+// if it is ever missing those still carry the win on their own.
+- (AVAudioPlayer *)rocketLaunchPlayerLoaded {
+    if (self.rocketLaunchPlayer) return self.rocketLaunchPlayer;
     NSMutableString *b64 = [NSMutableString string];
-    for (NSInteger part = 1; part <= 2; part++) {
-        NSString *file = [NSString stringWithFormat:@"so_shuttle_launch.mp3.b64.part%ld", (long)part];
+    for (NSInteger part = 1; part <= 3; part++) {
+        NSString *file = [NSString stringWithFormat:@"so_rocket_launch.mp3.b64.part%ld", (long)part];
         NSURL *partURL = [NSBundle.mainBundle URLForResource:file withExtension:nil subdirectory:@"sounds"]
             ?: [NSBundle.mainBundle URLForResource:file withExtension:nil];
         NSString *chunk = partURL ? [NSString stringWithContentsOfURL:partURL
@@ -749,48 +766,57 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
         options:NSDataBase64DecodingIgnoreUnknownCharacters];
     AVAudioPlayer *player = data ? [[AVAudioPlayer alloc] initWithData:data error:nil] : nil;
     if (!player) return nil;
-    player.delegate = self;
     player.numberOfLoops = 0;
     player.volume = 1.0;
     [player prepareToPlay];
-    self.shuttlePlayer = player;
+    self.rocketLaunchPlayer = player;
     return player;
 }
 
-- (void)playBonusLaunch {
-    if (self.muted) return;
-    AVAudioPlayer *player = [self shuttlePlayerLoaded];
-    if (!player) { [self playBonusFanfare]; return; }
-    self.shuttlePausedByBackground = NO;
-    self.shuttleDucking = YES;
-    [self applyThemeVolume];
-    // A retrigger over a launch still playing restarts it from the top
-    // instead of layering a second one over itself.
-    player.currentTime = 0;
-    if (![player play]) {
-        self.shuttleDucking = NO;
+/// No AVAudioPlayerDelegate here: the end of the recording is found by
+/// checking back when it should be over. The generation guards the check
+/// against a retrigger, a mute or a shutdown landing in between, and a
+/// player still playing at check time (paused by an interruption, say)
+/// simply checks again instead of unducking early.
+- (void)scheduleRocketLaunchEndCheck {
+    AVAudioPlayer *player = self.rocketLaunchPlayer;
+    if (!player) return;
+    NSUInteger generation = self.rocketLaunchGeneration;
+    NSTimeInterval remaining = MAX(0.05, player.duration - player.currentTime + 0.05);
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(remaining * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || generation != self.rocketLaunchGeneration) return;
+        if (self.muted || self.rocketLaunchPausedByBackground) return;
+        if (self.rocketLaunchPlayer.isPlaying) { [self scheduleRocketLaunchEndCheck]; return; }
+        self.rocketLaunchDucking = NO;
         [self applyThemeVolume];
-        [self playBonusFanfare];
+    });
+}
+
+- (void)playRocketLaunch {
+    if (self.muted) return;
+    AVAudioPlayer *player = [self rocketLaunchPlayerLoaded];
+    if (!player) return;
+    self.rocketLaunchGeneration++;
+    self.rocketLaunchPausedByBackground = NO;
+    self.rocketLaunchDucking = YES;
+    [self applyThemeVolume];
+    // A rocket win over one still playing (the next spin landed rockets
+    // on a payline again) restarts it from the top instead of layering a
+    // second one over itself. A spin with no rocket win leaves it
+    // playing: free spins start themselves a couple of seconds after a
+    // win, and cutting the 12-second recording there would truncate it
+    // every time.
+    player.currentTime = 0;
+    if ([player play]) {
+        [self scheduleRocketLaunchEndCheck];
+    } else {
+        self.rocketLaunchDucking = NO;
+        [self applyThemeVolume];
     }
 }
-
-- (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
-    if (player != self.shuttlePlayer) return;
-    (void)flag;
-    self.shuttleDucking = NO;
-    self.shuttlePausedByBackground = NO;
-    [self applyThemeVolume];
-}
-
-- (void)audioPlayerDecodeErrorDidOccur:(AVAudioPlayer *)player error:(NSError *)error {
-    if (player != self.shuttlePlayer) return;
-    (void)error;
-    self.shuttleDucking = NO;
-    self.shuttlePausedByBackground = NO;
-    [self applyThemeVolume];
-}
-- (void)playAlarmCelebration { [self playName:@"alarm" volume:1.0]; }
-- (void)playNearMissSigh { [self playName:@"nearMiss" volume:0.7]; }
 
 - (void)playWinForPayoutRatio:(double)ratio {
     if (ratio <= 0) return;
