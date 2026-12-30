@@ -2922,6 +2922,14 @@
 "EZAudioEditor.ImportCancelled" = "ยกเลิกการนำเข้าแล้ว";
 "EZAudioEditor.Cancel" = "ยกเลิก";
 "EZAudioEditor.VideoAudioTitle" = "เสียงจากวิดีโอ";
+"EZAudioEditor.ConvertWebM" = "แปลง WebM เป็น M4A";
+"EZAudioEditor.ConvertWebMDetail" = "แปลงเสียงของไฟล์ WebM และบันทึกไปยังเสียง";
+"EZAudioEditor.ConvertingWebM" = "กำลังแปลง WebM…";
+"EZAudioEditor.ConvertingWebMPercent" = "กำลังแปลง WebM… %ld%%";
+"EZAudioEditor.WebMUnsupportedCodec" = "ตัวแปลงสัญญาณเสียงของไฟล์ WebM นั้นไม่รองรับบนอุปกรณ์นี้ แปลงได้เฉพาะเสียง Opus เท่านั้น";
+"EZAudioEditor.WebMNoAudio" = "ไฟล์ WebM นั้นไม่มีแทร็กเสียง";
+"EZAudioEditor.WebMNotWebM" = "ไฟล์นั้นไม่ใช่ไฟล์ WebM";
+"EZAudioEditor.WebMConvertFailed" = "ไม่สามารถแปลงไฟล์ WebM นั้นได้";
 
 "EZTTSEdit.NoiseRemoval" = "การลดเสียงรบกวน";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "เลือกเสียงที่มีแต่เสียงรบกวนแล้วจับตัวอย่าง";

@@ -1,0 +1,857 @@
+#import "EZWebMConverter.h"
+#import <AVFoundation/AVFoundation.h>
+#import <AudioToolbox/AudioToolbox.h>
+#import <CoreMedia/CoreMedia.h>
+#include <string.h>
+#include <stdlib.h>
+
+NSString * const EZWebMConverterErrorDomain = @"EZWebMConverter";
+NSString * const EZWebMConverterCodecIDKey = @"EZWebMConverterCodecID";
+
+#pragma mark - EBML primitives
+
+// Element IDs this demuxer understands. IDs keep their length-marker
+// bits, as EBML defines them.
+enum {
+    EZEBMLID = 0x1A45DFA3,
+    EZEBMLDocType = 0x4282,
+    EZSegment = 0x18538067,
+    EZSeekHead = 0x114D9B74,
+    EZInfo = 0x1549A966,
+    EZTracks = 0x1654AE6B,
+    EZTrackEntry = 0xAE,
+    EZTrackNumber = 0xD7,
+    EZTrackType = 0x83,
+    EZCodecID = 0x86,
+    EZCodecPrivate = 0x63A2,
+    EZCodecDelay = 0x56AA,
+    EZAudio = 0xE1,
+    EZSamplingFrequency = 0xB5,
+    EZChannels = 0x9F,
+    EZCluster = 0x1F43B675,
+    EZSimpleBlock = 0xA3,
+    EZBlockGroup = 0xA0,
+    EZBlock = 0xA1,
+    EZDiscardPadding = 0x75A2,
+    EZCues = 0x1C53BB6B,
+    EZTags = 0x1254C367,
+    EZChapters = 0x1043A770,
+    EZAttachments = 0x1941A469,
+};
+
+typedef struct {
+    const uint8_t *bytes;
+    uint64_t length;
+} EZEBMLReader;
+
+// Reads an element ID at pos. Returns NO when the bytes cannot be an
+// ID (zero first byte, truncated, or wider than four bytes).
+static BOOL EZEBMLReadID(EZEBMLReader reader, uint64_t pos, uint64_t end,
+                         uint32_t *outID, uint64_t *outNext) {
+    if (pos >= end || pos >= reader.length) return NO;
+    uint8_t first = reader.bytes[pos];
+    if (first == 0) return NO;
+    int width = 1;
+    while (width <= 4 && !(first & (0x80 >> (width - 1)))) width++;
+    if (width > 4 || pos + (uint64_t)width > end || pos + (uint64_t)width > reader.length) return NO;
+    uint32_t value = 0;
+    for (int i = 0; i < width; i++) value = (value << 8) | reader.bytes[pos + i];
+    *outID = value;
+    *outNext = pos + (uint64_t)width;
+    return YES;
+}
+
+// Reads an element data size. Unknown size (all data bits set, legal
+// for Segment and Cluster in streamed files) reports *outUnknown.
+static BOOL EZEBMLReadSize(EZEBMLReader reader, uint64_t pos, uint64_t end,
+                           uint64_t *outSize, BOOL *outUnknown, uint64_t *outNext) {
+    if (pos >= end || pos >= reader.length) return NO;
+    uint8_t first = reader.bytes[pos];
+    if (first == 0) return NO;
+    int width = 1;
+    while (width <= 8 && !(first & (0x80 >> (width - 1)))) width++;
+    if (width > 8 || pos + (uint64_t)width > end || pos + (uint64_t)width > reader.length) return NO;
+    uint64_t value = first & (0xFF >> width);
+    for (int i = 1; i < width; i++) value = (value << 8) | reader.bytes[pos + i];
+    uint64_t unknownValue = (width == 8) ? UINT64_MAX : ((1ULL << (7 * width)) - 1);
+    *outUnknown = (value == unknownValue);
+    *outSize = value;
+    *outNext = pos + (uint64_t)width;
+    return YES;
+}
+
+static uint64_t EZEBMLReadUInt(EZEBMLReader reader, uint64_t pos, uint64_t size) {
+    uint64_t value = 0;
+    for (uint64_t i = 0; i < size && pos + i < reader.length; i++) {
+        value = (value << 8) | reader.bytes[pos + i];
+    }
+    return value;
+}
+
+static double EZEBMLReadFloat(EZEBMLReader reader, uint64_t pos, uint64_t size) {
+    if (size == 4 && pos + 4 <= reader.length) {
+        uint32_t bits = (uint32_t)EZEBMLReadUInt(reader, pos, 4);
+        float value;
+        memcpy(&value, &bits, sizeof(value));
+        return value;
+    }
+    if (size == 8 && pos + 8 <= reader.length) {
+        uint64_t bits = EZEBMLReadUInt(reader, pos, 8);
+        double value;
+        memcpy(&value, &bits, sizeof(value));
+        return value;
+    }
+    return 0;
+}
+
+static NSString *EZEBMLReadString(EZEBMLReader reader, uint64_t pos, uint64_t size) {
+    if (pos + size > reader.length) return @"";
+    NSData *data = [NSData dataWithBytes:reader.bytes + pos length:(NSUInteger)size];
+    NSString *string = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    return string ?: @"";
+}
+
+#pragma mark - Demux state
+
+typedef struct {
+    uint64_t offset;
+    uint32_t size;
+    uint64_t trackNumber;
+    int64_t discardPaddingNanoseconds;
+} EZWebMPacket;
+
+typedef struct {
+    EZEBMLReader reader;
+    // Unretained: the caller owns the tracks array, and the track
+    // being parsed is held by a strong local until it is added.
+    __unsafe_unretained NSMutableArray<NSMutableDictionary *> *tracks;
+    __unsafe_unretained NSMutableDictionary *currentTrack;
+    EZWebMPacket *packets;
+    NSUInteger packetCount;
+    NSUInteger packetCapacity;
+    // BlockGroup bookkeeping: DiscardPadding may precede or follow
+    // its Block inside the group, so remember both sides.
+    NSUInteger groupFirstPacket;
+    BOOL groupHasBlock;
+    int64_t groupDiscardPadding;
+    BOOL groupHasDiscardPadding;
+    BOOL sawEBMLHeader;
+    char docType[16];
+} EZWebMDemux;
+
+static void EZWebMAppendPacket(EZWebMDemux *demux, uint64_t offset,
+                               uint32_t size, uint64_t trackNumber) {
+    if (demux->packetCount == demux->packetCapacity) {
+        NSUInteger capacity = demux->packetCapacity ? demux->packetCapacity * 2 : 1024;
+        EZWebMPacket *grown = realloc(demux->packets, capacity * sizeof(EZWebMPacket));
+        if (!grown) return;
+        demux->packets = grown;
+        demux->packetCapacity = capacity;
+    }
+    EZWebMPacket *packet = &demux->packets[demux->packetCount++];
+    packet->offset = offset;
+    packet->size = size;
+    packet->trackNumber = trackNumber;
+    packet->discardPaddingNanoseconds = 0;
+}
+
+// Splits one Block/SimpleBlock payload into its laced frames and
+// records each frame's byte range. Frame data is never copied here;
+// ranges point into the memory-mapped source.
+static void EZWebMParseBlock(EZWebMDemux *demux, uint64_t pos, uint64_t end) {
+    EZEBMLReader reader = demux->reader;
+    uint64_t trackNumber = 0;
+    BOOL unknown = NO;
+    uint64_t cursor = 0;
+    // Track number is a vint with the marker bit stripped, the same
+    // encoding as an element size.
+    if (!EZEBMLReadSize(reader, pos, end, &trackNumber, &unknown, &cursor)) return;
+    if (unknown || cursor + 3 > end) return;
+    cursor += 2; // int16 timecode, not needed: packets play in order
+    uint8_t flags = reader.bytes[cursor++];
+    int lacing = (flags >> 1) & 0x3;
+    if (lacing == 0) {
+        if (end > cursor) {
+            EZWebMAppendPacket(demux, cursor, (uint32_t)(end - cursor), trackNumber);
+        }
+        return;
+    }
+    if (cursor >= end) return;
+    NSUInteger frameCount = (NSUInteger)reader.bytes[cursor++] + 1;
+    uint64_t sizes[256];
+    if (frameCount > 256) return;
+    uint64_t knownTotal = 0;
+    if (lacing == 1) { // Xiph lacing
+        for (NSUInteger i = 0; i + 1 < frameCount; i++) {
+            uint64_t size = 0;
+            uint8_t byte = 255;
+            while (byte == 255) {
+                if (cursor >= end) return;
+                byte = reader.bytes[cursor++];
+                size += byte;
+            }
+            sizes[i] = size;
+            knownTotal += size;
+        }
+    } else if (lacing == 2) { // fixed-size lacing
+        if (end <= cursor) return;
+        uint64_t each = (end - cursor) / frameCount;
+        for (NSUInteger i = 0; i < frameCount; i++) sizes[i] = each;
+        knownTotal = each * (frameCount - 1);
+    } else { // EBML lacing: first size unsigned, the rest signed deltas
+        uint64_t size = 0;
+        BOOL sizeUnknown = NO;
+        if (!EZEBMLReadSize(reader, cursor, end, &size, &sizeUnknown, &cursor) || sizeUnknown) return;
+        sizes[0] = size;
+        knownTotal = size;
+        for (NSUInteger i = 1; i + 1 < frameCount; i++) {
+            if (cursor >= end) return;
+            uint8_t first = reader.bytes[cursor];
+            if (first == 0) return;
+            int width = 1;
+            while (width <= 8 && !(first & (0x80 >> (width - 1)))) width++;
+            if (width > 8 || cursor + (uint64_t)width > end) return;
+            uint64_t raw = first & (0xFF >> width);
+            for (int j = 1; j < width; j++) raw = (raw << 8) | reader.bytes[cursor + j];
+            cursor += (uint64_t)width;
+            int64_t bias = (1LL << (7 * width - 1)) - 1;
+            int64_t delta = (int64_t)raw - bias;
+            int64_t next = (int64_t)sizes[i - 1] + delta;
+            if (next < 0) return;
+            sizes[i] = (uint64_t)next;
+            knownTotal += sizes[i];
+        }
+    }
+    if (cursor + knownTotal > end) return;
+    sizes[frameCount - 1] = end - cursor - knownTotal;
+    for (NSUInteger i = 0; i < frameCount; i++) {
+        if (sizes[i] > 0) {
+            EZWebMAppendPacket(demux, cursor, (uint32_t)sizes[i], trackNumber);
+        }
+        cursor += sizes[i];
+    }
+}
+
+static BOOL EZWebMIsSegmentLevel(uint32_t elementID) {
+    switch (elementID) {
+        case EZSeekHead: case EZInfo: case EZTracks: case EZCluster:
+        case EZCues: case EZTags: case EZChapters: case EZAttachments:
+            return YES;
+        default:
+            return NO;
+    }
+}
+
+// Recursive element walk. Unknown-size master elements (Segment,
+// Cluster) run to the end of their parent or to the next
+// segment-level element, whichever comes first. Depth is bounded
+// by the container structure, not by file size.
+static void EZWebMParseRange(EZWebMDemux *demux, uint64_t start, uint64_t end, int depth) {
+    if (depth > 8) return;
+    EZEBMLReader reader = demux->reader;
+    uint64_t pos = start;
+    while (pos < end) {
+        uint32_t elementID = 0;
+        uint64_t afterID = 0;
+        if (!EZEBMLReadID(reader, pos, end, &elementID, &afterID)) return;
+        uint64_t size = 0;
+        BOOL unknownSize = NO;
+        uint64_t payload = 0;
+        if (!EZEBMLReadSize(reader, afterID, end, &size, &unknownSize, &payload)) return;
+        uint64_t elementEnd = unknownSize ? end : payload + size;
+        if (elementEnd > end) elementEnd = end;
+        if (elementEnd < payload) return;
+
+        switch (elementID) {
+            case EZEBMLID:
+                demux->sawEBMLHeader = YES;
+                EZWebMParseRange(demux, payload, elementEnd, depth + 1);
+                break;
+            case EZEBMLDocType:
+                NSString *docType = EZEBMLReadString(reader, payload, elementEnd - payload);
+                strncpy(demux->docType, docType.UTF8String ?: "", sizeof(demux->docType) - 1);
+                break;
+            case EZSegment:
+            case EZTracks:
+            case EZAudio:
+            case EZInfo:
+                EZWebMParseRange(demux, payload, elementEnd, depth + 1);
+                break;
+            case EZTrackEntry: {
+                NSMutableDictionary *track = [NSMutableDictionary dictionary];
+                demux->currentTrack = track;
+                EZWebMParseRange(demux, payload, elementEnd, depth + 1);
+                [demux->tracks addObject:track];
+                demux->currentTrack = nil;
+                break;
+            }
+            case EZTrackNumber:
+                demux->currentTrack[@"number"] = @(EZEBMLReadUInt(reader, payload, elementEnd - payload));
+                break;
+            case EZTrackType:
+                demux->currentTrack[@"type"] = @(EZEBMLReadUInt(reader, payload, elementEnd - payload));
+                break;
+            case EZCodecID:
+                demux->currentTrack[@"codec"] = EZEBMLReadString(reader, payload, elementEnd - payload);
+                break;
+            case EZCodecPrivate:
+                if (elementEnd > payload) {
+                    demux->currentTrack[@"codecPrivate"] =
+                        [NSData dataWithBytes:reader.bytes + payload
+                                       length:(NSUInteger)(elementEnd - payload)];
+                }
+                break;
+            case EZCodecDelay:
+                demux->currentTrack[@"codecDelay"] = @(EZEBMLReadUInt(reader, payload, elementEnd - payload));
+                break;
+            case EZChannels:
+                demux->currentTrack[@"channels"] = @(EZEBMLReadUInt(reader, payload, elementEnd - payload));
+                break;
+            case EZSamplingFrequency:
+                demux->currentTrack[@"sampleRate"] = @(EZEBMLReadFloat(reader, payload, elementEnd - payload));
+                break;
+            case EZCluster: {
+                // An unknown-size cluster ends where the next
+                // segment-level element begins; scan its children
+                // with that rule instead of a fixed end.
+                uint64_t child = payload;
+                while (child < elementEnd) {
+                    uint32_t childID = 0;
+                    uint64_t childAfterID = 0;
+                    if (!EZEBMLReadID(reader, child, elementEnd, &childID, &childAfterID)) break;
+                    if (unknownSize && EZWebMIsSegmentLevel(childID)) break;
+                    uint64_t childSize = 0;
+                    BOOL childUnknown = NO;
+                    uint64_t childPayload = 0;
+                    if (!EZEBMLReadSize(reader, childAfterID, elementEnd,
+                                        &childSize, &childUnknown, &childPayload)) break;
+                    uint64_t childEnd = childUnknown ? elementEnd : childPayload + childSize;
+                    if (childEnd > elementEnd) childEnd = elementEnd;
+                    if (childID == EZSimpleBlock) {
+                        EZWebMParseBlock(demux, childPayload, childEnd);
+                    } else if (childID == EZBlockGroup) {
+                        demux->groupFirstPacket = demux->packetCount;
+                        demux->groupHasBlock = NO;
+                        demux->groupHasDiscardPadding = NO;
+                        demux->groupDiscardPadding = 0;
+                        EZWebMParseRange(demux, childPayload, childEnd, depth + 1);
+                        if (demux->groupHasBlock && demux->groupHasDiscardPadding &&
+                            demux->packetCount > demux->groupFirstPacket) {
+                            demux->packets[demux->packetCount - 1].discardPaddingNanoseconds =
+                                demux->groupDiscardPadding;
+                        }
+                    }
+                    if (childEnd <= child) break;
+                    child = childEnd;
+                }
+                pos = child;
+                continue;
+            }
+            case EZBlock:
+                demux->groupFirstPacket = demux->packetCount;
+                EZWebMParseBlock(demux, payload, elementEnd);
+                demux->groupHasBlock = demux->packetCount > demux->groupFirstPacket;
+                break;
+            case EZDiscardPadding: {
+                uint64_t raw = EZEBMLReadUInt(reader, payload, elementEnd - payload);
+                demux->groupDiscardPadding = (int64_t)raw;
+                demux->groupHasDiscardPadding = YES;
+                break;
+            }
+            case EZSimpleBlock:
+                EZWebMParseBlock(demux, payload, elementEnd);
+                break;
+            default:
+                break;
+        }
+        if (elementEnd <= pos) return;
+        pos = elementEnd;
+    }
+}
+
+#pragma mark - Opus packet framing
+
+// Samples (at 48 kHz) one Opus packet decodes to, from its TOC byte:
+// configuration picks the frame duration, the code picks how many
+// frames are packed in. Returns 0 for a packet that cannot be valid.
+static uint32_t EZOpusPacketFrames(const uint8_t *packet, uint32_t size) {
+    if (!size) return 0;
+    uint8_t toc = packet[0];
+    int config = toc >> 3;
+    int code = toc & 0x3;
+    // Frame duration in 48 kHz samples per configuration (RFC 6716):
+    // SILK 10/20/40/60 ms, hybrid 10/20 ms, CELT 2.5/5/10/20 ms.
+    static const uint16_t durations[32] = {
+        480, 960, 1920, 2880, 480, 960, 1920, 2880,
+        480, 960, 1920, 2880, 480, 960, 480, 960,
+        120, 240, 480, 960, 120, 240, 480, 960,
+        120, 240, 480, 960, 120, 240, 480, 960,
+    };
+    uint32_t framesPerFrame = durations[config];
+    uint32_t frameCount = 1;
+    if (code == 1 || code == 2) {
+        frameCount = 2;
+    } else if (code == 3) {
+        if (size < 2) return 0;
+        frameCount = packet[1] & 0x3F;
+        if (!frameCount) return 0;
+    }
+    uint32_t total = framesPerFrame * frameCount;
+    // An Opus packet never carries more than 120 ms.
+    if (total > 5760) return 0;
+    return total;
+}
+
+#pragma mark - Decode + encode
+
+typedef struct {
+    const uint8_t *packet;
+    uint32_t packetSize;
+    uint32_t packetFrames;
+    BOOL supplied;
+    AudioStreamPacketDescription description;
+} EZOpusInputContext;
+
+static OSStatus EZOpusInputCallback(AudioConverterRef converter,
+                                    UInt32 *ioNumberDataPackets,
+                                    AudioBufferList *ioData,
+                                    AudioStreamPacketDescription **outPacketDescriptions,
+                                    void *inUserData) {
+    EZOpusInputContext *context = (EZOpusInputContext *)inUserData;
+    if (context->supplied || !context->packet) {
+        *ioNumberDataPackets = 0;
+        return noErr;
+    }
+    context->supplied = YES;
+    *ioNumberDataPackets = 1;
+    ioData->mNumberBuffers = 1;
+    ioData->mBuffers[0].mNumberChannels = 0;
+    ioData->mBuffers[0].mDataByteSize = context->packetSize;
+    ioData->mBuffers[0].mData = (void *)context->packet;
+    context->description.mStartOffset = 0;
+    context->description.mVariableFramesInPacket = context->packetFrames;
+    context->description.mDataByteSize = context->packetSize;
+    if (outPacketDescriptions) *outPacketDescriptions = &context->description;
+    return noErr;
+}
+
+@implementation EZWebMConverter
+
++ (NSError *)converterError:(EZWebMConverterError)code
+                    message:(NSString *)message
+                      codec:(NSString *)codec {
+    NSMutableDictionary *info = [NSMutableDictionary dictionary];
+    info[NSLocalizedDescriptionKey] = message;
+    if (codec.length) info[EZWebMConverterCodecIDKey] = codec;
+    return [NSError errorWithDomain:EZWebMConverterErrorDomain code:code userInfo:info];
+}
+
++ (BOOL)convertWebMAtURL:(NSURL *)sourceURL
+              toM4AAtURL:(NSURL *)outputURL
+                progress:(void (^)(double))progress
+            shouldCancel:(BOOL (^)(void))shouldCancel
+                   error:(NSError **)error {
+    NSError *failure = nil;
+    BOOL ok = [self runConversionFrom:sourceURL to:outputURL
+                             progress:progress shouldCancel:shouldCancel
+                                error:&failure];
+    if (!ok) {
+        [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+        if (error) *error = failure;
+    }
+    return ok;
+}
+
++ (BOOL)runConversionFrom:(NSURL *)sourceURL
+                       to:(NSURL *)outputURL
+                 progress:(void (^)(double))progress
+             shouldCancel:(BOOL (^)(void))shouldCancel
+                    error:(NSError **)error {
+    // Memory-mapped: a multi-gigabyte WebM costs page cache, not RAM,
+    // and there is no size cap to hit.
+    NSError *readError = nil;
+    NSData *data = [NSData dataWithContentsOfURL:sourceURL
+                                         options:NSDataReadingMappedIfSafe
+                                           error:&readError];
+    if (!data.length) {
+        *error = [self converterError:EZWebMConverterErrorNotWebM
+                              message:@"That file could not be read." codec:nil];
+        return NO;
+    }
+
+    EZWebMDemux demux;
+    memset(&demux, 0, sizeof(demux));
+    demux.reader.bytes = data.bytes;
+    demux.reader.length = data.length;
+    NSMutableArray<NSMutableDictionary *> *tracks = [NSMutableArray array];
+    demux.tracks = tracks;
+    EZWebMParseRange(&demux, 0, data.length, 0);
+
+    BOOL isWebM = demux.sawEBMLHeader &&
+        (strcmp(demux.docType, "webm") == 0 ||
+         strcmp(demux.docType, "matroska") == 0);
+    if (!isWebM) {
+        free(demux.packets);
+        *error = [self converterError:EZWebMConverterErrorNotWebM
+                              message:@"That file is not a WebM file." codec:nil];
+        return NO;
+    }
+
+    // First Opus audio track wins; remember the first other audio
+    // codec so the failure can name it exactly.
+    NSDictionary *opusTrack = nil;
+    NSString *otherAudioCodec = nil;
+    for (NSDictionary *track in demux.tracks) {
+        if ([track[@"type"] unsignedLongLongValue] != 2) continue;
+        NSString *codec = [track[@"codec"] isKindOfClass:NSString.class] ? track[@"codec"] : @"";
+        if ([codec isEqualToString:@"A_OPUS"]) { opusTrack = track; break; }
+        if (!otherAudioCodec) otherAudioCodec = codec;
+    }
+    if (!opusTrack) {
+        free(demux.packets);
+        if (otherAudioCodec.length) {
+            *error = [self converterError:EZWebMConverterErrorUnsupportedCodec
+                message:[NSString stringWithFormat:
+                    @"This WebM file's audio is %@, which iOS cannot decode. Only Opus audio can be converted on this device.",
+                    otherAudioCodec]
+                codec:otherAudioCodec];
+        } else {
+            *error = [self converterError:EZWebMConverterErrorNoAudioTrack
+                                  message:@"That WebM file has no audio track." codec:nil];
+        }
+        return NO;
+    }
+
+    uint64_t trackNumber = [opusTrack[@"number"] unsignedLongLongValue];
+    NSData *codecPrivate = [opusTrack[@"codecPrivate"] isKindOfClass:NSData.class]
+        ? opusTrack[@"codecPrivate"] : nil;
+    // OpusHead: magic(8) version(1) channels(1) pre-skip(2, LE)
+    // input rate(4) output gain(2, LE, Q7.8 dB) mapping family(1).
+    NSUInteger channels = [opusTrack[@"channels"] unsignedIntegerValue];
+    uint32_t preSkip = 0;
+    double gain = 1.0;
+    if (codecPrivate.length >= 19 &&
+        memcmp(codecPrivate.bytes, "OpusHead", 8) == 0) {
+        const uint8_t *head = codecPrivate.bytes;
+        if (!channels) channels = head[9];
+        preSkip = (uint32_t)head[10] | ((uint32_t)head[11] << 8);
+        int16_t gainQ78 = (int16_t)((uint16_t)head[16] | ((uint16_t)head[17] << 8));
+        gain = pow(10.0, (gainQ78 / 256.0) / 20.0);
+    }
+    if (!channels) channels = 1;
+    uint64_t codecDelay = [opusTrack[@"codecDelay"] unsignedLongLongValue];
+    if (codecDelay) {
+        // CodecDelay is nanoseconds of encoder delay to trim.
+        preSkip = (uint32_t)llround((double)codecDelay * 48000.0 / 1.0e9);
+    }
+    if (channels > 2) {
+        free(demux.packets);
+        *error = [self converterError:EZWebMConverterErrorUnsupportedCodec
+            message:@"This WebM file's Opus audio has more than two channels, which the system Opus decoder cannot decode."
+            codec:@"A_OPUS"];
+        return NO;
+    }
+
+    // Count this track's packets and the end padding to trim.
+    NSUInteger trackPackets = 0;
+    int64_t discardNanoseconds = 0;
+    for (NSUInteger i = 0; i < demux.packetCount; i++) {
+        if (demux.packets[i].trackNumber != trackNumber) continue;
+        trackPackets++;
+        discardNanoseconds = demux.packets[i].discardPaddingNanoseconds;
+    }
+    if (!trackPackets) {
+        free(demux.packets);
+        *error = [self converterError:EZWebMConverterErrorNoAudioTrack
+                              message:@"That WebM file has no audio data." codec:nil];
+        return NO;
+    }
+    uint32_t discardFrames = discardNanoseconds > 0
+        ? (uint32_t)llround((double)discardNanoseconds * 48000.0 / 1.0e9) : 0;
+
+    // System Opus decoder: raw packets in, interleaved float PCM
+    // out at the Opus native 48 kHz.
+    AudioStreamBasicDescription inputFormat;
+    memset(&inputFormat, 0, sizeof(inputFormat));
+    inputFormat.mSampleRate = 48000;
+    inputFormat.mFormatID = kAudioFormatOpus;
+    inputFormat.mChannelsPerFrame = (UInt32)channels;
+    inputFormat.mFramesPerPacket = 960;
+    AudioStreamBasicDescription pcmFormat;
+    memset(&pcmFormat, 0, sizeof(pcmFormat));
+    pcmFormat.mSampleRate = 48000;
+    pcmFormat.mFormatID = kAudioFormatLinearPCM;
+    pcmFormat.mFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked;
+    pcmFormat.mBytesPerPacket = (UInt32)(sizeof(float) * channels);
+    pcmFormat.mFramesPerPacket = 1;
+    pcmFormat.mBytesPerFrame = (UInt32)(sizeof(float) * channels);
+    pcmFormat.mChannelsPerFrame = (UInt32)channels;
+    pcmFormat.mBitsPerChannel = 32;
+    AudioConverterRef converter = NULL;
+    OSStatus status = AudioConverterNew(&inputFormat, &pcmFormat, &converter);
+    if (status != noErr || !converter) {
+        free(demux.packets);
+        *error = [self converterError:EZWebMConverterErrorDecodeFailed
+                              message:@"The system Opus decoder could not be created." codec:nil];
+        return NO;
+    }
+
+    [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+    NSError *writerError = nil;
+    AVAssetWriter *writer = [[AVAssetWriter alloc] initWithURL:outputURL
+                                                      fileType:AVFileTypeAppleM4A
+                                                         error:&writerError];
+    NSDictionary *settings = @{
+        AVFormatIDKey: @(kAudioFormatMPEG4AAC),
+        AVSampleRateKey: @48000,
+        AVNumberOfChannelsKey: @(channels),
+        AVEncoderBitRateKey: channels == 2 ? @192000 : @128000,
+    };
+    AVAssetWriterInput *writerInput =
+        [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio
+                                           outputSettings:settings];
+    writerInput.expectsMediaDataInRealTime = NO;
+    if (!writer || ![writer canAddInput:writerInput]) {
+        AudioConverterDispose(converter);
+        free(demux.packets);
+        *error = [self converterError:EZWebMConverterErrorWriteFailed
+            message:writerError.localizedDescription ?: @"The M4A writer could not be created."
+            codec:nil];
+        return NO;
+    }
+    [writer addInput:writerInput];
+    if (![writer startWriting]) {
+        AudioConverterDispose(converter);
+        free(demux.packets);
+        *error = [self converterError:EZWebMConverterErrorWriteFailed
+            message:writer.error.localizedDescription ?: @"The M4A writer could not start."
+            codec:nil];
+        return NO;
+    }
+    [writer startSessionAtSourceTime:kCMTimeZero];
+
+    CMAudioFormatDescriptionRef formatDescription = NULL;
+    CMAudioFormatDescriptionCreate(kCFAllocatorDefault, &pcmFormat, 0, NULL,
+                                   0, NULL, NULL, &formatDescription);
+
+    // PCM delay line: hold back one second so the end-padding trim
+    // (known only from the last block) can still cut the tail, and
+    // trim the encoder pre-skip off the head as it streams.
+    NSMutableData *delayLine = [NSMutableData data];
+    const NSUInteger delayCapacityFrames = 48000;
+    uint64_t framesWritten = 0;
+    __block uint32_t skipRemaining = preSkip;
+    __block BOOL writeFailed = NO;
+    __block BOOL cancelled = NO;
+
+    BOOL (^appendPCM)(const float *, uint32_t) = ^BOOL(const float *samples, uint32_t frames) {
+        if (!frames) return YES;
+        if (skipRemaining) {
+            uint32_t skip = MIN(skipRemaining, frames);
+            skipRemaining -= skip;
+            samples += skip * channels;
+            frames -= skip;
+            if (!frames) return YES;
+        }
+        NSUInteger byteCount = (NSUInteger)frames * channels * sizeof(float);
+        if (gain != 1.0) {
+            float *scaled = malloc(byteCount);
+            if (!scaled) return NO;
+            for (NSUInteger i = 0; i < (NSUInteger)frames * channels; i++) {
+                scaled[i] = (float)(samples[i] * gain);
+            }
+            [delayLine appendBytes:scaled length:byteCount];
+            free(scaled);
+        } else {
+            [delayLine appendBytes:samples length:byteCount];
+        }
+        NSUInteger frameBytes = channels * sizeof(float);
+        NSUInteger bufferedFrames = delayLine.length / frameBytes;
+        if (bufferedFrames <= delayCapacityFrames) return YES;
+        NSUInteger flushFrames = bufferedFrames - delayCapacityFrames;
+        NSData *chunk = [delayLine subdataWithRange:
+            NSMakeRange(0, flushFrames * frameBytes)];
+        [delayLine replaceBytesInRange:NSMakeRange(0, flushFrames * frameBytes)
+                             withBytes:NULL length:0];
+        return [self writePCMChunk:chunk frames:flushFrames channels:channels
+                formatDescription:formatDescription writer:writer
+                       writerInput:writerInput framesWritten:&framesWritten
+                      shouldCancel:shouldCancel cancelled:&cancelled];
+    };
+
+    EZOpusInputContext context;
+    memset(&context, 0, sizeof(context));
+    float *pcmBuffer = malloc(5760 * channels * sizeof(float));
+    BOOL decodeOK = pcmBuffer != NULL;
+    double lastProgress = -1;
+    NSUInteger packetsDone = 0;
+    for (NSUInteger i = 0; decodeOK && i < demux.packetCount; i++) {
+        EZWebMPacket *packet = &demux.packets[i];
+        if (packet->trackNumber != trackNumber) continue;
+        if (shouldCancel && shouldCancel()) { cancelled = YES; break; }
+        const uint8_t *packetBytes = demux.reader.bytes + packet->offset;
+        uint32_t packetFrames = EZOpusPacketFrames(packetBytes, packet->size);
+        if (!packetFrames || packet->offset + packet->size > demux.reader.length) {
+            decodeOK = NO;
+            break;
+        }
+        context.packet = packetBytes;
+        context.packetSize = packet->size;
+        context.packetFrames = packetFrames;
+        context.supplied = NO;
+        // One packet in, its frames out; loop because the decoder
+        // may hold priming samples back on the first packets.
+        for (;;) {
+            UInt32 outputFrames = packetFrames;
+            AudioBufferList buffers;
+            buffers.mNumberBuffers = 1;
+            buffers.mBuffers[0].mNumberChannels = (UInt32)channels;
+            buffers.mBuffers[0].mDataByteSize =
+                (UInt32)(outputFrames * channels * sizeof(float));
+            buffers.mBuffers[0].mData = pcmBuffer;
+            status = AudioConverterFillComplexBuffer(converter, EZOpusInputCallback,
+                                                     &context, &outputFrames,
+                                                     &buffers, NULL);
+            if (status != noErr) { decodeOK = NO; break; }
+            if (outputFrames && !appendPCM(pcmBuffer, outputFrames)) {
+                writeFailed = !cancelled;
+                decodeOK = NO;
+                break;
+            }
+            if (context.supplied && outputFrames < packetFrames) break;
+            if (!outputFrames) break;
+        }
+        packetsDone++;
+        if (progress) {
+            double fraction = (double)packet->offset / (double)demux.reader.length;
+            if (fraction - lastProgress > 0.01) {
+                lastProgress = fraction;
+                progress(MIN(1.0, fraction));
+            }
+        }
+        (void)packetsDone;
+    }
+    // Flush decoder priming so the tail is not lost.
+    while (decodeOK && !cancelled) {
+        context.packet = NULL;
+        context.supplied = YES;
+        UInt32 outputFrames = 960;
+        AudioBufferList buffers;
+        buffers.mNumberBuffers = 1;
+        buffers.mBuffers[0].mNumberChannels = (UInt32)channels;
+        buffers.mBuffers[0].mDataByteSize =
+            (UInt32)(outputFrames * channels * sizeof(float));
+        buffers.mBuffers[0].mData = pcmBuffer;
+        status = AudioConverterFillComplexBuffer(converter, EZOpusInputCallback,
+                                                 &context, &outputFrames,
+                                                 &buffers, NULL);
+        if (status != noErr || !outputFrames) break;
+        if (!appendPCM(pcmBuffer, outputFrames)) {
+            writeFailed = !cancelled;
+            decodeOK = NO;
+            break;
+        }
+    }
+    free(pcmBuffer);
+    AudioConverterDispose(converter);
+    free(demux.packets);
+
+    if (decodeOK && !cancelled) {
+        // Trim end padding from the delay line, then write the rest.
+        NSUInteger frameBytes = channels * sizeof(float);
+        NSUInteger bufferedFrames = delayLine.length / frameBytes;
+        NSUInteger trim = MIN((NSUInteger)discardFrames, bufferedFrames);
+        NSUInteger finalFrames = bufferedFrames - trim;
+        if (finalFrames) {
+            NSData *chunk = [delayLine subdataWithRange:
+                NSMakeRange(0, finalFrames * frameBytes)];
+            if (![self writePCMChunk:chunk frames:finalFrames channels:channels
+                  formatDescription:formatDescription writer:writer
+                         writerInput:writerInput framesWritten:&framesWritten
+                        shouldCancel:shouldCancel cancelled:&cancelled]) {
+                writeFailed = !cancelled;
+                decodeOK = NO;
+            }
+        }
+    }
+    if (formatDescription) CFRelease(formatDescription);
+
+    if (cancelled) {
+        [writer cancelWriting];
+        *error = [self converterError:EZWebMConverterErrorCancelled
+                              message:@"Conversion cancelled." codec:nil];
+        return NO;
+    }
+    if (!decodeOK || framesWritten == 0) {
+        [writer cancelWriting];
+        *error = [self converterError:writeFailed
+                    ? EZWebMConverterErrorWriteFailed
+                    : EZWebMConverterErrorDecodeFailed
+            message:writeFailed ? @"The M4A file could not be written."
+                                : @"The Opus audio in that WebM file could not be decoded."
+            codec:nil];
+        return NO;
+    }
+    [writerInput markAsFinished];
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    [writer finishWritingWithCompletionHandler:^{
+        dispatch_semaphore_signal(done);
+    }];
+    dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
+    if (writer.status != AVAssetWriterStatusCompleted) {
+        *error = [self converterError:EZWebMConverterErrorWriteFailed
+            message:writer.error.localizedDescription ?: @"The M4A file could not be finished."
+            codec:nil];
+        return NO;
+    }
+    if (progress) progress(1.0);
+    return YES;
+}
+
+// Appends one interleaved float PCM chunk to the writer, waiting
+// for readiness with cancellation. framesWritten is the running
+// presentation-time frame count.
++ (BOOL)writePCMChunk:(NSData *)chunk
+               frames:(NSUInteger)frames
+             channels:(NSUInteger)channels
+    formatDescription:(CMAudioFormatDescriptionRef)formatDescription
+               writer:(AVAssetWriter *)writer
+          writerInput:(AVAssetWriterInput *)writerInput
+        framesWritten:(uint64_t *)framesWritten
+         shouldCancel:(BOOL (^)(void))shouldCancel
+            cancelled:(BOOL *)cancelled {
+    while (!writerInput.isReadyForMoreMediaData) {
+        if (writer.status != AVAssetWriterStatusWriting) return NO;
+        if (shouldCancel && shouldCancel()) {
+            *cancelled = YES;
+            return NO;
+        }
+        [NSThread sleepForTimeInterval:0.005];
+    }
+    CMBlockBufferRef blockBuffer = NULL;
+    OSStatus status = CMBlockBufferCreateWithMemoryBlock(
+        kCFAllocatorDefault, NULL, chunk.length, kCFAllocatorDefault,
+        NULL, 0, chunk.length, 0, &blockBuffer);
+    if (status != noErr || !blockBuffer) return NO;
+    status = CMBlockBufferReplaceDataBytes(chunk.bytes, blockBuffer, 0, chunk.length);
+    CMSampleBufferRef sampleBuffer = NULL;
+    if (status == noErr) {
+        CMSampleTimingInfo timing;
+        timing.duration = CMTimeMake(1, 48000);
+        timing.presentationTimeStamp = CMTimeMake((int64_t)*framesWritten, 48000);
+        timing.decodeTimeStamp = kCMTimeInvalid;
+        status = CMSampleBufferCreate(kCFAllocatorDefault, blockBuffer, YES,
+                                      NULL, NULL, formatDescription,
+                                      (CMItemCount)frames, 1, &timing,
+                                      0, NULL, &sampleBuffer);
+    }
+    CFRelease(blockBuffer);
+    if (status != noErr || !sampleBuffer) return NO;
+    BOOL appended = [writerInput appendSampleBuffer:sampleBuffer];
+    CFRelease(sampleBuffer);
+    if (appended) *framesWritten += frames;
+    (void)channels;
+    return appended;
+}
+
+@end

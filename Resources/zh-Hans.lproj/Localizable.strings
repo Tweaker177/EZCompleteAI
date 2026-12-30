@@ -2922,6 +2922,14 @@
 "EZAudioEditor.ImportCancelled" = "已取消导入。";
 "EZAudioEditor.Cancel" = "取消";
 "EZAudioEditor.VideoAudioTitle" = "视频音频";
+"EZAudioEditor.ConvertWebM" = "将 WebM 转换为 M4A";
+"EZAudioEditor.ConvertWebMDetail" = "转换 WebM 文件的音频并保存到声音";
+"EZAudioEditor.ConvertingWebM" = "正在转换 WebM…";
+"EZAudioEditor.ConvertingWebMPercent" = "正在转换 WebM… %ld%%";
+"EZAudioEditor.WebMUnsupportedCodec" = "此 WebM 文件的音频编解码器在此设备上不受支持。只能转换 Opus 音频。";
+"EZAudioEditor.WebMNoAudio" = "此 WebM 文件没有音轨。";
+"EZAudioEditor.WebMNotWebM" = "此文件不是 WebM 文件。";
+"EZAudioEditor.WebMConvertFailed" = "无法转换此 WebM 文件。";
 
 "EZTTSEdit.NoiseRemoval" = "降噪";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "选择只有噪声的音频并捕获。";

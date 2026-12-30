@@ -2938,6 +2938,14 @@
 "EZAudioEditor.ImportCancelled" = "Import cancelled.";
 "EZAudioEditor.Cancel" = "Cancel";
 "EZAudioEditor.VideoAudioTitle" = "Video audio";
+"EZAudioEditor.ConvertWebM" = "Convert WebM to M4A";
+"EZAudioEditor.ConvertWebMDetail" = "Convert a WebM file's audio and save it to Sounds";
+"EZAudioEditor.ConvertingWebM" = "Converting WebM…";
+"EZAudioEditor.ConvertingWebMPercent" = "Converting WebM… %ld%%";
+"EZAudioEditor.WebMUnsupportedCodec" = "That WebM file's audio codec is not supported on this device. Only Opus audio can be converted.";
+"EZAudioEditor.WebMNoAudio" = "That WebM file has no audio track.";
+"EZAudioEditor.WebMNotWebM" = "That file is not a WebM file.";
+"EZAudioEditor.WebMConvertFailed" = "Could not convert that WebM file.";
 
 "EZTTSEdit.NoiseRemoval" = "NOISE REMOVAL";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Select noise-only audio, then capture it.";

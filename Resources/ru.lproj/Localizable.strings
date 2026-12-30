@@ -2937,6 +2937,14 @@
 "EZAudioEditor.ImportCancelled" = "Импорт отменён.";
 "EZAudioEditor.Cancel" = "Отмена";
 "EZAudioEditor.VideoAudioTitle" = "Аудио из видео";
+"EZAudioEditor.ConvertWebM" = "Конвертировать WebM в M4A";
+"EZAudioEditor.ConvertWebMDetail" = "Конвертируйте аудио файла WebM и сохраните в «Звуки»";
+"EZAudioEditor.ConvertingWebM" = "Конвертация WebM…";
+"EZAudioEditor.ConvertingWebMPercent" = "Конвертация WebM… %ld%%";
+"EZAudioEditor.WebMUnsupportedCodec" = "Аудиокодек этого файла WebM не поддерживается на этом устройстве. Конвертировать можно только аудио Opus.";
+"EZAudioEditor.WebMNoAudio" = "В этом файле WebM нет аудиодорожки.";
+"EZAudioEditor.WebMNotWebM" = "Этот файл не является файлом WebM.";
+"EZAudioEditor.WebMConvertFailed" = "Не удалось конвертировать этот файл WebM.";
 
 "EZTTSEdit.NoiseRemoval" = "УДАЛЕНИЕ ШУМА";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Выберите участок только с шумом и захватите его.";

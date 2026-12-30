@@ -2922,6 +2922,14 @@
 "EZAudioEditor.ImportCancelled" = "आयात रद्द किया गया।";
 "EZAudioEditor.Cancel" = "रद्द करें";
 "EZAudioEditor.VideoAudioTitle" = "वीडियो ऑडियो";
+"EZAudioEditor.ConvertWebM" = "WebM को M4A में बदलें";
+"EZAudioEditor.ConvertWebMDetail" = "WebM फ़ाइल का ऑडियो बदलकर Sounds में सहेजें";
+"EZAudioEditor.ConvertingWebM" = "WebM बदला जा रहा है…";
+"EZAudioEditor.ConvertingWebMPercent" = "WebM बदला जा रहा है… %ld%%";
+"EZAudioEditor.WebMUnsupportedCodec" = "इस WebM फ़ाइल का ऑडियो कोडेक इस डिवाइस पर समर्थित नहीं है। केवल Opus ऑडियो बदला जा सकता है।";
+"EZAudioEditor.WebMNoAudio" = "इस WebM फ़ाइल में कोई ऑडियो ट्रैक नहीं है।";
+"EZAudioEditor.WebMNotWebM" = "यह फ़ाइल WebM फ़ाइल नहीं है।";
+"EZAudioEditor.WebMConvertFailed" = "इस WebM फ़ाइल को बदला नहीं जा सका।";
 
 "EZTTSEdit.NoiseRemoval" = "शोर हटाना";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "केवल शोर वाला ऑडियो चुनकर कैप्चर करें।";
