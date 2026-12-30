@@ -522,7 +522,10 @@
 "EZPurchaseGate.Title" = "Требуется покупка";
 "EZPurchaseGate.ViewStore" = "Открыть магазин";
 "EZPurchaseGate.DubbingExportMessage" = "Экспорт дублированного аудио и видео — платная функция. Любая подписка её открывает — оформите подписку сегодня всего от $5.";
-"EZPurchaseGate.SoundExportMessage" = "Экспорт из звукового редактора — платная функция. Любая покупка её открывает.";
+"EZPurchaseGate.SoundExportMessage" = "Экспорт звуков — платная функция. Любая покупка её открывает.";
+"EZPurchaseGate.EditedExportMessage" = "Экспорт отредактированного аудио — платная функция. Любая покупка её открывает.";
+"EZPurchaseGate.LongTTSExportMessage" = "Экспорт клипов синтеза речи длиннее 15 секунд — платная функция. Любая покупка её открывает. Неотредактированные клипы до 15 секунд экспортируются бесплатно.";
+"EZPurchaseGate.ExportCheckFailedMessage" = "Не удалось проверить доступ к экспорту. Проверьте соединение и попробуйте ещё раз.";
 "EZPurchaseGate.ChatExportMessage" = "Экспорт чатов — платная функция. Любая покупка её открывает.";
 "EZMusic.Prompt.Title" = "Промпт";
 "EZMusic.Rename.Placeholder" = "Название песни";
