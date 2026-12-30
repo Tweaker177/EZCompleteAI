@@ -3093,6 +3093,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "อธิบายฉากใหม่สำหรับช่วงเนื้อเพลงนี้…";
 "EZMusicVideo.GeneratingScene" = "กำลังสร้างฉากใหม่ของคุณ…";
 "EZMusicVideo.SceneReplaced" = "แทนที่ฉากแล้ว แตะเรนเดอร์วิดีโอใหม่เพื่อสร้างวิดีโอใหม่พร้อมการเปลี่ยนแปลงของคุณ";
+"EZMusicVideo.GenerationOptedOutEdit" = "[ระบบ: คุณขอไม่ให้สร้างภาพใหม่ ฉันจึงไม่ได้สร้างฉากใหม่ เลือกภาพที่มีอยู่จากแกลเลอรีหรือไฟล์ของคุณสำหรับคัตนั้น หรือขออีกครั้งโดยไม่มีข้อจำกัดนั้น]";
+"EZMusicVideo.EditAlreadyWorking" = "[ระบบ: ฉันกำลังแก้ไขฉากของวิดีโอนี้อยู่แล้ว รอให้เสร็จก่อน แล้วค่อยขอการเปลี่ยนแปลงถัดไป]";
+"EZMusicVideo.DiscardEditsTitle" = "ทิ้งการแก้ไขฉากของคุณ?";
+"EZMusicVideo.DiscardEditsMessage" = "คุณมีการแก้ไขฉากที่ยังไม่ได้เรนเดอร์ใหม่ ปิดตอนนี้จะสูญเสียทั้งหมด รวมถึงฉากที่สร้างขึ้น";
+"EZMusicVideo.KeepEditing" = "แก้ไขต่อ";
+"EZMusicVideo.DiscardEdits" = "ทิ้งการแก้ไข";
+"EZMusicVideo.CopyingScene" = "กำลังคัดลอกไฟล์ฉากของคุณ…";
+"EZMusicVideo.SceneCopyFailed" = "คัดลอกไฟล์นั้นไปยังแกลเลอรีของคุณไม่ได้ ลองเลือกอีกครั้ง";
+"EZMusicVideo.RerenderFailedNoDetail" = "เรนเดอร์วิดีโอใหม่ไม่ได้ การแก้ไขของคุณยังอยู่ — ลองอีกครั้ง";
+"EZMusicVideo.EditNoVideoToEdit" = "ยังไม่มีมิวสิกวิดีโอที่มีบันทึกฉากในแชทนี้ให้แก้ไข";
+"EZMusicVideo.EditCutOutOfRange" = "วิดีโอนั้นมี %ld คัต ดังนั้นคัต %ld ไม่มีอยู่";
+"EZMusicVideo.EditNoLyricMatch" = "ไม่มีคัตใดในวิดีโอนั้นที่มีเนื้อเพลง \"%@\"";
+"EZMusicVideo.EditNoCutNamed" = "ไม่ได้ระบุคัตสำหรับการแก้ไขฉาก";
+"EZMusicVideo.EditNoReplacementNamed" = "ไม่ได้ระบุภาพแทนหรือคำอธิบายฉากสำหรับการแก้ไข";
+"EZAttachMenu.CopyingVideo" = "[ระบบ: กำลังคัดลอกวิดีโอ…]";
+"EZAttachMenu.VideoCouldNotRead" = "[ระบบ: อ่านวิดีโอนั้นไม่ได้]";
+"EZAttachMenu.VideoCouldNotSave" = "[ระบบ: บันทึกวิดีโอนั้นไม่ได้]";
 
 "EZTTSEdit.SaveEdits" = "บันทึกการแก้ไข";
 "EZTTSEdit.SaveAsNew" = "บันทึกเป็นรายการใหม่";

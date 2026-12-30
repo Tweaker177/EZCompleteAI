@@ -3108,6 +3108,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "Опишите новую сцену для этого момента текста песни…";
 "EZMusicVideo.GeneratingScene" = "Создание вашей новой сцены…";
 "EZMusicVideo.SceneReplaced" = "Сцена заменена. Нажмите «Повторно отрисовать видео», чтобы пересобрать видео с вашими изменениями.";
+"EZMusicVideo.GenerationOptedOutEdit" = "[Система: Вы попросили не генерировать новые изображения, поэтому я не сгенерировал новую сцену. Выберите существующее изображение из галереи или Файлов для этого кадра или попросите снова без этого ограничения.]";
+"EZMusicVideo.EditAlreadyWorking" = "[Система: Я уже работаю над правкой сцены этого видео. Дождитесь завершения, затем попросите следующее изменение.]";
+"EZMusicVideo.DiscardEditsTitle" = "Отбросить правки сцен?";
+"EZMusicVideo.DiscardEditsMessage" = "У вас есть правки сцен, которые ещё не перерендерены. Закрытие сейчас потеряет их, включая сгенерированные сцены.";
+"EZMusicVideo.KeepEditing" = "Продолжить редактирование";
+"EZMusicVideo.DiscardEdits" = "Отбросить правки";
+"EZMusicVideo.CopyingScene" = "Копирование файла сцены…";
+"EZMusicVideo.SceneCopyFailed" = "Не удалось скопировать этот файл в вашу галерею. Попробуйте выбрать его снова.";
+"EZMusicVideo.RerenderFailedNoDetail" = "Не удалось перерендерить видео. Ваши правки на месте — попробуйте снова.";
+"EZMusicVideo.EditNoVideoToEdit" = "В этом чате пока нет музыкального видео с журналом сцен для редактирования.";
+"EZMusicVideo.EditCutOutOfRange" = "В этом видео %ld кадров, поэтому кадра %ld не существует.";
+"EZMusicVideo.EditNoLyricMatch" = "Ни в одном кадре этого видео нет текста со словами \"%@\".";
+"EZMusicVideo.EditNoCutNamed" = "Для правки сцены не указан кадр.";
+"EZMusicVideo.EditNoReplacementNamed" = "Для правки не указаны изображение-замена или описание сцены.";
+"EZAttachMenu.CopyingVideo" = "[Система: Копирование видео…]";
+"EZAttachMenu.VideoCouldNotRead" = "[Система: Не удалось прочитать это видео]";
+"EZAttachMenu.VideoCouldNotSave" = "[Система: Не удалось сохранить это видео]";
 
 "EZTTSEdit.SaveEdits" = "Сохранить изменения";
 "EZTTSEdit.SaveAsNew" = "Сохранить как новый";

@@ -3093,6 +3093,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "صِف المشهد الجديد لهذه اللحظة من كلمات الأغنية…";
 "EZMusicVideo.GeneratingScene" = "جارٍ إنشاء مشهدك الجديد…";
 "EZMusicVideo.SceneReplaced" = "تم استبدال المشهد. اضغط على إعادة تصيير الفيديو لإعادة بناء الفيديو مع تغييراتك.";
+"EZMusicVideo.GenerationOptedOutEdit" = "[النظام: طلبت عدم إنشاء صور جديدة، لذا لم أنشئ مشهدًا جديدًا. اختر صورة موجودة من معرضك أو ملفاتك لهذا المقطع، أو اطلب مرة أخرى دون هذا الحد.]";
+"EZMusicVideo.EditAlreadyWorking" = "[النظام: أعمل بالفعل على تعديل مشهد لهذا الفيديو. انتظر حتى ينتهي، ثم اطلب التغيير التالي.]";
+"EZMusicVideo.DiscardEditsTitle" = "تجاهل تعديلات المشاهد؟";
+"EZMusicVideo.DiscardEditsMessage" = "لديك تعديلات مشاهد لم يُعد تصييرها بعد. الإغلاق الآن يفقدها، بما في ذلك أي مشاهد مُنشأة.";
+"EZMusicVideo.KeepEditing" = "متابعة التحرير";
+"EZMusicVideo.DiscardEdits" = "تجاهل التعديلات";
+"EZMusicVideo.CopyingScene" = "جارٍ نسخ ملف المشهد…";
+"EZMusicVideo.SceneCopyFailed" = "تعذّر نسخ ذلك الملف إلى معرضك. حاول اختياره مرة أخرى.";
+"EZMusicVideo.RerenderFailedNoDetail" = "تعذّرت إعادة تصيير الفيديو. تعديلاتك ما تزال هنا — حاول مرة أخرى.";
+"EZMusicVideo.EditNoVideoToEdit" = "لا يوجد بعد فيديو موسيقي بسجل مشاهد في هذه المحادثة لتحريره.";
+"EZMusicVideo.EditCutOutOfRange" = "يحتوي ذلك الفيديو على %ld مقطعًا، لذا المقطع %ld غير موجود.";
+"EZMusicVideo.EditNoLyricMatch" = "لا يحتوي أي مقطع في ذلك الفيديو على كلمات تتضمن \"%@\".";
+"EZMusicVideo.EditNoCutNamed" = "لم يُذكر أي مقطع لتعديل المشهد.";
+"EZMusicVideo.EditNoReplacementNamed" = "لم تُذكر صورة بديلة أو وصف مشهد للتعديل.";
+"EZAttachMenu.CopyingVideo" = "[النظام: جارٍ نسخ الفيديو…]";
+"EZAttachMenu.VideoCouldNotRead" = "[النظام: تعذّرت قراءة ذلك الفيديو]";
+"EZAttachMenu.VideoCouldNotSave" = "[النظام: تعذّر حفظ ذلك الفيديو]";
 
 "EZTTSEdit.SaveEdits" = "حفظ التعديلات";
 "EZTTSEdit.SaveAsNew" = "حفظ كجديد";

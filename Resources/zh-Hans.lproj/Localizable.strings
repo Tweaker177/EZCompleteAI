@@ -3093,6 +3093,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "描述这个歌词时刻的新场景…";
 "EZMusicVideo.GeneratingScene" = "正在生成您的新场景…";
 "EZMusicVideo.SceneReplaced" = "场景已替换。点按“重新渲染视频”以使用您的更改重新制作视频。";
+"EZMusicVideo.GenerationOptedOutEdit" = "[系统：你要求不要生成新图片，所以我没有生成新场景。为那个镜头从你的图库或文件中选一张现有图片，或去掉该限制再请求。]";
+"EZMusicVideo.EditAlreadyWorking" = "[系统：我已经在处理这个视频的场景编辑。等它完成后再请求下一处更改。]";
+"EZMusicVideo.DiscardEditsTitle" = "放弃你的场景编辑？";
+"EZMusicVideo.DiscardEditsMessage" = "你有尚未重新渲染的场景编辑。现在关闭会丢失它们，包括已生成的场景。";
+"EZMusicVideo.KeepEditing" = "继续编辑";
+"EZMusicVideo.DiscardEdits" = "放弃编辑";
+"EZMusicVideo.CopyingScene" = "正在复制你的场景文件…";
+"EZMusicVideo.SceneCopyFailed" = "无法将该文件复制到你的图库。请重新选择。";
+"EZMusicVideo.RerenderFailedNoDetail" = "无法重新渲染视频。你的编辑还在——请重试。";
+"EZMusicVideo.EditNoVideoToEdit" = "此聊天中还没有带场景日志可编辑的音乐视频。";
+"EZMusicVideo.EditCutOutOfRange" = "该视频有 %ld 个镜头，所以镜头 %ld 不存在。";
+"EZMusicVideo.EditNoLyricMatch" = "该视频没有任何镜头的歌词包含 \"%@\"。";
+"EZMusicVideo.EditNoCutNamed" = "没有为场景编辑指定镜头。";
+"EZMusicVideo.EditNoReplacementNamed" = "没有为编辑指定替换图片或场景提示。";
+"EZAttachMenu.CopyingVideo" = "[系统：正在复制视频…]";
+"EZAttachMenu.VideoCouldNotRead" = "[系统：无法读取该视频]";
+"EZAttachMenu.VideoCouldNotSave" = "[系统：无法保存该视频]";
 
 "EZTTSEdit.SaveEdits" = "保存编辑";
 "EZTTSEdit.SaveAsNew" = "另存为新文件";

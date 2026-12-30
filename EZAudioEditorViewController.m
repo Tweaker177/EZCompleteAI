@@ -549,6 +549,13 @@
                 [self finishVideoImportWithStatus:status];
                 return;
             }
+            // Conversion is done; archiving is the last step.
+            // Clearing the flag stops the progress timer from
+            // overwriting Importing/100% with Converting NN%
+            // while the archive runs. Cancelling or closing the
+            // hub during the archive is still covered by the
+            // generation check in archiveAudioAtURL:.
+            self.webmConversionActive = NO;
             self.progressTitleLabel.text =
                 NSLocalizedString(@"EZAudioEditor.Importing", nil);
             self.progressView.progress = 1;
@@ -676,7 +683,14 @@
     self.pickingVideoFromFiles = NO;
     self.pickingWebM = NO;
     if (!url) return;
-    if (pickingWebM) {
+    // Route by extension, not only by which row opened the
+    // picker: the imported WebM type conforms to audio and
+    // movie, so .webm files also appear in the Import Audio
+    // and Import Video pickers, where the raw file would
+    // archive unplayable or fail in AVFoundation. Same check
+    // importAudioFileAtURL: already makes for Open In.
+    if (pickingWebM ||
+        [url.pathExtension.lowercaseString isEqualToString:@"webm"]) {
         NSString *title = [self friendlyVideoTitleForName:url.lastPathComponent];
         NSInteger generation = [self beginVideoImportWithTitle:title
             status:NSLocalizedString(@"EZAudioEditor.ConvertingWebM", nil)];

@@ -3108,6 +3108,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "Bu şarkı sözü anı için yeni sahneyi açıklayın…";
 "EZMusicVideo.GeneratingScene" = "Yeni sahneniz oluşturuluyor…";
 "EZMusicVideo.SceneReplaced" = "Sahne değiştirildi. Videoyu değişikliklerinizle yeniden oluşturmak için Videoyu yeniden oluştur'a dokunun.";
+"EZMusicVideo.GenerationOptedOutEdit" = "[Sistem: Yeni görsel oluşturmamamı istedin, bu yüzden yeni bir sahne oluşturmadım. O kesim için galerinden veya Dosyalar'dan mevcut bir görsel seç ya da bu sınır olmadan tekrar iste.]";
+"EZMusicVideo.EditAlreadyWorking" = "[Sistem: Bu video için zaten bir sahne düzenlemesi üzerinde çalışıyorum. Bitmesini bekle, sonra sonraki değişikliği iste.]";
+"EZMusicVideo.DiscardEditsTitle" = "Sahne düzenlemelerin atılsın mı?";
+"EZMusicVideo.DiscardEditsMessage" = "Henüz yeniden render edilmemiş sahne düzenlemelerin var. Şimdi kapatmak, oluşturulan sahneler dahil hepsini kaybettirir.";
+"EZMusicVideo.KeepEditing" = "Düzenlemeye Devam Et";
+"EZMusicVideo.DiscardEdits" = "Düzenlemeleri At";
+"EZMusicVideo.CopyingScene" = "Sahne dosyan kopyalanıyor…";
+"EZMusicVideo.SceneCopyFailed" = "O dosya galerine kopyalanamadı. Tekrar seçmeyi dene.";
+"EZMusicVideo.RerenderFailedNoDetail" = "Video yeniden render edilemedi. Düzenlemelerin hâlâ burada — tekrar dene.";
+"EZMusicVideo.EditNoVideoToEdit" = "Bu sohbette düzenlenecek sahne günlüğü olan bir müzik videosu henüz yok.";
+"EZMusicVideo.EditCutOutOfRange" = "O videoda %ld kesim var, bu yüzden %ld kesimi yok.";
+"EZMusicVideo.EditNoLyricMatch" = "O videodaki hiçbir kesimin sözlerinde \"%@\" yok.";
+"EZMusicVideo.EditNoCutNamed" = "Sahne düzenlemesi için kesim belirtilmedi.";
+"EZMusicVideo.EditNoReplacementNamed" = "Düzenleme için yedek görsel veya sahne açıklaması belirtilmedi.";
+"EZAttachMenu.CopyingVideo" = "[Sistem: Video kopyalanıyor…]";
+"EZAttachMenu.VideoCouldNotRead" = "[Sistem: O video okunamadı]";
+"EZAttachMenu.VideoCouldNotSave" = "[Sistem: O video kaydedilemedi]";
 
 "EZTTSEdit.SaveEdits" = "Düzenlemeleri kaydet";
 "EZTTSEdit.SaveAsNew" = "Yeni olarak kaydet";

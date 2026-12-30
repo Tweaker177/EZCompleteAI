@@ -3093,6 +3093,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "Descrivi la nuova scena per questo momento del testo…";
 "EZMusicVideo.GeneratingScene" = "Generazione della tua nuova scena…";
 "EZMusicVideo.SceneReplaced" = "Scena sostituita. Tocca Renderizza di nuovo il video per ricostruire il video con le tue modifiche.";
+"EZMusicVideo.GenerationOptedOutEdit" = "[Sistema: Hai chiesto di non generare nuove immagini, quindi non ho generato una nuova scena. Scegli un'immagine esistente dalla tua galleria o da File per quel taglio, oppure chiedi di nuovo senza quel limite.]";
+"EZMusicVideo.EditAlreadyWorking" = "[Sistema: Sto già lavorando a una modifica di scena per questo video. Aspetta che finisca, poi chiedi la prossima modifica.]";
+"EZMusicVideo.DiscardEditsTitle" = "Scartare le modifiche alle scene?";
+"EZMusicVideo.DiscardEditsMessage" = "Hai modifiche alle scene non ancora ri-renderizzate. Chiudere ora le perde, incluse le scene generate.";
+"EZMusicVideo.KeepEditing" = "Continua a modificare";
+"EZMusicVideo.DiscardEdits" = "Scarta modifiche";
+"EZMusicVideo.CopyingScene" = "Copia del file della scena…";
+"EZMusicVideo.SceneCopyFailed" = "Impossibile copiare quel file nella tua galleria. Prova a sceglierlo di nuovo.";
+"EZMusicVideo.RerenderFailedNoDetail" = "Impossibile ri-renderizzare il video. Le tue modifiche sono ancora qui — riprova.";
+"EZMusicVideo.EditNoVideoToEdit" = "In questa chat non c'è ancora un video musicale con registro scene da modificare.";
+"EZMusicVideo.EditCutOutOfRange" = "Quel video ha %ld tagli, quindi il taglio %ld non esiste.";
+"EZMusicVideo.EditNoLyricMatch" = "Nessun taglio di quel video ha un testo contenente \"%@\".";
+"EZMusicVideo.EditNoCutNamed" = "Non è stato indicato alcun taglio per la modifica della scena.";
+"EZMusicVideo.EditNoReplacementNamed" = "Non è stata indicata alcuna immagine sostitutiva o descrizione di scena per la modifica.";
+"EZAttachMenu.CopyingVideo" = "[Sistema: Copia del video…]";
+"EZAttachMenu.VideoCouldNotRead" = "[Sistema: Impossibile leggere quel video]";
+"EZAttachMenu.VideoCouldNotSave" = "[Sistema: Impossibile salvare quel video]";
 
 "EZTTSEdit.SaveEdits" = "Salva modifiche";
 "EZTTSEdit.SaveAsNew" = "Salva come nuovo";

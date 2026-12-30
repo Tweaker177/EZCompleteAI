@@ -3108,6 +3108,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "Jelaskan adegan baru untuk momen lirik ini…";
 "EZMusicVideo.GeneratingScene" = "Membuat adegan baru Anda…";
 "EZMusicVideo.SceneReplaced" = "Adegan diganti. Ketuk Render Ulang Video untuk membangun ulang video dengan perubahan Anda.";
+"EZMusicVideo.GenerationOptedOutEdit" = "[Sistem: Anda meminta untuk tidak membuat gambar baru, jadi saya tidak membuat adegan baru. Pilih gambar yang sudah ada dari galeri atau File Anda untuk potongan itu, atau minta lagi tanpa batas itu.]";
+"EZMusicVideo.EditAlreadyWorking" = "[Sistem: Saya sudah mengerjakan pengeditan adegan untuk video ini. Tunggu sampai selesai, lalu minta perubahan berikutnya.]";
+"EZMusicVideo.DiscardEditsTitle" = "Buang editan adegan Anda?";
+"EZMusicVideo.DiscardEditsMessage" = "Anda memiliki editan adegan yang belum dirender ulang. Menutup sekarang akan menghilangkannya, termasuk adegan yang dibuat.";
+"EZMusicVideo.KeepEditing" = "Terus Mengedit";
+"EZMusicVideo.DiscardEdits" = "Buang Editan";
+"EZMusicVideo.CopyingScene" = "Menyalin file adegan Anda…";
+"EZMusicVideo.SceneCopyFailed" = "Tidak dapat menyalin file itu ke galeri Anda. Coba pilih lagi.";
+"EZMusicVideo.RerenderFailedNoDetail" = "Tidak dapat merender ulang video. Editan Anda masih di sini — coba lagi.";
+"EZMusicVideo.EditNoVideoToEdit" = "Belum ada video musik dengan log adegan di obrolan ini untuk diedit.";
+"EZMusicVideo.EditCutOutOfRange" = "Video itu memiliki %ld potongan, jadi potongan %ld tidak ada.";
+"EZMusicVideo.EditNoLyricMatch" = "Tidak ada potongan di video itu yang liriknya mengandung \"%@\".";
+"EZMusicVideo.EditNoCutNamed" = "Tidak ada potongan yang disebutkan untuk pengeditan adegan.";
+"EZMusicVideo.EditNoReplacementNamed" = "Tidak ada gambar pengganti atau prompt adegan yang disebutkan untuk pengeditan.";
+"EZAttachMenu.CopyingVideo" = "[Sistem: Menyalin video…]";
+"EZAttachMenu.VideoCouldNotRead" = "[Sistem: Tidak dapat membaca video itu]";
+"EZAttachMenu.VideoCouldNotSave" = "[Sistem: Tidak dapat menyimpan video itu]";
 
 "EZTTSEdit.SaveEdits" = "Simpan editan";
 "EZTTSEdit.SaveAsNew" = "Simpan sebagai Baru";

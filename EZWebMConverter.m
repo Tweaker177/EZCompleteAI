@@ -2,6 +2,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <CoreMedia/CoreMedia.h>
+#include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
 
@@ -135,6 +136,9 @@ typedef struct {
     BOOL groupHasBlock;
     int64_t groupDiscardPadding;
     BOOL groupHasDiscardPadding;
+    // Set when the packet array cannot grow: conversion must fail
+    // rather than silently drop packets and report success.
+    BOOL appendFailed;
     BOOL sawEBMLHeader;
     char docType[16];
 } EZWebMDemux;
@@ -143,8 +147,16 @@ static void EZWebMAppendPacket(EZWebMDemux *demux, uint64_t offset,
                                uint32_t size, uint64_t trackNumber) {
     if (demux->packetCount == demux->packetCapacity) {
         NSUInteger capacity = demux->packetCapacity ? demux->packetCapacity * 2 : 1024;
+        if (capacity < demux->packetCapacity ||
+            capacity > SIZE_MAX / sizeof(EZWebMPacket)) {
+            demux->appendFailed = YES;
+            return;
+        }
         EZWebMPacket *grown = realloc(demux->packets, capacity * sizeof(EZWebMPacket));
-        if (!grown) return;
+        if (!grown) {
+            demux->appendFailed = YES;
+            return;
+        }
         demux->packets = grown;
         demux->packetCapacity = capacity;
     }
@@ -159,6 +171,7 @@ static void EZWebMAppendPacket(EZWebMDemux *demux, uint64_t offset,
 // records each frame's byte range. Frame data is never copied here;
 // ranges point into the memory-mapped source.
 static void EZWebMParseBlock(EZWebMDemux *demux, uint64_t pos, uint64_t end) {
+    if (demux->appendFailed) return;
     EZEBMLReader reader = demux->reader;
     uint64_t trackNumber = 0;
     BOOL unknown = NO;
@@ -181,6 +194,12 @@ static void EZWebMParseBlock(EZWebMDemux *demux, uint64_t pos, uint64_t end) {
     uint64_t sizes[256];
     if (frameCount > 256) return;
     uint64_t knownTotal = 0;
+    // Every laced size is capped against the bytes actually left
+    // in the block as it is read. Without the cap, crafted EBML
+    // deltas accumulate knownTotal past 2^64, the wrap defeats
+    // the cursor + knownTotal > end check below, and the packet
+    // ranges handed to the decoder point outside the file. The
+    // cap also keeps each size inside the packet record's uint32.
     if (lacing == 1) { // Xiph lacing
         for (NSUInteger i = 0; i + 1 < frameCount; i++) {
             uint64_t size = 0;
@@ -189,6 +208,9 @@ static void EZWebMParseBlock(EZWebMDemux *demux, uint64_t pos, uint64_t end) {
                 if (cursor >= end) return;
                 byte = reader.bytes[cursor++];
                 size += byte;
+                if (knownTotal > end - cursor ||
+                    size > (end - cursor) - knownTotal ||
+                    size > UINT32_MAX) return;
             }
             sizes[i] = size;
             knownTotal += size;
@@ -196,12 +218,14 @@ static void EZWebMParseBlock(EZWebMDemux *demux, uint64_t pos, uint64_t end) {
     } else if (lacing == 2) { // fixed-size lacing
         if (end <= cursor) return;
         uint64_t each = (end - cursor) / frameCount;
+        if (each > UINT32_MAX) return;
         for (NSUInteger i = 0; i < frameCount; i++) sizes[i] = each;
         knownTotal = each * (frameCount - 1);
     } else { // EBML lacing: first size unsigned, the rest signed deltas
         uint64_t size = 0;
         BOOL sizeUnknown = NO;
         if (!EZEBMLReadSize(reader, cursor, end, &size, &sizeUnknown, &cursor) || sizeUnknown) return;
+        if (size > end - cursor || size > UINT32_MAX) return;
         sizes[0] = size;
         knownTotal = size;
         for (NSUInteger i = 1; i + 1 < frameCount; i++) {
@@ -218,11 +242,14 @@ static void EZWebMParseBlock(EZWebMDemux *demux, uint64_t pos, uint64_t end) {
             int64_t delta = (int64_t)raw - bias;
             int64_t next = (int64_t)sizes[i - 1] + delta;
             if (next < 0) return;
+            if (knownTotal > end - cursor ||
+                (uint64_t)next > (end - cursor) - knownTotal ||
+                (uint64_t)next > UINT32_MAX) return;
             sizes[i] = (uint64_t)next;
             knownTotal += sizes[i];
         }
     }
-    if (cursor + knownTotal > end) return;
+    if (knownTotal > end - cursor) return;
     sizes[frameCount - 1] = end - cursor - knownTotal;
     for (NSUInteger i = 0; i < frameCount; i++) {
         if (sizes[i] > 0) {
@@ -250,7 +277,7 @@ static void EZWebMParseRange(EZWebMDemux *demux, uint64_t start, uint64_t end, i
     if (depth > 8) return;
     EZEBMLReader reader = demux->reader;
     uint64_t pos = start;
-    while (pos < end) {
+    while (pos < end && !demux->appendFailed) {
         uint32_t elementID = 0;
         uint64_t afterID = 0;
         if (!EZEBMLReadID(reader, pos, end, &elementID, &afterID)) return;
@@ -486,6 +513,13 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
     NSMutableArray<NSMutableDictionary *> *tracks = [NSMutableArray array];
     demux.tracks = tracks;
     EZWebMParseRange(&demux, 0, data.length, 0);
+    if (demux.appendFailed) {
+        free(demux.packets);
+        *error = [self converterError:EZWebMConverterErrorDecodeFailed
+                              message:@"That WebM file is too large to convert on this device."
+                                codec:nil];
+        return NO;
+    }
 
     BOOL isWebM = demux.sawEBMLHeader &&
         (strcmp(demux.docType, "webm") == 0 ||
@@ -536,13 +570,23 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
         if (!channels) channels = head[9];
         preSkip = (uint32_t)head[10] | ((uint32_t)head[11] << 8);
         int16_t gainQ78 = (int16_t)((uint16_t)head[16] | ((uint16_t)head[17] << 8));
-        gain = pow(10.0, (gainQ78 / 256.0) / 20.0);
+        // The Q7.8 field spans about -128...+128 dB; the top of
+        // that range is a multiplier in the millions and would
+        // overflow the float PCM. Clamp to a sane playback range.
+        double gainDecibels = gainQ78 / 256.0;
+        if (gainDecibels < -60.0) gainDecibels = -60.0;
+        if (gainDecibels > 24.0) gainDecibels = 24.0;
+        gain = pow(10.0, gainDecibels / 20.0);
     }
     if (!channels) channels = 1;
     uint64_t codecDelay = [opusTrack[@"codecDelay"] unsignedLongLongValue];
     if (codecDelay) {
         // CodecDelay is nanoseconds of encoder delay to trim.
-        preSkip = (uint32_t)llround((double)codecDelay * 48000.0 / 1.0e9);
+        // Clamp in double first: a crafted delay near 2^64 ns
+        // would wrap the uint32 frame count to a small value.
+        double delayFrames = (double)codecDelay * 48000.0 / 1.0e9;
+        if (delayFrames > (double)UINT32_MAX) delayFrames = (double)UINT32_MAX;
+        preSkip = (uint32_t)llround(delayFrames);
     }
     if (channels > 2) {
         free(demux.packets);
@@ -566,8 +610,14 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
                               message:@"That WebM file has no audio data." codec:nil];
         return NO;
     }
-    uint32_t discardFrames = discardNanoseconds > 0
-        ? (uint32_t)llround((double)discardNanoseconds * 48000.0 / 1.0e9) : 0;
+    // Same clamp as CodecDelay: DiscardPadding is file-controlled
+    // and its frame count must not wrap the uint32 cast.
+    double discardFrameCount = discardNanoseconds > 0
+        ? (double)discardNanoseconds * 48000.0 / 1.0e9 : 0;
+    if (discardFrameCount > (double)UINT32_MAX) {
+        discardFrameCount = (double)UINT32_MAX;
+    }
+    uint32_t discardFrames = (uint32_t)llround(discardFrameCount);
 
     // System Opus decoder: raw packets in, interleaved float PCM
     // out at the Opus native 48 kHz.
@@ -638,8 +688,16 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
     // (known only from the last block) can still cut the tail, and
     // trim the encoder pre-skip off the head as it streams.
     NSMutableData *delayLine = [NSMutableData data];
+    // Read offset into delayLine: flushed frames are skipped by
+    // advancing the offset instead of memmoving the whole
+    // one-second buffer on every packet. The buffer is compacted
+    // only once the offset passes half its length, so the copy
+    // cost stays proportional to the audio written. The delay
+    // and end-trim semantics are unchanged: the live region is
+    // always delayLine[delayOffset...].
+    __block NSUInteger delayOffset = 0;
     const NSUInteger delayCapacityFrames = 48000;
-    uint64_t framesWritten = 0;
+    __block uint64_t framesWritten = 0;
     __block uint32_t skipRemaining = preSkip;
     __block BOOL writeFailed = NO;
     __block BOOL cancelled = NO;
@@ -666,13 +724,21 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
             [delayLine appendBytes:samples length:byteCount];
         }
         NSUInteger frameBytes = channels * sizeof(float);
-        NSUInteger bufferedFrames = delayLine.length / frameBytes;
+        NSUInteger bufferedFrames = (delayLine.length - delayOffset) / frameBytes;
         if (bufferedFrames <= delayCapacityFrames) return YES;
         NSUInteger flushFrames = bufferedFrames - delayCapacityFrames;
         NSData *chunk = [delayLine subdataWithRange:
-            NSMakeRange(0, flushFrames * frameBytes)];
-        [delayLine replaceBytesInRange:NSMakeRange(0, flushFrames * frameBytes)
-                             withBytes:NULL length:0];
+            NSMakeRange(delayOffset, flushFrames * frameBytes)];
+        delayOffset += flushFrames * frameBytes;
+        if (delayOffset * 2 >= delayLine.length) {
+            if (delayOffset == delayLine.length) {
+                delayLine.length = 0;
+            } else {
+                [delayLine replaceBytesInRange:NSMakeRange(0, delayOffset)
+                                     withBytes:NULL length:0];
+            }
+            delayOffset = 0;
+        }
         return [self writePCMChunk:chunk frames:flushFrames channels:channels
                 formatDescription:formatDescription writer:writer
                        writerInput:writerInput framesWritten:&framesWritten
@@ -689,9 +755,17 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
         EZWebMPacket *packet = &demux.packets[i];
         if (packet->trackNumber != trackNumber) continue;
         if (shouldCancel && shouldCancel()) { cancelled = YES; break; }
+        // Bounds first: EZOpusPacketFrames dereferences the
+        // packet's first bytes, so an out-of-range packet must
+        // be rejected before it is ever pointed at.
+        if (packet->offset > demux.reader.length ||
+            packet->size > demux.reader.length - packet->offset) {
+            decodeOK = NO;
+            break;
+        }
         const uint8_t *packetBytes = demux.reader.bytes + packet->offset;
         uint32_t packetFrames = EZOpusPacketFrames(packetBytes, packet->size);
-        if (!packetFrames || packet->offset + packet->size > demux.reader.length) {
+        if (!packetFrames) {
             decodeOK = NO;
             break;
         }
@@ -759,12 +833,12 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
     if (decodeOK && !cancelled) {
         // Trim end padding from the delay line, then write the rest.
         NSUInteger frameBytes = channels * sizeof(float);
-        NSUInteger bufferedFrames = delayLine.length / frameBytes;
+        NSUInteger bufferedFrames = (delayLine.length - delayOffset) / frameBytes;
         NSUInteger trim = MIN((NSUInteger)discardFrames, bufferedFrames);
         NSUInteger finalFrames = bufferedFrames - trim;
         if (finalFrames) {
             NSData *chunk = [delayLine subdataWithRange:
-                NSMakeRange(0, finalFrames * frameBytes)];
+                NSMakeRange(delayOffset, finalFrames * frameBytes)];
             if (![self writePCMChunk:chunk frames:finalFrames channels:channels
                   formatDescription:formatDescription writer:writer
                          writerInput:writerInput framesWritten:&framesWritten

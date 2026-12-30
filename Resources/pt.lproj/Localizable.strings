@@ -3095,6 +3095,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "Descreva a nova cena para este momento da letra…";
 "EZMusicVideo.GeneratingScene" = "Gerando sua nova cena…";
 "EZMusicVideo.SceneReplaced" = "Cena substituída. Toque em Renderizar o vídeo novamente para reconstruir o vídeo com suas alterações.";
+"EZMusicVideo.GenerationOptedOutEdit" = "[Sistema: Você pediu para não gerar novas imagens, então não gerei uma nova cena. Escolha uma imagem existente da sua galeria ou de Arquivos para esse corte, ou peça de novo sem esse limite.]";
+"EZMusicVideo.EditAlreadyWorking" = "[Sistema: Já estou trabalhando em uma edição de cena deste vídeo. Espere terminar e depois peça a próxima alteração.]";
+"EZMusicVideo.DiscardEditsTitle" = "Descartar suas edições de cena?";
+"EZMusicVideo.DiscardEditsMessage" = "Você tem edições de cena que ainda não foram renderizadas de novo. Fechar agora as perde, incluindo cenas geradas.";
+"EZMusicVideo.KeepEditing" = "Continuar editando";
+"EZMusicVideo.DiscardEdits" = "Descartar edições";
+"EZMusicVideo.CopyingScene" = "Copiando seu arquivo de cena…";
+"EZMusicVideo.SceneCopyFailed" = "Não foi possível copiar esse arquivo para sua galeria. Tente escolhê-lo de novo.";
+"EZMusicVideo.RerenderFailedNoDetail" = "Não foi possível renderizar o vídeo de novo. Suas edições continuam aqui — tente de novo.";
+"EZMusicVideo.EditNoVideoToEdit" = "Ainda não há um videoclipe com registro de cenas neste chat para editar.";
+"EZMusicVideo.EditCutOutOfRange" = "Esse vídeo tem %ld cortes, então o corte %ld não existe.";
+"EZMusicVideo.EditNoLyricMatch" = "Nenhum corte desse vídeo tem letra contendo \"%@\".";
+"EZMusicVideo.EditNoCutNamed" = "Nenhum corte foi indicado para a edição de cena.";
+"EZMusicVideo.EditNoReplacementNamed" = "Nenhuma imagem de substituição ou descrição de cena foi indicada para a edição.";
+"EZAttachMenu.CopyingVideo" = "[Sistema: Copiando vídeo…]";
+"EZAttachMenu.VideoCouldNotRead" = "[Sistema: Não foi possível ler esse vídeo]";
+"EZAttachMenu.VideoCouldNotSave" = "[Sistema: Não foi possível salvar esse vídeo]";
 
 "EZTTSEdit.SaveEdits" = "Salvar edições";
 "EZTTSEdit.SaveAsNew" = "Salvar como novo";

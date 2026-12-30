@@ -3095,6 +3095,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "Décrivez la nouvelle scène pour ce moment des paroles…";
 "EZMusicVideo.GeneratingScene" = "Génération de votre nouvelle scène…";
 "EZMusicVideo.SceneReplaced" = "Scène remplacée. Touchez Relancer le rendu vidéo pour reconstruire la vidéo avec vos modifications.";
+"EZMusicVideo.GenerationOptedOutEdit" = "[Système : Vous avez demandé de ne pas générer de nouvelles images, je n'ai donc pas généré de nouvelle scène. Choisissez une image existante de votre galerie ou de Fichiers pour ce plan, ou redemandez sans cette limite.]";
+"EZMusicVideo.EditAlreadyWorking" = "[Système : Je travaille déjà sur une modification de scène pour cette vidéo. Attendez qu'elle se termine, puis demandez le changement suivant.]";
+"EZMusicVideo.DiscardEditsTitle" = "Abandonner vos modifications de scène ?";
+"EZMusicVideo.DiscardEditsMessage" = "Vous avez des modifications de scène qui n'ont pas encore été re-rendues. Fermer maintenant les perd, y compris les scènes générées.";
+"EZMusicVideo.KeepEditing" = "Continuer à modifier";
+"EZMusicVideo.DiscardEdits" = "Abandonner les modifications";
+"EZMusicVideo.CopyingScene" = "Copie de votre fichier de scène…";
+"EZMusicVideo.SceneCopyFailed" = "Impossible de copier ce fichier dans votre galerie. Essayez de le choisir à nouveau.";
+"EZMusicVideo.RerenderFailedNoDetail" = "Impossible de re-rendre la vidéo. Vos modifications sont toujours là — réessayez.";
+"EZMusicVideo.EditNoVideoToEdit" = "Il n'y a pas encore de clip musical avec journal de scènes dans cette conversation à modifier.";
+"EZMusicVideo.EditCutOutOfRange" = "Cette vidéo compte %ld plans, le plan %ld n'existe donc pas.";
+"EZMusicVideo.EditNoLyricMatch" = "Aucun plan de cette vidéo n'a de parole contenant \"%@\".";
+"EZMusicVideo.EditNoCutNamed" = "Aucun plan n'a été indiqué pour la modification de scène.";
+"EZMusicVideo.EditNoReplacementNamed" = "Aucune image de remplacement ni description de scène n'a été indiquée pour la modification.";
+"EZAttachMenu.CopyingVideo" = "[Système : Copie de la vidéo…]";
+"EZAttachMenu.VideoCouldNotRead" = "[Système : Impossible de lire cette vidéo]";
+"EZAttachMenu.VideoCouldNotSave" = "[Système : Impossible d'enregistrer cette vidéo]";
 
 "EZTTSEdit.SaveEdits" = "Enregistrer les modifications";
 "EZTTSEdit.SaveAsNew" = "Enregistrer comme nouveau";

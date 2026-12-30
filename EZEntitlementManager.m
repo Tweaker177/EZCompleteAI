@@ -85,6 +85,13 @@ static NSString *const kEZHasEverPurchasedAccountKey =
                                kind:(EZExportKind *)kind
                              edited:(BOOL *)edited
                            duration:(double *)duration;
+- (NSMutableDictionary<NSString *, NSMutableDictionary *> *)
+    ez_manifestClassificationByFilename;
+- (BOOL)ez_lookupManifestFilename:(NSString *)filename
+             inClassification:(NSDictionary<NSString *, NSMutableDictionary *> *)byFilename
+                             kind:(EZExportKind *)kind
+                           edited:(BOOL *)edited
+                         duration:(double *)duration;
 @end
 
 @implementation EZEntitlementManager
@@ -791,48 +798,93 @@ static NSString *const kEZHasEverPurchasedAccountKey =
 /// folder — above all the trash, where the path alone no longer
 /// says the file was gated content. A file matching no manifest is
 /// the user's own and exports freely.
+- (NSMutableDictionary<NSString *, NSMutableDictionary *> *)
+    ez_manifestClassificationByFilename {
+    // One pass over the manifests, filename -> classification, so a
+    // trash folder's children are dictionary lookups instead of each
+    // rescanning every TTS clip, sound, and song (with a URL built
+    // per song) on the main thread. Priority and tie-breaking match
+    // the old per-file scan exactly: TTS before sound before music,
+    // and within a kind the first (newest) entry with a filename
+    // wins, so later entries only fill filenames still absent. The
+    // edited flag is deliberately not resolved here — it can touch
+    // the filesystem — only the inputs it needs are carried, and the
+    // lookup resolves and memoizes it for filenames actually asked.
+    NSMutableDictionary<NSString *, NSMutableDictionary *> *byFilename =
+        [NSMutableDictionary dictionary];
+    NSURL *ttsRoot = [EZTTSLibraryManager sharedManager].libraryRootURL;
+    for (EZTTSManifestEntry *candidate in
+             [[EZTTSLibraryManager sharedManager] allClipsSortedByDateDescending]) {
+        if (!candidate.filename.length || byFilename[candidate.filename]) continue;
+        NSMutableDictionary *hit = [@{
+            @"kind": @(EZExportKindTTS),
+            @"duration": @(candidate.duration),
+        } mutableCopy];
+        if (candidate.metadata) hit[@"metadata"] = candidate.metadata;
+        if (candidate.provider) hit[@"provider"] = candidate.provider;
+        if (candidate.uuid) hit[@"uuid"] = candidate.uuid;
+        if (ttsRoot) hit[@"libraryRootURL"] = ttsRoot;
+        byFilename[candidate.filename] = hit;
+    }
+    NSURL *soundRoot = [EZSoundLibraryManager sharedManager].libraryRootURL;
+    for (EZSoundManifestEntry *candidate in
+             [[EZSoundLibraryManager sharedManager] allSoundsSortedByDateDescending]) {
+        if (!candidate.filename.length || byFilename[candidate.filename]) continue;
+        NSMutableDictionary *hit = [@{
+            @"kind": @(EZExportKindSound),
+            @"duration": @(candidate.duration),
+        } mutableCopy];
+        if (candidate.metadata) hit[@"metadata"] = candidate.metadata;
+        if (candidate.provider) hit[@"provider"] = candidate.provider;
+        if (candidate.uuid) hit[@"uuid"] = candidate.uuid;
+        if (soundRoot) hit[@"libraryRootURL"] = soundRoot;
+        byFilename[candidate.filename] = hit;
+    }
+    EZMusicLibraryManager *music = [EZMusicLibraryManager sharedManager];
+    for (NSString *entryID in [music localSongEntryIDs]) {
+        NSString *filename = [music localSongURLForEntryID:entryID].lastPathComponent;
+        if (!filename.length || byFilename[filename]) continue;
+        byFilename[filename] = [@{
+            @"kind": @(EZExportKindMusic),
+            @"duration": @0,
+        } mutableCopy];
+    }
+    return byFilename;
+}
+
+- (BOOL)ez_lookupManifestFilename:(NSString *)filename
+             inClassification:(NSDictionary<NSString *, NSMutableDictionary *> *)byFilename
+                             kind:(EZExportKind *)kind
+                           edited:(BOOL *)edited
+                         duration:(double *)duration {
+    if (!filename.length) return NO;
+    NSMutableDictionary *hit = byFilename[filename];
+    if (!hit) return NO;
+    *kind = (EZExportKind)[hit[@"kind"] integerValue];
+    NSNumber *editedValue = hit[@"edited"];
+    if (editedValue) {
+        *edited = [editedValue boolValue];
+    } else {
+        *edited = [EZEntitlementManager
+            exportEntryIsEditedWithMetadata:hit[@"metadata"]
+                                   provider:hit[@"provider"]
+                                       uuid:hit[@"uuid"]
+                             libraryRootURL:hit[@"libraryRootURL"]];
+        hit[@"edited"] = @(*edited);
+    }
+    *duration = [hit[@"duration"] doubleValue];
+    return YES;
+}
+
 - (BOOL)ez_classifyManifestFilename:(NSString *)filename
                                kind:(EZExportKind *)kind
                              edited:(BOOL *)edited
                            duration:(double *)duration {
-    if (!filename.length) return NO;
-    for (EZTTSManifestEntry *candidate in
-             [[EZTTSLibraryManager sharedManager] allClipsSortedByDateDescending]) {
-        if ([candidate.filename isEqualToString:filename]) {
-            *kind = EZExportKindTTS;
-            *edited = [EZEntitlementManager
-                exportEntryIsEditedWithMetadata:candidate.metadata
-                                       provider:candidate.provider
-                                           uuid:candidate.uuid
-                                 libraryRootURL:[EZTTSLibraryManager sharedManager].libraryRootURL];
-            *duration = candidate.duration;
-            return YES;
-        }
-    }
-    for (EZSoundManifestEntry *candidate in
-             [[EZSoundLibraryManager sharedManager] allSoundsSortedByDateDescending]) {
-        if ([candidate.filename isEqualToString:filename]) {
-            *kind = EZExportKindSound;
-            *edited = [EZEntitlementManager
-                exportEntryIsEditedWithMetadata:candidate.metadata
-                                       provider:candidate.provider
-                                           uuid:candidate.uuid
-                                 libraryRootURL:[EZSoundLibraryManager sharedManager].libraryRootURL];
-            *duration = candidate.duration;
-            return YES;
-        }
-    }
-    EZMusicLibraryManager *music = [EZMusicLibraryManager sharedManager];
-    for (NSString *entryID in [music localSongEntryIDs]) {
-        NSURL *songURL = [music localSongURLForEntryID:entryID];
-        if ([songURL.lastPathComponent isEqualToString:filename]) {
-            *kind = EZExportKindMusic;
-            *edited = NO;
-            *duration = 0;
-            return YES;
-        }
-    }
-    return NO;
+    return [self ez_lookupManifestFilename:filename
+                        inClassification:[self ez_manifestClassificationByFilename]
+                                      kind:kind
+                                    edited:edited
+                                  duration:duration];
 }
 
 - (BOOL)requireExportGateForFileURLs:(NSArray<NSURL *> *)urls
@@ -848,6 +900,9 @@ static NSString *const kEZHasEverPurchasedAccountKey =
     // multi-share gates the whole share; a lone short unedited TTS
     // clip still goes through the (free) server decision.
     BOOL found = NO, foundRequiresPurchase = NO;
+    // Built on the first trash item and reused for every trash child
+    // in this call; a share with no trash never pays for it.
+    NSMutableDictionary<NSString *, NSMutableDictionary *> *manifestByFilename = nil;
     EZExportKind kind = EZExportKindSound;
     BOOL edited = NO;
     double duration = 0;
@@ -878,6 +933,8 @@ static NSString *const kEZHasEverPurchasedAccountKey =
             // Provenance by manifest filename. A trashed folder is
             // gated when anything inside it is a library entry.
             BOOL matched = NO;
+            if (!manifestByFilename)
+                manifestByFilename = [self ez_manifestClassificationByFilename];
             if (isDirectory) {
                 NSDirectoryEnumerator<NSURL *> *walk =
                     [[NSFileManager defaultManager]
@@ -890,10 +947,11 @@ static NSString *const kEZHasEverPurchasedAccountKey =
                             child.pathExtension.lowercaseString]) continue;
                     EZExportKind childKind = EZExportKindSound;
                     double childDuration = 0;
-                    if ([self ez_classifyManifestFilename:child.lastPathComponent
-                                                     kind:&childKind
-                                                   edited:&itemEdited
-                                                 duration:&childDuration]) {
+                    if ([self ez_lookupManifestFilename:child.lastPathComponent
+                                       inClassification:manifestByFilename
+                                                   kind:&childKind
+                                                 edited:&itemEdited
+                                               duration:&childDuration]) {
                         matched = YES;
                         itemKind = childKind;
                         itemEdited = YES; // a folder exports everything in it
@@ -902,10 +960,11 @@ static NSString *const kEZHasEverPurchasedAccountKey =
                     }
                 }
             } else {
-                matched = [self ez_classifyManifestFilename:url.lastPathComponent
-                                                       kind:&itemKind
-                                                     edited:&itemEdited
-                                                   duration:&itemDuration];
+                matched = [self ez_lookupManifestFilename:url.lastPathComponent
+                                         inClassification:manifestByFilename
+                                                     kind:&itemKind
+                                                   edited:&itemEdited
+                                                 duration:&itemDuration];
             }
             if (!matched) continue;
         }

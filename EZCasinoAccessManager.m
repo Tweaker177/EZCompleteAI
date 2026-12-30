@@ -82,6 +82,10 @@
 // later callers join it instead of firing their own request.
 static BOOL EZCasinoAllowedThisSession = NO;
 static NSMutableArray<void (^)(BOOL)> *EZCasinoPendingCompletions = nil;
+// Presenter for each pending completion, parallel to the completions
+// array. Retained for the length of the check so identity comparison
+// cannot be fooled by a deallocated presenter's address being reused.
+static NSMutableArray<UIViewController *> *EZCasinoPendingPresenters = nil;
 static __weak UIViewController *EZCasinoPendingPresenter = nil;
 static __weak UIView *EZCasinoCheckingView = nil;
 
@@ -134,6 +138,7 @@ static __weak UIView *EZCasinoCheckingView = nil;
     NSArray<void (^)(BOOL)> *completions = [EZCasinoPendingCompletions copy];
     UIViewController *presenter = EZCasinoPendingPresenter;
     EZCasinoPendingCompletions = nil;
+    EZCasinoPendingPresenters = nil;
     EZCasinoPendingPresenter = nil;
     if (!allowed && presentCard) {
         UIViewController *host = [self topmostFrom:presenter];
@@ -155,10 +160,22 @@ static __weak UIView *EZCasinoCheckingView = nil;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (EZCasinoAllowedThisSession) { completion(YES); return; }
         if (EZCasinoPendingCompletions) {
+            // The checking pill is touch-transparent, so extra taps
+            // land here while a check runs. A presenter that is
+            // already waiting gets no second completion: its first
+            // one performs the entry, and a duplicate would push a
+            // second copy of the destination on top of it. A
+            // different presenter still queues and fires normally.
+            for (UIViewController *pending in EZCasinoPendingPresenters) {
+                if (pending == presenter) return;
+            }
             [EZCasinoPendingCompletions addObject:[completion copy]];
+            if (presenter) [EZCasinoPendingPresenters addObject:presenter];
             return;
         }
         EZCasinoPendingCompletions = [NSMutableArray arrayWithObject:[completion copy]];
+        EZCasinoPendingPresenters = [NSMutableArray array];
+        if (presenter) [EZCasinoPendingPresenters addObject:presenter];
         EZCasinoPendingPresenter = presenter;
         [self showCheckingFromPresenter:presenter];
         [self performCheckRetried:NO];

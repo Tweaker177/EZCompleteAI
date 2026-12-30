@@ -3108,6 +3108,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "描述這個歌詞時刻的新場景…";
 "EZMusicVideo.GeneratingScene" = "正在產生您的新場景…";
 "EZMusicVideo.SceneReplaced" = "場景已取代。點按「重新算繪影片」以使用您的變更重新製作影片。";
+"EZMusicVideo.GenerationOptedOutEdit" = "[系統：你要求不要生成新圖片，所以我沒有生成新場景。為那個鏡頭從你的圖庫或檔案中選一張現有圖片，或去掉該限制再請求。]";
+"EZMusicVideo.EditAlreadyWorking" = "[系統：我已經在處理這個影片的場景編輯。等它完成後再請求下一處更改。]";
+"EZMusicVideo.DiscardEditsTitle" = "放棄你的場景編輯？";
+"EZMusicVideo.DiscardEditsMessage" = "你有尚未重新算繪的場景編輯。現在關閉會遺失它們，包括已生成的場景。";
+"EZMusicVideo.KeepEditing" = "繼續編輯";
+"EZMusicVideo.DiscardEdits" = "放棄編輯";
+"EZMusicVideo.CopyingScene" = "正在複製你的場景檔案…";
+"EZMusicVideo.SceneCopyFailed" = "無法將該檔案複製到你的圖庫。請重新選擇。";
+"EZMusicVideo.RerenderFailedNoDetail" = "無法重新算繪影片。你的編輯還在——請重試。";
+"EZMusicVideo.EditNoVideoToEdit" = "此聊天中還沒有帶場景記錄可編輯的音樂影片。";
+"EZMusicVideo.EditCutOutOfRange" = "該影片有 %ld 個鏡頭，所以鏡頭 %ld 不存在。";
+"EZMusicVideo.EditNoLyricMatch" = "該影片沒有任何鏡頭的歌詞包含 \"%@\"。";
+"EZMusicVideo.EditNoCutNamed" = "沒有為場景編輯指定鏡頭。";
+"EZMusicVideo.EditNoReplacementNamed" = "沒有為編輯指定替換圖片或場景提示。";
+"EZAttachMenu.CopyingVideo" = "[系統：正在複製影片…]";
+"EZAttachMenu.VideoCouldNotRead" = "[系統：無法讀取該影片]";
+"EZAttachMenu.VideoCouldNotSave" = "[系統：無法儲存該影片]";
 
 "EZTTSEdit.SaveEdits" = "儲存編輯";
 "EZTTSEdit.SaveAsNew" = "另存為新檔案";

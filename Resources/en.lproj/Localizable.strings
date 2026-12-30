@@ -3109,6 +3109,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "Describe the new scene for this lyric moment…";
 "EZMusicVideo.GeneratingScene" = "Generating your new scene…";
 "EZMusicVideo.SceneReplaced" = "Scene replaced. Tap Re-render Video to rebuild the video with your changes.";
+"EZMusicVideo.GenerationOptedOutEdit" = "[System: You asked not to generate new images, so I didn't generate a new scene. Pick an existing image from your gallery or Files for that cut, or ask again without that limit.]";
+"EZMusicVideo.EditAlreadyWorking" = "[System: I'm already working on a scene edit for this video. Wait for it to finish, then ask for the next change.]";
+"EZMusicVideo.DiscardEditsTitle" = "Discard your scene edits?";
+"EZMusicVideo.DiscardEditsMessage" = "You have scene edits that haven't been re-rendered yet. Closing now loses them, including any generated scenes.";
+"EZMusicVideo.KeepEditing" = "Keep Editing";
+"EZMusicVideo.DiscardEdits" = "Discard Edits";
+"EZMusicVideo.CopyingScene" = "Copying your scene file…";
+"EZMusicVideo.SceneCopyFailed" = "Couldn't copy that file into your gallery. Try choosing it again.";
+"EZMusicVideo.RerenderFailedNoDetail" = "Couldn't re-render the video. Your edits are still here — try again.";
+"EZMusicVideo.EditNoVideoToEdit" = "There is no music video with a scene log in this chat to edit yet.";
+"EZMusicVideo.EditCutOutOfRange" = "That video has %ld cuts, so cut %ld does not exist.";
+"EZMusicVideo.EditNoLyricMatch" = "No cut in that video has a lyric containing \"%@\".";
+"EZMusicVideo.EditNoCutNamed" = "No cut was named for the scene edit.";
+"EZMusicVideo.EditNoReplacementNamed" = "No replacement image or scene prompt was named for the edit.";
+"EZAttachMenu.CopyingVideo" = "[System: Copying video…]";
+"EZAttachMenu.VideoCouldNotRead" = "[System: Could not read that video]";
+"EZAttachMenu.VideoCouldNotSave" = "[System: Could not save that video]";
 
 "EZTTSEdit.SaveEdits" = "Save edits";
 "EZTTSEdit.SaveAsNew" = "Save as New";
