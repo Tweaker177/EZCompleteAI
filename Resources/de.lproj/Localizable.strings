@@ -3084,29 +3084,6 @@
 "EZTTSEdit.BackgroundAudio" = "HINTERGRUNDAUDIO";
 "EZTTSEdit.OK" = "OK";
 
-/* Drip Manager (weekly annual drip, early release) */
-"EZCoinStore.Drip.Title" = "Auszahlungs-Manager";
-"EZCoinStore.Drip.NextFormat" = "Nächste Auszahlung: %@ Münzen am %@";
-"EZCoinStore.Drip.WeeklyFormat" = "%@ Münzen pro Woche";
-"EZCoinStore.Drip.RemainingFormat" = "%@ Münzen übrig";
-"EZCoinStore.Drip.EarlyFormat" = "Vorzeitige Auszahlung verfügbar: %ld von 4 Wochen";
-"EZCoinStore.Drip.NoneEarlyFormat" = "Keine weiteren vorzeitigen Auszahlungen. Nächste Auszahlung am %@.";
-"EZCoinStore.Drip.GetDripNow" = "Jetzt auszahlen";
-"EZCoinStore.Drip.ReleasedFormat" = "%@ Münzen ausgezahlt. Neuer Stand: %@";
-"EZCoinStore.Drip.NoDrip" = "Keine aktive jährliche Auszahlung auf diesem Konto.";
-"EZCoinStore.Drip.Complete" = "Alle Auszahlungen erfolgt.";
-"EZCoinStore.Drip.Error" = "Auszahlung fehlgeschlagen. Bitte erneut versuchen.";
-"EZCoinStore.Drip.PreviewLabel" = "Vorschau — keine Coins bewegen sich";
-"EZCoinStore.Drip.MonthlyFormat" = "%@ Coins jeden Monat";
-"EZCoinStore.Drip.SimulatedFormat" = "Simuliert: %@ freigegeben • Guthaben %@";
-"EZCoinStore.Drip.Sooner" = "Coins früher erhalten?";
-"EZCoinStore.Drip.BackMonthly" = "Zurück zu monatlich";
-"EZCoinStore.Drip.ResetPreview" = "Vorschau zurücksetzen";
-"EZCoinStore.Drip.AutoReplenishFormat" = "Auto-Auffüllen: %@ (%ld%% der Gewinne)";
-"EZCoinStore.Drip.AutoOn" = "Ein";
-"EZCoinStore.Drip.AutoOff" = "Aus";
-"EZCoinStore.Drip.ReleasedPreviewFormat" = "Vorschau: %@ Coins freigegeben. Simuliertes Guthaben: %@";
-
 ".CompleteBundle" = "Komplettpaket";
 ".PdfManifestAudioAndImagesIn" = "PDF, Manifest, Audio und Bilder in einer .zip-Datei";
 ".TurnDetails" = "Details";

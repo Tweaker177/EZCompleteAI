@@ -3084,29 +3084,6 @@
 "EZTTSEdit.BackgroundAudio" = "الصوت في الخلفية";
 "EZTTSEdit.OK" = "حسنًا";
 
-/* Drip Manager (weekly annual drip, early release) */
-"EZCoinStore.Drip.Title" = "مدير الدفعات";
-"EZCoinStore.Drip.NextFormat" = "الدفعة التالية: %@ عملة في %@";
-"EZCoinStore.Drip.WeeklyFormat" = "%@ عملة كل أسبوع";
-"EZCoinStore.Drip.RemainingFormat" = "%@ عملة متبقية";
-"EZCoinStore.Drip.EarlyFormat" = "الإفراج المبكر متاح: %ld من 4 أسابيع";
-"EZCoinStore.Drip.NoneEarlyFormat" = "لا مزيد من الدفعات المبكرة الآن. الدفعة التالية في %@.";
-"EZCoinStore.Drip.GetDripNow" = "احصل على الدفعة الآن";
-"EZCoinStore.Drip.ReleasedFormat" = "تم إفراج %@ عملة. الرصيد الجديد: %@";
-"EZCoinStore.Drip.NoDrip" = "لا توجد دفعات سنوية نشطة في هذا الحساب.";
-"EZCoinStore.Drip.Complete" = "تم إفراج جميع الدفعات.";
-"EZCoinStore.Drip.Error" = "تعذر إفراج تلك الدفعة. حاول مرة أخرى.";
-"EZCoinStore.Drip.PreviewLabel" = "معاينة — لا تتحرك أي عملات";
-"EZCoinStore.Drip.MonthlyFormat" = "%@ عملة كل شهر";
-"EZCoinStore.Drip.SimulatedFormat" = "محاكاة: تم إصدار %@ • الرصيد %@";
-"EZCoinStore.Drip.Sooner" = "هل تريد عملاتك أبكر؟";
-"EZCoinStore.Drip.BackMonthly" = "العودة إلى الشهري";
-"EZCoinStore.Drip.ResetPreview" = "إعادة تعيين المعاينة";
-"EZCoinStore.Drip.AutoReplenishFormat" = "التجديد التلقائي: %@ (%ld%% من المكاسب)";
-"EZCoinStore.Drip.AutoOn" = "تشغيل";
-"EZCoinStore.Drip.AutoOff" = "إيقاف";
-"EZCoinStore.Drip.ReleasedPreviewFormat" = "تم إصدار %@ عملة في المعاينة. الرصيد المحاكى: %@";
-
 ".CompleteBundle" = "حزمة كاملة";
 ".PdfManifestAudioAndImagesIn" = "PDF والبيان والصوت والصور في ملف .zip واحد";
 ".TurnDetails" = "التفاصيل";
