@@ -483,7 +483,10 @@
 "EZPurchaseGate.Title" = "يلزم الشراء";
 "EZPurchaseGate.ViewStore" = "عرض المتجر";
 "EZPurchaseGate.DubbingExportMessage" = "تصدير الصوت والفيديو المدبلج ميزة مدفوعة. أي اشتراك يفتحها — اشترك اليوم مقابل 5 دولارات فقط.";
-"EZPurchaseGate.SoundExportMessage" = "التصدير من محرر الصوت ميزة مدفوعة. أي عملية شراء تفتحها.";
+"EZPurchaseGate.SoundExportMessage" = "تصدير الأصوات ميزة مدفوعة. أي عملية شراء تفتحها.";
+"EZPurchaseGate.EditedExportMessage" = "تصدير الصوت المعدَّل ميزة مدفوعة. أي عملية شراء تفتحها.";
+"EZPurchaseGate.LongTTSExportMessage" = "تصدير مقاطع تحويل النص إلى كلام الأطول من 15 ثانية ميزة مدفوعة. أي عملية شراء تفتحها. المقاطع غير المعدَّلة حتى 15 ثانية تُصدَّر مجانًا.";
+"EZPurchaseGate.ExportCheckFailedMessage" = "تعذّر التحقق من إمكانية التصدير. تحقق من اتصالك وحاول مرة أخرى.";
 "EZPurchaseGate.ChatExportMessage" = "تصدير المحادثات ميزة مدفوعة. أي عملية شراء تفتحها.";
 "EZMusic.Prompt.Title" = "نص الطلب";
 "EZMusic.Rename.Placeholder" = "عنوان الأغنية";
