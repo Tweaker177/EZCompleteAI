@@ -5222,7 +5222,35 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
             }];
             return;
         }
-        [self stopMusicRenderingOverlay]; self.musicVideoSourcePaths = nil;
+        [self stopMusicRenderingOverlay];
+        // Index the finished video like a chat music video: video first
+        // so Memories thumbnails it, sources behind it for filename
+        // search. Gallery edits already save their one memory this way.
+        {
+            NSArray<NSString *> *sources = self.musicVideoSourcePaths ?: @[];
+            NSString *token = [EZAuthManager shared].accessToken;
+            if (token.length && finalURL.path.length) {
+                NSMutableArray<NSString *> *attachments =
+                    [NSMutableArray arrayWithObject:finalURL.path];
+                for (NSString *source in sources) {
+                    if (source.length && ![attachments containsObject:source]) {
+                        [attachments addObject:source];
+                    }
+                }
+                NSString *prompt = [NSString stringWithFormat:
+                    @"Make a music video from %lu gallery item(s).",
+                    (unsigned long)sources.count];
+                NSString *answer = [NSString stringWithFormat:
+                    @"Created a music video in the gallery and saved it as %@.",
+                    finalURL.path.lastPathComponent ?: @"music-video.mp4"];
+                createMemoryFromCompletion(prompt, answer, token, nil, attachments,
+                ^(NSString *entry) {
+                    if (entry) EZLog(EZLogLevelInfo, @"MEMORY",
+                                     @"Saved gallery music-video memory");
+                });
+            }
+        }
+        self.musicVideoSourcePaths = nil;
         [self loadFilePaths];
         UIActivityViewController *share = [[UIActivityViewController alloc]
             initWithActivityItems:@[finalURL] applicationActivities:nil];
