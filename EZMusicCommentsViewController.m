@@ -263,7 +263,7 @@ static NSString *EZCommentsString(id value) {
 - (void)keyboardWillChange:(NSNotification *)note {
     BOOL show = [note.name isEqualToString:UIKeyboardWillShowNotification];
     CGRect frame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    CGFloat overlap = show ? MAX(0, CGRectGetMaxY(self.view.bounds) - CGRectGetMinY([self.view convertRect:frame fromView:nil])) : 0;
+    CGFloat overlap = show ? EZKeyboardOverlapInView(self.view, frame) : 0;
     // The composer sits on the safe area; only the part of the
     // keyboard above the home-indicator inset needs offsetting.
     self.composerBottom.constant = -MAX(0, overlap - self.view.safeAreaInsets.bottom);

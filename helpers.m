@@ -232,6 +232,34 @@ void EZInstallKeyboardDoneBar(id input) {
     [input setInputAccessoryView:bar];
 }
 
+static UIView *EZFindFirstResponder(UIView *view) {
+    if (view.isFirstResponder) return view;
+    for (UIView *subview in view.subviews) {
+        UIView *found = EZFindFirstResponder(subview);
+        if (found) return found;
+    }
+    return nil;
+}
+
+CGFloat EZKeyboardAccessoryHeight(UIView *view) {
+    UIView *root = view.window ?: view;
+    if (!root) return 0;
+    UIView *responder = EZFindFirstResponder(root);
+    if (![responder respondsToSelector:@selector(inputAccessoryView)]) return 0;
+    return CGRectGetHeight(responder.inputAccessoryView.bounds);
+}
+
+CGFloat EZKeyboardOverlapInView(UIView *view, CGRect keyboardFrameInWindow) {
+    if (!view) return 0;
+    CGRect keyboardInView = [view convertRect:keyboardFrameInWindow fromView:nil];
+    CGFloat overlap = MAX(0, CGRectGetMaxY(view.bounds) -
+                             CGRectGetMinY(keyboardInView));
+    if (overlap <= 0) return 0;
+    // The reported frame is the keyboard alone; the Done bar rides
+    // above it and covers whatever the lift leaves underneath.
+    return overlap + EZKeyboardAccessoryHeight(view);
+}
+
 // Maximum tokens to allow the main GPT model to read from an injected thread.
 // Higher values = more context but more cost and latency.
 static const NSInteger kTier4MaxTokens = 2000;

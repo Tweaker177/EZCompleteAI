@@ -62,6 +62,22 @@ BOOL EZActivatePlaybackAudioSession(NSError * _Nullable * _Nullable error);
 /// has an accessory view keeps it.
 void EZInstallKeyboardDoneBar(id _Nullable input);
 
+/// Height of the input accessory view (the Done bar) on whichever
+/// input is currently first responder in `view`'s window, or 0 when
+/// there is none. Keyboard notification frames report the keyboard
+/// itself; the accessory bar sits above that frame, so layout that
+/// lifts content by the reported frame alone leaves the bottom of
+/// the content covered by the bar.
+CGFloat EZKeyboardAccessoryHeight(UIView * _Nullable view);
+
+/// How much of `view`'s height the keyboard covers, counting the
+/// accessory bar above it. `keyboardFrameInWindow` is the frame from
+/// a keyboard notification (UIKeyboardFrameEndUserInfoKey). Returns
+/// 0 when the keyboard does not overlap the view at all, so a
+/// floating or hardware keyboard never lifts content.
+CGFloat EZKeyboardOverlapInView(UIView * _Nullable view,
+                                CGRect keyboardFrameInWindow);
+
 NSString *EZHelperLogGetPath(void);
 void EZHelperLog(NSString *tag, NSString *message);
 void EZHelperLogRotateIfNeeded(NSUInteger maxBytes);

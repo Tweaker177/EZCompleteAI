@@ -1327,7 +1327,9 @@ static NSString *EZGalleryPromptForPath(NSString *path) {
     CGRect coveredArea = CGRectIntersection(self.view.bounds, keyboardInView);
     BOOL keyboardTouchesBottom = !CGRectIsNull(coveredArea) &&
         CGRectGetMaxY(coveredArea) >= CGRectGetMaxY(self.view.bounds) - 0.5;
-    _keyboardOverlap = keyboardTouchesBottom ? CGRectGetHeight(coveredArea) : 0.0;
+    _keyboardOverlap = keyboardTouchesBottom
+        ? CGRectGetHeight(coveredArea) + EZKeyboardAccessoryHeight(self.view)
+        : 0.0;
 
     NSTimeInterval duration = [notification.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
     UIViewAnimationOptions curve =

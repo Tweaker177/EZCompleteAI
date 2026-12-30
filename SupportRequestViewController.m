@@ -759,7 +759,7 @@ static NSArray<NSString *> *EZSensitiveUserDefaultsKeys(void) {
 
 - (void)keyboardWillShow:(NSNotification *)notification {
     CGRect keyboardFrame = [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    UIEdgeInsets insets  = UIEdgeInsetsMake(0, 0, keyboardFrame.size.height, 0);
+    UIEdgeInsets insets  = UIEdgeInsetsMake(0, 0, EZKeyboardOverlapInView(self.view, keyboardFrame), 0);
     self.scrollView.contentInset          = insets;
     self.scrollView.scrollIndicatorInsets = insets;
 }

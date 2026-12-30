@@ -3371,8 +3371,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
 
 - (void)keyboardWillChangeFrame:(NSNotification *)note {
     CGRect endFrame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    CGRect localFrame = [self.view convertRect:endFrame fromView:nil];
-    CGFloat overlap = MAX(0, CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(localFrame));
+    CGFloat overlap = EZKeyboardOverlapInView(self.view, endFrame);
     // The scroll view already insets for the home indicator, so don't count it twice.
     CGFloat extra = MAX(0, overlap - self.view.safeAreaInsets.bottom);
     UIEdgeInsets insets = self.createScrollView.contentInset;

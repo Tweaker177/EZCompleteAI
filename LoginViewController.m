@@ -975,9 +975,9 @@ static NSAttributedString *EZGoldWordmark(NSString *text, UIFont *font) {
 }
 
 - (void)keyboardWillShow:(NSNotification *)notification {
-    CGSize keyboardSize = [notification.userInfo[UIKeyboardFrameEndUserInfoKey]
-                           CGRectValue].size;
-    UIEdgeInsets insets = UIEdgeInsetsMake(0, 0, keyboardSize.height, 0);
+    CGRect keyboardFrame = [notification.userInfo[UIKeyboardFrameEndUserInfoKey]
+                            CGRectValue];
+    UIEdgeInsets insets = UIEdgeInsetsMake(0, 0, EZKeyboardOverlapInView(self.view, keyboardFrame), 0);
     // Update both scroll views — messaging nil is safe if overlay hasn't been built yet
     self.scrollView.contentInset              = insets;
     self.passwordResetScrollView.contentInset = insets;

@@ -8748,15 +8748,13 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     if (isHiding) {
         self.containerBottomConstraint.constant = 0;
     } else {
-        // UIKeyboardFrameEnd already includes the input accessory
-        // view (the Done bar) in its height, so the overlap alone
-        // lifts the composer exactly to the top of the bar. Adding
-        // the bar height again left a bar-sized gap above it. The
-        // lift is floored at zero so a partial overlap (interactive
-        // dismissal, hardware keyboard) cannot push the composer
-        // below the safe area.
-        CGRect kbInView = [self.view convertRect:kbFrame fromView:nil];
-        CGFloat overlap = MAX(0, CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(kbInView));
+        // The reported keyboard frame does not include the Done
+        // bar above it, so the overlap must add the bar's height
+        // or the bar covers the bottom half of the composer row
+        // (attach and Send clipped). The lift is floored at zero
+        // so a partial overlap (interactive dismissal, hardware
+        // keyboard) cannot push the composer below the safe area.
+        CGFloat overlap = EZKeyboardOverlapInView(self.view, kbFrame);
         self.containerBottomConstraint.constant =
             -MAX(0, overlap - self.view.safeAreaInsets.bottom);
     }
