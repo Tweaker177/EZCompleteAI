@@ -43,6 +43,40 @@ NS_ASSUME_NONNULL_BEGIN
 + (void)executeRequest:(NSDictionary *)request
             completion:(void (^)(NSDictionary *result))completion;
 
+/// Saves a finished video into the in-app gallery and Photos. The
+/// gallery copy is written first (streamed, never loaded whole), then
+/// Photos add-only authorization is requested and the same file is
+/// added as a video asset. Completion (main queue) receives the
+/// gallery path when that copy landed and an error describing any
+/// part that did not — a Photos denial still reports the gallery
+/// path so the caller can say exactly what saved where.
++ (void)saveVideoToGalleryAndPhotosAtURL:(NSURL *)videoURL
+                              completion:(void (^)(NSString * _Nullable galleryPath,
+                                                   NSError * _Nullable error))completion;
+
+/// Lays a sound under a video (original audio kept, sound looped at
+/// bed level with a two-second fade) and exports MP4. Completion on
+/// the main queue with the output URL or an error.
++ (void)addSoundAtURL:(NSURL *)soundURL
+          toVideoAtURL:(NSURL *)videoURL
+            completion:(void (^)(NSURL * _Nullable outputURL,
+                                 NSError * _Nullable error))completion;
+
+/// Converts an animated GIF to an MP4 video, preserving every frame
+/// and its delay (one loop, exactly the GIF's duration). Completion
+/// on the main queue with the output URL or an error. The format is
+/// explicit: the result is always .mp4, never a renamed GIF.
++ (void)convertGIFToVideoAtURL:(NSURL *)gifURL
+                    completion:(void (^)(NSURL * _Nullable outputURL,
+                                         NSError * _Nullable error))completion;
+
+/// GIF + sound: converts the GIF to video first, then lays the sound
+/// under it. Completion on the main queue.
++ (void)addSoundAtURL:(NSURL *)soundURL
+           toGIFAtURL:(NSURL *)gifURL
+           completion:(void (^)(NSURL * _Nullable outputURL,
+                                NSError * _Nullable error))completion;
+
 @end
 
 NS_ASSUME_NONNULL_END

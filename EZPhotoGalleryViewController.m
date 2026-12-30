@@ -19,6 +19,9 @@
 #import "EZMusicVideoRenderer.h"
 #import "EZMusicLibraryManager.h"
 #import "EZMediaPlayerManager.h"
+#import "EZFileConvertTools.h"
+#import "EZSoundLibraryManager.h"
+#import "EZSoundManifestEntry.h"
 #import "EZTheme.h"
 #import "ViewController+EZKeepAwake.h"
 #import "helpers.h"
@@ -31,6 +34,10 @@
 #import <CommonCrypto/CommonDigest.h>
 #import <AVFoundation/AVFoundation.h>
 #import <AVKit/AVKit.h>
+
+@interface EZGallerySoundPickerViewController : UITableViewController
+@property (nonatomic, copy, nullable) void (^onPickSound)(NSURL *soundURL);
+@end
 
 // ── Notification names ────────────────────────────────────────────────────────
 
@@ -500,10 +507,55 @@ static void EZPresentPhotoSourcePicker(UIViewController *presenter,
     } completion:nil];
 }
 
+
+// Styled result card for media actions (convert / add sound / save),
+// matching the export picker card. Never a stock alert.
+static void EZPresentGalleryMediaMessage(UIViewController *presenter,
+                                         NSString *title, NSString *message) {
+    UIView *overlay = [[UIView alloc] initWithFrame:presenter.view.bounds];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.72];
+    [presenter.view addSubview:overlay];
+    CGFloat cardWidth = MIN(350.0, presenter.view.bounds.size.width - 36.0);
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, cardWidth, 210.0)];
+    card.center = CGPointMake(CGRectGetMidX(presenter.view.bounds),
+                              CGRectGetMidY(presenter.view.bounds));
+    card.backgroundColor = [UIColor colorWithRed:0.055 green:0.06 blue:0.13 alpha:1.0];
+    card.layer.cornerRadius = 24.0;
+    card.layer.borderWidth = 1.5;
+    card.layer.borderColor = [[UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:0.65] CGColor];
+    [overlay addSubview:card];
+    UILabel *titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 22, cardWidth - 40, 56)];
+    titleLabel.numberOfLines = 0;
+    titleLabel.text = title;
+    titleLabel.textAlignment = NSTextAlignmentCenter;
+    titleLabel.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
+    titleLabel.textColor = [UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:1.0];
+    [card addSubview:titleLabel];
+    UILabel *messageLabel = [[UILabel alloc] initWithFrame:CGRectMake(24, 82, cardWidth - 48, 72)];
+    messageLabel.numberOfLines = 0;
+    messageLabel.text = message;
+    messageLabel.textAlignment = NSTextAlignmentCenter;
+    messageLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
+    messageLabel.textColor = [UIColor colorWithWhite:0.85 alpha:1.0];
+    [card addSubview:messageLabel];
+    UIButton *ok = [UIButton buttonWithType:UIButtonTypeSystem];
+    ok.frame = CGRectMake(40, 158, cardWidth - 80, 38);
+    [ok setTitle:@"OK" forState:UIControlStateNormal];
+    [ok setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    ok.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    __weak UIView *weakOverlay = overlay;
+    [ok addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
+        [weakOverlay removeFromSuperview];
+    }] forControlEvents:UIControlEventTouchUpInside];
+    [card addSubview:ok];
+}
+
 static void EZPresentPhotoExportPicker(UIViewController *presenter, BOOL hasEdit,
                                        void (^revealGIF)(void), void (^motionGIF)(void),
                                        void (^shareWithOriginal)(void), void (^shareClean)(void),
-                                       void (^download)(void)) {
+                                       void (^download)(void),
+                                       void (^convertGIF)(void), void (^addSound)(void)) {
     UIView *overlay = [[UIView alloc] initWithFrame:presenter.view.bounds];
     overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.72];
@@ -520,6 +572,20 @@ static void EZPresentPhotoExportPicker(UIViewController *presenter, BOOL hasEdit
         @{@"title": NSLocalizedString(@"EZGallery.Export.ShareClean", nil), @"icon": @"square.and.arrow.up", @"color": [UIColor systemTealColor], @"action": shareClean ?: ^{}},
         @{@"title": NSLocalizedString(@"EZGallery.Export.Download", nil), @"icon": @"arrow.down.to.line", @"color": [UIColor systemOrangeColor], @"action": download ?: ^{}},
     ];
+    if (convertGIF || addSound) {
+        NSMutableArray<NSDictionary *> *extra = [options mutableCopy];
+        if (convertGIF) {
+            [extra addObject:@{@"title": NSLocalizedString(@"EZMedia.ConvertGIFToVideo", nil),
+                               @"icon": @"film", @"color": [UIColor systemPurpleColor],
+                               @"action": convertGIF}];
+        }
+        if (addSound) {
+            [extra addObject:@{@"title": NSLocalizedString(@"EZMedia.AddSound", nil),
+                               @"icon": @"waveform", @"color": [UIColor systemIndigoColor],
+                               @"action": addSound}];
+        }
+        options = [extra copy];
+    }
     CGFloat cardWidth = MIN(350.0, presenter.view.bounds.size.width - 36.0);
     CGFloat cardHeight = 129.0 + options.count * 51.0;
     UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, cardWidth, cardHeight)];
@@ -2976,12 +3042,15 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 
 - (void)shareTapped {
     __weak typeof(self) weakSelf = self;
+    BOOL isGIF = !_hasEditedImage && EZFileIsAnimatedGIF(self.filePath);
     EZPresentPhotoExportPicker(self, _hasEditedImage && _originalImageForShare,
         ^{ [weakSelf shareGIFWithStyle:EZShareGIFStyleOriginalReveal]; },
         ^{ [weakSelf shareGIFWithStyle:EZShareGIFStyleMotionTransition]; },
         ^{ [weakSelf shareBrandedImageWithOriginalCard:YES]; },
         ^{ [weakSelf shareBrandedImageWithOriginalCard:NO]; },
-        ^{ [weakSelf downloadTapped]; });
+        ^{ [weakSelf downloadTapped]; },
+        isGIF ? ^{ [weakSelf convertGIFToVideoTapped]; } : nil,
+        isGIF ? ^{ [weakSelf addSoundToGIFTapped]; } : nil);
 }
 
 - (UIMenu *)shareMenu {
@@ -2998,6 +3067,22 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
                                             handler:^(__kindof UIAction *action) {
         [weakSelf downloadTapped];
     }];
+    if (!_hasEditedImage && EZFileIsAnimatedGIF(self.filePath)) {
+        UIAction *convert = [UIAction actionWithTitle:NSLocalizedString(@"EZMedia.ConvertGIFToVideo", nil)
+                                                image:[UIImage systemImageNamed:@"film"]
+                                           identifier:nil
+                                              handler:^(__kindof UIAction *action) {
+            [weakSelf convertGIFToVideoTapped];
+        }];
+        UIAction *addSound = [UIAction actionWithTitle:NSLocalizedString(@"EZMedia.AddSound", nil)
+                                                 image:[UIImage systemImageNamed:@"waveform"]
+                                            identifier:nil
+                                               handler:^(__kindof UIAction *action) {
+            [weakSelf addSoundToGIFTapped];
+        }];
+        return [UIMenu menuWithTitle:NSLocalizedString(@"EZGallery.Export", nil)
+                            children:@[brandedShare, download, convert, addSound]];
+    }
     if (!_hasEditedImage || !_originalImageForShare) {
         return [UIMenu menuWithTitle:NSLocalizedString(@"EZGallery.Export", nil) children:@[brandedShare, download]];
     }
@@ -3213,6 +3298,68 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     UIImage *frame = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();
     return frame;
+}
+
+- (void)saveConvertedVideo:(NSURL *)videoURL {
+    __weak typeof(self) weakSelf = self;
+    [EZFileConvertTools saveVideoToGalleryAndPhotosAtURL:videoURL
+                                              completion:^(NSString *galleryPath, NSError *error) {
+        [[NSFileManager defaultManager] removeItemAtURL:videoURL error:nil];
+        NSString *title = error ? NSLocalizedString(@"EZMedia.CouldNotSaveVideo", nil)
+                                : NSLocalizedString(@"EZMedia.SavedVideo", nil);
+        NSString *message = nil;
+        if (!error) {
+            message = NSLocalizedString(@"EZMedia.SavedToGalleryAndPhotos", nil);
+        } else if (galleryPath) {
+            message = [NSString stringWithFormat:
+                NSLocalizedString(@"EZMedia.SavedToGalleryOnly", nil),
+                error.localizedDescription ?: @""];
+        } else {
+            message = error.localizedDescription
+                ?: NSLocalizedString(@"EZMedia.CouldNotSaveToPhotos", nil);
+        }
+        EZPresentGalleryMediaMessage(weakSelf, title, message);
+    }];
+}
+
+- (void)convertGIFToVideoTapped {
+    if (!self.filePath.length) return;
+    __weak typeof(self) weakSelf = self;
+    [EZFileConvertTools convertGIFToVideoAtURL:[NSURL fileURLWithPath:self.filePath]
+                                    completion:^(NSURL *outputURL, NSError *error) {
+        if (outputURL) {
+            [weakSelf saveConvertedVideo:outputURL];
+        } else {
+            EZPresentGalleryMediaMessage(weakSelf,
+                NSLocalizedString(@"EZMedia.CouldNotConvertGIF", nil),
+                error.localizedDescription
+                    ?: NSLocalizedString(@"EZMedia.CouldNotExportVideo", nil));
+        }
+    }];
+}
+
+- (void)addSoundToGIFTapped {
+    if (!self.filePath.length) return;
+    NSString *gifPath = self.filePath;
+    __weak typeof(self) weakSelf = self;
+    EZGallerySoundPickerViewController *picker = [EZGallerySoundPickerViewController new];
+    picker.onPickSound = ^(NSURL *soundURL) {
+        [EZFileConvertTools addSoundAtURL:soundURL
+                               toGIFAtURL:[NSURL fileURLWithPath:gifPath]
+                               completion:^(NSURL *outputURL, NSError *error) {
+            if (outputURL) {
+                [weakSelf saveConvertedVideo:outputURL];
+            } else {
+                EZPresentGalleryMediaMessage(weakSelf,
+                    NSLocalizedString(@"EZMedia.CouldNotAddSound", nil),
+                    error.localizedDescription
+                        ?: NSLocalizedString(@"EZMedia.CouldNotExportVideo", nil));
+            }
+        }];
+    };
+    UINavigationController *nav =
+        [[UINavigationController alloc] initWithRootViewController:picker];
+    [self presentViewController:nav animated:YES completion:nil];
 }
 
 - (void)downloadTapped {
@@ -3459,6 +3606,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 @property (nonatomic, strong) NSOperationQueue      *fileIndexQueue;
 @property (nonatomic, assign) NSUInteger             fileIndexGeneration;
 @property (nonatomic, strong) AVPlayerViewController *videoPlayerViewController;
+@property (nonatomic, copy) NSString *previewedVideoPath;
 @property (nonatomic, assign) BOOL                   hasLoadedFilePaths;
 @property (nonatomic, strong) NSArray<NSString *>   *lastFullListing;
 @property (nonatomic, assign) NSInteger              columnCount;
@@ -3535,6 +3683,71 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     NSURL *url = _songs[(NSUInteger)indexPath.row][@"url"];
     void (^handler)(NSURL *) = self.onPickSong;
+    [self dismissViewControllerAnimated:YES completion:^{ if (handler) handler(url); }];
+}
+
+@end
+
+
+@implementation EZGallerySoundPickerViewController {
+    NSArray<NSDictionary *> *_sounds;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = NSLocalizedString(@"EZMedia.ChooseSound", nil);
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
+                             target:self action:@selector(cancelTapped)];
+    NSMutableArray<NSDictionary *> *sounds = [NSMutableArray array];
+    EZSoundLibraryManager *manager = [EZSoundLibraryManager sharedManager];
+    for (EZSoundManifestEntry *entry in [manager allSoundsSortedByDateDescending]) {
+        NSURL *url = [manager absoluteURLForEntry:entry];
+        if (!url) continue;
+        NSString *title = [entry.metadata[@"title"] isKindOfClass:NSString.class]
+            ? entry.metadata[@"title"] : nil;
+        if (!title.length) title = entry.preview.length ? entry.preview : entry.prompt;
+        if (!title.length) title = NSLocalizedString(@"EZMedia.UntitledSound", nil);
+        [sounds addObject:@{ @"title": title, @"url": url }];
+    }
+    _sounds = [sounds copy];
+    self.tableView.backgroundColor = [UIColor colorWithRed:0.055 green:0.06 blue:0.13 alpha:1.0];
+    self.tableView.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.12];
+    if (!_sounds.count) {
+        UILabel *empty = [[UILabel alloc] init];
+        empty.numberOfLines = 0;
+        empty.textAlignment = NSTextAlignmentCenter;
+        empty.text = NSLocalizedString(@"EZMedia.NoSoundsYet", nil);
+        empty.textColor = [UIColor colorWithWhite:0.75 alpha:1.0];
+        empty.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
+        self.tableView.backgroundView = empty;
+    }
+}
+
+- (void)cancelTapped {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return (NSInteger)_sounds.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"SoundCell"];
+    if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
+                                             reuseIdentifier:@"SoundCell"];
+    cell.backgroundColor = UIColor.clearColor;
+    cell.textLabel.text = _sounds[(NSUInteger)indexPath.row][@"title"];
+    cell.textLabel.textColor = UIColor.whiteColor;
+    cell.textLabel.numberOfLines = 0;
+    cell.imageView.image = [UIImage systemImageNamed:@"waveform"];
+    cell.imageView.tintColor = [UIColor colorWithRed:0.38 green:0.72 blue:1.0 alpha:1.0];
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    NSURL *url = _sounds[(NSUInteger)indexPath.row][@"url"];
+    void (^handler)(NSURL *) = self.onPickSound;
     [self dismissViewControllerAnimated:YES completion:^{ if (handler) handler(url); }];
 }
 
@@ -4091,6 +4304,95 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     return thumb;
 }
 
+- (void)dismissGalleryVideoPreview:(id)sender {
+    [self.videoPlayerViewController.player pause];
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)shareGalleryVideo:(UIBarButtonItem *)sender {
+    if (!self.previewedVideoPath.length) return;
+    [self.videoPlayerViewController.player pause];
+    UIActivityViewController *activity = [[UIActivityViewController alloc]
+        initWithActivityItems:@[[NSURL fileURLWithPath:self.previewedVideoPath]]
+        applicationActivities:nil];
+    activity.popoverPresentationController.barButtonItem = sender;
+    UIViewController *host = self.presentedViewController ?: self;
+    [host presentViewController:activity animated:YES completion:nil];
+}
+
+- (void)saveGalleryVideo:(UIBarButtonItem *)sender {
+    if (!self.previewedVideoPath.length) return;
+    sender.enabled = NO;
+    __weak typeof(self) weakSelf = self;
+    [EZFileConvertTools saveVideoToGalleryAndPhotosAtURL:
+        [NSURL fileURLWithPath:self.previewedVideoPath]
+                                              completion:^(NSString *galleryPath, NSError *error) {
+        sender.enabled = YES;
+        [weakSelf loadFilePaths];
+        NSString *title = error ? NSLocalizedString(@"EZMedia.CouldNotSaveVideo", nil)
+                                : NSLocalizedString(@"EZMedia.SavedVideo", nil);
+        NSString *message = nil;
+        if (!error) {
+            message = NSLocalizedString(@"EZMedia.SavedToGalleryAndPhotos", nil);
+        } else if (galleryPath) {
+            message = [NSString stringWithFormat:
+                NSLocalizedString(@"EZMedia.SavedToGalleryOnly", nil),
+                error.localizedDescription ?: @""];
+        } else {
+            message = error.localizedDescription
+                ?: NSLocalizedString(@"EZMedia.CouldNotSaveToPhotos", nil);
+        }
+        UIViewController *host = weakSelf.presentedViewController ?: weakSelf;
+        EZPresentGalleryMediaMessage(host, title, message);
+    }];
+}
+
+- (void)addSoundToGalleryVideo:(id)sender {
+    if (!self.previewedVideoPath.length) return;
+    NSString *videoPath = self.previewedVideoPath;
+    [self.videoPlayerViewController.player pause];
+    __weak typeof(self) weakSelf = self;
+    EZGallerySoundPickerViewController *picker = [EZGallerySoundPickerViewController new];
+    picker.onPickSound = ^(NSURL *soundURL) {
+        [EZFileConvertTools addSoundAtURL:soundURL
+                               toVideoAtURL:[NSURL fileURLWithPath:videoPath]
+                                 completion:^(NSURL *outputURL, NSError *error) {
+            if (!outputURL) {
+                UIViewController *host = weakSelf.presentedViewController ?: weakSelf;
+                EZPresentGalleryMediaMessage(host,
+                    NSLocalizedString(@"EZMedia.CouldNotAddSound", nil),
+                    error.localizedDescription
+                        ?: NSLocalizedString(@"EZMedia.CouldNotExportVideo", nil));
+                return;
+            }
+            [EZFileConvertTools saveVideoToGalleryAndPhotosAtURL:outputURL
+                                                      completion:^(NSString *galleryPath, NSError *saveError) {
+                [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+                [weakSelf loadFilePaths];
+                UIViewController *host = weakSelf.presentedViewController ?: weakSelf;
+                NSString *title = saveError ? NSLocalizedString(@"EZMedia.CouldNotSaveVideo", nil)
+                                            : NSLocalizedString(@"EZMedia.SavedVideo", nil);
+                NSString *message = nil;
+                if (!saveError) {
+                    message = NSLocalizedString(@"EZMedia.SavedToGalleryAndPhotos", nil);
+                } else if (galleryPath) {
+                    message = [NSString stringWithFormat:
+                        NSLocalizedString(@"EZMedia.SavedToGalleryOnly", nil),
+                        saveError.localizedDescription ?: @""];
+                } else {
+                    message = saveError.localizedDescription
+                        ?: NSLocalizedString(@"EZMedia.CouldNotSaveToPhotos", nil);
+                }
+                EZPresentGalleryMediaMessage(host, title, message);
+            }];
+        }];
+    };
+    UINavigationController *nav =
+        [[UINavigationController alloc] initWithRootViewController:picker];
+    UIViewController *host = self.presentedViewController ?: self;
+    [host presentViewController:nav animated:YES completion:nil];
+}
+
 - (void)collectionView:(UICollectionView *)cv didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     if (self.selectingPhotos) {
         [self updateSelectionControls];
@@ -4116,7 +4418,33 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
         AVPlayerViewController *player = [AVPlayerViewController new];
         player.player = [AVPlayer playerWithURL:[NSURL fileURLWithPath:path]];
         self.videoPlayerViewController = player;
-        [self presentViewController:player animated:YES completion:^{ [player.player play]; }];
+        self.previewedVideoPath = path;
+        player.navigationItem.leftBarButtonItem =
+            [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+                                                          target:self
+                                                          action:@selector(dismissGalleryVideoPreview:)];
+        UIBarButtonItem *shareItem =
+            [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"square.and.arrow.up"]
+                                             style:UIBarButtonItemStylePlain
+                                            target:self
+                                            action:@selector(shareGalleryVideo:)];
+        shareItem.accessibilityLabel = NSLocalizedString(@"EZGallery.Export.ShareClean", nil);
+        UIBarButtonItem *saveItem =
+            [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.down.to.line"]
+                                             style:UIBarButtonItemStylePlain
+                                            target:self
+                                            action:@selector(saveGalleryVideo:)];
+        saveItem.accessibilityLabel = NSLocalizedString(@"EZMedia.SaveToGalleryAndPhotos", nil);
+        UIBarButtonItem *soundItem =
+            [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"waveform"]
+                                             style:UIBarButtonItemStylePlain
+                                            target:self
+                                            action:@selector(addSoundToGalleryVideo:)];
+        soundItem.accessibilityLabel = NSLocalizedString(@"EZMedia.AddSound", nil);
+        player.navigationItem.rightBarButtonItems = @[shareItem, saveItem, soundItem];
+        UINavigationController *nav =
+            [[UINavigationController alloc] initWithRootViewController:player];
+        [self presentViewController:nav animated:YES completion:^{ [player.player play]; }];
         return;
     }
     UIImage  *image = EZImageFromFilePath(path);
