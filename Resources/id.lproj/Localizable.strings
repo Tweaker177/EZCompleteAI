@@ -1066,6 +1066,21 @@
 "BRSlot.Lounge.PacksActive" = "%1$@ aktif";
 "BRSlot.Lounge.PacksNextEnds" = "berikutnya berakhir dalam %1$@";
 "BRSlot.Lounge.PacksNoneActive" = "Tidak ada yang aktif";
+"BRSlot.Lounge.CommentsSection" = "KOMENTAR";
+"BRSlot.Lounge.CommentPlaceholder" = "Tinggalkan komentar…";
+"BRSlot.Lounge.CommentPost" = "Posting";
+"BRSlot.Lounge.CommentCounter" = "%1$@ / %2$@";
+"BRSlot.Lounge.CommentEmpty" = "Belum ada komentar. Jadilah yang pertama.";
+"BRSlot.Lounge.CommentDeleteConfirm" = "Hapus komentar ini?";
+"BRSlot.Lounge.CommentReportConfirm" = "Laporkan komentar ini?";
+"BRSlot.Lounge.CommentReported" = "Terima kasih — komentar ini telah dilaporkan untuk ditinjau.";
+"BRSlot.Lounge.CommentErrorEmpty" = "Tulis komentar dulu.";
+"BRSlot.Lounge.CommentErrorTooLong" = "Komentar dibatasi 144 karakter.";
+"BRSlot.Lounge.CommentErrorDuplicate" = "Kamu sudah memposting komentar itu.";
+"BRSlot.Lounge.CommentErrorRateLimited" = "Kamu memposting terlalu cepat. Tunggu sebentar lalu coba lagi.";
+"BRSlot.Lounge.CommentErrorGeneric" = "Komentar itu tidak dapat diposting. Coba lagi.";
+"BRSlot.Lounge.CommentLoadError" = "Komentar tidak dapat dimuat. Coba lagi.";
+"BRSlot.Lounge.CommentActionError" = "Itu tidak berhasil. Coba lagi.";
 
 /* Roulette boards + picker card (2026-11-28) */
 "BRSlot.Lounge.RouletteSpinsTop" = "ROLET: PUTARAN TERBANYAK\n\n";

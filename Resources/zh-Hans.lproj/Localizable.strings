@@ -1026,6 +1026,21 @@
 "BRSlot.Lounge.PacksActive" = "%1$@ 个生效中";
 "BRSlot.Lounge.PacksNextEnds" = "下一个将在 %1$@ 后到期";
 "BRSlot.Lounge.PacksNoneActive" = "无生效中";
+"BRSlot.Lounge.CommentsSection" = "评论";
+"BRSlot.Lounge.CommentPlaceholder" = "留下一条评论…";
+"BRSlot.Lounge.CommentPost" = "发布";
+"BRSlot.Lounge.CommentCounter" = "%1$@ / %2$@";
+"BRSlot.Lounge.CommentEmpty" = "暂无评论，来发表第一条吧。";
+"BRSlot.Lounge.CommentDeleteConfirm" = "删除这条评论？";
+"BRSlot.Lounge.CommentReportConfirm" = "举报这条评论？";
+"BRSlot.Lounge.CommentReported" = "谢谢 — 这条评论已提交审核。";
+"BRSlot.Lounge.CommentErrorEmpty" = "请先写一条评论。";
+"BRSlot.Lounge.CommentErrorTooLong" = "评论最多 144 个字符。";
+"BRSlot.Lounge.CommentErrorDuplicate" = "你已经发布过这条评论了。";
+"BRSlot.Lounge.CommentErrorRateLimited" = "你发布得太快了。请稍等片刻再试。";
+"BRSlot.Lounge.CommentErrorGeneric" = "无法发布这条评论。请重试。";
+"BRSlot.Lounge.CommentLoadError" = "无法加载评论。请重试。";
+"BRSlot.Lounge.CommentActionError" = "操作失败。请重试。";
 
 /* Roulette boards + picker card (2026-11-28) */
 "BRSlot.Lounge.RouletteSpinsTop" = "轮盘: 旋转最多\n\n";

@@ -1066,6 +1066,21 @@
 "BRSlot.Lounge.PacksActive" = "%1$@ aktif";
 "BRSlot.Lounge.PacksNextEnds" = "sonraki %1$@ içinde bitiyor";
 "BRSlot.Lounge.PacksNoneActive" = "Aktif yok";
+"BRSlot.Lounge.CommentsSection" = "YORUMLAR";
+"BRSlot.Lounge.CommentPlaceholder" = "Bir yorum bırak…";
+"BRSlot.Lounge.CommentPost" = "Yayınla";
+"BRSlot.Lounge.CommentCounter" = "%1$@ / %2$@";
+"BRSlot.Lounge.CommentEmpty" = "Henüz yorum yok. İlk sen ol.";
+"BRSlot.Lounge.CommentDeleteConfirm" = "Bu yorum silinsin mi?";
+"BRSlot.Lounge.CommentReportConfirm" = "Bu yorum bildirilsin mi?";
+"BRSlot.Lounge.CommentReported" = "Teşekkürler — bu yorum incelenmek üzere bildirildi.";
+"BRSlot.Lounge.CommentErrorEmpty" = "Önce bir yorum yaz.";
+"BRSlot.Lounge.CommentErrorTooLong" = "Yorumlar 144 karakterle sınırlıdır.";
+"BRSlot.Lounge.CommentErrorDuplicate" = "Bu yorumu zaten yayınladın.";
+"BRSlot.Lounge.CommentErrorRateLimited" = "Çok hızlı yayınlıyorsun. Biraz bekleyip tekrar dene.";
+"BRSlot.Lounge.CommentErrorGeneric" = "Bu yorum yayınlanamadı. Tekrar dene.";
+"BRSlot.Lounge.CommentLoadError" = "Yorumlar yüklenemedi. Tekrar dene.";
+"BRSlot.Lounge.CommentActionError" = "Bu işe yaramadı. Tekrar dene.";
 
 /* Roulette boards + picker card (2026-11-28) */
 "BRSlot.Lounge.RouletteSpinsTop" = "RULET: EN ÇOK ÇEVİRME\n\n";

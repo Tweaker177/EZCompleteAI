@@ -280,7 +280,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 // counts can move while the board sits open, so the profile re-reads like
 // state (and pack state, on your own profile) through the chat bar's
 // request path.
-@interface BRSlotPlayerProfileController : UIViewController
+@interface BRSlotPlayerProfileController : UIViewController <UITextViewDelegate>
 @property (nonatomic, copy) NSString *playerName;
 @property (nonatomic, copy) NSString *playerID;
 @property (nonatomic, copy) NSString *avatarURLString;
@@ -301,6 +301,19 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 @property (nonatomic, strong) UILabel *givingChargeCount;
 @property (nonatomic, strong) UILabel *receivingChargeCount;
 @property (nonatomic, strong) UIStackView *likeLogStack;
+@property (nonatomic, strong) UIScrollView *profileScrollView;
+@property (nonatomic, strong) UIStackView *commentsStack;
+@property (nonatomic, strong) UITextView *commentComposer;
+@property (nonatomic, strong) UILabel *commentPlaceholder;
+@property (nonatomic, strong) UILabel *commentCounter;
+@property (nonatomic, strong) UIButton *commentPostButton;
+@property (nonatomic, strong) UILabel *commentStatus;
+@property (nonatomic, strong) UIView *commentConfirmBox;
+@property (nonatomic, strong) UILabel *commentConfirmLabel;
+@property (nonatomic, strong) UIButton *commentConfirmButton;
+@property (nonatomic, copy) NSString *pendingCommentID;
+@property (nonatomic) BOOL pendingCommentIsDelete;
+@property (nonatomic) BOOL commentPosting;
 @property (nonatomic, strong) UIView *packsCard;
 @property (nonatomic, strong) UILabel *givingPackDetail;
 @property (nonatomic, strong) UILabel *receivingPackDetail;
@@ -354,6 +367,9 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     UIScrollView *scroll = [UIScrollView new];
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:scroll];
+    self.profileScrollView = scroll;
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(profileKeyboardWillChangeFrame:) name:UIKeyboardWillChangeFrameNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(profileKeyboardWillHide:) name:UIKeyboardWillHideNotification object:nil];
     UIStackView *stack = [UIStackView new];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.spacing = 14;
@@ -563,6 +579,150 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     [self addSectionHeaderToStack:logStack text:NSLocalizedString(@"BRSlot.Lounge.LikeLogSection", nil)];
     self.likeLogStack = logStack;
     [stack addArrangedSubview:logCard];
+    // Comment board card, right under the like log: a composer (144
+    // characters, the server's limit) over the comments other players
+    // left on this profile. Posting on your own board is allowed too,
+    // so the composer shows either way; delete and report ride on each
+    // row's can_delete / mine flags from the server.
+    if (self.playerID.length && self.likesRequest) {
+        UIView *commentsCard = [UIView new];
+        commentsCard.backgroundColor = [UIColor colorWithRed:.13 green:.045 blue:.23 alpha:1];
+        commentsCard.layer.cornerRadius = 18;
+        commentsCard.layer.borderWidth = 1;
+        commentsCard.layer.borderColor = [UIColor colorWithRed:1 green:.75 blue:.18 alpha:.4].CGColor;
+        commentsCard.translatesAutoresizingMaskIntoConstraints = NO;
+        UIStackView *commentsInner = [UIStackView new];
+        commentsInner.axis = UILayoutConstraintAxisVertical;
+        commentsInner.spacing = 10;
+        commentsInner.translatesAutoresizingMaskIntoConstraints = NO;
+        [commentsCard addSubview:commentsInner];
+        [NSLayoutConstraint activateConstraints:@[
+            [commentsInner.topAnchor constraintEqualToAnchor:commentsCard.topAnchor constant:14],
+            [commentsInner.bottomAnchor constraintEqualToAnchor:commentsCard.bottomAnchor constant:-14],
+            [commentsInner.leadingAnchor constraintEqualToAnchor:commentsCard.leadingAnchor constant:18],
+            [commentsInner.trailingAnchor constraintEqualToAnchor:commentsCard.trailingAnchor constant:-18]]];
+        [self addSectionHeaderToStack:commentsInner text:NSLocalizedString(@"BRSlot.Lounge.CommentsSection", nil)];
+        UIView *composerWrap = [UIView new];
+        composerWrap.translatesAutoresizingMaskIntoConstraints = NO;
+        [composerWrap.heightAnchor constraintEqualToConstant:72].active = YES;
+        UITextView *composer = [UITextView new];
+        composer.font = [UIFont systemFontOfSize:15];
+        composer.textColor = UIColor.whiteColor;
+        composer.backgroundColor = [UIColor colorWithWhite:1 alpha:.09];
+        composer.layer.cornerRadius = 12;
+        composer.textContainerInset = UIEdgeInsetsMake(10, 8, 10, 8);
+        composer.translatesAutoresizingMaskIntoConstraints = NO;
+        composer.delegate = self;
+        composer.accessibilityLabel = NSLocalizedString(@"BRSlot.Lounge.CommentPlaceholder", nil);
+        EZInstallKeyboardDoneBar(composer);
+        [composerWrap addSubview:composer];
+        UILabel *placeholder = [UILabel new];
+        placeholder.text = NSLocalizedString(@"BRSlot.Lounge.CommentPlaceholder", nil);
+        placeholder.font = [UIFont systemFontOfSize:15];
+        placeholder.textColor = [UIColor colorWithWhite:1 alpha:.45];
+        placeholder.numberOfLines = 0;
+        placeholder.userInteractionEnabled = NO;
+        placeholder.translatesAutoresizingMaskIntoConstraints = NO;
+        [composerWrap addSubview:placeholder];
+        [NSLayoutConstraint activateConstraints:@[
+            [composer.topAnchor constraintEqualToAnchor:composerWrap.topAnchor],
+            [composer.bottomAnchor constraintEqualToAnchor:composerWrap.bottomAnchor],
+            [composer.leadingAnchor constraintEqualToAnchor:composerWrap.leadingAnchor],
+            [composer.trailingAnchor constraintEqualToAnchor:composerWrap.trailingAnchor],
+            [placeholder.topAnchor constraintEqualToAnchor:composerWrap.topAnchor constant:10],
+            [placeholder.leadingAnchor constraintEqualToAnchor:composerWrap.leadingAnchor constant:13],
+            [placeholder.trailingAnchor constraintLessThanOrEqualToAnchor:composerWrap.trailingAnchor constant:-13]]];
+        self.commentComposer = composer;
+        self.commentPlaceholder = placeholder;
+        [commentsInner addArrangedSubview:composerWrap];
+        UILabel *counter = [UILabel new];
+        counter.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+        counter.textColor = [UIColor colorWithWhite:1 alpha:.55];
+        counter.textAlignment = NSTextAlignmentRight;
+        counter.numberOfLines = 0;
+        self.commentCounter = counter;
+        [commentsInner addArrangedSubview:counter];
+        UIButton *post = [UIButton buttonWithType:UIButtonTypeSystem];
+        post.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBlack];
+        post.titleLabel.textAlignment = NSTextAlignmentCenter;
+        post.titleLabel.numberOfLines = 0;
+        [post setTitle:NSLocalizedString(@"BRSlot.Lounge.CommentPost", nil) forState:UIControlStateNormal];
+        [post setTitleColor:[UIColor colorWithRed:.16 green:.08 blue:.02 alpha:1] forState:UIControlStateNormal];
+        post.backgroundColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
+        post.layer.cornerRadius = 12;
+        post.contentEdgeInsets = UIEdgeInsetsMake(10, 16, 10, 16);
+        [post addTarget:self action:@selector(postCommentTapped) forControlEvents:UIControlEventTouchUpInside];
+        self.commentPostButton = post;
+        [commentsInner addArrangedSubview:post];
+        UILabel *commentStatus = [UILabel new];
+        commentStatus.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+        commentStatus.textColor = [UIColor colorWithRed:1 green:.55 blue:.45 alpha:1];
+        commentStatus.textAlignment = NSTextAlignmentCenter;
+        commentStatus.numberOfLines = 0;
+        commentStatus.hidden = YES;
+        self.commentStatus = commentStatus;
+        [commentsInner addArrangedSubview:commentStatus];
+        // Inline styled confirm for delete / report — never a system
+        // alert on this screen.
+        UIView *confirmBox = [UIView new];
+        confirmBox.backgroundColor = [UIColor colorWithWhite:1 alpha:.07];
+        confirmBox.layer.cornerRadius = 12;
+        confirmBox.layer.borderWidth = 1;
+        confirmBox.layer.borderColor = [UIColor colorWithRed:1 green:.45 blue:.4 alpha:.4].CGColor;
+        confirmBox.translatesAutoresizingMaskIntoConstraints = NO;
+        UIStackView *confirmInner = [UIStackView new];
+        confirmInner.axis = UILayoutConstraintAxisVertical;
+        confirmInner.spacing = 10;
+        confirmInner.translatesAutoresizingMaskIntoConstraints = NO;
+        [confirmBox addSubview:confirmInner];
+        [NSLayoutConstraint activateConstraints:@[
+            [confirmInner.topAnchor constraintEqualToAnchor:confirmBox.topAnchor constant:12],
+            [confirmInner.bottomAnchor constraintEqualToAnchor:confirmBox.bottomAnchor constant:-12],
+            [confirmInner.leadingAnchor constraintEqualToAnchor:confirmBox.leadingAnchor constant:12],
+            [confirmInner.trailingAnchor constraintEqualToAnchor:confirmBox.trailingAnchor constant:-12]]];
+        UILabel *confirmLabel = [UILabel new];
+        confirmLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+        confirmLabel.textColor = UIColor.whiteColor;
+        confirmLabel.textAlignment = NSTextAlignmentCenter;
+        confirmLabel.numberOfLines = 0;
+        self.commentConfirmLabel = confirmLabel;
+        [confirmInner addArrangedSubview:confirmLabel];
+        UIStackView *confirmButtons = [UIStackView new];
+        confirmButtons.axis = UILayoutConstraintAxisHorizontal;
+        confirmButtons.spacing = 10;
+        confirmButtons.distribution = UIStackViewDistributionFillEqually;
+        UIButton *confirmButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        confirmButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBlack];
+        confirmButton.titleLabel.textAlignment = NSTextAlignmentCenter;
+        confirmButton.titleLabel.numberOfLines = 0;
+        confirmButton.layer.cornerRadius = 10;
+        confirmButton.contentEdgeInsets = UIEdgeInsetsMake(9, 12, 9, 12);
+        [confirmButton addTarget:self action:@selector(commentConfirmTapped) forControlEvents:UIControlEventTouchUpInside];
+        self.commentConfirmButton = confirmButton;
+        [confirmButtons addArrangedSubview:confirmButton];
+        UIButton *confirmCancel = [UIButton buttonWithType:UIButtonTypeSystem];
+        confirmCancel.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBlack];
+        confirmCancel.titleLabel.textAlignment = NSTextAlignmentCenter;
+        confirmCancel.titleLabel.numberOfLines = 0;
+        [confirmCancel setTitle:NSLocalizedString(@"BRSlot.Lounge.Cancel", nil) forState:UIControlStateNormal];
+        [confirmCancel setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+        confirmCancel.backgroundColor = [UIColor colorWithWhite:1 alpha:.12];
+        confirmCancel.layer.cornerRadius = 10;
+        confirmCancel.contentEdgeInsets = UIEdgeInsetsMake(9, 12, 9, 12);
+        [confirmCancel addTarget:self action:@selector(commentConfirmCancelTapped) forControlEvents:UIControlEventTouchUpInside];
+        [confirmButtons addArrangedSubview:confirmCancel];
+        [confirmInner addArrangedSubview:confirmButtons];
+        confirmBox.hidden = YES;
+        self.commentConfirmBox = confirmBox;
+        [commentsInner addArrangedSubview:confirmBox];
+        UIStackView *commentRows = [UIStackView new];
+        commentRows.axis = UILayoutConstraintAxisVertical;
+        commentRows.spacing = 12;
+        self.commentsStack = commentRows;
+        [commentsInner addArrangedSubview:commentRows];
+        [stack addArrangedSubview:commentsCard];
+        [self updateCommentComposerState];
+    }
     // Power packs card: starts hidden and is only revealed on your own
     // profile, when like_status answers is_self. Buying charges coins
     // server-side; this card just renders the counts and countdowns the
@@ -609,7 +769,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
         [close.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
         [close.widthAnchor constraintEqualToConstant:36],
         [close.heightAnchor constraintEqualToConstant:36]]];
-    if (self.playerID.length && self.likesRequest) [self refreshLikeStatus];
+    if (self.playerID.length && self.likesRequest) { [self refreshLikeStatus]; [self refreshProfileComments]; }
 }
 - (void)closeTapped { [self dismissViewControllerAnimated:YES completion:nil]; }
 // The charge a like carries at a pack count: no packs is ×1, every pack
@@ -892,8 +1052,267 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
         [self refreshLikeStatus];
     });
 }
+
+// MARK: - Profile comments
+- (void)updateCommentComposerState {
+    NSString *text = self.commentComposer.text ?: @"";
+    NSString *trimmed = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    self.commentPlaceholder.hidden = text.length > 0;
+    self.commentCounter.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Lounge.CommentCounter", nil), @(text.length), @144];
+    self.commentCounter.textColor = text.length > 144 ? [UIColor colorWithRed:1 green:.45 blue:.4 alpha:1] : [UIColor colorWithWhite:1 alpha:.55];
+    BOOL canPost = trimmed.length > 0 && text.length <= 144 && !self.commentPosting;
+    self.commentPostButton.enabled = canPost;
+    self.commentPostButton.alpha = canPost ? 1 : .45;
+}
+- (void)textViewDidChange:(UITextView *)textView {
+    if (textView == self.commentComposer) [self updateCommentComposerState];
+}
+- (void)setCommentStatusText:(NSString *)text isError:(BOOL)isError {
+    self.commentStatus.text = text;
+    self.commentStatus.textColor = isError ? [UIColor colorWithRed:1 green:.55 blue:.45 alpha:1] : [UIColor colorWithRed:.55 green:1 blue:.72 alpha:1];
+    self.commentStatus.hidden = !text.length;
+}
+// The comment actions answer with a machine code in the error field
+// (empty / too_long / duplicate / rate_limited); anything that reads
+// like a sentence is already a localized message (sign-in, network)
+// and shows as-is.
+- (NSString *)commentErrorTextForError:(NSString *)error fallbackKey:(NSString *)fallbackKey {
+    if ([error isEqualToString:@"empty"]) return NSLocalizedString(@"BRSlot.Lounge.CommentErrorEmpty", nil);
+    if ([error isEqualToString:@"too_long"]) return NSLocalizedString(@"BRSlot.Lounge.CommentErrorTooLong", nil);
+    if ([error isEqualToString:@"duplicate"]) return NSLocalizedString(@"BRSlot.Lounge.CommentErrorDuplicate", nil);
+    if ([error isEqualToString:@"rate_limited"]) return NSLocalizedString(@"BRSlot.Lounge.CommentErrorRateLimited", nil);
+    if (error.length && [error rangeOfString:@" "].location != NSNotFound) return error;
+    return NSLocalizedString(fallbackKey, nil);
+}
+- (void)refreshProfileComments {
+    if (!self.playerID.length || !self.likesRequest || !self.commentsStack) return;
+    __weak typeof(self) weakSelf = self;
+    self.likesRequest(@{ @"action": @"list_profile_comments", @"target_id": self.playerID }, ^(NSDictionary *json, NSString *error) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self) return;
+        if (error || !json) {
+            [self setCommentStatusText:[self commentErrorTextForError:error fallbackKey:@"BRSlot.Lounge.CommentLoadError"] isError:YES];
+            if (!self.commentsStack.arrangedSubviews.count) [self renderProfileComments:@[]];
+            return;
+        }
+        id rawComments = json[@"comments"];
+        NSArray *comments = [rawComments isKindOfClass:NSArray.class] ? (NSArray *)rawComments : @[];
+        [self renderProfileComments:comments];
+    });
+}
+- (void)renderProfileComments:(NSArray *)comments {
+    if (!self.commentsStack) return;
+    while (self.commentsStack.arrangedSubviews.count) {
+        UIView *extra = self.commentsStack.arrangedSubviews.lastObject;
+        [self.commentsStack removeArrangedSubview:extra];
+        [extra removeFromSuperview];
+    }
+    if (!comments.count) {
+        UILabel *empty = [UILabel new];
+        empty.text = NSLocalizedString(@"BRSlot.Lounge.CommentEmpty", nil);
+        empty.font = [UIFont systemFontOfSize:13];
+        empty.textColor = [UIColor colorWithWhite:1 alpha:.5];
+        empty.numberOfLines = 0;
+        [self.commentsStack addArrangedSubview:empty];
+        return;
+    }
+    NSDateFormatter *timeFormat = [NSDateFormatter new];
+    timeFormat.dateStyle = NSDateFormatterShortStyle;
+    timeFormat.timeStyle = NSDateFormatterShortStyle;
+    for (id rawEntry in comments) {
+        if (![rawEntry isKindOfClass:NSDictionary.class]) continue;
+        NSDictionary *entry = (NSDictionary *)rawEntry;
+        [self.commentsStack addArrangedSubview:[self commentRowForEntry:entry timeFormat:timeFormat]];
+    }
+}
+- (UIButton *)commentActionButtonWithTitle:(NSString *)title color:(UIColor *)color commentID:(NSString *)commentID action:(SEL)action {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    button.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    button.titleLabel.textAlignment = NSTextAlignmentCenter;
+    button.titleLabel.numberOfLines = 0;
+    [button setTitle:title forState:UIControlStateNormal];
+    [button setTitleColor:color forState:UIControlStateNormal];
+    button.backgroundColor = [UIColor colorWithWhite:1 alpha:.08];
+    button.layer.cornerRadius = 8;
+    button.contentEdgeInsets = UIEdgeInsetsMake(6, 12, 6, 12);
+    [button setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    button.accessibilityIdentifier = commentID;
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    return button;
+}
+- (UIView *)commentRowForEntry:(NSDictionary *)entry timeFormat:(NSDateFormatter *)timeFormat {
+    NSString *name = BRChatString(entry[@"display_name"]);
+    if (!name.length) name = NSLocalizedString(@"BRSlot.Lounge.PlayerFallback", nil);
+    id rawID = entry[@"id"];
+    NSString *commentID = BRChatString(rawID);
+    if (!commentID.length && [rawID isKindOfClass:NSNumber.class]) commentID = [(NSNumber *)rawID stringValue];
+    UIStackView *row = [UIStackView new];
+    row.axis = UILayoutConstraintAxisVertical;
+    row.spacing = 5;
+    UIView *separator = [UIView new];
+    separator.backgroundColor = [UIColor colorWithWhite:1 alpha:.09];
+    [separator.heightAnchor constraintEqualToConstant:1].active = YES;
+    [row addArrangedSubview:separator];
+    UIStackView *header = [UIStackView new];
+    header.axis = UILayoutConstraintAxisHorizontal;
+    header.alignment = UIStackViewAlignmentCenter;
+    header.spacing = 10;
+    UIImageView *avatar = [UIImageView new];
+    avatar.image = [UIImage systemImageNamed:@"person.crop.circle.fill"];
+    avatar.tintColor = [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
+    avatar.contentMode = UIViewContentModeScaleAspectFill;
+    avatar.clipsToBounds = YES;
+    avatar.layer.cornerRadius = 15;
+    avatar.backgroundColor = [UIColor colorWithWhite:1 alpha:.07];
+    [avatar setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [avatar.widthAnchor constraintEqualToConstant:30].active = YES;
+    [avatar.heightAnchor constraintEqualToConstant:30].active = YES;
+    [header addArrangedSubview:avatar];
+    NSString *avatarURL = BRChatString(entry[@"avatar_url"]);
+    if (avatarURL.length) {
+        __weak UIImageView *weakAvatar = avatar;
+        [BRSlotChatBar loadAvatarThumbnailForURL:avatarURL points:30 completion:^(UIImage *image) { if (image) { weakAvatar.image = image; weakAvatar.tintColor = nil; } }];
+    }
+    UIStackView *nameTime = [UIStackView new];
+    nameTime.axis = UILayoutConstraintAxisVertical;
+    nameTime.spacing = 1;
+    UILabel *nameLabel = [UILabel new];
+    nameLabel.text = name;
+    nameLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBold];
+    nameLabel.textColor = UIColor.whiteColor;
+    nameLabel.numberOfLines = 0;
+    [nameTime addArrangedSubview:nameLabel];
+    UILabel *timeLabel = [UILabel new];
+    NSDate *when = BRChatDateFromISO8601(entry[@"created_at"]);
+    timeLabel.text = when ? [timeFormat stringFromDate:when] : @"";
+    timeLabel.font = [UIFont systemFontOfSize:12];
+    timeLabel.textColor = [UIColor colorWithWhite:1 alpha:.5];
+    timeLabel.numberOfLines = 0;
+    [nameTime addArrangedSubview:timeLabel];
+    [header addArrangedSubview:nameTime];
+    [row addArrangedSubview:header];
+    UILabel *body = [UILabel new];
+    body.text = BRChatString(entry[@"body"]) ?: @"";
+    body.font = [UIFont systemFontOfSize:15];
+    body.textColor = [UIColor colorWithWhite:1 alpha:.9];
+    body.numberOfLines = 0;
+    [row addArrangedSubview:body];
+    BOOL canDelete = BRChatBool(entry[@"can_delete"]);
+    BOOL mine = BRChatBool(entry[@"mine"]);
+    if (commentID.length && (canDelete || !mine)) {
+        UIStackView *actions = [UIStackView new];
+        actions.axis = UILayoutConstraintAxisHorizontal;
+        actions.alignment = UIStackViewAlignmentCenter;
+        actions.spacing = 10;
+        if (canDelete) [actions addArrangedSubview:[self commentActionButtonWithTitle:NSLocalizedString(@"BRSlot.Lounge.Delete", nil) color:[UIColor colorWithRed:1 green:.55 blue:.45 alpha:1] commentID:commentID action:@selector(commentDeleteTapped:)]];
+        if (!mine) [actions addArrangedSubview:[self commentActionButtonWithTitle:NSLocalizedString(@"BRSlot.Lounge.Report", nil) color:[UIColor colorWithWhite:1 alpha:.65] commentID:commentID action:@selector(commentReportTapped:)]];
+        UIView *spacer = [UIView new];
+        [spacer setContentHuggingPriority:1 forAxis:UILayoutConstraintAxisHorizontal];
+        [actions addArrangedSubview:spacer];
+        [row addArrangedSubview:actions];
+    }
+    return row;
+}
+- (void)postCommentTapped {
+    NSString *body = [self.commentComposer.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (!body.length || self.commentComposer.text.length > 144 || self.commentPosting) return;
+    if (!self.playerID.length || !self.likesRequest) return;
+    self.commentPosting = YES;
+    [self updateCommentComposerState];
+    [self setCommentStatusText:nil isError:YES];
+    __weak typeof(self) weakSelf = self;
+    self.likesRequest(@{ @"action": @"post_profile_comment", @"target_id": self.playerID, @"body": body }, ^(NSDictionary *json, NSString *error) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self) return;
+        self.commentPosting = NO;
+        if (error || !json) {
+            [self setCommentStatusText:[self commentErrorTextForError:error fallbackKey:@"BRSlot.Lounge.CommentErrorGeneric"] isError:YES];
+            [self updateCommentComposerState];
+            return;
+        }
+        self.commentComposer.text = @"";
+        [self updateCommentComposerState];
+        [self refreshProfileComments];
+    });
+}
+- (void)showCommentConfirmForID:(NSString *)commentID isDelete:(BOOL)isDelete {
+    if (!commentID.length) return;
+    self.pendingCommentID = commentID;
+    self.pendingCommentIsDelete = isDelete;
+    self.commentConfirmLabel.text = NSLocalizedString(isDelete ? @"BRSlot.Lounge.CommentDeleteConfirm" : @"BRSlot.Lounge.CommentReportConfirm", nil);
+    [self.commentConfirmButton setTitle:NSLocalizedString(isDelete ? @"BRSlot.Lounge.Delete" : @"BRSlot.Lounge.Report", nil) forState:UIControlStateNormal];
+    [self.commentConfirmButton setTitleColor:isDelete ? UIColor.whiteColor : [UIColor colorWithRed:.16 green:.08 blue:.02 alpha:1] forState:UIControlStateNormal];
+    self.commentConfirmButton.backgroundColor = isDelete ? [UIColor colorWithRed:.75 green:.22 blue:.2 alpha:1] : [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1];
+    self.commentConfirmBox.hidden = NO;
+    [self scrollProfileViewVisible:self.commentConfirmBox];
+}
+- (void)commentDeleteTapped:(UIButton *)sender { [self showCommentConfirmForID:sender.accessibilityIdentifier isDelete:YES]; }
+- (void)commentReportTapped:(UIButton *)sender { [self showCommentConfirmForID:sender.accessibilityIdentifier isDelete:NO]; }
+- (void)commentConfirmCancelTapped {
+    self.pendingCommentID = nil;
+    self.commentConfirmBox.hidden = YES;
+}
+- (void)commentConfirmTapped {
+    NSString *commentID = self.pendingCommentID;
+    BOOL isDelete = self.pendingCommentIsDelete;
+    self.pendingCommentID = nil;
+    self.commentConfirmBox.hidden = YES;
+    if (!commentID.length || !self.likesRequest) return;
+    NSDictionary *params = @{ @"action": isDelete ? @"delete_profile_comment" : @"report_profile_comment", @"comment_id": commentID };
+    __weak typeof(self) weakSelf = self;
+    self.likesRequest(params, ^(NSDictionary *json, NSString *error) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self) return;
+        if (error || !json) {
+            [self setCommentStatusText:[self commentErrorTextForError:error fallbackKey:@"BRSlot.Lounge.CommentActionError"] isError:YES];
+            return;
+        }
+        if (isDelete) [self setCommentStatusText:nil isError:YES];
+        else [self setCommentStatusText:NSLocalizedString(@"BRSlot.Lounge.CommentReported", nil) isError:NO];
+        [self refreshProfileComments];
+    });
+}
+- (void)scrollProfileViewVisible:(UIView *)view {
+    if (!view || !self.profileScrollView) return;
+    [self.view layoutIfNeeded];
+    CGRect rect = [view convertRect:view.bounds toView:self.profileScrollView];
+    [self.profileScrollView scrollRectToVisible:CGRectInset(rect, 0, -14) animated:YES];
+}
+// The profile scroll view had no keyboard handling; the composer sits
+// far down the page, so inset for the keyboard and bring the composer
+// into view instead of letting the keyboard cover it.
+- (void)profileKeyboardWillChangeFrame:(NSNotification *)note {
+    NSDictionary *info = [note.userInfo isKindOfClass:NSDictionary.class] ? note.userInfo : nil;
+    id rawFrame = info[UIKeyboardFrameEndUserInfoKey];
+    if (![rawFrame isKindOfClass:NSValue.class]) return;
+    CGRect keyboardFrame = [(NSValue *)rawFrame CGRectValue];
+    CGRect converted = [self.view convertRect:keyboardFrame fromView:nil];
+    CGFloat overlap = MAX(0, CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(converted));
+    id rawDuration = info[UIKeyboardAnimationDurationUserInfoKey];
+    NSTimeInterval duration = [rawDuration isKindOfClass:NSNumber.class] ? [(NSNumber *)rawDuration doubleValue] : .25;
+    [UIView animateWithDuration:duration animations:^{
+        UIEdgeInsets insets = self.profileScrollView.contentInset;
+        insets.bottom = overlap;
+        self.profileScrollView.contentInset = insets;
+        self.profileScrollView.scrollIndicatorInsets = insets;
+    } completion:^(BOOL finished) {
+        if (overlap > 0 && self.commentComposer.isFirstResponder) [self scrollProfileViewVisible:self.commentComposer];
+    }];
+}
+- (void)profileKeyboardWillHide:(NSNotification *)note {
+    NSDictionary *info = [note.userInfo isKindOfClass:NSDictionary.class] ? note.userInfo : nil;
+    id rawDuration = info[UIKeyboardAnimationDurationUserInfoKey];
+    NSTimeInterval duration = [rawDuration isKindOfClass:NSNumber.class] ? [(NSNumber *)rawDuration doubleValue] : .25;
+    [UIView animateWithDuration:duration animations:^{
+        UIEdgeInsets insets = self.profileScrollView.contentInset;
+        insets.bottom = 0;
+        self.profileScrollView.contentInset = insets;
+        self.profileScrollView.scrollIndicatorInsets = insets;
+    }];
+}
 - (void)dealloc {
     [self.likeTimer invalidate];
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 @end
 

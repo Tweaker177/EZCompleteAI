@@ -1026,6 +1026,21 @@
 "BRSlot.Lounge.PacksActive" = "%1$@ نشطة";
 "BRSlot.Lounge.PacksNextEnds" = "التالي ينتهي بعد %1$@";
 "BRSlot.Lounge.PacksNoneActive" = "لا شيء نشط";
+"BRSlot.Lounge.CommentsSection" = "التعليقات";
+"BRSlot.Lounge.CommentPlaceholder" = "اترك تعليقًا…";
+"BRSlot.Lounge.CommentPost" = "نشر";
+"BRSlot.Lounge.CommentCounter" = "%1$@ / %2$@";
+"BRSlot.Lounge.CommentEmpty" = "لا توجد تعليقات بعد. كن الأول.";
+"BRSlot.Lounge.CommentDeleteConfirm" = "حذف هذا التعليق؟";
+"BRSlot.Lounge.CommentReportConfirm" = "الإبلاغ عن هذا التعليق؟";
+"BRSlot.Lounge.CommentReported" = "شكرًا — تم إرسال هذا التعليق للمراجعة.";
+"BRSlot.Lounge.CommentErrorEmpty" = "اكتب تعليقًا أولاً.";
+"BRSlot.Lounge.CommentErrorTooLong" = "التعليقات محدودة بـ 144 حرفًا.";
+"BRSlot.Lounge.CommentErrorDuplicate" = "لقد نشرت هذا التعليق من قبل.";
+"BRSlot.Lounge.CommentErrorRateLimited" = "أنت تنشر بسرعة كبيرة. انتظر قليلاً وحاول مرة أخرى.";
+"BRSlot.Lounge.CommentErrorGeneric" = "تعذر نشر هذا التعليق. حاول مرة أخرى.";
+"BRSlot.Lounge.CommentLoadError" = "تعذر تحميل التعليقات. حاول مرة أخرى.";
+"BRSlot.Lounge.CommentActionError" = "لم ينجح ذلك. حاول مرة أخرى.";
 
 /* Roulette boards + picker card (2026-11-28) */
 "BRSlot.Lounge.RouletteSpinsTop" = "الروليت: أكثر لفات\n\n";

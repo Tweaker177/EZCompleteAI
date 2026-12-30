@@ -1026,6 +1026,21 @@
 "BRSlot.Lounge.PacksActive" = "%1$@ đang hoạt động";
 "BRSlot.Lounge.PacksNextEnds" = "gói tiếp theo hết sau %1$@";
 "BRSlot.Lounge.PacksNoneActive" = "Không có gói nào";
+"BRSlot.Lounge.CommentsSection" = "BÌNH LUẬN";
+"BRSlot.Lounge.CommentPlaceholder" = "Để lại bình luận…";
+"BRSlot.Lounge.CommentPost" = "Đăng";
+"BRSlot.Lounge.CommentCounter" = "%1$@ / %2$@";
+"BRSlot.Lounge.CommentEmpty" = "Chưa có bình luận nào. Hãy là người đầu tiên.";
+"BRSlot.Lounge.CommentDeleteConfirm" = "Xóa bình luận này?";
+"BRSlot.Lounge.CommentReportConfirm" = "Báo cáo bình luận này?";
+"BRSlot.Lounge.CommentReported" = "Cảm ơn — bình luận này đã được báo cáo để xem xét.";
+"BRSlot.Lounge.CommentErrorEmpty" = "Hãy viết bình luận trước.";
+"BRSlot.Lounge.CommentErrorTooLong" = "Bình luận giới hạn 144 ký tự.";
+"BRSlot.Lounge.CommentErrorDuplicate" = "Bạn đã đăng bình luận đó rồi.";
+"BRSlot.Lounge.CommentErrorRateLimited" = "Bạn đang đăng quá nhanh. Hãy chờ một chút rồi thử lại.";
+"BRSlot.Lounge.CommentErrorGeneric" = "Không thể đăng bình luận đó. Hãy thử lại.";
+"BRSlot.Lounge.CommentLoadError" = "Không thể tải bình luận. Hãy thử lại.";
+"BRSlot.Lounge.CommentActionError" = "Không thành công. Hãy thử lại.";
 
 /* Roulette boards + picker card (2026-11-28) */
 "BRSlot.Lounge.RouletteSpinsTop" = "ROULETTE: QUAY NHIỀU NHẤT\n\n";

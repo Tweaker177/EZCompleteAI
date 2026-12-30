@@ -1026,6 +1026,21 @@
 "BRSlot.Lounge.PacksActive" = "ใช้งาน %1$@";
 "BRSlot.Lounge.PacksNextEnds" = "อันถัดไปหมดใน %1$@";
 "BRSlot.Lounge.PacksNoneActive" = "ไม่มีที่ใช้งาน";
+"BRSlot.Lounge.CommentsSection" = "ความคิดเห็น";
+"BRSlot.Lounge.CommentPlaceholder" = "แสดงความคิดเห็น…";
+"BRSlot.Lounge.CommentPost" = "โพสต์";
+"BRSlot.Lounge.CommentCounter" = "%1$@ / %2$@";
+"BRSlot.Lounge.CommentEmpty" = "ยังไม่มีความคิดเห็น เป็นคนแรกเลย";
+"BRSlot.Lounge.CommentDeleteConfirm" = "ลบความคิดเห็นนี้ไหม?";
+"BRSlot.Lounge.CommentReportConfirm" = "รายงานความคิดเห็นนี้ไหม?";
+"BRSlot.Lounge.CommentReported" = "ขอบคุณ — ความคิดเห็นนี้ถูกรายงานเพื่อตรวจสอบแล้ว";
+"BRSlot.Lounge.CommentErrorEmpty" = "เขียนความคิดเห็นก่อน";
+"BRSlot.Lounge.CommentErrorTooLong" = "ความคิดเห็นจำกัดที่ 144 ตัวอักษร";
+"BRSlot.Lounge.CommentErrorDuplicate" = "คุณโพสต์ความคิดเห็นนั้นไปแล้ว";
+"BRSlot.Lounge.CommentErrorRateLimited" = "คุณโพสต์เร็วเกินไป รอสักครู่แล้วลองอีกครั้ง";
+"BRSlot.Lounge.CommentErrorGeneric" = "โพสต์ความคิดเห็นนั้นไม่ได้ ลองอีกครั้ง";
+"BRSlot.Lounge.CommentLoadError" = "โหลดความคิดเห็นไม่ได้ ลองอีกครั้ง";
+"BRSlot.Lounge.CommentActionError" = "ไม่สำเร็จ ลองอีกครั้ง";
 
 /* Roulette boards + picker card (2026-11-28) */
 "BRSlot.Lounge.RouletteSpinsTop" = "รูเล็ต: หมุนมากสุด\n\n";
