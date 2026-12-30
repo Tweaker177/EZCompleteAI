@@ -307,7 +307,7 @@ static NSInteger EZSoundsEstimatedCost(NSInteger seconds) {
 - (void)keyboardWillShow:(NSNotification *)note {
     if (!_centered || !_textField) return;
     CGRect kb = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    _keyboardShift = MAX(0, EZKeyboardOverlapInView(self.view, kb) - 150);
+    _keyboardShift = MAX(0, EZKeyboardOverlapInView(self, kb) - 150);
     [UIView animateWithDuration:0.25 animations:^{
         self->_panel.transform = CGAffineTransformMakeTranslation(0, -self->_keyboardShift);
     }];
