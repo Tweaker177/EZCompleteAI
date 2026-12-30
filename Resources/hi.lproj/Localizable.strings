@@ -495,6 +495,7 @@
 "EZMusic.Toast.RenameFailed" = "नाम नहीं बदला जा सका। फिर से प्रयास करें।";
 "EZChat.Paywall.Title" = "खरीद आवश्यक है";
 "EZChat.Paywall.PaidModelMessage" = "%@ एक सशुल्क मॉडल है। इसे अनलॉक करने के लिए खरीद करें, फिर इस थ्रेड पर लौटें।";
+"EZChat.Paywall.VideoMessage" = "वीडियो प्रश्नों के उत्तर GPT-6.3 Astra देता है। इसे अनलॉक करने के लिए खरीदारी करें, फिर अपना प्रश्न भेजें — आपका वीडियो संलग्न रहेगा।";
 "EZChat.SongPaywall.Message" = "आप अपना मुफ़्त गाना बना चुके हैं। गाने बनाना जारी रखने के लिए कोई भी खरीद करें, फिर फिर से पूछें।";
 "EZChat.Paywall.ViewStore" = "स्टोर देखें";
 "EZChat.SongPaywall.NotNow" = "अभी नहीं";
