@@ -3065,6 +3065,25 @@
 "EZMusicVideo.ShareLog" = "Condividi registro scene";
 "EZMusicVideo.RequestedByModel" = " -- richieste dal modello";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (aggiunto a ogni prompt): %@";
+"EZMusicVideo.Timeline" = "Sequenza temporale";
+"EZMusicVideo.Replace" = "Sostituisci";
+"EZMusicVideo.ReplaceScene" = "Sostituisci scena";
+"EZMusicVideo.ReplaceEverywhere" = "Sostituisci ovunque appaia questa scena";
+"EZMusicVideo.FromGallery" = "Scegli dalla Galleria";
+"EZMusicVideo.FromFiles" = "Scegli da File";
+"EZMusicVideo.GenerateNewScene" = "Genera nuova scena";
+"EZMusicVideo.Generate" = "Genera";
+"EZMusicVideo.GenerateQuote" = "Una scena GIF animata, con prezzo in monete. Il costo esatto in monete viene stabilito dal server quando la genera.";
+"EZMusicVideo.SceneNumber" = "Scena %lu";
+"EZMusicVideo.Edited" = "Modificato";
+"EZMusicVideo.ReRender" = "Renderizza di nuovo il video";
+"EZMusicVideo.ReRendering" = "Nuovo rendering del tuo video in corso…";
+"EZMusicVideo.RerenderFailed" = "Impossibile renderizzare di nuovo il video: %@";
+"EZMusicVideo.AudioMissing" = "La traccia originale non è più su questo dispositivo, quindi questo video non può essere renderizzato di nuovo.";
+"EZMusicVideo.ViewScene" = "Visualizza la scena a schermo intero";
+"EZMusicVideo.ReplacePromptPlaceholder" = "Descrivi la nuova scena per questo momento del testo…";
+"EZMusicVideo.GeneratingScene" = "Generazione della tua nuova scena…";
+"EZMusicVideo.SceneReplaced" = "Scena sostituita. Tocca Renderizza di nuovo il video per ricostruire il video con le tue modifiche.";
 
 "EZTTSEdit.SaveEdits" = "Salva modifiche";
 "EZTTSEdit.SaveAsNew" = "Salva come nuovo";

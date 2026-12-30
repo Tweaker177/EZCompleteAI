@@ -3080,6 +3080,25 @@
 "EZMusicVideo.ShareLog" = "Bagikan log adegan";
 "EZMusicVideo.RequestedByModel" = " -- diminta oleh model";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (ditambahkan ke setiap prompt): %@";
+"EZMusicVideo.Timeline" = "Linimasa";
+"EZMusicVideo.Replace" = "Ganti";
+"EZMusicVideo.ReplaceScene" = "Ganti Adegan";
+"EZMusicVideo.ReplaceEverywhere" = "Ganti di semua tempat adegan ini muncul";
+"EZMusicVideo.FromGallery" = "Pilih dari Galeri";
+"EZMusicVideo.FromFiles" = "Pilih dari File";
+"EZMusicVideo.GenerateNewScene" = "Buat Adegan Baru";
+"EZMusicVideo.Generate" = "Buat";
+"EZMusicVideo.GenerateQuote" = "Satu adegan GIF animasi, dengan harga dalam koin. Biaya koin yang tepat ditetapkan oleh server saat membuatnya.";
+"EZMusicVideo.SceneNumber" = "Adegan %lu";
+"EZMusicVideo.Edited" = "Diedit";
+"EZMusicVideo.ReRender" = "Render Ulang Video";
+"EZMusicVideo.ReRendering" = "Merender ulang video Anda…";
+"EZMusicVideo.RerenderFailed" = "Tidak dapat merender ulang video: %@";
+"EZMusicVideo.AudioMissing" = "Trek asli tidak lagi ada di perangkat ini, jadi video ini tidak dapat dirender ulang.";
+"EZMusicVideo.ViewScene" = "Lihat adegan layar penuh";
+"EZMusicVideo.ReplacePromptPlaceholder" = "Jelaskan adegan baru untuk momen lirik ini…";
+"EZMusicVideo.GeneratingScene" = "Membuat adegan baru Anda…";
+"EZMusicVideo.SceneReplaced" = "Adegan diganti. Ketuk Render Ulang Video untuk membangun ulang video dengan perubahan Anda.";
 
 "EZTTSEdit.SaveEdits" = "Simpan editan";
 "EZTTSEdit.SaveAsNew" = "Simpan sebagai Baru";

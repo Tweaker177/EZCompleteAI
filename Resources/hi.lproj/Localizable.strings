@@ -3065,6 +3065,25 @@
 "EZMusicVideo.ShareLog" = "सीन लॉग साझा करें";
 "EZMusicVideo.RequestedByModel" = " -- मॉडल द्वारा अनुरोधित";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (हर प्रॉम्प्ट में जोड़ा गया): %@";
+"EZMusicVideo.Timeline" = "समयरेखा";
+"EZMusicVideo.Replace" = "बदलें";
+"EZMusicVideo.ReplaceScene" = "सीन बदलें";
+"EZMusicVideo.ReplaceEverywhere" = "जहाँ-जहाँ यह सीन दिखता है, वहाँ हर जगह बदलें";
+"EZMusicVideo.FromGallery" = "गैलरी से चुनें";
+"EZMusicVideo.FromFiles" = "फ़ाइलों से चुनें";
+"EZMusicVideo.GenerateNewScene" = "नया सीन बनाएँ";
+"EZMusicVideo.Generate" = "बनाएँ";
+"EZMusicVideo.GenerateQuote" = "एक एनिमेटेड GIF सीन, जिसकी कीमत कॉइन्स में है। कॉइन्स की सही लागत बनाते समय सर्वर तय करता है।";
+"EZMusicVideo.SceneNumber" = "सीन %lu";
+"EZMusicVideo.Edited" = "संपादित";
+"EZMusicVideo.ReRender" = "वीडियो फिर से रेंडर करें";
+"EZMusicVideo.ReRendering" = "आपका वीडियो फिर से रेंडर हो रहा है…";
+"EZMusicVideo.RerenderFailed" = "वीडियो फिर से रेंडर नहीं हो सका: %@";
+"EZMusicVideo.AudioMissing" = "मूल ट्रैक अब इस डिवाइस पर नहीं है, इसलिए यह वीडियो फिर से रेंडर नहीं किया जा सकता।";
+"EZMusicVideo.ViewScene" = "सीन को पूरी स्क्रीन पर देखें";
+"EZMusicVideo.ReplacePromptPlaceholder" = "इस गीत-पंक्ति के पल के लिए नए सीन का वर्णन करें…";
+"EZMusicVideo.GeneratingScene" = "आपका नया सीन बनाया जा रहा है…";
+"EZMusicVideo.SceneReplaced" = "सीन बदल दिया गया। अपने बदलावों के साथ वीडियो फिर से बनाने के लिए वीडियो फिर से रेंडर करें पर टैप करें।";
 
 "EZTTSEdit.SaveEdits" = "बदलाव सहेजें";
 "EZTTSEdit.SaveAsNew" = "नया सहेजें";

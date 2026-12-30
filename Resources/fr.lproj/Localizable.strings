@@ -3067,6 +3067,25 @@
 "EZMusicVideo.ShareLog" = "Partager le journal des scènes";
 "EZMusicVideo.RequestedByModel" = " -- demandées par le modèle";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (ajouté à chaque prompt) : %@";
+"EZMusicVideo.Timeline" = "Chronologie";
+"EZMusicVideo.Replace" = "Remplacer";
+"EZMusicVideo.ReplaceScene" = "Remplacer la scène";
+"EZMusicVideo.ReplaceEverywhere" = "Remplacer partout où cette scène apparaît";
+"EZMusicVideo.FromGallery" = "Choisir dans la galerie";
+"EZMusicVideo.FromFiles" = "Choisir dans Fichiers";
+"EZMusicVideo.GenerateNewScene" = "Générer une nouvelle scène";
+"EZMusicVideo.Generate" = "Générer";
+"EZMusicVideo.GenerateQuote" = "Une scène GIF animée, tarifée en pièces. Le coût exact en pièces est défini par le serveur lors de sa génération.";
+"EZMusicVideo.SceneNumber" = "Scène %lu";
+"EZMusicVideo.Edited" = "Modifié";
+"EZMusicVideo.ReRender" = "Relancer le rendu vidéo";
+"EZMusicVideo.ReRendering" = "Nouveau rendu de votre vidéo en cours…";
+"EZMusicVideo.RerenderFailed" = "Impossible de relancer le rendu de la vidéo : %@";
+"EZMusicVideo.AudioMissing" = "La piste d'origine n'est plus sur cet appareil, cette vidéo ne peut donc pas être rendue à nouveau.";
+"EZMusicVideo.ViewScene" = "Afficher la scène en plein écran";
+"EZMusicVideo.ReplacePromptPlaceholder" = "Décrivez la nouvelle scène pour ce moment des paroles…";
+"EZMusicVideo.GeneratingScene" = "Génération de votre nouvelle scène…";
+"EZMusicVideo.SceneReplaced" = "Scène remplacée. Touchez Relancer le rendu vidéo pour reconstruire la vidéo avec vos modifications.";
 
 "EZTTSEdit.SaveEdits" = "Enregistrer les modifications";
 "EZTTSEdit.SaveAsNew" = "Enregistrer comme nouveau";
