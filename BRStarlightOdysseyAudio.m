@@ -532,6 +532,11 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 @property (nonatomic) NSInteger voiceCursor;
 @property (nonatomic) BOOL ready, preparing, themeWanted, themeBonus, ducked, themePausedByBackground, shuttleDucking, shuttlePausedByBackground;
 @property (nonatomic) NSInteger rollLevel;
+@property (nonatomic, strong) AVAudioPlayer *moonHitPlayer;
+@property (nonatomic) BOOL moonHitDucking, moonHitPausedByBackground;
+@property (nonatomic) NSUInteger moonHitGeneration;
+- (void)applyThemeVolume;
+- (void)scheduleMoonHitEndCheck;
 @end
 
 @implementation BRStarlightOdysseyAudio
@@ -629,6 +634,10 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     self.shuttlePlayer = nil;
     self.shuttleDucking = NO; self.shuttlePausedByBackground = NO;
     [self.themeNode stop]; [self.rollNode stop];
+    self.moonHitGeneration++;
+    [self.moonHitPlayer stop];
+    self.moonHitPlayer = nil;
+    self.moonHitDucking = NO; self.moonHitPausedByBackground = NO;
     for (AVAudioPlayerNode *node in self.voices) [node stop];
     [self.engine stop];
     self.engine = nil; self.voices = nil; self.themeNode = nil; self.rollNode = nil;
@@ -637,21 +646,30 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 - (void)setMuted:(BOOL)muted {
     _muted = muted;
     self.engine.mainMixerNode.outputVolume = muted ? 0 : 1;
-    // The shuttle plays through its own AVAudioPlayer, outside the engine
-    // mixer the mute switch silences, so muting stops it outright rather
-    // than letting it ring on (and unmuting never resumes it stale).
-    if (muted && self.shuttlePlayer) {
-        [self.shuttlePlayer pause];
-        self.shuttlePlayer.currentTime = 0;
-        self.shuttleDucking = NO; self.shuttlePausedByBackground = NO;
+    // The shuttle and moon hit play through their own AVAudioPlayers,
+    // outside the engine mixer the mute switch silences, so muting stops
+    // them outright rather than letting them ring on (and unmuting never
+    // resumes them stale).
+    if (muted && (self.shuttlePlayer || self.moonHitPlayer)) {
+        if (self.shuttlePlayer) {
+            [self.shuttlePlayer pause];
+            self.shuttlePlayer.currentTime = 0;
+            self.shuttleDucking = NO; self.shuttlePausedByBackground = NO;
+        }
+        if (self.moonHitPlayer) {
+            self.moonHitGeneration++;
+            [self.moonHitPlayer pause];
+            self.moonHitPlayer.currentTime = 0;
+            self.moonHitDucking = NO; self.moonHitPausedByBackground = NO;
+        }
         [self applyThemeVolume];
     }
 }
 
 /// The theme sits at 0.3, ducked to 0.1 while the drum roll builds or the
-/// shuttle launch plays over it.
+/// shuttle launch or moon-hit recording plays over it.
 - (void)applyThemeVolume {
-    self.themeNode.volume = (self.ducked || self.shuttleDucking) ? 0.1 : 0.3;
+    self.themeNode.volume = (self.ducked || self.shuttleDucking || self.moonHitDucking) ? 0.1 : 0.3;
 }
 
 - (void)playName:(NSString *)name volume:(float)volume {
@@ -683,6 +701,10 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     self.themePausedByBackground = self.themeWanted;
     [self.themeNode pause];
     [self.rollNode pause];
+    // The moon hit pauses with the theme instead of playing on over the
+    // lock screen, and picks up where it left off on return.
+    self.moonHitPausedByBackground = self.moonHitPlayer.isPlaying;
+    if (self.moonHitPausedByBackground) [self.moonHitPlayer pause];
     // The launch pauses with the theme instead of playing on over the lock
     // screen, and picks up where it left off on return.
     self.shuttlePausedByBackground = self.shuttlePlayer.isPlaying;
@@ -691,6 +713,15 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 - (void)br_appDidBecomeActive:(NSNotification *)note {
     if (self.themePausedByBackground && self.themeWanted && !self.muted) [self.themeNode play];
     self.themePausedByBackground = NO;
+    if (self.moonHitPausedByBackground) {
+        if (!self.muted && [self.moonHitPlayer play]) {
+            [self scheduleMoonHitEndCheck];
+        } else {
+            self.moonHitDucking = NO;
+            [self applyThemeVolume];
+        }
+    }
+    self.moonHitPausedByBackground = NO;
     if (self.shuttlePausedByBackground && !self.muted) [self.shuttlePlayer play];
     self.shuttlePausedByBackground = NO;
 }
@@ -795,6 +826,81 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 - (void)playWinForPayoutRatio:(double)ratio {
     if (ratio <= 0) return;
     [self playName:(ratio >= 25 ? @"winBig" : ratio >= 6 ? @"winMedium" : @"winSmall") volume:0.85];
+}
+
+// The supplied moon-hit recording has no bundled audio file, so it rides
+// as base64 text in three parts (so_moon_hit.mp3.b64.part1/2/3, the
+// recording exactly as supplied, untrimmed and at its original pitch and
+// level) and decodes here on first use, like Diamond Deep's supplied
+// samples. It plays through its own AVAudioPlayer, so the mute switch,
+// backgrounding and shutdown above all stop it explicitly. There is no
+// synthesized fallback: this layers over the fanfare and win sounds, so
+// if it is ever missing those still carry the win on their own.
+- (AVAudioPlayer *)moonHitPlayerLoaded {
+    if (self.moonHitPlayer) return self.moonHitPlayer;
+    NSMutableString *b64 = [NSMutableString string];
+    for (NSInteger part = 1; part <= 3; part++) {
+        NSString *file = [NSString stringWithFormat:@"so_moon_hit.mp3.b64.part%ld", (long)part];
+        NSURL *partURL = [NSBundle.mainBundle URLForResource:file withExtension:nil subdirectory:@"sounds"]
+            ?: [NSBundle.mainBundle URLForResource:file withExtension:nil];
+        NSString *chunk = partURL ? [NSString stringWithContentsOfURL:partURL
+            encoding:NSUTF8StringEncoding error:nil] : nil;
+        if (!chunk) return nil;
+        [b64 appendString:chunk];
+    }
+    NSData *data = [[NSData alloc] initWithBase64EncodedString:b64
+        options:NSDataBase64DecodingIgnoreUnknownCharacters];
+    AVAudioPlayer *player = data ? [[AVAudioPlayer alloc] initWithData:data error:nil] : nil;
+    if (!player) return nil;
+    player.numberOfLoops = 0;
+    player.volume = 1.0;
+    [player prepareToPlay];
+    self.moonHitPlayer = player;
+    return player;
+}
+
+/// No AVAudioPlayerDelegate here: the end of the recording is found by
+/// checking back when it should be over. The generation guards the check
+/// against a retrigger, a mute or a shutdown landing in between, and a
+/// player still playing at check time (paused by an interruption, say)
+/// simply checks again instead of unducking early.
+- (void)scheduleMoonHitEndCheck {
+    AVAudioPlayer *player = self.moonHitPlayer;
+    if (!player) return;
+    NSUInteger generation = self.moonHitGeneration;
+    NSTimeInterval remaining = MAX(0.05, player.duration - player.currentTime + 0.05);
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(remaining * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || generation != self.moonHitGeneration) return;
+        if (self.muted || self.moonHitPausedByBackground) return;
+        if (self.moonHitPlayer.isPlaying) { [self scheduleMoonHitEndCheck]; return; }
+        self.moonHitDucking = NO;
+        [self applyThemeVolume];
+    });
+}
+
+- (void)playMoonHit {
+    if (self.muted) return;
+    AVAudioPlayer *player = [self moonHitPlayerLoaded];
+    if (!player) return;
+    self.moonHitGeneration++;
+    self.moonHitPausedByBackground = NO;
+    self.moonHitDucking = YES;
+    [self applyThemeVolume];
+    // A moon hit over one still playing (the next spin landed four or
+    // five moons again) restarts it from the top instead of layering a
+    // second one over itself. A spin with no moon hit leaves it playing:
+    // free spins start themselves a couple of seconds after a win, and
+    // cutting the recording there would truncate it every time.
+    player.currentTime = 0;
+    if ([player play]) {
+        [self scheduleMoonHitEndCheck];
+    } else {
+        self.moonHitDucking = NO;
+        [self applyThemeVolume];
+    }
 }
 
 - (void)playCardFlip { [self playName:@"flip" volume:0.8]; }
