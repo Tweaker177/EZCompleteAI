@@ -2502,29 +2502,50 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     title.layer.shadowOpacity = 0.5;
     title.layer.shadowRadius = 7;
     title.layer.shadowOffset = CGSizeMake(0, 3);
-    UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(16, CGRectGetMaxY(title.frame) + 2, size.width - 32, 30)];
-    sub.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    // The amount is the number that matters, so it gets real size and
+    // its own dark pill with a gold edge and a warm colored shadow.
+    // At 21pt white with a faint shadow it washed out over the film
+    // roll line, the stars, and the sunset art behind it.
+    UILabel *sub = [UILabel new];
     sub.numberOfLines = 1;
     sub.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Win.BigWinSub", nil), (long)payout, (long)multiple];
-    sub.font = [UIFont systemFontOfSize:21 weight:UIFontWeightHeavy];
+    sub.font = [UIFont monospacedDigitSystemFontOfSize:mega ? 32 : 28 weight:UIFontWeightBlack];
     sub.textColor = UIColor.whiteColor;
     sub.textAlignment = NSTextAlignmentCenter;
     sub.adjustsFontSizeToFitWidth = YES;
-    sub.minimumScaleFactor = 0.6;
+    sub.minimumScaleFactor = 0.65;
     sub.layer.shadowColor = UIColor.blackColor.CGColor;
-    sub.layer.shadowOpacity = 0.5;
-    sub.layer.shadowRadius = 5;
+    sub.layer.shadowOpacity = 0.9;
+    sub.layer.shadowRadius = 3;
     sub.layer.shadowOffset = CGSizeMake(0, 2);
+    CGFloat subTextWidth = [sub.text sizeWithAttributes:@{NSFontAttributeName: sub.font}].width;
+    CGFloat pillWidth = MIN(size.width - 24, subTextWidth + 44);
+    CGFloat pillHeight = mega ? 48 : 44;
+    UIView *amountPill = [[UIView alloc] initWithFrame:CGRectMake((size.width - pillWidth) / 2,
+                                                                   CGRectGetMaxY(title.frame) + 4,
+                                                                   pillWidth, pillHeight)];
+    amountPill.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
+    amountPill.backgroundColor = [UIColor colorWithRed:0.10 green:0.02 blue:0.20 alpha:0.82];
+    amountPill.layer.cornerRadius = pillHeight / 2;
+    amountPill.layer.borderWidth = 1.5;
+    amountPill.layer.borderColor = [UIColor colorWithRed:1.00 green:0.78 blue:0.18 alpha:0.90].CGColor;
+    amountPill.layer.shadowColor = [UIColor colorWithRed:1.00 green:0.55 blue:0.05 alpha:1].CGColor;
+    amountPill.layer.shadowOpacity = 0.65;
+    amountPill.layer.shadowRadius = 12;
+    amountPill.layer.shadowOffset = CGSizeMake(0, 3);
+    sub.frame = CGRectInset(amountPill.bounds, 14, 0);
+    sub.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [amountPill addSubview:sub];
     // High on the screen, clear of the reels and controls: the
     // banner used to sit over the board for the whole celebration,
     // hiding the reveal it was celebrating. The overlay already
     // passes touches through; this keeps it out of the way visually.
-    UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0, size.height * 0.14, size.width, CGRectGetMaxY(sub.frame))];
+    UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0, size.height * 0.14, size.width, CGRectGetMaxY(amountPill.frame))];
     // Full-width in either orientation, even if rotated mid-celebration.
     banner.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
     banner.userInteractionEnabled = NO;
     [banner addSubview:title];
-    [banner addSubview:sub];
+    [banner addSubview:amountPill];
     banner.transform = CGAffineTransformMakeScale(0.3, 0.3);
     banner.alpha = 0;
     [overlay addSubview:banner];
