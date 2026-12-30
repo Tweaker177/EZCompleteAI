@@ -1265,7 +1265,7 @@
 "EZSettings.SignOut" = "🚪 Cerrar sesión";
 "EZSettings.InviteFriends" = "🎁 Invitar amigos";
 "EZSettings.YourReferralCode" = "Tu código de referido: …";
-"EZSettings.FriendsWhoSignUpWithYour" = "Los amigos que se registren con tu código reciben 200 monedas gratis, y tú también.";
+"EZSettings.FriendsWhoSignUpWithYour" = "Los amigos que se registren con tu código reciben 200 monedas gratis, un amuleto de la suerte, un potenciador y 25 copos de nieve, y tú también.";
 "EZSettings.TapTheCardToShareIt" = "Toca la tarjeta para compartirla con tu código.";
 "EZSettings.CopyMyReferralCode" = "📋 Copiar mi código de referido";
 "EZSettings.ShareEzcompleteai" = "📤 Compartir EZCompleteAI";
@@ -2326,6 +2326,8 @@
 "EZRewards.Boosts" = "IMPULSOS";
 "EZRewards.TasksTierLd" = "TAREAS  ·  NIVEL %ld";
 "EZRewards.Tasks" = "TAREAS";
+"EZRewards.Give10Likes" = "Da 10 me gusta";
+"EZRewards.WinOver50000" = "Gana más de 50.000 monedas";
 "EZShareTrim.TrimClip" = "Recortar clip";
 "EZShareTrim.CouldnTTrimClip" = "No se pudo recortar el clip";
 "EZShareTrim.ThatClipSAudioCouldNot" = "No se pudo leer el audio de ese clip.";
@@ -2909,6 +2911,19 @@
 "EZAudioEditor.NoFX" = "Aún no hay sonidos";
 "EZAudioEditor.Importing" = "Importando…";
 "EZAudioEditor.ImportFailed" = "No se pudo importar ese audio.";
+"EZAudioEditor.ImportVideoPhotos" = "Importar video desde Fotos";
+"EZAudioEditor.ImportVideoPhotosDetail" = "Extrae el audio de un video del carrete";
+"EZAudioEditor.ImportVideoFiles" = "Importar video desde Archivos";
+"EZAudioEditor.ImportVideoFilesDetail" = "Extrae el audio de un archivo de video";
+"EZAudioEditor.LoadingVideo" = "Cargando video…";
+"EZAudioEditor.ExtractingAudio" = "Extrayendo audio…";
+"EZAudioEditor.ExtractingAudioPercent" = "Extrayendo audio… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "Ese video no tiene pista de audio.";
+"EZAudioEditor.VideoUnsupported" = "Ese formato de video no es compatible.";
+"EZAudioEditor.VideoImportFailed" = "No se pudo extraer el audio de ese video.";
+"EZAudioEditor.ImportCancelled" = "Importación cancelada.";
+"EZAudioEditor.Cancel" = "Cancelar";
+"EZAudioEditor.VideoAudioTitle" = "Audio de video";
 
 "EZTTSEdit.NoiseRemoval" = "ELIMINACIÓN DE RUIDO";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Selecciona audio solo con ruido y captúralo.";
@@ -3232,6 +3247,7 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "Comprobando tus puntos VIP…";
 "BRSlot.Picker.VIP.CheckingTitle" = "Comprobando tus puntos VIP";
 "BRSlot.Picker.VIP.CheckingMessage" = "Tus puntos VIP aún se están cargando. Espera un momento y toca de nuevo.";
+"EZRewards.ShareWinReward" = "Comparte una gran victoria en el sitio web: tu primera publicación aprobada gana 25 monedas, un amuleto de la suerte de 5 minutos y un potenciador de me gusta recibidos.";
 "EZMedia.SaveToGalleryAndPhotos" = "Guardar en galería y Fotos";
 "EZMedia.SavedVideo" = "Video guardado";
 "EZMedia.SavedToGalleryAndPhotos" = "Guardado en tu galería y Fotos.";
