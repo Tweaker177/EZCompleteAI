@@ -410,15 +410,21 @@ static NSString *DMComma(NSInteger v) {
         self.oddsButton.frame = CGRectMake(x + 24 + bw, by, bw, 48);
         self.maxButton.frame = CGRectMake(x + 32 + bw * 2, by, bw, 48);
         self.messageLabel.frame = CGRectMake(x + 16, by - 44, w - 32, 38);
-        area = CGRectMake(x + 6, y + 150, w - 12, CGRectGetMinY(self.messageLabel.frame) - y - 154);
+        // Board spans the full screen width edge to edge so the symbols
+        // are as large as the width allows; controls keep their margins.
+        area = CGRectMake(0, y + 150, self.view.bounds.size.width, CGRectGetMinY(self.messageLabel.frame) - y - 154);
     }
     [self layoutCabinetInRect:area];
     [self layoutFloodOverlay];
 }
 
 - (void)layoutCabinetInRect:(CGRect)area {
-    CGFloat gap = 0, pad = 9; // square tiles edge to edge on black: only the symbols read as animated
-    CGFloat cell = floor(MIN((area.size.width - pad * 2 - gap * 6) / 7, (area.size.height - pad * 4 - gap * 4) / 5));
+    // Square tiles edge to edge on black: only the symbols read as
+    // animated. Pad is just enough for the 3pt frame stroke to sit
+    // fully inside the board bounds, so in portrait the frame's outer
+    // edge touches both screen edges without being clipped.
+    CGFloat gap = 0, pad = 2;
+    CGFloat cell = MIN((area.size.width - pad * 2 - gap * 6) / 7, (area.size.height - pad * 4 - gap * 4) / 5);
     if (cell <= 0) return;
     CGFloat step = cell + gap;
     CGSize size = CGSizeMake(step * 7 - gap + pad * 2, step * 5 - gap + pad * 4);
@@ -437,14 +443,16 @@ static NSString *DMComma(NSInteger v) {
     CGFloat half2 = step - gap / 2 + pad, half5 = step * 2.5 - gap / 2 + pad;
     CGFloat x2 = pad + step * 2, x5 = pad + step * 5 - gap;
     UIBezierPath *path = [UIBezierPath bezierPath];
-    [path moveToPoint:CGPointMake(1, mid - half2)];
+    // Inset by half the 3pt line width so the stroke's outer edge
+    // lands exactly on the board bounds: touching, never clipped.
+    [path moveToPoint:CGPointMake(1.5, mid - half2)];
     [path addLineToPoint:CGPointMake(x2, mid - half5)];
     [path addLineToPoint:CGPointMake(x5, mid - half5)];
-    [path addLineToPoint:CGPointMake(size.width - 1, mid - half2)];
-    [path addLineToPoint:CGPointMake(size.width - 1, mid + half2)];
+    [path addLineToPoint:CGPointMake(size.width - 1.5, mid - half2)];
+    [path addLineToPoint:CGPointMake(size.width - 1.5, mid + half2)];
     [path addLineToPoint:CGPointMake(x5, mid + half5)];
     [path addLineToPoint:CGPointMake(x2, mid + half5)];
-    [path addLineToPoint:CGPointMake(1, mid + half2)];
+    [path addLineToPoint:CGPointMake(1.5, mid + half2)];
     [path closePath];
     self.frameLayer.path = path.CGPath;
 }
