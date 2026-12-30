@@ -454,7 +454,7 @@ static void DrawHat(CGContextRef c) { DrawHatPhase(c, 0); }
 static void DrawHatPhase(CGContextRef c, CGFloat phase) {
     CGFloat pulse = .5 + .5 * sin(phase * 2 * M_PI);
     // Radiant halo, breathing with the pulse.
-    RadialFill(c, Disc(50, 50, 50), @[HX(0xFFFFFF, .55 + .35 * pulse), HX(0xFFF1A0, .75), HX(0xFFC83A, .35 + .25 * pulse), HX(0xFF9A1F, 0)], CGPointMake(50, 50), 50);
+    RadialFill(c, Disc(50, 50, 50), @[HX(0xFFFFFF, .80 + .20 * pulse), HX(0xFFF6C0, .95), HX(0xFFC83A, .55 + .35 * pulse), HX(0xFF9A1F, 0)], CGPointMake(50, 50), 50);
     // Light rays fanning out behind the star, slowly turning.
     CGContextSaveGState(c);
     CGContextTranslateCTM(c, 50, 52);
@@ -465,7 +465,7 @@ static void DrawHatPhase(CGContextRef c, CGFloat phase) {
     for (int i = 0; i < 12; i++) {
         CGFloat a = i * M_PI / 6.0;
         CGFloat len = (i % 2 == 0 ? 46 : 36) + 4 * pulse;
-        Line(cos(a) * 14, sin(a) * 14, cos(a) * len, sin(a) * len, HX(0xFFE98A, .16 + .30 * pulse), i % 2 == 0 ? 3.4 : 2.2);
+        Line(cos(a) * 14, sin(a) * 14, cos(a) * len, sin(a) * len, HX(0xFFE98A, .35 + .45 * pulse), i % 2 == 0 ? 4.2 : 2.8);
     }
     CGContextRestoreGState(c);
     CGContextSaveGState(c);
@@ -570,38 +570,16 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
         UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
         format.scale = MIN(format.scale, 2.0);
         UIGraphicsImageRenderer *fr = [[UIGraphicsImageRenderer alloc] initWithSize:size format:format];
-        // Pulse the bundled Warp Star tile itself. The drawn star
-        // used to replace the tile artwork the moment a scatter
-        // landed, so the landed symbol changed art and read as the
-        // pulse having broken; baking a breathing halo and swell
-        // around the tile keeps the same symbol, pulsing.
-        UIImage *tile = BundledSymbolImage(symbol);
+        // Restore the older drawn Warp Star pulse: the bundled tile
+        // reads dim against the backdrop, while the drawn star is
+        // borderless and radiant. Twelve cached frames, same cheap
+        // animated-image mechanism; win capture is untouched.
         for (int i = 0; i < 12; i++) {
             CGFloat phase = i / 12.0;
             [frames addObject:[fr imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
                 CGContextRef c = ctx.CGContext;
                 CGContextScaleCTM(c, size.width / 100.0, size.height / 100.0);
-                if (!tile) {
-                    DrawHatPhase(c, phase);
-                    return;
-                }
-                CGFloat pulseAmount = .5 + .5 * sin(phase * 2 * M_PI);
-                RadialFill(c, Disc(50, 50, 50),
-                           @[HX(0xFFFFFF, .35 + .35 * pulseAmount),
-                             HX(0xFFC83A, .30 + .30 * pulseAmount),
-                             HX(0xFF9A1F, 0)],
-                           CGPointMake(50, 50), 50);
-                CGFloat swell = .96 + .04 * pulseAmount;
-                CGFloat side = 98 * swell;
-                CGRect tileRect = CGRectMake(50 - side / 2, 50 - side / 2, side, side);
-                CGContextSaveGState(c);
-                [[UIBezierPath bezierPathWithRoundedRect:tileRect cornerRadius:12 * swell] addClip];
-                [tile drawInRect:tileRect];
-                CGContextRestoreGState(c);
-                Stroke([UIBezierPath bezierPathWithRoundedRect:tileRect cornerRadius:12 * swell],
-                       HX(0xFFE98A, .35 + .45 * pulseAmount), 1.2 + 1.1 * pulseAmount);
-                DrawSparkle(12, 18, 5.5 + 2 * pulseAmount, HX(0xFFFFFF, .95));
-                DrawSparkle(90, 80, 4.5 + 2 * (1 - pulseAmount), HX(0xFFF6C4, .95));
+                DrawHatPhase(c, phase);
             }]];
         }
         UIImage *animatedImage = [UIImage animatedImageWithImages:frames duration:1.6];
@@ -613,7 +591,7 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         CGContextRef c = ctx.CGContext;
         CGContextScaleCTM(c, size.width / 100.0, size.height / 100.0);
-        UIImage *bundled = BundledSymbolImage(symbol);
+        UIImage *bundled = symbol == SOSymbolHat ? nil : BundledSymbolImage(symbol);
         if (bundled) {
             UIBezierPath *clip = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(1, 1, 98, 98) cornerRadius:12];
             [clip addClip];
