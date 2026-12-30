@@ -3246,3 +3246,7 @@
 "EZMedia.NoSoundsYet" = "Belum ada suara. Buat di Suara dulu.";
 "EZMedia.CouldNotConvertGIF" = "Tidak Dapat Mengubah GIF";
 "EZMedia.CouldNotAddSound" = "Tidak Dapat Menambah Suara";
+
+"EZCasino.Blocked.Title" = "Game kasino tidak tersedia di sini";
+"EZCasino.Blocked.Body" = "Hukum Washington tidak mengizinkan game bergaya kasino dengan koin yang dibeli, jadi slot, blackjack, dan roulette dimatikan selama Anda berada di Washington. Semua fitur lain di EZCompleteAI tetap berfungsi, dan koin Anda aman.";
+"EZCasino.Blocked.Button" = "Mengerti";

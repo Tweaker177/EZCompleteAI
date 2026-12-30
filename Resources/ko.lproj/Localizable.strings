@@ -3246,3 +3246,7 @@
 "EZMedia.NoSoundsYet" = "사운드가 없습니다. 먼저 사운드에서 만드세요.";
 "EZMedia.CouldNotConvertGIF" = "GIF를 변환할 수 없음";
 "EZMedia.CouldNotAddSound" = "사운드를 추가할 수 없음";
+
+"EZCasino.Blocked.Title" = "이곳에서는 카지노 게임을 이용할 수 없습니다";
+"EZCasino.Blocked.Body" = "워싱턴주 법은 구매한 코인으로 플레이하는 카지노식 게임을 허용하지 않으므로, 워싱턴에 있는 동안 슬롯, 블랙잭, 룰렛이 꺼집니다. EZCompleteAI의 다른 모든 기능은 그대로 작동하며 코인도 안전합니다.";
+"EZCasino.Blocked.Button" = "확인";

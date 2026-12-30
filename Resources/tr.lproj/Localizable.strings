@@ -3246,3 +3246,7 @@
 "EZMedia.NoSoundsYet" = "Henüz ses yok. Önce Sesler'de oluşturun.";
 "EZMedia.CouldNotConvertGIF" = "GIF Dönüştürülemedi";
 "EZMedia.CouldNotAddSound" = "Ses Eklenemedi";
+
+"EZCasino.Blocked.Title" = "Kumarhane oyunları burada kullanılamıyor";
+"EZCasino.Blocked.Body" = "Washington yasası, satın alınan jetonlarla oynanan kumarhane tarzı oyunlara izin vermiyor; bu yüzden Washington'dayken slotlar, blackjack ve rulet kapalı. EZCompleteAI'daki diğer her şey çalışmaya devam ediyor ve jetonlarınız güvende.";
+"EZCasino.Blocked.Button" = "Anladım";

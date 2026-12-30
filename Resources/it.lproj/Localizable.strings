@@ -3231,3 +3231,7 @@
 "EZMedia.NoSoundsYet" = "Nessun suono. Creane uno in Suoni.";
 "EZMedia.CouldNotConvertGIF" = "Impossibile convertire il GIF";
 "EZMedia.CouldNotAddSound" = "Impossibile aggiungere il suono";
+
+"EZCasino.Blocked.Title" = "I giochi da casinò non sono disponibili qui";
+"EZCasino.Blocked.Body" = "La legge di Washington non consente giochi in stile casinò con monete acquistate, quindi slot, blackjack e roulette sono disattivati mentre sei a Washington. Tutto il resto di EZCompleteAI funziona ancora e le tue monete sono al sicuro.";
+"EZCasino.Blocked.Button" = "Capito";

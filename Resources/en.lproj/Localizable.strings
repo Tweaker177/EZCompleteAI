@@ -3247,3 +3247,7 @@
 "EZMedia.NoSoundsYet" = "No sounds yet. Create one in Sounds first.";
 "EZMedia.CouldNotConvertGIF" = "Couldn't Convert GIF";
 "EZMedia.CouldNotAddSound" = "Couldn't Add Sound";
+
+"EZCasino.Blocked.Title" = "Casino games aren't available here";
+"EZCasino.Blocked.Body" = "Washington law doesn't allow casino-style games played with purchased coins, so slots, blackjack, and roulette are turned off while you're in Washington. Everything else in EZCompleteAI still works, and your coins are safe.";
+"EZCasino.Blocked.Button" = "Got it";
