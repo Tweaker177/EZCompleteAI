@@ -3080,6 +3080,25 @@
 "EZMusicVideo.ShareLog" = "장면 로그 공유";
 "EZMusicVideo.RequestedByModel" = " -- 모델이 요청함";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix(모든 프롬프트에 추가됨): %@";
+"EZMusicVideo.Timeline" = "타임라인";
+"EZMusicVideo.Replace" = "교체";
+"EZMusicVideo.ReplaceScene" = "장면 교체";
+"EZMusicVideo.ReplaceEverywhere" = "이 장면이 나타나는 모든 곳에서 교체";
+"EZMusicVideo.FromGallery" = "갤러리에서 선택";
+"EZMusicVideo.FromFiles" = "파일에서 선택";
+"EZMusicVideo.GenerateNewScene" = "새 장면 생성";
+"EZMusicVideo.Generate" = "생성";
+"EZMusicVideo.GenerateQuote" = "애니메이션 GIF 장면 하나이며 코인으로 가격이 책정됩니다. 정확한 코인 비용은 생성할 때 서버에서 정합니다.";
+"EZMusicVideo.SceneNumber" = "장면 %lu";
+"EZMusicVideo.Edited" = "편집됨";
+"EZMusicVideo.ReRender" = "동영상 다시 렌더링";
+"EZMusicVideo.ReRendering" = "동영상을 다시 렌더링하는 중…";
+"EZMusicVideo.RerenderFailed" = "동영상을 다시 렌더링할 수 없습니다: %@";
+"EZMusicVideo.AudioMissing" = "원본 트랙이 더 이상 이 기기에 없어 이 동영상을 다시 렌더링할 수 없습니다.";
+"EZMusicVideo.ViewScene" = "장면 전체 화면으로 보기";
+"EZMusicVideo.ReplacePromptPlaceholder" = "이 가사 순간의 새 장면을 설명하세요…";
+"EZMusicVideo.GeneratingScene" = "새 장면을 생성하는 중…";
+"EZMusicVideo.SceneReplaced" = "장면이 교체되었습니다. 변경 사항을 적용해 동영상을 다시 만들려면 동영상 다시 렌더링을 탭하세요.";
 
 "EZTTSEdit.SaveEdits" = "편집 저장";
 "EZTTSEdit.SaveAsNew" = "새로 저장";

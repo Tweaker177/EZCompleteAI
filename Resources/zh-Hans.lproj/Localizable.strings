@@ -3065,6 +3065,25 @@
 "EZMusicVideo.ShareLog" = "分享场景日志";
 "EZMusicVideo.RequestedByModel" = " -- 由模型请求";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix（附加到每个提示词）: %@";
+"EZMusicVideo.Timeline" = "时间线";
+"EZMusicVideo.Replace" = "替换";
+"EZMusicVideo.ReplaceScene" = "替换场景";
+"EZMusicVideo.ReplaceEverywhere" = "在此场景出现的每个位置都替换";
+"EZMusicVideo.FromGallery" = "从图库中选择";
+"EZMusicVideo.FromFiles" = "从文件中选择";
+"EZMusicVideo.GenerateNewScene" = "生成新场景";
+"EZMusicVideo.Generate" = "生成";
+"EZMusicVideo.GenerateQuote" = "一个动画 GIF 场景，以金币计价。确切的金币费用由服务器在生成时设定。";
+"EZMusicVideo.SceneNumber" = "场景 %lu";
+"EZMusicVideo.Edited" = "已编辑";
+"EZMusicVideo.ReRender" = "重新渲染视频";
+"EZMusicVideo.ReRendering" = "正在重新渲染您的视频…";
+"EZMusicVideo.RerenderFailed" = "无法重新渲染视频：%@";
+"EZMusicVideo.AudioMissing" = "原始音轨已不在此设备上，因此无法重新渲染此视频。";
+"EZMusicVideo.ViewScene" = "全屏查看场景";
+"EZMusicVideo.ReplacePromptPlaceholder" = "描述这个歌词时刻的新场景…";
+"EZMusicVideo.GeneratingScene" = "正在生成您的新场景…";
+"EZMusicVideo.SceneReplaced" = "场景已替换。点按“重新渲染视频”以使用您的更改重新制作视频。";
 
 "EZTTSEdit.SaveEdits" = "保存编辑";
 "EZTTSEdit.SaveAsNew" = "另存为新文件";

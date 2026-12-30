@@ -3065,6 +3065,25 @@
 "EZMusicVideo.ShareLog" = "Chia sẻ nhật ký cảnh";
 "EZMusicVideo.RequestedByModel" = " -- do mô hình yêu cầu";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (thêm vào mọi prompt): %@";
+"EZMusicVideo.Timeline" = "Dòng thời gian";
+"EZMusicVideo.Replace" = "Thay thế";
+"EZMusicVideo.ReplaceScene" = "Thay thế cảnh";
+"EZMusicVideo.ReplaceEverywhere" = "Thay thế ở mọi nơi cảnh này xuất hiện";
+"EZMusicVideo.FromGallery" = "Chọn từ Thư viện";
+"EZMusicVideo.FromFiles" = "Chọn từ Tệp";
+"EZMusicVideo.GenerateNewScene" = "Tạo cảnh mới";
+"EZMusicVideo.Generate" = "Tạo";
+"EZMusicVideo.GenerateQuote" = "Một cảnh GIF động, tính giá bằng xu. Chi phí xu chính xác do máy chủ đặt khi tạo.";
+"EZMusicVideo.SceneNumber" = "Cảnh %lu";
+"EZMusicVideo.Edited" = "Đã chỉnh sửa";
+"EZMusicVideo.ReRender" = "Kết xuất lại video";
+"EZMusicVideo.ReRendering" = "Đang kết xuất lại video của bạn…";
+"EZMusicVideo.RerenderFailed" = "Không thể kết xuất lại video: %@";
+"EZMusicVideo.AudioMissing" = "Bản nhạc gốc không còn trên thiết bị này, vì vậy không thể kết xuất lại video này.";
+"EZMusicVideo.ViewScene" = "Xem cảnh toàn màn hình";
+"EZMusicVideo.ReplacePromptPlaceholder" = "Mô tả cảnh mới cho khoảnh khắc lời bài hát này…";
+"EZMusicVideo.GeneratingScene" = "Đang tạo cảnh mới của bạn…";
+"EZMusicVideo.SceneReplaced" = "Đã thay thế cảnh. Nhấn Kết xuất lại video để dựng lại video với các thay đổi của bạn.";
 
 "EZTTSEdit.SaveEdits" = "Lưu chỉnh sửa";
 "EZTTSEdit.SaveAsNew" = "Lưu thành mới";

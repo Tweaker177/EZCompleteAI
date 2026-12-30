@@ -3067,6 +3067,25 @@
 "EZMusicVideo.ShareLog" = "Compartilhar registro de cenas";
 "EZMusicVideo.RequestedByModel" = " -- solicitados pelo modelo";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (anexado a cada prompt): %@";
+"EZMusicVideo.Timeline" = "Linha do tempo";
+"EZMusicVideo.Replace" = "Substituir";
+"EZMusicVideo.ReplaceScene" = "Substituir cena";
+"EZMusicVideo.ReplaceEverywhere" = "Substituir em todos os lugares onde esta cena aparece";
+"EZMusicVideo.FromGallery" = "Escolher da Galeria";
+"EZMusicVideo.FromFiles" = "Escolher de Arquivos";
+"EZMusicVideo.GenerateNewScene" = "Gerar nova cena";
+"EZMusicVideo.Generate" = "Gerar";
+"EZMusicVideo.GenerateQuote" = "Uma cena GIF animada, com preço em moedas. O custo exato em moedas é definido pelo servidor quando a gera.";
+"EZMusicVideo.SceneNumber" = "Cena %lu";
+"EZMusicVideo.Edited" = "Editado";
+"EZMusicVideo.ReRender" = "Renderizar o vídeo novamente";
+"EZMusicVideo.ReRendering" = "Renderizando seu vídeo novamente…";
+"EZMusicVideo.RerenderFailed" = "Não foi possível renderizar o vídeo novamente: %@";
+"EZMusicVideo.AudioMissing" = "A faixa original não está mais neste dispositivo, portanto este vídeo não pode ser renderizado novamente.";
+"EZMusicVideo.ViewScene" = "Ver a cena em tela cheia";
+"EZMusicVideo.ReplacePromptPlaceholder" = "Descreva a nova cena para este momento da letra…";
+"EZMusicVideo.GeneratingScene" = "Gerando sua nova cena…";
+"EZMusicVideo.SceneReplaced" = "Cena substituída. Toque em Renderizar o vídeo novamente para reconstruir o vídeo com suas alterações.";
 
 "EZTTSEdit.SaveEdits" = "Salvar edições";
 "EZTTSEdit.SaveAsNew" = "Salvar como novo";

@@ -3065,6 +3065,25 @@
 "EZMusicVideo.ShareLog" = "แชร์บันทึกฉาก";
 "EZMusicVideo.RequestedByModel" = " -- โมเดลเป็นผู้ขอ";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (ต่อท้ายทุกพรอมต์): %@";
+"EZMusicVideo.Timeline" = "ไทม์ไลน์";
+"EZMusicVideo.Replace" = "แทนที่";
+"EZMusicVideo.ReplaceScene" = "แทนที่ฉาก";
+"EZMusicVideo.ReplaceEverywhere" = "แทนที่ทุกที่ที่ฉากนี้ปรากฏ";
+"EZMusicVideo.FromGallery" = "เลือกจากแกลเลอรี";
+"EZMusicVideo.FromFiles" = "เลือกจากไฟล์";
+"EZMusicVideo.GenerateNewScene" = "สร้างฉากใหม่";
+"EZMusicVideo.Generate" = "สร้าง";
+"EZMusicVideo.GenerateQuote" = "ฉาก GIF เคลื่อนไหวหนึ่งฉาก ราคาเป็นเหรียญ ค่าเหรียญที่แน่นอนจะถูกกำหนดโดยเซิร์ฟเวอร์เมื่อสร้าง";
+"EZMusicVideo.SceneNumber" = "ฉาก %lu";
+"EZMusicVideo.Edited" = "แก้ไขแล้ว";
+"EZMusicVideo.ReRender" = "เรนเดอร์วิดีโอใหม่";
+"EZMusicVideo.ReRendering" = "กำลังเรนเดอร์วิดีโอของคุณใหม่…";
+"EZMusicVideo.RerenderFailed" = "ไม่สามารถเรนเดอร์วิดีโอใหม่ได้: %@";
+"EZMusicVideo.AudioMissing" = "แทร็กต้นฉบับไม่ได้อยู่บนอุปกรณ์นี้อีกต่อไป จึงไม่สามารถเรนเดอร์วิดีโอนี้ใหม่ได้";
+"EZMusicVideo.ViewScene" = "ดูฉากแบบเต็มหน้าจอ";
+"EZMusicVideo.ReplacePromptPlaceholder" = "อธิบายฉากใหม่สำหรับช่วงเนื้อเพลงนี้…";
+"EZMusicVideo.GeneratingScene" = "กำลังสร้างฉากใหม่ของคุณ…";
+"EZMusicVideo.SceneReplaced" = "แทนที่ฉากแล้ว แตะเรนเดอร์วิดีโอใหม่เพื่อสร้างวิดีโอใหม่พร้อมการเปลี่ยนแปลงของคุณ";
 
 "EZTTSEdit.SaveEdits" = "บันทึกการแก้ไข";
 "EZTTSEdit.SaveAsNew" = "บันทึกเป็นรายการใหม่";
