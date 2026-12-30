@@ -495,6 +495,7 @@
 "EZMusic.Toast.RenameFailed" = "名前を変更できませんでした。もう一度お試しください。";
 "EZChat.Paywall.Title" = "購入が必要です";
 "EZChat.Paywall.PaidModelMessage" = "%@は有料モデルです。購入して解放してから、このスレッドに戻ってください。";
+"EZChat.Paywall.VideoMessage" = "動画に関する質問には GPT-6.3 Astra が回答します。購入してロックを解除してから質問を送信してください。動画は添付されたままです。";
 "EZChat.SongPaywall.Message" = "無料の曲は作成済みです。いずれか購入すると曲の作成を続けられます。購入後にもう一度お試しください。";
 "EZChat.Paywall.ViewStore" = "ストアを見る";
 "EZChat.SongPaywall.NotNow" = "後で";
