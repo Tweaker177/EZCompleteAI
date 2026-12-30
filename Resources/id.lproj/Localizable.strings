@@ -1278,7 +1278,7 @@
 "EZSettings.SignOut" = "🚪 Keluar";
 "EZSettings.InviteFriends" = "🎁 Undang Teman";
 "EZSettings.YourReferralCode" = "Kode referral-mu: …";
-"EZSettings.FriendsWhoSignUpWithYour" = "Teman yang mendaftar dengan kodemu mendapat 200 koin gratis — begitu juga kamu.";
+"EZSettings.FriendsWhoSignUpWithYour" = "Teman yang mendaftar dengan kodemu mendapat 200 koin gratis, jimat keberuntungan, powerup, dan 25 keping salju — begitu juga kamu.";
 "EZSettings.TapTheCardToShareIt" = "Ketuk kartu untuk membagikannya dengan kodemu.";
 "EZSettings.CopyMyReferralCode" = "📋 Salin Kode Referral Saya";
 "EZSettings.ShareEzcompleteai" = "📤 Bagikan EZCompleteAI";
@@ -2339,6 +2339,8 @@
 "EZRewards.Boosts" = "BOOST";
 "EZRewards.TasksTierLd" = "TUGAS  ·  TINGKAT %ld";
 "EZRewards.Tasks" = "TUGAS";
+"EZRewards.Give10Likes" = "Berikan 10 suka";
+"EZRewards.WinOver50000" = "Menangkan lebih dari 50.000 koin";
 "EZShareTrim.TrimClip" = "Potong Klip";
 "EZShareTrim.CouldnTTrimClip" = "Tidak dapat memotong klip";
 "EZShareTrim.ThatClipSAudioCouldNot" = "Audio klip itu tidak dapat dibaca.";
@@ -2922,6 +2924,19 @@
 "EZAudioEditor.NoFX" = "Belum ada suara";
 "EZAudioEditor.Importing" = "Mengimpor…";
 "EZAudioEditor.ImportFailed" = "Tidak dapat mengimpor audio itu.";
+"EZAudioEditor.ImportVideoPhotos" = "Impor Video dari Foto";
+"EZAudioEditor.ImportVideoPhotosDetail" = "Ekstrak audio dari video di rol kamera";
+"EZAudioEditor.ImportVideoFiles" = "Impor Video dari File";
+"EZAudioEditor.ImportVideoFilesDetail" = "Ekstrak audio dari file video";
+"EZAudioEditor.LoadingVideo" = "Memuat video…";
+"EZAudioEditor.ExtractingAudio" = "Mengekstrak audio…";
+"EZAudioEditor.ExtractingAudioPercent" = "Mengekstrak audio… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "Video itu tidak memiliki trek audio.";
+"EZAudioEditor.VideoUnsupported" = "Format video itu tidak didukung.";
+"EZAudioEditor.VideoImportFailed" = "Tidak dapat mengekstrak audio dari video itu.";
+"EZAudioEditor.ImportCancelled" = "Impor dibatalkan.";
+"EZAudioEditor.Cancel" = "Batal";
+"EZAudioEditor.VideoAudioTitle" = "Audio video";
 
 "EZTTSEdit.NoiseRemoval" = "PENGHAPUSAN DERAU";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Pilih audio yang hanya berisi derau, lalu tangkap.";
@@ -3245,6 +3260,7 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "Memeriksa poin VIP-mu…";
 "BRSlot.Picker.VIP.CheckingTitle" = "Memeriksa poin VIP-mu";
 "BRSlot.Picker.VIP.CheckingMessage" = "Poin VIP-mu masih dimuat. Tunggu sebentar lalu ketuk lagi.";
+"EZRewards.ShareWinReward" = "Bagikan kemenangan besar di situs web: bagikan pertama yang disetujui memberi 25 koin, jimat keberuntungan 5 menit, dan powerup suka diterima.";
 "EZMedia.SaveToGalleryAndPhotos" = "Simpan ke Galeri dan Foto";
 "EZMedia.SavedVideo" = "Video Tersimpan";
 "EZMedia.SavedToGalleryAndPhotos" = "Tersimpan di galeri dan Foto.";

@@ -189,12 +189,17 @@ typedef NS_ENUM(NSInteger, EZExportKind) {
 };
 
 /// Server-decided export gate: asks check-entitlement whether this
-/// export may proceed (the purchase record is checked server-side,
-/// never from the cached flag alone when the server is reachable),
-/// then runs `proceed`, or shows the styled paywall card with
-/// `message`. Offline, a previously server-verified purchase and the
-/// free short-unedited-TTS case still proceed; anything else fails
-/// closed with a check-your-connection card. Main queue only.
+/// export may proceed, then runs `proceed`, or shows the styled
+/// paywall card with `message`. A purchase the server already
+/// verified this session proceeds at once (state refreshes in the
+/// background); taps during a check queue behind it instead of
+/// being swallowed, and a nil/off-screen presenter falls back to
+/// the key window's top controller. Offline, a previously
+/// server-verified purchase — including the persisted flag from an
+/// earlier launch, honoured only for the account it was verified
+/// for — and the free short-unedited-TTS case still proceed;
+/// anything else fails closed with a check-your-connection card.
+/// Main queue only.
 - (void)requireExportGateForKind:(EZExportKind)kind
                           edited:(BOOL)edited
                  durationSeconds:(double)durationSeconds
@@ -215,7 +220,9 @@ typedef NS_ENUM(NSInteger, EZExportKind) {
                          libraryRootURL:(nullable NSURL *)libraryRootURL;
 
 /// Export gate for file-explorer style surfaces: classifies each URL
-/// by library folder (TTSLibrary / EZSounds / EZMusic), looks the
+/// by library folder (TTSLibrary / EZSounds / EZMusic) — trash
+/// contents by manifest filename, since their path no longer says
+/// they were gated — looks the
 /// manifest entry up by filename for edited/duration, and applies
 /// the same server-decided rule as requireExportGateForKind:….
 /// Returns YES when the gate applies and the decision continues

@@ -27,6 +27,19 @@
 static BOOL BRChatBool(id value) { return [value respondsToSelector:@selector(boolValue)] ? [value boolValue] : NO; }
 static NSInteger BRChatInteger(id value) { return [value respondsToSelector:@selector(integerValue)] ? [value integerValue] : 0; }
 static NSString *BRChatString(id value) { return [value isKindOfClass:NSString.class] ? value : nil; }
+// What a person counts as characters: composed sequences (one emoji,
+// one accented letter), not UTF-16 units. The comment cap applies to
+// the trimmed text that actually posts.
+static NSUInteger BRChatComposedCharacterCount(NSString *text) {
+    __block NSUInteger count = 0;
+    [text enumerateSubstringsInRange:NSMakeRange(0, text.length)
+                             options:NSStringEnumerationByComposedCharacterSequences
+                          usingBlock:^(NSString *substring, NSRange substringRange,
+                                       NSRange enclosingRange, BOOL *stop) {
+        count++;
+    }];
+    return count;
+}
 static NSNumber *BRChatNumber(id value) { return [value isKindOfClass:NSNumber.class] ? value : @0; }
 static NSDictionary *BRChatDictionary(id value) { return [value isKindOfClass:NSDictionary.class] ? value : @{}; }
 // Big-win announcements (kind "big_win") arrive as structured fields so
@@ -1057,10 +1070,11 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 - (void)updateCommentComposerState {
     NSString *text = self.commentComposer.text ?: @"";
     NSString *trimmed = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSUInteger count = BRChatComposedCharacterCount(trimmed);
     self.commentPlaceholder.hidden = text.length > 0;
-    self.commentCounter.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Lounge.CommentCounter", nil), @(text.length), @144];
-    self.commentCounter.textColor = text.length > 144 ? [UIColor colorWithRed:1 green:.45 blue:.4 alpha:1] : [UIColor colorWithWhite:1 alpha:.55];
-    BOOL canPost = trimmed.length > 0 && text.length <= 144 && !self.commentPosting;
+    self.commentCounter.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Lounge.CommentCounter", nil), @(count), @144];
+    self.commentCounter.textColor = count > 144 ? [UIColor colorWithRed:1 green:.45 blue:.4 alpha:1] : [UIColor colorWithWhite:1 alpha:.55];
+    BOOL canPost = trimmed.length > 0 && count <= 144 && !self.commentPosting;
     self.commentPostButton.enabled = canPost;
     self.commentPostButton.alpha = canPost ? 1 : .45;
 }
@@ -1215,7 +1229,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 }
 - (void)postCommentTapped {
     NSString *body = [self.commentComposer.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    if (!body.length || self.commentComposer.text.length > 144 || self.commentPosting) return;
+    if (!body.length || BRChatComposedCharacterCount(body) > 144 || self.commentPosting) return;
     if (!self.playerID.length || !self.likesRequest) return;
     self.commentPosting = YES;
     [self updateCommentComposerState];
@@ -2926,45 +2940,70 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     // At 21pt white with a faint shadow it washed out over the film
     // roll line, the stars, and the sunset art behind it.
     UILabel *sub = [UILabel new];
-    sub.numberOfLines = 1;
+    // Full size, second line when it needs one: the amount never
+    // shrinks or truncates to fit the pill.
+    sub.numberOfLines = 0;
+    sub.lineBreakMode = NSLineBreakByWordWrapping;
     sub.text = [NSString stringWithFormat:NSLocalizedString(@"BRSlot.Win.BigWinSub", nil), (long)payout, (long)multiple];
     sub.font = [UIFont monospacedDigitSystemFontOfSize:mega ? 32 : 28 weight:UIFontWeightBlack];
     sub.textColor = UIColor.whiteColor;
     sub.textAlignment = NSTextAlignmentCenter;
-    sub.adjustsFontSizeToFitWidth = YES;
-    sub.minimumScaleFactor = 0.65;
+    sub.adjustsFontSizeToFitWidth = NO;
     sub.layer.shadowColor = UIColor.blackColor.CGColor;
     sub.layer.shadowOpacity = 0.9;
     sub.layer.shadowRadius = 3;
     sub.layer.shadowOffset = CGSizeMake(0, 2);
+    // Measured only to size the banner's initial height; the pill
+    // itself is constraint-driven below, so rotation re-wraps the
+    // amount inside whatever width the banner actually has.
     CGFloat subTextWidth = [sub.text sizeWithAttributes:@{NSFontAttributeName: sub.font}].width;
     CGFloat pillWidth = MIN(size.width - 24, subTextWidth + 44);
-    CGFloat pillHeight = mega ? 48 : 44;
-    UIView *amountPill = [[UIView alloc] initWithFrame:CGRectMake((size.width - pillWidth) / 2,
-                                                                   CGRectGetMaxY(title.frame) + 4,
-                                                                   pillWidth, pillHeight)];
-    amountPill.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
+    CGRect subRect = [sub.text boundingRectWithSize:CGSizeMake(MAX(44, pillWidth - 28), CGFLOAT_MAX)
+                                            options:NSStringDrawingUsesLineFragmentOrigin
+                                         attributes:@{NSFontAttributeName: sub.font}
+                                            context:nil];
+    CGFloat pillHeight = MAX(mega ? 48 : 44, ceil(subRect.size.height) + 16);
+    UIView *amountPill = [UIView new];
+    amountPill.translatesAutoresizingMaskIntoConstraints = NO;
     amountPill.backgroundColor = [UIColor colorWithRed:0.10 green:0.02 blue:0.20 alpha:0.82];
-    amountPill.layer.cornerRadius = pillHeight / 2;
+    amountPill.layer.cornerRadius = (mega ? 48 : 44) / 2;
     amountPill.layer.borderWidth = 1.5;
     amountPill.layer.borderColor = [UIColor colorWithRed:1.00 green:0.78 blue:0.18 alpha:0.90].CGColor;
     amountPill.layer.shadowColor = [UIColor colorWithRed:1.00 green:0.55 blue:0.05 alpha:1].CGColor;
     amountPill.layer.shadowOpacity = 0.65;
     amountPill.layer.shadowRadius = 12;
     amountPill.layer.shadowOffset = CGSizeMake(0, 3);
-    sub.frame = CGRectInset(amountPill.bounds, 14, 0);
-    sub.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    sub.translatesAutoresizingMaskIntoConstraints = NO;
+    [sub setContentHuggingPriority:UILayoutPriorityRequired
+                           forAxis:UILayoutConstraintAxisHorizontal];
+    [sub setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
+                                         forAxis:UILayoutConstraintAxisHorizontal];
     [amountPill addSubview:sub];
+    [NSLayoutConstraint activateConstraints:@[
+        [sub.leadingAnchor constraintEqualToAnchor:amountPill.leadingAnchor constant:14],
+        [sub.trailingAnchor constraintEqualToAnchor:amountPill.trailingAnchor constant:-14],
+        [sub.topAnchor constraintEqualToAnchor:amountPill.topAnchor constant:8],
+        [sub.bottomAnchor constraintEqualToAnchor:amountPill.bottomAnchor constant:-8],
+        [amountPill.heightAnchor constraintGreaterThanOrEqualToConstant:mega ? 48 : 44],
+    ]];
     // High on the screen, clear of the reels and controls: the
     // banner used to sit over the board for the whole celebration,
     // hiding the reveal it was celebrating. The overlay already
     // passes touches through; this keeps it out of the way visually.
-    UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0, size.height * 0.14, size.width, CGRectGetMaxY(amountPill.frame))];
+    UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0, size.height * 0.14, size.width,
+        CGRectGetMaxY(title.frame) + 4 + pillHeight)];
     // Full-width in either orientation, even if rotated mid-celebration.
     banner.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
     banner.userInteractionEnabled = NO;
     [banner addSubview:title];
     [banner addSubview:amountPill];
+    [NSLayoutConstraint activateConstraints:@[
+        [amountPill.centerXAnchor constraintEqualToAnchor:banner.centerXAnchor],
+        [amountPill.topAnchor constraintEqualToAnchor:banner.topAnchor
+                                             constant:CGRectGetMaxY(title.frame) + 4],
+        [amountPill.leadingAnchor constraintGreaterThanOrEqualToAnchor:banner.leadingAnchor constant:12],
+        [amountPill.trailingAnchor constraintLessThanOrEqualToAnchor:banner.trailingAnchor constant:-12],
+    ]];
     banner.transform = CGAffineTransformMakeScale(0.3, 0.3);
     banner.alpha = 0;
     [overlay addSubview:banner];
