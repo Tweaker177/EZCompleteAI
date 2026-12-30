@@ -1048,6 +1048,21 @@
 "BRSlot.Lounge.PacksActive" = "%1$@ actifs";
 "BRSlot.Lounge.PacksNextEnds" = "le prochain se termine dans %1$@";
 "BRSlot.Lounge.PacksNoneActive" = "Aucun actif";
+"BRSlot.Lounge.CommentsSection" = "COMMENTAIRES";
+"BRSlot.Lounge.CommentPlaceholder" = "Laisse un commentaire…";
+"BRSlot.Lounge.CommentPost" = "Publier";
+"BRSlot.Lounge.CommentCounter" = "%1$@ / %2$@";
+"BRSlot.Lounge.CommentEmpty" = "Aucun commentaire pour le moment. Sois le premier.";
+"BRSlot.Lounge.CommentDeleteConfirm" = "Supprimer ce commentaire ?";
+"BRSlot.Lounge.CommentReportConfirm" = "Signaler ce commentaire ?";
+"BRSlot.Lounge.CommentReported" = "Merci — ce commentaire a été signalé pour examen.";
+"BRSlot.Lounge.CommentErrorEmpty" = "Écris d'abord un commentaire.";
+"BRSlot.Lounge.CommentErrorTooLong" = "Les commentaires sont limités à 144 caractères.";
+"BRSlot.Lounge.CommentErrorDuplicate" = "Tu as déjà publié ce commentaire.";
+"BRSlot.Lounge.CommentErrorRateLimited" = "Tu publies trop vite. Attends un instant et réessaie.";
+"BRSlot.Lounge.CommentErrorGeneric" = "Impossible de publier ce commentaire. Réessaie.";
+"BRSlot.Lounge.CommentLoadError" = "Impossible de charger les commentaires. Réessaie.";
+"BRSlot.Lounge.CommentActionError" = "Ça n'a pas fonctionné. Réessaie.";
 
 /* Roulette boards + picker card (2026-11-28) */
 "BRSlot.Lounge.RouletteSpinsTop" = "ROULETTE : PLUS DE TOURS\n\n";

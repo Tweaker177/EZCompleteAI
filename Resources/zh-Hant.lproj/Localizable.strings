@@ -1066,6 +1066,21 @@
 "BRSlot.Lounge.PacksActive" = "%1$@ 個生效中";
 "BRSlot.Lounge.PacksNextEnds" = "下一個將在 %1$@ 後到期";
 "BRSlot.Lounge.PacksNoneActive" = "無生效中";
+"BRSlot.Lounge.CommentsSection" = "留言";
+"BRSlot.Lounge.CommentPlaceholder" = "留下一則留言…";
+"BRSlot.Lounge.CommentPost" = "發布";
+"BRSlot.Lounge.CommentCounter" = "%1$@ / %2$@";
+"BRSlot.Lounge.CommentEmpty" = "尚無留言，來發表第一則吧。";
+"BRSlot.Lounge.CommentDeleteConfirm" = "刪除這則留言？";
+"BRSlot.Lounge.CommentReportConfirm" = "檢舉這則留言？";
+"BRSlot.Lounge.CommentReported" = "謝謝 — 這則留言已提交審核。";
+"BRSlot.Lounge.CommentErrorEmpty" = "請先寫一則留言。";
+"BRSlot.Lounge.CommentErrorTooLong" = "留言最多 144 個字元。";
+"BRSlot.Lounge.CommentErrorDuplicate" = "你已經發布過這則留言了。";
+"BRSlot.Lounge.CommentErrorRateLimited" = "你發布得太快了。請稍等片刻再試。";
+"BRSlot.Lounge.CommentErrorGeneric" = "無法發布這則留言。請重試。";
+"BRSlot.Lounge.CommentLoadError" = "無法載入留言。請重試。";
+"BRSlot.Lounge.CommentActionError" = "操作失敗。請重試。";
 
 /* Roulette boards + picker card (2026-11-28) */
 "BRSlot.Lounge.RouletteSpinsTop" = "輪盤: 旋轉最多\n\n";

@@ -1105,6 +1105,21 @@
 "BRSlot.Lounge.PacksActive" = "%1$@ active";
 "BRSlot.Lounge.PacksNextEnds" = "next ends in %1$@";
 "BRSlot.Lounge.PacksNoneActive" = "None active";
+"BRSlot.Lounge.CommentsSection" = "COMMENTS";
+"BRSlot.Lounge.CommentPlaceholder" = "Leave a comment…";
+"BRSlot.Lounge.CommentPost" = "Post";
+"BRSlot.Lounge.CommentCounter" = "%1$@ / %2$@";
+"BRSlot.Lounge.CommentEmpty" = "No comments yet. Be the first.";
+"BRSlot.Lounge.CommentDeleteConfirm" = "Delete this comment?";
+"BRSlot.Lounge.CommentReportConfirm" = "Report this comment?";
+"BRSlot.Lounge.CommentReported" = "Thanks — this comment has been reported for review.";
+"BRSlot.Lounge.CommentErrorEmpty" = "Write a comment first.";
+"BRSlot.Lounge.CommentErrorTooLong" = "Comments are limited to 144 characters.";
+"BRSlot.Lounge.CommentErrorDuplicate" = "You already posted that comment.";
+"BRSlot.Lounge.CommentErrorRateLimited" = "You're posting too fast. Wait a moment and try again.";
+"BRSlot.Lounge.CommentErrorGeneric" = "Couldn't post that comment. Please try again.";
+"BRSlot.Lounge.CommentLoadError" = "Couldn't load comments. Please try again.";
+"BRSlot.Lounge.CommentActionError" = "That didn't work. Please try again.";
 
 /* Roulette boards + picker card (2026-11-28) */
 "BRSlot.Lounge.RouletteSpinsTop" = "ROULETTE: MOST SPINS\n\n";

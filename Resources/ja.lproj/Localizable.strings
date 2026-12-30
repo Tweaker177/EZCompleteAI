@@ -1026,6 +1026,21 @@
 "BRSlot.Lounge.PacksActive" = "%1$@ 個有効";
 "BRSlot.Lounge.PacksNextEnds" = "次は %1$@ で終了";
 "BRSlot.Lounge.PacksNoneActive" = "有効なパックなし";
+"BRSlot.Lounge.CommentsSection" = "コメント";
+"BRSlot.Lounge.CommentPlaceholder" = "コメントを残す…";
+"BRSlot.Lounge.CommentPost" = "投稿";
+"BRSlot.Lounge.CommentCounter" = "%1$@ / %2$@";
+"BRSlot.Lounge.CommentEmpty" = "まだコメントはありません。最初のコメントをどうぞ。";
+"BRSlot.Lounge.CommentDeleteConfirm" = "このコメントを削除しますか？";
+"BRSlot.Lounge.CommentReportConfirm" = "このコメントを報告しますか？";
+"BRSlot.Lounge.CommentReported" = "ありがとうございます — このコメントは審査用に報告されました。";
+"BRSlot.Lounge.CommentErrorEmpty" = "まずコメントを書いてください。";
+"BRSlot.Lounge.CommentErrorTooLong" = "コメントは144文字までです。";
+"BRSlot.Lounge.CommentErrorDuplicate" = "そのコメントはすでに投稿されています。";
+"BRSlot.Lounge.CommentErrorRateLimited" = "投稿が速すぎます。少し待ってからもう一度お試しください。";
+"BRSlot.Lounge.CommentErrorGeneric" = "そのコメントを投稿できませんでした。もう一度お試しください。";
+"BRSlot.Lounge.CommentLoadError" = "コメントを読み込めませんでした。もう一度お試しください。";
+"BRSlot.Lounge.CommentActionError" = "うまくいきませんでした。もう一度お試しください。";
 
 /* Roulette boards + picker card (2026-11-28) */
 "BRSlot.Lounge.RouletteSpinsTop" = "ルーレット: スピン数ランキング\n\n";

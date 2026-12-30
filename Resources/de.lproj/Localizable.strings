@@ -1026,6 +1026,21 @@
 "BRSlot.Lounge.PacksActive" = "%1$@ aktiv";
 "BRSlot.Lounge.PacksNextEnds" = "nächstes endet in %1$@";
 "BRSlot.Lounge.PacksNoneActive" = "Keines aktiv";
+"BRSlot.Lounge.CommentsSection" = "KOMMENTARE";
+"BRSlot.Lounge.CommentPlaceholder" = "Hinterlasse einen Kommentar…";
+"BRSlot.Lounge.CommentPost" = "Posten";
+"BRSlot.Lounge.CommentCounter" = "%1$@ / %2$@";
+"BRSlot.Lounge.CommentEmpty" = "Noch keine Kommentare. Sei der Erste.";
+"BRSlot.Lounge.CommentDeleteConfirm" = "Diesen Kommentar löschen?";
+"BRSlot.Lounge.CommentReportConfirm" = "Diesen Kommentar melden?";
+"BRSlot.Lounge.CommentReported" = "Danke — dieser Kommentar wurde zur Prüfung gemeldet.";
+"BRSlot.Lounge.CommentErrorEmpty" = "Schreib zuerst einen Kommentar.";
+"BRSlot.Lounge.CommentErrorTooLong" = "Kommentare sind auf 144 Zeichen begrenzt.";
+"BRSlot.Lounge.CommentErrorDuplicate" = "Du hast diesen Kommentar bereits gepostet.";
+"BRSlot.Lounge.CommentErrorRateLimited" = "Du postest zu schnell. Warte einen Moment und versuch es erneut.";
+"BRSlot.Lounge.CommentErrorGeneric" = "Dieser Kommentar konnte nicht gepostet werden. Versuch es erneut.";
+"BRSlot.Lounge.CommentLoadError" = "Kommentare konnten nicht geladen werden. Versuch es erneut.";
+"BRSlot.Lounge.CommentActionError" = "Das hat nicht funktioniert. Versuch es erneut.";
 
 /* Roulette boards + picker card (2026-11-28) */
 "BRSlot.Lounge.RouletteSpinsTop" = "ROULETTE: MEISTE SPINS\n\n";
