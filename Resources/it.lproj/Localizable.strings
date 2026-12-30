@@ -483,7 +483,10 @@
 "EZPurchaseGate.Title" = "Acquisto richiesto";
 "EZPurchaseGate.ViewStore" = "Vedi negozio";
 "EZPurchaseGate.DubbingExportMessage" = "Esportare audio e video doppiati è una funzione a pagamento. Qualsiasi abbonamento la sblocca: abbonati oggi a partire da soli $5.";
-"EZPurchaseGate.SoundExportMessage" = "Esportare dall'editor audio è una funzione a pagamento. Qualsiasi acquisto la sblocca.";
+"EZPurchaseGate.SoundExportMessage" = "Esportare suoni è una funzione a pagamento. Qualsiasi acquisto la sblocca.";
+"EZPurchaseGate.EditedExportMessage" = "Esportare audio modificato è una funzione a pagamento. Qualsiasi acquisto la sblocca.";
+"EZPurchaseGate.LongTTSExportMessage" = "Esportare clip di sintesi vocale più lunghe di 15 secondi è una funzione a pagamento. Qualsiasi acquisto la sblocca. Le clip non modificate fino a 15 secondi si esportano gratis.";
+"EZPurchaseGate.ExportCheckFailedMessage" = "Impossibile verificare l'accesso all'esportazione. Controlla la connessione e riprova.";
 "EZPurchaseGate.ChatExportMessage" = "Esportare le chat è una funzione a pagamento. Qualsiasi acquisto la sblocca.";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Titolo del brano";
