@@ -1502,6 +1502,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                                 threadID:(NSString *)threadID;
 - (NSString *)ez_musicVideoLogPath:(NSString *)absolutePath;
 - (NSString *)ez_musicVideoInputLogText:(id)inputLog;
+- (NSDictionary *)ez_musicVideoRestoredInputLog:(id)inputLog;
 - (void)ez_generateMusicVideoImagesWithPrompts:(NSArray<NSString *> *)prompts
                          referenceImagePaths:(NSArray<NSString *> *)referenceImagePaths
                                     completion:(void (^)(NSArray<NSString *> *paths,
@@ -2299,9 +2300,20 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         // song has no card (its error line was a transient system message), so
         // only successful ones are rebuilt.
         if ([role isEqualToString:@"_ui_musicvideo"]) {
-            NSString *videoPath = [msg[@"videoPath"] isKindOfClass:[NSString class]]
-                ? EZAttachmentPath(msg[@"videoPath"]) : nil;
-            if (![msg[@"isError"] boolValue] && videoPath.length > 0) {
+            // Never drop a successful music-video card on restore just
+            // because its file cannot be resolved right now (moved,
+            // renamed, container changed): the card renders its own
+            // FileMissing state and the scene log/timeline stays
+            // reachable for re-render. Legacy events may carry the
+            // path under video_path/path, and the log as a JSON string.
+            NSString *storedVideoPath = [msg[@"videoPath"] isKindOfClass:[NSString class]]
+                ? msg[@"videoPath"]
+                : ([msg[@"video_path"] isKindOfClass:[NSString class]]
+                    ? msg[@"video_path"]
+                    : ([msg[@"path"] isKindOfClass:[NSString class]]
+                        ? msg[@"path"] : @""));
+            NSString *videoPath = EZAttachmentPath(storedVideoPath) ?: storedVideoPath;
+            if (![msg[@"isError"] boolValue]) {
                 NSString *restoredTitle = msg[@"title"] ?: NSLocalizedString(@"EZMusicVideo.Title", nil);
                 NSString *restoredArtist = [msg[@"artist"] isKindOfClass:[NSString class]]
                     ? msg[@"artist"] : @"";
@@ -2314,9 +2326,8 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                     @"role": @"musicvideo",
                     @"title": restoredTitle,
                     @"artist": restoredArtist,
-                    @"inputLog": [msg[@"inputLog"] isKindOfClass:[NSDictionary class]]
-                        ? msg[@"inputLog"] : @{},
-                    @"videoPath": videoPath,
+                    @"inputLog": [self ez_musicVideoRestoredInputLog:msg[@"inputLog"]],
+                    @"videoPath": videoPath ?: @"",
                     @"durationSeconds": msg[@"durationSeconds"] ?: @0,
                     @"timestamp": msg[@"timestamp"] ?: NSLocalizedString(@".TimeUnavailable", nil),
                 }];
@@ -11660,6 +11671,22 @@ static NSString *const kEZMusicVideoPromptSuffix =
         : standard.lastPathComponent ?: @"";
 }
 
+/// Input log as a dictionary, accepting the JSON-string form older
+/// or hand-edited thread files may carry, so the scene log survives
+/// restore instead of silently becoming an empty log.
+- (NSDictionary *)ez_musicVideoRestoredInputLog:(id)inputLog {
+    if ([inputLog isKindOfClass:[NSDictionary class]]) return inputLog;
+    if ([inputLog isKindOfClass:[NSString class]] &&
+        [(NSString *)inputLog length] > 0) {
+        id parsed = [NSJSONSerialization
+            JSONObjectWithData:[(NSString *)inputLog
+                dataUsingEncoding:NSUTF8StringEncoding]
+            options:0 error:nil];
+        if ([parsed isKindOfClass:[NSDictionary class]]) return parsed;
+    }
+    return @{};
+}
+
 /// The exact validated create_music_video input (plus the final
 /// planned timeline when lyric sync replanned it), as one JSON line.
 /// Persisted on the thread event so the user and the next model turn
@@ -11893,6 +11920,19 @@ static NSString *const kEZMusicVideoPromptSuffix =
     finish(nil);
 }
 
+/// Event as persisted in the thread: videoPath in root-relative
+/// form (below Documents) so a sandbox container change between
+/// installs cannot orphan the card on restore. The live card keeps
+/// the absolute path; restore resolves the relative form back.
+- (NSDictionary *)ez_musicVideoPersistedEvent:(NSDictionary *)event {
+    NSString *videoPath = [event[@"videoPath"] isKindOfClass:[NSString class]]
+        ? event[@"videoPath"] : @"";
+    if (!videoPath.length) return event;
+    NSMutableDictionary *persisted = [event mutableCopy];
+    persisted[@"videoPath"] = [self ez_musicVideoLogPath:videoPath];
+    return [persisted copy];
+}
+
 - (void)ez_deliverMusicVideoEvent:(NSDictionary *)event toThread:(NSString *)threadID {
     BOOL isError = [event[@"isError"] boolValue];
     if ([self.activeThread.threadID isEqualToString:threadID]) {
@@ -11922,14 +11962,28 @@ static NSString *const kEZMusicVideoPromptSuffix =
             [self appendToChat:NSLocalizedString(@"EZMusicVideo.Ready", nil)];
             [self ez_endTurnDetails];
         }
-        [self.chatContext addObject:event];
+        [self.chatContext addObject:[self ez_musicVideoPersistedEvent:event]];
         [self saveActiveThread];
         return;
     }
     EZChatThread *originalThread = threadID.length > 0 ? EZThreadLoad(threadID) : nil;
-    if (!originalThread) return;
+    if (!originalThread) {
+        // The originating thread file is gone or was never written
+        // (switched away before its first save, app killed mid-turn):
+        // recreate it holding this event rather than dropping the
+        // finished video and its scene log on the floor.
+        if (!threadID.length) return;
+        originalThread = [[EZChatThread alloc] init];
+        originalThread.threadID = threadID;
+        NSString *eventTitle = [event[@"title"] isKindOfClass:[NSString class]]
+            ? event[@"title"] : @"";
+        if (eventTitle.length) {
+            originalThread.title = eventTitle;
+            originalThread.displayText = eventTitle;
+        }
+    }
     NSMutableArray *context = [originalThread.chatContext mutableCopy] ?: [NSMutableArray array];
-    [context addObject:event];
+    [context addObject:[self ez_musicVideoPersistedEvent:event]];
     originalThread.chatContext = [context copy];
     EZThreadSave(originalThread, nil);
 }
