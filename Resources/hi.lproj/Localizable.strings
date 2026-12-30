@@ -483,7 +483,10 @@
 "EZPurchaseGate.Title" = "खरीद आवश्यक है";
 "EZPurchaseGate.ViewStore" = "स्टोर देखें";
 "EZPurchaseGate.DubbingExportMessage" = "डब किए गए ऑडियो और वीडियो को निर्यात करना एक सशुल्क सुविधा है। कोई भी सदस्यता इसे अनलॉक करती है — आज ही मात्र $5 से सदस्यता लें।";
-"EZPurchaseGate.SoundExportMessage" = "साउंड एडिटर से निर्यात करना एक सशुल्क सुविधा है। कोई भी खरीद इसे अनलॉक करती है।";
+"EZPurchaseGate.SoundExportMessage" = "ध्वनियाँ निर्यात करना एक सशुल्क सुविधा है। कोई भी खरीद इसे अनलॉक करती है।";
+"EZPurchaseGate.EditedExportMessage" = "संपादित ऑडियो निर्यात करना एक सशुल्क सुविधा है। कोई भी खरीद इसे अनलॉक करती है।";
+"EZPurchaseGate.LongTTSExportMessage" = "15 सेकंड से लंबे टेक्स्ट-टू-स्पीच क्लिप निर्यात करना एक सशुल्क सुविधा है। कोई भी खरीद इसे अनलॉक करती है। 15 सेकंड तक के असंपादित क्लिप मुफ़्त निर्यात होते हैं।";
+"EZPurchaseGate.ExportCheckFailedMessage" = "निर्यात पहुँच सत्यापित नहीं हो सकी। अपना कनेक्शन जाँचें और फिर कोशिश करें।";
 "EZPurchaseGate.ChatExportMessage" = "चैट निर्यात करना एक सशुल्क सुविधा है। कोई भी खरीद इसे अनलॉक करती है।";
 "EZMusic.Prompt.Title" = "प्रॉम्प्ट";
 "EZMusic.Rename.Placeholder" = "गाने का शीर्षक";
