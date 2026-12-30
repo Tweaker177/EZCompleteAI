@@ -3093,6 +3093,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "Mô tả cảnh mới cho khoảnh khắc lời bài hát này…";
 "EZMusicVideo.GeneratingScene" = "Đang tạo cảnh mới của bạn…";
 "EZMusicVideo.SceneReplaced" = "Đã thay thế cảnh. Nhấn Kết xuất lại video để dựng lại video với các thay đổi của bạn.";
+"EZMusicVideo.GenerationOptedOutEdit" = "[Hệ thống: Bạn đã yêu cầu không tạo hình ảnh mới, nên tôi không tạo cảnh mới. Hãy chọn hình ảnh có sẵn từ thư viện hoặc Tệp của bạn cho đoạn cắt đó, hoặc yêu cầu lại mà không có giới hạn đó.]";
+"EZMusicVideo.EditAlreadyWorking" = "[Hệ thống: Tôi đã đang chỉnh sửa cảnh cho video này. Hãy đợi xong rồi yêu cầu thay đổi tiếp theo.]";
+"EZMusicVideo.DiscardEditsTitle" = "Bỏ các chỉnh sửa cảnh của bạn?";
+"EZMusicVideo.DiscardEditsMessage" = "Bạn có các chỉnh sửa cảnh chưa được kết xuất lại. Đóng bây giờ sẽ mất chúng, kể cả các cảnh đã tạo.";
+"EZMusicVideo.KeepEditing" = "Tiếp tục chỉnh sửa";
+"EZMusicVideo.DiscardEdits" = "Bỏ chỉnh sửa";
+"EZMusicVideo.CopyingScene" = "Đang sao chép tệp cảnh của bạn…";
+"EZMusicVideo.SceneCopyFailed" = "Không thể sao chép tệp đó vào thư viện của bạn. Hãy thử chọn lại.";
+"EZMusicVideo.RerenderFailedNoDetail" = "Không thể kết xuất lại video. Các chỉnh sửa của bạn vẫn còn — hãy thử lại.";
+"EZMusicVideo.EditNoVideoToEdit" = "Chưa có video âm nhạc nào có nhật ký cảnh trong cuộc trò chuyện này để chỉnh sửa.";
+"EZMusicVideo.EditCutOutOfRange" = "Video đó có %ld đoạn cắt, nên đoạn cắt %ld không tồn tại.";
+"EZMusicVideo.EditNoLyricMatch" = "Không đoạn cắt nào trong video đó có lời chứa \"%@\".";
+"EZMusicVideo.EditNoCutNamed" = "Không có đoạn cắt nào được nêu cho việc chỉnh sửa cảnh.";
+"EZMusicVideo.EditNoReplacementNamed" = "Không có hình ảnh thay thế hoặc mô tả cảnh nào được nêu cho việc chỉnh sửa.";
+"EZAttachMenu.CopyingVideo" = "[Hệ thống: Đang sao chép video…]";
+"EZAttachMenu.VideoCouldNotRead" = "[Hệ thống: Không thể đọc video đó]";
+"EZAttachMenu.VideoCouldNotSave" = "[Hệ thống: Không thể lưu video đó]";
 
 "EZTTSEdit.SaveEdits" = "Lưu chỉnh sửa";
 "EZTTSEdit.SaveAsNew" = "Lưu thành mới";

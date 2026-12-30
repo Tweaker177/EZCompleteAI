@@ -3093,6 +3093,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "この歌詞の瞬間の新しいシーンを説明してください…";
 "EZMusicVideo.GeneratingScene" = "新しいシーンを生成中…";
 "EZMusicVideo.SceneReplaced" = "シーンを置き換えました。変更を反映して動画を作り直すには、「動画を再レンダリング」をタップしてください。";
+"EZMusicVideo.GenerationOptedOutEdit" = "[システム: 新しい画像を生成しないよう頼まれたため、新しいシーンは生成しませんでした。そのカットにはギャラリーやファイルの既存の画像を選ぶか、その制限なしで再度頼んでください。]";
+"EZMusicVideo.EditAlreadyWorking" = "[システム: この動画のシーン編集をすでに進めています。終わるまで待ってから、次の変更を頼んでください。]";
+"EZMusicVideo.DiscardEditsTitle" = "シーンの編集を破棄しますか？";
+"EZMusicVideo.DiscardEditsMessage" = "まだ再レンダリングされていないシーン編集があります。今閉じると、生成したシーンも含めて失われます。";
+"EZMusicVideo.KeepEditing" = "編集を続ける";
+"EZMusicVideo.DiscardEdits" = "編集を破棄";
+"EZMusicVideo.CopyingScene" = "シーンファイルをコピー中…";
+"EZMusicVideo.SceneCopyFailed" = "そのファイルをギャラリーにコピーできませんでした。もう一度選んでみてください。";
+"EZMusicVideo.RerenderFailedNoDetail" = "動画を再レンダリングできませんでした。編集は残っています — もう一度お試しください。";
+"EZMusicVideo.EditNoVideoToEdit" = "このチャットには、編集できるシーンログ付きのミュージックビデオがまだありません。";
+"EZMusicVideo.EditCutOutOfRange" = "その動画には %ld カットあるため、カット %ld は存在しません。";
+"EZMusicVideo.EditNoLyricMatch" = "その動画のどのカットの歌詞にも \"%@\" は含まれていません。";
+"EZMusicVideo.EditNoCutNamed" = "シーン編集のカットが指定されませんでした。";
+"EZMusicVideo.EditNoReplacementNamed" = "編集用の置き換え画像もシーンプロンプトも指定されませんでした。";
+"EZAttachMenu.CopyingVideo" = "[システム: 動画をコピー中…]";
+"EZAttachMenu.VideoCouldNotRead" = "[システム: その動画を読み取れませんでした]";
+"EZAttachMenu.VideoCouldNotSave" = "[システム: その動画を保存できませんでした]";
 
 "EZTTSEdit.SaveEdits" = "編集を保存";
 "EZTTSEdit.SaveAsNew" = "新規として保存";
