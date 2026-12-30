@@ -483,7 +483,10 @@
 "EZPurchaseGate.Title" = "需要购买";
 "EZPurchaseGate.ViewStore" = "查看商店";
 "EZPurchaseGate.DubbingExportMessage" = "导出配音音频和视频是付费功能。任意订阅即可解锁——立即订阅，仅需 $5 起。";
-"EZPurchaseGate.SoundExportMessage" = "从声音编辑器导出是付费功能。任意购买即可解锁。";
+"EZPurchaseGate.SoundExportMessage" = "导出声音是付费功能。任意购买即可解锁。";
+"EZPurchaseGate.EditedExportMessage" = "导出已编辑的音频是付费功能。任意购买即可解锁。";
+"EZPurchaseGate.LongTTSExportMessage" = "导出超过15秒的文本转语音片段是付费功能。任意购买即可解锁。未编辑的15秒以内片段可免费导出。";
+"EZPurchaseGate.ExportCheckFailedMessage" = "无法验证导出权限。请检查连接后重试。";
 "EZPurchaseGate.ChatExportMessage" = "导出聊天是付费功能。任意购买即可解锁。";
 "EZMusic.Prompt.Title" = "提示词";
 "EZMusic.Rename.Placeholder" = "歌曲标题";
