@@ -3108,6 +3108,23 @@
 "EZMusicVideo.ReplacePromptPlaceholder" = "이 가사 순간의 새 장면을 설명하세요…";
 "EZMusicVideo.GeneratingScene" = "새 장면을 생성하는 중…";
 "EZMusicVideo.SceneReplaced" = "장면이 교체되었습니다. 변경 사항을 적용해 동영상을 다시 만들려면 동영상 다시 렌더링을 탭하세요.";
+"EZMusicVideo.GenerationOptedOutEdit" = "[시스템: 새 이미지를 생성하지 말라고 하셔서 새 장면을 생성하지 않았습니다. 해당 컷에는 갤러리나 파일의 기존 이미지를 고르거나, 그 제한 없이 다시 요청하세요.]";
+"EZMusicVideo.EditAlreadyWorking" = "[시스템: 이 동영상의 장면 편집을 이미 진행 중입니다. 끝날 때까지 기다린 뒤 다음 변경을 요청하세요.]";
+"EZMusicVideo.DiscardEditsTitle" = "장면 편집을 버리시겠습니까?";
+"EZMusicVideo.DiscardEditsMessage" = "아직 다시 렌더링되지 않은 장면 편집이 있습니다. 지금 닫으면 생성된 장면을 포함해 모두 사라집니다.";
+"EZMusicVideo.KeepEditing" = "계속 편집";
+"EZMusicVideo.DiscardEdits" = "편집 버리기";
+"EZMusicVideo.CopyingScene" = "장면 파일 복사 중…";
+"EZMusicVideo.SceneCopyFailed" = "그 파일을 갤러리에 복사할 수 없었습니다. 다시 선택해 보세요.";
+"EZMusicVideo.RerenderFailedNoDetail" = "동영상을 다시 렌더링할 수 없었습니다. 편집 내용은 그대로 있습니다 — 다시 시도하세요.";
+"EZMusicVideo.EditNoVideoToEdit" = "이 채팅에는 아직 편집할 장면 로그가 있는 뮤직비디오가 없습니다.";
+"EZMusicVideo.EditCutOutOfRange" = "그 동영상에는 컷이 %ld개라서 컷 %ld은(는) 없습니다.";
+"EZMusicVideo.EditNoLyricMatch" = "그 동영상의 어떤 컷 가사에도 \"%@\"가 없습니다.";
+"EZMusicVideo.EditNoCutNamed" = "장면 편집할 컷이 지정되지 않았습니다.";
+"EZMusicVideo.EditNoReplacementNamed" = "편집할 교체 이미지나 장면 프롬프트가 지정되지 않았습니다.";
+"EZAttachMenu.CopyingVideo" = "[시스템: 동영상 복사 중…]";
+"EZAttachMenu.VideoCouldNotRead" = "[시스템: 그 동영상을 읽을 수 없었습니다]";
+"EZAttachMenu.VideoCouldNotSave" = "[시스템: 그 동영상을 저장할 수 없었습니다]";
 
 "EZTTSEdit.SaveEdits" = "편집 저장";
 "EZTTSEdit.SaveAsNew" = "새로 저장";
