@@ -242,8 +242,7 @@ typedef NS_ENUM(NSInteger, EZEditorReadOnlyReason) {
 
 - (void)ez_keyboardChanged:(NSNotification *)note {
     CGRect frame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    frame = [self.view convertRect:frame fromView:nil];
-    CGFloat overlap = MAX(0, CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(frame));
+    CGFloat overlap = EZKeyboardOverlapInView(self.view, frame);
     // Lift the character count (and with it the text view's bottom edge)
     // above the keyboard; on hide the frame sits below the view and
     // the overlap returns to 0.

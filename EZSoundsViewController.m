@@ -307,7 +307,7 @@ static NSInteger EZSoundsEstimatedCost(NSInteger seconds) {
 - (void)keyboardWillShow:(NSNotification *)note {
     if (!_centered || !_textField) return;
     CGRect kb = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    _keyboardShift = MAX(0, kb.size.height - 150);
+    _keyboardShift = MAX(0, EZKeyboardOverlapInView(self.view, kb) - 150);
     [UIView animateWithDuration:0.25 animations:^{
         self->_panel.transform = CGAffineTransformMakeTranslation(0, -self->_keyboardShift);
     }];
@@ -945,6 +945,8 @@ static NSString *EZSoundsShortAutoName(NSString *text) {
     CGRect kbInView = [self.view convertRect:kbFrame fromView:nil];
     CGFloat overlap = MAX(0, CGRectGetMaxY(scroll.frame) - CGRectGetMinY(kbInView));
     if (overlap <= 0) return;
+    // The Done bar above the keyboard covers content too.
+    overlap += EZKeyboardAccessoryHeight(self.view);
     NSTimeInterval duration = [note.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
     [UIView animateWithDuration:duration animations:^{
         scroll.contentInset = UIEdgeInsetsMake(0, 0, overlap, 0);

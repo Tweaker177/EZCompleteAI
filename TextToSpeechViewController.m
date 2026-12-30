@@ -1401,7 +1401,7 @@ static NSString *timestampString(void) {
 
 - (void)keyboardWillShow:(NSNotification *)notification {
     CGRect kbFrame = [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    CGFloat kbH = kbFrame.size.height;
+    CGFloat kbH = EZKeyboardOverlapInView(self.view, kbFrame);
     NSTimeInterval duration = [notification.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
     [UIView animateWithDuration:duration animations:^{
         // Slide container up just enough that the Play button clears the keyboard
