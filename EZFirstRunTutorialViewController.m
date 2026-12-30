@@ -9,6 +9,7 @@
 #import "EZDubbingViewController.h"
 #import "BRSlotGamePickerViewController.h"
 #import "BRBlackjackLobbyViewController.h"
+#import "EZCasinoAccessManager.h"
 
 // Guided first-run onboarding. Every question's answers steer toward the
 // preferred outcome: what do you want to do, one tailored follow-up, a
@@ -606,13 +607,21 @@ typedef NS_ENUM(NSInteger, EZOnboardingStep) {
             // Chat is home; dismissing onboarding already lands them there.
             break;
         case EZOnboardingFeatureSlots:
-            [self presentInNav:[BRSlotGamePickerViewController new]
-                     presenter:presenter pageSheet:YES];
+        case EZOnboardingFeatureBlackjack: {
+            // Casino surfaces enter through the same Washington region
+            // gate as the drawer entries; a blocked user gets the
+            // styled explanation card and lands back home.
+            __weak UIViewController *weakPresenter = presenter;
+            [EZCasinoAccessManager checkCasinoAccessFromPresenter:presenter
+                                                       completion:^(BOOL allowed) {
+                if (!allowed || !weakPresenter) return;
+                UIViewController *game = feature == EZOnboardingFeatureSlots
+                    ? [BRSlotGamePickerViewController new]
+                    : [BRBlackjackLobbyViewController new];
+                [self presentInNav:game presenter:weakPresenter pageSheet:YES];
+            }];
             break;
-        case EZOnboardingFeatureBlackjack:
-            [self presentInNav:[BRBlackjackLobbyViewController new]
-                     presenter:presenter pageSheet:YES];
-            break;
+        }
         case EZOnboardingFeatureMusicVideo: {
             EZPhotoGalleryViewController *gallery = [EZPhotoGalleryViewController new];
             gallery.musicVideoPickMode = YES;

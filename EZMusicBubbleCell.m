@@ -347,7 +347,7 @@
                           edited:NO
                  durationSeconds:_durationSeconds
                        presenter:[self topPresenter]
-                         message:NSLocalizedString(@"EZPurchaseGate.SoundExportMessage", nil)
+                         message:NSLocalizedString(@"EZMusic.Paywall.ExportMessage", nil)
                      featureName:NSLocalizedString(@"EZCoinStore.Feature.AIMusic", nil)
                          proceed:^{
         [weakSelf shareTappedNow];
@@ -370,9 +370,26 @@
 
 /// The controller that should show a sheet: the presenting controller, or
 /// whatever it is already presenting, so the sheet is never silently dropped.
+/// When the cell was never given a presenting controller, fall back to
+/// the key window's top controller instead of dropping the share (and
+/// the export gate's paywall) on the floor.
 - (UIViewController *)topPresenter {
     UIViewController *presenter = _presentingController;
-    while (presenter.presentedViewController) presenter = presenter.presentedViewController;
+    if (!presenter) {
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            if (![scene isKindOfClass:UIWindowScene.class]) continue;
+            for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+                if (window.isKeyWindow) {
+                    presenter = window.rootViewController;
+                    break;
+                }
+            }
+            if (presenter) break;
+        }
+    }
+    while (presenter.presentedViewController &&
+           !presenter.presentedViewController.isBeingDismissed)
+        presenter = presenter.presentedViewController;
     return presenter;
 }
 
