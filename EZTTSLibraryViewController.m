@@ -1255,11 +1255,25 @@ static UIColor *EZTTSNeonDimText(void) { return [EZTheme secondaryTextColor]; }
                                provider:entry.provider
                                    uuid:entry.uuid
                          libraryRootURL:[EZTTSLibraryManager sharedManager].libraryRootURL];
+    // A zero/missing manifest duration is not evidence the clip is
+    // long: measure the file itself before gating on it, so a short
+    // unedited clip is not paywalled by a missing number.
+    double duration = entry.duration;
+    if (!edited && duration <= 0) {
+        NSURL *fileURL = [[EZTTSLibraryManager sharedManager]
+            absoluteURLForEntry:entry];
+        if (fileURL) {
+            AVURLAsset *asset = [AVURLAsset URLAssetWithURL:fileURL
+                                                    options:nil];
+            double measured = CMTimeGetSeconds(asset.duration);
+            if (measured > 0 && isfinite(measured)) duration = measured;
+        }
+    }
     __weak typeof(self) weakSelf = self;
     [[EZEntitlementManager shared]
         requireExportGateForKind:EZExportKindTTS
                           edited:edited
-                 durationSeconds:entry.duration
+                 durationSeconds:duration
                        presenter:self
                          message:(edited
                              ? NSLocalizedString(@"EZPurchaseGate.EditedExportMessage", nil)

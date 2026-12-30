@@ -1278,7 +1278,7 @@
 "EZSettings.SignOut" = "🚪 로그아웃";
 "EZSettings.InviteFriends" = "🎁 친구 초대";
 "EZSettings.YourReferralCode" = "내 추천 코드: …";
-"EZSettings.FriendsWhoSignUpWithYour" = "내 코드로 가입한 친구는 200코인을 무료로 받고, 나도 받습니다.";
+"EZSettings.FriendsWhoSignUpWithYour" = "내 코드로 가입한 친구는 200코인, 행운의 부적, 파워업, 눈송이 25개를 무료로 받고, 나도 받습니다.";
 "EZSettings.TapTheCardToShareIt" = "카드를 탭하면 코드와 함께 공유할 수 있습니다.";
 "EZSettings.CopyMyReferralCode" = "📋 내 추천 코드 복사";
 "EZSettings.ShareEzcompleteai" = "📤 EZCompleteAI 공유";
@@ -2339,6 +2339,8 @@
 "EZRewards.Boosts" = "부스트";
 "EZRewards.TasksTierLd" = "작업  ·  티어 %ld";
 "EZRewards.Tasks" = "작업";
+"EZRewards.Give10Likes" = "좋아요 10개 보내기";
+"EZRewards.WinOver50000" = "50,000코인 넘게 획득";
 "EZShareTrim.TrimClip" = "클립 다듬기";
 "EZShareTrim.CouldnTTrimClip" = "클립을 다듬을 수 없음";
 "EZShareTrim.ThatClipSAudioCouldNot" = "그 클립의 오디오를 읽을 수 없었습니다.";
@@ -2922,6 +2924,19 @@
 "EZAudioEditor.NoFX" = "아직 사운드가 없습니다";
 "EZAudioEditor.Importing" = "가져오는 중…";
 "EZAudioEditor.ImportFailed" = "해당 오디오를 가져올 수 없습니다.";
+"EZAudioEditor.ImportVideoPhotos" = "사진에서 동영상 가져오기";
+"EZAudioEditor.ImportVideoPhotosDetail" = "카메라 롤 동영상에서 오디오 추출";
+"EZAudioEditor.ImportVideoFiles" = "파일에서 동영상 가져오기";
+"EZAudioEditor.ImportVideoFilesDetail" = "동영상 파일에서 오디오 추출";
+"EZAudioEditor.LoadingVideo" = "동영상 불러오는 중…";
+"EZAudioEditor.ExtractingAudio" = "오디오 추출 중…";
+"EZAudioEditor.ExtractingAudioPercent" = "오디오 추출 중… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "해당 동영상에는 오디오 트랙이 없습니다.";
+"EZAudioEditor.VideoUnsupported" = "해당 동영상 형식은 지원되지 않습니다.";
+"EZAudioEditor.VideoImportFailed" = "해당 동영상에서 오디오를 추출할 수 없습니다.";
+"EZAudioEditor.ImportCancelled" = "가져오기가 취소되었습니다.";
+"EZAudioEditor.Cancel" = "취소";
+"EZAudioEditor.VideoAudioTitle" = "동영상 오디오";
 
 "EZTTSEdit.NoiseRemoval" = "노이즈 제거";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "노이즈만 있는 부분을 선택해 캡처하세요.";
@@ -3245,6 +3260,7 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "VIP 포인트 확인 중…";
 "BRSlot.Picker.VIP.CheckingTitle" = "VIP 포인트 확인 중";
 "BRSlot.Picker.VIP.CheckingMessage" = "VIP 포인트를 아직 불러오는 중입니다. 잠시 기다렸다가 다시 탭하세요.";
+"EZRewards.ShareWinReward" = "웹사이트에 큰 승리를 공유하세요: 처음 승인된 공유 시 코인 25개, 5분 행운 부적, 좋아요 받기 파워업을 받습니다.";
 "EZMedia.SaveToGalleryAndPhotos" = "갤러리 및 사진에 저장";
 "EZMedia.SavedVideo" = "동영상 저장됨";
 "EZMedia.SavedToGalleryAndPhotos" = "갤러리 및 사진에 저장했습니다.";

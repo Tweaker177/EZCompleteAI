@@ -571,6 +571,26 @@ static NSNumber *EZMVLogNumber(id value) {
                                         animated:YES completion:nil];
 }
 
+- (UIViewController *)topPresenter {
+    UIViewController *presenter = _presentingController;
+    if (!presenter) {
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            if (![scene isKindOfClass:UIWindowScene.class]) continue;
+            for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+                if (window.isKeyWindow) {
+                    presenter = window.rootViewController;
+                    break;
+                }
+            }
+            if (presenter) break;
+        }
+    }
+    while (presenter.presentedViewController &&
+           !presenter.presentedViewController.isBeingDismissed)
+        presenter = presenter.presentedViewController;
+    return presenter;
+}
+
 - (void)shareTapped {
     if (!_videoPath.length ||
         ![[NSFileManager defaultManager] fileExistsAtPath:_videoPath]) return;
@@ -581,8 +601,8 @@ static NSNumber *EZMVLogNumber(id value) {
         requireExportGateForKind:EZExportKindMusic
                           edited:NO
                  durationSeconds:0
-                       presenter:_presentingController
-                         message:NSLocalizedString(@"EZPurchaseGate.SoundExportMessage", nil)
+                       presenter:[self topPresenter]
+                         message:NSLocalizedString(@"EZMusic.Paywall.ExportMessage", nil)
                      featureName:NSLocalizedString(@"EZCoinStore.Feature.AIMusic", nil)
                          proceed:^{
         [weakSelf shareTappedNow];
@@ -595,7 +615,7 @@ static NSNumber *EZMVLogNumber(id value) {
           applicationActivities:nil];
     share.popoverPresentationController.sourceView = _shareButton;
     share.popoverPresentationController.sourceRect = _shareButton.bounds;
-    [_presentingController presentViewController:share animated:YES completion:nil];
+    [[self topPresenter] presentViewController:share animated:YES completion:nil];
 }
 
 @end

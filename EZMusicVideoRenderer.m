@@ -1120,21 +1120,45 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                     NSMutableArray<NSNumber *> *cappedSourceEnds = [NSMutableArray array];
                     NSUInteger rotation = 0;
                     for (NSUInteger i = 0; i < entryPaths.count; i++) {
+                        // Where each visual's range left off within
+                        // this hold, keyed by path plus range: a
+                        // filler (or the held visual itself) returning
+                        // for the next chunk continues its range
+                        // instead of restarting it. Scoped to the
+                        // hold, so a scene returning later in the
+                        // song still starts at its planned slice.
+                        NSMutableDictionary<NSString *, NSNumber *> *sourceCursors =
+                            [NSMutableDictionary dictionary];
                         double start = entryStarts[i].doubleValue;
                         double remaining = durations[i].doubleValue;
-                        double sourceStart = entrySourceStarts[i].doubleValue;
-                        double sourceEnd = entrySourceEnds[i].doubleValue;
+                        double rangeStart = entrySourceStarts[i].doubleValue;
+                        double rangeEnd = entrySourceEnds[i].doubleValue;
                         NSString *path = entryPaths[i];
                         while (remaining > 4.0) {
                             double chunk = MIN(3.5, remaining - 2.0);
                             if (chunk < 2.0) chunk = remaining / 2.0;
+                            NSString *cursorKey = [NSString stringWithFormat:
+                                @"%@|%f|%f", path, rangeStart, rangeEnd];
+                            double sourceStart = sourceCursors[cursorKey]
+                                ? sourceCursors[cursorKey].doubleValue : rangeStart;
                             [cappedPaths addObject:path];
                             [cappedStarts addObject:@(start)];
                             [cappedDurations addObject:@(chunk)];
                             [cappedSourceStarts addObject:@(sourceStart)];
-                            [cappedSourceEnds addObject:@(sourceEnd)];
+                            [cappedSourceEnds addObject:@(rangeEnd)];
                             start += chunk;
                             remaining -= chunk;
+                            // Advance this visual's cursor by the
+                            // chunk just shown, wrapping inside its
+                            // range only when the scene outlasts it,
+                            // so a start never lands past the end.
+                            double nextStart = sourceStart + chunk;
+                            if (rangeEnd > rangeStart && nextStart >= rangeEnd) {
+                                nextStart = rangeStart + fmod(
+                                    nextStart - rangeStart,
+                                    rangeEnd - rangeStart);
+                            }
+                            sourceCursors[cursorKey] = @(nextStart);
                             // The filler keeps its own range; it
                             // never restarts at the top of its file
                             // just because it is filling a hold.
@@ -1146,8 +1170,8 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                                 rotation++;
                                 BOOL sameAsCurrent =
                                     [candidate[@"path"] isEqualToString:path] &&
-                                    [candidate[@"source_start"] doubleValue] == sourceStart &&
-                                    [candidate[@"source_end"] doubleValue] == sourceEnd;
+                                    [candidate[@"source_start"] doubleValue] == rangeStart &&
+                                    [candidate[@"source_end"] doubleValue] == rangeEnd;
                                 BOOL sameAsLast = cappedPaths.count &&
                                     [candidate[@"path"] isEqualToString:cappedPaths.lastObject] &&
                                     [candidate[@"source_start"] doubleValue] ==
@@ -1161,19 +1185,30 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                             }
                             if (nextVisual) {
                                 path = nextVisual[@"path"];
-                                sourceStart = [nextVisual[@"source_start"] doubleValue];
-                                sourceEnd = [nextVisual[@"source_end"] doubleValue];
-                            } else {
-                                // Nothing else to cut to: continue
-                                // this range where the chunk stopped.
-                                sourceStart += chunk;
+                                rangeStart = [nextVisual[@"source_start"] doubleValue];
+                                rangeEnd = [nextVisual[@"source_end"] doubleValue];
                             }
+                            // Nothing else to cut to: the same
+                            // visual continues, and its cursor above
+                            // already holds where the chunk stopped
+                            // (wrapped inside the range, never past
+                            // its end).
                         }
+                        NSString *finalCursorKey = [NSString stringWithFormat:
+                            @"%@|%f|%f", path, rangeStart, rangeEnd];
+                        double finalSourceStart = sourceCursors[finalCursorKey]
+                            ? sourceCursors[finalCursorKey].doubleValue : rangeStart;
                         [cappedPaths addObject:path];
                         [cappedStarts addObject:@(start)];
                         [cappedDurations addObject:@(MAX(0.5, remaining))];
-                        [cappedSourceStarts addObject:@(sourceStart)];
-                        [cappedSourceEnds addObject:@(sourceEnd)];
+                        [cappedSourceStarts addObject:@(finalSourceStart)];
+                        [cappedSourceEnds addObject:@(rangeEnd)];
+                        double finalNext = finalSourceStart + MAX(0.5, remaining);
+                        if (rangeEnd > rangeStart && finalNext >= rangeEnd) {
+                            finalNext = rangeStart + fmod(
+                                finalNext - rangeStart, rangeEnd - rangeStart);
+                        }
+                        sourceCursors[finalCursorKey] = @(finalNext);
                     }
                     entryPaths = cappedPaths;
                     entryStarts = cappedStarts;
@@ -1195,15 +1230,25 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             NSMutableArray *generators = [NSMutableArray array];
             NSMutableArray<NSNumber *> *stillImageFlags = [NSMutableArray array];
             NSMutableArray<NSNumber *> *loopSeconds = [NSMutableArray array];
+            // One generator and loop length per source path: the
+            // same video or GIF returning at many timestamps shares
+            // them instead of reopening the file for every entry.
+            // Rendering reads frames on one thread, so sharing a
+            // generator across entries is safe.
+            NSMutableDictionary<NSString *, AVAssetImageGenerator *> *generatorByPath =
+                [NSMutableDictionary dictionary];
+            NSMutableDictionary<NSString *, NSNumber *> *loopByPath =
+                [NSMutableDictionary dictionary];
             for (NSString *path in entryPaths) {
                 BOOL video = [@[@"mov", @"mp4", @"m4v", @"avi"] containsObject:path.pathExtension.lowercaseString];
-                AVURLAsset *clipAsset = video
-                    ? [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:path] options:nil]
-                    : nil;
-                AVAssetImageGenerator *generator = video
-                    ? [[AVAssetImageGenerator alloc] initWithAsset:clipAsset]
-                    : nil;
-                generator.appliesPreferredTrackTransform = YES;
+                AVAssetImageGenerator *generator = generatorByPath[path];
+                if (video && !generator) {
+                    AVURLAsset *clipAsset =
+                        [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:path] options:nil];
+                    generator = [[AVAssetImageGenerator alloc] initWithAsset:clipAsset];
+                    generator.appliesPreferredTrackTransform = YES;
+                    generatorByPath[path] = generator;
+                }
                 [generators addObject:generator ?: (id)[NSNull null]];
                 NSString *extension = path.pathExtension.lowercaseString;
                 BOOL stillImage = !video && ![@[@"gif", @"webp"] containsObject:extension];
@@ -1211,12 +1256,16 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 // Motion sources loop at natural speed for however
                 // long the entry holds (a chorus scene returning, a
                 // section-length hold); stills have no loop.
-                Float64 loop = 0;
-                if (video) {
-                    Float64 clipSeconds = CMTimeGetSeconds(clipAsset.duration);
-                    if (isfinite(clipSeconds) && clipSeconds > 0) loop = clipSeconds;
-                } else if (!stillImage) {
-                    loop = EZMusicVideoAnimatedLoopSeconds(path);
+                NSNumber *cachedLoop = loopByPath[path];
+                Float64 loop = cachedLoop ? cachedLoop.doubleValue : 0;
+                if (!cachedLoop) {
+                    if (video) {
+                        Float64 clipSeconds = CMTimeGetSeconds(generator.asset.duration);
+                        if (isfinite(clipSeconds) && clipSeconds > 0) loop = clipSeconds;
+                    } else if (!stillImage) {
+                        loop = EZMusicVideoAnimatedLoopSeconds(path);
+                    }
+                    loopByPath[path] = @(loop);
                 }
                 [loopSeconds addObject:@(loop)];
             }
@@ -1326,9 +1375,14 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                     double rangeStart = entrySourceStarts[sourceIndex].doubleValue;
                     double rangeEnd = entrySourceEnds[sourceIndex].doubleValue;
                     if (loop > 0) {
+                        // Wrap both bounds together, preserving the
+                        // range's length: a range entirely past the
+                        // clip's end lands on the same-length slice
+                        // inside it instead of expanding to the end.
+                        double rangeLength = rangeEnd - rangeStart;
                         if (rangeStart >= loop) rangeStart = fmod(rangeStart, loop);
-                        rangeEnd = rangeEnd > rangeStart
-                            ? MIN(rangeEnd, loop) : loop;
+                        rangeEnd = rangeLength > 0
+                            ? MIN(rangeStart + rangeLength, loop) : loop;
                     }
                     Float64 clipTime;
                     if (rangeEnd > rangeStart) {
@@ -1381,11 +1435,12 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                     : durations[sourceIndex].doubleValue);
                 double rangeStart = entrySourceStarts[sourceIndex].doubleValue;
                 double rangeEnd = entrySourceEnds[sourceIndex].doubleValue;
-                if (loop > 0 && rangeStart >= loop) {
-                    rangeStart = fmod(rangeStart, loop);
-                }
-                if (rangeEnd > rangeStart && loop > 0) {
-                    rangeEnd = MIN(rangeEnd, loop);
+                if (loop > 0) {
+                    double rangeLength = rangeEnd - rangeStart;
+                    if (rangeStart >= loop) rangeStart = fmod(rangeStart, loop);
+                    if (rangeLength > 0) {
+                        rangeEnd = MIN(rangeStart + rangeLength, loop);
+                    }
                 }
                 Float64 timeInLoop = rangeEnd > rangeStart
                     ? rangeStart + fmod(MAX(0.0, sourceTime - rangeStart),
@@ -1689,13 +1744,13 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
     double cursor = 0;
     for (NSDictionary *range in used) {
         double start = [range[@"start"] doubleValue];
-        if (start - cursor >= MIN(want, 0.5)) {
+        if (start - cursor >= MIN(want, 2.0)) {
             return @{@"source_start_seconds": @(cursor),
                      @"source_end_seconds": @(MIN(cursor + want, start))};
         }
         cursor = MAX(cursor, [range[@"end"] doubleValue]);
     }
-    if (clipSeconds - cursor >= MIN(want, 0.5)) {
+    if (clipSeconds - cursor >= MIN(want, 2.0)) {
         return @{@"source_start_seconds": @(cursor),
                  @"source_end_seconds": @(MIN(cursor + want, clipSeconds))};
     }
@@ -3406,7 +3461,11 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 }
                 break;
             }
-            if ([entry[@"source_start_seconds"] isKindOfClass:[NSNumber class]]) {
+            // A start sent as a string parses the same as a number;
+            // write it whenever either bound was given, so a kept
+            // end never plays from the top of the file.
+            if ([entry[@"source_start_seconds"] respondsToSelector:@selector(doubleValue)] ||
+                sourceEnd > sourceStart) {
                 clean[@"source_start_seconds"] = @(sourceStart);
             }
             if (sourceEnd > sourceStart) {

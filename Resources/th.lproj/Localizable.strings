@@ -1263,7 +1263,7 @@
 "EZSettings.SignOut" = "🚪 ออกจากระบบ";
 "EZSettings.InviteFriends" = "🎁 เชิญเพื่อน";
 "EZSettings.YourReferralCode" = "รหัสแนะนำของคุณ: …";
-"EZSettings.FriendsWhoSignUpWithYour" = "เพื่อนที่สมัครด้วยรหัสของคุณจะได้รับ 200 เหรียญฟรี — และคุณก็เช่นกัน";
+"EZSettings.FriendsWhoSignUpWithYour" = "เพื่อนที่สมัครด้วยรหัสของคุณจะได้รับ 200 เหรียญฟรี เครื่องรางนำโชค พาวเวอร์อัพ และเกล็ดหิมะ 25 ชิ้น — และคุณก็เช่นกัน";
 "EZSettings.TapTheCardToShareIt" = "แตะการ์ดเพื่อแชร์พร้อมรหัสของคุณบนการ์ด";
 "EZSettings.CopyMyReferralCode" = "📋 คัดลอกรหัสแนะนำของฉัน";
 "EZSettings.ShareEzcompleteai" = "📤 แชร์ EZCompleteAI";
@@ -2324,6 +2324,8 @@
 "EZRewards.Boosts" = "บูสต์";
 "EZRewards.TasksTierLd" = "ภารกิจ  ·  ระดับ %ld";
 "EZRewards.Tasks" = "ภารกิจ";
+"EZRewards.Give10Likes" = "กดถูกใจ 10 ครั้ง";
+"EZRewards.WinOver50000" = "ชนะมากกว่า 50,000 เหรียญ";
 "EZShareTrim.TrimClip" = "ตัดคลิป";
 "EZShareTrim.CouldnTTrimClip" = "ตัดคลิปไม่ได้";
 "EZShareTrim.ThatClipSAudioCouldNot" = "อ่านเสียงของคลิปนั้นไม่ได้";
@@ -2907,6 +2909,19 @@
 "EZAudioEditor.NoFX" = "ยังไม่มีเสียง";
 "EZAudioEditor.Importing" = "กำลังนำเข้า…";
 "EZAudioEditor.ImportFailed" = "นำเข้าเสียงนั้นไม่ได้";
+"EZAudioEditor.ImportVideoPhotos" = "นำเข้าวิดีโอจากรูปภาพ";
+"EZAudioEditor.ImportVideoPhotosDetail" = "แยกเสียงออกจากวิดีโอในม้วนฟิล์ม";
+"EZAudioEditor.ImportVideoFiles" = "นำเข้าวิดีโอจากไฟล์";
+"EZAudioEditor.ImportVideoFilesDetail" = "แยกเสียงออกจากไฟล์วิดีโอ";
+"EZAudioEditor.LoadingVideo" = "กำลังโหลดวิดีโอ…";
+"EZAudioEditor.ExtractingAudio" = "กำลังแยกเสียง…";
+"EZAudioEditor.ExtractingAudioPercent" = "กำลังแยกเสียง… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "วิดีโอนั้นไม่มีแทร็กเสียง";
+"EZAudioEditor.VideoUnsupported" = "รูปแบบวิดีโอนั้นไม่รองรับ";
+"EZAudioEditor.VideoImportFailed" = "แยกเสียงจากวิดีโอนั้นไม่ได้";
+"EZAudioEditor.ImportCancelled" = "ยกเลิกการนำเข้าแล้ว";
+"EZAudioEditor.Cancel" = "ยกเลิก";
+"EZAudioEditor.VideoAudioTitle" = "เสียงจากวิดีโอ";
 
 "EZTTSEdit.NoiseRemoval" = "การลดเสียงรบกวน";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "เลือกเสียงที่มีแต่เสียงรบกวนแล้วจับตัวอย่าง";
@@ -3230,6 +3245,7 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "กำลังตรวจสอบคะแนน VIP ของคุณ…";
 "BRSlot.Picker.VIP.CheckingTitle" = "กำลังตรวจสอบคะแนน VIP ของคุณ";
 "BRSlot.Picker.VIP.CheckingMessage" = "คะแนน VIP ของคุณยังโหลดอยู่ รอสักครู่แล้วแตะอีกครั้ง";
+"EZRewards.ShareWinReward" = "แชร์ชัยชนะครั้งใหญ่บนเว็บไซต์: การแชร์ที่อนุมัติครั้งแรกจะได้รับ 25 เหรียญ เครื่องรางนำโชค 5 นาที และพาวเวอร์อัพไลก์ที่ได้รับ";
 "EZMedia.SaveToGalleryAndPhotos" = "บันทึกลงแกลเลอรีและรูปภาพ";
 "EZMedia.SavedVideo" = "บันทึกวิดีโอแล้ว";
 "EZMedia.SavedToGalleryAndPhotos" = "บันทึกลงแกลเลอรีและรูปภาพแล้ว";

@@ -7,6 +7,8 @@
 #import <CoreVideo/CoreVideo.h>
 #import "helpers.h"
 
+NSInteger const EZMediaSavePhotosOnlyErrorCode = -11;
+
 @implementation EZFileConvertTools
 
 #pragma mark - entry point
@@ -269,27 +271,57 @@
         NSString *galleryDir = EZPhotoGalleryDirectory();
         [fm createDirectoryAtPath:galleryDir withIntermediateDirectories:YES
                        attributes:nil error:nil];
-        NSString *base = videoURL.lastPathComponent.stringByDeletingPathExtension;
-        if (!base.length) base = @"video";
-        NSString *ext = videoURL.pathExtension.lowercaseString;
-        if (!ext.length) ext = @"mp4";
-        NSString *galleryPath = [galleryDir stringByAppendingPathComponent:
-            [NSString stringWithFormat:@"%@.%@", base, ext]];
-        NSUInteger suffix = 2;
-        while ([fm fileExistsAtPath:galleryPath]) {
-            galleryPath = [galleryDir stringByAppendingPathComponent:
-                [NSString stringWithFormat:@"%@ %lu.%@", base, (unsigned long)suffix++, ext]];
-        }
+        // A source already in the gallery (saving from the gallery's own
+        // video preview) is already saved there: copying it again only
+        // duplicated it under a numbered name. Photos still gets its
+        // copy below.
+        NSString *sourceDir = videoURL.path.stringByDeletingLastPathComponent
+            .stringByResolvingSymlinksInPath.stringByStandardizingPath;
+        NSString *resolvedGalleryDir = galleryDir
+            .stringByResolvingSymlinksInPath.stringByStandardizingPath;
+        BOOL alreadyInGallery = [sourceDir isEqualToString:resolvedGalleryDir];
         NSError *copyError = nil;
-        BOOL copied = [fm copyItemAtPath:videoURL.path toPath:galleryPath error:&copyError];
-        NSString *savedGalleryPath = copied ? galleryPath : nil;
+        BOOL copied = alreadyInGallery;
+        NSString *savedGalleryPath = alreadyInGallery ? videoURL.path : nil;
+        if (!alreadyInGallery) {
+            NSString *base = videoURL.lastPathComponent.stringByDeletingPathExtension;
+            if (!base.length) base = @"video";
+            NSString *ext = videoURL.pathExtension.lowercaseString;
+            if (!ext.length) ext = @"mp4";
+            NSString *galleryPath = [galleryDir stringByAppendingPathComponent:
+                [NSString stringWithFormat:@"%@.%@", base, ext]];
+            NSUInteger suffix = 2;
+            while ([fm fileExistsAtPath:galleryPath]) {
+                galleryPath = [galleryDir stringByAppendingPathComponent:
+                    [NSString stringWithFormat:@"%@ %lu.%@", base, (unsigned long)suffix++, ext]];
+            }
+            copied = [fm copyItemAtPath:videoURL.path toPath:galleryPath error:&copyError];
+            savedGalleryPath = copied ? galleryPath : nil;
+        }
 
         // Photos next, with add-only authorization requested explicitly
         // instead of relying on the share sheet's Save Video, which
         // fails silently when permission was never granted.
         void (^finish)(NSError *) = ^(NSError *photosError) {
+            // Report each partial direction as itself: gallery-only
+            // keeps the gallery path with the Photos error; Photos-only
+            // carries its own code with the gallery error, so neither
+            // reads as a total failure or a total success.
             NSError *error = photosError;
-            if (!copied && !error) error = copyError;
+            if (!copied && !photosError) {
+                error = [NSError errorWithDomain:@"EZMediaTools"
+                                            code:EZMediaSavePhotosOnlyErrorCode
+                                        userInfo:copyError.localizedDescription
+                                            ? @{NSLocalizedDescriptionKey: copyError.localizedDescription}
+                                            : nil];
+            } else if (!copied && photosError && copyError) {
+                // Both halves failed: say both, not just the first.
+                NSString *both = [NSString stringWithFormat:@"%@\n%@",
+                    copyError.localizedDescription ?: @"",
+                    photosError.localizedDescription ?: @""];
+                error = [NSError errorWithDomain:@"EZMediaTools" code:-12
+                                        userInfo:@{NSLocalizedDescriptionKey: both}];
+            }
             dispatch_async(dispatch_get_main_queue(), ^{
                 completion(savedGalleryPath, error);
             });
@@ -343,37 +375,65 @@
             dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, error); });
             return;
         }
+        // Insert only what each track actually holds: a track whose
+        // time range starts after zero or ends before the asset
+        // duration (edit lists, trimmed captures) made the unclamped
+        // insert fail the whole export.
+        CMTimeRange (^clampedRange)(AVAssetTrack *) = ^CMTimeRange(AVAssetTrack *track) {
+            return CMTimeRangeGetIntersection(
+                CMTimeRangeMake(kCMTimeZero, duration), track.timeRange);
+        };
         AVMutableComposition *composition = [AVMutableComposition composition];
         NSError *insertError = nil;
         AVMutableCompositionTrack *videoOut =
             [composition addMutableTrackWithMediaType:AVMediaTypeVideo
                                      preferredTrackID:kCMPersistentTrackID_Invalid];
-        [videoOut insertTimeRange:CMTimeRangeMake(kCMTimeZero, duration)
-                          ofTrack:videoTrack atTime:kCMTimeZero error:&insertError];
+        CMTimeRange videoRange = clampedRange(videoTrack);
+        if (CMTIME_COMPARE_INLINE(videoRange.duration, <=, kCMTimeZero)) {
+            insertError = [self mediaError:-4
+                message:NSLocalizedString(@"EZMedia.CouldNotReadVideoOrSound", nil)];
+        } else {
+            [videoOut insertTimeRange:videoRange
+                              ofTrack:videoTrack atTime:kCMTimeZero error:&insertError];
+        }
         videoOut.preferredTransform = videoTrack.preferredTransform;
         AVAssetTrack *originalAudio = [[videoAsset tracksWithMediaType:AVMediaTypeAudio] firstObject];
         if (!insertError && originalAudio) {
-            AVMutableCompositionTrack *audioOut =
-                [composition addMutableTrackWithMediaType:AVMediaTypeAudio
-                                         preferredTrackID:kCMPersistentTrackID_Invalid];
-            [audioOut insertTimeRange:CMTimeRangeMake(kCMTimeZero, duration)
-                              ofTrack:originalAudio atTime:kCMTimeZero error:&insertError];
+            CMTimeRange audioRange = clampedRange(originalAudio);
+            if (CMTIME_COMPARE_INLINE(audioRange.duration, >, kCMTimeZero)) {
+                AVMutableCompositionTrack *audioOut =
+                    [composition addMutableTrackWithMediaType:AVMediaTypeAudio
+                                             preferredTrackID:kCMPersistentTrackID_Invalid];
+                [audioOut insertTimeRange:audioRange
+                                  ofTrack:originalAudio atTime:kCMTimeZero error:&insertError];
+            }
         }
         AVMutableAudioMix *audioMix = [AVMutableAudioMix audioMix];
         if (!insertError) {
             AVMutableCompositionTrack *bedOut =
                 [composition addMutableTrackWithMediaType:AVMediaTypeAudio
                                          preferredTrackID:kCMPersistentTrackID_Invalid];
+            // Loop the sound track's own range, not the asset duration:
+            // the two differ when the track starts late or ends early.
+            CMTimeRange soundRange = soundTrack.timeRange;
+            if (!CMTIME_IS_NUMERIC(soundRange.duration) ||
+                CMTIME_COMPARE_INLINE(soundRange.duration, <,
+                                      CMTimeMakeWithSeconds(0.01, 600))) {
+                // A sub-10ms segment is not a playable sound; looping it
+                // would only build an unbounded segment list.
+                insertError = [self mediaError:-5
+                    message:NSLocalizedString(@"EZMedia.CouldNotReadSound", nil)];
+            }
             CMTime cursor = kCMTimeZero;
             while (!insertError && CMTIME_COMPARE_INLINE(cursor, <, duration)) {
-                CMTime part = CMTimeMinimum(soundAsset.duration,
+                CMTime part = CMTimeMinimum(soundRange.duration,
                                             CMTimeSubtract(duration, cursor));
                 if (CMTIME_COMPARE_INLINE(part, <=, kCMTimeZero)) {
                     insertError = [self mediaError:-5
                         message:NSLocalizedString(@"EZMedia.CouldNotReadSound", nil)];
                     break;
                 }
-                [bedOut insertTimeRange:CMTimeRangeMake(kCMTimeZero, part)
+                [bedOut insertTimeRange:CMTimeRangeMake(soundRange.start, part)
                                 ofTrack:soundTrack atTime:cursor error:&insertError];
                 cursor = CMTimeAdd(cursor, part);
             }
@@ -421,9 +481,10 @@
                     completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
     if (!completion) return;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        NSData *data = gifURL ? [NSData dataWithContentsOfURL:gifURL] : nil;
-        CGImageSourceRef source = data.length
-            ? CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL) : NULL;
+        // Stream from the file instead of loading the whole GIF into
+        // memory first; ImageIO reads frames on demand.
+        CGImageSourceRef source = gifURL
+            ? CGImageSourceCreateWithURL((__bridge CFURLRef)gifURL, NULL) : NULL;
         size_t frameCount = source ? CGImageSourceGetCount(source) : 0;
         if (!source || frameCount == 0) {
             if (source) CFRelease(source);
@@ -435,10 +496,22 @@
         // Frame delays exactly as authored; a missing or zero delay
         // uses the common 0.1s GIF default rather than freezing.
         NSMutableArray<NSNumber *> *delays = [NSMutableArray array];
-        CGImageRef first = CGImageSourceCreateImageAtIndex(source, 0, NULL);
-        size_t width = first ? CGImageGetWidth(first) : 0;
-        size_t height = first ? CGImageGetHeight(first) : 0;
-        if (first) CFRelease(first);
+        // Canvas size from the GIF's logical screen, not the first
+        // frame: a partial first frame would shrink the whole video.
+        NSDictionary *sourceProps = (__bridge_transfer NSDictionary *)
+            CGImageSourceCopyProperties(source, NULL);
+        size_t width = [sourceProps[(NSString *)kCGImagePropertyPixelWidth]
+            isKindOfClass:NSNumber.class]
+            ? [sourceProps[(NSString *)kCGImagePropertyPixelWidth] unsignedIntegerValue] : 0;
+        size_t height = [sourceProps[(NSString *)kCGImagePropertyPixelHeight]
+            isKindOfClass:NSNumber.class]
+            ? [sourceProps[(NSString *)kCGImagePropertyPixelHeight] unsignedIntegerValue] : 0;
+        if (!width || !height) {
+            CGImageRef first = CGImageSourceCreateImageAtIndex(source, 0, NULL);
+            width = first ? CGImageGetWidth(first) : 0;
+            height = first ? CGImageGetHeight(first) : 0;
+            if (first) CFRelease(first);
+        }
         for (size_t i = 0; i < frameCount; i++) {
             NSDictionary *props = (__bridge_transfer NSDictionary *)
                 CGImageSourceCopyPropertiesAtIndex(source, i, NULL);
@@ -483,11 +556,21 @@
             return;
         }
         [writer addInput:input];
-        [writer startWriting];
+        if (![writer startWriting]) {
+            CFRelease(source);
+            NSError *error = writer.error ?: [self mediaError:-8
+                message:NSLocalizedString(@"EZMedia.CouldNotExportVideo", nil)];
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, error); });
+            return;
+        }
         [writer startSessionAtSourceTime:kCMTimeZero];
 
         // Composite each frame onto a persistent canvas so partial /
         // transparent GIF frames keep what earlier frames drew.
+        // ImageIO does not expose a frame's offset or disposal mode,
+        // so a partial frame is drawn at its natural size in the
+        // top-left instead of stretched over the whole canvas; full
+        // frames (the common case) are unaffected.
         CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
         CGContextRef canvas = CGBitmapContextCreate(NULL, width, height, 8, width * 4,
                                                     colorSpace,
@@ -500,7 +583,12 @@
             @autoreleasepool {
                 CGImageRef frame = CGImageSourceCreateImageAtIndex(source, i, NULL);
                 if (!frame) { ok = NO; break; }
-                CGContextDrawImage(canvas, CGRectMake(0, 0, width, height), frame);
+                size_t frameWidth = MIN(CGImageGetWidth(frame), width);
+                size_t frameHeight = MIN(CGImageGetHeight(frame), height);
+                // Canvas origin is bottom-left; GIF frames anchor top-left.
+                CGContextDrawImage(canvas,
+                    CGRectMake(0, height - frameHeight, frameWidth, frameHeight),
+                    frame);
                 CFRelease(frame);
                 CGImageRef composited = CGBitmapContextCreateImage(canvas);
                 CVPixelBufferRef buffer = NULL;
@@ -531,11 +619,22 @@
                     ok = NO;
                 }
                 if (ok && buffer) {
+                    // Bounded wait: a writer that failed or stalled
+                    // never becomes ready again, and spinning on it
+                    // hung the conversion (and its completion) forever.
+                    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:15.0];
                     while (!input.isReadyForMoreMediaData) {
+                        if (writer.status != AVAssetWriterStatusWriting ||
+                            [deadline timeIntervalSinceNow] <= 0) {
+                            ok = NO;
+                            break;
+                        }
                         [NSThread sleepForTimeInterval:0.01];
                     }
-                    ok = [adaptor appendPixelBuffer:buffer
-                                 withPresentationTime:CMTimeMakeWithSeconds(cursor, 600)];
+                    if (ok) {
+                        ok = [adaptor appendPixelBuffer:buffer
+                                     withPresentationTime:CMTimeMakeWithSeconds(cursor, 600)];
+                    }
                 }
                 if (buffer) CVPixelBufferRelease(buffer);
                 cursor += delays[i].doubleValue;

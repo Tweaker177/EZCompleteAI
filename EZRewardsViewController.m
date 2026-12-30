@@ -578,11 +578,32 @@ static NSDate *RVParseDate(NSString *s) {
         if ([RVString(task[@"id"]) isEqualToString:@"l3_win50k"]) { bigWinTask = task; continue; }
         [self.stack addArrangedSubview:[self taskCard:task catalog:catalog]];
     }
-    [self.stack addArrangedSubview:[self sectionTitle:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.TasksTierLd", nil), (long)3]]];
+    // Level 3 group: at tier 3 the header above already names it,
+    // so no second identical header. Below tier 3 the header is
+    // marked locked so the group does not read as already open.
+    // A claimable Level 3 task comes before the static referral
+    // and share cards instead of being buried under them.
+    if (tier < 3) {
+        NSString *tier3Title = [NSString stringWithFormat:
+            NSLocalizedString(@"EZRewards.TasksTierLd", nil), (long)3];
+        [self.stack addArrangedSubview:[self sectionTitle:
+            [@"🔒 " stringByAppendingString:tier3Title]]];
+    }
+    NSMutableArray *level3Tasks = [NSMutableArray array];
+    if (likesTask) [level3Tasks addObject:likesTask];
+    if (bigWinTask) [level3Tasks addObject:bigWinTask];
+    for (NSDictionary *task in level3Tasks) {
+        if (RVBool(task[@"ready"])) {
+            [self.stack addArrangedSubview:[self taskCard:task catalog:catalog]];
+        }
+    }
     [self.stack addArrangedSubview:[self cardContaining:[self labelWithText:NSLocalizedString(@"EZSettings.FriendsWhoSignUpWithYour", nil) size:14 weight:UIFontWeightRegular color:EZTheme.secondaryTextColor]]];
     [self.stack addArrangedSubview:[self cardContaining:[self labelWithText:NSLocalizedStringWithDefaultValue(@"EZRewards.ShareWinReward", nil, NSBundle.mainBundle, @"Share a big win on the website: your first approved share earns 25 coins, a 5-minute lucky charm, and a likes-received powerup.", nil) size:14 weight:UIFontWeightRegular color:EZTheme.secondaryTextColor]]];
-    if (likesTask) [self.stack addArrangedSubview:[self taskCard:likesTask catalog:catalog]];
-    if (bigWinTask) [self.stack addArrangedSubview:[self taskCard:bigWinTask catalog:catalog]];
+    for (NSDictionary *task in level3Tasks) {
+        if (!RVBool(task[@"ready"])) {
+            [self.stack addArrangedSubview:[self taskCard:task catalog:catalog]];
+        }
+    }
     NSInteger locked = RVInt(status[@"locked_count"]);
     if (locked > 0) {
         UILabel *note = [self labelWithText:[NSString stringWithFormat:@"%ld more task%@ unlock when you finish these.", (long)locked, locked == 1 ? @"" : @"s"]

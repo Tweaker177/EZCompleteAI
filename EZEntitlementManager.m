@@ -39,10 +39,19 @@
 #import "EZCoinStoreViewController.h"
 #import "EZTTSLibraryManager.h"
 #import "EZSoundLibraryManager.h"
+#import "EZMusicLibraryManager.h"
 #import "EZTheme.h"
 #import <UIKit/UIKit.h>
+#import <AVFoundation/AVFoundation.h>
+#import <CoreMedia/CoreMedia.h>
 
 static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co";
+// Persisted purchase flag, keyed to the account the server verified it
+// for, so a paying user who relaunches offline still exports (the
+// header's promise). EZAuthManager signOut removes both keys.
+static NSString *const kEZHasEverPurchasedKey = @"EZEntitlement.hasEverPurchased";
+static NSString *const kEZHasEverPurchasedAccountKey =
+    @"EZEntitlement.hasEverPurchasedAccountID";
 
 @interface EZEntitlementManager ()
 @property (nonatomic, readwrite, nullable) NSNumber *coinBalance;
@@ -56,6 +65,26 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
 /// YES while a gate's refresh-before-deny round trip is running, so a
 /// double tap cannot run `proceed` (or the paywall) twice.
 @property (nonatomic) BOOL purchaseGateCheckInFlight;
+/// Account the cached hasEverPurchased belongs to. The flag is only
+/// honoured while this matches the signed-in account, so switching
+/// accounts never inherits the previous account's purchase.
+@property (nonatomic, copy, nullable) NSString *hasEverPurchasedAccountID;
+/// YES once the server has confirmed hasEverPurchased in this
+/// session (as opposed to the persisted value from an earlier
+/// launch). Only a session-verified purchase skips the export
+/// round trip; the persisted value is the offline fallback.
+@property (nonatomic) BOOL hasEverPurchasedVerifiedThisSession;
+/// YES while an export gate's check_export round trip is running.
+/// Further export taps queue their proceed blocks instead of being
+/// silently swallowed.
+@property (nonatomic) BOOL exportGateCheckInFlight;
+@property (nonatomic, strong) NSMutableArray<NSDictionary *> *pendingExportRequests;
+- (nullable UIViewController *)ez_fallbackPresenter;
++ (double)ez_measuredDurationOfFileAtURL:(NSURL *)url;
+- (BOOL)ez_classifyManifestFilename:(NSString *)filename
+                               kind:(EZExportKind *)kind
+                             edited:(BOOL *)edited
+                           duration:(double *)duration;
 @end
 
 @implementation EZEntitlementManager
@@ -75,10 +104,27 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
         _coinBalance   = nil;
         _currentTier   = nil;
         _currentStatus = nil;
-        _hasEverPurchased = NO;
+        // Restore the persisted purchase flag with the account it was
+        // verified for; the getter refuses it for any other account.
+        NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+        _hasEverPurchasedAccountID =
+            [defaults stringForKey:kEZHasEverPurchasedAccountKey];
+        _hasEverPurchased = _hasEverPurchasedAccountID.length > 0 &&
+            [defaults boolForKey:kEZHasEverPurchasedKey];
         _lastLogID     = nil;
     }
     return self;
+}
+
+- (BOOL)hasEverPurchased {
+    if (!_hasEverPurchased) return NO;
+    NSString *currentAccountID = [EZAuthManager shared].userId;
+    // Signed out, or a different account than the one the server
+    // verified the purchase for: the cached flag does not apply.
+    if (!currentAccountID.length ||
+        ![currentAccountID isEqualToString:self.hasEverPurchasedAccountID])
+        return NO;
+    return YES;
 }
 
 - (BOOL)hasActiveSubscription {
@@ -247,7 +293,20 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
         }
     }
     if ([json[@"has_ever_purchased"] respondsToSelector:@selector(boolValue)]) {
-        self.hasEverPurchased = [json[@"has_ever_purchased"] boolValue];
+        BOOL purchased = [json[@"has_ever_purchased"] boolValue];
+        NSString *accountID = [EZAuthManager shared].userId;
+        self.hasEverPurchased = purchased;
+        self.hasEverPurchasedAccountID = accountID;
+        self.hasEverPurchasedVerifiedThisSession = YES;
+        NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+        if (accountID.length > 0) {
+            [defaults setBool:purchased forKey:kEZHasEverPurchasedKey];
+            [defaults setObject:accountID
+                         forKey:kEZHasEverPurchasedAccountKey];
+        } else {
+            [defaults removeObjectForKey:kEZHasEverPurchasedKey];
+            [defaults removeObjectForKey:kEZHasEverPurchasedAccountKey];
+        }
     }
     if (json[@"log_id"] && json[@"log_id"] != [NSNull null]) {
         self.lastLogID = json[@"log_id"];
@@ -529,11 +588,13 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
             if (!strongSelf) return;
             strongSelf.purchaseGateCheckInFlight = NO;
             UIViewController *strongPresenter = weakPresenter;
-            if (!strongPresenter) return;
             if ([strongSelf satisfiesPurchaseGate:requirement]) {
                 if (proceed) proceed();
                 return;
             }
+            if (!strongPresenter || !strongPresenter.view.window)
+                strongPresenter = [strongSelf ez_fallbackPresenter];
+            if (!strongPresenter) return;
             [strongSelf presentPurchaseGatePaywallFromPresenter:strongPresenter
                                                           title:title
                                                         message:message
@@ -565,7 +626,14 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
             NSArray<NSString *> *files =
                 [fm contentsOfDirectoryAtPath:dir.path error:nil];
             for (NSString *file in files) {
-                if ([file hasPrefix:@"undo-"] || [file hasPrefix:@"draft."])
+                // draft.json is the overdub take model sharing the
+                // drafts directory, not an editor draft — the
+                // editor's existingDraftURL excludes it the same
+                // way. Counting it paywalled unedited short TTS
+                // clips that merely had overdub takes.
+            if ([file hasPrefix:@"undo-"] ||
+                ([file hasPrefix:@"draft."] &&
+                 ![file isEqualToString:@"draft.json"]))
                     return YES;
             }
         }
@@ -573,19 +641,81 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
     return NO;
 }
 
+/// The presenter to use when the caller handed us none (or one that
+/// is off screen): the topmost controller of the key window, so a
+/// paywall — or a proceed that needs to present — is never silently
+/// dropped because a cell lost its presenting controller.
+- (nullable UIViewController *)ez_fallbackPresenter {
+    UIWindow *window = nil;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class]) continue;
+        for (UIWindow *candidate in ((UIWindowScene *)scene).windows) {
+            if (candidate.isKeyWindow) { window = candidate; break; }
+        }
+        if (window) break;
+    }
+    UIViewController *top = window.rootViewController;
+    while (top.presentedViewController &&
+           !top.presentedViewController.isBeingDismissed) {
+        top = top.presentedViewController;
+    }
+    return top;
+}
+
+/// Actual duration of an audio file on disk, or 0 when it cannot be
+/// measured. A manifest entry with a zero/missing duration must not
+/// over-gate a short unedited TTS clip the file itself proves short.
++ (double)ez_measuredDurationOfFileAtURL:(NSURL *)url {
+    if (!url) return 0;
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
+    double seconds = CMTimeGetSeconds(asset.duration);
+    return (seconds > 0 && isfinite(seconds)) ? seconds : 0;
+}
+
 - (void)requireExportGateForKind:(EZExportKind)kind
                           edited:(BOOL)edited
                  durationSeconds:(double)durationSeconds
                        presenter:(UIViewController *)presenter
                          message:(NSString *)message
-                     featureName:(NSString *)featureName
+                     featureName:(nullable NSString *)featureName
                          proceed:(void (^)(void))proceed {
-    if (self.purchaseGateCheckInFlight || self.purchaseGateOverlay) return;
+    // A paywall card is already on screen: that is the feedback for
+    // this tap, and stacking a second check (or a share sheet)
+    // under it helps no one.
+    if (self.purchaseGateOverlay && self.purchaseGateOverlay.window) return;
+    // A purchase the server already verified this session exports at
+    // once — no round trip per share — and the state refreshes in
+    // the background so a later change still lands.
+    if (self.hasEverPurchased && self.hasEverPurchasedVerifiedThisSession) {
+        [self refreshBalanceWithCompletion:nil];
+        if (proceed) proceed();
+        return;
+    }
+    // A check is already running: queue this tap behind it instead
+    // of silently swallowing it. A queued tap re-runs its own gate
+    // when the running check allows — it never rides on another
+    // item's decision (a song queued behind a free short TTS clip
+    // must not share free). On deny the one paywall answers all.
+    if (self.exportGateCheckInFlight) {
+        if (!self.pendingExportRequests)
+            self.pendingExportRequests = [NSMutableArray array];
+        NSMutableDictionary *request = [@{
+            @"kind": @(kind),
+            @"edited": @(edited),
+            @"duration": @(durationSeconds),
+            @"message": message ?: @"",
+        } mutableCopy];
+        if (presenter) request[@"presenter"] = presenter;
+        if (featureName) request[@"featureName"] = featureName;
+        if (proceed) request[@"proceed"] = [proceed copy];
+        [self.pendingExportRequests addObject:request];
+        return;
+    }
     BOOL freeShortTTS = kind == EZExportKindTTS && !edited &&
         durationSeconds > 0 && durationSeconds <= 15.0;
     NSString *kindString = kind == EZExportKindTTS ? @"tts"
         : (kind == EZExportKindSound ? @"sound" : @"music");
-    self.purchaseGateCheckInFlight = YES;
+    self.exportGateCheckInFlight = YES;
     __weak UIViewController *weakPresenter = presenter;
     __weak typeof(self) weakSelf = self;
     [self postEntitlementBody:@{
@@ -597,38 +727,112 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
-            strongSelf.purchaseGateCheckInFlight = NO;
+            strongSelf.exportGateCheckInFlight = NO;
+            NSArray<NSDictionary *> *queued =
+                [strongSelf.pendingExportRequests copy] ?: @[];
+            [strongSelf.pendingExportRequests removeAllObjects];
+            void (^rerunQueued)(void) = ^{
+                for (NSDictionary *request in queued) {
+                    [strongSelf requireExportGateForKind:
+                            (EZExportKind)[request[@"kind"] integerValue]
+                                                  edited:[request[@"edited"] boolValue]
+                                         durationSeconds:[request[@"duration"] doubleValue]
+                                               presenter:request[@"presenter"]
+                                                 message:request[@"message"]
+                                             featureName:request[@"featureName"]
+                                                 proceed:request[@"proceed"]];
+                }
+            };
             UIViewController *strongPresenter = weakPresenter;
-            if (!strongPresenter) return;
+            if (!strongPresenter || !strongPresenter.view.window)
+                strongPresenter = [strongSelf ez_fallbackPresenter];
             id allowedValue = json[@"allowed"];
             if (!error && [allowedValue respondsToSelector:@selector(boolValue)]) {
                 [strongSelf applyResponseFields:json];
                 if ([allowedValue boolValue]) {
                     if (proceed) proceed();
+                    rerunQueued();
                     return;
                 }
-                [strongSelf presentPurchaseGatePaywallFromPresenter:strongPresenter
-                                                              title:NSLocalizedString(@"EZPurchaseGate.Title", nil)
-                                                            message:message
-                                                       primaryTitle:nil
-                                                        featureName:featureName];
+                if (strongPresenter) {
+                    [strongSelf presentPurchaseGatePaywallFromPresenter:strongPresenter
+                                                                  title:NSLocalizedString(@"EZPurchaseGate.Title", nil)
+                                                                message:message
+                                                           primaryTitle:nil
+                                                            featureName:featureName];
+                }
                 return;
             }
             // Server unreachable (or signed out): the free case and a
             // purchase the server already verified on an earlier
-            // response still export; everything else fails closed
-            // instead of trusting the cached flag to open the gate.
+            // response (this session or a persisted one from a
+            // previous launch, for this same account) still export;
+            // everything else fails closed instead of trusting the
+            // cached flag to open the gate.
             if (freeShortTTS || strongSelf.hasEverPurchased) {
                 if (proceed) proceed();
+                rerunQueued();
                 return;
             }
-            [strongSelf presentPurchaseGatePaywallFromPresenter:strongPresenter
-                                                          title:NSLocalizedString(@"EZPurchaseGate.Title", nil)
-                                                        message:NSLocalizedString(@"EZPurchaseGate.ExportCheckFailedMessage", nil)
-                                                   primaryTitle:nil
-                                                    featureName:featureName];
+            if (strongPresenter) {
+                [strongSelf presentPurchaseGatePaywallFromPresenter:strongPresenter
+                                                              title:NSLocalizedString(@"EZPurchaseGate.Title", nil)
+                                                            message:NSLocalizedString(@"EZPurchaseGate.ExportCheckFailedMessage", nil)
+                                                       primaryTitle:nil
+                                                        featureName:featureName];
+            }
         });
     }];
+}
+
+/// Whether a bare filename is a library entry (TTS clip, sound, or
+/// song) by manifest match, and how the export gate classifies it.
+/// This is the provenance test for files that left their library
+/// folder — above all the trash, where the path alone no longer
+/// says the file was gated content. A file matching no manifest is
+/// the user's own and exports freely.
+- (BOOL)ez_classifyManifestFilename:(NSString *)filename
+                               kind:(EZExportKind *)kind
+                             edited:(BOOL *)edited
+                           duration:(double *)duration {
+    if (!filename.length) return NO;
+    for (EZTTSManifestEntry *candidate in
+             [[EZTTSLibraryManager sharedManager] allClipsSortedByDateDescending]) {
+        if ([candidate.filename isEqualToString:filename]) {
+            *kind = EZExportKindTTS;
+            *edited = [EZEntitlementManager
+                exportEntryIsEditedWithMetadata:candidate.metadata
+                                       provider:candidate.provider
+                                           uuid:candidate.uuid
+                                 libraryRootURL:[EZTTSLibraryManager sharedManager].libraryRootURL];
+            *duration = candidate.duration;
+            return YES;
+        }
+    }
+    for (EZSoundManifestEntry *candidate in
+             [[EZSoundLibraryManager sharedManager] allSoundsSortedByDateDescending]) {
+        if ([candidate.filename isEqualToString:filename]) {
+            *kind = EZExportKindSound;
+            *edited = [EZEntitlementManager
+                exportEntryIsEditedWithMetadata:candidate.metadata
+                                       provider:candidate.provider
+                                           uuid:candidate.uuid
+                                 libraryRootURL:[EZSoundLibraryManager sharedManager].libraryRootURL];
+            *duration = candidate.duration;
+            return YES;
+        }
+    }
+    EZMusicLibraryManager *music = [EZMusicLibraryManager sharedManager];
+    for (NSString *entryID in [music localSongEntryIDs]) {
+        NSURL *songURL = [music localSongURLForEntryID:entryID];
+        if ([songURL.lastPathComponent isEqualToString:filename]) {
+            *kind = EZExportKindMusic;
+            *edited = NO;
+            *duration = 0;
+            return YES;
+        }
+    }
+    return NO;
 }
 
 - (BOOL)requireExportGateForFileURLs:(NSArray<NSURL *> *)urls
@@ -652,7 +856,14 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
         BOOL isTTS = [parts containsObject:@"TTSLibrary"];
         BOOL isSound = [parts containsObject:@"EZSounds"];
         BOOL isMusic = [parts containsObject:@"EZMusic"];
-        if (!isTTS && !isSound && !isMusic) continue;
+        // The trash (.ez-trash in Documents) is outside every
+        // library root, so a gated file moved there lost its path
+        // classification and could be shared/restored straight past
+        // the gate. Trash contents are classified by manifest
+        // filename instead; a file matching no manifest is the
+        // user's own and stays free.
+        BOOL isTrash = [parts containsObject:@".ez-trash"];
+        if (!isTTS && !isSound && !isMusic && !isTrash) continue;
         BOOL isDirectory = NO;
         [[NSFileManager defaultManager] fileExistsAtPath:url.path
                                              isDirectory:&isDirectory];
@@ -663,6 +874,41 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
             : (isSound ? EZExportKindSound : EZExportKindMusic);
         BOOL itemEdited = isDirectory; // a whole library folder exports everything in it
         double itemDuration = 0;
+        if (isTrash && !isTTS && !isSound && !isMusic) {
+            // Provenance by manifest filename. A trashed folder is
+            // gated when anything inside it is a library entry.
+            BOOL matched = NO;
+            if (isDirectory) {
+                NSDirectoryEnumerator<NSURL *> *walk =
+                    [[NSFileManager defaultManager]
+                        enumeratorAtURL:url
+             includingPropertiesForKeys:nil
+                                options:NSDirectoryEnumerationSkipsHiddenFiles
+                           errorHandler:nil];
+                for (NSURL *child in walk) {
+                    if (![audioExtensions containsObject:
+                            child.pathExtension.lowercaseString]) continue;
+                    EZExportKind childKind = EZExportKindSound;
+                    double childDuration = 0;
+                    if ([self ez_classifyManifestFilename:child.lastPathComponent
+                                                     kind:&childKind
+                                                   edited:&itemEdited
+                                                 duration:&childDuration]) {
+                        matched = YES;
+                        itemKind = childKind;
+                        itemEdited = YES; // a folder exports everything in it
+                        itemDuration = childDuration;
+                        break;
+                    }
+                }
+            } else {
+                matched = [self ez_classifyManifestFilename:url.lastPathComponent
+                                                       kind:&itemKind
+                                                     edited:&itemEdited
+                                                   duration:&itemDuration];
+            }
+            if (!matched) continue;
+        }
         if (isTTS && !isDirectory) {
             EZTTSManifestEntry *entry = nil;
             for (EZTTSManifestEntry *candidate in
@@ -695,6 +941,13 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
                 }
             }
         }
+        // A zero/missing manifest duration is not evidence the clip
+        // is long: measure the file itself before gating on it.
+        if (itemKind == EZExportKindTTS && !itemEdited &&
+            itemDuration <= 0 && !isDirectory) {
+            itemDuration = [EZEntitlementManager
+                ez_measuredDurationOfFileAtURL:url];
+        }
         BOOL requiresPurchase = itemEdited || itemKind != EZExportKindTTS ||
             itemDuration <= 0 || itemDuration > 15.0;
         if (!found || (requiresPurchase && !foundRequiresPurchase)) {
@@ -711,7 +964,9 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
         ? NSLocalizedString(@"EZPurchaseGate.EditedExportMessage", nil)
         : (kind == EZExportKindTTS
             ? NSLocalizedString(@"EZPurchaseGate.LongTTSExportMessage", nil)
-            : NSLocalizedString(@"EZPurchaseGate.SoundExportMessage", nil));
+            : (kind == EZExportKindMusic
+                ? NSLocalizedString(@"EZMusic.Paywall.ExportMessage", nil)
+                : NSLocalizedString(@"EZPurchaseGate.SoundExportMessage", nil)));
     [self requireExportGateForKind:kind
                             edited:edited
                    durationSeconds:duration
@@ -791,7 +1046,10 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
     // instead of letting it disable every later gate.
     if (self.purchaseGateOverlay && !self.purchaseGateOverlay.window)
         self.purchaseGateOverlay = nil;
-    if (!presenter || self.purchaseGateOverlay) return;
+    if (self.purchaseGateOverlay) return;
+    if (!presenter || !presenter.view.window)
+        presenter = [self ez_fallbackPresenter];
+    if (!presenter) return;
     // Host on the window: a table-backed presenter (Image Settings)
     // would otherwise scroll the card with its content. No window
     // means the presenter is off screen — don't park an invisible

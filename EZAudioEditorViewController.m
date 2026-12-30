@@ -474,7 +474,14 @@
     NSItemProvider *provider = results.firstObject.itemProvider;
     if (!provider) return;
     NSString *title = [self friendlyVideoTitleForName:provider.suggestedName];
-    if (![provider hasItemConformingToTypeIdentifier:UTTypeMovie.identifier]) {
+    // Some providers vend a video only as UTTypeVideo, not the
+    // narrower UTTypeMovie; try both before calling it unsupported.
+    NSString *typeIdentifier =
+        [provider hasItemConformingToTypeIdentifier:UTTypeMovie.identifier]
+            ? UTTypeMovie.identifier
+            : ([provider hasItemConformingToTypeIdentifier:UTTypeVideo.identifier]
+                ? UTTypeVideo.identifier : nil);
+    if (!typeIdentifier) {
         [self showStatus:NSLocalizedString(@"EZAudioEditor.VideoUnsupported", nil)];
         return;
     }
@@ -485,7 +492,7 @@
     // video into a temporary file first; extraction streams from
     // that file and deletes it when done, however large it is.
     self.videoLoadProgress =
-        [provider loadFileRepresentationForTypeIdentifier:UTTypeMovie.identifier
+        [provider loadFileRepresentationForTypeIdentifier:typeIdentifier
             completionHandler:^(NSURL *url, NSError *error) {
         __strong typeof(weakSelf) self = weakSelf;
         NSURL *copyURL = nil;
@@ -585,6 +592,20 @@
                     title:(NSString *)title
                  provider:(NSString *)provider
                completion:(void (^)(BOOL success))completion {
+    [self archiveAudioAtURL:url title:title provider:provider
+                 generation:-1 completion:completion];
+}
+
+// generation >= 0 ties the archive to a video import: cancelling or
+// closing the hub bumps the generation, and a stale archive then
+// neither saves nor pushes the editor. A save that already landed
+// before the cancel is removed again, so a cancelled import leaves
+// nothing behind.
+- (void)archiveAudioAtURL:(NSURL *)url
+                    title:(NSString *)title
+                 provider:(NSString *)provider
+               generation:(NSInteger)generation
+               completion:(void (^)(BOOL success))completion {
     NSString *name = title.length ? title
         : (url.lastPathComponent.length ? url.lastPathComponent : @"Imported audio");
     NSString *ext = url.pathExtension.lowercaseString;
@@ -601,6 +622,12 @@
         });
         return;
     }
+    dispatch_async(dispatch_get_main_queue(), ^{
+    __strong typeof(weakSelf) self = weakSelf;
+    if (generation >= 0 && (!self || generation != self.videoImportGeneration)) {
+        if (completion) completion(NO);
+        return;
+    }
     [[EZSoundLibraryManager sharedManager]
         saveAudioData:data
                prompt:name
@@ -611,11 +638,19 @@
                         @"imported": @YES}
            completion:^(EZSoundManifestEntry *entry, NSError *error) {
         __strong typeof(weakSelf) self = weakSelf;
-        if (!self) {
+        BOOL stale = generation >= 0 &&
+            (!self || generation != self.videoImportGeneration);
+        if (!entry) {
             if (completion) completion(NO);
             return;
         }
-        if (!entry) {
+        if (stale) {
+            [[EZSoundLibraryManager sharedManager]
+                deleteSoundWithUUID:entry.uuid completion:nil];
+            if (completion) completion(NO);
+            return;
+        }
+        if (!self) {
             if (completion) completion(NO);
             return;
         }
@@ -625,6 +660,7 @@
         [self.navigationController pushViewController:editor animated:YES];
         if (completion) completion(YES);
     }];
+    });
     });
 }
 
@@ -659,7 +695,13 @@
             NSLocalizedString(@"EZAudioEditor.VideoAudioTitle", nil),
             [formatter stringFromDate:[NSDate date]]];
     }
-    if (base.length > 80) base = [base substringToIndex:80];
+    if (base.length > 80) {
+        // Cut on a composed-character boundary so an emoji or
+        // accented character at the limit is never split in half.
+        NSRange cut = [base rangeOfComposedCharacterSequencesForRange:
+            NSMakeRange(0, 80)];
+        base = [base substringToIndex:cut.length];
+    }
     return base;
 }
 
@@ -807,17 +849,23 @@
                         return;
                     }
                     // Saving into the Sounds library is the last
-                    // step and cannot be cancelled halfway, so the
-                    // Cancel button goes away for it.
+                    // step; the Cancel button goes away for it, but
+                    // closing the hub still cancels via the
+                    // generation check in the archive.
                     self.progressTitleLabel.text =
                         NSLocalizedString(@"EZAudioEditor.Importing", nil);
                     self.progressView.progress = 1;
                     self.progressCancelButton.hidden = YES;
                     [self archiveAudioAtURL:outputURL title:title provider:@"video-import"
+                                 generation:generation
                                  completion:^(BOOL success) {
                         [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
                         __strong typeof(weakSelf) self = weakSelf;
                         if (!self) return;
+                        // Cancelled or closed during the archive:
+                        // the cancel already reset the UI, and the
+                        // stale archive saved and pushed nothing.
+                        if (generation != self.videoImportGeneration) return;
                         [self finishVideoImportWithStatus:success ? nil
                             : NSLocalizedString(@"EZAudioEditor.ImportFailed", nil)];
                     }];

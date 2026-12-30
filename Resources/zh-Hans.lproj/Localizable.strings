@@ -1263,7 +1263,7 @@
 "EZSettings.SignOut" = "🚪 退出登录";
 "EZSettings.InviteFriends" = "🎁 邀请好友";
 "EZSettings.YourReferralCode" = "你的推荐码：…";
-"EZSettings.FriendsWhoSignUpWithYour" = "使用你的推荐码注册的好友可获得 200 免费金币 — 你也可以获得。";
+"EZSettings.FriendsWhoSignUpWithYour" = "使用你的推荐码注册的好友可获得 200 免费金币、一个幸运符、一个强化道具和 25 片雪花 — 你也可以获得。";
 "EZSettings.TapTheCardToShareIt" = "点按卡片即可分享，卡片上带有你的推荐码。";
 "EZSettings.CopyMyReferralCode" = "📋 复制我的推荐码";
 "EZSettings.ShareEzcompleteai" = "📤 分享 EZCompleteAI";
@@ -2324,6 +2324,8 @@
 "EZRewards.Boosts" = "加成";
 "EZRewards.TasksTierLd" = "任务  ·  等级 %ld";
 "EZRewards.Tasks" = "任务";
+"EZRewards.Give10Likes" = "送出 10 个赞";
+"EZRewards.WinOver50000" = "赢得超过 50,000 枚金币";
 "EZShareTrim.TrimClip" = "修剪片段";
 "EZShareTrim.CouldnTTrimClip" = "无法修剪片段";
 "EZShareTrim.ThatClipSAudioCouldNot" = "该片段的音频无法读取。";
@@ -2907,6 +2909,19 @@
 "EZAudioEditor.NoFX" = "暂无声音";
 "EZAudioEditor.Importing" = "正在导入…";
 "EZAudioEditor.ImportFailed" = "无法导入该音频。";
+"EZAudioEditor.ImportVideoPhotos" = "从照片导入视频";
+"EZAudioEditor.ImportVideoPhotosDetail" = "提取相机胶卷视频中的音频";
+"EZAudioEditor.ImportVideoFiles" = "从文件导入视频";
+"EZAudioEditor.ImportVideoFilesDetail" = "提取视频文件中的音频";
+"EZAudioEditor.LoadingVideo" = "正在加载视频…";
+"EZAudioEditor.ExtractingAudio" = "正在提取音频…";
+"EZAudioEditor.ExtractingAudioPercent" = "正在提取音频… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "该视频没有音轨。";
+"EZAudioEditor.VideoUnsupported" = "不支持该视频格式。";
+"EZAudioEditor.VideoImportFailed" = "无法从该视频中提取音频。";
+"EZAudioEditor.ImportCancelled" = "已取消导入。";
+"EZAudioEditor.Cancel" = "取消";
+"EZAudioEditor.VideoAudioTitle" = "视频音频";
 
 "EZTTSEdit.NoiseRemoval" = "降噪";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "选择只有噪声的音频并捕获。";
@@ -3230,6 +3245,7 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "正在检查您的 VIP 积分…";
 "BRSlot.Picker.VIP.CheckingTitle" = "正在检查您的 VIP 积分";
 "BRSlot.Picker.VIP.CheckingMessage" = "您的 VIP 积分仍在加载中。请稍等片刻再点按。";
+"EZRewards.ShareWinReward" = "在网站上分享大奖：首次获批分享可得25金币、5分钟幸运符和一个收到点赞道具。";
 "EZMedia.SaveToGalleryAndPhotos" = "保存到图库和照片";
 "EZMedia.SavedVideo" = "视频已保存";
 "EZMedia.SavedToGalleryAndPhotos" = "已保存到图库和照片。";

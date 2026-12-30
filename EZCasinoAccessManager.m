@@ -75,51 +75,153 @@
 
 @implementation EZCasinoAccessManager
 
+// Session state, main queue only. An allowed answer is cached for the
+// session (the region does not change under a running app in any way
+// that should re-gate every tap); a blocked answer is not cached, so
+// leaving Washington and tapping again re-checks. While a check runs,
+// later callers join it instead of firing their own request.
+static BOOL EZCasinoAllowedThisSession = NO;
+static NSMutableArray<void (^)(BOOL)> *EZCasinoPendingCompletions = nil;
+static __weak UIViewController *EZCasinoPendingPresenter = nil;
+static __weak UIView *EZCasinoCheckingView = nil;
+
++ (UIViewController *)topmostFrom:(UIViewController *)presenter {
+    UIViewController *host = presenter;
+    while (host.presentedViewController &&
+           !host.presentedViewController.isBeingDismissed) {
+        host = host.presentedViewController;
+    }
+    return host;
+}
+
++ (void)showCheckingFromPresenter:(UIViewController *)presenter {
+    UIViewController *host = [self topmostFrom:presenter];
+    if (!host.view.window || EZCasinoCheckingView) return;
+    UIView *pill = [UIView new];
+    pill.translatesAutoresizingMaskIntoConstraints = NO;
+    pill.backgroundColor = [[UIColor colorWithRed:.07 green:.03 blue:.16 alpha:1]
+        colorWithAlphaComponent:.92];
+    pill.layer.cornerRadius = 22;
+    pill.layer.borderWidth = 1.5;
+    pill.layer.borderColor = [UIColor colorWithRed:1 green:.78 blue:.18 alpha:.9].CGColor;
+    pill.userInteractionEnabled = NO;
+    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc]
+        initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    spinner.translatesAutoresizingMaskIntoConstraints = NO;
+    spinner.color = [UIColor colorWithRed:1 green:.78 blue:.18 alpha:1];
+    [spinner startAnimating];
+    [pill addSubview:spinner];
+    [host.view addSubview:pill];
+    [NSLayoutConstraint activateConstraints:@[
+        [pill.centerXAnchor constraintEqualToAnchor:host.view.centerXAnchor],
+        [pill.centerYAnchor constraintEqualToAnchor:host.view.centerYAnchor],
+        [pill.widthAnchor constraintEqualToConstant:64],
+        [pill.heightAnchor constraintEqualToConstant:44],
+        [spinner.centerXAnchor constraintEqualToAnchor:pill.centerXAnchor],
+        [spinner.centerYAnchor constraintEqualToAnchor:pill.centerYAnchor],
+    ]];
+    EZCasinoCheckingView = pill;
+}
+
++ (void)finishWithAllowed:(BOOL)allowed
+     presentBlockedCard:(BOOL)presentCard
+         cacheAsAllowed:(BOOL)cacheAsAllowed {
+    [EZCasinoCheckingView removeFromSuperview];
+    EZCasinoCheckingView = nil;
+    // Only a definitive allowed answer caches; a network fail-open
+    // must not allow the rest of the session unchecked.
+    if (allowed && cacheAsAllowed) EZCasinoAllowedThisSession = YES;
+    NSArray<void (^)(BOOL)> *completions = [EZCasinoPendingCompletions copy];
+    UIViewController *presenter = EZCasinoPendingPresenter;
+    EZCasinoPendingCompletions = nil;
+    EZCasinoPendingPresenter = nil;
+    if (!allowed && presentCard) {
+        UIViewController *host = [self topmostFrom:presenter];
+        // Never stack a second card, and never present into a hierarchy
+        // that is mid-dismissal or off screen.
+        if (host.view.window && !host.isBeingDismissed &&
+            ![host isKindOfClass:EZCasinoBlockedViewController.class]) {
+            [host presentViewController:[EZCasinoBlockedViewController new]
+                               animated:YES
+                             completion:nil];
+        }
+    }
+    for (void (^completion)(BOOL) in completions) completion(allowed);
+}
+
 + (void)checkCasinoAccessFromPresenter:(UIViewController *)presenter
                             completion:(void (^)(BOOL allowed))completion {
-    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/functions/v1/ez-casino-access", EZSupabaseURL]];
-    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
-    request.HTTPMethod = @"POST";
-    request.timeoutInterval = 6;
-    [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
-    NSString *token = EZAuthManager.shared.accessToken;
-    if (token.length) {
-        [request setValue:[NSString stringWithFormat:@"Bearer %@", token]
-       forHTTPHeaderField:@"Authorization"];
-    }
-    request.HTTPBody = [@"{}" dataUsingEncoding:NSUTF8StringEncoding];
+    if (!completion) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (EZCasinoAllowedThisSession) { completion(YES); return; }
+        if (EZCasinoPendingCompletions) {
+            [EZCasinoPendingCompletions addObject:[completion copy]];
+            return;
+        }
+        EZCasinoPendingCompletions = [NSMutableArray arrayWithObject:[completion copy]];
+        EZCasinoPendingPresenter = presenter;
+        [self showCheckingFromPresenter:presenter];
+        [self performCheckRetried:NO];
+    });
+}
 
-    __weak UIViewController *weakPresenter = presenter;
-    NSURLSessionDataTask *task = [NSURLSession.sharedSession
-        dataTaskWithRequest:request
-          completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-              BOOL blocked = NO;
-              if (!error && data.length) {
-                  id parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-                  if ([parsed isKindOfClass:NSDictionary.class]) {
-                      NSDictionary *payload = (NSDictionary *)parsed;
-                      id allowed = payload[@"casino_allowed"];
-                      if ([allowed isKindOfClass:NSNumber.class]) {
-                          NSNumber *allowedNumber = (NSNumber *)allowed;
-                          blocked = !allowedNumber.boolValue;
+// One attempt. A definitive answer is a 2xx reply whose casino_allowed
+// is a number. A genuine network failure (no reply at all) keeps the
+// documented fail-open. Anything else — HTTP error, unreadable body,
+// missing or mistyped casino_allowed — is unknown: retry once with a
+// fresh token, then fail closed rather than silently allowing.
++ (void)performCheckRetried:(BOOL)retried {
+    // getValidAccessToken: refreshes first when the session is close to
+    // expiry, like every slot surface. No token (signed out, or refresh
+    // refused) still runs the check without Authorization: the region
+    // answer comes from the request IP either way.
+    [[EZAuthManager shared] getValidAccessToken:^(NSString *token, NSError *tokenError) {
+        (void)tokenError;
+        NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/functions/v1/ez-casino-access", EZSupabaseURL]];
+        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+        request.HTTPMethod = @"POST";
+        request.timeoutInterval = 6;
+        [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+        [request setValue:EZSupabaseAnonKey forHTTPHeaderField:@"apikey"];
+        if (token.length) {
+            [request setValue:[NSString stringWithFormat:@"Bearer %@", token]
+           forHTTPHeaderField:@"Authorization"];
+        }
+        request.HTTPBody = [@"{}" dataUsingEncoding:NSUTF8StringEncoding];
+        NSURLSessionDataTask *task = [NSURLSession.sharedSession
+            dataTaskWithRequest:request
+              completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+                  dispatch_async(dispatch_get_main_queue(), ^{
+                      if (error) {
+                          [self finishWithAllowed:YES presentBlockedCard:NO
+                                   cacheAsAllowed:NO];
+                          return;
                       }
-                  }
-              }
-              dispatch_async(dispatch_get_main_queue(), ^{
-                  if (blocked) {
-                      UIViewController *host = weakPresenter;
-                      while (host.presentedViewController) host = host.presentedViewController;
-                      if (host) {
-                          [host presentViewController:[EZCasinoBlockedViewController new]
-                                             animated:YES
-                                           completion:nil];
+                      NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class]
+                          ? ((NSHTTPURLResponse *)response).statusCode : 0;
+                      id parsed = data.length
+                          ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil]
+                          : nil;
+                      id allowed = [parsed isKindOfClass:NSDictionary.class]
+                          ? ((NSDictionary *)parsed)[@"casino_allowed"] : nil;
+                      if (status >= 200 && status < 300 &&
+                          [allowed isKindOfClass:NSNumber.class]) {
+                          BOOL isAllowed = [(NSNumber *)allowed boolValue];
+                          [self finishWithAllowed:isAllowed
+                             presentBlockedCard:!isAllowed
+                                   cacheAsAllowed:isAllowed];
+                          return;
                       }
-                  }
-                  if (completion) completion(!blocked);
-              });
-          }];
-    [task resume];
+                      if (!retried) {
+                          [self performCheckRetried:YES];
+                          return;
+                      }
+                      [self finishWithAllowed:NO presentBlockedCard:YES
+                               cacheAsAllowed:NO];
+                  });
+              }];
+        [task resume];
+    }];
 }
 
 @end

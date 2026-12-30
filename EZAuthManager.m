@@ -282,6 +282,11 @@ static NSString *const kLastAuthDateKey = @"EZLastAuthenticatedDate";
         completion(NO);
         return;
     }
+    // The stored session's account is known even when the refresh
+    // cannot reach the network, so account-keyed state (the
+    // persisted purchase flag) still resolves offline after a
+    // relaunch. A rejected refresh signs out and clears it.
+    if (!self.userId) self.userId = savedUserId;
 
     [self performRestoreWithToken:savedRefresh savedUserId:savedUserId isRetry:NO completion:completion];
 }
@@ -506,6 +511,11 @@ static NSString *const kLastAuthDateKey = @"EZLastAuthenticatedDate";
 - (void)signOut {
     self.accessToken = nil;
     self.userId      = nil;
+    // The persisted purchase flag belongs to the signed-out account;
+    // it must not carry over to whoever signs in next.
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    [defaults removeObjectForKey:@"EZEntitlement.hasEverPurchased"];
+    [defaults removeObjectForKey:@"EZEntitlement.hasEverPurchasedAccountID"];
     [EZKeyVault deleteKeyForIdentifier:kAccessTokenKey];
     [EZKeyVault deleteKeyForIdentifier:kRefreshTokenKey];
     [EZKeyVault deleteKeyForIdentifier:kUserIdKey];

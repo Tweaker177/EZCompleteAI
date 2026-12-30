@@ -508,47 +508,175 @@ static void EZPresentPhotoSourcePicker(UIViewController *presenter,
 }
 
 
-// Styled result card for media actions (convert / add sound / save),
-// matching the export picker card. Never a stock alert.
-static void EZPresentGalleryMediaMessage(UIViewController *presenter,
-                                         NSString *title, NSString *message) {
-    UIView *overlay = [[UIView alloc] initWithFrame:presenter.view.bounds];
+// The controller actually on screen: results and progress land here,
+// not on a presenter buried under the sound picker or video player.
+static UIViewController *EZGalleryTopmostViewController(UIViewController *presenter) {
+    UIViewController *host = presenter;
+    while (host.presentedViewController &&
+           !host.presentedViewController.isBeingDismissed) {
+        host = host.presentedViewController;
+    }
+    return host;
+}
+
+// One wording for every save outcome, partial in either direction.
+static void EZGallerySaveResultText(NSString *galleryPath, NSError *error,
+                                    NSString **titleOut, NSString **messageOut) {
+    BOOL photosOnly = error.code == EZMediaSavePhotosOnlyErrorCode &&
+                      [error.domain isEqualToString:@"EZMediaTools"];
+    if (!error) {
+        *titleOut = NSLocalizedString(@"EZMedia.SavedVideo", nil);
+        *messageOut = NSLocalizedString(@"EZMedia.SavedToGalleryAndPhotos", nil);
+    } else if (galleryPath) {
+        *titleOut = NSLocalizedString(@"EZMedia.CouldNotSaveVideo", nil);
+        *messageOut = [NSString stringWithFormat:
+            NSLocalizedString(@"EZMedia.SavedToGalleryOnly", nil),
+            error.localizedDescription ?: @""];
+    } else if (photosOnly) {
+        // Saved, just not to the gallery: the title says saved and the
+        // message carries why the gallery copy failed.
+        *titleOut = NSLocalizedString(@"EZMedia.SavedVideo", nil);
+        *messageOut = error.localizedDescription
+            ?: NSLocalizedString(@"EZMedia.CouldNotSaveVideo", nil);
+    } else {
+        *titleOut = NSLocalizedString(@"EZMedia.CouldNotSaveVideo", nil);
+        *messageOut = error.localizedDescription
+            ?: NSLocalizedString(@"EZMedia.CouldNotSaveToPhotos", nil);
+    }
+}
+
+// Visible working state for convert / add-sound / save, in the same
+// card language. Returns the overlay to remove when the work ends.
+static UIView *EZShowGalleryMediaProgress(UIViewController *presenter, NSString *title) {
+    UIViewController *host = EZGalleryTopmostViewController(presenter);
+    if (!host.view.window) return nil;
+    UIView *overlay = [[UIView alloc] initWithFrame:host.view.bounds];
     overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.72];
-    [presenter.view addSubview:overlay];
-    CGFloat cardWidth = MIN(350.0, presenter.view.bounds.size.width - 36.0);
-    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, cardWidth, 210.0)];
-    card.center = CGPointMake(CGRectGetMidX(presenter.view.bounds),
-                              CGRectGetMidY(presenter.view.bounds));
+    overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
+    [host.view addSubview:overlay];
+    UIView *card = [UIView new];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
     card.backgroundColor = [UIColor colorWithRed:0.055 green:0.06 blue:0.13 alpha:1.0];
     card.layer.cornerRadius = 24.0;
     card.layer.borderWidth = 1.5;
     card.layer.borderColor = [[UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:0.65] CGColor];
     [overlay addSubview:card];
-    UILabel *titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 22, cardWidth - 40, 56)];
+    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc]
+        initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    spinner.translatesAutoresizingMaskIntoConstraints = NO;
+    spinner.color = [UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:1.0];
+    [spinner startAnimating];
+    [card addSubview:spinner];
+    UILabel *label = [UILabel new];
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    label.numberOfLines = 0;
+    label.text = title;
+    label.textAlignment = NSTextAlignmentCenter;
+    label.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+    label.textColor = UIColor.whiteColor;
+    [card addSubview:label];
+    [NSLayoutConstraint activateConstraints:@[
+        [card.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+        [card.leadingAnchor constraintGreaterThanOrEqualToAnchor:overlay.leadingAnchor constant:24],
+        [card.trailingAnchor constraintLessThanOrEqualToAnchor:overlay.trailingAnchor constant:-24],
+        [card.widthAnchor constraintLessThanOrEqualToConstant:320],
+        [spinner.topAnchor constraintEqualToAnchor:card.topAnchor constant:26],
+        [spinner.centerXAnchor constraintEqualToAnchor:card.centerXAnchor],
+        [label.topAnchor constraintEqualToAnchor:spinner.bottomAnchor constant:16],
+        [label.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:24],
+        [label.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-24],
+        [label.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-26],
+    ]];
+    return overlay;
+}
+
+// Styled result card for media actions (convert / add sound / save),
+// matching the export picker card. Never a stock alert. The card sizes
+// to its text at full size — long localized or error text wraps and
+// scrolls instead of clipping — and stays centered on rotation.
+static void EZPresentGalleryMediaMessage(UIViewController *presenter,
+                                         NSString *title, NSString *message) {
+    UIViewController *host = EZGalleryTopmostViewController(presenter);
+    if (!host.view.window) return;
+    if ([host.view viewWithTag:9917]) return; // one result card at a time
+    UIView *overlay = [[UIView alloc] initWithFrame:host.view.bounds];
+    overlay.tag = 9917;
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.72];
+    [host.view addSubview:overlay];
+    UIView *card = [UIView new];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    card.backgroundColor = [UIColor colorWithRed:0.055 green:0.06 blue:0.13 alpha:1.0];
+    card.layer.cornerRadius = 24.0;
+    card.layer.borderWidth = 1.5;
+    card.layer.borderColor = [[UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:0.65] CGColor];
+    [overlay addSubview:card];
+    UILabel *titleLabel = [UILabel new];
+    titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
     titleLabel.numberOfLines = 0;
     titleLabel.text = title;
     titleLabel.textAlignment = NSTextAlignmentCenter;
     titleLabel.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
     titleLabel.textColor = [UIColor colorWithRed:0.05 green:0.92 blue:0.72 alpha:1.0];
     [card addSubview:titleLabel];
-    UILabel *messageLabel = [[UILabel alloc] initWithFrame:CGRectMake(24, 82, cardWidth - 48, 72)];
+    UIScrollView *messageScroll = [UIScrollView new];
+    messageScroll.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:messageScroll];
+    UILabel *messageLabel = [UILabel new];
+    messageLabel.translatesAutoresizingMaskIntoConstraints = NO;
     messageLabel.numberOfLines = 0;
     messageLabel.text = message;
     messageLabel.textAlignment = NSTextAlignmentCenter;
     messageLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
     messageLabel.textColor = [UIColor colorWithWhite:0.85 alpha:1.0];
-    [card addSubview:messageLabel];
+    [messageScroll addSubview:messageLabel];
     UIButton *ok = [UIButton buttonWithType:UIButtonTypeSystem];
-    ok.frame = CGRectMake(40, 158, cardWidth - 80, 38);
-    [ok setTitle:@"OK" forState:UIControlStateNormal];
+    ok.translatesAutoresizingMaskIntoConstraints = NO;
+    [ok setTitle:NSLocalizedString(@"OK", nil) forState:UIControlStateNormal];
     [ok setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     ok.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    ok.titleLabel.numberOfLines = 0;
+    ok.titleLabel.textAlignment = NSTextAlignmentCenter;
+    ok.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
     __weak UIView *weakOverlay = overlay;
     [ok addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
         [weakOverlay removeFromSuperview];
     }] forControlEvents:UIControlEventTouchUpInside];
     [card addSubview:ok];
+    [NSLayoutConstraint activateConstraints:@[
+        [card.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+        [card.leadingAnchor constraintGreaterThanOrEqualToAnchor:overlay.leadingAnchor constant:18],
+        [card.trailingAnchor constraintLessThanOrEqualToAnchor:overlay.trailingAnchor constant:-18],
+        [card.topAnchor constraintGreaterThanOrEqualToAnchor:overlay.safeAreaLayoutGuide.topAnchor constant:18],
+        [card.bottomAnchor constraintLessThanOrEqualToAnchor:overlay.safeAreaLayoutGuide.bottomAnchor constant:-18],
+        [card.widthAnchor constraintLessThanOrEqualToConstant:350],
+        [card.widthAnchor constraintGreaterThanOrEqualToConstant:240],
+        [titleLabel.topAnchor constraintEqualToAnchor:card.topAnchor constant:22],
+        [titleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [titleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [messageScroll.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:12],
+        [messageScroll.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:24],
+        [messageScroll.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-24],
+        [messageScroll.heightAnchor constraintLessThanOrEqualToAnchor:overlay.heightAnchor multiplier:0.4],
+        [messageLabel.topAnchor constraintEqualToAnchor:messageScroll.contentLayoutGuide.topAnchor],
+        [messageLabel.bottomAnchor constraintEqualToAnchor:messageScroll.contentLayoutGuide.bottomAnchor],
+        [messageLabel.leadingAnchor constraintEqualToAnchor:messageScroll.contentLayoutGuide.leadingAnchor],
+        [messageLabel.trailingAnchor constraintEqualToAnchor:messageScroll.contentLayoutGuide.trailingAnchor],
+        [messageLabel.widthAnchor constraintEqualToAnchor:messageScroll.frameLayoutGuide.widthAnchor],
+        [ok.topAnchor constraintEqualToAnchor:messageScroll.bottomAnchor constant:18],
+        [ok.centerXAnchor constraintEqualToAnchor:card.centerXAnchor],
+        [ok.leadingAnchor constraintGreaterThanOrEqualToAnchor:card.leadingAnchor constant:40],
+        [ok.trailingAnchor constraintLessThanOrEqualToAnchor:card.trailingAnchor constant:-40],
+        [ok.heightAnchor constraintGreaterThanOrEqualToConstant:38],
+        [ok.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-18],
+    ]];
+    // Grow with the message up to the cap above, then scroll.
+    NSLayoutConstraint *messageHeight =
+        [messageScroll.heightAnchor constraintEqualToAnchor:messageLabel.heightAnchor];
+    messageHeight.priority = UILayoutPriorityDefaultHigh;
+    messageHeight.active = YES;
 }
 
 static void EZPresentPhotoExportPicker(UIViewController *presenter, BOOL hasEdit,
@@ -929,6 +1057,10 @@ static NSString *EZGalleryPromptForPath(NSString *path) {
     CGFloat            _imageEditProgress;
     CGFloat            _keyboardOverlap;
     BOOL               _hasReceivedImageStreamPreview;
+    // Convert / add-sound run for seconds with no other sign of life:
+    // one at a time, with a visible progress card until the result.
+    BOOL               _mediaWorkInFlight;
+    UIView            *_mediaProgressOverlay;
 }
 
 - (void)viewDidLoad {
@@ -3300,36 +3432,46 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     return frame;
 }
 
+- (BOOL)beginMediaWorkWithTitle:(NSString *)title {
+    if (_mediaWorkInFlight) return NO;
+    _mediaWorkInFlight = YES;
+    _mediaProgressOverlay = EZShowGalleryMediaProgress(self, title);
+    return YES;
+}
+
+- (void)endMediaWork {
+    _mediaWorkInFlight = NO;
+    [_mediaProgressOverlay removeFromSuperview];
+    _mediaProgressOverlay = nil;
+}
+
 - (void)saveConvertedVideo:(NSURL *)videoURL {
     __weak typeof(self) weakSelf = self;
     [EZFileConvertTools saveVideoToGalleryAndPhotosAtURL:videoURL
                                               completion:^(NSString *galleryPath, NSError *error) {
-        [[NSFileManager defaultManager] removeItemAtURL:videoURL error:nil];
-        NSString *title = error ? NSLocalizedString(@"EZMedia.CouldNotSaveVideo", nil)
-                                : NSLocalizedString(@"EZMedia.SavedVideo", nil);
-        NSString *message = nil;
-        if (!error) {
-            message = NSLocalizedString(@"EZMedia.SavedToGalleryAndPhotos", nil);
-        } else if (galleryPath) {
-            message = [NSString stringWithFormat:
-                NSLocalizedString(@"EZMedia.SavedToGalleryOnly", nil),
-                error.localizedDescription ?: @""];
-        } else {
-            message = error.localizedDescription
-                ?: NSLocalizedString(@"EZMedia.CouldNotSaveToPhotos", nil);
+        // The temp export goes away, but never the gallery file itself
+        // when the save found the source already in the gallery.
+        if (![galleryPath isEqualToString:videoURL.path]) {
+            [[NSFileManager defaultManager] removeItemAtURL:videoURL error:nil];
         }
+        [weakSelf endMediaWork];
+        NSString *title = nil;
+        NSString *message = nil;
+        EZGallerySaveResultText(galleryPath, error, &title, &message);
         EZPresentGalleryMediaMessage(weakSelf, title, message);
     }];
 }
 
 - (void)convertGIFToVideoTapped {
     if (!self.filePath.length) return;
+    if (![self beginMediaWorkWithTitle:NSLocalizedString(@"EZMedia.ConvertGIFToVideo", nil)]) return;
     __weak typeof(self) weakSelf = self;
     [EZFileConvertTools convertGIFToVideoAtURL:[NSURL fileURLWithPath:self.filePath]
                                     completion:^(NSURL *outputURL, NSError *error) {
         if (outputURL) {
             [weakSelf saveConvertedVideo:outputURL];
         } else {
+            [weakSelf endMediaWork];
             EZPresentGalleryMediaMessage(weakSelf,
                 NSLocalizedString(@"EZMedia.CouldNotConvertGIF", nil),
                 error.localizedDescription
@@ -3339,17 +3481,19 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 }
 
 - (void)addSoundToGIFTapped {
-    if (!self.filePath.length) return;
+    if (!self.filePath.length || _mediaWorkInFlight) return;
     NSString *gifPath = self.filePath;
     __weak typeof(self) weakSelf = self;
     EZGallerySoundPickerViewController *picker = [EZGallerySoundPickerViewController new];
     picker.onPickSound = ^(NSURL *soundURL) {
+        if (![weakSelf beginMediaWorkWithTitle:NSLocalizedString(@"EZMedia.AddSound", nil)]) return;
         [EZFileConvertTools addSoundAtURL:soundURL
                                toGIFAtURL:[NSURL fileURLWithPath:gifPath]
                                completion:^(NSURL *outputURL, NSError *error) {
             if (outputURL) {
                 [weakSelf saveConvertedVideo:outputURL];
             } else {
+                [weakSelf endMediaWork];
                 EZPresentGalleryMediaMessage(weakSelf,
                     NSLocalizedString(@"EZMedia.CouldNotAddSound", nil),
                     error.localizedDescription
@@ -3626,6 +3770,8 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 @property (nonatomic, strong) UIVisualEffectView     *musicRenderingBlur;
 @property (nonatomic, strong) UIActivityIndicatorView *musicRenderingSpinner;
 @property (nonatomic, strong) CAGradientLayer        *musicWaveLayer;
+@property (nonatomic, assign) BOOL                   mediaWorkInFlight;
+@property (nonatomic, strong) UIView                 *mediaProgressOverlay;
 @end
 
 
@@ -3711,6 +3857,10 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
         [sounds addObject:@{ @"title": title, @"url": url }];
     }
     _sounds = [sounds copy];
+    // Long sound titles wrap to a second line at full size; rows size
+    // to their text instead of clipping it.
+    self.tableView.rowHeight = UITableViewAutomaticDimension;
+    self.tableView.estimatedRowHeight = 44.0;
     self.tableView.backgroundColor = [UIColor colorWithRed:0.055 green:0.06 blue:0.13 alpha:1.0];
     self.tableView.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.12];
     if (!_sounds.count) {
@@ -4320,46 +4470,53 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     [host presentViewController:activity animated:YES completion:nil];
 }
 
+- (BOOL)beginGalleryMediaWorkWithTitle:(NSString *)title {
+    if (self.mediaWorkInFlight) return NO;
+    self.mediaWorkInFlight = YES;
+    self.mediaProgressOverlay = EZShowGalleryMediaProgress(self, title);
+    return YES;
+}
+
+- (void)endGalleryMediaWork {
+    self.mediaWorkInFlight = NO;
+    [self.mediaProgressOverlay removeFromSuperview];
+    self.mediaProgressOverlay = nil;
+}
+
 - (void)saveGalleryVideo:(UIBarButtonItem *)sender {
     if (!self.previewedVideoPath.length) return;
+    if (![self beginGalleryMediaWorkWithTitle:
+            NSLocalizedString(@"EZMedia.SaveToGalleryAndPhotos", nil)]) return;
     sender.enabled = NO;
     __weak typeof(self) weakSelf = self;
     [EZFileConvertTools saveVideoToGalleryAndPhotosAtURL:
         [NSURL fileURLWithPath:self.previewedVideoPath]
                                               completion:^(NSString *galleryPath, NSError *error) {
         sender.enabled = YES;
+        [weakSelf endGalleryMediaWork];
         [weakSelf loadFilePaths];
-        NSString *title = error ? NSLocalizedString(@"EZMedia.CouldNotSaveVideo", nil)
-                                : NSLocalizedString(@"EZMedia.SavedVideo", nil);
+        NSString *title = nil;
         NSString *message = nil;
-        if (!error) {
-            message = NSLocalizedString(@"EZMedia.SavedToGalleryAndPhotos", nil);
-        } else if (galleryPath) {
-            message = [NSString stringWithFormat:
-                NSLocalizedString(@"EZMedia.SavedToGalleryOnly", nil),
-                error.localizedDescription ?: @""];
-        } else {
-            message = error.localizedDescription
-                ?: NSLocalizedString(@"EZMedia.CouldNotSaveToPhotos", nil);
-        }
-        UIViewController *host = weakSelf.presentedViewController ?: weakSelf;
-        EZPresentGalleryMediaMessage(host, title, message);
+        EZGallerySaveResultText(galleryPath, error, &title, &message);
+        EZPresentGalleryMediaMessage(weakSelf, title, message);
     }];
 }
 
 - (void)addSoundToGalleryVideo:(id)sender {
-    if (!self.previewedVideoPath.length) return;
+    if (!self.previewedVideoPath.length || self.mediaWorkInFlight) return;
     NSString *videoPath = self.previewedVideoPath;
     [self.videoPlayerViewController.player pause];
     __weak typeof(self) weakSelf = self;
     EZGallerySoundPickerViewController *picker = [EZGallerySoundPickerViewController new];
     picker.onPickSound = ^(NSURL *soundURL) {
+        if (![weakSelf beginGalleryMediaWorkWithTitle:
+                NSLocalizedString(@"EZMedia.AddSound", nil)]) return;
         [EZFileConvertTools addSoundAtURL:soundURL
                                toVideoAtURL:[NSURL fileURLWithPath:videoPath]
                                  completion:^(NSURL *outputURL, NSError *error) {
             if (!outputURL) {
-                UIViewController *host = weakSelf.presentedViewController ?: weakSelf;
-                EZPresentGalleryMediaMessage(host,
+                [weakSelf endGalleryMediaWork];
+                EZPresentGalleryMediaMessage(weakSelf,
                     NSLocalizedString(@"EZMedia.CouldNotAddSound", nil),
                     error.localizedDescription
                         ?: NSLocalizedString(@"EZMedia.CouldNotExportVideo", nil));
@@ -4367,29 +4524,21 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
             }
             [EZFileConvertTools saveVideoToGalleryAndPhotosAtURL:outputURL
                                                       completion:^(NSString *galleryPath, NSError *saveError) {
-                [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
-                [weakSelf loadFilePaths];
-                UIViewController *host = weakSelf.presentedViewController ?: weakSelf;
-                NSString *title = saveError ? NSLocalizedString(@"EZMedia.CouldNotSaveVideo", nil)
-                                            : NSLocalizedString(@"EZMedia.SavedVideo", nil);
-                NSString *message = nil;
-                if (!saveError) {
-                    message = NSLocalizedString(@"EZMedia.SavedToGalleryAndPhotos", nil);
-                } else if (galleryPath) {
-                    message = [NSString stringWithFormat:
-                        NSLocalizedString(@"EZMedia.SavedToGalleryOnly", nil),
-                        saveError.localizedDescription ?: @""];
-                } else {
-                    message = saveError.localizedDescription
-                        ?: NSLocalizedString(@"EZMedia.CouldNotSaveToPhotos", nil);
+                if (![galleryPath isEqualToString:outputURL.path]) {
+                    [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
                 }
-                EZPresentGalleryMediaMessage(host, title, message);
+                [weakSelf endGalleryMediaWork];
+                [weakSelf loadFilePaths];
+                NSString *title = nil;
+                NSString *message = nil;
+                EZGallerySaveResultText(galleryPath, saveError, &title, &message);
+                EZPresentGalleryMediaMessage(weakSelf, title, message);
             }];
         }];
     };
     UINavigationController *nav =
         [[UINavigationController alloc] initWithRootViewController:picker];
-    UIViewController *host = self.presentedViewController ?: self;
+    UIViewController *host = EZGalleryTopmostViewController(self);
     [host presentViewController:nav animated:YES completion:nil];
 }
 

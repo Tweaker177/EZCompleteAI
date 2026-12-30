@@ -1341,7 +1341,64 @@ handler:^(__kindof UIAction *a) {
 - (BOOL)ez_passExportGateForItems:(NSArray<EZFileItem *> *)items proceed:(void (^)(void))proceed {
     NSMutableArray<NSURL *> *urls = [NSMutableArray array];
     for (EZFileItem *item in items) {
-        if (item.isPurchaseGatedContent && item.url) [urls addObject:item.url];
+        if (item.url && [self ez_urlMayBeGatedContent:item.url])
+            [urls addObject:item.url];
+    }
+    if (urls.count == 0) return YES;
+    BOOL gated = [[EZEntitlementManager shared]
+        requireExportGateForFileURLs:urls presenter:self proceed:proceed];
+    return !gated;
+}
+
+/// Whether a URL sits inside one of the purchase-gated library
+/// roots (Documents/EZMusic, EZSounds, TTSLibrary) — the same
+/// classification EZFileItem isPurchaseGatedContent applies.
+- (BOOL)ez_urlIsInsideLibraryRoots:(NSURL *)url {
+    NSString *path = url.standardizedURL.path;
+    if (!path.length) return NO;
+    NSURL *documents = [[self class] ez_documentsURL];
+    for (NSString *folder in @[@"EZMusic", @"EZSounds", @"TTSLibrary"]) {
+        NSString *root = [documents URLByAppendingPathComponent:folder
+                                                    isDirectory:YES]
+            .standardizedURL.path;
+        if (root.length &&
+            ([path isEqualToString:root] ||
+             [path hasPrefix:[root stringByAppendingString:@"/"]]))
+            return YES;
+    }
+    return NO;
+}
+
+/// Whether a URL may be gated content: inside a library root, or in
+/// the trash, where a gated file lost its path classification and
+/// only the entitlement manager's manifest match can tell. Trash
+/// files matching no manifest are the user's own and pass freely.
+- (BOOL)ez_urlMayBeGatedContent:(NSURL *)url {
+    if ([self ez_urlIsInsideLibraryRoots:url]) return YES;
+    NSString *trashPath = [[self class] ez_trashURL].standardizedURL.path;
+    NSString *path = url.standardizedURL.path;
+    return trashPath.length && path.length &&
+        ([path isEqualToString:trashPath] ||
+         [path hasPrefix:[trashPath stringByAppendingString:@"/"]]);
+}
+
+/// Relocating gated content out of the library roots is the same
+/// export Share gates: copy/paste/move/duplicate/restore to a
+/// non-library folder, then share from there, walked straight past
+/// the paywall because classification is by path. Gate the
+/// relocation when a gated (or trash, manifest-checked) source
+/// lands outside the library roots; moves that stay inside the
+/// roots — and the move into the trash itself, which is deletion,
+/// not export — stay free. Same return contract as
+/// ez_passExportGateForItems:proceed:.
+- (BOOL)ez_passExportGateForSourceURLs:(NSArray<NSURL *> *)sources
+                destinationDirectory:(NSURL *)destinationDirectory
+                             proceed:(void (^)(void))proceed {
+    if ([self ez_urlIsInsideLibraryRoots:destinationDirectory])
+        return YES;
+    NSMutableArray<NSURL *> *urls = [NSMutableArray array];
+    for (NSURL *source in sources) {
+        if ([self ez_urlMayBeGatedContent:source]) [urls addObject:source];
     }
     if (urls.count == 0) return YES;
     BOOL gated = [[EZEntitlementManager shared]
@@ -1505,6 +1562,27 @@ handler:^(__kindof UIAction *a) {
 /// on collision, via the shared never-overwrite naming).
 - (void)ez_duplicateItems:(NSArray<EZFileItem *> *)items {
     NSArray<EZFileItem *> *batch = [items copy];
+    NSMutableArray<NSURL *> *escaping = [NSMutableArray array];
+    for (EZFileItem *item in batch) {
+        NSURL *parent = item.url.URLByDeletingLastPathComponent;
+        if (item.url && [self ez_urlMayBeGatedContent:item.url] &&
+            ![self ez_urlIsInsideLibraryRoots:parent])
+            [escaping addObject:item.url];
+    }
+    if (escaping.count) {
+        __weak typeof(self) weakGateSelf = self;
+        BOOL gated = [[EZEntitlementManager shared]
+            requireExportGateForFileURLs:escaping
+                               presenter:self
+                                 proceed:^{
+            [weakGateSelf ez_duplicateItemsNow:batch];
+        }];
+        if (gated) return;
+    }
+    [self ez_duplicateItemsNow:batch];
+}
+
+- (void)ez_duplicateItemsNow:(NSArray<EZFileItem *> *)batch {
     __weak typeof(self) weakSelf = self;
     [self ez_runFileOperationWithTitle:
             NSLocalizedString(@"EZFileExplorer.Duplicate", @"Duplicate action")
@@ -1561,6 +1639,21 @@ handler:^(__kindof UIAction *a) {
     // must not change under the background batch.
     NSArray<NSURL *> *sources = [EZFileExplorerClipboardURLs copy] ?: @[];
     NSURL *destinationDirectory = self.rootURL;
+    // Pasting gated library content into a non-library folder is
+    // export by relocation: gate it before the copy lands somewhere
+    // Share no longer classifies as gated.
+    __weak typeof(self) weakGateSelf = self;
+    if (![self ez_passExportGateForSourceURLs:sources
+                       destinationDirectory:destinationDirectory
+                                    proceed:^{
+        [weakGateSelf ez_pasteSources:sources
+                        toDirectory:destinationDirectory];
+    }]) return;
+    [self ez_pasteSources:sources toDirectory:destinationDirectory];
+}
+
+- (void)ez_pasteSources:(NSArray<NSURL *> *)sources
+            toDirectory:(NSURL *)destinationDirectory {
     NSString *invalidDestinationMessage =
         NSLocalizedString(@"EZFileExplorer.InvalidDestination",
                           @"Folder into itself error");
@@ -1632,58 +1725,76 @@ handler:^(__kindof UIAction *a) {
         [self dismissViewControllerAnimated:YES completion:nil];
         if (!self || !destination) return;
         NSArray<EZFileItem *> *batch = [items copy];
-        NSString *renamedFormat =
-            NSLocalizedString(@"EZFileExplorer.MovedRenamedNotice",
-                              @"Moved with suffix notice");
-        __block NSString *renamedNotice = nil;
-        __weak typeof(self) weakOpSelf = self;
-        [self ez_runFileOperationWithTitle:
-                NSLocalizedString(@"EZFileExplorer.Move", @"Move action")
-            work:^NSError *(void (^reportProgress)(double, NSString *)) {
-            NSError *firstError = nil;
-            NSUInteger index = 0;
-            for (EZFileItem *item in batch) {
-                reportProgress(batch.count ? (double)index / (double)batch.count : 1,
-                               item.name);
-                index++;
-                NSURL *parent = item.url.URLByDeletingLastPathComponent;
-                if ([destination.path isEqualToString:parent.path]) continue;
-                if ([destination.path isEqualToString:item.url.path] ||
-                    [destination.path hasPrefix:[item.url.path stringByAppendingString:@"/"]]) {
-                    continue;
-                }
-                NSURL *target = [EZFileExplorerViewController
-                    ez_uniqueURLForName:item.name inDirectory:destination];
-                NSError *error = nil;
-                if (![[NSFileManager defaultManager] moveItemAtURL:item.url
-                                                             toURL:target
-                                                             error:&error]) {
-                    if (!firstError) firstError = error;
-                    continue;
-                }
-                if (!renamedNotice &&
-                    ![target.lastPathComponent isEqualToString:item.name]) {
-                    renamedNotice = [NSString stringWithFormat:renamedFormat,
-                        item.name, target.lastPathComponent];
-                }
-            }
-            return firstError;
-        } completion:^(NSError *firstError) {
-            __strong typeof(weakOpSelf) self = weakOpSelf;
-            if (!self) return;
-            if (self.editing) [self setEditing:NO animated:YES];
-            [self ez_reload];
-            if (firstError) {
-                [self ez_presentError:firstError];
-            } else if (renamedNotice) {
-                [self ez_presentNotice:renamedNotice];
-            }
-        }];
+        // Moving gated library content to a non-library folder is
+        // export by relocation — gate it like Share. Moves staying
+        // inside the library roots stay free.
+        NSMutableArray<NSURL *> *sourceURLs = [NSMutableArray array];
+        for (EZFileItem *item in batch) {
+            if (item.url) [sourceURLs addObject:item.url];
+        }
+        __weak typeof(self) weakGateSelf = self;
+        if (![self ez_passExportGateForSourceURLs:sourceURLs
+                           destinationDirectory:destination
+                                        proceed:^{
+            [weakGateSelf ez_moveItemsNow:batch toDirectory:destination];
+        }]) return;
+        [self ez_moveItemsNow:batch toDirectory:destination];
     };
     UINavigationController *nav =
         [[UINavigationController alloc] initWithRootViewController:picker];
     nav.modalPresentationStyle = UIModalPresentationFormSheet;
     [self presentViewController:nav animated:YES completion:nil];
+}
+
+- (void)ez_moveItemsNow:(NSArray<EZFileItem *> *)batch
+            toDirectory:(NSURL *)destination {
+    NSString *renamedFormat =
+        NSLocalizedString(@"EZFileExplorer.MovedRenamedNotice",
+                          @"Moved with suffix notice");
+    __block NSString *renamedNotice = nil;
+    __weak typeof(self) weakOpSelf = self;
+    [self ez_runFileOperationWithTitle:
+            NSLocalizedString(@"EZFileExplorer.Move", @"Move action")
+        work:^NSError *(void (^reportProgress)(double, NSString *)) {
+        NSError *firstError = nil;
+        NSUInteger index = 0;
+        for (EZFileItem *item in batch) {
+            reportProgress(batch.count ? (double)index / (double)batch.count : 1,
+                           item.name);
+            index++;
+            NSURL *parent = item.url.URLByDeletingLastPathComponent;
+            if ([destination.path isEqualToString:parent.path]) continue;
+            if ([destination.path isEqualToString:item.url.path] ||
+                [destination.path hasPrefix:[item.url.path stringByAppendingString:@"/"]]) {
+                continue;
+            }
+            NSURL *target = [EZFileExplorerViewController
+                ez_uniqueURLForName:item.name inDirectory:destination];
+            NSError *error = nil;
+            if (![[NSFileManager defaultManager] moveItemAtURL:item.url
+                                                         toURL:target
+                                                         error:&error]) {
+                if (!firstError) firstError = error;
+                continue;
+            }
+            if (!renamedNotice &&
+                ![target.lastPathComponent isEqualToString:item.name]) {
+                renamedNotice = [NSString stringWithFormat:renamedFormat,
+                    item.name, target.lastPathComponent];
+            }
+        }
+        return firstError;
+    } completion:^(NSError *firstError) {
+        __strong typeof(weakOpSelf) self = weakOpSelf;
+        if (!self) return;
+        if (self.editing) [self setEditing:NO animated:YES];
+        [self ez_reload];
+        if (firstError) {
+            [self ez_presentError:firstError];
+        } else if (renamedNotice) {
+            [self ez_presentNotice:renamedNotice];
+        }
+    }];
 }
 
 /// Moves one URL into the trash folder under a unique name. The
@@ -1923,6 +2034,21 @@ handler:^(__kindof UIAction *a) {
 #pragma mark - Trash folder actions
 
 - (void)ez_restoreItem:(EZFileItem *)item {
+    // Restoring gated content lands it in Documents, outside the
+    // library roots — export by relocation, gated like Share. The
+    // entitlement manager's manifest match decides; the user's own
+    // trashed files restore freely.
+    NSURL *docs = [[self class] ez_documentsURL];
+    __weak typeof(self) weakGateSelf = self;
+    if (![self ez_passExportGateForSourceURLs:(item.url ? @[item.url] : @[])
+                       destinationDirectory:docs
+                                    proceed:^{
+        [weakGateSelf ez_restoreItemNow:item];
+    }]) return;
+    [self ez_restoreItemNow:item];
+}
+
+- (void)ez_restoreItemNow:(EZFileItem *)item {
     // There is deliberately no restore manifest, so "restore" lands the
     // item back in Documents — and the notice says exactly that, with
     // the final name, rather than pretending the original spot is known.
@@ -2161,7 +2287,17 @@ handler:^(__kindof UIAction *a) {
     // the parent folder would put the whole library in Documents and
     // share it straight past the paywall. Gate the selection first.
     __weak typeof(self) weakSelf = self;
-    if (![self ez_passExportGateForItems:selected proceed:^{ [weakSelf ez_createZIPTapped]; }]) return;
+    // Proceed goes to ez_createZIPNow:, never back into this method:
+    // re-entering here re-ran the async gate, which re-ran
+    // check_export forever and the name prompt never appeared.
+    if (![self ez_passExportGateForItems:selected
+                                 proceed:^{
+        [weakSelf ez_createZIPNow:selected];
+    }]) return;
+    [self ez_createZIPNow:selected];
+}
+
+- (void)ez_createZIPNow:(NSArray<EZFileItem *> *)selected {
     [self ez_promptForNameWithTitle:NSLocalizedString(@"EZFileExplorer.CreateZIP",
                                                       @"Create ZIP")
                       suggestedName:NSLocalizedString(@"EZFileExplorer.ArchiveName",
@@ -2425,9 +2561,25 @@ handler:^(__kindof UIAction *a) {
 }
 
 - (void)ez_restoreSelectionTapped {
+    NSArray<EZFileItem *> *selected = [self ez_selectedItems];
+    NSURL *docs = [[self class] ez_documentsURL];
+    NSMutableArray<NSURL *> *sourceURLs = [NSMutableArray array];
+    for (EZFileItem *item in selected) {
+        if (item.url) [sourceURLs addObject:item.url];
+    }
+    __weak typeof(self) weakGateSelf = self;
+    if (![self ez_passExportGateForSourceURLs:sourceURLs
+                       destinationDirectory:docs
+                                    proceed:^{
+        [weakGateSelf ez_restoreItemsNow:selected];
+    }]) return;
+    [self ez_restoreItemsNow:selected];
+}
+
+- (void)ez_restoreItemsNow:(NSArray<EZFileItem *> *)selected {
     NSURL *docs = [[self class] ez_documentsURL];
     NSError *firstError = nil;
-    for (EZFileItem *item in [self ez_selectedItems]) {
+    for (EZFileItem *item in selected) {
         NSURL *destination = [self ez_uniqueURLForName:item.name inDirectory:docs];
         NSError *error = nil;
         if (![[NSFileManager defaultManager] moveItemAtURL:item.url
