@@ -1245,7 +1245,7 @@
 "EZSettings.SignOut" = "🚪 تسجيل الخروج";
 "EZSettings.InviteFriends" = "🎁 دعوة الأصدقاء";
 "EZSettings.YourReferralCode" = "رمز الإحالة الخاص بك: …";
-"EZSettings.FriendsWhoSignUpWithYour" = "الأصدقاء الذين يسجلون برمزك يحصلون على 200 عملة مجانية — وأنت أيضًا.";
+"EZSettings.FriendsWhoSignUpWithYour" = "الأصدقاء الذين يسجلون برمزك يحصلون على 200 عملة مجانية وتعويذة حظ وقوة إضافية و25 ندفة ثلج — وأنت أيضًا.";
 "EZSettings.TapTheCardToShareIt" = "اضغط على البطاقة لمشاركتها مع رمزك عليها.";
 "EZSettings.CopyMyReferralCode" = "📋 نسخ رمز الإحالة الخاص بي";
 "EZSettings.ShareEzcompleteai" = "📤 مشاركة EZCompleteAI";
@@ -2306,6 +2306,8 @@
 "EZRewards.Boosts" = "التعزيزات";
 "EZRewards.TasksTierLd" = "المهام  ·  المستوى %ld";
 "EZRewards.Tasks" = "المهام";
+"EZRewards.Give10Likes" = "امنح 10 إعجابات";
+"EZRewards.WinOver50000" = "اربح أكثر من 50,000 عملة";
 "EZShareTrim.TrimClip" = "قص المقطع";
 "EZShareTrim.CouldnTTrimClip" = "تعذر قص المقطع";
 "EZShareTrim.ThatClipSAudioCouldNot" = "تعذرت قراءة صوت ذلك المقطع.";
@@ -3225,3 +3227,4 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "جارٍ التحقق من نقاط VIP الخاصة بك…";
 "BRSlot.Picker.VIP.CheckingTitle" = "جارٍ التحقق من نقاط VIP";
 "BRSlot.Picker.VIP.CheckingMessage" = "لا تزال نقاط VIP الخاصة بك قيد التحميل. انتظر لحظة ثم انقر مرة أخرى.";
+"EZRewards.ShareWinReward" = "شارك فوزًا كبيرًا على الموقع: أول مشاركة معتمدة تمنحك 25 عملة وتعويذة حظ لمدة 5 دقائق وقوة إعجاب مستلمة.";

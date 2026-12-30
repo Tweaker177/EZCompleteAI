@@ -1245,7 +1245,7 @@
 "EZSettings.SignOut" = "🚪 サインアウト";
 "EZSettings.InviteFriends" = "🎁 友達を招待";
 "EZSettings.YourReferralCode" = "あなたの紹介コード：…";
-"EZSettings.FriendsWhoSignUpWithYour" = "あなたのコードで登録した友達は200コイン無料 — あなたももらえます。";
+"EZSettings.FriendsWhoSignUpWithYour" = "あなたのコードで登録した友達は200コイン無料、ラッキーチャーム、パワーアップ、雪の結晶25個 — あなたももらえます。";
 "EZSettings.TapTheCardToShareIt" = "カードをタップして、コード付きで共有できます。";
 "EZSettings.CopyMyReferralCode" = "📋 紹介コードをコピー";
 "EZSettings.ShareEzcompleteai" = "📤 EZCompleteAIを共有";
@@ -2306,6 +2306,8 @@
 "EZRewards.Boosts" = "ブースト";
 "EZRewards.TasksTierLd" = "タスク  ·  ティア %ld";
 "EZRewards.Tasks" = "タスク";
+"EZRewards.Give10Likes" = "いいねを10回送る";
+"EZRewards.WinOver50000" = "50,000コイン以上を獲得";
 "EZShareTrim.TrimClip" = "クリップをトリミング";
 "EZShareTrim.CouldnTTrimClip" = "クリップをトリミングできませんでした";
 "EZShareTrim.ThatClipSAudioCouldNot" = "そのクリップの音声を読み取れませんでした。";
@@ -3225,3 +3227,4 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "VIPポイントを確認中…";
 "BRSlot.Picker.VIP.CheckingTitle" = "VIPポイントを確認中";
 "BRSlot.Picker.VIP.CheckingMessage" = "VIPポイントを読み込み中です。少し待ってからもう一度タップしてください。";
+"EZRewards.ShareWinReward" = "ウェブサイトで大きな勝利をシェア：初めて承認されたシェアで25コイン、5分間のラッキーチャーム、いいね受信パワーアップがもらえます。";

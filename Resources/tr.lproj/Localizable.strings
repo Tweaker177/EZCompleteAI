@@ -1260,7 +1260,7 @@
 "EZSettings.SignOut" = "🚪 Çıkış Yap";
 "EZSettings.InviteFriends" = "🎁 Arkadaşlarını Davet Et";
 "EZSettings.YourReferralCode" = "Davet kodun: …";
-"EZSettings.FriendsWhoSignUpWithYour" = "Kodunla kaydolan arkadaşlar 200 ücretsiz coin alır — sen de öyle.";
+"EZSettings.FriendsWhoSignUpWithYour" = "Kodunla kaydolan arkadaşlar 200 ücretsiz coin, bir şans tılsımı, bir güçlendirme ve 25 kar tanesi alır — sen de öyle.";
 "EZSettings.TapTheCardToShareIt" = "Kodunla paylaşmak için karta dokun.";
 "EZSettings.CopyMyReferralCode" = "📋 Davet Kodumu Kopyala";
 "EZSettings.ShareEzcompleteai" = "📤 EZCompleteAI'yi Paylaş";
@@ -2321,6 +2321,8 @@
 "EZRewards.Boosts" = "BOOSTLAR";
 "EZRewards.TasksTierLd" = "GÖREVLER  ·  KADEME %ld";
 "EZRewards.Tasks" = "GÖREVLER";
+"EZRewards.Give10Likes" = "10 beğeni ver";
+"EZRewards.WinOver50000" = "50.000’den fazla jeton kazan";
 "EZShareTrim.TrimClip" = "Klibi Kırp";
 "EZShareTrim.CouldnTTrimClip" = "Klip kırpılamadı";
 "EZShareTrim.ThatClipSAudioCouldNot" = "Bu klibin sesi okunamadı.";
@@ -3240,3 +3242,4 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "VIP puanların kontrol ediliyor…";
 "BRSlot.Picker.VIP.CheckingTitle" = "VIP puanların kontrol ediliyor";
 "BRSlot.Picker.VIP.CheckingMessage" = "VIP puanların hâlâ yükleniyor. Bir an bekleyip tekrar dokun.";
+"EZRewards.ShareWinReward" = "Web sitesinde büyük bir kazanç paylaş: ilk onaylanan paylaşım 25 para, 5 dakikalık şans tılsımı ve alınan beğeni güçlendirmesi kazandırır.";

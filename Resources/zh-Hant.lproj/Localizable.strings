@@ -1260,7 +1260,7 @@
 "EZSettings.SignOut" = "🚪 登出";
 "EZSettings.InviteFriends" = "🎁 邀請好友";
 "EZSettings.YourReferralCode" = "你的推薦碼：…";
-"EZSettings.FriendsWhoSignUpWithYour" = "使用你的推薦碼註冊的好友可獲得 200 免費金幣 — 你也可以獲得。";
+"EZSettings.FriendsWhoSignUpWithYour" = "使用你的推薦碼註冊的好友可獲得 200 免費金幣、一個幸運符、一個強化道具和 25 片雪花 — 你也可以獲得。";
 "EZSettings.TapTheCardToShareIt" = "點按卡片即可分享，卡片上帶有你的推薦碼。";
 "EZSettings.CopyMyReferralCode" = "📋 複製我的推薦碼";
 "EZSettings.ShareEzcompleteai" = "📤 分享 EZCompleteAI";
@@ -2321,6 +2321,8 @@
 "EZRewards.Boosts" = "加成";
 "EZRewards.TasksTierLd" = "任務  ·  等級 %ld";
 "EZRewards.Tasks" = "任務";
+"EZRewards.Give10Likes" = "送出 10 個讚";
+"EZRewards.WinOver50000" = "贏得超過 50,000 枚金幣";
 "EZShareTrim.TrimClip" = "修剪片段";
 "EZShareTrim.CouldnTTrimClip" = "無法修剪片段";
 "EZShareTrim.ThatClipSAudioCouldNot" = "該片段的音訊無法讀取。";
@@ -3240,3 +3242,4 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "正在檢查您的 VIP 積分…";
 "BRSlot.Picker.VIP.CheckingTitle" = "正在檢查您的 VIP 積分";
 "BRSlot.Picker.VIP.CheckingMessage" = "您的 VIP 積分仍在載入中。請稍等片刻再點按。";
+"EZRewards.ShareWinReward" = "在網站上分享大獎：首次獲批分享可得25金幣、5分鐘幸運符和一個收到讚道具。";

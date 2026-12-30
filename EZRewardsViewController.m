@@ -469,7 +469,12 @@ static NSDate *RVParseDate(NSString *s) {
     top.axis = UILayoutConstraintAxisHorizontal;
     top.spacing = 8;
     top.alignment = UIStackViewAlignmentFirstBaseline;
-    UILabel *title = [self labelWithText:RVString(task[@"title"]) size:15 weight:UIFontWeightSemibold
+    NSString *taskTitle = [RVString(task[@"id"]) isEqualToString:@"likes10"]
+        ? NSLocalizedStringWithDefaultValue(@"EZRewards.Give10Likes", nil, NSBundle.mainBundle, @"Give 10 likes", nil)
+        : ([RVString(task[@"id"]) isEqualToString:@"l3_win50k"]
+            ? NSLocalizedStringWithDefaultValue(@"EZRewards.WinOver50000", nil, NSBundle.mainBundle, @"Win over 50,000 coins", nil)
+            : RVString(task[@"title"]));
+    UILabel *title = [self labelWithText:taskTitle size:15 weight:UIFontWeightSemibold
                                    color:claimed ? EZTheme.secondaryTextColor : EZTheme.primaryTextColor];
     UILabel *count = [self labelWithText:[NSString stringWithFormat:@"%@ / %@", RVFormat(progress), RVFormat(target)]
                                     size:13 weight:UIFontWeightMedium color:EZTheme.secondaryTextColor];
@@ -566,7 +571,18 @@ static NSDate *RVParseDate(NSString *s) {
         NSInteger rb = ([b[@"ready"] respondsToSelector:@selector(boolValue)] && [b[@"ready"] boolValue]) ? 0 : (([b[@"claimed"] respondsToSelector:@selector(boolValue)] && [b[@"claimed"] boolValue]) ? 2 : 1);
         return ra < rb ? NSOrderedAscending : (ra > rb ? NSOrderedDescending : NSOrderedSame);
     }];
-    for (NSDictionary *task in tasks) [self.stack addArrangedSubview:[self taskCard:task catalog:catalog]];
+    NSDictionary *likesTask = nil;
+    NSDictionary *bigWinTask = nil;
+    for (NSDictionary *task in tasks) {
+        if ([RVString(task[@"id"]) isEqualToString:@"likes10"]) { likesTask = task; continue; }
+        if ([RVString(task[@"id"]) isEqualToString:@"l3_win50k"]) { bigWinTask = task; continue; }
+        [self.stack addArrangedSubview:[self taskCard:task catalog:catalog]];
+    }
+    [self.stack addArrangedSubview:[self sectionTitle:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.TasksTierLd", nil), (long)3]]];
+    [self.stack addArrangedSubview:[self cardContaining:[self labelWithText:NSLocalizedString(@"EZSettings.FriendsWhoSignUpWithYour", nil) size:14 weight:UIFontWeightRegular color:EZTheme.secondaryTextColor]]];
+    [self.stack addArrangedSubview:[self cardContaining:[self labelWithText:NSLocalizedStringWithDefaultValue(@"EZRewards.ShareWinReward", nil, NSBundle.mainBundle, @"Share a big win on the website: your first approved share earns 25 coins, a 5-minute lucky charm, and a likes-received powerup.", nil) size:14 weight:UIFontWeightRegular color:EZTheme.secondaryTextColor]]];
+    if (likesTask) [self.stack addArrangedSubview:[self taskCard:likesTask catalog:catalog]];
+    if (bigWinTask) [self.stack addArrangedSubview:[self taskCard:bigWinTask catalog:catalog]];
     NSInteger locked = RVInt(status[@"locked_count"]);
     if (locked > 0) {
         UILabel *note = [self labelWithText:[NSString stringWithFormat:@"%ld more task%@ unlock when you finish these.", (long)locked, locked == 1 ? @"" : @"s"]
