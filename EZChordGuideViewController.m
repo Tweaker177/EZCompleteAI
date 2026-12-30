@@ -2300,8 +2300,16 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         previousLine = (NSInteger)i;
         previousSlot = expected[i];
     }
-    for (NSInteger i = 0; i < firstAnchored; i++)
-        expected[i] = MAX(0, firstSlot - (firstAnchored - i) * rate);
+    // Lines before the first anchor compress into the slots
+    // actually available before it instead of extrapolating at
+    // the full rate and clamping onto slot 0, which piled the
+    // whole first verse at 0:00 whenever the first trusted
+    // anchor sat only a few bars in.
+    if (firstAnchored > 0) {
+        double step = MIN(rate, firstSlot / (double)firstAnchored);
+        for (NSInteger i = 0; i < firstAnchored; i++)
+            expected[i] = MAX(0, firstSlot - (firstAnchored - i) * step);
+    }
     if (lastAnchored >= 0 && lastAnchored < (NSInteger)count - 1) {
         double spread = ((double)slots - 1 - lastSlot) /
             ((double)count - 1 - (double)lastAnchored);
@@ -2425,6 +2433,61 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     }
     free(dp); free(back); free(prefix); free(prefixArg);
     free(expected);
+    // Unanchored lines that landed in the same chord slot all
+    // took the slot's start, printing as a block under one
+    // chord. Spread each unanchored run evenly in time between
+    // the anchored lines bounding it (the song start/end at
+    // the edges) so every line carries its own start and
+    // interleaves under the chord it is actually sung over.
+    // Anchored lines keep their recognized times exactly.
+    double songEnd = self.duration > 0 ? self.duration
+        : [slotEnds.lastObject doubleValue];
+    NSInteger runStart = -1;
+    for (NSUInteger i = 0; i <= count; i++) {
+        BOOL anchored = i < count && anchors[i] != [NSNull null];
+        if (!anchored && i < count) {
+            if (runStart < 0) runStart = (NSInteger)i;
+            continue;
+        }
+        if (runStart >= 0) {
+            NSUInteger runCount = i - (NSUInteger)runStart;
+            double to = i < count ? [times[i] doubleValue] : songEnd;
+            // A run before the first anchor starts one typical
+            // line-length per line before that anchor, not at
+            // 0:00: whatever precedes that start is the
+            // instrumental intro, and guideText labels it as
+            // such instead of printing vocals over it.
+            double typicalLine = MAX(1.5, MIN(4.0, rate * bar));
+            double from = runStart > 0
+                ? [times[(NSUInteger)runStart - 1] doubleValue]
+                : MAX(0, to - (double)runCount * typicalLine);
+            if (to > from) {
+                for (NSUInteger k = 0; k < runCount; k++) {
+                    double t = from + (to - from) *
+                        ((double)k + (runStart > 0 ? 1.0 : 0.0)) /
+                        ((double)runCount + (runStart > 0 ? 1.0 : 0.0));
+                    // Never move a line earlier than the slot
+                    // assignment put it when that assignment was
+                    // already past the run's even position and
+                    // still before the bounding anchor: the DP
+                    // knew about instrumental gaps the even
+                    // spread does not.
+                    double assigned =
+                        [times[(NSUInteger)runStart + k] doubleValue];
+                    if (assigned > t && assigned < to) t = assigned;
+                    times[(NSUInteger)runStart + k] = @(t);
+                }
+            }
+            runStart = -1;
+        }
+    }
+    // Final monotonic guard for the spread above.
+    double floorTime = 0;
+    for (NSUInteger i = 0; i < count; i++) {
+        double t = MAX([times[i] doubleValue], floorTime);
+        times[i] = @(t);
+        floorTime = t;
+    }
     return times;
 }
 
@@ -2577,10 +2640,12 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     }
     NSUInteger trusted = 0;
     double previous = -1;
+    NSInteger previousLine = -1;
     for (NSUInteger line = 0; line < sungIndex; line++) {
         if (anchors[line] != [NSNull null]) {
             trusted++;
             previous = [anchors[line] doubleValue];
+            previousLine = (NSInteger)line;
             continue;
         }
         NSUInteger matched = lineMatched[line].unsignedIntegerValue;
@@ -2597,9 +2662,25 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
             lineDistinctive[line].boolValue &&
             ((matched >= 2 && matched * 4 >= total) ||
              (matched == 1 && total <= 3));
-        if (trust && [lineAnchor[line] doubleValue] > previous) {
+        // Density plausibility: an anchor for a later line that
+        // leaves no room for the lines before it is a mis-match
+        // (a repeated line recognized at its later occurrence, or
+        // hallucinated words over the intro), not a vocal entry.
+        // Trusting it extrapolated every preceding line backwards
+        // and clamped them all onto 0:00 under the first chord,
+        // however long the instrumental intro actually was. A
+        // sung line needs roughly a second; require that much
+        // room since the previous trusted line (or the start).
+        double anchorTime = [lineAnchor[line] doubleValue];
+        double roomStart = previousLine >= 0 ? previous : 0;
+        NSUInteger linesSince = previousLine >= 0
+            ? line - (NSUInteger)previousLine : line;
+        BOOL plausible = anchorTime >=
+            roomStart + (double)linesSince * 0.9;
+        if (trust && plausible && anchorTime > previous) {
             anchors[line] = lineAnchor[line];
-            previous = [lineAnchor[line] doubleValue];
+            previous = anchorTime;
+            previousLine = (NSInteger)line;
             trusted++;
         }
     }
@@ -2857,29 +2938,117 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
                     ? [NSJSONSerialization JSONObjectWithData:body options:0 error:nil] : nil;
                 NSDictionary *json = [parsed isKindOfClass:[NSDictionary class]]
                     ? parsed : @{};
+                // Whisper returns segment AND word timestamps
+                // (ez-whisper asks for both granularities). A
+                // segment start can sit at the top of an
+                // instrumental intro, well before the first sung
+                // word, so each line is anchored to the first
+                // word inside its segment instead. A segment
+                // carrying several lyric lines is split and its
+                // lines spread across the segment by length, so
+                // a whole verse never prints under one chord.
+                NSMutableArray<NSNumber *> *wordStarts =
+                    [NSMutableArray array];
+                for (id word in [json[@"words"] isKindOfClass:[NSArray class]]
+                         ? json[@"words"] : @[]) {
+                    if ([word isKindOfClass:[NSDictionary class]] &&
+                        [word[@"start"] isKindOfClass:[NSNumber class]])
+                        [wordStarts addObject:word[@"start"]];
+                }
+                [wordStarts sortUsingSelector:@selector(compare:)];
                 NSMutableArray *lines = [NSMutableArray array];
                 for (id seg in [json[@"segments"] isKindOfClass:[NSArray class]] ? json[@"segments"] : @[]) {
                     if (![seg isKindOfClass:[NSDictionary class]]) continue;
                     NSString *text = [seg[@"text"] isKindOfClass:[NSString class]]
                         ? [seg[@"text"] stringByTrimmingCharactersInSet:
                             [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
-                    // start is messaged doubleValue later; an NSNull
-                    // (or string/dict) stored verbatim is a crash.
-                    NSNumber *start = [seg[@"start"] isKindOfClass:[NSNumber class]]
-                        ? seg[@"start"] : @0;
-                    if (text.length) {
-                        [lines addObject:@{@"start": start, @"text": text}];
+                    if (!text.length) continue;
+                    double segStart = [seg[@"start"] isKindOfClass:[NSNumber class]]
+                        ? [seg[@"start"] doubleValue] : 0;
+                    double segEnd = [seg[@"end"] isKindOfClass:[NSNumber class]]
+                        ? [seg[@"end"] doubleValue] : segStart;
+                    if (segEnd < segStart) segEnd = segStart;
+                    // First word at/after the segment start (a
+                    // small tolerance for rounding) and before
+                    // its end is the vocal onset for this line.
+                    double onset = segStart;
+                    for (NSNumber *wordStart in wordStarts) {
+                        double w = [wordStart doubleValue];
+                        if (w >= segStart - 0.25 && w <= segEnd + 0.25) {
+                            onset = MAX(segStart, w);
+                            break;
+                        }
+                        if (w > segEnd + 0.25) break;
+                    }
+                    NSMutableArray<NSString *> *parts =
+                        [NSMutableArray array];
+                    for (NSString *part in [text
+                             componentsSeparatedByCharactersInSet:
+                                 [NSCharacterSet newlineCharacterSet]]) {
+                        NSString *trimmed = [part
+                            stringByTrimmingCharactersInSet:
+                                [NSCharacterSet
+                                    whitespaceCharacterSet]];
+                        if (trimmed.length) [parts addObject:trimmed];
+                    }
+                    if (!parts.count) parts = [@[text] mutableCopy];
+                    double totalChars = 0;
+                    for (NSString *part in parts)
+                        totalChars += MAX(1, (double)part.length);
+                    double cursor = onset;
+                    for (NSString *part in parts) {
+                        [lines addObject:@{@"start": @(cursor),
+                                            @"text": part}];
+                        cursor += (segEnd - onset) *
+                            MAX(1, (double)part.length) / totalChars;
                     }
                 }
                 dispatch_async(dispatch_get_main_queue(), ^{
+                    // Degenerate timestamps (every line at zero,
+                    // or a span far too short for the line
+                    // count) are not evidence vocals start at
+                    // 0:00. Spread those lines over the song by
+                    // length and mark the timing unanchored, so
+                    // no intro is invented and no verse clusters
+                    // under the first chord. A real first-word
+                    // onset still anchors the spread's start.
+                    double firstStart = lines.count
+                        ? [lines.firstObject[@"start"] doubleValue] : 0;
+                    double lastStart = lines.count
+                        ? [lines.lastObject[@"start"] doubleValue] : 0;
+                    BOOL degenerate = lines.count > 3 &&
+                        (lastStart - firstStart <
+                             (double)lines.count * 0.9);
                     NSMutableArray *snapped = [NSMutableArray array];
-                    for (NSDictionary *line in lines)
-                        [snapped addObject:@{
-                            @"start": @([self snapLyricStartToChordChange:
-                                [line[@"start"] doubleValue]]),
-                            @"text": line[@"text"]}];
-                    self.lyricLines = snapped;
-                    self.lyricTimingAnchored = snapped.count > 0;
+                    double floorTime = 0;
+                    if (degenerate && self.duration > firstStart) {
+                        double totalChars = 0;
+                        for (NSDictionary *line in lines)
+                            totalChars += MAX(1,
+                                (double)[line[@"text"] length]);
+                        double cursor = firstStart;
+                        for (NSDictionary *line in lines) {
+                            [snapped addObject:@{
+                                @"start": @(cursor),
+                                @"text": line[@"text"]}];
+                            cursor += (self.duration - firstStart) *
+                                MAX(1, (double)[line[@"text"] length]) /
+                                totalChars;
+                        }
+                        self.lyricLines = snapped;
+                        self.lyricTimingAnchored = firstStart > 1.0;
+                    } else {
+                        for (NSDictionary *line in lines) {
+                            double t = MAX(floorTime,
+                                [self snapLyricStartToChordChange:
+                                    [line[@"start"] doubleValue]]);
+                            floorTime = t;
+                            [snapped addObject:@{@"start": @(t),
+                                                  @"text": line[@"text"]}];
+                        }
+                        self.lyricLines = snapped;
+                        self.lyricTimingAnchored = snapped.count > 0;
+                    }
                     completion();
                 });
             }] resume];
