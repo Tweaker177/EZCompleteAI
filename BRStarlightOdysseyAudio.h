@@ -5,11 +5,12 @@
 // arpeggio (A minor pentatonic) over a pulsing bass, pad and drum machine,
 // with laser sweeps, blips and glassy chimes. The scatter notes climb a
 // pentatonic scale, a drum roll builds from the second warp star, and five
-// stars trigger a klaxon-and-chimes celebration. The one recorded sound is
-// the moon-hit recording that plays when a moon line lands four or five
-// across; it rides as base64 text in Resources/sounds
-// (so_moon_hit.mp3.b64.part1/2/3), exactly as supplied, and decodes on
-// first use.
+// stars trigger a klaxon-and-chimes celebration. The recorded sounds are
+// the shuttle launch that plays when the free-spins bonus triggers and the
+// moon-hit recording that plays when a moon line lands four or five across;
+// they ride as base64 text in Resources/sounds
+// (so_shuttle_launch.mp3.b64.part1/2 and so_moon_hit.mp3.b64.part1/2/3),
+// exactly as supplied, and decode on first use.
 
 #import <Foundation/Foundation.h>
 
@@ -51,6 +52,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)stopDrumRoll;
 - (void)playCrash;
 - (void)playBonusFanfare;
+/// The supplied shuttle-launch recording, played when the free-spins bonus
+/// triggers (3+ warp stars, retriggers included). Ducks the theme while it
+/// plays and restarts cleanly if it retriggers over itself. Falls back to
+/// the synthesized fanfare if the recording is ever missing from the bundle.
+- (void)playBonusLaunch;
 /// Five hats: siren, ringing bells, taiko and gongs (about 5 seconds).
 - (void)playAlarmCelebration;
 - (void)playNearMissSigh;

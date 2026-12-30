@@ -11,7 +11,8 @@
 //   - 3+ hats open a three-card pick; the server decides what each card hides
 //   - free spins then play themselves with every win multiplied
 // All art and sound are generated in code (BRStarlightOdysseyArt / Audio),
-// except the supplied moon-hit recording on a four- or five-moon line.
+// except the supplied shuttle-launch recording on the bonus trigger and
+// the supplied moon-hit recording on a four- or five-moon line.
 
 #import <UIKit/UIKit.h>
 #import "BRStarlightOdysseySlotViewController.h"
@@ -1532,10 +1533,16 @@ static UIImage *SOParticleImage(BOOL coin) {
     }
 
     NSTimeInterval wait = 0;
-    if (awarded > 0 && _hatTotal < SO_MAX_SCATTERS) {
-        if (_hatTotal >= 4) [self.audio playCrash];
-        [self.audio playBonusFanfare];
-        [self celebrateHats:_hatTotal];
+    if (awarded > 0) {
+        // The bonus launches: the supplied shuttle recording replaces the
+        // synthesized fanfare at the trigger (3+ warp stars, retriggers in
+        // free spins included). Four stars keep their crash under it; five
+        // already fired the alarm celebration as the last reel landed, so
+        // the launch layers over that instead of celebrating twice. The
+        // fanfare still punctuates the card pick and big wins below.
+        if (_hatTotal >= 4 && _hatTotal < SO_MAX_SCATTERS) [self.audio playCrash];
+        [self.audio playBonusLaunch];
+        if (_hatTotal < SO_MAX_SCATTERS) [self celebrateHats:_hatTotal];
     } else if (_hatTotal == 2) {
         [self.audio playNearMissSigh];
     }
