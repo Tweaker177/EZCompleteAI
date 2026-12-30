@@ -1,15 +1,16 @@
 // BRStarlightOdysseyAudio.h
 // EZCompleteUI — Starlight Odyssey slot
 //
-// All music and sound effects are synthesized in code (no audio files): an
-// analog-style synth arpeggio (A minor pentatonic) over a pulsing bass, pad and
-// drum machine, with laser sweeps, blips and glassy chimes. The scatter notes
-// climb a pentatonic scale, a drum roll builds from the second warp star, and
-// five stars trigger a klaxon-and-chimes celebration. One exception: the
-// supplied rocket-launch recording that plays when rockets land on a
-// winning payline; it rides as base64 text in Resources/sounds
-// (so_rocket_launch.mp3.b64.part1/2/3), exactly as supplied, and decodes
-// on first use.
+// The music and sound effects are synthesized in code: an analog-style synth
+// arpeggio (A minor pentatonic) over a pulsing bass, pad and drum machine,
+// with laser sweeps, blips and glassy chimes. The scatter notes climb a
+// pentatonic scale, a drum roll builds from the second warp star, and five
+// stars trigger a klaxon-and-chimes celebration. The two recorded sounds
+// are the shuttle launch that plays when the free-spins bonus triggers and
+// the rocket launch that plays when rockets land on a winning payline;
+// both ride as base64 text in Resources/sounds
+// (so_shuttle_launch.mp3.b64.part1/2, so_rocket_launch.mp3.b64.part1/2/3),
+// exactly as supplied, and decode on first use.
 
 #import <Foundation/Foundation.h>
 
@@ -51,6 +52,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)stopDrumRoll;
 - (void)playCrash;
 - (void)playBonusFanfare;
+/// The supplied shuttle-launch recording, played when the free-spins bonus
+/// triggers (3+ warp stars, retriggers included). Ducks the theme while it
+/// plays and restarts cleanly if it retriggers over itself. Falls back to
+/// the synthesized fanfare if the recording is ever missing from the bundle.
+- (void)playBonusLaunch;
 /// Five hats: siren, ringing bells, taiko and gongs (about 5 seconds).
 - (void)playAlarmCelebration;
 - (void)playNearMissSigh;
