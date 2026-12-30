@@ -2904,6 +2904,19 @@
 "EZAudioEditor.NoFX" = "Henüz ses yok";
 "EZAudioEditor.Importing" = "İçe aktarılıyor…";
 "EZAudioEditor.ImportFailed" = "Bu ses içe aktarılamadı.";
+"EZAudioEditor.ImportVideoPhotos" = "Fotoğraflar'dan Video İçe Aktar";
+"EZAudioEditor.ImportVideoPhotosDetail" = "Kamera rulosundaki videonun sesini çıkar";
+"EZAudioEditor.ImportVideoFiles" = "Dosyalar'dan Video İçe Aktar";
+"EZAudioEditor.ImportVideoFilesDetail" = "Video dosyasının sesini çıkar";
+"EZAudioEditor.LoadingVideo" = "Video yükleniyor…";
+"EZAudioEditor.ExtractingAudio" = "Ses çıkarılıyor…";
+"EZAudioEditor.ExtractingAudioPercent" = "Ses çıkarılıyor… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "Bu videoda ses parçası yok.";
+"EZAudioEditor.VideoUnsupported" = "Bu video biçimi desteklenmiyor.";
+"EZAudioEditor.VideoImportFailed" = "Bu videodan ses çıkarılamadı.";
+"EZAudioEditor.ImportCancelled" = "İçe aktarma iptal edildi.";
+"EZAudioEditor.Cancel" = "İptal";
+"EZAudioEditor.VideoAudioTitle" = "Video sesi";
 
 "EZTTSEdit.NoiseRemoval" = "GÜRÜLTÜ GİDERME";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Yalnızca gürültü olan sesi seçip yakalayın.";

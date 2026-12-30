@@ -2889,6 +2889,19 @@
 "EZAudioEditor.NoFX" = "サウンドはまだありません";
 "EZAudioEditor.Importing" = "読み込み中…";
 "EZAudioEditor.ImportFailed" = "そのオーディオを読み込めませんでした。";
+"EZAudioEditor.ImportVideoPhotos" = "写真から動画を読み込む";
+"EZAudioEditor.ImportVideoPhotosDetail" = "カメラロールの動画からオーディオを抽出";
+"EZAudioEditor.ImportVideoFiles" = "ファイルから動画を読み込む";
+"EZAudioEditor.ImportVideoFilesDetail" = "動画ファイルからオーディオを抽出";
+"EZAudioEditor.LoadingVideo" = "動画を読み込み中…";
+"EZAudioEditor.ExtractingAudio" = "オーディオを抽出中…";
+"EZAudioEditor.ExtractingAudioPercent" = "オーディオを抽出中… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "その動画にはオーディオトラックがありません。";
+"EZAudioEditor.VideoUnsupported" = "その動画形式はサポートされていません。";
+"EZAudioEditor.VideoImportFailed" = "その動画からオーディオを抽出できませんでした。";
+"EZAudioEditor.ImportCancelled" = "読み込みをキャンセルしました。";
+"EZAudioEditor.Cancel" = "キャンセル";
+"EZAudioEditor.VideoAudioTitle" = "動画のオーディオ";
 
 "EZTTSEdit.NoiseRemoval" = "ノイズ除去";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "ノイズだけの部分を選択してキャプチャしてください。";

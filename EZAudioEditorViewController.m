@@ -12,6 +12,7 @@
 #import "EZTTSClipEditViewController.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <AVFoundation/AVFoundation.h>
+#import <PhotosUI/PhotosUI.h>
 
 // Record sheet for Record New Sound: one big button and a timer.
 // Stop hands the finished file back; Cancel discards it.
@@ -209,12 +210,30 @@
 @end
 
 @interface EZAudioEditorViewController () <UITableViewDataSource, UITableViewDelegate,
-                                           UIDocumentPickerDelegate>
+                                           UIDocumentPickerDelegate,
+                                           PHPickerViewControllerDelegate>
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, copy) NSArray<EZTTSManifestEntry *> *ttsEntries;
 @property (nonatomic, copy) NSArray<EZSoundManifestEntry *> *soundEntries;
 @property (nonatomic, strong, nullable) NSURL *pendingImportURL;
+// Video import working state: a styled progress card over the hub,
+// with a cancel button, while a picked video loads and its audio
+// track is extracted. The generation counter lets a cancelled (or
+// superseded) import's late completions clean up after themselves
+// without touching the UI a newer import owns.
+@property (nonatomic, strong) UIView *progressOverlay;
+@property (nonatomic, strong) UILabel *progressTitleLabel;
+@property (nonatomic, strong) UILabel *progressNameLabel;
+@property (nonatomic, strong) UIProgressView *progressView;
+@property (nonatomic, strong) UIActivityIndicatorView *progressSpinner;
+@property (nonatomic, strong) UIButton *progressCancelButton;
+@property (nonatomic, strong, nullable) AVAssetExportSession *videoExportSession;
+@property (nonatomic, strong, nullable) NSProgress *videoLoadProgress;
+@property (nonatomic, strong, nullable) NSTimer *videoProgressTimer;
+@property (nonatomic, assign) BOOL pickingVideoFromFiles;
+@property (nonatomic, assign) BOOL videoImportActive;
+@property (nonatomic, assign) NSInteger videoImportGeneration;
 @end
 
 @implementation EZAudioEditorViewController
@@ -231,6 +250,10 @@
     self.tableView.backgroundColor = [EZTheme chatBackgroundColor];
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
+    // Import rows carry two-line titles and details in some
+    // languages; let rows grow instead of truncating either label.
+    self.tableView.rowHeight = UITableViewAutomaticDimension;
+    self.tableView.estimatedRowHeight = 64;
     [self.view addSubview:self.tableView];
 
     self.statusLabel = [[UILabel alloc] init];
@@ -249,6 +272,101 @@
         [self.statusLabel.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-20],
         [self.statusLabel.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor constant:-16],
         [self.statusLabel.heightAnchor constraintGreaterThanOrEqualToConstant:44],
+    ]];
+    [self buildProgressOverlay];
+}
+
+// Styled working card for video import: spinner, what is happening,
+// the friendly sound name, a progress bar, and a centered Cancel
+// button. No system alert or action sheet anywhere in this flow.
+- (void)buildProgressOverlay {
+    self.progressOverlay = [[UIView alloc] initWithFrame:self.view.bounds];
+    self.progressOverlay.autoresizingMask =
+        UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.progressOverlay.backgroundColor = [UIColor.blackColor colorWithAlphaComponent:0.45];
+    self.progressOverlay.hidden = YES;
+    [self.view addSubview:self.progressOverlay];
+
+    UIView *card = [[UIView alloc] init];
+    card.backgroundColor = [EZTheme cardColor];
+    card.layer.cornerRadius = 18;
+    card.layer.masksToBounds = YES;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.progressOverlay addSubview:card];
+
+    self.progressSpinner = [[UIActivityIndicatorView alloc]
+        initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    self.progressSpinner.color = [EZTheme goldColor];
+    self.progressSpinner.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:self.progressSpinner];
+
+    self.progressTitleLabel = [[UILabel alloc] init];
+    self.progressTitleLabel.numberOfLines = 0;
+    self.progressTitleLabel.textAlignment = NSTextAlignmentCenter;
+    self.progressTitleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    self.progressTitleLabel.textColor = [EZTheme primaryTextColor];
+    self.progressTitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:self.progressTitleLabel];
+
+    self.progressNameLabel = [[UILabel alloc] init];
+    self.progressNameLabel.numberOfLines = 0;
+    self.progressNameLabel.textAlignment = NSTextAlignmentCenter;
+    self.progressNameLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightRegular];
+    self.progressNameLabel.textColor = [EZTheme secondaryTextColor];
+    self.progressNameLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:self.progressNameLabel];
+
+    self.progressView = [[UIProgressView alloc]
+        initWithProgressViewStyle:UIProgressViewStyleDefault];
+    self.progressView.progressTintColor = [EZTheme goldColor];
+    self.progressView.trackTintColor = [EZTheme hairlineColor];
+    self.progressView.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:self.progressView];
+
+    self.progressCancelButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.progressCancelButton setTitle:NSLocalizedString(@"EZAudioEditor.Cancel", nil)
+                               forState:UIControlStateNormal];
+    [self.progressCancelButton setTitleColor:[EZTheme goldColor]
+                                    forState:UIControlStateNormal];
+    self.progressCancelButton.titleLabel.font =
+        [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    self.progressCancelButton.titleLabel.textAlignment = NSTextAlignmentCenter;
+    self.progressCancelButton.contentHorizontalAlignment =
+        UIControlContentHorizontalAlignmentCenter;
+    self.progressCancelButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.progressCancelButton addTarget:self action:@selector(cancelVideoImportTapped)
+                        forControlEvents:UIControlEventTouchUpInside];
+    [card addSubview:self.progressCancelButton];
+
+    // Preferred width, capped above: the labels are pinned to the
+    // card edges, so without this the card width is ambiguous.
+    NSLayoutConstraint *cardWidth = [card.widthAnchor
+        constraintEqualToAnchor:self.progressOverlay.widthAnchor multiplier:0.85];
+    cardWidth.priority = UILayoutPriorityDefaultHigh;
+    [NSLayoutConstraint activateConstraints:@[
+        cardWidth,
+        [card.centerXAnchor constraintEqualToAnchor:self.progressOverlay.centerXAnchor],
+        [card.centerYAnchor constraintEqualToAnchor:self.progressOverlay.centerYAnchor],
+        [card.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.progressOverlay.leadingAnchor constant:24],
+        [card.trailingAnchor constraintLessThanOrEqualToAnchor:self.progressOverlay.trailingAnchor constant:-24],
+        [card.widthAnchor constraintLessThanOrEqualToConstant:340],
+        [self.progressSpinner.centerXAnchor constraintEqualToAnchor:card.centerXAnchor],
+        [self.progressSpinner.topAnchor constraintEqualToAnchor:card.topAnchor constant:22],
+        [self.progressTitleLabel.centerXAnchor constraintEqualToAnchor:card.centerXAnchor],
+        [self.progressTitleLabel.topAnchor constraintEqualToAnchor:self.progressSpinner.bottomAnchor constant:14],
+        [self.progressTitleLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [self.progressTitleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [self.progressNameLabel.centerXAnchor constraintEqualToAnchor:card.centerXAnchor],
+        [self.progressNameLabel.topAnchor constraintEqualToAnchor:self.progressTitleLabel.bottomAnchor constant:6],
+        [self.progressNameLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [self.progressNameLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [self.progressView.topAnchor constraintEqualToAnchor:self.progressNameLabel.bottomAnchor constant:16],
+        [self.progressView.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [self.progressView.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [self.progressCancelButton.centerXAnchor constraintEqualToAnchor:card.centerXAnchor],
+        [self.progressCancelButton.topAnchor constraintEqualToAnchor:self.progressView.bottomAnchor constant:10],
+        [self.progressCancelButton.heightAnchor constraintEqualToConstant:48],
+        [self.progressCancelButton.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-10],
     ]];
 }
 
@@ -286,7 +404,21 @@
     [self importPickedURL:url title:nil provider:@"import"];
 }
 
+// Leaving the hub for good (Done, swipe, pop) cancels a running
+// video import so its export does not finish into a screen that is
+// gone. Pushing the clip editor is not leaving, and by then the
+// import has already finished.
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    if (!self.videoImportActive) return;
+    if (self.isBeingDismissed || self.isMovingFromParentViewController ||
+        self.navigationController.isBeingDismissed) {
+        [self cancelVideoImportShowingStatus:NO];
+    }
+}
+
 - (void)closeTapped {
+    if (self.videoImportActive) [self cancelVideoImportShowingStatus:NO];
     [self dismissViewControllerAnimated:YES completion:nil];
 }
 
@@ -298,12 +430,96 @@
 #pragma mark - Import
 
 - (void)importAudio {
+    if (self.videoImportActive) return;
+    self.pickingVideoFromFiles = NO;
     UIDocumentPickerViewController *picker =
         [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeAudio]
                                                                     asCopy:YES];
     picker.delegate = self;
     picker.allowsMultipleSelection = NO;
     [self presentViewController:picker animated:YES completion:nil];
+}
+
+// A video from Files: only its audio track is kept. asCopy gives us
+// our own copy to extract from (and delete afterwards), so a large
+// source never has to be read into memory.
+- (void)importVideoFromFiles {
+    if (self.videoImportActive) return;
+    self.pickingVideoFromFiles = YES;
+    UIDocumentPickerViewController *picker =
+        [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeMovie]
+                                                                    asCopy:YES];
+    picker.delegate = self;
+    picker.allowsMultipleSelection = NO;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+// A video from the camera roll. PHPicker needs no photo-library
+// permission prompt; the picked video is copied out of the item
+// provider, then only its audio track is kept.
+- (void)importVideoFromPhotos {
+    if (self.videoImportActive) return;
+    PHPickerConfiguration *configuration = [[PHPickerConfiguration alloc] init];
+    configuration.filter = [PHPickerFilter videosFilter];
+    configuration.selectionLimit = 1;
+    PHPickerViewController *picker =
+        [[PHPickerViewController alloc] initWithConfiguration:configuration];
+    picker.delegate = self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)picker:(PHPickerViewController *)picker
+    didFinishPicking:(NSArray<PHPickerResult *> *)results {
+    [picker dismissViewControllerAnimated:YES completion:nil];
+    NSItemProvider *provider = results.firstObject.itemProvider;
+    if (!provider) return;
+    NSString *title = [self friendlyVideoTitleForName:provider.suggestedName];
+    if (![provider hasItemConformingToTypeIdentifier:UTTypeMovie.identifier]) {
+        [self showStatus:NSLocalizedString(@"EZAudioEditor.VideoUnsupported", nil)];
+        return;
+    }
+    NSInteger generation = [self beginVideoImportWithTitle:title
+        status:NSLocalizedString(@"EZAudioEditor.LoadingVideo", nil)];
+    __weak typeof(self) weakSelf = self;
+    // The provider file URL dies with this callback, so copy the
+    // video into a temporary file first; extraction streams from
+    // that file and deletes it when done, however large it is.
+    self.videoLoadProgress =
+        [provider loadFileRepresentationForTypeIdentifier:UTTypeMovie.identifier
+            completionHandler:^(NSURL *url, NSError *error) {
+        __strong typeof(weakSelf) self = weakSelf;
+        NSURL *copyURL = nil;
+        if (url && self && generation == self.videoImportGeneration) {
+            NSString *extension = url.pathExtension.length ? url.pathExtension : @"mov";
+            NSString *name = [[@"video-import-" stringByAppendingString:[[NSUUID UUID] UUIDString]]
+                              stringByAppendingPathExtension:extension];
+            copyURL = [NSURL fileURLWithPath:
+                [NSTemporaryDirectory() stringByAppendingPathComponent:name]];
+            if (![[NSFileManager defaultManager] copyItemAtURL:url
+                                                         toURL:copyURL
+                                                         error:nil]) {
+                copyURL = nil;
+            }
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self = weakSelf;
+            if (!self) {
+                if (copyURL) [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
+                return;
+            }
+            if (generation != self.videoImportGeneration) {
+                if (copyURL) [[NSFileManager defaultManager] removeItemAtURL:copyURL error:nil];
+                return;
+            }
+            self.videoLoadProgress = nil;
+            if (!copyURL) {
+                [self finishVideoImportWithStatus:
+                    NSLocalizedString(@"EZAudioEditor.VideoImportFailed", nil)];
+                return;
+            }
+            [self extractAudioFromVideoAtURL:copyURL title:title generation:generation];
+        });
+    }];
 }
 
 - (void)recordNewSound {
@@ -335,17 +551,43 @@
 - (void)documentPicker:(UIDocumentPickerViewController *)controller
     didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSURL *url = urls.firstObject;
+    BOOL pickingVideo = self.pickingVideoFromFiles;
+    self.pickingVideoFromFiles = NO;
     if (!url) return;
-    [self importPickedURL:url title:nil provider:@"import"];
+    if (!pickingVideo) {
+        [self importPickedURL:url title:nil provider:@"import"];
+        return;
+    }
+    NSString *title = [self friendlyVideoTitleForName:url.lastPathComponent];
+    NSInteger generation = [self beginVideoImportWithTitle:title
+        status:NSLocalizedString(@"EZAudioEditor.ExtractingAudio", nil)];
+    [self extractAudioFromVideoAtURL:url title:title generation:generation];
 }
 
-// One import pipeline for Files picks, chat Attach picks, and new
-// recordings: archive into the Sounds library, then open the editor.
+// One import pipeline for Files picks, chat Attach picks, new
+// recordings, and audio extracted from a video: archive into the
+// Sounds library, then open the editor. Edits made there still
+// save only on Save, exactly as for every other source.
 - (void)importPickedURL:(NSURL *)url title:(NSString *)title provider:(NSString *)provider {
+    [self showStatus:NSLocalizedString(@"EZAudioEditor.Importing", nil)];
+    __weak typeof(self) weakSelf = self;
+    [self archiveAudioAtURL:url title:title provider:provider
+                 completion:^(BOOL success) {
+        if (!success) {
+            [weakSelf showStatus:NSLocalizedString(@"EZAudioEditor.ImportFailed", nil)];
+        }
+    }];
+}
+
+// completion runs on the main queue. On success the clip editor is
+// already pushed when it runs.
+- (void)archiveAudioAtURL:(NSURL *)url
+                    title:(NSString *)title
+                 provider:(NSString *)provider
+               completion:(void (^)(BOOL success))completion {
     NSString *name = title.length ? title
         : (url.lastPathComponent.length ? url.lastPathComponent : @"Imported audio");
     NSString *ext = url.pathExtension.lowercaseString;
-    [self showStatus:NSLocalizedString(@"EZAudioEditor.Importing", nil)];
     __weak typeof(self) weakSelf = self;
     // Reading a long imported file can take seconds and hundreds of
     // megabytes; never do it on the main thread.
@@ -355,7 +597,7 @@
     if (scoped) [url stopAccessingSecurityScopedResource];
     if (!data.length) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            [weakSelf showStatus:NSLocalizedString(@"EZAudioEditor.ImportFailed", nil)];
+            if (completion) completion(NO);
         });
         return;
     }
@@ -369,20 +611,220 @@
                         @"imported": @YES}
            completion:^(EZSoundManifestEntry *entry, NSError *error) {
         __strong typeof(weakSelf) self = weakSelf;
-        if (!self) return;
+        if (!self) {
+            if (completion) completion(NO);
+            return;
+        }
         if (!entry) {
-            [self showStatus:NSLocalizedString(@"EZAudioEditor.ImportFailed", nil)];
+            if (completion) completion(NO);
             return;
         }
         [self showStatus:nil];
         EZTTSClipEditViewController *editor =
             [[EZTTSClipEditViewController alloc] initWithSoundEntry:entry];
         [self.navigationController pushViewController:editor animated:YES];
+        if (completion) completion(YES);
     }];
     });
 }
 
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
+    self.pickingVideoFromFiles = NO;
+}
+
+#pragma mark - Video import
+
+// The name the saved sound carries: the video's own name without
+// its extension or underscores, never a raw identifier. A UUID-like
+// or empty name falls back to a dated "Video audio" title, the same
+// shape a new recording gets.
+- (NSString *)friendlyVideoTitleForName:(NSString *)rawName {
+    NSString *base = rawName.lastPathComponent.stringByDeletingPathExtension;
+    base = [base stringByReplacingOccurrencesOfString:@"_" withString:@" "];
+    base = [base stringByTrimmingCharactersInSet:
+        NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    BOOL identifierLike = base.length == 0 ||
+        [[NSUUID alloc] initWithUUIDString:base] != nil;
+    if (!identifierLike) {
+        NSRegularExpression *hexRun = [NSRegularExpression
+            regularExpressionWithPattern:@"^[0-9A-Fa-f-]{32,}$" options:0 error:nil];
+        identifierLike = [hexRun firstMatchInString:base options:0
+                                              range:NSMakeRange(0, base.length)] != nil;
+    }
+    if (identifierLike) {
+        NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+        formatter.dateStyle = NSDateFormatterMediumStyle;
+        formatter.timeStyle = NSDateFormatterShortStyle;
+        return [NSString stringWithFormat:@"%@ %@",
+            NSLocalizedString(@"EZAudioEditor.VideoAudioTitle", nil),
+            [formatter stringFromDate:[NSDate date]]];
+    }
+    if (base.length > 80) base = [base substringToIndex:80];
+    return base;
+}
+
+- (NSInteger)beginVideoImportWithTitle:(NSString *)title status:(NSString *)status {
+    self.videoImportGeneration += 1;
+    self.videoImportActive = YES;
+    self.videoExportSession = nil;
+    self.videoLoadProgress = nil;
+    [self showStatus:nil];
+    self.progressTitleLabel.text = status;
+    self.progressNameLabel.text = title;
+    self.progressView.progress = 0;
+    self.progressCancelButton.hidden = NO;
+    self.progressOverlay.hidden = NO;
+    [self.view bringSubviewToFront:self.progressOverlay];
+    [self.progressSpinner startAnimating];
+    [self.videoProgressTimer invalidate];
+    __weak typeof(self) weakSelf = self;
+    self.videoProgressTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES
+        block:^(NSTimer *timer) {
+        [weakSelf refreshVideoProgress];
+    }];
+    return self.videoImportGeneration;
+}
+
+- (void)refreshVideoProgress {
+    if (!self.videoImportActive) return;
+    if (self.videoExportSession) {
+        float progress = self.videoExportSession.progress;
+        self.progressView.progress = progress;
+        NSInteger percent = (NSInteger)lround(progress * 100);
+        self.progressTitleLabel.text = [NSString stringWithFormat:
+            NSLocalizedString(@"EZAudioEditor.ExtractingAudioPercent", nil), (long)percent];
+    } else if (self.videoLoadProgress.totalUnitCount > 0) {
+        self.progressView.progress = (float)self.videoLoadProgress.fractionCompleted;
+    }
+}
+
+- (void)finishVideoImportWithStatus:(NSString *)status {
+    self.videoImportActive = NO;
+    self.videoExportSession = nil;
+    self.videoLoadProgress = nil;
+    [self.videoProgressTimer invalidate];
+    self.videoProgressTimer = nil;
+    [self.progressSpinner stopAnimating];
+    self.progressOverlay.hidden = YES;
+    if (status.length) [self showStatus:status];
+}
+
+- (void)cancelVideoImportTapped {
+    [self cancelVideoImportShowingStatus:YES];
+}
+
+- (void)cancelVideoImportShowingStatus:(BOOL)showStatus {
+    if (!self.videoImportActive) return;
+    // Bump the generation first: whichever completion arrives late
+    // (provider load, asset load, export) sees a stale generation,
+    // deletes its temporary files, and leaves the UI alone.
+    self.videoImportGeneration += 1;
+    [self.videoLoadProgress cancel];
+    [self.videoExportSession cancelExport];
+    [self finishVideoImportWithStatus:showStatus
+        ? NSLocalizedString(@"EZAudioEditor.ImportCancelled", nil) : nil];
+}
+
+// Extract only the audio track as M4A (the same Apple M4A export
+// preset the file converter uses), archive it in the Sounds
+// library, and open it in the clip editor. The source video is a
+// temporary copy in both entry paths and is deleted either way.
+- (void)extractAudioFromVideoAtURL:(NSURL *)url
+                             title:(NSString *)title
+                        generation:(NSInteger)generation {
+    self.progressTitleLabel.text = NSLocalizedString(@"EZAudioEditor.ExtractingAudio", nil);
+    self.progressView.progress = 0;
+    BOOL scoped = [url startAccessingSecurityScopedResource];
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
+    __weak typeof(self) weakSelf = self;
+    [asset loadValuesAsynchronouslyForKeys:@[@"tracks", @"duration", @"playable"]
+                         completionHandler:^{
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self = weakSelf;
+            if (!self || generation != self.videoImportGeneration) {
+                if (scoped) [url stopAccessingSecurityScopedResource];
+                [[NSFileManager defaultManager] removeItemAtURL:url error:nil];
+                return;
+            }
+            AVKeyValueStatus tracksStatus =
+                [asset statusOfValueForKey:@"tracks" error:nil];
+            double duration = CMTIME_IS_NUMERIC(asset.duration)
+                ? CMTimeGetSeconds(asset.duration) : -1;
+            NSString *failure = nil;
+            if (tracksStatus != AVKeyValueStatusLoaded || ![asset isPlayable] || duration == 0) {
+                failure = NSLocalizedString(@"EZAudioEditor.VideoUnsupported", nil);
+            } else if (![asset tracksWithMediaType:AVMediaTypeAudio].count) {
+                failure = NSLocalizedString(@"EZAudioEditor.VideoNoAudio", nil);
+            } else if (![[AVAssetExportSession exportPresetsCompatibleWithAsset:asset]
+                            containsObject:AVAssetExportPresetAppleM4A]) {
+                failure = NSLocalizedString(@"EZAudioEditor.VideoUnsupported", nil);
+            }
+            if (failure) {
+                if (scoped) [url stopAccessingSecurityScopedResource];
+                [[NSFileManager defaultManager] removeItemAtURL:url error:nil];
+                [self finishVideoImportWithStatus:failure];
+                return;
+            }
+            NSString *outputName = [[@"video-audio-" stringByAppendingString:[[NSUUID UUID] UUIDString]]
+                                    stringByAppendingPathExtension:@"m4a"];
+            NSURL *outputURL = [NSURL fileURLWithPath:
+                [NSTemporaryDirectory() stringByAppendingPathComponent:outputName]];
+            AVAssetExportSession *session = [[AVAssetExportSession alloc]
+                initWithAsset:asset presetName:AVAssetExportPresetAppleM4A];
+            if (!session) {
+                if (scoped) [url stopAccessingSecurityScopedResource];
+                [[NSFileManager defaultManager] removeItemAtURL:url error:nil];
+                [self finishVideoImportWithStatus:
+                    NSLocalizedString(@"EZAudioEditor.VideoUnsupported", nil)];
+                return;
+            }
+            session.outputURL = outputURL;
+            session.outputFileType = AVFileTypeAppleM4A;
+            self.videoExportSession = session;
+            [session exportAsynchronouslyWithCompletionHandler:^{
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    __strong typeof(weakSelf) self = weakSelf;
+                    if (scoped) [url stopAccessingSecurityScopedResource];
+                    [[NSFileManager defaultManager] removeItemAtURL:url error:nil];
+                    if (!self || generation != self.videoImportGeneration) {
+                        [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+                        return;
+                    }
+                    self.videoExportSession = nil;
+                    NSDictionary *attributes = [[NSFileManager defaultManager]
+                        attributesOfItemAtPath:outputURL.path error:nil];
+                    unsigned long long outputSize = [attributes[NSFileSize] unsignedLongLongValue];
+                    if (session.status == AVAssetExportSessionStatusCancelled) {
+                        [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+                        [self finishVideoImportWithStatus:
+                            NSLocalizedString(@"EZAudioEditor.ImportCancelled", nil)];
+                        return;
+                    }
+                    if (session.status != AVAssetExportSessionStatusCompleted || outputSize == 0) {
+                        [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+                        [self finishVideoImportWithStatus:
+                            NSLocalizedString(@"EZAudioEditor.VideoImportFailed", nil)];
+                        return;
+                    }
+                    // Saving into the Sounds library is the last
+                    // step and cannot be cancelled halfway, so the
+                    // Cancel button goes away for it.
+                    self.progressTitleLabel.text =
+                        NSLocalizedString(@"EZAudioEditor.Importing", nil);
+                    self.progressView.progress = 1;
+                    self.progressCancelButton.hidden = YES;
+                    [self archiveAudioAtURL:outputURL title:title provider:@"video-import"
+                                 completion:^(BOOL success) {
+                        [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+                        __strong typeof(weakSelf) self = weakSelf;
+                        if (!self) return;
+                        [self finishVideoImportWithStatus:success ? nil
+                            : NSLocalizedString(@"EZAudioEditor.ImportFailed", nil)];
+                    }];
+                });
+            }];
+        });
+    }];
 }
 
 #pragma mark - Table
@@ -400,7 +842,7 @@
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    if (section == 0) return 2;
+    if (section == 0) return 4;
     if (section == 1) return MAX((NSInteger)self.ttsEntries.count, 1);
     return MAX((NSInteger)self.soundEntries.count, 1);
 }
@@ -421,6 +863,7 @@
     cell.backgroundColor = [EZTheme cardColor];
     cell.textLabel.textColor = [EZTheme primaryTextColor];
     cell.textLabel.numberOfLines = 2;
+    cell.detailTextLabel.numberOfLines = 2;
     cell.detailTextLabel.textColor = [EZTheme secondaryTextColor];
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
@@ -430,6 +873,14 @@
             cell.textLabel.text = NSLocalizedString(@"EZAudioEditor.Import", nil);
             cell.detailTextLabel.text = NSLocalizedString(@"EZAudioEditor.ImportDetail", nil);
             cell.imageView.image = [UIImage systemImageNamed:@"square.and.arrow.down"];
+        } else if (indexPath.row == 1) {
+            cell.textLabel.text = NSLocalizedString(@"EZAudioEditor.ImportVideoPhotos", nil);
+            cell.detailTextLabel.text = NSLocalizedString(@"EZAudioEditor.ImportVideoPhotosDetail", nil);
+            cell.imageView.image = [UIImage systemImageNamed:@"photo.on.rectangle"];
+        } else if (indexPath.row == 2) {
+            cell.textLabel.text = NSLocalizedString(@"EZAudioEditor.ImportVideoFiles", nil);
+            cell.detailTextLabel.text = NSLocalizedString(@"EZAudioEditor.ImportVideoFilesDetail", nil);
+            cell.imageView.image = [UIImage systemImageNamed:@"film"];
         } else {
             cell.textLabel.text = NSLocalizedString(@"EZAudioEditor.RecordNewSound", nil);
             cell.detailTextLabel.text = NSLocalizedString(@"EZAudioEditor.RecordNewSoundDetail", nil);
@@ -478,6 +929,8 @@
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (indexPath.section == 0) {
         if (indexPath.row == 0) [self importAudio];
+        else if (indexPath.row == 1) [self importVideoFromPhotos];
+        else if (indexPath.row == 2) [self importVideoFromFiles];
         else [self recordNewSound];
         return;
     }

@@ -2889,6 +2889,19 @@
 "EZAudioEditor.NoFX" = "Chưa có âm thanh";
 "EZAudioEditor.Importing" = "Đang nhập…";
 "EZAudioEditor.ImportFailed" = "Không thể nhập âm thanh đó.";
+"EZAudioEditor.ImportVideoPhotos" = "Nhập video từ Ảnh";
+"EZAudioEditor.ImportVideoPhotosDetail" = "Trích xuất âm thanh từ video trong cuộn camera";
+"EZAudioEditor.ImportVideoFiles" = "Nhập video từ Tệp";
+"EZAudioEditor.ImportVideoFilesDetail" = "Trích xuất âm thanh từ tệp video";
+"EZAudioEditor.LoadingVideo" = "Đang tải video…";
+"EZAudioEditor.ExtractingAudio" = "Đang trích xuất âm thanh…";
+"EZAudioEditor.ExtractingAudioPercent" = "Đang trích xuất âm thanh… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "Video đó không có bản âm thanh.";
+"EZAudioEditor.VideoUnsupported" = "Định dạng video đó không được hỗ trợ.";
+"EZAudioEditor.VideoImportFailed" = "Không thể trích xuất âm thanh từ video đó.";
+"EZAudioEditor.ImportCancelled" = "Đã hủy nhập.";
+"EZAudioEditor.Cancel" = "Hủy";
+"EZAudioEditor.VideoAudioTitle" = "Âm thanh video";
 
 "EZTTSEdit.NoiseRemoval" = "KHỬ NHIỄU";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Chọn đoạn chỉ có nhiễu rồi ghi lại.";
