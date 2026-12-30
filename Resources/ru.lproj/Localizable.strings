@@ -3088,6 +3088,25 @@
 "EZMusicVideo.ShareLog" = "Поделиться журналом сцен";
 "EZMusicVideo.RequestedByModel" = " -- запрошены моделью";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (добавляется к каждому запросу): %@";
+"EZMusicVideo.Timeline" = "Временная шкала";
+"EZMusicVideo.Replace" = "Заменить";
+"EZMusicVideo.ReplaceScene" = "Заменить сцену";
+"EZMusicVideo.ReplaceEverywhere" = "Заменить везде, где появляется эта сцена";
+"EZMusicVideo.FromGallery" = "Выбрать из галереи";
+"EZMusicVideo.FromFiles" = "Выбрать из файлов";
+"EZMusicVideo.GenerateNewScene" = "Создать новую сцену";
+"EZMusicVideo.Generate" = "Создать";
+"EZMusicVideo.GenerateQuote" = "Одна анимированная GIF-сцена, цена в монетах. Точную стоимость в монетах сервер устанавливает при создании.";
+"EZMusicVideo.SceneNumber" = "Сцена %lu";
+"EZMusicVideo.Edited" = "Изменено";
+"EZMusicVideo.ReRender" = "Повторно отрисовать видео";
+"EZMusicVideo.ReRendering" = "Повторная отрисовка вашего видео…";
+"EZMusicVideo.RerenderFailed" = "Не удалось повторно отрисовать видео: %@";
+"EZMusicVideo.AudioMissing" = "Оригинальный трек больше не находится на этом устройстве, поэтому это видео нельзя отрисовать повторно.";
+"EZMusicVideo.ViewScene" = "Просмотреть сцену во весь экран";
+"EZMusicVideo.ReplacePromptPlaceholder" = "Опишите новую сцену для этого момента текста песни…";
+"EZMusicVideo.GeneratingScene" = "Создание вашей новой сцены…";
+"EZMusicVideo.SceneReplaced" = "Сцена заменена. Нажмите «Повторно отрисовать видео», чтобы пересобрать видео с вашими изменениями.";
 
 "EZTTSEdit.SaveEdits" = "Сохранить изменения";
 "EZTTSEdit.SaveAsNew" = "Сохранить как новый";

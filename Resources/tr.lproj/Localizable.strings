@@ -3088,6 +3088,25 @@
 "EZMusicVideo.ShareLog" = "Sahne günlüğünü paylaş";
 "EZMusicVideo.RequestedByModel" = " -- model tarafından istendi";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (her isteme eklenir): %@";
+"EZMusicVideo.Timeline" = "Zaman çizelgesi";
+"EZMusicVideo.Replace" = "Değiştir";
+"EZMusicVideo.ReplaceScene" = "Sahneyi değiştir";
+"EZMusicVideo.ReplaceEverywhere" = "Bu sahnenin göründüğü her yerde değiştir";
+"EZMusicVideo.FromGallery" = "Galeriden seç";
+"EZMusicVideo.FromFiles" = "Dosyalardan seç";
+"EZMusicVideo.GenerateNewScene" = "Yeni sahne oluştur";
+"EZMusicVideo.Generate" = "Oluştur";
+"EZMusicVideo.GenerateQuote" = "Bir animasyonlu GIF sahnesi, fiyatı jeton cinsindendir. Tam jeton maliyeti, oluşturulurken sunucu tarafından belirlenir.";
+"EZMusicVideo.SceneNumber" = "Sahne %lu";
+"EZMusicVideo.Edited" = "Düzenlendi";
+"EZMusicVideo.ReRender" = "Videoyu yeniden oluştur";
+"EZMusicVideo.ReRendering" = "Videonuz yeniden oluşturuluyor…";
+"EZMusicVideo.RerenderFailed" = "Video yeniden oluşturulamadı: %@";
+"EZMusicVideo.AudioMissing" = "Orijinal parça artık bu cihazda olmadığı için bu video yeniden oluşturulamıyor.";
+"EZMusicVideo.ViewScene" = "Sahneyi tam ekran görüntüle";
+"EZMusicVideo.ReplacePromptPlaceholder" = "Bu şarkı sözü anı için yeni sahneyi açıklayın…";
+"EZMusicVideo.GeneratingScene" = "Yeni sahneniz oluşturuluyor…";
+"EZMusicVideo.SceneReplaced" = "Sahne değiştirildi. Videoyu değişikliklerinizle yeniden oluşturmak için Videoyu yeniden oluştur'a dokunun.";
 
 "EZTTSEdit.SaveEdits" = "Düzenlemeleri kaydet";
 "EZTTSEdit.SaveAsNew" = "Yeni olarak kaydet";

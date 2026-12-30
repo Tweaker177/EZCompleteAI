@@ -3088,6 +3088,25 @@
 "EZMusicVideo.ShareLog" = "分享場景日誌";
 "EZMusicVideo.RequestedByModel" = " -- 由模型請求";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix（附加到每個提示詞）: %@";
+"EZMusicVideo.Timeline" = "時間軸";
+"EZMusicVideo.Replace" = "取代";
+"EZMusicVideo.ReplaceScene" = "取代場景";
+"EZMusicVideo.ReplaceEverywhere" = "在此場景出現的每個位置都取代";
+"EZMusicVideo.FromGallery" = "從圖庫中選擇";
+"EZMusicVideo.FromFiles" = "從檔案中選擇";
+"EZMusicVideo.GenerateNewScene" = "產生新場景";
+"EZMusicVideo.Generate" = "產生";
+"EZMusicVideo.GenerateQuote" = "一個動畫 GIF 場景，以金幣計價。確切的金幣費用由伺服器在產生時設定。";
+"EZMusicVideo.SceneNumber" = "場景 %lu";
+"EZMusicVideo.Edited" = "已編輯";
+"EZMusicVideo.ReRender" = "重新算繪影片";
+"EZMusicVideo.ReRendering" = "正在重新算繪您的影片…";
+"EZMusicVideo.RerenderFailed" = "無法重新算繪影片：%@";
+"EZMusicVideo.AudioMissing" = "原始音軌已不在此裝置上，因此無法重新算繪此影片。";
+"EZMusicVideo.ViewScene" = "全螢幕檢視場景";
+"EZMusicVideo.ReplacePromptPlaceholder" = "描述這個歌詞時刻的新場景…";
+"EZMusicVideo.GeneratingScene" = "正在產生您的新場景…";
+"EZMusicVideo.SceneReplaced" = "場景已取代。點按「重新算繪影片」以使用您的變更重新製作影片。";
 
 "EZTTSEdit.SaveEdits" = "儲存編輯";
 "EZTTSEdit.SaveAsNew" = "另存為新檔案";

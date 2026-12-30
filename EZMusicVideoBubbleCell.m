@@ -12,6 +12,11 @@
 #import "EZEntitlementManager.h"
 #import <AVFoundation/AVFoundation.h>
 #import <AVKit/AVKit.h>
+#import "EZPhotoGalleryViewController.h"
+#import "EZMusicVideoRenderer.h"
+#import "helpers.h"
+#import <ImageIO/ImageIO.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 // ── Scene-log viewer ─────────────────────────────────────────────────
 // Readable rendering of the persisted input log: summary fields, every
@@ -32,29 +37,991 @@ static NSNumber *EZMVLogNumber(id value) {
     return [value isKindOfClass:[NSNumber class]] ? value : @0;
 }
 
+// ── Timeline editor support ──────────────────────────────────────────
+// The scene log doubles as a tangible timeline: every cut shows its
+// thumbnail, timing, and lyric, a cut's visual can be replaced from
+// the gallery, Files, or a fresh generation, and Re-render encodes
+// the edited timeline over the song audio. Handlers on the cell let
+// the chat layer own delivery, generation (model choice), and audio
+// resolution; everything visual lives here.
+
+typedef void (^EZMVRerenderHandler)(NSString *title, NSDictionary *inputLog,
+                                    NSString *videoPath, NSInteger durationSeconds);
+typedef void (^EZMVGenerateSceneHandler)(NSString *prompt, NSDictionary *inputLog,
+    void (^completion)(NSString * _Nullable path, NSString * _Nullable errorText));
+typedef void (^EZMVAudioResolver)(NSDictionary *inputLog,
+    void (^completion)(NSURL * _Nullable audioURL));
+
+static NSString *EZMVDocumentsDirectory(void) {
+    return NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,
+        NSUserDomainMask, YES).firstObject ?: @"";
+}
+
+/// Resolves a log path (root-relative below Documents, as persisted)
+/// to an existing absolute path, or nil when the file is gone. A
+/// stale absolute path from another install still resolves by
+/// basename in the gallery / attachments folders.
+static NSString * _Nullable EZMVResolveLogPath(NSString *path) {
+    if (![path isKindOfClass:[NSString class]] || !path.length) return nil;
+    NSFileManager *files = [NSFileManager defaultManager];
+    NSString *documents = EZMVDocumentsDirectory();
+    NSMutableArray<NSString *> *candidates = [NSMutableArray array];
+    if ([path hasPrefix:@"/"]) [candidates addObject:path];
+    NSString *relative = [path hasPrefix:@"/"] ? path.lastPathComponent : path;
+    [candidates addObject:[documents stringByAppendingPathComponent:relative]];
+    [candidates addObject:[EZPhotoGalleryDirectory()
+        stringByAppendingPathComponent:path.lastPathComponent]];
+    [candidates addObject:[[documents stringByAppendingPathComponent:@"EZAttachments"]
+        stringByAppendingPathComponent:path.lastPathComponent]];
+    for (NSString *candidate in candidates) {
+        BOOL isDirectory = NO;
+        if ([files fileExistsAtPath:candidate isDirectory:&isDirectory] &&
+            !isDirectory) return candidate;
+    }
+    return nil;
+}
+
+/// Log-path form for an absolute path: root-relative below Documents
+/// when possible, else EZPhotoGallery/<basename> (the same identity
+/// the create_music_video log persists).
+static NSString *EZMVLogPathForAbsolutePath(NSString *absolutePath) {
+    NSString *standard = absolutePath.stringByStandardizingPath ?: @"";
+    NSString *documents = EZMVDocumentsDirectory().stringByStandardizingPath;
+    NSString *prefix = [documents stringByAppendingString:@"/"];
+    if (documents.length && [standard hasPrefix:prefix]) {
+        return [standard substringFromIndex:prefix.length];
+    }
+    return [NSString stringWithFormat:@"EZPhotoGallery/%@",
+        standard.lastPathComponent ?: @""];
+}
+
+static BOOL EZMVIsVideoPath(NSString *path) {
+    return [@[@"mp4", @"mov", @"m4v", @"avi", @"webm"]
+        containsObject:path.pathExtension.lowercaseString ?: @""];
+}
+
+static BOOL EZMVIsGIFPath(NSString *path) {
+    return [path.pathExtension.lowercaseString isEqualToString:@"gif"] ||
+        EZFileIsAnimatedGIF(path);
+}
+
+static NSString *EZMVFormatTime(double seconds) {
+    if (!isfinite(seconds) || seconds < 0) seconds = 0;
+    NSInteger total = (NSInteger)llround(seconds);
+    return [NSString stringWithFormat:@"%ld:%02ld",
+        (long)(total / 60), (long)(total % 60)];
+}
+
+static double EZMVEntryDouble(NSDictionary *entry, NSString *key, double fallback) {
+    id value = entry[key];
+    return [value isKindOfClass:[NSNumber class]] ? [value doubleValue] : fallback;
+}
+
+// Thumbnails are cached by path + modification time so a replaced
+// file never serves the old cut's frame, and decoded off-main:
+// ImageIO first frame for stills/GIFs (downsampled), an
+// AVAssetImageGenerator frame for video.
+static NSCache<NSString *, UIImage *> *EZMVThumbnailCache(void) {
+    static NSCache *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        cache = [[NSCache alloc] init];
+        cache.countLimit = 240;
+    });
+    return cache;
+}
+
+static NSString *EZMVThumbnailKey(NSString *path, double videoTime) {
+    NSDate *modified = [[NSFileManager defaultManager]
+        attributesOfItemAtPath:path error:nil][NSFileModificationDate];
+    return [NSString stringWithFormat:@"%@|%f|%.1f", path,
+        modified.timeIntervalSince1970, EZMVIsVideoPath(path) ? videoTime : 0];
+}
+
+static UIImage * _Nullable EZMVDecodeThumbnail(NSString *path, double videoTime) {
+    if (EZMVIsVideoPath(path)) {
+        AVURLAsset *asset = [AVURLAsset URLAssetWithURL:
+            [NSURL fileURLWithPath:path] options:nil];
+        AVAssetImageGenerator *generator =
+            [[AVAssetImageGenerator alloc] initWithAsset:asset];
+        generator.appliesPreferredTrackTransform = YES;
+        generator.maximumSize = CGSizeMake(216, 216);
+        generator.requestedTimeToleranceBefore = CMTimeMakeWithSeconds(1, 600);
+        generator.requestedTimeToleranceAfter = CMTimeMakeWithSeconds(1, 600);
+        double at = MAX(0, videoTime);
+        Float64 duration = CMTimeGetSeconds(asset.duration);
+        if (isfinite(duration) && duration > 0) at = MIN(at, MAX(0, duration - 0.05));
+        CGImageRef frame = [generator
+            copyCGImageAtTime:CMTimeMakeWithSeconds(at, 600)
+                   actualTime:nil error:nil];
+        UIImage *image = frame ? [UIImage imageWithCGImage:frame] : nil;
+        if (frame) CGImageRelease(frame);
+        return image;
+    }
+    CGImageSourceRef source = CGImageSourceCreateWithURL(
+        (__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+    if (!source) return nil;
+    NSDictionary *options = @{
+        (NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+        (NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
+        (NSString *)kCGImageSourceThumbnailMaxPixelSize: @216,
+    };
+    CGImageRef frame = CGImageSourceCreateThumbnailAtIndex(source, 0,
+        (__bridge CFDictionaryRef)options);
+    CFRelease(source);
+    UIImage *image = frame ? [UIImage imageWithCGImage:frame] : nil;
+    if (frame) CGImageRelease(frame);
+    return image;
+}
+
+/// Calls completion on the main queue with the thumbnail (or nil).
+/// The token identifies this exact file version so a reused row can
+/// drop a late result for a cut it no longer shows.
+static void EZMVLoadThumbnail(NSString *path, double videoTime,
+                              void (^completion)(UIImage * _Nullable image,
+                                                 NSString *token)) {
+    NSString *token = EZMVThumbnailKey(path, videoTime);
+    UIImage *cached = [EZMVThumbnailCache() objectForKey:token];
+    if (cached) {
+        dispatch_async(dispatch_get_main_queue(), ^{ completion(cached, token); });
+        return;
+    }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        UIImage *image = EZMVDecodeThumbnail(path, videoTime);
+        if (image) [EZMVThumbnailCache() setObject:image forKey:token];
+        dispatch_async(dispatch_get_main_queue(), ^{ completion(image, token); });
+    });
+}
+
+/// Full-size animated image for a GIF: authored frame delays summed
+/// into the loop duration. Very long GIFs are sampled evenly to at
+/// most 120 decoded frames (downsampled to 1024px) so one scene
+/// cannot stack up gigabytes; ordinary GIFs play frame-exact.
+static UIImage * _Nullable EZMVAnimatedGIFImage(NSString *path) {
+    CGImageSourceRef source = CGImageSourceCreateWithURL(
+        (__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+    if (!source) return nil;
+    size_t count = CGImageSourceGetCount(source);
+    if (count <= 1) {
+        CFRelease(source);
+        return EZImageFromFilePathWithMaxDimension(path, 2048);
+    }
+    double totalDelay = 0;
+    for (size_t i = 0; i < count; i++) {
+        NSDictionary *properties = (__bridge_transfer NSDictionary *)
+            CGImageSourceCopyPropertiesAtIndex(source, i, NULL);
+        NSDictionary *gif = properties[(NSString *)kCGImagePropertyGIFDictionary];
+        NSNumber *delay = gif[(NSString *)kCGImagePropertyGIFUnclampedDelayTime]
+            ?: gif[(NSString *)kCGImagePropertyGIFDelayTime];
+        double seconds = delay ? delay.doubleValue : 0.1;
+        totalDelay += seconds > 0.001 ? seconds : 0.1;
+    }
+    size_t stride = count > 120 ? (count + 119) / 120 : 1;
+    NSDictionary *options = @{
+        (NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+        (NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
+        (NSString *)kCGImageSourceThumbnailMaxPixelSize: @1024,
+    };
+    NSMutableArray<UIImage *> *frames = [NSMutableArray array];
+    for (size_t i = 0; i < count; i += stride) {
+        CGImageRef frame = CGImageSourceCreateThumbnailAtIndex(source, i,
+            (__bridge CFDictionaryRef)options);
+        if (frame) {
+            [frames addObject:[UIImage imageWithCGImage:frame]];
+            CGImageRelease(frame);
+        }
+    }
+    CFRelease(source);
+    if (!frames.count) return nil;
+    if (frames.count == 1) return frames.firstObject;
+    return [UIImage animatedImageWithImages:frames
+                                   duration:MAX(totalDelay, 0.1)];
+}
+
+static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:title forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont boldSystemFontOfSize:16];
+    button.titleLabel.textAlignment = NSTextAlignmentCenter;
+    button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+    button.layer.cornerRadius = 12;
+    button.clipsToBounds = YES;
+    if (filled) {
+        [button setBackgroundImage:[EZTheme primaryGradientImage]
+                          forState:UIControlStateNormal];
+        [button setTitleColor:[EZTheme userBubbleTextColor]
+                     forState:UIControlStateNormal];
+    } else {
+        button.backgroundColor = [EZTheme cardColor];
+        [button setTitleColor:[EZTheme goldColor]
+                     forState:UIControlStateNormal];
+        button.layer.borderColor = [EZTheme hairlineColor].CGColor;
+        button.layer.borderWidth = 1;
+    }
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    return button;
+}
+
+// ── Full-scene viewer ────────────────────────────────────────────────
+// Tap a timeline thumbnail: stills and GIFs (animated) open here in
+// the app's own styled viewer with pinch zoom; video cuts play in
+// AVPlayerViewController instead.
+
+@interface EZMusicVideoSceneViewerViewController : UIViewController <UIScrollViewDelegate>
+- (instancetype)initWithPath:(NSString *)path title:(NSString *)title;
+@end
+
+@implementation EZMusicVideoSceneViewerViewController {
+    NSString *_path;
+    NSString *_sceneTitle;
+    UIScrollView *_scrollView;
+    UIImageView *_imageView;
+    UIActivityIndicatorView *_spinner;
+    UILabel *_missingLabel;
+}
+
+- (instancetype)initWithPath:(NSString *)path title:(NSString *)title {
+    self = [super initWithNibName:nil bundle:nil];
+    if (!self) return nil;
+    _path = [path copy] ?: @"";
+    _sceneTitle = [title copy] ?: @"";
+    self.modalPresentationStyle = UIModalPresentationPageSheet;
+    return self;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [EZTheme backgroundColor];
+
+    UIButton *closeButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [closeButton setTitle:NSLocalizedString(@"EZNav.Close", nil)
+                 forState:UIControlStateNormal];
+    [closeButton setTitleColor:[EZTheme goldColor]
+                      forState:UIControlStateNormal];
+    closeButton.titleLabel.font = [UIFont boldSystemFontOfSize:16];
+    closeButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [closeButton addTarget:self action:@selector(closeTapped)
+          forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:closeButton];
+
+    UILabel *titleLabel = [[UILabel alloc] init];
+    titleLabel.text = _sceneTitle;
+    titleLabel.font = [UIFont boldSystemFontOfSize:20];
+    titleLabel.textColor = [EZTheme primaryTextColor];
+    titleLabel.textAlignment = NSTextAlignmentCenter;
+    titleLabel.numberOfLines = 0;
+    titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:titleLabel];
+
+    _scrollView = [[UIScrollView alloc] init];
+    _scrollView.minimumZoomScale = 1;
+    _scrollView.maximumZoomScale = 4;
+    _scrollView.delegate = self;
+    _scrollView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:_scrollView];
+
+    _imageView = [[UIImageView alloc] init];
+    _imageView.contentMode = UIViewContentModeScaleAspectFit;
+    [_scrollView addSubview:_imageView];
+
+    _spinner = [[UIActivityIndicatorView alloc]
+        initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    _spinner.color = [EZTheme goldColor];
+    _spinner.hidesWhenStopped = YES;
+    _spinner.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:_spinner];
+
+    _missingLabel = [[UILabel alloc] init];
+    _missingLabel.text = NSLocalizedString(@"EZMusicVideo.FileMissing", nil);
+    _missingLabel.font = [UIFont systemFontOfSize:16];
+    _missingLabel.textColor = [EZTheme secondaryTextColor];
+    _missingLabel.textAlignment = NSTextAlignmentCenter;
+    _missingLabel.numberOfLines = 0;
+    _missingLabel.hidden = YES;
+    _missingLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:_missingLabel];
+
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [closeButton.topAnchor constraintEqualToAnchor:safe.topAnchor constant:8],
+        [closeButton.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
+        [closeButton.heightAnchor constraintEqualToConstant:40],
+
+        [titleLabel.topAnchor constraintEqualToAnchor:closeButton.bottomAnchor constant:4],
+        [titleLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
+        [titleLabel.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
+
+        [_scrollView.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:12],
+        [_scrollView.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
+        [_scrollView.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
+        [_scrollView.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-16],
+
+        [_spinner.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [_spinner.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
+
+        [_missingLabel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [_missingLabel.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
+        [_missingLabel.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:32],
+        [_missingLabel.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor constant:-32],
+    ]];
+
+    NSString *path = _path;
+    if (!path.length ||
+        ![[NSFileManager defaultManager] fileExistsAtPath:path]) {
+        _missingLabel.hidden = NO;
+        return;
+    }
+    [_spinner startAnimating];
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        UIImage *image = EZMVIsGIFPath(path)
+            ? EZMVAnimatedGIFImage(path)
+            : EZImageFromFilePathWithMaxDimension(path, 2048);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            [strongSelf->_spinner stopAnimating];
+            strongSelf->_imageView.image = image;
+            strongSelf->_missingLabel.hidden = image != nil;
+            [strongSelf.view setNeedsLayout];
+        });
+    });
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    if (_scrollView.zoomScale <= 1.001) {
+        _imageView.frame = _scrollView.bounds;
+        _scrollView.contentSize = _scrollView.bounds.size;
+    }
+}
+
+- (UIView *)viewForZoomingInScrollView:(UIScrollView *)scrollView {
+    return _imageView;
+}
+
+- (void)closeTapped {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+@end
+
+// ── Replace-scene sheet ──────────────────────────────────────────────
+// Styled card sheet (never a stock action sheet): pick an existing
+// visual from the gallery or Files, or generate a new scene from a
+// prompt. Gallery/Files presentation is handed back to the log
+// viewer so this sheet is fully dismissed before the picker opens;
+// generation runs inline here with its quote and progress state.
+
+@interface EZMusicVideoReplaceSheetViewController : UIViewController <UITextViewDelegate>
+@property (nonatomic, copy) void (^onReplacePath)(NSString *path, BOOL everywhere);
+@property (nonatomic, copy) void (^onChooseGallery)(BOOL everywhere);
+@property (nonatomic, copy) void (^onChooseFiles)(BOOL everywhere);
+- (instancetype)initWithSceneTitle:(NSString *)sceneTitle
+                             lyric:(NSString *)lyric
+                          inputLog:(NSDictionary *)inputLog
+                   generateHandler:(EZMVGenerateSceneHandler)generateHandler;
+@end
+
+@implementation EZMusicVideoReplaceSheetViewController {
+    NSString *_sceneTitle;
+    NSString *_lyric;
+    NSDictionary *_inputLog;
+    EZMVGenerateSceneHandler _generateHandler;
+    UISwitch *_everywhereSwitch;
+    UIView *_generateSection;
+    UITextView *_promptView;
+    UIButton *_generateButton;
+    UIActivityIndicatorView *_spinner;
+    UILabel *_errorLabel;
+    NSMutableArray<UIButton *> *_optionButtons;
+    BOOL _generating;
+}
+
+- (instancetype)initWithSceneTitle:(NSString *)sceneTitle
+                             lyric:(NSString *)lyric
+                          inputLog:(NSDictionary *)inputLog
+                   generateHandler:(EZMVGenerateSceneHandler)generateHandler {
+    self = [super initWithNibName:nil bundle:nil];
+    if (!self) return nil;
+    _sceneTitle = [sceneTitle copy] ?: @"";
+    _lyric = [lyric copy] ?: @"";
+    _inputLog = [inputLog copy] ?: @{};
+    _generateHandler = [generateHandler copy];
+    _optionButtons = [NSMutableArray array];
+    self.modalPresentationStyle = UIModalPresentationPageSheet;
+    if (@available(iOS 15, *)) {
+        UISheetPresentationController *sheet = self.sheetPresentationController;
+        sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent,
+                          UISheetPresentationControllerDetent.largeDetent];
+        sheet.prefersGrabberVisible = YES;
+    }
+    return self;
+}
+
+- (UIButton *)optionButtonWithTitle:(NSString *)title action:(SEL)action {
+    UIButton *button = EZMVGoldButton(title, NO);
+    [button addTarget:self action:action
+     forControlEvents:UIControlEventTouchUpInside];
+    [button.heightAnchor constraintEqualToConstant:52].active = YES;
+    [_optionButtons addObject:button];
+    return button;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [EZTheme backgroundColor];
+
+    UIScrollView *scrollView = [[UIScrollView alloc] init];
+    scrollView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:scrollView];
+
+    UIStackView *stack = [[UIStackView alloc] init];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 12;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [scrollView addSubview:stack];
+
+    UILabel *titleLabel = [[UILabel alloc] init];
+    titleLabel.text = [NSString stringWithFormat:@"%@ — %@",
+        NSLocalizedString(@"EZMusicVideo.Replace", nil), _sceneTitle];
+    titleLabel.font = [UIFont boldSystemFontOfSize:22];
+    titleLabel.textColor = [EZTheme primaryTextColor];
+    titleLabel.textAlignment = NSTextAlignmentCenter;
+    titleLabel.numberOfLines = 0;
+    [stack addArrangedSubview:titleLabel];
+
+    if (_lyric.length) {
+        UILabel *lyricLabel = [[UILabel alloc] init];
+        lyricLabel.text = _lyric;
+        lyricLabel.font = [UIFont italicSystemFontOfSize:15];
+        lyricLabel.textColor = [EZTheme secondaryTextColor];
+        lyricLabel.textAlignment = NSTextAlignmentCenter;
+        lyricLabel.numberOfLines = 0;
+        [stack addArrangedSubview:lyricLabel];
+    }
+
+    [stack addArrangedSubview:[self
+        optionButtonWithTitle:NSLocalizedString(@"EZMusicVideo.FromGallery", nil)
+                       action:@selector(galleryTapped)]];
+    [stack addArrangedSubview:[self
+        optionButtonWithTitle:NSLocalizedString(@"EZMusicVideo.FromFiles", nil)
+                       action:@selector(filesTapped)]];
+    if (_generateHandler) {
+        [stack addArrangedSubview:[self
+            optionButtonWithTitle:NSLocalizedString(@"EZMusicVideo.GenerateNewScene", nil)
+                           action:@selector(generateSectionTapped)]];
+    }
+
+    // Generate section, revealed in place: prompt, quote, Generate.
+    _generateSection = [[UIView alloc] init];
+    _generateSection.hidden = YES;
+    _generateSection.translatesAutoresizingMaskIntoConstraints = NO;
+    UIStackView *generateStack = [[UIStackView alloc] init];
+    generateStack.axis = UILayoutConstraintAxisVertical;
+    generateStack.spacing = 10;
+    generateStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [_generateSection addSubview:generateStack];
+    [generateStack.topAnchor constraintEqualToAnchor:_generateSection.topAnchor].active = YES;
+    [generateStack.leadingAnchor constraintEqualToAnchor:_generateSection.leadingAnchor].active = YES;
+    [generateStack.trailingAnchor constraintEqualToAnchor:_generateSection.trailingAnchor].active = YES;
+    [generateStack.bottomAnchor constraintEqualToAnchor:_generateSection.bottomAnchor].active = YES;
+
+    _promptView = [[UITextView alloc] init];
+    _promptView.text = _lyric;
+    _promptView.font = [UIFont systemFontOfSize:16];
+    _promptView.textColor = [EZTheme primaryTextColor];
+    _promptView.backgroundColor = [EZTheme cardColor];
+    _promptView.layer.cornerRadius = 12;
+    _promptView.layer.borderColor = [EZTheme hairlineColor].CGColor;
+    _promptView.layer.borderWidth = 1;
+    _promptView.textContainerInset = UIEdgeInsetsMake(10, 10, 10, 10);
+    _promptView.delegate = self;
+    _promptView.translatesAutoresizingMaskIntoConstraints = NO;
+    [_promptView.heightAnchor constraintEqualToConstant:110].active = YES;
+    UIToolbar *keyboardBar = [[UIToolbar alloc]
+        initWithFrame:CGRectMake(0, 0, 0, 44)];
+    UIBarButtonItem *flex = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace
+                             target:nil action:nil];
+    UIBarButtonItem *done = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+                             target:self action:@selector(keyboardDoneTapped)];
+    keyboardBar.items = @[flex, done];
+    _promptView.inputAccessoryView = keyboardBar;
+    [generateStack addArrangedSubview:_promptView];
+
+    UILabel *quoteLabel = [[UILabel alloc] init];
+    quoteLabel.text = NSLocalizedString(@"EZMusicVideo.GenerateQuote", nil);
+    quoteLabel.font = [UIFont systemFontOfSize:14];
+    quoteLabel.textColor = [EZTheme secondaryTextColor];
+    quoteLabel.textAlignment = NSTextAlignmentCenter;
+    quoteLabel.numberOfLines = 0;
+    [generateStack addArrangedSubview:quoteLabel];
+
+    _generateButton = EZMVGoldButton(
+        NSLocalizedString(@"EZMusicVideo.Generate", nil), YES);
+    [_generateButton addTarget:self action:@selector(generateTapped)
+              forControlEvents:UIControlEventTouchUpInside];
+    [_generateButton.heightAnchor constraintEqualToConstant:52].active = YES;
+    [generateStack addArrangedSubview:_generateButton];
+
+    _spinner = [[UIActivityIndicatorView alloc]
+        initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    _spinner.color = [EZTheme goldColor];
+    _spinner.hidesWhenStopped = YES;
+    _spinner.translatesAutoresizingMaskIntoConstraints = NO;
+    [generateStack addArrangedSubview:_spinner];
+
+    _errorLabel = [[UILabel alloc] init];
+    _errorLabel.font = [UIFont systemFontOfSize:14];
+    _errorLabel.textColor = [UIColor colorWithRed:1 green:0.45 blue:0.4 alpha:1];
+    _errorLabel.textAlignment = NSTextAlignmentCenter;
+    _errorLabel.numberOfLines = 0;
+    _errorLabel.hidden = YES;
+    [generateStack addArrangedSubview:_errorLabel];
+
+    [stack addArrangedSubview:_generateSection];
+
+    // Replace-everywhere toggle: off by default, so a replacement
+    // touches only this cut unless the user asks for every repeat.
+    UIView *everywhereRow = [[UIView alloc] init];
+    everywhereRow.translatesAutoresizingMaskIntoConstraints = NO;
+    UILabel *everywhereLabel = [[UILabel alloc] init];
+    everywhereLabel.text =
+        NSLocalizedString(@"EZMusicVideo.ReplaceEverywhere", nil);
+    everywhereLabel.font = [UIFont systemFontOfSize:15];
+    everywhereLabel.textColor = [EZTheme primaryTextColor];
+    everywhereLabel.numberOfLines = 0;
+    everywhereLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [everywhereRow addSubview:everywhereLabel];
+    _everywhereSwitch = [[UISwitch alloc] init];
+    _everywhereSwitch.on = NO;
+    _everywhereSwitch.onTintColor = [EZTheme goldColor];
+    _everywhereSwitch.translatesAutoresizingMaskIntoConstraints = NO;
+    [everywhereRow addSubview:_everywhereSwitch];
+    [NSLayoutConstraint activateConstraints:@[
+        [everywhereLabel.leadingAnchor constraintEqualToAnchor:everywhereRow.leadingAnchor],
+        [everywhereLabel.topAnchor constraintEqualToAnchor:everywhereRow.topAnchor constant:6],
+        [everywhereLabel.bottomAnchor constraintEqualToAnchor:everywhereRow.bottomAnchor constant:-6],
+        [everywhereLabel.trailingAnchor constraintEqualToAnchor:_everywhereSwitch.leadingAnchor constant:-12],
+        [_everywhereSwitch.trailingAnchor constraintEqualToAnchor:everywhereRow.trailingAnchor],
+        [_everywhereSwitch.centerYAnchor constraintEqualToAnchor:everywhereRow.centerYAnchor],
+    ]];
+    [stack addArrangedSubview:everywhereRow];
+
+    UIButton *cancelButton = EZMVGoldButton(
+        NSLocalizedString(@"EZMusic.Action.Cancel", nil), NO);
+    [cancelButton setTitleColor:[EZTheme secondaryTextColor]
+                       forState:UIControlStateNormal];
+    [cancelButton addTarget:self action:@selector(cancelTapped)
+           forControlEvents:UIControlEventTouchUpInside];
+    [cancelButton.heightAnchor constraintEqualToConstant:52].active = YES;
+    [_optionButtons addObject:cancelButton];
+    [stack addArrangedSubview:cancelButton];
+
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [scrollView.topAnchor constraintEqualToAnchor:safe.topAnchor],
+        [scrollView.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
+        [scrollView.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor],
+        [scrollView.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor],
+
+        [stack.topAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.topAnchor constant:20],
+        [stack.leadingAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.leadingAnchor constant:20],
+        [stack.trailingAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.trailingAnchor constant:-20],
+        [stack.bottomAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.bottomAnchor constant:-20],
+        [stack.widthAnchor constraintEqualToAnchor:scrollView.frameLayoutGuide.widthAnchor constant:-40],
+    ]];
+    [self updateGenerateButton];
+}
+
+- (void)updateGenerateButton {
+    NSString *prompt = [_promptView.text stringByTrimmingCharactersInSet:
+        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    _generateButton.enabled = prompt.length > 0 && !_generating;
+    _generateButton.alpha = _generateButton.enabled ? 1 : 0.45;
+}
+
+- (void)textViewDidChange:(UITextView *)textView {
+    [self updateGenerateButton];
+}
+
+- (void)keyboardDoneTapped {
+    [self.view endEditing:YES];
+}
+
+- (void)setGenerating:(BOOL)generating {
+    _generating = generating;
+    if (generating) [_spinner startAnimating];
+    else [_spinner stopAnimating];
+    for (UIButton *button in _optionButtons) {
+        button.enabled = !generating;
+        button.alpha = generating ? 0.45 : 1;
+    }
+    _everywhereSwitch.enabled = !generating;
+    _promptView.editable = !generating;
+    self.modalInPresentation = generating;
+    [self updateGenerateButton];
+}
+
+- (void)galleryTapped {
+    BOOL everywhere = _everywhereSwitch.on;
+    void (^choose)(BOOL) = self.onChooseGallery;
+    [self dismissViewControllerAnimated:YES completion:^{
+        if (choose) choose(everywhere);
+    }];
+}
+
+- (void)filesTapped {
+    BOOL everywhere = _everywhereSwitch.on;
+    void (^choose)(BOOL) = self.onChooseFiles;
+    [self dismissViewControllerAnimated:YES completion:^{
+        if (choose) choose(everywhere);
+    }];
+}
+
+- (void)generateSectionTapped {
+    _generateSection.hidden = NO;
+    if (@available(iOS 15, *)) {
+        [self.sheetPresentationController animateChanges:^{
+            self.sheetPresentationController.selectedDetentIdentifier =
+                UISheetPresentationControllerDetentIdentifierLarge;
+        }];
+    }
+    [_promptView becomeFirstResponder];
+}
+
+- (void)generateTapped {
+    if (_generating || !_generateHandler) return;
+    NSString *prompt = [_promptView.text stringByTrimmingCharactersInSet:
+        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (!prompt.length) return;
+    [self.view endEditing:YES];
+    _errorLabel.hidden = YES;
+    [self setGenerating:YES];
+    BOOL everywhere = _everywhereSwitch.on;
+    __weak typeof(self) weakSelf = self;
+    // Exactly the typed prompt: suffix and model choice belong to
+    // the handler, which knows the generation settings.
+    _generateHandler(prompt, _inputLog,
+        ^(NSString * _Nullable path, NSString * _Nullable errorText) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            [strongSelf setGenerating:NO];
+            if (path.length) {
+                void (^replace)(NSString *, BOOL) = strongSelf.onReplacePath;
+                [strongSelf dismissViewControllerAnimated:YES completion:^{
+                    if (replace) replace(path, everywhere);
+                }];
+            } else {
+                strongSelf->_errorLabel.text = errorText.length ? errorText
+                    : NSLocalizedString(@"EZMusicVideo.GenerateQuote", nil);
+                strongSelf->_errorLabel.hidden = NO;
+            }
+        });
+    });
+}
+
+- (void)cancelTapped {
+    if (_generating) return;
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+@end
+
+// ── Timeline row ─────────────────────────────────────────────────────
+// One cut: 72×72 thumbnail, scene number + time range, the lyric it
+// illustrates (full text, never shrunk to fit), and its own Replace
+// button. Edited cuts carry a gold badge; a missing file dims the
+// thumbnail and says so.
+
+@interface EZMusicVideoTimelineCell : UITableViewCell
+- (void)configureWithIndex:(NSUInteger)index
+                     title:(NSString *)title
+                     lyric:(NSString *)lyric
+                    edited:(BOOL)edited
+              resolvedPath:(NSString * _Nullable)resolvedPath
+             thumbnailTime:(double)thumbnailTime
+            replaceHandler:(void (^)(NSUInteger index))replaceHandler;
+@end
+
+@implementation EZMusicVideoTimelineCell {
+    UIImageView *_thumbnailView;
+    UILabel *_titleLabel;
+    UILabel *_statusLabel;
+    UILabel *_lyricLabel;
+    UIButton *_replaceButton;
+    NSUInteger _index;
+    NSString *_thumbnailToken;
+    void (^_replaceHandler)(NSUInteger index);
+}
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style
+              reuseIdentifier:(NSString *)reuseIdentifier {
+    self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
+    if (!self) return nil;
+    self.backgroundColor = [UIColor clearColor];
+    self.selectionStyle = UITableViewCellSelectionStyleNone;
+
+    UIView *card = [[UIView alloc] init];
+    card.backgroundColor = [EZTheme cardColor];
+    card.layer.cornerRadius = 12;
+    card.layer.borderColor = [EZTheme hairlineColor].CGColor;
+    card.layer.borderWidth = 1;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.contentView addSubview:card];
+
+    _thumbnailView = [[UIImageView alloc] init];
+    _thumbnailView.contentMode = UIViewContentModeScaleAspectFill;
+    _thumbnailView.clipsToBounds = YES;
+    _thumbnailView.layer.cornerRadius = 8;
+    _thumbnailView.backgroundColor = [EZTheme backgroundColor];
+    _thumbnailView.tintColor = [EZTheme secondaryTextColor];
+    _thumbnailView.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:_thumbnailView];
+
+    _titleLabel = [[UILabel alloc] init];
+    _titleLabel.font = [UIFont boldSystemFontOfSize:15];
+    _titleLabel.textColor = [EZTheme primaryTextColor];
+    _titleLabel.numberOfLines = 0;
+    _titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+
+    _statusLabel = [[UILabel alloc] init];
+    _statusLabel.font = [UIFont boldSystemFontOfSize:12];
+    _statusLabel.textColor = [EZTheme goldColor];
+    _statusLabel.numberOfLines = 0;
+    _statusLabel.translatesAutoresizingMaskIntoConstraints = NO;
+
+    _lyricLabel = [[UILabel alloc] init];
+    _lyricLabel.font = [UIFont systemFontOfSize:14];
+    _lyricLabel.textColor = [EZTheme secondaryTextColor];
+    _lyricLabel.numberOfLines = 0;
+    _lyricLabel.translatesAutoresizingMaskIntoConstraints = NO;
+
+    UIStackView *labels = [[UIStackView alloc]
+        initWithArrangedSubviews:@[_titleLabel, _statusLabel, _lyricLabel]];
+    labels.axis = UILayoutConstraintAxisVertical;
+    labels.spacing = 3;
+    labels.alignment = UIStackViewAlignmentFill;
+    labels.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:labels];
+
+    _replaceButton = EZMVGoldButton(
+        NSLocalizedString(@"EZMusicVideo.Replace", nil), NO);
+    _replaceButton.titleLabel.font = [UIFont boldSystemFontOfSize:14];
+    [_replaceButton addTarget:self action:@selector(replaceTapped)
+             forControlEvents:UIControlEventTouchUpInside];
+    [card addSubview:_replaceButton];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [card.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:5],
+        [card.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-5],
+        [card.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor constant:16],
+        [card.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor constant:-16],
+
+        [_thumbnailView.topAnchor constraintEqualToAnchor:card.topAnchor constant:12],
+        [_thumbnailView.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
+        [_thumbnailView.widthAnchor constraintEqualToConstant:72],
+        [_thumbnailView.heightAnchor constraintEqualToConstant:72],
+        [_thumbnailView.bottomAnchor constraintLessThanOrEqualToAnchor:card.bottomAnchor constant:-12],
+
+        [labels.topAnchor constraintEqualToAnchor:card.topAnchor constant:12],
+        [labels.leadingAnchor constraintEqualToAnchor:_thumbnailView.trailingAnchor constant:12],
+        [labels.trailingAnchor constraintEqualToAnchor:_replaceButton.leadingAnchor constant:-10],
+        [labels.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12],
+
+        [_replaceButton.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-12],
+        [_replaceButton.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
+        [_replaceButton.widthAnchor constraintGreaterThanOrEqualToConstant:84],
+        [_replaceButton.heightAnchor constraintEqualToConstant:40],
+    ]];
+    return self;
+}
+
+- (void)configureWithIndex:(NSUInteger)index
+                     title:(NSString *)title
+                     lyric:(NSString *)lyric
+                    edited:(BOOL)edited
+              resolvedPath:(NSString * _Nullable)resolvedPath
+             thumbnailTime:(double)thumbnailTime
+            replaceHandler:(void (^)(NSUInteger index))replaceHandler {
+    _index = index;
+    _replaceHandler = [replaceHandler copy];
+    _titleLabel.text = title;
+    _lyricLabel.text = lyric;
+    _lyricLabel.hidden = !lyric.length;
+
+    NSMutableArray<NSString *> *status = [NSMutableArray array];
+    if (edited) {
+        [status addObject:NSLocalizedString(@"EZMusicVideo.Edited", nil)];
+    }
+    if (!resolvedPath) {
+        [status addObject:NSLocalizedString(@"EZMusicVideo.FileMissing", nil)];
+    }
+    _statusLabel.text = [status componentsJoinedByString:@" • "];
+    _statusLabel.hidden = !status.count;
+    _statusLabel.textColor = resolvedPath
+        ? [EZTheme goldColor]
+        : [UIColor colorWithRed:1 green:0.45 blue:0.4 alpha:1];
+
+    _thumbnailView.image = [UIImage systemImageNamed:@"photo"];
+    _thumbnailView.contentMode = UIViewContentModeCenter;
+    _thumbnailView.alpha = resolvedPath ? 1 : 0.35;
+    _thumbnailToken = resolvedPath
+        ? EZMVThumbnailKey(resolvedPath, thumbnailTime) : nil;
+    if (!resolvedPath) return;
+    __weak typeof(self) weakSelf = self;
+    EZMVLoadThumbnail(resolvedPath, thumbnailTime,
+        ^(UIImage * _Nullable image, NSString *token) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || !image) return;
+        // A reused row may already show a different cut (or this
+        // cut's replacement); only the exact file version this
+        // configuration asked for may land.
+        if (![strongSelf->_thumbnailToken isEqualToString:token]) return;
+        strongSelf->_thumbnailView.contentMode = UIViewContentModeScaleAspectFill;
+        strongSelf->_thumbnailView.image = image;
+    });
+}
+
+- (void)replaceTapped {
+    if (_replaceHandler) _replaceHandler(_index);
+}
+
+@end
+
 @interface EZMusicVideoLogViewController : UIViewController
-- (instancetype)initWithTitle:(NSString *)title inputLog:(NSDictionary *)inputLog;
+    <UITableViewDataSource, UITableViewDelegate,
+     UIDocumentPickerDelegate>
+- (instancetype)initWithTitle:(NSString *)title
+                    videoPath:(NSString *)videoPath
+                     inputLog:(NSDictionary *)inputLog
+              rerenderHandler:(EZMVRerenderHandler)rerenderHandler
+              generateHandler:(EZMVGenerateSceneHandler)generateHandler
+                audioResolver:(EZMVAudioResolver)audioResolver;
 @end
 
 @implementation EZMusicVideoLogViewController {
     NSString *_videoTitle;
+    NSString *_videoPath;
     NSDictionary *_inputLog;
+    EZMVRerenderHandler _rerenderHandler;
+    EZMVGenerateSceneHandler _generateHandler;
+    EZMVAudioResolver _audioResolver;
     NSString *_logText;
     UITextView *_textView;
     UIButton *_copyButton;
     UIButton *_shareButton;
+    UISegmentedControl *_segmentedControl;
+    UITableView *_tableView;
+    UIView *_bottomBar;
+    UIButton *_rerenderButton;
+    UILabel *_errorLabel;
+    UIView *_progressOverlay;
+    NSLayoutConstraint *_contentBottomToBar;
+    NSLayoutConstraint *_contentBottomToSafe;
+    // Editable timeline: mutable copies of the log's entries (or a
+    // uniform fallback built from its sources). Edits replace the
+    // path only; timing, lyric, captions, and source ranges ride
+    // along untouched.
+    NSMutableArray<NSMutableDictionary *> *_cuts;
+    NSMutableSet<NSNumber *> *_editedIndexes;
+    NSMutableArray<NSDictionary *> *_sceneEdits;
+    BOOL _dirty;
+    BOOL _rendering;
+    NSUInteger _pendingReplaceIndex;
+    BOOL _pendingEverywhere;
 }
 
-- (instancetype)initWithTitle:(NSString *)title inputLog:(NSDictionary *)inputLog {
+- (instancetype)initWithTitle:(NSString *)title
+                    videoPath:(NSString *)videoPath
+                     inputLog:(NSDictionary *)inputLog
+              rerenderHandler:(EZMVRerenderHandler)rerenderHandler
+              generateHandler:(EZMVGenerateSceneHandler)generateHandler
+                audioResolver:(EZMVAudioResolver)audioResolver {
     self = [super initWithNibName:nil bundle:nil];
     if (!self) return nil;
     _videoTitle = [title copy] ?: @"";
+    _videoPath = [videoPath copy] ?: @"";
     _inputLog = [inputLog copy] ?: @{};
+    _rerenderHandler = [rerenderHandler copy];
+    _generateHandler = [generateHandler copy];
+    _audioResolver = [audioResolver copy];
+    _editedIndexes = [NSMutableSet set];
+    _sceneEdits = [NSMutableArray array];
+    _cuts = [self buildCutsFromInputLog:_inputLog];
     // The log text can run to hundreds of prompts plus a JSON copy
     // of the whole log; building it here froze the tap on the main
     // thread. viewDidLoad builds it off-main instead.
     self.modalPresentationStyle = UIModalPresentationPageSheet;
     return self;
+}
+
+/// Timeline cuts from the log. planned_timeline entries are kept as
+/// mutable copies exactly as recorded; when the log has none (older
+/// or uniform renders), cuts are rebuilt uniformly from
+/// resolved_sources (else the requested image paths that still
+/// resolve) at seconds_per_image, covering the estimated/requested
+/// duration when known, else one cut per source.
+- (NSMutableArray<NSMutableDictionary *> *)buildCutsFromInputLog:(NSDictionary *)inputLog {
+    NSMutableArray<NSMutableDictionary *> *cuts = [NSMutableArray array];
+    double secondsPerImage = EZMVEntryDouble(inputLog, @"seconds_per_image", 0);
+    if (secondsPerImage <= 0) secondsPerImage = 3.5;
+
+    double cursor = 0;
+    for (id raw in EZMVLogArray(inputLog[@"planned_timeline"])) {
+        if (![raw isKindOfClass:[NSDictionary class]]) continue;
+        NSString *path = EZMVLogString(((NSDictionary *)raw)[@"path"]);
+        if (!path.length) continue;
+        NSMutableDictionary *entry = [raw mutableCopy];
+        double start = EZMVEntryDouble(entry, @"start_seconds", cursor);
+        double duration = EZMVEntryDouble(entry, @"duration_seconds", secondsPerImage);
+        if (![entry[@"start_seconds"] isKindOfClass:[NSNumber class]]) {
+            entry[@"start_seconds"] = @(start);
+        }
+        if (![entry[@"duration_seconds"] isKindOfClass:[NSNumber class]]) {
+            entry[@"duration_seconds"] = @(duration);
+        }
+        cursor = MAX(cursor, start + MAX(duration, 0));
+        [cuts addObject:entry];
+    }
+    if (cuts.count) return cuts;
+
+    NSMutableArray<NSString *> *sources = [NSMutableArray array];
+    for (id raw in EZMVLogArray(inputLog[@"resolved_sources"])) {
+        NSString *path = EZMVLogString(raw);
+        if (path.length) [sources addObject:path];
+    }
+    if (!sources.count) {
+        for (id raw in EZMVLogArray(inputLog[@"image_paths_requested"])) {
+            NSString *path = EZMVLogString(raw);
+            if (path.length && EZMVResolveLogPath(path)) {
+                [sources addObject:path];
+            }
+        }
+    }
+    if (!sources.count) return cuts;
+
+    double total = EZMVEntryDouble(inputLog, @"estimated_seconds", 0);
+    if (total <= 0) total = EZMVEntryDouble(inputLog, @"duration_seconds", 0);
+    NSUInteger count = sources.count;
+    if (total > 0) {
+        count = (NSUInteger)MAX(1.0, ceil(total / secondsPerImage));
+    }
+    for (NSUInteger i = 0; i < count; i++) {
+        double start = i * secondsPerImage;
+        double duration = secondsPerImage;
+        if (total > 0 && i == count - 1) duration = MAX(0.1, total - start);
+        [cuts addObject:[@{
+            @"path": sources[i % sources.count],
+            @"start_seconds": @(start),
+            @"duration_seconds": @(duration),
+            @"lyric": @"",
+        } mutableCopy]];
+    }
+    return cuts;
 }
 
 - (NSString *)buildLogTextWithTitle:(NSString *)videoTitle
@@ -224,6 +1191,46 @@ static NSNumber *EZMVLogNumber(id value) {
     titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:titleLabel];
 
+    _segmentedControl = [[UISegmentedControl alloc] initWithItems:@[
+        NSLocalizedString(@"EZMusicVideo.Timeline", nil),
+        NSLocalizedString(@"EZMusicVideo.SceneLog", nil),
+    ]];
+    _segmentedControl.backgroundColor = [EZTheme cardColor];
+    [_segmentedControl setBackgroundImage:[EZTheme selectedSegmentGradientImage]
+                                 forState:UIControlStateSelected
+                               barMetrics:UIBarMetricsDefault];
+    [_segmentedControl setTitleTextAttributes:@{
+        NSForegroundColorAttributeName: [EZTheme secondaryTextColor]}
+        forState:UIControlStateNormal];
+    [_segmentedControl setTitleTextAttributes:@{
+        NSForegroundColorAttributeName: [EZTheme userBubbleTextColor]}
+        forState:UIControlStateSelected];
+    _segmentedControl.selectedSegmentIndex = _cuts.count ? 0 : 1;
+    if (!_cuts.count) {
+        [_segmentedControl setEnabled:NO forSegmentAtIndex:0];
+    }
+    _segmentedControl.translatesAutoresizingMaskIntoConstraints = NO;
+    [_segmentedControl addTarget:self action:@selector(segmentChanged)
+                forControlEvents:UIControlEventValueChanged];
+    [self.view addSubview:_segmentedControl];
+
+    UIView *contentView = [[UIView alloc] init];
+    contentView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:contentView];
+
+    _tableView = [[UITableView alloc] initWithFrame:CGRectZero
+                                              style:UITableViewStylePlain];
+    _tableView.backgroundColor = [UIColor clearColor];
+    _tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    _tableView.dataSource = self;
+    _tableView.delegate = self;
+    _tableView.rowHeight = UITableViewAutomaticDimension;
+    _tableView.estimatedRowHeight = 104;
+    [_tableView registerClass:[EZMusicVideoTimelineCell class]
+        forCellReuseIdentifier:@"EZMusicVideoTimelineCell"];
+    _tableView.translatesAutoresizingMaskIntoConstraints = NO;
+    [contentView addSubview:_tableView];
+
     UITextView *textView = [[UITextView alloc] init];
     _textView = textView;
     textView.text = _videoTitle;
@@ -235,9 +1242,33 @@ static NSNumber *EZMVLogNumber(id value) {
     textView.layer.cornerRadius = 10;
     textView.textContainerInset = UIEdgeInsetsMake(12, 12, 12, 12);
     textView.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:textView];
+    [contentView addSubview:textView];
+
+    _errorLabel = [[UILabel alloc] init];
+    _errorLabel.font = [UIFont systemFontOfSize:14];
+    _errorLabel.textColor = [UIColor colorWithRed:1 green:0.45 blue:0.4 alpha:1];
+    _errorLabel.textAlignment = NSTextAlignmentCenter;
+    _errorLabel.numberOfLines = 0;
+    _errorLabel.hidden = YES;
+    _errorLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:_errorLabel];
+
+    _bottomBar = [[UIView alloc] init];
+    _bottomBar.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:_bottomBar];
+
+    _rerenderButton = EZMVGoldButton(
+        NSLocalizedString(@"EZMusicVideo.ReRender", nil), YES);
+    [_rerenderButton addTarget:self action:@selector(rerenderTapped)
+              forControlEvents:UIControlEventTouchUpInside];
+    [_bottomBar addSubview:_rerenderButton];
+    [self updateRerenderButton];
 
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    _contentBottomToBar = [contentView.bottomAnchor
+        constraintEqualToAnchor:_errorLabel.topAnchor constant:-8];
+    _contentBottomToSafe = [contentView.bottomAnchor
+        constraintEqualToAnchor:safe.bottomAnchor constant:-16];
     [NSLayoutConstraint activateConstraints:@[
         [closeButton.topAnchor constraintEqualToAnchor:safe.topAnchor constant:8],
         [closeButton.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
@@ -257,17 +1288,76 @@ static NSNumber *EZMVLogNumber(id value) {
         [titleLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
         [titleLabel.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
 
-        [textView.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:12],
-        [textView.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
-        [textView.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
-        [textView.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-16],
+        [_segmentedControl.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:12],
+        [_segmentedControl.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
+        [_segmentedControl.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
+        [_segmentedControl.heightAnchor constraintEqualToConstant:38],
+
+        [contentView.topAnchor constraintEqualToAnchor:_segmentedControl.bottomAnchor constant:12],
+        [contentView.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
+        [contentView.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor],
+
+        [_tableView.topAnchor constraintEqualToAnchor:contentView.topAnchor],
+        [_tableView.leadingAnchor constraintEqualToAnchor:contentView.leadingAnchor],
+        [_tableView.trailingAnchor constraintEqualToAnchor:contentView.trailingAnchor],
+        [_tableView.bottomAnchor constraintEqualToAnchor:contentView.bottomAnchor],
+
+        [textView.topAnchor constraintEqualToAnchor:contentView.topAnchor],
+        [textView.leadingAnchor constraintEqualToAnchor:contentView.leadingAnchor constant:16],
+        [textView.trailingAnchor constraintEqualToAnchor:contentView.trailingAnchor constant:-16],
+        [textView.bottomAnchor constraintEqualToAnchor:contentView.bottomAnchor],
+
+        [_errorLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:20],
+        [_errorLabel.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-20],
+        [_errorLabel.bottomAnchor constraintEqualToAnchor:_bottomBar.topAnchor constant:-6],
+
+        [_bottomBar.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
+        [_bottomBar.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor],
+        [_bottomBar.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor],
+        [_bottomBar.heightAnchor constraintEqualToConstant:72],
+
+        [_rerenderButton.topAnchor constraintEqualToAnchor:_bottomBar.topAnchor constant:10],
+        [_rerenderButton.leadingAnchor constraintEqualToAnchor:_bottomBar.leadingAnchor constant:20],
+        [_rerenderButton.trailingAnchor constraintEqualToAnchor:_bottomBar.trailingAnchor constant:-20],
+        [_rerenderButton.heightAnchor constraintEqualToConstant:52],
     ]];
+    [self applySegmentVisibility];
     [self buildLogTextInBackground];
+}
+
+- (void)segmentChanged {
+    [self applySegmentVisibility];
+}
+
+- (void)applySegmentVisibility {
+    BOOL timeline = _segmentedControl.selectedSegmentIndex == 0;
+    _tableView.hidden = !timeline;
+    _textView.hidden = timeline;
+    _bottomBar.hidden = !timeline;
+    _errorLabel.hidden = !timeline || !_errorLabel.text.length;
+    _contentBottomToBar.active = timeline;
+    _contentBottomToSafe.active = !timeline;
+}
+
+- (void)showInlineError:(NSString *)message {
+    _errorLabel.text = message;
+    _errorLabel.hidden = !message.length ||
+        _segmentedControl.selectedSegmentIndex != 0;
+}
+
+- (void)updateRerenderButton {
+    _rerenderButton.enabled = _cuts.count > 0 && !_rendering;
+    _rerenderButton.alpha = _rerenderButton.enabled ? 1 : 0.45;
+    // Unsaved edits get the emphasized treatment: a bright border
+    // over the gold fill until the re-render lands.
+    _rerenderButton.layer.borderColor = [UIColor whiteColor].CGColor;
+    _rerenderButton.layer.borderWidth = _dirty ? 2 : 0;
 }
 
 // Builds the log text off the main thread and fills it in when
 // ready. Copy/Share tapped first build it on demand instead (see
-// ensureLogText), so neither ever waits on or misses the text.
+// ensureLogText), so neither ever waits on or misses the text. The
+// input log itself stays: the timeline edits and re-renders from it.
 - (void)buildLogTextInBackground {
     NSString *title = _videoTitle;
     NSDictionary *inputLog = _inputLog;
@@ -279,7 +1369,6 @@ static NSNumber *EZMVLogNumber(id value) {
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf || strongSelf->_logText) return;
             strongSelf->_logText = [text copy];
-            strongSelf->_inputLog = nil;
             strongSelf->_textView.text = strongSelf->_logText;
         });
     });
@@ -289,10 +1378,391 @@ static NSNumber *EZMVLogNumber(id value) {
     if (!_logText) {
         _logText = [[self buildLogTextWithTitle:_videoTitle
                                        inputLog:_inputLog] copy];
-        _inputLog = nil;
         _textView.text = _logText;
     }
     return _logText;
+}
+
+// ── Timeline table ───────────────────────────────────────────────────
+
+- (NSString *)sceneTitleForIndex:(NSUInteger)index {
+    return [NSString stringWithFormat:
+        NSLocalizedString(@"EZMusicVideo.SceneNumber", nil),
+        (unsigned long)(index + 1)];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView
+ numberOfRowsInSection:(NSInteger)section {
+    return (NSInteger)_cuts.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView
+         cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    EZMusicVideoTimelineCell *cell = [tableView
+        dequeueReusableCellWithIdentifier:@"EZMusicVideoTimelineCell"
+                             forIndexPath:indexPath];
+    NSUInteger index = (NSUInteger)indexPath.row;
+    NSDictionary *entry = _cuts[index];
+    double start = EZMVEntryDouble(entry, @"start_seconds", 0);
+    double duration = MAX(0, EZMVEntryDouble(entry, @"duration_seconds", 0));
+    NSString *title = [NSString stringWithFormat:@"%@  •  %@–%@",
+        [self sceneTitleForIndex:index],
+        EZMVFormatTime(start), EZMVFormatTime(start + duration)];
+    double thumbnailTime = EZMVEntryDouble(entry, @"source_start_seconds", 0.5);
+    __weak typeof(self) weakSelf = self;
+    [cell configureWithIndex:index
+                       title:title
+                       lyric:EZMVLogString(entry[@"lyric"])
+                      edited:[_editedIndexes containsObject:@(index)]
+                resolvedPath:EZMVResolveLogPath(EZMVLogString(entry[@"path"]))
+               thumbnailTime:thumbnailTime
+              replaceHandler:^(NSUInteger replaceIndex) {
+        [weakSelf replaceTappedForIndex:replaceIndex];
+    }];
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView
+    didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:NO];
+    NSUInteger index = (NSUInteger)indexPath.row;
+    if (index >= _cuts.count) return;
+    NSString *resolved = EZMVResolveLogPath(
+        EZMVLogString(_cuts[index][@"path"]));
+    NSString *sceneTitle = [self sceneTitleForIndex:index];
+    if (resolved && EZMVIsVideoPath(resolved)) {
+        AVPlayer *player = [AVPlayer playerWithURL:
+            [NSURL fileURLWithPath:resolved]];
+        AVPlayerViewController *controller =
+            [[AVPlayerViewController alloc] init];
+        controller.player = player;
+        [self presentViewController:controller animated:YES completion:^{
+            [player play];
+        }];
+        return;
+    }
+    EZMusicVideoSceneViewerViewController *viewer =
+        [[EZMusicVideoSceneViewerViewController alloc]
+            initWithPath:resolved ?: @"" title:sceneTitle];
+    [self presentViewController:viewer animated:YES completion:nil];
+}
+
+// ── Replace flow ─────────────────────────────────────────────────────
+
+- (void)replaceTappedForIndex:(NSUInteger)index {
+    if (index >= _cuts.count || _rendering) return;
+    [self showInlineError:nil];
+    EZMusicVideoReplaceSheetViewController *sheet =
+        [[EZMusicVideoReplaceSheetViewController alloc]
+            initWithSceneTitle:[self sceneTitleForIndex:index]
+                         lyric:EZMVLogString(_cuts[index][@"lyric"])
+                      inputLog:_inputLog
+               generateHandler:_generateHandler];
+    __weak typeof(self) weakSelf = self;
+    sheet.onReplacePath = ^(NSString *path, BOOL everywhere) {
+        [weakSelf applyReplacementPath:path toIndex:index everywhere:everywhere];
+    };
+    sheet.onChooseGallery = ^(BOOL everywhere) {
+        [weakSelf chooseFromGalleryForIndex:index everywhere:everywhere];
+    };
+    sheet.onChooseFiles = ^(BOOL everywhere) {
+        [weakSelf chooseFromFilesForIndex:index everywhere:everywhere];
+    };
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)chooseFromGalleryForIndex:(NSUInteger)index everywhere:(BOOL)everywhere {
+    EZPhotoGalleryViewController *gallery =
+        [[EZPhotoGalleryViewController alloc] init];
+    __weak typeof(self) weakSelf = self;
+    gallery.onSelectMediaURL = ^(NSURL *fileURL) {
+        // The gallery dismisses itself on selection; apply once
+        // that dismissal has landed so the table reload is visible.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weakSelf applyReplacementPath:fileURL.path
+                                   toIndex:index everywhere:everywhere];
+        });
+    };
+    UINavigationController *nav = [[UINavigationController alloc]
+        initWithRootViewController:gallery];
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    if (@available(iOS 15, *)) {
+        UISheetPresentationController *sheet = nav.sheetPresentationController;
+        sheet.detents = @[UISheetPresentationControllerDetent.largeDetent];
+        sheet.prefersGrabberVisible = YES;
+    }
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
+- (void)chooseFromFilesForIndex:(NSUInteger)index everywhere:(BOOL)everywhere {
+    _pendingReplaceIndex = index;
+    _pendingEverywhere = everywhere;
+    UIDocumentPickerViewController *picker =
+        [[UIDocumentPickerViewController alloc]
+            initForOpeningContentTypes:@[UTTypeImage, UTTypeMovie, UTTypeGIF]
+                                asCopy:YES];
+    picker.delegate = self;
+    picker.allowsMultipleSelection = NO;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller
+    didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSURL *picked = urls.firstObject;
+    NSUInteger index = _pendingReplaceIndex;
+    BOOL everywhere = _pendingEverywhere;
+    [controller dismissViewControllerAnimated:YES completion:^{
+        if (!picked) return;
+        // Copy into the gallery under a unique name so the cut
+        // keeps pointing at a file the app owns.
+        NSString *directory = EZPhotoGalleryDirectory();
+        [[NSFileManager defaultManager] createDirectoryAtPath:directory
+            withIntermediateDirectories:YES attributes:nil error:nil];
+        NSString *base = picked.path.lastPathComponent.stringByDeletingPathExtension;
+        if (!base.length) base = @"scene";
+        NSString *extension = picked.path.pathExtension;
+        NSString *name = [NSString stringWithFormat:@"%@-%@%@",
+            base, [NSUUID UUID].UUIDString,
+            extension.length ? [@"." stringByAppendingString:extension] : @""];
+        NSString *destination = [directory stringByAppendingPathComponent:name];
+        NSError *copyError = nil;
+        BOOL copied = [[NSFileManager defaultManager]
+            copyItemAtPath:picked.path toPath:destination error:&copyError];
+        if (copied) {
+            [self applyReplacementPath:destination
+                               toIndex:index everywhere:everywhere];
+        } else {
+            [self showInlineError:copyError.localizedDescription ?: @""];
+        }
+    }];
+}
+
+/// Applies a replacement visual to one cut (or every cut showing the
+/// same original path). Only the path changes: timing, lyric,
+/// captions, and lyric timing are preserved; a video source range
+/// is kept for a video replacement and cleared for a still/GIF,
+/// where it would point into nothing.
+- (void)applyReplacementPath:(NSString *)absolutePath
+                     toIndex:(NSUInteger)index
+                  everywhere:(BOOL)everywhere {
+    if (!absolutePath.length || index >= _cuts.count) return;
+    NSString *fromPath = EZMVLogString(_cuts[index][@"path"]);
+    NSString *toPath = EZMVLogPathForAbsolutePath(absolutePath);
+    BOOL replacementIsVideo = EZMVIsVideoPath(absolutePath);
+    for (NSUInteger i = 0; i < _cuts.count; i++) {
+        if (i != index &&
+            !(everywhere &&
+              [EZMVLogString(_cuts[i][@"path"]) isEqualToString:fromPath])) {
+            continue;
+        }
+        _cuts[i][@"path"] = toPath;
+        if (!replacementIsVideo) {
+            [_cuts[i] removeObjectForKey:@"source_start_seconds"];
+            [_cuts[i] removeObjectForKey:@"source_end_seconds"];
+        }
+        [_editedIndexes addObject:@(i)];
+    }
+    [_sceneEdits addObject:@{
+        @"cut_index": @(index + 1),
+        @"from_path": fromPath,
+        @"to_path": toPath,
+        @"everywhere": @(everywhere),
+        @"at": [[NSISO8601DateFormatter new]
+            stringFromDate:[NSDate date]],
+    }];
+    _dirty = YES;
+    [self showInlineError:nil];
+    [self updateRerenderButton];
+    [_tableView reloadData];
+}
+
+// ── Re-render ────────────────────────────────────────────────────────
+
+- (void)setRendering:(BOOL)rendering {
+    _rendering = rendering;
+    [self updateRerenderButton];
+    if (rendering) {
+        if (!_progressOverlay) {
+            _progressOverlay = [[UIView alloc] init];
+            _progressOverlay.backgroundColor =
+                [UIColor colorWithWhite:0 alpha:0.55];
+            _progressOverlay.translatesAutoresizingMaskIntoConstraints = NO;
+            UIStackView *stack = [[UIStackView alloc] init];
+            stack.axis = UILayoutConstraintAxisVertical;
+            stack.spacing = 14;
+            stack.alignment = UIStackViewAlignmentCenter;
+            stack.translatesAutoresizingMaskIntoConstraints = NO;
+            UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc]
+                initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+            spinner.color = [EZTheme goldColor];
+            [spinner startAnimating];
+            UILabel *label = [[UILabel alloc] init];
+            label.text = NSLocalizedString(@"EZMusicVideo.ReRendering", nil);
+            label.font = [UIFont boldSystemFontOfSize:17];
+            label.textColor = [EZTheme primaryTextColor];
+            label.textAlignment = NSTextAlignmentCenter;
+            label.numberOfLines = 0;
+            [stack addArrangedSubview:spinner];
+            [stack addArrangedSubview:label];
+            [_progressOverlay addSubview:stack];
+            [NSLayoutConstraint activateConstraints:@[
+                [stack.centerXAnchor constraintEqualToAnchor:_progressOverlay.centerXAnchor],
+                [stack.centerYAnchor constraintEqualToAnchor:_progressOverlay.centerYAnchor],
+                [stack.leadingAnchor constraintGreaterThanOrEqualToAnchor:_progressOverlay.leadingAnchor constant:32],
+                [stack.trailingAnchor constraintLessThanOrEqualToAnchor:_progressOverlay.trailingAnchor constant:-32],
+            ]];
+        }
+        [self.view addSubview:_progressOverlay];
+        [NSLayoutConstraint activateConstraints:@[
+            [_progressOverlay.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+            [_progressOverlay.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+            [_progressOverlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+            [_progressOverlay.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        ]];
+        // The renderer has no cancellation, so the overlay blocks
+        // interaction (including Close) until it finishes.
+        self.modalInPresentation = YES;
+    } else {
+        [_progressOverlay removeFromSuperview];
+        self.modalInPresentation = NO;
+    }
+}
+
+- (NSURL * _Nullable)fallbackAudioURL {
+    for (NSString *key in @[@"audio_resolved_path", @"audio_path"]) {
+        NSString *resolved = EZMVResolveLogPath(EZMVLogString(_inputLog[key]));
+        if (resolved) return [NSURL fileURLWithPath:resolved];
+    }
+    return nil;
+}
+
+- (EZMusicVideoTransition)transitionFromInputLog {
+    NSString *name = EZMVLogString(_inputLog[@"transition"]).lowercaseString;
+    if ([name isEqualToString:@"blend"]) return EZMusicVideoTransitionBlend;
+    if ([name isEqualToString:@"cube"]) return EZMusicVideoTransitionCube;
+    if ([name isEqualToString:@"flip"]) return EZMusicVideoTransitionFlip;
+    if ([name isEqualToString:@"curl"]) return EZMusicVideoTransitionCurl;
+    return EZMusicVideoTransitionAuto;
+}
+
+- (void)rerenderTapped {
+    if (!_cuts.count || _rendering) return;
+    [self showInlineError:nil];
+
+    // Every cut must resolve before encoding starts; name the first
+    // missing scene instead of failing inside the renderer.
+    NSMutableArray<NSDictionary *> *renderTimeline = [NSMutableArray array];
+    for (NSUInteger i = 0; i < _cuts.count; i++) {
+        NSString *resolved = EZMVResolveLogPath(
+            EZMVLogString(_cuts[i][@"path"]));
+        if (!resolved) {
+            [self showInlineError:[NSString stringWithFormat:@"%@ — %@",
+                [self sceneTitleForIndex:i],
+                NSLocalizedString(@"EZMusicVideo.FileMissing", nil)]];
+            [_tableView scrollToRowAtIndexPath:
+                [NSIndexPath indexPathForRow:(NSInteger)i inSection:0]
+                atScrollPosition:UITableViewScrollPositionMiddle animated:YES];
+            return;
+        }
+        NSMutableDictionary *entry = [_cuts[i] mutableCopy];
+        entry[@"path"] = resolved;
+        [renderTimeline addObject:entry];
+    }
+
+    [self setRendering:YES];
+    __weak typeof(self) weakSelf = self;
+    void (^startRender)(NSURL * _Nullable) = ^(NSURL * _Nullable audioURL) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (!audioURL) {
+            [strongSelf setRendering:NO];
+            [strongSelf showInlineError:
+                NSLocalizedString(@"EZMusicVideo.AudioMissing", nil)];
+            return;
+        }
+        NSString *title = EZMVLogString(strongSelf->_inputLog[@"title"]);
+        if (!title.length) title = strongSelf->_videoTitle;
+        NSString *artist = EZMVLogString(strongSelf->_inputLog[@"artist"]);
+        [EZMusicVideoRenderer renderWithTimeline:renderTimeline
+                                        audioURL:audioURL
+                                      transition:[strongSelf transitionFromInputLog]
+                              maxDurationSeconds:300
+                                 outputDirectory:EZPhotoGalleryDirectory()
+                                           title:title.length ? title : nil
+                                          artist:artist.length ? artist : nil
+                                      completion:^(NSURL * _Nullable videoURL,
+                                                   NSError * _Nullable error) {
+            __strong typeof(weakSelf) innerSelf = weakSelf;
+            if (!innerSelf) return;
+            [innerSelf setRendering:NO];
+            if (!videoURL) {
+                NSString *message = NSLocalizedString(
+                    @"EZMusicVideo.RerenderFailed", nil);
+                if (error.localizedDescription.length) {
+                    message = [message stringByAppendingFormat:@"\n%@",
+                        error.localizedDescription];
+                }
+                [innerSelf showInlineError:message];
+                return;
+            }
+            [innerSelf finishRerenderWithVideoURL:videoURL title:title];
+        }];
+    };
+
+    if (_audioResolver) {
+        _audioResolver(_inputLog, ^(NSURL * _Nullable audioURL) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) return;
+                startRender(audioURL ?: [strongSelf fallbackAudioURL]);
+            });
+        });
+    } else {
+        startRender([self fallbackAudioURL]);
+    }
+}
+
+/// Success: persist the edited timeline into a copy of the log
+/// (log-path form, scene_edits appended, sources refreshed), hand
+/// the new video to the chat layer, and dismiss. The handler
+/// delivers the card; this viewer does not present a player.
+- (void)finishRerenderWithVideoURL:(NSURL *)videoURL title:(NSString *)title {
+    NSMutableDictionary *updatedLog = [_inputLog mutableCopy]
+        ?: [NSMutableDictionary dictionary];
+    NSMutableArray<NSDictionary *> *editedEntries = [NSMutableArray array];
+    NSMutableArray<NSString *> *uniqueSources = [NSMutableArray array];
+    for (NSMutableDictionary *cut in _cuts) {
+        NSMutableDictionary *entry = [cut mutableCopy];
+        NSString *resolved = EZMVResolveLogPath(EZMVLogString(entry[@"path"]));
+        NSString *logPath = resolved
+            ? EZMVLogPathForAbsolutePath(resolved)
+            : EZMVLogString(entry[@"path"]);
+        entry[@"path"] = logPath;
+        [editedEntries addObject:[entry copy]];
+        if (logPath.length && ![uniqueSources containsObject:logPath]) {
+            [uniqueSources addObject:logPath];
+        }
+    }
+    updatedLog[@"planned_timeline"] = editedEntries;
+    updatedLog[@"planned_timeline_count"] = @(editedEntries.count);
+    NSMutableArray *sceneEdits = [EZMVLogArray(_inputLog[@"scene_edits"])
+        mutableCopy];
+    [sceneEdits addObjectsFromArray:_sceneEdits];
+    updatedLog[@"scene_edits"] = sceneEdits;
+    updatedLog[@"resolved_sources"] = uniqueSources;
+
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:videoURL options:nil];
+    Float64 seconds = CMTimeGetSeconds(asset.duration);
+    NSInteger duration = isfinite(seconds) && seconds > 0
+        ? (NSInteger)llround(seconds) : 0;
+
+    _dirty = NO;
+    EZMVRerenderHandler handler = _rerenderHandler;
+    NSDictionary *logCopy = [updatedLog copy];
+    NSString *videoPath = videoURL.path ?: @"";
+    [self dismissViewControllerAnimated:YES completion:^{
+        if (handler) handler(title, logCopy, videoPath, duration);
+    }];
 }
 
 - (void)closeTapped {
@@ -565,8 +2035,13 @@ static NSNumber *EZMVLogNumber(id value) {
 - (void)logTapped {
     if (!_inputLog.count || !_presentingController) return;
     EZMusicVideoLogViewController *viewer =
-        [[EZMusicVideoLogViewController alloc] initWithTitle:_cardTitle
-                                                    inputLog:_inputLog];
+        [[EZMusicVideoLogViewController alloc]
+            initWithTitle:_cardTitle
+                videoPath:_videoPath ?: @""
+                 inputLog:_inputLog
+          rerenderHandler:self.musicVideoRerenderHandler
+          generateHandler:self.musicVideoGenerateSceneHandler
+            audioResolver:self.musicVideoAudioResolver];
     [_presentingController presentViewController:viewer
                                         animated:YES completion:nil];
 }

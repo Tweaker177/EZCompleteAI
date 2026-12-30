@@ -3073,6 +3073,25 @@
 "EZMusicVideo.ShareLog" = "シーンレポートを共有";
 "EZMusicVideo.RequestedByModel" = " -- モデルがリクエスト";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix（すべてのプロンプトに追加）: %@";
+"EZMusicVideo.Timeline" = "タイムライン";
+"EZMusicVideo.Replace" = "置き換える";
+"EZMusicVideo.ReplaceScene" = "シーンを置き換える";
+"EZMusicVideo.ReplaceEverywhere" = "このシーンが表示されるすべての場所で置き換える";
+"EZMusicVideo.FromGallery" = "ギャラリーから選択";
+"EZMusicVideo.FromFiles" = "ファイルから選択";
+"EZMusicVideo.GenerateNewScene" = "新しいシーンを生成";
+"EZMusicVideo.Generate" = "生成";
+"EZMusicVideo.GenerateQuote" = "アニメーションGIFシーン1つで、コインで価格設定されます。正確なコインコストは、生成時にサーバーによって設定されます。";
+"EZMusicVideo.SceneNumber" = "シーン %lu";
+"EZMusicVideo.Edited" = "編集済み";
+"EZMusicVideo.ReRender" = "動画を再レンダリング";
+"EZMusicVideo.ReRendering" = "動画を再レンダリング中…";
+"EZMusicVideo.RerenderFailed" = "動画を再レンダリングできませんでした: %@";
+"EZMusicVideo.AudioMissing" = "元のトラックがこのデバイスにないため、この動画は再レンダリングできません。";
+"EZMusicVideo.ViewScene" = "シーンを全画面表示";
+"EZMusicVideo.ReplacePromptPlaceholder" = "この歌詞の瞬間の新しいシーンを説明してください…";
+"EZMusicVideo.GeneratingScene" = "新しいシーンを生成中…";
+"EZMusicVideo.SceneReplaced" = "シーンを置き換えました。変更を反映して動画を作り直すには、「動画を再レンダリング」をタップしてください。";
 
 "EZTTSEdit.SaveEdits" = "編集を保存";
 "EZTTSEdit.SaveAsNew" = "新規として保存";

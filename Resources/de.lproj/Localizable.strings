@@ -3073,6 +3073,25 @@
 "EZMusicVideo.ShareLog" = "Szenenprotokoll teilen";
 "EZMusicVideo.RequestedByModel" = " -- vom Modell angefordert";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (an jeden Prompt angehängt): %@";
+"EZMusicVideo.Timeline" = "Zeitachse";
+"EZMusicVideo.Replace" = "Ersetzen";
+"EZMusicVideo.ReplaceScene" = "Szene ersetzen";
+"EZMusicVideo.ReplaceEverywhere" = "Überall ersetzen, wo diese Szene erscheint";
+"EZMusicVideo.FromGallery" = "Aus der Galerie auswählen";
+"EZMusicVideo.FromFiles" = "Aus Dateien auswählen";
+"EZMusicVideo.GenerateNewScene" = "Neue Szene generieren";
+"EZMusicVideo.Generate" = "Generieren";
+"EZMusicVideo.GenerateQuote" = "Eine animierte GIF-Szene, bepreist in Münzen. Die genauen Münzkosten legt der Server bei der Generierung fest.";
+"EZMusicVideo.SceneNumber" = "Szene %lu";
+"EZMusicVideo.Edited" = "Bearbeitet";
+"EZMusicVideo.ReRender" = "Video neu rendern";
+"EZMusicVideo.ReRendering" = "Dein Video wird neu gerendert…";
+"EZMusicVideo.RerenderFailed" = "Das Video konnte nicht neu gerendert werden: %@";
+"EZMusicVideo.AudioMissing" = "Die Originalspur ist nicht mehr auf diesem Gerät, daher kann dieses Video nicht neu gerendert werden.";
+"EZMusicVideo.ViewScene" = "Szene im Vollbild ansehen";
+"EZMusicVideo.ReplacePromptPlaceholder" = "Beschreibe die neue Szene für diesen Textmoment…";
+"EZMusicVideo.GeneratingScene" = "Deine neue Szene wird generiert…";
+"EZMusicVideo.SceneReplaced" = "Szene ersetzt. Tippe auf Video neu rendern, um das Video mit deinen Änderungen neu zu erstellen.";
 
 "EZTTSEdit.SaveEdits" = "Änderungen speichern";
 "EZTTSEdit.SaveAsNew" = "Als neu speichern";

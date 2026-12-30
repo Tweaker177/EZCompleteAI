@@ -3073,6 +3073,25 @@
 "EZMusicVideo.ShareLog" = "مشاركة سجل المشاهد";
 "EZMusicVideo.RequestedByModel" = " -- طلبها النموذج";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (تُضاف إلى كل موجّه): %@";
+"EZMusicVideo.Timeline" = "الخط الزمني";
+"EZMusicVideo.Replace" = "استبدال";
+"EZMusicVideo.ReplaceScene" = "استبدال المشهد";
+"EZMusicVideo.ReplaceEverywhere" = "الاستبدال في كل مكان يظهر فيه هذا المشهد";
+"EZMusicVideo.FromGallery" = "الاختيار من المعرض";
+"EZMusicVideo.FromFiles" = "الاختيار من الملفات";
+"EZMusicVideo.GenerateNewScene" = "إنشاء مشهد جديد";
+"EZMusicVideo.Generate" = "إنشاء";
+"EZMusicVideo.GenerateQuote" = "مشهد GIF متحرك واحد، بسعر بالعملات. يحدد الخادم التكلفة الدقيقة بالعملات عند إنشائه.";
+"EZMusicVideo.SceneNumber" = "المشهد %lu";
+"EZMusicVideo.Edited" = "تم التحرير";
+"EZMusicVideo.ReRender" = "إعادة تصيير الفيديو";
+"EZMusicVideo.ReRendering" = "جارٍ إعادة تصيير الفيديو…";
+"EZMusicVideo.RerenderFailed" = "تعذّرت إعادة تصيير الفيديو: %@";
+"EZMusicVideo.AudioMissing" = "لم يعد المسار الأصلي موجودًا على هذا الجهاز، لذا لا يمكن إعادة تصيير هذا الفيديو.";
+"EZMusicVideo.ViewScene" = "عرض المشهد بملء الشاشة";
+"EZMusicVideo.ReplacePromptPlaceholder" = "صِف المشهد الجديد لهذه اللحظة من كلمات الأغنية…";
+"EZMusicVideo.GeneratingScene" = "جارٍ إنشاء مشهدك الجديد…";
+"EZMusicVideo.SceneReplaced" = "تم استبدال المشهد. اضغط على إعادة تصيير الفيديو لإعادة بناء الفيديو مع تغييراتك.";
 
 "EZTTSEdit.SaveEdits" = "حفظ التعديلات";
 "EZTTSEdit.SaveAsNew" = "حفظ كجديد";

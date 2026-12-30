@@ -3089,6 +3089,25 @@
 "EZMusicVideo.ShareLog" = "Share scene log";
 "EZMusicVideo.RequestedByModel" = " -- requested by model";
 "EZMusicVideo.PromptSuffixNote" = "generate_prompt_suffix (appended to every prompt): %@";
+"EZMusicVideo.Timeline" = "Timeline";
+"EZMusicVideo.Replace" = "Replace";
+"EZMusicVideo.ReplaceScene" = "Replace Scene";
+"EZMusicVideo.ReplaceEverywhere" = "Replace everywhere this scene appears";
+"EZMusicVideo.FromGallery" = "Choose from Gallery";
+"EZMusicVideo.FromFiles" = "Choose from Files";
+"EZMusicVideo.GenerateNewScene" = "Generate New Scene";
+"EZMusicVideo.Generate" = "Generate";
+"EZMusicVideo.GenerateQuote" = "One animated GIF scene, priced in coins. The exact coin cost is set by the server when it generates.";
+"EZMusicVideo.SceneNumber" = "Scene %lu";
+"EZMusicVideo.Edited" = "Edited";
+"EZMusicVideo.ReRender" = "Re-render Video";
+"EZMusicVideo.ReRendering" = "Re-rendering your video…";
+"EZMusicVideo.RerenderFailed" = "Couldn't re-render the video: %@";
+"EZMusicVideo.AudioMissing" = "The original track is no longer on this device, so this video can't be re-rendered.";
+"EZMusicVideo.ViewScene" = "View scene full screen";
+"EZMusicVideo.ReplacePromptPlaceholder" = "Describe the new scene for this lyric moment…";
+"EZMusicVideo.GeneratingScene" = "Generating your new scene…";
+"EZMusicVideo.SceneReplaced" = "Scene replaced. Tap Re-render Video to rebuild the video with your changes.";
 
 "EZTTSEdit.SaveEdits" = "Save edits";
 "EZTTSEdit.SaveAsNew" = "Save as New";
