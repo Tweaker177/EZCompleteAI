@@ -21,7 +21,13 @@ extern NSInteger const EZMediaSavePhotosOnlyErrorCode;
 ///   Images: PNG, JPEG and HEIC sources to PNG or JPEG (ImageIO).
 ///   Audio:  MP4, MOV, M4A, WAV, MP3, AAC and CAF sources to M4A
 ///           (AVAssetExportSession, Apple M4A preset) — this covers
-///           pulling the audio out of a video as M4A.
+///           pulling the audio out of a video as M4A. WebM sources
+///           with Opus audio also convert to M4A, through
+///           EZWebMConverter: AVFoundation cannot open WebM, so the
+///           container is demuxed on-device and the Opus packets go
+///           to the system Opus decoder. WebM with Vorbis audio
+///           cannot convert — iOS has no Vorbis decoder — and the
+///           result says so, naming the codec.
 /// MP3 as a target is deliberately NOT faked: iOS has no MP3 encoder,
 /// so a request for MP3 comes back as a tool result saying so and
 /// naming M4A as the available alternative — never a silent swap to

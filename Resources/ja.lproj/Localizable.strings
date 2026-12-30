@@ -2922,6 +2922,14 @@
 "EZAudioEditor.ImportCancelled" = "読み込みをキャンセルしました。";
 "EZAudioEditor.Cancel" = "キャンセル";
 "EZAudioEditor.VideoAudioTitle" = "動画のオーディオ";
+"EZAudioEditor.ConvertWebM" = "WebMをM4Aに変換";
+"EZAudioEditor.ConvertWebMDetail" = "WebMファイルの音声を変換してサウンドに保存";
+"EZAudioEditor.ConvertingWebM" = "WebMを変換中…";
+"EZAudioEditor.ConvertingWebMPercent" = "WebMを変換中… %ld%%";
+"EZAudioEditor.WebMUnsupportedCodec" = "このWebMファイルの音声コーデックはこのデバイスでサポートされていません。変換できるのはOpus音声のみです。";
+"EZAudioEditor.WebMNoAudio" = "このWebMファイルには音声トラックがありません。";
+"EZAudioEditor.WebMNotWebM" = "このファイルはWebMファイルではありません。";
+"EZAudioEditor.WebMConvertFailed" = "このWebMファイルを変換できませんでした。";
 
 "EZTTSEdit.NoiseRemoval" = "ノイズ除去";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "ノイズだけの部分を選択してキャプチャしてください。";

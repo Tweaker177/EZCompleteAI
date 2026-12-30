@@ -2924,6 +2924,14 @@
 "EZAudioEditor.ImportCancelled" = "Importação cancelada.";
 "EZAudioEditor.Cancel" = "Cancelar";
 "EZAudioEditor.VideoAudioTitle" = "Áudio do vídeo";
+"EZAudioEditor.ConvertWebM" = "Converter WebM para M4A";
+"EZAudioEditor.ConvertWebMDetail" = "Converta o áudio de um arquivo WebM e salve em Sons";
+"EZAudioEditor.ConvertingWebM" = "Convertendo WebM…";
+"EZAudioEditor.ConvertingWebMPercent" = "Convertendo WebM… %ld%%";
+"EZAudioEditor.WebMUnsupportedCodec" = "O codec de áudio desse arquivo WebM não é compatível com este dispositivo. Só é possível converter áudio Opus.";
+"EZAudioEditor.WebMNoAudio" = "Esse arquivo WebM não tem faixa de áudio.";
+"EZAudioEditor.WebMNotWebM" = "Esse arquivo não é um arquivo WebM.";
+"EZAudioEditor.WebMConvertFailed" = "Não foi possível converter esse arquivo WebM.";
 
 "EZTTSEdit.NoiseRemoval" = "REMOÇÃO DE RUÍDO";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Selecione áudio só com ruído e capture.";

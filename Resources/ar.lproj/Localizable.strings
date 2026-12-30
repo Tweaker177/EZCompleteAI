@@ -2922,6 +2922,14 @@
 "EZAudioEditor.ImportCancelled" = "تم إلغاء الاستيراد.";
 "EZAudioEditor.Cancel" = "إلغاء";
 "EZAudioEditor.VideoAudioTitle" = "صوت الفيديو";
+"EZAudioEditor.ConvertWebM" = "تحويل WebM إلى M4A";
+"EZAudioEditor.ConvertWebMDetail" = "حوّل صوت ملف WebM واحفظه في الأصوات";
+"EZAudioEditor.ConvertingWebM" = "جارٍ تحويل WebM…";
+"EZAudioEditor.ConvertingWebMPercent" = "جارٍ تحويل WebM… %ld%%";
+"EZAudioEditor.WebMUnsupportedCodec" = "برنامج ترميز الصوت في ملف WebM هذا غير مدعوم على هذا الجهاز. يمكن تحويل صوت Opus فقط.";
+"EZAudioEditor.WebMNoAudio" = "ملف WebM هذا لا يحتوي على مسار صوتي.";
+"EZAudioEditor.WebMNotWebM" = "هذا الملف ليس ملف WebM.";
+"EZAudioEditor.WebMConvertFailed" = "تعذّر تحويل ملف WebM هذا.";
 
 "EZTTSEdit.NoiseRemoval" = "إزالة الضوضاء";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "حدد صوتًا يحتوي على ضوضاء فقط ثم التقطه.";

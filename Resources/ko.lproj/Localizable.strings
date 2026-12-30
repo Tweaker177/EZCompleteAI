@@ -2937,6 +2937,14 @@
 "EZAudioEditor.ImportCancelled" = "가져오기가 취소되었습니다.";
 "EZAudioEditor.Cancel" = "취소";
 "EZAudioEditor.VideoAudioTitle" = "동영상 오디오";
+"EZAudioEditor.ConvertWebM" = "WebM을 M4A로 변환";
+"EZAudioEditor.ConvertWebMDetail" = "WebM 파일의 오디오를 변환하여 사운드에 저장";
+"EZAudioEditor.ConvertingWebM" = "WebM 변환 중…";
+"EZAudioEditor.ConvertingWebMPercent" = "WebM 변환 중… %ld%%";
+"EZAudioEditor.WebMUnsupportedCodec" = "이 WebM 파일의 오디오 코덱은 이 기기에서 지원되지 않습니다. Opus 오디오만 변환할 수 있습니다.";
+"EZAudioEditor.WebMNoAudio" = "이 WebM 파일에는 오디오 트랙이 없습니다.";
+"EZAudioEditor.WebMNotWebM" = "이 파일은 WebM 파일이 아닙니다.";
+"EZAudioEditor.WebMConvertFailed" = "이 WebM 파일을 변환할 수 없습니다.";
 
 "EZTTSEdit.NoiseRemoval" = "노이즈 제거";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "노이즈만 있는 부분을 선택해 캡처하세요.";

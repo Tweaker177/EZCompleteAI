@@ -1,5 +1,6 @@
 #import "EZFileConvertTools.h"
 #import "EZLocalFileTools.h"
+#import "EZWebMConverter.h"
 #import <AVFoundation/AVFoundation.h>
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -115,6 +116,13 @@ NSInteger const EZMediaSavePhotosOnlyErrorCode = -11;
             sourceDisplay]];
     }
 
+    if ([target isEqualToString:@"m4a"] && [sourceExtension isEqualToString:@"webm"]) {
+        return [self convertWebMToM4AAtPath:sourcePath
+                              sourceDisplay:sourceDisplay
+                                sourceBytes:sourceBytes
+                                     header:header];
+    }
+
     if ([target isEqualToString:@"m4a"] && [audioSources containsObject:sourceExtension]) {
         return [self exportAudioToM4AAtPath:sourcePath
                               sourceDisplay:sourceDisplay
@@ -124,7 +132,7 @@ NSInteger const EZMediaSavePhotosOnlyErrorCode = -11;
     }
 
     return [self textResult:header body:[NSString stringWithFormat:
-        @"Converting %@ to %@ is not supported. Supported conversions: PNG, JPG, HEIC or GIF images to PNG or JPG; MP4, MOV, M4A, WAV, MP3, AAC or CAF audio (or a video's audio track) to M4A. MP3 output is not available on-device.",
+        @"Converting %@ to %@ is not supported. Supported conversions: PNG, JPG, HEIC or GIF images to PNG or JPG; MP4, MOV, M4A, WAV, MP3, AAC or CAF audio (or a video's audio track) to M4A; WebM with Opus audio to M4A. MP3 output is not available on-device.",
         [sourceExtension uppercaseString], [target uppercaseString]]];
 }
 
@@ -235,6 +243,36 @@ NSInteger const EZMediaSavePhotosOnlyErrorCode = -11;
     }
     return [self successResultForSourceDisplay:sourceDisplay
                                sourceExtension:sourceExtension
+                                   sourceBytes:sourceBytes
+                                 outputDisplay:[self displayPathForOutputPath:outputPath sourceDisplay:sourceDisplay]
+                                        target:@"m4a"
+                                    outputPath:outputPath
+                                     imageData:nil];
+}
+
+// WebM cannot go through AVAssetExportSession (AVFoundation has no
+// WebM demuxer), so EZWebMConverter demuxes it and decodes the Opus
+// audio with the system decoder. Vorbis WebM comes back as an
+// honest unsupported-codec result naming the codec.
++ (NSDictionary *)convertWebMToM4AAtPath:(NSString *)sourcePath
+                           sourceDisplay:(NSString *)sourceDisplay
+                             sourceBytes:(unsigned long long)sourceBytes
+                                  header:(NSString *)header {
+    NSString *outputPath = [self uniqueOutputPathForSourcePath:sourcePath targetExtension:@"m4a"];
+    NSError *error = nil;
+    BOOL ok = [EZWebMConverter convertWebMAtURL:[NSURL fileURLWithPath:sourcePath]
+                                     toM4AAtURL:[NSURL fileURLWithPath:outputPath]
+                                       progress:nil
+                                   shouldCancel:nil
+                                          error:&error];
+    if (!ok) {
+        return [self textResult:header body:[NSString stringWithFormat:
+            @"\"%@\" could not be converted to M4A: %@ No file was created.",
+            sourceDisplay,
+            error.localizedDescription ?: @"the conversion failed."]];
+    }
+    return [self successResultForSourceDisplay:sourceDisplay
+                               sourceExtension:@"webm"
                                    sourceBytes:sourceBytes
                                  outputDisplay:[self displayPathForOutputPath:outputPath sourceDisplay:sourceDisplay]
                                         target:@"m4a"

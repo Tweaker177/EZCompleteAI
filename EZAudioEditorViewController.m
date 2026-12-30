@@ -10,6 +10,7 @@
 #import "EZTTSLibraryManager.h"
 #import "EZTTSManifestEntry.h"
 #import "EZTTSClipEditViewController.h"
+#import "EZWebMConverter.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <AVFoundation/AVFoundation.h>
 #import <PhotosUI/PhotosUI.h>
@@ -232,6 +233,13 @@
 @property (nonatomic, strong, nullable) NSProgress *videoLoadProgress;
 @property (nonatomic, strong, nullable) NSTimer *videoProgressTimer;
 @property (nonatomic, assign) BOOL pickingVideoFromFiles;
+// WebM conversion reuses the video-import progress card, generation
+// counter and cancel path; these flag which job the card is showing
+// and carry the converter's progress/cancel across queues.
+@property (nonatomic, assign) BOOL pickingWebM;
+@property (nonatomic, assign) BOOL webmConversionActive;
+@property (nonatomic, assign) BOOL webmConversionCancelled;
+@property (nonatomic, assign) double webmProgressFraction;
 @property (nonatomic, assign) BOOL videoImportActive;
 @property (nonatomic, assign) NSInteger videoImportGeneration;
 @end
@@ -401,6 +409,13 @@
         self.pendingImportURL = url;
         return;
     }
+    if ([url.pathExtension.lowercaseString isEqualToString:@"webm"]) {
+        NSString *title = [self friendlyVideoTitleForName:url.lastPathComponent];
+        NSInteger generation = [self beginVideoImportWithTitle:title
+            status:NSLocalizedString(@"EZAudioEditor.ConvertingWebM", nil)];
+        [self convertWebMAtURL:url title:title generation:generation];
+        return;
+    }
     [self importPickedURL:url title:nil provider:@"import"];
 }
 
@@ -432,6 +447,7 @@
 - (void)importAudio {
     if (self.videoImportActive) return;
     self.pickingVideoFromFiles = NO;
+    self.pickingWebM = NO;
     UIDocumentPickerViewController *picker =
         [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeAudio]
                                                                     asCopy:YES];
@@ -446,12 +462,109 @@
 - (void)importVideoFromFiles {
     if (self.videoImportActive) return;
     self.pickingVideoFromFiles = YES;
+    self.pickingWebM = NO;
     UIDocumentPickerViewController *picker =
         [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeMovie]
                                                                     asCopy:YES];
     picker.delegate = self;
     picker.allowsMultipleSelection = NO;
     [self presentViewController:picker animated:YES completion:nil];
+}
+
+// A WebM file from Files: AVFoundation cannot open WebM, so its
+// Opus audio is demuxed and decoded on-device (EZWebMConverter)
+// and saved as M4A in the Sounds library. The imported type
+// declaration in Info.plist is what lets Files offer .webm files
+// to this picker at all.
+- (void)importWebM {
+    if (self.videoImportActive) return;
+    self.pickingVideoFromFiles = NO;
+    self.pickingWebM = YES;
+    UTType *webmType = [UTType typeWithIdentifier:@"org.webmproject.webm"];
+    NSArray<UTType *> *types = webmType ? @[webmType] : @[UTTypeData];
+    UIDocumentPickerViewController *picker =
+        [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types
+                                                                    asCopy:YES];
+    picker.delegate = self;
+    picker.allowsMultipleSelection = NO;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+// Convert on a background queue with the shared progress card;
+// the result archives into Sounds and opens in the clip editor,
+// exactly like extracted video audio. The picked copy is deleted
+// either way, and a cancel leaves nothing behind.
+- (void)convertWebMAtURL:(NSURL *)url
+                   title:(NSString *)title
+              generation:(NSInteger)generation {
+    self.webmConversionActive = YES;
+    self.webmConversionCancelled = NO;
+    self.webmProgressFraction = 0;
+    self.progressTitleLabel.text = NSLocalizedString(@"EZAudioEditor.ConvertingWebM", nil);
+    self.progressView.progress = 0;
+    NSString *outputName = [[@"webm-audio-" stringByAppendingString:[[NSUUID UUID] UUIDString]]
+                            stringByAppendingPathExtension:@"m4a"];
+    NSURL *outputURL = [NSURL fileURLWithPath:
+        [NSTemporaryDirectory() stringByAppendingPathComponent:outputName]];
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        BOOL scoped = [url startAccessingSecurityScopedResource];
+        NSError *error = nil;
+        BOOL ok = [EZWebMConverter convertWebMAtURL:url
+                                         toM4AAtURL:outputURL
+            progress:^(double fraction) {
+                __strong typeof(weakSelf) self = weakSelf;
+                if (self && generation == self.videoImportGeneration) {
+                    self.webmProgressFraction = fraction;
+                }
+            }
+            shouldCancel:^BOOL{
+                __strong typeof(weakSelf) self = weakSelf;
+                return !self || self.webmConversionCancelled ||
+                       generation != self.videoImportGeneration;
+            }
+            error:&error];
+        if (scoped) [url stopAccessingSecurityScopedResource];
+        [[NSFileManager defaultManager] removeItemAtURL:url error:nil];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self = weakSelf;
+            if (!self || generation != self.videoImportGeneration) {
+                [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+                return;
+            }
+            if (!ok) {
+                [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+                NSString *status = nil;
+                if (error.code == EZWebMConverterErrorCancelled) {
+                    status = NSLocalizedString(@"EZAudioEditor.ImportCancelled", nil);
+                } else if (error.code == EZWebMConverterErrorUnsupportedCodec) {
+                    status = NSLocalizedString(@"EZAudioEditor.WebMUnsupportedCodec", nil);
+                } else if (error.code == EZWebMConverterErrorNoAudioTrack) {
+                    status = NSLocalizedString(@"EZAudioEditor.WebMNoAudio", nil);
+                } else if (error.code == EZWebMConverterErrorNotWebM) {
+                    status = NSLocalizedString(@"EZAudioEditor.WebMNotWebM", nil);
+                } else {
+                    status = NSLocalizedString(@"EZAudioEditor.WebMConvertFailed", nil);
+                }
+                [self finishVideoImportWithStatus:status];
+                return;
+            }
+            self.progressTitleLabel.text =
+                NSLocalizedString(@"EZAudioEditor.Importing", nil);
+            self.progressView.progress = 1;
+            self.progressCancelButton.hidden = YES;
+            [self archiveAudioAtURL:outputURL title:title provider:@"webm-convert"
+                         generation:generation
+                         completion:^(BOOL success) {
+                [[NSFileManager defaultManager] removeItemAtURL:outputURL error:nil];
+                __strong typeof(weakSelf) self = weakSelf;
+                if (!self) return;
+                if (generation != self.videoImportGeneration) return;
+                [self finishVideoImportWithStatus:success ? nil
+                    : NSLocalizedString(@"EZAudioEditor.ImportFailed", nil)];
+            }];
+        });
+    });
 }
 
 // A video from the camera roll. PHPicker needs no photo-library
@@ -559,8 +672,17 @@
     didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSURL *url = urls.firstObject;
     BOOL pickingVideo = self.pickingVideoFromFiles;
+    BOOL pickingWebM = self.pickingWebM;
     self.pickingVideoFromFiles = NO;
+    self.pickingWebM = NO;
     if (!url) return;
+    if (pickingWebM) {
+        NSString *title = [self friendlyVideoTitleForName:url.lastPathComponent];
+        NSInteger generation = [self beginVideoImportWithTitle:title
+            status:NSLocalizedString(@"EZAudioEditor.ConvertingWebM", nil)];
+        [self convertWebMAtURL:url title:title generation:generation];
+        return;
+    }
     if (!pickingVideo) {
         [self importPickedURL:url title:nil provider:@"import"];
         return;
@@ -666,6 +788,7 @@
 
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
     self.pickingVideoFromFiles = NO;
+    self.pickingWebM = NO;
 }
 
 #pragma mark - Video import
@@ -729,7 +852,13 @@
 
 - (void)refreshVideoProgress {
     if (!self.videoImportActive) return;
-    if (self.videoExportSession) {
+    if (self.webmConversionActive) {
+        float progress = (float)self.webmProgressFraction;
+        self.progressView.progress = progress;
+        NSInteger percent = (NSInteger)lround(progress * 100);
+        self.progressTitleLabel.text = [NSString stringWithFormat:
+            NSLocalizedString(@"EZAudioEditor.ConvertingWebMPercent", nil), (long)percent];
+    } else if (self.videoExportSession) {
         float progress = self.videoExportSession.progress;
         self.progressView.progress = progress;
         NSInteger percent = (NSInteger)lround(progress * 100);
@@ -742,6 +871,7 @@
 
 - (void)finishVideoImportWithStatus:(NSString *)status {
     self.videoImportActive = NO;
+    self.webmConversionActive = NO;
     self.videoExportSession = nil;
     self.videoLoadProgress = nil;
     [self.videoProgressTimer invalidate];
@@ -761,6 +891,7 @@
     // (provider load, asset load, export) sees a stale generation,
     // deletes its temporary files, and leaves the UI alone.
     self.videoImportGeneration += 1;
+    self.webmConversionCancelled = YES;
     [self.videoLoadProgress cancel];
     [self.videoExportSession cancelExport];
     [self finishVideoImportWithStatus:showStatus
@@ -890,7 +1021,7 @@
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    if (section == 0) return 4;
+    if (section == 0) return 5;
     if (section == 1) return MAX((NSInteger)self.ttsEntries.count, 1);
     return MAX((NSInteger)self.soundEntries.count, 1);
 }
@@ -929,6 +1060,10 @@
             cell.textLabel.text = NSLocalizedString(@"EZAudioEditor.ImportVideoFiles", nil);
             cell.detailTextLabel.text = NSLocalizedString(@"EZAudioEditor.ImportVideoFilesDetail", nil);
             cell.imageView.image = [UIImage systemImageNamed:@"film"];
+        } else if (indexPath.row == 3) {
+            cell.textLabel.text = NSLocalizedString(@"EZAudioEditor.ConvertWebM", nil);
+            cell.detailTextLabel.text = NSLocalizedString(@"EZAudioEditor.ConvertWebMDetail", nil);
+            cell.imageView.image = [UIImage systemImageNamed:@"arrow.triangle.2.circlepath"];
         } else {
             cell.textLabel.text = NSLocalizedString(@"EZAudioEditor.RecordNewSound", nil);
             cell.detailTextLabel.text = NSLocalizedString(@"EZAudioEditor.RecordNewSoundDetail", nil);
@@ -979,6 +1114,7 @@
         if (indexPath.row == 0) [self importAudio];
         else if (indexPath.row == 1) [self importVideoFromPhotos];
         else if (indexPath.row == 2) [self importVideoFromFiles];
+        else if (indexPath.row == 3) [self importWebM];
         else [self recordNewSound];
         return;
     }

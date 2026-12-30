@@ -2922,6 +2922,14 @@
 "EZAudioEditor.ImportCancelled" = "Đã hủy nhập.";
 "EZAudioEditor.Cancel" = "Hủy";
 "EZAudioEditor.VideoAudioTitle" = "Âm thanh video";
+"EZAudioEditor.ConvertWebM" = "Chuyển WebM thành M4A";
+"EZAudioEditor.ConvertWebMDetail" = "Chuyển âm thanh của tệp WebM và lưu vào Âm thanh";
+"EZAudioEditor.ConvertingWebM" = "Đang chuyển WebM…";
+"EZAudioEditor.ConvertingWebMPercent" = "Đang chuyển WebM… %ld%%";
+"EZAudioEditor.WebMUnsupportedCodec" = "Codec âm thanh của tệp WebM đó không được hỗ trợ trên thiết bị này. Chỉ có thể chuyển âm thanh Opus.";
+"EZAudioEditor.WebMNoAudio" = "Tệp WebM đó không có bản âm thanh.";
+"EZAudioEditor.WebMNotWebM" = "Tệp đó không phải tệp WebM.";
+"EZAudioEditor.WebMConvertFailed" = "Không thể chuyển tệp WebM đó.";
 
 "EZTTSEdit.NoiseRemoval" = "KHỬ NHIỄU";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Chọn đoạn chỉ có nhiễu rồi ghi lại.";

@@ -2937,6 +2937,14 @@
 "EZAudioEditor.ImportCancelled" = "İçe aktarma iptal edildi.";
 "EZAudioEditor.Cancel" = "İptal";
 "EZAudioEditor.VideoAudioTitle" = "Video sesi";
+"EZAudioEditor.ConvertWebM" = "WebM'yi M4A'ya Dönüştür";
+"EZAudioEditor.ConvertWebMDetail" = "Bir WebM dosyasının sesini dönüştürüp Sesler'e kaydedin";
+"EZAudioEditor.ConvertingWebM" = "WebM dönüştürülüyor…";
+"EZAudioEditor.ConvertingWebMPercent" = "WebM dönüştürülüyor… %ld%%";
+"EZAudioEditor.WebMUnsupportedCodec" = "Bu WebM dosyasının ses codec'i bu cihazda desteklenmiyor. Yalnızca Opus sesi dönüştürülebilir.";
+"EZAudioEditor.WebMNoAudio" = "Bu WebM dosyasının ses parçası yok.";
+"EZAudioEditor.WebMNotWebM" = "Bu dosya bir WebM dosyası değil.";
+"EZAudioEditor.WebMConvertFailed" = "Bu WebM dosyası dönüştürülemedi.";
 
 "EZTTSEdit.NoiseRemoval" = "GÜRÜLTÜ GİDERME";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Yalnızca gürültü olan sesi seçip yakalayın.";
