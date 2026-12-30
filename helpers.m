@@ -2158,14 +2158,63 @@ static NSDictionary *_EZThreadPreparedDictionary(EZChatThread *thread, BOOL pres
     return [thread toDictionary];
 }
 
+// Deep JSON-safe copy for thread persistence. One non-JSON value
+// anywhere in chatContext (an NSURL/NSDate in a music-video input
+// log, a NaN duration) used to fail NSJSONSerialization for the
+// WHOLE thread, silently leaving the previous file on disk -- so a
+// restored thread came back without the music video (and without
+// every message after it). Convert what has an obvious JSON form,
+// drop what does not, and always write the thread.
+static id _EZJSONSafeValue(id value) {
+    if (!value || value == [NSNull null]) return [NSNull null];
+    if ([value isKindOfClass:[NSString class]]) return value;
+    if ([value isKindOfClass:[NSNumber class]]) {
+        double number = [(NSNumber *)value doubleValue];
+        return isfinite(number) ? value : @0;
+    }
+    if ([value isKindOfClass:[NSURL class]]) {
+        return [(NSURL *)value isFileURL]
+            ? [(NSURL *)value path] ?: @""
+            : [(NSURL *)value absoluteString] ?: @"";
+    }
+    if ([value isKindOfClass:[NSDate class]]) {
+        return [[NSISO8601DateFormatter new]
+            stringFromDate:(NSDate *)value] ?: @"";
+    }
+    if ([value isKindOfClass:[NSDictionary class]]) {
+        NSMutableDictionary *safe = [NSMutableDictionary dictionary];
+        for (id key in (NSDictionary *)value) {
+            NSString *safeKey = [key isKindOfClass:[NSString class]]
+                ? key : [key description];
+            if (!safeKey.length) continue;
+            id safeValue = _EZJSONSafeValue(((NSDictionary *)value)[key]);
+            if (safeValue) safe[safeKey] = safeValue;
+        }
+        return [safe copy];
+    }
+    if ([value isKindOfClass:[NSArray class]] ||
+        [value isKindOfClass:[NSSet class]] ||
+        [value isKindOfClass:[NSOrderedSet class]]) {
+        NSMutableArray *safe = [NSMutableArray array];
+        for (id item in (id<NSFastEnumeration>)value) {
+            id safeItem = _EZJSONSafeValue(item);
+            if (safeItem) [safe addObject:safeItem];
+        }
+        return [safe copy];
+    }
+    return nil;
+}
+
 // Serializes and writes a prepared thread dictionary. Callers run this
 // on the file-write queue so writes to a thread file stay ordered.
 static BOOL _EZThreadWriteDictionary(NSDictionary *threadDict, NSString *threadID) {
     NSString *filePath = _threadFilePath(threadID);
     NSError *serializeError = nil;
-    NSData  *jsonData = [NSJSONSerialization dataWithJSONObject:threadDict
-                                                        options:NSJSONWritingPrettyPrinted
-                                                          error:&serializeError];
+    NSDictionary *safeDict = _EZJSONSafeValue(threadDict);
+    NSData  *jsonData = [NSJSONSerialization
+        dataWithJSONObject:safeDict ?: @{}
+        options:NSJSONWritingPrettyPrinted
+        error:&serializeError];
     BOOL success = NO;
     if (!serializeError && jsonData) {
         NSError *writeError = nil;
@@ -4856,7 +4905,26 @@ NSString * _Nullable EZAttachmentPath(NSString *savedFileName) {
     NSString *filePath = [_attachmentDirectory()
                           stringByAppendingPathComponent:savedFileName.lastPathComponent];
     if ([[NSFileManager defaultManager] fileExistsAtPath:filePath]) return filePath;
-    return EZPhotoGalleryPath(savedFileName);
+    NSString *galleryPath = EZPhotoGalleryPath(savedFileName);
+    if (galleryPath) return galleryPath;
+    // Backfill: the file may have been moved into a subfolder (file
+    // explorer, gallery reorganization) after the thread recorded
+    // its path. Search Documents recursively by basename before
+    // giving up -- a moved music video must not vanish from its
+    // restored thread. First match wins; basenames here carry
+    // UUIDs, so collisions are not a practical concern.
+    NSString *baseName = savedFileName.lastPathComponent;
+    if (!baseName.length) return nil;
+    NSDirectoryEnumerator<NSString *> *enumerator =
+        [[NSFileManager defaultManager]
+            enumeratorAtPath:_documentsDirectory()];
+    for (NSString *relativePath in enumerator) {
+        if ([relativePath.lastPathComponent isEqualToString:baseName]) {
+            return [_documentsDirectory()
+                stringByAppendingPathComponent:relativePath];
+        }
+    }
+    return nil;
 }
 
 NSString * _Nullable EZPhotoGalleryPath(NSString *savedFileName) {
