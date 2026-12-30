@@ -495,6 +495,7 @@
 "EZMusic.Toast.RenameFailed" = "เปลี่ยนชื่อไม่สำเร็จ ลองอีกครั้ง";
 "EZChat.Paywall.Title" = "ต้องซื้อก่อน";
 "EZChat.Paywall.PaidModelMessage" = "%@ เป็นโมเดลแบบชำระเงิน ซื้อเพื่อปลดล็อก แล้วกลับมาที่เธรดนี้";
+"EZChat.Paywall.VideoMessage" = "คำถามเกี่ยวกับวิดีโอจะตอบโดย GPT-6.3 Astra ซื้อเพื่อปลดล็อก แล้วส่งคำถามของคุณ — วิดีโอของคุณจะยังแนบอยู่";
 "EZChat.SongPaywall.Message" = "คุณสร้างเพลงฟรีของคุณแล้ว ซื้ออะไรก็ได้เพื่อสร้างเพลงต่อ แล้วลองถามอีกครั้ง";
 "EZChat.Paywall.ViewStore" = "ดูร้านค้า";
 "EZChat.SongPaywall.NotNow" = "ไว้ทีหลัง";
