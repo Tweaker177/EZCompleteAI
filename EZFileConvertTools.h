@@ -2,6 +2,12 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// Error code (domain @"EZMediaTools") for a save that landed in Photos
+/// but whose in-app gallery copy failed, so callers can report the
+/// partial success accurately instead of as a total failure. The
+/// gallery path is nil and the error describes the gallery failure.
+extern NSInteger const EZMediaSavePhotosOnlyErrorCode;
+
 /// Executes the chat model's convert_file tool against the app's
 /// on-device files. The model names a source file (the same names and
 /// paths read_local_file accepts — EZLocalFileTools finds it inside
@@ -49,7 +55,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// added as a video asset. Completion (main queue) receives the
 /// gallery path when that copy landed and an error describing any
 /// part that did not — a Photos denial still reports the gallery
-/// path so the caller can say exactly what saved where.
+/// path, and a gallery failure with a Photos success reports
+/// EZMediaSavePhotosOnlyErrorCode, so the caller can say exactly what
+/// saved where. A source already inside the gallery directory is not
+/// copied again; its own path is the gallery path.
 + (void)saveVideoToGalleryAndPhotosAtURL:(NSURL *)videoURL
                               completion:(void (^)(NSString * _Nullable galleryPath,
                                                    NSError * _Nullable error))completion;

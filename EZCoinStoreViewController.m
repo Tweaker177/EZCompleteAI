@@ -127,6 +127,7 @@
 #import "BRPennySlotViewController.h"
 #import "BRPlunderBayViewController.h"
 #import "BRPhoenixPavilionSlotViewController.h"
+#import "EZCasinoAccessManager.h"
 
 // ── Safe JSON value helpers ───────────────────────────────────────────────────
 
@@ -5538,6 +5539,21 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 // spins show on its spin button automatically.
 - (void)openFirstBrainrotSlot {
 
+    // Casino surfaces enter through the same Washington region gate as
+    // the drawer entries, however the player got here (claim
+    // celebration, free-spins Play Now, daily claim).
+    __weak typeof(self) weakSelf = self;
+
+    [EZCasinoAccessManager checkCasinoAccessFromPresenter:self completion:^(BOOL allowed) {
+
+        if (allowed) [weakSelf openFirstBrainrotSlotAfterAccessCheck];
+
+    }];
+
+}
+
+- (void)openFirstBrainrotSlotAfterAccessCheck {
+
     BRSlotMachineViewController *slot = [BRSlotMachineViewController new];
 
     if (self.navigationController) {
@@ -5574,9 +5590,23 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
 - (void)openClaimCelebrationSlot {
 
+    // The suggestion is consumed either way, blocked or not, so a stale
+    // machine never rides into a later claim.
     NSString *machine = self.pendingClaimSpinsMachine;
 
     self.pendingClaimSpinsMachine = nil;
+
+    __weak typeof(self) weakSelf = self;
+
+    [EZCasinoAccessManager checkCasinoAccessFromPresenter:self completion:^(BOOL allowed) {
+
+        if (allowed) [weakSelf openClaimCelebrationSlotAfterAccessCheck:machine];
+
+    }];
+
+}
+
+- (void)openClaimCelebrationSlotAfterAccessCheck:(NSString *)machine {
 
     UIViewController *slot = nil;
 
@@ -5596,7 +5626,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
     if (!slot) {
 
-        [self openFirstBrainrotSlot];
+        [self openFirstBrainrotSlotAfterAccessCheck];
 
         return;
 

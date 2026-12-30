@@ -1263,7 +1263,7 @@
 "EZSettings.SignOut" = "🚪 تسجيل الخروج";
 "EZSettings.InviteFriends" = "🎁 دعوة الأصدقاء";
 "EZSettings.YourReferralCode" = "رمز الإحالة الخاص بك: …";
-"EZSettings.FriendsWhoSignUpWithYour" = "الأصدقاء الذين يسجلون برمزك يحصلون على 200 عملة مجانية — وأنت أيضًا.";
+"EZSettings.FriendsWhoSignUpWithYour" = "الأصدقاء الذين يسجلون برمزك يحصلون على 200 عملة مجانية وتعويذة حظ وقوة إضافية و25 ندفة ثلج — وأنت أيضًا.";
 "EZSettings.TapTheCardToShareIt" = "اضغط على البطاقة لمشاركتها مع رمزك عليها.";
 "EZSettings.CopyMyReferralCode" = "📋 نسخ رمز الإحالة الخاص بي";
 "EZSettings.ShareEzcompleteai" = "📤 مشاركة EZCompleteAI";
@@ -2324,6 +2324,8 @@
 "EZRewards.Boosts" = "التعزيزات";
 "EZRewards.TasksTierLd" = "المهام  ·  المستوى %ld";
 "EZRewards.Tasks" = "المهام";
+"EZRewards.Give10Likes" = "امنح 10 إعجابات";
+"EZRewards.WinOver50000" = "اربح أكثر من 50,000 عملة";
 "EZShareTrim.TrimClip" = "قص المقطع";
 "EZShareTrim.CouldnTTrimClip" = "تعذر قص المقطع";
 "EZShareTrim.ThatClipSAudioCouldNot" = "تعذرت قراءة صوت ذلك المقطع.";
@@ -2907,6 +2909,19 @@
 "EZAudioEditor.NoFX" = "لا توجد أصوات بعد";
 "EZAudioEditor.Importing" = "جارٍ الاستيراد…";
 "EZAudioEditor.ImportFailed" = "تعذّر استيراد هذا الصوت.";
+"EZAudioEditor.ImportVideoPhotos" = "استيراد فيديو من الصور";
+"EZAudioEditor.ImportVideoPhotosDetail" = "استخراج الصوت من فيديو في ألبوم الكاميرا";
+"EZAudioEditor.ImportVideoFiles" = "استيراد فيديو من الملفات";
+"EZAudioEditor.ImportVideoFilesDetail" = "استخراج الصوت من ملف فيديو";
+"EZAudioEditor.LoadingVideo" = "جارٍ تحميل الفيديو…";
+"EZAudioEditor.ExtractingAudio" = "جارٍ استخراج الصوت…";
+"EZAudioEditor.ExtractingAudioPercent" = "جارٍ استخراج الصوت… %ld%%";
+"EZAudioEditor.VideoNoAudio" = "لا يحتوي هذا الفيديو على مسار صوتي.";
+"EZAudioEditor.VideoUnsupported" = "تنسيق الفيديو هذا غير مدعوم.";
+"EZAudioEditor.VideoImportFailed" = "تعذّر استخراج الصوت من هذا الفيديو.";
+"EZAudioEditor.ImportCancelled" = "تم إلغاء الاستيراد.";
+"EZAudioEditor.Cancel" = "إلغاء";
+"EZAudioEditor.VideoAudioTitle" = "صوت الفيديو";
 
 "EZTTSEdit.NoiseRemoval" = "إزالة الضوضاء";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "حدد صوتًا يحتوي على ضوضاء فقط ثم التقطه.";
@@ -3230,6 +3245,7 @@
 "BRSlot.Picker.VIP.CheckingDetail" = "جارٍ التحقق من نقاط VIP الخاصة بك…";
 "BRSlot.Picker.VIP.CheckingTitle" = "جارٍ التحقق من نقاط VIP";
 "BRSlot.Picker.VIP.CheckingMessage" = "لا تزال نقاط VIP الخاصة بك قيد التحميل. انتظر لحظة ثم انقر مرة أخرى.";
+"EZRewards.ShareWinReward" = "شارك فوزًا كبيرًا على الموقع: أول مشاركة معتمدة تمنحك 25 عملة وتعويذة حظ لمدة 5 دقائق وقوة إعجاب مستلمة.";
 "EZMedia.SaveToGalleryAndPhotos" = "حفظ في المعرض والصور";
 "EZMedia.SavedVideo" = "تم حفظ الفيديو";
 "EZMedia.SavedToGalleryAndPhotos" = "تم الحفظ في المعرض والصور.";
