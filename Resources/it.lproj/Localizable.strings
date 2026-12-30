@@ -3076,29 +3076,6 @@
 "EZTTSEdit.BackgroundAudio" = "AUDIO DI SOTTOFONDO";
 "EZTTSEdit.OK" = "OK";
 
-/* Drip Manager (weekly annual drip, early release) */
-"EZCoinStore.Drip.Title" = "Gestione accrediti";
-"EZCoinStore.Drip.NextFormat" = "Prossimo accredito: %@ monete il %@";
-"EZCoinStore.Drip.WeeklyFormat" = "%@ monete ogni settimana";
-"EZCoinStore.Drip.RemainingFormat" = "%@ monete rimanenti";
-"EZCoinStore.Drip.EarlyFormat" = "Accredito anticipato disponibile: %ld di 4 settimane";
-"EZCoinStore.Drip.NoneEarlyFormat" = "Nessun altro accredito anticipato per ora. Prossimo accredito il %@.";
-"EZCoinStore.Drip.GetDripNow" = "Accredita ora";
-"EZCoinStore.Drip.ReleasedFormat" = "Accreditate %@ monete. Nuovo saldo: %@";
-"EZCoinStore.Drip.NoDrip" = "Nessun accredito annuale attivo su questo account.";
-"EZCoinStore.Drip.Complete" = "Tutti gli accrediti sono stati effettuati.";
-"EZCoinStore.Drip.Error" = "Impossibile effettuare l'accredito. Riprova.";
-"EZCoinStore.Drip.PreviewLabel" = "Anteprima — nessuna moneta si muove";
-"EZCoinStore.Drip.MonthlyFormat" = "%@ monete ogni mese";
-"EZCoinStore.Drip.SimulatedFormat" = "Simulato: %@ rilasciate • saldo %@";
-"EZCoinStore.Drip.Sooner" = "Vuoi le monete prima?";
-"EZCoinStore.Drip.BackMonthly" = "Torna a mensile";
-"EZCoinStore.Drip.ResetPreview" = "Reimposta anteprima";
-"EZCoinStore.Drip.AutoReplenishFormat" = "Rifornimento auto: %@ (%ld%% delle vincite)";
-"EZCoinStore.Drip.AutoOn" = "Attivo";
-"EZCoinStore.Drip.AutoOff" = "Disattivo";
-"EZCoinStore.Drip.ReleasedPreviewFormat" = "Anteprima: %@ monete rilasciate. Saldo simulato: %@";
-
 ".CompleteBundle" = "Pacchetto completo";
 ".PdfManifestAudioAndImagesIn" = "PDF, manifesto, audio e immagini in un unico .zip";
 ".TurnDetails" = "Dettagli";

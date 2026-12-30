@@ -3091,29 +3091,6 @@
 "EZTTSEdit.BackgroundAudio" = "ARKA PLAN SESİ";
 "EZTTSEdit.OK" = "Tamam";
 
-/* Drip Manager (weekly annual drip, early release) */
-"EZCoinStore.Drip.Title" = "Damla Yöneticisi";
-"EZCoinStore.Drip.NextFormat" = "Sonraki damla: %@ jeton, %@";
-"EZCoinStore.Drip.WeeklyFormat" = "Her hafta %@ jeton";
-"EZCoinStore.Drip.RemainingFormat" = "%@ jeton kaldı";
-"EZCoinStore.Drip.EarlyFormat" = "Erken alma kullanılabilir: 4 haftadan %ld";
-"EZCoinStore.Drip.NoneEarlyFormat" = "Şu anda daha fazla erken damla yok. Sonraki damla %@.";
-"EZCoinStore.Drip.GetDripNow" = "Şimdi Al";
-"EZCoinStore.Drip.ReleasedFormat" = "%@ jeton serbest bırakıldı. Yeni bakiye: %@";
-"EZCoinStore.Drip.NoDrip" = "Bu hesapta aktif yıllık damla yok.";
-"EZCoinStore.Drip.Complete" = "Tüm damlalar serbest bırakıldı.";
-"EZCoinStore.Drip.Error" = "O damla serbest bırakılamadı. Tekrar deneyin.";
-"EZCoinStore.Drip.PreviewLabel" = "Önizleme — jeton hareket etmez";
-"EZCoinStore.Drip.MonthlyFormat" = "Her ay %@ jeton";
-"EZCoinStore.Drip.SimulatedFormat" = "Simüle: %@ serbest • bakiye %@";
-"EZCoinStore.Drip.Sooner" = "Jetonlarını erken al?";
-"EZCoinStore.Drip.BackMonthly" = "Aylığa dön";
-"EZCoinStore.Drip.ResetPreview" = "Önizlemeyi sıfırla";
-"EZCoinStore.Drip.AutoReplenishFormat" = "Otomatik doldurma: %@ (kazançların %ld%%'i)";
-"EZCoinStore.Drip.AutoOn" = "Açık";
-"EZCoinStore.Drip.AutoOff" = "Kapalı";
-"EZCoinStore.Drip.ReleasedPreviewFormat" = "Önizleme %@ jeton serbest bıraktı. Simüle bakiye: %@";
-
 ".CompleteBundle" = "Tam paket";
 ".PdfManifestAudioAndImagesIn" = "PDF, bildirim, ses ve görseller tek .zip içinde";
 ".TurnDetails" = "Ayrıntılar";

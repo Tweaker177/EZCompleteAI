@@ -3076,29 +3076,6 @@
 "EZTTSEdit.BackgroundAudio" = "背景オーディオ";
 "EZTTSEdit.OK" = "OK";
 
-/* Drip Manager (weekly annual drip, early release) */
-"EZCoinStore.Drip.Title" = "ドリップマネージャー";
-"EZCoinStore.Drip.NextFormat" = "次回のドリップ：%@ コイン（%@）";
-"EZCoinStore.Drip.WeeklyFormat" = "毎週 %@ コイン";
-"EZCoinStore.Drip.RemainingFormat" = "残り %@ コイン";
-"EZCoinStore.Drip.EarlyFormat" = "早期受け取り可能：4週間中 %ld 週間分";
-"EZCoinStore.Drip.NoneEarlyFormat" = "今はこれ以上早期受け取りできません。次回は %@ です。";
-"EZCoinStore.Drip.GetDripNow" = "今すぐ受け取る";
-"EZCoinStore.Drip.ReleasedFormat" = "%@ コインを受け取りました。新しい残高：%@";
-"EZCoinStore.Drip.NoDrip" = "このアカウントには有効な年間ドリップがありません。";
-"EZCoinStore.Drip.Complete" = "すべてのドリップを受け取りました。";
-"EZCoinStore.Drip.Error" = "そのドリップを受け取れませんでした。もう一度お試しください。";
-"EZCoinStore.Drip.PreviewLabel" = "プレビュー — コインは動きません";
-"EZCoinStore.Drip.MonthlyFormat" = "毎月 %@ コイン";
-"EZCoinStore.Drip.SimulatedFormat" = "シミュレーション: %@ 解放 • 残高 %@";
-"EZCoinStore.Drip.Sooner" = "コインを早く受け取りますか？";
-"EZCoinStore.Drip.BackMonthly" = "月次に戻る";
-"EZCoinStore.Drip.ResetPreview" = "プレビューをリセット";
-"EZCoinStore.Drip.AutoReplenishFormat" = "自動補充: %@ (勝利の %ld%%)";
-"EZCoinStore.Drip.AutoOn" = "オン";
-"EZCoinStore.Drip.AutoOff" = "オフ";
-"EZCoinStore.Drip.ReleasedPreviewFormat" = "プレビューで %@ コインを解放。シミュレーション残高: %@";
-
 ".CompleteBundle" = "完全バンドル";
 ".PdfManifestAudioAndImagesIn" = "PDF、マニフェスト、音声、画像を1つの.zipに";
 ".TurnDetails" = "詳細";
