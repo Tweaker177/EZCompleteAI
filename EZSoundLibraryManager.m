@@ -569,7 +569,7 @@ static NSError *EZSoundLibraryError(EZSoundLibraryErrorCode code, NSString *desc
         // or export uses the name the user sees. A failed move keeps the
         // old filename rather than failing the rename — the title still
         // saves, and the launch-time reconcile retries the file later.
-        NSDictionary *oldMetadata = target.metadata;
+        NSDictionary *renamedMetadata = target.metadata;
         NSString *oldFilename = target.filename;
         NSString *oldRelativePath = target.relativePath;
         NSString *ext = oldFilename.pathExtension.length ? oldFilename.pathExtension : @"mp3";
@@ -589,8 +589,8 @@ static NSError *EZSoundLibraryError(EZSoundLibraryErrorCode code, NSString *desc
             } else {
                 EZLogf(EZLogLevelWarning, @"SoundLibrary",
                        @"Could not rename file for %@: %@", uuid, moveError.localizedDescription);
-                target.metadata = oldMetadata;
-            target.filename = oldFilename;
+                target.metadata = renamedMetadata;
+                target.filename = oldFilename;
                 target.relativePath = oldRelativePath;
             }
         }
