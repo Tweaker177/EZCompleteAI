@@ -933,6 +933,8 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             NSMutableArray<NSNumber *> *durations = [NSMutableArray array];
             NSMutableArray<NSNumber *> *entryStarts = [NSMutableArray array];
             NSMutableArray<NSNumber *> *entrySourceStarts = [NSMutableArray array];
+            // 0 means no explicit end: play to the end of the clip.
+            NSMutableArray<NSNumber *> *entrySourceEnds = [NSMutableArray array];
             // Caption segments ride the timeline (planner attaches the
             // full segment list; direct entries may carry one lyric).
             NSMutableArray<NSDictionary *> *captions = [NSMutableArray array];
@@ -1025,7 +1027,11 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                     [durations addObject:@(duration)];
                     double sourceStart = [entry[@"source_start_seconds"] respondsToSelector:@selector(doubleValue)]
                         ? MAX(0.0, [entry[@"source_start_seconds"] doubleValue]) : 0;
+                    double sourceEnd = [entry[@"source_end_seconds"] respondsToSelector:@selector(doubleValue)]
+                        ? MAX(0.0, [entry[@"source_end_seconds"] doubleValue]) : 0;
+                    if (sourceEnd > 0 && sourceEnd <= sourceStart) sourceEnd = 0;
                     [entrySourceStarts addObject:@(sourceStart)];
+                    [entrySourceEnds addObject:@(sourceEnd)];
                     cursorStart = start;
                 }
             }
@@ -1038,23 +1044,47 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 // second hold every time.
                 double cursorStart = 0;
                 NSUInteger cycleIndex = 0;
+                // Each return to a video continues where its last
+                // scene stopped, so one long source supplies a run
+                // of different timestamp ranges instead of replaying
+                // its opening seconds on every cut. The offset wraps
+                // only once the clip is exhausted and the track
+                // still needs visuals.
+                NSMutableDictionary<NSString *, NSNumber *> *videoOffsets =
+                    [NSMutableDictionary dictionary];
                 while (cursorStart < seconds - 0.25) {
                     NSString *path = paths[cycleIndex % paths.count];
                     cycleIndex++;
                     BOOL video = [@[@"mov", @"mp4", @"m4v", @"avi"] containsObject:path.pathExtension.lowercaseString];
                     Float64 duration = stillSeconds;
+                    double sourceStart = 0;
+                    double sourceEnd = 0;
                     if (video) {
                         AVURLAsset *clip = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:path] options:nil];
-                        duration = MAX(0.5, MIN(CMTimeGetSeconds(clip.duration), 4.0));
-                        if (!isfinite(duration)) duration = stillSeconds;
+                        Float64 clipSeconds = CMTimeGetSeconds(clip.duration);
+                        if (isfinite(clipSeconds) && clipSeconds > 0) {
+                            sourceStart = videoOffsets[path].doubleValue;
+                            if (sourceStart >= clipSeconds - 0.25) sourceStart = 0;
+                            duration = MAX(0.5, MIN(clipSeconds - sourceStart, 4.0));
+                            sourceEnd = sourceStart + duration;
+                            videoOffsets[path] = @(sourceEnd);
+                        } else {
+                            duration = stillSeconds;
+                        }
                     }
                     duration = MIN(duration, seconds - cursorStart);
+                    if (sourceEnd > sourceStart) {
+                        sourceEnd = sourceStart + duration;
+                    }
                     [entryPaths addObject:path];
                     [entryStarts addObject:@(cursorStart)];
                     [durations addObject:@(duration)];
-                    [entrySourceStarts addObject:@0];
+                    [entrySourceStarts addObject:@(sourceStart)];
+                    [entrySourceEnds addObject:@(sourceEnd)];
                     cursorStart += duration;
-                    if (paths.count == 1) break;
+                    // A lone still or GIF has nothing to cut to; a
+                    // lone video keeps slicing into new ranges.
+                    if (paths.count == 1 && sourceEnd <= sourceStart) break;
                 }
             }
             // Render-time ceiling backstop: whatever the planner,
@@ -1066,22 +1096,34 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             // only case that still holds, because there is nothing
             // to cut to.
             {
-                NSMutableArray<NSString *> *distinctPaths = [NSMutableArray array];
-                for (NSString *path in entryPaths) {
-                    if (![distinctPaths containsObject:path]) {
-                        [distinctPaths addObject:path];
+                // A visual is a path plus its timestamp range: the
+                // same video at a different range is a real cut, so
+                // a timeline built from one long source still gets
+                // its holds subdivided instead of stretching.
+                NSMutableArray<NSDictionary *> *distinctVisuals =
+                    [NSMutableArray array];
+                for (NSUInteger i = 0; i < entryPaths.count; i++) {
+                    NSDictionary *visual = @{
+                        @"path": entryPaths[i],
+                        @"source_start": entrySourceStarts[i],
+                        @"source_end": entrySourceEnds[i],
+                    };
+                    if (![distinctVisuals containsObject:visual]) {
+                        [distinctVisuals addObject:visual];
                     }
                 }
-                if (distinctPaths.count > 1) {
+                if (distinctVisuals.count > 1) {
                     NSMutableArray<NSString *> *cappedPaths = [NSMutableArray array];
                     NSMutableArray<NSNumber *> *cappedStarts = [NSMutableArray array];
                     NSMutableArray<NSNumber *> *cappedDurations = [NSMutableArray array];
                     NSMutableArray<NSNumber *> *cappedSourceStarts = [NSMutableArray array];
+                    NSMutableArray<NSNumber *> *cappedSourceEnds = [NSMutableArray array];
                     NSUInteger rotation = 0;
                     for (NSUInteger i = 0; i < entryPaths.count; i++) {
                         double start = entryStarts[i].doubleValue;
                         double remaining = durations[i].doubleValue;
                         double sourceStart = entrySourceStarts[i].doubleValue;
+                        double sourceEnd = entrySourceEnds[i].doubleValue;
                         NSString *path = entryPaths[i];
                         while (remaining > 4.0) {
                             double chunk = MIN(3.5, remaining - 2.0);
@@ -1090,33 +1132,54 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                             [cappedStarts addObject:@(start)];
                             [cappedDurations addObject:@(chunk)];
                             [cappedSourceStarts addObject:@(sourceStart)];
+                            [cappedSourceEnds addObject:@(sourceEnd)];
                             start += chunk;
                             remaining -= chunk;
-                            sourceStart = 0;
-                            NSString *nextPath = nil;
+                            // The filler keeps its own range; it
+                            // never restarts at the top of its file
+                            // just because it is filling a hold.
+                            NSDictionary *nextVisual = nil;
                             for (NSUInteger tries = 0;
-                                 tries < distinctPaths.count; tries++) {
-                                NSString *candidate = distinctPaths[
-                                    rotation % distinctPaths.count];
+                                 tries < distinctVisuals.count; tries++) {
+                                NSDictionary *candidate = distinctVisuals[
+                                    rotation % distinctVisuals.count];
                                 rotation++;
-                                if (![candidate isEqualToString:path] &&
-                                    ![candidate isEqualToString:
-                                        cappedPaths.lastObject]) {
-                                    nextPath = candidate;
+                                BOOL sameAsCurrent =
+                                    [candidate[@"path"] isEqualToString:path] &&
+                                    [candidate[@"source_start"] doubleValue] == sourceStart &&
+                                    [candidate[@"source_end"] doubleValue] == sourceEnd;
+                                BOOL sameAsLast = cappedPaths.count &&
+                                    [candidate[@"path"] isEqualToString:cappedPaths.lastObject] &&
+                                    [candidate[@"source_start"] doubleValue] ==
+                                        cappedSourceStarts.lastObject.doubleValue &&
+                                    [candidate[@"source_end"] doubleValue] ==
+                                        cappedSourceEnds.lastObject.doubleValue;
+                                if (!sameAsCurrent && !sameAsLast) {
+                                    nextVisual = candidate;
                                     break;
                                 }
                             }
-                            path = nextPath ?: path;
+                            if (nextVisual) {
+                                path = nextVisual[@"path"];
+                                sourceStart = [nextVisual[@"source_start"] doubleValue];
+                                sourceEnd = [nextVisual[@"source_end"] doubleValue];
+                            } else {
+                                // Nothing else to cut to: continue
+                                // this range where the chunk stopped.
+                                sourceStart += chunk;
+                            }
                         }
                         [cappedPaths addObject:path];
                         [cappedStarts addObject:@(start)];
                         [cappedDurations addObject:@(MAX(0.5, remaining))];
                         [cappedSourceStarts addObject:@(sourceStart)];
+                        [cappedSourceEnds addObject:@(sourceEnd)];
                     }
                     entryPaths = cappedPaths;
                     entryStarts = cappedStarts;
                     durations = cappedDurations;
                     entrySourceStarts = cappedSourceStarts;
+                    entrySourceEnds = cappedSourceEnds;
                 }
             }
             double cycleDuration = 0;
@@ -1260,9 +1323,27 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 AVAssetImageGenerator *sourceGenerator = (id)generators[sourceIndex];
                 if ((id)sourceGenerator != (id)[NSNull null]) {
                     Float64 loop = loopSeconds[sourceIndex].doubleValue;
-                    Float64 clipTime = loop > 0
-                        ? fmod(MAX(0.0, sourceTime), loop)
-                        : MAX(0.0, sourceTime);
+                    double rangeStart = entrySourceStarts[sourceIndex].doubleValue;
+                    double rangeEnd = entrySourceEnds[sourceIndex].doubleValue;
+                    if (loop > 0) {
+                        if (rangeStart >= loop) rangeStart = fmod(rangeStart, loop);
+                        rangeEnd = rangeEnd > rangeStart
+                            ? MIN(rangeEnd, loop) : loop;
+                    }
+                    Float64 clipTime;
+                    if (rangeEnd > rangeStart) {
+                        // Only this scene's slice of the source: a
+                        // scene that outlasts its range loops inside
+                        // the range instead of playing past its end
+                        // or jumping back to the top of the file.
+                        clipTime = rangeStart + fmod(
+                            MAX(0.0, sourceTime - rangeStart),
+                            rangeEnd - rangeStart);
+                    } else {
+                        clipTime = loop > 0
+                            ? fmod(MAX(0.0, sourceTime), loop)
+                            : MAX(0.0, sourceTime);
+                    }
                     return [sourceGenerator copyCGImageAtTime:CMTimeMakeWithSeconds(clipTime, 600)
                                                      actualTime:nil error:nil];
                 }
@@ -1298,7 +1379,18 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 Float64 loop = loopSeconds[sourceIndex].doubleValue;
                 Float64 sourceDuration = MAX(0.01, loop > 0 ? loop
                     : durations[sourceIndex].doubleValue);
-                Float64 timeInLoop = fmod(MAX(0.0, sourceTime), sourceDuration);
+                double rangeStart = entrySourceStarts[sourceIndex].doubleValue;
+                double rangeEnd = entrySourceEnds[sourceIndex].doubleValue;
+                if (loop > 0 && rangeStart >= loop) {
+                    rangeStart = fmod(rangeStart, loop);
+                }
+                if (rangeEnd > rangeStart && loop > 0) {
+                    rangeEnd = MIN(rangeEnd, loop);
+                }
+                Float64 timeInLoop = rangeEnd > rangeStart
+                    ? rangeStart + fmod(MAX(0.0, sourceTime - rangeStart),
+                                        rangeEnd - rangeStart)
+                    : fmod(MAX(0.0, sourceTime), sourceDuration);
                 size_t frame = 0;
                 if (frameEnds.count > 1 && loop > 0) {
                     frame = frameEnds.count - 1;
@@ -1546,6 +1638,13 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
 @interface EZLyricMusicVideoPlanner ()
 + (NSInteger)ez_scoreCandidate:(NSDictionary *)candidate
                    againstText:(NSString *)text;
+/// First unused timestamp range of a video candidate, given the
+/// ranges the timeline entries already show, or nil when the
+/// candidate is not a video or every slice is already used.
++ (NSDictionary *)ez_freshRangeForCandidate:(NSDictionary *)candidate
+                               absolutePath:(NSString *)absolutePath
+                                    entries:(NSArray<NSDictionary *> *)entries
+                                     needed:(double)needed;
 + (NSArray<NSDictionary *> *)ez_candidatesWithPreferred:(NSArray<NSString *> *)preferred
                                            descriptions:(NSDictionary<NSString *, NSString *> *)descriptions
                                           relevanceText:(NSString *)relevanceText
@@ -1554,6 +1653,54 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
 @end
 
 @implementation EZLyricMusicVideoPlanner
+
++ (NSDictionary *)ez_freshRangeForCandidate:(NSDictionary *)candidate
+                               absolutePath:(NSString *)absolutePath
+                                    entries:(NSArray<NSDictionary *> *)entries
+                                     needed:(double)needed {
+    if (![candidate[@"kind"] isEqualToString:@"video"]) return nil;
+    double clipSeconds = [candidate[@"duration_seconds"]
+        respondsToSelector:@selector(doubleValue)]
+        ? [candidate[@"duration_seconds"] doubleValue] : 0;
+    if (!isfinite(clipSeconds) || clipSeconds <= 0) return nil;
+    double want = needed > 0 ? MIN(needed, 4.0) : 3.5;
+    NSMutableArray<NSDictionary *> *used = [NSMutableArray array];
+    for (NSDictionary *entry in entries) {
+        if (![entry[@"path"] isEqualToString:absolutePath]) continue;
+        double start = [entry[@"source_start_seconds"]
+                respondsToSelector:@selector(doubleValue)]
+            ? MAX(0.0, [entry[@"source_start_seconds"] doubleValue]) : 0;
+        double end = [entry[@"source_end_seconds"]
+                respondsToSelector:@selector(doubleValue)]
+            ? [entry[@"source_end_seconds"] doubleValue] : 0;
+        if (end <= start) {
+            double shown = [entry[@"duration_seconds"]
+                    respondsToSelector:@selector(doubleValue)]
+                ? [entry[@"duration_seconds"] doubleValue] : want;
+            end = start + MAX(0.5, shown);
+        }
+        [used addObject:@{@"start": @(start),
+                          @"end": @(MIN(end, clipSeconds))}];
+    }
+    [used sortUsingComparator:^NSComparisonResult(NSDictionary *a,
+                                                   NSDictionary *b) {
+        return [a[@"start"] compare:b[@"start"]];
+    }];
+    double cursor = 0;
+    for (NSDictionary *range in used) {
+        double start = [range[@"start"] doubleValue];
+        if (start - cursor >= MIN(want, 0.5)) {
+            return @{@"source_start_seconds": @(cursor),
+                     @"source_end_seconds": @(MIN(cursor + want, start))};
+        }
+        cursor = MAX(cursor, [range[@"end"] doubleValue]);
+    }
+    if (clipSeconds - cursor >= MIN(want, 0.5)) {
+        return @{@"source_start_seconds": @(cursor),
+                 @"source_end_seconds": @(MIN(cursor + want, clipSeconds))};
+    }
+    return nil;
+}
 
 + (void)ez_post:(NSString *)function body:(NSDictionary *)body
      completion:(void (^)(NSDictionary * _Nullable, NSString * _Nullable))completion {
@@ -2353,6 +2500,49 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         assignment[slotIndex] = pair;
         [usedCandidates addIndex:candidateIndex];
     }
+    // Second pass: a video longer than one slot is several scenes,
+    // not one. Slots still uncovered after every candidate had its
+    // first turn take a fresh timestamp range of a video that
+    // matches their line, so a long source covers the song with
+    // different moments instead of leaving slots to generation.
+    // Ranges are handed out in slot order below; here only the
+    // total seconds claimed per video are tracked.
+    NSMutableDictionary<NSNumber *, NSNumber *> *claimedSeconds =
+        [NSMutableDictionary dictionary];
+    for (NSNumber *slotIndex in assignment) {
+        NSDictionary *pair = assignment[slotIndex];
+        NSUInteger candidateIndex =
+            [pair[@"candidate"] unsignedIntegerValue];
+        NSDictionary *slot = slots[slotIndex.unsignedIntegerValue];
+        double slotSeconds = [slot[@"end_seconds"] doubleValue] -
+            [slot[@"start_seconds"] doubleValue];
+        NSNumber *key = @(candidateIndex);
+        claimedSeconds[key] = @(claimedSeconds[key].doubleValue +
+                                MAX(0.5, slotSeconds));
+    }
+    for (NSDictionary *pair in pairs) {
+        NSNumber *slotIndex = pair[@"slot"];
+        if (assignment[slotIndex]) continue;
+        NSUInteger candidateIndex =
+            [pair[@"candidate"] unsignedIntegerValue];
+        NSDictionary *candidate = candidates[candidateIndex];
+        if (![candidate[@"kind"] isEqualToString:@"video"]) continue;
+        double clipSeconds = [candidate[@"duration_seconds"]
+                respondsToSelector:@selector(doubleValue)]
+            ? [candidate[@"duration_seconds"] doubleValue] : 0;
+        NSDictionary *slot = slots[slotIndex.unsignedIntegerValue];
+        double slotSeconds = MAX(0.5, [slot[@"end_seconds"] doubleValue] -
+            [slot[@"start_seconds"] doubleValue]);
+        NSNumber *key = @(candidateIndex);
+        if (clipSeconds <= 0 ||
+            claimedSeconds[key].doubleValue + slotSeconds >
+                clipSeconds + 0.01) {
+            continue;
+        }
+        assignment[slotIndex] = pair;
+        claimedSeconds[key] = @(claimedSeconds[key].doubleValue +
+                                slotSeconds);
+    }
     // A supplied timeline already paces the slots inside its
     // four-second-or-shorter holds; only slots stranded in a
     // longer hold need a visual found or generated.
@@ -2369,17 +2559,36 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
     }];
     NSMutableArray<NSDictionary *> *plannedSlots = [NSMutableArray array];
     NSMutableArray<NSDictionary *> *uncovered = [NSMutableArray array];
+    NSMutableDictionary<NSNumber *, NSNumber *> *rangeOffsets =
+        [NSMutableDictionary dictionary];
     for (NSUInteger si = 0; si < slots.count; si++) {
         NSMutableDictionary *slot =
             [NSMutableDictionary dictionaryWithDictionary:slots[si]];
         NSDictionary *pair = assignment[@(si)];
         BOOL covered = NO;
         if (pair) {
-            NSDictionary *candidate =
-                candidates[[pair[@"candidate"] unsignedIntegerValue]];
+            NSUInteger candidateIndex =
+                [pair[@"candidate"] unsignedIntegerValue];
+            NSDictionary *candidate = candidates[candidateIndex];
             slot[@"path"] = candidate[@"path"] ?: @"";
             slot[@"kind"] = candidate[@"kind"] ?: @"";
             slot[@"score"] = pair[@"score"] ?: @0;
+            if ([candidate[@"kind"] isEqualToString:@"video"]) {
+                double clipSeconds = [candidate[@"duration_seconds"]
+                        respondsToSelector:@selector(doubleValue)]
+                    ? [candidate[@"duration_seconds"] doubleValue] : 0;
+                double slotSeconds = MAX(0.5,
+                    [slot[@"end_seconds"] doubleValue] -
+                    [slot[@"start_seconds"] doubleValue]);
+                NSNumber *key = @(candidateIndex);
+                double offset = rangeOffsets[key].doubleValue;
+                if (clipSeconds > 0 && offset < clipSeconds) {
+                    slot[@"source_start_seconds"] = @(offset);
+                    slot[@"source_end_seconds"] =
+                        @(MIN(offset + slotSeconds, clipSeconds));
+                    rangeOffsets[key] = @(offset + slotSeconds);
+                }
+            }
             covered = YES;
         }
         if (!covered && timelineCuts.count) {
@@ -2696,32 +2905,45 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 }
             }
             NSDictionary *introCandidate = nil;
+            NSDictionary *introRange = nil;
             NSInteger introRank = -1;
             for (NSDictionary *candidate in candidates) {
                 NSString *relative = [candidate[@"path"]
                     isKindOfClass:[NSString class]] ? candidate[@"path"] : nil;
                 NSString *absolute = relative ? absoluteMap[relative] : nil;
-                if (!absolute ||
-                    [absolute isEqualToString:entries.firstObject[@"path"]]) {
+                if (!absolute) continue;
+                // The first scene's own file may still hold the
+                // intro at a different timestamp range; the same
+                // range back to back may not.
+                NSDictionary *range = [self
+                    ez_freshRangeForCandidate:candidate
+                                 absolutePath:absolute
+                                      entries:entries
+                                       needed:firstStart];
+                if ([absolute isEqualToString:entries.firstObject[@"path"]] &&
+                    !range) {
                     continue;
                 }
                 NSInteger rank = 0;
-                if (![shownPaths containsObject:absolute]) rank += 4;
+                if (![shownPaths containsObject:absolute] || range) rank += 4;
                 if ([preferredPaths containsObject:relative]) rank += 2;
                 if ([candidate[@"kind"] isEqualToString:@"image"]) rank += 1;
                 if (rank > introRank) {
                     introRank = rank;
                     introCandidate = candidate;
+                    introRange = range;
                 }
             }
             if (introCandidate) {
-                [entries insertObject:
+                NSMutableDictionary *introEntry =
                     [NSMutableDictionary dictionaryWithDictionary:@{
                         @"path": absoluteMap[introCandidate[@"path"]],
                         @"start_seconds": @0,
                         @"duration_seconds": @(firstStart),
                         @"lyric": @"",
-                    }] atIndex:0];
+                    }];
+                if (introRange) [introEntry addEntriesFromDictionary:introRange];
+                [entries insertObject:introEntry atIndex:0];
             }
         }
     }
@@ -2827,18 +3049,31 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             NSString *adjacentAfter = gapIndex + 1 < entries.count
                 ? entries[gapIndex + 1][@"path"] : nil;
             NSDictionary *best = nil;
+            NSDictionary *bestRange = nil;
             NSInteger bestRank = -1;
             BOOL bestIsUnused = NO;
             for (NSDictionary *candidate in candidates) {
                 NSString *relative = [candidate[@"path"]
                     isKindOfClass:[NSString class]] ? candidate[@"path"] : nil;
                 NSString *absolute = relative ? absoluteMap[relative] : nil;
-                if (!absolute ||
-                    [absolute isEqualToString:adjacentBefore] ||
-                    [absolute isEqualToString:adjacentAfter]) {
+                if (!absolute) continue;
+                // A video already on screen returns at a timestamp
+                // range nothing has shown yet, including next to
+                // itself: a different moment of the same source is
+                // a cut, not a repeat. Without a fresh range the
+                // old adjacency rule stands.
+                NSDictionary *range = [self
+                    ez_freshRangeForCandidate:candidate
+                                 absolutePath:absolute
+                                      entries:entries
+                                       needed:gapEnd - cut];
+                if (!range &&
+                    ([absolute isEqualToString:adjacentBefore] ||
+                     [absolute isEqualToString:adjacentAfter])) {
                     continue;
                 }
-                BOOL isUnused = [unused containsObject:candidate];
+                BOOL isUnused = [unused containsObject:candidate] ||
+                    range != nil;
                 NSInteger score = cutText.length
                     ? [self ez_scoreCandidate:candidate
                                   againstText:cutText] : 0;
@@ -2870,17 +3105,21 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 if (rank > bestRank) {
                     bestRank = rank;
                     best = candidate;
+                    bestRange = range;
                     bestIsUnused = isUnused;
                 }
             }
             if (!best) break;
             if (bestIsUnused) [unused removeObject:best];
-            [entries insertObject:[NSMutableDictionary dictionaryWithDictionary:@{
-                @"path": absoluteMap[best[@"path"]],
-                @"start_seconds": @(cut),
-                @"duration_seconds": @3,
-                @"lyric": cutText,
-            }] atIndex:gapIndex + 1];
+            NSMutableDictionary *fillEntry =
+                [NSMutableDictionary dictionaryWithDictionary:@{
+                    @"path": absoluteMap[best[@"path"]],
+                    @"start_seconds": @(cut),
+                    @"duration_seconds": @3,
+                    @"lyric": cutText,
+                }];
+            if (bestRange) [fillEntry addEntriesFromDictionary:bestRange];
+            [entries insertObject:fillEntry atIndex:gapIndex + 1];
         }
     }
     // Clustered starts flash: entries closer than a real hold merge
@@ -2972,6 +3211,8 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
     NSMutableArray *timeline = [NSMutableArray array];
     NSMutableIndexSet *used = [NSMutableIndexSet indexSet];
     NSString *previousPath = nil;
+    NSMutableDictionary<NSNumber *, NSNumber *> *rangeOffsets =
+        [NSMutableDictionary dictionary];
     for (NSDictionary *slot in slots) {
         NSString *lyric = [slot[@"lyric"] isKindOfClass:[NSString class]]
             ? slot[@"lyric"] : @"";
@@ -2984,10 +3225,24 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             NSString *relative = [candidate[@"path"]
                 isKindOfClass:[NSString class]] ? candidate[@"path"] : nil;
             NSString *absolute = relative ? absoluteMap[relative] : nil;
-            if (!absolute || [absolute isEqualToString:previousPath]) {
+            if (!absolute) continue;
+            // A video with unshown seconds left is a new scene at
+            // its next range, even directly after itself; anything
+            // else still may not repeat back to back.
+            double clipSeconds = [candidate[@"kind"] isEqualToString:@"video"] &&
+                    [candidate[@"duration_seconds"]
+                        respondsToSelector:@selector(doubleValue)]
+                ? [candidate[@"duration_seconds"] doubleValue] : 0;
+            double slotSeconds = MAX(0.5,
+                [slot[@"end_seconds"] doubleValue] -
+                [slot[@"start_seconds"] doubleValue]);
+            BOOL hasFreshRange = clipSeconds > 0 &&
+                rangeOffsets[@(i)].doubleValue + slotSeconds <=
+                    clipSeconds + 0.01;
+            if ([absolute isEqualToString:previousPath] && !hasFreshRange) {
                 continue;
             }
-            BOOL isUnused = ![used containsIndex:i];
+            BOOL isUnused = ![used containsIndex:i] || hasFreshRange;
             BOOL preferred = [preferredPaths containsObject:relative ?: @""];
             NSInteger score = lyric.length
                 ? [self ez_scoreCandidate:candidate againstText:lyric] : 0;
@@ -3016,6 +3271,19 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
               @"lyric": lyric,
               @"lyric_start_seconds": @(start),
               @"lyric_end_seconds": @(MAX(end, start + 0.5))}];
+        if ([best[@"kind"] isEqualToString:@"video"]) {
+            double clipSeconds = [best[@"duration_seconds"]
+                    respondsToSelector:@selector(doubleValue)]
+                ? [best[@"duration_seconds"] doubleValue] : 0;
+            NSNumber *key = @(bestIndex);
+            double offset = rangeOffsets[key].doubleValue;
+            if (clipSeconds > 0 && offset < clipSeconds) {
+                entry[@"source_start_seconds"] = @(offset);
+                entry[@"source_end_seconds"] =
+                    @(MIN(offset + MAX(0.5, end - start), clipSeconds));
+                rangeOffsets[key] = @(offset + MAX(0.5, end - start));
+            }
+        }
         if (!timeline.count) {
             entry[@"captions"] = [self ez_captionsFromSegments:segments];
         }
@@ -3069,7 +3337,14 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
         @"track_duration_seconds / 3.5 shots) instead of stretching a few. "
         @"A visual returns where its "
         @"lyric line repeats (the chorus coming back reuses its scene), and never back to "
-        @"back. Prefer gif/video candidates where the line has motion in it. "
+        @"back. A video candidate is several scenes, not one: its "
+        @"duration_seconds is the whole source, and the same video path may appear in "
+        @"several timeline entries at different timestamps. Give each such entry "
+        @"source_start_seconds and source_end_seconds naming the slice of the source "
+        @"that illustrates that entry's lyric line, inside duration_seconds and about "
+        @"as long as the entry's duration_seconds; different lines take different, "
+        @"non-overlapping slices, and only a repeated lyric line reuses the same slice. "
+        @"Prefer gif/video candidates where the line has motion in it. "
         @"Cover the whole track (track_duration_seconds) from 0 seconds with no gaps, "
         @"start_seconds on segment starts, duration_seconds until the next cut; the last "
         @"visual must not start in the first stretch and hold for the rest of the song. "
@@ -3110,21 +3385,73 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                     ? entry[@"duration_seconds"] : @3,
             }];
             if ([entry[@"lyric"] isKindOfClass:[NSString class]]) clean[@"lyric"] = entry[@"lyric"];
+            double sourceStart = [entry[@"source_start_seconds"]
+                    respondsToSelector:@selector(doubleValue)]
+                ? MAX(0.0, [entry[@"source_start_seconds"] doubleValue]) : 0;
+            double sourceEnd = [entry[@"source_end_seconds"]
+                    respondsToSelector:@selector(doubleValue)]
+                ? MAX(0.0, [entry[@"source_end_seconds"] doubleValue]) : 0;
+            // Clamp the slice to the source the candidate actually
+            // is; a range past its end names moments that do not
+            // exist. An end at or before the start is dropped and
+            // the entry plays from its start to the clip's end.
+            for (NSDictionary *candidate in candidates) {
+                if (![candidate[@"path"] isEqualToString:relative]) continue;
+                double clipSeconds = [candidate[@"duration_seconds"]
+                        respondsToSelector:@selector(doubleValue)]
+                    ? [candidate[@"duration_seconds"] doubleValue] : 0;
+                if (clipSeconds > 0) {
+                    sourceStart = MIN(sourceStart, MAX(0.0, clipSeconds - 0.5));
+                    if (sourceEnd > 0) sourceEnd = MIN(sourceEnd, clipSeconds);
+                }
+                break;
+            }
             if ([entry[@"source_start_seconds"] isKindOfClass:[NSNumber class]]) {
-                clean[@"source_start_seconds"] = entry[@"source_start_seconds"];
+                clean[@"source_start_seconds"] = @(sourceStart);
+            }
+            if (sourceEnd > sourceStart) {
+                clean[@"source_end_seconds"] = @(sourceEnd);
             }
             // Deterministic no-repeat guard (the prompt asks, this
             // enforces): a visual returns only where its exact lyric
-            // line repeats an earlier line it illustrated. Dropped
-            // entries leave the previous visual holding longer.
+            // line repeats an earlier line it illustrated -- except
+            // a video at a different, non-overlapping timestamp
+            // range, which is a different moment and may illustrate
+            // a different line. Dropped entries leave the previous
+            // visual holding longer.
             NSString *lyricKey = [[clean[@"lyric"] isKindOfClass:[NSString class]]
                 ? clean[@"lyric"] : @""
                 stringByTrimmingCharactersInSet:
                     [NSCharacterSet whitespaceAndNewlineCharacterSet]].lowercaseString;
             BOOL repeatAllowed = NO;
             BOOL seenBefore = NO;
+            double cleanStart = [clean[@"source_start_seconds"]
+                    respondsToSelector:@selector(doubleValue)]
+                ? [clean[@"source_start_seconds"] doubleValue] : 0;
+            double cleanEnd = [clean[@"source_end_seconds"]
+                    respondsToSelector:@selector(doubleValue)]
+                ? [clean[@"source_end_seconds"] doubleValue] : 0;
+            if (cleanEnd <= cleanStart) {
+                cleanEnd = cleanStart + MAX(0.5,
+                    [clean[@"duration_seconds"] doubleValue]);
+            }
             for (NSDictionary *prior in timeline) {
                 if (![prior[@"path"] isEqualToString:path]) continue;
+                double priorStart = [prior[@"source_start_seconds"]
+                        respondsToSelector:@selector(doubleValue)]
+                    ? [prior[@"source_start_seconds"] doubleValue] : 0;
+                double priorEnd = [prior[@"source_end_seconds"]
+                        respondsToSelector:@selector(doubleValue)]
+                    ? [prior[@"source_end_seconds"] doubleValue] : 0;
+                if (priorEnd <= priorStart) {
+                    priorEnd = priorStart + MAX(0.5,
+                        [prior[@"duration_seconds"] doubleValue]);
+                }
+                // A non-overlapping slice of the same source is a
+                // new scene, not a repeat of the earlier one.
+                if (cleanStart >= priorEnd || priorStart >= cleanEnd) {
+                    continue;
+                }
                 seenBefore = YES;
                 NSString *priorKey = [[prior[@"lyric"] isKindOfClass:[NSString class]]
                     ? prior[@"lyric"] : @""
@@ -3135,7 +3462,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 }
             }
             if (seenBefore && !repeatAllowed) continue;
-            if ([timeline.lastObject[@"path"] isEqualToString:path]) continue;
+            if ([timeline.lastObject[@"path"] isEqualToString:path] &&
+                seenBefore) {
+                continue;
+            }
             [timeline addObject:clean];
         }
         if (timeline.count >= 2) {
