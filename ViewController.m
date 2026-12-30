@@ -1480,6 +1480,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)performChatImageRequest:(NSDictionary *)imageRequest sourcePath:(NSString *)sourcePath;
 - (void)performChatMusicRequest:(NSDictionary *)musicRequest;
 - (void)performChatMusicVideoRequest:(NSDictionary *)request threadID:(NSString *)threadID;
+- (void)ez_indexCompletedMusicVideoEvent:(NSDictionary *)event threadID:(NSString *)threadID;
 - (void)ez_dispatchMusicVideoWithSources:(NSArray<NSString *> *)sources
                                 timeline:(NSArray<NSDictionary *> *)timeline
                                lyricSync:(BOOL)lyricSync
@@ -6611,6 +6612,19 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 self.sendButton.enabled = YES;
                 if (![self.activeThread.threadID isEqualToString:capturedThreadID]) {
                     [self appendToChat:NSLocalizedString(@"EZMusicVideo.StoppedChatChanged", nil)];
+                    NSMutableArray<NSString *> *memoryAttachments =
+                        [capturedAttachments mutableCopy] ?: [NSMutableArray array];
+                    if (self.ez_turnAudioPath.length &&
+                        ![memoryAttachments containsObject:self.ez_turnAudioPath]) {
+                        [memoryAttachments addObject:self.ez_turnAudioPath];
+                    }
+                    createMemoryFromCompletion(capturedPrompt ?: @"",
+                        NSLocalizedString(@"EZMusicVideo.StoppedChatChanged", nil),
+                        token, capturedThreadID, memoryAttachments,
+                    ^(NSString *entry) {
+                        if (entry) EZLog(EZLogLevelInfo, @"MEMORY",
+                                         @"Saved stopped music-video memory");
+                    });
                     return;
                 }
                 if (introReply.length > 0) {
@@ -11608,6 +11622,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
         }
         [self.chatContext addObject:event];
         [self saveActiveThread];
+        [self ez_indexCompletedMusicVideoEvent:event threadID:threadID];
         return;
     }
     EZChatThread *originalThread = threadID.length > 0 ? EZThreadLoad(threadID) : nil;
@@ -11616,6 +11631,97 @@ static NSString *const kEZMusicVideoPromptSuffix =
     [context addObject:event];
     originalThread.chatContext = [context copy];
     EZThreadSave(originalThread, nil);
+    [self ez_indexCompletedMusicVideoEvent:event threadID:threadID];
+}
+
+/// A finished (or failed) music video is a real assistant outcome, not
+/// just a timeline card. The tool handoff returns before the plain-reply
+/// memory call, so index here at the end — the same completion-side
+/// pattern chat songs and sounds already use. The finished video rides
+/// first in attachmentPaths so the Memories list thumbnails it, with
+/// the attached track/images and resolved sources behind it; filenames
+/// are guaranteed into the summary by the memory writer.
+- (void)ez_indexCompletedMusicVideoEvent:(NSDictionary *)event
+                                threadID:(NSString *)threadID {
+    NSString *token = [EZAuthManager shared].accessToken;
+    if (!token.length) {
+        EZLog(EZLogLevelWarning, @"MEMORY",
+              @"Skipped music-video memory: no session (backfill will catch it)");
+        return;
+    }
+    NSDictionary *inputLog = [event[@"inputLog"] isKindOfClass:[NSDictionary class]]
+        ? event[@"inputLog"] : @{};
+    NSString *prompt = [inputLog[@"user_prompt"] isKindOfClass:[NSString class]]
+        ? inputLog[@"user_prompt"] : @"";
+    if (!prompt.length && [inputLog[@"music_prompt"] isKindOfClass:[NSString class]]) {
+        prompt = inputLog[@"music_prompt"];
+    }
+    NSString *title = [event[@"title"] isKindOfClass:[NSString class]] &&
+                      [event[@"title"] length] > 0
+        ? event[@"title"] : NSLocalizedString(@"EZMusicVideo.Title", nil);
+    if (!prompt.length) {
+        prompt = [NSString stringWithFormat:@"Make a music video: %@", title];
+    }
+    NSString *artist = [event[@"artist"] isKindOfClass:[NSString class]]
+        ? event[@"artist"] : @"";
+    BOOL isError = [event[@"isError"] boolValue];
+    NSString *videoPath = [event[@"videoPath"] isKindOfClass:[NSString class]]
+        ? event[@"videoPath"] : @"";
+    NSInteger duration = [event[@"durationSeconds"] respondsToSelector:@selector(integerValue)]
+        ? [event[@"durationSeconds"] integerValue] : 0;
+
+    NSMutableArray<NSString *> *attachments = [NSMutableArray array];
+    NSMutableSet<NSString *> *seenNames = [NSMutableSet set];
+    void (^addAttachment)(NSString *) = ^(NSString *path) {
+        if (![path isKindOfClass:[NSString class]] || !path.length) return;
+        NSString *name = path.lastPathComponent;
+        if (!name.length || [seenNames containsObject:name]) return;
+        [seenNames addObject:name];
+        [attachments addObject:EZAttachmentPath(path) ?: path];
+    };
+    if (!isError) addAttachment(videoPath);
+    addAttachment(inputLog[@"attached_audio_path"]);
+    for (id path in [inputLog[@"attached_image_paths"] isKindOfClass:[NSArray class]]
+                     ? inputLog[@"attached_image_paths"] : @[]) {
+        addAttachment(path);
+    }
+    for (id path in [inputLog[@"resolved_sources"] isKindOfClass:[NSArray class]]
+                     ? inputLog[@"resolved_sources"] : @[]) {
+        addAttachment(path);
+    }
+    for (id path in [inputLog[@"generated_image_paths"] isKindOfClass:[NSArray class]]
+                     ? inputLog[@"generated_image_paths"] : @[]) {
+        addAttachment(path);
+    }
+    addAttachment(inputLog[@"audio_path"]);
+
+    NSString *assistantReply;
+    if (isError) {
+        NSString *errorText = [event[@"errorText"] isKindOfClass:[NSString class]]
+            ? event[@"errorText"] : @"";
+        assistantReply = [NSString stringWithFormat:
+            @"The music video \"%@\"%@ could not be created. %@",
+            title,
+            artist.length ? [NSString stringWithFormat:@" by %@", artist] : @"",
+            errorText];
+    } else {
+        assistantReply = [NSString stringWithFormat:
+            @"Created the music video \"%@\"%@ (%ld seconds) and saved it as %@. "
+            @"It is shown in this chat with its scene log.",
+            title,
+            artist.length ? [NSString stringWithFormat:@" by %@", artist] : @"",
+            (long)duration,
+            videoPath.lastPathComponent ?: @"music-video.mp4"];
+    }
+    createMemoryFromCompletion(prompt, assistantReply, token, threadID,
+                               attachments,
+    ^(NSString *entry) {
+        if (entry) {
+            EZLogf(EZLogLevelInfo, @"MEMORY", @"Indexed music video %@",
+                   videoPath.lastPathComponent.length
+                       ? videoPath.lastPathComponent : title);
+        }
+    });
 }
 
 - (void)ez_failMusicVideoWithMessage:(NSString *)message
@@ -12955,6 +13061,11 @@ static NSString *const kEZMusicVideoPromptSuffix =
         }
     }
     NSMutableDictionary *inputLog = [@{
+        @"user_prompt": self.lastUserPrompt ?: @"",
+        @"attached_audio_path": self.ez_turnAudioPath ?: @"",
+        @"attached_audio_name": self.ez_turnAudioName ?:
+            self.ez_turnAudioPath.lastPathComponent ?: @"",
+        @"attached_image_paths": self.ez_turnImagePaths ?: @[],
         @"title": title ?: @"",
         @"artist": artist ?: @"",
         @"audio_source": audioSource ?: @"",
