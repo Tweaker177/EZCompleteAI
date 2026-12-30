@@ -796,6 +796,11 @@ static BOOL EZImageResultIsRefunded(NSDictionary *result) {
                          event:(EZImageStreamEventBlock)event
                     completion:(EZImageStreamCompletionBlock)completion;
 - (void)start;
+/// User stop: cancels the stream and any status polling, and suppresses
+/// the completion (the caller that requested the stop owns cleanup).
+- (void)cancel;
+/// The job id the server dedupes/charges by, for a server-side cancel.
+- (NSString *)clientRequestID;
 @end
 
 @interface EZImageEventStream ()
@@ -811,6 +816,7 @@ static BOOL EZImageResultIsRefunded(NSDictionary *result) {
 @property (nonatomic, strong) NSDictionary *finalResult;
 @property (nonatomic, assign) BOOL finished;
 @property (nonatomic, strong) NSDate *resumeDeadline;
+@property (nonatomic, strong) NSURLSessionDataTask *statusTask;
 @property (nonatomic, assign) NSInteger resumeAttempt;
 @property (nonatomic, assign) BOOL resumeTokenRefreshed;
 // Poll ez-image status with the body's client_request_id until the job
@@ -1073,7 +1079,7 @@ static BOOL EZImageResultIsRefunded(NSDictionary *result) {
         @"action": @"status", @"client_request_id": requestID,
     } options:0 error:nil];
     __weak typeof(self) weakSelf = self;
-    [[[NSURLSession sharedSession] dataTaskWithRequest:request
+    self.statusTask = [[NSURLSession sharedSession] dataTaskWithRequest:request
         completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         __strong typeof(weakSelf) self = weakSelf;
         if (!self || self.finished) return;
@@ -1131,7 +1137,8 @@ static BOOL EZImageResultIsRefunded(NSDictionary *result) {
         // Transport failure, unparseable body, or an unknown shape: the
         // job outcome is still unknown, so keep polling until the deadline.
         [self scheduleNextStatusPoll];
-    }] resume];
+    }];
+    [self.statusTask resume];
 }
 
 - (void)finishWithResult:(NSDictionary *)result error:(NSError *)error {
@@ -1149,6 +1156,8 @@ static BOOL EZImageResultIsRefunded(NSDictionary *result) {
     self.finished = YES;
     self.completionHandler = nil;
     self.eventHandler = nil;
+    [self.statusTask cancel];
+    self.statusTask = nil;
     [self.session invalidateAndCancel];
 }
 @end
@@ -1335,6 +1344,22 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, strong) UILabel       *imageProgressLabel;
 @property (nonatomic, assign) CGFloat        imageGenerationProgress;
 @property (nonatomic, strong) EZImageEventStream *imageEventStream;
+// Stop button / turn cancellation. One user turn can span triage, an
+// ez-chat request, tool handoffs and tool follow-up rounds, so the
+// stoppable unit is a turn generation, not a single task. Stopping
+// records the generation; every continuation captured under it checks
+// ez_turnWasStopped: and drops its result, which also covers the
+// phases with no task to cancel (triage, retry delays, rendering).
+@property (nonatomic, strong) UIButton *ez_stopButton;
+@property (nonatomic, assign) NSInteger ez_turnGeneration;
+@property (nonatomic, assign) NSInteger ez_activeTurnGeneration;
+@property (nonatomic, assign) NSInteger ez_stoppedTurnGeneration;
+@property (nonatomic, assign) BOOL ez_toolRunActive;
+@property (nonatomic, assign) BOOL ez_pendingSteerNote;
+@property (nonatomic, strong) NSURLSessionDataTask *ez_chatDataTask;
+@property (nonatomic, strong) NSMutableSet<NSURLSessionTask *> *ez_activeDataTasks;
+@property (nonatomic, strong) NSTimer *ez_stopVisibilityTimer;
+@property (nonatomic, strong) NSLayoutConstraint *ez_statusBannerWidthConstraint;
 @property (nonatomic, strong) NSLayoutConstraint *imageProgressWidthConstraint;
 @property (nonatomic, strong) NSLayoutConstraint *imageProgressHeightConstraint;
 @property (nonatomic, strong) NSLayoutConstraint *imageBannerHeightConstraint;
@@ -1462,6 +1487,14 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)enterImageEditModeFromCurrentSelection;
 - (void)exitImageEditModeIfNeeded;
 - (void)handleAPIError:(NSString *)msg;
+- (NSInteger)ez_beginStoppableTurn;
+- (void)ez_endStoppableTurn:(NSInteger)generation;
+- (BOOL)ez_turnWasStopped:(NSInteger)generation;
+- (void)ez_stopActiveTurn;
+- (void)ez_updateStopButtonVisibility;
+- (void)ez_registerDataTask:(NSURLSessionTask *)task;
+- (void)ez_requestServerCancelForImageStream:(EZImageEventStream *)stream;
+- (void)ez_unregisterDataTask:(NSURLSessionTask *)task;
 - (void)showFriendlyImageFailure:(NSString *)message;
 - (void)presentImageQualityPaywall;
 - (void)presentImageInsufficientCoinsStore:(NSDictionary *)json;
@@ -3088,6 +3121,35 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     self.sendButton.layer.cornerRadius = 24.0;
     self.sendButton.clipsToBounds = YES;
     self.sendButton.contentEdgeInsets = UIEdgeInsetsMake(7, 16, 7, 16);
+
+    // Stop pill: floats above the composer at the trailing edge while a
+    // turn (chat request or tool run) is in flight. Tapping it cancels
+    // the run and hands the composer back for a steering message; the
+    // partial results already in the thread stay.
+    self.ez_stopButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.ez_stopButton setTitle:NSLocalizedString(@"EZChat.Stop", nil)
+                        forState:UIControlStateNormal];
+    [self.ez_stopButton setImage:[UIImage systemImageNamed:@"stop.fill"]
+                        forState:UIControlStateNormal];
+    self.ez_stopButton.tintColor = [EZTheme goldColor];
+    [self.ez_stopButton setTitleColor:[EZTheme goldColor]
+                             forState:UIControlStateNormal];
+    self.ez_stopButton.titleLabel.font =
+        [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    self.ez_stopButton.backgroundColor = [EZTheme cardColor];
+    self.ez_stopButton.layer.cornerRadius = 20.0;
+    self.ez_stopButton.layer.borderWidth = 1.0;
+    self.ez_stopButton.layer.borderColor = [EZTheme goldColor].CGColor;
+    self.ez_stopButton.clipsToBounds = YES;
+    self.ez_stopButton.contentEdgeInsets = UIEdgeInsetsMake(8, 14, 8, 16);
+    self.ez_stopButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
+    self.ez_stopButton.accessibilityLabel =
+        NSLocalizedString(@"EZChat.Stop", nil);
+    self.ez_stopButton.hidden = YES;
+    self.ez_stopButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.ez_stopButton addTarget:self action:@selector(ez_stopActiveTurn)
+                 forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:self.ez_stopButton];
     self.inputContainer.backgroundColor = [EZTheme cardColor];
     self.inputContainer.layer.borderWidth = 1.0;
     self.inputContainer.layer.borderColor = [EZTheme hairlineColor].CGColor;
@@ -3177,7 +3239,9 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     [NSLayoutConstraint activateConstraints:@[
         [self.statusBannerView.bottomAnchor constraintEqualToAnchor:self.inputContainer.topAnchor constant:-8],
         [self.statusBannerView.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-        [self.statusBannerView.widthAnchor constraintLessThanOrEqualToAnchor:self.view.widthAnchor constant:-32],
+        [self.ez_stopButton.bottomAnchor constraintEqualToAnchor:self.inputContainer.topAnchor constant:-8],
+        [self.ez_stopButton.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-12],
+        [self.ez_stopButton.heightAnchor constraintEqualToConstant:40],
         [self.imageProgressView.leadingAnchor constraintEqualToAnchor:self.statusBannerView.leadingAnchor constant:10],
         [self.imageProgressView.centerYAnchor constraintEqualToAnchor:self.statusBannerView.centerYAnchor],
         [self.statusBannerSpinner.leadingAnchor constraintEqualToAnchor:self.statusBannerView.leadingAnchor constant:12],
@@ -3187,6 +3251,9 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         [self.statusBannerLabel.topAnchor constraintEqualToAnchor:self.statusBannerView.topAnchor constant:10],
         [self.statusBannerLabel.bottomAnchor constraintEqualToAnchor:self.statusBannerView.bottomAnchor constant:-10],
     ]];
+    self.ez_statusBannerWidthConstraint =
+        [self.statusBannerView.widthAnchor constraintLessThanOrEqualToAnchor:self.view.widthAnchor constant:-32];
+    self.ez_statusBannerWidthConstraint.active = YES;
     self.imageProgressWidthConstraint = [self.imageProgressView.widthAnchor constraintEqualToConstant:22];
     self.imageProgressHeightConstraint = [self.imageProgressView.heightAnchor constraintEqualToConstant:22];
     self.imageProgressWidthConstraint.active = YES;
@@ -3372,6 +3439,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     }
 
     self.sendButton.enabled = YES;
+    [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
     self.lastAIResponse = answer;
     [self.chatContext addObject:@{ @"role": @"assistant", @"content": answer }];
 
@@ -5122,6 +5190,148 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                                     featureName:NSLocalizedString(@"EZCoinStore.Feature.AIMusic", @"AI music feature name")];
 }
 
+#pragma mark - Stop button / turn cancellation
+
+- (NSInteger)ez_beginStoppableTurn {
+    self.ez_turnGeneration += 1;
+    self.ez_activeTurnGeneration = self.ez_turnGeneration;
+    [self ez_updateStopButtonVisibility];
+    if (!self.ez_stopVisibilityTimer) {
+        __weak typeof(self) weakSelf = self;
+        self.ez_stopVisibilityTimer = [NSTimer
+            scheduledTimerWithTimeInterval:0.5 repeats:YES
+            block:^(__unused NSTimer *timer) {
+                [weakSelf ez_updateStopButtonVisibility];
+            }];
+    }
+    return self.ez_activeTurnGeneration;
+}
+
+- (void)ez_endStoppableTurn:(NSInteger)generation {
+    if (generation != 0 && generation != self.ez_activeTurnGeneration) return;
+    self.ez_activeTurnGeneration = 0;
+    self.ez_toolRunActive = NO;
+    [self ez_updateStopButtonVisibility];
+}
+
+- (BOOL)ez_turnWasStopped:(NSInteger)generation {
+    return generation != 0 && generation == self.ez_stoppedTurnGeneration;
+}
+
+- (void)ez_registerDataTask:(NSURLSessionTask *)task {
+    if (!task) return;
+    if (!self.ez_activeDataTasks) {
+        self.ez_activeDataTasks = [NSMutableSet set];
+    }
+    @synchronized (self.ez_activeDataTasks) {
+        [self.ez_activeDataTasks addObject:task];
+    }
+}
+
+- (void)ez_unregisterDataTask:(NSURLSessionTask *)task {
+    if (!task || !self.ez_activeDataTasks) return;
+    @synchronized (self.ez_activeDataTasks) {
+        [self.ez_activeDataTasks removeObject:task];
+    }
+}
+
+- (void)ez_updateStopButtonVisibility {
+    if (!self.ez_stopButton) return;
+    BOOL inFlight = self.ez_activeTurnGeneration != 0 &&
+        (self.ez_toolRunActive || !self.sendButton.enabled ||
+         self.ez_chatDataTask != nil || self.ez_activeDataTasks.count > 0 ||
+         self.imageEventStream != nil);
+    self.ez_stopButton.hidden = !inFlight;
+    if (inFlight) {
+        [self.view bringSubviewToFront:self.ez_stopButton];
+    }
+    // Keep the status banner clear of the stop pill at the trailing edge.
+    self.ez_statusBannerWidthConstraint.constant = inFlight ? -128 : -32;
+    if (!inFlight && self.ez_stopVisibilityTimer) {
+        [self.ez_stopVisibilityTimer invalidate];
+        self.ez_stopVisibilityTimer = nil;
+    }
+}
+
+// The user tapped Stop: cancel everything this turn has in flight and
+// hand the composer back so they can steer. Partial results already in
+// the thread (intro text, tool steps, delivered images/scenes/songs)
+// are preserved exactly as they landed; only work that has not landed
+// yet is dropped, by the generation checks in each continuation.
+- (void)ez_stopActiveTurn {
+    NSInteger generation = self.ez_activeTurnGeneration;
+    if (generation == 0) return;
+    self.ez_stoppedTurnGeneration = generation;
+    self.ez_activeTurnGeneration = 0;
+    self.ez_toolRunActive = NO;
+    self.ez_pendingSteerNote = YES;
+
+    [self.ez_chatDataTask cancel];
+    self.ez_chatDataTask = nil;
+    NSArray<NSURLSessionTask *> *tasks = nil;
+    @synchronized (self.ez_activeDataTasks) {
+        tasks = self.ez_activeDataTasks.allObjects;
+        [self.ez_activeDataTasks removeAllObjects];
+    }
+    for (NSURLSessionTask *task in tasks) [task cancel];
+
+    if (self.imageEventStream) {
+        // Ask the server to cancel the image job too, so a stopped
+        // generation stops spending (and refunds where it can) instead
+        // of finishing unseen. Fire-and-forget: the UI does not wait.
+        [self ez_requestServerCancelForImageStream:self.imageEventStream];
+        [self.imageEventStream cancel];
+        self.imageEventStream = nil;
+    }
+    [EZMusicVideoRenderer cancelCurrentRender];
+    for (EZMusicPollToken *pollToken in self.chatMusicPollTokens.allValues) {
+        [pollToken cancel];
+    }
+    [self.chatMusicPollTokens removeAllObjects];
+
+    [self hideStatusBanner];
+    [self hideGPT5StatusBanner];
+    [self ez_endTurnDetails];
+    self.sendButton.enabled = YES;
+    [self ez_updateStopButtonVisibility];
+    [self appendToChat:NSLocalizedString(@"EZChat.Stopped", nil)];
+    [self saveActiveThread];
+    // Steer back: focus the composer (any draft typed while waiting is
+    // still there) so the correction can be sent right away.
+    [self.messageTextField becomeFirstResponder];
+}
+
+// Fire-and-forget server cancel for an in-flight ez-image job. The
+// job id is the client_request_id the server dedupes and charges by;
+// cancelling server-side is what stops the spend and lets the server
+// refund an undelivered generation. Older servers without the action
+// simply error, which is ignored: the client stop already happened.
+- (void)ez_requestServerCancelForImageStream:(EZImageEventStream *)stream {
+    NSString *requestID = [stream clientRequestID];
+    NSString *token = [EZAuthManager shared].accessToken;
+    if (!requestID.length || !token.length) return;
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:
+        @"%@/functions/v1/ez-image", EZSupabaseURL]];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+    request.HTTPMethod = @"POST";
+    request.timeoutInterval = 15;
+    [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [request setValue:[NSString stringWithFormat:@"Bearer %@", token]
+        forHTTPHeaderField:@"Authorization"];
+    request.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{
+        @"action": @"cancel",
+        @"client_request_id": requestID,
+    } options:0 error:nil];
+    [[[NSURLSession sharedSession] dataTaskWithRequest:request
+        completionHandler:^(__unused NSData *data,
+                            __unused NSURLResponse *response,
+                            __unused NSError *error) {
+            // Balance may have been refunded; refresh quietly.
+            [[EZEntitlementManager shared]
+                refreshBalanceWithCompletion:^(NSInteger balance) {}];
+        }] resume];
+}
+
 - (void)handleSend {
     if (!self.sendButton.enabled || self.messageTextField.text.length == 0) return;
     if (![self selectedModelRequiresPurchase] && !self.pendingVideoPath.length) {
@@ -5161,6 +5371,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     // where the user sees nothing happen after tapping Send. Disabling the button
     // here also blocks duplicate submissions during the async round-trip.
     self.sendButton.enabled = NO;
+    NSInteger turnGeneration = [self ez_beginStoppableTurn];
     [self appendToChat:[NSString stringWithFormat:@"You: %@", text]];
     [self.view endEditing:YES];
     [self setInputText:@""];
@@ -5275,6 +5486,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                                                                     NSString *reason) {
             if (!allowed) {
                 dispatch_async(dispatch_get_main_queue(), ^{
+                    if ([self ez_turnWasStopped:turnGeneration]) return;
+                    [self ez_endStoppableTurn:turnGeneration];
                     self.sendButton.enabled = YES;
                     if ([reason isEqualToString:@"Not logged in"]) {
                         [self appendToChat:@"[Error: Please sign in to use EZCompleteAI]"];
@@ -5305,6 +5518,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                                                                     NSString *reason) {
             if (!allowed) {
                 dispatch_async(dispatch_get_main_queue(), ^{
+                    if ([self ez_turnWasStopped:turnGeneration]) return;
+                    [self ez_endStoppableTurn:turnGeneration];
                     self.sendButton.enabled = YES;
                     if ([reason isEqualToString:@"Not logged in"]) {
                         [self appendToChat:@"[Error: Please sign in to use EZCompleteAI]"];
@@ -5334,9 +5549,17 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     if (!jwtToken) {
         [self hideThinkingPlaceholder];
         [self appendToChat:@"[Error: Not signed in]"];
+        [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
         self.sendButton.enabled = YES;
         return;
     }
+    // A stopped run leaves its partial results in the thread; tell the
+    // model so this steering message is read against them, not as a
+    // fresh unrelated ask. Context-only: the bubble shows the text as
+    // typed.
+    NSInteger turnGeneration = self.ez_activeTurnGeneration;
+    BOOL steerAfterStop = self.ez_pendingSteerNote;
+    self.ez_pendingSteerNote = NO;
 
     self.lastUserPrompt = text;
     NSString *requestThreadID = [self.activeThread.threadID copy];
@@ -5380,6 +5603,12 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         [self appendToChat:@"[System: File context injected ✓]"];
     }
 
+    if (steerAfterStop) {
+        fullPrompt = [NSString stringWithFormat:
+            @"[The user stopped the previous response or tool run before it finished. "
+             "Any partial results above are preserved. Follow this steering instruction "
+             "instead of continuing the stopped work.]\n\n%@", fullPrompt];
+    }
     [self.chatContext addObject:@{@"role": @"user", @"content": fullPrompt}];
     if (self.ez_musicVideoContextOnly) {
         self.ez_musicVideoContextStartIndex = (NSInteger)self.chatContext.count - 1;
@@ -5483,6 +5712,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         [self classifyImageIntent:text hasLocalImage:hasLocal
                     defaultToChat:stickyEditMode
                        completion:^(NSString *intent) {
+            if ([self ez_turnWasStopped:turnGeneration]) return;
             if (hasFreshAttachment && [intent isEqualToString:@"generate"]) {
                 intent = @"edit";
             }
@@ -5492,6 +5722,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 EZLogf(EZLogLevelInfo, NSLocalizedString(@".Image", nil), @"Intent=reopen → %@",
                        self.lastImageLocalPath.lastPathComponent);
                 [self appendToChat:@"[System: Reopening last image ✓]"];
+                [self ez_endStoppableTurn:turnGeneration];
                 [self offerToOpenLocalFile:self.lastImageLocalPath];
             } else if ([intent isEqualToString:@"edit"] && hasLocal) {
                 EZLogf(EZLogLevelInfo, NSLocalizedString(@".Image", nil), @"Intent=edit → switching to edit mode");
@@ -5583,6 +5814,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         analyzePromptForContextWithImages(fullPrompt, memories, helperImageDataURLs,
         jwtToken, self.activeThread.threadID,
         ^(EZContextResult *result) {
+            if ([self ez_turnWasStopped:turnGeneration]) return;
             EZLogf(EZLogLevelInfo, @"SEND",
                    @"Tier %ld — conf=%.2f tokens≈%ld reason: %@",
                    (long)result.tier, result.confidence,
@@ -5724,8 +5956,15 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         return;
     }
 
-    [[[NSURLSession sharedSession] dataTaskWithRequest:req
+    NSInteger turnGeneration = self.ez_activeTurnGeneration;
+    __block NSURLSessionDataTask *postTask = nil;
+    postTask = [[NSURLSession sharedSession] dataTaskWithRequest:req
         completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        [self ez_unregisterDataTask:postTask];
+        // Stopped turn: drop the result entirely. The stop handler
+        // already restored the UI; callers must not act on (or retry)
+        // work the user cancelled.
+        if ([self ez_turnWasStopped:turnGeneration]) return;
 
         // ── Timeout: retry once with a user-visible message ──────────────────
         if (error && (error.code == NSURLErrorTimedOut ||
@@ -5792,7 +6031,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         dispatch_async(dispatch_get_main_queue(), ^{
             completion(json, jsonErr);
         });
-    }] resume];
+    }];
+    [self ez_registerDataTask:postTask];
+    [postTask resume];
 }
 
 - (void)startImageGenerationStreamWithToken:(NSString *)token
@@ -5807,6 +6048,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                                        event:(EZImageStreamEventBlock)event
                                   completion:(EZImageStreamCompletionBlock)completion
                                   retryCount:(NSInteger)retryCount {
+    self.ez_toolRunActive = YES;
+    [self ez_updateStopButtonVisibility];
     NSString *model = [body[@"model"] isKindOfClass:[NSString class]] ? body[@"model"] : @"";
     // Streaming is n=1 only (partial previews of the single result).
     // Variations go as one non-streaming request that returns every
@@ -5844,6 +6087,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     event:event completion:completion retryCount:retryCount + 1];
                 return;
             }
+            [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
             completion(result, error);
         }];
         return;
@@ -5873,6 +6117,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     event:event completion:completion retryCount:retryCount + 1];
                 return;
             }
+            [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
             completion(result, error);
         }];
     self.imageEventStream = client;
@@ -5933,6 +6178,15 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 /// Sends one already-assembled chat turn. A retry reuses chatContext, which
 /// already contains the submitted prompt and its attached-file/image content.
 - (void)callChatCompletionsWithRetryCount:(NSInteger)retryCount {
+    NSInteger turnGeneration = self.ez_activeTurnGeneration;
+    if (turnGeneration == 0) {
+        // A tool round re-entering after Stop must not resurrect the
+        // turn. Fresh sends begin their turn in the send path, so an
+        // entry with no active turn and a stopped one on record is a
+        // late continuation of the stopped run.
+        if (self.ez_stoppedTurnGeneration != 0) return;
+        turnGeneration = [self ez_beginStoppableTurn];
+    }
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 
     // GPT-4 Turbo cannot use the Responses web-search tool. Keep a search
@@ -6513,9 +6767,19 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     EZLogf(EZLogLevelInfo, @"API", @"→ ez-chat [%@]%@", self.selectedModel, useWebSearch ? @" +web" : @"");
     dispatch_async(dispatch_get_main_queue(), ^{ self.sendButton.enabled = NO; });
 
-    [[[NSURLSession sharedSession] dataTaskWithRequest:request
+    __block NSURLSessionDataTask *chatTask = nil;
+    chatTask = [[NSURLSession sharedSession] dataTaskWithRequest:request
         completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        dispatch_async(dispatch_get_main_queue(), ^{ [self hideGPT5StatusBanner]; });
+        [self ez_unregisterDataTask:chatTask];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self.ez_chatDataTask == chatTask) self.ez_chatDataTask = nil;
+            [self hideGPT5StatusBanner];
+            [self ez_updateStopButtonVisibility];
+        });
+        // Stopped turn: the stop handler already restored the UI and
+        // preserved partials. Drop this result (and its side effects:
+        // memory/TTS/tool handoffs) instead of landing it late.
+        if ([self ez_turnWasStopped:turnGeneration]) return;
 
         BOOL isTransientConnectionError = error &&
             (error.code == NSURLErrorTimedOut ||
@@ -6528,7 +6792,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 [self appendToChat:@"[System: Connection interrupted — retrying your request automatically...]"];
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)),
                                dispatch_get_main_queue(), ^{
-                    [self callChatCompletionsWithRetryCount:retryCount + 1];
+                    if (![self ez_turnWasStopped:turnGeneration]) {
+                        [self callChatCompletionsWithRetryCount:retryCount + 1];
+                    }
                 });
             });
             return;
@@ -6551,6 +6817,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 [self hideStatusBanner];
                 self.sendButton.enabled = YES;
+                [self ez_endStoppableTurn:turnGeneration];
                 [self appendToChat:NSLocalizedString(@"EZDubbing.NotEnoughCoins", nil)];
                 [self ez_endTurnDetails];
                 [self presentCoinStoreForFeature:
@@ -6569,7 +6836,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                     [self appendToChat:@"[System: The model took too long — retrying your request automatically...]"];
                     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)),
                                    dispatch_get_main_queue(), ^{
+                        if (![self ez_turnWasStopped:turnGeneration]) {
                         [self callChatCompletionsWithRetryCount:retryCount + 1];
+                    }
                     });
                 });
                 return;
@@ -6603,7 +6872,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                         [self appendToChat:[NSString stringWithFormat:
                             @"[System: %@ daily limit reached — continuing with %@, which is unlimited on your plan.]",
                             cappedModel, fallbackModel]];
+                        if (![self ez_turnWasStopped:turnGeneration]) {
                         [self callChatCompletionsWithRetryCount:retryCount + 1];
+                    }
                     });
                     return;
                 }
@@ -6966,6 +7237,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
         dispatch_async(dispatch_get_main_queue(), ^{
             self.sendButton.enabled = YES;
+            [self ez_endStoppableTurn:turnGeneration];
             self.lastAIResponse = reply;
             [self.chatContext addObject:@{@"role": @"assistant", @"content": reply}];
             // The model has answered: shrink any GitHub results it used so later
@@ -7028,7 +7300,11 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
             if (entry) EZLogf(EZLogLevelInfo, NSLocalizedString(@".Memory", nil), @"Saved %lu chars",
                               (unsigned long)entry.length);
         });
-    }] resume];
+    }];
+    self.ez_chatDataTask = chatTask;
+    [self ez_registerDataTask:chatTask];
+    [chatTask resume];
+    [self ez_updateStopButtonVisibility];
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -7037,6 +7313,8 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 - (void)performChatImageRequest:(NSDictionary *)imageRequest sourcePath:(NSString *)sourcePath {
+    self.ez_toolRunActive = YES;
+    [self ez_updateStopButtonVisibility];
     NSString *action = [imageRequest[@"action"] isKindOfClass:[NSString class]] ? imageRequest[@"action"] : nil;
     NSString *prompt = [imageRequest[@"prompt"] isKindOfClass:[NSString class]] ? imageRequest[@"prompt"] : nil;
     BOOL isEdit = [action isEqualToString:@"edit"];
@@ -8822,6 +9100,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     dispatch_async(dispatch_get_main_queue(), ^{
         [self hideGPT5StatusBanner];  // ← ADD THIS
         self.sendButton.enabled = YES;
+        [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
 
         // ── Friendly message for OpenAI rate limit errors ─────────────────
         NSString *display = msg;
@@ -11320,6 +11599,8 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
 /// line carrying a play/pause button, and it autoplays once (user
 /// request, 2026-11-16 — the Sounds screen itself stays tap-only).
 - (void)performChatSoundRequest:(NSDictionary *)soundRequest {
+    self.ez_toolRunActive = YES;
+    [self ez_updateStopButtonVisibility];
     NSString *prompt = [soundRequest[@"prompt"] isKindOfClass:[NSString class]]
         ? [soundRequest[@"prompt"] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
     NSInteger requestedSeconds = [soundRequest[@"duration_seconds"] respondsToSelector:@selector(integerValue)]
@@ -11350,14 +11631,19 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
         @"loop":             @(loop),
     } options:0 error:nil];
     __weak typeof(self) weakSelf = self;
-    [[[NSURLSession sharedSession] dataTaskWithRequest:request
+    NSInteger turnGeneration = self.ez_activeTurnGeneration;
+    __block NSURLSessionDataTask *soundTask = nil;
+    soundTask = [[NSURLSession sharedSession] dataTaskWithRequest:request
         completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        [weakSelf ez_unregisterDataTask:soundTask];
+        if ([weakSelf ez_turnWasStopped:turnGeneration]) return;
         NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
         NSDictionary *json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
         if (![json isKindOfClass:NSDictionary.class]) json = nil;
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
+            [strongSelf ez_endStoppableTurn:turnGeneration];
             if (error || http.statusCode != 200) {
                 NSString *reason = [json[@"reason"] isKindOfClass:NSString.class] ? json[@"reason"] : nil;
                 if (http.statusCode == 402) {
@@ -11467,10 +11753,14 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
                 [strongSelf ez_playChatSoundEntryID:entry.uuid data:audio loop:loop];
             }];
         });
-    }] resume];
+    }];
+    [self ez_registerDataTask:soundTask];
+    [soundTask resume];
 }
 
 - (void)performChatMusicRequest:(NSDictionary *)musicRequest {
+    self.ez_toolRunActive = YES;
+    [self ez_updateStopButtonVisibility];
     // Two free songs, same rule as the AI Music screen: a never-purchased
     // user who already has two finished songs hits the paywall instead of
     // starting another. Refresh the purchase flag before denying so a
@@ -11486,6 +11776,7 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
                     [strongSelf performChatMusicRequest:musicRequest];
                     return;
                 }
+                [strongSelf ez_endStoppableTurn:strongSelf.ez_activeTurnGeneration];
                 [strongSelf appendToChat:@"[System: Free accounts are limited to two generated songs. To generate more, please make a purchase.]"];
                 [strongSelf showSongPurchaseRequiredAlert];
             });
@@ -11517,10 +11808,13 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
     [self appendToChat:@"[System: Preparing your song...]"];
 
     __weak typeof(self) weakSelf = self;
+    NSInteger turnGeneration = self.ez_activeTurnGeneration;
     [[EZMusicService sharedService] fetchConfigWithCompletion:^(NSDictionary *config, NSError *configError) {
         (void)configError;
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
+        // Stopped while fetching config: never start the paid song.
+        if ([strongSelf ez_turnWasStopped:turnGeneration]) return;
         strongSelf.sendButton.enabled = YES;
 
         if (!config) {
@@ -11529,6 +11823,7 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
             return;
         }
         if (![config[@"enabled"] boolValue]) {
+            [strongSelf ez_endStoppableTurn:turnGeneration];
             [strongSelf appendToChat:@"[System: AI Music is temporarily unavailable. Please try again later.]"];
             return;
         }
@@ -11559,6 +11854,7 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
                                                                  retry:^{
                 [strongSelf performChatMusicRequest:musicRequest];
             } fallback:^{
+                [strongSelf ez_endStoppableTurn:turnGeneration];
                 [strongSelf appendToChat:[NSString stringWithFormat:
                     @"[System: This song needs about %ld coins and you have %ld.]",
                     (long)quotedCoins, (long)knownCoins]];
@@ -11580,6 +11876,7 @@ static NSInteger const kEZChatSoundMaxSeconds = 30;
                                         NSInteger balanceAfter, NSError *startError) {
             __strong typeof(weakSelf) innerSelf = weakSelf;
             if (!innerSelf) return;
+            if ([innerSelf ez_turnWasStopped:turnGeneration]) return;
             if (startError) { [innerSelf handleChatMusicStartError:startError request:musicRequest]; return; }
 
             // Remember the written lyrics under the generation id so they
@@ -11894,6 +12191,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
 }
 
 - (void)ez_deliverMusicVideoEvent:(NSDictionary *)event toThread:(NSString *)threadID {
+    [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
     BOOL isError = [event[@"isError"] boolValue];
     if ([self.activeThread.threadID isEqualToString:threadID]) {
         if (isError) {
@@ -12055,6 +12353,8 @@ static NSString *const kEZMusicVideoPromptSuffix =
     void (^renderCompletion)(NSURL *, NSError *) = ^(NSURL *videoURL, NSError *error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
+        // User stop already reported itself; no failure card on top.
+        if (error.code == EZMusicVideoRenderCancelledCode) return;
         if (!videoURL) {
             [strongSelf ez_failMusicVideoWithMessage:error.localizedDescription
                                                title:title artist:artist inputLog:inputLog threadID:threadID];
@@ -12411,6 +12711,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
     __block NSString *firstError = nil;
     __block BOOL finished = NO;
     __weak typeof(self) weakSelf = self;
+    NSInteger turnGeneration = self.ez_activeTurnGeneration;
 
     void (^post)(NSDictionary *, void (^)(NSDictionary *, NSInteger)) =
         ^(NSDictionary *postBody,
@@ -12438,10 +12739,12 @@ static NSString *const kEZMusicVideoPromptSuffix =
                 forHTTPHeaderField:@"Authorization"];
             request.HTTPBody = [NSJSONSerialization
                 dataWithJSONObject:postBody options:0 error:nil];
-            [[[NSURLSession sharedSession] dataTaskWithRequest:request
+            __block NSURLSessionDataTask *sceneTask = nil;
+            sceneTask = [[NSURLSession sharedSession] dataTaskWithRequest:request
                 completionHandler:
                 ^(NSData *data, NSURLResponse *response,
                   NSError *networkError) {
+                [weakSelf ez_unregisterDataTask:sceneTask];
                 NSInteger status =
                     [(NSHTTPURLResponse *)response statusCode];
                 NSDictionary *json = data.length
@@ -12451,7 +12754,9 @@ static NSString *const kEZMusicVideoPromptSuffix =
                 dispatch_async(dispatch_get_main_queue(), ^{
                     done(json, networkError ? 0 : status);
                 });
-            }] resume];
+            }];
+            [weakSelf ez_registerDataTask:sceneTask];
+            [sceneTask resume];
         }];
     };
 
@@ -12462,6 +12767,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
         if (finished) return;
         BOOL moreToLaunch = nextIndex < (NSInteger)fullPrompts.count &&
             !insufficient &&
+            ![weakSelf ez_turnWasStopped:turnGeneration] &&
             [NSDate date].timeIntervalSince1970 <
                 deadline.timeIntervalSince1970;
         if (active > 0 || moreToLaunch) {
@@ -12703,6 +13009,9 @@ static NSString *const kEZMusicVideoPromptSuffix =
 }
 
 - (void)performChatMusicVideoRequest:(NSDictionary *)request threadID:(NSString *)threadID {
+    self.ez_toolRunActive = YES;
+    [self ez_updateStopButtonVisibility];
+    NSInteger turnGeneration = self.ez_activeTurnGeneration;
     NSString *title = [request[@"title"] isKindOfClass:[NSString class]]
         ? [request[@"title"] stringByTrimmingCharactersInSet:
             [NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
@@ -13410,6 +13719,9 @@ static NSString *const kEZMusicVideoPromptSuffix =
     void (^proceed)(void) = ^{
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
+        // Stopped: finished scenes stay in the gallery, but no render
+        // starts and no failure card lands on top of the stop line.
+        if ([strongSelf ez_turnWasStopped:turnGeneration]) return;
         if (!sources.count) {
             [strongSelf ez_failMusicVideoWithMessage:
                 generationError.length ? generationError
@@ -13932,6 +14244,8 @@ static NSString *const kEZMusicVideoPromptSuffix =
 /// Every failure is a Failed chat line, never a silent no-op.
 - (void)performChatMusicVideoEditRequest:(NSDictionary *)request
                                 threadID:(NSString *)threadID {
+    self.ez_toolRunActive = YES;
+    [self ez_updateStopButtonVisibility];
     NSNumber *cutIndex = [request[@"cut_index"] isKindOfClass:[NSNumber class]]
         ? request[@"cut_index"] : nil;
     NSString *lyricMatch = [request[@"lyric_match"] isKindOfClass:[NSString class]]
@@ -14302,6 +14616,8 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 - (void)performChatGitHubRequest:(NSDictionary *)githubRequest
                          summary:(NSString *)summary
                         threadID:(NSString *)threadID {
+    self.ez_toolRunActive = YES;
+    [self ez_updateStopButtonVisibility];
     // No step cap: a task runs until the model finishes it. The counter is
     // kept because the usage-label logic uses it to tell a tool follow-up
     // round from a fresh user send.
@@ -14356,6 +14672,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     // The call itself failed: offline, signed out, or the service is down.
     if (error || !result) {
         self.sendButton.enabled = YES;
+        [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
         NSString *why = error.localizedDescription ?: @"No answer from the GitHub service.";
         if (confirmed) {
             // A confirmed write may or may not have gone through. Say so
@@ -14463,8 +14780,11 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 - (void)performChatLocalFileRequest:(NSDictionary *)request
                             summary:(NSString *)summary
                            threadID:(NSString *)threadID {
+    self.ez_toolRunActive = YES;
+    [self ez_updateStopButtonVisibility];
     if (self.localFileRoundCount >= kEZChatLocalFileMaxRounds) {
         self.sendButton.enabled = YES;
+        [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
         [self appendToChat:[NSString stringWithFormat:
             NSLocalizedString(@".SystemStoppedAfterLdLocalFile", nil),
             (long)kEZChatLocalFileMaxRounds]];
@@ -14565,8 +14885,11 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 - (void)performChatConvertRequest:(NSDictionary *)request
                            summary:(NSString *)summary
                           threadID:(NSString *)threadID {
+    self.ez_toolRunActive = YES;
+    [self ez_updateStopButtonVisibility];
     if (self.convertRoundCount >= kEZChatConvertMaxRounds) {
         self.sendButton.enabled = YES;
+        [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
         [self appendToChat:[NSString stringWithFormat:
             NSLocalizedString(@".SystemStoppedAfterLdFileConversion", nil),
             (long)kEZChatConvertMaxRounds]];
@@ -14910,6 +15233,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                                                                  retry:^{
                 [self performChatMusicRequest:musicRequest];
             } fallback:^{
+                [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
                 [self appendToChat:@"[System: You don't have enough coins for this song.]"];
                 [self presentCoinStoreForFeature:NSLocalizedString(@"EZCoinStore.Feature.AIMusic", @"AI music feature name")];
             }];
@@ -14926,6 +15250,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         [self appendToChat:[NSString stringWithFormat:@"[System: Couldn't start the song: %@]",
             error.localizedDescription ?: @"please try again."]];
     }
+    [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
 }
 
 /// Watches one chat song until it finishes, then adds its card.
@@ -15013,6 +15338,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 /// chat is on screen the card appears right away; otherwise the event is
 /// written into the saved thread so it is there when the user returns.
 - (void)deliverChatMusicEvent:(NSDictionary *)event toThread:(NSString *)threadID {
+    [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
     BOOL isError = [event[@"isError"] boolValue];
 
     if ([self.activeThread.threadID isEqualToString:threadID]) {
