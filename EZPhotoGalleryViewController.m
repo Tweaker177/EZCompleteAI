@@ -47,6 +47,19 @@ NSNotificationName const EZEditImageInChat   = @"EZEditImageInChat";
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 static NSString *const kGalleryCellID   = @"EZGalleryCell";
+static NSString *const kGalleryFolderCellID = @"EZGalleryFolderCell";
+
+// The default folders, filed like stock Photos albums. Membership is a
+// smart-album test, not a move: a generated GIF lives in GIFs and
+// Generated, and every item stays in All Media / Library.
+typedef NS_ENUM(NSInteger, EZGalleryFolder) {
+    EZGalleryFolderAll = 0,
+    EZGalleryFolderGIFs,
+    EZGalleryFolderVideos,
+    EZGalleryFolderGenerated,
+    EZGalleryFolderAttached,
+    EZGalleryFolderEdited,
+};
 static NSString *const kPhotoGalleryDir = @"EZPhotoGallery";
 static NSString *const kLegacyAttachmentsDir = @"EZAttachments";
 static CGFloat   const kCellSpacing     = 3.0;
@@ -912,6 +925,105 @@ static NSString *EZGalleryPromptForPath(NSString *path) {
     self.durationLabel.text = text;
     self.durationBadge.hidden = (text.length == 0);
     [self setNeedsLayout];
+}
+
+@end
+
+// ── Folder (album) cell ───────────────────────────────────────────────────────
+// Stock Photos shape: a square cover, the folder name under it at full
+// size, and the item count under that. An empty folder shows its icon on
+// a card instead of a cover, so the default folders are always visible.
+
+@interface EZGalleryFolderCell : UICollectionViewCell
+- (void)configureWithTitle:(NSString *)title
+                     count:(NSUInteger)count
+                  iconName:(NSString *)iconName
+                     cover:(UIImage * _Nullable)cover;
+- (void)setCover:(UIImage * _Nullable)cover;
+@end
+
+@implementation EZGalleryFolderCell {
+    UIImageView *_coverView;
+    UIImageView *_iconView;
+    UILabel *_titleLabel;
+    UILabel *_countLabel;
+}
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        _coverView = [[UIImageView alloc] init];
+        _coverView.contentMode = UIViewContentModeScaleAspectFill;
+        _coverView.clipsToBounds = YES;
+        _coverView.layer.cornerRadius = 12.0;
+        _coverView.backgroundColor = [UIColor colorWithWhite:0.14 alpha:1.0];
+        [self.contentView addSubview:_coverView];
+
+        _iconView = [[UIImageView alloc] init];
+        _iconView.contentMode = UIViewContentModeCenter;
+        _iconView.tintColor = [EZTheme goldColor];
+        [self.contentView addSubview:_iconView];
+
+        _titleLabel = [[UILabel alloc] init];
+        _titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+        _titleLabel.textColor = UIColor.whiteColor;
+        _titleLabel.numberOfLines = 1;
+        [self.contentView addSubview:_titleLabel];
+
+        _countLabel = [[UILabel alloc] init];
+        _countLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightRegular];
+        _countLabel.textColor = [EZTheme secondaryTextColor];
+        _countLabel.numberOfLines = 1;
+        [self.contentView addSubview:_countLabel];
+    }
+    return self;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat width = CGRectGetWidth(self.contentView.bounds);
+    _coverView.frame = CGRectMake(0, 0, width, width);
+    _iconView.frame = _coverView.frame;
+    _titleLabel.frame = CGRectMake(2, width + 8, width - 4, 22);
+    _countLabel.frame = CGRectMake(2, width + 31, width - 4, 18);
+}
+
+- (void)configureWithTitle:(NSString *)title
+                     count:(NSUInteger)count
+                  iconName:(NSString *)iconName
+                     cover:(UIImage * _Nullable)cover {
+    _titleLabel.text = title;
+    _countLabel.text = count == 1
+        ? NSLocalizedString(@"EZGallery.FolderItemCountOne", nil)
+        : [NSString stringWithFormat:NSLocalizedString(@"EZGallery.FolderItemCount", nil),
+                                     (unsigned long)count];
+    UIImageSymbolConfiguration *cfg =
+        [UIImageSymbolConfiguration configurationWithPointSize:34 weight:UIImageSymbolWeightRegular];
+    _iconView.image = [UIImage systemImageNamed:iconName withConfiguration:cfg];
+    [self setCover:cover];
+    self.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", title, _countLabel.text];
+}
+
+- (void)setCover:(UIImage * _Nullable)cover {
+    _coverView.image = cover;
+    _iconView.hidden = cover != nil;
+}
+
+- (void)prepareForReuse {
+    [super prepareForReuse];
+    _coverView.image = nil;
+    _iconView.hidden = NO;
+    _titleLabel.text = nil;
+    _countLabel.text = nil;
+}
+
+- (void)setHighlighted:(BOOL)highlighted {
+    [super setHighlighted:highlighted];
+    [UIView animateWithDuration:0.12 animations:^{
+        self.transform = highlighted ? CGAffineTransformMakeScale(0.97, 0.97)
+                                     : CGAffineTransformIdentity;
+        self.alpha = highlighted ? 0.85 : 1.0;
+    }];
 }
 
 @end
@@ -2775,7 +2887,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         for (UIImage *variationImage in editedImages) {
             NSData *savedData = [weakSelf PNGDataForImage:variationImage];
             NSString *savedPath = savedData.length
-                ? EZPhotoGallerySave(savedData, @"gallery_edit.png") : nil;
+                ? EZPhotoGallerySaveWithOrigin(savedData, @"gallery_edit.png", @"edited") : nil;
             if (!savedPath.length) {
                 saveFailureCount++;
                 continue;
@@ -3746,6 +3858,14 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 @property (nonatomic, strong) UICollectionView      *collectionView;
 @property (nonatomic, strong) UICollectionViewFlowLayout *layout;
 @property (nonatomic, strong) NSMutableArray<NSString *> *filePaths;
+@property (nonatomic, strong) NSArray<NSString *> *allFilePaths;
+@property (nonatomic, strong) NSDictionary<NSNumber *, NSArray<NSString *> *> *folderPaths;
+@property (nonatomic, assign) EZGalleryFolder selectedFolder;
+@property (nonatomic, assign) BOOL showingFolderList;
+@property (nonatomic, strong) UISegmentedControl *libraryFoldersControl;
+@property (nonatomic, strong) UIBarButtonItem *closeBarItem;
+@property (nonatomic, strong) UIBarButtonItem *addBarItem;
+@property (nonatomic, strong) UIBarButtonItem *folderBackBarItem;
 @property (nonatomic, strong) NSCache<NSString *, UIImage *> *thumbnailCache;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *videoDurationCache;
 @property (nonatomic, strong) NSOperationQueue      *loadQueue;
@@ -3912,6 +4032,10 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     EZPinPhotoNavigationSheet(self.navigationController);
     self.columnCount = kDefaultColumns;
     self.filePaths   = [NSMutableArray array];
+    self.allFilePaths = @[];
+    self.folderPaths = @{};
+    self.selectedFolder = EZGalleryFolderAll;
+    self.showingFolderList = NO;
     self.thumbnailCache = EZGallerySharedThumbnailCache();
     self.videoDurationCache = [NSMutableDictionary dictionary];
     self.loadQueue = [[NSOperationQueue alloc] init];
@@ -4001,6 +4125,35 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
         [self.headerTitleLabel.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-20],
     ]];
 
+    // Library / Folders switch, stock Photos style: Library is the whole
+    // grid, Folders is the album grid, and opening a folder keeps the
+    // Folders segment selected with a back chevron in the nav bar.
+    self.libraryFoldersControl = [[UISegmentedControl alloc] initWithItems:@[
+        NSLocalizedString(@"EZGallery.Library", nil),
+        NSLocalizedString(@"EZGallery.Folders", nil),
+    ]];
+    self.libraryFoldersControl.selectedSegmentIndex = 0;
+    self.libraryFoldersControl.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
+    self.libraryFoldersControl.selectedSegmentTintColor = [EZTheme goldColor];
+    [self.libraryFoldersControl setTitleTextAttributes:@{
+        NSForegroundColorAttributeName: UIColor.whiteColor,
+        NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold],
+    } forState:UIControlStateNormal];
+    [self.libraryFoldersControl setTitleTextAttributes:@{
+        NSForegroundColorAttributeName: [UIColor colorWithRed:0.08 green:0.07 blue:0.16 alpha:1.0],
+        NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold],
+    } forState:UIControlStateSelected];
+    [self.libraryFoldersControl addTarget:self action:@selector(libraryFoldersChanged:)
+                         forControlEvents:UIControlEventValueChanged];
+    self.libraryFoldersControl.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.libraryFoldersControl];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.libraryFoldersControl.topAnchor constraintEqualToAnchor:self.headerTitleLabel.bottomAnchor constant:10],
+        [self.libraryFoldersControl.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:20],
+        [self.libraryFoldersControl.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-20],
+        [self.libraryFoldersControl.heightAnchor constraintEqualToConstant:36],
+    ]];
+
     self.navigationController.navigationBar.standardAppearance   = [EZTheme navigationBarAppearance];
     self.navigationController.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
     self.navigationController.navigationBar.tintColor = [EZTheme goldColor];
@@ -4020,7 +4173,17 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
                              action:@selector(closeTapped)];
     closeItem.tintColor = [UIColor colorWithWhite:0.65 alpha:1];
     // Keep dismissal at the leading edge; adding photos follows immediately to
-    // its right, matching the requested gallery navigation order.
+    // its right, matching the requested gallery navigation order. Inside a
+    // folder a back chevron leads, returning to the folder grid.
+    self.closeBarItem = closeItem;
+    self.addBarItem = addItem;
+    self.folderBackBarItem = [[UIBarButtonItem alloc]
+        initWithImage:[UIImage systemImageNamed:@"chevron.backward"]
+                style:UIBarButtonItemStylePlain
+               target:self
+               action:@selector(folderBackTapped)];
+    self.folderBackBarItem.tintColor = [EZTheme goldColor];
+    self.folderBackBarItem.accessibilityLabel = NSLocalizedString(@"EZGallery.Folders", nil);
     self.navigationItem.leftBarButtonItems = @[closeItem, addItem];
 
     // Count label plus an explicit multi-select entry point.
@@ -4050,12 +4213,14 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     self.collectionView.alwaysBounceVertical = YES;
     self.collectionView.allowsMultipleSelection = YES;
     [self.collectionView registerClass:[EZGalleryCell class] forCellWithReuseIdentifier:kGalleryCellID];
+    [self.collectionView registerClass:[EZGalleryFolderCell class]
+            forCellWithReuseIdentifier:kGalleryFolderCellID];
     self.collectionView.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:self.collectionView];
     // Grid starts below the header title row (hidden in music-video pick
     // mode, where its height collapses to zero).
     [NSLayoutConstraint activateConstraints:@[
-        [self.collectionView.topAnchor constraintEqualToAnchor:self.headerTitleLabel.bottomAnchor constant:8],
+        [self.collectionView.topAnchor constraintEqualToAnchor:self.libraryFoldersControl.bottomAnchor constant:8],
         [self.collectionView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [self.collectionView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
         [self.collectionView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
@@ -4268,7 +4433,95 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     return uniquePaths;
 }
 
+// ── Default folders ───────────────────────────────────────────────────────────
+// Smart albums over the one gallery directory: nothing is moved or copied,
+// membership is computed from the file type, the recorded origin in the
+// gallery manifest, the saved image prompts, and (for items saved before
+// origins existed) the file name.
+
+- (NSArray<NSNumber *> *)folderIDs {
+    // Chat attachment mode is images-only, so a Videos folder there would
+    // always be empty; every other mode gets the full default set.
+    if (self.chatAttachmentSelectionMode) {
+        return @[@(EZGalleryFolderAll), @(EZGalleryFolderGIFs),
+                 @(EZGalleryFolderGenerated), @(EZGalleryFolderAttached),
+                 @(EZGalleryFolderEdited)];
+    }
+    return @[@(EZGalleryFolderAll), @(EZGalleryFolderGIFs), @(EZGalleryFolderVideos),
+             @(EZGalleryFolderGenerated), @(EZGalleryFolderAttached),
+             @(EZGalleryFolderEdited)];
+}
+
+- (NSString *)titleForFolder:(EZGalleryFolder)folder {
+    switch (folder) {
+        case EZGalleryFolderGIFs:      return NSLocalizedString(@"EZGallery.Folder.GIFs", nil);
+        case EZGalleryFolderVideos:    return NSLocalizedString(@"EZGallery.Folder.Videos", nil);
+        case EZGalleryFolderGenerated: return NSLocalizedString(@"EZGallery.Folder.Generated", nil);
+        case EZGalleryFolderAttached:  return NSLocalizedString(@"EZGallery.Folder.Attached", nil);
+        case EZGalleryFolderEdited:    return NSLocalizedString(@"EZGallery.Folder.Edited", nil);
+        case EZGalleryFolderAll:
+        default:                       return NSLocalizedString(@"EZGallery.Folder.AllMedia", nil);
+    }
+}
+
+- (NSString *)iconNameForFolder:(EZGalleryFolder)folder {
+    switch (folder) {
+        case EZGalleryFolderGIFs:      return @"photo.stack";
+        case EZGalleryFolderVideos:    return @"video";
+        case EZGalleryFolderGenerated: return @"sparkles";
+        case EZGalleryFolderAttached:  return @"paperclip";
+        case EZGalleryFolderEdited:    return @"wand.and.stars";
+        case EZGalleryFolderAll:
+        default:                       return @"photo.on.rectangle.angled";
+    }
+}
+
+- (NSDictionary<NSNumber *, NSArray<NSString *> *> *)folderPathsForPaths:(NSArray<NSString *> *)paths {
+    NSMutableDictionary<NSNumber *, NSMutableArray<NSString *> *> *folders =
+        [NSMutableDictionary dictionary];
+    for (NSNumber *folderID in [self folderIDs]) folders[folderID] = [NSMutableArray array];
+
+    NSDictionary<NSString *, NSDictionary<NSString *, id> *> *manifestEntries =
+        [[EZPhotoGalleryAnalysisService sharedService] manifestEntriesForPaths:paths];
+    NSDictionary *prompts = [[NSUserDefaults standardUserDefaults]
+        dictionaryForKey:kGalleryImagePromptsKey] ?: @{};
+    NSSet<NSString *> *videoExtensions =
+        [NSSet setWithArray:@[@"mov", @"mp4", @"m4v", @"avi"]];
+
+    for (NSString *path in paths) {
+        NSString *extension = path.pathExtension.lowercaseString;
+        BOOL isGIF = [extension isEqualToString:@"gif"];
+        BOOL isVideo = [videoExtensions containsObject:extension];
+        NSArray<NSString *> *origins = manifestEntries[path][@"origins"];
+        if (![origins isKindOfClass:[NSArray class]]) origins = @[];
+        NSString *nameOrigin = EZGalleryOriginForFileName(path.lastPathComponent);
+        // A saved prompt means the image came out of generation or an AI
+        // edit; the edit file-name markers are what tell the two apart for
+        // items saved before origins were recorded.
+        BOOL hasPrompt = [prompts[path] isKindOfClass:[NSString class]] &&
+                         [prompts[path] length] > 0;
+        BOOL edited = [origins containsObject:@"edited"] ||
+                      [nameOrigin isEqualToString:@"edited"];
+        BOOL generated = [origins containsObject:@"generated"] ||
+                         [nameOrigin isEqualToString:@"generated"] ||
+                         (hasPrompt && !edited);
+        BOOL attached = [origins containsObject:@"attached"] ||
+                        [nameOrigin isEqualToString:@"attached"];
+
+        [folders[@(EZGalleryFolderAll)] addObject:path];
+        if (isGIF) [folders[@(EZGalleryFolderGIFs)] addObject:path];
+        if (isVideo && folders[@(EZGalleryFolderVideos)]) {
+            [folders[@(EZGalleryFolderVideos)] addObject:path];
+        }
+        if (generated) [folders[@(EZGalleryFolderGenerated)] addObject:path];
+        if (attached) [folders[@(EZGalleryFolderAttached)] addObject:path];
+        if (edited) [folders[@(EZGalleryFolderEdited)] addObject:path];
+    }
+    return [folders copy];
+}
+
 - (void)applyFilePaths:(NSArray<NSString *> *)paths {
+    NSArray<NSString *> *allPaths = paths;
     if (self.chatAttachmentSelectionMode) {
         NSSet<NSString *> *imageExtensions = [NSSet setWithArray:
             @[@"jpg", @"jpeg", @"png", @"heic", @"gif", @"webp", @"tiff", @"bmp"]];
@@ -4276,23 +4529,111 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
         for (NSString *path in paths) {
             if ([imageExtensions containsObject:path.pathExtension.lowercaseString]) [imagesOnly addObject:path];
         }
-        self.filePaths = imagesOnly;
-    } else {
-        self.filePaths = [paths mutableCopy];
+        allPaths = imagesOnly;
     }
+    self.allFilePaths = allPaths;
+    self.folderPaths = [self folderPathsForPaths:allPaths];
     self.hasLoadedFilePaths = YES;
+    [self refreshDisplayedPaths];
+    if (self.chatAttachmentSelectionMode) [self updateSelectionControls];
+}
+
+// Points the grid at the folder list or at one folder's items and keeps
+// the header, nav items, count, and empty state in agreement.
+- (void)refreshDisplayedPaths {
+    NSArray<NSString *> *displayed = self.showingFolderList
+        ? @[]
+        : (self.folderPaths[@(self.selectedFolder)] ?: self.allFilePaths);
+    self.filePaths = [displayed mutableCopy];
+
+    BOOL inFolder = !self.showingFolderList &&
+                    self.libraryFoldersControl.selectedSegmentIndex == 1;
+    self.navigationItem.leftBarButtonItems = inFolder
+        ? @[self.folderBackBarItem, self.closeBarItem, self.addBarItem]
+        : @[self.closeBarItem, self.addBarItem];
+
+    NSString *headerTitle = nil;
+    if (self.showingFolderList) {
+        headerTitle = NSLocalizedString(@"EZGallery.Folders", nil);
+    } else if (inFolder) {
+        headerTitle = [self titleForFolder:self.selectedFolder];
+    } else if (self.chatAttachmentSelectionMode) {
+        headerTitle = @"Attach from Gallery";
+    } else if (!self.musicVideoPickMode) {
+        headerTitle = NSLocalizedString(@"EZGallery.Title", nil);
+    }
+    self.headerTitleLabel.text = headerTitle;
+    self.headerTitleLabel.hidden = headerTitle.length == 0;
+
+    if (self.showingFolderList) {
+        self.layout.sectionInset = UIEdgeInsetsMake(16, 16, 16, 16);
+        self.layout.minimumInteritemSpacing = 16;
+        self.layout.minimumLineSpacing = 20;
+    } else {
+        self.layout.sectionInset = UIEdgeInsetsZero;
+        self.layout.minimumInteritemSpacing = kCellSpacing;
+        self.layout.minimumLineSpacing = kCellSpacing;
+    }
+    [self.layout invalidateLayout];
     [self.collectionView reloadData];
 
-    NSInteger count = paths.count;
+    NSUInteger count = self.showingFolderList ? self.allFilePaths.count
+                                              : displayed.count;
     self.countLabel.text = count == 0 ? @"" :
-        [NSString stringWithFormat:@"%ld %@", (long)count, count == 1 ? @"item" : @"items"];
-    self.emptyLabel.hidden = count > 0;
-    if (self.chatAttachmentSelectionMode) [self updateSelectionControls];
+        [NSString stringWithFormat:@"%lu %@", (unsigned long)count,
+                                   count == 1 ? @"item" : @"items"];
+    if (self.showingFolderList || displayed.count > 0) {
+        self.emptyLabel.hidden = YES;
+    } else {
+        self.emptyLabel.hidden = NO;
+        self.emptyLabel.text = inFolder
+            ? [NSString stringWithFormat:NSLocalizedString(@"EZGallery.FolderEmpty", nil),
+                                         [self titleForFolder:self.selectedFolder]]
+            : NSLocalizedString(@"EZGallery.NoMediaYetNimagesGifsAnd", nil);
+    }
+}
+
+- (void)clearGridSelection {
+    for (NSIndexPath *indexPath in self.collectionView.indexPathsForSelectedItems.copy) {
+        [self.collectionView deselectItemAtIndexPath:indexPath animated:NO];
+    }
+}
+
+- (void)libraryFoldersChanged:(UISegmentedControl *)control {
+    [self clearGridSelection];
+    if (control.selectedSegmentIndex == 0) {
+        self.showingFolderList = NO;
+        self.selectedFolder = EZGalleryFolderAll;
+    } else {
+        self.showingFolderList = YES;
+    }
+    [self refreshDisplayedPaths];
+    [self.collectionView setContentOffset:CGPointMake(0, -self.collectionView.adjustedContentInset.top)
+                                 animated:NO];
+    [self updateSelectionControls];
+}
+
+- (void)folderBackTapped {
+    [self clearGridSelection];
+    self.showingFolderList = YES;
+    [self refreshDisplayedPaths];
+    [self updateSelectionControls];
+}
+
+- (void)openFolder:(EZGalleryFolder)folder {
+    [self clearGridSelection];
+    self.selectedFolder = folder;
+    self.showingFolderList = NO;
+    [self refreshDisplayedPaths];
+    [self.collectionView setContentOffset:CGPointMake(0, -self.collectionView.adjustedContentInset.top)
+                                 animated:NO];
+    [self updateSelectionControls];
 }
 
 // ── Pinch to resize grid ──────────────────────────────────────────────────────
 
 - (void)handlePinch:(UIPinchGestureRecognizer *)pinch {
+    if (self.showingFolderList) return;
     static NSInteger startColumns;
 
     if (pinch.state == UIGestureRecognizerStateBegan) {
@@ -4326,12 +4667,17 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 // ── UICollectionView ──────────────────────────────────────────────────────────
 
 - (NSInteger)collectionView:(UICollectionView *)cv numberOfItemsInSection:(NSInteger)section {
-    return self.filePaths.count;
+    return self.showingFolderList ? (NSInteger)[self folderIDs].count
+                                   : (NSInteger)self.filePaths.count;
 }
 
 - (CGSize)collectionView:(UICollectionView *)cv
                   layout:(UICollectionViewLayout *)layout
   sizeForItemAtIndexPath:(NSIndexPath *)indexPath {
+    if (self.showingFolderList) {
+        CGFloat side = floor((cv.bounds.size.width - 48) / 2);
+        return CGSizeMake(side, side + 58);
+    }
     CGFloat total = cv.bounds.size.width - kCellSpacing * (self.columnCount - 1);
     CGFloat side  = floor(total / self.columnCount);
     return CGSizeMake(side, side);
@@ -4341,6 +4687,36 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
                   cellForItemAtIndexPath:(NSIndexPath *)indexPath {
     EZGalleryCell *cell = [cv dequeueReusableCellWithReuseIdentifier:kGalleryCellID
                                                         forIndexPath:indexPath];
+    if (self.showingFolderList) {
+        EZGalleryFolder folder = (EZGalleryFolder)[self folderIDs][(NSUInteger)indexPath.item].integerValue;
+        NSArray<NSString *> *paths = self.folderPaths[@(folder)] ?: @[];
+        EZGalleryFolderCell *folderCell = [cv dequeueReusableCellWithReuseIdentifier:kGalleryFolderCellID
+                                                                        forIndexPath:indexPath];
+        NSString *coverPath = paths.firstObject;
+        UIImage *cover = coverPath ? [self.thumbnailCache objectForKey:coverPath] : nil;
+        [folderCell configureWithTitle:[self titleForFolder:folder]
+                                 count:paths.count
+                              iconName:[self iconNameForFolder:folder]
+                                 cover:cover];
+        if (coverPath && !cover) {
+            CGFloat side = [self collectionView:cv layout:cv.collectionViewLayout
+                         sizeForItemAtIndexPath:indexPath].width * UIScreen.mainScreen.scale;
+            NSIndexPath *ip = indexPath;
+            __weak typeof(self) weakSelf = self;
+            [self.loadQueue addOperationWithBlock:^{
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) return;
+                UIImage *thumb = [strongSelf thumbnailForPath:coverPath side:side];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (thumb) [strongSelf.thumbnailCache setObject:thumb forKey:coverPath];
+                    EZGalleryFolderCell *visible =
+                        (EZGalleryFolderCell *)[cv cellForItemAtIndexPath:ip];
+                    if (visible && strongSelf.showingFolderList) [visible setCover:thumb];
+                });
+            }];
+        }
+        return folderCell;
+    }
     NSString *path = self.filePaths[indexPath.item];
     UIImage  *cached = [self.thumbnailCache objectForKey:path];
 
@@ -4545,6 +4921,12 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 }
 
 - (void)collectionView:(UICollectionView *)cv didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
+    if (self.showingFolderList) {
+        [cv deselectItemAtIndexPath:indexPath animated:NO];
+        EZGalleryFolder folder = (EZGalleryFolder)[self folderIDs][(NSUInteger)indexPath.item].integerValue;
+        [self openFolder:folder];
+        return;
+    }
     if (self.selectingPhotos) {
         [self updateSelectionControls];
         return;
@@ -4624,6 +5006,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 
 - (BOOL)collectionView:(UICollectionView *)collectionView
 shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
+    if (self.showingFolderList) return YES;
     if (!self.chatAttachmentSelectionMode) return YES;
     NSUInteger limit = self.chatAttachmentSelectionLimit ?: 15;
     if (collectionView.indexPathsForSelectedItems.count < limit) return YES;
@@ -4642,6 +5025,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
 }
 
 - (void)selectTapped {
+    if (self.showingFolderList) return;
     self.selectingPhotos = !self.selectingPhotos;
     if (!self.selectingPhotos) [self.collectionView selectItemAtIndexPath:nil animated:NO scrollPosition:UICollectionViewScrollPositionNone];
     [self updateSelectionControls];
@@ -4713,6 +5097,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
             [self.collectionView deselectItemAtIndexPath:path animated:NO];
         }];
         self.selectButton.title = NSLocalizedString(@"EZGallery.Select", nil);
+        self.selectButton.enabled = !self.showingFolderList;
         UIBarButtonItem *countItem = [[UIBarButtonItem alloc] initWithCustomView:self.countLabel];
         self.navigationItem.rightBarButtonItems = @[self.selectButton, countItem];
         return;
@@ -4722,6 +5107,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     self.selectionTrashButton.enabled = count > 0;
     self.selectionTrashButton.alpha = count > 0 ? 1.0 : 0.45;
     self.selectButton.title = NSLocalizedString(@"EZGallery.Done", nil);
+    self.selectButton.enabled = YES;
     self.selectionMenuButton = [[UIBarButtonItem alloc]
         initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"]
                 style:UIBarButtonItemStylePlain
@@ -5471,7 +5857,7 @@ didFinishPicking:(NSArray<PHPickerResult *> *)results {
             [provider loadFileRepresentationForTypeIdentifier:UTTypeMovie.identifier completionHandler:^(NSURL *url, NSError *error) {
                 NSData *data = url ? [NSData dataWithContentsOfURL:url] : nil;
                 if (!data.length) return;
-                dispatch_async(dispatch_get_main_queue(), ^{ if (EZPhotoGallerySave(data, @"photo_video.mov")) [self loadFilePaths]; });
+                dispatch_async(dispatch_get_main_queue(), ^{ if (EZPhotoGallerySaveWithOrigin(data, @"photo_video.mov", @"attached")) [self loadFilePaths]; });
             }];
             continue;
         }
@@ -5479,7 +5865,7 @@ didFinishPicking:(NSArray<PHPickerResult *> *)results {
             [provider loadFileRepresentationForTypeIdentifier:UTTypeGIF.identifier completionHandler:^(NSURL *url, NSError *error) {
                 NSData *data = url ? [NSData dataWithContentsOfURL:url] : nil;
                 if (!data.length) return;
-                dispatch_async(dispatch_get_main_queue(), ^{ if (EZPhotoGallerySave(data, @"photo_import.gif")) [self loadFilePaths]; });
+                dispatch_async(dispatch_get_main_queue(), ^{ if (EZPhotoGallerySaveWithOrigin(data, @"photo_import.gif", @"attached")) [self loadFilePaths]; });
             }];
             continue;
         }
@@ -5493,7 +5879,7 @@ didFinishPicking:(NSArray<PHPickerResult *> *)results {
                 return;
             }
             dispatch_async(dispatch_get_main_queue(), ^{
-                if (EZPhotoGallerySave(data, @"photo_import.png")) [self loadFilePaths];
+                if (EZPhotoGallerySaveWithOrigin(data, @"photo_import.png", @"attached")) [self loadFilePaths];
             });
         }];
     }
@@ -5516,7 +5902,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             continue;
         }
         NSString *filename = url.lastPathComponent.length ? url.lastPathComponent : @"cloud_photo";
-        EZPhotoGallerySave(data, filename);
+        EZPhotoGallerySaveWithOrigin(data, filename, @"attached");
     }
     [self loadFilePaths];
 }
