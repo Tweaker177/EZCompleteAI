@@ -4458,7 +4458,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             NSString *baseName = (i < oldPaths.count) ? oldPaths[i].lastPathComponent : name;
             NSString *saveName = transformed
                 ? [[baseName stringByDeletingPathExtension] stringByAppendingPathExtension:@"jpg"] : baseName;
-            path = EZPhotoGallerySave(imageData, saveName);
+            path = EZPhotoGallerySaveWithOrigin(imageData, saveName, @"attached");
         }
         if (!path.length) { [self appendToChat:@"[Error: Could not save prepared image]"]; return; }
         [resolvedPaths addObject:path];
@@ -7852,7 +7852,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                        imgExtension]
                     : [NSString stringWithFormat:@"gptimage_%lu.%@",
                        (unsigned long)savedPaths.count + 1, imgExtension];
-                NSString *path = EZPhotoGallerySave(imgData, fname);
+                NSString *path = EZPhotoGallerySaveWithOrigin(imgData, fname, @"generated");
                 if (path) [savedPaths addObject:path];
                 CGFloat downloadProgress = 0.92 + (0.06 * ((CGFloat)(imageIndex + 1) / (CGFloat)images.count));
                 dispatch_async(dispatch_get_main_queue(), ^{ [self updateImageGenerationProgress:downloadProgress]; });
@@ -8133,7 +8133,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                        editExtension]
                     : [NSString stringWithFormat:@"edit_%lu.%@",
                        (unsigned long)savedPaths.count + 1, editExtension];
-                NSString *path = EZPhotoGallerySave(imgData, fname);
+                NSString *path = EZPhotoGallerySaveWithOrigin(imgData, fname, @"edited");
                 if (path) [savedPaths addObject:path];
                 CGFloat downloadProgress = 0.92 + (0.06 * ((CGFloat)(imageIndex + 1) / (CGFloat)images.count));
                 dispatch_async(dispatch_get_main_queue(), ^{ [self updateImageGenerationProgress:downloadProgress]; });
@@ -8802,7 +8802,7 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
         NSString *ext = mime.length > 0 ? mime : @"jpg";
         NSString *name = [NSString stringWithFormat:@"restored-image.%@", ext];
-        NSString *savedPath = EZPhotoGallerySave(imageData, name);
+        NSString *savedPath = EZPhotoGallerySaveWithOrigin(imageData, name, @"attached");
         if (savedPath) [paths addObject:savedPath];
     }
     return [paths copy];
@@ -13225,10 +13225,11 @@ static NSString *const kEZMusicVideoPromptSuffix =
                             dispatch_get_global_queue(
                                 QOS_CLASS_USER_INITIATED, 0), ^{
                             __block NSString *saved = extension
-                                ? EZPhotoGallerySave(data,
+                                ? EZPhotoGallerySaveWithOrigin(data,
                                     [NSString stringWithFormat:
                                         @"music-video-scene-%ld.%@",
-                                        (long)(index + 1), extension])
+                                        (long)(index + 1), extension],
+                                    @"generated")
                                 : nil;
                             dispatch_async(dispatch_get_main_queue(), ^{
                                 if (saved.length &&
