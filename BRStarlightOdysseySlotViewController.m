@@ -1887,8 +1887,10 @@ static NSArray<UIColor *> *SOLineColors(void) {
 /// Only cells on a winning rocket payline fly: the same rows/matches the
 /// win highlight lights, checked against the landed grid. Clones fly in
 /// an overlay above the board so nothing clips them on the way out, the
-/// originals hide while their clone is away, and the whole thing is
-/// fire-and-forget — count-up, celebration and SPIN never wait on it,
+/// originals hide while their clone is away (the tile background stays;
+/// screen blending drops the clone's dark square, web-style), and the
+/// whole thing is fire-and-forget — count-up, celebration and SPIN
+/// never wait on it,
 /// and a new spin, leaving, rotation or Reduce Motion cancels it flat.
 /// Reduce Motion keeps the normal win highlight and the recording only.
 - (void)launchWinningRockets:(NSArray *)winners {
@@ -2009,6 +2011,12 @@ static NSArray<UIColor *> *SOLineColors(void) {
             [BRStarlightOdysseyArt imageForSymbol:SOSymbolRocket size:frame.size]];
         body.frame = rocket.bounds;
         body.contentMode = UIViewContentModeScaleAspectFit;
+        // Web parity: the tile art's dark square background drops out
+        // under screen blending (mix-blend-mode: screen on the web
+        // flyer), so only the rocket itself flies. The cell's tile
+        // background and win highlight stay on the board — only the
+        // original glyph hides while its clone is away.
+        body.layer.compositingFilter = @"screenBlendMode";
         [rocket addSubview:body];
         [overlay addSubview:rocket];
         original.hidden = YES;
