@@ -70,11 +70,16 @@ static NSString * _Nullable EZMVResolveLogPath(NSString *path) {
     NSString *documents = EZMVDocumentsDirectory().stringByStandardizingPath;
     if (!documents.length) return nil;
     NSString *relative = path.stringByStandardizingPath;
-    NSRange marker = [relative rangeOfString:@"/Documents/"
-        options:NSBackwardsSearch];
-    if (marker.location != NSNotFound) {
-        relative = [relative substringFromIndex:
-            marker.location + marker.length];
+    // Only an absolute path from another install resolves by its part
+    // below Documents; a relative path that merely contains a
+    // Documents folder names that folder and must keep it.
+    if ([relative hasPrefix:@"/"]) {
+        NSRange marker = [relative rangeOfString:@"/Documents/"
+            options:NSBackwardsSearch];
+        if (marker.location != NSNotFound) {
+            relative = [relative substringFromIndex:
+                marker.location + marker.length];
+        }
     }
     if (!relative.length || [relative hasPrefix:@"/"] ||
         [relative isEqualToString:@".."] ||
@@ -232,6 +237,11 @@ static UIImage * _Nullable EZMVAnimatedGIFImage(NSString *path) {
         return EZImageFromFilePathWithMaxDimension(path, 2048);
     }
     double totalDelay = 0;
+    // Budget from the largest frame, not frame 0: a GIF whose later
+    // frames are bigger than its first would otherwise decode past
+    // the byte budget below.
+    double pixelWidth = 0;
+    double pixelHeight = 0;
     for (size_t i = 0; i < count; i++) {
         NSDictionary *properties = (__bridge_transfer NSDictionary *)
             CGImageSourceCopyPropertiesAtIndex(source, i, NULL);
@@ -240,17 +250,20 @@ static UIImage * _Nullable EZMVAnimatedGIFImage(NSString *path) {
             ?: gif[(NSString *)kCGImagePropertyGIFDelayTime];
         double seconds = delay ? delay.doubleValue : 0.1;
         totalDelay += seconds > 0.001 ? seconds : 0.1;
+        id widthValue = properties[
+            (NSString *)kCGImagePropertyPixelWidth];
+        id heightValue = properties[
+            (NSString *)kCGImagePropertyPixelHeight];
+        double frameWidth = [widthValue isKindOfClass:[NSNumber class]]
+            ? [widthValue doubleValue] : 0;
+        double frameHeight = [heightValue isKindOfClass:[NSNumber class]]
+            ? [heightValue doubleValue] : 0;
+        if (frameWidth > 0 && frameHeight > 0 &&
+            frameWidth * frameHeight > pixelWidth * pixelHeight) {
+            pixelWidth = frameWidth;
+            pixelHeight = frameHeight;
+        }
     }
-    NSDictionary *firstProperties = (__bridge_transfer NSDictionary *)
-        CGImageSourceCopyPropertiesAtIndex(source, 0, NULL);
-    id widthValue = firstProperties[
-        (NSString *)kCGImagePropertyPixelWidth];
-    id heightValue = firstProperties[
-        (NSString *)kCGImagePropertyPixelHeight];
-    double pixelWidth = [widthValue isKindOfClass:[NSNumber class]]
-        ? [widthValue doubleValue] : 0;
-    double pixelHeight = [heightValue isKindOfClass:[NSNumber class]]
-        ? [heightValue doubleValue] : 0;
     if (!(pixelWidth > 0) || !(pixelHeight > 0)) {
         pixelWidth = pixelHeight = 1024;
     }
@@ -973,6 +986,12 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
     // path only; timing, lyric, captions, and source ranges ride
     // along untouched.
     NSMutableArray<NSMutableDictionary *> *_cuts;
+    // Planned entries past the 300s render ceiling. They are not
+    // shown or rendered (the renderer caps at 300s, and a missing
+    // tail file must not block a re-render it never appears in),
+    // but they are re-appended when the log is persisted so a
+    // re-render never permanently drops the tail of a long song.
+    NSMutableArray<NSMutableDictionary *> *_preservedTailCuts;
     NSMutableSet<NSNumber *> *_editedIndexes;
     NSMutableArray<NSDictionary *> *_sceneEdits;
     BOOL _dirty;
@@ -1023,13 +1042,22 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
     secondsPerImage = MAX(1.0, MIN(4.0, secondsPerImage));
     // Render ceiling: 300s at the 1s minimum pacing is at most 300
     // cuts, however large the logged total or timeline claims to be.
+    // Entries past the ceiling are preserved separately (see
+    // _preservedTailCuts) instead of being dropped from the log.
     const double maxTotalSeconds = 300;
     const NSUInteger maxCuts = 300;
+    _preservedTailCuts = [NSMutableArray array];
 
     double cursor = 0;
+    BOOL tailStarted = NO;
     for (id raw in EZMVLogArray(inputLog[@"planned_timeline"])) {
         if (![raw isKindOfClass:[NSDictionary class]]) continue;
-        if (cuts.count >= maxCuts || cursor >= maxTotalSeconds) break;
+        if (tailStarted || cuts.count >= maxCuts ||
+            cursor >= maxTotalSeconds) {
+            tailStarted = YES;
+            [_preservedTailCuts addObject:[raw mutableCopy]];
+            continue;
+        }
         NSMutableDictionary *entry = [raw mutableCopy];
         // A planned entry with a missing/empty path stays as a
         // missing-file row (Replace can fix it; re-render names it)
@@ -1044,8 +1072,14 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
         if (!isfinite(duration) || duration <= 0) {
             duration = secondsPerImage;
         }
-        if (start >= maxTotalSeconds) break;
-        duration = MIN(duration, maxTotalSeconds - start);
+        if (start >= maxTotalSeconds) {
+            tailStarted = YES;
+            [_preservedTailCuts addObject:entry];
+            continue;
+        }
+        // An entry crossing the ceiling keeps its true duration in
+        // the log; only the render copy is clamped to 300s (see
+        // rerenderTapped), so persisting cannot shorten it.
         entry[@"start_seconds"] = @(start);
         entry[@"duration_seconds"] = @(duration);
         cursor = MAX(cursor, start + duration);
@@ -1074,7 +1108,11 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
     }
     if (!isfinite(total) || total < 0) total = 0;
     total = MIN(total, maxTotalSeconds);
-    NSUInteger count = MIN(sources.count, maxCuts);
+    // This timeline is synthetic, so it is capped at the ceiling
+    // outright: with no known total, one cut per source at up to
+    // 4s each would otherwise build (and persist) far past 300s.
+    NSUInteger count = MIN(sources.count,
+        (NSUInteger)floor(maxTotalSeconds / secondsPerImage));
     if (total > 0) {
         count = MIN(maxCuts,
             (NSUInteger)MAX(1.0, ceil(total / secondsPerImage)));
@@ -1671,6 +1709,17 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
         }
         [_editedIndexes addObject:@(i)];
     }
+    if (everywhere) {
+        for (NSMutableDictionary *tailCut in _preservedTailCuts) {
+            if (![EZMVLogString(tailCut[@"path"])
+                    isEqualToString:fromPath]) continue;
+            tailCut[@"path"] = toPath;
+            if (!replacementIsVideo) {
+                [tailCut removeObjectForKey:@"source_start_seconds"];
+                [tailCut removeObjectForKey:@"source_end_seconds"];
+            }
+        }
+    }
     [_sceneEdits addObject:@{
         @"cut_index": @(index + 1),
         @"from_path": fromPath,
@@ -1723,13 +1772,19 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
                 [stack.trailingAnchor constraintLessThanOrEqualToAnchor:_progressOverlay.trailingAnchor constant:-32],
             ]];
         }
-        [self.view addSubview:_progressOverlay];
-        [NSLayoutConstraint activateConstraints:@[
-            [_progressOverlay.topAnchor constraintEqualToAnchor:self.view.topAnchor],
-            [_progressOverlay.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-            [_progressOverlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-            [_progressOverlay.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
-        ]];
+        // Only install on first show: re-adding an overlay that is
+        // already up (copy during render, render after render)
+        // would stack another set of edge constraints each time.
+        // Removal deactivates them, so a later show reinstalls.
+        if (_progressOverlay.superview != self.view) {
+            [self.view addSubview:_progressOverlay];
+            [NSLayoutConstraint activateConstraints:@[
+                [_progressOverlay.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+                [_progressOverlay.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+                [_progressOverlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+                [_progressOverlay.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+            ]];
+        }
         _progressLabel.text =
             NSLocalizedString(@"EZMusicVideo.ReRendering", nil);
         // The renderer has no cancellation, so the overlay blocks
@@ -1801,6 +1856,13 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
         }
         NSMutableDictionary *entry = [_cuts[i] mutableCopy];
         entry[@"path"] = resolved;
+        // The log keeps a ceiling-crossing entry's true duration;
+        // the render copy ends at the renderer's 300s cap.
+        double start = EZMVEntryDouble(entry, @"start_seconds", 0);
+        double duration = EZMVEntryDouble(entry, @"duration_seconds", 0);
+        if (start < 300 && start + duration > 300) {
+            entry[@"duration_seconds"] = @(300 - start);
+        }
         [renderTimeline addObject:entry];
     }
 
@@ -1866,7 +1928,10 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
         ?: [NSMutableDictionary dictionary];
     NSMutableArray<NSDictionary *> *editedEntries = [NSMutableArray array];
     NSMutableArray<NSString *> *uniqueSources = [NSMutableArray array];
-    for (NSMutableDictionary *cut in _cuts) {
+    // Edited cuts first, then the preserved past-ceiling tail, so
+    // planned_timeline and resolved_sources keep the whole song.
+    for (NSMutableDictionary *cut in
+            [_cuts arrayByAddingObjectsFromArray:_preservedTailCuts]) {
         NSMutableDictionary *entry = [cut mutableCopy];
         NSString *resolved = EZMVResolveLogPath(EZMVLogString(entry[@"path"]));
         NSString *logPath = resolved

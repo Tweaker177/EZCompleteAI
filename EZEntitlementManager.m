@@ -81,10 +81,6 @@ static NSString *const kEZHasEverPurchasedAccountKey =
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *pendingExportRequests;
 - (nullable UIViewController *)ez_fallbackPresenter;
 + (double)ez_measuredDurationOfFileAtURL:(NSURL *)url;
-- (BOOL)ez_classifyManifestFilename:(NSString *)filename
-                               kind:(EZExportKind *)kind
-                             edited:(BOOL *)edited
-                           duration:(double *)duration;
 - (NSMutableDictionary<NSString *, NSMutableDictionary *> *)
     ez_manifestClassificationByFilename;
 - (BOOL)ez_lookupManifestFilename:(NSString *)filename
@@ -874,17 +870,6 @@ static NSString *const kEZHasEverPurchasedAccountKey =
     }
     *duration = [hit[@"duration"] doubleValue];
     return YES;
-}
-
-- (BOOL)ez_classifyManifestFilename:(NSString *)filename
-                               kind:(EZExportKind *)kind
-                             edited:(BOOL *)edited
-                           duration:(double *)duration {
-    return [self ez_lookupManifestFilename:filename
-                        inClassification:[self ez_manifestClassificationByFilename]
-                                      kind:kind
-                                    edited:edited
-                                  duration:duration];
 }
 
 - (BOOL)requireExportGateForFileURLs:(NSArray<NSURL *> *)urls

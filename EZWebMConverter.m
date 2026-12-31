@@ -136,15 +136,25 @@ typedef struct {
     BOOL groupHasBlock;
     int64_t groupDiscardPadding;
     BOOL groupHasDiscardPadding;
-    // Set when the packet array cannot grow: conversion must fail
-    // rather than silently drop packets and report success.
+    // Set when the packet array cannot grow or a packet exceeds
+    // the record's uint32 size: conversion must fail rather than
+    // silently drop or truncate packets and report success.
     BOOL appendFailed;
     BOOL sawEBMLHeader;
     char docType[16];
 } EZWebMDemux;
 
 static void EZWebMAppendPacket(EZWebMDemux *demux, uint64_t offset,
-                               uint32_t size, uint64_t trackNumber) {
+                               uint64_t size, uint64_t trackNumber) {
+    // A single block/frame over 4 GiB cannot fit the packet
+    // record; fail cleanly instead of wrapping the cast at the
+    // call sites into a truncated packet. This covers the
+    // non-laced path and the final laced frame, whose sizes are
+    // derived from the block end rather than read capped.
+    if (size > UINT32_MAX) {
+        demux->appendFailed = YES;
+        return;
+    }
     if (demux->packetCount == demux->packetCapacity) {
         NSUInteger capacity = demux->packetCapacity ? demux->packetCapacity * 2 : 1024;
         if (capacity < demux->packetCapacity ||
@@ -162,7 +172,7 @@ static void EZWebMAppendPacket(EZWebMDemux *demux, uint64_t offset,
     }
     EZWebMPacket *packet = &demux->packets[demux->packetCount++];
     packet->offset = offset;
-    packet->size = size;
+    packet->size = (uint32_t)size;
     packet->trackNumber = trackNumber;
     packet->discardPaddingNanoseconds = 0;
 }
@@ -185,7 +195,7 @@ static void EZWebMParseBlock(EZWebMDemux *demux, uint64_t pos, uint64_t end) {
     int lacing = (flags >> 1) & 0x3;
     if (lacing == 0) {
         if (end > cursor) {
-            EZWebMAppendPacket(demux, cursor, (uint32_t)(end - cursor), trackNumber);
+            EZWebMAppendPacket(demux, cursor, end - cursor, trackNumber);
         }
         return;
     }
@@ -253,7 +263,7 @@ static void EZWebMParseBlock(EZWebMDemux *demux, uint64_t pos, uint64_t end) {
     sizes[frameCount - 1] = end - cursor - knownTotal;
     for (NSUInteger i = 0; i < frameCount; i++) {
         if (sizes[i] > 0) {
-            EZWebMAppendPacket(demux, cursor, (uint32_t)sizes[i], trackNumber);
+            EZWebMAppendPacket(demux, cursor, sizes[i], trackNumber);
         }
         cursor += sizes[i];
     }
@@ -343,7 +353,7 @@ static void EZWebMParseRange(EZWebMDemux *demux, uint64_t start, uint64_t end, i
                 // segment-level element begins; scan its children
                 // with that rule instead of a fixed end.
                 uint64_t child = payload;
-                while (child < elementEnd) {
+                while (child < elementEnd && !demux->appendFailed) {
                     uint32_t childID = 0;
                     uint64_t childAfterID = 0;
                     if (!EZEBMLReadID(reader, child, elementEnd, &childID, &childAfterID)) break;
@@ -372,7 +382,10 @@ static void EZWebMParseRange(EZWebMDemux *demux, uint64_t start, uint64_t end, i
                     if (childEnd <= child) break;
                     child = childEnd;
                 }
-                pos = child;
+                // On append failure skip to the cluster end so
+                // the outer walk terminates instead of resuming
+                // at the next child of this cluster.
+                pos = demux->appendFailed ? elementEnd : child;
                 continue;
             }
             case EZBlock:
