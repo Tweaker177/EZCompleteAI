@@ -117,7 +117,7 @@
 
 "EZCoinStore.Tier.Ultra" = "Ultra";
 
-"EZCoinStore.Tier.UltraSubtitle" = "每月 2,000 金幣\n歡迎進階使用者";
+"EZCoinStore.Tier.UltraSubtitle" = "每月 2,000 金幣\n歡迎進階使用者\n影片無浮水印";
 
 "EZCoinStore.Tier.UltraPrice" = "$20 / 月";
 
@@ -127,11 +127,11 @@
 
 "EZCoinStore.Tier.Power" = "進階使用者";
 
-"EZCoinStore.Tier.PowerSubtitle" = "每月 7,000 金幣\n需要時隨時可用。";
+"EZCoinStore.Tier.PowerSubtitle" = "每月 7,000 金幣\n需要時隨時可用。\n影片無浮水印";
 
 "EZCoinStore.Tier.Enterprise" = "Max";
 
-"EZCoinStore.Tier.EnterpriseSubtitle" = "每月 15,000 金幣\n滿足你所有的商務需求";
+"EZCoinStore.Tier.EnterpriseSubtitle" = "每月 15,000 金幣\n滿足你所有的商務需求\n影片無浮水印";
 "EZCoinStore.Tier.UnlimitedChat" = "無限聊天";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "最新模型無限聊天\nAstra 50/日 · Sol 100/日 · Luna 與 Terra 無限 · 每月 400 金幣";
 
@@ -528,6 +528,14 @@
 "EZPurchaseGate.LongTTSExportMessage" = "匯出超過15秒的文字轉語音片段是付費功能。任何購買即可解鎖。未編輯的15秒以內片段可免費匯出。";
 "EZPurchaseGate.ExportCheckFailedMessage" = "無法驗證匯出權限。請檢查連線後重試。";
 "EZPurchaseGate.ChatExportMessage" = "匯出聊天是付費功能。任何購買即可解鎖。";
+"EZPurchaseGate.VideoExportMessage" = "匯出影片是付費功能。任意購買即可解鎖。";
+"EZPurchaseGate.VideoExportFeature" = "影片匯出";
+"EZPurchaseGate.WatermarkTitle" = "Ultra 及以上";
+"EZPurchaseGate.WatermarkMessage" = "移除影片浮水印包含在 Ultra、Power 和 Max 訂閱中。";
+"EZPurchaseGate.WatermarkFeature" = "移除浮水印";
+"EZSettings.VideoWatermark" = "🎬 影片浮水印";
+"EZSettings.RemoveWatermark" = "移除新影片的浮水印：";
+"EZSettings.RemoveWatermarkHint" = "Ultra、Power 和 Max 訂閱者可以開啟。重新算繪影片即可移除浮水印。";
 "EZMusic.Prompt.Title" = "提示詞";
 "EZMusic.Rename.Placeholder" = "歌曲標題";
 "EZMusic.Rename.Title" = "重新命名歌曲";

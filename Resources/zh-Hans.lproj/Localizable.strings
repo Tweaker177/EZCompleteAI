@@ -117,7 +117,7 @@
 
 "EZCoinStore.Tier.Ultra" = "Ultra";
 
-"EZCoinStore.Tier.UltraSubtitle" = "每月 2,000 金币\n欢迎高级用户";
+"EZCoinStore.Tier.UltraSubtitle" = "每月 2,000 金币\n欢迎高级用户\n视频无水印";
 
 "EZCoinStore.Tier.UltraPrice" = "$20 / 月";
 
@@ -223,9 +223,9 @@
 
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "高级用户";
-"EZCoinStore.Tier.PowerSubtitle" = "每月 7,000 枚金币\n需要时随时可用。";
+"EZCoinStore.Tier.PowerSubtitle" = "每月 7,000 枚金币\n需要时随时可用。\n视频无水印";
 "EZCoinStore.Tier.Enterprise" = "Max";
-"EZCoinStore.Tier.EnterpriseSubtitle" = "每月 15,000 枚金币\n满足您的所有业务需求";
+"EZCoinStore.Tier.EnterpriseSubtitle" = "每月 15,000 枚金币\n满足您的所有业务需求\n视频无水印";
 "EZCoinStore.Tier.UnlimitedChat" = "无限聊天";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "最新模型无限聊天\nAstra 50/天 · Sol 100/天 · Luna 和 Terra 不限量 · 每月 400 金币";
 "EZCoinStore.TopUp.Ultra" = "超级金币包";
@@ -488,6 +488,14 @@
 "EZPurchaseGate.LongTTSExportMessage" = "导出超过15秒的文本转语音片段是付费功能。任意购买即可解锁。未编辑的15秒以内片段可免费导出。";
 "EZPurchaseGate.ExportCheckFailedMessage" = "无法验证导出权限。请检查连接后重试。";
 "EZPurchaseGate.ChatExportMessage" = "导出聊天是付费功能。任意购买即可解锁。";
+"EZPurchaseGate.VideoExportMessage" = "导出视频是付费功能。任意购买即可解锁。";
+"EZPurchaseGate.VideoExportFeature" = "视频导出";
+"EZPurchaseGate.WatermarkTitle" = "Ultra 及以上";
+"EZPurchaseGate.WatermarkMessage" = "去除视频水印包含在 Ultra、Power 和 Max 订阅中。";
+"EZPurchaseGate.WatermarkFeature" = "去除水印";
+"EZSettings.VideoWatermark" = "🎬 视频水印";
+"EZSettings.RemoveWatermark" = "去除新视频的水印：";
+"EZSettings.RemoveWatermarkHint" = "Ultra、Power 和 Max 订阅者可以开启。重新渲染视频即可去除水印。";
 "EZMusic.Prompt.Title" = "提示词";
 "EZMusic.Rename.Placeholder" = "歌曲标题";
 "EZMusic.Rename.Title" = "重命名歌曲";
