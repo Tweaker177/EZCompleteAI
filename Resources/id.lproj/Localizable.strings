@@ -531,11 +531,9 @@
 "EZPurchaseGate.VideoExportMessage" = "Ekspor video adalah fitur berbayar. Pembelian apa pun membukanya.";
 "EZPurchaseGate.VideoExportFeature" = "Ekspor Video";
 "EZPurchaseGate.WatermarkTitle" = "Ultra ke Atas";
-"EZPurchaseGate.WatermarkMessage" = "Menghapus watermark video termasuk dalam langganan Ultra, Power, dan Max.";
+"EZPurchaseGate.WatermarkMessage" = "Menghapus watermark adalah fitur berbayar. Menghapus watermark video termasuk dalam langganan Ultra, Power, dan Max.";
 "EZPurchaseGate.WatermarkFeature" = "Hapus Watermark";
-"EZSettings.VideoWatermark" = "🎬 Watermark Video";
-"EZSettings.RemoveWatermark" = "Hapus watermark dari video baru:";
-"EZSettings.RemoveWatermarkHint" = "Pelanggan Ultra, Power, dan Max dapat mengaktifkannya. Render ulang video untuk menghapus watermark-nya.";
+"EZWatermark.RemoveWatermark" = "Hapus Watermark";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Judul lagu";
 "EZMusic.Rename.Title" = "Ganti Nama Lagu";

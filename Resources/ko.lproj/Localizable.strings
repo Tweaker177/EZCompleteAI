@@ -531,11 +531,9 @@
 "EZPurchaseGate.VideoExportMessage" = "동영상 내보내기는 유료 기능입니다. 구매하면 잠금 해제됩니다.";
 "EZPurchaseGate.VideoExportFeature" = "동영상 내보내기";
 "EZPurchaseGate.WatermarkTitle" = "Ultra 이상";
-"EZPurchaseGate.WatermarkMessage" = "동영상 워터마크 제거는 Ultra, Power, Max 구독에 포함됩니다.";
+"EZPurchaseGate.WatermarkMessage" = "워터마크 제거는 유료 기능입니다. 동영상 워터마크 제거는 Ultra, Power, Max 구독에 포함됩니다.";
 "EZPurchaseGate.WatermarkFeature" = "워터마크 제거";
-"EZSettings.VideoWatermark" = "🎬 동영상 워터마크";
-"EZSettings.RemoveWatermark" = "새 동영상에서 워터마크 제거:";
-"EZSettings.RemoveWatermarkHint" = "Ultra, Power, Max 구독자는 켤 수 있습니다. 워터마크를 없애려면 동영상을 다시 렌더링하세요.";
+"EZWatermark.RemoveWatermark" = "워터마크 제거";
 "EZMusic.Prompt.Title" = "프롬프트";
 "EZMusic.Rename.Placeholder" = "노래 제목";
 "EZMusic.Rename.Title" = "노래 이름 바꾸기";

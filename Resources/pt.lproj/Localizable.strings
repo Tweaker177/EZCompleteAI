@@ -513,11 +513,9 @@
 "EZPurchaseGate.VideoExportMessage" = "Exportar vídeos é um recurso pago. Qualquer compra o desbloqueia.";
 "EZPurchaseGate.VideoExportFeature" = "Exportação de vídeo";
 "EZPurchaseGate.WatermarkTitle" = "Ultra e acima";
-"EZPurchaseGate.WatermarkMessage" = "Remover a marca d'água do vídeo está incluído nas assinaturas Ultra, Power e Max.";
+"EZPurchaseGate.WatermarkMessage" = "Remover a marca d'água é um recurso pago. Remover a marca d'água do vídeo está incluído nas assinaturas Ultra, Power e Max.";
 "EZPurchaseGate.WatermarkFeature" = "Remover marca d'água";
-"EZSettings.VideoWatermark" = "🎬 Marca d'água de vídeo";
-"EZSettings.RemoveWatermark" = "Remover a marca d'água de vídeos novos:";
-"EZSettings.RemoveWatermarkHint" = "Assinantes Ultra, Power e Max podem ativar. Renderize um vídeo novamente para remover sua marca d'água.";
+"EZWatermark.RemoveWatermark" = "Remover marca d'água";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Título da música";
 "EZMusic.Rename.Title" = "Renomear música";

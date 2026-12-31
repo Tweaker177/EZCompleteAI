@@ -491,11 +491,9 @@
 "EZPurchaseGate.VideoExportMessage" = "動画の書き出しは有料機能です。購入すると利用できます。";
 "EZPurchaseGate.VideoExportFeature" = "動画書き出し";
 "EZPurchaseGate.WatermarkTitle" = "Ultra以上";
-"EZPurchaseGate.WatermarkMessage" = "動画ウォーターマークの削除はUltra、Power、Maxのサブスクリプションに含まれます。";
+"EZPurchaseGate.WatermarkMessage" = "ウォーターマーク削除は有料機能です。動画ウォーターマークの削除はUltra、Power、Maxのサブスクリプションに含まれます。";
 "EZPurchaseGate.WatermarkFeature" = "ウォーターマーク削除";
-"EZSettings.VideoWatermark" = "🎬 動画ウォーターマーク";
-"EZSettings.RemoveWatermark" = "新しい動画のウォーターマークを削除:";
-"EZSettings.RemoveWatermarkHint" = "Ultra、Power、Maxの加入者はオンにできます。ウォーターマークを消すには動画を再レンダリングしてください。";
+"EZWatermark.RemoveWatermark" = "ウォーターマーク削除";
 "EZMusic.Prompt.Title" = "プロンプト";
 "EZMusic.Rename.Placeholder" = "曲のタイトル";
 "EZMusic.Rename.Title" = "曲名を変更";

@@ -530,11 +530,9 @@
 "EZPurchaseGate.VideoExportMessage" = "Экспорт видео — платная функция. Любая покупка открывает её.";
 "EZPurchaseGate.VideoExportFeature" = "Экспорт видео";
 "EZPurchaseGate.WatermarkTitle" = "Ultra и выше";
-"EZPurchaseGate.WatermarkMessage" = "Удаление водяного знака видео включено в подписки Ultra, Power и Max.";
+"EZPurchaseGate.WatermarkMessage" = "Удаление водяного знака — платная функция. Удаление водяного знака видео включено в подписки Ultra, Power и Max.";
 "EZPurchaseGate.WatermarkFeature" = "Удаление водяного знака";
-"EZSettings.VideoWatermark" = "🎬 Водяной знак видео";
-"EZSettings.RemoveWatermark" = "Убирать водяной знак с новых видео:";
-"EZSettings.RemoveWatermarkHint" = "Подписчики Ultra, Power и Max могут включить это. Перерендерите видео, чтобы убрать водяной знак.";
+"EZWatermark.RemoveWatermark" = "Удаление водяного знака";
 "EZMusic.Prompt.Title" = "Промпт";
 "EZMusic.Rename.Placeholder" = "Название песни";
 "EZMusic.Rename.Title" = "Переименовать песню";

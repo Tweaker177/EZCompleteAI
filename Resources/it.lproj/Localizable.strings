@@ -491,11 +491,9 @@
 "EZPurchaseGate.VideoExportMessage" = "L'esportazione video è una funzione a pagamento. Qualsiasi acquisto la sblocca.";
 "EZPurchaseGate.VideoExportFeature" = "Esportazione video";
 "EZPurchaseGate.WatermarkTitle" = "Ultra e superiori";
-"EZPurchaseGate.WatermarkMessage" = "La rimozione della filigrana video è inclusa negli abbonamenti Ultra, Power e Max.";
+"EZPurchaseGate.WatermarkMessage" = "La rimozione della filigrana è una funzione a pagamento. La rimozione della filigrana video è inclusa negli abbonamenti Ultra, Power e Max.";
 "EZPurchaseGate.WatermarkFeature" = "Rimozione filigrana";
-"EZSettings.VideoWatermark" = "🎬 Filigrana video";
-"EZSettings.RemoveWatermark" = "Rimuovi la filigrana dai nuovi video:";
-"EZSettings.RemoveWatermarkHint" = "Gli abbonati Ultra, Power e Max possono attivarla. Renderizza di nuovo un video per rimuoverne la filigrana.";
+"EZWatermark.RemoveWatermark" = "Rimozione filigrana";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Titolo del brano";
 "EZMusic.Rename.Title" = "Rinomina brano";
