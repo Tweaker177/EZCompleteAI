@@ -3316,3 +3316,15 @@
 "EZCasino.Blocked.Title" = "Казино-игры здесь недоступны";
 "EZCasino.Blocked.Body" = "Закон штата Вашингтон не разрешает казино-игры на купленные монеты, поэтому слоты, блэкджек и рулетка отключены, пока вы находитесь в Вашингтоне. Всё остальное в EZCompleteAI работает как прежде, а ваши монеты в безопасности.";
 "EZCasino.Blocked.Button" = "Понятно";
+
+"EZGallery.Library" = "Медиатека";
+"EZGallery.Folders" = "Папки";
+"EZGallery.Folder.AllMedia" = "Все медиа";
+"EZGallery.Folder.GIFs" = "GIF";
+"EZGallery.Folder.Videos" = "Видео";
+"EZGallery.Folder.Generated" = "Сгенерировано";
+"EZGallery.Folder.Attached" = "Вложения";
+"EZGallery.Folder.Edited" = "Отредактировано";
+"EZGallery.FolderEmpty" = "В папке %@ пока пусто.";
+"EZGallery.FolderItemCountOne" = "1 объект";
+"EZGallery.FolderItemCount" = "%lu объектов";

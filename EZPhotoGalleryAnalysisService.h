@@ -24,6 +24,12 @@ extern NSNotificationName const EZPhotoGalleryManifestDidChangeNotification;
 /// Backfills missing/queued image entries when the gallery is opened.
 - (void)retryQueuedAnalyses;
 
+/// Records where a gallery item came from ("generated", "edited", or
+/// "attached") so the gallery's default folders can file it. An item can
+/// carry more than one origin; recording is additive and never removes
+/// the analysis summary/tags already in the manifest.
+- (void)recordOrigin:(NSString *)origin forPath:(NSString *)path;
+
 /// Returns the manifest entry for this exact version of a gallery file, or nil
 /// when it has not been analyzed yet.
 - (nullable NSDictionary<NSString *, id> *)manifestEntryForPath:(NSString *)path;

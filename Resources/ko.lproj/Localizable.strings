@@ -3316,3 +3316,15 @@
 "EZCasino.Blocked.Title" = "이곳에서는 카지노 게임을 이용할 수 없습니다";
 "EZCasino.Blocked.Body" = "워싱턴주 법은 구매한 코인으로 플레이하는 카지노식 게임을 허용하지 않으므로, 워싱턴에 있는 동안 슬롯, 블랙잭, 룰렛이 꺼집니다. EZCompleteAI의 다른 모든 기능은 그대로 작동하며 코인도 안전합니다.";
 "EZCasino.Blocked.Button" = "확인";
+
+"EZGallery.Library" = "라이브러리";
+"EZGallery.Folders" = "폴더";
+"EZGallery.Folder.AllMedia" = "모든 미디어";
+"EZGallery.Folder.GIFs" = "GIF";
+"EZGallery.Folder.Videos" = "동영상";
+"EZGallery.Folder.Generated" = "생성됨";
+"EZGallery.Folder.Attached" = "첨부됨";
+"EZGallery.Folder.Edited" = "편집됨";
+"EZGallery.FolderEmpty" = "%@에 아직 아무것도 없습니다.";
+"EZGallery.FolderItemCountOne" = "1개 항목";
+"EZGallery.FolderItemCount" = "%lu개 항목";

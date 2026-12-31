@@ -13,6 +13,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <AVKit/AVKit.h>
 #import "EZPhotoGalleryViewController.h"
+#import "EZPhotoGalleryAnalysisService.h"
 #import "EZMusicVideoRenderer.h"
 #import "helpers.h"
 #import <ImageIO/ImageIO.h>
@@ -1718,6 +1719,9 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
             if (!copied) {
                 [[NSFileManager defaultManager]
                     removeItemAtPath:destination error:nil];
+            } else {
+                [[EZPhotoGalleryAnalysisService sharedService]
+                    recordOrigin:@"attached" forPath:destination];
             }
             dispatch_async(dispatch_get_main_queue(), ^{
                 __strong typeof(weakSelf) strongSelf = weakSelf;

@@ -5171,8 +5171,52 @@ UIImage * _Nullable EZImageFromFilePathWithMaxDimension(NSString *path, CGFloat 
     return [UIImage animatedImageWithImages:frames duration:total];
 }
 
-NSString * _Nullable EZPhotoGallerySave(NSData *data, NSString *fileName) {
+NSString * _Nullable EZGalleryOriginForFileName(NSString *fileName) {
+    NSString *stem = fileName.lastPathComponent.stringByDeletingPathExtension.lowercaseString;
+    if (!stem.length) return nil;
+    // Edits first: an edited generated image belongs in Edited, and the
+    // edit markers are the more specific signal.
+    if ([stem hasPrefix:@"gallery_edit"] || [stem hasPrefix:@"edit_"] ||
+        [stem hasPrefix:@"edit-"] || [stem hasPrefix:@"edited_"] ||
+        [stem hasPrefix:@"edited-"] || [stem hasPrefix:@"video-with-sound-"] ||
+        [stem hasPrefix:@"gif-video-"] || [stem containsString:@"_edited"] ||
+        [stem containsString:@"-edited"] || [stem containsString:@"(edited)"]) {
+        return @"edited";
+    }
+    if ([stem hasPrefix:@"gptimage"] || [stem hasPrefix:@"generated"] ||
+        [stem hasPrefix:@"music-video"] || [stem hasPrefix:@"ez-video-render"] ||
+        [stem hasPrefix:@"sound_video"] || [stem containsString:@"music-video-scene"] ||
+        [stem hasSuffix:@"-big-win"]) {
+        return @"generated";
+    }
+    if ([stem hasPrefix:@"photo_import"] || [stem hasPrefix:@"photo_video"] ||
+        [stem hasPrefix:@"cloud_photo"] || [stem hasPrefix:@"img_"] ||
+        [stem hasPrefix:@"img-"] || [stem hasPrefix:@"dsc"] ||
+        [stem hasPrefix:@"screenshot"] || [stem hasPrefix:@"screen recording"] ||
+        [stem hasPrefix:@"restored-image"]) {
+        return @"attached";
+    }
+    // Chat attachments save as "<UUID>-<original name>".
+    if (stem.length > 37 && [stem characterAtIndex:36] == '-') {
+        BOOL uuidPrefix = YES;
+        for (NSUInteger i = 0; i < 36; i++) {
+            unichar c = [stem characterAtIndex:i];
+            BOOL hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+            if (i == 8 || i == 13 || i == 18 || i == 23) {
+                if (c != '-') uuidPrefix = NO;
+            } else if (!hex) {
+                uuidPrefix = NO;
+            }
+        }
+        if (uuidPrefix) return @"attached";
+    }
+    return nil;
+}
+
+NSString * _Nullable EZPhotoGallerySaveWithOrigin(NSData *data, NSString *fileName,
+                                                  NSString *origin) {
     if (!data || fileName.length == 0) return nil;
+    NSString *resolvedOrigin = origin.length ? origin : EZGalleryOriginForFileName(fileName);
     @synchronized (_attachmentSaveLock()) {
         NSString *directory = EZPhotoGalleryDirectory();
         // Do not create another gallery entry for identical bytes. This is a
@@ -5189,6 +5233,10 @@ NSString * _Nullable EZPhotoGallerySave(NSData *data, NSString *fileName) {
                                                                error:nil];
             if (candidateData && [candidateData isEqualToData:data]) {
                 EZLogf(EZLogLevelInfo, @"GALLERY", @"Reused duplicate: %@", candidateName);
+                if (resolvedOrigin.length) {
+                    [[EZPhotoGalleryAnalysisService sharedService]
+                        recordOrigin:resolvedOrigin forPath:candidatePath];
+                }
                 return candidatePath;
             }
         }
@@ -5202,9 +5250,17 @@ NSString * _Nullable EZPhotoGallerySave(NSData *data, NSString *fileName) {
             return nil;
         }
         EZLogf(EZLogLevelInfo, @"GALLERY", @"Saved: %@", savedFileName);
+        if (resolvedOrigin.length) {
+            [[EZPhotoGalleryAnalysisService sharedService]
+                recordOrigin:resolvedOrigin forPath:filePath];
+        }
         [[EZPhotoGalleryAnalysisService sharedService] queueAnalysisForPhotoAtPath:filePath];
         return filePath;
     }
+}
+
+NSString * _Nullable EZPhotoGallerySave(NSData *data, NSString *fileName) {
+    return EZPhotoGallerySaveWithOrigin(data, fileName, nil);
 }
 
 // EZAttachmentSave — copies raw file data into EZAttachments under its actual name.
@@ -5219,7 +5275,9 @@ NSString * _Nullable EZAttachmentSave(NSData *data, NSString *fileName) {
 
     // Keep EZAttachments strictly for non-image files even when an older call
     // site still uses the generic save API.
-    if (_isImageFileName(fileName)) return EZPhotoGallerySave(data, fileName);
+    if (_isImageFileName(fileName)) {
+        return EZPhotoGallerySaveWithOrigin(data, fileName, @"attached");
+    }
 
     @synchronized (_attachmentSaveLock()) {
         NSString *directory = _attachmentDirectory();

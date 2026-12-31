@@ -3316,3 +3316,15 @@
 "EZCasino.Blocked.Title" = "Game kasino tidak tersedia di sini";
 "EZCasino.Blocked.Body" = "Hukum Washington tidak mengizinkan game bergaya kasino dengan koin yang dibeli, jadi slot, blackjack, dan roulette dimatikan selama Anda berada di Washington. Semua fitur lain di EZCompleteAI tetap berfungsi, dan koin Anda aman.";
 "EZCasino.Blocked.Button" = "Mengerti";
+
+"EZGallery.Library" = "Perpustakaan";
+"EZGallery.Folders" = "Folder";
+"EZGallery.Folder.AllMedia" = "Semua Media";
+"EZGallery.Folder.GIFs" = "GIF";
+"EZGallery.Folder.Videos" = "Video";
+"EZGallery.Folder.Generated" = "Dibuat";
+"EZGallery.Folder.Attached" = "Terlampir";
+"EZGallery.Folder.Edited" = "Diedit";
+"EZGallery.FolderEmpty" = "Belum ada apa pun di %@.";
+"EZGallery.FolderItemCountOne" = "1 item";
+"EZGallery.FolderItemCount" = "%lu item";

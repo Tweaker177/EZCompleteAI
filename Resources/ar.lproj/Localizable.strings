@@ -3301,3 +3301,15 @@
 "EZCasino.Blocked.Title" = "ألعاب الكازينو غير متاحة هنا";
 "EZCasino.Blocked.Body" = "لا يسمح قانون واشنطن بألعاب الكازينو التي تُلعب بعملات مشتراة، لذا تم إيقاف ماكينات القمار والبلاك جاك والروليت أثناء وجودك في واشنطن. كل شيء آخر في EZCompleteAI يعمل كالمعتاد، وعملاتك آمنة.";
 "EZCasino.Blocked.Button" = "حسنًا";
+
+"EZGallery.Library" = "المكتبة";
+"EZGallery.Folders" = "المجلدات";
+"EZGallery.Folder.AllMedia" = "كل الوسائط";
+"EZGallery.Folder.GIFs" = "صور GIF";
+"EZGallery.Folder.Videos" = "مقاطع الفيديو";
+"EZGallery.Folder.Generated" = "تم إنشاؤها";
+"EZGallery.Folder.Attached" = "مرفقة";
+"EZGallery.Folder.Edited" = "معدّلة";
+"EZGallery.FolderEmpty" = "لا شيء في %@ بعد.";
+"EZGallery.FolderItemCountOne" = "عنصر واحد";
+"EZGallery.FolderItemCount" = "%lu عنصر";

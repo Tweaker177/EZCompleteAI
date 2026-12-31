@@ -3316,3 +3316,15 @@
 "EZCasino.Blocked.Title" = "Kumarhane oyunları burada kullanılamıyor";
 "EZCasino.Blocked.Body" = "Washington yasası, satın alınan jetonlarla oynanan kumarhane tarzı oyunlara izin vermiyor; bu yüzden Washington'dayken slotlar, blackjack ve rulet kapalı. EZCompleteAI'daki diğer her şey çalışmaya devam ediyor ve jetonlarınız güvende.";
 "EZCasino.Blocked.Button" = "Anladım";
+
+"EZGallery.Library" = "Kitaplık";
+"EZGallery.Folders" = "Klasörler";
+"EZGallery.Folder.AllMedia" = "Tüm Ortamlar";
+"EZGallery.Folder.GIFs" = "GIF'ler";
+"EZGallery.Folder.Videos" = "Videolar";
+"EZGallery.Folder.Generated" = "Oluşturulan";
+"EZGallery.Folder.Attached" = "Eklenen";
+"EZGallery.Folder.Edited" = "Düzenlenen";
+"EZGallery.FolderEmpty" = "%@ içinde henüz bir şey yok.";
+"EZGallery.FolderItemCountOne" = "1 öğe";
+"EZGallery.FolderItemCount" = "%lu öğe";

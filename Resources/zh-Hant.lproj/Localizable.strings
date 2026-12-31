@@ -3316,3 +3316,15 @@
 "EZCasino.Blocked.Title" = "此處不提供賭場遊戲";
 "EZCasino.Blocked.Body" = "華盛頓州法律不允許使用購買的金幣玩賭場風格遊戲，因此您在華盛頓州期間，老虎機、二十一點和輪盤賭將被關閉。EZCompleteAI 的其他功能均可正常使用，您的金幣也很安全。";
 "EZCasino.Blocked.Button" = "知道了";
+
+"EZGallery.Library" = "圖庫";
+"EZGallery.Folders" = "資料夾";
+"EZGallery.Folder.AllMedia" = "所有媒體";
+"EZGallery.Folder.GIFs" = "GIF";
+"EZGallery.Folder.Videos" = "影片";
+"EZGallery.Folder.Generated" = "已生成";
+"EZGallery.Folder.Attached" = "已附加";
+"EZGallery.Folder.Edited" = "已編輯";
+"EZGallery.FolderEmpty" = "%@ 中尚無內容。";
+"EZGallery.FolderItemCountOne" = "1 項";
+"EZGallery.FolderItemCount" = "%lu 項";

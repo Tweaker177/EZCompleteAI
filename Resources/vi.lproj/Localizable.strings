@@ -3301,3 +3301,15 @@
 "EZCasino.Blocked.Title" = "Trò chơi casino không khả dụng tại đây";
 "EZCasino.Blocked.Body" = "Luật Washington không cho phép trò chơi kiểu casino bằng xu đã mua, vì vậy máy đánh bạc, blackjack và roulette sẽ tắt khi bạn ở Washington. Mọi tính năng khác của EZCompleteAI vẫn hoạt động và xu của bạn vẫn an toàn.";
 "EZCasino.Blocked.Button" = "Đã hiểu";
+
+"EZGallery.Library" = "Thư viện";
+"EZGallery.Folders" = "Thư mục";
+"EZGallery.Folder.AllMedia" = "Tất cả phương tiện";
+"EZGallery.Folder.GIFs" = "GIF";
+"EZGallery.Folder.Videos" = "Video";
+"EZGallery.Folder.Generated" = "Đã tạo";
+"EZGallery.Folder.Attached" = "Đã đính kèm";
+"EZGallery.Folder.Edited" = "Đã chỉnh sửa";
+"EZGallery.FolderEmpty" = "Chưa có gì trong %@.";
+"EZGallery.FolderItemCountOne" = "1 mục";
+"EZGallery.FolderItemCount" = "%lu mục";
