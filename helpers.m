@@ -1797,7 +1797,19 @@ static NSInteger _memoryEntryLocalScore(NSDictionary *entry, NSString *query) {
     NSString *summary     = _safeString(entry[@"summary"]);
     NSString *chatKey     = _safeString(entry[@"chatKey"]);
     NSArray<NSString *> *terms = _searchTerms(query);
-    NSString *normalizedSummary = _normalizeForSearch(summary);
+    // Structured attachment names and links score too: older summaries
+    // may have dropped the filename or URL the turn actually carried.
+    NSMutableString *searchable = [NSMutableString stringWithString:summary];
+    for (id name in _safeArray(entry[@"attachmentNames"])) {
+        [searchable appendFormat:@" %@", _safeString(name)];
+    }
+    for (id path in _safeArray(entry[@"attachmentPaths"])) {
+        [searchable appendFormat:@" %@", _safeString(path).lastPathComponent];
+    }
+    for (id link in _safeArray(entry[@"links"])) {
+        [searchable appendFormat:@" %@", _safeString(link)];
+    }
+    NSString *normalizedSummary = _normalizeForSearch(searchable);
     NSInteger score = 0;
 
     for (NSString *term in terms) {
@@ -3996,6 +4008,37 @@ static void _holdForgetBlockedEntry(NSDictionary *entry, NSString *store, NSStri
     [records addObject:@{ @"entry": entry, @"store": store ?: @"important" }];
 }
 
+
+// Every https link in a turn, deduplicated in order. Stored structured
+// on the memory (links) so surfaces can render their own block — the
+// Memories list shows GitHub links as preview cards like chat — instead
+// of depending on the summarizer keeping the URL in prose.
+static NSArray<NSString *> *_httpsLinksInText(NSString *text) {
+    if (!text.length) return @[];
+    static NSDataDetector *detector;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        detector = [NSDataDetector dataDetectorWithTypes:NSTextCheckingTypeLink error:nil];
+    });
+    NSMutableArray<NSString *> *links = [NSMutableArray array];
+    for (NSTextCheckingResult *match in
+         [detector matchesInString:text options:0 range:NSMakeRange(0, text.length)]) {
+        NSURL *url = match.URL;
+        if ([url.scheme.lowercaseString isEqualToString:@"https"] &&
+            url.absoluteString.length &&
+            ![links containsObject:url.absoluteString]) {
+            [links addObject:url.absoluteString];
+        }
+    }
+    return [links copy];
+}
+
+static BOOL _isGitHubLink(NSString *link) {
+    NSString *host = [NSURL URLWithString:link].host.lowercaseString;
+    return [host isEqualToString:@"github.com"] ||
+           [host isEqualToString:@"www.github.com"];
+}
+
 static void EZCreateMemoryEntryInternal(NSString *userPrompt,
                                         NSString *assistantReply,
                                         NSString *jwtToken,
@@ -4019,10 +4062,15 @@ static void EZCreateMemoryEntryInternal(NSString *userPrompt,
         NSMutableString *attachmentContext = [NSMutableString string];
         NSMutableArray<NSString *> *validPaths = [NSMutableArray array];
 
+        NSMutableArray<NSString *> *attachmentNames = [NSMutableArray array];
         for (id obj in attachmentPaths) {
             NSString *path = _safeString(obj);
             if (path.length == 0) continue;
-            [validPaths addObject:path];
+            if (![validPaths containsObject:path]) [validPaths addObject:path];
+            NSString *name = path.lastPathComponent;
+            if (name.length > 0 && ![attachmentNames containsObject:name]) {
+                [attachmentNames addObject:name];
+            }
             // Only send the filename (not the full path) to the summarizer.
             // The Documents directory path changes between installs anyway, so
             // full paths stored in summaries become stale and waste token space.
@@ -4104,6 +4152,35 @@ static void EZCreateMemoryEntryInternal(NSString *userPrompt,
             truncatedReply];
 
         NSString *summary = _callHelperModelSync(systemPrompt, contentToSummarize, nil, jwtToken, 150);
+        // Filenames and GitHub links are guaranteed by code, never left
+        // for the summarizer to keep or drop: memory search scores the
+        // summary, and the Memories list renders the thumbnail and the
+        // GitHub preview block from these exact strings.
+        NSMutableArray<NSString *> *links = [NSMutableArray array];
+        for (NSString *link in _httpsLinksInText(
+                 [NSString stringWithFormat:@"%@\n%@", userPrompt, assistantReply])) {
+            if (![links containsObject:link]) [links addObject:link];
+        }
+        if (summary.length > 0) {
+            NSMutableArray<NSString *> *missingNames = [NSMutableArray array];
+            for (NSString *name in attachmentNames) {
+                if (![summary containsString:name]) [missingNames addObject:name];
+            }
+            if (missingNames.count > 0) {
+                summary = [summary stringByAppendingFormat:@" Attachments: %@.",
+                           [missingNames componentsJoinedByString:@", "]];
+            }
+            NSMutableArray<NSString *> *missingLinks = [NSMutableArray array];
+            for (NSString *link in links) {
+                if (_isGitHubLink(link) && ![summary containsString:link]) {
+                    [missingLinks addObject:link];
+                }
+            }
+            if (missingLinks.count > 0) {
+                summary = [summary stringByAppendingFormat:@" Links: %@",
+                           [missingLinks componentsJoinedByString:@" "]];
+            }
+        }
         if (summary.length == 0) {
             EZLog(EZLogLevelWarning, @"MEMORY", @"Summarizer returned empty — skipping save");
             dispatch_async(dispatch_get_main_queue(), ^{ completion(nil); });
@@ -4118,6 +4195,8 @@ static void EZCreateMemoryEntryInternal(NSString *userPrompt,
         }];
         if (promptID.length > 0)       newEntry[@"promptID"]        = promptID;
         if (validPaths.count > 0)      newEntry[@"attachmentPaths"] = [validPaths copy];
+        if (attachmentNames.count > 0) newEntry[@"attachmentNames"] = [attachmentNames copy];
+        if (links.count > 0)           newEntry[@"links"]           = [links copy];
         if (validSongIDs.count > 0)    newEntry[@"songEntryIDs"]    = [validSongIDs copy];
         if (validSoundIDs.count > 0)   newEntry[@"soundEntryIDs"]   = [validSoundIDs copy];
 
@@ -4226,6 +4305,170 @@ void EZCreateSoundMemory(NSString *userPrompt,
     NSArray<NSString *> *soundIDs = entryID.length > 0 ? @[entryID] : nil;
     EZCreateMemoryEntryInternal(userPrompt, assistantReply, apiKey, nil,
                                 threadID, nil, nil, soundIDs, completion);
+}
+
+// EZBackfillMusicVideoMemories — see helpers.h. Music-video turns used
+// to return through the tool handoff before the plain-reply memory call
+// and had no completion-side indexing, so finished videos never reached
+// the memory store. Their thread events still carry title, artist,
+// input log, and the video path, which is everything a memory needs.
+NSUInteger EZBackfillMusicVideoMemories(void) {
+    // Existing video filenames, from structured fields or prose.
+    NSMutableSet<NSString *> *knownNames = [NSMutableSet set];
+    for (NSDictionary *entry in _loadMemoryEntries()) {
+        if (![entry isKindOfClass:[NSDictionary class]]) continue;
+        for (id name in _safeArray(entry[@"attachmentNames"])) {
+            if (_safeString(name).length) [knownNames addObject:_safeString(name)];
+        }
+        for (id path in _safeArray(entry[@"attachmentPaths"])) {
+            NSString *name = _safeString(path).lastPathComponent;
+            if (name.length) [knownNames addObject:name];
+        }
+    }
+
+    NSMutableArray<NSDictionary *> *candidates = [NSMutableArray array];
+    NSString *threadsDirectory = EZThreadStoreDir();
+    NSArray<NSString *> *fileNames = [[NSFileManager defaultManager]
+        contentsOfDirectoryAtPath:threadsDirectory error:nil];
+    NSData *marker = [@"_ui_musicvideo" dataUsingEncoding:NSUTF8StringEncoding];
+    for (NSString *fileName in fileNames) {
+        if (![fileName hasSuffix:@".json"]) continue;
+        @autoreleasepool {
+            NSString *fullPath = [threadsDirectory stringByAppendingPathComponent:fileName];
+            NSData *data = [NSData dataWithContentsOfFile:fullPath
+                                                  options:NSDataReadingMappedIfSafe
+                                                    error:nil];
+            if (!data.length ||
+                [data rangeOfData:marker options:0
+                            range:NSMakeRange(0, data.length)].location == NSNotFound) {
+                continue;
+            }
+            id parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+            if (![parsed isKindOfClass:[NSDictionary class]]) continue;
+            NSDictionary *threadDict = (NSDictionary *)parsed;
+            NSString *threadID = _safeString(threadDict[@"threadID"]);
+            if (!threadID.length) threadID = fileName.stringByDeletingPathExtension;
+            NSArray *context = _safeArray(threadDict[@"chatContext"]);
+            if (!context.count) context = _safeArray(threadDict[@"messages"]);
+            for (id rawEvent in context) {
+                if (![rawEvent isKindOfClass:[NSDictionary class]]) continue;
+                NSDictionary *event = (NSDictionary *)rawEvent;
+                if (![_safeString(event[@"role"]) isEqualToString:@"_ui_musicvideo"] ||
+                    [event[@"isError"] boolValue]) continue;
+                NSString *videoPath = _safeString(event[@"videoPath"]);
+                NSString *videoName = videoPath.lastPathComponent;
+                if (!videoName.length || [knownNames containsObject:videoName]) continue;
+                [knownNames addObject:videoName];
+
+                NSDictionary *inputLog = [event[@"inputLog"] isKindOfClass:[NSDictionary class]]
+                    ? event[@"inputLog"] : @{};
+                NSMutableArray<NSString *> *paths = [NSMutableArray array];
+                NSMutableArray<NSString *> *names = [NSMutableArray array];
+                void (^addPath)(NSString *) = ^(NSString *path) {
+                    if (!path.length) return;
+                    NSString *name = path.lastPathComponent;
+                    if (!name.length || [names containsObject:name]) return;
+                    [names addObject:name];
+                    [paths addObject:EZAttachmentPath(path) ?: path];
+                };
+                addPath(videoPath);
+                addPath(_safeString(inputLog[@"attached_audio_path"]));
+                for (id path in _safeArray(inputLog[@"attached_image_paths"])) {
+                    addPath(_safeString(path));
+                }
+                for (id path in _safeArray(inputLog[@"resolved_sources"])) {
+                    addPath(_safeString(path));
+                }
+                addPath(_safeString(inputLog[@"audio_path"]));
+
+                NSString *title = _safeString(event[@"title"]);
+                if (!title.length) title = _safeString(inputLog[@"title"]);
+                NSString *artist = _safeString(event[@"artist"]);
+                NSString *prompt = _safeString(inputLog[@"user_prompt"]);
+                NSMutableString *summary = [NSMutableString string];
+                if (prompt.length) {
+                    [summary appendFormat:@"User asked: %@ ", prompt];
+                }
+                [summary appendFormat:@"Assistant created the music video \"%@\"%@ and saved it as %@.",
+                    title.length ? title : @"Music Video",
+                    artist.length ? [NSString stringWithFormat:@" by %@", artist] : @"",
+                    videoName];
+                if (names.count > 1) {
+                    [summary appendFormat:@" Attachments: %@.",
+                        [names componentsJoinedByString:@", "]];
+                }
+
+                // Event timestamps are display strings ("Dec 30, 2026
+                // 1:12 AM"); normalize to the store's sortable format.
+                NSString *timestamp = _safeString(event[@"timestamp"]);
+                NSDateFormatter *display = [[NSDateFormatter alloc] init];
+                display.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+                display.dateFormat = @"MMM d, yyyy h:mm a";
+                NSDate *date = [display dateFromString:timestamp];
+                if (date) {
+                    NSDateFormatter *store = [[NSDateFormatter alloc] init];
+                    store.locale = display.locale;
+                    store.dateFormat = @"yyyy-MM-dd HH:mm:ss";
+                    timestamp = [store stringFromDate:date];
+                }
+                if (!timestamp.length) timestamp = _timestampForDisplay();
+
+                NSMutableDictionary *entry = [NSMutableDictionary dictionaryWithDictionary:@{
+                    @"timestamp": timestamp,
+                    @"summary": [summary copy],
+                    @"chatKey": threadID ?: @"",
+                    @"attachmentPaths": [paths copy],
+                    @"attachmentNames": [names copy],
+                }];
+                NSArray<NSString *> *links = _httpsLinksInText(summary);
+                if (links.count) entry[@"links"] = links;
+                [candidates addObject:[entry copy]];
+            }
+        }
+    }
+    if (!candidates.count) return 0;
+
+    __block NSUInteger added = 0;
+    dispatch_sync(_fileWriteQueue(), ^{
+        NSMutableArray *allEntries = _loadMemoryEntries();
+        NSMutableSet<NSString *> *storedNames = [NSMutableSet set];
+        for (NSDictionary *entry in allEntries) {
+            if (![entry isKindOfClass:[NSDictionary class]]) continue;
+            for (id name in _safeArray(entry[@"attachmentNames"])) {
+                if (_safeString(name).length) [storedNames addObject:_safeString(name)];
+            }
+            for (id path in _safeArray(entry[@"attachmentPaths"])) {
+                NSString *name = _safeString(path).lastPathComponent;
+                if (name.length) [storedNames addObject:name];
+            }
+            NSString *summary = _safeString(entry[@"summary"]);
+            for (NSDictionary *candidate in candidates) {
+                NSString *videoName = _safeArray(candidate[@"attachmentNames"]).firstObject;
+                if (videoName.length && [summary containsString:videoName]) {
+                    [storedNames addObject:videoName];
+                }
+            }
+        }
+        for (NSDictionary *candidate in candidates) {
+            NSString *videoName = _safeArray(candidate[@"attachmentNames"]).firstObject;
+            if (!videoName.length || [storedNames containsObject:videoName]) continue;
+            [storedNames addObject:videoName];
+            [allEntries addObject:candidate];
+            added++;
+        }
+        if (added > 0) {
+            [allEntries sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+                return [_safeString(a[@"timestamp"]) compare:_safeString(b[@"timestamp"])];
+            }];
+            _saveMemoryEntries(allEntries);
+        }
+    });
+    if (added > 0) {
+        EZLogf(EZLogLevelInfo, @"MEMORY",
+               @"Backfilled %lu music-video memor%@",
+               (unsigned long)added, added == 1 ? @"y" : @"ies");
+    }
+    return added;
 }
 
 // EZCreateExplicitMemory — stores a fact the user explicitly asked to
