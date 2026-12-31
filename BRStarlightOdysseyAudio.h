@@ -88,12 +88,15 @@ NS_ASSUME_NONNULL_BEGIN
 /// its own player, so the two never cut each other off.
 - (void)playMoonShort;
 /// The supplied satellite radio recording, layered over the usual win
-/// sounds when satellites land on a winning payline. Ducks the theme
-/// while it plays and restarts cleanly if it retriggers over itself,
-/// through its own player, so it coexists with the rocket and moon
-/// recordings. If the recording is ever missing from the bundle this is
-/// silent and the win sounds carry the moment on their own.
-- (void)playSatelliteRadio;
+/// sounds when satellites land on a winning payline. The longest line
+/// sets how much of the eight-second recording plays: three seconds
+/// for three satellites, four for four, and five for five, fading out
+/// over the last half second so the trim never chops mid-sound. Ducks
+/// the theme while it plays and restarts cleanly if it retriggers over
+/// itself, through its own player, so it coexists with the rocket and
+/// moon recordings. If the recording is ever missing from the bundle
+/// this is silent and the win sounds carry the moment on their own.
+- (void)playSatelliteRadioForMatches:(NSInteger)matches;
 
 // Hat shuffle bonus
 - (void)playCardFlip;
