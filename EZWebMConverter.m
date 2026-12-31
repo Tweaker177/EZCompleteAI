@@ -294,10 +294,11 @@ static void EZWebMParseRange(EZWebMDemux *demux, uint64_t start, uint64_t end, i
                 demux->sawEBMLHeader = YES;
                 EZWebMParseRange(demux, payload, elementEnd, depth + 1);
                 break;
-            case EZEBMLDocType:
-                NSString *docType = EZEBMLReadString(reader, payload, elementEnd - payload);
-                strncpy(demux->docType, docType.UTF8String ?: "", sizeof(demux->docType) - 1);
+            case EZEBMLDocType: {
+                NSString *docTypeString = EZEBMLReadString(reader, payload, elementEnd - payload);
+                strncpy(demux->docType, docTypeString.UTF8String ?: "", sizeof(demux->docType) - 1);
                 break;
+            }
             case EZSegment:
             case EZTracks:
             case EZAudio:
