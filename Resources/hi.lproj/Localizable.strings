@@ -1518,6 +1518,15 @@
 "EZTTSEdit.SelectionIsTooSmallToFade" = "चयन फ़ेड के लिए बहुत छोटा है।";
 "EZTTSEdit.CouldnTReadBackTheFadedAudio" = "फ़ेड किया गया ऑडियो वापस नहीं पढ़ा जा सका।";
 "EZTTSEdit.Trim" = "ट्रिम करें";
+"EZTTSEdit.Cut" = "काटें";
+"EZTTSEdit.Paste" = "चिपकाएँ";
+"EZTTSEdit.DeleteRegion" = "हटाएँ";
+"EZTTSEdit.CutHint" = "मार्करों के बीच का ऑडियो काटता है ताकि आप उसे चिपका सकें";
+"EZTTSEdit.PasteHint" = "कटा हुआ ऑडियो शुरुआती मार्कर पर चिपकाता है";
+"EZTTSEdit.DeleteRegionHint" = "मार्करों के बीच का ऑडियो हटाकर बाकी को जोड़ता है";
+"EZTTSEdit.CouldntCutThatRegion" = "वह हिस्सा काटा नहीं जा सका।";
+"EZTTSEdit.DeletingThatRegionWouldLeaveNothing" = "वह हिस्सा हटाने से कुछ नहीं बचेगा।";
+"EZTTSEdit.NothingToPasteCutARegionFirst" = "चिपकाने के लिए कुछ नहीं है। पहले कोई हिस्सा काटें।";
 "EZTTSEdit.Loop" = "लूप";
 "EZTTSEdit.Off" = "बंद";
 "EZTTSEdit.Selection" = "चयन: %@ – %@ (%@)";

@@ -1533,6 +1533,15 @@
 "EZTTSEdit.SelectionIsTooSmallToFade" = "Выделение слишком мало для затухания.";
 "EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Не удалось прочитать аудио с затуханием.";
 "EZTTSEdit.Trim" = "Обрезать";
+"EZTTSEdit.Cut" = "Вырезать";
+"EZTTSEdit.Paste" = "Вставить";
+"EZTTSEdit.DeleteRegion" = "Удалить";
+"EZTTSEdit.CutHint" = "Вырезает аудио между маркерами, чтобы его можно было вставить";
+"EZTTSEdit.PasteHint" = "Вставляет вырезанное аудио у начального маркера";
+"EZTTSEdit.DeleteRegionHint" = "Удаляет аудио между маркерами и соединяет остальное";
+"EZTTSEdit.CouldntCutThatRegion" = "Не удалось вырезать этот участок.";
+"EZTTSEdit.DeletingThatRegionWouldLeaveNothing" = "Удаление этого участка ничего не оставит.";
+"EZTTSEdit.NothingToPasteCutARegionFirst" = "Нечего вставлять. Сначала вырежьте участок.";
 "EZTTSEdit.Loop" = "Зациклить";
 "EZTTSEdit.Off" = "Выкл.";
 "EZTTSEdit.Selection" = "Выбор: %@ – %@ (%@)";

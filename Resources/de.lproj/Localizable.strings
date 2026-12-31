@@ -1518,6 +1518,15 @@
 "EZTTSEdit.SelectionIsTooSmallToFade" = "Auswahl ist zu klein zum Ein-/Ausblenden.";
 "EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Das überblendete Audio konnte nicht gelesen werden.";
 "EZTTSEdit.Trim" = "Zuschneiden";
+"EZTTSEdit.Cut" = "Ausschneiden";
+"EZTTSEdit.Paste" = "Einfügen";
+"EZTTSEdit.DeleteRegion" = "Löschen";
+"EZTTSEdit.CutHint" = "Schneidet das Audio zwischen den Markern aus, damit du es einfügen kannst";
+"EZTTSEdit.PasteHint" = "Fügt das ausgeschnittene Audio am Startmarker ein";
+"EZTTSEdit.DeleteRegionHint" = "Löscht das Audio zwischen den Markern und verbindet den Rest";
+"EZTTSEdit.CouldntCutThatRegion" = "Dieser Bereich konnte nicht ausgeschnitten werden.";
+"EZTTSEdit.DeletingThatRegionWouldLeaveNothing" = "Das Löschen dieses Bereichs würde nichts übrig lassen.";
+"EZTTSEdit.NothingToPasteCutARegionFirst" = "Nichts einzufügen. Schneide zuerst einen Bereich aus.";
 "EZTTSEdit.Loop" = "Loop";
 "EZTTSEdit.Off" = "Aus";
 "EZTTSEdit.Selection" = "Auswahl: %@ – %@ (%@)";

@@ -20,6 +20,7 @@
 #import "helpers.h"
 #import <AVFoundation/AVFoundation.h>
 #import <Accelerate/Accelerate.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 static CGFloat const kEZMinSelectionFractionToShowActions = 0.02;
 static const Float64 kEZSceneBackgroundTailSeconds = 3.0;
@@ -126,11 +127,19 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
 // Set by Trim: once the trimmed audio lands, markers reset to the new
 // clip's full range instead of pointing into the old timeline.
 @property (nonatomic, assign) BOOL resetSelectionAfterEdit;
+// Set by Cut/Delete/Paste: where the markers land once the edited
+// audio replaces the draft (the join point, or the pasted region).
+@property (nonatomic, assign) BOOL hasPendingSelectionAfterEdit;
+@property (nonatomic, assign) CGFloat pendingSelectionStart;
+@property (nonatomic, assign) CGFloat pendingSelectionEnd;
 @property (nonatomic, strong) UIButton *insertSilenceButton;
 @property (nonatomic, strong) UIButton *normalizeButton;
 @property (nonatomic, strong) UIButton *trimButton;
 @property (nonatomic, strong) UIButton *fadeInButton;
 @property (nonatomic, strong) UIButton *fadeOutButton;
+@property (nonatomic, strong) UIButton *cutButton;
+@property (nonatomic, strong) UIButton *pasteButton;
+@property (nonatomic, strong) UIButton *deleteRegionButton;
 @property (nonatomic, strong) UIButton *loopButton;
 // Loop mode: previews loop the current selection, and the range selector
 // draws a bar across the top connecting the handles.
@@ -1442,6 +1451,25 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     [self.fadeOutButton addTarget:self action:@selector(handleFadeOutTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.scrollView addSubview:self.fadeOutButton];
 
+    // Cut/Paste/Delete work on the region between the start/end
+    // markers: Delete is the opposite of Trim (the marked region goes,
+    // the rest joins), Cut is Delete plus keeping the region on the
+    // clipboard, and Paste inserts the cut audio at the start marker.
+    self.cutButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Cut", nil) systemImage:@"scissors" color:[UIColor systemPurpleColor]];
+    self.cutButton.accessibilityHint = NSLocalizedString(@"EZTTSEdit.CutHint", nil);
+    [self.cutButton addTarget:self action:@selector(handleCutTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.scrollView addSubview:self.cutButton];
+
+    self.pasteButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Paste", nil) systemImage:@"doc.on.clipboard" color:[UIColor systemGreenColor]];
+    self.pasteButton.accessibilityHint = NSLocalizedString(@"EZTTSEdit.PasteHint", nil);
+    [self.pasteButton addTarget:self action:@selector(handlePasteTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.scrollView addSubview:self.pasteButton];
+
+    self.deleteRegionButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.DeleteRegion", nil) systemImage:@"trash.fill" color:[UIColor systemRedColor]];
+    self.deleteRegionButton.accessibilityHint = NSLocalizedString(@"EZTTSEdit.DeleteRegionHint", nil);
+    [self.deleteRegionButton addTarget:self action:@selector(handleDeleteRegionTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.scrollView addSubview:self.deleteRegionButton];
+
     // Loop is a mode, not a one-shot action, so it stays visible even when
     // the selection is too small for the edit actions to show.
     self.loopButton = [self smallActionButtonWithTitle:NSLocalizedString(@"EZTTSEdit.Loop", nil) systemImage:@"repeat" color:EZEditElectricBlue()];
@@ -1731,6 +1759,13 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     self.trimButton.hidden = !hasSelection;
     self.fadeInButton.hidden = !hasSelection;
     self.fadeOutButton.hidden = !hasSelection;
+    // Cut/Delete need something left outside the markers to join —
+    // deleting the whole clip would leave nothing. Paste only needs
+    // cut audio waiting on the clipboard, whatever the markers span.
+    BOOL canRemoveRegion = hasSelection && [self hasPartialSelection];
+    self.cutButton.hidden = !canRemoveRegion;
+    self.deleteRegionButton.hidden = !canRemoveRegion;
+    self.pasteButton.hidden = ![self hasCutAudioOnClipboard];
 }
 
 - (void)updateSelectionTimeLabel {
@@ -1948,6 +1983,221 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     [compTrack insertTimeRange:CMTimeRangeMake(startTime, selectionDuration) ofTrack:sourceTrack atTime:kCMTimeZero error:&insertError];
     if (insertError) { completion(nil, insertError); return; }
 
+    [self exportComposition:composition completion:completion];
+}
+
+
+#pragma mark - Cut / Paste / Delete Region (the marked region is removed
+#pragma mark   and the audio on both sides joins — the opposite of Trim)
+
+/// Cut audio lives in Documents so Paste works in another clip and
+/// after relaunch, not just in the editor session that cut it.
+- (NSURL *)cutAudioClipboardURL {
+    NSURL *documents = [[NSFileManager defaultManager] URLsForDirectory:NSDocumentDirectory
+                                                               inDomains:NSUserDomainMask].firstObject;
+    NSURL *folder = [documents URLByAppendingPathComponent:@"EZAudioClipboard" isDirectory:YES];
+    return [folder URLByAppendingPathComponent:@"cut.m4a"];
+}
+
+- (BOOL)hasCutAudioOnClipboard {
+    NSURL *url = [self cutAudioClipboardURL];
+    return url && [[NSFileManager defaultManager] fileExistsAtPath:url.path];
+}
+
+/// Markers after a region edit: a small selection straddling the join
+/// point (or the pasted region), so playback previews exactly where
+/// the edit landed.
+- (void)setPendingSelectionStart:(CGFloat)start end:(CGFloat)end {
+    self.pendingSelectionStart = MAX(0.0, MIN(1.0, start));
+    self.pendingSelectionEnd = MAX(0.0, MIN(1.0, end));
+    if (self.pendingSelectionEnd - self.pendingSelectionStart < 0.02) {
+        self.pendingSelectionEnd = MIN(1.0, self.pendingSelectionStart + 0.02);
+        self.pendingSelectionStart = MAX(0.0, self.pendingSelectionEnd - 0.02);
+    }
+    self.hasPendingSelectionAfterEdit = YES;
+}
+
+- (void)handleDeleteRegionTapped {
+    CGFloat start = self.rangeSelector.startFraction;
+    CGFloat end = self.rangeSelector.endFraction;
+    NSTimeInterval duration = self.entry.duration;
+    NSTimeInterval remaining = duration * (1.0 - (end - start));
+    if (duration <= 0 || remaining <= 0) return;
+    CGFloat join = (CGFloat)((duration * start) / remaining);
+    [self setPendingSelectionStart:join end:join];
+    [self beginExportUI];
+    [self deleteRegionStartFraction:start endFraction:end completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
+        [self endExportUIWithEntry:newEntry error:error];
+    }];
+}
+
+- (void)handleCutTapped {
+    CGFloat start = self.rangeSelector.startFraction;
+    CGFloat end = self.rangeSelector.endFraction;
+    NSTimeInterval duration = self.entry.duration;
+    NSTimeInterval remaining = duration * (1.0 - (end - start));
+    if (duration <= 0 || remaining <= 0) return;
+    CGFloat join = (CGFloat)((duration * start) / remaining);
+    [self setPendingSelectionStart:join end:join];
+    [self beginExportUI];
+    // Clipboard first: if saving the cut region fails, the clip is
+    // untouched instead of losing the region to a failed cut.
+    [self exportSelectionToClipboardStartFraction:start endFraction:end completion:^(NSError * _Nullable error) {
+        if (error) {
+            [self endExportUIWithEntry:nil error:error];
+            return;
+        }
+        [self deleteRegionStartFraction:start endFraction:end completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable deleteError) {
+            [self endExportUIWithEntry:newEntry error:deleteError];
+        }];
+    }];
+}
+
+- (void)exportSelectionToClipboardStartFraction:(CGFloat)startFraction
+                                    endFraction:(CGFloat)endFraction
+                                     completion:(void (^)(NSError * _Nullable))completion
+{
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:self.audioURL options:nil];
+    AVAssetTrack *sourceTrack = [[asset tracksWithMediaType:AVMediaTypeAudio] firstObject];
+    if (!sourceTrack) {
+        completion([self errorWithCode:-1 message:NSLocalizedString(@"EZTTSEdit.NoAudioTrackFoundInThe", nil)]);
+        return;
+    }
+    CMTime totalDuration = asset.duration;
+    int32_t timescale = sourceTrack.naturalTimeScale > 0 ? sourceTrack.naturalTimeScale : 44100;
+    CMTime startTime = CMTimeMakeWithSeconds(CMTimeGetSeconds(totalDuration) * startFraction, timescale);
+    CMTime endTime = CMTimeMakeWithSeconds(CMTimeGetSeconds(totalDuration) * endFraction, timescale);
+
+    NSURL *clipboardURL = [self cutAudioClipboardURL];
+    NSURL *tempURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
+        [NSString stringWithFormat:@"cut_%@.m4a", NSUUID.UUID.UUIDString]]];
+    AVAssetExportSession *exportSession = [[AVAssetExportSession alloc] initWithAsset:asset
+                                                                             presetName:AVAssetExportPresetAppleM4A];
+    exportSession.outputURL = tempURL;
+    exportSession.outputFileType = AVFileTypeAppleM4A;
+    exportSession.timeRange = CMTimeRangeMake(startTime, CMTimeSubtract(endTime, startTime));
+    [exportSession exportAsynchronouslyWithCompletionHandler:^{
+        NSError *error = exportSession.error;
+        if (exportSession.status == AVAssetExportSessionStatusCompleted && !error) {
+            NSFileManager *files = [NSFileManager defaultManager];
+            [files createDirectoryAtURL:clipboardURL.URLByDeletingLastPathComponent
+            withIntermediateDirectories:YES attributes:nil error:&error];
+            if (!error) {
+                [files removeItemAtURL:clipboardURL error:nil];
+                [files moveItemAtURL:tempURL toURL:clipboardURL error:&error];
+            }
+            if (!error) {
+                // Also hand the audio to the system pasteboard so it
+                // can leave the app; the file above stays the source
+                // Paste reads, so a pasteboard change elsewhere can
+                // never break Paste here.
+                NSData *data = [NSData dataWithContentsOfURL:clipboardURL];
+                if (data) {
+                    [UIPasteboard.generalPasteboard setData:data
+                                         forPasteboardType:UTTypeMPEG4Audio.identifier];
+                }
+            }
+        } else if (!error) {
+            error = [self errorWithCode:-40 message:NSLocalizedString(@"EZTTSEdit.CouldntCutThatRegion", nil)];
+        }
+        [[NSFileManager defaultManager] removeItemAtURL:tempURL error:nil];
+        dispatch_async(dispatch_get_main_queue(), ^{ completion(error); });
+    }];
+}
+
+- (void)deleteRegionStartFraction:(CGFloat)startFraction
+                      endFraction:(CGFloat)endFraction
+                       completion:(void (^)(EZTTSManifestEntry * _Nullable, NSError * _Nullable))completion
+{
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:self.audioURL options:nil];
+    AVAssetTrack *sourceTrack = [[asset tracksWithMediaType:AVMediaTypeAudio] firstObject];
+    if (!sourceTrack) {
+        completion(nil, [self errorWithCode:-1 message:NSLocalizedString(@"EZTTSEdit.NoAudioTrackFoundInThe", nil)]);
+        return;
+    }
+    CMTime totalDuration = asset.duration;
+    int32_t timescale = sourceTrack.naturalTimeScale > 0 ? sourceTrack.naturalTimeScale : 44100;
+    CMTime startTime = CMTimeMakeWithSeconds(CMTimeGetSeconds(totalDuration) * startFraction, timescale);
+    CMTime endTime = CMTimeMakeWithSeconds(CMTimeGetSeconds(totalDuration) * endFraction, timescale);
+
+    AVMutableComposition *composition = [AVMutableComposition composition];
+    AVMutableCompositionTrack *compTrack = [composition addMutableTrackWithMediaType:AVMediaTypeAudio
+                                                                       preferredTrackID:kCMPersistentTrackID_Invalid];
+    NSError *insertError;
+    if (CMTimeCompare(startTime, kCMTimeZero) > 0) {
+        [compTrack insertTimeRange:CMTimeRangeMake(kCMTimeZero, startTime)
+                           ofTrack:sourceTrack atTime:kCMTimeZero error:&insertError];
+        if (insertError) { completion(nil, insertError); return; }
+    }
+    CMTime tailDuration = CMTimeSubtract(totalDuration, endTime);
+    if (CMTimeCompare(tailDuration, kCMTimeZero) > 0) {
+        [compTrack insertTimeRange:CMTimeRangeMake(endTime, tailDuration)
+                           ofTrack:sourceTrack atTime:startTime error:&insertError];
+        if (insertError) { completion(nil, insertError); return; }
+    }
+    if (CMTimeCompare(composition.duration, kCMTimeZero) <= 0) {
+        completion(nil, [self errorWithCode:-41 message:NSLocalizedString(@"EZTTSEdit.DeletingThatRegionWouldLeaveNothing", nil)]);
+        return;
+    }
+    [self exportComposition:composition completion:completion];
+}
+
+- (void)handlePasteTapped {
+    NSURL *clipboardURL = [self cutAudioClipboardURL];
+    if (![self hasCutAudioOnClipboard]) return;
+    AVURLAsset *clipAsset = [AVURLAsset URLAssetWithURL:clipboardURL options:nil];
+    NSTimeInterval clipDuration = CMTimeGetSeconds(clipAsset.duration);
+    NSTimeInterval duration = self.entry.duration;
+    CGFloat start = self.rangeSelector.startFraction;
+    if (duration > 0 && clipDuration > 0) {
+        NSTimeInterval newDuration = duration + clipDuration;
+        [self setPendingSelectionStart:(CGFloat)((duration * start) / newDuration)
+                                   end:(CGFloat)((duration * start + clipDuration) / newDuration)];
+    }
+    [self beginExportUI];
+    [self pasteClipboardAtFraction:start completion:^(EZTTSManifestEntry * _Nullable newEntry, NSError * _Nullable error) {
+        [self endExportUIWithEntry:newEntry error:error];
+    }];
+}
+
+/// Inserts the cut audio at the start marker, pushing the audio after
+/// it later — nothing is overwritten, and the pasted region ends up
+/// selected so it can be previewed, trimmed, or cut again right away.
+- (void)pasteClipboardAtFraction:(CGFloat)fraction
+                      completion:(void (^)(EZTTSManifestEntry * _Nullable, NSError * _Nullable))completion
+{
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:self.audioURL options:nil];
+    AVAssetTrack *sourceTrack = [[asset tracksWithMediaType:AVMediaTypeAudio] firstObject];
+    AVURLAsset *clipAsset = [AVURLAsset URLAssetWithURL:[self cutAudioClipboardURL] options:nil];
+    AVAssetTrack *clipTrack = [[clipAsset tracksWithMediaType:AVMediaTypeAudio] firstObject];
+    if (!sourceTrack || !clipTrack) {
+        completion(nil, [self errorWithCode:-42 message:NSLocalizedString(@"EZTTSEdit.NothingToPasteCutARegionFirst", nil)]);
+        return;
+    }
+    CMTime totalDuration = asset.duration;
+    CMTime clipDuration = clipAsset.duration;
+    int32_t timescale = sourceTrack.naturalTimeScale > 0 ? sourceTrack.naturalTimeScale : 44100;
+    CMTime insertTime = CMTimeMakeWithSeconds(CMTimeGetSeconds(totalDuration) * fraction, timescale);
+
+    AVMutableComposition *composition = [AVMutableComposition composition];
+    AVMutableCompositionTrack *compTrack = [composition addMutableTrackWithMediaType:AVMediaTypeAudio
+                                                                       preferredTrackID:kCMPersistentTrackID_Invalid];
+    NSError *insertError;
+    if (CMTimeCompare(insertTime, kCMTimeZero) > 0) {
+        [compTrack insertTimeRange:CMTimeRangeMake(kCMTimeZero, insertTime)
+                           ofTrack:sourceTrack atTime:kCMTimeZero error:&insertError];
+        if (insertError) { completion(nil, insertError); return; }
+    }
+    [compTrack insertTimeRange:CMTimeRangeMake(kCMTimeZero, clipDuration)
+                       ofTrack:clipTrack atTime:insertTime error:&insertError];
+    if (insertError) { completion(nil, insertError); return; }
+    CMTime tailDuration = CMTimeSubtract(totalDuration, insertTime);
+    if (CMTimeCompare(tailDuration, kCMTimeZero) > 0) {
+        [compTrack insertTimeRange:CMTimeRangeMake(insertTime, tailDuration)
+                           ofTrack:sourceTrack
+                            atTime:CMTimeAdd(insertTime, clipDuration) error:&insertError];
+        if (insertError) { completion(nil, insertError); return; }
+    }
     [self exportComposition:composition completion:completion];
 }
 
@@ -2209,6 +2459,9 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
     self.trimButton.enabled = NO;
     self.fadeInButton.enabled = NO;
     self.fadeOutButton.enabled = NO;
+    self.cutButton.enabled = NO;
+    self.pasteButton.enabled = NO;
+    self.deleteRegionButton.enabled = NO;
     self.undoButtonItem.enabled = NO;
     self.redoButtonItem.enabled = NO;
     [self.exportSpinner startAnimating];
@@ -2223,6 +2476,9 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
         self.trimButton.enabled = YES;
         self.fadeInButton.enabled = YES;
         self.fadeOutButton.enabled = YES;
+        self.cutButton.enabled = YES;
+        self.pasteButton.enabled = YES;
+        self.deleteRegionButton.enabled = YES;
         for (UIButton *chip in self.effectChips) chip.enabled = YES;
         for (UISlider *slider in self.effectSliders) slider.enabled = YES;
         for (UIButton *preset in self.eqPresetButtons) preset.enabled = YES;
@@ -2236,6 +2492,8 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
         if (error) {
             self.auditionAfterEdit = NO;
             self.resetSelectionAfterEdit = NO;
+            self.hasPendingSelectionAfterEdit = NO;
+            [self updateActionRowVisibility];
             [self presentErrorAlert:error title:NSLocalizedString(@"EZTTSEdit.CouldnTCompleteThatEdit", nil)];
             [self refreshUndoRedoButtons];
             return;
@@ -2259,6 +2517,16 @@ typedef NS_ENUM(NSInteger, EZEffectKind) {
             [self updateSelectionTimeLabel];
             [self updateActionRowVisibility];
         }
+        if (self.hasPendingSelectionAfterEdit) {
+            self.hasPendingSelectionAfterEdit = NO;
+            // End first: the start setter clamps against the current end.
+            self.rangeSelector.endFraction = self.pendingSelectionEnd;
+            self.rangeSelector.startFraction = self.pendingSelectionStart;
+            self.dragStartSelectionStart = self.rangeSelector.startFraction;
+            self.dragStartSelectionEnd = self.rangeSelector.endFraction;
+            [self updateSelectionTimeLabel];
+        }
+        [self updateActionRowVisibility];
         // The edit replaced the audio file, but previewPlayer still holds
         // the pre-edit audio loaded in memory — resuming it would play
         // the clip without the effect just applied (reverb/echo sounded
@@ -4809,7 +5077,12 @@ static const NSUInteger kEZNoiseHop = 512;
     self.fadeInButton.frame = CGRectMake(margin, fadeY, fadeButtonWidth, fadeButtonHeight);
     self.fadeOutButton.frame = CGRectMake(margin + fadeButtonWidth + 8, fadeY, fadeButtonWidth, fadeButtonHeight);
     self.exportSpinner.center = CGPointMake(self.view.bounds.size.width / 2.0, y + actionButtonHeight / 2.0);
-    y = fadeY + fadeButtonHeight + 28;
+    CGFloat regionButtonWidth = (width - 16) / 3.0;
+    CGFloat regionY = fadeY + fadeButtonHeight + 8;
+    self.cutButton.frame = CGRectMake(margin, regionY, regionButtonWidth, fadeButtonHeight);
+    self.pasteButton.frame = CGRectMake(margin + regionButtonWidth + 8, regionY, regionButtonWidth, fadeButtonHeight);
+    self.deleteRegionButton.frame = CGRectMake(margin + (regionButtonWidth + 8) * 2, regionY, regionButtonWidth, fadeButtonHeight);
+    y = regionY + fadeButtonHeight + 28;
 
     if (self.backgroundSectionLabel) {
         self.backgroundSectionLabel.frame = CGRectMake(margin, y, width, 16);

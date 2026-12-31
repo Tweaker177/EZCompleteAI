@@ -1518,6 +1518,15 @@
 "EZTTSEdit.SelectionIsTooSmallToFade" = "所选区域太小，无法淡入淡出。";
 "EZTTSEdit.CouldnTReadBackTheFadedAudio" = "无法读回淡入淡出后的音频。";
 "EZTTSEdit.Trim" = "裁剪";
+"EZTTSEdit.Cut" = "剪切";
+"EZTTSEdit.Paste" = "粘贴";
+"EZTTSEdit.DeleteRegion" = "删除";
+"EZTTSEdit.CutHint" = "剪切标记之间的音频，以便粘贴";
+"EZTTSEdit.PasteHint" = "将剪切的音频粘贴到起始标记处";
+"EZTTSEdit.DeleteRegionHint" = "删除标记之间的音频并连接其余部分";
+"EZTTSEdit.CouldntCutThatRegion" = "无法剪切该区域。";
+"EZTTSEdit.DeletingThatRegionWouldLeaveNothing" = "删除该区域将什么都不剩。";
+"EZTTSEdit.NothingToPasteCutARegionFirst" = "没有可粘贴的内容。请先剪切一个区域。";
 "EZTTSEdit.Loop" = "循环";
 "EZTTSEdit.Off" = "关";
 "EZTTSEdit.Selection" = "选择：%@ – %@ (%@)";

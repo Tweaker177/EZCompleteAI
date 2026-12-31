@@ -1533,6 +1533,15 @@
 "EZTTSEdit.SelectionIsTooSmallToFade" = "Seçim, geçiş için çok küçük.";
 "EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Geçiş uygulanmış ses geri okunamadı.";
 "EZTTSEdit.Trim" = "Kırp";
+"EZTTSEdit.Cut" = "Kes";
+"EZTTSEdit.Paste" = "Yapıştır";
+"EZTTSEdit.DeleteRegion" = "Sil";
+"EZTTSEdit.CutHint" = "İşaretçiler arasındaki sesi yapıştırabilmeniz için keser";
+"EZTTSEdit.PasteHint" = "Kesilen sesi başlangıç işaretçisine yapıştırır";
+"EZTTSEdit.DeleteRegionHint" = "İşaretçiler arasındaki sesi siler ve kalanı birleştirir";
+"EZTTSEdit.CouldntCutThatRegion" = "O bölge kesilemedi.";
+"EZTTSEdit.DeletingThatRegionWouldLeaveNothing" = "O bölgeyi silmek hiçbir şey bırakmaz.";
+"EZTTSEdit.NothingToPasteCutARegionFirst" = "Yapıştırılacak bir şey yok. Önce bir bölge kesin.";
 "EZTTSEdit.Loop" = "Döngü";
 "EZTTSEdit.Off" = "Kapalı";
 "EZTTSEdit.Selection" = "Seçim: %@ – %@ (%@)";

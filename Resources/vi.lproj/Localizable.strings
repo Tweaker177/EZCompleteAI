@@ -1518,6 +1518,15 @@
 "EZTTSEdit.SelectionIsTooSmallToFade" = "Vùng chọn quá nhỏ để làm mờ dần.";
 "EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Không thể đọc lại âm thanh đã làm mờ dần.";
 "EZTTSEdit.Trim" = "Cắt";
+"EZTTSEdit.Cut" = "Cắt";
+"EZTTSEdit.Paste" = "Dán";
+"EZTTSEdit.DeleteRegion" = "Xóa";
+"EZTTSEdit.CutHint" = "Cắt âm thanh giữa các dấu mốc để bạn có thể dán";
+"EZTTSEdit.PasteHint" = "Dán âm thanh đã cắt tại dấu mốc bắt đầu";
+"EZTTSEdit.DeleteRegionHint" = "Xóa âm thanh giữa các dấu mốc và nối phần còn lại";
+"EZTTSEdit.CouldntCutThatRegion" = "Không thể cắt vùng đó.";
+"EZTTSEdit.DeletingThatRegionWouldLeaveNothing" = "Xóa vùng đó sẽ không còn gì.";
+"EZTTSEdit.NothingToPasteCutARegionFirst" = "Không có gì để dán. Hãy cắt một vùng trước.";
 "EZTTSEdit.Loop" = "Lặp";
 "EZTTSEdit.Off" = "Tắt";
 "EZTTSEdit.Selection" = "Vùng chọn: %@ – %@ (%@)";

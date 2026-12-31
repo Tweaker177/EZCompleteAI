@@ -1518,6 +1518,15 @@
 "EZTTSEdit.SelectionIsTooSmallToFade" = "ส่วนที่เลือกเล็กเกินไปสำหรับเฟด";
 "EZTTSEdit.CouldnTReadBackTheFadedAudio" = "ไม่สามารถอ่านเสียงที่เฟดแล้วกลับมาได้";
 "EZTTSEdit.Trim" = "ตัด";
+"EZTTSEdit.Cut" = "ตัด";
+"EZTTSEdit.Paste" = "วาง";
+"EZTTSEdit.DeleteRegion" = "ลบ";
+"EZTTSEdit.CutHint" = "ตัดเสียงระหว่างเครื่องหมายเพื่อให้วางได้";
+"EZTTSEdit.PasteHint" = "วางเสียงที่ตัดไว้ที่เครื่องหมายเริ่มต้น";
+"EZTTSEdit.DeleteRegionHint" = "ลบเสียงระหว่างเครื่องหมายและเชื่อมส่วนที่เหลือ";
+"EZTTSEdit.CouldntCutThatRegion" = "ไม่สามารถตัดส่วนนั้นได้";
+"EZTTSEdit.DeletingThatRegionWouldLeaveNothing" = "การลบส่วนนั้นจะไม่เหลืออะไรเลย";
+"EZTTSEdit.NothingToPasteCutARegionFirst" = "ไม่มีอะไรให้วาง ตัดส่วนหนึ่งก่อน";
 "EZTTSEdit.Loop" = "วนซ้ำ";
 "EZTTSEdit.Off" = "ปิด";
 "EZTTSEdit.Selection" = "ส่วนที่เลือก: %@ – %@ (%@)";

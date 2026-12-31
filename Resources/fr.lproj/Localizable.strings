@@ -1520,6 +1520,15 @@
 "EZTTSEdit.SelectionIsTooSmallToFade" = "La sélection est trop petite pour un fondu.";
 "EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Impossible de relire l'audio avec fondu.";
 "EZTTSEdit.Trim" = "Découper";
+"EZTTSEdit.Cut" = "Couper";
+"EZTTSEdit.Paste" = "Coller";
+"EZTTSEdit.DeleteRegion" = "Supprimer";
+"EZTTSEdit.CutHint" = "Coupe l'audio entre les repères pour que vous puissiez le coller";
+"EZTTSEdit.PasteHint" = "Colle l'audio coupé au repère de début";
+"EZTTSEdit.DeleteRegionHint" = "Supprime l'audio entre les repères et joint le reste";
+"EZTTSEdit.CouldntCutThatRegion" = "Impossible de couper cette région.";
+"EZTTSEdit.DeletingThatRegionWouldLeaveNothing" = "Supprimer cette région ne laisserait rien.";
+"EZTTSEdit.NothingToPasteCutARegionFirst" = "Rien à coller. Coupez d'abord une région.";
 "EZTTSEdit.Loop" = "Boucle";
 "EZTTSEdit.Off" = "Désactivé";
 "EZTTSEdit.Selection" = "Sélection : %@ – %@ (%@)";
