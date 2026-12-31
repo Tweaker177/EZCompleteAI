@@ -1815,15 +1815,17 @@ static NSArray<UIColor *> *SOLineColors(void) {
     }
     // Satellites on a winning payline play the supplied radio recording
     // over the fanfare and win sound above, once for the spin however
-    // many satellite lines landed. It coexists with the rocket and
-    // moon recordings: none of them stops another.
-    BOOL satelliteWin = NO;
+    // many satellite lines landed. The longest satellite line sets the
+    // trim: three seconds for three, four for four, five for five,
+    // fading out at the end. It coexists with the rocket and moon
+    // recordings: none of them stops another.
+    NSInteger satelliteMatches = 0;
     for (id entry in winners) {
         if (![entry isKindOfClass:NSDictionary.class]) continue;
         NSDictionary *line = entry;
-        if ([line[@"symbol"] isEqual:@"satellite"]) { satelliteWin = YES; break; }
+        if ([line[@"symbol"] isEqual:@"satellite"]) satelliteMatches = MAX(satelliteMatches, SOInteger(line[@"matches"]));
     }
-    if (satelliteWin) [self.audio playSatelliteRadio];
+    if (satelliteMatches >= 3) [self.audio playSatelliteRadioForMatches:satelliteMatches];
     [self countLabel:self.winLabel from:0 to:payout duration:0.55 formatter:^NSString *(NSInteger v) { return SONum(v); }];
     [self countLabel:self.balanceLabel from:fromBalance to:shownBalance duration:0.55 formatter:^NSString *(NSInteger v) {
         return [NSString stringWithFormat:SOLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRStarlightOdysseySlot.LdEzCoins", nil)), EZCommaBalance(v)];

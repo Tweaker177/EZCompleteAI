@@ -548,7 +548,11 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 @property (nonatomic, strong) AVAudioPlayer *satellitePlayer;
 @property (nonatomic) BOOL satelliteDucking, satellitePausedByBackground;
 @property (nonatomic) NSUInteger satelliteGeneration;
+/// How much of the satellite recording this play is trimmed to, in
+/// seconds from the top (3, 4 or 5 by the longest satellite line).
+@property (nonatomic) NSTimeInterval satellitePlayDuration;
 - (void)scheduleSatelliteEndCheck;
+- (void)scheduleSatelliteFade;
 @end
 
 @implementation BRStarlightOdysseyAudio
@@ -702,6 +706,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
         self.satelliteGeneration++;
         [self.satellitePlayer pause];
         self.satellitePlayer.currentTime = 0;
+        self.satellitePlayer.volume = 1.0;
         self.satelliteDucking = NO; self.satellitePausedByBackground = NO;
     }
     if (muted) [self applyThemeVolume];
@@ -795,6 +800,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     self.moonShortPausedByBackground = NO;
     if (self.satellitePausedByBackground) {
         if (!self.muted && [self.satellitePlayer play]) {
+            [self scheduleSatelliteFade];
             [self scheduleSatelliteEndCheck];
         } else {
             self.satelliteDucking = NO;
@@ -1112,30 +1118,77 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     return player;
 }
 
-/// End found by checking back when it should be over, like the rocket
-/// recording; the generation guards against a retrigger, a mute or a
-/// shutdown landing in between.
+/// Where this play of the satellite recording stops: the trim for the
+/// longest satellite line (3, 4 or 5 seconds), never past the end of
+/// the recording itself.
+- (NSTimeInterval)satelliteStopTime {
+    AVAudioPlayer *player = self.satellitePlayer;
+    if (!player) return 0;
+    NSTimeInterval stop = self.satellitePlayDuration > 0 ? self.satellitePlayDuration : player.duration;
+    return MIN(stop, player.duration);
+}
+
+/// Fades the satellite recording out over the last half second before
+/// its trim point, so a three-, four- or five-second play ends on a
+/// fade instead of a chop. The generation guards against a retrigger,
+/// a mute or a shutdown landing in between; a background pause inside
+/// the fade window reschedules this on return with whatever fade time
+/// is left.
+- (void)scheduleSatelliteFade {
+    AVAudioPlayer *player = self.satellitePlayer;
+    if (!player) return;
+    NSUInteger generation = self.satelliteGeneration;
+    NSTimeInterval stop = [self satelliteStopTime];
+    NSTimeInterval delay = MAX(0, stop - 0.5 - player.currentTime);
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || generation != self.satelliteGeneration) return;
+        if (self.muted || self.satellitePausedByBackground) return;
+        AVAudioPlayer *fading = self.satellitePlayer;
+        if (!fading.isPlaying) return;
+        NSTimeInterval fade = MIN(0.5, MAX(0.05, [self satelliteStopTime] - fading.currentTime));
+        [fading setVolume:0 fadeDuration:fade];
+    });
+}
+
+/// End found by checking back when the trim should be over; the
+/// generation guards against a retrigger, a mute or a shutdown
+/// landing in between. Reaching the trim stops the player and
+/// restores full volume for the next play.
 - (void)scheduleSatelliteEndCheck {
     AVAudioPlayer *player = self.satellitePlayer;
     if (!player) return;
     NSUInteger generation = self.satelliteGeneration;
-    NSTimeInterval remaining = MAX(0.05, player.duration - player.currentTime + 0.05);
+    NSTimeInterval remaining = MAX(0.05, [self satelliteStopTime] - player.currentTime + 0.05);
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(remaining * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         __strong typeof(weakSelf) self = weakSelf;
         if (!self || generation != self.satelliteGeneration) return;
         if (self.muted || self.satellitePausedByBackground) return;
-        if (self.satellitePlayer.isPlaying) { [self scheduleSatelliteEndCheck]; return; }
+        AVAudioPlayer *ending = self.satellitePlayer;
+        if (ending.isPlaying && ending.currentTime < [self satelliteStopTime] - 0.05) {
+            [self scheduleSatelliteEndCheck];
+            return;
+        }
+        [ending stop];
+        ending.currentTime = 0;
+        ending.volume = 1.0;
         self.satelliteDucking = NO;
         [self applyThemeVolume];
     });
 }
 
-- (void)playSatelliteRadio {
-    if (self.muted) return;
+- (void)playSatelliteRadioForMatches:(NSInteger)matches {
+    if (self.muted || matches < 3) return;
     AVAudioPlayer *player = [self satellitePlayerLoaded];
     if (!player) return;
+    // Three satellites hear three seconds of the recording, four hear
+    // four, and five hear five, each fading out over its last half
+    // second. The recording itself is untouched, exactly as supplied.
+    self.satellitePlayDuration = (NSTimeInterval)MIN(5, matches);
     self.satelliteGeneration++;
     self.satellitePausedByBackground = NO;
     self.satelliteDucking = YES;
@@ -1144,7 +1197,9 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     // instead of layering a second one over itself. A spin with no
     // satellite line leaves it playing.
     player.currentTime = 0;
+    player.volume = 1.0;
     if ([player play]) {
+        [self scheduleSatelliteFade];
         [self scheduleSatelliteEndCheck];
     } else {
         self.satelliteDucking = NO;
