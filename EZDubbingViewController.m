@@ -1366,6 +1366,9 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         [source.path containsString:@"/EZDubbingIncoming/"];
     self.sourceFileName = source.lastPathComponent;
     self.duplicateDubConfirmed = NO;
+    // A new pick is a new item: its watermark switch starts off.
+    self.removeWatermark = NO;
+    self.removeWatermarkSwitch.on = NO;
     self.busy = YES;
     // A new pick supersedes any copy still in flight — its landing is
     // rejected by the wavURL check below and its file is deleted there.
