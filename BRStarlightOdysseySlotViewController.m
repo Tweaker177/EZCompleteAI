@@ -11,9 +11,11 @@
 //   - 3+ hats open a three-card pick; the server decides what each card hides
 //   - free spins then play themselves with every win multiplied
 // All art and sound are generated in code (BRStarlightOdysseyArt / Audio),
-// except the supplied shuttle-launch recording on the bonus trigger and
-// the supplied rocket-launch recording on a rocket payline win and the
-// supplied moon-hit recording on a four- or five-moon line.
+// except the supplied shuttle-launch recording on the bonus trigger,
+// the supplied rocket-launch recording on a rocket payline win, the
+// supplied moon recordings on a moon line (short for three or four
+// across, long for five) and the supplied satellite radio recording
+// on a satellite payline win. All of them can play over each other.
 
 #import <UIKit/UIKit.h>
 #import "BRStarlightOdysseySlotViewController.h"
@@ -102,6 +104,60 @@ static UIImage *SOParticleImage(BOOL coin) {
             [path addLineToPoint:CGPointMake(9, 17)]; [path addLineToPoint:CGPointMake(3, 9)]; [path closePath];
             [SOC(0x4AD8FF) setFill]; [path fill];
             [SOC(0xE6FBFF) setStroke]; path.lineWidth = 1.2; [path stroke];
+        }
+    }];
+}
+
+/// Soft round particle for the rocket exhaust: white core fading to clear
+/// at the edge, tinted per emitter cell (fire orange/yellow, smoke grey).
+static UIImage *SOSoftDiscImage(void) {
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 2;
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(40, 40) format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        CGContextRef c = ctx.CGContext;
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGFloat components[] = {1, 1, 1, 1, 1, 1, 1, .55, 1, 1, 1, 0};
+        CGFloat locations[] = {0, .45, 1};
+        CGGradientRef gradient = CGGradientCreateWithColorComponents(space, components, locations, 3);
+        CGContextDrawRadialGradient(c, gradient, CGPointMake(20, 20), 0, CGPointMake(20, 20), 20, 0);
+        CGGradientRelease(gradient);
+        CGColorSpaceRelease(space);
+    }];
+}
+
+/// Layered exhaust flame hanging below a launching rocket: red-orange
+/// outer tongue, orange, yellow, then a near-white core at the nozzle.
+/// Drawn pointing down, wide at the top, tapering to a point.
+static UIImage *SOExhaustFlameImage(void) {
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 2;
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(60, 96) format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        CGContextRef c = ctx.CGContext;
+        // Glow around the nozzle.
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGFloat glow[] = {1, .55, .12, .55, 1, .35, .05, 0};
+        CGFloat glowLocations[] = {0, 1};
+        CGGradientRef gradient = CGGradientCreateWithColorComponents(space, glow, glowLocations, 2);
+        CGContextDrawRadialGradient(c, gradient, CGPointMake(30, 14), 0, CGPointMake(30, 14), 30, 0);
+        CGGradientRelease(gradient);
+        CGColorSpaceRelease(space);
+        struct { CGFloat halfWidth, length; uint32_t hex; CGFloat alpha; } tongues[] = {
+            {17, 92, 0xFF3D1F, .92}, {13.5, 78, 0xFF7A1A, .95},
+            {9.5, 60, 0xFFB02E, 1}, {5.5, 42, 0xFFE98A, 1}, {3, 26, 0xFFFBD0, 1},
+        };
+        for (NSUInteger i = 0; i < sizeof(tongues) / sizeof(tongues[0]); i++) {
+            CGFloat w = tongues[i].halfWidth, len = tongues[i].length;
+            UIBezierPath *path = [UIBezierPath bezierPath];
+            [path moveToPoint:CGPointMake(30 - w, 4)];
+            [path addCurveToPoint:CGPointMake(30, len)
+                    controlPoint1:CGPointMake(30 - w, len * .45)
+                    controlPoint2:CGPointMake(30 - w * .35, len * .8)];
+            [path addCurveToPoint:CGPointMake(30 + w, 4)
+                    controlPoint1:CGPointMake(30 + w * .35, len * .8)
+                    controlPoint2:CGPointMake(30 + w, len * .45)];
+            [path closePath];
+            [[SOC(tongues[i].hex) colorWithAlphaComponent:tongues[i].alpha] setFill];
+            [path fill];
         }
     }];
 }
@@ -232,6 +288,8 @@ static UIImage *SOParticleImage(BOOL coin) {
 @property (nonatomic, strong) UIButton *oddsButton, *betButton, *maxButton, *spinButton;
 @property (nonatomic, strong) CAGradientLayer *spinMidShadow;
 @property (nonatomic, strong) UIView *celebrationOverlay, *summaryOverlay, *pickOverlay;
+@property (nonatomic, strong) UIView *rocketLaunchOverlay;      // winning rockets in flight, above the board
+@property (nonatomic, strong) NSMutableArray<UIImageView *> *rocketLaunchHiddenCells;
 @property (nonatomic, strong) NSDictionary *result;
 // Card pick
 @property (nonatomic, strong) NSMutableArray<UIView *> *pickCards;      // by identity 0...2
@@ -260,6 +318,8 @@ static UIImage *SOParticleImage(BOOL coin) {
     NSInteger _winFromBalance;   // balance before the settled win, for the count-up
     BOOL _winFromSet;
     CGFloat _cellSize;
+    NSUInteger _rocketLaunchGen;
+    CGSize _rocketLaunchViewSize;
 }
 
 #pragma mark Lifecycle
@@ -406,6 +466,11 @@ static UIImage *SOParticleImage(BOOL coin) {
         CGFloat machineWidth = MAX(180, MIN(safeFrame.size.width - 304, (safeFrame.size.height - 56) * 5 / 3));
         if (fabs(self.landscapeMachineWidth.constant - machineWidth) > 0.5) self.landscapeMachineWidth.constant = machineWidth;
     }
+    // A rotation/resize mid-flight leaves the flying rockets over the
+    // wrong cells; land them instantly and show the board as it is.
+    if (self.rocketLaunchOverlay && !CGSizeEqualToSize(self.view.bounds.size, _rocketLaunchViewSize)) {
+        [self cancelRocketLaunchAnimated:NO];
+    }
     [self layoutReelsIfNeeded];
 }
 
@@ -454,7 +519,10 @@ static UIImage *SOParticleImage(BOOL coin) {
 }
 
 - (void)reduceMotionChanged {
-    if (UIAccessibilityIsReduceMotionEnabled()) [self stopSkyAnimations];
+    if (UIAccessibilityIsReduceMotionEnabled()) {
+        [self stopSkyAnimations];
+        [self cancelRocketLaunchAnimated:NO];
+    }
 }
 
 - (void)positionTwinkleStars {
@@ -532,6 +600,7 @@ static UIImage *SOParticleImage(BOOL coin) {
         _autoSpin = NO;
         [_winGIF reset];
         _epoch++;
+        [self cancelRocketLaunchAnimated:NO];
         [self stopSkyAnimations];
         [self.audio shutdown];
         [self.chatBar stop];
@@ -1360,6 +1429,7 @@ static UIImage *SOParticleImage(BOOL coin) {
 - (void)beginSpinFree:(BOOL)free {
 
     _winGen++;                   // cancel any win presentation still playing
+    [self cancelRocketLaunchAnimated:NO];   // and any rockets still in flight
     _spinSettled = NO; _slamRespin = NO; self.result = nil;
     _winFromSet = NO;
     [BRSlotCelebration dismissCelebrationsInView:self.view];
@@ -1717,16 +1787,18 @@ static NSArray<UIColor *> *SOLineColors(void) {
         [self.audio playBonusFanfare];
     }
     [self.audio playWinForPayoutRatio:(double)payout / (double)MAX(1, lines * bet)];
-    // A moon line of four or five plays the supplied recording over the
-    // fanfare and win sound above, once for the spin however many moon
-    // lines landed. Nothing is replaced or removed.
-    BOOL moonHit = NO;
+    // The longest moon line picks the supplied recording: three or four
+    // across plays the short one, five across the long one, once for
+    // the spin however many moon lines landed. Nothing is replaced or
+    // removed, and it layers over any rocket or satellite recording.
+    NSInteger moonMatches = 0;
     for (id entry in winners) {
         if (![entry isKindOfClass:NSDictionary.class]) continue;
         NSDictionary *line = entry;
-        if ([line[@"symbol"] isEqual:@"moon"] && SOInteger(line[@"matches"]) >= 4) { moonHit = YES; break; }
+        if ([line[@"symbol"] isEqual:@"moon"]) moonMatches = MAX(moonMatches, SOInteger(line[@"matches"]));
     }
-    if (moonHit) [self.audio playMoonHit];
+    if (moonMatches >= 5) [self.audio playMoonHit];
+    else if (moonMatches >= 3) [self.audio playMoonShort];
     [BRSlotChrome presentWinCountUpInView:self.view overView:self.machine title:NSLocalizedString(@"BRSlot.Win.Winner", nil) amount:payout];
     // Rockets on a winning payline play the supplied launch recording
     // over the fanfare and win sound above, once for the spin however
@@ -1737,7 +1809,21 @@ static NSArray<UIColor *> *SOLineColors(void) {
         NSDictionary *line = entry;
         if ([line[@"symbol"] isEqual:@"rocket"]) { rocketLaunch = YES; break; }
     }
-    if (rocketLaunch) [self.audio playRocketLaunch];
+    if (rocketLaunch) {
+        [self.audio playRocketLaunch];
+        [self launchWinningRockets:winners];
+    }
+    // Satellites on a winning payline play the supplied radio recording
+    // over the fanfare and win sound above, once for the spin however
+    // many satellite lines landed. It coexists with the rocket and
+    // moon recordings: none of them stops another.
+    BOOL satelliteWin = NO;
+    for (id entry in winners) {
+        if (![entry isKindOfClass:NSDictionary.class]) continue;
+        NSDictionary *line = entry;
+        if ([line[@"symbol"] isEqual:@"satellite"]) { satelliteWin = YES; break; }
+    }
+    if (satelliteWin) [self.audio playSatelliteRadio];
     [self countLabel:self.winLabel from:0 to:payout duration:0.55 formatter:^NSString *(NSInteger v) { return SONum(v); }];
     [self countLabel:self.balanceLabel from:fromBalance to:shownBalance duration:0.55 formatter:^NSString *(NSInteger v) {
         return [NSString stringWithFormat:SOLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRStarlightOdysseySlot.LdEzCoins", nil)), EZCommaBalance(v)];
@@ -1790,6 +1876,247 @@ static NSArray<UIColor *> *SOLineColors(void) {
         NSInteger value = from + (NSInteger)llround((to - from) * eased);
         [self after:duration * p do:^{ if (winGen == self->_winGen) label.text = formatter(value); }];
     }
+}
+
+#pragma mark Rocket launch
+
+/// Winning rockets turn nose-up and launch off the top of the screen,
+/// fire and smoke behind them, starting with the launch recording in
+/// presentWinsThen:. The rocket art is drawn nose-up then tilted 38
+/// degrees clockwise (DrawRocket), so straight up is a -38 degree turn.
+/// Only cells on a winning rocket payline fly: the same rows/matches the
+/// win highlight lights, checked against the landed grid. Clones fly in
+/// an overlay above the board so nothing clips them on the way out, the
+/// originals hide while their clone is away, and the whole thing is
+/// fire-and-forget — count-up, celebration and SPIN never wait on it,
+/// and a new spin, leaving, rotation or Reduce Motion cancels it flat.
+/// Reduce Motion keeps the normal win highlight and the recording only.
+- (void)launchWinningRockets:(NSArray *)winners {
+    if (UIAccessibilityIsReduceMotionEnabled() || _leaving || !self.view.window) return;
+    if (self.reelViews.count != SO_REELS || _cellSize < 10) return;
+    NSMutableArray<NSNumber *> *cells = [NSMutableArray array];
+    for (id entry in winners) {
+        if (![entry isKindOfClass:NSDictionary.class]) continue;
+        NSDictionary *line = entry;
+        if (![line[@"symbol"] isEqual:@"rocket"]) continue;
+        NSArray *rows = [line[@"rows"] isKindOfClass:NSArray.class] ? line[@"rows"] : @[];
+        NSInteger matches = MIN(SO_REELS, MAX(0, SOInteger(line[@"matches"])));
+        for (NSInteger col = 0; col < matches && col < (NSInteger)rows.count; col++) {
+            NSInteger row = SOInteger(rows[col]);
+            if (row < 0 || row >= SO_ROWS) continue;
+            if (_grid[col][row] != SOSymbolRocket) continue;
+            NSNumber *key = @(col * SO_ROWS + row);
+            if (![cells containsObject:key]) [cells addObject:key];
+        }
+    }
+    if (!cells.count) return;
+    [cells sortUsingSelector:@selector(compare:)];   // left to right, for the stagger
+    [self cancelRocketLaunchAnimated:NO];
+    NSUInteger gen = ++_rocketLaunchGen;
+    UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.userInteractionEnabled = NO;
+    [self.view addSubview:overlay];
+    self.rocketLaunchOverlay = overlay;
+    _rocketLaunchViewSize = self.view.bounds.size;
+    self.rocketLaunchHiddenCells = [NSMutableArray array];
+    CGFloat s = _cellSize;
+    NSTimeInterval longest = 0;
+    for (NSUInteger i = 0; i < cells.count; i++) {
+        NSInteger col = cells[i].integerValue / SO_ROWS;
+        NSInteger row = cells[i].integerValue % SO_ROWS;
+        UIImageView *original = self.stripCells[col][1 + row];
+        CGRect slot = [self.reelViews[col] convertRect:CGRectMake(0, row * s, s, s) toView:self.view];
+        CGRect frame = CGRectInset(slot, s * 0.05, s * 0.05);
+        CGFloat w = frame.size.width, h = frame.size.height;
+        NSTimeInterval delay = MIN(i, (NSUInteger)6) * 0.07;   // slight stagger, one launch
+        NSTimeInterval turn = 0.42;                             // anticipation + turn nose-up
+        CGFloat distance = CGRectGetMidY(frame) + h * 1.7;      // centre ends fully off the top, exhaust too
+        NSTimeInterval flight = MAX(0.8, MIN(1.25, distance / 620.0));
+
+        // Smoke first, then additive fire, then the rocket over both.
+        // The emitters live in overlay space and their position rides
+        // the same path as the rocket, so particles already born stay
+        // behind as a trail instead of following it rigidly.
+        CGPoint nozzle = CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame) + h * 0.42);
+        CAEmitterLayer *smoke = [CAEmitterLayer layer];
+        smoke.frame = overlay.bounds;
+        smoke.emitterPosition = nozzle;
+        smoke.emitterShape = kCAEmitterLayerPoint;
+        smoke.birthRate = 0;
+        CAEmitterCell *smokeCell = [CAEmitterCell emitterCell];
+        smokeCell.contents = (id)SOSoftDiscImage().CGImage;
+        smokeCell.color = [UIColor colorWithRed:.72 green:.74 blue:.82 alpha:.5].CGColor;
+        smokeCell.birthRate = 30;
+        smokeCell.lifetime = 1.15;
+        smokeCell.velocity = 120;
+        smokeCell.velocityRange = 45;
+        smokeCell.emissionLongitude = M_PI_2;   // straight down, behind the rocket
+        smokeCell.emissionRange = 0.55;
+        smokeCell.yAcceleration = -170;         // billows back up as it spreads
+        smokeCell.scale = 0.5;
+        smokeCell.scaleRange = 0.25;
+        smokeCell.scaleSpeed = 1.15;            // puffs grow as they linger
+        smokeCell.alphaSpeed = -0.42;
+        smoke.emitterCells = @[smokeCell];
+        [overlay.layer addSublayer:smoke];
+
+        CAEmitterLayer *fire = [CAEmitterLayer layer];
+        fire.frame = overlay.bounds;
+        fire.emitterPosition = nozzle;
+        fire.emitterShape = kCAEmitterLayerPoint;
+        fire.renderMode = kCAEmitterLayerAdditive;
+        fire.birthRate = 0;
+        NSMutableArray<CAEmitterCell *> *fireCells = [NSMutableArray array];
+        struct { uint32_t hex; CGFloat alpha, rate, life, velocity, scale; } flames[] = {
+            {0xFF5A1F, .85, 80, .45, 270, .5},
+            {0xFFB02E, .9, 55, .34, 350, .38},
+            {0xFFF3A0, .95, 35, .24, 440, .26},
+        };
+        for (NSUInteger f = 0; f < sizeof(flames) / sizeof(flames[0]); f++) {
+            CAEmitterCell *cell = [CAEmitterCell emitterCell];
+            cell.contents = (id)SOSoftDiscImage().CGImage;
+            cell.color = [SOC(flames[f].hex) colorWithAlphaComponent:flames[f].alpha].CGColor;
+            cell.birthRate = flames[f].rate;
+            cell.lifetime = flames[f].life;
+            cell.velocity = flames[f].velocity;
+            cell.velocityRange = 60;
+            cell.emissionLongitude = M_PI_2;
+            cell.emissionRange = 0.32;
+            cell.scale = flames[f].scale;
+            cell.scaleRange = 0.15;
+            cell.scaleSpeed = -0.9;
+            cell.alphaSpeed = -2.0;
+            [fireCells addObject:cell];
+        }
+        fire.emitterCells = fireCells;
+        [overlay.layer addSublayer:fire];
+
+        UIView *rocket = [[UIView alloc] initWithFrame:frame];
+        rocket.userInteractionEnabled = NO;
+        UIImageView *exhaust = [[UIImageView alloc] initWithImage:SOExhaustFlameImage()];
+        exhaust.frame = CGRectMake(w * 0.22, h * 0.76, w * 0.56, h * 1.05);
+        exhaust.contentMode = UIViewContentModeScaleToFill;
+        exhaust.alpha = 0;
+        exhaust.layer.anchorPoint = CGPointMake(0.5, 0.06);   // flicker grows from the nozzle
+        exhaust.center = CGPointMake(w / 2, h * 0.82);
+        exhaust.layer.shadowColor = SOC(0xFF7A1A).CGColor;
+        exhaust.layer.shadowOpacity = .9;
+        exhaust.layer.shadowRadius = 16;
+        exhaust.layer.shadowOffset = CGSizeMake(0, 8);
+        [rocket addSubview:exhaust];
+        UIImageView *body = [[UIImageView alloc] initWithImage:original.image ?:
+            [BRStarlightOdysseyArt imageForSymbol:SOSymbolRocket size:frame.size]];
+        body.frame = rocket.bounds;
+        body.contentMode = UIViewContentModeScaleAspectFit;
+        [rocket addSubview:body];
+        [overlay addSubview:rocket];
+        original.hidden = YES;
+        [self.rocketLaunchHiddenCells addObject:original];
+
+        CFTimeInterval start = CACurrentMediaTime() + delay;
+        // Ignition: exhaust catches, rumble shake while it turns.
+        [UIView animateWithDuration:0.18 delay:delay options:UIViewAnimationOptionCurveEaseOut
+                         animations:^{ exhaust.alpha = 1; } completion:nil];
+        CABasicAnimation *flicker = [CABasicAnimation animationWithKeyPath:@"transform.scale.y"];
+        flicker.fromValue = @0.92;
+        flicker.toValue = @1.22;
+        flicker.duration = 0.09;
+        flicker.autoreverses = YES;
+        flicker.repeatCount = HUGE_VALF;
+        flicker.beginTime = start;
+        [exhaust.layer addAnimation:flicker forKey:@"soExhaustFlicker"];
+        CAKeyframeAnimation *shake = [CAKeyframeAnimation animationWithKeyPath:@"transform.translation.x"];
+        shake.values = @[@0, @-1.6, @1.6, @-1.2, @1.2, @-0.7, @0];
+        shake.duration = turn;
+        shake.beginTime = start;
+        [rocket.layer addAnimation:shake forKey:@"soLaunchShake"];
+        CAKeyframeAnimation *crouch = [CAKeyframeAnimation animationWithKeyPath:@"transform.translation.y"];
+        crouch.values = @[@0, @2.5, @3, @1, @0];
+        crouch.duration = turn;
+        crouch.beginTime = start;
+        [rocket.layer addAnimation:crouch forKey:@"soLaunchCrouch"];
+        // Turn straight up: the art's nose sits 38 degrees clockwise
+        // of up, so the shortest way to nose-up is 38 degrees back.
+        [UIView animateWithDuration:turn delay:delay
+                            options:UIViewAnimationOptionCurveEaseInOut | UIViewAnimationOptionAllowUserInteraction
+                         animations:^{ rocket.transform = CGAffineTransformMakeRotation(-38.0 * M_PI / 180.0); }
+                         completion:nil];
+        // Launch: accelerating keyframes (distance grows quadratically)
+        // off the board and off the top of the screen. The emitters
+        // ride the identical path from the nozzle.
+        NSArray<NSNumber *> *fractions = @[@0, @0.09, @0.30, @0.60, @1];
+        NSArray<NSNumber *> *keyTimes = @[@0, @0.25, @0.5, @0.75, @1];
+        NSMutableArray<NSValue *> *rocketPath = [NSMutableArray array];
+        NSMutableArray<NSValue *> *nozzlePath = [NSMutableArray array];
+        for (NSNumber *fraction in fractions) {
+            CGFloat rise = distance * fraction.doubleValue;
+            [rocketPath addObject:[NSValue valueWithCGPoint:CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame) - rise)]];
+            [nozzlePath addObject:[NSValue valueWithCGPoint:CGPointMake(nozzle.x, nozzle.y - rise)]];
+        }
+        CAKeyframeAnimation *liftoff = [CAKeyframeAnimation animationWithKeyPath:@"position"];
+        liftoff.values = rocketPath;
+        liftoff.keyTimes = keyTimes;
+        liftoff.duration = flight;
+        liftoff.beginTime = start + turn;
+        liftoff.fillMode = kCAFillModeForwards;
+        liftoff.removedOnCompletion = NO;
+        [rocket.layer addAnimation:liftoff forKey:@"soLaunchFlight"];
+        for (CAEmitterLayer *emitter in @[smoke, fire]) {
+            CAKeyframeAnimation *ride = [CAKeyframeAnimation animationWithKeyPath:@"emitterPosition"];
+            ride.values = nozzlePath;
+            ride.keyTimes = keyTimes;
+            ride.duration = flight;
+            ride.beginTime = start + turn;
+            ride.fillMode = kCAFillModeForwards;
+            ride.removedOnCompletion = NO;
+            [emitter addAnimation:ride forKey:@"soLaunchEmitterRide"];
+        }
+        // Emitters ignite with the turn and cut out as the rocket
+        // leaves the top; born particles finish their own lifetimes.
+        __weak typeof(self) weakSelf = self;
+        [self after:delay do:^{
+            __strong typeof(weakSelf) self = weakSelf;
+            if (!self || gen != self->_rocketLaunchGen) return;
+            smoke.birthRate = 1;
+            fire.birthRate = 1;
+        }];
+        [self after:delay + turn + flight do:^{
+            __strong typeof(weakSelf) self = weakSelf;
+            if (!self || gen != self->_rocketLaunchGen) return;
+            smoke.birthRate = 0;
+            fire.birthRate = 0;
+        }];
+        longest = MAX(longest, delay + turn + flight);
+    }
+    // Smoke outlives the flight by about a second; then the board
+    // quietly gets its rockets back.
+    __weak typeof(self) weakSelf = self;
+    [self after:longest + 1.25 do:^{
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || gen != self->_rocketLaunchGen) return;
+        [self cancelRocketLaunchAnimated:YES];
+    }];
+}
+
+/// Ends any rocket flight now: overlay (clones, fire, smoke) goes away
+/// and the original cells come back — faded in after a natural flight,
+/// instantly when a spin, rotation, leaving or Reduce Motion cuts it.
+- (void)cancelRocketLaunchAnimated:(BOOL)animated {
+    _rocketLaunchGen++;
+    [self.rocketLaunchOverlay removeFromSuperview];
+    self.rocketLaunchOverlay = nil;
+    for (UIImageView *cell in self.rocketLaunchHiddenCells) {
+        if (animated) {
+            cell.alpha = 0;
+            cell.hidden = NO;
+            [UIView animateWithDuration:0.3 animations:^{ cell.alpha = 1; }];
+        } else {
+            cell.alpha = 1;
+            cell.hidden = NO;
+        }
+    }
+    self.rocketLaunchHiddenCells = nil;
 }
 
 #pragma mark Hat effects

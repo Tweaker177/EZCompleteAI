@@ -541,6 +541,14 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 @property (nonatomic) BOOL moonHitDucking, moonHitPausedByBackground;
 @property (nonatomic) NSUInteger moonHitGeneration;
 - (void)scheduleMoonHitEndCheck;
+@property (nonatomic, strong) AVAudioPlayer *moonShortPlayer;
+@property (nonatomic) BOOL moonShortDucking, moonShortPausedByBackground;
+@property (nonatomic) NSUInteger moonShortGeneration;
+- (void)scheduleMoonShortEndCheck;
+@property (nonatomic, strong) AVAudioPlayer *satellitePlayer;
+@property (nonatomic) BOOL satelliteDucking, satellitePausedByBackground;
+@property (nonatomic) NSUInteger satelliteGeneration;
+- (void)scheduleSatelliteEndCheck;
 @end
 
 @implementation BRStarlightOdysseyAudio
@@ -649,12 +657,21 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     [self.rocketLaunchPlayer stop];
     self.rocketLaunchPlayer = nil;
     self.rocketLaunchDucking = NO; self.rocketLaunchPausedByBackground = NO;
+    self.moonShortGeneration++;
+    [self.moonShortPlayer stop];
+    self.moonShortPlayer = nil;
+    self.moonShortDucking = NO; self.moonShortPausedByBackground = NO;
+    self.satelliteGeneration++;
+    [self.satellitePlayer stop];
+    self.satellitePlayer = nil;
+    self.satelliteDucking = NO; self.satellitePausedByBackground = NO;
 }
 
 - (void)setMuted:(BOOL)muted {
     _muted = muted;
     self.engine.mainMixerNode.outputVolume = muted ? 0 : 1;
-    // The shuttle, rocket and moon hit play through their own
+    // The shuttle, rocket, moon and satellite recordings play through
+    // their own
     // AVAudioPlayers, outside the engine mixer the mute switch silences,
     // so muting stops them outright rather than letting them ring on (and
     // unmuting never resumes them stale).
@@ -675,13 +692,25 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
         self.rocketLaunchPlayer.currentTime = 0;
         self.rocketLaunchDucking = NO; self.rocketLaunchPausedByBackground = NO;
     }
+    if (muted && self.moonShortPlayer) {
+        self.moonShortGeneration++;
+        [self.moonShortPlayer pause];
+        self.moonShortPlayer.currentTime = 0;
+        self.moonShortDucking = NO; self.moonShortPausedByBackground = NO;
+    }
+    if (muted && self.satellitePlayer) {
+        self.satelliteGeneration++;
+        [self.satellitePlayer pause];
+        self.satellitePlayer.currentTime = 0;
+        self.satelliteDucking = NO; self.satellitePausedByBackground = NO;
+    }
     if (muted) [self applyThemeVolume];
 }
 
-/// The theme sits at 0.3, ducked to 0.1 while the drum roll builds or the
-/// shuttle launch, rocket launch or moon-hit recording plays over it.
+/// The theme sits at 0.3, ducked to 0.1 while the drum roll builds or
+/// any supplied recording (shuttle, rocket, moon, satellite) plays.
 - (void)applyThemeVolume {
-    self.themeNode.volume = (self.ducked || self.shuttleDucking || self.rocketLaunchDucking || self.moonHitDucking) ? 0.1 : 0.3;
+    self.themeNode.volume = (self.ducked || self.shuttleDucking || self.rocketLaunchDucking || self.moonHitDucking || self.moonShortDucking || self.satelliteDucking) ? 0.1 : 0.3;
 }
 
 - (void)playName:(NSString *)name volume:(float)volume {
@@ -725,6 +754,12 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     // screen, and picks up where it left off on return.
     self.shuttlePausedByBackground = self.shuttlePlayer.isPlaying;
     if (self.shuttlePausedByBackground) [self.shuttlePlayer pause];
+    // The short moon and satellite recordings pause the same way and
+    // pick up where they left off on return.
+    self.moonShortPausedByBackground = self.moonShortPlayer.isPlaying;
+    if (self.moonShortPausedByBackground) [self.moonShortPlayer pause];
+    self.satellitePausedByBackground = self.satellitePlayer.isPlaying;
+    if (self.satellitePausedByBackground) [self.satellitePlayer pause];
 }
 - (void)br_appDidBecomeActive:(NSNotification *)note {
     if (self.rocketLaunchPausedByBackground) {
@@ -749,6 +784,24 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     self.moonHitPausedByBackground = NO;
     if (self.shuttlePausedByBackground && !self.muted) [self.shuttlePlayer play];
     self.shuttlePausedByBackground = NO;
+    if (self.moonShortPausedByBackground) {
+        if (!self.muted && [self.moonShortPlayer play]) {
+            [self scheduleMoonShortEndCheck];
+        } else {
+            self.moonShortDucking = NO;
+            [self applyThemeVolume];
+        }
+    }
+    self.moonShortPausedByBackground = NO;
+    if (self.satellitePausedByBackground) {
+        if (!self.muted && [self.satellitePlayer play]) {
+            [self scheduleSatelliteEndCheck];
+        } else {
+            self.satelliteDucking = NO;
+            [self applyThemeVolume];
+        }
+    }
+    self.satellitePausedByBackground = NO;
 }
 
 - (void)duckTheme:(BOOL)duck {
@@ -783,17 +836,17 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 - (void)playCrash { [self playName:@"crash" volume:1.0]; }
 - (void)playBonusFanfare { [self playName:@"fanfare" volume:1.0]; }
 
-// The supplied shuttle-launch recording has no bundled audio file, so it
-// rides as base64 text in two parts (so_shuttle_launch.mp3.b64.part1/2,
-// the sample exactly as sent, untrimmed and at its original pitch and
-// level) and decodes here on first use, like Diamond Deep's supplied
-// samples. It plays through its own AVAudioPlayer, so the mute switch,
-// backgrounding and shutdown above all stop it explicitly.
-- (AVAudioPlayer *)shuttlePlayerLoaded {
-    if (self.shuttlePlayer) return self.shuttlePlayer;
+/// One loader for every supplied recording: base64 text parts in
+/// Resources/sounds (or the bundle root), decoded on first use exactly
+/// as supplied, untrimmed and at the original pitch and level, played
+/// at volume 1 through the caller's own AVAudioPlayer so the shuttle,
+/// rocket, moon and satellite recordings coexist and none stops
+/// another. Returns nil if any part is missing or undecodable; the
+/// caller decides on a fallback (only the shuttle has one).
+- (AVAudioPlayer *)suppliedPlayerForBaseName:(NSString *)baseName parts:(NSInteger)parts {
     NSMutableString *b64 = [NSMutableString string];
-    for (NSInteger part = 1; part <= 2; part++) {
-        NSString *file = [NSString stringWithFormat:@"so_shuttle_launch.mp3.b64.part%ld", (long)part];
+    for (NSInteger part = 1; part <= parts; part++) {
+        NSString *file = [NSString stringWithFormat:@"%@.b64.part%ld", baseName, (long)part];
         NSURL *partURL = [NSBundle.mainBundle URLForResource:file withExtension:nil subdirectory:@"sounds"]
             ?: [NSBundle.mainBundle URLForResource:file withExtension:nil];
         NSString *chunk = partURL ? [NSString stringWithContentsOfURL:partURL
@@ -805,10 +858,23 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
         options:NSDataBase64DecodingIgnoreUnknownCharacters];
     AVAudioPlayer *player = data ? [[AVAudioPlayer alloc] initWithData:data error:nil] : nil;
     if (!player) return nil;
-    player.delegate = self;
     player.numberOfLoops = 0;
     player.volume = 1.0;
     [player prepareToPlay];
+    return player;
+}
+
+// The supplied shuttle-launch recording has no bundled audio file, so it
+// rides as base64 text in two parts (so_shuttle_launch.mp3.b64.part1/2,
+// the sample exactly as sent, untrimmed and at its original pitch and
+// level) and decodes here on first use, like Diamond Deep's supplied
+// samples. It plays through its own AVAudioPlayer, so the mute switch,
+// backgrounding and shutdown above all stop it explicitly.
+- (AVAudioPlayer *)shuttlePlayerLoaded {
+    if (self.shuttlePlayer) return self.shuttlePlayer;
+    AVAudioPlayer *player = [self suppliedPlayerForBaseName:@"so_shuttle_launch.mp3" parts:2];
+    if (!player) return nil;
+    player.delegate = self;
     self.shuttlePlayer = player;
     return player;
 }
@@ -858,23 +924,8 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 // if it is ever missing those still carry the win on their own.
 - (AVAudioPlayer *)rocketLaunchPlayerLoaded {
     if (self.rocketLaunchPlayer) return self.rocketLaunchPlayer;
-    NSMutableString *b64 = [NSMutableString string];
-    for (NSInteger part = 1; part <= 3; part++) {
-        NSString *file = [NSString stringWithFormat:@"so_rocket_launch.mp3.b64.part%ld", (long)part];
-        NSURL *partURL = [NSBundle.mainBundle URLForResource:file withExtension:nil subdirectory:@"sounds"]
-            ?: [NSBundle.mainBundle URLForResource:file withExtension:nil];
-        NSString *chunk = partURL ? [NSString stringWithContentsOfURL:partURL
-            encoding:NSUTF8StringEncoding error:nil] : nil;
-        if (!chunk) return nil;
-        [b64 appendString:chunk];
-    }
-    NSData *data = [[NSData alloc] initWithBase64EncodedString:b64
-        options:NSDataBase64DecodingIgnoreUnknownCharacters];
-    AVAudioPlayer *player = data ? [[AVAudioPlayer alloc] initWithData:data error:nil] : nil;
+    AVAudioPlayer *player = [self suppliedPlayerForBaseName:@"so_rocket_launch.mp3" parts:3];
     if (!player) return nil;
-    player.numberOfLoops = 0;
-    player.volume = 1.0;
-    [player prepareToPlay];
     self.rocketLaunchPlayer = player;
     return player;
 }
@@ -940,23 +991,8 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 // if it is ever missing those still carry the win on their own.
 - (AVAudioPlayer *)moonHitPlayerLoaded {
     if (self.moonHitPlayer) return self.moonHitPlayer;
-    NSMutableString *b64 = [NSMutableString string];
-    for (NSInteger part = 1; part <= 3; part++) {
-        NSString *file = [NSString stringWithFormat:@"so_moon_hit.mp3.b64.part%ld", (long)part];
-        NSURL *partURL = [NSBundle.mainBundle URLForResource:file withExtension:nil subdirectory:@"sounds"]
-            ?: [NSBundle.mainBundle URLForResource:file withExtension:nil];
-        NSString *chunk = partURL ? [NSString stringWithContentsOfURL:partURL
-            encoding:NSUTF8StringEncoding error:nil] : nil;
-        if (!chunk) return nil;
-        [b64 appendString:chunk];
-    }
-    NSData *data = [[NSData alloc] initWithBase64EncodedString:b64
-        options:NSDataBase64DecodingIgnoreUnknownCharacters];
-    AVAudioPlayer *player = data ? [[AVAudioPlayer alloc] initWithData:data error:nil] : nil;
+    AVAudioPlayer *player = [self suppliedPlayerForBaseName:@"so_moon_hit.mp3" parts:3];
     if (!player) return nil;
-    player.numberOfLoops = 0;
-    player.volume = 1.0;
-    [player prepareToPlay];
     self.moonHitPlayer = player;
     return player;
 }
@@ -1001,6 +1037,117 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
         [self scheduleMoonHitEndCheck];
     } else {
         self.moonHitDucking = NO;
+        [self applyThemeVolume];
+    }
+}
+
+// The supplied short moon recording ("one small step") rides as base64
+// text in one part (so_moon_short.m4a.b64.part1, the AAC recording
+// exactly as supplied, untrimmed and at its original pitch and level)
+// and decodes on first use through the shared loader above. Its own
+// player means it never cuts off the long moon, rocket, shuttle or
+// satellite recordings, and none of them cuts it off. No synthesized
+// fallback: it layers over the win sounds.
+- (AVAudioPlayer *)moonShortPlayerLoaded {
+    if (self.moonShortPlayer) return self.moonShortPlayer;
+    AVAudioPlayer *player = [self suppliedPlayerForBaseName:@"so_moon_short.m4a" parts:1];
+    if (!player) return nil;
+    self.moonShortPlayer = player;
+    return player;
+}
+
+/// End found by checking back when it should be over, like the long
+/// moon recording; the generation guards against a retrigger, a mute
+/// or a shutdown landing in between.
+- (void)scheduleMoonShortEndCheck {
+    AVAudioPlayer *player = self.moonShortPlayer;
+    if (!player) return;
+    NSUInteger generation = self.moonShortGeneration;
+    NSTimeInterval remaining = MAX(0.05, player.duration - player.currentTime + 0.05);
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(remaining * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || generation != self.moonShortGeneration) return;
+        if (self.muted || self.moonShortPausedByBackground) return;
+        if (self.moonShortPlayer.isPlaying) { [self scheduleMoonShortEndCheck]; return; }
+        self.moonShortDucking = NO;
+        [self applyThemeVolume];
+    });
+}
+
+- (void)playMoonShort {
+    if (self.muted) return;
+    AVAudioPlayer *player = [self moonShortPlayerLoaded];
+    if (!player) return;
+    self.moonShortGeneration++;
+    self.moonShortPausedByBackground = NO;
+    self.moonShortDucking = YES;
+    [self applyThemeVolume];
+    // A short moon over one still playing restarts it from the top
+    // instead of layering a second one over itself. A spin with no
+    // moon line leaves it playing, and a five-moon spin plays the long
+    // recording over whatever is left of this one.
+    player.currentTime = 0;
+    if ([player play]) {
+        [self scheduleMoonShortEndCheck];
+    } else {
+        self.moonShortDucking = NO;
+        [self applyThemeVolume];
+    }
+}
+
+// The supplied satellite radio recording rides as base64 text in two
+// parts (so_satellite_radio.mp3.b64.part1/2, exactly as supplied,
+// untrimmed and at its original pitch and level) and decodes on first
+// use through the shared loader above. Its own player means it
+// coexists with the rocket, moon and shuttle recordings: none of
+// them stops another, only a satellite retrigger restarts this one.
+// No synthesized fallback: it layers over the win sounds.
+- (AVAudioPlayer *)satellitePlayerLoaded {
+    if (self.satellitePlayer) return self.satellitePlayer;
+    AVAudioPlayer *player = [self suppliedPlayerForBaseName:@"so_satellite_radio.mp3" parts:2];
+    if (!player) return nil;
+    self.satellitePlayer = player;
+    return player;
+}
+
+/// End found by checking back when it should be over, like the rocket
+/// recording; the generation guards against a retrigger, a mute or a
+/// shutdown landing in between.
+- (void)scheduleSatelliteEndCheck {
+    AVAudioPlayer *player = self.satellitePlayer;
+    if (!player) return;
+    NSUInteger generation = self.satelliteGeneration;
+    NSTimeInterval remaining = MAX(0.05, player.duration - player.currentTime + 0.05);
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(remaining * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || generation != self.satelliteGeneration) return;
+        if (self.muted || self.satellitePausedByBackground) return;
+        if (self.satellitePlayer.isPlaying) { [self scheduleSatelliteEndCheck]; return; }
+        self.satelliteDucking = NO;
+        [self applyThemeVolume];
+    });
+}
+
+- (void)playSatelliteRadio {
+    if (self.muted) return;
+    AVAudioPlayer *player = [self satellitePlayerLoaded];
+    if (!player) return;
+    self.satelliteGeneration++;
+    self.satellitePausedByBackground = NO;
+    self.satelliteDucking = YES;
+    [self applyThemeVolume];
+    // A satellite win over one still playing restarts it from the top
+    // instead of layering a second one over itself. A spin with no
+    // satellite line leaves it playing.
+    player.currentTime = 0;
+    if ([player play]) {
+        [self scheduleSatelliteEndCheck];
+    } else {
+        self.satelliteDucking = NO;
         [self applyThemeVolume];
     }
 }
