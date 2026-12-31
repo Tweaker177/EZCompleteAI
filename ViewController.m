@@ -12705,14 +12705,18 @@ static NSString *const kEZMusicVideoPromptSuffix =
         [EZMusicVideoRenderer renderWithTimeline:timeline audioURL:audioURL
             transition:transition maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
             outputDirectory:EZPhotoGalleryDirectory() title:title artist:artist
-            watermarkEnabled:![EZEntitlementManager shared].watermarkRemovalEnabled
+            watermarkEnabled:!([inputLog[@"remove_watermark"] respondsToSelector:@selector(boolValue)] &&
+                [inputLog[@"remove_watermark"] boolValue] &&
+                [EZEntitlementManager shared].canRemoveWatermark)
             completion:renderCompletion];
     } else {
         [EZMusicVideoRenderer renderWithSourcePaths:sources audioURL:audioURL
             transition:transition secondsPerImage:secondsPerImage
             maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
             outputDirectory:EZPhotoGalleryDirectory() title:title artist:artist
-            watermarkEnabled:![EZEntitlementManager shared].watermarkRemovalEnabled
+            watermarkEnabled:!([inputLog[@"remove_watermark"] respondsToSelector:@selector(boolValue)] &&
+                [inputLog[@"remove_watermark"] boolValue] &&
+                [EZEntitlementManager shared].canRemoveWatermark)
             completion:renderCompletion];
     }
 }
@@ -14816,7 +14820,9 @@ static NSString *const kEZMusicVideoPromptSuffix =
                 maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
                 outputDirectory:EZPhotoGalleryDirectory()
                 title:title artist:artist
-                watermarkEnabled:![EZEntitlementManager shared].watermarkRemovalEnabled
+                watermarkEnabled:!([sourceLog[@"remove_watermark"] respondsToSelector:@selector(boolValue)] &&
+                    [sourceLog[@"remove_watermark"] boolValue] &&
+                    [EZEntitlementManager shared].canRemoveWatermark)
                 completion:^(NSURL *videoURL, NSError *error) {
                 __strong typeof(weakSelf) deliverSelf = weakSelf;
                 if (!deliverSelf) return;
