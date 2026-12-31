@@ -546,6 +546,19 @@
                 } else {
                     status = NSLocalizedString(@"EZAudioEditor.WebMConvertFailed", nil);
                 }
+                // Show the converter's diagnostic (codec, packet,
+                // OSStatus) with the message: a bare "could not
+                // convert" gives nobody anything to act on.
+                NSString *diagnostic =
+                    [error.userInfo[EZWebMConverterDiagnosticKey]
+                        isKindOfClass:NSString.class]
+                        ? error.userInfo[EZWebMConverterDiagnosticKey] : nil;
+                if (diagnostic.length &&
+                    error.code != EZWebMConverterErrorCancelled) {
+                    status = [NSString stringWithFormat:
+                        NSLocalizedString(@"EZAudioEditor.WebMConvertFailedDetail", nil),
+                        status, diagnostic];
+                }
                 [self finishVideoImportWithStatus:status];
                 return;
             }

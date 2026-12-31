@@ -2940,6 +2940,7 @@
 "EZAudioEditor.WebMNoAudio" = "ไฟล์ WebM นั้นไม่มีแทร็กเสียง";
 "EZAudioEditor.WebMNotWebM" = "ไฟล์นั้นไม่ใช่ไฟล์ WebM";
 "EZAudioEditor.WebMConvertFailed" = "ไม่สามารถแปลงไฟล์ WebM นั้นได้";
+"EZAudioEditor.WebMConvertFailedDetail" = "%@ (%@)";
 
 "EZTTSEdit.NoiseRemoval" = "การลดเสียงรบกวน";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "เลือกเสียงที่มีแต่เสียงรบกวนแล้วจับตัวอย่าง";

@@ -2940,6 +2940,7 @@
 "EZAudioEditor.WebMNoAudio" = "इस WebM फ़ाइल में कोई ऑडियो ट्रैक नहीं है।";
 "EZAudioEditor.WebMNotWebM" = "यह फ़ाइल WebM फ़ाइल नहीं है।";
 "EZAudioEditor.WebMConvertFailed" = "इस WebM फ़ाइल को बदला नहीं जा सका।";
+"EZAudioEditor.WebMConvertFailedDetail" = "%@ (%@)";
 
 "EZTTSEdit.NoiseRemoval" = "शोर हटाना";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "केवल शोर वाला ऑडियो चुनकर कैप्चर करें।";

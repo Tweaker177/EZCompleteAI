@@ -2955,6 +2955,7 @@
 "EZAudioEditor.WebMNoAudio" = "이 WebM 파일에는 오디오 트랙이 없습니다.";
 "EZAudioEditor.WebMNotWebM" = "이 파일은 WebM 파일이 아닙니다.";
 "EZAudioEditor.WebMConvertFailed" = "이 WebM 파일을 변환할 수 없습니다.";
+"EZAudioEditor.WebMConvertFailedDetail" = "%@ (%@)";
 
 "EZTTSEdit.NoiseRemoval" = "노이즈 제거";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "노이즈만 있는 부분을 선택해 캡처하세요.";

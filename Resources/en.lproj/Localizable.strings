@@ -2956,6 +2956,7 @@
 "EZAudioEditor.WebMNoAudio" = "That WebM file has no audio track.";
 "EZAudioEditor.WebMNotWebM" = "That file is not a WebM file.";
 "EZAudioEditor.WebMConvertFailed" = "Could not convert that WebM file.";
+"EZAudioEditor.WebMConvertFailedDetail" = "%@ (%@)";
 
 "EZTTSEdit.NoiseRemoval" = "NOISE REMOVAL";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Select noise-only audio, then capture it.";

@@ -2940,6 +2940,7 @@
 "EZAudioEditor.WebMNoAudio" = "Questo file WebM non ha una traccia audio.";
 "EZAudioEditor.WebMNotWebM" = "Questo file non è un file WebM.";
 "EZAudioEditor.WebMConvertFailed" = "Impossibile convertire questo file WebM.";
+"EZAudioEditor.WebMConvertFailedDetail" = "%@ (%@)";
 
 "EZTTSEdit.NoiseRemoval" = "RIDUZIONE DEL RUMORE";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Seleziona audio con solo rumore e catturalo.";

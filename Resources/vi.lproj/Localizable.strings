@@ -2940,6 +2940,7 @@
 "EZAudioEditor.WebMNoAudio" = "Tệp WebM đó không có bản âm thanh.";
 "EZAudioEditor.WebMNotWebM" = "Tệp đó không phải tệp WebM.";
 "EZAudioEditor.WebMConvertFailed" = "Không thể chuyển tệp WebM đó.";
+"EZAudioEditor.WebMConvertFailedDetail" = "%@ (%@)";
 
 "EZTTSEdit.NoiseRemoval" = "KHỬ NHIỄU";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Chọn đoạn chỉ có nhiễu rồi ghi lại.";
