@@ -20,6 +20,13 @@
 #import "EZSupabaseConfig.h"
 #import "helpers.h"
 
+// Cooperative render cancellation (chat Stop button). One render runs
+// at a time in practice; the flag is reset when a render starts, the
+// frame loop checks it per frame, and a running export is cancelled
+// through the retained session below.
+static volatile BOOL EZMusicVideoRenderCancelRequested = NO;
+static AVAssetExportSession *EZMusicVideoCurrentExporter = nil;
+
 static NSError *EZMusicVideoError(NSString *message) {
     return [NSError errorWithDomain:@"EZMusicVideoRenderer" code:1 userInfo:@{
         NSLocalizedDescriptionKey: message.length ? message
@@ -820,6 +827,15 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                         completion:completion];
 }
 
++ (void)cancelCurrentRender {
+    EZMusicVideoRenderCancelRequested = YES;
+    AVAssetExportSession *exporter = EZMusicVideoCurrentExporter;
+    if (exporter.status == AVAssetExportSessionStatusExporting ||
+        exporter.status == AVAssetExportSessionStatusWaiting) {
+        [exporter cancelExport];
+    }
+}
+
 + (BOOL)imagePathLikelyHasVisibleText:(NSString *)path {
     if (!path.length) return NO;
     NSString *name = path.lastPathComponent.lowercaseString;
@@ -866,6 +882,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                           artist:(NSString *)artist
                       completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
     if (!completion) return;
+    EZMusicVideoRenderCancelRequested = NO;
     if (!audioURL || !paths.count || !outputDirectory.length) {
         completion(nil, EZMusicVideoError(NSLocalizedString(@"EZGallery.CouldNotRenderTheSelectedMedia", nil)));
         return;
@@ -1484,7 +1501,12 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             NSInteger totalFrames = MAX(1, (NSInteger)ceil(seconds * fps));
             BOOL appendFailed = NO;
             NSUInteger writtenFrames = 0;
+            BOOL renderCancelled = NO;
             for (NSInteger frameIndex = 0; frameIndex < totalFrames; frameIndex++) {
+                if (EZMusicVideoRenderCancelRequested) {
+                    renderCancelled = YES;
+                    break;
+                }
                 Float64 timeline = frameIndex / (Float64)fps;
                 // Never cycle: past the planned timeline the last
                 // visual holds (its duration was stretched to the
@@ -1566,6 +1588,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 CGImageRelease(image);
                 NSTimeInterval stallStart = [NSDate date].timeIntervalSince1970;
                 while (!input.readyForMoreMediaData && writer.status == AVAssetWriterStatusWriting) {
+                    if (EZMusicVideoRenderCancelRequested) {
+                        appendFailed = YES;
+                        break;
+                    }
                     if ([NSDate date].timeIntervalSince1970 - stallStart > 60.0) {
                         appendFailed = YES;
                         break;
@@ -1588,6 +1614,15 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
             CGColorSpaceRelease(renderColorSpace);
             for (NSValue *cached in stillCache.allValues) {
                 CGImageRelease((CGImageRef)[cached pointerValue]);
+            }
+            if (renderCancelled || EZMusicVideoRenderCancelRequested) {
+                [writer cancelWriting];
+                [[NSFileManager defaultManager] removeItemAtURL:tempURL error:nil];
+                finish(nil, [NSError errorWithDomain:@"EZMusicVideoRenderer"
+                                                 code:EZMusicVideoRenderCancelledCode
+                                             userInfo:@{NSLocalizedDescriptionKey:
+                                                 NSLocalizedString(@"EZChat.Stopped", nil)}]);
+                return;
             }
             if (appendFailed || writtenFrames == 0) {
                 [writer cancelWriting];
@@ -1658,6 +1693,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                                                        , @[tempURL, finalURL]);
                         return;
                     }
+                    EZMusicVideoCurrentExporter = exporter;
                     exporter.outputURL = finalURL;
                     exporter.outputFileType = AVFileTypeMPEG4;
                     exporter.shouldOptimizeForNetworkUse = YES;
@@ -1674,6 +1710,19 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                         }
                     });
                     [exporter exportAsynchronouslyWithCompletionHandler:^{
+                        if (EZMusicVideoCurrentExporter == exporter) {
+                            EZMusicVideoCurrentExporter = nil;
+                        }
+                        if (EZMusicVideoRenderCancelRequested &&
+                            exporter.status != AVAssetExportSessionStatusCompleted) {
+                            [[NSFileManager defaultManager] removeItemAtURL:tempURL error:nil];
+                            [[NSFileManager defaultManager] removeItemAtURL:finalURL error:nil];
+                            finish(nil, [NSError errorWithDomain:@"EZMusicVideoRenderer"
+                                                             code:EZMusicVideoRenderCancelledCode
+                                                         userInfo:@{NSLocalizedDescriptionKey:
+                                                             NSLocalizedString(@"EZChat.Stopped", nil)}]);
+                            return;
+                        }
                         if (exporter.status == AVAssetExportSessionStatusCompleted) {
                             [[NSFileManager defaultManager] removeItemAtURL:tempURL error:nil];
                             finish(finalURL, nil);

@@ -12,6 +12,9 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// NSError code (domain EZMusicVideoRenderer) for a user-cancelled render.
+static const NSInteger EZMusicVideoRenderCancelledCode = -7001;
+
 typedef NS_ENUM(NSInteger, EZMusicVideoTransition) {
     EZMusicVideoTransitionAuto = 0,   // cycle blend/cube/flip/curl per source
     EZMusicVideoTransitionBlend,
@@ -88,6 +91,13 @@ typedef NS_ENUM(NSInteger, EZMusicVideoTransition) {
 /// in a frame reads as another release's title. Unanalyzed images
 /// return NO (unknown), so callers still rely on selection rules.
 + (BOOL)imagePathLikelyHasVisibleText:(NSString *)path;
+
+/// Cooperatively cancels the render in flight, if any: the frame loop
+/// stops at the next frame and a running export is cancelled. The
+/// completion still fires once, with an error whose code is
+/// EZMusicVideoRenderCancelledCode. A render started after the cancel
+/// is unaffected.
++ (void)cancelCurrentRender;
 
 /// Silent WAV of the given length, for the generate-music first pass
 /// (render visuals over silence, send to video-to-music, re-render).

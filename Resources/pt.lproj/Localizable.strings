@@ -516,6 +516,8 @@
 "EZMusic.Toast.Remix" = "Remix carregado — ajuste o que quiser e toque em Gerar";
 "EZMusic.Toast.RenameFailed" = "Não foi possível renomear. Tente novamente.";
 "EZChat.Paywall.Title" = "Compra necessária";
+"EZChat.Stop" = "Parar";
+"EZChat.Stopped" = "[Sistema: Parado. Os resultados parciais acima foram mantidos — diga como corrigir.]";
 "EZChat.Paywall.PaidModelMessage" = "%@ é um modelo pago. Faça uma compra para desbloqueá-lo e volte a esta conversa.";
 "EZChat.Paywall.VideoMessage" = "Perguntas sobre vídeos são respondidas pelo GPT-6.3 Astra. Faça uma compra para desbloqueá-lo e depois envie sua pergunta — seu vídeo continua anexado.";
 "EZChat.SongPaywall.Message" = "Você já criou sua música gratuita. Faça qualquer compra para continuar criando músicas e peça novamente.";
