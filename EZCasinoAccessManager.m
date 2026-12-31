@@ -85,7 +85,9 @@ static NSMutableArray<void (^)(BOOL)> *EZCasinoPendingCompletions = nil;
 // Presenter for each pending completion, parallel to the completions
 // array. Retained for the length of the check so identity comparison
 // cannot be fooled by a deallocated presenter's address being reused.
-static NSMutableArray<UIViewController *> *EZCasinoPendingPresenters = nil;
+// Entries are presenters, or NSNull for a nil presenter, so a nil
+// presenter is recorded and deduped like any other.
+static NSMutableArray<id> *EZCasinoPendingPresenters = nil;
 static __weak UIViewController *EZCasinoPendingPresenter = nil;
 static __weak UIView *EZCasinoCheckingView = nil;
 
@@ -166,16 +168,17 @@ static __weak UIView *EZCasinoCheckingView = nil;
             // one performs the entry, and a duplicate would push a
             // second copy of the destination on top of it. A
             // different presenter still queues and fires normally.
-            for (UIViewController *pending in EZCasinoPendingPresenters) {
-                if (pending == presenter) return;
+            id presenterKey = presenter ?: NSNull.null;
+            for (id pending in EZCasinoPendingPresenters) {
+                if (pending == presenterKey) return;
             }
             [EZCasinoPendingCompletions addObject:[completion copy]];
-            if (presenter) [EZCasinoPendingPresenters addObject:presenter];
+            [EZCasinoPendingPresenters addObject:presenterKey];
             return;
         }
         EZCasinoPendingCompletions = [NSMutableArray arrayWithObject:[completion copy]];
         EZCasinoPendingPresenters = [NSMutableArray array];
-        if (presenter) [EZCasinoPendingPresenters addObject:presenter];
+        [EZCasinoPendingPresenters addObject:presenter ?: NSNull.null];
         EZCasinoPendingPresenter = presenter;
         [self showCheckingFromPresenter:presenter];
         [self performCheckRetried:NO];

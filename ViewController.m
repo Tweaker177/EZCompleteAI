@@ -657,6 +657,16 @@
 #import <CommonCrypto/CommonDigest.h>
 
 NSNotificationName const EZAttachExternalDocumentToChat = @"EZAttachExternalDocumentToChat";
+
+// helpers.m: appends one entry to a thread's saved chatContext with
+// the load-modify-write serialized on the file-write queue. A
+// present-but-unloadable thread file is left untouched and a
+// thread deleted this session is not recreated; only a genuinely
+// absent file is recreated, titled with fallbackTitle when given.
+void EZThreadAppendChatContextEntry(NSString *threadID,
+                                    NSDictionary *entry,
+                                    NSString * _Nullable fallbackTitle);
+
 static NSString *const kPendingExternalDocumentPath = @"EZPendingExternalDocumentPath";
 static NSString *const kPendingExternalImageAskPath = @"EZPendingExternalImageAskPath";
 static NSString *const kElevenLabsTTSModelID = @"eleven_v4";
@@ -1299,6 +1309,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, assign) BOOL ez_musicVideoContextOnly;
 @property (nonatomic, assign) NSInteger ez_musicVideoContextStartIndex;
 @property (nonatomic) NSInteger ezVideoAttachGeneration; // stale compression completions are ignored
+@property (nonatomic, assign) BOOL ezVideoAttachInFlight; // copy/compression running: send waits for the video
 @property (nonatomic, assign) BOOL ezMusicVideoEditInFlight; // one model scene edit at a time: generation/render are paid
 @property (nonatomic, strong) NSString      *lastImagePrompt;      // last DALL-E prompt (for follow-ups)
 // @property (nonatomic, strong) NSString      *lastVideoPrompt;      // last Sora prompt (for memory indexing)
@@ -1503,6 +1514,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                                  request:(NSDictionary *)request
                                 threadID:(NSString *)threadID;
 - (NSString *)ez_musicVideoLogPath:(NSString *)absolutePath;
+- (NSString *)ez_musicVideoAbsolutePathForLogPath:(NSString *)logPath;
 - (NSString *)ez_musicVideoInputLogText:(id)inputLog;
 - (NSDictionary *)ez_musicVideoRestoredInputLog:(id)inputLog;
 - (void)ez_generateMusicVideoImagesWithPrompts:(NSArray<NSString *> *)prompts
@@ -2283,6 +2295,13 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     self.ez_turnMusicVideoLyrics = nil;
     self.ez_musicVideoContextOnly = NO;
     self.ez_musicVideoContextStartIndex = NSNotFound;
+    // No video attach crosses threads: a copy/compression still in
+    // flight for the outgoing thread is abandoned (its completion
+    // sees the bumped generation and deletes its temp copy), and a
+    // finished-but-unsent video does not ride into this thread.
+    self.ezVideoAttachGeneration++;
+    self.ezVideoAttachInFlight = NO;
+    self.pendingVideoPath = nil;
 
     [self ez_refreshModelButtonTitle];
 
@@ -2314,9 +2333,19 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                     ? msg[@"video_path"]
                     : ([msg[@"path"] isKindOfClass:[NSString class]]
                         ? msg[@"path"] : @""));
-            NSString *videoPath = EZAttachmentPath(storedVideoPath) ?: storedVideoPath;
-            if (![msg[@"isError"] boolValue]) {
-                NSString *restoredTitle = msg[@"title"] ?: NSLocalizedString(@"EZMusicVideo.Title", nil);
+            // The persisted path is Documents-relative: resolve that
+            // exact location first, so a same-basename file in the
+            // attachment/gallery roots cannot claim the card. The
+            // basename search is only the fallback for a file that
+            // was moved after the event was recorded.
+            NSString *videoPath =
+                [self ez_musicVideoAbsolutePathForLogPath:storedVideoPath] ?:
+                EZAttachmentPath(storedVideoPath) ?: storedVideoPath;
+            BOOL restoredIsError = [msg[@"isError"] isKindOfClass:[NSNumber class]] &&
+                [msg[@"isError"] boolValue];
+            if (!restoredIsError) {
+                NSString *restoredTitle = [msg[@"title"] isKindOfClass:[NSString class]]
+                    ? msg[@"title"] : NSLocalizedString(@"EZMusicVideo.Title", nil);
                 NSString *restoredArtist = [msg[@"artist"] isKindOfClass:[NSString class]]
                     ? msg[@"artist"] : @"";
                 if (restoredArtist.length &&
@@ -2330,8 +2359,12 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                     @"artist": restoredArtist,
                     @"inputLog": [self ez_musicVideoRestoredInputLog:msg[@"inputLog"]],
                     @"videoPath": videoPath ?: @"",
-                    @"durationSeconds": msg[@"durationSeconds"] ?: @0,
-                    @"timestamp": msg[@"timestamp"] ?: NSLocalizedString(@".TimeUnavailable", nil),
+                    @"durationSeconds": [msg[@"durationSeconds"]
+                        isKindOfClass:[NSNumber class]]
+                        ? msg[@"durationSeconds"] : @0,
+                    @"timestamp": [msg[@"timestamp"] isKindOfClass:[NSString class]]
+                        ? msg[@"timestamp"]
+                        : NSLocalizedString(@".TimeUnavailable", nil),
                 }];
             }
             continue;
@@ -3934,6 +3967,9 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     p.delegate = self; [self presentViewController:p animated:YES completion:nil];
 }
 - (void)ez_finishAttachVideoData:(NSData *)data name:(NSString *)name {
+    // Every exit here is a resolved attach (attached, too large, or
+    // unreadable), so the send hold lifts whichever one it is.
+    self.ezVideoAttachInFlight = NO;
     if (!data.length) { [self appendToChat:NSLocalizedString(@"EZAttachMenu.VideoCouldNotRead", nil)]; return; }
     if (data.length > 25 * 1024 * 1024) {
         [self appendToChat:NSLocalizedString(@"EZAttachMenu.VideoTooLarge25Mb", nil)];
@@ -4017,6 +4053,12 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         [NSString stringWithFormat:@"%@-%@", NSUUID.UUID.UUIDString,
             path.lastPathComponent ?: @"video.mp4"]];
     NSInteger generation = ++self.ezVideoAttachGeneration;
+    self.ezVideoAttachInFlight = YES;
+    // The copy belongs to the thread it was started in: switching
+    // threads while it runs abandons it (the restore/reset also
+    // bumps the generation) instead of attaching the video to
+    // whichever thread happens to be open when it lands.
+    NSString *originThreadID = self.activeThread.threadID;
     [self appendToChat:NSLocalizedString(
         @"EZAttachMenu.CopyingVideo", nil)];
     // Copy off the main thread: a gallery video can be hundreds of
@@ -4027,14 +4069,25 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
             copyItemAtPath:path toPath:tmp error:nil];
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            if (generation != strongSelf.ezVideoAttachGeneration) {
-                // A newer attachment superseded this copy.
+            if (!strongSelf) {
+                [[NSFileManager defaultManager]
+                    removeItemAtPath:tmp error:nil];
+                return;
+            }
+            if (generation != strongSelf.ezVideoAttachGeneration ||
+                ![strongSelf.activeThread.threadID
+                    isEqualToString:originThreadID]) {
+                // Superseded, or its thread is no longer open. The
+                // in-flight flag belongs to the newer attach (or
+                // was cleared by the switch), so leave it alone.
                 [[NSFileManager defaultManager]
                     removeItemAtPath:tmp error:nil];
                 return;
             }
             if (!copied) {
+                strongSelf.ezVideoAttachInFlight = NO;
+                [[NSFileManager defaultManager]
+                    removeItemAtPath:tmp error:nil];
                 [strongSelf appendToChat:NSLocalizedString(
                     @"EZAttachMenu.VideoCouldNotRead", nil)];
                 return;
@@ -4061,7 +4114,9 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     unsigned long long fileSize = sizeValue.unsignedLongLongValue;
     NSString *name = fileURL.lastPathComponent ?: @"video.mp4";
     NSInteger generation = ++self.ezVideoAttachGeneration;
+    self.ezVideoAttachInFlight = YES;
     if (!fileSize) {
+        self.ezVideoAttachInFlight = NO;
         [[NSFileManager defaultManager] removeItemAtURL:fileURL error:nil];
         [self appendToChat:NSLocalizedString(@"EZAttachMenu.VideoCouldNotRead", nil)];
         return;
@@ -4155,14 +4210,45 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     for (PHPickerResult *r in results) {
         NSItemProvider *pv = r.itemProvider;
         if ([pv hasItemConformingToTypeIdentifier:UTTypeMovie.identifier]) {
+            // The load/copy is async: remember which thread asked,
+            // so a switch mid-copy cannot attach into the new one.
+            NSString *originThreadID = self.activeThread.threadID;
+            NSInteger generation = ++self.ezVideoAttachGeneration;
+            self.ezVideoAttachInFlight = YES;
+            __weak typeof(self) weakSelf = self;
             [pv loadFileRepresentationForTypeIdentifier:UTTypeMovie.identifier completionHandler:^(NSURL *url, NSError *e) {
-                if (!url) { dispatch_async(dispatch_get_main_queue(), ^{ [self appendToChat:@"[Error: Could not load video]"]; }); return; }
+                if (!url) {
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        __strong typeof(weakSelf) strongSelf = weakSelf;
+                        if (strongSelf &&
+                            generation == strongSelf.ezVideoAttachGeneration) {
+                            strongSelf.ezVideoAttachInFlight = NO;
+                            [strongSelf appendToChat:@"[Error: Could not load video]"];
+                        }
+                    });
+                    return;
+                }
                 NSString *tmp = [NSTemporaryDirectory() stringByAppendingPathComponent:
                     [NSString stringWithFormat:@"%@-%@", NSUUID.UUID.UUIDString, url.lastPathComponent ?: @"video.mp4"]];
                 NSError *ce; [[NSFileManager defaultManager] copyItemAtURL:url toURL:[NSURL fileURLWithPath:tmp] error:&ce];
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    if (ce) { [self appendToChat:@"[Error: Could not copy video]"]; return; }
-                    [self attachVideo:[NSURL fileURLWithPath:tmp]];
+                    __strong typeof(weakSelf) strongSelf = weakSelf;
+                    if (!strongSelf ||
+                        generation != strongSelf.ezVideoAttachGeneration ||
+                        ![strongSelf.activeThread.threadID
+                            isEqualToString:originThreadID]) {
+                        [[NSFileManager defaultManager]
+                            removeItemAtPath:tmp error:nil];
+                        return;
+                    }
+                    if (ce) {
+                        strongSelf.ezVideoAttachInFlight = NO;
+                        [[NSFileManager defaultManager]
+                            removeItemAtPath:tmp error:nil];
+                        [strongSelf appendToChat:@"[Error: Could not copy video]"];
+                        return;
+                    }
+                    [strongSelf attachVideo:[NSURL fileURLWithPath:tmp]];
                 });
             }];
             continue;
@@ -5174,6 +5260,15 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 
 - (void)handleSend {
     if (!self.sendButton.enabled || self.messageTextField.text.length == 0) return;
+    // A video is still copying/compressing for this message:
+    // sending now would send the question without the video the
+    // user just attached. Hold the send (the text stays put) and
+    // say so with the same copying line the attach already showed.
+    if (self.ezVideoAttachInFlight) {
+        [self appendToChat:NSLocalizedString(
+            @"EZAttachMenu.CopyingVideo", nil)];
+        return;
+    }
     if (![self selectedModelRequiresPurchase] && !self.pendingVideoPath.length) {
         [self handleSendAfterModelPurchaseGate];
         return;
@@ -8492,8 +8587,10 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
                 [result addObject:@{@"role": @"assistant",
                                     @"content": [self ez_chatMusicSummaryForEvent:msg]}];
             } else if ([msg[@"role"] isEqualToString:@"_ui_musicvideo"]) {
-                BOOL failed = [msg[@"isError"] boolValue];
-                NSString *logText = [self ez_musicVideoInputLogText:msg[@"inputLog"]];
+                BOOL failed = [msg[@"isError"] isKindOfClass:[NSNumber class]] &&
+                    [msg[@"isError"] boolValue];
+                NSString *logText = [self ez_musicVideoInputLogText:
+                    [self ez_musicVideoRestoredInputLog:msg[@"inputLog"]]];
                 NSString *summary = failed
                     ? [NSString stringWithFormat:@"Music video creation failed. Error: %@",
                         msg[@"errorText"] ?: @"unknown"]
@@ -8978,6 +9075,11 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     self.ez_turnMusicVideoLyrics = nil;
     self.ez_musicVideoContextOnly = NO;
     self.ez_musicVideoContextStartIndex = NSNotFound;
+    // Abandon any in-flight/pending video attach with the thread
+    // it belonged to, exactly as a thread restore does.
+    self.ezVideoAttachGeneration++;
+    self.ezVideoAttachInFlight = NO;
+    self.pendingVideoPath = nil;
     self.ez_turnAudioPath = nil;
     self.ez_turnAudioName = nil;
     self.ez_turnImagePaths = nil;
@@ -11800,8 +11902,10 @@ static NSString *const kEZMusicVideoPromptSuffix =
             stringByAppendingString:@"/"]]) {
         return nil;
     }
-    return [[NSFileManager defaultManager] fileExistsAtPath:absolute]
-        ? absolute : nil;
+    BOOL isDirectory = NO;
+    BOOL exists = [[NSFileManager defaultManager]
+        fileExistsAtPath:absolute isDirectory:&isDirectory];
+    return exists && !isDirectory ? absolute : nil;
 }
 
 /// Still reference photos named in a persisted input log, resolved
@@ -12037,26 +12141,20 @@ static NSString *const kEZMusicVideoPromptSuffix =
         [self ez_indexCompletedMusicVideoEvent:event threadID:threadID];
         return;
     }
-    EZChatThread *originalThread = threadID.length > 0 ? EZThreadLoad(threadID) : nil;
-    if (!originalThread) {
-        // The originating thread file is gone or was never written
-        // (switched away before its first save, app killed mid-turn):
-        // recreate it holding this event rather than dropping the
-        // finished video and its scene log on the floor.
-        if (!threadID.length) return;
-        originalThread = [[EZChatThread alloc] init];
-        originalThread.threadID = threadID;
-        NSString *eventTitle = [event[@"title"] isKindOfClass:[NSString class]]
-            ? event[@"title"] : @"";
-        if (eventTitle.length) {
-            originalThread.title = eventTitle;
-            originalThread.displayText = eventTitle;
-        }
-    }
-    NSMutableArray *context = [originalThread.chatContext mutableCopy] ?: [NSMutableArray array];
-    [context addObject:[self ez_musicVideoPersistedEvent:event]];
-    originalThread.chatContext = [context copy];
-    EZThreadSave(originalThread, nil);
+    // The user is in a different chat now. Append to the saved
+    // thread on the file-write queue: a save still queued for that
+    // thread lands first and is what gets loaded, a file that
+    // exists but cannot be loaded is never overwritten with a
+    // blank one-event thread, and a thread deleted while the
+    // video rendered is not resurrected. Only a thread that was
+    // never written (switched away before its first save) is
+    // recreated holding this event, titled after it.
+    if (!threadID.length) return;
+    NSString *eventTitle = [event[@"title"] isKindOfClass:[NSString class]]
+        ? event[@"title"] : @"";
+    EZThreadAppendChatContextEntry(threadID,
+        [self ez_musicVideoPersistedEvent:event],
+        eventTitle.length ? eventTitle : nil);
     [self ez_indexCompletedMusicVideoEvent:event threadID:threadID];
 }
 
@@ -14143,10 +14241,19 @@ static NSString *const kEZMusicVideoPromptSuffix =
     // One model scene edit at a time: generation and re-render are
     // paid/slow, and a second concurrent request would pay twice
     // and race the first edit's delivered log. The flag clears in
-    // the fail block, the opt-out line, and on delivery below.
+    // the fail block and on delivery below.
     if (self.ezMusicVideoEditInFlight) {
-        [self appendToChat:NSLocalizedString(
-            @"EZMusicVideo.EditAlreadyWorking", nil)];
+        // Deliver the refusal as a failed music-video event, like
+        // every other edit failure, so the model learns the edit
+        // did not happen instead of assuming it did. The in-flight
+        // flag belongs to the edit already running and must stay
+        // set until that edit delivers or fails.
+        [self ez_failMusicVideoWithMessage:NSLocalizedString(
+                @"EZMusicVideo.EditAlreadyWorking", nil)
+                                     title:@""
+                                    artist:@""
+                                  inputLog:@{}
+                                  threadID:threadID];
         return;
     }
     self.ezMusicVideoEditInFlight = YES;
@@ -14170,11 +14277,14 @@ static NSString *const kEZMusicVideoPromptSuffix =
     for (NSDictionary *event in self.chatContext.reverseObjectEnumerator) {
         if (![event isKindOfClass:[NSDictionary class]] ||
             ![event[@"role"] isEqual:@"_ui_musicvideo"] ||
-            [event[@"isError"] boolValue]) {
+            ([event[@"isError"] isKindOfClass:[NSNumber class]] &&
+             [event[@"isError"] boolValue])) {
             continue;
         }
-        NSDictionary *log = [event[@"inputLog"] isKindOfClass:[NSDictionary class]]
-            ? event[@"inputLog"] : nil;
+        // Accept the JSON-string form older/hand-edited thread
+        // files may carry, same as restore does; an unusable log
+        // comes back empty and simply does not qualify below.
+        NSDictionary *log = [self ez_musicVideoRestoredInputLog:event[@"inputLog"]];
         BOOL hasTimeline = [log[@"planned_timeline"] isKindOfClass:[NSArray class]] &&
             [log[@"planned_timeline"] count] > 0;
         BOOL hasSources = [log[@"resolved_sources"] isKindOfClass:[NSArray class]] &&
@@ -14465,10 +14575,12 @@ static NSString *const kEZMusicVideoPromptSuffix =
         if ([self ez_musicVideoGenerationOptedOut]) {
             // The user said not to generate in this very message;
             // never pay for a scene anyway. An existing gallery or
-            // Files pick can still replace the cut.
-            self.ezMusicVideoEditInFlight = NO;
-            [self appendToChat:NSLocalizedString(
-                @"EZMusicVideo.GenerationOptedOutEdit", nil)];
+            // Files pick can still replace the cut. Delivered as a
+            // failed event (the fail block clears the in-flight
+            // flag) so the model knows the edit was refused and
+            // why, instead of only the user seeing a chat line.
+            fail(NSLocalizedString(
+                @"EZMusicVideo.GenerationOptedOutEdit", nil));
             return;
         }
         // Paid generation the user asked the model for: the chat

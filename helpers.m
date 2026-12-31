@@ -668,13 +668,23 @@ static NSString *_logLevelString(EZLogLevel level) {
 //   `dispatch_once` guarantees the setup block runs exactly once, even if two
 //   threads call this function simultaneously at startup. It's the standard
 //   Objective-C pattern for lazy singletons.
+static const char kEZFileWriteQueueKey;
+
 static dispatch_queue_t _fileWriteQueue(void) {
     static dispatch_queue_t queue;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         queue = dispatch_queue_create("com.ezui.filewrite", DISPATCH_QUEUE_SERIAL);
+        dispatch_queue_set_specific(queue, &kEZFileWriteQueueKey,
+                                    (void *)&kEZFileWriteQueueKey, NULL);
     });
     return queue;
+}
+
+// YES when already running on the file-write queue, where a
+// dispatch_sync back onto it would deadlock.
+static BOOL _onFileWriteQueue(void) {
+    return dispatch_get_specific(&kEZFileWriteQueueKey) != NULL;
 }
 
 // Appends a single text line (plus a newline) to a file on the file-write queue.
@@ -2222,11 +2232,31 @@ static id _EZJSONSafeValue(id value) {
 static BOOL _EZThreadWriteDictionary(NSDictionary *threadDict, NSString *threadID) {
     NSString *filePath = _threadFilePath(threadID);
     NSError *serializeError = nil;
-    NSDictionary *safeDict = _EZJSONSafeValue(threadDict);
-    NSData  *jsonData = [NSJSONSerialization
-        dataWithJSONObject:safeDict ?: @{}
-        options:NSJSONWritingPrettyPrinted
-        error:&serializeError];
+    // Fast path: a thread that is already JSON-safe (the normal
+    // case) serializes as-is instead of paying a deep copy of the
+    // whole context on every save. isValidJSONObject also rejects
+    // NaN/infinite NSNumbers, which dataWithJSONObject alone may
+    // not reliably error on, so the check -- not just a failed
+    // serialization -- decides whether the sanitizer is needed.
+    NSData *jsonData = nil;
+    if ([NSJSONSerialization isValidJSONObject:threadDict]) {
+        jsonData = [NSJSONSerialization
+            dataWithJSONObject:threadDict
+            options:NSJSONWritingPrettyPrinted
+            error:&serializeError];
+    }
+    if (!jsonData) {
+        EZLogf(EZLogLevelWarning, @"THREADS",
+               @"Sanitizing thread %@ before save (not JSON-safe as-is: %@)",
+               threadID, serializeError);
+        id safeDict = _EZJSONSafeValue(threadDict);
+        serializeError = nil;
+        jsonData = [NSJSONSerialization
+            dataWithJSONObject:[safeDict isKindOfClass:[NSDictionary class]]
+                ? safeDict : @{}
+            options:NSJSONWritingPrettyPrinted
+            error:&serializeError];
+    }
     BOOL success = NO;
     if (!serializeError && jsonData) {
         NSError *writeError = nil;
@@ -2289,6 +2319,69 @@ EZChatThread * _Nullable EZThreadLoad(NSString *threadID) {
         EZLogf(EZLogLevelError, @"THREADS", @"Thread decode failed for %@", threadID);
     }
     return thread;
+}
+
+// Threads deleted during this app session. Only ever touched on the
+// file-write queue. A long-running job (a music-video render) that
+// finishes after its thread was deleted must not resurrect the
+// thread holding only its own event; without a record of the
+// deletion that is indistinguishable from a thread that was simply
+// never saved yet. In-memory is enough: the job does not survive
+// the process either.
+static NSMutableSet<NSString *> *_EZDeletedThreadIDs(void) {
+    static NSMutableSet<NSString *> *deletedIDs;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{ deletedIDs = [NSMutableSet set]; });
+    return deletedIDs;
+}
+
+// Appends one entry to a thread's saved chatContext. The whole
+// load-modify-write runs as one block on the file-write queue, so
+// a save queued before it has landed (and is what gets loaded) and
+// no save can slip between the load and the write and be
+// overwritten by stale context -- the same serialization
+// EZThreadRename already uses. A thread file that exists but
+// cannot be loaded is never overwritten with a blank one-event
+// thread; a thread deleted this session is never recreated. Only
+// a genuinely absent file (switched away before its first save)
+// is recreated, titled with fallbackTitle when given.
+void EZThreadAppendChatContextEntry(NSString *threadID,
+                                    NSDictionary *entry,
+                                    NSString * _Nullable fallbackTitle) {
+    if (threadID.length == 0 ||
+        ![entry isKindOfClass:[NSDictionary class]]) {
+        return;
+    }
+    dispatch_async(_fileWriteQueue(), ^{
+        BOOL fileExists = [[NSFileManager defaultManager]
+            fileExistsAtPath:_threadFilePath(threadID)];
+        EZChatThread *thread = fileExists ? EZThreadLoad(threadID) : nil;
+        if (!thread) {
+            if (fileExists) {
+                EZLogf(EZLogLevelError, @"THREADS",
+                       @"Not appending to %@: file exists but did not load; "
+                       @"leaving it untouched", threadID);
+                return;
+            }
+            if ([_EZDeletedThreadIDs() containsObject:threadID]) {
+                EZLogf(EZLogLevelInfo, @"THREADS",
+                       @"Not appending to %@: thread was deleted", threadID);
+                return;
+            }
+            thread = [[EZChatThread alloc] init];
+            thread.threadID = threadID;
+            if (fallbackTitle.length) {
+                thread.title = fallbackTitle;
+                thread.displayText = fallbackTitle;
+            }
+        }
+        NSMutableArray *context =
+            [thread.chatContext mutableCopy] ?: [NSMutableArray array];
+        [context addObject:entry];
+        thread.chatContext = [context copy];
+        _EZThreadWriteDictionary(
+            _EZThreadPreparedDictionary(thread, NO), threadID);
+    });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2610,15 +2703,31 @@ NSArray<EZChatThread *> *EZThreadList(void) {
 }
 
 // EZThreadDelete — deletes the JSON file for a thread by ID.
-// Returns YES if deleted successfully, NO otherwise.
+// Returns YES if deleted successfully, NO otherwise. The removal
+// runs on the file-write queue (waiting for it, so the return
+// value still means the file is gone): a save queued before the
+// delete lands first and is then removed instead of resurrecting
+// the thread after it, and the deletion is recorded so a queued
+// append cannot recreate it either.
 BOOL EZThreadDelete(NSString *threadID) {
-    NSError *deleteError = nil;
-    BOOL deleted = [[NSFileManager defaultManager] removeItemAtPath:_threadFilePath(threadID)
-                                                              error:&deleteError];
-    if (deleted) {
-        EZLogf(EZLogLevelInfo,  @"THREADS", @"Deleted: %@", threadID);
+    if (threadID.length == 0) return NO;
+    __block BOOL deleted = NO;
+    void (^deleteBlock)(void) = ^{
+        [_EZDeletedThreadIDs() addObject:threadID];
+        NSError *deleteError = nil;
+        deleted = [[NSFileManager defaultManager]
+            removeItemAtPath:_threadFilePath(threadID) error:&deleteError];
+        if (deleted) {
+            EZLogf(EZLogLevelInfo,  @"THREADS", @"Deleted: %@", threadID);
+        } else {
+            EZLogf(EZLogLevelError, @"THREADS",
+                   @"Delete failed for %@: %@", threadID, deleteError);
+        }
+    };
+    if (_onFileWriteQueue()) {
+        deleteBlock();
     } else {
-        EZLogf(EZLogLevelError, @"THREADS", @"Delete failed for %@: %@", threadID, deleteError);
+        dispatch_sync(_fileWriteQueue(), deleteBlock);
     }
     return deleted;
 }
@@ -5131,6 +5240,101 @@ NSString * _Nullable EZAttachmentSave(NSData *data, NSString *fileName) {
     }
 }
 
+// YES only for an existing regular file -- never a directory that
+// happens to share the name being resolved.
+static BOOL _EZIsRegularFileAtPath(NSString *path) {
+    BOOL isDirectory = NO;
+    return path.length > 0 &&
+        [[NSFileManager defaultManager] fileExistsAtPath:path
+                                             isDirectory:&isDirectory] &&
+        !isDirectory;
+}
+
+// YES when the name carries a UUID (8-4-4-4-12 hex) anywhere in it,
+// the form generated/moved media names take. Only such a basename
+// is unique enough to search Documents for: a generic name
+// ("video.mp4", "report.pdf") matching some other file elsewhere
+// would silently resolve to the wrong file.
+static BOOL _EZBaseNameContainsUUID(NSString *baseName) {
+    NSUInteger length = baseName.length;
+    if (length < 36) return NO;
+    for (NSUInteger start = 0; start + 36 <= length; start++) {
+        BOOL matches = YES;
+        for (NSUInteger i = 0; i < 36; i++) {
+            unichar c = [baseName characterAtIndex:start + i];
+            BOOL hyphenPosition = (i == 8 || i == 13 || i == 18 || i == 23);
+            BOOL hexDigit = (c >= '0' && c <= '9') ||
+                            (c >= 'a' && c <= 'f') ||
+                            (c >= 'A' && c <= 'F');
+            if (hyphenPosition ? c != '-' : !hexDigit) {
+                matches = NO;
+                break;
+            }
+        }
+        if (matches) return YES;
+    }
+    return NO;
+}
+
+// Recursive Documents lookup by UUID basename, through a briefly
+// cached basename -> path index: restoring a thread with several
+// moved files walks Documents once instead of once per file, on
+// whatever thread asked. Hidden components and non-regular files
+// are never indexed. A cached hit that no longer exists rebuilds
+// the index once rather than returning a stale path.
+static NSString * _Nullable _EZRecursiveAttachmentLookup(NSString *baseName) {
+    static NSMutableDictionary<NSString *, NSString *> *index;
+    static NSDate *builtAt;
+    static NSObject *lock;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        index = [NSMutableDictionary dictionary];
+        lock = [[NSObject alloc] init];
+    });
+    @synchronized (lock) {
+        for (NSInteger attempt = 0; attempt < 2; attempt++) {
+            BOOL fresh = builtAt &&
+                [[NSDate date] timeIntervalSinceDate:builtAt] < 5.0;
+            if (!fresh) {
+                [index removeAllObjects];
+                NSString *documents = _documentsDirectory();
+                NSDirectoryEnumerator<NSString *> *enumerator =
+                    [[NSFileManager defaultManager]
+                        enumeratorAtPath:documents];
+                for (NSString *relativePath in enumerator) {
+                    BOOL hidden = NO;
+                    for (NSString *component in relativePath.pathComponents) {
+                        if ([component hasPrefix:@"."]) {
+                            hidden = YES;
+                            break;
+                        }
+                    }
+                    BOOL isDirectory = [enumerator.fileAttributes[NSFileType]
+                        isEqualToString:NSFileTypeDirectory];
+                    if (hidden) {
+                        if (isDirectory) [enumerator skipDescendants];
+                        continue;
+                    }
+                    if (![enumerator.fileAttributes[NSFileType]
+                            isEqualToString:NSFileTypeRegular]) {
+                        continue;
+                    }
+                    NSString *name = relativePath.lastPathComponent;
+                    if (!_EZBaseNameContainsUUID(name) || index[name]) continue;
+                    index[name] = [documents
+                        stringByAppendingPathComponent:relativePath];
+                }
+                builtAt = [NSDate date];
+            }
+            NSString *hit = index[baseName];
+            if (!hit) return nil;
+            if (_EZIsRegularFileAtPath(hit)) return hit;
+            builtAt = nil; // stale hit: rebuild once, then re-check
+        }
+        return nil;
+    }
+}
+
 // EZAttachmentPath — resolves a stored attachment filename back to its full
 // absolute path, or returns nil if the file no longer exists on disk.
 //
@@ -5142,40 +5346,34 @@ NSString * _Nullable EZAttachmentPath(NSString *savedFileName) {
     // Accept both the modern filename form and older absolute paths.  The
     // latter are not portable because iOS changes an app's Documents
     // container UUID when restoring an app backup.
-    if ([[NSFileManager defaultManager] fileExistsAtPath:savedFileName]) {
+    if (_EZIsRegularFileAtPath(savedFileName)) {
         return savedFileName;
     }
     NSString *filePath = [_attachmentDirectory()
                           stringByAppendingPathComponent:savedFileName.lastPathComponent];
-    if ([[NSFileManager defaultManager] fileExistsAtPath:filePath]) return filePath;
+    if (_EZIsRegularFileAtPath(filePath)) return filePath;
     NSString *galleryPath = EZPhotoGalleryPath(savedFileName);
     if (galleryPath) return galleryPath;
     // Backfill: the file may have been moved into a subfolder (file
     // explorer, gallery reorganization) after the thread recorded
     // its path. Search Documents recursively by basename before
     // giving up -- a moved music video must not vanish from its
-    // restored thread. First match wins; basenames here carry
-    // UUIDs, so collisions are not a practical concern.
+    // restored thread. UUID basenames only (see
+    // _EZBaseNameContainsUUID): the canonical directories above
+    // already had their chance at a generic name, and a same-named
+    // file somewhere else in Documents is not evidence it is this
+    // attachment.
     NSString *baseName = savedFileName.lastPathComponent;
-    if (!baseName.length) return nil;
-    NSDirectoryEnumerator<NSString *> *enumerator =
-        [[NSFileManager defaultManager]
-            enumeratorAtPath:_documentsDirectory()];
-    for (NSString *relativePath in enumerator) {
-        if ([relativePath.lastPathComponent isEqualToString:baseName]) {
-            return [_documentsDirectory()
-                stringByAppendingPathComponent:relativePath];
-        }
-    }
-    return nil;
+    if (!baseName.length || !_EZBaseNameContainsUUID(baseName)) return nil;
+    return _EZRecursiveAttachmentLookup(baseName);
 }
 
 NSString * _Nullable EZPhotoGalleryPath(NSString *savedFileName) {
     if (savedFileName.length == 0) return nil;
-    if ([[NSFileManager defaultManager] fileExistsAtPath:savedFileName]) return savedFileName;
+    if (_EZIsRegularFileAtPath(savedFileName)) return savedFileName;
     NSString *filePath = [EZPhotoGalleryDirectory()
                           stringByAppendingPathComponent:savedFileName.lastPathComponent];
-    return [[NSFileManager defaultManager] fileExistsAtPath:filePath] ? filePath : nil;
+    return _EZIsRegularFileAtPath(filePath) ? filePath : nil;
 }
 
 
