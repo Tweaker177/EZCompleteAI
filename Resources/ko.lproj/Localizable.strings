@@ -1527,6 +1527,15 @@
 "EZTTSEdit.SelectionIsTooSmallToFade" = "선택 영역이 너무 작아 페이드할 수 없습니다.";
 "EZTTSEdit.CouldnTReadBackTheFadedAudio" = "페이드된 오디오를 다시 읽을 수 없습니다.";
 "EZTTSEdit.Trim" = "자르기";
+"EZTTSEdit.Cut" = "잘라내기";
+"EZTTSEdit.Paste" = "붙여넣기";
+"EZTTSEdit.DeleteRegion" = "삭제";
+"EZTTSEdit.CutHint" = "마커 사이의 오디오를 잘라내어 붙여넣을 수 있게 합니다";
+"EZTTSEdit.PasteHint" = "잘라낸 오디오를 시작 마커에 붙여넣습니다";
+"EZTTSEdit.DeleteRegionHint" = "마커 사이의 오디오를 삭제하고 나머지를 연결합니다";
+"EZTTSEdit.CouldntCutThatRegion" = "해당 구간을 잘라낼 수 없습니다.";
+"EZTTSEdit.DeletingThatRegionWouldLeaveNothing" = "해당 구간을 삭제하면 아무것도 남지 않습니다.";
+"EZTTSEdit.NothingToPasteCutARegionFirst" = "붙여넣을 내용이 없습니다. 먼저 구간을 잘라내세요.";
 "EZTTSEdit.Loop" = "반복";
 "EZTTSEdit.Off" = "끔";
 "EZTTSEdit.Selection" = "선택: %@ – %@ (%@)";

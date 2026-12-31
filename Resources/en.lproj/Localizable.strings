@@ -1528,6 +1528,15 @@
 "EZTTSEdit.SelectionIsTooSmallToFade" = "Selection is too small to fade.";
 "EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Couldn't read back the faded audio.";
 "EZTTSEdit.Trim" = "Trim";
+"EZTTSEdit.Cut" = "Cut";
+"EZTTSEdit.Paste" = "Paste";
+"EZTTSEdit.DeleteRegion" = "Delete";
+"EZTTSEdit.CutHint" = "Cuts the audio between the markers so you can paste it";
+"EZTTSEdit.PasteHint" = "Pastes the cut audio at the start marker";
+"EZTTSEdit.DeleteRegionHint" = "Deletes the audio between the markers and joins the rest";
+"EZTTSEdit.CouldntCutThatRegion" = "Couldn't cut that region.";
+"EZTTSEdit.DeletingThatRegionWouldLeaveNothing" = "Deleting that region would leave nothing.";
+"EZTTSEdit.NothingToPasteCutARegionFirst" = "Nothing to paste. Cut a region first.";
 "EZTTSEdit.Loop" = "Loop";
 "EZTTSEdit.Off" = "Off";
 "EZTTSEdit.Selection" = "Selection: %@ – %@ (%@)";

@@ -1514,6 +1514,15 @@
 "EZTTSEdit.SelectionIsTooSmallToFade" = "A seleção é pequena demais para o fade.";
 "EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Não foi possível reler o áudio com fade.";
 "EZTTSEdit.Trim" = "Cortar";
+"EZTTSEdit.Cut" = "Cortar";
+"EZTTSEdit.Paste" = "Colar";
+"EZTTSEdit.DeleteRegion" = "Excluir";
+"EZTTSEdit.CutHint" = "Corta o áudio entre os marcadores para que você possa colá-lo";
+"EZTTSEdit.PasteHint" = "Cola o áudio cortado no marcador inicial";
+"EZTTSEdit.DeleteRegionHint" = "Exclui o áudio entre os marcadores e junta o restante";
+"EZTTSEdit.CouldntCutThatRegion" = "Não foi possível cortar essa região.";
+"EZTTSEdit.DeletingThatRegionWouldLeaveNothing" = "Excluir essa região não deixaria nada.";
+"EZTTSEdit.NothingToPasteCutARegionFirst" = "Nada para colar. Corte uma região primeiro.";
 "EZTTSEdit.Loop" = "Loop";
 "EZTTSEdit.Off" = "Desligado";
 "EZTTSEdit.Selection" = "Seleção: %@ – %@ (%@)";

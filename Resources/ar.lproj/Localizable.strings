@@ -1512,6 +1512,15 @@
 "EZTTSEdit.SelectionIsTooSmallToFade" = "التحديد صغير جدًا للتدرج.";
 "EZTTSEdit.CouldnTReadBackTheFadedAudio" = "تعذّرت قراءة الصوت المتدرج.";
 "EZTTSEdit.Trim" = "قصّ";
+"EZTTSEdit.Cut" = "قصّ";
+"EZTTSEdit.Paste" = "لصق";
+"EZTTSEdit.DeleteRegion" = "حذف";
+"EZTTSEdit.CutHint" = "يقطع الصوت بين العلامتين حتى تتمكن من لصقه";
+"EZTTSEdit.PasteHint" = "يلصق الصوت المقطوع عند علامة البداية";
+"EZTTSEdit.DeleteRegionHint" = "يحذف الصوت بين العلامتين ويصل الباقي";
+"EZTTSEdit.CouldntCutThatRegion" = "تعذّر قطع ذلك الجزء.";
+"EZTTSEdit.DeletingThatRegionWouldLeaveNothing" = "حذف ذلك الجزء لن يترك شيئًا.";
+"EZTTSEdit.NothingToPasteCutARegionFirst" = "لا شيء للصقه. اقطع جزءًا أولًا.";
 "EZTTSEdit.Loop" = "تكرار";
 "EZTTSEdit.Off" = "إيقاف";
 "EZTTSEdit.Selection" = "التحديد: %@ – %@ (%@)";

@@ -1527,6 +1527,15 @@
 "EZTTSEdit.SelectionIsTooSmallToFade" = "Pilihan terlalu kecil untuk fade.";
 "EZTTSEdit.CouldnTReadBackTheFadedAudio" = "Tidak dapat membaca kembali audio hasil fade.";
 "EZTTSEdit.Trim" = "Potong";
+"EZTTSEdit.Cut" = "Potong";
+"EZTTSEdit.Paste" = "Tempel";
+"EZTTSEdit.DeleteRegion" = "Hapus";
+"EZTTSEdit.CutHint" = "Memotong audio di antara penanda agar dapat ditempel";
+"EZTTSEdit.PasteHint" = "Menempel audio yang dipotong di penanda awal";
+"EZTTSEdit.DeleteRegionHint" = "Menghapus audio di antara penanda dan menyambung sisanya";
+"EZTTSEdit.CouldntCutThatRegion" = "Tidak dapat memotong bagian itu.";
+"EZTTSEdit.DeletingThatRegionWouldLeaveNothing" = "Menghapus bagian itu tidak akan menyisakan apa pun.";
+"EZTTSEdit.NothingToPasteCutARegionFirst" = "Tidak ada yang ditempel. Potong bagian terlebih dahulu.";
 "EZTTSEdit.Loop" = "Ulang";
 "EZTTSEdit.Off" = "Mati";
 "EZTTSEdit.Selection" = "Pilihan: %@ – %@ (%@)";

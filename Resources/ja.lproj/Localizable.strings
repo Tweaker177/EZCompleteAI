@@ -1512,6 +1512,15 @@
 "EZTTSEdit.SelectionIsTooSmallToFade" = "選択範囲が小さすぎてフェードできません。";
 "EZTTSEdit.CouldnTReadBackTheFadedAudio" = "フェードした音声を読み戻せませんでした。";
 "EZTTSEdit.Trim" = "トリミング";
+"EZTTSEdit.Cut" = "カット";
+"EZTTSEdit.Paste" = "ペースト";
+"EZTTSEdit.DeleteRegion" = "削除";
+"EZTTSEdit.CutHint" = "マーカー間のオーディオを切り取って貼り付けられるようにします";
+"EZTTSEdit.PasteHint" = "切り取ったオーディオを開始マーカーに貼り付けます";
+"EZTTSEdit.DeleteRegionHint" = "マーカー間のオーディオを削除して残りをつなぎます";
+"EZTTSEdit.CouldntCutThatRegion" = "その範囲を切り取れませんでした。";
+"EZTTSEdit.DeletingThatRegionWouldLeaveNothing" = "その範囲を削除すると何も残りません。";
+"EZTTSEdit.NothingToPasteCutARegionFirst" = "貼り付けるものがありません。先に範囲を切り取ってください。";
 "EZTTSEdit.Loop" = "ループ";
 "EZTTSEdit.Off" = "オフ";
 "EZTTSEdit.Selection" = "選択範囲: %@ – %@ (%@)";
