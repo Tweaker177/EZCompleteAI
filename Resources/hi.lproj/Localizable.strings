@@ -491,11 +491,9 @@
 "EZPurchaseGate.VideoExportMessage" = "वीडियो निर्यात एक सशुल्क सुविधा है। कोई भी खरीद इसे अनलॉक करती है।";
 "EZPurchaseGate.VideoExportFeature" = "वीडियो निर्यात";
 "EZPurchaseGate.WatermarkTitle" = "Ultra और उससे ऊपर";
-"EZPurchaseGate.WatermarkMessage" = "वीडियो वॉटरमार्क हटाना Ultra, Power और Max सदस्यताओं में शामिल है।";
+"EZPurchaseGate.WatermarkMessage" = "वॉटरमार्क हटाना एक सशुल्क सुविधा है। वीडियो वॉटरमार्क हटाना Ultra, Power और Max सदस्यताओं में शामिल है।";
 "EZPurchaseGate.WatermarkFeature" = "वॉटरमार्क हटाना";
-"EZSettings.VideoWatermark" = "🎬 वीडियो वॉटरमार्क";
-"EZSettings.RemoveWatermark" = "नए वीडियो से वॉटरमार्क हटाएँ:";
-"EZSettings.RemoveWatermarkHint" = "Ultra, Power और Max सदस्य इसे चालू कर सकते हैं। वॉटरमार्क हटाने के लिए वीडियो फिर से रेंडर करें।";
+"EZWatermark.RemoveWatermark" = "वॉटरमार्क हटाना";
 "EZMusic.Prompt.Title" = "प्रॉम्प्ट";
 "EZMusic.Rename.Placeholder" = "गाने का शीर्षक";
 "EZMusic.Rename.Title" = "गाने का नाम बदलें";

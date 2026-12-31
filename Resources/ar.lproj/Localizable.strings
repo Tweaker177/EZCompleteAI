@@ -491,11 +491,9 @@
 "EZPurchaseGate.VideoExportMessage" = "تصدير الفيديو ميزة مدفوعة. أي عملية شراء تفتحها.";
 "EZPurchaseGate.VideoExportFeature" = "تصدير الفيديو";
 "EZPurchaseGate.WatermarkTitle" = "Ultra وما فوق";
-"EZPurchaseGate.WatermarkMessage" = "إزالة العلامة المائية من الفيديو مشمولة في اشتراكات Ultra وPower وMax.";
+"EZPurchaseGate.WatermarkMessage" = "إزالة العلامة المائية ميزة مدفوعة. إزالة العلامة المائية من الفيديو مشمولة في اشتراكات Ultra وPower وMax.";
 "EZPurchaseGate.WatermarkFeature" = "إزالة العلامة المائية";
-"EZSettings.VideoWatermark" = "🎬 العلامة المائية للفيديو";
-"EZSettings.RemoveWatermark" = "إزالة العلامة المائية من الفيديوهات الجديدة:";
-"EZSettings.RemoveWatermarkHint" = "يمكن لمشتركي Ultra وPower وMax تفعيل هذا. أعد تصيير الفيديو لإزالة علامته المائية.";
+"EZWatermark.RemoveWatermark" = "إزالة العلامة المائية";
 "EZMusic.Prompt.Title" = "نص الطلب";
 "EZMusic.Rename.Placeholder" = "عنوان الأغنية";
 "EZMusic.Rename.Title" = "إعادة تسمية الأغنية";

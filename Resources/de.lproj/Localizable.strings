@@ -491,11 +491,9 @@
 "EZPurchaseGate.VideoExportMessage" = "Videoexport ist eine kostenpflichtige Funktion. Jeder Kauf schaltet sie frei.";
 "EZPurchaseGate.VideoExportFeature" = "Videoexport";
 "EZPurchaseGate.WatermarkTitle" = "Ultra und höher";
-"EZPurchaseGate.WatermarkMessage" = "Das Entfernen des Video-Wasserzeichens ist in den Abos Ultra, Power und Max enthalten.";
+"EZPurchaseGate.WatermarkMessage" = "Das Entfernen des Wasserzeichens ist eine kostenpflichtige Funktion. Das Entfernen des Video-Wasserzeichens ist in den Abos Ultra, Power und Max enthalten.";
 "EZPurchaseGate.WatermarkFeature" = "Wasserzeichen entfernen";
-"EZSettings.VideoWatermark" = "🎬 Video-Wasserzeichen";
-"EZSettings.RemoveWatermark" = "Wasserzeichen bei neuen Videos entfernen:";
-"EZSettings.RemoveWatermarkHint" = "Ultra-, Power- und Max-Abonnenten können dies aktivieren. Rendere ein Video neu, um sein Wasserzeichen zu entfernen.";
+"EZWatermark.RemoveWatermark" = "Wasserzeichen entfernen";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Songtitel";
 "EZMusic.Rename.Title" = "Song umbenennen";

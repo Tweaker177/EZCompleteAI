@@ -550,11 +550,9 @@
 "EZPurchaseGate.VideoExportMessage" = "Exporting videos is a paid feature. Any purchase unlocks it.";
 "EZPurchaseGate.VideoExportFeature" = "Video Export";
 "EZPurchaseGate.WatermarkTitle" = "Ultra and Above";
-"EZPurchaseGate.WatermarkMessage" = "Removing the video watermark is included with Ultra, Power, and Max subscriptions.";
+"EZPurchaseGate.WatermarkMessage" = "Watermark removal is a paid feature. Removing the video watermark is included with Ultra, Power, and Max subscriptions.";
 "EZPurchaseGate.WatermarkFeature" = "Watermark Removal";
-"EZSettings.VideoWatermark" = "🎬 Video Watermark";
-"EZSettings.RemoveWatermark" = "Remove watermark from new videos:";
-"EZSettings.RemoveWatermarkHint" = "Ultra, Power, and Max subscribers can turn this on. Re-render a video to remove its watermark.";
+"EZWatermark.RemoveWatermark" = "Remove watermark";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Song title";
 "EZMusic.Rename.Title" = "Rename Song";
