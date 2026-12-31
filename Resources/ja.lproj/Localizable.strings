@@ -117,7 +117,7 @@
 
 "EZCoinStore.Tier.Ultra" = "ウルトラ";
 
-"EZCoinStore.Tier.UltraSubtitle" = "2,000 コイン / 月\nパワー ユーザー歓迎";
+"EZCoinStore.Tier.UltraSubtitle" = "2,000 コイン / 月\nパワー ユーザー歓迎\n動画ウォーターマークなし";
 
 "EZCoinStore.Tier.UltraPrice" = "$20/月";
 
@@ -223,9 +223,9 @@
 
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "パワーユーザー";
-"EZCoinStore.Tier.PowerSubtitle" = "毎月7,000コイン\n必要なときにいつでも利用できます。";
+"EZCoinStore.Tier.PowerSubtitle" = "毎月7,000コイン\n必要なときにいつでも利用できます。\n動画ウォーターマークなし";
 "EZCoinStore.Tier.Enterprise" = "Max";
-"EZCoinStore.Tier.EnterpriseSubtitle" = "毎月15,000コイン\nビジネスのあらゆるニーズに";
+"EZCoinStore.Tier.EnterpriseSubtitle" = "毎月15,000コイン\nビジネスのあらゆるニーズに\n動画ウォーターマークなし";
 "EZCoinStore.Tier.UnlimitedChat" = "無制限チャット";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "最新モデルで無制限チャット\nAstra 50/日 · Sol 100/日 · LunaとTerraは無制限 · 400 コイン/月";
 "EZCoinStore.TopUp.Ultra" = "ウルトラコインパック";
@@ -488,6 +488,14 @@
 "EZPurchaseGate.LongTTSExportMessage" = "15秒を超えるテキスト読み上げクリップのエクスポートは有料機能です。いずれかの購入で解放されます。未編集の15秒までのクリップは無料でエクスポートできます。";
 "EZPurchaseGate.ExportCheckFailedMessage" = "エクスポート権限を確認できませんでした。接続を確認して再試行してください。";
 "EZPurchaseGate.ChatExportMessage" = "チャットのエクスポートは有料機能です。いずれかの購入で解放されます。";
+"EZPurchaseGate.VideoExportMessage" = "動画の書き出しは有料機能です。購入すると利用できます。";
+"EZPurchaseGate.VideoExportFeature" = "動画書き出し";
+"EZPurchaseGate.WatermarkTitle" = "Ultra以上";
+"EZPurchaseGate.WatermarkMessage" = "動画ウォーターマークの削除はUltra、Power、Maxのサブスクリプションに含まれます。";
+"EZPurchaseGate.WatermarkFeature" = "ウォーターマーク削除";
+"EZSettings.VideoWatermark" = "🎬 動画ウォーターマーク";
+"EZSettings.RemoveWatermark" = "新しい動画のウォーターマークを削除:";
+"EZSettings.RemoveWatermarkHint" = "Ultra、Power、Maxの加入者はオンにできます。ウォーターマークを消すには動画を再レンダリングしてください。";
 "EZMusic.Prompt.Title" = "プロンプト";
 "EZMusic.Rename.Placeholder" = "曲のタイトル";
 "EZMusic.Rename.Title" = "曲名を変更";

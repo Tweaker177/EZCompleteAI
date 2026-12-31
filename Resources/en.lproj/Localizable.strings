@@ -120,7 +120,7 @@
 
 "EZCoinStore.Tier.Ultra" = "Ultra";
 
-"EZCoinStore.Tier.UltraSubtitle" = "2,000 coins / month\nPower users welcome";
+"EZCoinStore.Tier.UltraSubtitle" = "2,000 coins / month\nPower users welcome\nNo video watermark";
 
 "EZCoinStore.Tier.UltraPrice" = "$20 / mo";
 
@@ -130,11 +130,11 @@
 
 "EZCoinStore.Tier.Power" = "Power Users";
 
-"EZCoinStore.Tier.PowerSubtitle" = "7,000 coins / month\nAvailable when you need them.";
+"EZCoinStore.Tier.PowerSubtitle" = "7,000 coins / month\nAvailable when you need them.\nNo video watermark";
 
 "EZCoinStore.Tier.Enterprise" = "Max";
 
-"EZCoinStore.Tier.EnterpriseSubtitle" = "15,000 coins / month\nFor all your business needs";
+"EZCoinStore.Tier.EnterpriseSubtitle" = "15,000 coins / month\nFor all your business needs\nNo video watermark";
 "EZCoinStore.Tier.UnlimitedChat" = "Unlimited Chat";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "Unlimited chat on the latest models\nAstra 50/day · Sol 100/day · Luna & Terra unlimited · 400 coins / month";
 
@@ -547,6 +547,14 @@
 "EZPurchaseGate.LongTTSExportMessage" = "Exporting text-to-speech clips longer than 15 seconds is a paid feature. Any purchase unlocks it. Unedited clips up to 15 seconds export free.";
 "EZPurchaseGate.ExportCheckFailedMessage" = "Couldn't verify export access. Check your connection and try again.";
 "EZPurchaseGate.ChatExportMessage" = "Exporting chats is a paid feature. Any purchase unlocks it.";
+"EZPurchaseGate.VideoExportMessage" = "Exporting videos is a paid feature. Any purchase unlocks it.";
+"EZPurchaseGate.VideoExportFeature" = "Video Export";
+"EZPurchaseGate.WatermarkTitle" = "Ultra and Above";
+"EZPurchaseGate.WatermarkMessage" = "Removing the video watermark is included with Ultra, Power, and Max subscriptions.";
+"EZPurchaseGate.WatermarkFeature" = "Watermark Removal";
+"EZSettings.VideoWatermark" = "🎬 Video Watermark";
+"EZSettings.RemoveWatermark" = "Remove watermark from new videos:";
+"EZSettings.RemoveWatermarkHint" = "Ultra, Power, and Max subscribers can turn this on. Re-render a video to remove its watermark.";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Song title";
 "EZMusic.Rename.Title" = "Rename Song";

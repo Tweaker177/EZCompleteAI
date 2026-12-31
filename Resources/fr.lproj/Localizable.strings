@@ -117,7 +117,7 @@
 
 "EZCoinStore.Tier.Ultra" = "Ultra";
 
-"EZCoinStore.Tier.UltraSubtitle" = "2 000 pièces / mois\nPour les utilisateurs intensifs";
+"EZCoinStore.Tier.UltraSubtitle" = "2 000 pièces / mois\nPour les utilisateurs intensifs\nAucun filigrane vidéo";
 
 "EZCoinStore.Tier.UltraPrice" = "20 $ / mois";
 
@@ -223,9 +223,9 @@
 
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "Utilisateurs avancés";
-"EZCoinStore.Tier.PowerSubtitle" = "7 000 pièces / mois\nDisponibles lorsque vous en avez besoin.";
+"EZCoinStore.Tier.PowerSubtitle" = "7 000 pièces / mois\nDisponibles lorsque vous en avez besoin.\nAucun filigrane vidéo";
 "EZCoinStore.Tier.Enterprise" = "Max";
-"EZCoinStore.Tier.EnterpriseSubtitle" = "15 000 pièces / mois\nPour tous vos besoins professionnels";
+"EZCoinStore.Tier.EnterpriseSubtitle" = "15 000 pièces / mois\nPour tous vos besoins professionnels\nAucun filigrane vidéo";
 "EZCoinStore.Tier.UnlimitedChat" = "Chat illimité";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "Chat illimité sur les derniers modèles\nAstra 50/jour · Sol 100/jour · Luna et Terra illimités · 400 pièces / mois";
 "EZCoinStore.TopUp.Ultra" = "Pack de pièces Ultra";
@@ -510,6 +510,14 @@
 "EZPurchaseGate.LongTTSExportMessage" = "L'export de clips de synthèse vocale de plus de 15 secondes est une fonction payante. Tout achat la débloque. Les clips non modifiés jusqu'à 15 secondes s'exportent gratuitement.";
 "EZPurchaseGate.ExportCheckFailedMessage" = "Impossible de vérifier l'accès à l'export. Vérifiez votre connexion et réessayez.";
 "EZPurchaseGate.ChatExportMessage" = "L'export des discussions est une fonction payante. Tout achat la débloque.";
+"EZPurchaseGate.VideoExportMessage" = "L'exportation de vidéos est une fonction payante. Tout achat la débloque.";
+"EZPurchaseGate.VideoExportFeature" = "Exportation vidéo";
+"EZPurchaseGate.WatermarkTitle" = "Ultra et supérieur";
+"EZPurchaseGate.WatermarkMessage" = "Le retrait du filigrane vidéo est inclus dans les abonnements Ultra, Power et Max.";
+"EZPurchaseGate.WatermarkFeature" = "Retrait du filigrane";
+"EZSettings.VideoWatermark" = "🎬 Filigrane vidéo";
+"EZSettings.RemoveWatermark" = "Retirer le filigrane des nouvelles vidéos :";
+"EZSettings.RemoveWatermarkHint" = "Les abonnés Ultra, Power et Max peuvent l'activer. Relancez le rendu d'une vidéo pour retirer son filigrane.";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Titre de la chanson";
 "EZMusic.Rename.Title" = "Renommer la chanson";

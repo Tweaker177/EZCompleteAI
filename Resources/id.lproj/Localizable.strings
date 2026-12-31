@@ -117,7 +117,7 @@
 
 "EZCoinStore.Tier.Ultra" = "Ultra";
 
-"EZCoinStore.Tier.UltraSubtitle" = "2,000 koin / bulan\nCocok untuk pengguna berat";
+"EZCoinStore.Tier.UltraSubtitle" = "2,000 koin / bulan\nCocok untuk pengguna berat\nTanpa watermark video";
 
 "EZCoinStore.Tier.UltraPrice" = "$20 / bln";
 
@@ -127,11 +127,11 @@
 
 "EZCoinStore.Tier.Power" = "Pengguna Power";
 
-"EZCoinStore.Tier.PowerSubtitle" = "7,000 koin / bulan\nTersedia saat Anda membutuhkannya.";
+"EZCoinStore.Tier.PowerSubtitle" = "7,000 koin / bulan\nTersedia saat Anda membutuhkannya.\nTanpa watermark video";
 
 "EZCoinStore.Tier.Enterprise" = "Max";
 
-"EZCoinStore.Tier.EnterpriseSubtitle" = "15,000 koin / bulan\nUntuk semua kebutuhan bisnis Anda";
+"EZCoinStore.Tier.EnterpriseSubtitle" = "15,000 koin / bulan\nUntuk semua kebutuhan bisnis Anda\nTanpa watermark video";
 "EZCoinStore.Tier.UnlimitedChat" = "Chat Tanpa Batas";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "Chat tanpa batas di model terbaru\nAstra 50/hari · Sol 100/hari · Luna & Terra tanpa batas · 400 koin / bulan";
 
@@ -528,6 +528,14 @@
 "EZPurchaseGate.LongTTSExportMessage" = "Mengekspor klip teks-ke-suara yang lebih dari 15 detik adalah fitur berbayar. Pembelian apa pun membukanya. Klip tanpa edit hingga 15 detik dapat diekspor gratis.";
 "EZPurchaseGate.ExportCheckFailedMessage" = "Tidak dapat memverifikasi akses ekspor. Periksa koneksi Anda dan coba lagi.";
 "EZPurchaseGate.ChatExportMessage" = "Mengekspor obrolan adalah fitur berbayar. Pembelian apa pun membukanya.";
+"EZPurchaseGate.VideoExportMessage" = "Ekspor video adalah fitur berbayar. Pembelian apa pun membukanya.";
+"EZPurchaseGate.VideoExportFeature" = "Ekspor Video";
+"EZPurchaseGate.WatermarkTitle" = "Ultra ke Atas";
+"EZPurchaseGate.WatermarkMessage" = "Menghapus watermark video termasuk dalam langganan Ultra, Power, dan Max.";
+"EZPurchaseGate.WatermarkFeature" = "Hapus Watermark";
+"EZSettings.VideoWatermark" = "🎬 Watermark Video";
+"EZSettings.RemoveWatermark" = "Hapus watermark dari video baru:";
+"EZSettings.RemoveWatermarkHint" = "Pelanggan Ultra, Power, dan Max dapat mengaktifkannya. Render ulang video untuk menghapus watermark-nya.";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Judul lagu";
 "EZMusic.Rename.Title" = "Ganti Nama Lagu";

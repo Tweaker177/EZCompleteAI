@@ -117,7 +117,7 @@
 
 "EZCoinStore.Tier.Ultra" = "ألترا";
 
-"EZCoinStore.Tier.UltraSubtitle" = "2,000 عملة / شهر\nمرحبًا بالمستخدمين المتقدمين";
+"EZCoinStore.Tier.UltraSubtitle" = "2,000 عملة / شهر\nمرحبًا بالمستخدمين المتقدمين\nبدون علامة مائية على الفيديو";
 
 "EZCoinStore.Tier.UltraPrice" = "$20 / شهر";
 
@@ -223,9 +223,9 @@
 
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "المستخدمون المتقدمون";
-"EZCoinStore.Tier.PowerSubtitle" = "7,000 عملة / شهر\nمتاحة عند الحاجة إليها.";
+"EZCoinStore.Tier.PowerSubtitle" = "7,000 عملة / شهر\nمتاحة عند الحاجة إليها.\nبدون علامة مائية على الفيديو";
 "EZCoinStore.Tier.Enterprise" = "Max";
-"EZCoinStore.Tier.EnterpriseSubtitle" = "15,000 عملة / شهر\nلكل احتياجات عملك";
+"EZCoinStore.Tier.EnterpriseSubtitle" = "15,000 عملة / شهر\nلكل احتياجات عملك\nبدون علامة مائية على الفيديو";
 "EZCoinStore.Tier.UnlimitedChat" = "دردشة غير محدودة";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "دردشة غير محدودة على أحدث النماذج\nAstra 50/يوم · Sol 100/يوم · Luna وTerra غير محدود · 400 عملة / شهر";
 "EZCoinStore.TopUp.Ultra" = "حزمة شحن ألترا";
@@ -488,6 +488,14 @@
 "EZPurchaseGate.LongTTSExportMessage" = "تصدير مقاطع تحويل النص إلى كلام الأطول من 15 ثانية ميزة مدفوعة. أي عملية شراء تفتحها. المقاطع غير المعدَّلة حتى 15 ثانية تُصدَّر مجانًا.";
 "EZPurchaseGate.ExportCheckFailedMessage" = "تعذّر التحقق من إمكانية التصدير. تحقق من اتصالك وحاول مرة أخرى.";
 "EZPurchaseGate.ChatExportMessage" = "تصدير المحادثات ميزة مدفوعة. أي عملية شراء تفتحها.";
+"EZPurchaseGate.VideoExportMessage" = "تصدير الفيديو ميزة مدفوعة. أي عملية شراء تفتحها.";
+"EZPurchaseGate.VideoExportFeature" = "تصدير الفيديو";
+"EZPurchaseGate.WatermarkTitle" = "Ultra وما فوق";
+"EZPurchaseGate.WatermarkMessage" = "إزالة العلامة المائية من الفيديو مشمولة في اشتراكات Ultra وPower وMax.";
+"EZPurchaseGate.WatermarkFeature" = "إزالة العلامة المائية";
+"EZSettings.VideoWatermark" = "🎬 العلامة المائية للفيديو";
+"EZSettings.RemoveWatermark" = "إزالة العلامة المائية من الفيديوهات الجديدة:";
+"EZSettings.RemoveWatermarkHint" = "يمكن لمشتركي Ultra وPower وMax تفعيل هذا. أعد تصيير الفيديو لإزالة علامته المائية.";
 "EZMusic.Prompt.Title" = "نص الطلب";
 "EZMusic.Rename.Placeholder" = "عنوان الأغنية";
 "EZMusic.Rename.Title" = "إعادة تسمية الأغنية";
