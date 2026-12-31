@@ -849,6 +849,30 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
     return header;
 }
 
+// The Games button beside New Chat scrolls the drawer down to the
+// Have Fun section, so the game cards are one tap away instead of a
+// scroll past every Create & Library card.
+- (void)gamesButtonTapped {
+    [self.view endEditing:YES];
+    if ([self isSearching]) {
+        // A search can filter the game cards out entirely; clearing
+        // it first guarantees the section being scrolled to exists.
+        self.searchBar.text = @"";
+        [self applySearchFilter];
+    }
+    [self.tableView layoutIfNeeded];
+    CGRect gamesRect = [self.tableView rectForSection:kSectionGames];
+    CGFloat topInset = self.tableView.adjustedContentInset.top;
+    CGFloat targetY = gamesRect.origin.y - topInset;
+    CGFloat maxY = self.tableView.contentSize.height
+        + self.tableView.adjustedContentInset.bottom
+        - self.tableView.bounds.size.height;
+    targetY = MIN(targetY, MAX(-topInset, maxY));
+    targetY = MAX(targetY, -topInset);
+    [self.tableView setContentOffset:CGPointMake(0, targetY)
+                            animated:!UIAccessibilityIsReduceMotionEnabled()];
+}
+
 - (void)toggleRecentExpanded {
     self.recentExpanded = !self.recentExpanded;
     [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:kSectionThreads]
@@ -888,11 +912,40 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
             label.translatesAutoresizingMaskIntoConstraints = NO;
             [banner addSubview:label];
 
+            // Games sits beside New Chat at the top of the drawer
+            // and scrolls down to the Have Fun section on tap.
+            UIButton *gamesButton = [UIButton buttonWithType:UIButtonTypeSystem];
+            gamesButton.backgroundColor = [EZTheme cardColor];
+            gamesButton.layer.cornerRadius = 14;
+            gamesButton.layer.borderWidth = 1.5;
+            gamesButton.layer.borderColor = [[EZTheme goldColor] colorWithAlphaComponent:0.55].CGColor;
+            gamesButton.layer.masksToBounds = YES;
+            gamesButton.tintColor = [EZTheme goldColor];
+            [gamesButton setImage:[UIImage systemImageNamed:@"gamecontroller.fill"]
+                         forState:UIControlStateNormal];
+            [gamesButton setTitle:NSLocalizedStringWithDefaultValue(@"EZNav.Games", nil, [NSBundle mainBundle], @"Games", nil)
+                         forState:UIControlStateNormal];
+            [gamesButton setTitleColor:[EZTheme primaryTextColor] forState:UIControlStateNormal];
+            gamesButton.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+            gamesButton.titleLabel.adjustsFontSizeToFitWidth = YES;
+            gamesButton.titleLabel.minimumScaleFactor = 0.8;
+            gamesButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
+            gamesButton.titleEdgeInsets = UIEdgeInsetsMake(0, 6, 0, 0);
+            gamesButton.accessibilityIdentifier = @"gamesScroll";
+            [gamesButton addTarget:self action:@selector(gamesButtonTapped)
+                  forControlEvents:UIControlEventTouchUpInside];
+            gamesButton.translatesAutoresizingMaskIntoConstraints = NO;
+            [cell.contentView addSubview:gamesButton];
+
             [NSLayoutConstraint activateConstraints:@[
                 [banner.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:16],
-                [banner.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
+                [banner.trailingAnchor constraintEqualToAnchor:gamesButton.leadingAnchor constant:-10],
                 [banner.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:10],
                 [banner.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-10],
+                [gamesButton.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
+                [gamesButton.topAnchor constraintEqualToAnchor:banner.topAnchor],
+                [gamesButton.bottomAnchor constraintEqualToAnchor:banner.bottomAnchor],
+                [gamesButton.widthAnchor constraintEqualToConstant:128],
                 [icon.centerYAnchor constraintEqualToAnchor:banner.centerYAnchor],
                 [icon.widthAnchor constraintEqualToConstant:22],
                 [icon.heightAnchor constraintEqualToConstant:22],
