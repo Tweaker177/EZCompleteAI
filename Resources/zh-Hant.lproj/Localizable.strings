@@ -2948,6 +2948,7 @@
 "EZAudioEditor.WebMNoAudio" = "此 WebM 檔案沒有音軌。";
 "EZAudioEditor.WebMNotWebM" = "此檔案不是 WebM 檔案。";
 "EZAudioEditor.WebMConvertFailed" = "無法轉換此 WebM 檔案。";
+"EZAudioEditor.WebMConvertFailedDetail" = "%@ (%@)";
 
 "EZTTSEdit.NoiseRemoval" = "降噪";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "選擇只有噪聲的音訊並擷取。";

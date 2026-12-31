@@ -2933,6 +2933,7 @@
 "EZAudioEditor.WebMNoAudio" = "このWebMファイルには音声トラックがありません。";
 "EZAudioEditor.WebMNotWebM" = "このファイルはWebMファイルではありません。";
 "EZAudioEditor.WebMConvertFailed" = "このWebMファイルを変換できませんでした。";
+"EZAudioEditor.WebMConvertFailedDetail" = "%@ (%@)";
 
 "EZTTSEdit.NoiseRemoval" = "ノイズ除去";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "ノイズだけの部分を選択してキャプチャしてください。";

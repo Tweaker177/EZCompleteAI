@@ -8,6 +8,7 @@
 
 NSString * const EZWebMConverterErrorDomain = @"EZWebMConverter";
 NSString * const EZWebMConverterCodecIDKey = @"EZWebMConverterCodecID";
+NSString * const EZWebMConverterDiagnosticKey = @"EZWebMConverterDiagnostic";
 
 #pragma mark - EBML primitives
 
@@ -449,9 +450,28 @@ typedef struct {
     const uint8_t *packet;
     uint32_t packetSize;
     uint32_t packetFrames;
+    uint32_t channels;
     BOOL supplied;
     AudioStreamPacketDescription description;
 } EZOpusInputContext;
+
+// Human-readable OSStatus: printable four-character codes stay
+// readable ('fmt?', 'wht?'), everything else is the number.
+static NSString *EZWebMOSStatusDescription(OSStatus status) {
+    uint32_t value = (uint32_t)status;
+    char chars[5] = {
+        (char)(value >> 24), (char)(value >> 16),
+        (char)(value >> 8), (char)value, 0,
+    };
+    BOOL printable = YES;
+    for (int i = 0; i < 4; i++) {
+        if (chars[i] < 0x20 || chars[i] > 0x7E) printable = NO;
+    }
+    if (printable && status != 0) {
+        return [NSString stringWithFormat:@"%d ('%s')", (int)status, chars];
+    }
+    return [NSString stringWithFormat:@"%d", (int)status];
+}
 
 static OSStatus EZOpusInputCallback(AudioConverterRef converter,
                                     UInt32 *ioNumberDataPackets,
@@ -466,11 +486,14 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
     context->supplied = YES;
     *ioNumberDataPackets = 1;
     ioData->mNumberBuffers = 1;
-    ioData->mBuffers[0].mNumberChannels = 0;
+    ioData->mBuffers[0].mNumberChannels = context->channels;
     ioData->mBuffers[0].mDataByteSize = context->packetSize;
     ioData->mBuffers[0].mData = (void *)context->packet;
     context->description.mStartOffset = 0;
-    context->description.mVariableFramesInPacket = context->packetFrames;
+    // The converter is created with this packet's exact frame
+    // count as mFramesPerPacket, so the packet is not variable
+    // relative to the stream description: 0 means "as described".
+    context->description.mVariableFramesInPacket = 0;
     context->description.mDataByteSize = context->packetSize;
     if (outPacketDescriptions) *outPacketDescriptions = &context->description;
     return noErr;
@@ -481,9 +504,19 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
 + (NSError *)converterError:(EZWebMConverterError)code
                     message:(NSString *)message
                       codec:(NSString *)codec {
+    return [self converterError:code message:message codec:codec diagnostic:nil];
+}
+
++ (NSError *)converterError:(EZWebMConverterError)code
+                    message:(NSString *)message
+                      codec:(NSString *)codec
+                 diagnostic:(NSString *)diagnostic {
     NSMutableDictionary *info = [NSMutableDictionary dictionary];
-    info[NSLocalizedDescriptionKey] = message;
+    info[NSLocalizedDescriptionKey] = diagnostic.length
+        ? [NSString stringWithFormat:@"%@ (%@)", message, diagnostic]
+        : message;
     if (codec.length) info[EZWebMConverterCodecIDKey] = codec;
+    if (diagnostic.length) info[EZWebMConverterDiagnosticKey] = diagnostic;
     return [NSError errorWithDomain:EZWebMConverterErrorDomain code:code userInfo:info];
 }
 
@@ -541,7 +574,11 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
     if (!isWebM) {
         free(demux.packets);
         *error = [self converterError:EZWebMConverterErrorNotWebM
-                              message:@"That file is not a WebM file." codec:nil];
+            message:@"That file is not a WebM file." codec:nil
+            diagnostic:[NSString stringWithFormat:
+                @"container, EBML header %@, DocType '%s', %lu bytes",
+                demux.sawEBMLHeader ? @"present" : @"missing",
+                demux.docType, (unsigned long)data.length]];
         return NO;
     }
 
@@ -562,10 +599,15 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
                 message:[NSString stringWithFormat:
                     @"This WebM file's audio is %@, which iOS cannot decode. Only Opus audio can be converted on this device.",
                     otherAudioCodec]
-                codec:otherAudioCodec];
+                codec:otherAudioCodec
+                diagnostic:[NSString stringWithFormat:
+                    @"audio codec %@", otherAudioCodec]];
         } else {
             *error = [self converterError:EZWebMConverterErrorNoAudioTrack
-                                  message:@"That WebM file has no audio track." codec:nil];
+                message:@"That WebM file has no audio track." codec:nil
+                diagnostic:[NSString stringWithFormat:
+                    @"%lu track(s), none audio",
+                    (unsigned long)demux.tracks.count]];
         }
         return NO;
     }
@@ -581,7 +623,11 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
     if (codecPrivate.length >= 19 &&
         memcmp(codecPrivate.bytes, "OpusHead", 8) == 0) {
         const uint8_t *head = codecPrivate.bytes;
-        if (!channels) channels = head[9];
+        // OpusHead's output channel count is authoritative; the
+        // Matroska Channels element disagrees in some muxers, and
+        // a converter created for the wrong count rejects every
+        // packet.
+        if (head[9]) channels = head[9];
         preSkip = (uint32_t)head[10] | ((uint32_t)head[11] << 8);
         int16_t gainQ78 = (int16_t)((uint16_t)head[16] | ((uint16_t)head[17] << 8));
         // The Q7.8 field spans about -128...+128 dB; the top of
@@ -633,14 +679,46 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
     }
     uint32_t discardFrames = (uint32_t)llround(discardFrameCount);
 
+    // The system Opus decoder is configured for one packet
+    // duration: CoreAudio does not accept a stream whose
+    // frames-per-packet changes under a fixed description, so
+    // the description must carry the packets' real frame count
+    // (480/960/1920/2880 for 10/20/40/60 ms), not an assumed
+    // 960. Find the first valid packet's count; the decode loop
+    // recreates the converter if a later packet changes it.
+    uint32_t firstPacketFrames = 960;
+    for (NSUInteger i = 0; i < demux.packetCount; i++) {
+        EZWebMPacket *packet = &demux.packets[i];
+        if (packet->trackNumber != trackNumber) continue;
+        if (packet->offset > demux.reader.length ||
+            packet->size > demux.reader.length - packet->offset) continue;
+        uint32_t frames = EZOpusPacketFrames(
+            demux.reader.bytes + packet->offset, packet->size);
+        if (frames) { firstPacketFrames = frames; break; }
+    }
+
+    // Decompression magic cookie: the OpusHead from CodecPrivate,
+    // synthesized when the track carries none. CoreAudio's Opus
+    // decoder takes its channel/pre-skip configuration from this
+    // cookie; without it packet decode can fail outright.
+    NSData *opusCookie = nil;
+    if (codecPrivate.length >= 19 &&
+        memcmp(codecPrivate.bytes, "OpusHead", 8) == 0) {
+        opusCookie = codecPrivate;
+    } else {
+        uint8_t head[19] = {0};
+        memcpy(head, "OpusHead", 8);
+        head[8] = 1;
+        head[9] = (uint8_t)channels;
+        uint32_t cookiePreSkip = MIN(preSkip, 0xFFFF);
+        head[10] = (uint8_t)(cookiePreSkip & 0xFF);
+        head[11] = (uint8_t)(cookiePreSkip >> 8);
+        head[12] = 0x80; head[13] = 0xBB; // 48000 little-endian
+        opusCookie = [NSData dataWithBytes:head length:sizeof(head)];
+    }
+
     // System Opus decoder: raw packets in, interleaved float PCM
     // out at the Opus native 48 kHz.
-    AudioStreamBasicDescription inputFormat;
-    memset(&inputFormat, 0, sizeof(inputFormat));
-    inputFormat.mSampleRate = 48000;
-    inputFormat.mFormatID = kAudioFormatOpus;
-    inputFormat.mChannelsPerFrame = (UInt32)channels;
-    inputFormat.mFramesPerPacket = 960;
     AudioStreamBasicDescription pcmFormat;
     memset(&pcmFormat, 0, sizeof(pcmFormat));
     pcmFormat.mSampleRate = 48000;
@@ -651,12 +729,47 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
     pcmFormat.mBytesPerFrame = (UInt32)(sizeof(float) * channels);
     pcmFormat.mChannelsPerFrame = (UInt32)channels;
     pcmFormat.mBitsPerChannel = 32;
-    AudioConverterRef converter = NULL;
-    OSStatus status = AudioConverterNew(&inputFormat, &pcmFormat, &converter);
-    if (status != noErr || !converter) {
+    __block OSStatus cookieStatus = noErr;
+    AudioConverterRef (^makeConverter)(uint32_t) =
+        ^AudioConverterRef(uint32_t framesPerPacket) {
+        AudioStreamBasicDescription inputFormat;
+        memset(&inputFormat, 0, sizeof(inputFormat));
+        inputFormat.mSampleRate = 48000;
+        inputFormat.mFormatID = kAudioFormatOpus;
+        inputFormat.mChannelsPerFrame = (UInt32)channels;
+        inputFormat.mFramesPerPacket = framesPerPacket;
+        AudioConverterRef created = NULL;
+        OSStatus createdStatus =
+            AudioConverterNew(&inputFormat, &pcmFormat, &created);
+        if (createdStatus != noErr || !created) return NULL;
+        OSStatus setStatus = AudioConverterSetProperty(
+            created, kAudioConverterDecompressionMagicCookie,
+            (UInt32)opusCookie.length, opusCookie.bytes);
+        if (setStatus != noErr) {
+            // A rejected cookie must not strand the conversion:
+            // fall back to a cookie-less converter and remember
+            // the status for the diagnostic if decode then fails.
+            cookieStatus = setStatus;
+            AudioConverterDispose(created);
+            created = NULL;
+            if (AudioConverterNew(&inputFormat, &pcmFormat, &created) != noErr) {
+                return NULL;
+            }
+        }
+        return created;
+    };
+    uint32_t converterFrames = firstPacketFrames;
+    AudioConverterRef converter = makeConverter(converterFrames);
+    OSStatus status = converter ? noErr : kAudioConverterErr_FormatNotSupported;
+    if (!converter) {
         free(demux.packets);
         *error = [self converterError:EZWebMConverterErrorDecodeFailed
-                              message:@"The system Opus decoder could not be created." codec:nil];
+            message:@"The system Opus decoder could not be created."
+            codec:@"A_OPUS"
+            diagnostic:[NSString stringWithFormat:
+                @"decoder create, %lu channel(s), %u frames/packet, OSStatus %@",
+                (unsigned long)channels, converterFrames,
+                EZWebMOSStatusDescription(status)]];
         return NO;
     }
 
@@ -695,8 +808,22 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
     [writer startSessionAtSourceTime:kCMTimeZero];
 
     CMAudioFormatDescriptionRef formatDescription = NULL;
-    CMAudioFormatDescriptionCreate(kCFAllocatorDefault, &pcmFormat, 0, NULL,
-                                   0, NULL, NULL, &formatDescription);
+    OSStatus formatStatus = CMAudioFormatDescriptionCreate(
+        kCFAllocatorDefault, &pcmFormat, 0, NULL, 0, NULL, NULL,
+        &formatDescription);
+    if (formatStatus != noErr || !formatDescription) {
+        [writer cancelWriting];
+        AudioConverterDispose(converter);
+        free(demux.packets);
+        *error = [self converterError:EZWebMConverterErrorWriteFailed
+            message:@"The M4A writer could not be configured."
+            codec:nil
+            diagnostic:[NSString stringWithFormat:
+                @"format description, %lu channel(s), OSStatus %@",
+                (unsigned long)channels,
+                EZWebMOSStatusDescription(formatStatus)]];
+        return NO;
+    }
 
     // PCM delay line: hold back one second so the end-padding trim
     // (known only from the last block) can still cut the tail, and
@@ -761,27 +888,54 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
 
     EZOpusInputContext context;
     memset(&context, 0, sizeof(context));
+    context.channels = (uint32_t)channels;
     float *pcmBuffer = malloc(5760 * channels * sizeof(float));
     BOOL decodeOK = pcmBuffer != NULL;
     double lastProgress = -1;
     NSUInteger packetsDone = 0;
+    NSUInteger skippedPackets = 0;
+    uint64_t framesDecoded = 0;
+    OSStatus firstDecodeStatus = noErr;
+    NSUInteger firstFailedPacket = 0;
     for (NSUInteger i = 0; decodeOK && i < demux.packetCount; i++) {
         EZWebMPacket *packet = &demux.packets[i];
         if (packet->trackNumber != trackNumber) continue;
+        packetsDone++;
         if (shouldCancel && shouldCancel()) { cancelled = YES; break; }
         // Bounds first: EZOpusPacketFrames dereferences the
         // packet's first bytes, so an out-of-range packet must
         // be rejected before it is ever pointed at.
         if (packet->offset > demux.reader.length ||
             packet->size > demux.reader.length - packet->offset) {
-            decodeOK = NO;
-            break;
+            skippedPackets++;
+            if (!firstFailedPacket) firstFailedPacket = packetsDone;
+            continue;
         }
         const uint8_t *packetBytes = demux.reader.bytes + packet->offset;
         uint32_t packetFrames = EZOpusPacketFrames(packetBytes, packet->size);
         if (!packetFrames) {
-            decodeOK = NO;
-            break;
+            // One corrupt packet must not kill a whole file:
+            // skip it and keep the audio around it. If nothing
+            // ever decodes, the final diagnostic says so.
+            skippedPackets++;
+            if (!firstFailedPacket) firstFailedPacket = packetsDone;
+            continue;
+        }
+        if (packetFrames != converterFrames) {
+            // Packet duration changed mid-stream, which a fixed
+            // CoreAudio description cannot follow: recreate the
+            // decoder for the new duration instead of failing.
+            AudioConverterDispose(converter);
+            converterFrames = packetFrames;
+            converter = makeConverter(converterFrames);
+            if (!converter) {
+                if (firstDecodeStatus == noErr) {
+                    firstDecodeStatus = kAudioConverterErr_FormatNotSupported;
+                    firstFailedPacket = packetsDone;
+                }
+                decodeOK = NO;
+                break;
+            }
         }
         context.packet = packetBytes;
         context.packetSize = packet->size;
@@ -800,7 +954,26 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
             status = AudioConverterFillComplexBuffer(converter, EZOpusInputCallback,
                                                      &context, &outputFrames,
                                                      &buffers, NULL);
-            if (status != noErr) { decodeOK = NO; break; }
+            if (status != noErr) {
+                if (firstDecodeStatus == noErr) {
+                    firstDecodeStatus = status;
+                    firstFailedPacket = packetsDone;
+                }
+                skippedPackets++;
+                AudioConverterReset(converter);
+                // A decoder that rejects the opening packets is
+                // misconfigured for this stream, not meeting
+                // corruption: fail with the OSStatus instead of
+                // skipping the whole file. Later isolated
+                // failures are skipped like corrupt packets,
+                // bounded so a mostly-broken stream still fails.
+                if ((framesDecoded == 0 && skippedPackets >= 8) ||
+                    skippedPackets > 100 + trackPackets / 10) {
+                    decodeOK = NO;
+                }
+                break;
+            }
+            if (outputFrames) framesDecoded += outputFrames;
             if (outputFrames && !appendPCM(pcmBuffer, outputFrames)) {
                 writeFailed = !cancelled;
                 decodeOK = NO;
@@ -809,7 +982,6 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
             if (context.supplied && outputFrames < packetFrames) break;
             if (!outputFrames) break;
         }
-        packetsDone++;
         if (progress) {
             double fraction = (double)packet->offset / (double)demux.reader.length;
             if (fraction - lastProgress > 0.01) {
@@ -817,13 +989,12 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
                 progress(MIN(1.0, fraction));
             }
         }
-        (void)packetsDone;
     }
     // Flush decoder priming so the tail is not lost.
     while (decodeOK && !cancelled) {
         context.packet = NULL;
         context.supplied = YES;
-        UInt32 outputFrames = 960;
+        UInt32 outputFrames = converterFrames;
         AudioBufferList buffers;
         buffers.mNumberBuffers = 1;
         buffers.mBuffers[0].mNumberChannels = (UInt32)channels;
@@ -841,7 +1012,7 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
         }
     }
     free(pcmBuffer);
-    AudioConverterDispose(converter);
+    if (converter) AudioConverterDispose(converter);
     free(demux.packets);
 
     if (decodeOK && !cancelled) {
@@ -871,13 +1042,37 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
         return NO;
     }
     if (!decodeOK || framesWritten == 0) {
+        NSString *diagnostic = writeFailed
+            ? [NSString stringWithFormat:
+                @"write, writer status %ld%@, %llu frames written, "
+                @"%lu channel(s)",
+                (long)writer.status,
+                writer.error.localizedDescription
+                    ? [NSString stringWithFormat:@", %@",
+                        writer.error.localizedDescription] : @"",
+                framesWritten, (unsigned long)channels]
+            : [NSString stringWithFormat:
+                @"decode, Opus %lu channel(s), %u frames/packet, "
+                @"packet %lu of %lu%@, %lu skipped, %llu frames "
+                @"decoded, pre-skip %u%@",
+                (unsigned long)channels, converterFrames,
+                (unsigned long)firstFailedPacket,
+                (unsigned long)trackPackets,
+                firstDecodeStatus != noErr
+                    ? [NSString stringWithFormat:@", OSStatus %@",
+                        EZWebMOSStatusDescription(firstDecodeStatus)] : @"",
+                (unsigned long)skippedPackets, framesDecoded, preSkip,
+                cookieStatus != noErr
+                    ? [NSString stringWithFormat:@", cookie OSStatus %@",
+                        EZWebMOSStatusDescription(cookieStatus)] : @""];
         [writer cancelWriting];
         *error = [self converterError:writeFailed
                     ? EZWebMConverterErrorWriteFailed
                     : EZWebMConverterErrorDecodeFailed
             message:writeFailed ? @"The M4A file could not be written."
                                 : @"The Opus audio in that WebM file could not be decoded."
-            codec:nil];
+            codec:writeFailed ? nil : @"A_OPUS"
+            diagnostic:diagnostic];
         return NO;
     }
     [writerInput markAsFinished];
@@ -889,7 +1084,10 @@ static OSStatus EZOpusInputCallback(AudioConverterRef converter,
     if (writer.status != AVAssetWriterStatusCompleted) {
         *error = [self converterError:EZWebMConverterErrorWriteFailed
             message:writer.error.localizedDescription ?: @"The M4A file could not be finished."
-            codec:nil];
+            codec:nil
+            diagnostic:[NSString stringWithFormat:
+                @"finish, writer status %ld, %llu frames written",
+                (long)writer.status, framesWritten]];
         return NO;
     }
     if (progress) progress(1.0);

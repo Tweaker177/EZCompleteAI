@@ -7,6 +7,11 @@ extern NSString * const EZWebMConverterErrorDomain;
 /// @"A_VORBIS") when conversion fails with
 /// EZWebMConverterErrorUnsupportedCodec.
 extern NSString * const EZWebMConverterCodecIDKey;
+/// userInfo key carrying a short technical diagnostic (stage,
+/// codec, packet index, OSStatus) for decode/write failures, so
+/// the UI can show why a conversion failed instead of a generic
+/// message. The same text is in the localized description.
+extern NSString * const EZWebMConverterDiagnosticKey;
 
 typedef NS_ENUM(NSInteger, EZWebMConverterError) {
     EZWebMConverterErrorNotWebM = 1,

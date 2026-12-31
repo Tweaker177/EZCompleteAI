@@ -2948,6 +2948,7 @@
 "EZAudioEditor.WebMNoAudio" = "В этом файле WebM нет аудиодорожки.";
 "EZAudioEditor.WebMNotWebM" = "Этот файл не является файлом WebM.";
 "EZAudioEditor.WebMConvertFailed" = "Не удалось конвертировать этот файл WebM.";
+"EZAudioEditor.WebMConvertFailedDetail" = "%@ (%@)";
 
 "EZTTSEdit.NoiseRemoval" = "УДАЛЕНИЕ ШУМА";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Выберите участок только с шумом и захватите его.";

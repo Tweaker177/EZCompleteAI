@@ -2933,6 +2933,7 @@
 "EZAudioEditor.WebMNoAudio" = "ملف WebM هذا لا يحتوي على مسار صوتي.";
 "EZAudioEditor.WebMNotWebM" = "هذا الملف ليس ملف WebM.";
 "EZAudioEditor.WebMConvertFailed" = "تعذّر تحويل ملف WebM هذا.";
+"EZAudioEditor.WebMConvertFailedDetail" = "%@ (%@)";
 
 "EZTTSEdit.NoiseRemoval" = "إزالة الضوضاء";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "حدد صوتًا يحتوي على ضوضاء فقط ثم التقطه.";

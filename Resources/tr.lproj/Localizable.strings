@@ -2948,6 +2948,7 @@
 "EZAudioEditor.WebMNoAudio" = "Bu WebM dosyasının ses parçası yok.";
 "EZAudioEditor.WebMNotWebM" = "Bu dosya bir WebM dosyası değil.";
 "EZAudioEditor.WebMConvertFailed" = "Bu WebM dosyası dönüştürülemedi.";
+"EZAudioEditor.WebMConvertFailedDetail" = "%@ (%@)";
 
 "EZTTSEdit.NoiseRemoval" = "GÜRÜLTÜ GİDERME";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Yalnızca gürültü olan sesi seçip yakalayın.";

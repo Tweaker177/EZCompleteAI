@@ -2948,6 +2948,7 @@
 "EZAudioEditor.WebMNoAudio" = "Berkas WebM itu tidak memiliki trek audio.";
 "EZAudioEditor.WebMNotWebM" = "Berkas itu bukan berkas WebM.";
 "EZAudioEditor.WebMConvertFailed" = "Tidak dapat mengonversi berkas WebM itu.";
+"EZAudioEditor.WebMConvertFailedDetail" = "%@ (%@)";
 
 "EZTTSEdit.NoiseRemoval" = "PENGHAPUSAN DERAU";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Pilih audio yang hanya berisi derau, lalu tangkap.";

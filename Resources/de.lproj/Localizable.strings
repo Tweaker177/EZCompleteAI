@@ -2933,6 +2933,7 @@
 "EZAudioEditor.WebMNoAudio" = "Diese WebM-Datei hat keine Audiospur.";
 "EZAudioEditor.WebMNotWebM" = "Diese Datei ist keine WebM-Datei.";
 "EZAudioEditor.WebMConvertFailed" = "Diese WebM-Datei konnte nicht umgewandelt werden.";
+"EZAudioEditor.WebMConvertFailedDetail" = "%@ (%@)";
 
 "EZTTSEdit.NoiseRemoval" = "RAUSCHUNTERDRÜCKUNG";
 "EZTTSEdit.SelectNoiseOnlyAudioThenCapture" = "Nur-Rauschen-Audio auswählen und erfassen.";
