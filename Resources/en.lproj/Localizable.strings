@@ -3310,3 +3310,15 @@
 "EZCasino.Blocked.Title" = "Casino games aren't available here";
 "EZCasino.Blocked.Body" = "Washington law doesn't allow casino-style games played with purchased coins, so slots, blackjack, and roulette are turned off while you're in Washington. Everything else in EZCompleteAI still works, and your coins are safe.";
 "EZCasino.Blocked.Button" = "Got it";
+
+"EZGallery.Library" = "Library";
+"EZGallery.Folders" = "Folders";
+"EZGallery.Folder.AllMedia" = "All Media";
+"EZGallery.Folder.GIFs" = "GIFs";
+"EZGallery.Folder.Videos" = "Videos";
+"EZGallery.Folder.Generated" = "Generated";
+"EZGallery.Folder.Attached" = "Attached";
+"EZGallery.Folder.Edited" = "Edited";
+"EZGallery.FolderEmpty" = "Nothing in %@ yet.";
+"EZGallery.FolderItemCountOne" = "1 item";
+"EZGallery.FolderItemCount" = "%lu items";

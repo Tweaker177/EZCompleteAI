@@ -3296,3 +3296,15 @@
 "EZCasino.Blocked.Title" = "Los juegos de casino no están disponibles aquí";
 "EZCasino.Blocked.Body" = "La ley de Washington no permite juegos estilo casino con monedas compradas, así que las tragamonedas, el blackjack y la ruleta están desactivados mientras estés en Washington. Todo lo demás en EZCompleteAI sigue funcionando y tus monedas están seguras.";
 "EZCasino.Blocked.Button" = "Entendido";
+
+"EZGallery.Library" = "Biblioteca";
+"EZGallery.Folders" = "Carpetas";
+"EZGallery.Folder.AllMedia" = "Todo el contenido";
+"EZGallery.Folder.GIFs" = "GIF";
+"EZGallery.Folder.Videos" = "Videos";
+"EZGallery.Folder.Generated" = "Generado";
+"EZGallery.Folder.Attached" = "Adjunto";
+"EZGallery.Folder.Edited" = "Editado";
+"EZGallery.FolderEmpty" = "Aún no hay nada en %@.";
+"EZGallery.FolderItemCountOne" = "1 elemento";
+"EZGallery.FolderItemCount" = "%lu elementos";

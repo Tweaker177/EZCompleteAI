@@ -3294,3 +3294,15 @@
 "EZCasino.Blocked.Title" = "यहाँ कैसीनो गेम उपलब्ध नहीं हैं";
 "EZCasino.Blocked.Body" = "वॉशिंगटन का कानून खरीदे गए सिक्कों से खेले जाने वाले कैसीनो-शैली के गेम की अनुमति नहीं देता, इसलिए जब तक आप वॉशिंगटन में हैं, स्लॉट, ब्लैकजैक और रूलेट बंद हैं। EZCompleteAI में बाकी सब कुछ काम करता रहेगा और आपके सिक्के सुरक्षित हैं।";
 "EZCasino.Blocked.Button" = "समझ गया";
+
+"EZGallery.Library" = "लाइब्रेरी";
+"EZGallery.Folders" = "फ़ोल्डर";
+"EZGallery.Folder.AllMedia" = "सभी मीडिया";
+"EZGallery.Folder.GIFs" = "GIF";
+"EZGallery.Folder.Videos" = "वीडियो";
+"EZGallery.Folder.Generated" = "जनरेट किया गया";
+"EZGallery.Folder.Attached" = "संलग्न";
+"EZGallery.Folder.Edited" = "संपादित";
+"EZGallery.FolderEmpty" = "%@ में अभी कुछ नहीं है।";
+"EZGallery.FolderItemCountOne" = "1 आइटम";
+"EZGallery.FolderItemCount" = "%lu आइटम";
