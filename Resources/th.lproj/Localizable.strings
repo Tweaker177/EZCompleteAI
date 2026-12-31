@@ -3294,3 +3294,15 @@
 "EZCasino.Blocked.Title" = "เกมคาสิโนไม่พร้อมให้บริการที่นี่";
 "EZCasino.Blocked.Body" = "กฎหมายของรัฐวอชิงตันไม่อนุญาตเกมสไตล์คาสิโนที่ใช้เหรียญที่ซื้อ ดังนั้นสล็อต แบล็กแจ็ก และรูเล็ตจะถูกปิดขณะคุณอยู่ในวอชิงตัน ส่วนอื่น ๆ ของ EZCompleteAI ยังใช้งานได้ตามปกติ และเหรียญของคุณปลอดภัย";
 "EZCasino.Blocked.Button" = "เข้าใจแล้ว";
+
+"EZGallery.Library" = "คลัง";
+"EZGallery.Folders" = "โฟลเดอร์";
+"EZGallery.Folder.AllMedia" = "สื่อทั้งหมด";
+"EZGallery.Folder.GIFs" = "GIF";
+"EZGallery.Folder.Videos" = "วิดีโอ";
+"EZGallery.Folder.Generated" = "สร้างแล้ว";
+"EZGallery.Folder.Attached" = "แนบแล้ว";
+"EZGallery.Folder.Edited" = "แก้ไขแล้ว";
+"EZGallery.FolderEmpty" = "ยังไม่มีอะไรใน %@";
+"EZGallery.FolderItemCountOne" = "1 รายการ";
+"EZGallery.FolderItemCount" = "%lu รายการ";

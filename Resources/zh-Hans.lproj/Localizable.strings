@@ -3294,3 +3294,15 @@
 "EZCasino.Blocked.Title" = "此处不提供赌场游戏";
 "EZCasino.Blocked.Body" = "华盛顿州法律不允许使用购买的金币玩赌场风格游戏，因此您在华盛顿州期间，老虎机、二十一点和轮盘赌将被关闭。EZCompleteAI 的其他功能均可正常使用，您的金币也很安全。";
 "EZCasino.Blocked.Button" = "知道了";
+
+"EZGallery.Library" = "图库";
+"EZGallery.Folders" = "文件夹";
+"EZGallery.Folder.AllMedia" = "所有媒体";
+"EZGallery.Folder.GIFs" = "GIF";
+"EZGallery.Folder.Videos" = "视频";
+"EZGallery.Folder.Generated" = "已生成";
+"EZGallery.Folder.Attached" = "已附加";
+"EZGallery.Folder.Edited" = "已编辑";
+"EZGallery.FolderEmpty" = "%@ 中暂无内容。";
+"EZGallery.FolderItemCountOne" = "1 项";
+"EZGallery.FolderItemCount" = "%lu 项";
