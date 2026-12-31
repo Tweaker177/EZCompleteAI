@@ -4706,8 +4706,6 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 
 - (UICollectionViewCell *)collectionView:(UICollectionView *)cv
                   cellForItemAtIndexPath:(NSIndexPath *)indexPath {
-    EZGalleryCell *cell = [cv dequeueReusableCellWithReuseIdentifier:kGalleryCellID
-                                                        forIndexPath:indexPath];
     if (self.showingFolderList) {
         EZGalleryFolder folder = (EZGalleryFolder)[self folderIDs][(NSUInteger)indexPath.item].integerValue;
         NSArray<NSString *> *paths = self.folderPaths[@(folder)] ?: @[];
@@ -4730,14 +4728,18 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
                 UIImage *thumb = [strongSelf thumbnailForPath:coverPath side:side];
                 dispatch_async(dispatch_get_main_queue(), ^{
                     if (thumb) [strongSelf.thumbnailCache setObject:thumb forKey:coverPath];
-                    EZGalleryFolderCell *visible =
-                        (EZGalleryFolderCell *)[cv cellForItemAtIndexPath:ip];
-                    if (visible && strongSelf.showingFolderList) [visible setCover:thumb];
+                    UICollectionViewCell *visibleCell = [cv cellForItemAtIndexPath:ip];
+                    if (strongSelf.showingFolderList &&
+                        [visibleCell isKindOfClass:[EZGalleryFolderCell class]]) {
+                        [(EZGalleryFolderCell *)visibleCell setCover:thumb];
+                    }
                 });
             }];
         }
         return folderCell;
     }
+    EZGalleryCell *cell = [cv dequeueReusableCellWithReuseIdentifier:kGalleryCellID
+                                                        forIndexPath:indexPath];
     NSString *path = self.filePaths[indexPath.item];
     UIImage  *cached = [self.thumbnailCache objectForKey:path];
 
@@ -4753,8 +4755,18 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
             UIImage *thumb = [self thumbnailForPath:path side:side];
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (thumb) [self.thumbnailCache setObject:thumb forKey:path];
-                EZGalleryCell *visible = (EZGalleryCell *)[cv cellForItemAtIndexPath:ip];
-                if (visible) [visible setImage:thumb];
+                // The grid may have switched to the folder list (or to a
+                // different folder) while this thumbnail loaded, so the
+                // cell now at this index path can be a folder cell, which
+                // has no setImage:. Only paint a media cell that still
+                // shows this exact path.
+                UICollectionViewCell *visibleCell = [cv cellForItemAtIndexPath:ip];
+                if (!self.showingFolderList &&
+                    [visibleCell isKindOfClass:[EZGalleryCell class]] &&
+                    ip.item >= 0 && ip.item < (NSInteger)self.filePaths.count &&
+                    [self.filePaths[(NSUInteger)ip.item] isEqualToString:path]) {
+                    [(EZGalleryCell *)visibleCell setImage:thumb];
+                }
             });
         }];
     }
@@ -4775,10 +4787,11 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
                     NSString *text = (seconds > 0) ? [strongSelf formattedVideoDuration:seconds] : nil;
                     dispatch_async(dispatch_get_main_queue(), ^{
                         if (text.length) strongSelf.videoDurationCache[path] = text;
-                        EZGalleryCell *visible = (EZGalleryCell *)[cv cellForItemAtIndexPath:ip];
-                        if (visible && ip.item < strongSelf.filePaths.count &&
-                            [strongSelf.filePaths[ip.item] isEqualToString:path]) {
-                            [visible setDurationText:text];
+                        UICollectionViewCell *visibleCell = [cv cellForItemAtIndexPath:ip];
+                        if ([visibleCell isKindOfClass:[EZGalleryCell class]] &&
+                            ip.item >= 0 && ip.item < (NSInteger)strongSelf.filePaths.count &&
+                            [strongSelf.filePaths[(NSUInteger)ip.item] isEqualToString:path]) {
+                            [(EZGalleryCell *)visibleCell setDurationText:text];
                         }
                     });
                 }];
