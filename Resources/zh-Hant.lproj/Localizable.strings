@@ -534,6 +534,8 @@
 "EZMusic.Toast.Remix" = "混音已載入 — 調整任何內容，然後點一下「生成」";
 "EZMusic.Toast.RenameFailed" = "無法重新命名。請再試一次。";
 "EZChat.Paywall.Title" = "需要購買";
+"EZChat.Stop" = "停止";
+"EZChat.Stopped" = "[系統：已停止。上面的部分結果已保留——告訴我如何調整。]";
 "EZChat.Paywall.PaidModelMessage" = "%@ 是付費模型。購買以解鎖它，然後回到此對話串。";
 "EZChat.Paywall.VideoMessage" = "影片問題由 GPT-6.3 Astra 回答。購買以解鎖，然後傳送你的問題——你的影片仍會保持附件狀態。";
 "EZChat.SongPaywall.Message" = "你已製作你的免費歌曲。進行任何購買即可繼續創作歌曲，然後再問一次。";

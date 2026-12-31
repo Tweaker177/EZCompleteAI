@@ -494,6 +494,8 @@
 "EZMusic.Toast.Remix" = "Remix geladen — passe alles an und tippe dann auf Generieren";
 "EZMusic.Toast.RenameFailed" = "Umbenennen fehlgeschlagen. Versuche es erneut.";
 "EZChat.Paywall.Title" = "Kauf erforderlich";
+"EZChat.Stop" = "Stopp";
+"EZChat.Stopped" = "[System: Gestoppt. Teilergebnisse oben bleiben erhalten — sag mir, wie ich korrigieren soll.]";
 "EZChat.Paywall.PaidModelMessage" = "%@ ist ein kostenpflichtiges Modell. Tätige einen Kauf, um es freizuschalten, und kehre dann zu diesem Thread zurück.";
 "EZChat.Paywall.VideoMessage" = "Videofragen beantwortet GPT-6.3 Astra. Tätige einen Kauf, um es freizuschalten, und sende dann deine Frage — dein Video bleibt angehängt.";
 "EZChat.SongPaywall.Message" = "Du hast deinen kostenlosen Song erstellt. Tätige einen Kauf, um weiter Songs zu erstellen, und frage dann erneut.";
