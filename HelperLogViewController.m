@@ -15,6 +15,8 @@
 #import "helpers.h"
 #import "SystemLogViewController.h"
 #import <QuickLook/QuickLook.h>
+#import "EZEntitlementManager.h"
+#import "EZInsuranceFilePreviewViewController.h"
 #import <QuickLookThumbnailing/QuickLookThumbnailing.h>
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1242,6 +1244,18 @@ didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
         return;
     }
 
+    // Videos preview in the no-share player: QuickLook's built-in
+    // share button would bypass the video export gate.
+    if ([EZEntitlementManager isVideoFileURL:[NSURL fileURLWithPath:path]]) {
+        EZInsuranceFilePreviewViewController *preview =
+            [[EZInsuranceFilePreviewViewController alloc]
+                initWithFileURL:[NSURL fileURLWithPath:path]
+                       mimeType:@"video/mp4"
+                          title:path.lastPathComponent
+                          notes:nil];
+        [self presentViewController:preview animated:YES completion:nil];
+        return;
+    }
     self.previewURL = [NSURL fileURLWithPath:path];
     QLPreviewController *ql = [[QLPreviewController alloc] init];
     ql.dataSource = self;

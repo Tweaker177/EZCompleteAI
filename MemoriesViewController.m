@@ -27,6 +27,8 @@
 #import "EZMediaPlayerManager.h"
 #import "EZBubbleCell.h"
 #import <QuickLook/QuickLook.h>
+#import "EZEntitlementManager.h"
+#import "EZInsuranceFilePreviewViewController.h"
 #import <QuickLookThumbnailing/QuickLookThumbnailing.h>
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1298,6 +1300,18 @@ didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
             UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:detail];
             [self presentViewController:nav animated:YES completion:nil];
         }
+        return;
+    }
+    // Videos preview in the no-share player: QuickLook's built-in
+    // share button would bypass the video export gate.
+    if ([EZEntitlementManager isVideoFileURL:[NSURL fileURLWithPath:filePath]]) {
+        EZInsuranceFilePreviewViewController *preview =
+            [[EZInsuranceFilePreviewViewController alloc]
+                initWithFileURL:[NSURL fileURLWithPath:filePath]
+                       mimeType:@"video/mp4"
+                          title:filePath.lastPathComponent
+                          notes:nil];
+        [self presentViewController:preview animated:YES completion:nil];
         return;
     }
     self.previewURL = [NSURL fileURLWithPath:filePath];
