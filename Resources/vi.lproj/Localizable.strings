@@ -491,11 +491,9 @@
 "EZPurchaseGate.VideoExportMessage" = "Xuất video là tính năng trả phí. Mọi giao dịch mua đều mở khóa.";
 "EZPurchaseGate.VideoExportFeature" = "Xuất video";
 "EZPurchaseGate.WatermarkTitle" = "Ultra trở lên";
-"EZPurchaseGate.WatermarkMessage" = "Xóa hình mờ video đã bao gồm trong gói Ultra, Power và Max.";
+"EZPurchaseGate.WatermarkMessage" = "Xóa hình mờ là tính năng trả phí. Xóa hình mờ video đã bao gồm trong gói Ultra, Power và Max.";
 "EZPurchaseGate.WatermarkFeature" = "Xóa hình mờ";
-"EZSettings.VideoWatermark" = "🎬 Hình mờ video";
-"EZSettings.RemoveWatermark" = "Xóa hình mờ khỏi video mới:";
-"EZSettings.RemoveWatermarkHint" = "Người đăng ký Ultra, Power và Max có thể bật. Kết xuất lại video để xóa hình mờ.";
+"EZWatermark.RemoveWatermark" = "Xóa hình mờ";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Tên bài hát";
 "EZMusic.Rename.Title" = "Đổi tên bài hát";

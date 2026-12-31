@@ -491,11 +491,9 @@
 "EZPurchaseGate.VideoExportMessage" = "导出视频是付费功能。任意购买即可解锁。";
 "EZPurchaseGate.VideoExportFeature" = "视频导出";
 "EZPurchaseGate.WatermarkTitle" = "Ultra 及以上";
-"EZPurchaseGate.WatermarkMessage" = "去除视频水印包含在 Ultra、Power 和 Max 订阅中。";
+"EZPurchaseGate.WatermarkMessage" = "去除水印是付费功能。去除视频水印包含在 Ultra、Power 和 Max 订阅中。";
 "EZPurchaseGate.WatermarkFeature" = "去除水印";
-"EZSettings.VideoWatermark" = "🎬 视频水印";
-"EZSettings.RemoveWatermark" = "去除新视频的水印：";
-"EZSettings.RemoveWatermarkHint" = "Ultra、Power 和 Max 订阅者可以开启。重新渲染视频即可去除水印。";
+"EZWatermark.RemoveWatermark" = "去除水印";
 "EZMusic.Prompt.Title" = "提示词";
 "EZMusic.Rename.Placeholder" = "歌曲标题";
 "EZMusic.Rename.Title" = "重命名歌曲";

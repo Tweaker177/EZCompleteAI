@@ -531,11 +531,9 @@
 "EZPurchaseGate.VideoExportMessage" = "匯出影片是付費功能。任意購買即可解鎖。";
 "EZPurchaseGate.VideoExportFeature" = "影片匯出";
 "EZPurchaseGate.WatermarkTitle" = "Ultra 及以上";
-"EZPurchaseGate.WatermarkMessage" = "移除影片浮水印包含在 Ultra、Power 和 Max 訂閱中。";
+"EZPurchaseGate.WatermarkMessage" = "移除浮水印是付費功能。移除影片浮水印包含在 Ultra、Power 和 Max 訂閱中。";
 "EZPurchaseGate.WatermarkFeature" = "移除浮水印";
-"EZSettings.VideoWatermark" = "🎬 影片浮水印";
-"EZSettings.RemoveWatermark" = "移除新影片的浮水印：";
-"EZSettings.RemoveWatermarkHint" = "Ultra、Power 和 Max 訂閱者可以開啟。重新算繪影片即可移除浮水印。";
+"EZWatermark.RemoveWatermark" = "移除浮水印";
 "EZMusic.Prompt.Title" = "提示詞";
 "EZMusic.Rename.Placeholder" = "歌曲標題";
 "EZMusic.Rename.Title" = "重新命名歌曲";

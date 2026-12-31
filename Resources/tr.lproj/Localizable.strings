@@ -531,11 +531,9 @@
 "EZPurchaseGate.VideoExportMessage" = "Video dışa aktarma ücretli bir özelliktir. Herhangi bir satın alma kilidini açar.";
 "EZPurchaseGate.VideoExportFeature" = "Video Dışa Aktarma";
 "EZPurchaseGate.WatermarkTitle" = "Ultra ve Üzeri";
-"EZPurchaseGate.WatermarkMessage" = "Video filigranını kaldırma, Ultra, Power ve Max aboneliklerine dahildir.";
+"EZPurchaseGate.WatermarkMessage" = "Filigranı kaldırma ücretli bir özelliktir. Video filigranını kaldırma, Ultra, Power ve Max aboneliklerine dahildir.";
 "EZPurchaseGate.WatermarkFeature" = "Filigranı Kaldır";
-"EZSettings.VideoWatermark" = "🎬 Video Filigranı";
-"EZSettings.RemoveWatermark" = "Yeni videolardan filigranı kaldır:";
-"EZSettings.RemoveWatermarkHint" = "Ultra, Power ve Max aboneleri bunu açabilir. Filigranı kaldırmak için videoyu yeniden oluşturun.";
+"EZWatermark.RemoveWatermark" = "Filigranı Kaldır";
 "EZMusic.Prompt.Title" = "İstem";
 "EZMusic.Rename.Placeholder" = "Şarkı başlığı";
 "EZMusic.Rename.Title" = "Şarkıyı Yeniden Adlandır";
