@@ -1341,7 +1341,11 @@ handler:^(__kindof UIAction *a) {
 - (BOOL)ez_passExportGateForItems:(NSArray<EZFileItem *> *)items proceed:(void (^)(void))proceed {
     NSMutableArray<NSURL *> *urls = [NSMutableArray array];
     for (EZFileItem *item in items) {
-        if (item.url && [self ez_urlMayBeGatedContent:item.url])
+        // Videos gate by extension wherever they sit; library audio
+        // gates by folder/manifest as before.
+        if (item.url && ([self ez_urlMayBeGatedContent:item.url] ||
+                         [EZEntitlementManager isVideoFileURL:item.url] ||
+                         item.isDirectory))
             [urls addObject:item.url];
     }
     if (urls.count == 0) return YES;

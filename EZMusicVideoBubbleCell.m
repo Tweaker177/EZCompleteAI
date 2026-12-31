@@ -1887,6 +1887,7 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
                                  outputDirectory:EZPhotoGalleryDirectory()
                                            title:title.length ? title : nil
                                           artist:artist.length ? artist : nil
+                                watermarkEnabled:![EZEntitlementManager shared].watermarkRemovalEnabled
                                       completion:^(NSURL * _Nullable videoURL,
                                                    NSError * _Nullable error) {
             __strong typeof(weakSelf) innerSelf = weakSelf;

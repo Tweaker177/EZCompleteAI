@@ -85,6 +85,34 @@ typedef NS_ENUM(NSInteger, EZMusicVideoTransition) {
                 completion:(void (^)(NSURL * _Nullable videoURL,
                                      NSError * _Nullable error))completion;
 
+/// Watermark variants: `watermarkEnabled` NO omits the EZCompleteAI
+/// wordmark (the $20/mo-or-higher subscriber option; the caller
+/// checks entitlement). The song title/artist card still renders —
+/// that is the song's own credit, not the watermark. The variants
+/// above always render the watermark.
++ (void)renderWithTimeline:(NSArray<NSDictionary *> *)timeline
+                  audioURL:(NSURL *)audioURL
+                transition:(EZMusicVideoTransition)transition
+        maxDurationSeconds:(double)maxDurationSeconds
+           outputDirectory:(NSString *)outputDirectory
+                     title:(nullable NSString *)title
+                    artist:(nullable NSString *)artist
+          watermarkEnabled:(BOOL)watermarkEnabled
+                completion:(void (^)(NSURL * _Nullable videoURL,
+                                     NSError * _Nullable error))completion;
+
++ (void)renderWithSourcePaths:(NSArray<NSString *> *)sourcePaths
+                     audioURL:(NSURL *)audioURL
+                   transition:(EZMusicVideoTransition)transition
+              secondsPerImage:(double)secondsPerImage
+           maxDurationSeconds:(double)maxDurationSeconds
+              outputDirectory:(NSString *)outputDirectory
+                     title:(nullable NSString *)title
+                    artist:(nullable NSString *)artist
+          watermarkEnabled:(BOOL)watermarkEnabled
+                completion:(void (^)(NSURL * _Nullable videoURL,
+                                     NSError * _Nullable error))completion;
+
 /// YES when the gallery analysis summary/tags (or the file name) say
 /// the image carries visible text, lettering, a logo/sign/poster, or
 /// album/cover artwork. Music videos must not use such images: text

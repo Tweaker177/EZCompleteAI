@@ -12691,12 +12691,14 @@ static NSString *const kEZMusicVideoPromptSuffix =
         [EZMusicVideoRenderer renderWithTimeline:timeline audioURL:audioURL
             transition:transition maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
             outputDirectory:EZPhotoGalleryDirectory() title:title artist:artist
+            watermarkEnabled:![EZEntitlementManager shared].watermarkRemovalEnabled
             completion:renderCompletion];
     } else {
         [EZMusicVideoRenderer renderWithSourcePaths:sources audioURL:audioURL
             transition:transition secondsPerImage:secondsPerImage
             maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
             outputDirectory:EZPhotoGalleryDirectory() title:title artist:artist
+            watermarkEnabled:![EZEntitlementManager shared].watermarkRemovalEnabled
             completion:renderCompletion];
     }
 }
@@ -14800,6 +14802,7 @@ static NSString *const kEZMusicVideoPromptSuffix =
                 maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
                 outputDirectory:EZPhotoGalleryDirectory()
                 title:title artist:artist
+                watermarkEnabled:![EZEntitlementManager shared].watermarkRemovalEnabled
                 completion:^(NSURL *videoURL, NSError *error) {
                 __strong typeof(weakSelf) deliverSelf = weakSelf;
                 if (!deliverSelf) return;

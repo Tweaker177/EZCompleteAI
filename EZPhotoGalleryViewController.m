@@ -3466,6 +3466,16 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 
 - (void)convertGIFToVideoTapped {
     if (!self.filePath.length) return;
+    // The converted video saves to Photos: a video export, purchase
+    // required before the work starts, not after it.
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requireVideoExportGateWithPresenter:self
+                                    proceed:^{ [weakSelf convertGIFToVideoNow]; }];
+}
+
+- (void)convertGIFToVideoNow {
+    if (!self.filePath.length) return;
     if (![self beginMediaWorkWithTitle:NSLocalizedString(@"EZMedia.ConvertGIFToVideo", nil)]) return;
     __weak typeof(self) weakSelf = self;
     [EZFileConvertTools convertGIFToVideoAtURL:[NSURL fileURLWithPath:self.filePath]
@@ -3483,6 +3493,14 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 }
 
 - (void)addSoundToGIFTapped {
+    if (!self.filePath.length || _mediaWorkInFlight) return;
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requireVideoExportGateWithPresenter:self
+                                    proceed:^{ [weakSelf addSoundToGIFNow]; }];
+}
+
+- (void)addSoundToGIFNow {
     if (!self.filePath.length || _mediaWorkInFlight) return;
     NSString *gifPath = self.filePath;
     __weak typeof(self) weakSelf = self;
@@ -4463,6 +4481,14 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 
 - (void)shareGalleryVideo:(UIBarButtonItem *)sender {
     if (!self.previewedVideoPath.length) return;
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requireVideoExportGateWithPresenter:self
+                                    proceed:^{ [weakSelf shareGalleryVideoNow:sender]; }];
+}
+
+- (void)shareGalleryVideoNow:(UIBarButtonItem *)sender {
+    if (!self.previewedVideoPath.length) return;
     [self.videoPlayerViewController.player pause];
     UIActivityViewController *activity = [[UIActivityViewController alloc]
         initWithActivityItems:@[[NSURL fileURLWithPath:self.previewedVideoPath]]
@@ -4487,6 +4513,14 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 
 - (void)saveGalleryVideo:(UIBarButtonItem *)sender {
     if (!self.previewedVideoPath.length) return;
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requireVideoExportGateWithPresenter:self
+                                    proceed:^{ [weakSelf saveGalleryVideoNow:sender]; }];
+}
+
+- (void)saveGalleryVideoNow:(UIBarButtonItem *)sender {
+    if (!self.previewedVideoPath.length) return;
     if (![self beginGalleryMediaWorkWithTitle:
             NSLocalizedString(@"EZMedia.SaveToGalleryAndPhotos", nil)]) return;
     sender.enabled = NO;
@@ -4505,6 +4539,14 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 }
 
 - (void)addSoundToGalleryVideo:(id)sender {
+    if (!self.previewedVideoPath.length || self.mediaWorkInFlight) return;
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requireVideoExportGateWithPresenter:self
+                                    proceed:^{ [weakSelf addSoundToGalleryVideoNow:sender]; }];
+}
+
+- (void)addSoundToGalleryVideoNow:(id)sender {
     if (!self.previewedVideoPath.length || self.mediaWorkInFlight) return;
     NSString *videoPath = self.previewedVideoPath;
     [self.videoPlayerViewController.player pause];
@@ -4940,6 +4982,22 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
 - (void)shareSelectedTapped {
     NSArray<NSString *> *paths = [self selectedPhotoPaths];
     if (!paths.count) return;
+    // One video in the selection makes the whole share a video export.
+    for (NSString *path in paths) {
+        if ([EZEntitlementManager isVideoFileURL:[NSURL fileURLWithPath:path]]) {
+            __weak typeof(self) weakSelf = self;
+            [[EZEntitlementManager shared]
+                requireVideoExportGateWithPresenter:self
+                                            proceed:^{ [weakSelf shareSelectedNow]; }];
+            return;
+        }
+    }
+    [self shareSelectedNow];
+}
+
+- (void)shareSelectedNow {
+    NSArray<NSString *> *paths = [self selectedPhotoPaths];
+    if (!paths.count) return;
     NSMutableArray *items = [NSMutableArray arrayWithCapacity:paths.count];
     for (NSString *path in paths) {
         id item = EZShareItemForFilePath(path);
@@ -5256,9 +5314,16 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
         }
         self.musicVideoSourcePaths = nil;
         [self loadFilePaths];
-        UIActivityViewController *share = [[UIActivityViewController alloc]
-            initWithActivityItems:@[finalURL] applicationActivities:nil];
-        [self presentViewController:share animated:YES completion:nil];
+        // The finished video is saved in the gallery either way;
+        // sharing it out is the export the paywall gates.
+        __weak typeof(self) weakSelf = self;
+        [[EZEntitlementManager shared]
+            requireVideoExportGateWithPresenter:self
+                                        proceed:^{
+            UIActivityViewController *share = [[UIActivityViewController alloc]
+                initWithActivityItems:@[finalURL] applicationActivities:nil];
+            [weakSelf presentViewController:share animated:YES completion:nil];
+        }];
     });
 }
 
@@ -5282,6 +5347,8 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
             [EZMusicVideoRenderer renderWithTimeline:timeline audioURL:audioURL
                 transition:EZMusicVideoTransitionAuto maxDurationSeconds:0
                 outputDirectory:[strongSelf attachmentsPath]
+                title:nil artist:nil
+                watermarkEnabled:![EZEntitlementManager shared].watermarkRemovalEnabled
                 completion:^(NSURL *finalURL, NSError *error) {
                     if (finalURL) {
                         [weakSelf finishMusicVideoAtURL:finalURL temporaryURL:nil];
@@ -5298,6 +5365,8 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
                                 secondsPerImage:0
                              maxDurationSeconds:0
                                 outputDirectory:[self attachmentsPath]
+                                     title:nil artist:nil
+                                watermarkEnabled:![EZEntitlementManager shared].watermarkRemovalEnabled
                                      completion:^(NSURL *finalURL, NSError *error) {
         if (finalURL) {
             [weakSelf finishMusicVideoAtURL:finalURL temporaryURL:nil];

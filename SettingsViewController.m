@@ -80,6 +80,7 @@
 
     // ── Helper direct answers ─────────────────────────────────────────────────────
     @property (nonatomic, strong) UISwitch     *helperDirectAnswersSwitch;
+    @property (nonatomic, strong) UISwitch     *removeWatermarkSwitch;
     @property (nonatomic, strong) UIButton     *githubButton;
 #ifdef DEBUG
     @property (nonatomic, strong) UISwitch     *slotTestModeSwitch;
@@ -261,6 +262,23 @@
                   color:[UIColor systemGrayColor]
                  action:@selector(signOut)
                       y:&y w:w];
+
+        // ── Video watermark ───────────────────────────────────────────────────────
+        // Removal is a $20/mo-or-higher subscriber option (Ultra and
+        // up). The switch is visible to everyone — turning it on
+        // without the tier shows the paywall instead of hiding the
+        // feature — and the entitlement manager only honours the
+        // stored choice while the tier is active.
+        [self addSection:NSLocalizedString(@"EZSettings.VideoWatermark", nil) y:&y];
+        [self addLabel:NSLocalizedString(@"EZSettings.RemoveWatermark", nil) y:&y];
+        self.removeWatermarkSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(w - 30, y - 28, 51, 31)];
+        self.removeWatermarkSwitch.onTintColor = [EZTheme goldColor];
+        self.removeWatermarkSwitch.on = [EZEntitlementManager shared].watermarkRemovalEnabled;
+        [self.removeWatermarkSwitch addTarget:self
+                                       action:@selector(removeWatermarkToggled:)
+                             forControlEvents:UIControlEventValueChanged];
+        [self.scrollView addSubview:self.removeWatermarkSwitch];
+        [self addLabel:NSLocalizedString(@"EZSettings.RemoveWatermarkHint", nil) y:&y];
 
         // ── Invite Friends ───────────────────────────────────────────────────────
         [self addSection:NSLocalizedString(@"EZSettings.InviteFriends", nil) y:&y];
@@ -1157,6 +1175,29 @@
         [self presentViewController:nav animated:YES completion:nil];
     }
 
+
+    - (void)removeWatermarkToggled:(UISwitch *)sender {
+        if (!sender.isOn) {
+            [[EZEntitlementManager shared] setWatermarkRemovalEnabled:NO];
+            return;
+        }
+        // Snap back until eligibility is proven: the gate refreshes
+        // subscription state, then either turns the choice on or
+        // shows the styled paywall routing to the store.
+        sender.on = NO;
+        __weak typeof(self) weakSelf = self;
+        [[EZEntitlementManager shared]
+            requirePurchaseGate:EZPurchaseGateRequirementWatermarkSubscription
+                      presenter:self
+                          title:NSLocalizedString(@"EZPurchaseGate.WatermarkTitle", nil)
+                        message:NSLocalizedString(@"EZPurchaseGate.WatermarkMessage", nil)
+                   primaryTitle:nil
+                    featureName:NSLocalizedString(@"EZPurchaseGate.WatermarkFeature", nil)
+                        proceed:^{
+            [[EZEntitlementManager shared] setWatermarkRemovalEnabled:YES];
+            weakSelf.removeWatermarkSwitch.on = YES;
+        }];
+    }
 
     // ─────────────────────────────────────────────────────────────────────────────
     // MARK: - Load / Save Settings

@@ -1,5 +1,6 @@
 #import "EZDubbingAudioPreparer.h"
 #import "EZTheme.h"
+#import "EZEntitlementManager.h"
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
 #import <QuartzCore/QuartzCore.h>
@@ -330,7 +331,12 @@ static NSData *EZDubbingWAVHeader(uint32_t pcmLength) {
                                        margin * 0.55 - padY,
                                        brandSize.width + padX * 2,
                                        brandSize.height + padY * 2);
-            [parentLayer addSublayer:backing];
+            // $20/mo-or-higher subscribers who turned watermark
+            // removal on get the dubbed video clean; everyone else
+            // keeps the wordmark.
+            BOOL watermarkEnabled =
+                ![EZEntitlementManager shared].watermarkRemovalEnabled;
+            if (watermarkEnabled) [parentLayer addSublayer:backing];
 
             CATextLayer *textLayer = [CATextLayer layer];
             textLayer.string = brand;
@@ -344,7 +350,7 @@ static NSData *EZDubbingWAVHeader(uint32_t pcmLength) {
                                           margin * 0.55,
                                           brandSize.width + brandSize.height * 0.35,
                                           brandSize.height);
-            [parentLayer addSublayer:textLayer];
+            if (watermarkEnabled) [parentLayer addSublayer:textLayer];
 
             videoComposition.animationTool =
                 [AVVideoCompositionCoreAnimationTool videoCompositionCoreAnimationToolWithPostProcessingAsVideoLayer:videoLayer
