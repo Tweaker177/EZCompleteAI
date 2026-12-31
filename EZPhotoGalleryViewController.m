@@ -3786,6 +3786,9 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 @property (nonatomic, copy) NSArray<NSString *>     *musicVideoSourcePaths;
 @property (nonatomic, assign) BOOL                   awaitingElevenVideoMusic;
 @property (nonatomic, assign) BOOL                   musicVideoLyricSync;
+// Per-item watermark choice for the music video being made.
+// Reset for every item; never persisted or applied automatically.
+@property (nonatomic, assign) BOOL                   musicVideoRemoveWatermark;
 @property (nonatomic, strong) UIView                 *musicRenderingOverlay;
 @property (nonatomic, strong) UIVisualEffectView     *musicRenderingBlur;
 @property (nonatomic, strong) UIActivityIndicatorView *musicRenderingSpinner;
@@ -5076,6 +5079,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     NSArray<NSString *> *paths = [self selectedPhotoPaths];
     if (!paths.count) return;
     self.musicVideoSourcePaths = paths;
+    self.musicVideoRemoveWatermark = NO;
     self.musicVideoLyricSync = [[NSUserDefaults standardUserDefaults] objectForKey:@"EZMusicVideoLyricSync"]
         ? [[NSUserDefaults standardUserDefaults] boolForKey:@"EZMusicVideoLyricSync"] : YES;
     [self presentMusicAudioPrompt];
@@ -5121,7 +5125,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     [overlay addSubview:dismissTarget];
 
     CGFloat cardWidth = MIN(360.0, CGRectGetWidth(overlay.bounds) - 32.0);
-    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, cardWidth, 458.0)];
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, cardWidth, 514.0)];
     card.center = CGPointMake(CGRectGetMidX(overlay.bounds), CGRectGetMidY(overlay.bounds));
     card.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
                             UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
@@ -5172,7 +5176,34 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     }] forControlEvents:UIControlEventValueChanged];
     [card addSubview:lyricSwitch];
 
+    UILabel *watermarkLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 207, cardWidth - 90, 48)];
+    watermarkLabel.text = NSLocalizedString(@"EZWatermark.RemoveWatermark", nil);
+    watermarkLabel.textColor = UIColor.whiteColor;
+    watermarkLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    watermarkLabel.numberOfLines = 2;
+    [card addSubview:watermarkLabel];
+    UISwitch *watermarkSwitch = [[UISwitch alloc] init];
+    watermarkSwitch.on = NO;
+    watermarkSwitch.onTintColor = [EZTheme goldColor];
+    watermarkSwitch.center = CGPointMake(cardWidth - 48, 231);
     __weak typeof(self) weakSelf = self;
+    [watermarkSwitch addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
+        if (!watermarkSwitch.on) {
+            weakSelf.musicVideoRemoveWatermark = NO;
+            return;
+        }
+        // Anyone may check the switch; non-subscribers only get the
+        // paid-feature popup and the switch snaps back off.
+        watermarkSwitch.on = NO;
+        [[EZEntitlementManager shared]
+            requireWatermarkRemovalGateWithPresenter:weakSelf
+                                             proceed:^{
+            weakSelf.musicVideoRemoveWatermark = YES;
+            watermarkSwitch.on = YES;
+        }];
+    }] forControlEvents:UIControlEventValueChanged];
+    [card addSubview:watermarkSwitch];
+
     UIButton *attach = [self selectionActionButtonWithTitle:NSLocalizedString(@"EZGallery.AttachAudio", nil)
                                                        image:@"music.note"
                                                        color:[UIColor colorWithRed:0.10 green:0.92 blue:0.76 alpha:1.0]
@@ -5186,7 +5217,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
             [weakSelf presentViewController:picker animated:YES completion:nil];
         }];
     }];
-    attach.frame = CGRectMake(20, 211, cardWidth - 40, 48);
+    attach.frame = CGRectMake(20, 267, cardWidth - 40, 48);
     [card addSubview:attach];
 
     UIButton *library = [self selectionActionButtonWithTitle:NSLocalizedString(@"EZGallery.AiMusicLibrary", nil)
@@ -5195,7 +5226,7 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
                                                     destructive:NO enabled:YES handler:^{
         [weakSelf dismissMusicAudioPromptWithCompletion:^{ [weakSelf presentSongLibraryPicker]; }];
     }];
-    library.frame = CGRectMake(20, 267, cardWidth - 40, 48);
+    library.frame = CGRectMake(20, 323, cardWidth - 40, 48);
     [card addSubview:library];
 
     UIButton *generate = [self selectionActionButtonWithTitle:NSLocalizedString(@"EZGallery.GenerateSyncedMusic", nil)
@@ -5204,11 +5235,11 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
                                                    destructive:NO enabled:YES handler:^{
         [weakSelf dismissMusicAudioPromptWithCompletion:^{ [weakSelf generateElevenMusicVideo]; }];
     }];
-    generate.frame = CGRectMake(20, 323, cardWidth - 40, 48);
+    generate.frame = CGRectMake(20, 379, cardWidth - 40, 48);
     [card addSubview:generate];
 
     UIButton *cancel = [UIButton buttonWithType:UIButtonTypeSystem];
-    cancel.frame = CGRectMake(20, 383, cardWidth - 40, 44);
+    cancel.frame = CGRectMake(20, 439, cardWidth - 40, 44);
     cancel.backgroundColor = [UIColor colorWithRed:0.63 green:0.35 blue:1.0 alpha:0.88];
     cancel.layer.cornerRadius = 13.0;
     cancel.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
@@ -5348,7 +5379,8 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
                 transition:EZMusicVideoTransitionAuto maxDurationSeconds:0
                 outputDirectory:[strongSelf attachmentsPath]
                 title:nil artist:nil
-                watermarkEnabled:![EZEntitlementManager shared].watermarkRemovalEnabled
+                watermarkEnabled:!(strongSelf.musicVideoRemoveWatermark &&
+                    [EZEntitlementManager shared].canRemoveWatermark)
                 completion:^(NSURL *finalURL, NSError *error) {
                     if (finalURL) {
                         [weakSelf finishMusicVideoAtURL:finalURL temporaryURL:nil];
@@ -5366,7 +5398,8 @@ shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
                              maxDurationSeconds:0
                                 outputDirectory:[self attachmentsPath]
                                      title:nil artist:nil
-                                watermarkEnabled:![EZEntitlementManager shared].watermarkRemovalEnabled
+                                watermarkEnabled:!(self.musicVideoRemoveWatermark &&
+                    [EZEntitlementManager shared].canRemoveWatermark)
                                      completion:^(NSURL *finalURL, NSError *error) {
         if (finalURL) {
             [weakSelf finishMusicVideoAtURL:finalURL temporaryURL:nil];

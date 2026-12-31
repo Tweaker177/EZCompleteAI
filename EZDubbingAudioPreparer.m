@@ -1,6 +1,5 @@
 #import "EZDubbingAudioPreparer.h"
 #import "EZTheme.h"
-#import "EZEntitlementManager.h"
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
 #import <QuartzCore/QuartzCore.h>
@@ -248,6 +247,14 @@ static NSData *EZDubbingWAVHeader(uint32_t pcmLength) {
 
 
 + (void)muxVideoURL:(NSURL *)videoURL withAudioURL:(NSURL *)audioURL completion:(void (^)(NSURL *, NSError *))completion {
+    [self muxVideoURL:videoURL withAudioURL:audioURL
+     watermarkEnabled:YES completion:completion];
+}
+
++ (void)muxVideoURL:(NSURL *)videoURL
+     withAudioURL:(NSURL *)audioURL
+ watermarkEnabled:(BOOL)watermarkEnabled
+       completion:(void (^)(NSURL *, NSError *))completion {
     if (!completion) return;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         AVURLAsset *videoAsset = [AVURLAsset URLAssetWithURL:videoURL options:nil];
@@ -331,11 +338,8 @@ static NSData *EZDubbingWAVHeader(uint32_t pcmLength) {
                                        margin * 0.55 - padY,
                                        brandSize.width + padX * 2,
                                        brandSize.height + padY * 2);
-            // $20/mo-or-higher subscribers who turned watermark
-            // removal on get the dubbed video clean; everyone else
-            // keeps the wordmark.
-            BOOL watermarkEnabled =
-                ![EZEntitlementManager shared].watermarkRemovalEnabled;
+            // This item's own switch decided: removal was checked
+            // for this dub only, never a global preference.
             if (watermarkEnabled) [parentLayer addSublayer:backing];
 
             CATextLayer *textLayer = [CATextLayer layer];

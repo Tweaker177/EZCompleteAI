@@ -975,6 +975,8 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
     UITableView *_tableView;
     UIView *_bottomBar;
     UIButton *_rerenderButton;
+    UISwitch *_removeWatermarkSwitch;
+    BOOL _removeWatermark;
     UILabel *_errorLabel;
     UIView *_progressOverlay;
     UILabel *_progressLabel;
@@ -1015,6 +1017,12 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
     _rerenderHandler = [rerenderHandler copy];
     _generateHandler = [generateHandler copy];
     _audioResolver = [audioResolver copy];
+    // This item's own watermark choice, recorded in its log when a
+    // re-render removed it. Never a global preference.
+    _removeWatermark = [_inputLog[@"remove_watermark"]
+        respondsToSelector:@selector(boolValue)] &&
+        [_inputLog[@"remove_watermark"] boolValue] &&
+        [EZEntitlementManager shared].canRemoveWatermark;
     _editedIndexes = [NSMutableSet set];
     _sceneEdits = [NSMutableArray array];
     _cuts = [self buildCutsFromInputLog:_inputLog];
@@ -1369,6 +1377,30 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
     [_rerenderButton addTarget:self action:@selector(rerenderTapped)
               forControlEvents:UIControlEventTouchUpInside];
     [_bottomBar addSubview:_rerenderButton];
+
+    UILabel *watermarkLabel = [[UILabel alloc] init];
+    watermarkLabel.text = NSLocalizedString(@"EZWatermark.RemoveWatermark", nil);
+    watermarkLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    watermarkLabel.textColor = [EZTheme primaryTextColor];
+    watermarkLabel.numberOfLines = 2;
+    watermarkLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [_bottomBar addSubview:watermarkLabel];
+    _removeWatermarkSwitch = [[UISwitch alloc] init];
+    _removeWatermarkSwitch.on = _removeWatermark;
+    _removeWatermarkSwitch.onTintColor = [EZTheme goldColor];
+    _removeWatermarkSwitch.translatesAutoresizingMaskIntoConstraints = NO;
+    [_removeWatermarkSwitch addTarget:self
+                               action:@selector(removeWatermarkToggled:)
+                     forControlEvents:UIControlEventValueChanged];
+    [_bottomBar addSubview:_removeWatermarkSwitch];
+    [NSLayoutConstraint activateConstraints:@[
+        [watermarkLabel.topAnchor constraintEqualToAnchor:_bottomBar.topAnchor constant:8],
+        [watermarkLabel.leadingAnchor constraintEqualToAnchor:_bottomBar.leadingAnchor constant:20],
+        [watermarkLabel.trailingAnchor constraintEqualToAnchor:_removeWatermarkSwitch.leadingAnchor constant:-12],
+        [watermarkLabel.heightAnchor constraintEqualToConstant:40],
+        [_removeWatermarkSwitch.centerYAnchor constraintEqualToAnchor:watermarkLabel.centerYAnchor],
+        [_removeWatermarkSwitch.trailingAnchor constraintEqualToAnchor:_bottomBar.trailingAnchor constant:-20],
+    ]];
     [self updateRerenderButton];
 
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
@@ -1421,9 +1453,9 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
         [_bottomBar.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
         [_bottomBar.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor],
         [_bottomBar.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor],
-        [_bottomBar.heightAnchor constraintEqualToConstant:72],
+        [_bottomBar.heightAnchor constraintEqualToConstant:128],
 
-        [_rerenderButton.topAnchor constraintEqualToAnchor:_bottomBar.topAnchor constant:10],
+        [_rerenderButton.topAnchor constraintEqualToAnchor:_bottomBar.topAnchor constant:66],
         [_rerenderButton.leadingAnchor constraintEqualToAnchor:_bottomBar.leadingAnchor constant:20],
         [_rerenderButton.trailingAnchor constraintEqualToAnchor:_bottomBar.trailingAnchor constant:-20],
         [_rerenderButton.heightAnchor constraintEqualToConstant:52],
@@ -1468,6 +1500,26 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
     // over the gold fill until the re-render lands.
     _rerenderButton.layer.borderColor = [UIColor whiteColor].CGColor;
     _rerenderButton.layer.borderWidth = _dirty ? 2 : 0;
+    _removeWatermarkSwitch.enabled = !_rendering && !_copying;
+}
+
+- (void)removeWatermarkToggled:(UISwitch *)sender {
+    if (!sender.on) {
+        _removeWatermark = NO;
+        return;
+    }
+    // Anyone may check the switch; non-subscribers only get the
+    // paid-feature popup and the switch snaps back off.
+    sender.on = NO;
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requireWatermarkRemovalGateWithPresenter:self
+                                         proceed:^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        strongSelf->_removeWatermark = YES;
+        strongSelf->_removeWatermarkSwitch.on = YES;
+    }];
 }
 
 /// Swipe-dismiss is blocked while there is anything to lose or
@@ -1887,7 +1939,8 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
                                  outputDirectory:EZPhotoGalleryDirectory()
                                            title:title.length ? title : nil
                                           artist:artist.length ? artist : nil
-                                watermarkEnabled:![EZEntitlementManager shared].watermarkRemovalEnabled
+                                watermarkEnabled:!(strongSelf->_removeWatermark &&
+                                    [EZEntitlementManager shared].canRemoveWatermark)
                                       completion:^(NSURL * _Nullable videoURL,
                                                    NSError * _Nullable error) {
             __strong typeof(weakSelf) innerSelf = weakSelf;
@@ -1951,6 +2004,8 @@ static UIButton *EZMVGoldButton(NSString *title, BOOL filled) {
     [sceneEdits addObjectsFromArray:_sceneEdits];
     updatedLog[@"scene_edits"] = sceneEdits;
     updatedLog[@"resolved_sources"] = uniqueSources;
+    updatedLog[@"remove_watermark"] = @(_removeWatermark &&
+        [EZEntitlementManager shared].canRemoveWatermark);
 
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:videoURL options:nil];
     Float64 seconds = CMTimeGetSeconds(asset.duration);

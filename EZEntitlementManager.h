@@ -69,12 +69,6 @@ typedef NS_ENUM(NSInteger, EZFeature) {
 /// paid, because the tier — not the amount charged — is the plan.
 @property (nonatomic, readonly) BOOL canRemoveWatermark;
 
-/// The user's watermark-removal choice, honoured only while
-/// canRemoveWatermark holds: the stored preference alone never
-/// removes the watermark for a lapsed or cheaper-tier account.
-@property (nonatomic, readonly) BOOL watermarkRemovalEnabled;
-- (void)setWatermarkRemovalEnabled:(BOOL)enabled;
-
 /// The ez_usage_log row ID returned by the last successful check call.
 /// Automatically used by completeUsageLog: and refundTokensForTier:
 /// so actual API results get written back to the log row.
@@ -185,6 +179,14 @@ typedef NS_ENUM(NSInteger, EZFeature) {
                primaryTitle:(nullable NSString *)primaryTitle
                 featureName:(nullable NSString *)featureName
                     proceed:(void (^)(void))proceed;
+
+/// Per-item watermark-removal gate: re-verifies the subscription
+/// with the server, runs `proceed` only for Ultra/Power/Max, and
+/// otherwise shows the styled paid-feature popup. There is no
+/// global watermark preference; each video item carries its own
+/// switch and its own choice. Main queue only.
+- (void)requireWatermarkRemovalGateWithPresenter:(UIViewController *)presenter
+                                         proceed:(void (^)(void))proceed;
 
 /// Video export gate: sharing or saving a video out of the app
 /// requires a purchase (ever purchased, like edited-audio export).

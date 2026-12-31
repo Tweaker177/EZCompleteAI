@@ -50,7 +50,6 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
 // for, so a paying user who relaunches offline still exports (the
 // header's promise). EZAuthManager signOut removes both keys.
 static NSString *const kEZHasEverPurchasedKey = @"EZEntitlement.hasEverPurchased";
-static NSString *const kEZRemoveWatermarkKey = @"EZEntitlement.removeWatermark";
 static NSString *const kEZHasEverPurchasedAccountKey =
     @"EZEntitlement.hasEverPurchasedAccountID";
 
@@ -153,16 +152,6 @@ static NSString *const kEZHasEverPurchasedAccountKey =
             @"enterprise", @"enterprise_annual", nil];
     });
     return [tiers containsObject:self.currentTier ?: @""];
-}
-
-- (BOOL)watermarkRemovalEnabled {
-    return self.canRemoveWatermark &&
-        [[NSUserDefaults standardUserDefaults] boolForKey:kEZRemoveWatermarkKey];
-}
-
-- (void)setWatermarkRemovalEnabled:(BOOL)enabled {
-    [[NSUserDefaults standardUserDefaults] setBool:enabled
-                                            forKey:kEZRemoveWatermarkKey];
 }
 
 - (BOOL)hasActiveSubscription {
@@ -649,6 +638,17 @@ static NSString *const kEZHasEverPurchasedAccountKey =
                                                     featureName:featureName];
         });
     }];
+}
+
+- (void)requireWatermarkRemovalGateWithPresenter:(UIViewController *)presenter
+                                         proceed:(void (^)(void))proceed {
+    [self requirePurchaseGate:EZPurchaseGateRequirementWatermarkSubscription
+                    presenter:presenter
+                        title:NSLocalizedString(@"EZPurchaseGate.WatermarkTitle", nil)
+                      message:NSLocalizedString(@"EZPurchaseGate.WatermarkMessage", nil)
+                 primaryTitle:nil
+                  featureName:NSLocalizedString(@"EZPurchaseGate.WatermarkFeature", nil)
+                      proceed:proceed];
 }
 
 + (BOOL)isVideoFileURL:(NSURL *)url {
