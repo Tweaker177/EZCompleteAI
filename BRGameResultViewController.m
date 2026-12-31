@@ -550,6 +550,7 @@ typedef NS_ENUM(NSInteger, BRGameResultBottomBarState) {
 #pragma mark - markReadyWithRecord:
 
 - (void)markReadyWithRecord:(BRGameRecord *)record {
+    if (!record) return;
     self.readyRecord = record;
     self.isDownloadInFlight = NO;
     BOOL animated = (self.viewIfLoaded.window != nil);

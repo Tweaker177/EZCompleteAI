@@ -944,7 +944,7 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
         // onSelection here.
         workshopVC.onGameCreated = ^(BRGameRecord * _Nonnull record) {
             __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
+            if (!strongSelf || !record) return;
             NSMutableArray<BRGameRecord *> *updated = [strongSelf.savedGames mutableCopy] ?: [NSMutableArray array];
             [updated insertObject:record atIndex:0]; // newest first, matches BRGameLibrary ordering
             strongSelf.savedGames = [updated copy];
@@ -1279,8 +1279,12 @@ typedef NS_ENUM(NSInteger, BRPickerTab) {
                                   backgroundImage:backgroundImage
                                       playerImage:playerImage
                                        enemyImage:enemyImage
-                                       completion:^(BRGameRecord * _Nonnull record) {
+                                       completion:^(BRGameRecord * _Nullable record) {
         dispatch_async(dispatch_get_main_queue(), ^{
+            if (!record) {
+                completion(nil, NSLocalizedString(@"BRGameResult.DownloadFailedPleaseTryAgain", nil));
+                return;
+            }
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (strongSelf) {
                 [BRGameLibrary.shared markRecord:record downloadedFromCommunityGameID:sharedGameID];
