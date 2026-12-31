@@ -56,8 +56,9 @@ NS_ASSUME_NONNULL_BEGIN
 + (instancetype)shared;
 
 /// Saves a game asynchronously. The completion block is called on the main
-/// thread with the resulting BRGameRecord once all files are written.
-/// Passing nil images is safe — those files are simply not written.
+/// thread with the resulting BRGameRecord once all files are written, or
+/// with nil if the game's folder could not be created. Passing nil images
+/// is safe — those files are simply not written.
 - (void)saveGameWithThemeTitle:(NSString *)themeTitle
                         premise:(NSString *)premise
                            hint:(NSString *)hint
@@ -67,7 +68,7 @@ NS_ASSUME_NONNULL_BEGIN
                backgroundImage:(nullable UIImage *)backgroundImage
                     playerImage:(nullable UIImage *)playerImage
                      enemyImage:(nullable UIImage *)enemyImage
-                     completion:(nullable void (^)(BRGameRecord *record))completion;
+                     completion:(nullable void (^)(BRGameRecord * _Nullable record))completion;
 
 /// Variant used by Custom Workshop when a wall/block/obstacle asset is set.
 - (void)saveGameWithThemeTitle:(NSString *)themeTitle
@@ -80,7 +81,7 @@ NS_ASSUME_NONNULL_BEGIN
                     playerImage:(nullable UIImage *)playerImage
                      enemyImage:(nullable UIImage *)enemyImage
                   obstacleImage:(nullable UIImage *)obstacleImage
-                     completion:(nullable void (^)(BRGameRecord *record))completion;
+                     completion:(nullable void (^)(BRGameRecord * _Nullable record))completion;
 
 /// General-purpose asset-map variant for current and future game modes.
 /// Asset keys are persisted with the record and missing keys are intentionally
@@ -96,7 +97,7 @@ NS_ASSUME_NONNULL_BEGIN
                      enemyImage:(nullable UIImage *)enemyImage
                   obstacleImage:(nullable UIImage *)obstacleImage
                customAssetImages:(nullable NSDictionary<NSString *, UIImage *> *)customAssetImages
-                     completion:(nullable void (^)(BRGameRecord *record))completion;
+                     completion:(nullable void (^)(BRGameRecord * _Nullable record))completion;
 
 /// Returns all saved records sorted newest-first. Synchronous; call off main
 /// thread for large libraries, though in practice libraries stay small.

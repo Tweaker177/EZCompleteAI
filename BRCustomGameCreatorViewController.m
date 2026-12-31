@@ -1187,8 +1187,28 @@ static BOOL BRImageHasTransparentSpriteCanvas(UIImage *image) {
                                            playerImage:player
                                         enemyImage:enemy
                                      obstacleImage:self.obstacleImage
-                                        completion:^(BRGameRecord * _Nonnull record) {
+                                        completion:^(BRGameRecord * _Nullable record) {
         dispatch_async(dispatch_get_main_queue(), ^{
+            if (!record) {
+                // The game folder could not be created (for example, the
+                // device is out of storage). Leave the Finalizing screen
+                // instead of handing a nil record to the picker/result,
+                // which would crash inserting or playing it.
+                BRGameResultViewController *result = weakResultViewController;
+                void (^showError)(void) = ^{
+                    [weakSelf terminateWithErrorMessage:
+                        NSLocalizedString(@"EZLogin.SomethingWentWrongPleaseTryAgain", nil)];
+                };
+                if (result.navigationController.topViewController == result) {
+                    [result.navigationController popViewControllerAnimated:NO];
+                    showError();
+                } else if (result.presentingViewController) {
+                    [result dismissViewControllerAnimated:YES completion:showError];
+                } else {
+                    showError();
+                }
+                return;
+            }
             if (weakSelf.onGameCreated) {
                 weakSelf.onGameCreated(record);
             }
