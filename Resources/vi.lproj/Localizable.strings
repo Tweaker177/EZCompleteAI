@@ -117,7 +117,7 @@
 
 "EZCoinStore.Tier.Ultra" = "Ultra";
 
-"EZCoinStore.Tier.UltraSubtitle" = "2.000 xu / tháng\nDành cho người dùng chuyên sâu";
+"EZCoinStore.Tier.UltraSubtitle" = "2.000 xu / tháng\nDành cho người dùng chuyên sâu\nKhông có hình mờ video";
 
 "EZCoinStore.Tier.UltraPrice" = "$20 / tháng";
 
@@ -223,9 +223,9 @@
 
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "Người dùng nâng cao";
-"EZCoinStore.Tier.PowerSubtitle" = "7.000 xu / tháng\nSẵn sàng khi bạn cần.";
+"EZCoinStore.Tier.PowerSubtitle" = "7.000 xu / tháng\nSẵn sàng khi bạn cần.\nKhông có hình mờ video";
 "EZCoinStore.Tier.Enterprise" = "Max";
-"EZCoinStore.Tier.EnterpriseSubtitle" = "15.000 xu / tháng\nCho mọi nhu cầu kinh doanh của bạn";
+"EZCoinStore.Tier.EnterpriseSubtitle" = "15.000 xu / tháng\nCho mọi nhu cầu kinh doanh của bạn\nKhông có hình mờ video";
 "EZCoinStore.Tier.UnlimitedChat" = "Trò chuyện không giới hạn";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "Trò chuyện không giới hạn với các mô hình mới nhất\nAstra 50/ngày · Sol 100/ngày · Luna & Terra không giới hạn · 400 xu / tháng";
 "EZCoinStore.TopUp.Ultra" = "Gói xu Ultra";
@@ -488,6 +488,12 @@
 "EZPurchaseGate.LongTTSExportMessage" = "Xuất clip chuyển văn bản thành giọng nói dài hơn 15 giây là tính năng trả phí. Bất kỳ giao dịch mua nào cũng mở khóa. Clip chưa chỉnh sửa tối đa 15 giây được xuất miễn phí.";
 "EZPurchaseGate.ExportCheckFailedMessage" = "Không thể xác minh quyền xuất. Kiểm tra kết nối và thử lại.";
 "EZPurchaseGate.ChatExportMessage" = "Xuất cuộc trò chuyện là tính năng trả phí. Bất kỳ giao dịch mua nào cũng mở khóa.";
+"EZPurchaseGate.VideoExportMessage" = "Xuất video là tính năng trả phí. Mọi giao dịch mua đều mở khóa.";
+"EZPurchaseGate.VideoExportFeature" = "Xuất video";
+"EZPurchaseGate.WatermarkTitle" = "Ultra trở lên";
+"EZPurchaseGate.WatermarkMessage" = "Xóa hình mờ là tính năng trả phí. Xóa hình mờ video đã bao gồm trong gói Ultra, Power và Max.";
+"EZPurchaseGate.WatermarkFeature" = "Xóa hình mờ";
+"EZWatermark.RemoveWatermark" = "Xóa hình mờ";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Tên bài hát";
 "EZMusic.Rename.Title" = "Đổi tên bài hát";

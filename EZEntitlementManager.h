@@ -14,6 +14,11 @@ typedef NS_ENUM(NSInteger, EZPurchaseGateRequirement) {
     EZPurchaseGateRequirementEverPurchased,
     EZPurchaseGateRequirementEverPurchasedOrActiveSubscription,
     EZPurchaseGateRequirementActiveSubscription,
+    /// Active subscription on a $20/mo-or-higher tier (Ultra $20,
+    /// Power $49.99, Max $99.99, and their annual equivalents).
+    /// A lapsed subscription, a cheaper tier, or a one-time top-up
+    /// never satisfies it.
+    EZPurchaseGateRequirementWatermarkSubscription,
 };
 
 typedef NS_ENUM(NSInteger, EZFeature) {
@@ -56,6 +61,13 @@ typedef NS_ENUM(NSInteger, EZFeature) {
 /// purchased (the grandfathered paid Basic plan). Cancelled, suspended,
 /// expired and coins-only accounts are NO, however much they bought before.
 @property (nonatomic, readonly) BOOL hasActiveSubscription;
+
+/// Whether the active subscription is a $20/mo-or-higher tier
+/// (ultra / power / enterprise, monthly or annual), from the last
+/// server response. This is the watermark-removal entitlement:
+/// annual equivalents count as their tier, whatever sale price was
+/// paid, because the tier — not the amount charged — is the plan.
+@property (nonatomic, readonly) BOOL canRemoveWatermark;
 
 /// The ez_usage_log row ID returned by the last successful check call.
 /// Automatically used by completeUsageLog: and refundTokensForTier:
@@ -168,6 +180,25 @@ typedef NS_ENUM(NSInteger, EZFeature) {
                 featureName:(nullable NSString *)featureName
                     proceed:(void (^)(void))proceed;
 
+/// Per-item watermark-removal gate: re-verifies the subscription
+/// with the server, runs `proceed` only for Ultra/Power/Max, and
+/// otherwise shows the styled paid-feature popup. There is no
+/// global watermark preference; each video item carries its own
+/// switch and its own choice. Main queue only.
+- (void)requireWatermarkRemovalGateWithPresenter:(UIViewController *)presenter
+                                         proceed:(void (^)(void))proceed;
+
+/// Video export gate: sharing or saving a video out of the app
+/// requires a purchase (ever purchased, like edited-audio export).
+/// Runs `proceed` on allow; otherwise the styled paywall card.
+/// Main queue only.
+- (void)requireVideoExportGateWithPresenter:(UIViewController *)presenter
+                                    proceed:(void (^)(void))proceed;
+
+/// Whether a file URL is a video the export gate covers, by
+/// extension (mp4/mov/m4v/avi/webm/mkv).
++ (BOOL)isVideoFileURL:(NSURL *)url;
+
 /// The styled paywall card on its own, for a denial the server already
 /// decided (e.g. a subscription-required error code): same card and store
 /// routing as requirePurchaseGate:…, without re-checking access.
@@ -186,6 +217,7 @@ typedef NS_ENUM(NSInteger, EZExportKind) {
     EZExportKindTTS,
     EZExportKindSound,
     EZExportKindMusic,
+    EZExportKindVideo,
 };
 
 /// Server-decided export gate: asks check-entitlement whether this

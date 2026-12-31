@@ -117,7 +117,7 @@
 
 "EZCoinStore.Tier.Ultra" = "Ultra";
 
-"EZCoinStore.Tier.UltraSubtitle" = "Ayda 2.000 coin\nYoğun kullanıcılara uygun";
+"EZCoinStore.Tier.UltraSubtitle" = "Ayda 2.000 coin\nYoğun kullanıcılara uygun\nVideo filigranı yok";
 
 "EZCoinStore.Tier.UltraPrice" = "$20 / ay";
 
@@ -127,11 +127,11 @@
 
 "EZCoinStore.Tier.Power" = "Yoğun Kullanıcılar";
 
-"EZCoinStore.Tier.PowerSubtitle" = "Ayda 7.000 coin\nİhtiyacınız olduğunda hazır.";
+"EZCoinStore.Tier.PowerSubtitle" = "Ayda 7.000 coin\nİhtiyacınız olduğunda hazır.\nVideo filigranı yok";
 
 "EZCoinStore.Tier.Enterprise" = "Max";
 
-"EZCoinStore.Tier.EnterpriseSubtitle" = "Ayda 15.000 coin\nTüm iş ihtiyaçlarınız için";
+"EZCoinStore.Tier.EnterpriseSubtitle" = "Ayda 15.000 coin\nTüm iş ihtiyaçlarınız için\nVideo filigranı yok";
 "EZCoinStore.Tier.UnlimitedChat" = "Sınırsız Sohbet";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "En yeni modellerde sınırsız sohbet\nAstra 50/gün · Sol 100/gün · Luna ve Terra sınırsız · Ayda 400 coin";
 
@@ -528,6 +528,12 @@
 "EZPurchaseGate.LongTTSExportMessage" = "15 saniyeden uzun metinden konuşmaya kliplerini dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma, kilidini açar. Düzenlenmemiş 15 saniyeye kadar klipler ücretsiz dışa aktarılır.";
 "EZPurchaseGate.ExportCheckFailedMessage" = "Dışa aktarma erişimi doğrulanamadı. Bağlantınızı kontrol edip tekrar deneyin.";
 "EZPurchaseGate.ChatExportMessage" = "Sohbetleri dışa aktarmak ücretli bir özelliktir. Herhangi bir satın alma, kilidini açar.";
+"EZPurchaseGate.VideoExportMessage" = "Video dışa aktarma ücretli bir özelliktir. Herhangi bir satın alma kilidini açar.";
+"EZPurchaseGate.VideoExportFeature" = "Video Dışa Aktarma";
+"EZPurchaseGate.WatermarkTitle" = "Ultra ve Üzeri";
+"EZPurchaseGate.WatermarkMessage" = "Filigranı kaldırma ücretli bir özelliktir. Video filigranını kaldırma, Ultra, Power ve Max aboneliklerine dahildir.";
+"EZPurchaseGate.WatermarkFeature" = "Filigranı Kaldır";
+"EZWatermark.RemoveWatermark" = "Filigranı Kaldır";
 "EZMusic.Prompt.Title" = "İstem";
 "EZMusic.Rename.Placeholder" = "Şarkı başlığı";
 "EZMusic.Rename.Title" = "Şarkıyı Yeniden Adlandır";

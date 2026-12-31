@@ -117,7 +117,7 @@
 
 "EZCoinStore.Tier.Ultra" = "Ultra";
 
-"EZCoinStore.Tier.UltraSubtitle" = "2000 монет в месяц\nДля активных пользователей";
+"EZCoinStore.Tier.UltraSubtitle" = "2000 монет в месяц\nДля активных пользователей\nБез водяного знака на видео";
 
 "EZCoinStore.Tier.UltraPrice" = "$20 / мес.";
 
@@ -127,11 +127,11 @@
 
 "EZCoinStore.Tier.Power" = "Опытные пользователи";
 
-"EZCoinStore.Tier.PowerSubtitle" = "7000 монет в месяц\nДоступно, когда они вам понадобятся.";
+"EZCoinStore.Tier.PowerSubtitle" = "7000 монет в месяц\nДоступно, когда они вам понадобятся.\nБез водяного знака на видео";
 
 "EZCoinStore.Tier.Enterprise" = "Max";
 
-"EZCoinStore.Tier.EnterpriseSubtitle" = "15 000 монет в месяц\nДля всех нужд вашего бизнеса";
+"EZCoinStore.Tier.EnterpriseSubtitle" = "15 000 монет в месяц\nДля всех нужд вашего бизнеса\nБез водяного знака на видео";
 "EZCoinStore.Tier.UnlimitedChat" = "Безлимитный чат";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "Безлимитный чат на новейших моделях\nAstra 50/день · Sol 100/день · Luna и Terra без лимита · 400 монет в месяц";
 
@@ -527,6 +527,12 @@
 "EZPurchaseGate.LongTTSExportMessage" = "Экспорт клипов синтеза речи длиннее 15 секунд — платная функция. Любая покупка её открывает. Неотредактированные клипы до 15 секунд экспортируются бесплатно.";
 "EZPurchaseGate.ExportCheckFailedMessage" = "Не удалось проверить доступ к экспорту. Проверьте соединение и попробуйте ещё раз.";
 "EZPurchaseGate.ChatExportMessage" = "Экспорт чатов — платная функция. Любая покупка её открывает.";
+"EZPurchaseGate.VideoExportMessage" = "Экспорт видео — платная функция. Любая покупка открывает её.";
+"EZPurchaseGate.VideoExportFeature" = "Экспорт видео";
+"EZPurchaseGate.WatermarkTitle" = "Ultra и выше";
+"EZPurchaseGate.WatermarkMessage" = "Удаление водяного знака — платная функция. Удаление водяного знака видео включено в подписки Ultra, Power и Max.";
+"EZPurchaseGate.WatermarkFeature" = "Удаление водяного знака";
+"EZWatermark.RemoveWatermark" = "Удаление водяного знака";
 "EZMusic.Prompt.Title" = "Промпт";
 "EZMusic.Rename.Placeholder" = "Название песни";
 "EZMusic.Rename.Title" = "Переименовать песню";

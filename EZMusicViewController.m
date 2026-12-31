@@ -3065,9 +3065,15 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
                                     message:muxError.localizedDescription ?: NSLocalizedString(@"EZMusicUI.TheMusicWasCreatedButCould", nil)];
                 return;
             }
-            UIActivityViewController *share = [[UIActivityViewController alloc]
-                initWithActivityItems:@[finishedVideoURL] applicationActivities:nil];
-            [self presentViewController:share animated:YES completion:nil];
+            // Video export is purchase-gated like every other
+            // export; the muxed file stays in Temporary either way.
+            [[EZEntitlementManager shared]
+                requireVideoExportGateWithPresenter:self
+                                            proceed:^{
+                UIActivityViewController *share = [[UIActivityViewController alloc]
+                    initWithActivityItems:@[finishedVideoURL] applicationActivities:nil];
+                [self presentViewController:share animated:YES completion:nil];
+            }];
         }];
     }];
 }

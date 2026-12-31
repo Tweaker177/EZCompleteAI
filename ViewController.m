@@ -648,6 +648,7 @@
 #import "EZCodeBlockCell.h"
 #import "EZImageGridCell.h"
 #import "EZEntitlementManager.h"
+#import "EZInsuranceFilePreviewViewController.h"
 #import "EZRewardsManager.h"
 #import "EZAuthManager.h"         // needed for [EZAuthManager shared].accessToken (edge function JWT)
 #import "EZSupabaseConfig.h"
@@ -9672,6 +9673,19 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 }
 
 - (void)offerToOpenLocalFile:(NSString *)path {
+    // Videos preview in the no-share player: QuickLook's built-in
+    // share button would bypass the video export gate.
+    if ([EZEntitlementManager isVideoFileURL:[NSURL fileURLWithPath:path]]) {
+        EZInsuranceFilePreviewViewController *preview =
+            [[EZInsuranceFilePreviewViewController alloc]
+                initWithFileURL:[NSURL fileURLWithPath:path]
+                       mimeType:@"video/mp4"
+                          title:path.lastPathComponent
+                          notes:nil];
+        [self presentViewController:preview animated:YES completion:nil];
+        [self appendToChat:[NSString stringWithFormat:@"[System: Opening %@]", path.lastPathComponent]];
+        return;
+    }
     self.previewURL = [NSURL fileURLWithPath:path];
     QLPreviewController *ql = [[QLPreviewController alloc] init];
     ql.dataSource = self;
@@ -12691,12 +12705,18 @@ static NSString *const kEZMusicVideoPromptSuffix =
         [EZMusicVideoRenderer renderWithTimeline:timeline audioURL:audioURL
             transition:transition maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
             outputDirectory:EZPhotoGalleryDirectory() title:title artist:artist
+            watermarkEnabled:!([inputLog[@"remove_watermark"] respondsToSelector:@selector(boolValue)] &&
+                [inputLog[@"remove_watermark"] boolValue] &&
+                [EZEntitlementManager shared].canRemoveWatermark)
             completion:renderCompletion];
     } else {
         [EZMusicVideoRenderer renderWithSourcePaths:sources audioURL:audioURL
             transition:transition secondsPerImage:secondsPerImage
             maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
             outputDirectory:EZPhotoGalleryDirectory() title:title artist:artist
+            watermarkEnabled:!([inputLog[@"remove_watermark"] respondsToSelector:@selector(boolValue)] &&
+                [inputLog[@"remove_watermark"] boolValue] &&
+                [EZEntitlementManager shared].canRemoveWatermark)
             completion:renderCompletion];
     }
 }
@@ -14800,6 +14820,9 @@ static NSString *const kEZMusicVideoPromptSuffix =
                 maxDurationSeconds:kEZChatMusicVideoMaxRenderSeconds
                 outputDirectory:EZPhotoGalleryDirectory()
                 title:title artist:artist
+                watermarkEnabled:!([sourceLog[@"remove_watermark"] respondsToSelector:@selector(boolValue)] &&
+                    [sourceLog[@"remove_watermark"] boolValue] &&
+                    [EZEntitlementManager shared].canRemoveWatermark)
                 completion:^(NSURL *videoURL, NSError *error) {
                 __strong typeof(weakSelf) deliverSelf = weakSelf;
                 if (!deliverSelf) return;

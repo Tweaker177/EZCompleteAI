@@ -847,6 +847,10 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
 @property (nonatomic, strong) UIView *activityContainer;
 @property (nonatomic, strong) UIButton *languageButton;
 @property (nonatomic, strong) UIButton *startButton;
+@property (nonatomic, strong) UISwitch *removeWatermarkSwitch;
+// Per-item watermark choice for the dub being created. Reset for
+// every item; never persisted as a global preference.
+@property (nonatomic) BOOL removeWatermark;
 @property (nonatomic, strong) UITableView *table;
 @property (nonatomic, strong) UISegmentedControl *tabControl;
 @property (nonatomic, strong) UIView *createStack;
@@ -955,6 +959,19 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     self.chooseButton = [self pillButton:NSLocalizedString(@"EZDubbing.ChooseFile", nil) action:@selector(chooseSource) filled:YES];
     self.languageButton = [self pillButton:NSLocalizedString([self nameKeyForLanguageCode:self.language], nil) action:@selector(chooseLanguage) filled:NO];
     self.startButton = [self pillButton:NSLocalizedString(@"EZDubbing.CreateDub", nil) action:@selector(startDub) filled:YES];
+    UILabel *watermarkLabel = [self label:NSLocalizedString(@"EZWatermark.RemoveWatermark", nil) size:15];
+    watermarkLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    self.removeWatermarkSwitch = [[UISwitch alloc] init];
+    self.removeWatermarkSwitch.on = NO;
+    self.removeWatermarkSwitch.onTintColor = [EZTheme goldColor];
+    [self.removeWatermarkSwitch addTarget:self
+                                   action:@selector(removeWatermarkToggled:)
+                         forControlEvents:UIControlEventValueChanged];
+    UIStackView *watermarkRow = [[UIStackView alloc]
+        initWithArrangedSubviews:@[watermarkLabel, self.removeWatermarkSwitch]];
+    watermarkRow.axis = UILayoutConstraintAxisHorizontal;
+    watermarkRow.alignment = UIStackViewAlignmentCenter;
+    watermarkRow.spacing = 12;
     // Activity indicator shown while a dub is preparing/submitting, in
     // its own row under Create Dub so the status label below it always
     // has a visible "working" cue. Hidden (and collapsed by the stack)
@@ -984,7 +1001,7 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     [createScroll addSubview:container];
     UIStackView *step1 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step1", nil)], self.chooseButton, self.fileLabel]];
     UIStackView *step2 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step2U00b7SelectLanguage", nil)], self.languageButton]];
-    UIStackView *step3 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step3", nil)], self.startButton, self.activityContainer, self.messageLabel]];
+    UIStackView *step3 = [self stepStack:@[[self stepLabel:NSLocalizedString(@"EZDubbing.Step3", nil)], watermarkRow, self.startButton, self.activityContainer, self.messageLabel]];
     for (UIStackView *step in @[step1, step2, step3]) [container addSubview:step];
     [NSLayoutConstraint activateConstraints:@[
         // Breathing room under the nav bar so Step 1 never sits
@@ -1349,6 +1366,9 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         [source.path containsString:@"/EZDubbingIncoming/"];
     self.sourceFileName = source.lastPathComponent;
     self.duplicateDubConfirmed = NO;
+    // A new pick is a new item: its watermark switch starts off.
+    self.removeWatermark = NO;
+    self.removeWatermarkSwitch.on = NO;
     self.busy = YES;
     // A new pick supersedes any copy still in flight — its landing is
     // rejected by the wavURL check below and its file is deleted there.
@@ -1507,6 +1527,23 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
     return nil;
 }
 
+- (void)removeWatermarkToggled:(UISwitch *)sender {
+    if (!sender.on) {
+        self.removeWatermark = NO;
+        return;
+    }
+    // Anyone may check the switch; non-subscribers only get the
+    // paid-feature popup and the switch snaps back off.
+    sender.on = NO;
+    __weak typeof(self) weakSelf = self;
+    [[EZEntitlementManager shared]
+        requireWatermarkRemovalGateWithPresenter:self
+                                         proceed:^{
+        weakSelf.removeWatermark = YES;
+        weakSelf.removeWatermarkSwitch.on = YES;
+    }];
+}
+
 - (void)startDub {
     if (self.submitting || self.busy) return;
     if (![self pendingKey]) { [self alert:NSLocalizedString(@"EZDubbing.SignInRequired", nil) message:NSLocalizedString(@"EZDubbing.SignInBeforeCreatingADub", nil)]; return; }
@@ -1568,14 +1605,14 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
             [[NSFileManager defaultManager] removeItemAtURL:sourceDest error:nil];
             if ([[NSFileManager defaultManager] moveItemAtURL:self.sourceCopyURL toURL:sourceDest error:nil]) {
                 NSMutableDictionary *map = [[self sourcesMap] mutableCopy] ?: [NSMutableDictionary dictionary];
-                map[jobID] = @{@"file": sourceName, @"kind": @"video", @"name": self.sourceFileName ?: sourceName};
+                map[jobID] = @{@"file": sourceName, @"kind": @"video", @"name": self.sourceFileName ?: sourceName, @"remove_watermark": @(self.removeWatermark && [EZEntitlementManager shared].canRemoveWatermark)};
                 [self saveSourcesMap:map];
                 [self pruneRetainedSources];
             }
             self.sourceCopyURL = nil;
             self.sourceIsVideo = NO;
         }
-        NSDictionary *entry = @{@"id":jobID, @"language":self.language, @"file":saved.lastPathComponent, @"user": [EZAuthManager shared].userId, @"duration": @(self.duration), @"name": self.sourceFileName ?: @""};
+        NSDictionary *entry = @{@"id":jobID, @"language":self.language, @"file":saved.lastPathComponent, @"user": [EZAuthManager shared].userId, @"duration": @(self.duration), @"name": self.sourceFileName ?: @"", @"remove_watermark": @(self.removeWatermark && [EZEntitlementManager shared].canRemoveWatermark)};
         [[NSUserDefaults standardUserDefaults] setObject:entry forKey:key];
         self.fileLabel.text = NSLocalizedString(@"EZDubbing.SubmissionSavedForRecovery", nil);
         [self submitPending:entry];
@@ -1635,6 +1672,11 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
                     }
                 }
                 self.language = language;
+                self.removeWatermark = [pending[@"remove_watermark"]
+                    respondsToSelector:@selector(boolValue)] &&
+                    [pending[@"remove_watermark"] boolValue] &&
+                    [EZEntitlementManager shared].canRemoveWatermark;
+                self.removeWatermarkSwitch.on = self.removeWatermark;
                 NSNumber *savedDuration = [pending[@"duration"] isKindOfClass:NSNumber.class] ? pending[@"duration"] : nil;
                 if (savedDuration) self.duration = savedDuration.doubleValue;
                 self.fileLabel.text = self.sourceIsVideo ? NSLocalizedString(@"EZDubbing.PreparedAudioAndVideoRetainedAdd", nil) : NSLocalizedString(@"EZDubbing.PreparedAudioRetainedAddCoinsAnd", nil);
@@ -1691,6 +1733,8 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
             }
         }
         self.messageLabel.text = NSLocalizedString(@"EZDubbing.SubmissionReceivedCheckTheHistoryTab", nil);
+        self.removeWatermark = NO;
+        self.removeWatermarkSwitch.on = NO;
         [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {}];
         [self refresh];
     }];
@@ -1978,7 +2022,14 @@ static NSString *EZDubbingFriendlyDate(NSString *iso) {
         if ([[NSFileManager defaultManager] fileExistsAtPath:sourcePath.path]) {
             self.busy = YES;
             self.messageLabel.text = NSLocalizedString(@"EZDubbing.RebuildingYourVideoWithTheDubbed", nil);
-            [EZDubbingAudioPreparer muxVideoURL:sourcePath withAudioURL:audioURL completion:^(NSURL *outputURL, NSError *muxError) {
+            BOOL removeWatermark = [entry[@"remove_watermark"]
+                respondsToSelector:@selector(boolValue)] &&
+                [entry[@"remove_watermark"] boolValue] &&
+                [EZEntitlementManager shared].canRemoveWatermark;
+            [EZDubbingAudioPreparer muxVideoURL:sourcePath
+                                   withAudioURL:audioURL
+                               watermarkEnabled:!removeWatermark
+                                     completion:^(NSURL *outputURL, NSError *muxError) {
                 self.busy = NO;
                 if (outputURL) {
                     NSURL *outputs = [root URLByAppendingPathComponent:@"EZDubbingOutputs" isDirectory:YES];

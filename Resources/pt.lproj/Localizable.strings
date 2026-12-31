@@ -117,7 +117,7 @@
 
 "EZCoinStore.Tier.Ultra" = "Ultra";
 
-"EZCoinStore.Tier.UltraSubtitle" = "2.000 moedas / mês\nIdeal para usuários avançados";
+"EZCoinStore.Tier.UltraSubtitle" = "2.000 moedas / mês\nIdeal para usuários avançados\nSem marca d'água nos vídeos";
 
 "EZCoinStore.Tier.UltraPrice" = "US$ 20 / mês";
 
@@ -223,9 +223,9 @@
 
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "Usuários avançados";
-"EZCoinStore.Tier.PowerSubtitle" = "7.000 moedas / mês\nDisponíveis quando você precisar.";
+"EZCoinStore.Tier.PowerSubtitle" = "7.000 moedas / mês\nDisponíveis quando você precisar.\nSem marca d'água nos vídeos";
 "EZCoinStore.Tier.Enterprise" = "Max";
-"EZCoinStore.Tier.EnterpriseSubtitle" = "15.000 moedas / mês\nPara todas as necessidades do seu negócio";
+"EZCoinStore.Tier.EnterpriseSubtitle" = "15.000 moedas / mês\nPara todas as necessidades do seu negócio\nSem marca d'água nos vídeos";
 "EZCoinStore.Tier.UnlimitedChat" = "Chat ilimitado";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "Chat ilimitado nos modelos mais recentes\nAstra 50/dia · Sol 100/dia · Luna e Terra ilimitados · 400 moedas / mês";
 "EZCoinStore.TopUp.Ultra" = "Pacote Ultra de Moedas";
@@ -510,6 +510,12 @@
 "EZPurchaseGate.LongTTSExportMessage" = "Exportar clipes de texto para voz com mais de 15 segundos é um recurso pago. Qualquer compra o desbloqueia. Clipes não editados de até 15 segundos são exportados gratuitamente.";
 "EZPurchaseGate.ExportCheckFailedMessage" = "Não foi possível verificar o acesso de exportação. Verifique sua conexão e tente novamente.";
 "EZPurchaseGate.ChatExportMessage" = "Exportar conversas é um recurso pago. Qualquer compra o desbloqueia.";
+"EZPurchaseGate.VideoExportMessage" = "Exportar vídeos é um recurso pago. Qualquer compra o desbloqueia.";
+"EZPurchaseGate.VideoExportFeature" = "Exportação de vídeo";
+"EZPurchaseGate.WatermarkTitle" = "Ultra e acima";
+"EZPurchaseGate.WatermarkMessage" = "Remover a marca d'água é um recurso pago. Remover a marca d'água do vídeo está incluído nas assinaturas Ultra, Power e Max.";
+"EZPurchaseGate.WatermarkFeature" = "Remover marca d'água";
+"EZWatermark.RemoveWatermark" = "Remover marca d'água";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Título da música";
 "EZMusic.Rename.Title" = "Renomear música";

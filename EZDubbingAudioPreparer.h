@@ -24,6 +24,13 @@ NS_ASSUME_NONNULL_BEGIN
 + (void)muxVideoURL:(NSURL *)videoURL
      withAudioURL:(NSURL *)audioURL
        completion:(void (^)(NSURL * _Nullable outputURL, NSError * _Nullable error))completion;
+
+/// Per-item variant: watermarkEnabled NO omits the EZCompleteAI
+/// wordmark for this dubbed video only.
++ (void)muxVideoURL:(NSURL *)videoURL
+     withAudioURL:(NSURL *)audioURL
+ watermarkEnabled:(BOOL)watermarkEnabled
+       completion:(void (^)(NSURL * _Nullable outputURL, NSError * _Nullable error))completion;
 @end
 
 NS_ASSUME_NONNULL_END

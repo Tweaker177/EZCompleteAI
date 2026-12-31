@@ -786,6 +786,21 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                      title:(NSString *)title
                     artist:(NSString *)artist
                 completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
+    [self renderWithTimeline:timeline audioURL:audioURL transition:transition
+        maxDurationSeconds:maxDurationSeconds outputDirectory:outputDirectory
+                     title:title artist:artist watermarkEnabled:YES
+                completion:completion];
+}
+
++ (void)renderWithTimeline:(NSArray<NSDictionary *> *)timeline
+                  audioURL:(NSURL *)audioURL
+                transition:(EZMusicVideoTransition)transition
+        maxDurationSeconds:(double)maxDurationSeconds
+           outputDirectory:(NSString *)outputDirectory
+                     title:(NSString *)title
+                    artist:(NSString *)artist
+          watermarkEnabled:(BOOL)watermarkEnabled
+                completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
     NSMutableArray<NSString *> *paths = [NSMutableArray array];
     for (NSDictionary *entry in timeline) {
         NSString *path = [entry[@"path"] isKindOfClass:[NSString class]] ? entry[@"path"] : nil;
@@ -795,6 +810,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                         transition:transition secondsPerImage:0
                 maxDurationSeconds:maxDurationSeconds
                    outputDirectory:outputDirectory title:title artist:artist
+                  watermarkEnabled:watermarkEnabled
                         completion:completion];
 }
 
@@ -820,10 +836,27 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                      title:(NSString *)title
                     artist:(NSString *)artist
                 completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
+    [self renderWithSourcePaths:paths audioURL:audioURL transition:transition
+              secondsPerImage:secondsPerImage maxDurationSeconds:maxDurationSeconds
+              outputDirectory:outputDirectory title:title artist:artist
+             watermarkEnabled:YES completion:completion];
+}
+
++ (void)renderWithSourcePaths:(NSArray<NSString *> *)paths
+                     audioURL:(NSURL *)audioURL
+                   transition:(EZMusicVideoTransition)transition
+              secondsPerImage:(double)secondsPerImage
+           maxDurationSeconds:(double)maxDurationSeconds
+              outputDirectory:(NSString *)outputDirectory
+                     title:(NSString *)title
+                    artist:(NSString *)artist
+          watermarkEnabled:(BOOL)watermarkEnabled
+                completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
     [self ez_renderWithSourcePaths:paths timeline:nil audioURL:audioURL
                         transition:transition secondsPerImage:secondsPerImage
                 maxDurationSeconds:maxDurationSeconds
                    outputDirectory:outputDirectory title:title artist:artist
+                  watermarkEnabled:watermarkEnabled
                         completion:completion];
 }
 
@@ -880,6 +913,7 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                  outputDirectory:(NSString *)outputDirectory
                            title:(NSString *)title
                           artist:(NSString *)artist
+                watermarkEnabled:(BOOL)watermarkEnabled
                       completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion {
     if (!completion) return;
     EZMusicVideoRenderCancelRequested = NO;
@@ -1581,8 +1615,10 @@ static CGSize EZMusicVideoCanvasSize(NSArray<NSString *> *paths,
                 }
                 EZDrawMusicVideoTitleCard(context, canvas, title, artist,
                     EZMusicVideoWatermarkAlpha(timeline, seconds));
-                EZDrawMusicVideoWatermark(context, canvas,
-                    EZMusicVideoWatermarkAlpha(timeline, seconds));
+                if (watermarkEnabled) {
+                    EZDrawMusicVideoWatermark(context, canvas,
+                        EZMusicVideoWatermarkAlpha(timeline, seconds));
+                }
                 CGContextRelease(context);
                 CVPixelBufferUnlockBaseAddress(buffer, 0);
                 CGImageRelease(image);

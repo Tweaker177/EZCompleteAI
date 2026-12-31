@@ -117,7 +117,7 @@
 
 "EZCoinStore.Tier.Ultra" = "Ultra";
 
-"EZCoinStore.Tier.UltraSubtitle" = "2.000 Münzen / Monat\nFür Power-User";
+"EZCoinStore.Tier.UltraSubtitle" = "2.000 Münzen / Monat\nFür Power-User\nKein Video-Wasserzeichen";
 
 "EZCoinStore.Tier.UltraPrice" = "20 $ / Mon.";
 
@@ -223,9 +223,9 @@
 
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "Power-User";
-"EZCoinStore.Tier.PowerSubtitle" = "7.000 Münzen / Monat\nVerfügbar, wenn Sie sie brauchen.";
+"EZCoinStore.Tier.PowerSubtitle" = "7.000 Münzen / Monat\nVerfügbar, wenn Sie sie brauchen.\nKein Video-Wasserzeichen";
 "EZCoinStore.Tier.Enterprise" = "Max";
-"EZCoinStore.Tier.EnterpriseSubtitle" = "15.000 Münzen / Monat\nFür alle geschäftlichen Anforderungen";
+"EZCoinStore.Tier.EnterpriseSubtitle" = "15.000 Münzen / Monat\nFür alle geschäftlichen Anforderungen\nKein Video-Wasserzeichen";
 "EZCoinStore.Tier.UnlimitedChat" = "Unbegrenzter Chat";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "Unbegrenzter Chat mit den neuesten Modellen\nAstra 50/Tag · Sol 100/Tag · Luna & Terra unbegrenzt · 400 Münzen / Monat";
 "EZCoinStore.TopUp.Ultra" = "Ultra-Münzpaket";
@@ -488,6 +488,12 @@
 "EZPurchaseGate.LongTTSExportMessage" = "Der Export von Text-to-Speech-Clips über 15 Sekunden ist eine kostenpflichtige Funktion. Jeder Kauf schaltet ihn frei. Unbearbeitete Clips bis 15 Sekunden lassen sich kostenlos exportieren.";
 "EZPurchaseGate.ExportCheckFailedMessage" = "Der Exportzugriff konnte nicht überprüft werden. Prüfe deine Verbindung und versuche es erneut.";
 "EZPurchaseGate.ChatExportMessage" = "Der Export von Chats ist eine kostenpflichtige Funktion. Jeder Kauf schaltet ihn frei.";
+"EZPurchaseGate.VideoExportMessage" = "Videoexport ist eine kostenpflichtige Funktion. Jeder Kauf schaltet sie frei.";
+"EZPurchaseGate.VideoExportFeature" = "Videoexport";
+"EZPurchaseGate.WatermarkTitle" = "Ultra und höher";
+"EZPurchaseGate.WatermarkMessage" = "Das Entfernen des Wasserzeichens ist eine kostenpflichtige Funktion. Das Entfernen des Video-Wasserzeichens ist in den Abos Ultra, Power und Max enthalten.";
+"EZPurchaseGate.WatermarkFeature" = "Wasserzeichen entfernen";
+"EZWatermark.RemoveWatermark" = "Wasserzeichen entfernen";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Songtitel";
 "EZMusic.Rename.Title" = "Song umbenennen";

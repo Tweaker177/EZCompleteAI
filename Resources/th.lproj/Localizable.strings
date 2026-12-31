@@ -117,7 +117,7 @@
 
 "EZCoinStore.Tier.Ultra" = "อัลตร้า";
 
-"EZCoinStore.Tier.UltraSubtitle" = "2,000 เหรียญ / เดือน\nยินดีต้อนรับผู้ใช้ระดับสูง";
+"EZCoinStore.Tier.UltraSubtitle" = "2,000 เหรียญ / เดือน\nยินดีต้อนรับผู้ใช้ระดับสูง\nไม่มีลายน้ำบนวิดีโอ";
 
 "EZCoinStore.Tier.UltraPrice" = "$20 / เดือน";
 
@@ -223,9 +223,9 @@
 
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "ผู้ใช้ระดับสูง";
-"EZCoinStore.Tier.PowerSubtitle" = "7,000 เหรียญ / เดือน\nพร้อมใช้เมื่อคุณต้องการ";
+"EZCoinStore.Tier.PowerSubtitle" = "7,000 เหรียญ / เดือน\nพร้อมใช้เมื่อคุณต้องการ\nไม่มีลายน้ำบนวิดีโอ";
 "EZCoinStore.Tier.Enterprise" = "Max";
-"EZCoinStore.Tier.EnterpriseSubtitle" = "15,000 เหรียญ / เดือน\nสำหรับทุกความต้องการทางธุรกิจของคุณ";
+"EZCoinStore.Tier.EnterpriseSubtitle" = "15,000 เหรียญ / เดือน\nสำหรับทุกความต้องการทางธุรกิจของคุณ\nไม่มีลายน้ำบนวิดีโอ";
 "EZCoinStore.Tier.UnlimitedChat" = "แชทไม่จำกัด";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "แชทไม่จำกัดกับโมเดลล่าสุด\nAstra 50/วัน · Sol 100/วัน · Luna และ Terra ไม่จำกัด · 400 เหรียญ / เดือน";
 "EZCoinStore.TopUp.Ultra" = "แพ็กเหรียญอัลตร้า";
@@ -488,6 +488,12 @@
 "EZPurchaseGate.LongTTSExportMessage" = "การส่งออกคลิปแปลงข้อความเป็นเสียงที่ยาวกว่า 15 วินาทีเป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ จะปลดล็อกให้ คลิปที่ไม่ได้แก้ไขและยาวไม่เกิน 15 วินาทีส่งออกได้ฟรี";
 "EZPurchaseGate.ExportCheckFailedMessage" = "ไม่สามารถยืนยันสิทธิ์การส่งออกได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง";
 "EZPurchaseGate.ChatExportMessage" = "การส่งออกแชทเป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ จะปลดล็อกให้";
+"EZPurchaseGate.VideoExportMessage" = "การส่งออกวิดีโอเป็นฟีเจอร์แบบชำระเงิน การซื้อใด ๆ จะปลดล็อก";
+"EZPurchaseGate.VideoExportFeature" = "ส่งออกวิดีโอ";
+"EZPurchaseGate.WatermarkTitle" = "Ultra ขึ้นไป";
+"EZPurchaseGate.WatermarkMessage" = "การลบลายน้ำเป็นฟีเจอร์แบบชำระเงิน การลบลายน้ำวิดีโอรวมอยู่ในแพ็กเกจ Ultra, Power และ Max";
+"EZPurchaseGate.WatermarkFeature" = "ลบลายน้ำ";
+"EZWatermark.RemoveWatermark" = "ลบลายน้ำ";
 "EZMusic.Prompt.Title" = "พรอมป์";
 "EZMusic.Rename.Placeholder" = "ชื่อเพลง";
 "EZMusic.Rename.Title" = "เปลี่ยนชื่อเพลง";

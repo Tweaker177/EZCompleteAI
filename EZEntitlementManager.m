@@ -78,6 +78,11 @@ static NSString *const kEZHasEverPurchasedAccountKey =
 /// Further export taps queue their proceed blocks instead of being
 /// silently swallowed.
 @property (nonatomic) BOOL exportGateCheckInFlight;
+/// Server-decided watermark-removal eligibility from the last
+/// check-entitlement response (watermark_removal_allowed); nil
+/// until the server has answered, when the tier allowlist in
+/// canRemoveWatermark is the fallback.
+@property (nonatomic, strong, nullable) NSNumber *serverWatermarkRemovalAllowed;
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *pendingExportRequests;
 - (nullable UIViewController *)ez_fallbackPresenter;
 + (double)ez_measuredDurationOfFileAtURL:(NSURL *)url;
@@ -128,6 +133,25 @@ static NSString *const kEZHasEverPurchasedAccountKey =
         ![currentAccountID isEqualToString:self.hasEverPurchasedAccountID])
         return NO;
     return YES;
+}
+
+- (BOOL)canRemoveWatermark {
+    // The server's word wins when it has answered; the allowlist
+    // below mirrors it for the window before the first response.
+    if (self.serverWatermarkRemovalAllowed)
+        return self.serverWatermarkRemovalAllowed.boolValue;
+    if (!self.hasActiveSubscription) return NO;
+    // $20/mo-or-higher tiers and their annual equivalents. Basic
+    // ($5/wk), Standard ($10) and Pro ($15) stay watermarked.
+    static NSSet<NSString *> *tiers;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        tiers = [NSSet setWithObjects:
+            @"ultra", @"ultra_annual",
+            @"power", @"power_annual",
+            @"enterprise", @"enterprise_annual", nil];
+    });
+    return [tiers containsObject:self.currentTier ?: @""];
 }
 
 - (BOOL)hasActiveSubscription {
@@ -294,6 +318,10 @@ static NSString *const kEZHasEverPurchasedAccountKey =
             (!json[@"tier"] || json[@"tier"] == [NSNull null])) {
             self.currentTier = nil;
         }
+    }
+    if ([json[@"watermark_removal_allowed"] respondsToSelector:@selector(boolValue)]) {
+        self.serverWatermarkRemovalAllowed =
+            @([json[@"watermark_removal_allowed"] boolValue]);
     }
     if ([json[@"has_ever_purchased"] respondsToSelector:@selector(boolValue)]) {
         BOOL purchased = [json[@"has_ever_purchased"] boolValue];
@@ -565,6 +593,8 @@ static NSString *const kEZHasEverPurchasedAccountKey =
             return self.hasEverPurchased || self.hasActiveSubscription;
         case EZPurchaseGateRequirementActiveSubscription:
             return self.hasActiveSubscription;
+        case EZPurchaseGateRequirementWatermarkSubscription:
+            return self.canRemoveWatermark;
     }
     return NO;
 }
@@ -576,7 +606,10 @@ static NSString *const kEZHasEverPurchasedAccountKey =
                primaryTitle:(NSString *)primaryTitle
                 featureName:(NSString *)featureName
                     proceed:(void (^)(void))proceed {
-    if ([self satisfiesPurchaseGate:requirement]) {
+    // Watermark removal always re-verifies: a cached tier must not
+    // keep the perk alive after a lapse the client hasn't seen yet.
+    if (requirement != EZPurchaseGateRequirementWatermarkSubscription &&
+        [self satisfiesPurchaseGate:requirement]) {
         if (proceed) proceed();
         return;
     }
@@ -605,6 +638,41 @@ static NSString *const kEZHasEverPurchasedAccountKey =
                                                     featureName:featureName];
         });
     }];
+}
+
+- (void)requireWatermarkRemovalGateWithPresenter:(UIViewController *)presenter
+                                         proceed:(void (^)(void))proceed {
+    [self requirePurchaseGate:EZPurchaseGateRequirementWatermarkSubscription
+                    presenter:presenter
+                        title:NSLocalizedString(@"EZPurchaseGate.WatermarkTitle", nil)
+                      message:NSLocalizedString(@"EZPurchaseGate.WatermarkMessage", nil)
+                 primaryTitle:nil
+                  featureName:NSLocalizedString(@"EZPurchaseGate.WatermarkFeature", nil)
+                      proceed:proceed];
+}
+
++ (BOOL)isVideoFileURL:(NSURL *)url {
+    static NSSet<NSString *> *videoExtensions;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        videoExtensions = [NSSet setWithObjects:
+            @"mp4", @"mov", @"m4v", @"avi", @"webm", @"mkv", nil];
+    });
+    return [videoExtensions containsObject:url.pathExtension.lowercaseString ?: @""];
+}
+
+- (void)requireVideoExportGateWithPresenter:(UIViewController *)presenter
+                                    proceed:(void (^)(void))proceed {
+    // Server-decided like every other export: check_export kind
+    // "video" allows only ever-purchased accounts. Offline, the
+    // export gate's verified-purchase fallback still applies.
+    [self requireExportGateForKind:EZExportKindVideo
+                            edited:YES
+                   durationSeconds:0
+                         presenter:presenter
+                           message:NSLocalizedString(@"EZPurchaseGate.VideoExportMessage", nil)
+                       featureName:NSLocalizedString(@"EZPurchaseGate.VideoExportFeature", nil)
+                           proceed:proceed];
 }
 
 + (BOOL)exportEntryIsEditedWithMetadata:(NSDictionary<NSString *, id> *)metadata
@@ -717,7 +785,8 @@ static NSString *const kEZHasEverPurchasedAccountKey =
     BOOL freeShortTTS = kind == EZExportKindTTS && !edited &&
         durationSeconds > 0 && durationSeconds <= 15.0;
     NSString *kindString = kind == EZExportKindTTS ? @"tts"
-        : (kind == EZExportKindSound ? @"sound" : @"music");
+        : (kind == EZExportKindSound ? @"sound"
+        : (kind == EZExportKindVideo ? @"video" : @"music"));
     self.exportGateCheckInFlight = YES;
     __weak UIViewController *weakPresenter = presenter;
     __weak typeof(self) weakSelf = self;
@@ -875,6 +944,53 @@ static NSString *const kEZHasEverPurchasedAccountKey =
 - (BOOL)requireExportGateForFileURLs:(NSArray<NSURL *> *)urls
                            presenter:(UIViewController *)presenter
                              proceed:(void (^)(void))proceed {
+    // A video anywhere in the set (or inside a shared folder) makes
+    // this a video export: purchase required, whatever folder it
+    // sits in — extension, not path, so relocating it first does
+    // not walk past the gate. The audio classification below then
+    // still runs for any gated audio riding along.
+    BOOL hasVideo = NO;
+    for (NSURL *url in urls) {
+        if ([EZEntitlementManager isVideoFileURL:url]) { hasVideo = YES; break; }
+        BOOL isDirectory = NO;
+        if ([[NSFileManager defaultManager] fileExistsAtPath:url.path
+                                                 isDirectory:&isDirectory] &&
+            isDirectory) {
+            NSDirectoryEnumerator<NSURL *> *walk =
+                [[NSFileManager defaultManager]
+                    enumeratorAtURL:url
+         includingPropertiesForKeys:nil
+                            options:NSDirectoryEnumerationSkipsHiddenFiles
+                       errorHandler:nil];
+            for (NSURL *child in walk) {
+                if ([EZEntitlementManager isVideoFileURL:child]) {
+                    hasVideo = YES; break;
+                }
+            }
+            if (hasVideo) break;
+        }
+    }
+    if (!hasVideo)
+        return [self ez_requireAudioExportGateForFileURLs:urls
+                                                presenter:presenter
+                                                  proceed:proceed];
+    __weak typeof(self) weakSelf = self;
+    [self requireVideoExportGateWithPresenter:presenter proceed:^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (![strongSelf ez_requireAudioExportGateForFileURLs:urls
+                                                     presenter:presenter
+                                                       proceed:proceed] &&
+            proceed) {
+            proceed();
+        }
+    }];
+    return YES;
+}
+
+- (BOOL)ez_requireAudioExportGateForFileURLs:(NSArray<NSURL *> *)urls
+                                   presenter:(UIViewController *)presenter
+                                     proceed:(void (^)(void))proceed {
     static NSSet<NSString *> *audioExtensions;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{

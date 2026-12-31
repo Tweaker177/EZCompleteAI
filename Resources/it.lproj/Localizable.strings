@@ -117,7 +117,7 @@
 
 "EZCoinStore.Tier.Ultra" = "Ultra";
 
-"EZCoinStore.Tier.UltraSubtitle" = "2.000 monete / mese\nPer utenti intensivi";
+"EZCoinStore.Tier.UltraSubtitle" = "2.000 monete / mese\nPer utenti intensivi\nNessuna filigrana video";
 
 "EZCoinStore.Tier.UltraPrice" = "$20 / mese";
 
@@ -223,9 +223,9 @@
 
 /* ElevenLabs voice cloning */
 "EZCoinStore.Tier.Power" = "Utenti avanzati";
-"EZCoinStore.Tier.PowerSubtitle" = "7.000 monete / mese\nDisponibili quando ti servono.";
+"EZCoinStore.Tier.PowerSubtitle" = "7.000 monete / mese\nDisponibili quando ti servono.\nNessuna filigrana video";
 "EZCoinStore.Tier.Enterprise" = "Max";
-"EZCoinStore.Tier.EnterpriseSubtitle" = "15.000 monete / mese\nPer tutte le esigenze della tua attività";
+"EZCoinStore.Tier.EnterpriseSubtitle" = "15.000 monete / mese\nPer tutte le esigenze della tua attività\nNessuna filigrana video";
 "EZCoinStore.Tier.UnlimitedChat" = "Chat illimitata";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "Chat illimitata sui modelli più recenti\nAstra 50/giorno · Sol 100/giorno · Luna e Terra illimitati · 400 monete / mese";
 "EZCoinStore.TopUp.Ultra" = "Pacchetto monete Ultra";
@@ -488,6 +488,12 @@
 "EZPurchaseGate.LongTTSExportMessage" = "Esportare clip di sintesi vocale più lunghe di 15 secondi è una funzione a pagamento. Qualsiasi acquisto la sblocca. Le clip non modificate fino a 15 secondi si esportano gratis.";
 "EZPurchaseGate.ExportCheckFailedMessage" = "Impossibile verificare l'accesso all'esportazione. Controlla la connessione e riprova.";
 "EZPurchaseGate.ChatExportMessage" = "Esportare le chat è una funzione a pagamento. Qualsiasi acquisto la sblocca.";
+"EZPurchaseGate.VideoExportMessage" = "L'esportazione video è una funzione a pagamento. Qualsiasi acquisto la sblocca.";
+"EZPurchaseGate.VideoExportFeature" = "Esportazione video";
+"EZPurchaseGate.WatermarkTitle" = "Ultra e superiori";
+"EZPurchaseGate.WatermarkMessage" = "La rimozione della filigrana è una funzione a pagamento. La rimozione della filigrana video è inclusa negli abbonamenti Ultra, Power e Max.";
+"EZPurchaseGate.WatermarkFeature" = "Rimozione filigrana";
+"EZWatermark.RemoveWatermark" = "Rimozione filigrana";
 "EZMusic.Prompt.Title" = "Prompt";
 "EZMusic.Rename.Placeholder" = "Titolo del brano";
 "EZMusic.Rename.Title" = "Rinomina brano";
