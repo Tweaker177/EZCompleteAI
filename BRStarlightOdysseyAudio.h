@@ -8,10 +8,13 @@
 // stars trigger a klaxon-and-chimes celebration. The recorded sounds are
 // the shuttle launch that plays when the free-spins bonus triggers, the
 // rocket launch that plays when rockets land on a winning payline, and the
-// moon-hit recording that plays when a moon line lands four or five across;
-// they ride as base64 text in Resources/sounds
+// moon recordings that play when a moon line lands (the short one for
+// three or four across, the long one for five) and the satellite radio
+// recording that plays when satellites land on a winning payline; they
+// ride as base64 text in Resources/sounds
 // (so_shuttle_launch.mp3.b64.part1/2, so_rocket_launch.mp3.b64.part1/2/3,
-// so_moon_hit.mp3.b64.part1/2/3),
+// so_moon_hit.mp3.b64.part1/2/3, so_moon_short.m4a.b64.part1,
+// so_satellite_radio.mp3.b64.part1/2),
 // exactly as supplied, and decode on first use.
 
 #import <Foundation/Foundation.h>
@@ -73,12 +76,24 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)playRocketLaunch;
 /// ratio = payout / total bet.
 - (void)playWinForPayoutRatio:(double)ratio;
-/// The supplied moon-hit recording, layered over the usual win sounds when
-/// a moon line lands four or five across. Ducks the theme while it plays
+/// The supplied long moon recording, layered over the usual win sounds
+/// when a moon line lands five across. Ducks the theme while it plays
 /// and restarts cleanly if it retriggers over itself. If the recording is
 /// ever missing from the bundle this is silent and the win sounds that
 /// already played carry the moment on their own.
 - (void)playMoonHit;
+/// The supplied short moon recording, layered over the usual win sounds
+/// when the longest moon line lands three or four across. Same ducking,
+/// retrigger and missing-recording behaviour as the long one, through
+/// its own player, so the two never cut each other off.
+- (void)playMoonShort;
+/// The supplied satellite radio recording, layered over the usual win
+/// sounds when satellites land on a winning payline. Ducks the theme
+/// while it plays and restarts cleanly if it retriggers over itself,
+/// through its own player, so it coexists with the rocket and moon
+/// recordings. If the recording is ever missing from the bundle this is
+/// silent and the win sounds carry the moment on their own.
+- (void)playSatelliteRadio;
 
 // Hat shuffle bonus
 - (void)playCardFlip;
