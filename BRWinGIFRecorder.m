@@ -182,7 +182,7 @@
         // player having to save it from the share sheet. Identical
         // bytes are deduplicated by the save helper.
         NSData *gifData = [NSData dataWithContentsOfURL:url];
-        if (gifData) EZPhotoGallerySave(gifData, gifName);
+        if (gifData) EZPhotoGallerySaveWithOrigin(gifData, gifName, @"generated");
         dispatch_async(dispatch_get_main_queue(), ^{
             if (generation != self.captureGeneration) return;
             UIViewController *host = self.host;
@@ -375,7 +375,7 @@
         if (!url || generation != self.captureGeneration) return;
         self.videoURL = url;
         NSData *data = [NSData dataWithContentsOfURL:url];
-        if (data) EZPhotoGallerySave(data, videoName);
+        if (data) EZPhotoGallerySaveWithOrigin(data, videoName, @"generated");
         [self shareWinFile:url];
     }];
 }

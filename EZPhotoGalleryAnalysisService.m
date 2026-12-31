@@ -313,15 +313,15 @@ static BOOL gGalleryManifestRecoveryReported = NO;
         if ([existing[@"fingerprint"] isEqualToString:fingerprint] &&
             [existing[@"status"] isEqualToString:@"complete"]) return;
 
-        assets[name] = @{
-            @"file_name": name,
-            @"fingerprint": fingerprint,
-            @"summary": [existing[@"summary"] isKindOfClass:[NSString class]] ? existing[@"summary"] : @"",
-            @"tags": [existing[@"tags"] isKindOfClass:[NSArray class]] ? existing[@"tags"] : @[],
-            @"status": @"queued",
-            @"model": kVisionModel,
-            @"updated_at": [[NSDate date] description],
-        };
+        NSMutableDictionary *queuedEntry = [existing mutableCopy] ?: [NSMutableDictionary dictionary];
+        queuedEntry[@"file_name"] = name;
+        queuedEntry[@"fingerprint"] = fingerprint;
+        queuedEntry[@"summary"] = [existing[@"summary"] isKindOfClass:[NSString class]] ? existing[@"summary"] : @"";
+        queuedEntry[@"tags"] = [existing[@"tags"] isKindOfClass:[NSArray class]] ? existing[@"tags"] : @[];
+        queuedEntry[@"status"] = @"queued";
+        queuedEntry[@"model"] = kVisionModel;
+        queuedEntry[@"updated_at"] = [[NSDate date] description];
+        assets[name] = queuedEntry;
         root[@"assets"] = assets;
         [self writeManifestRootLocked:root];
         [self.inFlightPaths addObject:pathCopy];
@@ -329,6 +329,39 @@ static BOOL gGalleryManifestRecoveryReported = NO;
             [self performAnalysisForPath:pathCopy fingerprint:fingerprint];
         }];
         [self postManifestChangeForPath:pathCopy];
+    });
+}
+
+- (void)recordOrigin:(NSString *)origin forPath:(NSString *)path {
+    if (!origin.length || !path.length) return;
+    NSString *originCopy = [origin copy];
+    NSString *pathCopy = [path copy];
+    dispatch_async(self.manifestQueue, ^{
+        NSMutableDictionary *root = [self manifestRootLocked];
+        NSMutableDictionary *assets = [root[@"assets"] mutableCopy] ?: [NSMutableDictionary dictionary];
+        NSString *name = pathCopy.lastPathComponent;
+        NSMutableDictionary *entry = [assets[name] mutableCopy] ?: [NSMutableDictionary dictionary];
+        NSMutableArray<NSString *> *origins = [NSMutableArray array];
+        if ([entry[@"origins"] isKindOfClass:[NSArray class]]) {
+            for (id existing in (NSArray *)entry[@"origins"]) {
+                if ([existing isKindOfClass:[NSString class]] && [(NSString *)existing length] &&
+                    ![origins containsObject:existing]) {
+                    [origins addObject:existing];
+                }
+            }
+        }
+        if ([entry[@"origin"] isKindOfClass:[NSString class]] &&
+            [entry[@"origin"] length] && ![origins containsObject:entry[@"origin"]]) {
+            [origins addObject:entry[@"origin"]];
+        }
+        if ([origins containsObject:originCopy] && entry[@"file_name"]) return;
+        [origins addObject:originCopy];
+        entry[@"file_name"] = name;
+        entry[@"origins"] = [origins copy];
+        entry[@"updated_at"] = [[NSDate date] description];
+        assets[name] = entry;
+        root[@"assets"] = assets;
+        [self writeManifestRootLocked:root];
     });
 }
 
@@ -369,9 +402,22 @@ static BOOL gGalleryManifestRecoveryReported = NO;
             if (!entry) continue;
             // Surprise Me needs only the state and classification, not the
             // summary/fingerprint payload for every image in the library.
+            NSMutableArray<NSString *> *origins = [NSMutableArray array];
+            if ([entry[@"origins"] isKindOfClass:[NSArray class]]) {
+                for (id origin in (NSArray *)entry[@"origins"]) {
+                    if ([origin isKindOfClass:[NSString class]] && [(NSString *)origin length]) {
+                        [origins addObject:origin];
+                    }
+                }
+            }
+            if ([entry[@"origin"] isKindOfClass:[NSString class]] &&
+                [entry[@"origin"] length] && ![origins containsObject:entry[@"origin"]]) {
+                [origins addObject:entry[@"origin"]];
+            }
             result[path] = @{
                 @"status": [entry[@"status"] isKindOfClass:[NSString class]] ? entry[@"status"] : @"",
                 @"tags": [entry[@"tags"] isKindOfClass:[NSArray class]] ? entry[@"tags"] : @[],
+                @"origins": [origins copy],
             };
         }
         entries = [result copy];

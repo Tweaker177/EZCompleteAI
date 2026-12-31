@@ -330,6 +330,14 @@ NSString * _Nullable EZAttachmentPath(NSString *savedFileName);
 // never in EZAttachments.
 NSString *EZPhotoGalleryDirectory(void);
 NSString * _Nullable EZPhotoGallerySave(NSData *data, NSString *fileName);
+/// Same save, with the item's origin ("generated", "edited", or "attached")
+/// recorded in the gallery manifest for the default folders. The plain
+/// save infers the origin from the file name when it can.
+NSString * _Nullable EZPhotoGallerySaveWithOrigin(NSData *data, NSString *fileName,
+                                                  NSString * _Nullable origin);
+/// Best-effort origin from a gallery file name alone, or nil when the name
+/// says nothing. Used for items saved before origins were recorded.
+NSString * _Nullable EZGalleryOriginForFileName(NSString *fileName);
 NSString * _Nullable EZPhotoGalleryPath(NSString *savedFileName);
 // Loads an image file for display. GIF files come back as an animated
 // image (frames and timing decoded via ImageIO); every other format
