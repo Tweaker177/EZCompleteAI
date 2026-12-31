@@ -2,6 +2,22 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// Stack of tappable GitHub link-preview cards, shared by chat bubbles
+/// and memory cards so a GitHub link gets its own block in both places.
+/// Presentation only: no GitHub token is sent to Link Presentation, so
+/// private pages may show the fallback card.
+@interface EZGitHubLinkPreviewsView : UIView
+@property (nonatomic, readonly) BOOL hasPreviews;
+/// Extracts deduplicated https://github.com links from text.
+- (void)configureWithText:(nullable NSString *)text
+           preferredWidth:(CGFloat)preferredWidth;
+/// preferredWidth 0 fills the available width (memory cards); chat
+/// passes its card width.
+- (void)configureWithURLs:(NSArray<NSURL *> *)urls
+           preferredWidth:(CGFloat)preferredWidth;
+- (void)clearPreviews;
+@end
+
 @interface EZBubbleCell : UITableViewCell <UIGestureRecognizerDelegate>
 - (void)configureWithText:(NSString *)text isUser:(BOOL)isUser;
 - (void)configureWithText:(NSString *)text

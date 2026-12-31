@@ -11,6 +11,146 @@
 static NSUInteger const kEZBubbleLongTextChars = 4000;
 static CGFloat const kEZBubbleLongTextMaxHeight = 480;
 
+
+@implementation EZGitHubLinkPreviewsView {
+    UIStackView *_stack;
+    NSMutableArray<LPMetadataProvider *> *_metadataProviders;
+    NSUInteger _generation;
+    BOOL _hasPreviews;
+}
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (!self) return nil;
+    _stack = [[UIStackView alloc] init];
+    _stack.axis = UILayoutConstraintAxisVertical;
+    _stack.spacing = 8;
+    _stack.alignment = UIStackViewAlignmentFill;
+    _stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addSubview:_stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [_stack.topAnchor constraintEqualToAnchor:self.topAnchor],
+        [_stack.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+        [_stack.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+        [_stack.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+    ]];
+    _metadataProviders = [NSMutableArray array];
+    return self;
+}
+
+- (BOOL)hasPreviews { return _hasPreviews; }
+
+- (void)clearPreviews {
+    _generation++;
+    _hasPreviews = NO;
+    for (LPMetadataProvider *provider in _metadataProviders) [provider cancel];
+    [_metadataProviders removeAllObjects];
+    for (UIView *view in [_stack.arrangedSubviews copy]) {
+        [_stack removeArrangedSubview:view];
+        [view removeFromSuperview];
+    }
+}
+
+- (void)configureWithText:(NSString *)text preferredWidth:(CGFloat)preferredWidth {
+    if (!text.length) { [self clearPreviews]; return; }
+    static NSDataDetector *detector;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        detector = [NSDataDetector dataDetectorWithTypes:NSTextCheckingTypeLink error:nil];
+    });
+    NSMutableArray<NSURL *> *urls = [NSMutableArray array];
+    for (NSTextCheckingResult *match in
+         [detector matchesInString:text options:0 range:NSMakeRange(0, text.length)]) {
+        if (match.URL) [urls addObject:match.URL];
+    }
+    [self configureWithURLs:urls preferredWidth:preferredWidth];
+}
+
+- (void)configureWithURLs:(NSArray<NSURL *> *)urls
+           preferredWidth:(CGFloat)preferredWidth {
+    [self clearPreviews];
+    static NSCache<NSString *, LPLinkMetadata *> *metadataCache;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        metadataCache = [[NSCache alloc] init];
+        metadataCache.countLimit = 100;
+    });
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    for (NSURL *url in urls) {
+        NSString *host = url.host.lowercaseString;
+        if (![url.scheme.lowercaseString isEqualToString:@"https"] ||
+            !([host isEqualToString:@"github.com"] || [host isEqualToString:@"www.github.com"]) ||
+            url.user.length || url.password.length || url.port || !url.absoluteString.length ||
+            [seen containsObject:url.absoluteString]) continue;
+        [seen addObject:url.absoluteString];
+
+        LPLinkMetadata *metadata = [metadataCache objectForKey:url.absoluteString];
+        if (!metadata) {
+            metadata = [[LPLinkMetadata alloc] init];
+            metadata.originalURL = url;
+            metadata.URL = url;
+            metadata.title = url.path.length > 1 ? url.path : NSLocalizedString(@"EZBubbleCell.Github", nil);
+        }
+        UIView *container = [[UIView alloc] init];
+        container.translatesAutoresizingMaskIntoConstraints = NO;
+        container.layer.cornerRadius = 12;
+        container.clipsToBounds = YES;
+        container.backgroundColor = [EZTheme cardColor];
+        LPLinkView *preview = [[LPLinkView alloc] initWithMetadata:metadata];
+        preview.translatesAutoresizingMaskIntoConstraints = NO;
+        preview.userInteractionEnabled = NO;
+        [container addSubview:preview];
+        UIButton *openButton = [UIButton buttonWithType:UIButtonTypeCustom];
+        openButton.translatesAutoresizingMaskIntoConstraints = NO;
+        openButton.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"EZBubbleCell.OpenGithubLink", nil), url.absoluteString];
+        [openButton addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
+            [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
+        }] forControlEvents:UIControlEventTouchUpInside];
+        [container addSubview:openButton];
+        [_stack addArrangedSubview:container];
+        NSMutableArray<NSLayoutConstraint *> *constraints = [NSMutableArray arrayWithArray:@[
+            [container.heightAnchor constraintEqualToConstant:210],
+            [preview.topAnchor constraintEqualToAnchor:container.topAnchor],
+            [preview.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
+            [preview.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+            [preview.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+            [openButton.topAnchor constraintEqualToAnchor:container.topAnchor],
+            [openButton.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
+            [openButton.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+            [openButton.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        ]];
+        if (preferredWidth > 0) {
+            NSLayoutConstraint *width = [container.widthAnchor
+                constraintEqualToConstant:preferredWidth];
+            width.priority = UILayoutPriorityDefaultHigh;
+            [constraints addObject:width];
+        }
+        [NSLayoutConstraint activateConstraints:constraints];
+        _hasPreviews = YES;
+
+        if ([metadataCache objectForKey:url.absoluteString]) continue;
+        LPMetadataProvider *provider = [[LPMetadataProvider alloc] init];
+        provider.timeout = 12;
+        [_metadataProviders addObject:provider];
+        NSUInteger generation = _generation;
+        __weak typeof(self) weakSelf = self;
+        __weak LPLinkView *weakPreview = preview;
+        [provider startFetchingMetadataForURL:url completionHandler:^(LPLinkMetadata *result, NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf || strongSelf->_generation != generation) return;
+                [strongSelf->_metadataProviders removeObject:provider];
+                if (result && !error) {
+                    [metadataCache setObject:result forKey:url.absoluteString];
+                    weakPreview.metadata = result;
+                }
+            });
+        }];
+    }
+}
+
+@end
+
 @implementation EZBubbleCell {
     UIView     *_bubbleView;
     UITextView *_messageTextView;
@@ -30,10 +170,8 @@ static CGFloat const kEZBubbleLongTextMaxHeight = 480;
     NSLayoutConstraint *_bubbleBottomConstraint; // deepens when a badge needs room
     UIButton   *_ttsButton;              // play/pause for chat-TTS bubbles, hidden unless set
     UIButton   *_soundButton;            // play/pause for chat sound bubbles, hidden unless set
-    UIStackView *_githubPreviews;
+    EZGitHubLinkPreviewsView *_githubPreviews;
     NSLayoutConstraint *_githubPreviewsBottom;
-    NSMutableArray<LPMetadataProvider *> *_githubMetadataProviders;
-    NSUInteger _githubPreviewGeneration;
 }
 
 // ─── init ──────────────────────────────────────────────────────────────────
@@ -72,13 +210,9 @@ static CGFloat const kEZBubbleLongTextMaxHeight = 480;
     _messageTextView.translatesAutoresizingMaskIntoConstraints = NO;
 
     [_bubbleView addSubview:_messageTextView];
-    _githubPreviews = [[UIStackView alloc] init];
-    _githubPreviews.axis = UILayoutConstraintAxisVertical;
-    _githubPreviews.spacing = 8;
-    _githubPreviews.alignment = UIStackViewAlignmentFill;
+    _githubPreviews = [[EZGitHubLinkPreviewsView alloc] init];
     _githubPreviews.translatesAutoresizingMaskIntoConstraints = NO;
     [_bubbleView addSubview:_githubPreviews];
-    _githubMetadataProviders = [NSMutableArray array];
     [self.contentView addSubview:_bubbleView];
 
     // Text and optional link cards fill the bubble.
@@ -303,101 +437,19 @@ static CGFloat const kEZBubbleLongTextMaxHeight = 480;
 }
 
 // GitHub cards are presentation only: the original response stays intact for
-// copying, selection, reactions, export, and restoration. No GitHub token is
-// sent to Link Presentation; private pages may therefore show the fallback.
+// copying, selection, reactions, export, and restoration.
 - (void)ez_clearGitHubPreviews {
-    _githubPreviewGeneration++;
-    for (LPMetadataProvider *provider in _githubMetadataProviders) [provider cancel];
-    [_githubMetadataProviders removeAllObjects];
-    for (UIView *view in [_githubPreviews.arrangedSubviews copy]) {
-        [_githubPreviews removeArrangedSubview:view];
-        [view removeFromSuperview];
-    }
+    [_githubPreviews clearPreviews];
     _githubPreviewsBottom.constant = 0;
 }
 
 - (void)ez_configureGitHubPreviewsForText:(NSString *)text isUser:(BOOL)isUser {
-    [self ez_clearGitHubPreviews];
-    if (isUser || !text.length) return;
-
-    static NSDataDetector *detector;
-    static NSCache<NSString *, LPLinkMetadata *> *metadataCache;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        detector = [NSDataDetector dataDetectorWithTypes:NSTextCheckingTypeLink error:nil];
-        metadataCache = [[NSCache alloc] init];
-        metadataCache.countLimit = 100;
-    });
-    NSMutableSet<NSString *> *seen = [NSMutableSet set];
-    NSArray<NSTextCheckingResult *> *matches = [detector matchesInString:text options:0 range:NSMakeRange(0, text.length)];
-    for (NSTextCheckingResult *match in matches) {
-        NSURL *url = match.URL;
-        NSString *host = url.host.lowercaseString;
-        if (![url.scheme.lowercaseString isEqualToString:@"https"] ||
-            !([host isEqualToString:@"github.com"] || [host isEqualToString:@"www.github.com"]) ||
-            url.user.length || url.password.length || url.port || !url.absoluteString.length ||
-            [seen containsObject:url.absoluteString]) continue;
-        [seen addObject:url.absoluteString];
-
-        LPLinkMetadata *metadata = [metadataCache objectForKey:url.absoluteString];
-        if (!metadata) {
-            metadata = [[LPLinkMetadata alloc] init];
-            metadata.originalURL = url;
-            metadata.URL = url;
-            metadata.title = url.path.length > 1 ? url.path : NSLocalizedString(@"EZBubbleCell.Github", nil);
-        }
-        UIView *container = [[UIView alloc] init];
-        container.translatesAutoresizingMaskIntoConstraints = NO;
-        container.layer.cornerRadius = 12;
-        container.clipsToBounds = YES;
-        container.backgroundColor = [EZTheme cardColor];
-        LPLinkView *preview = [[LPLinkView alloc] initWithMetadata:metadata];
-        preview.translatesAutoresizingMaskIntoConstraints = NO;
-        preview.userInteractionEnabled = NO;
-        [container addSubview:preview];
-        UIButton *openButton = [UIButton buttonWithType:UIButtonTypeCustom];
-        openButton.translatesAutoresizingMaskIntoConstraints = NO;
-        openButton.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"EZBubbleCell.OpenGithubLink", nil), url.absoluteString];
-        [openButton addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
-            [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
-        }] forControlEvents:UIControlEventTouchUpInside];
-        [container addSubview:openButton];
-        [_githubPreviews addArrangedSubview:container];
-        NSLayoutConstraint *preferredWidth = [container.widthAnchor constraintEqualToConstant:250];
-        preferredWidth.priority = UILayoutPriorityDefaultHigh;
-        [NSLayoutConstraint activateConstraints:@[
-            preferredWidth,
-            [container.heightAnchor constraintEqualToConstant:210],
-            [preview.topAnchor constraintEqualToAnchor:container.topAnchor],
-            [preview.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
-            [preview.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
-            [preview.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
-            [openButton.topAnchor constraintEqualToAnchor:container.topAnchor],
-            [openButton.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
-            [openButton.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
-            [openButton.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
-        ]];
-        _githubPreviewsBottom.constant = -10;
-
-        if ([metadataCache objectForKey:url.absoluteString]) continue;
-        LPMetadataProvider *provider = [[LPMetadataProvider alloc] init];
-        provider.timeout = 12;
-        [_githubMetadataProviders addObject:provider];
-        NSUInteger generation = _githubPreviewGeneration;
-        __weak typeof(self) weakSelf = self;
-        __weak LPLinkView *weakPreview = preview;
-        [provider startFetchingMetadataForURL:url completionHandler:^(LPLinkMetadata *result, NSError *error) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                __strong typeof(weakSelf) cell = weakSelf;
-                if (!cell || cell->_githubPreviewGeneration != generation) return;
-                [cell->_githubMetadataProviders removeObject:provider];
-                if (result && !error) {
-                    [metadataCache setObject:result forKey:url.absoluteString];
-                    weakPreview.metadata = result;
-                }
-            });
-        }];
+    if (isUser || !text.length) {
+        [self ez_clearGitHubPreviews];
+        return;
     }
+    [_githubPreviews configureWithText:text preferredWidth:250];
+    _githubPreviewsBottom.constant = _githubPreviews.hasPreviews ? -10 : 0;
 }
 
 // ─── Pan gesture handler ──────────────────────────────────────────────────────

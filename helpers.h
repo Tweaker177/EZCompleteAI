@@ -193,6 +193,13 @@ void EZCreateSoundMemory(NSString *userPrompt,
                          NSString * _Nullable entryID,
                          void (^completion)(NSString * _Nullable entry));
 
+/// Deterministic backfill for music videos finished before completion
+/// indexing existed: scans saved threads for successful music-video
+/// events with no memory naming the video file, and writes those
+/// memories directly (no summarizer call, no charge). Idempotent —
+/// deduplicated by video filename. Returns how many were added.
+NSUInteger EZBackfillMusicVideoMemories(void);
+
 /// Explicit fact save for the chat memory tool (update_memory): stores
 /// `fact` verbatim as an important-memory entry WITHOUT the summarizer, so what the
 /// user asked to remember is exactly what is kept and later recalled.

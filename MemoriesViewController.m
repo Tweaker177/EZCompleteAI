@@ -25,6 +25,7 @@
 #import "EZMusicService.h"
 #import "EZMusicArtworkService.h"
 #import "EZMediaPlayerManager.h"
+#import "EZBubbleCell.h"
 #import <QuickLook/QuickLook.h>
 #import <QuickLookThumbnailing/QuickLookThumbnailing.h>
 
@@ -44,7 +45,11 @@
 @property (nonatomic, strong) UITextView *summaryTextView;
 @property (nonatomic, strong) UIImageView *attachmentThumb;
 @property (nonatomic, strong) UILabel    *attachmentBadge;
+@property (nonatomic, strong) UILabel    *attachmentNameLabel;
 @property (nonatomic, strong) UIButton   *attachmentButton;
+@property (nonatomic, strong) EZGitHubLinkPreviewsView *githubPreviews;
+@property (nonatomic, strong) NSLayoutConstraint *githubTopConstraint;
+@property (nonatomic, strong) NSLayoutConstraint *attachmentNameHeightConstraint;
 // Compact song player row, shown in the attachment slot when the memory
 // recorded a song (songEntryIDs) and that song is still in the library.
 @property (nonatomic, strong) UIView     *playerView;
@@ -159,6 +164,21 @@
         initWithTarget:self action:@selector(attachmentTapped)];
     [_attachmentBadge addGestureRecognizer:badgeTap];
     [card addSubview:_attachmentBadge];
+
+    // ── Attachment filename(s), under the thumbnail ───────────────────────
+    _attachmentNameLabel = [[UILabel alloc] init];
+    _attachmentNameLabel.font = [UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightMedium];
+    _attachmentNameLabel.textColor = [EZTheme secondaryTextColor];
+    _attachmentNameLabel.numberOfLines = 3;
+    _attachmentNameLabel.lineBreakMode = NSLineBreakByCharWrapping;
+    _attachmentNameLabel.hidden = YES;
+    _attachmentNameLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:_attachmentNameLabel];
+
+    // ── GitHub link previews, own block under the summary like chat ───────
+    _githubPreviews = [[EZGitHubLinkPreviewsView alloc] init];
+    _githubPreviews.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:_githubPreviews];
 
     // ── Song player row (hidden unless the memory has a playable song) ────
     _playerView = [[UIView alloc] init];
@@ -310,12 +330,21 @@
         [_playerProgressView.bottomAnchor  constraintEqualToAnchor:_playerView.bottomAnchor],
         [_playerProgressView.heightAnchor  constraintEqualToConstant:2.5],
 
+        // Attachment filename under the thumbnail
+        [_attachmentNameLabel.topAnchor      constraintEqualToAnchor:_attachmentThumb.bottomAnchor constant:6],
+        [_attachmentNameLabel.leadingAnchor  constraintEqualToAnchor:card.leadingAnchor  constant:14],
+        [_attachmentNameLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14],
+
         // Summary trailing/leading fixed
         [_summaryTextView.leadingAnchor  constraintEqualToAnchor:card.leadingAnchor  constant:14],
         [_summaryTextView.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14],
 
+        // GitHub previews under the summary
+        [_githubPreviews.leadingAnchor  constraintEqualToAnchor:card.leadingAnchor  constant:14],
+        [_githubPreviews.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14],
+
         // Edit hint
-        [_editHintLabel.topAnchor      constraintEqualToAnchor:_summaryTextView.bottomAnchor constant:6],
+        [_editHintLabel.topAnchor      constraintEqualToAnchor:_githubPreviews.bottomAnchor constant:6],
         [_editHintLabel.leadingAnchor  constraintEqualToAnchor:card.leadingAnchor  constant:14],
         [_editHintLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14],
         [_editHintLabel.bottomAnchor   constraintEqualToAnchor:card.bottomAnchor   constant:-12],
@@ -326,9 +355,17 @@
     _thumbHeightConstraint = [_attachmentThumb.heightAnchor constraintEqualToConstant:0];
     _thumbHeightConstraint.active = YES;
 
-    // Summary top: either below thumb (with attachment) or below timestamp (without)
+    _attachmentNameHeightConstraint =
+        [_attachmentNameLabel.heightAnchor constraintEqualToConstant:0];
+    _attachmentNameHeightConstraint.active = YES;
+    _githubTopConstraint = [_githubPreviews.topAnchor
+        constraintEqualToAnchor:_summaryTextView.bottomAnchor constant:0];
+    _githubTopConstraint.active = YES;
+
+    // Summary top: either below the filename (with attachment) or below
+    // the timestamp (without)
     _summaryTopWithThumb = [_summaryTextView.topAnchor
-        constraintEqualToAnchor:_attachmentThumb.bottomAnchor constant:10];
+        constraintEqualToAnchor:_attachmentNameLabel.bottomAnchor constant:6];
     _summaryTopNoThumb = [_summaryTextView.topAnchor
         constraintEqualToAnchor:_timestampLabel.bottomAnchor constant:10];
     _summaryTopNoThumb.active = YES;
@@ -356,11 +393,53 @@
 
     NSArray *attachments = memory[@"attachmentPaths"];
     BOOL hasAttachment = [attachments isKindOfClass:[NSArray class]] && attachments.count > 0;
+    NSMutableArray<NSString *> *attachmentNames = [NSMutableArray array];
+    id storedNames = memory[@"attachmentNames"];
+    if ([storedNames isKindOfClass:[NSArray class]]) {
+        for (id name in (NSArray *)storedNames) {
+            if ([name isKindOfClass:[NSString class]] && [name length] &&
+                ![attachmentNames containsObject:name]) {
+                [attachmentNames addObject:name];
+            }
+        }
+    }
+    if (!attachmentNames.count && hasAttachment) {
+        for (id path in attachments) {
+            if (![path isKindOfClass:[NSString class]]) continue;
+            NSString *name = [(NSString *)path lastPathComponent];
+            if (name.length && ![attachmentNames containsObject:name]) {
+                [attachmentNames addObject:name];
+            }
+        }
+    }
+    hasAttachment = hasAttachment || attachmentNames.count > 0;
+
+    // GitHub links get their own preview block under the summary, the
+    // same cards chat shows. Structured links first, summary as backup
+    // for memories saved before links were stored.
+    NSMutableArray<NSURL *> *githubURLs = [NSMutableArray array];
+    id storedLinks = memory[@"links"];
+    if ([storedLinks isKindOfClass:[NSArray class]]) {
+        for (id link in (NSArray *)storedLinks) {
+            if (![link isKindOfClass:[NSString class]]) continue;
+            NSURL *url = [NSURL URLWithString:link];
+            if (url) [githubURLs addObject:url];
+        }
+    }
+    [self.githubPreviews configureWithURLs:githubURLs preferredWidth:0];
+    if (!self.githubPreviews.hasPreviews) {
+        [self.githubPreviews configureWithText:self.summaryTextView.text
+                                preferredWidth:0];
+    }
+    self.githubTopConstraint.constant = self.githubPreviews.hasPreviews ? 10 : 0;
 
     // Reset thumb
     self.attachmentThumb.image   = nil;
     self.attachmentThumb.hidden  = YES;
     self.attachmentButton.hidden = YES;
+    self.attachmentNameLabel.hidden = YES;
+    self.attachmentNameLabel.text = nil;
+    self.attachmentNameHeightConstraint.constant = 0;
 
     // Reset player row
     self.songEntryID = nil;
@@ -409,11 +488,23 @@
     }
 
     if (hasAttachment) {
-        // Show badge while thumb generates; reserve 180pt for thumb area
+        // Show badge while thumb generates; reserve 180pt for thumb area.
+        // The filename stays visible under the thumbnail once it loads.
         self.attachmentBadge.hidden       = NO;
         self.thumbHeightConstraint.constant = 180;
         self.summaryTopWithThumb.active   = YES;
         self.summaryTopNoThumb.active     = NO;
+        if (attachmentNames.count > 0) {
+            self.attachmentNameLabel.text = attachmentNames.count > 1
+                ? [NSString stringWithFormat:@"%@\n+%lu",
+                   attachmentNames.firstObject,
+                   (unsigned long)attachmentNames.count - 1]
+                : attachmentNames.firstObject;
+            self.attachmentNameLabel.hidden = NO;
+            self.attachmentNameHeightConstraint.constant =
+                (attachmentNames.count > 1 ||
+                 attachmentNames.firstObject.length > 42) ? 51 : 17;
+        }
     } else {
         self.attachmentBadge.hidden       = YES;
         self.thumbHeightConstraint.constant = 0;
@@ -776,6 +867,15 @@ static NSString * const kEmptyCellID = @"EZMemoryEmptyCell";
 }
 
 - (void)loadMemories {
+    // One-time deterministic backfill: music videos finished before
+    // completion indexing existed get their memories (with thumbnail
+    // attachment) from their saved thread events. Idempotent by video
+    // filename; the flag keeps watcher reloads from rescanning.
+    static BOOL didBackfillMusicVideos = NO;
+    if (!didBackfillMusicVideos) {
+        didBackfillMusicVideos = YES;
+        EZBackfillMusicVideoMemories();
+    }
     // Clear the thumbnail cache before rebuilding the memories array.
     // The cache uses array indices as keys, so if the sort order changes
     // (e.g., a new memory is added and sorts to a different position),
@@ -811,8 +911,18 @@ static NSString * const kEmptyCellID = @"EZMemoryEmptyCell";
         self.displayedMemories = [self.memories copy];
     } else {
         NSPredicate *predicate = [NSPredicate predicateWithBlock:^BOOL(NSDictionary *memory, NSDictionary *bindings) {
-            NSString *summary = memory[@"summary"] ?: @"";
-            return [summary rangeOfString:trimmed options:NSCaseInsensitiveSearch].location != NSNotFound;
+            NSMutableString *searchable = [NSMutableString stringWithString:
+                [memory[@"summary"] isKindOfClass:[NSString class]] ? memory[@"summary"] : @""];
+            for (NSString *key in @[@"attachmentNames", @"attachmentPaths", @"links"]) {
+                id values = memory[key];
+                if (![values isKindOfClass:[NSArray class]]) continue;
+                for (id value in (NSArray *)values) {
+                    if ([value isKindOfClass:[NSString class]]) {
+                        [searchable appendFormat:@" %@", value];
+                    }
+                }
+            }
+            return [searchable rangeOfString:trimmed options:NSCaseInsensitiveSearch].location != NSNotFound;
         }];
         self.displayedMemories = [self.memories filteredArrayUsingPredicate:predicate];
     }
@@ -885,13 +995,34 @@ static NSString * const kEmptyCellID = @"EZMemoryEmptyCell";
     return [resolved copy];
 }
 
+/// The attachment the thumbnail and tap preview should show: the first
+/// visual file (the finished video leads music-video memories), else
+/// the first attachment of any kind.
+- (NSString *)previewAttachmentPathForMemory:(NSDictionary *)memory {
+    NSArray<NSString *> *paths = [self resolvedAttachmentPathsForMemory:memory];
+    if (!paths.count) return nil;
+    static NSSet<NSString *> *visualExtensions;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        visualExtensions = [NSSet setWithArray:@[
+            @"jpg", @"jpeg", @"png", @"heic", @"gif", @"webp", @"tiff",
+            @"bmp", @"mp4", @"mov", @"m4v"]];
+    });
+    for (NSString *path in paths) {
+        if ([visualExtensions containsObject:path.pathExtension.lowercaseString]) {
+            return path;
+        }
+    }
+    return paths.firstObject;
+}
+
 - (void)generateThumbnailsIfNeeded {
     for (NSUInteger i = 0; i < self.memories.count; i++) {
-        NSArray<NSString *> *paths = [self resolvedAttachmentPathsForMemory:self.memories[i]];
-        if (paths.count == 0) continue;
+        NSString *previewPath = [self previewAttachmentPathForMemory:self.memories[i]];
+        if (!previewPath.length) continue;
         if (self.thumbCache[@(i)]) continue;
 
-        NSURL *fileURL = [NSURL fileURLWithPath:paths.firstObject];
+        NSURL *fileURL = [NSURL fileURLWithPath:previewPath];
         QLThumbnailGenerationRequest *req = [[QLThumbnailGenerationRequest alloc]
             initWithFileAtURL:fileURL
                          size:CGSizeMake(600, 360)
@@ -1148,11 +1279,11 @@ didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
 - (void)cellDidTapAttachmentAtIndex:(NSUInteger)index {
     if (index >= self.memories.count) return;
     NSArray<NSString *> *paths = [self resolvedAttachmentPathsForMemory:self.memories[index]];
-    if (paths.count == 0) {
+    NSString *filePath = [self previewAttachmentPathForMemory:self.memories[index]];
+    if (!filePath.length) {
         [self showToast:NSLocalizedString(@"EZMemories.AttachmentFileNotFound", nil)];
         return;
     }
-    NSString *filePath = paths.firstObject;
     UIImage *image = [UIImage imageWithContentsOfFile:filePath];
     if (image) {
         EZPhotoDetailViewController *detail = [EZPhotoDetailViewController new];
