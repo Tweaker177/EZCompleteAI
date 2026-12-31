@@ -3294,3 +3294,15 @@
 "EZCasino.Blocked.Title" = "カジノゲームはここでは利用できません";
 "EZCasino.Blocked.Body" = "ワシントン州法では、購入したコインで遊ぶカジノ形式のゲームは認められていないため、ワシントン州にいる間はスロット、ブラックジャック、ルーレットがオフになります。EZCompleteAIのその他の機能はすべて使え、コインも安全です。";
 "EZCasino.Blocked.Button" = "了解";
+
+"EZGallery.Library" = "ライブラリ";
+"EZGallery.Folders" = "フォルダ";
+"EZGallery.Folder.AllMedia" = "すべてのメディア";
+"EZGallery.Folder.GIFs" = "GIF";
+"EZGallery.Folder.Videos" = "ビデオ";
+"EZGallery.Folder.Generated" = "生成済み";
+"EZGallery.Folder.Attached" = "添付済み";
+"EZGallery.Folder.Edited" = "編集済み";
+"EZGallery.FolderEmpty" = "%@ にはまだ何もありません。";
+"EZGallery.FolderItemCountOne" = "1項目";
+"EZGallery.FolderItemCount" = "%lu項目";
