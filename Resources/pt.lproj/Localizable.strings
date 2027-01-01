@@ -3081,7 +3081,8 @@
 "EZMusicVideo.Making" = "[Sistema: Criando seu vídeo musical…]";
 "EZMusicVideo.Ready" = "[Sistema: Vídeo musical pronto — salvo na sua galeria]";
 "EZMusicVideo.Failed" = "[Sistema: Não foi possível criar o vídeo musical: %@]";
-"EZMusicVideo.NoImages" = "Não encontrei essas imagens para o vídeo musical. Anexe imagens ou escolha da galeria e peça de novo.";
+"EZMusicVideo.NoImages" = "Não encontrei nem consegui gerar imagens para o vídeo musical. Peça de novo e gerarei as cenas.";
+"EZMusicVideo.ReferenceMissing" = "Procurei nas suas fotos salvas da galeria, mas não encontrei uma foto de referência sua, e estas cenas precisam da sua semelhança exata. Anexe uma foto sua ou diga o nome do arquivo na galeria e eu farei.";
 "EZMusicVideo.NoAudio" = "Nenhuma faixa de áudio utilizável anexada ou encontrada. Anexe um arquivo de áudio, escolha uma música da biblioteca ou peça para gerar a música.";
 "EZMusicVideo.GeneratingMusic" = "[Sistema: Gerando música para seu vídeo (cerca de %ld moedas)…]";
 "EZMusicVideo.GeneratingImages" = "[System: Gerando %ld cenas animadas para o seu vídeo…]";

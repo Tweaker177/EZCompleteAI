@@ -3094,7 +3094,8 @@
 "EZMusicVideo.Making" = "[Sistem: Membuat video musik Anda…]";
 "EZMusicVideo.Ready" = "[Sistem: Video musik siap — tersimpan di galeri Anda]";
 "EZMusicVideo.Failed" = "[Sistem: Tidak dapat membuat video musik: %@]";
-"EZMusicVideo.NoImages" = "Saya tidak menemukan gambar itu untuk video musik. Lampirkan gambar atau pilih dari galeri, lalu tanya lagi.";
+"EZMusicVideo.NoImages" = "Saya tidak menemukan atau dapat membuat gambar untuk video musik. Tanya lagi dan saya akan membuat adegannya.";
+"EZMusicVideo.ReferenceMissing" = "Saya sudah mencari foto galeri tersimpanmu tetapi tidak menemukan foto referensi dirimu, dan adegan ini membutuhkan kemiripan persismu. Lampirkan satu foto dirimu, atau beri tahu nama filenya di galeri, dan saya akan membuatnya.";
 "EZMusicVideo.NoAudio" = "Tidak ada trek audio yang dapat digunakan terlampir atau ditemukan. Lampirkan file audio, pilih lagu dari pustaka, atau minta musik dibuatkan.";
 "EZMusicVideo.GeneratingMusic" = "[Sistem: Membuat musik untuk video Anda (sekitar %ld koin)…]";
 "EZMusicVideo.GeneratingImages" = "[System: Membuat %ld adegan animasi untuk videomu…]";

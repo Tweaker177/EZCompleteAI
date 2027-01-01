@@ -3094,7 +3094,8 @@
 "EZMusicVideo.Making" = "[시스템: 뮤직비디오 제작 중…]";
 "EZMusicVideo.Ready" = "[시스템: 뮤직비디오 완성 — 갤러리에 저장됨]";
 "EZMusicVideo.Failed" = "[시스템: 뮤직비디오를 만들 수 없음: %@]";
-"EZMusicVideo.NoImages" = "뮤직비디오용 이미지를 찾지 못했습니다. 이미지를 첨부하거나 갤러리에서 선택한 뒤 다시 요청하세요.";
+"EZMusicVideo.NoImages" = "뮤직비디오용 이미지를 찾거나 만들지 못했습니다. 다시 요청하시면 장면을 생성하겠습니다.";
+"EZMusicVideo.ReferenceMissing" = "저장된 갤러리 사진을 검색했지만 당신의 참조 사진을 찾지 못했고, 이 장면에는 정확한 모습이 필요합니다. 본인 사진 한 장을 첨부하거나 갤러리 파일 이름을 알려 주시면 만들겠습니다.";
 "EZMusicVideo.NoAudio" = "사용 가능한 오디오 트랙이 첨부되거나 발견되지 않았습니다. 오디오 파일을 첨부하거나 라이브러리에서 곡을 선택하거나 음악 생성을 요청하세요.";
 "EZMusicVideo.GeneratingMusic" = "[시스템: 비디오용 음악 생성 중 (약 %ld코인)…]";
 "EZMusicVideo.GeneratingImages" = "[System: 동영상용 애니메이션 장면 %ld개를 생성 중…]";
