@@ -159,7 +159,8 @@ static UIImage *BRChatThumbnailFromData(NSData *data, CGFloat points) {
     return [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull ctx) { [image drawInRect:CGRectMake(0, 0, size.width, size.height)]; }];
 }
 static NSString *BRChatAvatarIdentity(NSString *url) { return url ? ([url componentsSeparatedByString:@"?"].firstObject ?: url) : nil; }
-static NSCache<NSString *, UIImage *> *BRChatAvatarCache(void) { static NSCache *cache; static dispatch_once_t once; dispatch_once(&once, ^{ cache = [NSCache new]; cache.countLimit = 64; }); return cache; }
+static NSCache<NSString *, UIImage *> *BRChatAvatarCache(void) { static NSCache *cache; static dispatch_once_t once; dispatch_once(&once, ^{ cache = [NSCache new]; cache.countLimit = 64; cache.totalCostLimit = 8 * 1024 * 1024; }); return cache; }
+static NSUInteger BRChatImageCost(UIImage *image) { return (NSUInteger)(image.size.width * image.scale * image.size.height * image.scale * 4); }
 // Cache keys use the avatar identity (URL without its query string):
 // signed URLs change between room_state polls, and keying on the full
 // URL made every poll a cache miss, so lounge cells flashed the trophy
@@ -197,7 +198,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     if (cached) return cached;
     NSData *diskData = [NSData dataWithContentsOfFile:BRChatAvatarDiskPathForKey(key)];
     UIImage *diskImage = diskData.length ? [UIImage imageWithData:diskData] : nil;
-    if (diskImage) [BRChatAvatarCache() setObject:diskImage forKey:key];
+    if (diskImage) [BRChatAvatarCache() setObject:diskImage forKey:key cost:BRChatImageCost(diskImage)];
     return diskImage;
 }
 
@@ -2015,7 +2016,7 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     [[[NSURLSession sharedSession] dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         UIImage *image = BRChatThumbnailFromData(data, points);
         if (image) {
-            [BRChatAvatarCache() setObject:image forKey:key];
+            [BRChatAvatarCache() setObject:image forKey:key cost:BRChatImageCost(image)];
             NSData *jpeg = UIImageJPEGRepresentation(image, 0.85);
             if (jpeg.length) [jpeg writeToFile:diskPath atomically:YES];
         }
@@ -2589,7 +2590,18 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 
 - (void)didMoveToWindow {
     [super didMoveToWindow];
-    if (!self.window || _started) return;
+    if (!self.window) {
+        // Leaving the window (overlay removed by an ancestor, not
+        // by removing this view itself) must stop the display
+        // link and sparkles: the link retains this view, so an
+        // off-screen count-up otherwise ticks and holds itself
+        // alive until its amount lands.
+        [_link invalidate];
+        _link = nil;
+        _sparkles.birthRate = 0;
+        return;
+    }
+    if (_started) return;
     _started = YES;
     [self startSparkles];
     if (_amount <= 0 || UIAccessibilityIsReduceMotionEnabled()) {
@@ -2985,6 +2997,10 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 + (BOOL)brs_celebrateInView:(UIView *)hostView payout:(NSInteger)payout totalBet:(NSInteger)totalBet jackpot:(BOOL)jackpot {
     NSInteger multiple = totalBet > 0 ? payout / totalBet : 0;
     BOOL mega = jackpot || multiple >= 40;
+    // One celebration at a time: a new big win replaces the last
+    // overlay instead of stacking another volcano/fireworks
+    // emitter set on top of one that is still fading.
+    [self dismissCelebrationsInView:hostView];
 
     UIView *overlay = [[UIView alloc] initWithFrame:hostView.bounds];
     overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;

@@ -115,10 +115,20 @@ static NSString *DMComma(NSInteger v) {
 }
 
 + (UIImage *)imageForSymbol:(NSString *)symbol {
-    static NSMutableDictionary<NSString *, UIImage *> *cache;
+    // NSCache, not a plain dictionary: a dictionary retained every
+    // decoded tile for the life of the process and defeated the
+    // art store's own eviction, so memory only ever grew once the
+    // machine had been opened. The tiles are also held by the
+    // board itself while it is on screen.
+    static NSCache<NSString *, UIImage *> *cache;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ cache = [NSMutableDictionary dictionary]; });
-    if (cache[symbol]) return cache[symbol];
+    dispatch_once(&once, ^{
+        cache = [[NSCache alloc] init];
+        cache.countLimit = 12;
+        cache.totalCostLimit = 24 * 1024 * 1024;
+    });
+    UIImage *cached = [cache objectForKey:symbol];
+    if (cached) return cached;
     // The scatter tile carries a distinct art name so installs that
     // cached the old mine-shaft tile under Caches/GameArt pick up
     // the crystal mine entrance instead of serving the stale copy.
@@ -128,7 +138,9 @@ static NSString *DMComma(NSInteger v) {
     UIImage *image = [self bundledArtNamed:artName]
         ?: [UIImage imageNamed:[@"mine_" stringByAppendingString:symbol]];
     if (image) {
-        cache[symbol] = image;
+        NSUInteger cost = (NSUInteger)(image.size.width * image.scale *
+                                       image.size.height * image.scale * 4);
+        [cache setObject:image forKey:symbol cost:cost];
         return image;
     }
     // Art still downloading on first play: drawn fallback for now,
@@ -261,10 +273,32 @@ static NSString *DMComma(NSInteger v) {
     self.floodLinesStarted = YES;
     self.storePromptToken++;
     self.storePromptPending = NO;
+    // End every repeating/retained celebration chain when the
+    // machine leaves the screen, not only when it is popped: the
+    // payline cycle reschedules itself every 0.6s and the big-win
+    // emitters/count-up keep their overlays (and this controller,
+    // through their blocks) alive behind whatever replaced it.
+    // Spinning again or returning rebuilds them from the result.
+    self.celebrationID++;
+    [BRSlotCelebration dismissCelebrationsInView:self.view];
+    [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
+    [self.winOverlay removeFromSuperview];
+    self.winOverlay = nil;
+    for (UIView *smoke in [self.machineView.subviews copy])
+        if (smoke.tag == 777) { [smoke.layer removeAllAnimations]; [smoke removeFromSuperview]; }
+    // The lounge timers retain the chat bar; stop them whenever
+    // the machine is off screen (viewDidAppear restarts them),
+    // instead of polling every 6s behind other screens forever.
+    [self.chatBar stop];
     if (self.isMovingFromParentViewController || self.isBeingDismissed || self.navigationController.isBeingDismissed) {
         [_winGIF reset];
-        [self.chatBar stop];
     }
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [_chatBar stop];
+    [_winGIF reset];
 }
 
 // Nobody should keep wagering while not looking at the machine.
@@ -604,6 +638,10 @@ static NSString *DMComma(NSInteger v) {
 
 - (void)spin {
     if (self.spinning || self.showingBigWin) return;
+    // A new spin ends the last win's celebration outright: its
+    // emitter overlay otherwise outlives the count-up hold and
+    // stacks a fresh volcano/fireworks layer on every big win.
+    [BRSlotCelebration dismissCelebrationsInView:self.view];
     [BRSlotChrome finishAndDismissWinCountUpInView:self.view];
     [self.winOverlay removeFromSuperview];
     self.winOverlay = nil;
@@ -1289,7 +1327,7 @@ static NSString *DMComma(NSInteger v) {
 }
 
 - (void)celebrate:(NSArray<NSArray *> *)lines index:(NSUInteger)index celebration:(NSUInteger)celebration {
-    if (self.celebrationID != celebration || !self.view.window) return;
+    if (self.celebrationID != celebration || !self.view.window || lines.count == 0) return;
     NSArray *palette = @[DMGold(), DMIce(), DMRGB(1, .3, .6), DMRGB(.4, 1, .55), DMRGB(.75, .5, 1)];
     for (NSArray<UIImageView *> *col in self.reels) for (UIImageView *tile in col) { tile.alpha = .35; tile.layer.borderWidth = 0; }
     UIColor *color = palette[index % palette.count];
@@ -1357,6 +1395,7 @@ static NSString *DMComma(NSInteger v) {
 
 - (void)clearHighlights {
     self.celebrationID++;
+    [BRSlotCelebration dismissCelebrationsInView:self.view];
     [self removeFloodOverlay];
     self.floodDeferredWin = nil;
     self.floodWinPresented = YES;
