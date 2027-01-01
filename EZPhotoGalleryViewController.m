@@ -357,6 +357,15 @@ static NSString *EZGalleryContentDigest(NSString *path) {
     return result;
 }
 
+/// The last deduplicated Library listing, kept for the life of the app
+/// like the thumbnail cache below. A gallery controller is recreated on
+/// every open and used to start from an empty grid, so the Library sat
+/// blank until a full directory scan, digest-cache pass, and folder
+/// computation finished. Seeding from this listing paints the previous
+/// Library immediately; the scan still runs and reconciles any change.
+/// Main queue only.
+static NSArray<NSString *> *gEZGallerySharedIndexCache = nil;
+
 /// A gallery controller is recreated every time the sheet is opened. Keep its
 /// decoded thumbnails alive for the life of the app so reopening the gallery
 /// never has to decode the same visible images again.
@@ -3892,6 +3901,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 @property (nonatomic, strong) AVPlayerViewController *videoPlayerViewController;
 @property (nonatomic, copy) NSString *previewedVideoPath;
 @property (nonatomic, assign) BOOL                   hasLoadedFilePaths;
+@property (nonatomic, strong) NSArray<NSString *>   *lastAppliedPaths;
 @property (nonatomic, strong) NSArray<NSString *>   *lastFullListing;
 @property (nonatomic, assign) NSInteger              columnCount;
 @property (nonatomic, strong) UILabel               *emptyLabel;
@@ -4064,7 +4074,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     self.loadQueue.qualityOfService = NSQualityOfServiceUserInitiated;
     self.fileIndexQueue = [[NSOperationQueue alloc] init];
     self.fileIndexQueue.maxConcurrentOperationCount = 1;
-    self.fileIndexQueue.qualityOfService = NSQualityOfServiceUtility;
+    self.fileIndexQueue.qualityOfService = NSQualityOfServiceUserInitiated;
 
     [self styleNavBar];
     [self setupCollectionView];
@@ -4079,6 +4089,11 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
     if (self.musicVideoPickMode) {
         self.selectingPhotos = YES;
         [self updateSelectionControls];
+    }
+    // Paint the previous listing at once instead of a blank Library;
+    // loadFilePaths reconciles it against the directory right after.
+    if (gEZGallerySharedIndexCache.count) {
+        [self applyFilePaths:gEZGallerySharedIndexCache];
     }
     [[EZPhotoGalleryAnalysisService sharedService] retryQueuedAnalyses];
     [self loadFilePaths];
@@ -4343,6 +4358,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) liveSelf = weakSelf;
             if (!liveSelf || generation != liveSelf.fileIndexGeneration) return;
+            if ([initialDeduped isEqualToArray:liveSelf.lastAppliedPaths]) return;
             [liveSelf applyFilePaths:initialDeduped];
         });
 
@@ -4357,6 +4373,7 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) liveSelf = weakSelf;
             if (!liveSelf || generation != liveSelf.fileIndexGeneration) return;
+            if ([deduplicatedPaths isEqualToArray:liveSelf.lastAppliedPaths]) return;
             [liveSelf applyFilePaths:deduplicatedPaths];
         });
     }];
@@ -4542,6 +4559,8 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
 }
 
 - (void)applyFilePaths:(NSArray<NSString *> *)paths {
+    self.lastAppliedPaths = [paths copy];
+    gEZGallerySharedIndexCache = [paths copy];
     NSArray<NSString *> *allPaths = paths;
     if (self.chatAttachmentSelectionMode) {
         NSSet<NSString *> *imageExtensions = [NSSet setWithArray:
