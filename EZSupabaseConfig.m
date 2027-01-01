@@ -78,9 +78,11 @@ void EZFetchActiveStoreSale(void (^completion)(NSDictionary *sale)) {
     [[[NSURLSession sharedSession] dataTaskWithRequest:request
         completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSDictionary *liveSale = nil;
+        BOOL fetchAnswered = NO;
         if (data && !error) {
             id parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
             if ([parsed isKindOfClass:[NSArray class]]) {
+                fetchAnswered = YES;
                 NSDate *now = [NSDate date];
                 for (id row in (NSArray *)parsed) {
                     NSDictionary *cleanRow = EZStoreSaleSanitized(row);
@@ -89,8 +91,19 @@ void EZFetchActiveStoreSale(void (^completion)(NSDictionary *sale)) {
             }
         }
         NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-        if (liveSale) [defaults setObject:liveSale forKey:kEZStoreSaleCacheKey];
-        else [defaults removeObjectForKey:kEZStoreSaleCacheKey];
+        if (liveSale) {
+            [defaults setObject:liveSale forKey:kEZStoreSaleCacheKey];
+        } else if (fetchAnswered) {
+            // The server answered and no sale is live: clear the cache.
+            // A failed fetch must not clear it -- that stripped a live
+            // sale from the store on a transient network error and
+            // forced a full store rebuild on open. EZCachedActiveStoreSale
+            // still checks the sale window, so a kept cache entry for
+            // an ended sale is never presented.
+            [defaults removeObjectForKey:kEZStoreSaleCacheKey];
+        } else {
+            liveSale = EZCachedActiveStoreSale();
+        }
         if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(liveSale); });
     }] resume];
 }

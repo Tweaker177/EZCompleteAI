@@ -1930,58 +1930,99 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         [[[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:
           ^(NSData *data, NSURLResponse *response, NSError *error) {
             if (error || !data) { recoveryInFlight = NO; return; }
-            NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+            id parsedJSON = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+            NSDictionary *json = [parsedJSON isKindOfClass:[NSDictionary class]] ? parsedJSON : nil;
             NSArray<NSDictionary *> *images = [json[@"images"] isKindOfClass:[NSArray class]] ? json[@"images"] : @[];
             if (images.count == 0) { recoveryInFlight = NO; return; }
 
             dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
                 NSMutableSet<NSString *> *claimed = [knownPaths mutableCopy];
-                NSMutableArray<NSData *> *existingData = [NSMutableArray array];
-                for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:EZPhotoGalleryDirectory() error:nil]) {
-                    NSData *localData = [NSData dataWithContentsOfFile:[EZPhotoGalleryDirectory() stringByAppendingPathComponent:name]];
-                    if (localData.length) [existingData addObject:localData];
+                // Index the gallery by file size only. This sweep used
+                // to read every gallery file -- videos included -- into
+                // a retained array of NSData before comparing anything,
+                // so one unclaimed remote image put the entire gallery
+                // in RAM at launch and held it for the whole sweep.
+                // That is a multi-gigabyte footprint on a large
+                // library, and because claimed paths were only saved
+                // after the loop, a jetsam mid-sweep repeated the
+                // whole load on the next launch. Sizes come from stat;
+                // bytes are only mapped for same-size candidates.
+                NSMutableDictionary<NSNumber *, NSMutableArray<NSString *> *> *localPathsBySize =
+                    [NSMutableDictionary dictionary];
+                NSString *galleryDirectory = EZPhotoGalleryDirectory();
+                for (NSString *name in [[NSFileManager defaultManager]
+                        contentsOfDirectoryAtPath:galleryDirectory error:nil]) {
+                    NSString *path = [galleryDirectory stringByAppendingPathComponent:name];
+                    NSNumber *size = [[NSFileManager defaultManager]
+                        attributesOfItemAtPath:path error:nil][NSFileSize];
+                    if (![size isKindOfClass:[NSNumber class]] || size.unsignedLongLongValue == 0) continue;
+                    NSMutableArray<NSString *> *paths = localPathsBySize[size];
+                    if (!paths) {
+                        paths = [NSMutableArray array];
+                        localPathsBySize[size] = paths;
+                    }
+                    [paths addObject:path];
                 }
 
                 NSUInteger restored = 0;
                 for (NSDictionary *entry in images) {
-                    NSString *remotePath = [entry[@"path"] isKindOfClass:[NSString class]] ? entry[@"path"] : nil;
-                    NSString *signedURL = [entry[@"url"] isKindOfClass:[NSString class]] ? entry[@"url"] : nil;
-                    if (!remotePath.length || !signedURL.length || [claimed containsObject:remotePath]) continue;
-                    NSData *remoteData = [NSData dataWithContentsOfURL:[NSURL URLWithString:signedURL]];
-                    if (!remoteData.length || ![UIImage imageWithData:remoteData]) continue;
+                    @autoreleasepool {
+                        if (![entry isKindOfClass:[NSDictionary class]]) continue;
+                        NSString *remotePath = [entry[@"path"] isKindOfClass:[NSString class]] ? entry[@"path"] : nil;
+                        NSString *signedURL = [entry[@"url"] isKindOfClass:[NSString class]] ? entry[@"url"] : nil;
+                        if (!remotePath.length || !signedURL.length || [claimed containsObject:remotePath]) continue;
+                        NSData *remoteData = [NSData dataWithContentsOfURL:[NSURL URLWithString:signedURL]];
+                        if (!remoteData.length || ![UIImage imageWithData:remoteData]) continue;
 
-                    BOOL alreadyLocal = NO;
-                    for (NSData *localData in existingData) {
-                        if (localData.length == remoteData.length && [localData isEqualToData:remoteData]) {
-                            alreadyLocal = YES;
-                            break;
+                        BOOL alreadyLocal = NO;
+                        for (NSString *candidatePath in localPathsBySize[@(remoteData.length)]) {
+                            NSData *localData = [NSData dataWithContentsOfFile:candidatePath
+                                options:NSDataReadingMappedIfSafe error:nil];
+                            if (localData.length == remoteData.length &&
+                                [localData isEqualToData:remoteData]) {
+                                alreadyLocal = YES;
+                                break;
+                            }
+                        }
+                        BOOL handled = alreadyLocal;
+                        if (!alreadyLocal) {
+                            NSString *name = remotePath.lastPathComponent.length ? remotePath.lastPathComponent : @"recovered-image.png";
+                            // Chat images are stored as
+                            // "<searchable-name>_<timestamp>_<i>.<ext>";
+                            // drop the uniqueness suffix so the recovered
+                            // gallery file keeps the clean searchable
+                            // name. EZPhotoGallerySave suffixes -2, -3
+                            // if that name is already taken.
+                            NSRegularExpression *storageSuffix = [NSRegularExpression
+                                regularExpressionWithPattern:@"_\\d{10,}_\\d+(\\.[A-Za-z0-9]+)$"
+                                options:0 error:nil];
+                            name = [storageSuffix stringByReplacingMatchesInString:name
+                                options:0 range:NSMakeRange(0, name.length)
+                                withTemplate:@"$1"];
+                            NSString *savedPath = EZPhotoGallerySave(remoteData, name);
+                            if (savedPath) {
+                                NSMutableArray<NSString *> *paths = localPathsBySize[@(remoteData.length)];
+                                if (!paths) {
+                                    paths = [NSMutableArray array];
+                                    localPathsBySize[@(remoteData.length)] = paths;
+                                }
+                                [paths addObject:savedPath];
+                                restored++;
+                                handled = YES;
+                            }
+                        }
+                        if (handled) {
+                            // Mark both restored and already-present
+                            // images as claimed, and persist after each
+                            // one: saving only at the end meant a kill
+                            // mid-sweep lost all progress and the next
+                            // launch redid the entire sweep.
+                            [claimed addObject:remotePath];
+                            [[NSUserDefaults standardUserDefaults]
+                                setObject:claimed.allObjects forKey:manifestKey];
                         }
                     }
-                    if (!alreadyLocal) {
-                        NSString *name = remotePath.lastPathComponent.length ? remotePath.lastPathComponent : @"recovered-image.png";
-                        // Chat images are stored as
-                        // "<searchable-name>_<timestamp>_<i>.<ext>";
-                        // drop the uniqueness suffix so the recovered
-                        // gallery file keeps the clean searchable
-                        // name. EZPhotoGallerySave suffixes -2, -3
-                        // if that name is already taken.
-                        NSRegularExpression *storageSuffix = [NSRegularExpression
-                            regularExpressionWithPattern:@"_\\d{10,}_\\d+(\\.[A-Za-z0-9]+)$"
-                            options:0 error:nil];
-                        name = [storageSuffix stringByReplacingMatchesInString:name
-                            options:0 range:NSMakeRange(0, name.length)
-                            withTemplate:@"$1"];
-                        NSString *savedPath = EZPhotoGallerySave(remoteData, name);
-                        if (savedPath) {
-                            [existingData addObject:remoteData];
-                            restored++;
-                        }
-                    }
-                    // Mark both restored and already-present images as claimed.
-                    // Future app launches therefore do not redownload them.
-                    [claimed addObject:remotePath];
                 }
-                [[NSUserDefaults standardUserDefaults] setObject:claimed.allObjects forKey:manifestKey];
                 recoveryInFlight = NO;
                 if (restored > 0) {
                     EZLogf(EZLogLevelInfo, @"GALLERY", @"Recovered %lu undelivered image(s) from cloud storage", (unsigned long)restored);

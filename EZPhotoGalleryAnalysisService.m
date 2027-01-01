@@ -9,6 +9,7 @@
 #import "helpers.h"
 #import "EZAppErrorReporter.h"
 #import <UIKit/UIKit.h>
+#import <ImageIO/ImageIO.h>
 
 NSNotificationName const EZPhotoGalleryManifestDidChangeNotification =
     @"EZPhotoGalleryManifestDidChangeNotification";
@@ -182,17 +183,45 @@ static BOOL gGalleryManifestRecoveryReported = NO;
 }
 
 - (UIImage *)analysisImageForPath:(NSString *)path {
-    UIImage *source = [UIImage imageWithContentsOfFile:path];
-    if (!source || source.size.width <= 0 || source.size.height <= 0) return nil;
-    CGFloat largest = MAX(source.size.width, source.size.height);
-    if (largest <= kAnalysisImageMaximumDimension) return source;
+    // Decode a thumbnail at the analysis size through ImageIO instead
+    // of loading the full image and drawing it down. The old path
+    // materialized every pixel of the source -- for an animated GIF,
+    // every frame -- on a background queue, so one large gallery item
+    // was a several-hundred-megabyte transient and a queue of them
+    // kept the CPU decoding at full size for a 640px summary.
+    NSURL *url = [NSURL fileURLWithPath:path];
+    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, NULL);
+    if (source) {
+        NSDictionary *options = @{
+            (__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+            (__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
+            (__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize: @(kAnalysisImageMaximumDimension),
+            (__bridge NSString *)kCGImageSourceShouldCacheImmediately: @YES,
+        };
+        CGImageRef imageRef = CGImageSourceCreateThumbnailAtIndex(source, 0,
+            (__bridge CFDictionaryRef)options);
+        CFRelease(source);
+        if (imageRef) {
+            UIImage *thumbnail = [UIImage imageWithCGImage:imageRef
+                scale:1.0 orientation:UIImageOrientationUp];
+            CGImageRelease(imageRef);
+            return thumbnail;
+        }
+    }
+    // ImageIO could not thumbnail this file. Fall back to the old
+    // full decode so the photo stays analyzable, bounded to this
+    // one serial-queue job.
+    UIImage *full = [UIImage imageWithContentsOfFile:path];
+    if (!full || full.size.width <= 0 || full.size.height <= 0) return nil;
+    CGFloat largest = MAX(full.size.width, full.size.height);
+    if (largest <= kAnalysisImageMaximumDimension) return full;
     CGFloat scale = kAnalysisImageMaximumDimension / largest;
-    CGSize size = CGSizeMake(MAX(1.0, floor(source.size.width * scale)),
-                             MAX(1.0, floor(source.size.height * scale)));
+    CGSize size = CGSizeMake(MAX(1.0, floor(full.size.width * scale)),
+                             MAX(1.0, floor(full.size.height * scale)));
     UIGraphicsBeginImageContextWithOptions(size, YES, 1.0);
     [[UIColor blackColor] setFill];
     UIRectFill(CGRectMake(0, 0, size.width, size.height));
-    [source drawInRect:CGRectMake(0, 0, size.width, size.height)];
+    [full drawInRect:CGRectMake(0, 0, size.width, size.height)];
     UIImage *resized = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();
     return resized;
