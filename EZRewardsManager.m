@@ -527,15 +527,21 @@ static UIImage *RWSparkImage(void) {
     // Boosts expire on their own clock; re-check once a minute while on screen.
     // Once the pill is gone, stop the timer and drop the observer instead
     // of leaving one registered on the shared manager per screen opened.
-    __block NSTimer *timer = [NSTimer scheduledTimerWithTimeInterval:60 repeats:YES block:^(__unused NSTimer *t) {
+    // Weak, not __block: a __block timer variable is retained by
+    // its own block, so timer -> block -> __block storage ->
+    // timer leaked one timer/observer pair per screen opened,
+    // even after invalidation.
+    __weak NSTimer *weakTimer;
+    NSTimer *timer = [NSTimer scheduledTimerWithTimeInterval:60 repeats:YES block:^(__unused NSTimer *t) {
         if (!weakPill) {
-            [timer invalidate];
+            [weakTimer invalidate];
             if (observer) [[NSNotificationCenter defaultCenter] removeObserver:observer];
             observer = nil;
             return;
         }
         refresh();
     }];
+    weakTimer = timer;
 }
 
 + (UIImage *)snowflakeImage {

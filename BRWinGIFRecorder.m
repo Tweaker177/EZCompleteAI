@@ -127,7 +127,9 @@
 
 - (UIImage *)celebrationSnapshot {
     UIView *hostView = self.host.viewIfLoaded;
-    if (!hostView) return nil;
+    // Off-screen hosts (machine left mid-celebration) must not
+    // keep rendering full-hierarchy snapshots into retained frames.
+    if (!hostView || !hostView.window) return nil;
     CGSize full = hostView.bounds.size;
     if (full.width < 10 || full.height < 10) return nil;
     // Draw the LIVE view hierarchy. Going through a snapshot view —
