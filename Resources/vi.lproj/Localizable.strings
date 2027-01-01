@@ -3079,7 +3079,8 @@
 "EZMusicVideo.Making" = "[Hệ thống: Đang tạo video nhạc…]";
 "EZMusicVideo.Ready" = "[Hệ thống: Video nhạc đã sẵn sàng — đã lưu vào thư viện]";
 "EZMusicVideo.Failed" = "[Hệ thống: Không tạo được video nhạc: %@]";
-"EZMusicVideo.NoImages" = "Không tìm thấy những hình ảnh đó cho video nhạc. Đính kèm hình hoặc chọn từ thư viện rồi yêu cầu lại.";
+"EZMusicVideo.NoImages" = "Không tìm thấy hoặc tạo được hình cho video nhạc. Hãy yêu cầu lại và tôi sẽ tạo các cảnh.";
+"EZMusicVideo.ReferenceMissing" = "Tôi đã tìm trong ảnh thư viện đã lưu nhưng không thấy ảnh tham chiếu của bạn, và các cảnh này cần đúng khuôn mặt của bạn. Hãy đính kèm một ảnh của bạn, hoặc cho tôi biết tên tệp trong thư viện, tôi sẽ làm.";
 "EZMusicVideo.NoAudio" = "Không có bản âm thanh dùng được đính kèm hoặc tìm thấy. Đính kèm tệp âm thanh, chọn bài hát từ thư viện, hoặc yêu cầu tạo nhạc.";
 "EZMusicVideo.GeneratingMusic" = "[Hệ thống: Đang tạo nhạc cho video (khoảng %ld xu)…]";
 "EZMusicVideo.GeneratingImages" = "[System: Đang tạo %ld cảnh hoạt hình cho video của bạn…]";

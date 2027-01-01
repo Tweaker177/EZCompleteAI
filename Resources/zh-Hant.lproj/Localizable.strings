@@ -3094,7 +3094,8 @@
 "EZMusicVideo.Making" = "[系統：正在製作音樂影片…]";
 "EZMusicVideo.Ready" = "[系統：音樂影片已完成 — 已儲存到圖庫]";
 "EZMusicVideo.Failed" = "[系統：無法製作音樂影片：%@]";
-"EZMusicVideo.NoImages" = "找不到音樂影片所需的圖片。請附加圖片或從圖庫選擇，然後再試。";
+"EZMusicVideo.NoImages" = "找不到也無法生成音樂影片所需的圖片。再試一次，我會生成場景。";
+"EZMusicVideo.ReferenceMissing" = "我搜尋了你保存的圖庫照片，但沒找到你的參考照片，而這些場景需要你的準確容貌。請附加一張你的照片，或告訴我它在圖庫中的檔案名稱，我就來製作。";
 "EZMusicVideo.NoAudio" = "沒有附加或找到可用的音軌。請附加音訊檔案、從音樂庫選擇歌曲，或讓我生成音樂。";
 "EZMusicVideo.GeneratingMusic" = "[系統：正在為影片生成音樂（約 %ld 幣）…]";
 "EZMusicVideo.GeneratingImages" = "[System: 正在為你的影片生成 %ld 個動畫場景…]";
