@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.72",
+          "buildVersion": "7.2.72",
+          "date": "2026-12-31",
+          "localizedDescription": "## What's Changed\n* Fix chord guide, Diamond Deep, and Safari issues from recent changes by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/889\n* Show snowflake rewards in Winter Market by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/890\n* Use one source video as several timestamped music-video scenes by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/891\n* Import video audio into the audio editor from Photos or Files by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/892\n* Show Level 3 rewards together, including win over 50,000 coins by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/893\n* Starlight: brighter pulsing Warp Star by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/894\n* Fix video gallery save, add gallery add-sound and GIF to video by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/895\n* Make the big-win amount bigger with a dark backing pill by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/897\n* Diamond Deep: black board, square seamless tiles by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/896\n* Gate casino games in Washington with a styled card by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/898\n* Fix casino access response cast by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/899\n* Anchor Chord Guide lyrics to vocal entry instead of 0:00 by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/902\n* Add profile comment board under the like log by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/900\n* Purchase gating: edited-audio export gate everywhere, close share bypasses, styled paywalls by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/901\n* Fix issues from recent changes by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/903\n* Fix oldMetadata redefinition in renameSoundWithUUID by @Tweaker177 in https://github.com/…",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.72/EZCompleteUI-7.2.72-release.ipa",
+          "size": 13379721,
+          "sha256": "50b88a4afd43a5d92a7a0ed3b1a45a5104fe6797cf675d43f29c4b7f46832517",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.70",
           "buildVersion": "7.2.70",
           "date": "2026-12-29",
