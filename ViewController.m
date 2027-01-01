@@ -2340,8 +2340,10 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     [self ez_refreshModelButtonTitle];
 
     // Rebuild display messages from saved context
-    for (NSDictionary *msg in self.chatContext) {
-        NSString *role    = msg[@"role"] ?: @"";
+    for (id rawMsg in self.chatContext) {
+        if (![rawMsg isKindOfClass:[NSDictionary class]]) continue;
+        NSDictionary *msg = (NSDictionary *)rawMsg;
+        NSString *role    = [msg[@"role"] isKindOfClass:[NSString class]] ? msg[@"role"] : @"";
         id        content = msg[@"content"];
         NSString *text    = [content isKindOfClass:[NSString class]] ? content : nil;
 
@@ -2430,11 +2432,14 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                 NSMutableDictionary *entry = [@{
                     @"role": @"imagegrid",
                     @"imagePaths": [validPaths copy],
-                    @"prompt": msg[@"prompt"] ?: @"",
+                    @"prompt": [msg[@"prompt"] isKindOfClass:[NSString class]] ? msg[@"prompt"] : @"",
                     @"isError": @(isError),
-                    @"timestamp": msg[@"timestamp"] ?: NSLocalizedString(@".TimeUnavailable", nil),
+                    @"timestamp": [msg[@"timestamp"] isKindOfClass:[NSString class]]
+                        ? msg[@"timestamp"] : NSLocalizedString(@".TimeUnavailable", nil),
                 } mutableCopy];
-                if (msg[@"errorText"]) entry[@"errorText"] = msg[@"errorText"];
+                if ([msg[@"errorText"] isKindOfClass:[NSString class]]) {
+                    entry[@"errorText"] = msg[@"errorText"];
+                }
                 [self.displayMessages addObject:[entry copy]];
             }
             continue;
@@ -2498,8 +2503,11 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
             // the "[image attached — await user question]" placeholder),
             // show it as a normal bubble right after, same as it looked
             // originally.
-            for (NSDictionary *block in (NSArray *)content) {
-                NSString *blockText = block[@"text"];
+            for (id rawBlock in (NSArray *)content) {
+                if (![rawBlock isKindOfClass:[NSDictionary class]]) continue;
+                NSDictionary *block = (NSDictionary *)rawBlock;
+                NSString *blockText = [block[@"text"] isKindOfClass:[NSString class]]
+                    ? block[@"text"] : nil;
                 if (blockText.length > 0 &&
                     ![blockText isEqualToString:@"[image attached — await user question]"]) {
                     [self appendToChat:[NSString stringWithFormat:@"You: %@", blockText]];
@@ -2686,6 +2694,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
     [self ez_endTurnDetails];
     [self appendToChat:[NSString stringWithFormat:@"[System: Thread \"%@\" restored ✓]", thread.title]];
     self.ez_restoringThread = NO;
+    [self.chatTableView reloadData];
     [self scrollChatToBottom];
     [self updateThreadTitleLabel];
     EZLogf(EZLogLevelInfo, @"THREAD", @"Restored: %@ (%lu turns)",
@@ -8767,16 +8776,20 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
 /// are skipped rather than aborting the whole message's recovery.
 - (NSArray<NSString *> *)ez_recoverImagePathsFromVisionContent:(NSArray *)contentBlocks {
     NSMutableArray<NSString *> *paths = [NSMutableArray array];
-    for (NSDictionary *block in contentBlocks) {
-        NSString *type = block[@"type"];
+    for (id rawBlock in contentBlocks) {
+        if (![rawBlock isKindOfClass:[NSDictionary class]]) continue;
+        NSDictionary *block = (NSDictionary *)rawBlock;
+        NSString *type = [block[@"type"] isKindOfClass:[NSString class]] ? block[@"type"] : nil;
         if (![type isEqualToString:@"image_url"] && ![type isEqualToString:@"input_image"]) continue;
         id imageValue = block[@"image_url"];
-        NSString *dataURL = [imageValue isKindOfClass:[NSDictionary class]] ? imageValue[@"url"]
+        NSString *dataURL = [imageValue isKindOfClass:[NSDictionary class]] &&
+                [imageValue[@"url"] isKindOfClass:[NSString class]] ? imageValue[@"url"]
             : [imageValue isKindOfClass:[NSString class]] ? imageValue : nil;
         // Responses API's persisted form can hold raw base64 + media type.
         if (!dataURL.length && [block[@"data"] isKindOfClass:[NSString class]]) {
             dataURL = [NSString stringWithFormat:@"data:%@;base64,%@",
-                       block[@"media_type"] ?: @"image/jpeg", block[@"data"]];
+                       [block[@"media_type"] isKindOfClass:[NSString class]]
+                           ? block[@"media_type"] : @"image/jpeg", block[@"data"]];
         }
         if (![dataURL hasPrefix:@"data:"]) continue; // skip real http(s) URLs, nothing to recover
 
@@ -8793,8 +8806,17 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
         // recognize that the image was already restored.
         NSString *matchingPath = nil;
         for (NSString *candidate in self.activeThread.attachmentPaths) {
+            if (![candidate isKindOfClass:[NSString class]]) continue;
             NSString *resolved = EZAttachmentPath(candidate);
-            NSData *candidateData = resolved.length ? [NSData dataWithContentsOfFile:resolved] : nil;
+            // Size first: reading every attachment in full for every
+            // vision image was quadratic main-thread I/O on restore.
+            NSNumber *candidateSize = resolved.length
+                ? [[NSFileManager defaultManager] attributesOfItemAtPath:resolved
+                                                                   error:nil][NSFileSize]
+                : nil;
+            if (!candidateSize ||
+                candidateSize.unsignedLongLongValue != imageData.length) continue;
+            NSData *candidateData = [NSData dataWithContentsOfFile:resolved];
             if (candidateData && [candidateData isEqualToData:imageData]) {
                 matchingPath = resolved;
                 break;
@@ -11515,6 +11537,11 @@ static NSString *EZThreadExportTimestampNow(void) {
 }
 
 - (void)reloadAndScrollTable {
+    // Restoring replays every saved message through append paths; a
+    // reloadData plus animated scroll per message made a long thread
+    // rebuild the table hundreds of times before it could paint.
+    // chatHistoryDidSelectThread reloads once at the end.
+    if (self.ez_restoringThread) return;
     [self.chatTableView reloadData];
     [self scrollChatToBottom];
 }

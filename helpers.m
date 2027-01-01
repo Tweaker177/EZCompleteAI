@@ -2617,16 +2617,25 @@ static EZChatThread * _Nullable _EZThreadStubFromData(NSData *data,
     thread.createdAt = scalars[@"createdAt"] ?: scalars[@"created_at"] ?: scalars[@"timestamp"] ?: @"";
     thread.updatedAt = scalars[@"updatedAt"] ?: scalars[@"updated_at"] ?:
                        (thread.createdAt.length > 0 ? thread.createdAt : @"");
-    if (attachmentPaths.count > 0) {
-        NSMutableArray<NSString *> *resolved = [NSMutableArray array];
-        for (NSString *path in attachmentPaths) [resolved addObject:EZAttachmentPath(path) ?: path];
-        thread.attachmentPaths = [resolved copy];
-    }
-    NSString *imagePath = scalars[@"lastImageLocalPath"] ?: scalars[@"lastImagePath"];
-    if (imagePath) thread.lastImageLocalPath = EZAttachmentPath(imagePath) ?: imagePath;
+    // Stubs keep stored paths unresolved. Resolving every attachment of
+    // every thread made opening history stat thousands of files, and a
+    // single missing UUID-named file fell into a recursive Documents
+    // walk. EZThreadLoad resolves paths when a thread is restored.
+    if (attachmentPaths.count > 0) thread.attachmentPaths = attachmentPaths;
+    thread.lastImageLocalPath = scalars[@"lastImageLocalPath"] ?: scalars[@"lastImagePath"];
     thread.lastVideoLocalPath = scalars[@"lastVideoLocalPath"] ?: scalars[@"lastVideoPath"];
     if (thread.threadID.length == 0 && thread.createdAt.length > 0) {
         thread.threadID = thread.createdAt;
+    }
+    // A stored title can be a whole first message; stubs for the whole
+    // archive stay in RAM, so keep only what a two-line cell can show.
+    if (thread.title.length > 240) {
+        thread.title = [thread.title substringWithRange:
+            [thread.title rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, 240)]];
+    }
+    if (thread.displayText.length > 240) {
+        thread.displayText = [thread.displayText substringWithRange:
+            [thread.displayText rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, 240)]];
     }
     if (thread.title.length == 0) {
         thread.title = NSLocalizedString(@"EZThread.NewConversation", nil);
