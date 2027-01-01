@@ -3083,6 +3083,7 @@
 "EZMusicVideo.Failed" = "[Système : Impossible de créer le clip musical : %@]";
 "EZMusicVideo.NoImages" = "Je n'ai pas trouvé ni pu générer d'images pour le clip musical. Réessayez et je générerai les scènes.";
 "EZMusicVideo.ReferenceMissing" = "J'ai cherché dans vos photos de galerie enregistrées sans trouver de photo de référence de vous, et ces scènes exigent votre ressemblance exacte. Joignez une photo de vous ou donnez-moi son nom de fichier dans la galerie, et je le ferai.";
+".SystemToolLoopCheckpointSaved" = "[Système : La même étape se répétait, j'ai donc arrêté cette boucle. Votre progression est enregistrée — dites « continue » et je reprendrai où je m'étais arrêté.]";
 "EZMusicVideo.NoAudio" = "Aucune piste audio utilisable jointe ou trouvée. Joignez un fichier audio, choisissez un morceau de votre bibliothèque ou demandez de générer la musique.";
 "EZMusicVideo.GeneratingMusic" = "[Système : Génération de musique pour votre vidéo (environ %ld pièces)…]";
 "EZMusicVideo.GeneratingImages" = "[System: Génération de %ld scènes animées pour ta vidéo…]";
