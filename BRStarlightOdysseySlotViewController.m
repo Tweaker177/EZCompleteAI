@@ -273,6 +273,8 @@ static UIImage *SOExhaustFlameImage(void) {
 @property (nonatomic, strong) UIScrollView *scroll;
 @property (nonatomic, strong) UIView *contentView;
 @property (nonatomic, strong) UILabel *titleLabel, *subtitleLabel;
+@property (nonatomic, strong) UIImageView *crownView;
+@property (nonatomic, strong) NSArray<UIView *> *titleWings;
 @property (nonatomic, strong) NSAttributedString *portraitTitleText;
 @property (nonatomic, strong) UIStackView *infoStack, *controlsStack;
 @property (nonatomic, strong) UIStackView *winBlock;
@@ -436,6 +438,7 @@ static UIImage *SOExhaustFlameImage(void) {
         self.subtitleLabel.transform = CGAffineTransformIdentity;
         self.subtitleLabel.numberOfLines = landscape ? 2 : 1;
         self.subtitleLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+        for (UIView *wing in self.titleWings) wing.hidden = landscape;
         self.bannerLabel.numberOfLines = landscape ? 0 : 2;
         self.bannerLabel.adjustsFontSizeToFitWidth = !landscape;
         self.bannerLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
@@ -707,7 +710,7 @@ static UIImage *SOExhaustFlameImage(void) {
     self.view.backgroundColor = SOC(0x07071C);
     self.background = [[SOGradientView alloc] initWithFrame:self.view.bounds];
     self.background.userInteractionEnabled = NO;
-    self.background.gradientLayer.colors = @[(id)SOC(0x1B1B4B).CGColor, (id)SOC(0x07071C).CGColor];
+    self.background.gradientLayer.colors = @[(id)SOC(0x2A0A4A).CGColor, (id)SOC(0x07071C).CGColor];
     [self.view insertSubview:self.background atIndex:0];
 
     self.navigationItem.hidesBackButton = YES;
@@ -767,40 +770,40 @@ static UIImage *SOExhaustFlameImage(void) {
     self.bannerLabel.textAlignment = NSTextAlignmentCenter;
     self.bannerLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightHeavy];
     self.bannerLabel.textColor = SOGold();
-    self.bannerLabel.backgroundColor = [SOC(0x2B2A78) colorWithAlphaComponent:.9];
-    self.bannerLabel.layer.cornerRadius = 12;
-    self.bannerLabel.layer.borderWidth = 1;
-    self.bannerLabel.layer.borderColor = [SOGold() colorWithAlphaComponent:.6].CGColor;
+    self.bannerLabel.backgroundColor = [SOC(0x3B1D8F) colorWithAlphaComponent:.95];
+    self.bannerLabel.layer.cornerRadius = 20;
+    self.bannerLabel.layer.borderWidth = 1.5;
+    self.bannerLabel.layer.borderColor = [SOGold() colorWithAlphaComponent:.85].CGColor;
     self.bannerLabel.clipsToBounds = YES;
     self.bannerLabel.adjustsFontSizeToFitWidth = YES; self.bannerLabel.minimumScaleFactor = .85;
 
     // Cabinet
     self.machine = [UIView new];
     self.machine.translatesAutoresizingMaskIntoConstraints = NO;
-    self.machine.backgroundColor = SOC(0x17174A);
-    self.machine.layer.cornerRadius = 22;
-    self.machine.layer.borderWidth = 4;
+    self.machine.backgroundColor = SOC(0x12082E);
+    self.machine.layer.cornerRadius = 24;
+    self.machine.layer.borderWidth = 5;
     self.machine.layer.borderColor = SOGold().CGColor;
     self.machine.layer.shadowColor = SOC(0xFFB02E).CGColor;
     self.machine.layer.shadowRadius = 18;
     self.machine.layer.shadowOffset = CGSizeZero;
     self.machine.layer.shadowOpacity = 0;
-    if (self.vipMode) { self.machine.layer.borderWidth = 6; self.machine.layer.shadowOpacity = .55; }
+    if (self.vipMode) { self.machine.layer.borderWidth = 7; self.machine.layer.shadowOpacity = .8; }
     UIStackView *reelStack = [UIStackView new];
     reelStack.translatesAutoresizingMaskIntoConstraints = NO;
     reelStack.axis = UILayoutConstraintAxisHorizontal;
     reelStack.distribution = UIStackViewDistributionFillEqually;
-    reelStack.spacing = 4;
+    reelStack.spacing = 6;
     [self.machine addSubview:reelStack];
     for (int r = 0; r < SO_REELS; r++) {
         UIView *reel = [UIView new];
         reel.clipsToBounds = YES;
-        reel.layer.cornerRadius = 6;
-        reel.layer.borderWidth = 1;
-        reel.layer.borderColor = [SOGold() colorWithAlphaComponent:.6].CGColor;
+        reel.layer.cornerRadius = 10;
+        reel.layer.borderWidth = 1.5;
+        reel.layer.borderColor = [SOGold() colorWithAlphaComponent:.85].CGColor;
         SOGradientView *paper = [[SOGradientView alloc] initWithFrame:CGRectZero];
         paper.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        paper.gradientLayer.colors = @[(id)SOC(0x242A78).CGColor, (id)SOC(0x0B0D36).CGColor];
+        paper.gradientLayer.colors = @[(id)SOC(0x1B1440).CGColor, (id)SOC(0x070B26).CGColor];
         [reel addSubview:paper];
         UIView *strip = [UIView new];
         [reel addSubview:strip];
@@ -835,22 +838,27 @@ static UIImage *SOExhaustFlameImage(void) {
     self.messageLabel.textAlignment = NSTextAlignmentCenter;
     self.messageLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     self.messageLabel.textColor = [UIColor colorWithWhite:.85 alpha:1];
+    self.messageLabel.backgroundColor = [SOC(0x12082E) colorWithAlphaComponent:.9];
+    self.messageLabel.layer.cornerRadius = 16;
+    self.messageLabel.layer.borderWidth = 1;
+    self.messageLabel.layer.borderColor = [SOGold() colorWithAlphaComponent:.55].CGColor;
+    self.messageLabel.clipsToBounds = YES;
     self.totalBetLabel = [UILabel new];
     self.totalBetLabel.translatesAutoresizingMaskIntoConstraints = NO;
     self.totalBetLabel.textAlignment = NSTextAlignmentCenter;
     self.totalBetLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightHeavy];
     self.totalBetLabel.textColor = [SOGold() colorWithAlphaComponent:.85];
 
-    UIColor *deepRed = SOC(0x2A2873);
+    UIColor *deepRed = SOC(0x2A1A6E);
     self.oddsButton = [self controlButton:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:deepRed action:@selector(showPays)];
     self.betButton = [self controlButton:@"" color:deepRed action:@selector(cycleBet)];
-    self.maxButton = [self controlButton:@"" color:SOC(0x8A5A00) action:@selector(maxBet)];
+    self.maxButton = [self controlButton:@"" color:SOC(0xB07A0C) action:@selector(maxBet)];
     UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.oddsButton, self.maxButton]];
     controls.translatesAutoresizingMaskIntoConstraints = NO;
     controls.axis = UILayoutConstraintAxisHorizontal;
     controls.distribution = UIStackViewDistributionFillEqually;
     controls.spacing = 10;
-    self.spinButton = [self controlButton:SOLoc(@"BRSlot.SO.Spin", NSLocalizedString(@"BRStarlightOdysseySlot.Spin", nil)) color:SOC(0xC8141E) action:@selector(spinTapped)];
+    self.spinButton = [self controlButton:SOLoc(@"BRSlot.SO.Spin", NSLocalizedString(@"BRStarlightOdysseySlot.Spin", nil)) color:SOC(0xD63A12) action:@selector(spinTapped)];
     self.spinButton.titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
     self.spinButton.layer.borderWidth = 2.5;
     UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)];
@@ -892,7 +900,7 @@ static UIImage *SOExhaustFlameImage(void) {
     self.skyView.translatesAutoresizingMaskIntoConstraints = NO;
     self.skyView.userInteractionEnabled = NO;
     self.skyView.clipsToBounds = YES;
-    self.skyView.gradientLayer.colors = @[(id)SOC(0x2E2E7A).CGColor, (id)SOC(0x0B0D36).CGColor];
+    self.skyView.gradientLayer.colors = @[(id)SOC(0x3B1470).CGColor, (id)SOC(0x12082E).CGColor];
     [content addSubview:self.skyView];
     self.twinkleStars = [NSMutableArray array];
     static const struct { CGFloat x, y, size; BOOL gold; } kStars[] = {
@@ -933,8 +941,58 @@ static UIImage *SOExhaustFlameImage(void) {
     self.rocketView.alpha = 0;
     self.rocketView.transform = CGAffineTransformMakeRotation(M_PI_2);
     [self.skyView addSubview:self.rocketView];
+    // Crown over the title and gold wings flanking it, with the real
+    // planet/galaxy art faint in the sky band behind — the supplied
+    // reference composition, built from the machine's own art.
+    self.crownView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"crown.fill"]];
+    self.crownView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.crownView.contentMode = UIViewContentModeScaleAspectFit;
+    self.crownView.tintColor = SOGold();
+    self.crownView.layer.shadowColor = SOC(0xFFB02E).CGColor;
+    self.crownView.layer.shadowOpacity = .9; self.crownView.layer.shadowRadius = 8; self.crownView.layer.shadowOffset = CGSizeZero;
+    NSMutableArray<UIView *> *wings = [NSMutableArray array];
+    for (NSInteger side = 0; side < 2; side++) {
+        SOGradientView *wing = [[SOGradientView alloc] initWithFrame:CGRectZero];
+        wing.translatesAutoresizingMaskIntoConstraints = NO;
+        wing.gradientLayer.colors = side == 0
+            ? @[(id)[SOGold() colorWithAlphaComponent:0].CGColor, (id)SOGold().CGColor]
+            : @[(id)SOGold().CGColor, (id)[SOGold() colorWithAlphaComponent:0].CGColor];
+        wing.gradientLayer.startPoint = CGPointMake(0, .5);
+        wing.gradientLayer.endPoint = CGPointMake(1, .5);
+        [wings addObject:wing];
+    }
+    self.titleWings = wings;
+    struct { SOSymbol symbol; CGFloat alpha; } backdrop[] = {
+        {SOSymbolPlanet, .55}, {SOSymbolGalaxy, .5}, {SOSymbolUfo, .4},
+    };
+    NSMutableArray<UIImageView *> *backdropViews = [NSMutableArray array];
+    for (NSUInteger i = 0; i < sizeof(backdrop) / sizeof(backdrop[0]); i++) {
+        UIImageView *art = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt imageForSymbol:backdrop[i].symbol size:CGSizeMake(90, 90)]];
+        art.translatesAutoresizingMaskIntoConstraints = NO;
+        art.contentMode = UIViewContentModeScaleAspectFit;
+        art.alpha = backdrop[i].alpha;
+        art.userInteractionEnabled = NO;
+        [self.skyView addSubview:art];
+        [backdropViews addObject:art];
+    }
+    [NSLayoutConstraint activateConstraints:@[
+        [backdropViews[0].trailingAnchor constraintEqualToAnchor:self.skyView.trailingAnchor constant:6],
+        [backdropViews[0].centerYAnchor constraintEqualToAnchor:self.skyView.centerYAnchor constant:34],
+        [backdropViews[0].widthAnchor constraintEqualToConstant:96],
+        [backdropViews[0].heightAnchor constraintEqualToConstant:96],
+        [backdropViews[1].trailingAnchor constraintEqualToAnchor:self.skyView.trailingAnchor constant:-38],
+        [backdropViews[1].topAnchor constraintEqualToAnchor:self.skyView.topAnchor constant:-14],
+        [backdropViews[1].widthAnchor constraintEqualToConstant:84],
+        [backdropViews[1].heightAnchor constraintEqualToConstant:84],
+        [backdropViews[2].leadingAnchor constraintEqualToAnchor:self.skyView.leadingAnchor constant:-8],
+        [backdropViews[2].centerYAnchor constraintEqualToAnchor:self.skyView.centerYAnchor constant:40],
+        [backdropViews[2].widthAnchor constraintEqualToConstant:78],
+        [backdropViews[2].heightAnchor constraintEqualToConstant:78],
+    ]];
     self.titleLabel = title; self.portraitTitleText = title.attributedText; self.subtitleLabel = subtitle; self.infoStack = info; self.controlsStack = controls;
     [content addSubview:title]; [content addSubview:subtitle]; [content addSubview:info]; [content addSubview:self.bannerLabel];
+    [content addSubview:self.crownView];
+    for (UIView *wing in self.titleWings) [content addSubview:wing];
     [content addSubview:self.machine]; [content addSubview:self.messageLabel]; [content addSubview:self.totalBetLabel];
     [content addSubview:controls]; [content addSubview:self.spinButton];
 
@@ -953,13 +1011,17 @@ static UIImage *SOExhaustFlameImage(void) {
         [reelStack.bottomAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:-12],
         [reelStack.leadingAnchor constraintEqualToAnchor:self.machine.leadingAnchor constant:12],
         [reelStack.trailingAnchor constraintEqualToAnchor:self.machine.trailingAnchor constant:-12],
+        [self.crownView.topAnchor constraintEqualToAnchor:content.topAnchor constant:2],
+        [self.crownView.centerXAnchor constraintEqualToAnchor:title.centerXAnchor],
+        [self.crownView.widthAnchor constraintEqualToConstant:34],
+        [self.crownView.heightAnchor constraintEqualToConstant:24],
     ]];
     self.portraitConstraints = @[
         [self.skyView.topAnchor constraintEqualToAnchor:content.topAnchor],
         [self.skyView.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:-10],
         [self.skyView.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:10],
         [self.skyView.heightAnchor constraintEqualToConstant:180],
-        [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:6],
+        [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:28],
         [title.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
         [title.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
         [subtitle.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:0],
@@ -975,11 +1037,15 @@ static UIImage *SOExhaustFlameImage(void) {
         [self.machine.topAnchor constraintEqualToAnchor:self.bannerLabel.bottomAnchor constant:12],
         [self.machine.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:14],
         [self.machine.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-14],
-        [self.messageLabel.topAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:10],
-        [self.messageLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18],
-        [self.messageLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-18],
-        [self.messageLabel.heightAnchor constraintGreaterThanOrEqualToConstant:36],
-        [self.totalBetLabel.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:2],
+        [self.titleWings[0].leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:14],
+        [self.titleWings[0].widthAnchor constraintEqualToConstant:52],
+        [self.titleWings[0].heightAnchor constraintEqualToConstant:3],
+        [self.titleWings[0].centerYAnchor constraintEqualToAnchor:title.centerYAnchor],
+        [self.titleWings[1].trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-14],
+        [self.titleWings[1].widthAnchor constraintEqualToConstant:52],
+        [self.titleWings[1].heightAnchor constraintEqualToConstant:3],
+        [self.titleWings[1].centerYAnchor constraintEqualToAnchor:title.centerYAnchor],
+        [self.totalBetLabel.topAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:8],
         [self.totalBetLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18],
         [self.totalBetLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-18],
         [controls.topAnchor constraintEqualToAnchor:self.totalBetLabel.bottomAnchor constant:8],
@@ -987,10 +1053,14 @@ static UIImage *SOExhaustFlameImage(void) {
         [controls.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
         [controls.heightAnchor constraintEqualToConstant:52],
         [self.spinButton.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:10],
-        [self.spinButton.widthAnchor constraintEqualToConstant:280],
-        [self.spinButton.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
-        [self.spinButton.heightAnchor constraintEqualToConstant:56],
-        [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-18],
+        [self.spinButton.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:36],
+        [self.spinButton.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-36],
+        [self.spinButton.heightAnchor constraintEqualToConstant:60],
+        [self.messageLabel.topAnchor constraintEqualToAnchor:self.spinButton.bottomAnchor constant:10],
+        [self.messageLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18],
+        [self.messageLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-18],
+        [self.messageLabel.heightAnchor constraintGreaterThanOrEqualToConstant:36],
+        [self.messageLabel.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-18],
     ];
     [NSLayoutConstraint activateConstraints:self.portraitConstraints];
     NSLayoutConstraint *landscapeControlsHeight = [controls.heightAnchor constraintEqualToConstant:136];
@@ -1015,7 +1085,7 @@ static UIImage *SOExhaustFlameImage(void) {
         [self.skyView.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor],
         [self.skyView.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor],
         [self.skyView.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor],
-        [title.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:6],
+        [title.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:28],
         // Rail width, height from the wrapped text (VIP gets its own
         // line) so nothing truncates or clips.
         [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
@@ -2424,10 +2494,10 @@ static NSArray<UIColor *> *SOLineColors(void) {
     [self updateControls];
     [UIView animateWithDuration:0.4 animations:^{
         self.machine.layer.borderColor = SOC(0xFFE066).CGColor;
-        self.machine.backgroundColor = SOC(0x2B2A78);
+        self.machine.backgroundColor = SOC(0x2A1052);
     }];
     self.machine.layer.shadowOpacity = 0.85;
-    self.background.gradientLayer.colors = @[(id)SOC(0x2B2A78).CGColor, (id)SOC(0x0E0E32).CGColor];
+    self.background.gradientLayer.colors = @[(id)SOC(0x3B1470).CGColor, (id)SOC(0x0E0E32).CGColor];
     [self.audio startThemeBonus:YES];
 }
 
@@ -2435,10 +2505,10 @@ static NSArray<UIColor *> *SOLineColors(void) {
     _bonusMode = NO;
     [UIView animateWithDuration:0.4 animations:^{
         self.machine.layer.borderColor = SOGold().CGColor;
-        self.machine.backgroundColor = SOC(0x17174A);
+        self.machine.backgroundColor = SOC(0x12082E);
     }];
     self.machine.layer.shadowOpacity = self.vipMode ? .55 : 0;
-    self.background.gradientLayer.colors = @[(id)SOC(0x1B1B4B).CGColor, (id)SOC(0x07071C).CGColor];
+    self.background.gradientLayer.colors = @[(id)SOC(0x2A0A4A).CGColor, (id)SOC(0x07071C).CGColor];
     [self.audio startThemeBonus:NO];
     [self refreshLabels];
     [self refreshBanner];
