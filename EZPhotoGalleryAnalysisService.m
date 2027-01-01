@@ -33,6 +33,14 @@ static BOOL EZGalleryAnalysisSupportsPath(NSString *path) {
 @property (nonatomic, strong) dispatch_queue_t manifestQueue;
 @property (nonatomic, strong) NSOperationQueue *analysisQueue;
 @property (nonatomic, strong) NSMutableSet<NSString *> *inFlightPaths;
+// Parsed manifest kept in memory. manifestRootLocked used to re-read and
+// re-parse the whole JSON file on every call, and retryQueuedAnalyses
+// called it once per gallery file on the serial manifest queue, so the
+// gallery's first paint (a dispatch_sync onto that same queue) waited
+// behind hundreds of full manifest parses and the Library sat blank for
+// over ten seconds on every open. Only touched on manifestQueue.
+@property (nonatomic, strong) NSMutableDictionary *cachedManifestRoot;
+@property (nonatomic, assign) BOOL retryInFlight;
 @end
 
 @implementation EZPhotoGalleryAnalysisService
@@ -88,12 +96,19 @@ static BOOL gGalleryManifestRecoveryReported = NO;
 }
 
 - (NSMutableDictionary *)manifestRootLocked {
+    // Callers replace root[@"assets"] with a mutable copy and mutable-copy
+    // any entry they change, so handing out a shallow copy of the cached
+    // root cannot mutate the cache. writeManifestRootLocked refreshes it.
+    if (self.cachedManifestRoot) return [self.cachedManifestRoot mutableCopy];
     NSData *data = [NSData dataWithContentsOfURL:[self manifestURL]];
     if (data.length) {
         id decoded = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
         if ([decoded isKindOfClass:[NSDictionary class]]) {
             NSMutableDictionary *root = [decoded mutableCopy];
-            if ([root[@"assets"] isKindOfClass:[NSDictionary class]]) return root;
+            if ([root[@"assets"] isKindOfClass:[NSDictionary class]]) {
+                self.cachedManifestRoot = root;
+                return [root mutableCopy];
+            }
         }
     }
     // The manifest is missing, empty, or cannot be decoded. Restore the last
@@ -109,14 +124,16 @@ static BOOL gGalleryManifestRecoveryReported = NO;
                 gGalleryManifestRecoveryReported = YES;
                 [EZAppErrorReporter reportSource:@"gallery_manifest" code:@"manifest_restored_from_backup" message:@"Gallery manifest was unreadable; restored the last good copy."];
             }
-            return [backup mutableCopy];
+            self.cachedManifestRoot = [backup mutableCopy];
+            return [self.cachedManifestRoot mutableCopy];
         }
     }
     if (!gGalleryManifestRecoveryReported) {
         gGalleryManifestRecoveryReported = YES;
         [EZAppErrorReporter reportSource:@"gallery_manifest" code:@"manifest_unreadable" message:@"Gallery manifest was unreadable and no usable backup exists; starting over."];
     }
-    return [@{ @"version": @1, @"assets": @{} } mutableCopy];
+    self.cachedManifestRoot = [@{ @"version": @1, @"assets": @{} } mutableCopy];
+    return [self.cachedManifestRoot mutableCopy];
 }
 
 - (BOOL)writeManifestRootLocked:(NSDictionary *)root {
@@ -144,6 +161,7 @@ static BOOL gGalleryManifestRecoveryReported = NO;
         }
     }
     BOOL saved = [data writeToURL:[self manifestURL] options:NSDataWritingAtomic error:&error];
+    if (saved) self.cachedManifestRoot = [root mutableCopy];
     if (!saved) {
         EZLogf(EZLogLevelError, @"GALLERY", @"Could not save gallery manifest: %@", error);
         return NO;
@@ -366,13 +384,75 @@ static BOOL gGalleryManifestRecoveryReported = NO;
 }
 
 - (void)retryQueuedAnalyses {
-    NSString *directory = EZPhotoGalleryDirectory();
-    NSArray<NSString *> *paths = [[NSFileManager defaultManager]
-        contentsOfDirectoryAtPath:directory error:nil] ?: @[];
-    for (NSString *name in paths) {
-        NSString *path = [directory stringByAppendingPathComponent:name];
-        [self queueAnalysisForPhotoAtPath:path];
+    // Coalesce: the gallery calls this from viewDidLoad and again from
+    // viewWillAppear, and one pass over the directory is enough. The old
+    // implementation enqueued one manifest-queue block per file and each
+    // block re-parsed the entire manifest, so opening the gallery queued
+    // two full-library manifest parses per photo ahead of the Library's
+    // own first paint. Now the directory scan and fingerprinting happen
+    // off the manifest queue, the manifest is read once, written at most
+    // once, and only genuinely queued photos get an analysis operation.
+    @synchronized (self) {
+        if (self.retryInFlight) return;
+        self.retryInFlight = YES;
     }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        NSString *directory = EZPhotoGalleryDirectory();
+        NSArray<NSString *> *names = [[NSFileManager defaultManager]
+            contentsOfDirectoryAtPath:directory error:nil] ?: @[];
+        NSMutableDictionary<NSString *, NSString *> *fingerprints =
+            [NSMutableDictionary dictionary];
+        for (NSString *name in names) {
+            NSString *path = [directory stringByAppendingPathComponent:name];
+            if (!EZGalleryAnalysisSupportsPath(path)) continue;
+            NSString *fingerprint = [self fingerprintForPath:path];
+            if (fingerprint.length) fingerprints[path] = fingerprint;
+        }
+        dispatch_async(self.manifestQueue, ^{
+            NSMutableDictionary *root = [self manifestRootLocked];
+            NSMutableDictionary *assets = [root[@"assets"] mutableCopy]
+                ?: [NSMutableDictionary dictionary];
+            NSMutableArray<NSString *> *toAnalyze = [NSMutableArray array];
+            BOOL changed = NO;
+            for (NSString *path in fingerprints) {
+                if ([self.inFlightPaths containsObject:path]) continue;
+                NSString *name = path.lastPathComponent;
+                NSDictionary *existing = assets[name];
+                NSString *fingerprint = fingerprints[path];
+                if ([existing[@"fingerprint"] isEqualToString:fingerprint] &&
+                    [existing[@"status"] isEqualToString:@"complete"]) continue;
+                NSMutableDictionary *queuedEntry = [existing mutableCopy]
+                    ?: [NSMutableDictionary dictionary];
+                queuedEntry[@"file_name"] = name;
+                queuedEntry[@"fingerprint"] = fingerprint;
+                queuedEntry[@"summary"] =
+                    [existing[@"summary"] isKindOfClass:[NSString class]]
+                        ? existing[@"summary"] : @"";
+                queuedEntry[@"tags"] =
+                    [existing[@"tags"] isKindOfClass:[NSArray class]]
+                        ? existing[@"tags"] : @[];
+                queuedEntry[@"status"] = @"queued";
+                queuedEntry[@"model"] = kVisionModel;
+                queuedEntry[@"updated_at"] = [[NSDate date] description];
+                assets[name] = queuedEntry;
+                [self.inFlightPaths addObject:path];
+                [toAnalyze addObject:path];
+                changed = YES;
+            }
+            if (changed) {
+                root[@"assets"] = assets;
+                [self writeManifestRootLocked:root];
+            }
+            for (NSString *path in toAnalyze) {
+                NSString *fingerprint = fingerprints[path];
+                [self.analysisQueue addOperationWithBlock:^{
+                    [self performAnalysisForPath:path fingerprint:fingerprint];
+                }];
+                [self postManifestChangeForPath:path];
+            }
+            @synchronized (self) { self.retryInFlight = NO; }
+        });
+    });
 }
 
 - (NSDictionary<NSString *,id> *)manifestEntryForPath:(NSString *)path {
