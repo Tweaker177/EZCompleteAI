@@ -1419,6 +1419,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 @property (nonatomic, strong) UINavigationController *drawerNavController;
 @property (nonatomic, strong) NSLayoutConstraint     *drawerLeadingConstraint;
 @property (nonatomic, assign) BOOL                    drawerOpen;
+@property (nonatomic, assign) BOOL                    drawerAnimating;
 
 // Memories drawer (slide-in panel from right)
 @property (nonatomic, strong) UIView                 *memoriesDrawerContainerView;
@@ -3789,6 +3790,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 
     // ── Animate in ───────────────────────────────────────────────────────────
     self.drawerOpen = YES;
+    self.drawerAnimating = YES;
     self.drawerDimView.hidden = NO;
     self.drawerLeadingConstraint.constant = 0;
     [UIView animateWithDuration:0.32
@@ -3799,12 +3801,15 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
                      animations:^{
         self.drawerDimView.alpha = 1.0;
         [self.view layoutIfNeeded];
-    } completion:nil];
+    } completion:^(BOOL _) {
+        self.drawerAnimating = NO;
+    }];
 }
 
 - (void)closeDrawer {
     if (!self.drawerOpen) return;
     self.drawerOpen = NO;
+    self.drawerAnimating = YES;
     CGFloat drawerWidth = self.drawerContainerView.bounds.size.width;
     self.drawerLeadingConstraint.constant = -drawerWidth;
     [UIView animateWithDuration:0.26
@@ -3817,6 +3822,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
         [self.view layoutIfNeeded];
     } completion:^(BOOL _) {
         self.drawerDimView.hidden = YES;
+        self.drawerAnimating = NO;
     }];
 }
 
@@ -16517,7 +16523,9 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         !self.isBeingPresented &&
         !self.isBeingDismissed &&
         !self.transitionCoordinator &&
+        !self.presentedViewController.transitionCoordinator &&
         !self.drawerOpen &&
+        !self.drawerAnimating &&
         !self.memoriesDrawerOpen;
 }
 
