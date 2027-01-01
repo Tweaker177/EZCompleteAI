@@ -44,7 +44,10 @@
 @implementation BRAdminGameRecord @end
 
 @interface BRCommunityAdminViewController () <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate>
-@property (nonatomic, strong) NSURL *endpointURL;
+/// Non-nil when created through the designated initializer. Nullable only
+/// because the unavailable nib initializer below leaves it unset, and
+/// performAdminRequest:completion: refuses to run without it.
+@property (nonatomic, strong, nullable) NSURL *endpointURL;
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, strong) UITextField *codeField;
 @property (nonatomic, strong, nullable) NSString *authenticatedCode;   // nil until server accepts
@@ -58,6 +61,7 @@
 #pragma mark - Lifecycle
 
 - (instancetype)initWithBrCommunityEndpointURL:(NSURL *)endpointURL {
+    NSParameterAssert(endpointURL != nil);
     self = [super initWithNibName:nil bundle:nil];
     if (self) {
         _endpointURL = endpointURL;
@@ -73,7 +77,16 @@
 - (instancetype)initWithNibName:(nullable NSString *)nibNameOrNil
                          bundle:(nullable NSBundle *)nibBundleOrNil {
     NSAssert(NO, @"Use initWithBrCommunityEndpointURL: instead.");
-    return [self initWithBrCommunityEndpointURL:nil];
+    // Do not delegate to the designated initializer with a nil endpoint:
+    // its parameter is non-null because every admin request is built from
+    // that URL. In a release build, where the assert is compiled out, this
+    // leaves an inert panel whose requests fail cleanly instead of
+    // crashing in requestWithURL:.
+    self = [super initWithNibName:nibNameOrNil bundle:nibBundleOrNil];
+    if (self) {
+        _games = @[];
+    }
+    return self;
 }
 
 - (void)viewDidLoad {
@@ -375,7 +388,14 @@
 /// The server verifies BR_ADMIN_CODE independently.
 - (void)performAdminRequest:(NSDictionary *)payload
                  completion:(void (^)(NSDictionary * _Nullable json, NSString * _Nullable errorMessage))completion {
-    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:self.endpointURL];
+    NSURL *endpointURL = self.endpointURL;
+    if (!endpointURL) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            completion(nil, @"Admin endpoint not configured on the server.");
+        });
+        return;
+    }
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:endpointURL];
     request.timeoutInterval = 30.0;
     request.HTTPMethod = @"POST";
     [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
