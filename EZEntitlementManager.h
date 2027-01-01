@@ -155,8 +155,10 @@ typedef NS_ENUM(NSInteger, EZFeature) {
 /// and want to avoid a racing refreshBalance call overwriting it.
 - (void)applyKnownBalance:(NSInteger)balance;
 
-/// Read-only balance refresh — no coin deduction.
-- (void)refreshBalanceWithCompletion:(void(^)(NSInteger balance))completion;
+/// Read-only balance refresh — no coin deduction. The completion is
+/// optional: fire-and-forget callers pass nil and the refreshed balance
+/// still lands on coinBalance.
+- (void)refreshBalanceWithCompletion:(void(^ _Nullable)(NSInteger balance))completion;
 
 /// Refreshes subscription state without deducting coins. `refreshed` is NO
 /// when the server could not confirm the user's current tier and status.
