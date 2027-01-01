@@ -306,13 +306,16 @@ static NSString *const kEZHasEverPurchasedAccountKey =
 // never overwrites a valid cached value with nil or a missing key.
 
 - (void)applyResponseFields:(NSDictionary *)json {
-    if (json[@"balance"] && json[@"balance"] != [NSNull null]) {
+    // Type-check every field: a server shape change must never put
+    // an NSNull or wrong-class value into a typed property, where the
+    // next balance/tier read on any screen would crash.
+    if ([json[@"balance"] isKindOfClass:[NSNumber class]]) {
         self.coinBalance = json[@"balance"];
     }
-    if (json[@"tier"] && json[@"tier"] != [NSNull null]) {
+    if ([json[@"tier"] isKindOfClass:[NSString class]]) {
         self.currentTier = json[@"tier"];
     }
-    if (json[@"status"] && json[@"status"] != [NSNull null]) {
+    if ([json[@"status"] isKindOfClass:[NSString class]]) {
         self.currentStatus = json[@"status"];
         if ([self.currentStatus isEqualToString:@"coins_only"] &&
             (!json[@"tier"] || json[@"tier"] == [NSNull null])) {
@@ -339,8 +342,10 @@ static NSString *const kEZHasEverPurchasedAccountKey =
             [defaults removeObjectForKey:kEZHasEverPurchasedAccountKey];
         }
     }
-    if (json[@"log_id"] && json[@"log_id"] != [NSNull null]) {
+    if ([json[@"log_id"] isKindOfClass:[NSString class]]) {
         self.lastLogID = json[@"log_id"];
+    } else if ([json[@"log_id"] isKindOfClass:[NSNumber class]]) {
+        self.lastLogID = [json[@"log_id"] stringValue];
     }
 }
 

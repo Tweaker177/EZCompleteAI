@@ -3746,7 +3746,7 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
             [weakSelf closeDrawer];
             // Let the drawer begin its exit animation before presenting another
             // controller, which prevents a new sheet from inheriting its frame.
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.18 * NSEC_PER_SEC)),
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.32 * NSEC_PER_SEC)),
                            dispatch_get_main_queue(), ^{
                 if ([action isEqualToString:@"newChat"]) [weakSelf newChat];
                 else if ([action isEqualToString:@"gallery"]) [weakSelf openGallery];
@@ -16432,6 +16432,41 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     // }
 }
 
+// A modal may only be presented from home when home is actually on
+// screen, nothing else is presented, and no transition is in flight.
+// The sale/promo fetches complete asynchronously: without this check
+// they presented from home after the user had already navigated to
+// slots, blackjack, voice cloning, or another sheet, which is a
+// presentation-inconsistency crash. The drawer is a child view, not a
+// presented controller, so it must be checked explicitly.
+- (BOOL)ez_canPresentFromHome {
+    return self.view.window != nil &&
+        !self.presentedViewController &&
+        !self.isBeingPresented &&
+        !self.isBeingDismissed &&
+        !self.transitionCoordinator &&
+        !self.drawerOpen &&
+        !self.memoriesDrawerOpen;
+}
+
+// Presents a navigation destination once home is ready, retrying
+// briefly while a drawer close, dismissal, or the sale card settles
+// instead of presenting mid-transition.
+- (void)ez_presentWhenReady:(UIViewController *)controller
+                   animated:(BOOL)animated
+                   attempts:(NSInteger)attempts {
+    if ([self ez_canPresentFromHome]) {
+        [self presentViewController:controller animated:animated completion:nil];
+        return;
+    }
+    if (attempts >= 40) return;
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        [weakSelf ez_presentWhenReady:controller animated:animated attempts:attempts + 1];
+    });
+}
+
 // ── One-time terms acceptance check ─────────────────────────────────────────
 // Static flag prevents re-presenting on subsequent viewDidAppear calls
 // (e.g. after the user dismisses a child modal during the same session).
@@ -16510,7 +16545,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 }
 
 - (void)ez_presentPromoCardWithTitle:(NSString *)title body:(NSString *)body buttonTitle:(NSString *)buttonTitle url:(NSURL *)url promoID:(NSString *)promoID tiers:(NSArray *)tiers attempts:(NSInteger)attempts {
-    if (self.presentedViewController) {
+    if (![self ez_canPresentFromHome]) {
         if (attempts >= 10) return;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [self ez_presentPromoCardWithTitle:title body:body buttonTitle:buttonTitle url:url promoID:promoID tiers:tiers attempts:attempts + 1];
@@ -16545,32 +16580,43 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     if (saleCheckPerformed) return;
     saleCheckPerformed = YES;
     EZFetchActiveStoreSale(^(NSDictionary *sale) {
-        if (!sale || self.presentedViewController) return;
-        NSString *title  = [sale[@"title"] isKindOfClass:[NSString class]] ? sale[@"title"] : nil;
-        NSString *body   = [sale[@"body"] isKindOfClass:[NSString class]] ? sale[@"body"] : nil;
-        if (title.length == 0) return;
-        // Annual sales ship an empty body; say what the sale is in the
-        // app's own words instead of leaving the card bare.
-        NSDictionary *annualPrices = [sale[@"annual_prices"] isKindOfClass:[NSDictionary class]]
-            ? sale[@"annual_prices"] : nil;
-        if (body.length == 0 && annualPrices.count) {
-            body = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Upsell.MessageAnnualSale", nil,
-                [NSBundle mainBundle],
-                @"Pay annually and save 75% compared with monthly billing.",
-                @"Pay yearly and save 75% vs monthly message while an annual sale is live");
-        }
-        // Styled announcement card, same as the promo card — never a
-        // stock UIAlertController for a login offer.
-        EZPromoCardViewController *card = [[EZPromoCardViewController alloc] init];
-        card.promoTitle = title;
-        card.promoBody = body;
-        card.buttonTitle = NSLocalizedString(@".ShopNow", nil);
-        __weak typeof(self) weakSelf = self;
-        card.onPrimaryTapped = ^{ [weakSelf presentCoinStoreForFeature:nil]; };
-        card.modalPresentationStyle = UIModalPresentationOverFullScreen;
-        card.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
-        [self presentViewController:card animated:YES completion:nil];
+        if (sale) [self ez_presentStoreSaleCardForSale:sale attempts:0];
     });
+}
+
+- (void)ez_presentStoreSaleCardForSale:(NSDictionary *)sale attempts:(NSInteger)attempts {
+    if (![self ez_canPresentFromHome]) {
+        // The user navigated away (or opened the drawer) while the
+        // fetch was in flight. Wait for home to be presentable again
+        // instead of presenting from off screen.
+        if (attempts >= 15) return;
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            [weakSelf ez_presentStoreSaleCardForSale:sale attempts:attempts + 1];
+        });
+        return;
+    }
+    NSString *title  = [sale[@"title"] isKindOfClass:[NSString class]] ? sale[@"title"] : nil;
+    NSString *body   = [sale[@"body"] isKindOfClass:[NSString class]] ? sale[@"body"] : nil;
+    if (title.length == 0) return;
+    NSDictionary *annualPrices = [sale[@"annual_prices"] isKindOfClass:[NSDictionary class]]
+        ? sale[@"annual_prices"] : nil;
+    if (body.length == 0 && annualPrices.count) {
+        body = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Upsell.MessageAnnualSale", nil,
+            [NSBundle mainBundle],
+            @"Pay annually and save 75% compared with monthly billing.",
+            @"Pay yearly and save 75% vs monthly message while an annual sale is live");
+    }
+    EZPromoCardViewController *card = [[EZPromoCardViewController alloc] init];
+    card.promoTitle = title;
+    card.promoBody = body;
+    card.buttonTitle = NSLocalizedString(@".ShopNow", nil);
+    __weak typeof(self) weakSelf = self;
+    card.onPrimaryTapped = ^{ [weakSelf presentCoinStoreForFeature:nil]; };
+    card.modalPresentationStyle = UIModalPresentationOverFullScreen;
+    card.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
+    [self presentViewController:card animated:YES completion:nil];
 }
 
 - (void)codeBlockCopyTapped:(UIButton *)sender {
@@ -17215,7 +17261,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 - (void)openSettings {
     UINavigationController *nav = [[UINavigationController alloc]
         initWithRootViewController:[[SettingsViewController alloc] init]];
-    [self presentViewController:nav animated:YES completion:nil];
+    [self ez_presentWhenReady:nav animated:YES attempts:0];
 }
 
 - (void)openBrainRot {
@@ -17248,7 +17294,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         if (!self) return;
         UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:gameController];
         nav.modalPresentationStyle = UIModalPresentationPageSheet;
-        [self presentViewController:nav animated:NO completion:nil];
+        [self ez_presentWhenReady:nav animated:NO attempts:0];
     }];
 }
 
@@ -17324,7 +17370,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 - (void)openSupport {
     UINavigationController *nav = [[UINavigationController alloc]
         initWithRootViewController:[[SupportRequestViewController alloc] init]];
-    [self presentViewController:nav animated:YES completion:nil];
+    [self ez_presentWhenReady:nav animated:YES attempts:0];
 }
 - (void)openMemories {
     if (self.drawerOpen) {
@@ -17415,31 +17461,31 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
 - (void)openTTS {
     UINavigationController *nav = [[UINavigationController alloc]
         initWithRootViewController:[[TextToSpeechViewController alloc] init]];
-    [self presentViewController:nav animated:YES completion:nil];
+    [self ez_presentWhenReady:nav animated:YES attempts:0];
 }
 
 - (void)openMusic {
     UINavigationController *nav = [[UINavigationController alloc]
         initWithRootViewController:[[EZMusicViewController alloc] init]];
-    [self presentViewController:nav animated:YES completion:nil];
+    [self ez_presentWhenReady:nav animated:YES attempts:0];
 }
 
 - (void)openFiles {
     UINavigationController *nav = [[UINavigationController alloc]
         initWithRootViewController:[[EZFileExplorerViewController alloc] init]];
-    [self presentViewController:nav animated:YES completion:nil];
+    [self ez_presentWhenReady:nav animated:YES attempts:0];
 }
 
 - (void)openSounds {
     UINavigationController *nav = [[UINavigationController alloc]
         initWithRootViewController:[[EZSoundsViewController alloc] init]];
-    [self presentViewController:nav animated:YES completion:nil];
+    [self ez_presentWhenReady:nav animated:YES attempts:0];
 }
 
 - (void)openCloning {
     UINavigationController *nav = [[UINavigationController alloc]
         initWithRootViewController:[[ElevenLabsCloneViewController alloc] init]];
-    [self presentViewController:nav animated:YES completion:nil];
+    [self ez_presentWhenReady:nav animated:YES attempts:0];
 }
 
 - (void)openGallery {
@@ -17451,7 +17497,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         sheet.detents = @[UISheetPresentationControllerDetent.largeDetent];
         sheet.prefersGrabberVisible = YES;
     }
-    [self presentViewController:nav animated:YES completion:nil];
+    [self ez_presentWhenReady:nav animated:YES attempts:0];
 }
 
 /// Called when user taps "Ask a Question" in the gallery detail view.
