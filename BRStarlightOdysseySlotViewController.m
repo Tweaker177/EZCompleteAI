@@ -269,6 +269,8 @@ static UIImage *SOExhaustFlameImage(void) {
 @property (nonatomic, strong) UIView *shootingStar;            // streak + head dot, animated diagonally
 @property (nonatomic, strong) UIImageView *rocketView;           // reel rocket, flown across the sky now and then
 @property (nonatomic, assign) BOOL skyAnimationsActive;
+@property (nonatomic, strong) UIView *backdropView;   // animated space backdrop behind everything
+@property (nonatomic, assign) BOOL backdropAnimating;
 @property (nonatomic, assign) CGFloat skyWidth;
 @property (nonatomic, strong) UIScrollView *scroll;
 @property (nonatomic, strong) UIView *contentView;
@@ -494,9 +496,151 @@ static UIImage *SOExhaustFlameImage(void) {
     [self startSkyAnimations];
 }
 
+#pragma mark Animated space backdrop
+
+// Deep-purple space behind the whole machine, like the supplied
+// reference: drifting nebula glow, the real ringed-planet and galaxy
+// art turning slowly, tower silhouettes in the bottom corners, a
+// rocket drifting past, and a capped field of twinkling stars. All
+// Core Animation on pre-rendered views — nothing decodes or draws per
+// frame — and it pauses when the screen leaves or the app backgrounds
+// (stopSkyAnimations) and stays still under Reduce Motion. It sits
+// behind the scroll view, so the reels and controls stay readable.
+- (void)buildAnimatedBackdrop {
+    UIView *backdrop = [[UIView alloc] initWithFrame:self.view.bounds];
+    backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    backdrop.userInteractionEnabled = NO;
+    backdrop.clipsToBounds = YES;
+    [self.view insertSubview:backdrop aboveSubview:self.background];
+    self.backdropView = backdrop;
+    CGFloat w = MAX(320, self.view.bounds.size.width);
+    CGFloat h = MAX(568, self.view.bounds.size.height);
+
+    // Nebula glow: two big soft radial washes drifting against each other.
+    NSArray<UIColor *> *nebulaColors = @[SOC(0x7A2BD8), SOC(0x2440C8)];
+    for (NSUInteger i = 0; i < 2; i++) {
+        SOGradientView *nebula = [[SOGradientView alloc] initWithFrame:CGRectMake(i == 0 ? -140 : w - 240, i == 0 ? h * 0.08 : h * 0.45, 420, 420)];
+        nebula.gradientLayer.type = kCAGradientLayerRadial;
+        nebula.gradientLayer.colors = @[(id)[nebulaColors[i] colorWithAlphaComponent:.38].CGColor,
+                                        (id)[nebulaColors[i] colorWithAlphaComponent:0].CGColor];
+        nebula.gradientLayer.locations = @[@0, @1];
+        nebula.gradientLayer.startPoint = CGPointMake(.5, .5);
+        nebula.gradientLayer.endPoint = CGPointMake(1, 1);
+        nebula.tag = 100 + (NSInteger)i;
+        [backdrop addSubview:nebula];
+    }
+    // Ringed planet and galaxy, the machine's own art, turning slowly.
+    struct { SOSymbol symbol; CGRect frame; CGFloat alpha; NSInteger tag; } bodies[] = {
+        {SOSymbolPlanet, CGRectMake(w - 118, h * 0.30, 128, 128), .8, 110},
+        {SOSymbolGalaxy, CGRectMake(w - 92, 36, 104, 104), .75, 111},
+        {SOSymbolUfo, CGRectMake(-34, h * 0.52, 92, 92), .55, 112},
+    };
+    for (NSUInteger i = 0; i < sizeof(bodies) / sizeof(bodies[0]); i++) {
+        UIImageView *body = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt imageForSymbol:bodies[i].symbol size:bodies[i].frame.size]];
+        body.frame = bodies[i].frame;
+        body.alpha = bodies[i].alpha;
+        body.tag = bodies[i].tag;
+        body.autoresizingMask = i == 2 ? UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin
+                                       : UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleBottomMargin;
+        [backdrop addSubview:body];
+    }
+    // Tower silhouettes in the bottom corners.
+    for (NSInteger side = 0; side < 2; side++) {
+        CAShapeLayer *towers = [CAShapeLayer layer];
+        UIBezierPath *path = [UIBezierPath bezierPath];
+        CGFloat base = h;
+        CGFloat x = side == 0 ? -6 : w + 6;
+        CGFloat dir = side == 0 ? 1 : -1;
+        [path moveToPoint:CGPointMake(x, base)];
+        CGFloat heights[] = {120, 190, 150, 230, 165};
+        CGFloat widths[] = {26, 18, 30, 16, 24};
+        for (NSUInteger i = 0; i < 5; i++) {
+            CGFloat top = base - heights[i];
+            [path addLineToPoint:CGPointMake(x, top + 14)];
+            [path addLineToPoint:CGPointMake(x + dir * widths[i] / 2, top)];       // spire
+            [path addLineToPoint:CGPointMake(x + dir * widths[i], top + 14)];
+            [path addLineToPoint:CGPointMake(x + dir * widths[i], base)];
+            x += dir * (widths[i] + 5);
+        }
+        [path closePath];
+        towers.path = path.CGPath;
+        towers.fillColor = [SOC(0x0A0620) colorWithAlphaComponent:.88].CGColor;
+        towers.strokeColor = [SOGold() colorWithAlphaComponent:.28].CGColor;
+        towers.lineWidth = 1;
+        [backdrop.layer addSublayer:towers];
+    }
+    // A rocket drifting low across the backdrop.
+    UIImageView *rocket = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt imageForSymbol:SOSymbolRocket size:CGSizeMake(72, 72)]];
+    rocket.frame = CGRectMake(-30, h - 210, 72, 72);
+    rocket.alpha = .85;
+    rocket.tag = 120;
+    rocket.transform = CGAffineTransformMakeRotation(0.7);
+    [backdrop addSubview:rocket];
+    // Twinkling star field, capped so it stays battery-sane.
+    NSUInteger starCount = MIN(64, (NSUInteger)(w / 7));
+    for (NSUInteger i = 0; i < starCount; i++) {
+        CGFloat size = 1.5 + (i % 4);
+        UIView *star = [[UIView alloc] initWithFrame:CGRectMake((i * 67) % (NSUInteger)w, (i * 113) % (NSUInteger)h, size, size)];
+        star.backgroundColor = i % 5 == 0 ? SOGold() : UIColor.whiteColor;
+        star.layer.cornerRadius = size / 2;
+        star.alpha = .5;
+        star.tag = 200 + (NSInteger)i;
+        [backdrop addSubview:star];
+    }
+}
+
+- (void)startBackdropAnimations {
+    if (self.backdropAnimating || !self.backdropView) return;
+    if (UIAccessibilityIsReduceMotionEnabled()) return;   // still backdrop, no motion
+    self.backdropAnimating = YES;
+    for (UIView *view in self.backdropView.subviews) {
+        if (view.tag == 100 || view.tag == 101) {
+            CABasicAnimation *drift = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
+            drift.fromValue = @-26; drift.toValue = @26;
+            drift.duration = view.tag == 100 ? 17 : 21;
+            drift.autoreverses = YES; drift.repeatCount = HUGE_VALF;
+            drift.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            [view.layer addAnimation:drift forKey:@"soNebulaDrift"];
+        } else if (view.tag >= 110 && view.tag <= 112) {
+            CABasicAnimation *turn = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+            turn.fromValue = @-0.05; turn.toValue = @0.05;
+            turn.duration = 13 + (view.tag - 110) * 3;
+            turn.autoreverses = YES; turn.repeatCount = HUGE_VALF;
+            turn.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            [view.layer addAnimation:turn forKey:@"soBodyTurn"];
+            CABasicAnimation *bob = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"];
+            bob.fromValue = @-7; bob.toValue = @7;
+            bob.duration = 9 + (view.tag - 110) * 2;
+            bob.autoreverses = YES; bob.repeatCount = HUGE_VALF;
+            bob.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            [view.layer addAnimation:bob forKey:@"soBodyBob"];
+        } else if (view.tag == 120) {
+            CABasicAnimation *drift = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
+            drift.fromValue = @0; drift.toValue = @(self.backdropView.bounds.size.width * 0.55);
+            drift.duration = 26;
+            drift.autoreverses = YES; drift.repeatCount = HUGE_VALF;
+            drift.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            [view.layer addAnimation:drift forKey:@"soRocketDrift"];
+        } else if (view.tag >= 200) {
+            CABasicAnimation *twinkle = [CABasicAnimation animationWithKeyPath:@"opacity"];
+            twinkle.fromValue = @0.15; twinkle.toValue = @0.95;
+            twinkle.duration = 0.9 + (view.tag % 7) * 0.35;
+            twinkle.beginTime = CACurrentMediaTime() + (view.tag % 11) * 0.19;
+            twinkle.autoreverses = YES; twinkle.repeatCount = HUGE_VALF;
+            [view.layer addAnimation:twinkle forKey:@"soBackdropTwinkle"];
+        }
+    }
+}
+
+- (void)stopBackdropAnimations {
+    self.backdropAnimating = NO;
+    for (UIView *view in self.backdropView.subviews) [view.layer removeAllAnimations];
+}
+
 // Stars twinkle constantly; a shooting star crosses every few seconds.
 // Reduce Motion leaves the stars up but still - the sky stays a sky.
 - (void)startSkyAnimations {
+    [self startBackdropAnimations];
     if (self.skyAnimationsActive) return;
     [self positionTwinkleStars];
     if (UIAccessibilityIsReduceMotionEnabled()) return;
@@ -517,6 +661,7 @@ static UIImage *SOExhaustFlameImage(void) {
 }
 
 - (void)stopSkyAnimations {
+    [self stopBackdropAnimations];
     self.skyAnimationsActive = NO;
     for (UIImageView *star in self.twinkleStars) {
         [star.layer removeAnimationForKey:@"soTwinkle"];
@@ -712,6 +857,7 @@ static UIImage *SOExhaustFlameImage(void) {
     self.background.userInteractionEnabled = NO;
     self.background.gradientLayer.colors = @[(id)SOC(0x2A0A4A).CGColor, (id)SOC(0x07071C).CGColor];
     [self.view insertSubview:self.background atIndex:0];
+    [self buildAnimatedBackdrop];
 
     self.navigationItem.hidesBackButton = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:SOLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRStarlightOdysseySlot.Brainrot", nil)) action:@selector(backTapped)]];
