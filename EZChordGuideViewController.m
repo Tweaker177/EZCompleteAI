@@ -2519,10 +2519,27 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     NSMutableArray *anchors = [NSMutableArray array];
     NSUInteger sungIndex = 0;
     for (NSDictionary *entry in parsed) {
-        if ([entry[@"header"] boolValue]) continue;
-        [anchors addObject:entry[@"start"] ?: [NSNull null]];
-        NSArray<NSString *> *tokens =
-            [self normalizedLyricTokens:entry[@"text"]];
+        // Parsed entries are dictionaries this class builds, but
+        // a value that crossed JSON or a restore can carry
+        // NSNull (or another type) where a number or string
+        // belongs, and NSNull answers neither boolValue nor
+        // doubleValue. Treat anything mistyped as missing
+        // instead of crashing guide preparation on it.
+        if (![entry isKindOfClass:[NSDictionary class]]) continue;
+        id header = entry[@"header"];
+        if ([header isKindOfClass:[NSNumber class]] &&
+            [header boolValue]) continue;
+        id explicitStart = entry[@"start"];
+        BOOL validStart =
+            [explicitStart isKindOfClass:[NSNumber class]] &&
+            isfinite([explicitStart doubleValue]) &&
+            [explicitStart doubleValue] >= 0;
+        [anchors addObject:validStart ? explicitStart
+                                      : [NSNull null]];
+        id entryText = entry[@"text"];
+        NSArray<NSString *> *tokens = [self normalizedLyricTokens:
+            [entryText isKindOfClass:[NSString class]]
+                ? entryText : @""];
         for (NSUInteger t = 0; t < tokens.count; t++) {
             [pasted addObject:tokens[t]];
             [pastedLine addObject:@(sungIndex)];
@@ -2530,11 +2547,32 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         }
         sungIndex++;
     }
+    // Same guard for the recognized words: a token that is not
+    // a string cannot match, and a start that is not a finite
+    // number (NSNull included) must never reach matchedTime,
+    // where doubleValue on it crashed. Dropping the word gaps
+    // it in the alignment, which the DP already handles.
+    NSMutableArray<NSDictionary *> *cleanWords =
+        [NSMutableArray arrayWithCapacity:words.count];
+    for (NSDictionary *word in words) {
+        if (![word isKindOfClass:[NSDictionary class]]) continue;
+        id token = word[@"token"];
+        id wordStart = word[@"start"];
+        if (![token isKindOfClass:[NSString class]] ||
+            ![(NSString *)token length]) continue;
+        if (![wordStart isKindOfClass:[NSNumber class]] ||
+            !isfinite([wordStart doubleValue]) ||
+            [wordStart doubleValue] < 0) continue;
+        [cleanWords addObject:@{@"token": token,
+                                 @"start": wordStart}];
+    }
+    words = cleanWords;
     NSUInteger pCount = pasted.count, rCount = words.count;
     if (!pCount || !rCount ||
         (double)(pCount + 1) * (rCount + 1) > 6000000) {
         for (id anchor in anchors)
-            if (anchor != [NSNull null]) return anchors;
+            if ([anchor isKindOfClass:[NSNumber class]])
+                return anchors;
         return nil;
     }
     NSUInteger cols = rCount + 1;
@@ -2544,7 +2582,8 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     float *dp = malloc(sizeof(float) * (pCount + 1) * cols);
     if (!dp) {
         for (id anchor in anchors)
-            if (anchor != [NSNull null]) return anchors;
+            if ([anchor isKindOfClass:[NSNumber class]])
+                return anchors;
         return nil;
     }
     for (NSUInteger i = 0; i <= pCount; i++) dp[i * cols] = -2.0f * i;
@@ -2626,13 +2665,15 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     for (NSUInteger t = 0; t < pCount; t++) {
         NSUInteger line = [pastedLine[t] unsignedIntegerValue];
         lineTokens[line] = @(lineTokens[line].unsignedIntegerValue + 1);
-        double time = [matchedTime[t] doubleValue];
-        if (time < 0) continue;
+        id matched = matchedTime[t];
+        double time = [matched isKindOfClass:[NSNumber class]]
+            ? [matched doubleValue] : -1;
+        if (!isfinite(time) || time < 0) continue;
         lineMatched[line] = @(lineMatched[line].unsignedIntegerValue + 1);
         if (pasted[t].length >= 3 &&
             ![commonTokens containsObject:pasted[t]])
             lineDistinctive[line] = @YES;
-        if (lineAnchor[line] == [NSNull null]) {
+        if (![lineAnchor[line] isKindOfClass:[NSNumber class]]) {
             double start = time -
                 0.35 * [pastedOffset[t] doubleValue];
             lineAnchor[line] = @(MAX(0, start));
@@ -2642,7 +2683,7 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
     double previous = -1;
     NSInteger previousLine = -1;
     for (NSUInteger line = 0; line < sungIndex; line++) {
-        if (anchors[line] != [NSNull null]) {
+        if ([anchors[line] isKindOfClass:[NSNumber class]]) {
             trusted++;
             previous = [anchors[line] doubleValue];
             previousLine = (NSInteger)line;
@@ -2658,7 +2699,8 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         // of them matched, and two matched tokens in a long line
         // are not enough either; neighbouring anchors carry
         // those lines by interpolation instead.
-        BOOL trust = lineAnchor[line] != [NSNull null] &&
+        BOOL trust =
+            [lineAnchor[line] isKindOfClass:[NSNumber class]] &&
             lineDistinctive[line].boolValue &&
             ((matched >= 2 && matched * 4 >= total) ||
              (matched == 1 && total <= 3));
@@ -2675,8 +2717,9 @@ static NSArray<NSDictionary *> *EZMidiDrumEvents(
         // NSNull does not respond to doubleValue, so reading it
         // unguarded crashed guide preparation on any pasted
         // lyric line the recognizer did not match.
-        double anchorTime = lineAnchor[line] != [NSNull null]
-            ? [lineAnchor[line] doubleValue] : -1;
+        double anchorTime =
+            [lineAnchor[line] isKindOfClass:[NSNumber class]]
+                ? [lineAnchor[line] doubleValue] : -1;
         double roomStart = previousLine >= 0 ? previous : 0;
         NSUInteger linesSince = previousLine >= 0
             ? line - (NSUInteger)previousLine : line;
