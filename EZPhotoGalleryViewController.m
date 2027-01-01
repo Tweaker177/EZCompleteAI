@@ -4746,7 +4746,9 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
                 if (!strongSelf) return;
                 UIImage *thumb = [strongSelf thumbnailForPath:coverPath side:side];
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    if (thumb) [strongSelf.thumbnailCache setObject:thumb forKey:coverPath];
+                    if (thumb) [strongSelf.thumbnailCache setObject:thumb forKey:coverPath
+                        cost:(NSUInteger)(thumb.size.width * thumb.scale *
+                                          thumb.size.height * thumb.scale * 4)];
                     UICollectionViewCell *visibleCell = [cv cellForItemAtIndexPath:ip];
                     if (strongSelf.showingFolderList &&
                         [visibleCell isKindOfClass:[EZGalleryFolderCell class]]) {
@@ -4773,7 +4775,9 @@ static UIColor *EZDetailDarken(UIColor *color, CGFloat amount) {
         [self.loadQueue addOperationWithBlock:^{
             UIImage *thumb = [self thumbnailForPath:path side:side];
             dispatch_async(dispatch_get_main_queue(), ^{
-                if (thumb) [self.thumbnailCache setObject:thumb forKey:path];
+                if (thumb) [self.thumbnailCache setObject:thumb forKey:path
+                        cost:(NSUInteger)(thumb.size.width * thumb.scale *
+                                          thumb.size.height * thumb.scale * 4)];
                 // The grid may have switched to the folder list (or to a
                 // different folder) while this thumbnail loaded, so the
                 // cell now at this index path can be a folder cell, which

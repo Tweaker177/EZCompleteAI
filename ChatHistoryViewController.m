@@ -38,6 +38,7 @@ static const NSInteger kSectionThreads  = 3;
 @property (nonatomic, strong) UISearchBar *searchBar;
 @property (nonatomic, assign) NSUInteger reloadGeneration;
 @property (nonatomic, assign) BOOL loadingThreads;
+@property (nonatomic, assign) BOOL reloadQueued;
 @property (nonatomic, assign) BOOL recentExpanded;
 @property (nonatomic, strong) UIView *bottomBar;
 @property (nonatomic, strong) UIView *restoreOverlayView;
@@ -217,6 +218,11 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
 - (void)reloadForDownloadedArt { [self.tableView reloadData]; }
 
 - (void)reload {
+    // viewDidLoad and viewWillAppear both land here on first open, and
+    // the drawer is retained for the life of the app. Coalesce instead
+    // of running two full archive scans at once; a mutation during a
+    // scan queues one trailing pass via reloadAfterMutation.
+    if (self.loadingThreads) return;
     NSUInteger generation = ++self.reloadGeneration;
     self.loadingThreads = YES;
     [self.tableView reloadData];
@@ -233,8 +239,20 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
             self.allThreads = loadedThreads;
             self.loadingThreads = NO;
             [self applySearchFilter];
+            if (self.reloadQueued) {
+                self.reloadQueued = NO;
+                [self reload];
+            }
         });
     });
+}
+
+- (void)reloadAfterMutation {
+    if (self.loadingThreads) {
+        self.reloadQueued = YES;
+        return;
+    }
+    [self reload];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1237,8 +1255,14 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
     __weak typeof(self) weakSelf = self;
     [restoreButton addAction:[UIAction actionWithHandler:^(UIAction *action) {
         [weakSelf dismissRestoreCardWithCompletion:^{
-            // Load full thread with messages
-            EZChatThread *full = EZThreadLoad(stub.threadID);
+            // Load full thread with messages off the main queue: a long
+            // thread is a multi-megabyte JSON parse (vision turns inline
+            // base64), and doing it in this completion froze/jetsammed
+            // the app on the restore tap.
+            NSString *threadID = stub.threadID;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                EZChatThread *full = EZThreadLoad(threadID);
+                dispatch_async(dispatch_get_main_queue(), ^{
             if (!full) {
                 UIAlertController *err = [UIAlertController
                     alertControllerWithTitle:NSLocalizedString(@"EZDrawer.Error", nil)
@@ -1252,6 +1276,8 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
             EZLogf(EZLogLevelInfo, @"HISTORY", @"Restoring thread: %@", full.threadID);
             if (weakSelf.closeHandler) weakSelf.closeHandler();
             [weakSelf.delegate chatHistoryDidSelectThread:full];
+                });
+            });
         }];
     }] forControlEvents:UIControlEventPrimaryActionTriggered];
 
@@ -1312,7 +1338,7 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
                 [weakSelf.delegate chatHistoryDidRenameThreadID:stub.threadID
                                                            title:newTitle];
             }
-            [weakSelf reload];
+            [weakSelf reloadAfterMutation];
         });
     }];
     sheet.saveButtonTitle = NSLocalizedString(@".SaveName", nil);
@@ -1364,7 +1390,7 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
         EZChatThread *thread = self.threads[(NSUInteger)indexPath.row];
         EZLogf(EZLogLevelInfo, @"HISTORY", @"Deleting thread: %@", thread.threadID);
         EZThreadDelete(thread.threadID);
-        [self reload];
+        [self reloadAfterMutation];
     }
 }
 
@@ -1388,7 +1414,7 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
                                              handler:^(UIAlertAction *a) {
         for (EZChatThread *t in self.threads) EZThreadDelete(t.threadID);
         EZLog(EZLogLevelInfo, @"HISTORY", @"All threads deleted by user");
-        [self reload];
+        [self reloadAfterMutation];
     }]];
 
     [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"EZDrawer.Cancel", nil)
