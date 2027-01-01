@@ -2043,7 +2043,14 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 - (void)presentPlayerProfileForRow:(NSDictionary *)row {
     if (![row isKindOfClass:NSDictionary.class]) return;
     UIViewController *presenter = self.hostViewController.presentedViewController ?: self.hostViewController;
-    if (!presenter || [presenter.presentedViewController isKindOfClass:BRSlotPlayerProfileController.class]) return;
+    // A profile fetch that lands after a profile was opened
+    // another way must not stack a second sheet on it (the
+    // presenter IS the profile then), and an alert cannot
+    // present a sheet at all.
+    if (!presenter ||
+        [presenter isKindOfClass:BRSlotPlayerProfileController.class] ||
+        [presenter isKindOfClass:UIAlertController.class] ||
+        [presenter.presentedViewController isKindOfClass:BRSlotPlayerProfileController.class]) return;
     BRSlotPlayerProfileController *profile = [BRSlotPlayerProfileController new];
     profile.modalPresentationStyle = UIModalPresentationPageSheet;
     profile.sheetPresentationController.detents = @[[UISheetPresentationControllerDetent largeDetent]];
