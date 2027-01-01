@@ -1263,6 +1263,7 @@
 "EZRewards.LdGivingLikePack" = "%ld пакет лайков для дарения%@";
 "EZRewards.LdReceivingLikePack" = "%ld пакет лайков для получения%@";
 "EZRewards.ForLdMin" = "%@ на %ld мин.";
+"EZRewards.ForLdMinCount" = "%1$@ на %2$ld мин. ×%3$ld";
 "EZRewards.CongratsDoubleDrops" = "Поздравляем!  Двойные дропы!";
 "EZRewards.Congrats" = "Поздравляем!";
 "EZRewards.YouVeFoundLd" = "Вы нашли: %ld %@.";
@@ -2359,6 +2360,7 @@
 "EZRewards.Tasks" = "ЗАДАНИЯ";
 "EZRewards.Give10Likes" = "Поставь 10 лайков";
 "EZRewards.WinOver50000" = "Выиграй больше 50 000 монет";
+"EZRewards.Wager100000" = "Поставь в общей сложности 100 000 монет";
 "EZShareTrim.TrimClip" = "Обрезать клип";
 "EZShareTrim.CouldnTTrimClip" = "Не удалось обрезать клип";
 "EZShareTrim.ThatClipSAudioCouldNot" = "Аудио этого клипа не удалось прочитать.";

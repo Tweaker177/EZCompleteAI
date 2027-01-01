@@ -1248,6 +1248,7 @@
 "EZRewards.LdGivingLikePack" = "แพ็กไลก์สำหรับให้ %ld แพ็ก%@";
 "EZRewards.LdReceivingLikePack" = "แพ็กไลก์สำหรับรับ %ld แพ็ก%@";
 "EZRewards.ForLdMin" = "%@ เป็นเวลา %ld นาที";
+"EZRewards.ForLdMinCount" = "%1$@ เป็นเวลา %2$ld นาที ×%3$ld";
 "EZRewards.CongratsDoubleDrops" = "ยินดีด้วย!  ดรอปสองเท่า!";
 "EZRewards.Congrats" = "ยินดีด้วย!";
 "EZRewards.YouVeFoundLd" = "คุณพบ %ld %@";
@@ -2344,6 +2345,7 @@
 "EZRewards.Tasks" = "ภารกิจ";
 "EZRewards.Give10Likes" = "กดถูกใจ 10 ครั้ง";
 "EZRewards.WinOver50000" = "ชนะมากกว่า 50,000 เหรียญ";
+"EZRewards.Wager100000" = "เดิมพันรวม 100,000 เหรียญ";
 "EZShareTrim.TrimClip" = "ตัดคลิป";
 "EZShareTrim.CouldnTTrimClip" = "ตัดคลิปไม่ได้";
 "EZShareTrim.ThatClipSAudioCouldNot" = "อ่านเสียงของคลิปนั้นไม่ได้";

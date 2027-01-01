@@ -1263,6 +1263,7 @@
 "EZRewards.LdGivingLikePack" = "%ld 個贈送按讚包%@";
 "EZRewards.LdReceivingLikePack" = "%ld 個接收按讚包%@";
 "EZRewards.ForLdMin" = "%@，持續 %ld 分鐘";
+"EZRewards.ForLdMinCount" = "%1$@，持續 %2$ld 分鐘 ×%3$ld";
 "EZRewards.CongratsDoubleDrops" = "恭喜！ 雙倍掉落！";
 "EZRewards.Congrats" = "恭喜！";
 "EZRewards.YouVeFoundLd" = "你找到了 %ld %@。";
@@ -2359,6 +2360,7 @@
 "EZRewards.Tasks" = "任務";
 "EZRewards.Give10Likes" = "送出 10 個讚";
 "EZRewards.WinOver50000" = "贏得超過 50,000 枚金幣";
+"EZRewards.Wager100000" = "累計下注 100,000 枚金幣";
 "EZShareTrim.TrimClip" = "修剪片段";
 "EZShareTrim.CouldnTTrimClip" = "無法修剪片段";
 "EZShareTrim.ThatClipSAudioCouldNot" = "該片段的音訊無法讀取。";

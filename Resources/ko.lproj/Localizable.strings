@@ -1263,6 +1263,7 @@
 "EZRewards.LdGivingLikePack" = "%ld 좋아요 주기 팩%@";
 "EZRewards.LdReceivingLikePack" = "%ld 좋아요 받기 팩%@";
 "EZRewards.ForLdMin" = "%@(%ld분 동안)";
+"EZRewards.ForLdMinCount" = "%1$@(%2$ld분 동안) ×%3$ld";
 "EZRewards.CongratsDoubleDrops" = "축하합니다!  더블 드롭!";
 "EZRewards.Congrats" = "축하합니다!";
 "EZRewards.YouVeFoundLd" = "%ld %@을(를) 찾았습니다.";
@@ -2359,6 +2360,7 @@
 "EZRewards.Tasks" = "작업";
 "EZRewards.Give10Likes" = "좋아요 10개 보내기";
 "EZRewards.WinOver50000" = "50,000코인 넘게 획득";
+"EZRewards.Wager100000" = "합계 100,000코인 베팅하기";
 "EZShareTrim.TrimClip" = "클립 다듬기";
 "EZShareTrim.CouldnTTrimClip" = "클립을 다듬을 수 없음";
 "EZShareTrim.ThatClipSAudioCouldNot" = "그 클립의 오디오를 읽을 수 없었습니다.";

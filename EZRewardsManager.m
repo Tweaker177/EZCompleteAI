@@ -616,10 +616,16 @@ static UIImage *RWSparkImage(void) {
     NSInteger snowflakes = RWInt(RWDict(reward[@"items"])[@"flake"]);
     if (snowflakes > 0) [parts addObject:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.Snowflakes", nil), [formatter stringFromNumber:@(snowflakes)]]];
     NSDictionary *boosts = RWDict(reward[@"boost"]);
+    NSDictionary *boostCounts = RWDict(reward[@"boost_count"]);
     for (NSString *key in [boosts.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
         NSString *name = RWString(RWDict(RWDict(catalog)[key])[@"name"]);
         NSInteger minutes = MAX(1, RWInt(boosts[key]) / 60);
-        [parts addObject:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.ForLdMin", nil), name.length ? name : key, (long)minutes]];
+        NSInteger boostCount = RWInt(boostCounts[key]);
+        if (boostCount > 1) {
+            [parts addObject:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.ForLdMinCount", nil), name.length ? name : key, (long)minutes, (long)boostCount]];
+        } else {
+            [parts addObject:[NSString stringWithFormat:NSLocalizedString(@"EZRewards.ForLdMin", nil), name.length ? name : key, (long)minutes]];
+        }
     }
     return [parts componentsJoinedByString:@"  ·  "];
 }

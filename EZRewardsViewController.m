@@ -473,7 +473,9 @@ static NSDate *RVParseDate(NSString *s) {
         ? NSLocalizedStringWithDefaultValue(@"EZRewards.Give10Likes", nil, NSBundle.mainBundle, @"Give 10 likes", nil)
         : ([RVString(task[@"id"]) isEqualToString:@"l3_win50k"]
             ? NSLocalizedStringWithDefaultValue(@"EZRewards.WinOver50000", nil, NSBundle.mainBundle, @"Win over 50,000 coins", nil)
-            : RVString(task[@"title"]));
+            : ([RVString(task[@"id"]) isEqualToString:@"l3_wager100k"]
+                ? NSLocalizedStringWithDefaultValue(@"EZRewards.Wager100000", nil, NSBundle.mainBundle, @"Wager 100,000 coins in total", nil)
+                : RVString(task[@"title"])));
     UILabel *title = [self labelWithText:taskTitle size:15 weight:UIFontWeightSemibold
                                    color:claimed ? EZTheme.secondaryTextColor : EZTheme.primaryTextColor];
     UILabel *count = [self labelWithText:[NSString stringWithFormat:@"%@ / %@", RVFormat(progress), RVFormat(target)]
@@ -573,9 +575,11 @@ static NSDate *RVParseDate(NSString *s) {
     }];
     NSDictionary *likesTask = nil;
     NSDictionary *bigWinTask = nil;
+    NSDictionary *wagerTask = nil;
     for (NSDictionary *task in tasks) {
         if ([RVString(task[@"id"]) isEqualToString:@"likes10"]) { likesTask = task; continue; }
         if ([RVString(task[@"id"]) isEqualToString:@"l3_win50k"]) { bigWinTask = task; continue; }
+        if ([RVString(task[@"id"]) isEqualToString:@"l3_wager100k"]) { wagerTask = task; continue; }
         [self.stack addArrangedSubview:[self taskCard:task catalog:catalog]];
     }
     // Level 3 group: at tier 3 the header above already names it,
@@ -592,6 +596,7 @@ static NSDate *RVParseDate(NSString *s) {
     NSMutableArray *level3Tasks = [NSMutableArray array];
     if (likesTask) [level3Tasks addObject:likesTask];
     if (bigWinTask) [level3Tasks addObject:bigWinTask];
+    if (wagerTask) [level3Tasks addObject:wagerTask];
     for (NSDictionary *task in level3Tasks) {
         if (RVBool(task[@"ready"])) {
             [self.stack addArrangedSubview:[self taskCard:task catalog:catalog]];

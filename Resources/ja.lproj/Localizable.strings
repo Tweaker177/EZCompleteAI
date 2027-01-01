@@ -1248,6 +1248,7 @@
 "EZRewards.LdGivingLikePack" = "%ld いいねギフトパック%@";
 "EZRewards.LdReceivingLikePack" = "%ld いいね受取パック%@";
 "EZRewards.ForLdMin" = "%@（%ld分間）";
+"EZRewards.ForLdMinCount" = "%1$@（%2$ld分間）×%3$ld";
 "EZRewards.CongratsDoubleDrops" = "おめでとうございます！ ダブルドロップ！";
 "EZRewards.Congrats" = "おめでとうございます！";
 "EZRewards.YouVeFoundLd" = "%ld %@ を見つけました。";
@@ -2344,6 +2345,7 @@
 "EZRewards.Tasks" = "タスク";
 "EZRewards.Give10Likes" = "いいねを10回送る";
 "EZRewards.WinOver50000" = "50,000コイン以上を獲得";
+"EZRewards.Wager100000" = "合計100,000コインをベット";
 "EZShareTrim.TrimClip" = "クリップをトリミング";
 "EZShareTrim.CouldnTTrimClip" = "クリップをトリミングできませんでした";
 "EZShareTrim.ThatClipSAudioCouldNot" = "そのクリップの音声を読み取れませんでした。";
