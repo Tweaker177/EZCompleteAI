@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.74",
+          "buildVersion": "7.2.74",
+          "date": "2027-01-01",
+          "localizedDescription": "## What's Changed\n* Add Level 3 wager 100,000 coins reward task by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/937\n* Lounge chat: tap a player photo to open their profile by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/938\n* Phoenix Pavilion: black tile background by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/939\n* Starlight: fly a transparent rocket cutout by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/940\n* Music video: generate at least one new animated scene per 15 seconds by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/941\n* Cache gallery manifest and Library index so the gallery opens instantly by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/942\n* Music video scene floor and profile sheet fixes by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/943\n* Fix navigation crashes and Diamond Deep memory growth by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/944\n* Stop chat history restore from freezing or jetsamming by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/945\n* Stop chat history from crashing on open by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/946\n* Chord Guide: type-guard lyric alignment inputs against NSNull by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/947\n* Mark refreshBalance completion nullable by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/948\n* Community admin: stop passing a nil endpoint to the designated initializer by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/949\n* Stop launch recovery sweep from loading the whole gallery into RAM by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/950\n\n\n**Full Changelog**: https://github.com/Tweaker177/EZCompleteAI/compare/7.2.73...7.2.74",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.74/EZCompleteUI-7.2.74-release.ipa",
+          "size": 13526591,
+          "sha256": "278cbcba4b4ac48346ed525f6749200d8f77bb9cf0be046b2ff5521ec0ae2ad2",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.73",
           "buildVersion": "7.2.73",
           "date": "2027-01-01",
