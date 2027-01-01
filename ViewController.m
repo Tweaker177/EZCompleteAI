@@ -1575,6 +1575,9 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)ez_compactGitHubResults;
 @property (nonatomic, assign) NSInteger localFileRoundCount;
 @property (nonatomic, assign) NSInteger convertRoundCount;
+@property (nonatomic, copy) NSString *ez_lastToolStepSignature;
+@property (nonatomic, assign) NSInteger ez_repeatedToolStepCount;
+@property (nonatomic, assign) NSInteger ez_toolLoopGuardHits;
 - (void)performChatLocalFileRequest:(NSDictionary *)request summary:(NSString *)summary threadID:(NSString *)threadID;
 - (void)performChatConvertRequest:(NSDictionary *)request summary:(NSString *)summary threadID:(NSString *)threadID;
 - (void)ez_compactLocalFileResults;
@@ -6374,6 +6377,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     self.githubRoundCount = 0;
     self.localFileRoundCount = 0;
     self.convertRoundCount = 0;
+    self.ez_lastToolStepSignature = nil;
+    self.ez_repeatedToolStepCount = 0;
+    self.ez_toolLoopGuardHits = 0;
     [self callChatCompletionsWithRetryCount:0];
 }
 
@@ -15237,8 +15243,6 @@ static NSString *const kEZMusicVideoPromptSuffix =
 // point. After the model's final answer lands, old results are trimmed
 // (-ez_compactGitHubResults) so later turns don't re-send whole files.
 
-static NSInteger const kEZChatLocalFileMaxRounds = 8;
-static NSInteger const kEZChatConvertMaxRounds = 8;
 /// Characters of each local file result kept in history after the model
 /// has used it (mirrors kEZGitHubResultKeepChars).
 static NSUInteger const kEZLocalFileResultKeepChars = 1500;
@@ -15382,6 +15386,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         ? modelText
         : [NSString stringWithFormat:@"[GitHub tool result — %@: %@]", ok ? @"done" : @"error", summary];
     [self ez_appendGitHubResultToContext:content summary:summary];
+    [self ez_recordTaskCheckpointStep:summary];
     [self saveActiveThread];
     [self callChatCompletionsWithRetryCount:0];
 }
@@ -15407,6 +15412,83 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     }];
 }
 
+
+/// Persists a task checkpoint into the thread context as each tool
+/// step finishes, so an interrupted compound task (or a plain
+/// "keep going") resumes at the first incomplete step instead of
+/// re-reading and re-planning from scratch. One checkpoint entry
+/// per thread, updated in place and saved with the thread; its
+/// content rides to the model next turn while the _taskCheckpoint
+/// key stays client-side. Completed step summaries accumulate --
+/// the checkpoint is the record of what is already done.
+- (void)ez_recordTaskCheckpointStep:(NSString *)summary {
+    if (!summary.length) return;
+    NSMutableArray<NSString *> *steps = [NSMutableArray array];
+    NSInteger existingIndex = NSNotFound;
+    for (NSUInteger i = 0; i < self.chatContext.count; i++) {
+        NSDictionary *entry = self.chatContext[i];
+        if ([entry isKindOfClass:[NSDictionary class]] &&
+            [entry[@"_taskCheckpoint"] boolValue]) {
+            existingIndex = (NSInteger)i;
+            if ([entry[@"_checkpointSteps"] isKindOfClass:[NSArray class]]) {
+                [steps addObjectsFromArray:entry[@"_checkpointSteps"]];
+            }
+        }
+    }
+    if (![steps containsObject:summary]) [steps addObject:summary];
+    NSMutableString *content = [NSMutableString stringWithString:
+        @"[Task checkpoint — steps already completed in this conversation, "
+        @"in order. Resume at the first incomplete step; do not repeat "
+        @"completed reads, searches, or planning, and use the results "
+        @"already in context:\n"];
+    for (NSUInteger i = 0; i < steps.count; i++) {
+        [content appendFormat:@"%lu. %@\n", (unsigned long)(i + 1), steps[i]];
+    }
+    [content appendString:@"[End of task checkpoint]"];
+    NSDictionary *checkpoint = @{
+        @"role": @"user",
+        @"content": [content copy],
+        @"_taskCheckpoint": @YES,
+        @"_checkpointSteps": [steps copy],
+    };
+    if (existingIndex != NSNotFound) {
+        self.chatContext[(NSUInteger)existingIndex] = checkpoint;
+    } else {
+        [self.chatContext addObject:checkpoint];
+    }
+}
+
+/// Progress-based runaway guard for tool steps, replacing the old
+/// fixed step caps that dead-ended legitimate multi-step tasks at
+/// eight local file steps. There is no limit on how many distinct
+/// steps a task may take; the guard only trips when the exact
+/// same request repeats consecutively with no progress between
+/// repeats. Returns YES when this request is such a repeat and
+/// must not execute again -- the caller feeds a loop-guard result
+/// back so the model moves to the next step in the same turn.
+- (BOOL)ez_toolStepIsRepeatedLoop:(NSString *)signature {
+    if (!signature.length) return NO;
+    if ([signature isEqualToString:self.ez_lastToolStepSignature]) {
+        self.ez_repeatedToolStepCount += 1;
+    } else {
+        self.ez_lastToolStepSignature = signature;
+        self.ez_repeatedToolStepCount = 1;
+    }
+    // The third identical consecutive request is a loop, not
+    // progress: two repeats can be a legitimate retry after an
+    // error result, a third identical call has learned nothing.
+    return self.ez_repeatedToolStepCount >= 3;
+}
+
+/// After repeated loop-guard hits in one turn the model is not
+/// recovering on its own: stop the turn with the checkpoint
+/// saved, so "keep going" resumes instead of restarting. This is
+/// a no-progress stop, never a step-count stop.
+- (BOOL)ez_toolLoopGuardExhausted {
+    self.ez_toolLoopGuardHits += 1;
+    return self.ez_toolLoopGuardHits >= 3;
+}
+
 /// Runs one local_file_request from ez-chat against EZAttachments and
 /// feeds the result back so the model can continue the turn. Every
 /// failure arrives as a tool result, never as a failed send.
@@ -15415,12 +15497,29 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                            threadID:(NSString *)threadID {
     self.ez_toolRunActive = YES;
     [self ez_updateStopButtonVisibility];
-    if (self.localFileRoundCount >= kEZChatLocalFileMaxRounds) {
-        self.sendButton.enabled = YES;
-        [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
-        [self appendToChat:[NSString stringWithFormat:
-            NSLocalizedString(@".SystemStoppedAfterLdLocalFile", nil),
-            (long)kEZChatLocalFileMaxRounds]];
+    // No step cap: a task takes as many distinct local file steps
+    // as it needs (the old eight-step stop dead-ended legitimate
+    // multi-step work mid-task). Only a repeated identical request
+    // with no progress trips the loop guard, and even then the
+    // turn continues with a guard result instead of stopping.
+    NSString *stepSignature = [NSString stringWithFormat:@"local:%@:%@:%@",
+        [request[@"tool"] isKindOfClass:[NSString class]] ? request[@"tool"] : @"",
+        [request[@"name"] isKindOfClass:[NSString class]] ? request[@"name"] :
+            ([request[@"path"] isKindOfClass:[NSString class]] ? request[@"path"] : @""),
+        [request[@"query"] isKindOfClass:[NSString class]] ? request[@"query"] : @""];
+    if ([self ez_toolStepIsRepeatedLoop:stepSignature]) {
+        if ([self ez_toolLoopGuardExhausted]) {
+            self.sendButton.enabled = YES;
+            [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
+            [self appendToChat:NSLocalizedString(
+                @".SystemToolLoopCheckpointSaved", nil)];
+            return;
+        }
+        [self ez_appendLocalFileResultToContext:
+            @"[Local file result — loop guard]\nThat exact request was already run and its result is in context above. Do not repeat it; use what you already have and move to the next incomplete step of the task.\n[End of local file result]"
+            summary:summary ?: @""];
+        [self saveActiveThread];
+        [self callChatCompletionsWithRetryCount:0];
         return;
     }
     self.localFileRoundCount += 1;
@@ -15480,6 +15579,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                     @"_localFileResult": @YES,
                     @"_localFileSummary": shown,
                 }];
+                [strongSelf ez_recordTaskCheckpointStep:shown];
                 [strongSelf saveActiveThread];
                 [strongSelf callChatCompletionsWithRetryCount:0];
                 return;
@@ -15493,6 +15593,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
             ? result[@"text"]
             : @"[Local file result — read_local_file: error]\nThe file could not be read.\n[End of local file result]";
         [strongSelf ez_appendLocalFileResultToContext:content summary:shown];
+        [strongSelf ez_recordTaskCheckpointStep:shown];
         [strongSelf saveActiveThread];
         [strongSelf callChatCompletionsWithRetryCount:0];
     }];
@@ -15520,12 +15621,25 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                           threadID:(NSString *)threadID {
     self.ez_toolRunActive = YES;
     [self ez_updateStopButtonVisibility];
-    if (self.convertRoundCount >= kEZChatConvertMaxRounds) {
-        self.sendButton.enabled = YES;
-        [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
-        [self appendToChat:[NSString stringWithFormat:
-            NSLocalizedString(@".SystemStoppedAfterLdFileConversion", nil),
-            (long)kEZChatConvertMaxRounds]];
+    // No step cap, same as local file steps: only a repeated
+    // identical conversion with no progress trips the loop guard.
+    NSString *stepSignature = [NSString stringWithFormat:@"convert:%@:%@",
+        [request[@"name"] isKindOfClass:[NSString class]] ? request[@"name"] :
+            ([request[@"path"] isKindOfClass:[NSString class]] ? request[@"path"] : @""),
+        [request[@"target_format"] isKindOfClass:[NSString class]] ? request[@"target_format"] : @""];
+    if ([self ez_toolStepIsRepeatedLoop:stepSignature]) {
+        if ([self ez_toolLoopGuardExhausted]) {
+            self.sendButton.enabled = YES;
+            [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
+            [self appendToChat:NSLocalizedString(
+                @".SystemToolLoopCheckpointSaved", nil)];
+            return;
+        }
+        [self ez_appendConvertResultToContext:
+            @"[File conversion result — loop guard]\nThat exact conversion was already run and its result is in context above. Do not repeat it; use what you already have and move to the next incomplete step of the task.\n[End of file conversion result]"
+            summary:summary ?: @""];
+        [self saveActiveThread];
+        [self callChatCompletionsWithRetryCount:0];
         return;
     }
     self.convertRoundCount += 1;
@@ -15580,6 +15694,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
             }
         }
         [strongSelf ez_appendConvertResultToContext:content summary:shown];
+        [strongSelf ez_recordTaskCheckpointStep:shown];
         [strongSelf saveActiveThread];
         [strongSelf callChatCompletionsWithRetryCount:0];
     }];
