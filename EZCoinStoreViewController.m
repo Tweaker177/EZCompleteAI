@@ -145,6 +145,8 @@
 
 static BOOL jsonBool(NSDictionary *json, NSString *key) {
 
+    if (![json isKindOfClass:[NSDictionary class]]) return NO;
+
     id value = json[key];
 
     return ([value isKindOfClass:[NSNumber class]] || [value isKindOfClass:[NSString class]])
@@ -153,6 +155,8 @@ static BOOL jsonBool(NSDictionary *json, NSString *key) {
 }
 
 static NSInteger jsonInteger(NSDictionary *json, NSString *key) {
+
+    if (![json isKindOfClass:[NSDictionary class]]) return 0;
 
     id value = json[key];
 
@@ -164,6 +168,8 @@ static NSInteger jsonInteger(NSDictionary *json, NSString *key) {
 // Returns the string value for key, or nil if the value is absent, null, or not a string.
 
 static NSString *jsonString(NSDictionary *json, NSString *key) {
+
+    if (![json isKindOfClass:[NSDictionary class]]) return nil;
 
     id value = json[key];
 
@@ -4750,7 +4756,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
             NSDictionary *json       = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
 
-            NSString     *approveURL = json[@"approve_url"];
+            NSString     *approveURL = jsonString(json, @"approve_url");
 
             if (!approveURL) {
 
@@ -4855,7 +4861,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
             NSDictionary *json       = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
 
-            NSString     *approveURL = json[@"approve_url"];
+            NSString     *approveURL = jsonString(json, @"approve_url");
 
             if (!approveURL) {
 
