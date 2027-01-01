@@ -287,10 +287,12 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 - (void)br_backgroundTapped:(UITapGestureRecognizer *)tap { if (!CGRectContainsPoint(self.cardView.frame, [tap locationInView:self.view])) { [self.textField resignFirstResponder]; [self.statusView resignFirstResponder]; } }
 @end
 
-// Full-screen player profile, opened by tapping a leaderboard row: big
-// picture, their status, and their numbers for the day and all time. All
-// data rides on the leaderboard row itself (br-slot-social enriches every
-// row), so opening it needs no extra request. Likes are the one exception:
+// Player profile as a page sheet over the game, opened by tapping a
+// leaderboard row or a lounge message's avatar: big picture, their
+// status, and their numbers for the day and all time. Leaderboard data
+// rides on the row itself (br-slot-social enriches every row), so that
+// opener needs no extra request; the chat opener fetches the same row
+// shape with the player_profile action. Likes are the one exception:
 // counts can move while the board sits open, so the profile re-reads like
 // state (and pack state, on your own profile) through the chat bar's
 // request path.
@@ -1338,6 +1340,13 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 @interface BRChatMessageCell : UITableViewCell
 @property (nonatomic, strong) UIImageView *avatarView;
 @property (nonatomic, strong) UILabel *initialLabel;
+// The message this cell currently shows, rewritten on every
+// cellForRow and cleared in prepareForReuse, so an avatar tap always
+// opens the player whose face is on screen -- never a previous row's.
+@property (nonatomic, copy) NSDictionary *message;
+// Set alongside message for tappable (non-house-host) rows; nil
+// disables the avatar tap. Receives the cell's current message.
+@property (nonatomic, copy) void (^avatarTapHandler)(NSDictionary *message);
 @property (nonatomic, strong) UILabel *nameLabel;
 @property (nonatomic, strong) UILabel *bodyLabel;
 @property (nonatomic, copy) NSString *avatarIdentity;
@@ -1378,6 +1387,15 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
         _initialLabel.layer.cornerRadius = 17;
         _initialLabel.hidden = YES;
         _initialLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        // Avatar tap opens that player's profile. Interaction starts
+        // off; cellForRow turns it on only for rows with a profile
+        // (never the house host). The initial label sits over the
+        // avatar, so it needs the same gesture for players with no
+        // photo yet.
+        _avatarView.userInteractionEnabled = NO;
+        [_avatarView addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(avatarTapped)]];
+        _initialLabel.userInteractionEnabled = NO;
+        [_initialLabel addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(avatarTapped)]];
         [self.contentView addSubview:_avatarView];
         [self.contentView addSubview:_initialLabel];
         [self.contentView addSubview:_nameLabel];
@@ -1402,8 +1420,13 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     }
     return self;
 }
+- (void)avatarTapped {
+    if (self.avatarTapHandler && self.message) self.avatarTapHandler(self.message);
+}
 - (void)prepareForReuse {
     [super prepareForReuse];
+    self.message = nil;
+    self.avatarTapHandler = nil;
     // Invalidate any in-flight avatar load so a stale completion can
     // never paint the previous row's face. The image itself is kept:
     // configure decides, and a row for the same player keeps its
@@ -1437,6 +1460,9 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
 @property (nonatomic, copy) NSString *profileAvatarURL;
 @property (nonatomic) NSInteger profileVipPoints;
 @property (nonatomic) BOOL profileVipPointsLoaded;
+// YES while a chat avatar tap's player_profile fetch is in flight, so
+// a double tap cannot stack two profile sheets.
+@property (nonatomic) BOOL openingPlayerProfile;
 @end
 
 @implementation BRSlotChatBar
@@ -2008,17 +2034,28 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
         [self editProfile];
     }];
 }
-- (void)leaderboardRowTapped:(UITapGestureRecognizer *)tap {
-    NSDictionary *row = objc_getAssociatedObject(tap.view, @"br_profileRow");
+// Presents a player profile from a leaderboard-shaped row (name,
+// avatar_url, status, user_id, plus the stat keys) as a page sheet
+// over whatever is on top -- the game with the lounge still expanded,
+// or the winners board when opened from there. Dismissing the sheet
+// (close button or swipe) returns to exactly that spot: same machine,
+// same spin state, nothing popped or reset.
+- (void)presentPlayerProfileForRow:(NSDictionary *)row {
     if (![row isKindOfClass:NSDictionary.class]) return;
+    UIViewController *presenter = self.hostViewController.presentedViewController ?: self.hostViewController;
+    if (!presenter || [presenter.presentedViewController isKindOfClass:BRSlotPlayerProfileController.class]) return;
     BRSlotPlayerProfileController *profile = [BRSlotPlayerProfileController new];
-    profile.modalPresentationStyle = UIModalPresentationFullScreen;
-    profile.playerName = BRChatString(row[@"name"]) ?: NSLocalizedString(@"BRSlot.Lounge.PlayerFallback", nil);
+    profile.modalPresentationStyle = UIModalPresentationPageSheet;
+    profile.sheetPresentationController.detents = @[[UISheetPresentationControllerDetent largeDetent]];
+    profile.sheetPresentationController.prefersGrabberVisible = YES;
+    NSString *name = BRChatString(row[@"name"]);
+    profile.playerName = name.length ? name : NSLocalizedString(@"BRSlot.Lounge.PlayerFallback", nil);
     profile.avatarURLString = BRChatString(row[@"avatar_url"]);
-    NSString *tappedAvatarURL = BRChatString(row[@"avatar_url"]);
-    if (tappedAvatarURL.length) {
-        UIImage *preloaded = BRChatCachedAvatar(tappedAvatarURL, 76);
-        if (preloaded) profile.avatarImage = preloaded;
+    if (profile.avatarURLString.length) {
+        // Leaderboard rows cache avatars at 76pt, chat rows at 34pt;
+        // either preload beats the placeholder glyph while the
+        // profile's own 280pt load sharpens it.
+        profile.avatarImage = BRChatCachedAvatar(profile.avatarURLString, 76) ?: BRChatCachedAvatar(profile.avatarURLString, 34);
     }
     profile.statusText = BRChatString(row[@"status"]);
     profile.stats = row;
@@ -2029,8 +2066,45 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
         if (!self) { if (completion) completion(nil, @""); return; }
         [self request:params completion:completion];
     };
-    UIViewController *presenter = self.hostViewController.presentedViewController ?: self.hostViewController;
-    if (presenter) [presenter presentViewController:profile animated:YES completion:nil];
+    [presenter presentViewController:profile animated:YES completion:nil];
+}
+- (void)leaderboardRowTapped:(UITapGestureRecognizer *)tap {
+    NSDictionary *row = objc_getAssociatedObject(tap.view, @"br_profileRow");
+    [self presentPlayerProfileForRow:row];
+}
+// Chat avatar tap: fetch the player's full profile row, then present
+// it over the game. House hosts have no profile and never reach here
+// (their cells carry no tap handler). If the fetch fails, the basic
+// profile still opens from what the message itself carries -- name,
+// avatar, and user id, which also keeps likes/comments working.
+- (void)openPlayerProfileForMessage:(NSDictionary *)message {
+    if (![message isKindOfClass:NSDictionary.class] || BRChatBool(message[@"is_house_host"])) return;
+    NSString *targetID = BRChatString(message[@"user_id"]);
+    if (!targetID.length || !self.hostViewController || self.openingPlayerProfile) return;
+    self.openingPlayerProfile = YES;
+    [self dismissComposerKeyboard];
+    NSMutableDictionary *fallback = [NSMutableDictionary dictionary];
+    fallback[@"user_id"] = targetID;
+    fallback[@"name"] = BRChatString(message[@"display_name"]) ?: NSLocalizedString(@"BRSlot.Lounge.PlayerFallback", nil);
+    NSString *avatarURL = BRChatString(message[@"avatar_url"]);
+    if (avatarURL.length) fallback[@"avatar_url"] = avatarURL;
+    __weak typeof(self) weakSelf = self;
+    [self request:@{ @"action": @"player_profile", @"target_id": targetID } completion:^(NSDictionary *json, NSString *error) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self) return;
+        self.openingPlayerProfile = NO;
+        NSDictionary *profile = [json[@"profile"] isKindOfClass:NSDictionary.class] ? json[@"profile"] : nil;
+        if (error.length || !profile) { [self presentPlayerProfileForRow:fallback]; return; }
+        // The fetched row overlays the message data, so a field the
+        // server leaves out (or nulls) still shows the name/avatar
+        // the player was tapped on.
+        NSMutableDictionary *row = [fallback mutableCopy];
+        for (NSString *key in profile) {
+            id value = profile[key];
+            if (value != NSNull.null) row[key] = value;
+        }
+        [self presentPlayerProfileForRow:row];
+    }];
 }
 - (void)populateLeaderboardSheet:(UIViewController *)sheet board:(NSDictionary *)board avatars:(NSDictionary<NSString *, UIImage *> *)avatars {
     UIView *waiting = objc_getAssociatedObject(sheet, @"br_waitingView");
@@ -2189,6 +2263,31 @@ static UIImage *BRChatCachedAvatar(NSString *url, CGFloat points) {
     cell.nameLabel.textColor = (mine || host || bigWin) ? [UIColor colorWithRed:1 green:.78 blue:.2 alpha:1] : UIColor.whiteColor;
     cell.nameLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack];
     cell.bodyLabel.text = bigWin ? @"" : (BRChatString(message[@"body"]) ?: @"");
+    // Avatar tap -> that player's profile sheet. Only real players
+    // are tappable: house hosts have no profile, and a message with
+    // no user_id has nobody to fetch. Big-win rows carry the winner's
+    // user_id, so their avatar taps through like any other player's.
+    // The handler reads the cell's current message at tap time, and
+    // both are rewritten here on every row, so reuse cannot open the
+    // wrong player.
+    BOOL avatarTappable = !host && BRChatString(message[@"user_id"]).length > 0;
+    cell.avatarView.userInteractionEnabled = avatarTappable;
+    cell.initialLabel.userInteractionEnabled = avatarTappable;
+    // One VoiceOver element for the pair: the avatar frame, labelled
+    // with the player's name (the initial label is its visual stand-in
+    // when there is no photo, not a second element).
+    cell.avatarView.isAccessibilityElement = avatarTappable;
+    cell.initialLabel.isAccessibilityElement = NO;
+    cell.avatarView.accessibilityLabel = avatarTappable ? displayName : nil;
+    cell.avatarView.accessibilityTraits = avatarTappable ? UIAccessibilityTraitButton : UIAccessibilityTraitNone;
+    if (avatarTappable) {
+        cell.message = message;
+        __weak typeof(self) weakSelf = self;
+        cell.avatarTapHandler = ^(NSDictionary *tappedMessage) { [weakSelf openPlayerProfileForMessage:tappedMessage]; };
+    } else {
+        cell.message = nil;
+        cell.avatarTapHandler = nil;
+    }
     // Avatar: same player as this cell last showed -> keep the image,
     // no reset. Known face -> cached image synchronously. Only a
     // genuinely new face starts from the placeholder, and its load
