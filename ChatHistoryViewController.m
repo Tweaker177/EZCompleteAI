@@ -233,9 +233,21 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
     // history and image metadata. Keep that filesystem/JSON work off the main
     // queue so the navigation drawer can slide in immediately.
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        NSArray<EZChatThread *> *loadedThreads = EZThreadList();
+        NSArray<EZChatThread *> *loadedThreads = @[];
+        @try {
+            loadedThreads = EZThreadList() ?: @[];
+        } @catch (NSException *exception) {
+            // An uncaught throw on this queue crashes the app the
+            // moment history opens; an empty list with a log line
+            // is recoverable, a crash is not.
+            EZLogf(EZLogLevelError, @"HISTORY",
+                   @"Thread list load failed: %@", exception.name);
+        }
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (generation != self.reloadGeneration) return;
+            if (generation != self.reloadGeneration) {
+                self.loadingThreads = NO;
+                return;
+            }
             self.allThreads = loadedThreads;
             self.loadingThreads = NO;
             [self applySearchFilter];

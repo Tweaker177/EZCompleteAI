@@ -2673,7 +2673,17 @@ NSArray<EZChatThread *> *EZThreadList(void) {
             if (!fileData) continue;
 
             NSString     *fallbackThreadID = _threadStemFromPath(fullPath);
-            EZChatThread *thread           = _EZThreadStubFromData(fileData, fallbackThreadID);
+            EZChatThread *thread           = nil;
+            @try {
+                thread = _EZThreadStubFromData(fileData, fallbackThreadID);
+            } @catch (NSException *exception) {
+                // One malformed thread file must never take down the
+                // whole history list; skip it and keep the rest.
+                EZLogf(EZLogLevelError, @"THREADS",
+                       @"Skipping unreadable thread file %@: %@",
+                       fileName, exception.name);
+                continue;
+            }
             BOOL titleIsDefault = !thread ||
                 [thread.title isEqualToString:NSLocalizedString(@"EZThread.NewConversation", nil)] ||
                 [thread.title isEqualToString:@"New Conversation"];
@@ -2687,8 +2697,26 @@ NSArray<EZChatThread *> *EZThreadList(void) {
                 // the stub title until the thread is opened and re-saved.
                 id parsedJSON = [NSJSONSerialization JSONObjectWithData:fileData options:0 error:nil];
                 if ([parsedJSON isKindOfClass:[NSDictionary class]]) {
-                    EZChatThread *full = [EZChatThread ez_fromDictionary:(NSDictionary *)parsedJSON
-                                                         fallbackThreadID:fallbackThreadID];
+                    // Strip attachment paths before the full parse:
+                    // ez_fromDictionary resolves every one through
+                    // EZAttachmentPath, and a missing UUID-named file
+                    // falls into a recursive Documents walk. A list
+                    // stub needs a title, never resolved paths, so
+                    // opening history must not pay that walk per
+                    // default-title thread.
+                    NSMutableDictionary *stripped = [(NSDictionary *)parsedJSON mutableCopy];
+                    [stripped removeObjectsForKeys:@[@"attachmentPaths", @"attachments",
+                                                     @"lastImageLocalPath", @"lastImagePath",
+                                                     @"lastVideoLocalPath", @"lastVideoPath"]];
+                    EZChatThread *full = nil;
+                    @try {
+                        full = [EZChatThread ez_fromDictionary:stripped
+                                              fallbackThreadID:fallbackThreadID];
+                    } @catch (NSException *exception) {
+                        EZLogf(EZLogLevelError, @"THREADS",
+                               @"Skipping unreadable thread file %@: %@",
+                               fileName, exception.name);
+                    }
                     if (full) {
                         full.chatContext = @[];
                         thread = full;
