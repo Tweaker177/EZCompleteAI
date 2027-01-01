@@ -18,6 +18,10 @@ NS_ASSUME_NONNULL_BEGIN
 + (UIImage *)imageForSymbol:(SOSymbol)symbol size:(CGSize)size;
 + (UIImage *)imageForSymbol:(SOSymbol)symbol size:(CGSize)size animated:(BOOL)animated;
 
+/// Transparent-background rocket cutout for the launch animation, so
+/// only the rocket flies and no tile square or blend trick is needed.
++ (nullable UIImage *)rocketCutoutImage;
+
 /// Short English name, e.g. "Rocket".
 + (NSString *)nameForSymbol:(SOSymbol)symbol;
 

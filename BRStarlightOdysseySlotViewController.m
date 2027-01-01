@@ -1890,7 +1890,7 @@ static NSArray<UIColor *> *SOLineColors(void) {
 /// win highlight lights, checked against the landed grid. Clones fly in
 /// an overlay above the board so nothing clips them on the way out, the
 /// originals hide while their clone is away (the tile background stays;
-/// screen blending drops the clone's dark square, web-style), and the
+/// the clone is a transparent-background cutout, so no square flies), and the
 /// whole thing is fire-and-forget — count-up, celebration and SPIN
 /// never wait on it,
 /// and a new spin, leaving, rotation or Reduce Motion cancels it flat.
@@ -2009,16 +2009,16 @@ static NSArray<UIColor *> *SOLineColors(void) {
         exhaust.layer.shadowRadius = 16;
         exhaust.layer.shadowOffset = CGSizeMake(0, 8);
         [rocket addSubview:exhaust];
-        UIImageView *body = [[UIImageView alloc] initWithImage:original.image ?:
+        // Transparent-background cutout: only the rocket flies, never
+        // its tile square. The cell's tile background and win highlight
+        // stay on the board — only the original glyph hides while its
+        // clone is away. The drawn symbol is the fallback if the
+        // bundled cutout is ever missing.
+        UIImageView *body = [[UIImageView alloc] initWithImage:
+            [BRStarlightOdysseyArt rocketCutoutImage] ?:
             [BRStarlightOdysseyArt imageForSymbol:SOSymbolRocket size:frame.size]];
         body.frame = rocket.bounds;
         body.contentMode = UIViewContentModeScaleAspectFit;
-        // Web parity: the tile art's dark square background drops out
-        // under screen blending (mix-blend-mode: screen on the web
-        // flyer), so only the rocket itself flies. The cell's tile
-        // background and win highlight stay on the board — only the
-        // original glyph hides while its clone is away.
-        body.layer.compositingFilter = @"screenBlendMode";
         [rocket addSubview:body];
         [overlay addSubview:rocket];
         original.hidden = YES;

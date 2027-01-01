@@ -536,6 +536,24 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
 
 @implementation BRStarlightOdysseyArt
 
++ (nullable UIImage *)rocketCutoutImage {
+    static UIImage *cutout;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        // Bundled at the Resources root (not PickerArt) so the jailbreak
+        // build, which strips PickerArt and downloads tile art, still
+        // carries the cutout. Base64 text because snapshot pushes are
+        // UTF-8 only; the PNG itself has a real alpha channel.
+        NSString *path = [NSBundle.mainBundle pathForResource:@"starlight-rocket-cutout.png" ofType:@"b64"];
+        NSData *encoded = path ? [NSData dataWithContentsOfFile:path] : nil;
+        NSData *raw = encoded.length
+            ? [[NSData alloc] initWithBase64EncodedData:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters]
+            : nil;
+        cutout = raw.length ? [UIImage imageWithData:raw] : nil;
+    });
+    return cutout;
+}
+
 + (NSString *)nameForSymbol:(SOSymbol)symbol {
     switch (symbol) {
         case SOSymbolRocket: return @"Rocket";
