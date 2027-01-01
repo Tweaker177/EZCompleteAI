@@ -290,6 +290,8 @@ static UIImage *SOExhaustFlameImage(void) {
 @property (nonatomic, strong) UIView *celebrationOverlay, *summaryOverlay, *pickOverlay;
 @property (nonatomic, strong) UIView *rocketLaunchOverlay;      // winning rockets in flight, above the board
 @property (nonatomic, strong) NSMutableArray<UIImageView *> *rocketLaunchHiddenCells;
+@property (nonatomic, strong) UIView *scatterFlightOverlay;     // bonus Warp Stars celebrating above the board
+@property (nonatomic, strong) NSMutableArray<UIImageView *> *scatterFlightHiddenCells;
 @property (nonatomic, strong) NSDictionary *result;
 // Card pick
 @property (nonatomic, strong) NSMutableArray<UIView *> *pickCards;      // by identity 0...2
@@ -320,6 +322,8 @@ static UIImage *SOExhaustFlameImage(void) {
     CGFloat _cellSize;
     NSUInteger _rocketLaunchGen;
     CGSize _rocketLaunchViewSize;
+    NSUInteger _scatterFlightGen;
+    CGSize _scatterFlightViewSize;
 }
 
 #pragma mark Lifecycle
@@ -471,6 +475,9 @@ static UIImage *SOExhaustFlameImage(void) {
     if (self.rocketLaunchOverlay && !CGSizeEqualToSize(self.view.bounds.size, _rocketLaunchViewSize)) {
         [self cancelRocketLaunchAnimated:NO];
     }
+    if (self.scatterFlightOverlay && !CGSizeEqualToSize(self.view.bounds.size, _scatterFlightViewSize)) {
+        [self cancelScatterFlightAnimated:NO];
+    }
     [self layoutReelsIfNeeded];
 }
 
@@ -522,6 +529,7 @@ static UIImage *SOExhaustFlameImage(void) {
     if (UIAccessibilityIsReduceMotionEnabled()) {
         [self stopSkyAnimations];
         [self cancelRocketLaunchAnimated:NO];
+        [self cancelScatterFlightAnimated:NO];
     }
 }
 
@@ -601,6 +609,7 @@ static UIImage *SOExhaustFlameImage(void) {
         [_winGIF reset];
         _epoch++;
         [self cancelRocketLaunchAnimated:NO];
+        [self cancelScatterFlightAnimated:NO];
         [self stopSkyAnimations];
         [self.audio shutdown];
         [self.chatBar stop];
@@ -1430,6 +1439,7 @@ static UIImage *SOExhaustFlameImage(void) {
 
     _winGen++;                   // cancel any win presentation still playing
     [self cancelRocketLaunchAnimated:NO];   // and any rockets still in flight
+    [self cancelScatterFlightAnimated:NO];  // and any celebrating Warp Stars
     _spinSettled = NO; _slamRespin = NO; self.result = nil;
     _winFromSet = NO;
     [BRSlotCelebration dismissCelebrationsInView:self.view];
@@ -2158,10 +2168,136 @@ static NSArray<UIColor *> *SOLineColors(void) {
     } completion:^(BOOL f) { [ring removeFromSuperview]; }];
 }
 
-/// 3 or 4 hats: banner and a short confetti burst. 5 hats: alarm, flashing
-/// light, shaking cabinet, swinging bells and a long confetti shower.
+/// The bonus Warp Stars themselves celebrate: each one grows and rises
+/// slowly out of its cell, stops and hangs there, spins twice around its
+/// vertical axis like a coin, and — once the bonus announcement has had
+/// its moment — shoots off the top of the screen. Returns when the
+/// announcement should appear; the flight is fire-and-forget from there,
+/// so settlement and free-spins entry keep their existing timing (the
+/// celebration wait in finishSpin already covers the whole sequence).
+/// Reduce Motion (or no resolvable cells) returns 0: banner right away,
+/// exactly as before.
+- (NSTimeInterval)launchScatterCelebration {
+    if (UIAccessibilityIsReduceMotionEnabled() || _leaving || !self.view.window) return 0;
+    if (self.reelViews.count != SO_REELS || _cellSize < 10) return 0;
+    NSMutableArray<NSNumber *> *cells = [NSMutableArray array];
+    for (NSInteger col = 0; col < SO_REELS; col++) {
+        for (NSInteger row = 0; row < SO_ROWS; row++) {
+            if (_grid[col][row] == SOSymbolHat) [cells addObject:@(col * SO_ROWS + row)];
+        }
+    }
+    if (cells.count < 3) return 0;
+    [self cancelScatterFlightAnimated:NO];
+    NSUInteger gen = ++_scatterFlightGen;
+    UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.userInteractionEnabled = NO;
+    // Under the announcement banner, over the board: the stars rise and
+    // spin in full view, then shoot out from behind the banner.
+    if (self.celebrationOverlay) [self.view insertSubview:overlay belowSubview:self.celebrationOverlay];
+    else [self.view addSubview:overlay];
+    self.scatterFlightOverlay = overlay;
+    _scatterFlightViewSize = self.view.bounds.size;
+    self.scatterFlightHiddenCells = [NSMutableArray array];
+
+    const NSTimeInterval rise = 0.95;       // grow + rise, slowly
+    const NSTimeInterval pause = 0.20;      // hang there a beat
+    const NSTimeInterval spin = 1.20;       // two turns around the Y axis
+    const NSTimeInterval announceAt = rise + pause + spin;
+    const NSTimeInterval shootAt = announceAt + 0.55;
+    const NSTimeInterval shoot = 0.50;
+    CGFloat s = _cellSize;
+    CGFloat midX = self.view.bounds.size.width / 2;
+    for (NSUInteger i = 0; i < cells.count; i++) {
+        NSInteger col = cells[i].integerValue / SO_ROWS;
+        NSInteger row = cells[i].integerValue % SO_ROWS;
+        UIImageView *original = self.stripCells[col][1 + row];
+        CGRect slot = [self.reelViews[col] convertRect:CGRectMake(0, row * s, s, s) toView:self.view];
+        CGRect frame = CGRectInset(slot, s * 0.05, s * 0.05);
+        // Container carries position and scale; the star inside carries
+        // the Y-axis turn, so the two transforms never fight.
+        UIView *carrier = [[UIView alloc] initWithFrame:frame];
+        carrier.userInteractionEnabled = NO;
+        UIImageView *star = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt imageForSymbol:SOSymbolHat size:frame.size]];
+        star.frame = carrier.bounds;
+        star.layer.shadowColor = SOC(0xFFD86B).CGColor;
+        star.layer.shadowOpacity = 1; star.layer.shadowRadius = 16; star.layer.shadowOffset = CGSizeZero;
+        // Perspective so the Y spin reads as a coin turning in space,
+        // not a flat squash.
+        CATransform3D perspective = CATransform3DIdentity;
+        perspective.m34 = -1.0 / 420.0;
+        star.layer.transform = perspective;
+        [carrier addSubview:star];
+        [overlay addSubview:carrier];
+        original.hidden = YES;
+        [self.scatterFlightHiddenCells addObject:original];
+
+        NSTimeInterval delay = MIN(i, (NSUInteger)4) * 0.06;   // slight stagger, one gesture
+        CGPoint home = carrier.center;
+        CGPoint risen = CGPointMake(home.x, home.y - s * 0.85);
+        // Grow and rise slowly, easing out into the hang.
+        [UIView animateWithDuration:rise delay:delay
+                            options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction
+                         animations:^{
+                             carrier.center = risen;
+                             carrier.transform = CGAffineTransformMakeScale(1.55, 1.55);
+                         } completion:nil];
+        // Stop, then two full turns around the vertical axis.
+        CABasicAnimation *turn = [CABasicAnimation animationWithKeyPath:@"transform.rotation.y"];
+        turn.fromValue = @0;
+        turn.toValue = @(M_PI * 4);            // a couple of times around
+        turn.duration = spin;
+        turn.beginTime = CACurrentMediaTime() + delay + rise + pause;
+        turn.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        turn.fillMode = kCAFillModeBackwards;
+        [star.layer addAnimation:turn forKey:@"soScatterYSpin"];
+        // Announcement lands, then the stars shoot off the top, fanning
+        // slightly outward from the middle of the screen as they go.
+        CGFloat fan = (home.x - midX) * 0.35;
+        CGPoint exit = CGPointMake(risen.x + fan, -frame.size.height * 1.6);
+        [UIView animateWithDuration:shoot delay:shootAt + delay
+                            options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionAllowUserInteraction
+                         animations:^{
+                             carrier.center = exit;
+                             carrier.transform = CGAffineTransformMakeScale(1.15, 1.15);
+                             carrier.alpha = 0.15;
+                         } completion:nil];
+    }
+    // Once they are gone the board quietly gets its stars back.
+    __weak typeof(self) weakSelf = self;
+    [self after:shootAt + shoot + 0.35 do:^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || gen != strongSelf->_scatterFlightGen) return;
+        [strongSelf cancelScatterFlightAnimated:YES];
+    }];
+    return announceAt;
+}
+
+/// Ends any Warp Star flight now: overlay goes away and the original
+/// cells come back — faded in after a natural flight, instantly when a
+/// spin, rotation, leaving or Reduce Motion cuts it.
+- (void)cancelScatterFlightAnimated:(BOOL)animated {
+    _scatterFlightGen++;
+    [self.scatterFlightOverlay removeFromSuperview];
+    self.scatterFlightOverlay = nil;
+    for (UIImageView *cell in self.scatterFlightHiddenCells) {
+        if (animated) {
+            cell.alpha = 0;
+            cell.hidden = NO;
+            [UIView animateWithDuration:0.3 animations:^{ cell.alpha = 1; }];
+        } else {
+            cell.alpha = 1;
+            cell.hidden = NO;
+        }
+    }
+    self.scatterFlightHiddenCells = nil;
+}
+
+/// 3 or 4 hats: the stars grow, rise, spin and shoot off around the
+/// banner and a short confetti burst. 5 hats: alarm, flashing light,
+/// shaking cabinet, swinging bells and a long confetti shower.
 - (void)celebrateHats:(NSInteger)hats {
-    NSTimeInterval duration = hats >= 5 ? 5.4 : hats == 4 ? 3.8 : 3.2;
+    NSTimeInterval duration = hats >= 5 ? 5.6 : hats == 4 ? 4.3 : 3.9;
     NSTimeInterval end = CACurrentMediaTime() + duration;
     if (end < _celebrationEnd - 0.2) return;           // already celebrating something bigger
     _celebrationEnd = end;
@@ -2177,70 +2313,77 @@ static NSArray<UIColor *> *SOLineColors(void) {
     self.celebrationOverlay = overlay;
     CGFloat width = overlay.bounds.size.width;
 
-    UILabel *main = [UILabel new];
-    main.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.Hats", NSLocalizedString(@"BRStarlightOdysseySlot.LdWarpStars", nil)), (long)hats];
-    main.font = [UIFont systemFontOfSize:hats >= 5 ? 40 : 34 weight:UIFontWeightBlack];
-    main.textColor = SOC(0xFFE48F);
-    main.textAlignment = NSTextAlignmentCenter;
-    main.layer.shadowColor = SOC(0xD4161E).CGColor;
-    main.layer.shadowOpacity = 1; main.layer.shadowRadius = 8; main.layer.shadowOffset = CGSizeZero;
-    main.frame = CGRectMake(0, 0, width, 50);
-    UILabel *sub = [UILabel new];
-    sub.text = SOLoc(@"BRSlot.SO.HatsSub", NSLocalizedString(@"BRStarlightOdysseySlot.WarpDriveFreeSpinsUnlocked", nil));
-    sub.font = [UIFont systemFontOfSize:15 weight:UIFontWeightHeavy];
-    sub.textColor = UIColor.whiteColor;
-    sub.textAlignment = NSTextAlignmentCenter;
-    sub.frame = CGRectMake(0, 48, width, 22);
-    UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 76)];
-    banner.backgroundColor = [SOC(0x17174A) colorWithAlphaComponent:.9];
-    banner.center = CGPointMake(width / 2, CGRectGetMidY([self.machine convertRect:self.machine.bounds toView:self.view]));
-    [banner addSubview:main]; [banner addSubview:sub];
-    [overlay addSubview:banner];
-    banner.transform = CGAffineTransformMakeScale(0.3, 0.3);
-    banner.alpha = 0;
-    [UIView animateWithDuration:0.45 delay:0 usingSpringWithDamping:0.55 initialSpringVelocity:0.8 options:0 animations:^{
-        banner.transform = CGAffineTransformIdentity; banner.alpha = 1;
-    } completion:^(BOOL f) {
-        [UIView animateWithDuration:0.35 delay:0 options:UIViewAnimationOptionRepeat | UIViewAnimationOptionAutoreverse | UIViewAnimationOptionAllowUserInteraction animations:^{
-            banner.transform = CGAffineTransformMakeScale(1.05, 1.05);
-        } completion:nil];
-    }];
+    // The stars go first — grow, rise, hang, spin — and the bonus
+    // announcement lands as they finish turning, before they shoot off.
+    NSTimeInterval announceAt = [self launchScatterCelebration];
+    __weak typeof(self) weakSelf = self;
+    [self after:announceAt do:^{
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || self.celebrationOverlay != overlay) return;
+        UILabel *main = [UILabel new];
+        main.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.Hats", NSLocalizedString(@"BRStarlightOdysseySlot.LdWarpStars", nil)), (long)hats];
+        main.font = [UIFont systemFontOfSize:hats >= 5 ? 40 : 34 weight:UIFontWeightBlack];
+        main.textColor = SOC(0xFFE48F);
+        main.textAlignment = NSTextAlignmentCenter;
+        main.layer.shadowColor = SOC(0xD4161E).CGColor;
+        main.layer.shadowOpacity = 1; main.layer.shadowRadius = 8; main.layer.shadowOffset = CGSizeZero;
+        main.frame = CGRectMake(0, 0, width, 50);
+        UILabel *sub = [UILabel new];
+        sub.text = SOLoc(@"BRSlot.SO.HatsSub", NSLocalizedString(@"BRStarlightOdysseySlot.WarpDriveFreeSpinsUnlocked", nil));
+        sub.font = [UIFont systemFontOfSize:15 weight:UIFontWeightHeavy];
+        sub.textColor = UIColor.whiteColor;
+        sub.textAlignment = NSTextAlignmentCenter;
+        sub.frame = CGRectMake(0, 48, width, 22);
+        UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 76)];
+        banner.backgroundColor = [SOC(0x17174A) colorWithAlphaComponent:.9];
+        banner.center = CGPointMake(width / 2, CGRectGetMidY([self.machine convertRect:self.machine.bounds toView:self.view]));
+        [banner addSubview:main]; [banner addSubview:sub];
+        [overlay addSubview:banner];
+        banner.transform = CGAffineTransformMakeScale(0.3, 0.3);
+        banner.alpha = 0;
+        [UIView animateWithDuration:0.45 delay:0 usingSpringWithDamping:0.55 initialSpringVelocity:0.8 options:0 animations:^{
+            banner.transform = CGAffineTransformIdentity; banner.alpha = 1;
+        } completion:^(BOOL f) {
+            [UIView animateWithDuration:0.35 delay:0 options:UIViewAnimationOptionRepeat | UIViewAnimationOptionAutoreverse | UIViewAnimationOptionAllowUserInteraction animations:^{
+                banner.transform = CGAffineTransformMakeScale(1.05, 1.05);
+            } completion:nil];
+        }];
 
-    if (hats >= 5) {
-        UIView *flash = [[UIView alloc] initWithFrame:overlay.bounds];
-        flash.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        flash.alpha = 0.3;
-        flash.backgroundColor = SOC(0xFF2A2A);
-        [overlay insertSubview:flash atIndex:0];
-        CABasicAnimation *strobe = [CABasicAnimation animationWithKeyPath:@"backgroundColor"];
-        strobe.fromValue = (id)SOC(0xFF2A2A).CGColor; strobe.toValue = (id)SOC(0xFFC83A).CGColor;
-        strobe.duration = 0.18; strobe.autoreverses = YES; strobe.repeatCount = HUGE_VALF;
-        [flash.layer addAnimation:strobe forKey:@"gmStrobe"];
+        if (hats >= 5) {
+            UIView *flash = [[UIView alloc] initWithFrame:overlay.bounds];
+            flash.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+            flash.alpha = 0.3;
+            flash.backgroundColor = SOC(0xFF2A2A);
+            [overlay insertSubview:flash atIndex:0];
+            CABasicAnimation *strobe = [CABasicAnimation animationWithKeyPath:@"backgroundColor"];
+            strobe.fromValue = (id)SOC(0xFF2A2A).CGColor; strobe.toValue = (id)SOC(0xFFC83A).CGColor;
+            strobe.duration = 0.18; strobe.autoreverses = YES; strobe.repeatCount = HUGE_VALF;
+            [flash.layer addAnimation:strobe forKey:@"gmStrobe"];
 
-        CABasicAnimation *shake = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
-        shake.fromValue = @-5; shake.toValue = @5; shake.duration = 0.05; shake.autoreverses = YES; shake.repeatCount = HUGE_VALF;
-        [self.machine.layer addAnimation:shake forKey:@"gmShake"];
-        [self after:duration do:^{ [self.machine.layer removeAnimationForKey:@"gmShake"]; }];
+            CABasicAnimation *shake = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
+            shake.fromValue = @-5; shake.toValue = @5; shake.duration = 0.05; shake.autoreverses = YES; shake.repeatCount = HUGE_VALF;
+            [self.machine.layer addAnimation:shake forKey:@"gmShake"];
+            [self after:duration do:^{ [self.machine.layer removeAnimationForKey:@"gmShake"]; }];
 
-        CGFloat top = self.view.safeAreaInsets.top + 6;
-        NSArray<NSNumber *> *xs = @[@(28), @(width - 28), @(width * 0.3), @(width * 0.7)];
-        for (NSUInteger i = 0; i < xs.count; i++) {
-            UILabel *bell = [UILabel new];
-            bell.text = @"⭐";
-            bell.font = [UIFont systemFontOfSize:i < 2 ? 46 : 38];
-            [bell sizeToFit];
-            bell.layer.anchorPoint = CGPointMake(0.5, 0);
-            bell.center = CGPointMake(xs[i].doubleValue, top + (i < 2 ? 0 : 8));
-            [overlay addSubview:bell];
-            CABasicAnimation *swing = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
-            swing.fromValue = @-0.5; swing.toValue = @0.5; swing.duration = 0.2 + 0.03 * i; swing.autoreverses = YES; swing.repeatCount = HUGE_VALF;
-            [bell.layer addAnimation:swing forKey:@"gmSwing"];
+            CGFloat top = self.view.safeAreaInsets.top + 6;
+            NSArray<NSNumber *> *xs = @[@(28), @(width - 28), @(width * 0.3), @(width * 0.7)];
+            for (NSUInteger i = 0; i < xs.count; i++) {
+                UILabel *bell = [UILabel new];
+                bell.text = @"⭐";
+                bell.font = [UIFont systemFontOfSize:i < 2 ? 46 : 38];
+                [bell sizeToFit];
+                bell.layer.anchorPoint = CGPointMake(0.5, 0);
+                bell.center = CGPointMake(xs[i].doubleValue, top + (i < 2 ? 0 : 8));
+                [overlay addSubview:bell];
+                CABasicAnimation *swing = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+                swing.fromValue = @-0.5; swing.toValue = @0.5; swing.duration = 0.2 + 0.03 * i; swing.autoreverses = YES; swing.repeatCount = HUGE_VALF;
+                [bell.layer addAnimation:swing forKey:@"gmSwing"];
+            }
+            [self startConfettiIn:overlay duration:4.2 intensity:1.0];
+        } else {
+            [self startConfettiIn:overlay duration:1.6 intensity:0.5];
         }
-        [self startConfettiIn:overlay duration:4.2 intensity:1.0];
-    } else {
-        [self startConfettiIn:overlay duration:1.6 intensity:0.5];
-    }
-
+    }];
     [self after:duration do:^{
         [UIView animateWithDuration:0.35 animations:^{ overlay.alpha = 0; } completion:^(BOOL f) { [overlay removeFromSuperview]; }];
     }];
