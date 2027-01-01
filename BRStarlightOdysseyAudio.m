@@ -525,6 +525,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 @interface BRStarlightOdysseyAudio () <AVAudioPlayerDelegate>
 @property (nonatomic, strong) AVAudioEngine *engine;
 @property (nonatomic, strong) AVAudioPlayer *shuttlePlayer;
+@property (nonatomic, strong) AVAudioPlayer *themePlayer;   // supplied music, loops
 @property (nonatomic, strong) AVAudioFormat *format;
 @property (nonatomic, strong) NSArray<AVAudioPlayerNode *> *voices;
 @property (nonatomic, strong) AVAudioPlayerNode *themeNode, *rollNode;
@@ -533,6 +534,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 @property (nonatomic) BOOL rocketLaunchDucking, rocketLaunchPausedByBackground;
 @property (nonatomic) NSUInteger rocketLaunchGeneration;
 - (void)applyThemeVolume;
+- (AVAudioPlayer *)suppliedPlayerForBaseName:(NSString *)baseName parts:(NSInteger)parts;
 - (void)scheduleRocketLaunchEndCheck;
 @property (nonatomic) NSInteger voiceCursor;
 @property (nonatomic) BOOL ready, preparing, themeWanted, themeBonus, ducked, themePausedByBackground, shuttleDucking, shuttlePausedByBackground;
@@ -648,6 +650,8 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [self.shuttlePlayer stop];
     self.shuttlePlayer = nil;
+    [self.themePlayer stop];
+    self.themePlayer = nil;
     self.shuttleDucking = NO; self.shuttlePausedByBackground = NO;
     [self.themeNode stop]; [self.rollNode stop];
     self.moonHitGeneration++;
@@ -709,13 +713,19 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
         self.satellitePlayer.volume = 1.0;
         self.satelliteDucking = NO; self.satellitePausedByBackground = NO;
     }
-    if (muted) [self applyThemeVolume];
+    // The supplied music loops through its own AVAudioPlayer, outside
+    // the engine mixer, so mute pauses it and unmute resumes it in place.
+    if (muted) [self.themePlayer pause];
+    else if (self.themeWanted && self.themePlayer && !self.themePausedByBackground) [self.themePlayer play];
+    [self applyThemeVolume];
 }
 
 /// The theme sits at 0.3, ducked to 0.1 while the drum roll builds or
 /// any supplied recording (shuttle, rocket, moon, satellite) plays.
 - (void)applyThemeVolume {
-    self.themeNode.volume = (self.ducked || self.shuttleDucking || self.rocketLaunchDucking || self.moonHitDucking || self.moonShortDucking || self.satelliteDucking) ? 0.1 : 0.3;
+    float volume = (self.ducked || self.shuttleDucking || self.rocketLaunchDucking || self.moonHitDucking || self.moonShortDucking || self.satelliteDucking) ? 0.1f : 0.3f;
+    self.themeNode.volume = volume;
+    self.themePlayer.volume = volume;
 }
 
 - (void)playName:(NSString *)name volume:(float)volume {
@@ -729,17 +739,40 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 
 #pragma mark Music
 
+// The Starlight music is the supplied recording (so_theme.mp3, base64
+// parts in Resources/sounds, exactly as sent — untrimmed, original pitch
+// and level), looping through its own AVAudioPlayer at the theme volume
+// with the same ducking as before. Normal and bonus play the same track,
+// so entering the bonus never restarts it. The synthesized loop remains
+// only as a fallback if the parts are ever missing or undecodable.
+- (AVAudioPlayer *)themePlayerLoaded {
+    if (self.themePlayer) return self.themePlayer;
+    AVAudioPlayer *player = [self suppliedPlayerForBaseName:@"so_theme.mp3" parts:21];
+    if (!player) return nil;
+    player.numberOfLoops = -1;
+    self.themePlayer = player;
+    return player;
+}
+
 - (void)startThemeBonus:(BOOL)bonus {
     self.themeWanted = YES; self.themeBonus = bonus;
+    if (!self.ready) return;
+    AVAudioPlayer *player = [self themePlayerLoaded];
+    if (player) {
+        [self.themeNode stop];
+        [self applyThemeVolume];
+        if (!self.muted && !player.isPlaying) [player play];
+        return;
+    }
     AVAudioPCMBuffer *buffer = self.buffers[bonus ? @"bonusTheme" : @"theme"];
-    if (!self.ready || !buffer || !self.engine.isRunning) return;
+    if (!buffer || !self.engine.isRunning) return;
     [self.themeNode stop];
     [self applyThemeVolume];
     [self.themeNode scheduleBuffer:buffer atTime:nil options:AVAudioPlayerNodeBufferLoops completionHandler:nil];
     [self.themeNode play];
 }
 
-- (void)stopTheme { self.themeWanted = NO; [self.themeNode stop]; }
+- (void)stopTheme { self.themeWanted = NO; [self.themeNode stop]; [self.themePlayer stop]; }
 // The app's audio background mode (kept for music) would otherwise keep
 // the slot theme looping on the lock screen. Pause the loops when the app
 // backgrounds, and resume the theme on return if it is still wanted.
@@ -750,6 +783,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     if (self.rocketLaunchPausedByBackground) [self.rocketLaunchPlayer pause];
     self.themePausedByBackground = self.themeWanted;
     [self.themeNode pause];
+    [self.themePlayer pause];
     [self.rollNode pause];
     // The moon hit pauses with the theme instead of playing on over the
     // lock screen, and picks up where it left off on return.
@@ -776,7 +810,10 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
         }
     }
     self.rocketLaunchPausedByBackground = NO;
-    if (self.themePausedByBackground && self.themeWanted && !self.muted) [self.themeNode play];
+    if (self.themePausedByBackground && self.themeWanted && !self.muted) {
+        if (self.themePlayer) [self.themePlayer play];
+        else [self.themeNode play];
+    }
     self.themePausedByBackground = NO;
     if (self.moonHitPausedByBackground) {
         if (!self.muted && [self.moonHitPlayer play]) {
