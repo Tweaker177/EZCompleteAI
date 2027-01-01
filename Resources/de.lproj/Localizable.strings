@@ -3079,7 +3079,8 @@
 "EZMusicVideo.Making" = "[System: Musikvideo wird erstellt…]";
 "EZMusicVideo.Ready" = "[System: Musikvideo fertig — in deiner Galerie gespeichert]";
 "EZMusicVideo.Failed" = "[System: Musikvideo konnte nicht erstellt werden: %@]";
-"EZMusicVideo.NoImages" = "Ich konnte diese Bilder für das Musikvideo nicht finden. Hänge Bilder an oder wähle aus der Galerie und frage erneut.";
+"EZMusicVideo.NoImages" = "Ich konnte keine Bilder für das Musikvideo finden oder erstellen. Frage erneut, dann erstelle ich die Szenen.";
+"EZMusicVideo.ReferenceMissing" = "Ich habe deine gespeicherten Galeriefotos durchsucht, aber kein Referenzfoto von dir gefunden, und diese Szenen brauchen dein genaues Aussehen. Hänge ein Foto von dir an oder nenne mir seinen Dateinamen in der Galerie, dann erstelle ich es.";
 "EZMusicVideo.NoAudio" = "Keine verwendbare Audiospur angehängt oder gefunden. Hänge eine Audiodatei an, wähle einen Song aus deiner Bibliothek oder lass die Musik generieren.";
 "EZMusicVideo.GeneratingMusic" = "[System: Musik für dein Video wird generiert (ca. %ld Münzen)…]";
 "EZMusicVideo.GeneratingImages" = "[System: %ld animierte Szenen für dein Video werden erstellt…]";
