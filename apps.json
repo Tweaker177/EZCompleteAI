@@ -38,6 +38,16 @@
       ],
       "versions": [
         {
+          "version": "7.2.73",
+          "buildVersion": "7.2.73",
+          "date": "2027-01-01",
+          "localizedDescription": "## What's Changed\n* Starlight: trim satellite radio by match count by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/934\n* Fix gallery crash when thumbnails finish after switching to Folders by @Tweaker177 in https://github.com/Tweaker177/EZCompleteAI/pull/936\n\n\n**Full Changelog**: https://github.com/Tweaker177/EZCompleteAI/compare/7.2.72...7.2.73",
+          "downloadURL": "https://github.com/Tweaker177/EZCompleteAI/releases/download/7.2.73/EZCompleteUI-7.2.73-release.ipa",
+          "size": 13381836,
+          "sha256": "3de72ce4e4389614f84cc202d36ed6463d76f2b4e8c3a2bc00a2b2aefba9d93a",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "7.2.72",
           "buildVersion": "7.2.72",
           "date": "2026-12-31",
