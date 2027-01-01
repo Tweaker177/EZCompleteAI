@@ -634,7 +634,7 @@ static UIView *PPCardBackdrop(UIView *host) {
         reel.layer.borderColor = [PPGold() colorWithAlphaComponent:.6].CGColor;
         PPGradientView *paper = [[PPGradientView alloc] initWithFrame:CGRectZero];
         paper.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        paper.gradientLayer.colors = @[(id)PPC(0xFFF8E7).CGColor, (id)PPC(0xF1DFB5).CGColor];
+        paper.gradientLayer.colors = @[(id)UIColor.blackColor.CGColor, (id)UIColor.blackColor.CGColor];   // black tile ground matches the symbol art outer edge
         [reel addSubview:paper];
         UIView *strip = [UIView new];
         [reel addSubview:strip];
