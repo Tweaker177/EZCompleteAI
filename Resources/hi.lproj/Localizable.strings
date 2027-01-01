@@ -1248,6 +1248,7 @@
 "EZRewards.LdGivingLikePack" = "%ld देने वाला लाइक पैक%@";
 "EZRewards.LdReceivingLikePack" = "%ld पाने वाला लाइक पैक%@";
 "EZRewards.ForLdMin" = "%2$ld मिनट के लिए %1$@";
+"EZRewards.ForLdMinCount" = "%2$ld मिनट के लिए %1$@ ×%3$ld";
 "EZRewards.CongratsDoubleDrops" = "बधाई हो!  डबल ड्रॉप्स!";
 "EZRewards.Congrats" = "बधाई हो!";
 "EZRewards.YouVeFoundLd" = "आपको %ld %@ मिले।";
@@ -2344,6 +2345,7 @@
 "EZRewards.Tasks" = "कार्य";
 "EZRewards.Give10Likes" = "10 लाइक दें";
 "EZRewards.WinOver50000" = "50,000 से अधिक सिक्के जीतें";
+"EZRewards.Wager100000" = "कुल 100,000 सिक्कों का दांव लगाएँ";
 "EZShareTrim.TrimClip" = "क्लिप ट्रिम करें";
 "EZShareTrim.CouldnTTrimClip" = "क्लिप ट्रिम नहीं हो सकी";
 "EZShareTrim.ThatClipSAudioCouldNot" = "उस क्लिप का ऑडियो नहीं पढ़ा जा सका।";

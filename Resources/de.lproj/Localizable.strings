@@ -1248,6 +1248,7 @@
 "EZRewards.LdGivingLikePack" = "%ld Like-Paket zum Verschenken%@";
 "EZRewards.LdReceivingLikePack" = "%ld Like-Paket zum Erhalten%@";
 "EZRewards.ForLdMin" = "%@ für %ld Min.";
+"EZRewards.ForLdMinCount" = "%1$@ für %2$ld Min. ×%3$ld";
 "EZRewards.CongratsDoubleDrops" = "Glückwunsch!  Doppelte Drops!";
 "EZRewards.Congrats" = "Glückwunsch!";
 "EZRewards.YouVeFoundLd" = "Du hast %ld %@ gefunden.";
@@ -2344,6 +2345,7 @@
 "EZRewards.Tasks" = "AUFGABEN";
 "EZRewards.Give10Likes" = "Vergib 10 Likes";
 "EZRewards.WinOver50000" = "Gewinne über 50.000 Münzen";
+"EZRewards.Wager100000" = "Setze insgesamt 100.000 Münzen";
 "EZShareTrim.TrimClip" = "Clip trimmen";
 "EZShareTrim.CouldnTTrimClip" = "Clip konnte nicht getrimmt werden";
 "EZShareTrim.ThatClipSAudioCouldNot" = "Das Audio dieses Clips konnte nicht gelesen werden.";

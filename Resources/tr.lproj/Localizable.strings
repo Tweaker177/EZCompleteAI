@@ -1263,6 +1263,7 @@
 "EZRewards.LdGivingLikePack" = "%ld verme beğeni paketi%@";
 "EZRewards.LdReceivingLikePack" = "%ld alma beğeni paketi%@";
 "EZRewards.ForLdMin" = "%@ / %ld dk.";
+"EZRewards.ForLdMinCount" = "%1$@ / %2$ld dk. ×%3$ld";
 "EZRewards.CongratsDoubleDrops" = "Tebrikler!  Çift Drop!";
 "EZRewards.Congrats" = "Tebrikler!";
 "EZRewards.YouVeFoundLd" = "%ld %@ buldun.";
@@ -2359,6 +2360,7 @@
 "EZRewards.Tasks" = "GÖREVLER";
 "EZRewards.Give10Likes" = "10 beğeni ver";
 "EZRewards.WinOver50000" = "50.000’den fazla jeton kazan";
+"EZRewards.Wager100000" = "Toplamda 100.000 jetonluk bahis yap";
 "EZShareTrim.TrimClip" = "Klibi Kırp";
 "EZShareTrim.CouldnTTrimClip" = "Klip kırpılamadı";
 "EZShareTrim.ThatClipSAudioCouldNot" = "Bu klibin sesi okunamadı.";

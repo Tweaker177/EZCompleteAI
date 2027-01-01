@@ -1263,6 +1263,7 @@
 "EZRewards.LdGivingLikePack" = "%ld paket like untuk memberi%@";
 "EZRewards.LdReceivingLikePack" = "%ld paket like untuk menerima%@";
 "EZRewards.ForLdMin" = "%@ selama %ld mnt";
+"EZRewards.ForLdMinCount" = "%1$@ selama %2$ld mnt ×%3$ld";
 "EZRewards.CongratsDoubleDrops" = "Selamat!  Double Drops!";
 "EZRewards.Congrats" = "Selamat!";
 "EZRewards.YouVeFoundLd" = "Kamu menemukan %ld %@.";
@@ -2359,6 +2360,7 @@
 "EZRewards.Tasks" = "TUGAS";
 "EZRewards.Give10Likes" = "Berikan 10 suka";
 "EZRewards.WinOver50000" = "Menangkan lebih dari 50.000 koin";
+"EZRewards.Wager100000" = "Pasang taruhan total 100.000 koin";
 "EZShareTrim.TrimClip" = "Potong Klip";
 "EZShareTrim.CouldnTTrimClip" = "Tidak dapat memotong klip";
 "EZShareTrim.ThatClipSAudioCouldNot" = "Audio klip itu tidak dapat dibaca.";

@@ -1248,6 +1248,7 @@
 "EZRewards.LdGivingLikePack" = "%ld gói lượt thích để tặng%@";
 "EZRewards.LdReceivingLikePack" = "%ld gói lượt thích để nhận%@";
 "EZRewards.ForLdMin" = "%@ trong %ld phút";
+"EZRewards.ForLdMinCount" = "%1$@ trong %2$ld phút ×%3$ld";
 "EZRewards.CongratsDoubleDrops" = "Chúc mừng!  Rơi gấp đôi!";
 "EZRewards.Congrats" = "Chúc mừng!";
 "EZRewards.YouVeFoundLd" = "Bạn đã tìm thấy %ld %@.";
@@ -2344,6 +2345,7 @@
 "EZRewards.Tasks" = "NHIỆM VỤ";
 "EZRewards.Give10Likes" = "Thả 10 lượt thích";
 "EZRewards.WinOver50000" = "Thắng hơn 50.000 xu";
+"EZRewards.Wager100000" = "Đặt cược tổng cộng 100.000 xu";
 "EZShareTrim.TrimClip" = "Cắt clip";
 "EZShareTrim.CouldnTTrimClip" = "Không thể cắt clip";
 "EZShareTrim.ThatClipSAudioCouldNot" = "Không thể đọc âm thanh của clip đó.";

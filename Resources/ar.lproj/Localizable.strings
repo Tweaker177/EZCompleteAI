@@ -1248,6 +1248,7 @@
 "EZRewards.LdGivingLikePack" = "%ld حزمة إعجاب للإعطاء%@";
 "EZRewards.LdReceivingLikePack" = "%ld حزمة إعجاب للتلقي%@";
 "EZRewards.ForLdMin" = "%@ لمدة %ld دقيقة";
+"EZRewards.ForLdMinCount" = "%1$@ لمدة %2$ld دقيقة ×%3$ld";
 "EZRewards.CongratsDoubleDrops" = "مبروك!  قطرات مضاعفة!";
 "EZRewards.Congrats" = "مبروك!";
 "EZRewards.YouVeFoundLd" = "لقد وجدت %ld %@.";
@@ -2344,6 +2345,7 @@
 "EZRewards.Tasks" = "المهام";
 "EZRewards.Give10Likes" = "امنح 10 إعجابات";
 "EZRewards.WinOver50000" = "اربح أكثر من 50,000 عملة";
+"EZRewards.Wager100000" = "راهن بما مجموعه 100,000 عملة";
 "EZShareTrim.TrimClip" = "قص المقطع";
 "EZShareTrim.CouldnTTrimClip" = "تعذر قص المقطع";
 "EZShareTrim.ThatClipSAudioCouldNot" = "تعذرت قراءة صوت ذلك المقطع.";
