@@ -560,7 +560,7 @@ static NSString *const kEZHasEverPurchasedAccountKey =
 
 // ── Balance refresh ───────────────────────────────────────────────────────────
 
-- (void)refreshBalanceWithCompletion:(void(^)(NSInteger balance))completion {
+- (void)refreshBalanceWithCompletion:(void(^ _Nullable)(NSInteger balance))completion {
     [self postEntitlementBody:@{@"action": @"check_balance"}
                    completion:^(NSDictionary *json, NSError *error) {
         if (error) {
