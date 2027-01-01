@@ -3081,6 +3081,7 @@
 "EZMusicVideo.Failed" = "[系统：无法制作音乐视频：%@]";
 "EZMusicVideo.NoImages" = "找不到也无法生成音乐视频所需的图片。再试一次，我会生成场景。";
 "EZMusicVideo.ReferenceMissing" = "我搜索了你保存的图库照片，但没找到你的参考照片，而这些场景需要你的准确容貌。请附加一张你的照片，或告诉我它在图库中的文件名，我就来制作。";
+".SystemToolLoopCheckpointSaved" = "[系统：同一步骤不断重复，我已停止该循环。你的进度已保存——说“继续”，我会从停下的地方接着做。]";
 "EZMusicVideo.NoAudio" = "没有附加或找到可用的音轨。请附加音频文件、从音乐库选择歌曲，或让我生成音乐。";
 "EZMusicVideo.GeneratingMusic" = "[系统：正在为视频生成音乐（约 %ld 币）…]";
 "EZMusicVideo.GeneratingImages" = "[System: 正在为你的视频生成 %ld 个动画场景…]";
