@@ -854,6 +854,7 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
 @property (nonatomic, copy, nullable) void (^onToggleFavorite)(NSString *entryID);
 @property (nonatomic, copy, nullable) void (^onRename)(NSString *entryID);
 @property (nonatomic, copy, nullable) void (^onShare)(NSString *entryID);
+@property (nonatomic, copy, nullable) void (^onRemix)(NSDictionary *entry);
 /// Re-reads the current song and playback state. The owner calls this
 /// after changing state the screen shows (for example the favorite heart).
 - (void)refresh;
@@ -1411,64 +1412,15 @@ static NSDate *EZMusicDateFromServerString(NSString *serverString) {
     [self presentViewController:navigation animated:YES completion:nil];
 }
 
-/// Starts a normal song generation seeded from the current track:
-/// its own prompt when the entry carries one (the player's own
-/// songs), otherwise a remix brief built from the title and artist
-/// credit; its lyrics ride along whenever they are known. Priced
-/// exactly like any other generation (the server decides), one
-/// variant at the original's length, and the result lands in the
-/// player's own library titled "<Title> (Remix)".
+/// Remix never starts composing on its own: remixing is how the user
+/// changes something, so the current track is handed to the owner,
+/// which dismisses this screen and opens the Create tab with the
+/// song's prompt and lyrics copied in for editing. Generation only
+/// starts when the user submits from Create.
 - (void)remixTapped {
     NSDictionary *entry = self.currentEntryProvider ? self.currentEntryProvider() : nil;
-    NSString *title = EZMusicString(entry[@"title"]);
-    if (!title.length) return;
-    NSString *lyrics = [[EZMusicLibraryManager sharedManager] lyricsForEntry:entry];
-    NSString *basePrompt = EZMusicString(entry[@"prompt"]);
-    NSString *artist = EZMusicString(entry[@"artist_credit"]);
-    NSString *seedPrompt = nil;
-    if (basePrompt.length) {
-        seedPrompt = [NSString stringWithFormat:EZMusicText(@"EZMusic.Remix.SeedStyle", @"A fresh remix of this song — new arrangement and energy, built on its style: %@"), basePrompt];
-    } else if (artist.length) {
-        seedPrompt = [NSString stringWithFormat:EZMusicText(@"EZMusic.Remix.SeedArtist", @"A fresh remix of \"%@\" by %@ — new arrangement and energy, same soul."), title, artist];
-    } else {
-        seedPrompt = [NSString stringWithFormat:EZMusicText(@"EZMusic.Remix.SeedTitle", @"A fresh remix of \"%@\" — new arrangement and energy, same soul."), title];
-    }
-    NSInteger seconds = kDefaultDurationSeconds;
-    if ([entry[@"duration_ms"] respondsToSelector:@selector(integerValue)]) {
-        seconds = MIN(300, MAX(10, (NSInteger)lround([entry[@"duration_ms"] doubleValue] / 1000.0)));
-    }
-    NSString *remixTitle = [NSString stringWithFormat:@"%@ (Remix)", title];
-    __weak typeof(self) weakSelf = self;
-    [[EZMusicService sharedService] startGenerationWithPrompt:seedPrompt
-                                                       lyrics:(lyrics.length ? lyrics : nil)
-                                                 referenceURL:nil
-                                                referenceMode:nil
-                                                        title:remixTitle
-                                              durationSeconds:seconds
-                                                 variantCount:1
-                                            forceInstrumental:NO
-                                                   completion:^(NSString *generationID, NSArray<NSDictionary *> *startedEntries, NSInteger balanceAfter, NSError *error) {
-        __strong typeof(weakSelf) strongSelf = weakSelf;
-        if (!strongSelf) return;
-        if (error) {
-            UIAlertController *alert = [UIAlertController
-                alertControllerWithTitle:EZMusicText(@"EZMusic.Remix.FailedTitle", @"Couldn't Start Remix")
-                                 message:error.localizedDescription
-                          preferredStyle:UIAlertControllerStyleAlert];
-            [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.OK", @"OK") style:UIAlertActionStyleDefault handler:nil]];
-            [strongSelf presentViewController:alert animated:YES completion:nil];
-            return;
-        }
-        if (lyrics.length && generationID.length) {
-            [[EZMusicLibraryManager sharedManager] noteLyrics:lyrics forGenerationID:generationID];
-        }
-        UIAlertController *alert = [UIAlertController
-            alertControllerWithTitle:EZMusicText(@"EZMusic.Remix.StartedTitle", @"Remix Started")
-                             message:EZMusicText(@"EZMusic.Remix.StartedMessage", @"Your remix is being composed. It will appear in your Library when it's ready.")
-                      preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:EZMusicText(@"EZMusic.Action.OK", @"OK") style:UIAlertActionStyleDefault handler:nil]];
-        [strongSelf presentViewController:alert animated:YES completion:nil];
-    }];
+    if (!entry) return;
+    if (self.onRemix) self.onRemix(entry);
 }
 
 /// Presents the styled options sheet sized to its rows (capped, with
@@ -3526,14 +3478,70 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
 
 /// Remix: seed the Create form with a finished song's prompt and lyrics.
 /// Nothing is generated — the form stays fully editable and the user hits
-/// Generate themselves when they're happy with it.
-- (void)remixSongWithPrompt:(NSString *)prompt lyrics:(NSString *)lyrics {
+/// Generate themselves when they're happy with it. Whatever the song
+/// doesn't carry (prompt, lyrics, duration) simply stays blank/default;
+/// there is no alert and no generation until the user submits.
+- (void)remixSongWithTitle:(NSString *)title
+                    prompt:(NSString *)prompt
+                    lyrics:(NSString *)lyrics
+           durationSeconds:(NSInteger)durationSeconds {
     self.promptTextView.text = prompt ?: @"";
     self.lyricsTextView.text = lyrics ?: @"";
+    if (title.length) {
+        self.titleField.text = [title hasSuffix:@"(Remix)"]
+            ? title
+            : [NSString stringWithFormat:@"%@ (Remix)", title];
+    } else {
+        self.titleField.text = @"";
+    }
+    if (durationSeconds > 0) {
+        self.durationSlider.value = (float)MIN(MAX(durationSeconds, (NSInteger)self.durationSlider.minimumValue),
+                                                (NSInteger)self.durationSlider.maximumValue);
+    }
+    self.variantControl.selectedSegmentIndex = 0;
+    if (lyrics.length) self.instrumentalSwitch.on = NO;
+    // A stale reference recording must not silently condition the remix.
+    self.referenceURL = nil;
+    self.referenceSourceName = nil;
+    self.referenceModeLocked = NO;
+    self.referenceMode = EZMusicReferenceModeStyle;
+    self.referenceModeControl.selectedSegmentIndex = self.referenceMode;
+    self.referenceModeControl.enabled = NO;
+    [self updateReferencePresentation];
     [self updatePromptDecorations];
-    [self updateGenerateButtonState];
+    [self updateQuote];
     [self showTab:EZMusicTabCreate];
     [self showToast:EZMusicText(@"EZMusic.Toast.Remix", @"Remix loaded — tweak anything, then tap Generate")];
+}
+
+/// Remix from the player (library or Featured): resolve the song's own
+/// prompt and lyrics — the local record fills gaps for library songs —
+/// and seed Create. A song with no prompt of its own (a Featured song)
+/// gets a remix brief built from its title and artist credit as the
+/// starting prompt, still fully editable before anything generates.
+- (void)remixEntry:(NSDictionary *)entry {
+    NSString *title = EZMusicString(entry[@"title"]);
+    NSString *lyrics = [[EZMusicLibraryManager sharedManager] lyricsForEntry:entry];
+    NSString *prompt = EZMusicString(entry[@"prompt"]);
+    if (!prompt.length && ![entry[@"community"] boolValue]) {
+        NSDictionary *record = [[EZMusicLibraryManager sharedManager]
+            localSongRecordForEntryID:EZMusicString(entry[@"id"])];
+        prompt = EZMusicString(record[@"prompt"]);
+        if (!lyrics.length) lyrics = EZMusicString(record[@"lyrics"]);
+    }
+    if (!prompt.length) {
+        NSString *artist = EZMusicString(entry[@"artist_credit"]);
+        if (artist.length) {
+            prompt = [NSString stringWithFormat:EZMusicText(@"EZMusic.Remix.SeedArtist", @"A fresh remix of \"%@\" by %@ — new arrangement and energy, same soul."), title, artist];
+        } else if (title.length) {
+            prompt = [NSString stringWithFormat:EZMusicText(@"EZMusic.Remix.SeedTitle", @"A fresh remix of \"%@\" — new arrangement and energy, same soul."), title];
+        }
+    }
+    NSInteger seconds = 0;
+    if ([entry[@"duration_ms"] respondsToSelector:@selector(integerValue)]) {
+        seconds = (NSInteger)lround([entry[@"duration_ms"] doubleValue] / 1000.0);
+    }
+    [self remixSongWithTitle:title prompt:prompt lyrics:lyrics durationSeconds:seconds];
 }
 
 /// Generate in a cover's long-press menu: make a new one. The server charges coins for it
@@ -4004,7 +4012,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
     if ([EZMusicString(entry[@"status"]) isEqualToString:@"complete"]) {
         cell.artworkGenerateHandler = ^{ [weakSelf regenerateArtworkForEntryID:entryID]; };
         cell.artworkCustomHandler = ^{ [weakSelf presentCustomCoverOptionsForEntryID:entryID]; };
-        cell.artworkRemixHandler = ^{ [weakSelf remixSongWithPrompt:songPrompt lyrics:songLyrics]; };
+        cell.artworkRemixHandler = ^{ [weakSelf remixEntry:entry]; };
         cell.renameHandler = ^{ [weakSelf renameEntryID:entryID]; };
         // Same action for VoiceOver users, who can't use the long-press menu.
         // Appended, not assigned: -configureWithTitle:... already installed the
@@ -4020,7 +4028,7 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
         UIAccessibilityCustomAction *remixAction =
             [[UIAccessibilityCustomAction alloc] initWithName:EZMusicText(@"EZMusic.A11y.Remix", @"Remix")
                                                         actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
-                [weakSelf remixSongWithPrompt:songPrompt lyrics:songLyrics];
+                [weakSelf remixEntry:entry];
                 return YES;
             }];
         cell.accessibilityCustomActions =
@@ -4891,6 +4899,14 @@ static const unsigned long long kEZMusicMaximumReferenceBytes = 25ULL * 1024ULL 
         if ([entryID hasPrefix:@"community:"]) return;
         [weakPlayer dismissViewControllerAnimated:YES completion:^{
             [weakSelf shareEntryID:entryID];
+        }];
+    };
+    // Remix opens Create with the song copied in; the player steps
+    // aside first so the form is what the user lands on. Nothing
+    // generates until they submit from Create themselves.
+    player.onRemix = ^void(NSDictionary *entry) {
+        [weakPlayer dismissViewControllerAnimated:YES completion:^{
+            [weakSelf remixEntry:entry];
         }];
     };
     [self presentViewController:player animated:YES completion:nil];

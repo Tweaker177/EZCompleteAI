@@ -2737,12 +2737,8 @@
 "EZMusic.NowPlaying.Queue" = "다음 재생";
 "EZMusic.Action.Unfavorite" = "즐겨찾기 해제";
 "EZMusic.Action.Favorite" = "즐겨찾기";
-"EZMusic.Remix.SeedStyle" = "이 곡의 새로운 리믹스 — 새 편곡과 에너지, 스타일 기반: %@";
 "EZMusic.Remix.SeedArtist" = "%@의 \"%@\" 새로운 리믹스 — 새 편곡과 에너지, 같은 영혼.";
 "EZMusic.Remix.SeedTitle" = "\"%@\"의 새로운 리믹스 — 새 편곡과 에너지, 같은 영혼.";
-"EZMusic.Remix.FailedTitle" = "리믹스를 시작할 수 없음";
-"EZMusic.Remix.StartedTitle" = "리믹스 시작됨";
-"EZMusic.Remix.StartedMessage" = "리믹스를 작곡 중입니다. 준비되면 라이브러리에 표시됩니다.";
 "EZMusic.Lyrics.SaveFailedTitle" = "가사를 저장할 수 없음";
 "EZMusic.Menu.EditLyrics" = "가사 편집";
 "EZMusic.Menu.AddLyrics" = "가사 추가";

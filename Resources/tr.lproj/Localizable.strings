@@ -2737,12 +2737,8 @@
 "EZMusic.NowPlaying.Queue" = "Sırada";
 "EZMusic.Action.Unfavorite" = "Favoriden çıkar";
 "EZMusic.Action.Favorite" = "Favori";
-"EZMusic.Remix.SeedStyle" = "Bu şarkının taze bir remiksi — tarzı üzerine kurulu yeni düzenleme ve enerji: %@";
 "EZMusic.Remix.SeedArtist" = "%@ tarafından \"%@\" şarkısının taze remiksi — yeni düzenleme ve enerji, aynı ruh.";
 "EZMusic.Remix.SeedTitle" = "\"%@\" şarkısının taze remiksi — yeni düzenleme ve enerji, aynı ruh.";
-"EZMusic.Remix.FailedTitle" = "Remiks Başlatılamadı";
-"EZMusic.Remix.StartedTitle" = "Remiks Başlatıldı";
-"EZMusic.Remix.StartedMessage" = "Remiksin besteleniyor. Hazır olduğunda Kitaplığında görünecek.";
 "EZMusic.Lyrics.SaveFailedTitle" = "Şarkı sözleri kaydedilemedi";
 "EZMusic.Menu.EditLyrics" = "Şarkı Sözlerini Düzenle";
 "EZMusic.Menu.AddLyrics" = "Şarkı Sözü Ekle";

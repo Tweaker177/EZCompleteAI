@@ -2737,12 +2737,8 @@
 "EZMusic.NowPlaying.Queue" = "Berikutnya";
 "EZMusic.Action.Unfavorite" = "Hapus favorit";
 "EZMusic.Action.Favorite" = "Favorit";
-"EZMusic.Remix.SeedStyle" = "Remix segar lagu ini — aransemen dan energi baru, dibangun dari gayanya: %@";
 "EZMusic.Remix.SeedArtist" = "Remix segar \"%@\" oleh %@ — aransemen dan energi baru, jiwa yang sama.";
 "EZMusic.Remix.SeedTitle" = "Remix segar \"%@\" — aransemen dan energi baru, jiwa yang sama.";
-"EZMusic.Remix.FailedTitle" = "Tidak Dapat Memulai Remix";
-"EZMusic.Remix.StartedTitle" = "Remix Dimulai";
-"EZMusic.Remix.StartedMessage" = "Remixmu sedang dikomposisi. Akan muncul di Perpustakaanmu saat siap.";
 "EZMusic.Lyrics.SaveFailedTitle" = "Tidak dapat menyimpan lirik";
 "EZMusic.Menu.EditLyrics" = "Edit Lirik";
 "EZMusic.Menu.AddLyrics" = "Tambah Lirik";

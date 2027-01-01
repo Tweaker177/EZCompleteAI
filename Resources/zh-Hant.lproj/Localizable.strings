@@ -2737,12 +2737,8 @@
 "EZMusic.NowPlaying.Queue" = "接下來";
 "EZMusic.Action.Unfavorite" = "取消收藏";
 "EZMusic.Action.Favorite" = "收藏";
-"EZMusic.Remix.SeedStyle" = "這首歌的新混音 — 新編曲和能量，基於其風格：%@";
 "EZMusic.Remix.SeedArtist" = "%@ 的 \"%@\" 新混音 — 新編曲和能量，靈魂不變。";
 "EZMusic.Remix.SeedTitle" = "\"%@\" 的新混音 — 新編曲和能量，靈魂不變。";
-"EZMusic.Remix.FailedTitle" = "無法開始混音";
-"EZMusic.Remix.StartedTitle" = "混音已開始";
-"EZMusic.Remix.StartedMessage" = "你的混音正在創作中。準備好後會出現在你的庫中。";
 "EZMusic.Lyrics.SaveFailedTitle" = "無法儲存歌詞";
 "EZMusic.Menu.EditLyrics" = "編輯歌詞";
 "EZMusic.Menu.AddLyrics" = "新增歌詞";

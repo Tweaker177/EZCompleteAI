@@ -2722,12 +2722,8 @@
 "EZMusic.NowPlaying.Queue" = "अगला";
 "EZMusic.Action.Unfavorite" = "पसंदीदा हटाएँ";
 "EZMusic.Action.Favorite" = "पसंदीदा";
-"EZMusic.Remix.SeedStyle" = "इस गाने का ताज़ा रीमिक्स — नई व्यवस्था और ऊर्जा, इसकी शैली पर आधारित: %@";
 "EZMusic.Remix.SeedArtist" = "%@ द्वारा \"%@\" का ताज़ा रीमिक्स — नई व्यवस्था और ऊर्जा, वही आत्मा।";
 "EZMusic.Remix.SeedTitle" = "\"%@\" का ताज़ा रीमिक्स — नई व्यवस्था और ऊर्जा, वही आत्मा।";
-"EZMusic.Remix.FailedTitle" = "रीमिक्स शुरू नहीं हो सका";
-"EZMusic.Remix.StartedTitle" = "रीमिक्स शुरू हुआ";
-"EZMusic.Remix.StartedMessage" = "आपका रीमिक्स तैयार हो रहा है। तैयार होने पर यह आपकी लाइब्रेरी में दिखेगा।";
 "EZMusic.Lyrics.SaveFailedTitle" = "गीत सहेजे नहीं जा सके";
 "EZMusic.Menu.EditLyrics" = "गीत संपादित करें";
 "EZMusic.Menu.AddLyrics" = "गीत जोड़ें";
