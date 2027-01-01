@@ -13676,7 +13676,12 @@ static NSString *const kEZMusicVideoPromptSuffix =
         [audioSource isEqualToString:@"none"] ||
         [audioMode isEqualToString:@"reference_style"] ||
         [audioMode isEqualToString:@"reference_source"]) {
-        estimatedSeconds = durationSeconds > 0 ? durationSeconds : 60;
+        // Generated, silent and reference tracks all cap at
+        // kEZChatMusicMaxSeconds in dispatch, so pace the scene
+        // floor to that length: pacing a requested 300 seconds
+        // would pay for scenes the rendered video never reaches.
+        estimatedSeconds = durationSeconds > 0
+            ? MIN(durationSeconds, kEZChatMusicMaxSeconds) : 60;
     } else if ([audioSource isEqualToString:@"attached"] &&
                self.ez_turnAudioPath.length) {
         AVURLAsset *asset = [AVURLAsset URLAssetWithURL:
@@ -13832,7 +13837,11 @@ static NSString *const kEZMusicVideoPromptSuffix =
             }
         }
     }
-    if (!sources.count && !promptsToGenerate.count) {
+    // An explicit generation opt-out never reaches this block:
+    // with no sources it would otherwise fall through to the seed
+    // prompt below and pay for a scene the user said not to make.
+    if (!generationOptedOut && !sources.count &&
+        !promptsToGenerate.count) {
         // No visuals and no planned scenes (empty gallery is the
         // normal case): one scene per lyric section start, or an
         // evenly spaced set of unique lyric lines when the lyrics
@@ -13895,16 +13904,43 @@ static NSString *const kEZMusicVideoPromptSuffix =
         NSString *seed = musicPrompt.length ? musicPrompt
             : (title.length ? title
                 : NSLocalizedString(@"EZMusicVideo.Title", nil));
+        // Each top-up scene illustrates its own lyric line, spread
+        // across the song. Handing every scene the same first
+        // thousand characters of lyrics, told apart only by a
+        // section number, buys near-identical scenes (and a raw
+        // substring can split a composed character).
+        NSMutableArray<NSString *> *lyricLines =
+            [NSMutableArray array];
+        for (NSString *line in
+                 [lyrics componentsSeparatedByString:@"\n"]) {
+            NSString *clean = [line
+                stringByTrimmingCharactersInSet:
+                    [NSCharacterSet
+                        whitespaceAndNewlineCharacterSet]];
+            if (clean.length > 3 &&
+                ![lyricLines containsObject:clean]) {
+                [lyricLines addObject:clean];
+            }
+        }
         while ((NSInteger)promptsToGenerate.count < sceneBudget) {
             NSInteger sceneNumber =
                 (NSInteger)promptsToGenerate.count + 1;
-            NSString *prompt = lyrics.length
+            NSString *lyricLine = nil;
+            if (lyricLines.count) {
+                NSInteger index = (NSInteger)floor(
+                    ((double)sceneNumber - 0.5) *
+                    (double)lyricLines.count /
+                    (double)MAX(1, sceneBudget));
+                index = MIN(index,
+                    (NSInteger)lyricLines.count - 1);
+                lyricLine = lyricLines[index];
+            }
+            NSString *prompt = lyricLine.length
                 ? [NSString stringWithFormat:
                     @"A distinct animated moment for section %ld of "
-                    @"this song, illustrating its exact lyrics: %@",
-                    (long)sceneNumber,
-                    lyrics.length > 1000
-                        ? [lyrics substringToIndex:1000] : lyrics]
+                    @"this song, illustrating this exact lyric "
+                    @"moment: \"%@\"",
+                    (long)sceneNumber, lyricLine]
                 : [NSString stringWithFormat:
                     @"A distinct animated moment for section %ld of "
                     @"%@, different from every other scene in the video",
@@ -14301,6 +14337,11 @@ static NSString *const kEZMusicVideoPromptSuffix =
                         planDuration = MAX(planDuration, end);
                     }
                 }
+                if (!isfinite(planDuration) || planDuration < 0) {
+                    planDuration = 0;
+                }
+                planDuration = MIN(planDuration,
+                    kEZChatMusicVideoMaxRenderSeconds);
                 // A supplied timeline supplements the generated
                 // scenes too; it never clears requested prompts.
                 NSInteger timedMinimum = planDuration > 0
@@ -14378,7 +14419,11 @@ static NSString *const kEZMusicVideoPromptSuffix =
                         if (text.length > 3) {
                             [timedLines addObject:@{
                                 @"text": text,
-                                @"start": segment[@"start"] ?: @0,
+                                @"start":
+                                    [segment[@"start"]
+                                        respondsToSelector:
+                                            @selector(doubleValue)]
+                                        ? segment[@"start"] : @0,
                             }];
                         }
                     }
