@@ -79,7 +79,7 @@
 
 /* EZCoinStoreViewController localization */
 
-"EZCoinStore.Title" = "🪙 EZコインストア";
+"EZCoinStore.Title" = "EZAI Access Pass";
 
 "EZCoinStore.CancelPlan" = "プランをキャンセルする";
 
@@ -89,15 +89,15 @@
 
 "EZCoinStore.Badge.Buy1Get1" = "🔥 1 つ購入すると 1 つゲット";
 
-"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld 無料コイン*";
+"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld 無料genクレジット*";
 
-"EZCoinStore.Promo.SubscriptionFootnote" = "※追加コインは1回限りのボーナスであり、毎月の増加ではありません。";
+"EZCoinStore.Promo.SubscriptionFootnote" = "*追加genクレジットは一回限りの特典で、月額の増加ではありません。";
 
 "EZCoinStore.Tier.Basic" = "基本";
 
 "EZCoinStore.Tier.BasicSubtitle" = "400 コイン/月\nカジュアルな使用に最適";
 
-"EZCoinStore.Tier.BasicPrice" = "5ドル/月";
+"EZCoinStore.Tier.BasicPrice" = "4.99ドル/月";
 
 "EZCoinStore.Tier.Standard" = "標準";
 
@@ -125,11 +125,11 @@
 "EZCoinStore.Badge.Power" = "パワー";
 "EZCoinStore.Badge.Enterprise" = "MAX";
 
-"EZCoinStore.TopUp.Starter" = "コインスターターパック";
+"EZCoinStore.TopUp.Starter" = "7日間 EZAI Access Pass";
 
 "EZCoinStore.TopUp.StarterSubtitle" = "400 コイン、1 回限り\n期限切れになりません";
 
-"EZCoinStore.TopUp.Value" = "コインバリューパック";
+"EZCoinStore.TopUp.Value" = "14日間 EZAI Access Pass";
 
 "EZCoinStore.TopUp.ValueSubtitle" = "900 コイン、1 回限り\n期限切れになりません";
 
@@ -137,21 +137,21 @@
 
 "EZCoinStore.Promo.Headline" = "🔥 1 個購入すると 1 個無料 🔥";
 
-"EZCoinStore.Promo.Subtitle" = "すべてのコインとサブスクリプション - 期間限定!";
+"EZCoinStore.Promo.Subtitle" = "全Access Pass＆定期プラン — 期間限定！";
 
 "EZCoinStore.LoadingBalance" = "ロードバランス...";
 
 "EZCoinStore.ThisFeature" = "この機能";
 
-"EZCoinStore.NotEnoughCoins" = "⚠️ %@ のコインが足りません。以下に補充してください。";
+"EZCoinStore.NotEnoughCoins" = "⚠️ %@に必要なgenクレジットが不足しています。下でAccess Passを取得してください。";
 
-"EZCoinStore.NoActiveSubscription" = "有効なサブスクリプションがありません";
+"EZCoinStore.NoActiveSubscription" = "有効なアクセスがありません";
 
-"EZCoinStore.BalanceFormat" = "🪙 %@ コイン • %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ genクレジット • %@";
 
-"EZCoinStore.Section.Subscriptions" = "定期購入";
+"EZCoinStore.Section.Subscriptions" = "定期アクセス";
 
-"EZCoinStore.Section.OneTimeTopUps" = "ワンタイムトップアップ";
+"EZCoinStore.Section.OneTimeTopUps" = "EZAI ACCESS PASS — 買い切り";
 
 "EZCoinStore.DailyCoins" = "🎁 デイリーコイン";
 
@@ -211,11 +211,11 @@
 
 "EZCoinStore.Alert.PurchaseIssue" = "購入の問題";
 
-"EZCoinStore.Celebration.CoinsAdded" = "🪙 コインが追加されました！";
+"EZCoinStore.Celebration.CoinsAdded" = "🪙 Genクレジット追加！";
 
-"EZCoinStore.Celebration.AmountFormat" = "+%ld コイン";
+"EZCoinStore.Celebration.AmountFormat" = "+%ld genクレジット";
 
-"EZCoinStore.Celebration.NewBalanceFormat" = "新しい残高: %ld コイン";
+"EZCoinStore.Celebration.NewBalanceFormat" = "新しい残高：%ld genクレジット";
 
 "EZCoinStore.Celebration.Sweet" = "甘い！";
 
@@ -228,11 +228,11 @@
 "EZCoinStore.Tier.EnterpriseSubtitle" = "毎月15,000コイン\nビジネスのあらゆるニーズに\n動画ウォーターマークなし";
 "EZCoinStore.Tier.UnlimitedChat" = "無制限チャット";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "最新モデルで無制限チャット\nAstra 50/日 · Sol 100/日 · LunaとTerraは無制限 · 400 コイン/月";
-"EZCoinStore.TopUp.Ultra" = "ウルトラコインパック";
+"EZCoinStore.TopUp.Ultra" = "Ultra 30日間 EZAI Access Pass";
 "EZCoinStore.TopUp.UltraSubtitle" = "2,000コイン、1回払い\n有効期限なし";
-"EZCoinStore.TopUp.Power" = "パワーコインパック";
+"EZCoinStore.TopUp.Power" = "Power 30日間 EZAI Access Pass";
 "EZCoinStore.TopUp.PowerSubtitle" = "6,000コイン、1回払い\n有効期限なし";
-"EZCoinStore.TopUp.Enterprise" = "Maxコインパック";
+"EZCoinStore.TopUp.Enterprise" = "Max 30日間 EZAI Access Pass";
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12,500コイン、1回払い\n有効期限なし";
 
 "ElevenLabsClone.Title" = "ボイスクローナー";
@@ -313,7 +313,7 @@
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/年 — %@ お得";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/年 — さらに2か月無料";
 "EZCoinStore.Tier.BasicWeekly" = "Basic 週間プラン";
-"EZCoinStore.Tier.BasicWeeklyPrice" = "$5/週 • 400コイン/週";
+"EZCoinStore.Tier.BasicWeeklyPrice" = "$4.99/週 • 400コイン/週";
 "EZCoinStore.Tier.BasicWeeklySubtitle" = "初めての方に最適なパッケージ";
 "EZCoinStore.Cancel" = "キャンセル";
 
@@ -886,7 +886,7 @@
 "BRBlackjack.Lobby.VipTitle" = "VIPテーブル";
 "BRBlackjack.Lobby.VipMessage" = "High LimitはVIPプレイヤー専用です。シルバーVIP（VIPポイント50,000）に到達するか、いずれかのサブスクリプションを開始すると解放されます。";
 
-"EZCoinStore.Sale.FirstPeriodNote" = "サブスクのセールボーナスは初回請求期間のみ。";
+"EZCoinStore.Sale.FirstPeriodNote" = "セール特典：初回期間のみgenクレジット%ld倍。";
 
 // Blackjack dealer speech: captions for the announcer's calls, quips and asides (BRBlackjack.Speech)
 "BRBlackjack.Speech.YouHavePrefix" = "あなたの手は ";
@@ -1122,16 +1122,16 @@
 "BRSlot.Picker.GoldenVIP.Detail" = "ファーストクラスの宮廷。Silver以上は1ライン最大125ベット、より豪華なライン配当。";
 "BRSlot.Picker.PhoenixVIP.Title" = "Phoenix Pavilion VIP";
 "BRSlot.Picker.PhoenixVIP.Detail" = "ファーストクラスのパビリオン。Silver以上は1ライン最大50ベット、より豪華なライン配当。";
-"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
-"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZAI Access Pass 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZAI Access Pass 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 感謝祭おめでとう！";
 "EZCoinStore.Greeting.Winter" = "ハッピーホリデー！ 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ %@で終了";
-"EZCoinStore.Sale.NormallyFormat" = "通常%@コイン";
-"EZCoinStore.Sale.FirstPeriodCardFormat" = "最初の請求期間で%ldXコイン";
-"EZCoinStore.WebStore.Title" = "ウェブサイトでコインを購入";
-"EZCoinStore.WebStore.SaleLineFormat" = "すべてのパック＋最初のサブスクリプション期間で%ldXコイン";
-"EZCoinStore.WebStore.Hint" = "SafariでEZ Coinウェブストアを開きます";
+"EZCoinStore.Sale.NormallyFormat" = "通常 %@ genクレジット";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "初回期間はgenクレジット%ld倍";
+"EZCoinStore.WebStore.Title" = "ウェブサイトでAccess Passを購入";
+"EZCoinStore.WebStore.SaleLineFormat" = "Access Passでgenクレジット%ld倍 + 初回定期期間";
+"EZCoinStore.WebStore.Hint" = "SafariでEZAI Access Passウェブストアを開きます";
 "BRBlackjack.Speech.PushCloseQuip1" = "うわ、惜しかったね。";
 "BRBlackjack.Speech.PushQuip1" = "簡単に稼げなくても、少なくとも同額は取り戻したね。";
 "BRBlackjack.Speech.PushQuip2" = "負けるよりはましだね。";
@@ -2146,7 +2146,7 @@
 "EZCoinStore.TapTheButtonLdCoinsLand" = "ボタンをタップ：%ld コインがすぐにアカウントに入ります";
 "EZCoinStore.EarnFreeCoins" = "無料コインを獲得";
 "EZCoinStore.NoOffersRightNowCheckBack" = "現在オファーはありません — また確認してください。";
-"EZCoinStore.LdxCoins" = "%ld倍コイン";
+"EZCoinStore.LdxCoins" = "GENクレジット%ld倍";
 "EZCommunityQueue.FeaturedQueue" = "おすすめキュー";
 "EZCommunityQueue.PlayPreview" = "プレビューを再生";
 "EZCommunityQueue.SelectASongToPreview" = "プレビューする曲を選択";
@@ -3014,8 +3014,7 @@
 "EZLedger.ExcludingOff" = "除外: オフ";
 "EZLedger.EmailCopied" = "メールをコピーしました";
 
-"EZCoinStore.Card.IncludesVIP" = "VIPマシン付き";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX 初回期間 • VIPマシン";
+"EZCoinStore.Card.IncludesSaleFormat" = "初回期間 genクレジット%ld倍 • アプリ全体にフルアクセス";
 
 "EZTTSEdit.Pitch" = "ピッチ";
 "EZTTSEdit.Filter" = "フィルター";
@@ -3154,7 +3153,7 @@
 "BRSlot.Win.Cancel" = "キャンセル";
 "BRSlot.Win.Replay" = "リプレイ";
 "BRSlot.Win.ReplayVideo" = "リプレイ動画（スピン全体）";
-"EZCoinStore.TopUp.ActiveSubscriberFormat" = "有効な定期購読者は%@コイン";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "有効な定期購読者は%@ genクレジット";
 "EZDubbing.ChooseSource" = "ソースを選択";
 "EZDubbing.SourceFilesDetail" = "ファイルアプリから音声または動画";
 "EZDubbing.SourceCameraRollDetail" = "写真ライブラリから動画";
@@ -3322,3 +3321,10 @@
 "EZGallery.FolderEmpty" = "%@ にはまだ何もありません。";
 "EZGallery.FolderItemCountOne" = "1項目";
 "EZGallery.FolderItemCount" = "%lu項目";
+
+/* EZAI Access Pass */
+"EZCoinStore.Access.GenCreditsFormat" = "%@ genクレジット";
+"EZCoinStore.Access.PassIncludesFormat" = "%ld日間アクセス • クレジットは期限切れなし";
+"EZCoinStore.Access.UntilFormat" = "%@までアクセス可能";
+"EZCoinStore.Access.Active" = "アクセス有効";
+"EZCoinStore.Card.IncludesFullAccess" = "アプリ全体にフルアクセス";

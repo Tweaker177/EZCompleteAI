@@ -79,7 +79,7 @@
 
 /* EZCoinStoreViewController localization */
 
-"EZCoinStore.Title" = "🪙 EZ-Münzshop";
+"EZCoinStore.Title" = "EZAI Access Pass";
 
 "EZCoinStore.CancelPlan" = "Plan kündigen";
 
@@ -89,15 +89,15 @@
 
 "EZCoinStore.Badge.Buy1Get1" = "🔥 1 KAUFEN, 1 BEKOMMEN";
 
-"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld KOSTENLOSE Münzen*";
+"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld GRATIS Gen-Credits*";
 
-"EZCoinStore.Promo.SubscriptionFootnote" = "*Zusätzliche Münzen sind ein einmaliger Bonus, keine monatliche Erhöhung.";
+"EZCoinStore.Promo.SubscriptionFootnote" = "*Extra Gen-Credits sind ein einmaliger Bonus, keine monatliche Erhöhung.";
 
 "EZCoinStore.Tier.Basic" = "Basic";
 
 "EZCoinStore.Tier.BasicSubtitle" = "400 Münzen / Monat\nIdeal für gelegentliche Nutzung";
 
-"EZCoinStore.Tier.BasicPrice" = "5 $ / Mon.";
+"EZCoinStore.Tier.BasicPrice" = "4.99 $ / Mon.";
 
 "EZCoinStore.Tier.Standard" = "Standard";
 
@@ -125,11 +125,11 @@
 "EZCoinStore.Badge.Power" = "POWER";
 "EZCoinStore.Badge.Enterprise" = "MAX";
 
-"EZCoinStore.TopUp.Starter" = "Münz-Starterpaket";
+"EZCoinStore.TopUp.Starter" = "7-Tage EZAI Access Pass";
 
 "EZCoinStore.TopUp.StarterSubtitle" = "400 Münzen, einmalig\nLaufen nie ab";
 
-"EZCoinStore.TopUp.Value" = "Münz-Wertpaket";
+"EZCoinStore.TopUp.Value" = "14-Tage EZAI Access Pass";
 
 "EZCoinStore.TopUp.ValueSubtitle" = "900 Münzen, einmalig\nLaufen nie ab";
 
@@ -137,21 +137,21 @@
 
 "EZCoinStore.Promo.Headline" = "🔥 1 KAUFEN, 1 GRATIS 🔥";
 
-"EZCoinStore.Promo.Subtitle" = "Alle Münzen & Abos – nur für kurze Zeit!";
+"EZCoinStore.Promo.Subtitle" = "Alle Access Passes & Abos — nur für kurze Zeit!";
 
 "EZCoinStore.LoadingBalance" = "Kontostand wird geladen...";
 
 "EZCoinStore.ThisFeature" = "diese Funktion";
 
-"EZCoinStore.NotEnoughCoins" = "⚠️ Nicht genügend Münzen für %@. Unten aufladen.";
+"EZCoinStore.NotEnoughCoins" = "⚠️ Nicht genug Gen-Credits für %@. Hol dir unten einen Access Pass.";
 
-"EZCoinStore.NoActiveSubscription" = "Kein aktives Abonnement";
+"EZCoinStore.NoActiveSubscription" = "Kein aktiver Zugang";
 
-"EZCoinStore.BalanceFormat" = "🪙 %@ Münzen   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ Gen-Credits   •   %@";
 
-"EZCoinStore.Section.Subscriptions" = "ABONNEMENTS";
+"EZCoinStore.Section.Subscriptions" = "WIEDERKEHRENDER ZUGANG";
 
-"EZCoinStore.Section.OneTimeTopUps" = "EINMALIGE AUFLADUNGEN";
+"EZCoinStore.Section.OneTimeTopUps" = "EZAI ACCESS PASSES — EINMALIG";
 
 "EZCoinStore.DailyCoins" = "🎁 Tagesmünzen";
 
@@ -211,11 +211,11 @@
 
 "EZCoinStore.Alert.PurchaseIssue" = "Kaufproblem";
 
-"EZCoinStore.Celebration.CoinsAdded" = "🪙 Münzen hinzugefügt!";
+"EZCoinStore.Celebration.CoinsAdded" = "🪙 Gen-Credits hinzugefügt!";
 
-"EZCoinStore.Celebration.AmountFormat" = "+%ld Münzen";
+"EZCoinStore.Celebration.AmountFormat" = "+%ld Gen-Credits";
 
-"EZCoinStore.Celebration.NewBalanceFormat" = "Neuer Kontostand: %ld Münzen";
+"EZCoinStore.Celebration.NewBalanceFormat" = "Neuer Stand: %ld Gen-Credits";
 
 "EZCoinStore.Celebration.Sweet" = "Super!";
 
@@ -228,11 +228,11 @@
 "EZCoinStore.Tier.EnterpriseSubtitle" = "15.000 Münzen / Monat\nFür alle geschäftlichen Anforderungen\nKein Video-Wasserzeichen";
 "EZCoinStore.Tier.UnlimitedChat" = "Unbegrenzter Chat";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "Unbegrenzter Chat mit den neuesten Modellen\nAstra 50/Tag · Sol 100/Tag · Luna & Terra unbegrenzt · 400 Münzen / Monat";
-"EZCoinStore.TopUp.Ultra" = "Ultra-Münzpaket";
+"EZCoinStore.TopUp.Ultra" = "Ultra 30-Tage EZAI Access Pass";
 "EZCoinStore.TopUp.UltraSubtitle" = "2.000 Münzen, einmalig\nLäuft nie ab";
-"EZCoinStore.TopUp.Power" = "Power-Münzpaket";
+"EZCoinStore.TopUp.Power" = "Power 30-Tage EZAI Access Pass";
 "EZCoinStore.TopUp.PowerSubtitle" = "6.000 Münzen, einmalig\nLäuft nie ab";
-"EZCoinStore.TopUp.Enterprise" = "Max-Münzpaket";
+"EZCoinStore.TopUp.Enterprise" = "Max 30-Tage EZAI Access Pass";
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12.500 Münzen, einmalig\nLäuft nie ab";
 
 "ElevenLabsClone.Title" = "Stimmenkloner";
@@ -313,7 +313,7 @@
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/Jahr — %@ sparen";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/Jahr — 2 weitere Monate gratis";
 "EZCoinStore.Tier.BasicWeekly" = "Basic wöchentlich";
-"EZCoinStore.Tier.BasicWeeklyPrice" = "$5/Woche • 400 Münzen/Woche";
+"EZCoinStore.Tier.BasicWeeklyPrice" = "$4.99/Woche • 400 Münzen/Woche";
 "EZCoinStore.Tier.BasicWeeklySubtitle" = "Ein tolles Einstiegspaket";
 "EZCoinStore.Cancel" = "Abbrechen";
 
@@ -886,7 +886,7 @@
 "BRBlackjack.Lobby.VipTitle" = "VIP-Tisch";
 "BRBlackjack.Lobby.VipMessage" = "High Limit ist für VIP-Spieler. Erreiche Silber-VIP (50.000 VIP-Punkte) oder starte ein beliebiges Abo, um ihn freizuschalten.";
 
-"EZCoinStore.Sale.FirstPeriodNote" = "Abo-Aktionsbonus: nur erste Abrechnungsperiode.";
+"EZCoinStore.Sale.FirstPeriodNote" = "Verkaufsbonus: %ldX Gen-Credits nur in der ersten Periode.";
 
 // Blackjack dealer speech: captions for the announcer's calls, quips and asides (BRBlackjack.Speech)
 "BRBlackjack.Speech.YouHavePrefix" = "Du hast ";
@@ -1122,16 +1122,16 @@
 "BRSlot.Picker.GoldenVIP.Detail" = "Der Hof, erste Klasse. Einsätze bis zu 125 pro Linie und reichere Liniengewinne ab Silver.";
 "BRSlot.Picker.PhoenixVIP.Title" = "Phoenix Pavilion VIP";
 "BRSlot.Picker.PhoenixVIP.Detail" = "Der Pavillon, erste Klasse. Einsätze bis zu 50 pro Linie und reichere Liniengewinne ab Silver.";
-"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
-"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZAI Access Pass 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZAI Access Pass 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 Frohes Thanksgiving!";
 "EZCoinStore.Greeting.Winter" = "Frohe Feiertage! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ Endet in %@";
-"EZCoinStore.Sale.NormallyFormat" = "Normalerweise %@ Münzen";
-"EZCoinStore.Sale.FirstPeriodCardFormat" = "Erster Abrechnungszeitraum erhält %ldX Münzen";
-"EZCoinStore.WebStore.Title" = "Kaufe Münzen auf unserer Website";
-"EZCoinStore.WebStore.SaleLineFormat" = "%ldX MÜNZEN auf jedes Paket + deinen ersten Abo-Zeitraum";
-"EZCoinStore.WebStore.Hint" = "Öffnet den EZ Coin Web-Store in Safari";
+"EZCoinStore.Sale.NormallyFormat" = "Normalerweise %@ Gen-Credits";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "Erste Periode erhält %ldX Gen-Credits";
+"EZCoinStore.WebStore.Title" = "Access Pass auf unserer Website kaufen";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX Gen-Credits auf Access Passes + deine erste Abo-Periode";
+"EZCoinStore.WebStore.Hint" = "Öffnet den EZAI Access Pass Webshop in Safari";
 "BRBlackjack.Speech.PushCloseQuip1" = "Na, das war knapp.";
 "BRBlackjack.Speech.PushQuip1" = "Wenn schon kein leichtes Geld, dann wenigstens dein Einsatz zurück.";
 "BRBlackjack.Speech.PushQuip2" = "Besser als zu verlieren.";
@@ -2146,7 +2146,7 @@
 "EZCoinStore.TapTheButtonLdCoinsLand" = "Tippe auf den Button: %ld Münzen landen sofort auf deinem Konto";
 "EZCoinStore.EarnFreeCoins" = "Kostenlose Münzen verdienen";
 "EZCoinStore.NoOffersRightNowCheckBack" = "Gerade keine Angebote — schau bald wieder vorbei.";
-"EZCoinStore.LdxCoins" = "%ldX MÜNZEN";
+"EZCoinStore.LdxCoins" = "%ldX GEN-CREDITS";
 "EZCommunityQueue.FeaturedQueue" = "Featured-Warteschlange";
 "EZCommunityQueue.PlayPreview" = "Vorschau abspielen";
 "EZCommunityQueue.SelectASongToPreview" = "Wähle einen Song für die Vorschau";
@@ -3014,8 +3014,7 @@
 "EZLedger.ExcludingOff" = "Ausschließen: Aus";
 "EZLedger.EmailCopied" = "E-Mail kopiert";
 
-"EZCoinStore.Card.IncludesVIP" = "VIP-Automaten inklusive";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX erste Periode • VIP-Automaten";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX Gen-Credits erste Periode • voller Zugang zur gesamten App";
 
 "EZTTSEdit.Pitch" = "Tonhöhe";
 "EZTTSEdit.Filter" = "Filter";
@@ -3154,7 +3153,7 @@
 "BRSlot.Win.Cancel" = "Abbrechen";
 "BRSlot.Win.Replay" = "Wiederholung";
 "BRSlot.Win.ReplayVideo" = "Wiederholungsvideo (ganzer Spin)";
-"EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ Münzen für aktive Abonnenten";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ Gen-Credits für aktive Abonnenten";
 "EZDubbing.ChooseSource" = "Quelle wählen";
 "EZDubbing.SourceFilesDetail" = "Audio oder Video aus der Dateien-App";
 "EZDubbing.SourceCameraRollDetail" = "Video aus deiner Fotomediathek";
@@ -3322,3 +3321,10 @@
 "EZGallery.FolderEmpty" = "Noch nichts in %@.";
 "EZGallery.FolderItemCountOne" = "1 Objekt";
 "EZGallery.FolderItemCount" = "%lu Objekte";
+
+/* EZAI Access Pass */
+"EZCoinStore.Access.GenCreditsFormat" = "%@ Gen-Credits";
+"EZCoinStore.Access.PassIncludesFormat" = "%ld Tage Zugang • Credits verfallen nie";
+"EZCoinStore.Access.UntilFormat" = "Zugang bis %@";
+"EZCoinStore.Access.Active" = "Zugang aktiv";
+"EZCoinStore.Card.IncludesFullAccess" = "Voller Zugang zur gesamten App";

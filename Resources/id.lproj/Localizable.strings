@@ -79,7 +79,7 @@
 
 /* EZCoinStoreViewController localization */
 
-"EZCoinStore.Title" = "🪙 Toko Koin EZ";
+"EZCoinStore.Title" = "EZAI Access Pass";
 
 "EZCoinStore.CancelPlan" = "Batalkan Paket";
 
@@ -89,15 +89,15 @@
 
 "EZCoinStore.Badge.Buy1Get1" = "🔥 BELI 1 DAPAT 1";
 
-"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld Koin GRATIS*";
+"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld kredit gen GRATIS*";
 
-"EZCoinStore.Promo.SubscriptionFootnote" = "*Koin tambahan adalah bonus satu kali, bukan penambahan bulanan.";
+"EZCoinStore.Promo.SubscriptionFootnote" = "*Kredit gen ekstra adalah bonus sekali, bukan kenaikan bulanan.";
 
 "EZCoinStore.Tier.Basic" = "Basic";
 
 "EZCoinStore.Tier.BasicSubtitle" = "400 koin / bulan\nCocok untuk penggunaan santai";
 
-"EZCoinStore.Tier.BasicPrice" = "$5 / bln";
+"EZCoinStore.Tier.BasicPrice" = "$4.99 / bln";
 
 "EZCoinStore.Tier.Standard" = "Standard";
 
@@ -135,24 +135,24 @@
 "EZCoinStore.Tier.UnlimitedChat" = "Chat Tanpa Batas";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "Chat tanpa batas di model terbaru\nAstra 50/hari · Sol 100/hari · Luna & Terra tanpa batas · 400 koin / bulan";
 
-"EZCoinStore.TopUp.Starter" = "Paket Koin Pemula";
+"EZCoinStore.TopUp.Starter" = "EZAI Access Pass 7 Hari";
 
 "EZCoinStore.TopUp.StarterSubtitle" = "400 koin, satu kali\nTidak pernah kedaluwarsa";
 
-"EZCoinStore.TopUp.Ultra" = "Paket Top Up Ultra";
+"EZCoinStore.TopUp.Ultra" = "EZAI Access Pass Ultra 30 Hari";
 
 "EZCoinStore.TopUp.UltraSubtitle" = "2000 koin, satu kali\nTidak pernah kedaluwarsa";
 
-"EZCoinStore.TopUp.Power" = "Paket Top Up Power";
+"EZCoinStore.TopUp.Power" = "EZAI Access Pass Power 30 Hari";
 
 "EZCoinStore.TopUp.PowerSubtitle" = "6000 koin, satu kali\nTidak pernah kedaluwarsa";
 
-"EZCoinStore.TopUp.Enterprise" = "Paket Top Up Max";
+"EZCoinStore.TopUp.Enterprise" = "EZAI Access Pass Max 30 Hari";
 
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12500 koin, satu kali\nTidak pernah kedaluwarsa";
 
 
-"EZCoinStore.TopUp.Value" = "Paket Koin Hemat";
+"EZCoinStore.TopUp.Value" = "EZAI Access Pass 14 Hari";
 
 "EZCoinStore.TopUp.ValueSubtitle" = "900 koin, satu kali\nTidak pernah kedaluwarsa";
 
@@ -160,21 +160,21 @@
 
 "EZCoinStore.Promo.Headline" = "🔥 BELI 1 DAPAT 1 GRATIS 🔥";
 
-"EZCoinStore.Promo.Subtitle" = "Semua koin & langganan — waktu terbatas!";
+"EZCoinStore.Promo.Subtitle" = "Semua Access Pass & langganan — waktu terbatas!";
 
 "EZCoinStore.LoadingBalance" = "Memuat saldo...";
 
 "EZCoinStore.ThisFeature" = "fitur ini";
 
-"EZCoinStore.NotEnoughCoins" = "⚠️ Koin tidak cukup untuk %@. Isi ulang di bawah.";
+"EZCoinStore.NotEnoughCoins" = "⚠️ Kredit gen tidak cukup untuk %@. Ambil Access Pass di bawah.";
 
-"EZCoinStore.NoActiveSubscription" = "Tidak ada langganan aktif";
+"EZCoinStore.NoActiveSubscription" = "Tidak ada akses aktif";
 
-"EZCoinStore.BalanceFormat" = "🪙 %@ koin   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ kredit gen   •   %@";
 
-"EZCoinStore.Section.Subscriptions" = "LANGGANAN";
+"EZCoinStore.Section.Subscriptions" = "AKSES BERLANGGANAN";
 
-"EZCoinStore.Section.OneTimeTopUps" = "TOP UP SATU KALI";
+"EZCoinStore.Section.OneTimeTopUps" = "EZAI ACCESS PASS — SEKALI BAYAR";
 
 "EZCoinStore.DailyCoins" = "🎁 Koin Harian";
 
@@ -234,11 +234,11 @@
 
 "EZCoinStore.Alert.PurchaseIssue" = "Masalah Pembelian";
 
-"EZCoinStore.Celebration.CoinsAdded" = "🪙 Koin Ditambahkan!";
+"EZCoinStore.Celebration.CoinsAdded" = "🪙 Kredit Gen Ditambahkan!";
 
-"EZCoinStore.Celebration.AmountFormat" = "+%ld koin";
+"EZCoinStore.Celebration.AmountFormat" = "+%ld kredit gen";
 
-"EZCoinStore.Celebration.NewBalanceFormat" = "Saldo baru: %ld koin";
+"EZCoinStore.Celebration.NewBalanceFormat" = "Saldo baru: %ld kredit gen";
 
 "EZCoinStore.Celebration.Sweet" = "Mantap!";
 
@@ -347,7 +347,7 @@
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/thn — Hemat %@";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/thn — Gratis 2 Bulan Lagi";
 "EZCoinStore.Tier.BasicWeekly" = "Basic Mingguan";
-"EZCoinStore.Tier.BasicWeeklyPrice" = "$5/mgg • 400 koin/minggu";
+"EZCoinStore.Tier.BasicWeeklyPrice" = "$4.99/mgg • 400 koin/minggu";
 "EZCoinStore.Tier.BasicWeeklySubtitle" = "Paket Pemula yang Bagus";
 "EZCoinStore.Cancel" = "Batal";
 
@@ -926,7 +926,7 @@
 "BRBlackjack.Lobby.VipTitle" = "Meja VIP";
 "BRBlackjack.Lobby.VipMessage" = "High Limit khusus pemain VIP. Capai VIP Perak (50.000 poin VIP) atau mulai langganan apa pun untuk membukanya.";
 
-"EZCoinStore.Sale.FirstPeriodNote" = "Bonus promo langganan: hanya periode tagihan pertama.";
+"EZCoinStore.Sale.FirstPeriodNote" = "Bonus penjualan: %ldX kredit gen hanya periode pertama.";
 
 // Blackjack dealer speech: captions for the announcer's calls, quips and asides (BRBlackjack.Speech)
 "BRBlackjack.Speech.YouHavePrefix" = "Anda punya ";
@@ -1137,16 +1137,16 @@
 "BRSlot.Picker.GoldenVIP.Detail" = "Istana, kelas satu. Taruhan hingga 125 per garis dan pembayaran garis yang lebih kaya untuk Silver ke atas.";
 "BRSlot.Picker.PhoenixVIP.Title" = "Phoenix Pavilion VIP";
 "BRSlot.Picker.PhoenixVIP.Detail" = "Paviliunnya, kelas satu. Taruhan hingga 50 per garis dan pembayaran garis yang lebih kaya untuk Silver ke atas.";
-"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
-"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZAI Access Pass 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZAI Access Pass 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 Selamat Hari Thanksgiving!";
 "EZCoinStore.Greeting.Winter" = "Selamat Liburan! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ Berakhir dalam %@";
-"EZCoinStore.Sale.NormallyFormat" = "Biasanya %@ koin";
-"EZCoinStore.Sale.FirstPeriodCardFormat" = "Periode penagihan pertama mendapat %ldX koin";
-"EZCoinStore.WebStore.Title" = "Beli koin di situs web kami";
-"EZCoinStore.WebStore.SaleLineFormat" = "%ldX KOIN di setiap paket + periode langganan pertamamu";
-"EZCoinStore.WebStore.Hint" = "Membuka toko web EZ Coin di Safari";
+"EZCoinStore.Sale.NormallyFormat" = "Biasanya %@ kredit gen";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "Periode pertama mendapat %ldX kredit gen";
+"EZCoinStore.WebStore.Title" = "Beli Access Pass di situs web kami";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX kredit gen untuk Access Pass + periode langganan pertama";
+"EZCoinStore.WebStore.Hint" = "Membuka toko web EZAI Access Pass di Safari";
 "BRBlackjack.Speech.PushCloseQuip1" = "Wah, yang itu nyaris.";
 "BRBlackjack.Speech.PushQuip1" = "Kalau bukan uang gampang, setidaknya uangmu balik.";
 "BRBlackjack.Speech.PushQuip2" = "Lebih baik daripada kalah.";
@@ -2161,7 +2161,7 @@
 "EZCoinStore.TapTheButtonLdCoinsLand" = "Ketuk tombol: %ld koin langsung masuk ke akunmu";
 "EZCoinStore.EarnFreeCoins" = "Dapatkan Koin Gratis";
 "EZCoinStore.NoOffersRightNowCheckBack" = "Tidak ada penawaran saat ini — periksa lagi nanti.";
-"EZCoinStore.LdxCoins" = "%ldX KOIN";
+"EZCoinStore.LdxCoins" = "%ldX KREDIT GEN";
 "EZCommunityQueue.FeaturedQueue" = "Antrean Featured";
 "EZCommunityQueue.PlayPreview" = "Putar pratinjau";
 "EZCommunityQueue.SelectASongToPreview" = "Pilih lagu untuk pratinjau";
@@ -3029,8 +3029,7 @@
 "EZLedger.ExcludingOff" = "Mengecualikan: Nonaktif";
 "EZLedger.EmailCopied" = "Email disalin";
 
-"EZCoinStore.Card.IncludesVIP" = "Termasuk mesin VIP";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX periode pertama • Mesin VIP";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX kredit gen periode pertama • akses penuh ke seluruh aplikasi";
 
 "EZTTSEdit.Pitch" = "Nada";
 "EZTTSEdit.Filter" = "Filter";
@@ -3169,7 +3168,7 @@
 "BRSlot.Win.Cancel" = "Batal";
 "BRSlot.Win.Replay" = "Putar Ulang";
 "BRSlot.Win.ReplayVideo" = "Video Putar Ulang (putaran penuh)";
-"EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ koin untuk pelanggan aktif";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ kredit gen untuk pelanggan aktif";
 "EZDubbing.ChooseSource" = "Pilih Sumber";
 "EZDubbing.SourceFilesDetail" = "Audio atau video dari aplikasi File";
 "EZDubbing.SourceCameraRollDetail" = "Video dari pustaka foto Anda";
@@ -3337,3 +3336,10 @@
 "EZGallery.FolderEmpty" = "Belum ada apa pun di %@.";
 "EZGallery.FolderItemCountOne" = "1 item";
 "EZGallery.FolderItemCount" = "%lu item";
+
+/* EZAI Access Pass */
+"EZCoinStore.Access.GenCreditsFormat" = "%@ kredit gen";
+"EZCoinStore.Access.PassIncludesFormat" = "%ld hari akses • kredit tidak pernah kedaluwarsa";
+"EZCoinStore.Access.UntilFormat" = "Akses hingga %@";
+"EZCoinStore.Access.Active" = "Akses aktif";
+"EZCoinStore.Card.IncludesFullAccess" = "Akses penuh ke seluruh aplikasi";

@@ -79,7 +79,7 @@
 
 /* EZCoinStoreViewController localization */
 
-"EZCoinStore.Title" = "🪙 متجر عملات EZ";
+"EZCoinStore.Title" = "EZAI Access Pass";
 
 "EZCoinStore.CancelPlan" = "إلغاء الخطة";
 
@@ -89,15 +89,15 @@
 
 "EZCoinStore.Badge.Buy1Get1" = "🔥 اشترِ 1 واحصل على 1";
 
-"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld عملات مجانية*";
+"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld رصيد توليد مجانًا*";
 
-"EZCoinStore.Promo.SubscriptionFootnote" = "*العملات الإضافية مكافأة لمرة واحدة وليست زيادة شهرية.";
+"EZCoinStore.Promo.SubscriptionFootnote" = "*أرصدة التوليد الإضافية مكافأة لمرة واحدة، وليست زيادة شهرية.";
 
 "EZCoinStore.Tier.Basic" = "أساسي";
 
 "EZCoinStore.Tier.BasicSubtitle" = "400 عملة / شهر\nمثالي للاستخدام العرضي";
 
-"EZCoinStore.Tier.BasicPrice" = "$5 / شهر";
+"EZCoinStore.Tier.BasicPrice" = "$4.99 / شهر";
 
 "EZCoinStore.Tier.Standard" = "قياسي";
 
@@ -125,11 +125,11 @@
 "EZCoinStore.Badge.Power" = "باور";
 "EZCoinStore.Badge.Enterprise" = "MAX";
 
-"EZCoinStore.TopUp.Starter" = "حزمة بداية العملات";
+"EZCoinStore.TopUp.Starter" = "EZAI Access Pass لمدة 7 أيام";
 
 "EZCoinStore.TopUp.StarterSubtitle" = "400 عملة، لمرة واحدة\nلا تنتهي صلاحيتها";
 
-"EZCoinStore.TopUp.Value" = "حزمة قيمة العملات";
+"EZCoinStore.TopUp.Value" = "EZAI Access Pass لمدة 14 يومًا";
 
 "EZCoinStore.TopUp.ValueSubtitle" = "900 عملة، لمرة واحدة\nلا تنتهي صلاحيتها";
 
@@ -137,21 +137,21 @@
 
 "EZCoinStore.Promo.Headline" = "🔥 اشترِ 1 واحصل على 1 مجانًا 🔥";
 
-"EZCoinStore.Promo.Subtitle" = "جميع العملات والاشتراكات لفترة محدودة!";
+"EZCoinStore.Promo.Subtitle" = "كل Access Pass والخطط المتجددة — لفترة محدودة!";
 
 "EZCoinStore.LoadingBalance" = "جارٍ تحميل الرصيد...";
 
 "EZCoinStore.ThisFeature" = "هذه الميزة";
 
-"EZCoinStore.NotEnoughCoins" = "⚠️ لا توجد عملات كافية لـ %@. اشحن رصيدك أدناه.";
+"EZCoinStore.NotEnoughCoins" = "⚠️ أرصدة توليد غير كافية لـ %@. احصل على Access Pass بالأسفل.";
 
-"EZCoinStore.NoActiveSubscription" = "لا يوجد اشتراك نشط";
+"EZCoinStore.NoActiveSubscription" = "لا يوجد وصول نشط";
 
-"EZCoinStore.BalanceFormat" = "🪙 %@ عملة   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ رصيد توليد   •   %@";
 
-"EZCoinStore.Section.Subscriptions" = "الاشتراكات";
+"EZCoinStore.Section.Subscriptions" = "وصول متجدد";
 
-"EZCoinStore.Section.OneTimeTopUps" = "عمليات الشحن لمرة واحدة";
+"EZCoinStore.Section.OneTimeTopUps" = "EZAI ACCESS PASS — دفعة واحدة";
 
 "EZCoinStore.DailyCoins" = "🎁 العملات اليومية";
 
@@ -211,11 +211,11 @@
 
 "EZCoinStore.Alert.PurchaseIssue" = "مشكلة في الشراء";
 
-"EZCoinStore.Celebration.CoinsAdded" = "🪙 تمت إضافة العملات!";
+"EZCoinStore.Celebration.CoinsAdded" = "🪙 تمت إضافة أرصدة التوليد!";
 
-"EZCoinStore.Celebration.AmountFormat" = "+%ld عملة";
+"EZCoinStore.Celebration.AmountFormat" = "+%ld رصيد توليد";
 
-"EZCoinStore.Celebration.NewBalanceFormat" = "الرصيد الجديد: %ld عملة";
+"EZCoinStore.Celebration.NewBalanceFormat" = "الرصيد الجديد: %ld رصيد توليد";
 
 "EZCoinStore.Celebration.Sweet" = "رائع!";
 
@@ -228,11 +228,11 @@
 "EZCoinStore.Tier.EnterpriseSubtitle" = "15,000 عملة / شهر\nلكل احتياجات عملك\nبدون علامة مائية على الفيديو";
 "EZCoinStore.Tier.UnlimitedChat" = "دردشة غير محدودة";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "دردشة غير محدودة على أحدث النماذج\nAstra 50/يوم · Sol 100/يوم · Luna وTerra غير محدود · 400 عملة / شهر";
-"EZCoinStore.TopUp.Ultra" = "حزمة شحن ألترا";
+"EZCoinStore.TopUp.Ultra" = "EZAI Access Pass Ultra لمدة 30 يومًا";
 "EZCoinStore.TopUp.UltraSubtitle" = "2000 عملة، دفعة واحدة\nلا تنتهي صلاحيتها";
-"EZCoinStore.TopUp.Power" = "حزمة شحن باور";
+"EZCoinStore.TopUp.Power" = "EZAI Access Pass Power لمدة 30 يومًا";
 "EZCoinStore.TopUp.PowerSubtitle" = "6000 عملة، دفعة واحدة\nلا تنتهي صلاحيتها";
-"EZCoinStore.TopUp.Enterprise" = "حزمة شحن Max";
+"EZCoinStore.TopUp.Enterprise" = "EZAI Access Pass Max لمدة 30 يومًا";
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12500 عملة، دفعة واحدة\nلا تنتهي صلاحيتها";
 
 "ElevenLabsClone.Title" = "مستنسخ الصوت";
@@ -313,7 +313,7 @@
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/سنويًا — وفر %@";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/سنويًا — شهران إضافيان مجانًا";
 "EZCoinStore.Tier.BasicWeekly" = "باقة Basic الأسبوعية";
-"EZCoinStore.Tier.BasicWeeklyPrice" = "$5/أسبوع • 400 عملة/أسبوع";
+"EZCoinStore.Tier.BasicWeeklyPrice" = "$4.99/أسبوع • 400 عملة/أسبوع";
 "EZCoinStore.Tier.BasicWeeklySubtitle" = "باقة بداية رائعة";
 "EZCoinStore.Cancel" = "إلغاء";
 
@@ -886,7 +886,7 @@
 "BRBlackjack.Lobby.VipTitle" = "طاولة VIP";
 "BRBlackjack.Lobby.VipMessage" = "طاولة High Limit مخصصة للاعبي VIP. احصل على VIP الفضي (50,000 نقطة VIP) أو ابدأ أي اشتراك لفتحها.";
 
-"EZCoinStore.Sale.FirstPeriodNote" = "مكافأة العرض للاشتراكات: أول فترة فوترة فقط.";
+"EZCoinStore.Sale.FirstPeriodNote" = "مكافأة البيع: %ldX أرصدة توليد في الفترة الأولى فقط.";
 
 // Blackjack dealer speech: captions for the announcer's calls, quips and asides (BRBlackjack.Speech)
 "BRBlackjack.Speech.YouHavePrefix" = "لديك ";
@@ -1122,16 +1122,16 @@
 "BRSlot.Picker.GoldenVIP.Detail" = "البلاط بالدرجة الأولى. رهانات حتى 125 لكل خط وعوائد خطوط أغنى لأعضاء Silver وما فوق.";
 "BRSlot.Picker.PhoenixVIP.Title" = "Phoenix Pavilion VIP";
 "BRSlot.Picker.PhoenixVIP.Detail" = "الجناح بالدرجة الأولى. رهانات حتى 50 لكل خط وعوائد خطوط أغنى لأعضاء Silver وما فوق.";
-"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
-"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZAI Access Pass 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZAI Access Pass 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 عيد شكر سعيد!";
 "EZCoinStore.Greeting.Winter" = "أعياد سعيدة! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ ينتهي خلال %@";
-"EZCoinStore.Sale.NormallyFormat" = "عادةً %@ عملة";
-"EZCoinStore.Sale.FirstPeriodCardFormat" = "فترة الفوترة الأولى تحصل على عملات %ldX";
-"EZCoinStore.WebStore.Title" = "اشترِ العملات من موقعنا";
-"EZCoinStore.WebStore.SaleLineFormat" = "عملات %ldX على كل حزمة + فترة اشتراكك الأولى";
-"EZCoinStore.WebStore.Hint" = "يفتح متجر عملات EZ على الويب في Safari";
+"EZCoinStore.Sale.NormallyFormat" = "عادةً %@ رصيد توليد";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "الفترة الأولى تحصل على %ldX أرصدة توليد";
+"EZCoinStore.WebStore.Title" = "اشترِ Access Pass من موقعنا";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX أرصدة توليد على Access Pass + فترة اشتراكك الأولى";
+"EZCoinStore.WebStore.Hint" = "يفتح متجر EZAI Access Pass على الويب في Safari";
 "BRBlackjack.Speech.PushCloseQuip1" = "حسنًا، كانت تلك قريبة.";
 "BRBlackjack.Speech.PushQuip1" = "إن لم يكن مالًا سهلًا، فعلى الأقل استعدت مالك.";
 "BRBlackjack.Speech.PushQuip2" = "أفضل من الخسارة.";
@@ -2146,7 +2146,7 @@
 "EZCoinStore.TapTheButtonLdCoinsLand" = "انقر الزر: تصل %ld عملة إلى حسابك فورًا";
 "EZCoinStore.EarnFreeCoins" = "اكسب عملات مجانية";
 "EZCoinStore.NoOffersRightNowCheckBack" = "لا عروض الآن — تحقق قريبًا.";
-"EZCoinStore.LdxCoins" = "عملات %ldX";
+"EZCoinStore.LdxCoins" = "أرصدة توليد %ldX";
 "EZCommunityQueue.FeaturedQueue" = "قائمة المميزة";
 "EZCommunityQueue.PlayPreview" = "تشغيل المعاينة";
 "EZCommunityQueue.SelectASongToPreview" = "اختر أغنية للمعاينة";
@@ -3014,8 +3014,7 @@
 "EZLedger.ExcludingOff" = "الاستبعاد: معطّل";
 "EZLedger.EmailCopied" = "تم نسخ البريد الإلكتروني";
 
-"EZCoinStore.Card.IncludesVIP" = "يشمل ماكينات VIP";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX الفترة الأولى • ماكينات VIP";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX أرصدة توليد في الفترة الأولى • وصول كامل إلى التطبيق بالكامل";
 
 "EZTTSEdit.Pitch" = "طبقة الصوت";
 "EZTTSEdit.Filter" = "فلتر";
@@ -3154,7 +3153,7 @@
 "BRSlot.Win.Cancel" = "إلغاء";
 "BRSlot.Win.Replay" = "إعادة";
 "BRSlot.Win.ReplayVideo" = "فيديو الإعادة (الدورة كاملة)";
-"EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ عملة للمشتركين النشطين";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ رصيد توليد للمشتركين النشطين";
 "EZDubbing.ChooseSource" = "اختر المصدر";
 "EZDubbing.SourceFilesDetail" = "صوت أو فيديو من تطبيق الملفات";
 "EZDubbing.SourceCameraRollDetail" = "فيديو من مكتبة الصور";
@@ -3322,3 +3321,10 @@
 "EZGallery.FolderEmpty" = "لا شيء في %@ بعد.";
 "EZGallery.FolderItemCountOne" = "عنصر واحد";
 "EZGallery.FolderItemCount" = "%lu عنصر";
+
+/* EZAI Access Pass */
+"EZCoinStore.Access.GenCreditsFormat" = "%@ رصيد توليد";
+"EZCoinStore.Access.PassIncludesFormat" = "%ld يوم وصول • الأرصدة لا تنتهي أبدًا";
+"EZCoinStore.Access.UntilFormat" = "الوصول حتى %@";
+"EZCoinStore.Access.Active" = "الوصول نشط";
+"EZCoinStore.Card.IncludesFullAccess" = "وصول كامل إلى التطبيق بالكامل";

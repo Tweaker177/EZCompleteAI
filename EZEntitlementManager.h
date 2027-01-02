@@ -8,8 +8,12 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// What a purchase gate demands before its action may proceed.
-/// EverPurchased stays unlocked after a subscription lapses;
-/// ActiveSubscription does not — a one-time top-up never satisfies it.
+/// EZAI Pass access model: EverPurchased and
+/// EverPurchasedOrActiveSubscription now mean ACTIVE ACCESS
+/// (access_expires_at in the future — a one-time pass, a recurring
+/// period, or the grandfather window), not "bought once, forever".
+/// ActiveSubscription stays subscription-only (premium image
+/// quality); WatermarkSubscription is active access on a $20+ tier.
 typedef NS_ENUM(NSInteger, EZPurchaseGateRequirement) {
     EZPurchaseGateRequirementEverPurchased,
     EZPurchaseGateRequirementEverPurchasedOrActiveSubscription,
@@ -54,6 +58,19 @@ typedef NS_ENUM(NSInteger, EZFeature) {
 /// Whether the account has completed any paid purchase. This remains YES after
 /// a subscription expires or is cancelled.
 @property (nonatomic, readonly) BOOL hasEverPurchased;
+
+/// When the account's paid access (EZAI Pass / subscription period /
+/// grandfather window) ends, from the last server response; nil
+/// until the server has answered or when no access was ever granted.
+/// Generation credits never expire; this clock gates export and the
+/// other purchase gates, not generation with credits.
+@property (nonatomic, readonly, nullable) NSDate *accessExpiresAt;
+
+/// Whether paid access is active right now: the server's
+/// access_active when it has answered, else accessExpiresAt in the
+/// future, else the legacy ever-purchased flag (a server that has
+/// not stamped an expiry yet must not lock a purchaser out).
+@property (nonatomic, readonly) BOOL hasActiveAccess;
 
 /// Whether a paid subscription is active right now, from the last server
 /// response. "basic" alone does not prove it — that tier name is also the

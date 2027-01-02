@@ -79,7 +79,7 @@
 
 /* EZCoinStoreViewController localization */
 
-"EZCoinStore.Title" = "🪙 Магазин монет EZ";
+"EZCoinStore.Title" = "EZAI Access Pass";
 
 "EZCoinStore.CancelPlan" = "Отменить план";
 
@@ -89,15 +89,15 @@
 
 "EZCoinStore.Badge.Buy1Get1" = "🔥 КУПИ 1 — ПОЛУЧИ 1";
 
-"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld БЕСПЛАТНЫХ монет*";
+"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld БЕСПЛАТНЫХ gen-кредитов*";
 
-"EZCoinStore.Promo.SubscriptionFootnote" = "*Дополнительные монеты — разовый бонус, а не ежемесячная прибавка.";
+"EZCoinStore.Promo.SubscriptionFootnote" = "*Дополнительные gen-кредиты — разовый бонус, а не ежемесячное увеличение.";
 
 "EZCoinStore.Tier.Basic" = "Базовый";
 
 "EZCoinStore.Tier.BasicSubtitle" = "400 монет в месяц\nИдеально для нерегулярного использования";
 
-"EZCoinStore.Tier.BasicPrice" = "$5 / мес.";
+"EZCoinStore.Tier.BasicPrice" = "$4.99 / мес.";
 
 "EZCoinStore.Tier.Standard" = "Стандартный";
 
@@ -135,24 +135,24 @@
 "EZCoinStore.Tier.UnlimitedChat" = "Безлимитный чат";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "Безлимитный чат на новейших моделях\nAstra 50/день · Sol 100/день · Luna и Terra без лимита · 400 монет в месяц";
 
-"EZCoinStore.TopUp.Starter" = "Стартовый пакет монет";
+"EZCoinStore.TopUp.Starter" = "EZAI Access Pass на 7 дней";
 
 "EZCoinStore.TopUp.StarterSubtitle" = "400 монет, одноразовый \nБессрочный пакет";
 
-"EZCoinStore.TopUp.Ultra" = "Ultra Topup Pack";
+"EZCoinStore.TopUp.Ultra" = "EZAI Access Pass Ultra на 30 дней";
 
 "EZCoinStore.TopUp.UltraSubtitle" = "2000 монет, единоразово \nБессрочный срок действия";
 
-"EZCoinStore.TopUp.Power" = "Пакет пополнения мощности";
+"EZCoinStore.TopUp.Power" = "EZAI Access Pass Power на 30 дней";
 
 "EZCoinStore.TopUp.PowerSubtitle" = "6000 монет, одноразовый \nБессрочный пакет";
 
-"EZCoinStore.TopUp.Enterprise" = "Пакет пополнения Max";
+"EZCoinStore.TopUp.Enterprise" = "EZAI Access Pass Max на 30 дней";
 
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12 500 монет, единоразовый \nБессрочный пакет";
 
 
-"EZCoinStore.TopUp.Value" = "Выгодный пакет монет";
+"EZCoinStore.TopUp.Value" = "EZAI Access Pass на 14 дней";
 
 "EZCoinStore.TopUp.ValueSubtitle" = "900 монет, разовая покупка\nБез срока действия";
 
@@ -160,21 +160,21 @@
 
 "EZCoinStore.Promo.Headline" = "🔥 КУПИ 1 — ПОЛУЧИ 1 В ПОДАРОК 🔥";
 
-"EZCoinStore.Promo.Subtitle" = "Все монеты и подписки — предложение ограничено по времени!";
+"EZCoinStore.Promo.Subtitle" = "Все Access Pass и подписки — ограниченное время!";
 
 "EZCoinStore.LoadingBalance" = "Загрузка баланса…";
 
 "EZCoinStore.ThisFeature" = "эта функция";
 
-"EZCoinStore.NotEnoughCoins" = "⚠️ Недостаточно монет для %@. Пополните ниже.";
+"EZCoinStore.NotEnoughCoins" = "⚠️ Недостаточно gen-кредитов для %@. Возьмите Access Pass ниже.";
 
-"EZCoinStore.NoActiveSubscription" = "Нет активной подписки";
+"EZCoinStore.NoActiveSubscription" = "Нет активного доступа";
 
-"EZCoinStore.BalanceFormat" = "🪙 %@ монет • %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ gen-кредитов • %@";
 
-"EZCoinStore.Section.Subscriptions" = "ПОДПИСКИ";
+"EZCoinStore.Section.Subscriptions" = "РЕГУЛЯРНЫЙ ДОСТУП";
 
-"EZCoinStore.Section.OneTimeTopUps" = "РАЗОВЫЕ ПОПОЛНЕНИЯ";
+"EZCoinStore.Section.OneTimeTopUps" = "EZAI ACCESS PASS — РАЗОВАЯ ПОКУПКА";
 
 "EZCoinStore.DailyCoins" = "🎁 Ежедневные монеты";
 
@@ -234,11 +234,11 @@
 
 "EZCoinStore.Alert.PurchaseIssue" = "Проблема с покупкой";
 
-"EZCoinStore.Celebration.CoinsAdded" = "🪙 Добавлены монеты!";
+"EZCoinStore.Celebration.CoinsAdded" = "🪙 Gen-кредиты добавлены!";
 
-"EZCoinStore.Celebration.AmountFormat" = "+%ld монет";
+"EZCoinStore.Celebration.AmountFormat" = "+%ld gen-кредитов";
 
-"EZCoinStore.Celebration.NewBalanceFormat" = "Новый баланс: %ld монет";
+"EZCoinStore.Celebration.NewBalanceFormat" = "Новый баланс: %ld gen-кредитов";
 
 "EZCoinStore.Celebration.Sweet" = "Отлично!";
 
@@ -345,7 +345,7 @@
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/год — Экономия %@";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/год — 2 Больше месяцев бесплатно";
 "EZCoinStore.Tier.BasicWeekly" = "Базовый еженедельно";
-"EZCoinStore.Tier.BasicWeeklyPrice" = "5 долларов США в неделю • 400 монет в неделю";
+"EZCoinStore.Tier.BasicWeeklyPrice" = "$4.99 в неделю • 400 монет в неделю";
 "EZCoinStore.Tier.BasicWeeklySubtitle" = "Отличный стартовый пакет";
 "EZCoinStore.Cancel" = "Отмена";
 
@@ -925,7 +925,7 @@
 "BRBlackjack.Lobby.VipTitle" = "VIP-стол";
 "BRBlackjack.Lobby.VipMessage" = "High Limit — стол для VIP-игроков. Получите Серебряный VIP (50 000 очков VIP) или оформите любую подписку, чтобы открыть его.";
 
-"EZCoinStore.Sale.FirstPeriodNote" = "Бонус распродажи по подписке: только первый период оплаты.";
+"EZCoinStore.Sale.FirstPeriodNote" = "Бонус распродажи: %ldX gen-кредитов только в первый период.";
 
 // Blackjack dealer speech: captions for the announcer's calls, quips and asides (BRBlackjack.Speech)
 "BRBlackjack.Speech.YouHavePrefix" = "У тебя ";
@@ -1137,16 +1137,16 @@
 "BRSlot.Picker.GoldenVIP.Detail" = "Двор, первый класс. Ставки до 125 на линию и более щедрые выплаты по линиям для Silver и выше.";
 "BRSlot.Picker.PhoenixVIP.Title" = "Phoenix Pavilion VIP";
 "BRSlot.Picker.PhoenixVIP.Detail" = "Павильон, первый класс. Ставки до 50 на линию и более щедрые выплаты по линиям для Silver и выше.";
-"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
-"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZAI Access Pass 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZAI Access Pass 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 С Днём благодарения!";
 "EZCoinStore.Greeting.Winter" = "С праздниками! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ Заканчивается через %@";
-"EZCoinStore.Sale.NormallyFormat" = "Обычно %@ монет";
-"EZCoinStore.Sale.FirstPeriodCardFormat" = "Первый расчётный период получает %ldX монет";
-"EZCoinStore.WebStore.Title" = "Покупай монеты на нашем сайте";
-"EZCoinStore.WebStore.SaleLineFormat" = "%ldX МОНЕТ на каждый пакет + твой первый период подписки";
-"EZCoinStore.WebStore.Hint" = "Открывает веб-магазин EZ Coin в Safari";
+"EZCoinStore.Sale.NormallyFormat" = "Обычно %@ gen-кредитов";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "Первый период получает %ldX gen-кредитов";
+"EZCoinStore.WebStore.Title" = "Купите Access Pass на нашем сайте";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX gen-кредитов на Access Pass + первый период подписки";
+"EZCoinStore.WebStore.Hint" = "Открывает веб-магазин EZAI Access Pass в Safari";
 "BRBlackjack.Speech.PushCloseQuip1" = "Ну, это было близко.";
 "BRBlackjack.Speech.PushQuip1" = "Если не лёгкие деньги, то хотя бы свои вернул.";
 "BRBlackjack.Speech.PushQuip2" = "Лучше, чем проиграть.";
@@ -2161,7 +2161,7 @@
 "EZCoinStore.TapTheButtonLdCoinsLand" = "Нажмите кнопку: %ld монет мгновенно поступят на ваш аккаунт";
 "EZCoinStore.EarnFreeCoins" = "Заработать бесплатные монеты";
 "EZCoinStore.NoOffersRightNowCheckBack" = "Сейчас нет предложений — загляните позже.";
-"EZCoinStore.LdxCoins" = "%ldX МОНЕТ";
+"EZCoinStore.LdxCoins" = "%ldX GEN-КРЕДИТОВ";
 "EZCommunityQueue.FeaturedQueue" = "Очередь Featured";
 "EZCommunityQueue.PlayPreview" = "Воспроизвести предпросмотр";
 "EZCommunityQueue.SelectASongToPreview" = "Выберите песню для предпросмотра";
@@ -3029,8 +3029,7 @@
 "EZLedger.ExcludingOff" = "Исключение: выкл.";
 "EZLedger.EmailCopied" = "Email скопирован";
 
-"EZCoinStore.Card.IncludesVIP" = "Включает VIP-слоты";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX первый период • VIP-слоты";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX gen-кредитов в первый период • полный доступ ко всему приложению";
 
 "EZTTSEdit.Pitch" = "Высота тона";
 "EZTTSEdit.Filter" = "Фильтр";
@@ -3169,7 +3168,7 @@
 "BRSlot.Win.Cancel" = "Отмена";
 "BRSlot.Win.Replay" = "Повтор";
 "BRSlot.Win.ReplayVideo" = "Видео повтора (весь спин)";
-"EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ монет для активных подписчиков";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ gen-кредитов для активных подписчиков";
 "EZDubbing.ChooseSource" = "Выбрать источник";
 "EZDubbing.SourceFilesDetail" = "Аудио или видео из приложения «Файлы»";
 "EZDubbing.SourceCameraRollDetail" = "Видео из вашей медиатеки";
@@ -3337,3 +3336,10 @@
 "EZGallery.FolderEmpty" = "В папке %@ пока пусто.";
 "EZGallery.FolderItemCountOne" = "1 объект";
 "EZGallery.FolderItemCount" = "%lu объектов";
+
+/* EZAI Access Pass */
+"EZCoinStore.Access.GenCreditsFormat" = "%@ gen-кредитов";
+"EZCoinStore.Access.PassIncludesFormat" = "%ld дней доступа • кредиты никогда не сгорают";
+"EZCoinStore.Access.UntilFormat" = "Доступ до %@";
+"EZCoinStore.Access.Active" = "Доступ активен";
+"EZCoinStore.Card.IncludesFullAccess" = "Полный доступ ко всему приложению";

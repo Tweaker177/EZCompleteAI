@@ -386,7 +386,7 @@ static UIColor *EZSeasonColor(CGFloat red, CGFloat green, CGFloat blue) {
     if (!self) return nil;
     _kind = kind;
     if (kind == EZCoinStoreSeasonKindThanksgiving) {
-        _storeTitle = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Title.Thanksgiving", nil, NSBundle.mainBundle, @"🍂 EZ Coin Store 🦃", @"Coin store title during the Thanksgiving theme");
+        _storeTitle = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Title.Thanksgiving", nil, NSBundle.mainBundle, @"🍂 EZAI Access Pass 🦃", @"Coin store title during the Thanksgiving theme");
         _greeting   = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Greeting.Thanksgiving", nil, NSBundle.mainBundle, @"🦃 Happy Thanksgiving!", @"Header greeting during the Thanksgiving theme");
         _bannerColors = @[EZSeasonColor(0.58, 0.10, 0.12), EZSeasonColor(0.93, 0.46, 0.08)]; // cranberry → pumpkin
         _saleAccentColor    = EZSeasonColor(0.95, 0.30, 0.10);
@@ -401,7 +401,7 @@ static UIColor *EZSeasonColor(CGFloat red, CGFloat green, CGFloat blue) {
             EZSeasonColor(0.68, 0.42, 0.26), // copper
         ];
     } else if (kind == EZCoinStoreSeasonKindWinterHoliday) {
-        _storeTitle = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Title.Winter", nil, NSBundle.mainBundle, @"❄️ EZ Coin Store 🎄", @"Coin store title during the winter holiday theme");
+        _storeTitle = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Title.Winter", nil, NSBundle.mainBundle, @"❄️ EZAI Access Pass 🎄", @"Coin store title during the winter holiday theme");
         _greeting   = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Greeting.Winter", nil, NSBundle.mainBundle, @"Happy Holidays! 🎄", @"Header greeting during the winter holiday theme");
         _bannerColors = @[EZSeasonColor(0.78, 0.09, 0.17), EZSeasonColor(0.04, 0.40, 0.26)]; // holiday red → pine
         _saleAccentColor    = EZSeasonColor(0.90, 0.10, 0.25);
@@ -757,6 +757,8 @@ typedef NS_ENUM(NSUInteger, EZStoreItemType) {
 
 @property (nonatomic, assign) NSInteger        subscriberCoins; // top-up amount for active subscribers (0 = same for everyone)
 
+@property (nonatomic, assign) NSInteger        accessDays;      // EZAI Access Pass days this purchase grants (7/14/30; recurring tiers: days per period)
+
 @end
 
 @implementation EZStoreItem
@@ -820,61 +822,62 @@ static CGFloat EZStoreCardTextWidth(CGFloat cardWidth) {
     CGFloat textX = 12 + 44 + 12;
     return MAX(80, buttonX - 10 - textX);
 }
-// Minimal amount line: just "<number> coins". Drops ", one-time"
-// (top-ups; "Never expires" already sits underneath) and
-// " / month" (subscriptions; the period moves to the includes line).
-static NSString *EZStoreCleanCoinsLine(NSString *subtitle) {
-    NSString *line = [subtitle componentsSeparatedByString:@"\n"].firstObject ?: @"";
-    // "/ month" and "/month" alike: the period belongs to the
-    // includes line, never to the amount.
-    NSRange slash = [line rangeOfString:@"/"];
-    if (slash.location != NSNotFound) line = [line substringToIndex:slash.location];
-    // ", one-time" and ",one-time" alike, while a comma between
-    // digits is a thousands separator and stays.
-    NSRange comma = [line rangeOfString:@","];
-    while (comma.location != NSNotFound) {
-        NSUInteger next = comma.location + 1;
-        unichar after = next < line.length ? [line characterAtIndex:next] : 0;
-        if (after < '0' || after > '9') {
-            line = [line substringToIndex:comma.location];
-            break;
-        }
-        comma = [line rangeOfString:@"," options:0 range:NSMakeRange(next, line.length - next)];
+// Amount line: "<number> gen credits", built from the item's own
+// grant amount so the preview always matches what the server
+// credits. A sale multiplies an Access Pass amount (the multiplied
+// amount is what is granted); a recurring tier keeps its per-period
+// amount, since the multiplier applies to the first period only and
+// the badge/includes line say so.
+static NSString *EZStoreAmountLine(EZStoreItem *item) {
+    NSInteger amount = item.coins;
+    if (item.type == EZStoreItemTypeTopUp && item.saleMultiplier > 1) {
+        amount *= item.saleMultiplier;
     }
-    return [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    NSNumberFormatter *formatter = [NSNumberFormatter new];
+    formatter.numberStyle = NSNumberFormatterDecimalStyle;
+    NSString *number = [formatter stringFromNumber:@(amount)] ?: @"";
+    NSString *fmt = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Access.GenCreditsFormat", nil, [NSBundle mainBundle], @"%@ gen credits", @"Store card amount line; %@ is the generation credit amount");
+    return [NSString stringWithFormat:fmt, number];
 }
 // The one includes line under the amount, shared by configureWithItem:
 // (which shows it) and heightForRow (which measures it) so the two
 // can never disagree about the period prefix again.
 static NSString *EZStoreIncludesLine(EZStoreItem *item) {
     if (item.type == EZStoreItemTypeSubscription) {
+        // Recurring access: full access to the entire app while the
+        // plan is paid up, plus the per-period gen credits above.
         if (item.saleMultiplier > 1 && !item.isCurrentPlan) {
-            NSString *fmt = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesSaleFormat", nil, [NSBundle mainBundle], @"%ldX first period \u2022 VIP machines", @"Store card includes line during a sale; %ld is the multiplier");
+            NSString *fmt = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesSaleFormat", nil, [NSBundle mainBundle], @"%ldX gen credits first period \u2022 full access to the entire app", @"Store card includes line during a sale; %ld is the multiplier");
             return [NSString stringWithFormat:fmt, (long)item.saleMultiplier];
         }
         NSString *firstLine = [item.subtitle componentsSeparatedByString:@"\n"].firstObject ?: @"";
         NSRange slash = [firstLine rangeOfString:@"/"];
         NSString *period = slash.location != NSNotFound ? [[firstLine substringFromIndex:slash.location] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] : @"";
-        NSString *vip = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesVIP", nil, [NSBundle mainBundle], @"Includes VIP machines", @"Store subscription card includes line");
-        return period.length ? [NSString stringWithFormat:@"%@ \u2022 %@", period, vip] : vip;
+        NSString *fullAccess = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Card.IncludesFullAccess", nil, [NSBundle mainBundle], @"Full access to the entire app", @"Store subscription card includes line");
+        return period.length ? [NSString stringWithFormat:@"%@ \u2022 %@", period, fullAccess] : fullAccess;
     }
-    NSArray<NSString *> *lines = [item.subtitle componentsSeparatedByString:@"\n"];
-    NSString *neverExpires = lines.count > 1 ? lines[1] : nil;
+    // One-time EZAI Access Pass: access time and gen credits are
+    // separate — the credits never expire, the access does.
+    NSString *passFmt = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Access.PassIncludesFormat", nil, [NSBundle mainBundle], @"%ld days of access \u2022 credits never expire", @"Store Access Pass includes line; %ld is the number of access days");
+    NSString *passLine = item.accessDays > 0
+        ? [NSString stringWithFormat:passFmt, (long)item.accessDays] : nil;
     // Only when it differs from the amount on the card: an active
     // subscriber already sees their amount as the headline, and
     // repeating it underneath is duplicate text.
     if (item.subscriberCoins > 0 && item.subscriberCoins != item.coins) {
         // Underneath the amount: what an active subscriber gets for
-        // this pack (sale multiplier applies to that base too).
+        // this pass (sale multiplier applies to that base too).
         NSInteger multiplier = item.saleMultiplier > 1 ? item.saleMultiplier : 1;
         NSNumberFormatter *formatter = [NSNumberFormatter new];
         formatter.numberStyle = NSNumberFormatterDecimalStyle;
         NSString *amount = [formatter stringFromNumber:@(item.subscriberCoins * multiplier)] ?: @"";
-        NSString *fmt = NSLocalizedStringWithDefaultValue(@"EZCoinStore.TopUp.ActiveSubscriberFormat", nil, [NSBundle mainBundle], @"%@ coins for active subscribers", @"Store top-up line under the amount; %@ is the coin amount active subscribers receive");
+        NSString *fmt = NSLocalizedStringWithDefaultValue(@"EZCoinStore.TopUp.ActiveSubscriberFormat", nil, [NSBundle mainBundle], @"%@ gen credits for active subscribers", @"Store Access Pass line under the amount; %@ is the gen credit amount active subscribers receive");
         NSString *subscriberLine = [NSString stringWithFormat:fmt, amount];
-        return neverExpires.length ? [NSString stringWithFormat:@"%@ \u2022 %@", subscriberLine, neverExpires] : subscriberLine;
+        return passLine.length ? [NSString stringWithFormat:@"%@ \u2022 %@", subscriberLine, passLine] : subscriberLine;
     }
-    return neverExpires;
+    if (passLine.length) return passLine;
+    NSArray<NSString *> *lines = [item.subtitle componentsSeparatedByString:@"\n"];
+    return lines.count > 1 ? lines[1] : nil;
 }
 static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width, CGFloat minimum) {
     if (text.length == 0) return minimum;
@@ -1119,7 +1122,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     // already carries the multiplied amount the server grants.
     // Subscription amounts stay the recurring amount — the sale
     // multiplier is first-period only and the badge/includes say so.
-    self.amountLabel.text = EZStoreCleanCoinsLine(item.subtitle);
+    self.amountLabel.text = EZStoreAmountLine(item);
 
     BOOL saleTopUp = item.type == EZStoreItemTypeTopUp && item.saleMultiplier > 1 && item.saleBaseCoins > 0;
     if (saleTopUp) {
@@ -1399,6 +1402,10 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 @property (nonatomic, strong) UILabel                 *balanceLabel;
 
 @property (nonatomic, strong) UILabel                 *warningLabel;
+
+@property (nonatomic, strong) UILabel                 *accessLabel; // "Access until ..." row under the balance, only while access is active
+
+@property (nonatomic, assign) BOOL                    accessLineRebuildDone; // one rebuild to grow the header when access is first learned
 
 @property (nonatomic, strong) NSArray<EZStoreItem *>  *items;
 
@@ -2192,7 +2199,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
             NSNumberFormatter *formatter = [NSNumberFormatter new];
             formatter.numberStyle = NSNumberFormatterDecimalStyle;
 
-            NSString *normallyFormat = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Sale.NormallyFormat", nil, NSBundle.mainBundle, @"Normally %@ coins", @"Sale card fine print; %@ is the pack's regular coin amount");
+            NSString *normallyFormat = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Sale.NormallyFormat", nil, NSBundle.mainBundle, @"Normally %@ gen credits", @"Sale card fine print; %@ is the pack's regular coin amount");
 
             item.badgeFootnoteText = [NSString stringWithFormat:normallyFormat, [formatter stringFromNumber:@(item.coins)] ?: @""];
 
@@ -2349,6 +2356,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     }
     basic.type            = EZStoreItemTypeSubscription;
     basic.coins           = 400;
+    basic.accessDays = isLegacyBasicSubscriber ? 30 : 7;
     basic.accentColor     = [UIColor systemBlueColor];
     basic.isCurrentPlan   = isActive && ([currentTier isEqualToString:@"basic"] || [currentTier isEqualToString:@"basic_weekly"] || [currentTier isEqualToString:@"basic_annual"]);
     [self applySubscriptionPromoBadgeToItem:basic];
@@ -2367,6 +2375,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     standard.type            = EZStoreItemTypeSubscription;
 
     standard.coins           = 900;
+    standard.accessDays = 30;
 
     standard.accentColor     = [UIColor systemPurpleColor];
 
@@ -2393,6 +2402,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     pro.type            = EZStoreItemTypeSubscription;
 
     pro.coins           = 1600;
+    pro.accessDays = 30;
 
     pro.accentColor     = [UIColor systemOrangeColor];
 
@@ -2419,6 +2429,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     ultra.type            = EZStoreItemTypeSubscription;
 
     ultra.coins           = 2000;
+    ultra.accessDays = 30;
 
     ultra.accentColor     = [UIColor colorWithRed:1.0 green:0.84 blue:0.0 alpha:1.0]; // gold
 
@@ -2441,6 +2452,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     power.planOrPackageID = kTierPower;
     power.type            = EZStoreItemTypeSubscription;
     power.coins            = 7000;
+    power.accessDays = 30;
     power.accentColor     = [UIColor systemIndigoColor];
     power.isCurrentPlan   = isActive && ([currentTier isEqualToString:@"power"] || [currentTier isEqualToString:@"power_annual"]);
     [self applySubscriptionPromoBadgeToItem:power];
@@ -2453,6 +2465,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     enterprise.planOrPackageID = kTierEnterprise;
     enterprise.type            = EZStoreItemTypeSubscription;
     enterprise.coins            = 15000;
+    enterprise.accessDays = 30;
     enterprise.accentColor     = [UIColor colorWithRed:0.0 green:0.58 blue:0.42 alpha:1.0]; // deep emerald — top-tier accent
     enterprise.isCurrentPlan   = isActive && ([currentTier isEqualToString:@"enterprise"] || [currentTier isEqualToString:@"enterprise_annual"]);
     [self applySubscriptionPromoBadgeToItem:enterprise];
@@ -2473,6 +2486,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     topup1.type            = EZStoreItemTypeTopUp;
 
     topup1.coins           = 400;
+    topup1.accessDays = 7;
 
     topup1.accentColor     = [UIColor systemTealColor];
 
@@ -2493,6 +2507,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     topup2.type            = EZStoreItemTypeTopUp;
 
     topup2.coins           = 900;
+    topup2.accessDays = 14;
 
     topup2.accentColor     = [UIColor systemGreenColor];
 
@@ -2508,6 +2523,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     topup3.planOrPackageID = @"TOPUP_2500";
     topup3.type            = EZStoreItemTypeTopUp;
     topup3.coins           = 2000;
+    topup3.accessDays = 30;
     topup3.accentColor     = [UIColor systemIndigoColor];
     [self applyPromoBadgeIfNeededToItem:topup3];
     [items addObject:topup3];
@@ -2521,6 +2537,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     topup4.planOrPackageID = @"TOPUP_6250";
     topup4.type            = EZStoreItemTypeTopUp;
     topup4.coins           = isActive ? 7000 : 6000; // active subscribers get the subscription amount
+    topup4.accessDays = 30;
     topup4.subscriberCoins = 7000;
     topup4.accentColor     = [UIColor systemIndigoColor];
     [self applyPromoBadgeIfNeededToItem:topup4];
@@ -2535,27 +2552,30 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     topup5.planOrPackageID = @"TOPUP_12500";
     topup5.type            = EZStoreItemTypeTopUp;
     topup5.coins           = isActive ? 15000 : 12500; // active subscribers get the subscription amount
+    topup5.accessDays = 30;
     topup5.subscriberCoins = 15000;
     topup5.accentColor     = [UIColor systemPinkColor];
     [self applyPromoBadgeIfNeededToItem:topup5];
     if (isActive && topup5.saleMultiplier <= 1) topup5.subtitle = [self saleAdjustedSubtitleForItem:topup5 multiplier:1];
     [items addObject:topup5];
 
-    // Store trim (trial): only the products that are also sold
-    // on the web store are offered for new purchases — Basic Weekly,
-    // Ultra, Power and Enterprise subscriptions, and the $5, $20,
-    // $49.99 and $99.99 top-ups. Every other tier and pack keeps its full
-    // definition above; this filter only decides what is displayed
-    // for sale, and removing it restores the full store. A card also
-    // stays visible when it is the signed-in user's own active plan,
-    // so existing subscribers on a trimmed tier keep their
-    // current-plan card and its manage/cancel path — renewals are
-    // server-side and unaffected either way.
+    // Store trim: the products offered for new purchases are Basic
+    // Weekly, Ultra, Power and Max (Enterprise) recurring plans, and
+    // every one-time EZAI Access Pass — $5/7-day, $10/14-day, $20,
+    // $49.99 and $99.99/30-day. Standard and Pro are not sold to new
+    // buyers; their definitions stay above so a holder's own active
+    // plan card (and its manage/cancel path) still shows — renewals
+    // are server-side and unaffected either way.
+    // Presentation is top-down: Max, Power, Ultra, then any held
+    // Standard/Pro card, Basic Weekly as the downsell, and the
+    // Access Passes largest first.
     NSSet<NSString *> *saleIDs = [NSSet setWithObjects:
         kTierBasic, kTierBasicWeekly, kTierUltra, kTierPower, kTierEnterprise,
-        @"TOPUP_400", @"TOPUP_2500", @"TOPUP_6250", @"TOPUP_12500", nil];
+        @"TOPUP_400", @"TOPUP_900", @"TOPUP_2500", @"TOPUP_6250", @"TOPUP_12500", nil];
+    NSArray<EZStoreItem *> *ordered = @[enterprise, power, ultra, standard, pro, basic,
+                                        topup5, topup4, topup3, topup2, topup1];
     NSMutableArray<EZStoreItem *> *visible = [NSMutableArray array];
-    for (EZStoreItem *item in items) {
+    for (EZStoreItem *item in ordered) {
         if ([saleIDs containsObject:item.planOrPackageID] || item.isCurrentPlan) {
             [visible addObject:item];
         }
@@ -2663,7 +2683,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     id multiplierValue = self.activeSale[@"multiplier"];
     NSInteger multiplier = [multiplierValue respondsToSelector:@selector(integerValue)] ? [multiplierValue integerValue] : 1;
     if (self.activeSale && multiplier > 1) {
-        NSString *saleFormat = NSLocalizedStringWithDefaultValue(@"EZCoinStore.WebStore.SaleLineFormat", nil, NSBundle.mainBundle, @"%ldX COINS on every pack + your first subscription period", @"Sale terms line; %ld is the multiplier");
+        NSString *saleFormat = NSLocalizedStringWithDefaultValue(@"EZCoinStore.WebStore.SaleLineFormat", nil, NSBundle.mainBundle, @"%ldX gen credits on Access Passes + your first subscription period", @"Sale terms line; %ld is the multiplier");
         return [NSString stringWithFormat:saleFormat, (long)multiplier];
     }
     NSString *saleSubtext = [self.activeSale[@"body"] isKindOfClass:[NSString class]]
@@ -2846,9 +2866,15 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
     self.storeTitleRowHeight = titleTextHeight + 16.0;
     CGFloat titleRowHeight = self.storeTitleRowHeight;
 
-    // Balance row, plus the low-coins warning row only while it shows —
-    // no decorated empty band above the first section.
-    CGFloat balanceZoneHeight = self.showLowCoinsWarning ? 62.0 : 38.0;
+    // Balance row, plus the access-expiry row and the low-coins
+    // warning row only while each shows — no decorated empty band
+    // above the first section.
+    NSString *accessLine = [self accessLineText];
+    CGFloat accessLineHeight = accessLine.length
+        ? EZStoreWrappedHeight(accessLine, [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold],
+                               MAX(0, self.view.bounds.size.width - 32), 20.0) + 4.0
+        : 0;
+    CGFloat balanceZoneHeight = 38.0 + accessLineHeight + (self.showLowCoinsWarning ? 24.0 : 0);
     CGFloat headerHeight = titleRowHeight + balanceZoneHeight + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight;
 
     // Leave enough clearance above the balance label for the floating
@@ -2894,11 +2920,25 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
     [self.headerView addSubview:self.balanceLabel];
 
+    // Access expiry for the signed-in account, from the server's
+    // access_expires_at (cached by EZEntitlementManager). Shown only
+    // while access is actually active; gen credits never expire,
+    // this clock is the part that does.
+    self.accessLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, titleRowHeight + 30 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight, MAX(0, self.view.bounds.size.width - 32), MAX(0, accessLineHeight - 4.0))];
+    self.accessLabel.font          = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    self.accessLabel.textColor     = EZStoreGoldColor();
+    self.accessLabel.textAlignment = NSTextAlignmentCenter;
+    self.accessLabel.numberOfLines = 0;
+    self.accessLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    self.accessLabel.text          = accessLine;
+    self.accessLabel.hidden        = accessLine.length == 0;
+    [self.headerView addSubview:self.accessLabel];
+
     // Low-coin warning banner — shown when the store is opened because
 
     // the user ran out mid-session (triggeringFeatureName is set by the caller)
 
-    self.warningLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, titleRowHeight + 34 + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight, self.view.bounds.size.width, 28)];
+    self.warningLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, titleRowHeight + 34 + accessLineHeight + promoOffset + kStoreControlsHeight + kEarnCoinsRowHeight, self.view.bounds.size.width, 28)];
     
     self.warningLabel.adjustsFontSizeToFitWidth = YES;
     
@@ -3036,6 +3076,26 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
 }
 
+// The signed-in account's access expiry, only while access is
+// active right now (server access_active / cached expiry / legacy
+// grandfather window, decided by EZEntitlementManager).
+- (NSDate *)accessExpiryForDisplay {
+    EZEntitlementManager *entitlements = [EZEntitlementManager shared];
+    NSDate *expiry = entitlements.accessExpiresAt;
+    if (!entitlements.hasActiveAccess || !expiry) return nil;
+    return [expiry timeIntervalSinceNow] > 0 ? expiry : nil;
+}
+
+- (NSString *)accessLineText {
+    NSDate *expiry = [self accessExpiryForDisplay];
+    if (!expiry) return nil;
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    formatter.dateStyle = NSDateFormatterMediumStyle;
+    formatter.timeStyle = NSDateFormatterShortStyle;
+    NSString *fmt = NSLocalizedStringWithDefaultValue(@"EZCoinStore.Access.UntilFormat", nil, [NSBundle mainBundle], @"Access until %@", @"Store access expiry line; %@ is a local date and time");
+    return [NSString stringWithFormat:fmt, [formatter stringFromDate:expiry]];
+}
+
 - (void)refreshBalance {
 
     [[EZEntitlementManager shared] refreshBalanceWithCompletion:^(NSInteger balance) {
@@ -3051,7 +3111,11 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
         if ([status isEqualToString:@"coins_only"] || !hasTier) {
 
-            planDisplay = NSLocalizedString(@"EZCoinStore.NoActiveSubscription", @"No active subscription status");
+            // A one-time Access Pass holder has access without a
+            // subscription tier; say so instead of "no access".
+            planDisplay = [EZEntitlementManager shared].hasActiveAccess
+                ? NSLocalizedStringWithDefaultValue(@"EZCoinStore.Access.Active", nil, [NSBundle mainBundle], @"Access active", @"Store balance line for an account with active access but no subscription tier")
+                : NSLocalizedString(@"EZCoinStore.NoActiveSubscription", @"No active access status");
 
         } else if (status.length && ![status isEqualToString:@"active"]) {
 
@@ -3071,6 +3135,19 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
         self.balanceLabel.text = [NSString stringWithFormat:
 
             NSLocalizedString(@"EZCoinStore.BalanceFormat", @"Balance and plan display format"), balanceText, planDisplay];
+
+        // The header only reserves the access row when access was
+        // already known at setup; if this refresh is the first to
+        // learn of it, rebuild once so the row has room, and let the
+        // rebuild's own refresh fill the labels.
+        NSString *accessLine = [self accessLineText];
+        if (accessLine.length && self.accessLabel.hidden && !self.accessLineRebuildDone) {
+            self.accessLineRebuildDone = YES;
+            [self rebuildStorePresentation];
+            return;
+        }
+        self.accessLabel.text   = accessLine;
+        self.accessLabel.hidden = accessLine.length == 0;
 
         [self buildItems];
 
@@ -3143,13 +3220,14 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
 
-    // Rows grow so the coin amount (and title/includes) wrap to a
-    // second line at full size instead of truncating: subscriptions
-    // ("2,000 coins / month") and top-ups ("37,500 coins, ...") alike.
+    // Rows grow so the gen credit amount (and title/includes) wrap
+    // to a second line at full size instead of truncating.
     CGFloat cardWidth = tableView.bounds.size.width - 32;
     CGFloat textW = EZStoreCardTextWidth(cardWidth);
-    EZStoreItem *item = indexPath.row < (NSInteger)self.items.count ? self.items[indexPath.row] : nil;
-    NSString *coinsLine = EZStoreCleanCoinsLine(item.subtitle);
+    NSInteger itemIndex = indexPath.section == 0 ? indexPath.row
+        : self.visibleSubscriptionCount + indexPath.row;
+    EZStoreItem *item = itemIndex < (NSInteger)self.items.count ? self.items[itemIndex] : nil;
+    NSString *coinsLine = EZStoreAmountLine(item);
     BOOL saleTopUp = item.type == EZStoreItemTypeTopUp && item.saleMultiplier > 1 && item.saleBaseCoins > 0;
     CGFloat titleH = EZStoreWrappedHeight(item.title, [UIFont boldSystemFontOfSize:16], textW, 20);
     CGFloat amountH = EZStoreWrappedHeight(coinsLine, [UIFont systemFontOfSize:29 weight:UIFontWeightHeavy], textW, 36);
@@ -3730,7 +3808,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
         self.webStoreButton.layer.masksToBounds = YES;
 
-        self.webStoreButton.accessibilityHint = NSLocalizedStringWithDefaultValue(@"EZCoinStore.WebStore.Hint", nil, NSBundle.mainBundle, @"Opens the EZ Coin web store in Safari", @"Accessibility hint for the web store button");
+        self.webStoreButton.accessibilityHint = NSLocalizedStringWithDefaultValue(@"EZCoinStore.WebStore.Hint", nil, NSBundle.mainBundle, @"Opens the EZAI Access Pass web store in Safari", @"Accessibility hint for the web store button");
 
         [self.webStoreButton addTarget:self
 
@@ -3808,7 +3886,7 @@ static CGFloat EZStoreWrappedHeight(NSString *text, UIFont *font, CGFloat width,
 
     UIColor *textColor = [EZTheme backgroundColor];
 
-    NSString *headline = NSLocalizedStringWithDefaultValue(@"EZCoinStore.WebStore.Title", nil, NSBundle.mainBundle, @"Buy coins on our website", @"Web store button headline");
+    NSString *headline = NSLocalizedStringWithDefaultValue(@"EZCoinStore.WebStore.Title", nil, NSBundle.mainBundle, @"Buy an Access Pass on our website", @"Web store button headline");
 
     return [[NSAttributedString alloc] initWithString:headline attributes:@{
 
