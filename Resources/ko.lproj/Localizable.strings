@@ -2104,7 +2104,7 @@
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "최대 베팅\n%ld + 스핀";
 "BRStarlightOdysseySlot.FreeSpinsNoWagerTaken" = "무료 스핀 — 베팅 없음";
 "BRStarlightOdysseySlot.FreeSpinsLdLeftWon" = "무료 스핀  %ld회 남음  ·  ×%@  ·  획득 %@";
-"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "워프 별 3개 이상 = 무료 스핀\n카드를 골라 ×2 / ×3 / ×5";
+"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "워프 별 3개 이상 = 무료 스핀\n×2 / ×3 / ×5";
 "BRStarlightOdysseySlot.Stop" = "정지";
 "BRStarlightOdysseySlot.FreeSpins" = "무료 스핀";
 "BRStarlightOdysseySlot.ResumingYourFreeSpins" = "무료 스핀을 재개하는 중…";
@@ -3337,3 +3337,5 @@
 "EZGallery.FolderEmpty" = "%@에 아직 아무것도 없습니다.";
 "EZGallery.FolderItemCountOne" = "1개 항목";
 "EZGallery.FolderItemCount" = "%lu개 항목";
+"BRSlot.Control.TotalBetValue" = "총 베팅\n%ld";
+"BRSlot.Lever.AccessibilityLabel" = "레버를 당겨 스핀";

@@ -20,6 +20,7 @@
 #import <UIKit/UIKit.h>
 #import "BRStarlightOdysseySlotViewController.h"
 #import "BRSlotChatBar.h"
+#import "BRSlotLeverView.h"
 #import "BRWinGIFRecorder.h"
 #import "BRStarlightOdysseyEngine.h"
 #import "BRStarlightOdysseyArt.h"
@@ -283,13 +284,14 @@ static UIImage *SOExhaustFlameImage(void) {
 @property (nonatomic, strong) NSArray<NSLayoutConstraint *> *portraitConstraints, *landscapeConstraints, *landscapeWinConstraints;
 @property (nonatomic, strong) NSLayoutConstraint *landscapeMachineWidth;
 @property (nonatomic, assign) BOOL landscapeLayoutActive;
-@property (nonatomic, strong) UILabel *balanceLabel, *winLabel, *bannerLabel, *messageLabel, *totalBetLabel;
+@property (nonatomic, strong) UILabel *balanceLabel, *winLabel, *bannerLabel, *messageLabel;
 @property (nonatomic, strong) UIView *machine;
 @property (nonatomic, strong) NSMutableArray<UIView *> *reelViews;
 @property (nonatomic, strong) NSMutableArray<UIView *> *strips;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIImageView *> *> *stripCells;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIView *> *> *highlights;
 @property (nonatomic, strong) UIButton *oddsButton, *betButton, *maxButton, *spinButton;
+@property (nonatomic, strong) BRSlotLeverView *leverView;
 @property (nonatomic, strong) CAGradientLayer *spinMidShadow;
 @property (nonatomic, strong) UIView *celebrationOverlay, *summaryOverlay, *pickOverlay;
 @property (nonatomic, strong) UIView *rocketLaunchOverlay;      // winning rockets in flight, above the board
@@ -372,6 +374,10 @@ static UIImage *SOExhaustFlameImage(void) {
     [super viewDidLayoutSubviews];
     self.background.frame = self.view.bounds;
     self.spinMidShadow.frame = self.spinButton.bounds;
+    // SPIN is a circle between the bet and max-bet controls; its radius
+    // tracks the square frame (68pt portrait, 72pt landscape).
+    self.spinButton.layer.cornerRadius = MIN(CGRectGetWidth(self.spinButton.bounds),
+                                             CGRectGetHeight(self.spinButton.bounds)) / 2;
     self.spinMidShadow.cornerRadius = self.spinButton.layer.cornerRadius;
     CGFloat width = self.skyView.bounds.size.width;
     if (width > 10 && fabs(width - self.skyWidth) > 1) {
@@ -383,7 +389,7 @@ static UIImage *SOExhaustFlameImage(void) {
         self.landscapeLayoutActive = landscape;
         if (landscape) {
             [NSLayoutConstraint deactivateConstraints:self.portraitConstraints];
-            // WIN moves to the left rail under the total bet so the
+            // WIN moves to the left rail under the message so the
             // balance gets the full right rail above the controls.
             [self.infoStack removeArrangedSubview:self.winBlock];
             [self.contentView addSubview:self.winBlock];
@@ -399,6 +405,9 @@ static UIImage *SOExhaustFlameImage(void) {
         }
         self.scroll.scrollEnabled = !landscape;
         self.controlsStack.axis = landscape ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
+        // Portrait the row fills its height; landscape the square SPIN
+        // centres in the rail between the full-width bet/max controls.
+        self.controlsStack.alignment = landscape ? UIStackViewAlignmentCenter : UIStackViewAlignmentFill;
         self.infoStack.axis = landscape ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
         self.infoStack.spacing = landscape ? 6 : 0;
         // Landscape leaves the balance alone in infoStack (WIN is in the
@@ -446,8 +455,6 @@ static UIImage *SOExhaustFlameImage(void) {
         self.bannerLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
         self.messageLabel.numberOfLines = landscape ? 3 : 2;
         self.messageLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
-        self.totalBetLabel.numberOfLines = landscape ? 2 : 1;
-        self.totalBetLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
         // Balance/win get the full rail width and wrap at full size rather
         // than shrinking to fit one line.
         self.balanceLabel.numberOfLines = landscape ? 2 : 1;
@@ -472,7 +479,7 @@ static UIImage *SOExhaustFlameImage(void) {
     }
     if (landscape && self.landscapeMachineWidth) {
         CGRect safeFrame = self.view.safeAreaLayoutGuide.layoutFrame;
-        CGFloat machineWidth = MAX(180, MIN(safeFrame.size.width - 304, (safeFrame.size.height - 56) * 5 / 3));
+        CGFloat machineWidth = MAX(180, MIN(safeFrame.size.width - 316, (safeFrame.size.height - 56) * 5 / 3)); // 12pt narrower than before: room for the side lever between cabinet and right rail
         if (fabs(self.landscapeMachineWidth.constant - machineWidth) > 0.5) self.landscapeMachineWidth.constant = machineWidth;
     }
     // A rotation/resize mid-flight leaves the flying rockets over the
@@ -867,7 +874,8 @@ static UIImage *SOExhaustFlameImage(void) {
 
     self.navigationItem.hidesBackButton = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:SOLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRStarlightOdysseySlot.Brainrot", nil)) action:@selector(backTapped)]];
-    // Odds lives in the controls row, not the nav bar.
+    // Odds is a small text button in the bottom-right corner, not a
+    // full-size control and not in the nav bar.
 
     self.scroll = [UIScrollView new];
     // Reserve room for the chat bar pinned over the bottom of this screen,
@@ -875,6 +883,10 @@ static UIImage *SOExhaustFlameImage(void) {
     self.scroll.contentInset = UIEdgeInsetsMake(0, 0, 50, 0); self.scroll.scrollIndicatorInsets = self.scroll.contentInset;
     self.scroll.translatesAutoresizingMaskIntoConstraints = NO;
     self.scroll.alwaysBounceVertical = NO;
+    // Deliver touches to the controls (above all the side lever, whose
+    // pull is a vertical drag) without the scroll view's touch delay;
+    // scrolling still cancels a touch that turns into a scroll.
+    self.scroll.delaysContentTouches = NO;
     [self.view addSubview:self.scroll];
     UIView *content = [UIView new];
     content.translatesAutoresizingMaskIntoConstraints = NO;
@@ -995,56 +1007,46 @@ static UIImage *SOExhaustFlameImage(void) {
     self.messageLabel.layer.borderWidth = 1;
     self.messageLabel.layer.borderColor = [SOGold() colorWithAlphaComponent:.55].CGColor;
     self.messageLabel.clipsToBounds = YES;
-    self.totalBetLabel = [UILabel new];
-    self.totalBetLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    self.totalBetLabel.textAlignment = NSTextAlignmentCenter;
-    self.totalBetLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightHeavy];
-    self.totalBetLabel.textColor = [SOGold() colorWithAlphaComponent:.85];
-
     UIColor *deepRed = SOC(0x2A1A6E);
     self.oddsButton = [self controlButton:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:deepRed action:@selector(showPays)];
     self.betButton = [self controlButton:@"" color:deepRed action:@selector(cycleBet)];
     self.maxButton = [self controlButton:@"" color:SOC(0xB07A0C) action:@selector(maxBet)];
-    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.oddsButton, self.maxButton]];
+    self.spinButton = [self controlButton:SOLoc(@"BRSlot.SO.Spin", NSLocalizedString(@"BRStarlightOdysseySlot.Spin", nil)) color:SOC(0xD63A12) action:@selector(spinTapped)];
+    // Circular SPIN between TOTAL BET and MAX BET. The title wraps at
+    // full size (FREE SPINS takes two lines) and never squeezes.
+    self.spinButton.titleLabel.font = [UIFont systemFontOfSize:18 weight:UIFontWeightBlack];
+    self.spinButton.titleLabel.numberOfLines = 0;
+    self.spinButton.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    self.spinButton.titleLabel.adjustsFontSizeToFitWidth = NO;
+    self.spinButton.clipsToBounds = YES;
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.spinButton, self.maxButton]];
     controls.translatesAutoresizingMaskIntoConstraints = NO;
     controls.axis = UILayoutConstraintAxisHorizontal;
-    controls.distribution = UIStackViewDistributionFillEqually;
+    controls.distribution = UIStackViewDistributionFill;
     controls.spacing = 10;
-    self.spinButton = [self controlButton:SOLoc(@"BRSlot.SO.Spin", NSLocalizedString(@"BRStarlightOdysseySlot.Spin", nil)) color:SOC(0xD63A12) action:@selector(spinTapped)];
-    self.spinButton.titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
+    // Bet/max share the width left over by the square SPIN (portrait)
+    // and the height left over by it (landscape); SPIN keeps its size.
+    for (UIButton *button in @[self.betButton, self.maxButton]) {
+        [button setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+        [button setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisVertical];
+    }
+    [self.spinButton setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [self.spinButton setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisVertical];
+    [self.spinButton setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [self.spinButton setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisVertical];
     self.spinButton.layer.borderWidth = 2.5;
     UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)];
     spinHold.minimumPressDuration = 1.0;
     [self.spinButton addGestureRecognizer:spinHold];
-    // A red glow behind the button, and a soft shadow band across its
-    // middle, so the top sheen and the bottom edge read as separate depths.
-    self.spinButton.layer.shadowColor = SOC(0xFF453A).CGColor;
-    self.spinButton.layer.shadowOpacity = .5;
-    self.spinButton.layer.shadowRadius = 16;
-    self.spinButton.layer.shadowOffset = CGSizeMake(0, 4);
+    // A soft shadow band across the circle's middle, so the top sheen
+    // and the bottom edge read as separate depths. (No outer glow: the
+    // circular clip would cut it off.)
     self.spinMidShadow = [CAGradientLayer layer];
     self.spinMidShadow.colors = @[(id)UIColor.clearColor.CGColor, (id)[UIColor colorWithWhite:0 alpha:.22].CGColor, (id)UIColor.clearColor.CGColor];
     self.spinMidShadow.locations = @[@0.2, @0.5, @0.8];
     self.spinMidShadow.startPoint = CGPointMake(.5, 0);
     self.spinMidShadow.endPoint = CGPointMake(.5, 1);
     [self.spinButton.layer addSublayer:self.spinMidShadow];
-    // Gold stars flanking the SPIN label, tracking the title as it widens
-    // for FREE SPINS.
-    for (NSInteger side = 0; side < 2; side++) {
-        UIImageView *star = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"star.fill"]];
-        star.translatesAutoresizingMaskIntoConstraints = NO;
-        star.contentMode = UIViewContentModeScaleAspectFit;
-        star.tintColor = SOGold();
-        star.userInteractionEnabled = NO;
-        [self.spinButton addSubview:star];
-        [NSLayoutConstraint activateConstraints:@[
-            [star.widthAnchor constraintEqualToConstant:16],
-            [star.heightAnchor constraintEqualToConstant:16],
-            [star.centerYAnchor constraintEqualToAnchor:self.spinButton.titleLabel.centerYAnchor],
-            side == 0 ? [star.trailingAnchor constraintEqualToAnchor:self.spinButton.titleLabel.leadingAnchor constant:-10] : [star.leadingAnchor constraintEqualToAnchor:self.spinButton.titleLabel.trailingAnchor constant:10]
-        ]];
-    }
-
     // A night-sky band behind the header: deeper blues than the screen
     // background, with a field of twinkling stars and an occasional
     // shooting star. It sits behind the title, info and banner.
@@ -1147,8 +1149,8 @@ static UIImage *SOExhaustFlameImage(void) {
     [content addSubview:title]; [content addSubview:subtitle]; [content addSubview:info]; [content addSubview:self.bannerLabel];
     [content addSubview:self.crownView];
     for (UIView *wing in self.titleWings) [content addSubview:wing];
-    [content addSubview:self.machine]; [content addSubview:self.messageLabel]; [content addSubview:self.totalBetLabel];
-    [content addSubview:controls]; [content addSubview:self.spinButton];
+    [content addSubview:self.machine]; [content addSubview:self.messageLabel];
+    [content addSubview:controls];
 
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
@@ -1199,38 +1201,57 @@ static UIImage *SOExhaustFlameImage(void) {
         [self.titleWings[1].widthAnchor constraintEqualToConstant:52],
         [self.titleWings[1].heightAnchor constraintEqualToConstant:3],
         [self.titleWings[1].centerYAnchor constraintEqualToAnchor:title.centerYAnchor],
-        [self.totalBetLabel.topAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:8],
-        [self.totalBetLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18],
-        [self.totalBetLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-18],
-        [controls.topAnchor constraintEqualToAnchor:self.totalBetLabel.bottomAnchor constant:8],
+        [controls.topAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:10],
         [controls.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
         [controls.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
-        [controls.heightAnchor constraintEqualToConstant:52],
-        [self.spinButton.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:10],
-        [self.spinButton.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:36],
-        [self.spinButton.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-36],
-        [self.spinButton.heightAnchor constraintEqualToConstant:60],
-        [self.messageLabel.topAnchor constraintEqualToAnchor:self.spinButton.bottomAnchor constant:10],
+        [controls.heightAnchor constraintEqualToConstant:68],
+        [self.spinButton.widthAnchor constraintEqualToConstant:68],
+        [self.betButton.widthAnchor constraintEqualToAnchor:self.maxButton.widthAnchor],
+        [self.messageLabel.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:10],
         [self.messageLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18],
         [self.messageLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-18],
         [self.messageLabel.heightAnchor constraintGreaterThanOrEqualToConstant:36],
-        [self.messageLabel.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-18],
+        [self.messageLabel.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-50],
+        // Odds: small text in the bottom-right corner, below the message.
+        [self.oddsButton.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:6],
+        [self.oddsButton.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
+        [self.oddsButton.heightAnchor constraintEqualToConstant:28],
     ];
+    // Odds as plain gold text: no button shape, border or shadow.
+    [self.oddsButton setBackgroundImage:nil forState:UIControlStateNormal];
+    [self.oddsButton setBackgroundImage:nil forState:UIControlStateHighlighted];
+    self.oddsButton.backgroundColor = UIColor.clearColor;
+    self.oddsButton.layer.borderWidth = 0;
+    self.oddsButton.layer.shadowOpacity = 0;
+    self.oddsButton.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightHeavy];
+    self.oddsButton.titleLabel.adjustsFontSizeToFitWidth = NO;
+    [self.oddsButton setTitleColor:[SOGold() colorWithAlphaComponent:.9] forState:UIControlStateNormal];
+    self.oddsButton.contentEdgeInsets = UIEdgeInsetsMake(4, 6, 4, 6);
+    [content addSubview:self.oddsButton];
+    // Side lever on the cabinet's right edge, vertically centred on the
+    // machine — well clear of the odds text in the bottom-right corner.
+    // A pull or tap runs the exact SPIN action (slam-settle and
+    // auto-spin-stop included) and the lever mirrors SPIN's state.
+    self.leverView = [BRSlotLeverView new];
+    __weak typeof(self) leverHost = self;
+    self.leverView.pullHandler = ^{ [leverHost spinTapped]; };
+    self.leverView.mirroredSpinButton = self.spinButton;
+    [self.leverView installBesideMachineView:self.machine inSuperview:content overlap:28];
     [NSLayoutConstraint activateConstraints:self.portraitConstraints];
-    NSLayoutConstraint *landscapeControlsHeight = [controls.heightAnchor constraintEqualToConstant:136];
+    NSLayoutConstraint *landscapeControlsHeight = [controls.heightAnchor constraintEqualToConstant:176];
     landscapeControlsHeight.priority = 999;
-    NSLayoutConstraint *landscapeLeftBottomCap = [self.totalBetLabel.bottomAnchor constraintLessThanOrEqualToAnchor:self.contentView.bottomAnchor constant:-8];
+    NSLayoutConstraint *landscapeLeftBottomCap = [self.messageLabel.bottomAnchor constraintLessThanOrEqualToAnchor:self.contentView.bottomAnchor constant:-8];
     landscapeLeftBottomCap.priority = 999;
     self.landscapeMachineWidth = [self.machine.widthAnchor constraintEqualToConstant:180];
     NSLayoutConstraint *landscapeWinBottomCap = [self.winBlock.bottomAnchor constraintLessThanOrEqualToAnchor:self.contentView.bottomAnchor constant:-8];
     landscapeWinBottomCap.priority = 999;
     // Landscape only, activated after winBlock is reparented into
-    // contentView: left rail under the total bet, same x/width as
-    // the subtitle/banner/message/totalBet column above it.
+    // contentView: left rail under the message, same x/width as
+    // the subtitle/banner/message column above it.
     self.landscapeWinConstraints = @[
         [self.winBlock.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
         [self.winBlock.widthAnchor constraintEqualToConstant:132],
-        [self.winBlock.topAnchor constraintEqualToAnchor:self.totalBetLabel.bottomAnchor constant:6],
+        [self.winBlock.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:6],
         landscapeWinBottomCap,
     ];
     self.landscapeConstraints = @[
@@ -1259,22 +1280,24 @@ static UIImage *SOExhaustFlameImage(void) {
         [self.messageLabel.widthAnchor constraintEqualToConstant:132],
         [self.messageLabel.heightAnchor constraintGreaterThanOrEqualToConstant:36],
         [self.messageLabel.heightAnchor constraintLessThanOrEqualToConstant:72],
-        [self.totalBetLabel.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:2],
-        [self.totalBetLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
-        [self.totalBetLabel.widthAnchor constraintEqualToConstant:132],
         landscapeLeftBottomCap,
-        [self.machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-4],
+        [self.machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-10],
         [self.machine.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor],
         self.landscapeMachineWidth,
         [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
         [controls.widthAnchor constraintEqualToConstant:140],
         [controls.topAnchor constraintGreaterThanOrEqualToAnchor:self.contentView.topAnchor constant:8],
-        [controls.bottomAnchor constraintEqualToAnchor:self.spinButton.topAnchor constant:-10],
+        [controls.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-44],
         landscapeControlsHeight,
-        [self.spinButton.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
-        [self.spinButton.widthAnchor constraintEqualToConstant:140],
-        [self.spinButton.heightAnchor constraintEqualToConstant:64],
-        [self.spinButton.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-8],
+        [self.spinButton.widthAnchor constraintEqualToConstant:72],
+        [self.spinButton.heightAnchor constraintEqualToConstant:72],
+        [self.betButton.widthAnchor constraintEqualToAnchor:controls.widthAnchor],
+        [self.maxButton.widthAnchor constraintEqualToAnchor:controls.widthAnchor],
+        [self.betButton.heightAnchor constraintEqualToAnchor:self.maxButton.heightAnchor],
+        // Odds: small text in the bottom-right corner, under MAX BET.
+        [self.oddsButton.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:6],
+        [self.oddsButton.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
+        [self.oddsButton.heightAnchor constraintEqualToConstant:28],
     ];
     [self refreshBanner];
 }
@@ -1385,10 +1408,15 @@ static UIImage *SOExhaustFlameImage(void) {
 - (void)refreshLabels {
     self.balanceLabel.text = [NSString stringWithFormat:SOLoc(@"BRSlot.Balance.Value", NSLocalizedString(@"BRStarlightOdysseySlot.LdEzCoins", nil)), EZCommaBalance(_balance)];
     NSInteger lines = _bonusMode ? _bonusLines : _lines, bet = _bonusMode ? _bonusBet : [self betPerLine];
-    [self.betButton setTitle:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.Bet", NSLocalizedString(@"BRStarlightOdysseySlot.BetLineNLd", nil)), (long)bet] forState:UIControlStateNormal];
+    // The bet control shows the TOTAL bet per spin (lines x bet per
+    // line; in the bonus, the shape the free spins play at). The server
+    // still receives lines + bet_per_line exactly as before — display
+    // only. The title wraps at full size, never squeezes.
+    self.betButton.titleLabel.numberOfLines = 0;
+    self.betButton.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    self.betButton.titleLabel.adjustsFontSizeToFitWidth = NO;
+    [self.betButton setTitle:[NSString stringWithFormat:NSLocalizedStringWithDefaultValue(@"BRSlot.Control.TotalBetValue", nil, NSBundle.mainBundle, @"TOTAL BET\n%ld", nil), (long)(lines * bet)] forState:UIControlStateNormal];
     [self.maxButton setTitle:[NSString stringWithFormat:SOLoc(@"BRSlot.SO.MaxBet", NSLocalizedString(@"BRStarlightOdysseySlot.MaxBetNLdSpin", nil)), (long)(SO_MAX_LINES * [self activeBets].lastObject.integerValue)] forState:UIControlStateNormal];
-    self.totalBetLabel.text = _bonusMode ? SOLoc(@"BRSlot.SO.FreeNoWager", NSLocalizedString(@"BRStarlightOdysseySlot.FreeSpinsNoWagerTaken", nil))
-        : [NSString stringWithFormat:SOLoc(@"BRSlot.SO.TotalBet", @"TOTAL BET  %ld COINS"), (long)(lines * bet)];
 }
 
 - (void)refreshBanner {
@@ -1422,6 +1450,7 @@ static UIImage *SOExhaustFlameImage(void) {
     // it, and its title reads STOP.
     if (_autoSpin) { self.spinButton.enabled = YES; self.spinButton.alpha = 1; }
     [self.spinButton setTitle:_autoSpin ? SOLoc(@"BRSlot.SO.AutoSpin.Stop", NSLocalizedString(@"BRStarlightOdysseySlot.Stop", nil)) : (_bonusMode ? SOLoc(@"BRSlot.SO.FreeSpinsButton", NSLocalizedString(@"BRStarlightOdysseySlot.FreeSpins", nil)) : SOLoc(@"BRSlot.SO.Spin", NSLocalizedString(@"BRStarlightOdysseySlot.Spin", nil))) forState:UIControlStateNormal];
+    [self.leverView syncWithMirroredSpinButton];
 }
 
 - (void)cycleBet {

@@ -2091,7 +2091,7 @@
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "APUESTA MÁX.\n%ld + GIRAR";
 "BRStarlightOdysseySlot.FreeSpinsNoWagerTaken" = "GIROS GRATIS — SIN APUESTA";
 "BRStarlightOdysseySlot.FreeSpinsLdLeftWon" = "GIROS GRATIS  %ld RESTANTES  ·  ×%@  ·  GANADO %@";
-"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ ESTRELLAS WARP = GIROS GRATIS\nELIGE UNA CARTA PARA ×2 / ×3 / ×5";
+"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ ESTRELLAS WARP = GIROS GRATIS\n×2 / ×3 / ×5";
 "BRStarlightOdysseySlot.Stop" = "DETENER";
 "BRStarlightOdysseySlot.FreeSpins" = "GIROS GRATIS";
 "BRStarlightOdysseySlot.ResumingYourFreeSpins" = "Reanudando tus giros gratis…";
@@ -3324,3 +3324,5 @@
 "EZGallery.FolderEmpty" = "Aún no hay nada en %@.";
 "EZGallery.FolderItemCountOne" = "1 elemento";
 "EZGallery.FolderItemCount" = "%lu elementos";
+"BRSlot.Control.TotalBetValue" = "APUESTA TOTAL\n%ld";
+"BRSlot.Lever.AccessibilityLabel" = "Tira de la palanca para girar";

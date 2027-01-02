@@ -26,6 +26,7 @@
 		8C09ACE730AF8CDD00F964F8 /* BRStarlightOdysseySlotViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACA430AF880100F964F8 /* BRStarlightOdysseySlotViewController.m */; };
 		8C09ACE830AF8CDD00F964F8 /* EZSoundManifestEntry.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACB130AF880300F964F8 /* EZSoundManifestEntry.m */; };
 		8C09ACE930AF8CDD00F964F8 /* BRSlotChatBar.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ACA530AF880100F964F8 /* BRSlotChatBar.m */; };
+		B51E7E000000000000000003 /* BRSlotLeverView.m in Sources */ = {isa = PBXBuildFile; fileRef = B51E7E000000000000000001 /* BRSlotLeverView.m */; };
 		8C09AD386232EED31578FAE0 /* BRWinGIFRecorder.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADCB5345110FBED0E2D0 /* BRWinGIFRecorder.m */; };
 		8C09AD386232EED31578FAE6 /* EZCommunityTTSQueueViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADCB5345110FBED0E2E6 /* EZCommunityTTSQueueViewController.m */; };
 		8C09AD386232EED31578FAE9 /* EZFeaturedSoundsViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C09ADCB5345110FBED0E2E9 /* EZFeaturedSoundsViewController.m */; };
@@ -206,6 +207,8 @@
 		8C09ACA330AF880100F964F8 /* EZTheme.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZTheme.m; sourceTree = "<group>"; };
 		8C09ACA430AF880100F964F8 /* BRStarlightOdysseySlotViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRStarlightOdysseySlotViewController.m; sourceTree = "<group>"; };
 		8C09ACA530AF880100F964F8 /* BRSlotChatBar.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRSlotChatBar.m; sourceTree = "<group>"; };
+		B51E7E000000000000000001 /* BRSlotLeverView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRSlotLeverView.m; sourceTree = "<group>"; };
+		B51E7E000000000000000002 /* BRSlotLeverView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BRSlotLeverView.h; sourceTree = "<group>"; };
 		8C09ADCB5345110FBED0E2D0 /* BRWinGIFRecorder.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BRWinGIFRecorder.m; sourceTree = "<group>"; };
 		8C09ADCB5345110FBED0E2E6 /* EZCommunityTTSQueueViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZCommunityTTSQueueViewController.m; sourceTree = "<group>"; };
 		8C09ADCB5345110FBED0E2E9 /* EZFeaturedSoundsViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EZFeaturedSoundsViewController.m; sourceTree = "<group>"; };
@@ -480,6 +483,8 @@
 				8C09ACB530AF880400F964F8 /* BRPlunderBayViewController.m */,
 				8CD1A00130AF880400F964F8 /* BRDiamondDeepViewController.m */,
 				8C09ACA530AF880100F964F8 /* BRSlotChatBar.m */,
+				B51E7E000000000000000001 /* BRSlotLeverView.m */,
+				B51E7E000000000000000002 /* BRSlotLeverView.h */,
 				8C09ADCB5345110FBED0E2D0 /* BRWinGIFRecorder.m */,
 				8C09ADCB5345110FBED0E2E6 /* EZCommunityTTSQueueViewController.m */,
 				8C09ADCB5345110FBED0E2E9 /* EZFeaturedSoundsViewController.m */,
@@ -905,6 +910,7 @@
 				A20000000000000000000043 /* EZPhotoGalleryAnalysisService.m in Sources */,
 				A20000000000000000000044 /* BRSlotMachineViewController.m in Sources */,
 				8C09ACE930AF8CDD00F964F8 /* BRSlotChatBar.m in Sources */,
+				B51E7E000000000000000003 /* BRSlotLeverView.m in Sources */,
 				8C09AD386232EED31578FAE0 /* BRWinGIFRecorder.m in Sources */,
 				8C09AD386232EED31578FAE6 /* EZCommunityTTSQueueViewController.m in Sources */,
 				8C09AD386232EED31578FAE9 /* EZFeaturedSoundsViewController.m in Sources */,

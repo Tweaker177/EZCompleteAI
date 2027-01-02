@@ -2089,7 +2089,7 @@
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "أقصى رهان\n%ld + لف";
 "BRStarlightOdysseySlot.FreeSpinsNoWagerTaken" = "لفات مجانية — لا يُؤخذ رهان";
 "BRStarlightOdysseySlot.FreeSpinsLdLeftWon" = "لفات مجانية  تبقى %ld  ·  ×%@  ·  ربحت %@";
-"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ نجوم وارب = لفات مجانية\nاختر بطاقة لـ×2 / ×3 / ×5";
+"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ نجوم وارب = لفات مجانية\n×2 / ×3 / ×5";
 "BRStarlightOdysseySlot.Stop" = "إيقاف";
 "BRStarlightOdysseySlot.FreeSpins" = "لفات مجانية";
 "BRStarlightOdysseySlot.ResumingYourFreeSpins" = "جارٍ استئناف لفاتك المجانية…";
@@ -3322,3 +3322,5 @@
 "EZGallery.FolderEmpty" = "لا شيء في %@ بعد.";
 "EZGallery.FolderItemCountOne" = "عنصر واحد";
 "EZGallery.FolderItemCount" = "%lu عنصر";
+"BRSlot.Control.TotalBetValue" = "إجمالي الرهان\n%ld";
+"BRSlot.Lever.AccessibilityLabel" = "اسحب الرافعة للتدوير";

@@ -2089,7 +2089,7 @@
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "เดิมพันสูงสุด\n%ld + หมุน";
 "BRStarlightOdysseySlot.FreeSpinsNoWagerTaken" = "ฟรีสปิน — ไม่หักเดิมพัน";
 "BRStarlightOdysseySlot.FreeSpinsLdLeftWon" = "ฟรีสปิน เหลือ %ld · ×%@ · ชนะ %@";
-"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "ดาววาร์ป 3+ = ฟรีสปิน\nเลือกไพ่เพื่อ ×2 / ×3 / ×5";
+"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "ดาววาร์ป 3+ = ฟรีสปิน\n×2 / ×3 / ×5";
 "BRStarlightOdysseySlot.Stop" = "หยุด";
 "BRStarlightOdysseySlot.FreeSpins" = "ฟรีสปิน";
 "BRStarlightOdysseySlot.ResumingYourFreeSpins" = "กำลังเล่นฟรีสปินต่อ…";
@@ -3322,3 +3322,5 @@
 "EZGallery.FolderEmpty" = "ยังไม่มีอะไรใน %@";
 "EZGallery.FolderItemCountOne" = "1 รายการ";
 "EZGallery.FolderItemCount" = "%lu รายการ";
+"BRSlot.Control.TotalBetValue" = "เดิมพันรวม\n%ld";
+"BRSlot.Lever.AccessibilityLabel" = "ดึงคันโยกเพื่อหมุน";
