@@ -2722,12 +2722,8 @@
 "EZMusic.NowPlaying.Queue" = "Tiếp theo";
 "EZMusic.Action.Unfavorite" = "Bỏ yêu thích";
 "EZMusic.Action.Favorite" = "Yêu thích";
-"EZMusic.Remix.SeedStyle" = "Bản phối lại mới của bài hát này — phối khí và năng lượng mới, dựa trên phong cách của nó: %@";
 "EZMusic.Remix.SeedArtist" = "Bản phối lại mới của \"%@\" bởi %@ — phối khí và năng lượng mới, cùng linh hồn.";
 "EZMusic.Remix.SeedTitle" = "Bản phối lại mới của \"%@\" — phối khí và năng lượng mới, cùng linh hồn.";
-"EZMusic.Remix.FailedTitle" = "Không thể bắt đầu phối lại";
-"EZMusic.Remix.StartedTitle" = "Đã bắt đầu phối lại";
-"EZMusic.Remix.StartedMessage" = "Bản phối lại của bạn đang được sáng tác. Nó sẽ xuất hiện trong Thư viện khi sẵn sàng.";
 "EZMusic.Lyrics.SaveFailedTitle" = "Không thể lưu lời";
 "EZMusic.Menu.EditLyrics" = "Chỉnh sửa lời";
 "EZMusic.Menu.AddLyrics" = "Thêm lời";

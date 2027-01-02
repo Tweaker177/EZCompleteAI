@@ -2737,12 +2737,8 @@
 "EZMusic.NowPlaying.Queue" = "Далее";
 "EZMusic.Action.Unfavorite" = "Убрать из избранного";
 "EZMusic.Action.Favorite" = "В избранное";
-"EZMusic.Remix.SeedStyle" = "Свежий ремикс этой песни — новая аранжировка и энергия, построенные на её стиле: %@";
 "EZMusic.Remix.SeedArtist" = "Свежий ремикс \"%@\" от %@ — новая аранжировка и энергия, та же душа.";
 "EZMusic.Remix.SeedTitle" = "Свежий ремикс \"%@\" — новая аранжировка и энергия, та же душа.";
-"EZMusic.Remix.FailedTitle" = "Не удалось начать ремикс";
-"EZMusic.Remix.StartedTitle" = "Ремикс начат";
-"EZMusic.Remix.StartedMessage" = "Ваш ремикс сочиняется. Он появится в вашей библиотеке, когда будет готов.";
 "EZMusic.Lyrics.SaveFailedTitle" = "Не удалось сохранить текст песни";
 "EZMusic.Menu.EditLyrics" = "Редактировать текст песни";
 "EZMusic.Menu.AddLyrics" = "Добавить текст песни";

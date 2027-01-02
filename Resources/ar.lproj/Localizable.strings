@@ -2722,12 +2722,8 @@
 "EZMusic.NowPlaying.Queue" = "التالي";
 "EZMusic.Action.Unfavorite" = "إلغاء المفضلة";
 "EZMusic.Action.Favorite" = "مفضلة";
-"EZMusic.Remix.SeedStyle" = "ريمكس جديد لهذه الأغنية — توزيع وطاقة جديدان، مبني على أسلوبها: %@";
 "EZMusic.Remix.SeedArtist" = "ريمكس جديد لـ\"%@\" بواسطة %@ — توزيع وطاقة جديدان، الروح نفسها.";
 "EZMusic.Remix.SeedTitle" = "ريمكس جديد لـ\"%@\" — توزيع وطاقة جديدان، الروح نفسها.";
-"EZMusic.Remix.FailedTitle" = "تعذر بدء الريمكس";
-"EZMusic.Remix.StartedTitle" = "بدأ الريمكس";
-"EZMusic.Remix.StartedMessage" = "جارٍ تأليف ريمكسك. سيظهر في مكتبتك عندما يكون جاهزًا.";
 "EZMusic.Lyrics.SaveFailedTitle" = "تعذر حفظ الكلمات";
 "EZMusic.Menu.EditLyrics" = "تحرير الكلمات";
 "EZMusic.Menu.AddLyrics" = "إضافة كلمات";

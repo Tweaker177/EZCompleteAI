@@ -2722,12 +2722,8 @@
 "EZMusic.NowPlaying.Queue" = "次に再生";
 "EZMusic.Action.Unfavorite" = "お気に入り解除";
 "EZMusic.Action.Favorite" = "お気に入り";
-"EZMusic.Remix.SeedStyle" = "この曲の新しいリミックス — 新しいアレンジとエネルギー、そのスタイルに基づく：%@";
 "EZMusic.Remix.SeedArtist" = "%@ による \"%@\" の新しいリミックス — 新しいアレンジとエネルギー、同じ魂。";
 "EZMusic.Remix.SeedTitle" = "\"%@\" の新しいリミックス — 新しいアレンジとエネルギー、同じ魂。";
-"EZMusic.Remix.FailedTitle" = "リミックスを開始できませんでした";
-"EZMusic.Remix.StartedTitle" = "リミックス開始";
-"EZMusic.Remix.StartedMessage" = "リミックスを作曲中です。準備できたらライブラリに表示されます。";
 "EZMusic.Lyrics.SaveFailedTitle" = "歌詞を保存できませんでした";
 "EZMusic.Menu.EditLyrics" = "歌詞を編集";
 "EZMusic.Menu.AddLyrics" = "歌詞を追加";

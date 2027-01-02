@@ -2722,12 +2722,8 @@
 "EZMusic.NowPlaying.Queue" = "Prossimo";
 "EZMusic.Action.Unfavorite" = "Rimuovi dai preferiti";
 "EZMusic.Action.Favorite" = "Preferito";
-"EZMusic.Remix.SeedStyle" = "Un nuovo remix di questa canzone — nuovo arrangiamento ed energia, basato sul suo stile: %@";
 "EZMusic.Remix.SeedArtist" = "Un nuovo remix di \"%@\" di %@ — nuovo arrangiamento ed energia, stessa anima.";
 "EZMusic.Remix.SeedTitle" = "Un nuovo remix di \"%@\" — nuovo arrangiamento ed energia, stessa anima.";
-"EZMusic.Remix.FailedTitle" = "Impossibile avviare il remix";
-"EZMusic.Remix.StartedTitle" = "Remix avviato";
-"EZMusic.Remix.StartedMessage" = "Il tuo remix è in composizione. Apparirà nella tua libreria quando sarà pronto.";
 "EZMusic.Lyrics.SaveFailedTitle" = "Impossibile salvare il testo";
 "EZMusic.Menu.EditLyrics" = "Modifica testo";
 "EZMusic.Menu.AddLyrics" = "Aggiungi testo";

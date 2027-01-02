@@ -2722,12 +2722,8 @@
 "EZMusic.NowPlaying.Queue" = "ถัดไป";
 "EZMusic.Action.Unfavorite" = "ยกเลิกชื่นชอบ";
 "EZMusic.Action.Favorite" = "ชื่นชอบ";
-"EZMusic.Remix.SeedStyle" = "รีมิกซ์ใหม่ของเพลงนี้ — การเรียบเรียงและพลังใหม่ สร้างบนสไตล์ของมัน: %@";
 "EZMusic.Remix.SeedArtist" = "รีมิกซ์ใหม่ของ \"%@\" โดย %@ — การเรียบเรียงและพลังใหม่ จิตวิญญาณเดิม";
 "EZMusic.Remix.SeedTitle" = "รีมิกซ์ใหม่ของ \"%@\" — การเรียบเรียงและพลังใหม่ จิตวิญญาณเดิม";
-"EZMusic.Remix.FailedTitle" = "เริ่มรีมิกซ์ไม่ได้";
-"EZMusic.Remix.StartedTitle" = "เริ่มรีมิกซ์แล้ว";
-"EZMusic.Remix.StartedMessage" = "รีมิกซ์ของคุณกำลังแต่ง จะปรากฏในคลังของคุณเมื่อพร้อม";
 "EZMusic.Lyrics.SaveFailedTitle" = "บันทึกเนื้อเพลงไม่ได้";
 "EZMusic.Menu.EditLyrics" = "แก้ไขเนื้อเพลง";
 "EZMusic.Menu.AddLyrics" = "เพิ่มเนื้อเพลง";
