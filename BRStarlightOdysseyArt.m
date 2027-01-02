@@ -554,6 +554,35 @@ static UIImage *BundledSymbolImage(SOSymbol symbol) {
     return cutout;
 }
 
++ (nullable UIImage *)backdropCutoutImageForSymbol:(SOSymbol)symbol {
+    static NSMutableDictionary<NSNumber *, id> *cutouts;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cutouts = [NSMutableDictionary dictionary]; });
+    NSString *name = nil;
+    switch (symbol) {
+        case SOSymbolPlanet: name = @"planet"; break;
+        case SOSymbolGalaxy: name = @"galaxy"; break;
+        case SOSymbolUfo: name = @"ufo"; break;
+        default: return nil;
+    }
+    @synchronized (cutouts) {
+        id cached = cutouts[@(symbol)];
+        if (cached) return cached == NSNull.null ? nil : cached;
+        // Same bundle-root base64 route as the rocket cutout, so the
+        // jailbreak build carries these too. The PNGs have a real
+        // alpha channel: navy keyed out from the edges, glow feathered.
+        NSString *file = [NSString stringWithFormat:@"starlight-%@-cutout.png", name];
+        NSString *path = [NSBundle.mainBundle pathForResource:file ofType:@"b64"];
+        NSData *encoded = path ? [NSData dataWithContentsOfFile:path] : nil;
+        NSData *raw = encoded.length
+            ? [[NSData alloc] initWithBase64EncodedData:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters]
+            : nil;
+        UIImage *image = raw.length ? [UIImage imageWithData:raw] : nil;
+        cutouts[@(symbol)] = image ?: NSNull.null;
+        return image;
+    }
+}
+
 + (NSString *)nameForSymbol:(SOSymbol)symbol {
     switch (symbol) {
         case SOSymbolRocket: return @"Rocket";
