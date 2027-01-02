@@ -3324,3 +3324,6 @@
 "EZGallery.FolderItemCount" = "%lu 项";
 "BRSlot.Control.TotalBetValue" = "总注额\n%ld";
 "BRSlot.Lever.AccessibilityLabel" = "拉动拉杆旋转";
+"BRSlot.Volume.Sound" = "声音";
+"BRSlot.Volume.Music" = "音乐";
+"BRSlot.Volume.SoundFX" = "音效";

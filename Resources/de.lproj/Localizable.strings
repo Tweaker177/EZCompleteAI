@@ -3324,3 +3324,6 @@
 "EZGallery.FolderItemCount" = "%lu Objekte";
 "BRSlot.Control.TotalBetValue" = "GESAMT-EINSATZ\n%ld";
 "BRSlot.Lever.AccessibilityLabel" = "Hebel ziehen zum Drehen";
+"BRSlot.Volume.Sound" = "Ton";
+"BRSlot.Volume.Music" = "Musik";
+"BRSlot.Volume.SoundFX" = "Soundeffekte";

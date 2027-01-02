@@ -1,8 +1,12 @@
 #import "BRSlotLeverView.h"
 
-// Pull geometry: the knob travels this far down its track; releasing at
+// Pull geometry: the arm pivots on its hub through a full 90 degrees,
+// from pointing straight up flush with the cabinet's right edge to
+// pointing left across the cabinet edge. The finger drag that maps to
+// that swing is the knob's vertical drop, one arm length; releasing at
 // or past the threshold fraction counts as a completed pull.
-static const CGFloat kBRLeverTravel = 72.0;
+static const CGFloat kBRLeverArmLength = 84.0;
+static const CGFloat kBRLeverTravel = kBRLeverArmLength;
 static const CGFloat kBRLeverPullThreshold = 0.55;
 static const CGFloat kBRLeverTapSlop = 10.0;
 static void *kBRLeverMirrorContext = &kBRLeverMirrorContext;
@@ -28,8 +32,8 @@ static void *kBRLeverMirrorContext = &kBRLeverMirrorContext;
     if (self) {
         self.backgroundColor = UIColor.clearColor;
         self.opaque = NO;
-        // The whole 36pt-wide strip is the hit area and nothing wider:
-        // touches beside it still reach the reels and rails.
+        // Hit-testing is narrowed to the arm itself in hitTest:, so the
+        // transparent part of this view never blocks the reels.
         self.isAccessibilityElement = YES;
         self.accessibilityTraits = UIAccessibilityTraitButton;
         self.accessibilityLabel = NSLocalizedStringWithDefaultValue(
@@ -112,44 +116,74 @@ static void *kBRLeverMirrorContext = &kBRLeverMirrorContext;
                         overlap:(CGFloat)overlap {
     self.translatesAutoresizingMaskIntoConstraints = NO;
     [superview addSubview:self];
+    // The hub sits `overlap` points inside the cabinet's trailing edge,
+    // with its mount plate flush against that edge: no floating gap.
+    // The view extends left over the cabinet edge only so the arm has
+    // room to swing its 90 degrees; it is transparent and hit-testing
+    // follows the arm, so the reels underneath stay reachable.
     [NSLayoutConstraint activateConstraints:@[
-        [self.leadingAnchor constraintEqualToAnchor:machineView.trailingAnchor
-                                           constant:-overlap],
+        [self.trailingAnchor constraintEqualToAnchor:machineView.trailingAnchor
+                                            constant:18 - overlap],
         [self.centerYAnchor constraintEqualToAnchor:machineView.centerYAnchor],
-        [self.widthAnchor constraintEqualToConstant:36],
-        [self.heightAnchor constraintEqualToConstant:132],
+        [self.widthAnchor constraintEqualToConstant:124],
+        [self.heightAnchor constraintEqualToConstant:150],
     ]];
 }
 
 #pragma mark Drawing
 
+- (CGPoint)hubCenter {
+    return CGPointMake(CGRectGetWidth(self.bounds) - 18,
+                       CGRectGetHeight(self.bounds) - 38);
+}
+
 - (CGPoint)knobCenter {
     CGFloat progress = MAX(-0.08, MIN(1.08, self.pullProgress));
-    // The knob rides down the track and leans a few points outward as
-    // the arm rotates about its hub at the bottom of the track.
-    return CGPointMake(CGRectGetMidX(self.bounds) + progress * 3,
-                       22 + progress * kBRLeverTravel);
+    // 90-degree swing about the hub: rest points straight up along the
+    // cabinet edge, fully pulled points left across the edge.
+    CGFloat angle = progress * M_PI_2;
+    CGPoint hub = [self hubCenter];
+    return CGPointMake(hub.x - sin(angle) * kBRLeverArmLength,
+                       hub.y - cos(angle) * kBRLeverArmLength);
+}
+
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    if (!self.enabled || self.hidden || self.alpha < 0.01) return nil;
+    // Only the arm, knob and hub take touches; the rest of the view is
+    // transparent swing room over the cabinet and must not block reels.
+    CGPoint hub = [self hubCenter];
+    CGPoint knob = [self knobCenter];
+    CGFloat dx = knob.x - hub.x, dy = knob.y - hub.y;
+    CGFloat lengthSquared = dx * dx + dy * dy;
+    CGFloat t = lengthSquared > 0
+        ? MAX(0, MIN(1, ((point.x - hub.x) * dx + (point.y - hub.y) * dy) / lengthSquared))
+        : 0;
+    CGPoint nearest = CGPointMake(hub.x + t * dx, hub.y + t * dy);
+    CGFloat distance = hypot(point.x - nearest.x, point.y - nearest.y);
+    return distance <= 28 ? self : nil;
 }
 
 - (void)drawRect:(CGRect)rect {
     CGContextRef context = UIGraphicsGetCurrentContext();
     if (!context) return;
     BOOL enabled = self.enabled;
-    CGFloat centerX = CGRectGetMidX(self.bounds);
+    CGPoint hub = [self hubCenter];
 
-    // Track: dark cabinet-purple slot with the app's gold border.
-    CGRect track = CGRectMake(centerX - 10, 6, 20, CGRectGetHeight(self.bounds) - 12);
-    UIBezierPath *trackPath = [UIBezierPath bezierPathWithRoundedRect:track cornerRadius:10];
+    // Mount plate: bolted flush to the cabinet's right edge, running
+    // from the hub to the view's trailing edge with no gap, so the
+    // lever reads as attached to the machine, not floating beside it.
+    CGRect plate = CGRectMake(hub.x - 11, hub.y - 30,
+                              CGRectGetWidth(self.bounds) - (hub.x - 11), 60);
+    UIBezierPath *platePath = [UIBezierPath bezierPathWithRoundedRect:plate cornerRadius:8];
     [[UIColor colorWithRed:.10 green:.03 blue:.18 alpha:.92] setFill];
-    [trackPath fill];
+    [platePath fill];
     [[UIColor colorWithRed:1 green:.72 blue:.12 alpha:enabled ? .9 : .35] setStroke];
-    trackPath.lineWidth = 2;
-    [trackPath stroke];
+    platePath.lineWidth = 2;
+    [platePath stroke];
 
-    // Arm: gold shaft from the hub at the bottom of the track up to the
-    // knob, so the shaft angle follows the finger as the knob descends.
+    // Arm: gold shaft from the hub to the knob, rotating the full
+    // 90 degrees as the pull progresses.
     CGPoint knob = [self knobCenter];
-    CGPoint hub = CGPointMake(centerX, CGRectGetHeight(self.bounds) - 16);
     CGContextSetLineCap(context, kCGLineCapRound);
     CGContextSetLineWidth(context, 6);
     CGContextSetStrokeColorWithColor(context,
@@ -159,7 +193,7 @@ static void *kBRLeverMirrorContext = &kBRLeverMirrorContext;
     CGContextStrokePath(context);
 
     // Hub.
-    CGRect hubRect = CGRectMake(hub.x - 7, hub.y - 7, 14, 14);
+    CGRect hubRect = CGRectMake(hub.x - 10, hub.y - 10, 20, 20);
     [[UIColor colorWithRed:.45 green:.28 blue:.08 alpha:enabled ? 1 : .4] setFill];
     [[UIBezierPath bezierPathWithOvalInRect:hubRect] fill];
     [[UIColor colorWithRed:1 green:.85 blue:.35 alpha:enabled ? 1 : .4] setStroke];
@@ -308,8 +342,9 @@ static void *kBRLeverMirrorContext = &kBRLeverMirrorContext;
     [super touchesMoved:touches withEvent:event];
     if (!self.trackingPull || !self.enabled) return;
     CGFloat delta = [touches.anyObject locationInView:self].y - self.touchStartY;
-    // The knob follows the finger down the track; pushing up past rest
-    // does nothing (a real lever only pulls one way).
+    // Drag maps to rotation: one arm length of downward finger travel
+    // swings the arm its full 90 degrees. Pushing up past rest does
+    // nothing (a real lever only pulls one way).
     self.pullProgress = delta / kBRLeverTravel;
 }
 

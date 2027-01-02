@@ -3339,3 +3339,6 @@
 "EZGallery.FolderItemCount" = "%lu item";
 "BRSlot.Control.TotalBetValue" = "TOTAL TARUHAN\n%ld";
 "BRSlot.Lever.AccessibilityLabel" = "Tarik tuas untuk memutar";
+"BRSlot.Volume.Sound" = "Suara";
+"BRSlot.Volume.Music" = "Musik";
+"BRSlot.Volume.SoundFX" = "Efek suara";

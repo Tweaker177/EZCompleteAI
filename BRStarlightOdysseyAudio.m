@@ -10,10 +10,13 @@
 
 static const double kSR = 44100.0;
 static const int kVoiceCount = 8;
-// Mix: music forward, effects underneath it.
-static const float kStarlightMusicVolume = 0.55f;
-static const float kStarlightMusicDuckedVolume = 0.18f;
-static const float kStarlightEffectsVolumeScale = 0.65f;
+// Mix: music forward, effects underneath it. Reel stops (0.28) and the
+// warp-star bell (0.4) sit well below the other effects (0.65 scale).
+static const float kStarlightDefaultMusicVolume = 0.80f;
+static const float kStarlightDefaultEffectsVolume = 0.65f;
+// Ducked music keeps this fraction of the user's music level
+// (0.26 at the 0.80 default).
+static const float kStarlightMusicDuckFraction = 0.325f;
 
 #pragma mark - Synthesis primitives (plain C, run on a background queue)
 
@@ -563,6 +566,33 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 
 @implementation BRStarlightOdysseyAudio
 
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        _musicVolume = kStarlightDefaultMusicVolume;
+        _effectsVolume = kStarlightDefaultEffectsVolume;
+    }
+    return self;
+}
+
+- (void)setMusicVolume:(float)musicVolume {
+    _musicVolume = MAX(0.0f, MIN(1.0f, musicVolume));
+    [self applyThemeVolume];
+}
+
+- (void)setEffectsVolume:(float)effectsVolume {
+    _effectsVolume = MAX(0.0f, MIN(1.0f, effectsVolume));
+    // Live-apply to everything already sounding; new voices read the
+    // property when they start. The satellite fade, if mid-flight,
+    // keeps its ramp and restores to the new level when it ends.
+    self.rollNode.volume = MIN(1.0f, 0.42f + 0.2f * MAX(1, self.rollLevel)) * _effectsVolume;
+    for (AVAudioPlayer *player in @[self.shuttlePlayer ?: NSNull.null, self.rocketLaunchPlayer ?: NSNull.null,
+                                    self.moonHitPlayer ?: NSNull.null, self.moonShortPlayer ?: NSNull.null,
+                                    self.satellitePlayer ?: NSNull.null]) {
+        if ([player isKindOfClass:AVAudioPlayer.class] && player.isPlaying) player.volume = _effectsVolume;
+    }
+}
+
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; [self shutdown]; }
 
 - (void)prepare {
@@ -629,8 +659,8 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
         [engine attachNode:node];
         [engine connect:node to:engine.mainMixerNode format:self.format];
     }
-    self.themeNode.volume = kStarlightMusicVolume;
-    self.rollNode.volume = 0.55f * kStarlightEffectsVolumeScale;
+    self.themeNode.volume = self.musicVolume;
+    self.rollNode.volume = 0.55f * self.effectsVolume;
     engine.mainMixerNode.outputVolume = self.muted ? 0 : 1;
     self.voices = voices;
     self.engine = engine;
@@ -714,7 +744,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
         self.satelliteGeneration++;
         [self.satellitePlayer pause];
         self.satellitePlayer.currentTime = 0;
-        self.satellitePlayer.volume = kStarlightEffectsVolumeScale;
+        self.satellitePlayer.volume = self.effectsVolume;
         self.satelliteDucking = NO; self.satellitePausedByBackground = NO;
     }
     // The supplied music loops through its own AVAudioPlayer, outside
@@ -724,10 +754,10 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     [self applyThemeVolume];
 }
 
-/// The theme sits at 0.55, ducked to 0.18 while the drum roll builds or
+/// The theme sits at 0.80, ducked to 0.26 while the drum roll builds or
 /// any supplied recording (shuttle, rocket, moon, satellite) plays.
 - (void)applyThemeVolume {
-    float volume = (self.ducked || self.shuttleDucking || self.rocketLaunchDucking || self.moonHitDucking || self.moonShortDucking || self.satelliteDucking) ? kStarlightMusicDuckedVolume : kStarlightMusicVolume;
+    float volume = (self.ducked || self.shuttleDucking || self.rocketLaunchDucking || self.moonHitDucking || self.moonShortDucking || self.satelliteDucking) ? self.musicVolume * kStarlightMusicDuckFraction : self.musicVolume;
     self.themeNode.volume = volume;
     self.themePlayer.volume = volume;
 }
@@ -736,7 +766,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     AVAudioPCMBuffer *buffer = self.buffers[name];
     if (!self.ready || !buffer || !self.engine.isRunning || !self.voices.count) return;
     AVAudioPlayerNode *node = self.voices[(NSUInteger)(self.voiceCursor++ % (NSInteger)self.voices.count)];
-    node.volume = volume * kStarlightEffectsVolumeScale;
+    node.volume = volume * self.effectsVolume;
     [node scheduleBuffer:buffer atTime:nil options:AVAudioPlayerNodeBufferInterrupts completionHandler:nil];
     [node play];
 }
@@ -859,8 +889,8 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
 #pragma mark Effects
 
 - (void)playSpinStart { [self playName:@"spin" volume:0.7]; }
-- (void)playReelStop:(NSInteger)reelIndex { [self playName:[NSString stringWithFormat:@"stop%ld", (long)MAX(0, MIN(4, reelIndex))] volume:0.7]; }
-- (void)playScatterNoteAtIndex:(NSInteger)index { [self playName:[NSString stringWithFormat:@"scatter%ld", (long)MAX(0, MIN(4, index))] volume:1.0]; }
+- (void)playReelStop:(NSInteger)reelIndex { [self playName:[NSString stringWithFormat:@"stop%ld", (long)MAX(0, MIN(4, reelIndex))] volume:0.28]; }
+- (void)playScatterNoteAtIndex:(NSInteger)index { [self playName:[NSString stringWithFormat:@"scatter%ld", (long)MAX(0, MIN(4, index))] volume:0.4]; }
 
 - (void)startDrumRollLevel:(NSInteger)level {
     level = MAX(1, MIN(3, level));
@@ -869,7 +899,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     self.rollLevel = level;
     [self duckTheme:YES];
     [self.rollNode stop];
-    self.rollNode.volume = MIN(1.0f, 0.42f + 0.2f * level) * kStarlightEffectsVolumeScale;
+    self.rollNode.volume = MIN(1.0f, 0.42f + 0.2f * level) * self.effectsVolume;
     [self.rollNode scheduleBuffer:buffer atTime:nil options:AVAudioPlayerNodeBufferLoops completionHandler:nil];
     [self.rollNode play];
 }
@@ -906,7 +936,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     AVAudioPlayer *player = data ? [[AVAudioPlayer alloc] initWithData:data error:nil] : nil;
     if (!player) return nil;
     player.numberOfLoops = 0;
-    player.volume = kStarlightEffectsVolumeScale;
+    player.volume = self.effectsVolume;
     [player prepareToPlay];
     return player;
 }
@@ -1216,7 +1246,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
         }
         [ending stop];
         ending.currentTime = 0;
-        ending.volume = kStarlightEffectsVolumeScale;
+        ending.volume = self.effectsVolume;
         self.satelliteDucking = NO;
         [self applyThemeVolume];
     });
@@ -1238,7 +1268,7 @@ static AVAudioPCMBuffer *RenderReveal(AVAudioFormat *fmt, int bells) {
     // instead of layering a second one over itself. A spin with no
     // satellite line leaves it playing.
     player.currentTime = 0;
-    player.volume = kStarlightEffectsVolumeScale;
+    player.volume = self.effectsVolume;
     if ([player play]) {
         [self scheduleSatelliteFade];
         [self scheduleSatelliteEndCheck];

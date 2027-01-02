@@ -3324,3 +3324,6 @@
 "EZGallery.FolderItemCount" = "%lu mục";
 "BRSlot.Control.TotalBetValue" = "TỔNG CƯỢC\n%ld";
 "BRSlot.Lever.AccessibilityLabel" = "Kéo cần để quay";
+"BRSlot.Volume.Sound" = "Âm thanh";
+"BRSlot.Volume.Music" = "Nhạc";
+"BRSlot.Volume.SoundFX" = "Hiệu ứng âm thanh";

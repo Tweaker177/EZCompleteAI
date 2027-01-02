@@ -3339,3 +3339,6 @@
 "EZGallery.FolderItemCount" = "%lu개 항목";
 "BRSlot.Control.TotalBetValue" = "총 베팅\n%ld";
 "BRSlot.Lever.AccessibilityLabel" = "레버를 당겨 스핀";
+"BRSlot.Volume.Sound" = "사운드";
+"BRSlot.Volume.Music" = "음악";
+"BRSlot.Volume.SoundFX" = "효과음";

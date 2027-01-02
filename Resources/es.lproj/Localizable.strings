@@ -3326,3 +3326,6 @@
 "EZGallery.FolderItemCount" = "%lu elementos";
 "BRSlot.Control.TotalBetValue" = "APUESTA TOTAL\n%ld";
 "BRSlot.Lever.AccessibilityLabel" = "Tira de la palanca para girar";
+"BRSlot.Volume.Sound" = "Sonido";
+"BRSlot.Volume.Music" = "Música";
+"BRSlot.Volume.SoundFX" = "Efectos de sonido";

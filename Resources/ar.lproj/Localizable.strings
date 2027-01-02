@@ -3324,3 +3324,6 @@
 "EZGallery.FolderItemCount" = "%lu عنصر";
 "BRSlot.Control.TotalBetValue" = "إجمالي الرهان\n%ld";
 "BRSlot.Lever.AccessibilityLabel" = "اسحب الرافعة للتدوير";
+"BRSlot.Volume.Sound" = "الصوت";
+"BRSlot.Volume.Music" = "الموسيقى";
+"BRSlot.Volume.SoundFX" = "المؤثرات الصوتية";
