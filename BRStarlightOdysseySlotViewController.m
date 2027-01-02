@@ -484,7 +484,7 @@ static UIImage *SOExhaustFlameImage(void) {
     }
     if (landscape && self.landscapeMachineWidth) {
         CGRect safeFrame = self.view.safeAreaLayoutGuide.layoutFrame;
-        CGFloat machineWidth = MAX(180, MIN(safeFrame.size.width - 316, (safeFrame.size.height - 56) * 5 / 3)); // 12pt narrower than before: room for the side lever between cabinet and right rail
+        CGFloat machineWidth = MAX(180, MIN(safeFrame.size.width - 372, (safeFrame.size.height - 56) * 5 / 3)); // narrower: 66pt lever gutter outside the cabinet's right edge, clear of the right rail
         if (fabs(self.landscapeMachineWidth.constant - machineWidth) > 0.5) self.landscapeMachineWidth.constant = machineWidth;
     }
     // A rotation/resize mid-flight leaves the flying rockets over the
@@ -1258,7 +1258,8 @@ static UIImage *SOExhaustFlameImage(void) {
         [self.bannerLabel.heightAnchor constraintEqualToConstant:40],
         [self.machine.topAnchor constraintEqualToAnchor:self.bannerLabel.bottomAnchor constant:12],
         [self.machine.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:14],
-        [self.machine.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-14],
+        // 66pt lever gutter + margin: arm/knob live outside the frame.
+        [self.machine.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-84],
         [self.titleWings[0].leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:14],
         [self.titleWings[0].widthAnchor constraintEqualToConstant:52],
         [self.titleWings[0].heightAnchor constraintEqualToConstant:3],
@@ -1310,7 +1311,7 @@ static UIImage *SOExhaustFlameImage(void) {
     __weak typeof(self) leverHost = self;
     self.leverView.pullHandler = ^{ [leverHost spinTapped]; };
     self.leverView.mirroredSpinButton = self.spinButton;
-    [self.leverView installBesideMachineView:self.machine inSuperview:content overlap:4];
+    [self.leverView installBesideMachineView:self.machine inSuperview:content];
     [NSLayoutConstraint activateConstraints:self.portraitConstraints];
     NSLayoutConstraint *landscapeControlsHeight = [controls.heightAnchor constraintEqualToConstant:176];
     landscapeControlsHeight.priority = 999;
@@ -1355,7 +1356,7 @@ static UIImage *SOExhaustFlameImage(void) {
         [self.messageLabel.heightAnchor constraintGreaterThanOrEqualToConstant:36],
         [self.messageLabel.heightAnchor constraintLessThanOrEqualToConstant:72],
         landscapeLeftBottomCap,
-        [self.machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-10],
+        [self.machine.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor constant:-38], // shifted left so the lever gutter clears the right rail
         [self.machine.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor],
         self.landscapeMachineWidth,
         [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],

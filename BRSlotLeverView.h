@@ -23,16 +23,16 @@ NS_ASSUME_NONNULL_BEGIN
 /// whenever the button's enabled/alpha changes).
 - (void)syncWithMirroredSpinButton;
 
-/// Adds the lever to `superview`, mounted flush on the machine's right
-/// edge: the hub sits `overlap` points inside the cabinet's trailing
-/// edge with its mount plate against that edge, vertically centred on
-/// the machine. Pulling rotates the arm a full 90 degrees about the
-/// hub, from pointing up along the edge to pointing left across it;
-/// the view's transparent swing room over the cabinet edge never takes
-/// touches away from the reels (hit-testing follows the arm).
+/// Adds the lever to `superview`, mounted flush against the machine's
+/// right edge: the mount plate's left edge touches the cabinet frame
+/// and the hub, arm and knob all sit OUTSIDE the frame, vertically
+/// centred on the machine. Pulling rotates the arm a full 90 degrees
+/// clockwise about the hub, from pointing up beside the cabinet to
+/// pointing right away from it, so neither arm nor knob ever covers
+/// the reels at rest or mid-pull. The host must reserve the lever's
+/// width (66pt) to the right of the cabinet.
 - (void)installBesideMachineView:(UIView *)machineView
-                    inSuperview:(UIView *)superview
-                        overlap:(CGFloat)overlap;
+                    inSuperview:(UIView *)superview;
 
 @end
 
