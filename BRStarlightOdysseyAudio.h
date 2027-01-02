@@ -29,6 +29,12 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) BOOL ready;
 /// Mutes/unmutes everything without tearing the engine down.
 @property (nonatomic, assign) BOOL muted;
+/// Per-machine mix levels, 0...1, applied live. Defaults are the
+/// shipped mix: music 0.80, effects scale 0.65 (reel-stop and the
+/// warp-star bell keep their lower relative levels under the scale).
+/// Mute silences everything regardless of these.
+@property (nonatomic, assign) float musicVolume;
+@property (nonatomic, assign) float effectsVolume;
 /// Called on the main queue when synthesis finishes.
 @property (nonatomic, copy, nullable) dispatch_block_t onReady;
 

@@ -3324,3 +3324,6 @@
 "EZGallery.FolderItemCount" = "%lu項目";
 "BRSlot.Control.TotalBetValue" = "合計ベット\n%ld";
 "BRSlot.Lever.AccessibilityLabel" = "レバーを引いてスピン";
+"BRSlot.Volume.Sound" = "サウンド";
+"BRSlot.Volume.Music" = "音楽";
+"BRSlot.Volume.SoundFX" = "効果音";

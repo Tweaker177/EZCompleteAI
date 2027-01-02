@@ -21,6 +21,7 @@
 #import "BRStarlightOdysseySlotViewController.h"
 #import "BRSlotChatBar.h"
 #import "BRSlotLeverView.h"
+#import "BRSlotVolumeControlsView.h"
 #import "BRWinGIFRecorder.h"
 #import "BRStarlightOdysseyEngine.h"
 #import "BRStarlightOdysseyArt.h"
@@ -260,7 +261,7 @@ static UIImage *SOExhaustFlameImage(void) {
 
 #pragma mark - Main screen
 
-@interface BRStarlightOdysseySlotViewController ()
+@interface BRStarlightOdysseySlotViewController () <UIGestureRecognizerDelegate>
 @property (nonatomic, strong) BRWinGIFRecorder *winGIF;
 @property (nonatomic, strong) BRStarlightOdysseyAudio *audio;
 @property (nonatomic, strong) BRSlotChatBar *chatBar;
@@ -290,7 +291,9 @@ static UIImage *SOExhaustFlameImage(void) {
 @property (nonatomic, strong) NSMutableArray<UIView *> *strips;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIImageView *> *> *stripCells;
 @property (nonatomic, strong) NSMutableArray<NSMutableArray<UIView *> *> *highlights;
-@property (nonatomic, strong) UIButton *oddsButton, *betButton, *maxButton, *spinButton;
+@property (nonatomic, strong) UIButton *oddsButton, *soundButton, *betButton, *maxButton, *spinButton;
+@property (nonatomic, strong) UIView *volumeBackdrop;
+@property (nonatomic, strong) BRSlotVolumeControlsView *volumePanel;
 @property (nonatomic, strong) BRSlotLeverView *leverView;
 @property (nonatomic, strong) CAGradientLayer *spinMidShadow;
 @property (nonatomic, strong) UIView *celebrationOverlay, *summaryOverlay, *pickOverlay;
@@ -358,6 +361,8 @@ static UIImage *SOExhaustFlameImage(void) {
     [self buildUI];
     self.audio = [BRStarlightOdysseyAudio new];
     self.audio.muted = [defaults boolForKey:kSOMutedKey];
+    self.audio.musicVolume = [BRSlotVolumeControlsView musicVolumeForMachineID:@"starlight" defaultVolume:0.80f];
+    self.audio.effectsVolume = [BRSlotVolumeControlsView effectsVolumeForMachineID:@"starlight" defaultVolume:0.65f];
     [self.audio prepare];
     [self refreshLabels];
     [self updateControls];
@@ -628,12 +633,67 @@ static UIImage *SOExhaustFlameImage(void) {
             bob.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
             [view.layer addAnimation:bob forKey:@"soBodyBob"];
         } else if (view.tag == 120) {
-            CABasicAnimation *drift = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
-            drift.fromValue = @0; drift.toValue = @(self.backdropView.bounds.size.width * 0.55);
-            drift.duration = 26;
-            drift.autoreverses = YES; drift.repeatCount = HUGE_VALF;
-            drift.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            // Rockets do not fly in reverse: drift right nose-first,
+            // bank through a smooth turn at the right edge, travel back
+            // left nose-first, and turn again at the left edge. The path
+            // rises and falls through one gentle wave per crossing
+            // (y = -amp * sin(2pi*u)) instead of running flat, and the
+            // nose follows the path slope: heading is the flat heading
+            // (the art's nose sits 38 degrees right of up, so +0.7 rad
+            // points it right, -2.02 rad is the mirror) plus
+            // atan(dy/dx), so it climbs nose-up and dives nose-down.
+            // Sampled every 2s with the easing baked into the samples;
+            // turns rotate through nose-up like a banking turn.
+            CGFloat travel = MAX(0, self.backdropView.bounds.size.width - 86);
+            CGFloat amp = MIN(44, MAX(24, travel * 0.09));
+            NSMutableArray *xs = [NSMutableArray array], *ys = [NSMutableArray array];
+            NSMutableArray *heads = [NSMutableArray array], *times = [NSMutableArray array];
+            for (NSInteger step = 0; step <= 28; step++) {
+                CGFloat t = step * 2.0, u, heading;
+                if (t < 24) {           // rightward crossing
+                    CGFloat q = t / 24.0;
+                    u = q * q * (3 - 2 * q);
+                    CGFloat slope = travel > 0 ? -(2 * M_PI * amp / travel) * cos(2 * M_PI * u) : 0;
+                    heading = 0.7 + atan(slope);
+                } else if (t < 28) {    // bank at the right edge
+                    CGFloat q = (t - 24) / 4.0;
+                    u = 1;
+                    CGFloat slope = travel > 0 ? -(2 * M_PI * amp / travel) : 0;
+                    heading = (0.7 + atan(slope)) + (-2.72) * (q * q * (3 - 2 * q));
+                } else if (t < 52) {    // leftward crossing
+                    CGFloat q = (t - 28) / 24.0;
+                    u = 1 - q * q * (3 - 2 * q);
+                    CGFloat slope = travel > 0 ? -(2 * M_PI * amp / travel) * cos(2 * M_PI * u) : 0;
+                    heading = -2.02 + atan(slope);
+                } else {                // bank at the left edge
+                    CGFloat q = (t - 52) / 4.0;
+                    u = 0;
+                    CGFloat slope = travel > 0 ? -(2 * M_PI * amp / travel) : 0;
+                    heading = (-2.02 + atan(slope)) + 2.72 * (q * q * (3 - 2 * q));
+                }
+                [xs addObject:@(travel * u)];
+                [ys addObject:@(-amp * sin(2 * M_PI * u))];
+                [heads addObject:@(heading)];
+                [times addObject:@(t / 56.0)];
+            }
+            CAMediaTimingFunction *linear = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+            NSMutableArray *timings = [NSMutableArray array];
+            for (NSUInteger i = 0; i + 1 < times.count; i++) [timings addObject:linear];
+            CAKeyframeAnimation *drift = [CAKeyframeAnimation animationWithKeyPath:@"transform.translation.x"];
+            drift.values = xs; drift.keyTimes = times;
+            drift.duration = 56; drift.repeatCount = HUGE_VALF;
+            drift.timingFunctions = timings;
             [view.layer addAnimation:drift forKey:@"soRocketDrift"];
+            CAKeyframeAnimation *rise = [CAKeyframeAnimation animationWithKeyPath:@"transform.translation.y"];
+            rise.values = ys; rise.keyTimes = times;
+            rise.duration = 56; rise.repeatCount = HUGE_VALF;
+            rise.timingFunctions = timings;
+            [view.layer addAnimation:rise forKey:@"soRocketRise"];
+            CAKeyframeAnimation *turn = [CAKeyframeAnimation animationWithKeyPath:@"transform.rotation.z"];
+            turn.values = heads; turn.keyTimes = times;
+            turn.duration = 56; turn.repeatCount = HUGE_VALF;
+            turn.timingFunctions = timings;
+            [view.layer addAnimation:turn forKey:@"soRocketTurn"];
         } else if (view.tag >= 200) {
             CABasicAnimation *twinkle = [CABasicAnimation animationWithKeyPath:@"opacity"];
             twinkle.fromValue = @0.15; twinkle.toValue = @0.95;
@@ -1009,6 +1069,7 @@ static UIImage *SOExhaustFlameImage(void) {
     self.messageLabel.clipsToBounds = YES;
     UIColor *deepRed = SOC(0x2A1A6E);
     self.oddsButton = [self controlButton:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:deepRed action:@selector(showPays)];
+    self.soundButton = [self controlButton:SOLoc(@"BRSlot.Volume.Sound", @"Sound") color:deepRed action:@selector(toggleVolumePanel)];
     self.betButton = [self controlButton:@"" color:deepRed action:@selector(cycleBet)];
     self.maxButton = [self controlButton:@"" color:SOC(0xB07A0C) action:@selector(maxBet)];
     self.spinButton = [self controlButton:SOLoc(@"BRSlot.SO.Spin", NSLocalizedString(@"BRStarlightOdysseySlot.Spin", nil)) color:SOC(0xD63A12) action:@selector(spinTapped)];
@@ -1018,6 +1079,11 @@ static UIImage *SOExhaustFlameImage(void) {
     self.spinButton.titleLabel.numberOfLines = 0;
     self.spinButton.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
     self.spinButton.titleLabel.adjustsFontSizeToFitWidth = NO;
+    self.spinButton.titleLabel.textAlignment = NSTextAlignmentCenter;
+    self.spinButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+    self.spinButton.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
+    self.spinButton.contentEdgeInsets = UIEdgeInsetsZero;
+    self.spinButton.titleEdgeInsets = UIEdgeInsetsZero;
     self.spinButton.clipsToBounds = YES;
     UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.spinButton, self.maxButton]];
     controls.translatesAutoresizingMaskIntoConstraints = NO;
@@ -1216,18 +1282,26 @@ static UIImage *SOExhaustFlameImage(void) {
         [self.oddsButton.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:6],
         [self.oddsButton.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
         [self.oddsButton.heightAnchor constraintEqualToConstant:28],
+        // Sound: small text bottom-left, mirroring Odds bottom-right.
+        // One tap reveals the volume sliders; tap again or outside
+        // dismisses them.
+        [self.soundButton.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:6],
+        [self.soundButton.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
+        [self.soundButton.heightAnchor constraintEqualToConstant:28],
     ];
-    // Odds as plain gold text: no button shape, border or shadow.
-    [self.oddsButton setBackgroundImage:nil forState:UIControlStateNormal];
-    [self.oddsButton setBackgroundImage:nil forState:UIControlStateHighlighted];
-    self.oddsButton.backgroundColor = UIColor.clearColor;
-    self.oddsButton.layer.borderWidth = 0;
-    self.oddsButton.layer.shadowOpacity = 0;
-    self.oddsButton.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightHeavy];
-    self.oddsButton.titleLabel.adjustsFontSizeToFitWidth = NO;
-    [self.oddsButton setTitleColor:[SOGold() colorWithAlphaComponent:.9] forState:UIControlStateNormal];
-    self.oddsButton.contentEdgeInsets = UIEdgeInsetsMake(4, 6, 4, 6);
-    [content addSubview:self.oddsButton];
+    // Odds and Sound as plain gold text: no button shape or border.
+    for (UIButton *textButton in @[self.oddsButton, self.soundButton]) {
+        [textButton setBackgroundImage:nil forState:UIControlStateNormal];
+        [textButton setBackgroundImage:nil forState:UIControlStateHighlighted];
+        textButton.backgroundColor = UIColor.clearColor;
+        textButton.layer.borderWidth = 0;
+        textButton.layer.shadowOpacity = 0;
+        textButton.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightHeavy];
+        textButton.titleLabel.adjustsFontSizeToFitWidth = NO;
+        [textButton setTitleColor:[SOGold() colorWithAlphaComponent:.9] forState:UIControlStateNormal];
+        textButton.contentEdgeInsets = UIEdgeInsetsMake(4, 6, 4, 6);
+        [content addSubview:textButton];
+    }
     // Side lever on the cabinet's right edge, vertically centred on the
     // machine — well clear of the odds text in the bottom-right corner.
     // A pull or tap runs the exact SPIN action (slam-settle and
@@ -1236,7 +1310,7 @@ static UIImage *SOExhaustFlameImage(void) {
     __weak typeof(self) leverHost = self;
     self.leverView.pullHandler = ^{ [leverHost spinTapped]; };
     self.leverView.mirroredSpinButton = self.spinButton;
-    [self.leverView installBesideMachineView:self.machine inSuperview:content overlap:28];
+    [self.leverView installBesideMachineView:self.machine inSuperview:content overlap:4];
     [NSLayoutConstraint activateConstraints:self.portraitConstraints];
     NSLayoutConstraint *landscapeControlsHeight = [controls.heightAnchor constraintEqualToConstant:176];
     landscapeControlsHeight.priority = 999;
@@ -1298,6 +1372,9 @@ static UIImage *SOExhaustFlameImage(void) {
         [self.oddsButton.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:6],
         [self.oddsButton.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
         [self.oddsButton.heightAnchor constraintEqualToConstant:28],
+        [self.soundButton.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:6],
+        [self.soundButton.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
+        [self.soundButton.heightAnchor constraintEqualToConstant:28],
     ];
     [self refreshBanner];
 }
@@ -1472,6 +1549,57 @@ static UIImage *SOExhaustFlameImage(void) {
     [self spinTapped];
 }
 
+
+/// One tap on Sound reveals the Music / Sound FX sliders over a dim
+/// backdrop; tapping Sound again or anywhere outside dismisses them.
+- (void)toggleVolumePanel {
+    if (self.volumeBackdrop) { [self dismissVolumePanel]; return; }
+    UIView *backdrop = [UIView new];
+    backdrop.translatesAutoresizingMaskIntoConstraints = NO;
+    backdrop.backgroundColor = [UIColor.blackColor colorWithAlphaComponent:.45];
+    UITapGestureRecognizer *outsideTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(dismissVolumePanel)];
+    outsideTap.delegate = self;
+    [backdrop addGestureRecognizer:outsideTap];
+    BRSlotVolumeControlsView *panel = [[BRSlotVolumeControlsView alloc]
+        initWithMachineID:@"starlight"
+               musicLabel:SOLoc(@"BRSlot.Volume.Music", @"Music")
+             effectsLabel:SOLoc(@"BRSlot.Volume.SoundFX", @"Sound FX")
+            defaultMusic:0.80f
+          defaultEffects:0.65f];
+    __weak typeof(self) weakSelf = self;
+    panel.changeHandler = ^(float musicVolume, float effectsVolume) {
+        weakSelf.audio.musicVolume = musicVolume;
+        weakSelf.audio.effectsVolume = effectsVolume;
+    };
+    [backdrop addSubview:panel];
+    [self.view addSubview:backdrop];
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [backdrop.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [backdrop.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [backdrop.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [backdrop.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [panel.centerXAnchor constraintEqualToAnchor:backdrop.centerXAnchor],
+        [panel.centerYAnchor constraintEqualToAnchor:backdrop.centerYAnchor],
+        [panel.widthAnchor constraintLessThanOrEqualToAnchor:safe.widthAnchor constant:-32],
+    ]];
+    NSLayoutConstraint *panelWidth = [panel.widthAnchor constraintEqualToConstant:320];
+    panelWidth.priority = 999;
+    panelWidth.active = YES;
+    self.volumeBackdrop = backdrop;
+    self.volumePanel = panel;
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveTouch:(UITouch *)touch {
+    // Only taps on the dim backdrop itself dismiss; slider drags pass.
+    return touch.view == self.volumeBackdrop;
+}
+
+- (void)dismissVolumePanel {
+    [self.volumeBackdrop removeFromSuperview];
+    self.volumeBackdrop = nil;
+    self.volumePanel = nil;
+}
 
 - (void)showPays {
     SOPaytableViewController *pays = [SOPaytableViewController new];

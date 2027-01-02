@@ -3324,3 +3324,6 @@
 "EZGallery.FolderItemCount" = "%lu รายการ";
 "BRSlot.Control.TotalBetValue" = "เดิมพันรวม\n%ld";
 "BRSlot.Lever.AccessibilityLabel" = "ดึงคันโยกเพื่อหมุน";
+"BRSlot.Volume.Sound" = "เสียง";
+"BRSlot.Volume.Music" = "เพลง";
+"BRSlot.Volume.SoundFX" = "เอฟเฟกต์เสียง";

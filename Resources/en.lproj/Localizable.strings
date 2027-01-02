@@ -3340,3 +3340,6 @@
 "EZGallery.FolderItemCount" = "%lu items";
 "BRSlot.Control.TotalBetValue" = "TOTAL BET\n%ld";
 "BRSlot.Lever.AccessibilityLabel" = "Pull lever to spin";
+"BRSlot.Volume.Sound" = "Sound";
+"BRSlot.Volume.Music" = "Music";
+"BRSlot.Volume.SoundFX" = "Sound FX";

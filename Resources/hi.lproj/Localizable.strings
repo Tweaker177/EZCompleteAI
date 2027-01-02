@@ -3324,3 +3324,6 @@
 "EZGallery.FolderItemCount" = "%lu आइटम";
 "BRSlot.Control.TotalBetValue" = "कुल बेट\n%ld";
 "BRSlot.Lever.AccessibilityLabel" = "स्पिन के लिए लीवर खींचें";
+"BRSlot.Volume.Sound" = "ध्वनि";
+"BRSlot.Volume.Music" = "संगीत";
+"BRSlot.Volume.SoundFX" = "ध्वनि प्रभाव";

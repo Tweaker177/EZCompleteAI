@@ -3339,3 +3339,6 @@
 "EZGallery.FolderItemCount" = "%lu öğe";
 "BRSlot.Control.TotalBetValue" = "TOPLAM BAHİS\n%ld";
 "BRSlot.Lever.AccessibilityLabel" = "Çevirmek için kolu çekin";
+"BRSlot.Volume.Sound" = "Ses";
+"BRSlot.Volume.Music" = "Müzik";
+"BRSlot.Volume.SoundFX" = "Ses efektleri";
