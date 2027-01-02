@@ -516,6 +516,7 @@ static NSString *const kLastAuthDateKey = @"EZLastAuthenticatedDate";
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     [defaults removeObjectForKey:@"EZEntitlement.hasEverPurchased"];
     [defaults removeObjectForKey:@"EZEntitlement.hasEverPurchasedAccountID"];
+    [defaults removeObjectForKey:@"EZEntitlement.accessExpiresAt"];
     [EZKeyVault deleteKeyForIdentifier:kAccessTokenKey];
     [EZKeyVault deleteKeyForIdentifier:kRefreshTokenKey];
     [EZKeyVault deleteKeyForIdentifier:kUserIdKey];

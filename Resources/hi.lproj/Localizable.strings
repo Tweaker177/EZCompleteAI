@@ -79,7 +79,7 @@
 
 /* EZCoinStoreViewController localization */
 
-"EZCoinStore.Title" = "🪙 ईज़ी कॉइन स्टोर";
+"EZCoinStore.Title" = "EZAI Access Pass";
 
 "EZCoinStore.CancelPlan" = "योजना रद्द करें";
 
@@ -89,15 +89,15 @@
 
 "EZCoinStore.Badge.Buy1Get1" = "🔥 1 खरीदें 1 पाएं";
 
-"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld मुफ़्त सिक्के*";
+"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld मुफ़्त gen क्रेडिट*";
 
-"EZCoinStore.Promo.SubscriptionFootnote" = "*अतिरिक्त सिक्के एक बार का बोनस है, मासिक वृद्धि नहीं।";
+"EZCoinStore.Promo.SubscriptionFootnote" = "*अतिरिक्त gen क्रेडिट एक बार का बोनस है, मासिक वृद्धि नहीं।";
 
 "EZCoinStore.Tier.Basic" = "बुनियादी";
 
 "EZCoinStore.Tier.BasicSubtitle" = "400 सिक्के/माह\nआकस्मिक उपयोग के लिए आदर्श";
 
-"EZCoinStore.Tier.BasicPrice" = "$5/माह";
+"EZCoinStore.Tier.BasicPrice" = "$4.99/माह";
 
 "EZCoinStore.Tier.Standard" = "मानक";
 
@@ -125,11 +125,11 @@
 "EZCoinStore.Badge.Power" = "पावर";
 "EZCoinStore.Badge.Enterprise" = "MAX";
 
-"EZCoinStore.TopUp.Starter" = "सिक्का स्टार्टर पैक";
+"EZCoinStore.TopUp.Starter" = "7-दिन EZAI Access Pass";
 
 "EZCoinStore.TopUp.StarterSubtitle" = "400 सिक्के, एक बार\nकभी समाप्त नहीं होते";
 
-"EZCoinStore.TopUp.Value" = "सिक्का मूल्य पैक";
+"EZCoinStore.TopUp.Value" = "14-दिन EZAI Access Pass";
 
 "EZCoinStore.TopUp.ValueSubtitle" = "900 सिक्के, एकमुश्त\nकभी समाप्त नहीं होते";
 
@@ -137,21 +137,21 @@
 
 "EZCoinStore.Promo.Headline" = "🔥1 खरीदें 1 मुफ़्त पाएं 🔥";
 
-"EZCoinStore.Promo.Subtitle" = "सभी सिक्के और सदस्यताएँ - सीमित समय!";
+"EZCoinStore.Promo.Subtitle" = "सभी Access Pass और आवर्ती प्लान — सीमित समय!";
 
 "EZCoinStore.LoadingBalance" = "शेष लोड हो रहा है...";
 
 "EZCoinStore.ThisFeature" = "यह सुविधा";
 
-"EZCoinStore.NotEnoughCoins" = "⚠️ %@ के लिए पर्याप्त सिक्के नहीं। नीचे ऊपर ऊपर.";
+"EZCoinStore.NotEnoughCoins" = "⚠️ %@ के लिए पर्याप्त gen क्रेडिट नहीं। नीचे Access Pass लें।";
 
-"EZCoinStore.NoActiveSubscription" = "कोई सक्रिय सदस्यता नहीं";
+"EZCoinStore.NoActiveSubscription" = "कोई सक्रिय पहुँच नहीं";
 
-"EZCoinStore.BalanceFormat" = "🪙 %@ सिक्के • %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ gen क्रेडिट • %@";
 
-"EZCoinStore.Section.Subscriptions" = "सदस्यताएँ";
+"EZCoinStore.Section.Subscriptions" = "आवर्ती पहुँच";
 
-"EZCoinStore.Section.OneTimeTopUps" = "एक बार का टॉप-अप";
+"EZCoinStore.Section.OneTimeTopUps" = "EZAI ACCESS PASS — एक बार";
 
 "EZCoinStore.DailyCoins" = "🎁 दैनिक सिक्के";
 
@@ -211,11 +211,11 @@
 
 "EZCoinStore.Alert.PurchaseIssue" = "खरीद मुद्दा";
 
-"EZCoinStore.Celebration.CoinsAdded" = "🪙 सिक्के जोड़े गए!";
+"EZCoinStore.Celebration.CoinsAdded" = "🪙 Gen क्रेडिट जोड़े गए!";
 
-"EZCoinStore.Celebration.AmountFormat" = "+%ld सिक्के";
+"EZCoinStore.Celebration.AmountFormat" = "+%ld gen क्रेडिट";
 
-"EZCoinStore.Celebration.NewBalanceFormat" = "नया शेष: %ld सिक्के";
+"EZCoinStore.Celebration.NewBalanceFormat" = "नया बैलेंस: %ld gen क्रेडिट";
 
 "EZCoinStore.Celebration.Sweet" = "मधुर!";
 
@@ -228,11 +228,11 @@
 "EZCoinStore.Tier.EnterpriseSubtitle" = "15,000 कॉइन / माह\nआपकी सभी व्यावसायिक ज़रूरतों के लिए\nवीडियो पर कोई वॉटरमार्क नहीं";
 "EZCoinStore.Tier.UnlimitedChat" = "अनलिमिटेड चैट";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "नवीनतम मॉडल पर अनलिमिटेड चैट\nAstra 50/दिन · Sol 100/दिन · Luna और Terra अनलिमिटेड · 400 कॉइन / माह";
-"EZCoinStore.TopUp.Ultra" = "अल्ट्रा कॉइन पैक";
+"EZCoinStore.TopUp.Ultra" = "Ultra 30-दिन EZAI Access Pass";
 "EZCoinStore.TopUp.UltraSubtitle" = "2000 कॉइन, एकमुश्त भुगतान\nकभी समाप्त नहीं होते";
-"EZCoinStore.TopUp.Power" = "पावर कॉइन पैक";
+"EZCoinStore.TopUp.Power" = "Power 30-दिन EZAI Access Pass";
 "EZCoinStore.TopUp.PowerSubtitle" = "6000 कॉइन, एकमुश्त भुगतान\nकभी समाप्त नहीं होते";
-"EZCoinStore.TopUp.Enterprise" = "Max कॉइन पैक";
+"EZCoinStore.TopUp.Enterprise" = "Max 30-दिन EZAI Access Pass";
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12500 कॉइन, एकमुश्त भुगतान\nकभी समाप्त नहीं होते";
 
 "ElevenLabsClone.Title" = "आवाज क्लोनर";
@@ -313,7 +313,7 @@
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/वर्ष — %@ बचाएं";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/वर्ष — 2 अतिरिक्त महीने मुफ़्त";
 "EZCoinStore.Tier.BasicWeekly" = "Basic साप्ताहिक";
-"EZCoinStore.Tier.BasicWeeklyPrice" = "$5/सप्ताह • 400 कॉइन/सप्ताह";
+"EZCoinStore.Tier.BasicWeeklyPrice" = "$4.99/सप्ताह • 400 कॉइन/सप्ताह";
 "EZCoinStore.Tier.BasicWeeklySubtitle" = "शुरुआत के लिए शानदार पैकेज";
 "EZCoinStore.Cancel" = "रद्द करें";
 
@@ -886,7 +886,7 @@
 "BRBlackjack.Lobby.VipTitle" = "VIP टेबल";
 "BRBlackjack.Lobby.VipMessage" = "High Limit VIP खिलाड़ियों के लिए है। सिल्वर VIP (50,000 VIP पॉइंट) पाएं या कोई भी सदस्यता शुरू करके इसे अनलॉक करें।";
 
-"EZCoinStore.Sale.FirstPeriodNote" = "सदस्यता सेल बोनस: केवल पहली बिलिंग अवधि।";
+"EZCoinStore.Sale.FirstPeriodNote" = "सेल बोनस: केवल पहली अवधि में %ldX gen क्रेडिट।";
 
 // Blackjack dealer speech: captions for the announcer's calls, quips and asides (BRBlackjack.Speech)
 "BRBlackjack.Speech.YouHavePrefix" = "आपके पास ";
@@ -1122,16 +1122,16 @@
 "BRSlot.Picker.GoldenVIP.Detail" = "दरबार, फर्स्ट क्लास। प्रति लाइन 125 तक के दांव और Silver व उससे ऊपर के लिए ज़्यादा लाइन पे।";
 "BRSlot.Picker.PhoenixVIP.Title" = "Phoenix Pavilion VIP";
 "BRSlot.Picker.PhoenixVIP.Detail" = "मंडप, फर्स्ट क्लास। प्रति लाइन 50 तक के दांव और Silver व उससे ऊपर के लिए ज़्यादा लाइन पे।";
-"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
-"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZAI Access Pass 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZAI Access Pass 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 थैंक्सगिविंग मुबारक हो!";
 "EZCoinStore.Greeting.Winter" = "छुट्टियों की शुभकामनाएँ! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ %@ में समाप्त";
-"EZCoinStore.Sale.NormallyFormat" = "आम तौर पर %@ कॉइन्स";
-"EZCoinStore.Sale.FirstPeriodCardFormat" = "पहली बिलिंग अवधि में %ldX कॉइन्स मिलते हैं";
-"EZCoinStore.WebStore.Title" = "हमारी वेबसाइट पर कॉइन्स खरीदें";
-"EZCoinStore.WebStore.SaleLineFormat" = "हर पैक पर %ldX कॉइन्स + आपकी पहली सब्सक्रिप्शन अवधि";
-"EZCoinStore.WebStore.Hint" = "Safari में EZ Coin वेब स्टोर खोलता है";
+"EZCoinStore.Sale.NormallyFormat" = "सामान्यतः %@ gen क्रेडिट";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "पहली अवधि को %ldX gen क्रेडिट मिलते हैं";
+"EZCoinStore.WebStore.Title" = "हमारी वेबसाइट पर Access Pass खरीदें";
+"EZCoinStore.WebStore.SaleLineFormat" = "Access Pass पर %ldX gen क्रेडिट + आपकी पहली सदस्यता अवधि";
+"EZCoinStore.WebStore.Hint" = "Safari में EZAI Access Pass वेब स्टोर खोलता है";
 "BRBlackjack.Speech.PushCloseQuip1" = "वाह, वो तो बिल्कुल करीब था।";
 "BRBlackjack.Speech.PushQuip1" = "अगर आसान पैसा नहीं मिला, तो कम से कम पैसा वापस तो मिल गया।";
 "BRBlackjack.Speech.PushQuip2" = "हारने से तो बेहतर है।";
@@ -2146,7 +2146,7 @@
 "EZCoinStore.TapTheButtonLdCoinsLand" = "बटन दबाएँ: %ld कॉइन तुरंत आपके खाते में आएँगे";
 "EZCoinStore.EarnFreeCoins" = "मुफ़्त कॉइन कमाएँ";
 "EZCoinStore.NoOffersRightNowCheckBack" = "अभी कोई ऑफ़र नहीं — जल्द फिर देखें।";
-"EZCoinStore.LdxCoins" = "%ldX कॉइन";
+"EZCoinStore.LdxCoins" = "%ldX GEN क्रेडिट";
 "EZCommunityQueue.FeaturedQueue" = "फ़ीचर्ड कतार";
 "EZCommunityQueue.PlayPreview" = "प्रीव्यू चलाएँ";
 "EZCommunityQueue.SelectASongToPreview" = "प्रीव्यू के लिए गाना चुनें";
@@ -3014,8 +3014,7 @@
 "EZLedger.ExcludingOff" = "बाहर करना: बंद";
 "EZLedger.EmailCopied" = "ईमेल कॉपी हो गया";
 
-"EZCoinStore.Card.IncludesVIP" = "VIP मशीनें शामिल";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX पहली अवधि • VIP मशीनें";
+"EZCoinStore.Card.IncludesSaleFormat" = "पहली अवधि में %ldX gen क्रेडिट • पूरे ऐप तक पूर्ण पहुँच";
 
 "EZTTSEdit.Pitch" = "पिच";
 "EZTTSEdit.Filter" = "फ़िल्टर";
@@ -3154,7 +3153,7 @@
 "BRSlot.Win.Cancel" = "रद्द करें";
 "BRSlot.Win.Replay" = "रिप्ले";
 "BRSlot.Win.ReplayVideo" = "रिप्ले वीडियो (पूरा स्पिन)";
-"EZCoinStore.TopUp.ActiveSubscriberFormat" = "सक्रिय ग्राहकों के लिए %@ सिक्के";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "सक्रिय ग्राहकों के लिए %@ gen क्रेडिट";
 "EZDubbing.ChooseSource" = "स्रोत चुनें";
 "EZDubbing.SourceFilesDetail" = "Files ऐप से ऑडियो या वीडियो";
 "EZDubbing.SourceCameraRollDetail" = "आपकी फोटो लाइब्रेरी से वीडियो";
@@ -3322,3 +3321,10 @@
 "EZGallery.FolderEmpty" = "%@ में अभी कुछ नहीं है।";
 "EZGallery.FolderItemCountOne" = "1 आइटम";
 "EZGallery.FolderItemCount" = "%lu आइटम";
+
+/* EZAI Access Pass */
+"EZCoinStore.Access.GenCreditsFormat" = "%@ gen क्रेडिट";
+"EZCoinStore.Access.PassIncludesFormat" = "%ld दिन पहुँच • क्रेडिट कभी समाप्त नहीं होते";
+"EZCoinStore.Access.UntilFormat" = "%@ तक पहुँच";
+"EZCoinStore.Access.Active" = "पहुँच सक्रिय";
+"EZCoinStore.Card.IncludesFullAccess" = "पूरे ऐप तक पूर्ण पहुँच";

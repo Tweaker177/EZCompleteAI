@@ -52,12 +52,21 @@ static NSString *const kSupabaseURL = @"https://spuoimtqofhbdzosrbng.supabase.co
 static NSString *const kEZHasEverPurchasedKey = @"EZEntitlement.hasEverPurchased";
 static NSString *const kEZHasEverPurchasedAccountKey =
     @"EZEntitlement.hasEverPurchasedAccountID";
+// Persisted access expiry (epoch seconds), same account keying as
+// the purchase flag: an offline relaunch honours access only while
+// the stamped expiry is still in the future.
+static NSString *const kEZAccessExpiresAtKey =
+    @"EZEntitlement.accessExpiresAt";
 
 @interface EZEntitlementManager ()
 @property (nonatomic, readwrite, nullable) NSNumber *coinBalance;
 @property (nonatomic, readwrite, nullable) NSString *currentTier;
 @property (nonatomic, readwrite, nullable) NSString *currentStatus;
 @property (nonatomic, readwrite) BOOL hasEverPurchased;
+@property (nonatomic, readwrite, nullable) NSDate *accessExpiresAt;
+/// Server-decided access_active from the last response; nil until
+/// the server has answered.
+@property (nonatomic, strong, nullable) NSNumber *serverAccessActive;
 @property (nonatomic, readwrite, nullable) NSString *lastLogID;
 /// The paywall card currently on screen, if any — a second gate firing
 /// while one is up must not stack another card under it.
@@ -119,6 +128,11 @@ static NSString *const kEZHasEverPurchasedAccountKey =
             [defaults stringForKey:kEZHasEverPurchasedAccountKey];
         _hasEverPurchased = _hasEverPurchasedAccountID.length > 0 &&
             [defaults boolForKey:kEZHasEverPurchasedKey];
+        NSTimeInterval accessExpiry =
+            [defaults doubleForKey:kEZAccessExpiresAtKey];
+        _accessExpiresAt = (_hasEverPurchasedAccountID.length > 0 &&
+                            accessExpiry > 0)
+            ? [NSDate dateWithTimeIntervalSince1970:accessExpiry] : nil;
         _lastLogID     = nil;
     }
     return self;
@@ -135,12 +149,30 @@ static NSString *const kEZHasEverPurchasedAccountKey =
     return YES;
 }
 
+- (BOOL)hasActiveAccess {
+    // A different account than the one the cached state was verified
+    // for inherits nothing (same rule as hasEverPurchased).
+    NSString *currentAccountID = [EZAuthManager shared].userId;
+    if (!currentAccountID.length ||
+        (self.hasEverPurchasedAccountID.length > 0 &&
+         ![currentAccountID isEqualToString:self.hasEverPurchasedAccountID]))
+        return NO;
+    if (self.serverAccessActive)
+        return self.serverAccessActive.boolValue;
+    if (self.accessExpiresAt)
+        return [self.accessExpiresAt timeIntervalSinceNow] > 0;
+    // No expiry stamped yet (older server / grant not landed): the
+    // legacy ever-purchased flag decides, so nobody is locked out
+    // by the tracking deploy itself.
+    return self.hasEverPurchased;
+}
+
 - (BOOL)canRemoveWatermark {
     // The server's word wins when it has answered; the allowlist
     // below mirrors it for the window before the first response.
     if (self.serverWatermarkRemovalAllowed)
         return self.serverWatermarkRemovalAllowed.boolValue;
-    if (!self.hasActiveSubscription) return NO;
+    if (!self.hasActiveAccess) return NO;
     // $20/mo-or-higher tiers and their annual equivalents. Basic
     // ($5/wk), Standard ($10) and Pro ($15) stay watermarked.
     static NSSet<NSString *> *tiers;
@@ -341,6 +373,32 @@ static NSString *const kEZHasEverPurchasedAccountKey =
             [defaults removeObjectForKey:kEZHasEverPurchasedKey];
             [defaults removeObjectForKey:kEZHasEverPurchasedAccountKey];
         }
+    }
+    if ([json[@"access_active"] respondsToSelector:@selector(boolValue)] &&
+        json[@"access_active"] != [NSNull null]) {
+        self.serverAccessActive = @([json[@"access_active"] boolValue]);
+    }
+    if ([json[@"access_expires_at"] isKindOfClass:[NSString class]]) {
+        NSDateFormatter *iso = [[NSDateFormatter alloc] init];
+        iso.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+        iso.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX";
+        NSDate *expiry = [iso dateFromString:json[@"access_expires_at"]];
+        if (!expiry) {
+            iso.dateFormat = @"yyyy-MM-dd'T'HH:mm:ssXXXXX";
+            expiry = [iso dateFromString:json[@"access_expires_at"]];
+        }
+        if (expiry) {
+            self.accessExpiresAt = expiry;
+            NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+            [defaults setDouble:[expiry timeIntervalSince1970]
+                         forKey:kEZAccessExpiresAtKey];
+        }
+    } else if (json[@"access_expires_at"] == [NSNull null] &&
+               [json[@"access_active"] respondsToSelector:@selector(boolValue)]) {
+        // Server answered: no access stamped for this account.
+        self.accessExpiresAt = nil;
+        [[NSUserDefaults standardUserDefaults]
+            removeObjectForKey:kEZAccessExpiresAtKey];
     }
     if ([json[@"log_id"] isKindOfClass:[NSString class]]) {
         self.lastLogID = json[@"log_id"];
@@ -593,9 +651,11 @@ static NSString *const kEZHasEverPurchasedAccountKey =
 - (BOOL)satisfiesPurchaseGate:(EZPurchaseGateRequirement)requirement {
     switch (requirement) {
         case EZPurchaseGateRequirementEverPurchased:
-            return self.hasEverPurchased;
         case EZPurchaseGateRequirementEverPurchasedOrActiveSubscription:
-            return self.hasEverPurchased || self.hasActiveSubscription;
+            // One shared check: active EZAI Pass / subscription /
+            // grandfather access. Generation with credits is not
+            // gated here; export and paid features are.
+            return self.hasActiveAccess;
         case EZPurchaseGateRequirementActiveSubscription:
             return self.hasActiveSubscription;
         case EZPurchaseGateRequirementWatermarkSubscription:
@@ -762,7 +822,7 @@ static NSString *const kEZHasEverPurchasedAccountKey =
     // A purchase the server already verified this session exports at
     // once — no round trip per share — and the state refreshes in
     // the background so a later change still lands.
-    if (self.hasEverPurchased && self.hasEverPurchasedVerifiedThisSession) {
+    if (self.hasActiveAccess && self.hasEverPurchasedVerifiedThisSession) {
         [self refreshBalanceWithCompletion:nil];
         if (proceed) proceed();
         return;
@@ -846,7 +906,7 @@ static NSString *const kEZHasEverPurchasedAccountKey =
             // previous launch, for this same account) still export;
             // everything else fails closed instead of trusting the
             // cached flag to open the gate.
-            if (freeShortTTS || strongSelf.hasEverPurchased) {
+            if (freeShortTTS || strongSelf.hasActiveAccess) {
                 if (proceed) proceed();
                 rerunQueued();
                 return;

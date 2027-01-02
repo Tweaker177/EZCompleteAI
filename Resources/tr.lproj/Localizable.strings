@@ -79,7 +79,7 @@
 
 /* EZCoinStoreViewController localization */
 
-"EZCoinStore.Title" = "🪙 EZ Coin Mağazası";
+"EZCoinStore.Title" = "EZAI Access Pass";
 
 "EZCoinStore.CancelPlan" = "Planı İptal Et";
 
@@ -89,15 +89,15 @@
 
 "EZCoinStore.Badge.Buy1Get1" = "🔥 1 ALANA 1 BEDAVA";
 
-"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld ÜCRETSİZ Coin*";
+"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld ÜCRETSİZ gen kredisi*";
 
-"EZCoinStore.Promo.SubscriptionFootnote" = "*Ekstra coinler tek seferlik bir bonustur, aylık bir artış değildir.";
+"EZCoinStore.Promo.SubscriptionFootnote" = "*Ekstra gen kredileri tek seferlik bonustur, aylık artış değildir.";
 
 "EZCoinStore.Tier.Basic" = "Temel";
 
 "EZCoinStore.Tier.BasicSubtitle" = "Ayda 400 coin\nGündelik kullanım için ideal";
 
-"EZCoinStore.Tier.BasicPrice" = "$5 / ay";
+"EZCoinStore.Tier.BasicPrice" = "$4.99 / ay";
 
 "EZCoinStore.Tier.Standard" = "Standart";
 
@@ -135,24 +135,24 @@
 "EZCoinStore.Tier.UnlimitedChat" = "Sınırsız Sohbet";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "En yeni modellerde sınırsız sohbet\nAstra 50/gün · Sol 100/gün · Luna ve Terra sınırsız · Ayda 400 coin";
 
-"EZCoinStore.TopUp.Starter" = "Coin Başlangıç Paketi";
+"EZCoinStore.TopUp.Starter" = "7 Günlük EZAI Access Pass";
 
 "EZCoinStore.TopUp.StarterSubtitle" = "400 coin, tek seferlik\nSüresi asla dolmaz";
 
-"EZCoinStore.TopUp.Ultra" = "Ultra Yükleme Paketi";
+"EZCoinStore.TopUp.Ultra" = "Ultra 30 Günlük EZAI Access Pass";
 
 "EZCoinStore.TopUp.UltraSubtitle" = "2000 coin, tek seferlik\nSüresi asla dolmaz";
 
-"EZCoinStore.TopUp.Power" = "Power Yükleme Paketi";
+"EZCoinStore.TopUp.Power" = "Power 30 Günlük EZAI Access Pass";
 
 "EZCoinStore.TopUp.PowerSubtitle" = "6000 coin, tek seferlik\nSüresi asla dolmaz";
 
-"EZCoinStore.TopUp.Enterprise" = "Max Yükleme Paketi";
+"EZCoinStore.TopUp.Enterprise" = "Max 30 Günlük EZAI Access Pass";
 
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12500 coin, tek seferlik\nSüresi asla dolmaz";
 
 
-"EZCoinStore.TopUp.Value" = "Coin Değer Paketi";
+"EZCoinStore.TopUp.Value" = "14 Günlük EZAI Access Pass";
 
 "EZCoinStore.TopUp.ValueSubtitle" = "900 coin, tek seferlik\nSüresi asla dolmaz";
 
@@ -160,21 +160,21 @@
 
 "EZCoinStore.Promo.Headline" = "🔥 1 ALANA 1 BEDAVA 🔥";
 
-"EZCoinStore.Promo.Subtitle" = "Tüm coinler ve abonelikler — sınırlı süre!";
+"EZCoinStore.Promo.Subtitle" = "Tüm Access Pass ve abonelikler — sınırlı süre!";
 
 "EZCoinStore.LoadingBalance" = "Bakiye yükleniyor...";
 
 "EZCoinStore.ThisFeature" = "bu özellik";
 
-"EZCoinStore.NotEnoughCoins" = "⚠️ %@ için yeterli coin yok. Aşağıdan yükleme yapın.";
+"EZCoinStore.NotEnoughCoins" = "⚠️ %@ için yeterli gen kredisi yok. Aşağıdan bir Access Pass alın.";
 
-"EZCoinStore.NoActiveSubscription" = "Aktif abonelik yok";
+"EZCoinStore.NoActiveSubscription" = "Aktif erişim yok";
 
-"EZCoinStore.BalanceFormat" = "🪙 %@ coin   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ gen kredisi   •   %@";
 
-"EZCoinStore.Section.Subscriptions" = "ABONELİKLER";
+"EZCoinStore.Section.Subscriptions" = "YİNELENEN ERİŞİM";
 
-"EZCoinStore.Section.OneTimeTopUps" = "TEK SEFERLİK YÜKLEMELER";
+"EZCoinStore.Section.OneTimeTopUps" = "EZAI ACCESS PASS — TEK SEFERLİK";
 
 "EZCoinStore.DailyCoins" = "🎁 Günlük Coinler";
 
@@ -234,11 +234,11 @@
 
 "EZCoinStore.Alert.PurchaseIssue" = "Satın Alma Sorunu";
 
-"EZCoinStore.Celebration.CoinsAdded" = "🪙 Coinler Eklendi!";
+"EZCoinStore.Celebration.CoinsAdded" = "🪙 Gen Kredisi Eklendi!";
 
-"EZCoinStore.Celebration.AmountFormat" = "+%ld coin";
+"EZCoinStore.Celebration.AmountFormat" = "+%ld gen kredisi";
 
-"EZCoinStore.Celebration.NewBalanceFormat" = "Yeni bakiye: %ld coin";
+"EZCoinStore.Celebration.NewBalanceFormat" = "Yeni bakiye: %ld gen kredisi";
 
 "EZCoinStore.Celebration.Sweet" = "Harika!";
 
@@ -347,7 +347,7 @@
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/yıl — %@ Tasarruf Edin";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/yıl — 2 Ay Daha Ücretsiz";
 "EZCoinStore.Tier.BasicWeekly" = "Temel Haftalık";
-"EZCoinStore.Tier.BasicWeeklyPrice" = "$5/hafta • Haftada 400 coin";
+"EZCoinStore.Tier.BasicWeeklyPrice" = "$4.99/hafta • Haftada 400 coin";
 "EZCoinStore.Tier.BasicWeeklySubtitle" = "Harika Bir Başlangıç Paketi";
 "EZCoinStore.Cancel" = "İptal";
 
@@ -926,7 +926,7 @@
 "BRBlackjack.Lobby.VipTitle" = "VIP masası";
 "BRBlackjack.Lobby.VipMessage" = "High Limit, VIP oyuncular içindir. Gümüş VIP'ye (50.000 VIP puanı) ulaşın veya herhangi bir abonelik başlatarak kilidi açın.";
 
-"EZCoinStore.Sale.FirstPeriodNote" = "Abonelik kampanya bonusu: yalnızca ilk fatura dönemi.";
+"EZCoinStore.Sale.FirstPeriodNote" = "Satış bonusu: yalnızca ilk dönemde %ldX gen kredisi.";
 
 // Blackjack dealer speech: captions for the announcer's calls, quips and asides (BRBlackjack.Speech)
 "BRBlackjack.Speech.YouHavePrefix" = "Sende ";
@@ -1137,16 +1137,16 @@
 "BRSlot.Picker.GoldenVIP.Detail" = "Saray, birinci sınıf. Hat başına 125'e kadar bahisler ve Silver ve üzeri için daha zengin hat ödemeleri.";
 "BRSlot.Picker.PhoenixVIP.Title" = "Phoenix Pavilion VIP";
 "BRSlot.Picker.PhoenixVIP.Detail" = "Pavyon, birinci sınıf. Hat başına 50'ye kadar bahisler ve Silver ve üzeri için daha zengin hat ödemeleri.";
-"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
-"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZAI Access Pass 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZAI Access Pass 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 Şükran Günü'n kutlu olsun!";
 "EZCoinStore.Greeting.Winter" = "İyi tatiller! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ %@ içinde bitiyor";
-"EZCoinStore.Sale.NormallyFormat" = "Normalde %@ jeton";
-"EZCoinStore.Sale.FirstPeriodCardFormat" = "İlk fatura dönemi %ldX jeton alır";
-"EZCoinStore.WebStore.Title" = "Web sitemizden jeton satın al";
-"EZCoinStore.WebStore.SaleLineFormat" = "Her pakette + ilk abonelik döneminde %ldX JETON";
-"EZCoinStore.WebStore.Hint" = "EZ Coin web mağazasını Safari'de açar";
+"EZCoinStore.Sale.NormallyFormat" = "Normalde %@ gen kredisi";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "İlk dönem %ldX gen kredisi alır";
+"EZCoinStore.WebStore.Title" = "Web sitemizden Access Pass alın";
+"EZCoinStore.WebStore.SaleLineFormat" = "Access Pass'lerde %ldX gen kredisi + ilk abonelik döneminiz";
+"EZCoinStore.WebStore.Hint" = "EZAI Access Pass web mağazasını Safari'de açar";
 "BRBlackjack.Speech.PushCloseQuip1" = "Vay, o yakındı.";
 "BRBlackjack.Speech.PushQuip1" = "Kolay para değilse bile en azından paranı geri aldın.";
 "BRBlackjack.Speech.PushQuip2" = "Kaybetmekten iyidir.";
@@ -2161,7 +2161,7 @@
 "EZCoinStore.TapTheButtonLdCoinsLand" = "Düğmeye dokun: %ld jeton anında hesabına yatsın";
 "EZCoinStore.EarnFreeCoins" = "Ücretsiz Jeton Kazan";
 "EZCoinStore.NoOffersRightNowCheckBack" = "Şu anda teklif yok — yakında tekrar bak.";
-"EZCoinStore.LdxCoins" = "%ldX JETON";
+"EZCoinStore.LdxCoins" = "%ldX GEN KREDİSİ";
 "EZCommunityQueue.FeaturedQueue" = "Featured Kuyruğu";
 "EZCommunityQueue.PlayPreview" = "Önizlemeyi oynat";
 "EZCommunityQueue.SelectASongToPreview" = "Önizleme için bir şarkı seç";
@@ -3029,8 +3029,7 @@
 "EZLedger.ExcludingOff" = "Hariç tutma: Kapalı";
 "EZLedger.EmailCopied" = "E-posta kopyalandı";
 
-"EZCoinStore.Card.IncludesVIP" = "VIP makineler dahil";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX ilk dönem • VIP makineler";
+"EZCoinStore.Card.IncludesSaleFormat" = "İlk dönem %ldX gen kredisi • tüm uygulamaya tam erişim";
 
 "EZTTSEdit.Pitch" = "Perde";
 "EZTTSEdit.Filter" = "Filtre";
@@ -3169,7 +3168,7 @@
 "BRSlot.Win.Cancel" = "İptal";
 "BRSlot.Win.Replay" = "Tekrar";
 "BRSlot.Win.ReplayVideo" = "Tekrar Videosu (tam çevirme)";
-"EZCoinStore.TopUp.ActiveSubscriberFormat" = "Aktif abonelere %@ jeton";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "Aktif abonelere %@ gen kredisi";
 "EZDubbing.ChooseSource" = "Kaynak Seç";
 "EZDubbing.SourceFilesDetail" = "Dosyalar uygulamasından ses veya video";
 "EZDubbing.SourceCameraRollDetail" = "Fotoğraf arşivinizden video";
@@ -3337,3 +3336,10 @@
 "EZGallery.FolderEmpty" = "%@ içinde henüz bir şey yok.";
 "EZGallery.FolderItemCountOne" = "1 öğe";
 "EZGallery.FolderItemCount" = "%lu öğe";
+
+/* EZAI Access Pass */
+"EZCoinStore.Access.GenCreditsFormat" = "%@ gen kredisi";
+"EZCoinStore.Access.PassIncludesFormat" = "%ld gün erişim • krediler asla sona ermez";
+"EZCoinStore.Access.UntilFormat" = "%@ tarihine kadar erişim";
+"EZCoinStore.Access.Active" = "Erişim aktif";
+"EZCoinStore.Card.IncludesFullAccess" = "Tüm uygulamaya tam erişim";

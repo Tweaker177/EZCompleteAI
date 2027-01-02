@@ -79,7 +79,7 @@
 
 /* EZCoinStoreViewController localization */
 
-"EZCoinStore.Title" = "🪙 EZ 金币商店";
+"EZCoinStore.Title" = "EZAI Access Pass";
 
 "EZCoinStore.CancelPlan" = "取消套餐";
 
@@ -89,15 +89,15 @@
 
 "EZCoinStore.Badge.Buy1Get1" = "🔥 买一送一";
 
-"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld 免费金币*";
+"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld 免费 gen 积分*";
 
-"EZCoinStore.Promo.SubscriptionFootnote" = "*额外金币是一次性奖励，不会增加每月金币额度。";
+"EZCoinStore.Promo.SubscriptionFootnote" = "*额外 gen 积分是一次性奖励，不是每月增加。";
 
 "EZCoinStore.Tier.Basic" = "基础";
 
 "EZCoinStore.Tier.BasicSubtitle" = "每月 400 金币\n适合偶尔使用";
 
-"EZCoinStore.Tier.BasicPrice" = "$5 / 月";
+"EZCoinStore.Tier.BasicPrice" = "$4.99 / 月";
 
 "EZCoinStore.Tier.Standard" = "标准";
 
@@ -125,11 +125,11 @@
 "EZCoinStore.Badge.Power" = "POWER";
 "EZCoinStore.Badge.Enterprise" = "MAX";
 
-"EZCoinStore.TopUp.Starter" = "金币入门包";
+"EZCoinStore.TopUp.Starter" = "7天 EZAI Access Pass";
 
 "EZCoinStore.TopUp.StarterSubtitle" = "400 金币，一次性购买\n永不过期";
 
-"EZCoinStore.TopUp.Value" = "金币超值包";
+"EZCoinStore.TopUp.Value" = "14天 EZAI Access Pass";
 
 "EZCoinStore.TopUp.ValueSubtitle" = "900 金币，一次性购买\n永不过期";
 
@@ -137,21 +137,21 @@
 
 "EZCoinStore.Promo.Headline" = "🔥 买一送一免费 🔥";
 
-"EZCoinStore.Promo.Subtitle" = "所有金币和订阅限时优惠！";
+"EZCoinStore.Promo.Subtitle" = "所有 Access Pass 和定期计划 — 限时！";
 
 "EZCoinStore.LoadingBalance" = "正在加载余额...";
 
 "EZCoinStore.ThisFeature" = "此功能";
 
-"EZCoinStore.NotEnoughCoins" = "⚠️ %@ 的金币不足。请在下方充值。";
+"EZCoinStore.NotEnoughCoins" = "⚠️ %@ 的 gen 积分不足。在下方获取 Access Pass。";
 
-"EZCoinStore.NoActiveSubscription" = "没有有效订阅";
+"EZCoinStore.NoActiveSubscription" = "没有有效访问";
 
-"EZCoinStore.BalanceFormat" = "🪙 %@ 金币   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ gen 积分   •   %@";
 
-"EZCoinStore.Section.Subscriptions" = "订阅";
+"EZCoinStore.Section.Subscriptions" = "定期访问";
 
-"EZCoinStore.Section.OneTimeTopUps" = "一次性充值";
+"EZCoinStore.Section.OneTimeTopUps" = "EZAI ACCESS PASS — 一次性";
 
 "EZCoinStore.DailyCoins" = "🎁 每日金币";
 
@@ -211,11 +211,11 @@
 
 "EZCoinStore.Alert.PurchaseIssue" = "购买问题";
 
-"EZCoinStore.Celebration.CoinsAdded" = "🪙 金币已添加！";
+"EZCoinStore.Celebration.CoinsAdded" = "🪙 Gen 积分已添加！";
 
-"EZCoinStore.Celebration.AmountFormat" = "+%ld 金币";
+"EZCoinStore.Celebration.AmountFormat" = "+%ld gen 积分";
 
-"EZCoinStore.Celebration.NewBalanceFormat" = "新余额：%ld 金币";
+"EZCoinStore.Celebration.NewBalanceFormat" = "新余额：%ld gen 积分";
 
 "EZCoinStore.Celebration.Sweet" = "太好了！";
 
@@ -228,11 +228,11 @@
 "EZCoinStore.Tier.EnterpriseSubtitle" = "每月 15,000 枚金币\n满足您的所有业务需求\n视频无水印";
 "EZCoinStore.Tier.UnlimitedChat" = "无限聊天";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "最新模型无限聊天\nAstra 50/天 · Sol 100/天 · Luna 和 Terra 不限量 · 每月 400 金币";
-"EZCoinStore.TopUp.Ultra" = "超级金币包";
+"EZCoinStore.TopUp.Ultra" = "Ultra 30天 EZAI Access Pass";
 "EZCoinStore.TopUp.UltraSubtitle" = "2,000 枚金币，一次性付款\n永不过期";
-"EZCoinStore.TopUp.Power" = "高级金币包";
+"EZCoinStore.TopUp.Power" = "Power 30天 EZAI Access Pass";
 "EZCoinStore.TopUp.PowerSubtitle" = "6,000 枚金币，一次性付款\n永不过期";
-"EZCoinStore.TopUp.Enterprise" = "Max金币包";
+"EZCoinStore.TopUp.Enterprise" = "Max 30天 EZAI Access Pass";
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12,500 枚金币，一次性付款\n永不过期";
 
 "ElevenLabsClone.Title" = "声音克隆";
@@ -313,7 +313,7 @@
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/年 — 省 %@";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/年 — 再送 2 个月";
 "EZCoinStore.Tier.BasicWeekly" = "Basic 周度套餐";
-"EZCoinStore.Tier.BasicWeeklyPrice" = "$5/周 • 400 金币/周";
+"EZCoinStore.Tier.BasicWeeklyPrice" = "$4.99/周 • 400 金币/周";
 "EZCoinStore.Tier.BasicWeeklySubtitle" = "超值入门套餐";
 "EZCoinStore.Cancel" = "取消";
 
@@ -886,7 +886,7 @@
 "BRBlackjack.Lobby.VipTitle" = "VIP牌桌";
 "BRBlackjack.Lobby.VipMessage" = "High Limit 为 VIP 玩家专属。达到白银 VIP（50,000 VIP 积分）或开通任意订阅即可解锁。";
 
-"EZCoinStore.Sale.FirstPeriodNote" = "订阅促销奖励：仅限首个计费周期。";
+"EZCoinStore.Sale.FirstPeriodNote" = "促销奖励：仅首期 %ld倍 gen 积分。";
 
 // Blackjack dealer speech: captions for the announcer's calls, quips and asides (BRBlackjack.Speech)
 "BRBlackjack.Speech.YouHavePrefix" = "你有 ";
@@ -1122,16 +1122,16 @@
 "BRSlot.Picker.GoldenVIP.Detail" = "头等舱宫廷。Silver 及以上每线最高下注 125，线路赔付更丰厚。";
 "BRSlot.Picker.PhoenixVIP.Title" = "Phoenix Pavilion VIP";
 "BRSlot.Picker.PhoenixVIP.Detail" = "头等舱凉亭。Silver 及以上每线最高下注 50，线路赔付更丰厚。";
-"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
-"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZAI Access Pass 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZAI Access Pass 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 感恩节快乐！";
 "EZCoinStore.Greeting.Winter" = "节日快乐！ 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ %@ 后结束";
-"EZCoinStore.Sale.NormallyFormat" = "通常 %@ 金币";
-"EZCoinStore.Sale.FirstPeriodCardFormat" = "首个计费周期获得 %ldX 金币";
-"EZCoinStore.WebStore.Title" = "在我们的网站购买金币";
-"EZCoinStore.WebStore.SaleLineFormat" = "所有礼包 + 首个订阅周期享 %ldX 金币";
-"EZCoinStore.WebStore.Hint" = "在 Safari 中打开 EZ Coin 网页商店";
+"EZCoinStore.Sale.NormallyFormat" = "通常 %@ gen 积分";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "首期获得 %ld倍 gen 积分";
+"EZCoinStore.WebStore.Title" = "在我们的网站购买 Access Pass";
+"EZCoinStore.WebStore.SaleLineFormat" = "Access Pass %ld倍 gen 积分 + 首个订阅期";
+"EZCoinStore.WebStore.Hint" = "在 Safari 中打开 EZAI Access Pass 网店";
 "BRBlackjack.Speech.PushCloseQuip1" = "哇，刚才真悬。";
 "BRBlackjack.Speech.PushQuip1" = "就算不是轻松赚钱，至少你打平了。";
 "BRBlackjack.Speech.PushQuip2" = "总比输了强。";
@@ -2146,7 +2146,7 @@
 "EZCoinStore.TapTheButtonLdCoinsLand" = "点按按钮：%ld 金币立即到账";
 "EZCoinStore.EarnFreeCoins" = "赚取免费金币";
 "EZCoinStore.NoOffersRightNowCheckBack" = "目前没有优惠 — 稍后再来看看。";
-"EZCoinStore.LdxCoins" = "%ld倍金币";
+"EZCoinStore.LdxCoins" = "%ld倍 GEN 积分";
 "EZCommunityQueue.FeaturedQueue" = "精选队列";
 "EZCommunityQueue.PlayPreview" = "播放预览";
 "EZCommunityQueue.SelectASongToPreview" = "选择要预览的歌曲";
@@ -3014,8 +3014,7 @@
 "EZLedger.ExcludingOff" = "排除：关";
 "EZLedger.EmailCopied" = "邮箱已复制";
 
-"EZCoinStore.Card.IncludesVIP" = "包含 VIP 机台";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX 首期 • VIP 机台";
+"EZCoinStore.Card.IncludesSaleFormat" = "首期 %ld倍 gen 积分 • 完整访问整个应用";
 
 "EZTTSEdit.Pitch" = "音高";
 "EZTTSEdit.Filter" = "滤波器";
@@ -3154,7 +3153,7 @@
 "BRSlot.Win.Cancel" = "取消";
 "BRSlot.Win.Replay" = "回放";
 "BRSlot.Win.ReplayVideo" = "回放视频（完整旋转）";
-"EZCoinStore.TopUp.ActiveSubscriberFormat" = "活跃订阅者 %@ 金币";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "活跃订阅者 %@ gen 积分";
 "EZDubbing.ChooseSource" = "选择来源";
 "EZDubbing.SourceFilesDetail" = "来自“文件”App 的音频或视频";
 "EZDubbing.SourceCameraRollDetail" = "来自照片图库的视频";
@@ -3322,3 +3321,10 @@
 "EZGallery.FolderEmpty" = "%@ 中暂无内容。";
 "EZGallery.FolderItemCountOne" = "1 项";
 "EZGallery.FolderItemCount" = "%lu 项";
+
+/* EZAI Access Pass */
+"EZCoinStore.Access.GenCreditsFormat" = "%@ gen 积分";
+"EZCoinStore.Access.PassIncludesFormat" = "%ld 天访问 • 积分永不过期";
+"EZCoinStore.Access.UntilFormat" = "访问至 %@";
+"EZCoinStore.Access.Active" = "访问有效";
+"EZCoinStore.Card.IncludesFullAccess" = "完整访问整个应用";

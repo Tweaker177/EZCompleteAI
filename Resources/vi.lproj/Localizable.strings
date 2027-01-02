@@ -79,7 +79,7 @@
 
 /* EZCoinStoreViewController localization */
 
-"EZCoinStore.Title" = "🪙 Cửa hàng xu EZ";
+"EZCoinStore.Title" = "EZAI Access Pass";
 
 "EZCoinStore.CancelPlan" = "Hủy gói";
 
@@ -89,15 +89,15 @@
 
 "EZCoinStore.Badge.Buy1Get1" = "🔥 MUA 1 TẶNG 1";
 
-"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld XU MIỄN PHÍ*";
+"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld tín dụng gen MIỄN PHÍ*";
 
-"EZCoinStore.Promo.SubscriptionFootnote" = "*Xu bổ sung là phần thưởng một lần, không phải tăng thêm hàng tháng.";
+"EZCoinStore.Promo.SubscriptionFootnote" = "*Tín dụng gen thêm là thưởng một lần, không phải tăng hằng tháng.";
 
 "EZCoinStore.Tier.Basic" = "Cơ bản";
 
 "EZCoinStore.Tier.BasicSubtitle" = "400 xu / tháng\nLý tưởng cho nhu cầu sử dụng không thường xuyên";
 
-"EZCoinStore.Tier.BasicPrice" = "$5 / tháng";
+"EZCoinStore.Tier.BasicPrice" = "$4.99 / tháng";
 
 "EZCoinStore.Tier.Standard" = "Tiêu chuẩn";
 
@@ -125,11 +125,11 @@
 "EZCoinStore.Badge.Power" = "POWER";
 "EZCoinStore.Badge.Enterprise" = "MAX";
 
-"EZCoinStore.TopUp.Starter" = "Gói xu khởi đầu";
+"EZCoinStore.TopUp.Starter" = "EZAI Access Pass 7 ngày";
 
 "EZCoinStore.TopUp.StarterSubtitle" = "400 xu, một lần\nKhông bao giờ hết hạn";
 
-"EZCoinStore.TopUp.Value" = "Gói xu tiết kiệm";
+"EZCoinStore.TopUp.Value" = "EZAI Access Pass 14 ngày";
 
 "EZCoinStore.TopUp.ValueSubtitle" = "900 xu, một lần\nKhông bao giờ hết hạn";
 
@@ -137,21 +137,21 @@
 
 "EZCoinStore.Promo.Headline" = "🔥 MUA 1 TẶNG 1 MIỄN PHÍ 🔥";
 
-"EZCoinStore.Promo.Subtitle" = "Tất cả xu và gói đăng ký – chỉ trong thời gian giới hạn!";
+"EZCoinStore.Promo.Subtitle" = "Tất cả Access Pass & gói định kỳ — thời gian có hạn!";
 
 "EZCoinStore.LoadingBalance" = "Đang tải số dư...";
 
 "EZCoinStore.ThisFeature" = "tính năng này";
 
-"EZCoinStore.NotEnoughCoins" = "⚠️ Không đủ xu cho %@. Nạp thêm bên dưới.";
+"EZCoinStore.NotEnoughCoins" = "⚠️ Không đủ tín dụng gen cho %@. Lấy Access Pass bên dưới.";
 
-"EZCoinStore.NoActiveSubscription" = "Không có gói đăng ký đang hoạt động";
+"EZCoinStore.NoActiveSubscription" = "Không có quyền truy cập đang hoạt động";
 
-"EZCoinStore.BalanceFormat" = "🪙 %@ xu   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ tín dụng gen   •   %@";
 
-"EZCoinStore.Section.Subscriptions" = "GÓI ĐĂNG KÝ";
+"EZCoinStore.Section.Subscriptions" = "TRUY CẬP ĐỊNH KỲ";
 
-"EZCoinStore.Section.OneTimeTopUps" = "NẠP MỘT LẦN";
+"EZCoinStore.Section.OneTimeTopUps" = "EZAI ACCESS PASS — MUA MỘT LẦN";
 
 "EZCoinStore.DailyCoins" = "🎁 Xu hằng ngày";
 
@@ -211,11 +211,11 @@
 
 "EZCoinStore.Alert.PurchaseIssue" = "Vấn đề khi mua";
 
-"EZCoinStore.Celebration.CoinsAdded" = "🪙 Đã thêm xu!";
+"EZCoinStore.Celebration.CoinsAdded" = "🪙 Đã thêm tín dụng gen!";
 
-"EZCoinStore.Celebration.AmountFormat" = "+%ld xu";
+"EZCoinStore.Celebration.AmountFormat" = "+%ld tín dụng gen";
 
-"EZCoinStore.Celebration.NewBalanceFormat" = "Số dư mới: %ld xu";
+"EZCoinStore.Celebration.NewBalanceFormat" = "Số dư mới: %ld tín dụng gen";
 
 "EZCoinStore.Celebration.Sweet" = "Tuyệt!";
 
@@ -228,11 +228,11 @@
 "EZCoinStore.Tier.EnterpriseSubtitle" = "15.000 xu / tháng\nCho mọi nhu cầu kinh doanh của bạn\nKhông có hình mờ video";
 "EZCoinStore.Tier.UnlimitedChat" = "Trò chuyện không giới hạn";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "Trò chuyện không giới hạn với các mô hình mới nhất\nAstra 50/ngày · Sol 100/ngày · Luna & Terra không giới hạn · 400 xu / tháng";
-"EZCoinStore.TopUp.Ultra" = "Gói xu Ultra";
+"EZCoinStore.TopUp.Ultra" = "EZAI Access Pass Ultra 30 ngày";
 "EZCoinStore.TopUp.UltraSubtitle" = "2.000 xu, thanh toán một lần\nKhông bao giờ hết hạn";
-"EZCoinStore.TopUp.Power" = "Gói xu Power";
+"EZCoinStore.TopUp.Power" = "EZAI Access Pass Power 30 ngày";
 "EZCoinStore.TopUp.PowerSubtitle" = "6.000 xu, thanh toán một lần\nKhông bao giờ hết hạn";
-"EZCoinStore.TopUp.Enterprise" = "Gói xu Max";
+"EZCoinStore.TopUp.Enterprise" = "EZAI Access Pass Max 30 ngày";
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12.500 xu, thanh toán một lần\nKhông bao giờ hết hạn";
 
 "ElevenLabsClone.Title" = "Trình nhân bản giọng nói";
@@ -313,7 +313,7 @@
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/năm — Tiết kiệm %@";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/năm — Miễn phí thêm 2 tháng";
 "EZCoinStore.Tier.BasicWeekly" = "Basic hằng tuần";
-"EZCoinStore.Tier.BasicWeeklyPrice" = "$5/tuần • 400 xu/tuần";
+"EZCoinStore.Tier.BasicWeeklyPrice" = "$4.99/tuần • 400 xu/tuần";
 "EZCoinStore.Tier.BasicWeeklySubtitle" = "Gói khởi đầu tuyệt vời";
 "EZCoinStore.Cancel" = "Hủy";
 
@@ -886,7 +886,7 @@
 "BRBlackjack.Lobby.VipTitle" = "Bàn VIP";
 "BRBlackjack.Lobby.VipMessage" = "High Limit dành cho người chơi VIP. Đạt VIP Bạc (50.000 điểm VIP) hoặc bắt đầu bất kỳ gói đăng ký nào để mở khóa.";
 
-"EZCoinStore.Sale.FirstPeriodNote" = "Thưởng sale gói đăng ký: chỉ kỳ thanh toán đầu tiên.";
+"EZCoinStore.Sale.FirstPeriodNote" = "Thưởng khuyến mãi: %ldX tín dụng gen chỉ kỳ đầu.";
 
 // Blackjack dealer speech: captions for the announcer's calls, quips and asides (BRBlackjack.Speech)
 "BRBlackjack.Speech.YouHavePrefix" = "Bạn có ";
@@ -1122,16 +1122,16 @@
 "BRSlot.Picker.GoldenVIP.Detail" = "Triều đình hạng nhất. Cược tối đa 125 mỗi dòng và trả thưởng dòng cao hơn cho Silver trở lên.";
 "BRSlot.Picker.PhoenixVIP.Title" = "Phoenix Pavilion VIP";
 "BRSlot.Picker.PhoenixVIP.Detail" = "Đình hạng nhất. Cược tối đa 50 mỗi dòng và trả thưởng dòng cao hơn cho Silver trở lên.";
-"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
-"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZAI Access Pass 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZAI Access Pass 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 Chúc mừng Lễ Tạ ơn!";
 "EZCoinStore.Greeting.Winter" = "Chúc mừng kỳ nghỉ lễ! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ Kết thúc sau %@";
-"EZCoinStore.Sale.NormallyFormat" = "Thường là %@ xu";
-"EZCoinStore.Sale.FirstPeriodCardFormat" = "Kỳ thanh toán đầu tiên nhận %ldX xu";
-"EZCoinStore.WebStore.Title" = "Mua xu trên trang web của chúng tôi";
-"EZCoinStore.WebStore.SaleLineFormat" = "%ldX XU trên mọi gói + kỳ đăng ký đầu tiên của bạn";
-"EZCoinStore.WebStore.Hint" = "Mở cửa hàng xu EZ trên web trong Safari";
+"EZCoinStore.Sale.NormallyFormat" = "Thông thường %@ tín dụng gen";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "Kỳ đầu nhận %ldX tín dụng gen";
+"EZCoinStore.WebStore.Title" = "Mua Access Pass trên trang web của chúng tôi";
+"EZCoinStore.WebStore.SaleLineFormat" = "%ldX tín dụng gen cho Access Pass + kỳ đăng ký đầu tiên";
+"EZCoinStore.WebStore.Hint" = "Mở cửa hàng web EZAI Access Pass trong Safari";
 "BRBlackjack.Speech.PushCloseQuip1" = "Chà, ván đó suýt nữa thì thắng.";
 "BRBlackjack.Speech.PushQuip1" = "Nếu không phải tiền dễ kiếm, ít nhất bạn cũng hòa vốn.";
 "BRBlackjack.Speech.PushQuip2" = "Vẫn hơn là thua.";
@@ -2146,7 +2146,7 @@
 "EZCoinStore.TapTheButtonLdCoinsLand" = "Chạm nút: %ld xu vào tài khoản của bạn ngay lập tức";
 "EZCoinStore.EarnFreeCoins" = "Nhận xu miễn phí";
 "EZCoinStore.NoOffersRightNowCheckBack" = "Hiện không có ưu đãi — hãy quay lại sớm.";
-"EZCoinStore.LdxCoins" = "XU %ldX";
+"EZCoinStore.LdxCoins" = "%ldX TÍN DỤNG GEN";
 "EZCommunityQueue.FeaturedQueue" = "Hàng đợi nổi bật";
 "EZCommunityQueue.PlayPreview" = "Phát bản xem trước";
 "EZCommunityQueue.SelectASongToPreview" = "Chọn bài hát để xem trước";
@@ -3014,8 +3014,7 @@
 "EZLedger.ExcludingOff" = "Loại trừ: Tắt";
 "EZLedger.EmailCopied" = "Đã sao chép email";
 
-"EZCoinStore.Card.IncludesVIP" = "Bao gồm máy VIP";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX kỳ đầu • Máy VIP";
+"EZCoinStore.Card.IncludesSaleFormat" = "%ldX tín dụng gen kỳ đầu • truy cập toàn bộ ứng dụng";
 
 "EZTTSEdit.Pitch" = "Cao độ";
 "EZTTSEdit.Filter" = "Bộ lọc";
@@ -3154,7 +3153,7 @@
 "BRSlot.Win.Cancel" = "Hủy";
 "BRSlot.Win.Replay" = "Phát lại";
 "BRSlot.Win.ReplayVideo" = "Video phát lại (toàn bộ lượt quay)";
-"EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ xu cho người đăng ký đang hoạt động";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "%@ tín dụng gen cho người đăng ký đang hoạt động";
 "EZDubbing.ChooseSource" = "Chọn nguồn";
 "EZDubbing.SourceFilesDetail" = "Âm thanh hoặc video từ ứng dụng Tệp";
 "EZDubbing.SourceCameraRollDetail" = "Video từ thư viện ảnh của bạn";
@@ -3322,3 +3321,10 @@
 "EZGallery.FolderEmpty" = "Chưa có gì trong %@.";
 "EZGallery.FolderItemCountOne" = "1 mục";
 "EZGallery.FolderItemCount" = "%lu mục";
+
+/* EZAI Access Pass */
+"EZCoinStore.Access.GenCreditsFormat" = "%@ tín dụng gen";
+"EZCoinStore.Access.PassIncludesFormat" = "%ld ngày truy cập • tín dụng không bao giờ hết hạn";
+"EZCoinStore.Access.UntilFormat" = "Truy cập đến %@";
+"EZCoinStore.Access.Active" = "Đang có quyền truy cập";
+"EZCoinStore.Card.IncludesFullAccess" = "Truy cập toàn bộ ứng dụng";

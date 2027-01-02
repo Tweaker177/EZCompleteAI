@@ -79,7 +79,7 @@
 
 /* EZCoinStoreViewController localization */
 
-"EZCoinStore.Title" = "🪙 ร้านเหรียญ EZ";
+"EZCoinStore.Title" = "EZAI Access Pass";
 
 "EZCoinStore.CancelPlan" = "ยกเลิกแผน";
 
@@ -89,15 +89,15 @@
 
 "EZCoinStore.Badge.Buy1Get1" = "🔥 ซื้อ 1 แถม 1";
 
-"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld เหรียญฟรี*";
+"EZCoinStore.Promo.SubscriptionBadgeFormat" = "+%ld เครดิต gen ฟรี*";
 
-"EZCoinStore.Promo.SubscriptionFootnote" = "*เหรียญพิเศษเป็นโบนัสครั้งเดียว ไม่ใช่การเพิ่มขึ้นทุกเดือน";
+"EZCoinStore.Promo.SubscriptionFootnote" = "*เครดิต gen เพิ่มเติมเป็นโบนัสครั้งเดียว ไม่ใช่การเพิ่มรายเดือน";
 
 "EZCoinStore.Tier.Basic" = "ขั้นพื้นฐาน";
 
 "EZCoinStore.Tier.BasicSubtitle" = "400 เหรียญ / เดือน\nเหมาะสำหรับการใช้งานทั่วไป";
 
-"EZCoinStore.Tier.BasicPrice" = "$5 / เดือน";
+"EZCoinStore.Tier.BasicPrice" = "$4.99 / เดือน";
 
 "EZCoinStore.Tier.Standard" = "มาตรฐาน";
 
@@ -125,11 +125,11 @@
 "EZCoinStore.Badge.Power" = "พาวเวอร์";
 "EZCoinStore.Badge.Enterprise" = "MAX";
 
-"EZCoinStore.TopUp.Starter" = "แพ็คเริ่มต้นเหรียญ";
+"EZCoinStore.TopUp.Starter" = "EZAI Access Pass 7 วัน";
 
 "EZCoinStore.TopUp.StarterSubtitle" = "400 เหรียญ ครั้งเดียว\nไม่มีวันหมดอายุ";
 
-"EZCoinStore.TopUp.Value" = "ชุดมูลค่าเหรียญ";
+"EZCoinStore.TopUp.Value" = "EZAI Access Pass 14 วัน";
 
 "EZCoinStore.TopUp.ValueSubtitle" = "900 เหรียญ ครั้งเดียว\nไม่มีวันหมดอายุ";
 
@@ -137,21 +137,21 @@
 
 "EZCoinStore.Promo.Headline" = "🔥 ซื้อ 1 แถม 1 🔥";
 
-"EZCoinStore.Promo.Subtitle" = "เหรียญและการสมัครสมาชิกทั้งหมด — มีเวลาจำกัด!";
+"EZCoinStore.Promo.Subtitle" = "Access Pass และแผนต่อเนื่องทั้งหมด — เวลาจำกัด!";
 
 "EZCoinStore.LoadingBalance" = "กำลังโหลดยอดคงเหลือ...";
 
 "EZCoinStore.ThisFeature" = "คุณลักษณะนี้";
 
-"EZCoinStore.NotEnoughCoins" = "⚠️ เหรียญไม่เพียงพอสำหรับ %@ เติมเงินด้านล่าง.";
+"EZCoinStore.NotEnoughCoins" = "⚠️ เครดิต gen ไม่พอสำหรับ %@ รับ Access Pass ด้านล่าง";
 
-"EZCoinStore.NoActiveSubscription" = "ไม่มีการสมัครสมาชิกที่ใช้งานอยู่";
+"EZCoinStore.NoActiveSubscription" = "ไม่มีการเข้าถึงที่ใช้งานอยู่";
 
-"EZCoinStore.BalanceFormat" = "🪙 %@ เหรียญ   •   %@";
+"EZCoinStore.BalanceFormat" = "🪙 %@ เครดิต gen   •   %@";
 
-"EZCoinStore.Section.Subscriptions" = "การสมัครสมาชิก";
+"EZCoinStore.Section.Subscriptions" = "การเข้าถึงแบบต่อเนื่อง";
 
-"EZCoinStore.Section.OneTimeTopUps" = "เติมเงินครั้งเดียว";
+"EZCoinStore.Section.OneTimeTopUps" = "EZAI ACCESS PASS — ซื้อครั้งเดียว";
 
 "EZCoinStore.DailyCoins" = "🎁 เหรียญรายวัน";
 
@@ -211,11 +211,11 @@
 
 "EZCoinStore.Alert.PurchaseIssue" = "ปัญหาการซื้อ";
 
-"EZCoinStore.Celebration.CoinsAdded" = "🪙 เพิ่มเหรียญแล้ว!";
+"EZCoinStore.Celebration.CoinsAdded" = "🪙 เพิ่มเครดิต gen แล้ว!";
 
-"EZCoinStore.Celebration.AmountFormat" = "+%ld เหรียญ";
+"EZCoinStore.Celebration.AmountFormat" = "+%ld เครดิต gen";
 
-"EZCoinStore.Celebration.NewBalanceFormat" = "ยอดคงเหลือใหม่: %ld เหรียญ";
+"EZCoinStore.Celebration.NewBalanceFormat" = "ยอดคงเหลือใหม่: %ld เครดิต gen";
 
 "EZCoinStore.Celebration.Sweet" = "หวาน!";
 
@@ -228,11 +228,11 @@
 "EZCoinStore.Tier.EnterpriseSubtitle" = "15,000 เหรียญ / เดือน\nสำหรับทุกความต้องการทางธุรกิจของคุณ\nไม่มีลายน้ำบนวิดีโอ";
 "EZCoinStore.Tier.UnlimitedChat" = "แชทไม่จำกัด";
 "EZCoinStore.Tier.UnlimitedChatSubtitle" = "แชทไม่จำกัดกับโมเดลล่าสุด\nAstra 50/วัน · Sol 100/วัน · Luna และ Terra ไม่จำกัด · 400 เหรียญ / เดือน";
-"EZCoinStore.TopUp.Ultra" = "แพ็กเหรียญอัลตร้า";
+"EZCoinStore.TopUp.Ultra" = "EZAI Access Pass Ultra 30 วัน";
 "EZCoinStore.TopUp.UltraSubtitle" = "2,000 เหรียญ จ่ายครั้งเดียว\nไม่มีวันหมดอายุ";
-"EZCoinStore.TopUp.Power" = "แพ็กเหรียญพาวเวอร์";
+"EZCoinStore.TopUp.Power" = "EZAI Access Pass Power 30 วัน";
 "EZCoinStore.TopUp.PowerSubtitle" = "6,000 เหรียญ จ่ายครั้งเดียว\nไม่มีวันหมดอายุ";
-"EZCoinStore.TopUp.Enterprise" = "แพ็กเหรียญ Max";
+"EZCoinStore.TopUp.Enterprise" = "EZAI Access Pass Max 30 วัน";
 "EZCoinStore.TopUp.EnterpriseSubtitle" = "12,500 เหรียญ จ่ายครั้งเดียว\nไม่มีวันหมดอายุ";
 
 "ElevenLabsClone.Title" = "โคลนเสียง";
@@ -313,7 +313,7 @@
 "EZCoinStore.Upsell.AnnualButtonFormat" = "%@/ปี — ประหยัด %@";
 "EZCoinStore.Upsell.AnnualButtonPromoFormat" = "%@/ปี — ฟรีเพิ่มอีก 2 เดือน";
 "EZCoinStore.Tier.BasicWeekly" = "Basic รายสัปดาห์";
-"EZCoinStore.Tier.BasicWeeklyPrice" = "$5/สัปดาห์ • 400 เหรียญ/สัปดาห์";
+"EZCoinStore.Tier.BasicWeeklyPrice" = "$4.99/สัปดาห์ • 400 เหรียญ/สัปดาห์";
 "EZCoinStore.Tier.BasicWeeklySubtitle" = "แพ็กเกจเริ่มต้นที่ยอดเยี่ยม";
 "EZCoinStore.Cancel" = "ยกเลิก";
 
@@ -886,7 +886,7 @@
 "BRBlackjack.Lobby.VipTitle" = "โต๊ะ VIP";
 "BRBlackjack.Lobby.VipMessage" = "High Limit สำหรับผู้เล่น VIP เท่านั้น เป็น VIP ระดับ Silver (50,000 คะแนน VIP) หรือเริ่มสมัครสมาชิกใดก็ได้เพื่อปลดล็อก";
 
-"EZCoinStore.Sale.FirstPeriodNote" = "โบนัสเซลสำหรับสมาชิก: เฉพาะรอบบิลแรกเท่านั้น";
+"EZCoinStore.Sale.FirstPeriodNote" = "โบนัสเซล: เครดิต gen %ldX เฉพาะงวดแรก";
 
 // Blackjack dealer speech: captions for the announcer's calls, quips and asides (BRBlackjack.Speech)
 "BRBlackjack.Speech.YouHavePrefix" = "คุณมี ";
@@ -1122,16 +1122,16 @@
 "BRSlot.Picker.GoldenVIP.Detail" = "ราชสำนักชั้นหนึ่ง เดิมพันสูงสุด 125 ต่อไลน์และจ่ายไลน์มากขึ้นสำหรับ Silver ขึ้นไป";
 "BRSlot.Picker.PhoenixVIP.Title" = "Phoenix Pavilion VIP";
 "BRSlot.Picker.PhoenixVIP.Detail" = "ศาลาชั้นหนึ่ง เดิมพันสูงสุด 50 ต่อไลน์และจ่ายไลน์มากขึ้นสำหรับ Silver ขึ้นไป";
-"EZCoinStore.Title.Thanksgiving" = "🍂 EZ Coin Store 🦃";
-"EZCoinStore.Title.Winter" = "❄️ EZ Coin Store 🎄";
+"EZCoinStore.Title.Thanksgiving" = "🍂 EZAI Access Pass 🦃";
+"EZCoinStore.Title.Winter" = "❄️ EZAI Access Pass 🎄";
 "EZCoinStore.Greeting.Thanksgiving" = "🦃 สุขสันต์วันขอบคุณพระเจ้า!";
 "EZCoinStore.Greeting.Winter" = "สุขสันต์วันหยุด! 🎄";
 "EZCoinStore.Sale.EndsInFormat" = "⏰ สิ้นสุดใน %@";
-"EZCoinStore.Sale.NormallyFormat" = "ปกติ %@ เหรียญ";
-"EZCoinStore.Sale.FirstPeriodCardFormat" = "รอบบิลแรกได้รับเหรียญ %ldX";
-"EZCoinStore.WebStore.Title" = "ซื้อเหรียญบนเว็บไซต์ของเรา";
-"EZCoinStore.WebStore.SaleLineFormat" = "เหรียญ %ldX ในทุกแพ็ก + รอบการสมัครสมาชิกแรกของคุณ";
-"EZCoinStore.WebStore.Hint" = "เปิดร้านเหรียญ EZ บนเว็บใน Safari";
+"EZCoinStore.Sale.NormallyFormat" = "ปกติ %@ เครดิต gen";
+"EZCoinStore.Sale.FirstPeriodCardFormat" = "งวดแรกได้รับเครดิต gen %ldX";
+"EZCoinStore.WebStore.Title" = "ซื้อ Access Pass บนเว็บไซต์ของเรา";
+"EZCoinStore.WebStore.SaleLineFormat" = "เครดิต gen %ldX สำหรับ Access Pass + งวดสมัครแรกของคุณ";
+"EZCoinStore.WebStore.Hint" = "เปิดร้านเว็บ EZAI Access Pass ใน Safari";
 "BRBlackjack.Speech.PushCloseQuip1" = "โห อันนั้นใกล้มากเลย";
 "BRBlackjack.Speech.PushQuip1" = "ถ้าไม่ใช่เงินง่าย ๆ อย่างน้อยก็ได้เงินคืนเท่าทุน";
 "BRBlackjack.Speech.PushQuip2" = "ดีกว่าแพ้ล่ะนะ";
@@ -2146,7 +2146,7 @@
 "EZCoinStore.TapTheButtonLdCoinsLand" = "แตะปุ่ม: เหรียญ %ld จะเข้าบัญชีของคุณทันที";
 "EZCoinStore.EarnFreeCoins" = "รับเหรียญฟรี";
 "EZCoinStore.NoOffersRightNowCheckBack" = "ไม่มีข้อเสนอตอนนี้ — กลับมาดูเร็ว ๆ นี้";
-"EZCoinStore.LdxCoins" = "เหรียญ %ldX";
+"EZCoinStore.LdxCoins" = "เครดิต GEN %ldX";
 "EZCommunityQueue.FeaturedQueue" = "คิวแนะนำ";
 "EZCommunityQueue.PlayPreview" = "เล่นตัวอย่าง";
 "EZCommunityQueue.SelectASongToPreview" = "เลือกเพลงเพื่อดูตัวอย่าง";
@@ -3014,8 +3014,7 @@
 "EZLedger.ExcludingOff" = "การยกเว้น: ปิด";
 "EZLedger.EmailCopied" = "คัดลอกอีเมลแล้ว";
 
-"EZCoinStore.Card.IncludesVIP" = "รวมเครื่อง VIP";
-"EZCoinStore.Card.IncludesSaleFormat" = "%ldX งวดแรก • เครื่อง VIP";
+"EZCoinStore.Card.IncludesSaleFormat" = "เครดิต gen %ldX งวดแรก • เข้าถึงแอปทั้งหมดได้เต็มรูปแบบ";
 
 "EZTTSEdit.Pitch" = "ระดับเสียง";
 "EZTTSEdit.Filter" = "ฟิลเตอร์";
@@ -3154,7 +3153,7 @@
 "BRSlot.Win.Cancel" = "ยกเลิก";
 "BRSlot.Win.Replay" = "เล่นซ้ำ";
 "BRSlot.Win.ReplayVideo" = "วิดีโอเล่นซ้ำ (สปินเต็ม)";
-"EZCoinStore.TopUp.ActiveSubscriberFormat" = "ผู้สมัครที่ใช้งานอยู่ได้รับ %@ เหรียญ";
+"EZCoinStore.TopUp.ActiveSubscriberFormat" = "ผู้สมัครที่ใช้งานอยู่ได้รับ %@ เครดิต gen";
 "EZDubbing.ChooseSource" = "เลือกแหล่งที่มา";
 "EZDubbing.SourceFilesDetail" = "เสียงหรือวิดีโอจากแอปไฟล์";
 "EZDubbing.SourceCameraRollDetail" = "วิดีโอจากคลังรูปภาพของคุณ";
@@ -3322,3 +3321,10 @@
 "EZGallery.FolderEmpty" = "ยังไม่มีอะไรใน %@";
 "EZGallery.FolderItemCountOne" = "1 รายการ";
 "EZGallery.FolderItemCount" = "%lu รายการ";
+
+/* EZAI Access Pass */
+"EZCoinStore.Access.GenCreditsFormat" = "%@ เครดิต gen";
+"EZCoinStore.Access.PassIncludesFormat" = "เข้าถึง %ld วัน • เครดิตไม่มีวันหมดอายุ";
+"EZCoinStore.Access.UntilFormat" = "เข้าถึงได้ถึง %@";
+"EZCoinStore.Access.Active" = "การเข้าถึงใช้งานอยู่";
+"EZCoinStore.Card.IncludesFullAccess" = "เข้าถึงแอปทั้งหมดได้เต็มรูปแบบ";
