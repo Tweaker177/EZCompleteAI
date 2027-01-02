@@ -22,6 +22,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// only the rocket flies and no tile square or blend trick is needed.
 + (nullable UIImage *)rocketCutoutImage;
 
+/// Transparent-background backdrop cutout (planet, galaxy, UFO) with a
+/// feathered glow, so backdrop bodies sit in the nebula instead of
+/// showing the opaque square tile they were painted on. Nil when no
+/// cutout is bundled for the symbol; callers fall back to the tile.
++ (nullable UIImage *)backdropCutoutImageForSymbol:(SOSymbol)symbol;
+
 /// Short English name, e.g. "Rocket".
 + (NSString *)nameForSymbol:(SOSymbol)symbol;
 

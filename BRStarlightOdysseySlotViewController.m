@@ -530,18 +530,23 @@ static UIImage *SOExhaustFlameImage(void) {
         [backdrop addSubview:nebula];
     }
     // Ringed planet and galaxy, the machine's own art, turning slowly.
+    // Cutouts, not tiles: the bodies carry a feathered glow and no
+    // square edge, and they sit clear of the balance/WIN row.
     struct { SOSymbol symbol; CGRect frame; CGFloat alpha; NSInteger tag; } bodies[] = {
-        {SOSymbolPlanet, CGRectMake(w - 118, h * 0.30, 128, 128), .8, 110},
-        {SOSymbolGalaxy, CGRectMake(w - 92, 36, 104, 104), .75, 111},
-        {SOSymbolUfo, CGRectMake(-34, h * 0.52, 92, 92), .55, 112},
+        {SOSymbolPlanet, CGRectMake(w - 104, h * 0.56, 140, 140), .8, 110},
+        {SOSymbolGalaxy, CGRectMake(-30, 44, 128, 128), .7, 111},
+        {SOSymbolUfo, CGRectMake(-30, h * 0.74, 104, 104), .5, 112},
     };
     for (NSUInteger i = 0; i < sizeof(bodies) / sizeof(bodies[0]); i++) {
-        UIImageView *body = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt imageForSymbol:bodies[i].symbol size:bodies[i].frame.size]];
+        UIImage *art = [BRStarlightOdysseyArt backdropCutoutImageForSymbol:bodies[i].symbol]
+            ?: [BRStarlightOdysseyArt imageForSymbol:bodies[i].symbol size:bodies[i].frame.size];
+        UIImageView *body = [[UIImageView alloc] initWithImage:art];
+        body.contentMode = UIViewContentModeScaleAspectFit;
         body.frame = bodies[i].frame;
         body.alpha = bodies[i].alpha;
         body.tag = bodies[i].tag;
-        body.autoresizingMask = i == 2 ? UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin
-                                       : UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleBottomMargin;
+        body.autoresizingMask = i == 0 ? UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleTopMargin
+                                       : UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleBottomMargin;
         [backdrop addSubview:body];
     }
     // Tower silhouettes in the bottom corners.
@@ -570,7 +575,8 @@ static UIImage *SOExhaustFlameImage(void) {
         [backdrop.layer addSublayer:towers];
     }
     // A rocket drifting low across the backdrop.
-    UIImageView *rocket = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt imageForSymbol:SOSymbolRocket size:CGSizeMake(72, 72)]];
+    UIImageView *rocket = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt rocketCutoutImage]
+        ?: [BRStarlightOdysseyArt imageForSymbol:SOSymbolRocket size:CGSizeMake(72, 72)]];
     rocket.frame = CGRectMake(-30, h - 210, 72, 72);
     rocket.alpha = .85;
     rocket.tag = 120;
@@ -1081,7 +1087,8 @@ static UIImage *SOExhaustFlameImage(void) {
     [self.skyView addSubview:self.shootingStar];
     // A rocket crosses the sky every once in a while, rarer than the
     // shooting star. The reel art points up, so it is turned to fly right.
-    self.rocketView = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt imageForSymbol:SOSymbolRocket size:CGSizeMake(34, 34)]];
+    self.rocketView = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt rocketCutoutImage]
+        ?: [BRStarlightOdysseyArt imageForSymbol:SOSymbolRocket size:CGSizeMake(34, 34)]];
     self.rocketView.contentMode = UIViewContentModeScaleAspectFit;
     self.rocketView.userInteractionEnabled = NO;
     self.rocketView.alpha = 0;
@@ -1113,7 +1120,8 @@ static UIImage *SOExhaustFlameImage(void) {
     };
     NSMutableArray<UIImageView *> *backdropViews = [NSMutableArray array];
     for (NSUInteger i = 0; i < sizeof(backdrop) / sizeof(backdrop[0]); i++) {
-        UIImageView *art = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt imageForSymbol:backdrop[i].symbol size:CGSizeMake(90, 90)]];
+        UIImageView *art = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt backdropCutoutImageForSymbol:backdrop[i].symbol]
+            ?: [BRStarlightOdysseyArt imageForSymbol:backdrop[i].symbol size:CGSizeMake(90, 90)]];
         art.translatesAutoresizingMaskIntoConstraints = NO;
         art.contentMode = UIViewContentModeScaleAspectFit;
         art.alpha = backdrop[i].alpha;
