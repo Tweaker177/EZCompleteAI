@@ -269,10 +269,14 @@ static UIImage *SOExhaustFlameImage(void) {
 @property (nonatomic, strong) UIView *shootingStar;            // streak + head dot, animated diagonally
 @property (nonatomic, strong) UIImageView *rocketView;           // reel rocket, flown across the sky now and then
 @property (nonatomic, assign) BOOL skyAnimationsActive;
+@property (nonatomic, strong) UIView *backdropView;   // animated space backdrop behind everything
+@property (nonatomic, assign) BOOL backdropAnimating;
 @property (nonatomic, assign) CGFloat skyWidth;
 @property (nonatomic, strong) UIScrollView *scroll;
 @property (nonatomic, strong) UIView *contentView;
 @property (nonatomic, strong) UILabel *titleLabel, *subtitleLabel;
+@property (nonatomic, strong) UIImageView *crownView;
+@property (nonatomic, strong) NSArray<UIView *> *titleWings;
 @property (nonatomic, strong) NSAttributedString *portraitTitleText;
 @property (nonatomic, strong) UIStackView *infoStack, *controlsStack;
 @property (nonatomic, strong) UIStackView *winBlock;
@@ -290,6 +294,8 @@ static UIImage *SOExhaustFlameImage(void) {
 @property (nonatomic, strong) UIView *celebrationOverlay, *summaryOverlay, *pickOverlay;
 @property (nonatomic, strong) UIView *rocketLaunchOverlay;      // winning rockets in flight, above the board
 @property (nonatomic, strong) NSMutableArray<UIImageView *> *rocketLaunchHiddenCells;
+@property (nonatomic, strong) UIView *scatterFlightOverlay;     // bonus Warp Stars celebrating above the board
+@property (nonatomic, strong) NSMutableArray<UIImageView *> *scatterFlightHiddenCells;
 @property (nonatomic, strong) NSDictionary *result;
 // Card pick
 @property (nonatomic, strong) NSMutableArray<UIView *> *pickCards;      // by identity 0...2
@@ -320,6 +326,8 @@ static UIImage *SOExhaustFlameImage(void) {
     CGFloat _cellSize;
     NSUInteger _rocketLaunchGen;
     CGSize _rocketLaunchViewSize;
+    NSUInteger _scatterFlightGen;
+    CGSize _scatterFlightViewSize;
 }
 
 #pragma mark Lifecycle
@@ -432,6 +440,7 @@ static UIImage *SOExhaustFlameImage(void) {
         self.subtitleLabel.transform = CGAffineTransformIdentity;
         self.subtitleLabel.numberOfLines = landscape ? 2 : 1;
         self.subtitleLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+        for (UIView *wing in self.titleWings) wing.hidden = landscape;
         self.bannerLabel.numberOfLines = landscape ? 0 : 2;
         self.bannerLabel.adjustsFontSizeToFitWidth = !landscape;
         self.bannerLabel.lineBreakMode = landscape ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
@@ -471,6 +480,9 @@ static UIImage *SOExhaustFlameImage(void) {
     if (self.rocketLaunchOverlay && !CGSizeEqualToSize(self.view.bounds.size, _rocketLaunchViewSize)) {
         [self cancelRocketLaunchAnimated:NO];
     }
+    if (self.scatterFlightOverlay && !CGSizeEqualToSize(self.view.bounds.size, _scatterFlightViewSize)) {
+        [self cancelScatterFlightAnimated:NO];
+    }
     [self layoutReelsIfNeeded];
 }
 
@@ -484,9 +496,151 @@ static UIImage *SOExhaustFlameImage(void) {
     [self startSkyAnimations];
 }
 
+#pragma mark Animated space backdrop
+
+// Deep-purple space behind the whole machine, like the supplied
+// reference: drifting nebula glow, the real ringed-planet and galaxy
+// art turning slowly, tower silhouettes in the bottom corners, a
+// rocket drifting past, and a capped field of twinkling stars. All
+// Core Animation on pre-rendered views — nothing decodes or draws per
+// frame — and it pauses when the screen leaves or the app backgrounds
+// (stopSkyAnimations) and stays still under Reduce Motion. It sits
+// behind the scroll view, so the reels and controls stay readable.
+- (void)buildAnimatedBackdrop {
+    UIView *backdrop = [[UIView alloc] initWithFrame:self.view.bounds];
+    backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    backdrop.userInteractionEnabled = NO;
+    backdrop.clipsToBounds = YES;
+    [self.view insertSubview:backdrop aboveSubview:self.background];
+    self.backdropView = backdrop;
+    CGFloat w = MAX(320, self.view.bounds.size.width);
+    CGFloat h = MAX(568, self.view.bounds.size.height);
+
+    // Nebula glow: two big soft radial washes drifting against each other.
+    NSArray<UIColor *> *nebulaColors = @[SOC(0x7A2BD8), SOC(0x2440C8)];
+    for (NSUInteger i = 0; i < 2; i++) {
+        SOGradientView *nebula = [[SOGradientView alloc] initWithFrame:CGRectMake(i == 0 ? -140 : w - 240, i == 0 ? h * 0.08 : h * 0.45, 420, 420)];
+        nebula.gradientLayer.type = kCAGradientLayerRadial;
+        nebula.gradientLayer.colors = @[(id)[nebulaColors[i] colorWithAlphaComponent:.38].CGColor,
+                                        (id)[nebulaColors[i] colorWithAlphaComponent:0].CGColor];
+        nebula.gradientLayer.locations = @[@0, @1];
+        nebula.gradientLayer.startPoint = CGPointMake(.5, .5);
+        nebula.gradientLayer.endPoint = CGPointMake(1, 1);
+        nebula.tag = 100 + (NSInteger)i;
+        [backdrop addSubview:nebula];
+    }
+    // Ringed planet and galaxy, the machine's own art, turning slowly.
+    struct { SOSymbol symbol; CGRect frame; CGFloat alpha; NSInteger tag; } bodies[] = {
+        {SOSymbolPlanet, CGRectMake(w - 118, h * 0.30, 128, 128), .8, 110},
+        {SOSymbolGalaxy, CGRectMake(w - 92, 36, 104, 104), .75, 111},
+        {SOSymbolUfo, CGRectMake(-34, h * 0.52, 92, 92), .55, 112},
+    };
+    for (NSUInteger i = 0; i < sizeof(bodies) / sizeof(bodies[0]); i++) {
+        UIImageView *body = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt imageForSymbol:bodies[i].symbol size:bodies[i].frame.size]];
+        body.frame = bodies[i].frame;
+        body.alpha = bodies[i].alpha;
+        body.tag = bodies[i].tag;
+        body.autoresizingMask = i == 2 ? UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin
+                                       : UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleBottomMargin;
+        [backdrop addSubview:body];
+    }
+    // Tower silhouettes in the bottom corners.
+    for (NSInteger side = 0; side < 2; side++) {
+        CAShapeLayer *towers = [CAShapeLayer layer];
+        UIBezierPath *path = [UIBezierPath bezierPath];
+        CGFloat base = h;
+        CGFloat x = side == 0 ? -6 : w + 6;
+        CGFloat dir = side == 0 ? 1 : -1;
+        [path moveToPoint:CGPointMake(x, base)];
+        CGFloat heights[] = {120, 190, 150, 230, 165};
+        CGFloat widths[] = {26, 18, 30, 16, 24};
+        for (NSUInteger i = 0; i < 5; i++) {
+            CGFloat top = base - heights[i];
+            [path addLineToPoint:CGPointMake(x, top + 14)];
+            [path addLineToPoint:CGPointMake(x + dir * widths[i] / 2, top)];       // spire
+            [path addLineToPoint:CGPointMake(x + dir * widths[i], top + 14)];
+            [path addLineToPoint:CGPointMake(x + dir * widths[i], base)];
+            x += dir * (widths[i] + 5);
+        }
+        [path closePath];
+        towers.path = path.CGPath;
+        towers.fillColor = [SOC(0x0A0620) colorWithAlphaComponent:.88].CGColor;
+        towers.strokeColor = [SOGold() colorWithAlphaComponent:.28].CGColor;
+        towers.lineWidth = 1;
+        [backdrop.layer addSublayer:towers];
+    }
+    // A rocket drifting low across the backdrop.
+    UIImageView *rocket = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt imageForSymbol:SOSymbolRocket size:CGSizeMake(72, 72)]];
+    rocket.frame = CGRectMake(-30, h - 210, 72, 72);
+    rocket.alpha = .85;
+    rocket.tag = 120;
+    rocket.transform = CGAffineTransformMakeRotation(0.7);
+    [backdrop addSubview:rocket];
+    // Twinkling star field, capped so it stays battery-sane.
+    NSUInteger starCount = MIN(64, (NSUInteger)(w / 7));
+    for (NSUInteger i = 0; i < starCount; i++) {
+        CGFloat size = 1.5 + (i % 4);
+        UIView *star = [[UIView alloc] initWithFrame:CGRectMake((i * 67) % (NSUInteger)w, (i * 113) % (NSUInteger)h, size, size)];
+        star.backgroundColor = i % 5 == 0 ? SOGold() : UIColor.whiteColor;
+        star.layer.cornerRadius = size / 2;
+        star.alpha = .5;
+        star.tag = 200 + (NSInteger)i;
+        [backdrop addSubview:star];
+    }
+}
+
+- (void)startBackdropAnimations {
+    if (self.backdropAnimating || !self.backdropView) return;
+    if (UIAccessibilityIsReduceMotionEnabled()) return;   // still backdrop, no motion
+    self.backdropAnimating = YES;
+    for (UIView *view in self.backdropView.subviews) {
+        if (view.tag == 100 || view.tag == 101) {
+            CABasicAnimation *drift = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
+            drift.fromValue = @-26; drift.toValue = @26;
+            drift.duration = view.tag == 100 ? 17 : 21;
+            drift.autoreverses = YES; drift.repeatCount = HUGE_VALF;
+            drift.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            [view.layer addAnimation:drift forKey:@"soNebulaDrift"];
+        } else if (view.tag >= 110 && view.tag <= 112) {
+            CABasicAnimation *turn = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+            turn.fromValue = @-0.05; turn.toValue = @0.05;
+            turn.duration = 13 + (view.tag - 110) * 3;
+            turn.autoreverses = YES; turn.repeatCount = HUGE_VALF;
+            turn.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            [view.layer addAnimation:turn forKey:@"soBodyTurn"];
+            CABasicAnimation *bob = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"];
+            bob.fromValue = @-7; bob.toValue = @7;
+            bob.duration = 9 + (view.tag - 110) * 2;
+            bob.autoreverses = YES; bob.repeatCount = HUGE_VALF;
+            bob.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            [view.layer addAnimation:bob forKey:@"soBodyBob"];
+        } else if (view.tag == 120) {
+            CABasicAnimation *drift = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
+            drift.fromValue = @0; drift.toValue = @(self.backdropView.bounds.size.width * 0.55);
+            drift.duration = 26;
+            drift.autoreverses = YES; drift.repeatCount = HUGE_VALF;
+            drift.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            [view.layer addAnimation:drift forKey:@"soRocketDrift"];
+        } else if (view.tag >= 200) {
+            CABasicAnimation *twinkle = [CABasicAnimation animationWithKeyPath:@"opacity"];
+            twinkle.fromValue = @0.15; twinkle.toValue = @0.95;
+            twinkle.duration = 0.9 + (view.tag % 7) * 0.35;
+            twinkle.beginTime = CACurrentMediaTime() + (view.tag % 11) * 0.19;
+            twinkle.autoreverses = YES; twinkle.repeatCount = HUGE_VALF;
+            [view.layer addAnimation:twinkle forKey:@"soBackdropTwinkle"];
+        }
+    }
+}
+
+- (void)stopBackdropAnimations {
+    self.backdropAnimating = NO;
+    for (UIView *view in self.backdropView.subviews) [view.layer removeAllAnimations];
+}
+
 // Stars twinkle constantly; a shooting star crosses every few seconds.
 // Reduce Motion leaves the stars up but still - the sky stays a sky.
 - (void)startSkyAnimations {
+    [self startBackdropAnimations];
     if (self.skyAnimationsActive) return;
     [self positionTwinkleStars];
     if (UIAccessibilityIsReduceMotionEnabled()) return;
@@ -507,6 +661,7 @@ static UIImage *SOExhaustFlameImage(void) {
 }
 
 - (void)stopSkyAnimations {
+    [self stopBackdropAnimations];
     self.skyAnimationsActive = NO;
     for (UIImageView *star in self.twinkleStars) {
         [star.layer removeAnimationForKey:@"soTwinkle"];
@@ -522,6 +677,7 @@ static UIImage *SOExhaustFlameImage(void) {
     if (UIAccessibilityIsReduceMotionEnabled()) {
         [self stopSkyAnimations];
         [self cancelRocketLaunchAnimated:NO];
+        [self cancelScatterFlightAnimated:NO];
     }
 }
 
@@ -601,6 +757,7 @@ static UIImage *SOExhaustFlameImage(void) {
         [_winGIF reset];
         _epoch++;
         [self cancelRocketLaunchAnimated:NO];
+        [self cancelScatterFlightAnimated:NO];
         [self stopSkyAnimations];
         [self.audio shutdown];
         [self.chatBar stop];
@@ -698,8 +855,9 @@ static UIImage *SOExhaustFlameImage(void) {
     self.view.backgroundColor = SOC(0x07071C);
     self.background = [[SOGradientView alloc] initWithFrame:self.view.bounds];
     self.background.userInteractionEnabled = NO;
-    self.background.gradientLayer.colors = @[(id)SOC(0x1B1B4B).CGColor, (id)SOC(0x07071C).CGColor];
+    self.background.gradientLayer.colors = @[(id)SOC(0x2A0A4A).CGColor, (id)SOC(0x07071C).CGColor];
     [self.view insertSubview:self.background atIndex:0];
+    [self buildAnimatedBackdrop];
 
     self.navigationItem.hidesBackButton = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:[self navButton:SOLoc(@"BRSlot.Picker.Back", NSLocalizedString(@"BRStarlightOdysseySlot.Brainrot", nil)) action:@selector(backTapped)]];
@@ -758,40 +916,40 @@ static UIImage *SOExhaustFlameImage(void) {
     self.bannerLabel.textAlignment = NSTextAlignmentCenter;
     self.bannerLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightHeavy];
     self.bannerLabel.textColor = SOGold();
-    self.bannerLabel.backgroundColor = [SOC(0x2B2A78) colorWithAlphaComponent:.9];
-    self.bannerLabel.layer.cornerRadius = 12;
-    self.bannerLabel.layer.borderWidth = 1;
-    self.bannerLabel.layer.borderColor = [SOGold() colorWithAlphaComponent:.6].CGColor;
+    self.bannerLabel.backgroundColor = [SOC(0x3B1D8F) colorWithAlphaComponent:.95];
+    self.bannerLabel.layer.cornerRadius = 20;
+    self.bannerLabel.layer.borderWidth = 1.5;
+    self.bannerLabel.layer.borderColor = [SOGold() colorWithAlphaComponent:.85].CGColor;
     self.bannerLabel.clipsToBounds = YES;
     self.bannerLabel.adjustsFontSizeToFitWidth = YES; self.bannerLabel.minimumScaleFactor = .85;
 
     // Cabinet
     self.machine = [UIView new];
     self.machine.translatesAutoresizingMaskIntoConstraints = NO;
-    self.machine.backgroundColor = SOC(0x17174A);
-    self.machine.layer.cornerRadius = 22;
-    self.machine.layer.borderWidth = 4;
+    self.machine.backgroundColor = SOC(0x12082E);
+    self.machine.layer.cornerRadius = 24;
+    self.machine.layer.borderWidth = 5;
     self.machine.layer.borderColor = SOGold().CGColor;
     self.machine.layer.shadowColor = SOC(0xFFB02E).CGColor;
     self.machine.layer.shadowRadius = 18;
     self.machine.layer.shadowOffset = CGSizeZero;
     self.machine.layer.shadowOpacity = 0;
-    if (self.vipMode) { self.machine.layer.borderWidth = 6; self.machine.layer.shadowOpacity = .55; }
+    if (self.vipMode) { self.machine.layer.borderWidth = 7; self.machine.layer.shadowOpacity = .8; }
     UIStackView *reelStack = [UIStackView new];
     reelStack.translatesAutoresizingMaskIntoConstraints = NO;
     reelStack.axis = UILayoutConstraintAxisHorizontal;
     reelStack.distribution = UIStackViewDistributionFillEqually;
-    reelStack.spacing = 4;
+    reelStack.spacing = 6;
     [self.machine addSubview:reelStack];
     for (int r = 0; r < SO_REELS; r++) {
         UIView *reel = [UIView new];
         reel.clipsToBounds = YES;
-        reel.layer.cornerRadius = 6;
-        reel.layer.borderWidth = 1;
-        reel.layer.borderColor = [SOGold() colorWithAlphaComponent:.6].CGColor;
+        reel.layer.cornerRadius = 10;
+        reel.layer.borderWidth = 1.5;
+        reel.layer.borderColor = [SOGold() colorWithAlphaComponent:.85].CGColor;
         SOGradientView *paper = [[SOGradientView alloc] initWithFrame:CGRectZero];
         paper.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        paper.gradientLayer.colors = @[(id)SOC(0x242A78).CGColor, (id)SOC(0x0B0D36).CGColor];
+        paper.gradientLayer.colors = @[(id)SOC(0x1B1440).CGColor, (id)SOC(0x070B26).CGColor];
         [reel addSubview:paper];
         UIView *strip = [UIView new];
         [reel addSubview:strip];
@@ -826,22 +984,27 @@ static UIImage *SOExhaustFlameImage(void) {
     self.messageLabel.textAlignment = NSTextAlignmentCenter;
     self.messageLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     self.messageLabel.textColor = [UIColor colorWithWhite:.85 alpha:1];
+    self.messageLabel.backgroundColor = [SOC(0x12082E) colorWithAlphaComponent:.9];
+    self.messageLabel.layer.cornerRadius = 16;
+    self.messageLabel.layer.borderWidth = 1;
+    self.messageLabel.layer.borderColor = [SOGold() colorWithAlphaComponent:.55].CGColor;
+    self.messageLabel.clipsToBounds = YES;
     self.totalBetLabel = [UILabel new];
     self.totalBetLabel.translatesAutoresizingMaskIntoConstraints = NO;
     self.totalBetLabel.textAlignment = NSTextAlignmentCenter;
     self.totalBetLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightHeavy];
     self.totalBetLabel.textColor = [SOGold() colorWithAlphaComponent:.85];
 
-    UIColor *deepRed = SOC(0x2A2873);
+    UIColor *deepRed = SOC(0x2A1A6E);
     self.oddsButton = [self controlButton:NSLocalizedString(@"BRSlot.Navigation.Odds", nil) color:deepRed action:@selector(showPays)];
     self.betButton = [self controlButton:@"" color:deepRed action:@selector(cycleBet)];
-    self.maxButton = [self controlButton:@"" color:SOC(0x8A5A00) action:@selector(maxBet)];
+    self.maxButton = [self controlButton:@"" color:SOC(0xB07A0C) action:@selector(maxBet)];
     UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.betButton, self.oddsButton, self.maxButton]];
     controls.translatesAutoresizingMaskIntoConstraints = NO;
     controls.axis = UILayoutConstraintAxisHorizontal;
     controls.distribution = UIStackViewDistributionFillEqually;
     controls.spacing = 10;
-    self.spinButton = [self controlButton:SOLoc(@"BRSlot.SO.Spin", NSLocalizedString(@"BRStarlightOdysseySlot.Spin", nil)) color:SOC(0xC8141E) action:@selector(spinTapped)];
+    self.spinButton = [self controlButton:SOLoc(@"BRSlot.SO.Spin", NSLocalizedString(@"BRStarlightOdysseySlot.Spin", nil)) color:SOC(0xD63A12) action:@selector(spinTapped)];
     self.spinButton.titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
     self.spinButton.layer.borderWidth = 2.5;
     UILongPressGestureRecognizer *spinHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(spinHeld:)];
@@ -883,7 +1046,7 @@ static UIImage *SOExhaustFlameImage(void) {
     self.skyView.translatesAutoresizingMaskIntoConstraints = NO;
     self.skyView.userInteractionEnabled = NO;
     self.skyView.clipsToBounds = YES;
-    self.skyView.gradientLayer.colors = @[(id)SOC(0x2E2E7A).CGColor, (id)SOC(0x0B0D36).CGColor];
+    self.skyView.gradientLayer.colors = @[(id)SOC(0x3B1470).CGColor, (id)SOC(0x12082E).CGColor];
     [content addSubview:self.skyView];
     self.twinkleStars = [NSMutableArray array];
     static const struct { CGFloat x, y, size; BOOL gold; } kStars[] = {
@@ -924,8 +1087,58 @@ static UIImage *SOExhaustFlameImage(void) {
     self.rocketView.alpha = 0;
     self.rocketView.transform = CGAffineTransformMakeRotation(M_PI_2);
     [self.skyView addSubview:self.rocketView];
+    // Crown over the title and gold wings flanking it, with the real
+    // planet/galaxy art faint in the sky band behind — the supplied
+    // reference composition, built from the machine's own art.
+    self.crownView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"crown.fill"]];
+    self.crownView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.crownView.contentMode = UIViewContentModeScaleAspectFit;
+    self.crownView.tintColor = SOGold();
+    self.crownView.layer.shadowColor = SOC(0xFFB02E).CGColor;
+    self.crownView.layer.shadowOpacity = .9; self.crownView.layer.shadowRadius = 8; self.crownView.layer.shadowOffset = CGSizeZero;
+    NSMutableArray<UIView *> *wings = [NSMutableArray array];
+    for (NSInteger side = 0; side < 2; side++) {
+        SOGradientView *wing = [[SOGradientView alloc] initWithFrame:CGRectZero];
+        wing.translatesAutoresizingMaskIntoConstraints = NO;
+        wing.gradientLayer.colors = side == 0
+            ? @[(id)[SOGold() colorWithAlphaComponent:0].CGColor, (id)SOGold().CGColor]
+            : @[(id)SOGold().CGColor, (id)[SOGold() colorWithAlphaComponent:0].CGColor];
+        wing.gradientLayer.startPoint = CGPointMake(0, .5);
+        wing.gradientLayer.endPoint = CGPointMake(1, .5);
+        [wings addObject:wing];
+    }
+    self.titleWings = wings;
+    struct { SOSymbol symbol; CGFloat alpha; } backdrop[] = {
+        {SOSymbolPlanet, .55}, {SOSymbolGalaxy, .5}, {SOSymbolUfo, .4},
+    };
+    NSMutableArray<UIImageView *> *backdropViews = [NSMutableArray array];
+    for (NSUInteger i = 0; i < sizeof(backdrop) / sizeof(backdrop[0]); i++) {
+        UIImageView *art = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt imageForSymbol:backdrop[i].symbol size:CGSizeMake(90, 90)]];
+        art.translatesAutoresizingMaskIntoConstraints = NO;
+        art.contentMode = UIViewContentModeScaleAspectFit;
+        art.alpha = backdrop[i].alpha;
+        art.userInteractionEnabled = NO;
+        [self.skyView addSubview:art];
+        [backdropViews addObject:art];
+    }
+    [NSLayoutConstraint activateConstraints:@[
+        [backdropViews[0].trailingAnchor constraintEqualToAnchor:self.skyView.trailingAnchor constant:6],
+        [backdropViews[0].centerYAnchor constraintEqualToAnchor:self.skyView.centerYAnchor constant:34],
+        [backdropViews[0].widthAnchor constraintEqualToConstant:96],
+        [backdropViews[0].heightAnchor constraintEqualToConstant:96],
+        [backdropViews[1].trailingAnchor constraintEqualToAnchor:self.skyView.trailingAnchor constant:-38],
+        [backdropViews[1].topAnchor constraintEqualToAnchor:self.skyView.topAnchor constant:-14],
+        [backdropViews[1].widthAnchor constraintEqualToConstant:84],
+        [backdropViews[1].heightAnchor constraintEqualToConstant:84],
+        [backdropViews[2].leadingAnchor constraintEqualToAnchor:self.skyView.leadingAnchor constant:-8],
+        [backdropViews[2].centerYAnchor constraintEqualToAnchor:self.skyView.centerYAnchor constant:40],
+        [backdropViews[2].widthAnchor constraintEqualToConstant:78],
+        [backdropViews[2].heightAnchor constraintEqualToConstant:78],
+    ]];
     self.titleLabel = title; self.portraitTitleText = title.attributedText; self.subtitleLabel = subtitle; self.infoStack = info; self.controlsStack = controls;
     [content addSubview:title]; [content addSubview:subtitle]; [content addSubview:info]; [content addSubview:self.bannerLabel];
+    [content addSubview:self.crownView];
+    for (UIView *wing in self.titleWings) [content addSubview:wing];
     [content addSubview:self.machine]; [content addSubview:self.messageLabel]; [content addSubview:self.totalBetLabel];
     [content addSubview:controls]; [content addSubview:self.spinButton];
 
@@ -944,13 +1157,17 @@ static UIImage *SOExhaustFlameImage(void) {
         [reelStack.bottomAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:-12],
         [reelStack.leadingAnchor constraintEqualToAnchor:self.machine.leadingAnchor constant:12],
         [reelStack.trailingAnchor constraintEqualToAnchor:self.machine.trailingAnchor constant:-12],
+        [self.crownView.topAnchor constraintEqualToAnchor:content.topAnchor constant:2],
+        [self.crownView.centerXAnchor constraintEqualToAnchor:title.centerXAnchor],
+        [self.crownView.widthAnchor constraintEqualToConstant:34],
+        [self.crownView.heightAnchor constraintEqualToConstant:24],
     ]];
     self.portraitConstraints = @[
         [self.skyView.topAnchor constraintEqualToAnchor:content.topAnchor],
         [self.skyView.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:-10],
         [self.skyView.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:10],
         [self.skyView.heightAnchor constraintEqualToConstant:180],
-        [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:6],
+        [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:28],
         [title.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
         [title.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
         [subtitle.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:0],
@@ -966,11 +1183,15 @@ static UIImage *SOExhaustFlameImage(void) {
         [self.machine.topAnchor constraintEqualToAnchor:self.bannerLabel.bottomAnchor constant:12],
         [self.machine.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:14],
         [self.machine.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-14],
-        [self.messageLabel.topAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:10],
-        [self.messageLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18],
-        [self.messageLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-18],
-        [self.messageLabel.heightAnchor constraintGreaterThanOrEqualToConstant:36],
-        [self.totalBetLabel.topAnchor constraintEqualToAnchor:self.messageLabel.bottomAnchor constant:2],
+        [self.titleWings[0].leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:14],
+        [self.titleWings[0].widthAnchor constraintEqualToConstant:52],
+        [self.titleWings[0].heightAnchor constraintEqualToConstant:3],
+        [self.titleWings[0].centerYAnchor constraintEqualToAnchor:title.centerYAnchor],
+        [self.titleWings[1].trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-14],
+        [self.titleWings[1].widthAnchor constraintEqualToConstant:52],
+        [self.titleWings[1].heightAnchor constraintEqualToConstant:3],
+        [self.titleWings[1].centerYAnchor constraintEqualToAnchor:title.centerYAnchor],
+        [self.totalBetLabel.topAnchor constraintEqualToAnchor:self.machine.bottomAnchor constant:8],
         [self.totalBetLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18],
         [self.totalBetLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-18],
         [controls.topAnchor constraintEqualToAnchor:self.totalBetLabel.bottomAnchor constant:8],
@@ -978,10 +1199,14 @@ static UIImage *SOExhaustFlameImage(void) {
         [controls.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
         [controls.heightAnchor constraintEqualToConstant:52],
         [self.spinButton.topAnchor constraintEqualToAnchor:controls.bottomAnchor constant:10],
-        [self.spinButton.widthAnchor constraintEqualToConstant:280],
-        [self.spinButton.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
-        [self.spinButton.heightAnchor constraintEqualToConstant:56],
-        [self.spinButton.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-18],
+        [self.spinButton.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:36],
+        [self.spinButton.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-36],
+        [self.spinButton.heightAnchor constraintEqualToConstant:60],
+        [self.messageLabel.topAnchor constraintEqualToAnchor:self.spinButton.bottomAnchor constant:10],
+        [self.messageLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:18],
+        [self.messageLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-18],
+        [self.messageLabel.heightAnchor constraintGreaterThanOrEqualToConstant:36],
+        [self.messageLabel.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-18],
     ];
     [NSLayoutConstraint activateConstraints:self.portraitConstraints];
     NSLayoutConstraint *landscapeControlsHeight = [controls.heightAnchor constraintEqualToConstant:136];
@@ -1006,7 +1231,7 @@ static UIImage *SOExhaustFlameImage(void) {
         [self.skyView.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor],
         [self.skyView.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor],
         [self.skyView.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor],
-        [title.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:6],
+        [title.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:28],
         // Rail width, height from the wrapped text (VIP gets its own
         // line) so nothing truncates or clips.
         [title.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
@@ -1430,6 +1655,7 @@ static UIImage *SOExhaustFlameImage(void) {
 
     _winGen++;                   // cancel any win presentation still playing
     [self cancelRocketLaunchAnimated:NO];   // and any rockets still in flight
+    [self cancelScatterFlightAnimated:NO];  // and any celebrating Warp Stars
     _spinSettled = NO; _slamRespin = NO; self.result = nil;
     _winFromSet = NO;
     [BRSlotCelebration dismissCelebrationsInView:self.view];
@@ -2158,10 +2384,136 @@ static NSArray<UIColor *> *SOLineColors(void) {
     } completion:^(BOOL f) { [ring removeFromSuperview]; }];
 }
 
-/// 3 or 4 hats: banner and a short confetti burst. 5 hats: alarm, flashing
-/// light, shaking cabinet, swinging bells and a long confetti shower.
+/// The bonus Warp Stars themselves celebrate: each one grows and rises
+/// slowly out of its cell, stops and hangs there, spins twice around its
+/// vertical axis like a coin, and — once the bonus announcement has had
+/// its moment — shoots off the top of the screen. Returns when the
+/// announcement should appear; the flight is fire-and-forget from there,
+/// so settlement and free-spins entry keep their existing timing (the
+/// celebration wait in finishSpin already covers the whole sequence).
+/// Reduce Motion (or no resolvable cells) returns 0: banner right away,
+/// exactly as before.
+- (NSTimeInterval)launchScatterCelebration {
+    if (UIAccessibilityIsReduceMotionEnabled() || _leaving || !self.view.window) return 0;
+    if (self.reelViews.count != SO_REELS || _cellSize < 10) return 0;
+    NSMutableArray<NSNumber *> *cells = [NSMutableArray array];
+    for (NSInteger col = 0; col < SO_REELS; col++) {
+        for (NSInteger row = 0; row < SO_ROWS; row++) {
+            if (_grid[col][row] == SOSymbolHat) [cells addObject:@(col * SO_ROWS + row)];
+        }
+    }
+    if (cells.count < 3) return 0;
+    [self cancelScatterFlightAnimated:NO];
+    NSUInteger gen = ++_scatterFlightGen;
+    UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.userInteractionEnabled = NO;
+    // Under the announcement banner, over the board: the stars rise and
+    // spin in full view, then shoot out from behind the banner.
+    if (self.celebrationOverlay) [self.view insertSubview:overlay belowSubview:self.celebrationOverlay];
+    else [self.view addSubview:overlay];
+    self.scatterFlightOverlay = overlay;
+    _scatterFlightViewSize = self.view.bounds.size;
+    self.scatterFlightHiddenCells = [NSMutableArray array];
+
+    const NSTimeInterval rise = 0.95;       // grow + rise, slowly
+    const NSTimeInterval pause = 0.20;      // hang there a beat
+    const NSTimeInterval spin = 1.20;       // two turns around the Y axis
+    const NSTimeInterval announceAt = rise + pause + spin;
+    const NSTimeInterval shootAt = announceAt + 0.55;
+    const NSTimeInterval shoot = 0.50;
+    CGFloat s = _cellSize;
+    CGFloat midX = self.view.bounds.size.width / 2;
+    for (NSUInteger i = 0; i < cells.count; i++) {
+        NSInteger col = cells[i].integerValue / SO_ROWS;
+        NSInteger row = cells[i].integerValue % SO_ROWS;
+        UIImageView *original = self.stripCells[col][1 + row];
+        CGRect slot = [self.reelViews[col] convertRect:CGRectMake(0, row * s, s, s) toView:self.view];
+        CGRect frame = CGRectInset(slot, s * 0.05, s * 0.05);
+        // Container carries position and scale; the star inside carries
+        // the Y-axis turn, so the two transforms never fight.
+        UIView *carrier = [[UIView alloc] initWithFrame:frame];
+        carrier.userInteractionEnabled = NO;
+        UIImageView *star = [[UIImageView alloc] initWithImage:[BRStarlightOdysseyArt imageForSymbol:SOSymbolHat size:frame.size]];
+        star.frame = carrier.bounds;
+        star.layer.shadowColor = SOC(0xFFD86B).CGColor;
+        star.layer.shadowOpacity = 1; star.layer.shadowRadius = 16; star.layer.shadowOffset = CGSizeZero;
+        // Perspective so the Y spin reads as a coin turning in space,
+        // not a flat squash.
+        CATransform3D perspective = CATransform3DIdentity;
+        perspective.m34 = -1.0 / 420.0;
+        star.layer.transform = perspective;
+        [carrier addSubview:star];
+        [overlay addSubview:carrier];
+        original.hidden = YES;
+        [self.scatterFlightHiddenCells addObject:original];
+
+        NSTimeInterval delay = MIN(i, (NSUInteger)4) * 0.06;   // slight stagger, one gesture
+        CGPoint home = carrier.center;
+        CGPoint risen = CGPointMake(home.x, home.y - s * 0.85);
+        // Grow and rise slowly, easing out into the hang.
+        [UIView animateWithDuration:rise delay:delay
+                            options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction
+                         animations:^{
+                             carrier.center = risen;
+                             carrier.transform = CGAffineTransformMakeScale(1.55, 1.55);
+                         } completion:nil];
+        // Stop, then two full turns around the vertical axis.
+        CABasicAnimation *turn = [CABasicAnimation animationWithKeyPath:@"transform.rotation.y"];
+        turn.fromValue = @0;
+        turn.toValue = @(M_PI * 4);            // a couple of times around
+        turn.duration = spin;
+        turn.beginTime = CACurrentMediaTime() + delay + rise + pause;
+        turn.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        turn.fillMode = kCAFillModeBackwards;
+        [star.layer addAnimation:turn forKey:@"soScatterYSpin"];
+        // Announcement lands, then the stars shoot off the top, fanning
+        // slightly outward from the middle of the screen as they go.
+        CGFloat fan = (home.x - midX) * 0.35;
+        CGPoint exit = CGPointMake(risen.x + fan, -frame.size.height * 1.6);
+        [UIView animateWithDuration:shoot delay:shootAt + delay
+                            options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionAllowUserInteraction
+                         animations:^{
+                             carrier.center = exit;
+                             carrier.transform = CGAffineTransformMakeScale(1.15, 1.15);
+                             carrier.alpha = 0.15;
+                         } completion:nil];
+    }
+    // Once they are gone the board quietly gets its stars back.
+    __weak typeof(self) weakSelf = self;
+    [self after:shootAt + shoot + 0.35 do:^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || gen != strongSelf->_scatterFlightGen) return;
+        [strongSelf cancelScatterFlightAnimated:YES];
+    }];
+    return announceAt;
+}
+
+/// Ends any Warp Star flight now: overlay goes away and the original
+/// cells come back — faded in after a natural flight, instantly when a
+/// spin, rotation, leaving or Reduce Motion cuts it.
+- (void)cancelScatterFlightAnimated:(BOOL)animated {
+    _scatterFlightGen++;
+    [self.scatterFlightOverlay removeFromSuperview];
+    self.scatterFlightOverlay = nil;
+    for (UIImageView *cell in self.scatterFlightHiddenCells) {
+        if (animated) {
+            cell.alpha = 0;
+            cell.hidden = NO;
+            [UIView animateWithDuration:0.3 animations:^{ cell.alpha = 1; }];
+        } else {
+            cell.alpha = 1;
+            cell.hidden = NO;
+        }
+    }
+    self.scatterFlightHiddenCells = nil;
+}
+
+/// 3 or 4 hats: the stars grow, rise, spin and shoot off around the
+/// banner and a short confetti burst. 5 hats: alarm, flashing light,
+/// shaking cabinet, swinging bells and a long confetti shower.
 - (void)celebrateHats:(NSInteger)hats {
-    NSTimeInterval duration = hats >= 5 ? 5.4 : hats == 4 ? 3.8 : 3.2;
+    NSTimeInterval duration = hats >= 5 ? 5.6 : hats == 4 ? 4.3 : 3.9;
     NSTimeInterval end = CACurrentMediaTime() + duration;
     if (end < _celebrationEnd - 0.2) return;           // already celebrating something bigger
     _celebrationEnd = end;
@@ -2177,70 +2529,77 @@ static NSArray<UIColor *> *SOLineColors(void) {
     self.celebrationOverlay = overlay;
     CGFloat width = overlay.bounds.size.width;
 
-    UILabel *main = [UILabel new];
-    main.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.Hats", NSLocalizedString(@"BRStarlightOdysseySlot.LdWarpStars", nil)), (long)hats];
-    main.font = [UIFont systemFontOfSize:hats >= 5 ? 40 : 34 weight:UIFontWeightBlack];
-    main.textColor = SOC(0xFFE48F);
-    main.textAlignment = NSTextAlignmentCenter;
-    main.layer.shadowColor = SOC(0xD4161E).CGColor;
-    main.layer.shadowOpacity = 1; main.layer.shadowRadius = 8; main.layer.shadowOffset = CGSizeZero;
-    main.frame = CGRectMake(0, 0, width, 50);
-    UILabel *sub = [UILabel new];
-    sub.text = SOLoc(@"BRSlot.SO.HatsSub", NSLocalizedString(@"BRStarlightOdysseySlot.WarpDriveFreeSpinsUnlocked", nil));
-    sub.font = [UIFont systemFontOfSize:15 weight:UIFontWeightHeavy];
-    sub.textColor = UIColor.whiteColor;
-    sub.textAlignment = NSTextAlignmentCenter;
-    sub.frame = CGRectMake(0, 48, width, 22);
-    UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 76)];
-    banner.backgroundColor = [SOC(0x17174A) colorWithAlphaComponent:.9];
-    banner.center = CGPointMake(width / 2, CGRectGetMidY([self.machine convertRect:self.machine.bounds toView:self.view]));
-    [banner addSubview:main]; [banner addSubview:sub];
-    [overlay addSubview:banner];
-    banner.transform = CGAffineTransformMakeScale(0.3, 0.3);
-    banner.alpha = 0;
-    [UIView animateWithDuration:0.45 delay:0 usingSpringWithDamping:0.55 initialSpringVelocity:0.8 options:0 animations:^{
-        banner.transform = CGAffineTransformIdentity; banner.alpha = 1;
-    } completion:^(BOOL f) {
-        [UIView animateWithDuration:0.35 delay:0 options:UIViewAnimationOptionRepeat | UIViewAnimationOptionAutoreverse | UIViewAnimationOptionAllowUserInteraction animations:^{
-            banner.transform = CGAffineTransformMakeScale(1.05, 1.05);
-        } completion:nil];
-    }];
+    // The stars go first — grow, rise, hang, spin — and the bonus
+    // announcement lands as they finish turning, before they shoot off.
+    NSTimeInterval announceAt = [self launchScatterCelebration];
+    __weak typeof(self) weakSelf = self;
+    [self after:announceAt do:^{
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || self.celebrationOverlay != overlay) return;
+        UILabel *main = [UILabel new];
+        main.text = [NSString stringWithFormat:SOLoc(@"BRSlot.SO.Hats", NSLocalizedString(@"BRStarlightOdysseySlot.LdWarpStars", nil)), (long)hats];
+        main.font = [UIFont systemFontOfSize:hats >= 5 ? 40 : 34 weight:UIFontWeightBlack];
+        main.textColor = SOC(0xFFE48F);
+        main.textAlignment = NSTextAlignmentCenter;
+        main.layer.shadowColor = SOC(0xD4161E).CGColor;
+        main.layer.shadowOpacity = 1; main.layer.shadowRadius = 8; main.layer.shadowOffset = CGSizeZero;
+        main.frame = CGRectMake(0, 0, width, 50);
+        UILabel *sub = [UILabel new];
+        sub.text = SOLoc(@"BRSlot.SO.HatsSub", NSLocalizedString(@"BRStarlightOdysseySlot.WarpDriveFreeSpinsUnlocked", nil));
+        sub.font = [UIFont systemFontOfSize:15 weight:UIFontWeightHeavy];
+        sub.textColor = UIColor.whiteColor;
+        sub.textAlignment = NSTextAlignmentCenter;
+        sub.frame = CGRectMake(0, 48, width, 22);
+        UIView *banner = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 76)];
+        banner.backgroundColor = [SOC(0x17174A) colorWithAlphaComponent:.9];
+        banner.center = CGPointMake(width / 2, CGRectGetMidY([self.machine convertRect:self.machine.bounds toView:self.view]));
+        [banner addSubview:main]; [banner addSubview:sub];
+        [overlay addSubview:banner];
+        banner.transform = CGAffineTransformMakeScale(0.3, 0.3);
+        banner.alpha = 0;
+        [UIView animateWithDuration:0.45 delay:0 usingSpringWithDamping:0.55 initialSpringVelocity:0.8 options:0 animations:^{
+            banner.transform = CGAffineTransformIdentity; banner.alpha = 1;
+        } completion:^(BOOL f) {
+            [UIView animateWithDuration:0.35 delay:0 options:UIViewAnimationOptionRepeat | UIViewAnimationOptionAutoreverse | UIViewAnimationOptionAllowUserInteraction animations:^{
+                banner.transform = CGAffineTransformMakeScale(1.05, 1.05);
+            } completion:nil];
+        }];
 
-    if (hats >= 5) {
-        UIView *flash = [[UIView alloc] initWithFrame:overlay.bounds];
-        flash.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        flash.alpha = 0.3;
-        flash.backgroundColor = SOC(0xFF2A2A);
-        [overlay insertSubview:flash atIndex:0];
-        CABasicAnimation *strobe = [CABasicAnimation animationWithKeyPath:@"backgroundColor"];
-        strobe.fromValue = (id)SOC(0xFF2A2A).CGColor; strobe.toValue = (id)SOC(0xFFC83A).CGColor;
-        strobe.duration = 0.18; strobe.autoreverses = YES; strobe.repeatCount = HUGE_VALF;
-        [flash.layer addAnimation:strobe forKey:@"gmStrobe"];
+        if (hats >= 5) {
+            UIView *flash = [[UIView alloc] initWithFrame:overlay.bounds];
+            flash.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+            flash.alpha = 0.3;
+            flash.backgroundColor = SOC(0xFF2A2A);
+            [overlay insertSubview:flash atIndex:0];
+            CABasicAnimation *strobe = [CABasicAnimation animationWithKeyPath:@"backgroundColor"];
+            strobe.fromValue = (id)SOC(0xFF2A2A).CGColor; strobe.toValue = (id)SOC(0xFFC83A).CGColor;
+            strobe.duration = 0.18; strobe.autoreverses = YES; strobe.repeatCount = HUGE_VALF;
+            [flash.layer addAnimation:strobe forKey:@"gmStrobe"];
 
-        CABasicAnimation *shake = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
-        shake.fromValue = @-5; shake.toValue = @5; shake.duration = 0.05; shake.autoreverses = YES; shake.repeatCount = HUGE_VALF;
-        [self.machine.layer addAnimation:shake forKey:@"gmShake"];
-        [self after:duration do:^{ [self.machine.layer removeAnimationForKey:@"gmShake"]; }];
+            CABasicAnimation *shake = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
+            shake.fromValue = @-5; shake.toValue = @5; shake.duration = 0.05; shake.autoreverses = YES; shake.repeatCount = HUGE_VALF;
+            [self.machine.layer addAnimation:shake forKey:@"gmShake"];
+            [self after:duration do:^{ [self.machine.layer removeAnimationForKey:@"gmShake"]; }];
 
-        CGFloat top = self.view.safeAreaInsets.top + 6;
-        NSArray<NSNumber *> *xs = @[@(28), @(width - 28), @(width * 0.3), @(width * 0.7)];
-        for (NSUInteger i = 0; i < xs.count; i++) {
-            UILabel *bell = [UILabel new];
-            bell.text = @"⭐";
-            bell.font = [UIFont systemFontOfSize:i < 2 ? 46 : 38];
-            [bell sizeToFit];
-            bell.layer.anchorPoint = CGPointMake(0.5, 0);
-            bell.center = CGPointMake(xs[i].doubleValue, top + (i < 2 ? 0 : 8));
-            [overlay addSubview:bell];
-            CABasicAnimation *swing = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
-            swing.fromValue = @-0.5; swing.toValue = @0.5; swing.duration = 0.2 + 0.03 * i; swing.autoreverses = YES; swing.repeatCount = HUGE_VALF;
-            [bell.layer addAnimation:swing forKey:@"gmSwing"];
+            CGFloat top = self.view.safeAreaInsets.top + 6;
+            NSArray<NSNumber *> *xs = @[@(28), @(width - 28), @(width * 0.3), @(width * 0.7)];
+            for (NSUInteger i = 0; i < xs.count; i++) {
+                UILabel *bell = [UILabel new];
+                bell.text = @"⭐";
+                bell.font = [UIFont systemFontOfSize:i < 2 ? 46 : 38];
+                [bell sizeToFit];
+                bell.layer.anchorPoint = CGPointMake(0.5, 0);
+                bell.center = CGPointMake(xs[i].doubleValue, top + (i < 2 ? 0 : 8));
+                [overlay addSubview:bell];
+                CABasicAnimation *swing = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+                swing.fromValue = @-0.5; swing.toValue = @0.5; swing.duration = 0.2 + 0.03 * i; swing.autoreverses = YES; swing.repeatCount = HUGE_VALF;
+                [bell.layer addAnimation:swing forKey:@"gmSwing"];
+            }
+            [self startConfettiIn:overlay duration:4.2 intensity:1.0];
+        } else {
+            [self startConfettiIn:overlay duration:1.6 intensity:0.5];
         }
-        [self startConfettiIn:overlay duration:4.2 intensity:1.0];
-    } else {
-        [self startConfettiIn:overlay duration:1.6 intensity:0.5];
-    }
-
+    }];
     [self after:duration do:^{
         [UIView animateWithDuration:0.35 animations:^{ overlay.alpha = 0; } completion:^(BOOL f) { [overlay removeFromSuperview]; }];
     }];
@@ -2281,10 +2640,10 @@ static NSArray<UIColor *> *SOLineColors(void) {
     [self updateControls];
     [UIView animateWithDuration:0.4 animations:^{
         self.machine.layer.borderColor = SOC(0xFFE066).CGColor;
-        self.machine.backgroundColor = SOC(0x2B2A78);
+        self.machine.backgroundColor = SOC(0x2A1052);
     }];
     self.machine.layer.shadowOpacity = 0.85;
-    self.background.gradientLayer.colors = @[(id)SOC(0x2B2A78).CGColor, (id)SOC(0x0E0E32).CGColor];
+    self.background.gradientLayer.colors = @[(id)SOC(0x3B1470).CGColor, (id)SOC(0x0E0E32).CGColor];
     [self.audio startThemeBonus:YES];
 }
 
@@ -2292,10 +2651,10 @@ static NSArray<UIColor *> *SOLineColors(void) {
     _bonusMode = NO;
     [UIView animateWithDuration:0.4 animations:^{
         self.machine.layer.borderColor = SOGold().CGColor;
-        self.machine.backgroundColor = SOC(0x17174A);
+        self.machine.backgroundColor = SOC(0x12082E);
     }];
     self.machine.layer.shadowOpacity = self.vipMode ? .55 : 0;
-    self.background.gradientLayer.colors = @[(id)SOC(0x1B1B4B).CGColor, (id)SOC(0x07071C).CGColor];
+    self.background.gradientLayer.colors = @[(id)SOC(0x2A0A4A).CGColor, (id)SOC(0x07071C).CGColor];
     [self.audio startThemeBonus:NO];
     [self refreshLabels];
     [self refreshBanner];

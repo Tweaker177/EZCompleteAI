@@ -1,9 +1,11 @@
 // BRStarlightOdysseyAudio.h
 // EZCompleteUI — Starlight Odyssey slot
 //
-// The music and sound effects are synthesized in code: an analog-style synth
-// arpeggio (A minor pentatonic) over a pulsing bass, pad and drum machine,
-// with laser sweeps, blips and glassy chimes. The scatter notes climb a
+// The music is the supplied recording (so_theme.mp3.b64.part1...21 in
+// Resources/sounds, exactly as sent, looping); the sound effects are
+// synthesized in code, with laser sweeps, blips and glassy chimes. The
+// synthesized arpeggio remains only as a fallback if the music parts are
+// ever missing. The scatter notes climb a
 // pentatonic scale, a drum roll builds from the second warp star, and five
 // stars trigger a klaxon-and-chimes celebration. The recorded sounds are
 // the shuttle launch that plays when the free-spins bonus triggers, the
