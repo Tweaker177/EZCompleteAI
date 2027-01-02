@@ -8,7 +8,9 @@
 //   bar with Settings and the coin balance.
 //
 //   Feature and game cards fire the same navigation actions the old list
-//   rows did, plus gameBlackjack / gameRoulette for the two lobbies.
+//   rows did, plus gameBlackjack / gameRoulette for the two lobbies. The
+//   Games card in the Create & Library grid scrolls down to Have Fun
+//   instead of navigating.
 
 #import "ChatHistoryViewController.h"
 #import "BRGameArtStore.h"
@@ -361,6 +363,11 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         @{ @"title": NSLocalizedString(@"EZAudioEditor.Title", nil),
            @"icon": @"scissors", @"action": @"audioEditor",
            @"color": [UIColor colorWithRed:0.34 green:0.08 blue:0.16 alpha:1] },
+        // Games fills the grid's last slot beside Audio Editor and
+        // scrolls down to the Have Fun section on tap.
+        @{ @"title": NSLocalizedStringWithDefaultValue(@"EZNav.Games", nil, [NSBundle mainBundle], @"Games", nil),
+           @"icon": @"gamecontroller.fill", @"action": @"games",
+           @"color": [UIColor colorWithRed:0.32 green:0.20 blue:0.03 alpha:1] },
     ];
 }
 
@@ -438,6 +445,10 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
         navigation.navigationBar.scrollEdgeAppearance = [EZTheme navigationBarAppearance];
         navigation.navigationBar.tintColor = [EZTheme goldColor];
         [self presentViewController:navigation animated:YES completion:nil];
+        return;
+    }
+    if ([action isEqualToString:@"games"]) {
+        [self scrollToGamesSection];
         return;
     }
     if (action.length > 0 && self.navigationActionHandler) {
@@ -879,10 +890,10 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
     return header;
 }
 
-// The Games button beside New Chat scrolls the drawer down to the
-// Have Fun section, so the game cards are one tap away instead of a
-// scroll past every Create & Library card.
-- (void)gamesButtonTapped {
+// The Games card in the Create & Library grid scrolls the drawer
+// down to the Have Fun section, so the game cards are one tap away
+// instead of a scroll past every Create & Library card.
+- (void)scrollToGamesSection {
     [self.view endEditing:YES];
     if ([self isSearching]) {
         // A search can filter the game cards out entirely; clearing
@@ -942,40 +953,11 @@ static UIImage *EZDrawerPickerArt(NSString *name) {
             label.translatesAutoresizingMaskIntoConstraints = NO;
             [banner addSubview:label];
 
-            // Games sits beside New Chat at the top of the drawer
-            // and scrolls down to the Have Fun section on tap.
-            UIButton *gamesButton = [UIButton buttonWithType:UIButtonTypeSystem];
-            gamesButton.backgroundColor = [EZTheme cardColor];
-            gamesButton.layer.cornerRadius = 14;
-            gamesButton.layer.borderWidth = 1.5;
-            gamesButton.layer.borderColor = [[EZTheme goldColor] colorWithAlphaComponent:0.55].CGColor;
-            gamesButton.layer.masksToBounds = YES;
-            gamesButton.tintColor = [EZTheme goldColor];
-            [gamesButton setImage:[UIImage systemImageNamed:@"gamecontroller.fill"]
-                         forState:UIControlStateNormal];
-            [gamesButton setTitle:NSLocalizedStringWithDefaultValue(@"EZNav.Games", nil, [NSBundle mainBundle], @"Games", nil)
-                         forState:UIControlStateNormal];
-            [gamesButton setTitleColor:[EZTheme primaryTextColor] forState:UIControlStateNormal];
-            gamesButton.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
-            gamesButton.titleLabel.adjustsFontSizeToFitWidth = YES;
-            gamesButton.titleLabel.minimumScaleFactor = 0.8;
-            gamesButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
-            gamesButton.titleEdgeInsets = UIEdgeInsetsMake(0, 6, 0, 0);
-            gamesButton.accessibilityIdentifier = @"gamesScroll";
-            [gamesButton addTarget:self action:@selector(gamesButtonTapped)
-                  forControlEvents:UIControlEventTouchUpInside];
-            gamesButton.translatesAutoresizingMaskIntoConstraints = NO;
-            [cell.contentView addSubview:gamesButton];
-
             [NSLayoutConstraint activateConstraints:@[
                 [banner.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:16],
-                [banner.trailingAnchor constraintEqualToAnchor:gamesButton.leadingAnchor constant:-10],
+                [banner.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
                 [banner.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:10],
                 [banner.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-10],
-                [gamesButton.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
-                [gamesButton.topAnchor constraintEqualToAnchor:banner.topAnchor],
-                [gamesButton.bottomAnchor constraintEqualToAnchor:banner.bottomAnchor],
-                [gamesButton.widthAnchor constraintEqualToConstant:128],
                 [icon.centerYAnchor constraintEqualToAnchor:banner.centerYAnchor],
                 [icon.widthAnchor constraintEqualToConstant:22],
                 [icon.heightAnchor constraintEqualToConstant:22],
