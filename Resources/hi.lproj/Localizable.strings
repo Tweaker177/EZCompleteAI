@@ -2089,7 +2089,7 @@
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "अधिकतम दाँव\n%ld + स्पिन";
 "BRStarlightOdysseySlot.FreeSpinsNoWagerTaken" = "फ्री स्पिन — कोई दाँव नहीं लिया गया";
 "BRStarlightOdysseySlot.FreeSpinsLdLeftWon" = "फ्री स्पिन  %ld शेष  ·  ×%@  ·  जीता %@";
-"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ वार्प तारे = फ्री स्पिन\n×2 / ×3 / ×5 के लिए कार्ड चुनें";
+"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ वार्प तारे = फ्री स्पिन\n×2 / ×3 / ×5";
 "BRStarlightOdysseySlot.Stop" = "रोकें";
 "BRStarlightOdysseySlot.FreeSpins" = "फ्री स्पिन";
 "BRStarlightOdysseySlot.ResumingYourFreeSpins" = "आपके फ्री स्पिन फिर शुरू हो रहे हैं…";
@@ -3322,3 +3322,5 @@
 "EZGallery.FolderEmpty" = "%@ में अभी कुछ नहीं है।";
 "EZGallery.FolderItemCountOne" = "1 आइटम";
 "EZGallery.FolderItemCount" = "%lu आइटम";
+"BRSlot.Control.TotalBetValue" = "कुल बेट\n%ld";
+"BRSlot.Lever.AccessibilityLabel" = "स्पिन के लिए लीवर खींचें";

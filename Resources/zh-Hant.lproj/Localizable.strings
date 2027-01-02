@@ -2104,7 +2104,7 @@
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "最大下注\n%ld + 旋轉";
 "BRStarlightOdysseySlot.FreeSpinsNoWagerTaken" = "免費旋轉 — 不扣下注";
 "BRStarlightOdysseySlot.FreeSpinsLdLeftWon" = "免費旋轉  剩餘 %ld  ·  ×%@  ·  贏得 %@";
-"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ 躍遷星 = 免費旋轉\n選一張牌獲得 ×2 / ×3 / ×5";
+"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ 躍遷星 = 免費旋轉\n×2 / ×3 / ×5";
 "BRStarlightOdysseySlot.Stop" = "停止";
 "BRStarlightOdysseySlot.FreeSpins" = "免費旋轉";
 "BRStarlightOdysseySlot.ResumingYourFreeSpins" = "正在恢復你的免費旋轉…";
@@ -3337,3 +3337,5 @@
 "EZGallery.FolderEmpty" = "%@ 中尚無內容。";
 "EZGallery.FolderItemCountOne" = "1 項";
 "EZGallery.FolderItemCount" = "%lu 項";
+"BRSlot.Control.TotalBetValue" = "總注額\n%ld";
+"BRSlot.Lever.AccessibilityLabel" = "拉動拉桿旋轉";

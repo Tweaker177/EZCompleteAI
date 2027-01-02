@@ -2104,7 +2104,7 @@
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "МАКС. СТАВКА\n%ld + КРУТИТЬ";
 "BRStarlightOdysseySlot.FreeSpinsNoWagerTaken" = "ФРИСПИНЫ — СТАВКА НЕ БЕРЁТСЯ";
 "BRStarlightOdysseySlot.FreeSpinsLdLeftWon" = "ФРИСПИНОВ ОСТАЛОСЬ  %ld  ·  ×%@  ·  ВЫИГРАНО %@";
-"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ ВАРП-ЗВЁЗД = ФРИСПИНЫ\nВЫБЕРИ КАРТУ НА ×2 / ×3 / ×5";
+"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ ВАРП-ЗВЁЗД = ФРИСПИНЫ\n×2 / ×3 / ×5";
 "BRStarlightOdysseySlot.Stop" = "СТОП";
 "BRStarlightOdysseySlot.FreeSpins" = "ФРИСПИНЫ";
 "BRStarlightOdysseySlot.ResumingYourFreeSpins" = "Возобновляем ваши фриспины…";
@@ -3337,3 +3337,5 @@
 "EZGallery.FolderEmpty" = "В папке %@ пока пусто.";
 "EZGallery.FolderItemCountOne" = "1 объект";
 "EZGallery.FolderItemCount" = "%lu объектов";
+"BRSlot.Control.TotalBetValue" = "ОБЩАЯ СТАВКА\n%ld";
+"BRSlot.Lever.AccessibilityLabel" = "Потяните рычаг, чтобы крутить";

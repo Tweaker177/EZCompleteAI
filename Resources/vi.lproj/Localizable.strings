@@ -2089,7 +2089,7 @@
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "CƯỢC TỐI ĐA\n%ld + QUAY";
 "BRStarlightOdysseySlot.FreeSpinsNoWagerTaken" = "VÒNG QUAY MIỄN PHÍ — KHÔNG LẤY CƯỢC";
 "BRStarlightOdysseySlot.FreeSpinsLdLeftWon" = "VÒNG QUAY MIỄN PHÍ  CÒN %ld  ·  ×%@  ·  THẮNG %@";
-"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ SAO WARP = VÒNG QUAY MIỄN PHÍ\nCHỌN THẺ ĐỂ ×2 / ×3 / ×5";
+"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ SAO WARP = VÒNG QUAY MIỄN PHÍ\n×2 / ×3 / ×5";
 "BRStarlightOdysseySlot.Stop" = "DỪNG";
 "BRStarlightOdysseySlot.FreeSpins" = "VÒNG QUAY MIỄN PHÍ";
 "BRStarlightOdysseySlot.ResumingYourFreeSpins" = "Đang tiếp tục vòng quay miễn phí…";
@@ -3322,3 +3322,5 @@
 "EZGallery.FolderEmpty" = "Chưa có gì trong %@.";
 "EZGallery.FolderItemCountOne" = "1 mục";
 "EZGallery.FolderItemCount" = "%lu mục";
+"BRSlot.Control.TotalBetValue" = "TỔNG CƯỢC\n%ld";
+"BRSlot.Lever.AccessibilityLabel" = "Kéo cần để quay";

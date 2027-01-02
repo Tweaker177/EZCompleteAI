@@ -2104,7 +2104,7 @@
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "TARUHAN MAKS\n%ld + PUTAR";
 "BRStarlightOdysseySlot.FreeSpinsNoWagerTaken" = "PUTARAN GRATIS — TANPA TARUHAN";
 "BRStarlightOdysseySlot.FreeSpinsLdLeftWon" = "PUTARAN GRATIS  %ld TERSISA  ·  ×%@  ·  MENANG %@";
-"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ BINTANG WARP = PUTARAN GRATIS\nPILIH KARTU UNTUK ×2 / ×3 / ×5";
+"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ BINTANG WARP = PUTARAN GRATIS\n×2 / ×3 / ×5";
 "BRStarlightOdysseySlot.Stop" = "BERHENTI";
 "BRStarlightOdysseySlot.FreeSpins" = "PUTARAN GRATIS";
 "BRStarlightOdysseySlot.ResumingYourFreeSpins" = "Melanjutkan putaran gratismu…";
@@ -3337,3 +3337,5 @@
 "EZGallery.FolderEmpty" = "Belum ada apa pun di %@.";
 "EZGallery.FolderItemCountOne" = "1 item";
 "EZGallery.FolderItemCount" = "%lu item";
+"BRSlot.Control.TotalBetValue" = "TOTAL TARUHAN\n%ld";
+"BRSlot.Lever.AccessibilityLabel" = "Tarik tuas untuk memutar";

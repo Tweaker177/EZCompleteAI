@@ -2104,7 +2104,7 @@
 "BRStarlightOdysseySlot.MaxBetNLdSpin" = "MAKS. BAHİS\n%ld + ÇEVİR";
 "BRStarlightOdysseySlot.FreeSpinsNoWagerTaken" = "ÜCRETSİZ DÖNÜŞLER — BAHİS ALINMAZ";
 "BRStarlightOdysseySlot.FreeSpinsLdLeftWon" = "ÜCRETSİZ DÖNÜŞ  %ld KALDI  ·  ×%@  ·  KAZANILAN %@";
-"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ WARP YILDIZI = ÜCRETSİZ DÖNÜŞ\n×2 / ×3 / ×5 İÇİN BİR KART SEÇ";
+"BRStarlightOdysseySlot.3WarpStarsFreeSpinsNpick" = "3+ WARP YILDIZI = ÜCRETSİZ DÖNÜŞ\n×2 / ×3 / ×5";
 "BRStarlightOdysseySlot.Stop" = "DUR";
 "BRStarlightOdysseySlot.FreeSpins" = "ÜCRETSİZ DÖNÜŞLER";
 "BRStarlightOdysseySlot.ResumingYourFreeSpins" = "Ücretsiz dönüşlerin devam ediyor…";
@@ -3337,3 +3337,5 @@
 "EZGallery.FolderEmpty" = "%@ içinde henüz bir şey yok.";
 "EZGallery.FolderItemCountOne" = "1 öğe";
 "EZGallery.FolderItemCount" = "%lu öğe";
+"BRSlot.Control.TotalBetValue" = "TOPLAM BAHİS\n%ld";
+"BRSlot.Lever.AccessibilityLabel" = "Çevirmek için kolu çekin";
